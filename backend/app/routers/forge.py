@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..accesso import per_id
-from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -92,7 +92,7 @@ def _char_ctx(c: Character) -> dict:
             "incantatore": pg_abilita.ha_flag(db, c, abilita.FLAG_INCANTATORE), "exp_pct": c.exp_pct,
             "sfere_gradi": uso.gradi_sfere(object_session(c), c),
             "stats": ri["stats"],
-            "titles": _titoli_ctx(object_session(c), c), "reputation": c.reputation or [], "ri": ri,
+            "titles": _titoli_ctx(object_session(c), c), "reputation": reputazione.per_scheda(object_session(c), c), "ri": ri,
             "derived": {d["key"]: d["value"] for d in rules.derived(ri)}}
 
 

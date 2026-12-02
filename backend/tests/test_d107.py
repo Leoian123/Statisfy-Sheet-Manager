@@ -221,7 +221,9 @@ def test_revision_0031_back_and_forth(client, master):
     with engine.connect() as conn:
         assert not TOLTE_PG & set(_colonne(conn, "characters")) and not TOLTE_PNG & set(_colonne(conn, "npcs"))
     with SessionLocal() as db:
-        assert db.get(Character, kid).profile == {"eta": "27"}
+        # (più la reputazione verso la «Gilda dei Conciatori», che sotto la 0070 se ne va: la 0071 la annota, D333)
+        assert {k: v for k, v in db.get(Character, kid).profile.items() if k != "alleanze"} == {"eta": "27"}
+        assert "Reputazione (da collegare): Gilda dei Conciatori" in db.get(Character, kid).profile["alleanze"]
     dopo = client.get(f"/api/characters/{kid}", headers=master).json()
     assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
     # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso

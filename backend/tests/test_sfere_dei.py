@@ -399,10 +399,10 @@ def test_a_new_god_works_in_the_wizard_and_is_found_by_key_and_by_name(client, m
     pv = client.get(f"/api/forge/entries/{eid}/assign-preview", params={"char_id": kid}, headers=master).json()
     # nessun requisito per assegnarlo (D16): né il favore del dio né la classe
     assert pv["error"] == "" and pv["issues"] == []
-    # il favore resta nella reputazione della scheda (fuori da questa migrazione) e non entra in nessun calcolo
-    rep = client.get(f"/api/characters/{kid}", headers=master).json()["reputation"] + [
-        {"scope": "Cosmica", "target": "Aurora", "value": -3, "range": 0, "label": "Maledizione divina"}]
-    assert client.patch(f"/api/characters/{kid}", json={"reputation": rep}, headers=master).status_code == 200
+    # il favore è la reputazione verso il dio (D333, per id) e non entra in nessun calcolo
+    aurora = next(g["id"] for g in client.get("/api/catalogo/magia", headers=master).json()["dei"] if g["nome"] == "Aurora")
+    assert client.post(f"/api/reputazione/pg/{kid}", json={"bersaglio": {"tipo": "dio", "id": aurora}, "valore": -3},
+                       headers=master).status_code == 200
     pv = client.get(f"/api/forge/entries/{eid}/assign-preview", params={"char_id": kid}, headers=master).json()
     assert pv["error"] == "" and pv["issues"] == []
     c = preview(client, master, "miracles", {**bozza, "charId": kid, "assign": True})["computed"]

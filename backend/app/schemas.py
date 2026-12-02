@@ -56,11 +56,6 @@ class CharacterCreate(BaseModel):
     owner_id: int | None = None
 
 
-class Gilda(BaseModel):
-    nome: str = ""
-    ruolo: str = ""
-
-
 ProfileText = Annotated[str, Field(max_length=2000)]
 PROFILE_KEYS = ("eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura")
 
@@ -100,8 +95,8 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 # D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
-MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses",
-                 "reputation", "rimossi", "resources"}
+MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia", "pets", "curses",
+                 "rimossi", "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
 # 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
@@ -121,14 +116,18 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
                "quests": "le missioni sono entità a parte (/api/missioni): il Master le apre e le assegna",
                # D291, D298 (revisione 0067): il regno è un'entità per id
                "regno": "il regno di partenza (`regno_di_partenza_id`) e la cittadinanza (`cittadinanza_id`) sono "
-                        "regni per id (/api/regni)"}
+                        "regni per id (/api/regni)",
+               # D330, D333 (revisione 0071): la gilda è un'appartenenza, la reputazione una riga per bersaglio
+               "gilda": "la gilda è un'organizzazione di cui il PG è membro (/api/organizzazioni)",
+               "reputation": "la reputazione è verso un PNG, un dio o un'organizzazione per id; la cambia il Master "
+                             "con una rettifica (/api/reputazione)"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-ListField = Literal["pets", "curses", "reputation"]
+ListField = Literal["pets", "curses"]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
@@ -188,15 +187,6 @@ class CurseIn(_Item):
     malus: str = ""
 
 
-class ReputationIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
-    scope: str = ""
-    target: Name
-    value: float = 0
-    range: float = Field(0, ge=0)
-    label: str = ""
-
-
 class CharacterPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     resources: Resources | None = None
@@ -207,13 +197,11 @@ class CharacterPatch(BaseModel):
     cittadinanza_id: int | None = None
     regno_di_partenza_id: int | None = None
     pvp: Literal["Bianco", "Grigio", "Rosso"] | None = None
-    gilda: Gilda | None = None
     profile: Profile | None = None
     stats: list[StatRowEdit] | None = None
     magia: Magia | None = None
     pets: list[PetIn] | None = None
     curses: list[CurseIn] | None = None
-    reputation: list[ReputationIn] | None = None
     # Id degli elementi da togliere da una lista inviata (D35): una lista più corta senza «rimossi» è rifiutata
     rimossi: dict[ListField, list[Annotated[str, Field(min_length=1, max_length=40)]]] | None = None
 

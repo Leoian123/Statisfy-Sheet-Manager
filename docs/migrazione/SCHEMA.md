@@ -850,7 +850,7 @@ Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati 
 | 9 | Titoli (bonus, rarità; titoli condivisi da Eric e Connor) | **R** | Creare il titolo con i suoi bonus è un atto da Master; i doppioni vanno decisi. Il "Re dei Giochi" di Dante lo assegni come titolo. |
 | 10 | Talenti (Corax 8, Kelvin 8, Deniel 1) | **R** | Lo hai già deciso (D18): uno per uno. |
 | 11 | Classe e razza (testo), comprese "Faro della Civiltà", "Domatore", "Monaco" | **R** | Scelta dal catalogo, con creazione al volo. |
-| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). |
+| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). Dalla revisione `0071` (D333–D336) la reputazione è una riga per bersaglio (`reputazione`, con scale e fasce in `scala_reputazione` e `fascia_reputazione`) e la gilda un'appartenenza: [REGOLE/reputazione.md](REGOLE/reputazione.md), scelte 4220–4234. |
 
 Con questa proposta i file di mappatura previsti in D1, D3, D4 e D6 **non servono più**: restano solo il seed del catalogo (dal codice) e i dati T, tutti meccanici.
 

@@ -42,9 +42,9 @@ function SectionForm<T>({ c, init, toPatch, onChange, onClose, what, children }:
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 type Props = { c: Character; onChange: (c: Character) => void; onClose: () => void };
 
-/* ---------- Intestazione: livello, EXP, cittadinanza, PvP, gilda. Il denaro è un oggetto del catalogo (D161) ---------- */
+/* ---------- Intestazione: livello, EXP, cittadinanza, PvP (la gilda è un'organizzazione, D330: non si scrive qui). Il denaro è un oggetto del catalogo (D161) ---------- */
 /** `cittadinanza`: l'id del regno come testo ("" = nessuno), D298 */
-interface HeadDraft { level: number; exp_pct: number; cittadinanza: string; pvp: Pvp; gilda: { nome: string; ruolo: string } }
+interface HeadDraft { level: number; exp_pct: number; cittadinanza: string; pvp: Pvp }
 
 export function HeaderEditor(p: Props) {
   // D298: la cittadinanza è un regno per id, fra quelli non archiviati (più quello di adesso, anche se archiviato)
@@ -57,7 +57,7 @@ export function HeaderEditor(p: Props) {
   return (
     <SectionForm<HeadDraft> {...p} what="Finestra di stato"
       init={(c) => ({ level: c.level, exp_pct: c.exp_pct, cittadinanza: c.cittadinanza ? String(c.cittadinanza.id) : "",
-        pvp: c.pvp, gilda: { ...c.gilda } })}
+        pvp: c.pvp })}
       toPatch={({ cittadinanza, ...d }) => {
         const id = cittadinanza ? Number(cittadinanza) : null;
         // si manda solo se cambia: un regno archiviato non si sceglie di nuovo (422)
@@ -72,8 +72,6 @@ export function HeaderEditor(p: Props) {
             hint={p.c.regno_di_partenza ? `Regno di partenza: ${p.c.regno_di_partenza.nome}` : undefined} />
           <SelectField label="PvP" value={d.pvp} options={["Bianco", "Grigio", "Rosso"].map((x) => ({ value: x, label: x }))}
             onChange={(v) => set({ ...d, pvp: v as Pvp })} />
-          <TextField label="Gilda" value={d.gilda.nome} onChange={(v) => set({ ...d, gilda: { ...d.gilda, nome: v } })} />
-          <TextField label="Ruolo in gilda" value={d.gilda.ruolo} onChange={(v) => set({ ...d, gilda: { ...d.gilda, ruolo: v } })} />
         </div>
       )}
     </SectionForm>

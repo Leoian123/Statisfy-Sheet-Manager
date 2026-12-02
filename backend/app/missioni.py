@@ -93,15 +93,16 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, event, func, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from . import concessioni as CN
 from . import accesso, decisioni, gruppi, inneschi, rules
 from . import organizzazioni as OR
+from . import reputazione as RP
 from . import regni as RG
 from . import status_istanze as SI
 from .png import archivio
-from .models import (Character, CreaturaIstanza, Missione, MissioneAllegato,
+from .models import (Character, CreaturaIstanza, Missione, MissioneAllegato, MissioneReputazione,
                      MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
                      MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Regno,
                      Ticket, User, Voce)
@@ -240,6 +241,15 @@ class AperturaIn(BaseModel):
     incassano: Literal["apertura", "chiusura"] | None = None
 
 
+class ReputazioneIn(BaseModel):
+    """D335: reputazione data (`valore` > 0) o tolta (< 0) a chi incassa, verso il committente del finale
+    (`verso` = «committente») o verso un'entità (`npc`, `dio`, `organizzazione`, con `id`)."""
+    model_config = ConfigDict(extra="forbid")
+    verso: Literal["committente", "npc", "dio", "organizzazione", "regno", "gruppo"]
+    id: int | None = None
+    valore: int = Field(ge=-1_000_000, le=1_000_000)
+
+
 class ObiettivoIn(BaseModel):
     """Un obiettivo di una missione (modello) o di una partecipazione (esattamente uno dei due)."""
     model_config = ConfigDict(extra="forbid")
@@ -249,6 +259,7 @@ class ObiettivoIn(BaseModel):
     conteggio_totale: int | None = Field(None, ge=1, le=QUANTITA_MAX)
     conteggio: int = Field(0, ge=0, le=QUANTITA_MAX)
     segreto: bool = False
+    reputazione: list[ReputazioneIn] = Field(default_factory=list, max_length=RIGHE_MAX)
 
 
 class ObiettivoModifica(BaseModel):
@@ -259,6 +270,7 @@ class ObiettivoModifica(BaseModel):
     spuntato: bool | None = None
     rivelato: bool | None = None
     ordine: int | None = Field(None, ge=0, le=RIGHE_MAX * 10)
+    reputazione: list[ReputazioneIn] | None = Field(None, max_length=RIGHE_MAX)
 
 
 class FinaleIn(BaseModel):
@@ -276,6 +288,7 @@ class FinaleIn(BaseModel):
     apre_missione_id: int | None = None
     condizioni: list[int] = Field(default_factory=list, max_length=RIGHE_MAX)
     ricompense: list[RicompensaIn] = Field(default_factory=list, max_length=RIGHE_MAX)
+    reputazione: list[ReputazioneIn] = Field(default_factory=list, max_length=RIGHE_MAX)
 
 
 class FinaleModifica(BaseModel):
@@ -294,6 +307,7 @@ class FinaleModifica(BaseModel):
     apre_missione_id: int | None = None
     condizioni: list[int] | None = Field(None, max_length=RIGHE_MAX)
     ricompense: list[RicompensaIn] | None = Field(None, max_length=RIGHE_MAX)
+    reputazione: list[ReputazioneIn] | None = Field(None, max_length=RIGHE_MAX)
     ordine: int | None = Field(None, ge=0, le=RIGHE_MAX * 10)
 
 
@@ -716,7 +730,9 @@ def _ricompensa_api(db: Session, r: MissioneRicompensa) -> dict:
 def _obiettivo_api(o: MissioneObiettivo) -> dict:
     return {"id": o.id, "testo": o.testo, "ordine": o.ordine, "conteggio": o.conteggio,
             "conteggio_totale": o.conteggio_totale, "segreto": o.segreto, "rivelato": o.rivelato_at is not None,
-            "spuntato": o.spuntato_at is not None, "spuntato_at": o.spuntato_at}
+            "spuntato": o.spuntato_at is not None, "spuntato_at": o.spuntato_at,
+            "reputazione": [_reputazione_api(object_session(o), r)
+                            for r in _reputazioni(object_session(o), obiettivo_id=o.id)]}
 
 
 def _stato_finale(f: MissioneFinale) -> str:
@@ -742,6 +758,7 @@ def _finale_api(db: Session, f: MissioneFinale, missioni_note=None, ora: int | N
             "condizioni": [o.id for o in cond],
             "pronto": _stato_finale(f) == "aperto" and all(o.spuntato_at for o in cond),
             "ricompense": [_ricompensa_api(db, r) for r in _ricompense(db, finale_id=f.id)],
+            "reputazione": [_reputazione_api(db, r) for r in _reputazioni(db, finale_id=f.id)],
             "apre_missione": {"id": succ.id, "titolo": succ.titolo} if succ is not None else None}
 
 
@@ -1114,6 +1131,98 @@ def _fotografa(db: Session, p: MissionePartecipazione, momento: str) -> list:
     return chi
 
 
+# ---- la reputazione come ricompensa (D335, revisione 0071)
+
+def _reputazioni(db: Session, *, finale_id: int | None = None, obiettivo_id: int | None = None
+                 ) -> list[MissioneReputazione]:
+    col = MissioneReputazione.finale_id if finale_id is not None else MissioneReputazione.obiettivo_id
+    return list(db.scalars(select(MissioneReputazione).where(col == (finale_id if finale_id is not None
+                                                                     else obiettivo_id))
+                           .order_by(MissioneReputazione.id)))
+
+
+def _verso_di(r: MissioneReputazione) -> tuple[str, int | None]:
+    if r.verso_committente:
+        return "committente", None
+    for tipo, col in (("npc", "npc_id"), ("dio", "dio_id"), ("organizzazione", "regno_id")):
+        if getattr(r, col) is not None:
+            return tipo, getattr(r, col)
+    return "", None
+
+
+def _reputazione_api(db: Session, r: MissioneReputazione) -> dict:
+    tipo, bid = _verso_di(r)
+    x = RP.TIPI[tipo][2] if tipo in RP.TIPI else None
+    nome = RP.nome_bersaglio(db, db.get(x, bid)) if x is not None and bid is not None else ""
+    return {"id": r.id, "verso": tipo, "bersaglio": {"tipo": tipo, "id": bid, "nome": nome} if bid else None,
+            "valore": r.valore}
+
+
+def _salva_reputazioni(db: Session, righe: list, **dove) -> None:
+    for x in righe or []:
+        if x.valore == 0:
+            raise MissioneNonValida("Una reputazione come ricompensa dà o toglie qualcosa: il valore non è zero.")
+        if x.verso == "committente":
+            db.add(MissioneReputazione(verso_committente=True, valore=x.valore, **dove))
+            continue
+        if x.id is None:
+            raise MissioneNonValida("Indica verso chi va la reputazione (`id`), o «committente».")
+        try:
+            col, bid, _e = RP.bersaglio(db, x.verso, x.id)
+        except RP.ReputazioneNonValida as e:
+            raise MissioneNonValida(str(e)) from None
+        db.add(MissioneReputazione(verso_committente=False, valore=x.valore, **{col: bid}, **dove))
+    db.flush()
+
+
+def _imposta_reputazioni(db: Session, righe: list, **dove) -> None:
+    for r in _reputazioni(db, **dove):
+        db.delete(r)
+    db.flush()
+    _salva_reputazioni(db, righe, **dove)
+
+
+def _copia_reputazioni(db: Session, da: list[MissioneReputazione], **dove) -> None:
+    for r in da:
+        db.add(MissioneReputazione(verso_committente=r.verso_committente, npc_id=r.npc_id, dio_id=r.dio_id,
+                                   regno_id=r.regno_id, valore=r.valore, **dove))
+
+
+def _consegna_reputazione(db: Session, p: MissionePartecipazione, f: MissioneFinale, m: Missione,
+                          incassano: list[dict]) -> list[dict]:
+    """D335: alla chiusura la reputazione del finale raggiunto e degli obiettivi fatti cambia per ognuno di chi
+    incassa (i PG). «Verso il committente» vale se il committente del finale è un PNG (la reputazione è verso
+    un'entità: un PG o il Mondo non lo sono); altrimenti resta registrata con il motivo."""
+    righe = [(r, f"finale «{f.titolo}»") for r in _reputazioni(db, finale_id=f.id)]
+    for o in obiettivi_di(db, partecipazione_id=p.id):
+        if o.spuntato_at:
+            righe += [(r, f"obiettivo «{o.testo}»") for r in _reputazioni(db, obiettivo_id=o.id)]
+    out = []
+    for r, da in righe:
+        tipo, bid = _verso_di(r)
+        if tipo == "committente":
+            tipo, bid = ("npc", f.committente_npc_id) if f.committente_npc_id is not None else ("", None)
+        esito = {"verso": _reputazione_api(db, r)["verso"], "da": da, "valore": r.valore, "a": [], "note": []}
+        if bid is None:
+            esito["note"].append(f"La reputazione del {da} va al committente, che non è un PNG: non cambia.")
+            out.append(esito)
+            continue
+        for x in incassano:
+            pg = db.get(Character, x["id"]) if x["tipo"] == "pg" and x["id"] is not None else None
+            if pg is None:
+                continue
+            try:
+                riga = RP.cambia(db, pg, tipo, bid, delta=r.valore, motivo=f"Missione «{m.titolo}»: {da}",
+                                 origine="missione", partecipazione_id=p.id)
+            except RP.ReputazioneNonValida as e:  # il bersaglio non c'è più: si registra, la chiusura resta
+                esito["note"].append(f"{pg.name}: {e}")
+                continue
+            esito["a"].append({"pg": {"id": pg.id, "nome": pg.name}, "bersaglio": riga["bersaglio"],
+                               "valore": riga["valore"], "fascia": riga["fascia"]})
+        out.append(esito)
+    return out
+
+
 def _copia_ricompense(db: Session, da: list[MissioneRicompensa], **verso) -> None:
     for r in da:
         db.add(MissioneRicompensa(ordine=r.ordine, testo=r.testo, voce_id=r.voce_id, rarita=r.rarita,
@@ -1217,6 +1326,7 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
         db.add(c)
         db.flush()
         copie[o.id] = c.id
+        _copia_reputazioni(db, _reputazioni(db, obiettivo_id=o.id), obiettivo_id=c.id)
     for f in finali_di(db, **sorgente):
         scade = (adesso + f.scadenza_s if f.scadenza_s is not None else None) if da is None else f.scade_a
         c = MissioneFinale(partecipazione_id=p.id, ordine=f.ordine, titolo=f.titolo, descrizione=f.descrizione,
@@ -1230,6 +1340,7 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
         for o in _condizioni(db, f):
             db.add(MissioneCondizione(finale_id=c.id, obiettivo_id=copie[o.id]))
         _copia_ricompense(db, _ricompense(db, finale_id=f.id), finale_id=c.id)
+        _copia_reputazioni(db, _reputazioni(db, finale_id=f.id), finale_id=c.id)
     db.flush()
     chi = _fotografa(db, p, "apertura")
     _scadenze(db, adesso, [p])
@@ -1410,10 +1521,11 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
         p.resoconto = {**p.resoconto, "chiusa_da": chi_incassa[0]}
     db.flush()
     consegne = _consegna_ricompense(db, p, chi_incassa)
-    p.resoconto = {**p.resoconto, "consegne": consegne}
+    reputazione = _consegna_reputazione(db, p, f, m, chi_incassa)
+    p.resoconto = {**p.resoconto, "consegne": consegne, **({"reputazione": reputazione} if reputazione else {})}
     db.flush()
     _riallinea(db, chi, m.id, p.id)
-    note: list[str] = [n for c in consegne for n in c["note"]]
+    note: list[str] = [n for c in consegne + reputazione for n in c["note"]]
     successiva = None
     if f.apre_missione_id is not None:
         nuova = db.get(Missione, f.apre_missione_id)
@@ -1488,6 +1600,7 @@ def aggiungi_obiettivo(db: Session, dati: ObiettivoIn) -> MissioneObiettivo:
         o.spuntato_at = o.creato_at  # D258
     db.add(o)
     db.flush()
+    _salva_reputazioni(db, dati.reputazione, obiettivo_id=o.id)
     return o
 
 
@@ -1512,6 +1625,8 @@ def modifica_obiettivo(db: Session, o: MissioneObiettivo, dati: ObiettivoModific
         o.rivelato_at = (o.rivelato_at or _ora()) if dati.rivelato else None
     if "ordine" in campi and dati.ordine is not None:
         o.ordine = dati.ordine
+    if "reputazione" in campi and dati.reputazione is not None:
+        _imposta_reputazioni(db, dati.reputazione, obiettivo_id=o.id)
     db.flush()
     return o
 
@@ -1570,6 +1685,7 @@ def aggiungi_finale(db: Session, dati: FinaleIn) -> MissioneFinale:
     db.flush()
     _imposta_condizioni(db, f, dati.condizioni)
     _salva_ricompense(db, dati.ricompense, finale_id=f.id)
+    _salva_reputazioni(db, dati.reputazione, finale_id=f.id)
     return f
 
 
@@ -1616,6 +1732,8 @@ def modifica_finale(db: Session, f: MissioneFinale, dati: FinaleModifica) -> Mis
             db.delete(r)
         db.flush()
         _salva_ricompense(db, dati.ricompense, finale_id=f.id)
+    if "reputazione" in campi and dati.reputazione is not None:
+        _imposta_reputazioni(db, dati.reputazione, finale_id=f.id)
     db.flush()
     if f.partecipazione_id is not None:
         _scadenze(db, adesso, [db.get(MissionePartecipazione, f.partecipazione_id)])

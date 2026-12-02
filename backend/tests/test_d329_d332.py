@@ -103,10 +103,10 @@ def test_d330_membri_ranghi_e_seggi(client, master, p1, p2):
 
 
 def test_d331_esclusiva_requisiti_e_numeri(client, master):
-    a = org(client, master, "Pugno di Raijin", "Gilda di giocatori")
-    b = org(client, master, "Lanterne di Valeria", "Gilda di giocatori")
+    a = org(client, master, "Pugno di Ferro", "Gilda di giocatori")
+    b = org(client, master, "Torre d'Avorio", "Gilda di giocatori")
     entra(client, master, a["id"], "pg", KELVIN)
-    assert "Pugno di Raijin" in entra(client, master, b["id"], "pg", KELVIN, 409)["detail"]  # una gilda sola
+    assert "Pugno di Ferro" in entra(client, master, b["id"], "pg", KELVIN, 409)["detail"]  # una gilda sola
     with SessionLocal() as db:  # lo tiene anche il database
         with pytest.raises(IntegrityError):
             db.execute(insert(Appartenenza).values(regno_id=b["id"], pg_id=KELVIN,

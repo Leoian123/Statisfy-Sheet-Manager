@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco_regno`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco_regno`, `innesco_reputazione`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -171,13 +171,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `regno_di_partenza_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `cittadinanza_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `pvp` | VARCHAR(10) | no | 'Bianco' |  |
-| `gilda` | JSON | no |  |  |
 | `profile` | JSON | sì |  |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
 | `magia` | JSON | no |  |  |
 | `pets` | JSON | no |  |  |
 | `curses` | JSON | no |  |  |
-| `reputation` | JSON | no |  |  |
 | `combat` | JSON | no |  |  |
 | `death` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
@@ -354,6 +352,19 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_eccezione_status_abilita_id`: `abilita_id`
 - INDEX `ix_eccezione_status_status_id`: `status_id`
 
+## `fascia_reputazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `scala_id` | INTEGER | no |  | → `scala_reputazione.voce_id` ON DELETE CASCADE |
+| `nome` | VARCHAR(40) | no |  |  |
+| `da` | INTEGER | no |  |  |
+
+- UNIQUE `uq_fascia_reputazione_scala_id_da`: `scala_id`, `da`
+- UNIQUE `uq_fascia_reputazione_scala_id_nome`: `scala_id`, `nome`
+- INDEX `ix_fascia_reputazione_scala_id`: `scala_id`
+
 ## `fonte_statistica`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -454,6 +465,26 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_innesco_regno_proprietario`: `(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) = 1`
 - INDEX `ix_innesco_regno_regno_id`: `regno_id`
 - INDEX `ix_innesco_regno_vassallaggio_id`: `vassallaggio_id`
+
+## `innesco_reputazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `dio_id` | INTEGER | sì |  | → `dio.voce_id` ON DELETE CASCADE |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `delta` | INTEGER | no |  |  |
+| `testo` | VARCHAR(500) | no |  |  |
+| `prossima_ora` | INTEGER | no |  |  |
+| `ogni_s` | INTEGER | sì |  |  |
+| `attivo` | BOOLEAN | no | 1 |  |
+
+- CHECK `ck_innesco_reputazione_bersaglio`: `(npc_id IS NOT NULL) + (dio_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
+- CHECK `ck_innesco_reputazione_delta`: `delta <> 0`
+- CHECK `ck_innesco_reputazione_ogni_s`: `ogni_s IS NULL OR ogni_s > 0`
+- INDEX `ix_innesco_reputazione_pg_id`: `pg_id`
 
 ## `insight`
 
@@ -800,6 +831,25 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_missione_report_a_pg_id`: `a_pg_id`
 - INDEX `ix_missione_report_da_pg_id`: `da_pg_id`
 - INDEX `ix_missione_report_partecipazione_id`: `partecipazione_id`
+
+## `missione_reputazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `finale_id` | INTEGER | sì |  | → `missione_finale.id` ON DELETE CASCADE |
+| `obiettivo_id` | INTEGER | sì |  | → `missione_obiettivo.id` ON DELETE CASCADE |
+| `verso_committente` | BOOLEAN | no | 0 |  |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `dio_id` | INTEGER | sì |  | → `dio.voce_id` ON DELETE CASCADE |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `valore` | INTEGER | no |  |  |
+
+- CHECK `ck_missione_reputazione_elemento`: `(finale_id IS NOT NULL) + (obiettivo_id IS NOT NULL) = 1`
+- CHECK `ck_missione_reputazione_valore`: `valore <> 0`
+- CHECK `ck_missione_reputazione_verso`: `verso_committente + (npc_id IS NOT NULL) + (dio_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
+- INDEX `ix_missione_reputazione_finale_id`: `finale_id`
+- INDEX `ix_missione_reputazione_obiettivo_id`: `obiettivo_id`
 
 ## `missione_ricompensa`
 
@@ -1365,6 +1415,51 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_regola_valore`: `valore > 0`
 
+## `reputazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `dio_id` | INTEGER | sì |  | → `dio.voce_id` ON DELETE CASCADE |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `valore` | INTEGER | no | 0 |  |
+
+- CHECK `ck_reputazione_bersaglio`: `(npc_id IS NOT NULL) + (dio_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
+- UNIQUE `uq_reputazione_pg_id_dio_id`: `pg_id`, `dio_id`
+- UNIQUE `uq_reputazione_pg_id_npc_id`: `pg_id`, `npc_id`
+- UNIQUE `uq_reputazione_pg_id_regno_id`: `pg_id`, `regno_id`
+- INDEX `ix_reputazione_dio_id`: `dio_id`
+- INDEX `ix_reputazione_npc_id`: `npc_id`
+- INDEX `ix_reputazione_pg_id`: `pg_id`
+- INDEX `ix_reputazione_regno_id`: `regno_id`
+
+## `reputazione_evento`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
+| `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
+| `dio_id` | INTEGER | sì |  | → `dio.voce_id` ON DELETE SET NULL |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
+| `bersaglio_nome` | VARCHAR(120) | no |  |  |
+| `delta` | INTEGER | no |  |  |
+| `valore_dopo` | INTEGER | no |  |  |
+| `motivo` | VARCHAR(500) | no |  |  |
+| `origine` | VARCHAR(20) | no |  |  |
+| `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
+| `creato_at` | VARCHAR(40) | no |  |  |
+| `ora` | INTEGER | no | 0 |  |
+
+- CHECK `ck_reputazione_evento_origine`: `origine IN ('master', 'missione', 'innesco', 'conversione')`
+- INDEX `ix_reputazione_evento_dio_id`: `dio_id`
+- INDEX `ix_reputazione_evento_npc_id`: `npc_id`
+- INDEX `ix_reputazione_evento_partecipazione_id`: `partecipazione_id`
+- INDEX `ix_reputazione_evento_pg_id`: `pg_id`
+- INDEX `ix_reputazione_evento_regno_id`: `regno_id`
+
 ## `requisito_ingresso`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -1515,6 +1610,21 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `created_at` | VARCHAR(40) | no | '' |  |
 
 - INDEX `ix_rolls_char_id`: `char_id`
+
+## `scala_reputazione`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `bersaglio` | VARCHAR(20) | no |  |  |
+| `tipo_organizzazione_id` | INTEGER | sì |  | → `voce.id` ON DELETE CASCADE |
+| `portata` | INTEGER | no |  |  |
+
+- CHECK `ck_scala_reputazione_bersaglio`: `bersaglio IN ('png', 'dio', 'organizzazione')`
+- CHECK `ck_scala_reputazione_portata`: `portata >= 1`
+- CHECK `ck_scala_reputazione_tipo`: `tipo_organizzazione_id IS NULL OR bersaglio = 'organizzazione'`
+- UNIQUE `uq_scala_reputazione_bersaglio_tipo_organizzazione_id`: `bersaglio`, `tipo_organizzazione_id`
+- INDEX `ix_scala_reputazione_tipo_organizzazione_id`: `tipo_organizzazione_id`
 
 ## `scontri`
 
@@ -1945,7 +2055,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 

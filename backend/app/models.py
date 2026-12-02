@@ -13,7 +13,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D289–D308 (revisione 0067): il regno e i pezzi del catalogo che lo compongono; il piano della mappa
               "regno", "forma_governo", "tipo_possedimento", "tipo_relazione", "legge_successione", "misura", "piano",
               # D329–D332 (revisione 0070): il tipo di un'organizzazione (regno, party, associazione, casato…)
-              "tipo_organizzazione")
+              "tipo_organizzazione",
+              # D334 (revisione 0071): la scala della reputazione verso un tipo di bersaglio
+              "scala_reputazione")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -124,7 +126,8 @@ class Character(Base):
                                                         nullable=True, default=None, index=True)
     pvp: Mapped[str] = mapped_column(String(10), default="Bianco")
     # D161 (revisione 0049): niente colonne `corone` e `scellini`. Il denaro è un oggetto del catalogo con una quantità
-    gilda: Mapped[dict] = mapped_column(JSON, default=dict)
+    # D330, D333 (revisione 0071): niente `gilda` né `reputation`. La gilda è un'appartenenza a un'organizzazione
+    # (`appartenenza`, app/organizzazioni.py), la reputazione una riga per bersaglio (`reputazione`, app/reputazione.py)
     profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # età, aspetto, alleanze…
     # Passo 11: la razza è una voce del catalogo (solo app/razze.py la scrive); le classi stanno in `pg_classe`
     # (app/classi.py). I testi scritti prima del catalogo (`classe`, `profile.razza`) non ci sono più (D107).
@@ -145,7 +148,6 @@ class Character(Base):
     pets: Mapped[list] = mapped_column(JSON, default=list)
     curses: Mapped[list] = mapped_column(JSON, default=list)
     # D244, D59 (revisione 0060): niente `quests`. Le missioni sono entità (`missione`, app/missioni.py)
-    reputation: Mapped[list] = mapped_column(JSON, default=list)
     combat: Mapped[dict] = mapped_column(JSON, default=dict)
     death: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     # Blocco ottimistico: ogni UPDATE richiede la versione letta, così due sessioni contemporanee non si
@@ -2566,6 +2568,134 @@ class RequisitoIngresso(Base):
     voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), nullable=True,
                                                 default=None)
     livello: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+# ---------- La reputazione (D333–D336, revisione 0071) ----------
+# Solo app/reputazione.py legge e scrive queste tabelle (app/missioni.py la chiama alla chiusura).
+
+_BERSAGLI_REPUTAZIONE = ("png", "dio", "organizzazione")
+_ORIGINI_REPUTAZIONE = ("master", "missione", "innesco", "conversione")
+_UN_BERSAGLIO = "(npc_id IS NOT NULL) + (dio_id IS NOT NULL) + (regno_id IS NOT NULL) = 1"
+
+
+class ScalaReputazione(Base):
+    """**La scala della reputazione** verso un tipo di bersaglio (D334): una voce del catalogo, con la `portata` (il
+    valore sta fra −portata e +portata) e le fasce (`fascia_reputazione`). Per i PNG, per i dei, per le organizzazioni
+    (`tipo_organizzazione_id` vuoto: tutte; pieno: quelle di quel tipo, i regni)."""
+    __tablename__ = "scala_reputazione"
+    __table_args__ = (UniqueConstraint("bersaglio", "tipo_organizzazione_id"),
+                      CheckConstraint(_in("bersaglio", _BERSAGLI_REPUTAZIONE), name="bersaglio"),
+                      CheckConstraint("tipo_organizzazione_id IS NULL OR bersaglio = 'organizzazione'", name="tipo"),
+                      CheckConstraint("portata >= 1", name="portata"))
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    bersaglio: Mapped[str] = mapped_column(String(20), nullable=False)
+    tipo_organizzazione_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"),
+                                                               nullable=True, default=None, index=True)
+    portata: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class FasciaReputazione(Base):
+    """**Una fascia** di una scala (D334): il nome (Ostile, Neutrale, Amico, Venerato…) e il valore `da` cui comincia;
+    vale fino alla fascia dopo. L'etichetta di una reputazione emerge dal valore."""
+    __tablename__ = "fascia_reputazione"
+    __table_args__ = (UniqueConstraint("scala_id", "nome"), UniqueConstraint("scala_id", "da"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scala_id: Mapped[int] = mapped_column(ForeignKey("scala_reputazione.voce_id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(40), nullable=False)
+    da: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Reputazione(Base):
+    """**La reputazione di un PG verso un'entità** (D333): un PNG, un dio o un'organizzazione (un regno, una gilda, un
+    party), esattamente uno; una riga per coppia. Il tipo non si scrive: viene dal bersaglio."""
+    __tablename__ = "reputazione"
+    __table_args__ = (CheckConstraint(_UN_BERSAGLIO, name="bersaglio"),
+                      UniqueConstraint("pg_id", "npc_id"), UniqueConstraint("pg_id", "dio_id"),
+                      UniqueConstraint("pg_id", "regno_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None,
+                                               index=True)
+    dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"), nullable=True,
+                                               default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    valore: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class ReputazioneEvento(Base):
+    """**La storia della reputazione** (D335): un cambio, di quanto (`delta`), il valore dopo, il motivo e da dove
+    (il Master, una missione, un innesco, la conversione della revisione 0071). Tolto il bersaglio resta con il nome di
+    allora (`bersaglio_nome`)."""
+    __tablename__ = "reputazione_evento"
+    __table_args__ = (CheckConstraint(_in("origine", _ORIGINI_REPUTAZIONE), name="origine"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                               default=None, index=True)
+    dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="SET NULL"), nullable=True,
+                                               default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    bersaglio_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    valore_dopo: Mapped[int] = mapped_column(Integer, nullable=False)
+    motivo: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    origine: Mapped[str] = mapped_column(String(20), nullable=False)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class MissioneReputazione(Base):
+    """**Reputazione come ricompensa** (D335): un finale o un obiettivo (del modello o di una partecipazione: si copia
+    con loro) dà o toglie `valore` di reputazione verso il committente del finale (`verso_committente`) o verso
+    un'entità (un PNG, un dio, un'organizzazione). Alla chiusura vale per il finale raggiunto e per gli obiettivi
+    fatti, per ognuno di chi incassa (app/missioni.py, `chiudi`)."""
+    __tablename__ = "missione_reputazione"
+    __table_args__ = (CheckConstraint("(finale_id IS NOT NULL) + (obiettivo_id IS NOT NULL) = 1", name="elemento"),
+                      CheckConstraint("verso_committente + (npc_id IS NOT NULL) + (dio_id IS NOT NULL) + "
+                                      "(regno_id IS NOT NULL) = 1", name="verso"),
+                      CheckConstraint("valore <> 0", name="valore"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    obiettivo_id: Mapped[int | None] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None, index=True)
+    verso_committente: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None)
+    dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"), nullable=True,
+                                               default=None)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None)
+    valore: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class InnescoReputazione(Base):
+    """**Un innesco della reputazione** (D335): la reputazione del PG verso il bersaglio cambia di `delta` a
+    `prossima_ora` (e ogni `ogni_s`, se ricorre). Scattato è un avviso finché il Master non lo registra, come gli
+    inneschi dei regni (app/inneschi.py)."""
+    __tablename__ = "innesco_reputazione"
+    __table_args__ = (CheckConstraint(_UN_BERSAGLIO, name="bersaglio"),
+                      CheckConstraint("ogni_s IS NULL OR ogni_s > 0", name="ogni_s"),
+                      CheckConstraint("delta <> 0", name="delta"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None)
+    dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"), nullable=True,
+                                               default=None)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None)
+    delta: Mapped[int] = mapped_column(Integer, nullable=False)
+    testo: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    prossima_ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    ogni_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    attivo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
 
 
 class InnescoRegno(Base):

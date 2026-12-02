@@ -98,9 +98,9 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "note": None} for code in rules.BASE_STATS]
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
-        regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, pvp="Bianco", gilda={"nome": "—", "ruolo": "Nessuna gilda"},
+        regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, pvp="Bianco",
         magia={"nucleo": 0, "talenti": 0},
-        pets=[], curses=[], reputation=[],
+        pets=[], curses=[],
         combat={"position": "Mischia", "turn": 1, "log": []},
         death=None,
     )
@@ -149,7 +149,7 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
-LIST_LABELS = {"pets": "Famigli", "curses": "Maledizioni", "reputation": "Reputazione"}
+LIST_LABELS = {"pets": "Famigli", "curses": "Maledizioni"}
 
 
 def merge_list(field: str, old: list, new: list[dict], removed: list[str]) -> list[dict]:

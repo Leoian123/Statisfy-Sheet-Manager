@@ -94,19 +94,21 @@ def test_devotion_and_the_favour_of_the_god_stay_separate(client, master):
     """Un personaggio serve un dio con cui è in conflitto: la devozione non tocca la reputazione, e viceversa."""
     kid = kelvin_id(client, master)
     luxor = dio_id(client, master, "Luxor")
-    rep = [{**r, "value": -900, "range": 1000, "label": "Maledizione divina"} if r["target"] == "Luxor" else r
-           for r in scheda(client, master, kid)["reputation"]]
-    r = client.patch(f"/api/characters/{kid}", json={"reputation": rep}, headers=master)
-    assert r.status_code == 200, r.text
+    # D333 (revisione 0071): la reputazione verso il dio è una riga per id, la cambia il Master con una rettifica
+    def favore(valore):
+        r = client.post(f"/api/reputazione/pg/{kid}", json={"bersaglio": {"tipo": "dio", "id": luxor}, "valore": valore},
+                        headers=master)
+        assert r.status_code == 200, r.text
+
+    favore(-90)
     prima = scheda(client, master, kid)["reputation"]
-    assert [x["label"] for x in prima if x["target"] == "Luxor"] == ["Maledizione divina"]
+    assert [x["label"] for x in prima if x["target"] == "Luxor"] == ["Blasfemo"]
     c = devoto(client, master, kid, luxor)["character"]           # devoto lo stesso
     assert c["reputation"] == prima and [d["nome"] for d in c["devozioni"]] == ["Luxor"]
-    rep = [{**x, "value": 500, "label": "Benedetto"} if x["target"] == "Luxor" else x for x in prima]
-    c = client.patch(f"/api/characters/{kid}", json={"reputation": rep}, headers=master).json()
-    assert [d["nome"] for d in c["devozioni"]] == ["Luxor"]       # il favore cambia, la devozione no
+    favore(70)
+    assert [d["nome"] for d in scheda(client, master, kid)["devozioni"]] == ["Luxor"]  # il favore cambia, la devozione no
     c = client.delete(f"{D}/pg/{kid}/{luxor}", headers=master).json()["character"]
-    assert [x["label"] for x in c["reputation"] if x["target"] == "Luxor"] == ["Benedetto"]
+    assert [x["label"] for x in c["reputation"] if x["target"] == "Luxor"] == ["Eletto"]
 
 
 # ================================================================ D149

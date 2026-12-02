@@ -1980,3 +1980,24 @@ Non fatto:
 - Schermate (Master e giocatore) per le organizzazioni: solo le rotte.
 - La reputazione verso un'organizzazione: passo 1b (D333–D336).
 
+## D333–D336: la reputazione per id (revisione 0071, scelte 4220–4235)
+
+Revisione `0071_reputazione`; codice in `app/reputazione.py` e `routers/reputazione.py` (nuovi), `app/missioni.py`, `app/serialize.py`; regole in [REGOLE/reputazione.md](REGOLE/reputazione.md); test in `test_d333_d336.py`. Sulla copia dei dati veri: 3 reputazioni di Kelvin convertite (Valeria, Marta la Locandiera, Luxor), 1 da collegare («Gilda dei Conciatori», che non c'è fra le organizzazioni); 0 gilde convertite, 2 da collegare (Eric «Lanterne di Valeria», Corax «Eclipse»): restano scritte nelle alleanze del profilo.
+
+Che cosa cambia al tavolo: la tab Reputazione si legge e non si modifica più dalla scheda; la gilda non si scrive più nell'intestazione. Le etichette scritte a mano («Benvoluto», «Fiducia») lasciano il posto alle fasce (Amico, Venerato…).
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **Il seme delle scale**: PNG ±10, organizzazioni ±100, regni ±1000, dei ±100; fasce a −100%, −60%, −20%, +20%, +60% della portata. I nomi delle fasce dei dei (Blasfemo, Inviso, Ignoto, Gradito, Eletto) sono miei.
+2. **I valori sono interi.** La scheda di prima aveva decimali: si arrotondano.
+3. **La ricompensa di una missione va a ognuno dei PG che incassano**, non al titolare (un gruppo o un regno non hanno reputazione: la hanno i PG).
+4. **«Verso il committente» vale solo se il committente è un PNG**; un committente PG o il Mondo non sono un bersaglio: la reputazione non cambia e il resoconto lo dice. Un obiettivo «verso il committente» usa il committente del finale raggiunto.
+5. **Le gilde e i bersagli che non si trovano non si creano** nei dati veri: restano annotati nelle alleanze, da collegare a mano (creando l'organizzazione e rettificando). Nei dati di esempio invece nascono.
+6. **La «gilda» della scheda di sempre** è la prima organizzazione del PG che non è un party né un regno, con il rango.
+7. **Il giocatore non vede la storia** (i motivi del Master) né gli inneschi.
+8. **Togliere una riga** la riporta a «nessuna reputazione» (che vale zero), e la storia lo ricorda.
+
+Non fatto:
+
+- Schermate del Master per scale, rettifiche, storia e inneschi: solo le rotte. Fino ad allora la reputazione si cambia dalle rotte.
+- La reputazione verso un PG (D333 parla di organizzazioni, PNG e dei).

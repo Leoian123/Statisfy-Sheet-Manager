@@ -16,7 +16,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Creatura, CreaturaIstanza, Npc, PgRisorsa, Scontro, StatusIstanza, Ticket, User, Voce
-from conftest import chiave, pre_alembic, senza_id_regni, senza_titoli_di_esempio
+from conftest import chiave, pre_alembic, senza_gilda_e_reputazione as SGR, senza_id_regni, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import applica, regola, sid
@@ -102,7 +102,7 @@ def test_revision_on_a_pre_alembic_db_adds_empty_tables(client, master):
         assert len(righe_risorsa(c)) > 0
     dopo = [scheda(client, master, i) for i in (1, 2)]
     def senza_id(c: dict) -> dict:  # gli id del catalogo rinascono: anche quelli delle statistiche nei contributi (D113)
-        c = senza_id_regni(c)  # D291, D298: i regni rinascono con id nuovi (revisione 0067)
+        c = SGR(senza_id_regni(c))  # D291, D298: i regni rinascono con id nuovi (0067); D330, D333: le gilde no (0071)
         return {**c, "risorse": None, "derived": [{**d, "contributi": [{k: v for k, v in t.items() if k != "statistica_id"}
                                                                        for t in d.get("contributi") or []]}
                                                   for d in c["derived"]]}
@@ -133,7 +133,7 @@ def test_revision_on_a_0008_db_keeps_every_resource_row(client, master):
         assert "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1" in sql_di(c, "pg_risorsa")
         assert "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1" in sql_di(c, "status_istanza")
     engine.dispose()
-    assert [senza_id_regni(scheda(client, master, i)) for i in (1, 2)] == [senza_id_regni(p) for p in prima]
+    assert [SGR(senza_id_regni(scheda(client, master, i))) for i in (1, 2)] == [SGR(senza_id_regni(p)) for p in prima]
 
 
 def test_closed_fights_are_frozen_snapshots(client, master):

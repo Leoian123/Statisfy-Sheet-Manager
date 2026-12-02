@@ -13,8 +13,7 @@ def patch(client, h, kid, body):
 
 def test_master_edits_level_exp_header(client, master):
     kid = kelvin_id(client, master)
-    r = patch(client, master, kid, {"level": 100, "exp_pct": 42.5, "cittadinanza_id": id_regno("qadesh"), "pvp": "Rosso",
-                                     "gilda": {"nome": "Lanterne", "ruolo": "Capo"}})
+    r = patch(client, master, kid, {"level": 100, "exp_pct": 42.5, "cittadinanza_id": id_regno("qadesh"), "pvp": "Rosso"})
     assert r.status_code == 200, r.text
     c = r.json()
     # D298 (revisione 0067): la cittadinanza è un regno per id; la partenza non cambia
@@ -82,7 +81,6 @@ def test_master_edits_lists(client, master):
         "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
                   "skills": [{"name": "Morso", "lvl": 7, "pct": 0}]}],
         "curses": [{"name": "Braccio", "desc": "d", "bonus": "b", "malus": "m"}],
-        "reputation": [{"scope": "PNG", "target": "Marta", "value": -4, "range": 10, "label": "Sospetto"}],
     }
     before = get(client, master, kid)
     kept = {k: {it.get("id") for it in v} for k, v in body.items()}
@@ -104,8 +102,9 @@ def test_list_rules(client, master):
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 1, "pct": 120}]}]},
         {"pets": [{"name": "X", "lvl": 0}]},
         {"pets": [{"name": "X", "lvl": 1, "skills": [{"name": "Y", "lvl": 12, "pct": 0}]}]},
-        {"reputation": [{"target": "X", "value": 11, "range": 10}]},
-        {"reputation": [{"target": "X", "value": 1, "range": -1}]},
+        # D333 (revisione 0071): la reputazione e la gilda non si scrivono più sulla scheda
+        {"reputation": [{"target": "X", "value": 1, "range": 10}]},
+        {"gilda": {"nome": "Lanterne", "ruolo": "Capo"}},
     ]
     for body in cases:
         r = patch(client, master, kid, body)
@@ -117,11 +116,12 @@ def test_list_rules(client, master):
 
 def test_player_read_only_on_master_fields(client, p1):
     kid = kelvin_id(client, p1)
-    for body in ({"level": 99}, {"stats": []}, {"pets": []}, {"reputation": []}):
+    for body in ({"level": 99}, {"stats": []}, {"pets": []}):
         r = patch(client, p1, kid, body)
         assert r.status_code == 403, body
     # D107, D161: campi che non esistono più, per nessuno
-    for body in ({"classe": "Mago"}, {"skills": []}, {"inventory": []}, {"corone": 1}):
+    for body in ({"classe": "Mago"}, {"skills": []}, {"inventory": []}, {"corone": 1}, {"reputation": []},
+                 {"gilda": {"nome": "X"}}):
         assert patch(client, p1, kid, body).status_code == 422, body
     # D225: le risorse a mano sono del Master
     assert patch(client, p1, kid, {"resources": {"hp": 99999, "mp": 0, "sp": 0}}).status_code == 403

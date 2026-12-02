@@ -229,10 +229,11 @@ def test_d281_per_condividere_si_vedono_tutti_i_giocatori(client, master, p1):
     d = _ok(client.get(f"{M}/destinatari", headers=p1))
     with SessionLocal() as db:
         from app.models import Character
-        from app import gruppi as G
+        from app import organizzazioni as OR
         altri = {c.id for c in db.scalars(select(Character)) if c.owner_id is not None and c.id != KELVIN
                  and c.owner_id != db.get(Character, KELVIN).owner_id}
-        gruppi = {g.voce_id for g in G.tutti(db)}
+        # D332: i «gruppi» a cui condividere sono le organizzazioni che non sono regni (anche le gilde dell'esempio)
+        gruppi = {g.voce_id for g in OR.tutte(db, archiviate=False) if not OR.ha(db, g, OR.CITTADINANZA)}
     assert {x["id"] for x in d["pg"]} == altri and {g["id"] for g in d["gruppi"]} == gruppi
     assert all(x["giocatore"] for x in d["pg"])
 

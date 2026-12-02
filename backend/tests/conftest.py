@@ -271,6 +271,17 @@ def senza_id_regni(scheda: dict) -> dict:
     return {**scheda, **{k: (scheda[k] or {}).get("nome") for k in ("regno_di_partenza", "cittadinanza") if k in scheda}}
 
 
+def senza_gilda_e_reputazione(scheda: dict) -> dict:
+    """La scheda senza la gilda e la reputazione (D330, D333): scendendo sotto la revisione 0070 le gilde e le
+    associazioni se ne vanno, e risalendo la 0071 non le ricrea (le annota nelle alleanze, da collegare), mentre il seed
+    le consegna. Le annotazioni si tolgono dalle alleanze."""
+    scheda = {k: v for k, v in scheda.items() if k not in ("gilda", "reputation")}
+    if isinstance((scheda.get("profile") or {}).get("alleanze"), str):
+        scheda["profile"] = {**scheda["profile"], "alleanze": "\n".join(
+            x for x in scheda["profile"]["alleanze"].split("\n") if "(da collegare)" not in x).rstrip("\n")}
+    return scheda
+
+
 def senza_id_risorse(scheda: dict) -> dict:
     """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
     ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico. Lo stesso per l'id della
@@ -279,7 +290,7 @@ def senza_id_risorse(scheda: dict) -> dict:
                 if d.get("contributi") else d for d in scheda.get("derived") or []]
     # Le copie degli oggetti non si confrontano: un DB riportato prima della revisione 0049 e rimigrato le perde
     # (D59, D161), mentre il seed le consegna con la classe (D170, pacchetto B degli oggetti)
-    scheda = {k: v for k, v in senza_id_regni(scheda).items() if k != "oggetti"}
+    scheda = {k: v for k, v in senza_gilda_e_reputazione(senza_id_regni(scheda)).items() if k != "oggetti"}
     return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []],
             **({"derived": derivate} if "derived" in scheda else {})}
 

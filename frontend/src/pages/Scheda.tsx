@@ -220,7 +220,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   // l'inventario (revisione 0049) è fatto di istanze del catalogo: il Master le dà, sposta e toglie dai comandi della
   // tab (components/oggetti), non con l'editor delle liste
   const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
-    && tab !== "inventario" && tab !== "missioni";
+    && tab !== "inventario" && tab !== "missioni" && tab !== "reputazione";  // D333: la reputazione si rettifica per id (/api/reputazione)
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>

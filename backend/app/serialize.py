@@ -2,11 +2,11 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, regni, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
-LIST_FIELDS = ["pets", "curses", "reputation"]
+LIST_FIELDS = ["pets", "curses"]
 
 
 def raw_input(c: Character) -> dict:
@@ -127,7 +127,8 @@ def character_out(c: Character, master: bool = False) -> dict:
         "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "",
         "classi": le_classi, "razza": razze.di(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
-        **_regni_di(c), "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
+        # D330, D333 (revisione 0071): la gilda e la reputazione si leggono dalle loro righe, nella forma di sempre
+        **_regni_di(c), "pvp": c.pvp, "gilda": reputazione.gilda_di(object_session(c), c),
         "profile": profile_out(c.profile),
         "stats": stats_out(ri["stats"], master), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
@@ -144,6 +145,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         # D137: gli dei di cui è devoto, con ciò che ognuno dà, letti adesso dal catalogo
         "devozioni": devozione.di(object_session(c), c),
         **{f: getattr(c, f) or [] for f in LIST_FIELDS},
+        "reputation": reputazione.per_scheda(object_session(c), c),
         # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
         "oggetti": oggetti.di(object_session(c), c),
         "combat": combat, "death": c.death,
@@ -160,7 +162,7 @@ def summary_out(c: Character) -> dict:
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
         "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
-        **_regni_di(c), "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
+        **_regni_di(c), "pvp": c.pvp, "gilda": reputazione.gilda_di(object_session(c), c),
         "power_rank": rules.power_rank(c.level),
         "hp": resources_of(ri).get("hp", 0), "hp_max": maxes_of(ri)["hp"],
     }

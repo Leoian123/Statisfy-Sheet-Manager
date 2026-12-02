@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, catalogo, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regni, regole, risorse, rules, sfere, statistiche, status, tempo, titoli
+from . import abilita, catalogo, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -181,7 +181,7 @@ ISSUES = [
      "decision": "Difesa = VIT/10 + Difesa equip × (1 + VIT/100); Difesa magica = INT/10 + Difesa magica equip × (1 + INT/100); Iniziativa = 10 + DEX/10; Critico = 5 + DEX/40 % (max 75%); Blocco = Blocco scudo + STR/40 % (solo con scudo, max 75%)."},
 ]
 
-LIST_FIELDS = ["pets", "curses", "reputation"]
+LIST_FIELDS = ["pets", "curses"]
 
 
 def _character(db: Session, data: dict, owner: User) -> Character:
@@ -190,7 +190,7 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     rid = regno.id if regno is not None else None
     c = Character(
         owner_id=owner.id, name=data["name"], name_key=data["name"].lower(),
-        level=data["level"], exp_pct=data["exp_pct"], regno_di_partenza_id=rid, cittadinanza_id=rid, pvp=data["pvp"], gilda=data["gilda"],
+        level=data["level"], exp_pct=data["exp_pct"], regno_di_partenza_id=rid, cittadinanza_id=rid, pvp=data["pvp"],
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
         combat=data.get("combat", {"position": "Mischia", "turn": 1, "log": []}),
         death=None, **{f: data.get(f, []) for f in LIST_FIELDS},
@@ -275,6 +275,10 @@ def seed(db: Session) -> None:
                     ora_gioco=tempo.ORA_DI_PARTENZA))
     oggetti.assicura_moneta_di_conto(db)  # D323: la Corona e la categoria «Monete», come la revisione 0069
     png = [_png_di_esempio(db, n) for n in NPCS]
+    db.flush()
+    # D330, D333 (revisione 0071): la gilda e la reputazione dell'esempio diventano un'appartenenza e righe per id
+    reputazione.semina_esempio(db, [(pcs[id(d)], d.get("reputation", []), d.get("gilda") or {})
+                                    for d in [KELVIN, *OTHERS]])
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:

@@ -275,7 +275,7 @@ def test_player_create_for_other_owner(client, p1):
     ("owner_id", 2, 422), ("id", 1, 422), ("name", "Nuovo", 422), ("classe", "Dio", 422),
     ("level", 999, 403), ("exp_pct", 99, 403), ("stats", [], 403), ("corone", 10 ** 6, 422),
     ("inventory", [], 422), ("titles", [], 422), ("skills", [], 422), ("item_bonus", {"hp": 10 ** 6}, 422), ("equip", {}, 422),
-    ("magia", {"nucleo": 9}, 403), ("pvp", "Rosso", 403), ("gilda", {"nome": "X"}, 403),
+    ("magia", {"nucleo": 9}, 403), ("pvp", "Rosso", 403), ("gilda", {"nome": "X"}, 422),
     ("death", None, 422), ("version", 1, 422), ("password_hash", "x", 422),
 ])
 def test_player_patch_forbidden_fields(client, p1, field, value, code):

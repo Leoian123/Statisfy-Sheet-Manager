@@ -486,8 +486,8 @@ def test_revision_on_a_0012_db_and_back(client, master):
     with SessionLocal() as db:
         voci_prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(
             ("abilita", "categoria_skill", "categoria_oggetto", "oggetto", "regno", "forma_governo", "tipo_possedimento",
-             "tipo_relazione", "legge_successione", "misura", "piano", "tipo_organizzazione"))))
-        # gli oggetti nascono con la 0049, i regni con la 0067, i tipi di organizzazione con la 0070
+             "tipo_relazione", "legge_successione", "misura", "piano", "tipo_organizzazione", "scala_reputazione"))))
+        # gli oggetti nascono con la 0049, i regni con la 0067, i tipi di organizzazione con la 0070, le scale della reputazione con la 0071
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0012")
