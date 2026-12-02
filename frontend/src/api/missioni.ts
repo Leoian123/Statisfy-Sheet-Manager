@@ -4,6 +4,10 @@
 import { request } from "./client";
 import type { Concedibili, Concessione, RigaConcessione, BonusCorpo } from "./titoli";
 import type { Ticket } from "./tickets";
+import type { RepMissione } from "../lib/organizzazioniMaster";
+
+/** D335: la reputazione come ricompensa, come si manda (verso il committente o un bersaglio per id). */
+export interface RepMissioneIn { verso: string; id?: number; valore: number }
 
 const enc = encodeURIComponent;
 const M = "/missioni";
@@ -25,6 +29,8 @@ export interface RicompensaIn {
 export interface Obiettivo {
   id: number; testo: string; ordine: number; conteggio: number; conteggio_totale: number | null;
   segreto: boolean; rivelato: boolean; spuntato: boolean; spuntato_at: string | null;
+  /** D335: la reputazione che dà quando è fatto */
+  reputazione?: RepMissione[];
 }
 export type StatoFinale = "aperto" | "scaduto" | "raggiunto";
 export interface Finale {
@@ -33,6 +39,8 @@ export interface Finale {
   scadenza_s: number | null; scade_a: number | null; secondi_rimasti: number | null;
   calendario: { secondi: number } | null; stato: StatoFinale; scadenza_vista: boolean;
   condizioni: number[]; pronto: boolean; ricompense: Ricompensa[]; apre_missione: { id: number; titolo: string } | null;
+  /** D335: la reputazione che dà quando è raggiunto */
+  reputazione?: RepMissione[];
 }
 export interface Membro { tipo: "pg" | "npc" | "creatura" | "assente"; id: number | null; nome: string }
 export interface Consegna {
@@ -120,11 +128,12 @@ export interface ObiettivoCorpo {
 }
 export interface ObiettivoModifica {
   testo?: string; conteggio_totale?: number | null; conteggio?: number; spuntato?: boolean; rivelato?: boolean; ordine?: number;
+  reputazione?: RepMissioneIn[];
 }
 export interface FinaleCorpo {
   missione_id?: number; partecipazione_id?: number; titolo?: string; descrizione?: string | null; fallimento?: boolean;
   committente?: Committente | null; segreto?: boolean; scadenza_s?: number | null; apre_missione_id?: number | null;
-  condizioni?: number[]; ricompense?: RicompensaIn[];
+  condizioni?: number[]; ricompense?: RicompensaIn[]; reputazione?: RepMissioneIn[];
   // solo nella modifica
   rivelato?: boolean; secondi_rimasti?: number | null; scadenza_vista?: boolean; ordine?: number;
 }
