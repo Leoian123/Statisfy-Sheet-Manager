@@ -18,6 +18,7 @@ import { ModificatoriEditor } from "../../components/ModificatoriEditor";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
+import { voceDaRicerca } from "../../lib/daCompletare";
 import { bozzaDa, erroreBozze, righeDa, testoModificatori } from "../../lib/modificatori";
 import { bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
 import {
@@ -33,7 +34,7 @@ const FLAG_DANNO = ["tick_danno", "riflesso"];
 
 export function StatusCatalogo() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.status);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const [scelta, setScelta] = useState<number | "nuova" | null>(() => voceDaRicerca(window.location.search));  // D360
   const [polarita, setPolarita] = useState<Polarita | "">("");
   const [derivaDa, setDerivaDa] = useState<number | null>(null);
   const [copiaDa, setCopiaDa] = useState<number | null>(null);

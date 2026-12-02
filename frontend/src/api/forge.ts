@@ -81,8 +81,18 @@ export interface ForgeMeta {
   assignable: ForgeKind[];
   /** Il wizard Oggetto (assente nella modalità dimostrativa) */
   oggetti?: ForgeOggetti;
+  /** D357: ciò che i wizard Classe, Razza e Titolo concedono, per id (assente nella modalità dimostrativa) */
+  concedibili?: ForgeConcedibili;
   /** Vocabolario della meccanica strutturata (passo Meccanica): assente nella modalità demo */
   mech?: MechVocabulary;
+}
+
+/** D357: le abilità (con `lingua` = della categoria «Lingua») e gli oggetti del catalogo; `lingua` = l'id della
+ *  categoria delle lingue, null se non c'è. */
+export interface ForgeConcedibili {
+  abilita: { id: number; nome: string; tipo: string; x: number; archiviata: boolean; lingua: boolean }[];
+  oggetti: { id: number; nome: string; archiviata: boolean }[];
+  lingua: number | null;
 }
 
 export interface ForgePreview { kind: ForgeKind; steps: string[]; first_bad: number; computed: Computed }

@@ -2330,3 +2330,30 @@ Esemplare = {id; nome; nome_proprio: string|null;
     `{grado?, pct?}`; `DELETE …/abilita/{istanza_id}`: le abilità sue (D346). Quelle della specie si cambiano nel
     bestiario.
   - Un esemplare che non è legato a quel PG: 422.
+
+## D357, D360: la Forgia chiede solo il nome, l'elenco «Da completare» (scelte 4700–4708)
+
+- `POST /api/forge/preview` e `POST /api/forge/entries` per `classes`, `races`, `titles`: basta `{name}`. I campi che
+  diventano concessioni, per id:
+  - classe: `abId` (l'abilità iniziale), `equip: [{oggetto_id, qty?}]` (oggetti, consegnati una volta con la quantità);
+    `ctype: "base"` = la classe si sceglie alla creazione (`scelta_creazione`);
+  - razza: `traitIds: int[]` (talenti razziali), `langIds: int[]` (lingue);
+  - titolo: `abId` (l'abilità che concede).
+  Un id che non è un'abilità o un oggetto del catalogo → 422 («Catalogo delle classi: …») e nulla nasce. Gli altri
+  campi (e il testo delle bozze di prima: `ab`, `equip[].name`, `traits`, `langs`, `effText`) vanno nella descrizione.
+- `GET /api/forge/meta` → anche `concedibili: {abilita: [{id, nome, tipo, x, archiviata, lingua: bool}], oggetti:
+  [{id, nome, archiviata}], lingua: int|null}` (`lingua` = la categoria «Lingua» delle skill).
+- `GET /api/catalogo/da-completare` (solo Master; il giocatore 403) → `{righe: RigaDaCompletare[]}`:
+
+```
+RigaDaCompletare = {tipo: string;        // voce.tipo («classe», «creatura», «abilita»…), oppure «esemplare»
+  tipo_nome: string;                      // come lo legge il Master («Classe», «Specie», «Maledizione», «Esemplare»…)
+  sottotipo: string|null;                 // il tipo di un'abilità
+  id: int; nome: string;
+  motivo: string;                         // «Abbozzo: …», oppure le righe «Bonus:/Malus:» o «Passiva:» ancora testo
+  pg_id: int|null}                        // solo un esemplare: il PG a cui è legato
+```
+
+  Abbozzi di ogni tipo (`stato = 'abbozzo'`, non archiviati), poi le maledizioni con una riga «Bonus:» o «Malus:» in
+  descrizione e senza modificatori né concessioni, poi gli esemplari con una riga «Passiva:» e senza abilità passive
+  sue.

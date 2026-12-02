@@ -14,6 +14,7 @@ import { famigliApi } from "../api/famigli";
 import type { Character, Esemplare } from "../api/types";
 import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
 import { MaledizioniPortatore } from "./Maledizioni";
+import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 
 interface Props { c: Character; master: boolean; onReload: () => void }
@@ -40,7 +41,6 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
       const r = await catalogoApi.creature();
       const vive = r.creature.filter((s) => !s.archiviata);
       setSpecie(vive);
-      setLega((l) => l && { ...l, specie: vive[0]?.id ?? null });
     } catch (e) { setError(errorText(e)); }
   }
 
@@ -100,9 +100,10 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
           ? <p className="small muted">Il bestiario è vuoto: crea la specie nel <Link to="/master/catalogo/bestiario">bestiario</Link>.</p> : (
             <div className="lu-form pg-st-form anim-in">
               <div className="field pg-st-chi"><label className="label" htmlFor="fam-sp">Specie</label>
-                <select className="input" id="fam-sp" value={lega.specie ?? ""} onChange={(e) => setLega({ ...lega, specie: Number(e.target.value) })}>
-                  {specie.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.abbozzo ? " (abbozzo)" : ""}</option>)}
-                </select></div>
+                <SceltaRicerca id="fam-sp" label="Specie" placeholder="Scrivi per cercare…" value={lega.specie != null ? String(lega.specie) : ""}
+                  opzioni={specie.map((s) => ({ value: String(s.id), nome: `${s.nome}${s.abbozzo ? " (abbozzo)" : ""}`, alias: [s.nome, ...s.alias],
+                    dettaglio: [s.livello_base != null ? `Lv ${s.livello_base}` : "", s.rarita_nome, s.descrizione].filter(Boolean).join(" · ") || undefined }))}
+                  onChange={(v) => setLega({ ...lega, specie: v ? Number(v) : null })} /></div>
               <div className="field"><label className="label" htmlFor="fam-nome">Nome</label>
                 <input className="input" id="fam-nome" maxLength={80} placeholder="quello della specie" value={lega.nome} onChange={(e) => setLega({ ...lega, nome: e.target.value })} /></div>
               <div className="field"><label className="label" htmlFor="fam-liv">Livello</label>

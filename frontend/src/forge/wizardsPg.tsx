@@ -1,9 +1,11 @@
 /* Forgia · gruppo "Personaggi": Skill, Classe, Razza, Titolo (porting di mockup/screens/wizards-master.js). */
 import type { Draft, ForgeMeta } from "../api/forge";
 import {
-  CheckF, clone, DASH, Decided, filled, Lines, NameOr, NumF, Picks, PvRow, PvSec, PvText, PvWin, RarityChip, Ref, Req,
+  CheckF, clone, DASH, Decided, filled, Lines, NameOr, NumF, Picks, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
   RuleChip, SelF, TextF, charOpts, nf, ni, signed, type WCtx, type WizardDef, GroupF } from "./engine";
 import { MechStep } from "./MechStep";
+import { nomeDi, ScegliConcessa, ScegliConcesse } from "./Concesse";
+import { idsDi } from "../lib/forgiaConcessioni";
 
 // Le statistiche proposte vengono dalle API (meta.stats): le quattro di sistema più tutte le emergenti del catalogo
 const statName = (meta: ForgeMeta, k: string) => meta.stats.find((s) => s.code === k)?.name;
@@ -125,53 +127,45 @@ const classe: WizardDef = {
   desc: "Classe base, avanzata o di produzione: come si sblocca, abilità iniziale, equipaggiamento e talenti.",
   heading: "Nuova classe",
   intro: "Alla creazione esistono solo le quattro classi base; le altre si sbloccano giocando, e la via la decide il narratore caso per caso (Progressione, Sezione 2).",
-  fresh: (meta) => ({ name: "", ctype: "avanzata", focus: "", from: "", unlock: "", teacher: "", minLevel: "", keyStats: [],
-    abMode: meta.library_skills.length ? "lib" : "new", abLib: meta.library_skills[0]?.name ?? "",
-    ab: { name: "", res: "SP", cost: "", cd: "", effect: "" }, equip: [{ name: "", note: "" }], tal: { 5: "", 10: "", 15: "", 20: "" } }),
+  fresh: () => ({ name: "", ctype: "", focus: "", from: "", unlock: "", teacher: "", minLevel: "", keyStats: [],
+    abId: "", equip: [], tal: { 5: "", 10: "", 15: "", 20: "" }, _nuove: [] }),
   steps: [
     { render: (x) => <>
-      <TextF path="name" label="Nome della classe" req max={40} ph="es. Paladino, Domatore, Conciatore" />
-      <Picks path="ctype" label="Tipo" opts={x.meta.class_types} />
-      {x.d.ctype === "base" && <div className="sysmsg"><span className="tag">[ATTENZIONE]</span><span>Il regolamento prevede solo quattro classi base (Guerriero, Mago, Ladro, Chierico). Una quinta cambia la creazione per tutti.</span></div>}
-      <TextF path="focus" label="Descrizione e focus" req area ph="es. Combattente sacro: protegge gli alleati e punisce i non-morti" />
+      <TextF path="name" label="Nome della classe" req max={120} ph="es. Paladino, Domatore, Conciatore" hint="Basta il nome (D357): il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Classi." />
+      <Picks path="ctype" label="Tipo" opts={[{ v: "", l: "Non definito" }, ...x.meta.class_types]} />
+      {x.d.ctype === "base" && <div className="sysmsg"><span className="tag">[ATTENZIONE]</span><span>Una classe base si sceglie creando un personaggio. Il regolamento prevede solo quattro classi base (Guerriero, Mago, Ladro, Chierico): una quinta cambia la creazione per tutti.</span></div>}
+      <TextF path="focus" label="Descrizione e focus" area ph="es. Combattente sacro: protegge gli alleati e punisce i non-morti" />
     </> },
     { render: (x) => <>
       {x.d.ctype === "base"
         ? <div className="sysmsg gold"><span className="tag">[SBLOCCO]</span><span>Classe base: disponibile alla creazione del personaggio.</span></div>
         : <>
           <SelF path="from" label="Classe di partenza" opts={[{ v: "", l: "Qualsiasi" }, ...(x.c.from_options ?? x.meta.classes)]} />
-          <TextF path="unlock" label="Come si sblocca giocando" req area ph="es. Completare l'addestramento al Tempio di Luxor e farsi benedire da un Paladino di livello 200+"
+          <TextF path="unlock" label="Come si sblocca giocando" area ph="es. Completare l'addestramento al Tempio di Luxor e farsi benedire da un Paladino di livello 200+"
             hint="Non c'è uno schema unico: un Paladino finisce un addestramento, un domatore di draghi o una maid hanno strade diverse." />
           <div className="wz-grid2"><TextF path="teacher" label="Chi la insegna o dove" ph="es. Fra' Teodoro, Tempio di Luxor" /><NumF path="minLevel" label="Livello minimo (facoltativo)" min={1} max={999} /></div>
         </>}
-      <Picks path="keyStats" label="Statistiche chiave" multi req opts={x.meta.stats.map((s) => ({ v: s.code, l: s.code, sub: s.name }))} />
+      <Picks path="keyStats" label="Statistiche chiave (facoltative)" multi opts={x.meta.stats.map((s) => ({ v: s.code, l: s.code, sub: s.name }))} />
     </> },
-    { render: (x) => {
-      const skills = x.meta.library_skills;
-      return <>
-        <Picks path="abMode" label="Origine" opts={[
-          { v: "lib", l: "Dalla libreria", sub: skills.length ? `${skills.length} skill create` : "nessuna skill ancora", disabled: !skills.length, title: skills.length ? undefined : "Crea prima una skill con il wizard Skill" },
-          { v: "new", l: "Nuova qui", sub: "abilità attiva" }]} />
-        {x.d.abMode === "lib"
-          ? <SelF path="abLib" label="Skill della libreria" opts={skills.map((s) => ({ v: s.name, l: `${s.name} · ${s.type} · ${s.mode}` }))} />
-          : <>
-            <TextF path="ab.name" label="Nome dell'abilità" req max={40} ph="es. Giuramento" />
-            <div className="wz-grid2">
-              <Picks path="ab.res" label="Risorsa" opts={["SP", "MP"]} />
-              <div className="wz-grid2"><NumF path="ab.cost" label="Costo" req min={1} /><NumF path="ab.cd" label="Cooldown" req min={0} max={99} /></div>
-            </div>
-            <TextF path="ab.effect" label="Effetto" req area rows={2} />
-          </>}
-        <Ref>Riferimento, classi base: Attacco Possente (15 SP, +50% danno fisico, cd 3) · Dardo Magico (20 MP, colpisce sempre, cd 1) · Colpo Furtivo (10 SP, +100% critico se non visto, cd 2) · Cura Minore (25 MP, 40–60 HP, cd 1).</Ref>
-      </>;
-    } },
     { render: (x) => <>
-      <GroupF label={<>Equipaggiamento iniziale<Req /></>}>
-        <Lines what="l'oggetto" items={x.d.equip as Draft[]} minItems={1} onRemove={(i) => x.upd((d) => { d.equip.splice(i, 1); })} render={(_, i) => <>
-          <TextF path={`equip.${i}.name`} label="Oggetto" cls="wz-grow" ph="es. Spada di Ferro" />
-          <TextF path={`equip.${i}.note`} label="Nota" ph="es. Req 15 STR" />
-        </>} />
-        <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.equip.push({ name: "", note: "" }); })}>＋ Aggiungi oggetto</button></div>
+      <ScegliConcessa cosa="attiva" label="Abilità iniziale" value={x.d.abId} vuota="Nessuna, per ora"
+        onScegli={(d, id) => { d.abId = id ?? ""; }}
+        hint="È un'abilità del catalogo che la classe concede: chi riceve la classe la riceve. Se non c'è, scrivi il nome e scegli «+ Crea»: nasce nel catalogo e la completi in Mondo → Abilità." />
+      {filled((x.d.ab as Draft | undefined)?.name) && !x.d.abId && (
+        <p className="hint">Bozza di prima: «{String((x.d.ab as Draft).name).trim()}» è scritta come testo e finirà nella descrizione. Sceglila dal catalogo per farne una concessione.</p>
+      )}
+      <Ref>Riferimento, classi base: Attacco Possente (15 SP, +50% danno fisico, cd 3) · Dardo Magico (20 MP, colpisce sempre, cd 1) · Colpo Furtivo (10 SP, +100% critico se non visto, cd 2) · Cura Minore (25 MP, 40–60 HP, cd 1).</Ref>
+    </> },
+    { render: (x) => <>
+      <GroupF label="Equipaggiamento iniziale">
+        <Lines what="l'oggetto" items={x.d.equip as Draft[]} onRemove={(i) => x.upd((d) => { d.equip.splice(i, 1); })} render={(r, i) => (r as Draft).oggetto_id == null && filled((r as Draft).name)
+          ? <span className="small wz-grow" title="Scritto come testo in una bozza di prima: finirà nella descrizione">{String((r as Draft).name)} <span className="muted">(testo)</span></span>
+          : <>
+            <ScegliConcessa cosa="oggetto" label="Oggetto" value={(r as Draft).oggetto_id} onScegli={(d, id) => { d.equip[i].oggetto_id = id; }} />
+            <NumF path={`equip.${i}.qty`} label="Quantità" cls="wz-narrow" min={1} ph="1" />
+          </>} />
+        <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.equip.push({ oggetto_id: null, qty: 1 }); })}>＋ Aggiungi oggetto</button></div>
+        <span className="hint">Ogni oggetto è una concessione della classe: si consegna una volta, con la quantità, a chi la riceve (D170). Un oggetto che non c'è nasce abbozzo con «+ Crea».</span>
       </GroupF>
       <GroupF label="Percorso talenti suggerito">
         <div className="wz-grid2">{x.meta.talent_levels.map((l) => <TextF key={l} path={`tal.${l}`} label={`Livello ${l}`} ph={l === 5 ? "es. Ispeziona" : ""} />)}</div>
@@ -181,7 +175,9 @@ const classe: WizardDef = {
   ],
   preview: ({ d, c, meta }) => {
     const sk = c.skill as Draft | null | undefined;
-    const eq = (d.equip as Draft[]).filter((e) => filled(e.name));
+    const ab = nomeDi({ meta, d }, d.abId);
+    const eq = (d.equip as Draft[]).map((e) => ({ name: e.oggetto_id ? nomeDi({ meta, d }, e.oggetto_id) : String(e.name ?? ""),
+      note: e.oggetto_id ? (Number(e.qty) > 1 ? `×${e.qty}` : "") : String(e.note ?? "") })).filter((e) => filled(e.name));
     return (
       <PvWin tag="CLASSE" head={<NameOr s={d.name} ph="Classe senza nome" />}>
         <PvRow label="Tipo">{c.label || DASH}</PvRow>
@@ -192,11 +188,14 @@ const classe: WizardDef = {
         <PvRow label="Stat chiave">{d.keyStats.length ? <span className="pv-chips">{(d.keyStats as string[]).map((k) => <span key={k} className="chip violet" title={statName(meta, k)}>{k}</span>)}</span> : DASH}</PvRow>
         <PvText label="Focus" text={d.focus} />
         <PvSec label="Abilità iniziale" />
-        {sk && filled(sk.name)
-          ? <PvRow label={sk.name} tip={[c.skill_line, sk.fromLibrary ? "Collegata alla libreria." : ""]}>{sk.mode === "attiva" && sk.cost ? <span className="num">{sk.cost} {sk.res}</span> : "Passiva"}</PvRow>
-          : <PvRow label="Abilità">{DASH}</PvRow>}
+        {ab
+          ? <PvRow label={ab} tip="Concessa dalla classe: un'abilità del catalogo, per id">concessa</PvRow>
+          : sk && filled(sk.name)
+            ? <PvRow label={sk.name} tip={[c.skill_line, "Testo di una bozza di prima: va nella descrizione"]}>testo</PvRow>
+            : <PvRow label="Abilità">{DASH}</PvRow>}
         <PvSec label="Equipaggiamento" />
         {eq.length ? eq.map((e, i) => <PvRow key={i} label={e.name.trim()}>{filled(e.note) ? e.note.trim() : DASH}</PvRow>) : <PvRow label="Oggetti">{DASH}</PvRow>}
+        {d.ctype === "base" && <PvRow label="Creazione" tip="Una classe base si sceglie creando un personaggio">sì</PvRow>}
         <PvSec label="Percorso talenti" />
         {meta.talent_levels.map((l) => <PvText key={l} label={`Livello ${l}`} text={d.tal[l]} n={30} />)}
       </PvWin>
@@ -215,8 +214,8 @@ const razza: WizardDef = {
   desc: "Razza nativa con origine, talenti razziali e statistiche libere, lingue e rapporti.",
   heading: "Nuova razza",
   intro: "Chi arriva ad Aethermoor si manifesta umano; tratti di altre razze si acquisiscono con benedizioni, trasformazioni o rituali (Ambientazione, Razze e popolazioni).",
-  fresh: () => ({ name: "", origin: "", originNote: "", desc: "", acquire: "", traits: [{ name: "", effect: "" }],
-    mods: ["STR", "DEX", "VIT", "INT"].map((code) => ({ code, val: 0 })), langs: "", life: "", rel: [{ race: "Umani", rel: "Neutrali" }] }),
+  fresh: () => ({ name: "", origin: "", originNote: "", desc: "", acquire: "", traitIds: [], langIds: [],
+    mods: ["STR", "DEX", "VIT", "INT"].map((code) => ({ code, val: 0 })), life: "", rel: [], _nuove: [] }),
   steps: [
     { render: (x) => <>
       <GroupF label="Parti da una razza dell'ambientazione">
@@ -226,20 +225,20 @@ const razza: WizardDef = {
           })}>{t.name}</button>))}</div>
         <span className="hint">Riempie nome, origine e descrizione da Ambientazione.txt. Talenti e numeri restano da decidere.</span>
       </GroupF>
-      <TextF path="name" label="Nome" req max={40} />
+      <TextF path="name" label="Nome" req max={120} hint="Basta il nome (D357): il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Razze." />
       <div className="wz-grid2">
-        <SelF path="origin" label="Origine o regno" req opts={[{ v: "", l: "Scegli…" }, ...x.meta.kingdoms, ...x.meta.race_origins_extra]} />
+        <SelF path="origin" label="Origine o regno" opts={[{ v: "", l: "Non definita" }, ...x.meta.kingdoms, ...x.meta.race_origins_extra]} />
         <TextF path="originNote" label="Dettaglio del luogo" ph="es. Heartwood, foreste del nord" />
       </div>
-      <TextF path="desc" label="Descrizione" req area />
+      <TextF path="desc" label="Descrizione" area />
       <TextF path="acquire" label="Come la ottiene un Immortale (facoltativo)" area rows={2} ph="es. Rituale ancestrale nel cuore di Heartwood" hint="Benedizione divina, trasformazione magica o rituale ancestrale." />
     </> },
-    { render: (x) => <GroupF label={<>Talenti razziali<Req /> <Decided why={DEC_RACE} /></>}>
-      <Lines what="il talento" items={x.d.traits as Draft[]} minItems={1} onRemove={(i) => x.upd((d) => { d.traits.splice(i, 1); })} render={(_, i) => <>
-        <TextF path={`traits.${i}.name`} label="Talento" ph="es. Scurovisione" />
-        <TextF path={`traits.${i}.effect`} label="Effetto" cls="wz-grow" ph="es. Vede al buio fino a 30 metri" />
-      </>} />
-      <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.traits.push({ name: "", effect: "" }); })}>＋ Aggiungi talento</button></div>
+    { render: (x) => <GroupF label={<>Talenti razziali <Decided why={DEC_RACE} /></>}>
+      <ScegliConcesse cosa="passiva" path="traitIds" label="Talenti razziali"
+        hint="Ogni talento razziale è un'abilità del catalogo che la razza concede (es. Scurovisione). Se non c'è, scrivi il nome e «+ Crea»: nasce come abilità passiva e l'effetto lo completi in Mondo → Abilità." />
+      {(x.d.traits as Draft[] | undefined)?.some((t) => filled(t.name)) && (
+        <p className="hint">Bozza di prima: {(x.d.traits as Draft[]).filter((t) => filled(t.name)).map((t) => `«${String(t.name).trim()}»`).join(", ")} sono scritti come testo e finiranno nella descrizione.</p>
+      )}
     </GroupF> },
     { render: (x) => <GroupF label={<>Statistiche aggiunte dalla razza <Decided why={DEC_RACE} /></>}>
       <Lines what="la statistica" items={x.d.mods as Draft[]} onRemove={(i) => x.upd((d) => { d.mods.splice(i, 1); })} render={(_, i) => <>
@@ -253,10 +252,12 @@ const razza: WizardDef = {
       <span className="hint">Qualsiasi statistica, anche avanzata e anche negativa, senza limiti. Finiscono nella colonna «Altro» del PG. L'anteprima mostra un PG di livello 1 della razza rispetto a un umano.</span>
     </GroupF> },
     { render: (x) => <>
-      <div className="wz-grid2">
-        <TextF path="langs" label="Lingue" req ph="es. Comune, Eldarin" />
-        <NumF path="life" label="Durata della vita (anni)" req min={1} ph="es. 120" />
-      </div>
+      <ScegliConcesse cosa="lingua" path="langIds" label="Lingue"
+        hint={x.meta.concedibili?.lingua
+          ? "Le lingue sono skill della categoria «Lingua»: la razza le concede. Una lingua che non c'è nasce con «+ Crea»."
+          : "Le lingue sono skill: il catalogo non ha la categoria «Lingua», quindi «+ Crea» fa una skill senza categoria."} />
+      {filled(x.d.langs) && <p className="hint">Bozza di prima: «{String(x.d.langs)}» è testo e finirà nella descrizione.</p>}
+      <NumF path="life" label="Durata della vita (anni)" min={1} ph="es. 120" />
       <GroupF label="Rapporti con le altre razze">
         <Lines what="il rapporto" items={x.d.rel as Draft[]} onRemove={(i) => x.upd((d) => { d.rel.splice(i, 1); })} render={(_, i) => <>
           <TextF path={`rel.${i}.race`} label="Razza" cls="wz-grow" ph="es. Nani" />
@@ -267,8 +268,10 @@ const razza: WizardDef = {
       </GroupF>
     </> },
   ],
-  preview: ({ d, c }) => {
-    const traits = (d.traits as Draft[]).filter((t) => filled(t.name));
+  preview: ({ d, c, meta }) => {
+    const traits = [...idsDi(d.traitIds).map((i) => ({ name: nomeDi({ meta, d }, i) || `#${i}`, effect: "abilità concessa" })),
+      ...((d.traits ?? []) as Draft[]).filter((t) => filled(t.name))];
+    const lingue = [...idsDi(d.langIds).map((i) => nomeDi({ meta, d }, i) || `#${i}`), ...(filled(d.langs) ? [String(d.langs)] : [])];
     const mods = Object.entries((c.mods ?? {}) as Record<string, number>).filter(([, v]) => v);
     return (
       <PvWin tag="RAZZA" head={<NameOr s={d.name} ph="Razza senza nome" />}>
@@ -276,7 +279,7 @@ const razza: WizardDef = {
         <PvText label="Descrizione" text={d.desc} />
         {filled(d.acquire) && <PvText label="Per gli Immortali" text={d.acquire} />}
         <PvSec label="Talenti razziali" />
-        {traits.length ? traits.map((t, i) => <PvText key={i} label={t.name.trim()} text={t.effect} n={32} />) : <PvRow label="Talenti">{DASH}</PvRow>}
+        {traits.length ? traits.map((t, i) => <PvText key={i} label={String(t.name).trim()} text={t.effect} n={32} />) : <PvRow label="Talenti">{DASH}</PvRow>}
         <PvSec label="Statistiche" />
         <PvRow label="Bonus razziali">{mods.length ? mods.map(([k, v]) => `${k} ${signed(v)}`).join(" · ") : "nessuno"}</PvRow>
         <PvSec label="PG di livello 1" />
@@ -287,7 +290,7 @@ const razza: WizardDef = {
           </PvRow>;
         })}
         <PvSec label="Vita e rapporti" />
-        <PvText label="Lingue" text={d.langs} />
+        <PvText label="Lingue" text={lingue.join(", ")} />
         <PvRow label="Durata della vita">{Number(d.life) >= 1 ? <><span className="num">{ni(d.life)}</span> anni</> : DASH}</PvRow>
         {(d.rel as Draft[]).filter((r) => filled(r.race)).map((r, i) => <PvRow key={i} label={r.race.trim()}>{r.rel}</PvRow>)}
       </PvWin>
@@ -305,14 +308,14 @@ const titolo: WizardDef = {
   desc: "Titolo con rarità, bonus, effetto, requisiti, segreti, incompatibilità ed evoluzione (che sostituisce il precedente).",
   heading: "Nuovo titolo",
   intro: "Struttura di un titolo: nome, rarità, effetti (bonus, attiva, passiva, stat sbloccate) e requisiti: azione, contesto, testimoni (Sistema Status Sociale, Sezione 1).",
-  fresh: () => ({ name: "", rarity: "Comune", how: "", bonus: [{ code: "STR", val: "" }], effType: "nessuno", effText: "", unlocks: "",
-    trigger: "", context: "", witnesses: "", secret: false, reveal: "", incompat: [], incompatFree: "", prev: "", next: "", evoCond: "", charId: "" }),
+  fresh: () => ({ name: "", rarity: "", how: "", bonus: [], abId: "", unlocks: "",
+    trigger: "", context: "", witnesses: "", secret: false, reveal: "", incompat: [], incompatFree: "", prev: "", next: "", evoCond: "", charId: "", _nuove: [] }),
   steps: [
     { render: (x) => <>
-      <TextF path="name" label="Nome evocativo" req max={50} ph="es. Ammazzadraghi" />
-      <Picks path="rarity" label="Rarità" opts={x.meta.rarities.map((r) => ({ v: r.name, l: r.name, rarity: r.name }))} />
-      <Ref>{x.meta.title_acq[x.d.rarity] ? `Rarità ${x.d.rarity}: ${x.meta.title_acq[x.d.rarity]}.` : `La tabella dei titoli non descrive il grado ${x.d.rarity}: sta tra Epico e Leggendario nella scala unica.`}</Ref>
-      <TextF path="how" label="Come si ottiene" req area rows={2} ph="es. Uccidere da solo un drago di oltre 300 anni" />
+      <TextF path="name" label="Nome evocativo" req max={120} ph="es. Ammazzadraghi" hint="Basta il nome (D357): il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Titoli." />
+      <Picks path="rarity" label="Rarità" opts={[{ v: "", l: "Non definita" }, ...x.meta.rarities.map((r) => ({ v: r.name, l: r.name, rarity: r.name }))]} />
+      {x.d.rarity && <Ref>{x.meta.title_acq[x.d.rarity] ? `Rarità ${x.d.rarity}: ${x.meta.title_acq[x.d.rarity]}.` : `La tabella dei titoli non descrive il grado ${x.d.rarity}: sta tra Epico e Leggendario nella scala unica.`}</Ref>}
+      <TextF path="how" label="Come si ottiene" area rows={2} ph="es. Uccidere da solo un drago di oltre 300 anni" />
     </> },
     { render: (x) => <>
       <GroupF label="Bonus alle statistiche">
@@ -323,15 +326,16 @@ const titolo: WizardDef = {
         <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.bonus.push({ code: "STR", val: "" }); })}>＋ Aggiungi bonus</button></div>
         <span className="hint">Salvando, il titolo nasce nel catalogo dei titoli (Mondo → Catalogo → Titoli) e i bonus diventano suoi: chi lo possiede li vede nella colonna «Titoli», calcolata. {x.meta.title_examples[x.d.rarity] ? `Esempio ${x.d.rarity} dal regolamento: ${x.meta.title_examples[x.d.rarity]}.` : ""}</span>
       </GroupF>
-      <Picks path="effType" label="Effetto speciale" opts={[{ v: "nessuno", l: "Nessuno" }, { v: "passivo", l: "Passivo" }, { v: "attivo", l: "Attivo" }]} />
-      {x.d.effType !== "nessuno" && <TextF path="effText" label={x.d.effType === "attivo" ? "Effetto dell'abilità attiva (costo, durata, ricarica)" : "Effetto dell'abilità passiva"} req area rows={2}
-        ph={x.d.effType === "attivo" ? "es. Invulnerabile per 10 secondi, una volta al giorno" : "es. +5% critici contro umanoidi"} />}
+      <ScegliConcessa cosa="passiva" label="Abilità concessa (effetto speciale)" value={x.d.abId} vuota="Nessuna"
+        onScegli={(d, id) => { d.abId = id ?? ""; }}
+        hint="Ciò che il titolo fa di speciale è un'abilità del catalogo (passiva o attiva) che il titolo concede. Se non c'è, scrivi il nome e «+ Crea»: nasce come passiva e la completi in Mondo → Abilità (un'attiva si crea lì)." />
+      {filled(x.d.effText) && !x.d.abId && <p className="hint">Bozza di prima: l'effetto «{String(x.d.effText).trim()}» è testo e finirà nella descrizione.</p>}
       <TextF path="unlocks" label="Statistiche sbloccate (facoltativo)" ph="es. Autorità" />
     </> },
     { render: (x) => {
       const others = ((x.c.known ?? x.meta.known_titles) as { name: string; rarity: string }[]).filter((t) => t.name !== String(x.d.name).trim());
       return <>
-        <TextF path="trigger" label="Azione scatenante" req area rows={2} ph="es. Infliggere il colpo di grazia a un drago" />
+        <TextF path="trigger" label="Azione scatenante" area rows={2} ph="es. Infliggere il colpo di grazia a un drago" />
         <div className="wz-grid2"><TextF path="context" label="Contesto" ph="es. Combattendo da solo" /><TextF path="witnesses" label="Testimoni" ph="es. Almeno un PNG sopravvissuto" /></div>
         <CheckF path="secret" label="Titolo segreto" hint="I titoli segreti si rivelano solo in momenti specifici." />
         {x.d.secret && <TextF path="reveal" label="Quando si rivela" req ph="es. Al cospetto di un drago antico" />}
@@ -361,12 +365,13 @@ const titolo: WizardDef = {
     const inc = (c.incompat ?? []) as string[];
     const a = c.assign as Draft | null | undefined;
     return (
-      <PvWin tag="TITOLO" head={<><NameOr s={d.name} ph="Titolo senza nome" /> <RarityChip rarity={d.rarity} /></>}>
+      <PvWin tag="TITOLO" head={<><NameOr s={d.name} ph="Titolo senza nome" /> {d.rarity && <RarityChip rarity={d.rarity} />}</>}>
         <PvText label="Acquisizione" text={d.how} />
         <PvSec label="Effetti" />
         <PvRow label="Bonus" tip={Object.entries(bonus).map(([k, v]) => `${k} ${signed(v)}`)}>
           {rows.length ? rows.map((b) => `${b.code === "ALL" ? "Tutte" : b.code} ${signed(b.val)}`).join(" · ") : DASH}</PvRow>
-        {d.effType !== "nessuno" && <PvText label={d.effType === "attivo" ? "Attivo" : "Passivo"} text={d.effText} />}
+        {d.abId ? <PvRow label="Abilità" tip="Concessa dal titolo: un'abilità del catalogo, per id">{nomeDi({ meta, d }, d.abId) || DASH}</PvRow>
+          : filled(d.effText) && <PvText label="Effetto (testo)" text={d.effText} />}
         {filled(d.unlocks) && <PvText label="Sblocca" text={d.unlocks} />}
         <PvSec label="Requisiti" />
         <PvText label="Azione" text={d.trigger} />

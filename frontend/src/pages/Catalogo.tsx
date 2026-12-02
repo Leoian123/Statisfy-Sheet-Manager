@@ -1,11 +1,12 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
    Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Titoli · Talenti · Classi · Razze · Oggetti ·
-   Categorie degli oggetti · Bestiario · Gruppi · Import/Export (D355). Le abilità hanno la loro scheda
+   Categorie degli oggetti · Bestiario · Gruppi · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Bestiario } from "./catalogo/Bestiario";
 import { CategorieOggetti, Oggetti } from "./catalogo/Oggetti";
 import { Classi } from "./catalogo/Classi";
+import { DaCompletare } from "./catalogo/DaCompletare";
 import { Gruppi } from "./catalogo/Gruppi";
 import { ImportExport } from "./catalogo/ImportExport";
 import { Magia } from "./catalogo/Magia";
@@ -19,6 +20,7 @@ import "../styles/abilita.css";
 import "../styles/catalogo.css";
 
 const SEZIONI = [
+  { key: "da-completare", label: "Da completare", titolo: "D360: gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi, in un elenco solo", vista: DaCompletare },
   { key: "statistiche", label: "Statistiche", titolo: "Codice, nome, Fede e Fortuna", vista: Statistiche },
   { key: "risorse", label: "Risorse", titolo: "Risorse, formule, rigenerazioni e contesti", vista: Risorse },
   { key: "magia", label: "Magia", titolo: "Sfere, compatibilità, dei e domini divini", vista: Magia },
@@ -37,7 +39,7 @@ const SEZIONI = [
 export function Catalogo() {
   const { sezione } = useParams();
   const scelta = SEZIONI.find((s) => s.key === sezione);
-  if (!scelta) return <Navigate to={`/master/catalogo/${SEZIONI[0].key}`} replace />;
+  if (!scelta) return <Navigate to="/master/catalogo/statistiche" replace />;
   const Vista = scelta.vista;
   return (
     <div className="ct-pagina">

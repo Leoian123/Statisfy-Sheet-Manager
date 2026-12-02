@@ -6,6 +6,7 @@ import { errorText } from "../../api/client";
 import { chiaveBozza, deposito, leggiBozza, puoiLasciare, scriviBozza, segnaModifiche, togliBozza, uguali, type BozzaSalvata } from "../../lib/bozze";
 import type { FormulaModulo } from "../../lib/catalogo";
 import { cerca, formulaTesto } from "../../lib/catalogo";
+import { voceDaRicerca } from "../../lib/daCompletare";
 import { useBusy } from "../../lib/useCharacter";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
@@ -22,7 +23,8 @@ export const lasciare = () => puoiLasciare((t) => window.confirm(t));
 /** Quale voce è aperta, con i passaggi del piano B: «Salva e nuova» apre un modulo nuovo vuoto, «Duplica» un modulo
  *  nuovo con i pezzi di una voce. `chiaveNuova` cambia a ogni modulo nuovo, così il modulo riparte da capo. */
 export function useScelta(setError: (e: string | null) => void) {
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  // D360: «Da completare» apre la voce dall'indirizzo (`?voce=<id>`); l'editor che non la ha non mostra nulla
+  const [scelta, setScelta] = useState<number | "nuova" | null>(() => voceDaRicerca(window.location.search));
   const [giro, setGiro] = useState(0);
   const [modello, setModello] = useState<number | null>(null);
   const vai = (v: number | "nuova" | null, da: number | null = null) => {

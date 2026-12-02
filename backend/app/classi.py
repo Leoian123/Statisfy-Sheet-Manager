@@ -321,23 +321,51 @@ def nomi_presi(db: Session) -> list[str]:
 def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = None) -> tuple[Classe, list[str]]:
     """La classe del catalogo che nasce da una classe della Forgia (D6). Dalla bozza vengono il nome, la descrizione
     (focus, come si sblocca, chi la insegna, livello minimo) e la **classe di provenienza**: il wizard la sceglie per
-    nome, e qui (con `per_nome`) diventa la madre, per id. Abilità iniziale, equipaggiamento e talenti della bozza
-    sono testo della voce di libreria: non diventano concessioni da soli. Ritorna (classe, note)."""
+    nome, e qui (con `per_nome`) diventa la madre, per id.
+    D357: solo il nome è obbligatorio. L'**abilità iniziale** (`abilita_id`) e l'**equipaggiamento** (`equip`:
+    [{oggetto_id, qty}]) diventano concessioni della classe, per id (la proposta di «vincolata» è quella delle classi;
+    un oggetto si consegna una volta, D170); il tipo «base» la rende sceglibile alla creazione (`scelta_creazione`).
+    Ciò che non ha un pezzo (tipo avanzata o di produzione, focus, sblocco, chi la insegna, livello minimo,
+    statistiche chiave, percorso dei talenti) e il testo delle bozze di prima (abilità e oggetti scritti) va nella
+    descrizione. Ritorna (classe, note)."""
     d = voce_libreria
     parti = [str(d.get("focus") or "").strip()]
-    if str(d.get("unlock") or "").strip():
+    if d.get("type") in ("avanzata", "produzione"):
+        parti.append(f"Tipo: {rules.CLASS_LABEL[d['type']]}")
+    if str(d.get("unlock") or "").strip() and d.get("type") != "base":
         parti.append(f"Come si sblocca: {str(d['unlock']).strip()}")
     if str(d.get("teacher") or "").strip():
         parti.append(f"Chi la insegna: {str(d['teacher']).strip()}")
     if d.get("minLevel"):
         parti.append(f"Livello minimo: {d['minLevel']}")
+    if d.get("keyStats"):
+        parti.append(f"Statistiche chiave: {', '.join(map(str, d['keyStats']))}")
+    sk = d.get("skill") if isinstance(d.get("skill"), Mapping) else None
+    if sk and str(sk.get("name") or "").strip():
+        parti.append(f"Abilità iniziale (testo): {sk['name']}" + (f" — {d['skill_text']}" if d.get("skill_text") else ""))
+    vecchi = [e for e in d.get("equip_testo") or [] if isinstance(e, Mapping)]
+    vecchi += [e for e in d.get("equip") or [] if isinstance(e, Mapping) and e.get("oggetto_id") is None and e.get("name")]
+    if vecchi:
+        parti.append("Equipaggiamento (testo): " + ", ".join(
+            f"{e['name']} ({e['note']})" if e.get("note") else str(e["name"]) for e in vecchi))
+    tal = {k: v for k, v in (d.get("talents") or {}).items() if str(v or "").strip()} if isinstance(d.get("talents"), Mapping) else {}
+    if tal:
+        parti.append("Percorso dei talenti: " + "; ".join(f"livello {k}: {str(v).strip()}" for k, v in tal.items()))
+    righe = []
+    if isinstance(d.get("abilita_id"), int):
+        righe.append({"oggetto_id": d["abilita_id"]})
+    for e in d.get("equip") or []:
+        if isinstance(e, Mapping) and isinstance(e.get("oggetto_id"), int):
+            righe.append({"oggetto_id": e["oggetto_id"], "vincolata": False,
+                          "parametri": {"quantita": e["qty"]} if isinstance(e.get("qty"), int) and e["qty"] > 1 else None})
     note, madre = [], None
     if d.get("from"):
         madre = per_nome(db, d["from"])
         if madre is None:
             note.append(f"La classe di provenienza «{d['from']}» non è nel catalogo: la classe nasce senza madre.")
     k = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
-             parent_id=madre.voce_id if madre is not None else None, creata_da=creata_da)
+             parent_id=madre.voce_id if madre is not None else None, scelta_creazione=d.get("type") == "base",
+             concessioni=righe if righe else _MANCA, creata_da=creata_da)
     return k, note
 
 

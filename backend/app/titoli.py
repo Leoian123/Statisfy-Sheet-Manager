@@ -213,17 +213,24 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
     un titolo della Forgia toglie il precedente, e con lui i suoi bonus (scelta 718; D21: il contributo dei titoli si
     calcola dai titoli posseduti). Il codice di una statistica diventa un id qui (`statistiche_fonte.da_codici`): uno
     che non è nel catalogo non diventa nulla, e lo dice la nota.
+    D357: solo il nome è obbligatorio. L'abilità che il titolo concede (`abilita_id`) è una concessione, per id.
+    Come si ottiene, un effetto scritto come testo (bozze di prima), ciò che sblocca, l'azione scatenante, il
+    contesto, i testimoni e quando si rivela un titolo segreto vanno nella descrizione.
     Ritorna il titolo e le note."""
     d = voce_libreria
     parti = [str(d.get("how") or "").strip()]
     eff = d.get("effect") if isinstance(d.get("effect"), Mapping) else None
     if eff and str(eff.get("text") or "").strip():
         parti.append(f"Effetto {eff.get('type') or ''}: {str(eff['text']).strip()}".replace("  ", " "))
-    if str(d.get("unlocks") or "").strip():
-        parti.append(f"Sblocca: {str(d['unlocks']).strip()}")
+    for chiave, etichetta in (("unlocks", "Sblocca"), ("trigger", "Azione scatenante"), ("context", "Contesto"),
+                              ("witnesses", "Testimoni"), ("reveal", "Segreto: si rivela")):
+        if str(d.get(chiave) or "").strip():
+            parti.append(f"{etichetta}: {str(d[chiave]).strip()}")
     righe, note = SF.da_codici(db, d.get("bonus"), vincolata=True, cosa="Bonus")
+    conc = [{"oggetto_id": d["abilita_id"]}] if isinstance(d.get("abilita_id"), int) else _MANCA
     t = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
-             rarita=rules.rarita_chiave(d.get("rarity")), statistiche=righe if righe else _MANCA, creata_da=creata_da)
+             rarita=rules.rarita_chiave(d.get("rarity")), statistiche=righe if righe else _MANCA, concessioni=conc,
+             creata_da=creata_da)
     return t, note
 
 

@@ -23,6 +23,7 @@ import {
   FILTRO_VUOTO, POTENZA_C, TIPO_BREVE, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
   moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, type Modulo,
 } from "../lib/abilita";
+import { voceDaRicerca } from "../lib/daCompletare";
 import { useBusy } from "../lib/useCharacter";
 import "../styles/abilita.css";
 
@@ -32,7 +33,7 @@ export function Abilita() {
   const [cat, setCat] = useState<Catalogo | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const [scelta, setScelta] = useState<number | "nuova" | null>(() => voceDaRicerca(window.location.search));  // D360: da «Da completare»
   // D121: «Crea una simile» apre un'abilità nuova che parte da quella indicata
   const [base, setBase] = useState<number | null>(null);
   const { busy, error, setError, run } = useBusy();
