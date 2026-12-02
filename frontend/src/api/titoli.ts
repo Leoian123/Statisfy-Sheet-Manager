@@ -79,7 +79,8 @@ export interface EsitoTitoloPng { npc: Npc; note: string[] }
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 export const titoliApi = {
   catalogo: () => request<SezTitoli>("GET", "/titoli"),
-  crea: (b: TitoloCorpo & { nome: string }) => request<SezTitoli>("POST", "/titoli", b),
+  /** `abbozzo` = nasce da un nome scritto al volo (D6): resta «da completare» finché non lo salvi dal catalogo */
+  crea: (b: TitoloCorpo & { nome: string; abbozzo?: boolean }) => request<SezTitoli>("POST", "/titoli", b),
   modifica: (id: number, b: TitoloCorpo) => request<SezTitoli>("PATCH", `/titoli/${id}`, b),
   archivia: (id: number, a: boolean) => request<SezTitoli>("POST", `/titoli/${id}/${stato(a)}`),
   dai: (charId: number, titoloId: number) => request<EsitoTitolo>("POST", `/titoli/pg/${charId}`, { titolo_id: titoloId }),

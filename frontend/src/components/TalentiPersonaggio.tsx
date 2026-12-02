@@ -14,6 +14,7 @@ import { motivoNonDare, raritaAmmesse } from "../lib/talenti";
 import { bonusDi, bonusTesti } from "../lib/titoli";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
+import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError, SysMsg } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -135,21 +136,19 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
         {master && !aperto && <div className="row"><button type="button" className="btn ghost tv-mini" disabled={busy} onClick={apri}>+ Dai talento</button></div>}
         {master && aperto && (
           !catalogo ? <p className="small muted">{error ? "" : "Caricamento del catalogo…"}</p>
-          : !catalogo.talenti.some((t) => !t.archiviata) ? (
-            <div className="row">
-              <span className="small muted spacer">Il catalogo dei talenti è vuoto: creali in Mondo → Catalogo → Talenti.</span>
-              <button type="button" className="btn ghost" onClick={() => setAperto(false)}>Chiudi</button>
-            </div>
-          ) : (
+          : (
             <div className="row tl-dai">
-              <select className="input" value={scelto ?? ""} aria-label="Talento del catalogo"
-                      onChange={(e) => { setScelto(e.target.value ? Number(e.target.value) : null); setRarita(DELLA_DEFINIZIONE); }}>
-                {catalogo.talenti.filter((t) => !t.archiviata).map((t) => {
-                  const motivo = motivoNonDare(t, tipo, id);
-                  return <option key={t.id} value={t.id} disabled={!!motivo} title={motivo || t.descrizione}>
-                    {t.nome}{t.rarita_nome ? ` (${t.rarita_nome})` : ""}{motivo ? ` — ${motivo}` : ""}</option>;
-                })}
-              </select>
+              {/* A: si cerca scrivendo; un nome nuovo crea il talento nel catalogo come abbozzo (D6), poi «Dai» */}
+              <SceltaRicerca label="Talento del catalogo" placeholder="Cerca un talento, o scrivine uno nuovo…" value={scelto == null ? "" : String(scelto)}
+                onChange={(v) => { setScelto(v ? Number(v) : null); setRarita(DELLA_DEFINIZIONE); }}
+                opzioni={catalogo.talenti.filter((t) => !t.archiviata && !motivoNonDare(t, tipo, id))
+                  .map((t) => ({ value: String(t.id), nome: `${t.nome}${t.rarita_nome ? ` (${t.rarita_nome})` : ""}`, alias: [t.nome, ...t.alias], dettaglio: t.descrizione || undefined }))}
+                crea={{ etichetta: (t) => `+ Crea il talento «${t}»`, fai: async (nome) => {
+                  const r = await talentiApi.crea({ nome, abbozzo: true });
+                  setCatalogo({ talenti: r.talenti, rarita: r.rarita });
+                  toast("CATALOGO", [`«${nome}» è nel catalogo come abbozzo, senza rarità: scegli qui a quale lo possiede, e completalo in Mondo → Catalogo → Talenti.`], { gold: true });
+                  return r.id != null ? String(r.id) : undefined;
+                } }} />
               {/* D76: si riceve alla rarità della definizione, che è la minima; più in alto lo decide il Master. Se la
                   definizione non ne ha una, va scelta qui */}
               <select className="input tl-rarita" value={rarita} aria-label="Rarità a cui lo possiede"

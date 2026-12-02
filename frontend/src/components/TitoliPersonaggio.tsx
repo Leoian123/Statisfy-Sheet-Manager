@@ -9,6 +9,7 @@ import { rarityKey } from "../lib/format";
 import { useBusy } from "../lib/useCharacter";
 import { bonusDi, bonusTesti, motivoNonDare } from "../lib/titoli";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
+import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -79,13 +80,17 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
         {master && aperto && (
           !catalogo ? <p className="small muted">{error ? "" : "Caricamento del catalogo…"}</p> : (
             <div className="row">
-              <select className="input" value={scelto ?? ""} aria-label="Titolo del catalogo" onChange={(e) => setScelto(e.target.value ? Number(e.target.value) : null)}>
-                {catalogo.filter((t) => !t.archiviata).map((t) => {
-                  const motivo = motivoNonDare(t, c.id);
-                  return <option key={t.id} value={t.id} disabled={!!motivo} title={motivo || t.descrizione}>
-                    {t.nome}{t.rarita_nome ? ` (${t.rarita_nome})` : ""}{motivo ? ` — ${motivo}` : ""}</option>;
-                })}
-              </select>
+              {/* A: si cerca scrivendo; un nome nuovo crea il titolo nel catalogo come abbozzo (D6), poi «Dai» */}
+              <SceltaRicerca label="Titolo del catalogo" placeholder="Cerca un titolo…" value={scelto == null ? "" : String(scelto)}
+                onChange={(v) => setScelto(v ? Number(v) : null)}
+                opzioni={catalogo.filter((t) => !t.archiviata && !motivoNonDare(t, c.id))
+                  .map((t) => ({ value: String(t.id), nome: `${t.nome}${t.rarita_nome ? ` (${t.rarita_nome})` : ""}`, alias: [t.nome, ...t.alias], dettaglio: t.descrizione || undefined }))}
+                crea={{ etichetta: (t) => `+ Crea il titolo «${t}»`, fai: async (nome) => {
+                  const r = await titoliApi.crea({ nome, abbozzo: true });
+                  setCatalogo(r.titoli);
+                  toast("CATALOGO", [`«${nome}» è nel catalogo come abbozzo: completalo in Mondo → Catalogo → Titoli.`], { gold: true });
+                  return r.id != null ? String(r.id) : undefined;
+                } }} />
               <button type="button" className="btn primary" disabled={busy || scelto == null} onClick={dai}>Dai</button>
               <button type="button" className="btn ghost" onClick={() => setAperto(false)}>Annulla</button>
             </div>

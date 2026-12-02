@@ -49,3 +49,8 @@
 
 .ct-combo { display: flex; flex-wrap: wrap; gap: 6px; }
 .ct-combo > select { flex: 1 1 130px; min-width: 0; }
+
+/* studio sull'inserimento: contatore degli abbozzi (C) e bozza da riprendere (E) */
+.ct-contatore { cursor: pointer; font: inherit; font-size: var(--fs-xs); }
+.ct-contatore.attivo { outline: 1px solid var(--gold); }
+.ct-bozza { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px dashed var(--gold); border-radius: var(--radius); background: var(--gold-soft); min-width: 0; }

@@ -3,7 +3,7 @@
    Fede e Fortuna, che dicono alle formule quale statistica usare. */
 import { useState } from "react";
 import { catalogoApi, type SezStatistiche, type StatisticaDef } from "../../api/catalogo";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { dettaglioStatistica, elencoAlias } from "../../lib/catalogo";
@@ -13,11 +13,11 @@ const maiuscola = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function Statistiche() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.statistiche);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const sc = useScelta(setError);
+  const scelta = sc.scelta, apri = sc.apri;
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const testi = Object.fromEntries(dati.flags.map((f) => [f.key, f.testo]));
   const aperta = typeof scelta === "number" ? dati.statistiche.find((s) => s.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
   return (
     <div className="ab-pagina">
       <Elenco titolo={TITOLO} voci={dati.statistiche} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuova statistica"
@@ -30,8 +30,8 @@ export function Statistiche() {
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperta
-          ? <Modulo key={aperta ? `s${aperta.id}-${aperta.archiviata}` : "nuova"} dati={dati} stat={aperta} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creata={setScelta} />
+          ? <Modulo key={aperta ? `s${aperta.id}-${aperta.archiviata}` : sc.chiaveNuova} dati={dati} stat={aperta} busy={busy} errore={error} fai={fai}
+                    chiudi={sc.chiudi} creata={sc.creato} nuova={sc.nuova} />
           : (
             <Win title="Scheda della statistica">
               <p className="small muted">Scegli una statistica dall'elenco, oppure creane una nuova. Una statistica emergente arriva sulla scheda di un personaggio dalla scheda stessa, come sempre.</p>
@@ -43,9 +43,9 @@ export function Statistiche() {
   );
 }
 
-function Modulo({ dati, stat, busy, errore, fai, chiudi, creata }: {
+function Modulo({ dati, stat, busy, errore, fai, chiudi, creata, nuova }: {
   dati: SezStatistiche; stat: StatisticaDef | null; busy: boolean; errore: string | null; fai: Fai<SezStatistiche>;
-  chiudi: () => void; creata: (id: number) => void;
+  chiudi: () => void; creata: (id: number) => void; nuova: () => void;
 }) {
   const toast = useToast();
   const [m, setM] = useState(() => ({
@@ -53,6 +53,7 @@ function Modulo({ dati, stat, busy, errore, fai, chiudi, creata }: {
     alias: (stat?.alias ?? []).join(", "),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("statistiche", stat?.id ?? "nuova", m, setM);
   const sistema = !!stat?.di_sistema;
   const codice = m.codice.trim();
   const guasto = !m.nome.trim() ? "Dai un nome alla statistica."
@@ -61,17 +62,21 @@ function Modulo({ dati, stat, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, alias: elencoAlias(m.alias),
                     ...(sistema ? {} : { flags: m.flags }) };
     const r = await fai(() => (stat ? catalogoApi.modificaStatistica(stat.id, corpo) : catalogoApi.creaStatistica({ ...corpo, codice, nome: m.nome.trim() })));
     if (!r) return;
+    bozza.salvato();
     toast("CATALOGO", [stat ? `«${m.nome.trim()}» aggiornata: vale subito per tutte le schede.` : `«${m.nome.trim()}» è nel catalogo.`], { gold: !stat });
-    if (!stat && r.id != null) creata(r.id);
+    if (poi) nuova();
+    else if (!stat && r.id != null) creata(r.id);
   }
 
   return (
     <Scheda titolo={stat ? `Scheda · ${stat.nome}` : "Nuova statistica"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
         <Campo label="Nome" title="Il nome è del catalogo: cambia su tutte le schede">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -86,7 +91,7 @@ function Modulo({ dati, stat, busy, errore, fai, chiudi, creata }: {
                 opzioni={dati.flags.map((f) => ({ key: f.key, label: maiuscola(f.key), title: f.testo }))} />
         {sistema && <p className="hint ab-largo">Statistica di sistema: ogni scheda la ha. Si può rinominare, non archiviare.</p>}
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
-        <Azioni esiste={!!stat} archiviata={!!stat?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!stat} archiviata={!!stat?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
                 fissa={sistema ? "Una statistica di sistema non si archivia" : undefined}
                 onArchivia={() => stat && fai(() => catalogoApi.archiviaStatistica(stat.id, !stat.archiviata))} />
       </form>

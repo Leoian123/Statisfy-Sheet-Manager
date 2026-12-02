@@ -367,14 +367,16 @@ def _imposta_requisiti(db: Session, o: Oggetto, righe: list[tuple[int, float]]) 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=(), slot=(), requisiti=(),
          livello_richiesto: int | None = None, valore: float | None = None, peso: float | None = None,
-         durabilita_max: int | None = None, impilabile: bool = False, alias=(), creata_da: int | None = None) -> Oggetto:
-    """Nuova definizione di oggetto nel catalogo (D163). Bastano id e nome (D6): ogni altro campo vuoto = non definito."""
+         durabilita_max: int | None = None, impilabile: bool = False, alias=(), creata_da: int | None = None,
+         abbozzo: bool = False) -> Oggetto:
+    """Nuova definizione di oggetto nel catalogo (D163). Bastano id e nome (D6): ogni altro campo vuoto = non definito.
+    `abbozzo`: nata al volo da un nome scritto altrove, resta da completare finché non la si modifica."""
     alternative, req = _slot(slot), _requisiti(db, requisiti)
     campi = {"livello_richiesto": _numero(livello_richiesto, "Livello richiesto", intero=True, minimo=1),
              "valore": _numero(valore, "Valore"), "peso": _numero(peso, "Peso"),
              "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1)}
     voce = _voce(catalogo.crea, db, TIPO_OGGETTO, nome, descrizione=str(descrizione or "").strip() or None,
-                 creata_da=creata_da, stato="definita")
+                 creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     o = Oggetto(voce_id=voce.id, impilabile=bool(impilabile), voce=voce, **campi)
     db.add(o)
     db.flush()
@@ -495,7 +497,7 @@ def definizioni(db: Session, ids=None) -> list[dict]:
              # pacchetto B: ciò che dà (D113, D164) e il suo uso (D165, D166)
              "concessioni": conc.get(o.voce_id, []), "statistiche": stat.get(o.voce_id, []),
              "uso": _uso_out(o, usi),
-             "copie": copie.get(o.voce_id, 0), "archiviata": o.voce.stato == "archiviata"} for o in tutte]
+             "copie": copie.get(o.voce_id, 0), "stato": o.voce.stato, "archiviata": o.voce.stato == "archiviata"} for o in tutte]
 
 
 def _pulito(v):

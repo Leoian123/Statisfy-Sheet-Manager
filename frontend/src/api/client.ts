@@ -124,6 +124,8 @@ export const api = {
   campaign: () => request<Campaign>("GET", "/campaign"),
   newSession: () => request<Campaign>("POST", "/campaign/session"),
   npcs: () => request<Npc[]>("GET", "/npcs"),
+  /** un PNG con il solo nome (creazione al volo, studio sull'inserimento): il resto si completa nell'archivio dei PNG */
+  createNpc: (b: { name: string; level?: number }) => request<Npc>("POST", "/npcs", b),
   patchNpc: (id: number, patch: Partial<Npc>) => request<Npc>("PATCH", `/npcs/${enc(id)}`, patch),
   addInteraction: (id: number, text: string) => request<Npc>("POST", `/npcs/${enc(id)}/interactions`, { text }),
   issues: () => request<Issue[]>("GET", "/issues"),

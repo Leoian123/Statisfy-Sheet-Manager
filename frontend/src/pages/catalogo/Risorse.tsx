@@ -5,7 +5,8 @@
 import { useEffect, useState } from "react";
 import { catalogoApi, type Aspetto, type ContestoDef, type RigenerazioneDef, type RisorsaDef, type SezRisorse } from "../../api/catalogo";
 import {
-  Attesa, Azioni, BottoneArchivio, Campo, CampoAlias, Elenco, FormulaEditor, Scelte, Scheda, altezza, invio, useSezione, type Fai,
+  Attesa, Azioni, BottoneArchivio, Campo, CampoAlias, Elenco, FormulaEditor, NotaCopia, Scelte, Scheda, altezza, invio, nomeCopia, useBozza, useScelta,
+  useSezione, vuoleNuova, type Fai,
 } from "../../components/catalogo/Comuni";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
@@ -33,10 +34,11 @@ function riferimenti(dati: SezRisorse, usati: string[], senza: number | null) {
 
 export function Risorse() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.risorse);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const sc = useScelta(setError);
+  const scelta = sc.scelta, apri = sc.apri;
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const aperta = typeof scelta === "number" ? dati.risorse.find((r) => r.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const modello = sc.modello != null ? dati.risorse.find((r) => r.id === sc.modello) ?? null : null;
   return (
     <div className="ab-pagina">
       <div className="ab-lato">
@@ -57,8 +59,8 @@ export function Risorse() {
       <div className="ab-lato">
         {scelta === "nuova" || aperta
           ? <>
-            <Modulo key={aperta ? `r${aperta.id}-${aperta.archiviata}` : "nuova"} dati={dati} risorsa={aperta} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creata={setScelta} />
+            <Modulo key={aperta ? `r${aperta.id}-${aperta.archiviata}` : sc.chiaveNuova} dati={dati} risorsa={aperta} modello={aperta ? null : modello} busy={busy} errore={error} fai={fai}
+                    chiudi={sc.chiudi} creata={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
             {aperta && <Rigenerazioni key={`g${aperta.id}`} dati={dati} risorsa={aperta} busy={busy} fai={fai} />}
             {aperta && !aperta.di_sistema && <Possessori dati={dati} risorsa={aperta} busy={busy} fai={fai} />}
           </>
@@ -73,17 +75,21 @@ export function Risorse() {
   );
 }
 
-function Modulo({ dati, risorsa, busy, errore, fai, chiudi, creata }: {
+function Modulo({ dati, risorsa, modello, busy, errore, fai, chiudi, creata, nuova, duplica }: {
   dati: SezRisorse; risorsa: RisorsaDef | null; busy: boolean; errore: string | null; fai: Fai<SezRisorse>;
-  chiudi: () => void; creata: (id: number) => void;
+  chiudi: () => void; creata: (id: number) => void; nuova: () => void; duplica: (id: number) => void;
+  /** B: la risorsa da cui nasce la copia (formula, aspetto, colore; il codice si scrive di nuovo) */
+  modello: RisorsaDef | null;
 }) {
   const toast = useToast();
+  const src = risorsa ?? modello;
   const [m, setM] = useState(() => ({
-    codice: risorsa?.codice ?? "", nome: risorsa?.nome ?? "", descrizione: risorsa?.descrizione ?? "", colore: risorsa?.colore ?? "",
-    aspetto: (risorsa?.aspetto ?? "barra") as Aspetto, segue: risorsa?.segue_statistica ?? false, alias: (risorsa?.alias ?? []).join(", "),
-    max: risorsa ? formulaModulo(risorsa.max) : formulaVuota("10"),
+    codice: risorsa?.codice ?? "", nome: risorsa?.nome ?? (modello ? nomeCopia(modello.nome, dati.risorse.map((r) => r.nome)) : ""), descrizione: src?.descrizione ?? "", colore: src?.colore ?? "",
+    aspetto: (src?.aspetto ?? "barra") as Aspetto, segue: modello?.di_sistema ? false : src?.segue_statistica ?? false, alias: (risorsa?.alias ?? []).join(", "),
+    max: src ? formulaModulo(src.max) : formulaVuota("10"),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("risorse", risorsa?.id ?? "nuova", m, setM);
   const sistema = !!risorsa?.di_sistema;
   const codice = m.codice.trim().toUpperCase();
   const tema = COLORI.some(([v]) => v === m.colore);
@@ -94,17 +100,22 @@ function Modulo({ dati, risorsa, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, colore: m.colore || null, aspetto: m.aspetto,
                     alias: elencoAlias(m.alias), max: formulaCorpo(m.max), ...(sistema ? {} : { segue_statistica: m.segue }) };
     const r = await fai(() => (risorsa ? catalogoApi.modificaRisorsa(risorsa.id, corpo) : catalogoApi.creaRisorsa({ ...corpo, codice, nome: corpo.nome })));
     if (!r) return;
+    bozza.salvato();
     toast("CATALOGO", [risorsa ? `«${corpo.nome}» aggiornata: vale subito per chi la possiede.` : `«${corpo.nome}» è nel catalogo: dalle una rigenerazione e assegnala.`], { gold: !risorsa });
-    if (!risorsa && r.id != null) creata(r.id);
+    if (poi) nuova();
+    else if (!risorsa && r.id != null) creata(r.id);
   }
 
   return (
     <Scheda titolo={risorsa ? `Scheda · ${risorsa.nome}` : "Nuova risorsa"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} nota="il codice è unico: scrivine uno; le rigenerazioni e i possessori si danno dopo" />
         <Campo label="Nome">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -137,7 +148,8 @@ function Modulo({ dati, risorsa, busy, errore, fai, chiudi, creata }: {
           {sistema ? "Risorsa di sistema: ogni PG la ha" : "La possiede chi ha la statistica emergente della formula"}
         </label>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
-        <Azioni esiste={!!risorsa} archiviata={!!risorsa?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!risorsa} archiviata={!!risorsa?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={risorsa ? () => duplica(risorsa.id) : undefined}
                 fissa={sistema ? "Una risorsa di sistema non si archivia" : undefined}
                 onArchivia={() => risorsa && fai(() => catalogoApi.archiviaRisorsa(risorsa.id, !risorsa.archiviata))} />
       </form>

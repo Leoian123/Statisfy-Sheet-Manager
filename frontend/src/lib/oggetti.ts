@@ -1,6 +1,7 @@
 // Gli oggetti nell'editor del catalogo: funzioni pure (testi delle righe, slot ↔ testo, percorsi delle categorie).
 // Nessuna regola di gioco: ciò che è valido lo decide il server. Ogni riferimento è un id.
-import type { CategoriaOggetto as CategoriaPiena, DefinizioneOggetto } from "../api/oggetti.ts";
+import type { CategoriaOggetto as CategoriaPiena, ComportamentiCorpo, DefinizioneOggetto } from "../api/oggetti.ts";
+import { bozzaConcDa, righeConcDa, senzaId } from "./titoli.ts";
 import type { IstanzaOggetto, SlotDef, SlotKey } from "../api/types.ts";
 
 /** Ciò che queste funzioni leggono di una categoria: basta anche quella della Forgia (`ForgeOggetti`). */
@@ -224,4 +225,15 @@ export function caricheUso(cariche: string, ricaricaOre: string): { cariche: num
   const ore = Number(r);
   if (!Number.isFinite(ore) || ore * 3600 < 1) return "Uso: la ricarica è un numero di ore maggiore di zero, oppure vuota.";
   return { cariche: Number(c), ricarica_s: Math.round(ore * 3600) };
+}
+
+/** Ciò che un oggetto fa (statistiche, concessioni, uso) come lo si manda per un'altra definizione: è la seconda
+ *  chiamata di «Duplica» (piano B), dopo la creazione della copia. Le righe di partenza non portano il loro id. */
+export function comportamentiDi(o: DefinizioneOggetto): ComportamentiCorpo {
+  const u = o.uso;
+  return {
+    statistiche: (o.statistiche ?? []).map((r) => ({ statistica_id: r.statistica_id, valore: r.valore, vincolata: r.vincolata, ...(r.vale_se ? { vale_se: r.vale_se } : {}) })),
+    concessioni: righeConcDa((o.concessioni ?? []).map(bozzaConcDa).map(senzaId)),
+    uso: u ? { abilita_id: u.abilita_id, grado: u.grado ?? null, consuma: u.consuma, vale_se: u.vale_se, cariche: u.cariche ?? null, ricarica_s: u.ricarica_s ?? null } : null,
+  };
 }

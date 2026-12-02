@@ -39,7 +39,8 @@ export type TipoPortatore = PossessoreTalento["tipo"];
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 export const talentiApi = {
   catalogo: () => request<SezTalenti>("GET", "/talenti"),
-  crea: (b: TalentoCorpo & { nome: string }) => request<SezTalenti>("POST", "/talenti", b),
+  /** `abbozzo` = nasce da un nome scritto al volo (D6): resta «da completare» finché non lo salvi dal catalogo */
+  crea: (b: TalentoCorpo & { nome: string; abbozzo?: boolean }) => request<SezTalenti>("POST", "/talenti", b),
   modifica: (id: number, b: TalentoCorpo) => request<SezTalenti>("PATCH", `/talenti/${id}`, b),
   archivia: (id: number, a: boolean) => request<SezTalenti>("POST", `/talenti/${id}/${stato(a)}`),
   /** `rarita` non indicata = quella della definizione, che è la minima (D76); va indicata se la definizione non ne ha. */

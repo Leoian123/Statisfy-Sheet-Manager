@@ -43,6 +43,9 @@ class TitoloIn(BaseModel):
     modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
     statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)  # D113 §3: le statistiche che dà (l'elenco intero)
+    # studio sull'inserimento (piano A): creato al volo da un nome scritto altrove nasce abbozzo (D6), finché il Master
+    # non lo salva dal catalogo (la modifica lo rende definito)
+    abbozzo: bool = False
 
 
 class TitoloModifica(TitoloIn):
@@ -63,6 +66,7 @@ def _catalogo(db: Session, **extra) -> dict:
 
 def _campi(data: BaseModel) -> dict:
     campi = {k: getattr(data, k) for k in data.model_fields_set}
+    campi.pop("abbozzo", None)  # solo alla creazione: lo legge `crea`
     for k in ("nome", "unico"):
         if k in campi and campi[k] is None:
             raise HTTPException(422, f"«{k}» non può essere vuoto.")
@@ -88,7 +92,7 @@ def catalogo(db: Session = Depends(get_db)):
 def crea(data: TitoloIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _campi(data)
     try:
-        t = titoli.crea(db, campi.pop("nome"), creata_da=user.id,
+        t = titoli.crea(db, campi.pop("nome"), creata_da=user.id, abbozzo=data.abbozzo,
                         **{k: v for k, v in campi.items() if v is not None})
     except titoli.TitoloNonValido as ex:
         raise errore(ex) from None

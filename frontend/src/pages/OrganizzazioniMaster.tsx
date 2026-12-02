@@ -74,7 +74,7 @@ export function OrganizzazioniMaster() {
             </div>
             <div className="ab-lato">
               {o === "nuova"
-                ? <NuovaOrganizzazione dati={dati} tipoIniziale={tipo} chiudi={() => vai({ tipo })} onCreata={(id) => { ricarica(); vai({ o: id, tipo }); }} />
+                ? <NuovaOrganizzazione dati={dati} tipoIniziale={tipo} chiudi={() => vai({ tipo })} onTipoCreato={ricarica} onCreata={(id) => { ricarica(); vai({ o: id, tipo }); }} />
                 : o != null
                   ? <SchedaOrganizzazione key={o} id={o} dati={dati} onCambiata={ricarica} chiudi={() => vai({ tipo })} />
                   : (

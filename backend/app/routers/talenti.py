@@ -44,6 +44,9 @@ class TalentoIn(BaseModel):
     modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
     statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)  # D113 §3: le statistiche che dà (l'elenco intero)
+    # studio sull'inserimento (piano A): creato al volo da un nome scritto altrove nasce abbozzo (D6), finché il Master
+    # non lo salva dal catalogo (la modifica lo rende definito)
+    abbozzo: bool = False
 
 
 class TalentoModifica(TalentoIn):
@@ -70,6 +73,7 @@ def _catalogo(db: Session, **extra) -> dict:
 
 def _campi(data: BaseModel) -> dict:
     campi = {k: getattr(data, k) for k in data.model_fields_set}
+    campi.pop("abbozzo", None)  # solo alla creazione: lo legge `crea`
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "«nome» non può essere vuoto.")
     if campi.pop("modificatori", None):
@@ -94,7 +98,7 @@ def catalogo(db: Session = Depends(get_db)):
 def crea(data: TalentoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _campi(data)
     try:
-        t = talenti.crea(db, campi.pop("nome"), creata_da=user.id, **{k: v for k, v in campi.items() if v is not None})
+        t = talenti.crea(db, campi.pop("nome"), creata_da=user.id, abbozzo=data.abbozzo, **{k: v for k, v in campi.items() if v is not None})
     except talenti.TalentoNonValido as ex:
         raise errore(ex) from None
     db.commit()

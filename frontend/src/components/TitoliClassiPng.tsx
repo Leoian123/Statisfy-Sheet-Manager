@@ -7,6 +7,7 @@ import { titoliApi, type TitoloDef, type TitoloPosseduto } from "../api/titoli";
 import type { Npc } from "../api/types";
 import { useBusy } from "../lib/useCharacter";
 import { motivoNonDare } from "../lib/titoli";
+import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 
@@ -83,16 +84,26 @@ export function TitoliClassiPng({ npc, onChange }: { npc: Npc; onChange: (n: Npc
         </div>
       ) : (
         <div className="row">
-          <select className="input" value={scelto} aria-label={aperto === "titolo" ? "Titolo del catalogo" : "Classe del catalogo"} disabled={busy}
-            onChange={(e) => setScelto(e.target.value)}>
-            <option value="">{aperto === "titolo" ? "Scegli un titolo…" : "Scegli una classe…"}</option>
-            {aperto === "titolo"
-              ? sceltaTitoli.map((t) => {
-                const motivo = motivoNonDare(t, npc.id, "png");
-                return <option key={t.id} value={t.id} disabled={!!motivo} title={motivo || t.descrizione}>{t.nome}{motivo ? ` — ${motivo}` : ""}</option>;
-              })
-              : sceltaClassi.map((k) => <option key={k.id} value={k.id} title={k.descrizione}>{k.nome}{k.madre ? ` (da ${k.madre})` : ""}</option>)}
-          </select>
+          {/* A: si cerca scrivendo; un nome nuovo crea il titolo (abbozzo) o dà subito una classe nuova (abbozzo, D6) */}
+          <SceltaRicerca label={aperto === "titolo" ? "Titolo del catalogo" : "Classe del catalogo"} disabled={busy} value={scelto} onChange={setScelto}
+            placeholder={aperto === "titolo" ? "Cerca un titolo…" : "Cerca una classe…"}
+            opzioni={aperto === "titolo"
+              ? sceltaTitoli.filter((t) => !motivoNonDare(t, npc.id, "png")).map((t) => ({ value: String(t.id), nome: t.nome, alias: t.alias, dettaglio: t.descrizione || undefined }))
+              : sceltaClassi.map((k) => ({ value: String(k.id), nome: `${k.nome}${k.madre ? ` (da ${k.madre})` : ""}`, alias: [k.nome, ...k.alias], dettaglio: k.descrizione || undefined }))}
+            crea={aperto === "titolo"
+              ? { etichetta: (t) => `+ Crea il titolo «${t}»`, fai: async (nome) => {
+                  const r = await titoliApi.crea({ nome, abbozzo: true });
+                  setTitoli(r.titoli);
+                  toast("CATALOGO", [`«${nome}» è nel catalogo come abbozzo: completalo in Mondo → Catalogo → Titoli.`], { gold: true });
+                  return r.id != null ? String(r.id) : undefined;
+                } }
+              : { etichetta: (t) => `+ Dai la classe nuova «${t}»`, fai: async (nome) => {
+                  const r = await classiApi.daiPng(npc.id, { nome });
+                  onChange(r.npc);
+                  toast("CLASSE", [`${npc.name} riceve «${nome}».`, ...(r.creata ? [`«${nome}» è nata adesso nel catalogo, come abbozzo: completala in Mondo → Catalogo → Classi.`] : []), ...r.note], { gold: true });
+                  setAperto(null); setClassi(null);
+                  return undefined;
+                } }} />
           <button type="button" className="btn primary tv-mini" disabled={busy || !scelto} onClick={dai}>Dai</button>
           <button type="button" className="btn ghost tv-mini" onClick={() => setAperto(null)}>Annulla</button>
         </div>

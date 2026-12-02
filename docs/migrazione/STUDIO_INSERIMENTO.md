@@ -38,3 +38,13 @@ Domande per l'autore (cambiano una decisione):
 1. **Import ed export JSON del catalogo** (con prova a secco, nomi risolti in id, creazione degli abbozzi): è l'occasione più grande, permette l'inserimento in blocco anche con un agente e risolve il passaggio dei dati dallo sviluppo al server. D7 aveva tolto l'Excel delle **schede**, non parlava del catalogo: lo facciamo?
 2. **Uno status creato al volo dall'editor delle meccaniche** (nome e polarità, poi si completa nel catalogo): D4 oggi chiede di crearlo prima nel catalogo. Lo permettiamo, come per classi, razze e specie?
 3. **La Forgia**: i wizard Classe, Razza e Titolo chiedono solo il nome (D6) e l'abilità iniziale diventa una concessione vera; oppure la Forgia resta per l'ispirazione e i dati si inseriscono dal Catalogo?
+
+## Fatto (02/12)
+
+Scelte tecniche 4400–4408 in [DECISIONI.md](DECISIONI.md); punti aperti in [DA_RIVEDERE.md](DA_RIVEDERE.md) («Inserimento dei dati»). Le tre domande sopra restano aperte: non ho fatto import/export, status al volo né la Forgia.
+
+- **A.** Menu con ricerca (`SceltaRicerca`) in: concessioni (abilità, status e oggetti in gruppi; «+ Crea» per abilità passive/attive e oggetti, l'oggetto nasce abbozzo), titoli e classi dei PNG, titoli e talenti della scheda, devozioni, committente di una missione (crea il PNG), tipo di un'organizzazione nuova, tipo di un possedimento nuovo. Titoli, talenti e oggetti creati al volo nascono abbozzi.
+- **B.** «Salva e nuova» in tutti gli editor del catalogo con un modulo; «Duplica» in titoli, talenti, classi, razze, oggetti, status, sfere, dei, risorse (non statistiche, gruppi, bestiario).
+- **C.** Contatore e filtro «N da completare» in ogni elenco del catalogo.
+- **D.** «Più righe» per gli obiettivi di una missione e per i ranghi di un'organizzazione.
+- **E.** Bozze nel browser e avviso sulle modifiche non salvate negli editor del catalogo.

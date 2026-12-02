@@ -11,8 +11,10 @@ import { Win } from "../Win";
 import { Campo, altezza } from "../catalogo/Comuni";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
 
-export function PossedimentiVista({ dati, tit, pid, onTit, onApri }: {
+export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
   dati: Dati; tit: string; pid: number | "nuovo" | null; onTit: (k: string) => void; onApri: (p: number | "nuovo" | null) => void;
+  /** A: un pezzo creato al volo da un menu (un tipo di possedimento, una misura): chi chiama rilegge i pezzi */
+  onPezzi?: () => void;
 }) {
   const [tutti, setTutti] = useState<Possedimento[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri }: {
       <div className="ab-lato">
         {pid === "nuovo"
           ? <Win title="Nuovo possedimento" right={<button type="button" className="btn ghost icon" aria-label="Chiudi" title="Chiudi" onClick={() => onApri(null)}>✕</button>}>
-              <NuovoPossedimento dati={dati} tutti={tutti ?? []} tit={tit} onCreato={(x) => { ricarica(); onApri(x.id); }} />
+              <NuovoPossedimento dati={dati} tutti={tutti ?? []} tit={tit} onCreato={(x) => { ricarica(); onApri(x.id); }} onPezzi={onPezzi} />
             </Win>
           : pid != null
             ? <SchedaPossedimento key={pid} pid={pid} dati={dati} tutti={tutti ?? []} onCambiato={ricarica} onEliminato={() => { ricarica(); onApri(null); }} chiudi={() => onApri(null)} />
@@ -232,7 +234,9 @@ function PosizioneBox({ p, dati, busy, onSposta }: { p: Possedimento; dati: Dati
   );
 }
 
-function NuovoPossedimento({ dati, tutti, tit, onCreato }: { dati: Dati; tutti: Possedimento[]; tit: string; onCreato: (p: Possedimento) => void }) {
+function NuovoPossedimento({ dati, tutti, tit, onCreato, onPezzi }: {
+  dati: Dati; tutti: Possedimento[]; tit: string; onCreato: (p: Possedimento) => void; onPezzi?: () => void;
+}) {
   const { busy, run, toast } = useAzione();
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState<number | null>(null);
@@ -247,7 +251,8 @@ function NuovoPossedimento({ dati, tutti, tit, onCreato }: { dati: Dati; tutti: 
       if (x) { toast("REGNI", [`«${x.nome}» creato.`], { gold: true }); onCreato(x); }
     }}>
       <Campo label="Nome"><input className="input" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></Campo>
-      <Campo label="Tipo"><SceltaId opzioni={pezziDi(dati, "tipo_possedimento")} value={tipo} onChange={setTipo} label="Tipo di possedimento" /></Campo>
+      <Campo label="Tipo"><SceltaId opzioni={pezziDi(dati, "tipo_possedimento")} value={tipo} onChange={setTipo} label="Tipo di possedimento"
+        crea={{ cosa: "il tipo di possedimento", fai: async (n) => { const p = await regniApi.creaPezzo("tipo_possedimento", n); onPezzi?.(); return p.id; } }} /></Campo>
       <Campo label="Titolare"><SceltaChi dati={dati} tipi={["regno", "pg", "npc"]} value={titolare} onChange={setTitolare} vuota="Nessuno (terra di nessuno)" label="Titolare" /></Campo>
       <Campo label="Dentro"><SceltaId opzioni={tutti.map((x) => ({ id: x.id, nome: x.nome }))} value={contenitore} onChange={setContenitore} vuota="Nessun contenitore" label="Contenitore" /></Campo>
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>

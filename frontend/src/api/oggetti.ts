@@ -16,6 +16,8 @@ export interface CategoriaOggetto {
 export interface RequisitoOggetto { statistica_id: number; codice: string; valore: number }
 export interface DefinizioneOggetto {
   id: number; nome: string; descrizione: string; alias: string[]; categorie: number[];
+  /** «abbozzo» (nato al volo, D6), «definita» o «archiviata» */
+  stato?: string;
   /** le alternative: ciascuna l'insieme di slot che l'oggetto occupa tutti insieme (vuoto = non si indossa) */
   slot: SlotKey[][];
   requisiti: RequisitoOggetto[]; livello_richiesto: number | null;
@@ -69,7 +71,8 @@ export const oggettiApi = {
   creaCategoria: (b: CategoriaCorpo & { nome: string }) => request<SezOggetti>("POST", "/catalogo/categorie-oggetti", b),
   modificaCategoria: (id: number, b: CategoriaCorpo) => request<SezOggetti>("PATCH", `/catalogo/categorie-oggetti/${id}`, b),
   archiviaCategoria: (id: number, a: boolean) => request<SezOggetti>("POST", `/catalogo/categorie-oggetti/${id}/${stato(a)}`),
-  creaOggetto: (b: OggettoCorpo & { nome: string }) => request<SezOggetti>("POST", "/catalogo/oggetti", b),
+  /** `abbozzo` = nasce da un nome scritto al volo (D6): resta «da completare» finché non lo salvi dal catalogo */
+  creaOggetto: (b: OggettoCorpo & { nome: string; abbozzo?: boolean }) => request<SezOggetti>("POST", "/catalogo/oggetti", b),
   modificaOggetto: (id: number, b: OggettoCorpo) => request<SezOggetti>("PATCH", `/catalogo/oggetti/${id}`, b),
   archiviaOggetto: (id: number, a: boolean) => request<SezOggetti>("POST", `/catalogo/oggetti/${id}/${stato(a)}`),
   comportamenti: (id: number, b: ComportamentiCorpo) => request<SezOggetti>("PATCH", `/catalogo/oggetti/${id}/comportamenti`, b),

@@ -9,6 +9,7 @@ import type { Character, Npc } from "../api/types";
 import { cosaDa, motivoNonDevoto } from "../lib/devozione";
 import { useBusy } from "../lib/useCharacter";
 import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og";
+import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
@@ -74,13 +75,17 @@ function Devozioni({ nome, devozioni, master, dai, togli }: {
       {master && aperto && (
         !dei ? <p className="small muted">{error ? "" : "Caricamento degli dei…"}</p> : (
           <div className="row">
-            <select className="input" value={scelto ?? ""} aria-label="Dio del catalogo" onChange={(e) => setScelto(e.target.value ? Number(e.target.value) : null)}>
-              {dei.filter((g) => !g.archiviata).map((g) => {
-                const motivo = motivoNonDevoto(g, devozioni);
-                return <option key={g.id} value={g.id} disabled={!!motivo} title={motivo || g.epiteto}>
-                  {g.nome}{g.dominio ? ` (${g.dominio})` : ""}{motivo ? ` — ${motivo}` : ""}</option>;
-              })}
-            </select>
+            {/* A: si cerca scrivendo; un nome nuovo crea il dio (con il suo dominio, «Dominio di …», D152), poi «Rendi devoto» */}
+            <SceltaRicerca label="Dio del catalogo" placeholder="Cerca un dio…" value={scelto == null ? "" : String(scelto)}
+              onChange={(v) => setScelto(v ? Number(v) : null)}
+              opzioni={dei.filter((g) => !g.archiviata && !motivoNonDevoto(g, devozioni))
+                .map((g) => ({ value: String(g.id), nome: `${g.nome}${g.dominio ? ` (${g.dominio})` : ""}`, alias: [g.nome, ...g.alias], dettaglio: g.epiteto || undefined }))}
+              crea={{ etichetta: (t) => `+ Crea il dio «${t}»`, fai: async (nome) => {
+                const r = await catalogoApi.creaDio({ nome });
+                setDei(r.dei);
+                toast("CATALOGO", [`«${nome}» è nel catalogo, con il suo dominio: completalo in Mondo → Catalogo → Magia → Dei.`], { gold: true });
+                return r.id != null ? String(r.id) : undefined;
+              } }} />
             <button type="button" className="btn primary" disabled={busy || scelto == null} onClick={conferma}>Rendi devoto</button>
             <button type="button" className="btn ghost" onClick={() => setAperto(false)}>Annulla</button>
           </div>

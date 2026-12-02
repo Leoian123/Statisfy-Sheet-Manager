@@ -4,7 +4,7 @@
    chi lo possiede. Dare o togliere un talento a un personaggio si fa dalla sua scheda. Il catalogo nasce vuoto. */
 import { useState } from "react";
 import { talentiApi, type SezTalenti, type TalentoDef } from "../../api/talenti";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, NotaCopia, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
@@ -13,19 +13,20 @@ import { elencoAlias } from "../../lib/catalogo";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
 import { dettaglioTalento, possessoriTesto } from "../../lib/talenti";
-import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, senzaId, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Talenti";
 
 export function Talenti() {
   const { dati, errore, busy, error, setError, fai } = useSezione(talentiApi.catalogo);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const sc = useScelta(setError);
+  const scelta = sc.scelta;
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const aperto = typeof scelta === "number" ? dati.talenti.find((t) => t.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const modello = sc.modello != null ? dati.talenti.find((t) => t.id === sc.modello) ?? null : null;
   return (
     <div className="ab-pagina">
-      <Elenco titolo={TITOLO} voci={dati.talenti} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo talento"
+      <Elenco titolo={TITOLO} voci={dati.talenti} scelta={scelta} onScegli={sc.apri} onNuova={() => sc.apri("nuova")} chipAbbozzo nuova="Nuovo talento"
               vuoto="Il catalogo dei talenti è vuoto: creali uno per uno. I talenti scritti sulle schede prima del catalogo non si convertono."
               altro={(t) => [t.descrizione, t.rarita_nome, ...t.possessori.map((p) => p.nome)]}
               riga={(t) => ({
@@ -45,8 +46,8 @@ export function Talenti() {
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperto
-          ? <Modulo key={aperto ? `t${aperto.id}-${aperto.archiviata}` : "nuovo"} dati={dati} talento={aperto} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creato={apri} />
+          ? <Modulo key={aperto ? `t${aperto.id}-${aperto.archiviata}` : sc.chiaveNuova} dati={dati} talento={aperto} modello={aperto ? null : modello}
+                    busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} creato={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
           : (
             <Win title="Scheda del talento">
               <p className="small muted">Scegli un talento dall'elenco, oppure creane uno nuovo. Lo dai a un personaggio dalla sua scheda, nella sezione «Talenti».</p>
@@ -58,17 +59,21 @@ export function Talenti() {
   );
 }
 
-function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
+function Modulo({ dati, talento, modello, busy, errore, fai, chiudi, creato, nuova, duplica }: {
   dati: SezTalenti; talento: TalentoDef | null; busy: boolean; errore: string | null; fai: Fai<SezTalenti>;
-  chiudi: () => void; creato: (id: number) => void;
+  chiudi: () => void; creato: (id: number) => void; nuova: () => void; duplica: (id: number) => void;
+  /** B: la voce da cui nasce la copia (modulo nuovo) */
+  modello: TalentoDef | null;
 }) {
   const toast = useToast();
+  const src = talento ?? modello;
   const [m, setM] = useState(() => ({
-    nome: talento?.nome ?? "", descrizione: talento?.descrizione ?? "", rarita: talento?.rarita ?? "",
+    nome: talento?.nome ?? (modello ? nomeCopia(modello.nome, dati.talenti.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", rarita: src?.rarita ?? "",
     alias: (talento?.alias ?? []).join(", "), mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
-    stat: (talento?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((talento?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
+    stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (talento ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("talenti", talento?.id ?? "nuova", m, setM);
   const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const guasto = !m.nome.trim() ? "Dai un nome al talento."
     : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
@@ -76,6 +81,7 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null,
       alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
@@ -83,15 +89,19 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
     const r = await fai(() => (talento ? talentiApi.modifica(talento.id, corpo) : talentiApi.crea(corpo)));
     if (!r) return;
     const salvato = r.talenti.find((x) => x.id === (talento?.id ?? r.id));
-    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    bozza.salvato();
     toast("CATALOGO", [talento ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !talento });
-    if (!talento && r.id != null) creato(r.id);
+    if (poi) nuova();
+    else if (!talento && r.id != null) creato(r.id);
   }
 
   return (
     <Scheda titolo={talento ? `Scheda · ${talento.nome}` : "Nuovo talento"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} />
         <Campo label="Nome" largo title="Se lo cambi, chi lo possiede lo segue: il talento è indicato per id">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -122,7 +132,8 @@ function Modulo({ dati, talento, busy, errore, fai, chiudi, creato }: {
             {talento.possessori.length ? `Lo possiede: ${possessoriTesto(talento)}.` : "Non lo possiede nessuno."} Si dà e si toglie dalla scheda del personaggio.
           </p>
         )}
-        <Azioni esiste={!!talento} archiviata={!!talento?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!talento} archiviata={!!talento?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={talento ? () => duplica(talento.id) : undefined}
                 onArchivia={() => talento && fai(() => talentiApi.archivia(talento.id, !talento.archiviata))} />
       </form>
     </Scheda>
