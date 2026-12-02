@@ -136,6 +136,7 @@ def test_revision_on_a_0008_db_keeps_every_resource_row(client, master):
     assert [SGR(senza_id_regni(scheda(client, master, i))) for i in (1, 2)] == [SGR(senza_id_regni(p)) for p in prima]
 
 
+@pytest.mark.storico  # scende fino alla 0008 e risale: una prova delle revisioni congelate (tests/conftest.py)
 def test_closed_fights_are_frozen_snapshots(client, master):
     """Uno scontro chiuso è un'istantanea (D4): riaprire il programma o farlo ripartire non lo tocca."""
     give(client, master, 1, "Tossina", applica("Veleno", valore=5, turni=3))

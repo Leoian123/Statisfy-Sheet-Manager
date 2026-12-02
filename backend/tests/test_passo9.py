@@ -607,6 +607,7 @@ def test_revision_0018_on_an_empty_db(tmp_path):
     eng.dispose()
 
 
+@pytest.mark.storico  # la conversione della revisione 0018, congelata (tests/conftest.py)
 def test_creature_rarity_names_become_keys_and_back(client, master):
     with SessionLocal() as db:
         v = catalogo.crea(db, "creatura", "Grifone", stato="definita")
