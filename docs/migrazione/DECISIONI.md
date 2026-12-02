@@ -2840,6 +2840,23 @@ Disegno dei regni con l'autore (02/12). I regni del mondo: Valeria (regno feudal
 - Un regno ha statistiche, che emergono dai suoi pezzi e dai suoi **possedimenti**. Lo stesso pezzo vale in piccolo per un PG: i possedimenti terrieri di un PG (chi controlla 5 o 6 città ha una provincia).
 
 ---
+## D293 — Il possedimento, la stessa entità per tutti, e il vassallaggio
+
+- Un **possedimento** (città, paese, castello, miniera, porto, zona di interesse, una nave, un'orda…) lo tiene chiunque: un PG, un PNG, un regno, domani una gilda. Il dominio di chi lo tiene, e le sue statistiche, emergono dalla somma dei suoi possedimenti più i modificatori dei suoi pezzi: lo stesso calcolo per un barone e per un impero.
+- **Vassallaggio**: un possedimento ha un titolare diretto; il titolare può essere vassallo di qualcuno (un barone del re). Conta per il titolare e, lungo la catena, per chi sta sopra. Un confine cambia quando un vassallaggio si rompe o un possedimento cambia mano.
+
+---
+## D294 — Le province: emergenti e con un nome
+
+- Una provincia emerge dal numero di città tenute (5 o 6 città fanno una provincia: la soglia è un dato del catalogo, non una regola del codice) e può anche essere un possedimento con un nome e una storia (Tilea, occupata da Qadesh e rivendicata da Valeria).
+
+---
+## D295 — Un possedimento ha un tipo, i suoi numeri, un contenitore, e una posizione che cambia
+
+- I tipi di possedimento stanno in un catalogo (nessun elenco chiuso nel codice); ognuno ha i suoi numeri (abitanti, produzione, ricchezza…), da cui emergono le statistiche di chi lo tiene; un possedimento può stare dentro un altro (il quartiere nella città, la città nella provincia).
+- La **posizione** di un possedimento (per la mappa emergente, contratto) può cambiare nel tempo: un'orda, una nave. Si muove sull'orologio della campagna.
+
+---
 
 ## Scelte tecniche
 
