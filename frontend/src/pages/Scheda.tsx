@@ -18,6 +18,8 @@ import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
 import { DevozioniPersonaggio } from "../components/Devozioni";
 import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
+import { OrganizzazioniCompatte } from "../components/organizzazioniGiocatore/Organizzazioni";
+import { ReputazionePersonaggio } from "../components/organizzazioniGiocatore/Reputazione";
 import { offerteDi, vistaPg } from "../lib/missioni";
 import { SourceLegend, StatRow } from "../components/StatRow";
 import { ErrorBox, Loading } from "../components/Status";
@@ -102,10 +104,8 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
         <div className="sc-meta">
           <div className="kv" title={c.regno_di_partenza ? `Regno di partenza: ${c.regno_di_partenza.nome}` : undefined}><span className="label">Cittadinanza</span>
             <Link className="v sc-regno" to={`/regni?pg=${c.id}`} title="Regni: cittadinanza, possedimenti e dominio">{c.cittadinanza?.nome || "—"}</Link></div>
-          <div className="kv">
-            <span className="label">Gilda</span><span className="v">{c.gilda?.nome || "—"}</span>
-            {c.gilda?.ruolo && <span className="xs muted">{c.gilda.ruolo}</span>}
-          </div>
+          {/* D330: la gilda è un'organizzazione; qui le organizzazioni del PG con il rango (passo 2) */}
+          <OrganizzazioniCompatte key={c.id} pgId={c.id} />
         </div>
       </div>
       )}
@@ -246,7 +246,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
         {tab === "pet" && <TabPet c={c} />}
         {tab === "maledizioni" && <TabMaledizioni c={c} />}
-        {tab === "reputazione" && <TabReputazione c={c} />}
+        {tab === "reputazione" && <ReputazionePersonaggio key={c.id} pgId={c.id} />}
       </Tabs>
     </Win>
   );
@@ -315,29 +315,3 @@ function TabMaledizioni({ c }: { c: Character }) {
   );
 }
 
-function TabReputazione({ c }: { c: Character }) {
-  if (!c.reputation.length) return <Empty text="Nessuna reputazione registrata." />;
-  return (
-    <div className="stack scroll-y" style={{ gap: 16 }}>{c.reputation.map((r, i) => {
-      const title = (
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span><span className="label">{r.scope}</span> <b>{r.target}</b></span>
-          <span className="small">{r.label}{r.range ? <> · <span className="num">{r.value > 0 ? "+" : ""}{n(r.value)}</span></> : null}</span>
-        </div>
-      );
-      if (!r.range) return <div className="sc-rep" key={i}>{title}<span className="xs muted">Scala non numerica.</span></div>;
-      const v = Math.max(-r.range, Math.min(r.range, Number(r.value) || 0));
-      const w = (Math.abs(v) / r.range) * 50;
-      const left = v >= 0 ? 50 : 50 - w;
-      return (
-        <div className="sc-rep" key={i}>
-          {title}
-          <div className="sc-rep-track" role="meter" aria-label={`Reputazione ${r.target}`} aria-valuemin={-r.range} aria-valuemax={r.range} aria-valuenow={v}>
-            <div className={`sc-rep-fill ${v >= 0 ? "pos" : "neg"}`} style={{ left: `${left}%`, width: `${w}%` }} />
-          </div>
-          <div className="sc-rep-scale xs muted num"><span>−{n(r.range)}</span><span>0</span><span>+{n(r.range)}</span></div>
-        </div>
-      );
-    })}</div>
-  );
-}

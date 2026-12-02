@@ -24,6 +24,7 @@ Fuori da questo file: le organizzazioni e la gilda come appartenenza → [associ
 ## Chi la vede
 
 - Il giocatore vede del proprio PG la fascia e il numero; non la cambia (D336). — test: `test_d333_d336.py::test_d336_il_giocatore_vede_fascia_e_numero`
+- Con la fascia vede la portata della scala e la fascia successiva, nella tab Reputazione della scheda (D336, scelta 4260). — test: `test_d333_d336.py::test_d336_il_giocatore_vede_fascia_e_numero`
 
 ## Dalla scheda di prima
 

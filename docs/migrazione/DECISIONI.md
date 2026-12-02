@@ -4901,6 +4901,7 @@ Passo 1b (D333–D336): revisione `0071_reputazione`. Codice in `app/reputazione
 4233. **Le colonne `characters.gilda` e `characters.reputation` se ne vanno** (ricostruzione della tabella senza AUTOINCREMENT, come era).
 4234. **La reputazione non entra in nessun calcolo** (come prima, D147): né la devozione né i requisiti la leggono.
 4235. **Le prove storiche non confrontano gilda e reputazione** (`conftest.senza_gilda_e_reputazione`, come gli oggetti per D59): un database riportato sotto la 0070 perde le gilde e le associazioni, e risalendo la 0071 le annota invece di ricrearle, mentre il seed le consegna. La conversione stessa la prova `test_d333_d336.py`.
+4260. **La fascia successiva nella risposta** (passo 2 del giocatore): ogni riga di `GET /api/reputazione/pg/{id}` porta anche `prossima_fascia` ({nome, da} della prima fascia che comincia sopra il valore e non è quella di adesso; `null` in cima alla scala o senza scala), perché la scheda la mostri al passaggio del mouse senza leggere le scale (che restano del Master). È un campo in più, calcolato: nessuna revisione. Test: `test_d333_d336.py::test_d336_il_giocatore_vede_fascia_e_numero`.
 
 ## Domande aperte
 

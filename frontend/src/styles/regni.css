@@ -36,6 +36,29 @@
 .rg-opp[open] .rg-text { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
 .rg-opp summary { cursor: pointer; color: var(--muted); }
 
+/* Le organizzazioni e la reputazione del PG (og-*, passo 2): nella pagina dei regni e nella scheda */
+.og-orgs.scroll-y { --scroll-max: 260px; }
+.og-rango { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-kv { min-width: 0; }
+.og-ell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-rep { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.og-rep.scroll-y { --scroll-max: min(55vh, 460px); }
+.og-gruppo { gap: 4px; min-width: 0; }
+.og-gruppo h4 { margin: 0; }
+.og-bar {
+  position: relative; flex: 0 0 72px; height: 8px; border-radius: 999px; background: var(--panel-2);
+  border: 1px solid var(--line); overflow: hidden;
+}
+.og-bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.og-bar-fill { position: absolute; top: 0; bottom: 0; }
+.og-bar-fill.pos { background: var(--good); }
+.og-bar-fill.neg { background: var(--bad); }
+.og-fascia { flex: 0 1 auto; min-width: 0; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.og-val { flex: none; min-width: 3.5em; text-align: right; }
+.og-val.pos { color: var(--good); }
+.og-val.neg { color: var(--bad); }
+.og-rep-row:hover, .og-rep-row:focus-visible { background: var(--panel-2); border-color: var(--line); }
+
 @media (max-width: 1100px) {
   .rg-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -44,4 +67,5 @@
   .rg-list > li.rg-row { flex-wrap: wrap; }
   .rg-pos { flex-basis: 100%; text-align: left; }
   .rg-pick select { max-width: 150px; }
+  .og-bar { flex-basis: 44px; }
 }

@@ -2001,3 +2001,27 @@ Non fatto:
 
 - Schermate del Master per scale, rettifiche, storia e inneschi: solo le rotte. Fino ad allora la reputazione si cambia dalle rotte.
 - La reputazione verso un PG (D333 parla di organizzazioni, PNG e dei).
+
+## Passo 2 del giocatore: organizzazioni e reputazione (scelta 4260)
+
+Che cosa cambia al tavolo:
+
+- **Scheda → tab Reputazione**: legge `GET /api/reputazione/pg/{id}`. Righe compatte raggruppate in Organizzazioni, PNG, Dei (ognuno per nome): nome (per le organizzazioni anche il tipo), una barretta centrata sullo zero, la fascia e il valore esatto con il segno. Al passaggio del mouse: la portata della scala e la fascia successiva con quanto manca. Il conto sulla linguetta resta quello della scheda (`reputation`).
+- **Scheda → finestra di stato**: dove c'era «Gilda» ora c'è «Organizzazioni»: le prime due con il rango (party prima, poi associazioni e casati, poi i regni), «+N altre», tutte nel tooltip; il nome porta a `/regni?pg=…`.
+- **Regni (`/regni`)**: a sinistra, sotto la cittadinanza, la sezione «Le mie organizzazioni» (nome, tipo, rango; tooltip con tipo e rango; la lista scorre nel pannello). Compare solo se il PG è visibile: un PG non visibile dà già il messaggio della pagina.
+- **Backend**: ogni riga di reputazione porta anche `prossima_fascia` (scelta 4260).
+- La modalità demo (mock) risponde alle due rotte, ricavandole dalla gilda e dalla reputazione della scheda di esempio.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **L'ordine della reputazione**: per tipo di bersaglio (organizzazioni, PNG, dei) e poi per nome, non per valore. Così un bersaglio si ritrova sempre allo stesso posto.
+2. **L'ordine delle organizzazioni**: il party prima (con chi viaggia), poi le altre per tipo e nome, i regni dopo, le archiviate in fondo (in grigio).
+3. **Nella finestra di stato** compaiono anche i regni di cui il PG è membro (in coda), anche se la cittadinanza è già accanto.
+4. **La fascia successiva** è quella sopra; quella sotto (quanto manca per scendere) non si mostra.
+5. **Il giocatore non vede storia né inneschi** (ipotesi 7 del passo 1): né nella tab né nelle organizzazioni, dove si vedono solo nome, tipo e rango.
+
+Domande:
+
+1. La sezione «Le mie organizzazioni» sta bene nella pagina dei regni, o preferisci una pagina sua nel menu del giocatore?
+2. Il giocatore deve vedere qualcosa di più di un'organizzazione (la descrizione, il capo, gli altri membri del party)? Oggi la rotta manda solo nome, tipo e rango (D330).
+3. Ripresa dalla risposta 5 del passo 1: ora che le schermate ci sono, cosa sono nel dettaglio «Lanterne di Valeria», «Eclipse» e «Gilda dei Conciatori», per intabellarle bene?

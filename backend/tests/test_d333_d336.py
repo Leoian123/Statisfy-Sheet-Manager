@@ -136,6 +136,10 @@ def test_d336_il_giocatore_vede_fascia_e_numero(client, master, p1):
     rettifica(client, master, "npc", npc(), valore=-7, motivo="Segreto del Master")
     x = reps(client, p1)["Marta la Locandiera"]
     assert x["fascia"] == "Ostile" and x["valore"] == -7 and x["label"] == "Ostile" and x["value"] == -7
+    # scelta 4260: la fascia successiva, per il dettaglio della scheda; in cima non ce n'è
+    assert x["portata"] == 10 and x["prossima_fascia"] == {"nome": "Diffidente", "da": -6}
+    rettifica(client, master, "npc", npc(), valore=10)
+    assert reps(client, p1)["Marta la Locandiera"]["prossima_fascia"] is None
     _ok(client.get(f"{P}/pg/{KELVIN}/storia", headers=p1), 403)  # i motivi sono del Master
     _ok(client.post(f"{P}/pg/{KELVIN}", json={"bersaglio": {"tipo": "npc", "id": npc()}, "delta": 1}, headers=p1),
         403)

@@ -206,8 +206,12 @@ def riga_api(db: Session, r: Reputazione) -> dict:
              else catalogo.nome(db, x.tipo_id) if x is not None else "")
     label = fascia(db, s, r.valore)
     portata = s.portata if s is not None else 0
+    # scelta 4260: la fascia successiva (la prima che comincia sopra il valore) per il dettaglio della scheda
+    # (sotto la prima fascia l'etichetta è già la prima: la successiva è quella dopo)
+    dopo = next((f for f in fasce(db, s) if f.da > r.valore and f.nome != label), None)
     return {"id": str(r.id), "bersaglio": {"tipo": tipo, "id": bid, "nome": nome}, "valore": r.valore,
             "portata": portata, "fascia": label,
+            "prossima_fascia": {"nome": dopo.nome, "da": dopo.da} if dopo is not None else None,
             "scope": scope, "target": nome, "value": r.valore, "range": portata, "label": label}
 
 

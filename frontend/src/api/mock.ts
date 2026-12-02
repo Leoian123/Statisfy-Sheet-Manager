@@ -519,6 +519,30 @@ export async function handle(method: string, path: string, body: unknown, token:
     return ok(full(c), 201);
   }
 
+  // passo 2 del giocatore (D330, D336): organizzazioni e reputazione del PG, ricavate dalla scheda della demo
+  const og = method === "GET" ? /^\/(organizzazioni|reputazione)\/pg\/(\d+)$/.exec(path) : null;
+  if (og) {
+    const c = db.chars.find((x) => x.id === Number(og[2]));
+    if (!c || (!isMaster && c.owner_id !== me.id)) return err(404, "Personaggio non trovato.");
+    if (og[1] === "organizzazioni") {
+      const out: unknown[] = [];
+      if (c.gilda?.nome && c.gilda.nome !== "—") out.push({ id: 900 + c.id, nome: c.gilda.nome, archiviata: false,
+        tipo: { id: 2, nome: "Gilda di giocatori", flag: ["esclusiva"] }, rango: c.gilda.ruolo ? { id: 1, nome: c.gilda.ruolo } : null });
+      if (c.cittadinanza) out.push({ id: c.cittadinanza.id, nome: c.cittadinanza.nome, archiviata: c.cittadinanza.archiviato,
+        tipo: { id: 1, nome: "Regno", flag: ["cittadinanza", "incassa_chi_chiude"] }, rango: null });
+      return ok(out);
+    }
+    const FASCE = ["Ostile", "Diffidente", "Neutrale", "Amico", "Venerato"];
+    const QUOTE = [-1, -0.6, -0.2, 0.2, 0.6];
+    return ok(c.reputation.map((r, i) => {
+      const tipo = r.scope === "PNG" ? "npc" : r.scope === "Dio" || r.scope === "Cosmica" ? "dio" : "organizzazione";
+      const da = QUOTE.map((q) => Math.round(q * r.range));
+      const j = da.findIndex((x, k) => x > r.value && k > 0 && FASCE[k] !== r.label);
+      return { id: String(i + 1), bersaglio: { tipo, id: i + 1, nome: r.target }, valore: Math.round(r.value), portata: r.range,
+        fascia: r.label, prossima_fascia: r.range && j > 0 ? { nome: FASCE[j], da: da[j] } : null, scope: r.scope };
+    }));
+  }
+
   let m = /^\/characters\/(\d+)(\/.*)?$/.exec(path);
   if (m) {
     const c = db.chars.find((x) => x.id === Number(m![1]));
