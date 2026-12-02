@@ -2,6 +2,16 @@
 
 2 dicembre 2026. Riferimento: il disegno D289–D308 e lo [studio della mappa](STUDIO_MAPPA.md).
 
+## Correzione del 2 dicembre (pomeriggio)
+
+La prima stima usava come unità la «giornata» delle missioni, che conteneva anche le attese delle risposte (notti
+comprese), gli agenti in fila uno dopo l'altro e le serie di test a bassa CPU. Misurato sul lavoro reale: un passo di
+schermate è ~1–1,5 ore di agente più ~15 minuti di verifica e ~30 di prova al tavolo. **I regni usabili al tavolo
+(pezzi 2–4) sono quindi ~4–5 ore di lavoro**, meno se schermate del Master e del giocatore partono in parallelo
+(toccano file diversi); **il sistema regno senza mappa né simulazione ~3–5 giornate piene**. Restano larghe le stime
+dei pezzi da progettare (percezione, simulazione, mappa): lì il tempo è il disegno con l'autore, non il codice. Le
+tabelle qui sotto sono quelle di prima, da leggere con questa correzione.
+
 ## Come è fatta la stima
 
 Le giornate sono **giornate di lavoro come quelle di questi giorni**: un agente che costruisce, io che verifico e

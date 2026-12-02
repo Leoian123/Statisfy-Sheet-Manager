@@ -2999,6 +2999,22 @@ Domande dopo D309–D318 (02/12).
 - Le monete sono oggetti della categoria Valori → Monete (D161). La **moneta di conto** (oggi la corona) si sceglie per id fra le monete esistenti; i valori degli oggetti e i cambi sono espressi in essa. Cambiarla (Valheim conquista il continente: l'aurum purificato diventa la moneta di base) riscala valori e cambi. Una moneta non definita (D311) vale la moneta di conto.
 
 ---
+## D324 — In un consiglio ogni seggio estende da solo
+
+Domande dopo D319–D323 (02/12).
+- Un membro di un consiglio (una casata di Mysteria, un arcialchimista, un arcimago) estende da solo una missione al regno, come un re (conferma).
+
+---
+## D325 — Una valuta è un oggetto della categoria Valori
+
+- La moneta di un regno, le monete dei cambi e la moneta di conto stanno nella categoria **Valori** (o in una sua sotto-categoria), non solo fra le Monete: anche i preziosi possono diventare valuta (il cambio all'oro).
+
+---
+## D326 — La moneta di conto vale 1
+
+- La moneta di conto è l'unità: vale sempre 1 e non si scrive a mano; le altre valute si ricalcolano dai tassi di cambio. Per cambiare unità si cambia la moneta di conto (D323).
+
+---
 
 ## Scelte tecniche
 
