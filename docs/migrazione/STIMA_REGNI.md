@@ -32,7 +32,7 @@ ritmo decide quasi tutto il calendario. Le forbici dicono quanto è incerto cias
 |---|---|---|---|---|
 | 1 | Entità e regole del backend (regno, pezzi, possedimenti, vassallaggio, dominio, seggi, inneschi, cittadinanza) | **fatto** (passo 1) | — | — |
 | 2 | Risposte alle 10 domande del passo 1 e ritocchi | da fare | 0,3 g | bassa |
-| 3 | Schermate del Master: regni e pezzi, possedimenti (passaggi di mano, posizione), seggi e successione con «insedia», vassalli e contratti, inneschi e avvisi sulla plancia, storia | da fare | 1–1,5 g | media |
+| 3 | Schermate del Master: regni e pezzi, possedimenti (passaggi di mano, posizione), seggi e successione con «insedia», vassalli e contratti, inneschi e avvisi sulla plancia, storia | **fatto** (passo 2, da provare al tavolo) | 1–1,5 g | media |
 | 4 | Viste del giocatore: regni pubblici, cittadinanza, i suoi possedimenti e il suo dominio | da fare | 0,5 g | bassa |
 | 5 | Il regno come titolare e destinatario di una missione (D274), con le regole su chi incassa e chi conosce | contratto | 0,5 g | media |
 | 6 | Gilde (le torri di Valheim, la gilda mercantile di Boudicca, titolari di missioni e possedimenti) — è anche il passo «reputazione e gilde» della migrazione | da fare | 1–1,5 g | media |

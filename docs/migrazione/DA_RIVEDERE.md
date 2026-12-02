@@ -1710,6 +1710,57 @@ Domande nuove (con l'ipotesi adottata). **Risposte del 02/12 (D324–D326, scelt
    della moneta di conto (che dovrebbe valere 1); il riscalamento usa il valore della nuova moneta nella vecchia, e la
    nuova vale 1. Domanda: il valore della moneta di conto va bloccato a 1?
 
+## Regni, passo 2 (schermate del Master)
+
+Nessuna revisione, nessuna rotta nuova, backend non toccato. Codice in `frontend/src/api/regni.ts` (le rotte del Master
+di `/api/regni` e la moneta di conto di `/api/catalogo/moneta-di-conto`), `frontend/src/lib/regni.ts`,
+`frontend/src/components/regni/` (`Comuni`, `Regno`, `Seggi`, `Inneschi`, `Possedimenti`, `Vassallaggi`, `Catalogo`,
+`Avvisi`), `frontend/src/pages/Regni.tsx`, `frontend/src/styles/regni.css`, e ritocchi a `App.tsx`, `layout/nav.ts`,
+`Plancia.tsx`; test in `frontend/tests/regni.test.ts`. Le viste del giocatore (`/regni`, rotte `pubblici`) sono di un
+altro passo e non sono toccate. Nessuna prova nel browser: la prova al tavolo la fa l'autore.
+
+Che cosa cambia al tavolo:
+
+- **Campagna → Regni** (`/master/regni`): in alto gli avvisi dei regni; sotto cinque viste. **Regni**: elenco a
+  sinistra (governo, moneta, chi siede; il resto nel tooltip), scheda a destra con identità (archiviare, D304),
+  governo e moneta (moneta, baratto o non definita = moneta di conto), popoli e culti con la quota, mercato e cambi,
+  seggi e successione, relazioni (cominciare, pubblica/segreta, vista, fine, eliminare), i possedimenti e i vassalli
+  del regno, gli inneschi, il dominio e la storia. **Possedimenti**: filtro per titolare (regno, PG, PNG) con il suo
+  dominio; scheda con numeri, contenitore, amministratore, capitale, portata, passaggio di mano con il motivo,
+  posizione (piano, x, y) con la sua storia, eliminare. **Vassallaggi**: stipulare, il contratto (che cosa, quanto,
+  ogni quanto), rompere, eliminare. **Pezzi e moneta**: i pezzi del catalogo per tipo (forme di governo con i
+  modificatori, tipi di possedimento con emergenza, soglia e portata, leggi con i flag, misure, piani, relazioni), la
+  moneta di conto e il vocabolario delle facoltà. **Storia**: tutta, o di un regno.
+- **Seggi**: ogni seggio si apre su «Proponi la successione» (il testo del server, i candidati cliccabili), «Insedia»
+  (anche usurpando; con chi siede già diventa «Rinnova il mandato»), «Lascia vuoto», chi sceglie (seggi di
+  qualunque regno e gruppi), modifica (titolo, legge, mandato in ore/giorni/anni da 360 giorni, ordine, la facoltà
+  «Estende le missioni al regno»), la sua storia. Le note del server (titoli dati e tolti) arrivano nel messaggio.
+- **Inneschi**: «Registra» (con una nota facoltativa) quando è scattato; dice il dovuto e ricorda che il dovuto lo dai
+  tu (D306). Fermare, riattivare, modificare (giorno e ora, ricorrenza, missione da proporre), eliminare.
+- **Sulla plancia** una finestra «Regni» sotto il promemoria delle missioni: una riga per avviso (successione,
+  mandato, seggio vuoto, innesco, relazione), «Registra» e «Vista» sul posto, «Apri» porta al regno. Si aggiorna ogni
+  30 secondi. Sul telefono sta nella sezione «Altro», come il promemoria.
+
+Scelte che cambiano qualcosa al tavolo, e domande (con l'ipotesi adottata):
+
+1. **La moneta di un regno e quelle dei cambi** (D325). Ipotesi adottata: il menu propone ogni oggetto del catalogo;
+   il server rifiuta con un messaggio quello che non sta in Valori. Un menu con le sole valute vorrebbe dal server
+   l'elenco delle valute (o la categoria di ogni voce), che oggi non c'è. Domanda: lo aggiungo (una rotta piccola)?
+2. **I modificatori sul dominio si scrivono solo sulle forme di governo** (D290). Il server li accetta su ogni pezzo,
+   ma oggi il dominio usa solo quelli della forma di governo; lo schermo li mostra anche su un altro pezzo che ne ha
+   già. Domanda: va bene, o servono già su un tipo di possedimento?
+3. **«Registra» chiede la nota con la finestra del browser** (come le conferme delle missioni). Domanda: va bene, o
+   la vuoi scritta nella riga?
+4. **La categoria delle valute** (D323, D325) non si cambia da qui: la moneta di conto sì (con la conferma che
+   riscala valori e cambi). Ipotesi: la categoria resta quella del seme («Valori»). Domanda: serve sceglierla da qui?
+5. **La posizione** si scrive a numeri (piano, x, y): la mappa è un contratto (D289, STUDIO_MAPPA).
+
+Da sapere, senza domanda:
+
+- Ogni scelta è per id (menu), mai testo libero; gli errori del server arrivano come messaggio.
+- Un regno nuovo nasce senza pezzi; un possedimento nuovo chiede nome, tipo, titolare e contenitore, il resto nella
+  scheda.
+
 ## Percezione dell'avversario (da progettare, D243)
 
 L'autore (01/12): più avanti certe abilità danno una percezione graduale delle informazioni dell'avversario, fino a leggerne la scheda. Senza percezione il giocatore vede il nome e la fascia di livello (D243). Come pezzo concesso da una fonte (D112), non come caso del programma. Una scala proposta, da decidere:

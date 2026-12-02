@@ -27,6 +27,7 @@ import { Account, ForcedPassword } from "./pages/Account";
 import { Amministrazione } from "./pages/Amministrazione";
 import { Missioni } from "./pages/Missioni";
 import { Regni } from "./pages/Regni";
+import { RegniMaster } from "./pages/RegniMaster";
 
 export function App() {
   return (
@@ -77,6 +78,7 @@ function Gate() {
           <Route path="/master/plancia" element={<MasterOnly><Plancia /></MasterOnly>} />
           <Route path="/master/amministrazione" element={<MasterOnly><Amministrazione /></MasterOnly>} />
           <Route path="/master/missioni" element={<MasterOnly><Missioni /></MasterOnly>} />
+          <Route path="/master/regni" element={<MasterOnly><RegniMaster /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
