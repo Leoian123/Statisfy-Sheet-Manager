@@ -300,15 +300,12 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
         return TD.rif_voce(vid)
     out = _traduci(MECH.dump(m), lambda t: TD.risolvi(tab["tipi_danno"], t) if t else "", st, risorsa, etichetta, citata, stat,
                    evocata, sfera)
-    for e in _effetti(out):  # D4, D131: nel catalogo l'applicazione indica lo status con il suo id
+    for e in _effetti(out):
         f = e.get("formula") or {}
         if f.get("molt") == MECH.STATISTICA and TD.voce_di(f.get("stat")) not in ids_stat:
             raise AbilitaNonValida("Meccanica: la formula legge una statistica di chi usa: indicane una del catalogo "
                                    "(la Fede, la Forza…), non una statistica di combattimento né un tipo di danno (D193).")
-        ap = (e.get("azione") or {}).get("applicazione")
-        if isinstance(ap, dict) and TD.voce_di(ap.get("status_id")) is not None:
-            ap["status_id"] = TD.voce_di(ap["status_id"])
-    return out
+    return _ap_per_id(out)  # D4, D131: nel catalogo l'applicazione indica lo status con il suo id
 
 
 def tabella(db: Session, tab: Mapping | None = None) -> dict:
@@ -367,15 +364,56 @@ def tipo_mech(tipo_abilita: str) -> str:
     return _MECH_TIPI[tipo_abilita][0]
 
 
-def mech_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
-    """La meccanica del catalogo con i nomi al posto dei riferimenti, per mostrarla e per l'editor delle meccaniche
-    (che lavora con i nomi). `tab` = `tabella(db)` (con il solo `status.per_scontro` risorse e abilità citate restano
-    riferimenti). Un riferimento che non si trova resta com'è."""
+def _ap_per_id(m: dict) -> dict:
+    """Lo status dell'applicazione scritto `voce:<id>` diventa l'id (D4, D131): la forma del catalogo."""
+    for e in _effetti(m):
+        ap = (e.get("azione") or {}).get("applicazione")
+        if isinstance(ap, dict) and TD.voce_di(ap.get("status_id")) is not None:
+            ap["status_id"] = TD.voce_di(ap["status_id"])
+    return m
+
+
+def status_per_riferimento(tab: Mapping, m: dict | None) -> dict | None:
+    """**Gli status di una meccanica scritta con i nomi diventano riferimenti** (D1, D4), e nient'altro: ciò che
+    l'editor delle meccaniche riceve da un modello della Forgia (app/mech_templates.py scrive i nomi di partenza),
+    perché l'editor sceglie gli status per id (D356). `tab` = `status.per_scontro`. Un nome che non è nel catalogo
+    resta com'è: l'editor lo mostra come «non è nel catalogo», e il Master lo sceglie o lo crea. Copia."""
+    if m is None:
+        return None
+
+    def st(testo: str) -> str:
+        sid = status.risolvi(tab, testo)
+        return TD.rif_voce(sid) if sid is not None else testo
+    ident = lambda t, *_: t  # noqa: E731
+    return _ap_per_id(_traduci(m, ident, st, ident, ident, ident, ident, ident))
+
+
+def status_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
+    """Il contrario di `status_per_riferimento`: i soli status di una meccanica tornano nomi, per descriverla (il
+    riepilogo dell'anteprima della Forgia, che riceve la bozza dell'editor con gli status per id). Copia."""
     if m is None:
         return None
 
     def st(testo: str) -> str:
         sid = TD.voce_di(testo)
+        return status.definizione(tab, sid).get("nome") or testo if sid is not None else testo
+    ident = lambda t, *_: t  # noqa: E731
+    return _traduci(m, ident, st, ident, ident, ident, ident, ident)
+
+
+def mech_con_nomi(tab: Mapping, m: dict | None, *, status_per_id: bool = False) -> dict | None:
+    """La meccanica del catalogo con i nomi al posto dei riferimenti, per mostrarla e per l'editor delle meccaniche.
+    `tab` = `tabella(db)` (con il solo `status.per_scontro` risorse e abilità citate restano riferimenti). Un
+    riferimento che non si trova resta com'è. `status_per_id` (D356, D4): gli status restano riferimenti (`voce:<id>`,
+    l'id nell'applicazione), come li sceglie l'editor delle meccaniche; è la forma di `mech_nomi` nelle risposte.
+    Senza, anche gli status diventano nomi: per descrivere (`descrivi`) e per mostrare (i costi in stack)."""
+    if m is None:
+        return None
+
+    def st(testo: str) -> str:
+        sid = TD.voce_di(testo)
+        if status_per_id:
+            return testo
         return status.definizione(tab, sid).get("nome") or testo if sid is not None else testo
     codici = tab.get("risorse_codici") or {}
     nomi = tab.get("abilita_nomi") or {}
@@ -404,8 +442,9 @@ def mech_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
 
     def evocata(testo: str) -> str:
         return (tab.get("creature_nomi") or {}).get(TD.voce_di(testo)) or testo
-    return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata,
-                    lambda t: TD.nome(tab.get("tipi_danno"), t))
+    out = _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata,
+                   lambda t: TD.nome(tab.get("tipi_danno"), t))
+    return _ap_per_id(out) if status_per_id else out
 
 
 def descrivi(tab: Mapping, m: dict | None) -> str:
@@ -736,7 +775,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "usa_potenza": MECH.usa_potenza(mech),
             "deriva_catena": status.catena_di(madri, a.voce_id),
             "genitori_ids": list(madri.get(a.voce_id, ())),
-            "mech": mech, "mech_nomi": mech_con_nomi(tab, mech), "mech_testo": descrivi(tab, mech),
+            "mech": mech, "mech_nomi": mech_con_nomi(tab, mech, status_per_id=True), "mech_testo": descrivi(tab, mech),
             "mech_versione": a.mech_versione,
             "sfere": [{"id": r.sfera_id, "codice": codici.get(r.sfera_id), "grado_richiesto": r.grado_richiesto}
                       for r in a.sfere],

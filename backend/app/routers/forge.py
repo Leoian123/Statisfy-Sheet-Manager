@@ -114,7 +114,9 @@ def magia_ctx(db: Session) -> dict:
     catalogo: chi non lo è viene rifiutato (D4: negli editor uno status si sceglie, non si scrive)."""
     tab = status.per_scontro(db)
     return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": tab["tipi_danno"],
-            "status_noto": lambda nome: status.risolvi(tab, nome) is not None}
+            "status_noto": lambda nome: status.risolvi(tab, nome) is not None,
+            # D356: la bozza indica gli status per id; il riepilogo dell'anteprima li mostra con il nome
+            "status_con_nomi": lambda m: abilita.status_con_nomi(tab, m)}
 
 
 def oggetti_ctx(db: Session) -> dict:
@@ -200,8 +202,17 @@ def meta(db: Session = Depends(get_db)):
                     "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX},
         "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db) if not r["archiviata"]},
                                    tipi_danno.scelte(status.tipi_danno(db))),
-                 "status": status.per_forgia(db), "templates": mech_templates.templates(flag_di)},
+                 "status": status.per_forgia(db), "templates": _modelli_per_id(tab, mech_templates.templates(flag_di))},
     }
+
+
+def _modelli_per_id(tab, modelli: list[dict]) -> list[dict]:
+    """I modelli della galleria con gli status per id (D1, D4, D356): l'editor delle meccaniche sceglie gli status per
+    id; i modelli li scrivono con il nome di partenza, che diventa il riferimento dello status del catalogo (un nome
+    che non c'è resta, e l'editor lo segna)."""
+    return [{**t, "mech": abilita.status_per_riferimento(tab, t["mech"]),
+             "miracolo": ({**t["miracolo"], "mech": abilita.status_per_riferimento(tab, t["miracolo"]["mech"])}
+                          if t.get("miracolo") else t.get("miracolo"))} for t in modelli]
 
 
 @router.get("/library")

@@ -13,7 +13,9 @@
 
 Regole:
 - **niente status liberi** (D4): uno status nasce solo con `crea`, un atto deliberato del Master. Nessun'altra via
-  aggiunge una voce al catalogo, nemmeno un nome scritto in una meccanica;
+  aggiunge una voce al catalogo, nemmeno un nome scritto in una meccanica. **D356**: il Master lo crea anche dall'editor
+  delle meccaniche («+ Crea»), con il solo nome e la polarità: nasce **abbozzo** (`crea(abbozzo=True)`, D6) e
+  diventa definito quando il Master lo cura nel suo editor (`modifica`);
 - nel programma uno status si indica con il suo id. Il **nome** è solo ciò che le meccaniche salvate e le API
   scrivono: diventa un id in un punto solo, `risolvi`. Un nome che non è nel catalogo resta un'etichetta senza
   meccanica, come prima del passo 6, e non diventa mai una voce;
@@ -627,7 +629,9 @@ def _definizioni(db: Session) -> list[dict]:
                        "soglia": s.soglia, "diventa_id": s.diventa_id, "alla_scadenza": _scadenza(scadenze.get(s.voce_id), per_id),
                        "unibile": s.unibile, "priorita": s.priorita, "eccezione_priorita": s.eccezione_priorita,
                        "tipo_danno": TD.da_colonne(s.tipo_danno_sistema, s.tipo_danno_voce_id)},
-            "archiviata": s.voce.stato == "archiviata"})
+            "archiviata": s.voce.stato == "archiviata",
+            # D356, D6: nato al volo dall'editor delle meccaniche, da completare nel catalogo
+            "abbozzo": s.voce.stato == "abbozzo"})
     return out
 
 
@@ -687,9 +691,10 @@ def id_di(db: Session, nome) -> int | None:
 
 
 def per_forgia(db: Session) -> dict:
-    """Ciò che `GET /api/forge/meta` dice degli status, nella forma di sempre: gli status che si possono scegliere
-    (per nome, con polarità, stack, soglia, modificatori, tipo di danno, descrizione) e i modificatori con il loro
-    testo."""
+    """Ciò che `GET /api/forge/meta` dice degli status: gli status che si possono scegliere, **per id** (D1, D4: la
+    chiave è l'id scritto come testo; il nome e gli altri nomi servono solo a mostrare e a cercare), con polarità,
+    stack, soglia, modificatori, tipo di danno, descrizione, e i modificatori con il loro testo. `abbozzo` (D356):
+    nato al volo dall'editor delle meccaniche."""
     defs = definizioni(db)
     nome = {d["id"]: d["nome"] for d in defs}
     tipi = tipi_danno(db)
@@ -697,7 +702,11 @@ def per_forgia(db: Session) -> dict:
     for d in defs:
         if d["archiviata"]:
             continue
-        e: dict = {"polarita": d["polarita"]}
+        e: dict = {"id": d["id"], "nome": d["nome"], "polarita": d["polarita"]}
+        if d["alias"]:
+            e["alias"] = list(d["alias"])
+        if d.get("abbozzo"):
+            e["abbozzo"] = True
         if d["stack_max"] is not None:
             e["stack_max"] = d["stack_max"]
         if d["soglia"] is not None:
@@ -710,7 +719,7 @@ def per_forgia(db: Session) -> dict:
         if "valore_negativo" in d["flags"]:
             e["negativo"] = True
         e["desc"] = d["descrizione"] or ""
-        out[d["nome"]] = e
+        out[str(d["id"])] = e
     return {"status": out, "modifiers": {f: catalogo.FLAGS[f] for f in MODIFICATORI}}
 
 
@@ -740,8 +749,9 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
          danno_proprio: bool = False, alias: Iterable[str] = (), creata_da: int | None = None,
          unibile: bool | None = None, priorita: int | None = None, eccezione_priorita: int | None = None,
          modificatori: Iterable[Mapping] | None = None, alla_scadenza: Mapping | None = None,
-         durata_suggerita_origine: bool | None = None) -> Status:
-    """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4).
+         durata_suggerita_origine: bool | None = None, abbozzo: bool = False) -> Status:
+    """Nuovo status del catalogo (voce + status): l'unico modo in cui uno status nasce (D4). `abbozzo` (D356, D6): nato
+    al volo dall'editor delle meccaniche, con nome e polarità; resta fra i «da completare» finché il Master lo cura.
     `durata_suggerita_origine` (D124): chi lo applica si vede proporre «finché l'origine lo mantiene».
     Con `parent_id` è un derivato: eredita i flag, i modificatori e i campi lasciati vuoti; `flags` sono quelli in
     più, fra tutti i flag degli status (`FLAG_STATUS`: comportamenti compresi). Polarità e «dissolvibile» non
@@ -779,7 +789,8 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     if danno_proprio:
         nome_tipo_danno_libero(db, [nome, *alias])
     try:
-        voce = catalogo.crea(db, "status", nome, descrizione=descrizione, creata_da=creata_da, stato="definita")
+        voce = catalogo.crea(db, "status", nome, descrizione=descrizione, creata_da=creata_da,
+                             stato="abbozzo" if abbozzo else "definita")
         catalogo.imposta_alias(db, voce, alias or ())
     except catalogo.VoceNonValida as e:
         raise StatusNonValido(str(e)) from None
@@ -968,6 +979,7 @@ def modifica(db: Session, status_id: int, *, nome=_MANCA, descrizione=_MANCA, po
     i genitori in più (tutti); `unibile`, `priorita`, `eccezione_priorita` vuoti = si ereditano.
     Cambiando il nome, quello di prima resta fra gli altri nomi: le abilità scritte sulle schede lo ritrovano."""
     s = _esiste(db, status_id, "Status")
+    catalogo.definisci(db, s.voce)  # D6, D356: un abbozzo curato dal Master diventa una voce definita
     if flags is not _MANCA:
         flags = _flags(flags or ())
     if modificatori is not _MANCA:  # i suoi modificatori (quelli ereditati sono del genitore)

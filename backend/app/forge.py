@@ -130,6 +130,9 @@ def with_mech(check: Callable, compute: Callable, at: int = -1, required: bool =
             if m and not errs and final:
                 done = final(d, ctx)
                 m = MECH.parse(done)[0] if done else m
+            nomi = ctx.get("status_con_nomi")  # D356: gli status della bozza sono per id; il riepilogo dice il nome
+            if m and nomi:
+                m = MECH.parse(nomi(MECH.dump(m)))[0] or m
             out["mech"] = {"text": MECH.describe(m) if m else "", "errors": errs}
         else:
             out["mech"] = None

@@ -550,7 +550,7 @@ def test_renaming_and_archiving_a_status_keeps_what_points_to_it(client, master)
     addosso = client.get("/api/status/portatori/pg/1", headers=master).json()["status"]
     assert [(x["status_id"], x["nome"]) for x in addosso] == [(stordito, "Stordito")]
     assert [x["nome"] for x in client.get("/api/characters/1", headers=master).json()["status"]] == ["Stordito"]
-    assert "Stordito" not in client.get("/api/forge/meta", headers=master).json()["mech"]["status"]["status"]
+    assert str(stordito) not in client.get("/api/forge/meta", headers=master).json()["mech"]["status"]["status"]  # D356: per id
     # chi lo indicava per id o per nome lo trova ancora: una meccanica già scritta resta valida
     chiedi(client, master, "POST", "/api/abilita", 201, tipo="skill", nome="Mazzata", mech=M(EFF("status_applica", status="Stordito", turni=1)))
     cat = chiedi(client, master, "POST", f"/api/status/{stordito}/ripristina", 200)
@@ -604,7 +604,8 @@ def test_every_forge_template_uses_catalog_statuses(client, master):
             assert mech.catalog_errors(m, risorse.codici(db), tab["tipi_danno"]) == [], nome
     # e il vocabolario dell'editor delle meccaniche è il catalogo, senza gli archiviati
     voc = client.get("/api/forge/meta", headers=master).json()["mech"]["status"]["status"]
-    assert set(voc) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)  # più «All In» (passo 9)
+    assert all(k == str(v["id"]) for k, v in voc.items())  # D356: per id, il nome per mostrare
+    assert {v["nome"] for v in voc.values()} == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)  # più «All In» (passo 9)
 
 
 def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
@@ -619,7 +620,9 @@ def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
     a = una(ab["abilita"], id=ab["id"])
     assert a["mech"]["effetti"][0]["condizioni"][0]["status"] == TD.rif_voce(unto)
     with SessionLocal() as db:
-        assert abilita.definizione(db, ab["id"])["mech_nomi"]["effetti"][0]["condizioni"][0]["status"] == "Unto"
+        # D356: l'editor riceve lo status per id (il nome si legge dal vocabolario); il riepilogo dice il nome
+        d = abilita.definizione(db, ab["id"])
+        assert d["mech_nomi"]["effetti"][0]["condizioni"][0]["status"] == TD.rif_voce(unto) and "Unto" in d["mech_testo"]
 
 
 # ---------------------------------------------------------------- bestiario
