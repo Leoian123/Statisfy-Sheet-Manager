@@ -559,7 +559,7 @@ def senza_esempi(client):
 # non tornano (D59). Le loro prove su DB vecchi (pre-Alembic, a una revisione precedente, andata e ritorno) costano
 # la metà del tempo della serie e non proteggono più niente di nuovo: sono «storiche» e si lanciano a parte con
 # `-m storico` (pytest.ini), prima di un rilascio o quando si tocca una migrazione. Si alza quando il DB vero avanza.
-ULTIMA_REVISIONE_STORICA = 64
+ULTIMA_REVISIONE_STORICA = 71
 _PROVA_DI_MIGRAZIONE = re.compile(r"revision|pre_alembic|existing_db|existing_rolls_table|_db_and_back|"
                                   r"seed_of_dev_db|column_added_to_existing|old_database")
 _NUMERO_REVISIONE = re.compile(r"(?<!\d)00(\d\d)(?!\d)")
