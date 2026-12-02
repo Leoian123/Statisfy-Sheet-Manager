@@ -18,8 +18,9 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import famigli, maledizioni
-from .models import Concessione, CreaturaIstanza, Modificatore, PgAbilita, Voce
+from . import concessioni, famigli, maledizioni
+from . import modificatori as MOD
+from .models import CreaturaIstanza, PgAbilita, Voce
 
 # Il segno che le conversioni lasciano in testa a una riga della descrizione (revisioni 0073 e 0074)
 SEGNI_MALEDIZIONE = ("Bonus:", "Malus:")
@@ -49,8 +50,9 @@ def elenco(db: Session) -> list[dict]:
                     "pg_id": None})
     ramo = maledizioni.ramo(db)
     if ramo:
-        con_mod = set(db.scalars(select(Modificatore.voce_id).where(Modificatore.voce_id.in_(ramo))))
-        con_conc = set(db.scalars(select(Concessione.fonte_id).where(Concessione.fonte_id.in_(ramo))))
+        # le righe si leggono dai loro moduli (solo app/concessioni.py e app/modificatori.py le leggono)
+        con_mod = {i for i, r in MOD.di_voci(db, ramo).items() if r}
+        con_conc = {i for i, r in concessioni.di_fonti(db, ramo).items() if r}
         for v in db.scalars(select(Voce).where(Voce.id.in_(ramo), Voce.stato != "archiviata").order_by(Voce.nome_norm)):
             righe = _righe_col_segno(v.descrizione, SEGNI_MALEDIZIONE)
             if righe and v.id not in con_mod and v.id not in con_conc and v.stato != "abbozzo":
