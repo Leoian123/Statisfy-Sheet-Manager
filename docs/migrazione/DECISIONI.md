@@ -3163,6 +3163,61 @@ L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un
 - **Sono casi di questo pezzo**, e da qui si progettano insieme: status nascosti (D53), le schede dei PNG fra i bersagli (D231), la percezione dell'avversario (D243), obiettivi e finali segreti e chi conosce una missione (D245, D247, D274), condividere solo ciò che si conosce (D267, D274), che cosa sa un giocatore di un altro regno (D308), i domini degli altri (D328), la storia della reputazione (D336), il legame dei pet (D353), i segreti della mappa dei legami (`segreto_legame.rivelato_a`, `visibile_a`: colonne JSON da convertire), ciò che sa un PNG.
 - **Contratto**: si progetta in un passo suo, dopo le maledizioni e prima del passo 2 dei famigli (il legame ne ha bisogno).
 
+## D355 — Import ed export JSON del catalogo
+
+L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, import ed export.
+
+- Il catalogo si **esporta** in un file JSON e si **importa** da un file JSON. L'import fa prima una **prova a secco** (che cosa crea, che cosa cambia, che cosa non trova), risolve i nomi in id e crea come **abbozzi** (D6) le voci a cui si rimanda e che mancano.
+- Serve a inserire i dati in blocco (anche con un agente) e a portare sul server il catalogo inserito in sviluppo, che D59 azzera al rilascio. D7 resta: riguardava l'Excel delle schede.
+
+## D356 — Uno status si crea al volo dall'editor delle meccaniche
+
+- Come classi, razze e specie: scrivendo un nome che non esiste nell'editor delle meccaniche nasce uno status **abbozzo** con nome e polarità, che si completa poi nel catalogo. Sostituisce l'obbligo di D4 di crearlo prima nel catalogo.
+
+## D357 — La Forgia chiede solo il nome
+
+- I wizard Classe, Razza e Titolo chiedono solo il nome, come il Catalogo (D6); gli altri campi sono facoltativi. L'abilità iniziale di una classe diventa una **concessione** vera, non testo.
+
+## D358 — Un innesco solo per tutti i sistemi
+
+- Un'unica tabella di inneschi (quando scatta, ogni quanto) con un **effetto che è un'azione verso un'entità per id**: cambia una reputazione, cambia una statistica di regno, applica uno status, apre una missione, … `innesco_regno` e `innesco_reputazione` si convertono. I sistemi nuovi (missioni segrete, maledizioni, pet) non aggiungono tabelle: aggiungono azioni.
+
+## D359 — Sciogliere un party lo archivia
+
+- Come ogni organizzazione: un party sciolto si **archivia** (esce dagli elenchi, la storia e i membri passati restano), non si cancella.
+
+## D360 — Un elenco unico «Da completare» per il Master
+
+- Oltre al contatore di ogni elenco del catalogo, una pagina unica raccoglie tutto ciò che aspetta: gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi (bonus e malus delle maledizioni, D343; passive dei pet, D349). Ogni riga apre la voce nel suo editor.
+
+## D361 — Togliere una maledizione sola
+
+- Un'abilità o un miracolo può togliere il **ramo** intero («Maledizione», tutte) oppure **una maledizione precisa**, scelta per id. Nessun caso speciale: è lo stesso pezzo «rimuovi status» con un bersaglio più stretto.
+
+## D362 — Le maledizioni di PNG e creature
+
+- La stessa vista della tab «Maledizioni» del PG (dai, visibile o nascosta, ✕ con conferma) si riusa nella scheda del PNG e dell'esemplare.
+
+## D363 — Il Maleficium è un dominio come gli altri
+
+- Nessuna regola sua: resistenze e chi lo infligge si danno con i pezzi di sempre (modificatori, abilità, status).
+
+## D364 — Il controllo dei pet cresce con l'Autorità e con i pezzi dati
+
+- Il controllo (D350) ha una **formula** che lo fa crescere con l'**Autorità** (regola del Master, modificabile come le altre formule), più i modificatori dati da classi, passive, titoli (l'Allevatore parte da 6). Nessuna formula sul livello.
+
+## D365 — Il pet in combattimento sta nel passo 2
+
+- D348 (il pet agisce nel suo turno sotto il comando del giocatore del padrone) si fa nel passo 2 dei famigli, con stalle, comandi e legame, dopo il pezzo visione (D354).
+
+## D366 — Il giocatore rinomina il suo pet
+
+- Il giocatore cambia **solo il nome** dei propri esemplari legati; livello, EXP e abilità restano al Master.
+
+## D367 — La memoria del catalogo vale anche fra le richieste
+
+- La memoria delle definizioni del catalogo (giro TRIZ 5) resta fra una richiesta e l'altra, con un controllo che la butta quando il DB cambia da fuori dall'app (`PRAGMA data_version` per connessione, oltre al contatore delle scritture del catalogo). Le risposte devono restare identiche.
+
 ---
 
 ## Scelte tecniche
