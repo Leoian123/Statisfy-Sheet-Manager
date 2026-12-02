@@ -40,11 +40,11 @@ def rettifica(client, master, tipo, bid, atteso=200, pg=KELVIN, **kw):
 
 def test_d333_la_reputazione_e_verso_un_entita_per_id(client, master, p1, p2):
     r = reps(client, p1)
-    assert set(r) == {"Valeria", "Gilda dei Conciatori", "Marta la Locandiera", "Luxor"}
+    assert set(r) == {"Valeria", "Marta la Locandiera", "Luxor"}
     assert r["Valeria"]["bersaglio"] == {"tipo": "organizzazione", "id": id_regno("valeria"), "nome": "Valeria"}
     assert r["Marta la Locandiera"]["bersaglio"]["tipo"] == "npc" and r["Luxor"]["bersaglio"]["tipo"] == "dio"
     # il «tipo» viene dal bersaglio: il tipo dell'organizzazione, PNG, Dio
-    assert {k: x["scope"] for k, x in r.items()} == {"Valeria": "Regno", "Gilda dei Conciatori": "Associazione",
+    assert {k: x["scope"] for k, x in r.items()} == {"Valeria": "Regno",
                                                       "Marta la Locandiera": "PNG", "Luxor": "Dio"}
     # la scheda le porta nella forma di sempre
     scheda = _ok(client.get(f"/api/characters/{KELVIN}", headers=p1))
@@ -55,8 +55,7 @@ def test_d333_la_reputazione_e_verso_un_entita_per_id(client, master, p1, p2):
         assert "non esiste più" in _ok(client.patch(f"/api/characters/{KELVIN}", json=body, headers=master),
                                        422)["detail"]
     # la gilda di sempre è un'appartenenza
-    assert _ok(client.get(f"/api/characters/{ERIC}", headers=master))["gilda"] == {"nome": "Lanterne di Valeria",
-                                                                                    "ruolo": "Diplomatico"}
+    assert _ok(client.get(f"/api/characters/{ERIC}", headers=master))["gilda"] == {"nome": "Eclissi", "ruolo": "Capo"}
 
 
 def test_d334_scala_e_fasce_per_tipo_di_bersaglio(client, master):
@@ -64,7 +63,6 @@ def test_d334_scala_e_fasce_per_tipo_di_bersaglio(client, master):
     assert rettifica(client, master, "npc", marta, valore=6)["riga"]["fascia"] == "Venerato"
     assert rettifica(client, master, "npc", marta, valore=50)["riga"]["valore"] == 10  # la portata dei PNG è ±10
     assert reps(client, master)["Valeria"]["range"] == 1000 and reps(client, master)["Valeria"]["label"] == "Amico"
-    assert reps(client, master)["Gilda dei Conciatori"]["range"] == 100
     assert reps(client, master)["Luxor"]["label"] == "Ignoto"  # i dei hanno le loro fasce
     # il Master cambia le fasce, non la riga: l'etichetta emerge dal valore
     png = next(s for s in _ok(client.get(f"{P}/scale", headers=master)) if s["bersaglio"] == "png")
@@ -161,21 +159,24 @@ def test_revisione_0071_converte_la_scheda_e_torna_indietro(client, master, capl
         assert {r["target"]: (r["value"], r["label"]) for r in kelvin.reputation}["Marta la Locandiera"] == (
             -3, "Diffidente")
         eric = conn.execute(select(ch.c.gilda).where(ch.c.id == ERIC)).scalar()
-        assert eric == {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"}
+        assert eric == {"nome": "Eclissi", "ruolo": "Capo"}
         # dati che il programma non sa collegare: un bersaglio che non c'è, una gilda che non è un'organizzazione
         conn.execute(update(ch).where(ch.c.id == ERIC).values(
-            gilda={"nome": "Eclissi", "ruolo": "Ombra"},
+            gilda={"nome": "Atlantidei", "ruolo": "Ombra"},
             reputation=[{"scope": "Regionale", "target": "Atlantide", "value": 12, "range": 100, "label": "Noto"},
+                        {"scope": "Gruppo", "target": "Gilda dei Conciatori", "value": 42, "range": 100, "label": "A"},
                         {"scope": "PNG", "target": "Marta la Locandiera", "value": 4, "range": 10, "label": "X"}]))
     engine.dispose()
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
         assert prepara(config.DATABASE_URL, copia=False)["da"] == "0070"
-    assert "reputazioni 5 convertite, 1 da collegare; gilde 1 convertite, 1 da collegare" in caplog.text
+    assert "reputazioni 4 convertite, 2 da collegare; gilde 1 convertite, 1 da collegare" in caplog.text
+    assert "1 annotazioni di gruppi non più validi tolte (D339)" in caplog.text
     assert verifica(engine) == []
     with SessionLocal() as db:
         eric = db.get(Character, ERIC)
         assert "Reputazione (da collegare): Atlantide — Regionale 12/100 Noto" in eric.profile["alleanze"]
-        assert "Gilda (da collegare): Eclissi — Ombra" in eric.profile["alleanze"]
+        assert "Gilda (da collegare): Atlantidei — Ombra" in eric.profile["alleanze"]
+        assert "Conciatori" not in eric.profile["alleanze"]  # D339: un gruppo non più valido si toglie
         assert db.scalar(select(Reputazione.valore).where(Reputazione.pg_id == ERIC,
                                                           Reputazione.npc_id == npc())) == 4
     # e indietro ancora: le annotazioni tornano righe e lasciano il profilo
@@ -186,7 +187,7 @@ def test_revisione_0071_converte_la_scheda_e_torna_indietro(client, master, capl
         ch = Table("characters", MetaData(), autoload_with=conn)
         e = conn.execute(select(ch.c.reputation, ch.c.gilda, ch.c.profile).where(ch.c.id == ERIC)).one()
         assert {r["target"] for r in e.reputation} == {"Atlantide", "Marta la Locandiera"}
-        assert e.gilda == {"nome": "Eclissi", "ruolo": "Ombra"} and "da collegare" not in (e.profile or {}).get(
+        assert e.gilda == {"nome": "Atlantidei", "ruolo": "Ombra"} and "da collegare" not in (e.profile or {}).get(
             "alleanze", "")
     engine.dispose()
     prepara(config.DATABASE_URL, copia=False)

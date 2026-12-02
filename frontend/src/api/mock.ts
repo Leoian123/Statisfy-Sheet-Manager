@@ -210,7 +210,6 @@ const kelvin: Stored = {
   curses: [{ name: "Braccio degli antichi", desc: "Il braccio destro è posseduto da uno spirito antico.", bonus: "+20% FOR nelle prove con il braccio posseduto", malus: "−2 livelli di skill nei lavori di precisione" }],
   reputation: [
     { scope: "Regionale", target: "Valeria", value: 340, range: 1000, label: "Benvoluto" },
-    { scope: "Gruppo", target: "Gilda dei Conciatori", value: 42, range: 100, label: "Amico" },
     { scope: "PNG", target: "Marta la Locandiera", value: 6, range: 10, label: "Fiducia" },
     { scope: "Cosmica", target: "Luxor", value: 0, range: 0, label: "Neutrale" },
   ],
@@ -279,7 +278,7 @@ const db = {
     kelvin,
     real(2, 2, {
       name: "Eric", classe: "Faro della Civiltà", level: 110, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
-      gilda: {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"},
+      gilda: {"nome": "Eclissi", "ruolo": "Capo"},
       stats: [
         st("STR", "Forza", "base", 10, 0, 0, 109, 0, 213),
         st("DEX", "Destrezza", "base", 10, 5, 0, 109, 0, 220),

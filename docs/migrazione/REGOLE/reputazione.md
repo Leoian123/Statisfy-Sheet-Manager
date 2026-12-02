@@ -30,3 +30,4 @@ Fuori da questo file: le organizzazioni e la gilda come appartenenza → [associ
 ## Dalla scheda di prima
 
 - La reputazione scritta sulla scheda (per nome) diventa una riga per id quando il bersaglio si trova; altrimenti resta come annotazione nelle alleanze del profilo, senza perdere nulla. La gilda scritta sulla scheda diventa un'appartenenza se l'organizzazione si trova per nome, altrimenti un'annotazione. Indietro, le righe e le annotazioni tornano sulla scheda (D333, D330). — test: `test_d333_d336.py::test_revisione_0071_converte_la_scheda_e_torna_indietro`
+- I gruppi che l'autore ha dichiarato non più validi («Lanterne di Valeria», «Gilda dei Conciatori») non restano annotati: la revisione 0072 li toglie dalle alleanze (D339). — test: `test_d333_d336.py::test_revisione_0071_converte_la_scheda_e_torna_indietro`

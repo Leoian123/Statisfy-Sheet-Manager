@@ -50,7 +50,6 @@ KELVIN = {
     ],
     "reputation": [
         {"scope": "Regionale", "target": "Valeria", "value": 340, "range": 1000, "label": "Benvoluto"},
-        {"scope": "Gruppo", "target": "Gilda dei Conciatori", "value": 42, "range": 100, "label": "Amico"},
         {"scope": "PNG", "target": "Marta la Locandiera", "value": 6, "range": 10, "label": "Fiducia"},
         {"scope": "Cosmica", "target": "Luxor", "value": 0, "range": 0, "label": "Neutrale"},
     ],
@@ -80,7 +79,7 @@ OTHERS = [
     {
         "owner": "giocatore2", "name": "Eric", "classe": "Faro della Civiltà", "level": 110, "exp_pct": 0,
         "regno": "Valeria", "pvp": "Bianco",
-        "gilda": {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"},
+        "gilda": {"nome": "Eclissi", "ruolo": "Capo"},
         "stats": [
             stat("STR", "Forza", "base", 10, 0, 0, 109, 0, 213),
             stat("DEX", "Destrezza", "base", 10, 5, 0, 109, 0, 220),

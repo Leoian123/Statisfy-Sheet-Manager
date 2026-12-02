@@ -98,7 +98,7 @@ export function dettaglioOrganizzazione(o: OrganizzazionePg): string {
   return righe.join("\n");
 }
 
-/** La forma compatta per la finestra di stato: «Lanterne di Valeria (Diplomatico)», le prime `max`, poi «+N». */
+/** La forma compatta per la finestra di stato: «Eclissi (Capo)», le prime `max`, poi «+N». */
 export function testoOrganizzazioniCompatto(list: OrganizzazionePg[], max = 2): { testo: string; altre: number } {
   const xs = ordinaOrganizzazioni(list);
   const testo = xs.slice(0, max).map((o) => (o.rango ? `${o.nome} (${o.rango.nome})` : o.nome)).join(" · ");
