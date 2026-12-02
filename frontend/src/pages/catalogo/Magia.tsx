@@ -10,7 +10,8 @@
 import { useEffect, useState } from "react";
 import { catalogoApi, type DioDef, type DominioDef, type Giudizio, type SezMagia, type SferaDef } from "../../api/catalogo";
 import {
-  Attesa, Azioni, BottoneArchivio, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, invio, useSezione, type Fai,
+  Attesa, Azioni, BottoneArchivio, Campo, CampoAlias, Elenco, NotaCopia, Scelte, Scheda, altezza, invio, lasciare, nomeCopia, useBozza, useScelta, useSezione,
+  vuoleNuova, type Fai,
 } from "../../components/catalogo/Comuni";
 import { BonusEditor } from "../../components/BonusEditor";
 import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
@@ -21,23 +22,25 @@ import { Win } from "../../components/Win";
 import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi, originario, propostaArchivio } from "../../lib/catalogo";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa } from "../../lib/statisticheFonte";
-import { bonusDa, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bonusDa, bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
 
 type Vista = "sfere" | "dei";
 
 export function Magia() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.magia);
   const [vista, setVista] = useState<Vista>("sfere");
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const sc = useScelta(setError);
+  const scelta = sc.scelta, apri = sc.apri;
   if (!dati) return <Attesa titolo="Magia" errore={errore} pronto={false} />;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
   const nomiGiudizi = Object.fromEntries(dati.giudizi.map((g) => [g.key, g.nome]));
   const nature = Object.fromEntries(dati.nature.map((n) => [n.key, n.nome]));
   const sfera = vista === "sfere" && typeof scelta === "number" ? dati.sfere.find((s) => s.id === scelta) ?? null : null;
   const dio = vista === "dei" && typeof scelta === "number" ? dati.dei.find((g) => g.id === scelta) ?? null : null;
+  const sferaModello = vista === "sfere" && sc.modello != null ? dati.sfere.find((s) => s.id === sc.modello) ?? null : null;
+  const dioModello = vista === "dei" && sc.modello != null ? dati.dei.find((g) => g.id === sc.modello) ?? null : null;
   const attive = dati.sfere.filter((s) => !s.archiviata).length, attivi = dati.dei.filter((g) => !g.archiviata).length;
   return (
-    <Tabs label="Magia" active={vista} onChange={(v) => { setVista(v); setScelta(null); setError(null); }}
+    <Tabs label="Magia" active={vista} onChange={(v) => { if (!lasciare()) return; setVista(v); sc.azzera(); }}
           tabs={[{ key: "sfere", label: "Sfere", count: attive }, { key: "dei", label: "Dei e domini", count: attivi }]}>
       <div className="ab-pagina">
         {vista === "sfere"
@@ -61,12 +64,12 @@ export function Magia() {
                     })} />}
         <div className="ab-lato">
           {vista === "sfere" && (scelta === "nuova" || sfera) && (
-            <ModuloSfera key={sfera ? `s${sfera.id}-${sfera.archiviata}` : "nuova"} dati={dati} sfera={sfera} busy={busy} errore={error} fai={fai}
-                         chiudi={() => setScelta(null)} creata={setScelta} />
+            <ModuloSfera key={sfera ? `s${sfera.id}-${sfera.archiviata}` : sc.chiaveNuova} dati={dati} sfera={sfera} modello={sfera ? null : sferaModello}
+                         busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} creata={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
           )}
           {vista === "dei" && (scelta === "nuova" || dio) && (
-            <ModuloDio key={dio ? `g${dio.id}-${dio.archiviata}` : "nuova"} dati={dati} dio={dio} busy={busy} errore={error} fai={fai}
-                       chiudi={() => setScelta(null)} creata={setScelta} />
+            <ModuloDio key={dio ? `g${dio.id}-${dio.archiviata}` : sc.chiaveNuova} dati={dati} dio={dio} modello={dio ? null : dioModello}
+                       busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} creata={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
           )}
           {vista === "sfere" && scelta == null && (
             <Win title="Scheda della sfera">
@@ -86,17 +89,22 @@ export function Magia() {
   );
 }
 
-function ModuloSfera({ dati, sfera, busy, errore, fai, chiudi, creata }: {
+function ModuloSfera({ dati, sfera, modello, busy, errore, fai, chiudi, creata, nuova, duplica }: {
   dati: SezMagia; sfera: SferaDef | null; busy: boolean; errore: string | null; fai: Fai<SezMagia>; chiudi: () => void; creata: (id: number) => void;
+  nuova: () => void; duplica: (id: number) => void;
+  /** B: la sfera da cui nasce la copia (il codice è unico: si scrive di nuovo) */
+  modello: SferaDef | null;
 }) {
   const toast = useToast();
+  const src = sfera ?? modello;
   const [m, setM] = useState(() => ({
-    codice: sfera?.codice ?? "", nome: sfera?.nome ?? "", elemento: sfera?.elemento ?? "", campo: sfera?.campo ?? "", pura: sfera?.pura ?? false,
-    compat: (sfera?.compat_predefinita ?? "N") as Giudizio, giudizi: { ...(sfera?.giudizi ?? {}) } as Record<string, Giudizio | "">,
-    nota: sfera?.nota_compat ?? "", metaNome: sfera?.metamagia_nome ?? "", metaTesto: sfera?.metamagia_testo ?? "", gradi: sfera?.note_gradi ?? "",
+    codice: sfera?.codice ?? "", nome: sfera?.nome ?? (modello ? nomeCopia(modello.nome, dati.sfere.map((s) => s.nome)) : ""), elemento: src?.elemento ?? "", campo: src?.campo ?? "", pura: src?.pura ?? false,
+    compat: (src?.compat_predefinita ?? "N") as Giudizio, giudizi: { ...(src?.giudizi ?? {}) } as Record<string, Giudizio | "">,
+    nota: src?.nota_compat ?? "", metaNome: src?.metamagia_nome ?? "", metaTesto: src?.metamagia_testo ?? "", gradi: src?.note_gradi ?? "",
     alias: (sfera?.alias ?? []).join(", "),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("sfere", sfera?.id ?? "nuova", m, setM);
   const altre = dati.sfere.filter((s) => s.id !== sfera?.id && (!s.archiviata || m.giudizi[String(s.id)]));
   const nomeG = Object.fromEntries(dati.giudizi.map((g) => [g.key, g.nome]));
   const codice = m.codice.trim();
@@ -107,6 +115,7 @@ function ModuloSfera({ dati, sfera, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const giudizi = Object.fromEntries(altre.map((s) => [String(s.id), m.giudizi[String(s.id)] || null]));
     const corpo = {
       ...(m.nome.trim() ? { nome: m.nome.trim() } : {}), elemento: m.elemento.trim(), campo: m.campo.trim() || null, pura: m.pura,
@@ -115,13 +124,17 @@ function ModuloSfera({ dati, sfera, busy, errore, fai, chiudi, creata }: {
     };
     const r = await fai(() => (sfera ? catalogoApi.modificaSfera(sfera.id, corpo) : catalogoApi.creaSfera({ ...corpo, codice })));
     if (!r) return;
+    bozza.salvato();
     toast("CATALOGO", [sfera ? `«${sfera.codice}» aggiornata.` : `«${codice}» è una sfera: ha il suo tipo di danno e la sua conoscenza.`], { gold: !sfera });
-    if (!sfera && r.id != null) creata(r.id);
+    if (poi) nuova();
+    else if (!sfera && r.id != null) creata(r.id);
   }
 
   return (
     <Scheda titolo={sfera ? `Scheda · ${sfera.codice}` : "Nuova sfera"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} nota="il codice è unico: scrivine uno" />
         <Campo label="Codice" title={sfera ? "Il codice non cambia: è ciò che le abilità salvate scrivono per indicare la sfera" : "Il nome breve mostrato sui pulsanti della Forgia (es. Ignis): poi non cambia"}>
           <input className="input" value={m.codice} maxLength={40} disabled={!!sfera} required onChange={(e) => set({ codice: e.target.value })} />
         </Campo>
@@ -170,24 +183,31 @@ function ModuloSfera({ dati, sfera, busy, errore, fai, chiudi, creata }: {
           <textarea className="input" rows={2} maxLength={4000} value={m.gradi} onChange={(e) => set({ gradi: e.target.value })} />
         </Campo>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
-        <Azioni esiste={!!sfera} archiviata={!!sfera?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!sfera} archiviata={!!sfera?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={sfera ? () => duplica(sfera.id) : undefined}
                 onArchivia={() => sfera && fai(() => catalogoApi.archiviaSfera(sfera.id, !sfera.archiviata))} />
       </form>
     </Scheda>
   );
 }
 
-function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
+function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuova, duplica }: {
   dati: SezMagia; dio: DioDef | null; busy: boolean; errore: string | null; fai: Fai<SezMagia>; chiudi: () => void; creata: (id: number) => void;
+  nuova: () => void; duplica: (id: number) => void;
+  /** B: il dio da cui nasce la copia (il dominio è del dio: se ne scrive uno nuovo) */
+  modello: DioDef | null;
 }) {
   const toast = useToast();
+  const src = dio ?? modello;
   const [m, setM] = useState(() => ({
-    nome: dio?.nome ?? "", dominio: dio?.dominio ?? "", genitore: genitoreDi(dati, dio), epiteto: dio?.epiteto ?? "", tono: dio?.tono ?? "", ambito: dio?.ambito ?? "",
-    voti: (dio?.voti ?? []).join("\n"), affini: dio?.affini ?? [], alias: (dio?.alias ?? []).join(", "),
+    nome: dio?.nome ?? (modello ? nomeCopia(modello.nome, dati.dei.map((g) => g.nome)) : ""), dominio: dio?.dominio ?? "", genitore: genitoreDi(dati, src),
+    epiteto: src?.epiteto ?? "", tono: src?.tono ?? "", ambito: src?.ambito ?? "",
+    voti: (src?.voti ?? []).join("\n"), affini: src?.affini ?? [], alias: (dio?.alias ?? []).join(", "),
     mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
-    stat: (dio?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((dio?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
+    stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (dio ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("dei", dio?.id ?? "nuova", m, setM);
   const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const suo = dio ? dati.domini.find((d) => d.id === dio.dominio_id) ?? null : null;
   const guasto = !m.nome.trim() ? "Dai un nome al dio."
@@ -197,6 +217,7 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const genitore = m.genitore === NESSUNO ? null : Number(m.genitore);
     const corpo = {
       nome: m.nome.trim(), epiteto: m.epiteto.trim(), tono: m.tono.trim(), ambito: m.ambito.trim() || null,
@@ -214,13 +235,17 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
     if (!r) return;
     const salvato = r.dei.find((x) => x.id === (dio?.id ?? r.id));
     if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    bozza.salvato();
     toast("CATALOGO", [dio ? `«${corpo.nome}» aggiornato: vale subito per chi gli è devoto.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])], { gold: !dio });
-    if (!dio && r.id != null) creata(r.id);
+    if (poi) nuova();
+    else if (!dio && r.id != null) creata(r.id);
   }
 
   return (
     <Scheda titolo={dio ? `Scheda · ${dio.nome}` : "Nuovo dio"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} nota="il dominio è del dio: scrivine uno nuovo" />
         <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: i miracoli già salvati lo ritrovano">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -267,7 +292,8 @@ function ModuloDio({ dati, dio, busy, errore, fai, chiudi, creata }: {
             {dio.devoti.length ? `Gli è devoto: ${dio.devoti.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}.` : "Non gli è devoto nessuno."} La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG.
           </p>
         )}
-        <Azioni esiste={!!dio} archiviata={!!dio?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!dio} archiviata={!!dio?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={dio ? () => duplica(dio.id) : undefined}
                 onArchivia={() => dio && archiviaConProposta(dati, fai, "dio", dio.id, !dio.archiviata)} />
       </form>
     </Scheda>

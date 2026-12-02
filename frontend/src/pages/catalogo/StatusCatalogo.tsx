@@ -11,7 +11,7 @@
    D131: «Alla scadenza applica» è un'applicazione di status completa, la forma di ogni veicolo (ApplicazioneEditor). */
 import { useState } from "react";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scelte, Scheda, altezza, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scelte, Scheda, altezza, lasciare, nomeCopia, useBozza, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ApplicazioneEditor } from "../../components/ApplicazioneEditor";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { ModificatoriEditor } from "../../components/ModificatoriEditor";
@@ -19,7 +19,7 @@ import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { bozzaDa, erroreBozze, righeDa, testoModificatori } from "../../lib/modificatori";
-import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
 import {
   UNITA, applicazioneDa, bozzaApplicazione, dettaglioStatus, durataParti, durataTesto, elencoAlias, flagEreditati, flagPropri, norm,
   numeriStatus, numero, possibiliAltriGenitori, possibiliGenitori, secondiDi, sottoStatus, testoApplicazione, testoRamo, type Unita,
@@ -36,9 +36,17 @@ export function StatusCatalogo() {
   const [scelta, setScelta] = useState<number | "nuova" | null>(null);
   const [polarita, setPolarita] = useState<Polarita | "">("");
   const [derivaDa, setDerivaDa] = useState<number | null>(null);
+  const [copiaDa, setCopiaDa] = useState<number | null>(null);
+  const [giro, setGiro] = useState(0);
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const aperto = typeof scelta === "number" ? dati.status.find((s) => s.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova", genitore: number | null = null) => { setError(null); setDerivaDa(genitore); setScelta(v); };
+  const modello = copiaDa != null ? dati.status.find((s) => s.id === copiaDa) ?? null : null;
+  // B, E: «Salva e nuova» riparte da un modulo vuoto; «Duplica» da una copia; cambiare voce chiede se ci sono modifiche
+  const vai = (v: number | "nuova", genitore: number | null = null, copia: number | null = null) => {
+    setError(null); setDerivaDa(genitore); setCopiaDa(copia); setScelta(v);
+    if (v === "nuova") setGiro((g) => g + 1);
+  };
+  const apri = (v: number | "nuova", genitore: number | null = null, copia: number | null = null) => { if (lasciare()) vai(v, genitore, copia); };
   return (
     <div className="ab-pagina">
       <Elenco titolo={TITOLO} voci={dati.status} scelta={scelta} onScegli={(id) => apri(id)} onNuova={() => apri("nuova")} nuova="Nuovo status"
@@ -68,8 +76,10 @@ export function StatusCatalogo() {
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperto
-          ? <Modulo key={aperto ? `s${aperto.id}-${aperto.archiviata}` : `nuovo-${derivaDa}`} dati={dati} status={aperto} derivaDa={derivaDa} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creato={(id) => apri(id)} deriva={(id) => apri("nuova", id)} />
+          ? <Modulo key={aperto ? `s${aperto.id}-${aperto.archiviata}` : `nuovo-${derivaDa}-${giro}`} dati={dati} status={aperto} derivaDa={derivaDa}
+                    modello={aperto ? null : modello} busy={busy} errore={error} fai={fai}
+                    chiudi={() => { if (lasciare()) setScelta(null); }} creato={(id) => vai(id)} deriva={(id) => apri("nuova", id)}
+                    nuova={() => vai("nuova")} duplica={(id) => apri("nuova", null, id)} />
           : (
             <Win title="Scheda dello status">
               <p className="small muted">Scegli uno status dall'elenco, oppure creane uno nuovo. Per una variante («Veleno forte») apri lo status di partenza e scegli «Crea un derivato».</p>
@@ -83,35 +93,39 @@ export function StatusCatalogo() {
   );
 }
 
-function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, deriva }: {
+function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, creato, deriva, nuova, duplica }: {
   dati: SezStatus; status: StatusCat | null; derivaDa: number | null; busy: boolean; errore: string | null; fai: Fai<SezStatus>;
-  chiudi: () => void; creato: (id: number) => void; deriva: (id: number) => void;
+  chiudi: () => void; creato: (id: number) => void; deriva: (id: number) => void; nuova: () => void; duplica: (id: number) => void;
+  /** B: lo status da cui nasce la copia (stesso genitore, stessi flag e campi propri) */
+  modello: StatusCat | null;
 }) {
   const toast = useToast();
   const madre = derivaDa != null ? dati.status.find((s) => s.id === derivaDa) ?? null : null;
-  const durata = durataParti(status?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
+  const src = status ?? modello;
+  const durata = durataParti(src?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
   const [m, setM] = useState(() => ({
-    nome: status?.nome ?? "", descrizione: status?.descrizione ?? "", polarita: (status?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
-    parent_id: status ? status.parent_id : derivaDa,
+    nome: status?.nome ?? (modello ? nomeCopia(modello.nome, dati.status.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", polarita: (src?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
+    parent_id: src ? src.parent_id : derivaDa,
     // D122: i genitori in più e la regola di ramo come lo status la dichiara ("" = non dichiarata: si eredita)
-    altri: (status?.genitori_ids ?? []).filter((g) => g !== status?.parent_id),
-    unibile: status?.propri.unibile == null ? "" : status.propri.unibile ? "si" : "no",
-    priorita: status?.propri.priorita == null ? "" : String(status.propri.priorita),
-    eccezione: status?.propri.eccezione_priorita == null ? "" : String(status.propri.eccezione_priorita),
-    flags: status ? flagPropri(dati.status, status) : [],
-    stack: status?.propri.stack_max == null ? "" : String(status.propri.stack_max), soglia: status?.propri.soglia == null ? "" : String(status.propri.soglia),
-    diventa_id: status?.propri.diventa_id ?? null as number | null, durata: durata.valore, unita: durata.unita as Unita,
+    altri: (src?.genitori_ids ?? []).filter((g) => g !== src?.parent_id),
+    unibile: src?.propri.unibile == null ? "" : src.propri.unibile ? "si" : "no",
+    priorita: src?.propri.priorita == null ? "" : String(src.propri.priorita),
+    eccezione: src?.propri.eccezione_priorita == null ? "" : String(src.propri.eccezione_priorita),
+    flags: src ? flagPropri(dati.status, src) : [],
+    stack: src?.propri.stack_max == null ? "" : String(src.propri.stack_max), soglia: src?.propri.soglia == null ? "" : String(src.propri.soglia),
+    diventa_id: src?.propri.diventa_id ?? null as number | null, durata: durata.valore, unita: durata.unita as Unita,
     // D124: suggerisce «finché l'origine lo mantiene» ("" = non dichiarato: si eredita)
-    origine: status?.propri.durata_suggerita_origine == null ? "" : status.propri.durata_suggerita_origine ? "si" : "no",
-    dispellabile: status?.dispellabile ?? madre?.dispellabile ?? true,
-    tipo: status?.propri.tipo_danno == null ? "" : status.propri.tipo_danno === `voce:${status.id}` ? PROPRIO : status.propri.tipo_danno,
+    origine: src?.propri.durata_suggerita_origine == null ? "" : src.propri.durata_suggerita_origine ? "si" : "no",
+    dispellabile: src?.dispellabile ?? madre?.dispellabile ?? true,
+    tipo: src?.propri.tipo_danno == null ? "" : src.propri.tipo_danno === `voce:${src.id}` ? PROPRIO : src.propri.tipo_danno,
     alias: (status?.alias ?? []).join(", "),
-    conc: (status?.concessioni ?? []).map(bozzaConcDa),
-    mods: (status?.modificatori ?? []).map(bozzaDa),
+    conc: (src?.concessioni ?? []).map(bozzaConcDa).map((b) => (status ? b : senzaId(b))),
+    mods: (src?.modificatori ?? []).map(bozzaDa).map((b) => (status ? b : { ...b, id: null })),
     // D113 §6, D131: «alla scadenza applica», un'applicazione completa, la sua (vuota = niente, o quella del genitore)
-    scad: bozzaApplicazione(status?.propri.alla_scadenza, dati.turno_secondi),
+    scad: bozzaApplicazione(src?.propri.alla_scadenza, dati.turno_secondi),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("status", status?.id ?? "nuova", m, setM);
   const genitore = m.parent_id == null ? null : dati.status.find((s) => s.id === m.parent_id) ?? null;
   const ereditati = flagEreditati(dati.status, m.parent_id);
   const stack = numero(m.stack), soglia = numero(m.soglia), tempo = numero(m.durata);
@@ -151,6 +165,7 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, polarita: m.polarita, parent_id: m.parent_id,
       genitori_ids: m.parent_id == null ? [] : m.altri.filter((g) => g !== m.parent_id),
@@ -164,14 +179,18 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
     if (!r) return;
     const salvato = r.status.find((x) => x.id === (status?.id ?? r.id));
     if (salvato) set({ conc: salvato.concessioni.map(bozzaConcDa), mods: salvato.modificatori.map(bozzaDa) });
+    bozza.salvato();
     toast("CATALOGO", [status ? `«${corpo.nome}» aggiornato: vale subito per chi lo ha addosso.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !status });
-    if (!status && r.id != null) creato(r.id);
+    if (poi) nuova();
+    else if (!status && r.id != null) creato(r.id);
   }
 
   return (
     <Scheda titolo={status ? `Scheda · ${status.nome}` : madre ? `Nuovo derivato di ${madre.nome}` : "Nuovo status"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} />
         <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: le abilità già scritte lo ritrovano">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -290,7 +309,8 @@ function Modulo({ dati, status, derivaDa, busy, errore, fai, chiudi, creato, der
                     onClick={() => deriva(status.id)}>Crea un derivato</button>
           </div>
         )}
-        <Azioni esiste={!!status} archiviata={!!status?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!status} archiviata={!!status?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={status ? () => duplica(status.id) : undefined}
                 onArchivia={() => status && fai(() => catalogoApi.archiviaStatus(status.id, !status.archiviata))} />
       </form>
     </Scheda>

@@ -32,6 +32,9 @@ export function bozzaConcDa(c: Concessione): BozzaConc {
            ...(c.vale_se ? { vale_se: c.vale_se } : {}) };
 }
 
+/** La stessa concessione per una voce nuova (piano B, «Duplica»): senza l'id della riga di partenza. */
+export const senzaId = (b: BozzaConc): BozzaConc => ({ ...b, id: null });
+
 /** `stati` = gli stati della fonte (un oggetto): la riga nuova vale nel primo, quello proposto (D164: «indossato»). */
 /** Una concessione nuova. `vincolata` = come la propone la fonte: non vincolata per ogni fonte (D80), vincolata per
  *  un oggetto (D172: lo dice il server, `vincolata_proposta`). */

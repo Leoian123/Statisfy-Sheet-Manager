@@ -4,7 +4,7 @@
    (D82, D83): dà le sue statistiche (D113) e concede abilità, «Incantatore» compreso. Una modifica vale subito per chi la possiede. Dare o togliere una classe a un personaggio si fa dalla sua scheda. */
 import { useState } from "react";
 import { classiApi, type ClasseDef, type SezClassi } from "../../api/classi";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scheda, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
@@ -13,19 +13,20 @@ import { elencoAlias } from "../../lib/catalogo";
 import { CREAZIONE, dettaglioClasse, ereditatiTesto, possibiliMadri } from "../../lib/classi";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
-import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, senzaId, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Classi";
 
 export function Classi() {
   const { dati, errore, busy, error, setError, fai } = useSezione(classiApi.catalogo);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const sc = useScelta(setError);
+  const scelta = sc.scelta;
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const aperta = typeof scelta === "number" ? dati.classi.find((k) => k.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const modello = sc.modello != null ? dati.classi.find((x) => x.id === sc.modello) ?? null : null;
   return (
     <div className="ab-pagina">
-      <Elenco titolo={TITOLO} voci={dati.classi} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuova classe"
+      <Elenco titolo={TITOLO} voci={dati.classi} scelta={scelta} onScegli={sc.apri} onNuova={() => sc.apri("nuova")} nuova="Nuova classe"
               vuoto="Il catalogo delle classi è vuoto: crea la prima."
               altro={(k) => [k.descrizione, k.madre, k.rarita_nome, ...k.possessori.map((p) => p.nome)]}
               riga={(k) => ({
@@ -48,8 +49,8 @@ export function Classi() {
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperta
-          ? <Modulo key={aperta ? `k${aperta.id}-${aperta.archiviata}` : "nuova"} dati={dati} classe={aperta} busy={busy} errore={error}
-                    fai={fai} chiudi={() => setScelta(null)} creata={apri} />
+          ? <Modulo key={aperta ? `k${aperta.id}-${aperta.archiviata}` : sc.chiaveNuova} dati={dati} classe={aperta} modello={aperta ? null : modello} busy={busy} errore={error}
+                    fai={fai} chiudi={sc.chiudi} creata={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
           : (
             <Win title="Scheda della classe">
               <p className="small muted">Scegli una classe dall'elenco, oppure creane una nuova. La dai a un personaggio dalla sua scheda, nella sezione «Classi»: lì puoi anche crearla scrivendone il nome.</p>
@@ -61,25 +62,30 @@ export function Classi() {
   );
 }
 
-function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
+function Modulo({ dati, classe, modello, busy, errore, fai, chiudi, creata, nuova, duplica }: {
   dati: SezClassi; classe: ClasseDef | null; busy: boolean; errore: string | null; fai: Fai<SezClassi>;
-  chiudi: () => void; creata: (id: number) => void;
+  chiudi: () => void; creata: (id: number) => void; nuova: () => void; duplica: (id: number) => void;
+  /** B: la voce da cui nasce la copia (modulo nuovo) */
+  modello: ClasseDef | null;
 }) {
   const toast = useToast();
+  const src = classe ?? modello;
   const [m, setM] = useState(() => ({
-    nome: classe?.nome ?? "", descrizione: classe?.descrizione ?? "", madre: classe?.parent_id != null ? String(classe.parent_id) : "",
-    rarita: classe?.rarita ?? "", creazione: classe?.scelta_creazione ?? false, alias: (classe?.alias ?? []).join(", "),
-    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, stat: (classe?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((classe?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
+    nome: classe?.nome ?? (modello ? nomeCopia(modello.nome, dati.classi.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", madre: src?.parent_id != null ? String(src.parent_id) : "",
+    rarita: src?.rarita ?? "", creazione: src?.scelta_creazione ?? false, alias: (classe?.alias ?? []).join(", "),
+    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (classe ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("classi", classe?.id ?? "nuova", m, setM);
   const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
-  const madri = possibiliMadri(dati.classi, classe?.id ?? null, classe?.parent_id ?? null);
+  const madri = possibiliMadri(dati.classi, classe?.id ?? null, src?.parent_id ?? null);
   const guasto = !m.nome.trim() ? "Dai un nome alla classe." : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
   const ereditati = classe ? ereditatiTesto(classe) : "";
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, parent_id: m.madre ? Number(m.madre) : null, rarita: m.rarita || null,
       scelta_creazione: m.creazione, alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
@@ -87,15 +93,19 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
     const r = await fai(() => (classe ? classiApi.modifica(classe.id, corpo) : classiApi.crea(corpo)));
     if (!r) return;
     const salvato = r.classi.find((x) => x.id === (classe?.id ?? r.id));
-    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    bozza.salvato();
     toast("CATALOGO", [classe ? `«${corpo.nome}» aggiornata: vale subito per chi la possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !classe });
-    if (!classe && r.id != null) creata(r.id);
+    if (poi) nuova();
+    else if (!classe && r.id != null) creata(r.id);
   }
 
   return (
     <Scheda titolo={classe ? `Scheda · ${classe.nome}` : "Nuova classe"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} />
         <Campo label="Nome" largo title="Se lo cambi, chi la possiede la segue: la classe è indicata per id">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -136,7 +146,8 @@ function Modulo({ dati, classe, busy, errore, fai, chiudi, creata }: {
             {classe.possessori.length ? `La hanno: ${classe.possessori.map((p) => `${p.nome}${p.tipo === "png" ? " (PNG)" : ""}`).join(", ")}.` : "Non la ha nessuno."} Si dà e si toglie dalla scheda del personaggio o dall'archivio dei PNG.
           </p>
         )}
-        <Azioni esiste={!!classe} archiviata={!!classe?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!classe} archiviata={!!classe?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={classe ? () => duplica(classe.id) : undefined}
                 onArchivia={() => classe && fai(() => classiApi.archivia(classe.id, !classe.archiviata))} />
       </form>
     </Scheda>

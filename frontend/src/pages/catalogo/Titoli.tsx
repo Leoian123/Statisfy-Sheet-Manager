@@ -4,7 +4,7 @@
    subito per chi lo possiede. Dare o togliere un titolo a un personaggio si fa dalla sua scheda. */
 import { useState } from "react";
 import { titoliApi, type SezTitoli, type TitoloDef } from "../../api/titoli";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, NotaCopia, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniPerTipo, StatisticheFonte } from "../../components/StatisticheFonte";
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
@@ -12,19 +12,20 @@ import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
-import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, dettaglioTitolo, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, senzaId, dettaglioTitolo, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
 const TITOLO = "Titoli";
 
 export function Titoli() {
   const { dati, errore, busy, error, setError, fai } = useSezione(titoliApi.catalogo);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const sc = useScelta(setError);
+  const scelta = sc.scelta;
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const aperto = typeof scelta === "number" ? dati.titoli.find((t) => t.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const modello = sc.modello != null ? dati.titoli.find((t) => t.id === sc.modello) ?? null : null;
   return (
     <div className="ab-pagina">
-      <Elenco titolo={TITOLO} voci={dati.titoli} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo titolo"
+      <Elenco titolo={TITOLO} voci={dati.titoli} scelta={scelta} onScegli={sc.apri} onNuova={() => sc.apri("nuova")} chipAbbozzo nuova="Nuovo titolo"
               vuoto="Il catalogo dei titoli è vuoto: crea il primo, oppure salvane uno dalla Forgia."
               altro={(t) => [t.descrizione, t.rarita_nome, ...t.possessori.map((p) => p.nome)]}
               riga={(t) => ({
@@ -45,8 +46,8 @@ export function Titoli() {
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperto
-          ? <Modulo key={aperto ? `t${aperto.id}-${aperto.archiviata}` : "nuovo"} dati={dati} titolo={aperto} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creato={apri} />
+          ? <Modulo key={aperto ? `t${aperto.id}-${aperto.archiviata}` : sc.chiaveNuova} dati={dati} titolo={aperto} modello={aperto ? null : modello}
+                    busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} creato={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
           : (
             <Win title="Scheda del titolo">
               <p className="small muted">Scegli un titolo dall'elenco, oppure creane uno nuovo. Lo dai a un personaggio dalla sua scheda, nella sezione «Titoli».</p>
@@ -58,17 +59,22 @@ export function Titoli() {
   );
 }
 
-function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
+function Modulo({ dati, titolo, modello, busy, errore, fai, chiudi, creato, nuova, duplica }: {
   dati: SezTitoli; titolo: TitoloDef | null; busy: boolean; errore: string | null; fai: Fai<SezTitoli>;
-  chiudi: () => void; creato: (id: number) => void;
+  chiudi: () => void; creato: (id: number) => void; nuova: () => void; duplica: (id: number) => void;
+  /** B: la voce da cui nasce la copia (modulo nuovo) */
+  modello: TitoloDef | null;
 }) {
   const toast = useToast();
+  const src = titolo ?? modello;
   const [m, setM] = useState(() => ({
-    nome: titolo?.nome ?? "", descrizione: titolo?.descrizione ?? "", rarita: titolo?.rarita ?? "", unico: titolo?.unico ?? false,
+    nome: titolo?.nome ?? (modello ? nomeCopia(modello.nome, dati.titoli.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", rarita: src?.rarita ?? "", unico: src?.unico ?? false,
+    // gli altri nomi sono unici nel catalogo: la copia non li prende
     alias: (titolo?.alias ?? []).join(", "), mods: [] as Bozza[], bonusNome: "", bonusVinc: false,
-    stat: (titolo?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((titolo?.concessioni ?? []).map(bozzaConcDa), dati.concedibili),
+    stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (titolo ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("titoli", titolo?.id ?? "nuova", m, setM);
   const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const guasto = !m.nome.trim() ? "Dai un nome al titolo."
     : m.unico && (titolo?.possessori.length ?? 0) > 1 ? "Lo possiedono in più di uno: toglilo prima a chi non deve averlo."
@@ -77,6 +83,7 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rarita: m.rarita || null, unico: m.unico,
       alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
@@ -84,15 +91,19 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
     const r = await fai(() => (titolo ? titoliApi.modifica(titolo.id, corpo) : titoliApi.crea(corpo)));
     if (!r) return;
     const salvato = r.titoli.find((x) => x.id === (titolo?.id ?? r.id));
-    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), dati.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    if (salvato) set({ stat: salvato.statistiche.map(bozzaStatDa), gruppi: perGruppo(salvato.concessioni.map(bozzaConcDa), r.concedibili), mods: [], bonusNome: "", bonusVinc: false });
+    bozza.salvato();
     toast("CATALOGO", [titolo ? `«${corpo.nome}» aggiornato: vale subito per chi lo possiede.` : `«${corpo.nome}» è nel catalogo.`, ...(r.note ?? [])],
           { gold: !titolo });
-    if (!titolo && r.id != null) creato(r.id);
+    if (poi) nuova();
+    else if (!titolo && r.id != null) creato(r.id);
   }
 
   return (
     <Scheda titolo={titolo ? `Scheda · ${titolo.nome}` : "Nuovo titolo"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
+        <NotaCopia da={modello?.nome} />
         <Campo label="Nome" largo title="Se lo cambi, chi lo possiede lo segue: il titolo è indicato per id">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -126,7 +137,8 @@ function Modulo({ dati, titolo, busy, errore, fai, chiudi, creato }: {
             {titolo.possessori.length ? `Lo possiede: ${titolo.possessori.map((p) => p.nome).join(", ")}.` : "Non lo possiede nessuno."} Si dà e si toglie dalla scheda del personaggio.
           </p>
         )}
-        <Azioni esiste={!!titolo} archiviata={!!titolo?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!titolo} archiviata={!!titolo?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
+                onDuplica={titolo ? () => duplica(titolo.id) : undefined}
                 onArchivia={() => titolo && fai(() => titoliApi.archivia(titolo.id, !titolo.archiviata))} />
       </form>
     </Scheda>

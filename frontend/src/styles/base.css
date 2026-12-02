@@ -283,3 +283,17 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
 .scroll-y::-webkit-scrollbar { width: 8px; }
 .scroll-y::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
 .scroll-y::-webkit-scrollbar-track { background: transparent; }
+
+/* Scelta con ricerca (components/SceltaRicerca.tsx): il menu sta nel flusso, sotto il campo, e scorre dentro sé. */
+.sr { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
+.sr > .sr-campo { min-width: 0; width: 100%; }
+.sr-menu {
+  --scroll-max: 240px; list-style: none; margin: 0; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--panel-2); min-width: 0;
+}
+.sr-gruppo { padding: 4px 6px 2px; text-transform: uppercase; letter-spacing: .04em; }
+.sr-riga { padding: 4px 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; line-height: 1.3; }
+.sr-riga.luce { background: var(--gold-soft); }
+.sr-riga.scelta { font-weight: 600; }
+.sr-riga.sr-crea { color: var(--gold); font-weight: 600; border-top: 1px dashed var(--line); }
+.sr-vuoto { margin: 0; padding: 2px 4px; }

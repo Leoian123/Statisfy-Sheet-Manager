@@ -1,8 +1,9 @@
 /* Pezzi comuni degli editor del catalogo (Mondo → Catalogo): stessa famiglia di Mondo → Abilità.
    Elenco compatto a sinistra (ricerca, archiviate, dettaglio passando sopra), scheda a destra, righe modificabili
    sul posto per gli elenchi brevi. Gli elenchi lunghi scorrono dentro il loro pannello. */
-import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { errorText } from "../../api/client";
+import { chiaveBozza, deposito, leggiBozza, puoiLasciare, scriviBozza, segnaModifiche, togliBozza, uguali, type BozzaSalvata } from "../../lib/bozze";
 import type { FormulaModulo } from "../../lib/catalogo";
 import { cerca, formulaTesto } from "../../lib/catalogo";
 import { useBusy } from "../../lib/useCharacter";
@@ -10,7 +11,97 @@ import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 
 export type Fai<T> = (fn: () => Promise<T>) => Promise<T | undefined>;
-interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean }
+/** `abbozzo` = nata da un nome scritto al volo e non ancora curata (D6): c'è solo nei tipi che lo dicono. */
+interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean; abbozzo?: boolean }
+
+/** Prima di cambiare voce o chiudere la scheda: se il modulo ha modifiche non salvate, chiede (piano E). */
+export const lasciare = () => puoiLasciare((t) => window.confirm(t));
+
+/** Quale voce è aperta, con i passaggi del piano B: «Salva e nuova» apre un modulo nuovo vuoto, «Duplica» un modulo
+ *  nuovo con i pezzi di una voce. `chiaveNuova` cambia a ogni modulo nuovo, così il modulo riparte da capo. */
+export function useScelta(setError: (e: string | null) => void) {
+  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  const [giro, setGiro] = useState(0);
+  const [modello, setModello] = useState<number | null>(null);
+  const vai = (v: number | "nuova" | null, da: number | null = null) => {
+    setError(null); setModello(da); setScelta(v);
+    if (v === "nuova") setGiro((g) => g + 1);
+  };
+  return {
+    scelta, modello, chiaveNuova: `nuova-${giro}`,
+    /** dall'elenco, da «Nuova», dalla ✕: chiede se ci sono modifiche non salvate */
+    apri: (v: number | "nuova") => { if (lasciare()) vai(v); },
+    chiudi: () => { if (lasciare()) vai(null); },
+    /** dopo un salvataggio riuscito: niente da chiedere */
+    creato: (id: number) => vai(id),
+    /** torna a nessuna voce aperta, senza chiedere (chi chiama ha già chiesto) */
+    azzera: () => vai(null),
+    nuova: () => vai("nuova"),
+    duplica: (id: number) => { if (lasciare()) vai("nuova", id); },
+  };
+}
+
+/** Il nome di una copia: «Eroe (copia)», «Eroe (copia 2)» se c'è già, e così via (piano B). */
+export function nomeCopia(nome: string, esistenti: string[]): string {
+  const usati = new Set(esistenti.map((n) => n.trim().toLowerCase()));
+  const base = nome.replace(/\s*\(copia(?: \d+)?\)$/, "").trim();
+  for (let i = 1; i < 1000; i++) {
+    const n = `${base.slice(0, 106)} (copia${i > 1 ? ` ${i}` : ""})`;
+    if (!usati.has(n.toLowerCase())) return n;
+  }
+  return `${base.slice(0, 106)} (copia)`;
+}
+
+/** La riga in testa a un modulo nato da «Duplica». `nota` = che cosa la copia non prende, se c'è. */
+export function NotaCopia({ da, nota }: { da: string | null | undefined; nota?: string }) {
+  if (!da) return null;
+  return <p className="hint ab-largo">Copia di «{da}»: stessi pezzi, senza gli altri nomi{nota ? `; ${nota}` : ""}. Nasce quando premi «Crea».</p>;
+}
+
+/** Il pulsante premuto per salvare: «Salva e nuova» (piano B) invece di «Salva». */
+export const vuoleNuova = (e: FormEvent) => ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "nuova";
+
+/** Bozza duratura del modulo aperto (piano E): a ogni modifica il modulo si copia nel browser; riaprendo la stessa
+ *  voce la bozza si propone (Riprendi / Scarta). Finché ci sono modifiche non salvate, cambiare voce chiede conferma
+ *  e chiudere la pagina avvisa. `salvato()` va chiamato quando il server ha accettato: la bozza sparisce. */
+export function useBozza<T>(sezione: string, voce: number | "nuova", m: T, setM: (v: T) => void) {
+  const chiave = chiaveBozza(sezione, voce);
+  const [base, setBase] = useState<T>(m);
+  const [giro, setGiro] = useState(0);
+  const riallinea = useRef(false);
+  const [proposta, setProposta] = useState<BozzaSalvata<T> | null>(() => {
+    const b = leggiBozza<T>(deposito(), chiave);
+    return b && !uguali(b.dati, m) ? b : null;
+  });
+  const sporco = !uguali(m, base);
+  useEffect(() => {
+    if (riallinea.current) { riallinea.current = false; setBase(m); return; }
+    if (sporco) {
+      if (proposta) setProposta(null);  // si è cominciato a scrivere: la bozza vecchia lascia il posto alla nuova
+      scriviBozza(deposito(), chiave, m);
+    } else if (!proposta) togliBozza(deposito(), chiave);
+  }, [m, giro]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    segnaModifiche(chiave, sporco);
+    if (!sporco) return;
+    const avvisa = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avvisa);
+    return () => window.removeEventListener("beforeunload", avvisa);
+  }, [sporco, chiave]);
+  useEffect(() => () => segnaModifiche(chiave, false), [chiave]);
+  const salvato = () => { togliBozza(deposito(), chiave); segnaModifiche(chiave, false); riallinea.current = true; setGiro((g) => g + 1); };
+  const avviso = proposta && (
+    <div className="ab-largo ct-bozza" role="status">
+      <span className="small">C'è una bozza non salvata di questa voce, del {new Date(proposta.quando).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}.</span>
+      <span className="spacer" />
+      <button type="button" className="btn ghost tv-mini" title="Rimette nel modulo ciò che avevi scritto"
+              onClick={() => { const d = proposta.dati; setProposta(null); setM(d && typeof d === "object" && !Array.isArray(d) ? { ...m, ...d } : d); }}>Riprendi</button>
+      <button type="button" className="btn ghost tv-mini" title="Butta la bozza: resta la voce com'è salvata"
+              onClick={() => { togliBozza(deposito(), chiave); setProposta(null); }}>Scarta</button>
+    </div>
+  );
+  return { sporco, salvato, avviso };
+}
 
 /** Carica una sezione del catalogo e la tiene aggiornata con la risposta di ogni modifica. */
 export function useSezione<T>(carica: () => Promise<T>) {
@@ -40,7 +131,7 @@ export function Attesa({ titolo, errore, pronto }: { titolo: string; errore: str
 export const altezza = (v: string) => ({ "--scroll-max": v }) as CSSProperties;
 
 /** Elenco compatto delle voci: ricerca, archiviate, una riga per voce con il dettaglio nel titolo. */
-export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova, nuova, riga, altro, vuoto, filtri, mostra, max = "min(64vh, 620px)" }: {
+export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova, nuova, riga, altro, vuoto, filtri, mostra, max = "min(64vh, 620px)", chipAbbozzo }: {
   titolo: string; voci: V[]; scelta: number | "nuova" | null; onScegli: (id: number) => void; onNuova: () => void; nuova: string;
   /** La riga di una voce: testo secondario, etichette a destra, dettaglio al passaggio. */
   riga: (v: V) => { prima?: ReactNode; sotto: string; chips?: ReactNode; dettaglio: string };
@@ -50,14 +141,26 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
   /** Filtro in più deciso dalla pagina (es. la polarità). */
   mostra?: (v: V) => boolean;
   max?: string;
+  /** C: la riga dice «abbozzo» da sé (le pagine che non lo scrivono già nelle loro etichette) */
+  chipAbbozzo?: boolean;
 }) {
   const [testo, setTesto] = useState("");
   const [archiviate, setArchiviate] = useState(false);
-  const visibili = useMemo(() => cerca(voci, testo, archiviate, altro).filter((v) => !mostra || mostra(v)),
-                           [voci, testo, archiviate, altro, mostra]);
+  const [daCompletare, setDaCompletare] = useState(false);
+  // C: gli abbozzi (D6) da completare, nei tipi che hanno il flag
+  const abbozzi = voci.filter((v) => v.abbozzo && !v.archiviata).length;
+  const visibili = useMemo(() => cerca(voci, testo, archiviate, altro).filter((v) => (!mostra || mostra(v)) && (!daCompletare || !!v.abbozzo)),
+                           [voci, testo, archiviate, altro, mostra, daCompletare]);
   const totale = voci.filter((v) => archiviate || !v.archiviata).length;
   return (
-    <Win title={titolo} className="ab-elenco" right={<button className="btn primary" type="button" onClick={onNuova}>{nuova}</button>}>
+    <Win title={titolo} className="ab-elenco" right={<>
+      {(abbozzi > 0 || daCompletare) && (
+        <button type="button" className={`chip gold ab-chip ct-contatore${daCompletare ? " attivo" : ""}`} aria-pressed={daCompletare}
+                title={`Da completare: ${abbozzi} ${abbozzi === 1 ? "voce nata" : "voci nate"} da un nome scritto al volo e non ancora curate (D6). Salvandole diventano definite. Clic: ${daCompletare ? "mostra tutto" : "mostra solo quelle"}`}
+                onClick={() => setDaCompletare((x) => !x)}>{abbozzi} da completare</button>
+      )}
+      <button className="btn primary" type="button" onClick={onNuova}>{nuova}</button>
+    </>}>
       <div className="ab-filtri">
         <input className="input" type="search" value={testo} placeholder="Cerca per nome o altro nome" aria-label={`Cerca in ${titolo}`}
                onChange={(e) => setTesto(e.target.value)} />
@@ -80,6 +183,7 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
                     <span className="ab-nome">{v.nome}</span>
                     <span className="ab-sotto small muted">{r.sotto}</span>
                     {r.chips}
+                    {v.abbozzo && !v.archiviata && chipAbbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare (D6)">abbozzo</span>}
                   </button>
                 </li>
               );
@@ -101,10 +205,16 @@ export function Scheda({ titolo, chiudi, children }: { titolo: string; chiudi: (
 }
 
 /** Riga finale di una scheda: archivia / riporta nel catalogo, problema del modulo, salva. */
-export function Azioni({ esiste, archiviata, fissa, busy, guasto, onArchivia, errore }: {
+export function Azioni({ esiste, archiviata, fissa, busy, guasto, onArchivia, errore, onDuplica, conNuova, sporco }: {
   esiste: boolean; archiviata: boolean; busy: boolean; guasto: string; onArchivia: () => void; errore: string | null;
   /** Perché la voce non si può archiviare (voci di sistema); vuoto = si può. */
   fissa?: string;
+  /** B: apre un modulo nuovo con i pezzi di questa voce (solo per una voce che esiste) */
+  onDuplica?: () => void;
+  /** B: il pulsante «Salva e nuova» (il modulo lo riconosce con `vuoleNuova`) */
+  conNuova?: boolean;
+  /** E: il modulo ha modifiche non salvate */
+  sporco?: boolean;
 }) {
   return (
     <>
@@ -115,9 +225,20 @@ export function Azioni({ esiste, archiviata, fissa, busy, guasto, onArchivia, er
             {archiviata ? "Riporta nel catalogo" : "Archivia"}
           </button>
         )}
+        {esiste && onDuplica && (
+          <button className="btn ghost" type="button" disabled={busy} onClick={onDuplica}
+                  title="Apre una voce nuova con gli stessi pezzi e il nome «(copia)»: la crei tu, dopo averla cambiata">Duplica</button>
+        )}
         <span className="spacer" />
+        {sporco && !guasto && <span className="hint" title="Le modifiche sono anche in una bozza in questo browser: riaprendo la voce si ripropongono">non salvato</span>}
         <span className="hint bad" role="alert">{guasto}</span>
-        <button className="btn primary" type="submit" disabled={busy || !!guasto}>{esiste ? "Salva" : "Crea"}</button>
+        <button className="btn primary" type="submit" value="salva" disabled={busy || !!guasto}>{esiste ? "Salva" : "Crea"}</button>
+        {conNuova && (
+          <button className="btn" type="submit" value="nuova" disabled={busy || !!guasto}
+                  title={esiste ? "Salva e apre subito una voce nuova, vuota" : "Crea e apre subito un'altra voce nuova, vuota"}>
+            {esiste ? "Salva e nuova" : "Crea e nuova"}
+          </button>
+        )}
       </div>
       <div className="ab-largo"><InlineError message={errore} /></div>
     </>
