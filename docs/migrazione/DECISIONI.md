@@ -3088,6 +3088,34 @@ Disegno delle maledizioni con l'autore (02/12). L'autore: «Una maledizione è g
 
 - Le maledizioni scritte sulle schede diventano status del ramo; nome, descrizione, bonus e malus vanno nella descrizione. I modificatori e le abilità concesse il Master li aggiunge a mano quando vuole che il programma li applichi.
 
+Disegno di specie e famigli con l'autore (02/12). Completa D205.
+
+## D344 — Un famiglio è un esemplare legato
+
+- Un famiglio è un **esemplare** di una specie del bestiario, come le creature degli scontri, legato al PG dallo status permanente «Legame» (D123). Può stare nel party (D332). Nessuna entità nuova.
+- Anche **cavalcature** ed **evocazioni** sono esemplari legati: «cavalcabile» è un pezzo della specie; un'evocazione vive finché dura l'evocazione.
+
+## D345 — La specie ha statistiche base e crescita
+
+- Una specie ha le **statistiche** a un livello di riferimento e **quanto crescono per livello**. HP, MP, SP e rigenerazione dell'esemplare escono dalle formule di tutti, come per un PG (risponde a D205: niente più massimo dell'ultimo scontro).
+- La **rarità moltiplica la crescita**: ogni rarità ha un moltiplicatore nel catalogo, che il Master cambia.
+
+## D346 — Le abilità di un famiglio
+
+- Un esemplare riceve le abilità della specie e può **possedere abilità sue** che crescono di livello come quelle di un PG (un pezzo che oggi alle creature manca; supera la scelta 213).
+
+## D347 — Il famiglio sale di livello da sé
+
+- Un esemplare legato ha la sua **esperienza** e sale di livello da sé; il Master può rettificare.
+
+## D348 — In scontro lo muove il giocatore del padrone
+
+- Il famiglio entra nello scontro con il PG ed è il giocatore del padrone a dargli gli ordini; il Master può sempre intervenire.
+
+## D349 — I famigli di oggi diventano esemplari
+
+- Specie e abilità scritte sulle schede nascono come **abbozzi** (D6) con il loro nome; i famigli diventano esemplari legati al PG, con livello e abilità (grado e avanzamento) di oggi. Le passive scritte vanno in descrizione.
+
 ---
 
 ## Scelte tecniche
