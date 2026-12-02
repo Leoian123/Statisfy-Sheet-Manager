@@ -2857,6 +2857,26 @@ Disegno dei regni con l'autore (02/12). I regni del mondo: Valeria (regno feudal
 - La **posizione** di un possedimento (per la mappa emergente, contratto) può cambiare nel tempo: un'orda, una nave. Si muove sull'orologio della campagna.
 
 ---
+## D296 — Relazioni e passaggi di mano hanno una storia
+
+- Ogni relazione fra regni (alleanza, guerra, neutralità, occupazione… un catalogo, non un elenco nel codice) e ogni passaggio di mano di un possedimento ha un inizio ed eventualmente una fine sull'orologio della campagna (D261).
+
+---
+## D297 — Chi governa: seggi e titoli
+
+- Il governo di un regno ha dei **seggi** (re, imperatrice, capofamiglia, arcimago…), occupati da PNG o PG. Occupare un seggio è un **titolo** che dà autorità sul regno, e da lì le facoltà (per esempio estendere il mandato di una missione, D274). Cambiare re è cambiare chi siede.
+
+---
+## D298 — Un PG appartiene a un regno, e può cambiarlo
+
+- Oltre al regno di partenza (D291) un PG ha una cittadinanza: un regno, o nessuno, che può cambiare. Conta per reputazione, missioni di regno e vassallaggio.
+
+---
+## D299 — Mercato: i dati adesso, la simulazione dopo
+
+- Un regno elenca cosa produce e cosa cerca (oggetti o categorie del catalogo) e i cambi fra monete (il solare 1:1 con la corona, l'aurum un po' di più, il baratto delle Frostland). **Contratto**: la simulazione del mercato e dei prezzi.
+
+---
 
 ## Scelte tecniche
 
