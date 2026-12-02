@@ -876,6 +876,9 @@ def test_d325_una_valuta_e_un_oggetto_della_categoria_valori_o_di_una_sua_sotto_
                                             headers=master), 201)["id"]
     lingotto = nuovo("Lingotto d'oro", cat["Lingotti monetari"])  # un prezioso: sotto Valori, non fra le Monete
     spada = nuovo("Spada da prova", cat["Armi a una mano"])
+    # D327: i menu propongono solo le valute (Valori e sotto), il prezioso sì, la spada no
+    valute = {x["id"] for x in _ok(client.get(C, headers=master))["valute"]}
+    assert {lingotto, ids["Corona"], ids["Tael"]} <= valute and spada not in valute
     v = id_regno("libertaria")
     _ok(client.patch(f"{R}/{v}", json={"moneta_id": lingotto}, headers=master))  # una valuta qualunque di Valori
     msg = _ok(client.patch(f"{R}/{v}", json={"moneta_id": spada}, headers=master), 422)["detail"]

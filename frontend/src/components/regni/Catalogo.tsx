@@ -9,7 +9,7 @@ import { numero, testoModificatore } from "../../lib/regniMaster";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Campo, altezza } from "../catalogo/Comuni";
-import { SceltaId, pezziDi, useAzione, vociDi, type Dati } from "./Comuni";
+import { SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
 
 const TIPI: { k: TipoPezzo; nome: string; title: string }[] = [
   { k: "forma_governo", nome: "Forme di governo", title: "D290: bonus e malus al dominio del regno" },
@@ -202,7 +202,7 @@ function MonetaDiContoBox({ dati, onCambiato }: { dati: Dati; onCambiato: () => 
         <>
           <p className="small">{m.moneta ? `Oggi: ${m.moneta.nome}` : "Nessuna moneta di conto."}{m.categoria ? ` · valute fra «${m.categoria.nome}» (D325)` : ""}. Un regno senza moneta vale questa (D311).</p>
           <div className="mi-veloce">
-            <SceltaId opzioni={vociDi(dati, "oggetto")} value={scelta} onChange={setScelta} label="Moneta di conto" disabled={busy} />
+            <SceltaId opzioni={dati.valute} value={scelta} onChange={setScelta} label="Moneta di conto" disabled={busy} />
             <button type="button" className="btn primary rg-mini" disabled={busy || scelta == null || scelta === m.moneta?.id} onClick={cambia}>Cambia</button>
           </div>
         </>

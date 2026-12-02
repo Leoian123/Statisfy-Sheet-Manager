@@ -1746,6 +1746,7 @@ Scelte che cambiano qualcosa al tavolo, e domande (con l'ipotesi adottata):
 1. **La moneta di un regno e quelle dei cambi** (D325). Ipotesi adottata: il menu propone ogni oggetto del catalogo;
    il server rifiuta con un messaggio quello che non sta in Valori. Un menu con le sole valute vorrebbe dal server
    l'elenco delle valute (o la categoria di ogni voce), che oggi non c'è. Domanda: lo aggiungo (una rotta piccola)?
+   **Risposta: solo le valute (D327); fatto, l'elenco arriva con la moneta di conto (scelta 4123).**
 2. **I modificatori sul dominio si scrivono solo sulle forme di governo** (D290). Il server li accetta su ogni pezzo,
    ma oggi il dominio usa solo quelli della forma di governo; lo schermo li mostra anche su un altro pezzo che ne ha
    già. Domanda: va bene, o servono già su un tipo di possedimento?
@@ -1941,7 +1942,7 @@ Che cosa cambia al tavolo:
 
 Ipotesi adottate (dimmi se vanno bene):
 
-1. **Il giocatore vede le statistiche del dominio del suo PG** (scelta 4120). D308 dice che «le statistiche del dominio sono del Master», ma parla dei regni; per il proprio PG ho assunto che il giocatore sappia quanto tiene. Dei vassalli vede solo chi sono e quanti possedimenti hanno, non i loro numeri (che però entrano nella somma).
+1. **Il giocatore vede le statistiche del dominio del suo PG** (scelta 4120). D308 dice che «le statistiche del dominio sono del Master», ma parla dei regni; per il proprio PG ho assunto che il giocatore sappia quanto tiene. Dei vassalli vede solo chi sono e quanti possedimenti hanno, non i loro numeri (che però entrano nella somma). **Risposta: sì per il proprio; i domini degli altri si leggeranno con abilità apposite, dentro la percezione graduale (D328, contratto).**
 2. **Di un PNG il nome, non l'id** (amministratore, vassallo, signore), come per chi siede in un seggio. Di un PG di un altro giocatore che è vassallo del tuo si vedono nome e id (l'id dei PG è già noto, es. `/api/missioni/destinatari`).
 3. **Il contenitore di un possedimento** (la città che contiene il tuo quartiere) si vede con nome e id anche se è di altri: è geografia.
 4. **Le missioni del regno** si mostrano anche chiuse (con «chiusa»): il cittadino le conosce comunque (D310). Il dettaglio resta in Missioni.

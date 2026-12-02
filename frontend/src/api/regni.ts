@@ -98,7 +98,11 @@ export interface AvvisoRegno {
   regno_id: number | null; testo: string; seggio_id?: number; successione?: Successione; innesco_id?: number; scatti?: number;
   dovuto?: Dovuto | null; missione_id?: number | null; relazione_id?: number;
 }
-export interface MonetaDiConto { moneta: (Breve & { valore: number | null }) | null; categoria: Breve | null }
+export interface MonetaDiConto {
+  moneta: (Breve & { valore: number | null }) | null; categoria: Breve | null;
+  /** D327: le valute che i menu propongono (gli oggetti della categoria delle monete e sotto). */
+  valute: (Breve & { valore: number | null })[];
+}
 
 export interface RegnoCorpo {
   nome?: string; descrizione?: string | null; opportunita?: string; chiave?: string | null; forma_governo_id?: number | null;

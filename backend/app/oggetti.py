@@ -1292,12 +1292,23 @@ def assicura_valuta(db: Session, oggetto_id) -> None:
 
 
 def moneta_di_conto_api(db: Session) -> dict:
-    """{moneta: {id, nome, valore} o None, categoria: {id, nome} o None} (D323)."""
+    """{moneta: {id, nome, valore} o None, categoria: {id, nome} o None, valute: [{id, nome, valore}]} (D323, D327)."""
     c = _campagna(db)
     m = db.get(Oggetto, c.moneta_conto_id) if c is not None and c.moneta_conto_id is not None else None
     cat = db.get(CategoriaOggetto, c.categoria_monete_id) if c is not None and c.categoria_monete_id else None
     return {"moneta": {"id": m.voce_id, "nome": m.voce.nome, "valore": _pulito(m.valore)} if m else None,
-            "categoria": {"id": cat.voce_id, "nome": cat.voce.nome} if cat else None}
+            "categoria": {"id": cat.voce_id, "nome": cat.voce.nome} if cat else None,
+            "valute": valute(db)}
+
+
+def valute(db: Session) -> list[dict]:
+    """D327: le valute che i menu propongono, cioè gli oggetti della categoria delle monete e delle sue sotto categorie
+    (D325), per nome. Senza una categoria scelta ogni oggetto può fare da valuta."""
+    c = _campagna(db)
+    tutti = db.scalars(select(Oggetto)).all()
+    scelte = [o for o in tutti if o.voce.stato != "archiviata" and (c is None or c.categoria_monete_id is None or _in_categoria(db, o, c.categoria_monete_id))]
+    return sorted(({"id": o.voce_id, "nome": o.voce.nome, "valore": _pulito(o.valore)} for o in scelte),
+                  key=lambda v: v["nome"].casefold())
 
 
 def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> list[str]:

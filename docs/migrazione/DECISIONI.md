@@ -3014,6 +3014,14 @@ Domande dopo D319–D323 (02/12).
 
 - La moneta di conto è l'unità: vale sempre 1 e non si scrive a mano; le altre valute si ricalcolano dai tassi di cambio. Per cambiare unità si cambia la moneta di conto (D323).
 
+## D327 — I menu propongono solo le valute
+
+- Dove si sceglie una moneta (la moneta di un regno, le due monete di un cambio, la moneta di conto) il menu propone solo gli oggetti della categoria Valori e delle sue sotto categorie (D325), non tutto il catalogo.
+
+## D328 — Il proprio dominio si legge; quello degli altri con le abilità
+
+- Il giocatore legge le statistiche del dominio del proprio PG. Leggere i domini degli altri (regni, PG, PNG) verrà più avanti da abilità di lettura, dentro la percezione graduale (D243, D308): contratto.
+
 ---
 
 ## Scelte tecniche
@@ -4597,7 +4605,7 @@ Solo rifattorizzazioni e prestazioni, **nessun cambiamento al tavolo**: le stess
 
 3980. **Codice morto e doppioni piccoli**: tolti `serialize.maxes` e `serialize.resources` (nessuno li chiamava). Nelle missioni, la regola «la riga di chi conosce vince; senza riga un obiettivo o un finale segreto non rivelato non lo conosce nessuno» è una sola (`_Lettore.per_riga`), usata dalle domande della missione e da quelle dello storico (`_LettoreStorico`).
 
-### D289–D326: i regni (4000–4099)
+### D289–D328: i regni (4000–4099)
 
 Revisione `0067`, passo 1 (il programma, senza le schermate); revisione `0068`, le risposte del 02/12 (D309–D318,
 scelte 4082–4093); revisione `0069`, le risposte dopo (D319–D323, scelte 4094–4099); le risposte alle sue domande (D324–D326, scelte 4112–4114). Le regole sono in [REGOLE/regni.md](REGOLE/regni.md); i test in `test_regni.py` (e quelli riscritti elencati in DA_RIVEDERE). Domande e ipotesi in DA_RIVEDERE («Regni, passo 1 (D289–D308)»). Per ogni tensione sciolta con una mossa TRIZ la riga lo dice («TRIZ: …»).
@@ -4815,6 +4823,7 @@ Dopo i regni, passo 1. Solo rifattorizzazioni, prestazioni e igiene dei test, **
 4120. **Il PG e i regni per il giocatore** (passo 2): `GET /api/regni/pg/{char_id}` nel router `pubblico`, con `accesso.pg_visibile` (il giocatore i suoi PG, il Master ognuno; un altro PG o un id assurdo 404, come ogni rotta di un PG). La lettura è `regni.del_pg`: cittadinanza e regno di partenza (`regno_breve`), i possedimenti di cui il PG è titolare (`possedimento_api` senza la storia: i passaggi di mano possono nominare altri), il dominio (`dominio`, la stessa funzione del Master) ridotto a statistiche (senza i modificatori), province e vassalli; **di un vassallo solo chi è e quanti possedimenti tiene, non le sue statistiche** (TRIZ: il giocatore deve vedere il suo dominio e non i numeri degli altri → la somma è sua, le parti restano del Master). Di un PNG (amministratore, vassallo, signore) il nome senza l'id, come chi siede in un seggio in `pubblico` (`_chi_pubblico`). Nessuna rotta nuova per il dettaglio di un regno: bastano `pubblici` e `pubblici/{id}`.
 4121. **Le missioni del regno del PG** (D310) nella stessa risposta: le missioni con una partecipazione del regno di cui il PG è cittadino che il PG conosce (`missioni.conosce`, quindi anche le righe di conoscenza del Master), con `in_corso` se una di quelle partecipazioni è aperta; i campi della missione sono i soli di testa (titolo, rarità, livello, descrizione). Il dettaglio resta delle missioni (`/api/missioni`).
 4122. **La pagina `/regni` del giocatore** è una sottoscheda del Diario («Pagine · Legami · Regni», `layout/nav.ts`: una funzione nuova entra come sottoscheda, non come voce nuova), con il client a parte `api/regniPubblici.ts` (le rotte del Master stanno in `api/regni.ts`). Il PG si sceglie con `?pg=` (dalla scheda: la cittadinanza è un collegamento) o è quello corrente; il regno mostrato è quello scelto dall'elenco, altrimenti la cittadinanza. Le parole («Baratto», «moneta di conto», i vassalli lungo la catena) sono in `lib/regni.ts`, con i test in `frontend/tests/regni_giocatore.test.ts`.
+4123. **Le valute arrivano con la moneta di conto** (D327; TRIZ: usare una risorsa che c'è già, niente rotta nuova): `GET|PUT /api/catalogo/moneta-di-conto` dà anche `valute` ([{id, nome, valore}], gli oggetti non archiviati della categoria delle monete e sotto, per nome; senza categoria scelta tutti), `oggetti.valute`. Il frontend del Master la legge in `useDati` (e in `ricarica`, perché cambiare la categoria cambia l'elenco) e la usa nei tre menu. Il server continua a rifiutare il resto (D325). Test: `test_regni.py::test_d325_…`.
 
 ## Domande aperte
 

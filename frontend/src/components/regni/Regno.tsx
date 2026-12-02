@@ -165,7 +165,7 @@ function Governo({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; bu
           <option value="nd">Non definita: la moneta di conto</option>
           <option value="baratto">Baratto</option>
           <optgroup label="Valute (oggetti di Valori)">
-            {vociDi(dati, "oggetto").map((o) => <option key={o.id} value={`o:${o.id}`}>{o.nome}</option>)}
+            {dati.valute.map((o) => <option key={o.id} value={`o:${o.id}`}>{o.nome}</option>)}
           </optgroup>
         </select>
       </Campo>
@@ -224,10 +224,10 @@ function Mercato({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; bu
         {cambi.map((c, i) => (
           <div key={i} className="rg-riga-mod">
             <span className="xs muted">1</span>
-            <SceltaId opzioni={oggetti} value={c.moneta} onChange={(id) => cc(i, { moneta: id })} label="Moneta" disabled={busy} />
+            <SceltaId opzioni={dati.valute} value={c.moneta} onChange={(id) => cc(i, { moneta: id })} label="Moneta" disabled={busy} />
             <span className="xs muted">=</span>
             <input className="input num mi-q" aria-label="Tasso" inputMode="decimal" value={c.tasso} disabled={busy} onChange={(e) => cc(i, { tasso: e.target.value })} />
-            <SceltaId opzioni={oggetti} value={c.in_moneta} onChange={(id) => cc(i, { in_moneta: id })} label="In moneta" disabled={busy} />
+            <SceltaId opzioni={dati.valute} value={c.in_moneta} onChange={(id) => cc(i, { in_moneta: id })} label="In moneta" disabled={busy} />
             <button type="button" className="btn ghost icon" aria-label="Togli" title="Togli" disabled={busy} onClick={() => setCambi((xs) => xs.filter((_, j) => j !== i))}>✕</button>
           </div>
         ))}

@@ -13,6 +13,8 @@ import { useToast } from "../Toast";
 export interface Opz { id: number; nome: string }
 export interface Dati {
   regni: Regno[]; pezzi: Pezzi; pg: Opz[]; npc: Opz[]; gruppi: Opz[]; voci: VoceEditor[]; missioni: { id: number; titolo: string }[];
+  /** D327: le sole valute (Valori e sotto) per i menu di moneta, cambi e moneta di conto. */
+  valute: Opz[];
 }
 
 /** Tutto ciò che serve ai menu delle schermate dei regni. `ricarica` dopo una modifica rilegge solo regni e pezzi
@@ -22,12 +24,13 @@ export function useDati() {
   const [errore, setErrore] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
-    Promise.all([regniApi.elenco(), regniApi.pezzi(), gruppiApi.elenco(), missioniApi.voci(), missioniApi.elenco()])
-      .then(([regni, pezzi, g, v, m]) => {
+    Promise.all([regniApi.elenco(), regniApi.pezzi(), gruppiApi.elenco(), missioniApi.voci(), missioniApi.elenco(), regniApi.monetaDiConto()])
+      .then(([regni, pezzi, g, v, m, c]) => {
         if (!vivo) return;
         setDati({
           regni, pezzi, pg: g.portatori.pg ?? [], npc: g.portatori.npc ?? [], gruppi: g.gruppi.map((x) => ({ id: x.id, nome: x.nome })),
           voci: v.voci, missioni: m.missioni.map((x) => ({ id: x.id, titolo: x.titolo })),
+          valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })),
         });
         setErrore(null);
       })
@@ -36,8 +39,8 @@ export function useDati() {
   }, []);
   const ricarica = useCallback(async () => {
     try {
-      const [regni, pezzi] = await Promise.all([regniApi.elenco(), regniApi.pezzi()]);
-      setDati((d) => d && { ...d, regni, pezzi });
+      const [regni, pezzi, c] = await Promise.all([regniApi.elenco(), regniApi.pezzi(), regniApi.monetaDiConto()]);
+      setDati((d) => d && { ...d, regni, pezzi, valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })) });
     } catch (e) { setErrore(errorText(e)); }
   }, []);
   return { dati, errore, ricarica };
