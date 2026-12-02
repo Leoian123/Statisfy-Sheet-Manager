@@ -1933,6 +1933,16 @@ Non fatto, da decidere:
 5. **La memoria per sessione tiene ora anche entità e domini** (scelta 4104, 4105): vale la stessa avvertenza del giro 2 (punto 2): dentro una richiesta, una scrittura fatta nello stesso istante da un'altra richiesta non si vede fino alla risposta successiva. Prima un PG riletto a metà richiesta poteva già essere quello nuovo.
 6. **`_ora()`** (l'ora vera della scrittura, ISO) è copiata in dieci moduli: è una riga, lasciata.
 
+## Prove al tavolo del 02/12 (maledizioni, inserimento, famigli, memoria del catalogo)
+
+Sul DB di prova (copia dei dati veri, salito dalla 0071 alla 0074 all'avvio), da Master e da giocatore.
+
+- **Maledizioni**: la tab mostra «Braccio degli antichi»; il Master dà e toglie, anche nascoste; una nascosta il giocatore non la riceve nemmeno dall'API; il Maleficium sta fra i domini, senza dio. Corretti: la ✕ ora chiede conferma; nel pannello dei domini «altri nomi» e «deriva da» vanno a capo invece di schiacciarsi.
+- **Inserimento**: «+ Crea» al volo di un oggetto da una concessione (nasce abbozzo, il contatore «1 da completare» lo filtra); «Duplica» → «(copia)»; «Crea e nuova»; obiettivi in blocco con «×4» = conteggio; a 375 px nessuno scroll orizzontale. Corretto: singolare nel contatore.
+- **Famigli**: Celsius (Lv 56) e Fahrenheit (Lv 3) convertiti, «Controllo 2 / 1 · oltre il limite»; «Lega» resta spento oltre il limite finché il Master non spunta «oltre il limite»; Lupo grigio VIT 20 +4/livello → Zanna Lv 1 VIT 20, Lv 11 VIT 60, vita dalle formule (400 → 1000); il giocatore vede, un suo POST è 403. Corretto: niente «·» in fondo alla riga di un esemplare senza statistiche.
+- **Memoria del catalogo (giro 5)**: dopo ogni scrittura la richiesta dopo vede il dato nuovo, per il Master e per il giocatore: crescita della specie 4 → 5 → 4 (VIT 60 → 70 → 60), rarità «raro» e il suo moltiplicatore 3 → 1,5 (VIT 140 → 80), un titolo con +50 STR e poi senza (170 → 220 → 170).
+- **Da sistemare, solo schermate**: nel «+ Lega pet» la specie è ancora un menu senza ricerca (i due lavori sono andati in parallelo: si passa a `SceltaRicerca`); il bestiario non ha «Duplica».
+
 ## TRIZ, giro 4: le tensioni del 02/12
 
 Le tensioni nate nella giornata (regni, organizzazioni, reputazione, maledizioni, famigli, test), con la mossa TRIZ. «Fatto» = deciso con l'autore o senza effetti al tavolo; «Domanda» = cambia il modello, si chiede.
