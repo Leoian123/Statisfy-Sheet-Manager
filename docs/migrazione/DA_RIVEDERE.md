@@ -2297,3 +2297,29 @@ Ipotesi:
 6. **Il Maleficium** non aveva nulla di speciale nel codice (verificato; un test lo tiene così). L'unica cosa che lo tocca è «un dio nuovo non deriva da un dominio senza dio» (D340), che vale per ogni dominio senza dio.
 
 Da provare al tavolo: dare a un PNG una maledizione nascosta e toglierla; dare una maledizione a un pet e guardarla dalla scheda del giocatore (le nascoste non si vedono); un'abilità «Esorcismo» che toglie solo «Braccio degli antichi» e una «Purificazione» che toglie il ramo; il controllo di Kelvin (2) e una passiva che imposta `base` a 6; il giocatore che rinomina Celsius.
+
+## D357, D360: la Forgia e «Da completare» (scelte 4700–4708)
+
+Codice in `app/forge.py` (controlli e voci di Classe, Razza, Titolo), `app/classi.py`, `razze.py`, `titoli.py` (`da_forgia`), `app/da_completare.py`, `routers/catalogo.py` (`GET /api/catalogo/da-completare`), `forge/Concesse.tsx`, `forge/wizardsPg.tsx`, `lib/forgiaConcessioni.ts`, `lib/daCompletare.ts`, `pages/catalogo/DaCompletare.tsx`, `pages/catalogo/Bestiario.tsx`, `components/Famigli.tsx`. Nessuna revisione: tutto va su tabelle che ci sono.
+
+Ipotesi (non ho fatto domande: vale la più semplice):
+
+1. **Che cosa diventa un pezzo e che cosa resta testo.** Diventano concessioni, per id: l'abilità iniziale di una classe, il suo equipaggiamento (oggetti, con la quantità), i talenti razziali e le lingue di una razza, l'abilità di un titolo (che prende il posto di «Effetto speciale: passivo/attivo» con il suo testo). Il tipo «base» diventa «si sceglie alla creazione»; modificatori della razza e bonus del titolo erano già statistiche. **Restano nella descrizione** perché non c'è un pezzo: classe — tipo avanzata o di produzione, focus, come si sblocca, chi la insegna, livello minimo, **statistiche chiave**, percorso dei talenti suggerito; razza — origine o regno, come la ottiene un Immortale, durata della vita, rapporti con le altre razze; titolo — come si ottiene, **statistiche sbloccate** (testo: un pezzo «sblocca una statistica» non c'è), azione scatenante, contesto, testimoni, quando si rivela. Incompatibilità ed evoluzione di un titolo restano nella voce della libreria, per nome, come prima (non c'è un pezzo nel catalogo dei titoli).
+2. **Un talento razziale è un'abilità** (di solito passiva) che la razza concede, non un talento del catalogo: un talento non si concede (oggi una fonte concede abilità, status e oggetti). Se il Master vuole che una razza conceda un **talento** del catalogo serve il pezzo «una fonte concede una fonte» (già fra i «Non deciso» di fonti e concessioni).
+3. **Una lingua è una skill della categoria «Lingua»** (D60); «+ Crea» la fa nascere in quella categoria. Se la categoria è archiviata o non c'è, la lingua nasce come skill senza categoria e il wizard lo dice.
+4. **«Vincolata» non si sceglie nella Forgia**: vale la proposta del tipo di fonte (D80). L'equipaggiamento è sempre consegnato una volta (D170). Si cambia dopo, dall'editor della classe o della razza.
+5. **L'abilità creata al volo nella Forgia nasce «definita»**, non abbozzo: `POST /api/abilita` non ha il campo `abbozzo` (titoli, talenti e oggetti sì) e non l'ho aggiunto, perché l'editor delle abilità è in lavorazione in parallelo. Così un'abilità creata con il solo nome non compare in «Da completare». Proposta: aggiungere `abbozzo` a `POST /api/abilita` come per gli oggetti, e usarlo da `ConcessioniEditor` e dalla Forgia.
+6. **«Da completare» sta in Mondo → Catalogo**, come prima voce del menu, accanto agli editor (la pagina iniziale del catalogo resta Statistiche).
+7. **Il criterio delle descrizioni che aspettano**: una riga che comincia con «Bonus:» o «Malus:» (maledizione, D343) o «Passiva:» (esemplare, D349), **e** nessuno dei pezzi che la sostituiscono (per la maledizione nessun modificatore né concessione sua; per l'esemplare nessuna abilità passiva sua). Una maledizione con un modificatore messo ma un bonus ancora da mettere esce dall'elenco: il criterio non sa contare i bonus del testo.
+8. **Dove si apre una riga**: l'editor del suo tipo con la voce aperta (`?voce=<id>`). Si apre senza la voce: i pezzi dei regni (Regni del Master) e i tipi di organizzazione. Una **scala di reputazione** non ha un editor che la apra: la riga si legge soltanto. Un esemplare apre la tab «Pet» della scheda del PG che lo ha legato; uno non legato non si apre (oggi solo i pet hanno «Passiva:»).
+9. **«+ Lega pet»** parte senza specie scelta (prima c'era la prima dell'elenco): «Lega» resta spento finché non se ne sceglie una. Le archiviate non si propongono. Nessun «+ Crea»: la specie si crea dal Bestiario o da un incontro.
+10. **«Duplica» nel Bestiario** copia descrizione, livello di base, rarità, cavalcabile, statistiche e concessioni; non copia gli altri nomi (unici nel catalogo).
+
+Da provare al tavolo:
+
+- **Mondo → Forgia → Classe**: scrivere solo il nome e salvare; poi una classe con «Abilità iniziale» scelta scrivendo (e una creata con «+ Crea»), due oggetti di equipaggiamento (uno creato al volo, quantità 2), tipo «Classe base». In Mondo → Catalogo → Classi la classe ha le concessioni e «si sceglie alla creazione»; l'oggetto creato al volo è fra gli abbozzi.
+- **Forgia → Razza**: talenti razziali e lingue scelti o creati (chip con ✕); in Catalogo → Razze compaiono come concessioni, origine e vita nella descrizione.
+- **Forgia → Titolo**: solo il nome; poi uno con rarità, bonus e abilità concessa.
+- **Mondo → Catalogo → Da completare**: le righe, il filtro per tipo e la ricerca; il clic su una riga apre la voce nel suo editor (classe, oggetto, specie, status, abilità in Mondo → Abilità, pet nella scheda); salvato l'abbozzo dal suo editor, torna all'elenco e la riga non c'è più.
+- **Scheda di un PG → Pet → «+ Lega pet»**: la specie si sceglie scrivendo (anche con un altro nome).
+- **Catalogo → Bestiario**: «Duplica» su una specie con statistiche e concessioni, poi «Crea e nuova».

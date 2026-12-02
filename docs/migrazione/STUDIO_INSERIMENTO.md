@@ -48,3 +48,12 @@ Scelte tecniche 4400–4408 in [DECISIONI.md](DECISIONI.md); punti aperti in [DA
 - **C.** Contatore e filtro «N da completare» in ogni elenco del catalogo.
 - **D.** «Più righe» per gli obiettivi di una missione e per i ranghi di un'organizzazione.
 - **E.** Bozze nel browser e avviso sulle modifiche non salvate negli editor del catalogo.
+
+## Fatto (03/12): la Forgia e «Da completare»
+
+La domanda 3 ha avuto risposta in D357, la vista unica in D360. Scelte tecniche 4700–4708 in [DECISIONI.md](DECISIONI.md); ipotesi in [DA_RIVEDERE.md](DA_RIVEDERE.md) («D357, D360: la Forgia e Da completare»).
+
+- **La Forgia chiede solo il nome** nei wizard Classe, Razza e Titolo. L'abilità iniziale di una classe, il suo equipaggiamento, i talenti razziali e le lingue di una razza, l'abilità di un titolo si scelgono dal catalogo con la ricerca e «+ Crea» al volo, e diventano concessioni vere. Il resto va nella descrizione.
+- **Da completare** (Mondo → Catalogo → Da completare): un elenco solo con gli abbozzi di ogni tipo, le maledizioni con bonus e malus ancora testo e gli esemplari con le passive ancora testo; ogni riga apre la voce nel suo editor. Si aggiunge al contatore di ogni elenco (C).
+- **B completato**: il Bestiario ha «Duplica» e «Salva e nuova». Restano senza «Duplica» statistiche e gruppi.
+- **A completato**: «+ Lega pet» sceglie la specie con la ricerca.

@@ -5,25 +5,27 @@
    dà ai suoi esemplari (le concessioni, come per ogni fonte). Le risorse vengono dalle formule di tutti. */
 import { useState } from "react";
 import { catalogoApi, type CreaturaDef, type SezBestiario } from "../../api/catalogo";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scheda, nomeCopia, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { dettaglioCreatura, elencoAlias, numero } from "../../lib/catalogo";
 import { erroreStatSpecie, righeStatSpecie, valoreAlLivello, type BozzaStatSpecie } from "../../lib/famigli";
-import { bozzaConcDa, erroreConcessioni, righeConcDa } from "../../lib/titoli";
+import { bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
 
 const TITOLO = "Bestiario";
 
 export function Bestiario() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.creature);
-  const [scelta, setScelta] = useState<number | "nuova" | null>(null);
+  // piano B (studio sull'inserimento): «Salva e nuova» e «Duplica», come gli altri editor del catalogo
+  const sc = useScelta(setError);
+  const scelta = sc.scelta;
   if (!dati) return <Attesa titolo={TITOLO} errore={errore} pronto={false} />;
   const aperta = typeof scelta === "number" ? dati.creature.find((c) => c.id === scelta) ?? null : null;
-  const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
+  const modello = sc.modello != null ? dati.creature.find((c) => c.id === sc.modello) ?? null : null;
   return (
     <div className="ab-pagina">
-      <Elenco titolo={TITOLO} voci={dati.creature} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuova creatura"
+      <Elenco titolo={TITOLO} voci={dati.creature} scelta={scelta} onScegli={sc.apri} onNuova={() => sc.apri("nuova")} nuova="Nuova creatura"
               vuoto="Il bestiario è vuoto: crea la prima specie, oppure aggiungi una creatura a un incontro e la ritrovi qui."
               altro={(c) => [c.descrizione, c.rarita_nome]}
               riga={(c) => ({
@@ -34,8 +36,8 @@ export function Bestiario() {
               })} />
       <div className="ab-lato">
         {scelta === "nuova" || aperta
-          ? <Modulo key={aperta ? `c${aperta.id}-${aperta.stato}` : "nuova"} dati={dati} creatura={aperta} busy={busy} errore={error} fai={fai}
-                    chiudi={() => setScelta(null)} creata={setScelta} />
+          ? <Modulo key={aperta ? `c${aperta.id}-${aperta.stato}` : sc.chiaveNuova} dati={dati} creatura={aperta} modello={aperta ? null : modello}
+                    busy={busy} errore={error} fai={fai} chiudi={sc.chiudi} creata={sc.creato} nuova={sc.nuova} duplica={sc.duplica} />
           : (
             <Win title="Scheda della creatura">
               <p className="small muted">Scegli una specie dall'elenco, oppure creane una nuova. Quando in un incontro scrivi il nome di una creatura che non c'è, nasce qui come abbozzo.</p>
@@ -48,16 +50,21 @@ export function Bestiario() {
   );
 }
 
-function Modulo({ dati, creatura, busy, errore, fai, chiudi, creata }: {
+function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nuova, duplica }: {
   dati: SezBestiario; creatura: CreaturaDef | null; busy: boolean; errore: string | null; fai: Fai<SezBestiario>;
-  chiudi: () => void; creata: (id: number) => void;
+  chiudi: () => void; creata: (id: number) => void; nuova: () => void; duplica: (id: number) => void;
+  /** B: la specie da cui nasce la copia (modulo nuovo) */
+  modello: CreaturaDef | null;
 }) {
   const toast = useToast();
+  const src = creatura ?? modello;
   const [m, setM] = useState(() => ({
-    nome: creatura?.nome ?? "", descrizione: creatura?.descrizione ?? "", livello: creatura?.livello_base == null ? "" : String(creatura.livello_base),
-    rarita: creatura?.rarita ?? "", alias: (creatura?.alias ?? []).join(", "), cavalcabile: !!creatura?.cavalcabile,
-    stat: (creatura?.statistiche ?? []).map((s): BozzaStatSpecie => ({ statistica_id: s.statistica_id, base: String(s.base), crescita: String(s.crescita) })),
-    conc: (creatura?.concessioni ?? []).map(bozzaConcDa),
+    nome: creatura?.nome ?? (modello ? nomeCopia(modello.nome, dati.creature.map((x) => x.nome)) : ""),
+    descrizione: src?.descrizione ?? "", livello: src?.livello_base == null ? "" : String(src.livello_base),
+    // gli altri nomi sono unici nel catalogo: la copia non li prende
+    rarita: src?.rarita ?? "", alias: (creatura?.alias ?? []).join(", "), cavalcabile: !!src?.cavalcabile,
+    stat: (src?.statistiche ?? []).map((s): BozzaStatSpecie => ({ statistica_id: s.statistica_id, base: String(s.base), crescita: String(s.crescita) })),
+    conc: (src?.concessioni ?? []).map(bozzaConcDa).map((b) => (creatura ? b : senzaId(b))),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const livello = numero(m.livello);
@@ -70,17 +77,20 @@ function Modulo({ dati, creatura, busy, errore, fai, chiudi, creata }: {
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (guasto) return;
+    const poi = vuoleNuova(e);
     const corpo = { nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, livello_base: livello, rarita: m.rarita || null, alias: elencoAlias(m.alias),
       statistiche: righeStatSpecie(m.stat), cavalcabile: m.cavalcabile, concessioni: righeConcDa(m.conc) };
     const r = await fai(() => (creatura ? catalogoApi.modificaCreatura(creatura.id, corpo) : catalogoApi.creaCreatura(corpo)));
     if (!r) return;
-    toast("CATALOGO", [creatura ? `«${corpo.nome}» aggiornata.` : `«${corpo.nome}» è nel bestiario.`], { gold: !creatura });
-    if (!creatura && r.id != null) creata(r.id);
+    toast("CATALOGO", [creatura ? `«${corpo.nome}» aggiornata.` : `«${corpo.nome}» è nel bestiario.`, ...(r.note ?? [])], { gold: !creatura });
+    if (poi) nuova();
+    else if (!creatura && r.id != null) creata(r.id);
   }
 
   return (
     <Scheda titolo={creatura ? `Scheda · ${creatura.nome}` : "Nuova creatura"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        <NotaCopia da={modello?.nome} />
         <Campo label="Nome" largo>
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
@@ -132,7 +142,8 @@ function Modulo({ dati, creatura, busy, errore, fai, chiudi, creata }: {
         </div>
         {creatura?.abbozzo && <p className="hint ab-largo">È un abbozzo: salvando diventa una voce definita.</p>}
         {creatura && creatura.esemplari > 0 && <p className="hint ab-largo">{creatura.esemplari} {creatura.esemplari === 1 ? "esemplare la indica" : "esemplari la indicano"}: archiviarla non li tocca.</p>}
-        <Azioni esiste={!!creatura} archiviata={!!creatura?.archiviata} busy={busy} guasto={guasto} errore={errore}
+        <Azioni esiste={!!creatura} archiviata={!!creatura?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova
+                onDuplica={creatura ? () => duplica(creatura.id) : undefined}
                 onArchivia={() => creatura && fai(() => catalogoApi.archiviaCreatura(creatura.id, !creatura.archiviata))} />
       </form>
     </Scheda>

@@ -1,6 +1,7 @@
 // Editor del catalogo (Mondo → Catalogo, solo Master): statistiche, risorse con formule e rigenerazioni, contesti,
 // sfere, domini divini, dei, status e bestiario. Tutto si indica per id: nessun nome sta al posto di una voce.
 // Nulla si cancella: si archivia. Ogni risposta è la sezione intera, con `id` = la voce appena creata o modificata.
+import type { RigaDaCompletare } from "../lib/daCompletare";
 import { request } from "./client";
 import type { Modificatore, RigaMod } from "./modificatori";
 import type {
@@ -223,6 +224,8 @@ export interface CreaturaCorpo {
 
 const C = "/catalogo";
 export const catalogoApi = {
+  /** D360: l'elenco unico «Da completare»: gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi */
+  daCompletare: () => request<{ righe: RigaDaCompletare[] }>("GET", `${C}/da-completare`),
   statistiche: () => request<SezStatistiche>("GET", `${C}/statistiche`),
   creaStatistica: (b: StatisticaCorpo & { codice: string; nome: string }) => request<SezStatistiche>("POST", `${C}/statistiche`, b),
   modificaStatistica: (id: number, b: StatisticaCorpo) => request<SezStatistiche>("PATCH", `${C}/statistiche/${id}`, b),

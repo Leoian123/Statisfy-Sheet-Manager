@@ -28,7 +28,7 @@ type Vista = "sfere" | "dei";
 
 export function Magia() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.magia);
-  const [vista, setVista] = useState<Vista>("sfere");
+  const [vista, setVista] = useState<Vista>(() => (new URLSearchParams(window.location.search).get("vista") === "dei" ? "dei" : "sfere"));
   const sc = useScelta(setError);
   const scelta = sc.scelta, apri = sc.apri;
   if (!dati) return <Attesa titolo="Magia" errore={errore} pronto={false} />;
