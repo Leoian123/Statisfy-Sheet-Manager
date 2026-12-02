@@ -1,7 +1,7 @@
 """Validazione e casi limite: NaN/Infinito, interi enormi, testi lunghi, unicode, JSON malformato, risorse, morte,
 equipaggiamento, payload enormi."""
 
-from conftest import id_classe
+from conftest import id_classe, id_regno
 import pytest
 
 from app import rules
@@ -110,7 +110,7 @@ def test_unicode_and_emoji(client, master, p1):
     assert n["name"] == "Ñandú 🐉" and n["race"] == "Drago" and n["razza"]["id"]  # la razza nasce al volo (D6)
     assert client.post("/api/npcs", headers=master, json={"name": "Altro", "race": "Drago"}).status_code == 422
     # nomi PG: solo lettere e numeri, niente emoji né spazi
-    body = {"name": "Drago🐉", "classe_id": id_classe("Guerriero"), "regno_id": "valeria",
+    body = {"name": "Drago🐉", "classe_id": id_classe("Guerriero"), "regno_id": id_regno("valeria"),
             "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}}
     assert client.post("/api/characters", headers=p1, json=body).status_code == 422
     body["name"] = "Ærwen"
@@ -191,7 +191,7 @@ def test_resources_bounds(client, master, p1):
 
 
 def test_death_at_low_level_and_repeated(client, p1):
-    body = {"name": "Novizio", "classe_id": id_classe("Mago"), "regno_id": "qadesh",
+    body = {"name": "Novizio", "classe_id": id_classe("Mago"), "regno_id": id_regno("qadesh"),
             "stats": {"STR": 10, "DEX": 10, "VIT": 15, "INT": 25}}
     c = client.post("/api/characters", headers=p1, json=body).json()
     url = f"/api/characters/{c['id']}"

@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import classi, modificatori, risorse, rules, statistiche
+from .. import classi, modificatori, regni, risorse, rules, statistiche
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
@@ -79,9 +79,12 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     classe = classi.di_creazione(db, data.classe_id)
     if classe is None:
         raise HTTPException(422, "Classe inesistente.")
-    regno = next((k for k in rules.KINGDOMS if k["id"] == data.regno_id), None)
-    if regno is None:
-        raise HTTPException(422, "Regno inesistente.")
+    # D291: il regno di partenza è un regno del catalogo, per id (un'indicazione: nessun bonus); è anche la prima
+    # cittadinanza (D298), che poi può cambiare
+    try:
+        regno_id = regni.regno_sceglibile(db, data.regno_id, "Regno di partenza")
+    except regni.RegnoNonValido:
+        raise HTTPException(422, "Regno inesistente.") from None
     owner_id = user.id
     if data.owner_id is not None and data.owner_id != user.id:
         if user.role != "master":
@@ -95,7 +98,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "note": None} for code in rules.BASE_STATS]
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
-        regno=regno["name"], pvp="Bianco", gilda={"nome": "—", "ruolo": "Nessuna gilda"},
+        regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, pvp="Bianco", gilda={"nome": "—", "ruolo": "Nessuna gilda"},
         magia={"nucleo": 0, "talenti": 0},
         pets=[], curses=[], reputation=[],
         combat={"position": "Mischia", "turn": 1, "log": []},
@@ -198,7 +201,15 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         if denied:
             raise HTTPException(403, f"Solo il Master può modificare: {', '.join(denied)}.")
     data = validate(CharacterPatch, body)
-    fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
+    # D291, D298: partenza e cittadinanza sono regni per id; null = nessuno (anche vuoti si applicano)
+    campi_regno = {k: body[k] for k in ("cittadinanza_id", "regno_di_partenza_id") if k in body}
+    try:
+        campi_regno = {k: regni.regno_sceglibile(db, v, "Cittadinanza" if k == "cittadinanza_id" else
+                                                 "Regno di partenza") for k, v in campi_regno.items()}
+    except regni.RegnoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    fields = {k: v for k, v in data.model_dump(exclude_unset=True).items()
+              if v is not None and k not in campi_regno}
     removed = fields.pop("rimossi", None) or {}
     for f in removed:
         if f not in fields:
@@ -243,6 +254,8 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         setattr(c, k, v)
         if isinstance(v, (dict, list)):
             flag_modified(c, k)
+    for k, v in campi_regno.items():
+        setattr(c, k, v)
     if new_res is None and {"stats", "magia"} & set(fields):
         # Se i massimi scendono, le risorse correnti non li superano
         new_res = rules.clamp_resources(res_now, new_max)

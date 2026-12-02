@@ -9,7 +9,9 @@ from .db import Base
 # Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
 # è un cambio di schema: nuova revisione. Usati da app/catalogo.py e app/decisioni.py.
 _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
-              "titolo", "creatura", "dominio", "categoria_skill", "categoria_oggetto", "oggetto")
+              "titolo", "creatura", "dominio", "categoria_skill", "categoria_oggetto", "oggetto",
+              # D289–D308 (revisione 0067): il regno e i pezzi del catalogo che lo compongono; il piano della mappa
+              "regno", "forma_governo", "tipo_possedimento", "tipo_relazione", "legge_successione", "misura", "piano")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -104,7 +106,12 @@ class Character(Base):
     name_key: Mapped[str] = mapped_column(String(50), unique=True, index=True)  # nome minuscolo, per l'unicità
     level: Mapped[int] = mapped_column(Integer, default=1)
     exp_pct: Mapped[float] = mapped_column(default=0)
-    regno: Mapped[str] = mapped_column(String(100))
+    # D291, D298 (revisione 0067): niente più `regno` scritto come nome. Il regno di partenza (un'indicazione scelta
+    # alla creazione) e la cittadinanza (che può cambiare) sono regni per id; tolto un regno, restano vuoti
+    regno_di_partenza_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"),
+                                                             nullable=True, default=None, index=True)
+    cittadinanza_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"),
+                                                        nullable=True, default=None, index=True)
     pvp: Mapped[str] = mapped_column(String(10), default="Bianco")
     # D161 (revisione 0049): niente colonne `corone` e `scellini`. Il denaro è un oggetto del catalogo con una quantità
     gilda: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -2216,6 +2223,318 @@ class MissioneReport(Base):
     nota: Mapped[str] = mapped_column(String(2000), nullable=False, default="", server_default="")
     creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+# ---------- I regni (D289–D308, revisione 0067; scelte tecniche 4000–4099) ----------
+# Solo app/regni.py legge e scrive queste tabelle.
+
+_VERSI_MERCATO = ("produce", "cerca")  # D299
+_TIPI_MODIFICATORE_MISURA = ("somma", "aumenta")  # come `modificatore.tipo`, senza «imposta»
+# La storia dei regni (D296, D301): un possedimento passa di mano, qualcuno siede in un seggio, il Master registra un
+# innesco scattato (il dovuto di un vassallo, una ricorrenza). Gli spostamenti hanno la loro tabella (la mappa, D295)
+_GENERI_EVENTO_REGNO = ("passaggio", "insediamento", "registrazione")
+
+
+class Regno(Base):
+    """**Un regno** (D289): una voce del catalogo (nome, descrizione; archiviata, non cancellata, D304) composta di
+    pezzi per id: la forma di governo (una voce `forma_governo`, i cui modificatori agiscono sul regno, D290), il culto
+    maggioritario (un dio), la moneta (un oggetto; vuota = baratto, D299). Popoli, mercato, cambi, relazioni, seggi e
+    possedimenti stanno nelle loro tabelle. `opportunita` (D291) = il testo che il giocatore legge alla creazione.
+    `chiave` = la chiave stabile con cui i file del generatore dei PNG (`backend/png/preset/luoghi/regni.yaml`)
+    indicano il regno per ciò che è solo loro (nomi, fasce…), come `dio.chiave` per le bozze della Forgia."""
+    __tablename__ = "regno"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, unique=True)
+    opportunita: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    forma_governo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    culto_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id"), nullable=True, default=None, index=True)
+    moneta_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
+                                                  index=True)
+    voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
+
+
+class RegnoPopolo(Base):
+    """Un popolo di un regno (D289): una razza del catalogo e la sua quota su cento abitanti."""
+    __tablename__ = "regno_popolo"
+    __table_args__ = (UniqueConstraint("regno_id", "razza_id"),
+                      CheckConstraint("quota >= 1 AND quota <= 100", name="quota"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    razza_id: Mapped[int] = mapped_column(ForeignKey("razza.voce_id"), index=True)
+    quota: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class RegnoMercato(Base):
+    """Che cosa un regno produce o cerca (D299): un oggetto o una categoria di oggetti del catalogo, esattamente uno."""
+    __tablename__ = "regno_mercato"
+    __table_args__ = (UniqueConstraint("regno_id", "verso", "oggetto_id"),
+                      UniqueConstraint("regno_id", "verso", "categoria_id"),
+                      CheckConstraint(_in("verso", _VERSI_MERCATO), name="verso"),
+                      CheckConstraint("(oggetto_id IS NOT NULL) + (categoria_id IS NOT NULL) = 1", name="voce"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    verso: Mapped[str] = mapped_column(String(10), nullable=False)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None)
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categoria_oggetto.voce_id"), nullable=True,
+                                                     default=None)
+    nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+
+
+class RegnoCambio(Base):
+    """Un cambio fra monete che un regno pratica (D299): una `moneta_id` vale `tasso` di `in_moneta_id` (il solare 1:1
+    con la corona). Le monete sono oggetti del catalogo (D161)."""
+    __tablename__ = "regno_cambio"
+    __table_args__ = (UniqueConstraint("regno_id", "moneta_id", "in_moneta_id"),
+                      CheckConstraint("tasso > 0", name="tasso"),
+                      CheckConstraint("moneta_id <> in_moneta_id", name="monete"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    moneta_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"))
+    in_moneta_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"))
+    tasso: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class RegnoRelazione(Base):
+    """**Una relazione fra due regni** (D296): un tipo del catalogo (`tipo_relazione`: alleanza, guerra…), un inizio e,
+    quando finisce, una fine sull'orologio della campagna. Le finite sono la storia: la stessa riga, separata nel tempo.
+    `pubblica` (D308): i giocatori la vedono. `vista`: il Master ha visto l'inizio (o la fine): finché no è un avviso
+    (D302, l'innesco a evento)."""
+    __tablename__ = "regno_relazione"
+    __table_args__ = (CheckConstraint("regno_id <> altro_id", name="due_regni"),
+                      CheckConstraint("all_ora IS NULL OR all_ora >= dall_ora", name="fine"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    altro_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    tipo_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    dall_ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    all_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pubblica: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    vista: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+
+
+class MisuraModificatore(Base):
+    """**Ciò che un pezzo fa alle statistiche di un dominio** (D290, D292): la fonte (una voce: oggi la forma di
+    governo) somma o aumenta in percentuale una misura del catalogo (`misura`: abitanti, produzione, ricchezza…)."""
+    __tablename__ = "misura_modificatore"
+    __table_args__ = (UniqueConstraint("fonte_id", "misura_id", "tipo"),
+                      CheckConstraint(_in("tipo", _TIPI_MODIFICATORE_MISURA), name="tipo"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    misura_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String(10), nullable=False)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class TipoPossedimento(Base):
+    """**Un tipo di possedimento** (D295): una voce del catalogo (città, castello, nave, provincia…). Un tipo può
+    **emergere** da un altro (D294): chi tiene `emerge_soglia` possedimenti del tipo `emerge_da_id` ne ha uno (5 città
+    fanno una provincia). La soglia è un dato, non una regola del codice. `portata` (la mappa, STUDIO_MAPPA): quanto
+    territorio un possedimento di questo tipo si prende attorno, nelle unità del piano; il possedimento può avere la sua."""
+    __tablename__ = "tipo_possedimento"
+    __table_args__ = (CheckConstraint("(emerge_da_id IS NULL) = (emerge_soglia IS NULL)", name="emerge"),
+                      CheckConstraint("emerge_soglia IS NULL OR emerge_soglia >= 1", name="emerge_soglia"),
+                      CheckConstraint("portata IS NULL OR portata >= 0", name="portata"))
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    emerge_da_id: Mapped[int | None] = mapped_column(ForeignKey("tipo_possedimento.voce_id"), nullable=True,
+                                                     default=None)
+    emerge_soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    portata: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class Possedimento(Base):
+    """**Un possedimento** (D293, D295, D307): la stessa entità per tutti. Un tipo, i suoi numeri
+    (`possedimento_misura`), un contenitore (un altro possedimento: il quartiere nella città, Valheim nella regione dei
+    Liberi Confini), **un titolare** fra un PG, un PNG e un regno (al più uno; nessuno = terra di nessuno, conquistabile,
+    D304; gilde e gruppi avranno la loro colonna nello stesso vincolo), un **amministratore** facoltativo (un PG, un PNG
+    o un seggio). La posizione, con la sua storia, è in `possedimento_posizione`; `portata` (vuota = quella del tipo).
+    `capitale`: è la capitale del suo titolare."""
+    __tablename__ = "possedimento"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (regno_id IS NOT NULL) <= 1", name="titolare"),
+        CheckConstraint("(amm_pg_id IS NOT NULL) + (amm_npc_id IS NOT NULL) + (amm_seggio_id IS NOT NULL) <= 1",
+                        name="amministratore"),
+        CheckConstraint("contenitore_id IS NULL OR contenitore_id <> id", name="contenitore"),
+        CheckConstraint("portata IS NULL OR portata >= 0", name="portata"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    descrizione: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    tipo_id: Mapped[int] = mapped_column(ForeignKey("tipo_possedimento.voce_id"), index=True)
+    contenitore_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
+                                                       nullable=True, default=None, index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                              default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                               default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    amm_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    amm_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None)
+    amm_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
+                                                      default=None)
+    capitale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    portata: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class PossedimentoMisura(Base):
+    """Un numero di un possedimento (D295): una misura del catalogo e il suo valore."""
+    __tablename__ = "possedimento_misura"
+    possedimento_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), primary_key=True)
+    misura_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class PossedimentoPosizione(Base):
+    """**Dove sta un possedimento, e da quando** (D295, la mappa emergente): un piano del catalogo (il continente
+    occidentale, Abyssos sotto il mare, il cielo di Traysimos…), x e y, dall'ora `da_ora` all'ora `a_ora` dell'orologio
+    (vuota = adesso). Una riga per ogni spostamento (un'orda, una nave): la stessa tabella è la posizione di adesso e la
+    sua storia. Nessun confine si calcola in questo passo."""
+    __tablename__ = "possedimento_posizione"
+    __table_args__ = (CheckConstraint("a_ora IS NULL OR a_ora >= da_ora", name="fine"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    possedimento_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    piano_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    x: Mapped[float] = mapped_column(Float, nullable=False)
+    y: Mapped[float] = mapped_column(Float, nullable=False)
+    da_ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class Vassallaggio(Base):
+    """**Un vassallaggio** (D293, D306): il vassallo (un PG, un PNG o un regno) e il suo signore (uno dei tre), con
+    l'inizio e, quando si rompe, la fine sull'orologio. Il contratto (che cosa deve dare, quanto, ogni quanto) sono i
+    suoi inneschi a ricorrenza (`innesco_regno.vassallaggio_id`)."""
+    __tablename__ = "vassallaggio"
+    __table_args__ = (
+        CheckConstraint("(vassallo_pg_id IS NOT NULL) + (vassallo_npc_id IS NOT NULL) + "
+                        "(vassallo_regno_id IS NOT NULL) = 1", name="vassallo"),
+        CheckConstraint("(signore_pg_id IS NOT NULL) + (signore_npc_id IS NOT NULL) + "
+                        "(signore_regno_id IS NOT NULL) = 1", name="signore"),
+        CheckConstraint("all_ora IS NULL OR all_ora >= dall_ora", name="fine"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    vassallo_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                       default=None, index=True)
+    vassallo_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                        default=None, index=True)
+    vassallo_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"),
+                                                          nullable=True, default=None, index=True)
+    signore_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                      default=None, index=True)
+    signore_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                       default=None, index=True)
+    signore_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"),
+                                                         nullable=True, default=None, index=True)
+    dall_ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    all_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+
+
+class Seggio(Base):
+    """**Un seggio del governo di un regno** (D297, D300): chi siede (un PG o un PNG, o nessuno), il **titolo** che
+    sedervi dà (l'autorità sul regno, e da lì le facoltà), il **mandato** in secondi di gioco (vuoto = a vita), la
+    **legge di successione** (una voce `legge_successione`), l'ora in cui chi siede è stato insediato."""
+    __tablename__ = "seggio"
+    __table_args__ = (CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) <= 1", name="occupante"),
+                      CheckConstraint("mandato_s IS NULL OR mandato_s > 0", name="mandato_s"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    descrizione: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    titolo_id: Mapped[int | None] = mapped_column(ForeignKey("titolo.voce_id"), nullable=True, default=None,
+                                                  index=True)
+    legge_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    mandato_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                              default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                               default=None, index=True)
+    insediato_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class SeggioElettore(Base):
+    """**Chi sceglie chi siede** in un seggio (D300): un altro seggio (chi vi siede) oppure i membri di un gruppo (la
+    torre di Valheim che elegge il suo arcialchimista); domani una gilda, con la sua colonna nello stesso vincolo."""
+    __tablename__ = "seggio_elettore"
+    __table_args__ = (UniqueConstraint("seggio_id", "elettore_seggio_id"), UniqueConstraint("seggio_id", "gruppo_id"),
+                      CheckConstraint("(elettore_seggio_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1",
+                                      name="elettore"),
+                      CheckConstraint("elettore_seggio_id IS NULL OR elettore_seggio_id <> seggio_id",
+                                      name="non_se_stesso"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    seggio_id: Mapped[int] = mapped_column(ForeignKey("seggio.id", ondelete="CASCADE"), index=True)
+    elettore_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="CASCADE"), nullable=True,
+                                                           default=None, index=True)
+    gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+
+
+class InnescoRegno(Base):
+    """**Un innesco del flusso dei regni** (D302, D306): di un regno (una ricorrenza, «ogni 7 anni»; o una volta sola)
+    oppure di un vassallaggio (il contratto: che cosa deve, quanto e ogni quanto). Esattamente uno dei due.
+    `prossima_ora` = quando scatta sull'orologio; `ogni_s` = la ricorrenza (vuota = una volta). Scattato, è un avviso
+    finché il Master non lo registra (la prossima ora va avanti). Per un vassallaggio: la misura dovuta e la
+    `percentuale` del dominio del vassallo, oppure una `quantita` fissa. `missione_id`: la missione da proporre."""
+    __tablename__ = "innesco_regno"
+    __table_args__ = (
+        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) = 1", name="proprietario"),
+        CheckConstraint("ogni_s IS NULL OR ogni_s > 0", name="ogni_s"),
+        CheckConstraint("(percentuale IS NULL) OR (quantita IS NULL)", name="dovuto"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    vassallaggio_id: Mapped[int | None] = mapped_column(ForeignKey("vassallaggio.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    testo: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    prossima_ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    ogni_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    attivo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    misura_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    percentuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    quantita: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None)
+
+
+class RegnoEvento(Base):
+    """**La storia dei regni** (D296, D301): un possedimento passa di mano, qualcuno siede in un seggio (successione o
+    usurpazione), il Master registra un innesco scattato. Con i nomi di allora (`da_nome`, `a_nome`): tolte le entità,
+    la storia resta. `ora` = l'orologio della campagna."""
+    __tablename__ = "regno_evento"
+    __table_args__ = (CheckConstraint(_in("genere", _GENERI_EVENTO_REGNO), name="genere"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    genere: Mapped[str] = mapped_column(String(20), nullable=False)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"),
+                                                        nullable=True, default=None, index=True)
+    seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco_regno.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    da_nome: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
+    a_nome: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
+    dati: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
 
 
 @event.listens_for(Session, "before_flush")

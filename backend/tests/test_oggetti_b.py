@@ -311,9 +311,9 @@ def test_a_source_grants_items_once_with_quantity_never_bound(client, master):
 
 
 def test_creation_delivers_the_class_starting_equipment(client, p2):
-    from conftest import id_classe
+    from conftest import id_classe, id_regno
     body = {"name": "Elmira", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 15, "VIT": 15, "INT": 20},
-            "regno_id": "valeria"}
+            "regno_id": id_regno("valeria")}
     r = client.post(PG, json=body, headers=p2)
     assert r.status_code == 201, r.text
     oggetti = r.json()["oggetti"]

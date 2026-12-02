@@ -1,4 +1,4 @@
-from conftest import id_classe
+from conftest import id_classe, id_regno
 from conftest import login
 
 
@@ -59,12 +59,14 @@ def test_player_isolation(client, master, p1, p2):
 
 def test_create_character(client, p2):
     body = {"name": "Aria", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
-            "regno_id": "valeria"}
+            "regno_id": id_regno("valeria")}
     r = client.post("/api/characters", json=body, headers=p2)
     assert r.status_code == 201, r.text
     c = r.json()
     assert c["level"] == 1 and c["exp_pct"] == 0 and c["pvp"] == "Bianco"
-    assert c["classe"] == "Guerriero" and c["regno"] == "Valeria"
+    # D291, D298 (revisione 0067): il regno di partenza è per id ed è anche la prima cittadinanza
+    assert c["classe"] == "Guerriero" and c["regno_di_partenza"]["nome"] == "Valeria" and "regno" not in c
+    assert c["cittadinanza"]["id"] == c["regno_di_partenza"]["id"] == id_regno("valeria")
     # passo 11: la classe è la prima del suo elenco, per id, ottenuta al livello 1; nessun testo scritto
     assert [(k["classe_id"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [(id_classe("Guerriero"), 1, True)]
     assert "classe_vecchia" not in c and c["razza"] is None
@@ -84,7 +86,7 @@ def test_create_character(client, p2):
 
 def test_create_character_invalid(client, p2):
     ok = {"name": "Aria", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
-          "regno_id": "valeria"}
+          "regno_id": id_regno("valeria")}
     cases = [
         {**ok, "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 11}},  # 21 punti
         {**ok, "stats": {"STR": 19, "DEX": 15, "VIT": 15, "INT": 10}},  # 19 punti
@@ -93,7 +95,7 @@ def test_create_character_invalid(client, p2):
         {**ok, "name": "Ab"},  # troppo corto
         {**ok, "stats": {"STR": 0, "DEX": 25, "VIT": 15, "INT": 20}},  # stat < 1
         {**ok, "classe_id": 999999},
-        {**ok, "regno_id": "atlantide"},
+        {**ok, "regno_id": 999999},  # D291: un regno che non c'è (per id)
         {k: v for k, v in ok.items() if k != "name"},  # campo mancante
     ]
     for body in cases:
@@ -238,7 +240,7 @@ def test_death(client, p1):
     assert r["resources"] == {"hp": 1, "mp": 412, "sp": 1515}
     # livello protetto
     body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30},
-            "regno_id": "qadesh"}
+            "regno_id": id_regno("qadesh")}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
     r = client.post(f"/api/characters/{nid}/death", json={"hubris": True, "respawn": "checkpoint"}, headers=p1).json()
     assert r["level"] == 1 and r["death"]["protected"] is True
@@ -274,7 +276,7 @@ def test_master_routes(client, master):
 
 def test_master_creates_for_player(client, master):
     body = {"name": "Ombra", "classe_id": id_classe("Ladro"), "stats": {"STR": 10, "DEX": 30, "VIT": 10, "INT": 10},
-            "regno_id": "frostland", "owner_id": 4}
+            "regno_id": id_regno("frostland"), "owner_id": 4}
     r = client.post("/api/characters", json=body, headers=master)
     assert r.status_code == 201 and r.json()["owner_name"] == "Giocatore 3"
     p3 = login(client, "giocatore3")

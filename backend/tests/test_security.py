@@ -1,5 +1,5 @@
 """Audit di sicurezza: autenticazione, autorizzazione (IDOR), iniezioni, CORS, rate limit del login."""
-from conftest import id_classe
+from conftest import id_classe, id_regno
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -266,7 +266,7 @@ def test_master_only_endpoints(client, p1, method, url, body):
 
 
 def test_player_create_for_other_owner(client, p1):
-    body = {"name": "Intruso", "classe_id": id_classe("Guerriero"), "regno_id": "valeria",
+    body = {"name": "Intruso", "classe_id": id_classe("Guerriero"), "regno_id": id_regno("valeria"),
             "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}, "owner_id": user_id("giocatore2")}
     assert client.post("/api/characters", headers=p1, json=body).status_code == 403
 

@@ -29,6 +29,7 @@ from .routers import gruppi as rotte_gruppi
 from .routers import oggetti as rotte_oggetti
 from .routers import oggetti_pg as rotte_oggetti_pg
 from .routers import missioni as rotte_missioni
+from .routers import regni as rotte_regni
 from .seed import seed_if_empty
 
 
@@ -97,6 +98,8 @@ app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere 
 app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato
 app.include_router(rotte_rettifiche.router)  # D225: la rettifica del Master
 app.include_router(rotte_missioni.router)  # D244–D255: le missioni
+app.include_router(rotte_regni.pubblico)  # D291, D308: ciò che ogni utente sa dei regni (prima delle rotte del Master)
+app.include_router(rotte_regni.router)  # D289–D308: i regni
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

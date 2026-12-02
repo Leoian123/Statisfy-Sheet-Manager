@@ -16,7 +16,7 @@ nati. L'app li rilegge da sola quando un file cambia.
 | `preset/eta/` | `bambino`, `ragazzo`, `adulto`, `anziano` |
 | `preset/ruoli/` | `cittadino` (il ruolo di ripiego), `fabbro`, `contadino`, `guardia`, `mercante_ambulante`, `viaggiatore` |
 | `preset/razze/` | `umano`, `elfo`, `nano`, `halfling`, `dragonide`, `elementale_minore`, `goblin` |
-| `preset/luoghi/` | `insediamenti` (villaggio, città, metropoli), `regni`, `zone` (canone locale: Alba Chiara) |
+| `preset/luoghi/` | `insediamenti` (villaggio, città, metropoli), `regni` (solo conta, fasce e nomi, per chiave del regno: l'identità dei regni sta nel database, D289), `zone` (canone locale: Alba Chiara) |
 | `prove.yaml` | i PNG già scritti che i preset devono saper produrre |
 
 Il codice sta in `backend/app/png/`. Le formule non si copiano qui: Vita e danno vengono da `app/rules.py`

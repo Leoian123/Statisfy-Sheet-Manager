@@ -8,7 +8,7 @@
   `rimosso_dal_riposo`;
 - D57: il malus della morte si somma a ogni morte; il bonus resta com'era;
 - la revisione 0012 su un DB di prima di Alembic, su uno alla 0011 e su uno vuoto."""
-from conftest import id_classe
+from conftest import id_classe, id_regno
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
@@ -390,7 +390,7 @@ def test_dying_again_stacks_the_malus_and_only_renews_the_bonus(client, master, 
         db.commit()
     assert [muori(client, p1)["status"][0]["stack"] for _ in range(2)] == [2, 2]
     # a un livello protetto non si riceve nulla di nuovo, ma ciò che si ha addosso resta
-    body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": "qadesh"}
+    body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": id_regno("qadesh")}
     nid = client.post("/api/characters", json=body, headers=p1).json()["id"]
     r = muori(client, p1, i=nid)
     assert r["status"] == [] and r["death"]["protected"] is True

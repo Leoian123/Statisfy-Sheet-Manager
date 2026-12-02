@@ -18,7 +18,7 @@ from sqlalchemy import MetaData, Table, create_engine, inspect, select, update
 from app import config, rules, statistiche
 from app.db import SessionLocal, engine
 from app.models import Character, JournalEntry, Npc, PgStatistica
-from conftest import dai_abilita, id_classe
+from conftest import dai_abilita, id_classe, id_regno
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_journal import J
@@ -62,7 +62,7 @@ def test_the_sheet_has_none_of_the_removed_keys(client, master, p1):
 
 
 def test_a_new_character_has_only_catalog_data(client, master, p1):
-    r = client.post("/api/characters", json={"name": "Nuovo", "classe_id": id_classe("Guerriero"), "regno_id": "valeria",
+    r = client.post("/api/characters", json={"name": "Nuovo", "classe_id": id_classe("Guerriero"), "regno_id": id_regno("valeria"),
                                              "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}}, headers=p1)
     assert r.status_code == 201, r.text
     c = r.json()

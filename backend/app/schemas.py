@@ -52,7 +52,7 @@ class CharacterCreate(BaseModel):
     name: str
     classe_id: int
     stats: CreationStats
-    regno_id: str
+    regno_id: int  # D291: il regno di partenza, per id, fra quelli di `GET /api/regni/partenza`
     owner_id: int | None = None
 
 
@@ -100,7 +100,7 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 # D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
-MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses",
+MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses",
                  "reputation", "rimossi", "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
@@ -118,7 +118,10 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
                "corone": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
                "scellini": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
                # D244 (revisione 0060): le missioni sono entità, con obiettivi e finali
-               "quests": "le missioni sono entità a parte (/api/missioni): il Master le apre e le assegna"}
+               "quests": "le missioni sono entità a parte (/api/missioni): il Master le apre e le assegna",
+               # D291, D298 (revisione 0067): il regno è un'entità per id
+               "regno": "il regno di partenza (`regno_di_partenza_id`) e la cittadinanza (`cittadinanza_id`) sono "
+                        "regni per id (/api/regni)"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
@@ -200,7 +203,9 @@ class CharacterPatch(BaseModel):
     combat: CombatPatch | None = None
     level: int | None = Field(None, ge=1, le=MAX_LEVEL)
     exp_pct: float | None = Field(None, ge=0, le=100)
-    regno: str | None = None
+    # D291, D298: regni per id; null = nessuno (si applicano anche vuoti: routers/characters.py)
+    cittadinanza_id: int | None = None
+    regno_di_partenza_id: int | None = None
     pvp: Literal["Bianco", "Grigio", "Rosso"] | None = None
     gilda: Gilda | None = None
     profile: Profile | None = None

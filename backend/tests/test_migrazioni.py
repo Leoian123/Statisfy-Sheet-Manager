@@ -25,7 +25,7 @@ def test_foreign_keys_are_on_for_every_connection(client):
     with engine.connect() as c:
         assert c.execute(text("PRAGMA foreign_keys")).scalar() == 1
     with SessionLocal() as db:
-        db.add(Character(owner_id=9999, name="Orfano", name_key="orfano", regno=""))
+        db.add(Character(owner_id=9999, name="Orfano", name_key="orfano"))
         with pytest.raises(IntegrityError):
             db.commit()
 

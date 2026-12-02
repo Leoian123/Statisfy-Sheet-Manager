@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regole, risorse, rules, sfere, statistiche, status, tempo, titoli
+from . import abilita, catalogo, classi, concessioni, config, dei, gruppi, missioni, modificatori, oggetti, razze, regni, regole, risorse, rules, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -185,9 +185,12 @@ LIST_FIELDS = ["pets", "curses", "reputation"]
 
 
 def _character(db: Session, data: dict, owner: User) -> Character:
+    # D291, D298: il regno scritto nell'esempio («Valeria») è un regno del catalogo, per id: partenza e cittadinanza
+    regno = catalogo.trova(db, "regno", data["regno"]) if data.get("regno") else None
+    rid = regno.id if regno is not None else None
     c = Character(
         owner_id=owner.id, name=data["name"], name_key=data["name"].lower(),
-        level=data["level"], exp_pct=data["exp_pct"], regno=data["regno"], pvp=data["pvp"], gilda=data["gilda"],
+        level=data["level"], exp_pct=data["exp_pct"], regno_di_partenza_id=rid, cittadinanza_id=rid, pvp=data["pvp"], gilda=data["gilda"],
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
         combat=data.get("combat", {"position": "Mischia", "turn": 1, "log": []}),
         death=None, **{f: data.get(f, []) for f in LIST_FIELDS},
@@ -261,6 +264,7 @@ def seed(db: Session) -> None:
     oggetti.assicura_seed(db)
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
+    regni.assicura_seed(db)    # D289: il mondo di partenza, lo stesso della revisione 0067 (dopo dei, monete e razze)
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])

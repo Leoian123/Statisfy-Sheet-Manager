@@ -475,6 +475,16 @@ def id_classe(nome: str) -> int:
         return classi.per_nome(db, nome).voce_id
 
 
+def id_regno(chiave: str) -> int:
+    """L'id del regno con quella chiave (D291, revisione 0067): i test indicano un regno come fa il programma, per id."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Regno
+    with SessionLocal() as db:
+        return db.scalar(select(Regno.voce_id).where(Regno.chiave == chiave))
+
+
 def id_razza(nome: str) -> int:
     from app import razze
     from app.db import SessionLocal

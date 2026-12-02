@@ -334,9 +334,9 @@ def test_sheet_has_no_written_inventory_or_coins(client, master):
 
 
 def test_new_character_starts_with_the_class_items_only(client, p2):
-    from conftest import id_classe
+    from conftest import id_classe, id_regno
     body = {"name": "Brina", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
-            "regno_id": "valeria"}
+            "regno_id": id_regno("valeria")}
     r = client.post("/api/characters", json=body, headers=p2)
     assert r.status_code == 201, r.text
     # D170 (pacchetto B): solo l'equipaggiamento iniziale della classe, che è una concessione di oggetti; niente monete

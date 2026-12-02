@@ -2,7 +2,7 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, modificatori, oggetti, pg_abilita, razze, regni, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -100,6 +100,14 @@ def profile_out(p: dict | None) -> dict:
     return {k: str(p.get(k) or "").strip() for k in PROFILE_KEYS}
 
 
+def _regni_di(c: Character) -> dict:
+    """D291, D298 (revisione 0067): il regno di partenza e la cittadinanza, regni per id ({id, nome, archiviato} o
+    null). Nessun nome di regno scritto sulla scheda."""
+    db = object_session(c)
+    return {"regno_di_partenza": regni.regno_breve(db, c.regno_di_partenza_id),
+            "cittadinanza": regni.regno_breve(db, c.cittadinanza_id)}
+
+
 def character_out(c: Character, master: bool = False) -> dict:
     """La scheda di un PG. `master` = chi la riceve è il Master: solo lui riceve gli status nascosti al giocatore
     (D53). Senza indicarlo vale la forma per i giocatori."""
@@ -119,7 +127,7 @@ def character_out(c: Character, master: bool = False) -> dict:
         "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "",
         "classi": le_classi, "razza": razze.di(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
-        "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
+        **_regni_di(c), "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "profile": profile_out(c.profile),
         "stats": stats_out(ri["stats"], master), "magia": rules.magic(ri),
         "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
@@ -152,7 +160,7 @@ def summary_out(c: Character) -> dict:
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
         "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
-        "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
+        **_regni_di(c), "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
         "power_rank": rules.power_rank(c.level),
         "hp": resources_of(ri).get("hp", 0), "hp_max": maxes_of(ri)["hp"],
     }

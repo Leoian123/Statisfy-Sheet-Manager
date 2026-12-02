@@ -2,7 +2,7 @@
 
 La revisione 0005 su un DB di prima di Alembic, il servizio app/statistiche.py, il Master che aggiunge e toglie
 una statistica, Fortuna e Fede riconosciute dal flag, le spiegazioni delle formule rimaste uguali."""
-from conftest import id_classe
+from conftest import id_classe, id_regno
 import pytest
 from alembic import command
 from alembic.script import ScriptDirectory
@@ -200,7 +200,7 @@ def test_two_sessions_changing_stats_conflict(client):
 
 def test_the_four_system_stats_always_exist(client, master, p1):
     r = client.post("/api/characters", headers=p1, json={
-        "name": "Nuovo", "classe_id": id_classe(rules.CLASSES[0]["name"]), "regno_id": rules.KINGDOMS[0]["id"],
+        "name": "Nuovo", "classe_id": id_classe(rules.CLASSES[0]["name"]), "regno_id": id_regno("valeria"),
         "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}})
     assert r.status_code == 201, r.text
     c = r.json()

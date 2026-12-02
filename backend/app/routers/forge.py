@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..accesso import per_id
-from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -189,7 +189,7 @@ def meta(db: Session = Depends(get_db)):
         "known_titles": forge.known_titles(ctx_like),
         "classes": classi.nomi(db),  # dal catalogo (passo 11): non più l'elenco del programma
         "races": razze.nomi(db),
-        "kingdoms": [k["name"] for k in rules.KINGDOMS],
+        "kingdoms": regni.nomi(db),  # D289: i regni del catalogo (le bozze tengono il nome: sono testi)
         "session": LF.sessione(db),
         "assignable": list(forge.ASSIGNABLE),
         # il wizard Oggetto (pacchetto C): categorie, slot e statistiche fra cui sceglie, per id

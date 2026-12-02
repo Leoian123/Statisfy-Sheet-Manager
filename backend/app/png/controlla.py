@@ -215,6 +215,11 @@ def _commenti(e: Esito, f: D.File) -> None:
                     e.errore(dove, f"{a} §{m[1]}: la sezione non esiste ({rel} ne ha {n})")
 
 
+def _yaml_regni() -> list[str]:
+    """Le chiavi dei regni scritte nel file del generatore (senza il mondo)."""
+    return list((D.catalogo().regni.dati or {}).keys())
+
+
 def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
     cat = cat or D.catalogo()
     e = Esito()
@@ -238,6 +243,8 @@ def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
         else:
             for voce, d in (f.dati or {}).items():
                 for k in (d or {}):
+                    if genere == "regni" and cat.mondo is not None and k in D.IDENTITA_REGNO:
+                        continue  # D289: l'identità arriva dal database
                     if k not in D.SCHEMA[genere]:
                         e.errore(f.dove(voce, k), f"chiave «{k}» fuori schema{_suggerisci(k, D.SCHEMA[genere])}")
         if genere == "ruoli":
@@ -250,11 +257,14 @@ def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
         if a not in D.ATTEGGIAMENTI:
             e.errore(cat.regole.dove("primo_contatto", a), f"atteggiamento «{a}» sconosciuto{_suggerisci(a, D.ATTEGGIAMENTI)}")
     # regni e zone
-    valute = reg.get("valute") or {}
+    # D289 (revisione 0067): la moneta di un regno è un oggetto del catalogo (nel database), non più una chiave di
+    # regole.valute; i popoli arrivano dal database con la chiave del preset della razza
+    if cat.mondo is not None:
+        for r in _yaml_regni():
+            if r not in cat.mondo:
+                e.avviso(f"{cat.regni.rel}", f"regno «{r}» nel file ma non nel mondo (nessun regno con questa chiave)")
     for r, d in (cat.regni.dati or {}).items():
         d = d or {}
-        if d.get("moneta") and d["moneta"] not in valute:
-            e.errore(cat.regni.dove(r, "moneta"), f"moneta «{d['moneta']}» assente da regole.valute")
         for razza in (d.get("popoli") or {}):
             if razza not in cat.razze:
                 e.errore(cat.regni.dove(r, "popoli", razza), f"razza «{razza}» senza file in preset/razze")

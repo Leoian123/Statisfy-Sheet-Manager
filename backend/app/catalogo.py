@@ -79,6 +79,9 @@ FLAGS = {
     # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
     # incantesimi: «il personaggio possiede un'abilità con questo flag?»
     "incantatore": "Chi la possiede è un incantatore",
+    # D300: stanno su una legge di successione. Li legge app/regni.py (`successione`) per la proposta del programma
+    "rieleggibile": "Chi siede può essere scelto di nuovo",
+    "candidati_elettori": "I candidati sono gli elettori stessi (la torre elegge uno dei suoi)",
 }
 
 # D83: classi, razze, titoli e talenti non portano flag di comportamento (né modificatori, D82). Concedono entità;
@@ -342,6 +345,7 @@ FLAG_PER_TIPO = {
     "sfera": ("sfera_pura",),
     # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)
     "abilita": ("incantatore", *COMPORTAMENTI_ABILITA),
+    "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)
 }
 
 

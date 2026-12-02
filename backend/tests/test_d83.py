@@ -18,7 +18,7 @@ from app import abilita, catalogo, classi, config
 from app import pg_abilita as PA
 from app.db import SessionLocal, engine
 from app.models import Character, Classe, Concessione, Npc, PgAbilita, Voce, VoceFlag
-from conftest import id_classe
+from conftest import id_classe, id_regno
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_passo7b import dai as dai_abilita
@@ -193,7 +193,7 @@ def test_only_a_passive_carries_a_flag_and_only_a_known_one(client, master):
 # ---------------------------------------------------------------- scelta_creazione: una proprietà della classe
 
 def test_creation_choice_is_a_property_of_the_class(client, master, p2):
-    body = {"name": "Aria", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}, "regno_id": "valeria"}
+    body = {"name": "Aria", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}, "regno_id": id_regno("valeria")}
     nomi = lambda: [k["nome"] for k in client.get(f"{K}/creazione", headers=p2).json()]  # noqa: E731
     assert nomi() == ["Chierico", "Guerriero", "Ladro", "Mago"]
     r = classe(client, master, "Druido", scelta_creazione=True)

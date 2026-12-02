@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app import classi, config, razze, rules
 from app.db import SessionLocal, engine
 from app.models import Character, Classe, Concessione, Npc, PgClasse, Razza, Voce, VoceAlias, VoceFlag
-from conftest import id_classe, id_razza, login
+from conftest import id_classe, id_regno, id_razza, login
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_passo7b import nuova, scheda
@@ -289,7 +289,7 @@ def test_what_a_class_gives_bound_and_unbound(client, master):
 
 
 def test_creation_takes_a_catalog_class_by_id(client, master, p2):
-    body = {"name": "Aria", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}, "regno_id": "valeria"}
+    body = {"name": "Aria", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10}, "regno_id": id_regno("valeria")}
     # una classe del catalogo che non si sceglie alla creazione è rifiutata, come un id che non c'è
     assert client.post("/api/characters", json={**body, "classe_id": id_classe("Monaco")}, headers=p2).status_code == 422
     assert client.post("/api/characters", json={**body, "classe_id": "guerriero"}, headers=p2).status_code == 422

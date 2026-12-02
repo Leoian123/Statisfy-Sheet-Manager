@@ -12,9 +12,20 @@ from app.png.componi import componi, frequenze, leggi_ritocchi
 ALBA = {"zona": "alba-chiara"}
 
 
+@pytest.fixture
+def mondo(client):
+    """D289 (revisione 0067): l'identità dei regni (popoli, moneta, capitale) sta nel database; i preset del generatore
+    la leggono da lì (`regni.per_generatore`). Le prove che dipendono dai popoli la ricevono così."""
+    from app import regni
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        return D.catalogo(regni.per_generatore(db))
+
+
 # ---------- preset e controlli ----------
-def test_preset_senza_errori_e_prove_ok():
-    r = K.controlla()
+def test_preset_senza_errori_e_prove_ok(mondo):
+    # riscritto per D289: le prove che contano sui popoli (una razza rara nel luogo) leggono i regni del database
+    r = K.controlla(cat=mondo)
     assert r["errori"] == []
     assert r["prove"] and r["prove_ok"], [p for p in r["prove"] if not p["ok"]]
     assert any(a["genere"] == "proposta" for a in r["avvisi"])
@@ -68,8 +79,9 @@ def test_goblin_dentro_le_mura_chiede_un_motivo():
     assert not c.errori
 
 
-def test_razza_rara_avvisa():
-    c = componi("cittadino", "anziano", "elfo", ALBA)
+def test_razza_rara_avvisa(mondo):
+    # riscritto per D289: i popoli di Valeria sono nel database (regno_popolo), non più nel file del generatore
+    c = componi("cittadino", "anziano", "elfo", ALBA, cat=mondo)
     assert any("rara nel luogo" in a for a in c.avvisi)
 
 
@@ -107,11 +119,11 @@ def test_ogni_eta_ha_un_difetto():
         assert s["difetto"] and s["vuole"] and s["teme"]
 
 
-def test_nuovo_bambino_e_elfo():
+def test_nuovo_bambino_e_elfo(mondo):
     s = G.nuovo("cittadino", "bambino", "umano", ALBA, seme=3)["scheda"]
     assert s["mestiere"] is None and s["livello"] <= s["eta"]["apparente"]
     assert G.combattimento(s)["combatte"] is False
-    out = G.nuovo("cittadino", "anziano", "elfo", ALBA, seme=5)
+    out = G.nuovo("cittadino", "anziano", "elfo", ALBA, seme=5, cat=mondo)  # D289: i popoli dal database
     s = out["scheda"]
     assert s["eta"]["vera"] == s["eta"]["apparente"] * 5 and "perche_qui" in s["da_ritoccare"]
     assert s["nome"] == "[nome da scegliere]"

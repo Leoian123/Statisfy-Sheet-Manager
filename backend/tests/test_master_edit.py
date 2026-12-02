@@ -1,4 +1,5 @@
 """Modifica completa della scheda da parte del Master (PATCH /api/characters/{id})."""
+from conftest import id_regno
 from test_api import kelvin_id
 
 
@@ -12,11 +13,13 @@ def patch(client, h, kid, body):
 
 def test_master_edits_level_exp_header(client, master):
     kid = kelvin_id(client, master)
-    r = patch(client, master, kid, {"level": 100, "exp_pct": 42.5, "regno": "Qadesh", "pvp": "Rosso",
+    r = patch(client, master, kid, {"level": 100, "exp_pct": 42.5, "cittadinanza_id": id_regno("qadesh"), "pvp": "Rosso",
                                      "gilda": {"nome": "Lanterne", "ruolo": "Capo"}})
     assert r.status_code == 200, r.text
     c = r.json()
-    assert (c["level"], c["exp_pct"], c["regno"], c["pvp"]) == (100, 42.5, "Qadesh", "Rosso")
+    # D298 (revisione 0067): la cittadinanza è un regno per id; la partenza non cambia
+    assert (c["level"], c["exp_pct"], c["cittadinanza"]["nome"], c["pvp"]) == (100, 42.5, "Qadesh", "Rosso")
+    assert c["regno_di_partenza"]["nome"] == "Valeria"
     assert c["free_points"]["total"] == 990 and c["power_rank"] == "Guerriero Scelto"
     assert patch(client, master, kid, {"level": 0}).status_code == 422
     assert patch(client, master, kid, {"exp_pct": 101}).status_code == 422

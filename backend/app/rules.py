@@ -150,12 +150,7 @@ CLASSES = [
                 "stats_text": "Tenuto in mano secondaria · Focus divino"}]},
 ]
 
-KINGDOMS = [
-    {"id": "valeria", "name": "Valeria", "text": "Regno d'oro e grano. Il più comune per iniziare; moneta: Corone d'Oro."},
-    {"id": "qadesh", "name": "Qadesh", "text": "Sole e sabbia, rotte carovaniere."},
-    {"id": "frostland", "name": "Frostland", "text": "Ghiacci del nord, popoli duri."},
-    {"id": "eldermoor", "name": "Eldermoor", "text": "Foreste verde e oro, tradizioni antiche."},
-]
+# D289, D291 (revisione 0067): i regni non sono più un elenco del programma: sono entità del catalogo (app/regni.py).
 
 
 def js_round(x: float) -> int:
@@ -1073,7 +1068,6 @@ def rules_config() -> dict:
         "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
                       "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in RARITY_SCALE],
         "rarita": rarita_vocabolario(),
-        "kingdoms": [dict(k) for k in KINGDOMS],
         "positions": list(POSITIONS),
         "power_ranks": [dict(p) for p in POWER_RANKS],
         "slots": [dict(s) for s in SLOTS],

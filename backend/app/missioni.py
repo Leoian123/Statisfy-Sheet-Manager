@@ -87,7 +87,7 @@ from sqlalchemy import delete, event, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import concessioni as CN
-from . import accesso, decisioni, gruppi, rules
+from . import accesso, decisioni, gruppi, inneschi, rules
 from . import status_istanze as SI
 from .models import (Campaign, Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
                      MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
@@ -672,7 +672,7 @@ def _stato_finale(f: MissioneFinale) -> str:
 
 def _secondi_rimasti(f: MissioneFinale, ora: int) -> int | None:
     """Quanto manca alla scadenza, dall'orologio della campagna (D261); None senza scadenza o per un modello."""
-    return max(0, f.scade_a - ora) if f.scade_a is not None else None
+    return inneschi.rimasti(f.scade_a, ora)  # il nucleo comune degli inneschi (D302)
 
 
 def _finale_api(db: Session, f: MissioneFinale, missioni_note=None, ora: int | None = None) -> dict:

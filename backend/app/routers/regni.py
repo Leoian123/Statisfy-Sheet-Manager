@@ -1,0 +1,550 @@
+"""I regni (D289–D308): tutte le rotte passano da app/regni.py, l'unico che legge e scrive le tabelle dei regni.
+
+Per tutti (D291, D308):
+- `GET /api/regni/partenza`: i regni fra cui si sceglie alla creazione, con le loro opportunità;
+- `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}`: ciò che un giocatore sa di un regno (identità, governo,
+  chi siede, relazioni pubbliche in corso). Il resto è del Master; la percezione graduale è un contratto (D308).
+
+Del Master (scrive solo lui):
+- `GET /api/regni`, `POST /api/regni`, `GET|PATCH /api/regni/{id}`: i regni (identità e pezzi; archiviare, D304);
+  `PUT /api/regni/{id}/popoli`, `PUT /api/regni/{id}/mercato` (voci e cambi, D299);
+- `GET /api/regni/pezzi`, `POST /api/regni/pezzi`, `PATCH /api/regni/pezzi/{id}`: i pezzi del catalogo (forme di
+  governo con i loro modificatori, tipi di possedimento, tipi di relazione, leggi di successione, misure, piani);
+- `POST /api/regni/{id}/relazioni`, `PATCH|DELETE /api/regni/relazioni/{rid}`, `POST …/fine` (D296);
+- `GET|POST /api/regni/possedimenti`, `GET|PATCH|DELETE /api/regni/possedimenti/{pid}`, `POST …/passaggio` (di mano,
+  D293, D304), `POST …/posizione` (D295);
+- `GET|POST /api/regni/vassallaggi`, `POST /api/regni/vassallaggi/{vid}/rompi`, `DELETE …` (D293, D306);
+- `GET /api/regni/dominio?tipo=&id=`: il dominio di un titolare (D292);
+- `POST /api/regni/{id}/seggi`, `PATCH|DELETE /api/regni/seggi/{sid}`, `PUT …/elettori`, `GET …/successione`,
+  `POST …/insedia` (D297, D300, D301);
+- `POST /api/regni/inneschi`, `PATCH|DELETE /api/regni/inneschi/{iid}`, `POST …/registra` (D302, D306);
+- `GET /api/regni/avvisi`, `GET /api/regni/storia`.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import regni as RG
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..errors import validate
+from ..models import User
+
+pubblico = APIRouter(prefix="/api/regni", tags=["regni"])
+router = APIRouter(prefix="/api/regni", tags=["regni"], dependencies=[Depends(require_master)])
+
+
+def _errore(e: Exception) -> HTTPException:
+    testo = str(e)
+    if isinstance(e, RG.Conflitto):
+        return HTTPException(409, testo)
+    return HTTPException(404 if testo.endswith(("non trovato.", "non trovata.")) else 422, testo)
+
+
+def _fai(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except RG.RegnoNonValido as e:
+        raise _errore(e) from None
+
+
+class Chi(BaseModel):
+    """Un titolare, un vassallo, un amministratore o un occupante: {tipo, id}."""
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal["pg", "npc", "regno", "seggio"]
+    id: int
+
+
+def _chi(x: Chi | None) -> dict | None:
+    return x.model_dump() if x is not None else None
+
+
+def _campi(body: dict, modello: type[BaseModel]) -> dict:
+    """I campi inviati (anche null), validati dal modello: solo quelli presenti nel corpo."""
+    data = validate(modello, body)
+    return {k: v for k, v in data.model_dump().items() if k in body}
+
+
+# ---------------------------------------------------------------- per tutti (D291, D308)
+
+@pubblico.get("/partenza")
+def partenza(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    return RG.di_partenza(db)
+
+
+@pubblico.get("/pubblici")
+def pubblici(_: User = Depends(current_user), db: Session = Depends(get_db)):
+    return RG.pubblici(db)
+
+
+@pubblico.get("/pubblici/{rid}")
+def pubblico_uno(rid: int, _: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(RG.regno, db, rid)
+    if RG.archiviato(r):
+        raise HTTPException(404, "Regno non trovato.")
+    return RG.pubblico(db, r)
+
+
+# ---------------------------------------------------------------- avvisi, storia, pezzi, dominio (prima di /{rid})
+
+@router.get("/avvisi")
+def avvisi(db: Session = Depends(get_db)):
+    return RG.avvisi(db)
+
+
+@router.get("/storia")
+def storia(regno_id: int | None = None, possedimento_id: int | None = None, seggio_id: int | None = None,
+           db: Session = Depends(get_db)):
+    return RG.storia(db, regno_id=regno_id, possedimento_id=possedimento_id, seggio_id=seggio_id)
+
+
+@router.get("/pezzi")
+def pezzi(db: Session = Depends(get_db)):
+    return RG.pezzi(db)
+
+
+class PezzoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: str
+    nome: str = Field(min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
+
+
+class ModificatoreIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    misura_id: int
+    tipo: Literal["somma", "aumenta"]
+    valore: float
+
+
+class PezzoModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
+    archiviato: bool | None = None
+    emerge_da_id: int | None = None
+    emerge_soglia: int | None = None
+    portata: float | None = None
+    flag: list[str] | None = None
+    modificatori: list[ModificatoreIn] | None = None
+
+
+@router.post("/pezzi", status_code=201)
+def crea_pezzo(data: PezzoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    v = _fai(RG.crea_pezzo, db, data.tipo, data.nome, data.descrizione, creata_da=user.id)
+    db.commit()
+    return next(x for x in RG.pezzi(db)[v.tipo] if x["id"] == v.id)
+
+
+@router.patch("/pezzi/{vid}")
+def modifica_pezzo(vid: int, body: dict = Body(...), db: Session = Depends(get_db)):
+    v = _fai(RG.modifica_pezzo, db, vid, **_campi(body, PezzoModifica))
+    db.commit()
+    return next(x for x in RG.pezzi(db)[v.tipo] if x["id"] == v.id)
+
+
+@router.get("/dominio")
+def dominio(tipo: Literal["pg", "npc", "regno"], id: int, db: Session = Depends(get_db)):  # noqa: A002
+    return _fai(RG.dominio_api, db, tipo, id)
+
+
+# ---------------------------------------------------------------- possedimenti
+
+class PosizioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    piano_id: int
+    x: float
+    y: float
+
+
+class PossedimentoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=RG.NOME_MAX)
+    tipo_id: int
+    descrizione: str = Field("", max_length=RG.TESTO_MAX)
+    contenitore_id: int | None = None
+    titolare: Chi | None = None
+    amministratore: Chi | None = None
+    capitale: bool = False
+    portata: float | None = None
+    misure: dict[int, float | None] = Field(default_factory=dict, max_length=50)
+    posizione: PosizioneIn | None = None
+
+
+class PossedimentoModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
+    tipo_id: int | None = None
+    contenitore_id: int | None = None
+    amministratore: Chi | None = None
+    capitale: bool | None = None
+    portata: float | None = None
+    misure: dict[int, float | None] | None = Field(None, max_length=50)
+
+
+class PassaggioIn(BaseModel):
+    """Il titolare nuovo (null = nessuno: terra di nessuno) e il motivo (una conquista, un'eredità…)."""
+    model_config = ConfigDict(extra="forbid")
+    titolare: Chi | None = None
+    motivo: str = Field("", max_length=RG.NOTA_MAX)
+
+
+@router.get("/possedimenti")
+def possedimenti(tipo: Literal["pg", "npc", "regno"] | None = None, id: int | None = None,  # noqa: A002
+                 contenitore_id: int | None = None, db: Session = Depends(get_db)):
+    titolare = {"tipo": tipo, "id": id} if tipo is not None else None
+    return _fai(RG.possedimenti, db, titolare=titolare, contenitore_id=contenitore_id)
+
+
+@router.post("/possedimenti", status_code=201)
+def crea_possedimento(data: PossedimentoIn, db: Session = Depends(get_db)):
+    p = _fai(RG.crea_possedimento, db, data.nome, data.tipo_id, descrizione=data.descrizione,
+             contenitore_id=data.contenitore_id, titolare=_chi(data.titolare),
+             amministratore=_chi(data.amministratore), capitale=data.capitale, portata=data.portata,
+             misure=data.misure, posizione=data.posizione.model_dump() if data.posizione else None)
+    db.commit()
+    return RG.possedimento_api(db, p, storia_=True)
+
+
+@router.get("/possedimenti/{pid}")
+def possedimento(pid: int, db: Session = Depends(get_db)):
+    return RG.possedimento_api(db, _fai(RG.possedimento, db, pid), storia_=True)
+
+
+@router.patch("/possedimenti/{pid}")
+def modifica_possedimento(pid: int, body: dict = Body(...), db: Session = Depends(get_db)):
+    campi = _campi(body, PossedimentoModifica)
+    p = _fai(RG.modifica_possedimento, db, pid, **campi)
+    db.commit()
+    return RG.possedimento_api(db, p, storia_=True)
+
+
+@router.post("/possedimenti/{pid}/passaggio")
+def passaggio(pid: int, data: PassaggioIn, db: Session = Depends(get_db)):
+    p = _fai(RG.passa_di_mano, db, pid, _chi(data.titolare), motivo=data.motivo)
+    db.commit()
+    return RG.possedimento_api(db, p, storia_=True)
+
+
+@router.post("/possedimenti/{pid}/posizione")
+def posizione(pid: int, data: PosizioneIn, db: Session = Depends(get_db)):
+    p = _fai(RG.sposta, db, pid, **data.model_dump())
+    db.commit()
+    return RG.possedimento_api(db, p, storia_=True)
+
+
+@router.delete("/possedimenti/{pid}", status_code=204)
+def elimina_possedimento(pid: int, db: Session = Depends(get_db)):
+    _fai(RG.elimina_possedimento, db, pid)
+    db.commit()
+
+
+# ---------------------------------------------------------------- vassallaggi
+
+class VassallaggioIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    vassallo: Chi
+    signore: Chi
+    nota: str = Field("", max_length=RG.NOTA_MAX)
+
+
+@router.get("/vassallaggi")
+def vassallaggi(db: Session = Depends(get_db)):
+    return RG.vassallaggi(db)
+
+
+@router.post("/vassallaggi", status_code=201)
+def crea_vassallaggio(data: VassallaggioIn, db: Session = Depends(get_db)):
+    v = _fai(RG.crea_vassallaggio, db, _chi(data.vassallo), _chi(data.signore), nota=data.nota)
+    db.commit()
+    return RG.vassallaggio_api(db, v)
+
+
+@router.post("/vassallaggi/{vid}/rompi")
+def rompi_vassallaggio(vid: int, db: Session = Depends(get_db)):
+    v = _fai(RG.rompi_vassallaggio, db, vid)
+    db.commit()
+    return RG.vassallaggio_api(db, v)
+
+
+@router.delete("/vassallaggi/{vid}", status_code=204)
+def elimina_vassallaggio(vid: int, db: Session = Depends(get_db)):
+    _fai(RG.elimina_vassallaggio, db, vid)
+    db.commit()
+
+
+# ---------------------------------------------------------------- inneschi
+
+class InnescoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    regno_id: int | None = None
+    vassallaggio_id: int | None = None
+    testo: str = Field("", max_length=RG.NOTA_MAX)
+    prossima_ora: int | None = None
+    tra_s: int | None = Field(None, ge=0)
+    ogni_s: int | None = None
+    misura_id: int | None = None
+    percentuale: float | None = None
+    quantita: float | None = None
+    missione_id: int | None = None
+
+
+class InnescoModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    testo: str | None = Field(None, max_length=RG.NOTA_MAX)
+    prossima_ora: int | None = None
+    ogni_s: int | None = None
+    attivo: bool | None = None
+    misura_id: int | None = None
+    percentuale: float | None = None
+    quantita: float | None = None
+    missione_id: int | None = None
+
+
+class NotaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nota: str = Field("", max_length=RG.NOTA_MAX)
+
+
+@router.post("/inneschi", status_code=201)
+def crea_innesco(data: InnescoIn, db: Session = Depends(get_db)):
+    i = _fai(RG.crea_innesco, db, **data.model_dump())
+    db.commit()
+    return RG.innesco_api(db, i)
+
+
+@router.patch("/inneschi/{iid}")
+def modifica_innesco(iid: int, body: dict = Body(...), db: Session = Depends(get_db)):
+    i = _fai(RG.modifica_innesco, db, iid, **_campi(body, InnescoModifica))
+    db.commit()
+    return RG.innesco_api(db, i)
+
+
+@router.delete("/inneschi/{iid}", status_code=204)
+def elimina_innesco(iid: int, db: Session = Depends(get_db)):
+    _fai(RG.elimina_innesco, db, iid)
+    db.commit()
+
+
+@router.post("/inneschi/{iid}/registra")
+def registra(iid: int, data: NotaIn, db: Session = Depends(get_db)):
+    out = _fai(RG.registra, db, iid, nota=data.nota)
+    db.commit()
+    return out
+
+
+# ---------------------------------------------------------------- relazioni
+
+class RelazioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    altro_id: int
+    tipo_id: int
+    pubblica: bool = True
+    nota: str = Field("", max_length=RG.NOTA_MAX)
+
+
+class RelazioneModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    vista: bool | None = None
+    pubblica: bool | None = None
+    nota: str | None = Field(None, max_length=RG.NOTA_MAX)
+
+
+@router.patch("/relazioni/{xid}")
+def modifica_relazione(xid: int, body: dict = Body(...), db: Session = Depends(get_db)):
+    x = _fai(RG.modifica_relazione, db, xid, **_campi(body, RelazioneModifica))
+    db.commit()
+    return RG.relazione_api(db, x)
+
+
+@router.post("/relazioni/{xid}/fine")
+def fine_relazione(xid: int, db: Session = Depends(get_db)):
+    x = _fai(RG.finisci_relazione, db, xid)
+    db.commit()
+    return RG.relazione_api(db, x)
+
+
+@router.delete("/relazioni/{xid}", status_code=204)
+def elimina_relazione(xid: int, db: Session = Depends(get_db)):
+    _fai(RG.elimina_relazione, db, xid)
+    db.commit()
+
+
+# ---------------------------------------------------------------- seggi
+
+class SeggioIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str = Field("", max_length=RG.TESTO_MAX)
+    titolo_id: int | None = None
+    legge_id: int | None = None
+    mandato_s: int | None = None
+    ordine: int = 0
+
+
+class SeggioModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
+    titolo_id: int | None = None
+    legge_id: int | None = None
+    mandato_s: int | None = None
+    ordine: int | None = None
+
+
+class ElettoreIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal["seggio", "gruppo"]
+    id: int
+
+
+class InsediaIn(BaseModel):
+    """Chi siede (un PG o un PNG; null = il seggio resta vuoto) e il motivo (successione, elezione, usurpazione…)."""
+    model_config = ConfigDict(extra="forbid")
+    occupante: Chi | None = None
+    motivo: str = Field("", max_length=RG.NOTA_MAX)
+
+
+@router.patch("/seggi/{sid}")
+def modifica_seggio(sid: int, body: dict = Body(...), user: User = Depends(current_user),
+                    db: Session = Depends(get_db)):
+    s, note = _fai(RG.modifica_seggio, db, sid, applicata_da=user.id, **_campi(body, SeggioModifica))
+    db.commit()
+    return {"seggio": RG.seggio_api(db, s), "note": note}
+
+
+@router.delete("/seggi/{sid}")
+def elimina_seggio(sid: int, db: Session = Depends(get_db)):
+    note = _fai(RG.elimina_seggio, db, sid)
+    db.commit()
+    return {"note": note}
+
+
+@router.put("/seggi/{sid}/elettori")
+def elettori(sid: int, data: list[ElettoreIn] = Body(..., max_length=100), db: Session = Depends(get_db)):
+    s = _fai(RG.imposta_elettori, db, sid, [x.model_dump() for x in data])
+    db.commit()
+    return RG.seggio_api(db, s)
+
+
+@router.get("/seggi/{sid}/successione")
+def successione(sid: int, db: Session = Depends(get_db)):
+    return RG.successione(db, _fai(RG.seggio, db, sid))
+
+
+@router.post("/seggi/{sid}/insedia")
+def insedia(sid: int, data: InsediaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    s, note = _fai(RG.insedia, db, sid, _chi(data.occupante), motivo=data.motivo, applicata_da=user.id)
+    db.commit()
+    return {"seggio": RG.seggio_api(db, s), "note": note}
+
+
+# ---------------------------------------------------------------- il regno
+
+class RegnoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
+    opportunita: str = Field("", max_length=RG.TESTO_MAX)
+    chiave: str | None = Field(None, max_length=40)
+
+
+class RegnoModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=RG.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
+    opportunita: str | None = Field(None, max_length=RG.TESTO_MAX)
+    chiave: str | None = Field(None, max_length=40)
+    forma_governo_id: int | None = None
+    culto_id: int | None = None
+    moneta_id: int | None = None
+    archiviato: bool | None = None
+
+
+class PopoloIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    razza_id: int
+    quota: int
+
+
+class VoceMercatoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    verso: Literal["produce", "cerca"]
+    oggetto_id: int | None = None
+    categoria_id: int | None = None
+    nota: str = Field("", max_length=300)
+
+
+class CambioIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    moneta_id: int
+    in_moneta_id: int
+    tasso: float
+
+
+class MercatoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    voci: list[VoceMercatoIn] | None = Field(None, max_length=200)
+    cambi: list[CambioIn] | None = Field(None, max_length=100)
+
+
+@router.get("")
+def elenco(db: Session = Depends(get_db)):
+    return RG.elenco(db)
+
+
+@router.post("", status_code=201)
+def crea(data: RegnoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(RG.crea, db, data.nome, descrizione=data.descrizione, opportunita=data.opportunita, chiave=data.chiave,
+             creata_da=user.id)
+    db.commit()
+    return RG.dettaglio(db, r.voce_id)
+
+
+@router.get("/{rid}")
+def dettaglio(rid: int, db: Session = Depends(get_db)):
+    return _fai(RG.dettaglio, db, rid)
+
+
+@router.patch("/{rid}")
+def modifica(rid: int, body: dict = Body(...), db: Session = Depends(get_db)):
+    _fai(RG.modifica, db, rid, **_campi(body, RegnoModifica))
+    db.commit()
+    return RG.dettaglio(db, rid)
+
+
+@router.put("/{rid}/popoli")
+def popoli(rid: int, data: list[PopoloIn] = Body(..., max_length=50), db: Session = Depends(get_db)):
+    _fai(RG.imposta_popoli, db, rid, [x.model_dump() for x in data])
+    db.commit()
+    return RG.dettaglio(db, rid)
+
+
+@router.put("/{rid}/mercato")
+def mercato(rid: int, data: MercatoIn, db: Session = Depends(get_db)):
+    _fai(RG.imposta_mercato, db, rid, voci=[x.model_dump() for x in data.voci] if data.voci is not None else None,
+         cambi=[x.model_dump() for x in data.cambi] if data.cambi is not None else None)
+    db.commit()
+    return RG.dettaglio(db, rid)
+
+
+@router.post("/{rid}/relazioni", status_code=201)
+def inizia_relazione(rid: int, data: RelazioneIn, db: Session = Depends(get_db)):
+    x = _fai(RG.inizia_relazione, db, rid, data.altro_id, data.tipo_id, pubblica=data.pubblica, nota=data.nota)
+    db.commit()
+    return RG.relazione_api(db, x)
+
+
+@router.post("/{rid}/seggi", status_code=201)
+def crea_seggio(rid: int, data: SeggioIn, db: Session = Depends(get_db)):
+    s = _fai(RG.crea_seggio, db, rid, data.nome, descrizione=data.descrizione, titolo_id=data.titolo_id,
+             legge_id=data.legge_id, mandato_s=data.mandato_s, ordine=data.ordine)
+    db.commit()
+    return RG.seggio_api(db, s)
+
+
