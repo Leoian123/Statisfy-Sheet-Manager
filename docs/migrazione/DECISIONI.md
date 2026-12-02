@@ -3070,6 +3070,24 @@ Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md
 
 - I due gruppi scritti a mano sulle schede non sono più validi: la gilda di Eric e la reputazione di Kelvin verso di loro si tolgono, dai dati veri e da quelli di esempio (dove Eric è il Capo dell'Eclissi).
 
+Disegno delle maledizioni con l'autore (02/12). L'autore: «Una maledizione è generalmente uno status negativo che concede anche dei bonus inaspettati. […] non sono soggette alla dipendenza da sfere o da domini divini, essendo in qualche modo figlie di qualcosa di più antico. […] nel gergo comune è maleficio tutto ciò che arreca danno magico e la cui origine non può essere ricollegata a sfere o domini.»
+
+## D340 — Il Maleficium, un dominio senza dio
+
+- **Maleficium** è un dominio radice, fuori dall'albero degli dei: nessun dio lo ha e non deriva da nessun dominio. Avere un dio è un pezzo che a un dominio può mancare (D119), non un'eccezione. È l'origine dei malefici: il danno magico che non viene da una sfera né da un dominio divino (le streghe, alcuni incantatori) è danno del Maleficium.
+
+## D341 — Una maledizione è uno status che nasce dal Maleficium
+
+- Una maledizione è uno **status** del ramo «Maledizione», che nasce dal Maleficium. Come ogni status può essere nascosto (D53), dare modificatori e abilità (D113): generalmente fa male, ma concede anche bonus inaspettati. Non dipende da sfere né da domini divini. La tab Maledizioni della scheda mostra gli status di quel ramo che il PG ha addosso.
+
+## D342 — Una maledizione resta finché non la toglie chi toglie le maledizioni
+
+- È un male (polarità cattiva), ma persistente: **non scade, non la toglie il riposo né la morte, e non la toglie un «dissolvi» generico**. La toglie solo ciò che toglie le maledizioni: il Master a mano, un'abilità o un miracolo che rimuove il ramo Maledizione (la Purificazione), una missione (un finale o un obiettivo che toglie uno status). Sono flag del ramo, che ogni maledizione eredita.
+
+## D343 — Bonus e malus di oggi diventano descrizione
+
+- Le maledizioni scritte sulle schede diventano status del ramo; nome, descrizione, bonus e malus vanno nella descrizione. I modificatori e le abilità concesse il Master li aggiunge a mano quando vuole che il programma li applichi.
+
 ---
 
 ## Scelte tecniche
