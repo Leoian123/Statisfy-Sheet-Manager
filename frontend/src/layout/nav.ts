@@ -1,6 +1,6 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
-   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami)
+   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami, regni)
    Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
@@ -95,8 +95,9 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
     },
     richieste,
     {
-      key: "diario", label: "Diario", icon: "book", to: "/diario", match: (p) => p.startsWith("/diario") || p.startsWith("/legami"),
-      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Legami", to: "/legami" }],
+      key: "diario", label: "Diario", icon: "book", to: "/diario",
+      match: (p) => p.startsWith("/diario") || p.startsWith("/legami") || p.startsWith("/regni"),
+      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Legami", to: "/legami" }, { label: "Regni", to: "/regni" }],
     },
   ];
 }

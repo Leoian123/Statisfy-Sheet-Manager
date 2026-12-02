@@ -1878,3 +1878,28 @@ Non fatto, da decidere:
 4. **Le rotte delle missioni traducono i rifiuti per tipo** (`MissioneNonTrovata` → 404, `MissioneInConflitto` → 409), le altre (catalogo, regni) per parole (`rotte.errore`: «… non trovato.» → 404, i `conflitti` → 409). Unirle cambierebbe alcuni codici delle missioni (non tutti i loro «non trovata» finiscono allo stesso modo): resta così.
 5. **La memoria per sessione tiene ora anche entità e domini** (scelta 4104, 4105): vale la stessa avvertenza del giro 2 (punto 2): dentro una richiesta, una scrittura fatta nello stesso istante da un'altra richiesta non si vede fino alla risposta successiva. Prima un PG riletto a metà richiesta poteva già essere quello nuovo.
 6. **`_ora()`** (l'ora vera della scrittura, ISO) è copiata in dieci moduli: è una riga, lasciata.
+
+## Regni, passo 2: le viste del giocatore (scelte 4120–4122)
+
+Nessuna revisione. Codice in `backend/app/regni.py` (`del_pg`), `routers/regni.py` (`GET /api/regni/pg/{char_id}`, router `pubblico`); frontend `api/regniPubblici.ts`, `lib/regni.ts`, `pages/Regni.tsx`, `styles/regni.css` (nuovi), `App.tsx` (la rotta `/regni`), `layout/nav.ts` (la sottoscheda «Regni» del Diario del giocatore), `pages/Scheda.tsx` e `styles/app.css` (la cittadinanza della finestra di stato porta a `/regni?pg=`); regole in [REGOLE/regni.md](REGOLE/regni.md); test in `test_regni.py` (3 nuovi) e `frontend/tests/regni_giocatore.test.ts` (7 nuovi).
+
+Che cosa cambia al tavolo:
+
+- **Diario → Regni** (giocatore): a sinistra il PG (si sceglie in alto se ne ha più d'uno): di che regno è cittadino (si apre con un clic), da dove è partito, di chi è vassallo; i suoi possedimenti con tipo e posizione (il resto nel tooltip: amministratore, contenitore, portata, numeri); il dominio (statistiche, province, vassalli lungo la catena); le missioni del suo regno che conosce. A destra i regni del mondo con la ricerca e ciò che si sa del regno scelto (governo, culto, moneta, popoli, opportunità, chi siede, relazioni pubbliche in corso).
+- **Scheda**: «Cittadinanza» nella finestra di stato è un collegamento alla pagina dei regni per quel PG.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **Il giocatore vede le statistiche del dominio del suo PG** (scelta 4120). D308 dice che «le statistiche del dominio sono del Master», ma parla dei regni; per il proprio PG ho assunto che il giocatore sappia quanto tiene. Dei vassalli vede solo chi sono e quanti possedimenti hanno, non i loro numeri (che però entrano nella somma).
+2. **Di un PNG il nome, non l'id** (amministratore, vassallo, signore), come per chi siede in un seggio. Di un PG di un altro giocatore che è vassallo del tuo si vedono nome e id (l'id dei PG è già noto, es. `/api/missioni/destinatari`).
+3. **Il contenitore di un possedimento** (la città che contiene il tuo quartiere) si vede con nome e id anche se è di altri: è geografia.
+4. **Le missioni del regno** si mostrano anche chiuse (con «chiusa»): il cittadino le conosce comunque (D310). Il dettaglio resta in Missioni.
+
+Non fatto:
+
+- Ciò che il PG **amministra** senza tenerlo (D307) e i **seggi in cui siede** (D297): non sono nella risposta; li aggiungo se servono.
+- Il **contratto di vassallaggio** (che cosa il PG deve al signore, D306) non si mostra: gli inneschi hanno testi del Master.
+- La **storia** dei possedimenti (passaggi di mano) non si mostra al giocatore: nomina altri titolari.
+- **Plancia di gioco**: nessun collegamento ai regni (la plancia è già piena; c'è quello della scheda).
+- **Modalità mock** (`npm run dev:mock`): `api/mock.ts` non risponde a `/regni/pubblici` né a `/regni/pg/…`, la pagina mostra l'errore.
+- Percezione graduale (D308) e mappa: contratti, come prima.

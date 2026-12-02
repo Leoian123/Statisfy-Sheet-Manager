@@ -3,7 +3,9 @@
 Per tutti (D291, D308):
 - `GET /api/regni/partenza`: i regni fra cui si sceglie alla creazione, con le loro opportunità;
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}`: ciò che un giocatore sa di un regno (identità, governo,
-  chi siede, relazioni pubbliche in corso). Il resto è del Master; la percezione graduale è un contratto (D308).
+  chi siede, relazioni pubbliche in corso). Il resto è del Master; la percezione graduale è un contratto (D308);
+- `GET /api/regni/pg/{char_id}`: il PG e i regni per il suo giocatore (cittadinanza, possedimenti, dominio, signore,
+  missioni del suo regno che conosce; scelta 4120). Il giocatore solo i suoi PG, il Master ognuno.
 
 Del Master (scrive solo lui):
 - `GET /api/regni`, `POST /api/regni`, `GET|PATCH /api/regni/{id}`: i regni (identità e pezzi; archiviare, D304);
@@ -31,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from .. import regni as RG
 from .. import rotte
+from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..errors import validate
@@ -80,6 +83,13 @@ def pubblico_uno(rid: int, _: User = Depends(current_user), db: Session = Depend
     if RG.archiviato(r):
         raise HTTPException(404, "Regno non trovato.")
     return RG.pubblico(db, r)
+
+
+@pubblico.get("/pg/{char_id}")
+def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il PG e i regni (passo 2, scelta 4120): cittadinanza, possedimenti con la posizione, dominio, signore, missioni
+    del suo regno che conosce. Il giocatore solo per i suoi PG, il Master per ognuno (`accesso.pg_visibile`: 404)."""
+    return RG.del_pg(db, pg_visibile(db, user, char_id))
 
 
 # ---------------------------------------------------------------- avvisi, storia, pezzi, dominio (prima di /{rid})

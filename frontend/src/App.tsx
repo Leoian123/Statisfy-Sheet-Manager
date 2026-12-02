@@ -26,6 +26,7 @@ import { Incanto } from "./pages/Incanto";
 import { Account, ForcedPassword } from "./pages/Account";
 import { Amministrazione } from "./pages/Amministrazione";
 import { Missioni } from "./pages/Missioni";
+import { Regni } from "./pages/Regni";
 
 export function App() {
   return (
@@ -63,6 +64,7 @@ function Gate() {
           <Route path="/crea" element={<Crea />} />
           <Route path="/diario" element={<Diario />} />
           <Route path="/legami" element={<Legami />} />
+          <Route path="/regni" element={<Regni />} />
           <Route path="/richieste" element={<Richieste />} />
           <Route path="/richieste/incanto" element={<Incanto />} />
           <Route path="/account" element={<Account />} />

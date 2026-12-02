@@ -1661,6 +1661,70 @@ def regno_sceglibile(db: Session, rid, cosa: str) -> int | None:
     return r.voce_id
 
 
+# ---------------------------------------------------------------- il PG e i suoi regni, per il giocatore (scelta 4120)
+
+def _chi_pubblico(e: dict | None) -> dict | None:
+    """Un titolare, un amministratore o un signore come lo sa il giocatore: di un PNG il nome, non l'id (come chi siede
+    in un seggio in `pubblico`); di un PG, un regno o un seggio anche l'id."""
+    if e is None:
+        return None
+    return {"tipo": e["tipo"], "nome": e["nome"]} if e["tipo"] == "npc" else e
+
+
+def _vassallo_pg(v: dict) -> dict:
+    """Un vassallo nel dominio di un PG: chi è, quanti possedimenti tiene e i suoi vassalli; non le sue statistiche."""
+    return {"vassallaggio_id": v["vassallaggio_id"], "titolare": _chi_pubblico(v["titolare"]),
+            "possedimenti": len(v["possedimenti"]), "vassalli": [_vassallo_pg(x) for x in v["vassalli"]]}
+
+
+def _missioni_del_regno(db: Session, c: Character) -> list[dict]:
+    """D310: le missioni del regno di cui il PG è cittadino che il PG conosce (`missioni.conosce`, con le righe di
+    conoscenza del Master); `in_corso` se il regno ne ha una partecipazione aperta."""
+    from . import missioni as MS  # import locale: missioni importa regni
+    from . import rules
+    from .models import MissionePartecipazione
+    if c.cittadinanza_id is None:
+        return []
+    pars = list(db.scalars(select(MissionePartecipazione).where(
+        MissionePartecipazione.regno_id == c.cittadinanza_id, MissionePartecipazione.missione_id.is_not(None))
+        .order_by(MissionePartecipazione.id)))
+    out: dict[int, dict] = {}
+    for p in pars:
+        m = db.get(Missione, p.missione_id)
+        if m.id not in out:
+            if not MS.conosce(db, c, m):
+                continue
+            out[m.id] = {"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_nome": rules.rarita_nome(m.rarita),
+                         "livello_consigliato": m.livello_consigliato, "descrizione": m.descrizione, "in_corso": False}
+        out[m.id]["in_corso"] = out[m.id]["in_corso"] or p.stato == "aperta"
+    return list(out.values())
+
+
+def del_pg(db: Session, c: Character) -> dict:
+    """**Il PG e i regni, per il suo giocatore** (passo 2): la cittadinanza e il regno di partenza (D291, D298), i suoi
+    possedimenti con la posizione (D293, D295), il suo dominio (D292: le statistiche dei suoi possedimenti e di quelli
+    dei suoi vassalli, le province; dei vassalli solo chi sono e quanti possedimenti tengono), il suo signore se è
+    vassallo, le missioni del suo regno che conosce (D310). Di un PNG il nome soltanto; dei regni ciò che dà già
+    `pubblico` (D308)."""
+    propri = list(db.scalars(select(Possedimento).where(Possedimento.pg_id == c.id)
+                             .order_by(Possedimento.nome, Possedimento.id)))
+    possedimenti_ = []
+    for p in _possedimenti_api(db, propri):
+        p["amministratore"] = _chi_pubblico(p["amministratore"])
+        possedimenti_.append(p)
+    d = dominio(db, "pg", c.id)
+    sv = _signore_attuale(db, "pg", c.id)
+    return {"pg": {"id": c.id, "nome": c.name},
+            "cittadinanza": regno_breve(db, c.cittadinanza_id),
+            "regno_di_partenza": regno_breve(db, c.regno_di_partenza_id),
+            "possedimenti": possedimenti_,
+            "dominio": {"statistiche": [{k: s[k] for k in ("misura_id", "nome", "base", "valore")}
+                                        for s in d["statistiche"]],
+                        "province": d["province"], "vassalli": [_vassallo_pg(v) for v in d["vassalli"]]},
+            "signore": _chi_pubblico(entita_api(db, *_lato(db, sv, "signore"))) if sv is not None else None,
+            "missioni": _missioni_del_regno(db, c)}
+
+
 # ---------------------------------------------------------------- il generatore dei PNG (una fonte sola)
 
 def per_generatore(db: Session) -> dict[str, dict]:

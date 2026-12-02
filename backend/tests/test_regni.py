@@ -403,6 +403,53 @@ def test_d308_il_giocatore_vede_identita_governo_seggi_e_relazioni_pubbliche(cli
         assert client.get(path, headers=p1).status_code == 403
 
 
+# ---------------------------------------------------------------- passo 2: il PG e i regni per il giocatore (4120)
+
+def test_passo2_il_giocatore_vede_cittadinanza_possedimenti_e_dominio_del_suo_pg(client, master, p1):
+    ab = pezzo(client, master, "misura", "Abitanti")
+    piano = pezzo(client, master, "piano", "Continente occidentale")
+    rocca = citta(client, master, "Rocca del Barone", {"tipo": "pg", "id": KELVIN}, misure={str(ab): 3000},
+                  amministratore={"tipo": "npc", "id": npc()}, posizione={"piano_id": piano, "x": 4, "y": 7})
+    citta(client, master, "Borgo del Vassallo", {"tipo": "pg", "id": ERIC}, misure={str(ab): 500})
+    _ok(client.post(f"{R}/vassallaggi", json={"vassallo": {"tipo": "pg", "id": ERIC},
+                                              "signore": {"tipo": "pg", "id": KELVIN}}, headers=master), 201)
+    _ok(client.post(f"{R}/vassallaggi", json={"vassallo": {"tipo": "pg", "id": KELVIN},
+                                              "signore": {"tipo": "npc", "id": npc()}}, headers=master), 201)
+    d = _ok(client.get(f"{R}/pg/{KELVIN}", headers=p1))
+    assert d["pg"]["id"] == KELVIN and d["cittadinanza"]["id"] == id_regno("valeria")
+    assert [p["id"] for p in d["possedimenti"]] == [rocca["id"]]
+    assert d["possedimenti"][0]["posizione"]["x"] == 4 and d["possedimenti"][0]["posizione"]["piano"]["id"] == piano
+    # il dominio somma anche il vassallo; del vassallo solo chi è e quanti possedimenti tiene
+    assert stat(d["dominio"], "Abitanti") == 3500
+    assert d["dominio"]["vassalli"] == [{"vassallaggio_id": d["dominio"]["vassalli"][0]["vassallaggio_id"],
+                                         "titolare": {"tipo": "pg", "id": ERIC, "nome": "Eric"},
+                                         "possedimenti": 1, "vassalli": []}]
+    # di un PNG il nome, non l'id (come chi siede in un seggio, D308)
+    assert "id" not in d["signore"] and d["signore"]["tipo"] == "npc"
+    assert "id" not in d["possedimenti"][0]["amministratore"]
+    assert "storia" not in d["possedimenti"][0]
+
+
+def test_passo2_il_pg_di_un_altro_non_esiste_il_master_li_vede_tutti(client, master, p1):
+    for path in (f"{R}/pg/{ERIC}", f"{R}/pg/999999", f"{R}/pg/{2 ** 70}"):
+        assert client.get(path, headers=p1).status_code == 404
+    d = _ok(client.get(f"{R}/pg/{ERIC}", headers=master))
+    assert d["pg"]["id"] == ERIC and d["possedimenti"] == [] and d["signore"] is None
+
+
+def test_passo2_d310_le_missioni_del_regno_note_al_cittadino(client, master, p1, p2):
+    from test_missioni import crea, finale
+    from test_missioni import apri as apri_missione
+    q = id_regno("qadesh")
+    _ok(client.patch(f"/api/characters/{ERIC}", json={"cittadinanza_id": q}, headers=master))
+    m = crea(client, master, titolo="La carovana dell'imperatrice")
+    finale(client, master, missione_id=m["id"], titolo="Arrivata")
+    apri_missione(client, master, m["id"], tipo="regno", tid=q)
+    ms = _ok(client.get(f"{R}/pg/{ERIC}", headers=p2))["missioni"]
+    assert [(x["id"], x["in_corso"]) for x in ms] == [(m["id"], True)]
+    assert _ok(client.get(f"{R}/pg/{KELVIN}", headers=p1))["missioni"] == []  # Kelvin è di Valeria
+
+
 # ---------------------------------------------------------------- la revisione 0067
 
 def test_revisione_0067_avanti_e_indietro_con_i_regni_scritti(client, master, caplog):

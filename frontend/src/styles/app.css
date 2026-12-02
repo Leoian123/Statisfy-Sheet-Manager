@@ -102,6 +102,8 @@ table.t td { overflow-wrap: anywhere; }
 .sc-sub { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; }
 .sc-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px 16px; flex: 2 1 320px; min-width: 0; }
 .sc-meta .kv .v { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.sc-meta .sc-regno { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sc-meta .sc-regno:hover, .sc-meta .sc-regno:focus-visible { color: var(--gold); }
 .sc-res { display: flex; flex-direction: column; gap: 14px; }
 .sc-res-row { display: flex; gap: 8px; align-items: flex-end; }
 .sc-res-row .bar { flex: 1 1 auto; }

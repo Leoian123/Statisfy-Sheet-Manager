@@ -1,6 +1,6 @@
 import { Rettifica } from "../components/Rettifica";
 import { useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { Character, Derived, ResourceKey } from "../api/types";
 import { resourceMaxes, resourcesFor } from "../lib/resources";
 import { useAppData } from "../auth/AppData";
@@ -100,7 +100,8 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
           <Bar kind="exp" label="EXP %" cur={c.exp_pct} max={100} valueText={`${n(c.exp_pct)}%`} />
         </div>
         <div className="sc-meta">
-          <div className="kv" title={c.regno_di_partenza ? `Regno di partenza: ${c.regno_di_partenza.nome}` : undefined}><span className="label">Cittadinanza</span><span className="v">{c.cittadinanza?.nome || "—"}</span></div>
+          <div className="kv" title={c.regno_di_partenza ? `Regno di partenza: ${c.regno_di_partenza.nome}` : undefined}><span className="label">Cittadinanza</span>
+            <Link className="v sc-regno" to={`/regni?pg=${c.id}`} title="Regni: cittadinanza, possedimenti e dominio">{c.cittadinanza?.nome || "—"}</Link></div>
           <div className="kv">
             <span className="label">Gilda</span><span className="v">{c.gilda?.nome || "—"}</span>
             {c.gilda?.ruolo && <span className="xs muted">{c.gilda.ruolo}</span>}
