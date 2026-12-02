@@ -683,6 +683,7 @@ Hanno senso solo fra i due combattenti che li hanno creati: alla chiusura dello 
 ## D53 — Status nascosti
 
 Quando il Master applica uno status sceglie se il giocatore lo vede. Lo status agisce comunque.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ## D54 — Le risorse si mostrano per difetto
 
@@ -2492,6 +2493,7 @@ Domanda 2 del nucleo.
 
 Domanda 3 del nucleo.
 - Nella lista delle entità il giocatore può scegliere come bersagli anche i PNG. Ne vede solo il nome: le schede dei PNG restano del Master. Supera la scelta 3655 per i bersagli.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D232 — «Annulla» riporta l'istante prima dell'azione
@@ -2561,6 +2563,7 @@ Domanda 5. Conferma la scelta 3754: un esemplare di un incontro sospeso o chiuso
 Prova al tavolo degli esemplari: il giocatore vedeva la vita esatta delle creature.
 - Senza percezione, di un PNG o di una creatura il giocatore vede il nome e un livello plausibile: la fascia della scala in cui cade il suo livello (1–24, 25–59, 60–119, 120–199, 200–299, 300–399, 400–499, 500+). Livello vero, vita e ruolo restano del Master.
 - Più avanti certe abilità daranno una **percezione graduale** dell'avversario, fino a leggerne la scheda (da progettare, DA_RIVEDERE «Percezione dell'avversario»).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D244 — Che cos'è una missione
@@ -2578,6 +2581,7 @@ Disegno delle missioni con l'autore (01/12), passato al vaglio con domande TRIZ 
 
 - L'avanzamento di una missione sono i suoi **obiettivi**, che si aggiungono in corso d'opera man mano che la trama avanza; un obiettivo segreto è un risvolto inatteso, nascosto finché il Master non lo rivela.
 - Il **tempo** è un avanzamento a parte: un limite in tempo di gioco, che scorre con il tempo che passa.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D246 — Il Master ha lo strumento, il committente giudica
@@ -2591,6 +2595,7 @@ Disegno delle missioni con l'autore (01/12), passato al vaglio con domande TRIZ 
 - Una missione può avere più **finali**, alternativi: ognuno ha le sue condizioni di conclusione (spuntate, la chiudono), il suo committente (di solito chi l'ha data), le sue ricompense probabili, ed è visibile o nascosto come gli obiettivi.
 - Anche il **fallimento è un finale**, con il suo committente e le sue ricompense probabili, anche negative (reputazione persa, uno status).
 - Un finale può aprire una **missione successiva** (missioni a catena).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D248 — Il tempo è di un finale
@@ -2701,6 +2706,7 @@ Domande del passo 1 delle missioni (01/12).
 
 - Un giocatore può condividere una missione che ha con il PG di un altro giocatore: l'altro riceve l'offerta, la accetta e ha la sua partecipazione (suoi obiettivi, suo finale), entro i limiti della missione.
 - Si condivide solo ciò che chi condivide conosce: obiettivi e finali segreti non ancora rivelati a lui restano nascosti anche all'altro.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D268 — Il tempo per qualcuno senza muovere il mondo
@@ -2741,6 +2747,7 @@ Domande del passo 1b delle missioni (01/12).
 - Chi condivide sceglie se condividere il suo progresso: chi riceve parte dagli obiettivi già spuntati, oppure da capo. Due titolari arrivati alla stessa missione per strade diverse hanno ciascuno il suo progresso.
 - Un obiettivo segreto non ancora rivelato è solo una questione di accesso: si condivide come gli altri, e resta nascosto a chi non lo conosce.
 - Si condivide con il PG di un altro giocatore o con un gruppo. **Contratto**: con un PNG immortale (D271), e con un regno da chi ne ha la facoltà (un giocatore conte, duca, re o funzionario estende il mandato all'ambito su cui ha potere).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D275 — La rarità di una missione è necessaria
@@ -2923,6 +2930,7 @@ Stress test dei regni (02/12), in stile Crusader Kings ma molto meno dettagliato
 ## D308 — Che cosa sa un giocatore di un altro regno
 
 - Lo mostrano gradualmente le sue abilità (politica, diplomazia, analisi economica), come la percezione dell'avversario (D243): un solo pezzo di «percezione graduale» per avversari e regni (da progettare). Il Master può sempre rivelare un'informazione a un giocatore se ritiene che possa saperla.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ---
 ## D309 — Le torri di Valheim
@@ -3023,6 +3031,7 @@ Domande dopo D319–D323 (02/12).
 - Il giocatore legge le statistiche del dominio del proprio PG. Leggere i domini degli altri (regni, PG, PNG) verrà più avanti da abilità di lettura, dentro la percezione graduale (D243, D308): contratto.
 
 Disegno di reputazione e gilde con l'autore (02/12), con una mossa TRIZ (unire). L'autore: «Che cosa sono gli Stati se non delle grandi bande di ladri? Perché anche le bande dei briganti che cosa sono se non dei piccoli Stati?» (Agostino).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ## D329 — Una sola entità per regni, associazioni, casati e party
 
@@ -3057,6 +3066,7 @@ Disegno di reputazione e gilde con l'autore (02/12), con una mossa TRIZ (unire).
 - Della propria reputazione il giocatore vede la fascia e il valore esatto.
 
 Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md)):
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
 
 ## D337 — Un'organizzazione può stare dentro un'altra
 
@@ -3135,6 +3145,22 @@ L'autore (02/12): «immaginalo proprio come un sistema di pet monster in stile P
 
 - Ogni pet ha il suo **legame** con il padrone: una risorsa. La vede solo il Master, salvo abilità specialistiche che ne permettono la visione (percezione graduale, D243, D308).
 - Un legame alto può rendere un pet **permanente anche oltre il limite** di controllo.
+
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+## D354 — Un pezzo solo: chi ha visione su cosa, e perché
+
+L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un unico pezzo che sono chi ha visione su cosa e perché, servirà anche per i PNG e per i legami.»
+
+- La segretezza è **un pezzo solo**, la **visione**: *chi* (un PG, un PNG, una creatura) ha visione su *cosa* (un dato indicato per id: un'entità, una sua risorsa, statistica, status, un obiettivo o un finale, un segreto di un legame, il dominio di un regno…), *con quale grado* (dalla scala minima, per esempio la fascia di livello, fino al valore esatto o alla scheda intera) e *perché* (la fonte).
+- **Le fonti**, tutte uguali per il programma:
+  - il **Master rivela** (una riga, che resta finché non la toglie);
+  - un'**abilità o uno status percepisce**: un effetto passivo che dà visione su un dato per id, con un tipo di bersaglio e un grado (Empatia animale: il legame dei propri pet; Analisi: gli HP esatti di un avversario; Diplomazia: il dominio di un altro regno);
+  - **esserne parte**: il proprio PG, la propria partecipazione, la propria organizzazione;
+  - **saperlo da un altro**: una condivisione, un report, un PNG che racconta.
+- Senza visione un dato è segreto, o si mostra alla scala minima. Il programma non decide i casi: guarda solo le visioni (D112, D119).
+- **Sono casi di questo pezzo**, e da qui si progettano insieme: status nascosti (D53), le schede dei PNG fra i bersagli (D231), la percezione dell'avversario (D243), obiettivi e finali segreti e chi conosce una missione (D245, D247, D274), condividere solo ciò che si conosce (D267, D274), che cosa sa un giocatore di un altro regno (D308), i domini degli altri (D328), la storia della reputazione (D336), il legame dei pet (D353), i segreti della mappa dei legami (`segreto_legame.rivelato_a`, `visibile_a`: colonne JSON da convertire), ciò che sa un PNG.
+- **Contratto**: si progetta in un passo suo, dopo le maledizioni e prima del passo 2 dei famigli (il legame ne ha bisogno).
 
 ---
 
@@ -4777,7 +4803,7 @@ Contratti (nessun codice in questo passo):
 
 4070. **Rivendicazioni** (D305): saranno righe sue (chi rivendica quale possedimento, da quando), accanto al titolare e mai al suo posto; il casus belli è un dato della rivendicazione. Tilea ha nella descrizione che Valeria la rivendica.
 4071. **Il regno come titolare di una missione e come destinatario di un'offerta** (D274). Il titolare: `missione_partecipazione` ha il vincolo `titolare` (PG o gruppo) e 37 punti di `missioni.py` leggono `gruppo_id`; il regno avrà la sua colonna nello stesso vincolo e la sua riga in `immortale`, `_titolare_api`, chi incassa e chi conosce. Il destinatario: `missioni.DESTINATARI` avrà `a_regno_id`, e chi decide sarà chi ha l'autorità (`regni.autorita`). Non piccolo: rimandato con le domande (chi incassa per un regno?) in DA_RIVEDERE. Un regno si può già **allegare** a una missione (è una voce del catalogo). *Fatto con D310: scelte 4090 e 4091.*
-4072. **La percezione graduale** (D308, D243): un pezzo solo, da progettare, per avversari e regni; il punto è `regni.pubblico` (oggi la scala minima). Il Master che rivela un'informazione a un giocatore entrerà come una riga di «chi sa che cosa».
+4072. **La percezione graduale** (D308, D243): un pezzo solo, da progettare, per avversari e regni; il punto è `regni.pubblico` (oggi la scala minima). Il Master che rivela un'informazione a un giocatore entrerà come una riga di «chi sa che cosa». Ora è il pezzo unico della visione (D354).
 4073. **Casato e legami fra PNG** (D303): il casato sarà un'entità con i suoi membri; la successione ereditaria lo leggerà per i candidati (oggi la legge «Successione ereditaria» non propone candidati: sceglie il Master). I legami fra PNG senza un PG restano un contratto della mappa dei legami.
 4074. **La mappa emergente e la simulazione** (D289, D299): i dati ci sono (piano, x, y, portata, storia delle posizioni; mercato e cambi); i confini, i prezzi e la simulazione geopolitica no.
 4075. **Il calendario** (D261) resta un contratto: mandati e ricorrenze sono secondi di gioco; `tempo.calendario` li accompagna nelle risposte.

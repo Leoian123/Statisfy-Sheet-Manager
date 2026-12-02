@@ -1764,6 +1764,8 @@ Da sapere, senza domanda:
 
 ## Percezione dell'avversario (da progettare, D243)
 
+**Ora un pezzo solo con tutti i contratti di segretezza: la visione (D354).**
+
 L'autore (01/12): più avanti certe abilità danno una percezione graduale delle informazioni dell'avversario, fino a leggerne la scheda. Senza percezione il giocatore vede il nome e la fascia di livello (D243). Come pezzo concesso da una fonte (D112), non come caso del programma. Una scala proposta, da decidere:
 1. nome e fascia di livello (senza abilità);
 2. stato: barra della vita senza numeri, o «ferito / grave / quasi a terra», e gli status visibili;
