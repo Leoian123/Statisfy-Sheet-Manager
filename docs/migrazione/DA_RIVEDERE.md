@@ -1748,7 +1748,7 @@ Da dove veniva il costo: le fonti vincolanti di un portatore (`concessioni.vinco
 
 ## Ottimizzazione, giro 3
 
-Solo rifattorizzazioni, prestazioni e igiene dei test, nessun cambiamento al tavolo (scelte tecniche 4100–4111 in DECISIONI). Serie normale: 1486 prima, 1485 dopo (+1 in `test_memo.py`, −2 passati fra le storiche); storiche 135 → 137; tutta la serie 1621 → 1622.
+Solo rifattorizzazioni, prestazioni e igiene dei test, nessun cambiamento al tavolo (scelte tecniche 4100–4111 in DECISIONI). Serie normale: 1486 prima, 1485 dopo (+1 in `test_memo.py`, −2 passati fra le storiche); storiche 135 → 137; tutta la serie (`-m ""`) 1621 → 1622, tutti verdi (11 min con `-n 2`).
 
 **Misure** (letture dei regni del Master; DB del seed più una catena di quattro vassallaggi con tre città ciascuno, un contratto per vassallaggio, una ricorrenza, una relazione, tre seggi occupati, l'orologio avanti di 8 anni; client di test, mediana di 7 chiamate; **le risposte sono identiche prima e dopo**, confrontate in JSON — la storia a meno di `creato_at`, che è l'ora vera della scrittura):
 
@@ -1766,7 +1766,7 @@ Solo rifattorizzazioni, prestazioni e igiene dei test, nessun cambiamento al tav
 
 Da dove veniva il costo: la sessione dimentica le entità che nessuno tiene, quindi la stessa voce (un nome), lo stesso tipo di possedimento, lo stesso PG o PNG (tre istruzioni: con statistiche e risorse) si rileggevano a ogni riga; il dominio di un vassallo si ricalcolava per ogni contratto e per ogni livello sopra di lui; numeri e posizione si leggevano possedimento per possedimento. `pezzi` fa un'istruzione in più (i nomi di tutte le voci, letti una volta).
 
-**Serie dei test** (`-n 2`, questa macchina, mentre nient'altro girava): serie normale prima 350 s (1486 test), dopo la parte A 346 s (1487), dopo le storiche alla 0064 342 s (1485). Le prove delle letture dei regni sono rapide (la catena era il costo, non il test): il guadagno della serie viene dalle due prove di revisione passate fra le storiche (~6 s di CPU, ~3 s con due processi). I tempi della serie qui oscillano di qualche secondo da una corsa all altra.
+**Serie dei test** (`-n 2`, questa macchina, mentre nient'altro girava): serie normale prima 350 s (1486 test), dopo la parte A 346 s (1487), dopo le storiche alla 0064 342 s (1485). Le prove delle letture dei regni sono rapide (la catena era il costo, non il test): il guadagno della serie viene dalle due prove di revisione passate fra le storiche (~6 s di CPU, ~3 s con due processi). I tempi della serie qui oscillano di qualche secondo da una corsa all'altra.
 
 Non fatto, da decidere:
 1. **`GET /api/regni` legge ancora sette righe per regno** (capitale, altri nomi, popoli, mercato, cambi, relazioni, seggi: 84 delle 128 istruzioni con 12 regni). Leggerle una volta per tutti i regni è fattibile senza cambiare la risposta, ma allunga `regno_api` di un parametro per ogni tabella; con una dozzina di regni non vale ancora la pena. Lo faccio quando i regni diventano molti (le schermate del passo 2)?
