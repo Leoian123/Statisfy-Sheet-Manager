@@ -98,6 +98,30 @@ def _prepara_da_vuoto_una_volta() -> None:
     runner.prepara = prepara
 
 
+def _confronto_con_i_modelli_per_schema() -> None:
+    """`verifica` confronta lo schema del DB con i modelli (`compare_metadata`: legge tutte le tabelle, ~1 s). Lo
+    chiama ogni `prepara` che migra e quasi ogni prova di migrazione, e i test ripassano dagli stessi schemi (in testa,
+    o tornati in testa dopo un'andata e ritorno). L'esito dipende solo dallo schema (il testo di `sqlite_master`: le
+    tabelle, gli indici, i vincoli) e dai modelli, che nei test non cambiano: qui si calcola una volta per schema e per
+    processo. Gli altri controlli di `verifica` (integrità, foreign key, revisione) restano quelli di sempre."""
+    import hashlib
+    from migrations import runner
+    originale = runner.compare_metadata
+    esiti: dict[bytes, list] = {}
+
+    def compare_metadata(ctx, metadata):
+        conn = ctx.connection
+        if conn is None or conn.dialect.name != "sqlite":
+            return originale(ctx, metadata)
+        righe = conn.exec_driver_sql("SELECT type, name, tbl_name, sql FROM sqlite_master UNION ALL "
+                                     "SELECT type, name, tbl_name, sql FROM sqlite_temp_master").fetchall()
+        firma = hashlib.blake2b(repr((id(metadata), sorted(map(tuple, righe), key=repr))).encode()).digest()
+        if firma not in esiti:
+            esiti[firma] = originale(ctx, metadata)
+        return list(esiti[firma])
+    runner.compare_metadata = compare_metadata
+
+
 @event.listens_for(Engine, "connect")
 def _senza_fsync(dbapi_conn, _record) -> None:
     """Nei test i DB sono temporanei: SQLite non aspetta il disco a ogni commit (su Windows ~5-10 ms l'uno).
@@ -110,6 +134,7 @@ def _senza_fsync(dbapi_conn, _record) -> None:
 
 _script_directory_una_volta()
 _prepara_da_vuoto_una_volta()
+_confronto_con_i_modelli_per_schema()
 
 
 @pytest.fixture(scope="session")
@@ -399,11 +424,33 @@ def senza_passo9_status(tab: dict) -> dict:
             "nomi": {k: v for k, v in tab["nomi"].items() if v not in via and v not in STATUS_PASSO9}}
 
 
+_SENZA_ESEMPI = _tmp / "modello-senza-esempi.db"  # il modello del seed dopo `senza_titoli_di_esempio`
+
+
 def senza_titoli_di_esempio() -> None:
     """Toglie ai PG di esempio i titoli del catalogo che il seed dà loro (app/seed.py `_titoli_di_esempio`) e ne
     porta i bonus nella colonna «Altro», così i numeri restano quelli di prima. Serve ai test che tornano a una
     revisione di prima del passo 9 e poi risalgono: `pg_titolo` lì non esiste e i titoli dati si perderebbero (D59:
-    nessuna conversione), quindi la fotografia «prima» si prende già senza di loro."""
+    nessuna conversione), quindi la fotografia «prima» si prende già senza di loro.
+    Costa ~0,2 s e lo chiedono circa 400 test (la fixture `senza_esempi`): se il DB del test è ancora la copia intatta
+    del modello del seed (niente scritto dopo la copia), il risultato è sempre lo stesso, quindi si calcola davvero la
+    prima volta in ogni processo e le volte dopo si copia (non scrive orari né valori che dipendono dal momento:
+    verificato confrontando il dump). Altrimenti (un login, dati del test) si esegue com'è."""
+    modello = _copie_intatte.get(_DB)
+    if modello is None or modello[0] != _MODELLO or _impronta(_DB) != modello[1]:
+        _senza_titoli_di_esempio_vero()
+        return
+    engine.dispose()
+    if _SENZA_ESEMPI.exists():
+        _copia_modello(_SENZA_ESEMPI, _DB)
+        return
+    _senza_titoli_di_esempio_vero()
+    engine.dispose()
+    _copia_db(_DB, _SENZA_ESEMPI)
+    _copie_intatte[_DB] = (_SENZA_ESEMPI, _impronta(_DB))
+
+
+def _senza_titoli_di_esempio_vero() -> None:
     from sqlalchemy import delete, select
     from app import concessioni, modificatori, pg_abilita, statistiche, statistiche_fonte, titoli
     from app.db import SessionLocal
