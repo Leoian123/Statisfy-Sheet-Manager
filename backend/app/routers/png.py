@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from ..accesso import per_id
 from ..auth import require_master
 from ..db import get_db
-from ..models import Campaign, Npc
+from ..models import Npc
 from ..png import archivio
 from ..png import controlla as K
 from ..png import dati as D
@@ -98,10 +98,7 @@ def _errore(x: Exception) -> HTTPException:
 
 
 def _partita(db: Session, partita: str | None) -> str:
-    if partita:
-        return partita
-    c = db.scalar(select(Campaign).order_by(Campaign.id))
-    return str(c.id) if c else "1"
+    return partita or archivio.partita(db)
 
 
 def _cat(db: Session) -> D.Catalogo:

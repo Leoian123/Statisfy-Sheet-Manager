@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import regni as RG
+from .. import rotte
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..errors import validate
@@ -38,18 +39,9 @@ pubblico = APIRouter(prefix="/api/regni", tags=["regni"])
 router = APIRouter(prefix="/api/regni", tags=["regni"], dependencies=[Depends(require_master)])
 
 
-def _errore(e: Exception) -> HTTPException:
-    testo = str(e)
-    if isinstance(e, RG.Conflitto):
-        return HTTPException(409, testo)
-    return HTTPException(404 if testo.endswith(("non trovato.", "non trovata.")) else 422, testo)
-
-
 def _fai(fn, *args, **kw):
-    try:
-        return fn(*args, **kw)
-    except RG.RegnoNonValido as e:
-        raise _errore(e) from None
+    """Il rifiuto dei regni come risposta (app/rotte.errore): 409 un `Conflitto`, 404 «… non trovato.», 422 il resto."""
+    return rotte.fai(RG.RegnoNonValido, fn, *args, conflitti=RG.Conflitto, **kw)
 
 
 class Chi(BaseModel):

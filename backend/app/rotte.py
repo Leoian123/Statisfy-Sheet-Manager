@@ -14,19 +14,24 @@ from .serialize import character_out, npc_out
 T = TypeVar("T")
 
 
-def errore(ex: Exception) -> HTTPException:
-    """Il rifiuto di un servizio come risposta: 404 se dice che qualcosa non c'è («… non trovata.», «… non
-    trovato.»), altrimenti 422, con le sue parole."""
+Errori = type[Exception] | tuple[type[Exception], ...]
+
+
+def errore(ex: Exception, conflitti: Errori = ()) -> HTTPException:
+    """Il rifiuto di un servizio come risposta: 409 se è uno dei `conflitti` (si può fare, ma non adesso), 404 se
+    dice che qualcosa non c'è («… non trovata.», «… non trovato.»), altrimenti 422, con le sue parole."""
     testo = str(ex)
+    if isinstance(ex, conflitti):
+        return HTTPException(409, testo)
     return HTTPException(404 if testo.endswith(("non trovata.", "non trovato.")) else 422, testo)
 
 
-def fai(errori: type[Exception] | tuple[type[Exception], ...], fn: Callable[..., T], *args: Any, **kw: Any) -> T:
+def fai(errori: Errori, fn: Callable[..., T], *args: Any, conflitti: Errori = (), **kw: Any) -> T:
     """Chiama un'operazione di un servizio; un suo rifiuto (`errori`) diventa la risposta di `errore`."""
     try:
         return fn(*args, **kw)
     except errori as ex:
-        raise errore(ex) from None
+        raise errore(ex, conflitti) from None
 
 
 def scheda(db: Session, c: Character, note: list[str], **extra: Any) -> dict:

@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from . import memo
 from .models import _STATI_VOCE, _TIPI_ABILITA, _TIPI_VOCE, Voce, VoceAlias, VoceFlag
 
 # Vocabolari chiusi del motore (SCHEMA.md §11): definiti accanto ai vincoli del DB, in models.py.
@@ -238,6 +239,24 @@ def flag_di(db: Session, voce_ids) -> dict[int, list[str]]:
                                     .order_by(VoceFlag.voce_id, VoceFlag.flag)):
             out.setdefault(vid, []).append(flag)
     return out
+
+
+def nomi(db: Session) -> dict[int, str]:
+    """Il nome di ogni voce del catalogo, {id: nome}, in una sola lettura per sessione finché nessuno scrive
+    (app/memo.py; scelta 4103). Nessuno modifica il dizionario: si legge con `nome`."""
+    return memo.di_sessione(db, "catalogo.nomi", lambda: dict(db.execute(select(Voce.id, Voce.nome)).all()),
+                            copia=False)
+
+
+def nome(db: Session, vid) -> str | None:
+    """Il nome della voce `vid`, None se non c'è. Con modifiche in sospeso lo legge dalla sessione (come
+    `db.get`): un nome cambiato e non ancora scritto è già quello nuovo."""
+    if vid is None:
+        return None
+    if memo.in_sospeso(db):
+        v = db.get(Voce, vid)
+        return v.nome if v is not None else None
+    return nomi(db).get(vid)
 
 
 def rinomina(db: Session, voce: Voce, nome: str) -> Voce:

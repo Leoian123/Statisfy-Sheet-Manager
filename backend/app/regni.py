@@ -31,8 +31,9 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, gruppi, inneschi, tempo, titoli
+from . import catalogo, gruppi, inneschi, memo, tempo, titoli
 from .accesso import per_id
+from .png import archivio
 from .models import (CategoriaOggetto, Character, Dio, Gruppo, InnescoRegno, Missione, MisuraModificatore, Npc,
                      Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
                      RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore, Titolo,
@@ -116,12 +117,13 @@ def _breve(v: Voce | None) -> dict | None:
 
 
 def _voce_breve(db: Session, vid) -> dict | None:
-    return _breve(db.get(Voce, vid)) if vid is not None else None
+    n = catalogo.nome(db, vid)
+    return {"id": vid, "nome": n} if n is not None else None
 
 
 def nome_regno(db: Session, rid) -> str:
-    v = db.get(Voce, rid) if rid is not None else None
-    return v.nome if v is not None else ""
+    """Il nome di una voce del catalogo per id (un regno, una misura, una razza, una moneta…); "" se non c'è."""
+    return catalogo.nome(db, rid) or ""
 
 
 def regno_breve(db: Session, rid) -> dict | None:
@@ -170,12 +172,19 @@ def _id_di(tipo: str, x: Any) -> int:
     return x.voce_id if tipo == "regno" else x.id
 
 
+def _entita(db: Session, tipo: str, eid: int) -> Any:
+    """Il PG, il PNG, il regno o il seggio con quell'id (None se non c'è), letto una volta per sessione finché nessuno
+    scrive (app/memo.py, scelta 4104): la sessione tiene le entità solo finché qualcuno le usa, e un elenco le
+    rileggeva (un PG con le sue statistiche e risorse) a ogni riga che le nomina."""
+    modello = {**TITOLARI, **AMMINISTRATORI}[tipo]
+    return memo.di_sessione(db, ("regni.entita", tipo, eid), lambda: db.get(modello, eid), copia=False)
+
+
 def _da_colonne(db: Session, righe: dict) -> tuple[str, Any] | tuple[None, None]:
     """La prima colonna piena di {tipo: id} → (tipo, entità)."""
-    modelli = {**TITOLARI, **AMMINISTRATORI}
     for tipo, eid in righe.items():
         if eid is not None:
-            return tipo, db.get(modelli[tipo], eid)
+            return tipo, _entita(db, tipo, eid)
     return None, None
 
 
@@ -194,15 +203,14 @@ def terra_di_nessuno(db: Session, p: Possedimento) -> bool:
     return p.regno_id is not None and archiviato(db.get(Regno, p.regno_id))
 
 
-def _png_vivo(db: Session, n: Npc) -> bool:
-    """Un PNG è morto se la sua scheda lo dice per la partita della campagna (lo stesso dato di D249)."""
-    from .models import Campaign
-    camp = db.scalar(select(Campaign).order_by(Campaign.id))
-    st = ((n.scheda or {}).get("stato") or {}).get(str(camp.id) if camp else "1") if isinstance(n.scheda, dict) else None
-    return not (isinstance(st, dict) and st.get("vivo", True) is False)
-
-
 # ---------------------------------------------------------------- i pezzi del catalogo
+
+def _tipi(db: Session) -> dict[int, TipoPossedimento]:
+    """I tipi di possedimento per id, in ordine di id, letti una volta per sessione finché nessuno scrive (scelta
+    4104). Nessuno li modifica da qui: chi li cambia li legge con `_tipo_possedimento`."""
+    return memo.di_sessione(db, "regni.tipi", lambda: {t.voce_id: t for t in db.scalars(
+        select(TipoPossedimento).order_by(TipoPossedimento.voce_id))}, copia=False)
+
 
 def _tipo_possedimento(db: Session, vid) -> TipoPossedimento:
     t = per_id(db, TipoPossedimento, vid)
@@ -503,8 +511,8 @@ def dettaglio(db: Session, rid) -> dict:
     """Il regno con i suoi possedimenti, il suo dominio (D292), i suoi inneschi e la sua storia."""
     r = regno(db, rid)
     return {**regno_api(db, r),
-            "possedimenti": [possedimento_api(db, p) for p in db.scalars(
-                select(Possedimento).where(Possedimento.regno_id == r.voce_id).order_by(Possedimento.nome))],
+            "possedimenti": _possedimenti_api(db, list(db.scalars(
+                select(Possedimento).where(Possedimento.regno_id == r.voce_id).order_by(Possedimento.nome)))),
             "dominio": dominio(db, "regno", r.voce_id),
             "vassallaggi": vassallaggi_di(db, "regno", r.voce_id),
             "inneschi": [innesco_api(db, i) for i in db.scalars(
@@ -569,6 +577,14 @@ def inizia_relazione(db: Session, rid, altro_id, tipo_id, *, pubblica: bool = Tr
     return x
 
 
+def _chiudi(db: Session, x: RegnoRelazione | Vassallaggio, gia: str) -> None:
+    """Una riga che è presente e storia insieme (una relazione, un vassallaggio: `all_ora` vuota = in corso, scelta
+    4016) finisce adesso sull'orologio, mai prima del suo inizio. Già finita è un 409 con le parole `gia`."""
+    if x.all_ora is not None:
+        raise Conflitto(gia)
+    x.all_ora = max(_adesso(db), x.dall_ora)
+
+
 def _relazione(db: Session, xid) -> RegnoRelazione:
     x = per_id(db, RegnoRelazione, xid)
     if x is None:
@@ -579,9 +595,8 @@ def _relazione(db: Session, xid) -> RegnoRelazione:
 def finisci_relazione(db: Session, xid) -> RegnoRelazione:
     """La relazione finisce adesso: resta come storia (D296), e la fine è un avviso finché il Master non la vede."""
     x = _relazione(db, xid)
-    if x.all_ora is not None:
-        raise Conflitto("La relazione è già finita.")
-    x.all_ora, x.vista = max(_adesso(db), x.dall_ora), False
+    _chiudi(db, x, "La relazione è già finita.")
+    x.vista = False
     db.flush()
     return x
 
@@ -635,8 +650,24 @@ def misure_di(db: Session, pids: list[int]) -> dict[int, dict[int, float]]:
     return out
 
 
-def possedimento_api(db: Session, p: Possedimento, *, storia_: bool = False) -> dict:
-    t = db.get(TipoPossedimento, p.tipo_id)
+def _posizioni_di(db: Session, pids: list[int]) -> dict[int, PossedimentoPosizione]:
+    """`posizione_di` per più possedimenti in una lettura: {id: la posizione di adesso}."""
+    out: dict[int, PossedimentoPosizione] = {}
+    if pids:
+        for x in db.scalars(select(PossedimentoPosizione).where(PossedimentoPosizione.possedimento_id.in_(pids),
+                                                                PossedimentoPosizione.a_ora.is_(None))
+                            .order_by(PossedimentoPosizione.da_ora.desc(), PossedimentoPosizione.id.desc())):
+            out.setdefault(x.possedimento_id, x)
+    return out
+
+
+def possedimento_api(db: Session, p: Possedimento, *, storia_: bool = False, misure: dict | None = None,
+                     posizioni: dict | None = None) -> dict:
+    """Il possedimento per il Master. `misure` e `posizioni` (di `misure_di` e `_posizioni_di`) li passa chi ne
+    serializza tanti, letti una volta per tutti."""
+    t = _tipi(db).get(p.tipo_id) or db.get(TipoPossedimento, p.tipo_id)
+    misure = misure if misure is not None else misure_di(db, [p.id])
+    pos = posizioni.get(p.id) if posizioni is not None else posizione_di(db, p)
     ttipo, tit = titolare_di(db, p)
     atipo, amm = amministratore_di(db, p)
     cont = db.get(Possedimento, p.contenitore_id) if p.contenitore_id else None
@@ -646,8 +677,8 @@ def possedimento_api(db: Session, p: Possedimento, *, storia_: bool = False) -> 
          "amministratore": entita_api(db, atipo, amm), "capitale": bool(p.capitale),
          "portata": p.portata if p.portata is not None else t.portata, "portata_propria": p.portata,
          "misure": [{"misura_id": mid, "nome": nome_regno(db, mid), "valore": v}
-                    for mid, v in sorted(misure_di(db, [p.id]).get(p.id, {}).items())],
-         "posizione": _posizione_api(db, posizione_di(db, p))}
+                    for mid, v in sorted(misure.get(p.id, {}).items())],
+         "posizione": _posizione_api(db, pos)}
     if storia_:
         d["posizioni"] = [_posizione_api(db, x) for x in db.scalars(
             select(PossedimentoPosizione).where(PossedimentoPosizione.possedimento_id == p.id)
@@ -665,7 +696,13 @@ def possedimenti(db: Session, *, titolare: dict | None = None, contenitore_id: i
         q = q.where(getattr(Possedimento, f"{tipo}_id") == _id_di(tipo, x))
     if contenitore_id is not None:
         q = q.where(Possedimento.contenitore_id == contenitore_id)
-    return [possedimento_api(db, p) for p in db.scalars(q)]
+    return _possedimenti_api(db, list(db.scalars(q)))
+
+
+def _possedimenti_api(db: Session, righe: list[Possedimento]) -> list[dict]:
+    pids = [p.id for p in righe]
+    misure, posizioni = misure_di(db, pids), _posizioni_di(db, pids)
+    return [possedimento_api(db, p, misure=misure, posizioni=posizioni) for p in righe]
 
 
 def _imposta(p: Any, prefisso: str, tipi: dict, scelta: tuple[str, Any] | None) -> None:
@@ -866,9 +903,7 @@ def crea_vassallaggio(db: Session, vassallo: dict, signore: dict, *, nota: str =
 def rompi_vassallaggio(db: Session, vid) -> Vassallaggio:
     """Il vassallaggio si rompe adesso (D293: un confine cambia); resta come storia. I suoi inneschi si fermano."""
     v = _vassallaggio(db, vid)
-    if v.all_ora is not None:
-        raise Conflitto("Il vassallaggio è già rotto.")
-    v.all_ora = max(_adesso(db), v.dall_ora)
+    _chiudi(db, v, "Il vassallaggio è già rotto.")
     for i in db.scalars(select(InnescoRegno).where(InnescoRegno.vassallaggio_id == v.id)):
         i.attivo = False
     db.flush()
@@ -914,12 +949,31 @@ def dominio(db: Session, tipo: str, eid: int, *, _visti: set | None = None) -> d
     le **statistiche** sono la somma dei numeri di tutti quei possedimenti, poi i modificatori dei pezzi del titolare
     (somma, poi aumento in percentuale); le **province** (D294) sono quelle con un nome (i suoi possedimenti di un tipo
     che emerge da un altro) e quelle emerse (ogni `emerge_soglia` possedimenti suoi del tipo `emerge_da`). La stessa
-    funzione per un barone e per un impero."""
-    modello = TITOLARI.get(tipo)
-    x = db.get(modello, eid) if modello is not None else None
+    funzione per un barone e per un impero.
+
+    Ogni dominio si calcola una volta per sessione finché nessuno scrive (scelta 4105): gli avvisi e il dettaglio di
+    un regno chiedevano lo stesso dominio di un vassallo più volte, risalendo ogni volta la catena. Il ricordo vale
+    per chi chiede con dei titolari già visti (`_visti`, la difesa dai cicli) solo se nessuno di quelli sta nel suo
+    sottoalbero: altrimenti si ricalcola come sempre."""
+    visti = _visti if _visti is not None else set()
+    d, nodi = memo.di_sessione(db, ("regni.dominio", tipo, eid), lambda: _dominio_nodi(db, tipo, eid))
+    if not nodi.isdisjoint(visti):
+        return _dominio(db, tipo, eid, visti)
+    visti |= nodi
+    return d
+
+
+def _dominio_nodi(db: Session, tipo: str, eid: int) -> tuple[dict, frozenset]:
+    """Il dominio calcolato da capo e i titolari che ha visitato (lui compreso)."""
+    visti: set = set()
+    d = _dominio(db, tipo, eid, visti)
+    return d, frozenset(visti)
+
+
+def _dominio(db: Session, tipo: str, eid: int, visti: set) -> dict:
+    x = _entita(db, tipo, eid) if tipo in TITOLARI else None
     if x is None:
         raise RegnoNonValido("Titolare non trovato.")
-    visti = _visti if _visti is not None else set()
     visti.add((tipo, eid))
     propri = list(db.scalars(select(Possedimento).where(getattr(Possedimento, f"{tipo}_id") == eid)
                              .order_by(Possedimento.nome, Possedimento.id)))
@@ -962,7 +1016,7 @@ def dominio_api(db: Session, tipo: str, eid: int) -> dict:
 
 def _province(db: Session, propri: list[Possedimento]) -> dict:
     """D294: le province con un nome (i possedimenti di un tipo che emerge da un altro) e quelle emerse."""
-    emergenti = list(db.scalars(select(TipoPossedimento).where(TipoPossedimento.emerge_da_id.is_not(None))))
+    emergenti = [t for t in _tipi(db).values() if t.emerge_da_id is not None]
     con_nome = [{"id": p.id, "nome": p.nome, "tipo": nome_regno(db, p.tipo_id)} for p in propri
                 if any(t.voce_id == p.tipo_id for t in emergenti)]
     emerse = []
@@ -997,7 +1051,20 @@ def scadenza(s: Seggio) -> int | None:
 
 
 def _elettori_righe(db: Session, s: Seggio) -> list[SeggioElettore]:
-    return list(db.scalars(select(SeggioElettore).where(SeggioElettore.seggio_id == s.id).order_by(SeggioElettore.id)))
+    """Chi sceglie per il seggio, in ordine di id. Le righe di tutti i seggi si leggono una volta per sessione finché
+    nessuno scrive (scelta 4104): un elenco di regni chiedeva quelle di ogni seggio."""
+    def calcola() -> dict[int, list[SeggioElettore]]:
+        out: dict[int, list[SeggioElettore]] = {}
+        for e in db.scalars(select(SeggioElettore).order_by(SeggioElettore.id)):
+            out.setdefault(e.seggio_id, []).append(e)
+        return out
+    return list(memo.di_sessione(db, "regni.elettori", calcola, copia=False).get(s.id, []))
+
+
+def _flag_legge(db: Session, legge: Voce) -> list[str]:
+    """I flag di successione di una legge (D300), letti una volta per sessione finché nessuno scrive."""
+    return memo.di_sessione(db, ("regni.flag_legge", legge.id),
+                            lambda: [f for f in catalogo.flag_di(db, [legge.id]).get(legge.id, []) if f in FLAG_LEGGE])
 
 
 def seggio_api(db: Session, s: Seggio) -> dict:
@@ -1007,7 +1074,7 @@ def seggio_api(db: Session, s: Seggio) -> dict:
     return {"id": s.id, "regno_id": s.regno_id, "nome": s.nome, "descrizione": s.descrizione, "ordine": s.ordine,
             "titolo": _voce_breve(db, s.titolo_id),
             "legge": {"id": legge.id, "nome": legge.nome, "descrizione": legge.descrizione or "",
-                      "flag": [f for f in catalogo.flag_di(db, [legge.id]).get(legge.id, []) if f in FLAG_LEGGE]}
+                      "flag": _flag_legge(db, legge)}
             if legge else None,
             "mandato_s": s.mandato_s, "occupante": entita_api(db, *occupante_di(db, s)),
             "insediato_ora": s.insediato_ora, "scade_ora": fine, "secondi_rimasti": inneschi.rimasti(fine, adesso),
@@ -1397,7 +1464,7 @@ def avvisi(db: Session) -> list[dict]:
         tipo = None
         if x is None and s.insediato_ora is not None:
             tipo, testo = "seggio_vacante", f"{regno_nome}: il seggio «{s.nome}» è rimasto vuoto."
-        elif t == "npc" and not _png_vivo(db, x):
+        elif t == "npc" and not archivio.vivo(db, x):
             tipo, testo = "occupante_morto", f"{regno_nome}: {x.name}, che siede come «{s.nome}», è morto."
         elif x is not None and inneschi.passata(scadenza(s), adesso):
             tipo, testo = "mandato_scaduto", f"{regno_nome}: il mandato di {x.name} come «{s.nome}» è scaduto."

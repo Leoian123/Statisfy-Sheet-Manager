@@ -56,3 +56,30 @@ def test_le_definizioni_degli_status_seguono_le_modifiche(client):
         assert status.definizioni(db)[0]["nome"] == "Nome nuovo"
         db.rollback()
         assert status.definizioni(db)[0]["nome"] == prima[0]["nome"]
+
+
+def test_i_nomi_del_catalogo_e_il_dominio_seguono_le_modifiche(client):
+    """Scelte 4103–4105: i nomi delle voci e il dominio di un titolare si leggono una volta per sessione, ma un nome
+    cambiato (anche non ancora scritto) e un numero di un possedimento cambiato si vedono subito."""
+    from app import catalogo
+    from app import regni as RG
+    from app.models import Possedimento
+    from conftest import id_regno
+    rid = id_regno("valeria")
+    with SessionLocal() as db:
+        v = db.scalars(select(Voce)).first()
+        prima = v.nome
+        assert catalogo.nome(db, v.id) == prima and catalogo.nome(db, None) is None
+        v.nome = "Nome nuovo"  # in sospeso: si legge dalla sessione
+        assert catalogo.nome(db, v.id) == "Nome nuovo"
+        db.flush()
+        assert catalogo.nome(db, v.id) == "Nome nuovo"
+        db.rollback()
+        assert catalogo.nome(db, v.id) == prima
+        RG.dominio(db, "regno", rid)["statistiche"].clear()  # chi riceve il dominio lo modifica: il ricordo no
+        ab = next(s for s in RG.dominio(db, "regno", rid)["statistiche"] if s["nome"] == "Abitanti")
+        p = db.scalars(select(Possedimento).where(Possedimento.regno_id == rid)).first()
+        RG.modifica_possedimento(db, p.id, misure={str(ab["misura_id"]): 1})
+        dopo = next(s for s in RG.dominio(db, "regno", rid)["statistiche"] if s["nome"] == "Abitanti")
+        assert RG.misure_di(db, [p.id])[p.id][ab["misura_id"]] == 1 and dopo["base"] < ab["base"]
+        db.rollback()

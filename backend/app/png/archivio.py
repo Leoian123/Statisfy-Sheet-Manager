@@ -6,8 +6,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import razze
-from ..models import Npc
+from .. import memo, razze
+from ..models import Campaign, Npc
+
+
+def partita(db: Session) -> str:
+    """La partita della campagna (il suo id come testo, "1" senza campagna): la chiave dello stato di un PNG nella sua
+    scheda (`scheda.stato[partita]`). Letta una volta per sessione (app/memo.py): l'id della campagna non cambia."""
+    def calcola() -> str:
+        c = db.scalar(select(Campaign).order_by(Campaign.id))
+        return str(c.id) if c else "1"
+    return memo.di_sessione(db, "png.partita", calcola, copia=False)
+
+
+def vivo(db: Session, n: Npc) -> bool:
+    """**Il PNG è vivo?** (D249) Morto se la sua scheda lo dice per la partita della campagna (Sistema_PNG §1). Il
+    solo punto che lo legge: il committente di un finale (le missioni) e chi siede in un seggio (i regni)."""
+    st = ((n.scheda or {}).get("stato") or {}).get(partita(db)) if isinstance(n.scheda, dict) else None
+    return not (isinstance(st, dict) and st.get("vivo", True) is False)
 
 
 def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:

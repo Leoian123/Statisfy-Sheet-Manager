@@ -89,7 +89,8 @@ from sqlalchemy.orm import Session
 from . import concessioni as CN
 from . import accesso, decisioni, gruppi, inneschi, rules
 from . import status_istanze as SI
-from .models import (Campaign, Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
+from .png import archivio
+from .models import (Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
                      MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
                      MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Ticket, User,
                      Voce)
@@ -632,20 +633,12 @@ def _origine_api(db: Session, m: Missione) -> dict:
     return {"tipo": "mondo", "id": None, "nome": "il Mondo", "presente": True}
 
 
-def _png_vivo(db: Session, n: Npc) -> bool:
-    """D249: un PNG è morto se la sua scheda lo dice per la partita della campagna (app/png, Sistema_PNG §1)."""
-    camp = db.scalar(select(Campaign).order_by(Campaign.id))
-    partita = str(camp.id) if camp else "1"
-    st = ((n.scheda or {}).get("stato") or {}).get(partita) if isinstance(n.scheda, dict) else None
-    return not (isinstance(st, dict) and st.get("vivo", True) is False)
-
-
 def _committente_api(db: Session, f: MissioneFinale) -> dict:
     if f.committente_pg_id is not None:
         return {**_entita(db, "pg", f.committente_pg_id), "vivo": True}
     if f.committente_npc_id is not None:
         n = db.get(Npc, f.committente_npc_id)
-        return {**_entita(db, "npc", f.committente_npc_id), "vivo": n is not None and _png_vivo(db, n)}
+        return {**_entita(db, "npc", f.committente_npc_id), "vivo": n is not None and archivio.vivo(db, n)}
     if f.committente_mondo:
         return {"tipo": "mondo", "id": None, "nome": "il Mondo", "presente": True, "vivo": True}
     if f.committente_nome:  # c'era un committente e non c'è più (D249)

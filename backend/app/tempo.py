@@ -40,7 +40,7 @@ from typing import Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
-from . import oggetti, ricariche, risorse, rules, serialize, status_istanze
+from . import memo, oggetti, ricariche, risorse, rules, serialize, status_istanze
 from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc
 
 
@@ -175,9 +175,12 @@ def _campagna(db: Session) -> Campaign | None:
 
 
 def ora_di_gioco(db: Session) -> int:
-    """**L'adesso della campagna** (D261), in secondi di gioco dall'inizio. 0 senza campagna."""
-    c = _campagna(db)
-    return int(c.ora_gioco or 0) if c is not None else 0
+    """**L'adesso della campagna** (D261), in secondi di gioco dall'inizio. 0 senza campagna. Letto una volta per
+    sessione finché nessuno scrive (app/memo.py; scelta 4101): l'orologio si muove solo con `_sposta`, che scrive."""
+    def calcola() -> int:
+        c = _campagna(db)
+        return int(c.ora_gioco or 0) if c is not None else 0
+    return memo.di_sessione(db, "tempo.ora_di_gioco", calcola, copia=False)
 
 
 def avanza_orologio(db: Session, secondi: int) -> int:

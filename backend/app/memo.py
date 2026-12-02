@@ -26,17 +26,22 @@ _MEMO = "statisfy_memo"
 
 def di_sessione(db: Session, chiave: Hashable, calcola: Callable[[], T], *, copia: bool = True) -> T:
     """Il risultato di `calcola()`, letto una volta per sessione finché nessuno scrive (vedi il modulo)."""
-    if db.new or db.dirty or db.deleted:
+    if in_sospeso(db):
         return calcola()
     memo = db.info.setdefault(_MEMO, {})
     if chiave in memo:
         v = memo[chiave]
     else:
         v = calcola()
-        if db.new or db.dirty or db.deleted:  # il calcolo ha lasciato qualcosa in sospeso: non si ricorda
+        if in_sospeso(db):  # il calcolo ha lasciato qualcosa in sospeso: non si ricorda
             return v
         db.info.setdefault(_MEMO, {})[chiave] = v  # `calcola` può aver svuotato la memoria (un flush): si riprende
     return copy.deepcopy(v) if copia else v
+
+
+def in_sospeso(db: Session) -> bool:
+    """La sessione ha modifiche non ancora scritte (oggetti nuovi, cambiati o cancellati): la memoria non si usa."""
+    return bool(db.new or db.dirty or db.deleted)
 
 
 def dimentica(db: Session) -> None:
