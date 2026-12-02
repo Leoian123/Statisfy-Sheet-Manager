@@ -4,8 +4,9 @@
    server, qui si legge. */
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../api/client";
+import { inneschiApi, type Innesco } from "../../api/inneschi";
 import {
-  reputazioneApi, type BersaglioScala, type EventoReputazione, type InnescoReputazione, type RigaReputazione, type Scala,
+  reputazioneApi, type BersaglioScala, type EventoReputazione, type RigaReputazione, type Scala,
 } from "../../api/reputazione";
 import { giornoDi, oraDi, secondiOrologio } from "../../lib/missioni";
 import {
@@ -133,24 +134,31 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
   );
 }
 
-/* ---------------- inneschi ---------------- */
+/* ---------------- inneschi ----------------
+   D358: gli inneschi unici con l'azione «reputazione» (il PG che lo possiede, il bersaglio, di quanto), filtrati. */
+const PG_DI = (i: Innesco) => i.pg?.nome ?? i.proprietario.nome;
+const DELTA_DI = (i: Innesco) => i.delta ?? 0;
+
 function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: Bersagli; onRegistrato: () => void }) {
   const { busy, run, toast, errore } = useAzioneOrg();
-  const [x, setX] = useState<{ ora_gioco: number; inneschi: InnescoReputazione[] } | null>(null);
+  const [x, setX] = useState<{ ora_gioco: number; inneschi: Innesco[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
   const carica = useCallback(() => {
-    reputazioneApi.inneschi().then((r) => { setX(r); setErr(null); }).catch((e) => setErr(errorText(e)));
+    inneschiApi.elenco({ azione: "reputazione" }).then((r) => { setX(r); setErr(null); }).catch((e) => setErr(errorText(e)));
   }, []);
   useEffect(carica, [carica]);
   const scattati = x?.inneschi.filter((i) => i.scattato > 0).length ?? 0;
-  async function registra(i: InnescoReputazione) {
-    if (!window.confirm(`Registrare «${i.testo || "l'innesco"}»: ${i.pg.nome} ${conSegno(i.delta * i.scattato)} verso ${i.bersaglio.nome}?`)) return;
-    const r = await run(() => reputazioneApi.registra(i.id));
-    if (r) { carica(); onRegistrato(); toast("ORGANIZZAZIONI", [`${i.pg.nome} → ${r.riga.bersaglio.nome}: ${r.riga.valore}${r.riga.fascia ? ` (${r.riga.fascia})` : ""}.`]); }
+  async function registra(i: Innesco) {
+    if (!window.confirm(`Registrare «${i.testo || "l'innesco"}»: ${PG_DI(i)} ${conSegno(DELTA_DI(i) * i.scattato)} verso ${i.bersaglio?.nome ?? "?"}?`)) return;
+    const r = await run(() => inneschiApi.registra(i.id));
+    if (r) {
+      carica(); onRegistrato();
+      if (r.riga) toast("ORGANIZZAZIONI", [`${PG_DI(i)} → ${r.riga.bersaglio.nome}: ${r.riga.valore}${r.riga.fascia ? ` (${r.riga.fascia})` : ""}.`]);
+    }
   }
-  async function attiva(i: InnescoReputazione) {
-    const r = await run(() => reputazioneApi.modificaInnesco(i.id, { attivo: !i.attivo }));
+  async function attiva(i: Innesco) {
+    const r = await run(() => inneschiApi.modifica(i.id, { attivo: !i.attivo }));
     if (r) carica();
   }
   return (
@@ -163,9 +171,9 @@ function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: B
           {x.inneschi.length === 0 ? <p className="small muted">Nessun innesco: un cambio che torna a un'ora del gioco, una volta o ogni tanto (D335).</p> : (
             <ul className="rg-righe scroll-y">
               {x.inneschi.map((i) => (
-                <Riga key={i.id} titolo={`${i.pg.nome} → ${i.bersaglio.nome || "?"}`} className={i.attivo ? undefined : "rg-finita"}
-                  sotto={`${conSegno(i.delta)} · ${i.attivo ? quando(i.prossima_ora) : "fermo"}${i.ogni_s ? ` · ogni ${testoDurata(i.ogni_s)}` : ""}`}
-                  dettaglio={[i.testo, `${i.pg.nome} ${conSegno(i.delta)} verso ${i.bersaglio.nome}`, `Prossimo: ${quando(i.prossima_ora)}`,
+                <Riga key={i.id} titolo={`${PG_DI(i)} → ${i.bersaglio?.nome || "?"}`} className={i.attivo ? undefined : "rg-finita"}
+                  sotto={`${conSegno(DELTA_DI(i))} · ${i.attivo ? quando(i.prossima_ora) : "fermo"}${i.ogni_s ? ` · ogni ${testoDurata(i.ogni_s)}` : ""}`}
+                  dettaglio={[i.testo, `${PG_DI(i)} ${conSegno(DELTA_DI(i))} verso ${i.bersaglio?.nome ?? "?"}`, `Prossimo: ${quando(i.prossima_ora)}`,
                     i.ogni_s ? `Ricorre ogni ${testoDurata(i.ogni_s)}` : "Una volta sola", i.attivo ? "" : "Fermo"].filter(Boolean).join("\n")}
                   chips={i.scattato > 0 ? <span className="chip warn">scattato{i.scattato > 1 ? ` ×${i.scattato}` : ""}</span> : undefined}>
                   {i.scattato > 0 && <button type="button" className="btn primary rg-mini" disabled={busy} onClick={() => registra(i)}>Registra</button>}
@@ -198,7 +206,7 @@ function InnescoForm({ dati, bersagli, ora, onFatto, onAnnulla }: { dati: DatiOr
   async function crea(e: React.FormEvent) {
     e.preventDefault();
     if (err) return;
-    const r = await run(() => reputazioneApi.creaInnesco({ pg_id: pg as number, bersaglio: bersaglioDa(bers)!, delta: d as number, prossima_ora: assoluta as number, ogni_s: ogni ?? null, testo: testo.trim() }));
+    const r = await run(() => inneschiApi.crea({ azione: "reputazione", proprietario: { tipo: "pg", id: pg as number }, bersaglio: bersaglioDa(bers)!, delta: d as number, prossima_ora: assoluta as number, ogni_s: ogni ?? null, testo: testo.trim() }));
     if (r) onFatto();
   }
   return (

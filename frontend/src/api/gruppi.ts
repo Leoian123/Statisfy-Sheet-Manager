@@ -23,7 +23,8 @@ export const gruppiApi = {
   elenco: () => request<Gruppi>("GET", "/gruppi"),
   crea: (nome: string, membri: MembroIn[]) => request<Gruppi>("POST", "/gruppi", { nome, membri }),
   modifica: (id: number, body: { nome?: string; membri?: MembroIn[]; capogruppo?: MembroIn | null }) => request<Gruppi>("PATCH", `/gruppi/${id}`, body),
-  elimina: (id: number) => request<Gruppi>("DELETE", `/gruppi/${id}`),
+  /** D359: sciogliere un gruppo lo archivia (la storia e i membri di allora restano) */
+  sciogli: (id: number) => request<Gruppi>("POST", `/gruppi/${id}/sciogli`),
   allinea: (id: number) => request<Gruppi>("POST", `/gruppi/${id}/allinea`),
   /** chi mantiene degli status smette di mantenerli (D124), fuori dagli scontri */
   smetti: (tipo: TipoPortatore, id: number, abilitaId?: number) =>

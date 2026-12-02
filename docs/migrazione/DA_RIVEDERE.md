@@ -1954,8 +1954,8 @@ Le tensioni nate nella giornata (regni, organizzazioni, reputazione, maledizioni
 | 3 | Limite dei pet: libertà del giocatore contro scontri affollati | Risorsa emergente al posto di una regola fissa | Fatto: D350 |
 | 4 | Maledizione: un male, ma non la toglie un dissolvi qualsiasi | Proprietà del ramo, ereditata (non un'eccezione) | Fatto: D341–D342 |
 | 5 | Una sola entità, due schermate: i seggi di una gilda (successione, elettori) si danno solo in Regni | Riusare: lo stesso pannello dei seggi nella scheda dell'organizzazione | Da fare (solo schermate, nessuna regola nuova) |
-| 6 | Gli inneschi nascono per sistema: `innesco_regno`, `innesco_reputazione`; ne arriveranno per missioni segrete, maledizioni, pet | Unire: un innesco solo (quando, ogni quanto) con un effetto che è un'azione verso un'entità per id | **Domanda 1** |
-| 7 | Eliminare o archiviare: un party si elimina, le altre organizzazioni si archiviano | Omogeneità: tutto si archivia; sciogliere un party è archiviarlo (la storia resta) | **Domanda 2** |
+| 6 | Gli inneschi nascono per sistema: `innesco_regno`, `innesco_reputazione`; ne arriveranno per missioni segrete, maledizioni, pet | Unire: un innesco solo (quando, ogni quanto) con un effetto che è un'azione verso un'entità per id | Fatto: D358, revisione 0075 (sotto, «D358–D359») |
+| 7 | Eliminare o archiviare: un party si elimina, le altre organizzazioni si archiviano | Omogeneità: tutto si archivia; sciogliere un party è archiviarlo (la storia resta) | Fatto: D359 (sotto, «D358–D359») |
 | 8 | Bonus e malus scritti (maledizioni, passive dei pet, gilde segnaposto) contro effetti che il programma applica | Azione preliminare: l'abbozzo (D6) resta testo ma entra in un elenco «da completare» che il Master smaltisce | **Domanda 3** (lega con l'inserimento dei dati) |
 | 9 | Conversione dei dati veri contro il loro azzeramento all'hosting (D59) | Spostare lo sforzo: meno conversioni rifinite, più cura dei processi di creazione | Fatto: è il lavoro sull'inserimento dei dati |
 | 10 | Test lenti (85% del tempo in richieste vere, 100–200 istruzioni SQL l'una) contro prove vere | Azione preliminare: memoria per richiesta delle definizioni del catalogo, come i regni nel giro 3; risposte identiche | Fatto: giro 5, scelte 4450–4456 (memoria del catalogo che resiste alle scritture dello stato; risposte identiche, −12% di istruzioni SQL, fino a −43% nelle scritture a passi). Sotto, «Ottimizzazione, giro 5» |
@@ -1964,6 +1964,26 @@ Domande (da fare all'autore al ritorno):
 1. **Un innesco solo** per tutti i sistemi (una tabella, con l'effetto che punta a un'azione: cambia reputazione, cambia una statistica di regno, applica uno status, apre una missione…) al posto di una tabella per sistema? Le due di oggi si convertirebbero.
 2. **Sciogliere un party** lo archivia (come ogni organizzazione) invece di cancellarlo?
 3. **Un elenco «da completare»** per il Master: gli abbozzi (specie, abilità, status creati al volo o dalle conversioni) e le descrizioni che aspettano i loro pezzi, da smaltire uno dopo l'altro?
+
+## D358–D359: un innesco solo, il party sciolto si archivia
+
+Revisione 0075; scelte 4550–4566; prove in `backend/tests/test_d358_d359.py`. Sulla copia dei dati veri gli inneschi erano zero: la conversione non ha righe da portare.
+
+**Da provare al tavolo**
+- Campagna → Regni, un regno: «+ Innesco» ogni 7 anni con una missione da proporre; «Il tempo passa» di 7 anni: il toast dice «Un innesco è scattato» e la riga «Inneschi» del pannello lo nomina; l'avviso è nei regni; «Registra» con una nota → la storia.
+- Un vassallaggio: «+ Contratto» (10% della Ricchezza ogni anno); scattato, «Registra» propone il dovuto e non sposta niente; rotto il vassallaggio, il contratto si ferma.
+- Mondo → Organizzazioni → Reputazione: «+ Innesco» (Kelvin −3 verso Luxor ogni anno); scattato, «Registra» cambia la reputazione una volta per scatto; «Ferma» e «Riattiva».
+- Catalogo → Gruppi: «Sciogli» un party con due PG: sparisce dall'elenco, in Mondo → Organizzazioni c'è come archiviato con i due membri; i due non sono più «insieme» (un'aura «finché lo mantiene» del paladino cade); possono entrare in un altro party; riportarlo fra gli attivi con uno dei due in un altro party dà l'errore con il nome.
+
+**Ipotesi prese senza chiedere (le più semplici)**
+1. **Le missioni del party sciolto restano** com'erano (la chiusa come storia, l'aperta aperta: il Master la chiude o la annulla). Prima, eliminando il gruppo, l'aperta se ne andava. Se l'autore vuole che sciogliere annulli le aperte, è una riga in `gruppi.sciogli`.
+2. **Archiviare vale per ogni organizzazione**, non solo per il party: i membri di un'organizzazione archiviata non contano più per l'esclusiva del tipo, non fanno «insieme», e nell'archiviata non entra nessuno. Un regno archiviato prima teneva l'esclusiva dei suoi membri; ora no.
+3. **Un'organizzazione archiviata non dà avvisi dei suoi inneschi** (come i regni archiviati prima): gli inneschi restano, e tornano a scattare se torna fra gli attivi (con tutti gli scatti nel frattempo).
+4. **«Non ancora scattato» è 409 per ogni innesco** (la reputazione dava 422).
+5. **Un innesco «avviso» di un PG** si può creare dalla rotta (nessuna schermata lo offre oggi); registrato non scrive storia (la storia è dei regni).
+6. **I tipi di azione** sono quelli di oggi (avviso, dovuto, reputazione). Quelli nominati da D358 per dopo (applica uno status, apre una missione) li aggiungeranno i loro sistemi, ognuno con la sua colonna per id se serve.
+
+**Da sistemare, solo schermate**: le viste degli inneschi sono ancora due (regni e reputazione); una pagina unica «Inneschi» con il filtro per azione è a portata (la rotta c'è).
 
 ## Ottimizzazione, giro 5
 

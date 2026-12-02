@@ -1,19 +1,21 @@
-/* Gli inneschi di un regno o il contratto di un vassallaggio (D302, D306): a un'ora o a ricorrenza («ogni 7 anni»),
+/* Gli inneschi di un regno o il contratto di un vassallaggio (D302, D306; gli inneschi unici, D358): a un'ora o a ricorrenza («ogni 7 anni»),
    con una missione da proporre; per un vassallaggio che cosa si deve (una misura) e quanto (una percentuale del dominio
    del vassallo o una quantità). Il programma propone, il Master registra: «Registra» scrive la storia e porta
    l'innesco alla prossima ricorrenza, nessuno sposta niente da sé. */
 import { useState } from "react";
-import { regniApi, type Innesco, type InnescoCorpo } from "../../api/regni";
+import { inneschiApi, type Innesco, type InnescoCorpo, type Proprietario } from "../../api/inneschi";
 import { giornoDi, oraDi, secondiOrologio } from "../../lib/missioni";
 import { numero, quando, testoDurata } from "../../lib/regniMaster";
 import { DurataLunga, Riga, SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
 
-type Di = { regno_id: number } | { vassallaggio_id: number };
+/** Di chi sono (D358: gli inneschi unici, filtrati per chi li possiede): un'organizzazione o un vassallaggio. */
+type Di = Proprietario & { tipo: "organizzazione" | "vassallaggio" };
 
 export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco[]; dati: Dati; di: Di; onCambiato: () => void }) {
   const { busy, run, toast } = useAzione();
   const [aperto, setAperto] = useState<number | "nuovo" | null>(null);
-  const contratto = "vassallaggio_id" in di;
+  // un vassallaggio ha il suo contratto (l'azione «dovuto», D306); un'organizzazione i suoi avvisi (D302)
+  const contratto = di.tipo === "vassallaggio";
   const fai = async <T,>(fn: () => Promise<T>, fatto?: string) => {
     const x = await run(fn);
     if (x !== undefined) { onCambiato(); if (fatto) toast("REGNI", [fatto]); }
@@ -22,7 +24,7 @@ export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco
   async function registra(i: Innesco) {
     const nota = window.prompt(`Registrare «${i.testo || "l'innesco"}» (${i.scattato} ${i.scattato === 1 ? "volta" : "volte"})? Una nota per la storia (facoltativa):`, "");
     if (nota == null) return;
-    const x = await run(() => regniApi.registra(i.id, nota.trim()));
+    const x = await run(() => inneschiApi.registra(i.id, nota.trim()));
     if (x) {
       onCambiato();
       toast("REGNI", [`Registrato (${x.scatti} ${x.scatti === 1 ? "volta" : "volte"}).`,
@@ -47,20 +49,20 @@ export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco
                   chips={<>{i.scattato > 0 && <span className="chip warn">scattato{i.scattato > 1 ? ` ×${i.scattato}` : ""}</span>}{i.missione && <span className="chip muted" title={i.missione.titolo}>missione</span>}</>}>
                   {i.scattato > 0 && <button type="button" className="btn primary rg-mini" disabled={busy} onClick={() => registra(i)}>Registra</button>}
                   <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === i.id} onClick={() => setAperto(aperto === i.id ? null : i.id)}>Modifica</button>
-                  <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => fai(() => regniApi.modificaInnesco(i.id, { attivo: !i.attivo }))}>{i.attivo ? "Ferma" : "Riattiva"}</button>
+                  <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => fai(() => inneschiApi.modifica(i.id, { attivo: !i.attivo }))}>{i.attivo ? "Ferma" : "Riattiva"}</button>
                   <button type="button" className="btn ghost icon" aria-label="Elimina l'innesco" title="Elimina" disabled={busy}
-                    onClick={() => { if (window.confirm("Eliminare l'innesco?")) fai(() => regniApi.eliminaInnesco(i.id), "Innesco eliminato."); }}>✕</button>
+                    onClick={() => { if (window.confirm("Eliminare l'innesco?")) fai(() => inneschiApi.elimina(i.id), "Innesco eliminato."); }}>✕</button>
                 </Riga>
               </ul>
               {aperto === i.id && <InnescoForm i={i} dati={dati} contratto={contratto} busy={busy} onAnnulla={() => setAperto(null)}
-                onSalva={async (b) => { if (await fai(() => regniApi.modificaInnesco(i.id, b), "Innesco salvato.")) setAperto(null); }} />}
+                onSalva={async (b) => { if (await fai(() => inneschiApi.modifica(i.id, b), "Innesco salvato.")) setAperto(null); }} />}
             </li>
           ))}
         </ul>
       )}
       {aperto === "nuovo"
         ? <InnescoForm dati={dati} contratto={contratto} busy={busy} onAnnulla={() => setAperto(null)}
-            onSalva={async (b) => { if (await fai(() => regniApi.creaInnesco({ ...b, ...di }), contratto ? "Contratto aggiunto." : "Innesco creato.")) setAperto(null); }} />
+            onSalva={async (b) => { if (await fai(() => inneschiApi.crea({ ...b, azione: contratto ? "dovuto" : "avviso", proprietario: { tipo: di.tipo, id: di.id } }), contratto ? "Contratto aggiunto." : "Innesco creato.")) setAperto(null); }} />
         : <div><button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setAperto("nuovo")}>{contratto ? "+ Contratto" : "+ Innesco"}</button></div>}
     </div>
   );

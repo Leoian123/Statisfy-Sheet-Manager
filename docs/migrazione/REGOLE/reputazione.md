@@ -20,7 +20,7 @@ Fuori da questo file: le organizzazioni e la gilda come appartenenza → [associ
 - **La rettifica del Master**, di quanto (delta) o a quale valore, con il motivo; ogni cambio resta nella storia (D335). — test: `test_d333_d336.py::test_d335_rettifica_missione_e_inneschi`
 - **La ricompensa di una missione**: un finale o un obiettivo dà o toglie reputazione, verso il committente o verso un'altra entità; alla chiusura cambia per ognuno dei PG che incassano, e il resoconto lo dice (D335). — test: `test_d333_d336.py::test_d335_rettifica_missione_e_inneschi`
 - Chiudendo la missione il Master vede, accanto alle consegne, la reputazione cambiata per ogni PG (verso chi, di quanto, il valore nuovo e la fascia) o perché non è cambiata (D335, scelta 4281). — test: `test_d333_d336.py::test_d335_rettifica_missione_e_inneschi`
-- **Gli inneschi**: un cambio che torna a un'ora del gioco (una volta o ogni tanto); scattato, il Master lo registra, come gli altri inneschi (D335). — test: `test_d333_d336.py::test_d335_rettifica_missione_e_inneschi`
+- **Gli inneschi**: un cambio che torna a un'ora del gioco (una volta o ogni tanto); scattato, il Master lo registra, come gli altri inneschi (D335). Sono gli inneschi unici con l'azione «reputazione» (D358). — test: `test_d333_d336.py::test_d335_rettifica_missione_e_inneschi`
 
 ## Chi la vede
 

@@ -45,7 +45,7 @@ export function VassallaggiVista({ dati, onCambiato }: { dati: Dati; onCambiato:
                     <div className="mi-dentro">
                       <span className="label">Contratto</span>
                       {v.in_corso
-                        ? <Inneschi inneschi={v.contratto} dati={dati} di={{ vassallaggio_id: v.id }} onCambiato={() => { carica(); onCambiato(); }} />
+                        ? <Inneschi inneschi={v.contratto} dati={dati} di={{ tipo: "vassallaggio", id: v.id }} onCambiato={() => { carica(); onCambiato(); }} />
                         : <p className="small muted">Rotto: il contratto non ricorre più{v.contratto.length ? ` (${v.contratto.length} clausole ferme)` : ""}.</p>}
                       <div className="row">
                         {v.in_corso && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Finisce adesso; resta come storia, il contratto si ferma"

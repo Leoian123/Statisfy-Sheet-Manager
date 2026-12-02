@@ -627,12 +627,21 @@ Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello 
 ### 4.6c `gruppo` e `gruppo_membro` (D125, D126, revisione `0043`)
 
 > **Dalla revisione `0070` (D329–D332) le due tabelle non ci sono più**: il gruppo è un'organizzazione (la riga di `regno`) di tipo Party, con i membri in `appartenenza` e il capogruppo come rango (`rango.capo`). Vedi [REGOLE/associazioni.md](REGOLE/associazioni.md) e le scelte 4200–4217. Quel che segue è la storia.
+>
+> **D359 (revisione `0075`, nessuna colonna nuova)**: sciogliere un gruppo lo **archivia** (`voce.stato = archiviata`), come ogni organizzazione: le righe di `appartenenza` restano (i membri di allora), con `esclusiva_tipo_id` vuoto (non contano più per l'esclusiva); un'organizzazione archiviata non fa «insieme» e non ne entra nessuno. Scelte 4563–4566.
 
 - **`gruppo`**: `(id, nome TEXT, creato_at)`, AUTOINCREMENT. L'elenco di chi viaggia insieme. Non ha altre proprietà (niente inventario comune, gerarchie, regole proprie). Non è una voce del catalogo: è lo stato del mondo, come uno scontro.
 - **`gruppo_membro`**: `(id, gruppo_id FK gruppo ON DELETE CASCADE, pg_id | npc_id | creatura_id, entrato_at)`, un portatore per riga (CHECK `ck_gruppo_membro_portatore`), ognuna delle tre colonne UNIQUE: **un portatore sta in un solo gruppo**, o in nessuno. Tolto il portatore la riga se ne va (ON DELETE CASCADE).
 - Solo `app/gruppi.py` le scrive; le compone il Master (`/api/gruppi`).
 - **A cosa servono.** Fuori dagli scontri «alleati» sono i membri del proprio gruppo (`gruppi.allinea`: le passive «sempre» tengono sui compagni i loro status «finché l'origine lo mantiene»). «Insieme» (D126, `gruppi.insieme`): lo stesso portatore; due combattenti dello scontro in corso finché nessuno dei due esce (`uscito` nello stato); altrimenti lo stesso gruppo. Riposo del gruppo e «Il tempo passa» propongono i PG del gruppo.
 - La revisione crea «Gruppo di Alba Chiara» con tutti i PG (per id), se non c'è un gruppo e ci sono personaggi; nessun PNG.
+
+### 4.6e `innesco`: un innesco solo per tutti i sistemi (D358, revisione `0075`)
+
+- **`innesco`**: `(id, azione TEXT(30), regno_id FK regno | vassallaggio_id FK vassallaggio | pg_id FK characters, testo, prossima_ora INT, ogni_s INT NULL, attivo BOOL, missione_id FK missione SET NULL, bersaglio_npc_id | bersaglio_dio_id | bersaglio_regno_id, delta INT NULL, misura_id FK voce, percentuale REAL | quantita REAL)`, AUTOINCREMENT. Chi lo possiede è uno solo (CHECK `proprietario`), CASCADE con lui; il bersaglio al più uno (CHECK `bersaglio`, CASCADE); `delta` vuoto o diverso da zero; `percentuale` e `quantita` non insieme; `ogni_s` vuota (una volta) o positiva.
+- **L'effetto è un'azione verso un'entità per id**: `azione` è il nome di un tipo di azione di `app/inneschi.py` (`avviso`, `dovuto`, `reputazione`), che dice di chi può essere l'innesco e quali dati usa; senza CHECK sul nome, così un sistema nuovo (missioni segrete, maledizioni, pet) aggiunge un tipo di azione, non una tabella. I dati che un'azione non usa restano vuoti.
+- Sostituisce `innesco_regno` (0067) e `innesco_reputazione` (0071): le righe dei regni con lo stesso id, quelle della reputazione dopo. `regno_evento.innesco_id` indica `innesco` (SET NULL).
+- Solo `app/inneschi.py` la scrive (rotta `/api/inneschi`); le viste dei regni e della reputazione la filtrano. Scelte 4550–4562.
 
 ### 4.6d Gli oggetti: categorie, definizioni, istanze (D159–D163, D168, revisione `0049`)
 Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–3099). Solo `app/oggetti.py` scrive queste tabelle.

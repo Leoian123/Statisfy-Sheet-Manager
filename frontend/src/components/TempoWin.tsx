@@ -90,6 +90,7 @@ export function TempoWin() {
       toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} ${out.personaggi.length === 1 ? "portatore" : "portatori"} (${out.contesto.nome}).`,
         mossi === 1 ? "Uno ha recuperato risorse." : mossi ? `${n(mossi)} hanno recuperato risorse.` : "Nessuna risorsa da recuperare.",
         ...(a_terra.length ? [`HP a zero: ${a_terra.join(", ")}.`] : []),
+        ...(out.inneschi?.length ? [`${out.inneschi.length === 1 ? "Un innesco è scattato" : `${n(out.inneschi.length)} inneschi sono scattati`}: aspettano te.`] : []),
         orologio ? (out.ora_gioco != null ? `Orologio del mondo: ${testoOrologio(out.ora_gioco)}.` : "") : "L'orologio del mondo resta dov'era."].filter(Boolean), { gold: true });
       refreshChars();
     } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
@@ -182,6 +183,13 @@ export function TempoWin() {
                   </li>
                 );
               })}
+              {/* D358: gli inneschi scattati in questo passo; si registrano dove stanno (Regni, Reputazione) */}
+              {(esito.inneschi ?? []).length > 0 && (
+                <li title={"Inneschi scattati: si registrano in Campagna → Regni o in Reputazione\n" + (esito.inneschi ?? []).map((x) => x.avviso).join("\n")}>
+                  <b>Inneschi</b>
+                  <span className="small">{(esito.inneschi ?? []).length === 1 ? esito.inneschi![0].avviso : `${n((esito.inneschi ?? []).length)} scattati`}</span>
+                </li>
+              )}
             </ul>
           )}
         </div>
