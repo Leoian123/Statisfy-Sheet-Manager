@@ -24,11 +24,18 @@ class Base(DeclarativeBase):
 @event.listens_for(engine, "connect")
 def _foreign_keys_on(dbapi_conn, _record) -> None:
     """Le foreign key valgono su ogni connessione (D5): SQLite le ignora finché non le si attiva.
-    È l'unica istruzione SQL testuale del codice applicativo (D23)."""
+    Con `data_version` (sotto) sono le sole istruzioni SQL testuali del codice applicativo (D23), costanti."""
     if engine.dialect.name == "sqlite":
         cur = dbapi_conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
         cur.close()
+
+
+def data_version(conn) -> int:
+    """`PRAGMA data_version` sulla connessione (SQLite): cambia quando un'altra connessione, anche fuori dall'app,
+    conferma una scrittura. Lo usa la memoria del catalogo fra le richieste (app/memo.py, D367). Un'istruzione
+    costante come quella delle foreign key, qui con lei (D23)."""
+    return conn.exec_driver_sql("PRAGMA data_version").scalar()
 
 
 def get_db():

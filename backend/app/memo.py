@@ -24,11 +24,25 @@ istanze, risorse… (le tabelle di `STATO`), mai una definizione. Un ricordo del
 Finché la sessione ha in sospeso oggetti del catalogo non si usa. Il calcolo registra le tabelle che legge (dal testo
 delle istruzioni SQL): se ne legge una di `STATO`, il risultato si ricorda come ogni altro (`di_sessione`), mai come
 definizione. `calcola` non deve leggere oggetti dello stato già caricati nella sessione senza SQL (un PG passato come
-argomento): quelle letture il registro non le vede."""
+argomento): quelle letture il registro non le vede.
+
+**Fra una richiesta e l'altra** (D367, scelte 4750–4757) le definizioni del catalogo restano anche nella memoria del
+processo, una per engine (la chiave è l'engine: un altro DB ha la sua), con la stessa generazione. Non vale più anche
+quando **il DB cambia da fuori dall'app** (un'altra connessione sqlite3, il ripristino di un file con l'API di backup):
+la prima volta che una sessione la usa, `PRAGMA data_version` sulla sua connessione si confronta con quello che la
+stessa connessione aveva visto l'ultima volta; se è cambiato (qualcun altro ha confermato una scrittura: fuori dall'app
+o un'altra connessione dell'app, non si distingue e si butta) o la connessione è nuova, la generazione avanza. Una
+sessione la usa solo se la sua vista del catalogo è quella di adesso (nessuna scrittura del catalogo, sua o di altri, da
+quando ha caricato oggetti del catalogo) e non ha scritture del catalogo non confermate. Si ricordano lì solo valori
+semplici (numeri, testi, dizionari, elenchi…), mai oggetti ORM legati a una sessione: quelli restano nella memoria della
+sessione. I valori con `copia=False` sono condivisi fra le richieste (e i thread): nessuno li modifica."""
 import contextvars
 import copy
 import re
 import threading
+import weakref
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 from collections.abc import Callable, Hashable
 from typing import Any, TypeVar
 
@@ -41,6 +55,9 @@ T = TypeVar("T")
 
 _MEMO = "statisfy_memo"
 _CATALOGO = "statisfy_memo_catalogo"
+_ANCORA = "statisfy_memo_ancora"  # la generazione da cui la sessione vede il catalogo (sotto)
+_VALIDATA = "statisfy_memo_validata"  # la sessione ha già confrontato `data_version`
+_VECCHIA = "statisfy_memo_vecchia"  # la generazione a cui la sessione teneva oggetti del catalogo caricati prima
 
 
 def di_sessione(db: Session, chiave: Hashable, calcola: Callable[[], T], *, copia: bool = True) -> T:
@@ -68,6 +85,11 @@ def dimentica(db: Session) -> None:
     """Svuota la memoria della sessione, definizioni del catalogo comprese."""
     db.info.pop(_MEMO, None)
     db.info.pop(_CATALOGO, None)
+
+
+@event.listens_for(Session, "after_begin")
+def _inizio(session: Session, _tx, _conn) -> None:
+    session.info.setdefault(_ANCORA, _generazione[0])  # da qui la sessione può caricare oggetti del catalogo
 
 
 @event.listens_for(Session, "after_flush")
@@ -219,8 +241,9 @@ def in_sospeso_nel_catalogo(db: Session) -> bool:
 
 
 def di_catalogo(db: Session, chiave: Hashable, calcola: Callable[[], T], *, copia: bool = True) -> T:
-    """Una definizione del catalogo: come `di_sessione`, ma resta valida finché nessuno scrive il catalogo (vedi il
-    modulo). `calcola` legge con istruzioni SQL od oggetti del catalogo, mai da oggetti dello stato già caricati."""
+    """Una definizione del catalogo: come `di_sessione`, ma resta valida finché nessuno scrive il catalogo, anche fra
+    le richieste (vedi il modulo). `calcola` legge con istruzioni SQL od oggetti del catalogo, mai da oggetti dello
+    stato già caricati."""
     if in_sospeso_nel_catalogo(db):
         return calcola()
     ricordo = db.info.get(_CATALOGO, {}).get(chiave)
@@ -230,6 +253,12 @@ def di_catalogo(db: Session, chiave: Hashable, calcola: Callable[[], T], *, copi
         _dallo_stato()
         v = db.info[_MEMO][chiave]
     else:
+        processo = _del_processo(db)
+        ricordo = processo.prendi(chiave) if processo is not None else None
+        if ricordo is not None:
+            db.info.setdefault(_CATALOGO, {})[chiave] = ricordo
+            v = ricordo[1]
+            return copy.deepcopy(v) if copia else v
         generazione, lette = _generazione[0], set()
         segno = _letture.set((*_letture.get(), lette))
         try:
@@ -244,4 +273,98 @@ def di_catalogo(db: Session, chiave: Hashable, calcola: Callable[[], T], *, copi
                 db.info.setdefault(_MEMO, {})[chiave] = v
         else:
             db.info.setdefault(_CATALOGO, {})[chiave] = (generazione, v)
+            if processo is not None and _semplice(v):
+                processo.metti(chiave, generazione, v)
     return copy.deepcopy(v) if copia else v
+
+
+# ---------------------------------------------------------------- fra le richieste (D367, scelte 4750–4757)
+
+_DATA_VERSION = "statisfy_data_version"  # nella `info` della connessione: l'ultimo `PRAGMA data_version` visto
+_MASSIMO = 4096  # ricordi per engine: oltre, la memoria si svuota (le chiavi con gruppi di id possono essere tante)
+
+
+class _Processo:
+    """La memoria delle definizioni del catalogo di un engine, condivisa fra le sessioni e i thread: solo i ricordi
+    della generazione di adesso."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.generazione = -1
+        self.ricordi: dict[Hashable, Any] = {}
+
+    def prendi(self, chiave: Hashable) -> tuple[int, Any] | None:
+        with self.lock:
+            if self.generazione != _generazione[0] or chiave not in self.ricordi:
+                return None
+            return self.generazione, self.ricordi[chiave]
+
+    def metti(self, chiave: Hashable, generazione: int, v: Any) -> None:
+        with self.lock:
+            if generazione != _generazione[0]:
+                return
+            if self.generazione != generazione or len(self.ricordi) >= _MASSIMO:
+                self.generazione, self.ricordi = generazione, {}
+            self.ricordi[chiave] = v
+
+
+_processi: "weakref.WeakKeyDictionary[Engine, _Processo]" = weakref.WeakKeyDictionary()
+
+
+def _del_processo(db: Session) -> _Processo | None:
+    """La memoria del processo per l'engine della sessione, se la sessione può usarla adesso; altrimenti None."""
+    conn = db.connection()
+    if conn.dialect.name != "sqlite" or conn.info.get(_SCRITTO):
+        return None  # solo SQLite ha `data_version`; con scritture del catalogo non confermate si legge da sé
+    if not db.info.get(_VALIDATA):
+        _valida(conn)
+        db.info[_VALIDATA] = True
+    if not _vista_attuale(db):
+        return None
+    with _lock:
+        p = _processi.get(conn.engine)
+        if p is None:
+            p = _processi[conn.engine] = _Processo()
+    return p
+
+
+def _valida(conn) -> None:
+    """Qualcun altro ha confermato una scrittura da quando questa connessione ha guardato l'ultima volta (o la
+    connessione è nuova)? Allora la memoria del catalogo non vale più: la generazione avanza. Le scritture di questa
+    connessione non cambiano il suo `data_version`: le conta già la generazione."""
+    from .db import data_version  # import locale: db non dipende da memo
+    dv = data_version(conn)
+    if conn.info.get(_DATA_VERSION) != dv:
+        conn.info[_DATA_VERSION] = dv
+        _avanza()
+
+
+def _vista_attuale(db: Session) -> bool:
+    """La sessione vede il catalogo com'è adesso: nessuno l'ha scritto da quando ha cominciato, oppure non tiene
+    oggetti del catalogo (con `expire_on_commit=False` un oggetto caricato prima di una scrittura resta vecchio, e un
+    calcolo che lo legge non va ricordato per gli altri)."""
+    g = _generazione[0]
+    if db.info.get(_ANCORA) == g:
+        return True
+    if db.info.get(_VECCHIA) == g:  # già guardato a questa generazione: non si riguarda a ogni definizione
+        return False
+    for obj in list(db.identity_map.values()):
+        if not {t.name for t in object_mapper(obj).tables} <= STATO:
+            db.info[_VECCHIA] = g
+            return False
+    db.info[_ANCORA] = g
+    return True
+
+
+_SEMPLICI = (str, int, float, bool, bytes, Decimal, date, datetime, time, timedelta, type(None))
+
+
+def _semplice(v: Any) -> bool:
+    """Un valore che si può dare a ogni sessione: niente oggetti ORM (legati alla sessione che li ha caricati)."""
+    if isinstance(v, _SEMPLICI):
+        return True
+    if isinstance(v, dict):
+        return all(_semplice(k) and _semplice(x) for k, x in v.items())
+    if isinstance(v, (list, tuple, set, frozenset)):
+        return all(_semplice(x) for x in v)
+    return False
