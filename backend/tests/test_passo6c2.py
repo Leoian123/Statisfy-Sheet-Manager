@@ -28,7 +28,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
 from app.serialize import rules_input
-from conftest import STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
+from conftest import STATUS_AGGIUNTI, STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import regola, sid
@@ -110,7 +110,7 @@ def test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_defau
     cat = client.get("/api/status", headers=master).json()
     assert cat["turno_secondi"] == 6
     # «All In» (passo 9) ha la sua durata, 10 turni: si prova in tests/test_passo9.py
-    durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9 + STATUS_MALEDIZIONI}
+    durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI}
     assert {k: v for k, v in durate.items() if v is not None} == status.SEED_DURATE == revisione().DURATE
     assert [k for k, v in durate.items() if v is None] == ["Neutrale", "Salvavita", "Forma"]
     assert (durate["Stordito"], durate["Veleno"], durate["Scudo"], durate["Silenzio"]) == (6, 18, 18, 12)

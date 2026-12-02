@@ -1,8 +1,7 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, event
-from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
-from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 
@@ -145,7 +144,8 @@ class Character(Base):
     # talenti e abilità sono righe del catalogo (`pg_titolo`, `pg_talento`, `pg_abilita`).
     # D161, D163 (revisione 0049): l'inventario non è più una colonna. Gli oggetti sono istanze di una definizione
     # del catalogo (`oggetto_istanza`, app/oggetti.py)
-    pets: Mapped[list] = mapped_column(JSON, default=list)
+    # D344, D349 (revisione 0074): niente `pets`. Un famiglio è un esemplare di una specie del bestiario legato al PG
+    # dallo status «Legame permanente» (`creatura_istanza`, `status_istanza`, app/famigli.py)
     # D341, D343 (revisione 0073): niente `curses`. Una maledizione è uno status del ramo «Maledizione» addosso al PG
     # (`status_istanza`, app/maledizioni.py)
     # D244, D59 (revisione 0060): niente `quests`. Le missioni sono entità (`missione`, app/missioni.py)
@@ -793,7 +793,24 @@ class Creatura(Base):
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    # D344 (revisione 0074): un esemplare di questa specie si può cavalcare. Un pezzo della specie, non un tipo
+    cavalcabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+class SpecieStatistica(Base):
+    """**Una statistica di una specie** (D345, revisione 0074): il valore `base` al livello di riferimento della specie
+    (`creatura.livello_base`; vuoto = 1) e quanto `crescita` per ogni livello in più (o in meno). Il valore di un
+    esemplare al livello L è `base + crescita × moltiplicatore della rarità × (L − riferimento)`, mai sotto zero: la
+    rarità moltiplica la crescita (regole `crescita_<rarità>`, app/regole.py). Da quelle statistiche escono, con le
+    formule di tutti, HP, MP, SP e rigenerazione dell'esemplare. Solo app/famigli.py la legge e la scrive."""
+    __tablename__ = "specie_statistica"
+    __table_args__ = (UniqueConstraint("creatura_id", "statistica_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id", ondelete="CASCADE"), index=True)
+    statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), index=True)
+    base: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    crescita: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
 
 
 class CreaturaIstanza(Base):
@@ -803,7 +820,8 @@ class CreaturaIstanza(Base):
     `nome` = come si mostra («Lupo A»); vuoto = il nome della specie. Se l'incontro si toglie dalla libreria,
     l'esemplare resta senza incontro (SET NULL)."""
     __tablename__ = "creatura_istanza"
-    __table_args__ = (CheckConstraint("livello >= 0", name="livello"), {"sqlite_autoincrement": True})
+    __table_args__ = (CheckConstraint("livello >= 0", name="livello"),
+                      CheckConstraint("exp_pct >= 0 AND exp_pct < 100", name="exp_pct"), {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     creatura_id: Mapped[int] = mapped_column(ForeignKey("creatura.voce_id"), index=True)
     nome: Mapped[str | None] = mapped_column(String(80), nullable=True, default=None)
@@ -813,7 +831,16 @@ class CreaturaIstanza(Base):
                                                     default=None, index=True)
     viva: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    # D347 (revisione 0074): l'esperienza verso il livello dopo, in %, come per un PG: a 100 sale di livello da sé
+    exp_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    # D349: ciò che di questo esemplare è scritto a mano (le passive dei famigli di prima); vuoto = niente
+    descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     creatura: Mapped[Creatura] = relationship(lazy="joined")
+
+    @property
+    def name(self) -> str:
+        """Come si mostra (il nome, o quello della specie): lo stesso nome che i messaggi usano per PG e PNG."""
+        return self.nome or self.creatura.voce.nome
 
 
 class StatusIstanza(Base):
@@ -1223,8 +1250,8 @@ class PgAbilita(Base):
     """L'istanza: «questo personaggio conosce quella definizione» (D1). Contiene solo i dati suoi: grado, percentuale,
     cicli chiusi, usi. **Un personaggio può averne più d'una della stessa definizione** (D62): chiuso un ciclo l'istanza
     resta al grado X, e per un nuovo ciclo ne nasce un'altra (`pg_abilita.riapprendi`). **Non ha né nome né meccanica**: l'abilità effettiva si calcola in lettura (base più
-    particolarità, app/pg_abilita.py) e non si salva mai come copia. Il portatore è un PG o un PNG: esattamente uno.
-    `parent_id` è l'albero delle evoluzioni del personaggio (D2): l'istanza di un ramo («Spada: Iaido») sta sotto
+    particolarità, app/pg_abilita.py) e non si salva mai come copia. Il portatore è un PG, un PNG o (D346, revisione 0074) un esemplare di
+    creatura: esattamente uno. `parent_id` è l'albero delle evoluzioni del personaggio (D2): l'istanza di un ramo («Spada: Iaido») sta sotto
     quella della skill da cui la sua definizione deriva. Le due foreign key composte `(parent_id, pg_id)` e
     `(parent_id, npc_id)` fanno garantire al database che il ramo e la madre siano dello stesso portatore; che la
     definizione del ramo derivi da quella della madre lo garantisce il servizio (con un test).
@@ -1262,15 +1289,21 @@ class PgAbilita(Base):
         # riapprende con un'istanza nuova): non c'è più un vincolo di unicità su portatore e abilità
         UniqueConstraint("id", "pg_id"),
         UniqueConstraint("id", "npc_id"),
+        UniqueConstraint("id", "creatura_id"),
         ForeignKeyConstraint(["parent_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
                              name="fk_pg_abilita_parent_id_pg_id_pg_abilita"),
         ForeignKeyConstraint(["parent_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
                              name="fk_pg_abilita_parent_id_npc_id_pg_abilita"),
+        ForeignKeyConstraint(["parent_id", "creatura_id"], ["pg_abilita.id", "pg_abilita.creatura_id"],
+                             ondelete="CASCADE", name="fk_pg_abilita_parent_id_creatura_id_pg_abilita"),
         ForeignKeyConstraint(["fuso_in_id", "pg_id"], ["pg_abilita.id", "pg_abilita.pg_id"], ondelete="CASCADE",
                              name="fk_pg_abilita_fuso_in_id_pg_id_pg_abilita"),
         ForeignKeyConstraint(["fuso_in_id", "npc_id"], ["pg_abilita.id", "pg_abilita.npc_id"], ondelete="CASCADE",
                              name="fk_pg_abilita_fuso_in_id_npc_id_pg_abilita"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        ForeignKeyConstraint(["fuso_in_id", "creatura_id"], ["pg_abilita.id", "pg_abilita.creatura_id"],
+                             ondelete="CASCADE", name="fk_pg_abilita_fuso_in_id_creatura_id_pg_abilita"),
+        # D346 (revisione 0074): il portatore è un PG, un PNG o un esemplare di creatura, esattamente uno
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
         CheckConstraint("parent_id IS NULL OR parent_id <> id", name="parent"),
         # D100: un percorso fuso indica il suo nodo, mai sé stesso; un livello concesso non si fonde
         CheckConstraint("fuso_in_id IS NULL OR (fuso_in_id <> id AND concessione_id IS NULL)", name="fuso_in"),
@@ -1285,6 +1318,9 @@ class PgAbilita(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    # D346 (revisione 0074): le abilità sue di un esemplare (un famiglio), che crescono come quelle di un PG
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
     parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
     grado: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -2754,15 +2790,3 @@ class RegnoEvento(Base):
     a_nome: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
     dati: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
-
-
-@event.listens_for(Session, "before_flush")
-def _list_ids(session: Session, _ctx, _instances) -> None:
-    """Punto unico: prima di ogni salvataggio, ogni elemento delle liste di una scheda ha un id stabile
-    (chiunque le abbia scritte: Master, Forgia, level up, evoluzioni). Vedi rules.LIST_FIELDS."""
-    from . import rules  # import locale: rules non dipende dai modelli
-    for obj in list(session.new) + list(session.dirty):
-        if isinstance(obj, Character):
-            for f in rules.LIST_FIELDS:
-                if rules.ensure_list_ids(f, getattr(obj, f) or []):
-                    flag_modified(obj, f)

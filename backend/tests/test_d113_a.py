@@ -433,9 +433,10 @@ def test_a_database_from_the_revisions_and_one_from_the_seed_have_the_same_catal
 
 def test_the_seed_catalog_of_the_engine_tests_matches(client):
     """Il catalogo che i test del motore usano senza database (conftest.status_seed) ha gli stessi flag."""
-    from conftest import STATUS_MALEDIZIONI, senza_passo9_status, status_seed
+    from conftest import STATUS_AGGIUNTI, senza_passo9_status, status_seed
     with SessionLocal() as db:
         tab = status.per_scontro(db)
-    # D341: il ramo delle maledizioni non è fra gli status di partenza del motore (lo semina app/maledizioni.py)
-    flags = {d["nome"]: d["flags"] for d in senza_passo9_status(tab)["def"].values() if d["nome"] not in STATUS_MALEDIZIONI}
+    # D341, D344: il ramo delle maledizioni e il legame non sono fra gli status di partenza del motore (li seminano
+    # app/maledizioni.py e app/famigli.py)
+    flags = {d["nome"]: d["flags"] for d in senza_passo9_status(tab)["def"].values() if d["nome"] not in STATUS_AGGIUNTI}
     assert flags == {d["nome"]: d["flags"] for d in status_seed()["def"].values()}

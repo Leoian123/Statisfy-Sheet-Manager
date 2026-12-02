@@ -2,11 +2,9 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
-
-LIST_FIELDS = ["pets"]
 
 
 def raw_input(c: Character) -> dict:
@@ -34,6 +32,9 @@ def creature_input(e: CreaturaIstanza) -> dict:
     con il massimo che lo scontro gli ha scritto (`risorse.dell_esemplare`), e i modificatori degli status che ha
     addosso. Così il tempo passa anche per lui fuori dagli scontri, per la stessa via di PG e PNG."""
     db = object_session(e)
+    # D345 (revisione 0074): la specie ha statistiche e crescita: valgono le formule di tutti, come per un PG
+    if famigli.ha_statistiche(db, e):
+        return famigli.scheda(db, e)
     # D233/D238: senza statistiche, precisione, evasione e danno della scala del suo livello (la vita resta la sua)
     return rules.con_modificatori({"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True},
                                   modificatori.del_portatore(db, e))
@@ -144,7 +145,8 @@ def character_out(c: Character, master: bool = False) -> dict:
         "talenti": talenti.di(object_session(c), c),
         # D137: gli dei di cui è devoto, con ciò che ognuno dà, letti adesso dal catalogo
         "devozioni": devozione.di(object_session(c), c),
-        **{f: getattr(c, f) or [] for f in LIST_FIELDS},
+        # D344, D350 (revisione 0074): i famigli sono esemplari legati al PG, con il controllo (quanti ne può legare)
+        "famigli": famigli.per_scheda(object_session(c), c, ri, master=master),
         # D341 (revisione 0073): le maledizioni sono gli status del ramo «Maledizione» che ha addosso, con ciò che
         # fanno e concedono; le nascoste solo al Master (D53)
         "maledizioni": maledizioni.di(object_session(c), c, nascosti=master),

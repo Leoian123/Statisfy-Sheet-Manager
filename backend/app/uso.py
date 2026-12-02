@@ -487,8 +487,7 @@ def insieme_a(db: Session, r: PgAbilita, scontro_id: int | None, turno: int | No
     stesso scontro, in ordine. [{uso_id, istanza_id, abilita_id}]. Fuori dagli scontri: niente."""
     if scontro_id is None or turno is None:
         return []
-    col = PgAbilita.pg_id if r.pg_id is not None else PgAbilita.npc_id
-    chi = r.pg_id if r.pg_id is not None else r.npc_id
+    col, chi = PA.colonna_di(r)
     righe = db.execute(select(UsoAbilita.id, UsoAbilita.istanza_id, PgAbilita.abilita_id)
                        .join(PgAbilita, PgAbilita.id == UsoAbilita.istanza_id)
                        .where(UsoAbilita.scontro_id == scontro_id, UsoAbilita.turno == turno, col == chi)

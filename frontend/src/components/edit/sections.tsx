@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../api/client";
 import type { Character, Profile, Pvp, RegnoPartenza, ResourceKey, Resources, RulesConfig } from "../../api/types";
 import { useAppData } from "../../auth/AppData";
-import { n, ROMAN } from "../../lib/format";
+import { n } from "../../lib/format";
 import { resourcesFor } from "../../lib/resources";
 import { useBusy } from "../../lib/useCharacter";
 import { useToast } from "../Toast";
@@ -195,31 +195,12 @@ export function StatsEditor(p: Props) {
 /* ---------- Liste dei tab ---------- */
 /* Titoli, talenti e abilità non sono liste della scheda: sono del catalogo e hanno le loro tab (D107). Dalla revisione
    0049 nemmeno l'inventario: gli oggetti sono istanze del catalogo (D163); dalla 0060 nemmeno le quest (D244: le
-   missioni sono entità); dalla 0073 nemmeno le maledizioni (D341: sono status del ramo «Maledizione») */
-export type ListKey = "pets" | "reputation";
-
-const pctText = (p: unknown) => (p === "MAX" ? "MAX" : `${Number(p) || 0}%`);
-const gradeText = (l: unknown) => `Grado ${ROMAN[Number(l)] ?? l}`;
-const skillFields: FieldDef[] = [
-  { key: "name", label: "Nome", kind: "text" },
-  { key: "lvl", label: "Grado", kind: "grade" },
-  { key: "pct", label: "%", kind: "pct" },
-  { key: "cicli", label: "Cicli completati", kind: "int", min: 0,
-    hint: "Ogni Grado X completato è un ciclo: livello totale = cicli × 10 + Grado (es. 3 cicli + IV = 34)" },
-];
+   missioni sono entità); dalla 0073 nemmeno le maledizioni (D341: sono status del ramo «Maledizione»); dalla 0074
+   nemmeno i pet (D344: sono esemplari legati, con i loro comandi nella tab) */
+export type ListKey = "reputation";
 
 function listDefs(_c: Character): Record<ListKey, ListDef> {
   return {
-    pets: {
-      noun: "Pet", blank: () => ({ name: "", species: "", lvl: 1, passive: "", skills: [] }),
-      summary: (p) => <>{p.species || "—"} · Lv {p.lvl} · {(p.skills || []).length} skill</>,
-      fields: [
-        { key: "name", label: "Nome", kind: "text" }, { key: "species", label: "Specie", kind: "text" },
-        { key: "lvl", label: "Livello", kind: "int", min: 1 }, { key: "passive", label: "Passiva", kind: "text" },
-        { key: "skills", label: "Skill del pet", kind: "sublist",
-          sub: { noun: "Skill", blank: () => ({ name: "", lvl: 1, pct: 0 }), summary: (s) => <>{gradeText(s.lvl)} · {pctText(s.pct)}</>, fields: skillFields } },
-      ],
-    },
     reputation: {
       noun: "Reputazione", nameKey: "target", blank: () => ({ scope: "PNG", target: "", value: 0, range: 10, label: "Neutrale" }),
       summary: (r) => <>{r.scope} · {r.label}{Number(r.range) ? ` · ${Number(r.value) > 0 ? "+" : ""}${n(Number(r.value) || 0)}/${n(Number(r.range))}` : ""}</>,
@@ -233,12 +214,9 @@ function listDefs(_c: Character): Record<ListKey, ListDef> {
   };
 }
 
-/** Corpo del PATCH di una lista: gli elementi conservano il loro id; quelli tolti vanno in `rimossi` (il server
-    rifiuta una lista più corta senza di loro). */
-function listPatch(field: ListKey, before: Item[], after: Item[]): Record<string, unknown> {
-  const kept = new Set(after.map((it) => it.id).filter(Boolean));
-  const gone = before.map((it) => it.id).filter((id) => id && !kept.has(id));
-  return { [field]: after, ...(gone.length ? { rimossi: { [field]: gone } } : {}) };
+/** Corpo del PATCH di una lista: la lista intera (revisione 0074: `rimossi` non c'è più, le liste con id erano i pet). */
+function listPatch(field: ListKey, _before: Item[], after: Item[]): Record<string, unknown> {
+  return { [field]: after };
 }
 
 export function ListSectionEditor({ field, what, ...p }: Props & { field: ListKey; what: string }) {

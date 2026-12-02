@@ -81,6 +81,9 @@ FLAGS = {
     # app/status.py (`dispellabile` della definizione) e app/maledizioni.py (la tab Maledizioni della scheda)
     "non_dissolvibile": "Un «dissolvi» generico non lo toglie: lo toglie solo ciò che toglie il suo ramo (D342)",
     "maledizione": "È una maledizione: la scheda lo mostra fra le Maledizioni (D341)",
+    # D344 (revisione 0074): lo porta «Legame permanente». Lo legge app/famigli.py: chi lo ha addosso è un esemplare
+    # legato al PG che lo ha applicato (un famiglio, una cavalcatura, un'evocazione)
+    "legame_permanente": "Lega chi lo porta al PG che lo ha applicato: un famiglio, una cavalcatura (D344)",
     # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
     # incantesimi: «il personaggio possiede un'abilità con questo flag?»
     "incantatore": "Chi la possiede è un incantatore",

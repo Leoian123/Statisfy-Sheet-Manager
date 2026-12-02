@@ -76,8 +76,10 @@ MODIFICATORI = (
 # `avvisa_scadenza` (passo 9, D9): quando un'istanza a tempo finisce il Master riceve un avviso (app/status_istanze.py).
 # `non_dissolvibile` (D342, revisione 0073): un «dissolvi» generico non lo toglie; vale anche ereditato (la
 # definizione ha `dispellabile` falso). `maledizione` (D341): lo status è una maledizione (app/maledizioni.py).
+# `legame_permanente` (D344, revisione 0074): lo status lega un esemplare al PG che lo ha applicato (app/famigli.py).
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
-                "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione")
+                "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione",
+                "legame_permanente")
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità
 # passiva che ne porta uno). L'editor degli status li mostra a parte dagli altri flag (`flags[].modificatore`).

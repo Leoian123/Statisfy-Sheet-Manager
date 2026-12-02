@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco_regno`, `innesco_reputazione`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco_regno`, `innesco_reputazione`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -174,7 +174,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `profile` | JSON | sì |  |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
 | `magia` | JSON | no |  |  |
-| `pets` | JSON | no |  |  |
 | `combat` | JSON | no |  |  |
 | `death` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
@@ -254,6 +253,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `livello_base` | INTEGER | sì |  |  |
 | `rarita` | VARCHAR(20) | sì |  |  |
+| `cavalcabile` | BOOLEAN | no | 0 |  |
 
 - CHECK `ck_creatura_livello_base`: `livello_base IS NULL OR livello_base >= 0`
 - CHECK `ck_creatura_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
@@ -270,7 +270,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `incontro_id` | INTEGER | sì |  | → `forge_entries.id` ON DELETE SET NULL |
 | `viva` | BOOLEAN | no | 1 |  |
 | `created_at` | VARCHAR(40) | no |  |  |
+| `exp_pct` | FLOAT | no | 0 |  |
+| `descrizione` | TEXT | sì |  |  |
 
+- CHECK `ck_creatura_istanza_exp_pct`: `exp_pct >= 0 AND exp_pct < 100`
 - CHECK `ck_creatura_istanza_livello`: `livello >= 0`
 - INDEX `ix_creatura_istanza_creatura_id`: `creatura_id`
 - INDEX `ix_creatura_istanza_incontro_id`: `incontro_id`
@@ -1071,6 +1074,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE; → `pg_abilita.pg_id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE; → `pg_abilita.npc_id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE; → `pg_abilita.creatura_id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
 | `parent_id` | INTEGER | sì |  | → `pg_abilita.id` ON DELETE CASCADE |
 | `grado` | INTEGER | no | 1 |  |
@@ -1089,13 +1093,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_pg_abilita_grado`: `grado >= 1`
 - CHECK `ck_pg_abilita_parent`: `parent_id IS NULL OR parent_id <> id`
 - CHECK `ck_pg_abilita_pct`: `pct >= 0 AND pct <= 100`
-- CHECK `ck_pg_abilita_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_pg_abilita_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_pg_abilita_una_fonte`: `concessione_id IS NULL OR particolarita_id IS NULL`
 - CHECK `ck_pg_abilita_usi`: `usi >= 0`
+- UNIQUE `uq_pg_abilita_id_creatura_id`: `id`, `creatura_id`
 - UNIQUE `uq_pg_abilita_id_npc_id`: `id`, `npc_id`
 - UNIQUE `uq_pg_abilita_id_pg_id`: `id`, `pg_id`
 - INDEX `ix_pg_abilita_abilita_id`: `abilita_id`
 - INDEX `ix_pg_abilita_concessione_id`: `concessione_id`
+- INDEX `ix_pg_abilita_creatura_id`: `creatura_id`
 - INDEX `ix_pg_abilita_fuso_in_id`: `fuso_in_id`
 - INDEX `ix_pg_abilita_npc_id`: `npc_id`
 - INDEX `ix_pg_abilita_parent_id`: `parent_id`
@@ -1726,6 +1732,20 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_sfera_compatibilita_due_sfere`: `sfera_id <> altra_id`
 - CHECK `ck_sfera_compatibilita_giudizio`: `giudizio IN ('S', 'N', 'W', 'D')`
 - INDEX `ix_sfera_compatibilita_altra_id`: `altra_id`
+
+## `specie_statistica`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `creatura_id` | INTEGER | no |  | → `creatura.voce_id` ON DELETE CASCADE |
+| `statistica_id` | INTEGER | no |  | → `statistica.voce_id` |
+| `base` | FLOAT | no | 0 |  |
+| `crescita` | FLOAT | no | 0 |  |
+
+- UNIQUE `uq_specie_statistica_creatura_id_statistica_id`: `creatura_id`, `statistica_id`
+- INDEX `ix_specie_statistica_creatura_id`: `creatura_id`
+- INDEX `ix_specie_statistica_statistica_id`: `statistica_id`
 
 ## `statistica`
 

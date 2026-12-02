@@ -343,7 +343,7 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 `(id, concessione_id FK concessione ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE NULL, npc_id FK npcs ON DELETE CASCADE NULL, quante INTEGER ≥ 1, ultima_at)`. Una riga per concessione e portatore: quante volte l'ha ricevuta. `UNIQUE(concessione_id, pg_id)`, `UNIQUE(concessione_id, npc_id)`, esattamente un portatore (CHECK). Solo `app/consegne.py` la legge e la scrive (scelte 1424, 1425).
 
 ### 3.7d `regola` (D26, D88, D89)
-`(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401.
+`(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401. Dalla revisione `0074` (D345) anche `crescita_<rarità>`, una per gradino della scala: quanto la rarità della specie moltiplica la crescita per livello delle sue statistiche (partenza: comune 1, poi +0,25 per gradino, divino 2,75). Scelta 4322.
 
 ### 3.7e `fonte_statistica` e `dono_statistica` (D113 §3, revisione `0038`)
 - **`fonte_statistica`**: `(id, fonte_id FK voce, statistica_id FK statistica, valore REAL, vincolata BOOL)`, CHECK `valore <> 0`, `UNIQUE(fonte_id, statistica_id)`. Le statistiche che un titolo, una classe, una razza o un talento dà: una riga per statistica, un bonus fisso senza condizioni. `vincolata` come per le concessioni (D80): vera = vale finché il portatore ha la fonte (per le classi: l'attuale e le sue madri), calcolata in lettura; falsa (predefinito) = consegnata come dono. Uno status non ha righe qui: agisce con i suoi modificatori. Tutto ciò che ha una condizione, un innesco o cambia altro resta un'abilità passiva concessa.
@@ -448,7 +448,7 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | Colonna | Note |
 |---|---|
 | id | È l'id che usano cooldown, usi, cariche, trigger e diario. |
-| portatore | `pg_id` / `npc_id`: esattamente uno dei due (CHECK). Nessuna creatura: le abilità di una specie arrivano con le concessioni (scelta tecnica 213). |
+| portatore | `pg_id` / `npc_id` / `creatura_id`: esattamente uno dei tre (CHECK `portatore`). `creatura_id` (FK creatura_istanza, ON DELETE CASCADE; **D346**, revisione `0074`, supera la scelta 213): le abilità sue di un esemplare, che crescono come quelle di un PG; quelle della specie restano concessioni (§3.7b). Le FK composte di `parent_id` e `fuso_in_id` ci sono anche per `creatura_id`, con `UNIQUE(id, creatura_id)`. |
 | abilita_id | FK abilita, NOT NULL. **Nessuna unicità su portatore e abilità** (D62, revisione `0022`): chiuso un ciclo l'istanza resta a X e si riapprende con un'istanza nuova, quindi un personaggio può averne più d'una. |
 | parent_id | FK pg_abilita NULL: l'albero delle evoluzioni del PG (D2). Due FK composte, `(parent_id, pg_id)` e `(parent_id, npc_id)`, con `UNIQUE(id, pg_id)` e `UNIQUE(id, npc_id)`: il database garantisce che ramo e madre siano dello stesso portatore (scelta tecnica 214). Vuoto se e solo se la definizione non deriva da nulla; la definizione di un ramo deriva da quella della madre: lo garantisce il servizio. |
 | grado | INTEGER, da 1 al grado X della definizione. È il grado di **questa** istanza e non scende mai per effetto di un ciclo (D62). Il grado con cui l'abilità si usa è quello di §4.7b. |
@@ -654,8 +654,10 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
-- **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`. Statistiche, abilità e status della specie si esprimono con le stesse tabelle di tutti: concessioni (§3.7b) in modo `dotazione` e modificatori.
-- **`creatura_istanza`**: `(id, creatura_id FK creatura, nome TEXT NULL, livello INTEGER, scontro_id FK scontri NULL, viva BOOL, created_at)`. È il singolo esemplare: un portatore come un PG. Statistiche e risorse dell'esemplare stanno in `pg_statistica` e `pg_risorsa` con `creatura_id`.
+- **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`, `cavalcabile BOOL NOT NULL DEFAULT 0` (**D344**, revisione `0074`). Le abilità (e il resto) che la specie dà ai suoi esemplari sono concessioni (§3.7b, fonte `creatura`, D346).
+- **`specie_statistica`** (**D345**, revisione `0074`): `(id, creatura_id FK creatura ON DELETE CASCADE, statistica_id FK statistica, base REAL (≥ 0, lo controlla il servizio), crescita REAL, UNIQUE(creatura_id, statistica_id))`. Il valore della statistica al livello di riferimento della specie (`livello_base`; vuoto = 1) e quanto cresce per livello; al livello L vale `max(0, base + crescita × crescita_<rarità> × (L − riferimento))` (`app/famigli.py`). Si calcola in lettura: nessuna riga per esemplare. Le risorse vengono dalle formule di tutti (`rules.owned_resources`).
+- **`creatura_istanza`**: `(id, creatura_id FK creatura, nome TEXT NULL, livello INTEGER, scontro_id FK scontri NULL, viva BOOL, created_at, exp_pct REAL NOT NULL DEFAULT 0 (0 ≤ exp_pct < 100), descrizione TEXT NULL)`. È il singolo esemplare: un portatore come un PG. `exp_pct` e `descrizione` dalla revisione `0074` (D347, D349). Le risorse dell'esemplare stanno in `pg_risorsa` con `creatura_id`.
+- **Il legame** (**D344**, revisione `0074`): un famiglio, una cavalcatura o un'evocazione è un esemplare con addosso lo status «Legame permanente» (flag `legame_permanente`, `persiste_alla_morte`, `non_dissolvibile`; perenne); `status_istanza.usata_da_pg_id` è il padrone. Nessuna tabella di legame. Il controllo (quanti se ne legano, D350) è la derivata `controllo` della scheda, base 1. La colonna `characters.pets` è tolta (D349).
 - Finché lo scontro non usa queste tabelle, le creature restano nello stato dello scontro come oggi, ma i loro status sono già `status_id` del catalogo.
 
 #### Scontro misto se le creature restano nello stato dello scontro
@@ -764,7 +766,7 @@ Prima di ogni migrazione il programma copia il database accanto all'originale (`
 
 ## 5. Fuori da questa proposta
 
-Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: ~~**oggetti** (`inventory`)~~ (fatti dal pacchetto A, revisione `0049`, §4.6d), **famigli** (`pets`), ~~**maledizioni** (`curses`)~~ (status del ramo «Maledizione», revisione `0073`, §3.6), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
+Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: ~~**oggetti** (`inventory`)~~ (fatti dal pacchetto A, revisione `0049`, §4.6d), ~~**famigli** (`pets`)~~ (esemplari legati, revisione `0074`, §4.6b), ~~**maledizioni** (`curses`)~~ (status del ramo «Maledizione», revisione `0073`, §3.6), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
 
 ---
 
@@ -852,7 +854,7 @@ Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati 
 | 9 | Titoli (bonus, rarità; titoli condivisi da Eric e Connor) | **R** | Creare il titolo con i suoi bonus è un atto da Master; i doppioni vanno decisi. Il "Re dei Giochi" di Dante lo assegni come titolo. |
 | 10 | Talenti (Corax 8, Kelvin 8, Deniel 1) | **R** | Lo hai già deciso (D18): uno per uno. |
 | 11 | Classe e razza (testo), comprese "Faro della Civiltà", "Domatore", "Monaco" | **R** | Scelta dal catalogo, con creazione al volo. |
-| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). Dalla revisione `0071` (D333–D336) la reputazione è una riga per bersaglio (`reputazione`, con scale e fasce in `scala_reputazione` e `fascia_reputazione`) e la gilda un'appartenenza: [REGOLE/reputazione.md](REGOLE/reputazione.md), scelte 4220–4234. Dalla revisione `0073` (D340–D343) le maledizioni sono status del ramo «Maledizione» (§3.6): [REGOLE/maledizioni.md](REGOLE/maledizioni.md), scelte 4300–4310. |
+| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). Dalla revisione `0071` (D333–D336) la reputazione è una riga per bersaglio (`reputazione`, con scale e fasce in `scala_reputazione` e `fascia_reputazione`) e la gilda un'appartenenza: [REGOLE/reputazione.md](REGOLE/reputazione.md), scelte 4220–4234. Dalla revisione `0073` (D340–D343) le maledizioni sono status del ramo «Maledizione» (§3.6): [REGOLE/maledizioni.md](REGOLE/maledizioni.md), scelte 4300–4310. Dalla revisione `0074` (D344–D350) i famigli sono esemplari legati (§4.6b): [REGOLE/famigli.md](REGOLE/famigli.md), scelte 4320–4339. |
 
 Con questa proposta i file di mappatura previsti in D1, D3, D4 e D6 **non servono più**: restano solo il seed del catalogo (dal codice) e i dati T, tutti meccanici.
 

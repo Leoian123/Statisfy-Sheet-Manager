@@ -4,9 +4,8 @@ import sys
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from sqlalchemy.orm.attributes import flag_modified
 
-from . import abilita, catalogo, classi, concessioni, config, dei, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sfere, statistiche, status, tempo, titoli
+from . import abilita, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -37,12 +36,6 @@ KELVIN = {
         {"name": "Artigiano Talentuoso", "rarity": "Raro", "bonus": {"DEX": 5, "VIT": 5, "FIN": 10}},
         {"name": "Il Primo Passo verso l'Artigiano", "rarity": "Raro", "bonus": {"FIN": 50}},
         {"name": "Domatore delle Epoche", "rarity": "Epico", "bonus": {"AUT": 50}},
-    ],
-    "pets": [
-        {"name": "Celsius", "species": "Topo dei Ghiacci", "lvl": 56, "passive": "Aura di gelo",
-         "skills": [{"name": "Morso glaciale", "lvl": 6, "pct": 30}, {"name": "Mimetismo nella neve", "lvl": 4, "pct": 10}]},
-        {"name": "Fahrenheit", "species": "Wyrm del Fuoco", "lvl": 3, "passive": "Immunità alla lava",
-         "skills": [{"name": "Ignis", "lvl": 9, "pct": 0}]},
     ],
     "curses": [
         {"name": "Braccio degli antichi", "desc": "Il braccio destro è posseduto da uno spirito antico.",
@@ -180,8 +173,6 @@ ISSUES = [
      "decision": "Difesa = VIT/10 + Difesa equip × (1 + VIT/100); Difesa magica = INT/10 + Difesa magica equip × (1 + INT/100); Iniziativa = 10 + DEX/10; Critico = 5 + DEX/40 % (max 75%); Blocco = Blocco scudo + STR/40 % (solo con scudo, max 75%)."},
 ]
 
-LIST_FIELDS = ["pets"]
-
 
 def _character(db: Session, data: dict, owner: User) -> Character:
     # D291, D298: il regno scritto nell'esempio («Valeria») è un regno del catalogo, per id: partenza e cittadinanza
@@ -192,7 +183,7 @@ def _character(db: Session, data: dict, owner: User) -> Character:
         level=data["level"], exp_pct=data["exp_pct"], regno_di_partenza_id=rid, cittadinanza_id=rid, pvp=data["pvp"],
         magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
         combat=data.get("combat", {"position": "Mischia", "turn": 1, "log": []}),
-        death=None, **{f: data.get(f, []) for f in LIST_FIELDS},
+        death=None,
     )
     db.add(c)
     # Statistiche: voci del catalogo (trovate o create per codice) e righe della scheda (passo 3)
@@ -280,6 +271,9 @@ def seed(db: Session) -> None:
                                     for d in [KELVIN, *OTHERS]])
     # D341, D343 (revisione 0073): il Maleficium, «Maledizione» e le maledizioni dell'esempio come status addosso
     maledizioni.semina_esempio(db, [(pcs[id(d)], d.get("curses", [])) for d in [KELVIN, *OTHERS]])
+    # D344 (revisione 0074): lo status «Legame permanente». I dati di esempio non hanno pet legati: gli esemplari
+    # contano negli scontri e nel bestiario (scelta 4336); i famigli di Kelvin li ha la conversione dei dati veri
+    famigli.assicura_seed(db)
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:
@@ -287,27 +281,11 @@ def seed(db: Session) -> None:
     db.commit()
 
 
-def migrate(db: Session) -> int:
-    """Ogni elemento delle liste della scheda riceve un id stabile (passo 0b). L'inventario non è più una lista della
-    scheda (revisione 0049). Ritorna il numero di personaggi aggiornati."""
-    changed = 0
-    for c in db.scalars(select(Character)).unique():
-        touched = False
-        for f in rules.LIST_FIELDS:  # id stabile per ogni elemento delle liste (passo 0b)
-            if rules.ensure_list_ids(f, getattr(c, f) or []):
-                flag_modified(c, f)
-                touched = True
-        changed += touched
-    if changed:
-        db.commit()
-    return changed
-
 
 def seed_if_empty(db: Session) -> bool:
     """Dati iniziali su un DB vuoto, migrazione dei dati JSON su uno esistente. Lo schema lo prepara prima
     `migrations.runner.prepara` (passo 1: niente più create_all all'avvio)."""
     if db.scalar(select(User).limit(1)) is not None:
-        migrate(db)
         return False
     if config.PRODUCTION:
         # Mai gli utenti di sviluppo (password = nome utente) in produzione: il Master si crea da terminale

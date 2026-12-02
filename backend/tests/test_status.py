@@ -18,7 +18,7 @@ from app import catalogo, config, decisioni, engine as E, mech as MECH, status, 
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
+from conftest import STATUS_AGGIUNTI, STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, start
 
@@ -530,7 +530,7 @@ def test_no_free_status_can_be_created_from_an_ability(client, master):
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
         assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
-    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_MALEDIZIONI)
+    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)
 
 
 def test_unknown_names_still_work_as_plain_labels(client):
@@ -594,7 +594,7 @@ def test_combination_rule_routes(client, master, p1):
     assert client.post("/api/status/combinazioni", json={"status_a": 1, "status_b": 2, "risultato": 3},
                        headers=p1).status_code == 403
     cat = client.get("/api/status", headers=master).json()
-    assert len(cat["status"]) == 38 + len(STATUS_PASSO9) + len(STATUS_MALEDIZIONI) and cat["combinazioni"] == []  # più «All In» (passo 9)
+    assert len(cat["status"]) == 38 + len(STATUS_PASSO9) + len(STATUS_AGGIUNTI) and cat["combinazioni"] == []  # più «All In» (passo 9)
     gelo = next(d for d in cat["status"] if d["nome"] == "Gelo")
     assert gelo["soglia"] == 3 and gelo["flags"] == [] and gelo["parent_id"] is None
     out = regola(client, master, "bruciatura", gelo["id"], "Stordito")  # per nome (come nelle meccaniche) o per id

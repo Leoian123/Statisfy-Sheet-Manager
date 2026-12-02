@@ -415,6 +415,10 @@ def chiave(client, attore, nome: str) -> str:
 STATUS_PASSO9 = ("All In", "Sfortuna")  # D113 §4: «Sfortuna» arriva alla scadenza di «All In»
 # D341, D343 (revisione 0073): la radice del ramo delle maledizioni e la maledizione di esempio di Kelvin
 STATUS_MALEDIZIONI = ("Maledizione", "Braccio degli antichi")
+# D344 (revisione 0074): lo status del legame fra un PG e i suoi pet
+STATUS_FAMIGLI = ("Legame permanente",)
+# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344)
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
