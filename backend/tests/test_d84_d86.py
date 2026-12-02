@@ -443,13 +443,13 @@ def test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_forei
             assert RIC.usa(db, p, spada, {"valore": 2, "unita": "anni"}) is True
         assert RIC.usa(db, pg, spada, None) is False                                     # senza ricarica non si conta nulla
         assert RIC.usa(db, pg, spada, {"valore": 0, "unita": "turni"}) is False
-        assert RIC.per_motore(db, png) == ({}, {spada: 2 * 365 * 86400.0}, {spada: 1})
-        assert RIC.di(db, pg) == [{"abilita_id": spada, "name": "Spada", "turns": 2 * 365 * 14400,
-                                   "secondi": 2 * 365 * 86400, "lunga": True, "usi": 1}]
+        assert RIC.per_motore(db, png) == ({}, {spada: 2 * 360 * 86400.0}, {spada: 1})
+        assert RIC.di(db, pg) == [{"abilita_id": spada, "name": "Spada", "turns": 2 * 360 * 14400,
+                                   "secondi": 2 * 360 * 86400, "lunga": True, "usi": 1}]
         assert RIC.di(db, png) == []                                                     # non la possiede: non si mostra
-        assert RIC.passa(db, png, 365 * 86400) == [] and RIC.per_motore(db, png)[1] == {spada: 365 * 86400.0}
+        assert RIC.passa(db, png, 360 * 86400) == [] and RIC.per_motore(db, png)[1] == {spada: 360 * 86400.0}
         RIC.azzera_turni(db, png)                                                        # una ricarica lunga non è «a turni»
-        assert RIC.passa(db, png, 365 * 86400) == ["Spada"] and RIC.per_motore(db, png) == ({}, {}, {})
+        assert RIC.passa(db, png, 360 * 86400) == ["Spada"] and RIC.per_motore(db, png) == ({}, {}, {})
         # con tre usi per ricarica: il primo la fa partire, gli altri due si contano mentre scorre (D96)
         assert [RIC.usa(db, png, spada, DUE_TURNI, 3) for _ in range(3)] == [True, False, False]
         assert RIC.per_motore(db, png) == ({spada: 2}, {}, {spada: 3}) and RIC.usi_fatti(db, png) == {spada: 3}

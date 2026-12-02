@@ -1803,7 +1803,7 @@ def durata_circa(secondi: float) -> str:
     """Quanto manca, detto con l'unità più grande che ci sta e arrotondato per eccesso: «1 giorno», «3 mesi»,
     «2 turni». Per le ricariche (D73): sotto il minuto si contano i turni di scontro."""
     s = max(0.0, num(secondi))
-    for quanto, uno, tanti in ((365 * 86400, "anno", "anni"), (30 * 86400, "mese", "mesi"), (86400, "giorno", "giorni"),
+    for quanto, uno, tanti in ((360 * 86400, "anno", "anni"), (30 * 86400, "mese", "mesi"), (86400, "giorno", "giorni"),
                                (3600, "ora", "ore"), (60, "minuto", "minuti")):
         if s >= quanto:
             n = int(math.ceil(s / quanto))

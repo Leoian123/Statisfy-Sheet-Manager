@@ -7,7 +7,8 @@ Per tutti (D291, D308):
 
 Del Master (scrive solo lui):
 - `GET /api/regni`, `POST /api/regni`, `GET|PATCH /api/regni/{id}`: i regni (identità e pezzi; archiviare, D304);
-  `PUT /api/regni/{id}/popoli`, `PUT /api/regni/{id}/mercato` (voci e cambi, D299);
+  `PUT /api/regni/{id}/popoli`, `PUT /api/regni/{id}/culti` (D314), `PUT /api/regni/{id}/mercato` (voci e cambi,
+  D299);
 - `GET /api/regni/pezzi`, `POST /api/regni/pezzi`, `PATCH /api/regni/pezzi/{id}`: i pezzi del catalogo (forme di
   governo con i loro modificatori, tipi di possedimento, tipi di relazione, leggi di successione, misure, piani);
 - `POST /api/regni/{id}/relazioni`, `PATCH|DELETE /api/regni/relazioni/{rid}`, `POST …/fine` (D296);
@@ -453,14 +454,20 @@ class RegnoModifica(BaseModel):
     opportunita: str | None = Field(None, max_length=RG.TESTO_MAX)
     chiave: str | None = Field(None, max_length=40)
     forma_governo_id: int | None = None
-    culto_id: int | None = None
     moneta_id: int | None = None
+    baratto: bool | None = None  # D311
     archiviato: bool | None = None
 
 
 class PopoloIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     razza_id: int
+    quota: int
+
+
+class CultoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    dio_id: int
     quota: int
 
 
@@ -513,6 +520,13 @@ def modifica(rid: int, body: dict = Body(...), db: Session = Depends(get_db)):
 @router.put("/{rid}/popoli")
 def popoli(rid: int, data: list[PopoloIn] = Body(..., max_length=50), db: Session = Depends(get_db)):
     _fai(RG.imposta_popoli, db, rid, [x.model_dump() for x in data])
+    db.commit()
+    return RG.dettaglio(db, rid)
+
+
+@router.put("/{rid}/culti")
+def culti(rid: int, data: list[CultoIn] = Body(..., max_length=50), db: Session = Depends(get_db)):
+    _fai(RG.imposta_culti, db, rid, [x.model_dump() for x in data])
     db.commit()
     return RG.dettaglio(db, rid)
 

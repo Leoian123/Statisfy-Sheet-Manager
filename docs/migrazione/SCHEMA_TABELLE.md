@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `innesco_regno`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `razza`, `regno`, `regno_cambio`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `gruppo`, `gruppo_membro`, `incantesimo_sfera`, `innesco_regno`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_conoscenza`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -739,6 +739,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `da_pg_id` | INTEGER | no |  | → `characters.id` ON DELETE CASCADE |
 | `a_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `a_gruppo_id` | INTEGER | sì |  | → `gruppo.id` ON DELETE CASCADE |
+| `a_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
 | `con_progresso` | BOOLEAN | no | 0 |  |
 | `stato` | VARCHAR(10) | no | aperta |  |
 | `creata_at` | VARCHAR(40) | no |  |  |
@@ -746,10 +747,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `nata_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE SET NULL |
 
 - CHECK `ck_missione_offerta_altro_pg`: `a_pg_id IS NULL OR da_pg_id <> a_pg_id`
-- CHECK `ck_missione_offerta_destinatario`: `(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) = 1`
+- CHECK `ck_missione_offerta_destinatario`: `(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) + (a_regno_id IS NOT NULL) = 1`
 - CHECK `ck_missione_offerta_stato`: `stato IN ('aperta', 'accettata', 'rifiutata', 'ritirata')`
 - INDEX `ix_missione_offerta_a_gruppo_id`: `a_gruppo_id`
 - INDEX `ix_missione_offerta_a_pg_id`: `a_pg_id`
+- INDEX `ix_missione_offerta_a_regno_id`: `a_regno_id`
 - INDEX `ix_missione_offerta_da_pg_id`: `da_pg_id`
 - INDEX `ix_missione_offerta_nata_id`: `nata_id`
 - INDEX `ix_missione_offerta_partecipazione_id`: `partecipazione_id`
@@ -762,6 +764,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE SET NULL |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
 | `gruppo_id` | INTEGER | sì |  | → `gruppo.id` ON DELETE SET NULL |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE SET NULL |
 | `stato` | VARCHAR(10) | no | aperta |  |
 | `incassano` | VARCHAR(10) | sì |  |  |
 | `aperta_at` | VARCHAR(40) | no |  |  |
@@ -777,10 +780,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_missione_partecipazione_missione`: `missione_id IS NOT NULL OR stato = 'chiusa'`
 - CHECK `ck_missione_partecipazione_stato`: `stato IN ('aperta', 'chiusa')`
 - CHECK `ck_missione_partecipazione_successiva`: `successiva IS NULL OR successiva IN ('aperta', 'scartata')`
-- CHECK `ck_missione_partecipazione_titolare`: `(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1 OR (stato = 'chiusa' AND pg_id IS NULL AND gruppo_id IS NULL)`
+- CHECK `ck_missione_partecipazione_titolare`: `(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) + (regno_id IS NOT NULL) = 1 OR (stato = 'chiusa' AND pg_id IS NULL AND gruppo_id IS NULL AND regno_id IS NULL)`
 - INDEX `ix_missione_partecipazione_gruppo_id`: `gruppo_id`
 - INDEX `ix_missione_partecipazione_missione_id`: `missione_id`
 - INDEX `ix_missione_partecipazione_pg_id`: `pg_id`
+- INDEX `ix_missione_partecipazione_regno_id`: `regno_id`
 - INDEX `ix_missione_partecipazione_stato`: `stato`
 
 ## `missione_report`
@@ -1222,11 +1226,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `chiave` | VARCHAR(40) | sì |  |  |
 | `opportunita` | TEXT | no |  |  |
 | `forma_governo_id` | INTEGER | sì |  | → `voce.id` |
-| `culto_id` | INTEGER | sì |  | → `dio.voce_id` |
 | `moneta_id` | INTEGER | sì |  | → `oggetto.voce_id` |
+| `baratto` | BOOLEAN | no | 0 |  |
 
 - UNIQUE `uq_regno_chiave`: `chiave`
-- INDEX `ix_regno_culto_id`: `culto_id`
 - INDEX `ix_regno_forma_governo_id`: `forma_governo_id`
 - INDEX `ix_regno_moneta_id`: `moneta_id`
 
@@ -1244,6 +1247,20 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_regno_cambio_tasso`: `tasso > 0`
 - UNIQUE `uq_regno_cambio_regno_id_moneta_id_in_moneta_id`: `regno_id`, `moneta_id`, `in_moneta_id`
 - INDEX `ix_regno_cambio_regno_id`: `regno_id`
+
+## `regno_culto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `regno_id` | INTEGER | no |  | → `regno.voce_id` ON DELETE CASCADE |
+| `dio_id` | INTEGER | no |  | → `dio.voce_id` ON DELETE CASCADE |
+| `quota` | INTEGER | no |  |  |
+
+- CHECK `ck_regno_culto_quota`: `quota >= 1 AND quota <= 100`
+- UNIQUE `uq_regno_culto_regno_id_dio_id`: `regno_id`, `dio_id`
+- INDEX `ix_regno_culto_dio_id`: `dio_id`
+- INDEX `ix_regno_culto_regno_id`: `regno_id`
 
 ## `regno_evento`
 

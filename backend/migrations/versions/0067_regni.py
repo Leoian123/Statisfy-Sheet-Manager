@@ -47,11 +47,27 @@ TIPI_PRIMA = ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 's
               'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto')
 TIPI_NUOVI = ('regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano')
 TIPI_DOPO = TIPI_PRIMA + TIPI_NUOVI
-ANNO = 365 * 86400  # D261: il calendario è un contratto; un anno di gioco qui vale 365 giorni
+ANNO = 360 * 86400  # D315: l'anno di gioco ha 360 giorni (12 × 30); il calendario resta un contratto (D261)
 
 # ---------------------------------------------------------------- il mondo di partenza (D289)
-# Valori di seme (D26): il Master li cambia. Le fonti sono D289–D299 e i file del generatore dei PNG
-# (`backend/png/preset/luoghi/regni.yaml`, da cui l'identità dei regni si è spostata qui).
+# Valori di seme (D26): il Master li cambia. Le fonti sono D289–D299, le risposte D309–D318 e i file del generatore
+# dei PNG (`backend/png/preset/luoghi/regni.yaml`, da cui l'identità dei regni si è spostata qui). Il caricatore scrive
+# ciò che lo schema del momento sa tenere (`semina_mondo`): la revisione 0068 porta i culti con la quota e il baratto,
+# e converte i DB seminati prima con il seme di prima.
+
+# D317: i seggi del consiglio di Mysteria, nell'ordine (Aureus è in esilio: nessun seggio)
+CASATE_DI_MYSTERIA = (
+    ("Casata Nocturn", "Signori dell'Ombra, una dei Tre Supremi: spionaggio, intelligence, diplomazia."),
+    ("Casata Argentum", "I Banchieri, una dei Tre Supremi: il sistema bancario e il commercio internazionale."),
+    ("Casata Carmesinus", "La Forza Militare, una dei Tre Supremi: l'esercito cittadino e l'industria bellica."),
+    ("Casata Viridian", "Maestri dell'Alchimia: medicina, alchimia avanzata, ricerca magica."),
+    ("Casata Nix", "Signori del Ghiaccio: conservazione, trasporti, la logistica del freddo."),
+    ("Casata Electrum", "Le Comunicazioni: la rete delle comunicazioni magiche della città."),
+    ("Casata Obsidian", "Gli Architetti: costruzioni, infrastrutture, monumenti."),
+) + tuple((f"Casata da nominare {r}", "Una delle dodici casate: il nome lo darà l'autore (D317).")
+          for r in ("I", "II", "III", "IV"))
+# D309: le sette torri di Valheim (nome, immagine e storia li darà l'autore)
+TORRI_DI_VALHEIM = tuple(f"Torre {r}" for r in ("I", "II", "III", "IV", "V", "VI", "VII"))
 
 MONDO = {
     "piani": [
@@ -66,6 +82,7 @@ MONDO = {
         ("Produzione", "Quanto produce in un anno, in corone di valore."),
         ("Ricchezza", "Il tesoro accumulato, in corone."),
         ("Forza militare", "Quanti armati può schierare."),
+        ("Produzione giornaliera", "Quanti elementi produce in un giorno per chi lo tiene (le torri di Valheim, D309)."),
     ],
     "forme": [
         ("Corte Regia", "Un re o una regina e la sua corte; i nobili tengono le terre come vassalli.",
@@ -119,7 +136,6 @@ MONDO = {
     "monete": [
         ("Solare", 1.0, "La moneta di Qadesh: vale una corona (D299)."),
         ("Aurum", 1.1, "La moneta di Valheim: vale un po' più di una corona (D299)."),
-        ("Corona di Mysteria", 2.3, "La moneta di Mysteria."),
         ("Perla di corrente", None, "La moneta di Abyssos."),
         ("Tael", None, "La moneta dell'Impero Celeste: il valore cambia da regione a regione."),
     ],
@@ -127,7 +143,7 @@ MONDO = {
         {"chiave": "valeria", "nome": "Valeria", "alias": ["Regno di Valeria"],
          "descrizione": "Regno feudale d'oro e grano: un re, le corone, la capitale Lumengarde.",
          "opportunita": "Uno start semplice e frugale: il regno più comune per iniziare. Moneta: la corona.",
-         "forma": "Corte Regia", "culto": "luxor", "moneta": "Corona", "popoli": {"Umano": 85},
+         "forma": "Corte Regia", "culti": {"luxor": 100}, "moneta": "Corona", "popoli": {"Umano": 85},
          "produce": ["Cibo e bevande", "Risorse grezze"], "cerca": ["Armi"], "cambi": [],
          "seggi": [("Re", "Re di Valeria", True, "Successione ereditaria", None, 1)]},
         {"chiave": "frostland", "nome": "Frostland", "alias": ["Le Frostland"],
@@ -135,50 +151,54 @@ MONDO = {
                         "ghiacci del nord. Si commercia a baratto. Nemici naturali di Valeria, alleati temporanei di "
                         "Qadesh.",
          "opportunita": "Ghiacci del nord e popoli duri: clan, forza e baratto.",
-         "forma": "Confederazione", "culto": None, "moneta": None, "popoli": {"Umano": 70, "Nano": 25},
+         "forma": "Confederazione", "culti": {}, "moneta": None, "baratto": True, "popoli": {"Umano": 70, "Nano": 25},
          "produce": ["Risorse grezze"], "cerca": ["Cibo e bevande"], "cambi": [],
          "seggi": [("Capo dei clan", "Capo dei clan delle Frostland", True, "Elezione", None, 1)]},
         {"chiave": "qadesh", "nome": "Qadesh", "alias": ["Impero delle Sabbie Dorate"],
          "descrizione": "Impero del sole e della sabbia: la corte dell'imperatrice, manifestazione di Solaria, a "
                         "Solaris Magna. Occupa Tilea, strappata a Valeria.",
          "opportunita": "Terre sconfinate ed esotiche: sole, sabbia e rotte carovaniere.",
-         "forma": "Corte Imperiale", "culto": "solaria", "moneta": "Solare",
+         "forma": "Corte Imperiale", "culti": {"solaria": 100}, "moneta": "Solare",
          "popoli": {"Umano": 80, "Elementale minore": 15},
          "produce": ["Essenze elementali"], "cerca": ["Risorse grezze"], "cambi": [("Solare", "Corona", 1.0)],
          "seggi": [("Imperatrice", "Imperatrice di Qadesh", True, "Successione ereditaria", None, 1)]},
         {"chiave": "mysteria", "nome": "Mysteria", "alias": ["Libera Città-Stato di Mysteria"],
-         "descrizione": "Città-stato dei Metadrakon, governata dalle dodici famiglie. Vi corre ogni moneta e vi sta "
-                        "il più grande deposito bancario del continente occidentale.",
-         "opportunita": "Essere buttato nella mischia: potere, segreti e dodici famiglie.",
-         "forma": "Consiglio", "culto": None, "moneta": "Corona di Mysteria", "popoli": {},
-         "produce": ["Contratti"], "cerca": ["Artefatti antichi"], "cambi": [("Corona di Mysteria", "Corona", 2.3)],
-         "seggi": [(f"Capofamiglia {r}", "Capofamiglia di Mysteria", False, "Successione ereditaria", None, i)
-                   for i, r in enumerate(("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"), 1)]},
+         "descrizione": "Città-stato dei Metadrakon, governata dalle dodici casate draconiche. Vi corre ogni moneta e "
+                        "vi sta il più grande deposito bancario del continente occidentale. La casata Aureus, un tempo "
+                        "dominante, è in esilio dopo il colpo di stato fallito del 1743: non ha seggio nel consiglio.",
+         "opportunita": "Essere buttato nella mischia: potere, segreti e dodici casate.",
+         # D312: Mysteria usa la corona di Valeria e commercia in ogni moneta
+         "forma": "Consiglio", "culti": {}, "moneta": "Corona", "popoli": {},
+         "produce": ["Contratti"], "cerca": ["Artefatti antichi"], "cambi": [],
+         # D317, D318: i seggi sono delle casate (testo dell'autore in docs/migrazione/allegati/mysteria_casate.md),
+         # vuoti; quattro casate non hanno ancora un nome
+         "seggi": [(nome, "Capofamiglia di Mysteria", False, "Successione ereditaria", None, i, descr)
+                   for i, (nome, descr) in enumerate(CASATE_DI_MYSTERIA, 1)]},
         {"chiave": "boudicca", "nome": "Boudicca", "alias": [],
          "descrizione": "Città-stato di una gilda mercantile, nata su una nave che si sposta lungo la costa.",
          "opportunita": "I commerci lungo la costa, su una città che naviga.",
-         "forma": "Gilda mercantile", "culto": None, "moneta": "Corona", "popoli": {},
+         "forma": "Gilda mercantile", "culti": {}, "moneta": "Corona", "popoli": {},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [("Capo della gilda", "Capo della gilda di Boudicca", True, "Elezione", None, 1)]},
         {"chiave": "libertaria", "nome": "Libertaria", "alias": [],
          "descrizione": "Federazione piratesca di navi che si scompongono e si ricompongono; il re dei pirati è "
                         "eletto.",
          "opportunita": "La vita dei pirati: navi, bottini e un re eletto.",
-         "forma": "Federazione piratesca", "culto": None, "moneta": None, "popoli": {},
+         "forma": "Federazione piratesca", "culti": {}, "moneta": None, "popoli": {},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [("Re dei pirati", "Re dei pirati", True, "Acclamazione dei capitani", None, 1)]},
         {"chiave": "eldermoor", "nome": "Eldermoor", "alias": ["Confederazione Silvana"],
          "descrizione": "La grande foresta degli elfi, governata dal Consiglio degli Alberi Antichi e dai suoi "
                         "druidi.",
          "opportunita": "Foreste verde e oro, tradizioni antiche.",
-         "forma": "Consiglio", "culto": None, "moneta": None, "popoli": {"Elfo": 60, "Umano": 30, "Halfling": 10},
+         "forma": "Consiglio", "culti": {}, "moneta": None, "popoli": {"Elfo": 60, "Umano": 30, "Halfling": 10},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [("Gran druido", "Gran druido di Eldermoor", True, "Elezione", None, 1)]},
         {"chiave": "valheim", "nome": "Valheim", "alias": ["Libera Città-Stato di Valheim"],
          "descrizione": "Città-stato dell'alchimia nei Liberi Confini, in neutralità perenne. La governa il "
                         "consiglio dei 7: ogni torre elegge il suo arcialchimista, ogni 7 anni.",
          "opportunita": "L'alchimia e le sue torri, in una città che non prende parte.",
-         "forma": "Consiglio", "culto": "ferrum", "moneta": "Aurum", "popoli": {},
+         "forma": "Consiglio", "culti": {"ferrum": 100}, "moneta": "Aurum", "popoli": {},
          "produce": ["Pozioni", "Tinture alchemiche"], "cerca": ["Componenti arcane"],
          "cambi": [("Aurum", "Corona", 1.1)],
          "seggi": [(f"Arcialchimista della torre {r}", "Arcialchimista di Valheim", False, "Elezione della torre",
@@ -187,26 +207,26 @@ MONDO = {
         {"chiave": "abyssos", "nome": "Abyssos", "alias": ["Regno Profondo di Abyssos"],
          "descrizione": "Il regno in fondo al mare.",
          "opportunita": "Il regno sotto il mare.",
-         "forma": "Corte Regia", "culto": "verdania", "moneta": "Perla di corrente", "popoli": {},
+         "forma": "Corte Regia", "culti": {"verdania": 100}, "moneta": "Perla di corrente", "popoli": {},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [("Sovrano", "Sovrano di Abyssos", True, "Successione ereditaria", None, 1)]},
         {"chiave": "raijin", "nome": "Raijin", "alias": ["Impero di Raijin"],
          "descrizione": "L'isola oltre il mare delle nebbie, l'Arcipelago delle Tempeste: uno shogunato.",
          "opportunita": "L'isola oltre le nebbie, e il suo shogun.",
-         "forma": "Shogunato", "culto": None, "moneta": None, "popoli": {},
+         "forma": "Shogunato", "culti": {}, "moneta": None, "popoli": {},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [("Shogun", "Shogun di Raijin", True, "Successione ereditaria", None, 1)]},
         {"chiave": "impero_celeste", "nome": "Impero Celeste", "alias": ["Tianlong Diguo"],
          "descrizione": "L'impero del continente orientale. Il Trono di Giada è vuoto; dieci seggi hanno le loro "
                         "capitali.",
          "opportunita": "Il wuxia: le arti marziali e le Tre Vie del continente orientale.",
-         "forma": "Corte Imperiale", "culto": None, "moneta": "Tael", "popoli": {},
+         "forma": "Corte Imperiale", "culti": {}, "moneta": "Tael", "popoli": {},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [("Trono di Giada", "Imperatore Celeste", True, "Successione ereditaria", None, 1)]},
         {"chiave": "traysimos", "nome": "Accademia di Traysimos", "alias": ["Traysimos"],
          "descrizione": "L'accademia volante dei tre arcimaghi.",
          "opportunita": "Lo studio della magia, in un'accademia che vola.",
-         "forma": "Accademia", "culto": None, "moneta": None, "popoli": {},
+         "forma": "Accademia", "culti": {}, "moneta": None, "popoli": {},
          "produce": [], "cerca": [], "cambi": [],
          "seggi": [(f"Arcimago {r}", "Arcimago di Traysimos", False, "Elezione", None, i)
                    for i, r in enumerate(("I", "II", "III"), 1)]},
@@ -231,6 +251,12 @@ MONDO = {
         ("Fujigakure", "Città", "raijin", None, True, {"Abitanti": 300000}, "La capitale dello shogun."),
         ("L'Accademia volante", "Città", "traysimos", None, True, {}, "L'accademia dei tre arcimaghi, nel cielo."),
     ],
+    # D309: ogni torre di Valheim è un possedimento del regno, dentro la città, amministrato dal seggio del suo
+    # arcialchimista (chi lo elegge è il gruppo della torre: seggio_elettore), con la sua produzione al giorno
+    # (nome, seggio che la amministra, {misura: valore}, descrizione)
+    "torri": [(nome, f"Arcialchimista della torre {nome.split()[-1]}", {"Produzione giornaliera": 0},
+               "Una delle sette torri dell'alchimia di Valheim, e la comunità che la abita. Nome, immagine e storia li "
+               "darà l'autore (D309).") for nome in TORRI_DI_VALHEIM],
     # (regno, altro, tipo, nota)
     "relazioni": [
         ("frostland", "valeria", "Inimicizia", "Nemici naturali."),
@@ -275,12 +301,13 @@ def _t(nome: str, *colonne: str) -> sa.Table:
     """Una tabella nuova vista dalla revisione: solo le colonne che il seme scrive."""
     tipi = {"nome": sa.String, "descrizione": sa.Text, "opportunita": sa.Text, "chiave": sa.String, "verso": sa.String,
             "tipo": sa.String, "nota": sa.String, "creato_at": sa.String, "capitale": sa.Boolean, "pubblica": sa.Boolean,
-            "vista": sa.Boolean, "valore": sa.Float, "tasso": sa.Float, "portata": sa.Float}
+            "vista": sa.Boolean, "valore": sa.Float, "tasso": sa.Float, "portata": sa.Float, "baratto": sa.Boolean}
     return sa.Table(nome, sa.MetaData(), *[sa.Column(c, tipi.get(c, sa.Integer), primary_key=(c == colonne[0]))
                                            for c in colonne])
 
 
-regno_t = _t("regno", "voce_id", "chiave", "opportunita", "forma_governo_id", "culto_id", "moneta_id")
+regno_t = _t("regno", "voce_id", "chiave", "opportunita", "forma_governo_id", "culto_id", "moneta_id", "baratto")
+culto_t = _t("regno_culto", "id", "regno_id", "dio_id", "quota")
 popolo_t = _t("regno_popolo", "id", "regno_id", "razza_id", "quota")
 mercato_t = _t("regno_mercato", "id", "regno_id", "verso", "oggetto_id", "categoria_id", "nota")
 cambio_t = _t("regno_cambio", "id", "regno_id", "moneta_id", "in_moneta_id", "tasso")
@@ -288,9 +315,9 @@ relazione_t = _t("regno_relazione", "id", "regno_id", "altro_id", "tipo_id", "da
 mod_t = _t("misura_modificatore", "id", "fonte_id", "misura_id", "tipo", "valore")
 tipo_poss_t = _t("tipo_possedimento", "voce_id", "emerge_da_id", "emerge_soglia", "portata")
 poss_t = _t("possedimento", "id", "nome", "descrizione", "tipo_id", "contenitore_id", "regno_id", "capitale",
-            "creato_at")
+            "creato_at", "amm_seggio_id")
 poss_misura_t = _t("possedimento_misura", "possedimento_id", "misura_id", "valore")
-seggio_t = _t("seggio", "id", "regno_id", "nome", "titolo_id", "legge_id", "mandato_s", "ordine")
+seggio_t = _t("seggio", "id", "regno_id", "nome", "descrizione", "titolo_id", "legge_id", "mandato_s", "ordine")
 
 
 def _in(col: str, valori) -> str:
@@ -645,6 +672,8 @@ def semina_mondo(conn) -> dict[str, int]:
             conn.execute(voce_flag.insert().values(voce_id=leggi[nome], flag=f, valore=None))
     monete = {nome: _moneta(conn, nome, valore, descr, ora) for nome, valore, descr in MONDO["monete"]}
     regni = {}
+    colonne_regno = _colonne(conn, "regno")
+    con_culti = "regno_culto" in _tabelle(conn)  # D314 (revisione 0068); prima, il solo culto maggioritario
     for r in MONDO["regni"]:
         rid = _voce(conn, "regno", r["nome"], r["descrizione"], ora)
         regni[r["chiave"]] = rid
@@ -653,9 +682,15 @@ def semina_mondo(conn) -> dict[str, int]:
         moneta = None
         if r["moneta"]:
             moneta = monete.get(r["moneta"]) or _moneta(conn, r["moneta"], None, None, ora)
-        culto = conn.scalar(sa.select(dio.c.voce_id).where(dio.c.chiave == r["culto"])) if r["culto"] else None
-        conn.execute(regno_t.insert().values(voce_id=rid, chiave=r["chiave"], opportunita=r["opportunita"],
-                                             forma_governo_id=forme[r["forma"]], culto_id=culto, moneta_id=moneta))
+        culti = [(d, q) for k, q in sorted(r["culti"].items(), key=lambda x: -x[1])
+                 if (d := conn.scalar(sa.select(dio.c.voce_id).where(dio.c.chiave == k))) is not None]
+        valori = {"voce_id": rid, "chiave": r["chiave"], "opportunita": r["opportunita"],
+                  "forma_governo_id": forme[r["forma"]], "moneta_id": moneta,
+                  "culto_id": culti[0][0] if culti else None, "baratto": bool(r.get("baratto"))}
+        conn.execute(regno_t.insert().values(**{k: v for k, v in valori.items() if k in colonne_regno}))
+        if con_culti:
+            for d, q in culti:
+                conn.execute(culto_t.insert().values(regno_id=rid, dio_id=d, quota=q))
         for nome_razza, quota in r["popoli"].items():
             conn.execute(popolo_t.insert().values(regno_id=rid, razza_id=_razza(conn, nome_razza, ora), quota=quota))
         for verso in ("produce", "cerca"):
@@ -667,8 +702,9 @@ def semina_mondo(conn) -> dict[str, int]:
             da_id = monete.get(da) or _moneta(conn, da, None, None, ora)
             a_id = monete.get(a) or _moneta(conn, a, None, None, ora)
             conn.execute(cambio_t.insert().values(regno_id=rid, moneta_id=da_id, in_moneta_id=a_id, tasso=tasso))
-        for nome, nome_titolo, unico, legge, mandato, ordine in r["seggi"]:
-            conn.execute(seggio_t.insert().values(regno_id=rid, nome=nome, titolo_id=_titolo(conn, nome_titolo, unico, ora),
+        for nome, nome_titolo, unico, legge, mandato, ordine, *descr in r["seggi"]:
+            conn.execute(seggio_t.insert().values(regno_id=rid, nome=nome, descrizione=descr[0] if descr else "",
+                                                  titolo_id=_titolo(conn, nome_titolo, unico, ora),
                                                   legge_id=leggi[legge], mandato_s=mandato, ordine=ordine))
             fatte["seggi"] += 1
         fatte["regni"] += 1
@@ -683,9 +719,32 @@ def semina_mondo(conn) -> dict[str, int]:
             conn.execute(poss_misura_t.insert().values(possedimento_id=pid, misura_id=misure[misura],
                                                        valore=float(valore)))
         fatte["possedimenti"] += 1
+    fatte["possedimenti"] += semina_torri(conn, regni["valheim"], poss["Valheim"], ora)
     for a, b, tipo, nota in MONDO["relazioni"]:
         conn.execute(relazione_t.insert().values(regno_id=regni[a], altro_id=regni[b], tipo_id=relazioni[tipo],
                                                  dall_ora=adesso, pubblica=True, vista=True, nota=nota))
+    return fatte
+
+
+def semina_torri(conn, valheim: int, citta: int | None, ora: str) -> int:
+    """**Le torri di Valheim** (D309): un possedimento «Torre» per ognuna, del regno di Valheim, dentro la città,
+    amministrato dal seggio del suo arcialchimista, con la sua produzione al giorno (0: i numeri li darà l'autore).
+    La usano `semina_mondo` e la revisione 0068 (sui DB seminati prima). Ritorna quante ne ha seminate."""
+    tipo = conn.scalar(sa.select(voce.c.id).where(voce.c.tipo == "tipo_possedimento",
+                                                  voce.c.nome_norm == norm("Torre")))
+    if tipo is None:
+        return 0
+    misure = {nome: _voce(conn, "misura", nome, descr, ora) for nome, descr in MONDO["misure"]}
+    fatte = 0
+    for nome, seggio, numeri, descr in MONDO["torri"]:
+        sid = conn.scalar(sa.select(seggio_t.c.id).where(seggio_t.c.regno_id == valheim, seggio_t.c.nome == seggio))
+        pid = conn.execute(poss_t.insert().values(
+            nome=nome, descrizione=descr, tipo_id=tipo, contenitore_id=citta, regno_id=valheim, capitale=False,
+            creato_at=ora, amm_seggio_id=sid)).inserted_primary_key[0]
+        for misura, valore in numeri.items():
+            conn.execute(poss_misura_t.insert().values(possedimento_id=pid, misura_id=misure[misura],
+                                                       valore=float(valore)))
+        fatte += 1
     return fatte
 
 

@@ -1568,10 +1568,10 @@ Che cosa cambia al tavolo:
 
 Il mondo di partenza (valori di seme, D26; li cambi tu dalle rotte o, dal passo 2, dalle schermate):
 
-- Dodici regni con forma di governo, culto, moneta, popoli, mercato, cambi e seggi; i Liberi Confini come regione senza titolare; quattordici possedimenti (le capitali, Alba Chiara, Tilea, la regione); tre relazioni (Frostland–Valeria inimicizia, Frostland–Qadesh alleanza temporanea, Qadesh–Valeria occupazione di Tilea). Nessuna posizione sulla mappa (non invento la geografia) e nessuno siede nei seggi (i regnanti sono PNG che il programma non ha ancora: li insedi tu).
+- Dodici regni con forma di governo, culto, moneta, popoli, mercato, cambi e seggi; i Liberi Confini come regione senza titolare; quattordici possedimenti (le capitali, Alba Chiara, Tilea, la regione); tre relazioni (Frostland–Valeria inimicizia, Frostland–Qadesh alleanza temporanea, Qadesh–Valeria occupazione di Tilea). Nessuna posizione sulla mappa (non invento la geografia) e nessuno siede nei seggi (i regnanti sono PNG che il programma non ha ancora: li insedi tu). **Confermato con D318.**
 - Forme di governo e i loro modificatori (inventati da me, piccoli): Corte Regia +10% produzione; Corte Imperiale +15% forza militare; Consiglio +10% ricchezza; Tirannide +20% forza militare e −10% produzione; Confederazione +10% forza militare; Gilda mercantile +20% ricchezza; Federazione piratesca +10% forza e −10% produzione; Shogunato +15% forza; Accademia +5% ricchezza.
 - Misure: Abitanti, Produzione, Ricchezza, Forza militare. Tipi di possedimento con la portata: Città 10, Villaggio 3, Castello 5, Miniera 2, Porto 4, Zona di interesse 2, Nave 1, Orda 5, Torre 1, Quartiere (nessuna), Provincia 50 (emerge da 5 città), Regione 100. Piani: Continente occidentale, Continente orientale, Profondità marine, Cieli.
-- Monete nuove: Solare (1 corona), Aurum (1,1: «un po' di più» di D299; il file del generatore diceva 1 «deciso»), Corona di Mysteria (2,3, dal Supplemento), Perla di corrente e Tael (valore non definito). Un anno di gioco vale 365 giorni (il mandato di Valheim è 7 × 365 giorni).
+- Monete nuove: Solare (1 corona), Aurum (1,1: «un po' di più» di D299; il file del generatore diceva 1 «deciso»; **confermato con D313**, e il file ora dice 1,1), Corona di Mysteria (2,3, dal Supplemento; **tolta con D312**), Perla di corrente e Tael (valore non definito). Un anno di gioco vale 365 giorni (il mandato di Valheim è 7 × 365 giorni; **360 giorni con D315**).
 
 Test riscritti, e perché:
 
@@ -1588,7 +1588,7 @@ Scelte da guardare (ipotesi adottate):
 2. **Il seme dell'app legge un file delle migrazioni** (scelta 4002): il mondo di partenza sta una volta sola, nella revisione 0067, e l'app lo carica da lì su un DB nuovo. Più semplice di due copie uguali, ma insolito (l'app dipende da `migrations/versions/0067_regni.py`). Se preferisci, lo sposto in un file di dati letto da tutti e due.
 3. **La chiave del regno per il generatore** (`regno.chiave`, scelta 4060): i file YAML non possono conoscere gli id del database, quindi il legame è una chiave stabile (come `dio.chiave`). I PNG generati tengono il luogo come testo («valeria/villaggio»), come prima.
 4. **Il modificatore di un dominio è una tabella sua** (`misura_modificatore`, scelta 4006), non una riga di `modificatore` (che cambia i numeri di un portatore, con un vocabolario chiuso dei bersagli). Unirli vorrebbe dire un bersaglio «misura» nel motore dei modificatori.
-5. **Il contenitore è geografia** (scelta 4014): un quartiere senza titolare dentro la città del re è terra di nessuno e non conta nel dominio del re. L'alternativa: un possedimento senza titolare dentro uno con titolare è di quel titolare.
+5. **Il contenitore è geografia** (scelta 4014): un quartiere senza titolare dentro la città del re è terra di nessuno e non conta nel dominio del re. L'alternativa: un possedimento senza titolare dentro uno con titolare è di quel titolare. **Risposta: D316** (confermato).
 6. **Il dominio somma i numeri, poi applica i pezzi del titolare** (scelta 4013): i modificatori dei vassalli non salgono (la Tirannide di un vassallo non cambia il dominio del re). Le province emerse contano solo i possedimenti propri, non quelli dei vassalli.
 7. **La capitale** è un segno sul possedimento (`capitale`); chi conquista una capitale non ne fa la sua da sé (scelta 4012).
 8. **Un seggio mai occupato non è un avviso** (scelta 4042): i 31 seggi del seme sono vuoti e non danno avvisi finché non ci siede qualcuno; un seggio che ha avuto qualcuno e lo perde (un PG eliminato) sì.
@@ -1597,15 +1597,67 @@ Scelte da guardare (ipotesi adottate):
 
 Domande (con l'ipotesi adottata):
 
-1. **La torre di Valheim come entità** (D300, scelta 4033). Ipotesi: chi elegge può essere un gruppo (D125) finché non c'è la gilda; il seme non crea le sette torri come gruppi (i membri non li conosco). Domanda: una torre è una gilda, un gruppo, o un possedimento con i suoi membri?
-2. **Il regno come titolare di una missione** (D274, scelta 4071). Non fatto: tocca il vincolo del titolare e 37 punti di `missioni.py`. Domanda: per una missione del regno, chi incassa e chi la conosce? I PG che siedono nei suoi seggi, i suoi cittadini, chi la riceve da un funzionario?
-3. **La moneta dei regni di cui i documenti tacciono**: Boudicca usa la corona (ipotesi: commercia sulla costa di Valeria); Libertaria, Eldermoor, Raijin, Traysimos non hanno moneta, il che nel programma vuol dire **baratto**. Domanda: va bene, o serve «moneta non definita» distinta dal baratto?
-4. **La moneta di Mysteria**: D289 dice «corone e ogni moneta»; il generatore aveva la corona di Mysteria (2,3 corone). Ipotesi: la Corona di Mysteria con il cambio 2,3. Domanda: è la corona di Valeria o una sua?
-5. **Il culto**: Qadesh ha Solaria (D289: «manifestazione di Solaria»; il generatore diceva «Luxor attraverso Solaria»), Abyssos Verdania (il generatore diceva «Verdania e Vahextrasza», che non è nel catalogo degli dei). Gli altri regni senza culto. Domanda: un regno può avere più culti maggioritari?
-6. **Le 12 famiglie di Mysteria** sono 12 seggi «Capofamiglia I…XII» con il titolo non unico «Capofamiglia di Mysteria» e la successione ereditaria; il casato è un contratto (D303). Domanda: i nomi delle famiglie?
-7. **Un anno di gioco = 365 giorni** per il mandato di Valheim (D261: il calendario è un contratto). Domanda: quanti giorni ha l'anno?
+1. **La torre di Valheim come entità** (D300, scelta 4033). Ipotesi: chi elegge può essere un gruppo (D125) finché non c'è la gilda; il seme non crea le sette torri come gruppi (i membri non li conosco). Domanda: una torre è una gilda, un gruppo, o un possedimento con i suoi membri? **Risposta: D309** (un possedimento e una gilda, con gli elementi prodotti al giorno).
+2. **Il regno come titolare di una missione** (D274, scelta 4071). Non fatto: tocca il vincolo del titolare e 37 punti di `missioni.py`. Domanda: per una missione del regno, chi incassa e chi la conosce? I PG che siedono nei suoi seggi, i suoi cittadini, chi la riceve da un funzionario? **Risposta: D310** (la conoscono i cittadini, incassa chi la chiude).
+3. **La moneta dei regni di cui i documenti tacciono**: Boudicca usa la corona (ipotesi: commercia sulla costa di Valeria); Libertaria, Eldermoor, Raijin, Traysimos non hanno moneta, il che nel programma vuol dire **baratto**. Domanda: va bene, o serve «moneta non definita» distinta dal baratto? **Risposta: D311** (il baratto è una scelta; non definita = la corona di Valeria).
+4. **La moneta di Mysteria**: D289 dice «corone e ogni moneta»; il generatore aveva la corona di Mysteria (2,3 corone). Ipotesi: la Corona di Mysteria con il cambio 2,3. Domanda: è la corona di Valeria o una sua? **Risposta: D312** (la corona di Valeria).
+5. **Il culto**: Qadesh ha Solaria (D289: «manifestazione di Solaria»; il generatore diceva «Luxor attraverso Solaria»), Abyssos Verdania (il generatore diceva «Verdania e Vahextrasza», che non è nel catalogo degli dei). Gli altri regni senza culto. Domanda: un regno può avere più culti maggioritari? **Risposta: D314** (più culti con la quota; il maggioritario ha la quota più alta).
+6. **Le 12 famiglie di Mysteria** sono 12 seggi «Capofamiglia I…XII» con il titolo non unico «Capofamiglia di Mysteria» e la successione ereditaria; il casato è un contratto (D303). Domanda: i nomi delle famiglie? **Risposta: D317** (le casate draconiche; 4 su 12 senza nome).
+7. **Un anno di gioco = 365 giorni** per il mandato di Valheim (D261: il calendario è un contratto). Domanda: quanti giorni ha l'anno? **Risposta: D315** (360 giorni, dodici mesi da 30).
 
 Non fatto in questo passo (passo 2 e contratti): le schermate del Master per regni, pezzi, possedimenti, seggi, vassalli, inneschi e avvisi; le viste del giocatore (i regni pubblici, la cittadinanza); il regno come titolare e destinatario di una missione (D274); rivendicazioni (D305), casato e legami fra PNG (D303), mappa e confini, simulazione del mercato, percezione graduale (D308), calendario.
+
+## Risposte del 02/12 sui regni (D309–D318)
+
+Revisione `0068`. Scelte tecniche 4082–4093 in DECISIONI; codice in `backend/app/regni.py`, `routers/regni.py`,
+`missioni.py`, `routers/missioni.py` (solo il testo), `models.py`, `mech.py` e `rules.py` (l'anno), le revisioni
+`0067_regni.py` (il seme nuovo) e `0068_regni_risposte.py` (nuova), il file del generatore `png/regole.yaml`; frontend
+`lib/format.ts` (l'anno); regole in [REGOLE/regni.md](REGOLE/regni.md) e [REGOLE/missioni.md](REGOLE/missioni.md);
+test in `test_regni.py`.
+
+Che cosa cambia al tavolo (dalle rotte: le schermate dei regni sono il passo 2):
+
+- **Le sette torri di Valheim** (D309) sono possedimenti del regno, dentro la città: «Torre I»…«Torre VII», ognuna
+  amministrata dal seggio del suo arcialchimista, con la misura nuova «Produzione giornaliera» a 0. Nomi, immagini,
+  storia e numeri li dai tu; la torre come gilda arriverà con le gilde (scelta 4085).
+- **Una missione può essere di un regno** (D310): il Master la apre per un regno; la vedono i PG suoi cittadini; alla
+  chiusura il Master indica il PG che la chiude, che riceve tutte le ricompense. Chi siede in un seggio del regno può
+  offrirgli una sua missione (D274), e l'offerta la decide chi siede nei seggi del regno. Il frontend non ha ancora la
+  scelta «regno» (passo 2 dei regni): il Master lo fa dalle rotte.
+- **Moneta** (D311, D312, D313): le Frostland barattano; Boudicca, Libertaria, Eldermoor, Raijin, Traysimos e Mysteria
+  usano la corona (le ultime cinque come «non definita»); la «Corona di Mysteria» non c'è più (archiviata sui DB che
+  l'avevano); l'aurum vale 1,1 corone anche nel generatore dei PNG.
+- **Culti** (D314): ogni regno ha i suoi culti con la quota (oggi uno, al 100); il culto mostrato è il maggioritario.
+- **L'anno ha 360 giorni** (D315): anche le ricariche e le durate scritte in anni («2 anni» = 720 giorni) e il testo
+  «tra N anni»; i mandati di Valheim sono 7 anni da 360 giorni.
+- **Mysteria** (D317, D318): undici seggi vuoti, uno per casata (sette con il nome, quattro «Casata da nominare
+  I–IV»), con una riga di descrizione; Aureus, in esilio, non ha seggio. Il dodicesimo seggio di prima si toglie.
+- Sui dati di oggi (copia alla 0064 portata alla 0068) il mondo nasce già nuovo; su un DB seminato prima cambia solo
+  ciò che è ancora uguale al seme di prima (scelta 4083).
+
+Verifica: serie normale 1494 (1485 + 9 nuovi in `test_regni.py`), storiche 137, frontend 240 e `tsc -b` puliti; una
+copia dei dati veri (alla 0064) migrata alla 0068 con «Tutto a posto»: dodici regni, solo le Frostland a baratto,
+Mysteria con la corona e undici seggi delle casate, sette torri, mandati di Valheim da 7 × 360 giorni.
+
+Test riscritti, e perché:
+
+- `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`, `test_d84_d86.py::test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_foreign_keys`, `frontend/tests/format.test.ts`: un anno di gioco ha 360 giorni (D315), non 365.
+- `test_regni.py`: `ANNO` vale 360 giorni (D315); i test di D300, D302, D306 non cambiano altro.
+
+Domande nuove (con l'ipotesi adottata):
+
+1. **Due culti alla pari** (D314, scelta 4086). Ipotesi: con due culti alla pari in testa nessuno è maggioritario
+   (`culto` vuoto). Domanda: va bene, o vince il primo scritto?
+2. **Ciò che concede una missione di un regno** (D310, scelta 4090). Ipotesi: come per un gruppo, le passive e gli
+   status della missione valgono per tutti i suoi membri, cioè per tutti i PG cittadini, finché è aperta. Domanda: va
+   bene, o una missione di un regno concede solo a chi la chiude (o a nessuno)?
+3. **Chi chiude la missione di un regno** (D310). Ipotesi: un PG qualunque, scelto dal Master, anche non cittadino (un
+   mercenario straniero). Domanda: va bene, o deve essere un cittadino?
+4. **Chi estende una missione al regno** (D274, scelta 4091). Ipotesi: basta sedere in un seggio qualunque del regno
+   (anche uno degli undici di Mysteria). Domanda: serve una facoltà precisa del titolo (il re sì, un consigliere no)?
+5. **La corona come voce di riferimento** (D311, scelta 4087). Ipotesi: la moneta non definita è la «Corona» del
+   catalogo, trovata per il nome con cui la seminano gli oggetti (D161). Se la rinomini, la moneta non definita non si
+   trova più. Domanda: va bene, o la «moneta di conto» diventa una scelta del Master (un segno su una moneta)?
 
 ## Percezione dell'avversario (da progettare, D243)
 

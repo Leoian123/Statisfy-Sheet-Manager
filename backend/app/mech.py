@@ -118,14 +118,14 @@ CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9}|
 CodiceRisorsa = Annotated[str, Field(pattern=r"^([a-z][a-z0-9]{0,9}|voce:[0-9]{1,12})?$")]
 # Le unità di una ricarica (D73): i turni di scontro oppure tempo di gioco, anche molto lungo. Tutte si contano sul
 # tempo di gioco (D15), in secondi: `CD_SECONDI` è l'unico punto che dice quanto dura ciascuna (un mese = 30 giorni,
-# un anno = 365: il mondo non ha ancora un calendario, vedi DOMANDE_IN_SOSPESO «Dopo D61–D82»).
+# un anno = 360 giorni, D315: dodici mesi da 30; il calendario completo resta un contratto, D261).
 CD_UNITS = {"turni": "turni", "minuti": "minuti", "ore": "ore", "giorni": "giorni", "settimana": "settimane",
             "mesi": "mesi", "anni": "anni"}
 CD_UNO = {"turni": "turno", "minuti": "minuto", "ore": "ora", "giorni": "giorno", "settimana": "settimana",
           "mesi": "mese", "anni": "anno"}
 TURNO_SECONDI = 6  # la durata di un turno di scontro: la stessa di rules.TURNO_SECONDI (un test le confronta)
 CD_SECONDI = {"turni": TURNO_SECONDI, "minuti": 60, "ore": 3600, "giorni": 86400, "settimana": 7 * 86400,
-              "mesi": 30 * 86400, "anni": 365 * 86400}
+              "mesi": 30 * 86400, "anni": 360 * 86400}
 CD_MAX = 9999
 KINDS = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "attacco": "Attacco",
          "passiva": "Passiva"}

@@ -1966,8 +1966,8 @@ class MissioneAllegato(Base):
 
 class MissionePartecipazione(Base):
     """**Una partecipazione** (D244): un titolare che ha preso la missione, con i suoi obiettivi, i suoi finali, il suo
-    tempo. Il titolare è esattamente uno fra un PG e un gruppo (D125); gilde e regni avranno la loro colonna nello
-    stesso vincolo. `stato`: aperta o chiusa; chiusa = con il finale raggiunto (`missione_finale.raggiunto_at`).
+    tempo. Il titolare è esattamente uno fra un PG, un gruppo (D125) e un regno (D310, revisione 0068); le gilde
+    avranno la loro colonna nello stesso vincolo. `stato`: aperta o chiusa; chiusa = con il finale raggiunto (`missione_finale.raggiunto_at`).
     `incassano` (D251, solo per un gruppo): se il party è cambiato, i membri all'apertura o quelli alla chiusura.
     Il tempo (D261): `aperta_ora` e `chiusa_ora` = l'ora dell'orologio della campagna all'apertura e alla chiusura;
     il tempo impiegato è la differenza (D252).
@@ -1980,8 +1980,9 @@ class MissionePartecipazione(Base):
     Master: vuota = da decidere (è un avviso), `aperta`, `scartata`."""
     __tablename__ = "missione_partecipazione"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1 OR "
-                        "(stato = 'chiusa' AND pg_id IS NULL AND gruppo_id IS NULL)", name="titolare"),
+        CheckConstraint("(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) + (regno_id IS NOT NULL) = 1 OR "
+                        "(stato = 'chiusa' AND pg_id IS NULL AND gruppo_id IS NULL AND regno_id IS NULL)",
+                        name="titolare"),
         CheckConstraint("missione_id IS NOT NULL OR stato = 'chiusa'", name="missione"),
         CheckConstraint(_in("stato", _STATI_PARTECIPAZIONE), name="stato"),
         CheckConstraint("incassano IS NULL OR " + _in("incassano", _MOMENTI_MISSIONE), name="incassano"),
@@ -1995,6 +1996,8 @@ class MissionePartecipazione(Base):
                                               default=None, index=True)
     gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta", index=True)
     incassano: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
     aperta_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
@@ -2175,8 +2178,9 @@ class MissioneOfferta(Base):
     """**Un'offerta di condivisione** (D267, D274, revisioni 0061 e 0063): il giocatore di `da_pg_id`, che ha accesso
     alla partecipazione aperta `partecipazione_id` (titolare, membro del gruppo titolare, o committente di un suo
     finale), la offre al PG di un altro giocatore (`a_pg_id`) o a un gruppo (`a_gruppo_id`, D274: la partecipazione
-    nata è del gruppo): esattamente uno dei due. Domani un PNG immortale o un regno avranno la loro colonna nello stesso
-    vincolo (contratto, D271, D274). `con_progresso` (D274): la partecipazione nata parte dagli obiettivi di quella
+    nata è del gruppo) o a un regno (`a_regno_id`, D274, D310, revisione 0068: chi siede in un suo seggio estende il
+    mandato al regno): esattamente uno. Domani un PNG immortale avrà la sua colonna nello stesso vincolo (contratto,
+    D271). `con_progresso` (D274): la partecipazione nata parte dagli obiettivi di quella
     condivisa com'erano all'accettazione (poi ognuna va per conto suo); falso = da capo. Il destinatario la accetta
     (nasce la partecipazione, `nata_id`) o la rifiuta; chi la offre la ritira. È una proposta fra giocatori: non passa
     dal Master (le richieste di decisione sono il canale verso chi decide)."""
@@ -2184,7 +2188,8 @@ class MissioneOfferta(Base):
     __table_args__ = (
         CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
         CheckConstraint("a_pg_id IS NULL OR da_pg_id <> a_pg_id", name="altro_pg"),
-        CheckConstraint("(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) = 1", name="destinatario"),
+        CheckConstraint("(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) + (a_regno_id IS NOT NULL) = 1",
+                        name="destinatario"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2195,6 +2200,8 @@ class MissioneOfferta(Base):
                                                 default=None, index=True)
     a_gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
+    a_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                   default=None, index=True)
     con_progresso: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
     creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
@@ -2237,9 +2244,10 @@ _GENERI_EVENTO_REGNO = ("passaggio", "insediamento", "registrazione")
 
 class Regno(Base):
     """**Un regno** (D289): una voce del catalogo (nome, descrizione; archiviata, non cancellata, D304) composta di
-    pezzi per id: la forma di governo (una voce `forma_governo`, i cui modificatori agiscono sul regno, D290), il culto
-    maggioritario (un dio), la moneta (un oggetto; vuota = baratto, D299). Popoli, mercato, cambi, relazioni, seggi e
-    possedimenti stanno nelle loro tabelle. `opportunita` (D291) = il testo che il giocatore legge alla creazione.
+    pezzi per id: la forma di governo (una voce `forma_governo`, i cui modificatori agiscono sul regno, D290), la
+    moneta (un oggetto) e il baratto (D311: `baratto` vero è una scelta del regno; nessuna moneta e nessun baratto =
+    moneta non definita, che vale la corona di Valeria). Popoli, culti (`regno_culto`, D314: il maggioritario emerge
+    dalla quota più alta), mercato, cambi, relazioni, seggi e possedimenti stanno nelle loro tabelle. `opportunita` (D291) = il testo che il giocatore legge alla creazione.
     `chiave` = la chiave stabile con cui i file del generatore dei PNG (`backend/png/preset/luoghi/regni.yaml`)
     indicano il regno per ciò che è solo loro (nomi, fasce…), come `dio.chiave` per le bozze della Forgia."""
     __tablename__ = "regno"
@@ -2247,9 +2255,9 @@ class Regno(Base):
     chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, unique=True)
     opportunita: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     forma_governo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
-    culto_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id"), nullable=True, default=None, index=True)
     moneta_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                   index=True)
+    baratto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
 
 
@@ -2261,6 +2269,18 @@ class RegnoPopolo(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
     razza_id: Mapped[int] = mapped_column(ForeignKey("razza.voce_id"), index=True)
+    quota: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class RegnoCulto(Base):
+    """Un culto di un regno (D314, revisione 0068): un dio del catalogo e la sua quota su cento abitanti, come i popoli.
+    Il culto maggioritario è quello con la quota più alta (emerge: nessuna colonna lo dice)."""
+    __tablename__ = "regno_culto"
+    __table_args__ = (UniqueConstraint("regno_id", "dio_id"),
+                      CheckConstraint("quota >= 1 AND quota <= 100", name="quota"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    dio_id: Mapped[int] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"), index=True)
     quota: Mapped[int] = mapped_column(Integer, nullable=False)
 
 

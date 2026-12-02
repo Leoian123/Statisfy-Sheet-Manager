@@ -1074,7 +1074,7 @@ Riassunto in `docs/migrazione/archivio/D61_D73.md`.
 - «Cura» è nel catalogo di partenza: miracolo di Luxor, `a = 50`, `b = 0,1`, `c = 1` (D61).
 
 **Ricariche (D73).** `mech.cooldown` = `{valore: 0–9999, unita: "turni" | "minuti" | "ore" | "giorni" | "settimana" |
-"mesi" | "anni"}`. Si contano in secondi di tempo di gioco (un mese = 30 giorni, un anno = 365).
+"mesi" | "anni"}`. Si contano in secondi di tempo di gioco (un mese = 30 giorni, un anno = 360, D315).
 - `Character.combat.cooldowns[]` = `{name, turns, abilita_id?, secondi?, lunga?, usi?}`. Con `abilita_id` è la ricarica
   di un'abilità del catalogo (una riga per abilità, D86; `secondi` = tempo di gioco che manca, `lunga` = non è in turni,
   `usi` = gli usi già fatti da quando è partita, D96); senza è un promemoria scritto a mano. Si legge e basta.
@@ -1970,7 +1970,7 @@ Finale = {id; titolo; descrizione; ordine; fallimento: bool; committente: Entita
           stato: "aperto"|"scaduto"|"raggiunto"; scadenza_vista;
           condizioni: int[] /* id degli obiettivi */; pronto: bool; ricompense: Ricompensa[];
           apre_missione: {id, titolo}|null}
-Partecipazione = {id; missione_id: int|null; missione_titolo /* di allora */; titolare: Entita /* pg, gruppo o assente */;
+Partecipazione = {id; missione_id: int|null; missione_titolo /* di allora */; titolare: Entita /* pg, gruppo, regno (D310) o assente */;
           stato: "aperta"|"chiusa"; aperta_at; chiusa_at; aperta_ora; chiusa_ora|null /* orologio, D261 */;
           secondi_trascorsi; incassano: "apertura"|"chiusura"|null; capogruppo: {tipo, id, nome}|null;
           successiva: "aperta"|"scartata"|null /* D259 */;
@@ -2006,8 +2006,9 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   soltanto, con le regole del giocatore: le sue missioni, le offerte fatte o ricevute da lui o dal suo gruppo, la sua
   storia. Il giocatore per un suo PG (404 per gli altri); il Master per ogni PG, e vede come il giocatore (niente
   `avvisi`, `resoconto`, `conoscenza`, `concessioni`).
-- `GET /api/missioni/destinatari` (ogni utente) → `{pg: [{id, nome, giocatore}], gruppi: [{id, nome}]}` (scelta
-  3929): a chi si può offrire una missione: i PG degli altri giocatori (il Master: tutti) e i gruppi. Solo i nomi.
+- `GET /api/missioni/destinatari` (ogni utente) → `{pg: [{id, nome, giocatore}], gruppi: [{id, nome}], regni: [{id,
+  nome}]}` (scelta 3929): a chi si può offrire una missione: i PG degli altri giocatori (il Master: tutti), i gruppi e
+  i regni in un cui seggio siede un PG del giocatore (D274; il Master: tutti i regni non archiviati). Solo i nomi.
 - `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
 - `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata, durata_necessaria}], concedibili}`
   (scelta 3910): le voci del catalogo non archiviate, per gli allegati e le ricompense dell'editor, con ciò che il loro
@@ -2032,13 +2033,15 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - `PUT /api/missioni/partecipazioni/{pid}/concessioni` (Master), lo stesso corpo → `Missione & {partecipazione_id,
   note}` (D273): ciò che concede una sola partecipazione, ai soli suoi titolari, finché è aperta (409 se è chiusa); la
   partecipazione le mostra in `concessioni`; tolta, se ne vanno con lei.
-- `POST /api/missioni/{id}/partecipazioni` (Master) `{titolare: {tipo: "pg"|"gruppo", id}, incassano?}` → 201
+- `POST /api/missioni/{id}/partecipazioni` (Master) `{titolare: {tipo: "pg"|"gruppo"|"regno", id}, incassano?}` → 201
   `Missione & {partecipazione_id}`: obiettivi e finali modello copiati (condizioni e ricompense comprese; ogni scadenza
   è l'ora di adesso più `scadenza_s`; un obiettivo a conteggio già pieno nasce spuntato, D258), istantanea dei membri.
   `incassano` solo per un gruppo (422). 409 se un limite è raggiunto.
 - `PATCH /api/missioni/partecipazioni/{pid}` (Master) `{incassano: "apertura"|"chiusura"|null}`; `DELETE …/{pid}` (Master)
   → `Missione`: annulla la partecipazione.
-- `POST /api/missioni/partecipazioni/{pid}/chiudi` (Master) `{finale_id, incassano?, ricompense?: RicompensaIn[]}` →
+- `POST /api/missioni/partecipazioni/{pid}/chiudi` (Master) `{finale_id, incassano?, chiude_pg_id?, ricompense?:
+  RicompensaIn[]}` (D310: per la missione di un regno `chiude_pg_id` è il PG che la chiude e incassa ogni ricompensa,
+  scritto nel resoconto come `chiusa_da`; senza è un 422, e per un altro titolare è un 422) →
   `Missione & {note: string[], consegne: Consegna[], successiva: {id, titolo}|null}`. 409 se la partecipazione è
   chiusa, il finale è scaduto, una sua condizione non è spuntata, il finale non è un fallimento e `max_chiusure` è già
   raggiunto, il titolare è un gruppo il cui party è cambiato dall'apertura senza la scelta di chi incassa, o c'è una
@@ -2074,8 +2077,9 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   torna alla regola di partenza (titolari, chi l'ha aperta, tutti se pubblica; i segreti nessuno finché non sono
   rivelati). La riga del PG vince su quella del suo gruppo.
 - `POST /api/missioni/partecipazioni/{pid}/condividi` (il giocatore di un PG che ha accesso: titolare, membro del
-  gruppo titolare o committente di un finale della partecipazione; anche il Master) `{da_pg_id, a_pg_id | a_gruppo_id,
-  con_progresso? (falso)}` → 201 `Offerta` (D267, D274). 404 se `da_pg_id` non è suo o non ha accesso; 422 se non c'è
+  gruppo titolare o committente di un finale della partecipazione; anche il Master) `{da_pg_id, a_pg_id | a_gruppo_id
+  | a_regno_id, con_progresso? (falso)}` → 201 `Offerta` (D267, D274; a un regno solo se `da_pg_id` siede in un suo
+  seggio, altrimenti 409, e l'offerta la decidono i giocatori dei PG che vi siedono). 404 se `da_pg_id` non è suo o non ha accesso; 422 se non c'è
   esattamente un destinatario, se `a_pg_id` è dello stesso giocatore o il destinatario non esiste; 409 se la
   partecipazione è chiusa, se c'è già un'offerta aperta per quel destinatario, se quel PG la tiene già o se il gruppo
   ne è già il titolare.
@@ -2115,7 +2119,7 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.
 
-## Regni (`/api/regni`, D289–D308, revisione 0067)
+## Regni (`/api/regni`, D289–D318, revisioni 0067 e 0068)
 
 Tutto passa da `app/regni.py`. Scrive solo il Master (403 al giocatore); il giocatore legge `partenza` e `pubblici`
 (D291, D308). Errori: 404 se l'elemento non c'è, 409 per un conflitto (un vassallo che ha già un signore, una
@@ -2132,7 +2136,9 @@ Seggio = {id; regno_id; nome; descrizione; ordine; titolo: Breve|null; legge: {i
           mandato_s|null /* null = a vita */; occupante: Entita|null; insediato_ora|null; scade_ora|null;
           secondi_rimasti|null; calendario|null; elettori: {tipo: "seggio"|"gruppo", id, nome}[]}
 Regno = {id; nome; descrizione; opportunita; chiave|null; archiviato; alias: string[]; forma_governo: Breve|null;
-         culto: Breve|null; moneta: Breve|null; baratto: bool; capitale: Breve|null;
+         culto: Breve|null /* D314: il maggioritario (quota più alta; null se nessuno o alla pari) */;
+         culti: {dio_id, nome, quota}[]; moneta: Breve|null /* D311: la sua, la corona se non definita, null se
+         baratto */; baratto: bool; moneta_definita: bool; capitale: Breve|null;
          popoli: {razza_id, nome, quota}[]; mercato: {id, verso: "produce"|"cerca", oggetto_id|null, categoria_id|null,
          nome, nota}[]; cambi: {id, moneta_id, moneta, in_moneta_id, in_moneta, tasso}[]; relazioni: Relazione[];
          seggi: Seggio[]}
@@ -2162,15 +2168,18 @@ Successione = {seggio_id; seggio; legge: Breve|null; elettori: {tipo, id, nome, 
 Per ogni utente:
 - `GET /api/regni/partenza` → `{id, nome, opportunita}[]`: i regni non archiviati fra cui si sceglie alla creazione (D291).
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}` → `{id, nome, descrizione, opportunita, forma_governo,
-  culto, moneta, baratto, popoli, seggi: {id, nome, occupante: {tipo, nome}|null}[], relazioni: Relazione[]}`: ciò che
+  culto, culti, moneta, baratto, moneta_definita, popoli, seggi: {id, nome, occupante: {tipo, nome}|null}[], relazioni: Relazione[]}`: ciò che
   un giocatore sa (D308): le relazioni pubbliche in corso, senza dominio, possedimenti, mercato e storia. Un regno
   archiviato è 404.
 
 Solo il Master:
 - `GET /api/regni` → `Regno[]`; `POST /api/regni` `{nome, descrizione?, opportunita?, chiave?}` → `RegnoDettaglio` (201);
   `GET /api/regni/{id}` → `RegnoDettaglio`; `PATCH /api/regni/{id}` `{nome?, descrizione?, opportunita?, chiave?,
-  forma_governo_id?, culto_id?, moneta_id? /* null = baratto */, archiviato?}` → `RegnoDettaglio`.
-- `PUT /api/regni/{id}/popoli` `[{razza_id, quota: 1-100}]` (somma ≤ 100); `PUT /api/regni/{id}/mercato`
+  forma_governo_id?, moneta_id?, baratto?, archiviato?}` → `RegnoDettaglio` (D311: una moneta toglie il baratto,
+  il baratto toglie la moneta, tutte e due insieme sono un 422; né l'una né l'altro = non definita, la corona;
+  `culto_id` non c'è più: 422).
+- `PUT /api/regni/{id}/popoli` `[{razza_id, quota: 1-100}]` (somma ≤ 100); `PUT /api/regni/{id}/culti`
+  `[{dio_id, quota: 1-100}]` (D314, somma ≤ 100, l'elenco intero); `PUT /api/regni/{id}/mercato`
   `{voci?: [{verso, oggetto_id | categoria_id, nota?}], cambi?: [{moneta_id, in_moneta_id, tasso > 0}]}` (ognuno
   l'elenco intero) → `RegnoDettaglio`.
 - `GET /api/regni/pezzi` → `{forma_governo, tipo_possedimento, tipo_relazione, legge_successione, misura, piano: {id,

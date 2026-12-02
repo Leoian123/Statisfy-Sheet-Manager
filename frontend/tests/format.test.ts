@@ -26,6 +26,6 @@ test("massimi, quantità e variazioni restano arrotondati come prima", () => {
 });
 
 test("D73: quanto manca a una ricarica lunga, con l'unità più grande che ci sta e per eccesso", () => {
-  assert.deepEqual([86400, 86394, 12, 3 * 30 * 86400, 2 * 365 * 86400, 90, 0].map(durataCirca),
+  assert.deepEqual([86400, 86394, 12, 3 * 30 * 86400, 2 * 360 * 86400, 90, 0].map(durataCirca),
     ["1 giorno", "24 ore", "2 turni", "3 mesi", "2 anni", "2 minuti", "0 turni"]);
 });

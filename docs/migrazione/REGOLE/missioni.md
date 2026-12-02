@@ -11,7 +11,7 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 - Una missione nasce con la sua rarità: crearla o lasciarla senza è rifiutato; non esiste una missione «da stimare» (D275). — test: `test_missioni_3.py::test_d275_la_rarita_e_necessaria`, `test_missioni_3.py::test_revisione_0064_avanti_e_indietro`
 - Gli allegati sono entità per id: PG, PNG, esemplari di creature, voci del catalogo (una specie, un oggetto, un titolo…), una volta ciascuno (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - L'origine di una missione è un PG, un PNG o il Mondo (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`, `test_missioni.py::test_d254_il_giocatore_propone_il_master_accetta`
-- Ogni titolare che prende la missione ha la sua partecipazione; il titolare è un PG o un gruppo. Gilde e regni arrivano con le loro entità (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
+- Ogni titolare che prende la missione ha la sua partecipazione; il titolare è un PG, un gruppo o un regno (D310). Le gilde arrivano con la loro entità (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - All'apertura gli obiettivi e i finali della definizione si copiano nella partecipazione; da lì ogni partecipazione ha i suoi, e spuntarne uno non tocca la definizione né le altre (D244). — test: `test_missioni.py::test_d244_definizione_e_partecipazione_copia_del_modello`
 - Una missione dice quante partecipazioni si possono chiudere con un finale che non è un fallimento (la taglia: una) e quante volte lo stesso titolare la può prendere (la chiamata alle armi: una). Vuoto = senza limite. Raggiunto un limite, aprirne o chiuderne un'altra con successo è rifiutato (D244). — test: `test_missioni.py::test_d244_i_due_limiti`
 - Il fallimento non consuma la missione: il limite delle chiusure conta solo i finali riusciti (chi fallisce la taglia la lascia agli altri); il limite per lo stesso titolare conta tutte le sue partecipazioni, anche fallite (D256). — test: `test_missioni_1b.py::test_d256_il_fallimento_non_consuma_la_missione`
@@ -68,6 +68,7 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 
 ## Chi incassa
 
+- Una missione di un regno la conoscono i suoi cittadini e ne ricevono ciò che concede finché è aperta; la incassa chi la chiude: il Master indica il PG, che riceve ogni ricompensa, «per ciascuno» e «una sola» (D310). — test: `test_regni.py::test_d310_la_missione_di_un_regno_la_conoscono_i_cittadini_e_la_incassa_chi_la_chiude`
 - Incassa il titolare: il PG per sé, tutto il gruppo; solo gli immortali, un PNG del gruppo no (D251, D271). — test: `test_missioni.py::test_d251_capogruppo_e_chi_incassa`, `test_missioni.py::test_d252_ricompense_vere_e_resoconto`
 - Se il party è cambiato durante la missione, il Master sceglie se incassano i membri all'apertura o quelli alla chiusura (D251). — test: `test_missioni.py::test_d251_capogruppo_e_chi_incassa`
 - Ogni ricompensa è per ciascuno o una sola; una sola va al capogruppo, che il Master sceglie fra i membri del gruppo (D251). — test: `test_missioni.py::test_d251_capogruppo_e_chi_incassa`
@@ -99,7 +100,8 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 - Un'offerta a un gruppo la accetta o la rifiuta il capogruppo; un gruppo senza capogruppo (o con un capogruppo che non è un PG) la decide qualunque membro (D278). — test: `test_missioni_4.py::test_d278_l_offerta_a_un_gruppo_la_decide_il_capogruppo`, `test_missioni_1c.py::test_d274_condividere_con_un_gruppo`
 - È un MMO: per condividere il giocatore vede i nomi di tutti i PG degli altri giocatori e di tutti i gruppi (D281). — test: `test_missioni_4.py::test_d281_per_condividere_si_vedono_tutti_i_giocatori`
 - Un segreto è solo una questione di accesso: si copia come gli altri e resta nascosto a chi non lo conosce; chi riceve conosce ciò che conosce chi condivide (il Master vede tutto) (D267, D274). — test: `test_missioni_1b.py::test_d267_condividere_solo_cio_che_si_conosce`, `test_missioni_1c.py::test_d274_condivide_anche_il_committente_con_il_progresso`
-- **Contratto**: condividere con un PNG immortale (D271) e con un regno, da chi ne ha la facoltà (un conte, un duca, un re o un funzionario estende il mandato all'ambito su cui ha potere) (D274). — test: nessuno
+- Chi siede in un seggio di un regno estende al regno il mandato di una missione: la offre al regno, e l'offerta la decide chi siede nei suoi seggi; accettata, la missione è del regno (D274, D310). — test: `test_regni.py::test_d274_d310_chi_siede_in_un_seggio_estende_la_missione_al_regno`
+- **Contratto**: condividere con un PNG immortale (D271); la facoltà di un titolo preciso (un conte, un duca, un funzionario) invece del semplice sedere in un seggio (D274). — test: nessuno
 
 ## Chi propone
 

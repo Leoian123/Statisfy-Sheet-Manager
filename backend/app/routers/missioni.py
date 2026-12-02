@@ -8,7 +8,8 @@ una missione con una richiesta (D254) e condivide una missione a cui ha accesso 
   concessioni, lo storico delle chiuse senza missione e l'ora dell'orologio; il giocatore: lo storico delle sue chiuse
   senza missione, scelta 3906); le offerte di condivisione. `?pg_id=` = ciò che conosce quel PG soltanto (la scheda
   del PG; il Master lo vede come il giocatore);
-- `GET /api/missioni/destinatari`: a chi si può offrire una missione (i PG degli altri giocatori e i gruppi);
+- `GET /api/missioni/destinatari`: a chi si può offrire una missione (i PG degli altri giocatori, i gruppi e i regni in
+  un cui seggio siede un PG del giocatore, D274);
 - `PUT /api/missioni/partecipazioni/{pid}/concessioni` (Master): ciò che concede una sola partecipazione (D273);
 - `GET /api/missioni/voci` (Master): le voci del catalogo per allegati e ricompense, e ciò che si può concedere
   (scelta 3910);

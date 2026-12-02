@@ -14,7 +14,7 @@ from migrations.runner import _config, prepara, verifica
 
 R = "/api/regni"
 KELVIN, ERIC = 1, 2
-ANNO = 365 * 86400
+ANNO = 360 * 86400  # D315
 
 
 def _ok(r, atteso=200):
@@ -431,4 +431,235 @@ def test_revisione_0067_avanti_e_indietro_con_i_regni_scritti(client, master, ca
         assert eric.cittadinanza_id is None and db.get(Voce, terzo.cittadinanza_id).nome == "Qadesh"
         assert db.scalar(select(Possedimento).where(Possedimento.nome == "Liberi Confini")).regno_id is None
         # idempotente: il mondo non si semina due volte
+        assert RG.assicura_seed(db) == {}
+
+
+# ---------------------------------------------------------------- D309–D318: le risposte del 02/12 (revisione 0068)
+
+def test_d309_le_torri_di_valheim_sono_possedimenti_con_la_produzione_al_giorno(client, master):
+    val = id_regno("valheim")
+    torri = [p for p in _ok(client.get(f"{R}/possedimenti?tipo=regno&id={val}", headers=master))
+             if p["tipo"]["nome"] == "Torre"]
+    assert sorted(p["nome"] for p in torri) == [f"Torre {r}" for r in ("I", "II", "III", "IV", "V", "VI", "VII")]
+    t1 = next(p for p in torri if p["nome"] == "Torre I")
+    assert t1["contenitore"]["nome"] == "Valheim" and t1["titolare"]["nome"] == "Valheim"
+    assert [(m["nome"], m["valore"]) for m in t1["misure"]] == [("Produzione giornaliera", 0)]
+    # la torre è legata al suo seggio, che la amministra; chi lo elegge è il gruppo della torre (D300)
+    seggio = regno(client, master, "valheim")["seggi"][0]
+    assert t1["amministratore"] == {"tipo": "seggio", "id": seggio["id"],
+                                    "nome": "Arcialchimista della torre I (Valheim)"}
+    g = _ok(client.post("/api/gruppi", json={"nome": "La torre I", "membri": [{"tipo": "npc", "id": npc()}]},
+                        headers=master), 201)
+    gid = max(x["id"] for x in g["gruppi"])
+    _ok(client.put(f"{R}/seggi/{seggio['id']}/elettori", json=[{"tipo": "gruppo", "id": gid}], headers=master))
+    assert {e["tipo"] for e in _ok(client.get(f"{R}/seggi/{seggio['id']}/successione",
+                                              headers=master))["elettori"]} == {"npc"}
+    # ciò che produce al giorno sale al dominio di Valheim
+    gior = pezzo(client, master, "misura", "Produzione giornaliera")
+    _ok(client.patch(f"{R}/possedimenti/{t1['id']}", json={"misure": {str(gior): 12}}, headers=master))
+    assert stat(_ok(client.get(f"{R}/dominio?tipo=regno&id={val}", headers=master)), "Produzione giornaliera") == 12
+
+
+def test_d310_la_missione_di_un_regno_la_conoscono_i_cittadini_e_la_incassa_chi_la_chiude(client, master, p1, p2):
+    from app import missioni as MS
+    from app.models import MissionePartecipazione
+    from test_missioni import M, crea, finale, part
+    from test_missioni import apri as apri_missione
+    from test_missioni import chiudi as chiudi_missione
+    q = id_regno("qadesh")
+    _ok(client.patch(f"/api/characters/{ERIC}", json={"cittadinanza_id": q}, headers=master))
+    _ok(client.patch(f"/api/characters/{KELVIN}", json={"cittadinanza_id": id_regno("valeria")}, headers=master))
+    m = crea(client, master, titolo="La carovana dell'imperatrice")
+    finale(client, master, missione_id=m["id"], titolo="Arrivata")
+    d = apri_missione(client, master, m["id"], tipo="regno", tid=q)
+    pid = d["partecipazione_id"]
+    assert part(d, pid)["titolare"] == {"tipo": "regno", "id": q, "nome": "Qadesh", "presente": True}
+    # la conoscono i cittadini (D298): Eric sì, Kelvin no
+    titoli = lambda h: [x["titolo"] for x in _ok(client.get(M, headers=h))["missioni"]]  # noqa: E731
+    assert "La carovana dell'imperatrice" in titoli(p2) and "La carovana dell'imperatrice" not in titoli(p1)
+    with SessionLocal() as db:
+        membri = {x.id for x in MS.membri_del_titolare(db, db.get(MissionePartecipazione, pid))}
+        assert ERIC in membri and KELVIN not in membri
+    # incassa chi la chiude: il Master lo indica, e riceve ogni ricompensa
+    corona = regno(client, master, "valeria")["moneta"]["id"]
+    fid = part(d, pid)["finali"][0]["id"]
+    assert "chi la chiude" in chiudi_missione(client, master, pid, fid, atteso=422)["detail"]
+    r = chiudi_missione(client, master, pid, fid, chiude_pg_id=ERIC, ricompense=[
+        {"voce_id": corona, "quantita": 2, "per_ciascuno": True}, {"voce_id": corona, "per_ciascuno": False}])
+    res = part(r, pid)["resoconto"]
+    assert res["incassano"] == [{"tipo": "pg", "id": ERIC, "nome": "Eric"}] and res["chiusa_da"]["id"] == ERIC
+    assert [(c["a"]["id"], c["consegnata"]) for c in res["consegne"]] == [(ERIC, True), (ERIC, True)]
+    # chi la chiude si indica solo per la missione di un regno
+    m2 = crea(client, master, titolo="Una missione di Kelvin")
+    finale(client, master, missione_id=m2["id"], titolo="Fatta")
+    d2 = apri_missione(client, master, m2["id"])
+    p2id = d2["partecipazione_id"]
+    chiudi_missione(client, master, p2id, part(d2, p2id)["finali"][0]["id"], chiude_pg_id=KELVIN, atteso=422)
+
+
+def test_d274_d310_chi_siede_in_un_seggio_estende_la_missione_al_regno(client, master, p1, p2):
+    from test_missioni import M, crea, dettaglio, finale, part
+    from test_missioni import apri as apri_missione
+    v = id_regno("valeria")
+    m = crea(client, master, titolo="Il drago del nord")
+    finale(client, master, missione_id=m["id"], titolo="Abbattuto")
+    d = apri_missione(client, master, m["id"])  # di Kelvin
+    pk = d["partecipazione_id"]
+    # Kelvin non siede in un seggio di Valeria: non ha la facoltà
+    _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_regno_id": v}, headers=p1), 409)
+    _ok(client.post(f"{R}/seggi/{_re(client, master)['id']}/insedia", json={"occupante": {"tipo": "pg", "id": KELVIN}},
+                    headers=master))
+    assert [x["nome"] for x in _ok(client.get(f"{M}/destinatari", headers=p1))["regni"]] == ["Valeria"]
+    off = _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_regno_id": v},
+                          headers=p1), 201)
+    assert off["a"] == {"tipo": "regno", "id": v, "nome": "Valeria", "presente": True}
+    # la decide chi siede nei seggi del regno: Eric no
+    _ok(client.post(f"{M}/offerte/{off['id']}", json={"esito": "accetta"}, headers=p2), 404)
+    nata = _ok(client.post(f"{M}/offerte/{off['id']}", json={"esito": "accetta"}, headers=p1))["nata_id"]
+    assert part(dettaglio(client, master, m["id"]), nata)["titolare"]["tipo"] == "regno"
+
+
+def test_d311_d312_d313_baratto_moneta_non_definita_e_la_corona(client, master):
+    fro, lib, bou = (regno(client, master, k) for k in ("frostland", "libertaria", "boudicca"))
+    assert fro["baratto"] and fro["moneta"] is None and fro["moneta_definita"]
+    # non definita = la corona di Valeria (D311)
+    corona = regno(client, master, "valeria")["moneta"]
+    assert not lib["baratto"] and not lib["moneta_definita"] and lib["moneta"] == corona
+    assert bou["moneta"] == corona and bou["moneta_definita"]
+    for k in ("eldermoor", "raijin", "traysimos"):
+        assert not regno(client, master, k)["moneta_definita"]
+    # D312: Mysteria usa la corona; la «Corona di Mysteria» non esiste
+    mys = regno(client, master, "mysteria")
+    assert mys["moneta"] == corona and mys["moneta_definita"] and mys["cambi"] == []
+    with SessionLocal() as db:
+        assert db.scalar(select(Voce).where(Voce.nome == "Corona di Mysteria")) is None
+    # D313: l'aurum vale 1,1 corone
+    assert [(c["moneta"], c["in_moneta"], c["tasso"]) for c in regno(client, master, "valheim")["cambi"]] == [
+        ("Aurum", "Corona", 1.1)]
+    # il baratto è una scelta: sceglierlo toglie la moneta, sceglierne una toglie il baratto; insieme è un 422
+    x = _ok(client.patch(f"{R}/{lib['id']}", json={"baratto": True}, headers=master))
+    assert x["baratto"] and x["moneta"] is None
+    x = _ok(client.patch(f"{R}/{lib['id']}", json={"moneta_id": corona["id"]}, headers=master))
+    assert not x["baratto"] and x["moneta"] == corona and x["moneta_definita"]
+    assert client.patch(f"{R}/{lib['id']}", json={"moneta_id": corona["id"], "baratto": True},
+                        headers=master).status_code == 422
+
+
+def test_d314_un_regno_ha_piu_culti_e_il_maggioritario_ha_la_quota_piu_alta(client, master, p1):
+    v = regno(client, master, "valeria")
+    luxor = v["culti"][0]["dio_id"]
+    assert v["culti"] == [{"dio_id": luxor, "nome": "Luxor", "quota": 100}] and v["culto"]["nome"] == "Luxor"
+    solaria = regno(client, master, "qadesh")["culti"][0]["dio_id"]
+    v = _ok(client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 40}, {"dio_id": solaria, "quota": 60}],
+                       headers=master))
+    assert [c["nome"] for c in v["culti"]] == ["Solaria", "Luxor"] and v["culto"]["nome"] == "Solaria"
+    assert _ok(client.get(f"{R}/pubblici/{v['id']}", headers=p1))["culto"]["nome"] == "Solaria"
+    # alla pari nessuno è maggioritario
+    v = _ok(client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 50}, {"dio_id": solaria, "quota": 50}],
+                       headers=master))
+    assert v["culto"] is None
+    assert client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 60}, {"dio_id": solaria, "quota": 60}],
+                      headers=master).status_code == 422
+    # il culto unico di prima non si scrive più
+    assert client.patch(f"{R}/{v['id']}", json={"culto_id": luxor}, headers=master).status_code == 422
+
+
+def test_d315_l_anno_di_gioco_ha_360_giorni(client, master):
+    from app import mech, rules
+    assert mech.CD_SECONDI["anni"] == 360 * 86400 == ANNO
+    assert rules.durata_circa(360 * 86400) == "1 anno" and rules.durata_circa(361 * 86400) == "2 anni"
+    assert regno(client, master, "valheim")["seggi"][0]["mandato_s"] == 7 * 360 * 86400
+
+
+def test_d316_senza_titolare_e_terra_di_nessuno_anche_dentro_un_possedimento_tenuto(client, master):
+    v = id_regno("valeria")
+    lum = next(p for p in _ok(client.get(f"{R}/possedimenti", headers=master)) if p["nome"] == "Lumengarde")
+    ab = pezzo(client, master, "misura", "Abitanti")
+    prima = stat(_ok(client.get(f"{R}/dominio?tipo=regno&id={v}", headers=master)), "Abitanti")
+    q = _ok(client.post(f"{R}/possedimenti", json={
+        "nome": "Bassifondi", "tipo_id": pezzo(client, master, "tipo_possedimento", "Quartiere"),
+        "contenitore_id": lum["id"], "misure": {str(ab): 5000}}, headers=master), 201)
+    assert q["terra_di_nessuno"] and q["titolare"] is None
+    assert stat(_ok(client.get(f"{R}/dominio?tipo=regno&id={v}", headers=master)), "Abitanti") == prima
+
+
+def test_d317_d318_i_seggi_di_mysteria_sono_delle_casate_e_restano_vuoti(client, master):
+    mys = regno(client, master, "mysteria")
+    seggi = mys["seggi"]
+    assert [s["nome"] for s in seggi] == [
+        "Casata Nocturn", "Casata Argentum", "Casata Carmesinus", "Casata Viridian", "Casata Nix", "Casata Electrum",
+        "Casata Obsidian", "Casata da nominare I", "Casata da nominare II", "Casata da nominare III",
+        "Casata da nominare IV"]
+    assert "spionaggio" in seggi[0]["descrizione"]
+    assert all(s["titolo"]["nome"] == "Capofamiglia di Mysteria" for s in seggi)
+    assert "Aureus" in mys["descrizione"]  # in esilio: nessun seggio
+    # D318: il seme non insedia nessuno
+    assert all(s["occupante"] is None for r in _ok(client.get(R, headers=master)) for s in r["seggi"])
+
+
+# ---------------------------------------------------------------- la revisione 0068
+
+def test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro(client, master, caplog):
+    import sqlalchemy as sa
+    from test_missioni import crea, finale
+    from test_missioni import apri as apri_missione
+    v = regno(client, master, "valeria")
+    luxor, solaria = v["culti"][0]["dio_id"], regno(client, master, "qadesh")["culti"][0]["dio_id"]
+    _ok(client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 60}, {"dio_id": solaria, "quota": 30}],
+                   headers=master))
+    m = crea(client, master, titolo="Del regno")
+    finale(client, master, missione_id=m["id"], titolo="F")
+    pid = apri_missione(client, master, m["id"], tipo="regno", tid=v["id"])["partecipazione_id"]
+    il_npc = npc()
+    engine.dispose()
+    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
+        with engine.connect() as conn:
+            command.downgrade(_config(conn), "0067")
+    assert "culti non maggioritari" in caplog.text and "partecipazioni di un regno" in caplog.text
+    md = sa.MetaData()
+    mys, val = id_regno("mysteria"), id_regno("valheim")
+    with engine.begin() as conn:
+        reg, seg, voce, ogg, camb, poss, pm, part_ = (sa.Table(t, md, autoload_with=conn) for t in (
+            "regno", "seggio", "voce", "oggetto", "regno_cambio", "possedimento", "possedimento_misura",
+            "missione_partecipazione"))
+        assert conn.scalar(sa.select(reg.c.culto_id).where(reg.c.voce_id == v["id"])) == luxor  # il maggioritario
+        assert conn.scalar(sa.select(part_.c.stato).where(part_.c.id == pid)) == "chiusa"
+        # il seme di prima: Mysteria con la sua corona e dodici capofamiglia, gli anni da 365 giorni, nessuna torre
+        corona = conn.scalar(sa.select(reg.c.moneta_id).where(reg.c.voce_id == v["id"]))
+        cdm = conn.execute(voce.insert().values(tipo="oggetto", sottotipo="", nome="Corona di Mysteria",
+                                                nome_norm="corona di mysteria", stato="definita", created_at="",
+                                                updated_at="", version=1)).inserted_primary_key[0]
+        conn.execute(ogg.insert().values(voce_id=cdm, valore=2.3, impilabile=True))
+        conn.execute(sa.update(reg).where(reg.c.voce_id == mys).values(moneta_id=cdm))
+        conn.execute(camb.insert().values(regno_id=mys, moneta_id=cdm, in_moneta_id=corona, tasso=2.3))
+        ids = conn.execute(sa.select(seg.c.id).where(seg.c.regno_id == mys).order_by(seg.c.ordine)).scalars().all()
+        primo = conn.execute(sa.select(seg).where(seg.c.id == ids[0])).first()
+        romani = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
+        for s, r in zip(ids, romani):
+            conn.execute(sa.update(seg).where(seg.c.id == s).values(nome=f"Capofamiglia {r}", descrizione=""))
+        conn.execute(seg.insert().values(regno_id=mys, nome="Capofamiglia XII", descrizione="",
+                                         titolo_id=primo.titolo_id, legge_id=primo.legge_id, ordine=12))
+        # il Master ha già messo qualcuno nel quinto: quel seggio resta com'è
+        conn.execute(sa.update(seg).where(seg.c.id == ids[4]).values(npc_id=il_npc))
+        conn.execute(sa.update(seg).where(seg.c.regno_id == val).values(mandato_s=7 * 365 * 86400))
+        torri = sa.select(poss.c.id).where(poss.c.regno_id == val, poss.c.nome.like("Torre %"))
+        conn.execute(sa.delete(pm).where(pm.c.possedimento_id.in_(torri)))
+        conn.execute(sa.delete(poss).where(poss.c.id.in_(torri)))
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0067"
+    assert verifica(engine) == []
+    mys_ = regno(client, master, "mysteria")
+    assert mys_["moneta"]["nome"] == "Corona" and mys_["cambi"] == []
+    assert [s["nome"] for s in mys_["seggi"]] == ["Casata Nocturn", "Casata Argentum", "Casata Carmesinus",
+                                                   "Casata Viridian", "Capofamiglia V", "Casata Electrum",
+                                                   "Casata Obsidian", "Casata da nominare I", "Casata da nominare II",
+                                                   "Casata da nominare III", "Casata da nominare IV"]
+    with SessionLocal() as db:
+        assert db.scalar(select(Voce.stato).where(Voce.nome == "Corona di Mysteria")) == "archiviata"
+    assert all(s["mandato_s"] == 7 * 360 * 86400 for s in regno(client, master, "valheim")["seggi"])
+    assert len([p for p in _ok(client.get(f"{R}/possedimenti?tipo=regno&id={val}", headers=master))
+                if p["tipo"]["nome"] == "Torre"]) == 7
+    assert regno(client, master, "frostland")["baratto"] and not regno(client, master, "libertaria")["moneta_definita"]
+    assert regno(client, master, "valeria")["culti"] == [{"dio_id": luxor, "nome": "Luxor", "quota": 100}]
+    with SessionLocal() as db:  # il mondo non si semina due volte
         assert RG.assicura_seed(db) == {}

@@ -1,9 +1,11 @@
 """**I regni** (D289–D308; scelte tecniche 4000–4099). Il solo modulo che legge e scrive le tabelle dei regni; le rotte
 stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le schermate sono il passo 2.
 
-- **Il regno** (D289) è una voce del catalogo composta di pezzi per id: forma di governo, culto (un dio), moneta (un
-  oggetto; nessuna = baratto), popoli (razza e quota), mercato (oggetti o categorie che produce e cerca) e cambi fra
-  monete (D299), relazioni con gli altri regni (D296), seggi (D297). Non si cancella: si archivia (D304).
+- **Il regno** (D289) è una voce del catalogo composta di pezzi per id: forma di governo, culti (dei con la loro
+  quota: il maggioritario emerge dalla quota più alta, D314), moneta (un oggetto) o baratto (una scelta, D311; né
+  l'una né l'altro = non definita, cioè la corona di Valeria), popoli (razza e quota), mercato (oggetti o categorie che
+  produce e cerca) e cambi fra monete (D299), relazioni con gli altri regni (D296), seggi (D297). Non si cancella: si
+  archivia (D304).
 - **I pezzi** sono voci del catalogo (`PEZZI`): forme di governo (con i modificatori che fanno a un dominio, D290),
   tipi di possedimento (con l'emergenza e la portata, D294), tipi di relazione, leggi di successione (i flag
   `rieleggibile` e `candidati_elettori`, D300), misure (abitanti, produzione…: i numeri di un possedimento, D295),
@@ -36,8 +38,8 @@ from .accesso import per_id
 from .png import archivio
 from .models import (CategoriaOggetto, Character, Dio, Gruppo, InnescoRegno, Missione, MisuraModificatore, Npc,
                      Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
-                     RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore, Titolo,
-                     TipoPossedimento, Vassallaggio, Voce)
+                     RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore,
+                     Titolo, TipoPossedimento, Vassallaggio, Voce)
 
 
 class RegnoNonValido(ValueError):
@@ -357,7 +359,9 @@ def _chiave(db: Session, chiave, r: Regno | None) -> str | None:
 
 def modifica(db: Session, rid, **campi) -> Regno:
     """Cambia un regno: identità (`nome`, `descrizione`, `opportunita`, `chiave`, `archiviato`, D304) e pezzi
-    (`forma_governo_id`, `culto_id`, `moneta_id`: vuoti = nessuno; la moneta vuota è il baratto, D299)."""
+    (`forma_governo_id`, `moneta_id`: vuoti = nessuno; `baratto`, D311: una moneta e il baratto si escludono, e
+    scegliere l'uno toglie l'altro; né l'una né l'altro = non definita, la corona di Valeria). I culti hanno la loro
+    rotta (`imposta_culti`, D314)."""
     r = regno(db, rid)
     if "nome" in campi:
         _voce_catalogo(catalogo.rinomina, db, r.voce, campi["nome"])
@@ -370,14 +374,18 @@ def modifica(db: Session, rid, **campi) -> Regno:
     if "forma_governo_id" in campi:
         v = _pezzo(db, campi["forma_governo_id"], "forma_governo", nuovo=True)
         r.forma_governo_id = v.id if v else None
-    if "culto_id" in campi:
-        if campi["culto_id"] is not None and per_id(db, Dio, campi["culto_id"]) is None:
-            raise RegnoNonValido("Dio non trovato.")
-        r.culto_id = campi["culto_id"]
+    if campi.get("moneta_id") is not None and campi.get("baratto"):
+        raise RegnoNonValido("Un regno che baratta non ha una moneta (D311): scegli l'una o l'altro.")
     if "moneta_id" in campi:
         if campi["moneta_id"] is not None and per_id(db, Oggetto, campi["moneta_id"]) is None:
             raise RegnoNonValido("Moneta non trovata.")
         r.moneta_id = campi["moneta_id"]
+        if r.moneta_id is not None:
+            r.baratto = False
+    if campi.get("baratto") is not None:
+        r.baratto = bool(campi["baratto"])
+        if r.baratto:
+            r.moneta_id = None
     if "archiviato" in campi:
         _voce_catalogo(catalogo.imposta_stato, db, r.voce, bool(campi["archiviato"]))
     db.flush()
@@ -402,6 +410,29 @@ def imposta_popoli(db: Session, rid, righe: list[dict]) -> Regno:
     if sum(p.quota for p in nuove) > 100:
         raise RegnoNonValido("Le quote dei popoli sommano al più 100.")
     db.execute(delete(RegnoPopolo).where(RegnoPopolo.regno_id == r.voce_id))
+    db.add_all(nuove)
+    db.flush()
+    return r
+
+
+def imposta_culti(db: Session, rid, righe: list[dict]) -> Regno:
+    """I culti del regno (D314): [{dio_id, quota}], l'elenco intero, come i popoli. Le quote sono su cento abitanti e
+    la loro somma non supera cento; il maggioritario è quello con la quota più alta (`culto_maggioritario`)."""
+    r = regno(db, rid)
+    nuove, visti = [], set()
+    for x in righe:
+        if per_id(db, Dio, x.get("dio_id")) is None:
+            raise RegnoNonValido("Dio non trovato.")
+        q = x.get("quota")
+        if isinstance(q, bool) or not isinstance(q, int) or not 1 <= q <= 100:
+            raise RegnoNonValido("La quota di un culto è un intero da 1 a 100.")
+        if x["dio_id"] in visti:
+            raise RegnoNonValido("Un dio compare una volta sola fra i culti.")
+        visti.add(x["dio_id"])
+        nuove.append(RegnoCulto(regno_id=r.voce_id, dio_id=x["dio_id"], quota=q))
+    if sum(c.quota for c in nuove) > 100:
+        raise RegnoNonValido("Le quote dei culti sommano al più 100.")
+    db.execute(delete(RegnoCulto).where(RegnoCulto.regno_id == r.voce_id))
     db.add_all(nuove)
     db.flush()
     return r
@@ -462,6 +493,38 @@ def _popoli(db: Session, rid: int) -> list[dict]:
                                 .order_by(RegnoPopolo.quota.desc(), RegnoPopolo.id))]
 
 
+def _culti(db: Session, rid: int) -> list[dict]:
+    return [{"dio_id": c.dio_id, "nome": nome_regno(db, c.dio_id), "quota": c.quota}
+            for c in db.scalars(select(RegnoCulto).where(RegnoCulto.regno_id == rid)
+                                .order_by(RegnoCulto.quota.desc(), RegnoCulto.id))]
+
+
+def culto_maggioritario(culti: list[dict]) -> dict | None:
+    """D314: il culto con la quota più alta ({id, nome}); None se il regno non ha culti o se i primi sono pari (con
+    due culti alla pari nessuno è maggioritario)."""
+    if not culti or (len(culti) > 1 and culti[1]["quota"] == culti[0]["quota"]):
+        return None
+    return {"id": culti[0]["dio_id"], "nome": culti[0]["nome"]}
+
+
+def corona(db: Session) -> int | None:
+    """**La corona di Valeria** (D311): la moneta di chi non ne ha definita una. È l'unità di conto del catalogo, la
+    prima moneta che semina app/oggetti.py (`MONETE`, D161); si trova per quel nome fra gli oggetti."""
+    from .oggetti import MONETE  # import locale: gli oggetti non servono al resto dei regni
+    return db.scalar(select(Voce.id).join(Oggetto, Oggetto.voce_id == Voce.id)
+                     .where(Voce.tipo == "oggetto", Voce.nome_norm == catalogo.norm(MONETE[0][0])))
+
+
+def moneta_api(db: Session, r: Regno) -> dict:
+    """D311: la moneta del regno, il baratto (una scelta) o, se nessuna delle due è definita, la corona di Valeria.
+    {moneta: {id, nome} o None (baratto), baratto, moneta_definita}."""
+    if r.baratto:
+        return {"moneta": None, "baratto": True, "moneta_definita": True}
+    if r.moneta_id is not None:
+        return {"moneta": _voce_breve(db, r.moneta_id), "baratto": False, "moneta_definita": True}
+    return {"moneta": _voce_breve(db, corona(db)), "baratto": False, "moneta_definita": False}
+
+
 def _relazioni(db: Session, rid: int, *, solo_pubbliche: bool = False, storia: bool = True) -> list[dict]:
     q = select(RegnoRelazione).where(or_(RegnoRelazione.regno_id == rid, RegnoRelazione.altro_id == rid))
     if solo_pubbliche:
@@ -488,11 +551,12 @@ def regno_api(db: Session, r: Regno) -> dict:
     """Il regno per il Master: identità e pezzi, seggi e relazioni (con la storia)."""
     rid = r.voce_id
     cap = _capitale(db, rid)
+    culti = _culti(db, rid)
     return {
         "id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "", "opportunita": r.opportunita,
         "chiave": r.chiave, "archiviato": archiviato(r), "alias": catalogo.alias_di(db, [rid]).get(rid, []),
-        "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": _voce_breve(db, r.culto_id),
-        "moneta": _voce_breve(db, r.moneta_id), "baratto": r.moneta_id is None,
+        "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti), "culti": culti,
+        **moneta_api(db, r),
         "capitale": {"id": cap.id, "nome": cap.nome} if cap else None,
         "popoli": _popoli(db, rid),
         "mercato": [{"id": m.id, "verso": m.verso, "oggetto_id": m.oggetto_id, "categoria_id": m.categoria_id,
@@ -546,9 +610,10 @@ def pubblico(db: Session, r: Regno) -> dict:
     siede, le relazioni pubbliche in corso. Le statistiche del dominio, i possedimenti, il mercato e la storia sono
     del Master. Contratto: la percezione graduale (D243, D308) e il Master che rivela un'informazione."""
     rid = r.voce_id
+    culti = _culti(db, rid)
     return {"id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "", "opportunita": r.opportunita,
-            "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": _voce_breve(db, r.culto_id),
-            "moneta": _voce_breve(db, r.moneta_id), "baratto": r.moneta_id is None, "popoli": _popoli(db, rid),
+            "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti),
+            "culti": culti, **moneta_api(db, r), "popoli": _popoli(db, rid),
             "seggi": [{"id": s.id, "nome": s.nome, "occupante": _occupante_pubblico(db, s)} for s in seggi_di(db, rid)],
             "relazioni": _relazioni(db, rid, solo_pubbliche=True, storia=False)}
 
@@ -1550,9 +1615,10 @@ def per_generatore(db: Session) -> dict[str, dict]:
             riga = db.get(PossedimentoMisura, (cap.id, ab)) if ab else None
             abitanti = int(riga.valore) if riga is not None else None
         popoli = {catalogo.norm(p["nome"]).replace(" ", "_"): p["quota"] for p in _popoli(db, r.voce_id)}
+        moneta, culto = moneta_api(db, r)["moneta"], culto_maggioritario(_culti(db, r.voce_id))
         out[r.chiave] = {"id": r.voce_id, "nome": r.voce.nome,
                          "capitale": {"nome": cap.nome, "abitanti": abitanti} if cap else None,
-                         "moneta": nome_regno(db, r.moneta_id) or None, "culto": nome_regno(db, r.culto_id) or None,
+                         "moneta": moneta["nome"] if moneta else None, "culto": culto["nome"] if culto else None,
                          "popoli": popoli or None}
     return out
 

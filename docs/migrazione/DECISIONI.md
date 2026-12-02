@@ -3513,7 +3513,7 @@ Riassunto in [D61_D73.md](archivio/D61_D73.md). Revisione `0022`.
 
 1133. *Sostituita dalla scelta 1506 (D86): una riga per portatore e abilità.* **Tabella `ricarica`**: una riga per istanza, i secondi di tempo di gioco che mancano, `lunga`. Sostituisce le voci con `istanza_id` di `combat.cooldowns` e le ricariche «reali» di `combat.ricariche`, che erano per nome e sull'ora del mondo reale. Solo `app/ricariche.py` la scrive.
 1134. **I promemoria scritti a mano** sulla plancia restano nel JSON: non indicano nessuna entità.
-1135. **Unità**: turni, minuti, ore, giorni, settimane, mesi, anni. Un mese vale 30 giorni e un anno 365, scritti in un punto solo (`mech.CD_SECONDI`). Il valore arriva a 9.999.
+1135. **Unità**: turni, minuti, ore, giorni, settimane, mesi, anni. Un mese vale 30 giorni e un anno 365, scritti in un punto solo (`mech.CD_SECONDI`). *D315: un anno vale 360 giorni (scelta 4089).* Il valore arriva a 9.999.
 1136. *(Superata da 3661: lo scontro rilegge le ricariche a ogni azione, D226.)* **Nello scontro** la ricarica lunga sta nello stato del motore (`ricarica_lunga`, in secondi), perde 6 secondi a ogni fine turno e chi salva lo scontro la riporta sul personaggio. A scontro aperto, per le ricariche che lo scontro conosce vale lo stato; una ricarica partita dalla scheda mentre lo scontro è aperto resta sul personaggio, ma lo scontro non la vede.
 1137. **«Nuovo scontro» e la morte** svuotano le ricariche a turni, non quelle lunghe.
 1138. **«All In»**: la ricarica di un giorno è nel seed (`titoli.SEED_RICARICA_ALL_IN`) e nella revisione, che la scrive solo se la ricarica è ancora zero.
@@ -4556,12 +4556,13 @@ Solo rifattorizzazioni e prestazioni, **nessun cambiamento al tavolo**: le stess
 
 3980. **Codice morto e doppioni piccoli**: tolti `serialize.maxes` e `serialize.resources` (nessuno li chiamava). Nelle missioni, la regola «la riga di chi conosce vince; senza riga un obiettivo o un finale segreto non rivelato non lo conosce nessuno» è una sola (`_Lettore.per_riga`), usata dalle domande della missione e da quelle dello storico (`_LettoreStorico`).
 
-### D289–D308: i regni (4000–4099)
+### D289–D318: i regni (4000–4099)
 
-Revisione `0067`, passo 1 (il programma, senza le schermate). Le regole sono in [REGOLE/regni.md](REGOLE/regni.md); i test in `test_regni.py` (e quelli riscritti elencati in DA_RIVEDERE). Domande e ipotesi in DA_RIVEDERE («Regni, passo 1 (D289–D308)»). Per ogni tensione sciolta con una mossa TRIZ la riga lo dice («TRIZ: …»).
+Revisione `0067`, passo 1 (il programma, senza le schermate); revisione `0068`, le risposte del 02/12 (D309–D318,
+scelte 4082–4095). Le regole sono in [REGOLE/regni.md](REGOLE/regni.md); i test in `test_regni.py` (e quelli riscritti elencati in DA_RIVEDERE). Domande e ipotesi in DA_RIVEDERE («Regni, passo 1 (D289–D308)»). Per ogni tensione sciolta con una mossa TRIZ la riga lo dice («TRIZ: …»).
 
 4000. **Un modulo, `app/regni.py`**, è il solo che legge e scrive le tabelle dei regni; le rotte stanno in `routers/regni.py` (`/api/regni`: `pubblico` per ogni utente, `router` per il Master). La scheda del PG (`serialize`), la creazione e il PATCH del PG (`routers/characters.py`), la Forgia (le opzioni «origine») e il generatore dei PNG passano da lui.
-4001. **Il regno è una voce del catalogo** (`voce.tipo = regno`, tabella `regno`) composta di pezzi per id: `forma_governo_id` (una voce `forma_governo`), `culto_id` (un dio), `moneta_id` (un oggetto; vuota = baratto, D299). Popoli (`regno_popolo`: razza e quota su cento), mercato (`regno_mercato`: un oggetto o una categoria, «produce» o «cerca»), cambi (`regno_cambio`), relazioni, seggi e possedimenti sono tabelle sue. Identità: nome, descrizione e altri nomi della voce, `opportunita` (D291), `chiave` (per i file del generatore, 4060). Non si cancella: si archivia (D304, la voce). TRIZ, risorse che esistono già: il regno usa la voce del catalogo (nome unico, altri nomi, archiviazione, ricerca) invece di un'anagrafica nuova.
+4001. **Il regno è una voce del catalogo** (`voce.tipo = regno`, tabella `regno`) composta di pezzi per id: `forma_governo_id` (una voce `forma_governo`), `culto_id` (un dio; *D314: superato, i culti hanno la loro quota, scelta 4086*), `moneta_id` (un oggetto; vuota = baratto, D299; *D311: il baratto è una colonna sua, scelta 4087*). Popoli (`regno_popolo`: razza e quota su cento), mercato (`regno_mercato`: un oggetto o una categoria, «produce» o «cerca»), cambi (`regno_cambio`), relazioni, seggi e possedimenti sono tabelle sue. Identità: nome, descrizione e altri nomi della voce, `opportunita` (D291), `chiave` (per i file del generatore, 4060). Non si cancella: si archivia (D304, la voce). TRIZ, risorse che esistono già: il regno usa la voce del catalogo (nome unico, altri nomi, archiviazione, ricerca) invece di un'anagrafica nuova.
 4002. **Il mondo di partenza è un dato solo, con un caricatore solo**: `MONDO` e `semina_mondo(conn)` stanno nella revisione `0067`; la revisione lo semina sui DB che hanno dati (un utente), l'app su un DB nuovo (`regni.assicura_seed`, che carica la revisione da file e chiama la stessa funzione sulla connessione della sessione). TRIZ, unire due pezzi che fanno lo stesso lavoro: senza, il seme dell'app e quello della revisione sarebbero due copie da tenere uguali. Il prezzo: l'app legge un file delle migrazioni (DA_RIVEDERE).
 4003. **I Liberi Confini non sono un regno**: sono un possedimento di tipo «Regione» senza titolare, cioè terra di nessuno (D304); Valheim (la città) sta dentro di loro (contenitore) ed è tenuta dal regno di Valheim. TRIZ, separare nello spazio: «territorio» e «governo» sono due pezzi, e un territorio senza governo è solo un possedimento senza titolare; nessun «regno finto» né un flag «senza governo».
 4004. **Boudicca e Libertaria hanno navi**: il loro possedimento-capitale è di tipo «Nave»; la posizione cambia nel tempo (4020). Il Khanato mobile di D289 è un regno con un'«Orda» e nessuna geografia fissa (test).
@@ -4590,7 +4591,7 @@ Relazioni, seggi, successione:
 4030. **Le relazioni** (D296): `regno_relazione` con due regni, un tipo del catalogo, l'inizio e la fine sull'orologio, `pubblica` (D308) e `vista` (l'avviso). Finire una relazione (`…/fine`) la lascia come storia.
 4031. **Il seggio** (D297, D300): `seggio` del regno, con `titolo_id` (il titolo che sedervi dà), `legge_id`, `mandato_s` (vuoto = a vita), l'occupante (`pg_id` o `npc_id`, al più uno; tolto il PG o il PNG la colonna diventa vuota) e `insediato_ora`. **Sedere è possedere il titolo** (`titoli.dai`/`togli`, quindi `possesso` e le concessioni del titolo): il titolo «Re di Valeria» è unico e passa con il seggio. Chi siede in due seggi con lo stesso titolo (due torri) lo tiene finché ne occupa uno. TRIZ, risorse che esistono già: l'autorità e le facoltà sono quelle del titolo (concessioni), nessun «permesso del re» a parte.
 4032. **Insediare** (D301: il Master decide) è `POST …/seggi/{sid}/insedia` con l'occupante (o nessuno) e il motivo: il titolo passa, il mandato riparte da adesso, la storia registra (genere `insediamento`, da chi a chi, il motivo). Nessuna regola lo impedisce: l'usurpazione è la stessa rotta con un altro motivo. Rimettere chi siede già è rinnovargli il mandato.
-4033. **Chi sceglie** (D300) sono le righe di `seggio_elettore`: un altro seggio (chi vi siede) oppure i membri di un **gruppo** (la torre di Valheim). TRIZ, risorse che esistono già: la «torre come entità» di D300 è un gruppo (D125) finché non esiste una gilda; la gilda avrà la sua colonna nello stesso vincolo. Domanda in DA_RIVEDERE.
+4033. **Chi sceglie** (D300) sono le righe di `seggio_elettore`: un altro seggio (chi vi siede) oppure i membri di un **gruppo** (la torre di Valheim). TRIZ, risorse che esistono già: la «torre come entità» di D300 è un gruppo (D125) finché non esiste una gilda; la gilda avrà la sua colonna nello stesso vincolo. *D309: la torre è anche un possedimento, scelta 4085.*
 4034. **La proposta di successione** (D300, D301) è `regni.successione`: gli elettori (gli occupanti dei seggi elettori e i membri PG e PNG dei gruppi elettori) e i candidati secondo la legge (gli elettori stessi con `candidati_elettori`, chi sedeva con `rieleggibile`); senza elettori «sceglie il Master»; con un PG fra gli elettori la proposta lo dice (il Master può lasciar scegliere i giocatori). Il programma propone, nessuno vota nel programma.
 4035. **L'autorità** di un portatore sui regni è `regni.autorita(p)`: i seggi in cui siede. È la domanda che faranno le facoltà (D274: estendere il mandato di una missione), oggi contratto (4071).
 
@@ -4598,7 +4599,7 @@ Gli inneschi (D302):
 
 4040. **Il nucleo comune** è `app/inneschi.py`: funzioni pure del tempo dell'orologio (`rimasti`, `passata`, `fine`, `scatti`, `dopo`). Le missioni lo usano per i secondi che restano a una scadenza (`missioni._secondi_rimasti`); i regni per i mandati, le ricorrenze e i contratti. Flussi e rotte restano separati (`/api/regni/avvisi` e `/api/missioni/avvisi`; un avviso dei regni non è fra quelli delle missioni). TRIZ, unire due pezzi che fanno lo stesso lavoro: un solo modo di dire «quando scatta» per i due flussi; separare nello spazio: le loro decisioni restano nelle loro rotte.
 4041. **Un innesco dei regni** è una riga di `innesco_regno`: di un regno o di un vassallaggio (esattamente uno), `prossima_ora`, `ogni_s` (vuota = una volta), il testo, e la missione da proporre (`missione_id`, facoltativa). **Scattato è un avviso calcolato in lettura** (quante volte è scattato fino ad adesso); il Master lo registra e la prossima ora va oltre adesso (uno che non ricorre si spegne). Nessuna reazione all'orologio, nessuna riga scritta quando l'orologio si muove: l'orologio che torna indietro rimette le cose come stavano. TRIZ, separare nel tempo e «self-service»: lo stato dice da sé se l'innesco è scattato, come gli avvisi delle missioni (scelta 3866).
-4042. **Gli avvisi dei regni** (`GET /api/regni/avvisi`): `mandato_scaduto` (la fine del mandato è passata), `occupante_morto` (un PNG che siede è morto per la partita della campagna, lo stesso dato di D249), `seggio_vacante` (il seggio aveva qualcuno, che non c'è più: un PG eliminato), ognuno con la proposta di successione; `innesco` (con il dovuto, per un contratto, e la missione proposta); `relazione` (cominciata o finita, finché il Master non la segna vista). Un seggio mai occupato (il seme) non è un avviso; un regno archiviato non dà avvisi. Il calendario resta un contratto (D261): un anno di gioco qui vale 365 giorni (`ANNO` della revisione, il mandato di Valheim).
+4042. **Gli avvisi dei regni** (`GET /api/regni/avvisi`): `mandato_scaduto` (la fine del mandato è passata), `occupante_morto` (un PNG che siede è morto per la partita della campagna, lo stesso dato di D249), `seggio_vacante` (il seggio aveva qualcuno, che non c'è più: un PG eliminato), ognuno con la proposta di successione; `innesco` (con il dovuto, per un contratto, e la missione proposta); `relazione` (cominciata o finita, finché il Master non la segna vista). Un seggio mai occupato (il seme) non è un avviso; un regno archiviato non dà avvisi. Il calendario resta un contratto (D261): un anno di gioco qui vale 365 giorni (`ANNO` della revisione, il mandato di Valheim). *D315: 360 giorni, scelta 4089.*
 4043. **Un innesco a evento apre una proposta, non una missione**: la missione da proporre è un id; aprirla resta un gesto del Master con le rotte delle missioni (D302: uno tocca l'altro solo per decisione del Master).
 
 Cittadinanza, partenza, percezione, generatore:
@@ -4612,7 +4613,7 @@ Cittadinanza, partenza, percezione, generatore:
 Contratti (nessun codice in questo passo):
 
 4070. **Rivendicazioni** (D305): saranno righe sue (chi rivendica quale possedimento, da quando), accanto al titolare e mai al suo posto; il casus belli è un dato della rivendicazione. Tilea ha nella descrizione che Valeria la rivendica.
-4071. **Il regno come titolare di una missione e come destinatario di un'offerta** (D274). Il titolare: `missione_partecipazione` ha il vincolo `titolare` (PG o gruppo) e 37 punti di `missioni.py` leggono `gruppo_id`; il regno avrà la sua colonna nello stesso vincolo e la sua riga in `immortale`, `_titolare_api`, chi incassa e chi conosce. Il destinatario: `missioni.DESTINATARI` avrà `a_regno_id`, e chi decide sarà chi ha l'autorità (`regni.autorita`). Non piccolo: rimandato con le domande (chi incassa per un regno?) in DA_RIVEDERE. Un regno si può già **allegare** a una missione (è una voce del catalogo).
+4071. **Il regno come titolare di una missione e come destinatario di un'offerta** (D274). Il titolare: `missione_partecipazione` ha il vincolo `titolare` (PG o gruppo) e 37 punti di `missioni.py` leggono `gruppo_id`; il regno avrà la sua colonna nello stesso vincolo e la sua riga in `immortale`, `_titolare_api`, chi incassa e chi conosce. Il destinatario: `missioni.DESTINATARI` avrà `a_regno_id`, e chi decide sarà chi ha l'autorità (`regni.autorita`). Non piccolo: rimandato con le domande (chi incassa per un regno?) in DA_RIVEDERE. Un regno si può già **allegare** a una missione (è una voce del catalogo). *Fatto con D310: scelte 4090 e 4091.*
 4072. **La percezione graduale** (D308, D243): un pezzo solo, da progettare, per avversari e regni; il punto è `regni.pubblico` (oggi la scala minima). Il Master che rivela un'informazione a un giocatore entrerà come una riga di «chi sa che cosa».
 4073. **Casato e legami fra PNG** (D303): il casato sarà un'entità con i suoi membri; la successione ereditaria lo leggerà per i candidati (oggi la legge «Successione ereditaria» non propone candidati: sceglie il Master). I legami fra PNG senza un PG restano un contratto della mappa dei legami.
 4074. **La mappa emergente e la simulazione** (D289, D299): i dati ci sono (piano, x, y, portata, storia delle posizioni; mercato e cambi); i confini, i prezzi e la simulazione geopolitica no.
@@ -4620,6 +4621,83 @@ Contratti (nessun codice in questo passo):
 
 4080. **La revisione 0067**: il vincolo `voce.tipo` si ricostruisce (con il contatore degli id), nascono le quindici tabelle, il mondo si semina (solo con un utente e senza regni), `characters` si ricostruisce con le due colonne e senza `regno`. Idempotente. Tornando indietro: `regno` torna (nome della cittadinanza), le tabelle si tolgono con il registro (quanti regni, possedimenti, seggi, vassallaggi), le voci dei tipi nuovi si tolgono con i loro altri nomi, i flag e le righe di missioni che le nominano (allegati, ricompense). I titoli dei seggi e le monete nuove restano: sono titoli e oggetti come gli altri.
 4081. **Il frontend** compila con le modifiche minime: la creazione del PG sceglie il regno di partenza fra quelli del server con le sue opportunità («È un'indicazione: nessun bonus né malus»); la scheda mostra la cittadinanza (la partenza nel suggerimento); il modulo del Master «Finestra di stato» cambia la cittadinanza. La modalità dimostrativa ha quattro regni. Le schermate dei regni sono il passo 2.
+
+Le risposte del 02/12 (D309–D318), revisione `0068`:
+
+4082. **La revisione 0068** fa tre cose. Lo schema: la tabella `regno_culto` (D314), `regno.baratto` (D311) al posto di
+`regno.culto_id`, `missione_partecipazione.regno_id` (D310, nel vincolo `titolare`) e `missione_offerta.a_regno_id`
+(D274, nel vincolo `destinatario`). I dati: il seme di prima diventa quello nuovo (4083). Tornando indietro: il culto
+maggioritario torna in `culto_id` (gli altri si perdono, con il registro); il baratto torna a essere «nessuna moneta»
+(un regno con la moneta non definita si leggerà come baratto, con il registro); le partecipazioni di un regno restano
+con il solo nome (D263) e quelle aperte si chiudono senza finale; le offerte a un regno si tolgono. Il seme nuovo
+resta: nomi dei seggi, torri, monete sono dati validi anche alla 0067. Idempotente.
+4083. **Il seme di prima cambia solo dove è ancora quello di prima** (ciò che il Master ha cambiato resta): Mysteria
+passa alla corona solo se ha ancora la «Corona di Mysteria», e il suo cambio a 2,3 si toglie solo se è ancora quello;
+la «Corona di Mysteria» si **archivia** (non si cancella: un oggetto può essere in un inventario) solo se nessun regno
+la usa più. Un seggio di Mysteria prende il nome della sua casata solo se si chiama ancora «Capofamiglia N» ed è
+vuoto; il dodicesimo, vuoto e senza elettori né storia, si toglie (altrimenti resta, con il registro). Un mandato di
+Valheim diventa di 7 × 360 giorni solo se è ancora esattamente 7 × 365. Le torri si seminano solo se Valheim non ha
+nessun possedimento «Torre». Una moneta vuota resta baratto, tranne per i quattro regni del seme per cui l'autore non
+ha detto baratto (Libertaria, Eldermoor, Raijin, Traysimos), che diventano «non definita». Il culto che c'era diventa
+un culto con quota 100 (nessun testo dell'autore dà quote).
+4084. **Un caricatore per due schemi**: `semina_mondo` (0067) scrive ciò che lo schema del momento sa tenere: alla
+0067 il culto maggioritario in `culto_id`, dalla 0068 le righe di `regno_culto` e `baratto`. Le torri hanno la loro
+funzione (`semina_torri`), che usano `semina_mondo` e la 0068 (che carica la 0067 da file, come l'app, scelta 4002).
+TRIZ, unire due pezzi che fanno lo stesso lavoro: il seme resta un dato e un caricatore soli per il DB nuovo, per
+quello migrato dalla 0066 oggi e per quello seminato ieri.
+4085. **Le torri di Valheim** (D309): sette possedimenti di tipo «Torre» («Torre I»…«Torre VII»: nomi, immagini e
+storia li darà l'autore), del regno di Valheim, dentro la città, ognuno **amministrato dal seggio del suo
+arcialchimista** (D307), con la misura nuova «Produzione giornaliera» (0). Il legame con chi elegge passa dal
+seggio: torre → seggio (amministratore) → elettori (il gruppo della torre, `seggio_elettore`). Nessuna colonna nuova.
+TRIZ, risorse che esistono già: l'amministratore è già il legame fra un possedimento e un seggio, e gli elettori quello
+fra un seggio e un gruppo. **Il punto di estensione della gilda**: quando la gilda esisterà, la comunità della torre
+sarà una gilda: entrerà con la sua colonna nel vincolo di `seggio_elettore` (chi elegge) e, se la torre deve essere
+della gilda e non del regno, nel vincolo `titolare` del possedimento (scelta 4010). Gli elementi prodotti al giorno
+sono una misura del catalogo come le altre: il dominio di Valheim li somma; quali elementi (un oggetto, una
+categoria) è un contratto, come la simulazione del mercato.
+4086. **I culti** (D314): `regno_culto` (un dio e la sua quota su cento, somma ≤ 100, un dio una volta), come i
+popoli; `PUT /api/regni/{id}/culti` con l'elenco intero. **Il maggioritario emerge** (`regni.culto_maggioritario`):
+la quota più alta; con due culti alla pari in testa **nessuno** (domanda in DA_RIVEDERE). Le risposte hanno `culti` e
+`culto` (il maggioritario, come prima); `culto_id` nel PATCH è un 422 (il campo non c'è più). Il generatore dei PNG
+riceve il nome del maggioritario.
+4087. **La moneta** (D311): `regno.baratto` è la scelta del baratto; una moneta e il baratto si escludono (scegliere
+l'una toglie l'altro, tutte e due insieme sono un 422); né l'una né l'altro = **non definita**, che vale la corona di
+Valeria. Le risposte hanno `moneta` (quella del regno; la corona se non definita; nessuna se baratta), `baratto` e
+`moneta_definita`. **La corona** (`regni.corona`) è l'unità di conto del catalogo, la prima moneta che seminano gli
+oggetti (`oggetti.MONETE`, D161): si trova per quel nome fra gli oggetti. È l'unico punto in cui i regni cercano una
+voce per nome (domanda in DA_RIVEDERE). Il generatore dei PNG riceve la corona per una moneta non definita, nessuna
+moneta per il baratto (come prima).
+4088. **Mysteria** (D312, D317, D318): nel seme la corona, nessun cambio, nessuna «Corona di Mysteria» (tolta anche dal
+file del generatore, `png/regole.yaml`, dove l'aurum diventa 1,1 come D313). I seggi del consiglio sono undici: le
+sette casate con un nome (Nocturn, Argentum, Carmesinus, Viridian, Nix, Electrum, Obsidian, nell'ordine
+dell'allegato) e quattro «Casata da nominare I–IV»; ognuno con una riga di descrizione presa dall'allegato (il testo
+intero resta in `allegati/mysteria_casate.md`). Aureus, in esilio, non ha seggio: lo dice la descrizione del regno. Il
+titolo resta «Capofamiglia di Mysteria» (non unico); la casata come entità resta un contratto (D303). Nessun seggio ha
+un occupante: nessun PNG inventato (D318).
+4089. **L'anno di 360 giorni** (D315): `mech.CD_SECONDI["anni"]` (le ricariche e le durate in anni),
+`rules.durata_circa`, `durataCirca` del frontend e `ANNO` del seme (il mandato di Valheim). Una ricarica scritta «2
+anni» ora dura 720 giorni (si ricalcola dall'unità). Restano com'erano i **tetti** scritti in anni da 365 giorni
+(`missioni.SCADENZA_MAX`, `oggetti.RICARICA_MAX_S`, `tempo.ORA_MAX`): sono limiti, non anni da contare, e abbassarli
+potrebbe rifiutare un dato già scritto. Il calendario (mesi, stagioni) resta un contratto (D261).
+4090. **Il regno titolare di una missione** (D310): `missioni.TITOLARI` ({tipo: modello, colonna}) è il punto unico
+dei titolari (titolare, apertura, limite per titolare, risposta, missione successiva, eliminazione); la gilda entrerà
+con la sua riga. **I membri di un regno sono i PG suoi cittadini** (D298, `cittadini`): la conoscono
+(`_Lettore.tiene`), si fotografano all'apertura e alla chiusura, e ricevono ciò che la missione concede finché è
+aperta (`_detenute`, come per i membri di un gruppo: domanda in DA_RIVEDERE). **Incassa chi la chiude**: alla chiusura
+il Master indica il PG (`chiude_pg_id`, necessario per un regno, rifiutato per gli altri titolari), che riceve ogni
+ricompensa, «per ciascuno» e «una sola»; il resoconto lo scrive in `incassano` e in `chiusa_da`. Il PG che chiude non
+deve essere un cittadino: lo sceglie il Master. TRIZ, separare nello spazio: chi conosce (i cittadini) e chi incassa
+(chi chiude) sono due pezzi diversi dello stesso titolare.
+4091. **Il regno destinatario di un'offerta** (D274): `missione_offerta.a_regno_id`. La offre solo un PG che siede in
+un seggio del regno (`seduti`: l'autorità è sedere, D297; la facoltà specifica di un titolo resta un contratto); la
+decidono i giocatori dei PG che siedono nei suoi seggi (`decidono_per_regno`), anche chi l'ha offerta. `destinatari`
+dà i regni in un cui seggio siede un PG del giocatore (il Master: tutti i non archiviati); il giocatore vede le offerte
+ai regni in cui siede un suo PG. Accettata, nasce la partecipazione del regno (4090).
+4092. **D316** non cambia codice: conferma la scelta 4014 (un possedimento senza titolare dentro uno tenuto resta terra
+di nessuno e fuori dal dominio); il test lo nomina.
+4093. **I test** delle risposte sono in `test_regni.py` (D309–D318 e la revisione 0068, che parte da un DB riportato a
+mano al seme di prima). Riscritti: gli anni da 365 giorni in `test_d61_d73.py`, `test_d84_d86.py` e
+`frontend/tests/format.test.ts` (D315).
 
 ### Ottimizzazione, giro 3 (4100–4149)
 

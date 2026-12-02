@@ -459,7 +459,7 @@ def test_a_cooldown_can_last_days_months_or_years_of_game_time():
     assert MECH.TURNO_SECONDI == rules.TURNO_SECONDI
     assert set(MECH.CD_UNITS) == set(MECH.CD_SECONDI) == set(MECH.CD_UNO) == {"turni", "minuti", "ore", "giorni", "settimana", "mesi", "anni"}
     casi = {("turni", 3): 18, ("ore", 2): 7200, ("giorni", 1): 86400, ("settimana", 1): 604800, ("mesi", 6): 6 * 30 * 86400,
-            ("anni", 100): 100 * 365 * 86400}
+            ("anni", 100): 100 * 360 * 86400}  # D315: un anno di gioco ha 360 giorni
     for (unita, valore), secondi in casi.items():
         m, errori = MECH.parse({"v": 1, "tipo": "skill", "cooldown": {"valore": valore, "unita": unita},
                                 "effetti": [EFF("danno", F("fissa", tipo="fisico", min=1))]})
@@ -468,7 +468,7 @@ def test_a_cooldown_can_last_days_months_or_years_of_game_time():
     assert "CD 1 giorno" in MECH.describe(MECH.parse({"v": 1, "tipo": "skill", "cooldown": {"valore": 1, "unita": "giorni"},
                                                       "effetti": [EFF("danno", F("fissa", tipo="fisico", min=1))]})[0])
     assert MECH.cd_secondi(None) == 0 and not MECH.cd_lunga({"valore": 0, "unita": "giorni"})
-    assert [rules.durata_circa(s) for s in (86400, 86394, 12, 3 * 30 * 86400, 2 * 365 * 86400)] == \
+    assert [rules.durata_circa(s) for s in (86400, 86394, 12, 3 * 30 * 86400, 2 * 360 * 86400)] == \
         ["1 giorno", "24 ore", "2 turni", "3 mesi", "2 anni"]
 
 
