@@ -13,6 +13,7 @@ from conftest import id_classe, id_regno
 from migrations.runner import _config, prepara, verifica
 
 R = "/api/regni"
+I = "/api/inneschi"  # D358: gli inneschi unici
 KELVIN, ERIC = 1, 2
 ANNO = 360 * 86400  # D315
 
@@ -288,16 +289,16 @@ def test_d301_il_master_decide_anche_usurpando_e_la_storia_lo_registra(client, m
 def test_d302_un_innesco_a_ricorrenza_e_un_avviso_dei_regni_non_delle_missioni(client, master):
     v = id_regno("valeria")
     t0 = ora(client, master)
-    i = _ok(client.post(f"{R}/inneschi", json={"regno_id": v, "testo": "Il torneo del re", "ogni_s": 7 * ANNO},
-                        headers=master), 201)
+    i = _ok(client.post(I, json={"azione": "avviso", "proprietario": {"tipo": "organizzazione", "id": v},
+                                 "testo": "Il torneo del re", "ogni_s": 7 * ANNO}, headers=master), 201)
     assert i["prossima_ora"] == t0 + 7 * ANNO and i["scattato"] == 0
     orologio(client, master, t0 + 15 * ANNO)
     a = next(a for a in _ok(client.get(f"{R}/avvisi", headers=master)) if a.get("innesco_id") == i["id"])
     assert a["scatti"] == 2 and "Il torneo del re" in a["testo"]
     assert not any("torneo" in x["testo"] for x in _ok(client.get("/api/missioni/avvisi", headers=master))["avvisi"])
-    out = _ok(client.post(f"{R}/inneschi/{i['id']}/registra", json={"nota": "fatto"}, headers=master))
+    out = _ok(client.post(f"{I}/{i['id']}/registra", json={"nota": "fatto"}, headers=master))
     assert out["scatti"] == 2 and out["innesco"]["prossima_ora"] == t0 + 21 * ANNO
-    assert client.post(f"{R}/inneschi/{i['id']}/registra", json={}, headers=master).status_code == 409
+    assert client.post(f"{I}/{i['id']}/registra", json={}, headers=master).status_code == 409
     # il nucleo comune: le stesse funzioni del tempo per regni e missioni
     assert inneschi.scatti(10, 5, 21) == 3 and inneschi.dopo(10, 5, 21) == 25 and inneschi.dopo(10, None, 21) is None
     assert inneschi.rimasti(30, 21) == 9 and inneschi.rimasti(None, 21) is None
@@ -310,15 +311,15 @@ def test_d306_il_contratto_di_vassallaggio_propone_il_dovuto_sul_dominio_del_vas
                                                    "signore": {"tipo": "regno", "id": id_regno("valeria")}},
                          headers=master), 201)
     # il contratto dice che cosa, quanto e ogni quanto: senza misura o quantità è un 422
-    assert client.post(f"{R}/inneschi", json={"vassallaggio_id": vs["id"], "ogni_s": ANNO},
-                       headers=master).status_code == 422
-    i = _ok(client.post(f"{R}/inneschi", json={"vassallaggio_id": vs["id"], "ogni_s": ANNO, "misura_id": ric,
-                                               "percentuale": 10, "testo": "la decima"}, headers=master), 201)
+    contratto = {"azione": "dovuto", "proprietario": {"tipo": "vassallaggio", "id": vs["id"]}, "ogni_s": ANNO}
+    assert client.post(I, json=contratto, headers=master).status_code == 422
+    i = _ok(client.post(I, json={**contratto, "misura_id": ric, "percentuale": 10, "testo": "la decima"},
+                        headers=master), 201)
     orologio(client, master, ora(client, master) + ANNO)
     a = next(a for a in _ok(client.get(f"{R}/avvisi", headers=master)) if a.get("innesco_id") == i["id"])
     assert a["dovuto"]["totale"] == 200 and a["dovuto"]["dominio_del_vassallo"] == 2000
     assert a["testo"].startswith("Kelvin deve a Valeria: 200 Ricchezza")
-    out = _ok(client.post(f"{R}/inneschi/{i['id']}/registra", json={}, headers=master))
+    out = _ok(client.post(f"{I}/{i['id']}/registra", json={}, headers=master))
     assert out["dovuto"]["totale"] == 200
     # nessun trasferimento: i numeri dei possedimenti non cambiano
     assert stat(_ok(client.get(f"{R}/dominio?tipo=pg&id={KELVIN}", headers=master)), "Ricchezza") == 2000

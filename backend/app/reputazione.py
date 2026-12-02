@@ -9,7 +9,7 @@
   dal valore (`fascia`); il Master cambia le fasce, non la riga.
 - **Da dove cambia** (D335): la rettifica del Master (con il motivo), la ricompensa di una missione (un finale o un
   obiettivo, verso il committente o un'altra entità: app/missioni.py chiama `cambia` alla chiusura) e gli inneschi
-  (`innesco_reputazione`, avvisi che il Master registra, con app/inneschi.py). Ogni cambio resta nella storia
+  (l'azione «reputazione» degli inneschi unici di app/inneschi.py, D358: avvisi che il Master registra). Ogni cambio resta nella storia
   (`reputazione_evento`). Non per effetto di un'abilità.
 - **Il giocatore vede fascia e numero** (D336).
 
@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 from . import catalogo, inneschi, memo
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import (Character, Dio, FasciaReputazione, InnescoReputazione, Npc, Rango, Regno, Reputazione,
+from .models import (Character, Dio, FasciaReputazione, Innesco, Npc, Rango, Regno, Reputazione,
                      ReputazioneEvento, ScalaReputazione, Voce)
 
 TIPO_SCALA = "scala_reputazione"
@@ -305,56 +305,34 @@ def gilda_di(db: Session, pg: Character) -> dict:
     return {"nome": "—", "ruolo": ""}
 
 
-# ---------------------------------------------------------------- gli inneschi (D335)
+# ---------------------------------------------------------------- gli inneschi (D335, D358)
+# Gli inneschi sono uno solo per tutti i sistemi (app/inneschi.py, la rotta `/api/inneschi`): qui il tipo di azione
+# «reputazione», la reputazione del PG che possiede l'innesco verso il bersaglio cambia di `delta` per ogni scatto.
 
-def innesco_api(db: Session, i: InnescoReputazione, adesso: int) -> dict:
-    tipo, bid, x = _di_riga(db, i)
-    pg = db.get(Character, i.pg_id)
-    n = inneschi.scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo else 0
-    return {"id": i.id, "pg": {"id": i.pg_id, "nome": pg.name if pg else ""},
-            "bersaglio": {"tipo": tipo, "id": bid, "nome": nome_bersaglio(db, x)}, "delta": i.delta,
-            "testo": i.testo, "prossima_ora": i.prossima_ora, "ogni_s": i.ogni_s, "attivo": i.attivo,
-            "scattato": n, "secondi_rimasti": inneschi.rimasti(i.prossima_ora, adesso) if i.attivo else None}
+def _reputazione_valida(db: Session, i: Innesco) -> None:
+    if i.delta is None or inneschi.bersaglio(i)[0] is None:
+        raise ReputazioneNonValida("Un innesco di reputazione dice verso chi (un PNG, un dio o un'organizzazione) e "
+                                   "di quanto cambia (un intero diverso da zero).")
 
 
-def crea_innesco(db: Session, pg: Character, tipo: str, bid, *, delta: int, prossima_ora: int, ogni_s: int | None,
-                 testo: str = "") -> InnescoReputazione:
-    if isinstance(delta, bool) or not isinstance(delta, int) or delta == 0:
-        raise ReputazioneNonValida("Un innesco cambia la reputazione di un intero diverso da zero.")
-    col, bid, _x = bersaglio(db, tipo, bid)
-    i = InnescoReputazione(pg_id=pg.id, **{col: bid}, delta=delta, prossima_ora=prossima_ora, ogni_s=ogni_s,
-                           testo=" ".join(str(testo or "").split())[:MOTIVO_MAX], attivo=True)
-    db.add(i)
-    db.flush()
-    return i
+def _reputazione_testo(db: Session, i: Innesco, n: int) -> str:
+    bt, bid = inneschi.bersaglio(i)
+    d = i.delta * n
+    t = (f"{inneschi.nome_entita(db, 'pg', i.pg_id)}: reputazione verso {inneschi.nome_entita(db, bt, bid)} "
+         f"{'+' if d > 0 else ''}{d}{inneschi.volte(n)}.")
+    return f"{t} {i.testo}" if i.testo else t
 
 
-def avvisi(db: Session, adesso: int) -> list[dict]:
-    """Gli inneschi scattati e non ancora registrati: avvisi per il Master (come quelli dei regni, scelta 3866)."""
-    out = []
-    for i in db.scalars(select(InnescoReputazione).where(InnescoReputazione.attivo.is_(True))
-                        .order_by(InnescoReputazione.prossima_ora, InnescoReputazione.id)):
-        if inneschi.scatti(i.prossima_ora, i.ogni_s, adesso):
-            out.append(innesco_api(db, i, adesso))
-    return out
+def _reputazione_registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
+    """Il Master registra l'innesco scattato: la reputazione cambia di `delta` per ogni scatto (D335)."""
+    bt, bid = inneschi.bersaglio(i)
+    riga = cambia(db, db.get(Character, i.pg_id), bt, bid, delta=i.delta * n, motivo=nota or i.testo or "Innesco",
+                  origine="innesco")
+    return {"riga": riga}
 
 
-def registra(db: Session, i: InnescoReputazione, adesso: int) -> dict:
-    """Il Master registra l'innesco scattato: la reputazione cambia di `delta` per ogni scatto, la prossima ora va
-    avanti (o l'innesco finisce)."""
-    n = inneschi.scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo else 0
-    if not n:
-        raise ReputazioneNonValida("L'innesco non è scattato.")
-    tipo, bid, _x = _di_riga(db, i)
-    pg = db.get(Character, i.pg_id)
-    riga = cambia(db, pg, tipo, bid, delta=i.delta * n, motivo=i.testo or "Innesco", origine="innesco")
-    prossima = inneschi.dopo(i.prossima_ora, i.ogni_s, adesso)
-    if prossima is None:
-        i.attivo = False
-    else:
-        i.prossima_ora = prossima
-    db.flush()
-    return riga
+inneschi.nuova_azione(inneschi.Azione("reputazione", ("pg",), ("bersaglio", "delta"), _reputazione_valida,
+                                      _reputazione_testo, _reputazione_registra))
 
 
 # ---------------------------------------------------------------- il seme

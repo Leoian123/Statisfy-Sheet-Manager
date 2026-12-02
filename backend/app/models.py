@@ -2459,7 +2459,7 @@ class PossedimentoPosizione(Base):
 class Vassallaggio(Base):
     """**Un vassallaggio** (D293, D306): il vassallo (un PG, un PNG o un regno) e il suo signore (uno dei tre), con
     l'inizio e, quando si rompe, la fine sull'orologio. Il contratto (che cosa deve dare, quanto, ogni quanto) sono i
-    suoi inneschi a ricorrenza (`innesco_regno.vassallaggio_id`)."""
+    suoi inneschi a ricorrenza (`innesco.vassallaggio_id`, D358)."""
     __tablename__ = "vassallaggio"
     __table_args__ = (
         CheckConstraint("(vassallo_pg_id IS NOT NULL) + (vassallo_npc_id IS NOT NULL) + "
@@ -2715,56 +2715,51 @@ class MissioneReputazione(Base):
     valore: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
-class InnescoReputazione(Base):
-    """**Un innesco della reputazione** (D335): la reputazione del PG verso il bersaglio cambia di `delta` a
-    `prossima_ora` (e ogni `ogni_s`, se ricorre). Scattato è un avviso finché il Master non lo registra, come gli
-    inneschi dei regni (app/inneschi.py)."""
-    __tablename__ = "innesco_reputazione"
-    __table_args__ = (CheckConstraint(_UN_BERSAGLIO, name="bersaglio"),
-                      CheckConstraint("ogni_s IS NULL OR ogni_s > 0", name="ogni_s"),
-                      CheckConstraint("delta <> 0", name="delta"),
-                      {"sqlite_autoincrement": True})
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None)
-    dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"), nullable=True,
-                                               default=None)
-    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
-                                                 default=None)
-    delta: Mapped[int] = mapped_column(Integer, nullable=False)
-    testo: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
-    prossima_ora: Mapped[int] = mapped_column(Integer, nullable=False)
-    ogni_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    attivo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
-
-
-class InnescoRegno(Base):
-    """**Un innesco del flusso dei regni** (D302, D306): di un regno (una ricorrenza, «ogni 7 anni»; o una volta sola)
-    oppure di un vassallaggio (il contratto: che cosa deve, quanto e ogni quanto). Esattamente uno dei due.
-    `prossima_ora` = quando scatta sull'orologio; `ogni_s` = la ricorrenza (vuota = una volta). Scattato, è un avviso
-    finché il Master non lo registra (la prossima ora va avanti). Per un vassallaggio: la misura dovuta e la
-    `percentuale` del dominio del vassallo, oppure una `quantita` fissa. `missione_id`: la missione da proporre."""
-    __tablename__ = "innesco_regno"
+class Innesco(Base):
+    """**Un innesco, uno solo per tutti i sistemi** (D358, revisione 0075; scelte tecniche 4550–4569). Quando scatta
+    (`prossima_ora` sull'orologio della campagna, D261) e ogni quanto (`ogni_s`; vuota = una volta), attivo o fermo
+    (`attivo`: falso quando è finito o il Master lo ha fermato), il testo, e chi lo possiede per id: un'organizzazione
+    (`regno_id`: un regno, una gilda, un party), un vassallaggio (il contratto, D306) o un PG; esattamente uno.
+    **L'effetto è un'azione verso un'entità per id** (`azione`, il nome di un tipo di azione di app/inneschi.py, con i
+    suoi dati): `avviso` (solo il testo e la missione da proporre, D302), `dovuto` (il contratto di un vassallaggio:
+    la misura, la `percentuale` del dominio del vassallo oppure una `quantita`, D306), `reputazione` (la reputazione
+    del PG verso il bersaglio cambia di `delta`, D335). Un sistema nuovo aggiunge un tipo di azione, non una tabella.
+    Scattato è un avviso finché il Master non lo registra (app/inneschi.py). `missione_id`: la missione da proporre."""
+    __tablename__ = "innesco"
     __table_args__ = (
-        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) = 1", name="proprietario"),
+        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) = 1",
+                        name="proprietario"),
+        CheckConstraint("(bersaglio_npc_id IS NOT NULL) + (bersaglio_dio_id IS NOT NULL) + "
+                        "(bersaglio_regno_id IS NOT NULL) <= 1", name="bersaglio"),
         CheckConstraint("ogni_s IS NULL OR ogni_s > 0", name="ogni_s"),
         CheckConstraint("(percentuale IS NULL) OR (quantita IS NULL)", name="dovuto"),
+        CheckConstraint("delta IS NULL OR delta <> 0", name="delta"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    azione: Mapped[str] = mapped_column(String(30), nullable=False)
     regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
                                                  default=None, index=True)
     vassallaggio_id: Mapped[int | None] = mapped_column(ForeignKey("vassallaggio.id", ondelete="CASCADE"),
                                                         nullable=True, default=None, index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                              default=None, index=True)
     testo: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     prossima_ora: Mapped[int] = mapped_column(Integer, nullable=False)
     ogni_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     attivo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None)
+    bersaglio_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                         default=None)
+    bersaglio_dio_id: Mapped[int | None] = mapped_column(ForeignKey("dio.voce_id", ondelete="CASCADE"),
+                                                         nullable=True, default=None)
+    bersaglio_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"),
+                                                           nullable=True, default=None)
+    delta: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     misura_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     percentuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     quantita: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
-    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
-                                                    default=None)
 
 
 class RegnoEvento(Base):
@@ -2784,7 +2779,7 @@ class RegnoEvento(Base):
                                                         nullable=True, default=None, index=True)
     seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
-    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco_regno.id", ondelete="SET NULL"), nullable=True,
+    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, index=True)
     da_nome: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
     a_nome: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")

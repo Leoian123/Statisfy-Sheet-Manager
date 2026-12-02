@@ -2,8 +2,9 @@
 
 - `GET /api/gruppi`: i gruppi con i membri e, per comporli, i portatori che si possono scegliere (PG, PNG, esemplari
   di creature vivi);
-- `POST /api/gruppi`, `PATCH /api/gruppi/{id}`, `DELETE /api/gruppi/{id}`: crea, rinomina, cambia i membri e il
-  capogruppo (D251), toglie.
+- `POST /api/gruppi`, `PATCH /api/gruppi/{id}`: crea, rinomina, cambia i membri e il capogruppo (D251);
+- `POST /api/gruppi/{id}/sciogli`: lo archivia (D359), come ogni organizzazione: esce dall'elenco, la storia e i
+  membri di allora restano; si riporta fra gli attivi da `PATCH /api/organizzazioni/{id}` {archiviata: false}.
   Un portatore sta in un solo gruppo: chi è già in un altro gruppo vi passa. Chi esce smette di mantenere gli status
   che aveva portato e perde quelli mantenuti dagli altri (D124, D126); chi entra riceve ciò che le passive «sempre»
   dei compagni tengono sul gruppo;
@@ -122,9 +123,13 @@ def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
     return _elenco(db, id=g.voce_id, spostati=spostati)
 
 
-@router.delete("/{gid}", dependencies=[Depends(require_master)])
-def elimina(gid: int, db: Session = Depends(get_db)):
-    gruppi.elimina(db, _gruppo(db, gid))
+@router.post("/{gid}/sciogli", dependencies=[Depends(require_master)])
+def sciogli(gid: int, db: Session = Depends(get_db)):
+    """D359: sciogliere un gruppo lo archivia (la storia e i membri di allora restano)."""
+    try:
+        gruppi.sciogli(db, _gruppo(db, gid))
+    except gruppi.GruppoNonValido as e:
+        raise HTTPException(409, str(e)) from None
     db.commit()
     return _elenco(db)
 

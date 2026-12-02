@@ -261,7 +261,7 @@ def test_only_the_master_composes_groups_and_a_missing_member_is_refused(client,
     g = gruppo(client, master, "Vuoto", [])
     r = client.patch(f"/api/gruppi/{g['id']}", json={"nome": "Pieno"}, headers=master)
     assert r.status_code == 200 and any(x["nome"] == "Pieno" for x in r.json()["gruppi"])
-    assert client.delete(f"/api/gruppi/{g['id']}", headers=master).status_code == 200
+    assert client.post(f"/api/gruppi/{g['id']}/sciogli", headers=master).status_code == 200
 
 
 def test_rest_and_time_propose_the_group_members(client, master):

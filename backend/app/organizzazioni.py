@@ -149,16 +149,21 @@ def riallinea_esclusive(db: Session, tipo_id: int) -> None:
     esclusivo = ESCLUSIVA in flag_del_tipo(db, tipo_id)
     righe = list(db.scalars(select(Appartenenza).join(Regno, Regno.voce_id == Appartenenza.regno_id)
                             .where(Regno.tipo_id == tipo_id)))
+    # D359: i membri di un'organizzazione archiviata (un party sciolto) restano come storia e non la contano più
+    archiviate = set(db.scalars(select(Regno.voce_id).join(Voce, Voce.id == Regno.voce_id)
+                                .where(Regno.tipo_id == tipo_id, Voce.stato == "archiviata")))
     if esclusivo:
         visti: dict[tuple, Appartenenza] = {}
         for r in righe:
+            if r.regno_id in archiviate:
+                continue
             k = _chiave_riga(r)
             if k in visti:
                 raise Conflitto(f"{SI.nome_di(portatore_di(db, r))} sta in «{nome_org(db, visti[k].regno_id)}» e in "
                                 f"«{nome_org(db, r.regno_id)}»: il tipo non può diventare esclusivo finché non ne esce.")
             visti[k] = r
     for r in righe:
-        r.esclusiva_tipo_id = tipo_id if esclusivo else None
+        r.esclusiva_tipo_id = tipo_id if esclusivo and r.regno_id not in archiviate else None
     db.flush()
 
 
@@ -226,8 +231,14 @@ def modifica(db: Session, oid, **campi) -> Regno:
         _catalogo(catalogo.rinomina, db, r.voce, _nome(campi["nome"]))
     if "descrizione" in campi:
         r.voce.descrizione = campi["descrizione"]
-    if "archiviata" in campi and campi["archiviata"] is not None:
+    if "archiviata" in campi and campi["archiviata"] is not None and bool(campi["archiviata"]) != archiviata(r):
+        # D304, D359: archiviata esce dagli elenchi, la storia e i membri di allora restano; i membri non la contano
+        # più per l'esclusiva né per «insieme» (un party sciolto). Tornando, l'esclusiva si riscrive (409 se qualcuno
+        # nel frattempo è entrato in un'altra dello stesso tipo esclusivo).
         r.voce.stato = "archiviata" if campi["archiviata"] else "definita"
+        db.flush()
+        riallinea_esclusive(db, r.tipo_id)
+        SI.controlla_mantenuti(db)
     if "max_membri" in campi:
         m = _max(campi["max_membri"])
         if m is not None and len(righe(db, r)) > m:
@@ -275,14 +286,17 @@ def riga_di(db: Session, r: Regno, p) -> Appartenenza | None:
     return db.scalar(select(Appartenenza).where(Appartenenza.regno_id == r.voce_id, col == p.id))
 
 
-def di(db: Session, p, *, flag: str | None = None) -> list[Regno]:
-    """Le organizzazioni di un portatore (in ordine d'ingresso), solo quelle di un tipo con `flag` se si indica."""
+def di(db: Session, p, *, flag: str | None = None, archiviate: bool = True) -> list[Regno]:
+    """Le organizzazioni di un portatore (in ordine d'ingresso), solo quelle di un tipo con `flag` se si indica; senza
+    le archiviate se `archiviate` è falso (D359: di un party sciolto il portatore è un membro di allora)."""
     if p is None or p.id is None or type(p) not in SI.COLONNA:
         return []
     col = getattr(Appartenenza, SI.COLONNA[type(p)])
     q = select(Regno).join(Appartenenza, Appartenenza.regno_id == Regno.voce_id).where(col == p.id)
     if flag is not None:
         q = q.where(Regno.tipo_id.in_(tipi_con(db, flag) or [-1]))
+    if not archiviate:
+        q = q.join(Voce, Voce.id == Regno.voce_id).where(Voce.stato != "archiviata")
     return list(db.scalars(q.order_by(Appartenenza.id)))
 
 
@@ -332,7 +346,7 @@ def _esclusive_di(db: Session, r: Regno) -> bool:
 
 def _controlla_esclusiva(db: Session, r: Regno, p) -> None:
     """D331: un portatore non sta in due organizzazioni dello stesso tipo se il tipo, o una delle due, è esclusiva."""
-    for altra in di(db, p):
+    for altra in di(db, p, archiviate=False):
         if altra.voce_id == r.voce_id or altra.tipo_id != r.tipo_id:
             continue
         if _esclusive_di(db, r) or altra.esclusiva:
@@ -398,6 +412,8 @@ def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool 
     if a is not None:
         imposta_rango(db, r, p, rango_id)
         return a
+    if archiviata(r):
+        raise Conflitto(f"«{r.voce.nome}» è archiviata: non ci entra nessuno. Riportala prima fra le attive.")
     if not forza:
         mancano = requisiti_mancanti(db, r, p)
         if mancano:
