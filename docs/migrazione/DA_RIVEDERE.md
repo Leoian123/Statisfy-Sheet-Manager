@@ -2228,3 +2228,37 @@ Domande:
 3. Il giocatore deve poter **rinominare** il suo pet, o resta una rettifica del Master?
 
 Non fatto (passo 2, dopo D354): stalle, comandi, visibilità del legame, morte del pet, pet nello scontro.
+
+## D355: import ed export del catalogo (scelte 4500–4513)
+
+Codice in `app/catalogo_json.py`, `routers/catalogo_json.py`, `pages/catalogo/ImportExport.tsx`, `lib/importExport.ts`; regole in [REGOLE/import_export.md](REGOLE/import_export.md). Nessuna revisione Alembic.
+
+Che cosa si prova al tavolo:
+
+- **Mondo → Catalogo → Import/Export → «Scarica il catalogo»**: arriva `catalogo-AAAA-MM-GG.json`. Aprendolo, ogni voce ne indica un'altra per tipo e nome.
+- **Ricaricare lo stesso file**: la prova a secco parte da sola e dice «N uguali, 0 errori»; «Niente da applicare».
+- **Correggere a mano il file** (una descrizione; un nome di status nuovo dentro le concessioni di una classe) e ricaricarlo: «1 cambiano», «1 abbozzi»; passando il mouse sulla riga, i campi che cambiano e chi indica l'abbozzo. «Applica» con conferma; poi lo status compare fra i «da completare» degli Status.
+- **Un errore nel file** (un numero dove serve un testo): la riga rossa dice quale campo; «Applica» resta spento.
+- **Il passaggio al server**: scaricare dal DB di sviluppo, caricare sul server appena installato (prima la prova, poi «Applica»).
+- A 375 px: i contatori vanno a capo, l'elenco scorre dentro il riquadro, nessuno scorrimento orizzontale.
+
+Sui dati veri (copia della 0071 migrata alla 0074): export di 284 voci e 260 righe (107 KB); prova a secco sul DB del seed: 4 nuove, 280 uguali, 0 abbozzi, 0 errori; applicato su un DB appena migrato senza seed e riesportato: uguale, salvo gli id.
+
+Ipotesi adottate senza chiedere (dimmi se vanno bene):
+
+1. **Che cosa è catalogo**: tutte le voci tranne le organizzazioni (i regni sono istanze, D329), con le righe che appartengono a una voce, le combinazioni fra status e le regole del Master. **Fuori**: missioni, organizzazioni con ranghi, seggi, popoli, culti, mercati, possedimenti e posizioni sulla mappa, la Forgia (libreria, bozze, incontri), i PNG. Se il passaggio al server deve portare anche il mondo (regni, missioni, PNG), serve un altro file.
+2. **L'id del file non serve a trovare la voce**: solo tipo, nome e alias. Rinominare una voce in sviluppo e reimportare sul server crea una voce nuova (quella col nome vecchio resta). Usare l'id rischierebbe di aggiornare la voce sbagliata su un altro DB.
+3. **Un campo assente non si tocca; un elenco di righe presente diventa quello del file.** Un file scritto da un agente con le sole concessioni di una classe toglie le altre concessioni di quella classe, ma non tocca descrizione, alias, flag.
+4. **Con un errore non si applica nulla** (nemmeno le voci giuste): il file si corregge e si ricarica.
+5. **L'import non tocca ciò che i personaggi hanno ricevuto**: una concessione già consegnata (o con istanze vincolate) non si cambia né si toglie dal file (errore: si fa dal suo editor). Una concessione **nuova** si aggiunge ma **non si consegna** a chi detiene già la fonte, e non si riallinea nessuno: vale per i prossimi che ricevono la fonte. Sul server appena installato non c'è nessuno a cui consegnare.
+6. **Le voci nuove nascono «definite»** (salvo che il file dica lo stato); solo quelle indicate e mancanti nascono abbozzi.
+7. **Gli abbozzi che chiedono un codice** (statistica, risorsa, sfera, dio) lo ricavano dal nome; un dio abbozzo prende un dominio abbozzo con il suo nome. Una scala di reputazione mancante è un errore (bersaglio e portata non si inventano).
+8. **Le combinazioni fra status si aggiungono e non si tolgono**; le regole del Master si aggiornano (o si lasciano con «salta») con i limiti di sempre.
+9. **Controlli**: quelli del database e del tipo di ogni campo, più flag, meccanica (`mech.parse`) e riferimenti. **Non** si ripetono i controlli degli editor che non sono vincoli del database: cicli fra genitori (status, abilità, classi, categorie, domini), parametri delle concessioni, coerenza fra comportamenti e tipo di abilità, Fede e Fortuna su una sola statistica. Un file scritto male può salvare dati che un editor avrebbe rifiutato; si possono aggiungere chiamando le validazioni dei servizi voce per voce.
+10. **Il limite è 6 MB** (il file va in multipart): oggi il catalogo vero pesa 107 KB.
+11. **Una tabella nuova del catalogo** (anche dei lavori in parallelo su inneschi, organizzazioni, maledizioni) fa fallire `test_ogni_tabella_e_catalogo_oppure_no` finché non si mette in `CATALOGO`/`SATELLITI` o in `FUORI` di `catalogo_json.py`.
+
+Domande (non fatte: vale l'ipotesi):
+
+1. Il passaggio al server deve portare **anche regni, missioni e PNG**, o basta il catalogo? (Ipotesi: basta il catalogo.)
+2. Con un errore in una voce: **niente** oppure **tutto il resto**? (Ipotesi: niente.)

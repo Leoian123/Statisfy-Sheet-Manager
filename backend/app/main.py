@@ -24,6 +24,7 @@ from .routers import richieste_abilita as rotte_richieste_abilita
 from .routers import talenti as rotte_talenti
 from .routers import devozione as rotte_devozione
 from .routers import richieste_catalogo as rotte_richieste_catalogo
+from .routers import catalogo_json as rotte_catalogo_json
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
 from .routers import organizzazioni as rotte_organizzazioni
@@ -89,6 +90,7 @@ async def overflow_handler(request: Request, exc: OverflowError):
 for r in (auth.router, rules.router, characters.router, combat.router, master.router,
           forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router, catalogo.router):
     app.include_router(r)
+app.include_router(rotte_catalogo_json.router)  # D355: import ed export JSON del catalogo
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
 app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e gli insight
 app.include_router(rotte_richieste_abilita.router)  # passo 7d: evoluzione, variante, specializzazione, miracolo

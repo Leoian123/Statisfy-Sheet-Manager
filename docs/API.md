@@ -1218,6 +1218,26 @@ nome, archiviata}], concedibili: Concedibili}`. `abbozzo` = nata da un nome scri
   crescita per livello di quella rarità (una regola, `crescita_<rarita>` in `/api/regole`); 404 per una rarità che
   non c'è.
 
+### Import ed export JSON del catalogo (D355; solo master)
+Regole in [REGOLE/import_export.md](migrazione/REGOLE/import_export.md), scelte tecniche 4500–4513.
+- `GET /api/catalogo/export` → il catalogo intero, allegato `catalogo-AAAA-MM-GG.json`:
+  `{formato: "statisfy-catalogo", versione: 1, esportato_at, voci: [{tipo, sottotipo?, nome, id, descrizione, stato,
+  x_ciclo, alias: string[], dati?: {colonna: valore}, righe?: {tabella: riga[]}}], combinazioni_status: [{status_a_id,
+  status_b_id, risultato_id}], regole: {chiave: numero}}`. Una colonna che indica una voce vale `{tipo, sottotipo?,
+  nome, id}`; una formula `{base, fonte, termini: [{statistica_id, risorsa_max_id, moltiplicatore, divisore}]}`; dentro
+  la meccanica `voce:<id>` e `status_id` valgono `{"$voce": rif, "$forma"?: "voce:" | "#voce:"}`. Niente organizzazioni
+  (`regno`), PG, PNG, istanze, scontri, missioni.
+- `POST /api/catalogo/import` (multipart: `file`; `modo` = `aggiorna` (predefinito) | `salta`; `applica` = `false`
+  (predefinito) | `true`) → `Rapporto`: `{applicato, modo, contatori: {crea, aggiorna, invariata, salta, errore,
+  abbozzi, non_trovate, regole, combinazioni, errori}, voci: [{tipo, sottotipo?, nome, esito, cambia: string[],
+  errori: string[]}], abbozzi: [{tipo, sottotipo?, nome, da}], non_trovate: [...], regole: [{chiave, esito, da, a}],
+  errori: string[]}`. Senza `applica` è la prova a secco: non scrive nulla. Con `applica` scrive tutto in una
+  transazione sola, solo se `errori` è vuoto (altrimenti `applicato: false` e nulla cambia). I nomi si risolvono in id
+  per tipo, nome e alias (l'`id` del file non si usa); una voce indicata che non c'è nasce abbozzo; un campo assente
+  non si tocca, un elenco di `righe` presente diventa quello del file. Una riga già data a un personaggio (una
+  concessione con consegne) non si cambia né si toglie: errore della voce. 422 per un file che non è JSON, di un altro
+  formato o di un'altra versione; 413 oltre 6 MB; 403 per i giocatori.
+
 ## Modificatori (passo 8; D17, D25, D27, D33)
 
 Un modificatore è una riga: chi lo concede cambia **un** bersaglio. Tutto per id.
