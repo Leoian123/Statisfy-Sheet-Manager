@@ -114,7 +114,9 @@ def test_revision_handles_names_flags_and_is_idempotent(client, master):
         assert db.scalars(select(VoceAlias.testo).where(VoceAlias.voce_id == cat["FIN"].voce_id)).all() == ["Finezza"]
         assert catalogo.trova(db, "statistica", "finezza").id == cat["FIN"].voce_id
         flags = catalogo.flag_di(db, [s.voce_id for s in cat.values()])
-        assert flags == {cat["LCK"].voce_id: ["fortuna"], cat["FEDE"].voce_id: ["fede"], cat["FTH"].voce_id: ["fede"]}
+        # risalendo fino in testa la 0076 dà il flag «autorita» all'AUT (D364)
+        assert flags == {cat["LCK"].voce_id: ["fortuna"], cat["FEDE"].voce_id: ["fede"], cat["FTH"].voce_id: ["fede"],
+                         cat["AUT"].voce_id: ["autorita"]}
         eric = {r["code"]: r for r in statistiche.righe(db.get(Character, ids["Eric"]))}
         assert eric["FEDE"]["investiti"] == 12 and eric["FEDE"]["altro"] == 0 and eric["FIN"]["name"] == "Finesse"
         lock = statistiche.righe(db.get(Character, ids["Deniel"]))
