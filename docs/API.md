@@ -837,7 +837,7 @@ Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), 
   `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
   `PATCH /api/abilita/usi/{id}` `{overcast: bool}`: il Master toglie o rimette l'overcast dopo il lancio.
 - **Scheda** (`Character.abilita[]`), campi nuovi: `padroneggiata`, `radice_id`, `complessivo` (solo sulle radici),
-  `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi.
+  `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi, tranne gli status, che restano per id (D356).
 - **Status** (`Character.status[]`): `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome
   della sua definizione, letto dal catalogo.
 - **Catalogo** (`/api/abilita`): `livello_lancio` (1–10, solo incantesimi) ed `efficacia` (≥ 1) in creazione, modifica
@@ -901,7 +901,8 @@ senza_dato, aggiunte, eccezioni}`.
   cambia mai. Il nome è unico dentro lo stesso tipo, alias compresi (D34).
 - `x_ciclo`: il grado X; `null` = `x_predefinito`.
 - `mech`: la meccanica com'è salvata. Tipi di danno e status sono riferimenti: `fisico`, `magico`, `puro` oppure
-  `voce:<id>` (D41). `mech_nomi` è la stessa con i nomi, per mostrarla e per l'editor delle meccaniche; `mech_testo` il
+  `voce:<id>` (D41). `mech_nomi` è la stessa con i nomi, per mostrarla e per l'editor delle meccaniche, tranne gli status, che restano
+  per id (`voce:<id>`, l'id nell'applicazione: D356); `mech_testo` il
   riepilogo leggibile. `null` = non ancora definita.
 - `sfere`: solo incantesimi. `grado_richiesto` è sempre `null`: non stimato (D3). `tipi_danno`: i nomi dei tipi di
   danno derivati, dalle sfere di un incantesimo o dal dominio del dio di un miracolo.
@@ -964,7 +965,7 @@ mech_testo, mech_base, varianti: [Particolarita], specializzazioni: [Particolari
 - `x` = il grado che chiude il ciclo (quello della definizione, 10 se non indicato). `grado` da 1 a `x`, `pct` da 0 a
   100, `cicli_chiusi`, `usi` (li scriverà il passo 7c).
 - `mech` = la meccanica della definizione più ciò che aggiungono le varianti, con i riferimenti; `mech_nomi` la stessa
-  con i nomi; `mech_testo` il riepilogo; `mech_base` dice se la definizione ha una meccanica. Le specializzazioni non
+  con i nomi (gli status per id, D356); `mech_testo` il riepilogo; `mech_base` dice se la definizione ha una meccanica. Le specializzazioni non
   entrano in `mech`: sono passive a parte.
 
 `Particolarita = {id, tipo: "variante" | "specializzazione", mech, mech_nomi, mech_testo, mech_versione, grado_nascita,
@@ -2357,3 +2358,19 @@ RigaDaCompletare = {tipo: string;        // voce.tipo («classe», «creatura»,
   Abbozzi di ogni tipo (`stato = 'abbozzo'`, non archiviati), poi le maledizioni con una riga «Bonus:» o «Malus:» in
   descrizione e senza modificatori né concessioni, poi gli esemplari con una riga «Passiva:» e senza abilità passive
   sue.
+
+## Gli status nelle meccaniche per id, lo status abbozzo (D356, revisione 0077)
+
+- In una meccanica uno status si indica **per id**: `voce:<id>` nei campi `status` (azione «rimuovi» e «consuma»,
+  condizione, scaling, costo in stack) e `consuma_status` (combo), l'id intero in `azione.applicazione.status_id`.
+  Le API lo accettano così; accettano ancora il nome (o un altro nome), che diventa l'id al salvataggio. Un nome che
+  non è nel catalogo: 422, come prima.
+- `mech_nomi` (catalogo delle abilità, abilità della scheda, particolarità, contesto delle richieste) lascia gli status
+  per id; le altre entità restano tradotte in nomi. `mech_testo` dice il nome.
+- `GET /api/forge/meta` (e `GET /api/incanti/meta`) → `mech.status.status` è indicizzato per id (la chiave è l'id
+  come testo): `{"<id>": {id, nome, alias?, abbozzo?, polarita, desc, mod, stack_max?, soglia?, diventa?, tipo?,
+  negativo?}}`. `mech.templates[*].mech` (e `.miracolo.mech`) hanno gli status per id; un nome che il catalogo non ha
+  resta testo.
+- `POST /api/status` accetta `abbozzo: true` (solo Master, solo alla creazione): lo status nasce abbozzo (D6), con
+  i campi che il corpo porta (dall'editor delle meccaniche: nome e polarità). `GET /api/status` → `status[*].abbozzo`.
+  Qualunque `PATCH /api/status/{id}` lo rende definito; `abbozzo` nel corpo di `PATCH` si ignora.

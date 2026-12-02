@@ -163,9 +163,9 @@ def test_spell_mechanics_are_saved_by_reference(client, master):
     assert "«Unto» non è uno status del catalogo" in r["detail"]
     with SessionLocal() as db:
         assert db.get(Abilita, a["id"]).mech == a["mech"]
-    # per mostrarla e modificarla tornano i nomi
+    # per mostrarla e modificarla tornano i nomi; gli status restano per id (D356)
     nomi = a["mech_nomi"]["effetti"]
-    assert nomi[0]["formula"]["tipo"] == "Ignis" and nomi[1]["azione"]["applicazione"]["status_id"] == "Veleno"
+    assert nomi[0]["formula"]["tipo"] == "Ignis" and nomi[1]["azione"]["applicazione"]["status_id"] == veleno
     assert "2d6 Ignis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"] and "voce:" not in a["mech_testo"]
     # chi rimanda i riferimenti li ritrova uguali; un tipo di danno o una risorsa che non esistono sono rifiutati
     assert una(modifica(client, master, a["id"], mech=a["mech"]))["mech"] == a["mech"]

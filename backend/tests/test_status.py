@@ -18,7 +18,7 @@ from app import catalogo, config, decisioni, engine as E, mech as MECH, status, 
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_per_nome, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, start
 
@@ -70,7 +70,7 @@ def revisione(quale="0008"):
 def meta_status(client, master):
     r = client.get("/api/forge/meta", headers=master)
     assert r.status_code == 200, r.text
-    return r.json()["mech"]["status"]
+    return status_per_nome(r.json()["mech"]["status"])  # D356: il vocabolario è per id; qui si confronta per nome
 
 
 def conta(c, tabelle=TABELLE + ("voce", "voce_alias", "voce_flag")):

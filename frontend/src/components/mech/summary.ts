@@ -1,6 +1,7 @@
 // Riepilogo compatto della meccanica, calcolato nel client (senza chiamare il server): serve alla scheda,
 // dove il vocabolario completo non c'è (solo il Master lo riceve da /forge/meta).
 import type { Mech, MechEffect, MechEvent, MechOp } from "../../api/mech";
+import { nomeStatus, statusNoti } from "../../lib/statusMech";
 
 export const OP_SHORT: Record<MechOp, string> = {
   danno: "Danno", cura: "Cura", danno_e_cura: "Furto di vita", scudo: "Scudo", status_applica: "Applica status",
@@ -24,8 +25,9 @@ const SHAPE_SHORT: Record<string, string> = { singolo: "", area: "area", catena:
 export function effectLine(e: MechEffect): string {
   const op = OP_SHORT[e.azione?.op] ?? String(e.azione?.op ?? "?");
   const ap = e.azione?.applicazione;  // D131: lo status applicato sta nella sua applicazione
-  const st = ap ? (ap.status_id !== "" ? ` ${ap.status_id}` : "") + (ap.finche_origine ? " finché lo mantiene" : "")
-    : e.azione?.status ? ` ${e.azione.status}` : "";
+  // D356: lo status è per id; il nome lo dicono gli status registrati con il vocabolario (lib/statusMech.ts)
+  const st = ap ? (ap.status_id !== "" ? ` ${nomeStatus(statusNoti(), ap.status_id)}` : "") + (ap.finche_origine ? " finché lo mantiene" : "")
+    : e.azione?.status ? ` ${nomeStatus(statusNoti(), e.azione.status)}` : "";
   const b = e.bersaglio ?? { lato: "nemico", forma: "singolo" };
   const who = [SIDE_SHORT[b.lato] ?? b.lato, SHAPE_SHORT[b.forma] ?? b.forma].filter(Boolean).join(" ");
   const ev = e.trigger?.evento && e.trigger.evento !== "al_lancio" ? ` (${EVENT_SHORT[e.trigger.evento] ?? e.trigger.evento})` : "";

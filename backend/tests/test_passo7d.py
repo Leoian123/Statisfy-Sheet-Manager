@@ -198,7 +198,8 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
     assert t["contenuto"]["mech"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno")
     assert t["autore_tipo"] == "giocatore" and "Applica Veleno" in t["body"]
     ctx = contesto(client, p1, t["id"])  # chi l'ha scritta la rilegge con i nomi
-    assert ctx["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == "Veleno" and "Dardo Arcano" in ctx["righe"][1][1]
+    # D356: lo status resta per id anche per l'editor; il nome è nel riepilogo
+    assert ctx["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and "Dardo Arcano" in ctx["righe"][1][1]
     assert nodo({"abilita": conosciute(client, master, pid=kid)}, did)["varianti"] == []
     fatta = decidi(client, master, t["id"], "accettata")
     with SessionLocal() as db:

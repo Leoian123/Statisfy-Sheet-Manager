@@ -6,6 +6,11 @@ import type {
   Mech, MechAction, MechApplication, MechCondition, MechCost, MechEffect, MechFormula, MechKind, MechOp, MechScaling, MechTemplate, MechVocabulary,
 } from "../../api/mech";
 import { isResourceCost } from "../../api/mech";
+import { errorText } from "../../api/client";
+import { statusApi } from "../../api/status";
+import { useAuth } from "../../auth/AuthContext";
+import { aggiungiAbbozzo, idStatus, ignoto, opzioniStatus, registraStatus, rifStatus } from "../../lib/statusMech";
+import { SceltaRicerca, type Crea } from "../SceltaRicerca";
 import { effectLine } from "./summary";
 
 /** Che abilità si sta descrivendo: decide il `tipo` dei modelli e la formula di partenza. */
@@ -215,24 +220,60 @@ function Tags({ value, onChange, label = "Etichette", ph = "es. Ignis, Proiettil
 }
 
 /* ---------------- Contesto condiviso dalle card ---------------- */
-interface K { vocab: MechVocabulary; kind: MechKind; statList: string }
+/** `master`: solo il Master crea uno status al volo (D356). */
+interface K { vocab: MechVocabulary; kind: MechKind; statList: string; master: boolean }
 
-/** Uno status si sceglie dal catalogo, non si scrive (D4): per uno nuovo c'è Mondo → Catalogo → Status. Un nome già
-    salvato che non è nel catalogo resta visibile, segnato, finché non lo si sostituisce: il server non lo accetta. */
-function StatusSel({ value, onChange, k }: { value: string | undefined; onChange: (v: string) => void; k: K }) {
+/** **Uno status si sceglie dal catalogo, per id** (D1, D4): il menu con ricerca cerca fra nomi e altri nomi, e la
+    meccanica riceve l'id (`onChange`). **D356**: il Master che scrive un nome che non c'è lo crea al volo («+ Crea lo
+    status»): scelta la polarità, nasce **abbozzo** e si completa poi in Mondo → Catalogo → Status. Un nome scritto
+    prima che non è nel catalogo resta visibile, segnato, finché non lo si sostituisce: il server non lo accetta. */
+function StatusSel({ value, onChange, k }: { value: string | number | undefined; onChange: (id: number) => void; k: K }) {
   const id = useId();
-  const v = value ?? "";
-  const nomi = Object.keys(k.vocab.status.status).sort((a, b) => a.localeCompare(b, "it"));
-  const ignoto = !!v && !nomi.includes(v);
+  const cat = k.vocab.status.status;
+  const [attesa, setAttesa] = useState<{ nome: string; fine: (v: string | undefined) => void } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const sid = idStatus(value);
+  const scelta = sid != null && cat[String(sid)] ? String(sid) : "";
+  const fuori = ignoto(cat, value) ? String(value) : "";
+  const crea: Crea | undefined = k.master ? {
+    etichetta: (t) => `+ Crea lo status «${t}»`,
+    fai: (nome) => new Promise<string | undefined>((fine) => { setErrore(null); setAttesa({ nome, fine }); }),
+  } : undefined;
+  const nasce = async (polarita: "buono" | "cattivo") => {
+    if (!attesa) return;
+    setBusy(true); setErrore(null);
+    try {
+      const r = await statusApi.creaAbbozzo(attesa.nome, polarita);
+      registraStatus(aggiungiAbbozzo(cat, r.id, attesa.nome, polarita));
+      attesa.fine(String(r.id));
+      setAttesa(null);
+    } catch (e) {
+      setErrore(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lascia = () => { attesa?.fine(undefined); setAttesa(null); setErrore(null); };
+  const titolo = fuori ? `«${fuori}» non è nel catalogo degli status: scegline uno${k.master ? ", oppure crealo scrivendo il nome" : ""}`
+    : scelta ? cat[scelta]?.desc || undefined
+      : k.master ? "Scegli uno status del catalogo, oppure scrivi un nome nuovo per crearlo (abbozzo, da completare nel catalogo)"
+        : "Gli status si scelgono dal catalogo";
   return (
-    <span className="mc-f" title={ignoto ? `«${v}» non è nel catalogo degli status: scegline uno, oppure crealo in Mondo → Catalogo → Status`
-      : k.vocab.status.status[v]?.desc || "Gli status si scelgono dal catalogo. Per uno nuovo: Mondo → Catalogo → Status"}>
+    <span className={`mc-f mc-wide${fuori ? " mc-bad" : ""}`} title={titolo}>
       <label className="mc-k" htmlFor={id}>Status</label>
-      <select id={id} className={`input mc-in${ignoto ? " mc-bad" : ""}`} value={v} aria-invalid={ignoto || undefined} onChange={(e) => onChange(e.target.value)}>
-        <option value="">— scegli —</option>
-        {ignoto && <option value={v}>{v} (non è nel catalogo)</option>}
-        {nomi.map((s) => <option key={s} value={s}>{s}</option>)}
-      </select>
+      <SceltaRicerca id={id} label="Status" opzioni={opzioniStatus(cat)} value={scelta} onChange={(v) => { const n = idStatus(v); if (n != null) onChange(n); }}
+        placeholder={fuori ? `${fuori} (non è nel catalogo)` : "Cerca uno status…"} crea={crea} className="mc-in" />
+      {cat[scelta]?.abbozzo && <span className="chip gold ab-chip" title="Nato al volo: da completare in Mondo → Catalogo → Status (D356)">abbozzo</span>}
+      {attesa && (
+        <span className="mc-picks" role="group" aria-label={`Polarità del nuovo status ${attesa.nome}`}>
+          <span className="small">«{attesa.nome}» è</span>
+          <button type="button" className="pick mc-pick" disabled={busy} onClick={() => void nasce("buono")}>positivo</button>
+          <button type="button" className="pick mc-pick" disabled={busy} onClick={() => void nasce("cattivo")}>negativo</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={lascia}>Annulla</button>
+          {errore && <span className="hint bad" role="alert">{errore}</span>}
+        </span>
+      )}
     </span>
   );
 }
@@ -308,7 +349,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
   const setB = (key: string, v: unknown) => up((e) => { e.bersaglio = e.bersaglio ?? { lato: "nemico", forma: "singolo" }; put(e.bersaglio, key, v); });
   const pct = (label: string, title?: string) => <Num label={label} unit="%" min={0} max={1000} value={a.pct} onChange={(v) => setA("pct", v)} title={title} />;
   const turni = <Num label="Turni" int min={0} max={99} value={a.turni} ph="0" onChange={(v) => setA("turni", v)} />;
-  const statusF = <StatusSel value={a.status} k={k} onChange={(v) => up((e) => { put(e.azione, "status", v); delete e.azione.polarita; })} />;
+  const statusF = <StatusSel value={a.status} k={k} onChange={(v) => up((e) => { put(e.azione, "status", rifStatus(v)); delete e.azione.polarita; })} />;
   // D4, D131: «applica status» scrive l'applicazione nella forma comune (status, durata, stack, intensità, probabilità)
   const ap = a.applicazione ?? { status_id: "" };
   const setAp = (fn: (x: MechApplication) => void) => up((e) => {
@@ -363,7 +404,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "danno_e_cura" && pct("Cura", "% del danno che diventa cura (vuoto = 100%)")}
           {op === "scudo" && turni}
           {op === "status_applica" && <>
-            <StatusSel value={ap.status_id === "" ? undefined : String(ap.status_id)} k={k}
+            <StatusSel value={ap.status_id === "" ? undefined : ap.status_id} k={k}
               onChange={(v) => up((e) => { e.azione.applicazione = { ...(e.azione.applicazione ?? { status_id: "" }), status_id: v }; delete e.azione.polarita; })} />
             <Num label="Stack" int min={1} max={99} value={ap.stack} ph="1" onChange={(v) => setAp((x) => put(x, "stack", v))} />
             <Chips label="Durata" value={durata}
@@ -513,7 +554,7 @@ function CondRow({ c, k, onChange, onRemove }: { c: MechCondition; k: K; onChang
       <Sel label="Chi" value={c.soggetto ?? "bersaglio"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onChange={(v) => set("soggetto", v)} />
       <Sel label="Test" value={t} opts={entries(k.vocab.tests)} onChange={(v) => onChange({ soggetto: c.soggetto ?? "bersaglio", test: v })} />
       {(t === "ha_status" || t === "non_ha_status" || t === "stack_min") &&
-        <StatusSel value={c.status} k={k} onChange={(v) => set("status", v)} />}
+        <StatusSel value={c.status} k={k} onChange={(v) => set("status", rifStatus(v))} />}
       {(t === "hp_sotto" || t === "hp_sopra") && <Num label="Vita" unit="%" value={c.valore} onChange={(v) => set("valore", v)} />}
       {(t === "stack_min" || t === "lanci_min") && <Num label="Almeno" value={c.valore} onChange={(v) => set("valore", v)} />}
       {(t === "tipo" || t === "taglia") && <Txt label={t === "tipo" ? "Tipo" : "Taglia"} value={c.testo} ph={t === "tipo" ? "es. Non morto" : "es. Grande"} onChange={(v) => set("testo", v)} />}
@@ -535,7 +576,7 @@ function ScaleRow({ s, k, onChange, onRemove }: { s: MechScaling; k: K; onChange
         if (s.max !== undefined) n.max = s.max;
         onChange(n);
       }} />
-      {(s.da === "stack" || s.da === "consumati") && <StatusSel value={s.status} k={k} onChange={(v) => set("status", v)} />}
+      {(s.da === "stack" || s.da === "consumati") && <StatusSel value={s.status} k={k} onChange={(v) => set("status", rifStatus(v))} />}
       {s.da === "storico" && <Txt label="Evento" value={s.evento} ph="es. uccide" onChange={(v) => set("evento", v)} />}
       {s.da === "grado_sfera" && <Txt label="Sfera" value={s.sfera} ph="l'unica che ha" onChange={(v) => set("sfera", v)} />}
       <Num label="Passo" unit="%" value={s.passo} ph="10" onChange={(v) => set("passo", v ?? 0)} />
@@ -583,7 +624,9 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
   const [gallery, setGallery] = useState(false);
   const m = value;
   const kind: MechKind = m?.tipo ?? mechKind(kindHint);
-  const k: K = { vocab, kind, statList: `${uid}-sk` };
+  const { user } = useAuth();
+  const k: K = { vocab, kind, statList: `${uid}-sk`, master: user?.role === "master" };
+  registraStatus(vocab.status.status);  // il riepilogo delle righe dice il nome degli status (per id: D356)
   const edit = (fn: (m: Mech) => void) => { if (!m) return; const n = clone(m); fn(n); onChange(n); };
 
   const pick = (t: MechTemplate) => {

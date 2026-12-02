@@ -33,13 +33,16 @@ export interface MechFormula {
    *  per id) e il coefficiente (vuoto = 1): il valore si moltiplica per coefficiente × statistica. */
   stat?: string; coeff?: number;
 }
+/** Gli status in una meccanica si indicano **per id** (D1, D4, D356): `voce:<id>` nei campi `status` (azione,
+ *  condizione, scaling, costo in stack, combo), l'id nell'applicazione. Un nome che il catalogo non ha (scritto prima)
+ *  resta testo: l'editor lo segna da sostituire. Funzioni in lib/statusMech.ts. */
 export interface MechCondition {
   soggetto: "se" | "bersaglio"; test: string; status?: string; valore?: number; testo?: string; entro?: number;
 }
 /** `sfera`: solo con `da: "grado_sfera"` (D63), come in `MechFormula`. */
 export interface MechScaling { da: string; status?: string; evento?: string; sfera?: string; passo: number; max?: number }
 /** **L'applicazione di uno status in una meccanica** (D4, D131): la forma comune di ogni veicolo (`Applicazione`
- *  del catalogo degli status). Nell'editor lo status è il suo nome; il server lo salva per id. La durata è in secondi
+ *  del catalogo degli status). Lo status è il suo id (D4, D356). La durata è in secondi
  *  (`durata_s`, un turno = 6), `perenne` o `finche_origine` (D124); nessuna = la durata suggerita dello status. */
 export interface MechApplication {
   status_id: string | number; durata_s?: number | null; perenne?: boolean; finche_origine?: boolean; stack?: number;
@@ -84,7 +87,10 @@ export interface MechTemplate {
   id: string; cat: number; gruppo: string; nome: string; desc: string; mech: Mech;
   miracolo?: { mech: Mech; potenza_a: number; potenza_b: number } | null;
 }
+/** Uno status che l'editor delle meccaniche può scegliere (`vocab.status.status`, chiave = l'id scritto come testo).
+ *  `abbozzo` (D356): nato al volo dall'editor, da completare nel catalogo. */
 export interface StatusDef {
+  id: number; nome: string; alias?: string[]; abbozzo?: boolean;
   polarita: "buono" | "cattivo"; desc: string; mod?: Record<string, boolean>; stack_max?: number; soglia?: number;
   diventa?: string; tipo?: string;
 }

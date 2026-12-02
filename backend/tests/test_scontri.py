@@ -160,7 +160,7 @@ def test_forge_spell_with_mech_reaches_sheet(client, master):
     assert sk["mech_nomi"]["costi"][0]["risorsa"] == "MP" and "Vis" in sk["mech_nomi"]["etichette"]
     assert sk["mech"]["costi"][0]["risorsa"].startswith("voce:")  # salvata per riferimento, mostrata con il codice
     meta = client.get("/api/forge/meta", headers=master).json()
-    assert len(meta["mech"]["templates"]) == 74 and "Gelo" in meta["mech"]["status"]["status"]
+    assert len(meta["mech"]["templates"]) == 74 and "Gelo" in {v["nome"] for v in meta["mech"]["status"]["status"].values()}
 
 
 def test_quick_start_without_old_abilities_and_add_enemies(client, master):

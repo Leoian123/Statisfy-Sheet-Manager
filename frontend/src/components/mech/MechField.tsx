@@ -7,11 +7,13 @@ import { forgeApi } from "../../api/forge";
 import type { Mech, MechVocabulary } from "../../api/mech";
 import { MechEditor, type MechKindHint } from "./MechEditor";
 import { mechSummary } from "./summary";
+import { registraStatus } from "../../lib/statusMech";
 
 let vocabP: Promise<{ vocab: MechVocabulary | null; stats: string[] }> | null = null;
 /** Il vocabolario delle meccaniche (da /forge/meta), caricato una volta sola e condiviso da chi apre un editor. */
 export function loadVocab() {
-  vocabP ??= forgeApi.meta().then((m) => ({ vocab: m.mech ?? null, stats: m.stat_codes ?? [] }));
+  // D356: gli status del vocabolario danno il nome agli id nel riepilogo compatto (summary.ts)
+  vocabP ??= forgeApi.meta().then((m) => { registraStatus(m.mech?.status.status); return { vocab: m.mech ?? null, stats: m.stat_codes ?? [] }; });
   vocabP.catch(() => { vocabP = null; });
   return vocabP;
 }
@@ -28,6 +30,9 @@ export function MechField({ value, onChange, kindHint, name, onPotenza }: {
   const [err, setErr] = useState<string | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const sum = mechSummary(value);
+  // il riepilogo mostra gli status per nome: il vocabolario (una volta sola, condiviso) li registra
+  const [, ridisegna] = useState(0);
+  useEffect(() => { if (value) loadVocab().then(() => ridisegna((n) => n + 1)).catch(() => undefined); }, [value]);
 
   useEffect(() => {
     if (!open) return;

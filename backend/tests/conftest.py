@@ -673,3 +673,11 @@ def pytest_collection_modifyitems(config, items):
         if numeri and max(numeri) > ULTIMA_REVISIONE_STORICA:
             continue
         item.add_marker(pytest.mark.storico)
+
+
+def status_per_nome(voc: dict) -> dict:
+    """Il vocabolario degli status dell'editor delle meccaniche (`GET /api/forge/meta` → `mech.status`) nella forma di
+    prima di D356, per nome e senza id: le prove che scendono e risalgono le revisioni lo confrontano, e gli status
+    rinati hanno id nuovi."""
+    return {**voc, "status": {v["nome"]: {k: x for k, x in v.items() if k not in ("id", "nome", "alias", "abbozzo")}
+                              for v in voc["status"].values()}}

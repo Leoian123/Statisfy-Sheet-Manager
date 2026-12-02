@@ -3,7 +3,8 @@ D15). Solo Master.
 
 Editor del catalogo (Mondo → Status): il Master crea uno status, ne crea un derivato (che eredita flag e campi lasciati
 vuoti), lo modifica, lo archivia e lo riporta nel catalogo. È l'unico posto in cui uno status nasce (D4): gli altri
-editor lo scelgono dall'elenco. Tutto si indica per id (genitore, status in cui si trasforma, i due status e il
+editor lo scelgono dall'elenco, e l'editor delle meccaniche lo crea al volo come abbozzo (D356: `abbozzo` nel corpo
+di `POST`, con nome e polarità; diventa definito quando il Master lo modifica). Tutto si indica per id (genitore, status in cui si trasforma, i due status e il
 risultato di una combinazione); il tipo di danno è un riferimento (D41).
 **Lo status agisce in proprio (D113)**: i comportamenti sono fra i suoi `flags`, i numeri sono i suoi `modificatori`.
 **La regola di ramo (D122)**: niente categorie. `unibile` (sì, no, vuoto = ereditato), `priorita` (vuota = ereditata) ed
@@ -97,6 +98,9 @@ class StatusIn(BaseModel):
     # forma di ogni veicolo (app/applicazione.py: status, durata dei tre tipi, stack, intensità, probabilità; vuoto =
     # niente, o ereditato)
     alla_scadenza: AP.Applicazione | None = None
+    # D356, D6: nato al volo dall'editor delle meccaniche («+ Crea», con nome e polarità): abbozzo, da completare nel
+    # catalogo. Solo alla creazione: il Master che lo cura lo rende definito
+    abbozzo: bool = False
     # D113, D118: campi tolti. Restano nel modello solo per rispondere 422 con la spiegazione (`_campi`)
     comportamenti: Any = None
     bonus: Any = None
@@ -136,7 +140,7 @@ def _catalogo(db: Session, **extra) -> dict:
                                          "unibile", "priorita", "eccezione_priorita",
                                          "durata_suggerita_s", "durata_suggerita_origine", "stack_max", "soglia", "diventa_id", "dispellabile",
                                          "tipo_danno", "flags", "alias", "propri", "archiviata", "alla_scadenza",
-                                         "modificatori", "modificatori_ereditati")},
+                                         "modificatori", "modificatori_ereditati", "abbozzo")},
                     "concessioni": conc.get(d["id"], []),
                     "concessioni_ereditate": [{**r, "da_id": a} for a in reversed(d["catena"][1:])
                                               for r in conc.get(a, [])]}
@@ -218,6 +222,7 @@ def modifica_status(status_id: int, data: StatusModifica, user: User = Depends(c
         if k in campi and campi[k] is None:
             raise HTTPException(422, f"«{k}» non può essere vuoto.")
     concede = campi.pop("concessioni", _NIENTE)
+    campi.pop("abbozzo", None)  # solo alla creazione (D356): curato dal Master, lo status diventa definito
     try:
         status.modifica(db, status_id, **campi)
         note = status.imposta_concessioni(db, status_id, concede, applicata_da=user.id) if concede is not _NIENTE else []

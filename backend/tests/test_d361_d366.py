@@ -142,7 +142,7 @@ def test_d364_il_controllo_cresce_con_l_autorita(client, master):
 def test_revisione_0076_da_il_flag_all_autorita_e_torna_indietro(client, caplog):
     engine.dispose()
     with engine.connect() as conn:
-        command.downgrade(_config(conn), "-1")
+        command.downgrade(_config(conn), "0075")
     with SessionLocal() as db:
         assert db.scalars(select(VoceFlag).where(VoceFlag.flag == "autorita")).first() is None
     engine.dispose()
