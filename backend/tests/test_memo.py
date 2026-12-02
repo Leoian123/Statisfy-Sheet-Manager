@@ -200,3 +200,146 @@ def test_dare_uno_status_e_rileggere_la_scheda_dalle_rotte(client, master):
     assert r.status_code == 201, r.text
     dopo = client.get("/api/characters/1", headers=master).json()
     assert dopo != prima
+
+
+# ---------------------------------------------------------------- fra le richieste (D367, scelte 4750–4757)
+
+def _nomi_status(client, master) -> dict[int, str]:
+    r = client.get("/api/status", headers=master)
+    assert r.status_code == 200, r.text
+    return {d["id"]: d["nome"] for d in r.json()["status"]}
+
+
+def test_il_catalogo_resta_fra_le_sessioni(client):
+    """La definizione letta da una sessione è la stessa (lo stesso oggetto) per la sessione dopo, finché nessuno
+    scrive il catalogo; scrivere lo stato in un'altra sessione non la butta."""
+    from app import risorse
+    from app.models import Character
+    with SessionLocal() as db:
+        prima, defs = status.definizioni(db), risorse.definizioni(db)
+    with SessionLocal() as db:
+        assert status.definizioni(db) is prima and risorse.definizioni(db) is defs
+        db.get(Character, 1).level += 1
+        db.commit()
+    with SessionLocal() as db:
+        assert status.definizioni(db) is prima
+
+
+def test_una_scrittura_del_catalogo_si_vede_alla_richiesta_dopo(client, master):
+    nomi = _nomi_status(client, master)
+    sid = next(iter(nomi))
+    r = client.patch(f"/api/status/{sid}", json={"nome": "Nome da una richiesta"}, headers=master)
+    assert r.status_code == 200, r.text
+    assert _nomi_status(client, master)[sid] == "Nome da una richiesta"
+
+
+def test_una_scrittura_da_fuori_dall_app_si_vede_alla_richiesta_dopo(client, master):
+    """Un'altra connessione sqlite3, fuori da SQLAlchemy: il contatore delle scritture non la vede passare,
+    `PRAGMA data_version` sì."""
+    import sqlite3
+    from contextlib import closing
+
+    from conftest import _DB
+    nomi = _nomi_status(client, master)
+    sid = next(iter(nomi))
+    with closing(sqlite3.connect(_DB)) as grezza:
+        grezza.execute("UPDATE voce SET nome = ? WHERE id = ?", ("Scritto da fuori", sid))
+        grezza.commit()
+    assert _nomi_status(client, master)[sid] == "Scritto da fuori"
+
+
+def test_un_ripristino_del_file_si_vede_alla_richiesta_dopo(client, master):
+    """Come fanno i test (e un ripristino a mano): il modello copiato con l'API di backup sopra il DB dell'app,
+    senza chiudere le connessioni."""
+    from conftest import _DB, _MODELLO, _copia_db, login
+    nomi = _nomi_status(client, master)
+    sid = next(iter(nomi))
+    r = client.patch(f"/api/status/{sid}", json={"nome": "Prima del ripristino"}, headers=master)
+    assert r.status_code == 200, r.text
+    assert _nomi_status(client, master)[sid] == "Prima del ripristino"
+    _copia_db(_MODELLO, _DB)
+    master = login(client, "master")
+    assert _nomi_status(client, master)[sid] == nomi[sid]
+
+
+def test_un_altro_db_ha_la_sua_memoria(client, tmp_path):
+    """La chiave della memoria è l'engine: un altro DB (qui una copia, poi cambiata) non riceve i ricordi del primo."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from conftest import _DB, _copia_db
+    copia = tmp_path / "copia.db"
+    _copia_db(_DB, copia)
+    with SessionLocal() as db:
+        sid, nome = status.definizioni(db)[0]["id"], status.definizioni(db)[0]["nome"]
+    eng = create_engine(f"sqlite:///{copia.as_posix()}")
+    try:
+        with Session(eng) as altra:
+            altra.execute(update(Voce).where(Voce.id == sid).values(nome="Nella copia"))
+            altra.commit()
+        with Session(eng) as altra:
+            assert status.definizioni(altra)[0]["nome"] == "Nella copia"
+        with SessionLocal() as db:
+            assert status.definizioni(db)[0]["nome"] == nome
+    finally:
+        eng.dispose()
+
+
+def test_gli_oggetti_orm_restano_della_loro_sessione(client):
+    """Ciò che è un oggetto ORM (le fasce della reputazione, le concessioni, i tipi di possedimento…) non passa da una
+    sessione all'altra: ogni sessione riceve i suoi."""
+    from sqlalchemy import inspect
+
+    from app import reputazione
+    from app.models import Npc
+    with SessionLocal() as db:
+        a = reputazione.fasce(db, reputazione.scala_di(db, Npc()))
+        assert reputazione.fasce(db, reputazione.scala_di(db, Npc())) == a  # nella sessione: gli stessi
+    with SessionLocal() as db:
+        b = reputazione.fasce(db, reputazione.scala_di(db, Npc()))
+        assert a and b and all(inspect(f).session is db for f in b)
+        assert not {id(f) for f in a} & {id(f) for f in b}
+    assert not memo._semplice(b) and memo._semplice({"a": [1, (2, "x")], 3: None})
+
+
+def test_due_thread(client):
+    """Due thread leggono le definizioni mentre un terzo cambia un nome e conferma, più volte: chi legge senza che
+    nessuno confermi nel mezzo vede l'ultimo nome confermato, mai uno vecchio; alla fine tutti vedono l'ultimo."""
+    import threading
+    with SessionLocal() as db:
+        sid = status.definizioni(db)[0]["id"]
+    errori: list[str] = []
+    fatto = threading.Event()
+    confermato = {"nome": None, "n": 0}
+    lock = threading.Lock()
+
+    def lettore():
+        try:
+            while not fatto.is_set():
+                with lock:
+                    atteso, n = confermato["nome"], confermato["n"]
+                with SessionLocal() as db:
+                    visto = next(d["nome"] for d in status.definizioni(db) if d["id"] == sid)
+                with lock:
+                    if n == confermato["n"] and atteso is not None and visto != atteso:
+                        errori.append(f"{visto} invece di {atteso}")
+        except Exception as ex:  # noqa: BLE001
+            errori.append(repr(ex))
+
+    lettori = [threading.Thread(target=lettore) for _ in range(2)]
+    for t in lettori:
+        t.start()
+    try:
+        for i in range(15):
+            with SessionLocal() as db:
+                db.execute(update(Voce).where(Voce.id == sid).values(nome=f"Giro {i}"))
+                with lock:
+                    db.commit()
+                    confermato["nome"], confermato["n"] = f"Giro {i}", i + 1
+    finally:
+        fatto.set()
+        for t in lettori:
+            t.join()
+    assert not errori, errori[:5]
+    with SessionLocal() as db:
+        assert next(d["nome"] for d in status.definizioni(db) if d["id"] == sid) == "Giro 14"

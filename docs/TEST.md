@@ -34,6 +34,14 @@ Dalla cartella `backend/`, con il venv del progetto:
   Giro TRIZ 5 (scelte 4450–4456: la memoria del catalogo che resiste alle scritture dello stato, `app/memo.py`):
   istruzioni SQL −12% sulle rotte misurate (fino a −43% su `POST /api/tempo/avanza`), serie normale da 374 s a
   353 s di pytest con `-n 2` (1541 test); storiche 140 test, 549 s.
+  D367 (scelte 4750–4758: la memoria del catalogo resta fra le richieste, con `PRAGMA data_version`): istruzioni SQL
+  7985 → 6489 (−19%) sulle 313 richieste misurate. Serie normale con `-n 2`, prima e dopo una dietro l'altra:
+  393 s → 364 s di pytest (1572 test, +7 in `test_memo.py`); una prima coppia, con altro lavoro sulla macchina, aveva
+  dato 428 s → 467 s: con altri processi in corso le misure oscillano di ±10%. Storiche: 140 test, 592 s (la catena
+  delle revisioni, non le richieste). Nei test la memoria fra richieste vale poco per costruzione: ogni `client`
+  chiude le connessioni e copia il modello, e la connessione nuova la butta.
+  **Prove della memoria fra richieste** (`test_memo.py`): scrivono il DB anche da fuori dall'app (una connessione
+  `sqlite3` grezza, `_copia_db` del modello sopra `_DB` senza `engine.dispose()`), sempre e solo sul DB temporaneo.
 - Se manca il frontend compilato, `STATISFY_FRONTEND_DIST` indica la cartella `frontend/dist` da servire.
 
 ## Come sono organizzate le fixture (`backend/tests/conftest.py`)
