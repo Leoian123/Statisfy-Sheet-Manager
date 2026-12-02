@@ -620,7 +620,9 @@ def test_revision_0024_on_an_empty_db(tmp_path):
         assert {f["referred_table"] for f in insp.get_foreign_keys("insight")} == {"concessione", "characters", "npcs", "pg_abilita",
                                                                                  "abilita", "tickets"}
         assert "abilita" in {f["referred_table"] for f in insp.get_foreign_keys("status_istanza")}
-        assert c.execute(select(rev.regola.c.chiave, rev.regola.c.valore)).all() == [("rapporto_gradi", 1.6)]
+        # D345 (revisione 0074): più la crescita delle specie per rarità
+        assert set(c.execute(select(rev.regola.c.chiave, rev.regola.c.valore)).all()) == {
+            ("rapporto_gradi", 1.6), *((regole.PREFISSO_CRESCITA + k, v) for k, v in regole.CRESCITA_SEED.items())}
     assert verifica(eng) == []
     assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
     with eng.begin() as c:

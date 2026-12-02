@@ -499,7 +499,8 @@ def test_revision_on_a_0012_db_and_back(client, master):
         assert conn.scalar(select(func.count()).select_from(v).where(v.c.tipo.in_(("abilita", "categoria_skill")))) == 0
         # (tranne la «Sfortuna», che la 0039 cancella scendendo e ricrea salendo, e il ramo delle maledizioni con il
         # Maleficium, che la 0073 toglie scendendo: senza esempi nessuno ha addosso «Braccio degli antichi», D343)
-        assert conn.scalar(select(func.count()).select_from(v)) == voci_prima - 1 - 3
+        # (D344: e «Legame permanente», che la 0074 toglie scendendo)
+        assert conn.scalar(select(func.count()).select_from(v)) == voci_prima - 1 - 3 - 1
         assert conn.scalar(select(func.count()).select_from(va).where(va.c.testo == "Gravità")) == 0
         assert "uq_voce_id_sottotipo" not in {u["name"] for u in inspect(conn).get_unique_constraints("voce")}
     esito = prepara(config.DATABASE_URL, copia=False)

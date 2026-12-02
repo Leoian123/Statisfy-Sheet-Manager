@@ -28,7 +28,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
 from app.serialize import rules_input
-from conftest import STATUS_AGGIUNTI, STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import regola, sid
@@ -689,7 +689,7 @@ def colonne(tabella):
 
 def controlla_0011(db):
     # «All In»: passo 9; il ramo delle maledizioni: revisione 0073 (D341)
-    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9 + STATUS_MALEDIZIONI}
+    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI}
     assert len(defs) == 38 and list(defs)[-3:] == ["Bagnato", "Debolezza post-mortem", "Slancio di rinascita"]
     assert {k: d["durata_suggerita_s"] for k, d in defs.items() if d["durata_suggerita_s"] is not None} == revisione().DURATE
     assert sorted(k for k, d in defs.items() if "termina_con_scontro" in d["flags"]) == ["Legame", "Provocato"]
@@ -796,7 +796,7 @@ def test_revision_keeps_a_status_the_master_already_made_by_hand(client, master)
         # più «All In» (passo 9). Non la «Sfortuna»: scendendo sotto la 0017 «All In» perde la sua riga (la 0018, risalendo,
         # lo riusa com'è), e senza la riga la 0039 non lo riconosce (scelta 2576)
         # D341: più «Maledizione», che la 0073 rifà salendo (nessuno ha addosso «Braccio degli antichi»)
-        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9) - 1 + 1
+        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9) - 1 + 1 + 1  # D344: e «Legame permanente» (0074)
         assert status.flag_di(db, status.id_di(db, "Debolezza post-mortem")) == ["malus_morte", "persiste_alla_morte"]
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "malus_morte")) == 1
     engine.dispose()
@@ -809,7 +809,7 @@ def test_revision_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         st, v, vf = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce", "voce_flag"))
         righe = [r for r in c.execute(select(v.c.nome, st.c.polarita, st.c.durata_suggerita_s).join(st, st.c.voce_id == v.c.id)
-                                      .order_by(v.c.id)).all() if r.nome not in STATUS_PASSO9 + STATUS_MALEDIZIONI]  # «All In»: passo 9; D341
+                                      .order_by(v.c.id)).all() if r.nome not in STATUS_PASSO9 + STATUS_AGGIUNTI]  # «All In»: passo 9; D341
         assert len(righe) == 38 and righe[-3:] == [("Bagnato", "cattivo", 30), ("Debolezza post-mortem", "cattivo", 3600),
                                                     ("Slancio di rinascita", "buono", 1800)]
         assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "termina_con_scontro")) == 2

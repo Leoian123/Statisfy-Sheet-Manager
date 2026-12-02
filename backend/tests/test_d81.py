@@ -462,7 +462,7 @@ def test_revision_0023_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         col = next(x for x in inspect(c).get_columns("pg_abilita") if x["name"] == "provvisoria")
         assert col["nullable"] is False
-        assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id"}
+        assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
     assert verifica(eng) == []
     assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
     with eng.connect() as c:

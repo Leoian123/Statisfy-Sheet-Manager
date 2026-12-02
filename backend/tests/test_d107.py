@@ -224,7 +224,7 @@ def test_revision_0031_back_and_forth(client, master):
     dopo = client.get(f"/api/characters/{kid}", headers=master).json()
     assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
     # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso
-    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "pets", "derived"):
+    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "famigli", "derived"):
         assert _confronto(dopo, k) == _confronto(prima, k), k
     assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
     assert verifica(engine) == []

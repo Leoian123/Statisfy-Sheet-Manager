@@ -315,7 +315,9 @@ def senza_id_risorse(scheda: dict) -> dict:
                 if d.get("contributi") else d for d in scheda.get("derived") or []]
     # Le copie degli oggetti non si confrontano: un DB riportato prima della revisione 0049 e rimigrato le perde
     # (D59, D161), mentre il seed le consegna con la classe (D170, pacchetto B degli oggetti)
-    scheda = {k: v for k, v in senza_gilda_e_reputazione(senza_id_regni(scheda)).items() if k != "oggetti"}
+    # Nemmeno i famigli (D344, D349): un DB di prima con i pet scritti sulla scheda, risalendo la 0074, li ha come
+    # esemplari legati, mentre i dati di esempio non ne hanno (scelta 4336); la conversione la prova test_d344_d350.py
+    scheda = {k: v for k, v in senza_gilda_e_reputazione(senza_id_regni(scheda)).items() if k not in ("oggetti", "famigli")}
     # D343: una maledizione di esempio, scendendo sotto la revisione 0073, torna scritta sulla scheda e risalendo
     # rinasce come status e istanza con id e orario nuovi: resta la stessa (nome, descrizione, durata)
     mal = {m["nome"] for m in scheda.get("maledizioni") or []}

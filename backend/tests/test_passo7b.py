@@ -580,8 +580,8 @@ def test_revision_on_an_empty_db(tmp_path):
         nomi = set(inspect(c).get_table_names())
         assert TABELLE <= nomi
         unici = {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")}
-        # D62 (revisione 0022): non c'è più l'unicità su portatore e abilità
-        assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id"}
+        # D62 (revisione 0022): non c'è più l'unicità su portatore e abilità; D346 (0074): il terzo portatore
+        assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
     assert verifica(eng) == []
     eng.dispose()
     assert abilita.X_PREDEFINITO == 10

@@ -662,7 +662,7 @@ def test_revision_0022_on_an_empty_db(tmp_path):
     eng = create_engine(url)
     with eng.connect() as c:
         assert "ricarica" in set(inspect(c).get_table_names())
-        assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id"}
+        assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
         assert {"ck_abilita_potenza", "ck_abilita_potenza_c"} <= {x["name"] for x in inspect(c).get_check_constraints("abilita")}
         # la chiave di `ricarica` è quella di D86 (revisione 0025): portatore e abilità
         assert {f["name"] for f in inspect(c).get_foreign_keys("ricarica")} == \

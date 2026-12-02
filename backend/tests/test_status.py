@@ -18,7 +18,7 @@ from app import catalogo, config, decisioni, engine as E, mech as MECH, status, 
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import STATUS_AGGIUNTI, STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, start
 
@@ -102,8 +102,8 @@ def senza_id(tab: dict) -> dict:
 def senza_ramo_maledizione(t: dict) -> dict:
     """Una tabella di `senza_id` senza ciò che semina la revisione 0073 (D340, D341): il ramo delle maledizioni e il
     Maleficium fra i tipi di danno. Non sono fra gli status di partenza del motore (`conftest.status_seed`)."""
-    return {**t, "def": {k: d for k, d in t["def"].items() if k not in STATUS_MALEDIZIONI},
-            "nomi": {k: v for k, v in t["nomi"].items() if v not in STATUS_MALEDIZIONI},
+    return {**t, "def": {k: d for k, d in t["def"].items() if k not in STATUS_AGGIUNTI},
+            "nomi": {k: v for k, v in t["nomi"].items() if v not in STATUS_AGGIUNTI},
             "tipi_danno": [x for x in t["tipi_danno"] if x[0] != "Maleficium"]}
 
 
@@ -146,7 +146,7 @@ def nomi(c):
 
 def controlla_catalogo(db):
     # lo status «All In» del passo 9 (revisione 0018) si prova in tests/test_passo9.py
-    tutti = [s for s in db.scalars(select(Status).order_by(Status.voce_id)) if s.voce.nome not in STATUS_PASSO9 + STATUS_MALEDIZIONI]
+    tutti = [s for s in db.scalars(select(Status).order_by(Status.voce_id)) if s.voce.nome not in STATUS_PASSO9 + STATUS_AGGIUNTI]
     rev = revisione()
     r11 = revisione("0011")  # passo 6c-2: tre status in più, durate suggerite, quattro flag
     assert [s.voce.nome for s in tutti] == list(rev.STATUS) + list(r11.NUOVI) and len(tutti) == 38
@@ -210,8 +210,8 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
     with engine.connect() as c:  # le stesse voci, riusate (più la «Sfortuna», che la 0039 toglie scendendo e ricrea)
         dopo = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all()
         # (D341: e il ramo delle maledizioni, che la 0073 toglie scendendo e rifà salendo dalla scheda di Kelvin)
-        assert [v for v in dopo if v.nome not in ("Sfortuna", *STATUS_MALEDIZIONI)] == voci
-        assert len(dopo) == len(voci) + 1 + len(STATUS_MALEDIZIONI)
+        assert [v for v in dopo if v.nome not in ("Sfortuna", *STATUS_AGGIUNTI)] == voci
+        assert len(dopo) == len(voci) + 1 + len(STATUS_AGGIUNTI)
     with SessionLocal() as db:
         controlla_catalogo(db)
     assert meta_status(client, master) == prima
@@ -234,8 +234,8 @@ def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
     prepara(url)
     eng = create_engine(url)
     with eng.connect() as c:
-        # più «All In», che la 0018 scrive (passo 9), e «Maledizione», che la 0073 semina (D341)
-        assert conta(c, TABELLE) == [38 + len(STATUS_PASSO9) + 1, 0]
+        # più «All In», che la 0018 scrive (passo 9), e «Maledizione», che la 0073 semina (D341), e «Legame permanente», che la 0074 semina (D344)
+        assert conta(c, TABELLE) == [38 + len(STATUS_PASSO9) + 2, 0]
         st, v = Table("status", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         assert c.execute(select(v.c.nome, st.c.polarita).join(st, st.c.voce_id == v.c.id).order_by(v.c.id)).first() \
             == ("Veleno", "cattivo")
@@ -281,7 +281,7 @@ def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master
         db.rollback()
     # l'editor delle meccaniche riceve ciò che riceveva: stessi status, stessi campi, stesso ordine
     m = meta_status(client, master)
-    for k in STATUS_PASSO9 + STATUS_MALEDIZIONI:  # passo 9: si prova in tests/test_passo9.py; D341: test_d340_d343.py
+    for k in STATUS_PASSO9 + STATUS_AGGIUNTI:  # passo 9: si prova in tests/test_passo9.py; D341: test_d340_d343.py
         m["status"].pop(k)
     nuovi = {k: m["status"].pop(k) for k in r11.NUOVI}  # i tre del passo 6c-2, in coda: senza modificatori
     assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
