@@ -188,6 +188,7 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 `(abilita_id FK, sfera_id FK, grado_richiesto INTEGER NULL)`, PK `(abilita_id, sfera_id)`. Esattamente come D3: NULL significa "non stimato".
 
 ### 3.6 `status`  (PK `voce_id`)
+**Lo status abbozzo (D356, revisione `0077`)**: il Master lo crea anche dall'editor delle meccaniche, con nome e polarità; nasce con `voce.stato` = `abbozzo` (D6), come ogni voce nata al volo, e diventa `definita` alla prima modifica del Master. Nessuna colonna nuova. **Nelle meccaniche** (`abilita.mech`, `particolarita.mech`) uno status è sempre un riferimento: `voce:<id>` nei campi `status` e `consuma_status`, l'id nell'applicazione; anche l'editor lo sceglie per id, e la `0077` ha portato agli id i nomi rimasti (scelte 4650–4664).
 **Le maledizioni (D341–D343, revisione `0073`)** sono status del ramo «Maledizione» (radice, polarità cattiva, tipo di danno Maleficium, nessuna durata suggerita), senza colonne nuove: lo dicono i flag della radice, ereditati da ogni derivato (`voce_flag`): `maledizione` (la tab Maledizioni della scheda), `persiste_alla_morte`, `non_dissolvibile` (D342: la definizione ha `dispellabile` falso anche se il derivato ha la colonna accesa: un «dissolvi» generico non la toglie). La toglie `status_rimuovi` del ramo, il Master, una missione (`missione_ricompensa.toglie`). Le liste `characters.curses` sono diventate status derivati e istanze addosso; la colonna è tolta.
 
 | Colonna | Note |

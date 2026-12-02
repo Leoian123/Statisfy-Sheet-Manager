@@ -225,7 +225,7 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
         conti = conta(c)
         assert revisione().trasforma(c) == {"status": 0, "flag": 0}
         assert conta(c) == conti
-    m = meta_status(client, master)["status"]["Veleno"]
+    m = next(v for v in meta_status(client, master)["status"].values() if v["nome"] == "Veleno")  # D356: per id
     assert m["stack_max"] == 7 and m["mod"] == {}
 
 
@@ -530,7 +530,7 @@ def test_no_free_status_can_be_created_from_an_ability(client, master):
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
         assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
-    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)
+    assert {v["nome"] for v in meta_status(client, master)["status"].values()} == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)
 
 
 def test_unknown_names_still_work_as_plain_labels(client):
