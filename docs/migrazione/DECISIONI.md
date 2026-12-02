@@ -3116,6 +3116,26 @@ Disegno di specie e famigli con l'autore (02/12). Completa D205.
 
 - Specie e abilità scritte sulle schede nascono come **abbozzi** (D6) con il loro nome; i famigli diventano esemplari legati al PG, con livello e abilità (grado e avanzamento) di oggi. Le passive scritte vanno in descrizione.
 
+L'autore (02/12): «immaginalo proprio come un sistema di pet monster in stile Pokémon […] per evitare il flood di entità in uno scontro lo ancoriamo in maniera emergente a stats di controllo».
+
+## D350 — Quanti pet controlla un PG: un valore del PG
+
+- Il numero massimo di pet legati è un **valore del PG** (il controllo), non una regola fissa: di base 1; l'Allevatore parte da 6; cresce con le statistiche (Autorità, empatia animale…) o con la passiva di un'abilità. Emerge da formule e modificatori come ogni valore derivato (D112, D119): nessun caso speciale per classe.
+- È lo stesso limite per possedere e per controllare: così il numero di entità in uno scontro è ancorato al controllo di chi le porta.
+
+## D351 — I pet agiscono nel turno, sotto il comando del giocatore
+
+- Un pet è un'entità a tutti gli effetti: agisce nel suo turno sotto il comando del giocatore del padrone (D348). Abilità come «Comando: Attacca» danno al pet bonus di coordinamento con il padrone: sono abilità del padrone che hanno per bersaglio i propri pet.
+
+## D352 — Le stalle: affidare un pet
+
+- Un pet si può **affidare** a una stalla (o simile): mentre è affidato non conta nel controllo; per **reclamarlo** il padrone deve avere posto.
+
+## D353 — Il legame è una risorsa che vede il Master
+
+- Ogni pet ha il suo **legame** con il padrone: una risorsa. La vede solo il Master, salvo abilità specialistiche che ne permettono la visione (percezione graduale, D243, D308).
+- Un legame alto può rendere un pet **permanente anche oltre il limite** di controllo.
+
 ---
 
 ## Scelte tecniche
