@@ -100,7 +100,7 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
           <Bar kind="exp" label="EXP %" cur={c.exp_pct} max={100} valueText={`${n(c.exp_pct)}%`} />
         </div>
         <div className="sc-meta">
-          <div className="kv"><span className="label">Regno</span><span className="v">{c.regno || "—"}</span></div>
+          <div className="kv" title={c.regno_di_partenza ? `Regno di partenza: ${c.regno_di_partenza.nome}` : undefined}><span className="label">Cittadinanza</span><span className="v">{c.cittadinanza?.nome || "—"}</span></div>
           <div className="kv">
             <span className="label">Gilda</span><span className="v">{c.gilda?.nome || "—"}</span>
             {c.gilda?.ruolo && <span className="xs muted">{c.gilda.ruolo}</span>}

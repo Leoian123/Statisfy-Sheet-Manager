@@ -1,6 +1,6 @@
 // Client HTTP: token da localStorage, 401 -> logout, errori `detail` leggibili.
 import type {
-  Campaign, Character, CharacterSummary, CreateCharacterRequest, Issue, LoginResponse,
+  Campaign, Character, CharacterSummary, CreateCharacterRequest, Issue, LoginResponse, RegnoPartenza,
   CharRollRequest, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, User,
 } from "./types";
 
@@ -109,6 +109,8 @@ export const api = {
   characters: () => request<CharacterSummary[]>("GET", "/characters"),
   character: (id: number) => request<Character>("GET", `/characters/${enc(id)}`),
   createCharacter: (req: CreateCharacterRequest) => request<Character>("POST", "/characters", req),
+  /** D291: i regni fra cui si sceglie alla creazione, con le loro opportunità (per ogni utente) */
+  regniPartenza: () => request<RegnoPartenza[]>("GET", "/regni/partenza"),
   patchCharacter: (id: number, patch: Record<string, unknown>) => request<Character>("PATCH", `/characters/${enc(id)}`, patch),
   levelUp: (id: number) => request<Character>("POST", `/characters/${enc(id)}/level-up`),
   distribute: (id: number, alloc: Record<string, number>) => request<Character>("POST", `/characters/${enc(id)}/distribute`, { alloc }),

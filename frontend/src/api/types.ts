@@ -179,7 +179,9 @@ export interface Character {
   razza: RazzaPosseduta | null;
   level: number;
   exp_pct: number;
-  regno: string;
+  /** D291, D298 (revisione 0067): il regno di partenza (un'indicazione) e la cittadinanza, regni per id */
+  regno_di_partenza: RegnoBreve | null;
+  cittadinanza: RegnoBreve | null;
   pvp: Pvp;
   gilda: { nome: string; ruolo: string };
   profile: Profile;
@@ -223,7 +225,9 @@ export interface CharacterSummary {
   classe: string;
   level: number;
   exp_pct: number;
-  regno: string;
+  /** D291, D298 (revisione 0067): il regno di partenza (un'indicazione) e la cittadinanza, regni per id */
+  regno_di_partenza: RegnoBreve | null;
+  cittadinanza: RegnoBreve | null;
   pvp: Pvp;
   gilda: { nome: string; ruolo: string };
   power_rank: string;
@@ -247,7 +251,10 @@ export interface ClassDef {
   equip: { name: string; type?: string; weight?: number; stats_text?: string }[];
 }
 export interface SlotDef { key: SlotKey; label: string; side: "left" | "right" | "bottom" }
-export interface KingdomDef { id: string; name: string; text: string }
+/** Un regno come lo mostra la scheda (D291, D298): per id, con il nome di adesso. */
+export interface RegnoBreve { id: number; nome: string; archiviato: boolean }
+/** Un regno fra cui si sceglie alla creazione (`GET /api/regni/partenza`, D291), con le sue opportunità. */
+export interface RegnoPartenza { id: number; nome: string; opportunita: string }
 
 export interface RulesConfig {
   creation: { base: number; bonus_points: number; min: number; name_min: number; name_max: number };
@@ -257,7 +264,6 @@ export interface RulesConfig {
   rarities: RarityDef[];
   /** la scala chiusa delle rarità, con chiave stabile e nome mostrato (passo 9, D18) */
   rarita?: { chiave: string; nome: string; grado: number }[];
-  kingdoms: KingdomDef[];
   positions: string[];
   power_ranks: { min: number; name: string }[];
   slots: SlotDef[];
@@ -277,7 +283,8 @@ export interface CreateCharacterRequest {
   /** l'id di una classe del catalogo che si sceglie alla creazione (`classiApi.perCreazione`) */
   classe_id: number;
   stats: { STR: number; DEX: number; VIT: number; INT: number };
-  regno_id: string;
+  /** l'id del regno di partenza (`GET /api/regni/partenza`, D291) */
+  regno_id: number;
   owner_id?: number;
 }
 

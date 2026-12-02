@@ -1,7 +1,7 @@
 // Moduli di modifica della scheda per il Master. Ogni modulo salva solo il proprio campo con PATCH /characters/{id}.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../../api/client";
-import type { Character, Profile, Pvp, ResourceKey, Resources, RulesConfig } from "../../api/types";
+import type { Character, Profile, Pvp, RegnoPartenza, ResourceKey, Resources, RulesConfig } from "../../api/types";
 import { useAppData } from "../../auth/AppData";
 import { n, ROMAN } from "../../lib/format";
 import { resourcesFor } from "../../lib/resources";
@@ -42,22 +42,34 @@ function SectionForm<T>({ c, init, toPatch, onChange, onClose, what, children }:
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 type Props = { c: Character; onChange: (c: Character) => void; onClose: () => void };
 
-/* ---------- Intestazione: livello, EXP, regno, PvP, gilda. Il denaro è un oggetto del catalogo (D161) ---------- */
-interface HeadDraft { level: number; exp_pct: number; regno: string; pvp: Pvp; gilda: { nome: string; ruolo: string } }
+/* ---------- Intestazione: livello, EXP, cittadinanza, PvP, gilda. Il denaro è un oggetto del catalogo (D161) ---------- */
+/** `cittadinanza`: l'id del regno come testo ("" = nessuno), D298 */
+interface HeadDraft { level: number; exp_pct: number; cittadinanza: string; pvp: Pvp; gilda: { nome: string; ruolo: string } }
 
 export function HeaderEditor(p: Props) {
-  const { rules } = useAppData();
-  const kingdoms = (rules?.kingdoms ?? []).map((k) => ({ value: k.name, label: k.name }));
+  // D298: la cittadinanza è un regno per id, fra quelli non archiviati (più quello di adesso, anche se archiviato)
+  const [regni, setRegni] = useState<RegnoPartenza[]>([]);
+  useEffect(() => { api.regniPartenza().then(setRegni).catch(() => setRegni([])); }, []);
+  const attuale = p.c.cittadinanza;
+  const kingdoms = [{ value: "", label: "— nessuna" },
+    ...regni.map((k) => ({ value: String(k.id), label: k.nome })),
+    ...(attuale && !regni.some((k) => k.id === attuale.id) ? [{ value: String(attuale.id), label: `${attuale.nome} (archiviato)` }] : [])];
   return (
     <SectionForm<HeadDraft> {...p} what="Finestra di stato"
-      init={(c) => ({ level: c.level, exp_pct: c.exp_pct, regno: c.regno, pvp: c.pvp, gilda: { ...c.gilda } })}
-      toPatch={(d) => ({ ...d })}>
+      init={(c) => ({ level: c.level, exp_pct: c.exp_pct, cittadinanza: c.cittadinanza ? String(c.cittadinanza.id) : "",
+        pvp: c.pvp, gilda: { ...c.gilda } })}
+      toPatch={({ cittadinanza, ...d }) => {
+        const id = cittadinanza ? Number(cittadinanza) : null;
+        // si manda solo se cambia: un regno archiviato non si sceglie di nuovo (422)
+        return id === (attuale?.id ?? null) ? { ...d } : { ...d, cittadinanza_id: id };
+      }}>
       {(d, set) => (
         <div className="ed-grid">
           <NumField label="Livello" value={d.level} int min={1} onChange={(v) => set({ ...d, level: v })}
             hint="Cambia solo il livello: la colonna Level up delle statistiche si modifica a parte" />
           <NumField label="EXP %" value={d.exp_pct} min={0} max={100} onChange={(v) => set({ ...d, exp_pct: v })} />
-          <SelectField label="Regno" value={d.regno} options={kingdoms} onChange={(v) => set({ ...d, regno: v })} />
+          <SelectField label="Cittadinanza" value={d.cittadinanza} options={kingdoms} onChange={(v) => set({ ...d, cittadinanza: v })}
+            hint={p.c.regno_di_partenza ? `Regno di partenza: ${p.c.regno_di_partenza.nome}` : undefined} />
           <SelectField label="PvP" value={d.pvp} options={["Bianco", "Grigio", "Rosso"].map((x) => ({ value: x, label: x }))}
             onChange={(v) => set({ ...d, pvp: v as Pvp })} />
           <TextField label="Gilda" value={d.gilda.nome} onChange={(v) => set({ ...d, gilda: { ...d.gilda, nome: v } })} />

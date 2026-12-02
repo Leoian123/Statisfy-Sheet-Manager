@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { classiApi, type ClasseCreazione } from "../api/classi";
 import { api, errorText } from "../api/client";
-import type { Derived, RulesConfig, StatRow } from "../api/types";
+import type { Derived, RegnoPartenza, RulesConfig, StatRow } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -26,7 +26,8 @@ interface Wizard {
   /** l'id di una classe del catalogo che si sceglie alla creazione */
   classId: number | null;
   stats: Record<Code, number>;
-  regno: string;
+  /** D291: l'id del regno di partenza (null = il primo dell'elenco del server) */
+  regno: number | null;
 }
 
 // Lo stato del wizard sopravvive ai cambi di schermata (come nel mockup)
@@ -34,7 +35,7 @@ let saved: Wizard | null = null;
 
 function fresh(rules: RulesConfig): Wizard {
   const b = rules.creation.base;
-  return { step: 1, name: "", classId: null, stats: { STR: b, DEX: b, VIT: b, INT: b }, regno: rules.kingdoms[0]?.id ?? "" };
+  return { step: 1, name: "", classId: null, stats: { STR: b, DEX: b, VIT: b, INT: b }, regno: null };
 }
 
 export function Crea() {
@@ -60,13 +61,18 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   useEffect(() => {
     classiApi.perCreazione().then(setClassi).catch((e) => setClassiErr(errorText(e)));
   }, []);
+  // D291: i regni di partenza sono entità del catalogo, con le loro opportunità (non più un elenco delle regole)
+  const [regni, setRegni] = useState<RegnoPartenza[] | null>(null);
+  useEffect(() => {
+    api.regniPartenza().then(setRegni).catch((e) => setClassiErr(errorText(e)));
+  }, []);
 
   useEffect(() => { saved = w; }, [w]);
   const upd = (p: Partial<Wizard>) => setW((x) => ({ ...x, ...p }));
 
   const remaining = C.bonus_points - CODES.reduce((s, k) => s + (w.stats[k] - C.base), 0);
   const cls = classi?.find((x) => x.id === w.classId) ?? null;
-  const kingdom = rules.kingdoms.find((k) => k.id === w.regno) ?? rules.kingdoms[0];
+  const kingdom = regni?.find((k) => k.id === w.regno) ?? regni?.[0] ?? null;
 
   const nameCheck = useMemo(() => {
     const name = w.name.trim();
@@ -275,14 +281,14 @@ function Wizard({ rules }: { rules: RulesConfig }) {
           {line("Risorse", res)}
           {line("Dalla classe", cls ? (cls.concede.join(" · ") || cls.descrizione || "—") : "—")}
           {line("Equipaggiamento", "Lo dà il Master dal catalogo degli oggetti")}
-          {line("Regno di partenza", kingdom?.name ?? "—")}
+          {line("Regno di partenza", kingdom?.nome ?? "—")}
         </div>
         <div className="field">
           <label className="label" htmlFor="cr-regno">Regno di partenza</label>
-          <select className="input" id="cr-regno" value={w.regno} onChange={(e) => upd({ regno: e.target.value })}>
-            {rules.kingdoms.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+          <select className="input" id="cr-regno" value={kingdom?.id ?? ""} onChange={(e) => upd({ regno: Number(e.target.value) })}>
+            {(regni ?? []).map((k) => <option key={k.id} value={k.id}>{k.nome}</option>)}
           </select>
-          <span className="hint">{kingdom?.text}</span>
+          <span className="hint">{kingdom ? kingdom.opportunita + " È un'indicazione: nessun bonus né malus." : ""}</span>
         </div>
         <SysMsg tag="[AVVISO]" lines={["Dopo la conferma nome e statistiche non sono modificabili."]} />
         {issues.length > 0 && (

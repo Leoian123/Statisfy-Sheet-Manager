@@ -2,7 +2,7 @@
 // Simula il server: qui (e solo qui) le regole sono replicate dal mockup per poter sviluppare senza backend.
 import type {
   Campaign, Character, CharacterSummary, ClassDef, Derived, DerivedFmt, Issue, Npc,
-  OwnedResource, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, StatRow, User,
+  OwnedResource, RegnoBreve, RegnoPartenza, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, StatRow, User,
 } from "./types";
 
 /* La modalità dimostrativa non ha il catalogo degli oggetti (revisione 0049, pacchetti A e C): la scheda esce con
@@ -134,12 +134,6 @@ const RULES: RulesConfig = {
     name: name as string, key: String(name).toLowerCase().replace(/\s+/g, ""), grade: grade as number,
     weapon_base: [a as number, b as number | null], creature_mult: Math.pow(grade as number, 3),
   })),
-  kingdoms: [
-    { id: "valeria", name: "Valeria", text: "Regno d'oro e grano. Il più comune per iniziare; moneta: Corone d'Oro." },
-    { id: "qadesh", name: "Qadesh", text: "Sole e sabbia, rotte carovaniere." },
-    { id: "frostland", name: "Frostland", text: "Ghiacci del nord, popoli duri." },
-    { id: "eldermoor", name: "Eldermoor", text: "Foreste verde e oro, tradizioni antiche." },
-  ],
   positions: ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"],
   power_ranks: POWER_RANKS,
   slots: SLOT_DEFS,
@@ -175,6 +169,21 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
+/** D291, D298 (revisione 0067): i regni sono entità per id; la demo ne ha alcuni, con le loro opportunità. */
+const REGNI: RegnoPartenza[] = [
+  { id: 1, nome: "Valeria", opportunita: "Uno start semplice e frugale: il regno più comune per iniziare. Moneta: la corona." },
+  { id: 2, nome: "Qadesh", opportunita: "Terre sconfinate ed esotiche: sole, sabbia e rotte carovaniere." },
+  { id: 3, nome: "Mysteria", opportunita: "Essere buttato nella mischia: potere, segreti e dodici famiglie." },
+  { id: 4, nome: "Impero Celeste", opportunita: "Il wuxia: le arti marziali e le Tre Vie del continente orientale." },
+];
+function regnoBreve(id: number | null | undefined): RegnoBreve | null {
+  const r = REGNI.find((x) => x.id === id);
+  return r ? { id: r.id, nome: r.nome, archiviato: false } : null;
+}
+function regni(nome: string): Pick<Character, "regno_di_partenza" | "cittadinanza"> {
+  const id = REGNI.find((x) => x.nome === nome)?.id;
+  return { regno_di_partenza: regnoBreve(id), cittadinanza: regnoBreve(id) };
+}
 type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "oggetti" | "risorse" | "status" | "abilita" | "titoli" | "talenti" | "classi" | "razza">;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
@@ -184,7 +193,7 @@ const emptyProfile = { eta: "", sesso: "", patria: "", alleanze: "", capelli: ""
 const emptyLists = { pets: [], curses: [], reputation: [] };
 
 const kelvin: Stored = {
-  id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
+  id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
   gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile },
   stats: [
     st("STR", "Forza", "base", 10, 0, 84, 76, 0, 0), st("DEX", "Destrezza", "base", 10, 0, 401, 76, 0, 5),
@@ -253,7 +262,7 @@ function clampRes(c: Stored) {
 }
 
 /** Gli altri PG: dati reali da backend/app/seed.py (OTHERS), cioè dalle schede Excel STATISFY. */
-type RealIn = Pick<Stored, "name" | "classe" | "level" | "exp_pct" | "regno" | "pvp" | "gilda" | "stats"> & Partial<Stored>;
+type RealIn = Pick<Stored, "name" | "classe" | "level" | "exp_pct" | "regno_di_partenza" | "cittadinanza" | "pvp" | "gilda" | "stats"> & Partial<Stored>;
 function real(id: number, owner: number, data: RealIn): Stored {
   const c: Stored = {
     id, owner_id: owner + 1, owner_name: `Giocatore ${owner}`,
@@ -269,7 +278,7 @@ const db = {
   chars: [
     kelvin,
     real(2, 2, {
-      name: "Eric", classe: "Faro della Civiltà", level: 110, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
+      name: "Eric", classe: "Faro della Civiltà", level: 110, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
       gilda: {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"},
       stats: [
         st("STR", "Forza", "base", 10, 0, 0, 109, 0, 213),
@@ -281,7 +290,7 @@ const db = {
       ],
     }),
     real(3, 3, {
-      name: "Corax", classe: "Monaco", level: 181, exp_pct: 0, regno: "Valeria", pvp: "Grigio",
+      name: "Corax", classe: "Monaco", level: 181, exp_pct: 0, ...regni("Valeria"), pvp: "Grigio",
       gilda: {"nome": "Pugno di Raijin", "ruolo": "Ufficiale"},
       stats: [
         st("STR", "Forza", "base", 10, -2, 150, 185, 0, 180, "Excel: Punti Level Up 185, al livello 181 sarebbero 180"),
@@ -294,7 +303,7 @@ const db = {
       ],
     }),
     real(4, 4, {
-      name: "Deniel", classe: "Guerriero", level: 110, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
+      name: "Deniel", classe: "Guerriero", level: 110, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
       gilda: {"nome": "—", "ruolo": ""},
       stats: [
         st("STR", "Forza", "base", 10, 15, 600, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
@@ -304,7 +313,7 @@ const db = {
       ],
     }),
     real(5, 5, {
-      name: "Connor", classe: "Guerriero", level: 111, exp_pct: 0, regno: "Qadesh", pvp: "Bianco",
+      name: "Connor", classe: "Guerriero", level: 111, exp_pct: 0, ...regni("Qadesh"), pvp: "Bianco",
       gilda: {"nome": "—", "ruolo": ""},
       stats: [
         st("STR", "Forza", "base", 10, 10, 150, 110, 0, 13),
@@ -315,7 +324,7 @@ const db = {
       ],
     }),
     real(6, 6, {
-      name: "Dante", classe: "Ladro", level: 120, exp_pct: 0, regno: "Valeria", pvp: "Rosso",
+      name: "Dante", classe: "Ladro", level: 120, exp_pct: 0, ...regni("Valeria"), pvp: "Rosso",
       gilda: {"nome": "—", "ruolo": ""},
       stats: [
         st("STR", "Forza", "base", 10, 0, 0, 119, 0, 0),
@@ -382,7 +391,7 @@ function full(c: Stored): Character {
 }
 function summary(c: Stored): CharacterSummary {
   return { id: c.id, owner_id: c.owner_id, owner_name: c.owner_name, name: c.name, classe: c.classe, level: c.level, exp_pct: c.exp_pct,
-    regno: c.regno, pvp: c.pvp, gilda: c.gilda, power_rank: powerRank(c.level), hp: c.resources.hp, hp_max: dmax(c, "hp") };
+    regno_di_partenza: c.regno_di_partenza, cittadinanza: c.cittadinanza, pvp: c.pvp, gilda: c.gilda, power_rank: powerRank(c.level), hp: c.resources.hp, hp_max: dmax(c, "hp") };
 }
 function log(c: Stored, text: string) {
   const n = c.combat.log.length;
@@ -467,6 +476,7 @@ export async function handle(method: string, path: string, body: unknown, token:
 
   if (method === "GET" && path === "/auth/me") return ok(me);
   if (method === "GET" && path === "/rules") return ok(RULES);
+  if (method === "GET" && path === "/regni/partenza") return ok(REGNI);
   if (method === "GET" && path === "/classi/creazione") {
     return ok(CLASSI.map((k) => ({ id: k.id, nome: k.name, equip: k.equip.map((e) => e.name), concede: [],
       descrizione: `Abilità iniziale: ${k.skill} (${k.cost}, ricarica ${k.cooldown} ${k.cooldown === 1 ? "turno" : "turni"}): ${k.skill_text}.` })));
@@ -488,7 +498,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (db.chars.some((c) => c.name.toLowerCase() === name.toLowerCase())) return err(422, `Il nome "${name}" è già in uso su questo server.`);
     const cls = CLASSI.find((x) => x.id === b.classe_id);
     if (!cls) return err(422, "Classe inesistente.");
-    const reg = RULES.kingdoms.find((x) => x.id === b.regno_id);
+    const reg = regnoBreve(b.regno_id as number);
     if (!reg) return err(422, "Regno inesistente.");
     const s = (b.stats || {}) as Record<string, number>;
     const codes = ["STR", "DEX", "VIT", "INT"];
@@ -497,7 +507,7 @@ export async function handle(method: string, path: string, body: unknown, token:
     const names: Record<string, string> = { STR: "Forza", DEX: "Destrezza", VIT: "Vitalità", INT: "Intelligenza" };
     const owner = isMaster && typeof b.owner_id === "number" ? USERS.find((u) => u.id === b.owner_id) || me : me;
     const c: Stored = {
-      id: db.nextId++, owner_id: owner.id, owner_name: owner.display_name, name, classe: cls.name, level: 1, exp_pct: 0, regno: reg.name, pvp: "Bianco",
+      id: db.nextId++, owner_id: owner.id, owner_name: owner.display_name, name, classe: cls.name, level: 1, exp_pct: 0, regno_di_partenza: reg, cittadinanza: reg, pvp: "Bianco",
       gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile },
       stats: codes.map((k) => st(k, names[k], "base", C.base, Number(s[k]) - C.base, 0, 0, 0, 0)),
       magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 },
@@ -524,7 +534,12 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (sub === "" && method === "PATCH") {
       const tolto = ["inventory", "item_bonus", "equip", "corone", "scellini"].find((k) => k in b);
       if (tolto) return err(422, `${tolto}: non c'è più (revisione 0049). Gli oggetti e le monete sono copie del catalogo: li dà il Master.`);
-      const masterKeys = ["level", "exp_pct", "regno", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "reputation"];
+      if ("regno" in b) return err(422, "Il campo «regno» non esiste più: partenza e cittadinanza sono regni per id.");
+      if ("cittadinanza_id" in b) {
+        if (!isMaster) return err(403, "Solo il Master può modificare: cittadinanza_id.");
+        c.cittadinanza = regnoBreve(b.cittadinanza_id as number | null);
+      }
+      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "pets", "curses", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {
