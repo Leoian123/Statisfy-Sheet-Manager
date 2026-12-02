@@ -1689,7 +1689,7 @@ Che cosa cambia al tavolo (dalle rotte):
   la moneta di conto: la ricerca della «Corona» per nome non c'è più.
 
 Verifica: serie normale 1500 (1494 + 6 nuovi in `test_regni.py`), storiche 137; una copia dei dati veri (alla 0064) migrata alla 0069 con
-«Tutto a posto»: la campagna con la Corona come moneta di conto e la categoria «Monete», i 30 seggi del seme con la
+«Tutto a posto»: la campagna con la Corona come moneta di conto e la categoria «Monete» (poi «Valori», D325), i 30 seggi del seme con la
 facoltà, i cambi di Qadesh e Valheim in corone come prima.
 
 Test riscritti, e perché:
@@ -1697,16 +1697,16 @@ Test riscritti, e perché:
 - `test_regni.py::test_d297_sedere_in_un_seggio_e_possedere_il_suo_titolo`: `regni.autorita` dà anche le facoltà di
   ogni seggio (D322).
 
-Domande nuove (con l'ipotesi adottata):
+Domande nuove (con l'ipotesi adottata). **Risposte del 02/12 (D324–D326, scelte 4112–4114): le tre sono chiuse.**
 
-1. **I consigli** (D322, scelta 4097). Ipotesi: anche ogni membro di un consiglio che governa da solo (una casata di
+1. **I consigli — RISPOSTA D324: sì, ogni seggio estende da solo.** (D322, scelta 4097). Ipotesi: anche ogni membro di un consiglio che governa da solo (una casata di
    Mysteria, un arcialchimista di Valheim, un arcimago di Traysimos) ha da solo la facoltà di estendere una missione
    al regno, come un re. Domanda: va bene, o in un consiglio la facoltà è solo dei Tre Supremi (Mysteria), o di
    nessuno da solo (servirebbe una decisione del consiglio, oggi un contratto)?
-2. **La moneta di un regno** (D323). Ipotesi: la moneta di un regno (`PATCH /api/regni/{id}` `moneta_id`) resta un
+2. **La moneta di un regno — RISPOSTA D325: sì, ed è un oggetto di Valori (o sotto), non solo delle Monete.** (D323). Ipotesi: la moneta di un regno (`PATCH /api/regni/{id}` `moneta_id`) resta un
    oggetto qualunque, come prima; solo la moneta di conto deve stare nella categoria delle monete. Domanda: anche la
    moneta di un regno e quelle dei cambi devono essere monete della categoria?
-3. **Il valore della moneta di conto** (D323, scelta 4098). Ipotesi: il Master può ancora scrivere a mano il valore
+3. **Il valore della moneta di conto — RISPOSTA D326: bloccato a 1.** (D323, scelta 4098). Ipotesi: il Master può ancora scrivere a mano il valore
    della moneta di conto (che dovrebbe valere 1); il riscalamento usa il valore della nuova moneta nella vecchia, e la
    nuova vale 1. Domanda: il valore della moneta di conto va bloccato a 1?
 

@@ -385,6 +385,8 @@ def modifica(db: Session, rid, **campi) -> Regno:
     if "moneta_id" in campi:
         if campi["moneta_id"] is not None and per_id(db, Oggetto, campi["moneta_id"]) is None:
             raise RegnoNonValido("Moneta non trovata.")
+        if campi["moneta_id"] is not None:
+            _valuta(db, campi["moneta_id"])
         r.moneta_id = campi["moneta_id"]
         if r.moneta_id is not None:
             r.baratto = False
@@ -444,6 +446,15 @@ def imposta_culti(db: Session, rid, righe: list[dict]) -> Regno:
     return r
 
 
+def _valuta(db: Session, oid) -> None:
+    """D325: la moneta di un regno e quelle dei cambi sono oggetti della categoria delle valute (Valori e sotto)."""
+    from .oggetti import OggettoNonValido, assicura_valuta  # import locale: gli oggetti non servono al resto dei regni
+    try:
+        assicura_valuta(db, oid)
+    except OggettoNonValido as e:
+        raise RegnoNonValido(str(e)) from None
+
+
 def imposta_mercato(db: Session, rid, voci: list[dict] | None = None, cambi: list[dict] | None = None) -> Regno:
     """Il mercato del regno (D299): `voci` [{verso (produce, cerca), oggetto_id o categoria_id, nota}] e `cambi`
     [{moneta_id, in_moneta_id, tasso}], ognuno l'elenco intero se indicato. La simulazione è un contratto."""
@@ -474,6 +485,8 @@ def imposta_mercato(db: Session, rid, voci: list[dict] | None = None, cambi: lis
             a, b, t = x.get("moneta_id"), x.get("in_moneta_id"), x.get("tasso")
             if per_id(db, Oggetto, a) is None or per_id(db, Oggetto, b) is None:
                 raise RegnoNonValido("Moneta non trovata.")
+            _valuta(db, a)
+            _valuta(db, b)
             if a == b:
                 raise RegnoNonValido("Un cambio è fra due monete diverse.")
             if isinstance(t, bool) or not isinstance(t, (int, float)) or t <= 0:

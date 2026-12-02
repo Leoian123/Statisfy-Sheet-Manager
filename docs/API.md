@@ -1873,10 +1873,11 @@ giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; n
   anello, `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani; slot sconosciuto, alternativa vuota o con uno
   slot ripetuto → 422 (due alternative uguali sono una). Cambiando gli slot, una copia indossata in un'alternativa che
   cambia torna nella borsa. `valore` nella moneta di conto (oggi la corona): si scrive, il programma lo legge solo per
-  riscalare quando la moneta di conto cambia (D161, D323).
+  riscalare quando la moneta di conto cambia (D161, D323). Sulla moneta di conto vale sempre 1: un `valore` diverso → 422
+  «È la moneta di conto: vale sempre 1…» (D326).
 - `GET /api/catalogo/moneta-di-conto` → `{moneta: {id, nome, valore}|null, categoria: {id, nome}|null}` (D323): la
-  moneta in cui sono espressi i valori degli oggetti e i cambi dei regni, e la categoria delle monete (Valori →
-  Monete), scelte della campagna per id. `PUT /api/catalogo/moneta-di-conto` `{moneta_id, categoria_id?}` → la
+  moneta in cui sono espressi i valori degli oggetti e i cambi dei regni, e la categoria delle valute (di partenza
+  Valori, D325), scelte della campagna per id. `PUT /api/catalogo/moneta-di-conto` `{moneta_id, categoria_id?}` → la
   stessa forma più `note`: 404 se l'oggetto o la categoria non c'è; 422 se l'oggetto non sta nella categoria delle
   monete (o in una sua sotto categoria) o non ha un valore > 0. Cambiarla **riscala**: ogni valore si divide per il
   valore della nuova (che diventa 1), e i cambi dei regni espressi nella vecchia si esprimono nella nuova
@@ -2130,7 +2131,7 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.
 
-## Regni (`/api/regni`, D289–D323, revisioni 0067, 0068 e 0069)
+## Regni (`/api/regni`, D289–D326, revisioni 0067, 0068 e 0069)
 
 Tutto passa da `app/regni.py`. Scrive solo il Master (403 al giocatore); il giocatore legge `partenza` e `pubblici`
 (D291, D308). Errori: 404 se l'elemento non c'è, 409 per un conflitto (un vassallo che ha già un signore, una
@@ -2189,12 +2190,12 @@ Solo il Master:
   `GET /api/regni/{id}` → `RegnoDettaglio`; `PATCH /api/regni/{id}` `{nome?, descrizione?, opportunita?, chiave?,
   forma_governo_id?, moneta_id?, baratto?, archiviato?}` → `RegnoDettaglio` (D311: una moneta toglie il baratto,
   il baratto toglie la moneta, tutte e due insieme sono un 422; né l'una né l'altro = non definita, la moneta di
-  conto, D323;
+  conto, D323; `moneta_id` deve essere una valuta, un oggetto di Valori o di una sua sotto categoria: se no 422, D325;
   `culto_id` non c'è più: 422).
 - `PUT /api/regni/{id}/popoli` `[{razza_id, quota: 1-100}]` (somma ≤ 100); `PUT /api/regni/{id}/culti`
   `[{dio_id, quota: 1-100}]` (D314, somma ≤ 100, l'elenco intero); `PUT /api/regni/{id}/mercato`
   `{voci?: [{verso, oggetto_id | categoria_id, nota?}], cambi?: [{moneta_id, in_moneta_id, tasso > 0}]}` (ognuno
-  l'elenco intero) → `RegnoDettaglio`.
+  l'elenco intero; le monete dei cambi sono valute, D325, se no 422) → `RegnoDettaglio`.
 - `GET /api/regni/pezzi` → `{forma_governo, tipo_possedimento, tipo_relazione, legge_successione, misura, piano: {id,
   nome, descrizione, archiviato, modificatori, emerge_da_id?, emerge_soglia?, portata?, flag?}[], facolta: {codice,
   descrizione}[] /* D322: il vocabolario delle facoltà di un seggio */}`;

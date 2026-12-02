@@ -107,6 +107,9 @@ SOTTO = (
 MONETE = (("Corona", 1.0, "La moneta d'oro dei regni: l'unità di conto del valore (D161)."),
           ("Scellino", 0.05, "La moneta minore."))
 CATEGORIA_MONETE = "Monete"
+# D325: una valuta è un oggetto di Valori o di una sua sotto categoria; è la categoria di partenza della campagna
+# (`campaigns.categoria_monete_id`), che il Master può restringere. Le monete del seme restano sotto «Monete».
+CATEGORIA_VALUTE = "Valori"
 
 
 class OggettoNonValido(ValueError):
@@ -414,7 +417,10 @@ def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, c
     if livello_richiesto is not _MANCA:
         o.livello_richiesto = _numero(livello_richiesto, "Livello richiesto", intero=True, minimo=1)
     if valore is not _MANCA:
-        o.valore = _numero(valore, "Valore")
+        v = _numero(valore, "Valore")
+        if o.voce_id == moneta_di_conto(db) and v != 1:  # D326: l'unità si cambia cambiando la moneta di conto
+            raise OggettoNonValido("È la moneta di conto: vale sempre 1; per cambiare unità cambia la moneta di conto.")
+        o.valore = v
     if peso is not _MANCA:
         o.peso = _numero(peso, "Peso")
     if durabilita_max is not _MANCA:
@@ -1270,6 +1276,19 @@ def _in_categoria(db: Session, o: Oggetto, categoria_id: int) -> bool:
     genitori = _genitori_di(db)
     mie = set(db.scalars(select(OggettoCategoria.categoria_id).where(OggettoCategoria.oggetto_id == o.voce_id)))
     return any(c == categoria_id or categoria_id in antenati(db, c, genitori) for c in mie)
+
+
+def assicura_valuta(db: Session, oggetto_id) -> None:
+    """D325: l'oggetto è una valuta, cioè sta nella categoria delle monete della campagna (di partenza «Valori») o in una
+    sua sotto categoria. Senza una categoria scelta non c'è nulla da controllare. Lo chiamano i regni (moneta e
+    cambi) e la moneta di conto."""
+    c = _campagna(db)
+    if c is None or c.categoria_monete_id is None:
+        return
+    o = _oggetto(db, oggetto_id)
+    if not _in_categoria(db, o, c.categoria_monete_id):
+        raise OggettoNonValido(f"«{o.voce.nome}» non è una valuta: una valuta è un oggetto della categoria "
+                               f"«{catalogo.nome(db, c.categoria_monete_id)}» o di una sua sotto categoria (D325).")
 
 
 def moneta_di_conto_api(db: Session) -> dict:

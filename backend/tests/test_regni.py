@@ -775,7 +775,7 @@ def test_d322_estendere_una_missione_al_regno_e_una_facolta_del_seggio(client, m
 def test_d323_la_moneta_di_conto_e_una_scelta_della_campagna_e_cambiarla_riscala(client, master):
     C = "/api/catalogo/moneta-di-conto"
     x = _ok(client.get(C, headers=master))
-    assert x["moneta"]["nome"] == "Corona" and x["moneta"]["valore"] == 1 and x["categoria"]["nome"] == "Monete"
+    assert x["moneta"]["nome"] == "Corona" and x["moneta"]["valore"] == 1 and x["categoria"]["nome"] == "Valori"
     corona = x["moneta"]["id"]
     monete = ("Corona", "Scellino", "Solare", "Aurum", "Perla di corrente", "Tael")
     with SessionLocal() as db:
@@ -809,6 +809,58 @@ def test_d323_la_moneta_di_conto_e_una_scelta_della_campagna_e_cambiarla_riscala
     assert cambi("valheim") == [("Aurum", "Corona", 1.1)] and cambi("qadesh") == [("Solare", "Corona", 1.0)]
 
 
+def test_d324_in_un_consiglio_ogni_seggio_estende_da_solo(client, master):
+    """D324 (conferma di D322): i membri di un consiglio sono seggi con la facoltà, ciascuno la esercita da solo."""
+    for chiave in ("mysteria", "valheim", "traysimos"):
+        seggi = regno(client, master, chiave)["seggi"]
+        assert seggi and all(s["facolta"] == [RG.ESTENDE_MISSIONI] for s in seggi)
+
+
+def test_d325_una_valuta_e_un_oggetto_della_categoria_valori_o_di_una_sua_sotto_categoria(client, master):
+    C = "/api/catalogo/moneta-di-conto"
+    assert _ok(client.get(C, headers=master))["categoria"]["nome"] == "Valori"
+    dati = _ok(client.get("/api/catalogo/oggetti", headers=master))
+    cat = {c["nome"]: c["id"] for c in dati["categorie"]}
+    ids = {o["nome"]: o["id"] for o in dati["oggetti"]}
+    # il seme sta tutto sotto Valori (Monete è una sua sotto categoria)
+    for n in ("Corona", "Scellino", "Solare", "Aurum", "Perla di corrente", "Tael"):
+        assert ids[n]
+    nuovo = lambda nome, c: _ok(client.post("/api/catalogo/oggetti", json={"nome": nome, "categorie": [c]},
+                                            headers=master), 201)["id"]
+    lingotto = nuovo("Lingotto d'oro", cat["Lingotti monetari"])  # un prezioso: sotto Valori, non fra le Monete
+    spada = nuovo("Spada da prova", cat["Armi a una mano"])
+    v = id_regno("libertaria")
+    _ok(client.patch(f"{R}/{v}", json={"moneta_id": lingotto}, headers=master))  # una valuta qualunque di Valori
+    msg = _ok(client.patch(f"{R}/{v}", json={"moneta_id": spada}, headers=master), 422)["detail"]
+    assert "non è una valuta" in msg and "Valori" in msg
+    corona = ids["Corona"]
+    _ok(client.put(f"{R}/{v}/mercato", json={"cambi": [{"moneta_id": lingotto, "in_moneta_id": corona,
+                                                         "tasso": 3}]}, headers=master))
+    for cambio in ({"moneta_id": spada, "in_moneta_id": corona, "tasso": 1},
+                   {"moneta_id": corona, "in_moneta_id": spada, "tasso": 1}):
+        assert "non è una valuta" in _ok(client.put(f"{R}/{v}/mercato", json={"cambi": [cambio]}, headers=master),
+                                         422)["detail"]
+    # anche la moneta di conto è una valuta
+    assert "non è una moneta" in _ok(client.put(C, json={"moneta_id": spada}, headers=master), 422)["detail"]
+
+
+def test_d326_la_moneta_di_conto_vale_sempre_uno_e_non_si_scrive_a_mano(client, master):
+    C = "/api/catalogo/moneta-di-conto"
+    corona = _ok(client.get(C, headers=master))["moneta"]["id"]
+    ogg = lambda i: f"/api/catalogo/oggetti/{i}"
+    msg = _ok(client.patch(ogg(corona), json={"valore": 2}, headers=master), 422)["detail"]
+    assert "È la moneta di conto: vale sempre 1" in msg and "cambia la moneta di conto" in msg
+    _ok(client.patch(ogg(corona), json={"valore": 1}, headers=master))  # riscrivere 1 non cambia nulla
+    # le altre valute tengono il loro tasso, modificabile
+    scellino = next(o["id"] for o in _ok(client.get("/api/catalogo/oggetti", headers=master))["oggetti"]
+                    if o["nome"] == "Scellino")
+    _ok(client.patch(ogg(scellino), json={"valore": 0.1}, headers=master))
+    # cambiando la moneta di conto cambia l'unità: la nuova vale 1 e la vecchia torna libera
+    _ok(client.put(C, json={"moneta_id": scellino}, headers=master))
+    _ok(client.patch(ogg(corona), json={"valore": 10}, headers=master))
+    assert "vale sempre 1" in _ok(client.patch(ogg(scellino), json={"valore": 5}, headers=master), 422)["detail"]
+
+
 def test_revisione_0069_avanti_e_indietro(client, master, caplog):
     ciambellano = _ok(client.post(f"{R}/{id_regno('valeria')}/seggi",
                                   json={"nome": "Ciambellano", "facolta": [RG.ESTENDE_MISSIONI]}, headers=master), 201)
@@ -824,7 +876,7 @@ def test_revisione_0069_avanti_e_indietro(client, master, caplog):
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0068"
     assert verifica(engine) == []
     x = _ok(client.get("/api/catalogo/moneta-di-conto", headers=master))
-    assert x["moneta"]["nome"] == "Corona" and x["categoria"]["nome"] == "Monete"
+    assert x["moneta"]["nome"] == "Corona" and x["categoria"]["nome"] == "Valori"
     seggi = {s["nome"]: s for s in regno(client, master, "valeria")["seggi"]}
     assert seggi["Re"]["facolta"] == [RG.ESTENDE_MISSIONI]
     assert seggi[ciambellano["nome"]]["facolta"] == []  # un seggio del Master non la riceve

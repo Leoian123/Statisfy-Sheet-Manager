@@ -7,7 +7,7 @@ Revisione 0069 (precedente: 0068).
   Un seggio che il Master ha creato non la riceve: la sceglie lui (`semina_facolta`, che usa anche l'app su un DB
   nuovo).
 - **La moneta di conto (D323)**: `campaigns.moneta_conto_id` (un oggetto) e `campaigns.categoria_monete_id` (la
-  categoria delle monete, Valori → Monete, D161). Si inizializzano con la Corona e con la categoria «Monete» dove ci
+  categoria delle monete, Valori → Monete, D161). Si inizializzano con la Corona e con la categoria «Valori» (D325: una valuta sta in Valori o sotto) dove ci
   sono (`semina_moneta_di_conto`): i valori degli oggetti sono già in corone, quindi nulla da riscalare.
 
 Idempotente: ogni colonna si crea o si toglie solo se serve; le facoltà si scrivono solo sui seggi del seme che non ne
@@ -36,7 +36,7 @@ depends_on = None
 log = logging.getLogger("alembic.runtime.migration")
 
 ESTENDE_MISSIONI = "estende_missioni"  # D322: lo stesso codice di app/regni.FACOLTA
-CORONA, CATEGORIA_MONETE = "Corona", "Monete"  # il seme di D161 (app/oggetti.MONETE[0], CATEGORIA_MONETE)
+CORONA, CATEGORIA_MONETE = "Corona", "Valori"  # D161: app/oggetti.MONETE[0]; D325: la categoria delle valute è Valori
 
 md = sa.MetaData()
 voce = sa.Table("voce", md, sa.Column("id", sa.Integer, primary_key=True), sa.Column("tipo", sa.String),
@@ -106,8 +106,8 @@ def semina_facolta(conn) -> int:
 
 
 def semina_moneta_di_conto(conn) -> None:
-    """D323: dove sono vuote, la categoria delle monete è la categoria «Monete» e la moneta di conto la Corona (che
-    sta in quella categoria). Il seme per nome è il solo punto in cui si cercano per nome."""
+    """D323: dove sono vuote, la categoria delle monete è la categoria «Valori» (D325) e la moneta di conto la Corona (che
+    sta sotto quella categoria). Il seme per nome è il solo punto in cui si cercano per nome."""
     cat = conn.scalar(sa.select(voce.c.id).join(categoria, categoria.c.voce_id == voce.c.id)
                       .where(voce.c.tipo == "categoria_oggetto", voce.c.nome == CATEGORIA_MONETE)
                       .order_by(voce.c.id))
