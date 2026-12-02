@@ -3022,6 +3022,40 @@ Domande dopo D319–D323 (02/12).
 
 - Il giocatore legge le statistiche del dominio del proprio PG. Leggere i domini degli altri (regni, PG, PNG) verrà più avanti da abilità di lettura, dentro la percezione graduale (D243, D308): contratto.
 
+Disegno di reputazione e gilde con l'autore (02/12), con una mossa TRIZ (unire). L'autore: «Che cosa sono gli Stati se non delle grandi bande di ladri? Perché anche le bande dei briganti che cosa sono se non dei piccoli Stati?» (Agostino).
+
+## D329 — Una sola entità per regni, associazioni, casati e party
+
+- Un regno, una gilda (un'associazione), un casato e un party sono la **stessa entità** con un **tipo**. I pezzi valgono per tutte: seggi e chi sceglie, possedimenti, relazioni, inneschi, storia, titolare e destinatario di missioni, reputazione verso di lei. Ciò che un tipo non ha è un pezzo che manca (un'associazione non ha popoli né culti; un party non ha seggi), non un caso speciale (D112, D119).
+
+## D330 — Le associazioni e i loro ranghi
+
+- Le gilde si chiamano **associazioni**. Un PG o un PNG può stare in più associazioni; in ognuna ha un **rango**, che è un pezzo dell'associazione (Apprendista, Membro, Maestro…). I ranghi più alti possono essere seggi (il Capo della gilda). Una gilda di giocatori è esclusiva per i giocatori; una gilda mercantile di Valheim può non esserlo (D331).
+
+## D331 — I limiti li imposta il Master
+
+- Su un'associazione, o sul suo tipo, il Master imposta: **esclusiva per tipo** (si sta in una sola associazione di quel tipo, nelle altre sì), **requisiti d'ingresso** (cittadinanza, razza, livello minimo, un titolo, una classe; il Master può forzare l'ingresso), **numero di membri**, anche per rango (un solo Gran Maestro, dieci Maestri).
+
+## D332 — Il party è un'associazione
+
+- Il party (il gruppo D125, chi viaggia insieme) è un'associazione di un tipo esclusivo, con il capogruppo (D251) come rango. Tutto ciò che oggi accetta un gruppo (titolare e conoscenza delle missioni, chi elegge un seggio, alleati e «insieme» fuori dagli scontri) accetta un'associazione.
+
+## D333 — Reputazione di un PG verso un'entità
+
+- La reputazione è di un PG verso un'entità, per id: un regno o un'altra associazione, un PNG, un dio. Il «tipo» di oggi (Regionale, Gruppo, PNG, Cosmica) non si scrive: viene da chi è il bersaglio.
+
+## D334 — Scala e fasce per tipo di bersaglio
+
+- La portata e le fasce con il loro nome (Ostile, Neutrale, Amico, Venerato…) sono un pezzo del catalogo per tipo di bersaglio; l'etichetta emerge dal valore. Il Master cambia le fasce, non la riga.
+
+## D335 — Da dove cambia la reputazione
+
+- La reputazione cambia per **rettifica del Master** (con il motivo, e ne resta la storia), per **ricompensa di missione** (un finale o un obiettivo dà o toglie reputazione verso il committente o un'altra entità) e per **inneschi**. Non per effetto di un'abilità.
+
+## D336 — Il giocatore vede fascia e numero
+
+- Della propria reputazione il giocatore vede la fascia e il valore esatto.
+
 ---
 
 ## Scelte tecniche
