@@ -2,12 +2,17 @@
 contesto del riposo, per la durata indicata dal Master: le risorse si rigenerano con le regole di quel contesto (i
 valori di partenza le riportano al massimo in 8 ore), gli status scalano e scadono, le ricariche tornano pronte.
 Gli status che non scadono restano: li toglie il riposo solo se la loro definizione lo dice (tests/test_passo6c3.py)."""
+import pytest
 from app import ricariche as RIC
 from app.db import SessionLocal
 from app.models import Character
 from conftest import rettifica
 from test_ki import char_id, der, get
 from test_passo7b import dai, nuova
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def hurt(client, h, cid, amount=500):

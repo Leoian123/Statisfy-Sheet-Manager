@@ -1,10 +1,15 @@
 """«Usa abilità» dalla plancia, senza scontro: costi, ricarica, bersagli (a voce, PG, esemplare di creatura), permessi.
 Dal passo 7c si usano solo le abilità del catalogo che il PG conosce (D59), indicate con l'id dell'istanza."""
+import pytest
 from conftest import dai_abilita, login
 
 from app.mech_templates import TEMPLATES
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def give(client, master, char_id, name, mech=None, grado=3, **extra):

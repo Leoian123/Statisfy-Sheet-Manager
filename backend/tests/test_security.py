@@ -16,6 +16,10 @@ from conftest import login
 ROOT = Path(__file__).resolve().parents[2]
 
 
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
+
+
 def cid(client, h, name):
     return next(c["id"] for c in client.get("/api/characters", headers=h).json() if c["name"] == name)
 

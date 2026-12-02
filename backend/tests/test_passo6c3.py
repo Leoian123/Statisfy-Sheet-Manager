@@ -19,7 +19,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Contesto, Npc, PgAbilita, Status, StatusIstanza, User, Voce, VoceFlag
-from conftest import chiave, istanza, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, STATUS_PASSO9
+from conftest import chiave, istanza, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, STATUS_MALEDIZIONI, STATUS_PASSO9
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import current, give, start
 from test_status import applica, regola, sid
@@ -27,6 +27,10 @@ from test_status_istanze import addosso, chiudi, dai, fine_turno, passa, scheda
 
 PG, NPC, CR, IST = "/api/status/portatori/pg", "/api/status/portatori/npc", "/api/status/portatori/creatura", "/api/status/istanze"
 RIFIUTO = "Operazione riservata al Master."
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def revisione():
@@ -416,7 +420,8 @@ def controlla_0012(db):
         g = [g for g in d["regen"] if g["contesto_id"] == rip["id"]]
         assert len(g) == 1 and (g[0]["ogni"], g[0]["chiave"], g[0]["formula"]["fonte"]) == (3600, None, rev.FONTE)
         assert g[0]["formula"]["termini"] == [{"stat_id": None, "risorsa_id": d["id"], "ref": d["codice"], "molt": 1, "div": 8}]
-    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9}  # «All In»: passo 9
+    # «All In»: passo 9; il ramo delle maledizioni: revisione 0073 (D341)
+    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9 + STATUS_MALEDIZIONI}
     assert len(defs) == 38
     assert (defs["Debolezza post-mortem"]["stack_max"], defs["Slancio di rinascita"]["stack_max"]) == (None, 1)
     assert defs["Debolezza post-mortem"]["descrizione"] == "−10% a tutte le statistiche."

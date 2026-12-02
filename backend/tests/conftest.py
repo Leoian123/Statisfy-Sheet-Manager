@@ -316,6 +316,14 @@ def senza_id_risorse(scheda: dict) -> dict:
     # Le copie degli oggetti non si confrontano: un DB riportato prima della revisione 0049 e rimigrato le perde
     # (D59, D161), mentre il seed le consegna con la classe (D170, pacchetto B degli oggetti)
     scheda = {k: v for k, v in senza_gilda_e_reputazione(senza_id_regni(scheda)).items() if k != "oggetti"}
+    # D343: una maledizione di esempio, scendendo sotto la revisione 0073, torna scritta sulla scheda e risalendo
+    # rinasce come status e istanza con id e orario nuovi: resta la stessa (nome, descrizione, durata)
+    mal = {m["nome"] for m in scheda.get("maledizioni") or []}
+    nuovi = ("id", "status_id", "applicata_at")
+    togli = lambda xs, tutte: [{k: v for k, v in x.items() if k not in nuovi} if tutte or x.get("nome") in mal else x  # noqa: E731
+                               for x in xs]
+    if "maledizioni" in scheda:
+        scheda = {**scheda, "maledizioni": togli(scheda["maledizioni"], True), "status": togli(scheda.get("status") or [], False)}
     return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []],
             **({"derived": derivate} if "derived" in scheda else {})}
 
@@ -405,6 +413,8 @@ def chiave(client, attore, nome: str) -> str:
 # «All In», il titolo «Re dei Giochi». Lo scrivono la revisione 0018 (DB con un catalogo) e `titoli.assicura_seed`.
 # I test dei passi precedenti confrontano il loro catalogo senza queste voci.
 STATUS_PASSO9 = ("All In", "Sfortuna")  # D113 §4: «Sfortuna» arriva alla scadenza di «All In»
+# D341, D343 (revisione 0073): la radice del ramo delle maledizioni e la maledizione di esempio di Kelvin
+STATUS_MALEDIZIONI = ("Maledizione", "Braccio degli antichi")
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
@@ -531,6 +541,20 @@ def senza_classi_e_razze_di_esempio() -> None:
         db.commit()
 
 
+def senza_maledizioni_di_esempio() -> None:
+    """Toglie ai PG di esempio le maledizioni che il seed mette loro addosso (D341, revisione 0073: «Braccio degli
+    antichi» di Kelvin è uno status). Serve ai test che contano gli status addosso a un PG di esempio: la maledizione
+    è un dato di esempio, non ciò che provano. Il catalogo (il Maleficium, «Maledizione», le maledizioni) resta."""
+    from sqlalchemy import delete
+    from app import maledizioni
+    from app.db import SessionLocal
+    from app.models import StatusIstanza
+    with SessionLocal() as db:
+        db.execute(delete(StatusIstanza).where(StatusIstanza.pg_id.is_not(None),
+                                               StatusIstanza.status_id.in_(maledizioni.ramo(db))))
+        db.commit()
+
+
 def id_classe(nome: str) -> int:
     """L'id della classe del catalogo con quel nome: i test indicano una classe come fa il programma, per id."""
     from app import classi
@@ -596,9 +620,17 @@ def consegne_senza_oggetti():
 @pytest.fixture
 def senza_esempi(client):
     """Per i test che guardano le abilità del catalogo e dei personaggi: i PG di esempio senza i titoli (e quindi senza
-    le passive dei loro bonus, D82), le classi e le razze che il seed dà loro. Un modulo la rende automatica con
+    le passive dei loro bonus, D82), le classi, le razze e le maledizioni che il seed dà loro. Un modulo la rende automatica con
     `pytestmark = pytest.mark.usefixtures("senza_esempi")`."""
     senza_titoli_di_esempio()
+    senza_maledizioni_di_esempio()
+
+
+@pytest.fixture
+def senza_maledizioni(client):
+    """Per i test che contano gli status addosso ai PG di esempio: senza le maledizioni che il seed dà loro (D341). Un
+    modulo la rende automatica con `pytestmark = pytest.mark.usefixtures("senza_maledizioni")`."""
+    senza_maledizioni_di_esempio()
 
 
 # ---------------------------------------------------------------- prove storiche delle migrazioni
