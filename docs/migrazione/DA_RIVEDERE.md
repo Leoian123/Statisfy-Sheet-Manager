@@ -1745,3 +1745,33 @@ Da dove veniva il costo: le fonti vincolanti di un portatore (`concessioni.vinco
 3. **Un id assurdo (oltre gli interi di SQLite) nelle rotte di un PG** dà ancora un errore 500 dove lo dava prima; solo la mappa dei legami risponde 404. Estendere a tutte le rotte il 404 di `accesso.mio_pg` è una riga: lo faccio? *Risposta: sì, deciso: `accesso.per_id`, 404 su ogni rotta di un PG o di un PNG e sulle missioni (scelta 3947).*
 4. **Un PNG può avere titoli e classi?** Oggi `titoli.dai` e `classi.dai` accettano solo un PG, mentre devozione e talenti accettano anche un PNG (D137, D143). Il nucleo comune (`app/possesso.py`) non lo decide: servirebbe la colonna del PNG sulle righe di titoli e classi (una revisione), come per i talenti. L'ho lasciato com'è. *Risposta: D282, sì, come devozioni e talenti (revisione 0066, scelte 3948–3949).*
 5. **Non fatto: un aiuto unico per «ciò che il giocatore vede degli status»** (`visibili_a`). I filtri sono di due forme diverse: sulle righe (`visibile_al_giocatore`, in `status_istanze`) e sui dizionari del motore e dei registri (`nascosto`, in `engine.py`, `routers/combat.py`, `routers/forge.py`); il motore è senza dipendenze e non deve importare `status_istanze`. Un pezzo comune andrebbe pensato insieme alla forma dei dati, non solo spostato.
+
+## Ottimizzazione, giro 3
+
+Solo rifattorizzazioni, prestazioni e igiene dei test, nessun cambiamento al tavolo (scelte tecniche 4100–4111 in DECISIONI). Serie normale: 1486 prima, 1485 dopo (+1 in `test_memo.py`, −2 passati fra le storiche); storiche 135 → 137; tutta la serie 1621 → 1622.
+
+**Misure** (letture dei regni del Master; DB del seed più una catena di quattro vassallaggi con tre città ciascuno, un contratto per vassallaggio, una ricorrenza, una relazione, tre seggi occupati, l'orologio avanti di 8 anni; client di test, mediana di 7 chiamate; **le risposte sono identiche prima e dopo**, confrontate in JSON — la storia a meno di `creato_at`, che è l'ora vera della scrittura):
+
+| | istruzioni SQL prima | dopo | ms prima | dopo |
+|---|---|---|---|---|
+| `GET /api/regni` (12 regni) | 302 | 128 | 93 | 46 |
+| `GET /api/regni/{Valeria}` | 145 | 49 | 48 | 21 |
+| `GET /api/regni/{Valheim}` | 114 | 43 | 40 | 18 |
+| `GET /api/regni/avvisi` | 123 | 38 | 42 | 18 |
+| `GET /api/regni/dominio` (Valeria, catena di 3) | 59 | 26 | 21 | 13 |
+| `GET /api/regni/pubblici` | 81 | 43 | 29 | 18 |
+| `GET /api/regni/possedimenti` (26) | 151 | 26 | 55 | 16 |
+| `GET /api/regni/vassallaggi` | 136 | 36 | 48 | 19 |
+| `GET /api/regni/pezzi` | 6 | 7 | 6 | 6 |
+
+Da dove veniva il costo: la sessione dimentica le entità che nessuno tiene, quindi la stessa voce (un nome), lo stesso tipo di possedimento, lo stesso PG o PNG (tre istruzioni: con statistiche e risorse) si rileggevano a ogni riga; il dominio di un vassallo si ricalcolava per ogni contratto e per ogni livello sopra di lui; numeri e posizione si leggevano possedimento per possedimento. `pezzi` fa un'istruzione in più (i nomi di tutte le voci, letti una volta).
+
+**Serie dei test** (`-n 2`, questa macchina, mentre nient'altro girava): serie normale prima 350 s (1486 test), dopo la parte A 346 s (1487), dopo le storiche alla 0064 342 s (1485). Le prove delle letture dei regni sono rapide (la catena era il costo, non il test): il guadagno della serie viene dalle due prove di revisione passate fra le storiche (~6 s di CPU, ~3 s con due processi). I tempi della serie qui oscillano di qualche secondo da una corsa all altra.
+
+Non fatto, da decidere:
+1. **`GET /api/regni` legge ancora sette righe per regno** (capitale, altri nomi, popoli, mercato, cambi, relazioni, seggi: 84 delle 128 istruzioni con 12 regni). Leggerle una volta per tutti i regni è fattibile senza cambiare la risposta, ma allunga `regno_api` di un parametro per ogni tabella; con una dozzina di regni non vale ancora la pena. Lo faccio quando i regni diventano molti (le schermate del passo 2)?
+2. **Un PG o un PNG letto per il solo nome** porta con sé statistiche e risorse (caricamento eager del modello: tre istruzioni). Regni (titolari, occupanti) e missioni (`_entita`) ne leggono solo il nome. Un caricamento leggero cambierebbe le opzioni del modello, che valgono per tutto il programma: non toccato.
+3. **Il tipo di un'entità e il suo modello** («pg» → `Character`, «npc» → `Npc`, «creatura», «gruppo», «voce», «regno», «seggio») sono scritti in sette dizionari (`gesto.ENTITA`, `oggetti.TIPI_PORTATORE`, `pg_abilita.TIPI`, `status_istanze.TIPI`, tre in `missioni.py`, `regni.TITOLARI/AMMINISTRATORI/OCCUPANTI`). Un pezzo solo (un registro, e ognuno dice quali tipi ammette) è la mossa giusta, ma tocca sette moduli fuori dai regni: lo faccio in un giro a parte?
+4. **Le rotte delle missioni traducono i rifiuti per tipo** (`MissioneNonTrovata` → 404, `MissioneInConflitto` → 409), le altre (catalogo, regni) per parole (`rotte.errore`: «… non trovato.» → 404, i `conflitti` → 409). Unirle cambierebbe alcuni codici delle missioni (non tutti i loro «non trovata» finiscono allo stesso modo): resta così.
+5. **La memoria per sessione tiene ora anche entità e domini** (scelta 4104, 4105): vale la stessa avvertenza del giro 2 (punto 2): dentro una richiesta, una scrittura fatta nello stesso istante da un'altra richiesta non si vede fino alla risposta successiva. Prima un PG riletto a metà richiesta poteva già essere quello nuovo.
+6. **`_ora()`** (l'ora vera della scrittura, ISO) è copiata in dieci moduli: è una riga, lasciata.
