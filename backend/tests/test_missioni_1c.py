@@ -22,7 +22,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.models import Campaign, Character, MissionePartecipazione, Npc, Statistica, Voce
 from app.tempo import ORA_DI_PARTENZA as T0
-from conftest import login
+from conftest import id_gruppo, login
 from migrations.runner import _config, prepara, verifica
 from test_missioni import ERIC, KELVIN, M, _ok, apri, chiudi, crea, dettaglio, finale, obiettivo, part, passa, spunta
 
@@ -323,7 +323,7 @@ def test_d274_condivide_anche_il_committente_con_il_progresso(client, master, p1
     # chi non ha accesso non condivide; un destinatario, uno solo
     _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": CORAX, "a_pg_id": ERIC}, headers=p3), 404)
     _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_pg_id": CORAX,
-                                                                "a_gruppo_id": 1}, headers=p1), 422)
+                                                                "a_gruppo_id": id_gruppo()}, headers=p1), 422)
 
 
 def test_d274_condividere_con_un_gruppo(client, master, p1, p2):
@@ -383,7 +383,7 @@ def test_revisioni_0062_e_0063_avanti_e_indietro(client, master, p1, caplog):
     d = apri(client, master, m["id"])
     pk = d["partecipazione_id"]
     _ok(client.put(f"{M}/partecipazioni/{pk}/concessioni", json=_bonus_vit(1), headers=master))
-    _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_gruppo_id": 1,
+    _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_gruppo_id": id_gruppo(),
                                                                 "con_progresso": True}, headers=p1), 201)
     m2 = crea(client, master, titolo="Con durata")
     finale(client, master, missione_id=m2["id"], titolo="Fine",

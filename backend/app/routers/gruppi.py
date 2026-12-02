@@ -101,7 +101,7 @@ def crea(data: GruppoIn, db: Session = Depends(get_db)):
     except gruppi.GruppoNonValido as e:
         raise HTTPException(422, str(e)) from None
     db.commit()
-    return _elenco(db, id=g.id, spostati=spostati)
+    return _elenco(db, id=g.voce_id, spostati=spostati)
 
 
 @router.patch("/{gid}", dependencies=[Depends(require_master)])
@@ -119,7 +119,7 @@ def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
     except gruppi.GruppoNonValido as e:
         raise HTTPException(422, str(e)) from None
     db.commit()
-    return _elenco(db, id=g.id, spostati=spostati)
+    return _elenco(db, id=g.voce_id, spostati=spostati)
 
 
 @router.delete("/{gid}", dependencies=[Depends(require_master)])

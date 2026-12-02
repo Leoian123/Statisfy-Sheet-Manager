@@ -491,6 +491,16 @@ def id_regno(chiave: str) -> int:
         return db.scalar(select(Regno.voce_id).where(Regno.chiave == chiave))
 
 
+def id_gruppo(nome: str = "Gruppo di Alba Chiara") -> int:
+    """L'id del gruppo (un'organizzazione di tipo Party, D332, revisione 0070: l'id è quello della sua voce)."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Regno, Voce
+    with SessionLocal() as db:
+        return db.scalar(select(Regno.voce_id).join(Voce, Voce.id == Regno.voce_id).where(Voce.nome == nome))
+
+
 def id_razza(nome: str) -> int:
     from app import razze
     from app.db import SessionLocal

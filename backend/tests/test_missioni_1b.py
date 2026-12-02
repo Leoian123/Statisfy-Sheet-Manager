@@ -25,7 +25,7 @@ from app import config
 from app.db import SessionLocal, engine
 from app.models import Character, Statistica, Voce
 from app.tempo import ORA_DI_PARTENZA as T0
-from conftest import login
+from conftest import id_gruppo, login
 from migrations.runner import _config, prepara, verifica
 from test_missioni import (ERIC, KELVIN, M, _ok, apri, avvisi, chiudi, crea, dettaglio, finale, obiettivo, part,
                            passa, spunta)
@@ -35,7 +35,8 @@ def _ora(client, master) -> int:
     return _ok(client.get("/api/tempo/orologio", headers=master))["ora_gioco"]
 
 
-def _gruppo(client, master, gid=1) -> dict:
+def _gruppo(client, master, gid=None) -> dict:
+    gid = id_gruppo() if gid is None else gid
     return next(g for g in client.get("/api/gruppi", headers=master).json()["gruppi"] if g["id"] == gid)
 
 
@@ -60,7 +61,7 @@ def test_d256_il_fallimento_non_consuma_la_missione(client, master):
     preso = next(f["id"] for f in part(dettaglio(client, master, t["id"]), pe)["finali"] if f["titolo"] == "Preso")
     chiudi(client, master, pe, preso)
     assert dettaglio(client, master, t["id"])["chiusure"] == 1
-    apri(client, master, t["id"], tipo="gruppo", tid=1, atteso=409)
+    apri(client, master, t["id"], tipo="gruppo", tid=id_gruppo(), atteso=409)
 
 
 def test_d257_pronto_e_chiude_il_master(client, master):
@@ -191,7 +192,7 @@ def test_d261_l_orologio_della_campagna_e_chi_lo_muove(client, master, p1):
 # ---------------------------------------------------------------- D262
 
 def test_d262_le_ricompense_si_consegnano(client, master):
-    _ok(client.patch("/api/gruppi/1", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
     with SessionLocal() as db:
         from app import titoli
         eric = db.get(Character, ERIC)
@@ -202,7 +203,7 @@ def test_d262_le_ricompense_si_consegnano(client, master):
     prima = {i: _quante(client, master, i, oid) for i in pg_gruppo}
     m = crea(client, master, titolo="Il tesoro del drago")
     finale(client, master, missione_id=m["id"], titolo="Trovato")
-    d = apri(client, master, m["id"], tipo="gruppo", tid=1)
+    d = apri(client, master, m["id"], tipo="gruppo", tid=id_gruppo())
     pid = d["partecipazione_id"]
     fid = part(d, pid)["finali"][0]["id"]
     r = chiudi(client, master, pid, fid, ricompense=[
@@ -221,16 +222,16 @@ def test_d262_le_ricompense_si_consegnano(client, master):
         [(oid, i) for i in pg_gruppo] + [(tid, ERIC)])
     assert all(c["consegnata"] for c in consegne)
     # «una sola» senza un capogruppo PG: il Master lo sceglie prima
-    _ok(client.patch("/api/gruppi/1", json={"capogruppo": None}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": None}, headers=master))
     m2 = crea(client, master, titolo="Senza capo")
     finale(client, master, missione_id=m2["id"], titolo="F")
-    d = apri(client, master, m2["id"], tipo="gruppo", tid=1)
+    d = apri(client, master, m2["id"], tipo="gruppo", tid=id_gruppo())
     pid = d["partecipazione_id"]
     r = chiudi(client, master, pid, part(d, pid)["finali"][0]["id"], atteso=409,
                ricompense=[{"voce_id": oid, "per_ciascuno": False}])
     assert "capogruppo" in r["detail"]
     # ciò che non si può dare resta registrato con il motivo: il titolo che il capogruppo ha già
-    _ok(client.patch("/api/gruppi/1", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
     r = chiudi(client, master, pid, part(d, pid)["finali"][0]["id"], ricompense=[{"voce_id": tid, "per_ciascuno": False}])
     [c] = part(r, pid)["resoconto"]["consegne"]
     assert c["consegnata"] is False and c["note"]
@@ -308,12 +309,12 @@ def test_d264_d253_la_missione_concede_finche_e_aperta(client, master):
     membri = _gruppo(client, master)["membri"]
     terzo = next(x["id"] for x in membri if x["tipo"] == "pg" and x["id"] not in (KELVIN, ERIC))
     prima_terzo = scheda(terzo)["totals"]["VIT"]
-    d = apri(client, master, m["id"], tipo="gruppo", tid=1)
+    d = apri(client, master, m["id"], tipo="gruppo", tid=id_gruppo())
     assert scheda(terzo)["totals"]["VIT"] == prima_terzo + 7
     senza = [{"tipo": x["tipo"], "id": x["id"]} for x in membri if x["id"] != terzo or x["tipo"] != "pg"]
-    _ok(client.patch("/api/gruppi/1", json={"membri": senza}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"membri": senza}, headers=master))
     assert scheda(terzo)["totals"]["VIT"] == prima_terzo
-    _ok(client.patch("/api/gruppi/1", json={"membri": senza + [{"tipo": "pg", "id": terzo}]}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"membri": senza + [{"tipo": "pg", "id": terzo}]}, headers=master))
     assert scheda(terzo)["totals"]["VIT"] == prima_terzo + 7
     # annullata la partecipazione, nessuno la ha più; eliminata la missione, le concessioni se ne vanno con lei
     _ok(client.delete(f"{M}/partecipazioni/{d['partecipazione_id']}", headers=master))
@@ -343,7 +344,7 @@ def test_d266_una_missione_si_fa_conoscere_a_un_gruppo(client, master, p1, p2):
     m = crea(client, master, titolo="Voci di guerra")
     o = obiettivo(client, master, missione_id=m["id"], testo="Ascolta")["obiettivo_id"]
     dettaglio(client, p1, m["id"], atteso=404)
-    _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": 1, "missione_id": m["id"], "conosce": True}, headers=master))
+    _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": id_gruppo(), "missione_id": m["id"], "conosce": True}, headers=master))
     assert [x["id"] for x in dettaglio(client, p1, m["id"])["obiettivi"]] == [o]
     dettaglio(client, p2, m["id"])
     dettaglio(client, p6, m["id"], atteso=200 if dante_nel_gruppo else 404)
@@ -352,8 +353,8 @@ def test_d266_una_missione_si_fa_conoscere_a_un_gruppo(client, master, p1, p2):
     dettaglio(client, p2, m["id"], atteso=404)
     dettaglio(client, p1, m["id"])
     righe = dettaglio(client, master, m["id"])["conoscenza"]
-    assert {(r["gruppo"] or {}).get("id") for r in righe} == {1, None}
-    _ok(client.put(f"{M}/conoscenza", json={"pg_id": KELVIN, "gruppo_id": 1, "missione_id": m["id"], "conosce": True},
+    assert {(r["gruppo"] or {}).get("id") for r in righe} == {id_gruppo(), None}
+    _ok(client.put(f"{M}/conoscenza", json={"pg_id": KELVIN, "gruppo_id": id_gruppo(), "missione_id": m["id"], "conosce": True},
                    headers=master), 422)  # uno solo fra PG e gruppo
     _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": 999, "missione_id": m["id"], "conosce": True},
                    headers=master), 422)
@@ -430,7 +431,7 @@ def test_revisione_0061_avanti_e_indietro(client, master, caplog):
     finale(client, master, missione_id=m["id"], titolo="Fine", scadenza_s=100)
     _ok(client.put(f"{M}/{m['id']}/concessioni", json={"bonus": [{"modificatori": [
         {"bersaglio_tipo": "statistica", "statistica_id": vit, "tipo": "somma", "valore": 1}]}]}, headers=master))
-    _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": 1, "missione_id": m["id"], "conosce": True}, headers=master))
+    _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": id_gruppo(), "missione_id": m["id"], "conosce": True}, headers=master))
     d = apri(client, master, m["id"], tid=ERIC)
     chiudi(client, master, d["partecipazione_id"], part(d, d["partecipazione_id"])["finali"][0]["id"])
     apri(client, master, m["id"])

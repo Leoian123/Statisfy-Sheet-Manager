@@ -306,7 +306,8 @@ def _t(nome: str, *colonne: str) -> sa.Table:
                                            for c in colonne])
 
 
-regno_t = _t("regno", "voce_id", "chiave", "opportunita", "forma_governo_id", "culto_id", "moneta_id", "baratto")
+regno_t = _t("regno", "voce_id", "chiave", "opportunita", "forma_governo_id", "culto_id", "moneta_id", "baratto",
+             "tipo_id")
 culto_t = _t("regno_culto", "id", "regno_id", "dio_id", "quota")
 popolo_t = _t("regno_popolo", "id", "regno_id", "razza_id", "quota")
 mercato_t = _t("regno_mercato", "id", "regno_id", "verso", "oggetto_id", "categoria_id", "nota")
@@ -638,10 +639,12 @@ def _categoria(conn, nome: str) -> int | None:
                        .where(voce.c.nome_norm == norm(nome)))
 
 
-def semina_mondo(conn) -> dict[str, int]:
+def semina_mondo(conn, tipo_regno: int | None = None) -> dict[str, int]:
     """**Il mondo di partenza** (D289), se non c'è ancora un regno. La usano questa revisione (sui DB con dei dati) e
     l'app su un DB nuovo (`app/regni.assicura_seed`). Un pezzo che c'è già con quel nome (una razza, una moneta, un
-    titolo) si riusa; un dio che non c'è lascia il culto vuoto. Ritorna {cosa: quante}."""
+    titolo) si riusa; un dio che non c'è lascia il culto vuoto. `tipo_regno` (D329, revisione 0070): il tipo di
+    organizzazione dei regni, sul DB che ha già la colonna `regno.tipo_id` (l'app); qui, sul DB di prima, non serve.
+    Ritorna {cosa: quante}."""
     fatte = {"regni": 0, "possedimenti": 0, "seggi": 0}
     if conn.scalar(sa.select(sa.func.count()).select_from(regno_t)):
         return fatte
@@ -686,7 +689,7 @@ def semina_mondo(conn) -> dict[str, int]:
                  if (d := conn.scalar(sa.select(dio.c.voce_id).where(dio.c.chiave == k))) is not None]
         valori = {"voce_id": rid, "chiave": r["chiave"], "opportunita": r["opportunita"],
                   "forma_governo_id": forme[r["forma"]], "moneta_id": moneta,
-                  "culto_id": culti[0][0] if culti else None, "baratto": bool(r.get("baratto"))}
+                  "culto_id": culti[0][0] if culti else None, "baratto": bool(r.get("baratto")), "tipo_id": tipo_regno}
         conn.execute(regno_t.insert().values(**{k: v for k, v in valori.items() if k in colonne_regno}))
         if con_culti:
             for d, q in culti:

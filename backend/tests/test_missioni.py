@@ -27,7 +27,7 @@ from app import config, missioni
 from app.tempo import ORA_DI_PARTENZA as T0
 from app.db import SessionLocal, engine
 from app.models import Missione, Npc
-from conftest import login
+from conftest import id_gruppo, login
 from migrations.runner import _config, prepara, verifica
 
 M = "/api/missioni"
@@ -108,7 +108,7 @@ def test_d244_definizione_e_partecipazione_copia_del_modello(client, master):
                ricompense=[{"testo": "120 Corone", "rarita": "comune"}])["finale_id"]
     # due titolari: ognuno ha la sua copia, con il suo id
     p1 = apri(client, master, m["id"])["partecipazione_id"]
-    d = apri(client, master, m["id"], tipo="gruppo", tid=1)
+    d = apri(client, master, m["id"], tipo="gruppo", tid=id_gruppo())
     p2 = d["partecipazione_id"]
     a, b = part(d, p1), part(d, p2)
     assert a["obiettivi"][0]["id"] != o and a["obiettivi"][0]["id"] != b["obiettivi"][0]["id"]
@@ -144,7 +144,7 @@ def test_d244_i_due_limiti(client, master):
     assert "già stata chiusa 1 volte" in chiudi(client, master, pe, preso(pe), atteso=409)["detail"]
     chiudi(client, master, pe, sfuggito(pe))  # il fallimento non conta
     assert dettaglio(client, master, t["id"])["chiusure"] == 1
-    apri(client, master, t["id"], tipo="gruppo", tid=1, atteso=409)  # chiusa: nessuno la prende più
+    apri(client, master, t["id"], tipo="gruppo", tid=id_gruppo(), atteso=409)  # chiusa: nessuno la prende più
 
 
 # ---------------------------------------------------------------- D245
@@ -225,7 +225,7 @@ def test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna(client, maste
     m = crea(client, master, titolo="Corsa")
     finale(client, master, missione_id=m["id"], titolo="Presto", scadenza_s=100)
     finale(client, master, missione_id=m["id"], titolo="Tardi", scadenza_s=1000)
-    pid = apri(client, master, m["id"], tipo="gruppo", tid=1)["partecipazione_id"]
+    pid = apri(client, master, m["id"], tipo="gruppo", tid=id_gruppo())["partecipazione_id"]
     pk = apri(client, master, m["id"], tid=ERIC)["partecipazione_id"]
     # passano 60 secondi per tre membri del gruppo: l'orologio avanza di 60, una volta
     passa(client, master, 60, (KELVIN, 3, 4))
@@ -325,21 +325,21 @@ def test_d250_chi_conosce(client, master, p1, p2):
 # ---------------------------------------------------------------- D251
 
 def test_d251_capogruppo_e_chi_incassa(client, master):
-    g = _ok(client.patch("/api/gruppi/1", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
-    assert next(x for x in g["gruppi"] if x["id"] == 1)["capogruppo"]["nome"] == "Eric"
-    r = client.patch("/api/gruppi/1", json={"capogruppo": {"tipo": "npc", "id": 1}}, headers=master)
+    g = _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
+    assert next(x for x in g["gruppi"] if x["id"] == id_gruppo())["capogruppo"]["nome"] == "Eric"
+    r = client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "npc", "id": 1}}, headers=master)
     assert r.status_code == 422  # non è un membro
     m = crea(client, master, titolo="Del party")
     finale(client, master, missione_id=m["id"], titolo="Fine", ricompense=[
         {"testo": "Oro", "per_ciascuno": True}, {"testo": "La spada", "per_ciascuno": False}])
     apri(client, master, m["id"], tid=KELVIN, incassano="apertura", atteso=422)  # solo per un gruppo
-    pid = apri(client, master, m["id"], tipo="gruppo", tid=1)["partecipazione_id"]
+    pid = apri(client, master, m["id"], tipo="gruppo", tid=id_gruppo())["partecipazione_id"]
     d = dettaglio(client, master, m["id"])
     assert len(part(d, pid)["membri_apertura"]) == 6
     # il party cambia: Kelvin esce
     membri = [x for x in next(x for x in client.get("/api/gruppi", headers=master).json()["gruppi"]
-                              if x["id"] == 1)["membri"] if x["id"] != KELVIN]
-    _ok(client.patch("/api/gruppi/1", json={"membri": [{"tipo": x["tipo"], "id": x["id"]} for x in membri]},
+                              if x["id"] == id_gruppo())["membri"] if x["id"] != KELVIN]
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"membri": [{"tipo": x["tipo"], "id": x["id"]} for x in membri]},
                      headers=master))
     fid = part(d, pid)["finali"][0]["id"]
     assert "Il party è cambiato" in chiudi(client, master, pid, fid, atteso=409)["detail"]
@@ -349,9 +349,9 @@ def test_d251_capogruppo_e_chi_incassa(client, master):
     assert p["incassano"] == "apertura" and len(p["membri_chiusura"]) == 5
     assert len(p["resoconto"]["incassano"]) == 6 and p["resoconto"]["capogruppo"]["nome"] == "Eric"
     # chi esce dal gruppo smette di essere capogruppo
-    _ok(client.patch("/api/gruppi/1", json={"membri": [{"tipo": x["tipo"], "id": x["id"]} for x in membri
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"membri": [{"tipo": x["tipo"], "id": x["id"]} for x in membri
                                                        if x["id"] != ERIC]}, headers=master))
-    assert next(x for x in client.get("/api/gruppi", headers=master).json()["gruppi"] if x["id"] == 1)["capogruppo"] is None
+    assert next(x for x in client.get("/api/gruppi", headers=master).json()["gruppi"] if x["id"] == id_gruppo())["capogruppo"] is None
 
 
 # ---------------------------------------------------------------- D252
@@ -393,7 +393,7 @@ def test_d252_ricompense_vere_e_resoconto(client, master):
 def test_d253_chi_detiene_una_missione_aperta(client, master):
     m = crea(client, master, titolo="Benedetta")
     apri(client, master, m["id"], tid=ERIC)
-    apri(client, master, m["id"], tipo="gruppo", tid=1)
+    apri(client, master, m["id"], tipo="gruppo", tid=id_gruppo())
     with SessionLocal() as db:
         chi = missioni.titolari_aperti(db, db.get(Missione, m["id"]))
         assert len(chi) == 6 and chi[0].name == "Eric"  # Eric una volta sola, poi gli altri del gruppo
@@ -449,7 +449,7 @@ def test_revisione_0060_avanti_e_indietro(client, master, caplog):
     testo = open(rev.__file__, encoding="utf-8").read()
     assert "from app" not in testo and "import app" not in testo
     assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    _ok(client.patch("/api/gruppi/1", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
         with engine.connect() as conn:

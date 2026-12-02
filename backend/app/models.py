@@ -11,7 +11,9 @@ from .db import Base
 _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "status", "talento", "classe", "razza",
               "titolo", "creatura", "dominio", "categoria_skill", "categoria_oggetto", "oggetto",
               # D289–D308 (revisione 0067): il regno e i pezzi del catalogo che lo compongono; il piano della mappa
-              "regno", "forma_governo", "tipo_possedimento", "tipo_relazione", "legge_successione", "misura", "piano")
+              "regno", "forma_governo", "tipo_possedimento", "tipo_relazione", "legge_successione", "misura", "piano",
+              # D329–D332 (revisione 0070): il tipo di un'organizzazione (regno, party, associazione, casato…)
+              "tipo_organizzazione")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -907,38 +909,6 @@ class StatusIstanzaAggiunta(Base):
     status_istanza_id: Mapped[int] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"), index=True)
     status_id: Mapped[int] = mapped_column(ForeignKey("status.voce_id"), index=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
-
-
-# ---------- Il gruppo (D125, revisione 0043) ----------
-
-class Gruppo(Base):
-    """**Chi viaggia insieme** (D125): un nome e i suoi membri (`gruppo_membro`). Lo compone il Master. Non ha altre
-    proprietà. Fuori dagli scontri «alleati» sono i membri del proprio gruppo, e due portatori dello stesso gruppo
-    sono «insieme» (D126). Solo app/gruppi.py lo legge e lo scrive."""
-    __tablename__ = "gruppo"
-    __table_args__ = ({"sqlite_autoincrement": True},)
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    nome: Mapped[str] = mapped_column(String(80), nullable=False)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-
-
-class GruppoMembro(Base):
-    """Un portatore in un gruppo (D125): un PG, un PNG o l'esemplare di una creatura. **Un portatore sta in un solo
-    gruppo alla volta** (le tre colonne sono uniche). Tolto il gruppo o il portatore, la riga se ne va con loro.
-    `capogruppo` (D251, revisione 0060): vero sul membro che riceve le ricompense «una sola», vuoto sugli altri. Il
-    vincolo unico su (gruppo, capogruppo) fa sì che il database stesso ne ammetta uno solo per gruppo (i vuoti non si
-    contano); chi esce dal gruppo smette di esserlo perché la sua riga se ne va."""
-    __tablename__ = "gruppo_membro"
-    __table_args__ = (CheckConstraint(_UN_PORTATORE, name="portatore"),
-                      CheckConstraint("capogruppo IS NULL OR capogruppo = 1", name="capogruppo"),
-                      UniqueConstraint("gruppo_id", "capogruppo"), {"sqlite_autoincrement": True})
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    gruppo_id: Mapped[int] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), index=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
-    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
-    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True, default=None, unique=True)
-    entrato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    capogruppo: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)  # D251
 
 
 # ---------- Gli oggetti (D159–D170, pacchetto A, revisione 0049) ----------
@@ -1974,8 +1944,8 @@ class MissioneAllegato(Base):
 
 class MissionePartecipazione(Base):
     """**Una partecipazione** (D244): un titolare che ha preso la missione, con i suoi obiettivi, i suoi finali, il suo
-    tempo. Il titolare è esattamente uno fra un PG, un gruppo (D125) e un regno (D310, revisione 0068); le gilde
-    avranno la loro colonna nello stesso vincolo. `stato`: aperta o chiusa; chiusa = con il finale raggiunto (`missione_finale.raggiunto_at`).
+    tempo. Il titolare è esattamente uno fra un PG e un'organizzazione (`regno_id`: un regno, un party, un'associazione,
+    un casato, D329–D332, revisione 0070; prima il gruppo aveva la sua colonna). `stato`: aperta o chiusa; chiusa = con il finale raggiunto (`missione_finale.raggiunto_at`).
     `incassano` (D251, solo per un gruppo): se il party è cambiato, i membri all'apertura o quelli alla chiusura.
     Il tempo (D261): `aperta_ora` e `chiusa_ora` = l'ora dell'orologio della campagna all'apertura e alla chiusura;
     il tempo impiegato è la differenza (D252).
@@ -1988,8 +1958,8 @@ class MissionePartecipazione(Base):
     Master: vuota = da decidere (è un avviso), `aperta`, `scartata`."""
     __tablename__ = "missione_partecipazione"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) + (regno_id IS NOT NULL) = 1 OR "
-                        "(stato = 'chiusa' AND pg_id IS NULL AND gruppo_id IS NULL AND regno_id IS NULL)",
+        CheckConstraint("(pg_id IS NOT NULL) + (regno_id IS NOT NULL) = 1 OR "
+                        "(stato = 'chiusa' AND pg_id IS NULL AND regno_id IS NULL)",
                         name="titolare"),
         CheckConstraint("missione_id IS NOT NULL OR stato = 'chiusa'", name="missione"),
         CheckConstraint(_in("stato", _STATI_PARTECIPAZIONE), name="stato"),
@@ -2002,8 +1972,6 @@ class MissionePartecipazione(Base):
                                                     default=None, index=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
                                               default=None, index=True)
-    gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="SET NULL"), nullable=True,
-                                                  default=None, index=True)
     regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
                                                  default=None, index=True)
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta", index=True)
@@ -2152,27 +2120,28 @@ class MissioneRicompensa(Base):
 
 
 class MissioneConoscenza(Base):
-    """**Chi conosce** (D250), quando non è quello di partenza: un PG, oppure i membri di un gruppo (D266, revisione
-    0061), conoscono (`conosce` vero) o non conoscono (falso) una missione, un obiettivo o un finale (esattamente uno).
-    Chi conosce è esattamente uno fra un PG e un gruppo; gilde e regni avranno la loro colonna nello stesso vincolo.
+    """**Chi conosce** (D250), quando non è quello di partenza: un PG, oppure i membri di un'organizzazione (D266,
+    revisione 0061; D332, revisione 0070: un party, un'associazione, un regno), conoscono (`conosce` vero) o non
+    conoscono (falso) una missione, un obiettivo o un finale (esattamente uno).
+    Chi conosce è esattamente uno fra un PG e un'organizzazione (`regno_id`).
     Senza riga vale la regola di partenza (app/missioni.py, `conosce`): i titolari, e per una missione pubblica tutti
     i PG; un obiettivo o un finale segreto nessuno finché non è rivelato. La riga del PG vince su quella del gruppo."""
     __tablename__ = "missione_conoscenza"
     __table_args__ = (
         CheckConstraint("(missione_id IS NOT NULL) + (obiettivo_id IS NOT NULL) + (finale_id IS NOT NULL) = 1",
                         name="elemento"),
-        CheckConstraint("(pg_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1", name="soggetto"),
+        CheckConstraint("(pg_id IS NOT NULL) + (regno_id IS NOT NULL) = 1", name="soggetto"),
         UniqueConstraint("pg_id", "missione_id"), UniqueConstraint("pg_id", "obiettivo_id"),
         UniqueConstraint("pg_id", "finale_id"),
-        UniqueConstraint("gruppo_id", "missione_id"), UniqueConstraint("gruppo_id", "obiettivo_id"),
-        UniqueConstraint("gruppo_id", "finale_id"),
+        UniqueConstraint("regno_id", "missione_id"), UniqueConstraint("regno_id", "obiettivo_id"),
+        UniqueConstraint("regno_id", "finale_id"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
                                               default=None, index=True)
-    gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
-                                                  default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
     missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
     obiettivo_id: Mapped[int | None] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="CASCADE"),
@@ -2185,9 +2154,9 @@ class MissioneConoscenza(Base):
 class MissioneOfferta(Base):
     """**Un'offerta di condivisione** (D267, D274, revisioni 0061 e 0063): il giocatore di `da_pg_id`, che ha accesso
     alla partecipazione aperta `partecipazione_id` (titolare, membro del gruppo titolare, o committente di un suo
-    finale), la offre al PG di un altro giocatore (`a_pg_id`) o a un gruppo (`a_gruppo_id`, D274: la partecipazione
-    nata è del gruppo) o a un regno (`a_regno_id`, D274, D310, revisione 0068: chi siede in un suo seggio estende il
-    mandato al regno): esattamente uno. Domani un PNG immortale avrà la sua colonna nello stesso vincolo (contratto,
+    finale), la offre al PG di un altro giocatore (`a_pg_id`) o a un'organizzazione (`a_regno_id`: un gruppo, D274, la
+    partecipazione nata è sua; un regno, D310, revisione 0068: chi siede in un suo seggio estende il mandato al regno;
+    D332, revisione 0070: una colonna sola per ogni tipo): esattamente uno. Domani un PNG immortale avrà la sua colonna nello stesso vincolo (contratto,
     D271). `con_progresso` (D274): la partecipazione nata parte dagli obiettivi di quella
     condivisa com'erano all'accettazione (poi ognuna va per conto suo); falso = da capo. Il destinatario la accetta
     (nasce la partecipazione, `nata_id`) o la rifiuta; chi la offre la ritira. È una proposta fra giocatori: non passa
@@ -2196,8 +2165,7 @@ class MissioneOfferta(Base):
     __table_args__ = (
         CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
         CheckConstraint("a_pg_id IS NULL OR da_pg_id <> a_pg_id", name="altro_pg"),
-        CheckConstraint("(a_pg_id IS NOT NULL) + (a_gruppo_id IS NOT NULL) + (a_regno_id IS NOT NULL) = 1",
-                        name="destinatario"),
+        CheckConstraint("(a_pg_id IS NOT NULL) + (a_regno_id IS NOT NULL) = 1", name="destinatario"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2206,8 +2174,6 @@ class MissioneOfferta(Base):
     da_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
     a_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
                                                 default=None, index=True)
-    a_gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
     a_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
                                                    default=None, index=True)
     con_progresso: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -2257,9 +2223,19 @@ class Regno(Base):
     moneta non definita, che vale la corona di Valeria). Popoli, culti (`regno_culto`, D314: il maggioritario emerge
     dalla quota più alta), mercato, cambi, relazioni, seggi e possedimenti stanno nelle loro tabelle. `opportunita` (D291) = il testo che il giocatore legge alla creazione.
     `chiave` = la chiave stabile con cui i file del generatore dei PNG (`backend/png/preset/luoghi/regni.yaml`)
-    indicano il regno per ciò che è solo loro (nomi, fasce…), come `dio.chiave` per le bozze della Forgia."""
+    indicano il regno per ciò che è solo loro (nomi, fasce…), come `dio.chiave` per le bozze della Forgia.
+
+    **D329–D332 (revisione 0070): la tabella è l'organizzazione.** Regni, party, associazioni e casati sono la stessa
+    entità con un **tipo** (`tipo_id`, una voce `tipo_organizzazione` con i suoi flag: app/organizzazioni.py); il nome
+    della tabella resta quello di sempre perché ogni pezzo la indica già (`regno_id` in possedimenti, seggi, relazioni,
+    inneschi, storia, missioni). Ciò che un tipo non ha è un pezzo che manca (un party senza moneta né seggi). I membri
+    e i ranghi stanno in `appartenenza` e `rango`; `max_membri` ed `esclusiva` sono i limiti dell'organizzazione stessa
+    (D331), oltre a quelli del suo tipo."""
     __tablename__ = "regno"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    tipo_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), nullable=False, index=True)
+    max_membri: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    esclusiva: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, unique=True)
     opportunita: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     forma_governo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
@@ -2497,11 +2473,13 @@ class Seggio(Base):
 
 
 class SeggioElettore(Base):
-    """**Chi sceglie chi siede** in un seggio (D300): un altro seggio (chi vi siede) oppure i membri di un gruppo (la
-    torre di Valheim che elegge il suo arcialchimista); domani una gilda, con la sua colonna nello stesso vincolo."""
+    """**Chi sceglie chi siede** in un seggio (D300): un altro seggio (chi vi siede) oppure i membri di
+    un'organizzazione (`elettore_regno_id`: la torre di Valheim che elegge il suo arcialchimista, un party, una gilda;
+    D332, revisione 0070)."""
     __tablename__ = "seggio_elettore"
-    __table_args__ = (UniqueConstraint("seggio_id", "elettore_seggio_id"), UniqueConstraint("seggio_id", "gruppo_id"),
-                      CheckConstraint("(elettore_seggio_id IS NOT NULL) + (gruppo_id IS NOT NULL) = 1",
+    __table_args__ = (UniqueConstraint("seggio_id", "elettore_seggio_id"),
+                      UniqueConstraint("seggio_id", "elettore_regno_id"),
+                      CheckConstraint("(elettore_seggio_id IS NOT NULL) + (elettore_regno_id IS NOT NULL) = 1",
                                       name="elettore"),
                       CheckConstraint("elettore_seggio_id IS NULL OR elettore_seggio_id <> seggio_id",
                                       name="non_se_stesso"),
@@ -2510,8 +2488,84 @@ class SeggioElettore(Base):
     seggio_id: Mapped[int] = mapped_column(ForeignKey("seggio.id", ondelete="CASCADE"), index=True)
     elettore_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="CASCADE"), nullable=True,
                                                            default=None, index=True)
-    gruppo_id: Mapped[int | None] = mapped_column(ForeignKey("gruppo.id", ondelete="CASCADE"), nullable=True,
+    elettore_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"),
+                                                          nullable=True, default=None, index=True)
+
+
+# ---------- L'organizzazione: membri, ranghi, requisiti (D329–D332, revisione 0070) ----------
+
+_GENERI_REQUISITO = ("cittadinanza", "razza", "livello", "titolo", "classe")  # D331: ciò che il programma controlla
+
+
+class Rango(Base):
+    """**Un rango di un'organizzazione** (D330): un pezzo suo (Apprendista, Membro, Maestro, Capogruppo…), con
+    `ordine` (più alto = più in su), il numero massimo di chi lo tiene (D331, vuoto = nessun limite) e, se è un seggio,
+    `seggio_id` (D330: il Capo della gilda; dare il rango insedia nel seggio). `capo` (D251): chi lo tiene riceve le
+    ricompense «una sola» e decide per l'organizzazione (D278); al più un rango così per organizzazione e tenuto da uno
+    solo (lo garantisce il database: il vincolo unico ignora i vuoti, e il capo ha `max_membri` = 1)."""
+    __tablename__ = "rango"
+    __table_args__ = (UniqueConstraint("regno_id", "nome"), UniqueConstraint("regno_id", "capo"),
+                      CheckConstraint("capo IS NULL OR capo = 1", name="capo"),
+                      CheckConstraint("capo IS NULL OR max_membri = 1", name="capo_uno"),
+                      CheckConstraint("max_membri IS NULL OR max_membri >= 1", name="max_membri"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(80), nullable=False)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    max_membri: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    capo: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
+    seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
+
+
+class Appartenenza(Base):
+    """**Un portatore in un'organizzazione** (D330, D332): un PG, un PNG o l'esemplare di una creatura, con il suo
+    rango (vuoto = membro senza rango). Si sta in più organizzazioni; in ognuna una volta sola. **L'esclusiva per tipo**
+    (D331) la tiene anche il database: `esclusiva_tipo_id` è il tipo dell'organizzazione quando il tipo è esclusivo
+    (vuoto altrimenti) e un portatore non ha due righe con lo stesso tipo esclusivo (app/organizzazioni.py lo scrive).
+    Tolta l'organizzazione o il portatore, la riga se ne va con loro."""
+    __tablename__ = "appartenenza"
+    __table_args__ = (CheckConstraint(_UN_PORTATORE, name="portatore"),
+                      UniqueConstraint("regno_id", "pg_id"), UniqueConstraint("regno_id", "npc_id"),
+                      UniqueConstraint("regno_id", "creatura_id"),
+                      UniqueConstraint("pg_id", "esclusiva_tipo_id"), UniqueConstraint("npc_id", "esclusiva_tipo_id"),
+                      UniqueConstraint("creatura_id", "esclusiva_tipo_id"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                              default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                               default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
+                                                    nullable=True, default=None, index=True)
+    rango_id: Mapped[int | None] = mapped_column(ForeignKey("rango.id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    esclusiva_tipo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+    entrato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class RequisitoIngresso(Base):
+    """**Un requisito d'ingresso** (D331) di un'organizzazione (`regno_id`) o di tutte quelle di un tipo (`tipo_id`):
+    esattamente uno dei due. `genere`: la cittadinanza (un regno), la razza, un titolo o una classe (la voce,
+    `voce_id`), oppure il livello minimo (`livello`). Il Master può forzare l'ingresso."""
+    __tablename__ = "requisito_ingresso"
+    __table_args__ = (CheckConstraint("(regno_id IS NOT NULL) + (tipo_id IS NOT NULL) = 1", name="proprietario"),
+                      CheckConstraint(_in("genere", _GENERI_REQUISITO), name="genere"),
+                      CheckConstraint("(genere = 'livello') = (livello IS NOT NULL)", name="livello"),
+                      CheckConstraint("(genere = 'livello') = (voce_id IS NULL)", name="voce"),
+                      CheckConstraint("livello IS NULL OR livello >= 1", name="livello_min"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    tipo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), nullable=True,
+                                                default=None, index=True)
+    genere: Mapped[str] = mapped_column(String(20), nullable=False)
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), nullable=True,
+                                                default=None)
+    livello: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class InnescoRegno(Base):

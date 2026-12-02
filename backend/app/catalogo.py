@@ -83,6 +83,12 @@ FLAGS = {
     # D300: stanno su una legge di successione. Li legge app/regni.py (`successione`) per la proposta del programma
     "rieleggibile": "Chi siede può essere scelto di nuovo",
     "candidati_elettori": "I candidati sono gli elettori stessi (la torre elegge uno dei suoi)",
+    # D329–D332: stanno su un tipo di organizzazione. Li legge app/organizzazioni.py: ognuno è un pezzo che un tipo ha
+    # o non ha, mai un «se è un regno» nel codice
+    "esclusiva": "Si sta in una sola organizzazione di questo tipo (D331: il party, la gilda di giocatori)",
+    "viaggiano_insieme": "I membri viaggiano insieme: fuori dagli scontri sono alleati e «insieme» (D125, D126)",
+    "cittadinanza": "Se ne può essere cittadini; i cittadini conoscono le sue missioni (D298, D310)",
+    "incassa_chi_chiude": "Le sue missioni le incassa chi le chiude, e ciò che concedono va a chi le fa (D310, D320)",
 }
 
 # D83: classi, razze, titoli e talenti non portano flag di comportamento (né modificatori, D82). Concedono entità;
@@ -365,6 +371,8 @@ FLAG_PER_TIPO = {
     # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)
     "abilita": ("incantatore", *COMPORTAMENTI_ABILITA),
     "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)
+    # D329–D332 (app/organizzazioni.py)
+    "tipo_organizzazione": ("esclusiva", "viaggiano_insieme", "cittadinanza", "incassa_chi_chiude"),
 }
 
 

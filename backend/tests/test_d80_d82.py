@@ -300,7 +300,7 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
         # e quelle dei regni (D289) scendendo sotto la 0067
         n_voci = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in((
             "categoria_oggetto", "oggetto", "regno", "forma_governo", "tipo_possedimento", "tipo_relazione",
-            "legge_successione", "misura", "piano"))))
+            "legge_successione", "misura", "piano", "tipo_organizzazione"))))
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0020")
@@ -325,7 +325,7 @@ def test_revision_0021_back_and_forth_keeps_what_it_can(client, master):
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in((
             "categoria_oggetto", "oggetto", "regno", "forma_governo", "tipo_possedimento", "tipo_relazione",
-            "legge_successione", "misura", "piano")))) == n_voci
+            "legge_successione", "misura", "piano", "tipo_organizzazione")))) == n_voci
 
 
 def test_one_module_writes_the_grants_and_no_source_carries_modifiers():

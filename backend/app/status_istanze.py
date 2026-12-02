@@ -93,7 +93,7 @@ from . import engine as E
 from . import pg_abilita as PA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import (_VEICOLI_STATUS, Character, CreaturaIstanza, Gruppo, GruppoMembro, Npc, PgAbilita, Scontro,
+from .models import (_VEICOLI_STATUS, Appartenenza, Character, CreaturaIstanza, Npc, PgAbilita, Regno, Scontro,
                      Status, StatusIstanza, StatusIstanzaAggiunta, TrattoScatto, Voce)
 
 log = logging.getLogger("statisfy.status")
@@ -1428,7 +1428,7 @@ def di_base(db: Session, flag: str) -> dict | None:
 CHIAVE_CONTROLLO = "statisfy_controlla_mantenuti"
 # Ciò che, tolto o cambiato, può far finire uno status «finché l'origine lo mantiene»: un'abilità (l'origine la perde),
 # un portatore (l'origine non c'è più), un gruppo (non sono più insieme)
-_TOCCANO = (PgAbilita, Character, Npc, CreaturaIstanza, Gruppo, GruppoMembro)
+_TOCCANO = (PgAbilita, Character, Npc, CreaturaIstanza, Regno, Appartenenza)  # D332: il gruppo è un'organizzazione
 
 
 def da_controllare(db: Session) -> None:
@@ -1632,7 +1632,7 @@ def _dopo_flush(session: Session, _ctx) -> None:
     """Un'abilità, un portatore o un gruppo tolti, un membro aggiunto: prima del commit si controlla chi mantiene che
     cosa (D124, D126). Un'abilità nuova o una definizione cambiata: prima del commit si controlla chi è diventato
     immune a uno status che ha addosso (D203)."""
-    if any(isinstance(o, _TOCCANO) for o in session.deleted) or any(isinstance(o, GruppoMembro) for o in session.new):
+    if any(isinstance(o, _TOCCANO) for o in session.deleted) or any(isinstance(o, Appartenenza) for o in session.new):
         session.info[CHIAVE_CONTROLLO] = True
     _segna_immuni(session)
 

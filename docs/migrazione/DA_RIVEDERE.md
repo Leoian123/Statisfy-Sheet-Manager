@@ -1955,3 +1955,28 @@ Non fatto:
 - **Plancia di gioco**: nessun collegamento ai regni (la plancia è già piena; c'è quello della scheda).
 - **Modalità mock** (`npm run dev:mock`): `api/mock.ts` non risponde a `/regni/pubblici` né a `/regni/pg/…`, la pagina mostra l'errore.
 - Percezione graduale (D308) e mappa: contratti, come prima.
+
+## D329–D332: una sola entità (revisione 0070, scelte 4200–4217)
+
+Revisione `0070_organizzazioni`; codice in `app/organizzazioni.py` (nuovo), `app/gruppi.py`, `app/regni.py`, `app/missioni.py`, `routers/organizzazioni.py` (nuovo); regole in [REGOLE/associazioni.md](REGOLE/associazioni.md); test in `test_d329_d332.py`. Sulla copia del DB vero (0064 → 0070): 1 gruppo diventato party, 8 membri, nessun capogruppo, nessun riferimento nelle missioni; `migrations verifica`: «Tutto a posto».
+
+Che cosa cambia al tavolo: niente di visibile nelle schermate di oggi (nessuna schermata nuova). Il gruppo cambia id (ora è l'id della sua voce): le pagine lo rileggono dall'elenco.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **Seme dei tipi**: Regno (cittadinanza, incassa chi chiude), Party (esclusiva, viaggiano insieme), Associazione (nessun flag), Gilda di giocatori (esclusiva), Casato (nessun flag). Mancano dei pezzi?
+2. **Un'associazione titolare di una missione** si comporta come un gruppo (i membri incassano, all'apertura o alla chiusura; «una sola» al capo), non come un regno. Il regno resta l'unico con «incassa chi chiude» (è un flag: lo si può dare a un altro tipo).
+3. **Chi decide per un'associazione senza capo**: chi siede in un suo seggio con la facoltà di estendere le missioni, se ne ha; altrimenti ogni giocatore con un PG membro (come un party senza capogruppo).
+4. **Conoscenza**: con più organizzazioni, basta che una dica «conosce» (la riga del PG vince sempre). Prima c'era un gruppo solo.
+5. **I destinatari «gruppi»** di una condivisione (`/api/missioni/destinatari`) sono ora tutte le organizzazioni non archiviate che non sono regni (party, associazioni, casati), non solo i party.
+6. **Entrare e uscire non va nella storia** dell'organizzazione (`regno_evento`); il rango che è un seggio sì (è un insediamento).
+7. **Il nome di un party è unico fra tutte le organizzazioni** (le voci): creare un party con il nome di un regno è un 422.
+8. **Gli elettori «gruppo» di un seggio** sono chi fa parte dell'organizzazione: per un regno anche i PG cittadini.
+9. **Un esemplare di creatura** non ha livello, razza, titoli né classe: un requisito di questi lo ferma (salvo forzare).
+10. **Eliminare**: un party si elimina davvero (`DELETE /api/gruppi/{id}`, come prima); per le altre organizzazioni nessuna rotta di eliminazione, si archiviano (come i regni).
+
+Non fatto:
+
+- Schermate (Master e giocatore) per le organizzazioni: solo le rotte.
+- La reputazione verso un'organizzazione: passo 1b (D333–D336).
+

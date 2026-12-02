@@ -24,6 +24,11 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
 - **Gli inneschi** (D302, D306): ricorrenze di un regno e contratti di vassallaggio; scattati sono avvisi che il
   Master registra. Il nucleo comune con le missioni è app/inneschi.py; flussi e rotte restano separati.
 - **La cittadinanza** (D298) e il regno di partenza (D291) di un PG sono regni per id (`characters`).
+- **D329–D332 (revisione 0070): il regno è un'organizzazione** (app/organizzazioni.py) il cui tipo dà la
+  cittadinanza. I pezzi di questo modulo (seggi, possedimenti, relazioni, inneschi, storia, dominio) valgono per ogni
+  organizzazione: `regno(db, id)` le accetta tutte. Solo gli **elenchi** dei regni (`tutti`, la partenza, i pubblici,
+  la Forgia) e la cittadinanza scelgono le organizzazioni il cui tipo ha il pezzo `cittadinanza`; un regno nuovo
+  (`crea`) è del primo tipo che lo ha (scelta 4203).
 """
 from __future__ import annotations
 
@@ -35,10 +40,11 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, gruppi, inneschi, memo, tempo, titoli
+from . import catalogo, inneschi, memo, tempo, titoli
+from . import organizzazioni as OR
 from .accesso import per_id
 from .png import archivio
-from .models import (CategoriaOggetto, Character, Dio, Gruppo, InnescoRegno, Missione, MisuraModificatore, Npc,
+from .models import (CategoriaOggetto, Character, Dio, InnescoRegno, Missione, MisuraModificatore, Npc,
                      Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
                      RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore,
                      Titolo, TipoPossedimento, Vassallaggio, Voce)
@@ -338,13 +344,21 @@ def imposta_modificatori(db: Session, fonte_id: int, righe: list[dict]) -> None:
 
 # ---------------------------------------------------------------- il regno
 
+def tipo_regno(db: Session) -> int:
+    """Il tipo di un regno nuovo creato con le rotte dei regni: il primo tipo che dà la cittadinanza (scelta 4203)."""
+    tid = OR.primo_tipo_con(db, OR.CITTADINANZA)
+    if tid is None:
+        raise RegnoNonValido("Nessun tipo di organizzazione dà la cittadinanza: creane uno prima di creare un regno.")
+    return tid
+
+
 def crea(db: Session, nome: str, *, descrizione: str | None = None, opportunita: str = "", chiave: str | None = None,
          creata_da: int | None = None) -> Regno:
-    """Un regno nuovo (D289): una voce del catalogo, senza pezzi (si compongono dopo)."""
+    """Un regno nuovo (D289): una voce del catalogo, senza pezzi (si compongono dopo), del tipo dei regni (D329)."""
     v = _voce_catalogo(catalogo.crea, db, "regno", nome,
                        descrizione=_testo(descrizione, TESTO_MAX, "La descrizione") or None, creata_da=creata_da,
                        stato="definita")
-    r = Regno(voce_id=v.id, voce=v, opportunita=_testo(opportunita, TESTO_MAX, "Le opportunità"),
+    r = Regno(voce_id=v.id, voce=v, tipo_id=tipo_regno(db), opportunita=_testo(opportunita, TESTO_MAX, "Le opportunità"),
               chiave=_chiave(db, chiave, None))
     db.add(r)
     db.flush()
@@ -623,10 +637,8 @@ def dettaglio(db: Session, rid) -> dict:
 
 
 def tutti(db: Session, *, archiviati: bool = True) -> list[Regno]:
-    q = select(Regno).join(Voce, Voce.id == Regno.voce_id).order_by(Voce.nome_norm)
-    if not archiviati:
-        q = q.where(Voce.stato != "archiviata")
-    return list(db.scalars(q))
+    """I regni: le organizzazioni il cui tipo dà la cittadinanza (D298, D329), per nome."""
+    return OR.tutte(db, flag=OR.CITTADINANZA, archiviate=archiviati)
 
 
 def elenco(db: Session) -> list[dict]:
@@ -1189,8 +1201,7 @@ def _elettore_api(db: Session, e: SeggioElettore) -> dict:
     if e.elettore_seggio_id is not None:
         x = db.get(Seggio, e.elettore_seggio_id)
         return {"tipo": "seggio", "id": x.id, "nome": _nome_entita(db, "seggio", x)}
-    g = db.get(Gruppo, e.gruppo_id)
-    return {"tipo": "gruppo", "id": g.id, "nome": g.nome}
+    return {"tipo": "gruppo", "id": e.elettore_regno_id, "nome": nome_regno(db, e.elettore_regno_id)}
 
 
 def crea_seggio(db: Session, rid, nome: str, *, descrizione: str = "", titolo_id=None, legge_id=None,
@@ -1279,7 +1290,8 @@ def elimina_seggio(db: Session, sid) -> list[str]:
 
 
 def imposta_elettori(db: Session, sid, righe: list[dict]) -> Seggio:
-    """Chi sceglie (D300): [{tipo: seggio o gruppo, id}], l'elenco intero."""
+    """Chi sceglie (D300): [{tipo: seggio o gruppo, id}], l'elenco intero. «gruppo» = i membri di un'organizzazione
+    di qualunque tipo (D332: un party, una gilda, la torre)."""
     s = seggio(db, sid)
     nuove, viste = [], set()
     for r in righe:
@@ -1293,9 +1305,9 @@ def imposta_elettori(db: Session, sid, righe: list[dict]) -> Seggio:
                 raise RegnoNonValido("Un seggio non elegge se stesso.")
             nuove.append(SeggioElettore(seggio_id=s.id, elettore_seggio_id=e.id))
         elif tipo == "gruppo":
-            if per_id(db, Gruppo, eid) is None:
+            if per_id(db, Regno, eid) is None:
                 raise RegnoNonValido("Gruppo non trovato.")
-            nuove.append(SeggioElettore(seggio_id=s.id, gruppo_id=eid))
+            nuove.append(SeggioElettore(seggio_id=s.id, elettore_regno_id=eid))
         else:
             raise RegnoNonValido("Un elettore è un seggio o un gruppo.")
     db.execute(delete(SeggioElettore).where(SeggioElettore.seggio_id == s.id))
@@ -1378,12 +1390,12 @@ def successione(db: Session, s: Seggio) -> dict:
             if x is not None:
                 aggiungi(t, x, altro.nome)
         else:
-            g = db.get(Gruppo, e.gruppo_id)
-            for m in gruppi.membri(db, g):
+            g = db.get(Regno, e.elettore_regno_id)
+            for m in OR.partecipanti(db, g):
                 if isinstance(m, Character):
-                    aggiungi("pg", m, g.nome)
+                    aggiungi("pg", m, g.voce.nome)
                 elif isinstance(m, Npc):
-                    aggiungi("npc", m, g.nome)
+                    aggiungi("npc", m, g.voce.nome)
     candidati = [dict(x) for x in elettori] if "candidati_elettori" in flag else []
     t, x = occupante_di(db, s)
     if x is not None and "rieleggibile" in flag and not any(c["tipo"] == t and c["id"] == x.id for c in candidati):
@@ -1415,6 +1427,12 @@ def con_facolta(db: Session, facolta: str, *, regno_id: int | None = None, pg_id
     if pg_ids is not None:
         q = q.where(Seggio.pg_id.in_(list(pg_ids)))
     return sorted({(rid, pid) for rid, pid, f in db.execute(q) if facolta in (f or [])})
+
+
+def ha_facolta(db: Session, facolta: str, regno_id: int) -> bool:
+    """D322, D329: l'organizzazione ha almeno un seggio con quella facoltà, occupato o no (un pezzo che c'è o manca:
+    un party non ha seggi)."""
+    return any(facolta in (f or []) for f in db.scalars(select(Seggio.facolta).where(Seggio.regno_id == regno_id)))
 
 
 # ---------------------------------------------------------------- inneschi (D302, D306)
@@ -1650,11 +1668,12 @@ def storia(db: Session, *, regno_id=None, possedimento_id=None, seggio_id=None) 
 # ---------------------------------------------------------------- cittadinanza (D298) e partenza (D291)
 
 def regno_sceglibile(db: Session, rid, cosa: str) -> int | None:
-    """Un regno da scrivere sulla scheda: vuoto, o un regno non archiviato."""
+    """Un regno da scrivere sulla scheda: vuoto, o un regno non archiviato (un'organizzazione che dà la
+    cittadinanza, D298, D329)."""
     if rid is None:
         return None
     r = per_id(db, Regno, rid)
-    if r is None:
+    if r is None or not OR.ha(db, r, OR.CITTADINANZA):
         raise RegnoNonValido(f"{cosa}: regno non trovato.")
     if archiviato(r):
         raise RegnoNonValido(f"{cosa}: {r.voce.nome} è archiviato.")
@@ -1763,6 +1782,15 @@ def _revisione_0067():
     return modulo
 
 
+def _revisione(file: str):
+    """Una revisione, da file (scelta 4002): la 0070 per i tipi di organizzazione di partenza (D329)."""
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / file
+    spec = importlib.util.spec_from_file_location(f"statisfy_revisione_{file[:4]}", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def _revisione_0069():
     """La revisione 0069, che dà le facoltà ai seggi del seme (D322): lo stesso caricatore per il DB nuovo."""
     percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0069_facolta_e_moneta_di_conto.py"
@@ -1776,9 +1804,11 @@ def assicura_seed(db: Session) -> dict:
     """Il mondo di partenza (D289) su un DB che non ha ancora un regno: lo stesso della revisione 0067
     (`semina_mondo`), sulla connessione della sessione, con le facoltà dei seggi della 0069 (D322). Dopo le razze, gli
     dei e le monete."""
+    db.flush()
+    tipi = _revisione("0070_organizzazioni.py").semina_tipi(db.connection())  # D329: i tipi, prima dei regni
+    memo.dimentica(db)
     if db.scalar(select(func.count()).select_from(Regno)):
         return {}
-    db.flush()
-    fatte = _revisione_0067().semina_mondo(db.connection())
+    fatte = _revisione_0067().semina_mondo(db.connection(), tipo_regno=tipi["Regno"])
     _revisione_0069().semina_facolta(db.connection())
     return fatte

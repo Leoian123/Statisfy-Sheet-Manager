@@ -623,6 +623,9 @@ Le sole vie di scrittura sono `applica`, `rimuovi` e `modifica`. Lo stato dello 
 - Nasce vuota.
 
 ### 4.6c `gruppo` e `gruppo_membro` (D125, D126, revisione `0043`)
+
+> **Dalla revisione `0070` (D329–D332) le due tabelle non ci sono più**: il gruppo è un'organizzazione (la riga di `regno`) di tipo Party, con i membri in `appartenenza` e il capogruppo come rango (`rango.capo`). Vedi [REGOLE/associazioni.md](REGOLE/associazioni.md) e le scelte 4200–4217. Quel che segue è la storia.
+
 - **`gruppo`**: `(id, nome TEXT, creato_at)`, AUTOINCREMENT. L'elenco di chi viaggia insieme. Non ha altre proprietà (niente inventario comune, gerarchie, regole proprie). Non è una voce del catalogo: è lo stato del mondo, come uno scontro.
 - **`gruppo_membro`**: `(id, gruppo_id FK gruppo ON DELETE CASCADE, pg_id | npc_id | creatura_id, entrato_at)`, un portatore per riga (CHECK `ck_gruppo_membro_portatore`), ognuna delle tre colonne UNIQUE: **un portatore sta in un solo gruppo**, o in nessuno. Tolto il portatore la riga se ne va (ON DELETE CASCADE).
 - Solo `app/gruppi.py` le scrive; le compone il Master (`/api/gruppi`).

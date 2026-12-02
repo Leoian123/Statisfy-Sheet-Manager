@@ -90,7 +90,9 @@ def gruppo_iniziale(conn) -> list[int]:
 def upgrade() -> None:
     conn = op.get_bind()
     tabelle = _tabelle(conn)
-    if "gruppo" not in tabelle:
+    organizzazioni = "appartenenza" in tabelle
+    # rieseguita dopo la 0070 (D329: il gruppo è diventato un'organizzazione, tabella `appartenenza`): nulla da fare
+    if "gruppo" not in tabelle and not organizzazioni:
         op.create_table(
             "gruppo",
             sa.Column("id", sa.Integer(), nullable=False),
@@ -98,7 +100,7 @@ def upgrade() -> None:
             sa.Column("creato_at", sa.String(length=40), server_default="", nullable=False),
             sa.PrimaryKeyConstraint("id", name=op.f("pk_gruppo")),
             sqlite_autoincrement=True)
-    if "gruppo_membro" not in tabelle:
+    if "gruppo_membro" not in tabelle and not organizzazioni:
         op.create_table(
             "gruppo_membro",
             sa.Column("id", sa.Integer(), nullable=False),
@@ -138,7 +140,7 @@ def upgrade() -> None:
             batch_op.create_check_constraint(batch_op.f("ck_status_istanza_finche_origine"),
                                              "finche_origine = 0 OR durata_s IS NULL")
         _ricrea_istanze(conn, espandi)
-    pg = gruppo_iniziale(conn)
+    pg = [] if organizzazioni else gruppo_iniziale(conn)
     if pg:
         log.info("D125: nasce «%s» con %s PG (id %s), nessun PNG.", NOME_GRUPPO, len(pg), pg)
 

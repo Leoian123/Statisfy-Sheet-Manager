@@ -1,0 +1,268 @@
+"""Le organizzazioni (D329–D332): regni, associazioni, gilde, casati e party sono una sola entità con un tipo.
+
+Il Master (tutte le rotte tranne l'ultima):
+- `GET/POST /api/organizzazioni/tipi`, `PATCH /api/organizzazioni/tipi/{id}`: i tipi, pezzi del catalogo con i flag
+  (`esclusiva`, `viaggiano_insieme`, `cittadinanza`, `incassa_chi_chiude`) e i requisiti d'ingresso del tipo;
+- `GET/POST /api/organizzazioni`, `GET/PATCH /api/organizzazioni/{id}`: le organizzazioni (nome, descrizione, tipo,
+  limiti: `max_membri`, `esclusiva`). I pezzi del regno (seggi, possedimenti, relazioni, inneschi, storia) si
+  compongono con le rotte `/api/regni/{id}/…`, che valgono per ogni organizzazione;
+- `POST /api/organizzazioni/{id}/membri` {tipo, id, rango_id?, forza?}: entra (requisiti, esclusiva per tipo, numeri,
+  D331; `forza` salta i requisiti, non l'esclusiva né i numeri); `PATCH …/membri` {tipo, id, rango_id}: cambia rango;
+  `POST …/membri/esce` {tipo, id}: esce;
+- `POST /api/organizzazioni/{id}/ranghi`, `PATCH/DELETE /api/organizzazioni/ranghi/{rid}`: i ranghi (D330: `capo`,
+  `max_membri`, `seggio_id`);
+- `PUT /api/organizzazioni/{id}/requisiti`, `PUT /api/organizzazioni/tipi/{id}/requisiti`: i requisiti d'ingresso.
+
+Il giocatore: `GET /api/organizzazioni/pg/{char_id}`: le organizzazioni del suo PG, con il rango.
+Errori: 404 non trovato, 409 un limite (esclusiva, numeri, requisiti), 422 un valore sbagliato.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import gruppi, memo
+from .. import organizzazioni as OR
+from .. import status_istanze as SI
+from ..accesso import pg_visibile
+from ..auth import current_user, require_master
+from ..db import get_db
+from ..models import Regno, User
+
+router = APIRouter(prefix="/api/organizzazioni", tags=["organizzazioni"])
+master = [Depends(require_master)]
+
+
+class TipoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=OR.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=4000)
+    flag: list[Literal["esclusiva", "viaggiano_insieme", "cittadinanza", "incassa_chi_chiude"]] = Field(
+        default_factory=list)
+
+
+class TipoModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=OR.NOME_MAX)
+    descrizione: str | None = Field(None, max_length=4000)
+    flag: list[Literal["esclusiva", "viaggiano_insieme", "cittadinanza", "incassa_chi_chiude"]] | None = None
+    archiviato: bool | None = None
+
+
+class OrgIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=OR.NOME_MAX)
+    tipo_id: int
+    descrizione: str | None = Field(None, max_length=4000)
+    max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
+    esclusiva: bool = False
+
+
+class OrgModifica(BaseModel):
+    """Cambiano solo i campi indicati; `max_membri` null = nessun limite."""
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=OR.NOME_MAX)
+    tipo_id: int | None = None
+    descrizione: str | None = Field(None, max_length=4000)
+    max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
+    esclusiva: bool | None = None
+    archiviata: bool | None = None
+
+
+class MembroIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal["pg", "npc", "creatura"]
+    id: int
+    rango_id: int | None = None
+    forza: bool = False
+
+
+class RangoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=OR.RANGO_MAX)
+    ordine: int = Field(0, ge=-1000, le=1000)
+    max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
+    capo: bool = False
+    seggio_id: int | None = None
+
+
+class RangoModifica(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, min_length=1, max_length=OR.RANGO_MAX)
+    ordine: int | None = Field(None, ge=-1000, le=1000)
+    max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
+    capo: bool | None = None
+    seggio_id: int | None = None
+
+
+class RequisitoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    genere: Literal["cittadinanza", "razza", "livello", "titolo", "classe"]
+    voce_id: int | None = None
+    livello: int | None = Field(None, ge=1, le=1000)
+
+
+def _fai(db: Session, fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except OR.Conflitto as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from None
+    except OR.OrganizzazioneNonValida as e:
+        db.rollback()
+        msg = str(e)
+        raise HTTPException(404 if "non trovat" in msg else 422, msg) from None
+
+
+def _org(db: Session, oid: int) -> Regno:
+    return _fai(db, OR.org, db, oid)
+
+
+def _elenco(db: Session) -> dict:
+    return {"tipi": [OR.tipo_api(db, v) for v in OR.tipi(db)],
+            "organizzazioni": [OR.breve(db, r) for r in OR.tutte(db)]}
+
+
+# ---------------------------------------------------------------- i tipi
+
+@router.get("/tipi", dependencies=master)
+def tipi(db: Session = Depends(get_db)):
+    return [OR.tipo_api(db, v) for v in OR.tipi(db)]
+
+
+@router.post("/tipi", status_code=201, dependencies=master)
+def crea_tipo(data: TipoIn, db: Session = Depends(get_db)):
+    v = _fai(db, OR.crea_tipo, db, data.nome, descrizione=data.descrizione, flag=data.flag)
+    db.commit()
+    memo.dimentica(db)
+    return OR.tipo_api(db, v)
+
+
+@router.patch("/tipi/{tid}", dependencies=master)
+def modifica_tipo(tid: int, data: TipoModifica, db: Session = Depends(get_db)):
+    v = _fai(db, OR.modifica_tipo, db, tid, **data.model_dump(exclude_unset=True))
+    db.commit()
+    memo.dimentica(db)
+    return OR.tipo_api(db, v)
+
+
+@router.put("/tipi/{tid}/requisiti", dependencies=master)
+def requisiti_tipo(tid: int, data: list[RequisitoIn], db: Session = Depends(get_db)):
+    _fai(db, OR.imposta_requisiti, db, [r.model_dump() for r in data], tipo_id=tid)
+    db.commit()
+    return OR.requisiti_api(db, tipo_id=tid)
+
+
+# ---------------------------------------------------------------- le organizzazioni
+
+@router.get("", dependencies=master)
+def elenco(db: Session = Depends(get_db)):
+    return _elenco(db)
+
+
+@router.post("", status_code=201, dependencies=master)
+def crea(data: OrgIn, db: Session = Depends(get_db)):
+    r = _fai(db, OR.crea, db, data.nome, data.tipo_id, descrizione=data.descrizione, max_membri=data.max_membri,
+             esclusiva=data.esclusiva)
+    db.commit()
+    return OR.per_api(db, r)
+
+
+@router.get("/pg/{char_id}")
+def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo e rango."""
+    return OR.del_pg(db, pg_visibile(db, user, char_id))
+
+
+@router.get("/{oid}", dependencies=master)
+def leggi(oid: int, db: Session = Depends(get_db)):
+    return OR.per_api(db, _org(db, oid))
+
+
+@router.patch("/{oid}", dependencies=master)
+def modifica(oid: int, data: OrgModifica, db: Session = Depends(get_db)):
+    r = _fai(db, OR.modifica, db, oid, **data.model_dump(exclude_unset=True))
+    db.commit()
+    return OR.per_api(db, r)
+
+
+@router.put("/{oid}/requisiti", dependencies=master)
+def requisiti(oid: int, data: list[RequisitoIn], db: Session = Depends(get_db)):
+    _fai(db, OR.imposta_requisiti, db, [r.model_dump() for r in data], regno_id=oid)
+    db.commit()
+    return OR.per_api(db, _org(db, oid))
+
+
+# ---------------------------------------------------------------- i membri
+
+def _dopo(db: Session, r: Regno, chi) -> None:
+    """Ciò che segue l'ingresso o l'uscita: gli status mantenuti (D124, D126: se il tipo fa viaggiare insieme), le
+    passive «sempre» dei compagni, ciò che concedono le missioni aperte (D253)."""
+    SI.controlla_mantenuti(db)
+    if OR.ha(db, r, OR.INSIEME):
+        gruppi.allinea(db, r)
+    from .. import missioni  # import locale, come in app/gruppi.py
+    missioni.membri_cambiati(db, [chi])
+
+
+@router.post("/{oid}/membri", dependencies=master)
+def entra(oid: int, data: MembroIn, db: Session = Depends(get_db)):
+    r = _org(db, oid)
+    p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
+    _fai(db, OR.entra, db, r, p, rango_id=data.rango_id, forza=data.forza)
+    _dopo(db, r, p)
+    db.commit()
+    return OR.per_api(db, r)
+
+
+@router.patch("/{oid}/membri", dependencies=master)
+def rango_del_membro(oid: int, data: MembroIn, db: Session = Depends(get_db)):
+    r = _org(db, oid)
+    p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
+    _fai(db, OR.imposta_rango, db, r, p, data.rango_id)
+    db.commit()
+    return OR.per_api(db, r)
+
+
+@router.post("/{oid}/membri/esce", dependencies=master)
+def esce(oid: int, data: MembroIn, db: Session = Depends(get_db)):
+    r = _org(db, oid)
+    p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
+    if not OR.esce(db, r, p):
+        raise HTTPException(404, f"{SI.nome_di(p)} non è in «{r.voce.nome}».")
+    _dopo(db, r, p)
+    db.commit()
+    return OR.per_api(db, r)
+
+
+# ---------------------------------------------------------------- i ranghi
+
+@router.post("/{oid}/ranghi", status_code=201, dependencies=master)
+def crea_rango(oid: int, data: RangoIn, db: Session = Depends(get_db)):
+    _fai(db, OR.crea_rango, db, oid, data.nome, ordine=data.ordine, max_membri=data.max_membri, capo=data.capo,
+         seggio_id=data.seggio_id)
+    db.commit()
+    return OR.per_api(db, _org(db, oid))
+
+
+@router.patch("/ranghi/{rid}", dependencies=master)
+def modifica_rango(rid: int, data: RangoModifica, db: Session = Depends(get_db)):
+    x = _fai(db, OR.modifica_rango, db, rid, **data.model_dump(exclude_unset=True))
+    oid = x.regno_id
+    db.commit()
+    return OR.per_api(db, _org(db, oid))
+
+
+@router.delete("/ranghi/{rid}", dependencies=master)
+def elimina_rango(rid: int, db: Session = Depends(get_db)):
+    from ..models import Rango
+    x = db.get(Rango, rid)
+    if x is None:
+        raise HTTPException(404, "Rango non trovato.")
+    oid = x.regno_id
+    _fai(db, OR.elimina_rango, db, rid)
+    db.commit()
+    return OR.per_api(db, _org(db, oid))

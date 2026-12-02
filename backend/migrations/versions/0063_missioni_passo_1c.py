@@ -123,7 +123,8 @@ def upgrade() -> None:
 
     # D274: a un gruppo, con il progresso
     tab = "missione_offerta"
-    if tab in t and "a_gruppo_id" not in _colonne(conn, tab):
+    # rieseguita dopo la 0070 (D329: il gruppo è diventato un'organizzazione, tabella `appartenenza`): nulla da fare
+    if tab in t and "a_gruppo_id" not in _colonne(conn, tab) and "appartenenza" not in t:
         with _Ricostruita(conn, tab) as b:
             b.alter_column("a_pg_id", existing_type=sa.Integer(), nullable=True)
             b.add_column(sa.Column("a_gruppo_id", sa.Integer(), nullable=True))

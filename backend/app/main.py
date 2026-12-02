@@ -26,6 +26,7 @@ from .routers import devozione as rotte_devozione
 from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
+from .routers import organizzazioni as rotte_organizzazioni
 from .routers import oggetti as rotte_oggetti
 from .routers import oggetti_pg as rotte_oggetti_pg
 from .routers import missioni as rotte_missioni
@@ -93,6 +94,7 @@ app.include_router(rotte_titoli.router)  # passo 9: il catalogo dei titoli e i t
 app.include_router(rotte_talenti.router)  # passo 10: il catalogo dei talenti e i talenti dei personaggi
 app.include_router(rotte_devozione.router)  # D137: la devozione di un PG o di un PNG a un dio
 app.include_router(rotte_gruppi.router)  # D125: il gruppo
+app.include_router(rotte_organizzazioni.router)  # D329–D332: le organizzazioni
 app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
 app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
 app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato

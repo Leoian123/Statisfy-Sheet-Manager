@@ -7,6 +7,8 @@ import copy
 import random
 
 from alembic import command
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, func, inspect, select
 
@@ -17,7 +19,7 @@ from app import status_istanze as SI
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, M
-from app.models import Character, Gruppo, GruppoMembro, Scontro, StatusIstanza
+from app.models import Appartenenza, Character, Scontro, StatusIstanza
 from conftest import dai_abilita
 from migrations.runner import _config, prepara, verifica
 from test_scontri import start
@@ -223,7 +225,7 @@ def test_aura_with_two_companions_in_the_same_group_out_of_a_fight(client, maste
     assert not con_aura(client, master, 4)  # Deniel resta nell'altro gruppo
     # un portatore sta in un gruppo solo
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(GruppoMembro).where(GruppoMembro.pg_id == 1)) == 1
+        assert db.scalar(select(func.count()).select_from(Appartenenza).where(Appartenenza.pg_id == 1)) == 1
 
 
 def test_a_companion_removed_from_the_group_loses_the_status(client, master):
@@ -386,12 +388,21 @@ def test_revision_0043_goes_back_and_forth_and_builds_the_initial_group(client, 
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0042" and verifica(engine) == []
     with SessionLocal() as db:
-        [g] = db.scalars(select(Gruppo))
-        membri = list(db.scalars(select(GruppoMembro).where(GruppoMembro.gruppo_id == g.id).order_by(GruppoMembro.id)))
-        assert g.nome == "Gruppo di Alba Chiara" and [m.pg_id for m in membri] == pg
+        [g] = gruppi.tutti(db)  # D332 (revisione 0070): il gruppo è un'organizzazione di tipo Party
+        gid = g.voce_id
+        membri = list(db.scalars(select(Appartenenza).where(Appartenenza.regno_id == g.voce_id).order_by(Appartenenza.id)))
+        assert g.voce.nome == "Gruppo di Alba Chiara" and [m.pg_id for m in membri] == pg
         assert all(m.npc_id is None and m.creatura_id is None for m in membri)
         nuovo = SI.applica(db, db.get(Character, 1), db.scalar(select(StatusIstanza.status_id)))
         assert nuovo.id > ultimo  # la ricostruzione della tabella tiene il contatore degli id
         db.rollback()
+    # rieseguita non fa nulla: il gruppo è già un'organizzazione (la 0043 non rifà le sue tabelle)
     with engine.connect() as conn:
-        assert revisione("0043").gruppo_iniziale(conn) == []  # rieseguita non fa nulla: il gruppo c'è
+        with Operations.context(MigrationContext.configure(conn)):
+            revisione("0043").upgrade()
+        conn.commit()
+        assert not {"gruppo", "gruppo_membro"} & set(inspect(conn).get_table_names())
+    engine.dispose()
+    assert verifica(engine) == []
+    with SessionLocal() as db:
+        assert [x.voce_id for x in gruppi.tutti(db)] == [gid]

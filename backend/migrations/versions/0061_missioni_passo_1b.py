@@ -210,7 +210,8 @@ def upgrade() -> None:
 
     # D266: chi conosce può essere un gruppo
     tab = "missione_conoscenza"
-    if tab in t and "gruppo_id" not in _colonne(conn, tab):
+    # rieseguita dopo la 0070 (D329: il gruppo è diventato un'organizzazione, tabella `appartenenza`): nulla da fare
+    if tab in t and "gruppo_id" not in _colonne(conn, tab) and "appartenenza" not in t:
         with _Ricostruita(conn, tab) as b:
             b.alter_column("pg_id", existing_type=sa.Integer(), nullable=True)
             b.add_column(sa.Column("gruppo_id", sa.Integer(), nullable=True))

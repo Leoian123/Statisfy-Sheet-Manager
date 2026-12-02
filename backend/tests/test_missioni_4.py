@@ -19,7 +19,7 @@ from app import config
 from app import status as ST
 from app.db import SessionLocal, engine
 from app.models import Voce
-from conftest import login
+from conftest import id_gruppo, login
 from migrations.runner import _config, prepara, verifica
 from test_missioni import ERIC, KELVIN, M, _ok, apri, chiudi, crea, dettaglio, finale, obiettivo, part, per_titolo, \
     spunta
@@ -209,7 +209,7 @@ def test_d280_il_giocatore_prende_una_missione_che_conosce(client, master, p1, p
 def test_d280_per_il_gruppo_la_prende_il_capogruppo(client, master, p1, p2):
     m = crea(client, master, titolo="La bestia del guado", pubblica=True)
     finale(client, master, missione_id=m["id"], titolo="Abbattuta")
-    _ok(client.patch("/api/gruppi/1", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": {"tipo": "pg", "id": ERIC}}, headers=master))
     r = client.post(f"{M}/{m['id']}/prendi", json={"pg_id": KELVIN, "per_gruppo": True}, headers=p1)
     assert r.status_code == 409 and "Eric" in r.json()["detail"]
     r = _ok(client.post(f"{M}/{m['id']}/prendi", json={"pg_id": ERIC, "per_gruppo": True}, headers=p2), 201)
@@ -218,7 +218,7 @@ def test_d280_per_il_gruppo_la_prende_il_capogruppo(client, master, p1, p2):
     assert any(p["id"] == r["partecipazione_id"] for p in per_titolo(client, p1, "La bestia del guado")["partecipazioni"])
     _ok(client.post(f"{M}/{m['id']}/prendi", json={"pg_id": ERIC, "per_gruppo": True}, headers=p2), 409)
     # senza capogruppo, qualunque membro
-    _ok(client.patch("/api/gruppi/1", json={"capogruppo": None}, headers=master))
+    _ok(client.patch(f"/api/gruppi/{id_gruppo()}", json={"capogruppo": None}, headers=master))
     m2 = crea(client, master, titolo="Il ponte sul fiume", pubblica=True)
     _ok(client.post(f"{M}/{m2['id']}/prendi", json={"pg_id": KELVIN, "per_gruppo": True}, headers=p1), 201)
 
@@ -228,10 +228,11 @@ def test_d280_per_il_gruppo_la_prende_il_capogruppo(client, master, p1, p2):
 def test_d281_per_condividere_si_vedono_tutti_i_giocatori(client, master, p1):
     d = _ok(client.get(f"{M}/destinatari", headers=p1))
     with SessionLocal() as db:
-        from app.models import Character, Gruppo
+        from app.models import Character
+        from app import gruppi as G
         altri = {c.id for c in db.scalars(select(Character)) if c.owner_id is not None and c.id != KELVIN
                  and c.owner_id != db.get(Character, KELVIN).owner_id}
-        gruppi = {g.id for g in db.scalars(select(Gruppo))}
+        gruppi = {g.voce_id for g in G.tutti(db)}
     assert {x["id"] for x in d["pg"]} == altri and {g["id"] for g in d["gruppi"]} == gruppi
     assert all(x["giocatore"] for x in d["pg"])
 
