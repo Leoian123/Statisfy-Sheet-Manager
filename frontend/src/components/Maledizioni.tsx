@@ -1,26 +1,40 @@
-/* Scheda · tab «Maledizioni» (D341–D343): gli status del ramo «Maledizione» che il PG ha addosso. Righe compatte; la
+/* Tab «Maledizioni» (D341–D343, D362): gli status del ramo «Maledizione» che un portatore ha addosso. È la stessa
+   vista per il PG (scheda), il PNG (Mondo → PNG) e l'esemplare (il pet, nella scheda del padrone): righe compatte; la
    descrizione intera (con «Bonus:» e «Malus:»), ciò che fa ai numeri e ciò che concede stanno nel tooltip. Il
    giocatore legge soltanto (le nascoste non gli arrivano, D53). Il Master ne dà una scegliendola fra gli status del
-   ramo e la toglie: sono le stesse rotte degli status addosso (/api/status), nessun editor in più; le maledizioni
-   nuove si scrivono nel catalogo degli status (derivate da «Maledizione»). */
-import { useState } from "react";
+   ramo, visibile o nascosta, e la toglie (✕ con conferma): sono le stesse rotte degli status addosso (/api/status),
+   nessun editor in più; le maledizioni nuove si scrivono nel catalogo degli status (derivate da «Maledizione»).
+   La lista arriva da chi la mostra (`lista`, come la scheda del PG) oppure la vista la chiede da sé al server. */
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../api/client";
-import { statusApi, type StatusDef } from "../api/status";
-import type { Character } from "../api/types";
+import { statusApi, type StatusDef, type TipoPortatore } from "../api/status";
+import type { Character, Maledizione } from "../api/types";
 import { maledizioniDelCatalogo, primaRiga, tipMaledizione } from "../lib/maledizioni";
 import { InlineError } from "./Status";
 
-interface Props { c: Character; master: boolean; onReload: () => void }
+interface Props {
+  chi: { tipo: TipoPortatore; id: number };
+  /** le maledizioni già lette (la scheda del PG, il pet); senza, la vista le chiede al server (rotta del Master) */
+  lista?: Maledizione[];
+  master: boolean;
+  onReload?: () => void;
+}
 
-export function MaledizioniPersonaggio({ c, master, onReload }: Props) {
-  const lista = c.maledizioni ?? [];
+export function MaledizioniPortatore({ chi, lista: data, master, onReload }: Props) {
+  const [lette, setLette] = useState<Maledizione[] | null>(null);
   const [scelte, setScelte] = useState<StatusDef[] | null>(null);
   const [aperto, setAperto] = useState(false);
   const [scelta, setScelta] = useState<number | null>(null);
   const [visibile, setVisibile] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const leggi = useCallback(async () => {
+    try { setLette((await statusApi.maledizioni(chi.tipo, chi.id)).maledizioni); } catch (e) { setError(errorText(e)); }
+  }, [chi.tipo, chi.id]);
+  useEffect(() => { if (data === undefined) void leggi(); }, [data, leggi]);
+  const lista = data ?? lette;
 
   async function apri() {
     setAperto(true); setError(null);
@@ -34,18 +48,24 @@ export function MaledizioniPersonaggio({ c, master, onReload }: Props) {
 
   async function fai(op: () => Promise<unknown>) {
     setBusy(true); setError(null);
-    try { await op(); onReload(); return true; } catch (e) { setError(errorText(e)); return false; } finally { setBusy(false); }
+    try {
+      await op();
+      if (data === undefined) await leggi();
+      onReload?.();
+      return true;
+    } catch (e) { setError(errorText(e)); return false; } finally { setBusy(false); }
   }
 
   async function dai() {
     if (scelta == null) return;
     // nessuna durata: una maledizione non ne suggerisce (D342), resta finché non la toglie chi toglie le maledizioni
-    if (await fai(() => statusApi.applica("pg", c.id, { status: scelta, perenne: true, ...(visibile ? {} : { visibile: false }) }))) {
+    if (await fai(() => statusApi.applica(chi.tipo, chi.id, { status: scelta, perenne: true, ...(visibile ? {} : { visibile: false }) }))) {
       setAperto(false); setVisibile(true);
     }
   }
 
   const def = scelte?.find((s) => s.id === scelta) ?? null;
+  const pre = `mal-${chi.tipo}-${chi.id}`;
   return (
     <div className="stack" style={{ gap: 6 }}>
       {master && (
@@ -55,7 +75,7 @@ export function MaledizioniPersonaggio({ c, master, onReload }: Props) {
           {!aperto && <button type="button" className="btn ghost tv-mini" onClick={apri}>+ Dai maledizione</button>}
         </div>
       )}
-      {lista.length ? (
+      {lista == null ? (!error && <p className="small muted">Caricamento delle maledizioni…</p>) : lista.length ? (
         <ul className="lu-list pg-list pg-st-list scroll-y" aria-label="Maledizioni">{lista.map((m) => (
           <li key={m.id ?? `t${m.tratto?.concessione_id ?? m.status_id}`} title={tipMaledizione(m, master)}>
             <span className="chip bad">{m.nome}{m.stack > 1 ? ` ×${m.stack}` : ""}</span>
@@ -75,13 +95,13 @@ export function MaledizioniPersonaggio({ c, master, onReload }: Props) {
         !scelte ? <p className="small muted">Caricamento del catalogo…</p> : !scelte.length
           ? <p className="small muted">Nessuna maledizione nel catalogo: creala fra gli status, derivata da «Maledizione».</p> : (
             <div className="lu-form pg-st-form anim-in">
-              <div className="field pg-st-chi"><label className="label" htmlFor="mal-def">Maledizione</label>
-                <select className="input" id="mal-def" value={scelta ?? ""} title={def?.descrizione ?? undefined}
+              <div className="field pg-st-chi"><label className="label" htmlFor={`${pre}-def`}>Maledizione</label>
+                <select className="input" id={`${pre}-def`} value={scelta ?? ""} title={def?.descrizione ?? undefined}
                   onChange={(e) => setScelta(Number(e.target.value))}>
                   {scelte.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
                 </select></div>
-              <label className="lu-check small pg-st-vis" htmlFor="mal-vis" title="Se lo togli, il giocatore non vede la maledizione: agisce comunque">
-                <input type="checkbox" id="mal-vis" checked={visibile} onChange={(e) => setVisibile(e.target.checked)} /> Visibile al giocatore
+              <label className="lu-check small pg-st-vis" htmlFor={`${pre}-vis`} title="Se lo togli, il giocatore non vede la maledizione: agisce comunque">
+                <input type="checkbox" id={`${pre}-vis`} checked={visibile} onChange={(e) => setVisibile(e.target.checked)} /> Visibile al giocatore
               </label>
               <div className="row">
                 <button type="button" className="btn primary" disabled={busy || scelta == null} onClick={dai}>Dai</button>
@@ -92,4 +112,9 @@ export function MaledizioniPersonaggio({ c, master, onReload }: Props) {
       )}
     </div>
   );
+}
+
+/** La tab della scheda del PG: la stessa vista, con la lista della scheda. */
+export function MaledizioniPersonaggio({ c, master, onReload }: { c: Character; master: boolean; onReload: () => void }) {
+  return <MaledizioniPortatore chi={{ tipo: "pg", id: c.id }} lista={c.maledizioni ?? []} master={master} onReload={onReload} />;
 }

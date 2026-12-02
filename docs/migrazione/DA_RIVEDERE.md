@@ -2282,3 +2282,18 @@ Domande (non fatte: vale l'ipotesi):
 
 1. Il passaggio al server deve portare **anche regni, missioni e PNG**, o basta il catalogo? (Ipotesi: basta il catalogo.)
 2. Con un errore in una voce: **niente** oppure **tutto il resto**? (Ipotesi: niente.)
+
+## D361–D364, D366: una maledizione sola, maledizioni di PNG ed esemplari, controllo con l'Autorità, nome del pet (revisione 0076, scelte 4600–4608)
+
+Le risposte alle domande della sezione sopra (D364, D365, D366) e a quelle delle maledizioni (D361–D363). Nessuna domanda nuova: dove serviva una scelta ho preso l'ipotesi più semplice.
+
+Ipotesi:
+
+1. **Il controllo vale `1 + ⌊Autorità / 50⌋`** (+1 ogni 50 di Autorità, per difetto): valori di partenza provvisori (D26). Kelvin (62 di Autorità) passa da 1 a 2; chi non ha l'Autorità resta a 1. Si cambiano come ogni formula delle derivate: un modificatore sul valore o sui parametri `base` e `divisore` dato da una fonte (l'Allevatore «parte da 6» = una passiva della classe che imposta `base` a 6). **Non c'è una regola globale nella tabella `regola`**: come per le altre derivate, i numeri di partenza stanno nella formula; se il Master li vuole cambiare per tutti, serve un passo che porti i parametri delle derivate nella tabella delle regole.
+2. **L'Autorità si riconosce dal flag `autorita`** (come Fede e Fortuna), dato dalla revisione 0076 alla statistica «AUT» e alle nuove con quel codice; si può spostare su un'altra statistica dal catalogo.
+3. **Togliere una maledizione sola** (D361) è lo stesso «rimuovi status» con lo status preciso scelto nell'editor delle meccaniche: toglie lui e i suoi derivati. La meccanica salva lo status **per nome** (come ogni status nelle meccaniche, tradotto in id in un punto solo): rinominando la maledizione nel catalogo, la meccanica che la nomina non la trova più. È lo stesso limite di tutti gli status nelle meccaniche, non solo delle maledizioni: da portare agli id con la migrazione delle meccaniche.
+4. **Le maledizioni del PNG** stanno in una finestra «Maledizioni» dell'archivio (Mondo → PNG), solo per le schede (non per le comparse); quelle del **pet** nel pannello del Master del pet (✎ nella tab «Pet»), e la riga del pet dice quante ne ha (nomi nel tooltip; al giocatore solo le visibili).
+5. **Il giocatore rinomina** dalla tab «Pet» (✎ sulla riga, poi «Rinomina»): solo il nome, solo dei pet del suo PG. Un PG di un altro giocatore risponde 404 come ogni rotta (per lui non esiste), un pet non suo dal suo PG e ogni altro campo rispondono 403. Svuotato, il pet torna a chiamarsi come la specie.
+6. **Il Maleficium** non aveva nulla di speciale nel codice (verificato; un test lo tiene così). L'unica cosa che lo tocca è «un dio nuovo non deriva da un dominio senza dio» (D340), che vale per ogni dominio senza dio.
+
+Da provare al tavolo: dare a un PNG una maledizione nascosta e toglierla; dare una maledizione a un pet e guardarla dalla scheda del giocatore (le nascoste non si vedono); un'abilità «Esorcismo» che toglie solo «Braccio degli antichi» e una «Purificazione» che toglie il ramo; il controllo di Kelvin (2) e una passiva che imposta `base` a 6; il giocatore che rinomina Celsius.

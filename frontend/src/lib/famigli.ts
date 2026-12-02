@@ -40,11 +40,18 @@ export function tipEsemplare(e: Esemplare): string {
     e.risorse.length ? `Risorse: ${e.risorse.map((r) => `${r.nome} ${r.valore == null ? "—" : n(r.valore)}/${r.massimo == null ? "—" : n(r.massimo)}`).join("; ")}` : "",
     abilitaDa(e, "specie").length ? `Dalla specie: ${abilitaDa(e, "specie").map(abTesto).join("; ")}` : "",
     abilitaDa(e, "sua").length ? `Sue: ${abilitaDa(e, "sua").map(abTesto).join("; ")}` : "",
+    e.maledizioni?.length ? `Maledizioni: ${e.maledizioni.map((m) => m.nome).join("; ")}` : "",
   ].filter(Boolean).join("\n");
 }
 
 export function abilitaDa(e: Pick<Esemplare, "abilita">, da: AbilitaEsemplare["da"]): AbilitaEsemplare[] {
   return e.abilita.filter((a) => a.da === da);
+}
+
+/** D366: il nome che il giocatore dà al suo pet, come si manda al server: senza spazi in testa e in coda, al più 80
+ *  caratteri; vuoto = null (torna il nome della specie). */
+export function nomePet(scritto: string): string | null {
+  return scritto.trim().slice(0, 80) || null;
 }
 
 /** Una riga di statistica della specie nel bestiario, come la scrive il Master. */

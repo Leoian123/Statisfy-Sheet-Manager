@@ -164,9 +164,9 @@ def test_d350_il_controllo_e_una_derivata_che_limita_i_legami(client, master):
 
 def test_d350_chi_ne_ha_gia_di_piu_li_tiene(client, master):
     sid = specie(client, master)
-    lega(client, master, KELVIN, specie_id=sid)
-    lega(client, master, KELVIN, specie_id=sid, oltre_il_limite=True)
-    f = famigli(client, master, KELVIN)
+    lega(client, master, ERIC, specie_id=sid)  # Eric non ha Autorità: controllo 1 (D364)
+    lega(client, master, ERIC, specie_id=sid, oltre_il_limite=True)
+    f = famigli(client, master, ERIC)
     assert (f["controllo"], f["legati"]) == (1, 2)
 
 

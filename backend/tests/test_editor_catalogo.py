@@ -77,7 +77,7 @@ def test_unknown_ids_and_unknown_fields_are_refused(client, master):
 def test_statistics_editor(client, master):
     cat = chiedi(client, master, "GET", f"{C}/statistiche", 200)
     assert [s["codice"] for s in cat["statistiche"] if s["di_sistema"]] == list(rules.BASE_STATS)
-    assert {f["key"] for f in cat["flags"]} == {"fede", "fortuna"}
+    assert {f["key"] for f in cat["flags"]} == {"fede", "fortuna", "autorita"}  # D364
     cat = chiedi(client, master, "POST", f"{C}/statistiche", 201, codice="DEV", nome="Devozione", flags=["fede"],
                  descrizione="Quanto il dio ascolta.", alias=["Pietà"])
     dev = una(cat["statistiche"], id=cat["id"])

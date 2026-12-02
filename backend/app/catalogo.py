@@ -26,6 +26,7 @@ STATI = _STATI_VOCE
 FLAGS = {
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
+    "autorita": "Statistica dell'Autorità: fa crescere il controllo dei pet (D364).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
     "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
@@ -376,7 +377,7 @@ PORTATA = "portata"
 COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA)
 
 FLAG_PER_TIPO = {
-    "statistica": ("fede", "fortuna"),
+    "statistica": ("fede", "fortuna", "autorita"),
     "contesto": ("turno_scontro", "riposo"),
     "risorsa": ("segue_statistica",),
     "sfera": ("sfera_pura",),

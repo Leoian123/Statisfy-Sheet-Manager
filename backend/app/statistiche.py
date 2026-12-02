@@ -45,6 +45,8 @@ def _flag_di_nascita(codice: str, nome: str) -> list[str]:
         out.append("fortuna")
     if codice.upper() in ("FED", "FEDE") or nome.strip().lower() == "fede":
         out.append("fede")
+    if codice.upper() == "AUT":  # D364: l'Autorità fa crescere il controllo dei pet
+        out.append("autorita")
     return out
 
 
@@ -305,10 +307,10 @@ def _codice(db: Session, codice, *, tranne: int | None = None) -> str:
 
 
 def _flag_liberi(db: Session, s: Statistica | None, flags: list[str]) -> None:
-    """Fede e Fortuna sono una statistica sola ciascuna: le formule cercano «la statistica con quel flag». Un flag che
+    """Fede, Fortuna e Autorità sono una statistica sola ciascuna: le formule cercano «la statistica con quel flag». Un flag che
     la statistica ha già non si ricontrolla."""
     if s is not None and s.di_sistema and flags:
-        raise StatisticaNonValida("Fede e Fortuna sono statistiche emergenti: una statistica di sistema non può esserlo.")
+        raise StatisticaNonValida("Fede, Fortuna e Autorità sono statistiche emergenti: una statistica di sistema non può esserlo.")
     suoi = set(catalogo.flag_di(db, [s.voce_id]).get(s.voce_id, ())) if s is not None else set()
     for f in flags:
         if f in suoi:

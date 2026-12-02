@@ -1646,6 +1646,8 @@ operazioni che scrivono gli status (applica, rimuovi, modifica). Se il portatore
 vede il cambiamento alla sua prossima azione.
 - `GET /api/status/portatori/{tipo}/{id}` → `{portatore: {pg_id | npc_id | creatura_id, nome}, status: [...],
   turno_secondi: 6}`, con gli status nella forma di `Character.status`. 404 se il portatore non esiste.
+- `GET /api/status/portatori/{tipo}/{id}/maledizioni` → `{maledizioni: Maledizione[]}` (D362): le sole maledizioni,
+  nella forma di `Character.maledizioni` (con `effetti` e `concede`), anche le nascoste. La tab «Maledizioni» del PNG.
 - `POST /api/status/portatori/{tipo}/{id}` `{status, durata_s?, perenne?, stack?, valore?, chiave?, visibile?}`
   (`visibile: false` = il giocatore non lo vede; lo status agisce comunque. Se si somma a uno che il portatore ha già,
   resta com'era quello; uno status nascosto che arriva alla soglia o si combina dà un risultato nascosto. `chiave` = per una
@@ -2306,11 +2308,16 @@ Esemplare = {id; nome; nome_proprio: string|null;
   statistiche: {statistica_id; codice; nome; base; crescita; valore}[];      // valore = al livello dell'esemplare
   risorse: {codice; nome; colore; valore: number|null; massimo: number|null}[]; // dalle formule di tutti
   abilita: {id: int|null; abilita_id; nome; tipo; descrizione; grado; pct; x; da: "specie"|"sua"}[];
-  legame_id: int}                                                            // l'istanza di «Legame permanente»
+  legame_id: int;                                                            // l'istanza di «Legame permanente»
+  maledizioni: Maledizione[]}                                                // D362: come `Character.maledizioni` (le nascoste solo al Master)
 ```
 
 - `GET /api/famigli/pg/{char_id}` → `Famigli` (il giocatore solo i suoi PG; è anche `famigli` della scheda).
-  `controllo` = la derivata `controllo` della scheda (base 1, con i modificatori, D350).
+  `controllo` = la derivata `controllo` della scheda (`base + ⌊Autorità / divisore⌋`, di partenza 1 e 50, con i
+  modificatori sul valore e sui parametri `base` e `divisore`, D350, D364, revisione 0076).
+- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` `{nome}` anche il giocatore, per i pet del suo PG (D366): solo
+  `nome` (null = torna quello della specie); un altro campo, o un esemplare che non è legato al suo PG → 403; un PG non
+  suo → 404. La risposta è `Famigli` più `id`.
 - Solo Master; ogni risposta è `Famigli` più `id` (dell'esemplare o dell'istanza d'abilità):
   - `POST /api/famigli/pg/{char_id}` `{specie_id, nome?, livello?, descrizione?, oltre_il_limite?}` → 201: lega un
     esemplare nuovo (livello vuoto = quello di base della specie, o 1). Oltre il controllo è un 422, salvo

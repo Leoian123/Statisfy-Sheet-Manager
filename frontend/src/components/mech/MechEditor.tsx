@@ -379,6 +379,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           </>}
           {(op === "status_rimuovi" || op === "status_consuma") && <>
             {statusF}
+            {op === "status_rimuovi" && <span className="small muted" title="Toglie lo status scelto e quelli che ne derivano: un ramo («Maledizione») toglie tutte le sue, uno status preciso solo lui (D361)">e i suoi derivati</span>}
             {op !== "status_rimuovi" && <Num label="Stack" int min={1} max={99} value={a.stack} ph="1" onChange={(v) => setA("stack", v)} />}
           </>}
           {op === "stat_mod" && <>
