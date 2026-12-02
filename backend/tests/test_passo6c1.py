@@ -18,7 +18,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Dio, Dominio, Npc, PgRisorsa, PgStatistica, Risorsa, Sfera, Status, StatusIstanza, Voce
-from conftest import CONTESTI_FINTI, con_risorse, dai_abilita, pre_alembic, senza_id_risorse, status_seed, senza_titoli_di_esempio
+from conftest import CONTESTI_FINTI, con_risorse, dai_abilita, pre_alembic, senza_id_risorse, status_per_nome, status_seed, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 
 TIPI_DI_SEMPRE = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
@@ -359,7 +359,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
     dopo = client.get("/api/forge/meta", headers=master).json()
     assert dopo["gods"] == meta["gods"] and dopo["spheres"] == meta["spheres"]
     assert dopo["mech"]["damage_types"] == meta["mech"]["damage_types"] == TIPI_DI_OGGI
-    assert dopo["mech"]["status"] == meta["mech"]["status"]
+    assert status_per_nome(dopo["mech"]["status"]) == status_per_nome(meta["mech"]["status"])  # D356: gli id rinascono
 
 
 def a_0009():

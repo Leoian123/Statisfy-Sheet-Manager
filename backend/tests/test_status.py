@@ -18,7 +18,7 @@ from app import catalogo, config, decisioni, engine as E, mech as MECH, status, 
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_seed
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_per_nome, status_seed
 from migrations.runner import _config, prepara, verifica
 from test_scontri import give, start
 
@@ -70,7 +70,7 @@ def revisione(quale="0008"):
 def meta_status(client, master):
     r = client.get("/api/forge/meta", headers=master)
     assert r.status_code == 200, r.text
-    return r.json()["mech"]["status"]
+    return status_per_nome(r.json()["mech"]["status"])  # D356: il vocabolario è per id; qui si confronta per nome
 
 
 def conta(c, tabelle=TABELLE + ("voce", "voce_alias", "voce_flag")):
@@ -225,7 +225,7 @@ def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
         conti = conta(c)
         assert revisione().trasforma(c) == {"status": 0, "flag": 0}
         assert conta(c) == conti
-    m = next(v for v in meta_status(client, master)["status"].values() if v["nome"] == "Veleno")  # D356: per id
+    m = meta_status(client, master)["status"]["Veleno"]
     assert m["stack_max"] == 7 and m["mod"] == {}
 
 
@@ -530,7 +530,7 @@ def test_no_free_status_can_be_created_from_an_ability(client, master):
     with SessionLocal() as db:  # nessuna voce è nata: né da una scheda, né dalla Forgia, né dallo scontro
         assert db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo == "status")) == prima
         assert status.id_di(db, "Unto") is None and status.id_di(db, "Fradicio") is None
-    assert {v["nome"] for v in meta_status(client, master)["status"].values()} == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)
+    assert set(meta_status(client, master)["status"]) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_AGGIUNTI)
 
 
 def test_unknown_names_still_work_as_plain_labels(client):
