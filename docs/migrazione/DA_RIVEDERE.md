@@ -2012,9 +2012,46 @@ Dove: le scritture a passi (il tempo, uno status, un level up) rileggevano le de
 **Serie dei test** (`-n 2`, questa macchina, mentre nient'altro girava): prima 374 s di pytest (6 min 19 s in tutto, 1534 test, misurata su `a92c9da`), dopo 353 s (5 min 56 s, 1541 test: +7 in `test_memo.py`), circa −6%. Le storiche (`-m storico`): 140 test verdi, 549 s (il loro tempo è la catena delle revisioni, non le richieste). Il guadagno della serie è più piccolo di quello delle istruzioni: la maggior parte dei test fa letture e scritture sul catalogo (che buttano la memoria, com'è giusto) e il resto del tempo di una richiesta è Python (serializzare, calcolare).
 
 Non fatto, da decidere:
-1. **Una memoria del catalogo fra richieste** (di processo): il contatore di processo di `memo` la renderebbe corretta per ogni scrittura che passa da SQLAlchemy, e toglierebbe ~30 istruzioni a ogni scheda. Ma ogni scrittura fuori da SQLAlchemy la ingannerebbe: i test copiano il DB modello sopra quello dell'app (API di backup di SQLite) e un ripristino a mano farebbe lo stesso; servirebbe un controllo per richiesta (`PRAGMA data_version` per connessione, un'istruzione) o un aggancio in quei punti. Lo faccio?
+1. **Una memoria del catalogo fra richieste** (di processo): il contatore di processo di `memo` la renderebbe corretta per ogni scrittura che passa da SQLAlchemy, e toglierebbe ~30 istruzioni a ogni scheda. Ma ogni scrittura fuori da SQLAlchemy la ingannerebbe: i test copiano il DB modello sopra quello dell'app (API di backup di SQLite) e un ripristino a mano farebbe lo stesso; servirebbe un controllo per richiesta (`PRAGMA data_version` per connessione, un'istruzione) o un aggancio in quei punti. Lo faccio? **Risposta: sì (D367). Fatto: sotto, «Ottimizzazione, giro 6: D367».**
 2. **I modificatori e le fonti di un portatore** (`concessioni.vincolanti`, `modificatori.del_portatore`) si buttano a ogni flush, anche quando la scrittura non li tocca (l'orologio, una risorsa): in `tempo/avanza` sono ancora ~60 delle 152 istruzioni. Farli dipendere dalle sole tabelle che leggono è possibile, ma leggono anche attributi del portatore già caricato (la razza, la classe), che il registro delle letture non vede: va dichiarato a mano per ogni fonte. Non toccato.
 3. **`db.get` di voci, titoli, regni** già letti si ripete quando la sessione li ha dimenticati (mappa delle identità debole, scelta 4100): qualche istruzione per scheda. Non toccato.
+
+## Ottimizzazione, giro 6: D367
+
+La memoria del catalogo vale anche fra una richiesta e l'altra. Solo prestazioni, nessun cambiamento al tavolo (scelte 4750–4758 in DECISIONI). Codice in `backend/app/memo.py` (in fondo, «fra le richieste») e `backend/app/db.py` (`data_version`); prove in `test_memo.py` (7 nuove).
+
+**Misura** (lo script del giro 5, sul DB del seed con il client dei test: 313 richieste, ogni `GET /api/…` senza parametri, la scheda, le abilità e gli oggetti di ogni PG, missioni, regni, status addosso, come Master e come i due giocatori, poi status dati, level up, tempo che passa, abilità date e create). **Le 313 risposte sono identiche** prima e dopo (codice e JSON con `sort_keys`, a meno degli orari veri), in due giri di misura su tre. Nel terzo cambiava l'ordine dei modificatori dei titoli nella scheda di un PG: il seed scrive `acquisito_at` al secondo, e quando una sua esecuzione scavalca un secondo l'ordine «dal più vecchio» cambia; succede anche senza D367, non dipende dalla memoria. Istruzioni in tutto: 7985 → 6489 (−19%); lo script nel suo insieme da ~24 s a ~22,5 s. Per richiesta (media):
+
+| rotta | prima | dopo |
+|---|---|---|
+| `GET /api/characters/{id}/abilita` (Master) | 186 | 146 |
+| `GET /api/gesto/entita` (Master) | 164 | 128 |
+| `POST /api/tempo/avanza` (2 PG) | 156 | 129 |
+| `GET /api/forge/board` | 133 | 97 |
+| `GET /api/tickets/incanti/meta` | 131 | 108 |
+| `GET /api/characters` (Master) | 130 | 90 |
+| `GET /api/forge/meta` | 128 | 107 |
+| `GET /api/gesto/entita` (giocatore) | 120 | 84 |
+| `POST /api/status/portatori/pg/{id}` | 111 | 88 |
+| `POST /api/characters/{id}/level-up` | 98 | 72 |
+| `GET /api/scontri/candidati` | 85 | 68 |
+| `GET /api/characters/{id}` (Master, 18 letture) | 82 | 57 |
+| `POST /api/abilita/portatori/pg/{id}` | 72 | 51 |
+| `GET /api/abilita` | 67 | 60 |
+| `GET /api/characters` (giocatore) | 42 | 22 |
+| `GET /api/characters/{id}` (giocatore) | 23 | 17 |
+| `GET /api/status` | 22 | 13 |
+| `POST /api/abilita`, `GET /api/gruppi` | 74, 29 | 75, 30 (+1: il `PRAGMA`, e la richiesta scrive il catalogo) |
+| `GET /api/regni`, `GET /api/missioni`, `GET /api/png/…`, `GET /api/catalogo/export` | uguali o −1 | |
+
+**Serie dei test**: vedi TEST.md. Nei test il guadagno è piccolo per costruzione: ogni test chiude le connessioni e copia il DB modello (connessione nuova → la memoria si butta), e molti test scrivono il catalogo.
+
+Da sapere (rischi residui):
+1. **Una scrittura dello stato confermata da un'altra connessione del pool butta la memoria** (non si distingue da una scrittura da fuori, scelta 4752). Con richieste in parallelo (il browser ne manda diverse) il risparmio cala; le risposte restano giuste. Si potrebbe distinguere contando le conferme dell'app mentre tengono il lock di scrittura di SQLite (una connessione «sentinella» letta prima e dopo ogni conferma): non fatto, più codice per un guadagno che oggi non si misura.
+2. **Il controllo è una volta per sessione**: una scrittura da fuori fatta mentre una richiesta è in corso si vede dalla richiesta dopo (come già per la memoria della sessione).
+3. **I valori con `copia=False` sono condivisi fra richieste e thread**: chi li modificasse sporcherebbe le richieste dopo (scelta 4756). Nessuno lo fa oggi.
+4. **Un calcolo del catalogo non deve leggere oggetti dello stato già caricati senza SQL** (limite già scritto nel giro 5): prima l'errore restava nella sessione, ora passerebbe alle richieste dopo. Le definizioni di oggi non ricevono portatori.
+5. Cinque calcoli restituiscono oggetti ORM e restano della sessione (scelta 4755): le concessioni di un gruppo di fonti, le righe vincolate delle statistiche, i tipi di possedimento, la scala e le fasce della reputazione. Renderli valori semplici toglierebbe altre istruzioni; non toccati (cambierebbe chi li usa).
 
 ## Regni, passo 2: le viste del giocatore (scelte 4120–4122)
 
