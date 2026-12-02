@@ -19,12 +19,12 @@ import { Tabs } from "../components/Tabs";
 import { Win } from "../components/Win";
 import "../styles/abilita.css";
 import "../styles/missioni.css";
-import "../styles/regni.css";
+import "../styles/regniMaster.css";
 
 type Vista = "regni" | "possedimenti" | "vassallaggi" | "pezzi" | "storia";
 const VISTE: Vista[] = ["regni", "possedimenti", "vassallaggi", "pezzi", "storia"];
 
-export function Regni() {
+export function RegniMaster() {
   const [cerca, setCerca] = useSearchParams();
   const { dati, errore, ricarica } = useDati();
   const v = cerca.get("vista");

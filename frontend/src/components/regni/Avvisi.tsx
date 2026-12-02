@@ -6,12 +6,12 @@ import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { regniApi, type AvvisoRegno } from "../../api/regni";
-import { ordinaAvvisiRegni } from "../../lib/regni";
+import { ordinaAvvisiRegni } from "../../lib/regniMaster";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
 import { useAzione } from "./Comuni";
 import "../../styles/missioni.css";
-import "../../styles/regni.css";
+import "../../styles/regniMaster.css";
 
 const CHIP: Record<AvvisoRegno["tipo"], { t: string; c: string }> = {
   occupante_morto: { t: "successione", c: "bad" }, mandato_scaduto: { t: "mandato", c: "warn" }, seggio_vacante: { t: "seggio vuoto", c: "warn" },

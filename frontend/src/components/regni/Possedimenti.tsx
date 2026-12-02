@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import { regniApi, type Dominio, type Possedimento, type TipoTitolare } from "../../api/regni";
-import { chiConTipo, numero, quando, testoModificatore } from "../../lib/regni";
+import { chiConTipo, numero, quando, testoModificatore } from "../../lib/regniMaster";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Campo, altezza } from "../catalogo/Comuni";

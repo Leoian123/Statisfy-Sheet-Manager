@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { regniApi, type Vassallaggio } from "../../api/regni";
-import { chiConTipo, quando } from "../../lib/regni";
+import { chiConTipo, quando } from "../../lib/regniMaster";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { SceltaChi, chiDa, useAzione, type Dati } from "./Comuni";

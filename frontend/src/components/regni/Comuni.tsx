@@ -7,7 +7,7 @@ import { gruppiApi } from "../../api/gruppi";
 import { missioniApi, type VoceEditor } from "../../api/missioni";
 import { regniApi, type Chi, type Entita, type Evento, type Pezzi, type Regno, type TipoChi } from "../../api/regni";
 import { chiave, daChiave } from "../../lib/missioni";
-import { NOMI_UNITA, erroreQuote, quando, secondiLunghi, testoEvento, unitaLunga } from "../../lib/regni";
+import { NOMI_UNITA, erroreQuote, quando, secondiLunghi, testoEvento, unitaLunga } from "../../lib/regniMaster";
 import { useToast } from "../Toast";
 
 export interface Opz { id: number; nome: string }

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { regniApi, type RegnoDettaglio, type Seggio, type Successione } from "../../api/regni";
 import { chiave, durataBreve } from "../../lib/missioni";
-import { chiConTipo, quando, testoDurata } from "../../lib/regni";
+import { chiConTipo, quando, testoDurata } from "../../lib/regniMaster";
 import { Win } from "../Win";
 import { Campo } from "../catalogo/Comuni";
 import { DurataLunga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, tuttiSeggi, useAzione, vociDi, type Dati } from "./Comuni";

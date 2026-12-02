@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { regniApi, type RegnoDettaglio, type Relazione } from "../../api/regni";
-import { chiConTipo, numero, quando, testoModificatore } from "../../lib/regni";
+import { chiConTipo, numero, quando, testoModificatore } from "../../lib/regniMaster";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Campo } from "../catalogo/Comuni";

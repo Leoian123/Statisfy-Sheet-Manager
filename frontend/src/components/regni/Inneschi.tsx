@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { regniApi, type Innesco, type InnescoCorpo } from "../../api/regni";
 import { giornoDi, oraDi, secondiOrologio } from "../../lib/missioni";
-import { numero, quando, testoDurata } from "../../lib/regni";
+import { numero, quando, testoDurata } from "../../lib/regniMaster";
 import { DurataLunga, Riga, SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
 
 type Di = { regno_id: number } | { vassallaggio_id: number };
