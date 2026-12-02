@@ -1580,6 +1580,7 @@ Test riscritti, e perché:
 - `test_master_edit.py::test_master_edits_level_exp_header`: il Master cambia `cittadinanza_id`, non più `regno` (che ora è un 422).
 - `test_migrazioni.py::test_foreign_keys_are_on_for_every_connection`: il PG di prova non ha più la colonna `regno`.
 - `test_png.py::test_preset_senza_errori_e_prove_ok`, `test_razza_rara_avvisa`, `test_nuovo_bambino_e_elfo`: i popoli dei regni non sono più nel file del generatore; le prove che ne dipendono ricevono il catalogo con il mondo del database (fixture `mondo`).
+- Le prove storiche che scendono sotto la 0067 e risalgono: i regni rinascono con id nuovi, quindi le schede si confrontano con partenza e cittadinanza per nome (`conftest.senza_id_regni`, dentro `senza_id_risorse`; `test_status_istanze.py` lo usa anche da sé), e i conteggi delle voci tolgono quelle dei regni (`test_d80_d82.py::test_revision_0021_back_and_forth_keeps_what_it_can`, `test_passo7a.py::test_revision_on_a_0012_db_and_back`, `test_d113_a.py::test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan`). `test_d107.py::test_revision_0031_is_idempotent_on_an_empty_db`: `characters` ha anche la foreign key verso `regno`. `test_d224_d228.py::test_revision_0058_removes_the_old_board_duplicates_and_goes_back_and_forth`: alla 0057 legge `characters` senza il modello dell'app (che ha le colonne dei regni).
 
 Scelte da guardare (ipotesi adottate):
 

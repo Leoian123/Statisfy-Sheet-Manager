@@ -255,7 +255,7 @@ def test_revision_0031_is_idempotent_on_an_empty_db(tmp_path):
         assert not TOLTE_PG & set(_colonne(c, "characters")) and not TOLTE_PNG & set(_colonne(c, "npcs"))
         # gli indici e le foreign key di `characters` e `npcs` sono sopravvissuti alla ricostruzione
         assert {i["name"] for i in inspect(c).get_indexes("characters")} >= {"ix_characters_name_key", "ix_characters_razza_id"}
-        assert {f["referred_table"] for f in inspect(c).get_foreign_keys("characters")} == {"users", "razza"}
+        assert {f["referred_table"] for f in inspect(c).get_foreign_keys("characters")} == {"users", "razza", "regno"}  # 0067
         assert {f["referred_table"] for f in inspect(c).get_foreign_keys("npcs")} == {"razza"}
     assert verifica(eng) == []
     eng.dispose()

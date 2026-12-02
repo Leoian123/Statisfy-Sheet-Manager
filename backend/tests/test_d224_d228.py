@@ -178,8 +178,12 @@ def test_revision_0058_removes_the_old_board_duplicates_and_goes_back_and_forth(
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0057")
     engine.dispose()
-    with SessionLocal() as db:  # tornando indietro nulla cambia
-        assert db.get(Character, 1).combat["cooldowns"] == [{"name": "Comando", "turns": 2}]
+    # tornando indietro nulla cambia. Letto senza il modello dell'app: alla 0057 `characters` non ha ancora le colonne
+    # dei regni (revisione 0067)
+    import sqlalchemy as sa
+    chars = sa.table("characters", sa.column("id", sa.Integer), sa.column("combat", sa.JSON))
+    with engine.connect() as conn:
+        assert conn.scalar(sa.select(chars.c.combat).where(chars.c.id == 1))["cooldowns"] == [{"name": "Comando", "turns": 2}]
     engine.dispose()
     with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
         assert prepara(config.DATABASE_URL, copia=False)["da"] == "0057"

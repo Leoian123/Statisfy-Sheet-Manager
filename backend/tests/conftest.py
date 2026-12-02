@@ -265,6 +265,12 @@ def status_seed() -> dict:
     return status.tabella(defs, tipi_danno=TD.tabella(sfere_seed(), domini_seed(), defs))
 
 
+def senza_id_regni(scheda: dict) -> dict:
+    """La scheda con il regno di partenza e la cittadinanza per nome (D291, D298): scendendo sotto la revisione 0067 i
+    regni se ne vanno e risalendo rinascono con id nuovi; il regno resta lo stesso (lo riconosce il nome)."""
+    return {**scheda, **{k: (scheda[k] or {}).get("nome") for k in ("regno_di_partenza", "cittadinanza") if k in scheda}}
+
+
 def senza_id_risorse(scheda: dict) -> dict:
     """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
     ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico. Lo stesso per l'id della
@@ -273,7 +279,7 @@ def senza_id_risorse(scheda: dict) -> dict:
                 if d.get("contributi") else d for d in scheda.get("derived") or []]
     # Le copie degli oggetti non si confrontano: un DB riportato prima della revisione 0049 e rimigrato le perde
     # (D59, D161), mentre il seed le consegna con la classe (D170, pacchetto B degli oggetti)
-    scheda = {k: v for k, v in scheda.items() if k != "oggetti"}
+    scheda = {k: v for k, v in senza_id_regni(scheda).items() if k != "oggetti"}
     return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []],
             **({"derived": derivate} if "derived" in scheda else {})}
 

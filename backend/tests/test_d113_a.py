@@ -145,7 +145,8 @@ def test_revision_0036_on_the_revisions_db_gives_the_counts_of_the_plan(client, 
     with SessionLocal() as db:
         assert status.id_di(db, "Sfortuna") == massimo + 1
         # poi la 0049 semina le categorie degli oggetti e le monete
-        oggetti = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.in_(("categoria_oggetto", "oggetto"))))
+        # e la 0067 il mondo dei regni (D289): tutte voci nate dopo la «Sfortuna»
+        oggetti = db.scalar(select(func.count()).select_from(Voce).where(Voce.id > massimo + 1))
     r = client.post(S, json={"nome": "Nuovo", "polarita": "buono"}, headers=master)
     assert r.status_code == 201 and r.json()["id"] == massimo + 2 + oggetti
 

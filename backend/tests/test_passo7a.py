@@ -485,7 +485,8 @@ def test_revision_on_a_0012_db_and_back(client, master):
     prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
     with SessionLocal() as db:
         voci_prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(
-            ("abilita", "categoria_skill", "categoria_oggetto", "oggetto"))))  # le voci degli oggetti nascono con la 0049
+            ("abilita", "categoria_skill", "categoria_oggetto", "oggetto", "regno", "forma_governo", "tipo_possedimento",
+             "tipo_relazione", "legge_successione", "misura", "piano"))))  # gli oggetti nascono con la 0049, i regni con la 0067
     engine.dispose()
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0012")
