@@ -13,7 +13,7 @@ const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 // ---------------------------------------------------------------- statistiche
 export interface StatisticaDef extends Voce {
   codice: string; descrizione: string; di_sistema: boolean;
-  /** fra `fede` e `fortuna` */
+  /** fra `fede`, `fortuna` e `autorita` (D364) */
   flags: string[];
   /** quante schede la hanno */
   portatori: number;

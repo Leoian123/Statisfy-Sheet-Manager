@@ -207,12 +207,12 @@ const kelvin: Stored = {
   ],
   magia: { nucleo: 4, talenti: 0 },
   resources: { hp: 2410, mp: 640, sp: 2900 },
-  famigli: { controllo: 1, legati: 2, esemplari: [
+  famigli: { controllo: 2, legati: 2, esemplari: [
     { id: 1, nome: "Celsius", nome_proprio: "Celsius", specie: specieMock(901, "Topo dei Ghiacci"), livello: 56, exp_pct: 0, viva: true,
-      descrizione: "Passiva: Aura di gelo", statistiche: [], risorse: [], legame_id: 1,
+      descrizione: "Passiva: Aura di gelo", statistiche: [], risorse: [], legame_id: 1, maledizioni: [],
       abilita: [abMock(1, 911, "Mimetismo nella neve", 4, 10), abMock(2, 912, "Morso glaciale", 6, 30)] },
     { id: 2, nome: "Fahrenheit", nome_proprio: "Fahrenheit", specie: specieMock(902, "Wyrm del Fuoco"), livello: 3, exp_pct: 0, viva: true,
-      descrizione: "Passiva: Immunità alla lava", statistiche: [], risorse: [], legame_id: 2, abilita: [abMock(3, 913, "Ignis", 9, 0)] },
+      descrizione: "Passiva: Immunità alla lava", statistiche: [], risorse: [], legame_id: 2, maledizioni: [], abilita: [abMock(3, 913, "Ignis", 9, 0)] },
   ] },
   // D341, D343 (revisione 0073): la maledizione è uno status del ramo «Maledizione» addosso, con la descrizione di prima
   maledizioni: [{

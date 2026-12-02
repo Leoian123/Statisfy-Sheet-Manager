@@ -2,7 +2,7 @@
 // o l'esemplare di una creatura, in qualunque momento. Lo status si sceglie dal catalogo; le regole (stack, soglia,
 // combinazioni) le applica solo il server. Gli status di un PG arrivano anche con la sua scheda (`Character.status`).
 import { request } from "./client";
-import type { StatusAddosso } from "./types";
+import type { Maledizione, StatusAddosso } from "./types";
 
 export type { StatusAddosso };
 /** Definizione di uno status nel catalogo (ciò che serve per sceglierlo). */
@@ -48,6 +48,8 @@ export function durataDi(s: Pick<StatusAddosso, "durata_s" | "finche_origine" | 
 export const statusApi = {
   catalogo: () => request<{ status: StatusDef[] }>("GET", "/status"),
   addosso: (tipo: TipoPortatore, id: number) => request<Addosso>("GET", `/status/portatori/${tipo}/${id}`),
+  /** D362: le sole maledizioni addosso a un PG, un PNG o un esemplare, come la tab «Maledizioni» */
+  maledizioni: (tipo: TipoPortatore, id: number) => request<{ maledizioni: Maledizione[] }>("GET", `/status/portatori/${tipo}/${id}/maledizioni`),
   applica: (tipo: TipoPortatore, id: number, body: ApplicaStatus) => request<Addosso>("POST", `/status/portatori/${tipo}/${id}`, body),
   modifica: (istanza: number, body: ModificaStatus) => request<Addosso>("PATCH", `/status/istanze/${istanza}`, body),
   rimuovi: (istanza: number) => request<Addosso>("DELETE", `/status/istanze/${istanza}`),

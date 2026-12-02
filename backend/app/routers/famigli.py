@@ -5,7 +5,9 @@ stessa forma di `famigli` nella scheda).
 Il Master:
 - `POST /api/famigli/pg/{char_id}` {specie_id, nome?, livello?, descrizione?, oltre_il_limite?}: lega un esemplare
   nuovo (D344); oltre il controllo del PG (D350) solo con `oltre_il_limite`;
-- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` {nome?, descrizione?, livello?, exp_pct?}: la rettifica (D347);
+- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` {nome?, descrizione?, livello?, exp_pct?}: la rettifica (D347).
+  Anche il giocatore, ma **solo `nome`** e solo per i pet del suo PG (D366): un altro campo o un esemplare che non è
+  legato al suo PG → 403; un PG non suo → 404 (come ogni rotta);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/exp` {pct}: l'esperienza, che fa salire di livello da sé (D347);
 - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame (l'esemplare resta nel mondo);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/abilita` {abilita_id, grado?, pct?}: un'abilità sua (D346);
@@ -14,7 +16,7 @@ Ogni risposta è ciò che risponde il `GET`.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -64,10 +66,10 @@ class AbilitaModifica(Corpo):
     pct: float | None = Field(None, ge=0, le=100, allow_inf_nan=False)
 
 
-def _risposta(db: Session, pg, **extra) -> dict:
+def _risposta(db: Session, pg, master: bool = True, **extra) -> dict:
     db.commit()
     db.refresh(pg)
-    return {**FM.per_scheda(db, pg), **extra}
+    return {**FM.per_scheda(db, pg, master=master), **extra}
 
 
 @router.get("/pg/{char_id}")
@@ -84,11 +86,23 @@ def lega(char_id: int, data: LegaIn, user: User = Depends(current_user), db: Ses
     return _risposta(db, pg, id=e.id)
 
 
-@router.patch("/pg/{char_id}/{esemplare_id}", dependencies=master)
-def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, db: Session = Depends(get_db)):
+@router.patch("/pg/{char_id}/{esemplare_id}")
+def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, user: User = Depends(current_user),
+              db: Session = Depends(get_db)):
+    """La rettifica del Master (D347); il giocatore cambia solo il nome dei pet del suo PG (D366)."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set}
+    if user.role != "master":
+        pg = pg_visibile(db, user, char_id)  # un PG non suo: 404, come ogni rotta (accesso.py)
+        if set(campi) - {"nome"}:
+            raise HTTPException(403, "Del tuo pet cambi solo il nome: livello, esperienza e descrizione li cambia il "
+                                     "Master (D366).")
+        e = FM.legato_o_none(db, pg, esemplare_id)
+        if e is None:
+            raise HTTPException(403, f"Non è un pet di {pg.name}: rinomini solo i tuoi (D366).")
+        fai(ERRORI, FM.rettifica, db, e, **campi)
+        return _risposta(db, pg, master=False, id=e.id)
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
-    campi = {k: getattr(data, k) for k in data.model_fields_set}
     if campi.get("livello", 0) is None or campi.get("exp_pct", 0) is None:
         fai(ERRORI, _rifiuta, "Livello ed esperienza non si svuotano.")
     fai(ERRORI, FM.rettifica, db, e, **campi)

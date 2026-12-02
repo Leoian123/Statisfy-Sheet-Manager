@@ -12,6 +12,7 @@ import {
 import type { Npc } from "../api/types";
 import { AbilitaPng } from "../components/AbilitaPersonaggio";
 import { TalentiPng } from "../components/TalentiPersonaggio";
+import { MaledizioniPortatore } from "../components/Maledizioni";
 import { OggettiPortatore } from "../components/oggetti/GestioneOggetti";
 import { Avatar, AttBar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
@@ -344,6 +345,12 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
             </Win>
           )}
           {n.dettaglio !== "comparsa" && <TalentiPng key={n.id} id={n.id} nome={n.name} />}
+          {n.dettaglio !== "comparsa" && (
+            <Win title="Maledizioni">
+              {/* D362: la stessa vista della tab del PG */}
+              <MaledizioniPortatore key={n.id} chi={{ tipo: "npc", id: n.id }} master />
+            </Win>
+          )}
           <Win title="Oggetti">
             <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
           </Win>

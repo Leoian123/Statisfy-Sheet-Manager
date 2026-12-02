@@ -127,6 +127,8 @@ export interface Esemplare {
   statistiche: { statistica_id: number; codice: string; nome: string; base: number; crescita: number; valore: number }[];
   risorse: { codice: string; nome: string; colore: string; valore: number | null; massimo: number | null }[];
   abilita: AbilitaEsemplare[]; legame_id: number | null;
+  /** D362: le maledizioni che ha addosso (le nascoste solo al Master), come la tab della scheda */
+  maledizioni: Maledizione[];
 }
 /** I pet del PG: il controllo (quanti ne può legare, D350), quanti ne ha, gli esemplari. */
 export interface Famigli { controllo: number; legati: number; esemplari: Esemplare[] }

@@ -4,8 +4,9 @@ Una maledizione è uno **status** del ramo «Maledizione», che nasce dal Malefi
 liste scritte sulla scheda. Il ramo lo dice il flag `maledizione`, che la radice porta e ogni derivato eredita (D119:
 un pezzo, mai un nome nel codice); dalla radice ogni maledizione eredita anche `persiste_alla_morte` e
 `non_dissolvibile`, nessuna durata suggerita e nessun `rimosso_dal_riposo` (D342). Si dà e si toglie come ogni status
-(app/status_istanze.py): il Master a mano, un'abilità (`status_rimuovi` che nomina il ramo), una missione che toglie
-(`missione_ricompensa.toglie`).
+(app/status_istanze.py): il Master a mano, un'abilità (`status_rimuovi` che nomina il ramo, oppure una maledizione
+sola, D361: lo stesso pezzo, che toglie lo status indicato e i suoi derivati), una missione che toglie
+(`missione_ricompensa.toglie`). Vale per ogni portatore: PG, PNG, esemplare (D362).
 
 Questo modulo non scrive le istanze: legge quelle del ramo per la scheda (`di`) e semina il ramo su un DB nuovo
 (`assicura_seed`, con la stessa funzione della revisione 0073).

@@ -19,7 +19,8 @@ due status, il sistema apre una richiesta di decisione (`combinazione_status`) c
 Il Master può dare, togliere e modificare uno status su qualsiasi portatore (PG, PNG, esemplare di creatura), in
 qualunque momento, dentro o fuori da uno scontro: `/portatori/{tipo}/{id}` e `/istanze/{id}`. Lo status si sceglie dal
 catalogo. Sono le tre operazioni di app/status_istanze.py; se il portatore è in uno scontro in corso, lo scontro le
-vede alla sua prossima azione.
+vede alla sua prossima azione. `GET /portatori/{tipo}/{id}/maledizioni` (D362): le sole maledizioni, come la tab
+della scheda (con ciò che fanno e concedono), per la scheda del PNG e dell'esemplare.
 
 **Il blocco di un'abilità (D89)**: lo stesso `POST /portatori/{tipo}/{id}` con `blocco` = {abilita_id, grado, rami}
 applica lo status come limite di un'abilità del personaggio: finché dura, l'abilità si usa a quel grado. È
@@ -36,6 +37,7 @@ from sqlalchemy.orm import Session
 from .. import applicazione as AP
 from .. import catalogo as voci
 from .. import concessioni as CONC
+from .. import maledizioni as MAL
 from .. import modificatori as MOD
 from .. import rules, status
 from .. import tipi_danno as TD
@@ -350,6 +352,13 @@ def _annota(p, righe: list[str]) -> None:
 def addosso(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
     """Gli status che il portatore ha addosso adesso."""
     return _addosso(db, _portatore(db, tipo, pid))
+
+
+@router.get("/portatori/{tipo}/{pid}/maledizioni")
+def maledizioni_addosso(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
+    """D362: le maledizioni che il portatore (PG, PNG, esemplare) ha addosso, nella forma della tab «Maledizioni»
+    della scheda (`maledizioni.di`), anche quelle nascoste al giocatore: la rotta è del Master."""
+    return {"maledizioni": MAL.di(db, _portatore(db, tipo, pid), nascosti=True)}
 
 
 @router.post("/portatori/{tipo}/{pid}", status_code=201)

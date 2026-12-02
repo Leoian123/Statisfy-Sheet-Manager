@@ -14,8 +14,10 @@ pezzo, mai un nome nel codice).
 - **Le abilità** (D346): quelle della specie sono le sue concessioni (la specie è una fonte, `concessioni`), lette
   adesso; quelle sue sono istanze di `pg_abilita` con `creatura_id`, che crescono come quelle di un PG.
 - **L'esperienza** (D347): `creatura_istanza.exp_pct`; a 100 l'esemplare sale di livello da sé. Il Master rettifica.
-- **Il controllo** (D350): quanti pet il PG può avere legati è la derivata `controllo` della sua scheda (base 1, poi i
-  modificatori). Legarne uno oltre il limite si rifiuta, salvo che il Master lo voglia (`oltre_il_limite`, D30).
+- **Il controllo** (D350, D364): quanti pet il PG può avere legati è la derivata `controllo` della sua scheda
+  (`1 + ⌊Autorità / 50⌋`, poi i modificatori: app/rules.py). Legarne uno oltre il limite si rifiuta, salvo che il
+  Master lo voglia (`oltre_il_limite`, D30).
+- **Il nome** (D366): il giocatore rinomina i pet del suo PG (`rettifica` con il solo nome; il controllo è della rotta).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -29,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import catalogo, concessioni, creature, memo, regole, risorse, rules, statistiche
+from . import catalogo, concessioni, creature, maledizioni, memo, regole, risorse, rules, statistiche
 from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import status as ST
@@ -257,10 +259,16 @@ def lega(db: Session, pg: Character, specie_id: int, *, nome: str | None = None,
     return e
 
 
+def legato_o_none(db: Session, pg: Character, esemplare_id) -> CreaturaIstanza | None:
+    """L'esemplare legato a quel PG; None se non c'è o non è suo."""
+    e = creature.esemplare(db, esemplare_id)
+    return e if e is not None and padrone_id(db, e) == pg.id else None
+
+
 def legato(db: Session, pg: Character, esemplare_id) -> CreaturaIstanza:
     """L'esemplare legato a quel PG; errore se non lo è."""
-    e = creature.esemplare(db, esemplare_id)
-    if e is None or padrone_id(db, e) != pg.id:
+    e = legato_o_none(db, pg, esemplare_id)
+    if e is None:
         raise FamiglioNonValido(f"Non è un pet di {pg.name}.")
     return e
 
@@ -355,11 +363,11 @@ def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) 
 
 # ---------------------------------------------------------------- lettura
 
-def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = None) -> dict:
+def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = None, master: bool = False) -> dict:
     """Un esemplare come lo mostrano la scheda del padrone e il bestiario: {id, nome, specie {id, nome, rarita,
     rarita_nome, cavalcabile, livello_riferimento}, livello, exp_pct, viva, descrizione, statistiche [{statistica_id,
     codice, nome, valore, base, crescita}], risorse [{codice, nome, colore, valore, massimo}], abilita (`abilita_di`),
-    legame_id (l'istanza di «Legame permanente»)}."""
+    legame_id (l'istanza di «Legame permanente»), maledizioni (D362: `maledizioni.di`, le nascoste solo al Master)}."""
     c = e.creatura
     righe = statistiche_specie(db, [c.voce_id]).get(c.voce_id, [])
     ri = scheda(db, e) if righe else {"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True}
@@ -376,6 +384,7 @@ def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = No
         "risorse": [{"codice": d["code"], "nome": d.get("nome") or d["code"], "colore": d.get("colore") or "",
                      "valore": attuali.get(d["code"]), "massimo": massimi.get(d["code"])} for d in ri["risorse"]],
         "abilita": abilita_di(db, e), "legame_id": legame_id,
+        "maledizioni": maledizioni.di(db, e, nascosti=master),
     }
 
 
@@ -388,7 +397,7 @@ def per_scheda(db: Session, pg: Character, ri: dict | None = None, *, master: bo
         if r.creatura_id in visti:
             continue
         visti.add(r.creatura_id)
-        esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id))
+        esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id, master=master))
     return {"controllo": rules.clean(controllo(ri)), "legati": len(esemplari), "esemplari": esemplari}
 
 

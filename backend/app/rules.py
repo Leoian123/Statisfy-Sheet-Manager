@@ -482,15 +482,23 @@ DERIVED: list[dict] = [
      "calc": lambda k, c, p: k("fortuna", p["divisore"]), "formula": "Fortuna / 100",
      "formula_for": lambda c, p: f"{_code(c, 'fortuna')} / {_f(p['divisore'])}",
      "explain": lambda k, c, p: k.testo("fortuna", p["divisore"])},
-    # D350 (revisione 0074): quanti pet può avere legati il PG, il **controllo**. Di base 1 (il parametro `base`):
-    # cresce con i modificatori che una fonte gli dà, sul valore o sul parametro (l'Allevatore «parte da 6» = una
-    # passiva della classe che imposta `base` a 6), come ogni derivata (D112, D119). È anche il limite al legare un pet
-    # nuovo (app/famigli.py)
-    {"key": "controllo", "label": "Controllo (pet)", "fmt": "int1", "src": "Regole (D350)", "params": {"base": 1},
-     "calc": lambda k, c, p: num(p["base"]), "formula": "1",
-     "formula_for": lambda c, p: _f(p["base"]),
-     "explain": lambda k, c, p: _f(p["base"]),
-     "note": lambda c: "Quanti pet il personaggio può avere legati: famigli, cavalcature, evocazioni (D350)."},
+    # D350 (revisione 0074), D364 (revisione 0076): quanti pet può avere legati il PG, il **controllo**. La formula
+    # cresce con l'Autorità (la statistica emergente con il flag `autorita`): `base + ⌊Autorità / divisore⌋`, di
+    # partenza 1 e 50 (+1 ogni 50 di Autorità; valori provvisori, D26). Nessun termine sul livello (D364). Come ogni
+    # derivata la cambiano i modificatori che una fonte le dà, sul valore o su un parametro (l'Allevatore «parte da
+    # 6» = una passiva della classe che imposta `base` a 6; il contributo dell'Autorità ha i suoi), D112, D119. È
+    # anche il limite al legare un pet nuovo (app/famigli.py)
+    {"key": "controllo", "label": "Controllo (pet)", "fmt": "int1", "src": "Regole (D350, D364)",
+     "params": {"base": 1, "divisore": 50},
+     "calc": lambda k, c, p: num(p["base"]) + (math.floor(k("autorita", p["divisore"]))
+                                               if _has_flag(c, "autorita") else 0),
+     "formula": "1 + ⌊Autorità / 50⌋",
+     "formula_for": lambda c, p: (f"{_f(p['base'])} + ⌊{_code(c, 'autorita')} / {_f(p['divisore'])}⌋"
+                                  if _has_flag(c, "autorita") else _f(p["base"])),
+     "explain": lambda k, c, p: (f"{_f(p['base'])} + ⌊{k.testo('autorita', p['divisore'])}⌋"
+                                 if _has_flag(c, "autorita") else _f(p["base"])),
+     "note": lambda c: "Quanti pet il personaggio può avere legati: famigli, cavalcature, evocazioni (D350). Cresce "
+                       "di 1 ogni 50 di Autorità (D364)."},
     {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
 ]
 DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati

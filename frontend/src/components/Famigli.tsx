@@ -1,10 +1,10 @@
 /* Scheda · tab «Pet» (D344–D350, revisione 0074): gli esemplari legati al PG dallo status «Legame permanente».
    Righe compatte: nome, specie, livello, le statistiche al livello; tutto il resto (descrizione, crescita, risorse,
    abilità della specie e sue) nel tooltip. In cima il controllo (D350): quanti pet ha su quanti ne può legare.
-   Il giocatore legge soltanto. Il Master lega un esemplare nuovo di una specie del bestiario (oltre il controllo solo
+   Il giocatore legge e cambia solo il nome dei suoi pet (D366). Il Master lega un esemplare nuovo di una specie del bestiario (oltre il controllo solo
    scegliendo «oltre il limite»), apre un pet per correggerlo (D347: nome, livello, esperienza), dargli esperienza,
    dargli o togliergli abilità sue (D346) e scioglie il legame. Statistiche, crescita e abilità della specie si
-   scrivono nel bestiario. */
+   scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni». */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { abilitaApi, type AbilitaDef } from "../api/abilita";
@@ -12,7 +12,8 @@ import { catalogoApi, type CreaturaDef } from "../api/catalogo";
 import { errorText } from "../api/client";
 import { famigliApi } from "../api/famigli";
 import type { Character, Esemplare } from "../api/types";
-import { abilitaDa, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
+import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
+import { MaledizioniPortatore } from "./Maledizioni";
 import { InlineError } from "./Status";
 
 interface Props { c: Character; master: boolean; onReload: () => void }
@@ -22,6 +23,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
   const [specie, setSpecie] = useState<CreaturaDef[] | null>(null);
   const [lega, setLega] = useState<{ specie: number | null; nome: string; livello: string; oltre: boolean } | null>(null);
   const [aperto, setAperto] = useState<number | null>(null);
+  const [rinomina, setRinomina] = useState<{ id: number; nome: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +56,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
     <div className="stack" style={{ gap: 6 }}>
       <div className="row">
         <span className={`chip ${f.legati > f.controllo ? "warn" : "gold"} num`}
-          title="Controllo (D350): quanti pet il personaggio può avere legati. È una derivata della scheda: base 1, la cambiano i modificatori (abilità, titoli, status…).">
+          title="Controllo (D350, D364): quanti pet il personaggio può avere legati. È una derivata della scheda: 1 + 1 ogni 50 di Autorità, poi i modificatori (abilità, titoli, status…).">
           Controllo {testoControllo(f)}
         </span>
         <span className="spacer" />
@@ -68,6 +70,9 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             <span className="small pg-list-txt">{[e.nome !== e.specie.nome ? e.specie.nome : "", rigaStatistiche(e) || e.descrizione].filter(Boolean).join(" · ")}</span>
             {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
             {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
+            {e.maledizioni.length > 0 && <span className="chip bad" title={e.maledizioni.map((m) => m.nome).join("\n")}>{e.maledizioni.length} maledizion{e.maledizioni.length === 1 ? "e" : "i"}</span>}
+            {!master && <button type="button" className="btn icon ghost" aria-label={`Rinomina ${e.nome}`} title="Cambia il nome del tuo pet (D366)"
+              onClick={() => setRinomina(rinomina?.id === e.id ? null : { id: e.id, nome: e.nome_proprio ?? "" })}>✎</button>}
             {master && <button type="button" className="btn icon ghost" aria-label={`Apri ${e.nome}`} title="Correggi, dai esperienza o abilità"
               onClick={() => setAperto(aperto === e.id ? null : e.id)}>✎</button>}
             {master && <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Sciogli ${e.nome}`}
@@ -77,6 +82,19 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
         ))}</ul>
       ) : <div className="sc-empty muted small">Nessun pet.</div>}
       {error && <InlineError message={error} />}
+      {!master && rinomina && (
+        <div className="lu-form pg-st-form anim-in">
+          <div className="field pg-st-chi"><label className="label" htmlFor="fam-rin">Nome del pet</label>
+            <input className="input" id="fam-rin" maxLength={80} autoFocus placeholder="quello della specie" value={rinomina.nome}
+              onChange={(x) => setRinomina({ ...rinomina, nome: x.target.value })}
+              onKeyDown={(x) => { if (x.key === "Enter") { x.preventDefault(); void fai(() => famigliApi.rettifica(c.id, rinomina.id, { nome: nomePet(rinomina.nome) })).then((ok) => ok && setRinomina(null)); } }} /></div>
+          <div className="row">
+            <button type="button" className="btn primary" disabled={busy}
+              onClick={() => fai(() => famigliApi.rettifica(c.id, rinomina.id, { nome: nomePet(rinomina.nome) })).then((ok) => ok && setRinomina(null))}>Rinomina</button>
+            <button type="button" className="btn ghost" onClick={() => setRinomina(null)}>Annulla</button>
+          </div>
+        </div>
+      )}
       {master && lega && (
         !specie ? <p className="small muted">Caricamento del bestiario…</p> : !specie.length
           ? <p className="small muted">Il bestiario è vuoto: crea la specie nel <Link to="/master/catalogo/bestiario">bestiario</Link>.</p> : (
@@ -101,13 +119,13 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             </div>
           )
       )}
-      {master && sel && <PannelloEsemplare key={sel.id} pg={c.id} e={sel} busy={busy} fai={fai} chiudi={() => setAperto(null)} />}
+      {master && sel && <PannelloEsemplare key={sel.id} pg={c.id} e={sel} busy={busy} fai={fai} chiudi={() => setAperto(null)} onReload={onReload} />}
     </div>
   );
 }
 
-function PannelloEsemplare({ pg, e, busy, fai, chiudi }: {
-  pg: number; e: Esemplare; busy: boolean; fai: (op: () => Promise<unknown>) => Promise<boolean>; chiudi: () => void;
+function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
+  pg: number; e: Esemplare; busy: boolean; fai: (op: () => Promise<unknown>) => Promise<boolean>; chiudi: () => void; onReload: () => void;
 }) {
   const [m, setM] = useState({ nome: e.nome_proprio ?? "", livello: String(e.livello), exp: String(e.exp_pct), dai: "" });
   const [cat, setCat] = useState<AbilitaDef[] | null>(null);
@@ -167,6 +185,10 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi }: {
                 onClick={() => scelta != null && fai(() => famigliApi.daiAbilita(pg, e.id, { abilita_id: scelta }))}>Dai</button>
             </>}
         </div>
+      </div>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <span className="label">Maledizioni</span>
+        <MaledizioniPortatore chi={{ tipo: "creatura", id: e.id }} lista={e.maledizioni} master onReload={onReload} />
       </div>
     </div>
   );

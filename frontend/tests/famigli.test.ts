@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Esemplare } from "../src/api/types.ts";
-import { erroreStatSpecie, posti, righeStatSpecie, rigaStatistiche, testoControllo, tipEsemplare, valoreAlLivello } from "../src/lib/famigli.ts";
+import { erroreStatSpecie, nomePet, posti, righeStatSpecie, rigaStatistiche, testoControllo, tipEsemplare, valoreAlLivello } from "../src/lib/famigli.ts";
 
 const es = (extra: Partial<Esemplare> = {}): Esemplare => ({
   id: 1, nome: "Celsius", nome_proprio: "Celsius",
@@ -13,7 +13,7 @@ const es = (extra: Partial<Esemplare> = {}): Esemplare => ({
     { id: null, abilita_id: 5, nome: "Morso glaciale", tipo: "skill", descrizione: "", grado: 1, pct: 0, x: 10, da: "specie" },
     { id: 7, abilita_id: 6, nome: "Mimetismo nella neve", tipo: "skill", descrizione: "", grado: 4, pct: 10, x: 10, da: "sua" },
   ],
-  legame_id: 1, ...extra,
+  legame_id: 1, maledizioni: [], ...extra,
 });
 
 test("D345: base al livello di riferimento più crescita × rarità per ogni livello, mai sotto zero", () => {
@@ -47,4 +47,17 @@ test("D345: le righe di statistica della specie si controllano prima di mandarle
   assert.equal(erroreStatSpecie([{ statistica_id: 1, base: "-1", crescita: "" }]), "Il valore di base è un numero da 0 in su.");
   assert.equal(erroreStatSpecie([{ statistica_id: 1, base: "2,5", crescita: "-1" }]), "");
   assert.deepEqual(righeStatSpecie([{ statistica_id: 1, base: "2,5", crescita: "" }]), [{ statistica_id: 1, base: 2.5, crescita: 0 }]);
+});
+
+test("D366: il nome che il giocatore dà al suo pet; vuoto torna quello della specie", () => {
+  assert.equal(nomePet("  Brina  "), "Brina");
+  assert.equal(nomePet("   "), null);
+  assert.equal(nomePet("x".repeat(100))?.length, 80);
+});
+
+test("D362: le maledizioni del pet nel tooltip, per nome", () => {
+  const m = { id: 1, status_id: 3, nome: "Iattura", polarita: "cattivo" as const, durata_s: null, turni: 0, stack: 1, valore: 0,
+    descrizione: "", chiave: "", origine_voce_id: null, applicata_at: "", visibile: true, flags: [], effetti: [], concede: [] };
+  assert.match(tipEsemplare(es({ maledizioni: [m] })), /Maledizioni: Iattura/);
+  assert.doesNotMatch(tipEsemplare(es()), /Maledizioni/);
 });
