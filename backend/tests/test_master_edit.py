@@ -80,7 +80,6 @@ def test_master_edits_lists(client, master):
         # l'inventario (D163: gli oggetti sono istanze, test_oggetti_a.py)
         "pets": [{"name": "Celsius", "species": "Topo", "lvl": 57, "passive": "Gelo",
                   "skills": [{"name": "Morso", "lvl": 7, "pct": 0}]}],
-        "curses": [{"name": "Braccio", "desc": "d", "bonus": "b", "malus": "m"}],
     }
     before = get(client, master, kid)
     kept = {k: {it.get("id") for it in v} for k, v in body.items()}
@@ -147,13 +146,11 @@ def test_editing_one_element_keeps_every_id(client, master):
     # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; la stessa regola si prova sui famigli
     kid = kelvin_id(client, master)
     c = get(client, master, kid)
-    # (dalla 0060 le quest non sono più una lista della scheda, D244: la seconda lista sono le maledizioni)
-    before = {f: [it["id"] for it in c[f]] for f in ("pets", "curses")}
+    # (dalla 0060 le quest non sono più una lista della scheda, D244; dalla 0073 nemmeno le maledizioni, D341)
+    before = {f: [it["id"] for it in c[f]] for f in ("pets",)}
     titles = c["pets"]
     titles[0] = {**titles[0], "lvl": 58}
-    curses = c["curses"]
-    curses[0] = {**curses[0], "malus": "−3 livelli"}
-    r = patch(client, master, kid, {"pets": titles, "curses": curses})
+    r = patch(client, master, kid, {"pets": titles})
     assert r.status_code == 200, r.text
     after = r.json()
     assert {f: [it["id"] for it in after[f]] for f in before} == before
@@ -210,10 +207,10 @@ def test_player_cannot_remove(client, p1):
 def test_ids_assigned_on_every_save_and_by_migration(client):
     with SessionLocal() as db:
         c = db.query(Character).filter_by(name="Kelvin").one()
-        c.curses = [*c.curses, {"name": "Scritta da un altro percorso", "desc": "", "bonus": "", "malus": ""}]
+        c.pets = [*c.pets, {"name": "Scritto da un altro percorso", "lvl": 1}]
         db.commit()
         db.refresh(c)
-        assert c.curses[-1]["id"].startswith("el-")
+        assert c.pets[-1]["id"].startswith("el-")
         # un DB vecchio, senza id: la migrazione li assegna e la seconda volta non cambia nulla
         from sqlalchemy import update
         db.execute(update(Character).where(Character.id == c.id).values(pets=[{"name": "Vecchio", "lvl": 1}]))

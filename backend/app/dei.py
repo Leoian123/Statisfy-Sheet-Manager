@@ -9,7 +9,10 @@ collegato per id (`dominio_id`); `domain` nelle definizioni è il nome della voc
 anche un tipo di danno, quello dei miracoli concessi dal suo dio: l'elenco dei tipi lo compone app/tipi_danno.py da
 `domini`. **D152**: i domini sono un albero, come le sfere: ognuno può derivare da un altro (`genitore_id`), e il
 danno di un dominio derivato è anche danno del genitore. Ogni dio ha il suo dominio e ogni dominio è di un dio solo
-(il database lo garantisce): un dominio nasce con il suo dio, e non si toglie.
+(il database lo garantisce): un dominio nasce con il suo dio, e non si toglie. **D340**: avere un dio è un pezzo che
+a un dominio può mancare. Il Master crea un dominio senza dio dal catalogo (`crea_dominio`), come il Maleficium,
+l'origine dei malefici: è un tipo di danno come gli altri domini, e non si propone come dominio di partenza di un dio
+nuovo (`dominio_di_partenza`).
 
 Regole:
 - nel programma un dio si indica con il suo id, ed è l'id ciò che si salva. La **chiave** («luxor») è ciò che le
@@ -135,26 +138,43 @@ def _genitore_valido(db: Session, dominio_id: int | None, genitore_id) -> int | 
 def dominio_di_partenza(db: Session) -> int | None:
     """Da quale dominio deriva un dio nuovo se il Master non lo indica (D157, che precisa D152): «Luce», il dominio di
     Luxor (trovato per chiave del dio, scelta 3031), se c'è e non è archiviato; altrimenti il primo dominio radice
-    (senza genitore) non archiviato, per id; se non ce n'è nessuno, None (non deriva da nessuno). Il Master cambia il
+    (senza genitore) non archiviato che è di un dio (D340: non il Maleficium), per id; se non ce n'è nessuno, None (non deriva da nessuno). Il Master cambia il
     genitore."""
     luxor = per_chiave(db, DIO_DI_PARTENZA)
     luce = db.get(Dominio, luxor.dominio_id) if luxor is not None else None
     if luce is not None and luce.voce.stato != "archiviata":
         return luce.voce_id
+    con_dio = set(db.scalars(select(Dio.dominio_id)))
     for d in db.scalars(select(Dominio).where(Dominio.genitore_id.is_(None)).order_by(Dominio.voce_id)):
-        if d.voce.stato != "archiviata":
+        if d.voce.stato != "archiviata" and d.voce_id in con_dio:  # D340: un dominio senza dio non è dell'albero
             return d.voce_id
     return None
 
 
 def _nuovo_dominio(db: Session, nome: str, genitore_id: int | None, *, creata_da: int | None = None) -> Dominio:
-    """Un dominio nuovo nel catalogo: nasce solo con il suo dio (`crea`, D152). È subito un tipo di danno (D41)."""
+    """Un dominio nuovo nel catalogo: con il suo dio (`crea`, D152) o senza (`crea_dominio`, D340). È subito un tipo
+    di danno (D41)."""
     try:
         voce = catalogo.crea(db, "dominio", nome, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise DioNonValido(f"Dominio: {e}") from None
     d = Dominio(voce_id=voce.id, voce=voce, genitore_id=genitore_id)
     db.add(d)
+    db.flush()
+    return d
+
+
+def crea_dominio(db: Session, nome: str, *, descrizione: str | None = None, alias=(), genitore_id=None,
+                 creata_da: int | None = None) -> Dominio:
+    """**Un dominio senza dio** (D340): avere un dio è un pezzo che a un dominio può mancare. Nasce nel catalogo come
+    ogni dominio, ed è subito un tipo di danno (D41), magico come gli altri; `genitore_id` vuoto = è una radice (il
+    Maleficium). Un dio nuovo che indica lo stesso nome lo prende come suo (`crea`)."""
+    genitore = _genitore_valido(db, None, genitore_id)
+    d = _nuovo_dominio(db, nome, genitore, creata_da=creata_da)
+    if descrizione is not None:
+        catalogo.descrivi(db, d.voce, descrizione)
+    if alias:
+        _voce(catalogo.imposta_alias, db, d.voce, alias)
     db.flush()
     return d
 

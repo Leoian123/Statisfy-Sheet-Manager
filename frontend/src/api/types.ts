@@ -114,7 +114,9 @@ export interface UsoOggetto {
 }
 export interface UsoIstanza extends UsoOggetto { usabile: boolean }
 export interface Pet { name: string; species: string; lvl: number; passive: string; skills: { name: string; lvl: number; pct: number | "MAX" }[] }
-export interface Curse { name: string; desc: string; bonus: string; malus: string }
+/** D341 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG: la riga di
+ *  `StatusAddosso`, più ciò che fa ai numeri (`effetti`) e ciò che concede (`concede`), da leggere. */
+export interface Maledizione extends StatusAddosso { effetti: string[]; concede: string[] }
 export interface Reputation { scope: string; target: string; value: number; range: number; label: string }
 
 export interface Combat {
@@ -206,7 +208,8 @@ export interface Character {
   /** D163: le copie degli oggetti che porta */
   oggetti: IstanzaOggetto[];
   pets: Pet[];
-  curses: Curse[];
+  /** D341: gli status del ramo «Maledizione» che ha addosso (le nascoste solo al Master, D53) */
+  maledizioni: Maledizione[];
   reputation: Reputation[];
   combat: Combat;
   death?: Death | null;

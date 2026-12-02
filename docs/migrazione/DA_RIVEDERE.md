@@ -2084,3 +2084,37 @@ Non fatto:
 
 - Le viste del giocatore (organizzazioni e reputazione del suo PG): le fa un altro passo.
 - Modalità mock (`npm run dev:mock`): `api/mock.ts` non risponde a `/organizzazioni` né a `/reputazione`.
+
+## D340–D343: maledizioni (revisione 0073)
+
+Revisione `0073_maledizioni`; codice in `app/maledizioni.py` (nuovo), `app/dei.py`, `app/status.py`, `app/status_istanze.py`, `app/missioni.py`, `app/richieste_catalogo.py`, `app/serialize.py`, `routers/catalogo.py`; frontend `components/Maledizioni.tsx`, `lib/maledizioni.ts` (nuovi), `pages/Scheda.tsx`, `pages/catalogo/Magia.tsx`, `components/missioni/Pezzi.tsx`; regole in [REGOLE/maledizioni.md](REGOLE/maledizioni.md); scelte 4300–4310; test in `test_d340_d343.py` e `maledizioni.test.ts`. Sulla copia dei dati veri (dalla 0071): 1 maledizione convertita (Kelvin, «Braccio degli antichi»), 1 status nuovo nel ramo; «Tutto a posto».
+
+Che cosa si prova al tavolo:
+
+- **Scheda di Kelvin → tab Maledizioni**: «Braccio degli antichi» in una riga; passando il mouse, la descrizione con «Bonus:» e «Malus:». Il giocatore la legge e basta.
+- **Da Master, la stessa tab**: «+ Dai maledizione» (sceglie fra le maledizioni del catalogo, visibile o nascosta) e ✕ per toglierla. Una nascosta il giocatore non la vede.
+- **Mondo → Catalogo → Status**: «Maledizione» e, sotto, «Braccio degli antichi»; una maledizione nuova si crea derivandola da «Maledizione» (eredita i flag: non scade, resta alla morte e al riposo, non la toglie un «dissolvi»). Modificatori e abilità concesse si aggiungono lì.
+- **Mondo → Magia → Domini divini**: «Maleficium», senza dio; «+ Dominio» ne crea un altro senza dio.
+- **Morte, riposo, «dissolvi»**: la maledizione resta. Un'abilità con «rimuovi status: Maledizione» (la Purificazione) le toglie tutte.
+- **Editor delle missioni**: una ricompensa che è uno status ha «dà / toglie»; con «toglie», alla chiusura la maledizione se ne va e il riquadro «Che cosa è arrivato» lo dice.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **Stesso nome = stesso status, con la descrizione della prima** trovata (per id del PG). Sui dati veri c'è una sola maledizione, quindi non succede; se capitasse il registro lo dice.
+2. **Le maledizioni convertite sono visibili al giocatore** (le vedeva già sulla scheda) e **perenni**.
+3. **«Maledizione» è unibile**: un PG può portare più maledizioni diverse insieme.
+4. **Una maledizione nuova nasce cattiva** (la polarità è di ciascuno: il Master può farne una buona, che resta comunque nella tab Maledizioni e non dissolvibile).
+5. **Il flag «non dissolvibile» vince sulla casella «dissolvibile»** di un derivato: una maledizione non si dissolve neanche se nel catalogo qualcuno ha acceso la casella. Per farne una che si dissolve bisogna non derivarla da «Maledizione».
+6. **La ricompensa che toglie** toglie lo status indicato e tutti i suoi derivati (indicando «Maledizione» si tolgono tutte), a ognuno di quelli che incassano (o a quello di «una sola»). Non tocca gli status posseduti come tratto di una fonte.
+7. **Un dominio senza dio non è mai il dominio di partenza di un dio nuovo** (D157).
+8. **Niente «Purificazione» nei dati di esempio**: l'abilità che toglie il ramo la crea il Master (come i test).
+
+Domande:
+
+1. Un «dissolvi» **specifico per le maledizioni** (che toglie solo una maledizione a caso, o la più debole) serve, o basta «rimuovi status: Maledizione» che le toglie tutte?
+2. I **PNG e le creature** possono avere maledizioni (come status sì); serve una vista come la tab della scheda?
+3. Il **tipo di danno Maleficium** deve avere qualcosa di suo (resistenze, chi lo infligge), o per ora è solo l'origine delle maledizioni?
+
+Non fatto:
+
+- Nessuna abilità di esempio che usi il Maleficium o tolga le maledizioni.

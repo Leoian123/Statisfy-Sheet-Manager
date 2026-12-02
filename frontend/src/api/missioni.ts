@@ -22,9 +22,12 @@ export interface Ricompensa {
   rarita: string | null; rarita_nome: string; quantita: number | null; per_ciascuno: boolean;
   /** D272: per uno status; vuota = la durata suggerita dal catalogo */
   durata_s: number | null;
+  /** D342: la voce si toglie a chi incassa invece di darla (uno status e i suoi derivati: una maledizione) */
+  toglie?: boolean;
 }
 export interface RicompensaIn {
   testo?: string; voce_id?: number | null; rarita?: string | null; quantita?: number | null; per_ciascuno?: boolean; durata_s?: number | null;
+  toglie?: boolean;
 }
 export interface Obiettivo {
   id: number; testo: string; ordine: number; conteggio: number; conteggio_totale: number | null;
@@ -121,6 +124,8 @@ export interface VoceEditor {
   id: number; nome: string; tipo: string; tipo_nome: string; si_da: boolean; quantita: boolean; durata: boolean;
   /** D284: come ricompensa la durata va scritta (uno status «finché l'origine lo mantiene») */
   durata_necessaria?: boolean;
+  /** D342: una ricompensa può toglierla invece di darla (uno status) */
+  si_toglie?: boolean;
 }
 
 export interface MissioneCorpo {

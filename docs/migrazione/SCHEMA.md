@@ -137,7 +137,7 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 **`sfera`**: `note_gradi TEXT NULL`. È una fonte di tipi di danno ed etichette (D3, corretto da D41).
 - **Tolte con la revisione 0010**: `analoga_id` e `opposta_id` (D40) e `tipo_danno` (D41: il tipo di danno di una sfera è la sfera stessa).
 
-**`dominio`** (D41, D152): `genitore_id FK dominio NULL` (indice). È il dominio divino, il contraltare divino della sfera. **È un albero (D152)**: `genitore_id` è il dominio da cui deriva (vuoto = da nessuno), e il danno di un dominio derivato è anche danno del genitore (una resistenza alla Luce riduce il danno del Sole). Seed, uno per dio: Luce (Luxor) e Ombra (Umbranis); Sole, Natura, Forgia da Luce; Morte, Tempesta, Sussurro da Ombra. Un dominio nasce solo con il suo dio.
+**`dominio`** (D41, D152): `genitore_id FK dominio NULL` (indice). È il dominio divino, il contraltare divino della sfera. **È un albero (D152)**: `genitore_id` è il dominio da cui deriva (vuoto = da nessuno), e il danno di un dominio derivato è anche danno del genitore (una resistenza alla Luce riduce il danno del Sole). Seed, uno per dio: Luce (Luxor) e Ombra (Umbranis); Sole, Natura, Forgia da Luce; Morte, Tempesta, Sussurro da Ombra. Un dominio nasce con il suo dio, oppure senza (**D340**, revisione `0073`: avere un dio è un pezzo che a un dominio può mancare; `dio.dominio_id` resta NOT NULL UNIQUE). Seed senza dio: **Maleficium**, radice, l'origine dei malefici e delle maledizioni; il Master ne crea altri dal catalogo (`POST /api/catalogo/domini`). Un dominio senza dio non è il dominio di partenza di un dio nuovo (D157).
 
 **`dio`**: `dominio_id FK dominio NOT NULL UNIQUE` (D152: ogni dio ha il suo dominio, ogni dominio è di un dio solo; indice unico `ix_dio_dominio_id`), `epiteto`, `tono`, `voti JSON` (testo). Seed: `dei.SEED_DEI`. I miracoli e il favore puntano al dio per id (D16). **Nessun flag «originario» (D155, revisione 0048)**: è originario il dio il cui dominio non ha genitore, lo dice l'albero. Un dio nuovo deriva da «Luce» (il dominio di Luxor, per chiave) se c'è e non è archiviata, altrimenti dalla prima radice non archiviata (D157); il nome del suo dominio è obbligatorio (D158). Dio e dominio si archiviano separati (D156). La vecchia colonna di testo `dominio` resta nel database com'era, non più letta, finché non confermi di toglierla.
 **D137: il dio è una fonte, come una classe.** Ciò che dà sono righe di `fonte_statistica` (§3.7e) e di `concessione` (§3.7b) con `fonte_id` = il dio, senza colonne nuove; chi lo riceve è chi gli è devoto (`devozione`, §4.5c).
@@ -188,6 +188,8 @@ Nessuna colonna oltre a `voce`: nome, descrizione, alias. È un elenco curato da
 `(abilita_id FK, sfera_id FK, grado_richiesto INTEGER NULL)`, PK `(abilita_id, sfera_id)`. Esattamente come D3: NULL significa "non stimato".
 
 ### 3.6 `status`  (PK `voce_id`)
+**Le maledizioni (D341–D343, revisione `0073`)** sono status del ramo «Maledizione» (radice, polarità cattiva, tipo di danno Maleficium, nessuna durata suggerita), senza colonne nuove: lo dicono i flag della radice, ereditati da ogni derivato (`voce_flag`): `maledizione` (la tab Maledizioni della scheda), `persiste_alla_morte`, `non_dissolvibile` (D342: la definizione ha `dispellabile` falso anche se il derivato ha la colonna accesa: un «dissolvi» generico non la toglie). La toglie `status_rimuovi` del ramo, il Master, una missione (`missione_ricompensa.toglie`). Le liste `characters.curses` sono diventate status derivati e istanze addosso; la colonna è tolta.
+
 | Colonna | Note |
 |---|---|
 | parent_id | FK status NULL: derivazione (D4). Da D122 è **il primo genitore**; gli altri stanno in `status_genitore` (§3.6a). |
@@ -762,7 +764,7 @@ Prima di ogni migrazione il programma copia il database accanto all'originale (`
 
 ## 5. Fuori da questa proposta
 
-Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: ~~**oggetti** (`inventory`)~~ (fatti dal pacchetto A, revisione `0049`, §4.6d), **famigli** (`pets`), **maledizioni** (`curses`), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
+Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema: ~~**oggetti** (`inventory`)~~ (fatti dal pacchetto A, revisione `0049`, §4.6d), **famigli** (`pets`), ~~**maledizioni** (`curses`)~~ (status del ramo «Maledizione», revisione `0073`, §3.6), **missioni**, **reputazione**, **regni**. Dei talenti si migra ora solo l'esistente (D18); punti talento, mercato, evoluzione e class up sono contratto, non codice. Fino ad allora restano JSON e nessuna funzione nuova si appoggia ai loro nomi.
 
 ---
 
@@ -850,7 +852,7 @@ Le schede verranno rigenerate dalle entità (D21). Per ogni passo indico i dati 
 | 9 | Titoli (bonus, rarità; titoli condivisi da Eric e Connor) | **R** | Creare il titolo con i suoi bonus è un atto da Master; i doppioni vanno decisi. Il "Re dei Giochi" di Dante lo assegni come titolo. |
 | 10 | Talenti (Corax 8, Kelvin 8, Deniel 1) | **R** | Lo hai già deciso (D18): uno per uno. |
 | 11 | Classe e razza (testo), comprese "Faro della Civiltà", "Domatore", "Monaco" | **R** | Scelta dal catalogo, con creazione al volo. |
-| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). Dalla revisione `0071` (D333–D336) la reputazione è una riga per bersaglio (`reputazione`, con scale e fasce in `scala_reputazione` e `fascia_reputazione`) e la gilda un'appartenenza: [REGOLE/reputazione.md](REGOLE/reputazione.md), scelte 4220–4234. |
+| — | Inventario, famigli, maledizioni, reputazione, gilda, profilo, combattimento | Nessuna | Restano JSON: non sono in questa migrazione (§5). Dalla revisione `0071` (D333–D336) la reputazione è una riga per bersaglio (`reputazione`, con scale e fasce in `scala_reputazione` e `fascia_reputazione`) e la gilda un'appartenenza: [REGOLE/reputazione.md](REGOLE/reputazione.md), scelte 4220–4234. Dalla revisione `0073` (D340–D343) le maledizioni sono status del ramo «Maledizione» (§3.6): [REGOLE/maledizioni.md](REGOLE/maledizioni.md), scelte 4300–4310. |
 
 Con questa proposta i file di mappatura previsti in D1, D3, D4 e D6 **non servono più**: restano solo il seed del catalogo (dal codice) e i dati T, tutti meccanici.
 

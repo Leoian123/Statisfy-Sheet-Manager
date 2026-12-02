@@ -1,6 +1,7 @@
 """D224: un solo gesto, *chi* usa *quale abilità* su *uno o più bersagli*, stimato o applicato (app/gesto.py,
 `POST /api/gesto`). Chi agisce e i bersagli sono voci di un'unica lista di entità; il Master vede tutto e fa agire
 chiunque, un giocatore agisce con il suo PG."""
+import pytest
 from sqlalchemy import select
 
 from conftest import dai_abilita, login
@@ -13,6 +14,10 @@ TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 COLPO = M(EFF("danno", F("fissa", tipo="fisico", min=50)), tipo="skill", mp=0, tiro_colpire=False)
 VELENO = M(EFF("status_applica", status="Veleno", valore=5, turni=3, forma="area", bers={"n": 5}), tipo="skill", mp=0,
            tiro_colpire=False)
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def chiave(client, master, pid, nome, mech, portatore="pg") -> str:

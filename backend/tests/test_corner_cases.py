@@ -165,11 +165,10 @@ def test_master_patch_lists_edge_cases(client, master):
     # liste vuote ammesse, togliendo esplicitamente gli elementi (D35)
     ids = lambda f: [x["id"] for x in c[f]]  # noqa: E731
     # passi 9 e 10 (D59): titoli e talenti scritti sulla scheda non si modificano più; dalla 0060 nemmeno le quest
-    # (D244: le missioni sono entità). La regola si prova sulle maledizioni
-    assert c["curses"] and client.patch(url, headers=master, json={"curses": []}).status_code == 422
-    r = client.patch(url, headers=master, json={"pets": [], "curses": [],
-                                                 "rimossi": {f: ids(f) for f in ("pets", "curses") if c[f]}})
-    assert r.status_code == 200 and r.json()["curses"] == [] and r.json()["pets"] == []
+    # (D244: le missioni sono entità), dalla 0073 nemmeno le maledizioni (D341). La regola si prova sui famigli
+    assert c["pets"] and client.patch(url, headers=master, json={"pets": []}).status_code == 422
+    r = client.patch(url, headers=master, json={"pets": [], "rimossi": {"pets": ids("pets")}})
+    assert r.status_code == 200 and r.json()["pets"] == []
 
 
 # ---------------------------------------------------------------- risorse, morte, livello

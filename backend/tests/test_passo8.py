@@ -35,6 +35,10 @@ A = "/api/abilita"
 
 # ---------------------------------------------------------------- aiuti
 
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
+
+
 def pg_id(client, h, nome: str) -> int:
     return next(c["id"] for c in client.get("/api/characters", headers=h).json() if c["name"] == nome)
 

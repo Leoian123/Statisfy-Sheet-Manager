@@ -168,8 +168,10 @@ def test_the_domain_of_a_god_cannot_be_removed_or_swapped(client, master):
     assert una(m["dei"], id=solaria["id"])["dominio"] == "Sole"
     with SessionLocal() as db, pytest.raises(dei.DioNonValido, match="è suo"):
         dei.modifica(db, solaria["id"], dominio_id=None)
-    # un dominio non nasce da solo, e il dominio di un altro dio non si prende
-    assert client.post(f"{C}/domini", json={"nome": "Caos"}, headers=master).status_code == 405
+    # D340: un dominio può nascere senza dio (avere un dio è un pezzo che può mancare); il dominio di un altro dio non
+    # si prende
+    caos = next(d for d in chiedi(client, master, "POST", f"{C}/domini", 201, nome="Caos")["domini"] if d["nome"] == "Caos")
+    assert (caos["dio_id"], caos["genitore_id"]) == (None, None)
     with SessionLocal() as db, pytest.raises(dei.DioNonValido, match="già il dominio di Luxor"):
         dei.crea(db, "altro", "Altro", dominio="Luce")
 
@@ -234,4 +236,4 @@ def test_revision_0047_goes_back_and_forth(client, master, caplog):
             rev.upgrade()
         conn.commit()
     with SessionLocal() as db:
-        assert len(albero(db)) == 10 and len(dei.domini(db)) == 10
+        assert len(albero(db)) == 10 and len(dei.domini(db)) == 10 + 1  # D340: più il Maleficium, che nessun dio ha

@@ -70,7 +70,7 @@ export interface SferaDef extends Voce {
   nota_compat: string; metamagia_nome: string; metamagia_testo: string; note_gradi: string;
 }
 /** D152: i domini sono un albero (`genitore_id` = il dominio da cui deriva; vuoto = da nessuno) e ognuno è di un dio
- *  solo (`dio_id`, `dio`; vuoti solo per un dominio rimasto senza dio dai dati di prima). */
+ *  solo (`dio_id`, `dio`). D340: avere un dio è un pezzo che può mancare (il Maleficium): `dio_id` e `dio` vuoti. */
 export interface DominioDef extends Voce {
   descrizione: string; genitore_id: number | null; genitore: string; dio_id: number | null; dio: string;
 }
@@ -228,6 +228,8 @@ export const catalogoApi = {
   modificaSfera: (id: number, b: SferaCorpo) => request<SezMagia>("PATCH", `${C}/sfere/${id}`, b),
   archiviaSfera: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/sfere/${id}/${stato(a)}`),
   modificaDominio: (id: number, b: DominioCorpo) => request<SezMagia>("PATCH", `${C}/domini/${id}`, b),
+  /** D340: un dominio senza dio (il Maleficium), radice se `genitore_id` è vuoto */
+  creaDominio: (b: DominioCorpo & { nome: string }) => request<SezMagia & { id: number }>("POST", `${C}/domini`, b),
   archiviaDominio: (id: number, a: boolean) => request<SezMagia>("POST", `${C}/domini/${id}/${stato(a)}`),
   creaDio: (b: DioCorpo & { nome: string }) => request<SezMagia>("POST", `${C}/dei`, b),
   modificaDio: (id: number, b: DioCorpo) => request<SezMagia>("PATCH", `${C}/dei/${id}`, b),

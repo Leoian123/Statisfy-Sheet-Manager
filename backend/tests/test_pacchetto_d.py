@@ -1,6 +1,7 @@
 """Pacchetto D: fuori dagli scontri agiscono tutte le passive del portatore (D202); diventare immuni toglie lo status
 che si ha già (D203); le cariche si contano copia per copia (D204); la statistica moltiplica anche le basi «arma» e
 «incantesimo» (D208); la revisione 0055."""
+import pytest
 import logging
 
 from alembic import command
@@ -31,6 +32,10 @@ from test_passo9 import titolo
 from test_status import sid
 
 A = "/api/abilita"
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def _a_kelvin(client, master, nome, *concessioni) -> None:

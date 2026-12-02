@@ -269,6 +269,18 @@ def rimuovi(db: Session, r: StatusIstanza) -> None:
     _fonti_cambiate(db, p, prima, None)
 
 
+def togli_ramo(db: Session, p: Portatore, status_id: int) -> list[str]:
+    """Toglie dal portatore lo status indicato **e i suoi derivati** (come `status_rimuovi` nel motore, che nomina un
+    ramo): ciò che fa una missione che toglie uno status (D342: la Purificazione toglie il ramo Maledizione). Ritorna
+    i nomi delle istanze tolte. Gli status posseduti come tratto non si toccano: si perdono con la fonte."""
+    catene = {d["id"]: d["catena"] for d in ST.definizioni(db)}
+    via = [r for r in _righe(db, p) if status_id in catene.get(r.status_id, ())]
+    nomi = [r.etichetta or _nome_di_voce(db, r.status_id) for r in via]
+    for r in via:
+        rimuovi(db, r)
+    return nomi
+
+
 # ---------------------------------------------------------------- il blocco di un'abilità (D89)
 
 def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami: float = 1.0,

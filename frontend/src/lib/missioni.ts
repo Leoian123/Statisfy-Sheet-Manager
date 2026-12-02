@@ -77,8 +77,8 @@ export function nomeEntita(e: EntitaM | null | undefined): string {
 }
 
 /** Una ricompensa in una riga: «Uovo di Wyrm · Raro · una sola». */
-export function testoRicompensa(r: Pick<Ricompensa, "testo" | "voce" | "rarita_nome" | "quantita" | "per_ciascuno" | "durata_s">): string {
-  const cosa = [r.voce?.nome, r.testo && r.testo !== r.voce?.nome ? r.testo : ""].filter(Boolean).join(": ") || "—";
+export function testoRicompensa(r: Pick<Ricompensa, "testo" | "voce" | "rarita_nome" | "quantita" | "per_ciascuno" | "durata_s" | "toglie">): string {
+  const cosa = (r.toglie ? "toglie " : "") + ([r.voce?.nome, r.testo && r.testo !== r.voce?.nome ? r.testo : ""].filter(Boolean).join(": ") || "—");
   return [`${cosa}${r.quantita && r.quantita > 1 ? ` ×${r.quantita}` : ""}`, r.rarita_nome,
     r.per_ciascuno ? "per ciascuno" : "una sola", r.durata_s ? `dura ${durataBreve(r.durata_s)}` : ""].filter(Boolean).join(" · ");
 }
@@ -110,13 +110,15 @@ export function righeReputazioneChiusura(rep: CambioReputazione[] | null | undef
 /** Le ricompense probabili come proposta delle vere alla chiusura (D252: il Master parte da lì e cambia). */
 export function ricompenseProposte(rs: Ricompensa[]): RicompensaIn[] {
   return rs.map((r) => ({ testo: r.testo, voce_id: r.voce?.id ?? null, rarita: r.rarita, quantita: r.quantita,
-    per_ciascuno: r.per_ciascuno, durata_s: r.durata_s }));
+    per_ciascuno: r.per_ciascuno, durata_s: r.durata_s, ...(r.toglie ? { toglie: true } : {}) }));
 }
 
 /** Una ricompensa come la scrive il modulo: i numeri restano testo finché non si manda. La durata (D272) è quanto e
  *  unità (min, h, g); vuota = la durata suggerita dalla voce. */
 export interface BozzaRicompensa {
   testo: string; voce_id: number | null; rarita: string; quantita: string; per_ciascuno: boolean; durataQ: string; durataU: string;
+  /** D342: la voce si toglie invece di darla */
+  toglie?: boolean;
 }
 const UNITA: Record<string, number> = { min: 60, h: 3600, g: GIORNO };
 
@@ -135,7 +137,7 @@ export function secondiDi(quanto: string, unita: string): number | null | undefi
 export function bozzaRicompensa(r?: RicompensaIn): BozzaRicompensa {
   const d = r?.durata_s ? unitaDi(r.durata_s) : { quanto: "", unita: "h" };
   return { testo: r?.testo ?? "", voce_id: r?.voce_id ?? null, rarita: r?.rarita ?? "", quantita: r?.quantita ? String(r.quantita) : "",
-    per_ciascuno: r?.per_ciascuno ?? true, durataQ: d.quanto, durataU: d.unita };
+    per_ciascuno: r?.per_ciascuno ?? true, durataQ: d.quanto, durataU: d.unita, ...(r?.toglie ? { toglie: true } : {}) };
 }
 
 /** Che cosa non va in una ricompensa del modulo; vuoto = si può mandare. */
@@ -150,15 +152,17 @@ export function erroreRicompensa(b: BozzaRicompensa, i: number): string {
 /** D284: una voce che come ricompensa vuole la durata scritta (uno status «finché l'origine lo mantiene»): senza, che
  *  cosa manca; vuoto = va bene. */
 export function erroreDurata(b: BozzaRicompensa, i: number, v: { nome: string; durata_necessaria?: boolean } | null | undefined): string {
-  if (!v?.durata_necessaria || b.durataQ.trim()) return "";
+  if (!v?.durata_necessaria || b.durataQ.trim() || b.toglie) return "";
   return `Ricompensa ${i + 1}: «${v.nome}» dura «finché l'origine lo mantiene», e qui nessuno lo mantiene: indica per quanto dura (D284).`;
 }
 
 /** La ricompensa come si manda al server (la bozza deve essere senza errori). La durata solo se la voce dura. */
 export function ricompensaDa(b: BozzaRicompensa, dura: boolean): RicompensaIn {
-  const d = dura ? secondiDi(b.durataQ, b.durataU) : null;
+  // D342: una ricompensa che toglie non ha durata né quantità
+  const d = dura && !b.toglie ? secondiDi(b.durataQ, b.durataU) : null;
   return { testo: b.testo.trim(), voce_id: b.voce_id, rarita: b.rarita || null,
-    quantita: b.quantita.trim() ? Number(b.quantita) : null, per_ciascuno: b.per_ciascuno, durata_s: d ?? null };
+    quantita: b.quantita.trim() && !b.toglie ? Number(b.quantita) : null, per_ciascuno: b.per_ciascuno, durata_s: d ?? null,
+    ...(b.toglie && b.voce_id != null ? { toglie: true } : {}) };
 }
 
 /** «pg:3», «npc:7», «mondo»: il valore di una scelta di entità in un menu. */

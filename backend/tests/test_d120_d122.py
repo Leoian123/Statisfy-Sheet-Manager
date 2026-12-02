@@ -28,6 +28,10 @@ from test_status_istanze import T, addosso, azione, dai, decisioni_aperte, sched
 PASSIVA_VUOTA = {"v": 1, "tipo": "passiva"}
 
 
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
+
+
 def revisione(quale: str):
     return ScriptDirectory.from_config(_config()).get_revision(quale).module
 

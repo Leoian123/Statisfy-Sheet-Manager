@@ -11,6 +11,8 @@ export interface StatusDef {
   durata_suggerita_s: number | null; stack_max: number | null; archiviata: boolean;
   /** D124: chi lo applica si vede proporre «finché l'origine lo mantiene» */
   durata_suggerita_origine?: boolean;
+  /** i flag, propri ed ereditati: `maledizione` = è una maledizione (D341) */
+  flags?: string[];
 }
 export type TipoPortatore = "pg" | "npc" | "creatura";
 export interface Addosso {

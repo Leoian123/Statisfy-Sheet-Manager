@@ -124,7 +124,7 @@ Character = {
                                                                               // `rarita` è quella a cui il PG lo possiede
   oggetti: IstanzaOggetto[];   // D163, revisione 0049: le copie degli oggetti del catalogo che porta (sola lettura)
   pets:     {name; species; lvl; passive; skills: {name; lvl; pct}[]}[];
-  curses:   {name; desc; bonus; malus}[];
+  maledizioni: StatusAddosso & {effetti: string[]; concede: string[]}[];  // D341, revisione 0073: gli status del ramo «Maledizione» addosso (le nascoste solo al Master, D53)
   reputation: {scope; target; value: number; range: number; label}[];
   combat: { position: string; turn: int; effects: {name; kind: "good"|"bad"; text; turns: int; hpPerTurn?: number; absorb?: number}[];
             cooldowns: {name; turns: int}[]; log: string[]; log_at?: string[] };   // log: ultime 20 righe, più recente per ultima
@@ -177,16 +177,16 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   concessione di oggetti, consegnata nella borsa; il denaro è un oggetto che il Master dà, D161), posizione "Mischia". owner = utente corrente (il master può passare `owner_id` opzionale).
 - `PATCH /api/characters/{id}` — modifica parziale → `Character`. Si inviano solo le sezioni da cambiare. Tutto viene
   validato prima di salvare: se un controllo fallisce (422) non cambia nulla.
-  - **Id degli elementi delle liste** (`pets, curses, reputation`):
+  - **Id degli elementi delle liste** (`pets`):
     ogni elemento ha un `id` stabile (`el-…`), assegnato dal server al primo salvataggio.
     Una lista inviata contiene gli elementi esistenti **con il loro id** (lo conservano) e quelli nuovi **senza id**.
-    Togliere un elemento è esplicito: `rimossi: {"curses": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
+    Togliere un elemento è esplicito: `rimossi: {"pets": ["el-…"]}` (solo Master). 422 se un elemento esistente manca
     dalla lista senza essere in `rimossi`, se un id è sconosciuto o ripetuto, se un id è sia inviato sia rimosso, o se
     `rimossi` indica una lista non inviata.
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `cittadinanza_id` e `regno_di_partenza_id` (D298: id di un
     regno non archiviato, o null; `regno` è un 422 «non esiste più»), `pvp`, `gilda`, `profile`, `stats`, `magia` e le
-    liste `pets, curses, reputation`.
+    la lista `pets`. `curses` (revisione 0073) è un 422 «non esiste più»: una maledizione è uno status.
   - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
     `profile.razza` → 422 per chiunque, Master o giocatore: «Il campo «…» non esiste più», con l'indicazione di dove si fa

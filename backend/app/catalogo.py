@@ -77,6 +77,10 @@ FLAGS = {
     "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",
     # Passo 9: letto da app/status_istanze.py quando un'istanza a tempo finisce
     "avvisa_scadenza": "Quando scade, il Master riceve un avviso (D9)",
+    # D341, D342 (revisione 0073): li porta lo status «Maledizione», e ogni maledizione li eredita. Li leggono
+    # app/status.py (`dispellabile` della definizione) e app/maledizioni.py (la tab Maledizioni della scheda)
+    "non_dissolvibile": "Un «dissolvi» generico non lo toglie: lo toglie solo ciò che toglie il suo ramo (D342)",
+    "maledizione": "È una maledizione: la scheda lo mostra fra le Maledizioni (D341)",
     # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
     # incantesimi: «il personaggio possiede un'abilità con questo flag?»
     "incantatore": "Chi la possiede è un incantatore",

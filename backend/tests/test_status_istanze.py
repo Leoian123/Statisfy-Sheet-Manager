@@ -28,6 +28,10 @@ PG = "/api/status/portatori/pg"
 
 # ---------------------------------------------------------------- aiuti
 
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
+
+
 def scheda(client, master, i=1):
     r = client.get(f"/api/characters/{i}", headers=master)
     assert r.status_code == 200, r.text

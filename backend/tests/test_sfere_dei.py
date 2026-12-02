@@ -23,6 +23,10 @@ CHIAVI_MAGIA = ("spheres", "compat_notes", "sphere_meta", "sphere_meta_lv", "god
 DOMINI = ["Luce", "Ombra", "Sole", "Natura", "Forgia", "Morte", "Tempesta", "Sussurro"]  # D152, nell'ordine del catalogo
 
 
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
+
+
 def senza_radice(dei_: list[dict]) -> list[dict]:
     """Gli dei della Forgia senza `domain_root` (D152, aggiunto): il resto è ciò che la Forgia ha sempre ricevuto."""
     return [{k: v for k, v in g.items() if k != "domain_root"} for g in dei_]
@@ -120,7 +124,8 @@ def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
         assert not hasattr(dd[0], "originario")  # D155: lo dice l'albero dei domini
         # D41: il dominio è una voce del catalogo e ogni dio vi è collegato per id
         domini = {d["id"]: d["nome"] for d in dei.domini(db)}
-        assert list(domini.values()) == DOMINI and all(db.get(Voce, i).tipo == "dominio" for i in domini)
+        assert list(domini.values()) == [*DOMINI, "Maleficium"] and all(  # D340: più il dominio senza dio
+            db.get(Voce, i).tipo == "dominio" for i in domini)
         assert [domini[g.dominio_id] for g in dd] == [g["domain"] for g in dei.SEED_DEI]  # D152: uno per dio
         assert dd[0].voce.descrizione == "Ordine e giustizia; i suoi templi sono di cristallo puro"
         assert dd[1].affini == ["protezione", "guarigione", "benedizione"]
@@ -267,7 +272,7 @@ def test_service_shapes(client):
         assert rules.sphere_of(sf, None) is None and rules.sphere_keys(sf) == [s["key"] for s in sfere.SEED_SFERE]
         # ogni sfera è un tipo di danno, per id (D41): l'elenco dei tipi è quello che le meccaniche accettavano
         tipi = status.tipi_danno(db)
-        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], *DOMINI, "Veleno"]
+        assert TD.scelte(tipi) == ["fisico", "magico", "puro", *[s["key"] for s in sfere.SEED_SFERE], *DOMINI, "Maleficium", "Veleno"]  # D340: il dominio senza dio
         assert [TD.risolvi(tipi, s["key"]) for s in sfere.SEED_SFERE] == [TD.rif_voce(d["id"]) for d in sf]
 
         assert set(dd[0]) == {"id", "key", "name", "alias", "domain", "domain_id", "domain_root", "epithet",

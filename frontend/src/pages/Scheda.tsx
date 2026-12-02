@@ -20,6 +20,7 @@ import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
 import { OrganizzazioniCompatte } from "../components/organizzazioniGiocatore/Organizzazioni";
 import { ReputazionePersonaggio } from "../components/organizzazioniGiocatore/Reputazione";
+import { MaledizioniPersonaggio } from "../components/Maledizioni";
 import { offerteDi, vistaPg } from "../lib/missioni";
 import { SourceLegend, StatRow } from "../components/StatRow";
 import { ErrorBox, Loading } from "../components/Status";
@@ -188,8 +189,9 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 
 /* ---------- Tab ---------- */
 /* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni">, ListKey> = {
-  pet: "pets", maledizioni: "curses", reputazione: "reputation",
+/* D341 (revisione 0073): le maledizioni sono status del ramo «Maledizione»: si danno e si tolgono dalla loro tab */
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni" | "maledizioni">, ListKey> = {
+  pet: "pets", reputazione: "reputation",
 };
 function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   // ?tab=missioni (dalla plancia, passo 3 delle missioni) apre direttamente quella tab
@@ -212,7 +214,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "inventario", label: "Inventario", count: c.oggetti.length },
     { key: "missioni", label: "Missioni", count: inCorso, badge: offerte, badgeTitle: `${offerte} ${offerte === 1 ? "offerta" : "offerte"} di condivisione da decidere` },
     { key: "pet", label: "Pet", count: c.pets.length },
-    { key: "maledizioni", label: "Maledizioni", count: c.curses.length },
+    { key: "maledizioni", label: "Maledizioni", count: c.maledizioni?.length ?? 0 },
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
@@ -220,7 +222,8 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   // l'inventario (revisione 0049) è fatto di istanze del catalogo: il Master le dà, sposta e toglie dai comandi della
   // tab (components/oggetti), non con l'editor delle liste
   const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
-    && tab !== "inventario" && tab !== "missioni" && tab !== "reputazione";  // D333: la reputazione si rettifica per id (/api/reputazione)
+    && tab !== "inventario" && tab !== "missioni" && tab !== "reputazione"  // D333: la reputazione si rettifica per id (/api/reputazione)
+    && tab !== "maledizioni";  // D341: le maledizioni sono status, con i loro comandi nella tab
   if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
@@ -245,7 +248,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
         {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
         {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
         {tab === "pet" && <TabPet c={c} />}
-        {tab === "maledizioni" && <TabMaledizioni c={c} />}
+        {tab === "maledizioni" && <MaledizioniPersonaggio c={c} master={master} onReload={onReload} />}
         {tab === "reputazione" && <ReputazionePersonaggio key={c.id} pgId={c.id} />}
       </Tabs>
     </Win>
@@ -301,17 +304,4 @@ function TabPet({ c }: { c: Character }) {
   );
 }
 
-function TabMaledizioni({ c }: { c: Character }) {
-  if (!c.curses.length) return <Empty text="Nessuna maledizione." />;
-  return (
-    <div className="sc-cards scroll-y">{c.curses.map((m, i) => (
-      <article className="sc-card" key={i}>
-        <h4>{m.name}</h4>
-        <p className="small">{m.desc}</p>
-        <div className="row"><span className="chip good">Bonus</span><span className="small">{m.bonus}</span></div>
-        <div className="row"><span className="chip bad">Malus</span><span className="small">{m.malus}</span></div>
-      </article>
-    ))}</div>
-  );
-}
 

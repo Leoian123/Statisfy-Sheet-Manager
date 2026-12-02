@@ -146,7 +146,8 @@ class Character(Base):
     # D161, D163 (revisione 0049): l'inventario non è più una colonna. Gli oggetti sono istanze di una definizione
     # del catalogo (`oggetto_istanza`, app/oggetti.py)
     pets: Mapped[list] = mapped_column(JSON, default=list)
-    curses: Mapped[list] = mapped_column(JSON, default=list)
+    # D341, D343 (revisione 0073): niente `curses`. Una maledizione è uno status del ramo «Maledizione» addosso al PG
+    # (`status_istanza`, app/maledizioni.py)
     # D244, D59 (revisione 0060): niente `quests`. Le missioni sono entità (`missione`, app/missioni.py)
     combat: Mapped[dict] = mapped_column(JSON, default=dict)
     death: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
@@ -2119,6 +2120,9 @@ class MissioneRicompensa(Base):
     quantita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     per_ciascuno: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # D272
+    # D342 (revisione 0073): vero = alla chiusura la voce si **toglie** a chi incassa invece di darla (per uno status:
+    # lui e i suoi derivati, come la Purificazione toglie una maledizione)
+    toglie: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class MissioneConoscenza(Base):

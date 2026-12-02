@@ -25,6 +25,8 @@ TIPI_DI_SEMPRE = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus"
                   "Spatium", "Tempus", "Luce", "Ombra", "Sole", "Natura", "Forgia", "Morte", "Tempesta", "Sussurro",
                   "Veleno"]  # l'elenco che stava in mech.DAMAGE_TYPES, con i domini di D152 (uno per dio)
 DOMINI_D152 = TIPI_DI_SEMPRE[13:21]
+# D340 (revisione 0073): il Maleficium, il dominio senza dio, è un tipo di danno dopo i domini degli dei
+TIPI_DI_OGGI = [*TIPI_DI_SEMPRE[:-1], "Maleficium", "Veleno"]
 
 
 def cid(client, h, name):
@@ -320,7 +322,8 @@ def controlla_0010(db):
     assert {"tipo_danno_sistema", "tipo_danno_voce_id"} <= colonne("status") and "tipo_danno" not in colonne("status")
     assert "tipo_danno_voce_id" in colonne("status_istanza") and "aspetto" in colonne("risorsa")
     domini = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
-    assert [(d.voce.nome, d.voce.tipo, d.voce.stato) for d in domini] == [(n, "dominio", "definita") for n in DOMINI_D152]
+    # D340 (revisione 0073): più il Maleficium, il dominio senza dio
+    assert [(d.voce.nome, d.voce.tipo, d.voce.stato) for d in domini] == [(n, "dominio", "definita") for n in [*DOMINI_D152, "Maleficium"]]
     per_nome = {d.voce.nome: d.voce_id for d in domini}
     # D152 (0047): ogni dio ha il suo dominio; quelli dei figli derivano da Luce e da Ombra
     assert [(g.chiave, g.dominio_rif.voce.nome, g.dominio_rif.genitore_id) for g in db.scalars(select(Dio).order_by(Dio.voce_id))] == [
@@ -334,9 +337,10 @@ def controlla_0010(db):
     assert (st["Sanguinamento"].tipo_danno_sistema, st["Sanguinamento"].tipo_danno_voce_id) == ("fisico", None)
     # più «Spine», a cui la revisione 0044 dà il tipo di partenza del danno riflesso (D128)
     assert (st["Spine"].tipo_danno_sistema, st["Spine"].tipo_danno_voce_id) == ("fisico", None)
-    assert sum(1 for s in st.values() if s.tipo_danno_sistema or s.tipo_danno_voce_id) == 4
+    # più «Maledizione», il cui danno è del Maleficium (D341, revisione 0073)
+    assert sum(1 for s in st.values() if s.tipo_danno_sistema or s.tipo_danno_voce_id) == 4 + 1
     assert [r.aspetto for r in db.scalars(select(Risorsa).order_by(Risorsa.voce_id))] == ["barra"] * 4
-    assert TD.scelte(status.tipi_danno(db)) == TIPI_DI_SEMPRE
+    assert TD.scelte(status.tipi_danno(db)) == TIPI_DI_OGGI
 
 
 def test_revision_on_a_pre_alembic_db(client, master):
@@ -354,7 +358,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
     assert [senza_id_risorse(get(client, master, i)) for i in (1, 2, 3)] == prima
     dopo = client.get("/api/forge/meta", headers=master).json()
     assert dopo["gods"] == meta["gods"] and dopo["spheres"] == meta["spheres"]
-    assert dopo["mech"]["damage_types"] == meta["mech"]["damage_types"] == TIPI_DI_SEMPRE
+    assert dopo["mech"]["damage_types"] == meta["mech"]["damage_types"] == TIPI_DI_OGGI
     assert dopo["mech"]["status"] == meta["mech"]["status"]
 
 
@@ -365,6 +369,7 @@ def a_0009():
     engine.dispose()
 
 
+@pytest.mark.usefixtures("senza_maledizioni")  # D341: conta gli status addosso a Kelvin
 def test_revision_on_a_0009_db_turns_names_into_references_and_back(client, master):
     """Su un DB alla 0009 con status addosso: il nome di un tipo di danno scritto in `chiave` diventa l'id della sua
     voce; una statistica di combattimento e un tipo di sistema restano dove sono. Tornando indietro tornano i nomi."""
@@ -471,10 +476,10 @@ def test_database_enforces_the_new_shapes(client):
 def test_one_catalog_source_for_damage_types(client, master):
     with SessionLocal() as db:
         tipi = status.tipi_danno(db)
-        assert TD.scelte(tipi) == TIPI_DI_SEMPRE
+        assert TD.scelte(tipi) == TIPI_DI_OGGI
         origini = [(t["nome"], t["origine"]) for t in tipi["tipi"].values()]
         assert origini[:3] == [("fisico", "sistema"), ("magico", "sistema"), ("puro", "sistema")]
-        assert [o for _, o in origini[3:]] == ["sfera"] * 10 + ["dominio"] * 8 + ["status"]
+        assert [o for _, o in origini[3:]] == ["sfera"] * 10 + ["dominio"] * 9 + ["status"]  # D340: più il Maleficium
         # un nome diventa un riferimento in un punto solo; maiuscole e accenti non contano; un nome qualsiasi no
         ignis, veleno = sfere.per_codice(db, "Ignis").voce_id, status.id_di(db, "Veleno")
         assert TD.risolvi(tipi, "Ignis") == TD.risolvi(tipi, " ignis ") == TD.rif_voce(ignis) == f"voce:{ignis}"
@@ -487,13 +492,13 @@ def test_one_catalog_source_for_damage_types(client, master):
         sfere.crea(db, "Gravitas", elemento="Gravità")
         dei.crea(db, "nox", "Nox", dominio="Crepuscolo")
         db.commit()
-        assert TD.scelte(status.tipi_danno(db)) == [*TIPI_DI_SEMPRE[:13], "Gravitas", *DOMINI_D152, "Crepuscolo", "Veleno"]
-        assert [d["nome"] for d in dei.domini(db)] == [*DOMINI_D152, "Crepuscolo"]
+        assert TD.scelte(status.tipi_danno(db)) == [*TIPI_DI_SEMPRE[:13], "Gravitas", *DOMINI_D152, "Maleficium", "Crepuscolo", "Veleno"]
+        assert [d["nome"] for d in dei.domini(db)] == [*DOMINI_D152, "Maleficium", "Crepuscolo"]
         assert rules.god_of(dei.definizioni(db), key="nox")["domain"] == "Crepuscolo"
         with pytest.raises(dei.DioNonValido, match="già il dominio di Nox"):  # un dominio è di un dio solo (D152)
             dei.crea(db, "nox2", "Nox Seconda", dominio="crepuscolo")
     v = client.get("/api/forge/meta", headers=master).json()
-    assert v["mech"]["damage_types"] == [*TIPI_DI_SEMPRE[:13], "Gravitas", *DOMINI_D152, "Crepuscolo", "Veleno"]
+    assert v["mech"]["damage_types"] == [*TIPI_DI_SEMPRE[:13], "Gravitas", *DOMINI_D152, "Maleficium", "Crepuscolo", "Veleno"]
     assert [g["domain"] for g in v["gods"]] == ["Luce", "Sole", "Natura", "Forgia", "Ombra", "Morte", "Tempesta", "Sussurro", "Crepuscolo"]
     assert [g["domain_root"] for g in v["gods"]] == ["Luce"] * 4 + ["Ombra"] * 4 + ["Luce"]  # Crepuscolo deriva da Luce
     # senza catalogo esistono solo i tre di sistema
@@ -589,6 +594,7 @@ def test_engine_without_a_catalog_knows_only_the_system_types():
     assert E.tipo_danno(s, "Ignis").startswith("voce:") and E.deal(ctx(s), a, b, 100, "Ignis", can_crit=False, dot=True) == 50
 
 
+@pytest.mark.usefixtures("senza_maledizioni")  # D341: conta gli status addosso a Kelvin
 def test_master_applies_a_resistance_and_the_row_holds_the_reference(client, master):
     with SessionLocal() as db:
         ignis = sfere.per_codice(db, "Ignis").voce_id
@@ -611,7 +617,7 @@ def test_generic_resistance_of_a_spoken_target_covers_every_catalog_type(client,
     with SessionLocal() as db:
         tipi = status.tipi_danno(db)
     tutti = TD.tutti(tipi, senza_puro=True)
-    assert len(tutti) == len(TIPI_DI_SEMPRE) - 1 and "puro" not in tutti and tutti[:2] == ["fisico", "magico"]
+    assert len(tutti) == len(TIPI_DI_OGGI) - 1 and "puro" not in tutti and tutti[:2] == ["fisico", "magico"]
     # Kelvin colpisce con un danno fisso di ogni tipo del catalogo
     for t in tutti:
         dai_abilita(client, master, 1, f"Colpo {t}", M(EFF("danno", F("fissa", min=100, tipo=t)), tiro_colpire=False))

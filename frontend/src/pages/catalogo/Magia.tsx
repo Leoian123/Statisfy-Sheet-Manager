@@ -294,12 +294,20 @@ async function archiviaConProposta(dati: SezMagia, fai: Fai<SezMagia>, cosa: "di
 }
 
 function Domini({ dati, busy, fai, errore }: { dati: SezMagia; busy: boolean; fai: Fai<SezMagia>; errore: string | null }) {
+  // D340: un dominio senza dio (il Maleficium): nasce qui, radice; i domini degli dei nascono con il loro dio
+  const [nuovo, setNuovo] = useState("");
+  const crea = () => fai(() => catalogoApi.creaDominio({ nome: nuovo.trim() })).then((r) => { if (r) setNuovo(""); });
   return (
     <Win title="Domini divini" right={<span className="small muted">{dati.domini.filter((d) => !d.archiviata).length} in uso</span>}>
       <p className="hint">Il contraltare divino della sfera: ogni dio ha il suo dominio, il tipo di danno dei suoi miracoli, e nasce con lui. Un dominio può derivare da un altro: il danno del Sole è anche Luce, e una resistenza alla Luce lo riduce. Rinominandolo, il nome di prima resta fra gli altri nomi.</p>
       <ul className="ab-cat scroll-y" style={altezza("min(40vh, 320px)")}>
         {dati.domini.map((d) => <DominioRiga key={d.id} d={d} dati={dati} busy={busy} fai={fai} />)}
       </ul>
+      <div className="row" title="Un dominio che nessun dio ha (D340), come il Maleficium: è un tipo di danno magico come gli altri domini">
+        <input className="input" value={nuovo} maxLength={120} aria-label="Nome del nuovo dominio senza dio" placeholder="Nuovo dominio senza dio"
+               disabled={busy} onChange={(e) => setNuovo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && nuovo.trim()) crea(); }} />
+        <button type="button" className="btn ghost" disabled={busy || !nuovo.trim()} onClick={crea}>+ Dominio</button>
+      </div>
       <InlineError message={errore} />
     </Win>
   );

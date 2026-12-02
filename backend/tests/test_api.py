@@ -1,5 +1,10 @@
+import pytest
 from conftest import id_classe, id_regno
 from conftest import login
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def kelvin_id(client, h):

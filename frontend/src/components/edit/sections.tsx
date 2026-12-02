@@ -195,8 +195,8 @@ export function StatsEditor(p: Props) {
 /* ---------- Liste dei tab ---------- */
 /* Titoli, talenti e abilità non sono liste della scheda: sono del catalogo e hanno le loro tab (D107). Dalla revisione
    0049 nemmeno l'inventario: gli oggetti sono istanze del catalogo (D163); dalla 0060 nemmeno le quest (D244: le
-   missioni sono entità) */
-export type ListKey = "pets" | "curses" | "reputation";
+   missioni sono entità); dalla 0073 nemmeno le maledizioni (D341: sono status del ramo «Maledizione») */
+export type ListKey = "pets" | "reputation";
 
 const pctText = (p: unknown) => (p === "MAX" ? "MAX" : `${Number(p) || 0}%`);
 const gradeText = (l: unknown) => `Grado ${ROMAN[Number(l)] ?? l}`;
@@ -219,12 +219,6 @@ function listDefs(_c: Character): Record<ListKey, ListDef> {
         { key: "skills", label: "Skill del pet", kind: "sublist",
           sub: { noun: "Skill", blank: () => ({ name: "", lvl: 1, pct: 0 }), summary: (s) => <>{gradeText(s.lvl)} · {pctText(s.pct)}</>, fields: skillFields } },
       ],
-    },
-    curses: {
-      noun: "Maledizione", blank: () => ({ name: "", desc: "", bonus: "", malus: "" }),
-      summary: (m) => <>{m.malus || m.desc || ""}</>,
-      fields: [{ key: "name", label: "Nome", kind: "text" }, { key: "desc", label: "Descrizione", kind: "area" },
-        { key: "bonus", label: "Bonus", kind: "area" }, { key: "malus", label: "Malus", kind: "area" }],
     },
     reputation: {
       noun: "Reputazione", nameKey: "target", blank: () => ({ scope: "PNG", target: "", value: 0, range: 10, label: "Neutrale" }),

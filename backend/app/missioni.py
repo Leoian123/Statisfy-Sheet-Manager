@@ -191,6 +191,8 @@ class RicompensaIn(BaseModel):
     per_ciascuno: bool = True
     # D272: per una voce che dura (uno status), quanto dura; vuota = la durata suggerita dalla voce del catalogo
     durata_s: int | None = Field(None, ge=1, le=SCADENZA_MAX)
+    # D342: la voce si **toglie** a chi incassa invece di darla (uno status, con i suoi derivati: una maledizione)
+    toglie: bool = False
 
 
 class MissioneIn(BaseModel):
@@ -724,7 +726,7 @@ def _ricompensa_api(db: Session, r: MissioneRicompensa) -> dict:
     v = db.get(Voce, r.voce_id) if r.voce_id is not None else None
     return {"id": r.id, "testo": r.testo, "voce": ({"id": v.id, "nome": v.nome, "tipo": v.tipo} if v else None),
             "rarita": r.rarita, "rarita_nome": rules.rarita_nome(r.rarita), "quantita": r.quantita,
-            "per_ciascuno": r.per_ciascuno, "durata_s": r.durata_s}
+            "per_ciascuno": r.per_ciascuno, "durata_s": r.durata_s, "toglie": bool(r.toglie)}
 
 
 def _obiettivo_api(o: MissioneObiettivo) -> dict:
@@ -1226,7 +1228,8 @@ def _consegna_reputazione(db: Session, p: MissionePartecipazione, f: MissioneFin
 def _copia_ricompense(db: Session, da: list[MissioneRicompensa], **verso) -> None:
     for r in da:
         db.add(MissioneRicompensa(ordine=r.ordine, testo=r.testo, voce_id=r.voce_id, rarita=r.rarita,
-                                  quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s, **verso))
+                                  quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s,
+                                  toglie=bool(r.toglie), **verso))
 
 
 def _pieno(o: MissioneObiettivo) -> bool:
@@ -1376,11 +1379,17 @@ def _salva_ricompense(db: Session, righe: list[RicompensaIn], **verso) -> None:
             raise MissioneNonValida("Una ricompensa ha un testo o una voce del catalogo.")
         if r.durata_s is not None and (v is None or not RC.a_durata(v.tipo)):
             raise MissioneNonValida("Una durata vale solo per una ricompensa che dura (uno status del catalogo, D272).")
-        motivo = RC.durata_da_chiedere(db, v) if v is not None and r.durata_s is None else ""
+        if r.toglie and (v is None or not RC.si_toglie(v.tipo)):
+            raise MissioneNonValida("Una ricompensa toglie solo una voce del catalogo che si toglie a un personaggio "
+                                    "(uno status, con i suoi derivati: D342).")
+        if r.toglie and (r.durata_s is not None or (r.quantita or 1) > 1):
+            raise MissioneNonValida("Una ricompensa che toglie non ha durata né quantità (D342).")
+        motivo = RC.durata_da_chiedere(db, v) if v is not None and r.durata_s is None and not r.toglie else ""
         if motivo:  # D284: ciò che il tipo di voce dice (uno status «finché l'origine lo mantiene»), mai un caso qui
             raise MissioneNonValida(f"«{v.nome}»: {motivo} Come ricompensa indica per quanto dura (D284).")
         db.add(MissioneRicompensa(ordine=i, testo=testo, voce_id=r.voce_id, rarita=_rarita(r.rarita),
-                                  quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s, **verso))
+                                  quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s,
+                                  toglie=r.toglie, **verso))
     db.flush()
 
 
@@ -1424,6 +1433,15 @@ def _consegna(db: Session, r: MissioneRicompensa, a: dict, pg: Character | None)
     if pg is None:
         chi = a.get("nome") or "Chi non c'è più"
         esito["note"].append(f"{chi} non riceve «{v.nome}»: le voci del catalogo si danno ai PG.")
+        return esito
+    if r.toglie:  # D342: la ricompensa toglie la voce (uno status e i suoi derivati) invece di darla
+        esito["toglie"] = True
+        try:
+            with db.begin_nested():
+                esito["note"] += RC.togli_voce(db, pg, v.id, applicata_da=decisioni.master_che_agisce(db))
+            esito["consegnata"] = True
+        except Exception as e:  # noqa: BLE001  come per il dare: il motivo si registra, la chiusura resta
+            esito["note"].append(f"«{v.nome}» non è stata tolta a {pg.name}: {e}")
         return esito
     if not RC.si_da(v.tipo):
         esito["note"].append(f"«{v.nome}» non si dà a un personaggio: resta registrata.")
@@ -1906,8 +1924,9 @@ _NOMI_TIPO = {"abilita": "Abilità"}
 def voci_per_editor(db: Session) -> list[dict]:
     """Le voci del catalogo fra cui l'editor delle missioni sceglie (scelta 3910): un allegato (ogni voce, D244) o
     una ricompensa (D252, D262). Per ognuna ciò che il suo tipo dichiara, senza casi per tipo: `si_da` (si consegna
-    a un personaggio), `quantita` (in più copie), `durata` (dura un tempo, D272). Le archiviate no.
-    [{id, nome, tipo, tipo_nome, si_da, quantita, durata}]."""
+    a un personaggio), `quantita` (in più copie), `durata` (dura un tempo, D272), `si_toglie` (una ricompensa può
+    toglierla, D342: uno status). Le archiviate no.
+    [{id, nome, tipo, tipo_nome, si_da, quantita, durata, durata_necessaria, si_toglie}]."""
     from . import richieste_catalogo as RC  # import locale: le richieste conoscono i moduli delle voci
     out = []
     for v in db.scalars(select(Voce).where(Voce.stato != "archiviata").order_by(Voce.tipo, Voce.nome_norm)):
@@ -1916,7 +1935,9 @@ def voci_per_editor(db: Session) -> list[dict]:
                     "tipo_nome": t.nome if t is not None else _NOMI_TIPO.get(v.tipo, v.tipo.capitalize()),
                     "si_da": RC.si_da(v.tipo), "quantita": RC.a_quantita(v.tipo), "durata": RC.a_durata(v.tipo),
                     # D284: la durata va scritta (vuota non vale: uno status «finché l'origine lo mantiene»)
-                    "durata_necessaria": bool(RC.durata_da_chiedere(db, v))})
+                    "durata_necessaria": bool(RC.durata_da_chiedere(db, v)),
+                    # D342: una ricompensa può toglierla invece di darla (uno status e i suoi derivati)
+                    "si_toglie": RC.si_toglie(v.tipo)})
     return out
 
 

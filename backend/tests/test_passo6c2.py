@@ -28,7 +28,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
 from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
 from app.serialize import rules_input
-from conftest import STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
+from conftest import STATUS_MALEDIZIONI, STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import regola, sid
@@ -36,6 +36,10 @@ from test_status_istanze import addosso, azione, chiudi, dai, fine_turno, nomi, 
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 HP_KELVIN, HP_MAX = 2410, 2890  # i punti vita di Kelvin nel seed di prova e il suo massimo
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def revisione():
@@ -106,7 +110,7 @@ def test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_defau
     cat = client.get("/api/status", headers=master).json()
     assert cat["turno_secondi"] == 6
     # «All In» (passo 9) ha la sua durata, 10 turni: si prova in tests/test_passo9.py
-    durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9}
+    durate = {d["nome"]: d["durata_suggerita_s"] for d in cat["status"] if d["nome"] not in STATUS_PASSO9 + STATUS_MALEDIZIONI}
     assert {k: v for k, v in durate.items() if v is not None} == status.SEED_DURATE == revisione().DURATE
     assert [k for k, v in durate.items() if v is None] == ["Neutrale", "Salvavita", "Forma"]
     assert (durate["Stordito"], durate["Veleno"], durate["Scudo"], durate["Silenzio"]) == (6, 18, 18, 12)
@@ -337,20 +341,20 @@ def test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight(client, mas
 def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(client, master, p1):
     with SessionLocal() as db:
         # D122: «unibile» perché la maledizione e la sua forma antica convivano
-        m = status.crea(db, "Maledizione", polarita="cattivo", flags=["persiste_alla_morte"], unibile=True)
-        status.crea(db, "Maledizione antica", parent_id=m.voce_id)  # il flag si eredita per derivazione
+        m = status.crea(db, "Malocchio", polarita="cattivo", flags=["persiste_alla_morte"], unibile=True)
+        status.crea(db, "Malocchio antico", parent_id=m.voce_id)  # il flag si eredita per derivazione
         db.commit()
     for nome, kw in (("Veleno", dict(valore=5, durata_s=600)), ("Scudo", dict(valore=100, perenne=True)),
-                     ("Maledizione", dict(perenne=True)), ("Maledizione antica", dict(durata_s=9000)),
+                     ("Malocchio", dict(perenne=True)), ("Malocchio antico", dict(durata_s=9000)),
                      ("Stordito", dict(durata_s=60, visibile=False)), ("Forma", dict(perenne=True))):
         dai(client, master, nome, **kw)
     # «Nuovo scontro» non tocca gli status
     r = client.post("/api/characters/1/combat/reset", headers=p1).json()
-    assert [s["nome"] for s in r["status"]] == ["Veleno", "Scudo", "Maledizione", "Maledizione antica", "Forma"]
+    assert [s["nome"] for s in r["status"]] == ["Veleno", "Scudo", "Malocchio", "Malocchio antico", "Forma"]
     r = client.post("/api/characters/1/death", json={"hubris": False, "respawn": "checkpoint"}, headers=p1).json()
     # benefici e dannosi spariscono allo stesso modo; restano le maledizioni; arrivano i due status della morte
     assert [(s["nome"], s["durata_s"]) for s in r["status"]] == [
-        ("Maledizione", None), ("Maledizione antica", 9000), ("Debolezza post-mortem", 3600), ("Slancio di rinascita", 1800)]
+        ("Malocchio", None), ("Malocchio antico", 9000), ("Debolezza post-mortem", 3600), ("Slancio di rinascita", 1800)]
     d = r["death"]
     assert d["persi"] == ["Veleno", "Scudo", "Forma"]  # lo Stordito nascosto è sparito, ma al giocatore non si nomina
     assert [(s["nome"], s["descrizione"], s["durata_s"]) for s in d["status"]] == [
@@ -367,7 +371,7 @@ def test_death_clears_statuses_except_the_persistent_ones_and_applies_its_two(cl
     # che era scaduto, arriva di nuovo
     r = client.post("/api/characters/1/death", json={"hubris": True, "respawn": "here"}, headers=p1).json()
     assert [(s["nome"], s["stack"], s["durata_s"]) for s in r["status"]] == [
-        ("Maledizione", 1, None), ("Maledizione antica", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
+        ("Malocchio", 1, None), ("Malocchio antico", 1, 7200), ("Debolezza post-mortem", 2, 3600), ("Slancio di rinascita", 1, 1800)]
     assert r["death"]["persi"] == []
     # un livello protetto: gli status si perdono lo stesso, ma malus e bonus non arrivano
     body = {"name": "Nuovo1", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 10, "VIT": 10, "INT": 30}, "regno_id": id_regno("qadesh")}
@@ -684,7 +688,8 @@ def colonne(tabella):
 
 
 def controlla_0011(db):
-    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9}  # «All In»: passo 9
+    # «All In»: passo 9; il ramo delle maledizioni: revisione 0073 (D341)
+    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9 + STATUS_MALEDIZIONI}
     assert len(defs) == 38 and list(defs)[-3:] == ["Bagnato", "Debolezza post-mortem", "Slancio di rinascita"]
     assert {k: d["durata_suggerita_s"] for k, d in defs.items() if d["durata_suggerita_s"] is not None} == revisione().DURATE
     assert sorted(k for k, d in defs.items() if "termina_con_scontro" in d["flags"]) == ["Legame", "Provocato"]
@@ -790,7 +795,8 @@ def test_revision_keeps_a_status_the_master_already_made_by_hand(client, master)
         assert (b.polarita, b.stack_max, b.durata_suggerita_s) == ("buono", 4, 30)  # suo com'era; la durata era vuota
         # più «All In» (passo 9). Non la «Sfortuna»: scendendo sotto la 0017 «All In» perde la sua riga (la 0018, risalendo,
         # lo riusa com'è), e senza la riga la 0039 non lo riconosce (scelta 2576)
-        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9) - 1
+        # D341: più «Maledizione», che la 0073 rifà salendo (nessuno ha addosso «Braccio degli antichi»)
+        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9) - 1 + 1
         assert status.flag_di(db, status.id_di(db, "Debolezza post-mortem")) == ["malus_morte", "persiste_alla_morte"]
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "malus_morte")) == 1
     engine.dispose()
@@ -803,7 +809,7 @@ def test_revision_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         st, v, vf = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce", "voce_flag"))
         righe = [r for r in c.execute(select(v.c.nome, st.c.polarita, st.c.durata_suggerita_s).join(st, st.c.voce_id == v.c.id)
-                                      .order_by(v.c.id)).all() if r.nome not in STATUS_PASSO9]  # «All In»: passo 9
+                                      .order_by(v.c.id)).all() if r.nome not in STATUS_PASSO9 + STATUS_MALEDIZIONI]  # «All In»: passo 9; D341
         assert len(righe) == 38 and righe[-3:] == [("Bagnato", "cattivo", 30), ("Debolezza post-mortem", "cattivo", 3600),
                                                     ("Slancio di rinascita", "buono", 1800)]
         assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "termina_con_scontro")) == 2

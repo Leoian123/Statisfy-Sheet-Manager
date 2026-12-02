@@ -4,6 +4,7 @@ contesti, sfere con i giudizi di compatibilità, domini divini, dei, status, bes
 Per ogni editor: il Master crea, modifica, archivia e riporta nel catalogo; un giocatore è rifiutato; i dati non
 validi sono rifiutati; i nomi sono unici dentro il tipo (D34); archiviare non rompe ciò che indica la voce.
 In più: negli editor uno status si sceglie dal catalogo (D4), i modelli della Forgia usano solo status del catalogo."""
+import pytest
 from sqlalchemy import select
 
 from app import abilita, creature, dei, mech, mech_templates, risorse, rules, statistiche, status
@@ -11,10 +12,14 @@ from app import tipi_danno as TD
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, VoceFlag
-from conftest import STATUS_PASSO9
+from conftest import STATUS_MALEDIZIONI, STATUS_PASSO9
 from test_scontri import start
 
 C = "/api/catalogo"
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def chiedi(client, h, metodo, percorso, atteso, **corpo):
@@ -372,9 +377,10 @@ def test_domains_and_gods_editor(client, master):
     assert (luce["dio"], luce["genitore_id"], ombra["dio"]) == ("Luxor", None, "Umbranis")
     sole = una(m["domini"], nome="Sole")
     assert (sole["dio"], sole["genitore_id"], sole["genitore"]) == ("Solaria", luce["id"], "Luce")
-    assert sorted(d["dio"] for d in m["domini"]) == sorted(g["nome"] for g in m["dei"])
-    # un dominio nasce solo con il suo dio: non c'è una rotta per crearlo da solo
-    assert client.post(f"{C}/domini", json={"nome": "Caos"}, headers=master).status_code == 405
+    assert sorted(d["dio"] for d in m["domini"] if d["dio_id"] is not None) == sorted(g["nome"] for g in m["dei"])
+    # D340: un dominio può non avere un dio (il Maleficium), e nasce da solo dalla sua rotta
+    assert [d["nome"] for d in m["domini"] if d["dio_id"] is None] == ["Maleficium"]
+    assert client.post(f"{C}/domini", json={"nome": "Malia"}, headers=master).status_code == 201
     # un dio: nasce con il suo dominio (nome e genitore); nature affini dal vocabolario; il nome è unico
     m = chiedi(client, master, "POST", f"{C}/dei", 201, nome="Entropia", dominio="Caos", dominio_genitore_id=ombra["id"],
                epiteto="La Senza Volto", tono="Capriccioso",
@@ -598,7 +604,7 @@ def test_every_forge_template_uses_catalog_statuses(client, master):
             assert mech.catalog_errors(m, risorse.codici(db), tab["tipi_danno"]) == [], nome
     # e il vocabolario dell'editor delle meccaniche è il catalogo, senza gli archiviati
     voc = client.get("/api/forge/meta", headers=master).json()["mech"]["status"]["status"]
-    assert set(voc) == set(status.SEED_STATUS) | set(STATUS_PASSO9)  # più «All In» (passo 9)
+    assert set(voc) == set(status.SEED_STATUS) | set(STATUS_PASSO9) | set(STATUS_MALEDIZIONI)  # più «All In» (passo 9)
 
 
 def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
