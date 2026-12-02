@@ -4,7 +4,7 @@
    che cosa arriva li decide il server. Righe compatte, il dettaglio nel tooltip; liste lunghe che scorrono dentro. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { errorText } from "../../api/client";
+import { api, errorText } from "../../api/client";
 import { gruppiApi, type Gruppo } from "../../api/gruppi";
 import {
   missioniApi, type Committente, type Finale, type FinaleCorpo, type Incassano, type Missione, type Obiettivo,
@@ -20,6 +20,8 @@ import {
 import { bozzaRepMissione, erroreRepMissione, repMissioneDa, testoRepMissione, type BozzaRepMissione } from "../../lib/organizzazioniMaster";
 import { RepMissioneEditor, RepObiettivo } from "../organizzazioni/ReputazioneMissione";
 import { RarityChip } from "../RarityChip";
+import { RigheInBlocco } from "../RigheInBlocco";
+import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
 
@@ -73,9 +75,29 @@ export function SceltaTitolare({ id, mondo, value, onChange, disabled }: { id?: 
 }
 
 /** Origine (PG, PNG o il Mondo, D244) o committente (anche nessuno, D246). Valore «mondo», «nessuno», «pg:3», «npc:7». */
-export function SceltaPersona({ id, mondo, value, onChange, nessuno, label, disabled }: {
+export function SceltaPersona({ id, mondo, value, onChange, nessuno, label, disabled, creaPng }: {
   id?: string; mondo: Mondo; value: string; onChange: (v: string) => void; nessuno?: boolean; label?: string; disabled?: boolean;
+  /** studio sull'inserimento (A): si cerca scrivendo e un nome nuovo crea un PNG con il solo nome (`POST /npcs`) */
+  creaPng?: boolean;
 }) {
+  const [nati, setNati] = useState<{ id: number; nome: string }[]>([]);
+  if (creaPng) {
+    const npc = [...mondo.npc, ...nati.filter((n) => !mondo.npc.some((p) => p.id === n.id))];
+    return (
+      <SceltaRicerca id={id} label={label ?? "Persona"} disabled={disabled} value={value} onChange={onChange} placeholder="Cerca un PNG o un PG…"
+        opzioni={[
+          ...(nessuno ? [{ value: "nessuno", nome: "Nessuno (un incarico preso da sé)" }] : []),
+          { value: "mondo", nome: "Il Mondo" },
+          ...npc.map((p) => ({ value: chiave("npc", p.id), nome: p.nome, gruppo: "PNG" })),
+          ...mondo.pg.map((p) => ({ value: chiave("pg", p.id), nome: p.nome, gruppo: "PG" })),
+        ]}
+        crea={{ etichetta: (t) => `+ Crea il PNG «${t}»`, gruppo: "PNG", fai: async (nome) => {
+          const n = await api.createNpc({ name: nome });
+          setNati((x) => [...x, { id: n.id, nome: n.name }]);
+          return chiave("npc", n.id);
+        } }} />
+    );
+  }
   return (
     <select className="input" id={id} value={value} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.value)}>
       {nessuno && <option value="nessuno">Nessuno (un incarico preso da sé)</option>}
@@ -247,12 +269,23 @@ export function NuovoObiettivo({ busy, onAggiungi }: { busy: boolean; onAggiungi
   const [testo, setTesto] = useState("");
   const [tot, setTot] = useState("");
   const [segreto, setSegreto] = useState(false);
+  const [blocco, setBlocco] = useState(false);
   const n = tot.trim() ? Number(tot) : null;
   const valido = testo.trim() && (n == null || (Number.isInteger(n) && n >= 1));
   async function vai(e: React.FormEvent) {
     e.preventDefault();
     if (!valido) return;
     if (await onAggiungi({ testo: testo.trim(), conteggio_totale: n, segreto })) { setTesto(""); setTot(""); setSegreto(false); }
+  }
+  // D (studio sull'inserimento): più obiettivi insieme, uno per riga, con la chiamata della riga singola
+  if (blocco) {
+    return (
+      <RigheInBlocco label="Obiettivi, uno per riga" busy={busy} cosa="obiettivi" placeholder={"Trova la mappa\nRaccogli indizi ×3\nScorta la carovana"}
+        aiuto="Un obiettivo per riga. «×3» in fondo alla riga è il conteggio («raccogli 3 indizi»). La casella «segreti» vale per tutti"
+        aggiungi={(r) => onAggiungi({ testo: r.testo, conteggio_totale: r.quanti, segreto })} chiudi={() => { setBlocco(false); setSegreto(false); }}
+        extra={<label className="small mi-check" title="Tutti i nuovi obiettivi sono segreti: i titolari non li vedono finché non li riveli">
+          <input type="checkbox" checked={segreto} disabled={busy} onChange={(e) => setSegreto(e.target.checked)} /> segreti</label>} />
+    );
   }
   return (
     <form className="mi-nuovo" onSubmit={vai}>
@@ -261,6 +294,7 @@ export function NuovoObiettivo({ busy, onAggiungi }: { busy: boolean; onAggiungi
         value={tot} disabled={busy} onChange={(e) => setTot(e.target.value)} />
       <label className="small mi-check" title="Un risvolto inatteso: i titolari non lo vedono finché non lo riveli"><input type="checkbox" checked={segreto} disabled={busy} onChange={(e) => setSegreto(e.target.checked)} /> segreto</label>
       <button type="submit" className="btn tv-mini" disabled={busy || !valido}>Aggiungi</button>
+      <button type="button" className="btn ghost tv-mini" disabled={busy} title="Più obiettivi insieme: uno per riga" onClick={() => setBlocco(true)}>Più righe</button>
     </form>
   );
 }
@@ -360,7 +394,7 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
       <label className="field mi-largo"><span className="label">Descrizione</span>
         <textarea className="input" rows={2} maxLength={5000} value={descrizione} disabled={busy} onChange={(e) => setDescrizione(e.target.value)} /></label>
       <label className="field"><span className="label" title="Chi nel mondo giudica l'operato (D246); se muore il Master è avvisato (D249)">Committente</span>
-        <SceltaPersona mondo={mondo} value={committente} onChange={setCommittente} nessuno disabled={busy} label="Committente" /></label>
+        <SceltaPersona mondo={mondo} value={committente} onChange={setCommittente} nessuno disabled={busy} label="Committente" creaPng /></label>
       <div className="field"><label className="label" htmlFor={`${idb}-s`} title={diPartecipazione && finale?.scade_a != null
         ? "Il tempo che resta, da adesso, sull'orologio della campagna (D261). Vuoto = nessuna scadenza"
         : "Quanto tempo di gioco dall'apertura della partecipazione (D248). Vuoto = nessuna scadenza"}>

@@ -152,12 +152,12 @@ def _tratti(db: Session, t: Talento, concessioni_, bonus, creata_da: int | None 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str | None = None,
          alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
-         creata_da: int | None = None) -> Talento:
-    """Nuovo talento del catalogo (voce + talento): nasce definito. Bastano id e nome (D6): descrizione, rarità,
+         creata_da: int | None = None, abbozzo: bool = False) -> Talento:
+    """Nuovo talento del catalogo (voce + talento): nasce definito, oppure abbozzo se nasce al volo (`abbozzo`, D6). Bastano id e nome (D6): descrizione, rarità,
     bonus e concessioni possono arrivare dopo."""
     rarita = _rarita(rarita)
     voce = _voce(catalogo.crea, db, "talento", nome, descrizione=str(descrizione or "").strip() or None,
-                 creata_da=creata_da, stato="definita")
+                 creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     t = Talento(voce_id=voce.id, rarita=rarita, voce=voce)
     db.add(t)
     db.flush()

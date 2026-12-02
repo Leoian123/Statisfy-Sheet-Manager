@@ -11,6 +11,7 @@ import {
   NOMI_FLAG, erroreMassimo, intero, membroConTipo, ordinaMembri, testoFlag, testoPosti,
 } from "../../lib/organizzazioniMaster";
 import { Riga, SceltaId, type Opz } from "../regni/Comuni";
+import { RigheInBlocco } from "../RigheInBlocco";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { RequisitiEditor, useAzioneOrg, type DatiOrg } from "./Comuni";
@@ -21,8 +22,10 @@ const chiudiBtn = (chiudi: () => void) => (
 const regniDi = (d: DatiOrg): Opz[] => d.organizzazioni.filter((o) => o.tipo.flag.includes("cittadinanza") && !o.archiviata).map((o) => ({ id: o.id, nome: o.nome }));
 
 /* ---------------- nuova ---------------- */
-export function NuovaOrganizzazione({ dati, tipoIniziale, onCreata, chiudi }: {
+export function NuovaOrganizzazione({ dati, tipoIniziale, onCreata, chiudi, onTipoCreato }: {
   dati: DatiOrg; tipoIniziale: number | null; onCreata: (id: number) => void; chiudi: () => void;
+  /** A: un tipo nuovo, creato al volo dal menu, è nel catalogo: chi chiama rilegge i tipi */
+  onTipoCreato?: () => void;
 }) {
   const { busy, run, errore } = useAzioneOrg();
   const [nome, setNome] = useState("");
@@ -44,7 +47,8 @@ export function NuovaOrganizzazione({ dati, tipoIniziale, onCreata, chiudi }: {
         <label className="field mi-largo"><span className="label">Nome</span>
           <input className="input" maxLength={120} value={nome} autoFocus disabled={busy} onChange={(e) => setNome(e.target.value)} /></label>
         <label className="field"><span className="label">Tipo</span>
-          <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy} /></label>
+          <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy}
+            crea={{ cosa: "il tipo", fai: async (n) => { const t = await organizzazioniApi.creaTipo({ nome: n }); onTipoCreato?.(); return t.id; } }} /></label>
         <label className="field"><span className="label" title="Vuoto = nessun limite (D331)">Massimo dei membri</span>
           <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
         <label className="field mi-largo"><span className="label">Descrizione</span>
@@ -207,7 +211,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
 /* ---------------- ranghi ---------------- */
 function Ranghi({ org, seggi, onFatto, onSeggio }: { org: Organizzazione; seggi: Opz[]; onFatto: (o: Organizzazione) => void; onSeggio: () => void }) {
   const { busy, run, errore } = useAzioneOrg();
-  const [aperto, setAperto] = useState<number | "nuovo" | null>(null);
+  const [aperto, setAperto] = useState<number | "nuovo" | "blocco" | null>(null);
   const [nuovoSeggio, setNuovoSeggio] = useState("");
   const ranghi = [...org.ranghi].sort((a, b) => b.ordine - a.ordine || a.nome.localeCompare(b.nome, "it"));
   const fai = async (fn: () => Promise<Organizzazione>) => { const o = await run(fn); if (o) { onFatto(o); setAperto(null); } };
@@ -241,7 +245,27 @@ function Ranghi({ org, seggi, onFatto, onSeggio }: { org: Organizzazione; seggi:
       )}
       {aperto === "nuovo"
         ? <RangoForm seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.creaRango(org.id, { ...b, nome: b.nome ?? "" }))} />
-        : <div><button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setAperto("nuovo")}>+ Rango</button></div>}
+        : aperto === "blocco"
+          // D (studio sull'inserimento): i ranghi uno per riga, dal più alto al più basso; sotto quelli che ci sono già
+          ? <RigheInBlocco label="Ranghi, uno per riga" busy={busy} cosa="ranghi" nomeQuanti="posti" maxLen={80} placeholder={"Gran Maestro ×1\nMaestro ×10\nApprendista"}
+              aiuto="Un rango per riga, dal più alto al più basso: l'ordine lo danno le righe (sotto i ranghi che ci sono già). «×10» in fondo = al più 10 membri. Capo e seggio si danno dopo, con «Modifica»"
+              chiudi={() => setAperto(null)}
+              aggiungi={(() => {
+                let i = 0;
+                return async (r) => {
+                  // l'aggiungi resta quello del primo giro: org è quella di prima, i conta le righe già passate
+                  const sotto = org.ranghi.length ? Math.min(...org.ranghi.map((x) => x.ordine)) - 1 : 0;
+                  const ordine = Math.max(-1000, sotto - i);
+                  const o = await run(() => organizzazioniApi.creaRango(org.id, { nome: r.testo, ordine, max_membri: r.quanti, capo: false, seggio_id: null }));
+                  if (!o) return false;
+                  i++; onFatto(o);
+                  return true;
+                };
+              })()} />
+          : <div className="row">
+              <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setAperto("nuovo")}>+ Rango</button>
+              <button type="button" className="btn ghost rg-mini" disabled={busy} title="Più ranghi insieme: uno per riga, dal più alto al più basso" onClick={() => setAperto("blocco")}>Più righe</button>
+            </div>}
       <InlineError message={errore} />
       <form className="rg-riga-mod" onSubmit={creaSeggio} title="Un seggio dell'organizzazione, da legare a un rango. Successione, mandato ed elettori di un regno si danno in Campagna → Regni">
         <input className="input" aria-label="Nuovo seggio" placeholder="Nuovo seggio (es. Gran Maestro)" maxLength={120} value={nuovoSeggio} disabled={busy} onChange={(e) => setNuovoSeggio(e.target.value)} />

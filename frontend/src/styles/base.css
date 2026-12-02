@@ -297,3 +297,7 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
 .sr-riga.scelta { font-weight: 600; }
 .sr-riga.sr-crea { color: var(--gold); font-weight: 600; border-top: 1px dashed var(--line); }
 .sr-vuoto { margin: 0; padding: 2px 4px; }
+/* Righe in blocco (components/RigheInBlocco.tsx): «uno per riga» */
+.righe-blocco { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 100%; }
+.righe-blocco > textarea { min-width: 0; width: 100%; resize: vertical; }
+.righe-blocco > .row { flex-wrap: wrap; }

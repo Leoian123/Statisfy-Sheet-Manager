@@ -95,7 +95,7 @@ export function RegniMaster() {
           </div>
         )}
         {vista === "possedimenti" && (
-          <PossedimentiVista dati={dati} tit={tit} pid={p} onTit={(k) => vai({ vista, tit: k })} onApri={(x) => vai({ vista, tit, p: x })} />
+          <PossedimentiVista dati={dati} tit={tit} pid={p} onPezzi={ricarica} onTit={(k) => vai({ vista, tit: k })} onApri={(x) => vai({ vista, tit, p: x })} />
         )}
         {vista === "vassallaggi" && <VassallaggiVista dati={dati} onCambiato={cambiato} />}
         {vista === "pezzi" && <PezziVista dati={dati} onCambiato={ricarica} />}

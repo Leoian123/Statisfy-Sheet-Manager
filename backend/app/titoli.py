@@ -145,14 +145,14 @@ def _tratti(db: Session, t: Titolo, concessioni_, bonus, creata_da: int | None =
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str | None = None, unico: bool = False,
          alias: Iterable[str] = (), concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
-         creata_da: int | None = None) -> Titolo:
-    """Nuovo titolo del catalogo (voce + titolo): nasce definito. Bastano id e nome (D6): rarità e concessioni
+         creata_da: int | None = None, abbozzo: bool = False) -> Titolo:
+    """Nuovo titolo del catalogo (voce + titolo): nasce definito, oppure abbozzo se nasce al volo (`abbozzo`, D6). Bastano id e nome (D6): rarità e concessioni
     possono arrivare dopo. `statistiche` = le statistiche che dà [{statistica_id, valore, vincolata}] (D113 §3);
     `concessioni` = le righe come le manda il loro editor; `bonus` = [{nome?, vincolata, modificatori}]: ognuno
     diventa una passiva concessa (D82). Un titolo non ha modificatori suoi."""
     rarita = _rarita(rarita)
     voce = _voce(catalogo.crea, db, "titolo", nome, descrizione=str(descrizione or "").strip() or None,
-                 creata_da=creata_da, stato="definita")
+                 creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     t = Titolo(voce_id=voce.id, rarita=rarita, unico=bool(unico), voce=voce)
     db.add(t)
     db.flush()

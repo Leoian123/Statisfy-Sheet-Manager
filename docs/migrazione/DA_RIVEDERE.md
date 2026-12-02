@@ -2118,3 +2118,35 @@ Domande:
 Non fatto:
 
 - Nessuna abilità di esempio che usi il Maleficium o tolga le maledizioni.
+
+## Inserimento dei dati: piano A–E (scelte 4400–4408)
+
+Codice in `components/SceltaRicerca.tsx`, `components/RigheInBlocco.tsx`, `lib/scelta.ts`, `lib/righe.ts`, `lib/bozze.ts`, `components/catalogo/Comuni.tsx` e gli editor del catalogo; rotte `POST` di titoli, talenti e oggetti con `abbozzo`. Studio e piano in [STUDIO_INSERIMENTO.md](STUDIO_INSERIMENTO.md). Nessuna regola nuova, nessuna revisione.
+
+Che cosa si prova al tavolo:
+
+- **Mondo → Catalogo → Titoli** (e le altre tab): «Salva e nuova» salva e apre una voce vuota; «Duplica» apre una copia «… (copia)» da creare; modificare un campo e cambiare voce chiede conferma; ricaricare la pagina e riaprire la voce riprende la bozza.
+- **Ogni elenco del catalogo**: con almeno un abbozzo compare «N da completare»; il clic mostra solo quelli.
+- **Concessioni di un titolo o di una razza**: scrivere nel campo filtra abilità, status e oggetti; un nome che non c'è propone «+ Crea» (abilità o oggetto), che compare poi fra gli abbozzi.
+- **Scheda di un PG → Titoli, Talenti, Devozioni**; **Archivio PNG → titoli e classi**: stesso menu, con «+ Crea» del titolo, talento, dio o classe nuova.
+- **Missioni → un finale → Committente**: scrivere un nome nuovo crea il PNG.
+- **Organizzazioni → Nuova**: il tipo si sceglie scrivendo, «+ Crea» lo aggiunge; nella stessa organizzazione, **Ranghi → «Più righe»**: «Gran Maestro ×1 / Maestro ×10 / Apprendista».
+- **Regni → Possedimenti → Nuovo**: il tipo si crea dal menu.
+- **Missioni → Obiettivi → «Più righe»**: un obiettivo per riga, «×3» = conteggio, «segreti» per tutti.
+- A 375 px: il menu si apre sotto il campo e scorre dentro di sé.
+
+Ipotesi adottate (dimmi se vanno bene):
+
+1. **Nascono abbozzi solo titoli, talenti e oggetti creati al volo** (oltre a classi, razze e specie come prima). Le **abilità, i dei, i tipi di organizzazione, i tipi di possedimento e i PNG** creati al volo nascono come da sempre (definiti): non hanno un abbozzo nel loro elenco oppure la loro rotta non lo accetta, e non ho cambiato le rotte oltre il necessario. Se vanno contati fra i «da completare», è un parametro come quello dei titoli.
+2. **«Duplica» non c'è per statistiche, gruppi e bestiario** (codici e flag esclusivi; il bestiario lo cura il lavoro sulle specie).
+3. **Le bozze sono del browser**: su un altro computer non ci sono, e durano 30 giorni.
+4. **Le righe in blocco si fermano alla prima rifiutata** (non tentano le successive), così l'ordine resta quello scritto.
+5. **I ranghi in blocco vanno sotto quelli esistenti**, uno sotto l'altro (ordine decrescente da «il più basso − 1»).
+
+Non fatto (manca una rotta minima o tocca altre parti):
+
+- **Status al volo** dall'editor delle meccaniche (D4, domanda 2 dello studio).
+- **Il tipo nella modifica di un'organizzazione** e **il possedimento dalla scheda** restano il menu di prima, senza ricerca né «+ Crea»; le **misure** e gli **allegati di una missione** restano i menu di prima.
+- Nelle concessioni «+ Crea» non c'è per gli status (D4) e per le abilità di altri tipi oltre passive e attive.
+- **Finali, seggi e compatibilità fra sfere in blocco** (lo studio li nomina fra gli attriti; il piano D chiedeva obiettivi e ranghi).
+- Import ed export del catalogo (domanda 1 dello studio) e la Forgia (domanda 3).

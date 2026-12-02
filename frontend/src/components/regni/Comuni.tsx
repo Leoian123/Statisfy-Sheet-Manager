@@ -8,6 +8,7 @@ import { missioniApi, type VoceEditor } from "../../api/missioni";
 import { regniApi, type Chi, type Entita, type Evento, type Pezzi, type Regno, type TipoChi } from "../../api/regni";
 import { chiave, daChiave } from "../../lib/missioni";
 import { NOMI_UNITA, erroreQuote, quando, secondiLunghi, testoEvento, unitaLunga } from "../../lib/regniMaster";
+import { SceltaRicerca } from "../SceltaRicerca";
 import { useToast } from "../Toast";
 
 export interface Opz { id: number; nome: string }
@@ -66,9 +67,20 @@ export function useAzione() {
 }
 
 /* ---------------- scelte per id ---------------- */
-export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, className = "input" }: {
+export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, className = "input", crea }: {
   opzioni: Opz[]; value: number | null; onChange: (id: number | null) => void; vuota?: string; label: string; disabled?: boolean; className?: string;
+  /** studio sull'inserimento (A): si cerca scrivendo e un nome nuovo crea la voce sul server (`fai` risponde con il suo
+   *  id); `cosa` dice che cosa nasce: «il tipo». Solo dove il server crea la voce con il solo nome. */
+  crea?: { cosa: string; fai: (nome: string) => Promise<number | undefined> };
 }) {
+  if (crea) {
+    return (
+      <SceltaRicerca className={className === "input" ? "" : className.replace(/\binput\b/, "").trim()} label={label} disabled={disabled}
+        value={value == null ? "" : String(value)} onChange={(v) => onChange(v ? Number(v) : null)} vuota={vuota} placeholder={`${label}…`}
+        opzioni={opzioni.map((o) => ({ value: String(o.id), nome: o.nome }))}
+        crea={{ etichetta: (t) => `+ Crea ${crea.cosa} «${t}»`, fai: async (nome) => { const id = await crea.fai(nome); return id == null ? undefined : String(id); } }} />
+    );
+  }
   return (
     <select className={className} aria-label={label} title={label} value={value ?? ""} disabled={disabled}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>

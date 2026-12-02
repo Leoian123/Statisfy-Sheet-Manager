@@ -12,7 +12,9 @@ import { Win } from "../Win";
 
 export type Fai<T> = (fn: () => Promise<T>) => Promise<T | undefined>;
 /** `abbozzo` = nata da un nome scritto al volo e non ancora curata (D6): c'è solo nei tipi che lo dicono. */
-interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean; abbozzo?: boolean }
+interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean; abbozzo?: boolean; stato?: string }
+/** C: la voce è un abbozzo (il flag `abbozzo`, oppure lo `stato` della voce, D6) */
+const eAbbozzo = (v: Voce) => !!v.abbozzo || v.stato === "abbozzo";
 
 /** Prima di cambiare voce o chiudere la scheda: se il modulo ha modifiche non salvate, chiede (piano E). */
 export const lasciare = () => puoiLasciare((t) => window.confirm(t));
@@ -148,8 +150,8 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
   const [archiviate, setArchiviate] = useState(false);
   const [daCompletare, setDaCompletare] = useState(false);
   // C: gli abbozzi (D6) da completare, nei tipi che hanno il flag
-  const abbozzi = voci.filter((v) => v.abbozzo && !v.archiviata).length;
-  const visibili = useMemo(() => cerca(voci, testo, archiviate, altro).filter((v) => (!mostra || mostra(v)) && (!daCompletare || !!v.abbozzo)),
+  const abbozzi = voci.filter((v) => eAbbozzo(v) && !v.archiviata).length;
+  const visibili = useMemo(() => cerca(voci, testo, archiviate, altro).filter((v) => (!mostra || mostra(v)) && (!daCompletare || eAbbozzo(v))),
                            [voci, testo, archiviate, altro, mostra, daCompletare]);
   const totale = voci.filter((v) => archiviate || !v.archiviata).length;
   return (
@@ -183,7 +185,7 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
                     <span className="ab-nome">{v.nome}</span>
                     <span className="ab-sotto small muted">{r.sotto}</span>
                     {r.chips}
-                    {v.abbozzo && !v.archiviata && chipAbbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare (D6)">abbozzo</span>}
+                    {eAbbozzo(v) && !v.archiviata && chipAbbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare (D6)">abbozzo</span>}
                   </button>
                 </li>
               );

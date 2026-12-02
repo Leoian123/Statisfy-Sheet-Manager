@@ -176,6 +176,9 @@ class OggettoIn(Corpo):
     durabilita_max: int | None = Field(None, ge=1, le=oggetti.NUMERO_MAX)
     impilabile: bool = False
     alias: list[str] | None = Alias
+    # studio sull'inserimento (piano A): creato al volo da un nome scritto altrove nasce abbozzo (D6), finché il Master
+    # non lo salva dal catalogo (la modifica lo rende definito)
+    abbozzo: bool = False
 
 
 class OggettoModifica(Corpo):
@@ -202,10 +205,10 @@ def _definizione(campi: dict) -> dict:
 
 @router.post("/api/catalogo/oggetti", status_code=201)
 def crea_oggetto(data: OggettoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    campi = _definizione({k: getattr(data, k) for k in OggettoIn.model_fields if k != "nome"})
+    campi = _definizione({k: getattr(data, k) for k in OggettoIn.model_fields if k not in ("nome", "abbozzo")})
     for k in ("categorie", "slot", "requisiti", "alias"):
         campi[k] = campi.get(k) or ()
-    o = _fai(oggetti.crea, db, data.nome, creata_da=user.id, **campi)
+    o = _fai(oggetti.crea, db, data.nome, creata_da=user.id, abbozzo=data.abbozzo, **campi)
     db.commit()
     return _sezione(db, id=o.voce_id)
 

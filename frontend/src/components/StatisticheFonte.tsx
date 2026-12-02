@@ -72,7 +72,8 @@ export function ConcessioniPerTipo({ gruppi, onChange, cat, fonte, disabled, sta
       <fieldset key={g.chiave} className="ab-largo ab-gruppo" title={g.aiuto}>
         <legend className="label">{g.titolo}</legend>
         <ConcessioniEditor righe={gruppi[g.chiave]} onChange={(righe) => onChange({ ...gruppi, [g.chiave]: righe })}
-                           cat={concedibiliDi(g.chiave, cat)} fonte={fonte} disabled={disabled} stati={stati} />
+                           cat={concedibiliDi(g.chiave, cat)} fonte={fonte} disabled={disabled} stati={stati}
+                           creaAbilita={g.chiave === "passive" ? "passiva" : g.chiave === "attive" ? "attiva" : undefined} />
       </fieldset>
     ))}
   </>;
