@@ -3,8 +3,20 @@ import assert from "node:assert/strict";
 import {
   bozzaRicompensa, chiave, daChiave, erroreRicompensa, moduloMissioneDa, ricompensaDa, secondiDi, unitaDi,
   durataBreve, fatti, giornoDi, nomeEntita, oraDi, ordinaAvvisi, partyCambiato, ricompenseProposte, secondiOrologio,
-  statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
+  righeReputazioneChiusura, statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
 } from "../src/lib/missioni.ts";
+
+test("scelta 4281: la reputazione della chiusura, una riga per PG e bersaglio; quella non cambiata con le note", () => {
+  const r = righeReputazioneChiusura([
+    { verso: "npc", da: "finale «Fatto»", valore: 2, note: [],
+      a: [{ pg: { id: 1, nome: "Kelvin" }, bersaglio: { tipo: "npc", id: 7, nome: "Marta" }, valore: -5, fascia: "Ostile" }] },
+    { verso: "committente", da: "obiettivo «Topi»", valore: -15000, a: [], note: ["Il committente non è un PNG: non cambia."] },
+  ]);
+  assert.deepEqual(r.map((x) => [x.pg, x.bersaglio, x.delta, x.valore, x.fascia, x.cambiata]),
+    [["Kelvin", "Marta", "+2", "−5", "Ostile", true], ["", "il committente", "−15.000", "", "", false]]);
+  assert.deepEqual(r[1].note, ["Il committente non è un PNG: non cambia."]);
+  assert.deepEqual(righeReputazioneChiusura(undefined), []);
+});
 
 const G = 86400;
 

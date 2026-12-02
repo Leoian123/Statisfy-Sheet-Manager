@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { OrganizzazionePg, ReputazionePg } from "../src/api/organizzazioniGiocatore.ts";
 import {
-  barraReputazione, dettaglioOrganizzazione, dettaglioReputazione, gruppiReputazione, ordinaOrganizzazioni,
-  testoOrganizzazioniCompatto, testoValore,
+  barraReputazione, dettaglioOrganizzazione, dettaglioReputazione, gruppiReputazione, haDettagli, ordinaOrganizzazioni,
+  testoMembro, testoOrganizzazioniCompatto, testoValore,
 } from "../src/lib/organizzazioniGiocatore.ts";
 
 const rep = (id: string, tipo: ReputazionePg["bersaglio"]["tipo"], nome: string, extra: Partial<ReputazionePg> = {}): ReputazionePg => ({
@@ -69,4 +69,19 @@ test("il dettaglio di un'organizzazione: tipo e rango, niente storia né innesch
     "Lanterne\nTipo: Gilda di giocatori\nRango: Diplomatico");
   assert.equal(dettaglioOrganizzazione(org(2, "Vecchia", "Associazione", [], { archiviata: true })),
     "Vecchia (archiviata)\nTipo: Associazione\nSenza rango");
+});
+
+test("scelta 4280: il capo e gli altri membri nel dettaglio; il regno non li elenca", () => {
+  const marta = { tipo: "npc" as const, id: 7, nome: "Marta", rango: { id: 1, nome: "Arcialchimista" } };
+  const eric = { tipo: "pg" as const, id: 2, nome: "Eric", rango: null };
+  assert.equal(testoMembro(marta), "Marta (Arcialchimista, PNG)");
+  assert.equal(testoMembro(eric), "Eric");
+  const torre = org(3, "Torre", "Associazione", [], { descrizione: "", capo: marta, membri: [marta, eric] });
+  assert.equal(dettaglioOrganizzazione(torre), "Torre\nTipo: Associazione\nSenza rango\nCapo: Marta (Arcialchimista, PNG)\nAltri membri: 2");
+  assert.equal(haDettagli(torre), true);
+  const regno = org(1, "Valeria", "Regno", ["cittadinanza"], { descrizione: "", capo: null, membri: null });
+  assert.equal(haDettagli(regno), false);
+  assert.equal(dettaglioOrganizzazione(regno), "Valeria\nTipo: Regno\nSenza rango");
+  assert.equal(haDettagli({ ...regno, descrizione: "Il regno del sud" }), true);
+  assert.equal(dettaglioOrganizzazione(org(4, "Sola", "Associazione", [], { membri: [] })), "Sola\nTipo: Associazione\nSenza rango\nNessun altro membro");
 });

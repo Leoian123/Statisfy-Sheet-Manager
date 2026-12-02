@@ -1,7 +1,8 @@
 // Le missioni sullo schermo (D244–D275): solo come si dicono le cose al tavolo. Le regole (pronto, scaduto, chi
 // incassa, cosa si consegna, chi conosce che cosa) le decide il server; qui si leggono i suoi campi.
 import type {
-  Avviso, Elenco, EntitaM, Finale, Membro, Missione, Obiettivo, Offerta, Partecipazione, Ricompensa, RicompensaIn,
+  Avviso, CambioReputazione, Elenco, EntitaM, Finale, Membro, Missione, Obiettivo, Offerta, Partecipazione, Ricompensa,
+  RicompensaIn,
 } from "../api/missioni";
 
 export const GIORNO = 86400;
@@ -80,6 +81,30 @@ export function testoRicompensa(r: Pick<Ricompensa, "testo" | "voce" | "rarita_n
   const cosa = [r.voce?.nome, r.testo && r.testo !== r.voce?.nome ? r.testo : ""].filter(Boolean).join(": ") || "—";
   return [`${cosa}${r.quantita && r.quantita > 1 ? ` ×${r.quantita}` : ""}`, r.rarita_nome,
     r.per_ciascuno ? "per ciascuno" : "una sola", r.durata_s ? `dura ${durataBreve(r.durata_s)}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Una riga di reputazione nel riquadro «Che cosa è arrivato» (scelta 4281). `cambiata` falso: non è cambiata, e
+ *  `note` dice perché. */
+export interface RigaReputazioneChiusura {
+  pg: string; bersaglio: string; delta: string; valore: string; fascia: string; da: string; cambiata: boolean; note: string[];
+}
+const conSegno = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n)).toLocaleString("it-IT")}`;
+
+/** I cambi di reputazione di una chiusura, uno per PG e bersaglio (D335): chi, verso chi, di quanto, il valore
+ *  nuovo e la fascia. Un cambio che non è arrivato a nessuno resta come riga con le note. */
+export function righeReputazioneChiusura(rep: CambioReputazione[] | null | undefined): RigaReputazioneChiusura[] {
+  const out: RigaReputazioneChiusura[] = [];
+  for (const e of rep ?? []) {
+    for (const a of e.a) {
+      out.push({ pg: a.pg.nome, bersaglio: a.bersaglio.nome || "—", delta: conSegno(e.valore), valore: conSegno(a.valore),
+        fascia: a.fascia ?? "", da: e.da, cambiata: true, note: [] });
+    }
+    if (!e.a.length || e.note.length) {
+      out.push({ pg: "", bersaglio: e.verso === "committente" ? "il committente" : "—", delta: conSegno(e.valore), valore: "",
+        fascia: "", da: e.da, cambiata: false, note: e.note });
+    }
+  }
+  return out;
 }
 
 /** Le ricompense probabili come proposta delle vere alla chiusura (D252: il Master parte da lì e cambia). */

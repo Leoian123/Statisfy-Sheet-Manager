@@ -14,7 +14,7 @@ import type { Concedibili } from "../../api/titoli";
 import { useAppData } from "../../auth/AppData";
 import {
   CHIP_STATO, bozzaRicompensa, chiave, daChiave, durataBreve, erroreDurata, erroreRicompensa, fatti, nomeEntita, partyCambiato,
-  ricompensaDa, ricompenseProposte, secondiDi, statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
+  ricompensaDa, ricompenseProposte, righeReputazioneChiusura, secondiDi, statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
   unitaDi, type BozzaRicompensa,
 } from "../../lib/missioni";
 import { bozzaRepMissione, erroreRepMissione, repMissioneDa, testoRepMissione, type BozzaRepMissione } from "../../lib/organizzazioniMaster";
@@ -402,7 +402,10 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
 /* ---------------- la chiusura ---------------- */
 /** Che cosa è arrivato a chi (D262): «consegnata» o «non consegnabile» con il motivo; senza voci del catalogo lo dice
  *  (le ricompense solo testo le dà il Master a voce), così chiudere dice sempre com'è andata. */
-export function Consegne({ esito }: { esito: Pick<EsitoChiusura, "consegne" | "note"> }) {
+export function Consegne({ esito }: { esito: Pick<EsitoChiusura, "consegne" | "note" | "reputazione"> }) {
+  // scelta 4281: anche i cambi di reputazione (D335), come li scrive il resoconto
+  const rep = righeReputazioneChiusura(esito.reputazione);
+  const giaDette = new Set([...esito.consegne.flatMap((c) => c.note), ...rep.flatMap((r) => r.note)]);
   return (
     <>
       {esito.consegne.length > 0 ? (
@@ -416,7 +419,19 @@ export function Consegne({ esito }: { esito: Pick<EsitoChiusura, "consegne" | "n
           ))}
         </ul>
       ) : <p className="small muted">Nessuna voce del catalogo da consegnare: le ricompense solo testo le dai tu, a voce.</p>}
-      {esito.note.filter((n) => !esito.consegne.some((c) => c.note.includes(n))).map((n, i) => <p key={i} className="small">{n}</p>)}
+      {rep.length > 0 && (
+        <ul className="mi-consegne scroll-y" aria-label="Reputazione">
+          {rep.map((r, i) => (
+            <li key={i} title={[`Da ${r.da}`, ...r.note].join("\n")}>
+              <span className={`chip ${r.cambiata ? "good" : "warn"}`}>{r.cambiata ? "reputazione" : "non cambiata"}</span>
+              <span className="small">{r.pg ? <><b>{r.pg}</b> → </> : null}{r.bersaglio} <span className="mono">{r.delta}</span>
+                {r.cambiata && <> · ora <span className="mono">{r.valore}</span>{r.fascia ? ` (${r.fascia})` : ""}</>}</span>
+              {!r.cambiata && r.note.length > 0 && <span className="xs muted mi-largo">{r.note.join(" ")}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {esito.note.filter((n) => !giaDette.has(n)).map((n, i) => <p key={i} className="small">{n}</p>)}
     </>
   );
 }
@@ -651,7 +666,8 @@ function Chiusa({ p, m, busy, onMissione, run }: {
       <span className="small">{p.finale_raggiunto ? `${p.finale_raggiunto.fallimento ? "Fallita" : "Riuscita"} con «${p.finale_raggiunto.titolo}»` : "Chiusa"}
         {p.chiusa_ora != null ? ` · ${testoOrologio(p.chiusa_ora)}` : ""}</span>
       {p.ricompense.length > 0 && <span className="small" title={p.ricompense.map(testoRicompensa).join("\n")}>Ricompense: {p.ricompense.map((r) => r.voce?.nome || r.testo).join(", ")}</span>}
-      {res && <span className="xs muted" title={(res.consegne ?? []).map((c) => `${c.voce} → ${c.a.nome}: ${c.consegnata ? "consegnata" : c.note.join(" ")}`).join("\n") || undefined}>
+      {res && <span className="xs muted" title={[...(res.consegne ?? []).map((c) => `${c.voce} → ${c.a.nome}: ${c.consegnata ? "consegnata" : c.note.join(" ")}`),
+        ...righeReputazioneChiusura(res.reputazione).map((r) => r.cambiata ? `Reputazione: ${r.pg} → ${r.bersaglio} ${r.delta}, ora ${r.valore}${r.fascia ? ` (${r.fascia})` : ""}` : `Reputazione ${r.delta} non cambiata: ${r.note.join(" ")}`)].join("\n") || undefined}>
         Obiettivi fatti {res.obiettivi_fatti.length} di {res.obiettivi} · tempo {durataBreve(res.secondi_impiegati)} · incassano {res.incassano.map((x) => x.nome).join(", ") || "nessuno"}</span>}
       {f?.apre_missione && p.successiva == null && (
         <div className="row"><span className="small">È pronta «{f.apre_missione.titolo}» (D259).</span><span className="spacer" />

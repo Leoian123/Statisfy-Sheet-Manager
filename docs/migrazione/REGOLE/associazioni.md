@@ -16,7 +16,8 @@ Fuori da questo file: i pezzi del regno (seggi, possedimenti, relazioni, innesch
 - Un PG, un PNG o l'esemplare di una creatura può stare in più organizzazioni; in ognuna una volta sola, con un **rango** (o senza). Il rango è un pezzo dell'organizzazione, con il suo ordine (D330). — test: `test_d329_d332.py::test_d330_membri_ranghi_e_seggi`
 - Un rango può essere il **capo**: uno solo per organizzazione, tenuto da uno solo. Il capogruppo del party è il rango di capo (D251, D332). — test: `test_d329_d332.py::test_d330_membri_ranghi_e_seggi`
 - Un rango può essere un **seggio**: darlo insedia chi lo riceve; lasciarlo non toglie dal seggio, la successione resta quella del seggio (D330, D301). — test: `test_d329_d332.py::test_d330_membri_ranghi_e_seggi`
-- Il giocatore legge le organizzazioni del proprio PG, con il tipo e il rango; i membri e il resto sono del Master (D330). — test: `test_d329_d332.py::test_d330_membri_ranghi_e_seggi`
+- Il giocatore legge le organizzazioni del proprio PG, con il tipo e il rango; requisiti, limiti, seggi e il resto sono del Master (D330). — test: `test_d329_d332.py::test_d330_membri_ranghi_e_seggi`
+- Di ognuna vede anche la descrizione, il capo con il rango e gli altri membri con il loro rango; di un regno (un tipo con la cittadinanza) solo descrizione e capo, non i membri (D330, scelta 4280). — test: `test_d329_d332.py::test_d330_il_giocatore_vede_descrizione_capo_e_membri`
 
 ## I limiti
 

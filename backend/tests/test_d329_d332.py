@@ -90,7 +90,7 @@ def test_d330_membri_ranghi_e_seggi(client, master, p1, p2):
     # il giocatore legge le organizzazioni del suo PG, con il rango; non quelle degli altri
     mie = {o["nome"]: o for o in _ok(client.get(f"{O}/pg/{KELVIN}", headers=p1))}
     assert set(mie) == {"Torre di Valheim", "Lanterne", "Gruppo di Alba Chiara"}
-    assert mie["Torre di Valheim"]["rango"]["nome"] == "Arcialchimista" and "membri" not in mie["Lanterne"]
+    assert mie["Torre di Valheim"]["rango"]["nome"] == "Arcialchimista"
     _ok(client.get(f"{O}/pg/{KELVIN}", headers=p2), 404)
     _ok(client.get(f"{O}/{torre['id']}", headers=p1), 403)
     # chi esce perde il rango; le rotte dei gruppi vedono il capogruppo come rango di capo
@@ -100,6 +100,41 @@ def test_d330_membri_ranghi_e_seggi(client, master, p1, p2):
                          headers=master))
     assert next(x for x in g["gruppi"] if x["id"] == id_gruppo())["capogruppo"]["nome"] == "Eric"
     assert next(r for r in _ok(client.get(f"{O}/{id_gruppo()}", headers=master))["ranghi"])["nome"] == "Capogruppo"
+
+
+def test_d330_il_giocatore_vede_descrizione_capo_e_membri(client, master, p1, p2):
+    """Scelta 4280: delle organizzazioni del suo PG il giocatore vede la descrizione, il capo con il rango e gli altri
+    membri con il rango (dal più alto); per i tipi con la cittadinanza niente elenco dei membri."""
+    torre = org(client, master, "Torre", descrizione="Alchimisti del nord")
+    capo = _ok(client.post(f"{O}/{torre['id']}/ranghi", json={"nome": "Arcialchimista", "ordine": 100, "capo": True},
+                           headers=master), 201)["ranghi"][0]["id"]
+    x = _ok(client.post(f"{O}/{torre['id']}/ranghi", json={"nome": "Apprendista", "ordine": 1}, headers=master), 201)
+    appr = next(r["id"] for r in x["ranghi"] if r["nome"] == "Apprendista")
+    entra(client, master, torre["id"], "pg", KELVIN, rango_id=appr)
+    entra(client, master, torre["id"], "pg", ERIC)
+    entra(client, master, torre["id"], "npc", npc(), rango_id=capo)
+    mie = {o["nome"]: o for o in _ok(client.get(f"{O}/pg/{KELVIN}", headers=p1))}
+    t = mie["Torre"]
+    assert t["descrizione"] == "Alchimisti del nord" and t["rango"]["nome"] == "Apprendista"
+    assert t["capo"]["tipo"] == "npc" and t["capo"]["rango"]["nome"] == "Arcialchimista"
+    # gli altri membri, senza il PG stesso: il capo prima, i senza rango in fondo
+    assert [(m["tipo"], m["id"], m["rango"]["nome"] if m["rango"] else None) for m in t["membri"]] == [
+        ("npc", npc(), "Arcialchimista"), ("pg", ERIC, None)]
+    # un regno: descrizione e capo, non i membri (possono essere tanti, il regno ha la sua pagina)
+    entra(client, master, id_regno("valeria"), "pg", KELVIN, forza=True)
+    regno = next(o for o in _ok(client.get(f"{O}/pg/{KELVIN}", headers=p1)) if o["id"] == id_regno("valeria"))
+    assert regno["membri"] is None and "capo" in regno and "descrizione" in regno
+    _ok(client.get(f"{O}/pg/{KELVIN}", headers=p2), 404)
+    # scelta 4282: «1 membro», al singolare
+    d = _ok(client.post(f"{O}/{torre['id']}/ranghi", json={"nome": "Custode", "max_membri": 1}, headers=master), 201)
+    cust = next(r["id"] for r in d["ranghi"] if r["nome"] == "Custode")
+    _ok(client.patch(f"{O}/{torre['id']}/membri", json={"tipo": "pg", "id": ERIC, "rango_id": cust}, headers=master))
+    r = _ok(client.patch(f"{O}/{torre['id']}/membri", json={"tipo": "pg", "id": KELVIN, "rango_id": cust},
+                         headers=master), 409)
+    assert "ha già 1 membro: il massimo" in r["detail"]
+    pochi = org(client, master, "Pochi", max_membri=1)
+    entra(client, master, pochi["id"], "pg", KELVIN)
+    assert "ha già 1 membro: il massimo" in entra(client, master, pochi["id"], "pg", ERIC, 409)["detail"]
 
 
 def test_d331_esclusiva_requisiti_e_numeri(client, master):

@@ -200,7 +200,8 @@ def annulla(pid: int, db: Session = Depends(get_db)):
 def chiudi(pid: int, data: MS.ChiusuraIn, db: Session = Depends(get_db)):
     """La partecipazione si chiude con un finale le cui condizioni sono spuntate (D247), con le ricompense vere (D252)
     che arrivano davvero (D262: `consegne`). `note` dice delle consegne e della missione successiva proposta
-    (`successiva`: {id, titolo}, da confermare con `…/successiva`, D259)."""
+    (`successiva`: {id, titolo}, da confermare con `…/successiva`, D259). `reputazione` (D335, scelta 4281): i cambi di
+    reputazione della chiusura, come nel resoconto ({verso, da, valore, a: [{pg, bersaglio, valore, fascia}], note})."""
     try:
         p = MS.partecipazione(db, pid)
         esito = MS.chiudi(db, p, data)

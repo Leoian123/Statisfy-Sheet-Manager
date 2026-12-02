@@ -47,12 +47,20 @@ export interface Consegna {
   ricompensa_id: number; voce_id: number | null; voce: string | null; a: { tipo: string; id: number | null; nome: string };
   consegnata: boolean; note: string[];
 }
+/** D335, scelta 4281: un cambio di reputazione della chiusura, come lo scrive il resoconto: da quale finale o
+ *  obiettivo (`da`), verso chi (`verso`: il tipo, o «committente»), di quanto, e per ogni PG il bersaglio, il valore
+ *  nuovo e la fascia; `note` se non è cambiata (il committente non è un PNG, il bersaglio non c'è più). */
+export interface CambioReputazione {
+  verso: string; da: string; valore: number;
+  a: { pg: { id: number; nome: string }; bersaglio: { tipo: string; id: number | null; nome: string }; valore: number; fascia: string }[];
+  note: string[];
+}
 export interface Resoconto {
   /** `obiettivi` = quanti; gli altri elenchi sono id */
   finale_id: number; finale: string; fallimento: boolean; obiettivi: number; obiettivi_fatti: number[];
   segreti: { obiettivi: number[]; finali: number[] }; segreti_rivelati: { obiettivi: number[]; finali: number[] };
   finali_scaduti: number[]; secondi_impiegati: number; incassano: { tipo: string; id: number | null; nome: string }[];
-  capogruppo: { tipo: string; id: number; nome: string } | null; consegne?: Consegna[];
+  capogruppo: { tipo: string; id: number; nome: string } | null; consegne?: Consegna[]; reputazione?: CambioReputazione[];
 }
 export type Incassano = "apertura" | "chiusura";
 /** D279: un report del titolare al PG committente: la fotografia degli obiettivi che chi lo manda conosceva, e una nota. */
@@ -142,7 +150,11 @@ export interface ConoscenzaCorpo {
 }
 export interface ConcessioniCorpo { concessioni?: RigaConcessione[]; bonus?: BonusCorpo[] }
 export type ConNota = Missione & { note?: string[] };
-export interface EsitoChiusura extends Missione { note: string[]; consegne: Consegna[]; successiva: { id: number; titolo: string } | null }
+export interface EsitoChiusura extends Missione {
+  note: string[]; consegne: Consegna[]; successiva: { id: number; titolo: string } | null;
+  /** scelta 4281: i cambi di reputazione, gli stessi del resoconto (facoltativo: una risposta di prima non li ha) */
+  reputazione?: CambioReputazione[];
+}
 
 export const missioniApi = {
   /** `pgId` = ciò che conosce quel PG soltanto (la scheda del PG, scelta 3927) */

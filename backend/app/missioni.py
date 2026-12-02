@@ -1532,7 +1532,7 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
         successiva = {"id": nuova.id, "titolo": nuova.titolo}
         note.append(f"È pronta la missione successiva «{nuova.titolo}»: aprila tu (D259), anche dopo averla "
                     "ritoccata.")
-    return {"note": note, "consegne": consegne, "successiva": successiva}
+    return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva}
 
 
 def _successiva_pendente(db: Session, p: MissionePartecipazione) -> Missione | None:

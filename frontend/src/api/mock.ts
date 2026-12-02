@@ -527,9 +527,12 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (og[1] === "organizzazioni") {
       const out: unknown[] = [];
       if (c.gilda?.nome && c.gilda.nome !== "—") out.push({ id: 900 + c.id, nome: c.gilda.nome, archiviata: false,
-        tipo: { id: 2, nome: "Gilda di giocatori", flag: ["esclusiva"] }, rango: c.gilda.ruolo ? { id: 1, nome: c.gilda.ruolo } : null });
+        tipo: { id: 2, nome: "Gilda di giocatori", flag: ["esclusiva"] }, rango: c.gilda.ruolo ? { id: 1, nome: c.gilda.ruolo } : null,
+        // scelta 4280: descrizione, capo e gli altri membri (gli altri PG della demo, senza rango)
+        descrizione: "La gilda della demo.", capo: null,
+        membri: db.chars.filter((x) => x.id !== c.id && x.gilda?.nome === c.gilda.nome).map((x) => ({ tipo: "pg", id: x.id, nome: x.name, rango: x.gilda.ruolo ? { id: 1, nome: x.gilda.ruolo } : null })) });
       if (c.cittadinanza) out.push({ id: c.cittadinanza.id, nome: c.cittadinanza.nome, archiviata: c.cittadinanza.archiviato,
-        tipo: { id: 1, nome: "Regno", flag: ["cittadinanza", "incassa_chi_chiude"] }, rango: null });
+        tipo: { id: 1, nome: "Regno", flag: ["cittadinanza", "incassa_chi_chiude"] }, rango: null, descrizione: "", capo: null, membri: null });
       return ok(out);
     }
     const FASCE = ["Ostile", "Diffidente", "Neutrale", "Amico", "Venerato"];

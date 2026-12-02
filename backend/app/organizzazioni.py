@@ -60,6 +60,11 @@ def _nome(valore, massimo: int = NOME_MAX, cosa: str = "Il nome") -> str:
     return n
 
 
+def _membri(n: int) -> str:
+    """«1 membro», «3 membri» (scelta 4282)."""
+    return f"{n} membro" if n == 1 else f"{n} membri"
+
+
 def _catalogo(fn, *args, **kw):
     try:
         return fn(*args, **kw)
@@ -226,7 +231,7 @@ def modifica(db: Session, oid, **campi) -> Regno:
     if "max_membri" in campi:
         m = _max(campi["max_membri"])
         if m is not None and len(righe(db, r)) > m:
-            raise Conflitto(f"«{r.voce.nome}» ha già {len(righe(db, r))} membri: più di {m}.")
+            raise Conflitto(f"«{r.voce.nome}» ha già {_membri(len(righe(db, r)))}: più di {m}.")
         r.max_membri = m
     if "esclusiva" in campi and campi["esclusiva"] is not None:
         r.esclusiva = bool(campi["esclusiva"])
@@ -383,7 +388,7 @@ def _rango(db: Session, r: Regno, rid) -> Rango | None:
 
 def _posto_nel_rango(db: Session, x: Rango | None, a: Appartenenza | None) -> None:
     if x is not None and x.max_membri is not None and _conta_rango(db, x.id, a.id if a else None) >= x.max_membri:
-        raise Conflitto(f"Il rango «{x.nome}» ha già {x.max_membri} membri: il massimo (D331).")
+        raise Conflitto(f"Il rango «{x.nome}» ha già {_membri(x.max_membri)}: il massimo (D331).")
 
 
 def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool = False) -> Appartenenza:
@@ -400,7 +405,7 @@ def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool 
                             + ". Il Master può forzare l'ingresso.")
     _controlla_esclusiva(db, r, p)
     if r.max_membri is not None and len(righe(db, r)) >= r.max_membri:
-        raise Conflitto(f"«{r.voce.nome}» ha già {r.max_membri} membri: il massimo (D331).")
+        raise Conflitto(f"«{r.voce.nome}» ha già {_membri(r.max_membri)}: il massimo (D331).")
     x = _rango(db, r, rango_id)
     _posto_nel_rango(db, x, None)
     a = Appartenenza(regno_id=r.voce_id, entrato_at=_ora(), rango_id=x.id if x else None,
@@ -504,7 +509,7 @@ def modifica_rango(db: Session, rid, **campi) -> Rango:
     if "max_membri" in campi and not x.capo:
         m = _max(campi["max_membri"])
         if m is not None and _conta_rango(db, x.id) > m:
-            raise Conflitto(f"Il rango «{x.nome}» ha già {_conta_rango(db, x.id)} membri: più di {m}.")
+            raise Conflitto(f"Il rango «{x.nome}» ha già {_membri(_conta_rango(db, x.id))}: più di {m}.")
         x.max_membri = m
     if "seggio_id" in campi:
         x.seggio_id = _seggio_di(db, r, campi["seggio_id"])
@@ -615,14 +620,29 @@ def breve(db: Session, r: Regno) -> dict:
     return {"id": r.voce_id, "nome": r.voce.nome, "tipo": tipo_breve(db, r.tipo_id), "archiviata": archiviata(r)}
 
 
+def _membri_per_rango(db: Session, r: Regno, tranne: Appartenenza | None) -> list[dict]:
+    """I membri (tranne una riga) dal rango più alto (`ordine`), i senza rango in fondo, poi in ordine d'ingresso."""
+    ordine = {x.id: i for i, x in enumerate(ranghi(db, r))}
+    xs = [a for a in righe(db, r) if tranne is None or a.id != tranne.id]
+    xs.sort(key=lambda a: (ordine.get(a.rango_id, len(ordine)), a.id))
+    return [m for m in (membro_api(db, a) for a in xs) if m is not None]
+
+
 def del_pg(db: Session, c: Character) -> list[dict]:
-    """**Le organizzazioni di un PG, per il suo giocatore** (D330): di ognuna il nome, il tipo e il suo rango; i
-    membri e il resto restano del Master."""
+    """**Le organizzazioni di un PG, per il suo giocatore** (D330; scelta 4280): di ognuna il nome, il tipo, il suo
+    rango, la descrizione, il capo (chi tiene il rango `capo`, con il rango; `null` se nessuno) e gli altri membri con
+    il rango (`membri`, dal rango più alto). Per i tipi con la cittadinanza `membri` è `null`: possono essere tanti e
+    il regno ha la sua pagina. Requisiti, limiti, seggi e il resto restano del Master."""
     out = []
     for r in di(db, c):
         a = riga_di(db, r, c)
         x = db.get(Rango, a.rango_id) if a is not None and a.rango_id else None
-        out.append({**breve(db, r), "rango": {"id": x.id, "nome": x.nome} if x else None})
+        ac = db.scalar(select(Appartenenza).join(Rango, Rango.id == Appartenenza.rango_id)
+                       .where(Appartenenza.regno_id == r.voce_id, Rango.capo.is_(True)))
+        out.append({**breve(db, r), "rango": {"id": x.id, "nome": x.nome} if x else None,
+                    "descrizione": r.voce.descrizione or "",
+                    "capo": membro_api(db, ac) if ac is not None else None,
+                    "membri": None if ha(db, r, CITTADINANZA) else _membri_per_rango(db, r, a)})
     return out
 
 

@@ -13,7 +13,8 @@ Il Master (tutte le rotte tranne l'ultima):
   `max_membri`, `seggio_id`);
 - `PUT /api/organizzazioni/{id}/requisiti`, `PUT /api/organizzazioni/tipi/{id}/requisiti`: i requisiti d'ingresso.
 
-Il giocatore: `GET /api/organizzazioni/pg/{char_id}`: le organizzazioni del suo PG, con il rango.
+Il giocatore: `GET /api/organizzazioni/pg/{char_id}`: le organizzazioni del suo PG, con il rango, la descrizione, il
+capo e gli altri membri con il rango (non per i tipi con la cittadinanza; scelta 4280).
 Errori: 404 non trovato, 409 un limite (esclusiva, numeri, requisiti), 422 un valore sbagliato.
 """
 from __future__ import annotations
@@ -173,7 +174,7 @@ def crea(data: OrgIn, db: Session = Depends(get_db)):
 
 @router.get("/pg/{char_id}")
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo e rango."""
+    """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo, rango, descrizione, capo e membri."""
     return OR.del_pg(db, pg_visibile(db, user, char_id))
 
 

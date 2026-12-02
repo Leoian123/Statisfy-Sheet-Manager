@@ -8,9 +8,15 @@ export interface Breve { id: number; nome: string }
 /** Il tipo dell'organizzazione con i suoi flag (D329): «viaggiano_insieme» è il party, «cittadinanza» il regno. */
 export interface TipoOrganizzazione extends Breve { flag: string[] }
 
-/** Un'organizzazione di cui il PG è membro (D330): il rango è suo, `null` se non ne ha. */
+/** Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha). */
+export interface MembroOrganizzazione { tipo: "pg" | "npc" | "creatura"; id: number; nome: string; rango: Breve | null }
+
+/** Un'organizzazione di cui il PG è membro (D330): il rango è suo, `null` se non ne ha. Scelta 4280: la descrizione,
+ * il capo (chi tiene il rango di capo, `null` se nessuno) e gli altri membri dal rango più alto; `membri` è `null`
+ * per i tipi con la cittadinanza (i regni hanno la loro pagina). Facoltativi: una risposta di prima non li ha. */
 export interface OrganizzazionePg {
   id: number; nome: string; tipo: TipoOrganizzazione; archiviata: boolean; rango: Breve | null;
+  descrizione?: string; capo?: MembroOrganizzazione | null; membri?: MembroOrganizzazione[] | null;
 }
 
 export type TipoBersaglio = "npc" | "dio" | "organizzazione";

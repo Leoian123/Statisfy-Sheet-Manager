@@ -39,6 +39,16 @@
 /* Le organizzazioni e la reputazione del PG (og-*, passo 2): nella pagina dei regni e nella scheda */
 .og-orgs.scroll-y { --scroll-max: 260px; }
 .og-rango { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* scelta 4280: al clic la descrizione, il capo e gli altri membri */
+.og-org > .rg-row[aria-expanded="true"] { background: var(--panel-2); border-color: var(--line); }
+.og-giu { flex: none; }
+.og-det { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 8px 8px 16px; }
+.og-desc { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.og-membri { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.og-membri.scroll-y { --scroll-max: 160px; }
+.og-membro { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.og-membro > .og-ell { flex: 1 1 auto; }
+.og-membro .chip { flex: none; }
 .og-kv { min-width: 0; }
 .og-ell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .og-rep { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

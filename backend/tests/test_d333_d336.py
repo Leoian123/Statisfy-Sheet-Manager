@@ -113,7 +113,11 @@ def test_d335_rettifica_missione_e_inneschi(client, master):
     assert fc["reputazione"][0]["verso"] == "committente" and oc["reputazione"][0]["valore"] == 15  # copiate
     _ok(client.patch(f"{M}/obiettivi/{oc['id']}", json={"spuntato": True}, headers=master))
     out = _ok(client.post(f"{M}/partecipazioni/{pid}/chiudi", json={"finale_id": fc["id"]}, headers=master))
-    assert out is not None
+    # scelta 4281: la risposta della chiusura porta i cambi di reputazione, gli stessi del resoconto
+    assert out["reputazione"] == next(x for x in out["partecipazioni"] if x["id"] == pid)["resoconto"]["reputazione"]
+    cambi = {(e["da"], a["pg"]["id"], a["bersaglio"]["nome"]) for e in out["reputazione"] for a in e["a"]}
+    assert cambi == {("finale «Fatto»", KELVIN, "Marta la Locandiera"), ("obiettivo «Scaccia i topi»", KELVIN, "Valeria")}
+    assert all("fascia" in a and "valore" in a for e in out["reputazione"] for a in e["a"])
     dopo = reps(client, master)
     assert dopo["Marta la Locandiera"]["value"] == min(10, prima["Marta la Locandiera"]["value"] + 2)
     assert dopo["Valeria"]["value"] == prima["Valeria"]["value"] - 40 + 15  # l'obiettivo non fatto non conta

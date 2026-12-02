@@ -1,6 +1,6 @@
 // Le organizzazioni e la reputazione del PG per il giocatore (passo 2): solo ordine e testi di ciò che manda il server
 // (fascia, portata, fascia successiva, rango). Nessuna regola qui: le fasce emergono dal valore sul server (D334).
-import type { OrganizzazionePg, ReputazionePg, TipoBersaglio } from "../api/organizzazioniGiocatore";
+import type { MembroOrganizzazione, OrganizzazionePg, ReputazionePg, TipoBersaglio } from "../api/organizzazioniGiocatore";
 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const perNome = (a: string, b: string) => fold(a).localeCompare(fold(b), "it");
@@ -72,13 +72,30 @@ export function ordinaOrganizzazioni(list: OrganizzazionePg[]): OrganizzazionePg
   return [...list].sort((a, b) => peso(a) - peso(b) || perNome(a.tipo?.nome ?? "", b.tipo?.nome ?? "") || perNome(a.nome, b.nome) || a.id - b.id);
 }
 
-/** Il dettaglio al passaggio del mouse: nome, tipo, rango (il giocatore non vede storia né inneschi, ipotesi 7). */
+const ETICHETTA_MEMBRO: Record<string, string> = { npc: "PNG", creatura: "creatura" };
+
+/** Un membro in una riga: «Marta (Arcialchimista, PNG)»; un PG senza rango è solo il nome. */
+export function testoMembro(m: MembroOrganizzazione): string {
+  const dentro = [m.rango?.nome, ETICHETTA_MEMBRO[m.tipo]].filter(Boolean).join(", ");
+  return dentro ? `${m.nome} (${dentro})` : m.nome;
+}
+
+/** Ha qualcosa da aprire al clic (scelta 4280)? La descrizione, il capo o gli altri membri. */
+export function haDettagli(o: OrganizzazionePg): boolean {
+  return Boolean(o.descrizione?.trim() || o.capo || o.membri?.length);
+}
+
+/** Il dettaglio al passaggio del mouse: nome, tipo, rango; poi il capo e quanti altri membri (scelta 4280). Il
+ * giocatore non vede storia né inneschi (ipotesi 7). */
 export function dettaglioOrganizzazione(o: OrganizzazionePg): string {
-  return [
+  const righe = [
     `${o.nome}${o.archiviata ? " (archiviata)" : ""}`,
     `Tipo: ${o.tipo?.nome || "—"}`,
     o.rango ? `Rango: ${o.rango.nome}` : "Senza rango",
-  ].join("\n");
+  ];
+  if (o.capo) righe.push(`Capo: ${testoMembro(o.capo)}`);
+  if (o.membri) righe.push(o.membri.length ? `Altri membri: ${o.membri.length}` : "Nessun altro membro");
+  return righe.join("\n");
 }
 
 /** La forma compatta per la finestra di stato: «Lanterne di Valeria (Diplomatico)», le prime `max`, poi «+N». */

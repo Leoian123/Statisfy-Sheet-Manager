@@ -2024,6 +2024,7 @@ Domande:
 
 1. La sezione «Le mie organizzazioni» sta bene nella pagina dei regni, o preferisci una pagina sua nel menu del giocatore?
 2. Il giocatore deve vedere qualcosa di più di un'organizzazione (la descrizione, il capo, gli altri membri del party)? Oggi la rotta manda solo nome, tipo e rango (D330).
+   **Risposta (02/12): sì.** Fatto (scelta 4280): la rotta porta anche descrizione, capo (con il rango) e gli altri membri con il rango; per i tipi con la cittadinanza solo descrizione e capo. In «Le mie organizzazioni» la riga resta compatta (tooltip con capo e numero dei membri) e al clic si apre il dettaglio, con i membri in una lista che scorre. Anche la demo.
 3. Ripresa dalla risposta 5 del passo 1: ora che le schermate ci sono, cosa sono nel dettaglio «Lanterne di Valeria», «Eclipse» e «Gilda dei Conciatori», per intabellarle bene?
 
 ## Passo 2 del Master: organizzazioni e reputazione
@@ -2052,6 +2053,7 @@ Domande:
 
 1. **«Lanterne di Valeria», «Eclipse», «Gilda dei Conciatori»** (passo 1, ipotesi 5 della reputazione): ora che le schermate ci sono, che cosa sono nel dettaglio (tipo, ranghi, chi ne fa parte, verso chi va la reputazione)? Le intabello e collego le annotazioni.
 2. **La reputazione nel resoconto della chiusura**: il server la scrive nel resoconto (`reputazione`: a chi, quanto, fascia, note), ma il riquadro «Che cosa è arrivato» mostra solo le consegne. La aggiungo lì?
+   **Risposta (02/12): sì.** Fatto (scelta 4281): la chiusura risponde anche con `reputazione`; il riquadro mostra sotto le consegne una riga per PG (verso chi, di quanto, il valore nuovo e la fascia) o «non cambiata» con il motivo, nella finestra della chiusura e negli esiti del promemoria e dell'editor; il tooltip di una partecipazione chiusa le elenca. Ritocco: «ha già 1 membro», al singolare (scelta 4282).
 3. **Seggi delle associazioni**: servono legge di successione ed elettori anche per una gilda (es. il Gran Maestro eletto dai Maestri) da questa pagina, o basta Regni?
 
 Non fatto:
