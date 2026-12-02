@@ -1948,12 +1948,43 @@ Le tensioni nate nella giornata (regni, organizzazioni, reputazione, maledizioni
 | 7 | Eliminare o archiviare: un party si elimina, le altre organizzazioni si archiviano | Omogeneità: tutto si archivia; sciogliere un party è archiviarlo (la storia resta) | **Domanda 2** |
 | 8 | Bonus e malus scritti (maledizioni, passive dei pet, gilde segnaposto) contro effetti che il programma applica | Azione preliminare: l'abbozzo (D6) resta testo ma entra in un elenco «da completare» che il Master smaltisce | **Domanda 3** (lega con l'inserimento dei dati) |
 | 9 | Conversione dei dati veri contro il loro azzeramento all'hosting (D59) | Spostare lo sforzo: meno conversioni rifinite, più cura dei processi di creazione | Fatto: è il lavoro sull'inserimento dei dati |
-| 10 | Test lenti (85% del tempo in richieste vere, 100–200 istruzioni SQL l'una) contro prove vere | Azione preliminare: memoria per richiesta delle definizioni del catalogo, come i regni nel giro 3; risposte identiche | Giro 5 (tecnico, risposte confrontate prima/dopo) |
+| 10 | Test lenti (85% del tempo in richieste vere, 100–200 istruzioni SQL l'una) contro prove vere | Azione preliminare: memoria per richiesta delle definizioni del catalogo, come i regni nel giro 3; risposte identiche | Fatto: giro 5, scelte 4450–4456 (memoria del catalogo che resiste alle scritture dello stato; risposte identiche, −12% di istruzioni SQL, fino a −43% nelle scritture a passi). Sotto, «Ottimizzazione, giro 5» |
 
 Domande (da fare all'autore al ritorno):
 1. **Un innesco solo** per tutti i sistemi (una tabella, con l'effetto che punta a un'azione: cambia reputazione, cambia una statistica di regno, applica uno status, apre una missione…) al posto di una tabella per sistema? Le due di oggi si convertirebbero.
 2. **Sciogliere un party** lo archivia (come ogni organizzazione) invece di cancellarlo?
 3. **Un elenco «da completare»** per il Master: gli abbozzi (specie, abilità, status creati al volo o dalle conversioni) e le descrizioni che aspettano i loro pezzi, da smaltire uno dopo l'altro?
+
+## Ottimizzazione, giro 5
+
+Tensione 10 del giro 4. Solo prestazioni, nessun cambiamento al tavolo (scelte 4450–4456 in DECISIONI). Codice in `backend/app/memo.py` (`di_catalogo`, `STATO`), e chi lo usa: `catalogo`, `classi`, `concessioni`, `modificatori`, `organizzazioni`, `pg_abilita`, `regni`, `reputazione`, `risorse`, `statistiche_fonte`, `status`, `status_istanze`; prove in `test_memo.py` (6 nuove).
+
+**Misura** (uno script fuori dal repo, sul DB del seed con il client dei test: 310 richieste, cioè ogni `GET /api/…` senza parametri, la scheda, le abilità e gli oggetti di ogni PG, missioni, regni e status addosso, come Master e come i due giocatori, poi status dati, level up, tempo che passa, abilità date e create, ognuno seguito dalla rilettura della scheda; istruzioni contate con `before_cursor_execute`). **Le 310 risposte sono identiche** prima e dopo (codice e JSON con `sort_keys`, a meno degli orari veri). Istruzioni in tutto: 8975 → 7925 (−12%). Per richiesta (media):
+
+| rotta | prima | dopo |
+|---|---|---|
+| `POST /api/tempo/avanza` (2 PG) | 268 | 152 |
+| `GET /api/characters/{id}/abilita` (Master) | 218 | 186 |
+| `GET /api/gesto/entita` (Master) | 187 | 164 |
+| `POST /api/status/portatori/pg/{id}` | 161 | 111 |
+| `GET /api/characters` (Master) | 156 | 130 |
+| `GET /api/forge/board` | 156 | 133 |
+| `POST /api/characters/{id}/level-up` | 119 | 98 |
+| `GET /api/scontri/candidati` | 108 | 85 |
+| `GET /api/characters/{id}` (Master, 18 letture) | 94 | 82 |
+| `GET /api/characters/{id}` (giocatore) | 97 | 86 |
+| `POST /api/abilita` | 78 | 74 |
+| `GET /api/abilita` | 71 | 67 |
+| `GET /api/regni`, `GET /api/missioni`, `GET /api/png/…` | uguali | |
+
+Dove: le scritture a passi (il tempo, uno status, un level up) rileggevano le definizioni del catalogo dopo ogni flush; ora le rileggono solo se qualcuno scrive il catalogo. Nelle letture il guadagno è piccolo: la memoria per sessione c'era già, e ciò che resta della scheda sono istruzioni diverse l'una dall'altra (~30 delle ~82 sono definizioni del catalogo, lette una volta per richiesta).
+
+**Serie dei test** (`-n 2`, questa macchina, mentre nient'altro girava): prima 374 s di pytest (6 min 19 s in tutto, 1534 test, misurata su `a92c9da`), dopo 353 s (5 min 56 s, 1541 test: +7 in `test_memo.py`), circa −6%. Le storiche (`-m storico`): 140 test verdi, 549 s (il loro tempo è la catena delle revisioni, non le richieste). Il guadagno della serie è più piccolo di quello delle istruzioni: la maggior parte dei test fa letture e scritture sul catalogo (che buttano la memoria, com'è giusto) e il resto del tempo di una richiesta è Python (serializzare, calcolare).
+
+Non fatto, da decidere:
+1. **Una memoria del catalogo fra richieste** (di processo): il contatore di processo di `memo` la renderebbe corretta per ogni scrittura che passa da SQLAlchemy, e toglierebbe ~30 istruzioni a ogni scheda. Ma ogni scrittura fuori da SQLAlchemy la ingannerebbe: i test copiano il DB modello sopra quello dell'app (API di backup di SQLite) e un ripristino a mano farebbe lo stesso; servirebbe un controllo per richiesta (`PRAGMA data_version` per connessione, un'istruzione) o un aggancio in quei punti. Lo faccio?
+2. **I modificatori e le fonti di un portatore** (`concessioni.vincolanti`, `modificatori.del_portatore`) si buttano a ogni flush, anche quando la scrittura non li tocca (l'orologio, una risorsa): in `tempo/avanza` sono ancora ~60 delle 152 istruzioni. Farli dipendere dalle sole tabelle che leggono è possibile, ma leggono anche attributi del portatore già caricato (la razza, la classe), che il registro delle letture non vede: va dichiarato a mano per ogni fonte. Non toccato.
+3. **`db.get` di voci, titoli, regni** già letti si ripete quando la sessione li ha dimenticati (mappa delle identità debole, scelta 4100): qualche istruzione per scheda. Non toccato.
 
 ## Regni, passo 2: le viste del giocatore (scelte 4120–4122)
 

@@ -141,9 +141,16 @@ def nome_regno(db: Session, rid) -> str:
 
 
 def regno_breve(db: Session, rid) -> dict | None:
-    """{id, nome, archiviato} di un regno, o None: come la scheda di un PG mostra partenza e cittadinanza."""
-    r = db.get(Regno, rid) if rid is not None else None
-    return {"id": r.voce_id, "nome": r.voce.nome, "archiviato": r.voce.stato == "archiviata"} if r else None
+    """{id, nome, archiviato} di un regno, o None: come la scheda di un PG mostra partenza e cittadinanza. Letto una
+    volta per sessione finché nessuno scrive il catalogo (app/memo.py, scelta 4452): un elenco di PG lo chiede per
+    ognuno."""
+    if rid is None:
+        return None
+
+    def calcola() -> dict | None:
+        r = db.get(Regno, rid)
+        return {"id": r.voce_id, "nome": r.voce.nome, "archiviato": r.voce.stato == "archiviata"} if r else None
+    return memo.di_catalogo(db, ("regni.breve", rid), calcola)
 
 
 def archiviato(r: Regno) -> bool:
@@ -222,7 +229,7 @@ def terra_di_nessuno(db: Session, p: Possedimento) -> bool:
 def _tipi(db: Session) -> dict[int, TipoPossedimento]:
     """I tipi di possedimento per id, in ordine di id, letti una volta per sessione finché nessuno scrive (scelta
     4104). Nessuno li modifica da qui: chi li cambia li legge con `_tipo_possedimento`."""
-    return memo.di_sessione(db, "regni.tipi", lambda: {t.voce_id: t for t in db.scalars(
+    return memo.di_catalogo(db, "regni.tipi", lambda: {t.voce_id: t for t in db.scalars(
         select(TipoPossedimento).order_by(TipoPossedimento.voce_id))}, copia=False)
 
 

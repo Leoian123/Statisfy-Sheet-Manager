@@ -544,7 +544,7 @@ def genitori(db: Session) -> dict[int, list[int]]:
     """{id dello status: i suoi genitori}: prima `parent_id` (il primo genitore), poi gli altri (`status_genitore`,
     D122), per id. Chi non deriva da nulla ha un elenco vuoto. È ciò che serve a `catena_di`, e l'unico punto che
     mette insieme le due fonti (come `abilita.genitori` per le abilità, D99)."""
-    return memo.di_sessione(db, "status.genitori", lambda: _genitori(db))
+    return memo.di_catalogo(db, "status.genitori", lambda: _genitori(db))
 
 
 def _genitori(db: Session) -> dict[int, list[int]]:
@@ -576,7 +576,7 @@ def definizioni(db: Session) -> list[dict]:
     Ciò che lo status **concede** (D81) non è qui: è delle concessioni (app/concessioni.py).
     Letti una volta per sessione finché nessuno scrive (app/memo.py, D3950): tutti ricevono lo stesso elenco, **da
     non modificare** (chi lo usa ne copia ciò che gli serve, come `tabella`)."""
-    return memo.di_sessione(db, "status.definizioni", lambda: _definizioni(db), copia=False)
+    return memo.di_catalogo(db, "status.definizioni", lambda: _definizioni(db), copia=False)
 
 
 def _definizioni(db: Session) -> list[dict]:

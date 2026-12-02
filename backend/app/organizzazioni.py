@@ -82,7 +82,7 @@ def flag_del_tipo(db: Session, tipo_id: int | None) -> frozenset[str]:
     """I flag del tipo, letti una volta per sessione finché nessuno scrive (app/memo.py)."""
     if tipo_id is None:
         return frozenset()
-    return memo.di_sessione(db, ("organizzazioni.flag", tipo_id),
+    return memo.di_catalogo(db, ("organizzazioni.flag", tipo_id),
                             lambda: frozenset(catalogo.flag_di(db, [tipo_id]).get(tipo_id, [])), copia=False)
 
 
@@ -93,7 +93,7 @@ def ha(db: Session, org: Regno | None, flag: str) -> bool:
 
 def tipi_con(db: Session, flag: str) -> list[int]:
     """Gli id dei tipi con quel flag, dal più vecchio."""
-    return memo.di_sessione(db, ("organizzazioni.tipi_con", flag), lambda: catalogo.con_flag(db, TIPO, flag))
+    return memo.di_catalogo(db, ("organizzazioni.tipi_con", flag), lambda: catalogo.con_flag(db, TIPO, flag))
 
 
 def primo_tipo_con(db: Session, flag: str) -> int | None:

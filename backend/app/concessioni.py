@@ -232,6 +232,17 @@ def _dove(chiavi: Iterable[tuple[str, int]]):
     return or_(*(getattr(Concessione, col).in_(ids) for col, ids in per_col.items())) if per_col else false()
 
 
+def _righe_di(db: Session, chiavi: Iterable[tuple[str, int]], *, vincolata: bool, tipo: str) -> list[Concessione]:
+    """Le concessioni (vincolate o no) di quelle fonti il cui oggetto è di quel tipo, per id. Lette una volta per
+    sessione finché nessuno scrive il catalogo (app/memo.py, scelta 4452): le chiedono di nuovo, con le stesse fonti,
+    le vincolanti e gli status vincolati di ogni portatore. Chi le riceve non le modifica."""
+    chiavi = frozenset(chiavi)
+    return memo.di_catalogo(db, ("concessioni.righe", chiavi, vincolata, tipo), lambda: list(db.scalars(
+        select(Concessione).join(Voce, Voce.id == Concessione.oggetto_id)
+        .where(_dove(chiavi), Concessione.vincolata.is_(vincolata), Voce.tipo == tipo)
+        .order_by(Concessione.id))), copia=False)
+
+
 def _tipo_di_colonna(col: str) -> tuple[str, _Fonte] | None:
     return next(((t, f) for t, f in _fonti_registrate().items() if f.colonna == col), None)
 
@@ -240,7 +251,8 @@ def esterne_che_concedono(db: Session, tipo: str) -> set[int]:
     """Gli id delle fonti fuori dal catalogo di quel tipo che concedono qualcosa (D264): chi le detiene chiede di
     calcolare solo queste."""
     col = getattr(Concessione, _fonti_registrate()[tipo].colonna)
-    return set(db.scalars(select(col).distinct().where(col.is_not(None))))
+    return memo.di_catalogo(db, ("concessioni.esterne", tipo),
+                            lambda: set(db.scalars(select(col).distinct().where(col.is_not(None)))))
 
 
 def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
@@ -367,9 +379,7 @@ def _vincolanti(db: Session, p: Portatore) -> list[dict]:
     genitori: dict | None = None
     while nuove:
         da = {_chiave(f): f for f in nuove}
-        righe = db.scalars(select(Concessione).join(Voce, Voce.id == Concessione.oggetto_id)
-                           .where(_dove(da), Concessione.vincolata.is_(True), Voce.tipo == "status")
-                           .order_by(Concessione.id)).all()
+        righe = _righe_di(db, da, vincolata=True, tipo="status")
         nuove = []
         for c in righe:
             fonte = da[_chiave_riga(c)]
@@ -725,10 +735,8 @@ def _concesse(db: Session, p: Portatore, tipo: str, *, vincolata: bool, fonti: l
         return []
     per_id = {_chiave(f): f for f in fonti}
     ordine = {_chiave(f): i for i, f in enumerate(fonti)}
-    q = (select(Concessione).join(Voce, Voce.id == Concessione.oggetto_id)
-         .where(_dove(per_id), Concessione.vincolata.is_(vincolata), Voce.tipo == tipo))
     # D164: una concessione di una fonte con stati vale solo se il portatore la detiene in quello stato
-    righe = sorted(((c, per_id[_chiave_riga(c)]) for c in db.scalars(q)
+    righe = sorted(((c, per_id[_chiave_riga(c)]) for c in _righe_di(db, per_id, vincolata=vincolata, tipo=tipo)
                     if vale_nello_stato(per_id[_chiave_riga(c)], c.vale_se)),
                    key=lambda x: (ordine[_chiave(x[1])], x[0].id))
     return [{"concessione_id": c.id, "fonte_id": c.fonte_id, "fonte": f["nome"], "fonte_tipo": f["tipo"],

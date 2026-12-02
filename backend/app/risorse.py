@@ -88,7 +88,7 @@ def definizioni(db: Session) -> list[dict]:
     """Tutte le risorse del catalogo come dict, nell'ordine del catalogo (prima HP, MP, SP). La forma è descritta in
     rules.py («Risorse: formule come dato»). Lette una volta per sessione finché nessuno scrive (app/memo.py, D3950):
     tutti ricevono lo stesso elenco, da non modificare."""
-    return memo.di_sessione(db, "risorse.definizioni", lambda: _definizioni(db), copia=False)
+    return memo.di_catalogo(db, "risorse.definizioni", lambda: _definizioni(db), copia=False)
 
 
 def _definizioni(db: Session) -> list[dict]:
