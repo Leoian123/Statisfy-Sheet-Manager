@@ -4,6 +4,8 @@
   statistiche che un requisito può indicare);
 - `POST /api/catalogo/categorie-oggetti`, `PATCH …/{id}`, `POST …/{id}/archivia|ripristina`: le categorie (D159, D160);
 - `POST /api/catalogo/oggetti`, `PATCH …/{id}`, `POST …/{id}/archivia|ripristina`: le definizioni (D163);
+- `GET|PUT /api/catalogo/moneta-di-conto`: la moneta di conto della campagna e la categoria delle monete (D323);
+  cambiarla riscala i valori degli oggetti e i cambi dei regni;
 - `GET /api/oggetti/{tipo}/{id}`: le istanze di un portatore (`pg`, `npc`, `creatura`);
 - `POST /api/oggetti/dai`: il Master dà un oggetto del catalogo a un portatore (D168);
 - `POST /api/oggetti/istanze/{id}/sposta`: un'istanza (o una parte della pila) passa a un altro portatore (D168);
@@ -129,6 +131,26 @@ def ripristina_categoria(categoria_id: int, db: Session = Depends(get_db)):
     _fai(oggetti.archivia_categoria, db, categoria_id, False)
     db.commit()
     return _sezione(db, id=categoria_id)
+
+
+class MonetaDiContoIn(Corpo):
+    """D323: la moneta di conto (un oggetto della categoria delle monete) e, se indicata, la categoria delle monete."""
+    moneta_id: int
+    categoria_id: int | None = None
+
+
+@router.get("/api/catalogo/moneta-di-conto")
+def moneta_di_conto(db: Session = Depends(get_db)):
+    return oggetti.moneta_di_conto_api(db)
+
+
+@router.put("/api/catalogo/moneta-di-conto")
+def imposta_moneta_di_conto(data: MonetaDiContoIn, db: Session = Depends(get_db)):
+    """D323: cambiarla riscala i valori degli oggetti e i cambi dei regni (lo stesso valore relativo)."""
+    kw = {"categoria_id": data.categoria_id} if data.categoria_id is not None else {}
+    note = _fai(oggetti.imposta_moneta_di_conto, db, data.moneta_id, **kw)
+    db.commit()
+    return {**oggetti.moneta_di_conto_api(db), "note": note}
 
 
 class RequisitoIn(Corpo):

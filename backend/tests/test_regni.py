@@ -232,7 +232,8 @@ def test_d297_sedere_in_un_seggio_e_possedere_il_suo_titolo(client, master):
     assert "Re di Valeria" in titoli(KELVIN)
     with SessionLocal() as db:
         assert RG.autorita(db, db.get(Character, KELVIN)) == [
-            {"regno_id": id_regno("valeria"), "regno": "Valeria", "seggio_id": re["id"], "seggio": "Re"}]
+            {"regno_id": id_regno("valeria"), "regno": "Valeria", "seggio_id": re["id"], "seggio": "Re",
+             "facolta": [RG.ESTENDE_MISSIONI]}]  # D322: con le facoltà del seggio
     # cambiare re è cambiare chi siede: il titolo passa (è unico)
     _ok(client.post(f"{R}/seggi/{re['id']}/insedia", json={"occupante": {"tipo": "pg", "id": ERIC}}, headers=master))
     assert "Re di Valeria" not in titoli(KELVIN) and "Re di Valeria" in titoli(ERIC)
@@ -663,3 +664,169 @@ def test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro(client, maste
     assert regno(client, master, "valeria")["culti"] == [{"dio_id": luxor, "nome": "Luxor", "quota": 100}]
     with SessionLocal() as db:  # il mondo non si semina due volte
         assert RG.assicura_seed(db) == {}
+
+
+# ---------------------------------------------------------------- D319–D323 (revisione 0069)
+
+def test_d319_due_culti_alla_pari_nessun_maggioritario(client, master, p1):
+    v = regno(client, master, "valeria")
+    luxor, solaria = v["culti"][0]["dio_id"], regno(client, master, "qadesh")["culti"][0]["dio_id"]
+    v = _ok(client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 45}, {"dio_id": solaria, "quota": 45}],
+                       headers=master))
+    assert v["culto"] is None and len(v["culti"]) == 2
+    assert _ok(client.get(f"{R}/pubblici/{v['id']}", headers=p1))["culto"] is None
+    with SessionLocal() as db:
+        assert RG.per_generatore(db)["valeria"]["culto"] is None
+    # un punto in più e il maggioritario c'è
+    v = _ok(client.put(f"{R}/{v['id']}/culti", json=[{"dio_id": luxor, "quota": 46}, {"dio_id": solaria, "quota": 45}],
+                       headers=master))
+    assert v["culto"]["nome"] == "Luxor"
+
+
+def test_d320_cio_che_concede_la_missione_di_un_regno_va_a_chi_la_fa_non_ai_cittadini(client, master):
+    from app import missioni as MS
+    from test_missioni import M, crea, dettaglio, finale, part
+    from test_missioni import apri as apri_missione
+    from test_missioni import chiudi as chiudi_missione
+    from test_missioni_1c import _bonus_vit, _vit
+    q = id_regno("qadesh")
+    _ok(client.patch(f"/api/characters/{ERIC}", json={"cittadinanza_id": q}, headers=master))
+    _ok(client.patch(f"/api/characters/{KELVIN}", json={"cittadinanza_id": id_regno("valeria")}, headers=master))
+    m = crea(client, master, titolo="La via delle spezie")
+    finale(client, master, missione_id=m["id"], titolo="Arrivata")
+    _ok(client.put(f"{M}/{m['id']}/concessioni", json=_bonus_vit(), headers=master))
+    vk, ve = _vit(client, master, KELVIN), _vit(client, master, ERIC)
+    pq = apri_missione(client, master, m["id"], tipo="regno", tid=q)["partecipazione_id"]
+    # Eric è cittadino di Qadesh: la conosce, ma non la sta facendo, e non riceve nulla
+    assert _vit(client, master, ERIC) == ve
+    with SessionLocal() as db:
+        assert MS._detentori(db, m["id"]) == [] and MS._detenute(db, db.get(Character, ERIC)) == []
+    # Kelvin, straniero, la fa con una partecipazione sua: riceve ciò che la missione concede
+    pk = apri_missione(client, master, m["id"])["partecipazione_id"]
+    assert _vit(client, master, KELVIN) == vk + 7 and _vit(client, master, ERIC) == ve
+    # anche ciò che concede la sola partecipazione del regno (D273) va a chi la fa
+    _ok(client.put(f"{M}/partecipazioni/{pq}/concessioni", json=_bonus_vit(3, "Favore di Qadesh"), headers=master))
+    assert _vit(client, master, KELVIN) == vk + 10 and _vit(client, master, ERIC) == ve
+    # chi smette di farla smette di riceverlo
+    chiudi_missione(client, master, pk, part(dettaglio(client, master, m["id"]), pk)["finali"][0]["id"])
+    assert _vit(client, master, KELVIN) == vk
+    # Eric la prende anche lui: ora la fa, e riceve
+    apri_missione(client, master, m["id"], tid=ERIC)
+    assert _vit(client, master, ERIC) == ve + 10
+    # chiusa quella del regno, resta ciò che concede la missione
+    chiudi_missione(client, master, pq, part(dettaglio(client, master, m["id"]), pq)["finali"][0]["id"],
+                    chiude_pg_id=ERIC)
+    assert _vit(client, master, ERIC) == ve + 7
+
+
+def test_d321_la_missione_di_un_regno_la_chiude_e_la_incassa_anche_uno_straniero(client, master):
+    from test_missioni import crea, finale, part
+    from test_missioni import apri as apri_missione
+    from test_missioni import chiudi as chiudi_missione
+    _ok(client.patch(f"/api/characters/{KELVIN}", json={"cittadinanza_id": id_regno("valeria")}, headers=master))
+    m = crea(client, master, titolo="La taglia sul predone")
+    finale(client, master, missione_id=m["id"], titolo="La testa")
+    d = apri_missione(client, master, m["id"], tipo="regno", tid=id_regno("qadesh"))
+    pid = d["partecipazione_id"]
+    corona = regno(client, master, "valeria")["moneta"]["id"]
+    r = chiudi_missione(client, master, pid, part(d, pid)["finali"][0]["id"], chiude_pg_id=KELVIN,
+                        ricompense=[{"voce_id": corona, "quantita": 5, "per_ciascuno": False}])
+    res = part(r, pid)["resoconto"]
+    assert res["chiusa_da"] == {"tipo": "pg", "id": KELVIN, "nome": "Kelvin"}
+    assert res["incassano"] == [{"tipo": "pg", "id": KELVIN, "nome": "Kelvin"}]
+    assert [(c["a"]["id"], c["consegnata"]) for c in res["consegne"]] == [(KELVIN, True)]
+
+
+def test_d322_estendere_una_missione_al_regno_e_una_facolta_del_seggio(client, master, p1):
+    from test_missioni import M, crea, finale
+    from test_missioni import apri as apri_missione
+    v = id_regno("valeria")
+    # i seggi del seme la hanno: i regnanti e i consigli che governano
+    assert _re(client, master)["facolta"] == [RG.ESTENDE_MISSIONI]
+    assert all(s["facolta"] == [RG.ESTENDE_MISSIONI] for k in ("mysteria", "valheim", "traysimos", "qadesh")
+               for s in regno(client, master, k)["seggi"])
+    assert [f["codice"] for f in _ok(client.get(f"{R}/pezzi", headers=master))["facolta"]] == [RG.ESTENDE_MISSIONI]
+    # un seggio nuovo non la ha: un funzionario siede, ma non estende
+    ciambellano = _ok(client.post(f"{R}/{v}/seggi", json={"nome": "Ciambellano"}, headers=master), 201)
+    assert ciambellano["facolta"] == []
+    _ok(client.post(f"{R}/seggi/{ciambellano['id']}/insedia", json={"occupante": {"tipo": "pg", "id": KELVIN}},
+                    headers=master))
+    m = crea(client, master, titolo="Le mura di Lumengarde")
+    finale(client, master, missione_id=m["id"], titolo="Riparate")
+    pk = apri_missione(client, master, m["id"])["partecipazione_id"]
+    assert "facoltà" in _ok(client.post(f"{M}/partecipazioni/{pk}/condividi",
+                                        json={"da_pg_id": KELVIN, "a_regno_id": v}, headers=p1), 409)["detail"]
+    assert _ok(client.get(f"{M}/destinatari", headers=p1))["regni"] == []
+    # il Master gliela dà: è un dato del seggio (una facoltà che il programma non conosce è un 422)
+    assert client.patch(f"{R}/seggi/{ciambellano['id']}", json={"facolta": ["dichiara_guerra"]},
+                        headers=master).status_code == 422
+    s = _ok(client.patch(f"{R}/seggi/{ciambellano['id']}", json={"facolta": [RG.ESTENDE_MISSIONI]}, headers=master))
+    assert s["seggio"]["facolta"] == [RG.ESTENDE_MISSIONI]
+    with SessionLocal() as db:
+        assert [a["facolta"] for a in RG.autorita(db, db.get(Character, KELVIN))] == [[RG.ESTENDE_MISSIONI]]
+    assert [x["nome"] for x in _ok(client.get(f"{M}/destinatari", headers=p1))["regni"]] == ["Valeria"]
+    off = _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_regno_id": v},
+                          headers=p1), 201)
+    # tolta la facoltà, chi siede non decide più l'offerta
+    _ok(client.patch(f"{R}/seggi/{ciambellano['id']}", json={"facolta": []}, headers=master))
+    _ok(client.post(f"{M}/offerte/{off['id']}", json={"esito": "accetta"}, headers=p1), 404)
+
+
+def test_d323_la_moneta_di_conto_e_una_scelta_della_campagna_e_cambiarla_riscala(client, master):
+    C = "/api/catalogo/moneta-di-conto"
+    x = _ok(client.get(C, headers=master))
+    assert x["moneta"]["nome"] == "Corona" and x["moneta"]["valore"] == 1 and x["categoria"]["nome"] == "Monete"
+    corona = x["moneta"]["id"]
+    monete = ("Corona", "Scellino", "Solare", "Aurum", "Perla di corrente", "Tael")
+    with SessionLocal() as db:
+        ids = {v.nome: v.id for v in db.scalars(select(Voce).where(Voce.tipo == "oggetto"))}
+    # una moneta non definita (D311) vale la moneta di conto
+    assert regno(client, master, "libertaria")["moneta"]["id"] == corona
+    # deve essere una moneta (della categoria delle monete) e avere un valore
+    non_moneta = next(i for n, i in ids.items() if n not in monete)
+    assert "non è una moneta" in _ok(client.put(C, json={"moneta_id": non_moneta}, headers=master), 422)["detail"]
+    _ok(client.put(C, json={"moneta_id": ids["Tael"]}, headers=master), 422)
+    _ok(client.put(C, json={"moneta_id": 999999}, headers=master), 404)
+
+    def valori() -> dict:
+        return {o["nome"]: o["valore"] for o in _ok(client.get("/api/catalogo/oggetti", headers=master))["oggetti"]}
+
+    def cambi(k: str) -> list:
+        return [(c["moneta"], c["in_moneta"], round(c["tasso"], 6)) for c in regno(client, master, k)["cambi"]]
+    prima = valori()
+    # Valheim conquista il continente: l'aurum (1,1 corone) diventa la moneta di conto, e tutto si riscala
+    x = _ok(client.put(C, json={"moneta_id": ids["Aurum"]}, headers=master))
+    assert x["moneta"] == {"id": ids["Aurum"], "nome": "Aurum", "valore": 1} and x["note"]
+    dopo = valori()
+    assert abs(dopo["Corona"] - 1 / 1.1) < 1e-9 and abs(dopo["Scellino"] - 0.05 / 1.1) < 1e-9
+    assert abs(dopo["Solare"] - 1 / 1.1) < 1e-9 and dopo["Tael"] is None
+    assert cambi("valheim") == [("Corona", "Aurum", round(1 / 1.1, 6))]
+    assert cambi("qadesh") == [("Solare", "Aurum", round(1 / 1.1, 6))]
+    assert regno(client, master, "libertaria")["moneta"]["nome"] == "Aurum"
+    # tornando alla corona, valori e cambi sono quelli di prima
+    _ok(client.put(C, json={"moneta_id": corona}, headers=master))
+    assert all(abs((v or 0) - (prima[n] or 0)) < 1e-9 for n, v in valori().items())
+    assert cambi("valheim") == [("Aurum", "Corona", 1.1)] and cambi("qadesh") == [("Solare", "Corona", 1.0)]
+
+
+def test_revisione_0069_avanti_e_indietro(client, master, caplog):
+    ciambellano = _ok(client.post(f"{R}/{id_regno('valeria')}/seggi",
+                                  json={"nome": "Ciambellano", "facolta": [RG.ESTENDE_MISSIONI]}, headers=master), 201)
+    engine.dispose()
+    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
+        with engine.connect() as conn:
+            command.downgrade(_config(conn), "0068")
+    assert "facoltà di 1 seggi" in caplog.text
+    with engine.connect() as conn:
+        assert "facolta" not in {c["name"] for c in inspect(conn).get_columns("seggio")}
+        assert "moneta_conto_id" not in {c["name"] for c in inspect(conn).get_columns("campaigns")}
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0068"
+    assert verifica(engine) == []
+    x = _ok(client.get("/api/catalogo/moneta-di-conto", headers=master))
+    assert x["moneta"]["nome"] == "Corona" and x["categoria"]["nome"] == "Monete"
+    seggi = {s["nome"]: s for s in regno(client, master, "valeria")["seggi"]}
+    assert seggi["Re"]["facolta"] == [RG.ESTENDE_MISSIONI]
+    assert seggi[ciambellano["nome"]]["facolta"] == []  # un seggio del Master non la riceve
+    with engine.begin() as conn:  # idempotente: una seconda volta non cambia nulla
+        assert RG._revisione_0069().semina_facolta(conn) == 0

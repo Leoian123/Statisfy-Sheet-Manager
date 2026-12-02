@@ -39,15 +39,18 @@ Il valore non si legge mai per calcolare nulla (D161); peso e durabilità si mos
 """
 from __future__ import annotations
 
+import importlib.util
 import math
 from datetime import datetime, timezone
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import catalogo, concessioni
-from .models import (_SLOT, _VALE_SE, Abilita, CategoriaOggetto, CategoriaOggettoGenitore, Character, CreaturaIstanza,
-                     Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot, Statistica, Voce)
+from . import catalogo, concessioni, memo
+from .models import (_SLOT, _VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
+                     CreaturaIstanza, Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot,
+                     Statistica, Voce)
 
 TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
 SLOT = _SLOT
@@ -1244,6 +1247,89 @@ def da_equip_di_prima(db: Session, x: dict, *, creata_da: int | None = None) -> 
 # consegna di nuovo.
 concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI, detentori_in=_detentori_in,
                            vincolata_proposta=True, una_consegna=True)
+
+
+# ---------------------------------------------------------------- la moneta di conto (D323)
+
+def _campagna(db: Session) -> Campaign | None:
+    return db.scalar(select(Campaign).order_by(Campaign.id))
+
+
+def moneta_di_conto(db: Session) -> int | None:
+    """**La moneta di conto** (D323): l'id dell'oggetto in cui sono espressi i valori degli oggetti e i cambi, una
+    scelta della campagna (oggi la Corona). Una moneta non definita di un regno (D311) vale lei. None senza campagna o
+    senza scelta. Letta una volta per sessione finché nessuno scrive (app/memo.py)."""
+    def calcola() -> int | None:
+        c = _campagna(db)
+        return c.moneta_conto_id if c is not None else None
+    return memo.di_sessione(db, "oggetti.moneta_di_conto", calcola, copia=False)
+
+
+def _in_categoria(db: Session, o: Oggetto, categoria_id: int) -> bool:
+    """L'oggetto sta nella categoria o in una sua sotto categoria (D160: per ogni via)."""
+    genitori = _genitori_di(db)
+    mie = set(db.scalars(select(OggettoCategoria.categoria_id).where(OggettoCategoria.oggetto_id == o.voce_id)))
+    return any(c == categoria_id or categoria_id in antenati(db, c, genitori) for c in mie)
+
+
+def moneta_di_conto_api(db: Session) -> dict:
+    """{moneta: {id, nome, valore} o None, categoria: {id, nome} o None} (D323)."""
+    c = _campagna(db)
+    m = db.get(Oggetto, c.moneta_conto_id) if c is not None and c.moneta_conto_id is not None else None
+    cat = db.get(CategoriaOggetto, c.categoria_monete_id) if c is not None and c.categoria_monete_id else None
+    return {"moneta": {"id": m.voce_id, "nome": m.voce.nome, "valore": _pulito(m.valore)} if m else None,
+            "categoria": {"id": cat.voce_id, "nome": cat.voce.nome} if cat else None}
+
+
+def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> list[str]:
+    """**Il Master sceglie la moneta di conto** (D323): un oggetto della categoria delle monete (o di una sua sotto
+    categoria). `categoria_id` sceglie anche la categoria delle monete (Valori → Monete, D161). Cambiarla **riscala**
+    i valori: se la nuova valeva `f` della vecchia (il suo `valore`), ogni valore si divide per `f` (la nuova vale 1,
+    la vecchia 1/f) e i cambi dei regni espressi nella vecchia si esprimono nella nuova (`regni.riscala_cambi`); il
+    valore relativo di ogni cosa resta lo stesso. Senza una moneta di conto di prima non c'è nulla da riscalare. La
+    nuova deve avere un valore maggiore di zero. Ritorna le note."""
+    from . import regni  # import locale: i cambi sono dei regni, il solo modulo che li scrive
+    c = _campagna(db)
+    if c is None:
+        raise OggettoNonValido("Nessuna campagna presente.")
+    cat_id = c.categoria_monete_id
+    if categoria_id is not _MANCA:
+        cat_id = _categoria(db, categoria_id).voce_id
+    if cat_id is None:
+        raise OggettoNonValido("Scegli prima la categoria delle monete (D323).")
+    nuova = _oggetto(db, moneta_id)
+    if not _in_categoria(db, nuova, cat_id):
+        raise OggettoNonValido(f"«{nuova.voce.nome}» non è una moneta: la moneta di conto è un oggetto della "
+                               f"categoria «{catalogo.nome(db, cat_id)}» (D323).")
+    note: list[str] = []
+    vecchia = c.moneta_conto_id
+    if vecchia is not None and vecchia != nuova.voce_id:
+        f = nuova.valore
+        if f is None or f <= 0:
+            raise OggettoNonValido(f"«{nuova.voce.nome}» non ha un valore nella moneta di conto di adesso: senza, "
+                                   "valori e cambi non si riscalano (D323). Dagli un valore prima.")
+        n = 0
+        for o in db.scalars(select(Oggetto).where(Oggetto.valore.is_not(None))):
+            o.valore = 1.0 if o.voce_id == nuova.voce_id else o.valore / f
+            n += 1
+        note.append(f"Valori riscalati: {n} oggetti, ora in «{nuova.voce.nome}» (1 «{catalogo.nome(db, vecchia)}» "
+                    f"= {_pulito(round(1 / f, 4))}).")
+        note += regni.riscala_cambi(db, vecchia, nuova.voce_id, f)
+    c.moneta_conto_id, c.categoria_monete_id = nuova.voce_id, cat_id
+    db.flush()
+    return note
+
+
+def assicura_moneta_di_conto(db: Session) -> None:
+    """Il seme della moneta di conto (D323) sulla campagna appena nata: la Corona e la categoria «Monete», con lo
+    stesso caricatore della revisione 0069 (un dato e un caricatore soli, come per i regni)."""
+    percorso = (Path(__file__).resolve().parent.parent / "migrations" / "versions"
+                / "0069_facolta_e_moneta_di_conto.py")
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0069_oggetti", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    db.flush()
+    modulo.semina_moneta_di_conto(db.connection())
 
 
 # ---------------------------------------------------------------- seed

@@ -95,6 +95,14 @@ class Campaign(Base):
     # D244, D59 (revisione 0060): niente `open_quests`. Le missioni sono entità (`missione`, app/missioni.py)
     # D261 (revisione 0061): l'orologio della campagna, in secondi di gioco; lo muove solo app/tempo.py
     ora_gioco: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # D323 (revisione 0069): la **moneta di conto**, un oggetto della categoria delle monete (oggi la Corona). I valori
+    # degli oggetti e i cambi dei regni sono espressi in essa; una moneta non definita (D311) vale lei. La categoria
+    # delle monete (Valori → Monete, D161) è anch'essa un dato della campagna, per id: la sceglie il Master. Solo
+    # app/oggetti.py le scrive (`imposta_moneta_di_conto`, che riscala valori e cambi)
+    moneta_conto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="SET NULL"),
+                                                        nullable=True, default=None)
+    categoria_monete_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categoria_oggetto.voce_id", ondelete="SET NULL"), nullable=True, default=None)
 
 
 class Character(Base):
@@ -2483,6 +2491,9 @@ class Seggio(Base):
                                                default=None, index=True)
     insediato_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # D322 (revisione 0069): le **facoltà** del seggio, un dato suo: i codici di `regni.FACOLTA` (oggi
+    # `estende_missioni`, D274: estendere una missione al regno). Un re sì, un funzionario forse no: lo dice il seggio
+    facolta: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default="[]")
 
 
 class SeggioElettore(Base):

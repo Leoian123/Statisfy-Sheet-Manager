@@ -4581,10 +4581,10 @@ Solo rifattorizzazioni e prestazioni, **nessun cambiamento al tavolo**: le stess
 
 3980. **Codice morto e doppioni piccoli**: tolti `serialize.maxes` e `serialize.resources` (nessuno li chiamava). Nelle missioni, la regola «la riga di chi conosce vince; senza riga un obiettivo o un finale segreto non rivelato non lo conosce nessuno» è una sola (`_Lettore.per_riga`), usata dalle domande della missione e da quelle dello storico (`_LettoreStorico`).
 
-### D289–D318: i regni (4000–4099)
+### D289–D323: i regni (4000–4099)
 
 Revisione `0067`, passo 1 (il programma, senza le schermate); revisione `0068`, le risposte del 02/12 (D309–D318,
-scelte 4082–4095). Le regole sono in [REGOLE/regni.md](REGOLE/regni.md); i test in `test_regni.py` (e quelli riscritti elencati in DA_RIVEDERE). Domande e ipotesi in DA_RIVEDERE («Regni, passo 1 (D289–D308)»). Per ogni tensione sciolta con una mossa TRIZ la riga lo dice («TRIZ: …»).
+scelte 4082–4093); revisione `0069`, le risposte dopo (D319–D323, scelte 4094–4099). Le regole sono in [REGOLE/regni.md](REGOLE/regni.md); i test in `test_regni.py` (e quelli riscritti elencati in DA_RIVEDERE). Domande e ipotesi in DA_RIVEDERE («Regni, passo 1 (D289–D308)»). Per ogni tensione sciolta con una mossa TRIZ la riga lo dice («TRIZ: …»).
 
 4000. **Un modulo, `app/regni.py`**, è il solo che legge e scrive le tabelle dei regni; le rotte stanno in `routers/regni.py` (`/api/regni`: `pubblico` per ogni utente, `router` per il Master). La scheda del PG (`serialize`), la creazione e il PATCH del PG (`routers/characters.py`), la Forgia (le opzioni «origine») e il generatore dei PNG passano da lui.
 4001. **Il regno è una voce del catalogo** (`voce.tipo = regno`, tabella `regno`) composta di pezzi per id: `forma_governo_id` (una voce `forma_governo`), `culto_id` (un dio; *D314: superato, i culti hanno la loro quota, scelta 4086*), `moneta_id` (un oggetto; vuota = baratto, D299; *D311: il baratto è una colonna sua, scelta 4087*). Popoli (`regno_popolo`: razza e quota su cento), mercato (`regno_mercato`: un oggetto o una categoria, «produce» o «cerca»), cambi (`regno_cambio`), relazioni, seggi e possedimenti sono tabelle sue. Identità: nome, descrizione e altri nomi della voce, `opportunita` (D291), `chiave` (per i file del generatore, 4060). Non si cancella: si archivia (D304, la voce). TRIZ, risorse che esistono già: il regno usa la voce del catalogo (nome unico, altri nomi, archiviazione, ricerca) invece di un'anagrafica nuova.
@@ -4691,7 +4691,7 @@ Valeria. Le risposte hanno `moneta` (quella del regno; la corona se non definita
 `moneta_definita`. **La corona** (`regni.corona`) è l'unità di conto del catalogo, la prima moneta che seminano gli
 oggetti (`oggetti.MONETE`, D161): si trova per quel nome fra gli oggetti. È l'unico punto in cui i regni cercano una
 voce per nome (domanda in DA_RIVEDERE). Il generatore dei PNG riceve la corona per una moneta non definita, nessuna
-moneta per il baratto (come prima).
+moneta per il baratto (come prima). *D323: la corona è la moneta di conto della campagna, per id; `regni.corona` non c'è più (scelta 4098).*
 4088. **Mysteria** (D312, D317, D318): nel seme la corona, nessun cambio, nessuna «Corona di Mysteria» (tolta anche dal
 file del generatore, `png/regole.yaml`, dove l'aurum diventa 1,1 come D313). I seggi del consiglio sono undici: le
 sette casate con un nome (Nocturn, Argentum, Carmesinus, Viridian, Nix, Electrum, Obsidian, nell'ordine
@@ -4714,7 +4714,7 @@ ricompensa, «per ciascuno» e «una sola»; il resoconto lo scrive in `incassan
 deve essere un cittadino: lo sceglie il Master. TRIZ, separare nello spazio: chi conosce (i cittadini) e chi incassa
 (chi chiude) sono due pezzi diversi dello stesso titolare.
 4091. **Il regno destinatario di un'offerta** (D274): `missione_offerta.a_regno_id`. La offre solo un PG che siede in
-un seggio del regno (`seduti`: l'autorità è sedere, D297; la facoltà specifica di un titolo resta un contratto); la
+un seggio del regno (`seduti`: l'autorità è sedere, D297; la facoltà specifica di un titolo resta un contratto; *D322: è un dato del seggio, scelta 4097*); la
 decidono i giocatori dei PG che siedono nei suoi seggi (`decidono_per_regno`), anche chi l'ha offerta. `destinatari`
 dà i regni in un cui seggio siede un PG del giocatore (il Master: tutti i non archiviati); il giocatore vede le offerte
 ai regni in cui siede un suo PG. Accettata, nasce la partecipazione del regno (4090).
@@ -4723,6 +4723,58 @@ di nessuno e fuori dal dominio); il test lo nomina.
 4093. **I test** delle risposte sono in `test_regni.py` (D309–D318 e la revisione 0068, che parte da un DB riportato a
 mano al seme di prima). Riscritti: gli anni da 365 giorni in `test_d61_d73.py`, `test_d84_d86.py` e
 `frontend/tests/format.test.ts` (D315).
+
+4094. **D319** non cambia codice: conferma la scelta 4086 (con due culti alla pari in testa nessuno è maggioritario:
+`culto` è null nelle risposte, nella vista del giocatore e per il generatore dei PNG); il test lo nomina.
+4095. **Chi riceve ciò che concede la missione di un regno** (D320): chi la sta facendo, cioè chi ne tiene una
+partecipazione aperta sua (un PG, i membri di un gruppo), anche straniero; un regno titolare non detiene e i suoi
+cittadini nemmeno. Nel codice: `missioni.titolari_aperti` salta le partecipazioni di un regno (è chi detiene la
+missione come fonte, D253); ciò che concede la sola partecipazione del regno (D273) va agli stessi che fanno la
+missione (`_chi_riallineare`, `_detentori_partecipazione`, e in `_detenute_partecipazioni` le partecipazioni di un
+regno della stessa missione di una partecipazione aperta del portatore); la cittadinanza non entra più in
+`_detenute`. `_ha_concessioni` risponde sì anche quando una partecipazione aperta di un regno della stessa missione
+concede: aprire o chiudere la propria partecipazione riallinea chi la fa. I cittadini restano i membri del regno
+titolare per la conoscenza e per le istantanee (D310, scelta 4090). TRIZ, separare nello spazio: chi conosce (i
+cittadini), chi riceve (chi la fa) e chi incassa (chi la chiude) sono tre pezzi diversi dello stesso titolare.
+4096. **D321** non cambia codice: conferma la scelta 4090 (`chiude_pg_id` è un PG qualunque, non per forza un
+cittadino); il test lo nomina con un PG straniero che chiude e incassa.
+4097. **La facoltà del seggio** (D322): `seggio.facolta`, un elenco di codici del vocabolario `regni.FACOLTA` (oggi
+uno: `estende_missioni`). L'elenco è chiuso perché a ogni codice corrisponde un comportamento del programma (scelta
+10); quali seggi le hanno è un dato del seggio, che il Master scrive con il seggio (`POST …/seggi`, `PATCH
+…/seggi/{sid}`; una facoltà sconosciuta è un 422; `GET /api/regni/pezzi` dà il vocabolario). Scartati: la facoltà sul
+titolo (i titoli non portano flag di comportamento, `catalogo.TIPI_SENZA_FLAG`, e lo stesso titolo siede in più
+seggi: «Capofamiglia di Mysteria») e una tabella nuova (più struttura per un elenco corto). TRIZ, risorse che
+esistono già: il seggio è già l'autorità sul regno (D297), la facoltà ne è un dato. `regni.con_facolta` è la sola
+domanda «chi ha questa facoltà»; `missioni.seduti`, `decidono_per_regno`, i destinatari e le offerte visibili al
+giocatore passano da lì (offrire al regno e decidere l'offerta vogliono la stessa facoltà). `regni.autorita` dà anche
+le facoltà di ogni seggio. **Il seme**: tutti i seggi del mondo di partenza la hanno: sono i regnanti (Re di Valeria,
+Imperatrice di Qadesh, Capo dei clan, Capo della gilda, Re dei pirati, Gran druido, Sovrano, Shogun, Trono di Giada)
+e i membri dei consigli che governano da soli (le casate di Mysteria, gli arcialchimisti di Valheim, gli arcimaghi di
+Traysimos); nessun seggio del seme è un funzionario (domanda in DA_RIVEDERE). Un seggio creato dal Master nasce
+senza facoltà.
+4098. **La moneta di conto** (D323): due colonne della campagna, `campaigns.moneta_conto_id` (un oggetto) e
+`campaigns.categoria_monete_id` (la categoria delle monete: la scelta si valida per id e non per il nome «Monete»; il
+Master la indica con `categoria_id`). `oggetti.moneta_di_conto` la legge (una volta per sessione, app/memo.py);
+`regni.moneta_api` la usa per la moneta non definita (D311): la funzione `regni.corona`, l'ultimo punto in cui i
+regni cercavano una voce per nome, non c'è più (risponde alla domanda della scelta 4087). `GET|PUT
+/api/catalogo/moneta-di-conto` (Master). La moneta scelta deve stare nella categoria delle monete o in una sua sotto
+categoria (D160) e avere un valore maggiore di zero. **Il riscalamento**: con `f` il valore della nuova nella vecchia,
+ogni valore si divide per `f` (la nuova vale 1) e i cambi dei regni espressi nella vecchia (`in_moneta_id`) si
+esprimono nella nuova (`regni.riscala_cambi`, il solo che scrive i cambi): «X vale t vecchie» → «X vale t/f nuove»,
+«la nuova vale t vecchie» → «la vecchia vale 1/t nuove»; un cambio fra due monete che non è nella moneta di conto è
+un rapporto che non cambia, e resta. Se un regno ha già il cambio nella nuova resta il suo (con una nota). Nessun
+arrotondamento: tornare alla moneta di prima rende i valori di prima (a meno dell'errore dei numeri con la virgola).
+Senza una moneta di conto di prima non c'è nulla da riscalare. Il valore resta un contratto per tutto il resto
+(D161): questo è il solo punto che lo legge. La categoria delle monete non dà comportamento agli oggetti (D119,
+D159): dice solo fra quali si sceglie la moneta di conto.
+4099. **La revisione 0069**: `seggio.facolta` (JSON, `[]`), `campaigns.moneta_conto_id` e
+`campaigns.categoria_monete_id` (foreign key SET NULL). I dati: i seggi del seme senza facoltà ricevono
+`estende_missioni` (`semina_facolta`: i seggi che il seme della 0067 nomina, per chiave del regno e nome del
+seggio); la moneta di conto e la categoria, dove sono vuote, la Corona e la categoria «Monete» (`semina_moneta_di_conto`:
+il seme è il solo punto che li cerca per nome). L'app su un DB nuovo usa le stesse due funzioni (caricando la
+revisione da file, scelta 4002). Tornando indietro le tre colonne si tolgono, con il registro se si perdono una
+moneta di conto diversa dalla Corona (i valori restano espressi in essa) o le facoltà di seggi creati dal Master.
+Idempotente.
 
 ### Ottimizzazione, giro 3 (4100–4149)
 

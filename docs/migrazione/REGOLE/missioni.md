@@ -68,7 +68,7 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 
 ## Chi incassa
 
-- Una missione di un regno la conoscono i suoi cittadini e ne ricevono ciò che concede finché è aperta; la incassa chi la chiude: il Master indica il PG, che riceve ogni ricompensa, «per ciascuno» e «una sola» (D310). — test: `test_regni.py::test_d310_la_missione_di_un_regno_la_conoscono_i_cittadini_e_la_incassa_chi_la_chiude`
+- Una missione di un regno la conoscono i suoi cittadini; ciò che concede non va a loro ma a chi la sta facendo (chi ne ha una partecipazione sua, anche uno straniero), finché è aperta (D320). La può chiudere e incassare chiunque, anche un PG straniero: il Master indica il PG, che riceve ogni ricompensa, «per ciascuno» e «una sola» (D310, D321). — test: `test_regni.py::test_d310_la_missione_di_un_regno_la_conoscono_i_cittadini_e_la_incassa_chi_la_chiude`, `test_regni.py::test_d320_cio_che_concede_la_missione_di_un_regno_va_a_chi_la_fa_non_ai_cittadini`, `test_regni.py::test_d321_la_missione_di_un_regno_la_chiude_e_la_incassa_anche_uno_straniero`
 - Incassa il titolare: il PG per sé, tutto il gruppo; solo gli immortali, un PNG del gruppo no (D251, D271). — test: `test_missioni.py::test_d251_capogruppo_e_chi_incassa`, `test_missioni.py::test_d252_ricompense_vere_e_resoconto`
 - Se il party è cambiato durante la missione, il Master sceglie se incassano i membri all'apertura o quelli alla chiusura (D251). — test: `test_missioni.py::test_d251_capogruppo_e_chi_incassa`
 - Ogni ricompensa è per ciascuno o una sola; una sola va al capogruppo, che il Master sceglie fra i membri del gruppo (D251). — test: `test_missioni.py::test_d251_capogruppo_e_chi_incassa`
@@ -100,8 +100,8 @@ Fuori da questo file: il gruppo e «insieme» → status (D125, D126); il tempo 
 - Un'offerta a un gruppo la accetta o la rifiuta il capogruppo; un gruppo senza capogruppo (o con un capogruppo che non è un PG) la decide qualunque membro (D278). — test: `test_missioni_4.py::test_d278_l_offerta_a_un_gruppo_la_decide_il_capogruppo`, `test_missioni_1c.py::test_d274_condividere_con_un_gruppo`
 - È un MMO: per condividere il giocatore vede i nomi di tutti i PG degli altri giocatori e di tutti i gruppi (D281). — test: `test_missioni_4.py::test_d281_per_condividere_si_vedono_tutti_i_giocatori`
 - Un segreto è solo una questione di accesso: si copia come gli altri e resta nascosto a chi non lo conosce; chi riceve conosce ciò che conosce chi condivide (il Master vede tutto) (D267, D274). — test: `test_missioni_1b.py::test_d267_condividere_solo_cio_che_si_conosce`, `test_missioni_1c.py::test_d274_condivide_anche_il_committente_con_il_progresso`
-- Chi siede in un seggio di un regno estende al regno il mandato di una missione: la offre al regno, e l'offerta la decide chi siede nei suoi seggi; accettata, la missione è del regno (D274, D310). — test: `test_regni.py::test_d274_d310_chi_siede_in_un_seggio_estende_la_missione_al_regno`
-- **Contratto**: condividere con un PNG immortale (D271); la facoltà di un titolo preciso (un conte, un duca, un funzionario) invece del semplice sedere in un seggio (D274). — test: nessuno
+- Chi siede in un seggio di un regno che ne ha la facoltà (un dato del seggio: un re sì, un funzionario forse no) estende al regno il mandato di una missione: la offre al regno, e l'offerta la decide chi siede nei suoi seggi con la facoltà; accettata, la missione è del regno (D274, D310, D322). — test: `test_regni.py::test_d274_d310_chi_siede_in_un_seggio_estende_la_missione_al_regno`, `test_regni.py::test_d322_estendere_una_missione_al_regno_e_una_facolta_del_seggio`
+- **Contratto**: condividere con un PNG immortale (D271). — test: nessuno
 
 ## Chi propone
 

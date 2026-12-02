@@ -13,9 +13,9 @@ Fuori da questo file: i titoli e ciò che concedono → fonti e concessioni; l'o
 - Un regno che sparisce non si cancella: si archivia, e la sua storia resta (D304). — test: `test_regni.py::test_d296_d304_un_regno_archiviato_lascia_terra_di_nessuno_che_si_conquista`
 - La forma di governo dà bonus e malus al regno (ai numeri del suo dominio), non ai PG (D290). — test: `test_regni.py::test_d290_d292_la_forma_di_governo_agisce_sul_dominio_del_regno`
 - Un regno elenca che cosa produce e che cosa cerca (oggetti o categorie) e i cambi fra le monete: il solare 1:1 con la corona, l'aurum 1,1 corone, il baratto delle Frostland. La simulazione dei prezzi non c'è ancora (D299, D313). — test: `test_regni.py::test_d299_mercato_e_cambi_sono_dati`, `test_regni.py::test_d311_d312_d313_baratto_moneta_non_definita_e_la_corona`
-- Un regno ha una moneta, oppure sceglie il baratto (le Frostland); l'una esclude l'altro. Se non ha né l'una né l'altro la moneta non è definita, e vale la corona di Valeria: Boudicca, Libertaria, Eldermoor, Raijin e Traysimos usano la corona (D311). — test: `test_regni.py::test_d311_d312_d313_baratto_moneta_non_definita_e_la_corona`
+- Un regno ha una moneta, oppure sceglie il baratto (le Frostland); l'una esclude l'altro. Se non ha né l'una né l'altro la moneta non è definita, e vale la moneta di conto della campagna (oggi la corona di Valeria): Boudicca, Libertaria, Eldermoor, Raijin e Traysimos usano la corona (D311, D323). — test: `test_regni.py::test_d311_d312_d313_baratto_moneta_non_definita_e_la_corona`
 - Mysteria usa la corona di Valeria e commercia in ogni moneta: la «Corona di Mysteria» non esiste (D312). — test: `test_regni.py::test_d311_d312_d313_baratto_moneta_non_definita_e_la_corona`
-- Un regno ha più culti, ognuno con la sua quota su cento, come i popoli; il maggioritario è quello con la quota più alta (con due culti alla pari in testa, nessuno) (D314). — test: `test_regni.py::test_d314_un_regno_ha_piu_culti_e_il_maggioritario_ha_la_quota_piu_alta`
+- Un regno ha più culti, ognuno con la sua quota su cento, come i popoli; il maggioritario è quello con la quota più alta; con due culti alla pari in testa non c'è un maggioritario (D314, D319). — test: `test_regni.py::test_d314_un_regno_ha_piu_culti_e_il_maggioritario_ha_la_quota_piu_alta`, `test_regni.py::test_d319_due_culti_alla_pari_nessun_maggioritario`
 
 ## Possedimenti e dominio
 
@@ -49,14 +49,16 @@ Fuori da questo file: i titoli e ciò che concedono → fonti e concessioni; l'o
 ## Le missioni di un regno
 
 - Una missione può essere di un regno: la conoscono i suoi cittadini, e la incassa chi la chiude (il Master indica il PG, che riceve ogni ricompensa) (D310). — test: `test_regni.py::test_d310_la_missione_di_un_regno_la_conoscono_i_cittadini_e_la_incassa_chi_la_chiude`
-- Chi siede in un seggio di un regno estende al regno il mandato di una missione: la offre al regno, e l'offerta la decide chi siede nei suoi seggi (D274, D310). — test: `test_regni.py::test_d274_d310_chi_siede_in_un_seggio_estende_la_missione_al_regno`
+- Ciò che la missione di un regno concede va a chi la sta facendo (chi ne ha una partecipazione sua, anche straniero), non a tutti i cittadini (D320). — test: `test_regni.py::test_d320_cio_che_concede_la_missione_di_un_regno_va_a_chi_la_fa_non_ai_cittadini`
+- La missione di un regno la può chiudere chiunque, anche un PG straniero: una taglia la incassa chi porta la testa (D321). — test: `test_regni.py::test_d321_la_missione_di_un_regno_la_chiude_e_la_incassa_anche_uno_straniero`
+- Chi siede in un seggio di un regno **che ne ha la facoltà** estende al regno il mandato di una missione: la offre al regno, e l'offerta la decide chi siede nei suoi seggi con quella facoltà (D274, D310, D322). La facoltà è un dato del seggio, che sceglie il Master: i seggi del mondo di partenza (i regnanti e i consigli che governano) la hanno, un seggio nuovo (un funzionario) no finché il Master non gliela dà. — test: `test_regni.py::test_d274_d310_chi_siede_in_un_seggio_estende_la_missione_al_regno`, `test_regni.py::test_d322_estendere_una_missione_al_regno_e_una_facolta_del_seggio`
 
 ## Il PG e i regni
 
 - Alla creazione il giocatore sceglie il regno da cui parte, leggendone le opportunità: nessun bonus né malus (D291). — test: `test_regni.py::test_d291_si_sceglie_il_regno_di_partenza_per_le_sue_opportunita`
 - Un PG ha una cittadinanza: un regno, o nessuno, che il Master può cambiare; un regno archiviato non si sceglie (D298). — test: `test_regni.py::test_d298_la_cittadinanza_cambia_e_un_regno_archiviato_non_si_sceglie`
 - Il regno scritto sulle schede di prima diventa il regno per id quando si riconosce senza ambiguità; altrimenti resta vuoto (D59). — test: `test_regni.py::test_revisione_0067_avanti_e_indietro_con_i_regni_scritti`
-- Un mondo seminato prima delle risposte del 02/12 diventa quello nuovo dove il Master non l'ha cambiato (Mysteria con la corona e i seggi delle casate, gli anni da 360 giorni, le torri di Valheim, i culti con la quota) (D309–D318). — test: `test_regni.py::test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro`
+- Un mondo seminato prima delle risposte del 02/12 diventa quello nuovo dove il Master non l'ha cambiato (Mysteria con la corona e i seggi delle casate, gli anni da 360 giorni, le torri di Valheim, i culti con la quota) (D309–D318); i seggi del mondo di partenza ricevono la facoltà di estendere le missioni e la campagna la corona come moneta di conto (D322, D323; test: `test_regni.py::test_revisione_0069_avanti_e_indietro`). — test: `test_regni.py::test_revisione_0068_converte_il_seme_di_prima_e_torna_indietro`
 - Di un regno il giocatore sa l'identità, il governo, chi siede e le relazioni pubbliche; le statistiche del dominio sono del Master (D308). — test: `test_regni.py::test_d308_il_giocatore_vede_identita_governo_seggi_e_relazioni_pubbliche`
 
 ## Contratti

@@ -1647,17 +1647,68 @@ Test riscritti, e perché:
 Domande nuove (con l'ipotesi adottata):
 
 1. **Due culti alla pari** (D314, scelta 4086). Ipotesi: con due culti alla pari in testa nessuno è maggioritario
-   (`culto` vuoto). Domanda: va bene, o vince il primo scritto?
+   (`culto` vuoto). Domanda: va bene, o vince il primo scritto? *Risposta: D319, va bene (scelta 4094).*
 2. **Ciò che concede una missione di un regno** (D310, scelta 4090). Ipotesi: come per un gruppo, le passive e gli
    status della missione valgono per tutti i suoi membri, cioè per tutti i PG cittadini, finché è aperta. Domanda: va
-   bene, o una missione di un regno concede solo a chi la chiude (o a nessuno)?
+   bene, o una missione di un regno concede solo a chi la chiude (o a nessuno)? *Risposta: D320, a chi la sta
+   facendo, non a tutti i cittadini (scelta 4095).*
 3. **Chi chiude la missione di un regno** (D310). Ipotesi: un PG qualunque, scelto dal Master, anche non cittadino (un
-   mercenario straniero). Domanda: va bene, o deve essere un cittadino?
+   mercenario straniero). Domanda: va bene, o deve essere un cittadino? *Risposta: D321, chiunque, anche uno
+   straniero (scelta 4096).*
 4. **Chi estende una missione al regno** (D274, scelta 4091). Ipotesi: basta sedere in un seggio qualunque del regno
    (anche uno degli undici di Mysteria). Domanda: serve una facoltà precisa del titolo (il re sì, un consigliere no)?
+   *Risposta: D322, serve un seggio che ha quella facoltà, un dato del seggio (scelta 4097).*
 5. **La corona come voce di riferimento** (D311, scelta 4087). Ipotesi: la moneta non definita è la «Corona» del
    catalogo, trovata per il nome con cui la seminano gli oggetti (D161). Se la rinomini, la moneta non definita non si
    trova più. Domanda: va bene, o la «moneta di conto» diventa una scelta del Master (un segno su una moneta)?
+   *Risposta: D323, la moneta di conto è una scelta della campagna, per id, e cambiarla riscala valori e cambi
+   (scelta 4098).*
+
+## D319–D323: culti alla pari, missioni di regno, facoltà del seggio, moneta di conto
+
+Revisione `0069`. Scelte tecniche 4094–4099 in DECISIONI; codice in `backend/app/regni.py`, `missioni.py`,
+`oggetti.py`, `seed.py`, `models.py`, `routers/regni.py`, `routers/oggetti.py`, la revisione
+`0069_facolta_e_moneta_di_conto.py` (nuova); regole in [REGOLE/regni.md](REGOLE/regni.md),
+[REGOLE/missioni.md](REGOLE/missioni.md) e [REGOLE/oggetti.md](REGOLE/oggetti.md); test in `test_regni.py`. Frontend
+non toccato: le schermate dei regni sono il passo 2.
+
+Che cosa cambia al tavolo (dalle rotte):
+
+- **Due culti alla pari** (D319): nessun maggioritario, come già era; il test lo nomina.
+- **Ciò che concede la missione di un regno** (D320) va a chi la sta facendo: chi ne ha una partecipazione sua (un PG,
+  un gruppo), anche straniero. I cittadini la conoscono e basta. Vale anche per ciò che il Master concede alla sola
+  partecipazione del regno.
+- **La chiude chiunque** (D321): anche un PG straniero, che incassa tutto; come già era.
+- **La facoltà del seggio** (D322): estendere una missione al regno (offrirla al regno, e decidere le offerte al
+  regno) vuole un seggio con la facoltà `estende_missioni`, un dato del seggio che il Master scrive con il seggio.
+  Tutti i seggi del mondo di partenza la hanno; un seggio nuovo (un ciambellano, un funzionario) no, finché non
+  gliela dai.
+- **La moneta di conto** (D323): una scelta della campagna (`GET|PUT /api/catalogo/moneta-di-conto`), oggi la
+  Corona; anche la categoria delle monete («Monete») è una scelta per id. Cambiarla riscala valori degli oggetti e
+  cambi dei regni (l'aurum moneta di base: la corona vale 1/1,1 aurum, il solare anche). Una moneta non definita vale
+  la moneta di conto: la ricerca della «Corona» per nome non c'è più.
+
+Verifica: serie normale 1500 (1494 + 6 nuovi in `test_regni.py`), storiche 137; una copia dei dati veri (alla 0064) migrata alla 0069 con
+«Tutto a posto»: la campagna con la Corona come moneta di conto e la categoria «Monete», i 30 seggi del seme con la
+facoltà, i cambi di Qadesh e Valheim in corone come prima.
+
+Test riscritti, e perché:
+
+- `test_regni.py::test_d297_sedere_in_un_seggio_e_possedere_il_suo_titolo`: `regni.autorita` dà anche le facoltà di
+  ogni seggio (D322).
+
+Domande nuove (con l'ipotesi adottata):
+
+1. **I consigli** (D322, scelta 4097). Ipotesi: anche ogni membro di un consiglio che governa da solo (una casata di
+   Mysteria, un arcialchimista di Valheim, un arcimago di Traysimos) ha da solo la facoltà di estendere una missione
+   al regno, come un re. Domanda: va bene, o in un consiglio la facoltà è solo dei Tre Supremi (Mysteria), o di
+   nessuno da solo (servirebbe una decisione del consiglio, oggi un contratto)?
+2. **La moneta di un regno** (D323). Ipotesi: la moneta di un regno (`PATCH /api/regni/{id}` `moneta_id`) resta un
+   oggetto qualunque, come prima; solo la moneta di conto deve stare nella categoria delle monete. Domanda: anche la
+   moneta di un regno e quelle dei cambi devono essere monete della categoria?
+3. **Il valore della moneta di conto** (D323, scelta 4098). Ipotesi: il Master può ancora scrivere a mano il valore
+   della moneta di conto (che dovrebbe valere 1); il riscalamento usa il valore della nuova moneta nella vecchia, e la
+   nuova vale 1. Domanda: il valore della moneta di conto va bloccato a 1?
 
 ## Percezione dell'avversario (da progettare, D243)
 

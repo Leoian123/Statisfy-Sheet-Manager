@@ -3,7 +3,7 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
 
 - **Il regno** (D289) è una voce del catalogo composta di pezzi per id: forma di governo, culti (dei con la loro
   quota: il maggioritario emerge dalla quota più alta, D314), moneta (un oggetto) o baratto (una scelta, D311; né
-  l'una né l'altro = non definita, cioè la corona di Valeria), popoli (razza e quota), mercato (oggetti o categorie che
+  l'una né l'altro = non definita, cioè la moneta di conto della campagna, D323), popoli (razza e quota), mercato (oggetti o categorie che
   produce e cerca) e cambi fra monete (D299), relazioni con gli altri regni (D296), seggi (D297). Non si cancella: si
   archivia (D304).
 - **I pezzi** sono voci del catalogo (`PEZZI`): forme di governo (con i modificatori che fanno a un dominio, D290),
@@ -18,7 +18,9 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
   province emerse. La stessa per un barone e per un impero.
 - **I seggi** (D297, D300, D301): sedere è possedere il titolo del seggio (`titoli.dai`); il mandato è un'ora
   sull'orologio; alla scadenza, alla morte di chi siede o al seggio rimasto vuoto c'è un avviso con la proposta di
-  successione (elettori e candidati secondo la legge); il Master decide chi siede (`insedia`), anche usurpando.
+  successione (elettori e candidati secondo la legge); il Master decide chi siede (`insedia`), anche usurpando. Le
+  **facoltà** sono un dato del seggio (D322, `FACOLTA`): estendere una missione al regno la ha solo chi siede in un
+  seggio che la ha (`con_facolta`).
 - **Gli inneschi** (D302, D306): ricorrenze di un regno e contratti di vassallaggio; scattati sono avvisi che il
   Master registra. Il nucleo comune con le missioni è app/inneschi.py; flussi e rotte restano separati.
 - **La cittadinanza** (D298) e il regno di partenza (D291) di un PG sono regni per id (`characters`).
@@ -60,6 +62,10 @@ TITOLARI = {"pg": Character, "npc": Npc, "regno": Regno}  # chi tiene un possedi
 AMMINISTRATORI = {"pg": Character, "npc": Npc, "seggio": Seggio}  # D307
 OCCUPANTI = {"pg": Character, "npc": Npc}  # chi siede in un seggio (D297)
 NOME_MAX, TESTO_MAX, NOTA_MAX = 120, 4000, 500
+# D322: le facoltà di un seggio (codice → che cosa permette a chi vi siede). Un elenco chiuso perché a ogni codice
+# corrisponde un comportamento del programma (scelta 10); quali seggi le hanno è un dato del seggio, che sceglie il Master
+ESTENDE_MISSIONI = "estende_missioni"
+FACOLTA = {ESTENDE_MISSIONI: "Estende una missione al regno (D274): la offre al regno e decide le offerte al regno."}
 
 
 def _ora() -> str:
@@ -360,7 +366,7 @@ def _chiave(db: Session, chiave, r: Regno | None) -> str | None:
 def modifica(db: Session, rid, **campi) -> Regno:
     """Cambia un regno: identità (`nome`, `descrizione`, `opportunita`, `chiave`, `archiviato`, D304) e pezzi
     (`forma_governo_id`, `moneta_id`: vuoti = nessuno; `baratto`, D311: una moneta e il baratto si escludono, e
-    scegliere l'uno toglie l'altro; né l'una né l'altro = non definita, la corona di Valeria). I culti hanno la loro
+    scegliere l'uno toglie l'altro; né l'una né l'altro = non definita, la moneta di conto, D323). I culti hanno la loro
     rotta (`imposta_culti`, D314)."""
     r = regno(db, rid)
     if "nome" in campi:
@@ -482,6 +488,31 @@ def imposta_mercato(db: Session, rid, voci: list[dict] | None = None, cambi: lis
     return r
 
 
+def riscala_cambi(db: Session, vecchia: int, nuova: int, fattore: float) -> list[str]:
+    """D323: la moneta di conto passa da `vecchia` a `nuova`, che valeva `fattore` della vecchia. I cambi espressi
+    nella vecchia (`in_moneta_id`) si esprimono nella nuova, con lo stesso valore relativo: «X vale t vecchie» diventa
+    «X vale t/fattore nuove», e «la nuova vale t vecchie» diventa «la vecchia vale 1/t nuove». Gli altri cambi sono un
+    rapporto fra due monete che non dipende dalla moneta di conto: restano. Se il regno ha già il cambio nella nuova,
+    resta quello (il riscalato si toglie, con una nota). Lo chiama solo `oggetti.imposta_moneta_di_conto`."""
+    note: list[str] = []
+    righe = list(db.scalars(select(RegnoCambio).where(RegnoCambio.in_moneta_id == vecchia).order_by(RegnoCambio.id)))
+    for c in righe:
+        if c.moneta_id == nuova:
+            da, tasso = vecchia, 1 / c.tasso
+        else:
+            da, tasso = c.moneta_id, c.tasso / fattore
+        gia = db.scalar(select(RegnoCambio).where(RegnoCambio.regno_id == c.regno_id, RegnoCambio.moneta_id == da,
+                                                  RegnoCambio.in_moneta_id == nuova, RegnoCambio.id != c.id))
+        if gia is not None:
+            note.append(f"{nome_regno(db, c.regno_id)}: il cambio di «{nome_regno(db, da)}» nella moneta di conto "
+                        "c'era già e resta quello.")
+            db.delete(c)
+            continue
+        c.moneta_id, c.in_moneta_id, c.tasso = da, nuova, tasso
+    db.flush()
+    return note
+
+
 def _capitale(db: Session, rid: int) -> Possedimento | None:
     return db.scalar(select(Possedimento).where(Possedimento.regno_id == rid, Possedimento.capitale.is_(True))
                      .order_by(Possedimento.id))
@@ -507,22 +538,16 @@ def culto_maggioritario(culti: list[dict]) -> dict | None:
     return {"id": culti[0]["dio_id"], "nome": culti[0]["nome"]}
 
 
-def corona(db: Session) -> int | None:
-    """**La corona di Valeria** (D311): la moneta di chi non ne ha definita una. È l'unità di conto del catalogo, la
-    prima moneta che semina app/oggetti.py (`MONETE`, D161); si trova per quel nome fra gli oggetti."""
-    from .oggetti import MONETE  # import locale: gli oggetti non servono al resto dei regni
-    return db.scalar(select(Voce.id).join(Oggetto, Oggetto.voce_id == Voce.id)
-                     .where(Voce.tipo == "oggetto", Voce.nome_norm == catalogo.norm(MONETE[0][0])))
-
-
 def moneta_api(db: Session, r: Regno) -> dict:
-    """D311: la moneta del regno, il baratto (una scelta) o, se nessuna delle due è definita, la corona di Valeria.
-    {moneta: {id, nome} o None (baratto), baratto, moneta_definita}."""
+    """D311, D323: la moneta del regno, il baratto (una scelta) o, se nessuna delle due è definita, la moneta di conto
+    della campagna (oggi la corona di Valeria; `oggetti.moneta_di_conto`, per id). {moneta: {id, nome} o None
+    (baratto, o nessuna moneta di conto), baratto, moneta_definita}."""
+    from .oggetti import moneta_di_conto  # import locale: gli oggetti non servono al resto dei regni
     if r.baratto:
         return {"moneta": None, "baratto": True, "moneta_definita": True}
     if r.moneta_id is not None:
         return {"moneta": _voce_breve(db, r.moneta_id), "baratto": False, "moneta_definita": True}
-    return {"moneta": _voce_breve(db, corona(db)), "baratto": False, "moneta_definita": False}
+    return {"moneta": _voce_breve(db, moneta_di_conto(db)), "baratto": False, "moneta_definita": False}
 
 
 def _relazioni(db: Session, rid: int, *, solo_pubbliche: bool = False, storia: bool = True) -> list[dict]:
@@ -1144,7 +1169,7 @@ def seggio_api(db: Session, s: Seggio) -> dict:
             "mandato_s": s.mandato_s, "occupante": entita_api(db, *occupante_di(db, s)),
             "insediato_ora": s.insediato_ora, "scade_ora": fine, "secondi_rimasti": inneschi.rimasti(fine, adesso),
             "calendario": tempo.calendario(fine) if fine is not None else None,
-            "elettori": [_elettore_api(db, e) for e in _elettori_righe(db, s)]}
+            "elettori": [_elettore_api(db, e) for e in _elettori_righe(db, s)], "facolta": list(s.facolta or [])}
 
 
 def _elettore_api(db: Session, e: SeggioElettore) -> dict:
@@ -1156,11 +1181,11 @@ def _elettore_api(db: Session, e: SeggioElettore) -> dict:
 
 
 def crea_seggio(db: Session, rid, nome: str, *, descrizione: str = "", titolo_id=None, legge_id=None,
-                mandato_s=None, ordine: int = 0) -> Seggio:
+                mandato_s=None, ordine: int = 0, facolta: list[str] | None = None) -> Seggio:
     r = regno(db, rid)
     s = Seggio(regno_id=r.voce_id, nome=_nome(nome), descrizione=_testo(descrizione, TESTO_MAX, "La descrizione"),
                titolo_id=_titolo(db, titolo_id), legge_id=_legge(db, legge_id), mandato_s=_mandato(mandato_s),
-               ordine=int(ordine or 0))
+               ordine=int(ordine or 0), facolta=_facolta(facolta))
     db.add(s)
     db.flush()
     return s
@@ -1179,6 +1204,18 @@ def _legge(db: Session, lid) -> int | None:
     return v.id if v else None
 
 
+def _facolta(f) -> list[str]:
+    """D322: le facoltà di un seggio, codici di `FACOLTA`, una volta ciascuna, nell'ordine di `FACOLTA`."""
+    if f is None:
+        return []
+    if not isinstance(f, list) or any(not isinstance(x, str) for x in f):
+        raise RegnoNonValido("Le facoltà di un seggio sono un elenco di codici.")
+    ignote = [x for x in f if x not in FACOLTA]
+    if ignote:
+        raise RegnoNonValido(f"Facoltà sconosciuta: {', '.join(ignote)} (ci sono: {', '.join(FACOLTA)}).")
+    return [x for x in FACOLTA if x in f]
+
+
 def _mandato(m) -> int | None:
     if m is None:
         return None
@@ -1188,8 +1225,9 @@ def _mandato(m) -> int | None:
 
 
 def modifica_seggio(db: Session, sid, *, applicata_da: int | None = None, **campi) -> tuple[Seggio, list[str]]:
-    """`nome`, `descrizione`, `ordine`, `legge_id`, `mandato_s` (vuoto = a vita), `titolo_id`: cambiando il titolo,
-    chi siede perde quello di prima e riceve il nuovo (sedere è possedere il titolo del seggio, D297)."""
+    """`nome`, `descrizione`, `ordine`, `legge_id`, `mandato_s` (vuoto = a vita), `facolta` (D322, l'elenco intero),
+    `titolo_id`: cambiando il titolo, chi siede perde quello di prima e riceve il nuovo (sedere è possedere il titolo
+    del seggio, D297)."""
     s = seggio(db, sid)
     note: list[str] = []
     if "nome" in campi:
@@ -1202,6 +1240,8 @@ def modifica_seggio(db: Session, sid, *, applicata_da: int | None = None, **camp
         s.legge_id = _legge(db, campi["legge_id"])
     if "mandato_s" in campi:
         s.mandato_s = _mandato(campi["mandato_s"])
+    if "facolta" in campi:
+        s.facolta = _facolta(campi["facolta"])
     if "titolo_id" in campi and campi["titolo_id"] != s.titolo_id:
         nuovo = _titolo(db, campi["titolo_id"])
         tipo, x = occupante_di(db, s)
@@ -1344,13 +1384,24 @@ def successione(db: Session, s: Seggio) -> dict:
 
 
 def autorita(db: Session, p: Any) -> list[dict]:
-    """**L'autorità di un portatore sui regni** (D297): i seggi in cui siede. È la domanda che le facoltà faranno (un
-    re che estende il mandato di una missione, D274: contratto, vedi DA_RIVEDERE)."""
+    """**L'autorità di un portatore sui regni** (D297): i seggi in cui siede, con le loro facoltà (D322)."""
     col = Seggio.pg_id if isinstance(p, Character) else Seggio.npc_id if isinstance(p, Npc) else None
     if col is None or p.id is None:
         return []
-    return [{"regno_id": s.regno_id, "regno": nome_regno(db, s.regno_id), "seggio_id": s.id, "seggio": s.nome}
+    return [{"regno_id": s.regno_id, "regno": nome_regno(db, s.regno_id), "seggio_id": s.id, "seggio": s.nome,
+             "facolta": list(s.facolta or [])}
             for s in db.scalars(select(Seggio).where(col == p.id).order_by(Seggio.id))]
+
+
+def con_facolta(db: Session, facolta: str, *, regno_id: int | None = None, pg_ids=None) -> list[tuple[int, int]]:
+    """D322: (regno, PG) per ogni PG che siede in un seggio con quella facoltà; solo del regno `regno_id` e dei PG
+    `pg_ids`, se indicati. La facoltà è un dato del seggio: sedere non basta."""
+    q = select(Seggio.regno_id, Seggio.pg_id, Seggio.facolta).where(Seggio.pg_id.is_not(None))
+    if regno_id is not None:
+        q = q.where(Seggio.regno_id == regno_id)
+    if pg_ids is not None:
+        q = q.where(Seggio.pg_id.in_(list(pg_ids)))
+    return sorted({(rid, pid) for rid, pid, f in db.execute(q) if facolta in (f or [])})
 
 
 # ---------------------------------------------------------------- inneschi (D302, D306)
@@ -1635,10 +1686,22 @@ def _revisione_0067():
     return modulo
 
 
+def _revisione_0069():
+    """La revisione 0069, che dà le facoltà ai seggi del seme (D322): lo stesso caricatore per il DB nuovo."""
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0069_facolta_e_moneta_di_conto.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0069", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def assicura_seed(db: Session) -> dict:
     """Il mondo di partenza (D289) su un DB che non ha ancora un regno: lo stesso della revisione 0067
-    (`semina_mondo`), sulla connessione della sessione. Dopo le razze, gli dei e le monete."""
+    (`semina_mondo`), sulla connessione della sessione, con le facoltà dei seggi della 0069 (D322). Dopo le razze, gli
+    dei e le monete."""
     if db.scalar(select(func.count()).select_from(Regno)):
         return {}
     db.flush()
-    return _revisione_0067().semina_mondo(db.connection())
+    fatte = _revisione_0067().semina_mondo(db.connection())
+    _revisione_0069().semina_facolta(db.connection())
+    return fatte

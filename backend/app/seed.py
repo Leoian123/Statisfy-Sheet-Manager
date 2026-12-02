@@ -273,6 +273,7 @@ def seed(db: Session) -> None:
     # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100
     db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name,
                     ora_gioco=tempo.ORA_DI_PARTENZA))
+    oggetti.assicura_moneta_di_conto(db)  # D323: la Corona e la categoria «Monete», come la revisione 0069
     png = [_png_di_esempio(db, n) for n in NPCS]
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)

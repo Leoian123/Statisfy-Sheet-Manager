@@ -1872,7 +1872,16 @@ giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; n
   non definito. `slot` = le alternative, ciascuna l'insieme di slot occupati insieme: `[["anello1"], ["anello2"]]` per un
   anello, `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani; slot sconosciuto, alternativa vuota o con uno
   slot ripetuto → 422 (due alternative uguali sono una). Cambiando gli slot, una copia indossata in un'alternativa che
-  cambia torna nella borsa. `valore` in corone: si scrive, il programma non lo legge (D161).
+  cambia torna nella borsa. `valore` nella moneta di conto (oggi la corona): si scrive, il programma lo legge solo per
+  riscalare quando la moneta di conto cambia (D161, D323).
+- `GET /api/catalogo/moneta-di-conto` → `{moneta: {id, nome, valore}|null, categoria: {id, nome}|null}` (D323): la
+  moneta in cui sono espressi i valori degli oggetti e i cambi dei regni, e la categoria delle monete (Valori →
+  Monete), scelte della campagna per id. `PUT /api/catalogo/moneta-di-conto` `{moneta_id, categoria_id?}` → la
+  stessa forma più `note`: 404 se l'oggetto o la categoria non c'è; 422 se l'oggetto non sta nella categoria delle
+  monete (o in una sua sotto categoria) o non ha un valore > 0. Cambiarla **riscala**: ogni valore si divide per il
+  valore della nuova (che diventa 1), e i cambi dei regni espressi nella vecchia si esprimono nella nuova
+  («X vale t vecchie» → «X vale t/f nuove»; «la nuova vale t vecchie» → «la vecchia vale 1/t nuove»; se il regno
+  ha già quel cambio nella nuova resta il suo, con una nota).
 - `GET /api/oggetti/{tipo}/{id}` (`tipo` = `pg`, `npc`, `creatura`) → `{tipo, id, istanze: IstanzaOggetto[]}`.
 - `POST /api/oggetti/dai` `{oggetto_id, portatore: {tipo, id}, quantita ≥ 1 = 1}` → `{ids: int[], a: {tipo, id, istanze}}`.
   Un oggetto impilabile si unisce alla pila che il portatore ha nella borsa (stessa durabilità); uno che non si impila
@@ -2008,7 +2017,8 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   `avvisi`, `resoconto`, `conoscenza`, `concessioni`).
 - `GET /api/missioni/destinatari` (ogni utente) → `{pg: [{id, nome, giocatore}], gruppi: [{id, nome}], regni: [{id,
   nome}]}` (scelta 3929): a chi si può offrire una missione: i PG degli altri giocatori (il Master: tutti), i gruppi e
-  i regni in un cui seggio siede un PG del giocatore (D274; il Master: tutti i regni non archiviati). Solo i nomi.
+  i regni in un cui seggio con la facoltà `estende_missioni` siede un PG del giocatore (D274, D322; il Master: tutti
+  i regni non archiviati). Solo i nomi.
 - `GET /api/missioni/{id}` → `Missione` (stesse regole; 404 se il giocatore non la conosce).
 - `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata, durata_necessaria}], concedibili}`
   (scelta 3910): le voci del catalogo non archiviate, per gli allegati e le ricompense dell'editor, con ciò che il loro
@@ -2079,7 +2089,8 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - `POST /api/missioni/partecipazioni/{pid}/condividi` (il giocatore di un PG che ha accesso: titolare, membro del
   gruppo titolare o committente di un finale della partecipazione; anche il Master) `{da_pg_id, a_pg_id | a_gruppo_id
   | a_regno_id, con_progresso? (falso)}` → 201 `Offerta` (D267, D274; a un regno solo se `da_pg_id` siede in un suo
-  seggio, altrimenti 409, e l'offerta la decidono i giocatori dei PG che vi siedono). 404 se `da_pg_id` non è suo o non ha accesso; 422 se non c'è
+  seggio con la facoltà `estende_missioni`, altrimenti 409, e l'offerta la decidono i giocatori dei PG che siedono
+  nei seggi con la facoltà, D322). 404 se `da_pg_id` non è suo o non ha accesso; 422 se non c'è
   esattamente un destinatario, se `a_pg_id` è dello stesso giocatore o il destinatario non esiste; 409 se la
   partecipazione è chiusa, se c'è già un'offerta aperta per quel destinatario, se quel PG la tiene già o se il gruppo
   ne è già il titolare.
@@ -2119,7 +2130,7 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.
 
-## Regni (`/api/regni`, D289–D318, revisioni 0067 e 0068)
+## Regni (`/api/regni`, D289–D323, revisioni 0067, 0068 e 0069)
 
 Tutto passa da `app/regni.py`. Scrive solo il Master (403 al giocatore); il giocatore legge `partenza` e `pubblici`
 (D291, D308). Errori: 404 se l'elemento non c'è, 409 per un conflitto (un vassallo che ha già un signore, una
@@ -2134,11 +2145,12 @@ Relazione = {id; regno: RegnoBreve; altro: RegnoBreve; tipo: Breve; dall_ora; al
              pubblica?; vista?; nota?}           // pubblica, vista, nota: solo Master
 Seggio = {id; regno_id; nome; descrizione; ordine; titolo: Breve|null; legge: {id, nome, descrizione, flag}|null;
           mandato_s|null /* null = a vita */; occupante: Entita|null; insediato_ora|null; scade_ora|null;
-          secondi_rimasti|null; calendario|null; elettori: {tipo: "seggio"|"gruppo", id, nome}[]}
+          secondi_rimasti|null; calendario|null; elettori: {tipo: "seggio"|"gruppo", id, nome}[];
+          facolta: string[] /* D322: codici, oggi "estende_missioni" */}
 Regno = {id; nome; descrizione; opportunita; chiave|null; archiviato; alias: string[]; forma_governo: Breve|null;
          culto: Breve|null /* D314: il maggioritario (quota più alta; null se nessuno o alla pari) */;
-         culti: {dio_id, nome, quota}[]; moneta: Breve|null /* D311: la sua, la corona se non definita, null se
-         baratto */; baratto: bool; moneta_definita: bool; capitale: Breve|null;
+         culti: {dio_id, nome, quota}[]; moneta: Breve|null /* D311, D323: la sua, la moneta di conto se non
+         definita, null se baratto */; baratto: bool; moneta_definita: bool; capitale: Breve|null;
          popoli: {razza_id, nome, quota}[]; mercato: {id, verso: "produce"|"cerca", oggetto_id|null, categoria_id|null,
          nome, nota}[]; cambi: {id, moneta_id, moneta, in_moneta_id, in_moneta, tasso}[]; relazioni: Relazione[];
          seggi: Seggio[]}
@@ -2176,14 +2188,16 @@ Solo il Master:
 - `GET /api/regni` → `Regno[]`; `POST /api/regni` `{nome, descrizione?, opportunita?, chiave?}` → `RegnoDettaglio` (201);
   `GET /api/regni/{id}` → `RegnoDettaglio`; `PATCH /api/regni/{id}` `{nome?, descrizione?, opportunita?, chiave?,
   forma_governo_id?, moneta_id?, baratto?, archiviato?}` → `RegnoDettaglio` (D311: una moneta toglie il baratto,
-  il baratto toglie la moneta, tutte e due insieme sono un 422; né l'una né l'altro = non definita, la corona;
+  il baratto toglie la moneta, tutte e due insieme sono un 422; né l'una né l'altro = non definita, la moneta di
+  conto, D323;
   `culto_id` non c'è più: 422).
 - `PUT /api/regni/{id}/popoli` `[{razza_id, quota: 1-100}]` (somma ≤ 100); `PUT /api/regni/{id}/culti`
   `[{dio_id, quota: 1-100}]` (D314, somma ≤ 100, l'elenco intero); `PUT /api/regni/{id}/mercato`
   `{voci?: [{verso, oggetto_id | categoria_id, nota?}], cambi?: [{moneta_id, in_moneta_id, tasso > 0}]}` (ognuno
   l'elenco intero) → `RegnoDettaglio`.
 - `GET /api/regni/pezzi` → `{forma_governo, tipo_possedimento, tipo_relazione, legge_successione, misura, piano: {id,
-  nome, descrizione, archiviato, modificatori, emerge_da_id?, emerge_soglia?, portata?, flag?}[]}`;
+  nome, descrizione, archiviato, modificatori, emerge_da_id?, emerge_soglia?, portata?, flag?}[], facolta: {codice,
+  descrizione}[] /* D322: il vocabolario delle facoltà di un seggio */}`;
   `POST /api/regni/pezzi` `{tipo, nome, descrizione?}` (201); `PATCH /api/regni/pezzi/{id}` `{nome?, descrizione?,
   archiviato?, emerge_da_id?, emerge_soglia? /* insieme */, portata?, flag? /* legge: rieleggibile,
   candidati_elettori */, modificatori?: [{misura_id, tipo: "somma"|"aumenta", valore}]}`.
@@ -2199,8 +2213,10 @@ Solo il Master:
 - `GET /api/regni/dominio?tipo=pg|npc|regno&id=` → `Dominio` (D292).
 - `GET /api/regni/vassallaggi` → `Vassallaggio[]`; `POST /api/regni/vassallaggi` `{vassallo: Chi, signore: Chi, nota?}`
   (201; 409 se il vassallo ha già un signore, 422 se la catena torna su se stessa); `POST …/{vid}/rompi`; `DELETE …/{vid}`.
-- `POST /api/regni/{id}/seggi` `{nome, descrizione?, titolo_id?, legge_id?, mandato_s?, ordine?}` → `Seggio` (201);
-  `PATCH /api/regni/seggi/{sid}` → `{seggio, note}` (cambiando il titolo, chi siede perde il vecchio e riceve il nuovo);
+- `POST /api/regni/{id}/seggi` `{nome, descrizione?, titolo_id?, legge_id?, mandato_s?, ordine?, facolta?}` →
+  `Seggio` (201; `facolta`: codici del vocabolario, D322, una facoltà sconosciuta è un 422; vuoto = nessuna);
+  `PATCH /api/regni/seggi/{sid}` (anche `facolta`, l'elenco intero) → `{seggio, note}` (cambiando il titolo, chi
+  siede perde il vecchio e riceve il nuovo);
   `DELETE` → `{note}`; `PUT …/elettori` `[{tipo: "seggio"|"gruppo", id}]` → `Seggio`; `GET …/successione` →
   `Successione`; `POST …/insedia` `{occupante: Chi (pg, npc) | null, motivo?}` → `{seggio, note}` (D301: il titolo passa,
   il mandato riparte, la storia registra).

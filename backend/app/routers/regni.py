@@ -17,7 +17,7 @@ Del Master (scrive solo lui):
 - `GET|POST /api/regni/vassallaggi`, `POST /api/regni/vassallaggi/{vid}/rompi`, `DELETE …` (D293, D306);
 - `GET /api/regni/dominio?tipo=&id=`: il dominio di un titolare (D292);
 - `POST /api/regni/{id}/seggi`, `PATCH|DELETE /api/regni/seggi/{sid}`, `PUT …/elettori`, `GET …/successione`,
-  `POST …/insedia` (D297, D300, D301);
+  `POST …/insedia` (D297, D300, D301); le facoltà del seggio (`facolta`, D322) si scrivono con il seggio;
 - `POST /api/regni/inneschi`, `PATCH|DELETE /api/regni/inneschi/{iid}`, `POST …/registra` (D302, D306);
 - `GET /api/regni/avvisi`, `GET /api/regni/storia`.
 """
@@ -97,7 +97,8 @@ def storia(regno_id: int | None = None, possedimento_id: int | None = None, segg
 
 @router.get("/pezzi")
 def pezzi(db: Session = Depends(get_db)):
-    return RG.pezzi(db)
+    """I pezzi del catalogo, più il vocabolario delle facoltà di un seggio (D322): [{codice, descrizione}]."""
+    return {**RG.pezzi(db), "facolta": [{"codice": k, "descrizione": v} for k, v in RG.FACOLTA.items()]}
 
 
 class PezzoIn(BaseModel):
@@ -378,6 +379,7 @@ class SeggioIn(BaseModel):
     legge_id: int | None = None
     mandato_s: int | None = None
     ordine: int = 0
+    facolta: list[str] | None = Field(None, max_length=20)  # D322: codici di regni.FACOLTA
 
 
 class SeggioModifica(BaseModel):
@@ -388,6 +390,7 @@ class SeggioModifica(BaseModel):
     legge_id: int | None = None
     mandato_s: int | None = None
     ordine: int | None = None
+    facolta: list[str] | None = Field(None, max_length=20)  # D322: l'elenco intero
 
 
 class ElettoreIn(BaseModel):
@@ -549,7 +552,7 @@ def inizia_relazione(rid: int, data: RelazioneIn, db: Session = Depends(get_db))
 @router.post("/{rid}/seggi", status_code=201)
 def crea_seggio(rid: int, data: SeggioIn, db: Session = Depends(get_db)):
     s = _fai(RG.crea_seggio, db, rid, data.nome, descrizione=data.descrizione, titolo_id=data.titolo_id,
-             legge_id=data.legge_id, mandato_s=data.mandato_s, ordine=data.ordine)
+             legge_id=data.legge_id, mandato_s=data.mandato_s, ordine=data.ordine, facolta=data.facolta)
     db.commit()
     return RG.seggio_api(db, s)
 

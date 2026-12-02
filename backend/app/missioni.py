@@ -35,10 +35,12 @@ gruppo. Al giocatore arriva solo ciò che i suoi PG conoscono: il resto non si m
 party di un gruppo è cambiato, alla chiusura il Master sceglie se incassano i membri all'apertura o quelli alla
 chiusura (`incassano`). Ogni ricompensa è «per ciascuno» o «una sola» (al capogruppo del gruppo, app/gruppi.py).
 
-**La missione di un regno (D310).** I membri di un regno titolare sono i PG suoi cittadini (D298): la conoscono e
-ricevono ciò che concede finché è aperta. Incassa chi la chiude: alla chiusura il Master indica il PG
-(`chiude_pg_id`), che riceve ogni ricompensa, «per ciascuno» e «una sola». Chi siede in un seggio del regno estende
-il mandato di una missione al regno (D274): la offre al regno, e l'offerta la decide chi vi siede.
+**La missione di un regno (D310, D320–D322).** I membri di un regno titolare sono i PG suoi cittadini (D298): la
+conoscono. Ciò che concede non va a loro ma a chi la sta facendo (D320): chi ne tiene una partecipazione sua (un PG,
+un gruppo). La può chiudere chiunque, anche un PG straniero (D321): alla chiusura il Master indica il PG
+(`chiude_pg_id`), che riceve ogni ricompensa, «per ciascuno» e «una sola». Chi siede in un seggio del regno che ne ha
+la facoltà (D322, un dato del seggio) estende il mandato di una missione al regno (D274): la offre al regno, e
+l'offerta la decide chi vi siede.
 
 **Ricompense (D252, D262).** Le probabili sono un indizio (rarità, un testo, una voce del catalogo facoltativa). Alla
 chiusura il Master sceglie quelle vere, e **quelle con una voce del catalogo arrivano davvero**: a ciascuno di chi
@@ -50,7 +52,8 @@ incassa, che cosa è stato consegnato.
 **Concessioni temporanee (D253, D264).** Una missione è una fonte di concessioni **fuori dal catalogo**
 (`concessione.missione_id`, app/concessioni.py): le sue passive e i suoi status valgono per chi detiene una sua
 partecipazione aperta (i membri del titolare, `titolari_aperti`), finché resta aperta (D124: «finché l'origine lo
-mantiene»). Si aprono e si chiudono con la partecipazione (`_riallinea`).
+mantiene»). Si aprono e si chiudono con la partecipazione (`_riallinea`). Un regno titolare non detiene (D320): ciò
+che concede la sua partecipazione va a chi fa la stessa missione con una partecipazione sua.
 
 **La storia (D263).** Eliminati la missione, il PG o il gruppo, le partecipazioni chiuse restano con i nomi di
 allora; le aperte se ne vanno con loro (`titolare_eliminato`, `elimina`).
@@ -94,11 +97,12 @@ from sqlalchemy.orm import Session
 
 from . import concessioni as CN
 from . import accesso, decisioni, gruppi, inneschi, rules
+from . import regni as RG
 from . import status_istanze as SI
 from .png import archivio
 from .models import (Character, CreaturaIstanza, Gruppo, Missione, MissioneAllegato,
                      MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
-                     MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Regno, Seggio,
+                     MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Regno,
                      Ticket, User, Voce)
 
 TITOLO_MAX = 120
@@ -494,10 +498,11 @@ def _nome_titolare(t) -> str:
 
 def titolari_aperti(db: Session, m: Missione) -> list:
     """Chi detiene la missione adesso (D253): i membri dei titolari delle sue partecipazioni aperte, una volta sola.
-    È ciò che la missione dice alle concessioni come fonte (`_detentori`)."""
+    È ciò che la missione dice alle concessioni come fonte (`_detentori`). **Chi la sta facendo** (D320): un regno
+    titolare non detiene, e i suoi cittadini nemmeno; la detiene chi ne tiene una partecipazione sua (PG o gruppo)."""
     out, visti = [], set()
     for p in partecipazioni(db, m):
-        if p.stato != APERTA:
+        if p.stato != APERTA or p.regno_id is not None:
             continue
         for x in membri_del_titolare(db, p):
             k = (type(x), x.id)
@@ -1094,9 +1099,26 @@ def _pieno(o: MissioneObiettivo) -> bool:
 
 
 def _ha_concessioni(db: Session, mid: int | None, pid: int | None = None) -> bool:
-    """La missione, o la partecipazione (D273), concede qualcosa?"""
-    return (mid is not None and mid in CN.esterne_che_concedono(db, TIPO_FONTE)) or (
-        pid is not None and pid in CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE))
+    """La missione, o la partecipazione (D273), concede qualcosa? Anche: una partecipazione aperta di un regno della
+    stessa missione concede qualcosa (D320: va a chi la sta facendo, quindi cambia con le loro partecipazioni)."""
+    if (mid is not None and mid in CN.esterne_che_concedono(db, TIPO_FONTE)) or (
+            pid is not None and pid in CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)):
+        return True
+    del_regno = CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)
+    return mid is not None and bool(del_regno) and db.scalar(
+        select(MissionePartecipazione.id).where(MissionePartecipazione.missione_id == mid,
+                                                MissionePartecipazione.regno_id.is_not(None),
+                                                MissionePartecipazione.stato == APERTA,
+                                                MissionePartecipazione.id.in_(del_regno)).limit(1)) is not None
+
+
+def _chi_riallineare(db: Session, p: MissionePartecipazione) -> list:
+    """Chi detiene ciò che la partecipazione concede, adesso: i membri del titolare; per un regno chi sta facendo la
+    stessa missione (D320), perché i cittadini non ricevono nulla."""
+    if p.regno_id is None:
+        return membri_del_titolare(db, p)
+    m = db.get(Missione, p.missione_id) if p.missione_id is not None else None
+    return titolari_aperti(db, m) if m is not None else []
 
 
 def _riallinea(db: Session, chi: list, mid: int | None, pid: int | None = None, *, concedeva: bool = False) -> None:
@@ -1198,7 +1220,7 @@ def modifica_partecipazione(db: Session, p: MissionePartecipazione, incassano: s
 def annulla(db: Session, p: MissionePartecipazione) -> None:
     """Il Master toglie una partecipazione aperta per errore, con i suoi obiettivi e finali; ciò che la missione
     concedeva ai membri smette di valere (D253)."""
-    chi, mid = membri_del_titolare(db, p), p.missione_id
+    chi, mid = _chi_riallineare(db, p), p.missione_id
     concedeva = _ha_concessioni(db, mid, p.id)  # D273: le sue concessioni se ne vanno con lei
     db.delete(p)
     db.flush()
@@ -1347,6 +1369,8 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
         raise MissioneInConflitto("Una ricompensa «una sola» va al capogruppo (D251, D262): il gruppo non ne ha uno "
                                   "che sia un PG. Sceglilo prima di chiudere, o dalla «per ciascuno».")
     chi = _fotografa(db, p, "chiusura")
+    if p.regno_id is not None:  # D320: ciò che concede la partecipazione del regno è di chi fa la missione
+        chi = _chi_riallineare(db, p)
     incassano = [gruppi.chiave_api(chiude)] if chiude is not None else apertura if p.incassano == "apertura" else adesso
     _salva_ricompense(db, dati.ricompense, partecipazione_id=p.id)
     ora = _ora()
@@ -1803,7 +1827,7 @@ def _fonte(db: Session, m: Missione) -> CN.FonteEsterna:
 def _detenute(db: Session, p) -> list[dict]:
     """Le missioni che il portatore detiene adesso come fonti di concessioni (D253): quelle con una partecipazione
     aperta di cui è titolare (il PG) o di cui il suo gruppo è titolare, e che concedono qualcosa. Solo un immortale
-    (D271): un PNG del gruppo no."""
+    (D271): un PNG del gruppo no. La cittadinanza non conta (D320): la missione di un regno la detiene chi la fa."""
     if not isinstance(p, (Character, Npc)) or p.id is None or not immortale(p):
         return []
     che_concedono = CN.esterne_che_concedono(db, TIPO_FONTE)
@@ -1813,8 +1837,6 @@ def _detenute(db: Session, p) -> list[dict]:
     chi = [MissionePartecipazione.gruppo_id == g.id] if g is not None else []
     if isinstance(p, Character):
         chi.append(MissionePartecipazione.pg_id == p.id)
-        if p.cittadinanza_id is not None:  # D310: il cittadino detiene la missione del suo regno
-            chi.append(MissionePartecipazione.regno_id == p.cittadinanza_id)
     if not chi:
         return []
     righe = db.execute(
@@ -1844,7 +1866,8 @@ CN.registra_fonte(TIPO_FONTE, _detenute, _detentori, colonna="missione_id", nome
 
 def _detenute_partecipazioni(db: Session, p) -> list[dict]:
     """Le partecipazioni aperte che il portatore detiene adesso come fonti di concessioni (D273): quelle di cui è
-    titolare (il PG) o di cui il suo gruppo è titolare, e che concedono qualcosa. Solo un immortale (D271)."""
+    titolare (il PG) o di cui il suo gruppo è titolare, e che concedono qualcosa. Solo un immortale (D271). Quella di
+    un regno la detiene chi fa la stessa missione con una partecipazione aperta sua (D320), non il cittadino."""
     if not isinstance(p, (Character, Npc)) or p.id is None or not immortale(p):
         return []
     che_concedono = CN.esterne_che_concedono(db, TIPO_FONTE_PARTECIPAZIONE)
@@ -1854,8 +1877,8 @@ def _detenute_partecipazioni(db: Session, p) -> list[dict]:
     chi = [MissionePartecipazione.pg_id == p.id]
     if g is not None:
         chi.append(MissionePartecipazione.gruppo_id == g.id)
-    if isinstance(p, Character) and p.cittadinanza_id is not None:  # D310
-        chi.append(MissionePartecipazione.regno_id == p.cittadinanza_id)
+    fa = select(MissionePartecipazione.missione_id).where(MissionePartecipazione.stato == APERTA, or_(*chi))
+    chi.append(MissionePartecipazione.regno_id.is_not(None) & MissionePartecipazione.missione_id.in_(fa))  # D320
     righe = db.scalars(select(MissionePartecipazione).where(
         MissionePartecipazione.stato == APERTA, or_(*chi), MissionePartecipazione.id.in_(che_concedono))
         .order_by(MissionePartecipazione.id))
@@ -1865,7 +1888,7 @@ def _detenute_partecipazioni(db: Session, p) -> list[dict]:
 
 def _detentori_partecipazione(db: Session, pid: int) -> list:
     p = db.get(MissionePartecipazione, pid)
-    return [x for x in membri_del_titolare(db, p) if immortale(x)] if p is not None and p.stato == APERTA else []
+    return [x for x in _chi_riallineare(db, p) if immortale(x)] if p is not None and p.stato == APERTA else []
 
 
 def _nome_partecipazione(db: Session, pid: int) -> str:
@@ -1937,8 +1960,9 @@ def _offerta(db: Session, oid: int) -> MissioneOfferta:
 
 
 # D274: a chi si condivide, come lo dice un'offerta: {tipo: colonna}. È il punto di estensione dei destinatari. Il
-# regno (D274, D310): chi siede in un suo seggio (la facoltà: re, conte, funzionario) estende il mandato al regno, e
-# l'offerta la decide chi vi siede (`decidono_per_regno`). **Contratto** il PNG immortale (D271: quando un PNG potrà
+# regno (D274, D310, D322): chi siede in un suo seggio che ha la facoltà di estendere le missioni (un dato del seggio)
+# estende il mandato al regno, e l'offerta la decide chi vi siede (`decidono_per_regno`). **Contratto** il PNG
+# immortale (D271: quando un PNG potrà
 # essere un giocatore, una sua colonna `a_npc_id`, decisa da chi lo gioca). Ognuno con la sua colonna nel vincolo
 # `destinatario` della tabella e la sua riga qui, in `_destinatario` e in `_chi_decide`; il resto non cambia.
 DESTINATARI = {"pg": ("a_pg_id", Character), "gruppo": ("a_gruppo_id", Gruppo), "regno": ("a_regno_id", Regno)}
@@ -1955,13 +1979,20 @@ def _destinatario(db: Session, o: MissioneOfferta) -> Character | Gruppo | Regno
 
 
 def seduti(db: Session, regno_id: int) -> list[Character]:
-    """I PG che siedono in un seggio del regno (D297): hanno l'autorità di estendergli una missione (D274)."""
-    return list(db.scalars(select(Character).join(Seggio, Seggio.pg_id == Character.id)
-                           .where(Seggio.regno_id == regno_id).order_by(Character.id)))
+    """I PG che siedono in un seggio del regno con la facoltà di estendergli una missione (D274, D322: sedere non
+    basta, la facoltà è un dato del seggio)."""
+    ids = [pid for _r, pid in RG.con_facolta(db, RG.ESTENDE_MISSIONI, regno_id=regno_id)]
+    return list(db.scalars(select(Character).where(Character.id.in_(ids)).order_by(Character.id))) if ids else []
+
+
+def _regni_con_facolta(db: Session, pg_ids: list[int]) -> list[int]:
+    """D322: i regni in cui uno di questi PG siede in un seggio con la facoltà di estendere le missioni."""
+    return sorted({rid for rid, _p in RG.con_facolta(db, RG.ESTENDE_MISSIONI, pg_ids=pg_ids)})
 
 
 def decidono_per_regno(db: Session, regno_id: int) -> set[int]:
-    """D274, D310: gli utenti che decidono un'offerta a un regno: i giocatori dei PG che siedono nei suoi seggi."""
+    """D274, D310, D322: gli utenti che decidono un'offerta a un regno: i giocatori dei PG che siedono nei suoi seggi
+    con la facoltà di estendere le missioni."""
     return {pg.owner_id for pg in seduti(db, regno_id) if pg.owner_id is not None}
 
 
@@ -2002,13 +2033,13 @@ def _gruppi_dei(db: Session, pgs: list[Character]) -> list[int]:
 
 def offerte(db: Session, user: User, pgs: list[Character] | None = None) -> list[dict]:
     """Le offerte di condivisione: il Master tutte; il giocatore quelle fatte o ricevute dai suoi PG e quelle fatte
-    al gruppo di un suo PG o a un regno in un cui seggio siede un suo PG (D274). `pgs` = solo quelle di quei PG (anche
-    per il Master)."""
+    al gruppo di un suo PG o a un regno in un cui seggio con la facoltà siede un suo PG (D274, D322). `pgs` = solo
+    quelle di quei PG (anche per il Master)."""
     q = select(MissioneOfferta).order_by(MissioneOfferta.id)
     if user.role != "master" or pgs is not None:
         pgs = pg_dell_utente(db, user) if pgs is None else pgs
         ids = [pg.id for pg in pgs] or [-1]
-        regni = list(db.scalars(select(Seggio.regno_id).where(Seggio.pg_id.in_(ids))))
+        regni = _regni_con_facolta(db, ids)
         q = q.where(or_(MissioneOfferta.da_pg_id.in_(ids), MissioneOfferta.a_pg_id.in_(ids),
                         MissioneOfferta.a_gruppo_id.in_(_gruppi_dei(db, pgs) or [-1]),
                         MissioneOfferta.a_regno_id.in_(regni or [-1])))
@@ -2017,7 +2048,8 @@ def offerte(db: Session, user: User, pgs: list[Character] | None = None) -> list
 
 def destinatari(db: Session, user: User) -> dict:
     """A chi un giocatore può offrire una missione (D267, D274, passo 3): i PG degli altri giocatori, con il nome del
-    giocatore, i gruppi e i regni in un cui seggio siede un suo PG (D274: il Master, tutti); solo i nomi. Il Master:
+    giocatore, i gruppi e i regni in un cui seggio con la facoltà siede un suo PG (D274, D322: il Master, tutti); solo
+    i nomi. Il Master:
     tutti i PG. Chi accetta lo decide poi `condividi`."""
     q = select(Character).order_by(Character.name, Character.id)
     if user.role != "master":
@@ -2029,12 +2061,11 @@ def destinatari(db: Session, user: User) -> dict:
 
 
 def _regni_di(db: Session, user: User) -> list[Regno]:
-    """I regni a cui l'utente può estendere una missione (D274): quelli in un cui seggio siede un suo PG; il Master
-    tutti quelli non archiviati."""
+    """I regni a cui l'utente può estendere una missione (D274, D322): quelli in un cui seggio con la facoltà siede
+    un suo PG; il Master tutti quelli non archiviati."""
     q = select(Regno).join(Voce, Voce.id == Regno.voce_id).where(Voce.stato != "archiviata").order_by(Voce.nome_norm)
     if user.role != "master":
-        ids = [pg.id for pg in pg_dell_utente(db, user)] or [-1]
-        q = q.where(Regno.voce_id.in_(select(Seggio.regno_id).where(Seggio.pg_id.in_(ids))))
+        q = q.where(Regno.voce_id.in_(_regni_con_facolta(db, [pg.id for pg in pg_dell_utente(db, user)]) or [-1]))
     return list(db.scalars(q))
 
 
@@ -2067,7 +2098,8 @@ def condividi(db: Session, user: User, p: MissionePartecipazione, dati: Condivis
         if a is None:
             raise MissioneNonValida(f"Regno non trovato: {dati.a_regno_id}.")
         if da.id not in {pg.id for pg in seduti(db, a.voce_id)}:
-            raise MissioneInConflitto(f"Estende una missione a {a.voce.nome} solo chi siede in un suo seggio (D274).")
+            raise MissioneInConflitto(f"Estende una missione a {a.voce.nome} solo chi siede in un suo seggio che ne ha "
+                                      "la facoltà (D274, D322).")
         if p.regno_id == a.voce_id:
             raise MissioneInConflitto(f"{a.voce.nome} è già il titolare di questa partecipazione.")
         nome, col = a.voce.nome, MissioneOfferta.a_regno_id
@@ -2093,7 +2125,7 @@ def condividi(db: Session, user: User, p: MissionePartecipazione, dati: Condivis
 def _chi_decide(db: Session, o: MissioneOfferta) -> set[int]:
     """Gli utenti che accettano o rifiutano l'offerta: il giocatore del PG; per un gruppo il giocatore del
     capogruppo, e se il gruppo non ne ha uno ogni giocatore che vi ha un PG (D278, `decidono_per_gruppo`); per un
-    regno i giocatori dei PG che siedono nei suoi seggi (D274, `decidono_per_regno`)."""
+    regno i giocatori dei PG che siedono nei suoi seggi con la facoltà (D274, D322, `decidono_per_regno`)."""
     a = _destinatario(db, o)
     if isinstance(a, Character):
         return {a.owner_id}

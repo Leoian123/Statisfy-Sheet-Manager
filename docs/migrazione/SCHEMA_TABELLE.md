@@ -107,6 +107,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `session` | INTEGER | no | 1 |  |
 | `master_name` | VARCHAR(100) | no |  |  |
 | `ora_gioco` | INTEGER | no | 0 |  |
+| `moneta_conto_id` | INTEGER | sì |  | → `oggetto.voce_id` ON DELETE SET NULL |
+| `categoria_monete_id` | INTEGER | sì |  | → `categoria_oggetto.voce_id` ON DELETE SET NULL |
 
 ## `categoria_oggetto`
 
@@ -1508,6 +1510,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE SET NULL |
 | `insediato_ora` | INTEGER | sì |  |  |
 | `ordine` | INTEGER | no | 0 |  |
+| `facolta` | JSON | no | [] |  |
 
 - CHECK `ck_seggio_mandato_s`: `mandato_s IS NULL OR mandato_s > 0`
 - CHECK `ck_seggio_occupante`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) <= 1`
