@@ -2877,6 +2877,34 @@ Disegno dei regni con l'autore (02/12). I regni del mondo: Valeria (regno feudal
 - Un regno elenca cosa produce e cosa cerca (oggetti o categorie del catalogo) e i cambi fra monete (il solare 1:1 con la corona, l'aurum un po' di più, il baratto delle Frostland). **Contratto**: la simulazione del mercato e dei prezzi.
 
 ---
+## D300 — Mandato e legge di successione dei seggi
+
+Stress test dei regni (02/12), in stile Crusader Kings ma molto meno dettagliato.
+- Ogni seggio ha un **mandato** (una durata sull'orologio della campagna: 7 anni per gli arcialchimisti di Valheim; senza mandato, a vita) e una **legge di successione** (un pezzo del catalogo: chi può succedere e chi sceglie). Il calendario resta un contratto (D261).
+- Valheim: ogni torre elegge il **suo** arcialchimista, che siede nel consiglio dei 7; un arcialchimista per torre. Chi sceglie, per una legge elettiva, può essere chi fa parte di un'entità (la torre), non solo altri seggi.
+
+---
+## D301 — La successione la propone il programma, la decide il Master
+
+- Allo scadere di un mandato o alla morte di chi siede, il programma propone (avviso con candidati ed elettori secondo la legge) e il Master decide chi siede, o lascia scegliere i giocatori se un PG è fra gli elettori. L'usurpazione è sempre possibile: il Master mette chi vuole nel seggio, e la storia lo registra.
+
+---
+## D302 — Gli inneschi: un nucleo comune, flussi separati
+
+- Regni e missioni hanno i loro inneschi (a un'ora, a ricorrenza, «ogni 7 anni», a evento: un mandato che scade, una guerra che inizia), che propongono al Master una missione, una successione, un avviso. Il codice è comune (un nucleo riusato), ma i flussi e le rotte sono separati: uno tocca l'altro solo per decisione del Master.
+
+---
+## D303 — Il casato (contratto) e la mappa dei legami fra PNG
+
+- La parentela e le dinastie (le 12 famiglie dei Metadrakon) sono un'entità **casato**, rappresentata sulla mappa relazionale. **Contratto** per ora.
+- **Contratto**: i legami visibili al Master devono poter essere anche fra PNG, senza coinvolgere un PG (perché un LLM possa gestirli con rotte sue e perché il Master veda come i PNG si conoscono fra loro).
+
+---
+## D304 — Un territorio senza governo si può conquistare
+
+- Quando un regno perde un pezzo, un possedimento senza il suo governo è terra di nessuno e può essere conquistato (un passaggio di mano, con la sua storia, D296). Un regno che sparisce non si cancella: si archivia, e la sua storia resta.
+
+---
 
 ## Scelte tecniche
 
