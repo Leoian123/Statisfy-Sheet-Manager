@@ -2817,6 +2817,29 @@ Domande dopo D276–D284 (02/12).
 - A missione chiusa il committente giudica dal finale.
 
 ---
+## D289 — Che cos'è un regno
+
+Disegno dei regni con l'autore (02/12). I regni del mondo: Valeria (regno feudale, re, corone, capitale Lumengarde), Frostland (confederazione di clan umani, città naniche, clan di orchi, congreghe di streghe; baratto; nemici naturali di Valeria, alleati temporanei di Qadesh), Qadesh (impero, corte dell'imperatrice a Solaris Magna, manifestazione di Solaria; solari 1:1 con la corona; occupa Tilea, strappata a Valeria), Mysteria (città-stato dei Metadrakon, 12 famiglie; corone e ogni moneta; il più grande deposito bancario del continente occidentale), Boudicca (città-stato di una gilda mercantile, nata su una nave che si sposta lungo la costa), Libertaria (federazione piratesca di navi che si scompongono e ricompongono, re dei pirati eletto), Eldermoor (la grande foresta degli elfi), Valheim (città-stato dell'alchimia nei Liberi Confini, consiglio dei 7, aurum, neutralità perenne), Abyssos (regno in fondo al mare), Raijin (isola oltre il mare delle nebbie, shogunato), l'Impero Celeste (continente orientale, wuxia), l'Accademia di Traysimos (accademia volante di tre arcimaghi), i Liberi Confini (terre di nessuno).
+- Un regno ha un governo proprio, regnanti, moneta, culto maggioritario, popoli, alleanze e guerre, vicini, territorio (province, città, paesi, zone di interesse), un mercato. Tutto può cambiare, anche i confini.
+- Un regno **non contiene dati: è una composizione di pezzi** (forma di governo, seggi, culto, moneta, popoli, relazioni, mercato, territorio facoltativo), ognuno un'entità per id; ciò che fa emerge dai pezzi. Modificare Valeria è cambiare un pezzo, senza smontare il sistema; un khanato mobile è un'altra composizione, senza geografia.
+- In futuro: una simulazione geopolitica e di mercato per le trame di gilda e di regno (un giocatore che diventa re), e una **mappa emergente e modificabile** (contratti).
+
+---
+## D290 — La forma di governo agisce sul regno, non sui PG
+
+- Le forme di governo (Corte Regia, Corte Imperiale, Consiglio, Tirannide…) danno bonus e malus al regno. Sul PG l'impatto è il sottotesto narrativo (a Mysteria sviluppi più facilmente skill da ladro e meno da chierico perché è così la vita lì), non un bonus del programma.
+
+---
+## D291 — Il regno di partenza è un'indicazione
+
+- Alla creazione il giocatore sceglie il regno da cui parte in base alle opportunità che descrive (uno start semplice e frugale: Valeria; essere buttato nella mischia: Mysteria; terre sconfinate ed esotiche: Qadesh; il wuxia: l'Impero Celeste). Nessun bonus o malus.
+
+---
+## D292 — Le statistiche di un regno sono emergenti, dai possedimenti
+
+- Un regno ha statistiche, che emergono dai suoi pezzi e dai suoi **possedimenti**. Lo stesso pezzo vale in piccolo per un PG: i possedimenti terrieri di un PG (chi controlla 5 o 6 città ha una provincia).
+
+---
 
 ## Scelte tecniche
 
