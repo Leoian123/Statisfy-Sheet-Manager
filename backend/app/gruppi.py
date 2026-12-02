@@ -20,13 +20,15 @@ sta in un solo gruppo di quel tipo: chi entra in uno esce dall'altro (`spostati`
   il Master li cambia.
 Nessun comportamento dipende dal nome del gruppo (D119): il programma lo indica per id.
 
+**Sciogliere un gruppo lo archivia** (D359, `sciogli`): la storia e i membri di allora restano.
+
 **Il capogruppo (D251).** È il rango segnato `capo` dell'organizzazione (D332): riceve le ricompense «una sola» di
 una missione e poi le divide. Uno solo (lo garantisce il database); chi esce dal gruppo smette di esserlo. Lo sceglie
 il Master (`imposta_capogruppo`): se il gruppo non ha ancora un rango di capo, nasce «Capogruppo».
 """
 from __future__ import annotations
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import memo
@@ -37,8 +39,7 @@ from . import status as ST
 from . import status_istanze as SI
 from . import uso as USO
 from .accesso import per_id
-from .models import (Appartenenza, Character, MissioneAllegato, Npc, Rango, Regno, RequisitoIngresso, Voce, VoceAlias,
-                     VoceFlag)
+from .models import Appartenenza, Character, Npc, Regno, Voce
 
 NOME_MAX = 80
 MEMBRI_MAX = 60
@@ -61,14 +62,17 @@ def _fai(fn, *args, **kw):
 # ---------------------------------------------------------------- lettura
 
 def tutti(db: Session) -> list[Regno]:
-    """I gruppi: le organizzazioni il cui tipo ha `viaggiano_insieme`, nell'ordine in cui sono nate."""
+    """I gruppi: le organizzazioni il cui tipo ha `viaggiano_insieme`, nell'ordine in cui sono nate. Un gruppo sciolto
+    (archiviato, D359) esce dall'elenco."""
     ids = OR.tipi_con(db, OR.INSIEME)
-    return list(db.scalars(select(Regno).where(Regno.tipo_id.in_(ids or [-1])).order_by(Regno.voce_id)))
+    return list(db.scalars(select(Regno).join(Voce, Voce.id == Regno.voce_id)
+                           .where(Regno.tipo_id.in_(ids or [-1]), Voce.stato != "archiviata").order_by(Regno.voce_id)))
 
 
 def gruppo(db: Session, gid: int) -> Regno | None:
+    """Il gruppo con quell'id, se non è sciolto (D359)."""
     g = per_id(db, Regno, gid)
-    return g if g is not None and OR.ha(db, g, OR.INSIEME) else None
+    return g if g is not None and OR.ha(db, g, OR.INSIEME) and not OR.archiviata(g) else None
 
 
 def membri(db: Session, g: Regno) -> list:
@@ -78,12 +82,13 @@ def membri(db: Session, g: Regno) -> list:
 
 def gruppo_di(db: Session, p) -> Regno | None:
     """Il gruppo in cui sta il portatore (il primo in cui è entrato, se il tipo non è esclusivo), o None."""
-    gs = OR.di(db, p, flag=OR.INSIEME)
+    gs = gruppi_di(db, p)
     return gs[0] if gs else None
 
 
 def gruppi_di(db: Session, p) -> list[Regno]:
-    return OR.di(db, p, flag=OR.INSIEME)
+    """I gruppi del portatore, senza quelli sciolti (D359: lì è un membro di allora, non viaggia più con loro)."""
+    return OR.di(db, p, flag=OR.INSIEME, archiviate=False)
 
 
 def stesso_gruppo(db: Session, a, b) -> bool:
@@ -213,7 +218,7 @@ def imposta_membri(db: Session, g: Regno, chi: list) -> list[dict]:
     db.flush()
     esclusivo = OR.ha(db, g, OR.ESCLUSIVA)
     for p in voluti.values():
-        for altro in OR.di(db, p):
+        for altro in OR.di(db, p, archiviate=False):
             if altro.voce_id != g.voce_id and altro.tipo_id == g.tipo_id and (esclusivo or g.esclusiva
                                                                                or altro.esclusiva):
                 spostati.append({"nome": SI.nome_di(p), "da": altro.voce.nome})
@@ -263,29 +268,14 @@ def togli(db: Session, p) -> Regno | None:
     return g
 
 
-def elimina(db: Session, g: Regno) -> None:
-    """Il gruppo non c'è più: i suoi membri non sono più in nessun gruppo (e quindi non più insieme fuori dagli
-    scontri). Le sue missioni aperte se ne vanno, le chiuse restano come storia (D263). Un party si elimina davvero
-    (come prima): la sua voce, i ranghi, i requisiti e gli allegati che lo nominano se ne vanno con lui."""
-    from . import missioni  # import locale: le missioni usano i gruppi
-    missioni.titolare_eliminato(db, gruppo=g)
-    for a in OR.righe(db, g):
-        db.delete(a)
-    db.flush()  # prima i membri, poi il gruppo
-    vid = g.voce_id
-    for modello, col in ((Rango, Rango.regno_id), (RequisitoIngresso, RequisitoIngresso.regno_id),
-                         (MissioneAllegato, MissioneAllegato.voce_id), (VoceAlias, VoceAlias.voce_id),
-                         (VoceFlag, VoceFlag.voce_id)):
-        db.execute(delete(modello).where(col == vid).execution_options(synchronize_session="fetch"))
-    db.delete(g)
-    db.flush()
-    v = db.get(Voce, vid)
-    if v is not None:
-        db.delete(v)
-        db.flush()
+def sciogli(db: Session, g: Regno) -> None:
+    """**Sciogliere un gruppo lo archivia** (D359), come ogni organizzazione: esce dagli elenchi, la sua storia e i
+    membri di allora restano (le righe di `appartenenza`, le missioni chiuse e aperte, la reputazione verso di lui).
+    I membri non viaggiano più insieme: chi manteneva uno status sui compagni smette (`controlla_mantenuti`, in
+    `organizzazioni.modifica`), e possono entrare in un altro gruppo dello stesso tipo esclusivo. Si riporta fra gli
+    attivi da Mondo → Organizzazioni."""
+    _fai(OR.modifica, db, g.voce_id, archiviata=True)
     memo.dimentica(db)
-    SI.controlla_mantenuti(db)
-    db.expire_all()  # D263: il database ha svuotato il gruppo nelle partecipazioni chiuse (SET NULL)
 
 
 def seed(db: Session, pg: list[Character]) -> Regno | None:

@@ -302,6 +302,8 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   registro del PG no («…, Veleno −30 HP, status terminati: Veleno»; per uno nascosto «altro −15 HP»).
   **D261**: l'orologio della campagna avanza degli stessi secondi; la risposta porta `ora_gioco` (l'ora nuova).
   **D268**: con `muove_orologio: false` il tempo passa solo per i portatori scelti e l'orologio resta dov'è.
+  **D358**: `inneschi: [{id, azione, scatti, avviso}]` = gli inneschi scattati in questo passo (prima non lo erano, o
+  meno volte), che aspettano il Master in `/api/inneschi`.
 - `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi}}`: l'orologio della campagna (D261), in secondi di gioco;
   lo fanno avanzare anche il riposo del gruppo, il «Turno successivo» di un incontro e i round dello scontro
   strutturato, non la fine turno sulla scheda. Il calendario (giorni, mesi, stagioni) è un contratto. Lo zero è
@@ -1810,9 +1812,15 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
 - `GET /api/gruppi` → `{gruppi: [{id, nome, creato_at, membri: [{tipo, id, nome}]}], portatori: {pg, npc, creatura}}`
   (i portatori fra cui scegliere: tutti i PG e i PNG, gli esemplari di creature vivi, al più 100).
 - `POST /api/gruppi` `{nome, membri: [{tipo, id}]}` (201), `PATCH /api/gruppi/{id}` `{nome?, membri?}` (`membri` è
-  l'elenco intero), `DELETE /api/gruppi/{id}`: rispondono come `GET`, più `id` e `spostati: [{nome, da}]` (chi era in un
-  altro gruppo ed è passato a questo: un portatore sta in un gruppo solo). 404 per un membro che non esiste, 422 per un
-  nome vuoto o più lungo di 80 caratteri.
+  l'elenco intero): rispondono come `GET`, più `id` e `spostati: [{nome, da}]` (chi era in un altro gruppo ed è passato
+  a questo: un portatore sta in un gruppo solo). 404 per un membro che non esiste, 422 per un nome vuoto o più lungo di
+  80 caratteri.
+- **D359** `POST /api/gruppi/{id}/sciogli` → come `GET`: sciogliere un gruppo lo **archivia** (non c'è più
+  `DELETE`). Esce da `GET /api/gruppi` (e un suo id dà 404), ma resta un'organizzazione archiviata con i membri di
+  allora (`GET /api/organizzazioni/{id}`), le sue missioni e la sua storia. I membri non sono più «insieme» e possono
+  entrare in un altro gruppo dello stesso tipo esclusivo. Nessuno entra in un'organizzazione archiviata (409). Si
+  riporta fra gli attivi con `PATCH /api/organizzazioni/{id}` `{archiviata: false}` (409 se nel frattempo un membro di
+  allora è entrato in un altro gruppo dello stesso tipo esclusivo).
 - `POST /api/gruppi/{id}/allinea` → come `GET`, più `arrivati: [{portatore, nome}]`: le passive «sempre» dei membri
   riapplicano sui compagni i loro status «finché l'origine lo mantiene». Lo stesso avviene da sé quando qualcuno entra
   nel gruppo.
@@ -2191,10 +2199,7 @@ Dominio = {titolare: Entita; possedimenti: {id, nome, tipo}[]; vassalli: (Domini
          statistiche: {misura_id, nome, base, valore, modificatori: {id, misura_id, misura, tipo, valore, fonte}[]}[];
          province: {con_nome: {id, nome, tipo}[]; emerse: {tipo_id, tipo, quante, da_tipo, conta, soglia}[]}}
 Vassallaggio = {id; vassallo: Entita; signore: Entita; dall_ora; all_ora|null; in_corso; nota; contratto: Innesco[]}
-Innesco = {id; regno_id|null; vassallaggio_id|null; testo; prossima_ora; ogni_s|null; attivo; calendario;
-         misura: Breve|null; percentuale|null; quantita|null; missione: {id, titolo}|null; scattato: int;
-         dovuto: {misura_id, misura, per_volta, scatti, totale, dominio_del_vassallo|null, percentuale, quantita,
-                  vassallo: Entita, signore: Entita}|null}
+Innesco = l'innesco unico di `/api/inneschi` (D358, sotto)
 Evento = {id; ora; creato_at; genere: "passaggio"|"insediamento"|"registrazione"; regno_id|null;
          possedimento_id|null; seggio_id|null; innesco_id|null; da; a; dati; nota}
 Avviso = {tipo: "mandato_scaduto"|"occupante_morto"|"seggio_vacante"|"innesco"|"relazione"; regno_id; testo;
@@ -2246,11 +2251,46 @@ Solo il Master:
   `DELETE` → `{note}`; `PUT …/elettori` `[{tipo: "seggio"|"gruppo", id}]` → `Seggio`; `GET …/successione` →
   `Successione`; `POST …/insedia` `{occupante: Chi (pg, npc) | null, motivo?}` → `{seggio, note}` (D301: il titolo passa,
   il mandato riparte, la storia registra).
-- `POST /api/regni/inneschi` `{regno_id | vassallaggio_id, testo?, prossima_ora? | tra_s?, ogni_s?, misura_id?,
-  percentuale? | quantita?, missione_id?}` → `Innesco` (201; il contratto di un vassallaggio chiede la misura e una fra
-  percentuale e quantità); `PATCH|DELETE /api/regni/inneschi/{iid}`; `POST …/registra` `{nota?}` →
-  `{innesco, scatti, dovuto}` (409 se non è ancora scattato; nessun trasferimento).
+- Gli inneschi di un regno (azione `avviso`) e il contratto di un vassallaggio (azione `dovuto`) si creano, cambiano,
+  tolgono e registrano con `/api/inneschi` (D358, sotto); `/api/regni/inneschi` non c'è più.
 - `GET /api/regni/avvisi` → `Avviso[]`; `GET /api/regni/storia?regno_id=&possedimento_id=&seggio_id=` → `Evento[]`.
+
+## Inneschi (`/api/inneschi`, D302, D335, D358, revisione 0075)
+
+Un innesco solo per tutti i sistemi, solo Master. Quando scatta (`prossima_ora` sull'orologio della campagna), ogni
+quanto (`ogni_s`, vuota = una volta), attivo o fermo, chi lo possiede per id e l'effetto: un'**azione verso
+un'entità per id**. Scattato è un avviso (calcolato in lettura) finché il Master non lo registra. Le azioni di oggi:
+
+| azione | di chi | dati | registrata |
+|---|---|---|---|
+| `avviso` | organizzazione, vassallaggio, PG | — | va nella storia dei regni (se non è di un PG) |
+| `dovuto` | vassallaggio | `misura_id`, `percentuale` \| `quantita` | storia dei regni; `dovuto` nella risposta, nessun trasferimento |
+| `reputazione` | PG | `bersaglio {tipo: npc\|dio\|organizzazione, id}`, `delta` ≠ 0 | la reputazione cambia di `delta` per scatto; `riga` |
+
+```
+Innesco = {id; azione; proprietario: {tipo: "organizzazione"|"vassallaggio"|"pg", id, nome}; regno_id|null;
+           vassallaggio_id|null; pg: {id, nome}|null; testo; prossima_ora; calendario; ogni_s|null; attivo;
+           scattato: int; secondi_rimasti|null; missione: {id, titolo}|null; bersaglio: {tipo, id, nome}|null;
+           delta|null; misura: {id, nome}|null; percentuale|null; quantita|null;
+           dovuto: {misura_id, misura, per_volta, scatti, totale, dominio_del_vassallo|null, percentuale, quantita,
+                    vassallo: Entita, signore: Entita}|null}
+```
+
+- `GET /api/inneschi?azione=&organizzazione_id=&vassallaggio_id=&pg_id=` → `{ora_gioco, azioni: string[], inneschi:
+  Innesco[], avvisi: (Innesco & {avviso: string})[]}`: le viste filtrano (la reputazione chiede
+  `azione=reputazione`). Un innesco fermo o di un'organizzazione archiviata non scatta (`scattato` 0).
+- `POST /api/inneschi` `{azione, proprietario: {tipo, id}, testo?, prossima_ora? | tra_s?, ogni_s?, missione_id?, e i
+  dati dell'azione}` → `Innesco` (201). Senza `prossima_ora` né `tra_s` scatta alla prima ricorrenza da adesso. 422
+  per un'azione sconosciuta, un proprietario che l'azione non ammette, un dato che l'azione non usa o che manca; 404
+  per un proprietario, un bersaglio o una missione che non c'è; 409 per un vassallaggio rotto.
+- `PATCH /api/inneschi/{id}` (i campi inviati, anche `null`; più `attivo`) → `Innesco`; l'azione e il proprietario
+  non cambiano. `DELETE /api/inneschi/{id}` (204).
+- `POST /api/inneschi/{id}/registra` `{nota?}` → `{innesco, scatti, …l'esito dell'azione}` (`dovuto` per un contratto,
+  `riga` per la reputazione); 409 se non è ancora scattato. La prossima ora va oltre adesso; un innesco che non ricorre
+  si ferma.
+- Gli avvisi dei regni (`GET /api/regni/avvisi`, tipo `innesco`) vengono da qui: gli inneschi che non sono di un PG.
+  Il dettaglio di un regno (`inneschi`) e il contratto di un vassallaggio (`contratto`) sono `Innesco[]` filtrati.
+  `/api/regni/inneschi` e `/api/reputazione/inneschi` non ci sono più.
 
 ## Famigli (`/api/famigli`, D344–D350, revisione 0074)
 

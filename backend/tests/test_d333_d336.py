@@ -121,17 +121,20 @@ def test_d335_rettifica_missione_e_inneschi(client, master):
     assert dopo["Valeria"]["value"] == prima["Valeria"]["value"] - 40 + 15  # l'obiettivo non fatto non conta
     assert {e["origine"] for e in _ok(client.get(f"{P}/pg/{KELVIN}/storia", headers=master))} >= {"missione"}
     # gli inneschi: avvisi che il Master registra
-    ora = _ok(client.get(f"{P}/inneschi", headers=master))["ora_gioco"]
-    i = _ok(client.post(f"{P}/inneschi", json={"pg_id": KELVIN, "bersaglio": {"tipo": "dio", "id": dio(client, master)},
-                                               "delta": -3, "prossima_ora": ora + 10, "ogni_s": 10,
-                                               "testo": "Il tempio dimenticato"}, headers=master), 201)
-    _ok(client.post(f"{P}/inneschi/{i['id']}/registra", headers=master), 422)  # non ancora scattato
+    # D358: gli inneschi unici, l'azione «reputazione»; la vista della reputazione li filtra
+    I = "/api/inneschi"
+    ora = _ok(client.get(f"{I}?azione=reputazione", headers=master))["ora_gioco"]
+    i = _ok(client.post(I, json={"azione": "reputazione", "proprietario": {"tipo": "pg", "id": KELVIN},
+                                 "bersaglio": {"tipo": "dio", "id": dio(client, master)}, "delta": -3,
+                                 "prossima_ora": ora + 10, "ogni_s": 10, "testo": "Il tempio dimenticato"},
+                        headers=master), 201)
+    _ok(client.post(f"{I}/{i['id']}/registra", headers=master), 409)  # non ancora scattato
     _ok(client.put("/api/tempo/orologio", json={"ora_gioco": ora + 25}, headers=master))
-    avv = _ok(client.get(f"{P}/inneschi", headers=master))["avvisi"]
+    avv = _ok(client.get(f"{I}?azione=reputazione", headers=master))["avvisi"]
     assert [(a["id"], a["scattato"]) for a in avv] == [(i["id"], 2)]
-    r = _ok(client.post(f"{P}/inneschi/{i['id']}/registra", headers=master))
+    r = _ok(client.post(f"{I}/{i['id']}/registra", headers=master))
     assert r["riga"]["valore"] == prima["Luxor"]["value"] - 6 and r["innesco"]["prossima_ora"] == ora + 30
-    assert _ok(client.get(f"{P}/inneschi", headers=master))["avvisi"] == []
+    assert _ok(client.get(f"{I}?azione=reputazione", headers=master))["avvisi"] == []
 
 
 def test_d336_il_giocatore_vede_fascia_e_numero(client, master, p1):

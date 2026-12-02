@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import gruppi, risorse, rules, tempo
+from .. import gruppi, inneschi, risorse, rules, tempo
 from .. import status_istanze as SI
 from ..auth import require_master
 from ..db import get_db
@@ -157,13 +157,15 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     nomi degli status scaduti (`scaduti`), ciò che hanno fatto i danni e le cure a turno (`scatti`: [{nome, scatti,
     hp, nascosto}] per ogni status che ha cambiato gli HP, D48), se gli HP sono arrivati a zero (`a_terra`) e le
     abilità o le cariche tornate pronte (`pronte`, D39, D166), e le righe di registro che hanno scritto gli inneschi
-    delle passive (`registro`, D214).
+    delle passive (`registro`, D214). `inneschi` = gli inneschi (D358) scattati in questo passo, che aspettano il
+    Master: [{id, azione, scatti, avviso}].
     La risposta è per il Master e nomina tutto; la riga nel registro del PG, che legge anche il giocatore, non nomina
     gli status nascosti (D53)."""
     if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):
         raise HTTPException(404, "Contesto non trovato.")
     chi = portatori_di(db, data.chiavi())
     nome = next(c["nome"] for c in risorse.contesti(db) if c["id"] == data.contesto_id)
+    prima = inneschi.conta_scatti(db)  # D358: quali inneschi scattano in questo passo
     try:
         esiti = tempo.avanza_tempo(db, chi, data.secondi, data.contesto_id)
         # D261: è il tempo del tavolo; D268: il Master può farlo passare solo per chi ha scelto
@@ -171,9 +173,10 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     except tempo.TempoNonValido as e:
         raise HTTPException(422, str(e)) from None
     out = [racconta(e, f"Passano {durata(data.secondi)} ({nome})") for e in esiti]
+    scattati = inneschi.nuovi_scatti(db, prima)
     db.commit()
     return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out,
-            "ora_gioco": ora}
+            "ora_gioco": ora, "inneschi": scattati}
 
 
 @router.get("/orologio")

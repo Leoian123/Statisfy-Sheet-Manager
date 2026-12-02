@@ -27,6 +27,8 @@ export interface TempoEsito {
     scatti?: { nome: string; scatti: number; hp: number; nascosto: boolean }[]; a_terra?: boolean;
     registro?: string[];
   }[];
+  /** D358: gli inneschi (uno solo per tutti i sistemi) scattati in questo passo, che aspettano il Master */
+  inneschi?: { id: number; azione: string; scatti: number; avviso: string }[];
 }
 
 /** D15, D29, D125: il tempo passa per ogni portatore, come lo indicano le rotte dei gruppi. */

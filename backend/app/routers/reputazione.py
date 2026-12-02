@@ -6,8 +6,8 @@ Il Master:
 - `POST /api/reputazione/pg/{char_id}` {bersaglio: {tipo, id}, delta | valore, motivo}: la rettifica (D335), che
   resta nella storia; `DELETE /api/reputazione/pg/{char_id}/{id}?motivo=`: toglie una riga;
   `GET /api/reputazione/pg/{char_id}/storia`: la storia dei cambi;
-- `GET /api/reputazione/inneschi` (con gli avvisi), `POST /api/reputazione/inneschi`,
-  `PATCH /api/reputazione/inneschi/{id}`, `POST /api/reputazione/inneschi/{id}/registra`.
+- gli inneschi di reputazione sono gli inneschi unici (D358) con l'azione «reputazione»: `/api/inneschi`
+  (routers/inneschi.py), la vista della reputazione li filtra (`?azione=reputazione`).
 Il giocatore (e il Master): `GET /api/reputazione/pg/{char_id}`: le reputazioni del suo PG, con la fascia e il numero
 (D336). Il bersaglio `tipo` è `npc`, `dio` o `organizzazione` («regno» e «gruppo» valgono «organizzazione»).
 """
@@ -17,15 +17,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import reputazione as RP
-from .. import tempo
 from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Character, InnescoReputazione, User
+from ..models import Character, User
 
 router = APIRouter(prefix="/api/reputazione", tags=["reputazione"])
 master = [Depends(require_master)]
@@ -66,25 +64,6 @@ class RettificaIn(BaseModel):
     delta: int | None = Field(None, ge=-RP.VALORE_MAX, le=RP.VALORE_MAX)
     valore: int | None = Field(None, ge=-RP.VALORE_MAX, le=RP.VALORE_MAX)
     motivo: str = Field("", max_length=RP.MOTIVO_MAX)
-
-
-class InnescoIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    pg_id: int
-    bersaglio: BersaglioIn
-    delta: int = Field(ge=-RP.VALORE_MAX, le=RP.VALORE_MAX)
-    prossima_ora: int = Field(ge=0)
-    ogni_s: int | None = Field(None, ge=1)
-    testo: str = Field("", max_length=RP.MOTIVO_MAX)
-
-
-class InnescoModifica(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    delta: int | None = Field(None, ge=-RP.VALORE_MAX, le=RP.VALORE_MAX)
-    prossima_ora: int | None = Field(None, ge=0)
-    ogni_s: int | None = Field(None, ge=1)
-    testo: str | None = Field(None, max_length=RP.MOTIVO_MAX)
-    attivo: bool | None = None
 
 
 def _fai(db: Session, fn, *args, **kw):
@@ -154,51 +133,3 @@ def togli(char_id: int, rid: int, motivo: str = "", db: Session = Depends(get_db
 @router.get("/pg/{char_id}/storia", dependencies=master)
 def storia(char_id: int, db: Session = Depends(get_db)):
     return RP.storia(db, _pg(db, char_id))
-
-
-# ---------------------------------------------------------------- gli inneschi
-
-def _innesco(db: Session, iid: int) -> InnescoReputazione:
-    i = db.get(InnescoReputazione, iid)
-    if i is None:
-        raise HTTPException(404, "Innesco non trovato.")
-    return i
-
-
-@router.get("/inneschi", dependencies=master)
-def inneschi(db: Session = Depends(get_db)):
-    adesso = tempo.ora_di_gioco(db)
-    tutti = db.scalars(select(InnescoReputazione).order_by(InnescoReputazione.prossima_ora, InnescoReputazione.id))
-    return {"ora_gioco": adesso, "inneschi": [RP.innesco_api(db, i, adesso) for i in tutti],
-            "avvisi": RP.avvisi(db, adesso)}
-
-
-@router.post("/inneschi", status_code=201, dependencies=master)
-def crea_innesco(data: InnescoIn, db: Session = Depends(get_db)):
-    i = _fai(db, RP.crea_innesco, db, _pg(db, data.pg_id), data.bersaglio.tipo, data.bersaglio.id, delta=data.delta,
-             prossima_ora=data.prossima_ora, ogni_s=data.ogni_s, testo=data.testo)
-    db.commit()
-    return RP.innesco_api(db, i, tempo.ora_di_gioco(db))
-
-
-@router.patch("/inneschi/{iid}", dependencies=master)
-def modifica_innesco(iid: int, data: InnescoModifica, db: Session = Depends(get_db)):
-    i = _innesco(db, iid)
-    campi = data.model_dump(exclude_unset=True)
-    if campi.get("delta") == 0:
-        raise HTTPException(422, "Un innesco cambia la reputazione di un intero diverso da zero.")
-    for k, v in campi.items():
-        if k == "testo":
-            v = " ".join((v or "").split())
-        if v is not None or k == "ogni_s":
-            setattr(i, k, v)
-    db.commit()
-    return RP.innesco_api(db, i, tempo.ora_di_gioco(db))
-
-
-@router.post("/inneschi/{iid}/registra", dependencies=master)
-def registra(iid: int, db: Session = Depends(get_db)):
-    i = _innesco(db, iid)
-    riga = _fai(db, RP.registra, db, i, tempo.ora_di_gioco(db))
-    db.commit()
-    return {"riga": riga, "innesco": RP.innesco_api(db, i, tempo.ora_di_gioco(db))}

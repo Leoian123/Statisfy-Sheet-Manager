@@ -93,7 +93,7 @@ export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati
       </Win>
 
       <Win title="Inneschi" className="mi-sez" right={<span className="chip muted" title="D302: propongono al Master, che decide">a un'ora o a ricorrenza</span>}>
-        <Inneschi inneschi={r.inneschi} dati={dati} di={{ regno_id: r.id }} onCambiato={() => { ricarica(); onCambiato(); }} />
+        <Inneschi inneschi={r.inneschi} dati={dati} di={{ tipo: "organizzazione", id: r.id }} onCambiato={() => { ricarica(); onCambiato(); }} />
       </Win>
 
       <Win title="Dominio" className="mi-sez" right={<span className="chip muted" title="D292: emerge dai possedimenti e dai vassalli, più i modificatori dei pezzi">emergente</span>}>

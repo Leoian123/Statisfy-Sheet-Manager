@@ -88,10 +88,10 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
     if (r) toast("GRUPPO", r.arrivati?.length ? r.arrivati.map((a) => `${a.portatore}: ${a.nome}`) : ["Niente da riapplicare."]);
   }
 
-  async function elimina() {
-    if (!gruppo || !window.confirm(`Sciogliere «${gruppo.nome}»? I membri non saranno più in nessun gruppo.`)) return;
-    const r = await fai(() => gruppiApi.elimina(gruppo.id));
-    if (r) chiudi();
+  async function sciogli() {
+    if (!gruppo || !window.confirm(`Sciogliere «${gruppo.nome}»? Non viaggeranno più insieme. Il gruppo si archivia: la sua storia e i membri di allora restano, e si riporta fra gli attivi da Mondo → Organizzazioni.`)) return;
+    const r = await fai(() => gruppiApi.sciogli(gruppo.id));
+    if (r) { toast("GRUPPO", [`«${gruppo.nome}» sciolto e archiviato.`]); chiudi(); }
   }
 
   return (
@@ -118,7 +118,8 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
           </Campo>
         )}
         <div className="row ab-largo ab-azioni">
-          {gruppo && <button className="btn danger" type="button" disabled={busy} onClick={elimina}>Sciogli</button>}
+          {gruppo && <button className="btn danger" type="button" disabled={busy} onClick={sciogli}
+                             title="D359: il gruppo si archivia, come ogni organizzazione: esce dall'elenco, la storia e i membri di allora restano">Sciogli</button>}
           {gruppo && <button className="btn ghost" type="button" disabled={busy} onClick={allinea}
                              title="Le passive «sempre» dei membri riapplicano sui compagni i loro status «finché lo mantiene» (dopo che ne hai tolto uno a mano, o dopo una caduta in scontro)">Riapplica le aure</button>}
           <span className="spacer" />

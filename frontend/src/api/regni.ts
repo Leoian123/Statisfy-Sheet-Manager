@@ -1,5 +1,5 @@
 // I regni del Master (D289–D326, `/api/regni`, tutto `require_master`): regni e pezzi, possedimenti, vassallaggi,
-// seggi e successione, inneschi, avvisi, dominio e storia. Più la moneta di conto della campagna (D323–D326), che sta
+// seggi e successione, avvisi, dominio e storia (gli inneschi: api/inneschi.ts, D358). Più la moneta di conto della campagna (D323–D326), che sta
 // fra le rotte del catalogo degli oggetti (`/api/catalogo/moneta-di-conto`). Tutto per id; le regole le applica solo
 // il server. Le viste del giocatore (`/regni/pubblici`) hanno il loro client, non questo.
 import { request } from "./client";
@@ -49,11 +49,9 @@ export interface Dovuto {
   misura_id: number; misura: string; per_volta: number; scatti: number; totale: number; dominio_del_vassallo: number | null;
   percentuale: number | null; quantita: number | null; vassallo: Entita; signore: Entita;
 }
-export interface Innesco {
-  id: number; regno_id: number | null; vassallaggio_id: number | null; testo: string; prossima_ora: number; ogni_s: number | null;
-  attivo: boolean; misura: Breve | null; percentuale: number | null; quantita: number | null; missione: { id: number; titolo: string } | null;
-  scattato: number; dovuto: Dovuto | null;
-}
+/** D358: gli inneschi sono uno solo per tutti i sistemi (api/inneschi.ts); il regno e il vassallaggio li mostrano filtrati. */
+export type { Innesco } from "./inneschi";
+import type { Innesco } from "./inneschi";
 export interface Vassallaggio {
   id: number; vassallo: Entita | null; signore: Entita | null; dall_ora: number; all_ora: number | null; in_corso: boolean;
   nota: string; contratto: Innesco[];
@@ -121,11 +119,6 @@ export interface SeggioCorpo {
   nome?: string; descrizione?: string; titolo_id?: number | null; legge_id?: number | null; mandato_s?: number | null;
   ordine?: number; facolta?: string[];
 }
-export interface InnescoCorpo {
-  regno_id?: number | null; vassallaggio_id?: number | null; testo?: string; prossima_ora?: number | null; tra_s?: number | null;
-  ogni_s?: number | null; misura_id?: number | null; percentuale?: number | null; quantita?: number | null;
-  missione_id?: number | null; attivo?: boolean;
-}
 export type ConNote<T> = { seggio: T; note: string[] };
 
 export const regniApi = {
@@ -190,11 +183,7 @@ export const regniApi = {
   successione: (sid: number) => request<Successione>("GET", `${R}/seggi/${enc(sid)}/successione`),
   insedia: (sid: number, occupante: Chi | null, motivo: string) => request<ConNote<Seggio>>("POST", `${R}/seggi/${enc(sid)}/insedia`, { occupante, motivo }),
 
-  // inneschi (D302, D306) e avvisi
-  creaInnesco: (b: InnescoCorpo) => request<Innesco>("POST", `${R}/inneschi`, b),
-  modificaInnesco: (iid: number, b: InnescoCorpo) => request<Innesco>("PATCH", `${R}/inneschi/${enc(iid)}`, b),
-  eliminaInnesco: (iid: number) => request<void>("DELETE", `${R}/inneschi/${enc(iid)}`),
-  registra: (iid: number, nota: string) => request<{ innesco: Innesco; scatti: number; dovuto: Dovuto | null }>("POST", `${R}/inneschi/${enc(iid)}/registra`, { nota }),
+  // avvisi (D301, D302); gli inneschi stanno in api/inneschi.ts (D358)
   avvisi: () => request<AvvisoRegno[]>("GET", `${R}/avvisi`),
 
   // la moneta di conto della campagna (D323–D326): rotta del catalogo degli oggetti, solo Master

@@ -20,7 +20,8 @@ Del Master (scrive solo lui):
 - `GET /api/regni/dominio?tipo=&id=`: il dominio di un titolare (D292);
 - `POST /api/regni/{id}/seggi`, `PATCH|DELETE /api/regni/seggi/{sid}`, `PUT …/elettori`, `GET …/successione`,
   `POST …/insedia` (D297, D300, D301); le facoltà del seggio (`facolta`, D322) si scrivono con il seggio;
-- `POST /api/regni/inneschi`, `PATCH|DELETE /api/regni/inneschi/{iid}`, `POST …/registra` (D302, D306);
+- gli inneschi (D302, D306) sono gli inneschi unici (D358): `/api/inneschi` (routers/inneschi.py); il dettaglio
+  di un regno e il contratto di un vassallaggio li mostrano filtrati;
 - `GET /api/regni/avvisi`, `GET /api/regni/storia`.
 """
 from __future__ import annotations
@@ -280,66 +281,6 @@ def rompi_vassallaggio(vid: int, db: Session = Depends(get_db)):
 def elimina_vassallaggio(vid: int, db: Session = Depends(get_db)):
     _fai(RG.elimina_vassallaggio, db, vid)
     db.commit()
-
-
-# ---------------------------------------------------------------- inneschi
-
-class InnescoIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    regno_id: int | None = None
-    vassallaggio_id: int | None = None
-    testo: str = Field("", max_length=RG.NOTA_MAX)
-    prossima_ora: int | None = None
-    tra_s: int | None = Field(None, ge=0)
-    ogni_s: int | None = None
-    misura_id: int | None = None
-    percentuale: float | None = None
-    quantita: float | None = None
-    missione_id: int | None = None
-
-
-class InnescoModifica(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    testo: str | None = Field(None, max_length=RG.NOTA_MAX)
-    prossima_ora: int | None = None
-    ogni_s: int | None = None
-    attivo: bool | None = None
-    misura_id: int | None = None
-    percentuale: float | None = None
-    quantita: float | None = None
-    missione_id: int | None = None
-
-
-class NotaIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    nota: str = Field("", max_length=RG.NOTA_MAX)
-
-
-@router.post("/inneschi", status_code=201)
-def crea_innesco(data: InnescoIn, db: Session = Depends(get_db)):
-    i = _fai(RG.crea_innesco, db, **data.model_dump())
-    db.commit()
-    return RG.innesco_api(db, i)
-
-
-@router.patch("/inneschi/{iid}")
-def modifica_innesco(iid: int, body: dict = Body(...), db: Session = Depends(get_db)):
-    i = _fai(RG.modifica_innesco, db, iid, **_campi(body, InnescoModifica))
-    db.commit()
-    return RG.innesco_api(db, i)
-
-
-@router.delete("/inneschi/{iid}", status_code=204)
-def elimina_innesco(iid: int, db: Session = Depends(get_db)):
-    _fai(RG.elimina_innesco, db, iid)
-    db.commit()
-
-
-@router.post("/inneschi/{iid}/registra")
-def registra(iid: int, data: NotaIn, db: Session = Depends(get_db)):
-    out = _fai(RG.registra, db, iid, nota=data.nota)
-    db.commit()
-    return out
 
 
 # ---------------------------------------------------------------- relazioni

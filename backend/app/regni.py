@@ -21,8 +21,9 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
   successione (elettori e candidati secondo la legge); il Master decide chi siede (`insedia`), anche usurpando. Le
   **facoltà** sono un dato del seggio (D322, `FACOLTA`): estendere una missione al regno la ha solo chi siede in un
   seggio che la ha (`con_facolta`).
-- **Gli inneschi** (D302, D306): ricorrenze di un regno e contratti di vassallaggio; scattati sono avvisi che il
-  Master registra. Il nucleo comune con le missioni è app/inneschi.py; flussi e rotte restano separati.
+- **Gli inneschi** (D302, D306, D358): ricorrenze di un regno e contratti di vassallaggio; scattati sono avvisi che
+  il Master registra. Sono gli inneschi unici di app/inneschi.py (tabella `innesco`, rotta `/api/inneschi`): qui il
+  tipo di azione «dovuto» (il contratto), la storia che una registrazione scrive e la vista che li filtra.
 - **La cittadinanza** (D298) e il regno di partenza (D291) di un PG sono regni per id (`characters`).
 - **D329–D332 (revisione 0070): il regno è un'organizzazione** (app/organizzazioni.py) il cui tipo dà la
   cittadinanza. I pezzi di questo modulo (seggi, possedimenti, relazioni, inneschi, storia, dominio) valgono per ogni
@@ -44,7 +45,7 @@ from . import catalogo, inneschi, memo, tempo, titoli
 from . import organizzazioni as OR
 from .accesso import per_id
 from .png import archivio
-from .models import (CategoriaOggetto, Character, Dio, InnescoRegno, Missione, MisuraModificatore, Npc,
+from .models import (CategoriaOggetto, Character, Dio, Innesco, Missione, MisuraModificatore, Npc,
                      Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
                      RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore,
                      Titolo, TipoPossedimento, Vassallaggio, Voce)
@@ -638,8 +639,7 @@ def dettaglio(db: Session, rid) -> dict:
                 select(Possedimento).where(Possedimento.regno_id == r.voce_id).order_by(Possedimento.nome)))),
             "dominio": dominio(db, "regno", r.voce_id),
             "vassallaggi": vassallaggi_di(db, "regno", r.voce_id),
-            "inneschi": [innesco_api(db, i) for i in db.scalars(
-                select(InnescoRegno).where(InnescoRegno.regno_id == r.voce_id).order_by(InnescoRegno.id))],
+            "inneschi": [inneschi.api(db, i) for i in inneschi.elenco(db, regno_id=r.voce_id)],
             "storia": storia(db, regno_id=r.voce_id)}
 
 
@@ -1026,7 +1026,7 @@ def rompi_vassallaggio(db: Session, vid) -> Vassallaggio:
     """Il vassallaggio si rompe adesso (D293: un confine cambia); resta come storia. I suoi inneschi si fermano."""
     v = _vassallaggio(db, vid)
     _chiudi(db, v, "Il vassallaggio è già rotto.")
-    for i in db.scalars(select(InnescoRegno).where(InnescoRegno.vassallaggio_id == v.id)):
+    for i in inneschi.elenco(db, vassallaggio_id=v.id):
         i.attivo = False
     db.flush()
     return v
@@ -1041,8 +1041,7 @@ def vassallaggio_api(db: Session, v: Vassallaggio) -> dict:
     return {"id": v.id, "vassallo": entita_api(db, *_lato(db, v, "vassallo")),
             "signore": entita_api(db, *_lato(db, v, "signore")), "dall_ora": v.dall_ora, "all_ora": v.all_ora,
             "in_corso": v.all_ora is None, "nota": v.nota,
-            "contratto": [innesco_api(db, i) for i in db.scalars(
-                select(InnescoRegno).where(InnescoRegno.vassallaggio_id == v.id).order_by(InnescoRegno.id))]}
+            "contratto": [inneschi.api(db, i) for i in inneschi.elenco(db, vassallaggio_id=v.id)]}
 
 
 def vassallaggi_di(db: Session, tipo: str, eid: int) -> list[dict]:
@@ -1442,105 +1441,31 @@ def ha_facolta(db: Session, facolta: str, regno_id: int) -> bool:
     return any(facolta in (f or []) for f in db.scalars(select(Seggio.facolta).where(Seggio.regno_id == regno_id)))
 
 
-# ---------------------------------------------------------------- inneschi (D302, D306)
+# ---------------------------------------------------------------- inneschi (D302, D306, D358)
+# Gli inneschi sono uno solo per tutti i sistemi (app/inneschi.py, la tabella `innesco`, la rotta `/api/inneschi`).
+# Qui: il tipo di azione «dovuto» (il contratto di un vassallaggio, D306), il nome di un vassallaggio e la storia
+# che una registrazione scrive.
 
-def _innesco(db: Session, iid) -> InnescoRegno:
-    i = per_id(db, InnescoRegno, iid)
-    if i is None:
-        raise RegnoNonValido("Innesco non trovato.")
-    return i
-
-
-def _ogni(o) -> int | None:
-    if o is None:
-        return None
-    if isinstance(o, bool) or not isinstance(o, int) or o <= 0:
-        raise RegnoNonValido("La ricorrenza è un numero intero di secondi maggiore di zero (vuota = una volta).")
-    return o
+def nome_vassallaggio(db: Session, vid) -> str:
+    """«vassallo → signore», o "" se il vassallaggio non c'è."""
+    v = db.get(Vassallaggio, vid)
+    if v is None:
+        return ""
+    va, si = entita_api(db, *_lato(db, v, "vassallo")), entita_api(db, *_lato(db, v, "signore"))
+    return f"{va['nome'] if va else '?'} → {si['nome'] if si else '?'}"
 
 
-def _dovuto_valido(db: Session, i: InnescoRegno) -> None:
-    if i.vassallaggio_id is None:
-        if i.misura_id is not None or i.percentuale is not None or i.quantita is not None:
-            raise RegnoNonValido("Misura, percentuale e quantità sono del contratto di un vassallaggio.")
-        return
+def _dovuto_valido(db: Session, i: Innesco) -> None:
     if i.misura_id is None or (i.percentuale is None) == (i.quantita is None):
         raise RegnoNonValido("Il contratto di vassallaggio dice che cosa si deve (una misura) e quanto: una "
                              "percentuale del dominio del vassallo oppure una quantità.")
+    _pezzo(db, i.misura_id, "misura", vuoto=False)
     for v, cosa in ((i.percentuale, "La percentuale"), (i.quantita, "La quantità")):
         if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0):
             raise RegnoNonValido(f"{cosa} è un numero non negativo.")
 
 
-def crea_innesco(db: Session, *, regno_id=None, vassallaggio_id=None, testo: str = "", prossima_ora=None,
-                 tra_s=None, ogni_s=None, misura_id=None, percentuale=None, quantita=None,
-                 missione_id=None) -> InnescoRegno:
-    """Un innesco di un regno (una ricorrenza, «ogni 7 anni») o il contratto di un vassallaggio (D306: che cosa, quanto,
-    ogni quanto). Scatta a `prossima_ora` (o fra `tra_s` secondi da adesso; senza nessuno dei due, alla prima
-    ricorrenza da adesso)."""
-    if (regno_id is None) == (vassallaggio_id is None):
-        raise RegnoNonValido("Un innesco è di un regno oppure di un vassallaggio.")
-    if regno_id is not None:
-        regno(db, regno_id)
-    else:
-        v = _vassallaggio(db, vassallaggio_id)
-        if v.all_ora is not None:
-            raise Conflitto("Il vassallaggio è rotto: il suo contratto non ricorre più.")
-    ogni = _ogni(ogni_s)
-    adesso = _adesso(db)
-    if prossima_ora is None:
-        if tra_s is None and ogni is None:
-            raise RegnoNonValido("Quando scatta: un'ora, fra quanti secondi, o una ricorrenza.")
-        prossima_ora = adesso + int(tra_s if tra_s is not None else ogni)
-    if isinstance(prossima_ora, bool) or not isinstance(prossima_ora, int) or prossima_ora < 0:
-        raise RegnoNonValido("L'ora di un innesco è un numero intero di secondi di gioco.")
-    if missione_id is not None and per_id(db, Missione, missione_id) is None:
-        raise RegnoNonValido("Missione non trovata.")
-    if misura_id is not None:
-        _pezzo(db, misura_id, "misura", vuoto=False)
-    i = InnescoRegno(regno_id=regno_id, vassallaggio_id=vassallaggio_id, testo=_testo(testo, NOTA_MAX, "Il testo"),
-                     prossima_ora=prossima_ora, ogni_s=ogni, misura_id=misura_id,
-                     percentuale=None if percentuale is None else percentuale,
-                     quantita=None if quantita is None else quantita, missione_id=missione_id, attivo=True)
-    _dovuto_valido(db, i)
-    db.add(i)
-    db.flush()
-    return i
-
-
-def modifica_innesco(db: Session, iid, **campi) -> InnescoRegno:
-    i = _innesco(db, iid)
-    if "testo" in campi:
-        i.testo = _testo(campi["testo"], NOTA_MAX, "Il testo")
-    if "prossima_ora" in campi:
-        po = campi["prossima_ora"]
-        if isinstance(po, bool) or not isinstance(po, int) or po < 0:
-            raise RegnoNonValido("L'ora di un innesco è un numero intero di secondi di gioco.")
-        i.prossima_ora = po
-    if "ogni_s" in campi:
-        i.ogni_s = _ogni(campi["ogni_s"])
-    if "attivo" in campi:
-        i.attivo = bool(campi["attivo"])
-    if "missione_id" in campi:
-        if campi["missione_id"] is not None and per_id(db, Missione, campi["missione_id"]) is None:
-            raise RegnoNonValido("Missione non trovata.")
-        i.missione_id = campi["missione_id"]
-    for k in ("misura_id", "percentuale", "quantita"):
-        if k in campi:
-            if k == "misura_id" and campi[k] is not None:
-                _pezzo(db, campi[k], "misura", vuoto=False)
-            setattr(i, k, campi[k])
-    _dovuto_valido(db, i)
-    db.flush()
-    return i
-
-
-def elimina_innesco(db: Session, iid) -> None:
-    db.delete(_innesco(db, iid))
-    db.flush()
-
-
-def dovuto(db: Session, i: InnescoRegno, scatti: int = 1) -> dict | None:
+def dovuto(db: Session, i: Innesco, scatti: int = 1) -> dict | None:
     """**Quanto deve il vassallo** (D306) per `scatti` ricorrenze: la quantità fissa, oppure la percentuale della
     misura **nel dominio del vassallo** (i suoi possedimenti e quelli dei suoi vassalli, con i suoi pezzi: prima di
     passare a chi sta sopra). Una proposta: nessun trasferimento (scelta 4041)."""
@@ -1561,42 +1486,39 @@ def dovuto(db: Session, i: InnescoRegno, scatti: int = 1) -> dict | None:
             "vassallo": entita_api(db, vt, vx), "signore": entita_api(db, *_lato(db, v, "signore"))}
 
 
-def innesco_api(db: Session, i: InnescoRegno) -> dict:
-    adesso = _adesso(db)
-    n = inneschi.scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo else 0
-    m = db.get(Missione, i.missione_id) if i.missione_id else None
-    return {"id": i.id, "regno_id": i.regno_id, "vassallaggio_id": i.vassallaggio_id, "testo": i.testo,
-            "prossima_ora": i.prossima_ora, "ogni_s": i.ogni_s, "attivo": bool(i.attivo),
-            "calendario": tempo.calendario(i.prossima_ora), "misura": _voce_breve(db, i.misura_id),
-            "percentuale": i.percentuale, "quantita": i.quantita,
-            "missione": {"id": m.id, "titolo": m.titolo} if m else None, "scattato": n,
-            "dovuto": dovuto(db, i, max(n, 1)) if i.vassallaggio_id else None}
-
-
-def registra(db: Session, iid, *, nota: str = "") -> dict:
-    """**Il Master registra un innesco scattato** (D302, D306): la storia dice quante volte è scattato e, per un
-    contratto di vassallaggio, quanto si doveva; la prossima ora va oltre adesso (un innesco che non ricorre finisce).
-    Non sposta niente: dare il dovuto, aprire la missione proposta, sono gesti del Master con le loro rotte."""
-    i = _innesco(db, iid)
-    adesso = _adesso(db)
-    n = inneschi.scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo else 0
-    if n == 0:
-        raise Conflitto("L'innesco non è ancora scattato.")
-    d = dovuto(db, i, n)
+def regno_di_innesco(db: Session, i: Innesco) -> int | None:
+    """Il regno nella cui storia va un innesco: il suo, o quello del signore (o del vassallo) del vassallaggio."""
+    if i.regno_id is not None:
+        return i.regno_id
     v = db.get(Vassallaggio, i.vassallaggio_id) if i.vassallaggio_id else None
-    rid = i.regno_id or (v.signore_regno_id or v.vassallo_regno_id if v else None)
-    ev = RegnoEvento(ora=adesso, creato_at=_ora(), genere="registrazione", regno_id=rid, innesco_id=i.id,
-                     da_nome=d["vassallo"]["nome"] if d else "", a_nome=d["signore"]["nome"] if d else "",
-                     dati={"testo": i.testo, "scatti": n, "dovuto": d,
-                           "missione_id": i.missione_id}, nota=_testo(nota, NOTA_MAX, "La nota"))
-    db.add(ev)
-    prossima = inneschi.dopo(i.prossima_ora, i.ogni_s, adesso)
-    if prossima is None:
-        i.attivo = False
-    else:
-        i.prossima_ora = prossima
-    db.flush()
-    return {"innesco": innesco_api(db, i), "scatti": n, "dovuto": d}
+    return (v.signore_regno_id or v.vassallo_regno_id) if v is not None else None
+
+
+def storia_innesco(db: Session, i: Innesco, n: int, nota: str, d: dict | None) -> None:
+    """La storia dice quante volte è scattato e, per un contratto, quanto si doveva (D301, D306). Non sposta niente:
+    dare il dovuto, aprire la missione proposta, sono gesti del Master con le loro rotte."""
+    db.add(RegnoEvento(ora=_adesso(db), creato_at=_ora(), genere="registrazione", regno_id=regno_di_innesco(db, i),
+                       innesco_id=i.id, da_nome=d["vassallo"]["nome"] if d else "",
+                       a_nome=d["signore"]["nome"] if d else "",
+                       dati={"testo": i.testo, "scatti": n, "dovuto": d, "missione_id": i.missione_id},
+                       nota=_testo(nota, NOTA_MAX, "La nota")))
+
+
+def _dovuto_testo(db: Session, i: Innesco, n: int) -> str:
+    d = dovuto(db, i, n)
+    return (f"{d['vassallo']['nome']} deve a {d['signore']['nome']}{inneschi.volte(n)}: {d['totale']:g} "
+            f"{d['misura']}. {i.testo}".strip())
+
+
+def _dovuto_registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
+    d = dovuto(db, i, n)
+    storia_innesco(db, i, n, nota, d)
+    return {"dovuto": d}
+
+
+inneschi.nuova_azione(inneschi.Azione(
+    "dovuto", ("vassallaggio",), ("misura_id", "percentuale", "quantita"), _dovuto_valido, _dovuto_testo,
+    _dovuto_registra, extra=lambda db, i, n: {"dovuto": dovuto(db, i, n)}))
 
 
 # ---------------------------------------------------------------- avvisi e storia
@@ -1626,27 +1548,11 @@ def avvisi(db: Session) -> list[dict]:
             p = successione(db, s)
             out.append({"tipo": tipo, "regno_id": s.regno_id, "seggio_id": s.id, "successione": p,
                         "testo": f"{testo} {p['testo']}"})
-    for i in db.scalars(select(InnescoRegno).where(InnescoRegno.attivo.is_(True)).order_by(InnescoRegno.prossima_ora,
-                                                                                         InnescoRegno.id)):
-        n = inneschi.scatti(i.prossima_ora, i.ogni_s, adesso)
-        if n == 0:
-            continue
-        v = db.get(Vassallaggio, i.vassallaggio_id) if i.vassallaggio_id else None
-        rid = i.regno_id or (v.signore_regno_id or v.vassallo_regno_id if v else None)
-        if i.regno_id is not None and i.regno_id not in attivi:
-            continue
-        d = dovuto(db, i, n)
-        volte = f" ({n} volte)" if n > 1 else ""
-        if d:
-            testo = (f"{d['vassallo']['nome']} deve a {d['signore']['nome']}{volte}: {d['totale']:g} "
-                     f"{d['misura']}. {i.testo}".strip())
-        else:
-            testo = f"{nome_regno(db, i.regno_id)}: {i.testo or 'un innesco è scattato'}{volte}."
-        m = db.get(Missione, i.missione_id) if i.missione_id else None
-        if m is not None:
-            testo += f" Missione proposta: «{m.titolo}»."
-        out.append({"tipo": "innesco", "regno_id": rid, "innesco_id": i.id, "scatti": n, "dovuto": d,
-                    "missione_id": i.missione_id, "testo": testo})
+    # D358: gli inneschi delle organizzazioni e dei vassallaggi, dal motore unico (app/inneschi.py)
+    for a in inneschi.avvisi(db, [i for i in inneschi.elenco(db) if i.pg_id is None], adesso):
+        out.append({"tipo": "innesco", "regno_id": a["regno_id"] or regno_di_innesco(db, db.get(Innesco, a["id"])),
+                    "innesco_id": a["id"], "scatti": a["scattato"], "dovuto": a["dovuto"],
+                    "missione_id": a["missione"]["id"] if a["missione"] else None, "testo": a["avviso"]})
     for x in db.scalars(select(RegnoRelazione).where(RegnoRelazione.vista.is_(False)).order_by(RegnoRelazione.id)):
         if x.regno_id not in attivi and x.altro_id not in attivi:
             continue

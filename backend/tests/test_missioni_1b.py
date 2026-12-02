@@ -264,7 +264,7 @@ def test_d263_le_partecipazioni_chiuse_restano_come_storia(client, master):
     st = _ok(client.get(M, headers=master))["storico"]
     assert [(x["id"], x["missione_titolo"], x["missione_id"]) for x in st] == [(chiusa, "La vecchia strada", None)]
     assert st[0]["resoconto"]["finale"] == "Fine"
-    # eliminato un gruppo: la sua chiusa resta, l'aperta se ne va
+    # sciolto un gruppo (D359): resta tutto
     g = _ok(client.post("/api/gruppi", json={"nome": "I passanti", "membri": [{"tipo": "pg", "id": KELVIN}]},
                         headers=master), 201)
     gid = max(x["id"] for x in g["gruppi"])
@@ -274,9 +274,11 @@ def test_d263_le_partecipazioni_chiuse_restano_come_storia(client, master):
     pg_ = d["partecipazione_id"]
     chiudi(client, master, pg_, part(d, pg_)["finali"][0]["id"])
     apri(client, master, m3["id"], tipo="gruppo", tid=gid)
-    assert client.delete(f"/api/gruppi/{gid}", headers=master).status_code == 200
+    assert client.post(f"/api/gruppi/{gid}/sciogli", headers=master).status_code == 200
     ps = dettaglio(client, master, m3["id"])["partecipazioni"]
-    assert [(p["id"], p["titolare"]["nome"], p["stato"]) for p in ps] == [(pg_, "I passanti", "chiusa")]
+    # D359: sciolto, il gruppo è archiviato e la sua storia resta: la chiusa e l'aperta (il Master la chiude o la annulla)
+    assert [(p["titolare"]["nome"], p["stato"]) for p in ps if p["id"] == pg_] == [("I passanti", "chiusa")]
+    assert sorted(p["stato"] for p in ps) == ["aperta", "chiusa"]
 
 
 # ---------------------------------------------------------------- D264 + D253

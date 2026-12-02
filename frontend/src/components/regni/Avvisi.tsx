@@ -5,6 +5,7 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
+import { inneschiApi } from "../../api/inneschi";
 import { regniApi, type AvvisoRegno } from "../../api/regni";
 import { ordinaAvvisiRegni } from "../../lib/regniMaster";
 import { usePolling } from "../../lib/usePolling";
@@ -33,7 +34,7 @@ export function AvvisiRegni({ plancia, onFatto }: { plancia?: boolean; onFatto?:
     if (a.innesco_id == null) return;
     const nota = window.prompt("Registrare l'innesco nella storia? Una nota (facoltativa):", "");
     if (nota == null) return;
-    const x = await run(() => regniApi.registra(a.innesco_id as number, nota.trim()));
+    const x = await run(() => inneschiApi.registra(a.innesco_id as number, nota.trim()));
     if (x) {
       toast("REGNI", [`Registrato (${x.scatti} ${x.scatti === 1 ? "volta" : "volte"}).`, ...(x.dovuto ? ["Il dovuto lo dai tu: il programma non sposta niente."] : [])]);
       fatto();
