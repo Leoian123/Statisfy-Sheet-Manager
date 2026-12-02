@@ -2905,6 +2905,26 @@ Stress test dei regni (02/12), in stile Crusader Kings ma molto meno dettagliato
 - Quando un regno perde un pezzo, un possedimento senza il suo governo è terra di nessuno e può essere conquistato (un passaggio di mano, con la sua storia, D296). Un regno che sparisce non si cancella: si archivia, e la sua storia resta.
 
 ---
+## D305 — Le rivendicazioni (contratto)
+
+- **Contratto**: chi tiene un possedimento e chi lo rivendica sono due cose diverse (Tilea, tenuta da Qadesh, rivendicata da Valeria). Le rivendicazioni sono i casus belli che si possono richiedere senza scatenare l'ira delle nazioni vicine (il paradosso della sicurezza).
+
+---
+## D306 — Il contratto di vassallaggio
+
+- Un regnante stipula con un vassallo un **contratto di vassallaggio**: che cosa deve dare, quanto e ogni quanto. Quanto si deve si calcola sulle risorse della provincia del vassallo, prima di passare a chi sta sopra. La ricorrenza («ogni quanto») è un innesco a ricorrenza (D302).
+
+---
+## D307 — Titolare e amministratore
+
+- Un possedimento ha un titolare e, se vuole, un amministratore (un PNG, un PG, un seggio): il re tiene la città, il governatore la amministra.
+
+---
+## D308 — Che cosa sa un giocatore di un altro regno
+
+- Lo mostrano gradualmente le sue abilità (politica, diplomazia, analisi economica), come la percezione dell'avversario (D243): un solo pezzo di «percezione graduale» per avversari e regni (da progettare). Il Master può sempre rivelare un'informazione a un giocatore se ritiene che possa saperla.
+
+---
 
 ## Scelte tecniche
 
