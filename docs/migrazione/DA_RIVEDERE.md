@@ -1554,6 +1554,58 @@ Domande nuove (con l'ipotesi adottata):
 3. **Che cosa contiene un report** (D279, scelta 3939). Ipotesi adottata: la fotografia di tutti gli obiettivi che chi manda conosce, compreso un segreto che gli è stato rivelato (il committente lo viene a sapere da lì); chi manda non sceglie quali. Domanda: va bene, o il titolare sceglie che cosa riferire (anche tacere o mentire)?
 4. **Il report a una partecipazione chiusa** (scelta 3939). Ipotesi adottata: si manda solo finché è aperta; chiusa, il committente vede l'ultimo report e che è chiusa (con il finale raggiunto se lo conosce). Domanda: va bene?
 
+## Regni, passo 1 (D289–D308)
+
+Revisione `0067`. Scelte tecniche 4000–4081 in DECISIONI; codice in `backend/app/regni.py` (nuovo), `app/inneschi.py` (nuovo, il nucleo comune), `routers/regni.py` (nuovo), `migrations/versions/0067_regni.py` (con il mondo di partenza), `models.py`, `routers/characters.py`, `schemas.py`, `serialize.py`, `seed.py`, `rules.py`, `routers/forge.py`, `catalogo.py` (i flag della legge di successione), `missioni.py` (usa il nucleo), il generatore dei PNG (`app/png/dati.py`, `controlla.py`, `routers/png.py`, `png/preset/luoghi/regni.yaml`); frontend `pages/Crea.tsx`, `pages/Scheda.tsx`, `components/edit/sections.tsx`, `api/types.ts`, `api/client.ts`, `api/mock.ts`; regole in [REGOLE/regni.md](REGOLE/regni.md); test in `test_regni.py`.
+
+Che cosa cambia al tavolo:
+
+- **Creando un PG** si sceglie il «Regno di partenza» fra i regni del mondo (dodici, non più quattro), e sotto compare il testo delle sue opportunità con «È un'indicazione: nessun bonus né malus».
+- **Sulla scheda** al posto di «Regno» c'è «Cittadinanza» (la partenza nel suggerimento, passando sopra). Il Master la cambia da «Finestra di stato» (anche «— nessuna»). Sui dati di oggi tutti gli 8 PG (6 di Valeria, 2 di Qadesh) hanno partenza e cittadinanza uguali al regno che avevano scritto.
+- **Nella Forgia** (wizard PG) le opzioni «Origine o regno» sono i nomi dei dodici regni del catalogo.
+- **Nel generatore dei PNG** i regni e la loro identità (nome, capitale e abitanti, moneta, culto, popoli) vengono dal database: una razza «rara nel luogo» si giudica dai popoli del regno nel catalogo. Boudicca, Libertaria e Traysimos (nuovi, senza nomi né fasce nel file) si possono già scegliere. La moneta di un PNG ora è il nome dell'oggetto («Corona»), non più la chiave («corona»).
+- **Per il resto il Master non vede ancora niente**: regni, possedimenti, seggi, vassalli, inneschi e avvisi si usano dalle rotte (`/api/regni`); le schermate sono il passo 2.
+
+Il mondo di partenza (valori di seme, D26; li cambi tu dalle rotte o, dal passo 2, dalle schermate):
+
+- Dodici regni con forma di governo, culto, moneta, popoli, mercato, cambi e seggi; i Liberi Confini come regione senza titolare; quattordici possedimenti (le capitali, Alba Chiara, Tilea, la regione); tre relazioni (Frostland–Valeria inimicizia, Frostland–Qadesh alleanza temporanea, Qadesh–Valeria occupazione di Tilea). Nessuna posizione sulla mappa (non invento la geografia) e nessuno siede nei seggi (i regnanti sono PNG che il programma non ha ancora: li insedi tu).
+- Forme di governo e i loro modificatori (inventati da me, piccoli): Corte Regia +10% produzione; Corte Imperiale +15% forza militare; Consiglio +10% ricchezza; Tirannide +20% forza militare e −10% produzione; Confederazione +10% forza militare; Gilda mercantile +20% ricchezza; Federazione piratesca +10% forza e −10% produzione; Shogunato +15% forza; Accademia +5% ricchezza.
+- Misure: Abitanti, Produzione, Ricchezza, Forza militare. Tipi di possedimento con la portata: Città 10, Villaggio 3, Castello 5, Miniera 2, Porto 4, Zona di interesse 2, Nave 1, Orda 5, Torre 1, Quartiere (nessuna), Provincia 50 (emerge da 5 città), Regione 100. Piani: Continente occidentale, Continente orientale, Profondità marine, Cieli.
+- Monete nuove: Solare (1 corona), Aurum (1,1: «un po' di più» di D299; il file del generatore diceva 1 «deciso»), Corona di Mysteria (2,3, dal Supplemento), Perla di corrente e Tael (valore non definito). Un anno di gioco vale 365 giorni (il mandato di Valheim è 7 × 365 giorni).
+
+Test riscritti, e perché:
+
+- La creazione del PG con `regno_id` per id (era la chiave «valeria»): `test_api.py::test_create_character`, `test_create_character_invalid` (il regno che non c'è è l'id 999999), e le creazioni in `test_api.py`, `test_corner_cases.py`, `test_d107.py`, `test_d83.py`, `test_hardening.py`, `test_ki.py`, `test_oggetti_a.py`, `test_oggetti_b.py`, `test_passo11.py`, `test_passo6c2.py`, `test_passo6c3.py`, `test_security.py`, `test_statistiche.py` (con `conftest.id_regno`). Cambia solo come si indica il regno.
+- `test_api.py::test_create_character`: la scheda ha `regno_di_partenza` e `cittadinanza` per id, non più `regno`.
+- `test_master_edit.py::test_master_edits_level_exp_header`: il Master cambia `cittadinanza_id`, non più `regno` (che ora è un 422).
+- `test_migrazioni.py::test_foreign_keys_are_on_for_every_connection`: il PG di prova non ha più la colonna `regno`.
+- `test_png.py::test_preset_senza_errori_e_prove_ok`, `test_razza_rara_avvisa`, `test_nuovo_bambino_e_elfo`: i popoli dei regni non sono più nel file del generatore; le prove che ne dipendono ricevono il catalogo con il mondo del database (fixture `mondo`).
+
+Scelte da guardare (ipotesi adottate):
+
+1. **I Liberi Confini sono una regione, non un regno** (scelta 4003): un possedimento «Regione» senza titolare; non compaiono fra i regni di partenza. Se vuoi che un PG «parta dai Liberi Confini», serve un regno vero o una partenza che possa essere un possedimento.
+2. **Il seme dell'app legge un file delle migrazioni** (scelta 4002): il mondo di partenza sta una volta sola, nella revisione 0067, e l'app lo carica da lì su un DB nuovo. Più semplice di due copie uguali, ma insolito (l'app dipende da `migrations/versions/0067_regni.py`). Se preferisci, lo sposto in un file di dati letto da tutti e due.
+3. **La chiave del regno per il generatore** (`regno.chiave`, scelta 4060): i file YAML non possono conoscere gli id del database, quindi il legame è una chiave stabile (come `dio.chiave`). I PNG generati tengono il luogo come testo («valeria/villaggio»), come prima.
+4. **Il modificatore di un dominio è una tabella sua** (`misura_modificatore`, scelta 4006), non una riga di `modificatore` (che cambia i numeri di un portatore, con un vocabolario chiuso dei bersagli). Unirli vorrebbe dire un bersaglio «misura» nel motore dei modificatori.
+5. **Il contenitore è geografia** (scelta 4014): un quartiere senza titolare dentro la città del re è terra di nessuno e non conta nel dominio del re. L'alternativa: un possedimento senza titolare dentro uno con titolare è di quel titolare.
+6. **Il dominio somma i numeri, poi applica i pezzi del titolare** (scelta 4013): i modificatori dei vassalli non salgono (la Tirannide di un vassallo non cambia il dominio del re). Le province emerse contano solo i possedimenti propri, non quelli dei vassalli.
+7. **La capitale** è un segno sul possedimento (`capitale`); chi conquista una capitale non ne fa la sua da sé (scelta 4012).
+8. **Un seggio mai occupato non è un avviso** (scelta 4042): i 31 seggi del seme sono vuoti e non danno avvisi finché non ci siede qualcuno; un seggio che ha avuto qualcuno e lo perde (un PG eliminato) sì.
+9. **Nessun trasferimento** (scelta 4018): il contratto di vassallaggio propone il dovuto; «registra» scrive la storia e porta avanti la ricorrenza, ma non toglie né dà niente.
+10. **L'orologio che torna indietro** non annulla le registrazioni già fatte; ciò che è calcolato (mandati, inneschi non registrati) torna come stava a quell'ora.
+
+Domande (con l'ipotesi adottata):
+
+1. **La torre di Valheim come entità** (D300, scelta 4033). Ipotesi: chi elegge può essere un gruppo (D125) finché non c'è la gilda; il seme non crea le sette torri come gruppi (i membri non li conosco). Domanda: una torre è una gilda, un gruppo, o un possedimento con i suoi membri?
+2. **Il regno come titolare di una missione** (D274, scelta 4071). Non fatto: tocca il vincolo del titolare e 37 punti di `missioni.py`. Domanda: per una missione del regno, chi incassa e chi la conosce? I PG che siedono nei suoi seggi, i suoi cittadini, chi la riceve da un funzionario?
+3. **La moneta dei regni di cui i documenti tacciono**: Boudicca usa la corona (ipotesi: commercia sulla costa di Valeria); Libertaria, Eldermoor, Raijin, Traysimos non hanno moneta, il che nel programma vuol dire **baratto**. Domanda: va bene, o serve «moneta non definita» distinta dal baratto?
+4. **La moneta di Mysteria**: D289 dice «corone e ogni moneta»; il generatore aveva la corona di Mysteria (2,3 corone). Ipotesi: la Corona di Mysteria con il cambio 2,3. Domanda: è la corona di Valeria o una sua?
+5. **Il culto**: Qadesh ha Solaria (D289: «manifestazione di Solaria»; il generatore diceva «Luxor attraverso Solaria»), Abyssos Verdania (il generatore diceva «Verdania e Vahextrasza», che non è nel catalogo degli dei). Gli altri regni senza culto. Domanda: un regno può avere più culti maggioritari?
+6. **Le 12 famiglie di Mysteria** sono 12 seggi «Capofamiglia I…XII» con il titolo non unico «Capofamiglia di Mysteria» e la successione ereditaria; il casato è un contratto (D303). Domanda: i nomi delle famiglie?
+7. **Un anno di gioco = 365 giorni** per il mandato di Valheim (D261: il calendario è un contratto). Domanda: quanti giorni ha l'anno?
+
+Non fatto in questo passo (passo 2 e contratti): le schermate del Master per regni, pezzi, possedimenti, seggi, vassalli, inneschi e avvisi; le viste del giocatore (i regni pubblici, la cittadinanza); il regno come titolare e destinatario di una missione (D274); rivendicazioni (D305), casato e legami fra PNG (D303), mappa e confini, simulazione del mercato, percezione graduale (D308), calendario.
+
 ## Percezione dell'avversario (da progettare, D243)
 
 L'autore (01/12): più avanti certe abilità danno una percezione graduale delle informazioni dell'avversario, fino a leggerne la scheda. Senza percezione il giocatore vede il nome e la fascia di livello (D243). Come pezzo concesso da una fonte (D112), non come caso del programma. Una scala proposta, da decidere:

@@ -45,7 +45,6 @@ Sono credenziali di sviluppo, create solo dal seed; vanno anche nel README.
   "sources": [{"key": "iniziale", "label": "Iniziale", "help": "..."}, "... creazione, investiti, levelup, altro, titoli, oggetti"],
   "grades": ["Assoluto Novizio", "...", "Maestro"],
   "rarities": [{"name": "Comune", "key": "comune", "grade": 1, "weapon_base": [15, 30], "creature_mult": 1}, "..."],
-  "kingdoms": [{"id": "valeria", "name": "Valeria", "text": "..."}],
   "positions": ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"],
   "power_ranks": [{"min": 1, "name": "Soldato Semplice"}, "..."],
   "slots": [{"key": "testa", "label": "Testa", "side": "left"}, "... 16 slot (left/right/bottom)"]
@@ -103,7 +102,8 @@ StatisticaFonte = { id; statistica_id; nome; codice; valore: number; vincolata: 
 
 Character = {
   id: int; owner_id: int; owner_name: string;
-  name: string; classe: string; level: int; exp_pct: number; regno: string; pvp: "Bianco"|"Grigio"|"Rosso";
+  name: string; classe: string; level: int; exp_pct: number; pvp: "Bianco"|"Grigio"|"Rosso";
+  regno_di_partenza: RegnoBreve|null; cittadinanza: RegnoBreve|null;  // D291, D298 (revisione 0067): regni per id
   gilda: {nome: string; ruolo: string};
   profile: {eta; sesso; patria; alleanze; capelli; occhi; abbigliamento; segni; statura};  // solo testo, max 2000 caratteri
   stats: StatRow[]; magia: {nucleo: int; talenti: int};   // revisione 0049: niente corone, scellini, item_bonus, equip
@@ -142,7 +142,8 @@ IstanzaOggetto = { id: int; oggetto_id: int; nome; descrizione;   // nome e dati
                    indossata: string[];       // gli slot che occupa adesso ([] = nella borsa)
                    impilabile: bool; peso: number|null; valore: number|null;   // valore in corone: contratto (D161)
                    categorie: int[]; archiviato: bool }
-CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; regno; pvp; gilda; power_rank;
+RegnoBreve = { id: int; nome: string; archiviato: bool }
+CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; regno_di_partenza; cittadinanza; pvp; gilda; power_rank;
                      hp: number; hp_max: number }
 ```
 
@@ -163,7 +164,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   abilità, classi e razza sono solo quelli del catalogo (`titoli`, `talenti`, `abilita`, `classi`, `razza`): finché il
   Master non li assegna, la scheda resta senza.
 - `POST /api/characters` — creazione guidata → `Character` (201)
-  `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `classe_id` = l'id di una
+  `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `regno_id` = l'id di un
+  regno non archiviato (`GET /api/regni/partenza`, D291): diventa il regno di partenza e la prima cittadinanza. `classe_id` = l'id di una
   classe del catalogo con `scelta_creazione` vero (passo 11; D83: una proprietà della classe, non un flag). Il PG nasce con quella classe in `classi` (livello 1),
   il suo `equip_iniziale` e ciò che la classe concede in dotazione.
   Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha);
@@ -182,7 +184,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     dalla lista senza essere in `rimossi`, se un id è sconosciuto o ripetuto, se un id è sia inviato sia rimosso, o se
     `rimossi` indica una lista non inviata.
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
-  - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `regno`, `pvp`, `gilda`, `profile`, `stats`, `magia` e le
+  - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `cittadinanza_id` e `regno_di_partenza_id` (D298: id di un
+    regno non archiviato, o null; `regno` è un 422 «non esiste più»), `pvp`, `gilda`, `profile`, `stats`, `magia` e le
     liste `pets, curses, reputation`.
   - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
@@ -337,7 +340,9 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
 ## Sezione PNG (`/api/png`, solo master)
 Preset YAML in `backend/png/` (vedi `backend/png/LEGGIMI.md`), codice in `backend/app/png/`. Le schede sono righe di
 `npcs`: nome e livello nelle colonne, il resto in `scheda`. Vita e danno non si salvano mai.
-- `GET /api/png/catalogo` → `{ruoli, eta, razze: {nome, descrizione, eredita}[], regni, insediamenti, zone, modello_numeri}`
+- `GET /api/png/catalogo` → `{ruoli, eta, razze: {nome, descrizione, eredita}[], regni: {nome /* la chiave */, titolo, regno_id}[], insediamenti, zone, modello_numeri}`.
+  D289 (revisione 0067): `regno` nelle rotte del generatore è la chiave del regno (`regno.chiave`); l'identità
+  (nome, capitale, moneta, culto, popoli) arriva dal database, il file `regni.yaml` tiene solo conta, fasce e nomi.
 - `POST /api/png/componi` `{ruolo, eta?, razza?, regno?, insediamento?, zona?, ritocchi?: string[]}` → `{strati, campi: {campo: {valore, da, dove, nota}}, elenchi, atteggiamento: {frequenze, storia}, canone, motivo_richiesto, avvisi, errori}` (422 se uno strato non esiste)
 - `GET /api/png/confronta/{ruolo}?regno&insediamento` → varianti di razza: solo ciò che cambia rispetto all'umano
 - `POST /api/png/nuovo` `{…strati, seme?, nome?, livello?, genere?, campi?: {vuole…contraddizione, voce, perche_qui}, ritratto?: {descrizione, immagini}, salva?: bool, partita?}` → `{scheda, avvisi, errori, composizione, combattimento, seme, npc?}`; 422 con il testo degli errori se la composizione chiede un motivo. I campi scritti a mano vincono su quelli pescati; con `salva` crea il PNG come scheda (bozza) con lo stato della partita. È lo stesso percorso del wizard PNG della Forgia (`kind: "npcs"`, bozza con gli stessi campi più `storia` e `knows`/`debts`), che salva una scheda completa
@@ -2109,3 +2114,89 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   `PUT /api/tempo/orologio` lo regola (D269, vedi il tempo fuori dagli scontri). Parte dal giorno 100 (D269).
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.
+
+## Regni (`/api/regni`, D289–D308, revisione 0067)
+
+Tutto passa da `app/regni.py`. Scrive solo il Master (403 al giocatore); il giocatore legge `partenza` e `pubblici`
+(D291, D308). Errori: 404 se l'elemento non c'è, 409 per un conflitto (un vassallo che ha già un signore, una
+relazione già finita, un innesco non ancora scattato, un possedimento che il titolare tiene già), 422 per dati non
+validi. Chi tiene, chi è vassallo, chi amministra, chi siede: `Chi = {tipo: "pg"|"npc"|"regno"|"seggio", id}` (i tipi
+ammessi dipendono dal ruolo). Le ore sono quelle dell'orologio della campagna (D261), in secondi di gioco.
+
+```ts
+Breve = {id; nome}
+Entita = {tipo: "pg"|"npc"|"regno"|"seggio"; id; nome}
+Relazione = {id; regno: RegnoBreve; altro: RegnoBreve; tipo: Breve; dall_ora; all_ora|null; in_corso;
+             pubblica?; vista?; nota?}           // pubblica, vista, nota: solo Master
+Seggio = {id; regno_id; nome; descrizione; ordine; titolo: Breve|null; legge: {id, nome, descrizione, flag}|null;
+          mandato_s|null /* null = a vita */; occupante: Entita|null; insediato_ora|null; scade_ora|null;
+          secondi_rimasti|null; calendario|null; elettori: {tipo: "seggio"|"gruppo", id, nome}[]}
+Regno = {id; nome; descrizione; opportunita; chiave|null; archiviato; alias: string[]; forma_governo: Breve|null;
+         culto: Breve|null; moneta: Breve|null; baratto: bool; capitale: Breve|null;
+         popoli: {razza_id, nome, quota}[]; mercato: {id, verso: "produce"|"cerca", oggetto_id|null, categoria_id|null,
+         nome, nota}[]; cambi: {id, moneta_id, moneta, in_moneta_id, in_moneta, tasso}[]; relazioni: Relazione[];
+         seggi: Seggio[]}
+RegnoDettaglio = Regno & {possedimenti: Possedimento[]; dominio: Dominio; vassallaggi: Vassallaggio[];
+         inneschi: Innesco[]; storia: Evento[]}
+Possedimento = {id; nome; descrizione; tipo: Breve; contenitore: Breve|null; titolare: Entita|null;
+         terra_di_nessuno: bool /* D304 */; amministratore: Entita|null /* D307 */; capitale: bool;
+         portata|null /* la sua o quella del tipo */; portata_propria|null; misure: {misura_id, nome, valore}[];
+         posizione: Posizione|null; posizioni?: Posizione[]; storia?: Evento[]; contiene?: Breve[]}
+Posizione = {piano: Breve; x; y; da_ora; a_ora|null}
+Dominio = {titolare: Entita; possedimenti: {id, nome, tipo}[]; vassalli: (Dominio & {vassallaggio_id})[];
+         statistiche: {misura_id, nome, base, valore, modificatori: {id, misura_id, misura, tipo, valore, fonte}[]}[];
+         province: {con_nome: {id, nome, tipo}[]; emerse: {tipo_id, tipo, quante, da_tipo, conta, soglia}[]}}
+Vassallaggio = {id; vassallo: Entita; signore: Entita; dall_ora; all_ora|null; in_corso; nota; contratto: Innesco[]}
+Innesco = {id; regno_id|null; vassallaggio_id|null; testo; prossima_ora; ogni_s|null; attivo; calendario;
+         misura: Breve|null; percentuale|null; quantita|null; missione: {id, titolo}|null; scattato: int;
+         dovuto: {misura_id, misura, per_volta, scatti, totale, dominio_del_vassallo|null, percentuale, quantita,
+                  vassallo: Entita, signore: Entita}|null}
+Evento = {id; ora; creato_at; genere: "passaggio"|"insediamento"|"registrazione"; regno_id|null;
+         possedimento_id|null; seggio_id|null; innesco_id|null; da; a; dati; nota}
+Avviso = {tipo: "mandato_scaduto"|"occupante_morto"|"seggio_vacante"|"innesco"|"relazione"; regno_id; testo;
+         seggio_id?; successione?: Successione; innesco_id?; scatti?; dovuto?; missione_id?; relazione_id?}
+Successione = {seggio_id; seggio; legge: Breve|null; elettori: {tipo, id, nome, via}[]; candidati: {tipo, id, nome, via}[];
+         decide: "elettori"|"master"; giocatori_fra_elettori: bool; testo}
+```
+
+Per ogni utente:
+- `GET /api/regni/partenza` → `{id, nome, opportunita}[]`: i regni non archiviati fra cui si sceglie alla creazione (D291).
+- `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}` → `{id, nome, descrizione, opportunita, forma_governo,
+  culto, moneta, baratto, popoli, seggi: {id, nome, occupante: {tipo, nome}|null}[], relazioni: Relazione[]}`: ciò che
+  un giocatore sa (D308): le relazioni pubbliche in corso, senza dominio, possedimenti, mercato e storia. Un regno
+  archiviato è 404.
+
+Solo il Master:
+- `GET /api/regni` → `Regno[]`; `POST /api/regni` `{nome, descrizione?, opportunita?, chiave?}` → `RegnoDettaglio` (201);
+  `GET /api/regni/{id}` → `RegnoDettaglio`; `PATCH /api/regni/{id}` `{nome?, descrizione?, opportunita?, chiave?,
+  forma_governo_id?, culto_id?, moneta_id? /* null = baratto */, archiviato?}` → `RegnoDettaglio`.
+- `PUT /api/regni/{id}/popoli` `[{razza_id, quota: 1-100}]` (somma ≤ 100); `PUT /api/regni/{id}/mercato`
+  `{voci?: [{verso, oggetto_id | categoria_id, nota?}], cambi?: [{moneta_id, in_moneta_id, tasso > 0}]}` (ognuno
+  l'elenco intero) → `RegnoDettaglio`.
+- `GET /api/regni/pezzi` → `{forma_governo, tipo_possedimento, tipo_relazione, legge_successione, misura, piano: {id,
+  nome, descrizione, archiviato, modificatori, emerge_da_id?, emerge_soglia?, portata?, flag?}[]}`;
+  `POST /api/regni/pezzi` `{tipo, nome, descrizione?}` (201); `PATCH /api/regni/pezzi/{id}` `{nome?, descrizione?,
+  archiviato?, emerge_da_id?, emerge_soglia? /* insieme */, portata?, flag? /* legge: rieleggibile,
+  candidati_elettori */, modificatori?: [{misura_id, tipo: "somma"|"aumenta", valore}]}`.
+- `POST /api/regni/{id}/relazioni` `{altro_id, tipo_id, pubblica?, nota?}` → `Relazione` (201, comincia adesso);
+  `POST /api/regni/relazioni/{rid}/fine` (finisce adesso; 409 se già finita); `PATCH /api/regni/relazioni/{rid}`
+  `{vista?, pubblica?, nota?}`; `DELETE` (scritta per sbaglio).
+- `GET /api/regni/possedimenti?tipo=&id=&contenitore_id=` → `Possedimento[]`; `POST /api/regni/possedimenti`
+  `{nome, tipo_id, descrizione?, contenitore_id?, titolare?: Chi, amministratore?: Chi, capitale?, portata?,
+  misure?: {misura_id: valore}, posizione?: {piano_id, x, y}}` (201); `GET|PATCH|DELETE /api/regni/possedimenti/{pid}`
+  (`PATCH` `{nome?, descrizione?, tipo_id?, contenitore_id?, amministratore?, capitale?, portata?, misure?}`: una misura
+  null si toglie); `POST …/passaggio` `{titolare: Chi|null, motivo?}` (D293, D304; con la storia);
+  `POST …/posizione` `{piano_id, x, y}` (D295: la posizione di adesso finisce, ne comincia una).
+- `GET /api/regni/dominio?tipo=pg|npc|regno&id=` → `Dominio` (D292).
+- `GET /api/regni/vassallaggi` → `Vassallaggio[]`; `POST /api/regni/vassallaggi` `{vassallo: Chi, signore: Chi, nota?}`
+  (201; 409 se il vassallo ha già un signore, 422 se la catena torna su se stessa); `POST …/{vid}/rompi`; `DELETE …/{vid}`.
+- `POST /api/regni/{id}/seggi` `{nome, descrizione?, titolo_id?, legge_id?, mandato_s?, ordine?}` → `Seggio` (201);
+  `PATCH /api/regni/seggi/{sid}` → `{seggio, note}` (cambiando il titolo, chi siede perde il vecchio e riceve il nuovo);
+  `DELETE` → `{note}`; `PUT …/elettori` `[{tipo: "seggio"|"gruppo", id}]` → `Seggio`; `GET …/successione` →
+  `Successione`; `POST …/insedia` `{occupante: Chi (pg, npc) | null, motivo?}` → `{seggio, note}` (D301: il titolo passa,
+  il mandato riparte, la storia registra).
+- `POST /api/regni/inneschi` `{regno_id | vassallaggio_id, testo?, prossima_ora? | tra_s?, ogni_s?, misura_id?,
+  percentuale? | quantita?, missione_id?}` → `Innesco` (201; il contratto di un vassallaggio chiede la misura e una fra
+  percentuale e quantità); `PATCH|DELETE /api/regni/inneschi/{iid}`; `POST …/registra` `{nota?}` →
+  `{innesco, scatti, dovuto}` (409 se non è ancora scattato; nessun trasferimento).
+- `GET /api/regni/avvisi` → `Avviso[]`; `GET /api/regni/storia?regno_id=&possedimento_id=&seggio_id=` → `Evento[]`.
