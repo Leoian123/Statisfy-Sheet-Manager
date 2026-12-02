@@ -175,11 +175,17 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
     (con origine, talenti razziali, lingue e durata della vita, che restano testo) e i modificatori `{codice:
     valore}`, che diventano **righe della lista di statistiche della razza** (D113 §3), per id. Sono **vincolate**: i
     modificatori di una razza sono natura del corpo (D81). Il codice di una statistica diventa un id qui
-    (`statistiche_fonte.da_codici`): uno che non è nel catalogo non diventa nulla, e lo dice la nota."""
+    (`statistiche_fonte.da_codici`): uno che non è nel catalogo non diventa nulla, e lo dice la nota.
+    D357: solo il nome è obbligatorio. I **talenti razziali** (`traitIds`) e le **lingue** (`langIds`) sono abilità
+    del catalogo che la razza concede, per id (con la proposta di «vincolata» delle razze, D80). Talenti e
+    lingue scritti come testo (bozze di prima), come la ottiene un Immortale e i rapporti con le altre razze restano
+    nella descrizione."""
     d = voce_libreria
     parti = [str(d.get("desc") or "").strip()]
     if str(d.get("origin") or "").strip():
         parti.append(f"Origine: {str(d['origin']).strip()}" + (f" ({str(d['originNote']).strip()})" if str(d.get("originNote") or "").strip() else ""))
+    if str(d.get("acquire") or "").strip():
+        parti.append(f"Come la ottiene un Immortale: {str(d['acquire']).strip()}")
     for t in d.get("traits") or []:
         if isinstance(t, Mapping) and str(t.get("name") or "").strip():
             parti.append(f"Talento razziale «{str(t['name']).strip()}»: {str(t.get('effect') or '').strip()}")
@@ -187,9 +193,14 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
         parti.append(f"Lingue: {', '.join(map(str, d['langs']))}")
     if d.get("lifespan"):
         parti.append(f"Durata della vita: {d['lifespan']} anni")
+    rapporti = [r for r in d.get("relations") or [] if isinstance(r, Mapping) and str(r.get("race") or "").strip()]
+    if rapporti:
+        parti.append("Rapporti: " + ", ".join(f"{str(r['race']).strip()} ({r.get('rel') or 'Neutrali'})" for r in rapporti))
     righe, note = SF.da_codici(db, d.get("mods"), vincolata=True, cosa="Modificatore")
+    conc = [{"oggetto_id": i}
+            for i in dict.fromkeys([*(d.get("traitIds") or []), *(d.get("langIds") or [])]) if isinstance(i, int)]
     r = crea(db, str(d.get("name") or ""), descrizione="\n".join(p for p in parti if p) or None,
-             statistiche=righe if righe else _MANCA, creata_da=creata_da)
+             statistiche=righe if righe else _MANCA, concessioni=conc if conc else _MANCA, creata_da=creata_da)
     return r, note
 
 

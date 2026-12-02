@@ -321,13 +321,33 @@ def skill_build(d: dict, ctx: dict) -> dict:
 
 # ======================================================================
 # 2. CLASSE
+# D357: la Forgia chiede solo il nome, come il Catalogo (D6). Ciò che ha un pezzo vero ci va, per id: l'abilità
+# iniziale è una **concessione** della classe (un'abilità del catalogo), l'equipaggiamento sono concessioni di oggetti
+# (D170), il tipo «base» è `scelta_creazione`. Il resto (focus, sblocco, maestro, livello minimo, statistiche chiave,
+# percorso dei talenti) va nella descrizione (app/classi.da_forgia). Le bozze scritte prima (abilità e oggetti come
+# testo: `abMode`, `ab`, `equip[].name`) si leggono ancora: il loro testo va nella descrizione.
 # ======================================================================
+def ids(v: Any) -> list[int]:
+    """Gli id (interi positivi, senza doppioni, nell'ordine) di un elenco della bozza; il resto si ignora."""
+    out: list[int] = []
+    for x in lst(v):
+        i = as_int(x, 1, 10 ** 9)
+        if i is not None and i not in out:
+            out.append(i)
+    return out
+
+
 def _class_skill(d: dict, ctx: dict) -> dict | None:
+    """L'abilità iniziale scritta come testo (bozze di prima di D357): solo per la descrizione."""
+    if d.get("abId") not in (None, ""):
+        return None
     if d.get("abMode") == "lib":
         s = next((x for x in lib(ctx, "skills") if x.get("name") == d.get("abLib")), None)
         return {"name": s["name"], "res": s.get("res"), "cost": s.get("cost"), "cd": s.get("cd"), "effect": s.get("effect", ""),
                 "mode": s.get("mode", "attiva"), "fromLibrary": True} if s else None
     ab = dct(d.get("ab"))
+    if not filled(ab.get("name")):
+        return None
     return {"name": txt(ab.get("name")), "res": ab.get("res") or "SP", "cost": as_int(ab.get("cost"), 1, 99999),
             "cd": as_int(ab.get("cd"), 0, 99), "effect": txt(ab.get("effect")), "mode": "attiva", "fromLibrary": False}
 
@@ -336,43 +356,43 @@ def _skill_line(s: dict | None) -> str:
     if not s:
         return ""
     if s.get("mode") == "attiva":
-        return f"{R.fmt_n(R.num(s.get('cost')))} {s.get('res')} · {s.get('effect')} · cooldown {R.fmt_n(R.num(s.get('cd')))} turni"
+        costo = f"{R.fmt_n(R.num(s.get('cost')))} {s.get('res')}" if s.get("cost") is not None else ""
+        cd = f"cooldown {R.fmt_n(R.num(s.get('cd')))} turni" if s.get("cd") is not None else ""
+        return " · ".join(x for x in (costo, txt(s.get("effect")), cd) if x)
     return f"Passiva · {s.get('effect')}"
+
+
+def _equip(d: dict) -> tuple[list[dict], list[dict]]:
+    """L'equipaggiamento della bozza: ([{oggetto_id, qty}] dal catalogo, [{name, note}] scritti come testo prima di
+    D357). Una riga senza oggetto si ignora."""
+    cat, testo = [], []
+    for x in lst(d.get("equip")):
+        x = dct(x)
+        oid = as_int(x.get("oggetto_id"), 1, 10 ** 9)
+        if oid is not None:
+            cat.append({"oggetto_id": oid, "qty": as_int(x.get("qty"), 1, 10 ** 6) or 1})
+        elif filled(x.get("name")):
+            testo.append({"name": txt(x.get("name")), "note": txt(x.get("note"))})
+    return cat, testo
 
 
 def class_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
-    s0 = ("dai un nome alla classe." if len(name) < 2
+    s0 = ("dai un nome alla classe." if not name
           else f"la classe «{name}» esiste già: è nel catalogo delle classi (Mondo → Catalogo → Classi)."
           if name_taken(ctx, "classes", name, ctx.get("classi_presi") or [])
-          else "" if filled(d.get("focus"), 5) else "descrivi la classe e il suo focus.")
-    if not s0 and d.get("ctype") not in R.CLASS_LABEL:
-        s0 = "scegli il tipo di classe."
-    s1 = ""
-    if d.get("ctype") != "base" and not filled(d.get("unlock"), 10):
-        s1 = "spiega come si sblocca giocando (almeno 10 caratteri)."
-    elif d.get("minLevel") not in (None, "") and as_int(d.get("minLevel"), 1, 999) is None:
-        s1 = "il livello minimo va da 1 a 999, o lascialo vuoto."
-    elif not lst(d.get("keyStats")):
-        s1 = "scegli almeno una statistica chiave."
-    s2 = ""
-    if d.get("abMode") == "lib":
-        if not _class_skill(d, ctx):
-            s2 = "scegli una skill della libreria."
-    else:
-        ab = dct(d.get("ab"))
-        if not filled(ab.get("name"), 2):
-            s2 = "dai un nome all'abilità."
-        elif as_int(ab.get("cost"), 1, 99999) is None:
-            s2 = "indica il costo (intero ≥ 1)."
-        elif as_int(ab.get("cd"), 0, 99) is None:
-            s2 = "indica il cooldown in turni (0–99)."
-        elif not filled(ab.get("effect"), 5):
-            s2 = "descrivi l'effetto dell'abilità."
-    eq = [x for x in lst(d.get("equip")) if isinstance(x, dict)]
-    s3 = ("indica almeno un oggetto di equipaggiamento iniziale." if not any(filled(x.get("name"), 2) for x in eq)
-          else "una riga di equipaggiamento ha la nota ma non il nome."
-          if any(not filled(x.get("name")) and filled(x.get("note")) for x in eq) else "")
+          else "scegli un tipo di classe fra quelli proposti, o nessuno." if d.get("ctype") not in (None, "", *R.CLASS_LABEL)
+          else "")
+    s1 = ("il livello minimo va da 1 a 999, o lascialo vuoto."
+          if d.get("minLevel") not in (None, "") and as_int(d.get("minLevel"), 1, 999) is None else "")
+    s2 = ("l'abilità iniziale si sceglie dal catalogo, per id." if d.get("abId") not in (None, "")
+          and as_int(d.get("abId"), 1, 10 ** 9) is None else "")
+    righe = [dct(x) for x in lst(d.get("equip"))]
+    eq = _equip(d)[0]
+    s3 = ("la quantità di un oggetto è un intero da 1 in su."
+          if any(x.get("qty") not in (None, "") and as_int(x.get("qty"), 1, 10 ** 6) is None for x in righe)
+          else "un oggetto compare due volte: tienine una riga sola, con la quantità."
+          if len(eq) != len({x["oggetto_id"] for x in eq}) else "")
     return [s0, s1, s2, s3]
 
 
@@ -383,25 +403,35 @@ def class_compute(d: dict, ctx: dict) -> dict:
 
 
 def class_build(d: dict, ctx: dict) -> dict:
-    sk = _class_skill(d, ctx) or {}
-    eq = [{"name": txt(x.get("name")), "note": txt(x.get("note"))} for x in lst(d.get("equip")) if isinstance(x, dict) and filled(x.get("name"))]
+    sk = _class_skill(d, ctx)
+    eq, eq_testo = _equip(d)
     name = txt(d.get("name"))
     tal = dct(d.get("tal"))
-    ctype = d.get("ctype")
+    ctype = d.get("ctype") if d.get("ctype") in R.CLASS_LABEL else None
+    ab_id = as_int(d.get("abId"), 1, 10 ** 9)
+    key = [str(k) for k in lst(d.get("keyStats"))]
+    parti = [R.CLASS_LABEL.get(ctype or "", ""), "abilità iniziale" if ab_id or sk else "",
+             f"{len(eq) + len(eq_testo)} oggett{'o' if len(eq) + len(eq_testo) == 1 else 'i'}" if eq or eq_testo else "",
+             f"stat {'/'.join(key)}" if key else ""]
     return {
         "name": name, "type": ctype, "focus": txt(d.get("focus")),
         "unlock": "Disponibile alla creazione" if ctype == "base" else txt(d.get("unlock")),
         "from": d.get("from") or None, "teacher": txt(d.get("teacher")),
-        "minLevel": as_int(d.get("minLevel"), 1, 999), "keyStats": [str(k) for k in lst(d.get("keyStats"))],
-        "skill": sk, "equip": eq, "talents": {str(lv): txt(tal.get(str(lv))) for lv in R.TALENT_LEVELS},
-        "class": {"id": slug(name), "name": name, "skill": sk.get("name"), "skill_text": _skill_line(sk),
-                  "equip": [f"{e['name']} ({e['note']})" if e["note"] else e["name"] for e in eq]},
-        "summary": f"{R.CLASS_LABEL.get(ctype, '')} · abilità {sk.get('name')} · stat {'/'.join(map(str, lst(d.get('keyStats'))))}",
+        "minLevel": as_int(d.get("minLevel"), 1, 999), "keyStats": key,
+        # D357: l'abilità iniziale e l'equipaggiamento sono concessioni della classe, per id
+        "abilita_id": ab_id, "equip": eq,
+        **({"skill": sk, "skill_text": _skill_line(sk)} if sk else {}), **({"equip_testo": eq_testo} if eq_testo else {}),
+        "talents": {str(lv): txt(tal.get(str(lv))) for lv in R.TALENT_LEVELS if filled(tal.get(str(lv)))},
+        "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
 
 # ======================================================================
 # 3. RAZZA (deciso: statistiche e talenti razziali liberi, senza limiti fissi)
+# D357: solo il nome è obbligatorio. I talenti razziali e le lingue sono abilità del catalogo che la razza concede
+# (`traitIds`, `langIds`, per id); i modificatori sono la lista di statistiche della razza. Origine, durata della vita,
+# rapporti e come la ottiene un Immortale vanno nella descrizione. Le bozze di prima (talenti e lingue come testo:
+# `traits`, `langs`) si leggono ancora: il loro testo va nella descrizione.
 # ======================================================================
 def _race_mods(d: dict) -> dict:
     out: dict[str, float] = {}
@@ -412,24 +442,26 @@ def _race_mods(d: dict) -> dict:
     return out
 
 
+def _langs_testo(d: dict) -> list[str]:
+    v = d.get("langs")
+    return [s.strip() for s in (v if isinstance(v, str) else ",".join(map(str, lst(v)))).split(",") if s.strip()]
+
+
 def race_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
-    s0 = ("dai un nome alla razza." if len(name) < 2
+    s0 = ("dai un nome alla razza." if not name
           else f"«{name}» esiste già: è nel catalogo delle razze (Mondo → Catalogo → Razze)."
-          if name_taken(ctx, "races", name, ctx.get("razze_presi") or [])
-          else "scegli l'origine o il regno." if not filled(d.get("origin"))
-          else "" if filled(d.get("desc"), 10) else "scrivi una descrizione (almeno 10 caratteri).")
+          if name_taken(ctx, "races", name, ctx.get("razze_presi") or []) else "")
     tr = [t for t in lst(d.get("traits")) if isinstance(t, dict)]
-    ok = [t for t in tr if filled(t.get("name"), 2) and filled(t.get("effect"), 5)]
-    s1 = ("aggiungi almeno un talento razziale con nome ed effetto." if not ok
-          else "completa o togli i talenti a metà."
-          if any((filled(t.get("name")) or filled(t.get("effect"))) and not (filled(t.get("name"), 2) and filled(t.get("effect"), 5)) for t in tr)
-          else "")
+    s1 = ("completa o togli i talenti scritti a metà (nome ed effetto)."
+          if any(filled(t.get("effect")) and not filled(t.get("name")) for t in tr) else "")
     s2 = ""
     seen = set()
     for i, r in enumerate(lst(d.get("mods"))):
         r = dct(r)
         code = txt(r.get("code")).upper()
+        if not code and r.get("val") in (None, "", 0, "0"):
+            continue  # riga vuota: si ignora
         if not re.fullmatch(r"[A-Z]{2,5}", code):
             s2 = f"riga {i + 1}: scegli la statistica."
             break
@@ -437,13 +469,11 @@ def race_check(d: dict, ctx: dict) -> list[str]:
             s2 = f"{code} compare due volte: somma i valori in una riga."
             break
         seen.add(code)
-        if as_int(r.get("val"), -99999, 99999) is None:
+        if r.get("val") not in (None, "") and as_int(r.get("val"), -99999, 99999) is None:
             s2 = f"{code}: scrivi un intero (anche negativo)."
             break
-    s3 = ("indica almeno una lingua." if not filled(d.get("langs"), 2)
-          else "indica la durata della vita in anni (intero ≥ 1)." if as_int(d.get("life"), 1, 100000) is None
-          else "dai un nome a ogni razza nei rapporti, o togli la riga."
-          if any(not filled(dct(r).get("race"), 2) for r in lst(d.get("rel"))) else "")
+    s3 = ("la durata della vita è un numero intero di anni (da 1 in su), o lasciala vuota."
+          if d.get("life") not in (None, "") and as_int(d.get("life"), 1, 100000) is None else "")
     return [s0, s1, s2, s3]
 
 
@@ -463,14 +493,19 @@ def race_compute(d: dict, ctx: dict) -> dict:
 def race_build(d: dict, ctx: dict) -> dict:
     traits = [{"name": txt(t.get("name")), "effect": txt(t.get("effect"))} for t in lst(d.get("traits")) if isinstance(t, dict) and filled(t.get("name"))]
     mods = {k: v for k, v in _race_mods(d).items() if v}
-    ms = ", ".join(f"{k} {signed(v)}" for k, v in mods.items()) or "nessun modificatore"
+    ms = ", ".join(f"{k} {signed(v)}" for k, v in mods.items())
     life = as_int(d.get("life"), 1, 100000) or 0
+    tratti, lingue = ids(d.get("traitIds")), ids(d.get("langIds"))
+    parti = [txt(d.get("origin")), f"{len(tratti) + len(traits)} talenti razziali" if tratti or traits else "", ms,
+             f"vita {R.fmt_n(life)} anni" if life else ""]
     return {
         "name": txt(d.get("name")), "origin": txt(d.get("origin")), "originNote": txt(d.get("originNote")), "desc": txt(d.get("desc")),
         "acquire": txt(d.get("acquire")), "traits": traits, "mods": mods,
-        "langs": [s.strip() for s in txt(d.get("langs")).split(",") if s.strip()], "lifespan": life,
+        # D357: talenti razziali e lingue sono abilità del catalogo che la razza concede, per id
+        "traitIds": tratti, "langIds": lingue,
+        "langs": _langs_testo(d), "lifespan": life,
         "relations": [{"race": txt(dct(r).get("race")), "rel": dct(r).get("rel") or "Neutrali"} for r in lst(d.get("rel")) if filled(dct(r).get("race"))],
-        "summary": f"{txt(d.get('origin'))} · {len(traits)} talenti razziali · {ms} · vita {R.fmt_n(life)} anni",
+        "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
 
@@ -510,28 +545,25 @@ def _title_clash(d: dict, c: dict | None) -> str:
 
 
 def title_check(d: dict, ctx: dict) -> list[str]:
+    """D357: solo il nome è obbligatorio. Ciò che è scritto deve però essere sensato (un bonus con un valore che non è
+    un intero, un'evoluzione che torna su sé stessa)."""
     name = txt(d.get("name"))
-    s0 = ("dai un nome al titolo." if len(name) < 2
+    s0 = ("dai un nome al titolo." if not name
           else f"«{name}» esiste già nella libreria." if name_taken(ctx, "titles", name)
           else f"«{name}» è già nel catalogo dei titoli (Mondo → Catalogo → Titoli): assegnalo da lì."
           if name_taken({}, "titles", name, [t["name"] for t in ctx.get("titoli_catalogo") or []])
-          else "scegli la rarità." if d.get("rarity") not in R.RARITIES
-          else "" if filled(d.get("how"), 5) else "scrivi come si ottiene, in una frase.")
+          else "scegli la rarità fra quelle della scala, o nessuna." if d.get("rarity") not in (None, "", *R.RARITIES) else "")
     rows = [dct(b) for b in lst(d.get("bonus"))]
     s1 = ""
-    if any(not txt(b.get("code")) for b in rows):
+    if any(b.get("val") not in (None, "") and as_int(b.get("val"), -999, 999) is None for b in rows):
+        s1 = "ogni bonus vuole un valore intero (o togli la riga)."
+    elif any(b.get("val") not in (None, "", 0, "0") and not txt(b.get("code")) for b in rows):
         s1 = "scegli la statistica di ogni bonus."
-    elif any(as_int(b.get("val"), -999, 999) in (None, 0) for b in rows):
-        s1 = "ogni bonus vuole un valore intero diverso da 0 (o togli la riga)."
-    elif d.get("effType") in ("passivo", "attivo") and not filled(d.get("effText"), 5):
-        s1 = f"descrivi l'effetto {d.get('effType')}."
-    elif not rows and d.get("effType") in (None, "", "nessuno") and not filled(d.get("unlocks")):
-        s1 = "un titolo deve dare almeno un bonus, un effetto o una stat sbloccata."
-    s2 = ("descrivi l'azione scatenante." if not filled(d.get("trigger"), 5)
-          else "un titolo segreto vuole il momento in cui si rivela." if d.get("secret") and not filled(d.get("reveal"), 5) else "")
+    elif d.get("abId") not in (None, "") and as_int(d.get("abId"), 1, 10 ** 9) is None:
+        s1 = "l'abilità concessa si sceglie dal catalogo, per id."
+    s2 = "un titolo segreto vuole il momento in cui si rivela." if d.get("secret") and not filled(d.get("reveal")) else ""
     s3 = ("precedente e successivo non possono coincidere." if d.get("prev") and d.get("prev") == d.get("next")
-          else "il titolo non può evolvere da sé stesso." if d.get("prev") and d.get("prev") == name
-          else "scrivi la condizione per evolvere nel titolo successivo." if d.get("next") and not filled(d.get("evoCond"), 5) else "")
+          else "il titolo non può evolvere da sé stesso." if d.get("prev") and d.get("prev") == name else "")
     c = char_by_id(ctx, d.get("charId"))
     s4 = "personaggio non trovato." if d.get("charId") not in (None, "") and c is None else _title_clash(d, c)
     return [s0, s1, s2, s3, s4]
@@ -570,19 +602,26 @@ def title_delta(bonus: dict, prev_name: str | None, c: dict) -> dict:
 
 
 def title_build(d: dict, ctx: dict) -> dict:
+    """D357: l'abilità che il titolo concede (`abId`) è una concessione, per id; un effetto scritto come testo (bozze
+    di prima: `effType`, `effText`) va nella descrizione, con come si ottiene, i requisiti e ciò che sblocca."""
     c = char_by_id(ctx, d.get("charId"))
-    bonus = R.expand_title_bonus([dct(b) for b in lst(d.get("bonus"))])
-    eff = d.get("effType") if d.get("effType") in ("passivo", "attivo") else None
+    rows = [dct(b) for b in lst(d.get("bonus")) if txt(dct(b).get("code")) and as_int(dct(b).get("val"), -999, 999)]
+    bonus = R.expand_title_bonus(rows)
+    eff = d.get("effType") if d.get("effType") in ("passivo", "attivo") and filled(d.get("effText")) else None
+    rarity = d.get("rarity") if d.get("rarity") in R.RARITIES else None
+    parti = [rarity or "", ", ".join(f"{k} {signed(v)}" for k, v in bonus.items()),
+             "abilità concessa" if as_int(d.get("abId"), 1, 10 ** 9) else "", "segreto" if d.get("secret") else "",
+             f"assegnato a {c['name']}" if c else ""]
     return {
-        "name": txt(d.get("name")), "rarity": d.get("rarity"), "how": txt(d.get("how")), "bonus": bonus,
-        "bonusRows": [{"code": dct(b).get("code"), "val": as_int(dct(b).get("val"), -999, 999)} for b in lst(d.get("bonus"))],
+        "name": txt(d.get("name")), "rarity": rarity, "how": txt(d.get("how")), "bonus": bonus,
+        "bonusRows": [{"code": b.get("code"), "val": as_int(b.get("val"), -999, 999)} for b in rows],
+        "abilita_id": as_int(d.get("abId"), 1, 10 ** 9),
         "effect": {"type": eff, "text": txt(d.get("effText"))} if eff else None, "unlocks": txt(d.get("unlocks")),
         "trigger": txt(d.get("trigger")), "context": txt(d.get("context")), "witnesses": txt(d.get("witnesses")),
         "secret": bool(d.get("secret")), "reveal": txt(d.get("reveal")) if d.get("secret") else "",
         "incompatible": _incompat(d), "prev": d.get("prev") or None, "next": d.get("next") or None,
         "evoCond": txt(d.get("evoCond")) if d.get("next") else "", "assignedTo": c["id"] if c else None,
-        "summary": f"{d.get('rarity')} · {', '.join(f'{k} {signed(v)}' for k, v in bonus.items()) or 'nessun bonus'}"
-                   + (" · segreto" if d.get("secret") else "") + (f" · assegnato a {c['name']}" if c else ""),
+        "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
 

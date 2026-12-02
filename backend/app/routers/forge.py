@@ -17,7 +17,7 @@ from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, 
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
+from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
 from ..serialize import bearer_input, maxes_of, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
@@ -159,6 +159,17 @@ def _set_json(obj: Any, field: str, value: Any) -> None:
     flag_modified(obj, field)
 
 
+def concedibili_forgia(db: Session) -> dict:
+    """Da dove i wizard Classe, Razza e Titolo scelgono ciò che la voce concede (D357): le abilità e gli oggetti del
+    catalogo (`concessioni.per_editor`), più la categoria delle lingue (D60, «Lingua») e le skill che vi stanno."""
+    cat = concessioni.per_editor(db)
+    lingua = abilita.categoria_per_nome(db, "Lingua")
+    lid = lingua.voce_id if lingua is not None and lingua.voce.stato != "archiviata" else None
+    lingue = set(db.scalars(select(Abilita.voce_id).where(Abilita.categoria_id == lid))) if lid is not None else set()
+    return {"abilita": [{**a, "lingua": a["id"] in lingue} for a in cat["abilita"]], "oggetti": cat["oggetti"],
+            "lingua": lid}
+
+
 @router.get("/meta")
 def meta(db: Session = Depends(get_db)):
     """Opzioni dei wizard: costanti della Forgia, PG, contenuti già creati, regni e classi base."""
@@ -192,6 +203,9 @@ def meta(db: Session = Depends(get_db)):
         "kingdoms": regni.nomi(db),  # D289: i regni del catalogo (le bozze tengono il nome: sono testi)
         "session": LF.sessione(db),
         "assignable": list(forge.ASSIGNABLE),
+        # D357: ciò che i wizard Classe, Razza e Titolo concedono si sceglie dal catalogo, per id (abilità e oggetti);
+        # le lingue sono le skill della categoria «Lingua» (`lingua`: il suo id, None se non c'è)
+        "concedibili": concedibili_forgia(db),
         # il wizard Oggetto (pacchetto C): categorie, slot e statistiche fra cui sceglie, per id
         "oggetti": {"categorie": [{k: c[k] for k in ("id", "nome", "genitori", "archiviata")} for c in oggetti.categorie(db)],
                     "slot": [dict(x) for x in rules.SLOTS],

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from .. import abilita, catalogo as voci, creature, dei, devozione, famigli, modificatori, regole, risorse, rules, sfere, statistiche, status
 from .. import concessioni as CONC
+from .. import da_completare as DC
 from .. import statistiche_fonte as SF
 from ..accesso import pg_esistente
 from ..auth import current_user, require_master
@@ -50,6 +51,16 @@ def _campi(data: BaseModel, *, senza: tuple[str, ...] = ()) -> dict:
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "Il nome non può essere vuoto.")
     return campi
+
+
+# ---------------------------------------------------------------- da completare (D360)
+
+@router.get("/da-completare")
+def da_completare(db: Session = Depends(get_db)):
+    """D360: l'elenco unico di ciò che aspetta il Master (app/da_completare.py): gli abbozzi di ogni tipo e le
+    descrizioni che aspettano i loro pezzi (maledizioni D343, esemplari D349). {righe: [{tipo, tipo_nome, sottotipo,
+    id, nome, motivo, pg_id}]}"""
+    return {"righe": DC.elenco(db)}
 
 
 # ---------------------------------------------------------------- modificatori (passo 8)
