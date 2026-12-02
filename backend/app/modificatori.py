@@ -67,7 +67,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
-from . import calcolo, catalogo, rules
+from . import calcolo, catalogo, memo, rules
 from .models import (Abilita, Character, CreaturaIstanza, Modificatore, Npc, PgAbilita, Risorsa,
                      Statistica, Status, StatusIstanza, Voce)
 
@@ -719,7 +719,17 @@ def del_portatore(db: Session, p: Portatore, *, in_uso: Iterable[int] | None = N
     `in_uso` (D112) = le definizioni delle abilità che sta usando, con i loro antenati (`uso.paradigma`, `attivi`):
     le righe di un'abilità passiva con una condizione d'uso valgono solo se l'abilità indicata è fra quelle. Senza
     (la scheda, fuori da un'azione) **tacciono**: restano nell'elenco con `tace`, e la spiegazione di ogni numero
-    le mostra con il motivo."""
+    le mostra con il motivo.
+    Calcolati una volta per sessione, portatore e contesto finché nessuno scrive (app/memo.py, D3950; scelta 4453):
+    la scheda li chiede più volte per lo stesso portatore. Chi chiama riceve una sua copia."""
+    attivi = None if in_uso is None else frozenset(in_uso)
+    if getattr(p, "id", None) is None:
+        return _del_portatore(db, p, attivi)
+    return memo.di_sessione(db, ("modificatori.del_portatore", type(p).__name__, p.id, attivi),
+                            lambda: _del_portatore(db, p, attivi))
+
+
+def _del_portatore(db: Session, p: Portatore, in_uso: frozenset[int] | None) -> list[dict]:
     from . import statistiche_fonte  # import locale: D113 §3, le statistiche che le fonti danno (effetti permanenti)
     mods = calcolo.nel_contesto([*_da_abilita(db, p), *_statistica_modificata(db, p),
                                  *statistiche_fonte.del_portatore(db, p), *_da_status(db, p)], in_uso)

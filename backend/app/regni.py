@@ -222,7 +222,7 @@ def terra_di_nessuno(db: Session, p: Possedimento) -> bool:
 def _tipi(db: Session) -> dict[int, TipoPossedimento]:
     """I tipi di possedimento per id, in ordine di id, letti una volta per sessione finché nessuno scrive (scelta
     4104). Nessuno li modifica da qui: chi li cambia li legge con `_tipo_possedimento`."""
-    return memo.di_sessione(db, "regni.tipi", lambda: {t.voce_id: t for t in db.scalars(
+    return memo.di_catalogo(db, "regni.tipi", lambda: {t.voce_id: t for t in db.scalars(
         select(TipoPossedimento).order_by(TipoPossedimento.voce_id))}, copia=False)
 
 

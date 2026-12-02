@@ -33,7 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calcolo, rules
+from . import calcolo, memo, rules
 from .models import Character, DonoStatistica, FonteStatistica, Npc, Statistica, Voce
 
 Portatore = Character | Npc
@@ -126,12 +126,21 @@ def _valide(db: Session, righe: Any, fonte: Voce | None = None) -> list[dict]:
 # ---------------------------------------------------------------- lettura
 
 def _nomi_statistiche(db: Session, ids: Iterable[int]) -> dict[int, tuple[str, str]]:
-    ids = set(ids)
+    ids = tuple(sorted(set(ids)))
     if not ids:
         return {}
-    return {sid: (codice, nome) for sid, codice, nome in db.execute(
-        select(Statistica.voce_id, Statistica.codice, Voce.nome).join(Voce, Voce.id == Statistica.voce_id)
-        .where(Statistica.voce_id.in_(ids)))}
+    return memo.di_catalogo(db, ("statistiche_fonte.nomi", ids), lambda: {
+        sid: (codice, nome) for sid, codice, nome in db.execute(
+            select(Statistica.voce_id, Statistica.codice, Voce.nome).join(Voce, Voce.id == Statistica.voce_id)
+            .where(Statistica.voce_id.in_(ids)))}, copia=False)
+
+
+def _vincolate(db: Session, fonti: tuple[int, ...]) -> list[FonteStatistica]:
+    """Le righe vincolate di quelle fonti, per id: lette una volta per sessione finché nessuno scrive il catalogo
+    (app/memo.py, scelta 4452). Chi le riceve non le modifica."""
+    return memo.di_catalogo(db, ("statistiche_fonte.vincolate", fonti), lambda: list(db.scalars(
+        select(FonteStatistica).where(FonteStatistica.fonte_id.in_(fonti), FonteStatistica.vincolata.is_(True))
+        .order_by(FonteStatistica.id))), copia=False)
 
 
 NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto"}  # D164
@@ -324,9 +333,7 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
     if not fonti and not doni:
         return []
     per_id = {f["voce_id"]: f for f in fonti}
-    vinc = list(db.scalars(select(FonteStatistica).where(FonteStatistica.fonte_id.in_(per_id),
-                                                         FonteStatistica.vincolata.is_(True))
-                           .order_by(FonteStatistica.id))) if per_id else []
+    vinc = _vincolate(db, tuple(per_id)) if per_id else []
     nomi = _nomi_statistiche(db, {r.statistica_id for r in vinc} | {d.statistica_id for d in doni})
     voci = {vid: (tipo, nome) for vid, tipo, nome in db.execute(
         select(Voce.id, Voce.tipo, Voce.nome).where(Voce.id.in_({d.fonte_id for d in doni})))} if doni else {}

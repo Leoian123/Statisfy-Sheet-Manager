@@ -109,7 +109,7 @@ def _rarita(v) -> str | None:
 # ---------------------------------------------------------------- l'albero
 
 def _genitori(db: Session) -> dict[int, int | None]:
-    return memo.di_sessione(db, "classi.genitori", lambda: dict(db.execute(select(Classe.voce_id, Classe.parent_id)).all()))
+    return memo.di_catalogo(db, "classi.genitori", lambda: dict(db.execute(select(Classe.voce_id, Classe.parent_id)).all()))
 
 
 def antenate(db: Session, classe_id: int, genitori: Mapping[int, int | None] | None = None) -> list[int]:

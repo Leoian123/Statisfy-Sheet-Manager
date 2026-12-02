@@ -244,20 +244,25 @@ def con_flag(db: Session, tipo: str, flag: str) -> list[int]:
 
 
 def flag_di(db: Session, voce_ids) -> dict[int, list[str]]:
-    """I flag di più voci in una sola lettura: {id della voce: [flag, …]}. Chi non ne ha non compare."""
-    ids = sorted({i for i in voce_ids if i is not None})
-    out: dict[int, list[str]] = {}
-    if ids:
+    """I flag di più voci in una sola lettura: {id della voce: [flag, …]}. Chi non ne ha non compare. Letti una volta
+    per sessione e per gruppo di voci finché nessuno scrive il catalogo (app/memo.py, scelta 4452)."""
+    ids = tuple(sorted({i for i in voce_ids if i is not None}))
+    if not ids:
+        return {}
+
+    def calcola() -> dict[int, list[str]]:
+        out: dict[int, list[str]] = {}
         for vid, flag in db.execute(select(VoceFlag.voce_id, VoceFlag.flag).where(VoceFlag.voce_id.in_(ids))
                                     .order_by(VoceFlag.voce_id, VoceFlag.flag)):
             out.setdefault(vid, []).append(flag)
-    return out
+        return out
+    return memo.di_catalogo(db, ("catalogo.flag_di", ids), calcola)
 
 
 def nomi(db: Session) -> dict[int, str]:
     """Il nome di ogni voce del catalogo, {id: nome}, in una sola lettura per sessione finché nessuno scrive
     (app/memo.py; scelta 4103). Nessuno modifica il dizionario: si legge con `nome`."""
-    return memo.di_sessione(db, "catalogo.nomi", lambda: dict(db.execute(select(Voce.id, Voce.nome)).all()),
+    return memo.di_catalogo(db, "catalogo.nomi", lambda: dict(db.execute(select(Voce.id, Voce.nome)).all()),
                             copia=False)
 
 
@@ -266,7 +271,7 @@ def nome(db: Session, vid) -> str | None:
     `db.get`): un nome cambiato e non ancora scritto è già quello nuovo."""
     if vid is None:
         return None
-    if memo.in_sospeso(db):
+    if memo.in_sospeso_nel_catalogo(db):
         v = db.get(Voce, vid)
         return v.nome if v is not None else None
     return nomi(db).get(vid)
