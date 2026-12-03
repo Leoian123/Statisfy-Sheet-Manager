@@ -70,14 +70,15 @@ def test_elimina_e_sposta(client, master, mondo):
 
 
 def test_chi_vede_i_legami_nuovi(client, master, p1, p2, mondo):
+    """D370: un legame è di chi lo prova. Nasce visibile solo all'autore e al Master, anche quello del Master e anche
+    quando punta al PG di un altro giocatore; non è più un'impostazione, e «tutti» non c'è."""
     a, b = mondo["a"], mondo["b"]
     st = client.get(U, headers=master).json()
-    assert st["vis_master"] == "tutti" and st["vis_giocatori"] == "nessuno"
-    r = client.put(U, json={"vis_master": "nessuno", "vis_giocatori": "tutti"}, headers=master)
-    assert r.status_code == 200 and r.json()["vis_giocatori"] == "tutti"
-    assert client.put(U, json={"vis_master": "alcuni"}, headers=master).status_code == 422
+    assert "vis_master" not in st and "vis_giocatori" not in st
+    assert client.put(U, json={"vis_master": "tutti"}, headers=master).status_code == 405
     assert _post(client, master, da=f"pg:{a}", a=f"pg:{b}").json()["visibilita"] == "nessuno"
-    assert _post(client, p1, char_id=a, da=f"pg:{a}", a=f"pg:{b}", tipo="amore").json()["visibilita"] == "tutti"
-    assert [l["tipo"] for l in client.get(f"/api/legami?char_id={b}", headers=p2).json()["legami"]] == ["amore"]
+    assert _post(client, p1, char_id=a, da=f"pg:{a}", a=f"pg:{b}", tipo="amore").json()["visibilita"] == "nessuno"
+    assert _post(client, master, da=f"pg:{b}", a=f"pg:{a}", tipo="lavoro", visibilita="tutti").status_code == 422
+    assert client.get(f"/api/legami?char_id={b}", headers=p2).json()["legami"] == []  # né del Master né di Kelvin
     rie = client.get(U, headers=master).json()["riepilogo"]
-    assert rie["legami"] == 2 and rie["legami_giocatori"] == 1 and rie["legami_giocatori_privati"] == 0
+    assert rie["legami"] == 2 and rie["legami_giocatori"] == 1 and rie["legami_giocatori_privati"] == 1

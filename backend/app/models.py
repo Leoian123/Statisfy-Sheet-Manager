@@ -343,7 +343,8 @@ class Legame(Base):
     """Freccia della mappa dei legami (alla «relationship map» di Vampire): da un nodo a un altro, con un tipo e una
     nota. Nodi: "pg:<id>", "png:<id>", "per:<id>" (persona scritta a mano, vedi MappaPersona).
     `char_id` = PG nella cui mappa sta il legame (scritto dal giocatore); NULL = legame del Master.
-    Chi lo vede lo decide il Master: "nessuno" (solo l'autore e il Master), "alcuni" (`visibile_a`), "tutti".
+    Chi lo vede (D370): "nessuno" (solo l'autore e il Master) oppure "alcuni" (i PG in `visibile_a`, a cui il Master
+    l'ha rivelato). «Tutti» non c'è più (revisione 0080): un legame è di chi lo prova.
     I segreti stanno a parte (SegretoLegame, rotte /api/legami/segreti)."""
     __tablename__ = "legami"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -405,13 +406,11 @@ class MappaPersona(Base):
 
 class LegamiImpostazioni(Base):
     """Le piccole regole della mappa dei legami decise dal Master (una riga sola, id 1): i tipi di legame
-    ([{key, label, tono, nascosto}], in ordine; i tipi di base mancanti si aggiungono in coda) e chi vede i legami nuovi
-    (`vis_master` per i suoi, `vis_giocatori` per quelli scritti dai giocatori)."""
+    ([{key, label, tono, nascosto}], in ordine; i tipi di base mancanti si aggiungono in coda). Chi vede i legami nuovi
+    non è più un'impostazione (D370, revisione 0080): nascono visibili solo all'autore e al Master."""
     __tablename__ = "legami_impostazioni"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tipi: Mapped[list] = mapped_column(JSON, default=list)
-    vis_master: Mapped[str] = mapped_column(String(10), default="tutti")
-    vis_giocatori: Mapped[str] = mapped_column(String(10), default="nessuno")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 

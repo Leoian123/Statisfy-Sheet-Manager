@@ -759,7 +759,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
   const [tipo, setTipo] = useState(l?.tipo ?? "");
   const [nota, setNota] = useState(l?.nota ?? "");
   const [reciproco, setReciproco] = useState(l?.reciproco ?? false);
-  const [vis, setVis] = useState<Visibilita>(l?.visibilita ?? "tutti");
+  const [vis, setVis] = useState<Visibilita>(l?.visibilita ?? "nessuno");
   const [visA, setVisA] = useState<number[]>(l?.visibile_a ?? []);
   const [conSegreto, setConSegreto] = useState(!!l?.segreto);
   const [sTipo, setSTipo] = useState(l?.segreto?.tipo ?? "");
@@ -898,8 +898,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
             <span className="label">Chi lo vede</span>
             <div className="seg lg-seg" role="group" aria-label="Chi lo vede">
               <button type="button" aria-pressed={vis === "nessuno"} onClick={() => setVis("nessuno")}>{l?.char_id != null ? "Solo l'autore" : "Nessun giocatore"}</button>
-              <button type="button" aria-pressed={vis === "alcuni"} onClick={() => setVis("alcuni")}>Alcuni</button>
-              <button type="button" aria-pressed={vis === "tutti"} onClick={() => setVis("tutti")}>Tutti i giocatori</button>
+              <button type="button" aria-pressed={vis === "alcuni"} onClick={() => setVis("alcuni")}>Rivela ad alcuni</button>
             </div>
             {vis === "alcuni" && (
               <div className="lg-chips-sel">
@@ -909,11 +908,11 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
               </div>
             )}
             <span className="hint">{vis === "nessuno" ? (l?.char_id != null ? `Lo vedete solo tu e ${l.autore}.` : "Resta tuo: i giocatori non lo vedono.")
-              : vis === "alcuni" ? "Lo vedono solo i personaggi spuntati." : "Compare nella mappa di ogni giocatore."}</span>
+              : "Lo vedono anche i personaggi spuntati."}</span>
           </div>
         ) : (
           <p className="hint">{l && l.visibilita !== "nessuno"
-            ? `Il Master l'ha reso visibile ${l.visibilita === "tutti" ? "a tutto il gruppo" : "ad alcuni personaggi"}.`
+            ? "Il Master l'ha rivelato ad alcuni personaggi."
             : "Lo vedete tu e il Master: è lui a decidere se mostrarlo ad altri."}</p>
         )}
 

@@ -166,7 +166,6 @@ export function frase(l: Pick<Legame, "da" | "a" | "reciproco">, nomi: Record<st
 }
 
 export function visLabel(v: Visibilita, master: boolean, quanti = 0): string {
-  if (v === "tutti") return master ? "Visibile a tutti i giocatori" : "Lo vedono tutti";
   if (v === "alcuni") return quanti === 1 ? "Visibile a 1 personaggio" : `Visibile a ${quanti} personaggi`;
   return master ? "Nascosto ai giocatori" : "Solo tu (e il Master)";
 }

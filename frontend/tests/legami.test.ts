@@ -4,7 +4,7 @@ import type { Legame } from "../src/api/legami.ts";
 import { corto, curvature, disponi, filtra, frase, iniziali, inizialiUniche, percorso, riquadro, vicini, visLabel } from "../src/lib/legami.ts";
 
 const L = (id: number, da: string, a: string, extra: Partial<Legame> = {}): Legame => ({
-  id, da, a, tipo: "amicizia", nota: "", reciproco: false, char_id: null, autore: "Master", mio: true, visibilita: "tutti",
+  id, da, a, tipo: "amicizia", nota: "", reciproco: false, char_id: null, autore: "Master", mio: true, visibilita: "alcuni",
   visibile_a: [], segreto: null, rivelato_a: [], scoperto: false, version: 1, updated_at: "", ...extra,
 });
 

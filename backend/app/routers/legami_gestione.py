@@ -4,7 +4,6 @@ senza toccare il codice.
 - Tipi di legame: rinominarli, cambiarne il tono (colore della freccia), nasconderli (non si scelgono più per i legami
   nuovi, quelli esistenti restano), riordinarli, aggiungerne di propri ed eliminare quelli propri. Un tipo in uso si
   elimina solo spostando i suoi legami e segreti su un altro tipo (`sposta_in`); i tipi di base si nascondono soltanto.
-- Chi vede i legami nuovi: quelli del Master (`vis_master`) e quelli scritti dai giocatori (`vis_giocatori`).
 - Un riepilogo di quello che aspetta il Master nella mappa.
 
 Ogni rotta risponde con lo stato intero, così la finestra si ridisegna con una sola risposta."""
@@ -26,15 +25,6 @@ router = APIRouter(prefix="/api/legami/impostazioni", tags=["legami"], dependenc
 MAX_TIPI = 40
 LABEL_MAX = 30
 Tono = Literal["positivo", "neutro", "teso", "negativo"]
-VisNuovi = Literal["tutti", "nessuno"]
-
-
-class RegoleIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    vis_master: VisNuovi | None = None
-    vis_giocatori: VisNuovi | None = None
-
-
 class TipoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     label: str = Field(max_length=LABEL_MAX * 2)
@@ -65,8 +55,6 @@ def stato(ctx: Ctx) -> dict:
             segreti[s.tipo] = segreti.get(s.tipo, 0) + 1
     return {
         "tipi": [{"key": k, **v, "usati": usati.get(k, 0), "segreti": segreti.get(k, 0)} for k, v in ctx.tipi.items()],
-        "vis_master": ctx.imp.vis_master if ctx.imp.vis_master in ("tutti", "nessuno") else "tutti",
-        "vis_giocatori": ctx.imp.vis_giocatori if ctx.imp.vis_giocatori in ("tutti", "nessuno") else "nessuno",
         "riepilogo": {
             "legami": len(ctx.legami),
             "legami_giocatori": sum(1 for l in ctx.legami if l.char_id is not None),
@@ -114,18 +102,6 @@ def _tipo(t: dict[str, dict], key: str) -> dict:
 
 @router.get("")
 def leggi(db: Session = Depends(get_db)):
-    return stato(Ctx(db))
-
-
-@router.put("")
-@in_fila
-def regole(data: RegoleIn, db: Session = Depends(get_db)):
-    ctx = Ctx(db)
-    if data.vis_master is not None:
-        ctx.imp.vis_master = data.vis_master
-    if data.vis_giocatori is not None:
-        ctx.imp.vis_giocatori = data.vis_giocatori
-    salva(db, ctx, ctx.tipi)
     return stato(Ctx(db))
 
 

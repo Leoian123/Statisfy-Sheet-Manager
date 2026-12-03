@@ -3,8 +3,9 @@ PNG e persone scritte a mano.
 
 - Ogni giocatore compone la mappa del proprio PG: i legami che scrive stanno nella sua mappa (`char_id`).
   Può collegare qualsiasi PG, i PNG che già conosce (compaiono in un legame che vede) e le persone che scrive lui.
-- Chi vede cosa lo decide il Master: i legami nascono visibili solo all'autore (e al Master); il Master li condivide
-  con "alcuni" (`visibile_a`) o "tutti", anche quelli scritti dai giocatori.
+- Un legame è di chi lo prova (D370): lo vedono solo chi l'ha scritto (il PG nella cui mappa sta) e il Master, anche
+  quando punta al PG di un altro giocatore. Il Master lo **rivela** a PG scelti ("alcuni", `visibile_a`); a tutti
+  insieme no. La mappa completa è solo del Master.
 - I segreti (verità dietro un legame) stanno a parte: tabella SegretoLegame e rotte /api/legami/segreti
   (routers/segreti.py), solo Master. Qui la mappa li mostra a chi li conosce.
 - Il Master collega una persona scritta da un giocatore a un PNG dell'archivio (o ne crea uno al volo): per il Master
@@ -50,7 +51,7 @@ TIPI_BASE: dict[str, tuple[str, str]] = {
 }
 TONI = ("positivo", "neutro", "teso", "negativo")
 Tipo = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,20}$")]   # chiave di un tipo: esistenza e «nascosto» li controlla tipo_ok
-Visibilita = Literal["nessuno", "alcuni", "tutti"]
+Visibilita = Literal["nessuno", "alcuni"]  # D370: niente «tutti»
 
 MAX_LEGAMI_PG = 200      # per mappa di un PG
 MAX_LEGAMI_MASTER = 2000
@@ -94,7 +95,7 @@ def ids(v: list[int]) -> list[int]:
 
 def impostazioni(db: Session) -> LegamiImpostazioni:
     """La riga delle impostazioni; se non c'è ancora, quella predefinita (non salvata)."""
-    return db.get(LegamiImpostazioni, 1) or LegamiImpostazioni(id=1, tipi=[], vis_master="tutti", vis_giocatori="nessuno")
+    return db.get(LegamiImpostazioni, 1) or LegamiImpostazioni(id=1, tipi=[])
 
 
 def tipi(db: Session, imp: LegamiImpostazioni | None = None) -> dict[str, dict]:
@@ -139,7 +140,7 @@ class LegameIn(BaseModel):
     tipo: Tipo
     nota: str = Field("", max_length=NOTA_MAX)
     reciproco: bool = False
-    visibilita: Visibilita | None = None          # solo Master (default "tutti" per i suoi, "nessuno" per i giocatori)
+    visibilita: Visibilita | None = None          # solo Master; un legame nasce "nessuno" (D370)
     visibile_a: list[int] | None = Field(None, max_length=50)
     _n = field_validator("nota")(testo)
 
@@ -249,8 +250,6 @@ class Ctx:
 
 def _vede(l: Legame, viewer: int) -> bool:
     if l.char_id == viewer:
-        return True
-    if l.visibilita == "tutti":
         return True
     return l.visibilita == "alcuni" and viewer in (l.visibile_a or [])
 
@@ -552,10 +551,8 @@ def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depen
         raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
     l = Legame(char_id=autore, autore_id=user.id, da=da, a=a, tipo=data.tipo, nota=data.nota, reciproco=data.reciproco,
                visibilita="nessuno", visibile_a=[], created_at=now(), updated_at=now())
-    # chi vede i legami nuovi lo decide il Master nella finestra «Mappa dei legami» (di norma: i suoi tutti, quelli dei
-    # giocatori solo l'autore); il Master può sempre indicarlo legame per legame
-    predef = ctx.imp.vis_master if user.role == "master" and autore is None else ctx.imp.vis_giocatori
-    _applica_visibilita(ctx, l, data.visibilita or (predef if predef in ("tutti", "nessuno") else "nessuno"), data.visibile_a)
+    # D370: un legame nasce visibile solo all'autore e al Master; il Master può rivelarlo subito a PG scelti
+    _applica_visibilita(ctx, l, data.visibilita or "nessuno", data.visibile_a)
     db.add(l)
     db.commit()
     ctx.legami.append(l)

@@ -549,9 +549,9 @@ Frecce con un tipo e una nota fra PG (`pg:<id>`), PNG (`png:<id>`) e persone scr
 map» di Vampire. Tipi: famiglia, amore, amicizia, alleanza, mentore (positivi; «da» è il mentore di «a») · conoscenza, lavoro (neutri) · debito, rivalita (tesi) ·
 ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Legami (Master).
 - Ogni giocatore compone la mappa del suo PG (`char_id`); il Master scrive legami suoi (`char_id` null) e vede tutto.
-- **Chi vede cosa lo decide il Master**: i legami di un giocatore nascono `nessuno` (lui e il Master); solo il Master imposta
-  `visibilita` `nessuno` | `alcuni` (`visibile_a`: id dei PG) | `tutti`, anche sui legami dei giocatori (dal giocatore → 403).
-  I legami del Master nascono `tutti` se non indicato.
+- **Un legame è di chi lo prova** (D370): ogni legame nasce `nessuno`, cioè lo vedono solo chi l'ha scritto e il Master,
+  anche quando punta al PG di un altro giocatore. Solo il Master lo rivela a PG scelti: `visibilita` `nessuno` | `alcuni`
+  (`visibile_a`: id dei PG), anche sui legami dei giocatori (dal giocatore → 403). `tutti` non esiste più (422).
 - Un giocatore collega PG qualsiasi, i PNG che già conosce (compaiono in un legame che vede) e le persone che ha scritto lui.
   Una persona collegata dal Master a un PNG resta, per il giocatore, un nodo a sé col nome che le ha dato lui: chiave, nome e
   legami del PNG non trapelano (il PNG non diventa «conosciuto»). Il Master la vede fusa nel PNG (`alias` sul nodo).
@@ -589,12 +589,10 @@ lo stesso del legame) e una `nota`; lo vedono il Master e i PG in `rivelato_a`. 
 ### Gestione della mappa (`/api/legami/impostazioni`, solo Master)
 
 La finestra «Mappa dei legami» nell'area Master (Sessioni e regole). Ogni rotta risponde con lo stato intero:
-`{tipi: [{key, label, tono, nascosto, base, usati, segreti}], vis_master, vis_giocatori, riepilogo: {legami, legami_giocatori,
+`{tipi: [{key, label, tono, nascosto, base, usati, segreti}], riepilogo: {legami, legami_giocatori,
 legami_giocatori_privati, persone_da_collegare, segreti, segreti_rivelati}}`.
 
 - `GET /api/legami/impostazioni` → stato.
-- `PUT /api/legami/impostazioni` `{vis_master?, vis_giocatori?}` (`tutti` | `nessuno`): chi vede i legami nuovi del Master e dei
-  giocatori (di norma `tutti` e `nessuno`). Il Master può sempre indicarlo legame per legame.
 - `POST /api/legami/impostazioni/tipi` `{label ≤30, tono}` → 201: tipo nuovo (chiave `x_<nome>`). 409 nome già usato, 422 oltre 40 tipi.
 - `PATCH /api/legami/impostazioni/tipi/{key}` `{label?, tono?, nascosto?, sposta?: -1|1}`: rinomina, colore, nascosto (non si sceglie
   per i legami nuovi, gli esistenti restano; almeno uno resta disponibile), ordine.

@@ -3,7 +3,8 @@
 import { request } from "./client";
 
 export type Tono = "positivo" | "neutro" | "teso" | "negativo";
-export type Visibilita = "nessuno" | "alcuni" | "tutti";
+/** D370: un legame lo vedono l'autore e il Master («nessuno») o, in più, i PG a cui il Master l'ha rivelato («alcuni»). */
+export type Visibilita = "nessuno" | "alcuni";
 export type TipoNodo = "pg" | "png" | "persona";
 
 /** `nascosto`: il Master l'ha tolto dalla scelta per i legami nuovi (quelli esistenti lo tengono). */
@@ -109,12 +110,10 @@ export const segretiApi = {
   elimina: (id: number) => request<void>("DELETE", `/legami/segreti/${id}`),
 };
 
-/** Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): tipi di legame e chi vede i legami nuovi. */
+/** Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): i tipi di legame e un riepilogo. */
 export interface TipoGestito extends TipoLegame { base: boolean; usati: number; segreti: number }
 export interface Impostazioni {
   tipi: TipoGestito[];
-  vis_master: "tutti" | "nessuno";
-  vis_giocatori: "tutti" | "nessuno";
   riepilogo: {
     legami: number; legami_giocatori: number; legami_giocatori_privati: number;
     persone_da_collegare: number; segreti: number; segreti_rivelati: number;
@@ -124,7 +123,6 @@ export interface Impostazioni {
 const IMP = "/legami/impostazioni";
 export const gestioneApi = {
   leggi: () => request<Impostazioni>("GET", IMP),
-  regole: (d: { vis_master?: "tutti" | "nessuno"; vis_giocatori?: "tutti" | "nessuno" }) => request<Impostazioni>("PUT", IMP, d),
   nuovoTipo: (d: { label: string; tono: Tono }) => request<Impostazioni>("POST", `${IMP}/tipi`, d),
   modificaTipo: (key: string, d: { label?: string; tono?: Tono; nascosto?: boolean; sposta?: -1 | 1 }) =>
     request<Impostazioni>("PATCH", `${IMP}/tipi/${encodeURIComponent(key)}`, d),

@@ -24,7 +24,8 @@ def _post(client, h, **kw):
 
 def test_master_vede_tutto_giocatore_solo_il_visibile(client, master, p1, p2, mondo):
     a, b, n1, n2 = mondo["a"], mondo["b"], mondo["n1"], mondo["n2"]
-    r = _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="debito", nota="gli deve un favore", visibilita="tutti")
+    r = _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="debito", nota="gli deve un favore",
+              visibilita="alcuni", visibile_a=[a, b])
     assert r.status_code == 201, r.text
     _post(client, master, da=f"png:{n2}", a=f"png:{n1}", tipo="ostilita", visibilita="nessuno")
     _post(client, master, da=f"png:{n2}", a=f"pg:{b}", tipo="paura", visibilita="alcuni", visibile_a=[b])
@@ -44,7 +45,8 @@ def test_master_vede_tutto_giocatore_solo_il_visibile(client, master, p1, p2, mo
 
 def test_segreto_e_rivelazione(client, master, p1, p2, mondo):
     a, b, n1 = mondo["a"], mondo["b"], mondo["n1"]
-    lid = _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="amicizia", nota="sembra un amico").json()["id"]
+    lid = _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="amicizia", nota="sembra un amico",
+                visibilita="alcuni", visibile_a=[a, b]).json()["id"]
     r = client.post("/api/legami/segreti", json={"legame_id": lid, "tipo": "ostilita", "nota": "lo vende alla gilda"}, headers=master)
     assert r.status_code == 201, r.text
     sid = r.json()["id"]
@@ -90,7 +92,8 @@ def test_giocatore_compone_la_sua_mappa(client, master, p1, p2, mondo):
     r = _post(client, p1, char_id=a, da=f"pg:{a}", a=pk, tipo="lavoro", nota="mi ripara la lancia")
     assert r.status_code == 201 and r.json()["mio"]
     # la visibilita' la decide il Master
-    assert _post(client, p1, char_id=a, da=f"pg:{a}", a=f"pg:{b}", tipo="rivalita", visibilita="tutti").status_code == 403
+    assert _post(client, p1, char_id=a, da=f"pg:{a}", a=f"pg:{b}", tipo="rivalita", visibilita="alcuni",
+                 visibile_a=[b]).status_code == 403
     r = _post(client, p1, char_id=a, da=f"pg:{a}", a=f"pg:{b}", tipo="rivalita")
     assert r.status_code == 201 and r.json()["visibilita"] == "nessuno"
     # doppione → 409
@@ -102,10 +105,12 @@ def test_giocatore_compone_la_sua_mappa(client, master, p1, p2, mondo):
     m = client.get("/api/legami", headers=master).json()
     assert {l["autore"] for l in m["legami"]} == {"Kelvin"}
     assert [p["nome"] for p in m["da_collegare"]] == ["il fabbro"]
-    # condiviso con tutti → b lo vede ma non può toccarlo
+    # D370: «tutti» non c'è più; il Master lo rivela a b → b lo vede ma non può toccarlo
     lid = [l for l in m["legami"] if l["tipo"] == "rivalita"][0]["id"]
-    assert client.patch(f"/api/legami/{lid}", json={"visibilita": "tutti"}, headers=p1).status_code == 403
-    assert client.patch(f"/api/legami/{lid}", json={"visibilita": "tutti"}, headers=master).status_code == 200
+    assert client.patch(f"/api/legami/{lid}", json={"visibilita": "tutti"}, headers=master).status_code == 422
+    rivela = {"visibilita": "alcuni", "visibile_a": [b]}
+    assert client.patch(f"/api/legami/{lid}", json=rivela, headers=p1).status_code == 403
+    assert client.patch(f"/api/legami/{lid}", json=rivela, headers=master).status_code == 200
     v2 = client.get(f"/api/legami?char_id={b}", headers=p2).json()
     assert len(v2["legami"]) == 1 and v2["legami"][0]["autore"] == "Kelvin" and not v2["legami"][0]["mio"]
     assert client.patch(f"/api/legami/{lid}", json={"nota": "hack"}, headers=p2).status_code == 404
@@ -205,7 +210,7 @@ def test_eliminare_persona_e_pg_pulisce_i_legami(client, master, p1, p2, mondo):
     _post(client, p1, char_id=a, da=f"pg:{a}", a=per["key"])
     assert client.delete(f"/api/legami/persone/{per['id']}", headers=p1).status_code == 204
     assert client.get(f"/api/legami?char_id={a}", headers=p1).json()["legami"] == []
-    _post(client, master, da=f"pg:{a}", a=f"pg:{b}", visibilita="tutti")
+    _post(client, master, da=f"pg:{a}", a=f"pg:{b}", visibilita="alcuni", visibile_a=[b])
     assert client.delete(f"/api/characters/{a}", headers=master).status_code == 204
     assert client.get("/api/legami", headers=master).json()["legami"] == []
     assert client.get(f"/api/legami?char_id={b}", headers=p2).json()["legami"] == []
@@ -226,7 +231,7 @@ def test_campi_extra_e_anteprima_sola_lettura(client, master, p1, mondo):
     r = _post(client, master, char_id=a, da=f"pg:{a}", a=f"pg:{mondo['b']}", tipo="lavoro")
     assert r.status_code == 201 and r.json()["char_id"] == a
     assert _post(client, master, char_id=424242, da=f"pg:{a}", a=f"pg:{mondo['b']}").status_code == 404
-    _post(client, master, da=f"pg:{a}", a=f"pg:{mondo['b']}", visibilita="tutti")
+    _post(client, master, da=f"pg:{a}", a=f"pg:{mondo['b']}", visibilita="alcuni", visibile_a=[a])
     prev = client.get(f"/api/legami?come={a}", headers=master).json()
     assert all(not l["mio"] for l in prev["legami"])
     assert client.get("/api/legami?come=424242", headers=master).status_code == 404
@@ -237,7 +242,7 @@ def test_campi_extra_e_anteprima_sola_lettura(client, master, p1, mondo):
 
 def test_giocatore_non_vede_classe_altrui_ne_morte_dei_png(client, master, p1, mondo):
     a, b, n1 = mondo["a"], mondo["b"], mondo["n1"]
-    _post(client, master, da=f"png:{n1}", a=f"pg:{b}", visibilita="tutti")
+    _post(client, master, da=f"png:{n1}", a=f"pg:{b}", visibilita="alcuni", visibile_a=[a])
     from app.db import SessionLocal
     from app.models import Npc
     with SessionLocal() as db:
@@ -293,7 +298,7 @@ def test_disposizione_salvata_per_utente(client, master, p1, p2, mondo):
 
 def test_nodi_della_mappa_nel_diario(client, master, p1, mondo):
     a, n1, n2 = mondo["a"], mondo["n1"], mondo["n2"]
-    _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="debito", visibilita="tutti")
+    _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="debito", visibilita="alcuni", visibile_a=[a])
     per = client.post("/api/legami/persone", json={"char_id": a, "nome": "il fabbro"}, headers=p1).json()
     att = client.get(f"/api/journal/attachables?char_id={a}", headers=p1).json()["png"]
     assert {x["ref"] for x in att} == {f"png:{n1}", per["key"]}
@@ -321,7 +326,7 @@ def test_gettoni_dei_png(client, master, p1, mondo):
             db.get(Npc, i).scheda = {"ritratto": {"descrizione": "", "immagini": [
                 {"id": "x", "src": "data:image/png;base64,AAAA", "principale": False}, {"id": "y", "src": img, "principale": True}]}}
         db.commit()
-    _post(client, master, da=f"png:{n1}", a=f"pg:{a}", visibilita="tutti")
+    _post(client, master, da=f"png:{n1}", a=f"pg:{a}", visibilita="alcuni", visibile_a=[a])
     _post(client, master, da=f"png:{n2}", a=f"pg:{a}", tipo="paura", visibilita="nessuno")
     m = {n["key"]: n for n in client.get("/api/legami", headers=master).json()["nodi"]}
     assert m[f"png:{n1}"]["gettone"] and m[f"png:{n1}"]["gettone"] == m[f"png:{n2}"]["gettone"]

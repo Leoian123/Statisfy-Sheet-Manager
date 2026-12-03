@@ -3230,6 +3230,25 @@ L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, 
 - Ogni tiro dato a mano resta segnato nel registro («Tiri dati a mano: …»), del Master come del giocatore, così si vede quali risultati vengono dal tavolo.
 - Nato dal giro TRIZ del 03/12/2026 sull'harness per l'LLM: un client (anche un LLM che agisce per un giocatore) non deve potersi scegliere il tiro massimo, se il Master non lo vuole. Scelte tecniche 4900–4909.
 
+## D370 — Un legame è di chi lo prova
+
+L'autore (03/12, guardando la mappa dei legami di un giocatore): «Lock così come qualsiasi altro PG non deve poter vedere i legami altrui; la tab completa dei legami deve poterla vedere solo il Master.»
+
+- Un legame lo vedono **solo chi l'ha scritto** (il PG nella cui mappa sta) **e il Master**. Vale anche per i legami del Master e anche quando il legame punta al PG di un altro giocatore: Lock non sa che Eric lo odia.
+- Il Master può **rivelare** un legame a PG scelti (è la fonte «il Master rivela» di D354); a tutti insieme no. Spariscono «visibile a tutti» e l'impostazione di chi vede i legami nuovi.
+- La mappa completa è solo del Master; il giocatore vede la mappa del proprio PG.
+- È un caso di D354: quando la visione sarà un pezzo solo, `visibile_a` diventa una sua riga. Scelte tecniche 4910–4914.
+
+## D371 — La visione: lettura contro furtività, compagni, alleati, organizzazioni
+
+L'autore (03/12), sullo studio di D354 ([STUDIO_VISIONE.md](STUDIO_VISIONE.md)): si fa D354 **intero**.
+
+- Senza visione, di un PNG o di una creatura il giocatore vede la vita come **stato a parole** (Illeso, Ferito, Gravemente ferito, A terra), mai il numero; nel pannello «Come è calcolato» i **passi suoi**, quelli che nominano valori del bersaglio senza numeri; nel registro **il danno o la cura che ha fatto** resta.
+- **Soglia fissa**: lettura e furtività sono due derivate di ogni portatore; se la lettura di chi guarda è almeno la furtività di chi è guardato, la percezione dà il suo grado pieno, altrimenti un grado sotto. Niente dadi.
+- **Compagni del gruppo** (D125): se ne vedono le risorse esatte, non statistiche né scheda. Degli altri PG il minimo (nome, fascia, stato a parole). Un PNG o un esemplare nel gruppo vale come un compagno; il proprio famiglio si vede per intero.
+- **Chi guarda è un PG** (o un PNG, un esemplare): un giocatore con più PG non somma ciò che sanno.
+- **Un'organizzazione è un osservatore**: una visione data a lei vale per ogni membro finché ne fa parte.
+
 ---
 
 ## Scelte tecniche
@@ -5275,6 +5294,13 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4903. **Il segno nel registro lo mette il motore** (`Ctx.a_mano`, `Ctx.segna_a_mano`): un tiro preso da `tiri` invece che dal generatore finisce in `tiri_a_mano` e in una riga «Tiri dati a mano: <nome del tiro> <valore>.» alla fine di `act` e `react`, con il nome della richiesta, mai la chiave. Le risposte portano `tiri_a_mano`.
 4904. **Chi può dare i tiri** lo dice il server (`tiri_a_mano: bool` in `GET /api/gesto/entita` e nella risposta dello scontro): il giocatore non legge `/api/regole`. Il frontend nasconde «Tiro io i dadi» (`Gesto.tsx`) e «Dadi del tavolo» (`ActionPanel.tsx`).
 4905. **I test** sono in `backend/tests/test_dadi_del_tavolo.py`; `test_d88_d90.py` conta la regola nuova.
+
+### D370: un legame è di chi lo prova (4910–4914)
+
+4910. **Niente «tutti»**: `visibilita` vale `nessuno` o `alcuni` (`routers/legami.py`, `Visibilita`); un `tutti` è un 422. `_vede`: il PG autore, oppure un PG in `visibile_a` di un legame «alcuni». Un legame nasce sempre `nessuno`, anche quello del Master (prima nasceva «tutti», `vis_master`).
+4911. **Revisione 0080** (`0080_legami_senza_tutti.py`): i legami «tutti» tornano `nessuno` (sulla copia dei dati veri: 1, Eric → Elena la Saggia); `legami_impostazioni` perde `vis_master` e `vis_giocatori` e `PUT /api/legami/impostazioni` sparisce (405). All'indietro le colonne tornano con i valori di partenza; i legami convertiti restano `nessuno`.
+4912. **Frontend**: l'editor del legame offre «Solo l'autore / Nessun giocatore» e «Rivela ad alcuni»; la finestra «Mappa dei legami» non ha più le due tendine.
+4913. **I test** sono in `backend/tests/test_legami.py` e `test_legami_gestione.py` (`test_chi_vede_i_legami_nuovi`).
 
 ## Domande aperte
 

@@ -3,11 +3,6 @@
 .gl-riep a.chip { text-decoration: none; }
 .gl-riep a.chip:hover { filter: brightness(1.15); }
 
-.gl-regole { display: grid; gap: 8px; margin-bottom: 14px; }
-.gl-regola { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.gl-regola > span { flex: 1 1 200px; min-width: 0; }
-.gl-regola select { flex: 0 1 220px; min-width: 0; }
-.gl-regole .hint { margin: 0; }
 
 .gl-tipi-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .gl-tipi { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

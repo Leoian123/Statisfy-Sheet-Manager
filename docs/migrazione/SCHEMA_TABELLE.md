@@ -568,8 +568,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `tipi` | JSON | no |  |  |
-| `vis_master` | VARCHAR(10) | no | 'tutti' |  |
-| `vis_giocatori` | VARCHAR(10) | no | 'nessuno' |  |
 | `version` | INTEGER | no | 1 |  |
 
 ## `mappa_disposizioni`

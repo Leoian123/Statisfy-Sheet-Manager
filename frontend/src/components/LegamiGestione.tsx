@@ -61,25 +61,7 @@ export function LegamiWin() {
         </Link>
       </div>
 
-      <div className="gl-regole">
-        <label className="gl-regola">
-          <span>I tuoi legami nuovi li vedono</span>
-          <select className="input" value={st.vis_master} disabled={busy}
-                  onChange={(e) => fai(() => gestioneApi.regole({ vis_master: e.target.value as "tutti" | "nessuno" }))}>
-            <option value="tutti">tutti i giocatori</option>
-            <option value="nessuno">solo tu</option>
-          </select>
-        </label>
-        <label className="gl-regola">
-          <span>Quelli scritti dai giocatori li vedono</span>
-          <select className="input" value={st.vis_giocatori} disabled={busy}
-                  onChange={(e) => fai(() => gestioneApi.regole({ vis_giocatori: e.target.value as "tutti" | "nessuno" }))}>
-            <option value="nessuno">solo chi li scrive (e tu)</option>
-            <option value="tutti">tutti i giocatori</option>
-          </select>
-        </label>
-        <p className="hint">Vale per i legami nuovi: quelli che ci sono già li cambi dalla mappa, uno per uno.</p>
-      </div>
+      <p className="hint">Un legame lo vedono solo chi l'ha scritto e tu: a un personaggio lo riveli dalla mappa, legame per legame.</p>
 
       <div className="gl-tipi-h">
         <span className="label">Tipi di legame</span>
