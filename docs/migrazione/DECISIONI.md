@@ -3219,6 +3219,11 @@ L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, 
 
 - La memoria delle definizioni del catalogo (giro TRIZ 5) resta fra una richiesta e l'altra, con un controllo che la butta quando il DB cambia da fuori dall'app (`PRAGMA data_version` per connessione, oltre al contatore delle scritture del catalogo). Le risposte devono restare identiche.
 
+## D368 — Le etichette sono voci del catalogo, e l'editor delle meccaniche sceglie ogni voce per id
+
+- Un'**etichetta** («Proiettile», «Fuoco») è una voce del catalogo con id, nome e altri nomi, come gli status: nell'editor si sceglie dall'elenco o si crea al volo come abbozzo (D6). Rider e «dopo un'abilità con #etichetta» la confrontano per id. Un'etichetta che è una sfera o un dio resta quella voce, come oggi.
+- Nell'editor delle meccaniche si scelgono per id, con lo stesso campo di ricerca degli status (D356), anche il tipo di danno, la statistica, la sfera, la risorsa, le abilità citate (dopo quale abilità, combo, fusione) e la specie evocata. Le condizioni «è del tipo» e «è della taglia» restano testo (4660).
+
 ---
 
 ## Scelte tecniche
