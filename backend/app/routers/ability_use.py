@@ -93,7 +93,7 @@ def list_abilities(char_id: int, user: User = Depends(current_user), db: Session
     `usi_disponibili` (D96) e il `paradigma`. Bersagli possibili: i PG e gli esemplari di creatura al tavolo."""
     c = pg_visibile(db, user, char_id)
     abilita = [a for a in fai(G.abilita_di, db, user, {"tipo": "pg", "id": c.id}) if a.get("istanza_id") is not None]
-    lista = G.entita(db, user)["bersagli"]
+    lista = G.entita(db, user, {"tipo": "pg", "id": c.id})["bersagli"]  # D354: come li vede questo PG
     return {"abilita": abilita,
             "bersagli": {"pg": [{"id": x["id"], "nome": x["nome"]} for x in lista if x["tipo"] == "pg"],
                          "creature": [{"id": x["id"], "nome": x["nome"], "hp": x["hp"], "max": x["hp_max"]}

@@ -1,7 +1,7 @@
 /* Scheda compatta di un combattente: vita (con scudo), risorse, status (dettagli al passaggio del mouse),
    ciò che mantiene, posizione. Selezionabile come bersaglio; il Master può correggerne i valori. */
 import { useState } from "react";
-import { combatantResources, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
+import { combatantResources, vitaPct, vitaTesto, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
 import { nRes } from "../../lib/format";
 import { chiaveUso, nomeDiUso } from "../../lib/paradigma";
 import { quantiUsi, usiInRicarica } from "../../lib/ricariche";
@@ -70,10 +70,10 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           </button>
         )}
       </div>
-      <div className="cb-res" title={`Vita ${nRes(c.hp)} / ${ni(c.hp_max)}${sh ? ` · scudo ${nRes(sh)}` : ""}`}>
+      <div className="cb-res" title={`${vitaTesto(c, nRes)}${sh ? ` · scudo ${nRes(sh)}` : ""}`}>
         <span className="cb-res-l">HP</span>
-        <div className="bar-track"><div className="cb-fill hp" style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></div>
-        <span className="mono xs">{nRes(c.hp)}{sh ? <span className="cb-sh"> +{nRes(sh)}</span> : null}</span>
+        <div className="bar-track"><div className="cb-fill hp" style={{ width: `${vitaPct(c)}%` }} /></div>
+        <span className="mono xs">{c.hp != null ? nRes(c.hp) : c.stato_vita ?? "?"}{sh ? <span className="cb-sh"> +{nRes(sh)}</span> : null}</span>
       </div>
       {/* Una barra per ogni altra risorsa che possiede (MP, SP, KI…): nome e colore dalla definizione */}
       {showRes && combatantResources(c).filter((r) => r.codice !== "HP" && r.max > 0).map((r) => (

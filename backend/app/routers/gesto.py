@@ -74,8 +74,9 @@ def fai(fn, *a, **kw):
 
 
 @router.get("/entita")
-def entita(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return G.entita(db, user)
+def entita(come: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """`come` (D354): l'id del PG con cui guarda il giocatore (uno dei suoi; altrimenti il primo)."""
+    return G.entita(db, user, {"tipo": "pg", "id": come} if come is not None else None)
 
 
 @router.get("/abilita")

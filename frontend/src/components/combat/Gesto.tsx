@@ -59,11 +59,13 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
     return t && id ? { tipo: t as BersaglioGesto["tipo"], id: Number(id) } : null;
   }, [fisso, chiScelto]);
 
+  // D354: un giocatore vede i bersagli come li vede il PG che agisce: cambiando chi agisce la lista si rilegge
+  const comePg = !master && chi?.tipo === "pg" ? chi.id ?? null : null;
   useEffect(() => {
     if (!open) return;
-    gestoApi.entita().then((l) => { setLista(l); setErr(null); if (!fisso && !chiScelto && l.chi[0]) setChiScelto(chiaveEntita(l.chi[0])); })
+    gestoApi.entita(comePg).then((l) => { setLista(l); setErr(null); if (!fisso && !chiScelto && l.chi[0]) setChiScelto(chiaveEntita(l.chi[0])); })
       .catch((e) => setErr(errorText(e)));
-  }, [open, ver]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, ver, comePg]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadAbs = useCallback(() => {
     if (!chi || chi.id == null) return;
@@ -183,7 +185,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
                   return (
                     <button key={k} type="button" className={`chip${e.tipo === "pg" ? "" : " foe"}`} aria-pressed={sceltoK.has(k)}
                       onClick={() => tocca({ tipo: e.tipo, id: e.id })}
-                      title={`${e.nome}${e.sotto ? ` · ${e.sotto}` : ""}${e.livello != null ? ` · Lv ${e.livello}` : e.fascia ? ` · ${testoFascia(e.fascia)}` : ""}${e.hp != null ? ` · Vita ${ni(e.hp)} / ${ni(e.hp_max)}` : ""}`}>{e.nome}</button>
+                      title={`${e.nome}${e.sotto ? ` · ${e.sotto}` : ""}${e.livello != null ? ` · Lv ${e.livello}` : e.fascia ? ` · ${testoFascia(e.fascia)}` : ""}${e.hp != null ? ` · Vita ${ni(e.hp)} / ${ni(e.hp_max)}` : e.stato_vita ? ` · ${e.stato_vita}` : ""}`}>{e.nome}</button>
                   );
                 })}
                 <button type="button" className="chip" aria-pressed={sceltoK.has("voce")} onClick={() => tocca({ tipo: "voce" })}

@@ -38,13 +38,15 @@ export function Scontro() {
   const [sel, setSel] = useState<string[]>([]);
   const [actorPick, setActorPick] = useState<string | null>(null);
   const mutations = useRef(0);
+  // D354: con quale dei suoi PG guarda il giocatore (l'ultimo che ha agito o ha il turno); il server lo usa per la vista
+  const come = useRef<string | null>(null);
   const turnKey = battle ? `${battle.id}:${battle.state.round}:${battle.state.turno}` : "";
   useEffect(() => { setActorPick(null); setSel([]); }, [turnKey]);
 
   const load = useCallback(async () => {
     const seq = mutations.current;
     try {
-      const r = await battleApi.active();
+      const r = await battleApi.active(come.current);
       if (seq === mutations.current) setBattle(r.scontro);
       setErr(null);
     } catch (e) { setErr(errorText(e)); }
@@ -81,6 +83,7 @@ export function Scontro() {
   // Chi agisce: chi ha il turno se è mio (o per il Master); il Master può far agire un altro fuori turno
   const actorId = b.master ? (actorPick && st.combattenti[actorPick] ? actorPick : curId) : myTurn ? curId : null;
   const actor = actorId ? st.combattenti[actorId] : null;
+  if (!b.master && actorId) come.current = actorId;
   const windows = st.in_attesa.filter((w) => w.tipo === "reazione");
   const canEnd = (b.master || myTurn) && !windows.length;
 

@@ -21,14 +21,13 @@ from __future__ import annotations
 
 import math
 import random
-import re
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import engine as E
-from . import classi, creature, incontri, modificatori, oggetti, regole, risorse, rules, serialize, status
+from . import classi, creature, incontri, modificatori, oggetti, regole, risorse, rules, serialize, status, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
@@ -88,33 +87,63 @@ def _voce_entita(p: PM.Portatore, sotto: str = "") -> dict:
             "hp": rules.clean(rules.num(val.get("hp"))), "hp_max": rules.clean(rules.num(mx.get("hp")))}
 
 
-def _vista_da_giocatore(p: PM.Portatore) -> dict:
-    """Ciò che un giocatore vede di un avversario senza percezione (D231, D243): il nome e la fascia di livello."""
-    return {"tipo": PM.tipo_di(p), "id": p.id, "nome": PM.nome_di(p), "livello": None,
-            "fascia": list(rules.fascia_di_livello(PM.livello_di(p))), "sotto": "", "hp": None, "hp_max": None}
+def _ridotta(voce: dict, lettore: visione.Lettore, p: PM.Portatore, soglia: float) -> dict | None:
+    """**La voce come la vede chi guarda** (D354, D371): il portatore in sé (`sotto`: classe, ruolo o specie) esatto o
+    niente, il livello esatto o la sua fascia (D243), la vita esatta o a parole (`stato_vita`). None = non sa che
+    esiste (il Master gliel'ha nascosto)."""
+    g = {k: lettore.grado(p, k) for k in ("", "livello", "vita")}
+    if g[""] < visione.ESISTE:
+        return None
+    out = {**voce, "vista": {k or "entita": v for k, v in g.items()}}
+    if g[""] < visione.ESATTO:
+        out["sotto"] = ""
+    if g["livello"] < visione.ESATTO:
+        out["livello"] = None
+        if g["livello"] >= visione.MINIMO:
+            out["fascia"] = list(rules.fascia_di_livello(PM.livello_di(p)))
+    if g["vita"] < visione.ESATTO:
+        if g["vita"] >= visione.MINIMO:
+            out["stato_vita"] = E.stato_vita(voce["hp"], voce["hp_max"], soglia)
+        out["hp"] = out["hp_max"] = None
+    return out
 
 
-def entita(db: Session, user: User) -> dict:
+def osservatore(db: Session, user: User, come: dict | None = None) -> Character | None:
+    """Con quale PG guarda un giocatore (D371: la visione è di un PG): `come` = {tipo: "pg", id} se è suo, altrimenti
+    il suo primo PG; None se non ne ha."""
+    pg = list(db.scalars(select(Character).where(Character.owner_id == user.id).order_by(Character.id)))
+    scelto = next((c for c in pg if come and come.get("tipo") == "pg" and c.id == come.get("id")), None)
+    return scelto or (pg[0] if pg else None)
+
+
+def entita(db: Session, user: User, come: dict | None = None) -> dict:
     """**La lista unica delle entità** (D224), filtrata per chi la chiede: `chi` = con chi può agire (il Master con
     tutti, un giocatore con i suoi PG); `bersagli` = su chi (i PG, i PNG, gli esemplari al tavolo; D231).
     Ogni voce: {tipo, id, nome, livello, sotto, hp, hp_max}. In più rarità e taglie per un bersaglio «a voce»
     descritto come una creatura.
-    D243: di un PNG o di un esemplare il giocatore vede solo il nome e un livello plausibile, la fascia della scala
-    in cui cade (`fascia`: [da, a], a = None per l'ultima); livello, vita e ruolo restano del Master. Di più lo
-    daranno le abilità di percezione (DA_RIVEDERE).
+    D354, D371: un giocatore vede ogni voce come la vede il PG con cui guarda (`come`, altrimenti il suo primo PG;
+    `osservatore`): i suoi PG interi; degli altri, alla partenza, il nome, la fascia di livello (`fascia`: [da, a],
+    a = None per l'ultima, D243) e la vita a parole (`stato_vita`); di un compagno di gruppo la vita esatta; di più
+    se il Master lo rivela (app/visione.py). `vista` = i gradi con cui la vede.
     `tiri_a_mano`: se chi chiede può dare i propri tiri (il Master sempre; un giocatore se la regola
     `dadi_del_tavolo` è «sì», app/regole.py)."""
     master = user.role == "master"
     pg = list(db.scalars(select(Character).order_by(Character.id)))
     nomi = classi.nomi_attuali(db)
-    pgs = [_voce_entita(c, nomi.get(c.id, "")) for c in pg]
-    npc = list(db.scalars(select(Npc).order_by(Npc.id)))
-    # D231: anche il giocatore ha i PNG fra i bersagli, ma ne vede solo il nome (le schede dei PNG sono del Master)
-    npcs = [_voce_entita(n, n.role or "") if master else _vista_da_giocatore(n) for n in npc]
-    esemplari = [_voce_entita(e, e.creatura.voce.nome) if master else _vista_da_giocatore(e)
-                 for e in _esemplari_in_gioco(db)]
-    chi = pgs + npcs + esemplari if master else [x for x, c in zip(pgs, pg) if c.owner_id == user.id]
-    return {"chi": chi, "bersagli": pgs + npcs + esemplari, "rarita": list(rules.RARITIES),
+    tutte = [(c, _voce_entita(c, nomi.get(c.id, ""))) for c in pg]
+    tutte += [(n, _voce_entita(n, n.role or "")) for n in db.scalars(select(Npc).order_by(Npc.id))]
+    tutte += [(e, _voce_entita(e, e.creatura.voce.nome)) for e in _esemplari_in_gioco(db)]
+    if master:
+        voci = [v for _, v in tutte]
+        chi = voci
+    else:
+        lettore, soglia = visione.Lettore(db, osservatore(db, user, come)), regole.stato_grave_sotto(db)
+        suoi = [v for p, v in tutte if isinstance(p, Character) and p.owner_id == user.id]
+        voci = [v if isinstance(p, Character) and p.owner_id == user.id else _ridotta(v, lettore, p, soglia)
+                for p, v in tutte]
+        voci = [v for v in voci if v is not None]
+        chi = suoi
+    return {"chi": chi, "bersagli": voci, "rarita": list(rules.RARITIES),
             "taglie": [s["v"] for s in rules.SIZES], "tiri_a_mano": master or regole.dadi_del_tavolo(db)}
 
 
@@ -325,14 +354,16 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     except E.EngineError as ex:
         raise GestoNonValido(str(ex)) from None
     cs = g.state["combattenti"]
-    hit = next((r["soglia"] for r in p["richieste"] if r["key"].startswith("colpo:")), None)
-    crit = next((r["soglia"] for r in p["richieste"] if r["key"].startswith("crit:")), None)
+    vista = None if master else vista_di(db, g)  # D354: ciò che vede chi agisce dei bersagli
+    richieste = E.richieste(p["richieste"], vista)
+    hit = next((r["soglia"] for r in richieste if r["key"].startswith("colpo:")), None)
+    crit = next((r["soglia"] for r in richieste if r["key"].startswith("crit:")), None)
     cost_txt, cost = _costo(g.ab)
     out = {"abilita": {"id": E.kid(g.ab), "nome": g.ab["nome"], "tipo": "attacco" if g.ab.get("base") else E.mech_of(g.ab).tipo,
                        "testo": bool(g.ab.get("testo"))},
            "costo": cost_txt, "costo_valore": rules.clean(cost), "colpire": hit, "critico": crit,
-           "passi": p["passi"], "eventi": [r["t"] for r in E.per_chi(p.get("eventi") or [], master)],
-           "richieste": [x for x in p["richieste"] if not x["key"].startswith("ini:")],
+           "passi": E.passi(p, vista), "eventi": E.testi(p.get("eventi") or [], master, vista),
+           "richieste": [x for x in richieste if not x["key"].startswith("ini:")],
            "paradigma": USO.per_anteprima(g.par) if g.par else None, "bersagli": []}
     for cid in g.azione["bersagli"]:
         s = p["stima"].get(cid) or {}
@@ -345,8 +376,8 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
             critp = (crit or 0) / 100 if kind == "danno" else 0
             avg = (lo + hi) / 2 * (1 + critp) * (hitp if kind == "danno" else 1)
             hp = rules.num(cb.get("hp_max"))
-            # D243: quanti lanci servono dice la vita; il giocatore non la vede di un PNG o di un esemplare
-            vita_nota = master or cb.get("tipo") not in ("npc", "creatura")
+            # D243, D354: quanti lanci servono dice la vita; solo per chi la vede esatta
+            vita_nota = vista is None or vista.grado(cid, "vita") >= E.ESATTO
             voce.update({"tipo_valore": kind, "min": lo, "max": hi, "medio": round(avg),
                          "lanci": math.ceil(hp / avg) if kind == "danno" and avg > 0 and not cb.get("vita_nascosta")
                          and vita_nota else None,
@@ -425,12 +456,16 @@ def stima_tutte(db: Session, user: User, chi: dict, bersagli: list[dict], ipotes
 
 # ---------------------------------------------------------------- applica
 
-def _righe_registro(res: dict, master: bool, g: Gesto) -> list[str]:
-    out = [str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], master)]
-    nascoste = [cb["nome"] for cb in g.state["combattenti"].values() if cb.get("vita_nascosta")]
-    if nascoste:  # la vita di un bersaglio «a voce» è fittizia: non va nel registro
-        out = [re.sub(r"\. HP [\d.,]+\.$", ".", x) if any(n in x for n in nascoste) else x for x in out]
-    return out
+def vista_di(db: Session, g: Gesto) -> E.Vista | None:
+    """Ciò che vede chi agisce, se è un PG (D354): i bersagli come li vede lui. None per un PNG o un esemplare (li fa
+    agire il Master, che vede tutto). La vita di un bersaglio «a voce» non si scrive (`Ctx.log`)."""
+    if not isinstance(g.attore, Character):
+        return None
+    return visione.vista_scontro(db, g.state, g.attore, {ATTORE})
+
+
+def _righe_registro(res: dict, master: bool, g: Gesto, vista: E.Vista | None = None) -> list[str]:
+    return E.testi(res.get("eventi") or [], master, vista)
 
 
 def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict:
@@ -455,7 +490,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     note: list[str] = []
     iid = oggetti.istanza_di_chiave(g.azione["abilita"])
     consumata = oggetti.consuma(db, iid, note=note) if iid is not None else False
-    pubbliche = _righe_registro(res, False, g)
+    vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
+    pubbliche = _righe_registro(res, False, g, vista)
     if g.attore is not None:
         for riga in pubbliche:  # il registro della plancia lo legge il giocatore: niente status nascosti (D53)
             PM.annota(g.attore, riga[:200])
@@ -472,8 +508,9 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
               for x in g.bersagli] or [PM.chiave_di(g.attore)]
         registrato = USO.registra(db, g.istanza, g.par, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id)
     db.flush()
-    return {"esito": res.get("esito"), "eventi": _righe_registro(res, user.role == "master", g),
-            "passi": res.get("passi") or [], "tiri": res.get("tiri_usati") or {},
+    master = user.role == "master"
+    return {"esito": res.get("esito"), "eventi": _righe_registro(res, master, g, None if master else vista),
+            "passi": E.passi(res, None if master else vista), "tiri": res.get("tiri_usati") or {},
             "tiri_a_mano": res.get("tiri_a_mano") or [],
             "uso": USO.uso_out(db, registrato) if registrato is not None else None,
             "consumata": consumata, "note": note, "richieste": esito["richieste"],

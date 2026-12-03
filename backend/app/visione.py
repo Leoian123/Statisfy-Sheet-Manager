@@ -138,7 +138,7 @@ class Lettore:
     _orgs: dict[int, str] = field(default_factory=dict, init=False)
 
     def __post_init__(self) -> None:
-        if self.master or self.oss is None:
+        if self.master or self.oss is None:  # senza osservatore (uno spettatore): solo il grado di partenza
             return
         if type(self.oss) not in _COL_OSS:
             raise VisioneNonValida("Chi guarda è un PG, un PNG, un esemplare o un'organizzazione.")
@@ -220,6 +220,32 @@ def spiega(db: Session, oss, dat, campo: str = "", *, master: bool = False) -> d
     return {"grado": fs[0].grado, "nome_grado": nome_grado(fs[0].grado),
             "fonti": [{"fonte": f.fonte, "grado": f.grado, "nome_grado": nome_grado(f.grado), "perche": f.perche,
                        "riga_id": f.riga_id} for f in fs]}
+
+
+# ---------------------------------------------------------------- la vista di uno scontro (D354, passo 2)
+
+def vista_scontro(db: Session, state: dict, oss, propri=()) -> "E.Vista":
+    """**Ciò che `oss` vede dei combattenti di uno scontro** (o dello stato di lavoro di un gesto), per il motore
+    (`engine.Vista`): per ogni combattente che è un portatore salvato i gradi del `Lettore`; chi non lo è (un'evocazione,
+    un bersaglio «a voce», una creatura senza esemplare) vale la partenza. `propri` = gli id dei combattenti di chi
+    guarda (i suoi PG e le loro evocazioni): li vede interi. `oss` None = uno spettatore senza PG: la partenza.
+    Delle istanze di status: il grado di quelle su cui chi guarda ha una riga (il Master le mostra o le nasconde)."""
+    from . import engine as E
+    from . import status as ST
+    from . import status_istanze as SI
+    lettore = Lettore(db, oss)
+    campi = E.CAMPI_VISTA
+    gradi: dict[str, dict] = {}
+    for cid, cb in (state.get("combattenti") or {}).items():
+        if cid in propri:
+            gradi[cid] = {k: INTERO for k in campi}
+            continue
+        p = SI.portatore(db, ST.portatore_di(cb))
+        if p is not None and type(p) in _COL_DATO:
+            gradi[cid] = {k: lettore.grado(p, k) for k in campi}
+    istanze = {r.di_status_id: lettore.grado(db.get(StatusIstanza, r.di_status_id))
+               for r in lettore._righe if r.di_status_id is not None and db.get(StatusIstanza, r.di_status_id)}
+    return E.Vista(gradi, {k: regole.visione_partenza(db, k) for k in campi}, istanze, regole.stato_grave_sotto(db))
 
 
 # ---------------------------------------------------------------- scrittura (il Master)

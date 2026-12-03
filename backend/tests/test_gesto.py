@@ -199,8 +199,9 @@ def test_d243_a_player_sees_name_and_level_band_of_an_adversary(client, master):
     p1 = login(client, "giocatore1")
     b = next(e for e in client.get("/api/gesto/entita", headers=p1).json()["bersagli"]
              if e["tipo"] == "creatura" and e["id"] == eid)
+    # D371: in più la vita a parole (illeso) e i gradi con cui la vede (`vista`)
     assert b == {"tipo": "creatura", "id": eid, "nome": b["nome"], "livello": None, "fascia": [60, 119], "sotto": "",
-                 "hp": None, "hp_max": None}
+                 "hp": None, "hp_max": None, "stato_vita": "Illeso", "vista": {"entita": 2, "livello": 2, "vita": 2}}
     m = next(e for e in client.get("/api/gesto/entita", headers=master).json()["bersagli"]
              if e["tipo"] == "creatura" and e["id"] == eid)
     assert m["livello"] == 80 and m["hp"] > 0

@@ -1473,7 +1473,7 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - `POST /api/characters/{id}/insight/{insight_id}/separa` (il giocatore per il suo PG, o il Master; D103) → 201 `{character, istanza_id}`. Solo per `verso: "percorso"`: al posto della salita il personaggio **tiene separate le istanze**. Quella che aveva torna a `grado_prima`, `pct_prima`; quella consegnata nasce come istanza distinta (`istanza_id`), a `grado_concesso` e allo 0%. Nessun insight: lo stato passa a `riappreso` e `nuova_istanza_id` è l'istanza nata. Se la scelta non viene fatta vale la salita (D91). Apre un avviso per il Master. 409 per `verso: "ricevuto"`.
   - 409 dalle ultime quattro se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
-- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) e `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4). Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)
@@ -2426,3 +2426,20 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   che vale per prima. Senza riga del Master: sé stesso e il proprio famiglio interi, un compagno di gruppo vita e
   risorse esatte, le righe `altri`, il grado di partenza (regole `visione_partenza_<campo>`). Di uno status senza
   riga: esatto se visibile, nulla se nascosto (D53).
+
+### La visione nello scontro e nel gesto (D354, passo 2)
+
+- **Scontro**: `GET /api/scontri/attivo?come=<id del combattente>` e le rotte che rispondono con lo scontro
+  (azione, reazione, fine turno, mantenuti; `?come=` dove non c'è un `attore`) danno a un giocatore ciò che vede il
+  suo PG `come` (altrimenti il primo nello scontro); la risposta porta `come`. Di ogni combattente che non controlla:
+  `hp`, `hp_max`, `mp`, `mp_max`, `sp`, `sp_max`, `arma`, `iniziativa` possono essere `null`, `stato_vita` (Illeso,
+  Ferito, Gravemente ferito, A terra) c'è quando ne vede la vita al minimo, `stat`, `resistenze`, `status`, `abilita`,
+  `cooldown`, `mantenuti` possono essere vuoti; `vista` = {campo: grado}. Il Master riceve tutto, senza `vista`.
+- Il registro (`state.registro`, `result.eventi`) e i passi (`result.passi`) sono già scritti per chi legge: la vita
+  di chi non vede esatto diventa a parole o sparisce, i valori del bersaglio nei passi diventano testo senza numeri.
+  `POST /api/scontri/{id}/anteprima`: anche `richieste[].soglia` è `null` (e l'etichetta senza «≤ n») quando la
+  soglia dice un valore del bersaglio che chi agisce non vede.
+- **Gesto**: `GET /api/gesto/entita?come=<id del PG>`: ogni voce che non è un PG del giocatore porta `vista`
+  ({entita, livello, vita}), `livello`/`hp`/`hp_max` `null` e `fascia`/`stato_vita` secondo i gradi, `sotto` vuoto se
+  non vede il portatore esatto; una voce di grado nulla non c'è. La stima (`POST /api/gesto` modo stima) ha
+  `colpire` `null` e `lanci` `null` quando non si vede la difesa o la vita del bersaglio.

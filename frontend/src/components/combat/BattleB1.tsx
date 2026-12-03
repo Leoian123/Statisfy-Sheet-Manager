@@ -5,7 +5,7 @@
    I numeri li calcola solo il backend (POST /scontri/{id}/anteprima). */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
-import { battleApi, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
+import { battleApi, vitaPct, vitaTesto, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { nRes } from "../../lib/format";
@@ -119,11 +119,11 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
       targeting && !can ? "dim" : "", can && !on ? "can" : "", c.vivo ? "" : "down", focus === c.id ? "focus" : ""].filter(Boolean).join(" ");
     return (
       <button key={c.id} type="button" className={cls} onClick={() => clickToken(c)} aria-pressed={on || focus === c.id}
-        title={`${c.nome} · HP ${nRes(c.hp)}/${ni(c.hp_max)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
+        title={`${c.nome} · ${vitaTesto(c, nRes)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
         {c.id === curId && <span className="b1-arrow" aria-hidden="true">▶</span>}
         <span className="b1-sp">{initials(c.nome)}</span>
         <span className="b1-tn">{c.nome}</span>
-        <span className="b1-hp"><i style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></span>
+        <span className="b1-hp"><i style={{ width: `${vitaPct(c)}%` }} /></span>
         {on && <span className="b1-mark">bersaglio</span>}
         {!c.vivo && <span className="b1-mark down">a terra</span>}
       </button>
@@ -154,12 +154,14 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           {party.map((c) => (
             <div key={c.id} className={`b1-srow${c.id === actor?.id ? " me" : ""}${c.vivo ? "" : " down"}`}>
               <b>{c.nome}</b>
-              <span className="b1-sb" title={`HP ${nRes(c.hp)}/${ni(c.hp_max)}${shieldOf(c) ? ` + scudo ${nRes(shieldOf(c))}` : ""}`}>
-                <small>HP {nRes(c.hp)}</small><i className="hp"><em style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></i>
+              <span className="b1-sb" title={`${vitaTesto(c, nRes)}${shieldOf(c) ? ` + scudo ${nRes(shieldOf(c))}` : ""}`}>
+                <small>{c.hp != null ? `HP ${nRes(c.hp)}` : c.stato_vita ?? "HP ?"}</small><i className="hp"><em style={{ width: `${vitaPct(c)}%` }} /></i>
               </span>
-              <span className="b1-sb" title={`MP ${nRes(c.mp)}/${ni(c.mp_max)} · SP ${nRes(c.sp)}/${ni(c.sp_max)}`}>
-                <small>MP {nRes(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
-              </span>
+              {c.mp != null && c.mp_max != null && (
+                <span className="b1-sb" title={`MP ${nRes(c.mp)}/${ni(c.mp_max)}${c.sp != null && c.sp_max != null ? ` · SP ${nRes(c.sp)}/${ni(c.sp_max)}` : ""}`}>
+                  <small>MP {nRes(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
+                </span>
+              )}
             </div>
           ))}
         </div>

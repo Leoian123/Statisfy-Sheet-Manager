@@ -34,7 +34,7 @@ import random
 from datetime import datetime, timezone
 from typing import Any, Callable, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
@@ -43,6 +43,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from .. import engine as E
 from .. import gesto as G
 from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, status, tempo
+from .. import visione
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -57,6 +58,8 @@ router = APIRouter(prefix="/api/scontri", tags=["scontri"])
 HISTORY_MAX = 10
 Nodi = Field(default_factory=list, max_length=USO.MAX_NODI)
 Id = Field(min_length=1, max_length=40)
+# D354: con quale dei suoi combattenti guarda il giocatore (la plancia lo sa: chi sta per agire); senza, il suo primo PG
+Come = Query(None, max_length=40)
 
 
 class CreatureIn(BaseModel):
@@ -292,21 +295,54 @@ def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.
     PM.salva(db, state, caricati, utente=utente, scontro_id=scontro_id)
 
 
-def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict:
-    # solo il Master riceve gli status nascosti e le righe di registro che li nominano (D53)
-    st = E.public(s.state or {}, master=user.role == "master")
+def _propri(state: dict, cid: str) -> list[str]:
+    """Il combattente e le sue evocazioni (D354: li vede interi chi guarda con lui)."""
+    cs = state.get("combattenti") or {}
+    return [cid] + [k for k, c in cs.items() if (c.get("evocazione") or {}).get("fonte") == cid]
+
+
+def _pg_di(db: Session, cb: dict | None) -> Character | None:
+    rif = str((cb or {}).get("rif") or "")
+    return db.get(Character, int(rif[3:])) if rif.startswith("pg:") and rif[3:].isdigit() else None
+
+
+def guarda(db: Session, state: dict, user: User, come: str | None = None) -> tuple[E.Vista | None, str | None]:
+    """**Con chi guarda chi legge** (D354, D371): il Master vede tutto (None). Un giocatore guarda con uno dei suoi PG
+    nello scontro: `come` (l'id del combattente) se è suo, altrimenti il primo; vede interi i combattenti che controlla
+    (i suoi PG e le loro evocazioni). Senza PG nello scontro guarda come uno spettatore (la partenza).
+    Ritorna (vista, id del combattente con cui guarda)."""
+    if user.role == "master":
+        return None, None
+    mine = _mine(state, user, db)
+    cs = state.get("combattenti") or {}
+    pg = [k for k in mine if _pg_di(db, cs.get(k)) is not None]
+    chi = come if come in pg else (pg[0] if pg else None)
+    return visione.vista_scontro(db, state, _pg_di(db, cs.get(chi)) if chi else None, set(mine)), chi
+
+
+def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
+    """Ciò che vede il combattente `cid`, se è un PG (lo storico dei suoi usi lo legge il suo giocatore); None per
+    gli altri (lo legge il Master)."""
+    pg = _pg_di(db, (state.get("combattenti") or {}).get(cid)) if cid else None
+    return visione.vista_scontro(db, state, pg, set(_propri(state, cid))) if pg is not None else None
+
+
+def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: str | None = None) -> dict:
+    """Lo scontro per chi legge. Solo il Master riceve gli status nascosti e le righe di registro che li nominano
+    (D53); un giocatore riceve ciò che vede il PG con cui guarda (D354, `guarda`): `come` = quel combattente."""
+    master = user.role == "master"
+    vista, chi = guarda(db, s.state or {}, user, come)
+    st = E.public(s.state or {}, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
     mine = _mine(s.state or {}, user, db)
-    if user.role != "master":  # i giocatori non vedono i tiri e le abilità dei nemici
-        for k, c in st["combattenti"].items():
-            if k not in mine and c["lato"] != "alleati":
-                c["abilita"] = []
     if result is not None:
-        result = {**result, "eventi": E.per_chi(result.get("eventi") or [], user.role == "master")}
+        result = {**result, "eventi": E.righe(result.get("eventi") or [], master, vista),
+                  "passi": E.passi(result, vista)}
+        result.pop("passi_vista", None)
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
-            "state": st, "mine": mine, "master": user.role == "master", "can_undo": bool(s.history),
-            "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
+            "state": st, "mine": mine, "come": chi, "master": master, "can_undo": bool(s.history),
+            "tiri_a_mano": master or regole.dadi_del_tavolo(db),
             **({"result": result} if result is not None else {})}
 
 
@@ -477,16 +513,19 @@ def _bersagli(state: dict, ids: list[str]) -> list[dict]:
     return out
 
 
-def _esito(res: dict) -> str:
-    """L'esito di un uso come si salva nello storico: le righe del registro che i giocatori leggono."""
-    return " ".join(str(ev.get("t")) for ev in E.per_chi(res.get("eventi") or [], False))
+def _esito(res: dict, vista: E.Vista | None = None) -> str:
+    """L'esito di un uso come si salva nello storico: le righe del registro che i giocatori leggono, come le vede chi
+    ha agito (D354, `vista_di`)."""
+    return " ".join(E.testi(res.get("eventi") or [], False, vista))
 
 
-def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str], res: dict, utente: int):
+def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str], res: dict, utente: int,
+              attore: str | None = None):
     """Scrive l'uso nello storico (D2) e ne tiene l'id nello stato dello scontro: «Annulla» toglie gli usi che lo
     stato tornato indietro non conosce."""
     u = USO.registra(db, r, par, scontro_id=s.id, turno=int(rules.num(state.get("round")) or 1),
-                     bersagli=_bersagli(state, bersagli), esito=_esito(res), usata_da=utente)
+                     bersagli=_bersagli(state, bersagli), esito=_esito(res, vista_di(db, state, attore)),
+                     usata_da=utente)
     state.setdefault("usi_abilita", []).append(u.id)
     return u
 
@@ -494,9 +533,9 @@ def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str],
 # ---------- Endpoint ----------
 
 @router.get("/attivo")
-def active(user: User = Depends(current_user), db: Session = Depends(get_db)):
+def active(come: str | None = Come, user: User = Depends(current_user), db: Session = Depends(get_db)):
     s = _active(db)
-    return {"scontro": out(s, user, db) if s else None}
+    return {"scontro": out(s, user, db, come=come) if s else None}
 
 
 @router.post("")
@@ -568,9 +607,13 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     _, par = _paradigma(db, state, data.attore, data.abilita, data.nodi)
     p = _engine(E.preview, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
                                    "forza": user.role == "master", **({"uso": par["_uso"]} if par else {})})
-    # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima
-    return {**p, "eventi": E.per_chi(p.get("eventi") or [], user.role == "master"),
-            "paradigma": USO.per_anteprima(par) if par else None}
+    # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima; chi agisce legge
+    # ciò che vede (D354): la vita dei bersagli, i passi e le soglie che dicono i loro valori
+    vista, _ = guarda(db, state, user, data.attore)
+    p = {**p, "eventi": E.righe(p.get("eventi") or [], user.role == "master", vista), "passi": E.passi(p, vista),
+         "richieste": E.richieste(p.get("richieste") or [], vista)}
+    p.pop("passi_vista", None)
+    return {**p, "paradigma": USO.per_anteprima(par) if par else None}
 
 
 @router.post("/{sid}/azione")
@@ -591,16 +634,18 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     res = _engine(E.act, state, {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
     if par is not None:
-        u = _registra(db, s, state, r, par, data.bersagli, res, user.id)
+        u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore)
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
             res["finestra"]["uso_id"] = u.id
     _consuma(db, state, data.abilita)
     _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db, _result(res))
+    return out(s, user, db, _result(res), come=data.attore)
 
 
 def _result(res: dict) -> dict:
+    """L'esito per il client; `out` lo riduce a ciò che vede chi legge (righe, passi)."""
     return {"esito": res.get("esito"), "eventi": res.get("eventi") or [], "passi": res.get("passi") or [],
+            "passi_vista": res.get("passi_vista") or {},
             "tiri": res.get("tiri_usati") or {}, "tiri_a_mano": res.get("tiri_a_mano") or [],
             # la finestra come la riceve un client: senza i valori di chi agisce calcolati per l'azione (D100)
             "finestra": E.finestra_pubblica(res["finestra"]) if res.get("finestra") else None}
@@ -629,18 +674,19 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
              **({"uso": par["_uso"]} if par else {})} if data.attore else None
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
     if par is not None:
-        _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id)
+        _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id, data.attore)
     if data.attore:
         _consuma(db, state, data.abilita)
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
-        USO.aggiungi_esito(db, in_sospeso, _esito(res))
+        USO.aggiungi_esito(db, in_sospeso, _esito(res, vista_di(db, state, w["attore"])))
     _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db, _result(res))
+    return out(s, user, db, _result(res), come=data.attore)
 
 
 @router.post("/{sid}/mantenuto/stop")
-def stop_maintained(sid: int, data: StopIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def stop_maintained(sid: int, data: StopIn, come: str | None = Come, user: User = Depends(current_user),
+                    db: Session = Depends(get_db)):
     s = _get(db, sid)
     _check_version(s, data.version)
     state = copy.deepcopy(s.state)
@@ -649,11 +695,12 @@ def stop_maintained(sid: int, data: StopIn, user: User = Depends(current_user), 
     cs = pull(db, state)
     _engine(E.toggle_off, state, data.attore, data.abilita)
     _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db)
+    return out(s, user, db, come=come or data.attore)
 
 
 @router.post("/{sid}/fine-turno")
-def end_turn(sid: int, data: VersionIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def end_turn(sid: int, data: VersionIn, come: str | None = Come, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
     s = _get(db, sid)
     if not s.active:
         raise HTTPException(409, "Lo scontro è chiuso.")
@@ -669,7 +716,7 @@ def end_turn(sid: int, data: VersionIn, user: User = Depends(current_user), db: 
     res = _engine(E.next_turn, state, _rng())
     _cariche_a_fine_turno(db, state, _turni_finiti(before, state))
     _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db, _result(res))
+    return out(s, user, db, _result(res), come=come)
 
 
 @router.post("/{sid}/combattenti/{cid}")
@@ -860,7 +907,8 @@ def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master)
 
 
 @router.post("/{sid}/mantenuti/smetti")
-def stop_keeping(sid: int, data: StopIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def stop_keeping(sid: int, data: StopIn, come: str | None = Come, user: User = Depends(current_user),
+                 db: Session = Depends(get_db)):
     """Il combattente smette volontariamente di mantenere gli status di una sua abilità (D124, `abilita` = la sua
     chiave nello stato): si tolgono da tutti. Il giocatore lo fa per i propri combattenti."""
     s = _get(db, sid)
@@ -871,7 +919,7 @@ def stop_keeping(sid: int, data: StopIn, user: User = Depends(current_user), db:
     cs = pull(db, state)
     _engine(E.smetti_di_mantenere, state, data.attore, data.abilita)
     _commit(db, s, state, before, user.id, cs)
-    return out(s, user, db)
+    return out(s, user, db, come=come or data.attore)
 
 
 @router.post("/{sid}/chiudi")

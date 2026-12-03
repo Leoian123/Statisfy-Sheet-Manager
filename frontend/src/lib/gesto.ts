@@ -9,6 +9,10 @@ export interface Entita {
   tipo: Exclude<TipoEntita, "voce">; id: number; nome: string; livello: number | null; sotto: string; hp: number | null; hp_max: number | null;  // null: un avversario visto da un giocatore (D231, D243)
   /** D243: il livello plausibile che vede il giocatore, la fascia della scala ([da, a], a = null per l'ultima). */
   fascia?: [number, number | null];
+  /** D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
+  stato_vita?: string;
+  /** D354: i gradi (0 nulla … 4 intero) con cui la vede chi guarda; assente = tutto. */
+  vista?: Record<string, number>;
 }
 
 /** Un bersaglio come lo riceve il server: un'entità della lista, oppure «a voce». `lato` = da che parte sta rispetto

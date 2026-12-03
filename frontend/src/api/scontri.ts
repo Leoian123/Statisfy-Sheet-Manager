@@ -74,17 +74,34 @@ export interface ResourceGauge { codice: string; nome: string; colore: string; c
  *  evocazioni) ha solo i tre campi di sistema. */
 export function combatantResources(c: Combatant): ResourceGauge[] {
   const own = Object.values(c.risorse ?? {});
+  // D354: una risorsa di cui chi guarda non vede il valore (null) non ha barra
   if (!own.length) {
-    return [
+    const tre = [
       { codice: "HP", nome: "Vita", colore: "var(--hp)", cur: c.hp, max: c.hp_max },
       { codice: "MP", nome: "Mana", colore: "var(--mp)", cur: c.mp, max: c.mp_max },
       { codice: "SP", nome: "Stamina", colore: "var(--sp)", cur: c.sp, max: c.sp_max },
     ];
+    return tre.filter((g): g is ResourceGauge => g.cur != null && g.max != null);
   }
-  return own.sort((a, b) => a.id - b.id).map((r) => ({
+  return own.filter((r) => !r.campo || c[r.campo] != null).sort((a, b) => a.id - b.id).map((r) => ({
     codice: r.codice, nome: r.nome, colore: r.colore, aspetto: r.aspetto,
     cur: Number(r.campo ? c[r.campo] : r.att ?? 0), max: Number(r.campo ? c[`${r.campo}_max`] : r.max ?? 0),
   }));
+}
+
+/** D371: quanto è piena, a occhio, la barra della vita di chi si vede solo a parole. */
+const PCT_A_PAROLE: Record<string, number> = { Illeso: 100, Ferito: 70, "Gravemente ferito": 25, "A terra": 0 };
+
+/** La vita in percentuale per la barra: esatta se chi guarda la vede, altrimenti dallo stato a parole (D354). */
+export function vitaPct(c: Combatant): number {
+  if (c.hp != null && c.hp_max != null) return c.hp_max > 0 ? Math.max(0, Math.min(100, (c.hp / c.hp_max) * 100)) : 0;
+  return PCT_A_PAROLE[c.stato_vita ?? ""] ?? 0;
+}
+
+/** La vita come la legge chi guarda: «HP 30/120», oppure a parole, oppure «?» (D354, D371). */
+export function vitaTesto(c: Combatant, fmt: (n: number) => string = String): string {
+  if (c.hp != null) return `HP ${fmt(c.hp)}${c.hp_max != null ? `/${fmt(c.hp_max)}` : ""}`;
+  return c.stato_vita ?? "Vita sconosciuta";
 }
 
 /** Valore attuale della risorsa con quel codice (quello scritto nel costo di un'abilità); 0 se non la possiede. */
@@ -94,10 +111,15 @@ export function resourceValue(c: Combatant, codice: string): number {
 
 export interface Combatant {
   id: string; nome: string; rif: string; lato: Side; vivo: boolean; tipo: string; taglia: string;
-  hp: number; hp_max: number; mp: number; mp_max: number; sp: number; sp_max: number;
+  /** D354: null = chi guarda non ne vede il valore (della vita, al minimo, vede `stato_vita`). */
+  hp: number | null; hp_max: number | null; mp: number | null; mp_max: number | null; sp: number | null; sp_max: number | null;
+  /** D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
+  stato_vita?: string;
+  /** D354: i gradi (0 nulla … 4 intero) con cui chi guarda vede ogni campo; assente = vede tutto (il Master). */
+  vista?: Record<string, number>;
   /** Le risorse che possiede, per id del catalogo (i PG; creature ed evocazioni di oggi non ne hanno). */
   risorse?: Record<string, CombatantResource>;
-  stat: Record<string, number>; posizione: string; iniziativa?: number;
+  stat: Record<string, number>; posizione: string; iniziativa?: number | null;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
   /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave d'uso dell'abilità: i secondi che mancano. */
   ricarica_lunga?: Record<string, number>;
@@ -127,6 +149,8 @@ export interface BattleResult {
 export interface Battle {
   id: number; name: string; version: number; active: boolean; encounter_id: number | null; state: BattleState;
   mine: string[]; master: boolean; can_undo: boolean; result?: BattleResult;
+  /** D354: il combattente (un PG del giocatore) con cui guarda; null per il Master o per chi non ha PG nello scontro. */
+  come?: string | null;
   /** Se chi guarda può dare i propri tiri (il Master sempre, un giocatore se la regola «Dadi del tavolo» è sì). */
   tiri_a_mano: boolean;
 }
@@ -158,7 +182,9 @@ export interface ManualCreature { name: string; count: number; level: number; ra
 const enc = encodeURIComponent;
 
 export const battleApi = {
-  active: () => request<{ scontro: Battle | null }>("GET", "/scontri/attivo"),
+  /** `come` (D354): il combattente con cui guarda il giocatore (uno dei suoi PG). */
+  active: (come?: string | null) =>
+    request<{ scontro: Battle | null }>("GET", `/scontri/attivo${come ? `?come=${encodeURIComponent(come)}` : ""}`),
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
   start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),

@@ -166,6 +166,8 @@ class Ctx:
         self.a_mano: list[str] = []  # i tiri presi da `tiri` (dati a mano) invece che fatti dal server, in ordine
         self.requests: list[dict] = []
         self.steps: list[str] = []
+        # D354: i passi che nominano un valore di un altro combattente: {indice in `steps`: {di, campo, alt}} (`passi`)
+        self.steps_vista: dict[int, dict] = {}
         self.queue: list[tuple] = []
         self.fired: set = set()
         self.depth = 0
@@ -243,9 +245,15 @@ class Ctx:
         self.queue.append((evento, di, altro, dict(self.azione), dict(self.valori)))
 
     # Tiro d100: successo se valore ≤ soglia
-    def check(self, key: str, label: str, soglia: float, want: bool = True) -> bool:
+    def check(self, key: str, label: str, soglia: float, want: bool = True, *, di: dict | None = None,
+              campo: str = "difese", alt: str | None = None) -> bool:
+        """`di` = il combattente di cui la soglia dice un valore (D354): chi non ne vede `campo` legge `alt` al posto
+        dell'etichetta, senza la soglia (`richieste`)."""
         soglia = max(0.0, min(100.0, soglia))
         self._req(key, "d100", label, 1, 100, soglia)
+        if di is not None:
+            r = next(r for r in self.requests if r["key"] == key)
+            r.setdefault("_vista", {"di": di["id"], "campo": campo, "alt": alt or label})
         if self.mode != "real":
             return want
         v = self._value(key, 1, 100)
@@ -285,16 +293,31 @@ class Ctx:
         quali risultati vengono dal tavolo (regola `dadi_del_tavolo`, app/regole.py)."""
         if not self.a_mano:
             return
-        nomi = {r["key"]: r["label"] for r in self.requests}
+        # D354: il nome del tiro senza la soglia che dice un valore del bersaglio (la riga la leggono tutti)
+        nomi = {r["key"]: (r.get("_vista") or {}).get("alt") or r["label"] for r in self.requests}
         self.log("Tiri dati a mano: " + ", ".join(f"{nomi.get(k) or 'tiro'} {fmt(self.used[k])}"
                                                  for k in self.a_mano if k in self.used) + ".", "avviso")
 
-    def log(self, text: str, kind: str = "azione", per: str | None = None):
+    def log(self, text: str, kind: str = "azione", per: str | None = None, vita: dict | None = None,
+            riserva: dict | None = None):
         """Una riga del registro. `per` = chi la legge quando nomina uno status nascosto (D53): "master" oppure
-        "giocatori" (la stessa notizia senza il nome); vuoto = tutti. `public` toglie a ognuno le righe dell'altro."""
+        "giocatori" (la stessa notizia senza il nome); vuoto = tutti. `public` toglie a ognuno le righe dell'altro.
+        `vita` = il combattente di cui la riga dice la vita (D354): la riga finisce con «HP n.» e porta `v` = {di,
+        coda, hp, max}; chi non vede esatta la vita di quel combattente legge la riga senza la coda, con lo stato a
+        parole se ne vede il minimo (`testo_riga`). Di un bersaglio «a voce» (`vita_nascosta`) la vita non si scrive.
+        `riserva` = {di: [id dei combattenti], campo, alt}: la riga dice un `campo` di quei combattenti; chi non lo
+        vede esatto per tutti legge `alt` (la stessa notizia senza i valori)."""
         reg = self.s.setdefault("registro", [])
         per = per or ("master" if self.nascosto else None)
-        reg.append({"r": self.s.get("round", 1), "t": text, "k": kind, **({"per": per} if per else {})})
+        riga = {"r": self.s.get("round", 1), "t": text, "k": kind, **({"per": per} if per else {})}
+        if vita is not None:
+            coda = f" HP {fmt_res(vita['hp'])}."
+            if not vita.get("vita_nascosta"):
+                riga["t"] = text + coda
+                riga["v"] = {"di": vita["id"], "coda": coda, "hp": num(vita["hp"]), "max": num(vita.get("hp_max"))}
+        if riserva:
+            riga["ris"] = {"di": list(riserva["di"]), "campo": riserva["campo"], "alt": riserva["alt"]}
+        reg.append(riga)
         del reg[:-LOG_MAX]
 
     def log_status(self, sts, pieno: str, pubblico: str | None, kind: str = "status"):
@@ -313,7 +336,11 @@ class Ctx:
         visibili = [x["nome"] for x in sts if not x.get("nascosto")]
         self.log_status(sts, prima + tutti + dopo, prima + ", ".join(visibili) + dopo if visibili else senza, kind)
 
-    def step(self, text: str):
+    def step(self, text: str, *, di: dict | None = None, campo: str = "difese", alt: str | None = None):
+        """Un passo del calcolo. `di` = il combattente di cui il passo dice un valore (D354): chi non ne vede `campo`
+        legge `alt` (il passo senza numeri; niente, se `alt` è vuoto)."""
+        if di is not None:
+            self.steps_vista[len(self.steps)] = {"di": di["id"], "campo": campo, "alt": alt or ""}
         self.steps.append(text)
 
     def tot(self, cid: str, k: str, v: float):
@@ -1352,7 +1379,8 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     vuln = type_mod(ctx.s, tgt, "vulnerabilita", tipo)
     if mark or vuln:
         dmg *= 1 + (mark + vuln) / 100
-        ctx.step(f"Marchio/vulnerabilità +{fmt(mark + vuln)}%")
+        ctx.step(f"Marchio/vulnerabilità +{fmt(mark + vuln)}%", di=tgt, campo="status",
+                 alt="Un marchio o una vulnerabilità del bersaglio aumentano il danno")
     # resistenze proprie del combattente, per tipo di danno: uno stato salvato prima di D41 le ha ancora per nome.
     # Se una resistenza copre il danno lo decide `tipi_danno.coperto` (D121): il danno puro non lo copre nessuna
     fisse = {tipo_danno(ctx.s, k): v for k, v in (tgt.get("resistenze") or {}).items()}
@@ -1362,12 +1390,13 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if res:
         eff_res = res * (1 - pen / 100)
         dmg *= max(0.0, 1 - eff_res / 100)
-        ctx.step(f"Resistenza {fmt(res)}%" + (f" − penetrazione {fmt(pen)}%" if pen else ""))
+        ctx.step(f"Resistenza {fmt(res)}%" + (f" − penetrazione {fmt(pen)}%" if pen else ""), di=tgt,
+                 alt="La resistenza del bersaglio riduce il danno" + (f" (penetrazione {fmt(pen)}%)" if pen else ""))
     if tipo != TD.PURO:
         if dot:
             d = 0.0
         elif tipo == TD.FISICO:
-            if ctx.check(f"blocco:{key}", f"Blocco di {tgt['nome']}", stat(tgt, "blocco", ctx.s), want=False):
+            if ctx.check(f"blocco:{key}", f"Blocco di {tgt['nome']}", stat(tgt, "blocco", ctx.s), want=False, di=tgt):
                 ctx.step(f"{tgt['nome']} blocca il colpo")
                 ctx.log(f"{tgt['nome']} blocca il colpo.", "colpo")
                 return 0.0
@@ -1376,7 +1405,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
             d = stat(tgt, "difesaMag", ctx.s)
         if d > 0:
             dmg = max(1.0, dmg - d)
-            ctx.step(f"Difesa −{fmt(d)}")
+            ctx.step(f"Difesa −{fmt(d)}", di=tgt, alt="La difesa del bersaglio riduce il danno")
     if has(tgt, "invulnerabile"):
         ctx.step(f"{tgt['nome']} è invulnerabile")
         inv = statuses(tgt, "invulnerabile")
@@ -1415,7 +1444,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     ctx.last_damage = taken
     ctx.tot(tgt["id"], "danno", taken)
     if rest > 0:
-        ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}. HP {fmt_res(tgt['hp'])}.", "danno")
+        ctx.log(f"{tgt['nome']} subisce {fmt(rest)} danni {TD.nome(tipi_danno(ctx.s), tipo)}.", "danno", vita=tgt)
     if taken > 0 and colpo:
         tgt["status"] = [x for x in tgt.get("status") or [] if not (x.get("mod") or {}).get("si_rompe_colpito")]
         remember(ctx.s, tgt, "colpito", da=src["id"], n=rnd(taken))
@@ -1469,13 +1498,13 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
     anti = sum(num(x.get("valore")) for x in statuses(tgt, "anti_cura"))
     if anti:
         val *= max(0.0, 1 - anti / 100)
-        ctx.step(f"Anti-cura −{fmt(anti)}%")
+        ctx.step(f"Anti-cura −{fmt(anti)}%", di=tgt, campo="status", alt="Un effetto sul bersaglio riduce la cura")
     room = num(tgt["hp_max"]) - num(tgt["hp"])
     gain = max(0.0, min(val, room))
     tgt["hp"] = num(tgt["hp"]) + gain
     ctx.tot(tgt["id"], "cura", gain)
     if not quiet:
-        ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP. HP {fmt_res(tgt['hp'])}.", "cura")
+        ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP.", "cura", vita=tgt)
     extra = val - gain
     if overshield and extra > 0:
         add_status(ctx, src, tgt, di_base(ctx.s, "scudo"), valore=extra, turni=3)
@@ -2005,7 +2034,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                     if fortuna:
                         soglia += fortuna
                         ctx.step(f"Colpire {tgt['nome']}: Bonus Fortuna {_con_segno(fortuna)}")
-                    ok = ctx.check(f"colpo:{tgt['id']}", f"Colpire {tgt['nome']} (≤ {fmt(soglia)})", soglia)
+                    ok = ctx.check(f"colpo:{tgt['id']}", f"Colpire {tgt['nome']} (≤ {fmt(soglia)})", soglia, di=tgt,
+                                  alt=f"Colpire {tgt['nome']}")
                     ctx.hit[tgt["id"]] = ok
                     if not ok:
                         ctx.log(f"{src['nome']} manca {tgt['nome']}.", "colpo")
@@ -2213,7 +2243,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         if not tgt.get("vivo", True):
             tgt["vivo"] = True
             tgt["hp"] = max(1.0, num(tgt["hp_max"]) * (a.pct or 10) / 100)
-            ctx.log(f"{tgt['nome']} torna in vita con {fmt_res(tgt['hp'])} HP.", "cura")
+            ctx.log(f"{tgt['nome']} torna in vita.", "cura", vita=tgt)
     elif op == "salvavita":
         add_status(ctx, src, tgt, di_base(s, "salvavita"), turni=a.turni)
     elif op == "legame":
@@ -2604,11 +2634,11 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
                  "bersagli": chosen, "candidati": cands, "tiri": dict(tiri or {})}
             state.setdefault("in_attesa", []).append(w)
             ctx.log(f"{actor['nome']} sta per usare {ab['nome']}: finestra di reazione.", "avviso")
-            return {"esito": "reazione", "finestra": w, "eventi": state["registro"][start:], "passi": ctx.steps,
+            return {"esito": "reazione", "finestra": w, "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista,
                     "richieste": ctx.requests, "totali": ctx.totals}
     cast(ctx, actor, ab, m, chosen, False, force)
     ctx.segna_a_mano()
-    return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "richieste": ctx.requests,
+    return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
             "totali": ctx.totals, "tiri_usati": ctx.used, "tiri_a_mano": list(ctx.a_mano)}
 
 
@@ -2652,7 +2682,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
             chosen = [w["reindirizza"]]
         cast(ctx, actor, ab, mech_of(ab), chosen, False, True)
     ctx.segna_a_mano()
-    return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "richieste": ctx.requests,
+    return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
             "totali": ctx.totals, "tiri_a_mano": list(ctx.a_mano)}
 
 
@@ -2669,7 +2699,7 @@ def preview(state: dict, azione: dict) -> dict:
     for cid in set(lo["totali"]) | set(hi["totali"]):
         a, b = lo["totali"].get(cid, {}), hi["totali"].get(cid, {})
         stima[cid] = {k: [rnd(a.get(k, 0)), rnd(b.get(k, 0))] for k in set(a) | set(b)}
-    return {"passi": hi["passi"], "richieste": hi["richieste"], "stima": stima, "eventi": hi["eventi"],
+    return {"passi": hi["passi"], "passi_vista": hi["passi_vista"], "richieste": hi["richieste"], "stima": stima, "eventi": hi["eventi"],
             "reazioni": reactors}
 
 
@@ -2738,9 +2768,9 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
     if st.get("nascosto") and not era:
         d = num(c.get("hp")) - hp
         if d < 0:
-            ctx.log(f"{c['nome']} subisce {fmt(-d)} danni. HP {fmt_res(c['hp'])}.", "danno", "giocatori")
+            ctx.log(f"{c['nome']} subisce {fmt(-d)} danni.", "danno", "giocatori", vita=c)
         elif d > 0:
-            ctx.log(f"{c['nome']} recupera {fmt(d)} HP. HP {fmt_res(c['hp'])}.", "cura", "giocatori")
+            ctx.log(f"{c['nome']} recupera {fmt(d)} HP.", "cura", "giocatori", vita=c)
         if vivo and not c.get("vivo", True):
             ctx.log(f"{c['nome']} è a terra.", "morte", "giocatori")
 
@@ -2944,7 +2974,9 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
     state["round"] = 1
     ctx.log("Inizia lo scontro. Ordine: " + ", ".join(
         f"{state['combattenti'][i]['nome']} {state['combattenti'][i]['iniziativa']}" for i in state["ordine"]) + ".",
-            "round")
+            "round", riserva={"di": state["ordine"], "campo": "statistiche",
+                              "alt": "Inizia lo scontro. Ordine: " + ", ".join(
+                                  state["combattenti"][i]["nome"] for i in state["ordine"]) + "."})
     first = current(state)
     if first:
         ctx.log(f"Turno di {first['nome']}.", "turno")
@@ -2989,6 +3021,135 @@ def new_state(combattenti: list[dict], codici_risorse: dict | None = None, statu
             "catalogo_status": dict(status or {})}
 
 
+# ---------- La vista: ciò che vede chi legge (D354, D371) ----------
+
+NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(5)  # la scala di app/visione.py
+CAMPI_VISTA = ("vita", "risorse", "statistiche", "livello", "difese", "status", "abilita")
+STAT_DIFESE = ("evasione", "blocco", "difesa", "difesaMag")  # le statistiche di combattimento che sono difese
+STATI_VITA = ("Illeso", "Ferito", "Gravemente ferito", "A terra")
+
+
+def stato_vita(hp: float, hp_max: float, soglia_grave: float = 50.0) -> str:
+    """**La vita a parole** (D371): Illeso al massimo, A terra a zero, Gravemente ferito fino a `soglia_grave` per
+    cento del massimo (regola `stato_grave_sotto`, app/regole.py), Ferito sopra."""
+    hp, hp_max = num(hp), num(hp_max)
+    if hp <= 0:
+        return STATI_VITA[3]
+    if hp_max <= 0 or hp >= hp_max:
+        return STATI_VITA[0]
+    return STATI_VITA[1] if hp > hp_max * soglia_grave / 100 else STATI_VITA[2]
+
+
+class Vista:
+    """**Ciò che vede chi legge** (D354): il grado con cui vede ogni campo di ogni combattente. La calcola chi chiama
+    il motore (app/visione.py, per le rotte: `visione.vista_scontro`); il motore la applica soltanto. `gradi` =
+    {id del combattente: {campo: grado}}; chi non c'è vale `partenza`. `istanze` = {id dell'istanza di status: grado}
+    per gli status addosso a qualcuno (D53: senza, uno status nascosto non si vede). `None` al posto di una vista =
+    vede tutto (il Master, o chi legge di sé)."""
+
+    def __init__(self, gradi: dict | None = None, partenza: dict | None = None, istanze: dict | None = None,
+                 soglia_grave: float = 50.0):
+        self.gradi = dict(gradi or {})
+        self.partenza = dict(partenza or {})
+        self.istanze = dict(istanze or {})
+        self.soglia_grave = soglia_grave
+
+    def grado(self, cid: str, campo: str) -> int:
+        g = self.gradi.get(cid)
+        if g is not None and campo in g:
+            return int(g[campo])
+        return int(self.partenza.get(campo, NULLA))
+
+    def di(self, cid: str) -> dict:
+        return {k: self.grado(cid, k) for k in CAMPI_VISTA}
+
+
+def testo_riga(r: dict, vista: Vista | None = None) -> str:
+    """Il testo di una riga del registro per chi legge: la vita del combattente che nomina (`v`) esatta, a parole o
+    niente, secondo la vista."""
+    t, v, ris = str(r.get("t") or ""), r.get("v"), r.get("ris")
+    if vista is not None and ris and any(vista.grado(cid, ris["campo"]) < ESATTO for cid in ris["di"]):
+        return ris["alt"]
+    if vista is None or not v or not t.endswith(v.get("coda") or "\0"):
+        return t
+    g = vista.grado(v["di"], "vita")
+    if g >= ESATTO:
+        return t
+    base = t[:len(t) - len(v["coda"])]
+    return base + (f" {stato_vita(v.get('hp', 0), v.get('max', 0), vista.soglia_grave)}." if g >= MINIMO else "")
+
+
+def righe(righe_: list[dict], master: bool, vista: Vista | None = None) -> list[dict]:
+    """Le righe di registro come le legge chi legge: quelle per lui (`per_chi`, D53) con il testo della sua vista
+    (`testo_riga`); `v` non esce."""
+    return [{**{k: x for k, x in r.items() if k not in ("v", "ris")}, "t": testo_riga(r, vista)}
+            for r in per_chi(righe_, master)]
+
+
+def testi(righe_: list[dict], master: bool, vista: Vista | None = None) -> list[str]:
+    return [r["t"] for r in righe(righe_, master, vista)]
+
+
+def passi(res: dict, vista: Vista | None = None) -> list[str]:
+    """I passi del calcolo come li legge chi legge: un passo che dice un valore di un combattente di cui non vede il
+    campo diventa il suo testo senza numeri (o sparisce)."""
+    out, vv = [], res.get("passi_vista") or {}
+    for i, t in enumerate(res.get("passi") or []):
+        x = vv.get(i, vv.get(str(i)))
+        if vista is not None and x and vista.grado(x["di"], x["campo"]) < ESATTO:
+            if x.get("alt"):
+                out.append(x["alt"])
+        else:
+            out.append(t)
+    return out
+
+
+def richieste(reqs: list[dict], vista: Vista | None = None) -> list[dict]:
+    """I tiri che l'azione chiede, come li legge chi legge: della soglia che dice un valore di un combattente che non
+    vede resta l'etichetta senza numeri."""
+    out = []
+    for r in reqs or []:
+        x, r = r.get("_vista"), {k: v for k, v in r.items() if k != "_vista"}
+        if vista is not None and x and vista.grado(x["di"], x["campo"]) < ESATTO:
+            r = {**r, "label": x.get("alt") or r["label"], "soglia": None}
+        out.append(r)
+    return out
+
+
+def riduci(c: dict, vista: Vista) -> None:
+    """Toglie da un combattente (già copiato) ciò che chi legge non vede: i valori diventano `null`, la vita vista al
+    minimo diventa `stato_vita`. `vista` = i gradi per campo, sul combattente."""
+    g = vista.di(c["id"])
+    c["vista"] = g
+    if g["vita"] < ESATTO:
+        if g["vita"] >= MINIMO:
+            c["stato_vita"] = stato_vita(c.get("hp", 0), c.get("hp_max", 0), vista.soglia_grave)
+        c["hp"] = c["hp_max"] = None
+    if g["risorse"] < ESATTO:
+        for k in ("mp", "mp_max", "sp", "sp_max"):
+            c[k] = None
+        if c.get("risorse"):
+            c["risorse"] = {k: r for k, r in c["risorse"].items() if (r or {}).get("campo") == "hp"}
+    st = dict(c.get("stat") or {})
+    if g["statistiche"] < ESATTO:
+        st = {k: v for k, v in st.items() if k in STAT_DIFESE}
+        c["arma"] = None
+        c["iniziativa"] = None
+    if g["difese"] < ESATTO:
+        st = {k: v for k, v in st.items() if k not in STAT_DIFESE}
+        c["resistenze"] = {}
+    c["stat"] = st
+    if g["livello"] < ESATTO:
+        c.pop("livello", None)
+    if g["status"] < ESATTO:
+        c["status"] = []
+    if g["abilita"] < ESATTO:
+        for k, vuoto in (("abilita", []), ("cooldown", {}), ("usi", {}), ("mantenuti", []), ("ricarica_lunga", {}),
+                         ("contatori", {})):
+            if k in c:
+                c[k] = vuoto
+
+
 def per_chi(righe: list[dict], master: bool) -> list[dict]:
     """Le righe di registro che un lettore riceve (D53): il Master non legge le righe scritte per i giocatori al
     posto di quelle che nominano uno status nascosto, i giocatori non leggono quelle solo per il Master."""
@@ -3014,10 +3175,11 @@ def fine_scontro(state: dict, insieme=None) -> None:
             ctx.log_nomi(via, f"Finiscono con lo scontro su {c['nome']} (chi li manteneva non resta con lui): ", ".")
 
 
-def public(state: dict, master: bool = False) -> dict:
+def public(state: dict, master: bool = False, vista: Vista | None = None) -> dict:
     """Stato per il client: delle abilità solo ciò che serve alla plancia (niente mech completo).
     `master` = chi legge è il Master. Chi non lo è non riceve gli status nascosti (D53) né le righe di registro che
-    li nominano: senza indicarlo vale la forma per i giocatori."""
+    li nominano: senza indicarlo vale la forma per i giocatori. `vista` (D354): ciò che vede chi legge; di ogni
+    combattente restano i campi che vede (`riduci`), il registro dice la vita come la vede (`righe`)."""
     s = copy.deepcopy(state)
     tipi = tipi_danno(s)
     # D96: quanti usi ha per ricarica ogni abilità che ne ha una, e quanti ne restano adesso. Si contano qui, sullo
@@ -3029,13 +3191,16 @@ def public(state: dict, master: bool = False) -> dict:
     s.pop("combinazioni", None)
     if s.get("in_attesa"):
         s["in_attesa"] = [finestra_pubblica(w) for w in s["in_attesa"]]
-    s["registro"] = per_chi(s.get("registro") or [], master)
+    s["registro"] = righe(s.get("registro") or [], master, vista)
     for cid, c in s["combattenti"].items():
         c.pop("calcolo", None)  # la base e i modificatori che la scheda ha già contato: servono solo a `stat`
         if c.get("mantenuti"):
             c["mantenuti"] = [senza_valori(mt) for mt in c["mantenuti"]]
-        if not master:
-            c["status"] = [st for st in c.get("status") or [] if not st.get("nascosto")]
+        if not master:  # D53; uno status nascosto che il Master ha mostrato a chi legge (D354) resta
+            c["status"] = [st for st in c.get("status") or [] if not st.get("nascosto")
+                           or (vista is not None and vista.istanze.get(st.get("istanza"), NULLA) >= ESATTO)]
+            if vista is not None:
+                c["status"] = [st for st in c["status"] if vista.istanze.get(st.get("istanza"), ESATTO) >= ESATTO]
         for st in c.get("status") or []:  # un tipo di danno si mostra con il suo nome, non con il riferimento
             if TD.voce_di(st.get("stat")) is not None:
                 st["stat"] = TD.nome(tipi, st["stat"])
@@ -3065,6 +3230,8 @@ def public(state: dict, master: bool = False) -> dict:
                         **({"paradigma": ab["paradigma"], "livello_lancio": ab.get("livello_lancio")}
                            if ab.get("paradigma") else {})})
         c["abilita"] = out
+        if vista is not None:
+            riduci(c, vista)
     return s
 
 
@@ -3108,7 +3275,9 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
     state["ordine"] = order
     if cur is not None:
         state["turno"] = order.index(cur["id"])
-    ctx.log("Entrano nello scontro: " + ", ".join(f"{c['nome']} (iniziativa {c['iniziativa']})" for c in new) + ".", "round")
+    ctx.log("Entrano nello scontro: " + ", ".join(f"{c['nome']} (iniziativa {c['iniziativa']})" for c in new) + ".", "round",
+            riserva={"di": [c["id"] for c in new], "campo": "statistiche",
+                     "alt": "Entrano nello scontro: " + ", ".join(c["nome"] for c in new) + "."})
     if cur is None:
         state["turno"] = 0
         first = current(state)

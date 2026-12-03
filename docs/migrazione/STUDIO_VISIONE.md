@@ -1,6 +1,6 @@
 # Studio — D354, la visione: chi vede cosa, con che grado, perché
 
-Stato: studio (03/12/2026), nessun codice del pezzo. Riferimenti: D354, D53, D231, D243, D245, D247, D250, D252, D267,
+Stato: passi 1 e 2 fatti (03/12/2026; scelte tecniche 4920–4939), passi 3–5 da fare. Riferimenti: D354, D53, D231, D243, D245, D247, D250, D252, D267,
 D274, D279, D285, D308, D328, D336, D353, D370. Le scelte da approvare sono in fondo (§8).
 
 Già deciso dall'autore il 03/12:

@@ -18,6 +18,8 @@ Le regole:
   un altro portatore, quando nessun'altra fonte dà di più (app/visione.py). È una regola **a scala** (`scala`): vale
   l'indice di un grado (0 nulla, 1 esiste, 2 minimo, 3 esatto, 4 intero). Seed: il portatore, la vita (a parole) e il
   livello (la fascia) al minimo, gli status visibili esatti, il resto nulla.
+- `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
+  questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -34,6 +36,7 @@ RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
 PREFISSO_CRESCITA = "crescita_"
 PREFISSO_VISIONE = "visione_partenza_"
+STATO_GRAVE_SOTTO = "stato_grave_sotto"
 GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
@@ -72,6 +75,10 @@ REGOLE: dict[str, dict] = {
                        "rivela, qualcuno che gliel'ha detto (D354). Nulla: niente; Esiste: il nome; Minimo: la "
                        "fascia, lo stato a parole; Esatto: il valore; Intero: tutto."}
        for k, v in VISIONE_SEED.items()},
+    STATO_GRAVE_SOTTO: {
+        "seed": 50.0, "min": 1.0, "max": 99.0, "nome": "Vita a parole: gravemente ferito sotto il",
+        "descrizione": "Chi non vede esatta la vita di qualcuno la legge a parole: «Gravemente ferito» fino a questa "
+                       "percentuale del massimo, «Ferito» sopra, «Illeso» al massimo, «A terra» a zero (D371)."},
 }
 
 
@@ -151,6 +158,11 @@ def semina(db: Session) -> int:
     db.add_all(nuove)
     db.flush()
     return len(nuove)
+
+
+def stato_grave_sotto(db: Session) -> float:
+    """La percentuale della vita fino a cui la vita a parole dice «Gravemente ferito» (D371)."""
+    return valore(db, STATO_GRAVE_SOTTO)
 
 
 def visione_partenza(db: Session, campo: str) -> int:

@@ -50,7 +50,8 @@ export interface Rettificato { risorsa: { id: number; codice: string; nome: stri
 export const gestoApi = {
   rettifica: (b: { portatore: { tipo: string; id: number }; risorsa_id: number; valore: number }) =>
     request<Rettificato>("POST", "/rettifiche", b),
-  entita: () => request<ListaEntita>("GET", "/gesto/entita"),
+  /** `come` (D354): l'id del PG con cui guarda il giocatore; le voci arrivano come le vede lui. */
+  entita: (come?: number | null) => request<ListaEntita>("GET", `/gesto/entita${come != null ? `?come=${come}` : ""}`),
   abilita: (tipo: string, id: number) =>
     request<{ abilita: AbilitaGesto[] }>("GET", `/gesto/abilita?tipo=${encodeURIComponent(tipo)}&id=${encodeURIComponent(id)}`),
   stima: (b: CorpoGesto) => request<Stima>("POST", "/gesto", { ...b, modo: "stima" }),
