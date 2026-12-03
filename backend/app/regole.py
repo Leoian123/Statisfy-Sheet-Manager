@@ -13,6 +13,11 @@ Le regole:
 - `dadi_del_tavolo` (seed 1, sì): se i giocatori possono dare i propri tiri (i dadi veri del tavolo) a un gesto, a
   «Usa» di un'abilità o di un oggetto, a un'azione o a una reazione dello scontro. Con 0 i tiri dei giocatori li fa
   il server; il Master li può dare sempre. È una regola **sì/no** (`si_no`): vale solo 0 o 1 (revisione 0079).
+- `visione_partenza_<campo>` (D354, D371), una per campo di un portatore (`entita` = il portatore in sé, poi vita,
+  risorse, statistiche, livello, difese, status, abilità): il **grado di partenza** con cui chiunque vede quel campo di
+  un altro portatore, quando nessun'altra fonte dà di più (app/visione.py). È una regola **a scala** (`scala`): vale
+  l'indice di un grado (0 nulla, 1 esiste, 2 minimo, 3 esatto, 4 intero). Seed: il portatore, la vita (a parole) e il
+  livello (la fascia) al minimo, gli status visibili esatti, il resto nulla.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -28,6 +33,13 @@ from .models import Regola
 RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
 PREFISSO_CRESCITA = "crescita_"
+PREFISSO_VISIONE = "visione_partenza_"
+GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
+# D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
+VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
+                "abilita": 0}
+_NOMI_CAMPO = {"entita": "il portatore", "vita": "la vita", "risorse": "le risorse", "statistiche": "le statistiche",
+               "livello": "il livello", "difese": "le difese", "status": "gli status", "abilita": "le abilità"}
 # D345: i valori di partenza (D26) della crescita per rarità; gli stessi che scrive la revisione 0074 (un test li
 # confronta)
 CRESCITA_SEED = {"comune": 1.0, "non_comune": 1.25, "raro": 1.5, "epico": 1.75, "unico": 2.0, "leggendario": 2.25,
@@ -52,6 +64,14 @@ REGOLE: dict[str, dict] = {
                        "un'abilità o un oggetto o agiscono in uno scontro. Sì: i tiri che danno valgono, dentro "
                        "l'intervallo della meccanica, e il registro li segna come dati a mano. No: li fa il "
                        "server. Il Master può sempre dare i tiri."},
+    **{PREFISSO_VISIONE + k: {
+        "seed": float(v), "min": 0.0, "max": float(len(GRADI_VISIONE) - 1), "scala": GRADI_VISIONE,
+        "nome": f"Visione di partenza: {_NOMI_CAMPO[k]}",
+        "descrizione": f"Con che grado un personaggio vede {_NOMI_CAMPO[k]} di un altro portatore (PG, PNG, "
+                       "creatura) quando niente gli dà di più: esserne parte, un compagno di gruppo, il Master che "
+                       "rivela, qualcuno che gliel'ha detto (D354). Nulla: niente; Esiste: il nome; Minimo: la "
+                       "fascia, lo stato a parole; Esatto: il valore; Intero: tutto."}
+       for k, v in VISIONE_SEED.items()},
 }
 
 
@@ -113,6 +133,8 @@ def imposta(db: Session, chiave: str, v) -> float:
         raise RegolaNonValida(f"{d['nome']}: un numero da {_n(d['min'])} a {_n(d['max'])}.")
     if d.get("si_no") and v not in (0, 1):
         raise RegolaNonValida(f"{d['nome']}: 1 (sì) oppure 0 (no).")
+    if d.get("scala") and v != int(v):
+        raise RegolaNonValida(f"{d['nome']}: uno dei gradi della scala ({', '.join(d['scala'])}).")
     r = db.get(Regola, chiave)
     if r is None:
         db.add(Regola(chiave=chiave, valore=float(v)))
@@ -131,12 +153,18 @@ def semina(db: Session) -> int:
     return len(nuove)
 
 
+def visione_partenza(db: Session, campo: str) -> int:
+    """Il grado di partenza della visione su un campo di un altro portatore (`""` = il portatore in sé; D371)."""
+    return int(valore(db, PREFISSO_VISIONE + (campo or "entita")))
+
+
 def tutte(db: Session) -> list[dict]:
-    """[{chiave, nome, descrizione, valore, seed, min, max, si_no}], nell'ordine dell'elenco."""
+    """[{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}], nell'ordine dell'elenco. `scala`: i nomi
+    dei gradi per una regola a scala (il valore è l'indice), altrimenti null."""
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all())
     return [{"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
              "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"],
-             "si_no": bool(d.get("si_no"))}
+             "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None}
             for k, d in REGOLE.items()]
 
 

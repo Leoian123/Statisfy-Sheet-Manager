@@ -96,7 +96,7 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
   );
 }
 
-/** Le regole sì/no del Master (app/regole.py): una riga per regola, la spiegazione al passaggio. */
+/** Le regole sì/no e a scala del Master (app/regole.py): una riga per regola, la spiegazione al passaggio. */
 function RegoleWin() {
   const [regole, setRegole] = useState<Regola[] | null>(null);
   const { busy, error, run } = useBusy();
@@ -106,8 +106,9 @@ function RegoleWin() {
     return () => { alive = false; };
   }, [run]);
   const si_no = (regole ?? []).filter((r) => r.si_no);
-  async function cambia(r: Regola, on: boolean) {
-    const res = await run(() => insightApi.imposta(r.chiave, on ? 1 : 0));
+  const scala = (regole ?? []).filter((r) => r.scala);
+  async function cambia(r: Regola, valore: number) {
+    const res = await run(() => insightApi.imposta(r.chiave, valore));
     if (res) setRegole(res.regole);
   }
   if (!regole && !error) return null;
@@ -117,7 +118,15 @@ function RegoleWin() {
       <div className="stack" style={{ gap: 6 }}>
         {si_no.map((r) => (
           <label key={r.chiave} className="ab-check small" title={r.descrizione}>
-            <input type="checkbox" checked={r.valore >= 0.5} disabled={busy} onChange={(e) => cambia(r, e.target.checked)} /> {r.nome}
+            <input type="checkbox" checked={r.valore >= 0.5} disabled={busy} onChange={(e) => cambia(r, e.target.checked ? 1 : 0)} /> {r.nome}
+          </label>
+        ))}
+        {scala.map((r) => (
+          <label key={r.chiave} className="small" title={r.descrizione} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <span>{r.nome}</span>
+            <select className="input" style={{ width: "auto", padding: "2px 6px" }} value={r.valore} disabled={busy} onChange={(e) => cambia(r, Number(e.target.value))}>
+              {(r.scala ?? []).map((g, i) => <option key={g} value={i}>{g}</option>)}
+            </select>
           </label>
         ))}
       </div>

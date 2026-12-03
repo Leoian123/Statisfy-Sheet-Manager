@@ -118,7 +118,7 @@ STATO: frozenset[str] = frozenset({
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
     "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "insight", "pg_titolo", "roll_titolo", "pg_talento",
     "devozione", "roll_talento", "pg_classe", "dono_statistica", "consegna", "appartenenza", "reputazione",
-    "reputazione_evento",
+    "reputazione_evento", "visione",
     # il tavolo: scontri, tiri, diario, richieste, legami
     "issues", "scontri", "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami",
     "mappa_disposizioni", "mappa_persone",

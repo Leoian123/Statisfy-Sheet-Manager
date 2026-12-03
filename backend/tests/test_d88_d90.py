@@ -111,7 +111,9 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
     # D345 (revisione 0074): anche la crescita delle specie per rarità
     assert r.status_code == 200 and [(x["chiave"], x["valore"], x["seed"]) for x in r.json()["regole"]] == [
         ("rapporto_gradi", 1.6, 1.6), *((regole.PREFISSO_CRESCITA + k, v, v) for k, v in regole.CRESCITA_SEED.items()),
-        (regole.DADI_DEL_TAVOLO, 1.0, 1.0)]  # revisione 0079: i dadi del tavolo dei giocatori, sì
+        (regole.DADI_DEL_TAVOLO, 1.0, 1.0),  # revisione 0079: i dadi del tavolo dei giocatori, sì
+        # D371 (revisione 0081): i gradi di partenza della visione, uno per campo
+        *((regole.PREFISSO_VISIONE + k, float(v), float(v)) for k, v in regole.VISIONE_SEED.items())]
     assert client.get("/api/regole", headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 0.5}, headers=master).status_code == 422

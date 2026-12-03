@@ -1,0 +1,101 @@
+"""La visione (D354, D371): chi vede che cosa, con che grado, perché. Solo il Master (passo 1 di D354; l'interfaccia
+arriva con il passo 5). Il lettore è app/visione.py.
+
+- `GET /api/visione?tipo=pg&id=1`: le visioni scritte (di un osservatore, se si indica: solo le sue righe, non quelle
+  che eredita dalle organizzazioni);
+- `PUT /api/visione`: scrive o cambia una visione (una per osservatore, dato, campo e fonte);
+- `DELETE /api/visione/{id}`: la toglie (vale di nuovo ciò che dicono le altre fonti);
+- `POST /api/visione/spiega`: il grado con cui un osservatore vede un dato, e tutte le fonti (la vincente per prima).
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import visione as V
+from ..auth import require_master
+from ..db import get_db
+
+router = APIRouter(prefix="/api/visione", tags=["visione"], dependencies=[Depends(require_master)])
+TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
+TipoDato = Literal["pg", "npc", "creatura", "status"]
+
+
+class Chi(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: TipoOss
+    id: int
+
+
+class Cosa(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: TipoDato
+    id: int
+
+
+class Da(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal["pg", "npc"]
+    id: int
+
+
+class VisioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    osservatore: Chi
+    dato: Cosa
+    campo: str = Field("", max_length=20)
+    grado: int = Field(ge=V.NULLA, le=V.INTERO)
+    fonte: Literal["master", "altri"] = "master"
+    da: Da | None = None
+    nota: str = Field("", max_length=V.NOTA_MAX)
+
+
+class SpiegaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    osservatore: Chi
+    dato: Cosa
+    campo: str = Field("", max_length=20)
+
+
+def _fai(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except V.NonTrovata as e:
+        raise HTTPException(404, str(e)) from None
+    except V.VisioneNonValida as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@router.get("")
+def elenco(tipo: TipoOss | None = None, id: int | None = None, db: Session = Depends(get_db)):
+    """{visioni: [...], gradi: [...], campi: [...]}."""
+    oss = _fai(V.osservatore, db, tipo, id) if tipo is not None else None
+    return {"visioni": [V.per_api(db, v) for v in V.elenco(db, oss)], "gradi": list(V.GRADI),
+            "campi": [c for c in V.CAMPI if c]}
+
+
+@router.put("")
+def scrivi(data: VisioneIn, db: Session = Depends(get_db)):
+    oss = _fai(V.osservatore, db, data.osservatore.tipo, data.osservatore.id)
+    dat = _fai(V.dato, db, data.dato.tipo, data.dato.id)
+    da = _fai(V.dato, db, data.da.tipo, data.da.id) if data.da is not None else None
+    v = _fai(V.rivela, db, oss, dat, data.campo, data.grado, fonte=data.fonte, da=da, nota=data.nota)
+    db.commit()
+    return V.per_api(db, v)
+
+
+@router.delete("/{vid}", status_code=204)
+def togli(vid: int, db: Session = Depends(get_db)):
+    _fai(V.togli, db, vid)
+    db.commit()
+
+
+@router.post("/spiega")
+def spiega(data: SpiegaIn, db: Session = Depends(get_db)):
+    oss = _fai(V.osservatore, db, data.osservatore.tipo, data.osservatore.id)
+    dat = _fai(V.dato, db, data.dato.tipo, data.dato.id)
+    return {"osservatore": V.chiave_api(db, oss), "dato": V.chiave_api(db, dat, dato_=True), "campo": data.campo,
+            **_fai(V.spiega, db, oss, dat, data.campo)}

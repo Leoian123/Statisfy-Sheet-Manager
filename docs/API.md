@@ -1473,7 +1473,7 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - `POST /api/characters/{id}/insight/{insight_id}/separa` (il giocatore per il suo PG, o il Master; D103) → 201 `{character, istanza_id}`. Solo per `verso: "percorso"`: al posto della salita il personaggio **tiene separate le istanze**. Quella che aveva torna a `grado_prima`, `pct_prima`; quella consegnata nasce come istanza distinta (`istanza_id`), a `grado_concesso` e allo 0%. Nessun insight: lo stato passa a `riappreso` e `nuova_istanza_id` è l'istanza nata. Se la scelta non viene fatta vale la salita (D91). Apre un avviso per il Master. 409 per `verso: "ricevuto"`.
   - 409 dalle ultime quattro se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
-- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345) e `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1). Una regola `si_no` con un altro valore → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no`).
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) e `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4). Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)
@@ -2403,3 +2403,26 @@ RigaDaCompletare = {tipo: string;        // voce.tipo («classe», «creatura»,
 - `POST /api/catalogo/creature` accetta `abbozzo: true` (la specie evocata creata al volo dall'editor).
 - Lo scontro (`catalogo_status.etichette`) porta `{nome o altro nome in forma di confronto: id}`: il motore riconosce
   per id l'«Arma» che l'attacco base scrive per nome.
+
+## La visione (`/api/visione`, D354, D371, revisione 0081; solo Master)
+
+Chi vede che cosa, con che grado, perché (app/visione.py). Passo 1: le visioni scritte e la spiegazione; nessuna
+uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `nulla`, 1 `esiste` (il nome), 2
+`minimo` (la fascia, lo stato a parole), 3 `esatto` (il valore), 4 `intero` (tutto).
+
+- `Chi = {tipo: pg|npc|creatura|organizzazione, id}` (i membri di un'organizzazione ne ereditano le visioni);
+  `Cosa = {tipo: pg|npc|creatura|status, id}`; `campo`: `""` (il portatore in sé) o `vita`, `risorse`,
+  `statistiche`, `livello`, `difese`, `status`, `abilita` (di uno status solo `""`).
+- `GET /api/visione?tipo=&id=` → `{visioni: [Visione], gradi, campi}`: tutte, o solo le righe di un osservatore
+  (non quelle ereditate). `Visione = {id, osservatore: {tipo, id, nome}, dato: {tipo, id, nome}, campo, grado,
+  nome_grado, fonte, da: {tipo, id, nome} | null, nota, at}`.
+- `PUT /api/visione` `{osservatore: Chi, dato: Cosa, campo?, grado, fonte?: master|altri, da?: {tipo: pg|npc, id},
+  nota?}` → `Visione`. Una per osservatore, dato, campo e fonte: la stessa terna la cambia. `master` (il Master
+  rivela) vince su ogni altra fonte, anche se abbassa; `altri` (saperlo da un altro, `da` solo qui) alza soltanto.
+  Campo sconosciuto, grado fuori scala, `da` con `master`, un campo su uno status → 422; chi o cosa che non c'è → 404.
+- `DELETE /api/visione/{id}` → 204 (404 se non c'è).
+- `POST /api/visione/spiega` `{osservatore: Chi, dato: Cosa, campo?}` → `{osservatore, dato, campo, grado,
+  nome_grado, fonti: [{fonte: master|parte|compagno|altri|partenza, grado, nome_grado, perche, riga_id}]}`, la fonte
+  che vale per prima. Senza riga del Master: sé stesso e il proprio famiglio interi, un compagno di gruppo vita e
+  risorse esatte, le righe `altri`, il grado di partenza (regole `visione_partenza_<campo>`). Di uno status senza
+  riga: esatto se visibile, nulla se nascosto (D53).

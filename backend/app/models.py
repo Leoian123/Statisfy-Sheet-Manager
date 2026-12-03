@@ -2787,3 +2787,57 @@ class RegnoEvento(Base):
     a_nome: Mapped[str] = mapped_column(String(160), nullable=False, default="", server_default="")
     dati: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+
+
+_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita")
+_FONTI_VISIONE = ("master", "altri")
+
+
+class Visione(Base):
+    """**Una visione scritta** (D354, D371, revisione 0081): chi guarda (`osservatore`), che cosa (il `dato`, e
+    facoltativamente un suo `campo`), con che `grado` (0 nulla, 1 esiste, 2 minimo, 3 esatto, 4 intero), perché
+    (`fonte`). Le righe sono due delle quattro fonti: **il Master rivela** (`master`: vince su tutto, anche se
+    abbassa) e **saperlo da un altro** (`altri`, con chi l'ha detto in `da_*`). Le altre due (esserne parte,
+    percepire) si calcolano in lettura: app/visione.py, l'unico lettore.
+    Chi guarda è esattamente uno fra un PG, un PNG, un esemplare e un'organizzazione (`regno_id`: i membri ereditano,
+    D371). Il dato è esattamente uno fra un PG, un PNG, un esemplare e un'istanza di status. `campo` vuoto = l'entità
+    in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
+    fonte: SQLite non confronta i NULL nei vincoli di unicità."""
+    __tablename__ = "visione"
+    __table_args__ = (
+        CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) "
+                        "+ (regno_id IS NOT NULL) = 1", name="osservatore"),
+        CheckConstraint("(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) "
+                        "+ (di_status_id IS NOT NULL) = 1", name="dato"),
+        CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
+        CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
+        CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chiave: Mapped[str] = mapped_column(String(120), nullable=False, unique=True)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                              default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                               default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
+                                                    nullable=True, default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    di_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    di_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    di_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
+                                                       nullable=True, default=None, index=True)
+    di_status_id: Mapped[int | None] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None, index=True)
+    campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    grado: Mapped[int] = mapped_column(Integer, nullable=False)
+    fonte: Mapped[str] = mapped_column(String(10), nullable=False)
+    da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                                 default=None, index=True)
+    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
