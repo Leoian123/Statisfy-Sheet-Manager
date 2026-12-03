@@ -9,7 +9,8 @@ import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDat
  *  (`dati_richiesti`), che vince se c'è. */
 export const DATI_RICHIESTI: Record<string, TipoDato | null> = {
   resistenza: "tipo_danno", vulnerabilita: "tipo_danno", stat_mod: "statistica", tick_danno: "tipo_danno",
-  riflesso: "tipo_danno", immunita: "status", portata: "abilita", provocazione: null, legame: null,
+  riflesso: "tipo_danno", immunita: "status", portata: "abilita", percepire: "visione", celare: "visione",
+  provocazione: null, legame: null,
 };
 /** D127, D128: i comportamenti che infliggono danno chiedono **un tipo di danno solo** (un danno ha sempre un tipo
  *  solo; come `app/dati_comportamento.py::UN_SOLO`, che il server manda come `un_solo`). */
@@ -48,7 +49,9 @@ export function erroreDati(flags: readonly string[], dati: Dati, richiesti: Rich
     if (unSolo.includes(f) && lista.length > 1) return `«${nome}»: un danno ha un tipo solo, tienine uno.`;
     if (!lista.length) return richiesti[f] === "tipo_danno" ? `«${nome}»: scegli uno o più tipi di danno.`
       : richiesti[f] === "status" ? `«${nome}»: scegli uno o più status.`
-      : richiesti[f] === "abilita" ? `«${nome}»: scegli una o più abilità.` : `«${nome}»: scegli una o più statistiche.`;
+      : richiesti[f] === "abilita" ? `«${nome}»: scegli una o più abilità.`
+      : richiesti[f] === "visione" ? `«${nome}»: scegli uno o più campi, ognuno con il suo grado.`
+      : `«${nome}»: scegli una o più statistiche.`;
     if (lista.length > 1 && lista.some((e) => e.tipo_danno === OGNI_TIPO)) return "«Ogni tipo di danno» comprende già tutti i tipi: toglie gli altri.";
   }
   return "";
@@ -57,12 +60,15 @@ export function erroreDati(flags: readonly string[], dati: Dati, richiesti: Rich
 /** Chiave stabile di un elemento (per confrontarli e per React). */
 export const chiaveDato = (e: ElementoDato): string =>
   e.tipo_danno != null ? `t:${e.tipo_danno}` : e.statistica_id != null ? `s:${e.statistica_id}`
-    : e.status_id != null ? `st:${e.status_id}` : e.abilita_id != null ? `a:${e.abilita_id}` : `d:${e.derivata ?? ""}`;
+    : e.status_id != null ? `st:${e.status_id}` : e.abilita_id != null ? `a:${e.abilita_id}`
+    : e.campo != null ? `v:${e.campo}` : `d:${e.derivata ?? ""}`;
 
 /** Aggiunge un elemento alla lista di un comportamento (senza doppioni). «Ogni tipo» sostituisce gli altri, e un tipo
  *  scelto dopo sostituisce «ogni tipo». */
 export function aggiungiDato(dati: Dati, f: string, e: ElementoDato, unSolo: readonly string[] = UN_SOLO): Dati {
   const prima = dati[f] ?? [];
+  // D372: un campo della visione una volta sola; il grado scelto dopo sostituisce il precedente
+  if (e.campo != null) return { ...dati, [f]: [...prima.filter((x) => x.campo !== e.campo), e] };
   if (prima.some((x) => chiaveDato(x) === chiaveDato(e))) return dati;
   if (unSolo.includes(f)) return { ...dati, [f]: [e] };  // D127: un tipo solo, quello scelto per ultimo
   const lista = e.tipo_danno === OGNI_TIPO ? [e] : [...prima.filter((x) => x.tipo_danno !== OGNI_TIPO), e];

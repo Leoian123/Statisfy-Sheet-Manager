@@ -66,6 +66,10 @@ FLAGS = {
     "immunita": "Immune agli status indicati (e ai loro derivati) e al loro danno",
     # D192: le abilità indicate raggiungono chi possiede l'abilità ovunque si trovi
     "portata": "Le abilità indicate lo raggiungono ovunque si trovi, anche lontano da chi le usa",
+    # D354, D372: la visione (app/visione.py)
+    "percepire": "Vede i campi indicati degli altri con il grado indicato (uno in meno se la sua lettura è più bassa "
+                 "della furtività dell'altro)",
+    "celare": "Gli altri vedono i campi indicati al più con il grado indicato, se non li percepiscono",
     "invisibilita": "È un'invisibilità: non si applica a chi è rivelato",
     "valore_negativo": "Il valore conta con il segno meno (−valore% danni inflitti)",
     # Passo 6c-2: letti da app/status_istanze.py (`fine_scontro`, `alla_morte`) e da routers/combat.py (morte)
@@ -374,7 +378,13 @@ IMMUNITA = "immunita"
 # le abilità indicate raggiungono chi la possiede ovunque si trovi, anche quando non è insieme a chi le usa. Ciò che
 # mantengono su di lui non finisce perché non sono più insieme (D124, D126). La porta il bersaglio, non l'abilità.
 PORTATA = "portata"
-COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA)
+# D354, D372: **percepire** e **celare** sono comportamenti di un'abilità passiva, con il loro dato (i campi di un
+# portatore, ciascuno con un grado; app/dati_comportamento.py). Percepire: chi la possiede vede quel campo degli altri
+# con quel grado (pieno se la sua lettura è almeno la furtività dell'altro, altrimenti uno sotto). Celare: gli altri
+# vedono quel campo di chi la possiede al più con quel grado, se non lo percepiscono. Li legge app/visione.py
+PERCEPIRE = "percepire"
+CELARE = "celare"
+COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE)
 
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna", "autorita"),

@@ -11,12 +11,16 @@ export type TipoAbilita = "incantesimo" | "miracolo" | "skill" | "passiva" | "at
 /** D121: un elemento del dato di un comportamento. Un tipo di danno per riferimento (`"*"` = ogni tipo di danno, solo
  *  per la resistenza), oppure una statistica del catalogo per id, oppure un valore derivato per chiave. `nome` arriva
  *  dal server, per mostrarlo. */
-export interface ElementoDato { tipo_danno?: string; statistica_id?: number; derivata?: string; status_id?: number; abilita_id?: number; nome?: string }
+export interface ElementoDato {
+  tipo_danno?: string; statistica_id?: number; derivata?: string; status_id?: number; abilita_id?: number;
+  /** D372: percepire e celare, un campo della visione ("" = tutto) con il suo grado (0 nulla … 4 intero). */
+  campo?: string; grado?: number; nome?: string;
+}
 /** {comportamento: [elemento, …]}: almeno un elemento per ogni comportamento che chiede un dato. */
 export type Dati = Record<string, ElementoDato[]>;
 /** Che cosa chiede un comportamento: tipi di danno, statistiche, status (D4, D41: l'immunità) oppure abilità (D192:
  *  la portata, le abilità che raggiungono chi la possiede ovunque si trovi). */
-export type TipoDato = "tipo_danno" | "statistica" | "status" | "abilita";
+export type TipoDato = "tipo_danno" | "statistica" | "status" | "abilita" | "visione";
 /** D120: «quando applico lo status `status_id` (o un derivato), l'istanza porta anche ciò che fa `aggiunge_status_id`,
  *  con questa intensità» (vuota = quella dell'istanza). */
 export interface AggiuntaRiga { status_id: number | null; aggiunge_status_id: number | null; valore: number | null }
@@ -77,6 +81,9 @@ export interface Catalogo {
   tipi_danno?: { rif: string; nome: string; origine: string; archiviata: boolean }[];
   statistiche?: { id: number; nome: string; archiviata: boolean }[];
   derivate?: { key: string; nome: string }[];
+  /** D372: i campi della visione e i gradi fra cui scelgono percepire e celare. */
+  campi_visione?: { v: string; nome: string }[];
+  gradi_visione?: { v: number; nome: string }[];
   /** D120, D122: gli status fra cui scegliere. D132: `concede` = lo status concede qualcosa (suo o ereditato): come
    *  effetto aggiunto non lo trasmette, e l'editor lo dice con `avviso_aggiunta`. */
   status?: { id: number; nome: string; archiviata: boolean; concede?: boolean }[];

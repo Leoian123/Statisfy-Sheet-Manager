@@ -55,10 +55,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `derivata` | VARCHAR(40) | sì |  |  |
 | `status_id` | INTEGER | sì |  | → `status.voce_id` |
 | `abilita_indicata_id` | INTEGER | sì |  | → `abilita.voce_id` |
+| `campo_visione` | VARCHAR(20) | sì |  |  |
+| `grado_visione` | INTEGER | sì |  |  |
 
+- CHECK `ck_abilita_dato_campo_visione`: `campo_visione IS NULL OR campo_visione IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita')`
+- CHECK `ck_abilita_dato_grado_visione`: `grado_visione IS NULL OR grado_visione BETWEEN 0 AND 4`
 - CHECK `ck_abilita_dato_ogni_tipo`: `ogni_tipo = 0 OR comportamento = 'resistenza'`
 - CHECK `ck_abilita_dato_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
-- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) + (abilita_indicata_id IS NOT NULL) = 1`
+- CHECK `ck_abilita_dato_un_dato`: `(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) + (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) + (abilita_indicata_id IS NOT NULL) + (campo_visione IS NOT NULL) = 1`
+- CHECK `ck_abilita_dato_visione_con_grado`: `(campo_visione IS NULL) = (grado_visione IS NULL)`
 - INDEX `ix_abilita_dato_abilita_id`: `abilita_id`
 
 ## `abilita_genitore`

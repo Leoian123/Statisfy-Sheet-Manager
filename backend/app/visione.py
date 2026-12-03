@@ -17,11 +17,18 @@ un'istanza di status (campo sempre `""`).
    sé (`""`), che vale per ogni campo senza riga sua.
 2. **esserne parte** (calcolata): il proprio portatore e il proprio famiglio, interi; dei compagni del proprio gruppo
    (`gruppi.stesso_gruppo`, D125) la vita e le risorse esatte (D371);
-3. **percepire** (calcolata): arriva con lettura e furtività (passo 3 di D354);
-4. **saperlo da un altro** (riga `altri`, con chi l'ha detto).
-Senza nessuna fonte vale il **grado di partenza** (regole `visione_partenza_<campo>`, app/regole.py). Di un'istanza
-di status il punto di partenza è ancora `visibile_al_giocatore` (D53: esatto se visibile, nulla se nascosto) finché
-il passo 3 non lo converte.
+3. **averlo analizzato** (calcolata, D372): chi ha applicato a un portatore uno status con il flag «rivelato» (l'effetto
+   «rivela» di Analisi) lo vede intero finché lo status dura; nessun altro;
+4. **percepire** (calcolata, D372): un'abilità passiva di chi guarda con il comportamento «percepire» dà il suo grado
+   sul campo indicato ("" = ogni campo); un grado in meno se la **lettura** di chi guarda è sotto la **furtività** del
+   portatore (le due derivate di app/rules.py);
+5. **saperlo da un altro** (riga `altri`, con chi l'ha detto).
+Senza nessuna fonte vale il **grado di partenza** (regole `visione_partenza_<campo>`, app/regole.py). **Celare**
+(D372): un'abilità passiva del portatore con il comportamento «celare» abbassa la partenza di quel campo al suo grado
+per chiunque lo guardi, tranne chi lo percepisce con lettura pari o superiore alla sua furtività; le altre fonti (il
+Master, esserne parte, averlo analizzato, saperlo da un altro) non le tocca. Di un'istanza di status il punto di
+partenza resta `visibile_al_giocatore` (D53, D372: esatto se visibile, nulla se nascosto; nessuna percezione scopre
+uno status nascosto: lo mostra solo il Master).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -35,6 +42,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import famigli, gruppi, regole
+from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
 from .models import _CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Npc, Regno, StatusIstanza, Visione, Voce
@@ -119,9 +127,43 @@ def _chiave(oss, dat, campo: str, fonte: str) -> str:
 
 # ---------------------------------------------------------------- lettura
 
+def _passivi(db: Session, p, comportamento: str, piu_alto: bool) -> dict[str, int]:
+    """{campo: grado} delle abilità passive del portatore `p` con il comportamento «percepire» o «celare» (D372), senza
+    condizione d'uso (D112: una condizione vale solo durante un'azione). Più abilità sullo stesso campo: percepire
+    tiene il grado più alto, celare il più basso."""
+    from . import abilita as AB, dati_comportamento as DC, pg_abilita as PA  # import locale: si leggono solo qui
+    if not isinstance(p, (Character, Npc, CreaturaIstanza)) or p.id is None:
+        return {}
+    flags = CV.flag_di(db, {r.abilita_id for r in PA._righe(db, p)})
+    con = [a for a, f in flags.items() if comportamento in f
+           and (AB.per_id(db, a) is not None and AB.per_id(db, a).vale_usando_id is None)]
+    out: dict[str, int] = {}
+    for a, dati in DC.di(db, con).items():
+        for e in dati.get(comportamento) or []:
+            c, g = e["campo"], int(e["grado"])
+            out[c] = g if c not in out else (max if piu_alto else min)(out[c], g)
+    return out
+
+
+def derivata(db: Session, p, chiave: str) -> float:
+    """Il valore di una derivata (lettura, furtività) del portatore `p`, con i suoi modificatori; 0 se non la ha."""
+    from . import rules, serialize  # import locale: serialize usa molti moduli
+    if not isinstance(p, (Character, Npc, CreaturaIstanza)):
+        return 0
+    ri = serialize.bearer_input(p)
+    d = next((d for d in rules.derived_for(ri) if d["key"] == chiave), None)
+    return float(rules.derivata_esito(d, ri)["valore"]) if d is not None else 0
+
+
+def _su(campi: dict[str, int], campo: str, piu_alto: bool) -> int | None:
+    """Il grado che un elenco {campo: grado} dà a `campo`: il suo e quello del portatore in sé ("")."""
+    g = [campi[c] for c in {campo, ""} if c in campi]
+    return (max if piu_alto else min)(g) if g else None
+
+
 @dataclass
 class _Fonte:
-    fonte: str  # master, parte, compagno, altri, partenza
+    fonte: str  # master, parte, compagno, rivelato, percepire, altri, partenza
     grado: int
     perche: str
     riga_id: int | None = None
@@ -136,6 +178,43 @@ class Lettore:
     master: bool = False
     _righe: list[Visione] = field(default_factory=list, init=False)
     _orgs: dict[int, str] = field(default_factory=dict, init=False)
+    _cache: dict = field(default_factory=dict, init=False)
+
+    def _memo(self, k, f):
+        if k not in self._cache:
+            self._cache[k] = f()
+        return self._cache[k]
+
+    def percepiti(self) -> dict[str, int]:
+        """I campi che chi guarda percepisce (D372), con il grado."""
+        return self._memo("percepire", lambda: _passivi(self.db, self.oss, CV.PERCEPIRE, True))
+
+    def celati(self, dat) -> dict[str, int]:
+        return self._memo(("celare", type(dat), _id(dat)), lambda: _passivi(self.db, dat, CV.CELARE, False))
+
+    def lettura(self) -> float:
+        return self._memo("lettura", lambda: derivata(self.db, self.oss, "lettura"))
+
+    def furtivita(self, dat) -> float:
+        return self._memo(("furtivita", type(dat), _id(dat)), lambda: derivata(self.db, dat, "furtivita"))
+
+    def analizzati(self) -> dict[tuple, str]:
+        """{(modello, id) del portatore: nome dello status}: i portatori a cui chi guarda ha applicato uno status con il
+        flag «rivelato» (D372, Analisi), finché dura."""
+        def calcola() -> dict[tuple, str]:
+            from . import status as ST, status_istanze as SI
+            col = {Character: StatusIstanza.usata_da_pg_id, Npc: StatusIstanza.usata_da_npc_id,
+                   CreaturaIstanza: StatusIstanza.usata_da_creatura_id}.get(type(self.oss))
+            if col is None or self.oss.id is None:
+                return {}
+            out: dict[tuple, str] = {}
+            for r in self.db.scalars(select(StatusIstanza).where(col == self.oss.id).order_by(StatusIstanza.id)):
+                if ST.ha_flag(self.db, r.status_id, "rivelato"):
+                    p = SI.portatore_di(self.db, r)
+                    if p is not None:
+                        out.setdefault((type(p), p.id), _nome(self.db, r))
+            return out
+        return self._memo("analizzati", calcola)
 
     def __post_init__(self) -> None:
         if self.master or self.oss is None:  # senza osservatore (uno spettatore): solo il grado di partenza
@@ -187,7 +266,7 @@ class Lettore:
                 out.append(_Fonte("parte", INTERO, "È il suo famiglio."))
             elif campo in CAMPI_DEI_COMPAGNI and not isinstance(oss, Regno) and gruppi.stesso_gruppo(db, oss, dat):
                 out.append(_Fonte("compagno", ESATTO, "È un compagno del suo gruppo."))
-            out.append(_Fonte("partenza", regole.visione_partenza(db, campo), "Il grado di partenza (regola del Master)."))
+            out += self._calcolate(dat, campo)
         for c in ((campo, "") if campo else ("",)):
             for r in self._sue(dat, c, ALTRI):
                 da = _da(db, r)
@@ -196,8 +275,38 @@ class Lettore:
         out.sort(key=lambda f: -f.grado)
         return out
 
+    def _calcolate(self, dat, campo: str) -> list[_Fonte]:
+        """Averlo analizzato, percepire e la partenza (abbassata da celare), D372."""
+        out: list[_Fonte] = []
+        nome = self.analizzati().get((type(dat), _id(dat)))
+        if nome is not None:
+            out.append(_Fonte("rivelato", INTERO, f"L'ha analizzato: lo vede intero finché dura «{nome}»."))
+        perc = _su(self.percepiti(), campo, True)
+        cel = _su(self.celati(dat), campo, False)
+        partenza = regole.visione_partenza(self.db, campo)
+        if perc is None and (cel is None or cel >= partenza):
+            out.append(_Fonte("partenza", partenza, "Il grado di partenza (regola del Master)."))
+            return out
+        legge, furt = self.lettura(), self.furtivita(dat)
+        if perc is not None:
+            if legge >= furt:
+                out.append(_Fonte("percepire", perc, f"Lo percepisce (lettura {_n(legge)} ≥ furtività {_n(furt)})."))
+            else:
+                out.append(_Fonte("percepire", max(NULLA, perc - 1),
+                                  f"Lo percepisce a fatica (lettura {_n(legge)} < furtività {_n(furt)}): un grado in meno."))
+        if cel is not None and cel < partenza and not (perc is not None and legge >= furt):
+            out.append(_Fonte("partenza", cel, f"Il grado di partenza, abbassato: lo cela (furtività {_n(furt)})."))
+        else:
+            out.append(_Fonte("partenza", partenza, "Il grado di partenza (regola del Master)."
+                              + (" Lo cela, ma la percezione lo scopre." if cel is not None and cel < partenza else "")))
+        return out
+
     def grado(self, dat, campo: str = "") -> int:
         return self.fonti(dat, campo)[0].grado
+
+
+def _n(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else f"{x:g}"
 
 
 def _controlla(dat, campo: str) -> None:
@@ -229,18 +338,24 @@ def vista_scontro(db: Session, state: dict, oss, propri=()) -> "E.Vista":
     (`engine.Vista`): per ogni combattente che è un portatore salvato i gradi del `Lettore`; chi non lo è (un'evocazione,
     un bersaglio «a voce», una creatura senza esemplare) vale la partenza. `propri` = gli id dei combattenti di chi
     guarda (i suoi PG e le loro evocazioni): li vede interi. `oss` None = uno spettatore senza PG: la partenza.
-    Delle istanze di status: il grado di quelle su cui chi guarda ha una riga (il Master le mostra o le nasconde)."""
+    Delle istanze di status: il grado di quelle su cui chi guarda ha una riga (il Master le mostra o le nasconde).
+    D372: un combattente a cui chi guarda ha applicato nello scontro uno status «rivelato» (Analisi) è intero, come
+    fuori dallo scontro."""
     from . import engine as E
     from . import status as ST
     from . import status_istanze as SI
     lettore = Lettore(db, oss)
     campi = E.CAMPI_VISTA
     gradi: dict[str, dict] = {}
-    for cid, cb in (state.get("combattenti") or {}).items():
-        if cid in propri:
+    combattenti = state.get("combattenti") or {}
+    portatori = {cid: SI.portatore(db, ST.portatore_di(cb)) for cid, cb in combattenti.items()}
+    miei = {cid for cid, p in portatori.items()
+            if oss is not None and p is not None and type(p) is type(oss) and p.id == _id(oss)}
+    for cid, cb in combattenti.items():
+        if cid in propri or any(x.get("fonte") in miei for x in E.statuses(cb, "rivelato")):
             gradi[cid] = {k: INTERO for k in campi}
             continue
-        p = SI.portatore(db, ST.portatore_di(cb))
+        p = portatori[cid]
         if p is not None and type(p) in _COL_DATO:
             gradi[cid] = {k: lettore.grado(p, k) for k in campi}
     istanze = {r.di_status_id: lettore.grado(db.get(StatusIstanza, r.di_status_id))

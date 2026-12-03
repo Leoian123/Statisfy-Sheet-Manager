@@ -2443,3 +2443,15 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   ({entita, livello, vita}), `livello`/`hp`/`hp_max` `null` e `fascia`/`stato_vita` secondo i gradi, `sotto` vuoto se
   non vede il portatore esatto; una voce di grado nulla non c'è. La stima (`POST /api/gesto` modo stima) ha
   `colpire` `null` e `lanci` `null` quando non si vede la difesa o la vita del bersaglio.
+
+### Percepire, celare, Analisi (D354 passo 3, D372)
+
+- **Abilità**: i comportamenti `percepire` e `celare` chiedono il dato `{"campo": "<campo della visione>", "grado": 0–4}`
+  (una lista, un campo una volta sola; `""` = ogni campo). `GET /api/abilita` porta `dati_richiesti.percepire` =
+  `dati_richiesti.celare` = `"visione"`, `campi_visione` [{v, nome}] e `gradi_visione` [{v, nome}]; nella risposta
+  gli elementi hanno `nome` («vita · esatto»).
+- **Derivate**: `lettura` (10 + INT/10) e `furtivita` (10 + DEX/10), come ogni derivata della scheda.
+- **`POST /api/visione/spiega`**: fra le fonti anche `rivelato` (chi guarda ha applicato uno status «rivelato»: intero)
+  e `percepire` (con lettura e furtività nel perché); la `partenza` può essere abbassata da celare.
+- **Scontro**: dopo un effetto `rivela` chi l'ha usato vede intero il bersaglio; il registro degli altri dice
+  «‹chi› analizza ‹bersaglio›.».

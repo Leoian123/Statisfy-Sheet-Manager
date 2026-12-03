@@ -146,6 +146,9 @@ def _catalogo(db: Session, **extra) -> dict:
         "statistiche": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]}
                         for s in statistiche.definizioni(db)],
         "derivate": [{"key": k, "nome": v["label"]} for k, v in rules.DERIVATE.items()],
+        # D372: percepire e celare scelgono un campo della visione ("" = tutto) e un grado
+        "campi_visione": [{"v": k, "nome": n} for k, n in DC.NOMI_CAMPI_VISIONE.items()],
+        "gradi_visione": [{"v": i, "nome": n} for i, n in enumerate(DC.GRADI_VISIONE)],
         # D120, D122: gli status fra cui scegliere effetti aggiunti ed eccezioni. D132: `concede` = lo status concede
         # abilità (sue o ereditate); come effetto aggiunto non le trasmette, e l'editor lo dice con `avviso_aggiunta`
         "status": PS.per_editor(db), "avviso_aggiunta": PS.AVVISO_CONCESSIONI,

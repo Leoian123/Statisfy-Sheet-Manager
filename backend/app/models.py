@@ -53,6 +53,10 @@ def _in(col: str, valori: tuple[str, ...]) -> str:
     return f"{col} IN ({', '.join(repr(v) for v in valori)})"
 
 
+# D354: i campi di un portatore che la visione gradua ("" = il portatore in sé); li usano `visione` e `abilita_dato`
+_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita")
+
+
 # Il portatore di un'istanza (SCHEMA.md §4): esattamente uno fra PG, PNG ed esemplare di creatura.
 _UN_PORTATORE = "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1"
 
@@ -1187,13 +1191,18 @@ class AbilitaDato(Base):
     (`statistica_id`) o su una derivata (`derivata`, chiave del vocabolario chiuso di app/rules.py); «Immunità» a uno
     status del catalogo (`status_id`: vale anche per i suoi derivati e per il suo danno, D4, D41); «Portata» a
     un'abilità del catalogo (`abilita_indicata_id`, D192: l'abilità raggiunge chi possiede la passiva ovunque si
-    trovi). Esattamente uno dei sette. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce
+    trovi); «Percepire» e «Celare» (D354, D372) su un campo della visione (`campo_visione`, "" = il portatore in sé)
+    con il suo grado (`grado_visione`, 0–4: chi percepisce vede quel campo altrui con quel grado; chi cela fa partire
+    da quel grado chi guarda il suo). Esattamente uno degli otto. Un comportamento che chiede un dato ne ha almeno una riga: lo garantisce
     app/dati_comportamento.py, il solo modulo che legge e scrive questa tabella."""
     __tablename__ = "abilita_dato"
     __table_args__ = (
         CheckConstraint("(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) "
                         "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) "
-                        "+ (abilita_indicata_id IS NOT NULL) = 1", name="un_dato"),
+                        "+ (abilita_indicata_id IS NOT NULL) + (campo_visione IS NOT NULL) = 1", name="un_dato"),
+        CheckConstraint("campo_visione IS NULL OR " + _in("campo_visione", _CAMPI_VISIONE), name="campo_visione"),
+        CheckConstraint("(campo_visione IS NULL) = (grado_visione IS NULL)", name="visione_con_grado"),
+        CheckConstraint("grado_visione IS NULL OR grado_visione BETWEEN 0 AND 4", name="grado_visione"),
         CheckConstraint("tipo_danno_sistema IS NULL OR " + _in("tipo_danno_sistema", _TIPI_DANNO_SISTEMA),
                         name="tipo_danno_sistema"),
         CheckConstraint("ogni_tipo = 0 OR comportamento = 'resistenza'", name="ogni_tipo"),
@@ -1209,6 +1218,8 @@ class AbilitaDato(Base):
     derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
     abilita_indicata_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
+    campo_visione: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    grado_visione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class AggiuntaStatus(Base):
@@ -2789,7 +2800,6 @@ class RegnoEvento(Base):
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
 
 
-_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita")
 _FONTI_VISIONE = ("master", "altri")
 
 

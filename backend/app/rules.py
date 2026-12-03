@@ -499,6 +499,25 @@ DERIVED: list[dict] = [
                                  if _has_flag(c, "autorita") else _f(p["base"])),
      "note": lambda c: "Quanti pet il personaggio può avere legati: famigli, cavalcature, evocazioni (D350). Cresce "
                        "di 1 ogni 50 di Autorità (D364)."},
+    # D354, D371, D372: la **lettura** (quanto un portatore vede degli altri) e la **furtività** (quanto si nasconde).
+    # Una percezione dà il suo grado pieno se la lettura di chi guarda è almeno la furtività di chi è guardato,
+    # altrimenti un grado sotto (app/visione.py). Crescono con INT e DEX (D372); `base` e `divisore` sono valori di
+    # partenza (D26), che i modificatori di abilità, status e oggetti cambiano come per ogni derivata
+    {"key": "lettura", "label": "Lettura", "fmt": "int1", "src": "Regole (D354, D372)",
+     "params": {"base": 10, "divisore": 10},
+     "calc": lambda k, c, p: num(p["base"]) + k("INT", p["divisore"]),
+     "formula": "10 + INT/10",
+     "formula_for": lambda c, p: f"{_f(p['base'])} + INT/{_f(p['divisore'])}",
+     "explain": lambda k, c, p: f"{_f(p['base'])} + {k.testo('INT', p['divisore'], sep='/')}",
+     "note": lambda c: "Quanto vede degli altri: una sua percezione dà il grado pieno se è almeno la furtività di "
+                       "chi guarda, altrimenti un grado sotto (D371)."},
+    {"key": "furtivita", "label": "Furtività", "fmt": "int1", "src": "Regole (D354, D372)",
+     "params": {"base": 10, "divisore": 10},
+     "calc": lambda k, c, p: num(p["base"]) + k("DEX", p["divisore"]),
+     "formula": "10 + DEX/10",
+     "formula_for": lambda c, p: f"{_f(p['base'])} + DEX/{_f(p['divisore'])}",
+     "explain": lambda k, c, p: f"{_f(p['base'])} + {k.testo('DEX', p['divisore'], sep='/')}",
+     "note": lambda c: "Quanto si nasconde: chi lo percepisce con una lettura più bassa vede un grado in meno (D371)."},
     {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
 ]
 DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati

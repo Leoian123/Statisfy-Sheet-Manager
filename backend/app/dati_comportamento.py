@@ -32,6 +32,10 @@ le sue specializzazioni).
 status, un dato che solo l'istanza di uno status ha. Un'abilità non lo può dire: una passiva con quei comportamenti
 non si salva, e il messaggio lo spiega (uno status applicato da un'azione lo descrive).
 
+**Percepire e celare (D354, D372)** chiedono uno o più campi della visione (`models._CAMPI_VISIONE`, "" = il
+portatore in sé, cioè ogni suo campo), ognuno con il suo grado (0 nulla … 4 intero): {"campo", "grado"}. Un campo
+compare una volta sola. Che cosa ne fa la visione lo dice app/visione.py.
+
 Gli status non passano di qui: tengono i loro dati sull'istanza (D113), come prima.
 """
 from __future__ import annotations
@@ -43,16 +47,21 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, rules
 from . import tipi_danno as TD
-from .models import Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
+from .models import _CAMPI_VISIONE, Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
 
 TIPO_DANNO = "tipo_danno"
 STATISTICA = "statistica"
 STATUS = "status"
 ABILITA = "abilita"  # D192: la portata indica le abilità del catalogo che raggiungono chi la possiede
+VISIONE = "visione"  # D372: percepire e celare indicano un campo della visione con il suo grado
+GRADI_VISIONE = ("nulla", "esiste", "minimo", "esatto", "intero")  # app/visione.py, GRADI
+NOMI_CAMPI_VISIONE = {"": "tutto", "vita": "vita", "risorse": "risorse", "statistiche": "statistiche",
+                      "livello": "livello", "difese": "difese", "status": "status", "abilita": "abilità"}
 # Il dato che ogni comportamento chiede. None = un dato che solo l'istanza di uno status ha (chi l'ha applicato).
 RICHIESTI: dict[str, str | None] = {"resistenza": TIPO_DANNO, "vulnerabilita": TIPO_DANNO, "stat_mod": STATISTICA,
                                     "tick_danno": TIPO_DANNO, "riflesso": TIPO_DANNO, "immunita": STATUS,
-                                    "portata": ABILITA, "provocazione": None, "legame": None}
+                                    "portata": ABILITA, "percepire": VISIONE, "celare": VISIONE,
+                                    "provocazione": None, "legame": None}
 # D127: i comportamenti che infliggono un danno chiedono un tipo solo (un danno ha sempre un tipo solo)
 UN_SOLO = TD.FLAG_DANNO
 # Solo la resistenza ha il valore esplicito «ogni tipo di danno» (D121)
@@ -78,9 +87,10 @@ def _tipi(db: Session) -> dict:
 def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
     """Un elemento della lista, controllato, nella forma delle colonne. In ingresso: {"tipo_danno": riferimento o
     "*"}, {"statistica_id": id}, {"derivata": chiave} oppure {"status_id": id}."""
-    if not isinstance(e, Mapping) or len([k for k in e if e.get(k) is not None and k != "nome"]) != 1:
-        raise DatoNonValido(f"«{_nome_flag(comportamento)}»: ogni elemento indica una cosa sola.")
     tipo = RICHIESTI[comportamento]
+    chiavi = 2 if tipo == VISIONE else 1  # D372: il campo e il suo grado
+    if not isinstance(e, Mapping) or len([k for k in e if e.get(k) is not None and k != "nome"]) != chiavi:
+        raise DatoNonValido(f"«{_nome_flag(comportamento)}»: ogni elemento indica una cosa sola.")
     if tipo == TIPO_DANNO:
         rif = e.get("tipo_danno")
         if not isinstance(rif, str) or not rif:
@@ -100,6 +110,14 @@ def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
         if isinstance(aid, bool) or not isinstance(aid, int) or db.get(Abilita, aid) is None:
             raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede una o più abilità del catalogo, per id.")
         return {"abilita_indicata_id": aid}
+    if tipo == VISIONE:  # D372: un campo della visione con il suo grado
+        campo, g = e.get("campo"), e.get("grado")
+        if not isinstance(campo, str) or campo not in _CAMPI_VISIONE or isinstance(g, bool) or not isinstance(g, int) \
+                or not 0 <= g < len(GRADI_VISIONE):
+            raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede uno o più campi della visione ("
+                                f"{', '.join(repr(c) for c in _CAMPI_VISIONE)}), ognuno con un grado da 0 a "
+                                f"{len(GRADI_VISIONE) - 1}.")
+        return {"campo_visione": campo, "grado_visione": g}
     if tipo == STATUS:
         sid = e.get("status_id")
         if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Status, sid) is None:
@@ -135,7 +153,9 @@ def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict
         if not isinstance(lista, (list, tuple)) or not lista:
             cosa = ("il tipo del danno che infligge" if f in UN_SOLO else "uno o più tipi di danno") \
                 if RICHIESTI[f] == TIPO_DANNO else "uno o più status" if RICHIESTI[f] == STATUS \
-                else "una o più abilità" if RICHIESTI[f] == ABILITA else "una o più statistiche"
+                else "una o più abilità" if RICHIESTI[f] == ABILITA \
+                else "uno o più campi della visione, con il grado" if RICHIESTI[f] == VISIONE \
+                else "una o più statistiche"
             raise DatoNonValido(f"«{_nome_flag(f)}» chiede {cosa}: sceglili insieme al comportamento (D121).")
         if len(lista) > MAX_ELEMENTI:
             raise DatoNonValido(f"«{_nome_flag(f)}»: al più {MAX_ELEMENTI} elementi.")
@@ -145,6 +165,8 @@ def valida(db: Session, flags: Iterable[str], dati: Mapping | None) -> list[dict
             col = _elemento(db, f, e, tipi)
             if col not in visti:
                 visti.append(col)
+        if RICHIESTI[f] == VISIONE and len({c["campo_visione"] for c in visti}) < len(visti):
+            raise DatoNonValido(f"«{_nome_flag(f)}»: ogni campo della visione una volta sola, con un grado solo.")
         if f in UN_SOLO and len(visti) > 1:
             raise DatoNonValido(f"«{_nome_flag(f)}» chiede un tipo di danno solo: un danno ha sempre un tipo solo "
                                 "(D127).")
@@ -169,7 +191,8 @@ def imposta(db: Session, abilita_id: int, righe: Iterable[Mapping]) -> None:
                            ogni_tipo=bool(r.get("ogni_tipo")), tipo_danno_sistema=r.get("tipo_danno_sistema"),
                            tipo_danno_voce_id=r.get("tipo_danno_voce_id"), statistica_id=r.get("statistica_id"),
                            derivata=r.get("derivata"), status_id=r.get("status_id"),
-                           abilita_indicata_id=r.get("abilita_indicata_id")))
+                           abilita_indicata_id=r.get("abilita_indicata_id"), campo_visione=r.get("campo_visione"),
+                           grado_visione=r.get("grado_visione")))
     db.flush()
 
 
@@ -193,6 +216,8 @@ def _uscita(r: AbilitaDato) -> dict:
         return {"status_id": r.status_id}
     if r.abilita_indicata_id is not None:
         return {"abilita_id": r.abilita_indicata_id}
+    if r.campo_visione is not None:
+        return {"campo": r.campo_visione, "grado": r.grado_visione}
     return {"derivata": r.derivata}
 
 
@@ -221,6 +246,8 @@ def con_nomi(dati: Mapping[str, list], tipi: Mapping, statistiche: Mapping[int, 
             return (status_nomi or {}).get(e["status_id"], f"status {e['status_id']}")
         if e.get("abilita_id") is not None:
             return (abilita_nomi or {}).get(e["abilita_id"], f"abilità {e['abilita_id']}")
+        if "campo" in e:
+            return f"{NOMI_CAMPI_VISIONE.get(e['campo'], e['campo'])} · {GRADI_VISIONE[int(e['grado'])]}"
         if e.get("statistica_id") is not None:
             return statistiche.get(e["statistica_id"], f"statistica {e['statistica_id']}")
         return (rules.DERIVATE.get(e.get("derivata")) or {}).get("label") or str(e.get("derivata"))

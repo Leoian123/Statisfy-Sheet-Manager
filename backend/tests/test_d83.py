@@ -234,7 +234,8 @@ def test_revision_0026_has_no_app_imports_and_no_textual_sql():
     assert rev.revision == "0026" and rev.PASSIVA == abilita.SEED_INCANTATORE and rev.TIPO_PASSIVA == abilita.TIPO_CON_FLAG
     # dalla 0033 (D112) una passiva porta anche i comportamenti
     # D4, D41 (0052): in più l'immunità, un comportamento solo delle abilità
-    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI, catalogo.IMMUNITA, catalogo.PORTATA) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG) - {"dio"}  # D137: il dio è una fonte dalla 0046
+    assert (rev.FLAG_INCANTATORE, *catalogo.COMPORTAMENTI, catalogo.IMMUNITA, catalogo.PORTATA,
+            catalogo.PERCEPIRE, catalogo.CELARE) == abilita.FLAG and set(rev.FONTI) == set(catalogo.TIPI_SENZA_FLAG) - {"dio"}  # D137: il dio è una fonte dalla 0046
 
 
 def _flag(conn, rev) -> set[tuple[str, str]]:

@@ -17,6 +17,7 @@ function nomeDato(cat: Catalogo, e: ElementoDato): string {
   if (e.statistica_id != null) return cat.statistiche?.find((s) => s.id === e.statistica_id)?.nome ?? e.nome ?? `statistica ${e.statistica_id}`;
   if (e.status_id != null) return cat.status?.find((s) => s.id === e.status_id)?.nome ?? e.nome ?? `status ${e.status_id}`;
   if (e.abilita_id != null) return cat.abilita?.find((a) => a.id === e.abilita_id)?.nome ?? e.nome ?? `abilità ${e.abilita_id}`;
+  if (e.campo != null) return `${cat.campi_visione?.find((c) => c.v === e.campo)?.nome ?? (e.campo || "tutto")} · ${cat.gradi_visione?.find((g) => g.v === e.grado)?.nome ?? e.grado}`;
   return cat.derivate?.find((d) => d.key === e.derivata)?.nome ?? e.nome ?? e.derivata ?? "";
 }
 
@@ -55,11 +56,13 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
        ...(cat.tipi_danno ?? []).filter((t) => !t.archiviata).map((t) => ({ v: `t:${t.rif}`, nome: `${t.nome} · ${t.origine}`, e: { tipo_danno: t.rif } }))]
     : tipo === "status"  // D4, D41: l'immunità, agli status scelti e ai loro derivati
     ? (cat.status ?? []).filter((s) => !s.archiviata).map((s) => ({ v: `st:${s.id}`, nome: s.nome, e: { status_id: s.id } as ElementoDato }))
+    : tipo === "visione"  // D372: percepire e celare, un campo della visione con il suo grado
+    ? (cat.campi_visione ?? []).flatMap((c) => (cat.gradi_visione ?? []).map((g) => ({ v: `v:${c.v}:${g.v}`, nome: `${c.nome} · ${g.nome}`, e: { campo: c.v, grado: g.v } as ElementoDato })))
     : tipo === "abilita"  // D192: la portata, le abilità che raggiungono chi la possiede ovunque si trovi
     ? (cat.abilita ?? []).filter((a) => !a.archiviata).map((a) => ({ v: `a:${a.id}`, nome: a.nome, e: { abilita_id: a.id } as ElementoDato }))
     : [...(cat.statistiche ?? []).filter((s) => !s.archiviata).map((s) => ({ v: `s:${s.id}`, nome: s.nome, e: { statistica_id: s.id } as ElementoDato })),
        ...(cat.derivate ?? []).map((d) => ({ v: `d:${d.key}`, nome: `${d.nome} · derivata`, e: { derivata: d.key } as ElementoDato }))];
-  const presi = new Set(lista.map(chiaveDato));
+  const presi = new Set(lista.map((e) => (e.campo != null ? `v:${e.campo}:${e.grado}` : chiaveDato(e))));
   return (
     <div className="field">
       <label className="label" htmlFor={id}>{nome}</label>
@@ -69,7 +72,7 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
             <button type="button" className="btn ghost icon" disabled={disabled} aria-label={`Togli ${nomeDato(cat, e)}`} onClick={() => togli(e)}>✕</button>
           </span>
         ))}
-        {!lista.length && <span className="hint bad">{solo ? "scegli il tipo del danno che infligge" : tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : tipo === "status" ? "scegli uno o più status (vale anche per i loro derivati)" : tipo === "abilita" ? "scegli una o più abilità (vale anche per le loro specializzazioni)" : "scegli una o più statistiche"}</span>}
+        {!lista.length && <span className="hint bad">{solo ? "scegli il tipo del danno che infligge" : tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : tipo === "status" ? "scegli uno o più status (vale anche per i loro derivati)" : tipo === "abilita" ? "scegli una o più abilità (vale anche per le loro specializzazioni)" : tipo === "visione" ? (f === "celare" ? "scegli i campi che cela e da che grado li vede chi guarda" : "scegli i campi che percepisce e con che grado") : "scegli una o più statistiche"}</span>}
       </div>
       <select className="input" id={id} value={scelta} disabled={disabled}
               title={solo ? "Un danno ha un tipo solo: quello scelto sostituisce il precedente. «puro» si sceglie apposta" : undefined}

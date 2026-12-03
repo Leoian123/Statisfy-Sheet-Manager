@@ -2263,9 +2263,11 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
     elif op == "rivela":
         remove_status(tgt, lambda x: (x.get("mod") or {}).get("non_bersagliabile"))
         add_status(ctx, src, tgt, di_base(s, "rivelato"), turni=a.turni or 1)
+        # D372: chi analizza vede intero il bersaglio (la visione, «rivelato»); il registro dice solo che è analizzato
         st = tgt.get("stat") or {}
         ctx.log(f"{tgt['nome']}: HP {fmt_res(tgt['hp'])}/{fmt(tgt['hp_max'])}, precisione {fmt(st.get('precisione', 0))}, "
-                f"evasione {fmt(st.get('evasione', 0))}.", "azione")
+                f"evasione {fmt(st.get('evasione', 0))}.", "azione",
+                riserva={"di": [tgt["id"]], "campo": "statistiche", "alt": f"{src['nome']} analizza {tgt['nome']}."})
     elif op == "narrativo":
         ctx.log(f"{abn}: {a.testo or 'effetto descrittivo'}", "azione")
     if a.testo and op != "narrativo":
