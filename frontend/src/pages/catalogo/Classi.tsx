@@ -127,7 +127,7 @@ function Modulo({ dati, classe, modello, busy, errore, fai, chiudi, creata, nuov
         <label className="ab-largo small" title="Chi crea un personaggio la trova fra le classi da cui partire. Riguarda solo come la classe si propone: ciò che dà a chi la possiede sta nelle statistiche che dà e in ciò che concede">
           <input type="checkbox" checked={m.creazione} disabled={busy} onChange={(e) => set({ creazione: e.target.checked })} /> {CREAZIONE}
         </label>
-        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni (D113): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni: la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
           <legend className="label">Statistiche che dà</legend>
           <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la classe" disabled={busy} />
         </fieldset>

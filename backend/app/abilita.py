@@ -364,7 +364,9 @@ def voci_editor(db: Session) -> dict[str, dict[str, dict]]:
     for r in tipi["ordine"]:
         t = tipi["tipi"][r]
         if not t["archiviata"]:
-            out["tipi_danno"][r] = voce(t["nome"], gruppo=origini.get(t["origine"]))
+            # i tre di sistema hanno per nome il loro codice («fisico»): nell'editor si leggono con la maiuscola
+            nome = t["nome"][:1].upper() + t["nome"][1:] if t["origine"] == "sistema" else t["nome"]
+            out["tipi_danno"][r] = voce(nome, gruppo=origini.get(t["origine"]))
     for s in statistiche.definizioni(db):
         if not s["archiviata"]:
             out["statistiche"][TD.rif_voce(s["id"])] = voce(s["nome"], [s["codice"], *(s.get("alias") or [])],

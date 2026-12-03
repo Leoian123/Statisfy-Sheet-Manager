@@ -46,7 +46,7 @@ export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void })
         <span className="spacer" />
         {dati?.ora_gioco != null && (
           <button type="button" className="chip muted mi-oro" aria-expanded={regola} onClick={() => setRegola((x) => !x)}
-            title="L'orologio della campagna: giorni dall'apertura dell'MMO (D261, D269). Clicca per regolarlo">{testoOrologio(dati.ora_gioco)}</button>
+            title="L'orologio della campagna: giorni dall'apertura dell'MMO. Clicca per regolarlo">{testoOrologio(dati.ora_gioco)}</button>
         )}
         <button type="button" className="btn ghost tv-mini" aria-expanded={nuova} onClick={() => setNuova((x) => !x)}>+ Nuova</button>
       </header>
@@ -140,11 +140,11 @@ function NuovaMissione({ mondo, onCreata, onAnnulla }: { mondo: Mondo; onCreata:
     <form className="mi-veloce" onSubmit={vai}>
       <input className="input mi-largo" aria-label="Titolo della missione" placeholder="Titolo della missione" maxLength={120} value={titolo} disabled={busy}
         onChange={(e) => setTitolo(e.target.value)} autoFocus />
-      <span title="La difficoltà sulle 8 rarità: una missione nasce con la sua (D275)">
+      <span title="La difficoltà sulle 8 rarità: una missione nasce con la sua">
         <SceltaRarita value={rarita} onChange={setRarita} disabled={busy} />
       </span>
       <SceltaTitolare mondo={mondo} value={titolare} onChange={setTitolare} disabled={busy} />
-      <span title="Da dove viene: un PNG che dà l'incarico, un PG che se lo prende, o il Mondo (D244)">
+      <span title="Da dove viene: un PNG che dà l'incarico, un PG che se lo prende, o il Mondo">
         <SceltaPersona mondo={mondo} value={origine} onChange={setOrigine} label="Origine" disabled={busy} />
       </span>
       <span className="row mi-largo">

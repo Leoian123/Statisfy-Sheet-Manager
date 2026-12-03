@@ -34,7 +34,7 @@ export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco
   }
   return (
     <div className="mi-blocco">
-      {inneschi.length === 0 && aperto !== "nuovo" && <p className="small muted">{contratto ? "Nessun contratto: che cosa deve il vassallo, quanto e ogni quanto (D306)." : "Nessun innesco."}</p>}
+      {inneschi.length === 0 && aperto !== "nuovo" && <p className="small muted">{contratto ? "Nessun contratto: che cosa deve il vassallo, quanto e ogni quanto." : "Nessun innesco."}</p>}
       {inneschi.length > 0 && (
         <ul className="rg-righe">
           {inneschi.map((i) => (
@@ -117,14 +117,14 @@ function InnescoForm({ i, dati, contratto, busy, onSalva, onAnnulla }: {
         </span>
       )}
       <label className="field"><span className="label" title="Vuota = una volta sola">Ogni</span><DurataLunga valore={i?.ogni_s ?? null} onChange={setOgni} placeholder="una volta" label="Ricorrenza" /></label>
-      <label className="field"><span className="label" title="D302: l'avviso la propone; aprirla è un gesto del Master">Missione da proporre</span>
+      <label className="field"><span className="label" title="L'avviso la propone; aprirla è un gesto del Master">Missione da proporre</span>
         <SceltaId opzioni={dati.missioni.map((m) => ({ id: m.id, nome: m.titolo }))} value={missione} onChange={setMissione} vuota="Nessuna" label="Missione" />
       </label>
       {contratto && (
         <>
           <label className="field"><span className="label">Che cosa si deve</span>
             <SceltaId opzioni={pezziDi(dati, "misura", misura)} value={misura} onChange={setMisura} label="Misura" /></label>
-          <span className="field"><span className="label" title="D306: la percentuale si calcola sul dominio del vassallo">Quanto</span>
+          <span className="field"><span className="label" title="La percentuale si calcola sul dominio del vassallo">Quanto</span>
             <span className="mi-durata">
               <input className="input num" aria-label="Quanto" inputMode="decimal" value={quanto} onChange={(e) => setQuanto(e.target.value)} />
               <select className="input" aria-label="Come" value={come} onChange={(e) => setCome(e.target.value as typeof come)}>

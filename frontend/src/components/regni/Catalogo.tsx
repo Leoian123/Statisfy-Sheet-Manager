@@ -12,12 +12,12 @@ import { Campo, altezza } from "../catalogo/Comuni";
 import { SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
 
 const TIPI: { k: TipoPezzo; nome: string; title: string }[] = [
-  { k: "forma_governo", nome: "Forme di governo", title: "D290: bonus e malus al dominio del regno" },
-  { k: "tipo_possedimento", nome: "Tipi di possedimento", title: "D294, D295: città, castello, nave…; un tipo può emergere da un altro (la provincia)" },
-  { k: "tipo_relazione", nome: "Relazioni", title: "D296: alleanza, guerra, occupazione…" },
-  { k: "legge_successione", nome: "Leggi di successione", title: "D300: chi può succedere e chi sceglie" },
-  { k: "misura", nome: "Misure", title: "D292: abitanti, produzione, ricchezza…: i numeri dei possedimenti" },
-  { k: "piano", nome: "Piani", title: "D295: dove sta una posizione (il continente, il fondo del mare, il cielo)" },
+  { k: "forma_governo", nome: "Forme di governo", title: "Bonus e malus al dominio del regno" },
+  { k: "tipo_possedimento", nome: "Tipi di possedimento", title: "Città, castello, nave…; un tipo può emergere da un altro (la provincia)" },
+  { k: "tipo_relazione", nome: "Relazioni", title: "Alleanza, guerra, occupazione…" },
+  { k: "legge_successione", nome: "Leggi di successione", title: "Chi può succedere e chi sceglie" },
+  { k: "misura", nome: "Misure", title: "Abitanti, produzione, ricchezza…: i numeri dei possedimenti" },
+  { k: "piano", nome: "Piani", title: "Dove sta una posizione (il continente, il fondo del mare, il cielo)" },
 ];
 const FLAG: { k: string; nome: string; title: string }[] = [
   { k: "rieleggibile", nome: "rieleggibile", title: "Chi siede è fra i candidati" },
@@ -66,7 +66,7 @@ export function PezziVista({ dati, onCambiato }: { dati: Dati; onCambiato: () =>
           <label className="ab-check small"><input type="checkbox" checked={archiviati} onChange={(e) => setArchiviati(e.target.checked)} /> archiviati</label>
         </Win>
         <MonetaDiContoBox dati={dati} onCambiato={onCambiato} />
-        <Win title="Facoltà dei seggi" className="mi-sez" right={<span className="chip muted" title="D322: a ogni facoltà corrisponde un comportamento del programma">elenco chiuso</span>}>
+        <Win title="Facoltà dei seggi" className="mi-sez" right={<span className="chip muted" title="A ogni facoltà corrisponde un comportamento del programma">elenco chiuso</span>}>
           <ul className="rg-righe">{dati.pezzi.facolta.map((f) => <li key={f.codice} className="rg-riga" title={f.descrizione}><span className="mono xs">{f.codice}</span><span className="small rg-taglia">{f.descrizione}</span></li>)}</ul>
         </Win>
       </div>
@@ -83,7 +83,7 @@ export function PezziVista({ dati, onCambiato }: { dati: Dati; onCambiato: () =>
                   </Win>
                 );
               })()
-            : <Win title="Pezzo"><p className="small muted">Scegli un pezzo, o creane uno nuovo. Un regno è una composizione di pezzi (D289): cambiare un pezzo cambia ogni regno che lo usa.</p></Win>}
+            : <Win title="Pezzo"><p className="small muted">Scegli un pezzo, o creane uno nuovo. Un regno è una composizione di pezzi: cambiare un pezzo cambia ogni regno che lo usa.</p></Win>}
       </div>
     </div>
   );
@@ -133,11 +133,11 @@ function PezzoForm({ p, tipo, dati, busy, onSalva }: { p: Pezzo; tipo: TipoPezzo
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
       {tp && (
         <>
-          <Campo label="Emerge da" title="D294: ogni «soglia» possedimenti di quel tipo fanno uno di questo (cinque città fanno una provincia)">
+          <Campo label="Emerge da" title="Ogni «soglia» possedimenti di quel tipo fanno uno di questo (cinque città fanno una provincia)">
             <SceltaId opzioni={pezziDi(dati, "tipo_possedimento", emerge).filter((x) => x.id !== p.id)} value={emerge} onChange={setEmerge} vuota="Nessuno" label="Emerge da" />
           </Campo>
           <Campo label="Soglia"><input className="input num" inputMode="numeric" value={soglia} onChange={(e) => setSoglia(e.target.value)} /></Campo>
-          <Campo label="Portata" title="D295: quanto lontano arriva (per la mappa emergente); un possedimento può averne una sua">
+          <Campo label="Portata" title="Quanto lontano arriva (per la mappa emergente); un possedimento può averne una sua">
             <input className="input num" inputMode="decimal" value={portata} onChange={(e) => setPortata(e.target.value)} />
           </Campo>
         </>
@@ -154,7 +154,7 @@ function PezzoForm({ p, tipo, dati, busy, onSalva }: { p: Pezzo; tipo: TipoPezzo
       )}
       {governo && (
         <div className="mi-blocco ab-largo">
-          <span className="label" title="D290: sommano alla misura del dominio, poi la aumentano in percentuale">Modificatori sul dominio</span>
+          <span className="label" title="Sommano alla misura del dominio, poi la aumentano in percentuale">Modificatori sul dominio</span>
           {mods.length === 0 && <p className="small muted">Nessuno.</p>}
           {mods.map((m, i) => (
             <div key={i} className="rg-riga-mod">
@@ -191,16 +191,16 @@ function MonetaDiContoBox({ dati, onCambiato }: { dati: Dati; onCambiato: () => 
   async function cambia() {
     if (scelta == null || !m) return;
     const nome = dati.voci.find((v) => v.id === scelta)?.nome ?? "la nuova moneta";
-    if (!window.confirm(`Fare di ${nome} la moneta di conto? I valori degli oggetti e i cambi dei regni si riscalano: il valore relativo di ogni cosa resta lo stesso (D323).`)) return;
+    if (!window.confirm(`Fare di ${nome} la moneta di conto? I valori degli oggetti e i cambi dei regni si riscalano: il valore relativo di ogni cosa resta lo stesso.`)) return;
     const x = await run(() => regniApi.impostaMonetaDiConto(scelta));
     if (x) { setM(x); onCambiato(); toast("REGNI", [`La moneta di conto è ${x.moneta?.nome ?? nome}.`, ...x.note]); }
   }
   return (
-    <Win title="Moneta di conto" className="mi-sez" right={<span className="chip muted" title="D326: vale sempre 1; per cambiare unità si cambia la moneta di conto">vale 1</span>}>
+    <Win title="Moneta di conto" className="mi-sez" right={<span className="chip muted" title="Vale sempre 1; per cambiare unità si cambia la moneta di conto">vale 1</span>}>
       <InlineError message={err} />
       {!m ? (!err && <Loading />) : (
         <>
-          <p className="small">{m.moneta ? `Oggi: ${m.moneta.nome}` : "Nessuna moneta di conto."}{m.categoria ? ` · valute fra «${m.categoria.nome}» (D325)` : ""}. Un regno senza moneta vale questa (D311).</p>
+          <p className="small">{m.moneta ? `Oggi: ${m.moneta.nome}` : "Nessuna moneta di conto."}{m.categoria ? ` · valute fra «${m.categoria.nome}»` : ""}. Un regno senza moneta vale questa.</p>
           <div className="mi-veloce">
             <SceltaId opzioni={dati.valute} value={scelta} onChange={setScelta} label="Moneta di conto" disabled={busy} />
             <button type="button" className="btn primary rg-mini" disabled={busy || scelta == null || scelta === m.moneta?.id} onClick={cambia}>Cambia</button>

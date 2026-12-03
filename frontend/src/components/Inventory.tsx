@@ -64,7 +64,7 @@ export function Inventory({ c, onChange, master, onReload }: {
     const req = requisitiMancantiTesto(x);
     return (
       <span className="row" style={{ gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {req && <span className="chip warn" title={`Requisiti non raggiunti: ${req}. Non vietano nulla (D10, D30): giudica il Master.`}>requisiti</span>}
+        {req && <span className="chip warn" title={`Requisiti non raggiunti: ${req}. Non vietano nulla: giudica il Master.`}>requisiti</span>}
         {x.quantita > 1 && <span className="small muted">×{x.quantita}</span>}
         {x.indossata.length > 0
           ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} title="Torna nella borsa">Togli</button>

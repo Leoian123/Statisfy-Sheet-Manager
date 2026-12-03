@@ -44,7 +44,7 @@ export function CategorieOggetti() {
                              poiNuova={(id) => vai({ nuova: id })} />
           : (
             <Win title="Scheda della categoria">
-              <p className="small muted">Le categorie classificano soltanto: nessun comportamento dipende da una categoria (D159). Una categoria può stare sotto più categorie (D160): nell'albero compare sotto ciascuna.</p>
+              <p className="small muted">Le categorie classificano soltanto: nessun comportamento dipende da una categoria. Una categoria può stare sotto più categorie: nell'albero compare sotto ciascuna.</p>
             </Win>
           )}
       </div>
@@ -157,7 +157,7 @@ function ModuloCategoria({ dati, cat, sotto, busy, errore, fai, chiudi, creata, 
         </Campo>
         <div className="ab-largo scroll-y" style={altezza("220px")}>
           <Scelte legenda={`Sta sotto · ${m.genitori.length ? m.genitori.length : "nessuna: macro categoria"}`}
-                  title="Nessuna = macro categoria. Una categoria può stare sotto più categorie, alla pari (D160)"
+                  title="Nessuna = macro categoria. Una categoria può stare sotto più categorie, alla pari"
                   opzioni={opz.map((c) => ({ key: String(c.id), label: c.nome, title: percorso(c.id, dati.categorie) }))}
                   scelte={m.genitori} onChange={(genitori) => set({ genitori })} />
         </div>
@@ -219,7 +219,7 @@ export function Oggetti() {
           : (
             <Win title="Scheda dell'oggetto">
               <p className="small muted">Un oggetto è una definizione del catalogo: le copie dei personaggi la indicano per id e la seguono. Bastano id e nome: un campo vuoto vuol dire «non definito».</p>
-              <p className="hint">Il valore è in corone ed è solo scritto: il programma non lo legge ancora (D161).</p>
+              <p className="hint">Il valore è in corone ed è solo scritto: il programma non lo legge ancora.</p>
             </Win>
           )}
       </div>
@@ -301,7 +301,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
           <textarea className="input" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
         <fieldset className="ab-largo ab-gruppo">
-          <legend className="label" title="Classificano soltanto (D159); anche più d'una (D160)">
+          <legend className="label" title="Classificano soltanto; anche più d'una">
             Categorie · {m.categorie.length ? m.categorie.map((c) => dati.categorie.find((x) => String(x.id) === c)?.nome ?? c).join(", ") : "nessuna"}
           </legend>
           <input className="input" type="search" value={filtroCat} placeholder="Cerca una categoria" aria-label="Cerca una categoria"
@@ -326,7 +326,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
           <div className="row"><button type="button" className="btn" disabled={m.slot.length >= dati.slot.length} onClick={() => set({ slot: [...m.slot, []] })}>＋ Alternativa di slot</button></div>
         </fieldset>
         <fieldset className="ab-largo ab-gruppo">
-          <legend className="label" title="Si calcolano e si mostrano; non vietano (D10, D30)">Requisiti · {[livello != null ? `Livello ${livello}` : "", ...m.requisiti.filter((r) => r.statistica_id).map((r) => `${dati.statistiche.find((s) => String(s.id) === r.statistica_id)?.codice ?? "?"} ${r.valore}`)].filter(Boolean).join(" · ") || "nessuno"}</legend>
+          <legend className="label" title="Si calcolano e si mostrano; non vietano">Requisiti · {[livello != null ? `Livello ${livello}` : "", ...m.requisiti.filter((r) => r.statistica_id).map((r) => `${dati.statistiche.find((s) => String(s.id) === r.statistica_id)?.codice ?? "?"} ${r.valore}`)].filter(Boolean).join(" · ") || "nessuno"}</legend>
           <Campo label="Livello" title="Vuoto = nessun requisito di livello">
             <input className="input num" inputMode="numeric" value={m.livello} placeholder="—" onChange={(e) => set({ livello: e.target.value })} />
           </Campo>
@@ -344,16 +344,16 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
           ))}
           <div className="row"><button type="button" className="btn" onClick={() => set({ requisiti: [...m.requisiti, { statistica_id: "", valore: "" }] })}>＋ Requisito</button></div>
         </fieldset>
-        <Campo label="Valore (corone) · non ancora usato" title="Contratto: si scrive ma il programma non lo legge ancora (D161). Vuoto = non definito">
+        <Campo label="Valore (corone) · non ancora usato" title="Contratto: si scrive ma il programma non lo legge ancora. Vuoto = non definito">
           <input className="input num" inputMode="decimal" value={m.valore} placeholder="non definito" onChange={(e) => set({ valore: e.target.value })} />
         </Campo>
-        <Campo label="Peso (kg)" title="Dato mostrato; la regola del carico arriva dopo (D167)">
+        <Campo label="Peso (kg)" title="Dato mostrato; la regola del carico arriva dopo">
           <input className="input num" inputMode="decimal" value={m.peso} placeholder="non definito" onChange={(e) => set({ peso: e.target.value })} />
         </Campo>
-        <Campo label="Durabilità massima" title="Dato mostrato; quando scende si decide con riparazione e crafting (D167)">
+        <Campo label="Durabilità massima" title="Dato mostrato; quando scende si decide con riparazione e crafting">
           <input className="input num" inputMode="numeric" value={m.durabilita} placeholder="non definita" onChange={(e) => set({ durabilita: e.target.value })} />
         </Campo>
-        <label className="field" title={ogg?.uso?.cariche ? "Ha le cariche sull'istanza: non si impila, ogni copia ha le sue (D204). Togli le cariche dall'uso per farlo impilare." : "Le copie dello stesso portatore stanno in una sola istanza con la quantità"}>
+        <label className="field" title={ogg?.uso?.cariche ? "Ha le cariche sull'istanza: non si impila, ogni copia ha le sue. Togli le cariche dall'uso per farlo impilare." : "Le copie dello stesso portatore stanno in una sola istanza con la quantità"}>
           <span className="label">Si impila</span>
           <input type="checkbox" checked={m.impilabile && !ogg?.uso?.cariche} disabled={!!ogg?.uso?.cariche}
                  onChange={(e) => set({ impilabile: e.target.checked })} />

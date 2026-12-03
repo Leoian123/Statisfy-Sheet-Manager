@@ -179,13 +179,13 @@ export function RicompenseEditor({ righe, onChange, voci, disabled, vere }: {
               placeholder={v ? "Nota (facoltativa)" : "Che cos'è"} onChange={(e) => cambia(i, { testo: e.target.value })} />
             <SceltaRarita value={b.rarita} vuota="rarità —" disabled={disabled} onChange={(rarita) => cambia(i, { rarita })} />
             <select className="input" aria-label={`Ricompensa ${i + 1}: a chi`} value={b.per_ciascuno ? "c" : "u"} disabled={disabled}
-              title="Per ciascuno: arriva a ognuno di chi incassa. Una sola: va al capogruppo (o al PG titolare), che poi la divide (D251)"
+              title="Per ciascuno: arriva a ognuno di chi incassa. Una sola: va al capogruppo (o al PG titolare), che poi la divide"
               onChange={(e) => cambia(i, { per_ciascuno: e.target.value === "c" })}>
               <option value="c">per ciascuno</option><option value="u">una sola</option>
             </select>
             {v?.si_toglie && (
               <select className="input" aria-label={`Ricompensa ${i + 1}: dà o toglie`} value={b.toglie ? "t" : "d"} disabled={disabled}
-                title="Dà la voce a chi incassa, oppure gliela toglie (D342: uno status e i suoi derivati, come la Purificazione toglie una maledizione)"
+                title="Dà la voce a chi incassa, oppure gliela toglie (uno status e i suoi derivati, come la Purificazione toglie una maledizione)"
                 onChange={(e) => cambia(i, { toglie: e.target.value === "t" })}>
                 <option value="d">dà</option><option value="t">toglie</option>
               </select>
@@ -196,8 +196,8 @@ export function RicompenseEditor({ righe, onChange, voci, disabled, vere }: {
             )}
             {v?.durata && !b.toglie && (
               <span className="mi-durata" title={v.durata_necessaria
-                ? "Quanto dura: va scritta, perché la durata suggerita è «finché l'origine lo mantiene» e qui nessuno lo mantiene (D284)"
-                : "Quanto dura (D272). Vuota: la durata suggerita dalla voce del catalogo"}>
+                ? "Quanto dura: va scritta, perché la durata suggerita è «finché l'origine lo mantiene» e qui nessuno lo mantiene"
+                : "Quanto dura. Vuota: la durata suggerita dalla voce del catalogo"}>
                 <input className="input num" aria-label={`Ricompensa ${i + 1}: durata`} inputMode="decimal" placeholder={v.durata_necessaria ? "quanto?" : "suggerita"}
                   aria-required={v.durata_necessaria || undefined} value={b.durataQ} disabled={disabled}
                   onChange={(e) => cambia(i, { durataQ: e.target.value })} />
@@ -234,9 +234,9 @@ export function ObiettivoRiga({ o, modifica, pieno, busy, onPatch, onTogli }: {
   const [testo, setTesto] = useState(o.testo);
   useEffect(() => setTesto(o.testo), [o.testo]);
   const nascosto = o.segreto && !o.rivelato;
-  const tip = [o.testo, o.segreto ? (o.rivelato ? "Segreto, rivelato ai titolari." : "Segreto: i titolari non lo vedono finché non lo riveli (D245).") : "",
-    o.conteggio_totale != null ? `Conteggio ${o.conteggio} di ${o.conteggio_totale}: arrivato al numero si spunta da solo (D258).` : "",
-    o.reputazione?.length ? `Fatto, dà: ${o.reputazione.map(testoRepMissione).join("; ")} (D335)` : ""].filter(Boolean).join("\n");
+  const tip = [o.testo, o.segreto ? (o.rivelato ? "Segreto, rivelato ai titolari." : "Segreto: i titolari non lo vedono finché non lo riveli.") : "",
+    o.conteggio_totale != null ? `Conteggio ${o.conteggio} di ${o.conteggio_totale}: arrivato al numero si spunta da solo.` : "",
+    o.reputazione?.length ? `Fatto, dà: ${o.reputazione.map(testoRepMissione).join("; ")}` : ""].filter(Boolean).join("\n");
   return (
     <div className={`mi-ob${o.spuntato ? " fatto" : ""}${nascosto ? " segreto" : ""}`} title={tip}>
       {modifica
@@ -308,11 +308,11 @@ export function FinaleRiga({ f, obiettivi, children }: { f: Finale; obiettivi: O
   const scad = testoScadenza(f);
   const tip = [
     `${f.titolo}${f.fallimento ? " (fallimento)" : ""}`, f.descrizione ?? "",
-    `Committente: ${nomeEntita(f.committente)}${f.committente.vivo ? "" : " — morto o non c'è più (D249)"}`,
+    `Committente: ${nomeEntita(f.committente)}${f.committente.vivo ? "" : " — morto o non c'è più"}`,
     cond.length ? `Condizioni: ${cond.map((o) => `${o.spuntato ? "✓" : "·"} ${o.testo}`).join("; ")}` : "Nessuna condizione: si chiude quando vuoi.",
     f.ricompense.length ? `Ricompense probabili: ${f.ricompense.map(testoRicompensa).join("; ")}` : "",
-    f.reputazione?.length ? `Reputazione: ${f.reputazione.map(testoRepMissione).join("; ")} (D335)` : "",
-    f.apre_missione ? `Apre la missione successiva «${f.apre_missione.titolo}» (la confermi tu, D259)` : "",
+    f.reputazione?.length ? `Reputazione: ${f.reputazione.map(testoRepMissione).join("; ")}` : "",
+    f.apre_missione ? `Apre la missione successiva «${f.apre_missione.titolo}» (la confermi tu)` : "",
     f.scade_a != null ? `Scadenza: ${testoOrologio(f.scade_a)}` : "",
     f.segreto ? (f.rivelato ? "Segreto, rivelato." : "Segreto: i titolari non lo vedono.") : "",
   ].filter(Boolean).join("\n");
@@ -393,20 +393,20 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
         <input className="input" maxLength={120} value={titolo} disabled={busy} onChange={(e) => setTitolo(e.target.value)} autoFocus={!finale} /></label>
       <label className="field mi-largo"><span className="label">Descrizione</span>
         <textarea className="input" rows={2} maxLength={5000} value={descrizione} disabled={busy} onChange={(e) => setDescrizione(e.target.value)} /></label>
-      <label className="field"><span className="label" title="Chi nel mondo giudica l'operato (D246); se muore il Master è avvisato (D249)">Committente</span>
+      <label className="field"><span className="label" title="Chi nel mondo giudica l'operato; se muore il Master è avvisato">Committente</span>
         <SceltaPersona mondo={mondo} value={committente} onChange={setCommittente} nessuno disabled={busy} label="Committente" creaPng /></label>
       <div className="field"><label className="label" htmlFor={`${idb}-s`} title={diPartecipazione && finale?.scade_a != null
-        ? "Il tempo che resta, da adesso, sull'orologio della campagna (D261). Vuoto = nessuna scadenza"
-        : "Quanto tempo di gioco dall'apertura della partecipazione (D248). Vuoto = nessuna scadenza"}>
+        ? "Il tempo che resta, da adesso, sull'orologio della campagna. Vuoto = nessuna scadenza"
+        : "Quanto tempo di gioco dall'apertura della partecipazione. Vuoto = nessuna scadenza"}>
         {diPartecipazione && finale?.scade_a != null ? "Tempo che resta" : "Scadenza"}</label>
         <DurataCampo id={`${idb}-s`} valore={scadIniziale} disabled={busy} onChange={(s) => { setScad(s); setScadToccata(true); }} /></div>
       <div className="row mi-largo mi-checks">
-        <label className="small mi-check" title="Anche il fallimento è un finale, con il suo committente e le sue ricompense (D247)"><input type="checkbox" checked={fallimento} disabled={busy} onChange={(e) => setFallimento(e.target.checked)} /> è un fallimento</label>
+        <label className="small mi-check" title="Anche il fallimento è un finale, con il suo committente e le sue ricompense"><input type="checkbox" checked={fallimento} disabled={busy} onChange={(e) => setFallimento(e.target.checked)} /> è un fallimento</label>
         {!finale && <label className="small mi-check" title="I titolari non lo vedono finché non lo riveli"><input type="checkbox" checked={segreto} disabled={busy} onChange={(e) => setSegreto(e.target.checked)} /> segreto</label>}
         {finale?.segreto && <label className="small mi-check"><input type="checkbox" checked={rivelato} disabled={busy} onChange={(e) => setRivelato(e.target.checked)} /> rivelato</label>}
       </div>
       <fieldset className="mi-largo mi-fs">
-        <legend className="label" title="Gli obiettivi da spuntare perché il finale sia pronto (D247). Nessuna: è sempre pronto">Condizioni</legend>
+        <legend className="label" title="Gli obiettivi da spuntare perché il finale sia pronto. Nessuna: è sempre pronto">Condizioni</legend>
         {obiettivi.length ? (
           <div className="mi-chips">{obiettivi.map((o) => (
             <label key={o.id} className={`chip ${cond.includes(o.id) ? "violet" : "muted"} mi-check`} title={o.testo}>
@@ -417,14 +417,14 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
         ) : <span className="small muted">Nessun obiettivo: il finale è sempre pronto.</span>}
       </fieldset>
       <fieldset className="mi-largo mi-fs">
-        <legend className="label" title="Un indizio, non una promessa: quella vera la scegli alla chiusura (D252)">Ricompense probabili</legend>
+        <legend className="label" title="Un indizio, non una promessa: quella vera la scegli alla chiusura">Ricompense probabili</legend>
         <RicompenseEditor righe={ric} onChange={setRic} voci={mondo.voci} disabled={busy} />
       </fieldset>
       <fieldset className="mi-largo mi-fs">
-        <legend className="label" title="Alla chiusura con questo finale cambia per ognuno dei PG che incassano, verso il committente (se è un PNG) o verso chi scegli (D335)">Reputazione</legend>
+        <legend className="label" title="Alla chiusura con questo finale cambia per ognuno dei PG che incassano, verso il committente (se è un PNG) o verso chi scegli">Reputazione</legend>
         <RepMissioneEditor righe={rep} onChange={setRep} disabled={busy} />
       </fieldset>
-      <label className="field mi-largo"><span className="label" title="Chiuso con questo finale, il promemoria la propone; la apri tu (D259)">Missione successiva</span>
+      <label className="field mi-largo"><span className="label" title="Chiuso con questo finale, il promemoria la propone; la apri tu">Missione successiva</span>
         <select className="input" value={apre} disabled={busy} onChange={(e) => setApre(e.target.value)}>
           <option value="">Nessuna</option>
           {[...missioni, ...(finale?.apre_missione && !missioni.some((x) => x.id === finale.apre_missione?.id) ? [finale.apre_missione] : [])]
@@ -502,7 +502,7 @@ export function EsitiChiusure({ esiti, onVia }: { esiti: EsitoChiuso[]; onVia: (
 export function ReportElenco({ report, titolo = "Report al committente" }: { report: Report[]; titolo?: string }) {
   return (
     <div className="mi-blocco">
-      <span className="label" title="D279: il committente PG non vede le spunte dal vivo, ma ciò che il titolare gli riferisce">{titolo} <span className="mono xs muted">{report.length}</span></span>
+      <span className="label" title="Il committente PG non vede le spunte dal vivo, ma ciò che il titolare gli riferisce">{titolo} <span className="mono xs muted">{report.length}</span></span>
       <ul className="mi-report scroll-y">
         {report.slice().reverse().map((r) => (
           <li key={r.id} className="small" title={r.obiettivi.map((o) => `${o.spuntato ? "✓" : "·"} ${o.testo}${o.conteggio_totale != null ? ` (${o.conteggio} di ${o.conteggio_totale})` : ""}`).join("\n") || "Nessun obiettivo"}>
@@ -561,11 +561,11 @@ export function Chiusura({ m, p, f, mondo, onFine, onChiusa }: {
         <p className="small muted">{nomeEntita(p.titolare)} · finale «{f.titolo}»{f.fallimento ? " (fallimento)" : ""} · committente {nomeEntita(f.committente)}</p>
         {!esito ? <>
           <fieldset className="mi-fs">
-            <legend className="label" title="Partono dalle probabili: le cambi come il giocatore ha giocato (D252). Quelle con una voce del catalogo arrivano davvero (D262)">Ricompense vere</legend>
+            <legend className="label" title="Partono dalle probabili: le cambi come il giocatore ha giocato. Quelle con una voce del catalogo arrivano davvero">Ricompense vere</legend>
             <RicompenseEditor righe={ric} onChange={setRic} voci={mondo.voci} disabled={busy} vere />
           </fieldset>
           {gruppo && (
-            <label className="field"><span className="label" title="D251: se il party è cambiato durante la missione, scegli tu">Chi incassa{cambiato ? " (il party è cambiato)" : ""}</span>
+            <label className="field"><span className="label" title="Se il party è cambiato durante la missione, scegli tu">Chi incassa{cambiato ? " (il party è cambiato)" : ""}</span>
               <select className="input" value={incassano} disabled={busy} onChange={(e) => setIncassano(e.target.value as Incassano | "")}>
                 <option value="">{cambiato ? "Scegli…" : "I membri di adesso (il party non è cambiato)"}</option>
                 <option value="apertura">I membri all'apertura ({p.membri_apertura.filter((x) => x.tipo === "pg").map((x) => x.nome).join(", ") || "nessun PG"})</option>
@@ -575,7 +575,7 @@ export function Chiusura({ m, p, f, mondo, onFine, onChiusa }: {
           {gruppo && unaSolaVoce && (
             <p className={`small ${capo?.tipo === "pg" ? "muted" : "pl-bad"}`}>
               {capo?.tipo === "pg" ? `Le ricompense «una sola» vanno al capogruppo, ${capo.nome}, che poi le divide.`
-                : <>Una ricompensa «una sola» va al capogruppo (D251), e il gruppo non ne ha uno che sia un PG: sceglilo in <Link to="/master/catalogo/gruppi">Catalogo → Gruppi</Link>, o rendila «per ciascuno».</>}
+                : <>Una ricompensa «una sola» va al capogruppo, e il gruppo non ne ha uno che sia un PG: sceglilo in <Link to="/master/catalogo/gruppi">Catalogo → Gruppi</Link>, o rendila «per ciascuno».</>}
             </p>
           )}
           <InlineError message={err} />
@@ -635,13 +635,13 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
           <div key={f.id}>
             <FinaleRiga f={f} obiettivi={p.obiettivi}>
               {aperta && statoVisto(f) === "pronto" && <button type="button" className="btn primary tv-mini" disabled={busy || !mondo} onClick={() => setChiudo(f)}
-                title="Le condizioni sono spuntate: chiudi con questo finale e scegli le ricompense vere (D257)">Chiudi</button>}
+                title="Le condizioni sono spuntate: chiudi con questo finale e scegli le ricompense vere">Chiudi</button>}
               {aperta && f.stato === "scaduto" && !f.scadenza_vista && <button type="button" className="btn ghost tv-mini" disabled={busy}
                 title="L'avviso del finale scaduto sparisce" onClick={() => aggiorna(() => missioniApi.modificaFinale(f.id, { scadenza_vista: true }))}>Visto</button>}
               {aperta && f.segreto && !f.rivelato && <button type="button" className="btn ghost tv-mini" disabled={busy}
                 onClick={() => aggiorna(() => missioniApi.modificaFinale(f.id, { rivelato: true }))}>Rivela</button>}
               {pieno && aperta && <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={finaleAperto === f.id}
-                title="Committente (lo eredita qualcuno, D249), tempo che resta, condizioni, ricompense" onClick={() => setFinaleAperto(finaleAperto === f.id ? null : f.id)}>Modifica</button>}
+                title="Committente (lo eredita qualcuno), tempo che resta, condizioni, ricompense" onClick={() => setFinaleAperto(finaleAperto === f.id ? null : f.id)}>Modifica</button>}
               {pieno && aperta && <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli il finale ${f.titolo}`} title="Togli"
                 onClick={() => { if (window.confirm(`Togliere il finale «${f.titolo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>}
             </FinaleRiga>
@@ -655,12 +655,12 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
           ? <FinaleForm mondo={mondo} missioni={missioni} obiettivi={p.obiettivi} proprietario={{ partecipazione_id: p.id }}
               onSalvato={(x) => { onMissione(x); setFinaleAperto(null); }} onAnnulla={() => setFinaleAperto(null)} />
           : <div><button type="button" className="btn ghost tv-mini" disabled={busy || !mondo} onClick={() => setFinaleAperto("nuovo")}
-              title="Un finale solo per questa partecipazione (D248: anche quando sono scaduti tutti)">+ Finale</button></div>)}
+              title="Un finale solo per questa partecipazione (anche quando sono scaduti tutti)">+ Finale</button></div>)}
       </div>
       {(p.report?.length ?? 0) > 0 && <ReportElenco report={p.report ?? []} />}
       {!aperta && <Chiusa p={p} m={m} busy={busy} onMissione={onMissione} run={run} />}
       {pieno && aperta && p.titolare.tipo === "gruppo" && (
-        <label className="field mi-inline"><span className="label" title="D251: se il party cambia durante la missione, chi incassa lo scegli tu (anche alla chiusura)">Chi incassa</span>
+        <label className="field mi-inline"><span className="label" title="Se il party cambia durante la missione, chi incassa lo scegli tu (anche alla chiusura)">Chi incassa</span>
           <select className="input" value={p.incassano ?? ""} disabled={busy} onChange={(e) => aggiorna(() => missioniApi.incassano(p.id, (e.target.value || null) as Incassano | null))}>
             <option value="">da scegliere se il party cambia</option><option value="apertura">i membri all'apertura</option><option value="chiusura">i membri alla chiusura</option>
           </select></label>
@@ -711,7 +711,7 @@ function Chiusa({ p, m, busy, onMissione, run }: {
         ...righeReputazioneChiusura(res.reputazione).map((r) => r.cambiata ? `Reputazione: ${r.pg} → ${r.bersaglio} ${r.delta}, ora ${r.valore}${r.fascia ? ` (${r.fascia})` : ""}` : `Reputazione ${r.delta} non cambiata: ${r.note.join(" ")}`)].join("\n") || undefined}>
         Obiettivi fatti {res.obiettivi_fatti.length} di {res.obiettivi} · tempo {durataBreve(res.secondi_impiegati)} · incassano {res.incassano.map((x) => x.nome).join(", ") || "nessuno"}</span>}
       {f?.apre_missione && p.successiva == null && (
-        <div className="row"><span className="small">È pronta «{f.apre_missione.titolo}» (D259).</span><span className="spacer" />
+        <div className="row"><span className="small">È pronta «{f.apre_missione.titolo}».</span><span className="spacer" />
           <button type="button" className="btn primary tv-mini" disabled={busy} onClick={() => successiva(true)}>Apri</button>
           <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => successiva(false)}>Scarta</button></div>
       )}

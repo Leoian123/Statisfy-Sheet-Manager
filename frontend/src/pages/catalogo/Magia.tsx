@@ -253,7 +253,7 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
           <input className="input" value={m.dominio} maxLength={120} required placeholder={dio ? "" : "es. Alba"}
                  onChange={(e) => set({ dominio: e.target.value })} />
         </Campo>
-        <Campo label="Deriva da" title="Il danno del suo dominio è anche danno di questo: una resistenza a quello lo riduce (D41)">
+        <Campo label="Deriva da" title="Il danno del suo dominio è anche danno di questo: una resistenza a quello lo riduce">
           <select className="input" value={m.genitore} onChange={(e) => set({ genitore: e.target.value })}>
             <option value={NESSUNO}>nessuno</option>
             {dati.domini.filter((d) => d.id !== suo?.id && (!d.archiviata || String(d.id) === m.genitore))
@@ -274,7 +274,7 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
         <Campo label="Voti" largo title="Uno per riga">
           <textarea className="input" rows={3} maxLength={3000} value={m.voti} placeholder="uno per riga" onChange={(e) => set({ voti: e.target.value })} />
         </Campo>
-        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche di chi gli è devoto, senza condizioni (D113, D137): la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità che il dio concede">
+        <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche di chi gli è devoto, senza condizioni: la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità che il dio concede">
           <legend className="label">Statistiche che dà</legend>
           <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la devozione al dio" disabled={busy} />
         </fieldset>
@@ -329,7 +329,7 @@ function Domini({ dati, busy, fai, errore }: { dati: SezMagia; busy: boolean; fa
       <ul className="ab-cat scroll-y" style={altezza("min(40vh, 320px)")}>
         {dati.domini.map((d) => <DominioRiga key={d.id} d={d} dati={dati} busy={busy} fai={fai} />)}
       </ul>
-      <div className="row" title="Un dominio che nessun dio ha (D340), come il Maleficium: è un tipo di danno magico come gli altri domini">
+      <div className="row" title="Un dominio che nessun dio ha, come il Maleficium: è un tipo di danno magico come gli altri domini">
         <input className="input" value={nuovo} maxLength={120} aria-label="Nome del nuovo dominio senza dio" placeholder="Nuovo dominio senza dio"
                disabled={busy} onChange={(e) => setNuovo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && nuovo.trim()) crea(); }} />
         <button type="button" className="btn ghost" disabled={busy || !nuovo.trim()} onClick={crea}>+ Dominio</button>

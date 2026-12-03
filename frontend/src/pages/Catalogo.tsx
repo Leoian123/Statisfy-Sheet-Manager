@@ -21,21 +21,21 @@ import "../styles/abilita.css";
 import "../styles/catalogo.css";
 
 const SEZIONI = [
-  { key: "da-completare", label: "Da completare", titolo: "D360: gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi, in un elenco solo", vista: DaCompletare },
+  { key: "da-completare", label: "Da completare", titolo: "Gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi, in un elenco solo", vista: DaCompletare },
   { key: "statistiche", label: "Statistiche", titolo: "Codice, nome, Fede e Fortuna", vista: Statistiche },
   { key: "risorse", label: "Risorse", titolo: "Risorse, formule, rigenerazioni e contesti", vista: Risorse },
   { key: "magia", label: "Magia", titolo: "Sfere, compatibilità, dei e domini divini", vista: Magia },
   { key: "status", label: "Status", titolo: "Status, derivati, flag e combinazioni", vista: StatusCatalogo },
-  { key: "etichette", label: "Etichette", titolo: "D368: le etichette delle meccaniche («Proiettile», «Arma»), indicate per id", vista: Etichette },
+  { key: "etichette", label: "Etichette", titolo: "Le etichette delle meccaniche («Proiettile», «Arma»), indicate per id", vista: Etichette },
   { key: "titoli", label: "Titoli", titolo: "Titoli: rarità, bonus, abilità e status che concedono", vista: Titoli },
   { key: "talenti", label: "Talenti", titolo: "Talenti: effetto, rarità e, se servono, bonus e concessioni", vista: Talenti },
   { key: "classi", label: "Classi", titolo: "Classi: albero, rarità, bonus, abilità e status che concedono", vista: Classi },
   { key: "razze", label: "Razze", titolo: "Razze: altri nomi, bonus, abilità e status che concedono", vista: Razze },
   { key: "oggetti", label: "Oggetti", titolo: "Oggetti: categorie, slot, requisiti, valore, peso; dare a un PG, a un PNG o a una creatura", vista: Oggetti },
-  { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori (D159, D160)", vista: CategorieOggetti },
+  { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori", vista: CategorieOggetti },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
-  { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature (D125)", vista: Gruppi },
-  { key: "import-export", label: "Import/Export", titolo: "Il catalogo in un file JSON: scarica, carica, prova a secco, conferma (D355)", vista: ImportExport },
+  { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature", vista: Gruppi },
+  { key: "import-export", label: "Import/Export", titolo: "Il catalogo in un file JSON: scarica, carica, prova a secco, conferma", vista: ImportExport },
 ] as const;
 
 export function Catalogo() {

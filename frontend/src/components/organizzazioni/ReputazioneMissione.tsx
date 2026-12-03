@@ -42,7 +42,7 @@ export function RepObiettivo({ righe, busy, onSalva }: { righe: RepMissione[]; b
   return (
     <>
       <button type="button" className={`btn ghost tv-mini${righe.length ? " og-rep-si" : ""}`} disabled={busy} aria-expanded={aperto}
-        title={righe.length ? `Fatto, dà: ${righe.map(testoRepMissione).join("; ")}` : "Reputazione data o tolta quando l'obiettivo è fatto (D335)"}
+        title={righe.length ? `Fatto, dà: ${righe.map(testoRepMissione).join("; ")}` : "Reputazione data o tolta quando l'obiettivo è fatto"}
         onClick={() => { setBozze(righe.map(bozzaRepMissione)); setAperto(!aperto); }}>Rep.{righe.length ? ` ${righe.length}` : ""}</button>
       {aperto && (
         <div className="og-rep-ob">

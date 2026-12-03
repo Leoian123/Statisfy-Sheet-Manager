@@ -17,7 +17,7 @@ export function Seggi({ r, dati, poi, busy }: { r: RegnoDettaglio; dati: Dati; p
     <Win title="Seggi e successione" className="mi-sez" right={<button type="button" className="btn ghost rg-mini" aria-expanded={aperto === "nuovo"} onClick={() => setAperto(aperto === "nuovo" ? null : "nuovo")}>+ Seggio</button>}>
       {aperto === "nuovo" && <SeggioForm dati={dati} busy={busy} onAnnulla={() => setAperto(null)}
         onSalva={async (b) => { const x = await poi(() => regniApi.creaSeggio(r.id, { ...b, nome: b.nome ?? "" }), `Seggio «${b.nome}» creato.`); if (x) setAperto(x.id); return !!x; }} />}
-      {r.seggi.length === 0 ? <p className="small muted">Nessun seggio: chi governa siede in un seggio, che è un titolo (D297).</p> : (
+      {r.seggi.length === 0 ? <p className="small muted">Nessun seggio: chi governa siede in un seggio, che è un titolo.</p> : (
         <ul className="rg-righe">
           {r.seggi.map((s) => (
             <li key={s.id} className={`rg-blocco${aperto === s.id ? " aperta" : ""}`}>
@@ -28,7 +28,7 @@ export function Seggi({ r, dati, poi, busy }: { r: RegnoDettaglio; dati: Dati; p
                 <span className="rg-riga-t">{s.nome}</span>
                 <span className="small rg-taglia">{s.occupante ? chiConTipo(s.occupante) : <span className="muted">vuoto</span>}</span>
                 {s.secondi_rimasti != null && <span className={`chip ${s.secondi_rimasti > 0 ? "muted" : "bad"}`}>{s.secondi_rimasti > 0 ? `scade fra ${durataBreve(s.secondi_rimasti)}` : "mandato scaduto"}</span>}
-                {s.facolta.includes("estende_missioni") && <span className="chip violet" title="D322: chi siede estende le missioni al regno">missioni</span>}
+                {s.facolta.includes("estende_missioni") && <span className="chip violet" title="Chi siede estende le missioni al regno">missioni</span>}
               </button>
               {aperto === s.id && <SeggioDentro key={s.id} s={s} r={r} dati={dati} poi={poi} busy={busy} />}
             </li>
@@ -89,7 +89,7 @@ function PropostaSuccessione({ s, dati, busy, onInsedia }: {
   const proponi = async () => { const x = await run(() => regniApi.successione(s.id)); if (x) setProp(x); };
   return (
     <div className="mi-blocco">
-      <span className="label" title="D301: il programma propone, il Master decide; l'usurpazione è sempre possibile">Successione</span>
+      <span className="label" title="Il programma propone, il Master decide; l'usurpazione è sempre possibile">Successione</span>
       {prop ? (
         <div className="rg-prop">
           <p className="small">{prop.testo}</p>
@@ -130,7 +130,7 @@ function Elettori({ s, dati, busy, onSalva }: { s: Seggio; dati: Dati; busy: boo
   const cambiato = righe.join() !== s.elettori.map((e) => chiave(e.tipo, e.id)).join();
   return (
     <div className="mi-blocco">
-      <span className="label" title="D300: chi siede in altri seggi o chi fa parte di un gruppo (ogni torre di Valheim elegge il suo arcialchimista). Nessuno = sceglie il Master">Chi sceglie</span>
+      <span className="label" title="Chi siede in altri seggi o chi fa parte di un gruppo (ogni torre di Valheim elegge il suo arcialchimista). Nessuno = sceglie il Master">Chi sceglie</span>
       <div className="mi-chips">
         {righe.length === 0 && <span className="small muted">Il Master.</span>}
         {righe.map((k) => (
@@ -175,13 +175,13 @@ function SeggioForm({ s, dati, busy, onSalva, onAnnulla }: { s?: Seggio; dati: D
       <Campo label="Nome"><input className="input" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></Campo>
       <Campo label="Ordine" title="In che posizione si elenca fra i seggi del regno"><input className="input num" inputMode="numeric" value={ordine} onChange={(e) => setOrdine(e.target.value)} /></Campo>
       <Campo label="Descrizione" largo><input className="input" value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
-      <Campo label="Titolo" title="D297: chi siede riceve questo titolo del catalogo e lo perde quando lascia il seggio; vuoto = nessun titolo">
+      <Campo label="Titolo" title="Chi siede riceve questo titolo del catalogo e lo perde quando lascia il seggio; vuoto = nessun titolo">
         <SceltaId opzioni={vociDi(dati, "titolo")} value={titolo} onChange={setTitolo} vuota="Nessuno" label="Titolo" />
       </Campo>
-      <Campo label="Legge di successione" title="D300: chi può succedere e chi sceglie">
+      <Campo label="Legge di successione" title="Chi può succedere e chi sceglie">
         <SceltaId opzioni={pezziDi(dati, "legge_successione", legge)} value={legge} onChange={setLegge} vuota="Nessuna" label="Legge di successione" />
       </Campo>
-      <Campo label="Mandato" title="D300, D315: sull'orologio della campagna (un anno = 360 giorni); vuoto = a vita">
+      <Campo label="Mandato" title="Sull'orologio della campagna (un anno = 360 giorni); vuoto = a vita">
         <DurataLunga valore={s?.mandato_s ?? null} onChange={setMandato} placeholder="a vita" label="Mandato" />
       </Campo>
       <fieldset className="mi-fs">

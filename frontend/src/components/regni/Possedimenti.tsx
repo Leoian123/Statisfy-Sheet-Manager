@@ -51,7 +51,7 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
                     <span className="ab-nome">{p.nome}</span>
                     <span className="ab-sotto small muted">{p.tipo.nome} · {p.titolare?.nome ?? "nessuno"}</span>
                     {p.capitale && <span className="chip gold">capitale</span>}
-                    {p.terra_di_nessuno && <span className="chip warn" title="D304, D316: senza governo, si conquista con un passaggio di mano">terra di nessuno</span>}
+                    {p.terra_di_nessuno && <span className="chip warn" title="Senza governo, si conquista con un passaggio di mano">terra di nessuno</span>}
                   </button>
                 </li>
               ))}
@@ -60,7 +60,7 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
           <p className="hint">{visibili.length} possedimenti · passa sopra a una riga per il dettaglio.</p>
         </Win>
         {titolare && (
-          <Win title={`Dominio · ${dominio?.titolare.nome ?? "…"}`} className="mi-sez" right={<span className="chip muted" title="D292, D293: i suoi possedimenti e quelli dei suoi vassalli, più i modificatori dei suoi pezzi">emergente</span>}>
+          <Win title={`Dominio · ${dominio?.titolare.nome ?? "…"}`} className="mi-sez" right={<span className="chip muted" title="I suoi possedimenti e quelli dei suoi vassalli, più i modificatori dei suoi pezzi">emergente</span>}>
             {dominio ? <DominioVista d={dominio} /> : <Loading />}
           </Win>
         )}
@@ -104,11 +104,11 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
         <PossedimentoForm key={`f${p.id}-${p.misure.map((m) => `${m.misura_id}:${m.valore}`).join()}`} p={p} dati={dati} tutti={tutti} busy={busy}
           onSalva={(b) => aggiorna(() => regniApi.modificaPossedimento(p.id, b), `«${p.nome}» salvato.`)} />
       </Win>
-      <Win title="Passaggio di mano" className="mi-sez" right={<span className="chip muted" title="D296: resta nella storia, con il motivo">tiene: {p.titolare?.nome ?? "nessuno"}</span>}>
+      <Win title="Passaggio di mano" className="mi-sez" right={<span className="chip muted" title="Resta nella storia, con il motivo">tiene: {p.titolare?.nome ?? "nessuno"}</span>}>
         <Passaggio key={`t${chiaveChi(p.titolare)}`} p={p} dati={dati} busy={busy}
           onPassa={(k, motivo) => aggiorna(() => regniApi.passaggio(p.id, chiDa(k), motivo), k ? "Passato di mano." : "Ora è terra di nessuno.")} />
       </Win>
-      <Win title="Posizione" className="mi-sez" right={<span className="chip muted" title="D295: un'orda, una nave si muovono; ogni spostamento resta">cambia nel tempo</span>}>
+      <Win title="Posizione" className="mi-sez" right={<span className="chip muted" title="Un'orda, una nave si muovono; ogni spostamento resta">cambia nel tempo</span>}>
         <PosizioneBox key={`p${p.posizione?.da_ora ?? "n"}`} p={p} dati={dati} busy={busy} onSposta={(b) => aggiorna(() => regniApi.posizione(p.id, b), "Spostato.")} />
       </Win>
       {(p.contiene ?? []).length > 0 && (
@@ -158,20 +158,20 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
       <Campo label="Nome"><input className="input" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} /></Campo>
       <Campo label="Tipo"><SceltaId opzioni={pezziDi(dati, "tipo_possedimento", tipo)} value={tipo} onChange={setTipo} label="Tipo di possedimento" /></Campo>
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
-      <Campo label="Dentro" title="D295: il quartiere nella città, la città nella provincia">
+      <Campo label="Dentro" title="Il quartiere nella città, la città nella provincia">
         <SceltaId opzioni={tutti.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, nome: x.nome }))} value={contenitore} onChange={setContenitore} vuota="Nessun contenitore" label="Contenitore" />
       </Campo>
-      <Campo label="Amministratore" title="D307: il re tiene la città, il governatore la amministra">
+      <Campo label="Amministratore" title="Il re tiene la città, il governatore la amministra">
         <SceltaChi dati={dati} tipi={["npc", "pg", "seggio"]} value={amm} onChange={setAmm} vuota="Nessuno" label="Amministratore" />
       </Campo>
-      <Campo label="Portata" title={`D295: vuota = quella del tipo${p.portata_propria == null && p.portata != null ? ` (${p.portata})` : ""}`}>
+      <Campo label="Portata" title={`Vuota = quella del tipo${p.portata_propria == null && p.portata != null ? ` (${p.portata})` : ""}`}>
         <input className="input num" inputMode="decimal" value={portata} placeholder={p.portata_propria == null && p.portata != null ? String(p.portata) : "del tipo"} onChange={(e) => setPortata(e.target.value)} />
       </Campo>
       <label className="mi-check small" title="La capitale del titolare; passando di mano resta a chi la teneva">
         <input type="checkbox" checked={capitale} onChange={(e) => setCapitale(e.target.checked)} /> capitale
       </label>
       <div className="mi-blocco ab-largo">
-        <span className="label" title="D292, D295: i numeri del possedimento (misure del catalogo): da qui emergono le statistiche del dominio">Numeri</span>
+        <span className="label" title="I numeri del possedimento (misure del catalogo): da qui emergono le statistiche del dominio">Numeri</span>
         {misure.length === 0 && <p className="small muted">Nessun numero.</p>}
         {misure.map((m, i) => (
           <div key={i} className="rg-riga-mod">
@@ -283,8 +283,8 @@ export function DominioVista({ d }: { d: Dominio }) {
       {(con_nome.length > 0 || emerse.length > 0) && (
         <div className="mi-chips">
           <span className="xs muted">Province:</span>
-          {con_nome.map((p) => <span key={`n${p.id}`} className="chip gold" title={`${p.tipo} con un nome (D294)`}>{p.nome}</span>)}
-          {emerse.map((p) => <span key={`e${p.tipo_id}`} className="chip violet" title={`Emersa: ${p.conta} ${p.da_tipo}, una ogni ${p.soglia} (D294)`}>{p.quante} {p.tipo}</span>)}
+          {con_nome.map((p) => <span key={`n${p.id}`} className="chip gold" title={`${p.tipo} con un nome`}>{p.nome}</span>)}
+          {emerse.map((p) => <span key={`e${p.tipo_id}`} className="chip violet" title={`Emersa: ${p.conta} ${p.da_tipo}, una ogni ${p.soglia}`}>{p.quante} {p.tipo}</span>)}
         </div>
       )}
     </div>

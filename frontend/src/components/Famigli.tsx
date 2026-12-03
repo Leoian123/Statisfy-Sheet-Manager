@@ -56,7 +56,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
     <div className="stack" style={{ gap: 6 }}>
       <div className="row">
         <span className={`chip ${f.legati > f.controllo ? "warn" : "gold"} num`}
-          title="Controllo (D350, D364): quanti pet il personaggio può avere legati. È una derivata della scheda: 1 + 1 ogni 50 di Autorità, poi i modificatori (abilità, titoli, status…).">
+          title="Controllo: quanti pet il personaggio può avere legati. È una derivata della scheda: 1 + 1 ogni 50 di Autorità, poi i modificatori (abilità, titoli, status…).">
           Controllo {testoControllo(f)}
         </span>
         <span className="spacer" />
@@ -71,7 +71,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
             {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
             {e.maledizioni.length > 0 && <span className="chip bad" title={e.maledizioni.map((m) => m.nome).join("\n")}>{e.maledizioni.length} maledizion{e.maledizioni.length === 1 ? "e" : "i"}</span>}
-            {!master && <button type="button" className="btn icon ghost" aria-label={`Rinomina ${e.nome}`} title="Cambia il nome del tuo pet (D366)"
+            {!master && <button type="button" className="btn icon ghost" aria-label={`Rinomina ${e.nome}`} title="Cambia il nome del tuo pet"
               onClick={() => setRinomina(rinomina?.id === e.id ? null : { id: e.id, nome: e.nome_proprio ?? "" })}>✎</button>}
             {master && <button type="button" className="btn icon ghost" aria-label={`Apri ${e.nome}`} title="Correggi, dai esperienza o abilità"
               onClick={() => setAperto(aperto === e.id ? null : e.id)}>✎</button>}
@@ -153,7 +153,7 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
       <div className="field"><label className="label" htmlFor="fe-exp" title="Verso il livello dopo">EXP %</label>
         <input className="input num" id="fe-exp" inputMode="decimal" value={m.exp} onChange={(x) => setM({ ...m, exp: x.target.value })} /></div>
       <div className="row">
-        <button type="button" className="btn primary" disabled={busy || !!guasto} title={guasto || "Rettifica del Master (D347)"}
+        <button type="button" className="btn primary" disabled={busy || !!guasto} title={guasto || "Rettifica del Master"}
           onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { nome: m.nome.trim() || null, livello: liv, exp_pct: exp }))}>Correggi</button>
         <input className="input num" style={{ width: 80 }} aria-label="Esperienza da dare (%)" inputMode="decimal" placeholder="+EXP %" value={m.dai} onChange={(x) => setM({ ...m, dai: x.target.value })} />
         <button type="button" className="btn ghost" disabled={busy || !(dai > 0)} title="Ogni 100% è un livello"

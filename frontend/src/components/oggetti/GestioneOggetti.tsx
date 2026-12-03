@@ -155,7 +155,7 @@ export function DaiOggetto({ a, oggetto, chiudi, onFatto }: {
             <input className="input" id="ogg-dai-cerca" type="search" value={testo} placeholder="nome o altro nome" autoFocus onChange={(e) => setTesto(e.target.value)} />
           </div>
           <div className="field">
-            <label className="label" htmlFor="ogg-dai-cat" title="Classifica soltanto (D159): mostra anche le sotto categorie">Categoria</label>
+            <label className="label" htmlFor="ogg-dai-cat" title="Classifica soltanto: mostra anche le sotto categorie">Categoria</label>
             <select className="input" id="ogg-dai-cat" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="">tutte</option>
               {opzioniCategorie(sez.categorie).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

@@ -6,10 +6,10 @@ import type { EventoReputazione, Fascia, TipoBersaglio } from "../api/reputazion
 
 /** I flag di un tipo come si leggono (D329). */
 export const NOMI_FLAG: Record<FlagTipo, { nome: string; spiega: string }> = {
-  esclusiva: { nome: "esclusiva", spiega: "Si sta in una sola organizzazione di questo tipo (D331)" },
-  viaggiano_insieme: { nome: "viaggiano insieme", spiega: "Fuori dagli scontri i membri sono «alleati» e «insieme», come un party (D126, D332)" },
-  cittadinanza: { nome: "cittadinanza", spiega: "Dà la cittadinanza: è un regno, si gestisce anche in Campagna → Regni (D298)" },
-  incassa_chi_chiude: { nome: "incassa chi chiude", spiega: "La missione di cui è titolare la incassa chi la chiude (D332)" },
+  esclusiva: { nome: "esclusiva", spiega: "Si sta in una sola organizzazione di questo tipo" },
+  viaggiano_insieme: { nome: "viaggiano insieme", spiega: "Fuori dagli scontri i membri sono «alleati» e «insieme», come un party" },
+  cittadinanza: { nome: "cittadinanza", spiega: "Dà la cittadinanza: è un regno, si gestisce anche in Campagna → Regni" },
+  incassa_chi_chiude: { nome: "incassa chi chiude", spiega: "La missione di cui è titolare la incassa chi la chiude" },
 };
 export const testoFlag = (flag: FlagTipo[]): string => (flag.length ? flag.map((f) => NOMI_FLAG[f]?.nome ?? f).join(" · ") : "nessun flag");
 

@@ -100,7 +100,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                 {stati && b.vale_se === "posseduto" && <span className="chip warn" title={AVVISO_POSSEDUTO}>anche dalla borsa</span>}
                 {o?.tipo === "oggetto" ? (
                   <input className="input num md-val" inputMode="numeric" value={b.quantita ?? ""} disabled={disabled} placeholder="× 1"
-                         aria-label={`Concessione ${i + 1}: quantità`} title="Quante copie dell'oggetto si consegnano, una volta (D170). Vuoto = 1"
+                         aria-label={`Concessione ${i + 1}: quantità`} title="Quante copie dell'oggetto si consegnano, una volta. Vuoto = 1"
                          onChange={(e) => cambia(i, { quantita: e.target.value })} />
                 ) : (
                   <label className="ab-check small" title={aiuto}>

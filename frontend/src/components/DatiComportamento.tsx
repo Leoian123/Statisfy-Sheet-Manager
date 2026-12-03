@@ -72,7 +72,7 @@ function RigaDato({ cat, f, nome, tipo, lista, solo, aggiungi, togli, disabled, 
         {!lista.length && <span className="hint bad">{solo ? "scegli il tipo del danno che infligge" : tipo === "tipo_danno" ? "scegli uno o più tipi di danno" : tipo === "status" ? "scegli uno o più status (vale anche per i loro derivati)" : tipo === "abilita" ? "scegli una o più abilità (vale anche per le loro specializzazioni)" : "scegli una o più statistiche"}</span>}
       </div>
       <select className="input" id={id} value={scelta} disabled={disabled}
-              title={solo ? "Un danno ha un tipo solo (D127): quello scelto sostituisce il precedente. «puro» si sceglie apposta" : undefined}
+              title={solo ? "Un danno ha un tipo solo: quello scelto sostituisce il precedente. «puro» si sceglie apposta" : undefined}
               onChange={(ev) => { const o = opzioni.find((x) => x.v === ev.target.value); if (o) aggiungi(o.e); setScelta(""); }}>
         <option value="">{solo ? (lista.length ? "— cambia tipo —" : "— scegli il tipo —") : "— aggiungi —"}</option>
         {opzioni.filter((o) => !presi.has(o.v)).map((o) => <option key={o.v} value={o.v}>{o.nome}</option>)}

@@ -218,7 +218,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
                 {catalogo.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.polarita === "buono" ? " (+)" : " (−)"}</option>)}
               </select></div>
             <DurataFields id="pg-st-a" d={durata} set={setDurata} origine />
-            {durata.unita === "origine" && <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-o" title="Chi mantiene lo status (D124): deve essere insieme al personaggio, nello stesso gruppo o nello stesso scontro">Chi lo mantiene</label>
+            {durata.unita === "origine" && <div className="field pg-st-chi"><label className="label" htmlFor="pg-st-o" title="Chi mantiene lo status: deve essere insieme al personaggio, nello stesso gruppo o nello stesso scontro">Chi lo mantiene</label>
               <select className="input" id="pg-st-o" value={origine} onChange={(e) => setOrigine(e.target.value)}>
                 <option value="">{c.name}</option>
                 {portatori.map((p) => <option key={`${p.tipo}:${p.id}`} value={`${p.tipo}:${p.id}`}>{p.nome}{p.tipo === "pg" ? "" : p.tipo === "npc" ? " (PNG)" : " (creatura)"}</option>)}

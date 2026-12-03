@@ -107,7 +107,7 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
         <CampoAlias value={m.alias} onChange={(alias) => set({ alias })} />
-        <label className="lu-check small ab-largo" title="D344: un esemplare legato si può usare come cavalcatura">
+        <label className="lu-check small ab-largo" title="Un esemplare legato si può usare come cavalcatura">
           <input type="checkbox" checked={m.cavalcabile} onChange={(e) => set({ cavalcabile: e.target.checked })} /> Cavalcabile
         </label>
         <div className="ab-largo stack" style={{ gap: 4 }}>

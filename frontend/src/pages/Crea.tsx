@@ -203,7 +203,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
               )}
               {c.equip.length > 0 && (
                 <div className="stack" style={{ gap: 2 }}>
-                  <span className="label" title="Gli oggetti che la classe concede: arrivano nella borsa quando il personaggio nasce (D170)">Equipaggiamento</span>
+                  <span className="label" title="Gli oggetti che la classe concede: arrivano nella borsa quando il personaggio nasce">Equipaggiamento</span>
                   <ul className="small">{c.equip.map((e, i) => <li key={i}>{e}</li>)}</ul>
                 </div>
               )}

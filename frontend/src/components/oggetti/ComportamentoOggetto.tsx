@@ -77,16 +77,16 @@ function Editor({ dati, ogg, busy, fai }: {
   const usi = (dati.usi ?? []).filter((a) => !a.archiviata || String(a.id) === m.uso);
   return (
     <div className="stack ab-largo">
-      <fieldset className="ab-gruppo" title="Bonus fissi alle statistiche, ognuno con «quando vale» (D113, D164)">
+      <fieldset className="ab-gruppo" title="Bonus fissi alle statistiche, ognuno con «quando vale»">
         <legend className="label">Statistiche che dà</legend>
         <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={statCat} fonte="l'oggetto" disabled={busy} stati={stati} />
       </fieldset>
-      <fieldset className="ab-gruppo" title="Abilità, status e oggetti che l'oggetto concede: la stessa abilità da più oggetti è una sola istanza (D164)">
+      <fieldset className="ab-gruppo" title="Abilità, status e oggetti che l'oggetto concede: la stessa abilità da più oggetti è una sola istanza">
         <legend className="label">Che cosa concede</legend>
         <ConcessioniEditor righe={m.conc} onChange={(conc) => set({ conc })} cat={cat} fonte="l'oggetto" disabled={busy} stati={stati}
                            vincolataProposta={dati.vincolata_proposta ?? true} />
       </fieldset>
-      <fieldset className="ab-gruppo" title="L'uso dell'oggetto è un'abilità del catalogo che si usa (un'attiva, una skill o un incantesimo), con la sua meccanica: costi, ricarica, bersagli, tipo di danno (D165, D166, D174)">
+      <fieldset className="ab-gruppo" title="L'uso dell'oggetto è un'abilità del catalogo che si usa (un'attiva, una skill o un incantesimo), con la sua meccanica: costi, ricarica, bersagli, tipo di danno">
         <legend className="label">Uso</legend>
         <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
           <select className="input" value={m.uso} disabled={busy} aria-label="Uso: l'abilità" onChange={(e) => set({ uso: e.target.value })}>
@@ -97,10 +97,10 @@ function Editor({ dati, ogg, busy, fai }: {
             {/* con un valore scritto il segnaposto sparisce: la parola accanto dice che cos'è il numero */}
             <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>grado
               <input className="input md-val" inputMode="numeric" value={m.grado} placeholder="1" disabled={busy} aria-label="Uso: a che grado"
-                     title="Il grado a cui l'oggetto esegue l'abilità (D174): per un incantesimo anche il grado in ogni sua sfera. Il grado e le sfere di chi lo usa non contano. Vuoto = 1"
+                     title="Il grado a cui l'oggetto esegue l'abilità: per un incantesimo anche il grado in ogni sua sfera. Il grado e le sfere di chi lo usa non contano. Vuoto = 1"
                      style={{ width: 64 }} onChange={(e) => set({ grado: e.target.value })} />
             </label>
-            <label className="ab-check small" title="Usarlo toglie una copia; a zero l'istanza sparisce (D166)">
+            <label className="ab-check small" title="Usarlo toglie una copia; a zero l'istanza sparisce">
               <input type="checkbox" checked={m.consuma} disabled={busy} onChange={(e) => set({ consuma: e.target.checked })} /> consuma 1
             </label>
             <select className="input" value={m.quando} disabled={busy} aria-label="Uso: quando si usa" title="Si usa mentre è indossato, oppure dalla borsa"
@@ -109,13 +109,13 @@ function Editor({ dati, ogg, busy, fai }: {
             </select>
             <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               <input className="input md-val" inputMode="numeric" value={m.cariche} placeholder="—" disabled={busy} aria-label="Uso: cariche di ogni copia"
-                     title="La carica sull'istanza (D166): quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Un oggetto con le cariche non si impila: ogni copia ha le sue (D204). Vuoto = nessuna"
+                     title="La carica sull'istanza: quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Un oggetto con le cariche non si impila: ogni copia ha le sue. Vuoto = nessuna"
                      style={{ width: 72 }} onChange={(e) => set({ cariche: e.target.value })} />cariche
             </label>
             {m.cariche.trim() && (
               <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>tornano in
                 <input className="input md-val" inputMode="decimal" value={m.ricarica} placeholder="—" disabled={busy} aria-label="Uso: in quante ore tornano le cariche"
-                       title="Le cariche tornano tutte dopo queste ore di tempo di gioco, come ogni ricarica (D73, D96): parte al primo uso fatto con tutte le cariche. Vuoto = non tornano con il tempo"
+                       title="Le cariche tornano tutte dopo queste ore di tempo di gioco, come ogni ricarica: parte al primo uso fatto con tutte le cariche. Vuoto = non tornano con il tempo"
                        style={{ width: 72 }} onChange={(e) => set({ ricarica: e.target.value })} />ore
               </label>
             )}

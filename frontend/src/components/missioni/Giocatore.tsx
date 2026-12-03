@@ -81,7 +81,7 @@ function TestaPg({ m, p, ruolo }: { m: Pick<Missione, "titolo" | "rarita_nome">;
     <>
       <span className="mi-riga-t">{m.titolo}</span>
       <RarityChip rarity={m.rarita_nome} />
-      <span className="xs muted mi-riga-chi" title={ruolo === "committente" ? "La fa: tu la giudichi da committente (D274)" : "Chi la fa"}>{nomeEntita(p.titolare)}</span>
+      <span className="xs muted mi-riga-chi" title={ruolo === "committente" ? "La fa: tu la giudichi da committente" : "Chi la fa"}>{nomeEntita(p.titolare)}</span>
       {p.obiettivi.length > 0 && <span className="mono xs muted" title="Obiettivi fatti">{fatti(p.obiettivi)}</span>}
       {scad != null && <span className={`chip ${scad <= 86400 ? "warn" : "muted"}`} title="La scadenza più vicina di un finale aperto, sull'orologio della campagna">fra {durataBreve(scad)}</span>}
     </>
@@ -100,7 +100,7 @@ function DentroPg({ m, p, azioni }: { m: Missione; p: Partecipazione; azioni?: R
           p.stato === "aperta" && p.secondi_trascorsi > 0 ? `In corso da ${durataBreve(p.secondi_trascorsi)} di gioco` : ""].filter(Boolean).join(" · ")}
       </span>
       <div className="mi-blocco">
-        <span className="label" title={p.riferita ? "D279: le spunte che ti sono state riferite nell'ultimo report, non quelle di adesso" : undefined}>
+        <span className="label" title={p.riferita ? "Le spunte che ti sono state riferite nell'ultimo report, non quelle di adesso" : undefined}>
           {p.riferita ? "Obiettivi, come ti sono stati riferiti" : "Obiettivi"} <span className="mono xs muted">{fatti(p.obiettivi)}</span></span>
         {p.riferita && !report.length && <p className="small muted">Nessun report, per ora: non sai come sta andando finché chi la fa non te lo riferisce.</p>}
         {p.obiettivi.length ? p.obiettivi.map((o) => <ObiettivoPg key={o.id} o={o} />) : <p className="small muted">Nessun obiettivo, per ora.</p>}
@@ -150,7 +150,7 @@ function Condividi({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: n
             {dest.pg.filter((x) => x.id !== pgId).map((x) => <option key={x.id} value={chiave("pg", x.id)}>{x.nome}{x.giocatore ? ` (${x.giocatore})` : ""}</option>)}
           </optgroup>
         </select>
-        <label className="small mi-check" title="Sì: chi riceve parte dagli obiettivi che hai fatto adesso, poi ognuno va per conto suo. No: parte da capo. Ciò che non conosci resta nascosto anche a lui (D274)">
+        <label className="small mi-check" title="Sì: chi riceve parte dagli obiettivi che hai fatto adesso, poi ognuno va per conto suo. No: parte da capo. Ciò che non conosci resta nascosto anche a lui">
           <input type="checkbox" checked={progresso} disabled={busy} onChange={(e) => setProgresso(e.target.checked)} /> con il mio progresso</label>
         <span className="row mi-largo">
           <span className="xs muted">La accetta o la rifiuta lui; entro i limiti della missione, con le stesse scadenze.</span>
@@ -194,7 +194,7 @@ function Riferisci({ p, pgId, onFatto, onAnnulla }: { p: Partecipazione; pgId: n
         </select>
       ) : <span className="small">A {chi[0]?.nome}</span>}
       {p.obiettivi.length > 0 && (
-        <span className="mi-largo row" style={{ flexWrap: "wrap", gap: 6 }} title="D285: scegli che cosa riferire; ciò che taci il committente non lo sa da questo report">
+        <span className="mi-largo row" style={{ flexWrap: "wrap", gap: 6 }} title="Scegli che cosa riferire; ciò che taci il committente non lo sa da questo report">
           {p.obiettivi.map((o) => (
             <label key={o.id} className="chip">
               <input type="checkbox" checked={scelti.has(o.id)} disabled={busy}
@@ -240,7 +240,7 @@ function Offerte({ arrivo, fatte, pgId, onFatto }: { arrivo: Offerta[]; fatte: O
                 title="Nasce la tua partecipazione, entro i limiti della missione e con le stesse scadenze">Accetta</button>
               <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => decidi(o, "rifiuta")}>Rifiuta</button>
             </span>
-          ) : <span className="xs muted" title="D278: un'offerta al gruppo la decide il capogruppo">la decide il capogruppo, {nomeEntita(o.decide)}</span>}
+          ) : <span className="xs muted" title="Un'offerta al gruppo la decide il capogruppo">la decide il capogruppo, {nomeEntita(o.decide)}</span>}
         </div>
       ))}
       {fatte.map((o) => (
@@ -294,7 +294,7 @@ export function ProponiMissione({ pgId, onCreated, onAnnulla }: { pgId?: number;
       )}
       <label className="field mi-largo"><span className="label">Titolo</span>
         <input className="input" maxLength={120} value={titolo} disabled={busy} placeholder="es. Riportare il gatto di Marta" onChange={(e) => setTitolo(e.target.value)} /></label>
-      <div className="field"><label className="label" htmlFor={`${id}-r`} title="Quanto è difficile, sulle 8 rarità: una missione nasce con la sua (D275). Il Master può cambiarla">Rarità</label>
+      <div className="field"><label className="label" htmlFor={`${id}-r`} title="Quanto è difficile, sulle 8 rarità: una missione nasce con la sua. Il Master può cambiarla">Rarità</label>
         <SceltaRarita id={`${id}-r`} value={rarita} disabled={busy} onChange={setRarita} /></div>
       <label className="field"><span className="label">Livello consigliato</span>
         <input className="input num" inputMode="numeric" value={livello} placeholder="—" disabled={busy} onChange={(e) => setLivello(e.target.value)} /></label>
@@ -317,7 +317,7 @@ export function ProponiMissioneBox({ onCreated }: { onCreated: (t: Ticket) => vo
   const [aperto, setAperto] = useState(false);
   if (!aperto) {
     return <button type="button" className="btn rq-new-open" onClick={() => setAperto(true)}
-      title="Ti prendi un incarico: proponi al Master una missione per un tuo personaggio (D254)">＋ Proponi una missione</button>;
+      title="Ti prendi un incarico: proponi al Master una missione per un tuo personaggio">＋ Proponi una missione</button>;
   }
   return (
     <Win title="Proponi una missione" gold>
@@ -372,7 +372,7 @@ function Prendi({ m, pgId, onFatto, onAnnulla }: { m: Missione; pgId: number; on
   }
   return (
     <form className="mi-veloce" onSubmit={vai} aria-label={`Prendi «${m.titolo}»`}>
-      <label className="small mi-check" title="La partecipazione è del gruppo: per il gruppo la prende il capogruppo (o chiunque, se non ne ha uno) (D278)">
+      <label className="small mi-check" title="La partecipazione è del gruppo: per il gruppo la prende il capogruppo (o chiunque, se non ne ha uno)">
         <input type="checkbox" checked={gruppo} disabled={busy} onChange={(e) => setGruppo(e.target.checked)} /> per il mio gruppo</label>
       <span className="row mi-largo">
         <span className="xs muted">Entro i limiti della missione (quante volte si chiude, quante volte la stessa persona).</span>
@@ -406,11 +406,11 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
       <>
         <div className="row mi-azioni">
           {p.stato === "aperta" && !master && <button type="button" className="btn ghost tv-mini" aria-expanded={aperta?.k === k && !!aperta.condividi}
-            title="Offrila al PG di un altro giocatore o a un gruppo (D267, D274)" onClick={() => setAperta({ k, condividi: !aperta?.condividi })}>Condividi</button>}
+            title="Offrila al PG di un altro giocatore o a un gruppo" onClick={() => setAperta({ k, condividi: !aperta?.condividi })}>Condividi</button>}
           {puoRiferire && <button type="button" className="btn ghost tv-mini" aria-expanded={aperta?.k === k && !!aperta.report}
-            title="Riferisci al committente come sta andando: vede le spunte di adesso e la tua nota, non quelle dal vivo (D279)"
+            title="Riferisci al committente come sta andando: vede le spunte di adesso e la tua nota, non quelle dal vivo"
             onClick={() => setAperta({ k, report: !aperta?.report })}>Manda un report</button>}
-          {!master && <Link className="btn ghost tv-mini" to={diario(m)} title="Una pagina del diario con questa missione allegata (D255)">Annota nel diario</Link>}
+          {!master && <Link className="btn ghost tv-mini" to={diario(m)} title="Una pagina del diario con questa missione allegata">Annota nel diario</Link>}
           {master && <Link className="xs" to={`/master/missioni?m=${m.id}&p=${p.id}`}>Apri nell'editor</Link>}
         </div>
         {aperta?.k === k && aperta.condividi && <Condividi p={p} pgId={pgId} onAnnulla={() => chiudi(k)}
@@ -437,14 +437,14 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
       </Sezione>
       {v.giudica.length > 0 && (
         <Sezione titolo="Da committente" n={v.giudica.length} vuota=""
-          aiuto="Le partecipazioni di cui giudica un finale (D274): non vede le spunte dal vivo, ma i report che chi la fa gli manda (D279)">
+          aiuto="Le partecipazioni di cui giudica un finale: non vede le spunte dal vivo, ma i report che chi la fa gli manda">
           <Righe righe={v.giudica} chiave={({ p }) => `p${p.id}`} aperta={aperta} setAperta={setAperta}
             testa={({ m, p }) => <TestaPg m={m} p={p} ruolo="committente" />} dentro={(r) => <DentroPg m={r.m} p={r.p} azioni={azioni(r)} />} />
         </Sezione>
       )}
       {v.conosciute.length > 0 && (
         <Sezione titolo="Conosciute" n={v.conosciute.length} vuota=""
-          aiuto="Missioni che conosce senza farle (una taglia affissa, un incarico di cui ha sentito parlare): se vuole, se la prende (D280)">
+          aiuto="Missioni che conosce senza farle (una taglia affissa, un incarico di cui ha sentito parlare): se vuole, se la prende">
           <Righe righe={v.conosciute} chiave={(m) => `m${m.id}`} aperta={aperta} setAperta={setAperta}
             testa={(m) => <><span className="mi-riga-t">{m.titolo}</span><RarityChip rarity={m.rarita_nome} /><span className="xs muted">{nomeEntita(m.origine)}</span></>}
             dentro={(m) => (
@@ -455,7 +455,7 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
                 {m.finali.length > 0 && <div className="mi-blocco"><span className="label">Finali</span>{m.finali.map((f) => <FinalePg key={f.id} f={{ ...f, stato: "aperto", pronto: false }} obiettivi={m.obiettivi} />)}</div>}
                 {!master && <div className="row mi-azioni">
                   <button type="button" className="btn primary tv-mini" aria-expanded={aperta?.k === `m${m.id}` && !!aperta.prendi}
-                    title="La prendi tu: si apre la tua partecipazione, entro i limiti della missione (D280)"
+                    title="La prendi tu: si apre la tua partecipazione, entro i limiti della missione"
                     onClick={() => setAperta({ k: `m${m.id}`, prendi: !aperta?.prendi })}>Me la prendo</button>
                   <Link className="btn ghost tv-mini" to={diario(m)}>Annota nel diario</Link></div>}
                 {aperta?.k === `m${m.id}` && aperta.prendi && <Prendi m={m} pgId={pgId} onAnnulla={() => chiudi(`m${m.id}`)}
@@ -465,7 +465,7 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
         </Sezione>
       )}
       <Sezione titolo="Chiuse" n={v.storia.length} vuota="Nessuna missione chiusa, per ora."
-        aiuto="Le partecipazioni chiuse, anche di missioni che non ci sono più (D263): solo ciò che conosceva">
+        aiuto="Le partecipazioni chiuse, anche di missioni che non ci sono più: solo ciò che conosceva">
         <Righe righe={v.storia} chiave={({ p }) => `s${p.id}`} aperta={aperta} setAperta={setAperta}
           testa={({ m, p }) => <>
             <span className="mi-riga-t">{m?.titolo ?? p.missione_titolo}</span>
@@ -487,7 +487,7 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
       {!master && (proponi
         ? <ProponiMissione pgId={pgId} onCreated={() => setProponi(false)} onAnnulla={() => setProponi(false)} />
         : <div><button type="button" className="btn ghost tv-mini" onClick={() => setProponi(true)}
-            title="Ti prendi un incarico: proponilo al Master con una richiesta (D254). Lo trovi fra le tue richieste">＋ Proponi una missione</button></div>)}
+            title="Ti prendi un incarico: proponilo al Master con una richiesta. Lo trovi fra le tue richieste">＋ Proponi una missione</button></div>)}
     </div>
   );
 }

@@ -39,7 +39,7 @@ function ScegliCategorie() {
         ))}
         {!voci.length && <li className="small muted">{o.categorie.length ? "Nessuna categoria corrisponde." : "Nessuna categoria nel catalogo."}</li>}
       </ul>
-      <span className="hint">Classificano soltanto (D159); anche più d'una (D160). Nessuna = non classificato.</span>
+      <span className="hint">Classificano soltanto; anche più d'una. Nessuna = non classificato.</span>
     </GroupF>
   );
 }
@@ -93,7 +93,7 @@ function Requisiti() {
         </div>
       )} />
       <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.requisiti = [...(d.requisiti ?? []), { statistica_id: "", valore: "" }]; })}>＋ Requisito</button></div>
-      <span className="hint">Si calcolano e si mostrano; non vietano (D10, D30).</span>
+      <span className="hint">Si calcolano e si mostrano; non vietano.</span>
     </GroupF>
   );
 }
@@ -125,10 +125,10 @@ export const oggetto: WizardDef = {
     { render: () => <>
       <div className="wz-grid2">
         <NumF path="valore" label="Valore (corone) · non ancora usato" min={0} step={0.01} ph="non definito"
-              hint="Contratto: si scrive, il programma non lo legge ancora (D161)." />
-        <NumF path="peso" label="Peso (kg)" min={0} step={0.01} ph="non definito" hint="Dato mostrato; il carico arriva dopo (D167)." />
+              hint="Contratto: si scrive, il programma non lo legge ancora." />
+        <NumF path="peso" label="Peso (kg)" min={0} step={0.01} ph="non definito" hint="Dato mostrato; il carico arriva dopo." />
       </div>
-      <NumF path="durabilita" label="Durabilità massima" min={1} ph="non definita" hint="Le copie nuove partono da qui (D167)." />
+      <NumF path="durabilita" label="Durabilità massima" min={1} ph="non definita" hint="Le copie nuove partono da qui." />
       <CheckF path="impilabile" label="Si impila" hint="Le copie dello stesso portatore stanno in una sola istanza con la quantità (frecce, monete)." />
     </> },
     { render: ({ meta, d }) => <>
@@ -153,7 +153,7 @@ export const oggetto: WizardDef = {
         <PvRow label="Si indossa">{slot.length ? slotTesto(slot, o.slot) : DASH}</PvRow>
         <PvRow label="Requisiti">{reqTxt || DASH}</PvRow>
         <PvSec label="Dati" />
-        <PvRow label="Valore" tip="Non ancora usato dal programma (D161)">{filled(d.valore) ? `${nf(d.valore)} corone` : DASH}</PvRow>
+        <PvRow label="Valore" tip="Non ancora usato dal programma">{filled(d.valore) ? `${nf(d.valore)} corone` : DASH}</PvRow>
         <PvRow label="Peso">{filled(d.peso) ? `${nf(d.peso)} kg` : DASH}</PvRow>
         <PvRow label="Durabilità">{filled(d.durabilita) ? String(d.durabilita) : DASH}</PvRow>
         <PvRow label="Si impila">{d.impilabile ? "sì" : "no"}</PvRow>

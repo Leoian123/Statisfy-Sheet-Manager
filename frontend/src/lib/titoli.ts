@@ -79,7 +79,7 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
     } else if (o.tipo === "oggetto") {
       const q = num(b.quantita ?? "");
       if (q != null && (!Number.isInteger(q) || q < 1)) return `${n}: la quantità è un intero da 1 in su, oppure vuota (1).`;
-      if (b.vincolata) return `${n}: un oggetto concesso si consegna una volta e resta: non può essere vincolato (D170).`;
+      if (b.vincolata) return `${n}: un oggetto concesso si consegna una volta e resta: non può essere vincolato.`;
     } else {
       const s = num(b.stack), v = num(b.valore), d = num(b.durata);
       if (s != null && (!Number.isInteger(s) || s < 1 || s > 99)) return `${n}: gli stack sono un intero da 1 a 99, oppure vuoti (1).`;

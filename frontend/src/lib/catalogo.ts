@@ -61,7 +61,7 @@ export type TipoDurata = "tempo" | "perenne" | "origine" | "suggerita";
 export const TIPI_DURATA: { key: TipoDurata; label: string; title: string }[] = [
   { key: "tempo", label: "per…", title: "Per un tempo: scrivi quanto e in che unità" },
   { key: "perenne", label: "perenne", title: "Resta finché qualcuno non lo toglie" },
-  { key: "origine", label: "finché l'origine lo mantiene", title: "Lo mantiene chi ha causato lo status che lo precede (D124): il tempo non lo fa scadere" },
+  { key: "origine", label: "finché l'origine lo mantiene", title: "Lo mantiene chi ha causato lo status che lo precede: il tempo non lo fa scadere" },
   { key: "suggerita", label: "durata suggerita", title: "La durata suggerita dallo status che arriva; se non ne ha, perenne" },
 ];
 /** Una bozza dell'applicazione nel modulo: i numeri come li scrive il Master. */

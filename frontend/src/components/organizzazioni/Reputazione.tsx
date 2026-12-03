@@ -72,7 +72,7 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
     <Win title="Reputazione di un PG" right={
       <SceltaId className="input rg-corto" opzioni={dati.pg} value={pg} onChange={onPg} label="PG" vuota="Scegli un PG…" />
     }>
-      {pg == null ? <p className="small muted">Scegli un PG: le sue reputazioni verso PNG, dei e organizzazioni, per id (D333).</p>
+      {pg == null ? <p className="small muted">Scegli un PG: le sue reputazioni verso PNG, dei e organizzazioni, per id.</p>
         : err ? <InlineError message={err} />
         : !righe ? <Loading />
         : (
@@ -83,7 +83,7 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
                   <Riga key={r.id} titolo={r.bersaglio.nome || "?"}
                     sotto={`${NOMI_BERSAGLIO[r.bersaglio.tipo] ?? r.bersaglio.tipo} · ${conSegno(r.valore)}${r.portata ? ` su ±${r.portata}` : ""}`}
                     dettaglio={[`${r.bersaglio.nome} (${NOMI_BERSAGLIO[r.bersaglio.tipo] ?? r.bersaglio.tipo})`, `Valore ${r.valore}${r.portata ? ` su ±${r.portata}` : ""}`,
-                      r.fascia ? `Fascia: ${r.fascia} (emerge dal valore, D334)` : "Nessuna scala per questo bersaglio"].join("\n")}
+                      r.fascia ? `Fascia: ${r.fascia} (emerge dal valore)` : "Nessuna scala per questo bersaglio"].join("\n")}
                     chips={r.fascia ? <span className="chip violet">{r.fascia}</span> : undefined}>
                     <button type="button" className="btn ghost rg-mini" disabled={busy} title="Prepara la rettifica verso questo bersaglio"
                       onClick={() => setBers(chiaveBersaglio(r.bersaglio.tipo, r.bersaglio.id))}>Rettifica</button>
@@ -95,7 +95,7 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
             <form className="mi-form og-rettifica" onSubmit={rettifica}>
               <label className="field mi-largo"><span className="label">Verso</span>
                 <SceltaBersaglio bersagli={bersagli} value={bers} onChange={setBers} label="Bersaglio" disabled={busy} /></label>
-              <span className="field"><span className="label" title="Di quanto cambia, o quale diventa; resta dentro la scala (D335)">Cambio</span>
+              <span className="field"><span className="label" title="Di quanto cambia, o quale diventa; resta dentro la scala">Cambio</span>
                 <span className="mi-durata">
                   <select className="input" aria-label="Come" value={modo} disabled={busy} onChange={(e) => setModo(e.target.value as typeof modo)}>
                     <option value="delta">di (±)</option><option value="valore">diventa</option>
@@ -127,7 +127,7 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
                 })}
               </ul>
             ) : <p className="small muted">Nessun cambio.</p>}
-            <p className="hint">Il giocatore vede la fascia e il numero, non la storia né i motivi (D336).</p>
+            <p className="hint">Il giocatore vede la fascia e il numero, non la storia né i motivi.</p>
           </>
         )}
     </Win>
@@ -168,7 +168,7 @@ function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: B
       {err ? <InlineError message={err} /> : !x ? <Loading /> : (
         <>
           {nuovo && <InnescoForm dati={dati} bersagli={bersagli} ora={x.ora_gioco} onFatto={() => { setNuovo(false); carica(); }} onAnnulla={() => setNuovo(false)} />}
-          {x.inneschi.length === 0 ? <p className="small muted">Nessun innesco: un cambio che torna a un'ora del gioco, una volta o ogni tanto (D335).</p> : (
+          {x.inneschi.length === 0 ? <p className="small muted">Nessun innesco: un cambio che torna a un'ora del gioco, una volta o ogni tanto.</p> : (
             <ul className="rg-righe scroll-y">
               {x.inneschi.map((i) => (
                 <Riga key={i.id} titolo={`${PG_DI(i)} → ${i.bersaglio?.nome || "?"}`} className={i.attivo ? undefined : "rg-finita"}
@@ -264,7 +264,7 @@ function Scale({ dati }: { dati: DatiOrg }) {
               </li>
             ))}
           </ul>
-          <p className="hint">Una scala per tipo di bersaglio (D334); una scala per un tipo di organizzazione vale al posto di quella di tutte. Cambiare le fasce cambia le etichette, non i valori.</p>
+          <p className="hint">Una scala per tipo di bersaglio; una scala per un tipo di organizzazione vale al posto di quella di tutte. Cambiare le fasce cambia le etichette, non i valori.</p>
         </>
       )}
     </Win>
@@ -309,7 +309,7 @@ function ScalaForm({ s, dati, onFatto, onAnnulla }: { s?: Scala; dati: DatiOrg; 
       <label className="field"><span className="label" title="Il valore resta fra −portata e +portata">Portata (±)</span>
         <input className="input num" inputMode="numeric" value={portata} disabled={busy} onChange={(e) => setPortata(e.target.value)} /></label>
       <fieldset className="mi-largo mi-fs">
-        <legend className="label" title="Ognuna vale dal suo numero in su; sotto a tutte vale la prima (D334)">Fasce</legend>
+        <legend className="label" title="Ognuna vale dal suo numero in su; sotto a tutte vale la prima">Fasce</legend>
         {fasce.map((f, i) => (
           <div key={i} className="rg-riga-mod">
             <input className="input" aria-label={`Fascia ${i + 1}: nome`} maxLength={40} value={f.nome} disabled={busy} onChange={(e) => cambia(i, { nome: e.target.value })} />

@@ -72,7 +72,7 @@ export function tipVoce(v: RigaVoce): string {
 
 function tipMancante(a: Mancante, abbozzo: boolean): string {
   return abbozzo
-    ? `Non c'è: nasce abbozzo con il solo nome (D6), da completare nel catalogo.\nLa indica: ${a.da}`
+    ? `Non c'è: nasce abbozzo con il solo nome, da completare nel catalogo.\nLa indica: ${a.da}`
     : `Non c'è e non può nascere come abbozzo.\nLa indica: ${a.da}`;
 }
 

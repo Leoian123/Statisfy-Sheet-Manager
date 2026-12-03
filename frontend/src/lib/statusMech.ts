@@ -42,7 +42,7 @@ export function opzioniStatus(cat: CatalogoStatus): Opzione[] {
     .sort((a, b) => gruppo(a).localeCompare(gruppo(b), "it") || a.nome.localeCompare(b.nome, "it"))
     .map((s) => ({
       value: String(s.id), nome: s.nome, gruppo: gruppo(s), alias: s.alias,
-      dettaglio: [s.abbozzo ? "Abbozzo: da completare nel catalogo (D356)" : "", s.desc].filter(Boolean).join(" · ") || undefined,
+      dettaglio: [s.abbozzo ? "Abbozzo: da completare nel catalogo" : "", s.desc].filter(Boolean).join(" · ") || undefined,
     }));
 }
 

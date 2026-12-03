@@ -131,7 +131,7 @@ const classe: WizardDef = {
     abId: "", equip: [], tal: { 5: "", 10: "", 15: "", 20: "" }, _nuove: [] }),
   steps: [
     { render: (x) => <>
-      <TextF path="name" label="Nome della classe" req max={120} ph="es. Paladino, Domatore, Conciatore" hint="Basta il nome (D357): il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Classi." />
+      <TextF path="name" label="Nome della classe" req max={120} ph="es. Paladino, Domatore, Conciatore" hint="Basta il nome: il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Classi." />
       <Picks path="ctype" label="Tipo" opts={[{ v: "", l: "Non definito" }, ...x.meta.class_types]} />
       {x.d.ctype === "base" && <div className="sysmsg"><span className="tag">[ATTENZIONE]</span><span>Una classe base si sceglie creando un personaggio. Il regolamento prevede solo quattro classi base (Guerriero, Mago, Ladro, Chierico): una quinta cambia la creazione per tutti.</span></div>}
       <TextF path="focus" label="Descrizione e focus" area ph="es. Combattente sacro: protegge gli alleati e punisce i non-morti" />
@@ -165,7 +165,7 @@ const classe: WizardDef = {
             <NumF path={`equip.${i}.qty`} label="Quantità" cls="wz-narrow" min={1} ph="1" />
           </>} />
         <div className="row"><button type="button" className="btn" onClick={() => x.upd((d) => { d.equip.push({ oggetto_id: null, qty: 1 }); })}>＋ Aggiungi oggetto</button></div>
-        <span className="hint">Ogni oggetto è una concessione della classe: si consegna una volta, con la quantità, a chi la riceve (D170). Un oggetto che non c'è nasce abbozzo con «+ Crea».</span>
+        <span className="hint">Ogni oggetto è una concessione della classe: si consegna una volta, con la quantità, a chi la riceve. Un oggetto che non c'è nasce abbozzo con «+ Crea».</span>
       </GroupF>
       <GroupF label="Percorso talenti suggerito">
         <div className="wz-grid2">{x.meta.talent_levels.map((l) => <TextF key={l} path={`tal.${l}`} label={`Livello ${l}`} ph={l === 5 ? "es. Ispeziona" : ""} />)}</div>
@@ -225,7 +225,7 @@ const razza: WizardDef = {
           })}>{t.name}</button>))}</div>
         <span className="hint">Riempie nome, origine e descrizione da Ambientazione.txt. Talenti e numeri restano da decidere.</span>
       </GroupF>
-      <TextF path="name" label="Nome" req max={120} hint="Basta il nome (D357): il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Razze." />
+      <TextF path="name" label="Nome" req max={120} hint="Basta il nome: il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Razze." />
       <div className="wz-grid2">
         <SelF path="origin" label="Origine o regno" opts={[{ v: "", l: "Non definita" }, ...x.meta.kingdoms, ...x.meta.race_origins_extra]} />
         <TextF path="originNote" label="Dettaglio del luogo" ph="es. Heartwood, foreste del nord" />
@@ -234,7 +234,7 @@ const razza: WizardDef = {
       <TextF path="acquire" label="Come la ottiene un Immortale (facoltativo)" area rows={2} ph="es. Rituale ancestrale nel cuore di Heartwood" hint="Benedizione divina, trasformazione magica o rituale ancestrale." />
     </> },
     { render: (x) => <GroupF label={<>Talenti razziali <Decided why={DEC_RACE} /></>}>
-      <ScegliConcesse cosa="passiva" path="traitIds" label="Talenti razziali"
+      <ScegliConcesse cosa="passiva" path="traitIds" label="Talenti razziali" nascondiEtichetta
         hint="Ogni talento razziale è un'abilità del catalogo che la razza concede (es. Scurovisione). Se non c'è, scrivi il nome e «+ Crea»: nasce come abilità passiva e l'effetto lo completi in Mondo → Abilità." />
       {(x.d.traits as Draft[] | undefined)?.some((t) => filled(t.name)) && (
         <p className="hint">Bozza di prima: {(x.d.traits as Draft[]).filter((t) => filled(t.name)).map((t) => `«${String(t.name).trim()}»`).join(", ")} sono scritti come testo e finiranno nella descrizione.</p>
@@ -312,7 +312,7 @@ const titolo: WizardDef = {
     trigger: "", context: "", witnesses: "", secret: false, reveal: "", incompat: [], incompatFree: "", prev: "", next: "", evoCond: "", charId: "", _nuove: [] }),
   steps: [
     { render: (x) => <>
-      <TextF path="name" label="Nome evocativo" req max={120} ph="es. Ammazzadraghi" hint="Basta il nome (D357): il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Titoli." />
+      <TextF path="name" label="Nome evocativo" req max={120} ph="es. Ammazzadraghi" hint="Basta il nome: il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Titoli." />
       <Picks path="rarity" label="Rarità" opts={[{ v: "", l: "Non definita" }, ...x.meta.rarities.map((r) => ({ v: r.name, l: r.name, rarity: r.name }))]} />
       {x.d.rarity && <Ref>{x.meta.title_acq[x.d.rarity] ? `Rarità ${x.d.rarity}: ${x.meta.title_acq[x.d.rarity]}.` : `La tabella dei titoli non descrive il grado ${x.d.rarity}: sta tra Epico e Leggendario nella scala unica.`}</Ref>}
       <TextF path="how" label="Come si ottiene" area rows={2} ph="es. Uccidere da solo un drago di oltre 300 anni" />

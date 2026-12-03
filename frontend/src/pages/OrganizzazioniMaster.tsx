@@ -80,7 +80,7 @@ export function OrganizzazioniMaster() {
                   : (
                     <Win title="Scheda dell'organizzazione">
                       <p className="small muted">Scegli un'organizzazione dall'elenco, oppure creane una nuova.</p>
-                      <p className="hint">Regni, party, associazioni, gilde e casati sono la stessa entità con un tipo (D329). Membri PG, PNG ed esemplari, con un rango; i limiti (esclusiva, requisiti, numeri) li applica il programma, il Master può forzare i requisiti (D331).</p>
+                      <p className="hint">Regni, party, associazioni, gilde e casati sono la stessa entità con un tipo. Membri PG, PNG ed esemplari, con un rango; i limiti (esclusiva, requisiti, numeri) li applica il programma, il Master può forzare i requisiti.</p>
                     </Win>
                   )}
             </div>

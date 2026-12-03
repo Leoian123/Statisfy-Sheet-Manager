@@ -35,7 +35,7 @@ export function Rettifica({ portatore, risorse, onDone }: Props) {
 
   if (!open) {
     return <button type="button" className="btn ghost tv-mini" onClick={() => setOpen(true)}
-      title="Rettifica del Master: porta una risorsa al numero deciso al tavolo, senza scudi né difese (D225)">Rettifica</button>;
+      title="Rettifica del Master: porta una risorsa al numero deciso al tavolo, senza scudi né difese">Rettifica</button>;
   }
   return (
     <span className="rett" role="group" aria-label="Rettifica del Master">

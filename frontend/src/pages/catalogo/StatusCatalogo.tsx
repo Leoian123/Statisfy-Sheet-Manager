@@ -248,7 +248,7 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
             </select>
           </span>
         </Campo>
-        <Campo label="Suggerisce «finché lo mantiene»" title="D124: chi lo applica a mano si vede proporre la durata «finché l'origine lo mantiene» invece dei secondi. Vuoto = come il genitore">
+        <Campo label="Suggerisce «finché lo mantiene»" title="Chi lo applica a mano si vede proporre la durata «finché l'origine lo mantiene» invece dei secondi. Vuoto = come il genitore">
           <select className="input" value={m.origine} onChange={(e) => set({ origine: e.target.value })}>
             <option value="">{genitore ? `come ${genitore.nome} (${genitore.durata_suggerita_origine ? "sì" : "no"})` : "no"}</option>
             <option value="si">sì</option>

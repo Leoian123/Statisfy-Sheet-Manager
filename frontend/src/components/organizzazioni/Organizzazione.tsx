@@ -49,11 +49,11 @@ export function NuovaOrganizzazione({ dati, tipoIniziale, onCreata, chiudi, onTi
         <label className="field"><span className="label">Tipo</span>
           <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy}
             crea={{ cosa: "il tipo", fai: async (n) => { const t = await organizzazioniApi.creaTipo({ nome: n }); onTipoCreato?.(); return t.id; } }} /></label>
-        <label className="field"><span className="label" title="Vuoto = nessun limite (D331)">Massimo dei membri</span>
+        <label className="field"><span className="label" title="Vuoto = nessun limite">Massimo dei membri</span>
           <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
         <label className="field mi-largo"><span className="label">Descrizione</span>
           <textarea className="input" rows={2} maxLength={4000} value={descrizione} disabled={busy} onChange={(e) => setDescrizione(e.target.value)} /></label>
-        <label className="small mi-check mi-largo" title="Esclusiva da sola, anche se il suo tipo non lo è: chi ne fa parte non sta in altre organizzazioni esclusive del suo tipo (D331)">
+        <label className="small mi-check mi-largo" title="Esclusiva da sola, anche se il suo tipo non lo è: chi ne fa parte non sta in altre organizzazioni esclusive del suo tipo">
           <input type="checkbox" checked={esclusiva} disabled={busy} onChange={(e) => setEsclusiva(e.target.checked)} /> esclusiva</label>
         <div className="row mi-largo">
           <InlineError message={errMax || errore} />
@@ -126,12 +126,12 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
         <input className="input" maxLength={120} value={nome} disabled={busy} onChange={(e) => setNome(e.target.value)} /></label>
       <label className="field"><span className="label" title={tipoOrg ? tipoOrg.flag.map((f) => NOMI_FLAG[f].spiega).join("\n") : undefined}>Tipo</span>
         <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato || t.id === org.tipo.id).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy} /></label>
-      <label className="field"><span className="label" title="Vuoto = nessun limite. Forzare l'ingresso non lo supera (D331)">Massimo dei membri</span>
+      <label className="field"><span className="label" title="Vuoto = nessun limite. Forzare l'ingresso non lo supera">Massimo dei membri</span>
         <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
       <label className="field mi-largo"><span className="label">Descrizione</span>
         <textarea className="input" rows={2} maxLength={4000} value={descrizione} disabled={busy} onChange={(e) => setDescrizione(e.target.value)} /></label>
       <div className="row mi-largo mi-checks">
-        <label className="small mi-check" title="Esclusiva da sola, anche se il suo tipo non lo è (D331)">
+        <label className="small mi-check" title="Esclusiva da sola, anche se il suo tipo non lo è">
           <input type="checkbox" checked={esclusiva} disabled={busy} onChange={(e) => setEsclusiva(e.target.checked)} /> esclusiva</label>
         <span className="xs muted rg-taglia" title={tipoOrg?.flag.map((f) => NOMI_FLAG[f].spiega).join("\n")}>Tipo: {testoFlag(tipoOrg?.flag ?? org.tipo.flag)}</span>
       </div>
@@ -182,7 +182,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
               dettaglio={[membroConTipo(m), m.rango ? `Rango: ${m.rango.nome}` : "Senza rango",
                 org.capo && org.capo.tipo === m.tipo && org.capo.id === m.id ? "È il capo" : "",
                 m.entrato_at ? `Entrato il ${new Date(m.entrato_at).toLocaleString("it-IT")}` : ""].filter(Boolean).join("\n")}
-              chips={org.capo && org.capo.tipo === m.tipo && org.capo.id === m.id ? <span className="chip gold" title="Il rango di capo (D330, D332)">capo</span> : undefined}>
+              chips={org.capo && org.capo.tipo === m.tipo && org.capo.id === m.id ? <span className="chip gold" title="Il rango di capo">capo</span> : undefined}>
               <SceltaId className="input og-rango" opzioni={ranghiOpz} value={m.rango?.id ?? null} onChange={(rid) => cambiaRango(m, rid)} vuota="senza rango" label={`Rango di ${m.nome}`} disabled={busy} />
               <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => esce(m)}>Esce</button>
             </Riga>
@@ -199,7 +199,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
           ))}
         </select>
         <SceltaId opzioni={ranghiOpz} value={rango} onChange={setRango} vuota="senza rango" label="Rango" disabled={busy} />
-        <label className="small mi-check" title="Salta i requisiti d'ingresso; non l'esclusiva né i numeri (D331)">
+        <label className="small mi-check" title="Salta i requisiti d'ingresso; non l'esclusiva né i numeri">
           <input type="checkbox" checked={forza} disabled={busy} onChange={(e) => setForza(e.target.checked)} /> forza</label>
         <button type="submit" className="btn primary rg-mini" disabled={busy || !chi}>Entra</button>
       </form>
@@ -231,7 +231,7 @@ function Ranghi({ org, seggi, onFatto, onSeggio }: { org: Organizzazione; seggi:
               <ul className="rg-righe">
                 <Riga titolo={r.nome} sotto={`ordine ${r.ordine} · ${testoPosti(r.membri, r.max_membri)} membri`}
                   dettaglio={[r.nome, `Ordine ${r.ordine} (più alto = più in su)`, r.max_membri ? `Al più ${r.max_membri}` : "Senza limite di numero",
-                    r.capo ? "È il capo: uno solo, tenuto da uno solo (D330)" : "", r.seggio ? `È il seggio «${r.seggio.nome}»: darlo insedia (D330)` : ""].filter(Boolean).join("\n")}
+                    r.capo ? "È il capo: uno solo, tenuto da uno solo" : "", r.seggio ? `È il seggio «${r.seggio.nome}»: darlo insedia` : ""].filter(Boolean).join("\n")}
                   chips={<>{r.capo && <span className="chip gold">capo</span>}{r.seggio && <span className="chip violet" title={`Seggio «${r.seggio.nome}»`}>seggio</span>}</>}>
                   <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === r.id} onClick={() => setAperto(aperto === r.id ? null : r.id)}>Modifica</button>
                   <button type="button" className="btn ghost icon" aria-label={`Elimina il rango ${r.nome}`} title="Elimina" disabled={busy}
@@ -293,11 +293,11 @@ function RangoForm({ r, seggi, busy, onSalva, onAnnulla }: {
         <input className="input" maxLength={80} value={nome} disabled={busy} autoFocus={!r} onChange={(e) => setNome(e.target.value)} placeholder="Maestro…" /></label>
       <label className="field"><span className="label" title="Più alto = più in su nell'elenco">Ordine</span>
         <input className="input num" inputMode="numeric" value={ordine} disabled={busy} onChange={(e) => setOrdine(e.target.value)} /></label>
-      <label className="field"><span className="label" title="Vuoto = nessun limite (un solo Gran Maestro, dieci Maestri: D331)">Al più</span>
+      <label className="field"><span className="label" title="Vuoto = nessun limite (un solo Gran Maestro, dieci Maestri)">Al più</span>
         <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
-      <label className="field"><span className="label" title="Darlo insedia chi lo riceve; lasciarlo non toglie dal seggio (D330)">Seggio</span>
+      <label className="field"><span className="label" title="Darlo insedia chi lo riceve; lasciarlo non toglie dal seggio">Seggio</span>
         <SceltaId opzioni={seggi} value={seggio} onChange={setSeggio} vuota="Nessuno" label="Seggio" disabled={busy} /></label>
-      <label className="small mi-check mi-largo" title="Il capo: uno solo per organizzazione, tenuto da uno solo. Il capogruppo del party (D330, D332)">
+      <label className="small mi-check mi-largo" title="Il capo: uno solo per organizzazione, tenuto da uno solo. Il capogruppo del party">
         <input type="checkbox" checked={capo} disabled={busy} onChange={(e) => setCapo(e.target.checked)} /> è il capo</label>
       <div className="row mi-largo">
         <button type="button" className="btn ghost" onClick={onAnnulla}>Annulla</button>
@@ -321,7 +321,7 @@ function Requisiti({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg;
       <RequisitiEditor iniziali={org.requisiti} voci={dati.voci} regni={regniDi(dati)} busy={busy}
         onSalva={async (righe) => { const o = await run(() => organizzazioniApi.requisiti(org.id, righe)); if (o) { onFatto(o); toast("ORGANIZZAZIONI", ["Requisiti salvati."]); } }} />
       <InlineError message={errore} />
-      <p className="hint">Valgono insieme a quelli del tipo. Chi non li ha non entra, salvo «forza» (D331).</p>
+      <p className="hint">Valgono insieme a quelli del tipo. Chi non li ha non entra, salvo «forza».</p>
     </>
   );
 }

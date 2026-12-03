@@ -216,7 +216,7 @@ function VoceSel({ label, cat, value, onChange, crea, vuota, ph, tip, children }
       <label className="mc-k" htmlFor={id}>{label}</label>
       <SceltaRicerca id={id} label={label} opzioni={opzioniVoci(cat)} value={scelta} onChange={onChange} vuota={vuota}
         placeholder={fuori ? `${fuori} (non è nel catalogo)` : ph ?? "Cerca…"} crea={crea} className="mc-in" />
-      {scelta && cat[scelta]?.abbozzo && <span className="chip gold ab-chip" title="Nato al volo: da completare nel catalogo (D6)">abbozzo</span>}
+      {scelta && cat[scelta]?.abbozzo && <span className="chip gold ab-chip" title="Nato al volo: da completare nel catalogo">abbozzo</span>}
       {children}
     </span>
   );
@@ -442,7 +442,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           </>}
           {(op === "status_rimuovi" || op === "status_consuma") && <>
             {statusF}
-            {op === "status_rimuovi" && <span className="small muted" title="Toglie lo status scelto e quelli che ne derivano: un ramo («Maledizione») toglie tutte le sue, uno status preciso solo lui (D361)">e i suoi derivati</span>}
+            {op === "status_rimuovi" && <span className="small muted" title="Toglie lo status scelto e quelli che ne derivano: un ramo («Maledizione») toglie tutte le sue, uno status preciso solo lui">e i suoi derivati</span>}
             {op !== "status_rimuovi" && <Num label="Stack" int min={1} max={99} value={a.stack} ph="1" onChange={(v) => setA("stack", v)} />}
           </>}
           {op === "stat_mod" && <>
@@ -492,7 +492,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
             })} />
             {f.base === "potenza" &&
               <Num label="Della potenza" unit="%" min={0} max={1000} value={f.pct} ph="100"
-                title={k.kind === "passiva" ? "Quanta parte della potenza del miracolo in uso usa l'effetto che questa passiva aggiunge (D199). Fuori da un miracolo vale 0. Vuoto = 100%." : "Quanta parte della potenza del miracolo (a + b × Fede) usa questo effetto. Vuoto = 100%."} onChange={(v) => setF("pct", v)} />}
+                title={k.kind === "passiva" ? "Quanta parte della potenza del miracolo in uso usa l'effetto che questa passiva aggiunge. Fuori da un miracolo vale 0. Vuoto = 100%." : "Quanta parte della potenza del miracolo (a + b × Fede) usa questo effetto. Vuoto = 100%."} onChange={(v) => setF("pct", v)} />}
             {f.base === "fissa" && <Num label="Valore" value={f.min} ph="0" onChange={(v) => setF("min", v)} />}
             {f.base === "intervallo" && <>
               <Num label="Min" value={f.min} ph="0" onChange={(v) => setF("min", v)} />
@@ -506,7 +506,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <Chips label="Vita" value={f.quale ?? "max"} opts={[["max", "Massima"], ["attuale", "Attuale"], ["mancante", "Mancante"]]} onPick={(v) => setF("quale", v)} />
             </>}
             {f.base !== "potenza" &&
-              <span title={f.base === "incantesimo" || f.base === "arma" ? `La base ha già il suo moltiplicatore (${f.base === "arma" ? "fisico" : "magico"}): sopra si può aggiungere solo la statistica di chi usa (D208).` : undefined}>
+              <span title={f.base === "incantesimo" || f.base === "arma" ? `La base ha già il suo moltiplicatore (${f.base === "arma" ? "fisico" : "magico"}): sopra si può aggiungere solo la statistica di chi usa.` : undefined}>
               <Sel label={f.base === "incantesimo" || f.base === "arma" ? "In più" : "Moltiplicatore"} value={f.molt ?? "nessuno"}
                 opts={entries(vocab.mults).filter(([x]) => (f.base === "incantesimo" || f.base === "arma" ? x === "nessuno" || x === "statistica"
                   : k.kind !== "miracolo" || x === (f.molt ?? "nessuno") || (x !== "moltMag" && x !== "moltFis")))}
@@ -521,12 +521,12 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               <VoceSel label="Sfera" cat={k.voci.sfere} value={f.sfera} vuota="L'unica che ha" onChange={(v) => setF("sfera", v)}
                 tip="Di quale sfera si legge il grado. Vale il grado del nodo scelto al lancio per quella sfera, o la somma dei nodi combinati. Vuota = l'unica sfera dell'incantesimo; con più sfere va indicata." />}
             {f.molt === "statistica" && f.base !== "potenza" &&
-              <span title="Quale statistica di chi usa legge la formula (D193). Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
+              <span title="Quale statistica di chi usa legge la formula. Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
                 <VoceSel label="Statistica" cat={k.voci.statistiche} value={f.stat} ph="es. Fede" onChange={(v) => setF("stat", v)} />
                 <Num label="Coefficiente" value={f.coeff} ph="1" onChange={(v) => setF("coeff", v)} /></span>}
             {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
               ? <VoceSel label="Tipo di danno" cat={k.voci.tipi_danno} value={f.tipo} vuota="Il dominio del dio" onChange={(v) => setF("tipo", v)}
-                  tip="D200: si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano; il server rifiuta gli altri. Vuoto = il dominio del dio. Scritto, resta quello." />
+                  tip="Si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano; il server rifiuta gli altri. Vuoto = il dominio del dio. Scritto, resta quello." />
               : <VoceSel label={op === "danno" || op === "danno_e_cura" ? "Tipo di danno" : "Tipo"} cat={k.voci.tipi_danno} value={f.tipo}
                   ph="Cerca un tipo di danno…" onChange={(v) => setF("tipo", v)} />}
             <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />

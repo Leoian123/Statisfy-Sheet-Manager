@@ -121,7 +121,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           <button type="button" className="btn" disabled={hp === ""} onClick={() => { onAdjust({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
           <button type="button" className="btn" onClick={() => onAdjust({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
           {onLeave && !c.uscito && <button type="button" className="btn"
-            title="Fuga o uscita (D126): non è più insieme agli altri combattenti; ciò che manteneva su di loro finisce, e perde ciò che loro mantenevano su di lui"
+            title="Fuga o uscita: non è più insieme agli altri combattenti; ciò che manteneva su di loro finisce, e perde ciò che loro mantenevano su di lui"
             onClick={() => { if (window.confirm(`${c.nome} esce dallo scontro?`)) onLeave(); }}>Esce dallo scontro</button>}
           {c.status.map((s, i) => (
             <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>

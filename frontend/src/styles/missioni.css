@@ -2,6 +2,9 @@
    liste lunghe che scorrono dentro il loro pannello, niente scroll orizzontale. */
 .mi-largo { grid-column: 1 / -1; flex-basis: 100%; }
 .mi-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+/* Un campo con la sola casella (la missione «Pubblica»): titolo a sinistra come gli altri campi, non centrato. */
+.field.mi-check { display: flex; align-items: flex-start; cursor: default; }
+.field.mi-check > span:not(.label) { display: inline-flex; align-items: center; gap: 4px; min-height: 2.2rem; cursor: pointer; }
 .mi-q { width: 4.2em; }
 .mi-ora { width: 5.2em; }
 .mi-durata { display: inline-flex; gap: 4px; min-width: 0; }

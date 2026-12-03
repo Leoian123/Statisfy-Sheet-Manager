@@ -143,11 +143,11 @@ function PgTesta({ pg, onRegno }: { pg: PgRegni; onRegno: (id: number) => void }
           </button>
         ) : <span className="v muted" title="Il Master può dargli una cittadinanza">Nessun regno</span>}
       </div>
-      <div className="kv" title="Da dove è partito alla creazione: un'indicazione, nessun bonus né malus (D291)">
+      <div className="kv" title="Da dove è partito alla creazione: un'indicazione, nessun bonus né malus">
         <span className="label">Partito da</span><span className="v">{pg.regno_di_partenza?.nome ?? "—"}</span>
       </div>
       {pg.signore && (
-        <div className="kv" title="Il PG è vassallo: i suoi possedimenti contano anche nel dominio del suo signore (D293)">
+        <div className="kv" title="Il PG è vassallo: i suoi possedimenti contano anche nel dominio del suo signore">
           <span className="label">Vassallo di</span><span className="v">{testoChi(pg.signore)}</span>
         </div>
       )}
@@ -178,7 +178,7 @@ function Dominio({ pg }: { pg: PgRegni }) {
   const vass = vassalliPiatti(d.vassalli);
   const province = [...d.province.con_nome.map((p) => ({ k: `n${p.id}`, t: p.nome, s: p.tipo, tip: `${p.nome} (${p.tipo})` })),
     ...d.province.emerse.map((p) => ({ k: `e${p.tipo_id}`, t: `${p.quante} × ${p.tipo}`, s: `da ${p.conta} ${p.da_tipo}`,
-      tip: `Ogni ${p.soglia} ${p.da_tipo} fanno una ${p.tipo} (D294)` }))];
+      tip: `Ogni ${p.soglia} ${p.da_tipo} fanno una ${p.tipo}` }))];
   const vuoto = !d.statistiche.length && !province.length && !vass.length;
   return (
     <Win title="Dominio" right={vass.length ? <span className="chip muted num" title="Vassalli lungo la catena">{contaVassalli(d.vassalli)} vassalli</span> : undefined}>

@@ -88,7 +88,7 @@ export function RegniMaster() {
                   : (
                     <Win title="Scheda del regno">
                       <p className="small muted">Scegli un regno dall'elenco, oppure creane uno nuovo.</p>
-                      <p className="hint">Un regno è una composizione di pezzi (D289): governo, moneta, popoli e culti, mercato, seggi, relazioni, possedimenti. Cambiarlo è cambiare un pezzo. Un regno che sparisce si archivia: la storia resta (D304).</p>
+                      <p className="hint">Un regno è una composizione di pezzi: governo, moneta, popoli e culti, mercato, seggi, relazioni, possedimenti. Cambiarlo è cambiare un pezzo. Un regno che sparisce si archivia: la storia resta.</p>
                     </Win>
                   )}
             </div>

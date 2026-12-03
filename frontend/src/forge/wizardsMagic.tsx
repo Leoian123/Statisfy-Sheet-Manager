@@ -29,7 +29,7 @@ const D = {
   efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
   miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
   costoMiracolo: "Costo suggerito = 12,5 × L × (L+1) Mana (livello 1 = 25). Un miracolo può anche non avere costo: metti 0.",
-  potenza: "Potenza = (1 + c × (grado − 1)) × (a + b × Fede) (D16, D67). c è quanto il grado del miracolo la moltiplica: con 1 il grado X vale ×10, con 0 il grado non conta. a è ciò che il miracolo fa senza Fede, b quanto aggiunge ogni punto di Fede: si decidono qui, senza valori predefiniti. Ogni effetto della meccanica ne usa una percentuale. Nessun requisito di Fede, di classe o di favore; il favore del dio non entra nel calcolo.",
+  potenza: "Potenza = (1 + c × (grado − 1)) × (a + b × Fede). c è quanto il grado del miracolo la moltiplica: con 1 il grado X vale ×10, con 0 il grado non conta. a è ciò che il miracolo fa senza Fede, b quanto aggiunge ogni punto di Fede: si decidono qui, senza valori predefiniti. Ogni effetto della meccanica ne usa una percentuale. Nessun requisito di Fede, di classe o di favore; il favore del dio non entra nel calcolo.",
   profilo: "Profilo di ogni dio: nature affini, tono, voti e tabù.",
   abuso: "Conseguenze dell'abuso: −1 o −2 favore, oppure Maledizione divina.",
 };

@@ -109,7 +109,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         if (!moduloM) return;
         const lv = moduloM.livello.trim() ? Number(moduloM.livello) : null;
         if (!moduloM.titolo.trim()) { setErrore("Dai un titolo alla missione."); return; }
-        if (!moduloM.rarita) { setErrore("Scegli la rarità della missione: senza non nasce (D275)."); return; }
+        if (!moduloM.rarita) { setErrore("Scegli la rarità della missione: senza non nasce."); return; }
         if (lv != null && !(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello consigliato è un intero da 1 in su, oppure vuoto."); return; }
         contenuto = { ...(t.contenuto ?? {}), titolo: moduloM.titolo.trim(), descrizione: moduloM.descrizione.trim(), rarita: moduloM.rarita, livello_consigliato: lv };
       } else {
@@ -209,7 +209,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <div className="field"><label className="label" htmlFor="rq-dec-md">Descrizione</label>
                 <textarea className="input" id="rq-dec-md" rows={3} maxLength={5000} value={moduloM.descrizione} onChange={(e) => setModuloM({ ...moduloM, descrizione: e.target.value })} /></div>
               <div className="rq-dec-grid">
-                <div className="field"><label className="label" htmlFor="rq-dec-mr" title="La difficoltà sulle 8 rarità: è necessaria (D275)">Rarità</label>
+                <div className="field"><label className="label" htmlFor="rq-dec-mr" title="La difficoltà sulle 8 rarità: è necessaria">Rarità</label>
                   <SceltaRarita id="rq-dec-mr" value={moduloM.rarita} onChange={(rarita) => setModuloM({ ...moduloM, rarita })} /></div>
                 <div className="field"><label className="label" htmlFor="rq-dec-ml">Livello consigliato</label>
                   <input className="input num" id="rq-dec-ml" inputMode="numeric" value={moduloM.livello} onChange={(e) => setModuloM({ ...moduloM, livello: e.target.value })} /></div>
@@ -236,7 +236,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
             </> : <>
               <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
-                title={senzaRarita ? "Manca la rarità della missione (D275): sceglila con «Definisci e accetta»"
+                title={senzaRarita ? "Manca la rarità della missione: sceglila con «Definisci e accetta»"
                   : serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
                 onClick={() => decidi("accettata")}>Accetta</button>
               <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>
@@ -407,13 +407,13 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
         <div className="field"><span className="label">Meccanica</span>
           <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="miracolo"
             onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} /></div>
-        <span className="hint">Potenza = (1 + c × (grado − 1)) × (a + b × Fede). Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e il suo ramo; vuoto = il dominio del dio (D200).</span>
+        <span className="hint">Potenza = (1 + c × (grado − 1)) × (a + b × Fede). Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e il suo ramo; vuoto = il dominio del dio.</span>
       </div>
     );
   }
   return (
     <div className="stack rq-dec-mod">
-      <span className="small muted">D113: la variante concede al personaggio un'abilità del catalogo, passiva, che vale usando questa abilità e ha ciò che la variante aggiunge. La base non cambia; l'abilità si può dare anche ad altri.</span>
+      <span className="small muted">La variante concede al personaggio un'abilità del catalogo, passiva, che vale usando questa abilità e ha ciò che la variante aggiunge. La base non cambia; l'abilità si può dare anche ad altri.</span>
       <div className="field">
         <label className="label" htmlFor="rq-dec-var-nome">Nome dell'abilità che concede</label>
         <input className="input" id="rq-dec-var-nome" maxLength={120} value={m.nome} placeholder="Vuoto: «‹Abilità›: variante di ‹personaggio›»" onChange={(e) => set({ nome: e.target.value })} />

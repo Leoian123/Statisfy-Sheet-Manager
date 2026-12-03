@@ -2467,10 +2467,10 @@ Corretti:
 - Simulatore: le tre scelte di «Contro» andavano a capo («Inventato» su una riga sua); ora si leggono «Dalla lista · Creatura · Solo numeri», con il significato nel suggerimento;
 - in un elenco che scorre, il tooltip nascosto di una riga allungava il contenuto e mostrava una barra di scorrimento anche con una riga sola (Legami): il tooltip nascosto non occupa più spazio; nell'elenco dei legami, corto, il tooltip si apre sotto la riga invece di essere tagliato.
 
-Visti e lasciati (da decidere o non urgenti):
-- le schede delle sezioni (Richieste, Campagna su telefono) scorrono di lato senza un segno che ce ne sono altre: «Archiviate», «Organizzazioni» restano tagliate;
-- nel Titoli della scheda il Master vede il nome del titolo ripetuto a destra accanto a «Togli»;
-- procedura guidata della Razza: «TALENTI RAZZIALI» compare due volte;
-- testi dell'interfaccia con codici interni («(D357)», «D360:», «(D6)» nel suggerimento dell'abbozzo);
-- «Da completare» scrive «Abilità · skill» (il tipo interno in minuscolo); il tipo di danno del motore si legge «fisico»;
-- nell'editor della missione l'etichetta «PUBBLICA» è centrata in modo strano.
+Visti al primo giro e corretti subito dopo (su richiesta):
+- le schede che scorrono di lato (Richieste, la barra delle sezioni su telefono) sfumano sul bordo da cui ce ne sono altre; senza scroll non sfuma nulla;
+- nei Titoli e nei Talenti della scheda il nome nell'elenco del Master stava a destra, accanto a «Togli»: ora sta a sinistra;
+- procedura guidata della Razza: «Talenti razziali» si leggeva due volte (titolo del gruppo e del campo); il campo lo tiene solo per lo screen reader;
+- i codici interni («(D357)», «D360:», «(D6)», circa 215 punti fra titoli, suggerimenti, messaggi ed etichette in 53 file) sono tolti dai testi dell'interfaccia; restano nei commenti del codice. Dove il codice apriva la frase, la frase riparte con la maiuscola;
+- «Da completare» scrive il tipo dell'abilità per nome («Abilità · Skill»); i tre tipi di danno di sistema nell'editor delle meccaniche si leggono «Fisico», «Magico», «Puro» (il codice resta minuscolo);
+- editor della missione: il titolo «Pubblica» sta a sinistra come gli altri campi.

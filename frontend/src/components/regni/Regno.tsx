@@ -47,7 +47,7 @@ export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati
           onSalva={(b) => aggiorna(() => regniApi.modifica(r.id, b), "Governo e moneta salvati.")} />
       </Win>
 
-      <Win title="Popoli e culti" className="mi-sez" right={<span className="chip muted" title="D314: il culto con la quota più alta; con due alla pari in testa nessuno">maggioritario: {r.culto?.nome ?? "nessuno"}</span>}>
+      <Win title="Popoli e culti" className="mi-sez" right={<span className="chip muted" title="Il culto con la quota più alta; con due alla pari in testa nessuno">maggioritario: {r.culto?.nome ?? "nessuno"}</span>}>
         <QuoteEditor key={`p${r.id}-${r.popoli.map((p) => `${p.razza_id}:${p.quota}`).join()}`} titolo="Popoli" cosa="Popolo" opzioni={vociDi(dati, "razza")} busy={busy}
           iniziali={r.popoli.map((p) => ({ id: p.razza_id, quota: String(p.quota) }))}
           onSalva={(righe) => aggiorna(() => regniApi.popoli(r.id, righe.map((x) => ({ razza_id: x.id, quota: x.quota }))), "Popoli salvati.")} />
@@ -56,7 +56,7 @@ export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati
           onSalva={(righe) => aggiorna(() => regniApi.culti(r.id, righe.map((x) => ({ dio_id: x.id, quota: x.quota }))), "Culti salvati.")} />
       </Win>
 
-      <Win title="Mercato e cambi" className="mi-sez" right={<span className="chip muted" title="D299: la simulazione dei prezzi è un contratto">solo i dati</span>}>
+      <Win title="Mercato e cambi" className="mi-sez" right={<span className="chip muted" title="La simulazione dei prezzi è un contratto">solo i dati</span>}>
         <Mercato key={`m${r.id}-${r.mercato.map((m) => m.id).join()}-${r.cambi.map((c) => `${c.id}:${c.tasso}`).join()}`} r={r} dati={dati} busy={busy}
           onSalva={(b) => aggiorna(() => regniApi.mercato(r.id, b), "Mercato salvato.")} />
       </Win>
@@ -68,7 +68,7 @@ export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati
       </Win>
 
       <Win title="Possedimenti e vassalli" className="mi-sez" right={<Link className="xs" to={`/master/regni?vista=possedimenti&tit=regno:${r.id}`}>Gestisci</Link>}>
-        {r.possedimenti.length === 0 ? <p className="small muted">Il regno non tiene possedimenti (può non avere geografia, D289).</p> : (
+        {r.possedimenti.length === 0 ? <p className="small muted">Il regno non tiene possedimenti (può non avere geografia).</p> : (
           <ul className="rg-righe scroll-y">
             {r.possedimenti.map((p) => (
               <Riga key={p.id} titolo={<Link to={`/master/regni?vista=possedimenti&tit=regno:${r.id}&p=${p.id}`}>{p.nome}</Link>} sotto={p.tipo.nome}
@@ -92,11 +92,11 @@ export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati
         )}
       </Win>
 
-      <Win title="Inneschi" className="mi-sez" right={<span className="chip muted" title="D302: propongono al Master, che decide">a un'ora o a ricorrenza</span>}>
+      <Win title="Inneschi" className="mi-sez" right={<span className="chip muted" title="Propongono al Master, che decide">a un'ora o a ricorrenza</span>}>
         <Inneschi inneschi={r.inneschi} dati={dati} di={{ tipo: "organizzazione", id: r.id }} onCambiato={() => { ricarica(); onCambiato(); }} />
       </Win>
 
-      <Win title="Dominio" className="mi-sez" right={<span className="chip muted" title="D292: emerge dai possedimenti e dai vassalli, più i modificatori dei pezzi">emergente</span>}>
+      <Win title="Dominio" className="mi-sez" right={<span className="chip muted" title="Emerge dai possedimenti e dai vassalli, più i modificatori dei pezzi">emergente</span>}>
         <DominioVista d={r.dominio} />
       </Win>
 
@@ -128,14 +128,14 @@ function Identita({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSa
         <input className="input" value={chiave} maxLength={40} onChange={(e) => setChiave(e.target.value)} />
       </Campo>
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
-      <Campo label="Opportunità" largo title="D291: ciò che il giocatore legge scegliendo il regno di partenza. Nessun bonus">
+      <Campo label="Opportunità" largo title="Ciò che il giocatore legge scegliendo il regno di partenza. Nessun bonus">
         <textarea className="input" rows={2} value={opportunita} onChange={(e) => setOpportunita(e.target.value)} />
       </Campo>
       <div className="row ab-largo">
         <button type="button" className={`btn ${r.archiviato ? "" : "danger"}`} disabled={busy}
-          title={r.archiviato ? "Torna fra i regni" : "D304: un regno che sparisce non si cancella; la storia resta, i suoi possedimenti diventano terra di nessuno"}
+          title={r.archiviato ? "Torna fra i regni" : "Un regno che sparisce non si cancella; la storia resta, i suoi possedimenti diventano terra di nessuno"}
           onClick={() => {
-            if (!r.archiviato && !window.confirm(`Archiviare «${r.nome}»? I suoi possedimenti diventano terra di nessuno (D304); la storia resta.`)) return;
+            if (!r.archiviato && !window.confirm(`Archiviare «${r.nome}»? I suoi possedimenti diventano terra di nessuno; la storia resta.`)) return;
             onSalva({ archiviato: !r.archiviato }, r.archiviato ? `«${r.nome}» è tornato fra i regni.` : `«${r.nome}» archiviato.`);
           }}>{r.archiviato ? "Riporta fra i regni" : "Archivia"}</button>
         {r.alias.length > 0 && <span className="xs muted" title="Altri nomi del catalogo">anche: {r.alias.join(", ")}</span>}
@@ -157,10 +157,10 @@ function Governo({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; bu
   };
   return (
     <div className="mi-def">
-      <Campo label="Forma di governo" title="D290: dà bonus e malus al dominio del regno, non ai PG">
+      <Campo label="Forma di governo" title="Dà bonus e malus al dominio del regno, non ai PG">
         <SceltaId opzioni={pezziDi(dati, "forma_governo", forma)} value={forma} onChange={setForma} vuota="Nessuna" label="Forma di governo" disabled={busy} />
       </Campo>
-      <Campo label="Moneta" title="D311, D323, D325: una valuta (un oggetto di Valori), il baratto, o non definita (vale la moneta di conto)">
+      <Campo label="Moneta" title="Una valuta (un oggetto di Valori), il baratto, o non definita (vale la moneta di conto)">
         <select className="input" value={moneta} disabled={busy} onChange={(e) => setMoneta(e.target.value)}>
           <option value="nd">Non definita: la moneta di conto</option>
           <option value="baratto">Baratto</option>
@@ -219,7 +219,7 @@ function Mercato({ r, dati, busy, onSalva }: { r: RegnoDettaglio; dati: Dati; bu
         <div><button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setVoci((xs) => [...xs, { verso: "produce", cosa: "", nota: "" }])}>+ Voce</button></div>
       </div>
       <div className="mi-blocco">
-        <span className="label" title="D299, D325: una moneta vale «tasso» dell'altra (l'aurum 1,1 corone); tutte e due valute di Valori">Cambi</span>
+        <span className="label" title="Una moneta vale «tasso» dell'altra (l'aurum 1,1 corone); tutte e due valute di Valori">Cambi</span>
         {cambi.length === 0 && <p className="small muted">Nessun cambio.</p>}
         {cambi.map((c, i) => (
           <div key={i} className="rg-riga-mod">
@@ -268,7 +268,7 @@ function Relazioni({ r, dati, busy, poi }: {
         <SceltaId opzioni={altri} value={altro} onChange={setAltro} label="Con il regno" disabled={busy} />
         <SceltaId opzioni={pezziDi(dati, "tipo_relazione", tipo)} value={tipo} onChange={setTipo} label="Tipo di relazione" disabled={busy} />
         <input className="input" placeholder="nota" aria-label="Nota della relazione" maxLength={500} value={nota} disabled={busy} onChange={(e) => setNota(e.target.value)} />
-        <label className="mi-check small" title="D308: le relazioni pubbliche in corso le sanno i giocatori">
+        <label className="mi-check small" title="Le relazioni pubbliche in corso le sanno i giocatori">
           <input type="checkbox" checked={pubblica} disabled={busy} onChange={(e) => setPubblica(e.target.checked)} /> pubblica
         </label>
         <button type="button" className="btn primary rg-mini" disabled={busy || altro == null || tipo == null} onClick={inizia}>Comincia</button>
@@ -287,7 +287,7 @@ function RelazioneRiga({ x, busy, poi }: { x: Relazione; busy: boolean; poi: <T>
       {!x.vista && <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => poi(() => regniApi.modificaRelazione(x.id, { vista: true }))}>Vista</button>}
       <button type="button" className="btn ghost rg-mini" disabled={busy} title={x.pubblica ? "Rendila segreta" : "Rendila pubblica"}
         onClick={() => poi(() => regniApi.modificaRelazione(x.id, { pubblica: !x.pubblica }))}>{x.pubblica ? "Segreta" : "Pubblica"}</button>
-      {x.in_corso && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Finisce adesso sull'orologio; resta come storia (D296)"
+      {x.in_corso && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Finisce adesso sull'orologio; resta come storia"
         onClick={() => { if (window.confirm(`Finire «${titolo}» adesso?`)) poi(() => regniApi.fineRelazione(x.id), "Relazione finita: resta nella storia."); }}>Fine</button>}
       <button type="button" className="btn ghost icon" aria-label="Elimina la relazione" title="Elimina (anche dalla storia: per un errore)" disabled={busy}
         onClick={() => { if (window.confirm(`Eliminare «${titolo}» anche dalla storia? Per una relazione che finisce usa «Fine».`)) poi(() => regniApi.eliminaRelazione(x.id), "Relazione eliminata."); }}>✕</button>
@@ -309,8 +309,8 @@ export function NuovoRegno({ onCreato }: { onCreato: (id: number) => void }) {
     }}>
       <Campo label="Nome" largo><input className="input" value={nome} maxLength={120} required onChange={(e) => setNome(e.target.value)} /></Campo>
       <Campo label="Descrizione" largo><textarea className="input" rows={2} value={descrizione} onChange={(e) => setDescrizione(e.target.value)} /></Campo>
-      <Campo label="Opportunità" largo title="D291: ciò che il giocatore legge scegliendo il regno di partenza"><textarea className="input" rows={2} value={opportunita} onChange={(e) => setOpportunita(e.target.value)} /></Campo>
-      <p className="hint ab-largo">Un regno nasce senza pezzi: governo, moneta, popoli, seggi e possedimenti si compongono dopo (D289). Può non avere geografia.</p>
+      <Campo label="Opportunità" largo title="Ciò che il giocatore legge scegliendo il regno di partenza"><textarea className="input" rows={2} value={opportunita} onChange={(e) => setOpportunita(e.target.value)} /></Campo>
+      <p className="hint ab-largo">Un regno nasce senza pezzi: governo, moneta, popoli, seggi e possedimenti si compongono dopo. Può non avere geografia.</p>
       <div className="row ab-largo"><span className="spacer" /><button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Crea</button></div>
     </form>
   );

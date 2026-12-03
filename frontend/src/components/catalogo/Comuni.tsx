@@ -160,7 +160,7 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
     <Win title={titolo} className="ab-elenco" right={<>
       {(abbozzi > 0 || daCompletare) && (
         <button type="button" className={`chip gold ab-chip ct-contatore${daCompletare ? " attivo" : ""}`} aria-pressed={daCompletare}
-                title={`Da completare: ${abbozzi} ${abbozzi === 1 ? "voce nata" : "voci nate"} da un nome scritto al volo e non ancora ${abbozzi === 1 ? "curata" : "curate"} (D6). Salvandole diventano definite. Clic: ${daCompletare ? "mostra tutto" : "mostra solo quelle"}`}
+                title={`Da completare: ${abbozzi} ${abbozzi === 1 ? "voce nata" : "voci nate"} da un nome scritto al volo e non ancora ${abbozzi === 1 ? "curata" : "curate"}. Salvandole diventano definite. Clic: ${daCompletare ? "mostra tutto" : "mostra solo quelle"}`}
                 onClick={() => setDaCompletare((x) => !x)}>{abbozzi} da completare</button>
       )}
       <button className="btn primary" type="button" onClick={onNuova}>{nuova}</button>
@@ -187,7 +187,7 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
                     <span className="ab-nome">{v.nome}</span>
                     <span className="ab-sotto small muted">{r.sotto}</span>
                     {r.chips}
-                    {eAbbozzo(v) && !v.archiviata && chipAbbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare (D6)">abbozzo</span>}
+                    {eAbbozzo(v) && !v.archiviata && chipAbbozzo && <span className="chip gold ab-chip" title="Nata da un nome scritto al volo: da completare">abbozzo</span>}
                   </button>
                 </li>
               );

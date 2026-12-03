@@ -103,7 +103,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
         <Definizione key={`${m.id}`} m={m} mondo={mondo} onSalvata={onMissione} />
       </Scheda>
 
-      <Win title="Obiettivi e finali del modello" className="mi-sez" right={<span className="chip muted" title="D260: chi ha già la missione tiene i suoi; a lui li aggiungi nella sua partecipazione">per le partecipazioni nuove</span>}>
+      <Win title="Obiettivi e finali del modello" className="mi-sez" right={<span className="chip muted" title="Chi ha già la missione tiene i suoi; a lui li aggiungi nella sua partecipazione">per le partecipazioni nuove</span>}>
         <div className="mi-blocco">
           <span className="label">Obiettivi</span>
           {m.obiettivi.length === 0 && <p className="small muted">Nessun obiettivo: si aggiungono anche in corso d'opera.</p>}
@@ -137,7 +137,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
 
       <Partecipazioni m={m} mondo={mondo} missioni={altre} pAperta={pAperta} onMissione={onMissione} />
 
-      <Win title="Ciò che concede" className="mi-sez" right={<span className="chip muted" title="D253, D124: vale per chi tiene una partecipazione aperta, finché è aperta">finché è aperta</span>}>
+      <Win title="Ciò che concede" className="mi-sez" right={<span className="chip muted" title="Vale per chi tiene una partecipazione aperta, finché è aperta">finché è aperta</span>}>
         <ConcessioniBox key={`c${m.id}`} righe={m.concessioni ?? []} cat={mondo.concedibili} fonte="la missione"
           onSalva={(r) => run(() => missioniApi.concessioni(m.id, { concessioni: r }))} onFatto={onMissione} />
       </Win>
@@ -177,7 +177,7 @@ function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSa
     setErr(null);
     const lv = intero(livello, 10000), c = intero(maxC, 999), t = intero(maxT, 999);
     if (!titolo.trim()) { setErr("Dai un titolo alla missione."); return; }
-    if (!rarita) { setErr("Scegli la rarità della missione (D275)."); return; }
+    if (!rarita) { setErr("Scegli la rarità della missione."); return; }
     if (lv === undefined || c === undefined || t === undefined) { setErr("Livello e limiti sono interi da 1 in su, oppure vuoti."); return; }
     const o = daChiave(origine);
     const corpo = {
@@ -203,7 +203,7 @@ function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSa
     <form className="mi-def" onSubmit={salva}>
       <label className="field mi-largo"><span className="label">Titolo</span>
         <input className="input" maxLength={120} value={titolo} disabled={busy} onChange={(e) => setTitolo(e.target.value)} autoFocus={!m} /></label>
-      <label className="field"><span className="label" title="La difficoltà sulle 8 rarità (D244); è necessaria (D275)">Rarità</span>
+      <label className="field"><span className="label" title="La difficoltà sulle 8 rarità; è necessaria">Rarità</span>
         <SceltaRarita value={rarita} onChange={setRarita} disabled={busy} /></label>
       <label className="field"><span className="label">Livello consigliato</span>
         <input className="input num" inputMode="numeric" value={livello} placeholder="—" disabled={busy} onChange={(e) => setLivello(e.target.value)} /></label>
@@ -211,9 +211,9 @@ function Definizione({ m, mondo, onSalvata }: { m?: Missione; mondo: Mondo; onSa
         <textarea className="input" rows={3} maxLength={5000} value={descrizione} disabled={busy} onChange={(e) => setDescrizione(e.target.value)} /></label>
       <label className="field"><span className="label" title="Chi l'ha aperta: un PNG che dà l'incarico, un PG che se lo prende, o il Mondo">Origine</span>
         <SceltaPersona mondo={mondo} value={origine} onChange={setOrigine} label="Origine" disabled={busy} /></label>
-      <label className="field mi-check" title="La conoscono tutti (D250); le eccezioni in «Chi la conosce»"><span className="label">Pubblica</span>
+      <label className="field mi-check" title="La conoscono tutti; le eccezioni in «Chi la conosce»"><span className="label">Pubblica</span>
         <span><input type="checkbox" checked={pubblica} disabled={busy} onChange={(e) => setPubblica(e.target.checked)} /> la conoscono tutti</span></label>
-      <label className="field"><span className="label" title="Quante partecipazioni si possono chiudere con un finale riuscito (la taglia: 1). Vuoto = senza limite (D244, D256)">Chiusure riuscite al più</span>
+      <label className="field"><span className="label" title="Quante partecipazioni si possono chiudere con un finale riuscito (la taglia: 1). Vuoto = senza limite">Chiusure riuscite al più</span>
         <input className="input num" inputMode="numeric" value={maxC} placeholder="senza limite" disabled={busy} onChange={(e) => setMaxC(e.target.value)} /></label>
       <label className="field"><span className="label" title="Quante volte lo stesso titolare la prende, anche fallendo (la chiamata alle armi: 1). Vuoto = senza limite">Per lo stesso titolare al più</span>
         <input className="input num" inputMode="numeric" value={maxT} placeholder="senza limite" disabled={busy} onChange={(e) => setMaxT(e.target.value)} /></label>
@@ -269,7 +269,7 @@ function Partecipazioni({ m, mondo, missioni, pAperta, onMissione }: {
     <Win title="Partecipazioni" className="mi-sez" right={<label className="small mi-check"><input type="checkbox" checked={chiuse} onChange={(e) => setChiuse(e.target.checked)} /> anche le chiuse</label>}>
       <form className="mi-alleg-n" onSubmit={apri}>
         <SceltaTitolare mondo={mondo} value={titolare} onChange={setTitolare} disabled={busy} />
-        <button type="submit" className="btn tv-mini" disabled={busy || !titolare} title="Il titolare prende la missione: gli obiettivi e i finali del modello si copiano nella sua partecipazione (D244)">Apri per lui</button>
+        <button type="submit" className="btn tv-mini" disabled={busy || !titolare} title="Il titolare prende la missione: gli obiettivi e i finali del modello si copiano nella sua partecipazione">Apri per lui</button>
       </form>
       <EsitiChiusure esiti={esiti} onVia={(pid) => setEsiti((xs) => xs.filter((x) => x.pid !== pid))} />
       {lista.length === 0 ? <p className="small muted">{m.partecipazioni.length ? "Nessuna partecipazione aperta." : "Nessuno ha ancora preso la missione."}</p> : (
@@ -302,10 +302,10 @@ function Partecipazioni({ m, mondo, missioni, pAperta, onMissione }: {
 function ConcessioniPartecipazione({ p, cat, onMissione }: { p: Partecipazione; cat: Concedibili; onMissione: (m: Missione) => void }) {
   const { run } = useAzione();
   const [apri, setApri] = useState((p.concessioni ?? []).length > 0);
-  if (!apri) return <div><button type="button" className="btn ghost tv-mini" onClick={() => setApri(true)} title="Ciò che solo questa partecipazione concede, finché è aperta (D273)">Concessioni di questa partecipazione</button></div>;
+  if (!apri) return <div><button type="button" className="btn ghost tv-mini" onClick={() => setApri(true)} title="Ciò che solo questa partecipazione concede, finché è aperta">Concessioni di questa partecipazione</button></div>;
   return (
     <div className="mi-blocco">
-      <span className="label" title="Valgono solo per i titolari di questa partecipazione, finché è aperta (D273)">Concede solo a lui</span>
+      <span className="label" title="Valgono solo per i titolari di questa partecipazione, finché è aperta">Concede solo a lui</span>
       <ConcessioniBox key={`cp${p.id}`} righe={p.concessioni ?? []} cat={cat} fonte="la partecipazione"
         onSalva={(r) => run(() => missioniApi.concessioniPartecipazione(p.id, { concessioni: r }))} onFatto={onMissione} />
     </div>
@@ -324,7 +324,7 @@ function ConcessioniBox({ righe, cat, fonte, onSalva, onFatto }: {
   const catM = useMemo(() => ({ abilita: cat.abilita, status: cat.status }), [cat]);
   async function salva() {
     setErr(null);
-    const e = erroreConcessioni(bozze, catM) || (bozze.some((b) => !b.vincolata) ? `Ciò che concede ${fonte} vale solo finché è aperta: ogni concessione è vincolata (D253).` : "");
+    const e = erroreConcessioni(bozze, catM) || (bozze.some((b) => !b.vincolata) ? `Ciò che concede ${fonte} vale solo finché è aperta: ogni concessione è vincolata.` : "");
     if (e) { setErr(e); return; }
     setBusy(true);
     const r = await onSalva(righeConcDa(bozze));
@@ -412,7 +412,7 @@ function Conoscenza({ m, mondo, onMissione }: { m: Missione; mondo: Mondo; onMis
 /** D263: le partecipazioni chiuse di missioni eliminate, con il titolo e i nomi di allora. */
 function Storico({ storico }: { storico: Partecipazione[] }) {
   return (
-    <Win title="Storia" right={<span className="chip muted" title="Partecipazioni chiuse di missioni eliminate (D263)">{storico.length}</span>}>
+    <Win title="Storia" right={<span className="chip muted" title="Partecipazioni chiuse di missioni eliminate">{storico.length}</span>}>
       <ul className="mi-con scroll-y">
         {storico.map((p) => (
           <li key={p.id} title={p.resoconto ? `Obiettivi fatti ${p.resoconto.obiettivi_fatti.length} di ${p.resoconto.obiettivi} · incassano ${p.resoconto.incassano.map((x) => x.nome).join(", ") || "nessuno"}` : undefined}>

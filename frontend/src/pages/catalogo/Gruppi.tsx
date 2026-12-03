@@ -110,7 +110,7 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
                   })} />
         ))}
         {gruppo && (
-          <Campo label="Capogruppo" title="D251: riceve le ricompense «una sola» di una missione del gruppo (una spada, un titolo unico) e poi le divide. È uno dei membri; chi esce dal gruppo smette di esserlo">
+          <Campo label="Capogruppo" title="Riceve le ricompense «una sola» di una missione del gruppo (una spada, un titolo unico) e poi le divide. È uno dei membri; chi esce dal gruppo smette di esserlo">
             <select className="input" value={capoValido} onChange={(e) => setCapo(e.target.value)}>
               <option value="">Nessuno</option>
               {membri.map((k) => <option key={k} value={k}>{nomeDi(k)}{k.startsWith("pg:") ? "" : " (non è un PG: non incassa)"}</option>)}
@@ -119,7 +119,7 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
         )}
         <div className="row ab-largo ab-azioni">
           {gruppo && <button className="btn danger" type="button" disabled={busy} onClick={sciogli}
-                             title="D359: il gruppo si archivia, come ogni organizzazione: esce dall'elenco, la storia e i membri di allora restano">Sciogli</button>}
+                             title="Il gruppo si archivia, come ogni organizzazione: esce dall'elenco, la storia e i membri di allora restano">Sciogli</button>}
           {gruppo && <button className="btn ghost" type="button" disabled={busy} onClick={allinea}
                              title="Le passive «sempre» dei membri riapplicano sui compagni i loro status «finché lo mantiene» (dopo che ne hai tolto uno a mano, o dopo una caduta in scontro)">Riapplica le aure</button>}
           <span className="spacer" />

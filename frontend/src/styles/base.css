@@ -304,3 +304,20 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
 .righe-blocco { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 100%; }
 .righe-blocco > textarea { min-width: 0; width: 100%; resize: vertical; }
 .righe-blocco > .row { flex-wrap: wrap; }
+
+/* Schede che scorrono di lato (.tabs, le sezioni della barra in alto): il bordo da cui ce ne sono altre sfuma, così si
+   vede che continuano. Solo se la fila scorre davvero (senza scroll la timeline non è attiva e non sfuma nulla). */
+@property --sx-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sx-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sx-sfuma {
+  0% { --sx-l: 0px; --sx-r: 32px; }
+  10% { --sx-l: 32px; }
+  90% { --sx-r: 32px; }
+  100% { --sx-l: 32px; --sx-r: 0px; }
+}
+@supports (animation-timeline: scroll()) {
+  .tabs, .sh-tabs {
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--sx-l), #000 calc(100% - var(--sx-r)), transparent 100%);
+    animation: sx-sfuma linear both; animation-timeline: scroll(self inline);
+  }
+}

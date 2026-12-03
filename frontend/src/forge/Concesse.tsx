@@ -56,13 +56,14 @@ export function ScegliConcessa({ cosa, value, onScegli, label, vuota, hint }: {
   );
 }
 
-/** Più voci (i talenti razziali, le lingue): chip con ✕ e un campo per aggiungerne. `path` = un elenco di id. */
-export function ScegliConcesse({ cosa, path, label, hint }: { cosa: CosaConcessa; path: string; label: string; hint?: string }) {
+/** Più voci (i talenti razziali, le lingue): chip con ✕ e un campo per aggiungerne. `path` = un elenco di id.
+    `nascondiEtichetta`: il gruppo intorno ha già lo stesso titolo; l'etichetta resta per chi legge con lo screen reader. */
+export function ScegliConcesse({ cosa, path, label, hint, nascondiEtichetta }: { cosa: CosaConcessa; path: string; label: string; hint?: string; nascondiEtichetta?: boolean }) {
   const { x, crea, scegli } = useCrea(cosa);
   const scelte = idsDi(x.d[path]);
   return (
     <div className="field">
-      <span className="label">{label}</span>
+      <span className={nascondiEtichetta ? "sr-only" : "label"}>{label}</span>
       {scelte.length > 0 && (
         <div className="wz-picks">
           {scelte.map((i) => (

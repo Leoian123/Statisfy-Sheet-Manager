@@ -249,7 +249,7 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
                 );
               })}
             </span>
-            <label className="small row" title="D268: di partenza il riposo fa avanzare anche l'orologio della campagna (le scadenze delle missioni). Tolto, il tempo passa solo per chi riposa: uno dorme mentre gli altri combattono">
+            <label className="small row" title="Di partenza il riposo fa avanzare anche l'orologio della campagna (le scadenze delle missioni). Tolto, il tempo passa solo per chi riposa: uno dorme mentre gli altri combattono">
               <input type="checkbox" checked={orologio} disabled={resting} onChange={(e) => setOrologio(e.target.checked)} /> muove anche l'orologio del mondo</label>
             <button type="button" className="btn primary" disabled={resting || secondi == null || chi.size + altriScelti.size === 0} onClick={rest}
               title={"Per i PG scelti passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
@@ -487,7 +487,7 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
           <div className="pl-enc-act">
             <button type="button" className="btn" disabled={busy} title="Passano 6 secondi per i PG del gruppo e le creature dell'incontro: status a turni, danni e cure a turno, ricariche" onClick={() => live(active.id, "next_turn")}>Turno successivo</button>
             <button type="button" className="btn" disabled={busy} onClick={() => rollLoot(active)}>Tira il bottino</button>
-            <button type="button" className="btn" disabled={busy} title="Plancia di scontro con queste creature, ferite comprese (D236): turni, abilità con anteprima del calcolo, reazioni" onClick={() => fight(active.id)}>Scontro</button>
+            <button type="button" className="btn" disabled={busy} title="Plancia di scontro con queste creature, ferite comprese: turni, abilità con anteprima del calcolo, reazioni" onClick={() => fight(active.id)}>Scontro</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => live(active.id, "stop")}>Sospendi</button>
             <button type="button" className="btn primary" disabled={busy} onClick={() => setClosing(active)}>Chiudi incontro</button>
           </div>

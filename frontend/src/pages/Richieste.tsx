@@ -669,7 +669,7 @@ function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
         <p className="hint good">{m.learned ? `Nel grimorio di ${t.char_name ?? "—"}: skill attiva Grado I · 1%.` : "Nella libreria della campagna."}</p>
       )}
       {active && (
-        <p className="hint">Una richiesta di incantesimo scritta prima del canale unico delle richieste (D13): {master ? "respingila e chiedi al giocatore di rimandarla dal wizard." : "rimandala dal wizard «Incantesimo»: arriverà al Master come richiesta da decidere."}</p>
+        <p className="hint">Una richiesta di incantesimo scritta prima del canale unico delle richieste: {master ? "respingila e chiedi al giocatore di rimandarla dal wizard." : "rimandala dal wizard «Incantesimo»: arriverà al Master come richiesta da decidere."}</p>
       )}
     </div>
   );

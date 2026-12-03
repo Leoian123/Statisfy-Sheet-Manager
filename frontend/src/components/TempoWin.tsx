@@ -138,7 +138,7 @@ export function TempoWin() {
                 {contesti.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
-            <label className="small row" title="D268: di partenza il tempo passa anche per il mondo (l'orologio della campagna e le scadenze delle missioni). Tolto, passa solo per chi è scelto: uno dorme mentre gli altri combattono">
+            <label className="small row" title="Di partenza il tempo passa anche per il mondo (l'orologio della campagna e le scadenze delle missioni). Tolto, passa solo per chi è scelto: uno dorme mentre gli altri combattono">
               <input type="checkbox" checked={orologio} onChange={(e) => setOrologio(e.target.checked)} /> muove anche l'orologio del mondo</label>
             <button type="button" className="btn primary" disabled={busy || !valido} onClick={avanza}
               title={chi.size ? undefined : "Scegli almeno un personaggio"}>{busy ? "Passa…" : "Fai passare il tempo"}</button>

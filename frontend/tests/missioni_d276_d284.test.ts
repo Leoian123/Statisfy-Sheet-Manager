@@ -27,7 +27,7 @@ test("D278: l'offerta a un gruppo con il capogruppo la decide solo lui; senza ca
 test("D284: una voce che vuole la durata scritta, senza durata, ferma il modulo; con la durata o un'altra voce no", () => {
   const b = bozzaRicompensa({ voce_id: 9 });
   const benedizione = { nome: "Benedizione", durata_necessaria: true };
-  assert.match(erroreDurata(b, 0, benedizione), /Ricompensa 1: «Benedizione».*finché l'origine lo mantiene.*D284/);
+  assert.match(erroreDurata(b, 0, benedizione), /Ricompensa 1: «Benedizione».*finché l'origine lo mantiene.*indica per quanto dura/);
   assert.equal(erroreDurata({ ...b, durataQ: "2", durataU: "h" }, 0, benedizione), "");
   assert.equal(erroreDurata(b, 0, { nome: "Marchio", durata_necessaria: false }), "");
   assert.equal(erroreDurata(b, 0, null), "");

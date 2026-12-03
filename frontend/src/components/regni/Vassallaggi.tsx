@@ -89,7 +89,7 @@ function NuovoVassallaggio({ dati, busy, onCrea }: {
         <SceltaChi dati={dati} tipi={["regno", "npc", "pg"]} value={signore} onChange={setSignore} label="Signore" disabled={busy} escludi={vassallo} /></label>
       <label className="field ab-largo"><span className="label">Nota</span>
         <input className="input" value={nota} maxLength={500} disabled={busy} onChange={(e) => setNota(e.target.value)} /></label>
-      <p className="hint ab-largo">Un signore alla volta e niente cicli (D293). Il contratto (che cosa, quanto, ogni quanto) si aggiunge dopo, aprendo il vassallaggio.</p>
+      <p className="hint ab-largo">Un signore alla volta e niente cicli. Il contratto (che cosa, quanto, ogni quanto) si aggiunge dopo, aprendo il vassallaggio.</p>
       <div className="row ab-largo"><span className="spacer" /><button className="btn primary" type="submit" disabled={busy || !a || !b}>Stipula</button></div>
     </form>
   );

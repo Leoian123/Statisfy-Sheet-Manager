@@ -33,7 +33,7 @@ export function TipiVista({ dati, onCambiato }: { dati: DatiOrg; onCambiato: () 
           </li>
         ))}
       </ul>
-      <p className="hint">Un tipo è un pezzo: ciò che un tipo non ha è un pezzo che manca, non un caso speciale (D329). Un tipo archiviato non si propone più per le organizzazioni nuove.</p>
+      <p className="hint">Un tipo è un pezzo: ciò che un tipo non ha è un pezzo che manca, non un caso speciale. Un tipo archiviato non si propone più per le organizzazioni nuove.</p>
     </Win>
   );
 }
@@ -83,7 +83,7 @@ function TipoForm({ t, dati, onFatto, onAnnulla }: { t?: TipoOrg; dati: DatiOrg;
       </form>
       {t && (
         <div className="og-req-tipo">
-          <span className="label" title="Valgono per ogni organizzazione del tipo, insieme ai suoi (D331)">Requisiti d'ingresso del tipo</span>
+          <span className="label" title="Valgono per ogni organizzazione del tipo, insieme ai suoi">Requisiti d'ingresso del tipo</span>
           <RequisitiEditor iniziali={t.requisiti} voci={dati.voci} regni={regni} busy={busy}
             onSalva={async (righe) => { const x = await run(() => organizzazioniApi.requisitiTipo(t.id, righe)); if (x) { onFatto(); toast("ORGANIZZAZIONI", ["Requisiti del tipo salvati."]); } }} />
         </div>

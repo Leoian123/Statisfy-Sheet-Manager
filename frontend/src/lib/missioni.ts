@@ -153,7 +153,7 @@ export function erroreRicompensa(b: BozzaRicompensa, i: number): string {
  *  cosa manca; vuoto = va bene. */
 export function erroreDurata(b: BozzaRicompensa, i: number, v: { nome: string; durata_necessaria?: boolean } | null | undefined): string {
   if (!v?.durata_necessaria || b.durataQ.trim() || b.toglie) return "";
-  return `Ricompensa ${i + 1}: «${v.nome}» dura «finché l'origine lo mantiene», e qui nessuno lo mantiene: indica per quanto dura (D284).`;
+  return `Ricompensa ${i + 1}: «${v.nome}» dura «finché l'origine lo mantiene», e qui nessuno lo mantiene: indica per quanto dura.`;
 }
 
 /** La ricompensa come si manda al server (la bozza deve essere senza errori). La durata solo se la voce dura. */
@@ -280,7 +280,7 @@ export function prossimaScadenza(finali: Pick<Finale, "stato" | "secondi_rimasti
 export function erroreProposta(x: { pg: string; titolo: string; rarita: string; livello: string }): string {
   if (!x.pg) return "Scegli per quale dei tuoi personaggi la proponi.";
   if (!x.titolo.trim()) return "Dai un titolo alla missione.";
-  if (!x.rarita) return "Scegli la rarità: una missione nasce con la sua (D275).";
+  if (!x.rarita) return "Scegli la rarità: una missione nasce con la sua.";
   const lv = x.livello.trim();
   if (lv && !(Number.isInteger(Number(lv)) && Number(lv) >= 1)) return "Il livello consigliato è un intero da 1 in su, oppure vuoto.";
   return "";
