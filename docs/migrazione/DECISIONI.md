@@ -3224,6 +3224,12 @@ L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, 
 - Un'**etichetta** («Proiettile», «Fuoco») è una voce del catalogo con id, nome e altri nomi, come gli status: nell'editor si sceglie dall'elenco o si crea al volo come abbozzo (D6). Rider e «dopo un'abilità con #etichetta» la confrontano per id. Un'etichetta che è una sfera o un dio resta quella voce, come oggi.
 - Nell'editor delle meccaniche si scelgono per id, con lo stesso campo di ricerca degli status (D356), anche il tipo di danno, la statistica, la sfera, la risorsa, le abilità citate (dopo quale abilità, combo, fusione) e la specie evocata. Le condizioni «è del tipo» e «è della taglia» restano testo (4660).
 
+## D369 — I dadi del tavolo dei giocatori sono una regola del Master
+
+- Un giocatore può dare i propri tiri (i dadi veri del tavolo) solo se il Master lo permette: la regola sì/no «Dadi del tavolo dei giocatori» (`dadi_del_tavolo`), seed **sì**, così il tavolo non cambia. Con «no» i tiri li fa il server e un giocatore che li manda riceve un rifiuto. Il Master può sempre dare i tiri. Vale per il gesto, «Usa» di un'abilità o di un oggetto, l'azione e la reazione dello scontro.
+- Ogni tiro dato a mano resta segnato nel registro («Tiri dati a mano: …»), del Master come del giocatore, così si vede quali risultati vengono dal tavolo.
+- Nato dal giro TRIZ del 03/12/2026 sull'harness per l'LLM: un client (anche un LLM che agisce per un giocatore) non deve potersi scegliere il tiro massimo, se il Master non lo vuole. Scelte tecniche 4900–4909.
+
 ---
 
 ## Scelte tecniche
@@ -5260,6 +5266,15 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4865. **Le richieste aperte e gli scontri salvati** possono ancora avere etichette testo: le richieste si rendono canoniche all'approvazione (`mech_da_nomi`), gli scontri le confrontano per nome (4853). Nessuna conversione per loro.
 4866. **Le condizioni «è del tipo» e «è della taglia»** restano testo (4660): non sono etichette.
 4867. **I test** sono in `backend/tests/test_d368.py` e in `frontend/tests/d368.test.ts`; le regole in `REGOLE/etichette.md`. Cambiati perché `mech_nomi` è per id o perché un'etichetta libera è ora una voce: `test_passo7a.py`, `test_passo7b.py`, `test_passo7c.py`, `test_passo7d.py`, `test_editor_catalogo.py`, `test_audit7.py`, `test_d152.py`, `test_d61_d73.py`, `test_forge.py`, `test_pacchetto_c.py`, `test_scontri.py`; `test_d356.py` scende alla 0076 per nome (con la 0078 «-1» non basta più); la prova storica `test_d99_d100.py::test_revision_0027_back_and_forth` confronta l'albero senza `mech` e `mech_nomi` (le etichette rinascono alla 0078 con id nuovi; resta `mech_testo`, per nome). `SCHEMA_TABELLE.md` rigenerato.
+
+### D369: i dadi del tavolo dei giocatori (4900–4909)
+
+4900. **Una regola sì/no** è una regola di `app/regole.py` con `si_no: True`: vale solo 1 (sì) o 0 (no), `imposta` rifiuta il resto; `tutte` porta `si_no`. Non è un caso per nome: la finestra «Regole del tavolo» dell'Area Master (`pages/Master.tsx`, `RegoleWin`) mostra ogni regola `si_no` come una casella.
+4901. **Revisione 0079** (`0079_regole_si_no.py`, precedente 0078): il vincolo `ck_regola_valore` passa da `valore > 0` a `valore >= 0` (la tabella si ricostruisce, le righe restano). La riga di `dadi_del_tavolo` la scrive `regole.semina` all'avvio. All'indietro le righe a 0 si tolgono. Provata sulla copia dei dati veri (0078 → 0079 → 0078 → 0079), `python -m migrations verifica`: «Tutto a posto».
+4902. **Il controllo è in un punto per strada**: `regole.controlla_tiri(db, ruolo, tiri)` solleva `TiriNonAmmessi` (403 da un gestore unico in `main.py`). Lo chiamano `gesto.applica` (quindi gesto, «Usa abilità» e uso degli oggetti) e le rotte azione e reazione dello scontro. La stima non è toccata: non scrive nulla.
+4903. **Il segno nel registro lo mette il motore** (`Ctx.a_mano`, `Ctx.segna_a_mano`): un tiro preso da `tiri` invece che dal generatore finisce in `tiri_a_mano` e in una riga «Tiri dati a mano: <nome del tiro> <valore>.» alla fine di `act` e `react`, con il nome della richiesta, mai la chiave. Le risposte portano `tiri_a_mano`.
+4904. **Chi può dare i tiri** lo dice il server (`tiri_a_mano: bool` in `GET /api/gesto/entita` e nella risposta dello scontro): il giocatore non legge `/api/regole`. Il frontend nasconde «Tiro io i dadi» (`Gesto.tsx`) e «Dadi del tavolo» (`ActionPanel.tsx`).
+4905. **I test** sono in `backend/tests/test_dadi_del_tavolo.py`; `test_d88_d90.py` conta la regola nuova.
 
 ## Domande aperte
 

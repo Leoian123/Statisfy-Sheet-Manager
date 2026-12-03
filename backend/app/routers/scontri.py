@@ -42,7 +42,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import gesto as G
-from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, risorse, rules, status, tempo
+from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, status, tempo
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -306,6 +306,7 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None) -> dict
         result = {**result, "eventi": E.per_chi(result.get("eventi") or [], user.role == "master")}
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
             "state": st, "mine": mine, "master": user.role == "master", "can_undo": bool(s.history),
+            "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
             **({"result": result} if result is not None else {})}
 
 
@@ -582,6 +583,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     _owns(state, user, db, data.attore)
     if data.forza and user.role != "master":
         raise HTTPException(403, "Solo il Master può forzare un'azione.")
+    regole.controlla_tiri(db, user.role, data.tiri)
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     _cariche(db, data.abilita)
@@ -599,7 +601,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
 
 def _result(res: dict) -> dict:
     return {"esito": res.get("esito"), "eventi": res.get("eventi") or [], "passi": res.get("passi") or [],
-            "tiri": res.get("tiri_usati") or {},
+            "tiri": res.get("tiri_usati") or {}, "tiri_a_mano": res.get("tiri_a_mano") or [],
             # la finestra come la riceve un client: senza i valori di chi agisce calcolati per l'azione (D100)
             "finestra": E.finestra_pubblica(res["finestra"]) if res.get("finestra") else None}
 
@@ -617,6 +619,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
         _owns(state, user, db, data.attore)
     elif user.role != "master" and w["attore"] not in mine and not any(c["id"] in mine for c in w["candidati"]):
         raise HTTPException(403, "Non puoi chiudere questa finestra.")
+    regole.controlla_tiri(db, user.role, data.tiri)
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     if data.attore:

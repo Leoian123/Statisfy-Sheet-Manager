@@ -4,7 +4,8 @@ import type { CombatAbility, ParadigmCheck } from "./scontri";
 import type { Character } from "./types";
 import type { BersaglioGesto, Entita } from "../lib/gesto";
 
-export interface ListaEntita { chi: Entita[]; bersagli: Entita[]; rarita: string[]; taglie: string[] }
+/** `tiri_a_mano`: se chi chiede può dare i propri tiri (il Master sempre, un giocatore se la regola «Dadi del tavolo» è sì). */
+export interface ListaEntita { chi: Entita[]; bersagli: Entita[]; rarita: string[]; taglie: string[]; tiri_a_mano: boolean }
 
 /** Un'abilità che l'entità può usare, con la ricarica che resta (`ricarica` in turni, `ricarica_secondi` in tempo di
  *  gioco) e gli usi (D96). `id` = la chiave con cui si chiede il gesto. */

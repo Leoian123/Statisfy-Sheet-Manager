@@ -28,7 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import engine as E
-from . import classi, creature, incontri, modificatori, oggetti, risorse, rules, serialize, status
+from . import classi, creature, incontri, modificatori, oggetti, regole, risorse, rules, serialize, status
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
@@ -101,7 +101,9 @@ def entita(db: Session, user: User) -> dict:
     descritto come una creatura.
     D243: di un PNG o di un esemplare il giocatore vede solo il nome e un livello plausibile, la fascia della scala
     in cui cade (`fascia`: [da, a], a = None per l'ultima); livello, vita e ruolo restano del Master. Di più lo
-    daranno le abilità di percezione (DA_RIVEDERE)."""
+    daranno le abilità di percezione (DA_RIVEDERE).
+    `tiri_a_mano`: se chi chiede può dare i propri tiri (il Master sempre; un giocatore se la regola
+    `dadi_del_tavolo` è «sì», app/regole.py)."""
     master = user.role == "master"
     pg = list(db.scalars(select(Character).order_by(Character.id)))
     nomi = classi.nomi_attuali(db)
@@ -113,7 +115,7 @@ def entita(db: Session, user: User) -> dict:
                  for e in _esemplari_in_gioco(db)]
     chi = pgs + npcs + esemplari if master else [x for x, c in zip(pgs, pg) if c.owner_id == user.id]
     return {"chi": chi, "bersagli": pgs + npcs + esemplari, "rarita": list(rules.RARITIES),
-            "taglie": [s["v"] for s in rules.SIZES]}
+            "taglie": [s["v"] for s in rules.SIZES], "tiri_a_mano": master or regole.dadi_del_tavolo(db)}
 
 
 # ---------------------------------------------------------------- il paradigma
@@ -435,7 +437,9 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     """**Applica il gesto**: il motore esegue l'azione, il nucleo riscrive su ogni portatore ciò che è cambiato
     (status, risorse, ricariche dagli usi contati, scudo speso, posizione), l'oggetto usato si consuma (D166), l'uso
     entra nello storico (D2) e il registro delle plance riceve le righe che legge il giocatore (D53). Non fa commit.
-    Un giocatore non può ferire il PG di un altro giocatore."""
+    Un giocatore non può ferire il PG di un altro giocatore, né dare i propri tiri se la regola `dadi_del_tavolo` è
+    «no» (`regole.TiriNonAmmessi`)."""
+    regole.controlla_tiri(db, user.role, tiri)
     prima = {x["cid"]: rules.num(g.state["combattenti"][x["cid"]]["hp"]) for x in g.bersagli}
     try:
         res = E.act(g.state, g.azione, random.SystemRandom(), tiri or {}, reactions=False)
@@ -470,6 +474,7 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     db.flush()
     return {"esito": res.get("esito"), "eventi": _righe_registro(res, user.role == "master", g),
             "passi": res.get("passi") or [], "tiri": res.get("tiri_usati") or {},
+            "tiri_a_mano": res.get("tiri_a_mano") or [],
             "uso": USO.uso_out(db, registrato) if registrato is not None else None,
             "consumata": consumata, "note": note, "richieste": esito["richieste"],
             "bersagli": [{"cid": x["cid"], **x["entita"]} for x in g.bersagli]}

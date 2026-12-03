@@ -127,6 +127,8 @@ export interface BattleResult {
 export interface Battle {
   id: number; name: string; version: number; active: boolean; encounter_id: number | null; state: BattleState;
   mine: string[]; master: boolean; can_undo: boolean; result?: BattleResult;
+  /** Se chi guarda può dare i propri tiri (il Master sempre, un giocatore se la regola «Dadi del tavolo» è sì). */
+  tiri_a_mano: boolean;
 }
 export interface RollRequestSpec { key: string; tipo: "d100" | "valore"; label: string; min: number; max: number; soglia: number | null }
 /** Il paradigma verificato dal server per l'anteprima: i gradi per albero e l'overcast (D10, D30). */

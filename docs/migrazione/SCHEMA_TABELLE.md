@@ -1408,7 +1408,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `chiave` | VARCHAR(40) | no |  | PK |
 | `valore` | FLOAT | no |  |  |
 
-- CHECK `ck_regola_valore`: `valore > 0`
+- CHECK `ck_regola_valore`: `valore >= 0`
 
 ## `reputazione`
 

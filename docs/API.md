@@ -1475,7 +1475,7 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - `POST /api/characters/{id}/insight/{insight_id}/separa` (il giocatore per il suo PG, o il Master; D103) → 201 `{character, istanza_id}`. Solo per `verso: "percorso"`: al posto della salita il personaggio **tiene separate le istanze**. Quella che aveva torna a `grado_prima`, `pct_prima`; quella consegnata nasce come istanza distinta (`istanza_id`), a `grado_concesso` e allo 0%. Nessun insight: lo stato passa a `riappreso` e `nuova_istanza_id` è l'istanza nata. Se la scelta non viene fatta vale la salita (D91). Apre un avviso per il Master. 409 per `verso: "ricevuto"`.
   - 409 dalle ultime quattro se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
-- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Oggi una sola chiave: `rapporto_gradi` (da 1 a 10, seed 1,6).
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345) e `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1). Una regola `si_no` con un altro valore → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no`).
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)
@@ -1871,10 +1871,16 @@ un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazio
     dal valore atteso più alto. Ciò che si fa su di sé o su un alleato si stima su chi agisce.
   - `ipotesi` (solo stima, solo Master; altrimenti 403/422): il grado delle abilità, un bonus ai danni in %, chi agisce
     con le risorse piene (e quasi a zero HP per ciò che fa su di sé: si vede la cura intera).
-  - **applica** (serve `abilita`) → `{esito, eventi, passi, tiri, uso, consumata, note, richieste, bersagli, character?}`:
+  - **applica** (serve `abilita`) → `{esito, eventi, passi, tiri, tiri_a_mano, uso, consumata, note, richieste, bersagli, character?}`:
     il motore esegue, il nucleo riscrive ogni portatore (status, risorse, ricariche dagli usi contati, scudo speso,
     posizione), l'oggetto usato si consuma (D166), l'uso entra nello storico; `character` = la scheda di chi agisce, se
     è un PG. Un giocatore non può ferire il PG di un altro giocatore (403).
+  - **I tiri dati a mano** (D369): `tiri` vale per il Master sempre, per un giocatore solo se la regola `dadi_del_tavolo`
+    è sì; altrimenti 403 («…i tiri li fa il server…») e nulla cambia. Lo stesso per `POST /api/characters/{id}/abilita`,
+    `POST …/oggetti/{istanza}/usa` e `POST /api/scontri/{id}/azione` e `/reazione`. `tiri_a_mano` = le chiavi dei tiri
+    presi da `tiri` invece che fatti dal server; il registro riceve la riga «Tiri dati a mano: Colpire 17, Danno 30.»
+    (anche nello scontro e nel registro della plancia). `GET /api/gesto/entita` e la risposta di uno scontro portano
+    `tiri_a_mano: bool`: se chi chiede può darli (il frontend nasconde «Tiro io i dadi» e «Dadi del tavolo»).
 - `POST /api/rettifiche` `{portatore: {tipo: "pg"|"npc"|"creatura", id}, risorsa_id, valore ≥ 0}` (solo Master) →
   `{risorsa: {id, codice, nome}, prima, dopo, character?}`: la risorsa diventa `valore` (mai oltre il massimo), senza
   scudi né difese; nel registro della plancia «Rettifica del Master: HP 2.410 → 100.». 422 se il portatore non possiede

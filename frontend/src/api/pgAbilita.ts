@@ -134,7 +134,8 @@ export interface Insight {
   grado_prima: number; pct_prima: number; grado_dopo: number; pct_dopo: number;
   stato: "applicato" | "annullato" | "riappreso"; verso: "ricevuto" | "percorso"; istanza_nata: boolean; nuova_istanza_id: number | null; creato_at: string; modificabile: boolean;
 }
-export interface Regola { chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number }
+/** Un numero delle regole che il Master può cambiare (app/regole.py). `si_no`: vale 1 (sì) o 0 (no). */
+export interface Regola { chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number; si_no: boolean }
 
 /** Un uso registrato dell'istanza (lo storico, D2): con quali nodi, con che grado, se era overcast. */
 export interface UsoAbilita {

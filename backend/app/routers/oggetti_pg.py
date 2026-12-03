@@ -156,4 +156,5 @@ def usa(char_id: int, istanza_id: int, data: UsaIn, user: User = Depends(current
     c = pg_visibile(db, user, char_id)
     out = fai(G.applica, db, user, _gesto(db, user, c, istanza_id, data), data.tiri)
     return {"character": save(db, c, user), "eventi": out["eventi"], "passi": out["passi"], "tiri": out["tiri"],
+            "tiri_a_mano": out["tiri_a_mano"],
             "consumata": out["consumata"], "note": out["note"]}

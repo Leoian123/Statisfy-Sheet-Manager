@@ -10,6 +10,9 @@ Le regole:
   l'insight, il prestito e il blocco.
 - `crescita_<rarità>` (D345, revisione 0074), una per rarità della scala: il moltiplicatore della crescita per livello
   delle statistiche di una specie di quella rarità (app/famigli.py). Seed 1 per Comune, +0,25 per ogni gradino.
+- `dadi_del_tavolo` (seed 1, sì): se i giocatori possono dare i propri tiri (i dadi veri del tavolo) a un gesto, a
+  «Usa» di un'abilità o di un oggetto, a un'azione o a una reazione dello scontro. Con 0 i tiri dei giocatori li fa
+  il server; il Master li può dare sempre. È una regola **sì/no** (`si_no`): vale solo 0 o 1 (revisione 0079).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -23,6 +26,7 @@ from sqlalchemy.orm import Session
 from .models import Regola
 
 RAPPORTO_GRADI = "rapporto_gradi"
+DADI_DEL_TAVOLO = "dadi_del_tavolo"
 PREFISSO_CRESCITA = "crescita_"
 # D345: i valori di partenza (D26) della crescita per rarità; gli stessi che scrive la revisione 0074 (un test li
 # confronta)
@@ -42,6 +46,12 @@ REGOLE: dict[str, dict] = {
         "descrizione": f"Quanto la rarità {_NOMI_RARITA[k]} moltiplica la crescita per livello delle statistiche di "
                        "una specie (D345). Con 1 la specie cresce come scritto nel bestiario."}
        for k, v in CRESCITA_SEED.items()},
+    DADI_DEL_TAVOLO: {
+        "seed": 1.0, "min": 0.0, "max": 1.0, "si_no": True, "nome": "Dadi del tavolo dei giocatori",
+        "descrizione": "Se i giocatori possono scrivere i propri tiri (i dadi veri del tavolo) quando usano "
+                       "un'abilità o un oggetto o agiscono in uno scontro. Sì: i tiri che danno valgono, dentro "
+                       "l'intervallo della meccanica, e il registro li segna come dati a mano. No: li fa il "
+                       "server. Il Master può sempre dare i tiri."},
 }
 
 
@@ -80,12 +90,29 @@ def tutte_crescite(db: Session) -> dict[str, float]:
     return {k: float(scritte.get(PREFISSO_CRESCITA + k, v)) for k, v in CRESCITA_SEED.items()}
 
 
+def dadi_del_tavolo(db: Session) -> bool:
+    """Se i giocatori possono dare i propri tiri (regola `dadi_del_tavolo`)."""
+    return valore(db, DADI_DEL_TAVOLO) >= 0.5
+
+
+class TiriNonAmmessi(PermissionError):
+    pass
+
+
+def controlla_tiri(db: Session, ruolo: str, tiri: dict | None) -> None:
+    """Un giocatore che manda tiri quando la regola `dadi_del_tavolo` è «no»: rifiuto. Il Master può sempre."""
+    if tiri and ruolo != "master" and not dadi_del_tavolo(db):
+        raise TiriNonAmmessi("Il Master ha stabilito che i tiri li fa il server: lascia vuoti i dadi.")
+
+
 def imposta(db: Session, chiave: str, v) -> float:
     """Il Master cambia il valore di una regola. Vale da subito per ogni calcolo; ciò che è già stato dato non si
     ricalcola."""
     d = _definizione(chiave)
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not d["min"] <= v <= d["max"]:
         raise RegolaNonValida(f"{d['nome']}: un numero da {_n(d['min'])} a {_n(d['max'])}.")
+    if d.get("si_no") and v not in (0, 1):
+        raise RegolaNonValida(f"{d['nome']}: 1 (sì) oppure 0 (no).")
     r = db.get(Regola, chiave)
     if r is None:
         db.add(Regola(chiave=chiave, valore=float(v)))
@@ -105,10 +132,11 @@ def semina(db: Session) -> int:
 
 
 def tutte(db: Session) -> list[dict]:
-    """[{chiave, nome, descrizione, valore, seed, min, max}], nell'ordine dell'elenco."""
+    """[{chiave, nome, descrizione, valore, seed, min, max, si_no}], nell'ordine dell'elenco."""
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all())
     return [{"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
-             "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"]}
+             "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"],
+             "si_no": bool(d.get("si_no"))}
             for k, d in REGOLE.items()]
 
 

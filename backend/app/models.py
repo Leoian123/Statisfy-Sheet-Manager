@@ -1715,9 +1715,10 @@ class Regola(Base):
     """Un **numero delle regole che il Master può cambiare** (D26: i valori di seed sono dati, non costanti nel
     codice). Una riga per regola: `chiave` (l'elenco è chiuso, in app/regole.py: aggiungerne una è scrivere lì il
     suo valore di partenza) e `valore`. Oggi: `rapporto_gradi`, il rapporto fra il peso di un grado e quello del
-    grado prima (D88, D89: `peso(g) = rapporto ^ (g − 1)`). Solo app/regole.py la legge e la scrive."""
+    grado prima (D88, D89: `peso(g) = rapporto ^ (g − 1)`). Solo app/regole.py la legge e la scrive. Un valore può
+    essere 0 (revisione 0079): una regola sì/no, come `dadi_del_tavolo`, vale 0 per «no»."""
     __tablename__ = "regola"
-    __table_args__ = (CheckConstraint("valore > 0", name="valore"),)
+    __table_args__ = (CheckConstraint("valore >= 0", name="valore"),)
     chiave: Mapped[str] = mapped_column(String(40), primary_key=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
 

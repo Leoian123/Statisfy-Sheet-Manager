@@ -89,7 +89,10 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   const [abName, setAbName] = useState<string | null>(null);
   const [nodi, setNodi] = useState<number[]>([]);
   const [forza, setForza] = useState(false);
-  const [mode, setMode] = useState<"server" | "tavolo">("server");
+  const [scelta, setMode] = useState<"server" | "tavolo">("server");
+  // regola «Dadi del tavolo»: un giocatore dà i propri tiri solo se il Master lo permette
+  const aMano = battle.tiri_a_mano ?? battle.master;
+  const mode = aMano ? scelta : "server";
   const [vals, setVals] = useState<Record<string, string>>({});
   const [pv, setPv] = useState<BattlePreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
@@ -240,10 +243,12 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
               )}
             </>
           )}
-          <div className="seg cb-mode" role="group" aria-label="Chi tira i dadi">
-            <button type="button" aria-pressed={mode === "server"} onClick={() => setMode("server")}>Tira il server</button>
-            <button type="button" aria-pressed={mode === "tavolo"} onClick={() => setMode("tavolo")}>Dadi del tavolo</button>
-          </div>
+          {aMano && (
+            <div className="seg cb-mode" role="group" aria-label="Chi tira i dadi">
+              <button type="button" aria-pressed={mode === "server"} onClick={() => setMode("server")}>Tira il server</button>
+              <button type="button" aria-pressed={mode === "tavolo"} onClick={() => setMode("tavolo")}>Dadi del tavolo</button>
+            </div>
+          )}
           {mode === "tavolo" && pv && (
             <div className="cb-rolls">
               {pv.richieste.filter((r) => !r.key.startsWith("ini:")).map((r) => (

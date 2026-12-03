@@ -138,4 +138,5 @@ def use(char_id: int, data: UseIn, user: User = Depends(current_user), db: Sessi
     g = prepara(db, user, c, _chiave(db, c, data.istanza_id), data.bersaglio, data.nodi)
     out = fai(G.applica, db, user, g, data.tiri)
     return {"character": save(db, c, user), "eventi": out["eventi"], "passi": out["passi"], "tiri": out["tiri"],
+            "tiri_a_mano": out["tiri_a_mano"],
             "uso": out["uso"]}

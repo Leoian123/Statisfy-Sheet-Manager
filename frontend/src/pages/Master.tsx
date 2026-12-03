@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText } from "../api/client";
 import { razzeApi, type Quale, type RazzaScelta } from "../api/classi";
+import { insightApi, type Regola } from "../api/pgAbilita";
 import type { Campaign, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
@@ -47,6 +48,7 @@ export function Master() {
       <CampaignWin campaign={campaign} setCampaign={setCampaign} npcCount={npcs.length} />
       <PcsWin />
       <TempoWin />
+      <RegoleWin />
       <div className="ms-cols">
         <NpcsWin npcs={npcs} setNpcs={setNpcs} session={campaign.session} />
         <div className="stack" style={{ gap: 20 }}>
@@ -89,6 +91,35 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
         <div className="kv"><span className="label">Archivio</span><span className="v">{npcCount} <small>PNG</small></span></div>
         <div className="kv"><span className="label">Livello medio</span><span className="v">{avg} <small>{avg ? powerRankFor(rules, avg) : ""}</small></span></div>
         <div className="kv"><span className="label">In pericolo</span><span className="v">{low} <small>{low ? "PG con HP critici" : "nessun PG in pericolo"}</small></span></div>
+      </div>
+    </Win>
+  );
+}
+
+/** Le regole sì/no del Master (app/regole.py): una riga per regola, la spiegazione al passaggio. */
+function RegoleWin() {
+  const [regole, setRegole] = useState<Regola[] | null>(null);
+  const { busy, error, run } = useBusy();
+  useEffect(() => {
+    let alive = true;
+    run(() => insightApi.regole()).then((r) => { if (alive && r) setRegole(r.regole); });
+    return () => { alive = false; };
+  }, [run]);
+  const si_no = (regole ?? []).filter((r) => r.si_no);
+  async function cambia(r: Regola, on: boolean) {
+    const res = await run(() => insightApi.imposta(r.chiave, on ? 1 : 0));
+    if (res) setRegole(res.regole);
+  }
+  if (!regole && !error) return null;
+  return (
+    <Win title="Regole del tavolo">
+      <InlineError message={error} />
+      <div className="stack" style={{ gap: 6 }}>
+        {si_no.map((r) => (
+          <label key={r.chiave} className="ab-check small" title={r.descrizione}>
+            <input type="checkbox" checked={r.valore >= 0.5} disabled={busy} onChange={(e) => cambia(r, e.target.checked)} /> {r.nome}
+          </label>
+        ))}
       </div>
     </Win>
   );

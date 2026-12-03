@@ -46,7 +46,9 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   const [voce, setVoce] = useState<BersaglioGesto>({ tipo: "voce", nome: "Bersaglio", difesa: 0, resistenza: 0 });
   const [pv, setPv] = useState<Stima | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
-  const [mine, setMine] = useState(false);
+  const [tiroIo, setTiroIo] = useState(false);
+  // regola «Dadi del tavolo»: un giocatore dà i propri tiri solo se il Master lo permette
+  const mine = tiroIo && (lista?.tiri_a_mano ?? master);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [last, setLast] = useState<string[]>([]);
   const [lavoro, setLavoro] = useState(false);
@@ -240,7 +242,9 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
           )}
           {usiRimasti(ab) && <p className="xs muted">{usiRimasti(ab)}</p>}
           <div className="ua-act">
-            <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setMine((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
+            {(lista?.tiri_a_mano ?? master) && (
+              <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setTiroIo((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
+            )}
             <button type="button" className="btn primary" disabled={busy || lavoro || !ready || !!inRicarica(ab) || !!pvErr} onClick={go}>
               {inRicarica(ab) ? `In ricarica (${inRicarica(ab)})` : mine ? "Applica" : "Tira e applica"}
             </button>

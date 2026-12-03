@@ -163,6 +163,7 @@ class Ctx:
         self.rng = rng
         self.mode = mode  # real | min | max
         self.used: dict[str, float] = {}
+        self.a_mano: list[str] = []  # i tiri presi da `tiri` (dati a mano) invece che fatti dal server, in ordine
         self.requests: list[dict] = []
         self.steps: list[str] = []
         self.queue: list[tuple] = []
@@ -271,11 +272,22 @@ class Ctx:
         if key in self.tiri:
             v = num(self.tiri[key])
             v = max(lo, min(hi, v))
+            if key not in self.a_mano:
+                self.a_mano.append(key)
         else:
             r = self.rng or random.Random()
             v = r.randint(int(math.ceil(lo)), int(math.floor(hi))) if hi - lo >= 1 else lo
         self.used[key] = v
         return v
+
+    def segna_a_mano(self):
+        """Una riga del registro con i tiri dati a mano (i dadi del tavolo) invece che fatti dal server, perché si veda
+        quali risultati vengono dal tavolo (regola `dadi_del_tavolo`, app/regole.py)."""
+        if not self.a_mano:
+            return
+        nomi = {r["key"]: r["label"] for r in self.requests}
+        self.log("Tiri dati a mano: " + ", ".join(f"{nomi.get(k) or 'tiro'} {fmt(self.used[k])}"
+                                                 for k in self.a_mano if k in self.used) + ".", "avviso")
 
     def log(self, text: str, kind: str = "azione", per: str | None = None):
         """Una riga del registro. `per` = chi la legge quando nomina uno status nascosto (D53): "master" oppure
@@ -2595,8 +2607,9 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
             return {"esito": "reazione", "finestra": w, "eventi": state["registro"][start:], "passi": ctx.steps,
                     "richieste": ctx.requests, "totali": ctx.totals}
     cast(ctx, actor, ab, m, chosen, False, force)
+    ctx.segna_a_mano()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "richieste": ctx.requests,
-            "totali": ctx.totals, "tiri_usati": ctx.used}
+            "totali": ctx.totals, "tiri_usati": ctx.used, "tiri_a_mano": list(ctx.a_mano)}
 
 
 def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Random | None = None,
@@ -2638,8 +2651,9 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         if w.get("reindirizza"):
             chosen = [w["reindirizza"]]
         cast(ctx, actor, ab, mech_of(ab), chosen, False, True)
+    ctx.segna_a_mano()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "richieste": ctx.requests,
-            "totali": ctx.totals}
+            "totali": ctx.totals, "tiri_a_mano": list(ctx.a_mano)}
 
 
 def preview(state: dict, azione: dict) -> dict:

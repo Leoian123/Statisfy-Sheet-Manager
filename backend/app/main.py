@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from . import config
+from . import config, regole
 from .db import SessionLocal
 from .errors import message
 from .guard import BodyGuard
@@ -80,6 +80,12 @@ async def stale_handler(request: Request, exc: StaleDataError):
 async def integrity_handler(request: Request, exc: IntegrityError):
     """Vincolo violato da due richieste contemporanee (es. due PG con lo stesso nome creati insieme)."""
     return JSONResponse(status_code=409, content={"detail": "Conflitto con dati già salvati: ricarica e riprova."})
+
+
+@app.exception_handler(regole.TiriNonAmmessi)
+async def tiri_handler(request: Request, exc: regole.TiriNonAmmessi):
+    """Un giocatore manda i propri tiri quando la regola `dadi_del_tavolo` è «no» (app/regole.py)."""
+    return JSONResponse(status_code=403, content={"detail": str(exc)})
 
 
 @app.exception_handler(OverflowError)
