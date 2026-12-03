@@ -269,13 +269,13 @@ def test_a_miracle_damage_type_is_chosen_among_the_god_types_and_stays_written(c
     assert "D200" in r["detail"]
     vuoto = _raggio(client, master, "Raggio senza tipo")["id"]
     d = next(x for x in cat(client, master)["abilita"] if x["id"] == vuoto)
-    assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Luce"
+    assert d["mech_nomi"] == d["mech"] and "Luce" in d["mech_testo"]  # D368: all'editor per id; il nome nel testo
     # resta quello scritto: un dio della stessa linea non lo cambia, uno che non lo ammette è rifiutato
     ignis = next(x for x in cat(client, master)["abilita"] if x["nome"] == "Raggio Ignis")["id"]
     ombra = next(g for g in c["dei"] if g["dominio"] == "Ombra")
     d = next(x for x in client.patch(f"{A}/{ignis}", json={"dio_id": ombra["id"]}, headers=master).json()["abilita"]
              if x["id"] == ignis)
-    assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Ignis"
+    assert d["mech_nomi"] == d["mech"] and "Ignis" in d["mech_testo"] and "Ombra" not in d["mech_testo"]  # D368
     r = client.patch(f"{A}/{vuoto}", json={"dio_id": ombra["id"]}, headers=master)
     assert r.status_code == 422 and "D200" in r.json()["detail"]
 

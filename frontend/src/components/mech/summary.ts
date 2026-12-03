@@ -2,6 +2,7 @@
 // dove il vocabolario completo non c'è (solo il Master lo riceve da /forge/meta).
 import type { Mech, MechEffect, MechEvent, MechOp } from "../../api/mech";
 import { nomeStatus, statusNoti } from "../../lib/statusMech";
+import { nomeNoto } from "../../lib/vociMech";
 
 export const OP_SHORT: Record<MechOp, string> = {
   danno: "Danno", cura: "Cura", danno_e_cura: "Furto di vita", scudo: "Scudo", status_applica: "Applica status",
@@ -40,6 +41,7 @@ export function mechSummary(m: Mech | null | undefined): { short: string; lines:
   if (!m || !Array.isArray(m.effetti)) return { short: "", lines: [] };
   const ops = Array.from(new Set(m.effetti.map((e) => OP_SHORT[e.azione?.op] ?? String(e.azione?.op ?? ""))));
   const lines = m.effetti.map(effectLine);
-  if (m.etichette?.length) lines.push(`Etichette: ${m.etichette.join(", ")}`);
+  // D368: le etichette sono per id; il nome lo dicono le voci registrate con il vocabolario (lib/vociMech.ts)
+  if (m.etichette?.length) lines.push(`Etichette: ${m.etichette.map((x) => nomeNoto("etichette", x)).join(", ")}`);
   return { short: ops.join(" · ") || (m.tipo === "passiva" ? "Passiva" : "Nessun effetto"), lines };
 }

@@ -846,7 +846,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             if c.forgia.voti:
                 righe.append(["Voti e tabù", " · ".join(c.forgia.voti)])
             righe.append(["Livello", str(c.forgia.livello)])
-        out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, status_per_id=True), mech_testo=AB.descrivi(tab, c.mech), miracolo=True,
+        out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech), miracolo=True,
                    dei=[{"id": d["id"], "nome": d["name"], "dominio": d["domain"]} for d in dei.definizioni(db)
                         if not d["archiviata"] or d["id"] == c.dio_id],
                    personaggi=[{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.name))]
@@ -867,7 +867,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         gia = AB.per_nome(db, "incantesimo", c.nome)
         if gia is not None and not chiusa:
             righe.append(["Nel catalogo", f"c'è già «{gia.voce.nome}»: accettando vale quella definizione"])
-        out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, status_per_id=True), mech_testo=AB.descrivi(tab, c.mech),
+        out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech),
                    personaggi=[{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.name))]
                    if master else ([{"id": pg.id, "nome": pg.name}] if pg else []))
         out["avviso"] = prova(lambda: _controlla_incantesimo(db, c.model_copy(deep=True)))
@@ -897,13 +897,13 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             righe.append(["Ramo", f"{ramo.voce.nome} (già nel catalogo)" if ramo else "un ramo che non c'è più"])
         else:
             righe.append(["Ramo", f"{c.nuova.nome} (skill nuova, ramo di {a.voce.nome})"])
-            out.update(mech_nomi=AB.mech_con_nomi(tab, c.nuova.mech, status_per_id=True), mech_testo=AB.descrivi(tab, c.nuova.mech))
+            out.update(mech_nomi=AB.mech_con_nomi(tab, c.nuova.mech, per_id=True), mech_testo=AB.descrivi(tab, c.nuova.mech))
         out["avviso"] = prova(lambda: _controlla_evoluzione(db, c.model_copy(deep=True)))
         return out
     if tipo == VARIANTE:
         concessa = ((tk.esito or {}).get("risultato") or {}).get("abilita_id") if isinstance(tk.esito, dict) else None
         if c.mech is not None and concessa is None:
-            out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, status_per_id=True), mech_testo=PA.testo_aggiunta(tab, c.mech))
+            out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=PA.testo_aggiunta(tab, c.mech))
             righe.append(["Aggiunge", out["mech_testo"] or "—"])
             righe.append(["Concede", f"«{c.nome.strip()}» (abilità passiva nuova, vale usando {a.voce.nome})"
                           if c.nome and c.nome.strip() else f"un'abilità passiva nuova, che vale usando {a.voce.nome}"])
@@ -941,7 +941,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         n = c.nuova
         mods = [m.model_dump() for m in n.modificatori or []]
         usando = AB.per_id(db, n.vale_usando_id) if n.vale_usando_id is not None else None
-        out["nuova"] = {**n.model_dump(mode="json"), "mech_nomi": AB.mech_con_nomi(tab, n.mech, status_per_id=True),
+        out["nuova"] = {**n.model_dump(mode="json"), "mech_nomi": AB.mech_con_nomi(tab, n.mech, per_id=True),
                         "mech_testo": AB.descrivi(tab, n.mech), "modificatori_testi": MOD.testi(db, mods),
                         "vale_usando": ({"id": usando.voce_id, "nome": usando.voce.nome} if usando is not None else None)}
         out["abilita_proposta"] = {"id": None, "nome": n.nome, "tipo": n.tipo, "testo": out["nuova"]["mech_testo"]}

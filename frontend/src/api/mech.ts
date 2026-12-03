@@ -94,6 +94,18 @@ export interface StatusDef {
   polarita: "buono" | "cattivo"; desc: string; mod?: Record<string, boolean>; stack_max?: number; soglia?: number;
   diventa?: string; tipo?: string;
 }
+/** **D368: una voce che una meccanica indica**, nel vocabolario per id dell'editor (`vocab.voci`): il nome e gli altri
+ *  nomi servono a mostrarla e a cercarla; `gruppo` raggruppa il menu; `abbozzo` = nata al volo, da completare. */
+export interface VoceMech { nome: string; alias?: string[]; gruppo?: string; abbozzo?: boolean; desc?: string }
+/** Le voci di un tipo: chiave = il riferimento **come si scrive nella meccanica** (`voce:<id>`, oppure il codice del
+ *  motore: `fisico`, `precisione`, `attacco`). Funzioni pure in lib/vociMech.ts. */
+export type CatalogoVoci = Record<string, VoceMech>;
+/** Ogni tipo di voce che l'editor delle meccaniche sceglie per id (backend: `abilita.voci_editor`). Gli status hanno il
+ *  loro (`status.status`, D356). `etichette` comprende le sfere e gli dei, che una meccanica usa anche come etichette. */
+export interface VociMech {
+  tipi_danno: CatalogoVoci; statistiche: CatalogoVoci; stat_combattimento: CatalogoVoci; sfere: CatalogoVoci;
+  risorse: CatalogoVoci; abilita: CatalogoVoci; specie: CatalogoVoci; etichette: CatalogoVoci;
+}
 /** Vocabolario: chiave → etichetta italiana. */
 export interface MechVocabulary {
   events: Record<MechEvent, string>; reactive: MechEvent[]; sides: Record<MechSide, string>; shapes: Record<MechShape, string>;
@@ -102,5 +114,7 @@ export interface MechVocabulary {
   actions: Record<MechActionSlot, string>; durations: Record<MechDuration, string>; resources: Record<string, string>;
   cd_units: Record<string, string>; cd_max?: number; kinds: Record<MechKind, string>; max_effects: number;
   status: { status: Record<string, StatusDef>; modifiers: Record<string, string> };
+  /** D368: ogni altra voce, per id */
+  voci: VociMech;
   templates: MechTemplate[];
 }

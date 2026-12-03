@@ -16,7 +16,7 @@ from alembic import command
 from sqlalchemy import MetaData, Table, func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import abilita, config, decisioni, dei, libreria_forgia, rules, sfere, uso
+from app import abilita, catalogo, config, decisioni, dei, libreria_forgia, rules, sfere, uso
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import Abilita, Character, ForgeEntry, Npc, Ticket, User
@@ -175,7 +175,9 @@ def test_miracle_carries_its_god_as_a_derived_label(client, master):
         # un'etichetta scritta a mano con il nome di un dio diventa il suo riferimento, come per le sfere
         m = abilita.mech_da_nomi(db, {"v": 1, "tipo": "passiva", "etichette": ["luxor", "Libera"],
                                       "rider": [{"etichetta": "#Umbris", "grado": 1}]}, "skill")
-        assert m["etichette"] == [TD.rif_voce(luxor), "Libera"] and m["rider"][0]["etichetta"] == TD.rif_voce(dio(c, "Umbranis"))
+        # D368: un nome che non è una sfera né un dio è un'etichetta del catalogo (nata abbozzo)
+        libera = catalogo.trova(db, "etichetta", "Libera").id
+        assert m["etichette"] == [TD.rif_voce(luxor), TD.rif_voce(libera)] and m["rider"][0]["etichetta"] == TD.rif_voce(dio(c, "Umbranis"))
         assert abilita.mech_con_nomi(abilita.tabella(db), m)["etichette"] == ["Luxor", "Libera"]
         with pytest.raises(abilita.AbilitaNonValida, match="una sfera o un dio"):
             abilita.mech_da_nomi(db, {"v": 1, "tipo": "passiva", "etichette": [TD.rif_voce(mi["abilita_id"])]}, "skill")

@@ -162,11 +162,12 @@ def definizioni(db: Session) -> list[dict]:
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base: int | None = None,
-         rarita: str | None = None, alias=(), creata_da: int | None = None) -> Creatura:
-    """Nuova specie del bestiario, creata dall'editor: nasce definita. Livello di base e rarità possono restare vuoti."""
+         rarita: str | None = None, alias=(), creata_da: int | None = None, abbozzo: bool = False) -> Creatura:
+    """Nuova specie del bestiario, creata dall'editor: nasce definita, oppure abbozzo se nasce al volo (`abbozzo`, D6:
+    dall'editor delle meccaniche, la specie di un'evocazione, D368). Livello di base e rarità possono restare vuoti."""
     livello_base, rarita = _livello(livello_base), _rarita(rarita)
     voce = _voce(catalogo.crea, db, "creatura", nome, descrizione=str(descrizione or "").strip() or None,
-                 creata_da=creata_da, stato="definita")
+                 creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita=rarita, voce=voce)
     db.add(c)
     db.flush()

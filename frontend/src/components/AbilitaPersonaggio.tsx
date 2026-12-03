@@ -530,7 +530,7 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
         {err ? <p className="hint bad" role="alert">Vocabolario non disponibile: {err}</p>
           : !voc ? <p className="small muted">Caricamento…</p>
             : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+              : <MechEditor value={draft} onChange={(m) => m && setDraft(m)} vocab={voc.vocab} kindHint="passiva" aggiunta />}
         {s.a.tipo === "miracolo" && (
           <div className="field"><label className="label" htmlFor="pa-dio" title="Solo una nota: non ha effetti sulle regole">Il rapporto con {s.a.dio ?? "il dio"} (facoltativo)</label>
             <textarea className="input" id="pa-dio" rows={2} maxLength={2000} value={dio} onChange={(e) => setDio(e.target.value)} /></div>

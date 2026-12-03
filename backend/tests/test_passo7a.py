@@ -163,9 +163,11 @@ def test_spell_mechanics_are_saved_by_reference(client, master):
     assert "«Unto» non è uno status del catalogo" in r["detail"]
     with SessionLocal() as db:
         assert db.get(Abilita, a["id"]).mech == a["mech"]
-    # per mostrarla e modificarla tornano i nomi; gli status restano per id (D356)
-    nomi = a["mech_nomi"]["effetti"]
-    assert nomi[0]["formula"]["tipo"] == "Ignis" and nomi[1]["azione"]["applicazione"]["status_id"] == veleno
+    # D368: all'editor tutto resta per id (D356 per gli status); per mostrarla tornano i nomi
+    assert a["mech_nomi"] == a["mech"]
+    with SessionLocal() as db:
+        nomi = abilita.mech_con_nomi(abilita.tabella(db), a["mech"])["effetti"]
+    assert nomi[0]["formula"]["tipo"] == "Ignis" and a["mech_nomi"]["effetti"][1]["azione"]["applicazione"]["status_id"] == veleno
     assert "2d6 Ignis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"] and "voce:" not in a["mech_testo"]
     # chi rimanda i riferimenti li ritrova uguali; un tipo di danno o una risorsa che non esistono sono rifiutati
     assert una(modifica(client, master, a["id"], mech=a["mech"]))["mech"] == a["mech"]
@@ -390,8 +392,9 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     spell = una(cat(client, master), r.json()["entry"]["abilita_id"])
     assert (spell["tipo"], [s["codice"] for s in spell["sfere"]], spell["tipi_danno"]) == ("incantesimo", ["Vis"], ["Vis"])
     assert spell["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(spell["sfere"][0]["id"])   # riferimento
-    assert r.json()["entry"]["data"]["mech"]["effetti"][0]["formula"]["tipo"] == "Vis"              # la libreria la mostra con i nomi, letta dal catalogo
-    assert spell["mech_nomi"]["costi"][0]["risorsa"] == "MP" and spell["mech_nomi"]["etichette"] == ["Vis"]
+    # D368: la libreria la riapre nell'editor, che sceglie per id; i nomi li dice il riepilogo
+    assert r.json()["entry"]["data"]["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(spell["sfere"][0]["id"])
+    assert spell["mech_nomi"] == spell["mech"] and "Vis" in spell["mech_testo"]
     assert spell["mech"]["etichette"] == [TD.rif_voce(spell["sfere"][0]["id"])]  # passo 7c: anche l'etichetta-sfera
 
     r = save(client, master, "miracles", MIRACLE)

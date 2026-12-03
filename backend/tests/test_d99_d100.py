@@ -499,9 +499,10 @@ def test_revision_0027_back_and_forth(client, master):
     s3 = riapprendi(client, master, i["s1"])["id"]
     # D112: tornando indietro oltre la 0032 le specializzazioni perdono l'abilità che concedono (lo dice la 0032), e
     # la 0034 in avanti ne dà loro una nuova: qui si confronta l'albero, non le abilità passive concesse
+    # D368: le etichette rinascono alla 0078 con id nuovi; la meccanica si confronta per nome (`mech_testo`)
     def albero() -> list[dict]:
-        return [{k: v for k, v in a.items() if k != "specializzazioni"} for a in conosciute(client, master)
-                if a["tipo"] != "passiva"]
+        return [{k: v for k, v in a.items() if k not in ("specializzazioni", "mech", "mech_nomi")}
+                for a in conosciute(client, master) if a["tipo"] != "passiva"]
     prima = albero()
     engine.dispose()
     with engine.connect() as conn:

@@ -29,7 +29,7 @@ export function MechStep({ kind, launch, required }: {
   const cm = x.c.mech as { text: string; errors: string[] } | null | undefined;
   return (
     <MechEditor value={(x.d.mech as Mech | null | undefined) ?? null} vocab={vocab} kindHint={kind(x)} lockKind stripTemplateCosts required={required}
-      statKeys={x.meta.stat_codes} text={cm?.text || undefined} errors={cm?.errors}
+      text={cm?.text || undefined} errors={cm?.errors}
       onChange={(m) => x.set("mech", launch ? withLaunch(m, launch(x)) : m)}
       onPotenza={(a, b) => { x.set("potenzaA", a); x.set("potenzaB", b); }} />
   );

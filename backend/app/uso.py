@@ -327,7 +327,7 @@ def _citate(m: Mapping, tab: Mapping) -> dict:
             out[az["nome"]] = tab["creature_nomi"][vid]
     for r in rifs:
         if str(r).startswith("#"):
-            out[r] = "#" + TD.nome(tab.get("tipi_danno"), str(r)[1:])
+            out[r] = "#" + AB.nome_etichetta(tab, str(r)[1:])  # D368: un'etichetta, un dio o una sfera
         elif r == AB.RIF_ATTACCO:
             out[r] = "Attacco"
         elif TD.voce_di(r) is not None and nomi.get(TD.voce_di(r)):

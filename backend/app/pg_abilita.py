@@ -542,7 +542,8 @@ def testo_aggiunta(tab: Mapping, mech: Mapping) -> str:
     testo = AB.descrivi(tab, _passiva(mech))
     etichette = [str(e) for e in mech.get("etichette") or []]
     if etichette:
-        testo = (testo + " " if testo else "") + "Etichette: " + ", ".join("#" + e.lstrip("#") for e in etichette) + "."
+        # D368: le etichette sono riferimenti; si leggono con il nome (con `AB.tabella`; senza, il riferimento)
+        testo = (testo + " " if testo else "") + "Etichette: " + ", ".join("#" + AB.nome_etichetta(tab, e) for e in etichette) + "."
     return testo
 
 
@@ -564,7 +565,7 @@ def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[i
     ab = concessa.get("abilita")
     # D113: una variante che concede un'abilità si legge con il testo di quell'abilità, come la specializzazione
     testo = testo_aggiunta(tab, part.mech) if part.abilita_id is None else (ab or {}).get("mech_testo") or ""
-    return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech, status_per_id=True),
+    return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech, per_id=True),
             # D100: il percorso (la riga dell'istanza) da cui la particolarità è nata, e quale ciclo del nodo è
             "percorso_id": part.istanza_id, "percorso_n": percorso_n,
             "ciclo_nodo": part.ciclo if ciclo_nodo is None else ciclo_nodo,
@@ -815,7 +816,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 **({"potenza": pot} if pot else {}),
                 # D89: un livello concesso non chiude cicli, quindi non apre rami
                 **({"puo_evolvere": bool(con_rami)} if d["tipo"] == "skill" else {}),
-                "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech, status_per_id=True), "mech_testo": AB.descrivi(tab, mech),
+                "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech, per_id=True), "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
                 "varianti": [_particolarita_out(tab, part, nomi_utenti, concessa_out(part), percorso_n=n,
                                                 ciclo_nodo=c)

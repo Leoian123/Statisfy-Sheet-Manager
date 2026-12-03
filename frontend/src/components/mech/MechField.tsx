@@ -8,12 +8,13 @@ import type { Mech, MechVocabulary } from "../../api/mech";
 import { MechEditor, type MechKindHint } from "./MechEditor";
 import { mechSummary } from "./summary";
 import { registraStatus } from "../../lib/statusMech";
+import { registraVoci } from "../../lib/vociMech";
 
 let vocabP: Promise<{ vocab: MechVocabulary | null; stats: string[] }> | null = null;
 /** Il vocabolario delle meccaniche (da /forge/meta), caricato una volta sola e condiviso da chi apre un editor. */
 export function loadVocab() {
-  // D356: gli status del vocabolario danno il nome agli id nel riepilogo compatto (summary.ts)
-  vocabP ??= forgeApi.meta().then((m) => { registraStatus(m.mech?.status.status); return { vocab: m.mech ?? null, stats: m.stat_codes ?? [] }; });
+  // D356, D368: gli status e le altre voci del vocabolario danno il nome agli id nel riepilogo compatto (summary.ts)
+  vocabP ??= forgeApi.meta().then((m) => { registraStatus(m.mech?.status.status); registraVoci(m.mech?.voci); return { vocab: m.mech ?? null, stats: m.stat_codes ?? [] }; });
   vocabP.catch(() => { vocabP = null; });
   return vocabP;
 }
@@ -61,7 +62,7 @@ export function MechField({ value, onChange, kindHint, name, onPotenza }: {
             {err ? <p className="hint bad" role="alert">Vocabolario non disponibile: {err}</p>
               : !voc ? <p className="small muted">Caricamento…</p>
                 : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-                  : <MechEditor value={draft} onChange={setDraft} vocab={voc.vocab} kindHint={kindHint} statKeys={voc.stats}
+                  : <MechEditor value={draft} onChange={setDraft} vocab={voc.vocab} kindHint={kindHint}
                       onPotenza={(a, b) => { potenza.current = [a, b]; }} />}
           </div>
           <div className="row mc-dlgf">

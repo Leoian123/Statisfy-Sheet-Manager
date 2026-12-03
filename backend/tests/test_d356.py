@@ -109,7 +109,7 @@ def test_revisione_0077_converte_i_nomi_in_id_e_lascia_quelli_ignoti(client, mas
         db.commit()
     engine.dispose()
     with engine.connect() as conn:
-        command.downgrade(_config(conn), "-1")
+        command.downgrade(_config(conn), "0076")  # D368: con la 0078 «-1» non arriva più sotto la 0077
     with SessionLocal() as db:
         assert db.get(Abilita, ab).mech == a_nomi  # all'indietro nulla si riscrive
     engine.dispose()
@@ -127,7 +127,7 @@ def test_revisione_0077_converte_i_nomi_in_id_e_lascia_quelli_ignoti(client, mas
     # idempotente: una seconda volta non trova nulla da convertire
     engine.dispose()
     with engine.connect() as conn:
-        command.downgrade(_config(conn), "-1")
+        command.downgrade(_config(conn), "0076")  # D368: con la 0078 «-1» non arriva più sotto la 0077
     caplog.clear()
     engine.dispose()
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"), engine.connect() as conn:

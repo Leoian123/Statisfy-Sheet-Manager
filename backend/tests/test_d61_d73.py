@@ -324,7 +324,10 @@ def test_sphere_grade_is_a_quantity_formulas_may_cite_and_nothing_implicit(clien
         assert [e["formula"]["sfera"] for e in salvata["effetti"]] == [TD.rif_voce(vis), TD.rif_voce(aqua)]
         assert AB.solo_riferimenti(salvata) == [] and MECH.sfere_citate(salvata) == [TD.rif_voce(vis), TD.rif_voce(aqua)]
     mostrata = next(a for a in cat(client, master)["abilita"] if a["id"] == vapore_def)
-    assert [e["formula"]["sfera"] for e in mostrata["mech_nomi"]["effetti"]] == ["Vis", "Aqua"]
+    assert mostrata["mech_nomi"] == salvata                                # D368: all'editor arriva per id
+    with SessionLocal() as db:
+        nomi = AB.mech_con_nomi(AB.tabella(db), salvata)
+    assert [e["formula"]["sfera"] for e in nomi["effetti"]] == ["Vis", "Aqua"]
     assert "grado nella sfera Vis" in mostrata["mech_testo"]
 
 

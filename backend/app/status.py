@@ -46,7 +46,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import applicazione as AP
-from . import catalogo, decisioni, dei, memo, sfere
+from . import catalogo, decisioni, dei, etichette, memo, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from .rules import TURNO_SECONDI
@@ -682,7 +682,10 @@ def tipi_danno(db: Session) -> dict:
 def per_scontro(db: Session) -> dict:
     """La tabella degli status per il motore, letta una volta e messa nello stato dello scontro, con i tipi di danno."""
     defs = definizioni(db)
-    return tabella(defs, regole(db), TD.tabella(sfere.definizioni(db), dei.domini(db), defs))
+    out = tabella(defs, regole(db), TD.tabella(sfere.definizioni(db), dei.domini(db), defs))
+    # D368: le etichette del catalogo per nome, perché il motore riconosca quelle che scrive da sé con il nome
+    out["etichette"] = etichette.per_scontro(db)
+    return out
 
 
 def id_di(db: Session, nome) -> int | None:
