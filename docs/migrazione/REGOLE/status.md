@@ -14,7 +14,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - I nomi si confrontano ignorando maiuscole, accenti e spazi doppi: «veleno» è il Veleno del catalogo (D44). — test: `test_status.py::test_names_become_ids_in_one_place`
 - Nel motore circolano solo id; il nome serve solo a mostrare (D4). — test: `test_status.py::test_names_become_ids_in_one_place`
 - Nessun comportamento dipende dal nome di uno status o di una famiglia: il motore legge flag e righe (D4, D119, D122). — test: `test_status.py::test_engine_reads_flags_and_category_never_names`
-- Uno status non è un'etichetta come `#Vis`: le etichette vengono dalle sfere, gli status sono condizioni su un portatore (D4). — test: nessuno
+- Uno status non è un'etichetta come `#Vis` o `#Proiettile`: un'etichetta è una voce del catalogo (una sfera, un dio o un'etichetta, D368) che descrive un'abilità; uno status è una condizione su un portatore (D4). — test: nessuno
 - Uno status è un effetto in corso, con una durata, che agisce finché dura (D113). Vedi tempo e durate.
 
 ### Definizione e istanza
