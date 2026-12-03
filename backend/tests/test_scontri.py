@@ -1,5 +1,6 @@
-"""Scontri: avvio, azioni con meccanica, permessi, reazioni, turni, annulla, sincronizzazione delle risorse."""
-from conftest import login
+"""Scontri: avvio, azioni con meccanica, permessi, reazioni, turni, annulla, sincronizzazione delle risorse.
+Dal passo 7c in uno scontro si usano solo le abilità del catalogo che il PG conosce (D59): `give` le dà così."""
+from conftest import chiave, dai_abilita, login
 
 from app.mech_templates import TEMPLATES
 
@@ -7,11 +8,11 @@ TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 
 
 def give(client, master, char_id, name, mech, field="active_skills", **extra):
-    c = client.get(f"/api/characters/{char_id}", headers=master).json()
-    items = c[field] + [{"name": name, "effect": "", "lvl": 5, "pct": 0, "cost": "", "cd": 0, "mech": mech, **extra}]
-    r = client.patch(f"/api/characters/{char_id}", json={field: items}, headers=master)
-    assert r.status_code == 200, r.text
-    return r.json()
+    """Dà al PG un'abilità che può usare: un'abilità del catalogo con quella meccanica, al grado 5 (`lvl`). Ritorna
+    la chiave con cui un'azione la indica. `field` dice solo che tipo di abilità era prima del catalogo: titoli e
+    talenti scritti sulla scheda non si scrivono più (passi 9 e 10) e non portano nulla in uno scontro."""
+    assert field in ("active_skills", "skills"), field
+    return dai_abilita(client, master, char_id, name, mech, grado=extra.pop("lvl", 5), **extra)["chiave"]
 
 
 def start(client, master, pg_ids=(1, 2), creature=None):
@@ -28,19 +29,18 @@ def current(sc):
     return st["ordine"][st["turno"]]
 
 
-def test_mech_validated_on_patch(client, master):
+def test_mech_validated_on_save(client, master):
+    """Una meccanica si scrive nel catalogo delle abilità (D107: sulla scheda non ci sono più abilità scritte)."""
     bad = {"v": 1, "effetti": [{"azione": {"op": "danno"}}]}  # danno senza formula
-    c = client.get("/api/characters/1", headers=master).json()
-    r = client.patch("/api/characters/1", json={"active_skills": c["active_skills"] + [
-        {"name": "Rotto", "mech": bad}]}, headers=master)
+    r = client.post("/api/abilita", json={"tipo": "skill", "nome": "Rotto", "mech": bad}, headers=master)
     assert r.status_code == 422 and "formula" in r.json()["detail"]
-    out = give(client, master, 1, "Dardo", TPL[1])
-    saved = next(x for x in out["active_skills"] if x["name"] == "Dardo")
+    give(client, master, 1, "Dardo", TPL[1])
+    saved = next(a for a in client.get("/api/characters/1", headers=master).json()["abilita"] if a["nome"] == "Dardo")
     assert saved["mech"]["v"] == 1 and saved["mech"]["tiro_colpire"] is True  # normalizzata
 
 
 def test_start_play_and_sync(client, master):
-    give(client, master, 1, "Dardo", TPL[1])
+    dardo = give(client, master, 1, "Dardo", TPL[1])
     sc = start(client, master)
     st = sc["state"]
     assert set(st["combattenti"]) == {"p1", "p2", "n1", "n2"}
@@ -48,12 +48,12 @@ def test_start_play_and_sync(client, master):
     assert client.post("/api/scontri", json={"pg_ids": [1], "creature": [{"name": "X"}]},
                        headers=master).status_code == 409  # uno solo attivo
     # Il Master forza Kelvin a lanciare il Dardo sul lupo (tiri inseriti a mano)
-    p = client.post(f"/api/scontri/{sc['id']}/anteprima", json={"attore": "p1", "abilita": "Dardo", "bersagli": ["n1"]},
+    p = client.post(f"/api/scontri/{sc['id']}/anteprima", json={"attore": "p1", "abilita": dardo, "bersagli": ["n1"]},
                     headers=master).json()
     assert p["stima"]["n1"]["danno"][0] > 0 and any(r["key"] == "colpo:n1" for r in p["richieste"])
     hp0 = st["combattenti"]["n1"]["hp"]
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={
-        "version": sc["version"], "attore": "p1", "abilita": "Dardo", "bersagli": ["n1"], "forza": True,
+        "version": sc["version"], "attore": "p1", "abilita": dardo, "bersagli": ["n1"], "forza": True,
         "tiri": {"colpo:n1": 1, "crit:a.0:n1": 100, "danno:a.0:n1": 20}}, headers=master)
     assert r.status_code == 200, r.text
     sc2 = r.json()
@@ -97,17 +97,18 @@ def test_player_permissions(client, master):
 
 
 def test_reaction_window_flow(client, master):
-    give(client, master, 1, "Meteora", TPL[46])
+    meteora = give(client, master, 1, "Meteora", TPL[46])
     give(client, master, 2, "Counterspell", TPL[12])
     sc = start(client, master)
     # Eric (p2) nemico? No: entrambi alleati. Mettiamo un nemico con counterspell: si usa un PG nemico non serve,
     # basta verificare che senza candidati non si apre la finestra
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={
-        "version": sc["version"], "attore": "p1", "abilita": "Meteora", "bersagli": ["n1", "n2"], "forza": True},
+        "version": sc["version"], "attore": "p1", "abilita": meteora, "bersagli": ["n1", "n2"], "forza": True},
         headers=master)
     assert r.status_code == 200 and r.json()["result"]["esito"] == "ok"
     st = r.json()["state"]
-    assert [w for w in st["in_attesa"] if w["tipo"] == "canalizzazione"]
+    [w] = [w for w in st["in_attesa"] if w["tipo"] == "canalizzazione"]
+    assert (w["abilita"], w["nome"]) == (meteora, "Meteora")  # in attesa per chiave; il nome è ciò che si mostra
 
 
 def test_adjust_and_close(client, master):
@@ -154,28 +155,23 @@ def test_forge_spell_with_mech_reaches_sheet(client, master):
     assert pv["first_bad"] == 1 and "formula" in pv["steps"][1]
     r = client.post("/api/forge/entries", json={"kind": "spells", "draft": spell}, headers=master)
     assert r.status_code == 201, r.text
-    sk = next(x for x in client.get("/api/characters/1", headers=master).json()["active_skills"]
-              if x["name"] == "Dardo di prova")
-    assert sk["mech"]["costi"][0]["risorsa"] == "MP" and "Vis" in sk["mech"]["etichette"]
+    sk = next(x for x in client.get("/api/characters/1", headers=master).json()["abilita"]  # passo 7b: dal catalogo
+              if x["nome"] == "Dardo di prova")
+    assert sk["mech_nomi"] == sk["mech"] and "Vis" in sk["mech_testo"]  # D368: all'editor per id, il nome nel riepilogo
+    assert sk["mech"]["costi"][0]["risorsa"].startswith("voce:")  # salvata per riferimento, mostrata con il codice
     meta = client.get("/api/forge/meta", headers=master).json()
-    assert len(meta["mech"]["templates"]) == 74 and "Gelo" in meta["mech"]["status"]["status"]
+    assert len(meta["mech"]["templates"]) == 74 and "Gelo" in {v["nome"] for v in meta["mech"]["status"]["status"].values()}
 
 
-def test_quick_start_text_abilities_and_add_enemies(client, master):
-    c = client.get("/api/characters/1", headers=master).json()
-    client.patch("/api/characters/1", json={"active_skills": c["active_skills"] + [
-        {"name": "Dardo Magico", "effect": "Colpisce sempre", "lvl": 1, "pct": 0, "cost": "20 MP", "cd": 1}]}, headers=master)
+def test_quick_start_without_old_abilities_and_add_enemies(client, master):
+    """D59, D107: senza abilità del catalogo un personaggio entra nello scontro con il solo attacco base."""
     r = client.post("/api/scontri", json={"tutti": True}, headers=master)
     assert r.status_code == 200, r.text
     sc = r.json()
     st = sc["state"]
     assert all(c["lato"] == "alleati" for c in st["combattenti"].values()) and len(st["combattenti"]) >= 6
-    lock = next(c for c in st["combattenti"].values() if c["nome"] == "Kelvin")
-    dm = next(a for a in lock["abilita"] if a["nome"] == "Dardo Magico")
-    assert not dm["testo"] and dm["costi"][0]["valore"] == 20  # skill di classe con meccanica di default
     kel = next(c for c in st["combattenti"].values() if c["nome"] == "Kelvin")
-    sott = next(a for a in kel["abilita"] if a["nome"].startswith("Comando: Sottomissione"))
-    assert sott["testo"] and sott["costi"][0] == {"risorsa": "MP", "valore": 120, "per": "lancio", "status": ""}
+    assert [a["nome"] for a in kel["abilita"] if a["tipo"] != "passiva"] == ["Attacco"]
     cur = st["ordine"][st["turno"]]
     r = client.post(f"/api/scontri/{sc['id']}/aggiungi", json={"version": sc["version"], "creature": [
         {"name": "Lupo", "count": 2, "level": 3}]}, headers=master)
@@ -186,10 +182,11 @@ def test_quick_start_text_abilities_and_add_enemies(client, master):
     p1 = login(client, "giocatore1")
     assert client.post(f"/api/scontri/{sc['id']}/aggiungi", json={"version": r.json()["version"], "creature": [
         {"name": "X"}]}, headers=p1).status_code == 403
-    # Un'abilità di solo testo si usa: paga il costo e scrive l'effetto nel registro
+    # Un'abilità della scheda non si usa: il server la rifiuta e nulla cambia
     v = r.json()["version"]
     kid = next(k for k, c in st2["combattenti"].items() if c["nome"] == "Kelvin")
     r = client.post(f"/api/scontri/{sc['id']}/azione", json={"version": v, "attore": kid, "abilita": "Comando: Battaglia",
                                                              "bersagli": [], "forza": True}, headers=master)
-    assert r.status_code == 200, r.text
-    assert any("Comando: Battaglia" in l["t"] for l in r.json()["state"]["registro"])
+    assert r.status_code == 422 and "abilità del catalogo" in r.json()["detail"]
+    assert chiave(client, kid, "Comando: Battaglia") == "Comando: Battaglia"  # nessuna istanza con quel nome
+    assert client.get("/api/scontri/attivo", headers=master).json()["scontro"]["version"] == v

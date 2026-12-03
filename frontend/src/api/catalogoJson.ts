@@ -1,0 +1,56 @@
+// D355: import ed export JSON del catalogo (solo Master). L'export è un file da scaricare; l'import manda il file
+// (multipart: il limite è 6 MB) e riceve il rapporto: la prova a secco non scrive, `applica` scrive tutto in una
+// transazione sola solo se nessuna voce ha errori.
+import { ApiError, getToken, request } from "./client";
+
+export type Esito = "crea" | "aggiorna" | "invariata" | "salta" | "errore";
+export type Modo = "aggiorna" | "salta";
+
+export interface RigaVoce {
+  tipo: string | null; sottotipo?: string; nome: string | null; esito: Esito;
+  /** i campi cambiati («descrizione», «dati.polarita», «righe.concessione») */
+  cambia: string[];
+  errori: string[];
+}
+export interface Mancante { tipo: string; sottotipo?: string; nome: string; da: string }
+export interface RigaRegola { chiave: string; esito: "crea" | "aggiorna" | "invariata" | "salta"; da: number | null; a: number }
+export interface Rapporto {
+  applicato: boolean; modo: Modo;
+  contatori: Record<Esito, number> & { abbozzi: number; non_trovate: number; regole: number; combinazioni: number; errori: number };
+  voci: RigaVoce[];
+  /** le voci indicate che non c'erano: nascono abbozzi (D6) */
+  abbozzi: Mancante[];
+  /** quelle che non possono nascere (un'organizzazione) */
+  non_trovate: Mancante[];
+  regole: RigaRegola[];
+  errori: string[];
+}
+
+/** Il file dell'export, così com'è (lo si scarica senza leggerlo). */
+export type FileCatalogo = Record<string, unknown>;
+
+async function importa(file: File, modo: Modo, applica: boolean): Promise<Rapporto> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("modo", modo);
+  form.append("applica", applica ? "true" : "false");
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch("/api/catalogo/import", { method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiError(0, "Server non raggiungibile. Controlla che il backend sia avviato.");
+  }
+  let data: unknown = null;
+  try { data = await res.json(); } catch { data = null; }
+  if (!res.ok) {
+    const d = data && typeof data === "object" && "detail" in data ? (data as { detail: unknown }).detail : null;
+    throw new ApiError(res.status, typeof d === "string" && d ? d : `Import non riuscito (errore ${res.status}).`);
+  }
+  return data as Rapporto;
+}
+
+export const catalogoJsonApi = {
+  esporta: () => request<FileCatalogo>("GET", "/catalogo/export"),
+  importa,
+};

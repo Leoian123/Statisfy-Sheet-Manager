@@ -1,0 +1,54 @@
+/* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
+   Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Etichette (D368) · Titoli · Talenti · Classi · Razze · Oggetti ·
+   Categorie degli oggetti · Bestiario · Gruppi · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
+   accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
+import { NavLink, Navigate, useParams } from "react-router-dom";
+import { Bestiario } from "./catalogo/Bestiario";
+import { CategorieOggetti, Oggetti } from "./catalogo/Oggetti";
+import { Classi } from "./catalogo/Classi";
+import { DaCompletare } from "./catalogo/DaCompletare";
+import { Etichette } from "./catalogo/Etichette";
+import { Gruppi } from "./catalogo/Gruppi";
+import { ImportExport } from "./catalogo/ImportExport";
+import { Magia } from "./catalogo/Magia";
+import { Razze } from "./catalogo/Razze";
+import { Risorse } from "./catalogo/Risorse";
+import { Statistiche } from "./catalogo/Statistiche";
+import { StatusCatalogo } from "./catalogo/StatusCatalogo";
+import { Talenti } from "./catalogo/Talenti";
+import { Titoli } from "./catalogo/Titoli";
+import "../styles/abilita.css";
+import "../styles/catalogo.css";
+
+const SEZIONI = [
+  { key: "da-completare", label: "Da completare", titolo: "Gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi, in un elenco solo", vista: DaCompletare },
+  { key: "statistiche", label: "Statistiche", titolo: "Codice, nome, Fede e Fortuna", vista: Statistiche },
+  { key: "risorse", label: "Risorse", titolo: "Risorse, formule, rigenerazioni e contesti", vista: Risorse },
+  { key: "magia", label: "Magia", titolo: "Sfere, compatibilità, dei e domini divini", vista: Magia },
+  { key: "status", label: "Status", titolo: "Status, derivati, flag e combinazioni", vista: StatusCatalogo },
+  { key: "etichette", label: "Etichette", titolo: "Le etichette delle meccaniche («Proiettile», «Arma»), indicate per id", vista: Etichette },
+  { key: "titoli", label: "Titoli", titolo: "Titoli: rarità, bonus, abilità e status che concedono", vista: Titoli },
+  { key: "talenti", label: "Talenti", titolo: "Talenti: effetto, rarità e, se servono, bonus e concessioni", vista: Talenti },
+  { key: "classi", label: "Classi", titolo: "Classi: albero, rarità, bonus, abilità e status che concedono", vista: Classi },
+  { key: "razze", label: "Razze", titolo: "Razze: altri nomi, bonus, abilità e status che concedono", vista: Razze },
+  { key: "oggetti", label: "Oggetti", titolo: "Oggetti: categorie, slot, requisiti, valore, peso; dare a un PG, a un PNG o a una creatura", vista: Oggetti },
+  { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori", vista: CategorieOggetti },
+  { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
+  { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature", vista: Gruppi },
+  { key: "import-export", label: "Import/Export", titolo: "Il catalogo in un file JSON: scarica, carica, prova a secco, conferma", vista: ImportExport },
+] as const;
+
+export function Catalogo() {
+  const { sezione } = useParams();
+  const scelta = SEZIONI.find((s) => s.key === sezione);
+  if (!scelta) return <Navigate to="/master/catalogo/statistiche" replace />;
+  const Vista = scelta.vista;
+  return (
+    <div className="ct-pagina">
+      <nav className="ct-nav" aria-label="Sezioni del catalogo">
+        {SEZIONI.map((s) => <NavLink key={s.key} to={`/master/catalogo/${s.key}`} className="ct-voce" title={s.titolo}>{s.label}</NavLink>)}
+      </nav>
+      <Vista key={scelta.key} />
+    </div>
+  );
+}

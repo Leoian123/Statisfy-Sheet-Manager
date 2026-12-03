@@ -5,7 +5,10 @@ Ogni modello è un `mech` valido: il Master lo sceglie, poi ritocca nomi, numeri
 """
 from __future__ import annotations
 
-from typing import Any
+import copy
+from typing import Any, Callable, Iterable
+
+from . import mech as MECH
 
 
 def F(base: str = "incantesimo", tipo: str = "magico", **kw) -> dict:
@@ -27,14 +30,15 @@ def E(op: str, formula: dict | None = None, lato: str = "nemico", forma: str = "
             eff["azione"][k] = v
     if formula is not None:
         eff["formula"] = formula
-    return eff
+    return MECH.applicazione_comune(eff)  # D131: «applica status» nella forma comune di ogni applicazione
 
 
 def M(*effetti: dict, tipo: str = "incantesimo", mp: float = 30, **kw) -> dict:
     m: dict[str, Any] = {"v": 1, "tipo": tipo, "effetti": list(effetti)}
-    if mp and tipo != "passiva":
-        m["costi"] = [{"risorsa": "MP" if tipo == "incantesimo" else "SP" if tipo in ("skill", "attacco") else "FEDE",
-                       "valore": mp, "per": "lancio"}]
+    # Costo predefinito del modello: MP per gli incantesimi, SP per skill e attacchi. I miracoli non ne hanno: la
+    # Fede non è un costo, e quello di un miracolo si sceglie alla creazione (D16).
+    if mp and tipo in ("incantesimo", "skill", "attacco"):
+        m["costi"] = [{"risorsa": "MP" if tipo == "incantesimo" else "SP", "valore": mp, "per": "lancio"}]
     m.update(kw)
     return m
 
@@ -138,17 +142,23 @@ TEMPLATES: list[dict] = [
     T(46, RIS, "Canalizzato", "Due turni di preparazione, effetto potente; interrompibile.",
       M(E("danno", F("incantesimo", molt="efficacia"), forma="area", bers={"n": 6}),
         durata={"tipo": "canalizzato", "turni": 2})),
-    T(47, RIS, "Costo alternativo", "Si paga con stack di uno status invece che con il mana.",
+    # D43: le «cariche» sono risorse del catalogo, non status. Il modello paga in una risorsa diversa da quella
+    # solita della skill; quale, lo sceglie chi lo usa fra le risorse del catalogo (qui parte da una delle tre di
+    # sistema, che esistono sempre: nessuna risorsa del mondo è nominata nel codice).
+    T(47, RIS, "Costo alternativo", "Si paga con un'altra risorsa del catalogo (scegli quale: anche una a tacche, "
+                                    "come una «Furia» che si accumula) invece che con la stamina.",
       M(E("danno", F("arma", tipo="fisico"), critico=25), tipo="skill", mp=0,
-        costi=[{"risorsa": "stack", "status": "Carica", "valore": 3}])),
+        costi=[{"risorsa": "MP", "valore": 30, "per": "lancio"}])),
     T(48, RIS, "Prosciuga mana", "Ruba mana al bersaglio.",
       M(E("risorsa", F("fissa", min=100), risorsa="mp", modo="ruba"))),
     T(49, RIS, "Manipola cooldown", "Azzera i tuoi cooldown e allunga quelli nemici.",
       M(E("cd_mod", lato="se", valore=-2), E("cd_mod", valore=2), mp=60)),
     T(50, RIS, "Turno extra", "Un alleato ottiene un'azione in più.", M(E("turno_mod", lato="alleato", modo="extra"))),
     T(51, META, "Copia", "Ripete l'ultima abilità usata dal bersaglio.", M(E("copia"), tiro_colpire=False)),
-    T(52, META, "Trasformazione", "Cambia forma: più evasione per tre turni.",
-      M(E("trasforma", lato="se", nome="Forma dell'acqua", turni=3,
+    # D122: una trasformazione applica uno status derivato da «Forma» (scegli quale: Lupo, Drago…, li crei in Mondo →
+    # Status); «Forma» non si unisce con le altre forme, quindi arrivata la nuova la vecchia si toglie da sola
+    T(52, META, "Trasformazione", "Cambia forma (uno status derivato da «Forma»): più evasione per tre turni.",
+      M(E("status_applica", lato="se", status="Forma", turni=3,
           figli=[E("stat_mod", lato="se", stat="evasione", valore=30, turni=3)]))),
     T(53, META, "Critici e proc", "Alta probabilità di critico e 30% di bruciare.",
       M(E("danno", F(tipo="Ignis"), critico=20,
@@ -204,8 +214,99 @@ TEMPLATES: list[dict] = [
 ]
 
 
-def templates() -> list[dict]:
-    return TEMPLATES
+# ---------- Il modello usato per un miracolo (D27; SCHEMA §9) ----------
+# Fino al passo 7c la Fede moltiplicava ogni valore di un miracolo per `1 + Fede / 100`. Con D27 un miracolo ha una
+# coppia `a`, `b` e ogni effetto ne usa una percentuale. La conversione «senza cambiarne l'effetto»:
+#   valore principale V → a = V, b = V / 100, effetto al 100% (a + b × Fede = V × (1 + Fede / 100));
+#   ogni altro valore Vi → percentuale Vi / V;
+#   durate e conteggi non si convertono: restano fissi.
+# Il valore di un effetto è il suo valore centrale: un intervallo o dei dadi diventano la loro media, la base
+# «incantesimo» (15–30 × efficacia × molt. magico) vale 22,5 perché un miracolo non prende moltiplicatori di chi lo
+# invoca. Le basi che non sono un numero proprio (arma, % della vita, % del danno) restano com'erano: non
+# dipendevano dal miracolo e ora non dipendono più dalla Fede.
+# Uno status il cui valore è un conteggio (quante azioni, quante reazioni) non si converte (SCHEMA §9). Lo si
+# riconosce dai **flag della sua definizione nel catalogo**, mai dal nome: uno status rinominato, o un altro che il
+# Master ha creato con lo stesso comportamento, vale allo stesso modo.
+FLAG_CONTEGGIO = ("azioni_extra", "reazioni_extra")
+_PCT_MAX = 1000.0  # il massimo di `Formula.pct`
+
+
+def _valore_centrale(f: dict) -> float | None:
+    """Il valore proprio di una formula, se ne ha uno: fisso, la media di un intervallo o dei dadi, 22,5 per la base
+    «incantesimo». None per le basi che dipendono da altro (arma, vita, danno inflitto)."""
+    base = f.get("base", "fissa")
+    if base == "fissa":
+        return float(f.get("min") or 0)
+    if base == "intervallo":
+        return (float(f.get("min") or 0) + float(f.get("max") or 0)) / 2
+    if base == "incantesimo":
+        return 22.5
+    if base == "dadi":
+        e = str(f.get("dadi") or "").replace(" ", "").lower()
+        if not e:
+            return None
+        if "d" not in e:
+            return float(e)
+        n, resto = e.split("d", 1)
+        bonus = 0
+        for segno in ("+", "-"):
+            if segno in resto:
+                resto, b = resto.split(segno, 1)
+                bonus = int(b) if segno == "+" else -int(b)
+        return int(n or 1) * (int(resto) + 1) / 2 + bonus
+    return None
+
+
+def _effetti(m: dict):
+    def giu(effs):
+        for e in effs or []:
+            yield e
+            yield from giu(e.get("figli"))
+    yield from giu(m.get("effetti"))
+    yield from giu([i.get("effetto") for i in m.get("interazioni") or [] if i.get("effetto")])
+    yield from giu([r.get("effetto") for r in m.get("rider") or [] if r.get("effetto")])
+
+
+def per_miracolo(mech: dict, flag_di: Callable[[Any], Iterable[str]] | None = None) -> dict | None:
+    """Un modello convertito per un miracolo secondo D27: {"mech", "potenza_a", "potenza_b"}. La meccanica ha tipo
+    `miracolo` e i suoi valori usano la base `potenza`; `a` e `b` sono quelli che riproducono il modello.
+    None se il modello non ha nessun valore proprio da convertire (resta com'è: non dipende dalla Fede).
+    `flag_di(status)` = i flag che il catalogo dà allo status indicato in un effetto (nome o riferimento: lo risolve
+    chi chiama, con `status.risolvi`). Senza, nessuno status è riconosciuto come conteggio."""
+    m = copy.deepcopy(mech)
+    if m.get("tipo") == "passiva":
+        return None
+    convertibili = []
+    for e in _effetti(m):
+        f = e.get("formula")
+        if not f:
+            continue
+        az = e.get("azione") or {}
+        st = az.get("status") or (az.get("applicazione") or {}).get("status_id")
+        if st and flag_di is not None and set(flag_di(st)) & set(FLAG_CONTEGGIO):
+            continue  # un conteggio resta fisso
+        v = _valore_centrale(f)
+        if v is not None and v > 0:
+            convertibili.append((e, v))
+    if not convertibili:
+        return None
+    principale = convertibili[0][1]
+    for e, v in convertibili:
+        pct = round(100 * v / principale, 2)
+        if pct > _PCT_MAX:
+            continue  # fuori scala rispetto al valore principale: resta fisso
+        f = e["formula"]
+        e["formula"] = {"base": "potenza", "pct": pct, **{k: f[k] for k in ("tipo", "penetrazione") if k in f}}
+    m["tipo"] = "miracolo"
+    m.pop("costi", None)  # il costo di un miracolo si sceglie alla creazione (D16)
+    return {"mech": m, "potenza_a": principale, "potenza_b": round(principale / 100, 4)}
+
+
+def templates(flag_di: Callable[[Any], Iterable[str]] | None = None) -> list[dict]:
+    """I modelli della galleria. Ognuno porta anche `miracolo`: lo stesso modello convertito per un miracolo
+    ({mech, potenza_a, potenza_b}; None se non ha valori da convertire). Lo usa l'editor quando si scrive un miracolo.
+    `flag_di`: vedi `per_miracolo`."""
+    return [{**t, "miracolo": per_miracolo(t["mech"], flag_di)} for t in TEMPLATES]
 
 
 # Skill iniziali delle classi (rules.CLASSES): meccanica di default quando la scheda non ne ha una
@@ -219,6 +320,8 @@ CLASS_MECH: dict[str, dict] = {
     "colpo furtivo": M(E("danno", F("arma", tipo="fisico"), condizioni=[_VIS]),
                        E("danno", F("arma", tipo="fisico"), critico=100, condizioni=[_INVIS]),
                        tipo="skill", mp=10, cooldown={"valore": 2, "unita": "turni"}),
+    # abilità vecchia delle schede (D59): senza definizione nel catalogo non ha la potenza `a + b × Fede`, quindi
+    # resta un valore fisso. La Fede non la moltiplica più (D16, D27)
     "cura minore": M(E("cura", F("intervallo", min=40, max=60, tipo="Vita"), lato="alleato"), tipo="miracolo", mp=0,
                      costi=[{"risorsa": "MP", "valore": 25, "per": "lancio"}], cooldown={"valore": 1, "unita": "turni"}),
 }

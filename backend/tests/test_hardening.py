@@ -1,4 +1,5 @@
 """Regressioni dei problemi trovati dal test d'attacco (insider malevolo) del 21/11/2026."""
+from conftest import id_classe, id_regno
 import threading
 
 from conftest import login
@@ -22,8 +23,11 @@ def test_production_never_seeds_dev_users(tmp_path, monkeypatch):
 
     from app import config, seed
     from app.models import User
+    from migrations.runner import prepara
     monkeypatch.setattr(config, "PRODUCTION", True)
-    eng = create_engine(f"sqlite:///{(tmp_path / 'prod.db').as_posix()}")
+    url = f"sqlite:///{(tmp_path / 'prod.db').as_posix()}"
+    prepara(url)
+    eng = create_engine(url)
     with Session(eng) as db:
         assert seed.seed_if_empty(db) is False
         assert db.scalar(select(User).limit(1)) is None
@@ -66,8 +70,8 @@ def test_deleted_character_leaves_nothing_to_inherit(client, master):
     assert client.delete(f"/api/characters/{did}", headers=master).status_code == 204
 
     p3 = login(client, "giocatore3")
-    body = {"name": "Nuovo", "classe_id": "guerriero", "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
-            "regno_id": "valeria"}
+    body = {"name": "Nuovo", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
+            "regno_id": id_regno("valeria")}
     new = client.post("/api/characters", json=body, headers=p3)
     assert new.status_code == 201, new.text
     nid = new.json()["id"]
@@ -82,20 +86,23 @@ def test_deleted_character_leaves_nothing_to_inherit(client, master):
     assert all(r.get("char_id") != did for r in client.get("/api/table/rolls", headers=master).json())
 
 
-# 6 — quest della campagna: solo quelle dei propri PG
+# 6 — missioni (D250): solo quelle che i propri PG conoscono
 def test_campaign_quests_not_leaked(client, p1):
+    from test_journal import missione
     a = client.get(f"{J}/attachables", headers=p1).json()
-    assert {q["ref"] for q in a["quest"]} == {"Il Wyrm che non brucia"}
-    assert page(client, p1, attachments=[{"kind": "quest", "ref": "Taglia su Dante"}]).status_code == 422
+    assert {q["label"] for q in a["quest"]} == {"Il Wyrm che non brucia", "Taglia su Dante"}  # la taglia è pubblica
+    assert page(client, p1, attachments=[{"kind": "quest", "ref": missione(client, "Ambasceria a Qadesh")}]).status_code == 422
+    assert client.get(f"/api/missioni/{missione(client, 'Ambasceria a Qadesh')}", headers=p1).status_code == 404
 
 
 # 11 — le pagine fissate degli altri non scavalcano le proprie
 def test_others_pins_do_not_float(client, p1, p2):
-    mine = page(client, p1, title="mia").json()
+    # le fissate degli altri sono più vecchie: se salissero in cima, starebbero sopra la mia pagina non fissata
     for i in range(3):
         page(client, p2, title=f"SPAM {i}", visibility="gruppo", pinned=True)
+    mine = page(client, p1, title="mia").json()
     items = client.get(J, headers=p1).json()["items"]
-    assert items[0]["title"] in ("SPAM 2", "mia") and [x["id"] for x in items].index(mine["id"]) <= 3
+    assert items[0]["id"] == mine["id"] and {x["title"] for x in items[1:4]} == {"SPAM 0", "SPAM 1", "SPAM 2"}
     page(client, p1, title="mia fissata", pinned=True)
     assert client.get(J, headers=p1).json()["items"][0]["title"] == "mia fissata"
 

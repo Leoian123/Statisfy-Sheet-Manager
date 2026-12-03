@@ -10,6 +10,10 @@ import {
   pngApi, type Bozza, type Catalogo, type Combattimento, type Comparsa, type Confronto, type Controllo, type NuovoOut, type Ritratto, type Strati,
 } from "../api/png";
 import type { Npc } from "../api/types";
+import { AbilitaPng } from "../components/AbilitaPersonaggio";
+import { TalentiPng } from "../components/TalentiPersonaggio";
+import { MaledizioniPortatore } from "../components/Maledizioni";
+import { OggettiPortatore } from "../components/oggetti/GestioneOggetti";
 import { Avatar, AttBar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
@@ -306,7 +310,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
               <li key={x.id}><button type="button" className={`png-li${x.id === n?.id ? " on" : ""}${m ? " morto" : ""}`} onClick={() => onApri(x.id)}
                 title={`${x.name} · Lv ${x.level} · ${parola(x.role)} · ${x.place}`}>
                 <Avatar nome={x.name} scheda={x.scheda} size={32} />
-                <span className="png-li-t"><b>{x.name}</b><span className="xs muted">Lv {x.level} · {parola(x.role)}</span></span>
+                <span className="png-li-t"><b>{x.name}</b><span className="xs muted">{[`Lv ${x.level}`, parola(x.role)].filter(Boolean).join(" · ")}</span></span>
                 <span className={`chip ${m ? "bad" : x.dettaglio === "comparsa" ? "muted" : x.dettaglio === "completa" ? "gold" : "violet"}`}>{m ? "morto" : x.dettaglio}</span>
               </button></li>
             );
@@ -334,6 +338,21 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                   onStoria={(sez, k, v) => fai(() => pngApi.ritocca(n.id, { completa: { [sez]: { [k]: v } } }), (r) => sostituisci(r.npc))}
                   combattimento={comb} onCombattimento={() => fai(() => pngApi.combattimento(n.id), setComb)} />}
             {n.dettaglio !== "comparsa" && <p className="xs muted">I campi si salvano da soli quando esci dal campo.</p>}
+          </Win>
+          {n.dettaglio !== "comparsa" && (
+            <Win title="Abilità del catalogo">
+              <AbilitaPng key={n.id} id={n.id} nome={n.name} />
+            </Win>
+          )}
+          {n.dettaglio !== "comparsa" && <TalentiPng key={n.id} id={n.id} nome={n.name} />}
+          {n.dettaglio !== "comparsa" && (
+            <Win title="Maledizioni">
+              {/* D362: la stessa vista della tab del PG */}
+              <MaledizioniPortatore key={n.id} chi={{ tipo: "npc", id: n.id }} master />
+            </Win>
+          )}
+          <Win title="Oggetti">
+            <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
           </Win>
           {n.dettaglio !== "comparsa" && stato && (
             <Win title="Dopo la sessione">

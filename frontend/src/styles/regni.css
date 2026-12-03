@@ -1,0 +1,81 @@
+/* I regni per il giocatore (rg-*): il PG a sinistra, i regni del mondo a destra (sopra su schermi stretti). Righe
+   compatte con il dettaglio nel tooltip; le liste lunghe scorrono dentro il pannello. Solo token del tema. */
+.rg-root { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.rg-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 20px; align-items: start; }
+.rg-main, .rg-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rg-pick select { max-width: 200px; padding-top: 3px; padding-bottom: 3px; font-size: var(--fs-sm); }
+
+.rg-kvs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); min-width: 0; }
+.rg-kvs .kv { padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.rg-kvs .kv .v { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.rg-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.rg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rg-list > li { min-width: 0; }
+.rg-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; padding: 5px 8px;
+  border: 1px solid transparent; border-radius: var(--radius); font-size: var(--fs-sm); color: inherit; text-align: left;
+}
+.rg-list > li.rg-row:hover, .rg-list > li.rg-row:focus-visible { background: var(--panel-2); border-color: var(--line); }
+.rg-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rg-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.rg-pos { flex: 0 1 40%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.rg-row .chip { flex: none; }
+.rg-btn { background: transparent; cursor: pointer; font: inherit; font-size: var(--fs-sm); }
+.rg-btn:hover { background: var(--panel-2); border-color: var(--line); }
+.rg-btn.on { border-color: var(--gold); background: var(--gold-soft); }
+.rg-link {
+  background: none; border: 0; padding: 0; color: var(--violet); cursor: pointer; font: inherit; text-align: left;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.rg-link.v { font-family: var(--font-mono); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.rg-link:hover { color: var(--gold); }
+.rg-regni.scroll-y { --scroll-max: min(45vh, 380px); }
+.rg-seggi.scroll-y { --scroll-max: 220px; }
+.rg-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.rg-opp[open] .rg-text { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+.rg-opp summary { cursor: pointer; color: var(--muted); }
+
+/* Le organizzazioni e la reputazione del PG (og-*, passo 2): nella pagina dei regni e nella scheda */
+.og-orgs.scroll-y { --scroll-max: 260px; }
+.og-rango { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* scelta 4280: al clic la descrizione, il capo e gli altri membri */
+.og-org > .rg-row[aria-expanded="true"] { background: var(--panel-2); border-color: var(--line); }
+.og-giu { flex: none; }
+.og-det { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 4px 8px 8px 16px; }
+.og-desc { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.og-membri { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.og-membri.scroll-y { --scroll-max: 160px; }
+.og-membro { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.og-membro > .og-ell { flex: 1 1 auto; }
+.og-membro .chip { flex: none; }
+.og-kv { min-width: 0; }
+.og-ell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.og-rep { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.og-rep.scroll-y { --scroll-max: min(55vh, 460px); }
+.og-gruppo { gap: 4px; min-width: 0; }
+.og-gruppo h4 { margin: 0; }
+.og-bar {
+  position: relative; flex: 0 0 72px; height: 8px; border-radius: 999px; background: var(--panel-2);
+  border: 1px solid var(--line); overflow: hidden;
+}
+.og-bar::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.og-bar-fill { position: absolute; top: 0; bottom: 0; }
+.og-bar-fill.pos { background: var(--good); }
+.og-bar-fill.neg { background: var(--bad); }
+.og-fascia { flex: 0 1 auto; min-width: 0; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.og-val { flex: none; min-width: 3.5em; text-align: right; }
+.og-val.pos { color: var(--good); }
+.og-val.neg { color: var(--bad); }
+.og-rep-row:hover, .og-rep-row:focus-visible { background: var(--panel-2); border-color: var(--line); }
+
+@media (max-width: 1100px) {
+  .rg-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .rg-btn, .rg-link, .rg-list > li.rg-row { min-height: 44px; }
+  .rg-list > li.rg-row { flex-wrap: wrap; }
+  .rg-pos { flex-basis: 100%; text-align: left; }
+  .rg-pick select { max-width: 150px; }
+  .og-bar { flex-basis: 44px; }
+}

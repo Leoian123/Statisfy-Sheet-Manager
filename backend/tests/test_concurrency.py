@@ -15,7 +15,7 @@ from app.db import SessionLocal
 from app.main import app
 from app.models import Roll
 from app.routers import table
-from conftest import login
+from conftest import login, pre_alembic
 
 
 def cid(client, h, name):
@@ -45,22 +45,38 @@ def barrier_wrap(monkeypatch, obj, name, parties=2):
 
 
 def test_concurrent_damage_no_lost_update(client, p1, master, monkeypatch):
-    """Master e giocatore infliggono danno nello stesso istante: o vanno a segno entrambi, o uno riceve 409.
-    Prima della correzione entrambi ricevevano 200 ma un danno andava perso."""
+    """Due colpi allo stesso PG nello stesso istante (D224: un colpo è un'abilità; prima era «Danno» della plancia):
+    o vanno a segno entrambi, o uno riceve 409. Nessun danno va perso. Il danno di ognuno si legge dal suo registro:
+    un critico (chi colpisce ha la sua probabilità) lo raddoppia rispetto alla stima."""
+    from conftest import dai_abilita
+    from app import risorse
+    from app.mech_templates import E as EFF, F, M
     kid = cid(client, p1, "Kelvin")
-    url = f"/api/characters/{kid}/combat/action"
-    client.post(f"/api/characters/{kid}/combat/reset", headers=p1)  # niente scudi che assorbono il danno
-    hp0 =client.get(f"/api/characters/{kid}", headers=p1).json()["resources"]["hp"]
-    barrier_wrap(monkeypatch, rules, "apply_damage")
-    res = run_parallel(lambda c: c.post(url, headers=p1, json={"type": "damage", "amount": 10}),
-                       lambda c: c.post(url, headers=master, json={"type": "damage", "amount": 25}))
+    colpo = lambda n: M(EFF("danno", F("fissa", tipo="puro", min=n)), tipo="skill", mp=0, tiro_colpire=False)  # noqa: E731
+    k10 = dai_abilita(client, master, 2, "Colpo da dieci", colpo(10))["chiave"]
+    k25 = dai_abilita(client, master, 3, "Colpo da venticinque", colpo(25))["chiave"]
+    hp0 = client.get(f"/api/characters/{kid}", headers=p1).json()["resources"]["hp"]
+    corpo = lambda chi, k: {"chi": {"tipo": "pg", "id": chi}, "abilita": k, "modo": "applica",  # noqa: E731
+                            "bersagli": [{"tipo": "pg", "id": kid, "lato": "nemico"}]}
+    # il danno di ognuno, dalla stima (fisso: minimo = massimo)
+    danni = [client.post("/api/gesto", headers=master, json={**corpo(chi, k), "modo": "stima"}).json()["min"]
+             for chi, k in ((2, k10), (3, k25))]
+    barrier_wrap(monkeypatch, risorse, "dal_combattente")
+    res = run_parallel(lambda c: c.post("/api/gesto", headers=master, json=corpo(2, k10)),
+                       lambda c: c.post("/api/gesto", headers=master, json=corpo(3, k25)))
     codes = sorted(r.status_code for r in res)
     assert all(c in (200, 409) for c in codes), [r.text for r in res]
     monkeypatch.undo()
     hp = client.get(f"/api/characters/{kid}", headers=p1).json()["resources"]["hp"]
-    applied = sum(a for a, r in zip((10, 25), res) if r.status_code == 200)
+
+    def inflitto(r) -> float:
+        """Il danno che il colpo ha davvero inflitto, dal registro: un critico raddoppia quello della stima."""
+        import re
+        righe = [x for x in r.json()["eventi"] if "subisce" in x]
+        return sum(float(re.search(r"subisce ([\d.]+) danni", x).group(1).replace(".", "")) for x in righe)
+    applied = sum(inflitto(r) for r in res if r.status_code == 200)
     assert hp == hp0 - applied, (codes, hp0, hp)
-    assert 409 in codes or applied == 35
+    assert 409 in codes or applied >= sum(danni)
     if 409 in codes:
         assert "altra sessione" in next(r for r in res if r.status_code == 409).json()["detail"]
 
@@ -174,14 +190,17 @@ def test_version_column_added_to_existing_db(tmp_path):
     """I DB creati prima del blocco ottimistico ricevono la colonna `version` all'avvio, senza perdere dati."""
     from sqlalchemy import create_engine, inspect, text
 
-    from app.db import Base, ensure_columns
-    eng = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
-    Base.metadata.create_all(eng)
-    with eng.begin() as conn:
+    from migrations.runner import prepara
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    eng = create_engine(url)
+    prepara(url)
+    pre_alembic(url)
+    with eng.begin() as conn:  # com'era un DB di prima del blocco ottimistico, e di prima di Alembic
         conn.execute(text("ALTER TABLE characters DROP COLUMN version"))
         conn.execute(text("ALTER TABLE forge_entries DROP COLUMN version"))
     assert "version" not in {c["name"] for c in inspect(eng).get_columns("characters")}
-    assert sorted(ensure_columns(eng)) == ["characters.version", "forge_entries.version"]
+    prepara(url)
     assert "version" in {c["name"] for c in inspect(eng).get_columns("characters")}
-    assert ensure_columns(eng) == []  # idempotente
+    assert "version" in {c["name"] for c in inspect(eng).get_columns("forge_entries")}
+    assert prepara(url)["copia"] is None  # idempotente: già all'ultima revisione
     eng.dispose()

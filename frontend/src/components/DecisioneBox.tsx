@@ -1,0 +1,433 @@
+/* Una richiesta di decisione (D13) dentro la pagina Richieste: che cosa si decide, il contesto con i nomi accanto agli
+   id, e per il Master i tre esiti — accetta, accetta con modifiche, rifiuta. È solo un client di
+   POST /tickets/{id}/decisione: nessuna regola qui, l'effetto lo applica il server nella stessa transazione.
+   Le richieste sulle abilità (evoluzione, variante, specializzazione, miracolo) e quelle di una voce del catalogo
+   (classe, razza: passo 11) hanno il loro modulo per le modifiche; gli altri tipi si ritoccano scrivendo il contenuto.
+   D112: una richiesta di specializzazione propone l'abilità che la specializzazione concede, e la mostra con il suo
+   testo. Il Master la accetta, oppure sceglie un'altra abilità del catalogo o ne crea una lì. */
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { errorText } from "../api/client";
+import { useAppData } from "../auth/AppData";
+import { moduloMissioneDa, type ModuloMissione } from "../lib/missioni";
+import { SceltaRarita } from "./missioni/Pezzi";
+import { abilitaApi, type Catalogo } from "../api/abilita";
+import type { Mech, MechVocabulary } from "../api/mech";
+import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
+import { pgAbilitaApi } from "../api/pgAbilita";
+import { richiesteAbilitaApi, type ContenutoSpecializzazione, type ContestoRichiesta, type TipoRichiestaAbilita } from "../api/richiesteAbilita";
+import { DECISIONE_LABELS, ticketsApi, type EsitoDecisione, type Ticket } from "../api/tickets";
+import { contenutoVoceFinale, erroreModuloVoce, haMadre, moduloVoceDa, nomeTipo, testoRisultatoVoce, type ModuloVoce } from "../lib/classi";
+import { TIPO_BREVE, testoAbilita } from "../lib/abilita";
+import { contenutoFinale, eRichiestaAbilita, erroreModulo, moduloDa, testoEsito, testoRisultato, type Modulo } from "../lib/richiesteAbilita";
+import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
+import { MechEditor } from "./mech/MechEditor";
+import { MechField, loadVocab } from "./mech/MechField";
+import { InlineError } from "./Status";
+
+const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
+
+export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
+  t: Ticket; master: boolean; busy: boolean;
+  /** la richiesta dopo la decisione */
+  onDecisa: (t: Ticket, esito: EsitoDecisione) => void;
+  onErrore: (e: unknown) => void;
+}) {
+  const tipo = t.decisione_tipo ?? null;
+  const abilita = eRichiestaAbilita(tipo);
+  const voce = tipo === "voce_catalogo";
+  // D254: la missione che un giocatore propone per un suo PG; il Master la accetta (anche ritoccata) e poi la struttura
+  const missione = tipo === "missione";
+  const [moduloM, setModuloM] = useState<ModuloMissione | null>(null);
+  const rarita = useAppData().rules?.rarita ?? [];
+  const [ctxVoce, setCtxVoce] = useState<ContestoVoce | null>(null);
+  const [moduloVoce, setModuloVoce] = useState<ModuloVoce | null>(null);
+  const aperta = (t.status === "aperta" || t.status === "in_esame") && !t.archived_at;
+  const [ctx, setCtx] = useState<ContestoRichiesta | null>(null);
+  const [ctxErr, setCtxErr] = useState<string | null>(null);
+  const [modifica, setModifica] = useState(false);
+  const [modulo, setModulo] = useState<Modulo | null>(null);
+  const [grezzo, setGrezzo] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [errore, setErrore] = useState<string | null>(null);
+  const [invio, setInvio] = useState(false);
+  /** D112, solo il Master su una specializzazione: il catalogo (per leggere e scegliere l'abilità concessa) e
+   *  l'abilità del ciclo che si chiude (da lei parte «Vale usando» di un'abilità creata qui) */
+  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [nodoId, setNodoId] = useState<number | null>(null);
+  const spec = abilita && tipo === "specializzazione";
+  const proposta = (t.contenuto ?? null) as Partial<ContenutoSpecializzazione> | null;
+
+  useEffect(() => {
+    let vivo = true;
+    setCtx(null); setCtxVoce(null); setCtxErr(null); setModifica(false); setModulo(null); setModuloVoce(null); setErrore(null);
+    if (abilita) richiesteAbilitaApi.contesto(t.id).then((c) => { if (vivo) setCtx(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    if (voce) richiesteCatalogoApi.contesto(t.id).then((c) => { if (vivo) setCtxVoce(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [t.id, t.version, abilita, voce]);
+
+  useEffect(() => {
+    if (!spec || !master) return;
+    let vivo = true;
+    setNodoId(null);
+    abilitaApi.catalogo().then((c) => { if (vivo) setCat(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    // se il contesto non dice di quale abilità si chiude il ciclo, la si legge dalle abilità del personaggio
+    if (t.char_id != null && proposta?.istanza_id != null) {
+      pgAbilitaApi.di("pg", t.char_id).then((r) => {
+        const a = r.abilita.find((x) => x.id === proposta.istanza_id || (x.percorsi ?? []).some((p) => p.id === proposta.istanza_id));
+        if (vivo && a) setNodoId(a.abilita_id);
+      }).catch(() => undefined);  // senza, «Vale usando» parte vuoto: si sceglie a mano
+    }
+    return () => { vivo = false; };
+  }, [t.id, t.version, spec, master]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function apriModifica() {
+    setErrore(null);
+    if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx && spec ? { ...ctx, nodo_abilita_id: ctx.nodo_abilita_id ?? nodoId } : ctx));
+    else if (voce) setModuloVoce(moduloVoceDa((t.contenuto ?? {}) as unknown as ContenutoVoce));
+    else if (missione) setModuloM(moduloMissioneDa(t.contenuto));
+    else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
+    setModifica(true);
+  }
+
+  async function decidi(esito: EsitoDecisione) {
+    setErrore(null);
+    let contenuto: Record<string, unknown> | undefined;
+    if (esito === "accettata_modificata") {
+      if (abilita) {
+        if (!modulo) return;
+        const manca = erroreModulo(tipo, modulo);
+        if (manca) { setErrore(manca); return; }
+        contenuto = contenutoFinale(tipo, t.contenuto ?? {}, modulo);
+      } else if (voce) {
+        if (!moduloVoce) return;
+        const proposta = (t.contenuto ?? {}) as unknown as ContenutoVoce;
+        const manca = erroreModuloVoce(moduloVoce, proposta, ctxVoce);
+        if (manca) { setErrore(manca); return; }
+        contenuto = contenutoVoceFinale(proposta, moduloVoce, ctxVoce?.pezzi) as unknown as Record<string, unknown>;
+      } else if (missione) {
+        if (!moduloM) return;
+        const lv = moduloM.livello.trim() ? Number(moduloM.livello) : null;
+        if (!moduloM.titolo.trim()) { setErrore("Dai un titolo alla missione."); return; }
+        if (!moduloM.rarita) { setErrore("Scegli la rarità della missione: senza non nasce."); return; }
+        if (lv != null && !(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello consigliato è un intero da 1 in su, oppure vuoto."); return; }
+        contenuto = { ...(t.contenuto ?? {}), titolo: moduloM.titolo.trim(), descrizione: moduloM.descrizione.trim(), rarita: moduloM.rarita, livello_consigliato: lv };
+      } else {
+        try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
+      }
+    }
+    if (esito === "rifiutata" && !motivo.trim()) { setErrore("Scrivi perché la rifiuti: chi l'ha proposta lo legge come decisione."); return; }
+    setInvio(true);
+    try {
+      onDecisa(await ticketsApi.decide(t.id, { version: t.version, esito, contenuto, motivazione: motivo.trim() }), esito);
+    } catch (e) {
+      setErrore(errorText(e));
+      onErrore(e);
+    } finally { setInvio(false); }
+  }
+
+  const fermo = busy || invio;
+  // D112: una specializzazione senza l'abilità che concede è ancora da definire (la richiesta nata al grado X)
+  // D275: una missione proposta senza rarità (una richiesta di prima) non nasce: la rarità si sceglie prima
+  const senzaRarita = missione && !((t.contenuto ?? {}) as { rarita?: unknown }).rarita;
+  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita;
+  // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
+  const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
+  const testoProposta = !spec ? "" : ctx?.abilita_proposta
+    ? `${ctx.abilita_proposta.nome}${ctx.abilita_proposta.tipo ? ` (${ctx.abilita_proposta.tipo})` : ""}${ctx.abilita_proposta.testo ? `: ${ctx.abilita_proposta.testo}` : ""}`
+    : scelta ? testoAbilita(scelta)
+      : proposta?.nuova ? `${proposta.nuova.nome} (${TIPO_BREVE[proposta.nuova.tipo].toLowerCase()}, da creare nel catalogo)` : "";
+  return (
+    <div className="stack rq-dec" role="group" aria-label="Decisione">
+      <div className="sysmsg gold">
+        <span className="tag">[{(tipo ? DECISIONE_LABELS[tipo] ?? tipo : "Decisione").toUpperCase()}]</span>
+        <span className="small muted">Proposta da {AUTORE[t.autore_tipo ?? ""] ?? "—"}{t.autore_tipo === "giocatore" ? ` (${t.author_name})` : ""}</span>
+        {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
+        {testoProposta && <span className="small rq-pre"><span className="muted">Abilità che la specializzazione concede</span> {testoProposta}</span>}
+        {spec && serveModifica && <span className="small muted">Ancora da definire: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova.</span>}
+        {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
+        {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {!abilita && !voce && !missione && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+      </div>
+      {ctxErr && <InlineError message={ctxErr} />}
+      {aperta && ctxVoce?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctxVoce.avviso}</span></div>}
+      {aperta && ctx?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctx.avviso}</span></div>}
+
+      {t.esito && (
+        <div className={`rq-decision rq-dec-${t.esito.esito === "rifiutata" ? "bad" : "good"}`}>
+          <b>{testoEsito(t.esito.esito, t.deciso_da_name)}.</b>{" "}
+          {t.esito.esito !== "rifiutata" && (missione ? <RisultatoMissione risultato={t.esito.risultato} master={master} />
+            : <span className="small">{voce ? testoRisultatoVoce(t.esito.risultato) : testoRisultato(tipo, t.esito.risultato)}</span>)}
+        </div>
+      )}
+
+      {master && aperta && (
+        <div className="stack rq-dec-form">
+          {modifica && abilita && modulo && ctx && <ModuloAbilita tipo={tipo} m={modulo} set={(p) => setModulo({ ...modulo, ...p })} ctx={ctx} cat={cat} />}
+          {modifica && voce && moduloVoce && ctxVoce?.tipo && (
+            <div className="stack rq-dec-mod">
+              <div className="seg" role="group" aria-label="Quale voce">
+                <button type="button" aria-pressed={moduloVoce.via === "nuova"} onClick={() => setModuloVoce({ ...moduloVoce, via: "nuova" })}>Una voce nuova</button>
+                <button type="button" aria-pressed={moduloVoce.via === "esistente"} onClick={() => setModuloVoce({ ...moduloVoce, via: "esistente" })}>Collega a una del catalogo</button>
+              </div>
+              {moduloVoce.via === "esistente" ? (
+                <label className="field">
+                  <span className="label">{nomeTipo(ctxVoce)} del catalogo</span>
+                  <select className="input" value={moduloVoce.voceId ?? ""} onChange={(e) => setModuloVoce({ ...moduloVoce, voceId: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Scegli…</option>
+                    {ctxVoce.voci.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+                  </select>
+                  <span className="hint">La proposta indica una voce che c'è già, magari con un altro nome: il personaggio riceve quella.</span>
+                </label>
+              ) : <>
+                <label className="field">
+                  <span className="label">Nome</span>
+                  <input className="input" maxLength={120} value={moduloVoce.nome} onChange={(e) => setModuloVoce({ ...moduloVoce, nome: e.target.value })} />
+                </label>
+                <label className="field">
+                  <span className="label">Descrizione</span>
+                  <textarea className="input" rows={2} maxLength={4000} value={moduloVoce.descrizione} onChange={(e) => setModuloVoce({ ...moduloVoce, descrizione: e.target.value })} />
+                </label>
+                {haMadre(ctxVoce) && (
+                  <label className="field">
+                    <span className="label">Deriva da</span>
+                    <select className="input" value={moduloVoce.parentId ?? ""} onChange={(e) => setModuloVoce({ ...moduloVoce, parentId: e.target.value ? Number(e.target.value) : null })}>
+                      <option value="">— nessuna —</option>
+                      {(ctxVoce.madri ?? ctxVoce.classi).map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+                    </select>
+                  </label>
+                )}
+              </>}
+            </div>
+          )}
+          {modifica && missione && moduloM && (
+            <div className="stack rq-dec-mod">
+              <div className="field"><label className="label" htmlFor="rq-dec-mt">Titolo</label>
+                <input className="input" id="rq-dec-mt" maxLength={120} value={moduloM.titolo} onChange={(e) => setModuloM({ ...moduloM, titolo: e.target.value })} /></div>
+              <div className="field"><label className="label" htmlFor="rq-dec-md">Descrizione</label>
+                <textarea className="input" id="rq-dec-md" rows={3} maxLength={5000} value={moduloM.descrizione} onChange={(e) => setModuloM({ ...moduloM, descrizione: e.target.value })} /></div>
+              <div className="rq-dec-grid">
+                <div className="field"><label className="label" htmlFor="rq-dec-mr" title="La difficoltà sulle 8 rarità: è necessaria">Rarità</label>
+                  <SceltaRarita id="rq-dec-mr" value={moduloM.rarita} onChange={(rarita) => setModuloM({ ...moduloM, rarita })} /></div>
+                <div className="field"><label className="label" htmlFor="rq-dec-ml">Livello consigliato</label>
+                  <input className="input num" id="rq-dec-ml" inputMode="numeric" value={moduloM.livello} onChange={(e) => setModuloM({ ...moduloM, livello: e.target.value })} /></div>
+              </div>
+              <span className="hint">Accettata, nasce la missione con origine il personaggio e una partecipazione aperta per lui. Obiettivi e finali li dai poi in Campagna → Missioni.</span>
+            </div>
+          )}
+          {modifica && !abilita && !voce && !missione && (
+            <div className="field">
+              <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
+              <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
+              <span className="hint">Ogni riferimento è un id. Il server lo verifica con lo schema del tipo.</span>
+            </div>
+          )}
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-mot">Motivazione</label>
+            <textarea className="input" id="rq-dec-mot" rows={2} maxLength={5000} value={motivo} placeholder="Obbligatoria per rifiutare; chi ha proposto la legge come decisione"
+              onChange={(e) => setMotivo(e.target.value)} />
+          </div>
+          <InlineError message={errore} />
+          <div className="row rq-actions">
+            {modifica ? <>
+              <button type="button" className="btn primary" disabled={fermo} onClick={() => decidi("accettata_modificata")}>Accetta con queste modifiche</button>
+              <button type="button" className="btn ghost" disabled={fermo} onClick={() => { setModifica(false); setErrore(null); }}>Annulla le modifiche</button>
+            </> : <>
+              <button type="button" className="btn primary" disabled={fermo || serveModifica || (abilita && !ctx) || (voce && (!ctxVoce || !!ctxVoce.avviso))}
+                title={senzaRarita ? "Manca la rarità della missione: sceglila con «Definisci e accetta»"
+                  : serveModifica ? "È ancora da definire: scegli o crea l'abilità che concede con «Definisci e accetta»" : "Applica la proposta così com'è"}
+                onClick={() => decidi("accettata")}>Accetta</button>
+              <button type="button" className={`btn${serveModifica ? " primary" : ""}`} disabled={fermo || (abilita && !ctx) || (voce && !ctxVoce)} onClick={apriModifica}>
+                {serveModifica ? "Definisci e accetta" : "Accetta con modifiche"}</button>
+            </>}
+            <button type="button" className="btn danger" disabled={fermo} onClick={() => decidi("rifiutata")}>Rifiuta</button>
+          </div>
+          <span className="hint">Accettare applica subito l'effetto. Rifiutare non cambia nulla. Intanto il gioco non è bloccato.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- D254: la missione proposta da un giocatore ---------- */
+function righeMissione(t: Ticket, rarita: { chiave: string; nome: string }[]): [string, string][] {
+  // accettata con modifiche: vale il contenuto deciso
+  const m = moduloMissioneDa(t.esito?.contenuto ?? t.contenuto);
+  return [["Per", t.char_name ?? "—"], ["Titolo", m.titolo || "—"],
+    ["Rarità", rarita.find((r) => r.chiave === m.rarita)?.nome ?? (m.rarita || "— (da scegliere prima di accettare)")],
+    ...(m.livello ? [["Livello consigliato", m.livello] as [string, string]] : []),
+    ...(m.descrizione ? [["Descrizione", m.descrizione] as [string, string]] : [])];
+}
+
+function RisultatoMissione({ risultato, master }: { risultato: unknown; master: boolean }) {
+  const r = (risultato ?? {}) as { missione_id?: number; partecipazione_id?: number };
+  return (
+    <span className="small">La missione è nata, con una partecipazione aperta per il personaggio.{" "}
+      {master && r.missione_id != null && <Link to={`/master/missioni?m=${r.missione_id}${r.partecipazione_id != null ? `&p=${r.partecipazione_id}` : ""}`}>Strutturala: obiettivi e finali</Link>}
+    </span>
+  );
+}
+
+/* ---------- Il modulo delle modifiche per le richieste sulle abilità ---------- */
+function ModuloAbilita({ tipo, m, set, ctx, cat }: {
+  tipo: TipoRichiestaAbilita; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
+  /** solo per una specializzazione (D112): il catalogo fra cui scegliere l'abilità concessa */
+  cat?: Catalogo | null;
+}) {
+  const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
+  const [vocErr, setVocErr] = useState<string | null>(null);
+  const variante = tipo === "variante";
+  useEffect(() => {
+    if (variante) loadVocab().then(setVoc).catch((e) => setVocErr(errorText(e)));
+  }, [variante]);
+
+  if (tipo === "specializzazione") {
+    return (
+      <div className="stack rq-dec-mod">
+        <span className="small muted">La specializzazione di questo ciclo concede al personaggio un'abilità del catalogo, passiva o attiva: scegline una, oppure creala qui. Accettando, il ciclo si chiude e l'abilità del ciclo resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali.</span>
+        {!cat ? <p className="small muted">Caricamento…</p> : (
+          <ScegliAbilitaConcessa id="rq-sc" cat={cat} via={m.via} onVia={(via) => set({ via })} abilitaId={m.abilita_id} onAbilita={(abilita_id) => set({ abilita_id })}
+            m={m.nuova} set={(p) => set({ nuova: { ...m.nuova, ...p } })} mods={m.modificatori} setMods={(modificatori) => set({ modificatori })}
+            flags={m.flags} setFlags={(flags) => set({ flags })} />
+        )}
+        {ctx.miracolo && (
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>
+            <textarea className="input" id="rq-dec-dio-nota" rows={2} maxLength={2000} value={m.contesto_dio} onChange={(e) => set({ contesto_dio: e.target.value })} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (tipo === "evoluzione") {
+    return (
+      <div className="stack rq-dec-mod">
+        <div className="seg" role="group" aria-label="Che ramo si apre">
+          <button type="button" aria-pressed={m.via === "ramo"} onClick={() => set({ via: "ramo" })}>Un ramo del catalogo</button>
+          <button type="button" aria-pressed={m.via === "nuova"} onClick={() => set({ via: "nuova" })}>Una skill nuova</button>
+        </div>
+        {m.via === "ramo" ? (
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-ramo">Ramo</label>
+            <select className="input" id="rq-dec-ramo" value={m.abilita_id ?? ""} onChange={(e) => set({ abilita_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">{ctx.rami?.length ? "Scegli…" : "Il catalogo non ha rami di questa skill"}</option>
+              {(ctx.rami ?? []).map((r) => <option key={r.id} value={r.id} title={r.descrizione}>{r.nome}</option>)}
+            </select>
+          </div>
+        ) : <>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-nome">Nome della skill nuova</label>
+            <input className="input" id="rq-dec-nome" maxLength={120} value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-desc">Descrizione</label>
+            <textarea className="input" id="rq-dec-desc" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-cat">Categoria</label>
+            <select className="input" id="rq-dec-cat" value={m.categoria_id ?? ""} onChange={(e) => set({ categoria_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Quella della skill madre</option>
+              {(ctx.categorie ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+          </div>
+          <div className="field"><span className="label">Meccanica (facoltativa)</span>
+            <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="skill" /></div>
+          <span className="hint">Nasce nel catalogo come ramo della skill madre: la potranno aprire anche altri personaggi.</span>
+        </>}
+      </div>
+    );
+  }
+  if (tipo === "incantesimo") {
+    // D6, D13: le sfere e gli altri numeri del wizard restano quelli proposti; qui si cambiano nome, testo, meccanica e chi lo impara
+    return (
+      <div className="stack rq-dec-mod">
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-nome">Nome dell'incantesimo</label>
+          <input className="input" id="rq-dec-nome" maxLength={120} value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-desc">Effetto</label>
+          <textarea className="input" id="rq-dec-desc" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-pg">Lo impara</label>
+          <select className="input" id="rq-dec-pg" value={m.pg_id ?? ""} onChange={(e) => set({ pg_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Nessuno: solo il catalogo</option>
+            {(ctx.personaggi ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
+        </div>
+        <div className="field"><span className="label">Meccanica</span>
+          <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="incantesimo" /></div>
+        <span className="hint">Le sfere, il livello e il costo restano quelli della proposta. Se il catalogo ha già un incantesimo con questo nome, vale quello.</span>
+      </div>
+    );
+  }
+  if (tipo === "miracolo") {
+    return (
+      <div className="stack rq-dec-mod">
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-nome">Nome del miracolo</label>
+          <input className="input" id="rq-dec-nome" maxLength={120} value={m.nome} onChange={(e) => set({ nome: e.target.value })} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-desc">Descrizione</label>
+          <textarea className="input" id="rq-dec-desc" rows={2} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
+        </div>
+        <div className="rq-dec-grid">
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-dio">Dio che lo concede</label>
+            <select className="input" id="rq-dec-dio" value={m.dio_id ?? ""} onChange={(e) => set({ dio_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Scegli…</option>
+              {(ctx.dei ?? []).map((g) => <option key={g.id} value={g.id}>{g.nome}{g.dominio ? ` · ${g.dominio}` : ""}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-a" title="Ciò che il miracolo fa senza Fede">Potenza senza Fede (a)</label>
+            <input className="input num" id="rq-dec-a" inputMode="decimal" value={m.potenza_a} onChange={(e) => set({ potenza_a: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-b" title="Quanto aggiunge ogni punto di Fede">Per punto di Fede (b)</label>
+            <input className="input num" id="rq-dec-b" inputMode="decimal" value={m.potenza_b} onChange={(e) => set({ potenza_b: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-c" title="Quanto il grado moltiplica la potenza: (1 + c × (grado − 1)). 0 = il grado non conta. Vuoto = 1.">Per grado (c)</label>
+            <input className="input num" id="rq-dec-c" inputMode="decimal" placeholder="1" value={m.potenza_c} onChange={(e) => set({ potenza_c: e.target.value })} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-pg">Lo riceve</label>
+            <select className="input" id="rq-dec-pg" value={m.pg_id ?? ""} onChange={(e) => set({ pg_id: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Nessuno: solo il catalogo</option>
+              {(ctx.personaggi ?? []).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="field"><span className="label">Meccanica</span>
+          <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="miracolo"
+            onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} /></div>
+        <span className="hint">Potenza = (1 + c × (grado − 1)) × (a + b × Fede). Un effetto la usa con la base «Potenza del miracolo». Il tipo di danno si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e il suo ramo; vuoto = il dominio del dio.</span>
+      </div>
+    );
+  }
+  return (
+    <div className="stack rq-dec-mod">
+      <span className="small muted">La variante concede al personaggio un'abilità del catalogo, passiva, che vale usando questa abilità e ha ciò che la variante aggiunge. La base non cambia; l'abilità si può dare anche ad altri.</span>
+      <div className="field">
+        <label className="label" htmlFor="rq-dec-var-nome">Nome dell'abilità che concede</label>
+        <input className="input" id="rq-dec-var-nome" maxLength={120} value={m.nome} placeholder="Vuoto: «‹Abilità›: variante di ‹personaggio›»" onChange={(e) => set({ nome: e.target.value })} />
+      </div>
+      {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
+        : !voc ? <p className="small muted">Caricamento…</p>
+          : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
+            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" aggiunta />}
+      {ctx.miracolo && (
+        <div className="field">
+          <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>
+          <textarea className="input" id="rq-dec-dio-nota" rows={2} maxLength={2000} value={m.contesto_dio} onChange={(e) => set({ contesto_dio: e.target.value })} />
+        </div>
+      )}
+    </div>
+  );
+}

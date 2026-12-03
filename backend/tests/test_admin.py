@@ -99,16 +99,28 @@ def test_last_master_cannot_be_removed(client, master):
     assert client.get("/api/auth/me", headers=login(client, "master")).json()["role"] == "player"
 
 
-def test_demoting_each_other_at_once_keeps_one_master(client, master):
+def test_demoting_each_other_at_once_keeps_one_master(client, master, monkeypatch):
     make(client, master, "vice", password="vice-password-1", role="master")
     tok = first_login(client, "vice", "vice-password-1")["token"]
     hv = H(client.post("/api/auth/password", json={"current_password": "vice-password-1", "new_password": "vice-password-2"},
                        headers=H(tok)).json()["token"])
     mid, vid = uid(client, master, "master"), uid(client, master, "vice")
-    barrier, codes = threading.Barrier(2), []
+    codes = []
+    # Entrambe le richieste devono aver superato il login prima che una delle due prenda il lock: altrimenti, sotto
+    # carico, la prima finisce prima che la seconda parta e la seconda riceve 401 (il suo account è già disattivato).
+    from app import accounts
+    arrivate, lock = threading.Barrier(2, timeout=10), accounts.LOCK
+
+    class LockDopoEntrambe:
+        def __enter__(self):
+            arrivate.wait()
+            return lock.__enter__()
+
+        def __exit__(self, *exc):
+            return lock.__exit__(*exc)
+    monkeypatch.setattr(accounts, "LOCK", LockDopoEntrambe())
 
     def go(h, target):
-        barrier.wait()
         codes.append(client.patch(f"{A}/users/{target}", json={"active": False}, headers=h).status_code)
 
     ths = [threading.Thread(target=go, args=(master, vid)), threading.Thread(target=go, args=(hv, mid))]
@@ -263,14 +275,19 @@ def test_cli_activate_recovers_master(client, master, monkeypatch):
 def test_old_database_gets_admin_columns(tmp_path):
     from sqlalchemy import create_engine, inspect, text
 
-    from app.db import ensure_columns
-    eng = create_engine(f"sqlite:///{(tmp_path / 'old.db').as_posix()}")
+    from migrations.runner import prepara
+    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
+    eng = create_engine(url)
     with eng.begin() as c:
-        c.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, username VARCHAR(50), password_hash VARCHAR(100), "
-                       "display_name VARCHAR(100), role VARCHAR(10))"))
+        c.execute(text("CREATE TABLE users (id INTEGER NOT NULL PRIMARY KEY, username VARCHAR(50) NOT NULL, "
+                       "password_hash VARCHAR(100) NOT NULL, display_name VARCHAR(100) NOT NULL, role VARCHAR(10) NOT NULL)"))
+        c.execute(text("CREATE UNIQUE INDEX ix_users_username ON users (username)"))
         c.execute(text("INSERT INTO users VALUES (1, 'm', 'h', 'M', 'master')"))
-    added = ensure_columns(eng)
-    assert {"users.active", "users.must_change_password", "users.created_at", "users.last_login_at"} <= set(added)
+    # un DB di prima di Alembic: la revisione iniziale lo adotta aggiungendo solo ciò che manca (passo 1)
+    esito = prepara(url)
+    assert esito["da"] is None and esito["copia"]
+    assert {"active", "must_change_password", "created_at", "last_login_at"} <= {
+        x["name"] for x in inspect(eng).get_columns("users")}
     with eng.connect() as c:
         row = c.execute(text("SELECT active, must_change_password, created_at FROM users")).one()
     assert tuple(row) == (1, 0, "")

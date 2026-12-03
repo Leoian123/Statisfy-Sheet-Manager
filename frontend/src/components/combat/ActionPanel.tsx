@@ -2,19 +2,29 @@
    (del server oppure inseriti dal tavolo). I numeri li calcola solo il backend (POST /scontri/{id}/anteprima). */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
-import { battleApi, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
+import { isResourceCost } from "../../api/mech";
+import { battleApi, resourceValue, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
+import { durataCirca } from "../../lib/format";
+import { chiaveUso } from "../../lib/paradigma";
+import { fermaPerRicarica } from "../../lib/ricariche";
 import { ni } from "./CombatantCard";
+import { ParadigmPicker } from "./ParadigmPicker";
 
 const ROMAN = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 const KIND_TABS: { key: string; label: string }[] = [
   { key: "incantesimo", label: "Incantesimi" }, { key: "miracolo", label: "Miracoli" },
   { key: "skill", label: "Skill" }, { key: "attacco", label: "Attacco" },
 ];
-const RES_KEY: Record<string, keyof Combatant> = { MP: "mp", SP: "sp", KI: "ki", HP: "hp" };
+
+/** Le unità di una ricarica che non è in turni (D73): [singolare, plurale]. */
+const UNITA_CD: Record<string, [string, string]> = {
+  minuti: ["minuto", "minuti"], ore: ["ora", "ore"], giorni: ["giorno", "giorni"], settimana: ["settimana", "settimane"],
+  mesi: ["mese", "mesi"], anni: ["anno", "anni"],
+};
 
 export function costText(a: CombatAbility): string {
   const parts = a.costi.map((k) => `${ni(k.valore)} ${k.risorsa === "stack" ? k.status : k.risorsa}${k.per === "turno" ? "/t" : ""}`);
-  if (a.cd?.valore) parts.push(`CD ${a.cd.valore}${a.cd.unita === "turni" ? "" : ` ${a.cd.unita}`}`);
+  if (a.cd?.valore) parts.push(`CD ${a.cd.valore}${a.cd.unita === "turni" ? "" : ` ${UNITA_CD[a.cd.unita]?.[a.cd.valore === 1 ? 0 : 1] ?? a.cd.unita}`}`);
   return parts.join(" · ") || "gratis";
 }
 
@@ -23,12 +33,14 @@ export function blocked(c: Combatant, a: CombatAbility, myTurn: boolean, forza: 
   if (!c.vivo) return "a terra";
   if (a.timing === "reazione") return "solo come reazione";
   if (!myTurn && !forza) return "non è il tuo turno";
-  const cd = c.cooldown?.[a.nome];
-  if (cd) return `in ricarica (${cd})`;
-  if (c.ricarica_reale?.[a.nome]) return `ricarica fino a ${c.ricarica_reale[a.nome]}`;
+  const uso = chiaveUso(a);  // D86: la ricarica è dell'abilità, con qualunque istanza la si usi
+  const cd = c.cooldown?.[uso];
+  // D96: la ricarica ferma l'abilità solo quando gli usi sono finiti; finché ne restano si usa mentre scorre
+  if (fermaPerRicarica(a, !!cd || !!c.ricarica_lunga?.[uso])) {
+    return cd ? `in ricarica (${cd})` : `in ricarica (${durataCirca(c.ricarica_lunga?.[uso] ?? 0)} di tempo di gioco)`;
+  }
   for (const k of a.costi) {
-    const key = RES_KEY[k.risorsa];
-    if (k.per === "lancio" && key && Number(c[key] ?? 0) < k.valore) return `${k.risorsa} insufficienti`;
+    if (k.per === "lancio" && isResourceCost(k.risorsa) && resourceValue(c, k.risorsa) < k.valore) return `${k.risorsa} insufficienti`;
   }
   if (!forza && a.azione !== "libera") {
     const slot = a.azione === "reazione" ? "reazione" : a.azione;
@@ -64,7 +76,8 @@ interface Props {
   sel: string[];
   setSel: (ids: string[]) => void;
   busy: boolean;
-  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean) => void;
+  /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito). */
+  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[]) => void;
   onStop: (abilita: string) => void;
 }
 
@@ -74,13 +87,14 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   const tabs = KIND_TABS.filter((t) => usable.some((a) => a.tipo === t.key));
   const [kind, setKind] = useState(tabs[0]?.key ?? "attacco");
   const [abName, setAbName] = useState<string | null>(null);
+  const [nodi, setNodi] = useState<number[]>([]);
   const [forza, setForza] = useState(false);
   const [mode, setMode] = useState<"server" | "tavolo">("server");
   const [vals, setVals] = useState<Record<string, string>>({});
   const [pv, setPv] = useState<BattlePreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
 
-  const ab = usable.find((a) => a.nome === abName) ?? null;
+  const ab = usable.find((a) => a.id === abName) ?? null;
   const pool = useMemo(() => targetPool(battle, actor, ab), [battle, actor, ab]);
   const maxT = maxTargets(ab);
   const why = ab ? blocked(actor, ab, myTurn, forza) : null;
@@ -90,12 +104,12 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   useEffect(() => { if (!tabs.some((t) => t.key === kind) && tabs[0]) setKind(tabs[0].key); }, [tabs, kind]);
 
   // Anteprima dal server (debounce), a ogni cambio di abilità, bersagli o stato dello scontro
-  const key = `${battle.id}:${battle.version}:${actor.id}:${abName}:${validSel.join(",")}`;
+  const key = `${battle.id}:${battle.version}:${actor.id}:${abName}:${validSel.join(",")}:${nodi.join(",")}`;
   useEffect(() => {
     if (!ab) { setPv(null); setPvErr(null); return; }
     let alive = true;
     const t = window.setTimeout(() => {
-      battleApi.preview(battle.id, actor.id, ab.nome, validSel)
+      battleApi.preview(battle.id, actor.id, ab.id, validSel, nodi)
         .then((p) => { if (alive) { setPv(p); setPvErr(null); } })
         .catch((e) => { if (alive) { setPv(null); setPvErr(errorText(e)); } });
     }, 250);
@@ -103,7 +117,8 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(a: CombatAbility) {
-    setAbName(a.nome);
+    setAbName(a.id);
+    setNodi([]);
     setVals({});
     const p = targetPool(battle, actor, a);
     const m = maxTargets(a);
@@ -116,7 +131,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
     if (!ab) return;
     const tiri: Record<string, number> = {};
     if (mode === "tavolo") for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    onAct(ab.nome, validSel, tiri, forza);
+    onAct(ab.id, validSel, tiri, forza, nodi);
   }
 
   const names = (id: string) => battle.state.combattenti[id]?.nome ?? id;
@@ -151,9 +166,9 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
         {list.map((a) => {
           const no = blocked(actor, a, myTurn, forza);
           return (
-            <button key={a.nome} type="button" role="listitem" className={`cb-ab${abName === a.nome ? " on" : ""}${no ? " off" : ""}`}
+            <button key={a.id} type="button" role="listitem" className={`cb-ab${abName === a.id ? " on" : ""}${no ? " off" : ""}`}
               onClick={() => pick(a)} title={[a.descrizione, no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>
-              <span className="cb-ab-t"><b>{a.nome}</b>{a.grado && !a.base ? <span className="muted"> {ROMAN[Math.min(10, a.grado)] ?? a.grado}</span> : null}{a.testo ? <span className="chip muted cb-txt" title="Senza meccanica: paga il costo e scrive l'effetto nel registro; gli effetti li applica il Master">testo</span> : null}</span>
+              <span className="cb-ab-t"><b>{a.nome}</b>{a.grado && !a.base ? <span className="muted"> {ROMAN[Math.min(10, a.grado)] ?? a.grado}</span> : null}</span>
               <span className="xs muted">{[a.etichette.slice(0, 2).join(" · "), a.durata !== "istantaneo" ? a.durata : "", costText(a)].filter(Boolean).join(" · ")}</span>
               {no && <span className="xs cb-ab-no">{no}</span>}
             </button>
@@ -171,7 +186,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
         <div className="cb-maint">
           {actor.mantenuti.map((m) => (
             <div key={m.abilita} className="cb-maint-r">
-              <span className="small">↻ <b>{m.abilita}</b> <span className="muted">da {m.turni} turni</span></span>
+              <span className="small">↻ <b>{m.nome ?? m.abilita}</b> <span className="muted">da {m.turni} turni</span></span>
               <button type="button" className="btn ghost" disabled={busy} onClick={() => onStop(m.abilita)}>Interrompi</button>
             </div>
           ))}
@@ -199,7 +214,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
                   </div>
                 )}
           </div>
-          {ab.testo && <p className="xs muted">Abilità senza meccanica: si paga il costo e l'effetto finisce nel registro. Il Master lo applica con «Correggi»; per automatizzarla aggiungi la meccanica nella scheda o nella Forgia.</p>}
+          <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
           {pvErr && <p className="hint bad" role="alert">{pvErr}</p>}
           {pv && (
             <>
@@ -221,7 +236,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
                 </details>
               )}
               {pv.reazioni.length > 0 && (
-                <p className="xs warn">Possibile reazione: {pv.reazioni.map((r) => `${r.nome} (${r.abilita})`).join(", ")}</p>
+                <p className="xs warn">Possibile reazione: {pv.reazioni.map((r) => `${r.nome} (${r.nome_abilita ?? r.abilita})`).join(", ")}</p>
               )}
             </>
           )}

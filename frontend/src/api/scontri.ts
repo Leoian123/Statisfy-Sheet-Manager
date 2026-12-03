@@ -1,34 +1,120 @@
 // Scontri sulla plancia (/api/scontri): stato del motore di combattimento del backend (app/engine.py).
 import { request } from "./client";
 import type { MechActionSlot, MechCost, MechDuration, MechKind, MechTarget, MechTiming } from "./mech";
+import type { ResourceLook } from "./types";
+import type { SpecieProposta } from "../lib/bestiario";
 
 export type Side = "alleati" | "nemici";
 
 export interface ActiveStatus {
   nome: string; polarita: "buono" | "cattivo"; stack: number; turni: number; valore: number; stat: string; fonte: string;
   mod: Record<string, boolean>;
+  /** Definizione del catalogo degli status; null = etichetta senza meccanica, non nel catalogo. */
+  status_id?: number | null;
+  /** Secondi rimanenti (`turni` è la stessa durata in turni); null = finché non viene rimosso. */
+  durata_s?: number | null;
+  /** Id dell'istanza salvata sul portatore (PG e creature); assente per etichette ed evocazioni. */
+  istanza?: number;
+  /** Il giocatore non lo vede: arriva solo al Master (ai giocatori il server non lo manda). */
+  nascosto?: boolean;
+  /** D124: dura «finché l'origine lo mantiene». `cb` = il combattente che lo mantiene (se è nello scontro), `chi` = il
+   *  portatore salvato ({pg_id: 3}), `chiave` = l'abilità con cui lo mantiene (la sua chiave nello scontro). */
+  finche_origine?: { cb?: string; chi?: Record<string, number>; chiave?: string };
+}
+/** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
+ *  serve solo per etichette ed evocazioni. */
+export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean }
+/** Un nodo dell'albero fra cui si sceglie il paradigma (D10): un'istanza del catalogo che il personaggio conosce. */
+export interface ParadigmNode {
+  id: number; abilita_id: number; nome: string; parent_id: number | null; profondita: number;
+  /** `grado` = quello con cui l'abilità si usa scegliendo il nodo: con più istanze della stessa abilità (D62) la
+   *  somma di quelle a X, altrimenti la più alta. `grado_istanza` = quello di questa sola istanza. */
+  grado: number; x: number; padroneggiato: boolean;
+  grado_istanza?: number; istanze?: number; istanza_n?: number;
+  /** D81: il nodo è il livello concesso da una fonte, non un'istanza del personaggio */
+  concessa?: boolean;
+}
+/** Un albero del paradigma: quello della skill, oppure quello della conoscenza di una sfera dell'incantesimo.
+ *  `radice_id` null = il personaggio non ha studiato quella sfera (lancia lo stesso, con grado 0). */
+export interface ParadigmTree {
+  sfera_id: number | null; sfera: string | null; radice_id: number | null; nodi: ParadigmNode[];
+  predefinito: number[]; complessivo: number;
 }
 export interface CombatAbility {
+  /** La chiave con cui l'abilità si indica al server: `ist:<id>` per quelle del catalogo, il nome per l'attacco base. */
+  id: string;
+  /** La chiave con cui si leggono ricarica e usi dell'abilità (D86): è dell'abilità, la stessa per tutte le sue
+   *  istanze (`voce:<id>`). Per ciò che non viene dal catalogo coincide con `id`. */
+  uso?: string;
+  /** L'istanza del catalogo (`pg_abilita`); null per l'attacco base e le passive di talenti e titoli. */
+  istanza_id?: number | null; abilita_id?: number | null;
+  /** Gli alberi fra cui scegliere il nodo con cui eseguirla (solo le abilità del catalogo). */
+  paradigma?: ParadigmTree[];
+  /** Il livello di lancio dell'incantesimo, se il catalogo lo indica: sotto quel grado il lancio è overcast. */
+  livello_lancio?: number | null;
   nome: string; grado: number | null; tipo: MechKind; timing: MechTiming; azione: MechActionSlot; durata: MechDuration;
   etichette: string[]; costi: MechCost[]; cd: { valore: number; unita: string }; bersaglio: MechTarget | null;
+  /** Solo per chi ha una ricarica (D86, D96): quante volte si usa per ricarica e quante ne restano adesso. La
+   *  ricarica parte dal primo uso; finché restano usi l'abilità si usa anche mentre scorre. */
+  usi_per_ricarica?: number; usi_disponibili?: number;
   descrizione: string; base: boolean;
   /** Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master */
   testo?: boolean;
 }
+/** Una risorsa posseduta da un combattente. Per le tre di sistema il valore sta nei campi `hp`/`mp`/`sp` del
+ *  combattente (`campo`); per le altre qui, in `att` e `max`. `regen` = quanto recupera a fine turno. */
+export interface CombatantResource {
+  id: number; codice: string; nome: string; colore: string; campo: "hp" | "mp" | "sp" | null;
+  aspetto?: ResourceLook;
+  att?: number; max?: number; regen: { ogni: number; quanto: number } | null;
+}
+export interface ResourceGauge { codice: string; nome: string; colore: string; cur: number; max: number; aspetto?: ResourceLook }
+
+/** Le risorse di un combattente con valore e massimo, nell'ordine del catalogo. Chi non ha l'elenco (creature ed
+ *  evocazioni) ha solo i tre campi di sistema. */
+export function combatantResources(c: Combatant): ResourceGauge[] {
+  const own = Object.values(c.risorse ?? {});
+  if (!own.length) {
+    return [
+      { codice: "HP", nome: "Vita", colore: "var(--hp)", cur: c.hp, max: c.hp_max },
+      { codice: "MP", nome: "Mana", colore: "var(--mp)", cur: c.mp, max: c.mp_max },
+      { codice: "SP", nome: "Stamina", colore: "var(--sp)", cur: c.sp, max: c.sp_max },
+    ];
+  }
+  return own.sort((a, b) => a.id - b.id).map((r) => ({
+    codice: r.codice, nome: r.nome, colore: r.colore, aspetto: r.aspetto,
+    cur: Number(r.campo ? c[r.campo] : r.att ?? 0), max: Number(r.campo ? c[`${r.campo}_max`] : r.max ?? 0),
+  }));
+}
+
+/** Valore attuale della risorsa con quel codice (quello scritto nel costo di un'abilità); 0 se non la possiede. */
+export function resourceValue(c: Combatant, codice: string): number {
+  return combatantResources(c).find((r) => r.codice === codice)?.cur ?? 0;
+}
+
 export interface Combatant {
   id: string; nome: string; rif: string; lato: Side; vivo: boolean; tipo: string; taglia: string;
-  hp: number; hp_max: number; mp: number; mp_max: number; sp: number; sp_max: number; ki?: number; ki_max?: number;
+  hp: number; hp_max: number; mp: number; mp_max: number; sp: number; sp_max: number;
+  /** Le risorse che possiede, per id del catalogo (i PG; creature ed evocazioni di oggi non ne hanno). */
+  risorse?: Record<string, CombatantResource>;
   stat: Record<string, number>; posizione: string; iniziativa?: number;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
-  ricarica_reale?: Record<string, string>;
-  mantenuti: { abilita: string; turni: number; bersagli: string[]; resta: number }[];
+  /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave d'uso dell'abilità: i secondi che mancano. */
+  ricarica_lunga?: Record<string, number>;
+  /** D96: gli usi già fatti nella ricarica che sta scorrendo, per chiave d'uso; quando finisce tornano tutti. */
+  usi_ricarica?: Record<string, number>;
+  /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
+  mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];
   azioni: { principale: number; bonus: number; reazione: number };
   abilita: CombatAbility[]; evocazione?: { fonte: string; turni: number };
+  /** D126: è uscito dallo scontro (fuga o uscita): non è più nell'ordine dei turni né insieme agli altri */
+  uscito?: boolean;
 }
 export interface Waiting {
   id: string; tipo: "reazione" | "canalizzazione" | "bomba" | "trappola"; fonte?: string; attore?: string;
-  abilita: string; turni?: number; bersagli?: string[];
-  candidati?: { id: string; nome: string; abilita: string; bersaglio: boolean }[];
+  /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
+  abilita: string; nome?: string; turni?: number; bersagli?: string[];
+  candidati?: { id: string; nome: string; abilita: string; nome_abilita?: string; bersaglio: boolean }[];
 }
 export interface LogLine { r: number; t: string; k: string }
 export interface BattleState {
@@ -43,15 +129,29 @@ export interface Battle {
   mine: string[]; master: boolean; can_undo: boolean; result?: BattleResult;
 }
 export interface RollRequestSpec { key: string; tipo: "d100" | "valore"; label: string; min: number; max: number; soglia: number | null }
+/** Il paradigma verificato dal server per l'anteprima: i gradi per albero e l'overcast (D10, D30). */
+export interface ParadigmCheck {
+  alberi: { sfera_id: number | null; sfera: string | null; nodi: number[]; nomi: string[]; grado: number }[];
+  grado: number; efficacia: number; livello_lancio: number | null; overcast: boolean; note: string[];
+}
 export interface BattlePreview {
+  paradigma?: ParadigmCheck | null;
   passi: string[]; richieste: RollRequestSpec[]; stima: Record<string, Record<string, [number, number]>>;
-  eventi: LogLine[]; reazioni: { id: string; nome: string; abilita: string; bersaglio: boolean }[];
+  eventi: LogLine[]; reazioni: { id: string; nome: string; abilita: string; nome_abilita?: string; bersaglio: boolean }[];
 }
 export interface BattleCandidates {
   encounters: { id: number; name: string; summary: string; party: number[]; creatures: number }[];
-  characters: { id: number; name: string; level: number; classe: string; abilities: number }[];
+  /** `status` = ciò che il PG ha già addosso, con la durata che resta: entra nello scontro con lui */
+  characters: {
+    id: number; name: string; level: number; classe: string; abilities: number;
+    status?: { id: number; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
+  }[];
+  /** D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità */
+  bestiario: SpecieProposta[];
+  rarita: { chiave: string; nome: string; grado: number }[];
 }
-export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string }
+/** `creatura_id` = la specie del Bestiario; `rarity` = la chiave della rarità. Livello e rarità valgono per questi esemplari. */
+export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string; creatura_id?: number | null }
 
 const enc = encodeURIComponent;
 
@@ -60,17 +160,24 @@ export const battleApi = {
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
   start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),
-  preview: (id: number, attore: string, abilita: string, bersagli: string[]) =>
-    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli }),
+  /** `abilita` = la chiave (`CombatAbility.id`); `nodi` = il paradigma scelto (vuoto = predefinito). */
+  preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = []) =>
+    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli, nodi }),
   act: (id: number, version: number, attore: string, abilita: string, bersagli: string[],
-        tiri: Record<string, number> = {}, forza = false) =>
-    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza }),
+        tiri: Record<string, number> = {}, forza = false, nodi: number[] = []) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza, nodi }),
   react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = []) =>
     request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>
     request<Battle>("POST", `/scontri/${enc(id)}/mantenuto/stop`, { version, attore, abilita }),
+  /** D124: il combattente smette volontariamente di mantenere gli status di una sua abilità (`abilita` = la chiave) */
+  smetti: (id: number, version: number, attore: string, abilita: string) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/mantenuti/smetti`, { version, attore, abilita }),
+  /** D126: il Master fa uscire un combattente dallo scontro (fuga o uscita) */
+  esce: (id: number, version: number, cid: string) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/esce`, { version }),
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
-  adjust: (id: number, version: number, cid: string, patch: { hp?: number; mp?: number; sp?: number; remove_status?: string; vivo?: boolean }) =>
+  adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),
   /** Il Master aggiunge creature (a mano o da un incontro) o PG a uno scontro in corso. */
   add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[] }) =>

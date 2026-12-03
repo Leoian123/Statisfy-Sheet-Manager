@@ -5,6 +5,34 @@ export function n(v: number | null | undefined): string {
   return Math.round(Number(v) || 0).toLocaleString("it-IT");
 }
 
+/** Il valore attuale di una risorsa (HP, MP, KI…): per difetto, 99,6 → «99». I valori sono esatti, con i decimali;
+ *  ciò che si legge deve essere sempre ciò che si può spendere (un costo di 100 con 99,6 non si paga). I massimi e
+ *  le variazioni restano arrotondati con `n` e `nDelta`. */
+export function nRes(v: number | null | undefined): string {
+  return Math.floor((Number(v) || 0) + 1e-9).toLocaleString("it-IT");
+}
+
+/** Una variazione con il segno, arrotondata come ogni numero mostrato: «+17», «−3». Una variazione che c'è ma non
+ *  arriva a 1 si scrive «+<1»: i valori delle risorse sono esatti, l'arrotondamento è solo a schermo. */
+export function nDelta(v: number | null | undefined): string {
+  const x = Number(v) || 0;
+  const a = Math.abs(x);
+  return `${x < 0 ? "−" : "+"}${a > 0 && a < 0.5 ? "<1" : n(a)}`;
+}
+
+/** Quanto manca a una ricarica, con l'unità più grande che ci sta e per eccesso: «1 giorno», «3 mesi», «2 turni»
+ *  (D73, D315: un mese = 30 giorni, un anno = 360, come sul server). Sotto il minuto si contano i turni di scontro (6 s). */
+export function durataCirca(secondi: number | null | undefined): string {
+  const s = Math.max(0, Number(secondi) || 0);
+  const unita: [number, string, string][] = [[360 * 86400, "anno", "anni"], [30 * 86400, "mese", "mesi"], [86400, "giorno", "giorni"],
+                                             [3600, "ora", "ore"], [60, "minuto", "minuti"]];
+  for (const [quanto, uno, tanti] of unita) {
+    if (s >= quanto) { const q = Math.ceil(s / quanto); return `${n(q)} ${q === 1 ? uno : tanti}`; }
+  }
+  const t = Math.ceil(s / 6);
+  return `${n(t)} ${t === 1 ? "turno" : "turni"}`;
+}
+
 function round1(x: number): string {
   return (Math.round(x * 10) / 10).toLocaleString("it-IT");
 }

@@ -1,0 +1,20 @@
+/* Organizzazioni e reputazione del Master (D329–D336): si appoggia a abilita.css, missioni.css e regniMaster.css
+   (righe compatte, dettaglio nel tooltip, liste che scorrono nel loro pannello, niente scroll orizzontale). */
+.og-scheda { min-width: 0; }
+.og-testa { gap: 6px; flex-wrap: nowrap; }
+.og-filtro { width: auto; max-width: 100%; flex: 1 1 140px; min-width: 0; }
+.og-rango { width: auto; max-width: 11em; min-width: 0; padding: 2px 6px; font-size: var(--fs-xs); }
+.og-genere { flex: 0 1 9em !important; }
+.og-entra { margin-top: 4px; }
+.og-entra > select.input:first-child { flex: 2 1 160px; }
+.og-tipo-form { display: flex; flex-direction: column; gap: 8px; padding: 6px 8px; min-width: 0; }
+.og-req-tipo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.og-rettifica { margin-top: 6px; }
+/* la reputazione di un obiettivo nell'editor delle missioni */
+.mi-ob:has(.og-rep-ob) { flex-wrap: wrap; }
+.og-rep-ob { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 0 2px; }
+.og-rep-si { border-color: var(--violet); }
+@media (max-width: 560px) {
+  .og-rango { max-width: 100%; flex: 1 1 100%; }
+  .og-testa { flex-wrap: wrap; }
+}

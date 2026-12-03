@@ -109,3 +109,13 @@
 
 /* Elenchi della scheda: scorrono nella finestra (la pagina non si allunga) */
 .og-list.scroll-y { --scroll-max: min(62vh, 640px); }
+
+/* Titoli del catalogo sulla scheda (passo 9): comandi del Master */
+.tt-togli { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px;
+  max-height: min(24vh, 200px); overflow-y: auto; }
+.tt-togli .spacer { margin-left: 0; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Talenti del catalogo sulla scheda (passo 10): il menu della rarità a cui il personaggio lo possiede. Le righe vanno
+   a capo, così a schermo stretto la pagina non scorre di lato */
+select.input.tl-rarita { width: auto; flex: 0 1 11rem; min-width: 0; }
+.tt-togli select.input.tl-rarita { padding: 2px 6px; font-size: .85em; flex-basis: 9.5rem; }
+.tl-dai > .input:first-child { flex: 1 1 12rem; min-width: 0; width: auto; }

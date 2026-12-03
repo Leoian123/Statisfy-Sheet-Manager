@@ -41,13 +41,15 @@
 .cb-pick { padding: 2px 8px; font-size: var(--fs-xs); }
 .cb-res { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .cb-res-l { font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-mono); }
-.cb-res .bar-track { height: 6px; }
+.cb-res .bar-track, .cb-res .bar-pips { height: 6px; }
 .cb-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
 .cb-fill.hp { background: var(--hp); } .cb-fill.mp { background: var(--mp); } .cb-fill.sp { background: var(--sp); }
 .cb-sh { color: var(--mp); }
 .cb-sts { display: flex; flex-wrap: wrap; gap: 4px; }
 .cb-st { font-size: var(--fs-xs); padding: 1px 6px; cursor: help; }
 .cb-st small { margin-left: 4px; opacity: 0.75; font-family: var(--font-mono); }
+/* status nascosto al giocatore: lo riceve solo il Master */
+.cb-st-hidden { border-style: dashed; }
 .cb-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .cb-mini { padding: 0 6px; font-size: var(--fs-xs); margin-left: auto; }
 .cb-adj { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 4px; border-top: 1px dashed var(--line); }
@@ -115,11 +117,12 @@
 
 /* Avvio */
 .cb-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+/* status già addosso ai personaggi: un riquadro su tutta la larghezza, sopra i due modi di avviare lo scontro */
+.cb-start-st { grid-column: 1 / -1; }
+.cb-start-st .scroll-y { --scroll-max: 140px; }
 .cb-fs { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .cb-pcs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 10px; }
 .cb-pc { display: flex; gap: 6px; align-items: center; min-height: 32px; }
-.cb-cr-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.2em 4.6em minmax(0, 7.5em) auto; gap: 6px; }
-.cb-cr-row .input { min-width: 0; width: 100%; }
 
 @media (max-width: 1100px) {
   .cb-grid { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); }
@@ -142,8 +145,6 @@
   .cb-ab, .cb-pick, .cb-tg-b, .cb-go, .cb-bar .btn, .cb-head-m .btn, .cb-tabs-k button, .cb-mode button, .cb-mini, .cb-maint .btn, .cb-react .btn, .cb-adj .btn { min-height: 44px; }
   .cb-go { align-self: stretch; }
   .cb-head-m { justify-content: flex-start; }
-  .cb-cr-row { grid-template-columns: minmax(0, 1fr) 3.6em 4em; }
-  .cb-cr-row select, .cb-cr-row button { grid-column: span 1; }
   .cb-pc { min-height: 44px; }
 }
 

@@ -1,156 +1,193 @@
-import copy
+"""La plancia di combattimento di un PG: fine turno, nuovo scontro, morte.
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+D225: la plancia non dà danni, cure e spese a mano. Un colpo è un'abilità (il gesto unico, D224: routers/gesto.py e
+routers/ability_use.py), un numero deciso al tavolo è una rettifica del Master (routers/rettifiche.py). Ciò che un
+personaggio ha addosso sono gli status (app/status_istanze.py), gli stessi di uno scontro; un danno o una cura a turno
+agiscono quando passa il tempo (D48), quindi anche alla «Fine turno». Gli «effetti» scritti a mano prima del passo
+6c-2 non ci sono più (revisione 0058).
+"""
+import copy
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from .. import rules
+from .. import ricariche, risorse, rules, tempo
+from .. import status_istanze as SI
+from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
 from ..models import User
-from ..schemas import CombatActionIn, DeathIn, EffectIn
-from ..serialize import maxes, maxes_of, rules_input
-from .characters import get_char, save, set_json, tidy
+from ..schemas import DeathIn
+from ..serialize import maxes_of, resources_of, rules_input
+from .characters import save, set_json, tidy
 
 router = APIRouter(prefix="/api/characters/{char_id}", tags=["combat"])
+log = logging.getLogger("statisfy.combat")
 
 n = rules.fmt_n
 
 
 def _state(c):
-    combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [],
-              **copy.deepcopy(c.combat or {})}
-    resources = copy.deepcopy(c.resources or {"hp": 0, "mp": 0, "sp": 0})
-    return combat, resources
+    combat = {"position": "Mischia", "turn": 1, "log": [], **copy.deepcopy(c.combat or {})}
+    return combat, resources_of(rules_input(c))
 
 
 def _store(c, combat, resources, clear_death=True):
     set_json(c, "combat", tidy(combat))
-    set_json(c, "resources", tidy(resources))
+    risorse.scrivi(c, resources, rules_input(c))
     if clear_death:
         c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
 
 
-@router.post("/combat/action")
-def combat_action(char_id: int, data: CombatActionIn, user: User = Depends(current_user),
-                  db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    combat, r = _state(c)
-    mx = maxes(c)
-    amt = data.amount
-    if data.type == "damage":
-        rules.apply_damage(r, combat, amt)
-    elif data.type == "heal":
-        cur = rules.num(r.get("hp"))
-        gain = max(0, min(amt, mx["hp"] - cur))
-        r["hp"] = min(mx["hp"], cur + amt) if cur < mx["hp"] else cur
-        rules.add_log(combat, f"Cura: +{n(gain)} HP. HP {n(r['hp'])}.")
-    elif data.type.startswith("restore_"):
-        k = data.type.removeprefix("restore_")
-        if k not in mx:
-            raise HTTPException(422, f"{c.name} non ha la statistica {k.upper()}.")
-        cur = rules.num(r.get(k, mx[k]))
-        r[k] = max(cur, min(mx[k], cur + amt))
-        _store(c, combat, r)
-        return save(db, c)
-    else:
-        k = data.type.removeprefix("spend_")
-        L = k.upper()
-        if k not in mx:
-            raise HTTPException(422, f"{c.name} non ha la statistica {L}.")
-        cur = rules.num(r.get(k, mx[k]))
-        if cur < amt:
-            raise HTTPException(422, f"{L} insufficienti: servono {n(amt)}, disponibili {n(cur)}.")
-        r[k] = cur - amt
-        rules.add_log(combat, f"Spesi {n(amt)} {L}. {L} {n(r[k])}.")
-    _store(c, combat, r)
-    return save(db, c)
+def _righe_status(esito: dict) -> list[str]:
+    """Ciò che gli status addosso hanno fatto in questo turno, per il registro della plancia (che legge anche il
+    giocatore): gli HP tolti o dati da ogni danno o cura a turno (D48), «a terra», gli status terminati. Uno status
+    nascosto non viene nominato (D53): i suoi HP compaiono senza il nome, la sua fine non si scrive."""
+    righe = []
+    altro = 0.0
+    for t in esito.get("scatti") or []:
+        if not t["hp"]:
+            continue
+        if t["nascosto"]:
+            altro += t["hp"]
+        else:
+            righe.append(f"{t['nome']}: {rules.fmt_delta(t['hp'])} HP.")
+    if altro:
+        righe.append(f"{rules.fmt_delta(altro)} HP.")
+    if esito.get("a_terra"):
+        righe.append("HP a zero: il personaggio è a terra.")
+    finiti = [x["nome"] for x in esito.get("scaduti") or [] if not x.get("nascosto")]
+    if finiti:
+        righe.append(f"Status terminati: {', '.join(finiti)}.")
+    # D214, pacchetto F: ciò che hanno fatto gli inneschi delle passive, nella forma che legge il giocatore
+    righe += list(esito.get("registro_pubblico") or [])
+    return righe
 
 
 @router.post("/combat/end-turn")
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    combat, r = _state(c)
+    c = pg_visibile(db, user, char_id)
+    # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro.
+    # Risorse, status (durate, danni e cure a turno: D48) e ricariche reagiscono lì (app/tempo.py).
+    ctx = risorse.contesto_turno(db)
+    if ctx is not None:
+        try:
+            esito = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0]
+        except tempo.TempoNonValido as e:
+            raise HTTPException(422, str(e)) from None
+        pronte = (esito.get("ricariche") or {}).get("pronte") or []
+    else:  # nessun contesto del turno: nulla si rigenera, ma il turno passa lo stesso per le ricariche
+        esito = {}
+        pronte = ricariche.passa(db, c, rules.TURNO_SECONDI)
+    combat, _ = _state(c)
+    regen = esito.get("rigenerazione") or {}
     ri = rules_input(c)
-    ki_regen = next((d["value"] for d in rules.derived(ri) if d["key"] == "kiCombat"), 0)
-    rules.end_turn(r, combat, maxes_of(ri), ki_regen)
+    r = resources_of(ri)
+    rules.end_turn(r, combat, maxes_of(ri), regen, pronte, _righe_status(esito.get("durata_status") or {}))
     _store(c, combat, r)
-    return save(db, c)
-
-
-@router.post("/combat/effects")
-def combat_add_effect(char_id: int, data: EffectIn, user: User = Depends(current_user),
-                      db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    combat, r = _state(c)
-    name = data.name.strip()
-    if not name:
-        raise HTTPException(422, "Il nome dell'effetto è obbligatorio.")
-    text = (data.text or "").strip()
-    if not text:
-        text = f"Assorbe {n(data.absorb)} danni" if data.absorb else ("Effetto positivo" if data.kind == "good" else "Malus")
-    eff = {"name": name, "kind": data.kind, "text": text, "turns": data.turns}
-    if data.hpPerTurn:
-        eff["hpPerTurn"] = data.hpPerTurn
-    if data.absorb:
-        eff["absorb"] = data.absorb
-    combat["effects"].append(eff)
-    rules.add_log(combat, f"Nuovo effetto: {name} ({data.turns} {'turno' if data.turns == 1 else 'turni'}).")
-    _store(c, combat, r)
-    return save(db, c)
-
-
-@router.delete("/combat/effects/{index}")
-def combat_remove_effect(char_id: int, index: int, name: str | None = Query(None, max_length=200),
-                         user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    combat, r = _state(c)
-    if not (0 <= index < len(combat["effects"])):
-        raise HTTPException(404, "Effetto non trovato.")
-    # Con `name` il client dice quale effetto vede in quella posizione: se un'altra sessione ha cambiato la lista, 409
-    if name is not None and combat["effects"][index].get("name") != name:
-        raise HTTPException(409, "Gli effetti sono cambiati in un'altra sessione: ricarica e riprova.")
-    e = combat["effects"].pop(index)
-    rules.add_log(combat, f"Effetto rimosso: {e.get('name', '')}.")
-    _store(c, combat, r)
-    return save(db, c)
+    return save(db, c, user)
 
 
 @router.post("/combat/reset")
 def combat_reset(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    """«Nuovo scontro»: turno 1, ricariche a turni e registro svuotati. Gli status non si toccano (D50): vivono sul
+    personaggio e scadono con il tempo. Nemmeno le ricariche lunghe (D73): le consuma solo il tempo di gioco."""
+    c = pg_visibile(db, user, char_id)
     combat, r = _state(c)
-    combat.update({"turn": 1, "effects": [], "cooldowns": [], "log": []})
+    combat.update({"turn": 1, "log": []})
+    ricariche.azzera_turni(db, c)
     _store(c, combat, r)
-    return save(db, c)
+    return save(db, c, user)
+
+
+def _status_della_morte(db: Session, c, user: User) -> list[dict]:
+    """D50: il malus e il bonus della morte sono due status del catalogo, trovati dal flag (`malus_morte`,
+    `bonus_morte`) e applicati per la durata che la loro definizione suggerisce. Sui numeri agiscono con i loro
+    modificatori (passo 8, app/modificatori.py): il malus toglie il 10% a ogni statistica per ogni stack, il bonus
+    aggiunge 50 al Bonus EXP. Ritorna ciò che è stato applicato: [{flag, id, nome, descrizione, polarita,
+    durata_s, stack}].
+    **Morire di nuovo (D57)**: chi ha già addosso il malus lo riceve un'altra volta e gli stack si sommano (due morti
+    in un'ora = due stack, −20%); la durata torna quella piena per tutti gli stack, come per ogni status che si somma.
+    Lo decide la definizione (il malus non ha un limite di stack): qui non c'è nessuna regola in più. Il bonus ha un
+    solo stack e si rinnova soltanto. `stack` = quanti ne ha addosso dopo questa morte.
+    L'origine scritta sull'istanza è `sistema` (D55): li applica il programma, chiunque abbia segnato la morte."""
+    out = []
+    for flag in ("malus_morte", "bonus_morte"):
+        d = SI.di_base(db, flag)
+        if d is None:
+            log.warning("Nel catalogo manca lo status con il flag «%s»: la morte non lo applica.", flag)
+            continue
+        try:
+            esito = SI.applica_con_regole(db, c, d["id"], durata_s=d["durata_suggerita_s"], applicata_da=user.id,
+                                          veicolo="sistema")
+        except SI.IstanzaNonValida as e:  # archiviato dal Master: non si applica più
+            log.warning("La morte non applica «%s»: %s", d["nome"], e)
+            continue
+        addosso = next((x for x in esito["status"] if x["status_id"] == d["id"]), None)
+        out.append({"flag": flag, "id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"] or "",
+                    "polarita": d["polarita"], "durata_s": addosso["durata_s"] if addosso else d["durata_suggerita_s"],
+                    "stack": addosso["stack"] if addosso else 1})
+    return out
+
+
+def _testo(st: dict | None) -> str:
+    """«−10% a tutte le statistiche per 1 ora»: la descrizione dello status e la sua durata, in una frase. Se ne ha
+    addosso più di uno stack lo dice (D57): «−10% a tutte le statistiche (×2) per 1 ora»."""
+    if st is None:
+        return ""
+    testo = (st["descrizione"] or st["nome"]).strip().rstrip(".")
+    if st.get("stack", 1) > 1:
+        testo += f" (×{st['stack']})"
+    return testo + (f" per {rules.durata_testo(st['durata_s'])}" if st["durata_s"] else "")
 
 
 @router.post("/death")
 def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     combat, r = _state(c)
     from_level, from_exp = c.level, rules.num(c.exp_pct)
     p = rules.death_penalty(from_level, from_exp, data.hubris)
     if not p["protected"]:
         c.level = p["level"]
         c.exp_pct = p["exp_pct"]
-    mx = maxes(c)  # le statistiche non cambiano con la morte: i massimi restano quelli delle stat
+    # D50: chi muore perde gli status che ha addosso, tranne quelli che persistono alla morte; poi, se il livello non
+    # è protetto, riceve i due status della morte. «Nuovo scontro» invece non tocca gli status.
+    persi = SI.alla_morte(db, c)
+    applicati = [] if p["protected"] else _status_della_morte(db, c, user)
+    # I massimi si leggono **dopo**: gli status persi e la penalità appena ricevuta cambiano le statistiche (passo 8),
+    # e chi rinasce indebolito rinasce con i massimi di adesso
+    db.flush()
+    mx = maxes_of(rules_input(c))
     if data.respawn == "checkpoint":
-        r = {k: rules.js_round(mx[k] / 2) for k in rules.resource_keys(mx)}
-        parts = " · ".join(f"{rules.RESOURCE_LABELS[k]} {n(r[k])}" for k in r)
+        r = {k: rules.js_round(mx[k] / 2) for k in mx}
+        parts = " · ".join(f"{rules.resource_label(k)} {n(r[k])}" for k in r)
         res_line = f"Rinascita al checkpoint: {parts} (50%)."
     else:
-        r = {**rules.clamp_resources(r, mx), "hp": 1}  # MP, SP e KI restano come sono (entro il massimo)
+        r = {**rules.clamp_resources(r, mx), "hp": 1}  # le altre risorse restano come sono (entro il massimo)
         res_line = "Rinascita sul posto: 1 HP."
-    combat.update({"turn": 1, "effects": [], "cooldowns": [], "log": []})
+    combat.update({"turn": 1, "log": []})
+    ricariche.azzera_turni(db, c)  # le ricariche lunghe restano (D73)
+    visti = [x["nome"] for x in persi if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
     if p["protected"]:
         rules.add_log(combat, f"Morte: livello {n(from_level)} protetto, nessuna perdita di livello.")
-        outcome = {"lost": 0, "malus": "", "bonus": "", "protected": True}
+        outcome = {"lost": 0, "malus": "", "bonus": "", "protected": True, "status": [], "persi": visti}
     else:
         hub = " (Hubris)" if data.hubris else ""
         rules.add_log(combat, f"Morte{hub}: livello {n(from_level)} · {n(from_exp)}% → "
                               f"{n(c.level)} · {n(c.exp_pct)}%.")
-        outcome = {"lost": p["lost"], "malus": p["malus"], "bonus": p["bonus"], "protected": False}
+        per_flag = {s["flag"]: s for s in applicati}
+        # `malus` e `bonus` sono il testo di sempre, ora ricavato dai due status; `status` li elenca per intero
+        outcome = {"lost": p["lost"], "malus": _testo(per_flag.get("malus_morte")),
+                   "bonus": _testo(per_flag.get("bonus_morte")), "protected": False,
+                   "status": [{k: v for k, v in s.items() if k != "flag"} for s in applicati], "persi": visti}
+    if visti:
+        rules.add_log(combat, f"Status persi con la morte: {', '.join(visti)}.")
+    if applicati:
+        rules.add_log(combat, "Status ricevuti: " + ", ".join(
+            s["nome"] + (f" ×{s['stack']}" if s["stack"] > 1 else "")
+            + (f" ({rules.durata_testo(s['durata_s'])})" if s["durata_s"] else "") for s in applicati) + ".")
     rules.add_log(combat, res_line)
     _store(c, combat, r, clear_death=False)
     c.death = outcome
-    return save(db, c)
+    return save(db, c, user)

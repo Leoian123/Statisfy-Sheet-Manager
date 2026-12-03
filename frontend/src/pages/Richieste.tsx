@@ -2,13 +2,15 @@
    Stessa pagina per i due ruoli. PC: elenco a sinistra e dettaglio a destra; telefono (≤ 760px): uno alla volta.
    Tutto il testo degli utenti (titolo, testo, messaggi, risposta) è reso come testo semplice (pre-wrap), mai come HTML. */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
 import {
-  KIND_LABELS, STATUS_LABELS, TICKET_LIMITS, incantoMeta, ticketsApi,
+  STATUS_LABELS, TICKET_LIMITS, incantoMeta, kindLabel, ticketsApi,
   type PlayerTicketKind, type Ticket, type TicketList, type TicketPatch, type TicketStatus,
 } from "../api/tickets";
-import { EvolutionForm } from "../components/EvolutionForm";
+import { DecisioneBox } from "../components/DecisioneBox";
+import { ProponiVoce } from "../components/ProponiVoce";
+import { ProponiMissioneBox } from "../components/missioni/Giocatore";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { InlineError, Loading, SysMsg } from "../components/Status";
@@ -17,7 +19,7 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
   BUCKET_EMPTY, BUCKET_LABELS, KIND_GROUPS, KIND_HINTS, KIND_ORDER, KIND_SHORT, STATUS_TONE, ageText, archiveText,
-  bucketOf, canEdit, canReviseIncanto, canWithdraw, countBuckets, dayText, isClosed, isFormKind, isUnread, masterMoves, newTicketError, pruneSeen, sortTickets,
+  bucketOf, canEdit, canWithdraw, countBuckets, dayText, isClosed, isFormKind, isUnread, masterMoves, newTicketError, pruneSeen, sortTickets,
   type Bucket, type Move,
 } from "../lib/richieste";
 import { usePolling } from "../lib/usePolling";
@@ -224,6 +226,8 @@ export function Richieste() {
       <div className={`rq-split${selId != null ? " has-sel" : ""}`}>
         <div className="rq-listcol">
           {!master && <NewTicket startOpen={list != null && list.items.length === 0 && !list.counts.archivio} onCreated={created} />}
+          <ProponiVoce onCreated={created} />
+          {!master && <ProponiMissioneBox onCreated={created} />}
           <Win title={master ? "Coda delle richieste" : "Le tue richieste"}>
             <Tabs<View> label="Richieste" active={view} onChange={changeView}
               tabs={[
@@ -270,8 +274,8 @@ export function Richieste() {
 function Row({ t, role, unread, selected, onOpen }: { t: Ticket; role: Role; unread: boolean; selected: boolean; onOpen: (id: number) => void }) {
   const tipId = `rq-tip-${t.id}`;
   const done = t.status === "risolta" || t.status === "respinta";
-  const who = role === "master" ? (t.kind === "comunicazione" ? `a ${t.recipient_name ?? "giocatore"}` : t.kind === "evoluzione" ? null : t.author_name) : null;
-  const meta = [KIND_SHORT[t.kind], who, t.char_name, ageText(t.updated_at)].filter(Boolean).join(" · ");
+  const who = role === "master" ? (t.kind === "comunicazione" ? `a ${t.recipient_name ?? "giocatore"}` : t.kind === "evoluzione" || t.autore_tipo === "sistema" ? null : t.author_name) : null;
+  const meta = [t.kind === "decisione" ? kindLabel(t) : KIND_SHORT[t.kind], who, t.char_name, ageText(t.updated_at)].filter(Boolean).join(" · ");
   const msgs = t.messages.length;
   const arch = archiveText(t.archive_at);
   return (
@@ -286,7 +290,7 @@ function Row({ t, role, unread, selected, onOpen }: { t: Ticket; role: Role; unr
         <StatusChip s={t.status} />
       </button>
       <div className="rq-tip" role="tooltip" id={tipId}>
-        <span className="label">{KIND_LABELS[t.kind]}</span>
+        <span className="label">{kindLabel(t)}</span>
         <span className="rq-pre">{clip(t.body, 280)}</span>
         {t.answer && <span className="rq-pre rq-tip-ans"><b>{isClosed(t.status) ? "Decisione:" : "Risposta:"}</b> {clip(t.answer, 160)}</span>}
         {(arch || t.archived_at) && <span className="muted">{t.archived_at ? `In archivio dal ${dayText(t.archived_at)}` : arch}</span>}
@@ -498,7 +502,7 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
           <>
             <h2 className="rq-d-title">{t.title}</h2>
             <div className="row rq-d-chips">
-              <span className="chip violet" title={KIND_HINTS[t.kind]}>{KIND_LABELS[t.kind]}</span>
+              <span className="chip violet" title={KIND_HINTS[t.kind]}>{kindLabel(t)}</span>
               {t.char_name && <span className="chip muted">{t.char_name}</span>}
               {t.issue_id != null && (master
                 ? <Link className="chip good rq-chiplink" to="/master">Nelle Questioni sulle regole</Link>
@@ -532,19 +536,23 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
 
         {archived && <SysMsg lines={["In archivio: solo lettura."]} />}
 
-        {master && !archived && t.kind === "evoluzione" && t.meta && (t.status === "aperta" || t.status === "in_esame") && (
-          <EvolutionForm t={t} busy={busy} onDone={(x) => { onChange(x); onListChanged(); toast("RICHIESTE", ["Evoluzione definita: passiva aggiunta e nuovo ciclo."], { gold: true }); onReload(); }}
-            onError={(m) => setErr(m)} />
+        {t.kind === "decisione" && (
+          <DecisioneBox t={t} master={master} busy={busy}
+            onDecisa={(x, esito) => {
+              onChange(x); onListChanged();
+              toast("RICHIESTE", [esito === "rifiutata" ? "Richiesta rifiutata: non è cambiato nulla." : "Richiesta accettata: l'effetto è applicato."], { gold: esito !== "rifiutata" });
+            }}
+            onErrore={(e) => { if (e instanceof ApiError && e.status === 409) { onReload(); onListChanged(); } }} />
         )}
 
         {master && !archived && (
           <div className="stack rq-master">
-            <div className="field">
+            {t.kind !== "decisione" && <div className="field">
               <label className="label" htmlFor="rq-ans">Risposta o decisione</label>
               <textarea ref={ansRef} className="input" id="rq-ans" rows={3} maxLength={TICKET_LIMITS.body} value={ans}
                 placeholder={t.kind === "regola" ? "La regola è…" : "Cosa hai deciso e perché"} onChange={(e) => setAns(e.target.value)} />
               <span className="hint">{t.kind === "incanto" ? "Obbligatoria per respingere; per approvare usa «Rivedi e approva»." : "Obbligatoria per risolvere o respingere: il giocatore la legge come decisione."}</span>
-            </div>
+            </div>}
             {t.kind === "regola" && t.issue_id == null && (t.status === "aperta" || t.status === "in_esame") && (
               <label className="ms-check rq-check" htmlFor="rq-promote">
                 <input type="checkbox" id="rq-promote" checked={promote} onChange={(e) => setPromote(e.target.checked)} />
@@ -552,12 +560,13 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
               </label>
             )}
             <div className="row rq-actions">
-              {masterMoves(t.status).filter((m) => !(isFormKind(t.kind) && m.to === "risolta") && !(t.kind === "comunicazione" && m.to !== "respinta")).map((m) => (
+              {masterMoves(t.status).filter((m) => !(isFormKind(t.kind) && m.to === "risolta")
+                && !(t.kind === "decisione" && (m.to === "respinta" || isClosed(t.status)))).map((m) => (
                 <button key={m.to + m.label} type="button" disabled={busy} className={`btn${m.primary ? " primary" : ""}${m.danger ? " danger" : ""}`} onClick={() => move(m)}>
                   {m.label}
                 </button>
               ))}
-              {ans.trim() !== t.answer && (
+              {t.kind !== "decisione" && ans.trim() !== t.answer && (
                 <button type="button" className="btn ghost" disabled={busy} onClick={saveAnswer}>Salva risposta</button>
               )}
               {t.kind === "regola" && t.status === "risolta" && t.issue_id == null && (
@@ -630,9 +639,9 @@ function Detail({ t, role, onChange, onReload, onBack, onListChanged }: DetailPr
   );
 }
 
-/** Scheda dell'incantesimo nella richiesta: riepilogo del System, requisiti da valutare e azioni del wizard. */
+/** Scheda di una richiesta di incantesimo scritta prima del canale unico (D13): solo da leggere. Le nuove sono
+ *  richieste di decisione `incantesimo` (DecisioneBox). */
 function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
-  const navigate = useNavigate();
   const m = incantoMeta(t)!;
   const c = m.card;
   const active = (t.status === "aperta" || t.status === "in_esame") && !t.archived_at;
@@ -645,6 +654,11 @@ function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
         <span className="small rq-pre"><span className="muted">Effetto</span> {c.effect}</span>
         {m.note && <span className="small rq-pre"><span className="muted">Note per il Master</span> {m.note}</span>}
       </div>
+      {(c.info ?? []).length > 0 && (
+        <p className="xs muted" title="Solo informazione: l'overcast si calcola al lancio, sul nodo che il giocatore sceglie, e non blocca nulla.">
+          <span className="label">Sfere{t.char_name ? ` · ${t.char_name}` : ""}</span> {(c.info ?? []).join(" · ")}
+        </p>
+      )}
       {c.issues.length > 0 && (
         <div className="sysmsg bad" role="status">
           <span className="tag">[DA VALUTARE{t.char_name ? ` · ${t.char_name}` : ""}]</span>
@@ -654,17 +668,9 @@ function IncantoBox({ t, master }: { t: Ticket; master: boolean }) {
       {t.status === "risolta" && m.entry_id != null && (
         <p className="hint good">{m.learned ? `Nel grimorio di ${t.char_name ?? "—"}: skill attiva Grado I · 1%.` : "Nella libreria della campagna."}</p>
       )}
-      {active && (master ? (
-        <div className="row">
-          <button type="button" className="btn primary" onClick={() => navigate(`/richieste/incanto?t=${t.id}`)}>Rivedi e approva</button>
-          <span className="hint">Apre il wizard completo: puoi ritoccare costo, livello e meccanica prima di approvare.</span>
-        </div>
-      ) : canReviseIncanto(t) && (
-        <div className="row">
-          <button type="button" className="btn" onClick={() => navigate(`/richieste/incanto?t=${t.id}`)}>Modifica l'incantesimo</button>
-          <span className="hint">Riapre il wizard; la nuova versione torna al Master.</span>
-        </div>
-      ))}
+      {active && (
+        <p className="hint">Una richiesta di incantesimo scritta prima del canale unico delle richieste: {master ? "respingila e chiedi al giocatore di rimandarla dal wizard." : "rimandala dal wizard «Incantesimo»: arriverà al Master come richiesta da decidere."}</p>
+      )}
     </div>
   );
 }

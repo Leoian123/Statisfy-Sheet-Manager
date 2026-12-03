@@ -1,39 +1,95 @@
 """Conversione dei modelli in risposte JSON, con i valori calcolati da rules.py."""
-from . import rules
-from .models import Character, Npc, Issue, Campaign
-from .schemas import PROFILE_KEYS
+from sqlalchemy.orm import object_session
 
-LIST_FIELDS = ["titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"]
+from . import insight as insight_personaggi
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
+from .schemas import PROFILE_KEYS
 
 
 def raw_input(c: Character) -> dict:
-    """Dati salvati del PG per le regole (equip e item_bonus = soli valori manuali del Master)."""
-    return {"stats": c.stats or [], "equip": c.equip or {}, "magia": c.magia or {},
-            "item_bonus": c.item_bonus or {}, "inventory": c.inventory or [], "level": c.level}
+    """Dati salvati del PG per le regole. Gli oggetti non vi entrano (revisione 0049): ciò che danno arriva con il
+    pacchetto B, come per ogni altra fonte."""
+    stats = statistiche.righe(c)
+    # i modificatori che valgono per lui adesso (passo 8): da qui ogni totale, derivata, massimo e potenza ne tiene conto
+    return rules.con_modificatori(
+        {"stats": stats, "magia": c.magia or {}, "level": c.level,
+         "risorse": risorse.possedute(c, stats)}, modificatori.del_portatore(object_session(c), c))
+
+
+def npc_input(n: Npc) -> dict:
+    """Dati per le regole di un PNG portatore di risorse (D29): le sue righe di statistica e le risorse che ha."""
+    db = object_session(n)
+    stats = statistiche.righe_png(db, n.id)
+    # D233: un PNG senza statistiche (scritto a mano) ha i numeri di una creatura della scala del suo livello
+    ris = risorse.possedute(n, stats) if stats else risorse.della_scala(db, n)
+    return rules.con_modificatori({"stats": stats, "risorse": ris, **({} if stats else {"scala": True})},
+                                  modificatori.del_portatore(db, n))
+
+
+def creature_input(e: CreaturaIstanza) -> dict:
+    """Dati per le regole di un esemplare di creatura (D15, D29, D125): nessuna statistica, le risorse delle sue righe
+    con il massimo che lo scontro gli ha scritto (`risorse.dell_esemplare`), e i modificatori degli status che ha
+    addosso. Così il tempo passa anche per lui fuori dagli scontri, per la stessa via di PG e PNG."""
+    db = object_session(e)
+    # D345 (revisione 0074): la specie ha statistiche e crescita: valgono le formule di tutti, come per un PG
+    if famigli.ha_statistiche(db, e):
+        return famigli.scheda(db, e)
+    # D233/D238: senza statistiche, precisione, evasione e danno della scala del suo livello (la vita resta la sua)
+    return rules.con_modificatori({"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True},
+                                  modificatori.del_portatore(db, e))
+
+
+def bearer_input(p: Character | Npc | CreaturaIstanza) -> dict:
+    """I dati per le regole di qualunque portatore: PG, PNG o esemplare di creatura."""
+    if isinstance(p, Character):
+        return rules_input(p)
+    return creature_input(p) if isinstance(p, CreaturaIstanza) else npc_input(p)
 
 
 def rules_input(c: Character) -> dict:
-    """Dati per le regole, con l'equipaggiamento già applicato (colonna Oggetti, equip, item_bonus)."""
-    return rules.apply_equipment(raw_input(c))
+    """Dati per le regole del PG."""
+    return raw_input(c)
 
 
 def maxes_of(ri: dict) -> dict:
-    """Massimi delle risorse: hp, mp, sp e ki (solo per chi ha la statistica KI)."""
-    d = {x["key"]: x["value"] for x in rules.derived(ri)}
-    return {k: d[k] for k in rules.RESOURCE_KEYS if k in d}
+    """Massimi delle risorse che la scheda possiede, con la chiave delle API: hp, mp, sp e le altre (es. ki)."""
+    return rules.resource_maxes(ri)
 
 
-def maxes(c: Character) -> dict:
-    return maxes_of(rules_input(c))
+def resources_of(ri: dict) -> dict:
+    """Valori attuali delle risorse possedute, con la chiave delle API (una risorsa mai toccata vale il massimo)."""
+    return rules.resource_values(ri)
 
 
-def inventory_out(ri: dict) -> list[dict]:
-    t = rules.totals(ri["stats"])
-    return [{**it, "unmet": rules.unmet_requirements(ri, it, t)} for it in ri["inventory"]]
+def stats_out(stats: list[dict], master: bool = True) -> list[dict]:
+    """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`, `mods`), con il totale.
+    Una statistica toccata da un modificatore porta in `modificatori` la spiegazione del calcolo (D17): base, valore,
+    applicati e scartati con il motivo."""
+    out = []
+    for r in stats:
+        # la colonna «Oggetti» si calcola in lettura dai modificatori che vengono dagli oggetti del portatore, come la
+        # colonna «Titoli» (pacchetto B, D164): non si salva
+        riga = {**statistiche.pubblica(r), "oggetti": rules.oggetti_di(r.get("mods")), "note": r.get("note"),
+                "total": rules.stat_total(r)}
+        sp = rules.stat_spiegazione(r)
+        if sp:
+            riga["modificatori"] = spiegazione_per(sp, master)
+        out.append(riga)
+    return out
 
 
-def stats_out(stats: list[dict]) -> list[dict]:
-    return [{**r, "note": r.get("note"), "total": rules.stat_total(r)} for r in stats]
+def spiegazione_per(sp: dict | None, master: bool) -> dict | None:
+    return calcolo.spiegazione_per(sp, master)
+
+
+def derived_out(ri: dict, master: bool = True) -> list[dict]:
+    """Le derivate per le risposte, con la spiegazione dei modificatori adatta a chi legge."""
+    out = rules.derived(ri)
+    for d in out:
+        if d.get("modificatori"):
+            d["modificatori"] = spiegazione_per(d["modificatori"], master)
+    return out
 
 
 def num_out(v):
@@ -45,43 +101,89 @@ def profile_out(p: dict | None) -> dict:
     return {k: str(p.get(k) or "").strip() for k in PROFILE_KEYS}
 
 
-def character_out(c: Character) -> dict:
+def _regni_di(c: Character) -> dict:
+    """D291, D298 (revisione 0067): il regno di partenza e la cittadinanza, regni per id ({id, nome, archiviato} o
+    null). Nessun nome di regno scritto sulla scheda."""
+    db = object_session(c)
+    return {"regno_di_partenza": regni.regno_breve(db, c.regno_di_partenza_id),
+            "cittadinanza": regni.regno_breve(db, c.cittadinanza_id)}
+
+
+def character_out(c: Character, master: bool = False) -> dict:
+    """La scheda di un PG. `master` = chi la riceve è il Master: solo lui riceve gli status nascosti al giocatore
+    (D53). Senza indicarlo vale la forma per i giocatori."""
     ri = rules_input(c)
-    combat = {"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": [], **(c.combat or {})}
+    combat = {"position": "Mischia", "turn": 1, "log": [], **(c.combat or {})}
+    # le ricariche delle abilità del catalogo sono righe per abilità (app/ricariche.py; D86: non per istanza; D73:
+    # anche lunghe mesi o anni, in tempo di gioco), con il nome letto adesso dal catalogo. Gli «effetti» e i promemoria
+    # scritti a mano prima del catalogo non ci sono più (revisione 0058): se un dato vecchio li porta, non si mostrano
+    combat.pop("effects", None)
+    combat["cooldowns"] = ricariche.di(object_session(c), c)
+    le_classi = classi.di(object_session(c), c)
     out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
-        "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
-        "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
-        "profile": profile_out(c.profile), "corone": c.corone, "scellini": c.scellini,
-        "stats": stats_out(ri["stats"]), "item_bonus": c.item_bonus or {},
-        "equip": rules.equip({"equip": c.equip}), "magia": rules.magic(ri),
-        "resources": c.resources or {"hp": 0, "mp": 0, "sp": 0},
-        **{f: getattr(c, f) or [] for f in LIST_FIELDS},
-        "inventory": inventory_out(ri),
-        "equipped": rules.equipped_map(ri["inventory"]),
-        "item_previews": rules.item_previews(raw_input(c)),
+        # passo 11: `classe` = il nome della classe attuale, letto dal catalogo (`classi` = tutte quelle acquisite,
+        # per id); `razza` = la razza del catalogo. I testi scritti prima del catalogo non ci sono più (D107):
+        # finché il Master non assegna classe e razza, la scheda resta senza
+        "name": c.name, "classe": le_classi[-1]["nome"] if le_classi else "",
+        "classi": le_classi, "razza": razze.di(object_session(c), c),
+        "level": c.level, "exp_pct": num_out(c.exp_pct),
+        # D330, D333 (revisione 0071): la gilda e la reputazione si leggono dalle loro righe, nella forma di sempre
+        **_regni_di(c), "pvp": c.pvp, "gilda": reputazione.gilda_di(object_session(c), c),
+        "profile": profile_out(c.profile),
+        "stats": stats_out(ri["stats"], master), "magia": rules.magic(ri),
+        "resources": resources_of(ri), "risorse": risorse.pubbliche(object_session(c), ri),
+        "status": status_istanze.di(object_session(c), c, nascosti=master),
+        # le abilità che conosce dal catalogo (passo 7b): l'albero, con l'abilità effettiva di ogni nodo
+        "abilita": pg_abilita.di(object_session(c), c, nascosti=master),
+        # gli insight applicati (D88): ciò che il programma ha dato da solo quando ha ricevuto di nuovo un'abilità
+        # che aveva già; il giocatore può preferire riapprenderla da zero
+        "insight": insight_personaggi.di(object_session(c), c, master=master),
+        # i titoli del catalogo che possiede (passo 9): nome, rarità, bonus e concessioni letti adesso dal catalogo
+        "titoli": titoli.di(object_session(c), c),
+        # i talenti del catalogo che possiede (passo 10), con la rarità a cui li possiede
+        "talenti": talenti.di(object_session(c), c),
+        # D137: gli dei di cui è devoto, con ciò che ognuno dà, letti adesso dal catalogo
+        "devozioni": devozione.di(object_session(c), c),
+        # D344, D350 (revisione 0074): i famigli sono esemplari legati al PG, con il controllo (quanti ne può legare)
+        "famigli": famigli.per_scheda(object_session(c), c, ri, master=master),
+        # D341 (revisione 0073): le maledizioni sono gli status del ramo «Maledizione» che ha addosso, con ciò che
+        # fanno e concedono; le nascoste solo al Master (D53)
+        "maledizioni": maledizioni.di(object_session(c), c, nascosti=master),
+        "reputation": reputazione.per_scheda(object_session(c), c),
+        # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
+        "oggetti": oggetti.di(object_session(c), c),
         "combat": combat, "death": c.death,
-        "derived": rules.derived(ri), "totals": rules.totals(ri["stats"]),
-        "free_points": rules.free_points(c.level, c.stats or []),
+        "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
+        "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
     }
     return out
 
 
 def summary_out(c: Character) -> dict:
+    ri = rules_input(c)
     return {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
-        "name": c.name, "classe": c.classe, "level": c.level, "exp_pct": num_out(c.exp_pct),
-        "regno": c.regno, "pvp": c.pvp, "gilda": {"nome": "", "ruolo": "", **(c.gilda or {})},
+        "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
+        "level": c.level, "exp_pct": num_out(c.exp_pct),
+        **_regni_di(c), "pvp": c.pvp, "gilda": reputazione.gilda_di(object_session(c), c),
         "power_rank": rules.power_rank(c.level),
-        "hp": (c.resources or {}).get("hp", 0), "hp_max": maxes(c)["hp"],
+        "hp": resources_of(ri).get("hp", 0), "hp_max": maxes_of(ri)["hp"],
     }
 
 
 def npc_out(n: Npc) -> dict:
-    return {k: getattr(n, k) for k in ("id", "name", "level", "race", "place", "role", "trust",
+    """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
+    scritto prima del catalogo non c'è più)."""
+    nome = razze.nome_di(object_session(n), n) if n.razza_id is not None else ""
+    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
                                         "knows", "debts", "last", "secret")} | {
-        "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n)}
+        "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
+        "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n),
+        "devozioni": devozione.di(object_session(n), n),  # D137: gli dei di cui è devoto
+        # D282: titoli e classi, come per un PG (la classe attuale è l'ultima)
+        "titoli": titoli.di(object_session(n), n), "classi": classi.di(object_session(n), n)}
 
 
 def scheda_di(n: Npc) -> dict | None:
@@ -97,5 +199,5 @@ def issue_out(i: Issue) -> dict:
 
 
 def campaign_out(c: Campaign) -> dict:
-    return {"id": c.id, "name": c.name, "session": c.session, "master_name": c.master_name,
-            "open_quests": c.open_quests or []}
+    """La campagna. Le quest non ci sono più (D244, revisione 0060): le missioni sono entità (/api/missioni)."""
+    return {"id": c.id, "name": c.name, "session": c.session, "master_name": c.master_name}

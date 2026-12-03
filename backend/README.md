@@ -22,20 +22,29 @@ Variabili d'ambiente (facoltative):
   Cancellare il file invalida tutte le sessioni.
 - `STATISFY_DB_URL` — URL SQLAlchemy del DB (default `sqlite:///backend/statisfy.db`)
 
-## Import delle schede Excel
+## Schema del database (Alembic)
+Lo schema cambia solo con le revisioni in `migrations/versions/` (D5 di `docs/migrazione/DECISIONI.md`).
+All'avvio il server porta il DB all'ultima revisione: prima fa una copia datata accanto al file
+(`statisfy-backup-AAAA-MM-GG-hhmmss-pre-REV.db`) e controlla il DB prima e dopo. Lo stesso da terminale:
 ```
-.venv\Scripts\python -m app.excel_import ..\Scheda_Personaggio_STATISFY.xlsx ..\Scheda_Personaggio_STATISFY_Kelvin.xlsx --dry-run
+.venv\Scripts\python -m migrations            # applica le migrazioni
+.venv\Scripts\python -m migrations verifica   # integrità, foreign key, schema uguale ai modelli
 ```
-Senza `--dry-run` scrive nel DB (aggiorna i PG con lo stesso nome, crea gli altri) e apre una questione per ogni PG con incoerenze.
-Lo stesso import è disponibile per il Master come `POST /api/import/excel` (vedi `docs/API.md`).
+Nuova revisione (dopo aver cambiato `app/models.py`), su un DB già all'ultima revisione:
+```
+.venv\Scripts\python -m alembic revision --autogenerate -m "descrizione" --rev-id 0004
+```
+Poi si rilegge il file generato: le tabelle si definiscono nella revisione, mai importando i modelli dell'app.
 
 Documentazione interattiva: http://127.0.0.1:8000/docs
 
 ## Test
 ```
-.venv\Scripts\python -m pytest -q
+.venv\Scripts\python -m pytest -q -n auto      # in parallelo (pytest-xdist)
+.venv\Scripts\python -m pytest -q              # un solo processo
 ```
-Ogni test usa un DB SQLite temporaneo ricreato dal seed.
+Ogni test usa un DB SQLite temporaneo appena seminato (una copia del modello preparato una volta per processo).
+Dettagli: [docs/TEST.md](../docs/TEST.md).
 
 ## Utenti di sviluppo (solo seed)
 | username | password | ruolo |

@@ -15,7 +15,9 @@ from __future__ import annotations
 import math
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer, model_validator
+
+from .applicazione import Applicazione
 
 MAX_EFFECTS = 8
 MAX_DEPTH = 3
@@ -51,19 +53,45 @@ OPS = {
     "stat_mod": "Modifica statistica", "evoca": "Evoca alleato o costrutto", "sposta": "Sposta",
     "interrompi": "Interrompi", "reindirizza": "Reindirizza il colpo", "dispel": "Dissolvi / purifica",
     "risorsa": "Risorse (dai, togli, ruba)", "ruba_buff": "Ruba effetti positivi", "cd_mod": "Modifica cooldown",
-    "turno_mod": "Modifica turni", "copia": "Copia l'ultima abilità", "trasforma": "Trasformazione / postura",
+    # D122: «trasforma» non c'è più: una trasformazione è l'applicazione (`status_applica`) di uno status derivato da
+    # «Forma», per id; la regola di ramo toglie la forma di prima
+    "turno_mod": "Modifica turni", "copia": "Copia l'ultima abilità",
     "campo": "Effetto di campo", "esegui_sotto": "Esecuzione sotto soglia", "resuscita": "Resurrezione",
     "salvavita": "Salvavita", "legame": "Legame (divide il danno)", "riflesso": "Danno riflesso",
     "doma": "Doma / cattura", "rivela": "Rivela (annulla invisibilità)", "narrativo": "Solo testo",
 }
+# D127: le operazioni che infliggono danno. La loro formula dichiara sempre il tipo di danno
+OP_DANNO = ("danno", "danno_e_cura")
 FORMULA_BASES = {
     "fissa": "Valore fisso", "intervallo": "Intervallo min–max", "dadi": "Dadi (es. 2d6+3)",
     "incantesimo": "Incantesimo (15–30 × efficacia × molt. magico)", "arma": "Arma (base × molt. fisico)",
     "pct_hp": "% della vita", "pct_danno": "% del danno inflitto", "pct_eccesso": "% del danno in eccesso",
+    "potenza": "Potenza del miracolo ((1 + c × (grado − 1)) × (a + b × Fede))",
 }
-MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia"}
-DAMAGE_TYPES = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
-                "Spatium", "Tempus", "Luce", "Ombra", "Veleno"]
+# La base `potenza` (D16, D27, D67; SCHEMA §9): l'effetto vale `pct% × potenza`, con `pct` = 100 se non indicato, e
+# `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`. `a`, `b` e `c` stanno sulla definizione del miracolo (catalogo),
+# la Fede è la statistica con il flag `fede` di chi lo invoca, il grado è quello con cui il miracolo viene usato
+# (D62). È ammessa nei miracoli e, per D199, negli effetti che un'abilità passiva aggiunge a un miracolo in uso (con la
+# potenza di quel miracolo: engine.con_miracolo); non prende altri moltiplicatori di chi lancia.
+BASE_POTENZA = "potenza"
+# **Il grado nella sfera (D63)** è una grandezza a disposizione delle formule, non una regola del motore: chi scrive
+# l'incantesimo la cita come moltiplicatore (`molt: grado_sfera`: «10 × grado nella sfera») o come scala
+# (`scaling.da: grado_sfera`: «+5% per grado nella sfera»), indicando la sfera per riferimento (`sfera: voce:<id>`;
+# vuota = l'unica sfera dell'incantesimo). Il valore è quello del paradigma scelto al lancio (app/uso.py). Una formula
+# che non la cita non la sente: nessun effetto implicito.
+GRADO_SFERA = "grado_sfera"
+# **Una statistica di chi usa (D193)**: la formula di un effetto di qualunque abilità può leggere una statistica del
+# catalogo di chi la usa (la Fede, la Forza…), indicata per id nella formula (`stat`: `voce:<id>`; in ingresso anche il
+# codice o il nome), con un coefficiente (`coeff`, 1 se non indicato): il valore dell'effetto si moltiplica per
+# `coeff × statistica`. «Smite»: danno fisico × Fede. Chi non ha la statistica la ha a 0 (come la Fede, D16).
+# D208: con le basi «incantesimo» e «arma» si aggiunge sopra il loro moltiplicatore magico o fisico. Gli altri
+# moltiplicatori con quelle due basi non contano, come prima (la base ha già il suo).
+STATISTICA = "statistica"
+MULTS = {"nessuno": "Nessuno", "moltMag": "Molt. magico", "moltFis": "Molt. fisico", "efficacia": "Efficacia",
+         GRADO_SFERA: "Grado nella sfera", STATISTICA: "Statistica di chi usa"}
+# I tipi di danno non sono un elenco qui (D41): sono i tre di sistema più le sfere, i domini divini e gli status che
+# infliggono danno, letti dal catalogo (app/tipi_danno.py). Una meccanica indica il tipo con il nome di sempre; che
+# il nome esista lo controlla `damage_type_errors`, dove c'è il catalogo.
 TESTS = {
     "ha_status": "Ha lo status", "non_ha_status": "Non ha lo status", "hp_sotto": "Vita sotto %",
     "hp_sopra": "Vita sopra %", "tipo": "È del tipo", "taglia": "È della taglia", "stack_min": "Stack almeno",
@@ -73,14 +101,32 @@ SCALES = {
     "stack": "Stack di uno status", "consumati": "Stack consumati", "lanci": "Numero di lanci",
     "turni_mantenuto": "Turni mantenuto", "hp_mancante_se": "Vita mancante di chi lancia",
     "hp_mancante_bersaglio": "Vita mancante del bersaglio", "storico": "Volte che è successo un evento",
-    "grado": "Grado dell'abilità",
+    "grado": "Grado dell'abilità", GRADO_SFERA: "Grado nella sfera",
 }
 TIMINGS = {"mio_turno": "Mio turno", "reazione": "Reazione", "entrambi": "Entrambi"}
 ACTIONS = {"principale": "Principale", "bonus": "Bonus", "libera": "Libera", "reazione": "Reazione"}
 DURATIONS = {"istantaneo": "Istantaneo", "turni": "Per N turni", "mantenuto": "Mantenuto", "canalizzato": "Canalizzato"}
-RESOURCES = {"MP": "MP", "SP": "SP", "KI": "KI", "HP": "HP", "FEDE": "Fede", "stack": "Stack di status",
-             "cariche": "Cariche"}
-CD_UNITS = {"turni": "turni", "ore": "ore", "giorni": "giorni", "settimana": "settimana"}
+# Costi che non sono una risorsa. Ogni altro costo indica una risorsa del catalogo con il suo codice (MP, KI…):
+# quali esistono lo dice il catalogo, non un elenco qui (D9). La Fede non è un costo (D16).
+COSTI_SPECIALI = {"stack": "Stack di status", "cariche": "Cariche"}
+# Le statistiche di combattimento che il motore tiene su ogni combattente (engine.DEFAULT_STATS): vocabolario chiuso.
+# Ogni altra statistica indicata da una meccanica è una voce del catalogo, per id.
+STAT_COMBATTIMENTO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
+# Nelle meccaniche salvate nel catalogo (passo 7c) la risorsa è un riferimento, `voce:<id>`; il codice («MP») è ciò
+# che scrivono l'editor e i modelli della Forgia, e diventa un riferimento in `abilita.mech_da_nomi`.
+CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9}|voce:[0-9]{1,12})$")]
+CodiceRisorsa = Annotated[str, Field(pattern=r"^([a-z][a-z0-9]{0,9}|voce:[0-9]{1,12})?$")]
+# Le unità di una ricarica (D73): i turni di scontro oppure tempo di gioco, anche molto lungo. Tutte si contano sul
+# tempo di gioco (D15), in secondi: `CD_SECONDI` è l'unico punto che dice quanto dura ciascuna (un mese = 30 giorni,
+# un anno = 360 giorni, D315: dodici mesi da 30; il calendario completo resta un contratto, D261).
+CD_UNITS = {"turni": "turni", "minuti": "minuti", "ore": "ore", "giorni": "giorni", "settimana": "settimane",
+            "mesi": "mesi", "anni": "anni"}
+CD_UNO = {"turni": "turno", "minuti": "minuto", "ore": "ora", "giorni": "giorno", "settimana": "settimana",
+          "mesi": "mese", "anni": "anno"}
+TURNO_SECONDI = 6  # la durata di un turno di scontro: la stessa di rules.TURNO_SECONDI (un test le confronta)
+CD_SECONDI = {"turni": TURNO_SECONDI, "minuti": 60, "ore": 3600, "giorni": 86400, "settimana": 7 * 86400,
+              "mesi": 30 * 86400, "anni": 360 * 86400}
+CD_MAX = 9999
 KINDS = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "attacco": "Attacco",
          "passiva": "Passiva"}
 
@@ -92,7 +138,9 @@ class _M(BaseModel):
 class Trigger(_M):
     evento: Literal[tuple(EVENTS)] = "al_lancio"  # type: ignore[valid-type]
     chi: Literal["se", "bersaglio"] = "se"  # inizio/fine turno di chi
-    abilita: Short = ""  # dopo_abilita: nome o #etichetta; azione_nemica: lancio|attacco|movimento|"" (qualsiasi)
+    # dopo_abilita: un'abilità o una #etichetta (nel catalogo: `voce:<id>`, `#voce:<id>` di una sfera, `attacco`; il
+    # nome solo dove la meccanica entra nel programma); azione_nemica: lancio|attacco|movimento|"" (qualsiasi)
+    abilita: Short = ""
     soglia: Pct = 0  # soglia_hp: percentuale
 
 
@@ -114,8 +162,29 @@ class Formula(_M):
     di: Literal["se", "bersaglio"] = "bersaglio"
     quale: Literal["max", "attuale", "mancante"] = "max"
     molt: Literal[tuple(MULTS)] = "nessuno"  # type: ignore[valid-type]
-    tipo: Annotated[str, Field(max_length=20)] = "magico"
+    # D127: il tipo del danno, obbligatorio per un effetto che infligge danno (`mech_errors`); vuoto = non indicato.
+    # Nessun valore predefinito: «magico» non è più il tipo di chi non ne sceglie uno
+    tipo: Annotated[str, Field(max_length=20)] = ""
     penetrazione: Pct = 0  # % di resistenza ignorata
+    sfera: Short = ""  # molt «grado_sfera» (D63): quale sfera, per riferimento (`voce:<id>`); vuota = l'unica che ha
+    # molt «statistica» (D193): quale statistica di chi usa, per riferimento (`voce:<id>`), e con che coefficiente
+    stat: Annotated[str, Field(max_length=40)] = ""
+    coeff: Num = 1
+
+    @model_serializer(mode="wrap")
+    def _solo_se_c_e(self, handler):
+        """D193: `stat` e `coeff` si scrivono solo con il moltiplicatore «statistica»: le formule degli altri effetti
+        restano identiche."""
+        d = handler(self)
+        if isinstance(d, dict) and d.get("molt") != STATISTICA:
+            d.pop("stat", None)
+            d.pop("coeff", None)
+        return d
+
+
+def pct_potenza(f: Formula) -> float:
+    """Quanta parte della potenza usa una formula di base `potenza`: la sua percentuale, 100 se non indicata."""
+    return f.pct or 100.0
 
 
 class Condizione(_M):
@@ -131,25 +200,90 @@ class Scaling(_M):
     da: Literal[tuple(SCALES)]  # type: ignore[valid-type]
     status: Short = ""
     evento: Short = ""
+    sfera: Short = ""  # da «grado_sfera» (D63): quale sfera, per riferimento; vuota = l'unica dell'incantesimo
     passo: Num = 0  # % in più per unità
     max: Pct = 0  # tetto in % (0 = nessuno)
 
 
+class ApplicazioneMech(Applicazione):
+    """**L'applicazione di uno status dentro una meccanica** (D4, D131): la forma comune di ogni veicolo
+    (`applicazione.Applicazione`: status, durata dei tre tipi, stack, intensità, probabilità), la stessa
+    dell'applicazione a mano e di «alla scadenza applica». Nel catalogo `status_id` è l'id; in ingresso (editor,
+    Forgia) può essere anche il nome o `voce:<id>`, che diventano l'id in un punto solo (`abilita.mech_da_nomi`, D4
+    «Transizione»). La durata è in secondi: un turno ne vale 6 (D15)."""
+    status_id: int | Short
+
+
+def applicazione_comune(e: Any) -> Any:
+    """**Un effetto «applica status» scritto nella forma di prima diventa la forma comune** (D4, D131). Prima status,
+    stack, turni, «finché lo mantiene» e intensità stavano sull'azione e la probabilità sull'effetto; si legge ancora
+    (modelli, meccaniche scritte a mano), e diventa la forma comune qui, in un punto solo. Le meccaniche salvate le
+    converte la revisione 0052. Copia, non modifica l'originale. Turni N → `durata_s` = N × 6; turni 0 (era: finché
+    non viene rimosso) → `perenne`; «finché lo mantiene» resta tale. La probabilità dell'effetto passa
+    nell'applicazione e l'effetto resta al 100%. Tutto il resto torna com'era."""
+    if not isinstance(e, dict):
+        return e
+    az = e.get("azione")
+    if not isinstance(az, dict) or az.get("op") != "status_applica" or "applicazione" in az:
+        return e
+    az = dict(az)
+    ap: dict[str, Any] = {"status_id": az.pop("status", "") or "", "stack": az.pop("stack", 1) or 1,
+                          "valore": az.pop("valore", 0) or 0}
+    turni = az.pop("turni", 0) or 0
+    if az.pop("finche_origine", False):
+        ap["finche_origine"] = True
+    elif isinstance(turni, (int, float)) and turni > 0:
+        ap["durata_s"] = int(turni) * TURNO_SECONDI
+    else:
+        ap["perenne"] = True
+    out = {**e, "azione": {**az, "applicazione": ap}}
+    p = e.get("probabilita")
+    if isinstance(p, (int, float)) and 0 < p < 100:
+        ap["probabilita"] = p
+        out["probabilita"] = 100
+    return out
+
+
 class Azione(_M):
     op: Literal[tuple(OPS)]  # type: ignore[valid-type]
-    status: Short = ""  # status_*: nome dello status (catalogo o personalizzato)
+    status: Short = ""  # status_*: nome di uno status del catalogo (app/status.py lo traduce in id, in un punto solo)
     stack: int = Field(1, ge=1, le=99)
     turni: int = Field(0, ge=0, le=99)
-    stat: Annotated[str, Field(max_length=20)] = ""  # stat_mod: chiave derivata o codice statistica
+    # status_applica (D124): la durata è «finché l'origine lo mantiene» (chi lo applica, con questa abilità); `turni`
+    # non conta. Il tempo non lo fa scadere: finisce quando l'origine muore, perde l'abilità, smette di mantenerlo o
+    # non è più insieme a chi lo porta (D126)
+    finche_origine: bool = False
+    # stat_mod, status_applica: a cosa si riferisce. Una statistica di combattimento (`STAT_COMBATTIMENTO`, vocabolario
+    # chiuso del motore), oppure una statistica del catalogo o un tipo di danno: nel catalogo per riferimento
+    # (`voce:<id>`), in ingresso anche con il codice («STR») o il nome («Ignis»)
+    stat: Annotated[str, Field(max_length=20)] = ""
     valore: Num = 0  # % (stat_mod, marchio…), turni (cd_mod), quantità generica
     pct: Pct = 0  # danno_e_cura: % del danno che diventa cura; esegui_sotto: soglia; resuscita: % vita; riflesso
-    risorsa: Literal["", "hp", "mp", "sp", "ki"] = ""
+    risorsa: CodiceRisorsa = ""  # op «risorsa»: codice minuscolo di una risorsa del catalogo ("" = mp)
     modo: Annotated[str, Field(max_length=20)] = ""  # risorsa: dai|togli|ruba · sposta: spingi|attira|scambia · turno_mod: extra|anticipa|ritarda · dispel: buoni|cattivi
-    nome: Short = ""  # evoca / trasforma / campo
+    # campo: il nome del campo (un testo: non indica una voce). evoca: la specie evocata,
+    # nel catalogo per riferimento alla voce del bestiario (`voce:<id>`), in ingresso con il nome
+    nome: Short = ""
     hp: Pos = 0  # evoca: vita della creatura
     eccesso_scudo: bool = False  # cura: la cura oltre il massimo diventa scudo
-    polarita: Literal["", "buono", "cattivo"] = ""  # status personalizzato: positivo o negativo
+    # solo nelle abilità scritte prima degli editor del catalogo: la polarità di un'etichetta che non è uno status
+    # del catalogo. Gli editor non la scrivono più: lì lo status si sceglie, e la polarità è la sua (D4)
+    polarita: Literal["", "buono", "cattivo"] = ""
     testo: Text = ""  # narrativo, o nota mostrata nel registro
+    # status_applica (D4, D131): l'applicazione dello status, nella forma comune di ogni veicolo
+    applicazione: ApplicazioneMech | None = None
+
+    @model_serializer(mode="wrap")
+    def _solo_se_c_e(self, handler):
+        """D124: `finche_origine` si scrive solo quando è vero; D131: `applicazione` solo quando c'è. Così le
+        meccaniche degli altri effetti restano identiche."""
+        d = handler(self)
+        if isinstance(d, dict):
+            if not d.get("finche_origine"):
+                d.pop("finche_origine", None)
+            if d.get("applicazione") is None:
+                d.pop("applicazione", None)
+        return d
 
 
 class Effetto(_M):
@@ -164,16 +298,28 @@ class Effetto(_M):
     ritardo: int = Field(0, ge=0, le=20)  # turni prima che scatti (bomba)
     figli: list["Effetto"] = Field(default_factory=list, max_length=6)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _forma_comune(cls, data):
+        return applicazione_comune(data)  # D131: la forma di prima di «applica status» diventa quella comune
+
+
+def probabilita_di(e: Effetto) -> float:
+    """La probabilità con cui un effetto scatta: quella della sua applicazione per un effetto che applica uno status
+    (D4, D131), quella dell'effetto per tutti gli altri."""
+    ap = e.azione.applicazione if e.azione.op == "status_applica" else None
+    return float(ap.probabilita) if ap is not None else float(e.probabilita)
+
 
 class Costo(_M):
-    risorsa: Literal[tuple(RESOURCES)] = "MP"  # type: ignore[valid-type]
+    risorsa: CodiceCosto = "MP"  # codice di una risorsa del catalogo, oppure «stack» o «cariche»
     valore: Pos = 0
     per: Literal["lancio", "turno"] = "lancio"
     status: Short = ""  # risorsa "stack": quale status si consuma
 
 
 class Cooldown(_M):
-    valore: int = Field(0, ge=0, le=999)
+    valore: int = Field(0, ge=0, le=CD_MAX)
     unita: Literal[tuple(CD_UNITS)] = "turni"  # type: ignore[valid-type]
 
 
@@ -189,7 +335,7 @@ class Durata(_M):
 
 
 class Interazione(_M):
-    dopo: Short  # nome di un'abilità o #etichetta
+    dopo: Short  # un'abilità o una #etichetta: come `Trigger.abilita` per «dopo_abilita»
     entro_turni: int = Field(1, ge=1, le=10)
     consuma_status: Short = ""
     effetto: Effetto
@@ -248,8 +394,22 @@ def mech_errors(m: Mech) -> list[str]:
         op = e.azione.op
         if op in ("danno", "cura", "danno_e_cura", "scudo", "risorsa") and e.formula is None:
             errs.append(f"{where}: «{OPS[op]}» ha bisogno di una formula.")
-        if op.startswith("status_") and not e.azione.status.strip():
+        elif op in OP_DANNO and m.tipo != "miracolo" and not e.formula.tipo.strip():
+            # D127; il tipo del danno di un miracolo lo dà il dominio del suo dio (D41), quando si salva
+            errs.append(f"{where}: «{OPS[op]}» chiede il tipo di danno (D127): una sfera, un dominio, uno status, "
+                        "oppure fisico, magico o puro.")
+        if op == "status_applica":
+            ap = e.azione.applicazione
+            if ap is None or (isinstance(ap.status_id, str) and not ap.status_id.strip()):
+                errs.append(f"{where}: scegli lo status.")
+            if e.azione.status or e.azione.stack != 1 or e.azione.turni or e.azione.finche_origine or e.azione.valore:
+                errs.append(f"{where}: status, durata, stack e intensità stanno nell'applicazione dello status (D131).")
+            if e.probabilita != 100:
+                errs.append(f"{where}: la probabilità di uno status sta nella sua applicazione (D131).")
+        elif op.startswith("status_") and not e.azione.status.strip():
             errs.append(f"{where}: scegli lo status.")
+        if op != "status_applica" and e.azione.applicazione is not None:
+            errs.append(f"{where}: solo «{OPS['status_applica']}» ha un'applicazione di status.")
         if op == "esegui_sotto" and not 0 < e.azione.pct < 100:
             errs.append(f"{where}: la soglia di esecuzione va tra 1 e 99%.")
         if op == "evoca" and (not e.azione.nome.strip() or e.azione.hp <= 0):
@@ -264,8 +424,21 @@ def mech_errors(m: Mech) -> list[str]:
                 errs.append(f"{where}: indica la percentuale.")
             if f.base == "dadi" and not f.dadi.strip():
                 errs.append(f"{where}: scrivi i dadi (es. 2d6+3).")
-            if f.tipo not in DAMAGE_TYPES:
-                errs.append(f"{where}: tipo di danno sconosciuto «{f.tipo}».")
+            if f.base == BASE_POTENZA and m.tipo not in ("miracolo", "passiva"):
+                # D199: l'effetto che una passiva aggiunge a un miracolo in uso usa la potenza di quel miracolo
+                errs.append(f"{where}: la potenza che dipende dalla Fede è dei miracoli, e degli effetti che una "
+                            "passiva aggiunge a un miracolo in uso (D199).")
+            if f.base == BASE_POTENZA and f.molt != "nessuno":
+                errs.append(f"{where}: la potenza di un miracolo non prende moltiplicatori di chi lo invoca.")
+            if f.molt == GRADO_SFERA and m.tipo != "incantesimo":
+                errs.append(f"{where}: il grado nella sfera è una grandezza degli incantesimi (D63).")
+            if f.molt == STATISTICA and not f.stat.strip():
+                errs.append(f"{where}: indica la statistica di chi usa che la formula legge (D193).")
+            if m.tipo == "miracolo" and (f.base in ("incantesimo", "arma") or f.molt in ("moltMag", "moltFis")):
+                errs.append(f"{where}: un miracolo non usa il moltiplicatore magico o fisico di chi lo invoca (D27). "
+                            "Usa la potenza del miracolo (a + b × Fede) oppure un valore fisso.")
+        if any(sc.da == GRADO_SFERA for sc in e.scaling) and m.tipo != "incantesimo":
+            errs.append(f"{where}: il grado nella sfera è una grandezza degli incantesimi (D63).")
         if e.bersaglio.forma == "catena" and e.bersaglio.n < 2:
             errs.append(f"{where}: una catena salta su almeno 2 bersagli.")
     if m.durata.tipo in ("turni", "canalizzato") and m.durata.turni < 1:
@@ -276,7 +449,13 @@ def mech_errors(m: Mech) -> list[str]:
     fus = {f.strip().casefold() for f in m.fusione if f.strip()}
     if m.fusione and len(fus) < 2:
         errs.append("Una fusione unisce almeno due incantesimi diversi già conosciuti.")
+    if m.tipo != "miracolo" and senza_tipo(m) and not any("(D127)" in e for e in errs):  # interazioni e rider
+        errs.append(ERRORE_SENZA_TIPO)
     return errs
+
+
+ERRORE_SENZA_TIPO = ("Un effetto che infligge danno chiede il tipo di danno (D127): una sfera, un dominio, uno status, "
+                     "oppure fisico, magico o puro.")
 
 
 def _walk(effs: list[Effetto]):
@@ -313,7 +492,9 @@ def _n(x: float) -> str:
 def describe_formula(f: Formula | None) -> str:
     if f is None:
         return ""
-    t = "" if f.tipo in ("magico", "fisico") and f.base in ("incantesimo", "arma") else f" {f.tipo}"
+    t = "" if not f.tipo or f.tipo in ("magico", "fisico") and f.base in ("incantesimo", "arma") else f" {f.tipo}"
+    if f.base == BASE_POTENZA and f.tipo in ("", "magico"):
+        t = ""  # il tipo non indicato: per il danno di un miracolo lo dà il dominio del dio (D41)
     b = f.base
     if b == "fissa":
         s = _n(f.min)
@@ -330,17 +511,29 @@ def describe_formula(f: Formula | None) -> str:
         s = f"{_n(f.pct)}% della vita {q} di {'chi lancia' if f.di == 'se' else 'del bersaglio'}"
     elif b == "pct_danno":
         s = f"{_n(f.pct)}% del danno inflitto"
+    elif b == BASE_POTENZA:
+        s = f"{_n(pct_potenza(f))}% della potenza"
     else:
         s = f"{_n(f.pct)}% del danno in eccesso"
-    if f.molt != "nessuno" and b not in ("incantesimo", "arma"):
-        s += f" × {MULTS[f.molt].lower()}"
-    elif b == "incantesimo":
+    if b == "incantesimo":
         s += " × molt. magico"
     elif b == "arma":
         s += " × molt. fisico"
+    if f.molt == STATISTICA:  # D208: anche sopra il moltiplicatore di «incantesimo» e «arma»
+        s += f" × {_n(f.coeff) + ' × ' if f.coeff != 1 else ''}{f.stat or 'statistica'}"
+    elif f.molt != "nessuno" and b not in ("incantesimo", "arma"):
+        s += f" × {MULTS[f.molt].lower()}" + (f" {f.sfera}" if f.molt == GRADO_SFERA and f.sfera else "")
     if f.penetrazione:
         s += f", penetrazione {_n(f.penetrazione)}%"
     return s + t
+
+
+def _durata(secondi: int) -> str:
+    """Una durata in secondi come la legge chi gioca: in turni se è un numero intero di turni, altrimenti in secondi."""
+    if secondi % TURNO_SECONDI == 0:
+        n = secondi // TURNO_SECONDI
+        return "1 turno" if n == 1 else f"{n} turni"
+    return f"{secondi} secondi"
 
 
 def describe_effect(e: Effetto) -> str:
@@ -361,12 +554,20 @@ def describe_effect(e: Effetto) -> str:
     f = describe_formula(e.formula)
     st = a.status
     dur = f" per {a.turni} turni" if a.turni else ""
+    ap = a.applicazione if op == "status_applica" else None
+    dur_ap = ""
+    if ap is not None:
+        st = str(ap.status_id)
+        dur_ap = (" finché lo mantiene" if ap.finche_origine else " finché non viene rimosso" if ap.perenne
+                  else f" per {_durata(ap.durata_s)}" if ap.durata_s else "")
     body = {
         "danno": f"infligge {f} {who}",
         "cura": f"cura {f} {who}" + (" (l'eccesso diventa scudo)" if a.eccesso_scudo else ""),
         "danno_e_cura": f"infligge {f} {who} e cura chi lancia del {_n(a.pct or 100)}% del danno",
         "scudo": f"dà uno scudo di {f} {who}{dur}",
-        "status_applica": f"applica {st}" + (f" ×{a.stack}" if a.stack > 1 else "") + f" {who}{dur}",
+        "status_applica": f"applica {st}" + (f" ×{ap.stack}" if ap is not None and ap.stack > 1 else "")
+                          + (f" (intensità {_n(ap.valore)})" if ap is not None and ap.valore and not e.formula else "")
+                          + f" {who}{dur_ap}",
         "status_rimuovi": f"rimuove {st} {who}",
         "status_consuma": f"consuma {st} {who}",
         "stat_mod": f"{'+' if a.valore >= 0 else '−'}{_n(abs(a.valore))}% {a.stat} {who}{dur}",
@@ -381,7 +582,6 @@ def describe_effect(e: Effetto) -> str:
         "turno_mod": {"extra": "concede un turno extra", "anticipa": "anticipa il turno",
                       "ritarda": "ritarda il turno"}.get(a.modo, "modifica i turni") + f" {who}",
         "copia": "ripete l'ultima abilità usata dal bersaglio",
-        "trasforma": f"assume la forma {a.nome}{dur}",
         "campo": f"crea il campo {a.nome}{dur}",
         "esegui_sotto": f"uccide {who} se ha meno del {_n(a.pct)}% di vita",
         "resuscita": f"riporta in vita un alleato al {_n(a.pct or 10)}% di vita",
@@ -400,8 +600,8 @@ def describe_effect(e: Effetto) -> str:
         "dopo_abilita": f"Dopo {e.trigger.abilita}", "soglia_hp": f"Sotto il {_n(e.trigger.soglia)}% di vita",
         "passivo": "Sempre"}[ev] + ", "
     s = pre + body
-    if e.probabilita < 100:
-        s += f" ({_n(e.probabilita)}% di probabilità)"
+    if probabilita_di(e) < 100:
+        s += f" ({_n(probabilita_di(e))}% di probabilità)"
     if e.critico:
         s += f" (+{_n(e.critico)}% critico)"
     if e.ritardo:
@@ -410,7 +610,8 @@ def describe_effect(e: Effetto) -> str:
         s += f"; se {('chi lancia' if c.soggetto == 'se' else 'il bersaglio')} {TESTS[c.test].lower()}"
         s += f" {c.status or c.testo or ''}".rstrip() + (f" {_n(c.valore)}" if c.valore else "")
     for sc in e.scaling:
-        s += f"; +{_n(sc.passo)}% per {SCALES[sc.da].lower()}" + (f" (max {_n(sc.max)}%)" if sc.max else "")
+        s += f"; +{_n(sc.passo)}% per {SCALES[sc.da].lower()}" + (f" {sc.sfera}" if sc.da == GRADO_SFERA and sc.sfera else "") \
+            + (f" (max {_n(sc.max)}%)" if sc.max else "")
     if e.figli:
         s += "; poi: " + "; ".join(describe_effect(x) for x in e.figli)
     return s[0].upper() + s[1:] if s else s
@@ -423,8 +624,7 @@ def describe(m: Mech) -> str:
         head.append(" + ".join(f"{_n(c.valore)} {c.status if c.risorsa == 'stack' else c.risorsa}"
                                + ("/turno" if c.per == "turno" else "") for c in m.costi))
     if m.cooldown.valore:
-        u = CD_UNITS[m.cooldown.unita]
-        head.append(f"CD {m.cooldown.valore} {'turno' if u == 'turni' and m.cooldown.valore == 1 else u}")
+        head.append(f"CD {cd_testo(m.cooldown)}")
     if m.usi:
         head.append(f"{m.usi.n}/{m.usi.per}")
     if m.timing != "mio_turno":
@@ -450,12 +650,182 @@ def describe(m: Mech) -> str:
     return " ".join(parts)
 
 
-def vocabulary() -> dict:
-    """Vocabolario per il client (Forgia, passo Meccanica)."""
+def _cd(cd) -> tuple[int, str]:
+    if cd is None:
+        return 0, "turni"
+    if isinstance(cd, dict):
+        return int(cd.get("valore") or 0), str(cd.get("unita") or "turni")
+    return int(cd.valore), cd.unita
+
+
+def cd_secondi(cd: "Cooldown | dict | None") -> int:
+    """Quanto dura una ricarica in secondi di tempo di gioco (D15, D73); 0 = nessuna ricarica."""
+    valore, unita = _cd(cd)
+    return valore * CD_SECONDI.get(unita, TURNO_SECONDI)
+
+
+def cd_lunga(cd: "Cooldown | dict | None") -> bool:
+    """La ricarica non è in turni di scontro: si conta sul tempo di gioco anche fuori dagli scontri e li attraversa."""
+    valore, unita = _cd(cd)
+    return unita != "turni" and valore > 0
+
+
+def cd_testo(cd: "Cooldown | dict") -> str:
+    """«3 turni», «1 giorno», «2 mesi»."""
+    valore, unita = _cd(cd)
+    return f"{valore} {CD_UNO.get(unita, unita) if valore == 1 else CD_UNITS.get(unita, unita)}"
+
+
+def sfere_citate(m: "Mech | dict | None") -> list[str]:
+    """Le sfere a cui si riferiscono le formule che usano il grado nella sfera (D63): un riferimento per ogni uso,
+    "" dove la formula non ne indica una. Lista vuota = nessuna formula lo usa."""
+    if m is None:
+        return []
+    d = m if isinstance(m, dict) else dump(m)
+    out: list[str] = []
+
+    def giu(effs) -> None:
+        for e in effs or []:
+            if not e:
+                continue
+            f = e.get("formula") or {}
+            if f.get("molt") == GRADO_SFERA:
+                out.append(str(f.get("sfera") or ""))
+            out.extend(str(sc.get("sfera") or "") for sc in e.get("scaling") or [] if sc.get("da") == GRADO_SFERA)
+            giu(e.get("figli"))
+    giu(d.get("effetti"))
+    giu([i.get("effetto") for i in d.get("interazioni") or []])
+    giu([r.get("effetto") for r in d.get("rider") or []])
+    return out
+
+
+def statistiche_citate(m: "Mech | dict | None") -> list[str]:
+    """Le statistiche di chi usa che le formule leggono (D193, moltiplicatore «statistica»): un riferimento per ogni
+    formula, senza ripetizioni. Lista vuota = nessuna formula ne legge una."""
+    if m is None:
+        return []
+    d = m if isinstance(m, dict) else dump(m)
+    out: list[str] = []
+
+    def giu(effs) -> None:
+        for e in effs or []:
+            if not e:
+                continue
+            f = e.get("formula") or {}
+            if f.get("molt") == STATISTICA and f.get("stat"):
+                out.append(str(f["stat"]))
+            giu(e.get("figli"))
+    giu(d.get("effetti"))
+    giu([i.get("effetto") for i in d.get("interazioni") or []])
+    giu([r.get("effetto") for r in d.get("rider") or []])
+    return list(dict.fromkeys(out))
+
+
+def resource_errors(m: Mech, codici) -> list[str]:
+    """Errori sulle risorse indicate da una meccanica: il costo e l'azione «risorsa» devono indicare una risorsa che
+    esiste nel catalogo. `codici` = codici delle risorse del catalogo (app/risorse.codici: {CODICE: id}). La risorsa
+    può essere indicata con il codice oppure, come nel catalogo, con il riferimento `voce:<id>`."""
+    noti = {str(c).upper() for c in codici}
+    if isinstance(codici, dict):
+        noti |= {f"VOCE:{v}" for v in codici.values()}
+    errs = []
+    for c in m.costi:
+        if c.risorsa not in COSTI_SPECIALI and c.risorsa.upper() not in noti:
+            errs.append(f"Costo: la risorsa «{c.risorsa}» non esiste nel catalogo.")
+
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    for e in effetti():
+        if e.azione.op == "risorsa" and e.azione.risorsa and e.azione.risorsa.upper() not in noti:
+            errs.append(f"Risorse: la risorsa «{e.azione.risorsa.upper()}» non esiste nel catalogo.")
+    return list(dict.fromkeys(errs))
+
+
+def damage_type_errors(m: Mech, tipi: dict | None) -> list[str]:
+    """Errori sui tipi di danno indicati da una meccanica: ogni formula deve indicare un tipo che esiste (D41).
+    `tipi` = la tabella dei tipi di danno del catalogo (app/status.tipi_danno). Come per le risorse, si controlla
+    dove c'è il catalogo: `parse` da solo non lo conosce."""
+    from . import tipi_danno as TD  # import locale: questo modulo resta senza dipendenze dal catalogo
+    errs = []
+
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    for e in effetti():
+        if e.formula is not None and e.formula.tipo and TD.risolvi(tipi, e.formula.tipo) is None:
+            errs.append(f"Tipo di danno sconosciuto «{e.formula.tipo}».")
+    return list(dict.fromkeys(errs))
+
+
+def senza_tipo(m: Mech) -> bool:
+    """D127: c'è un effetto che infligge danno senza il suo tipo? Per un miracolo si guarda dopo che il dominio del dio
+    gli ha dato il tipo (app/abilita.py, `mech_di_miracolo`)."""
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    return any(e.azione.op in OP_DANNO and e.formula is not None and not e.formula.tipo.strip() for e in effetti())
+
+
+def catalog_errors(m: Mech, codici, tipi: dict | None) -> list[str]:
+    """Tutto ciò che di una meccanica si controlla sul catalogo: le risorse e i tipi di danno che indica."""
+    return resource_errors(m, codici) + damage_type_errors(m, tipi)
+
+
+def status_names(m: Mech) -> list[str]:
+    """Ogni status indicato da una meccanica (azioni, condizioni, scaling, costi in stack, combo), senza ripetizioni.
+    Sono nomi: diventano id in un punto solo, `status.risolvi`."""
+    out: list[str] = []
+
+    def effetti():
+        yield from _walk(m.effetti)
+        yield from _walk([i.effetto for i in m.interazioni])
+        yield from _walk([r.effetto for r in m.rider if r.effetto])
+    for e in effetti():
+        out.append(e.azione.status)
+        ap = e.azione.applicazione
+        if ap is not None and isinstance(ap.status_id, str):
+            out.append(ap.status_id)
+        out += [c.status for c in e.condizioni] + [sc.status for sc in e.scaling]
+    out += [c.status for c in m.costi] + [i.consuma_status for i in m.interazioni]
+    return list(dict.fromkeys(x for x in out if x.strip()))
+
+
+def status_errors(m: Mech, noto) -> list[str]:
+    """Errori sugli status indicati da una meccanica: ognuno deve essere uno status del catalogo (D4: niente status
+    liberi, niente testo libero negli editor). `noto(nome)` dice se il nome, o il riferimento, è nel catalogo: lo dà
+    chi ha il catalogo (`status.risolvi`). Si controlla dove una meccanica viene scritta da un editor (Forgia, catalogo
+    delle abilità); le meccaniche già salvate sulle schede non si toccano."""
+    return [f"«{n}» non è uno status del catalogo: scegline uno dall'elenco, oppure crealo prima in Mondo → Catalogo → Status."
+            for n in status_names(m) if not noto(n)]
+
+
+def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | None = None) -> dict:
+    """Vocabolario per il client (Forgia, passo Meccanica). `risorse` = {CODICE: nome mostrato} delle risorse del
+    catalogo: diventano le scelte del costo, insieme a stack e cariche. `tipi_danno` = i nomi dei tipi di danno del
+    catalogo fra cui scegliere (app/tipi_danno.scelte); senza catalogo, i soli tre di sistema."""
+    from . import tipi_danno as TD
     return {"events": EVENTS, "reactive": sorted(REACTIVE_EVENTS), "sides": SIDES, "shapes": SHAPES, "reach": REACH,
-            "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": DAMAGE_TYPES, "tests": TESTS,
+            "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": list(tipi_danno) if tipi_danno is not None else TD.scelte(None), "tests": TESTS,
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
-            "resources": RESOURCES, "cd_units": CD_UNITS, "kinds": KINDS, "max_effects": MAX_EFFECTS}
+            "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "cd_max": CD_MAX, "kinds": KINDS,
+            "max_effects": MAX_EFFECTS}
+
+
+def usa_potenza(m: "Mech | dict | None") -> bool:
+    """La meccanica ha almeno un effetto che usa la base `potenza`? Accetta un `Mech` o il suo dict."""
+    if m is None:
+        return False
+    d = m if isinstance(m, dict) else dump(m)
+
+    def giu(effs) -> bool:
+        return any(bool(e) and ((e.get("formula") or {}).get("base") == BASE_POTENZA or giu(e.get("figli")))
+                   for e in effs or [])
+    return (giu(d.get("effetti")) or giu([i.get("effetto") for i in d.get("interazioni") or []])
+            or giu([r.get("effetto") for r in d.get("rider") or []]))
 
 
 def finite(x: Any) -> bool:

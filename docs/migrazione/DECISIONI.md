@@ -1,0 +1,5266 @@
+# Migrazione a entità: decisioni prese
+
+Le decisioni sono del Master/autore del progetto (24/11/2026) e rispondono alle domande di [ANALISI.md](archivio/ANALISI.md) §6. Sono vincolanti per lo schema e per il codice.
+**Regola generale: nessun codice finché lo schema delle tabelle e l'elenco delle domande aperte non sono stati approvati.**
+
+---
+
+## D1 — Incantesimi, miracoli e skill: tre livelli
+
+1. **Definizione base** (catalogo, una sola per tutti).
+   - "Dardo Arcano" esiste una volta sola, con id, nome, sfere e meccanica base.
+   - Funziona come un'interfaccia: tutti i PG che lo conoscono condividono questa definizione.
+   - Se il Master la modifica, la modifica vale per tutti.
+2. **Istanza del PG.**
+   - Dice "questo PG conosce quella definizione" e contiene solo i dati suoi: grado/ciclo, percentuale, usi.
+   - Ha sempre un riferimento obbligatorio per id alla definizione.
+   - Non copia mai né il nome né la meccanica.
+3. **Particolarità** (variante o specializzazione).
+   - Appartiene a un'istanza, non al catalogo.
+   - Aggiunge qualcosa alla base: non la sostituisce e non la modifica.
+   - Registra il tipo, chi l'ha concessa e a quale grado è nata.
+
+L'abilità effettiva di un PG **si calcola in lettura** (base + particolarità dell'istanza) e non viene mai salvata come copia.
+
+| Tipo | Variante | Specializzazione |
+|---|---|---|
+| Incantesimo | Sì, la crea il giocatore con l'uso | Al grado X |
+| Miracolo | Sì, ma la concede solo il Master (è il dio a donarla) | Al grado X |
+| Skill | No: sotto il grado X sono identiche per tutti | Al grado X |
+
+**Invarianti, da far rispettare nel codice e nei test:**
+- Due PG con lo stesso incantesimo hanno lo stesso `definition_id`.
+- Ogni riferimento (evoluzioni, cooldown, fusioni, trigger, ticket, diario) usa un id, mai il nome. Il nome serve solo a mostrare.
+- Una skill sotto il grado X non ha particolarità.
+- Una specializzazione richiede grado ≥ X.
+- Una variante di miracolo può crearla solo un utente Master.
+- Nessuna particolarità può togliere o riscrivere campi della base.
+
+**Migrazione:**
+- Le copie attuali in `active_skills` e `skills` diventano istanze collegate a una definizione.
+- Gli accorpamenti (es. "Dardo Magico" e "Dardo Arcano") vanno proposti in un **file di mappatura approvato dall'autore**. Nessuna fusione automatica per somiglianza di nome.
+- Le differenze fra una copia e la sua base diventano particolarità, da elencare per la revisione.
+- Le passive in `evoluzioni[]` diventano specializzazioni dell'istanza.
+
+## D2 — Cicli, passive ed evoluzioni
+
+> **Precisata da D144.** Il Master può anche scrivere direttamente rami, specializzazioni e varianti, senza richiesta.
+
+**Ciclo**
+- Ogni istanza (incantesimo, miracolo, skill) sale di grado fino a X. Arrivare a X chiude un ciclo.
+- I cicli possono ripetersi: nessun numero massimo.
+
+**Passiva** (vale per tutti e tre i tipi)
+- Nasce alla chiusura di un ciclo. Un'istanza può averne N.
+- È un bonus sempre attivo, legato all'istanza di quel PG. È **personale** e non sta nel catalogo.
+- La definisce il Master in base a come il giocatore ha usato l'abilità durante il ciclo. Non la sceglie il giocatore e non è calcolata.
+- È una feature meccanica strutturata, non testo libero. Riusa il modello `Mech` (trigger, condizione, effetto), con ogni riferimento per id. Esempi:
+  - "Ogni incantesimo della sfera Vis fa partire un Dardo Arcano di livello 1": il trigger punta alla sfera per id, l'effetto all'abilità per id.
+  - "Il primo attacco su un nuovo bersaglio è doppio."
+- Miracoli: identico. Il rapporto con il dio è un contesto facoltativo che il Master può considerare, non una formula. Va previsto il campo, non la logica.
+
+**Evoluzione delle skill** (solo skill)
+- Alla chiusura del ciclo il giocatore propone la skill successiva e il Master approva: Spada → Spada: Iaido → Spada Iaido: Fulmine.
+- È un **albero per PG**. Per aprire un secondo ramo il PG ricomincia il ciclo della skill madre: Spada → Spada: Scherma → …
+- Ogni nodo ha `parent_id`, grado e cicli propri, passive proprie.
+- La skill base è uguale per tutti; i PG si diversificano nei rami.
+
+**Contratto aperto** (per una futura generazione assistita)
+- Passive ed evoluzioni seguono sempre lo stesso percorso: proposta → validazione con lo schema → approvazione del Master → attivazione. Nessuna scrittura diretta.
+- Ogni proposta registra:
+  - l'autore (`giocatore`, `master`, più avanti `modello`);
+  - lo stato (`bozza`, `approvata`, `rifiutata`);
+  - la motivazione.
+- Serve uno **storico d'uso per istanza** (quando, su chi, insieme a cosa, con che esito), ricavato dallo storico degli scontri. È il materiale su cui il Master, o un modello, costruisce la passiva.
+- Lo schema della passiva ha una **versione**, così può cambiare senza rompere quelle già assegnate.
+
+## D3 — Sfere della magia
+
+**Il grado in una sfera resta una skill**, collegata alla sfera per id.
+
+**Modello**
+1. **Sfera** (catalogo): l'aspetto della realtà (Vis, Aqua, Ignis…).
+   - Ha id, nome, tipo di danno, sfera analoga e sfera opposta.
+   - È l'**unica fonte** per tipi di danno ed etichette (`#Vis`).
+   - Può avere un testo libero facoltativo sul significato dei gradi, senza modellarlo oltre.
+2. **Conoscenza della sfera**: una definizione di skill con il campo `sphere_id`.
+   - Ne esiste una per sfera.
+   - Rappresenta la teoria: quanto il personaggio comprende quell'aspetto della realtà.
+
+**Grado di un PG in una sfera**
+- È il grado della sua istanza di quella skill, cercata per `sphere_id`. Mai per nome e mai cercando "knowledge" nel tipo.
+- Come ogni skill, segue le regole di tutte le altre: cicli, passive, evoluzioni.
+- Un ramo evoluto eredita lo `sphere_id` della radice.
+
+**Conoscere non è saper lanciare**
+- La conoscenza di una sfera è indipendente dalla capacità di lanciare. Un fabbro che ha lavorato il fuoco tutta la vita può avere Ignis più alto di un mago alle prime armi: sa riconoscere e distinguere, non manipolare.
+- La capacità di lanciare viene dal possedere incantesimi e dai flag della classe, non dal grado nella sfera.
+- Nessuna regola deve dare per scontato "ha la sfera, quindi è un mago".
+- Le prove di conoscenza, riconoscimento e analisi usano il grado nella sfera, anche per chi non ha incantesimi.
+
+**Incantesimi come applicazione pratica**
+- **Schema:**
+  - Tabella di relazione `(incantesimo_id, sfera_id, grado_richiesto)`.
+  - `grado_richiesto` è nullable e oggi resta sempre NULL. NULL significa "non stimato", non "zero": nessun controllo.
+- **Regole:**
+  - Il motore usa la relazione solo per l'appartenenza: etichette, tipi di danno, ricerche per sfera e per intersezione di sfere.
+  - Le etichette e i tipi di danno di un incantesimo **si derivano dalle sue sfere**, non si scrivono a mano.
+  - Niente stime, formule o valori predefiniti per `grado_richiesto`, e i form della Forgia non lo chiedono.
+  - "Questo PG può comprendere questo incantesimo?" passa da un'unica funzione. Oggi restituisce sempre vero quando il grado è NULL.
+  - Gli incantesimi sono definizioni di catalogo: il motore verifica i requisiti, non compone mai effetti a partire dalle sfere.
+
+**Migrazione**
+- Le skill che rappresentano una sfera si collegano alla definizione giusta tramite il **file di mappatura** ("Acqua" → Aqua).
+- "Acqua: Flusso" e "Mens — Sesto Senso" vanno proposti come **rami evoluti** della skill di sfera, non come sfere nuove.
+- "Gravità" non è nel catalogo: va segnalata, non indovinata.
+- `spheres: ["Vis"]` sugli incantesimi diventa righe della tabella di relazione, con `grado_richiesto` NULL.
+- **Test:** dopo la migrazione Eric non deve più risultare a grado 0 nelle sue sfere.
+
+**Aperto:** se una skill ha rami evoluti, qual è il grado del PG? → vedi domanda aperta A1.
+
+## D4 — Status
+
+**Niente status liberi.** Ogni status è una definizione del catalogo, creata deliberatamente. Ciò che un portatore ha addosso è un'istanza di quella definizione.
+
+Lo status è un'entità del mondo, come una malattia: più veicoli diversi possono trasmetterla. Prende l'idea del componente ECS (dato piccolo e componibile, comportamento nel motore), non l'architettura: niente librerie ECS e nessuna riscrittura di Character o degli oggetti.
+
+**Tre forme**
+1. **Definizione** (catalogo, nel DB): id, nome, descrizione, categoria facoltativa (es. `forma`), flag di comportamento, `parent_id` facoltativo, durata suggerita facoltativa.
+2. **Applicazione** (dentro un veicolo): un unico oggetto valore validato con Pydantic, `{status_id, durata?, stack?, probabilita?}`. Ha la stessa forma in incantesimi, skill, armi, rivestimenti e passive.
+3. **Istanza** (sul portatore):
+   - ha un proprio id ed è collegata alla definizione (`status_id`) e al portatore (PG, PNG o creatura);
+   - i suoi dati sono propri e modificabili: durata, stack, origine;
+   - modificarla non tocca mai la definizione né le altre istanze.
+
+**Creazione**
+- Uno status si crea solo nel suo editor di catalogo, con un atto deliberato del Master. *(Precisata da D356: il Master lo crea anche dall'editor delle meccaniche, abbozzo con nome e polarità.)*
+- Gli altri editor (incantesimi, oggetti…) possono solo scegliere uno status esistente: niente testo libero e niente creazione al volo. *(Precisata da D356.)*
+- **Test:** non può esistere un "veleno" dentro un incantesimo che non sia lo status Veleno del catalogo.
+
+**Derivazione**
+- "Veleno forte" deriva da "Veleno" (`parent_id`). Eredita i flag del genitore, può aggiungerne o rafforzarne i valori e salva solo le differenze.
+- Per il motore un derivato è anche il suo genitore. Il controllo risale la catena dei `parent_id` in un'unica funzione.
+- Creare un derivato è l'unico modo corretto per avere una variante. Non si altera l'applicazione dentro l'incantesimo.
+
+**Veicolo facoltativo**
+- Uno status può arrivare da un veicolo (incantesimo, skill, arma, rivestimento) oppure dal Master direttamente, in qualunque momento, dentro o fuori da uno scontro.
+- L'origine è un dato facoltativo (`origine_tipo`, `origine_id`). Nell'applicazione diretta vale `origine_tipo = master`. *(Rappresentazione: scelta tecnica 11, la voce che l'ha causato oppure vuota per il Master.)*
+- Nessun controllo deve richiedere che un'istanza abbia un'origine.
+- Anche nell'applicazione diretta lo status si sceglie dal catalogo.
+
+**Durata e persistenza** — *le durate in turni sono superate da D15: le durate si salvano in secondi e scalano in ogni contesto.*
+- La durata è un numero di turni oppure perenne (resta finché qualcuno non la rimuove).
+- La decide chi applica; la definizione può solo suggerire un valore predefinito.
+- Le istanze sono salvate **sul portatore**, non nello stato dello scontro: restano anche fuori dai combattimenti.
+- I turni scorrono solo durante uno scontro.
+
+**Operazioni**
+- Le sole vie di scrittura sono tre: **applica**, **rimuovi**, **modifica** (allunga, accorcia, rendi perenne, cambia gli stack).
+- Il Master può eseguirle tutte, su qualsiasi portatore.
+
+**Tutto il resto è incapsulamento**
+- Scadenze, cure, immunità e trasformazioni sono funzioni scritte sopra le tre operazioni, senza campi nuovi nello schema. Se una regola sembra richiedere una modifica al modello: fermarsi e chiedere.
+- Cure e immunità seguono la derivazione, con un'unica funzione e senza eccezioni modellate.
+- Trasformazioni (Bagnato + Gelo → Congelato): prima va verificato come funziona oggi `diventa` e proposta una soluzione → vedi domanda aperta A3.
+
+**Comportamento dai flag**
+- Ogni controllo per nome del motore ("Invisibile", "Salvavita", "Legame", "Spine", "Rivelato", prefisso "Forma: ") diventa un flag o una categoria.
+- Si parte solo dai flag che sostituiscono questi controlli.
+- Gli effetti numerici stanno in una `Mech`, non in campi ad hoc.
+
+**Transizione**
+- I campi della `Mech` (`status`, `costi.status`, `diventa`) restano dove sono; cambia solo il contenuto, da nome a id.
+- Le API accettano ancora il nome e lo risolvono in id in **un unico punto**. Nel motore circolano solo id.
+
+**Migrazione**
+- `STATUS` di `status_catalog.py` diventa il seed del catalogo.
+- Gli status liberi trovati nei dati vanno **elencati**. Per ciascuno l'autore decide se è uno status esistente, un derivato, uno nuovo oppure va tolto.
+- I nomi che differiscono per maiuscole o grafia vanno nel file di mappatura, non fusi in automatico.
+- **Gli scontri vanno chiusi prima della migrazione**: lo storico resta un'istantanea.
+
+Lo status **non** è l'etichetta `#Vis`: le etichette derivano dalle sfere, gli status sono condizioni su un portatore.
+
+## D5 — Database
+
+**SQLite + Alembic. Postgres è rimandato e fuori da questa migrazione.**
+
+**Impostazione**
+- Alembic con `render_as_batch=True`.
+- Una convenzione di nomi per i vincoli sulla `MetaData`.
+- `PRAGMA foreign_keys=ON` su ogni connessione, tramite un listener sull'engine e con un test.
+- Una revisione iniziale che fotografa lo schema attuale; i database esistenti si marcano con `alembic stamp`.
+- `ensure_columns` e `create_all` all'avvio vengono **rimossi**: lo schema cambia solo tramite revisioni.
+
+**Ogni migrazione**
+- Una revisione per entità, in tre tempi:
+  1. **espandi**: tabelle nuove accanto ai JSON;
+  2. **trasforma**: riempi le tabelle nuove dai dati esistenti;
+  3. **contrai**: togli le colonne vecchie, in una revisione successiva e solo dopo conferma.
+- La trasformazione usa tabelle definite dentro la revisione, mai i modelli dell'app. Deve essere idempotente e partire dalla logica di `seed.migrate()`.
+- Durante la ricostruzione di una tabella le foreign key sono disattivate. Alla fine `PRAGMA foreign_key_check` deve risultare vuoto, altrimenti la migrazione fallisce.
+
+**Sicurezza dei dati**
+- Prima di ogni migrazione si fa una copia datata di `statisfy.db`.
+- Ogni revisione va provata su una copia del DB reale, non solo sul seed.
+- Il verificatore di integrità deve passare prima e dopo.
+
+**Vincoli**
+- `test_security.py` vieta l'SQL grezzo: si usano le operazioni di Alembic e SQLAlchemy Core. Un'eventuale eccezione vale solo per la cartella delle migrazioni e va proposta.
+- Niente funzioni specifiche di SQLite nel codice applicativo.
+
+## D6 — Classi, razze e ogni contenuto del mondo: catalogo aperto
+
+**Il mondo si scopre, non si progetta. Lo decide sempre il Master.**
+
+**Esistenza delle voci**
+- Non esiste un elenco chiuso di classi, razze, skill o titoli. Una voce nasce quando il Master la nomina per la prima volta, e da quel momento vale come se fosse sempre esistita.
+- Il sistema non chiede mai di definire qualcosa in anticipo per poter giocare. Funziona come una wiki: un link a una pagina che non c'è crea un abbozzo.
+
+**Definizione minima**
+- Bastano id e nome. Un campo vuoto significa "non ancora definito", non "nessun effetto".
+- Il motore funziona con definizioni incomplete e ignora ciò che manca senza dare errori.
+- Il Master ha una vista delle voci abbozzate: è un promemoria, non un blocco.
+
+**Creazione nel flusso di gioco**
+- Il Master crea una voce con un solo gesto, nel punto in cui gli serve. Esempio: scrive "Monaco" nella classe di un PG, la voce viene creata e assegnata.
+- Prima di creare, il campo cerca fra le voci esistenti e i loro alias.
+- Solo il Master crea; i giocatori scelgono o propongono.
+- Una proposta di un giocatore resta in attesa finché il Master la approva, la collega a una voce esistente o la rifiuta.
+
+**Retroattività**
+- Tutto punta per id, quindi completare una definizione vale subito per chi la possiede.
+- Distinzione:
+  - **tratti**: derivano dalla definizione e si calcolano in lettura (bonus di razza, flag di classe), quindi sono retroattivi;
+  - **dotazioni**: si ricevono una volta all'acquisizione (abilità ed equipaggiamento iniziali) e non si riassegnano in automatico.
+
+**Alias**
+- Una definizione ha un nome e un elenco di alias ("Umano", "Umana", "Umani"; "Dragonide", "Dragonborn") con un solo id.
+- Gli alias servono alla ricerca, non al motore.
+
+**Niente elenchi nel codice**
+- `rules.CLASSES`, `RACE_TEMPLATES`, `RACES_KNOWN` e i preset YAML diventano dati iniziali, non l'autorità su cosa esiste.
+- Niente Literal o enum per questi contenuti in `schemas.py` e `types.ts`: il frontend li legge dalle API.
+- Il comportamento viene da flag facoltativi sulla definizione, mai da controlli come `"chieric" in classe`.
+- Restano chiusi solo i vocabolari da cui dipende il motore: risorse, slot e le quattro statistiche di sistema.
+
+**Statistiche**
+- **Quattro chiuse**: STR, DEX, VIT, INT.
+  - Sono marcate `di_sistema`: esistono su ogni PG, non si possono eliminare e il codice non è modificabile.
+  - I codici si prendono dai dati attuali, senza rinominarli.
+  - Sono le uniche a cui il motore può riferirsi direttamente.
+- **Tutte le altre sono emergenti**: catalogo aperto, id e nome bastano.
+  - Un PG ha solo quelle che gli sono state assegnate: l'assenza è normale.
+  - Nome e codice sono modificabili.
+- **Formule derivate**
+  - Restano funzioni Python e possono leggere direttamente solo le quattro chiuse.
+  - Una statistica emergente si cerca per id o per flag con un'unica funzione, che restituisce "assente" quando il PG non ce l'ha. La formula gestisce l'assenza senza errori.
+  - `char_fede` usa un flag. La regex con l'elenco dei codici va eliminata.
+- **Riferimenti**: bonus dei titoli, requisiti e bonus degli oggetti, effetti di status e famigli puntano alla statistica per id.
+
+**Migrazione**
+- Le voci fuori catalogo ("Faro della Civiltà", "Domatore", "Monaco") vanno **elencate**; l'autore decide se sono nuove, alias o da correggere.
+- Le varianti di una razza vanno nel file di mappatura come alias.
+- `Character.classe` e `profile.razza` diventano id solo dopo la decisione. Finché una voce è in attesa, il dato originale resta intatto e leggibile.
+
+**Prima di implementare:** elencare tutte le formule derivate e i punti del motore che usano statistiche diverse dalle quattro chiuse (FIN, AUT, FED, KI…). Per ciascuno l'autore decide se diventa un flag, una dipendenza facoltativa o va rimosso → [INVENTARI.md](INVENTARI.md).
+
+## D7 — Import Excel: rimosso
+
+- **Rimosso e non riscritto.** Si eliminano la rotta, il codice di importazione e i componenti frontend che lo usano.
+- I test che dipendono dai `.xlsx` reali vanno **elencati prima di toccarli**, perché alcuni potrebbero verificare anche altro → [INVENTARI.md](INVENTARI.md).
+- Nessuna funzione sostituisce più per intero le liste di un PG. Il PATCH completo del Master è l'unico punto con questo rischio e va corretto perché conservi gli id.
+
+## D8 — Grado X che chiude un ciclo
+
+**Per definizione.** Ogni definizione di catalogo ha il suo X, con un valore predefinito.
+
+## D9 — Statistiche emergenti, risorse, Fede, modificatori e titoli
+
+Le decisioni riga per riga sono in [INVENTARI.md](INVENTARI.md) §0–§3 e valgono come queste. In sintesi:
+
+- **Risorse.** HP, MP e SP sono di sistema: esistono su ogni PG e non si eliminano, ma la formula del massimo è configurabile. KI e ogni risorsa futura sono voci di catalogo che il Master crea e assegna. Nessun elenco fisso di risorse nel codice.
+- **Formule come dato.** Massimi e rigenerazioni hanno la forma "base + termini (statistica per id × moltiplicatore)". Sono validate e mai interpretate come stringhe. Un termine su una statistica assente vale zero.
+- **Correzione a D6.** Restano chiusi solo gli slot, le quattro statistiche di sistema e le tre risorse di sistema.
+- **Fede.** È una statistica emergente con flag `fede`. Si possiede, non si spende. Non è un costo né un requisito: determina la potenza del miracolo (D16).
+- **Fortuna.** È una statistica emergente con flag `fortuna`. Bonus Fortuna `LCK / 100`, Evasione `(DEX + LCK) / 20` con la Fortuna e `DEX / 20` senza.
+- **Modificatori sulle derivate.** Titoli, passive e status possono modificare il valore di una derivata, anche il suo divisore. Non ci sono tetti né normalizzazioni.
+- **Titoli.** Un titolo può concedere passive e attive per id. Sono tratti: chi perde il titolo le perde. Un titolo `unico` ha un solo possessore.
+- **"Re dei Giochi"** è un titolo unico. La passiva porta il Bonus Fortuna a `LCK / 50`. L'attiva "All In" è uno status su se stessi di 10 turni che porta il divisore a 1 e sostituisce quello della passiva. Alla scadenza il Master riceve un avviso.
+- **Statistiche emergenti** (FIN, AUT, CHA, WIS, SHA, LCK, KI, Fede): nessun trattamento speciale nel codice. La Forgia propone le quattro di sistema più tutte quelle del catalogo.
+- **Import Excel.** I test sostitutivi si scrivono prima di eliminare quelli vecchi. I due `.xlsx` reali si cancellano.
+
+---
+
+## D10 — Grado con rami evoluti (risposta ad A1)
+
+**Non esiste "il grado" unico.** Esistono due letture distinte, e chi chiama deve dire quale gli serve. La regola vale per le sfere e per ogni skill (Spada e i suoi rami).
+
+1. **Grado complessivo (ampiezza).**
+   - È la somma del grado della radice e dei gradi di tutti i rami, a qualsiasi profondità. Esempi: Aqua X con due specializzazioni a VI → 22; Spada III con trenta specializzazioni a II → 63.
+   - Può superare X senza limite. Misura quanto si è studiata la disciplina, non quanto la si padroneggia.
+   - Non è mai un criterio automatico di accesso a qualcosa.
+2. **Paradigma scelto all'uso.**
+   - Quando usa un incantesimo o una skill, il giocatore sceglie con quale nodo dell'albero lo esegue: la radice ("Vis") o una specializzazione ("Vis: Fisica quantica"). Il grado usato è quello del nodo scelto.
+   - Più nodi (specializzazione e sotto-specializzazione) si combinano solo se ciascuno è a grado X; in quel caso i gradi si sommano.
+   - La scelta si registra con l'azione (tiro, uso dell'abilità), per id dei nodi.
+
+**Padronanza.** Un nodo è padroneggiato quando è a grado X. È l'unica condizione usata dalle regole (combinare nodi, chiudere un ciclo).
+
+**Nessuna soglia decide da sola.** Il sistema calcola e mostra questi numeri; non concede né vieta nulla in base a essi. Giudica il Master. `grado_richiesto` resta NULL e "può comprendere questo incantesimo?" risponde sempre vero.
+
+**Nel codice.** Tre funzioni separate: grado complessivo di una radice, grado di un nodo, verifica di padronanza. Prima di implementare vanno elencati tutti i punti che chiamano `sphere_grade`, con la lettura proposta per ciascuno: decide l'autore → [SCHEMA.md](SCHEMA.md) §7.
+
+## D11 — X predefinito (risposta ad A2)
+
+X è il numero romano: **10**.
+
+## D12 — Combinazioni fra status (risposta ad A3)
+
+**Le combinazioni sono proposte, gestite dal sistema delle richieste. Il sistema le riconosce e le suggerisce; non le applica mai da solo.**
+
+- **Regole**: dati di catalogo creati dal Master, `(status_a_id, status_b_id, risultato_id)`. L'ordine non conta; il risultato è uno status del catalogo. Una regola vale anche per i derivati (stessa funzione che risale i `parent_id`). L'elenco parte vuoto.
+- **Flusso**:
+  - quando a un portatore si applica uno status che con uno già presente corrisponde a una regola, si crea una richiesta `combinazione_status`, chiunque abbia applicato lo status;
+  - lo status si applica subito: la trasformazione è un passo successivo e non blocca mai lo scontro;
+  - il Master vede la proposta ("Bagnato + Gelo → Congelato"); se le combinazioni possibili sono più di una, le vede tutte e ne sceglie al massimo una;
+  - accettare esegue la trasformazione con le operazioni di base (rimuovi i due, applica il risultato); rifiutare chiude la richiesta e non succede altro.
+- **Cosa non cambia**: il Master può sempre ottenere lo stesso effetto a mano; le abilità che consumano uno status restano costi della `Mech`; la soglia sullo stesso status (3 Gelo → Congelato) resta automatica. Nessun campo nuovo su definizione o istanza dello status, solo la tabella delle regole.
+
+## D13 — Principio: proposta e decisione
+
+**Oggi lo strumento è un assistente da tavolo: propone, e decide il Master. In futuro il decisore potrebbe essere un modello, un programma separato con le sue rotte. Il cambio non deve richiedere di riscrivere nulla.**
+
+- **Il sistema delle richieste (`Ticket`) è il canale unico** per tutto ciò che attende una decisione: combinazioni fra status, passive ed evoluzioni di fine ciclo, voci di catalogo proposte dai giocatori. Niente meccanismi paralleli. È l'interfaccia stabile fra il gioco e chi decide.
+- **Ogni richiesta garantisce**:
+  - un tipo esplicito da un elenco chiuso (`combinazione_status`, `evoluzione`, `passiva`, `voce_catalogo`, `miracolo` (D16), `class_up` (D18)…). Con D32 `passiva` coincide con `specializzazione`;
+  - un contenuto strutturato e validato per tipo, con ogni riferimento per id (oggi `meta.skill` contiene un nome: va corretto);
+  - tutto il contesto per decidere senza guardare lo schermo: chi, cosa, su quale portatore, quali alternative;
+  - uno stato (in attesa, accettata, rifiutata) e un esito strutturato: la decisione e chi l'ha presa. Il decisore può anche **accettare modificata** la proposta (D16);
+  - risolvere la richiesta è l'unica via per applicarne l'effetto.
+- **Vincoli**: una richiesta non blocca mai il gioco; nessuna logica di conferma nei componenti del frontend (la finestra del Master è un client di queste rotte); nessuna autenticazione, rotta o integrazione per un modello ora: basta il contratto.
+
+## D14 — Ordine di rilascio (risposta ad A4)
+
+- **Un'entità alla volta, seguendo le dipendenze.** Non si implementa mai qualcosa che non ha già ciò di cui ha bisogno.
+- Unica eccezione: le integrazioni con un modello linguistico verranno in futuro. Per ora esiste solo il contratto, e il programma non deve averne bisogno per funzionare.
+- Statisfy Sheet Manager deve gestire il gioco con un Master umano, che abbia o no un agente a disposizione.
+
+## D15 — Tempo e rigenerazione (risposta ad A5)
+
+**Il tempo è una grandezza del sistema, misurata in secondi. Esiste una sola operazione che lo fa avanzare, e tutto ciò che dipende dal tempo reagisce a quella.**
+
+- **Operazione unica**: `avanza_tempo(personaggi, durata, contesto)`.
+  - `durata` è in secondi.
+  - `contesto` dice cosa fanno i personaggi in quel tempo (combattimento, riposo, studio, meditazione, caccia…).
+  - Si applica a un insieme di personaggi, non al mondo: due personaggi possono passare lo stesso tempo in contesti diversi.
+  - È l'unico punto del sistema in cui il tempo passa.
+- **Chi la chiama**:
+  - il motore di combattimento, a fine turno: 6 secondi, contesto `combattimento`. La durata del turno è una costante definita in un solo punto;
+  - il Master fuori dal combattimento, scegliendo personaggi, durata e contesto.
+  - Nessun timer, nessun processo in background, nessun uso dell'ora reale.
+- **Contesti**: voci di dati che il Master può creare. Il motore non ne tratta nessuno in modo speciale: `combattimento` è solo il contesto che passa quando chiama l'operazione.
+- **Reazioni al tempo**: ogni reazione è una funzione separata, registrata sull'operazione.
+  - Ora se ne implementano due: rigenerazione delle risorse; durata degli status (scala e, a zero, lo status scade).
+  - Si devono poter aggiungere senza toccare l'operazione, ma non ora: avanzamento delle abilità (farming, studio), scontri ripetuti nei campi di caccia, effetti del riposo.
+- **Rigenerazione**:
+  - sta nella definizione della risorsa, una regola per contesto: `{contesto, formula, ogni: secondi}`;
+  - seed di KI: `VIT / 30` ogni 6 s in `combattimento`; `VIT / 15` ogni 60 s in `fuori`; `VIT / 5` ogni 60 s in `meditazione`;
+  - senza una regola per il contesto in corso la risorsa non si rigenera;
+  - la rigenerazione non supera mai il massimo.
+- **Durate**:
+  - ogni durata si salva in secondi; in combattimento si mostra in turni (secondi / 6);
+  - **sostituisce D4**: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi contesto. "Perenne" resta com'era.
+
+## D16 — Miracoli e Fede (risposta ad A6)
+
+> **Completata da D137.** Il dio è una fonte: concede a chi gli è devoto.
+
+**Un miracolo è strutturalmente un incantesimo, con due differenze: lo concede il dio, e la sua potenza dipende dalla Fede di chi lo invoca. La Fede non è un costo e non è un requisito.**
+
+- **Uguale agli incantesimi**: definizione di catalogo, istanza del personaggio, cicli fino a X, passive definite dal Master, stessa `Mech`. La definizione punta al dio per id.
+- **Differenza 1: chi lo concede.**
+  - Una definizione di miracolo o una sua variante entra nel catalogo solo per decisione del Master.
+  - I giocatori possono proporre un miracolo (preghiera, studio teologico, qualunque via il narrato permetta) con una richiesta di tipo `miracolo`. Il wizard della Forgia resta disponibile ai giocatori, ma produce una richiesta, non una definizione.
+  - La richiesta contiene la bozza, il dio per id e la motivazione narrativa del giocatore.
+  - Il decisore può accettarla, rifiutarla o **accettarla modificata** (è il dio a confezionare il miracolo). Questo terzo esito vale per **tutti** i tipi di richiesta.
+  - Se il sistema non sa valutare se una via narrativa è legittima, non ci prova: giudica il decisore.
+- **Differenza 2: potenza = `a + b × Fede`.**
+  - `a` è ciò che il miracolo fa senza Fede; `b` quanto aggiunge ogni punto di Fede.
+  - Si decidono alla creazione e appartengono alla definizione. Nessun valore predefinito né preset. "Standardizzato" (a alto, b basso) o "speciale" (a basso, b alto) sono conseguenze dei valori, non categorie nel codice.
+  - Senza Fede la potenza è `a`. Nessun tetto. La Fede si legge dalla statistica con flag `fede`.
+  - Gli incantesimi non hanno questa scala.
+  - Seed, un solo miracolo: Cura, `a = 50`, `b = 0,1`.
+- **Valori provvisori, da tarare giocando.**
+  - Il Master li modifica dall'editor del miracolo, con effetto immediato su chi lo possiede, senza migrazioni né rilasci.
+  - L'editor mostra un'anteprima della potenza per alcuni valori di Fede (0, 100, 500, 1000).
+  - I test verificano la formula con valori definiti nel test, non i numeri del seed: Fede assente → `a`; Fede 0 → `a`; Fede 1000 con `a = 50`, `b = 0,1` → 150.
+- **Cosa sparisce**: "FEDE 30" come costo nel modello della Forgia; FEDE da ogni elenco di risorse e costi. Il costo di un miracolo si imposta alla creazione (una risorsa qualsiasi o nessuna); il modello predefinito non ha costo. Si aggiunge `miracolo` ai tipi di richiesta.
+- **Favore del dio**: contesto facoltativo che il decisore considera, **non entra nella formula**. Il dio si raggiunge per id.
+- **Prima di implementare**: mostrare come `char_fede` è usata oggi e proporre a quale valore della `Mech` corrisponde la potenza, anche per un miracolo con più effetti numerici → [SCHEMA.md](SCHEMA.md) §9.
+
+## D17 — Precedenza fra modificatori (risposta ad A7)
+
+> **Rivista da D113.** Per l'origine di un modificatore non si dice più «attiva» o «passiva», parole che si confondono
+> con i tipi di abilità: si dice **effetto in corso** (una riga di uno status) ed **effetto permanente** (una riga di
+> un'abilità passiva o della lista di statistiche di una fonte). Lo decide ciò che porta la riga: la colonna
+> `modificatore.fonte` non c'è più (revisione `0037`). Fra due `imposta` prevale l'effetto in corso; fra due dello
+> stesso tipo vince l'ultimo attivato. I test qui sotto restano veri con le parole nuove (scelte 2520–2523).
+
+**Ogni modificatore ha un tipo (`imposta` o `aumenta`) e una fonte (`passiva` o `attiva`).**
+
+- `imposta` fissa un valore o un parametro della formula (per esempio il divisore del Bonus Fortuna) e sovrascrive la base. `aumenta` aggiunge un bonus percentuale.
+- Fonte `passiva`: effetti sempre attivi (passive di titoli, passive dei cicli). Fonte `attiva`: effetti in corso con una durata (status, abilità attive).
+- **Ordine di calcolo**:
+  1. valore base dalla formula;
+  2. se c'è almeno un `imposta`, il suo valore sostituisce la base. Un attivo prevale su un passivo; fra due della stessa fonte vince l'ultimo attivato;
+  3. tutte le percentuali `aumenta`, passive e attive, si **sommano** e si applicano una sola volta al valore del passo 2 (+20% e +30% danno +50%).
+- Un `imposta` non annulla i bonus percentuali: è il punto di partenza su cui si applicano.
+- Tipo e fonte sono dati del modificatore; nessun caso speciale per nome. Ogni modificatore attivo registra il momento di attivazione.
+- Un'unica funzione per tutte le derivate. `explain` elenca i modificatori applicati e quelli scartati, con il motivo. Nessun tetto.
+- **Test** (LCK 1500, base `LCK / 100`):
+  - nessun modificatore → 15;
+  - passiva "Re dei Giochi" (`imposta` divisore 50) → 30;
+  - più "All In" (`imposta` divisore 1, attivo) → 1500, con la passiva scartata;
+  - "All In" scade → 30;
+  - passiva più due status +20% e +30% → 45;
+  - "All In" più un +50% → 2250;
+  - due status attivi che impostano il divisore a 1 e poi a 10 → vince il secondo: 150.
+
+## D18 — Talenti, classi, concessioni e rarità (risposta ad A8)
+
+**Un talento è un'entità di catalogo a sé (definizione più istanza). Ora si migra solo l'esistente e si prepara lo schema. Punti talento, mercato, evoluzione e class up sono sviluppo futuro: vanno previsti nel contratto, non implementati.**
+
+### Da fare adesso
+- **Talenti**:
+  - definizione nel catalogo aperto: id, nome, descrizione, rarità facoltativa;
+  - istanza sul personaggio: punta alla definizione e registra la rarità a cui il personaggio lo possiede;
+  - i talenti esistenti (Corax, Kelvin, Deniel) non si convertono in automatico: si elencano e decide l'autore. Casi noti: "Ispeziona" è sia skill sia talento; "Underdog" è sia titolo sia talento; "Re dei Giochi" diventa un titolo;
+  - non si deduce nulla dal nome ("Finesse I" non implica un grado);
+  - gli effetti restano testo descrittivo; nessun riconoscimento per nome nel motore.
+- **Classi (solo schema)**:
+  - la definizione ha `parent_id` e rarità facoltativi: stesso schema ad albero di skill e status;
+  - il personaggio non ha una stringa "classe" ma un elenco di classi acquisite, ciascuna per id con il livello a cui l'ha ottenuta; la classe attuale è l'ultima.
+- **Concessioni**: il meccanismo dei titoli che concedono abilità va costruito in modo generico. Una concessione è `{tipo di entità, id, parametri}` e distingue il tratto (vale finché si possiede la fonte) dalla dotazione (ricevuta una volta). I talenti useranno la stessa struttura: niente secondo meccanismo.
+- **Rarità**: scala chiusa e ordinata a otto livelli (Comune, Non comune, Raro, Epico, Unico, Leggendario, Mitico, Divino), con chiave stabile distinta dal nome mostrato. Confronto con `RARITY_SCALE` → [SCHEMA.md](SCHEMA.md) §10.
+- **Da non fare adesso**: punti talento, mercato, assegnazione per livello, class up, libri abilità, effetti meccanici dei talenti.
+
+### Il modello a cui tendere (solo contratto)
+- **Cos'è un talento**: un contenitore finito e raro di concessioni, anche lo strumento con cui il Master prepara e concede oggetti, classi, razze e abilità degne di nota. Esempi:
+  - Comune: "Scudo" sblocca l'incantesimo Scudo; "Wealthy" dà 500 corone;
+  - Non comune: "Berserker Rage" (abilità attiva); bonus all'apprendimento degli incantesimi elementali;
+  - Raro: "Schermidore" sblocca Spada al grado 3;
+  - Epico: "Bevisangue", 1,5% di vita sul danno fisico;
+  - Unico: "Memoria Eidetica";
+  - Leggendario: "Saggio", discendenza da un personaggio noto;
+  - Mitico: accesso alle classi Mitiche, immunità di una stirpe, "Lingua di Verità";
+  - Divino: non dovrebbe esistere; è ciò che il Master concede quando qualcosa è fuori dal mondo.
+- **La rarità è una condizione, non una valuta**:
+  - un punto talento ha una rarità e si spende solo per un talento o un'evoluzione della stessa identica rarità;
+  - nessun cambio, conversione o somma fra rarità; niente saldo numerico unico. Sono punti distinti, ciascuno con rarità e origine (livello, libro abilità, concessione del Master);
+  - un punto si può conservare e spendere più avanti, anche per un cambio di classe.
+- **Evoluzione di un talento**: sale di rarità spendendo un punto della rarità successiva; la definizione elenca cosa concede a ogni rarità. Esempio, "Scudo" sblocca l'incantesimo Scudo al grado: Comune 1, Non comune 3, Raro 6, Epico 9, Unico 15, Leggendario 30, Mitico 60, Divino 100. Per questo l'istanza registra già la rarità posseduta.
+- **Mercato**:
+  - non è uguale per tutti: un talento diventa disponibile a un personaggio quando ne sblocca le condizioni, narrative e valutate dal decisore. Nel modello è un'offerta resa disponibile a quel personaggio, per id;
+  - un punto ha due usi, entrambi alla sua esatta rarità: un talento nuovo fra quelli disponibili, o l'evoluzione di uno posseduto;
+  - se nessuna strada è aperta il punto resta in attesa. Nessun rimborso, conversione o alternativa automatica.
+- **Livelli e punti**: livelli da 1 senza massimo. Punti per livello (scala attuale):
+
+  | Livello | Rarità | Livello | Rarità |
+  |---|---|---|---|
+  | Libro Abilità | Comune | 40 | Non comune |
+  | 5 | Comune | 45 | Comune |
+  | 10 | Comune | 50 | Epico |
+  | 15 | Non comune | 55 | Non comune |
+  | 20 | Comune | 60 | Raro |
+  | 25 | Raro | 65 | Raro |
+  | 30 | Comune | 70 | Comune |
+  | 35 | Non comune | 75 | Non comune |
+
+  - Al livello 100: Unico, che il Master può alzare.
+  - La scala è incompleta di proposito: 80–95 e oltre il 100 non sono definiti, e oltre il 100 non ripete i primi cento. Non si estrapola: un livello senza voce non dà punti.
+  - È una tabella di dati, una riga per livello, senza formula.
+- **Class up**:
+  - ogni 100 livelli (100, 200, 300…): per la classe equivale a portare una skill a X;
+  - il personaggio sceglie una specializzazione della propria classe (un Guerriero al 100: Berserker, Cavaliere, Spadaccino). È una classe figlia di rarità superiore, che eredita i tratti della madre e ne aggiunge;
+  - in quelle soglie il Master concede anche punti talento eccezionali, da Unico in su; alcune classi possono fare eccezione;
+  - non è automatico: alla soglia si crea una richiesta `class_up`, risolta dal decisore;
+  - il cambio verso un altro albero è un'aggiunta all'elenco delle classi acquisite.
+- **Il vantaggio è una conseguenza**: chi cambia classe prima del 100, o conserva il punto giusto, parte da una classe Non comune e sale da lì. Lo scarto di potenza deve emergere dal modello; nessuna regola lo produce o lo limita.
+- **Libri abilità**: oggetti che danno un punto talento. Sono ricompense molto più rare della loro rarità nominale (un libro Comune vale come ricompensa Epica). Leggendari, Mitici e Divini sono eventi di campagna.
+
+## D19 — Creature (risposta ad A9)
+
+Per il momento si crea il **contratto delle creature come entità**: definizione nel catalogo (il bestiario) e istanza, così che anche una creatura sia un portatore di status come PG e PNG. Il contratto è lo schema ([SCHEMA.md](SCHEMA.md) §4.6b); l'uso nello scontro arriva quando lo si implementa.
+
+## D20 — Rami condivisi (risposta ad A10)
+
+Una sola definizione: "Spada: Iaido" è una voce di catalogo che deriva da Spada. Gli alberi restano personali tramite l'istanza, e le passive restano dell'istanza.
+
+## D21 — Colonna `titoli` delle statistiche (risposta ad A11)
+
+**La verità del dato sta nelle entità.** Le schede verranno rigenerate: la colonna `titoli` non si ricostruisce né si riconcilia. Il contributo dei titoli si calcola dai titoli posseduti; se un valore di oggi non torna, vale quello calcolato.
+
+## D22 — Storico d'uso (risposta ad A12)
+
+Parte vuoto dalla migrazione. Gli scontri passati restano consultabili come istantanee ma non alimentano le passive.
+
+## D23 — SQL nelle migrazioni (risposta ad A13)
+
+Eccezione unica a "niente SQL grezzo": istruzioni **PRAGMA** (attivare le FK, `foreign_key_check`), solo nella cartella delle migrazioni e nel listener delle FK. `test_security.py` la verifica; qualunque altro SQL grezzo resta vietato.
+
+## D24 — Stati delle richieste di decisione (risposta ad A14)
+
+Si riusano gli stati esistenti: in attesa = `aperta` o `in_esame`; accettata e accettata modificata = `risolta`, distinte dall'esito strutturato; rifiutata = `respinta`. `ritirata` vale solo per le richieste scritte da un giocatore, non per quelle del sistema.
+
+## D25 — Bonus fissi (risposta ad A15)
+
+Terzo tipo di modificatore, **`somma`**. Ordine di calcolo, che completa D17: base → `imposta` → `+ somma` dei bonus fissi → `× (1 + Σ aumenta)`. Un solo meccanismo per titoli, oggetti, passive e status.
+
+## D26 — Valori di seed (risposta ad A16) e regola per le domande
+
+- La rigenerazione degli HP **non è una decisione di schema, è un dato di seed**: `VIT / 10` ogni 60 s, nel contesto in cui vale oggi. Il Master la corregge dall'editor.
+- "Nessuna rigenerazione in combattimento o in meditazione" non si decide né si scrive: è l'assenza di una regola per quel contesto.
+- I contesti sono voci di dati aperte, non un elenco chiuso. Ogni elenco fisso nello schema (enum, Literal, costanti) va segnalato.
+- **Regola generale**: se la risposta è un valore che il Master può cambiare dopo dall'interfaccia, non si chiede. Si usa il valore attuale, si annota come **seed provvisorio** e si va avanti. Si chiede solo ciò che cambia lo schema o il comportamento del motore.
+
+## D27 — Potenza dei miracoli nella meccanica (risposta ad A17)
+
+- Una coppia `a`, `b` per miracolo. Ogni effetto numerico può usare la base `potenza` con una percentuale; gli effetti che non la usano hanno un valore fisso.
+- Nessun `moltMag` né altri moltiplicatori generici di chi lancia.
+- Restano i modificatori di D17/D25: passive dell'istanza del miracolo, status e titoli possono agire sulla potenza con `imposta`, `somma` e `aumenta`.
+- Il favore del dio esce dalla formula e non si calcola. Può essere espresso solo come modificatore `aumenta` sulla potenza, applicato dal decisore.
+- I modificatori del bersaglio (resistenze, difese) si applicano come per ogni altro effetto.
+- La base `potenza` è ammessa solo nei miracoli.
+- **Conversione dei miracoli esistenti, senza cambiarne l'effetto**:
+  - valore principale `V` → `a = V`, `b = V / 100`, effetto al 100% (riproduce il vecchio `× (1 + Fede / 100)`);
+  - ogni altro valore numerico `Vi` → percentuale `Vi / V`;
+  - durate e conteggi non si convertono: restano fissi. I casi in cui oggi la Fede scala qualcosa che non è danno o cura sono in [SCHEMA.md](SCHEMA.md) §9.
+
+## D28 — Formule con il massimo di una risorsa (risposta ad A19)
+
+Un termine di formula può riferirsi al massimo di una risorsa invece che a una statistica (MP = MP max × 15 / 100). La formula del massimo di una risorsa non può riferirsi al proprio massimo né creare riferimenti circolari fra risorse: questi casi si rifiutano con un errore chiaro.
+
+## D29 — Chi rigenera (risposta ad A20)
+
+Ogni portatore che possiede la risorsa: PG, PNG e creature. Cambia rispetto a oggi, dove MP e SP si rigenerano solo per i PG.
+
+## D30 — Soglie sul grado delle sfere (risposta ad A21)
+
+- Si tolgono il blocco al Grado I e l'opzione "forza": si può possedere un incantesimo senza conoscerne la sfera.
+- La Forgia mostra il grado e il confronto con il livello di lancio, solo come informazione.
+- **L'overcast resta automatico.** Non è un permesso, è una conseguenza: non rientra in "nessuna soglia decide da sola".
+  - Si calcola **al momento del lancio**, sul grado del nodo scelto come paradigma, non all'assegnazione.
+  - Il Master può toglierlo o modificarlo a mano dopo il lancio.
+- **Grado VII per gli incantesimi combinati (A23)**: non è più un requisito. Si può lanciare un incantesimo combinato anche sotto il Grado VII in una sfera: conta come overcast, come per ogni incantesimo.
+
+## D31 — Come si pongono le domande
+
+- Si chiedono solo le **regole del gioco**: ciò che cambia quello che succede al tavolo, o che richiede di sapere come funziona il mondo.
+- Le **scelte di costruzione** le prende chi implementa: quando il gioco fa già una cosa e si tratta solo di rappresentarla, si adotta l'opzione consigliata, purché il comportamento attuale resti identico. Ognuna si annota in una riga in "Scelte tecniche" qui sotto, in linguaggio non tecnico.
+- Nel dubbio si chiede, descrivendo cosa cambierebbe al tavolo, non nello schema.
+- I valori che il Master può cambiare dall'interfaccia non si chiedono: sono seed provvisori (D26).
+
+## D32 — La passiva di fine ciclo è la specializzazione
+
+Le particolarità sono due:
+- **variante**: cambia come il personaggio usa la sua versione dell'abilità, prima della chiusura del ciclo (incantesimi: il giocatore con l'uso; miracoli: solo il Master; skill: nessuna);
+- **specializzazione**: il bonus sempre attivo assegnato dal Master alla chiusura di un ciclo. È la "passiva" di D2.
+
+Il ramo evoluto ("Spada: Iaido") non è una particolarità: è un nodo nuovo dell'albero.
+
+## D33 — Le specializzazioni agiscono con i modificatori
+
+Una specializzazione può agire su statistiche, derivate, risorse e potenza con le regole di D17 e D25, passando dalla stessa funzione unica di tutti gli altri modificatori. Fonte `passiva`.
+
+## D34 — Nomi uguali fra tipi di abilità diversi
+
+Un miracolo e un incantesimo con lo stesso nome devono poter coesistere. L'unicità del nome vale dentro lo stesso tipo di abilità. Il dio non conta: due miracoli di dei diversi non possono avere lo stesso nome.
+
+## D35 — Nei primi passi del rilascio
+
+- Il PATCH completo del Master deve conservare gli id.
+- La visibilità delle quest non deve dipendere dal nome del PG cercato in un testo (`journal.py:216`).
+
+## D36 — «Gravità» è Spatium
+
+La skill di sfera «Gravità» di Eric è Spatium, scritta male. Al passo 7 si collega alla conoscenza della sfera Spatium.
+
+## D37 — Statistica e risorsa KI vanno insieme
+
+L'una senza l'altra non ha senso. Quando il Master assegna la statistica KI assegna anche la risorsa KI, e viceversa; togliendone una si toglie anche l'altra. Vale per ogni risorsa che segue una statistica.
+
+## D38 — Rigenerazione esatta, arrotondata solo a schermo
+
+- Si calcola sul tempo trascorso, non a scatti: il risultato non dipende da come il tempo viene diviso (60 minuti in una volta = un minuto per 60 volte).
+- Il valore della risorsa si conserva esatto, con i decimali; si arrotonda solo nella visualizzazione.
+- La stessa regola vale a fine turno negli scontri: un solo modo di calcolare.
+- Test con VIT 4. Ogni numero che cambia rispetto a oggi va elencato in «Cosa cambia al tavolo».
+
+## D39 — Il tempo consuma effetti e ricariche, e gli effetti agiscono
+
+Quando il Master fa passare il tempo, ricariche e durate scalano e gli effetti per turno agiscono per il tempo trascorso (danni o cure a ogni turno), fino alla scadenza. Con D52 gli effetti della plancia diventano status.
+
+## D40 — Sfere: niente analoga e opposta
+
+Le colonne `analoga_id` e `opposta_id` di `sfera` si tolgono.
+
+## D41 — Tipi di danno (corregge D3)
+
+> **Precisata da D200.** In un miracolo i tipi ammessi sono quelli di sistema, le sfere, il dominio del dio e il suo ramo.
+
+**La sfera non è l'unica fonte dei tipi di danno.** Un tipo di danno è sempre un riferimento per id all'entità da cui nasce, oppure uno dei tre tipi di sistema. Non esiste un elenco libero di nomi.
+
+| Origine | Esempi | Da dove viene |
+|---|---|---|
+| Sistema | fisico, magico, puro | vocabolario chiuso del motore |
+| Sfera | le dieci sfere | la sfera (D3) |
+| Dominio divino | Luce, Ombra | il dominio del dio che concede il miracolo |
+| Status | Veleno | lo status che infligge il danno |
+
+- **Dominio divino**: è il contraltare divino della sfera, l'aspetto della realtà che appartiene a una divinità invece che alla magia. Luce e Ombra sono domini, non sfere. Il tipo di danno di un miracolo deriva dal dominio, non si scrive a mano.
+- **Danno di status**: Veleno non è un tipo di danno a sé, è il danno inflitto dallo status Veleno e ne porta l'identità. Vale la derivazione: il danno di «Veleno forte» è anche danno da Veleno. Chi è immune allo status Veleno è immune al suo danno.
+- **Resistenze e debolezze** puntano al tipo di danno con lo stesso riferimento: sfera, dominio, status o tipo di sistema.
+- Verificato il 24/11/2026: nessuna meccanica fa oggi danno Luce o Ombra diretto; l'unico Veleno è il modello della Forgia che applica lo status Veleno; nessuna abilità salvata li usa.
+
+## D42 — «Bagnato» è uno status nuovo
+
+Status negativo del catalogo, senza meccanica propria. È quello della regola d'esempio «Bagnato + Gelo → Congelato».
+
+## D43 — Le cariche sono risorse emergenti, non status
+
+- Un contatore che si accumula e si spende è una risorsa del catalogo, creata dal Master con il suo significato (es. «Furia»). Non esiste una risorsa generica «Carica».
+- Il massimo è la formula della risorsa, anche un numero fisso. Si accumula con gli effetti che ripristinano una risorsa e si spende come costo, sempre per id.
+- Può non avere rigenerazione; una rigenerazione può essere negativa (cariche che si disperdono). Una risorsa non scende mai sotto zero.
+- Campo facoltativo di sola presentazione: barra oppure contatore a tacche.
+- «Carica» non entra nel catalogo degli status. Il modello 47 della Forgia («costo alternativo») diventa un costo in una risorsa scelta dal catalogo; i test che usano «Carica» si riscrivono su una risorsa di prova. `costi.status` resta per pagare consumando gli stack di uno status addosso.
+- Azzerare le cariche a fine scontro o farle decadere sono regole costruite sulle operazioni di base, senza campi nuovi.
+
+## D44 — Grafie diverse dello stesso status
+
+«veleno» scritto minuscolo è il Veleno del catalogo: i nomi scritti da ora in poi si confrontano ignorando maiuscole, accenti e spazi doppi.
+
+## D45 — Durata del risultato di una combinazione
+
+La durata suggerita dello status risultante, altrimenti un turno; il Master la cambia accettando con modifiche.
+
+## D46 — Una sola forma per volta
+
+Una trasformazione toglie ogni status di categoria `forma`, comunque sia arrivato.
+
+## D47 — Durate suggerite proposte
+
+Gli status di partenza ricevono durate suggerite proposte da chi implementa (seed provvisorio, D26), modificabili dall'editor.
+
+## D48 — Danno e cura a turno anche fuori dagli scontri
+
+> **Estesa da D198.** Anche l'effetto a turno di una passiva agisce per il tempo trascorso.
+
+Veleno, Bruciatura, Sanguinamento e Rigenerazione agiscono per il tempo trascorso, fino alla scadenza (3 turni rimasti = 3 scatti).
+
+## D49 — Gli status di controllo restano dopo lo scontro
+
+Stordito, Sonno, Congelato, Silenzio, Provocato… restano addosso; il Master fa passare il tempo o li toglie a mano.
+
+## D50 — Morte e rinascita
+
+- Alla morte il portatore perde gli status che ha addosso, tranne quelli con il flag `persiste_alla_morte` (maledizioni e simili), che lo decide chi definisce lo status. Il flag si eredita per derivazione. Vale per benefici e dannosi: lo Scudo sparisce come il Veleno.
+- È una funzione costruita sulle operazioni di base (`rimuovi` per ogni status senza il flag). Il Master può sempre correggere a mano.
+- «Nuovo scontro» non tocca gli status: vivono sul portatore e scadono con il tempo.
+- **Penalità**: il malus «−10% a tutte le statistiche per 1 ora» e il bonus «+50% EXP per 30 minuti», oggi solo testo, diventano due status del catalogo applicati dopo la pulizia (non ai livelli protetti). Agiscono sui numeri quando arrivano i modificatori (passo 8).
+
+## D51 — Legame e Provocato finiscono con lo scontro
+
+Hanno senso solo fra i due combattenti che li hanno creati: alla chiusura dello scontro si tolgono.
+
+## D52 — Un solo elenco di status
+
+- Le abilità usate fuori dallo scontro applicano status sul portatore con la stessa operazione `applica` degli scontri. L'elenco separato degli «effetti» della plancia sparisce.
+- Uno status applicato dalla plancia vale anche nello scontro successivo, se non è scaduto. Le durate sono in secondi; fuori dallo scontro scalano solo quando il Master fa avanzare il tempo.
+- All'avvio di uno scontro il Master vede gli status già presenti sui partecipanti, con la durata residua. Solo informazione: nessuna rimozione automatica.
+- «Aggiungi effetto» a mano diventa «Applica status»: si sceglie dal catalogo, con intensità e durata (un'emorragia diventa Sanguinamento con valore 3, un assorbimento diventa Scudo). Se manca, il Master lo crea nel catalogo.
+- Verificato il 24/11/2026: nei dati reali nessuna plancia ha effetti, quindi non c'è niente da convertire.
+
+## D53 — Status nascosti
+
+Quando il Master applica uno status sceglie se il giocatore lo vede. Lo status agisce comunque.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+## D54 — Le risorse si mostrano per difetto
+
+Con i valori esatti (D38) una barra arrotonda verso il basso: 99,6 si mostra 99. Quello che si vede è sempre quello che si può spendere; il costo resta confrontato con il valore esatto.
+
+## D55 — Chi tocca gli status
+
+- `applica`, `rimuovi` e `modifica` usate a mano, senza un veicolo, sono **solo del Master**, per qualsiasi portatore. Il giocatore vede gli status del proprio PG ma dalla plancia non li aggiunge, non li toglie e non li cambia.
+- Un giocatore agisce sugli status **solo attraverso le proprie abilità**: usando una skill o un incantesimo può applicarli al proprio PG o ad altri portatori (PG, PNG, creature), dentro e fuori dagli scontri. Fa solo ciò che la meccanica prevede: status, durata e status rimossi sono quelli scritti nella `Mech`, non scelti al momento.
+- L'istanza registra l'origine: l'abilità usata e chi l'ha usata.
+- Il permesso si verifica nelle rotte del server, non solo nascondendo i pulsanti. Un giocatore usa solo le abilità che il suo PG possiede. Un test verifica che un giocatore che chiama direttamente le operazioni sugli status riceve un rifiuto.
+
+## D56 — Il riposo del gruppo fa passare il tempo
+
+1. Chiama `avanza_tempo` per i personaggi del gruppo, nel contesto `riposo`, per la durata del riposo: ne derivano senza altro codice la rigenerazione (con le regole di quel contesto, come dati) e lo scorrere delle durate degli status, che scadono se arrivano a zero.
+2. Poi rimuove gli status la cui definizione ha il flag `rimosso_dal_riposo` (es. Fatica). Il flag si eredita per derivazione.
+- Non toglie gli altri status: un PG avvelenato resta avvelenato, a meno che il Veleno non scada durante il riposo. Nessun elenco di status «curati dal riposo» nel codice: decide il flag.
+- La durata del riposo la indica il Master; il valore proposto è un seed provvisorio. È una funzione costruita sul tempo e su `rimuovi`, nessun campo nuovo sulle istanze.
+
+## D57 — Morire di nuovo con le penalità di morte addosso
+
+Si sommano: due morti in un'ora danno −20%.
+
+## D58 — Il bonus EXP della morte si rinnova
+
+Lo «Slancio di rinascita» non si somma: chi muore di nuovo mentre ce l'ha addosso lo tiene una volta sola (+50%) e torna alla durata piena. Si sommano solo il malus (D57).
+
+## D59 — Le abilità di oggi non si convertono
+
+I dati dei personaggi verranno azzerati quando il programma sarà ospitato su un server. Quindi:
+- le 139 abilità scritte oggi sulle schede (93 skill e 46 attive o incantesimi, su Kelvin, Eric, Corax, Kyle e Lock) **non si convertono** e non si ricreano: nessuna proposta di conversione, nessun file di mappatura;
+- un'abilità che non è nel catalogo nuovo **non si usa**: né in scontro né da «Usa abilità». Quelle vecchie restano al più leggibili sulla scheda finché le colonne non si contraggono;
+- vale lo stesso principio per i passi successivi (titoli, talenti, classi, razze): si costruisce il catalogo e l'editor, i dati di oggi non si trasformano.
+
+## D60 — Le categorie delle skill sono un elenco del catalogo
+
+La categoria di una skill («Generale», «Lingua», «Craft»…) diventa un'entità del catalogo, con un elenco curato dal Master (i doppioni come «Combat» e «Marziale» si accorpano). Serve a raggruppare e filtrare; non ha effetti sulle regole.
+
+## D61 — «Cura» è un miracolo di Luxor
+
+Il miracolo di partenza «Cura» (D16: 50 senza Fede, più 0,1 per punto di Fede) lo concede **Luxor**. Il dominio, e quindi il tipo di danno, viene da lui. Risponde alla domanda 1 del passo 7a.
+
+## D62 — Chiuso un ciclo, l'abilità resta a X; si riapprende con una nuova istanza
+
+> **Superata in parte da D100.** Resta che il ciclo non riporta indietro e che si riapprende con una nuova istanza.
+> Cambia «Il grado di un'abilità con più istanze»: le istanze padroneggiate si fondono in un solo nodo (X + X = XX), e il
+> grado è quello del nodo padroneggiato, o dell'istanza più alta se non c'è. La somma delle istanze a X non vale più.
+
+Risponde alla domanda 1 del passo 7b. Vale per ogni abilità: skill, conoscenze di sfera, incantesimi e miracoli, senza distinzioni per tipo.
+
+**Il ciclo non riporta indietro.**
+- Alla chiusura del ciclo il nodo resta al grado X, padroneggiato per sempre. Il ritorno al grado I e allo 0% si toglie.
+- Il grado di un'istanza non scende mai per effetto di un ciclo.
+
+**Riapprendere.**
+- Per aprire un nuovo ciclo il giocatore sceglie di tornare ai fondamentali: nasce una **nuova istanza** della stessa abilità, al grado iniziale. L'istanza di prima resta a X con ciò che ha prodotto.
+- Un personaggio può quindi avere più istanze della stessa abilità: il vincolo di unicità su portatore e abilità si toglie.
+- La nuova istanza non ha una destinazione decisa in anticipo: ramo e passiva nascono alla sua chiusura, dallo storico d'uso di quella sola istanza. Ogni istanza ha la sua passiva.
+- È permesso senza limiti né penalità.
+
+**Il grado di un'abilità con più istanze.**
+- Si sommano i gradi delle istanze a X. Se nessuna è a X vale la più alta. I rami non entrano in questo calcolo.
+- Il grado complessivo usa questo valore per l'abilità di base e poi aggiunge i rami.
+
+| Istanze possedute | Grado di Spada all'uso |
+|---|---|
+| Spada IV, Spada III | IV |
+| Spada X, Spada: Iaido II, Spada V | X |
+| Spada X, Spada: Iaido V, Spada X | 20 |
+
+Vale anche per gli incantesimi: due Dardo Arcano a X valgono Dardo Arcano 20.
+
+## D63 — Il grado nella sfera è una base delle formule, non una regola del motore
+
+Risponde alla domanda 1 del passo 7c.
+- Il grado del nodo scelto nella sfera diventa una **base disponibile per le formule numeriche della meccanica**, accanto a quelle che ci sono (valore fisso, grado dell'istanza…).
+- Chi progetta l'incantesimo decide se usarla e quanto: un effetto può avere un danno fisso oppure un danno che cresce con il grado nella sfera.
+- Nessun effetto implicito: se la formula non cita il grado del nodo, il nodo scelto non tocca la potenza. Continua a servire per l'overcast.
+- Il valore letto è quello del paradigma scelto al lancio: il grado del nodo, oppure la somma dei nodi combinati se ciascuno è a X.
+- In un incantesimo con più sfere, la formula indica a quale sfera si riferisce (per id).
+- Gli incantesimi che esistono non cambiano: le loro formule non citano questa base.
+
+## D64 — Una specializzazione vale anche come la disciplina da cui deriva
+
+Risponde alla domanda 2 del passo 7c. La regola che conta è l'ereditarietà fra i nodi; quale nodo è già scelto quando si apre la scelta è un dettaglio d'interfaccia.
+
+**Sostituibilità.**
+- Una specializzazione è anche la disciplina da cui deriva: «Vis: Fisica quantica» è Vis.
+- Dove un incantesimo o un'azione richiede un nodo, valgono quel nodo e ogni suo discendente. Un incantesimo di Vis si lancia con Vis o con una qualsiasi specializzazione di Vis.
+- Non vale il contrario: ciò che richiede una specializzazione non si esegue con la sola disciplina madre.
+- È la stessa funzione che risale i genitori già prevista per gli status derivati.
+
+**Che cosa decide il nodo scelto.**
+- Il grado usato, le passive applicate e il nodo su cui si registra l'uso.
+- Con una specializzazione si applicano le sue passive, se ne ha; con la radice solo quelle della radice.
+
+**Scelta proposta all'apertura.** Resta quella di oggi: il ramo se l'abilità usata è un ramo, la radice della sfera per un incantesimo. Il giocatore la cambia sempre fra i nodi validi.
+
+## D65 — A un tiro si allegano abilità di alberi diversi
+
+Risponde alla domanda 3 del passo 7c. Resta com'è: «Atletica» e «Spada» sullo stesso tiro vanno bene. Due nodi dello **stesso** albero si allegano insieme solo se ciascuno è padroneggiato. Il vincolo «un solo albero» di SCHEMA vale per i nodi di una stessa abilità, non per il tiro intero.
+
+## D66 — L'uso non fa crescere un'abilità
+
+> **Estesa da D139.** La richiesta di specializzazione si apre anche quando un'istanza arriva a X con un insight o una salita.
+
+Risponde alla domanda 4 del passo 7c. Usare un'abilità ne conta le volte e basta: percentuale e grado li cambia il Master. La richiesta di specializzazione si apre quando il Master porta l'abilità al grado X.
+
+## D67 — Il grado di un miracolo moltiplica la sua potenza
+
+Risponde alla domanda 1 del passo 7d. Corregge D16 e D27 su questo punto: il grado del miracolo non è uno dei moltiplicatori di chi invoca che vengono tolti.
+- `potenza = (1 + c × (grado − 1)) × (a + b × Fede)`.
+- `c` è un terzo coefficiente di ogni miracolo, accanto ad `a` e `b`. L'editor propone 1 (grado I → ×1, grado X → ×10). Con `c = 0` il grado non conta.
+- Il grado è quello dell'istanza usata, con la somma delle istanze padroneggiate di D62.
+- «Cura» parte da `a = 50`, `b = 0,1`, `c = 1`: valori provvisori (D26).
+- L'anteprima dell'editor mostra la potenza anche per grado, oltre che per Fede.
+- Test con valori scritti nel test: grado I e Fede 0 → `a`; grado X, Fede 1.000, `a = 50`, `b = 0,1`, `c = 1` → 1.500.
+
+## D68 — Il Bestiario propone livello e rarità all'incontro
+
+Risponde alla domanda dell'editor del catalogo. Quando aggiungi una creatura a un incontro, il livello di base e la rarità della specie arrivano già scritti nella riga; li puoi cambiare e valgono per quell'esemplare.
+
+## D69 — Il tetto del 75% su critico e blocco lo cambia solo un talento
+
+Risponde alla domanda 1 del passo 8.
+
+> **Rivista da D116.** Il tetto resta un parametro della derivata, e lo cambia solo una riga che punta a quel parametro.
+> Non c'è più alcun controllo sulla fonte: un'abilità che modifica il tetto vale allo stesso modo chiunque la conceda
+> (talento, titolo, classe, status, specializzazione…). Riservarlo ai talenti è un'indicazione di design del Master,
+> non una regola del codice. L'editor avvisa «questa abilità supera un limite del gioco»; non blocca (scelte 2533–2535).
+
+**Regola.**
+- Critico e blocco hanno un tetto del 75%, applicato come ultimo passo del calcolo, dopo status, specializzazioni, oggetti e ogni altro modificatore. Nessun modificatore sul valore lo supera: ciò che eccede si perde.
+
+**Eccezione.**
+- Il tetto è un parametro della derivata (`tetto`, predefinito 75), come il divisore del Bonus Fortuna.
+- Solo un modificatore che punta a quel parametro lo cambia: può alzarlo o toglierlo.
+- Un modificatore sul parametro `tetto` è ammesso solo se la sua fonte è un **talento**. Ogni altra fonte (titolo, status, passiva, oggetto, classe, razza) è rifiutata.
+- Al parametro valgono le regole di D17: `imposta` e `aumenta`, con le stesse precedenze.
+
+**Ambito.**
+- Solo critico e blocco. Le altre derivate restano senza tetto (D9, D17), per esempio il Bonus Fortuna.
+- La spiegazione mostra quando il tetto ha tagliato il valore e, se il tetto è cambiato, quale talento lo ha cambiato.
+
+**Nota.** Per D18 i talenti hanno effetti descrittivi; questo è il primo caso in cui un talento porta un modificatore. Il passo 10 lo permette già (scelta 802); qui si usa solo per il tetto, senza attivare il resto del sistema dei talenti.
+
+**Test.** Critico 90% senza talento → 75%. Critico 90% con un talento che porta il tetto a 100 → 90%. Uno status che prova a cambiare il tetto → rifiutato.
+
+## D70 — Un massimo che scende porta giù il valore; i punti persi non tornano
+
+Risponde alla domanda 2 del passo 8.
+- Quando un massimo scende sotto il valore attuale, il valore scende al nuovo massimo. Vale per ogni causa (status, oggetti, qualsiasi modificatore): una sola regola.
+- Quando il massimo risale, il valore attuale non cambia: i punti persi tornano solo con cure e rigenerazione.
+- Il programma non tiene memoria dei punti persi.
+- Il danno inflitto da uno status è danno vero: togliere lo status non lo restituisce.
+- Se uno status deve restituire qualcosa quando finisce, o una cura deve ridare vita, è un effetto scritto nella meccanica di quello status o di quell'abilità, non una regola generale.
+
+## D71 — Il +50% EXP della morte si somma al Bonus EXP
+
+Risponde alla domanda 3 del passo 8. Lo «Slancio di rinascita» aggiunge 50 punti percentuali al Bonus EXP: con INT 200 il Bonus EXP passa da 10% a 60%. Resta com'è.
+
+## D72 — La debolezza della morte abbassa tutte le statistiche
+
+Risponde alla domanda 4 del passo 8. «Tutte le statistiche» sono tutte quelle del catalogo: anche Fede, Fortuna, KI e Carisma. Resta com'è.
+
+## D73 — «All In» si ricarica in un giorno; le ricariche possono durare mesi o anni
+
+Risponde alla domanda 1 del passo 9.
+- L'attiva «All In» ha una ricarica di **un giorno** di tempo di gioco. Senza costo.
+- In generale la ricarica di un'abilità può essere molto lunga, anche mesi o anni: il programma deve poterla scrivere e contare sul tempo di gioco (D15), non solo in turni di scontro.
+
+## D74 — «All In» si può dissolvere
+
+Risponde alla domanda 2 del passo 9. Resta com'è: un «Dissolvi» lo toglie prima dei 10 turni. L'avviso al Master arriva alla scadenza.
+
+## D75 — I talenti li crea il Master dall'editor
+
+Risponde alla domanda 1 del passo 10. Il catalogo dei talenti parte vuoto e resta senza seed: il Master li crea uno per uno da Mondo → Catalogo → Talenti. I talenti scritti oggi sulle schede non si convertono (D59).
+
+## D76 — Un talento si riceve alla rarità della sua definizione, mai sotto
+
+Risponde alla domanda 2 del passo 10.
+- La rarità della definizione è la rarità **minima** a cui il talento esiste e si acquista: un personaggio lo riceve lì.
+- Da lì può salire con l'evoluzione, mai scendere sotto.
+- Il Master può darlo direttamente a una rarità superiore e cambiarla dopo, sempre non sotto quella della definizione.
+- Se la definizione non ha rarità (voce abbozzata), il Master la indica quando lo assegna.
+
+## D77 — Un talento di rarità Unico non ha limite di possessori
+
+Risponde alla domanda 3 del passo 10. «Unico» per un talento è solo una rarità: lo possono avere quanti personaggi vuoi. Il vincolo di un solo possessore vale solo per i titoli segnati «unico».
+
+## D78 — Le abilità iniziali delle classi le crea il Master
+
+Risponde alla domanda 1 del passo 11. «Attacco Possente», «Dardo Magico», «Colpo Furtivo» e «Cura Minore» non entrano nel seed. Il Master le crea in Mondo → Abilità e le aggiunge alla classe in «Che cosa concede», «una volta». Finché non lo fa le classi non concedono nulla.
+
+## D79 — Contano tutte le classi acquisite
+
+Risponde alla domanda 2 del passo 11. Chi cambia classe tiene bonus e abilità di ogni classe acquisita, con le loro madri, ognuna una volta. Resta com'è. **Precisata da D80**: contano le concessioni non vincolate; quelle vincolate valgono solo per la classe attuale.
+
+## D80 — Una fonte dà solo ciò che concede, e ogni concessione è vincolata o no
+
+> **Precisata da D135 e D136.** Una concessione aggiunta alla fonte vale per tutti i suoi possessori; un'abilità vincolata
+> non si toglie a mano lasciando la fonte.
+>
+> **Precisata da D172.** Per le concessioni di un oggetto l'editor propone «vincolata».
+
+Risponde alla domanda 3 del passo 11 («no, solo i tratti») e precisa D79.
+
+**Che cosa dà una classe.**
+- Acquisendo una classe si riceve solo ciò che quella classe concede: i suoi tratti e le sue dotazioni.
+- Non si riceve nulla del percorso che di solito porta a quella classe: né le dotazioni della madre, né abilità, gradi o conoscenze che «un membro tipico» avrebbe. Non si compensa in automatico: l'assenza dei fondamentali per chi salta la madre è voluta.
+- Una specializzazione eredita i **tratti** della madre, perché fanno parte di ciò che è. Le **dotazioni** della madre no.
+
+**Nessuna conoscenza implicita.** Una classe non comporta abilità o conoscenze che non conceda esplicitamente. Chi diventa «Discendente di Brombran, arcimago» non capisce per questo la magia: se la classe non la concede, la impara da zero. Nessuna regola deduce abilità, sfere o gradi dalla classe.
+
+**Che cosa sono i tratti.**
+- Un tratto di classe non è un concetto a sé: è un'abilità passiva o attiva concessa dalla classe. Un bonus di classe è una passiva che porta un modificatore.
+- «Tratto» e «dotazione» dicono solo come arriva la cosa: legata alla definizione della fonte (e quindi aggiornata con essa) oppure consegnata una volta.
+
+**Vincolata o non vincolata.** Ogni concessione è segnata, quando la si crea, come vincolata alla fonte oppure no.
+- **Vincolata**: vale solo finché il personaggio ha quella fonte. Esempio: i doni di un demone al suo vicario.
+- **Non vincolata**: una volta ottenuta resta, anche se la fonte se ne va. Esempio: ciò che un guerriero ha imparato.
+- Lo decide chi crea o modifica la fonte, per ogni concessione: non è una regola del motore.
+- Predefinito: **non vincolata**. Una concessione è vincolata solo se lo si dichiara. Le concessioni che esistono diventano tutte non vincolate, tranne le abilità di «Re dei Giochi», che sono vincolate al titolo.
+
+**Che cosa vuol dire «avere la classe».**
+- Una concessione vincolata di una classe vale finché la classe **attuale** del personaggio è quella classe o una sua specializzazione: un Berserker è ancora un Guerriero e tiene i tratti vincolati del Guerriero.
+- Passando a una classe di un altro albero, le concessioni vincolate della classe lasciata smettono di valere. Non si cancellano: si calcolano in lettura, e tornano se il personaggio torna a quella classe.
+
+**Che cosa resta sempre.**
+- Abilità, gradi, cicli e passive che il personaggio ha sviluppato, e le dotazioni già ricevute. Un cambio di classe non le toglie e non le azzera.
+- Le classi acquisite restano nell'elenco: dicono che cosa il personaggio è stato.
+- Il Master può dare o togliere a mano qualsiasi cosa.
+
+**Ambito.** Lo stesso campo «vincolata» vale per ogni fonte che concede qualcosa: classi, titoli, razze, talenti. È un campo sulla concessione; nessun'altra modifica allo schema.
+
+## D81 — Cambiare razza non toglie le dotazioni; il progresso su un'abilità concessa resta al personaggio
+
+Risponde alla domanda 4 del passo 11.
+
+**Regola.**
+- Come per le classi: una dotazione ricevuta è del personaggio e un cambio di razza non la toglie.
+- Le concessioni vincolate della razza lasciata smettono di valere (D80). Non si cancellano: si calcolano in lettura.
+- Nessuna rimozione automatica. Il Master toglie a mano ciò che non ha più senso.
+
+**Indicazione per chi crea una razza.**
+- Ciò che è natura della razza (caratteristiche fisiche, immunità di stirpe) va dichiarato come concessione **vincolata**.
+- Ciò che è bagaglio di chi è cresciuto in quella razza (una lingua, un'abilità appresa) va come dotazione, e resta.
+- Il predefinito è «non vincolata»: per le razze va segnato esplicitamente ciò che dipende dal corpo.
+
+**Il progresso maturato su un'abilità concessa.** Quando una concessione vincolata finisce, il personaggio perde l'accesso che gli dava, ma tiene il progresso che ha maturato da sé.
+- Una fonte temporanea o vincolata (uno status, una classe, un titolo, una razza) può dare accesso a un'abilità.
+- Usandola, il personaggio matura un progresso proprio, che appartiene a lui e non alla concessione.
+- Quando la fonte cessa: se non ha maturato nulla, l'abilità sparisce; se ha maturato anche solo l'1%, gli resta un'istanza propria a quel progresso, e nient'altro.
+
+**Come si realizza.**
+- Livello concesso e progresso personale sono due dati distinti. Il progresso personale parte da zero e si registra su un'istanza del personaggio, creata al primo avanzamento.
+- Finché la concessione vale, l'abilità si usa al livello concesso. Lo storico d'uso si registra sull'istanza personale.
+- Alla fine della concessione non si cancella nulla: l'istanza personale resta com'è.
+
+**Ambito.** Vale per ogni fonte, compresi gli status: uno status può concedere un'abilità per la sua durata. Lo status entra fra le fonti ammesse delle concessioni.
+
+**Istanza al primo uso** (precisazione dell'autore).
+- Al primo uso di un'abilità concessa nasce l'istanza personale del personaggio, allo 0%. Da lì raccoglie lo storico d'uso.
+- Il progresso maturato è ciò che il Master alza su quell'istanza (percentuale e grado). L'uso da solo non fa crescere nulla (D66).
+- Il confine è netto: il livello concesso è della fonte, l'istanza personale è del personaggio. Finché la concessione vale, l'abilità si usa al livello concesso.
+- Alla fine della concessione: se l'istanza personale ha almeno l'1% resta, con il suo storico; se è ancora allo 0% si toglie insieme al suo storico.
+
+## D82 — Una fonte non porta modificatori diretti: un bonus è una passiva concessa
+
+Precisa D80 (dubbio sulla risposta alla domanda 3 del passo 11).
+
+> **Rivista da D113.** Su un punto: titolo, talento, classe e razza possono dare **bonus fissi alle statistiche** come
+> lista propria, «Statistiche che dà» (statistica per id, valore, vincolata o no), senza passare da un'abilità passiva
+> (tabella `fonte_statistica`, revisione `0038`, scelte 2540–2559). Tutto ciò che ha una condizione, un innesco o
+> modifica qualcosa che non è una statistica resta un'abilità passiva concessa; ogni altro modificatore diretto su una
+> fonte resta vietato. Lo status non è più fra le fonti che concedono soltanto: agisce in proprio, con i suoi
+> modificatori e i suoi comportamenti, e può anche concedere abilità (D113 §1).
+
+**Un solo meccanismo.**
+- Una fonte (classe, razza, titolo, talento, status) non porta modificatori diretti. Tutto ciò che dà è una concessione di un'entità del catalogo.
+- Un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. Ha un id e un nome come ogni altra abilità.
+- Ogni concessione, di qualunque tipo, è vincolata oppure no; predefinito non vincolata. Non ci sono categorie di concessioni con regole diverse.
+
+**Perché.** Ogni bonus che un personaggio riceve dev'essere tracciabile: identificabile, elencato sotto la fonte che lo dà, spiegato nella spiegazione del numero con il suo nome. Nessun dato deve richiedere interpretazione per sapere che cosa rappresenta.
+
+**Migrazione.**
+- I modificatori diretti che esistono su classi, razze, titoli e talenti diventano passive concesse. I nomi generati vanno proposti all'autore, che li rivede.
+- I modificatori restano agganciati solo a ciò che agisce: abilità passive e status.
+
+**Comodità.** Nell'editor di una fonte, scrivere un bonus semplice («+5 Forza») può creare la passiva e la concessione in un solo gesto. È un'agevolazione dell'interfaccia: nel modello esiste solo la passiva.
+
+**Tratto e dotazione.** L'autore chiede di tenere un solo campo se «tratto/dotazione» coincide con «vincolata/non vincolata». La risposta è nella scelta tecnica 1000.
+
+## D83 — Le fonti non hanno flag: «Incantatore» è una passiva concessa
+
+Risponde alla domanda 1 di «Dopo D61–D82». La domanda cade: le classi non hanno flag.
+
+> **Rivista da D113.** La regola generale ha un'eccezione: classi, razze, titoli e talenti possono dare bonus fissi
+> alle statistiche come lista propria (vedi D82). I flag restano fuori dalle fonti: «Incantatore» resta una passiva
+> concessa.
+- «Incantatore» non è un flag della classe: è un'abilità passiva del catalogo, che la classe concede come ogni altra cosa.
+- Il flag che serve al motore sta sulla passiva. Il motore chiede «il personaggio possiede un'abilità con il flag `incantatore`?», non «la sua classe ha il flag?».
+- Se resta dopo un cambio di classe lo decide la concessione, vincolata o no, come per tutto il resto.
+- **Regola generale**: classi, razze, titoli e talenti non portano né flag né modificatori propri. Concedono entità. Flag e modificatori stanno solo su ciò che agisce: abilità e status.
+- Migrazione: il flag `incantatore` che oggi sta sulle classi diventa la concessione della passiva «Incantatore» da parte di quelle classi.
+- **Chiarimento: `scelta_creazione` resta sulla classe.** È un'impostazione del catalogo, non un effetto sul personaggio: non sta fra i flag di comportamento ma è una proprietà della definizione, come la rarità. Criterio generale: se un dato descrive come la voce si mostra o si propone nel catalogo, resta sulla voce; se descrive che cosa succede a chi la possiede, è una concessione.
+
+## D84 — Usando un nodo valgono anche le passive dei suoi antenati
+
+Risponde alla domanda 2 (parte B) di «Dopo D61–D82». Precisa D64.
+
+> **Rivista da D112.** Non è più una regola a parte. Un'abilità passiva dice da sé quando vale, con la sua condizione
+> d'uso: «usando Vis o un suo discendente» è vera anche usando «Vis: Fisica quantica». Una passiva senza condizione
+> d'uso vale sempre. Il test qui sotto resta vero, con la passiva che dice «usando Vis».
+
+- Usando un nodo si applicano le sue passive e quelle di tutti i suoi antenati, lungo l'intera catena.
+- Non si applicano le passive dei rami fratelli né dei discendenti.
+- Se il personaggio ha più istanze padroneggiate di una disciplina antenata, valgono le passive di tutte.
+- L'uso si registra solo sul nodo scelto: gli antenati non ricevono storico.
+- Combinare due nodi a X resta una cosa distinta: aggiunge la somma dei gradi.
+- Conflitti fra passive: regole di D17.
+- Test: «Vis» a X con una passiva, «Vis: Fisica quantica» al grado II senza passive. Lanciando con la specializzazione vale la passiva di Vis e il grado usato è II.
+
+## D85 — Un mese di gioco ha 30 giorni, un anno 365
+
+Risponde alla domanda 3 (parte B) di «Dopo D61–D82». Resta com'è: servono a contare le ricariche scritte in mesi o anni (D73).
+
+## D86 — La ricarica è dell'abilità, non dell'istanza
+
+Risponde alla domanda 4 (parte B) di «Dopo D61–D82».
+
+**Regola.**
+- Tutte le istanze della stessa abilità che un personaggio possiede condividono una sola ricarica. Usarne una mette in ricarica l'abilità, qualunque istanza si scelga dopo.
+- Vale per ogni contatore legato all'uso: ricarica, usi, cariche.
+- Riapprendere un'abilità non aumenta mai quante volte si può usare.
+
+**Eccezione.**
+- Il numero di usi disponibili per ricarica è un parametro dell'abilità, predefinito 1.
+- Lo cambia solo qualcosa che lo dichiara: una passiva (anche concessa da un talento, D82) o uno status. Si applica con le regole dei modificatori (D17).
+- Nessun caso speciale nel codice: senza un modificatore il valore è 1.
+
+**Test.** Due istanze di Dardo Arcano: dopo un lancio nessuna delle due si usa fino alla fine della ricarica. Con una passiva che porta gli usi a 2: due lanci, poi ricarica.
+
+## D87 — Attive e passive concesse non lasciano progresso
+
+Risponde alla domanda 1 (parte D81) di «Dopo D61–D82». Resta com'è.
+- Il progresso maturato (D81) riguarda solo le abilità che crescono: incantesimi, miracoli e skill.
+- Attive e passive concesse non hanno grado né percentuale: non c'è un'istanza personale da tenere.
+- Se restano dipende solo dalla concessione: vincolata → persa la fonte, l'abilità sparisce con i suoi usi e le sue ricariche; non vincolata → resta.
+- «All In» è vincolata al titolo «Re dei Giochi»: chi perde il titolo la perde, senza residui.
+
+## D88 — Nessuna ricompensa va sprecata: una concessione più bassa diventa insight
+
+Risponde alla domanda 2 (parte D81) di «Dopo D61–D82». Precisa D81 e fa un'eccezione a D66.
+
+**Principio.**
+- Un giocatore non dev'essere mai penalizzato, né perdere qualcosa, perché il programma non sa come applicare ciò che ha ricevuto.
+- Quando una concessione non può valere alla lettera (un'abilità già posseduta più in alto, un doppione) se ne converte il valore in qualcosa di utile.
+- Se emerge un altro caso in cui una ricompensa andrebbe persa o peggiorerebbe il personaggio: non scartarla e non applicarla comunque, **va segnalato all'autore**.
+
+**Quale grado si usa.**
+- Una concessione non abbassa mai un'abilità. Se il personaggio l'ha già più alta per conto suo, usa il proprio grado.
+- Se la concessione è più alta, usa il livello concesso finché vale (D81).
+
+**Insight.**
+- Ricevere un'abilità che si ha già a un grado superiore è un *insight*: non aggiunge un grado, ma fa avanzare l'istanza personale di una percentuale, ridotta secondo il rapporto fra i gradi.
+- L'insight è avanzamento del personaggio: resta anche se la fonte della concessione si perde.
+
+**Scala di conversione.**
+- Ogni grado ha un peso: `peso(g) = 1,6 ^ (g − 1)`.
+- Avanzamento = valore del grado concesso ÷ peso del grado attuale del personaggio, in percentuale.
+- Verifica: grado I ricevuto al grado V → 15%; al grado IX → 2%.
+- Il rapporto 1,6 è un seed provvisorio (D26): un dato modificabile, non una costante nel codice. Il calcolo sta in un'unica funzione.
+
+**Chi lo applica.**
+- L'insight si applica da solo quando la concessione viene ricevuta. È l'unica eccezione alla regola per cui la percentuale la alza solo il Master (D66).
+- Il Master ne riceve notizia e può modificarlo o annullarlo.
+
+**Valore dell'insight** (chiarimento dell'autore, al posto dell'ipotesi della somma dei pesi).
+- `avanzamento = peso(G) / peso(grado personale)`, con G il grado concesso. Stesso grado → +100% (un grado); grado più basso → sempre meno di un grado; IV su VI → +39%.
+- È lo stesso rapporto di prestito e blocco (D89): una sola funzione, senza casi distinti. Restano i valori di riferimento: I ricevuto al V → 15%; al IX → 2%.
+
+**Ipotesi adottata** (isolata, si corregge in un punto solo).
+- Il giocatore può scegliere di usare ciò che riceve per riapprendere l'abilità da zero come nuova istanza (D62). In quel caso non c'è insight.
+
+## D89 — Prestito e blocco: il progresso si matura al grado a cui si agisce
+
+Risponde alla domanda 3 (parte D81) di «Dopo D61–D82». Sostituisce in D81 il progresso che partiva da zero sull'istanza personale e la regola «resta solo se ha almeno l'1%».
+
+**Principio.** Il progresso si matura sempre al grado a cui il personaggio agisce, e si scrive sul suo grado reale con un cambio fra i due. Chi agisce da maestro apprende da maestro; chi è costretto ad agire da novizio apprende da novizio. Prestito e blocco sono lo stesso meccanismo nei due versi.
+
+**Un solo dato reale.**
+- L'istanza personale è l'unico dato di progresso. Non c'è un progresso separato «al grado concesso» o «al grado bloccato» da convertire dopo.
+- Finché vale un prestito o un blocco, la scheda mostra il grado a cui il personaggio agisce. La barra personale esiste e avanza, ma non si vede.
+- Finito il prestito o il blocco, la barra personale torna visibile com'è. Nessuna conversione finale.
+
+**Regola unica del cambio.**
+- Ogni avanzamento dato dal Master si applica all'istanza personale moltiplicato per `peso(grado agito) / peso(grado personale attuale)`, con `peso(g) = 1,6 ^ (g − 1)`.
+- Il cambio si ricalcola a ogni grado raggiunto: superato un grado, la parte che resta vale secondo il peso del grado dopo.
+- Sopra il proprio grado il progresso è amplificato, sotto è ridotto.
+- È la stessa funzione dell'insight (D88): una sola funzione per tutti e tre i casi. Il rapporto 1,6 è un seed provvisorio, un dato modificabile.
+
+Valore di 1% maturato, secondo il grado personale:
+
+| Grado personale | Agendo al grado X | Agendo al grado III |
+|---|---|---|
+| I | 69% | — |
+| II | 43% | — |
+| III | 27% | 1% |
+| IV | 17% | 0,63% |
+| V | 10% | 0,39% |
+| VI | 7% | 0,24% |
+| VII | 4% | 0,15% |
+| VIII | 3% | 0,10% |
+| IX | 2% | 0,06% |
+| X | 1% | 0,04% |
+
+**Prestito (grado concesso sopra il proprio).**
+- Il personaggio usa l'abilità al grado concesso finché la concessione vale (D81).
+- Se durante il prestito l'istanza personale arriva a X, niente di speciale: resta a X, e finita la concessione il personaggio ha la maestria per conto suo. Da lì chiude il ciclo come chiunque.
+
+**Blocco (grado limitato sotto il proprio).**
+- Il Master può limitare un'abilità di un personaggio a un grado più basso del suo; finché il limite vale, la usa a quel grado.
+- Il limite è uno **status** applicato dal Master, con la sua durata, che imposta il grado usabile. Non è una concessione: «una concessione non abbassa mai un'abilità» (D88) resta valida.
+- L'istanza personale non si tocca: tiene grado, percentuale e cicli. Le passive dell'abilità restano attive durante il blocco.
+
+**Blocco di un'abilità già a X.**
+- Sull'abilità stessa non c'è progresso da ridurre; l'effetto può estendersi ai rami che ne discendono, a qualsiasi profondità.
+- Lo decide il Master quando applica il malus: nessun effetto, una riduzione a sua scelta, o blocco totale. È un moltiplicatore del progresso dei rami salvato sull'istanza dello status: 1 = nessun effetto, 0 = bloccato. Nessuna formula automatica.
+- Se il Master dà progresso a un ramo bloccato, l'avanzamento non produce nulla e il Master viene avvisato.
+
+**Specializzazioni e varianti.**
+- Nascono solo sull'istanza personale; sono vietate sulla riga del livello concesso.
+- Un livello concesso non chiude cicli: il ciclo si chiude quando l'istanza personale arriva a X.
+- Migrazione: se oggi ci sono specializzazioni o varianti agganciate a un livello concesso, vanno elencate all'autore, non spostate in automatico.
+
+**L'istanza nata dal prestito** (chiarimento dell'autore; corregge sopra «la regola dell'1% non serve più»).
+- L'istanza personale aperta durante un prestito è un contenitore: se alla fine della concessione è ancora al grado I, 0%, si toglie con il suo storico d'uso. Resta se contiene un qualsiasi progresso dato dal Master.
+- Vale solo per le istanze nate dal prestito. Un'abilità che il personaggio aveva già prima non si toglie mai, a qualunque percentuale.
+
+**Test.**
+- Prestito: Spada reale II 0%, concessa a X. Dato 5% → III, 72%. Poi dato 1% → III, 99%.
+- Blocco: Spada reale VIII 0%, bloccata a III. Dato 10% → VIII, 0,95%. Spada reale V 20%, bloccata a III, dato 50% → V, 39,5%. Per 1% reale al grado VIII agendo al III servono 10,5 punti.
+- Rami di un'abilità a X bloccata: Spada reale X bloccata a III, rami rallentati a 0,5. Su «Spada: Iaido» al grado IV, dato 10% → vale 5%. Con rami bloccati (0): nessun avanzamento, avviso al Master.
+
+## D90 — Uno status riapplicato consegna di nuovo, salvo un limite dichiarato
+
+> **Precisata da D173.** Per un oggetto la concessione non vincolata si consegna una volta sola per definizione.
+
+Risponde alla domanda 4 (parte D81) di «Dopo D61–D82».
+
+**Regola.** Ogni volta che uno status arriva su un portatore che non lo aveva, consegna ciò che concede «una volta» (non vincolato): una nuova applicazione è un evento nuovo. Predefinito: nessun limite.
+
+**Limite esplicito.**
+- Chi crea lo status può dichiarare un numero massimo di consegne per personaggio; raggiunto il limite, le applicazioni dopo non consegnano più nulla.
+- Il limite si dichiara sulla singola concessione: uno status può consegnare una cosa ogni volta e un'altra una volta sola.
+- Vuoto vuol dire «senza limite», non zero.
+- Il programma conta le consegne ricevute da ciascun personaggio per ciascuna concessione.
+
+**Cosa non cambia.** Un'abilità già posseduta resta com'è; se viene consegnata di nuovo a un grado più basso vale l'insight (D88). Nessun limite automatico sull'insight: lo governa il limite di consegne.
+
+**Avviso nell'editor.** Uno status che consegna un'abilità senza limite di consegne viene segnalato: ogni riapplicazione potrà dare un insight. Solo un avviso, non un blocco.
+
+**Test.** «Morso del serpente» consegna «Veleno», senza limite: applicato, curato il Veleno, riapplicato → il Veleno torna. «Trance» consegna un'abilità con limite 1: alla seconda applicazione nessuna consegna e nessun insight.
+
+## D91 — Consegnata più in alto: si sale, e il proprio percorso diventa insight
+
+Risponde alla domanda 1 (parte D88–D90) di «Dopo D83–D90». Estende D88 ai due versi.
+
+**Regola.** Quando un personaggio riceve con una concessione non vincolata un'abilità che ha già:
+- vale il grado più alto fra il proprio e quello consegnato;
+- il più basso dei due si converte in avanzamento su quel grado, con la funzione di cambio dei pesi (D88, D89).
+
+**Casi.**
+- Proprio più alto del consegnato: resta al suo grado e riceve l'insight (D88, invariato).
+- Proprio più basso del consegnato: sale al grado consegnato, e il grado che aveva diventa insight. Conta anche la percentuale già maturata in quel grado.
+- Uguali: +100%, cioè un grado (D88).
+
+**Perché.** Chi aveva già l'abilità non deve mai finire più in basso, né alla pari, di chi non l'aveva. Nessuna ricompensa e nessun percorso vanno sprecati.
+
+**Test** (valori dalla formula, con tolleranza).
+- Spada II 0%, consegnata al V → V, 24,4%.
+- Nessuna Spada, consegnata al V → V, 0%.
+- Spada VI, consegnata al IV → VI, +39% (invariato).
+
+**Ipotesi di chi implementa** (isolata): la percentuale già maturata si somma come frazione del peso del suo grado, cioè valore del proprio percorso = `peso(g) × (1 + pct)`, convertito sul grado consegnato. Spada II 50% consegnata al V → V, 36,6%.
+
+## D92 — Un insight a chi ha l'abilità a X va su un nuovo percorso
+
+Risponde alla domanda 2 (parte D88–D90) di «Dopo D83–D90».
+- Un insight ricevuto da chi ha l'abilità solo a X diventa avanzamento verso un nuovo percorso.
+- Se il personaggio ha già un'istanza della stessa abilità sotto X, l'insight va a quella; se ne ha più di una, alla più alta.
+- Se non ne ha, nasce una nuova istanza (D62) e l'insight va lì.
+- Il valore si calcola con la stessa funzione di cambio, rispetto al grado dell'istanza che lo riceve; per un'istanza appena nata, il grado I.
+- Nessun avviso «insight non applicato»: resta la normale notizia al Master, che può correggere.
+- La nuova istanza non ha una destinazione: è il percorso a fare la skill, come per ogni riapprendimento.
+
+**Test** (dalla formula, con tolleranza).
+- Spada X, insight di grado I → nuova Spada al grado II, 0%.
+- Spada X e Spada IV al 10%, insight di grado I → nessuna nuova istanza; la Spada IV sale di circa 24 punti.
+
+## D93 — Il progresso oltre X passa al percorso successivo
+
+> **Superata in parte da D101.** Resta che il progresso oltre X non si perde e passa all'istanza in apprendimento, o a
+> una nuova. Cambia la conversione: il progresso assegnato passa uno a uno; il cambio dei pesi resta solo per l'insight
+> (D92).
+
+Risponde alla domanda 3 (parte D88–D90) di «Dopo D83–D90». Unifica con D92: una sola regola per «progresso destinato a un'istanza che è già a X», qualunque sia l'origine.
+- L'avanzamento oltre il 100% del grado X non si perde: passa all'istanza più alta della stessa abilità sotto X, o a una nuova istanza se non c'è (come D92).
+- ~~Si converte con la funzione di cambio: i punti in eccesso sono punti di grado X, riportati al grado dell'istanza che li riceve.~~ **Corretto da D101:** il progresso assegnato passa uno a uno; il cambio dei pesi resta solo per l'insight (D92).
+- L'istanza a X resta a X, 100%.
+- Il Master riceve notizia di dove è finito l'eccesso e può correggere.
+
+## D94 — Riapprendere matura uno a uno
+
+Risponde alla domanda 4 (parte D88–D90) di «Dopo D83–D90». Precisa D89.
+- Il progresso dato a un'istanza in riapprendimento vale uno a uno, come la prima volta. Avere già la stessa abilità a X non lo amplifica.
+- Il cambio fra gradi si applica solo quando il personaggio agisce a un grado che non è suo: un prestito (concessione) o un blocco (status del Master). Le altre istanze proprie della stessa abilità non contano come «grado a cui agisce» per il progresso.
+- Resta D62: all'uso la Spada vale X. Riguarda la potenza dell'azione, non la velocità con cui cresce la nuova istanza.
+- Effetto voluto: il secondo percorso è lungo quanto il primo e non dà nulla finché non arriva a X.
+- Test: Spada X e nuova Spada al grado I, 0%. Dato 10% → grado I, 10%.
+
+## D95 — Una concessione vincolata dà l'insight una volta sola, la prima volta che vale
+
+Risponde alla domanda 5 (parte D88–D90) di «Dopo D83–D90».
+- Un personaggio riceve l'insight di una concessione vincolata una sola volta: la prima volta che quella concessione vale per lui. Di norma è l'arrivo della fonte (titolo dato, classe acquisita, status applicato).
+- Se il Master aggiunge una concessione a una fonte che il personaggio ha già, l'insight arriva in quel momento: una voce completata dopo vale come se fosse sempre esistita.
+- Se la concessione smette di valere e poi riprende (classe lasciata e ripresa), non dà un nuovo insight: è la stessa relazione che continua, non un evento nuovo.
+- Il programma ricorda, per personaggio e per concessione, che l'insight è già stato dato.
+- Differenza dagli status (D90): una nuova applicazione di uno status è un evento nuovo e riconsegna, salvo limite. Qui non c'è una nuova consegna.
+- Test: Guerriero con Spada VI; il Master aggiunge alla classe la concessione vincolata «Spada III» → insight una volta. Lascia la classe e la riprende → nessun nuovo insight.
+
+## D96 — Con più usi, la ricarica parte dal primo uso
+
+Risponde alla domanda 1 (parte D84–D86) di «Dopo D83–D90». Precisa D86.
+- La ricarica parte al primo uso fatto quando gli usi sono tutti disponibili. Gli altri restano disponibili mentre scorre; alla fine tornano tutti.
+- Effetto voluto: chi tiene un uso fino a ridosso della fine della ricarica può concatenare più lanci del normale (fino a 2N − 1). È una scelta tattica con un costo, non un errore: non va corretta né limitata.
+- Con un solo uso per ricarica l'effetto non esiste: è il modo per fare abilità che non si concatenano mai.
+- La scheda mostra la ricarica che resta, così la scelta è consapevole.
+- Test: 2 usi, ricarica di un giorno. Lancio alle 0:00 e alle 23:59; alle 0:00 del giorno dopo ci sono 2 usi.
+
+## D97 — La ricarica resta al personaggio anche se perde l'abilità
+
+Risponde alla domanda 2 (parte D84–D86) di «Dopo D83–D90». Resta com'è (scelta 1518).
+- La ricarica di un'abilità è del personaggio: non si azzera se l'abilità si perde e poi si riprende, e continua a scorrere con il tempo anche mentre non la ha. Vale anche per gli usi spesi.
+- Togliere e riapplicare la fonte di un'abilità non deve mai accorciarne la ricarica.
+- Test: abilità concessa da uno status, ricarica di un giorno. Usata, status tolto e riapplicato subito → ancora in ricarica. Riapplicato dopo più di un giorno → pronta.
+
+## D98 — Una specializzazione può alzare gli usi per ricarica, se il Master lo decide
+
+Risponde alla domanda 3 (parte D84–D86) di «Dopo D83–D90». Corregge la scelta 1510.
+- Una specializzazione è una passiva come le altre: può portare qualsiasi modificatore, compreso quello sugli usi per ricarica. Lo decide il Master quando la definisce; mai in automatico.
+- Resta D86: avere una seconda istanza, o chiudere un ciclo, di per sé non aumenta gli usi. Li aumenta solo un modificatore dichiarato.
+- Nessuna differenza di regole fra passive del catalogo, passive di fine ciclo e status.
+- Test: due istanze di Dardo Arcano a X senza modificatori → 1 uso; una specializzazione con «usi per ricarica = 2» → 2 usi.
+
+## D99 — La sintesi di due rami (solo contratto)
+
+Dall'autore, insieme alla domanda 4 (parte D84–D86) di «Dopo D83–D90». **Non si implementa ora**: si prepara solo lo schema.
+
+**Regola.**
+- Un personaggio che ha due rami diversi entrambi a X può proporne la sintesi: una nuova disciplina con un nome proprio.
+- È una richiesta di evoluzione, decisa dal Master. Mai automatica, a differenza della somma delle istanze della stessa abilità (D62).
+- La sintesi è una nuova definizione del catalogo con **due genitori**. Vale come ciascuno dei due: si usa dove è richiesto l'uno o l'altro (D64), ed eredita le passive di entrambi e dei loro antenati (D84).
+- Il grado di partenza è la somma dei due rami.
+- È una voce del catalogo: altri personaggi possono impararla.
+
+**Esempio.** Spada XX, con «Iaido» a X e «Scherma» a X → il giocatore propone una sintesi → Spada XX e la nuova disciplina a XX.
+
+**Da fare adesso.** Solo lo schema: una definizione di abilità deve poter avere più di un genitore. Le funzioni che risalgono gli antenati devono reggere più rami senza contare due volte l'antenato comune.
+
+## D100 — Le istanze padroneggiate si fondono; una passiva vale solo sotto il suo nodo
+
+Risponde alla domanda 4 (parte D84–D86) di «Dopo D83–D90» («Sì, tace»). Rivede D62, D84 e D86.
+
+> **Rivista da D112.** La fusione dei nodi resta com'è (X + X = XX, i percorsi, i rami). Cambia la parte «Passive:
+> valgono sotto il loro nodo»: una passiva non appartiene più a un nodo. Ogni percorso ha la sua specializzazione, e
+> ogni specializzazione concede un'abilità del catalogo, che il personaggio possiede. Quando quell'abilità vale lo
+> dice la sua condizione d'uso («usando Spada o un suo discendente»), non il nodo da cui viene. Senza condizione
+> d'uso vale sempre, anche con un ramo fratello e anche sulla scheda.
+
+
+**Regola.**
+- Per la stessa abilità un personaggio può avere al massimo **un nodo padroneggiato** e le istanze ancora in apprendimento.
+- Quando un'istanza in apprendimento arriva a X, si fonde con il nodo padroneggiato della stessa abilità: X + X = XX. Il grado del nodo è la somma.
+- Il nodo fuso porta le passive di tutti i percorsi che lo compongono e ha come figli tutti i rami nati da quei percorsi.
+- Ogni passiva ricorda il ciclo da cui è nata. Lo storico d'uso dei percorsi fusi si conserva.
+
+**Passive: valgono sotto il loro nodo.**
+- Una passiva appartiene al suo nodo e vale usando quel nodo o un suo discendente. Vale sia per le passive che agiscono in un'azione sia per i **bonus alla scheda**: quelli di un ramo fratello tacciono (risposta alla domanda 4). Corregge la scelta 1503.
+- Le passive di un nodo fuso valgono per tutti i rami sotto di esso, qualunque sia il percorso da cui ciascun ramo è nato.
+
+**Cosa diventa più semplice.**
+- Il «grado della skill di base» è il grado del nodo padroneggiato; se non c'è, quello dell'istanza più alta. Sostituisce la somma delle istanze a X di D62.
+- L'ereditarietà delle passive (D84) non ha più il caso «più istanze dell'antenato».
+- Ricarica e usi sono del nodo (D86).
+
+**Cosa non cambia.**
+- Riapprendere crea una nuova istanza che avanza uno a uno e non dà nulla finché non arriva a X (D94).
+- Un insight o un eccesso di progresso su un nodo padroneggiato va all'istanza in apprendimento, o ne crea una (D92, D93).
+
+**Test.**
+- Spada X (passiva A, ramo Iaido) e Spada X (passiva B, ramo Scherma) → un solo nodo Spada XX con passive A e B, e due rami.
+- Usando Iaido valgono A e B, più le passive di Iaido.
+- Spada X e Spada V → restano due: nodo a X e istanza al V.
+
+## D101 — Il progresso assegnato oltre X passa uno a uno; l'insight no
+
+Risponde alla domanda 1 (parte D91–D95) di «Dopo D91–D100» («Eccesso uno a uno»). Corregge D93; D92 resta com'è.
+
+**Progresso assegnato.**
+- Il progresso assegnato dal Master che supera il 100% del grado X passa alla nuova istanza **uno a uno**, come ogni progresso dato a chi riapprende (D94).
+- Vale sia per l'avanzamento che porta l'istanza a X sia per i punti dati a un'istanza già piena. Nessun cambio dei pesi in nessuno dei due casi.
+- Dare punti all'abilità padroneggiata o direttamente alla nuova istanza produce lo stesso risultato.
+
+**Insight (D92, invariato).**
+- L'insight ricevuto da chi ha l'abilità a X continua a convertirsi con il peso del grado concesso, sulla nuova istanza.
+- Non è progresso assegnato: è il valore di una concessione ricevuta.
+
+**Principio.** Il cambio dei pesi si applica solo a ciò che arriva da fuori: un prestito, un blocco, una concessione. Mai al progresso che il personaggio matura sulle proprie istanze.
+
+**Test.**
+- Spada X al 100% e nessun'altra istanza. Assegnato 10% → nuova Spada al grado I, 10%.
+- Portare la nuova istanza da I a X richiede 900 punti, assegnati all'una o all'altra.
+- Spada X, ricevuta al V → nuova istanza al IV, 34% (invariato).
+
+## D102 — L'occasione di una concessione vincolata si consuma la prima volta che vale
+
+Risponde alla domanda 2 (parte D91–D95) di «Dopo D91–D100» («Prima volta che vale»). Conferma e precisa D95.
+
+**Regola.**
+- Una concessione vincolata consuma la sua occasione la prima volta che vale per il personaggio, qualunque forma prenda il beneficio: insight se l'abilità era già più alta, prestito se era più bassa o assente.
+- Lasciare e riprendere la fonte non riapre l'occasione, anche se nel frattempo il personaggio ha superato il grado concesso.
+- Il prestito è già il beneficio della concessione: non c'è nulla di sprecato da recuperare con un insight successivo.
+
+**Test.** Guerriero senza Spada, classe che concede Spada III vincolata. Impara fino al VI, lascia la classe e la riprende → nessun insight.
+
+## D103 — Ricevendo più in alto si può scegliere di tenere separate le istanze
+
+Risponde alla domanda 3 (parte D91–D95) di «Dopo D91–D100» («Nuova istanza», come scelta). Estende D91.
+
+**Regola.**
+- Predefinito invariato (D91): chi riceve un'abilità che ha già a un grado più basso sale al grado consegnato, e il suo percorso diventa insight.
+- In alternativa il giocatore può scegliere di **tenerle separate**: conserva la propria istanza com'era e riceve quella consegnata come istanza distinta, al grado consegnato, 0%.
+- Scegliendo la separazione non c'è insight: nessuna delle due viene convertita.
+- La scelta si fa quando l'abilità viene ricevuta. Se non viene fatta vale il predefinito. Il Master può correggere in seguito.
+- Le due istanze seguono le regole normali: all'uso vale la più alta, avanzano uno a uno, e si fondono quando entrambe sono a X (D100).
+
+**Test.** Spada II 50%, consegnata al V.
+- Predefinito → una Spada al V, 36,6%.
+- Separazione → Spada II 50% e Spada V 0%.
+
+## D104 — Gli usi disponibili si calcolano sul momento
+
+Risponde alla domanda 1 (parte D96–D98) di «Dopo D91–D100» («Subito»). Precisa D96.
+
+**Regola.**
+- Gli usi disponibili si calcolano sempre sul momento: usi per ricarica attuali, meno quelli già spesi in questa ricarica.
+- Se gli usi per ricarica aumentano mentre una ricarica è in corso, l'uso in più è disponibile subito. La ricarica non riparte e non si allunga.
+- Se diminuiscono (lo status finisce), vale lo stesso calcolo: gli usi disponibili non scendono mai sotto zero e non si restituisce nulla.
+- Alla fine della ricarica tornano tutti gli usi che il personaggio ha in quel momento.
+
+**Test.** Dardo Arcano, 1 uso, ricarica di un giorno.
+- Lanciato, poi status che porta gli usi a 2 → 1 uso disponibile subito, ricarica invariata.
+- Lanciato anche quello, poi lo status finisce → 0 usi disponibili fino alla fine della ricarica.
+
+## D105 — Una specializzazione non porta bonus a statistiche, massimi o difese
+
+Risponde alla domanda 1 (parte D99–D100) di «Dopo D91–D100» («Vietati», con una via alternativa). Precisa D100.
+
+> **Superata da D112.** Una specializzazione non porta più nulla di suo: concede un'abilità del catalogo, e
+> quell'abilità può portare qualsiasi cosa, anche bonus a statistiche, massimi e difese. L'editor non rifiuta più
+> nulla «perché è una specializzazione». La «passiva generale» non è più un caso a parte: è un'abilità passiva senza
+> condizione d'uso. L'elenco di migrazione chiesto qui non serve: nei dati veri non c'è nessuna specializzazione, e
+> la revisione 0034 converte quelle dei database di prova.
+
+
+**Regola.**
+- Una specializzazione (passiva di un nodo) può modificare solo ciò che un'azione legge per chi agisce con quel nodo: precisione, critico, danno, costi, usi e simili.
+- Non può portare bonus a statistiche, massimi di risorsa o difese. L'editor li rifiuta, spiegando l'alternativa.
+
+**Alternativa: la passiva generale.**
+- Un miglioramento generale del personaggio si esprime con una **passiva generale**: un'abilità passiva del catalogo, posseduta dal personaggio, sempre attiva.
+- Il Master può concederla in qualsiasi momento, anche alla chiusura di un ciclo, insieme alla specializzazione o al suo posto.
+- Segue le regole di ogni concessione (vincolata o no) e dei modificatori (D17).
+
+**Migrazione.** Elencare all'autore le specializzazioni esistenti che portano bonus a statistiche, massimi o difese, proponendo per ciascuna la passiva generale equivalente, con un nome. Decide l'autore: il programma non converte nulla da solo.
+
+**Test.**
+- L'editor rifiuta «+20 PF massimi» su una specializzazione.
+- Una passiva generale «+5% blocco» vale qualunque nodo si usi, e anche quando il personaggio viene attaccato.
+
+## D106 — Fuori dalle proprie azioni valgono solo le passive generali
+
+Risponde alla domanda 2 (parte D99–D100) di «Dopo D91–D100» («Nessuna»). Precisa D100.
+
+> **Superata da D112.** Non c'è più una regola a parte per «fuori dalle proprie azioni». Un'abilità passiva con una
+> condizione d'uso vale solo durante un'azione compiuta con quell'abilità o con un suo discendente; una senza
+> condizione d'uso vale sempre, attacco base compreso. Restano veri i tre test, detti con le parole di D112: il
+> contrattacco «usando Scherma» non scatta se il personaggio non sta agendo con Scherma; il riflesso senza condizione
+> d'uso scatta sempre; lo Scudo che riflette è uno status che concede la passiva del riflesso a chi lo porta. Le
+> posture restano non fatte.
+
+
+**Regola.**
+- Fuori dalle proprie azioni (quando il personaggio viene colpito, a inizio turno, in ogni momento in cui non sta usando un nodo) non vale nessuna passiva di nodo. Valgono solo le passive generali (D105).
+- Anche l'attacco base, che non usa nessun nodo, riceve solo le passive generali.
+- Regola unica, insieme a D105: la specializzazione di un nodo agisce solo sulle azioni compiute con quel nodo o un discendente; tutto il resto è una passiva generale.
+
+**Ciò che un'azione produce.**
+- Una specializzazione agisce sull'azione e su tutto ciò che l'azione crea. Gli status che l'azione applica portano gli effetti della specializzazione e li mantengono per tutta la loro durata, anche quando il personaggio non sta agendo.
+- Esempio: specializzazione di «Scudo» che fa riflettere il 10% del danno fisico. Lanciato lo Scudo, lo status riflette finché dura.
+
+**Reazioni ed effetti permanenti.**
+- Una reazione come «quando vieni colpito, contrattacca», o un riflesso del danno che deve valere sempre senza lanciare nulla, è una passiva generale del personaggio.
+- Il Master la concede quando vuole, per esempio alla chiusura di un ciclo, insieme alla specializzazione o al suo posto.
+
+| Dove sta l'effetto | Vale quando il personaggio è colpito? |
+|---|---|
+| Passiva generale del personaggio | Sì, sempre |
+| Specializzazione che potenzia lo status creato dall'abilità | Sì, finché lo status dura |
+| Passiva di un nodo, senza aver agito con quel nodo | No |
+
+**Migrazione.** Elencare all'autore le specializzazioni esistenti con effetti che scattano fuori dalle azioni del personaggio (quando è colpito, a inizio turno, sull'attacco base), proponendo per ciascuna la forma corretta: passiva generale, oppure effetto dello status creato dall'abilità. Decide l'autore.
+
+**Non ora.** Le posture («vale il nodo usato per ultimo») sono una possibile estensione futura. Non si implementano e non si predispone nulla.
+
+**Test.**
+- Passiva del nodo «Scherma» di tipo «quando vieni colpito»: il personaggio viene colpito senza aver agito con Scherma → non scatta.
+- Passiva generale «riflette 10% del danno fisico» → scatta sempre.
+- Scudo lanciato con la specializzazione «riflette 10%»: il personaggio viene colpito nel turno di un avversario → il danno viene riflesso.
+
+## D107 — Contrazione: i dati scritti prima del catalogo si buttano
+
+Risposta dell'autore del 26/11/2026, dopo il censimento del codice. Chiude SCHEMA §4.9 e completa D5 e D59.
+
+**Le vecchie skill si buttano del tutto.**
+- `characters.skills` e `characters.active_skills` (skill, skill attive, incantesimi e miracoli scritti sulla scheda) spariscono: dallo schema, dalle API, dalla scheda e da ogni punto che li legge (allegati del diario, contesto della Forgia, controlli delle regole, PATCH del Master).
+- Ciò che serviva di loro si fa con il catalogo: gli allegati del diario scelgono fra le abilità e i titoli del catalogo che il personaggio possiede, per id.
+
+**Si tolgono adesso anche:**
+- `characters.stats` e `characters.resources`: nessuno le legge più, i valori stanno in `pg_statistica` e `pg_risorsa`;
+- `characters.titles` e `characters.talents`: titoli e talenti si ricreano dal catalogo;
+- il testo `characters.classe`, il testo `npcs.race` e la razza scritta in `characters.profile`: classe e razza si assegnano dal catalogo. Finché non le assegni, la scheda resta senza.
+
+**Restano** (fuori da questa migrazione, SCHEMA §5): inventario, famigli, maledizioni, missioni, reputazione, gilda. `npcs.scheda` non contiene abilità né status: non c'è nulla da contrarre.
+
+**Come.** Una revisione sola, con la copia automatica del database prima della migrazione. Il ritorno indietro ricrea le colonne vuote: i dati non tornano.
+
+**Aggiunta: anche il numero «Titoli» scritto a mano** (unione di D112, stesso principio). `pg_statistica.titoli` era il numero che la colonna «Titoli» della scheda aveva prima del catalogo dei titoli. Dal passo 9 la colonna si calcola dai titoli posseduti (D21) e quel numero non contava più: è un dato scritto prima del catalogo, e si butta. Revisione `0035`; scelte 2225–2228. La scheda non lo mostra più.
+
+## D108 — Lo status creato da una specializzazione agisce su chiunque lo porti
+
+Risponde alla domanda 1 di «Dopo D101–D106». Precisa D106.
+
+> **Rivista da D112.** L'intento resta e i due test passano, ma senza un legame fra lo status e la specializzazione.
+> Si ottiene con due cose: l'abilità concessa cambia lo status mentre nasce (ne aggiunge uno con un effetto «al
+> lancio», oppure ne alza l'intensità con il modificatore «intensità di uno status applicato»); poi lo status agisce
+> per chi lo porta, con le abilità passive che concede. Chiunque lo porti: chi l'ha lanciato, un alleato, un nemico.
+
+
+- Gli effetti che una specializzazione dà allo status creato dalla sua abilità valgono su chiunque porti quello status: chi l'ha lanciato, un alleato, un nemico.
+- L'effetto è dello status e agisce per chi lo porta. Nessuna distinzione fra alleati e nemici.
+- L'istanza conserva l'origine: l'abilità e chi l'ha usata.
+
+**Test.**
+- Dardo Velenoso con la specializzazione «+20% danno del veleno», su un nemico → il veleno fa il 20% in più.
+- Scudo riflettente su un alleato → l'alleato riflette.
+
+## D109 — Una specializzazione modifica ciò che si legge durante un'azione col suo nodo
+
+Risponde alla domanda 2 di «Dopo D101–D106». Precisa D105.
+
+> **Superata da D112.** Non c'è più un elenco di ciò che una specializzazione può modificare: può ciò che può
+> l'abilità che concede. L'elenco dei valori che un'azione legge resta solo come informazione: l'editor avvisa, senza
+> rifiutare, quando un'abilità con una condizione d'uso cambia un valore che nessuna azione legge (iniziativa,
+> PF massimi, Bonus Fortuna).
+
+
+- Criterio: un valore è modificabile da una specializzazione se viene letto durante un'azione compiuta con il nodo.
+- Bonus Fortuna: sì, legato al nodo come il critico.
+- Iniziativa e attacchi per turno: no. Sono del personaggio e si modificano con una passiva generale.
+- Lo stesso criterio vale per ogni altro valore dubbio, senza chiedere all'autore: la scelta si registra fra le scelte tecniche.
+
+## D110 — Il modificatore «costo dell'azione»
+
+Risponde alla domanda 3 di «Dopo D101–D106».
+
+> **Rivista da D112.** Il bersaglio «costo dell'azione» esiste, con le regole di D17 e mai sotto zero. Non è più
+> «del nodo che lo porta»: lo porta un'abilità passiva, e su quali azioni vale lo dice la sua condizione d'uso.
+> Con «usando Dardo Arcano» vale per Dardo Arcano e i suoi discendenti; senza condizione d'uso vale per ogni azione.
+
+
+- Nuovo bersaglio dei modificatori: «costo dell'azione». Vale per le azioni compiute con il nodo che lo porta e con i suoi discendenti.
+- Segue le regole di D17 (`imposta`, `somma`, `aumenta`).
+- Un costo non scende mai sotto zero.
+
+**Test.** Specializzazione «Dardo Arcano costa 10 MP in meno».
+
+## D111 — Una specializzazione non risponde mai a «quando vieni colpito»
+
+Risponde alla domanda 4 di «Dopo D101–D106». Precisa D106.
+
+> **Superata da D112.** Un contrattacco è un'abilità passiva con l'innesco «quando vieni colpito», qualunque fonte la
+> conceda, anche una specializzazione. Senza condizione d'uso scatta sempre. L'editor non rifiuta più quell'innesco;
+> avvisa soltanto quando è unito a una condizione d'uso, perché scatterebbe di rado.
+
+
+- Una specializzazione non risponde mai a «quando vieni colpito», nemmeno durante un'azione compiuta con il suo nodo.
+- L'editor rifiuta quell'innesco su una specializzazione e indica le due forme corrette: passiva generale, oppure effetto dello status creato dall'abilità.
+- **Migrazione:** elencare all'autore le specializzazioni esistenti con questo innesco.
+
+## D112 — Ogni variazione è un'abilità concessa da una fonte; la specializzazione è una fonte
+
+Chiarimento dell'autore del 26/11/2026 sul vocabolario. Principio: **niente design per eccezioni**. Rivede D84, D100, D105, D106 e supera D109, D110, D111 così come erano scritte.
+
+> **Rivista da D113 e D122.** Lo status agisce di nuovo in proprio: comportamenti e modificatori stanno sullo status,
+> non in abilità passive che concede (la revisione `0036` disfa ciò che aveva fatto la `0033`). Uno status può ancora
+> concedere abilità, con le regole di ogni concessione. Agiscono abilità passive, abilità attive e status; classe,
+> razza, titolo, talento, specializzazione e variante concedono soltanto. Le categorie degli status non ci sono più:
+> se due status possono stare insieme lo dice la regola di ramo (D122).
+
+**Vocabolario.** Esistono solo:
+- **abilità passiva**: un'entità del catalogo, con un nome, posseduta dal personaggio. Agisce secondo la sua condizione (sempre, «quando vieni colpito», «a inizio turno», «usando Dardo Arcano»…). Porta bonus a statistiche, massimi e difese, effetti, modifiche a numeri, costo e usi;
+- **abilità attiva**: un'entità del catalogo che il personaggio sceglie di usare, con costo e ricarica propri («All In»);
+- **specializzazione**: la particolarità di un'istanza, nata alla chiusura di un ciclo.
+
+Non si usano «passiva di nodo», «passiva generale», «passiva di fine ciclo».
+
+**Regola.**
+- Ogni cosa che applica una variazione (specializzazione, talento, titolo, classe, razza, status, nodo) ha un'entità di riferimento e un'abilità passiva o attiva di riferimento. È una **fonte** che **concede** quell'abilità (D82).
+- Una specializzazione non contiene effetti né modificatori propri: fa riferimento a un'abilità del catalogo e la concede.
+- L'abilità concessa può fare tutto ciò che può un'abilità: aggiungere effetti, modificare numeri, costo e usi, avere inneschi.
+- **Quando agisce lo dice la condizione dell'abilità**, non chi la concede. «+5 danni da fuoco al bersaglio colpito da Dardo Arcano» e «+5 danni da fuoco quando colpisci con qualunque azione» sono due abilità passive che differiscono solo per la condizione.
+- Un contrattacco è un'abilità passiva con la sua condizione di innesco, non un comportamento previsto solo da un nodo.
+- Non c'è un elenco di cose che «una specializzazione può fare»: può ciò che può l'abilità che concede.
+
+**Com'è stato fatto.** Piano in [PIANO_D112.md](archivio/PIANO_D112.md). Scelte tecniche 2300–2419, qui sotto nel blocco «D112». Revisioni `0032`, `0033`, `0034`. Le domande rimaste sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D107–D112».
+
+**Corretta da D113** per gli status: uno status agisce anche in proprio, non è soltanto una fonte.
+
+## D113 — Lo status agisce in proprio; precedenza fra effetti in corso e permanenti; anatomia di una fonte; Re dei Giochi
+
+Risponde alla domanda 1 di «Dopo D107–D112» e corregge un errore della migrazione di D112 (pacchetto C, revisione `0033`): uno status non è soltanto una fonte.
+
+**1. Cosa agisce e cosa concede.**
+- **Agiscono:** abilità passive, abilità attive, status.
+- **Concedono soltanto:** classe, razza, titolo, talento, specializzazione, variante.
+- *Abilità passiva*: capacità del personaggio sempre attiva, con le proprie condizioni e i propri inneschi. *Abilità attiva*: capacità che va attivata per dare i suoi effetti; può applicare uno status. *Status*: effetto in corso, con una durata, che agisce finché dura.
+- **Lo status ha due ruoli, entrambi validi:**
+  1. agisce in proprio: gli effetti che valgono per il solo fatto di avere lo status (modificatori, danno a turno, comportamenti) stanno sullo status;
+  2. può concedere abilità, anche più di una. Esempio: lo status «Campione degli Dei» concede l'abilità attiva «Smite», che moltiplica il danno fisico per il valore di Fede.
+- **Criterio:** ciò che accade da solo a chi porta lo status è un effetto dello status; ciò che il personaggio possiede o usa è un'abilità concessa.
+- Le concessioni da status seguono le regole di ogni concessione: vincolata o no, limite di consegne (D90), progresso maturato (D89).
+
+**Correzioni alla migrazione.**
+- Gli effetti degli status non si spostano dentro abilità passive concesse. «Debolezza post-mortem», «Slancio di rinascita» e «All In» tengono i loro modificatori sullo status; lo status «Modifica» tiene il valore sull'istanza. I comportamenti tornano sullo status.
+- La revisione `0030` si rivaluta: l'effetto in più di uno status creato da un'abilità sta **sull'istanza dello status** e vale per chi lo porta.
+
+**2. Precedenza fra modificatori (riscrive D17).**
+- Per le fonti dei modificatori non si usano «attiva» e «passiva», che si confondono con i tipi di abilità: si dice **effetto in corso** (uno status) ed **effetto permanente** (un'abilità passiva).
+- Fra due `imposta`, quello di un effetto in corso prevale su quello di un effetto permanente. Fra due dello stesso tipo vince l'ultimo attivato.
+- Quindi «All In» prevale su «Re dei Giochi»: è uno status in corso contro un'abilità passiva.
+
+**3. Anatomia di una fonte (titolo, classe, razza, talento).**
+- Nome e descrizione; **statistiche che dà**: lista di righe (statistica del catalogo per id, valore), solo bonus fissi senza condizioni; abilità passive concesse (zero o più); abilità attive concesse (zero o più).
+- Tutto ciò che ha una condizione, un innesco o modifica qualcosa che non è una statistica è un'abilità, non una riga della lista.
+- Righe e concessioni seguono la stessa regola vincolata/non vincolata.
+- **Rivede D82/D83** su un punto: una fonte può portare bonus fissi alle statistiche come lista propria. Resta vietato ogni altro modificatore diretto.
+
+**4. Re dei Giochi (titolo unico).**
+- Descrizione: il testo del titolo, così com'è. Statistiche: +10 Fortuna.
+- Abilità passiva «Re dei Giochi»: il contributo della Fortuna vale il doppio, ovunque.
+- Abilità attiva «All In», ricarica 24 ore: applica lo status «All In», durata 60 secondi: il contributo della Fortuna è integrale (il valore pieno, senza divisore).
+- Alla scadenza dello status «All In» si applica lo status «Sfortuna», durata 24 ore: il contributo della Fortuna è il valore pieno con il segno invertito. Il personaggio restituisce l'intero prestito.
+- Corregge la decisione precedente: la conseguenza di «All In» non è più un evento narrativo, è lo status «Sfortuna».
+
+**5. Il contributo di una statistica.**
+- Gli effetti agiscono sul **contributo** della statistica in ogni formula che la legge, non su una formula in particolare. Oggi per la Fortuna sono il Bonus Fortuna e l'Evasione; vale per qualsiasi derivata futura.
+- In ogni formula il contributo è il valore della statistica diviso per il divisore di quella formula (100 nel Bonus Fortuna, 20 nell'Evasione).
+- Nell'Evasione il termine della Fortuna va separato da quello della Destrezza, così può essere modificato da solo.
+- Il modificatore punta alla statistica, non a una singola derivata, e deve valere per qualunque statistica.
+- Nessun tetto e nessun valore minimo: i risultati negativi fuori scala sono voluti. Il sistema non uccide il personaggio e non genera eventi: applica i numeri. Le conseguenze narrative restano al Master.
+
+**6. Proprietà nuova sugli status: «Alla scadenza applica»** — uno status del catalogo e la sua durata.
+
+**7. Test** (calcolati con la formula, con tolleranza). Fortuna 1500, più 10 dal titolo:
+
+| Stato | Bonus Fortuna | Termine di Fortuna nell'Evasione |
+|---|---|---|
+| Senza titolo (1500) | 15 | 75 |
+| Con il titolo | 30,2 | 151 |
+| «All In» attivo | 1510 | 1510 |
+| «Sfortuna» (dopo la scadenza) | −1510 | −1510 |
+| Dopo 24 ore | 30,2 | 151 |
+
+- Alla scadenza di «All In» lo status «Sfortuna» viene applicato da solo.
+- «All In» usato di nuovo durante la «Sfortuna»: vince l'ultimo status attivato, poi parte una nuova «Sfortuna».
+
+**Non ora.** Nessuna predisposizione per classi o abilità future che agiscano sulla Sfortuna.
+
+**Proposte di costruzione** (chieste dall'autore; **confermate da D134**):
+- *Contributo.* Un bersaglio nuovo dei modificatori, «contributo di una statistica» (`statistica_id`, FK), con due parametri: `fattore` (moltiplica il contributo; base 1) e `divisore` (sostituisce il divisore della formula; vuoto = quello della formula). Contributo = valore × fattore / divisore. «Re dei Giochi»: `imposta fattore = 2`. Status «All In»: `imposta divisore = 1` e `imposta fattore = 1` (in corso, prevale sul fattore 2 permanente). Status «Sfortuna»: `imposta divisore = 1` e `imposta fattore = −1`. Ogni formula dichiara per ogni termine la statistica e il suo divisore (`formula_termine`), quindi vale per qualunque statistica e derivata.
+- *Alla scadenza applica.* Due colonne sullo status: `alla_scadenza_status_id` (FK a uno status del catalogo) e `alla_scadenza_secondi`. Quando un'istanza **scade** per durata, lo stesso portatore riceve il nuovo status con quella durata. Rimossa prima del tempo (a mano, dissolta) non applica nulla.
+
+**Cadono con D113** le domande 4, 5, 6 e 11 di «Dopo D107–D112» (presupponevano gli effetti degli status dentro abilità concesse). La 3 è chiusa dalla lista delle fonti: anche la **variante** concede.
+
+## D114 — Uno status potenziato resta com'è nato
+
+Risponde alla domanda 2 di «Dopo D107–D112». L'intensità di uno status si fissa quando nasce e resta sull'istanza: se chi l'ha lanciato perde poi l'abilità che lo potenziava, lo status già applicato non cambia.
+
+## D115 — «Al lancio» su una passiva senza condizione: ogni azione, con avviso
+
+Risponde alla domanda 7 di «Dopo D107–D112».
+- Un effetto «al lancio» su un'abilità passiva senza condizione d'uso si aggiunge a ogni azione di chi la possiede, attacco base compreso: senza condizione, un'abilità passiva vale sempre.
+- Quando si salva una passiva così, l'editor avvisa in chiaro: «questo effetto si aggiungerà a ogni azione del personaggio». Avviso, non blocco.
+- Creando l'abilità come ricompensa di un ciclo, l'editor propone già selezionata la condizione «usando questa abilità o un suo discendente», modificabile e rimovibile.
+
+## D116 — Il tetto di critico e blocco non guarda la fonte
+
+Risponde alla domanda 8 di «Dopo D107–D112». Corregge D69 su un punto.
+- Il tetto del 75% su critico e blocco resta un parametro della derivata, modificabile solo da un'abilità che punta a quel parametro (D69).
+- Non esiste più alcun controllo sul tipo di fonte: un'abilità che modifica il tetto funziona allo stesso modo chiunque la conceda (D112). Riservarlo ai talenti è un'indicazione di design del Master, non una regola del codice.
+- Salvando un'abilità che modifica il tetto, l'editor avvisa: «questa abilità supera un limite del gioco». Avviso, non blocco.
+- Il test «uno status che prova a modificare il tetto → rifiutato» si toglie.
+
+## D117 — Il Bonus Fortuna entra nei tiri di chi agisce
+
+Risponde alla domanda 9 di «Dopo D107–D112».
+- In scontro il Bonus Fortuna si somma al tiro per colpire e al tiro del critico di chi agisce: è un bonus a ogni prova del personaggio.
+- Sul critico resta l'ultimo passo del tetto al 75% (D69). Sul tiro per colpire non c'è tetto.
+- Vale con il segno: durante la «Sfortuna» il bonus è negativo.
+- È un cambiamento di comportamento (oggi il motore non lo legge): va in «Cosa cambia al tavolo», con l'effetto sui personaggi che hanno la Fortuna.
+
+**Test**, con Fortuna 1510 e il titolo: tiro per colpire +30,2; con «All In» +1510; con «Sfortuna» −1510; critico con «All In»: si ferma al 75%.
+
+## D118 — Un campo tolto risponde 422 a tutti
+
+Risponde alla domanda 10 di «Dopo D107–D112». Come oggi: 422 per giocatore e Master, con il messaggio che dice dove si fa ora la stessa cosa.
+
+## D119 — Descrivere, non enumerare
+
+Risponde alla domanda 12 di «Dopo D107–D112» e chiude la 13: non esiste una regola generale, dipende da come è scritta l'abilità. Il sistema fornisce i pezzi, non decide i casi.
+
+**Sulla domanda.**
+- Se e quanto a lungo un'abilità continua ad agire dopo essere stata usata è scritto nella meccanica di quella abilità. Lo decide chi la crea, per ogni skill, incantesimo o miracolo.
+- Una condizione d'uso («usando X») è vera durante l'azione compiuta con X. È la definizione della condizione, non una regola su cosa le abilità possono fare.
+- Lo stesso concetto si descrive in modi diversi, tutti validi. Uno scudo può essere un effetto istantaneo (uno status che dura un turno), uno scudo che rimane (uno status con la sua durata e una passiva), oppure «Scudi» come abilità (una skill il cui grado alza il blocco). Il sistema non sceglie fra questi modi e non ne impone uno.
+
+**Principio.** Il mondo di gioco è emergente e i suoi contenuti sono infiniti: il sistema non può prevedere i casi, deve fornire i pezzi con cui descriverli.
+- **I pezzi:** abilità passiva, abilità attiva, status, condizione, innesco, modificatore, durata, concessione, formula. Ogni contenuto del gioco è una combinazione di questi.
+- Nessun comportamento dipende dal nome, dal tipo o dalla categoria di un contenuto. Non esiste una regola «per gli scudi», «per i miracoli di cura», «per le specializzazioni». Non si deduce né si impone nulla dal nome o dal tipo di un'abilità.
+
+**Prima di fare una domanda all'autore.**
+1. «Cosa deve succedere in questo caso?» → non si chiede: il caso si descrive con i pezzi esistenti, e come descriverlo lo decide chi crea quel contenuto.
+2. «Manca un pezzo per poter descrivere questo?» → si chiede, indicando cosa non si riesce a esprimere e quale pezzo si propone.
+
+Solo le domande del secondo tipo riguardano il sistema. La domanda 13 (quando si ricaricano scudo e salvavita dati da una passiva) è del primo tipo: lo dice la meccanica di quell'abilità (durata, ricarica, usi).
+
+## D120 — Il pezzo «effetto aggiunto» sull'istanza di uno status
+
+Risponde al pezzo 1 di [PIANO_D113.md](archivio/PIANO_D113.md) §15 («Sì, il pezzo»). Completa D113 §1.
+- Un'abilità passiva può dire: «quando applico lo status X, l'istanza porta anche ciò che fa lo status Y, con questa intensità».
+- Si scrive sull'istanza **una volta, alla nascita** (come D114), con la condizione d'uso della passiva; vale per chi porta l'istanza e finisce con lei (scade, si dissolve, si toglie insieme).
+- Per id, con chiavi esterne. Schema proposto in PIANO_D113 §4.6 (tabelle `aggiunta_status` e `status_istanza_aggiunta`).
+
+## D121 — Il dato di un comportamento sta sull'abilità, è una lista ed è obbligatorio
+
+Risponde al pezzo 2 di PIANO_D113 §15 («Sull'abilità»).
+
+**Dove sta il dato.**
+- Il dato che un comportamento richiede (tipo di danno, statistica) fa parte dell'abilità, per id. «Resistenza al Fuoco» e «Resistenza al Gelo» sono due abilità distinte del catalogo.
+- Criterio: ciò che determina **cosa fa** l'abilità sta sull'abilità; ciò che determina **come arriva** al personaggio (grado di partenza, vincolo, limite di consegne) sta sulla concessione.
+- Un'abilità si comporta allo stesso modo qualunque fonte la conceda.
+
+**Il dato è una lista.**
+- Una lista di riferimenti per id, con almeno un elemento. Una resistenza accetta uno o più tipi di danno; «Statistica modificata» una o più statistiche.
+- Regola generale: ogni comportamento che chiede un dato accetta una lista. Non esistono una versione «singola» e una «multipla».
+- Vale la derivazione: resistere a un tipo significa resistere anche a ciò che ne deriva (un danno da «Veleno forte» è danno da «Veleno»).
+
+**Resistenza a tutto.** Per la resistenza esiste in più il valore esplicito «ogni tipo di danno», che comprende anche i tipi creati in futuro. Va scelto deliberatamente: non è mai il valore predefinito.
+
+**Dato obbligatorio.**
+- Un comportamento che richiede un dato non può essere salvato senza quel dato. L'editor chiede il dato insieme al comportamento e rifiuta il salvataggio se la lista è vuota.
+- Resta lecita la voce abbozzata: un'abilità con il solo nome e nessun comportamento.
+- Si toglie il comportamento provvisorio («vale per ogni tipo», «non fa nulla»).
+
+**Editor.** Un'abilità di questo tipo si crea in un gesto, scegliendo il comportamento e il dato, anche derivandola da un'abilità esistente.
+
+**Danno «puro».** Oggi non ha un significato definito rispetto alle resistenze: non gliene si attribuisce uno (né «le ignora» né «le subisce»). Si mantiene il comportamento attuale, qualunque sia, e lo si riferisce all'autore. La decisione «questo tipo di danno è coperto da questa resistenza?» sta in un'unica funzione; un'eventuale regola futura sul danno puro si aggiungerà lì.
+
+**Migrazione.** Se nei dati esistono abilità con un comportamento privo del dato richiesto, si elencano all'autore. Non si completano e non restano attive.
+
+## D122 — Status che si escludono: la regola di ramo
+
+Risponde al pezzo 3 di PIANO_D113 §15. Niente categoria: la famiglia è l'albero di derivazione, e se due status possono stare insieme lo decide il ramo da cui entrambi discendono. Simulazione dell'autore: [allegati/simulazione_unibile.py](allegati/simulazione_unibile.py).
+
+**Regola di ramo.**
+- Ogni status ha `unibile` (sì/no): dice se gli status che discendono da lui possono stare insieme sullo stesso portatore.
+- Se non dichiarato si eredita dal genitore. Un capostipite che non dichiara nulla vale «no».
+- Per due status si risale al primo antenato in comune e si applica il suo valore. Uno status e un suo discendente hanno come antenato comune lo status stesso.
+- «Sì» → convivono. «No» → ne resta uno solo.
+- Due status senza antenati in comune convivono sempre.
+- Con più antenati comuni alla stessa distanza (status con due genitori) vale «no» se anche uno solo lo dice.
+- Il motore non guarda il nome di nessuno status o famiglia.
+
+**Chi resta quando non possono convivere.**
+1. Il derivato, se uno dei due discende dall'altro.
+2. Altrimenti quello con la priorità più alta.
+3. A parità, il nuovo arrivato.
+
+L'altro viene tolto con l'operazione `rimuovi`.
+
+**Priorità ed eccezione.**
+- Ogni status ha una `priorità` (intero, predefinito 1): numero più basso, precedenza più alta. Si eredita come `unibile`.
+- La regola di ramo ha priorità 1.
+- Uno status può dichiarare l'eccezione «si unisce comunque», con una priorità propria. Se è più alta di quella della regola, convive anche dove il ramo dice «no». A parità vince «no».
+- Un'abilità passiva può dare la stessa eccezione agli status applicati da chi la possiede. Il valore sta sull'istanza.
+- Non esiste l'eccezione opposta («non si unisce mai»).
+
+**Stesso status riapplicato.** Non passa dalla regola di ramo: segue la logica degli stack esistente.
+
+**Status che si contraddicono.**
+- Due status di rami diversi che insieme producono un altro effetto si descrivono con una regola di combinazione (D12): «Assiderato» + «Scottato» → «Ustione da freddo».
+- Estensione a D12: il risultato può essere vuoto. Accettata la combinazione, i due status vengono rimossi e non nasce nulla.
+- Le combinazioni restano proposte tramite richiesta, non automatiche.
+- Regola di ramo e combinazioni sono indipendenti. Nessuna incompatibilità automatica fra status «opposti».
+
+**Migrazione.**
+- Il campo categoria sparisce: ogni categoria diventa uno status capostipite e i suoi status ne diventano derivati. «Forma» vale «no». **La conversione si propone all'autore prima di eseguirla.**
+- Si elencano all'autore gli alberi di status esistenti e, per ciascuno, se con queste regole il comportamento cambia rispetto a oggi.
+- **Conversione confermata dall'autore il 26/11/2026**: [PROPOSTA_D122.md](archivio/PROPOSTA_D122.md). Il campo `categoria` sparisce; «Forma» dichiara `unibile` = no; l'operazione `trasforma` sparisce (una trasformazione è l'applicazione di uno status derivato da «Forma»); gli status possono avere più genitori (`status_genitore`).
+
+**Test.** La simulazione dell'autore, aggiornata con la regola «chi resta», diventa test. Albero di riferimento:
+- Afflizione (sì) → Veleno (no) → Veleno debole, Veleno forte
+- Afflizione (sì) → Tossina (no) → Tossina nera
+- Forma (no) → Lupo, Drago, Rana
+- Ustione da freddo ← Assiderato, Scottato (due genitori)
+
+| Caso | Atteso |
+|---|---|
+| Veleno debole, poi Veleno forte | resta il forte |
+| Veleno forte, poi Veleno (genitore) | resta il forte |
+| Veleno forte, poi Veleno debole, stessa priorità | resta il debole |
+| Stesso caso, forte con priorità più alta | resta il forte |
+| Veleno forte, poi Tossina nera | convivono |
+| Veleno, poi Veleno | logica degli stack |
+| Lupo, poi Drago | resta il Drago |
+| Lupo e Drago resi unibili a priorità 0 | convivono |
+| Tossina, poi status del ramo con eccezione a priorità 0 | convivono |
+| Stessa eccezione a priorità 1 | resta il nuovo |
+| Assiderato, poi Scottato | convivono; richiesta di combinazione |
+| Assiderato e Scottato, poi Ustione da freddo | resta l'ustione |
+| Ustione da freddo, poi Assiderato | resta l'ustione |
+| Due genitori discordi (uno «sì», uno «no») | ne resta uno |
+
+## D123 — «Provocazione» e «Legame» restano status; il «chi» non serve sulle passive
+
+Risponde alla domanda 1 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («No, resta com'è»).
+- «Provocazione» e «Legame» descrivono una relazione nel tempo fra due creature: sono status, e il «chi» sta sull'istanza (chi l'ha applicato).
+- Un'abilità passiva può farli scattare, non contenerli. «Guardiano» = passiva con innesco «quando vieni colpito» che applica «Provocazione» a chi ha colpito.
+- Un legame permanente (famiglio ed evocatore) è uno status applicato quando la relazione nasce.
+- Il rifiuto dell'editor resta, come caso della regola generale di D121: un comportamento che richiede un dato non si salva senza.
+- **Aura.** È un'abilità passiva di chi la possiede. Agli altri arriva uno status che porta i bonus e ricorda la sua origine (D55). I compagni non possiedono la passiva: portano lo status.
+- Pezzi verificati nel codice il 27/11: «chi mi ha colpito» esiste (con l'innesco «quando viene colpito» un effetto a bersaglio singolo va su chi ha colpito, e lo status ha per fonte il proprietario della passiva); «me e i miei alleati» esiste solo in scontro (lato alleato, forma tutti); la durata legata all'origine non esiste. I pezzi mancanti sono D124–D126.
+
+**Test.**
+- «Guardiano»: il personaggio viene colpito → chi l'ha colpito riceve «Provocazione» rivolta verso di lui.
+- Un paladino con «Aura» e due compagni → i tre hanno lo status. Il paladino cade → lo status sparisce dai compagni.
+- Una passiva con comportamento «Provocazione» o «Legame» → l'editor la rifiuta e indica lo status.
+
+## D124 — Durata «finché l'origine lo mantiene»
+
+> **Precisata da D190 e D192.** Ciò che applica una passiva non si smette; uno in scontro e l'altro no non sono insieme.
+
+Pezzo nuovo, chiesto da D123.
+- Terzo tipo di durata, accanto a «secondi» e «perenne».
+- Si sceglie quando lo status viene applicato, non sul catalogo. La definizione può suggerirla come valore predefinito.
+- L'istanza ricorda la propria origine (D55).
+
+**Quando si toglie.** Da solo, con l'operazione `rimuovi`, quando l'origine:
+- muore;
+- perde l'abilità che lo mantiene;
+- smette volontariamente di mantenerlo;
+- non è più insieme al portatore (D126).
+
+**Precisazioni.**
+- La fine di uno scontro non toglie nulla di per sé: se origine e portatore restano insieme, lo status continua (D126).
+- Il tempo che passa non lo fa scadere.
+- Il Master può sempre toglierlo o cambiarne la durata a mano, come per ogni status.
+- Morte e riposo del portatore valgono come per gli altri status.
+
+**Test.**
+- Paladino con «Aura» e due compagni: lo scontro finisce → lo status resta sui tre.
+- Il paladino cade → lo status sparisce dai compagni.
+- Il paladino perde l'abilità «Aura» → lo status sparisce da tutti.
+
+## D125 — Il gruppo
+
+Pezzo nuovo, chiesto da D123.
+- Entità «gruppo»: l'elenco di chi viaggia insieme. Lo compone e lo modifica il Master.
+- Possono farne parte tutti i portatori: PG, PNG e creature (un famiglio, un alleato di passaggio).
+- Un portatore sta in un solo gruppo alla volta, oppure in nessuno.
+- Non ha altre proprietà: niente inventario comune, gerarchie o regole proprie.
+
+**A cosa serve.**
+- Fuori dagli scontri, «alleati» sono i membri del proprio gruppo. In scontro resta il lato alleato, come oggi.
+- «Insieme al portatore» per D124 (vedi D126). Chi esce dal gruppo smette di mantenere gli status che vi aveva portato e perde quelli mantenuti dagli altri.
+- Il riposo del gruppo e la scelta dei personaggi per `avanza_tempo` propongono i membri del gruppo, modificabili.
+
+**In scontro.** Un'abilità passiva senza innesco («sempre») raggiunge anche gli alleati che entrano nello scontro dopo il suo inizio.
+
+**Migrazione.** Un gruppo iniziale, «Gruppo di Alba Chiara», con gli 8 PG (Kelvin, Eric, Corax, Deniel, Connor, Dante, Kyle, Lock), senza PNG. Modificabile. (Confermato dall'autore il 27/11/2026: oggi nessun dato lega i PG a una campagna, e la campagna è una sola.)
+
+**Test.**
+- Paladino con «Aura» e due compagni nello stesso gruppo, fuori dallo scontro → i tre hanno lo status.
+- Un compagno viene tolto dal gruppo → perde lo status.
+- Un alleato entra nello scontro al terzo turno → riceve lo status.
+
+## D126 — Che cosa vuol dire «insieme»
+
+> **Precisata da D192.** Uno in scontro e l'altro no non sono insieme; la portata è un pezzo del bersaglio.
+
+> **Precisata da D133.** La frase sulla chiusura dello scontro riguarda il meccanismo di D124: la chiusura non toglie
+> uno status per la sua durata o per chi l'ha applicato. Uno status con il comportamento «finisce con lo scontro» (D51) si
+> toglie comunque.
+
+- Fuori dagli scontri: due portatori sono insieme se sono nello stesso gruppo. Ognuno è insieme a sé stesso.
+- In scontro: sono insieme finché nessuno dei due esce.
+- Nuova azione del Master: «esce dallo scontro» (fuga o uscita). Oggi non c'è: l'unico modo di lasciare uno scontro è andare a terra.
+- **Chiusura di uno scontro.** Riguarda solo gli status con durata «finché l'origine lo mantiene» (D124): restano quelli la cui origine è nello stesso gruppo del portatore, gli altri si tolgono. Gli status con durata in secondi o perenni non vengono mai toccati dalla chiusura di uno scontro, chiunque li abbia applicati.
+
+**Test.**
+- Fine scontro: l'aura mantenuta dal paladino del gruppo resta.
+- Fine scontro: un'aura mantenuta da un nemico sparisce.
+- Fine scontro: un veleno da 60 secondi applicato da un nemico resta.
+- Un combattente «esce dallo scontro»: gli status che manteneva sugli altri spariscono.
+
+## D127 — Nessun danno senza tipo
+
+Risponde alla domanda 2 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («Sì, dato obbligatorio»).
+- Il comportamento «danno a turno» richiede il tipo di danno, come ogni altro danno. Senza, non si salva.
+- Il tipo è un riferimento per id: una sfera, un dominio, uno status, oppure un tipo di sistema (fisico, magico, puro).
+- Il danno puro è una scelta esplicita di chi crea l'abilità, mai il valore usato quando il dato manca. Lo stesso per «magico»: oggi è il valore che un effetto «danno» prende se nessuno sceglie il tipo, e smette di esserlo.
+- Le resistenze si applicano secondo il tipo dichiarato.
+- Vale per ogni comportamento che infligge danno, su abilità passive, attive e status.
+- **Un tipo solo (eccezione a D121, «il dato è una lista»).** Verificato nel codice il 27/11: un danno ha sempre un tipo solo (la formula ne porta uno, `deal` ne riceve uno). Non si introduce il danno a più tipi. Le resistenze restano liste.
+- Dati veri: nessuna abilità salvata infligge danno; i tre status con danno a turno (Veleno, Bruciatura, Sanguinamento) hanno già il tipo. Nulla da convertire.
+
+**Test.** «Aura bruciante» (10 danni da fuoco a turno) su un bersaglio con resistenza al fuoco → danno ridotto. Stessa aura con tipo «puro» → danno pieno.
+
+## D128 — Il danno riflesso ha un tipo, come dato del comportamento
+
+- Chi crea lo status o la passiva con «danno riflesso» sceglie il tipo, obbligatorio come per il danno a turno (D127).
+- Le resistenze di chi colpisce si applicano a quel tipo.
+- Oggi il riflesso toglie vita direttamente, senza tipo, resistenze né scudi: smette di farlo.
+
+## D129 — La quota del legame conserva il tipo del colpo
+
+- La quota di danno che passa al legato conserva il tipo del colpo originale. Le resistenze del legato vi si applicano.
+- La quota si calcola come oggi, dopo le resistenze del bersaglio. L'effetto combinato delle due riduzioni è voluto.
+- Se il colpo è puro, anche la quota lo è.
+- Il danno arrivato tramite un legame non viene mai trasferito di nuovo da un altro legame: nessun ciclo fra legami reciproci o in catena.
+- La quota trasferita è danno subìto, non un colpo: non fa scattare gli inneschi «quando vieni colpito» di chi la riceve.
+
+**Test** (colpo da 100 di fuoco, legame 30%):
+- bersaglio e legato con resistenza al fuoco 50% → 35 e 7,5;
+- legato immune al fuoco → 35 e 0;
+- A legato a B e B legato ad A → il danno passa una sola volta e il calcolo termina.
+
+## D130 — L'esecuzione non è un danno
+
+- Sotto la soglia, l'esecuzione porta la vita del bersaglio a zero. Non infligge danno e non ha un tipo.
+- Si toglie dal codice il valore fisso «vita + 1 di danno puro».
+- Non essendo un danno: le resistenze non si applicano, nessuna quota passa tramite «Legame», non scattano gli inneschi legati al danno subìto.
+- Restano gli effetti che agiscono sulla morte. **Salvavita**: oggi ferma l'esecuzione (il bersaglio resta a 1 HP e lo status si consuma); si mantiene. Restano anche gli inneschi della morte («quando muore», «quando uccide», «quando muore un alleato»).
+- Chi vuole un colpo che le resistenze possono ridurre lo descrive come un danno con il suo tipo, non come un'esecuzione.
+- Conseguenza da rivedere: oggi «Invulnerabile» (non subisce danni) ferma l'esecuzione, perché passa dal danno. Con D130 non la ferma più.
+
+**Test.** Bersaglio sotto la soglia con resistenza totale a ogni tipo di danno → l'esecuzione lo porta a zero.
+
+## D131 — «Alla scadenza applica» contiene un'applicazione di status completa
+
+Risponde alla domanda 3 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («Sì», con la forma che esiste già).
+- «Alla scadenza applica» contiene un'applicazione di status completa, la stessa forma di ogni altro veicolo (D4): status, durata, stack, intensità, probabilità.
+- Non si aggiungono i campi uno alla volta e non si crea una forma ridotta per questo caso.
+- I campi vuoti si comportano come oggi: lo status arriva con uno stack e intensità 0. «All In → Sfortuna» resta invariato.
+- La durata può essere di tutti e tre i tipi: secondi, perenne, finché l'origine lo mantiene (D124).
+- L'origine dello status che arriva è la stessa dello status scaduto.
+
+**Test.** «Veleno» che alla scadenza applica «Debolezza», intensità 20%, durata un'ora → alla fine del veleno il portatore ha Debolezza al 20% per un'ora.
+
+## D132 — Un effetto aggiunto non porta le concessioni
+
+Risponde alla domanda 4 di DOMANDE_IN_SOSPESO «Dopo D113–D122» («No, per ora no»).
+- Un effetto aggiunto (D120) porta sull'istanza solo ciò che lo status aggiunto fa da sé: comportamenti e modificatori.
+- Non porta ciò che quello status concede (D81). Chi vuole anche le concessioni applica lo status vero e proprio, come secondo status.
+- Nessuna opzione «porta anche le sue concessioni».
+- **Editor.** Quando si aggiunge come effetto uno status che ha concessioni, un avviso lo segnala: «le abilità concesse da questo status non verranno trasmesse».
+
+
+## D133 — Ciò che finisce con lo scontro si toglie alla chiusura, qualunque sia la durata
+
+Risposta dell'autore del 27/11/2026, al conflitto fra D51 e D126 emerso riscrivendo le regole degli status (`REGOLE/status.md`).
+- Vale D51: uno status con il comportamento «finisce con lo scontro» (oggi Legame e Provocato, e ciò che ne deriva) si toglie alla chiusura dello scontro, anche se la sua durata è in secondi o perenne.
+- D126 resta per il resto: la chiusura non toglie uno status per la sua durata o per chi l'ha applicato; tocca gli status «finché l'origine lo mantiene» come dice D126.
+- È un comportamento dello status, non un'eccezione per nome (D119).
+
+**Test.** «Provocato a morte» (derivato di Provocato) dato per 600 secondi → alla chiusura dello scontro si toglie; «Sonno» per 600 secondi resta.
+
+## D134 — Confermate le proposte di costruzione di D113
+
+Risposta dell'autore del 27/11/2026 («Confermo»), emersa riscrivendo le regole dei modificatori (`REGOLE/modificatori.md`).
+- **Contributo di una statistica**: bersaglio dei modificatori con due parametri, `fattore` (moltiplica il contributo; base 1) e `divisore` (sostituisce il divisore della formula; vuoto = quello della formula). Contributo = valore × fattore / divisore.
+- **Alla scadenza applica**: si applica solo quando un'istanza scade per durata. Tolta prima del tempo (a mano, dissolta) non applica nulla. La forma dell'applicazione è quella di D131.
+
+**Test.** Re dei Giochi raddoppia il contributo della Fortuna, All In lo rende integrale, Sfortuna lo rovescia; «All In» tolto prima del tempo non dà la Sfortuna, dentro e fuori dagli scontri.
+
+## D135 — Cambiare una fonte vale per tutti; un premio a uno solo si dà a lui
+
+Risposta dell'autore del 27/11/2026 alla domanda 1 del riordino delle regole.
+- Una concessione aggiunta a una fonte (la classe Guerriero ora dà anche «Spada» al grado II) vale per chiunque abbia quella fonte, anche per chi la aveva già: è la fonte che cambia.
+- Un premio per un solo personaggio («Kelvin ha giocato bene») non si scrive sulla fonte: si dà a quel personaggio direttamente.
+- Precisa D6 («non si riassegna in automatico») e D80.
+
+## D136 — Un'abilità vincolata va e viene con la sua fonte
+
+Risposta alla domanda 2 del riordino.
+- Il Master non toglie a mano un'abilità vincolata lasciando la fonte: per toglierla si toglie la fonte, o si cambia la concessione sulla fonte (D135).
+- Precisa D80 («il Master può dare o togliere a mano qualsiasi cosa»): vale per ciò che non è vincolato.
+
+## D137 — Il dio è una fonte; la devozione
+
+Risposta alla domanda 3 del riordino.
+- Il dio è una fonte, come una classe: ha le sue concessioni (miracoli, abilità, status), vincolate o no.
+- Pezzo nuovo, **devozione**: il Master rende un PG o un PNG devoto di un dio, come assegna un titolo. Un personaggio può essere devoto di più dei. Finché è devoto riceve le concessioni del dio, con le regole di ogni concessione.
+- Completa D16 («lo concede il dio») e la lista delle fonti di D113.
+
+## D138 — Il blocco non riduce ciò che passa oltre X
+
+Risposta alla domanda 4 del riordino. Conferma il comportamento del programma (scelta 2002).
+- Con l'abilità padroneggiata bloccata, i punti che passano oltre X pesano su chi li riceve come se fossero dati a lui. Spada X bloccata al III, +10 → nuova Spada al I, 10%.
+
+## D139 — Arrivare a X apre la richiesta di specializzazione, qualunque sia la via
+
+> **Precisata da D149 e D150.** Una richiesta alla volta per istanza; un insight annullato chiude la sua richiesta.
+
+Risposta alla domanda 5 del riordino. Estende D66.
+- La richiesta di specializzazione si apre quando un'istanza arriva a X: portata dal Master, con un insight o con la salita.
+
+## D140 — La Fede data dagli oggetti conta nella potenza
+
+Risposta alla domanda 7 del riordino.
+- La Fede è una statistica come le altre: nella potenza di un miracolo conta tutta, oggetti compresi.
+
+## D141 — Un dio senza dominio prende «Luce»
+
+> **Rivista da D152.** Ogni dio ha un dominio suo, derivato da un altro: un dio nuovo nasce con un dominio suo derivato da Luce, non nel dominio «Luce».
+
+Risposta alla domanda 8 del riordino.
+- Ogni dio ha un dominio, e lo assegna il Master. Un dio creato senza dominio prende «Luce»; il Master lo cambia.
+- Dati veri del 27/11/2026: tutti gli 8 dei hanno un dominio («Luce» o «Ombra»).
+
+## D142 — I modificatori della potenza agiscono dopo il grado
+
+Risposta alla domanda 9 del riordino. Conferma il comportamento del programma (scelta 1129).
+- Potenza = (1 + c × (grado − 1)) × (a + b × Fede); i modificatori della potenza agiscono sul risultato. Un «+50 potenza» vale +50 a ogni grado.
+
+## D143 — Anche i PNG hanno talenti
+
+Risposta alla domanda 10 del riordino.
+- Un PNG può avere talenti, con le stesse regole dei PG. Le creature no.
+
+## D144 — Il Master può scrivere direttamente rami, specializzazioni e varianti
+
+Risposta alla domanda 11 del riordino. Precisa D2 («nessuna scrittura diretta»).
+- La richiesta è la via normale perché nascano un ramo, una specializzazione o una variante; il Master può anche scriverli direttamente, senza richiesta.
+
+**Domanda 6 del riordino** (moltiplicatore dei rami per un'abilità bloccata sotto X): il caso non esiste. Un ramo nasce solo alla chiusura di un ciclo, a X (D2).
+
+## D145 — Un dio può concedere il miracolo di un altro dio
+
+Risposta dell'autore del 28/11/2026 ai punti da rivedere di D135–D144 (punto 1).
+- Ciò che un dio concede non ha limiti: anche il miracolo di un altro dio (D119).
+
+## D146 — La devozione la assegna il Master
+
+Punto 2. Nessuna richiesta di devozione: la assegna e la toglie solo il Master.
+
+## D147 — Devozione e favore del dio sono separati
+
+Punto 3. Un personaggio può servire un dio con cui ha un rapporto conflittuale: la devozione (ciò che il dio concede) e il favore (la reputazione con il dio) restano due cose distinte.
+
+## D148 — Gli dei li gestisce il Master; il giocatore vede le devozioni del suo PG
+
+Punto 4. Dei e devozioni (anche dei PNG) li gestisce solo il Master. Il giocatore vede a chi è devoto il suo PG, senza poterlo cambiare.
+
+## D149 — A X si ha diritto alla specializzazione, una richiesta alla volta
+
+Punto 5. Precisa D139.
+- Un'istanza personale a X ha diritto alla specializzazione: la richiesta si apre.
+- Se una richiesta di specializzazione per quell'istanza è in attesa, non se ne crea un'altra.
+- Dopo un rifiuto l'istanza, ancora a X, ne ha di nuovo diritto: alla scrittura successiva del suo grado la richiesta si riapre.
+
+## D150 — Un insight annullato chiude la sua richiesta
+
+> **Estesa da D154.** Ogni ritorno sotto X chiude la richiesta, anche quando il Master abbassa il grado a mano.
+
+Punto 6. Se si annulla un insight che aveva portato un'istanza a X e l'istanza torna sotto X, la richiesta di specializzazione aperta per lei si chiude. Se l'istanza tornerà a X se ne aprirà una nuova (D149).
+
+## D151 — A chi è intestata una richiesta aperta da sola
+
+Punto 7.
+- Una richiesta che il programma apre da solo (D139) è intestata, in mancanza d'altro, al primo Master.
+- Chi la apre può indicare un altro Master: la richiesta eredita l'id di quel Master.
+
+## D152 — Il dominio: un albero come le sfere, un dominio per dio
+
+> **Precisata da D155, D156, D157 e D158.** Niente flag «originario»; archiviazione separata con avviso; genitore di partenza; nome del dominio obbligatorio.
+
+Punto 8. Rivede D141.
+- Il dominio è una voce del catalogo con un genitore, come una sfera: forma un albero. Ogni dominio appartiene a un solo dio, e ogni dio ha il suo dominio.
+- «Luce» è il dominio di Luxor, «Ombra» quello di Umbranis. Gli altri dei sono loro figli e hanno domini derivati: Solaria «Sole», Verdania «Natura», Ferrum «Forgia» (da Luce); Morteus «Morte», Tempestus «Tempesta», Venenum «Sussurro» (da Ombra). I nomi vengono dagli epiteti e sono valori di partenza: il Master li rinomina. «Sussurro» e non «Veleno», per non avere due tipi di danno con lo stesso nome dello status «Veleno».
+- Vale la derivazione (D41): il danno del dominio di Solaria è anche danno di Luce, e una resistenza alla Luce lo riduce.
+- Un dio nuovo nasce con un dominio suo, derivato da Luce; il Master cambia da chi deriva e il nome. Il dominio di un dio non si toglie (D141).
+
+## D153 — Una richiesta che non ha più motivo si chiude come «ritirata»
+
+Risposta dell'autore del 28/11/2026 ai punti da rivedere di D145–D152 (punto 1). Precisa D24.
+- «Ritirata» vale anche per una richiesta che si chiude da sola perché il suo motivo non c'è più (D150), chiunque l'abbia aperta.
+
+## D154 — Sotto X la richiesta di specializzazione si chiude, per qualunque via
+
+Punto 2. Estende D150.
+- Quando un'istanza torna sotto X, per qualunque via (insight annullato, il Master che abbassa il grado a mano), la sua richiesta di specializzazione aperta si chiude.
+
+## D155 — Il flag «originario» dei dei si toglie
+
+Punto 3. È originario il dio il cui dominio non ha genitore: lo dice l'albero dei domini (D152). Il campo `originario` si toglie.
+
+## D156 — Dio e dominio si archiviano separati, con avviso e proposta
+
+Punto 4.
+- Dio e dominio si archiviano e si ripristinano separatamente.
+- Archiviando o ripristinando un dio, l'editor avvisa e propone di fare lo stesso con il suo dominio; e viceversa. Decide il Master.
+
+## D157 — Da quale dominio deriva un dio nuovo
+
+Punto 5. Precisa D152.
+- Un dio nuovo deriva da «Luce» se c'è e non è archiviato; altrimenti da un altro dominio radice (senza genitore) non archiviato. Il Master cambia il genitore.
+
+## D158 — Senza dominio non esiste il dio
+
+Punto 6. Precisa D152.
+- Creando un dio, il nome del suo dominio è obbligatorio: senza, il dio non si salva. Nessun nome di partenza.
+
+## D159 — Le categorie degli oggetti classificano soltanto
+
+> **Completata da D169.** Munizioni sotto Equipaggiamento; nuova macro categoria Libri.
+
+Risposta dell'autore del 28/11/2026 all'analisi della sua tassonomia degli oggetti (decisione 1 di 4).
+- Le categorie degli oggetti sono un albero di voci del catalogo, aperto e curato dal Master: macro categoria → sotto categoria → definizione dell'oggetto → istanza (D1, D6).
+- Servono a classificare, raggruppare e filtrare. Nessun comportamento dipende dalla categoria: quali slot occupa un oggetto, se si consuma, se è denaro lo dicono pezzi dell'oggetto, mai il nome della categoria (D112, D119).
+- Tassonomia di partenza dell'autore (seed, modificabile):
+  - **Equipaggiamento** → Armi (a una mano, a due mani, ad asta, da tiro, da lancio, magiche); Armature (leggere, medie, pesanti); Scudi; Accessori (anelli, collane, amuleti, bracciali, cinture, orecchini, talismani, mantelli, spille).
+  - **Consumabili** → pozioni, cibo e bevande, pergamene magiche, consumabili utilitari, tinture alchemiche.
+  - **Materiali** → risorse grezze, materiali raffinati, componenti di creature, componenti arcane.
+  - **Reagenti** → catalizzatori, polveri arcane, essenze elementali, incensi rituali, sigilli magici.
+  - **Strumenti** → strumenti di raccolta, strumenti di lavorazione.
+  - **Reliquie** → chiavi, sigilli, mappe, artefatti antichi.
+  - **Valori** → monete, lingotti monetari, voucher, contratti, licenze.
+  - **Arredi** → mobili, decorazioni, trofei, illuminazione, tappeti, librerie.
+  - **Pet Items** → uova, sigilli di evocazione, equipaggiamento per pet, cibo per pet, armature per mount.
+
+## D160 — Una voce può stare sotto più categorie
+
+Decisione 2 di 4.
+- Una categoria o un oggetto può avere più genitori, come abilità e status (D99, D122). Una spada magica a una mano sta sia in «Armi a una mano» sia in «Armi magiche»: «magica» è una natura, non una forma.
+
+## D161 — Il denaro è un oggetto con quantità; il valore è un pezzo, per ora solo contratto
+
+Decisione 3 di 4.
+- Le monete sono oggetti del catalogo (categoria Valori → Monete) con una quantità. Si portano, si scambiano, si perdono e si consumano come ogni oggetto.
+- Le colonne `corone` e `scellini` della scheda spariscono. Gli inventari di oggi non si allineano: si azzerano con il resto dei dati dei personaggi (D59).
+- Un oggetto non è denaro perché sta nella categoria Monete: la categoria classifica soltanto (D119, D159).
+- **Il valore** (pezzo nuovo, solo contratto). Senza sapere quanto vale un oggetto non si fa il totale della borsa, non si dà il resto, non si paga con monete diverse.
+  - Il valore è una proprietà della definizione dell'oggetto: un numero in un'unità di conto. Vale per qualsiasi oggetto, non solo per le monete (un lingotto, una gemma).
+  - Unità di conto: per ora la corona. Una Corona vale 1; uno Scellino vale la frazione di corona che il Master gli scrive.
+  - Contratto, da non costruire ora: si fissano nome e significato del campo, così che oggetti e prezzi scritti da adesso siano già compatibili. Niente calcoli, totali, resto o pagamenti finché il passo degli oggetti non li chiede.
+  - Intanto il valore si può scrivere sulla definizione ma il programma non lo legge. Pagare vuol dire consumare a mano la quantità di monete.
+  - Da decidere quando si costruisce: se l'unità di conto resta fissa o diventa una voce del catalogo (valute di regni diversi); se un'istanza può valere diversamente dalla sua definizione (una moneta antica, un oggetto danneggiato).
+
+## D162 — Tutte le famiglie entrano nel catalogo; il loro uso arriva con i loro sistemi
+
+Decisione 4 di 4.
+- Tutte le macro categorie di D159 si creano subito: i loro oggetti si catalogano e si possiedono.
+- Il loro uso arriva con i rispettivi sistemi, come contratto: Materiali, Reagenti e Strumenti con il crafting e le professioni; Arredi con un portatore che non è un personaggio (casa, sede di gilda); Pet Items con famigli e cavalcature come entità.
+
+## D163 — Definizione e istanza di un oggetto
+
+Risposta dell'autore del 28/11/2026, punto 1 degli oggetti.
+- **Definizione** (uguale per tutte le copie): nome, descrizione, categorie, slot che occupa, ciò che concede, requisiti, valore, peso, durabilità massima, se si impila.
+- **Istanza** (la copia di un portatore): chi la porta, quantità, durabilità attuale, se è indossata e in quale slot.
+- **Contratto, da costruire con l'incantamento:** una copia può avere un nome dato dal giocatore, una rarità propria e potenziamenti propri. Si incanta l'istanza, non la definizione.
+
+## D164 — Quando vale ciò che un oggetto concede
+
+Punto 2 degli oggetti.
+- Ogni concessione di un oggetto dichiara quando vale: **mentre è indossato** oppure **mentre è posseduto**. L'editor propone «indossato»; «posseduto» è una scelta esplicita, e l'editor avvisa che l'abilità vale anche dalla borsa.
+- La condizione decide quando l'istanza dell'abilità esiste, come per le altre concessioni. Il motore non chiede da dove viene.
+- La stessa abilità concessa da più oggetti è una sola istanza: nessun accumulo dalle copie. Abilità diverse da oggetti diversi si sommano, sotto il tetto (D116).
+- Ciò che si usa e si consuma (una pozione) non è una concessione: è l'uso dell'oggetto, scritto sulla definizione (D166).
+
+## D165 — L'arma in scontro
+
+> **Completata da D175.** Con un'arma pronta l'attacco base sparisce.
+
+Punto 3 degli oggetti.
+- L'attacco con un'arma è l'uso dell'arma, scritto sulla sua definizione come una meccanica: formula di danno e tipo di danno, obbligatorio (D127).
+- Chi impugna due armi ha due attacchi da scegliere, uno per arma. Quanto vale la seconda mano lo dice un'abilità (per esempio un talento «Doppia impugnatura»), non una regola.
+- Senza armi resta l'attacco base.
+
+## D166 — L'uso di un oggetto e il consumo
+
+> **Completata da D174.** L'uso può essere un incantesimo, al grado scritto sull'oggetto.
+
+Punto 4 degli oggetti.
+- L'uso di un oggetto (bere una pozione, leggere una pergamena, colpire con un'arma) è scritto sulla definizione, come una meccanica, e segue le regole di ogni azione: tipo di azione, ricarica, bersagli.
+- L'uso dichiara quanto consuma: «consuma 1» oppure niente. Arrivata a zero la quantità, l'istanza sparisce.
+- Le cariche (una bacchetta da 5 usi) sono la quantità dell'istanza, oppure una carica sull'istanza che si ricarica come ogni ricarica (D73).
+
+## D167 — Durabilità e peso: contratto
+
+Punto 5 degli oggetti.
+- La durabilità resta un dato mostrato: quando scende e che cosa succede a zero si decide con riparazione e crafting.
+- Il peso resta un dato: la regola del carico si decide in seguito.
+
+## D168 — Dare e scambiare oggetti
+
+> **Completata da D180.** Il giocatore passa ad altri PG e butta gli oggetti del suo personaggio.
+
+Punto 6 degli oggetti.
+- Con la migrazione degli oggetti: il Master dà un oggetto del catalogo a un portatore, e un'istanza passa da un portatore a un altro (scambio, furto, bottino raccolto).
+- Contratto, dopo: il bottino tirato che produce oggetti veri, e i negozi.
+
+## D169 — Munizioni e libri nella tassonomia
+
+Punti 7 e 9 degli oggetti. Completa D159.
+- Munizioni: sotto categoria di Equipaggiamento.
+- Libri: nuova macro categoria (libri abilità, grimori, tomi, diari). I libri abilità restano il contratto di D18.
+
+## D170 — Una fonte può concedere oggetti; l'equipaggiamento iniziale è una concessione
+
+Punto 8 degli oggetti.
+- Una fonte (classe, razza, titolo, dio…) può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte (D80), con la quantità.
+- L'equipaggiamento iniziale della classe non è più un campo a sé: è una concessione di oggetti, scritta nello stesso editor delle altre concessioni.
+- Completa il punto «una fonte che concede un'altra fonte» per gli oggetti.
+
+## D171 — La difesa dell'armatura è un parametro delle formule
+
+Domanda 1 sugli oggetti (DA_RIVEDERE «Oggetti»).
+- Difesa, Difesa magica e Blocco hanno un parametro «dell'armatura»: difesa dell'armatura, difesa magica dell'armatura, blocco dello scudo. Vale 0 se nessuna fonte lo dà.
+- Le passive di un'armatura o di uno scudo fanno `somma` su quel parametro, non sul valore finale.
+- Le formule fanno crescere il parametro come prima: Difesa = VIT/10 + difesa dell'armatura × (1 + VIT/100); Difesa magica = INT/10 + difesa magica dell'armatura × (1 + INT/100); Blocco = blocco dello scudo + STR/40, solo se il blocco dello scudo è più di 0. Restano il tetto e l'ordine dei modificatori.
+- Supera la scelta 3140 (la somma fissa sul valore).
+
+## D172 — Per un oggetto l'editor propone «vincolata»
+
+Domanda 2 sugli oggetti. Precisa D80 per gli oggetti.
+- Le concessioni di abilità e status di un oggetto partono da «vincolata»: tolto l'oggetto (o non più posseduto), ciò che concede sparisce.
+- Il Master può sempre scegliere «non vincolata». Le altre fonti restano come sono (D80).
+- Le concessioni di oggetti restano mai vincolate (D170).
+
+## D173 — Una concessione non vincolata di un oggetto si consegna una volta sola per tipo di oggetto
+
+> **Precisata da D184 e D185.** Un limite scritto vale al posto di «una volta»; vale anche per le «Statistiche che dà».
+
+Domanda 3 sugli oggetti. Precisa D90 per gli oggetti.
+- Una concessione non vincolata di un oggetto si consegna solo la prima volta che il personaggio entra nello stato dichiarato (indossato o posseduto) con un oggetto di quella definizione.
+- Togliere e rimettere l'oggetto, o indossare un'altra copia della stessa definizione, non consegna di nuovo.
+- Supera la scelta 3104.
+
+## D174 — L'uso di un oggetto può essere un incantesimo, al grado scritto sull'oggetto
+
+> **Completata da D182 e D183.** Anche un miracolo, con la Fede di chi lo usa; niente overcast da un oggetto.
+
+Domanda 4 sugli oggetti. Completa D166.
+- L'uso di un oggetto può essere qualunque abilità del catalogo che si usa, incantesimi compresi: una pergamena lancia proprio quell'incantesimo.
+- La definizione dell'oggetto dice a che grado lancia l'incantesimo. Il grado di chi la usa non conta: anche chi non ha la sfera la può usare.
+- Supera in parte la scelta 3150 (solo attive).
+
+## D175 — Con un'arma pronta l'attacco base sparisce
+
+Domanda 5 sugli oggetti. Completa D165.
+- Chi ha un'arma pronta attacca con l'arma; l'attacco base resta solo senza armi.
+- Chi vuole anche un altro attacco (un pugno) lo riceve da un'abilità.
+
+## D176 — Due oggetti con lo stesso uso condividono la ricarica
+
+Domanda 6 sugli oggetti. Conferma D86 per gli oggetti.
+- La ricarica è dell'abilità: due oggetti che hanno come uso la stessa abilità vanno in ricarica insieme.
+- Chi vuole ricariche separate scrive due abilità.
+
+## D177 — I requisiti di un oggetto si controllano senza ciò che l'oggetto stesso dà
+
+> **Precisata da D186.** Ciò che l'oggetto ha già consegnato per sempre conta.
+
+Domanda 7 sugli oggetti.
+- Il confronto con i requisiti usa i valori del personaggio senza i contributi dell'oggetto di cui si guardano i requisiti.
+- I requisiti restano mostrati e non vietano nulla.
+
+## D178 — La categoria di un oggetto è facoltativa
+
+Domanda 8 sugli oggetti. Conferma D6 e D159.
+- Un oggetto si salva anche senza categorie: bastano id e nome.
+
+## D179 — Si impilano solo copie con la stessa durabilità
+
+Domanda 9 sugli oggetti. Conferma la scelta 3022.
+- Copie di un oggetto impilabile con durabilità attuale diversa restano in pile separate.
+
+## D180 — Il giocatore passa e butta i suoi oggetti
+
+Domanda 10 sugli oggetti. Completa D168.
+- Indossare e togliere: il giocatore del personaggio o il Master.
+- Il giocatore può passare un oggetto del suo personaggio (o una parte della pila) a un altro PG, e buttarlo (toglierlo dall'inventario).
+- Dare un oggetto dal catalogo, e spostare o togliere oggetti di altri portatori, resta del Master.
+
+## D181 — Il valore della copia è contratto
+
+Domanda 11 sugli oggetti. Completa D161 e D163.
+- Per ora una copia vale quanto la sua definizione. Se una copia incantata o rovinata vale diversamente si decide con l'incantamento.
+
+## D182 — Un miracolo può essere l'uso di un oggetto, con la Fede di chi lo usa
+
+Scelta 1 nata implementando D171–D180 (DA_RIVEDERE «Oggetti»). Completa D174.
+- L'uso di un oggetto può essere anche un miracolo. La sua potenza viene dalla Fede del personaggio che usa l'oggetto, con i suoi modificatori sulla potenza, come se lo invocasse lui; il grado è quello scritto sull'oggetto (D174).
+- Chi usa l'oggetto non deve conoscere il miracolo né essere devoto al suo dio.
+
+## D183 — Il grado scritto sull'oggetto vale per ogni uso; niente overcast da un oggetto
+
+Scelta 2. Conferma.
+- Il grado dell'uso vale per ogni abilità usata da un oggetto, non solo per gli incantesimi; vuoto vale 1.
+- Un incantesimo lanciato da un oggetto non va mai in overcast.
+
+## D184 — Un limite di consegne scritto sostituisce la consegna unica
+
+Scelta 3. Precisa D173.
+- Per un oggetto «una volta sola» è il predefinito; se il Master scrive sulla concessione un limite di consegne, vale quello.
+
+## D185 — La consegna unica vale anche per le «Statistiche che dà»
+
+Scelta 4. Precisa D173.
+- Una riga di statistica non vincolata di un oggetto si dona una volta sola per definizione, come le concessioni.
+
+## D186 — Per i requisiti conta ciò che l'oggetto ha già consegnato per sempre
+
+Scelta 5. Precisa D177.
+- Dal confronto con i requisiti si toglie solo ciò che vale finché si ha l'oggetto (le righe vincolate). Ciò che l'oggetto ha consegnato per sempre è del personaggio e conta.
+
+## D187 — Un bonus scritto nell'editor di un oggetto nasce vincolato
+
+Scelta 6. Precisa D172.
+- Il bonus al volo («+5 Forza») di un oggetto è una passiva che l'oggetto concede: nasce vincolato, e il Master può scegliere «non vincolato».
+
+## D188 — Si passa un oggetto a qualunque altro PG
+
+Scelta 7. Precisa D180.
+- Il giocatore può passare un oggetto del suo PG a qualunque altro PG, anche fuori dal gruppo.
+
+## D189 — «Invulnerabile» ferma solo i danni
+
+Punto non deciso di status (DA_RIVEDERE «D123–D132»). Conferma D130.
+- Il comportamento «invulnerabile» vuol dire «non subisce danni». L'esecuzione non è un danno e non la ferma; la ferma il Salvavita.
+
+## D190 — Ciò che applica una passiva non si smette
+
+Punto non deciso di abilità, status e tempo (DA_RIVEDERE «D123–D132», punto 8). Precisa D124.
+- «Smette volontariamente di mantenerlo» vale per ciò che mantiene un'abilità attiva (prolungata). Una passiva che si può spegnere è un'attiva prolungata: non sono la stessa cosa.
+- Ciò che applica una passiva (un'aura) si toglie solo negli altri casi di D124 (l'origine muore, perde l'abilità, non è più insieme al portatore) o a mano dal Master.
+
+## D191 — Il danno puro ignora ogni riduzione
+
+Punto non deciso di modificatori (D121). Conferma il programma.
+- Nessuna resistenza riduce il danno puro, nemmeno «ogni tipo di danno» né quelle fisse della scheda; ignora scudi, blocco e difesa.
+- Ciò che lo aumenta vale: vulnerabilità e Marchio.
+
+## D192 — Uno in scontro e l'altro no non sono insieme; la portata è un pezzo del bersaglio
+
+Punto non deciso di tempo e durate (DA_RIVEDERE «D123–D132», punto 9). Precisa D126.
+- Se uno dei due è in uno scontro e l'altro no, non sono insieme: uno status «finché l'origine lo mantiene» si toglie (D124).
+- Pezzo nuovo, la **portata**: una passiva del portatore indica per id le abilità che lo raggiungono ovunque si trovi, anche quando non è insieme a chi le usa. Esempio: un PG diventa re e nomina cavalieri gli altri; il re ha l'abilità «Invoca», che una volta a settimana porta a sé i suoi cavalieri; i cavalieri hanno, dal titolo, la passiva «Convocabile», che indica «Invoca».
+- La portata la porta il bersaglio, non l'abilità, e viene da una fonte come ogni passiva (D112).
+
+## D193 — La formula di un effetto può leggere una statistica di chi lo usa
+
+Punto non deciso di miracoli. Completa D113 («Smite»).
+- Una formula di un effetto di qualunque abilità può leggere una statistica di chi la usa, indicata per id (Fede, Forza…), con un coefficiente. «Smite» è un'attiva il cui danno fisico cresce con la Fede.
+
+## D194 — L'unità di conto resta la corona
+
+Punto non deciso di oggetti (D161).
+- Il valore di ogni oggetto è in corone; le altre monete hanno il loro valore in corone.
+
+## D195 — Una richiesta che non si può più eseguire resta al Master
+
+Punto non deciso di richieste. Conferma il programma.
+- Se ciò su cui la richiesta agisce cambia o sparisce, la richiesta resta aperta e nulla cambia; il Master la rifiuta o l'accetta con modifiche. Le chiusure da sole restano quelle di D153 e D154.
+
+## D196 — Chi vede una richiesta
+
+Punto non deciso di richieste. Conferma il programma.
+- La richiesta di specializzazione è indirizzata al giocatore del PG; chi ha scritto una richiesta la ritrova da leggere quando cambia; il Master vede tutte le richieste aperte. Nessun altro avviso.
+
+## D197 — Richieste uguali e tetti
+
+Punto non deciso di richieste. Conferma il programma.
+- Una combinazione identica ancora in attesa non si ripete; una sola proposta di evoluzione in attesa per abilità; ogni giocatore ha un tetto di richieste aperte e giornaliere.
+
+## D198 — L'effetto a turno di una passiva agisce anche fuori dagli scontri
+
+Punto non deciso di tempo e durate (DA_RIVEDERE «D112», punto 19). Estende D48 alle passive.
+- Quando il Master fa passare il tempo fuori dagli scontri, l'effetto a turno di una passiva (danno o cura) scatta per il tempo trascorso, un turno alla volta, come per gli status: tanti scatti quanti turni ci stanno.
+- Una passiva non scade: scatta finché il portatore la ha.
+
+## D199 — Un effetto aggiunto a un miracolo può usare la potenza di quel miracolo
+
+Domanda nata implementando D113 (varianti come fonti).
+- Un effetto che un'abilità passiva aggiunge a un miracolo in uso (una variante, o qualunque passiva che aggiunge effetti) può avere come base la potenza di quel miracolo.
+
+## D200 — I tipi di danno ammessi in un miracolo
+
+Domanda nata implementando D113. Precisa D41.
+- Il tipo di danno di un miracolo, e degli effetti che le sue varianti aggiungono, si sceglie quando lo si scrive e resta quello scritto.
+- Si sceglie solo fra i tipi ammessi dal dio del miracolo: i tipi di sistema (fisico, magico, puro), le sfere, il dominio del dio e tutto il ramo che ne deriva. Non i domini fratelli né ciò che deriva da loro.
+- Esempio: un dio della luce concede danno di luce e dei domini derivati dalla luce, non di un dominio fratello.
+
+## D201 — L'immunità è un comportamento di una passiva
+
+Domanda 1 del pacchetto A (DA_RIVEDERE «Già deciso, pacchetto A»). Conferma la scelta 3303.
+- L'immunità a uno status si scrive come un'abilità passiva con l'elenco degli status.
+- Uno status che rende immuni lo fa concedendo quella passiva. Uno status non porta un'immunità sua.
+
+## D202 — Fuori dagli scontri agiscono tutte le passive del portatore
+
+Domanda 2 del pacchetto A. Completa D198.
+- Quando uno status si applica fuori da uno scontro (a mano, da una concessione, alla scadenza) o il tempo fa scattare un danno o una cura a turno, agiscono tutte le passive del portatore, come in scontro: resistenze, riduzioni, immunità e le altre.
+- Supera la scelta 3303 nella parte «fuori da uno scontro solo l'immunità».
+
+## D203 — Diventare immuni toglie lo status che si ha già
+
+Domanda 3 del pacchetto A. Completa D4 e D41.
+- Chi diventa immune a uno status se lo vede togliere, con i suoi derivati, appena l'immunità comincia a valere.
+
+## D204 — Le cariche si contano copia per copia
+
+Domanda 4 del pacchetto B. Precisa D166 e D179.
+- Un oggetto con cariche sull'istanza non si impila: ogni copia è un'istanza con le sue cariche.
+
+## D205 — Una creatura guarisce da sola, con i dati della sua specie
+
+Domanda 5 del pacchetto B. Precisa D15 e D29.
+- Ogni esemplare vivo vive il tempo che passa e rigenera da sé, anche fuori dal gruppo dei PG e senza che il Master lo scelga. Un boss lasciato a metà non resta a metà.
+- Massimi e rigenerazione vengono dai dati della specie nel bestiario, con le formule di tutti, non dall'ultimo scontro.
+- **Da progettare**: oggi la specie ha solo livello e rarità (D68). Quali dati ha la specie (statistiche o massimi) e come crescono con livello e rarità si decide in un passo suo. Fino ad allora vale la scelta 3352 (il massimo dell'ultimo scontro).
+
+## D206 — Una voce che non si dà a un personaggio si propone per il catalogo
+
+Domanda 6 del pacchetto B. Conferma la scelta 3381.
+- Un giocatore può proporre al Master una voce che non si dà a un personaggio (una specie, una sfera, un contesto, una categoria) senza indicare un suo PG.
+
+## D207 — La statistica di chi usa è un moltiplicatore
+
+Domanda 1 del pacchetto C. Conferma D193.
+- Valore × coefficiente × statistica. Con la statistica a 0 l'effetto vale 0.
+
+## D208 — La statistica moltiplica anche le basi «arma» e «incantesimo»
+
+Domanda 2 del pacchetto C. Completa D193.
+- Il moltiplicatore della statistica si può aggiungere anche alle basi «arma» e «incantesimo», sopra il loro moltiplicatore fisico o magico.
+
+## D209 — Miracoli analoghi: contratto
+
+Domanda 3 del pacchetto C. Completa D200.
+- I miracoli sono esclusivi di un dio; dei diversi hanno miracoli simili, che fanno la stessa cosa per vie diverse (per esempio le cure).
+- **Contratto**: un legame fra miracoli analoghi di dei diversi. Cambiando il dio, il miracolo diventerà il suo analogo dell'altro dio. Chi assegna i legami (il Master o un assistente) si decide dopo.
+- Fino ad allora vale la scelta 3481: cambiare il dio di un miracolo con uno che non ammette il suo tipo di danno è rifiutato.
+
+## D210 — La potenza del miracolo va solo agli effetti aggiunti
+
+Domanda 4 del pacchetto C. Conferma D199.
+- Hanno la potenza del miracolo in uso gli effetti che una passiva aggiunge alla sua azione («al lancio», rider, «dopo un'abilità»). Un innesco («quando vieni colpito», «a inizio turno») no: lì l'effetto con base potenza vale 0.
+
+## D211 — Una variante che concede un'abilità già nel catalogo non si ricontrolla
+
+Domanda 5 del pacchetto C. Precisa D200.
+- Il controllo dei tipi di danno del dio vale per ciò che la variante di un miracolo scrive. Se il Master le fa concedere un'abilità già nel catalogo, è una sua scelta e non si ricontrolla.
+
+## D212 — Insieme e portata non decidono i bersagli
+
+Domanda 6 del pacchetto C. Conferma D192.
+- «Insieme» e la portata decidono solo se ciò che un'abilità mantiene resta. Non limitano né aprono i bersagli.
+
+## D213 — Una passiva con condizione d'uso agisce solo usando
+
+Domanda 7 del pacchetto C. Conferma D112.
+- Una passiva con una condizione d'uso non dà portata e, fuori da un'azione, non fa scattare danni o cure a turno.
+
+## D214 — Fuori dagli scontri scattano anche gli inneschi delle passive
+
+Domanda 1 del pacchetto D (DA_RIVEDERE «Già deciso, pacchetto D»). Completa D202.
+- Fuori dagli scontri (uno status applicato a mano o da una concessione, alla scadenza, il tempo che fa scattare un danno o una cura a turno) scattano anche gli inneschi delle passive del portatore, come in scontro: «quando vieni colpito», una soglia di vita e gli altri.
+
+## D215 — Lo scudo di una passiva speso fuori dagli scontri resta speso
+
+Domanda 2 del pacchetto D. Completa D202.
+- Ciò che una passiva consuma fuori dagli scontri (uno scudo, un uso) si salva come in scontro, e torna solo con la sua ricarica.
+
+## D216 — Un'immunità con condizione d'uso toglie lo status mentre vale
+
+Domanda 3 del pacchetto D. Completa D203 e D213.
+- Un'immunità data da una passiva con una condizione d'uso, mentre vale (durante l'azione), toglie lo status già addosso e i suoi derivati, come ogni immunità (D203).
+
+## D217 — Uno status che è un tratto resta, anche diventando immuni
+
+Domanda 4 del pacchetto D. Precisa D203.
+- Uno status legato a una fonte (un tratto) resta finché si ha la fonte, anche se il portatore diventa immune; l'immunità ne ferma gli effetti, compreso il danno.
+
+## D218 — Le copie di una pila divisa partono con tutte le cariche
+
+Domanda 5 del pacchetto D. Precisa D204.
+- Quando una pila si divide in copie perché l'oggetto riceve cariche, ogni copia parte con tutte le sue cariche.
+
+## D219 — Lo scudo di una passiva è uno solo, in scontro e fuori
+
+Domanda 1 del pacchetto E (DA_RIVEDERE «Già deciso, pacchetto E»). Completa D215.
+- Uno scontro comincia con lo scudo che resta, speso fuori compreso, e salva ciò che spende. Lo scudo torna solo con la sua ricarica.
+
+## D220 — Il danno di uno status senza autore fa scattare solo «quando vieni colpito»
+
+Domanda 2 del pacchetto E. Precisa D214.
+- Quando non si sa chi ha messo uno status, il suo danno fa scattare solo gli inneschi di chi lo subisce («quando vieni colpito», soglia di vita). Il portatore non conta come chi colpisce: niente «quando colpisci».
+
+## D221 — «Inizio turno» e «fine turno» solo in scontro
+
+Domanda 3 del pacchetto E. Conferma.
+- Gli inneschi «a inizio turno» e «a fine turno» scattano solo in scontro, dove ci sono turni; il tempo che passa fuori dagli scontri non li fa scattare.
+
+## D222 — Senza autore nessuno uccide
+
+Domanda 1 del pacchetto F (DA_RIVEDERE «Già deciso, pacchetto F»). Conferma la scelta 3611; precisa D220.
+- Se uno status di cui non si sa chi l'ha messo uccide il portatore, nessuno ha ucciso: «quando uccidi» non scatta.
+
+## D223 — Uno status applicato a chi lo ha come tratto vive a parte
+
+Domanda 2 del pacchetto F. Conferma la scelta 3631.
+- Lo stesso status applicato a chi lo ha già come tratto nasce come istanza a parte: il tratto resta com'è, l'altro vive e scade per conto suo, e agiscono tutti e due. Esempio: un troll con «Rigenerazione» di razza riceve «Rigenerazione» da un chierico per un minuto; per quel minuto curano tutte e due.
+
+## D224 — Un solo gesto: chi usa quale abilità su quali bersagli, stimato o applicato
+
+Richiesta dell'autore dopo l'analisi del nucleo del motore ([NUCLEO_MOTORE.md](NUCLEO_MOTORE.md)).
+- Esiste un'operazione sola, senza interfaccia: *chi* usa *quale abilità* su *uno o più bersagli*, con un interruttore **stima / applica**. Applicata, calcola il danno e applica ai bersagli status e difese.
+- Il Simulatore di oggi è la stima di questa operazione; «Usa abilità» della plancia e l'uso di un oggetto sono la sua applicazione.
+- Chi agisce e i bersagli sono voci di un'unica lista di entità: PG, PNG, esemplari di creature, bersagli «a voce».
+- Il Master vede tutto il catalogo e può far agire chiunque; un giocatore vede la lista del suo PG e agisce con lui. È un filtro della stessa lista, non una strada a parte.
+- Lo scontro strutturato (turni, più combattenti, storico, «Annulla») è uno strato facoltativo sopra l'operazione, mai un requisito.
+
+## D225 — Le rettifiche dirette sono solo del Master, e provvisorie
+
+Richiesta dell'autore dopo l'analisi del nucleo del motore.
+- Dare o togliere in modo piatto punti di qualsiasi risorsa è una **rettifica**: solo il Master, senza regole in mezzo (né scudi né difese: il numero è quello deciso al tavolo), scritta nel registro come rettifica del Master.
+- I pulsanti «Danno», «Cura» e «Spendi» della plancia spariscono: un colpo si dà con un'abilità (D224), un numero con la rettifica. Il giocatore non cambia a mano le sue risorse.
+- Quando il sistema sarà blindato la rettifica si toglierà.
+
+## D226 — La ricarica è una sola, dentro e fuori dallo scontro
+
+Domanda 2 dell'analisi del nucleo. Completa D219.
+- Lo scontro non tiene una copia delle ricariche: le rilegge a ogni azione e scrive ciò che cambia. Il tempo passato fuori e una ricarica finita fuori valgono anche nello scontro aperto.
+- «Nuovo scontro» e la morte azzerano ancora le ricariche a turni, come oggi.
+
+## D227 — La posizione cambiata da un'abilità torna sulla plancia
+
+Domanda 3 dell'analisi del nucleo.
+- La posizione è del personaggio: la sceglie la plancia e la cambia anche un'abilità; ciò che il motore cambia torna sulla plancia.
+
+## D228 — «Annulla» riporta tutto com'era
+
+Domanda 6 dell'analisi del nucleo.
+- «Annulla» nello scontro restituisce anche le ricariche lunghe partite con l'azione, gli oggetti consumati e le cariche spese.
+
+---
+## D229 — Una ricarica a turni conta il turno in cui si usa
+
+Domanda 1 del nucleo.
+- «Ricarica 2 turni» = l'abilità è di nuovo pronta al 3° turno di chi l'ha usata, dentro e fuori dagli scontri (conferma la scelta 3652).
+
+---
+## D230 — Avviare uno scontro non azzera le ricariche a turni
+
+Domanda 2 del nucleo.
+- Chi entra in uno scontro strutturato nuovo porta le ricariche a turni che ha, come chi entra a scontro aperto. Supera la scelta 3660.
+- «Nuovo scontro» sulla plancia e la morte le azzerano ancora (D226).
+
+---
+## D231 — Il giocatore ha anche i PNG fra i bersagli
+
+Domanda 3 del nucleo.
+- Nella lista delle entità il giocatore può scegliere come bersagli anche i PNG. Ne vede solo il nome: le schede dei PNG restano del Master. Supera la scelta 3655 per i bersagli.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D232 — «Annulla» riporta l'istante prima dell'azione
+
+Domanda 4 del nucleo.
+- Le ricariche tornano come erano prima dell'azione annullata, anche una nata fuori dallo scontro nel frattempo; le copie di oggetti arrivate dopo restano (conferma la scelta 3663).
+
+---
+## D233 — Un PNG senza statistiche ha i numeri del suo livello
+
+Prova al tavolo dell'01/12: i PNG scritti a mano prima della sezione PNG hanno un livello ma nessuna statistica, quindi 0 HP su 0.
+- Chi non ha statistiche ha i numeri di una creatura della scala del suo livello: vita, danno, precisione, evasione, critico e iniziativa, con la rarità del livello e taglia normale.
+- La vita ha quel massimo anche fuori dagli scontri: si colpisce, agisce, e la rettifica del Master la porta fino a lì.
+
+---
+## D234 — «Avvia» un incontro fa nascere un esemplare per creatura
+
+Prossima mossa dopo il nucleo (01/12): le creature dell'incontro diventano entità senza aprire uno scontro.
+- «Avvia» sulla Forgia crea un esemplare salvato per ogni creatura delle righe dell'incontro (una riga «4 Goblin» dà Goblin A–D), ognuno con la sua vita, come fa già lo scontro.
+- Gli esemplari sono bersagli del gesto e della rettifica come ogni entità (D224, D225). La vita per riga dell'incontro e i suoi ± spariscono.
+
+---
+## D235 — Al tavolo solo gli esemplari di un incontro in corso
+
+- Un incontro sospeso toglie i suoi esemplari dalla lista delle entità; alla ripresa tornano con le stesse ferite.
+- Un incontro chiuso li toglie per sempre: restano salvati come storia, ma non sono più bersagli.
+
+---
+## D236 — Uno scontro da un incontro avviato usa i suoi esemplari
+
+- Uno scontro strutturato aperto da un incontro già avviato fa entrare gli esemplari dell'incontro, con le ferite che hanno: nessun doppione.
+
+---
+## D237 — «Turno successivo» dell'incontro fa passare 6 secondi
+
+- Per tutti quelli al tavolo dell'incontro (i PG del gruppo e gli esemplari): status a turni, danni e cure a turno, ricariche. È il tempo che passa che esiste già, nessun conto a parte.
+
+---
+## D238 — Anche un esemplare ha i numeri della scala del suo livello
+
+Domanda 4 degli esemplari dell'incontro.
+- Come D233: un esemplare non ha statistiche, quindi precisione, evasione, critico, iniziativa e danno sono quelli della scala del suo livello, anche fuori dallo scontro. La vita resta la sua.
+
+---
+## D239 — Uno scontro da un incontro mai avviato lo avvia
+
+Domanda 1. Conferma la scelta 3757: l'incontro diventa quello in corso e le creature nascono come con «Avvia».
+
+---
+## D240 — Con uno scontro aperto dall'incontro, il suo «Turno successivo» è rifiutato
+
+Domanda 2. Conferma la scelta 3759: il tempo passa da una sola parte, i turni dello scontro.
+
+---
+## D241 — Il turno dell'incontro non fa scattare «inizio turno» e «fine turno»
+
+Domanda 3. Conferma D221: quegli inneschi scattano solo in uno scontro strutturato.
+
+---
+## D242 — La rettifica tocca solo chi è al tavolo
+
+Domanda 5. Conferma la scelta 3754: un esemplare di un incontro sospeso o chiuso non si rettifica; per correggerlo il Master riprende l'incontro.
+
+---
+## D243 — Dell'avversario il giocatore vede il nome e la fascia di livello
+
+Prova al tavolo degli esemplari: il giocatore vedeva la vita esatta delle creature.
+- Senza percezione, di un PNG o di una creatura il giocatore vede il nome e un livello plausibile: la fascia della scala in cui cade il suo livello (1–24, 25–59, 60–119, 120–199, 200–299, 300–399, 400–499, 500+). Livello vero, vita e ruolo restano del Master.
+- Più avanti certe abilità daranno una **percezione graduale** dell'avversario, fino a leggerne la scheda (da progettare, DA_RIVEDERE «Percezione dell'avversario»).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D244 — Che cos'è una missione
+
+Disegno delle missioni con l'autore (01/12), passato al vaglio con domande TRIZ e prove sotto stress. Fonti: Overgeared, Dungeon Crawler Carl.
+- Una missione è lo strumento narrativo con cui il Master (o in futuro un LLM) risponde a un giocatore e ne indirizza gli sforzi. Nasce in modo emergente: un PNG dà un incarico, il PG se lo prende, o il Mondo (il Master) ne apre una sul momento. Deve però sembrare strutturata: ha una trama e uno scopo.
+- Ha un titolo, una difficoltà sulle 8 rarità con un livello consigliato, una descrizione (con o senza consigli), degli allegati (PNG, luoghi, oggetti… per id), gli obiettivi, i finali.
+- È una **definizione**; ogni titolare che la prende ha la sua **partecipazione**, con i suoi obiettivi spuntati, il suo tempo e il suo finale (come oggetto e copia). Una missione emergente e unica ha una sola partecipazione.
+- Due limiti: quante partecipazioni diverse si possono chiudere, e quante volte lo stesso titolare. La taglia (una sola) e la chiamata alle armi (innesco noto, non si rifà) sono valori di questi limiti.
+- Il titolare è un giocatore, un party (il gruppo, D125), una gilda o un regno. Gilde e regni arrivano con le loro entità.
+- Lo stesso disegno servirà in parte ai dungeon (in futuro).
+
+---
+## D245 — Obiettivi e due avanzamenti
+
+- L'avanzamento di una missione sono i suoi **obiettivi**, che si aggiungono in corso d'opera man mano che la trama avanza; un obiettivo segreto è un risvolto inatteso, nascosto finché il Master non lo rivela.
+- Il **tempo** è un avanzamento a parte: un limite in tempo di gioco, che scorre con il tempo che passa.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D246 — Il Master ha lo strumento, il committente giudica
+
+- Il Master, voce narrante, tiene lo strumento: apre, aggiunge e rivela obiettivi e finali, spunta, chiude.
+- Il **committente** è chi nel mondo giudica l'operato del giocatore (un PNG, un regno, una gilda, il Mondo; nessuno per un incarico preso da sé). Il giocatore gli dà conto con le sue azioni.
+
+---
+## D247 — Più finali, ognuno con il suo committente
+
+- Una missione può avere più **finali**, alternativi: ognuno ha le sue condizioni di conclusione (spuntate, la chiudono), il suo committente (di solito chi l'ha data), le sue ricompense probabili, ed è visibile o nascosto come gli obiettivi.
+- Anche il **fallimento è un finale**, con il suo committente e le sue ricompense probabili, anche negative (reputazione persa, uno status).
+- Un finale può aprire una **missione successiva** (missioni a catena).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D248 — Il tempo è di un finale
+
+- Ogni finale può avere una scadenza in tempo di gioco. Quando scade si chiude solo quel finale («scaduto»); niente fallisce da solo.
+- Il Master viene avvisato; se non resta nessun finale aperto, l'avviso è più evidente. Lui aggiunge un finale o fa fallire la missione.
+
+---
+## D249 — Il committente che muore
+
+- Se muore il committente di un finale, il Master viene avvisato e sceglie se quel finale lo eredita qualcuno o se fallisce.
+
+---
+## D250 — Chi conosce una missione
+
+- Una missione, un obiettivo e un finale hanno l'elenco di **chi li conosce**; di partenza tutti i titolari. La taglia di regno su un PG la conoscono tutti tranne lui.
+
+---
+## D251 — Chi incassa
+
+- Incassa il titolare: il singolo per sé, tutto il party, tutta la gilda; per un regno lo dice la missione. La taglia la incassa chi la chiude.
+- Se il party cambia durante la missione, il Master sceglie se incassano i membri all'apertura o quelli alla chiusura (anche per i dungeon, in futuro).
+- Ogni ricompensa dice se è **per ciascuno** o **una sola**: una ricompensa specifica (una spada, un titolo unico) va al **capogruppo**, che poi la divide. Il gruppo ha quindi un capogruppo.
+
+---
+## D252 — Le ricompense: indizi e valutazione
+
+- Le ricompense di un finale sono probabili: un indizio, sulle 8 rarità come oggetti e talenti, e possono essere di ogni tipo. Dare una ricompensa è una concessione da una fonte (D112).
+- Quella vera dipende da come il giocatore ha giocato (anche più grande, se rivela i segreti). La valutazione degli sforzi è emergente (Master, poi LLM): **contratto**. Alla chiusura il Master sceglie; il programma registra obiettivi fatti, segreti rivelati, finali scaduti e tempo impiegato, perché la valutazione abbia i dati.
+- Facoltativo, dopo: una base suggerita (rarità e esperienza con le formule che esistono).
+
+---
+## D253 — Concessioni temporanee
+
+- Finché è aperta, una missione può concedere passive o condizioni a chi vi partecipa (la durata «finché l'origine lo mantiene», D124).
+
+---
+## D254 — Chi propone una missione
+
+- Il giocatore che si prende un incarico lo propone con una richiesta; il Master la accetta e la struttura.
+- **Contratto**: l'innesco unico di una missione segreta (un dato tempo narrativo, un dato PNG).
+
+---
+## D255 — Promemoria e diario
+
+- Sulla plancia del Master un promemoria discreto delle missioni aperte, con gli obiettivi da spuntare.
+- Diario e missioni sono legati ma non esclusivi: nel diario il giocatore scrive quello che vuole; un rimando a una missione è per id, mai per nome.
+
+---
+## D256 — Il fallimento non consuma una missione
+
+Domande del passo 1 delle missioni (01/12).
+- Il limite delle chiusure conta solo i finali riusciti: chi fallisce la taglia la lascia agli altri. Il limite per lo stesso titolare conta tutte le sue partecipazioni, anche fallite (la chiamata alle armi non si rifà).
+
+---
+## D257 — Chiude il Master
+
+- Spuntata l'ultima condizione di un finale, il finale è «pronto»; chiude il Master, che alla chiusura sceglie le ricompense vere.
+
+---
+## D258 — Il conteggio pieno spunta l'obiettivo
+
+- Un obiettivo con conteggio arrivato al numero («3 di 3») è fatto; il Master può sempre togliere la spunta.
+
+---
+## D259 — La missione successiva la conferma il Master
+
+- Chiuso un finale che apre la missione successiva, il promemoria la propone; il Master la apre, anche dopo averla ritoccata.
+
+---
+## D260 — Un obiettivo nuovo della definizione va solo alle partecipazioni nuove
+
+- Chi ha già la missione tiene i suoi obiettivi; per aggiungerne uno a lui il Master lo aggiunge alla sua partecipazione.
+
+---
+## D261 — Un orologio unico della campagna
+
+- La campagna ha un'ora di gioco; le scadenze dei finali si leggono da lì, uguali per tutti.
+- **Contratto**: un calendario unico (giorni, mesi, stagioni).
+
+---
+## D262 — Le ricompense si consegnano
+
+- Alla chiusura le ricompense vere arrivano davvero: a ciascuno di chi incassa, e quelle «una sola» al capogruppo.
+
+---
+## D263 — Le partecipazioni chiuse restano come storia
+
+- Eliminato un PG, un gruppo o una missione, le partecipazioni chiuse e i loro resoconti restano.
+
+---
+## D264 — Una concessione può venire da una fonte fuori dal catalogo
+
+- Le concessioni accettano una fonte che non è una voce del catalogo: una missione (D253), domani un dungeon o un evento.
+
+---
+## D265 — I PG non muoiono per sempre (per ora)
+
+- È un gioco in stile MMORPG: un PG non muore per sempre. **Contratto**: la morte definitiva va prevista (avvisi, missioni, legami), senza farla adesso.
+
+---
+## D266 — Una missione si fa conoscere anche a un gruppo
+
+- Oltre ai titolari, a «pubblica» e ai singoli PG, una missione (un obiettivo, un finale) si fa conoscere ai membri di un gruppo; domani di una gilda o di un regno.
+
+---
+## D267 — Un giocatore condivide una missione con un altro
+
+- Un giocatore può condividere una missione che ha con il PG di un altro giocatore: l'altro riceve l'offerta, la accetta e ha la sua partecipazione (suoi obiettivi, suo finale), entro i limiti della missione.
+- Si condivide solo ciò che chi condivide conosce: obiettivi e finali segreti non ancora rivelati a lui restano nascosti anche all'altro.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D268 — Il tempo per qualcuno senza muovere il mondo
+
+Domande del passo 1b delle missioni (01/12).
+- Quando fa passare il tempo, il Master sceglie se si muove anche l'orologio della campagna o solo il tempo dei portatori scelti (uno che dorme mentre gli altri combattono).
+
+---
+## D269 — L'orologio parte dall'apertura dell'MMO
+
+- Lo zero dell'orologio della campagna è l'apertura dell'MMO nella finzione; oggi si è al giorno 100 circa. Il Master può regolarlo, con un avviso sulle scadenze che sposta. Il calendario (D261, contratto) leggerà da qui.
+
+---
+## D270 — «Annulla» riporta indietro anche l'orologio
+
+- Coerente con D228: annullare un'azione dello scontro riporta l'ora del mondo com'era (e riapre un finale scaduto in quel round). Premere «Annulla» più volte non porta oltre ciò che la storia dello scontro tiene (caso negativo con un test).
+
+---
+## D271 — Le missioni sono degli immortali
+
+- Le missioni sono un sistema di meta-gioco: le vedono e le incassano solo gli **immortali**, cioè i giocatori dell'MMO (i PG; in futuro anche un PNG che è un giocatore). Per un PNG del mondo (il Re di Valeria, il contadino di Alba Chiara) sono semplici incarichi con un mandato e nulla più.
+- **Contratto**: il PNG immortale. Per ora le ricompense vanno solo ai PG.
+
+---
+## D272 — Uno status dato come ricompensa dura quanto dice lo status
+
+- Una ricompensa-status ha la durata suggerita dallo status del catalogo (o quella che indica la ricompensa), non è perenne d'ufficio.
+
+---
+## D273 — Una concessione anche per una sola partecipazione
+
+- Ciò che una missione concede sta sulla missione (vale per tutte le sue partecipazioni) oppure su una partecipazione sola (per esempio chi ha scoperto il segreto).
+
+---
+## D274 — Condividere: chi, e con quale progresso
+
+- Può condividere chiunque abbia accesso alla missione: il titolare, ma anche il committente (un mandante sospettoso ingaggia un secondo per la stessa missione).
+- Chi condivide sceglie se condividere il suo progresso: chi riceve parte dagli obiettivi già spuntati, oppure da capo. Due titolari arrivati alla stessa missione per strade diverse hanno ciascuno il suo progresso.
+- Un obiettivo segreto non ancora rivelato è solo una questione di accesso: si condivide come gli altri, e resta nascosto a chi non lo conosce.
+- Si condivide con il PG di un altro giocatore o con un gruppo. **Contratto**: con un PNG immortale (D271), e con un regno da chi ne ha la facoltà (un giocatore conte, duca, re o funzionario estende il mandato all'ambito su cui ha potere).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D275 — La rarità di una missione è necessaria
+
+Domande del passo 2 delle missioni (01/12); le altre quattro ipotesi dell'agente vanno bene (editor in Campagna, promemoria in «Altro» sul telefono, ricompense fra le voci che si danno, orologio «Giorno N» con lo zero all'apertura).
+- Una missione nasce con la sua rarità: il modulo «Nuova» la chiede, e non esiste più una missione «da stimare». Supera D244 su questo punto.
+
+---
+## D276 — L'orologio che torna indietro riapre i finali
+
+Domande dei passi 1c, 3 e del giro TRIZ (02/12). Le altre ipotesi degli agenti restano come sono (regolare l'orologio non è tempo vissuto; un segreto che chi condivide conosce arriva segreto e rivelato; le concessioni escludono i PNG del mondo, D271; il giocatore riceve l'ora della campagna; «pronto» solo per un finale con condizioni che non è un fallimento).
+- Riportando indietro l'orologio, un finale scaduto la cui scadenza torna nel futuro si riapre da solo, nelle partecipazioni ancora aperte (conferma la scelta 3899).
+
+---
+## D277 — «Annulla» toglie solo il tempo dello scontro
+
+- Il tempo fatto passare fuori dallo scontro nel frattempo resta (conferma la scelta 3901).
+
+---
+## D278 — Un'offerta a un gruppo la decide il capogruppo
+
+- Accetta o rifiuta il capogruppo; un gruppo senza capogruppo la decide qualunque membro.
+
+---
+## D279 — Il committente sa solo ciò che gli viene riferito
+
+- Il PG committente di un finale non vede le spunte della partecipazione che giudica: vede i **report** che il titolare gli manda (le spunte di quel momento e una nota).
+- Se condivide «con il progresso», passa quello dell'ultimo report ricevuto.
+
+---
+## D280 — Una missione conosciuta si può prendere da sé
+
+- Il giocatore apre la sua partecipazione a una missione che conosce (una taglia pubblica), se i limiti della missione lo permettono.
+
+---
+## D281 — Per condividere si vedono tutti i giocatori
+
+- È un MMO: i nomi dei PG degli altri giocatori e dei gruppi sono pubblici (conferma l'ipotesi del passo 3).
+
+---
+## D282 — Anche un PNG può avere titoli e classi
+
+- Titoli e classi si danno a un PNG come a un PG, come già devozioni e talenti.
+
+---
+## D283 — La tab delle missioni ha le sue sezioni
+
+- Nella tab «Missioni» della scheda: una sezione per le aperte, una per le chiuse e una per le offerte, ognuna con il suo numero.
+
+---
+## D284 — Una ricompensa non dura «finché l'origine lo mantiene»
+
+- Uno status che ha come durata suggerita «finché l'origine lo mantiene» non si dà come ricompensa di una missione così com'è: al Master si chiede una durata.
+
+---
+## D285 — Il report: si sceglie che cosa riferire
+
+Domande dopo D276–D284 (02/12).
+- Il titolare sceglie quali obiettivi riferire, fra quelli che conosce; può tacere, non mentire (le spunte riferite sono quelle vere). Ciò che tace il committente lo sa solo da un report di prima: per ogni obiettivo vale l'ultimo report che ne parla.
+
+---
+## D286 — «Me la prendo» per il PG o per il gruppo
+
+- Il giocatore sceglie se la missione è del suo PG o del suo gruppo; per il gruppo decide chi decide le offerte (D278).
+
+---
+## D287 — Un capogruppo PNG non decide le offerte
+
+- Le missioni sono degli immortali (D271): con un capogruppo PNG del mondo, un'offerta al gruppo la decide qualunque membro, come in un gruppo senza capogruppo.
+
+---
+## D288 — Il report si manda solo a missione aperta
+
+- A missione chiusa il committente giudica dal finale.
+
+---
+## D289 — Che cos'è un regno
+
+Disegno dei regni con l'autore (02/12). I regni del mondo: Valeria (regno feudale, re, corone, capitale Lumengarde), Frostland (confederazione di clan umani, città naniche, clan di orchi, congreghe di streghe; baratto; nemici naturali di Valeria, alleati temporanei di Qadesh), Qadesh (impero, corte dell'imperatrice a Solaris Magna, manifestazione di Solaria; solari 1:1 con la corona; occupa Tilea, strappata a Valeria), Mysteria (città-stato dei Metadrakon, 12 famiglie; corone e ogni moneta; il più grande deposito bancario del continente occidentale), Boudicca (città-stato di una gilda mercantile, nata su una nave che si sposta lungo la costa), Libertaria (federazione piratesca di navi che si scompongono e ricompongono, re dei pirati eletto), Eldermoor (la grande foresta degli elfi), Valheim (città-stato dell'alchimia nei Liberi Confini, consiglio dei 7, aurum, neutralità perenne), Abyssos (regno in fondo al mare), Raijin (isola oltre il mare delle nebbie, shogunato), l'Impero Celeste (continente orientale, wuxia), l'Accademia di Traysimos (accademia volante di tre arcimaghi), i Liberi Confini (terre di nessuno).
+- Un regno ha un governo proprio, regnanti, moneta, culto maggioritario, popoli, alleanze e guerre, vicini, territorio (province, città, paesi, zone di interesse), un mercato. Tutto può cambiare, anche i confini.
+- Un regno **non contiene dati: è una composizione di pezzi** (forma di governo, seggi, culto, moneta, popoli, relazioni, mercato, territorio facoltativo), ognuno un'entità per id; ciò che fa emerge dai pezzi. Modificare Valeria è cambiare un pezzo, senza smontare il sistema; un khanato mobile è un'altra composizione, senza geografia.
+- In futuro: una simulazione geopolitica e di mercato per le trame di gilda e di regno (un giocatore che diventa re), e una **mappa emergente e modificabile** (contratti).
+
+---
+## D290 — La forma di governo agisce sul regno, non sui PG
+
+- Le forme di governo (Corte Regia, Corte Imperiale, Consiglio, Tirannide…) danno bonus e malus al regno. Sul PG l'impatto è il sottotesto narrativo (a Mysteria sviluppi più facilmente skill da ladro e meno da chierico perché è così la vita lì), non un bonus del programma.
+
+---
+## D291 — Il regno di partenza è un'indicazione
+
+- Alla creazione il giocatore sceglie il regno da cui parte in base alle opportunità che descrive (uno start semplice e frugale: Valeria; essere buttato nella mischia: Mysteria; terre sconfinate ed esotiche: Qadesh; il wuxia: l'Impero Celeste). Nessun bonus o malus.
+
+---
+## D292 — Le statistiche di un regno sono emergenti, dai possedimenti
+
+- Un regno ha statistiche, che emergono dai suoi pezzi e dai suoi **possedimenti**. Lo stesso pezzo vale in piccolo per un PG: i possedimenti terrieri di un PG (chi controlla 5 o 6 città ha una provincia).
+
+---
+## D293 — Il possedimento, la stessa entità per tutti, e il vassallaggio
+
+- Un **possedimento** (città, paese, castello, miniera, porto, zona di interesse, una nave, un'orda…) lo tiene chiunque: un PG, un PNG, un regno, domani una gilda. Il dominio di chi lo tiene, e le sue statistiche, emergono dalla somma dei suoi possedimenti più i modificatori dei suoi pezzi: lo stesso calcolo per un barone e per un impero.
+- **Vassallaggio**: un possedimento ha un titolare diretto; il titolare può essere vassallo di qualcuno (un barone del re). Conta per il titolare e, lungo la catena, per chi sta sopra. Un confine cambia quando un vassallaggio si rompe o un possedimento cambia mano.
+
+---
+## D294 — Le province: emergenti e con un nome
+
+- Una provincia emerge dal numero di città tenute (5 o 6 città fanno una provincia: la soglia è un dato del catalogo, non una regola del codice) e può anche essere un possedimento con un nome e una storia (Tilea, occupata da Qadesh e rivendicata da Valeria).
+
+---
+## D295 — Un possedimento ha un tipo, i suoi numeri, un contenitore, e una posizione che cambia
+
+- I tipi di possedimento stanno in un catalogo (nessun elenco chiuso nel codice); ognuno ha i suoi numeri (abitanti, produzione, ricchezza…), da cui emergono le statistiche di chi lo tiene; un possedimento può stare dentro un altro (il quartiere nella città, la città nella provincia).
+- La **posizione** di un possedimento (per la mappa emergente, contratto) può cambiare nel tempo: un'orda, una nave. Si muove sull'orologio della campagna.
+
+---
+## D296 — Relazioni e passaggi di mano hanno una storia
+
+- Ogni relazione fra regni (alleanza, guerra, neutralità, occupazione… un catalogo, non un elenco nel codice) e ogni passaggio di mano di un possedimento ha un inizio ed eventualmente una fine sull'orologio della campagna (D261).
+
+---
+## D297 — Chi governa: seggi e titoli
+
+- Il governo di un regno ha dei **seggi** (re, imperatrice, capofamiglia, arcimago…), occupati da PNG o PG. Occupare un seggio è un **titolo** che dà autorità sul regno, e da lì le facoltà (per esempio estendere il mandato di una missione, D274). Cambiare re è cambiare chi siede.
+
+---
+## D298 — Un PG appartiene a un regno, e può cambiarlo
+
+- Oltre al regno di partenza (D291) un PG ha una cittadinanza: un regno, o nessuno, che può cambiare. Conta per reputazione, missioni di regno e vassallaggio.
+
+---
+## D299 — Mercato: i dati adesso, la simulazione dopo
+
+- Un regno elenca cosa produce e cosa cerca (oggetti o categorie del catalogo) e i cambi fra monete (il solare 1:1 con la corona, l'aurum un po' di più, il baratto delle Frostland). **Contratto**: la simulazione del mercato e dei prezzi.
+
+---
+## D300 — Mandato e legge di successione dei seggi
+
+Stress test dei regni (02/12), in stile Crusader Kings ma molto meno dettagliato.
+- Ogni seggio ha un **mandato** (una durata sull'orologio della campagna: 7 anni per gli arcialchimisti di Valheim; senza mandato, a vita) e una **legge di successione** (un pezzo del catalogo: chi può succedere e chi sceglie). Il calendario resta un contratto (D261).
+- Valheim: ogni torre elegge il **suo** arcialchimista, che siede nel consiglio dei 7; un arcialchimista per torre. Chi sceglie, per una legge elettiva, può essere chi fa parte di un'entità (la torre), non solo altri seggi.
+
+---
+## D301 — La successione la propone il programma, la decide il Master
+
+- Allo scadere di un mandato o alla morte di chi siede, il programma propone (avviso con candidati ed elettori secondo la legge) e il Master decide chi siede, o lascia scegliere i giocatori se un PG è fra gli elettori. L'usurpazione è sempre possibile: il Master mette chi vuole nel seggio, e la storia lo registra.
+
+---
+## D302 — Gli inneschi: un nucleo comune, flussi separati
+
+- Regni e missioni hanno i loro inneschi (a un'ora, a ricorrenza, «ogni 7 anni», a evento: un mandato che scade, una guerra che inizia), che propongono al Master una missione, una successione, un avviso. Il codice è comune (un nucleo riusato), ma i flussi e le rotte sono separati: uno tocca l'altro solo per decisione del Master.
+
+---
+## D303 — Il casato (contratto) e la mappa dei legami fra PNG
+
+- La parentela e le dinastie (le 12 famiglie dei Metadrakon) sono un'entità **casato**, rappresentata sulla mappa relazionale. **Contratto** per ora.
+- **Contratto**: i legami visibili al Master devono poter essere anche fra PNG, senza coinvolgere un PG (perché un LLM possa gestirli con rotte sue e perché il Master veda come i PNG si conoscono fra loro).
+
+---
+## D304 — Un territorio senza governo si può conquistare
+
+- Quando un regno perde un pezzo, un possedimento senza il suo governo è terra di nessuno e può essere conquistato (un passaggio di mano, con la sua storia, D296). Un regno che sparisce non si cancella: si archivia, e la sua storia resta.
+
+---
+## D305 — Le rivendicazioni (contratto)
+
+- **Contratto**: chi tiene un possedimento e chi lo rivendica sono due cose diverse (Tilea, tenuta da Qadesh, rivendicata da Valeria). Le rivendicazioni sono i casus belli che si possono richiedere senza scatenare l'ira delle nazioni vicine (il paradosso della sicurezza).
+
+---
+## D306 — Il contratto di vassallaggio
+
+- Un regnante stipula con un vassallo un **contratto di vassallaggio**: che cosa deve dare, quanto e ogni quanto. Quanto si deve si calcola sulle risorse della provincia del vassallo, prima di passare a chi sta sopra. La ricorrenza («ogni quanto») è un innesco a ricorrenza (D302).
+
+---
+## D307 — Titolare e amministratore
+
+- Un possedimento ha un titolare e, se vuole, un amministratore (un PNG, un PG, un seggio): il re tiene la città, il governatore la amministra.
+
+---
+## D308 — Che cosa sa un giocatore di un altro regno
+
+- Lo mostrano gradualmente le sue abilità (politica, diplomazia, analisi economica), come la percezione dell'avversario (D243): un solo pezzo di «percezione graduale» per avversari e regni (da progettare). Il Master può sempre rivelare un'informazione a un giocatore se ritiene che possa saperla.
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+---
+## D309 — Le torri di Valheim
+
+Domande del passo 1 dei regni (02/12).
+- Una torre di Valheim è un possedimento e una gilda (non una gilda di giocatori) con un numero di elementi prodotti al giorno per Valheim. Nome, immagine e storia attuale delle torri li dà l'autore quando si strutturano i dati minimi dei regni.
+
+---
+## D310 — La missione di un regno
+
+- Una missione tenuta da un regno la conoscono i suoi cittadini; incassa chi la chiude.
+
+---
+## D311 — Moneta: baratto e non definita
+
+- Il baratto è una scelta del regno; una moneta non specificata è un'altra cosa, e vale la corona di Valeria.
+
+---
+## D312 — Mysteria usa la corona di Valeria
+
+- La «Corona di Mysteria» non esiste: Mysteria usa la corona di Valeria e commercia in ogni moneta.
+
+---
+## D313 — L'aurum vale 1,1 corone
+
+---
+## D314 — Un regno ha più culti, con la loro quota
+
+- Come i popoli: ogni culto con la sua quota; il maggioritario è quello con la quota più alta.
+
+---
+## D315 — L'anno di gioco ha 360 giorni
+
+- Dodici mesi da 30 giorni (il calendario completo resta un contratto, D261).
+
+---
+## D316 — Senza titolare è terra di nessuno, anche dentro una provincia
+
+- Un possedimento senza titolare resta terra di nessuno e conquistabile anche se sta dentro un possedimento che ha un titolare.
+
+---
+## D317 — Le casate di Mysteria
+
+- I seggi del consiglio di Mysteria sono delle casate draconiche, non numerati: Nocturn, Argentum, Carmesinus (i Tre Supremi), Viridian, Nix, Electrum, Obsidian, e la casata in esilio Aureus (testo dell'autore in [allegati/mysteria_casate.md](allegati/mysteria_casate.md)). Mancano i nomi di 4 casate su 12.
+
+---
+## D318 — I regnanti li insedia il Master
+
+- Il seme lascia vuoti i seggi e non inventa posizioni sulla mappa: i regnanti li crea e li insedia il Master.
+
+---
+## D319 — Due culti alla pari: nessun maggioritario
+
+Domande dopo D309–D318 (02/12).
+
+---
+## D320 — La missione di un regno concede a chi partecipa
+
+- Ciò che concede una missione tenuta da un regno (D253) va a chi la sta facendo, non a tutti i cittadini.
+
+---
+## D321 — La missione di un regno la può chiudere chiunque
+
+- Anche un PG straniero: una taglia la incassa chi porta la testa.
+
+---
+## D322 — Estendere una missione al regno è una facoltà del seggio
+
+- Non basta sedere in un seggio qualunque: serve un seggio che ha quella facoltà (il Re sì, un funzionario forse no), un dato del seggio.
+
+---
+## D323 — La moneta di conto è una scelta della campagna
+
+- Le monete sono oggetti della categoria Valori → Monete (D161). La **moneta di conto** (oggi la corona) si sceglie per id fra le monete esistenti; i valori degli oggetti e i cambi sono espressi in essa. Cambiarla (Valheim conquista il continente: l'aurum purificato diventa la moneta di base) riscala valori e cambi. Una moneta non definita (D311) vale la moneta di conto.
+
+---
+## D324 — In un consiglio ogni seggio estende da solo
+
+Domande dopo D319–D323 (02/12).
+- Un membro di un consiglio (una casata di Mysteria, un arcialchimista, un arcimago) estende da solo una missione al regno, come un re (conferma).
+
+---
+## D325 — Una valuta è un oggetto della categoria Valori
+
+- La moneta di un regno, le monete dei cambi e la moneta di conto stanno nella categoria **Valori** (o in una sua sotto-categoria), non solo fra le Monete: anche i preziosi possono diventare valuta (il cambio all'oro).
+
+---
+## D326 — La moneta di conto vale 1
+
+- La moneta di conto è l'unità: vale sempre 1 e non si scrive a mano; le altre valute si ricalcolano dai tassi di cambio. Per cambiare unità si cambia la moneta di conto (D323).
+
+## D327 — I menu propongono solo le valute
+
+- Dove si sceglie una moneta (la moneta di un regno, le due monete di un cambio, la moneta di conto) il menu propone solo gli oggetti della categoria Valori e delle sue sotto categorie (D325), non tutto il catalogo.
+
+## D328 — Il proprio dominio si legge; quello degli altri con le abilità
+
+- Il giocatore legge le statistiche del dominio del proprio PG. Leggere i domini degli altri (regni, PG, PNG) verrà più avanti da abilità di lettura, dentro la percezione graduale (D243, D308): contratto.
+
+Disegno di reputazione e gilde con l'autore (02/12), con una mossa TRIZ (unire). L'autore: «Che cosa sono gli Stati se non delle grandi bande di ladri? Perché anche le bande dei briganti che cosa sono se non dei piccoli Stati?» (Agostino).
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+## D329 — Una sola entità per regni, associazioni, casati e party
+
+- Un regno, una gilda (un'associazione), un casato e un party sono la **stessa entità** con un **tipo**. I pezzi valgono per tutte: seggi e chi sceglie, possedimenti, relazioni, inneschi, storia, titolare e destinatario di missioni, reputazione verso di lei. Ciò che un tipo non ha è un pezzo che manca (un'associazione non ha popoli né culti; un party non ha seggi), non un caso speciale (D112, D119).
+
+## D330 — Le associazioni e i loro ranghi
+
+- Le gilde si chiamano **associazioni**. Un PG o un PNG può stare in più associazioni; in ognuna ha un **rango**, che è un pezzo dell'associazione (Apprendista, Membro, Maestro…). I ranghi più alti possono essere seggi (il Capo della gilda). Una gilda di giocatori è esclusiva per i giocatori; una gilda mercantile di Valheim può non esserlo (D331).
+
+## D331 — I limiti li imposta il Master
+
+- Su un'associazione, o sul suo tipo, il Master imposta: **esclusiva per tipo** (si sta in una sola associazione di quel tipo, nelle altre sì), **requisiti d'ingresso** (cittadinanza, razza, livello minimo, un titolo, una classe; il Master può forzare l'ingresso), **numero di membri**, anche per rango (un solo Gran Maestro, dieci Maestri).
+
+## D332 — Il party è un'associazione
+
+- Il party (il gruppo D125, chi viaggia insieme) è un'associazione di un tipo esclusivo, con il capogruppo (D251) come rango. Tutto ciò che oggi accetta un gruppo (titolare e conoscenza delle missioni, chi elegge un seggio, alleati e «insieme» fuori dagli scontri) accetta un'associazione.
+
+## D333 — Reputazione di un PG verso un'entità
+
+- La reputazione è di un PG verso un'entità, per id: un regno o un'altra associazione, un PNG, un dio. Il «tipo» di oggi (Regionale, Gruppo, PNG, Cosmica) non si scrive: viene da chi è il bersaglio.
+
+## D334 — Scala e fasce per tipo di bersaglio
+
+- La portata e le fasce con il loro nome (Ostile, Neutrale, Amico, Venerato…) sono un pezzo del catalogo per tipo di bersaglio; l'etichetta emerge dal valore. Il Master cambia le fasce, non la riga.
+
+## D335 — Da dove cambia la reputazione
+
+- La reputazione cambia per **rettifica del Master** (con il motivo, e ne resta la storia), per **ricompensa di missione** (un finale o un obiettivo dà o toglie reputazione verso il committente o un'altra entità) e per **inneschi**. Non per effetto di un'abilità.
+
+## D336 — Il giocatore vede fascia e numero
+
+- Della propria reputazione il giocatore vede la fascia e il valore esatto.
+
+Dall'Eclissi, la gilda di Eric (02/12, [allegati/eclissi.md](allegati/eclissi.md)):
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+## D337 — Un'organizzazione può stare dentro un'altra
+
+- Un'organizzazione ha un **contenitore** facoltativo, un'altra organizzazione, come un possedimento dentro una città: i party dei capi party dentro l'Eclissi, una gilda dentro un regno. È un pezzo, valido per ogni tipo (D329, D119).
+
+## D338 — Il rango in un'altra organizzazione si dà a mano
+
+- Far parte di un'organizzazione non dà da solo un rango in un'altra: i «Gentili dell'Eclissi» sono un rango di Mysteria che il Master assegna membro per membro.
+
+## D339 — «Lanterne di Valeria» e «Gilda dei Conciatori» non valgono più
+
+- I due gruppi scritti a mano sulle schede non sono più validi: la gilda di Eric e la reputazione di Kelvin verso di loro si tolgono, dai dati veri e da quelli di esempio (dove Eric è il Capo dell'Eclissi).
+
+Disegno delle maledizioni con l'autore (02/12). L'autore: «Una maledizione è generalmente uno status negativo che concede anche dei bonus inaspettati. […] non sono soggette alla dipendenza da sfere o da domini divini, essendo in qualche modo figlie di qualcosa di più antico. […] nel gergo comune è maleficio tutto ciò che arreca danno magico e la cui origine non può essere ricollegata a sfere o domini.»
+
+## D340 — Il Maleficium, un dominio senza dio
+
+- **Maleficium** è un dominio radice, fuori dall'albero degli dei: nessun dio lo ha e non deriva da nessun dominio. Avere un dio è un pezzo che a un dominio può mancare (D119), non un'eccezione. È l'origine dei malefici: il danno magico che non viene da una sfera né da un dominio divino (le streghe, alcuni incantatori) è danno del Maleficium.
+
+## D341 — Una maledizione è uno status che nasce dal Maleficium
+
+- Una maledizione è uno **status** del ramo «Maledizione», che nasce dal Maleficium. Come ogni status può essere nascosto (D53), dare modificatori e abilità (D113): generalmente fa male, ma concede anche bonus inaspettati. Non dipende da sfere né da domini divini. La tab Maledizioni della scheda mostra gli status di quel ramo che il PG ha addosso.
+
+## D342 — Una maledizione resta finché non la toglie chi toglie le maledizioni
+
+- È un male (polarità cattiva), ma persistente: **non scade, non la toglie il riposo né la morte, e non la toglie un «dissolvi» generico**. La toglie solo ciò che toglie le maledizioni: il Master a mano, un'abilità o un miracolo che rimuove il ramo Maledizione (la Purificazione), una missione (un finale o un obiettivo che toglie uno status). Sono flag del ramo, che ogni maledizione eredita.
+
+## D343 — Bonus e malus di oggi diventano descrizione
+
+- Le maledizioni scritte sulle schede diventano status del ramo; nome, descrizione, bonus e malus vanno nella descrizione. I modificatori e le abilità concesse il Master li aggiunge a mano quando vuole che il programma li applichi.
+
+Disegno di specie e famigli con l'autore (02/12). Completa D205.
+
+## D344 — Un famiglio è un esemplare legato
+
+- Un famiglio è un **esemplare** di una specie del bestiario, come le creature degli scontri, legato al PG dallo status permanente «Legame» (D123). Può stare nel party (D332). Nessuna entità nuova.
+- Anche **cavalcature** ed **evocazioni** sono esemplari legati: «cavalcabile» è un pezzo della specie; un'evocazione vive finché dura l'evocazione.
+
+## D345 — La specie ha statistiche base e crescita
+
+- Una specie ha le **statistiche** a un livello di riferimento e **quanto crescono per livello**. HP, MP, SP e rigenerazione dell'esemplare escono dalle formule di tutti, come per un PG (risponde a D205: niente più massimo dell'ultimo scontro).
+- La **rarità moltiplica la crescita**: ogni rarità ha un moltiplicatore nel catalogo, che il Master cambia.
+
+## D346 — Le abilità di un famiglio
+
+- Un esemplare riceve le abilità della specie e può **possedere abilità sue** che crescono di livello come quelle di un PG (un pezzo che oggi alle creature manca; supera la scelta 213).
+
+## D347 — Il famiglio sale di livello da sé
+
+- Un esemplare legato ha la sua **esperienza** e sale di livello da sé; il Master può rettificare.
+
+## D348 — In scontro lo muove il giocatore del padrone
+
+- Il famiglio entra nello scontro con il PG ed è il giocatore del padrone a dargli gli ordini; il Master può sempre intervenire.
+
+## D349 — I famigli di oggi diventano esemplari
+
+- Specie e abilità scritte sulle schede nascono come **abbozzi** (D6) con il loro nome; i famigli diventano esemplari legati al PG, con livello e abilità (grado e avanzamento) di oggi. Le passive scritte vanno in descrizione.
+
+L'autore (02/12): «immaginalo proprio come un sistema di pet monster in stile Pokémon […] per evitare il flood di entità in uno scontro lo ancoriamo in maniera emergente a stats di controllo».
+
+## D350 — Quanti pet controlla un PG: un valore del PG
+
+- Il numero massimo di pet legati è un **valore del PG** (il controllo), non una regola fissa: di base 1; l'Allevatore parte da 6; cresce con le statistiche (Autorità, empatia animale…) o con la passiva di un'abilità. Emerge da formule e modificatori come ogni valore derivato (D112, D119): nessun caso speciale per classe.
+- È lo stesso limite per possedere e per controllare: così il numero di entità in uno scontro è ancorato al controllo di chi le porta.
+
+## D351 — I pet agiscono nel turno, sotto il comando del giocatore
+
+- Un pet è un'entità a tutti gli effetti: agisce nel suo turno sotto il comando del giocatore del padrone (D348). Abilità come «Comando: Attacca» danno al pet bonus di coordinamento con il padrone: sono abilità del padrone che hanno per bersaglio i propri pet.
+
+## D352 — Le stalle: affidare un pet
+
+- Un pet si può **affidare** a una stalla (o simile): mentre è affidato non conta nel controllo; per **reclamarlo** il padrone deve avere posto.
+
+## D353 — Il legame è una risorsa che vede il Master
+
+- Ogni pet ha il suo **legame** con il padrone: una risorsa. La vede solo il Master, salvo abilità specialistiche che ne permettono la visione (percezione graduale, D243, D308).
+- Un legame alto può rendere un pet **permanente anche oltre il limite** di controllo.
+
+- **Visione** (D354): è un caso del pezzo unico «chi ha visione su cosa, e perché».
+
+## D354 — Un pezzo solo: chi ha visione su cosa, e perché
+
+L'autore (02/12): «Ricollega fra loro i contratti, fanno tutti riferimento a un unico pezzo che sono chi ha visione su cosa e perché, servirà anche per i PNG e per i legami.»
+
+- La segretezza è **un pezzo solo**, la **visione**: *chi* (un PG, un PNG, una creatura) ha visione su *cosa* (un dato indicato per id: un'entità, una sua risorsa, statistica, status, un obiettivo o un finale, un segreto di un legame, il dominio di un regno…), *con quale grado* (dalla scala minima, per esempio la fascia di livello, fino al valore esatto o alla scheda intera) e *perché* (la fonte).
+- **Le fonti**, tutte uguali per il programma:
+  - il **Master rivela** (una riga, che resta finché non la toglie);
+  - un'**abilità o uno status percepisce**: un effetto passivo che dà visione su un dato per id, con un tipo di bersaglio e un grado (Empatia animale: il legame dei propri pet; Analisi: gli HP esatti di un avversario; Diplomazia: il dominio di un altro regno);
+  - **esserne parte**: il proprio PG, la propria partecipazione, la propria organizzazione;
+  - **saperlo da un altro**: una condivisione, un report, un PNG che racconta.
+- **I due lati.** Ogni entità ha **gradi di lettura** (quanto vede degli altri) e **gradi di furtività** (quanto si nasconde, anche per singolo dato: il proprio livello, un proprio status, il proprio legame). La visione di un dato **emerge dal confronto** fra la lettura di chi guarda e la furtività di chi è guardato, con le stesse formule e gli stessi modificatori di tutto il resto: abilità, status e statistiche alzano l'una o l'altra. Il Master che rivela vale sempre.
+- Senza visione un dato è segreto, o si mostra alla scala minima. Il programma non decide i casi: guarda solo le visioni (D112, D119).
+- **Sono casi di questo pezzo**, e da qui si progettano insieme: status nascosti (D53), le schede dei PNG fra i bersagli (D231), la percezione dell'avversario (D243), obiettivi e finali segreti e chi conosce una missione (D245, D247, D274), condividere solo ciò che si conosce (D267, D274), che cosa sa un giocatore di un altro regno (D308), i domini degli altri (D328), la storia della reputazione (D336), il legame dei pet (D353), i segreti della mappa dei legami (`segreto_legame.rivelato_a`, `visibile_a`: colonne JSON da convertire), ciò che sa un PNG.
+- **Contratto**: si progetta in un passo suo, dopo le maledizioni e prima del passo 2 dei famigli (il legame ne ha bisogno).
+
+## D355 — Import ed export JSON del catalogo
+
+L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, import ed export.
+
+- Il catalogo si **esporta** in un file JSON e si **importa** da un file JSON. L'import fa prima una **prova a secco** (che cosa crea, che cosa cambia, che cosa non trova), risolve i nomi in id e crea come **abbozzi** (D6) le voci a cui si rimanda e che mancano.
+- Serve a inserire i dati in blocco (anche con un agente) e a portare sul server il catalogo inserito in sviluppo, che D59 azzera al rilascio. D7 resta: riguardava l'Excel delle schede.
+- Regole in [REGOLE/import_export.md](REGOLE/import_export.md); scelte tecniche 4500–4513.
+
+## D356 — Uno status si crea al volo dall'editor delle meccaniche
+
+- Come classi, razze e specie: scrivendo un nome che non esiste nell'editor delle meccaniche nasce uno status **abbozzo** con nome e polarità, che si completa poi nel catalogo. Sostituisce l'obbligo di D4 di crearlo prima nel catalogo.
+
+## D357 — La Forgia chiede solo il nome
+
+- I wizard Classe, Razza e Titolo chiedono solo il nome, come il Catalogo (D6); gli altri campi sono facoltativi. L'abilità iniziale di una classe diventa una **concessione** vera, non testo.
+
+## D358 — Un innesco solo per tutti i sistemi
+
+- Un'unica tabella di inneschi (quando scatta, ogni quanto) con un **effetto che è un'azione verso un'entità per id**: cambia una reputazione, cambia una statistica di regno, applica uno status, apre una missione, … `innesco_regno` e `innesco_reputazione` si convertono. I sistemi nuovi (missioni segrete, maledizioni, pet) non aggiungono tabelle: aggiungono azioni.
+
+## D359 — Sciogliere un party lo archivia
+
+- Come ogni organizzazione: un party sciolto si **archivia** (esce dagli elenchi, la storia e i membri passati restano), non si cancella.
+
+## D360 — Un elenco unico «Da completare» per il Master
+
+- Oltre al contatore di ogni elenco del catalogo, una pagina unica raccoglie tutto ciò che aspetta: gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi (bonus e malus delle maledizioni, D343; passive dei pet, D349). Ogni riga apre la voce nel suo editor.
+
+## D361 — Togliere una maledizione sola
+
+- Un'abilità o un miracolo può togliere il **ramo** intero («Maledizione», tutte) oppure **una maledizione precisa**, scelta per id. Nessun caso speciale: è lo stesso pezzo «rimuovi status» con un bersaglio più stretto.
+
+## D362 — Le maledizioni di PNG e creature
+
+- La stessa vista della tab «Maledizioni» del PG (dai, visibile o nascosta, ✕ con conferma) si riusa nella scheda del PNG e dell'esemplare.
+
+## D363 — Il Maleficium è un dominio come gli altri
+
+- Nessuna regola sua: resistenze e chi lo infligge si danno con i pezzi di sempre (modificatori, abilità, status).
+
+## D364 — Il controllo dei pet cresce con l'Autorità e con i pezzi dati
+
+- Il controllo (D350) ha una **formula** che lo fa crescere con l'**Autorità** (regola del Master, modificabile come le altre formule), più i modificatori dati da classi, passive, titoli (l'Allevatore parte da 6). Nessuna formula sul livello.
+
+## D365 — Il pet in combattimento sta nel passo 2
+
+- D348 (il pet agisce nel suo turno sotto il comando del giocatore del padrone) si fa nel passo 2 dei famigli, con stalle, comandi e legame, dopo il pezzo visione (D354).
+
+## D366 — Il giocatore rinomina il suo pet
+
+- Il giocatore cambia **solo il nome** dei propri esemplari legati; livello, EXP e abilità restano al Master.
+
+## D367 — La memoria del catalogo vale anche fra le richieste
+
+- La memoria delle definizioni del catalogo (giro TRIZ 5) resta fra una richiesta e l'altra, con un controllo che la butta quando il DB cambia da fuori dall'app (`PRAGMA data_version` per connessione, oltre al contatore delle scritture del catalogo). Le risposte devono restare identiche.
+
+## D368 — Le etichette sono voci del catalogo, e l'editor delle meccaniche sceglie ogni voce per id
+
+- Un'**etichetta** («Proiettile», «Fuoco») è una voce del catalogo con id, nome e altri nomi, come gli status: nell'editor si sceglie dall'elenco o si crea al volo come abbozzo (D6). Rider e «dopo un'abilità con #etichetta» la confrontano per id. Un'etichetta che è una sfera o un dio resta quella voce, come oggi.
+- Nell'editor delle meccaniche si scelgono per id, con lo stesso campo di ricerca degli status (D356), anche il tipo di danno, la statistica, la sfera, la risorsa, le abilità citate (dopo quale abilità, combo, fusione) e la specie evocata. Le condizioni «è del tipo» e «è della taglia» restano testo (4660).
+
+---
+
+## Scelte tecniche
+
+Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. Da rileggere tutte insieme alla fine.
+
+**Numerazione.** Fino a 272 i numeri sono consecutivi. Dai lavori fatti in parallelo in poi ogni lavoro ha il suo blocco: 300 editor del catalogo, 400 passo 7d, 500 correzioni dell'audit, 600 passo 8, 700 passo 9, 800 passo 10, 900 passo 11. I numeri dentro un blocco possono lasciare buchi e non si rinumerano: codice, documenti e SCHEMA §12 li citano.
+
+1. **Una scheda comune per ogni voce del mondo.** Statistiche, risorse, sfere, abilità, status, classi, razze, titoli… hanno tutti una "scheda base" comune (nome, descrizione, alias, abbozzo). Così ricerca, alias e voci da completare funzionano allo stesso modo per tutto.
+2. **Le voci non si cancellano, si archiviano.** Una voce archiviata sparisce dalle ricerche ma chi la possiede la conserva: nessun riferimento resta mai rotto.
+3. **Le proposte usano le richieste che esistono già.** Niente sistema nuovo: le richieste di oggi si allargano per contenere anche le decisioni (combinazioni di status, passive, miracoli…).
+4. **Un titolo unico è protetto dal database stesso.** Se si prova ad assegnarlo a un secondo personaggio, il salvataggio fallisce, anche in caso di errore nel programma.
+5. **Le formule sono numeri, non testo.** Ogni formula è "valore base + statistiche × moltiplicatore / divisore". Il divisore è separato per non perdere precisione con frazioni come 1/30.
+6. **Il contesto "combattimento" si riconosce da un'etichetta interna, non dal nome.** Il Master può rinominarlo senza rompere nulla.
+7. **Il paradigma usato in un tiro o in un uso si salva come elenco dei nodi**, collegati davvero all'albero del personaggio.
+8. **Abilità, status, statistiche e risorse hanno lo stesso "portatore"** per PG, PNG e creature: le stesse regole valgono per tutti.
+9. **Rarità con un codice fisso e un nome mostrato** (`non_comune` / "Non comune"). I dati con "Non Comune" si convertono. I numeri delle armi e delle creature legati alla rarità restano regole a parte.
+10. **Elenchi chiusi**: restano chiusi solo gli elenchi a cui corrisponde un comportamento nel programma (tipi di voce, flag, tipi di abilità, tipi di richiesta, tipi di modificatore). L'elenco completo è in [SCHEMA.md](SCHEMA.md) §11.
+11. **L'origine di uno status punta alla voce che l'ha causato** (un'abilità, un oggetto) oppure è vuota se l'ha applicato il Master, invece di un'etichetta "abilità/oggetto/master". Cambia solo il modo di salvarla.
+12. **"Buono" o "cattivo" su uno status resta un campo proprio**, non un'etichetta interna: dissolvi, ruba buff e le cure lo usano già così e funzionano identici.
+13. **La rigenerazione del 15% (MP) e del 25% (SP) diventa un dato della risorsa**, invece di essere scritta due volte nel programma.
+14. **Le creature degli scontri diventano esemplari salvati già al passo 6** (id, PV e status). Così applicare, togliere e combinare status si scrive una volta sola per tutti, invece che due. Le evocazioni seguono al passo 7. Al tavolo non cambia nulla.
+15. **Il tipo di abilità (incantesimo, miracolo, skill…) sta nella scheda comune della voce**, così il controllo "niente due incantesimi con lo stesso nome" può guardare anche il tipo (D34).
+16. **Le specializzazioni usano la stessa tabella dei modificatori di titoli e status**, con un collegamento alla specializzazione invece che a una voce del catalogo (D33).
+17. **Ogni elemento delle liste di una scheda ha un id stabile** anche prima di diventare un'entità, così il PATCH del Master non lo perde (D35).
+18. **Gli id li assegna sempre il server, in un punto unico prima di ogni salvataggio**, chiunque abbia scritto la lista (Master, Forgia, level up, evoluzioni). Un elemento nuovo si manda senza id; un id inventato da chi chiama viene rifiutato, così non si confonde mai un elemento nuovo con uno esistente.
+19. **I DB esistenti ricevono gli id all'avvio**, con la stessa migrazione dei dati che già dava gli id all'inventario. Si aggiunge solo il campo id: nessun altro dato cambia.
+20. **Ogni quest della campagna ha un id e un elenco di PG assegnati, per id.** Il nome del PG nella tabella è solo mostrato.
+21. **Le quest esistenti perdono il vecchio testo «a chi è assegnata» all'avvio**, come deciso: le riassegni dalla tabella "Quest aperte" dell'Area Master, spuntando i PG.
+22. **La revisione iniziale adotta i DB già esistenti invece di marcarli soltanto**: su un DB completo non fa nulla (come `stamp`), su uno vecchio aggiunge solo le tabelle e le colonne che mancano, come faceva l'avvio finora. Così anche un DB di qualche versione fa si apre.
+23. **Le migrazioni partono da sole all'avvio del server**, con la copia datata e i controlli prima e dopo; si possono lanciare anche a mano (`python -m migrations`). Se un controllo fallisce il server non parte.
+24. **Tutte le revisioni di un avvio stanno in una sola transazione**: se una fallisce il DB resta com'era, senza revisioni a metà.
+25. **Backup, istruzioni PRAGMA e verificatore stanno nella cartella delle migrazioni**, fuori dal codice dell'app; nell'app resta solo l'attivazione delle foreign key.
+26. **Le colonne vecchie `segreto` e `rivelato_a` della tabella dei legami si tolgono** (revisione 0002), ma solo se sono vuote: nel DB reale lo sono. Rimaste dalla versione in cui i segreti stavano nel legame, impedivano di creare legami nuovi.
+27. **Le voci confrontano i nomi senza maiuscole, accenti e spazi doppi** («Dàrdo  Arcano» = «dardo arcano»), sia per il nome sia per gli alias.
+28. **Le richieste di decisione sono un tipo di richiesta («Decisione»)** nella stessa tabella delle altre; si chiudono solo con l'esito, mai con il «Risolvi» generico.
+29. **Ogni tipo di decisione ha uno schema del contenuto e un esecutore registrati insieme** al codice che li usa: oggi nessuno è attivo. L'esecutore lavora nella stessa transazione della decisione: se fallisce, la richiesta resta aperta e non cambia nulla.
+30. **Se lo schema di un tipo cambia mentre una proposta è in attesa**, la proposta non si può accettare così com'è: si accetta con modifiche, mandando il contenuto aggiornato.
+31. **Autore, destinatario, PG, questione e decisore di una richiesta sono collegamenti veri** (foreign key). Eliminare un account toglie il destinatario dalle comunicazioni ricevute; un account che ha preso decisioni o creato voci del catalogo non si elimina, si disattiva (come già per chi ha scritto richieste).
+32. **Ogni riga di statistica di una scheda porta con sé l'id della statistica e le sue etichette interne** («fortuna», «fede»). Le formule non interrogano il database: leggono l'etichetta dalla riga, con un'unica funzione che cerca per etichetta o per id e risponde «assente» se il personaggio non ha quella statistica. Questi due campi sono interni: le schede mostrate restano identiche.
+33. **Una statistica nuova nasce già con la sua etichetta se ha il codice di sempre**: LCK nasce Fortuna, FED/FEDE (o il nome «Fede») nasce Fede. È un valore di partenza: come oggi, aggiungere LCK a una scheda dà Evasione e Bonus Fortuna. Dopo la nascita conta solo l'etichetta, e codice e nome si possono cambiare senza perdere nulla.
+34. **Il nome di una statistica è quello del catalogo**: se il Master lo cambia su una scheda cambia su tutte. Nei dati di oggi ogni codice ha già lo stesso nome ovunque; se la migrazione ne trovasse due diversi terrebbe il primo e conserverebbe l'altro come alias per la ricerca.
+35. **Le schede indicano ancora una statistica con il suo codice** (STR, CHA…) quando parlano con il programma, come oggi; il codice è unico nel catalogo e dietro ogni riga c'è l'id. Passerà agli id con l'editor delle statistiche.
+36. **Le righe ricordano la loro posizione sulla scheda**, così l'ordine delle statistiche resta quello di oggi.
+37. **Eliminato un personaggio, le sue righe di statistica spariscono con lui**: lo garantisce il database stesso. Le voci del catalogo restano.
+38. **Modificare solo le statistiche fa avanzare la versione della scheda**, anche se ora stanno in una tabella a parte: due modifiche contemporanee danno ancora «la scheda è cambiata, ricarica».
+39. **La vecchia colonna delle statistiche resta nel database com'era al momento della migrazione**, non più letta né aggiornata, finché non confermi di toglierla. I personaggi nuovi vi lasciano un elenco vuoto. Se si torna indietro di una revisione, viene riscritta dalle tabelle nuove.
+40. **Le quattro statistiche di sistema nascono con la migrazione anche su un database vuoto**, così esistono sempre.
+41. **I numeri delle statistiche escono come interi quando sono interi** (10, non 10.0). Le 42 celle di Corax salvate come «10.0» ora escono «10»: il valore è lo stesso.
+42. **Le spiegazioni delle formule («100 + 186×15») sostituiscono solo i codici delle quattro statistiche di sistema**; le formule che usano una statistica emergente hanno la loro spiegazione. L'elenco fisso dei codici è stato tolto e i testi mostrati sono identici. Le formule del KI restano legate al codice KI fino al passo 4, quando il KI diventa una risorsa.
+43. **Nel testo delle formule della Fortuna compare il codice che la statistica ha in quel momento** (oggi LCK): se il Master lo cambia, cambia anche lì.
+44. **Una statistica creata dal Master nasce «definita», non «abbozzo»**: di una statistica non c'è altro da completare oltre a nome e codice.
+45. **Se la migrazione trova due volte lo stesso codice sulla stessa scheda, o una riga senza codice, si ferma senza cambiare nulla** invece di scegliere quale tenere. Nei dati reali non succede.
+46. **Le risorse attuali di ogni scheda stanno in righe proprie**, una per risorsa posseduta, e un solo punto del programma le legge e le scrive. Le schede mostrate e le risposte delle API restano identiche.
+47. **Le schede indicano ancora una risorsa con il suo codice** (hp, mp, sp, ki) quando parlano con il programma, come oggi; dietro c'è l'id. Il codice è una sigla di lettere maiuscole e cifre, unica nel catalogo. Le azioni nuove «spendi» e «ripristina» usano già l'id; le forme di prima («spendi KI») valgono ancora.
+48. **Una risorsa mai toccata vale il suo massimo.** Chi ottiene il KI parte dal KI pieno, come oggi; se nei dati vecchi un valore mancava o non era un numero, dopo la migrazione vale il massimo.
+49. **Il KI segue ancora la statistica KI**: chi ha la statistica ha la barra, chi la perde la perde, come oggi. È un'etichetta interna sulla risorsa («segue la statistica»), non un controllo sul nome: togliendola, il KI diventerà una risorsa che il Master assegna a mano (vedi DOMANDE_IN_SOSPESO).
+50. **Sulla scheda massimi e rigenerazioni compaiono dove sono sempre stati**: Vita, Mana e Stamina in cima, «Regen HP» al suo posto, il KI in fondo. Una risorsa nuova del catalogo compare in fondo, come il KI.
+51. **Il testo delle formule («50 + (STR+DEX)×5») è scritto dal programma a partire dai numeri**, non salvato: se il Master cambia la formula cambia anche il testo. I testi di oggi escono identici.
+52. **Ogni rigenerazione ricorda come compare sulla scheda** (chiave, etichetta, «al minuto» / «a turno») e ogni formula ricorda la sua fonte («Regole»). Sono quattro campi in più rispetto allo schema, serviti a lasciare la scheda identica; le rigenerazioni di MP e SP non hanno un'etichetta e quindi, come oggi, non compaiono fra i valori derivati.
+53. **Il tempo scatta a passi interi.** Una regola «ogni 60 secondi» vale una volta per ogni minuto intero trascorso: 59 secondi non danno nulla, 150 secondi danno due scatti. Ogni scatto è arrotondato all'intero come oggi a fine turno, e i secondi avanzati non si accumulano. Così dieci fine turno e un minuto fatto passare tutto insieme danno lo stesso risultato.
+54. **A fine turno il KI recupera un numero intero anche negli scontri** (VIT/30 arrotondato, es. +17), come già faceva sulla scheda. Prima lo scontro aggiungeva il valore con i decimali (+16,83): le due strade ora sono una sola.
+55. **Nello scontro ogni combattente porta con sé l'elenco delle risorse che possiede.** Vita, Mana e Stamina restano dove sono; le altre (KI e future) stanno nell'elenco. La rigenerazione di fine turno è calcolata all'inizio dello scontro, come già i massimi, e vale per chiunque abbia la risorsa (D29). Le creature di oggi non ne hanno e non cambiano.
+56. **Il costo di un'abilità indica una risorsa del catalogo.** Le meccaniche salvate non si riscrivono: tengono la sigla («MP», «KI») e il programma la traduce in un punto solo. Una sigla che non è nel catalogo viene rifiutata al salvataggio. La Fede non è più fra i costi e il modello predefinito dei miracoli non ha costo (D16).
+57. **Anche il costo scritto a mano su una scheda («5 KI») vale per qualunque risorsa del catalogo**, non per un elenco fisso.
+58. **I contesti di partenza si chiamano «Combattimento», «Fuori combattimento» e «Meditazione»** (il secondo si trova anche cercando «fuori»). Sono nomi: il Master li può cambiare. Quello del turno di scontro si riconosce dalla sua etichetta interna, e uno solo può averla.
+59. **Il colore di una risorsa sta nella sua definizione** e per le quattro di oggi è il colore del tema («il rosso della Vita»), così tema chiaro e tema scuro restano com'erano. Una risorsa nuova può avere un colore suo.
+60. **La vecchia colonna delle risorse resta nel database com'era al momento della migrazione**, non più letta né aggiornata, finché non confermi di toglierla. Se si torna indietro di una revisione viene riscritta dalle righe nuove.
+61. **La migrazione crea la statistica KI nel catalogo anche se nessuno ce l'ha**, perché la formula del KI massimo la usa. Non la mette su nessuna scheda.
+62. **Un PNG ha solo le risorse che gli sono state date**; un PG ha sempre Vita, Mana e Stamina. Oggi nessun PNG ne ha: le regole sono già pronte e uguali per tutti (D29).
+63. **Quando il Master fa passare il tempo, ogni personaggio che recupera qualcosa riceve una riga nel registro** («Passano 1 h (Fuori combattimento): HP +1.140.»). Si può far passare al massimo un anno di gioco per volta.
+64. **Il promemoria «A fine turno…» della plancia mostra i numeri del personaggio** («MP +137, SP +840») invece delle percentuali fisse: viene dalle regole della risorsa, quali che siano.
+65. **Nello scontro la scheda di un combattente mostra una barra per ogni risorsa che possiede**: per chi ha il KI compare anche quella, che prima non c'era.
+66. **Codici e chiavi non si sovrappongono**: una risorsa non può chiamarsi come un altro valore della scheda («carico») né «stack» o «cariche», che nelle meccaniche indicano altri tipi di costo.
+67. **Sfere e dei sono voci del catalogo**, con una tabella propria ciascuno. Un solo punto del programma legge e scrive le sfere, un altro gli dei. La Forgia riceve gli stessi elenchi di prima, nello stesso ordine.
+68. **Le bozze e le abilità salvate indicano ancora una sfera con il suo codice («Vis») e un dio con la sua chiave («luxor») o il suo nome**, come oggi; dietro c'è l'id e la traduzione avviene in un punto solo per le sfere e in uno per gli dei. Quei dati non si riscrivono adesso: diventano collegamenti veri al passo 7.
+69. **Otto campi in più rispetto allo schema**, serviti a lasciare la Forgia identica. Sulla sfera: il codice, l'elemento («Fuoco»), il giudizio che dà a tutte le altre sfere, la nota sulle combinazioni, nome e testo della sua metamagia. Sul dio: la chiave, «originario», le nature di miracolo del suo dominio. Il campo di una sfera e ciò su cui regna un dio sono la descrizione della voce.
+70. **La compatibilità fra sfere è una tabella a parte**: come una sfera giudica un'altra (Forte, Neutra, Debole, Pericolosa), più un giudizio valido per tutte le sfere senza una riga propria («Mens è forte con tutte», «Tempus è pericolosa con tutte tranne Spatium»). Una sfera nuova è così giudicata subito da tutte. I quattro giudizi sono un elenco chiuso perché il backlash li legge. Ogni coppia dà lo stesso risultato di prima.
+71. **«Sfera pura» è un'etichetta interna sulla sfera**, non un controllo sul nome: oggi l'hanno Spatium e Tempus. Il testo «Sfera pura (Spatium/Tempus)» elenca le sfere che la hanno in quel momento.
+72. **Sfera analoga, sfera opposta e note sui gradi nascono vuote**: nei dati di oggi non esistono e non le ho dedotte dalla compatibilità. Vuoto significa «non ancora definito» (vedi DOMANDE_IN_SOSPESO).
+73. **Il tipo di danno di partenza di una sfera è il suo codice** (Ignis, Aqua…): sono i tipi che le meccaniche accettano già. Le meccaniche tengono ancora il loro elenco dei tipi di danno: passa alle sfere al passo 7, insieme alle abilità.
+74. **La metamagia di sfera è un dato della sfera** (una per sfera, nome e testo). Che valga +2 livelli resta una regola unica per tutte.
+75. **L'elemento di una sfera è anche un suo alias** («Fuoco» trova Ignis) e «Umbris» è un alias di Umbranis, come dice già il suo epiteto. Gli alias servono solo alla ricerca.
+76. **Una sfera o un dio archiviati non si propongono più** nei wizard; chi ha già un incantesimo o un miracolo che li usa lo conserva.
+77. **La migrazione non riscrive ciò che c'è già**: una sfera o un dio presenti (per codice o chiave) restano com'erano. Tornando indietro di una revisione le tabelle si tolgono ma le voci restano, e vengono riusate.
+78. **Nel frontend il testo della regola del backlash nomina le sfere pure del catalogo** e i gruppi di dei si ricavano dai domini degli dei presenti. I titoli «Signori della Luce» e «Signori dell'Ombra» restano per i due domini di oggi; un dominio nuovo compare con un titolo generico.
+79. **Nessun elenco di riserva nel programma**: senza le sfere e gli dei del catalogo i wizard non ne conoscono nessuno. Su un database vuoto li crea la migrazione.
+80. **Gli status sono voci del catalogo**, con una tabella propria. Un solo punto del programma legge e scrive gli status e le regole di combinazione. L'editor delle meccaniche riceve lo stesso elenco di prima, nello stesso ordine.
+81. **I comportamenti di uno status («salta il turno», «assorbe danni»…) sono etichette interne della sua voce.** Sono i 29 modificatori di prima, con lo stesso testo mostrato. Il programma non guarda più il nome di nessuno status: rinominare «Scudo» o «Invisibile» non rompe nulla.
+82. **Due etichette interne nuove**, al posto di due controlli sul nome: «è un'invisibilità» (chi è rivelato non la riceve: oggi la ha solo Invisibile) e «il valore conta con il segno meno» (oggi Indebolito). Non compaiono fra i modificatori dell'editor.
+83. **«Forma: …» è una categoria di status**, non un nome. Una trasformazione toglie la forma di prima riconoscendola dalla categoria. Unica differenza: toglie anche uno status «Forma» applicato direttamente da un'abilità, che prima restava (vedi DOMANDE_IN_SOSPESO).
+84. **Gli status che il programma applica da solo** (lo scudo di una cura in eccesso, salvavita, legame, danno riflesso, «rivelato», la modifica di una statistica) **si trovano dall'etichetta interna**: è il primo status senza genitore che la possiede. Oggi sono Scudo, Salvavita, Legame, Spine, Rivelato e Modifica.
+85. **«Forma: Lupo» e «Modifica: precisione» sono lo status Forma e lo status Modifica con un testo proprio** sull'istanza. Sono già status del catalogo: non servono voci nuove. Se positivi o negativi lo decide chi li applica, come prima.
+86. **Le meccaniche salvate non si riscrivono**: indicano ancora uno status con il suo nome, e il programma lo traduce in un punto solo. Il nome si confronta come per ogni voce del catalogo (senza maiuscole, accenti e spazi doppi) e vale anche un alias: «veleno» scritto in un'abilità è il Veleno del catalogo (D4).
+87. **Un nome che non è nel catalogo resta un'etichetta senza meccanica, come prima, e non diventa mai una voce.** Viene annotato nel registro del server. I due modelli della Forgia che ne usano uno («Carica», «Bagnato») funzionano come prima; l'elenco è in DOMANDE_IN_SOSPESO, dove decidi tu caso per caso.
+88. **Uno status derivato eredita dal genitore le etichette interne e i campi lasciati vuoti** (categoria, durata suggerita, stack massimi, soglia, tipo di danno). Positivo/negativo e «si può dissolvere» sono sempre i suoi e nascono uguali a quelli del genitore. Una sola funzione risale la catena dei genitori, per tutto.
+89. **Un campo in più rispetto allo schema**: il tipo di danno predefinito dello status (Veleno, Ignis, fisico per i tre danni a turno di oggi). Serviva a lasciare identici i danni a turno.
+90. **Nessuno status di partenza ha una durata suggerita né effetti numerici propri**: l'elenco di oggi non ne aveva. La trasformazione a soglia (3 Gelo → Congelato) dura un turno, come prima.
+91. **Lo scontro riceve il catalogo degli status prima di ogni azione**, insieme ai codici delle risorse, e ogni status addosso a un combattente porta l'id della sua definizione. Il catalogo non viene mandato alla plancia.
+92. **Nell'elenco che l'editor delle meccaniche riceve, ogni status ha sempre l'elenco dei suoi modificatori, anche vuoto.** Prima Gelo non lo aveva e Forma lo aveva vuoto: è l'unica differenza nelle risposte del programma.
+93. **Una richiesta di combinazione per ogni applicazione, con tutte le alternative.** Nasce quando lo scontro si salva; lo status è già applicato e lo scontro prosegue. Indica scontro, combattente e status con i loro id. Una richiesta identica ancora in attesa non si ripete. Nel registro dello scontro compare «combinazione possibile… (richiesta al Master)».
+94. **Accettare una combinazione toglie i due status e applica il risultato** per la sua durata suggerita, oppure per un turno se non ne ha (come la trasformazione a soglia). Se le alternative sono più di una va accettata «con modifiche», indicando quale; con le modifiche il Master può anche cambiare risultato, durata e intensità. Si annulla con «Annulla» dello scontro.
+95. **Una combinazione che non si può più fare non si esegue**: se il combattente non ha più i due status, è a terra o lo scontro è chiuso, la richiesta resta in attesa con il motivo e il Master la rifiuta.
+96. **Le regole di combinazione hanno le loro rotte per il Master** (elenco degli status, crea e togli una regola), senza ancora una schermata. Creare uno status nuovo o derivato è pronto nel programma ma non ha né rotta né schermata: arriva con gli editor del catalogo.
+97. **Fuori dagli scontri non nasce nessuna richiesta di combinazione**: usando un'abilità dalla scheda gli status diventano ancora «effetti» della plancia, come prima. Cambia al passo 6b, quando gli status staranno sul personaggio.
+98. **Il «bonus ai danni» del simulatore è un modificatore di prova, non uno status del catalogo.** I numeri del simulatore sono identici.
+99. **Un account che ha creato regole di combinazione non si elimina, si disattiva** (come per le voci del catalogo). Tornando indietro di una revisione le due tabelle si tolgono ma le voci degli status restano, e vengono riusate.
+100. **Ogni status addosso a qualcuno è una riga salvata**, legata allo status del catalogo e a chi lo porta (PG, PNG o creatura). Un solo punto del programma la scrive, con tre operazioni: applica, rimuovi, modifica.
+101. **Lo scontro lavora su una copia degli status**, tenuta nel suo stato, perché il motore non tocca il database. Prima di ogni azione la copia si rilegge dalle righe salvate, che sono la verità; dopo, le differenze si riportano sulle righe con le tre operazioni, nello stesso salvataggio dello scontro. È la stessa sincronizzazione che c'è già per le risorse dei PG (SCHEMA §4.6b). Ogni status della copia porta l'id della sua riga.
+102. **Se due salvataggi dello scontro si accavallano non resta scritto nulla**, nemmeno sugli status: il secondo riceve «lo scontro è cambiato, ricarica», come oggi. La versione dello scontro avanza di uno per azione, come prima.
+103. **Tre campi in più rispetto allo schema su ogni status addosso**, serviti a non perdere ciò che lo scontro sa: il testo mostrato quando non è il nome dello status («Forma: Lupo», «Modifica: precisione»), a cosa si riferisce (la statistica di combattimento modificata, il tipo di danno di un danno a turno o di una resistenza) e se è positivo o negativo quando lo decide chi applica. Il collegamento a una statistica del catalogo previsto dallo schema resta vuoto: le modifiche di oggi riguardano precisione, evasione e simili, che non sono statistiche del catalogo (passo 8).
+104. **Chi ha causato uno status si ricorda solo dentro lo scontro in cui è nato.** È un combattente di quello scontro: fuori non esiste più. Uno status rimasto addosso entra nello scontro successivo senza un autore (vedi DOMANDE_IN_SOSPESO).
+105. **Le durate si salvano in secondi; i turni sono solo ciò che si mostra** (secondi / 6, per eccesso: 8 secondi sono ancora 2 turni). Una sola funzione le fa scalare, e a zero lo status scade: la usano lo scontro a fine turno (6 secondi, alla fine del turno di chi porta lo status, come prima) e il tempo fatto passare fuori dagli scontri. «Perenne» è una durata vuota.
+106. **Nello scontro il tempo di fine turno si applica sulla copia**, con la stessa funzione, e arriva sulle righe con il salvataggio dello scontro; non passa una seconda volta dall'operazione del tempo, altrimenti scalerebbe due volte. È come già la rigenerazione (scelta 55).
+107. **Quando il Master dà uno status fuori da uno scontro valgono le regole dello scontro**, perché le applica lo stesso codice: gli stack si sommano fino al massimo, resta la durata più lunga, gli scudi si sommano, alla soglia Gelo diventa Congelato, chi è rivelato non diventa invisibile, e una combinazione riconosciuta apre la richiesta al Master.
+108. **Uno status dato dal Master senza indicare la durata dura quanto suggerisce la sua definizione; se non suggerisce nulla resta finché non viene rimosso.** Oggi nessuno status ha una durata suggerita. Nella schermata il campo parte da «3 turni».
+109. **Le etichette senza meccanica («Bagnato», «Carica») non diventano righe salvate**: non sono status del catalogo (D4). Restano nello scontro e spariscono alla chiusura, come prima.
+110. **Ogni creatura che entra in uno scontro è un esemplare salvato di una voce del bestiario.** Il nome scritto nella riga dell'incontro (o a mano all'avvio) diventa una voce in un punto solo: prima si cerca per nome e alias, senza badare a maiuscole e spazi; se non c'è nasce come abbozzo (D6). Livello di base e rarità della voce restano vuoti: quelli della riga sono dell'esemplare.
+111. **Sulla plancia una creatura resta «n1», «n2»…**, e porta con sé l'id del suo esemplare. I suoi PV stanno fra le risorse, come quelli di un PG, e si aggiornano a ogni azione; il massimo resta quello calcolato dallo scontro, perché una creatura non ha una formula. Il nome dell'esemplare («Lupo A») si salva solo se è diverso da quello della specie.
+112. **Simulatore e «Usa abilità» dalla scheda non salvano creature**: lì sono solo numeri per un calcolo.
+113. **Le evocazioni restano nello stato dello scontro, con i loro status**, fino al passo 7 (scelta 14).
+114. **«Annulla» riporta anche le righe salvate a com'erano**: status e PV tornano quelli di prima e le creature aggiunte dopo vengono tolte. Uno status che torna dopo essere stato tolto riceve un id nuovo. Gli id non si riusano mai.
+115. **La richiesta di combinazione indica chi porta gli status con il suo id** (PG, PNG o esemplare di creatura) **e la durata del risultato in secondi**; per un'evocazione indica ancora scontro e combattente. Sostituisce la forma del passo 6a (era «il combattente n1 dello scontro 3», con la durata in turni).
+116. **Una combinazione può nascere anche fuori dagli scontri**, quando il Master dà uno status che corrisponde a una regola (aggiorna la scelta 97; usare un'abilità dalla scheda crea ancora «effetti» della plancia e non apre richieste). Accettata, se chi la porta è in uno scontro in corso la esegue lo scontro (compare nel registro e si annulla con «Annulla»); altrimenti si esegue direttamente su chi la porta. Per un PG si può accettare anche dopo la chiusura dello scontro, perché gli status gli sono rimasti addosso; per la creatura di uno scontro chiuso no.
+117. **Gli status di un PG compaiono sulla sua scheda** (sezione «Status addosso» della plancia di gioco), visibili anche al giocatore; solo il Master li dà, li toglie o li modifica. Ogni gesto del Master lascia una riga nel registro del personaggio.
+118. **Nello scontro il Master toglie uno status indicando la riga salvata**, non più il testo mostrato; il testo resta per le etichette senza meccanica e per le evocazioni.
+119. **Quando uno status scade per il tempo che passa resta una riga**: nel registro del personaggio («status terminati: Veleno») e nel registro del server. È il punto a cui si aggancerà l'avviso al Master per gli status come «All In».
+120. **Eliminato un PG o un PNG, i suoi status spariscono con lui; eliminato un account, gli status che aveva applicato restano**, senza più il nome di chi li ha applicati. Un account non diventa «non eliminabile» per aver applicato uno status.
+121. **Le righe di statistica non hanno ancora il terzo portatore** (la creatura): le creature di oggi non hanno statistiche. Si aggiunge quando serviranno.
+122. **La rigenerazione si calcola sul tempo trascorso** (D38; sostituisce le scelte 53 e 54). Una regola «tanto ogni 60 secondi» è un ritmo: in 90 secondi rende una volta e mezza, in 59 secondi quasi tutta. Niente più scatti interi né arrotondamento a ogni scatto. È lo stesso calcolo, in un punto solo, per la scheda, per il tempo che il Master fa passare e per la fine turno degli scontri.
+123. **Dove si arrotonda.** Il programma salva e trasmette i valori delle risorse esatti (fino a dieci decimali). Li arrotonda all'intero solo chi li mostra: le schermate (barre, numeri, promemoria) e le righe dei registri scritte dal programma. A schermo i numeri sono interi come prima.
+124. **Una variazione che c'è ma non arriva a mezzo punto si scrive «+<1»**, non «+0»: chi ha VIT 4 e aspetta un minuto legge «HP +<1».
+125. **Anche lo scontro lascia sulla scheda valori esatti.** Prima li arrotondava ai centesimi quando li riportava sulla scheda: sarebbe stato un secondo modo di arrotondare.
+126. **La finestra «Risorse» del Master mostra numeri interi e salva solo ciò che il Master cambia.** Così aprire e salvare senza toccare nulla non arrotonda i valori esatti.
+127. **Statistica e risorsa che la segue: la regola sta in un punto solo** (D37; completa la scelta 49). Chi ha la statistica possiede la risorsa; ogni volta che le statistiche di qualcuno cambiano, le sue risorse si allineano subito. Dare o togliere la risorsa dà o toglie la statistica, e il resto segue da sé. Vale per ogni risorsa con l'etichetta «segue la statistica», per PG e PNG.
+128. **La statistica che arriva insieme alla risorsa va in fondo alla scheda, con tutti i valori a zero.** Chi riceve il KI così parte da KI 100 (la base della formula).
+129. **Le ricariche della plancia contano il tempo in secondi e mostrano i turni per eccesso** (D39), come le durate degli status (scelta 105): 8 secondi rimasti sono ancora 2 turni. Così 5 secondi più 5 secondi danno lo stesso risultato di 10. Una ricarica a turni interi resta scritta come prima.
+130. **Le ricariche le fa scalare il tempo, non più la «Fine turno».** La fine turno è tempo che passa (6 secondi), quindi il risultato è quello di prima: un turno in meno e la riga «Di nuovo pronte». È la terza reazione al tempo, dopo rigenerazione e durate degli status.
+131. **Le ricariche scalano in qualsiasi contesto**, come gli status: anche meditando o riposando. Quando il Master fa passare il tempo, il risultato e il registro dicono quali abilità sono tornate pronte.
+132. **Sfera analoga e sfera opposta si tolgono solo se sono vuote** (D40). Se una sfera ne avesse una, la migrazione si fermerebbe senza cambiare nulla. Nei dati reali sono vuote.
+133. **Un tipo di danno è un riferimento** (D41): uno dei tre di sistema (fisico, magico, puro) oppure la voce da cui nasce (una sfera, un dominio divino, uno status). Un solo punto del programma compone l'elenco a partire dal catalogo; i tre elenchi fissi di prima sono stati tolti. L'editor delle meccaniche riceve gli stessi sedici tipi, nello stesso ordine.
+134. **Il tipo di danno di una sfera è la sfera stessa.** Il campo «tipo di danno» della sfera è stato tolto (era uguale al codice per tutte: scelta 73); se una sfera ne avesse uno diverso la migrazione si fermerebbe.
+135. **Il dominio divino è una voce del catalogo senza altri campi**, e ogni dio è collegato al suo. Nasce quando serve: scrivendone il nome alla creazione di un dio. Il vecchio testo del dominio sul dio resta nel database com'era, non più letto (come per le scelte 39 e 60). La Forgia mostra gli dei come prima.
+136. **Uno status che infligge un danno suo indica se stesso come tipo di danno**: oggi solo Veleno. Bruciatura indica la sfera Ignis, Sanguinamento è fisico. Un derivato che non indica nulla infligge il danno del genitore; se indica se stesso, il suo danno è anche quello del genitore (chi resiste al Veleno resiste al «Veleno forte», non il contrario).
+137. **Le meccaniche salvate tengono il nome del tipo di danno** («Ignis», «Luce», «Veleno») e il programma lo traduce in un punto solo, senza badare a maiuscole e accenti. Passano agli id al passo 7, con le abilità (come le scelte 68 e 86).
+138. **Che un tipo di danno esista si controlla dove c'è il catalogo**: quando si salva un'abilità, nella Forgia, nelle evoluzioni. È lo stesso schema del controllo sulle risorse (scelta 56). Lo scontro riceve i tipi di danno insieme agli status, prima di ogni azione.
+139. **Su uno status addosso, il tipo di danno è un collegamento alla voce** (una resistenza al fuoco punta alla sfera Ignis): un campo in più su ogni status addosso. I tre tipi di sistema e le statistiche di combattimento («precisione») restano dov'erano. A schermo e nei registri si legge sempre il nome.
+140. **La resistenza «a tutto» di un bersaglio di prova** (simulatore, «Usa abilità» su un bersaglio a voce) vale per ogni tipo di danno del catalogo tranne il puro, anche per quelli creati dopo.
+141. **Tornando indietro di una revisione le voci dei domini restano**, come ogni voce del catalogo (scelta 2), e il database continua ad accettare il tipo «dominio».
+142. **Il modello 47 «Costo alternativo» paga in mana una skill che di solito costa stamina**: una delle tre risorse di sistema, che esistono sempre. Quale risorsa usare davvero la sceglie chi adopera il modello, fra quelle del catalogo. Nessuna risorsa «Carica» e nessuna risorsa di prova è stata creata nel catalogo (D43).
+143. **L'aspetto di una risorsa (barra o tacche) è un suo campo**, e per le quattro di oggi è «barra». Le tacche si mostrano quando il massimo è un numero intero fino a 20: una tacca per punto, piena se il punto c'è per intero. Oltre, la risorsa si mostra come barra.
+144. **Una rigenerazione negativa è la stessa regola con un numero negativo**: nessun campo nuovo. La risorsa non scende mai sotto zero e non sale mai oltre il massimo.
+145. **Ricostruendo la tabella degli status addosso il contatore degli id non riparte**: un id già usato non viene mai dato a un'altra riga (scelta 114).
+146. **«Bagnato» è uno status del catalogo** (D42): negativo, senza effetti propri, serve alle combinazioni. Il modello 54 della Forgia e ogni abilità che lo nomina indicano ora quello. Dove un test aveva bisogno di un'etichetta senza meccanica usa un nome qualsiasi («Unto»).
+147. **Durate suggerite di partenza** (D47): l'elenco è in [PASSO6C2.md](archivio/PASSO6C2.md). Sono valori provvisori che correggi dall'editor. Forma, Salvavita e Neutrale non ne hanno: restano finché non vengono rimossi. La migrazione scrive una durata solo dove era vuota.
+148. **Dove vale la durata suggerita.** Quando il Master dà uno status senza indicarne una (nella schermata il campo parte da lì), per lo status che nasce da una combinazione accettata (D45) e per i due status della morte. Un'abilità continua a dire lei quanti turni dura ciò che applica.
+149. **Fuori dagli scontri un danno o una cura a turno agisce una volta per ogni turno che gli resta** (D48): 3 turni rimasti = 3 scatti, l'ultimo insieme alla scadenza. I momenti si contano dalla durata rimasta: con 18 secondi scatta dopo 6, 12 e 18; cinque secondi non bastano, il sesto sì.
+150. **Lo scatto è lo stesso calcolo dell'inizio turno in uno scontro**, scritto una volta sola: intensità × stack, resistenze, vulnerabilità e marchio, scudi che assorbono, cure ridotte da «Ferita grave», Salvavita. Niente difesa, blocco né critico, come sempre per i danni nel tempo.
+151. **Rigenerazione e scatti si intrecciano nel tempo.** Quando passa un'ora per chi è avvelenato, il programma procede un turno alla volta: prima la rigenerazione fino a quel momento, poi lo scatto. Così il risultato non dipende da come il tempo viene diviso (D38): 18 secondi in una volta sono 6 secondi per tre volte, anche quando gli HP toccano il massimo o lo zero.
+152. **Uno status perenne che agisce a ogni turno conta i secondi dal suo ultimo scatto**: un campo in più su ogni status addosso. Serve solo a questo: 5 secondi più 5 secondi fanno uno scatto, come 10 in una volta.
+153. **A zero HP un danno o una cura a turno non agisce**, come in uno scontro, dove chi è a terra non ha turni. Fuori dagli scontri «a terra» è solo avere 0 HP: il registro scrive «HP a zero» e decide il Master. Se gli HP si rigenerano, il veleno toglie di nuovo ciò che è tornato.
+154. **Un limite per volta.** Per ogni personaggio si calcolano uno per uno al massimo 20.000 scatti in una sola richiesta. Una situazione che non cambia più (a zero HP, o al massimo con una rigenerazione) si salta in un passo, quindi un anno non costa nulla. Oltre il limite il programma chiede di far passare il tempo in più volte: il risultato è lo stesso.
+155. **Fuori da uno scontro uno status a turno non ha un autore** (scelta 104): il suo danno non «torna» a nessuno. Vale anche per uno status rimasto addosso che entra nello scontro successivo, com'era già.
+156. **Legame e Provocato finiscono quando lo scontro si chiude** (D51): un'etichetta interna nuova, «finisce con lo scontro», che uno status derivato eredita. Vale per ogni status con quell'etichetta addosso a chi partecipa, anche se il Master lo aveva dato prima. Il registro dello scontro lo dice. Tutti gli altri status restano (D49).
+157. **Alla morte si perde tutto ciò che non ha l'etichetta «resta addosso anche dopo la morte»** (D50): benefici e dannosi, visibili e nascosti. Un derivato eredita l'etichetta. Nessuno status di partenza la ha, tranne i due della morte.
+158. **I due status della morte si chiamano «Debolezza post-mortem»** (−10% a tutte le statistiche, 1 ora) **e «Slancio di rinascita»** (+50% EXP, 30 minuti). Nomi, testi e durate sono valori di partenza: li cambi dall'editor. Il programma li trova da due etichette interne, non dal nome. Non si dissolvono, non si sommano e una seconda morte non li cancella: li riporta alla durata piena.
+159. **I due status della morte non cambiano ancora i numeri** (arrivano con i modificatori, passo 8): fino ad allora si applicano a mano, come prima. Il messaggio della morte li mostra con il loro testo e la durata; il vecchio testo «malus» e «bonus» resta nella risposta, ricavato dai due status.
+160. **Se archivi uno dei due status della morte, la morte non lo applica più**, senza errori.
+161. **«Usa abilità» dalla scheda usa lo stesso meccanismo dello scontro** (D52): prima del calcolo legge gli status che chi usa e il PG bersaglio hanno addosso, dopo riporta le differenze. Quindi fuori dagli scontri gli stack si sommano, lo Scudo del bersaglio assorbe il colpo, chi è stordito o silenziato non usa l'abilità, e una combinazione riconosciuta apre la richiesta al Master (aggiorna le scelte 97 e 116).
+162. **Il danno dato a mano consuma gli scudi**: gli status con l'etichetta «assorbe danni», nell'ordine in cui sono arrivati; quello esaurito si toglie. Non passa da resistenze e difese: è un numero che il Master ha già deciso, come prima.
+163. **«Aggiungi effetto» non c'è più; «Applica status» è del Master**, com'è dal passo 6b (scelta 117). La rotta che creava un effetto a mano è stata tolta. Un giocatore non può più scriversi un effetto sulla plancia: vedi DOMANDE_IN_SOSPESO.
+164. **Gli effetti scritti a mano rimasti nei dati non si convertono** (D52). Restano dove sono e non agiscono più; la plancia li elenca sotto «Effetti di prima» con la ✕ per toglierli, e la migrazione li scrive nel suo registro. Nei dati reali non ce ne sono.
+165. **«Nuovo scontro» e «Riposo del gruppo» non toccano gli status.** Azzerano turno e ricariche, come prima; il riposo riporta le risorse al massimo. Per il riposo è il comportamento di oggi verso gli status: se deve toglierli lo decidi tu (DOMANDE_IN_SOSPESO).
+166. **Prima di uno scontro il Master vede gli status già addosso ai personaggi**, con la durata che resta: un riquadro nella schermata di avvio, e sulla plancia di comando. È solo un'informazione (D52).
+167. **Uno status nascosto è un campo in più su ogni status addosso** (D53): «visibile al giocatore», che parte da sì. Il Master lo sceglie quando applica e lo può cambiare dopo. Il programma non manda mai uno status nascosto a chi non è il Master: né sulla scheda, né nello scontro.
+168. **Nei registri uno status nascosto non viene nominato a chi non è il Master.** Nello scontro la riga che lo nomina la legge solo il Master; i giocatori leggono la stessa notizia senza il nome quando riguarda ciò che vedono comunque («Kelvin subisce 5 danni», «Eric salta il turno»). Il registro della plancia di un PG è uno solo e lo leggono tutti e due: lì si scrive solo la forma senza nome («−5 HP», «Uno scudo assorbe 4 danni», «altro −15 HP»), e il Master trova il dettaglio nella risposta e nell'elenco degli status.
+169. **Uno status nascosto resta nascosto quando cresce o si trasforma**: se un'abilità gli aggiunge uno stack, se arriva alla soglia (tre Gelo nascosti diventano un Congelato nascosto), se si combina (basta che uno dei due lo fosse). Il Master lo mostra quando vuole.
+170. **Ciò che uno status nascosto fa ai numeri si vede**: gli HP scendono, il colpo fa meno danno o nessuno. Nei passi di calcolo di un'azione resta scritto «Resistenza 40%» senza dire da dove viene, e chi è silenziato legge «è silenziato».
+171. **Il valore di una risorsa si scrive per difetto ovunque** (D54): barre, numeri, promemoria e righe dei registri. 99,6 si legge 99. Massimi, danni, cure, costi e variazioni («+17») restano arrotondati come prima. Il programma continua a salvare e a confrontare il valore esatto. Chiude la domanda del passo 6c-1.
+172. **Ciò che il programma risponde è «per i giocatori» se nessuno dice altro.** La scheda di un PG e lo stato di uno scontro escono senza status nascosti, a meno che chi li chiede sia il Master. Una parte nuova del programma che se ne dimentica sbaglia dal lato sicuro.
+173. **Tornando indietro di una revisione** i tre status nuovi restano nel catalogo (scelta 2), le quattro etichette interne nuove e le durate suggerite si tolgono, e ogni status addosso torna visibile: il programma di prima non conosceva gli status nascosti.
+174. **L'origine di uno status sono tre campi in più su ogni status addosso** (D55): come è arrivato («a mano» dal Master, «da un'abilità», «dal programma» per una sua regola: morte, combinazione accettata, soglia), il nome dell'abilità usata e il PG che l'ha usata. L'utente che ha fatto la richiesta c'era già.
+175. **Un'origine vuota non vuol dire più «applicato dal Master»** (corregge la scelta 11): lo dice il campo «come è arrivato», con il valore «a mano». Gli status addosso nati prima di questo passo non lo hanno: vuol dire «non registrato». Nei dati reali non ce ne sono.
+176. **L'abilità usata si scrive con il suo nome, per ora.** Le abilità diventano voci del catalogo al passo 7: allora il nome diventa un riferimento alla voce e il campo di testo sparisce. È solo un'informazione da mostrare: il programma non lo usa mai per cercare qualcosa.
+177. **«Chi l'ha usata» è il PG, non solo l'utente.** Se il Master usa un'abilità di Kelvin, lo status resta «di Kelvin». Per un'abilità usata da un PNG o da una creatura il PG è vuoto: si legge solo il nome dell'abilità.
+178. **Che uno status nasce da un'abilità lo sa il motore**: tutti gli effetti di un'abilità passano da un solo punto, che segna quale abilità sta agendo. Vale per gli effetti ritardati, per le passive e per lo status che nasce da una soglia (tre Gelo → Congelato: l'abilità è quella del terzo Gelo, la voce d'origine è il Gelo). Uno status che si somma a uno già addosso tiene l'origine del primo.
+179. **I due status della morte hanno origine «dal programma»**, anche quando la morte la segna il giocatore: non li sceglie lui. Lo stesso vale per ciò che il giocatore già faceva sulla propria plancia: il danno dato a mano che consuma uno Scudo, la fine turno che fa scadere uno status. Sono conseguenze di una regola, non operazioni sugli status.
+180. **I permessi erano già giusti**: dare, togliere e modificare uno status a mano è solo del Master dal passo 6b, e «Usa abilità» e l'azione di scontro accettano solo l'abilità, il bersaglio e i tiri. Questo passo aggiunge le prove sul server: un giocatore che chiama quelle operazioni riceve un rifiuto, un campo in più nella richiesta è rifiutato, un tiro fuori dall'intervallo della meccanica vale il suo estremo.
+181. **Il contesto del riposo si chiama «Riposo» e si riconosce da un'etichetta interna**, mai dal nome, come quello del turno di scontro. Lo crea la revisione 0012; se un contesto «Riposo» fatto a mano c'è già, viene riusato.
+182. **La durata proposta per il riposo è 8 ore**: è scritta nel catalogo accanto al contesto, e il Master la cambia ogni volta nel modulo.
+183. **Nel riposo ogni risorsa recupera un ottavo del suo massimo ogni ora** (valore di partenza): in 8 ore torna piena, come con il riposo di prima. La regola nasce per le risorse che esistono oggi (HP, MP, SP, KI). Una risorsa creata dopo non ne ha una finché non gliela dai.
+184. **Il riposo non riporta più le risorse al massimo per conto suo e non azzera più le ricariche** (aggiorna la scelta 165): lo fa il tempo che passa. L'opzione «azzera gli effetti» della richiesta è stata tolta. Restano due gesti di plancia: il turno torna a 1 e l'esito della morte sparisce.
+185. **«Al massimo» sulla scheda di un PG nella plancia del Master resta una correzione a mano**: scrive i massimi senza far passare il tempo. Non è più un riposo e non lascia una riga nel registro.
+186. **Se il contesto del riposo viene archiviato, il riposo risponde con un errore** e dice di usare «Il tempo passa». Non ne sceglie un altro da solo.
+187. **Nessuno status di partenza è «tolto dal riposo»**: nel catalogo non c'è una «Fatica», e non l'ho creata solo per portare l'etichetta. L'etichetta esiste e funziona, anche per derivazione: la riceverà il primo status che ne ha bisogno.
+188. **Uno status nascosto tolto dal riposo non viene nominato nel registro del PG** (D53): il Master lo legge nella risposta.
+189. **Il malus della morte non ha più un limite di stack** (D57): la revisione toglie il «massimo 1» dove è ancora quello di partenza. Quanti stack al massimo è un dato dello status: lo cambi dall'editor.
+190. **Morendo di nuovo, tutti gli stack del malus tornano alla durata piena**: un'ora dall'ultima morte. È la regola di ogni status che si somma («resta la durata più lunga»): per la morte non ce n'è una scritta apposta.
+191. **Il messaggio della morte dice quanti stack**: «−10% a tutte le statistiche (×2) per 1 ora». Il testo dello status resta «−10%»: il −20% si vedrà nei numeri con i modificatori (passo 8).
+192. **Il bonus EXP della morte resta com'era**: uno stack, e una seconda morte lo riporta alla durata piena. Se debba sommarsi è in DOMANDE_IN_SOSPESO.
+193. **Tornando indietro di una revisione** l'origine degli status si perde, il malus torna a un solo stack (anche su chi ne aveva di più) e le due etichette nuove si tolgono. Il contesto «Riposo» resta nel catalogo con le sue regole, come un contesto qualsiasi (scelta 2).
+194. **Il catalogo delle abilità contiene solo le definizioni di base** (D1): nome, descrizione, tipo, grado X e meccanica; per i miracoli il dio e i due numeri della potenza, per gli incantesimi le sfere, per le skill la categoria, la sfera di cui sono la conoscenza e la skill da cui derivano. Un solo punto del programma lo legge e lo scrive, insieme alle categorie.
+195. **Il tipo di un'abilità è scritto due volte, e il database garantisce che coincidano**: nella scheda comune della voce (scelta 15) e accanto all'abilità. Serve perché sia il database a far rispettare le regole di ogni tipo, anche se il programma sbagliasse: un miracolo ha sempre il suo dio e gli altri tipi non ne hanno, la potenza è solo dei miracoli, categoria, sfera e derivazione sono solo delle skill. È un campo in più rispetto allo schema, che teneva il tipo solo nella scheda comune.
+196. **La categoria di una skill è una voce del catalogo senza altri campi** (D60), e la skill la indica per id. Sono una tabella e un campo in più rispetto allo schema, che D60 ha reso necessari.
+197. **Dieci categorie di partenza**, ricavate dalle 29 categorie libere scritte sulle schede: Generale, Combattimento, Difesa, Artigianato, Raccolta, Conoscenza, Lingua, Sociale, Classe, Sfera della magia. I doppioni sono «altri nomi» della categoria: Utility e «Tecniche e utilità» di Generale, Combat e Marziale di Combattimento, Defense e «Resistenza e sopravvivenza» di Difesa, Craft, Gathering, Knowledge e «Percezione e conoscenza», Language, Social, «Passiva di classe». Restano fuori quelle che non erano un doppione evidente (Primaria, Arcana, Medica e alchemica, Ombre e dottrina, Mentale, Passiva, Supporto) e quelle che erano il nome di un percorso di un solo personaggio (Battojutsu, Arte dei Fili, Coltivazione…). È un seed provvisorio: il Master le cambia dall'editor.
+198. **La conoscenza di ogni sfera nasce insieme al catalogo** (D3: ne esiste una per sfera): dieci skill con il nome della sfera, categoria «Sfera della magia», senza meccanica. «Gravità» è un altro nome della conoscenza di Spatium (D36): chi la cerca trova quella. Una sfera creata in futuro riceve la sua conoscenza dalla stessa funzione.
+199. **Dentro la meccanica di un'abilità del catalogo, tipi di danno e status sono riferimenti** (D41): `fisico`, oppure la voce da cui nascono. I nomi si accettano solo dove una richiesta entra nel programma (l'editor, la Forgia) e diventano riferimenti in un punto solo; per mostrare la meccanica tornano i nomi. Aggiorna le scelte 86 e 137 per il catalogo. Le abilità scritte sulle schede restano con i nomi: non si convertono (D59).
+200. **Uno status che non è nel catalogo resta un'etichetta anche nelle meccaniche del catalogo**, come dice la scelta 87: non diventa una voce e non è un errore.
+201. **Dentro la meccanica restano scritti come prima** il codice della risorsa di un costo («MP»: è la chiave della risorsa nel catalogo, scelta 56), le etichette e le abilità citate per nome («dopo quale abilità», le fusioni). Si decidono al passo 7c, quando la meccanica del catalogo viene usata e c'è l'istanza del personaggio a cui riferirsi.
+202. **Il motore capisce già una meccanica scritta con i riferimenti**: per i tipi di danno era già così, per gli status il punto unico che traduce un nome accetta ora anche il riferimento. Lo prova un test. I testi del registro che citano uno status per nome si sistemano al passo 7c.
+203. **Un'abilità senza meccanica è valida**: la conoscenza di una sfera, una skill solo descrittiva. L'editor segnala «senza meccanica» un incantesimo o un miracolo che non ce l'ha. Lo stato «abbozzo» delle voci non è usato per le abilità.
+204. **La Forgia scrive nel catalogo.** Una skill, un incantesimo o un miracolo salvati nella Forgia diventano anche una definizione: nome, effetto come descrizione, meccanica, sfere, dio, categoria (il tipo scelto nel wizard, riconosciuto fra gli altri nomi delle categorie). Tutto il resto del wizard (valori per grado, costo calcolato, voti e tabù, favore richiesto, origine) resta nella voce della libreria della Forgia, com'era. Una skill attiva o passiva della Forgia è sempre una «skill»: «passiva» e «attiva» come tipo sono solo le abilità concesse dai titoli.
+205. **Un nome già nel catalogo ferma il wizard al passo del nome** (D34). Per incantesimi e miracoli prima un nome doppio nella libreria era solo un avviso.
+206. **Una richiesta di incantesimo approvata scrive anch'essa nel catalogo.** Se la definizione con quel nome c'è già non è un errore e non nasce un doppione: la voce della libreria indica quella che c'è (D1: la definizione è una sola). Il giocatore che compone non viene fermato.
+207. **«Assegna a un PG» nella Forgia fa quello che faceva prima**: scrive la copia dell'abilità sulla scheda. È la via più semplice finché non esiste l'istanza del personaggio (passo 7b), e lascia il tavolo identico. Quelle copie sono abilità «di oggi» (D59): non verranno convertite. Dal passo 7b l'assegnazione passa dal catalogo; dal 7c le copie sulle schede non si usano più.
+208. **Togliere una voce dalla libreria della Forgia non tocca il catalogo.** La definizione resta e il suo nome resta occupato: si archivia dall'editor.
+209. **Archiviare si può disfare.** Un'abilità o una categoria archiviata non si propone più e chi la usa la conserva; «Riporta nel catalogo» la rimette fra le scelte. Il nome di una voce archiviata resta occupato.
+210. **La potenza di un miracolo si salva e si mostra, ma non agisce ancora**: nasce vuota (D16: nessun valore predefinito), l'editor ne mostra l'anteprima, il calcolo arriva al passo 7d. Il miracolo «Cura» di D16 non è fra i dati di partenza: manca il dio (vedi DOMANDE_IN_SOSPESO).
+211. **L'editor è una scheda di «Mondo»**, fra Forgia e PNG: nessuna voce di menu nuova. Lo vede solo il Master.
+212. **Tornando indietro di una revisione il catalogo delle abilità si perde**: le tre tabelle si tolgono, e con loro le voci delle abilità e delle categorie (qui non vale la scelta 2: senza la tabella del loro tipo non servirebbero a nulla e terrebbero occupato un nome). Le abilità sulle schede non si toccano. Rieseguendo la revisione rinascono i dati di partenza.
+213. **Un'abilità la conosce un PG o un PNG, non una creatura.** L'istanza ha due portatori possibili, come dice lo schema (§4.3). Le abilità di una specie di creatura arriveranno con le concessioni (passo 9, §4.6b), non come istanze date a mano.
+214. **Il database garantisce che un ramo e la sua skill madre siano dello stesso personaggio.** Servono due vincoli in più sulla tabella delle istanze, che lo schema non elencava. Che la definizione del ramo derivi da quella della madre lo garantisce invece il programma, nel solo punto che scrive le istanze, con un test: il database da solo non può guardare il catalogo.
+215. **Il catalogo non lascia più cambiare «deriva da» a una skill che qualcuno conosce.** Sposterebbe un ramo nell'albero di quei personaggi. Si crea un ramo nuovo, oppure la si toglie prima a chi la conosce.
+216. **Aprire un ramo è dare al personaggio la skill del catalogo che deriva da una che conosce.** Il posto nell'albero non lo sceglie chi la dà: lo decide il catalogo. Un ramo non si può dare a chi non conosce la skill madre. Non c'è un comando a parte.
+217. **Il Master può aprire un ramo anche se la skill madre non è al grado X.** Il programma avvisa quando i rami sono più dei cicli chiusi, e lo apre lo stesso: decide il Master (D10, D13). Dal passo 7d la via normale sarà la richiesta di evoluzione.
+218. **La specializzazione chiude il ciclo.** Nasce solo con l'abilità al grado X; nascendo, i cicli chiusi crescono di uno e l'abilità riparte dal grado I allo 0%. È quello che fa oggi «Definisci evoluzione». Vedi DOMANDE_IN_SOSPESO, «Passo 7b».
+219. **Che cosa può aggiungere una particolarità**: effetti, interazioni con altre abilità, effetti agganciati a un'etichetta, etichette. Tutto il resto della meccanica (tipo, costi, ricarica, usi, momento, azione, durata, tiro per colpire, rischio, fusione) è della base: se la particolarità lo indica viene rifiutata, anche con lo stesso valore della base.
+220. **Una variante si controlla insieme alla base**: è l'abilità intera, con l'aggiunta, a dover essere una meccanica valida (per esempio non più di otto effetti). Una specializzazione si controlla da sola, come una passiva.
+221. **L'abilità effettiva è la base più le varianti; le specializzazioni stanno accanto, ognuna una passiva.** La variante cambia come si usa l'abilità, quindi entra nella sua meccanica; la specializzazione è un bonus sempre attivo e agirà con i modificatori (D33, passo 8). Nulla di questo si salva: si ricalcola a ogni lettura. Se la base cambia nel catalogo e la somma non è più valida, si mostra lo stesso, senza errori.
+222. **Varianti e specializzazioni sono solo di incantesimi, miracoli e skill.** Una passiva o un'attiva di un titolo si può dare a mano a un personaggio, ma non ha cicli né particolarità.
+223. **Il Master corregge a mano grado, percentuale e cicli chiusi.** Il grado va da I al grado X dell'abilità. I cicli chiusi non scendono sotto quello dell'ultima specializzazione. Togliere una particolarità non cambia grado né cicli: li corregge il Master, se serve.
+224. **Togliere un'abilità a un personaggio la cancella davvero**, con le sue varianti e specializzazioni: è un dato del personaggio, non una voce del catalogo (la scelta 2 vale per il catalogo, e la definizione resta). Se ha dei rami il programma chiede conferma e toglie anche quelli.
+225. **Un'abilità data nasce al grado I, 0%.** Il Master può indicare un altro grado. Dalla Forgia un incantesimo o un miracolo nascono all'1%, come prima.
+226. **La Forgia assegna dando la definizione del catalogo.** Vale per «Assegna a un PG» nel wizard, per l'assegnazione dalla libreria e per le richieste di incantesimo approvate. Sulla scheda non si scrive più nessuna copia: aggiorna la scelta 207. Una voce della libreria salvata prima che esistesse il catalogo ci entra quando la assegni: se c'è già un'abilità dello stesso tipo con quel nome vale quella, altrimenti nasce.
+227. **«La conosce già» si decide sulla definizione, non sul nome.** Un'abilità scritta sulla scheda prima del catalogo, anche con lo stesso nome, non blocca più né la Forgia né una richiesta di incantesimo.
+228. **Le abilità di un PG arrivano con la sua scheda**, a chiunque possa leggerla (il Master e il proprietario). Quelle di un PNG si chiedono a parte, quando si apre il PNG.
+229. **Le abilità vecchie sulla scheda si leggono soltanto** e sono segnate «vecchie» (D59). Il programma le usa ancora in scontro e da «Usa abilità» fino al passo 7c; quelle date dal catalogo si vedono ma non si usano ancora.
+230. **Chi ha concesso una variante o una specializzazione non si elimina**: l'account si disattiva, come già per chi ha preso una decisione.
+231. **L'editor di una particolarità è lo stesso delle meccaniche, ridotto**: mostra solo effetti ed etichette. Interazioni ed effetti agganciati a un'etichetta si salvano se arrivano dalle API, ma dall'editor non si scrivono (era già così per le abilità).
+232. **Quante volte un'abilità è stata usata e la richiesta da cui nasce una particolarità hanno già il loro posto**, ma restano vuoti: li riempiono i passi 7c e 7d.
+233. **Tornando indietro di una revisione** le abilità date ai personaggi e le loro particolarità si perdono. Il catalogo e le abilità scritte sulle schede restano.
+234. **Si usa solo ciò che viene dal catalogo** (D59). Scontro, «Usa abilità», simulatore e tiri leggono le abilità che il personaggio conosce (le istanze) e nient'altro. Le abilità scritte sulle schede non vengono offerte e il server le rifiuta comunque le si indichi. Aggiorna la scelta 229.
+235. **Un talento o un titolo porta nello scontro solo una passiva.** Finché talenti e titoli non sono voci del catalogo, la loro meccanica passiva scritta sulla scheda continua ad agire. Una loro meccanica che si lancia no: ciò che si usa è sempre un'abilità del catalogo.
+236. **Nel motore di combattimento un'abilità si indica con l'id della sua istanza, mai con il nome.** Vale per l'azione, le ricariche, gli usi, i contatori, lo storico, ciò che è mantenuto o in attesa. Il nome serve solo al registro. L'attacco base e l'attacco di un'evocazione non sono abilità: restano indicati dentro lo scontro con il loro nome.
+237. **Due abilità con lo stesso nome non si confondono più** (un miracolo «Cura» e un incantesimo «Cura», D34): ognuna ha la sua ricarica e i suoi usi.
+238. **Lo scontro rilegge le abilità dal catalogo a ogni azione.** Una definizione cambiata, un'abilità data o tolta a scontro aperto valgono dalla prossima azione (D1).
+239. **Dentro la meccanica del catalogo ogni entità è un riferimento.** Oltre a tipi di danno e status (scelta 199): la risorsa di un costo e dell'azione «risorsa», le etichette che sono una sfera, le abilità citate («dopo quale abilità», le combo, le fusioni). I nomi si accettano solo dall'editor e dalla Forgia, e diventano riferimenti nello stesso punto di prima. Chiude la scelta 201.
+240. **Un'abilità citata che non è nel catalogo viene rifiutata**, con un messaggio che lo dice. Se il nome è di più abilità di tipo diverso il programma non sceglie: lo dice. L'attacco base si cita come `attacco`: è vocabolario del motore, come `fisico`.
+241. **Un'etichetta che non è una sfera resta un testo libero** («Proiettile»). Serve solo ad agganciare effetti fra abilità dello stesso personaggio e non è un'entità.
+242. **Le etichette di un incantesimo comprendono sempre le sue sfere** (D3): si derivano dalle sfere della definizione quando l'abilità si usa, anche se nessuno le ha scritte. Chiude il punto 9 di DA_RIVEDERE «Passo 7a».
+243. **La specie di un'evocazione è una voce del bestiario, per id.** Il nome scritto nell'editor diventa la specie nel punto che lo fa già per le creature di un incontro: la trova, oppure nasce come abbozzo (D6). L'evocato porta l'id della specie; punti vita e danni restano quelli scritti nell'effetto. Anche **la statistica del catalogo modificata da un effetto** («+10% STR») è un riferimento, e lo status che ne nasce la salva con un riferimento vero. Le statistiche di combattimento (precisione, evasione, difesa…) restano il vocabolario chiuso del motore. Il nome di una forma o di un campo resta un testo: non indica una voce.
+244. **Nel registro si leggono sempre i nomi.** Status, risorse e abilità citate si scrivono con il nome letto dal catalogo, mai con il riferimento. Chiude il punto 10 di DA_RIVEDERE «Passo 7a».
+245. **L'albero in cui si sceglie il paradigma dipende dal tipo di abilità** (D10). Una skill: il suo albero (la radice e tutti i rami). Un incantesimo: per ogni sua sfera, l'albero della conoscenza di quella sfera. Un miracolo o un'abilità di un titolo: non hanno un albero, il nodo è l'abilità stessa.
+246. **Il nodo predefinito**: per un incantesimo la radice della conoscenza di ogni sua sfera; per una skill la skill stessa che si sta usando. Usando un ramo («Spada: Iaido») il predefinito è quel ramo, non «Spada». Vedi DOMANDE_IN_SOSPESO, «Passo 7c».
+247. **Chi non conosce una sfera lancia lo stesso** (D30): in quella sfera vale grado 0, senza nodi.
+248. **«Nodi dello stesso albero» si verifica albero per albero.** Un incantesimo di due sfere ha due alberi e un paradigma per ciascuno. Un nodo che non appartiene a nessuno degli alberi dell'abilità è rifiutato.
+249. **Con quale grado agisce l'abilità.** Una skill: con il grado del paradigma scelto (il nodo, o la somma dei nodi combinati). Un incantesimo o un miracolo: con il grado della sua istanza, com'era; il paradigma delle sfere serve a calcolare l'overcast. Vedi DOMANDE_IN_SOSPESO, «Passo 7c».
+250. **L'efficacia è della definizione.** È il moltiplicatore delle formule «× efficacia». Prima stava solo nella copia scritta sulla scheda; ora è un campo dell'abilità del catalogo, che la Forgia riempie. Vuota = vale il grado con cui l'abilità viene usata, come prima. È un campo in più rispetto allo schema.
+251. **Il livello di lancio è della definizione dell'incantesimo.** Serve all'overcast. La Forgia lo scrive, il Master lo cambia dall'editor. Vuoto = non stimato: nessun overcast. È un campo in più rispetto allo schema.
+252. **L'overcast si calcola al lancio e non blocca nulla** (D30): il grado del paradigma di una sfera è sotto il livello di lancio. Il programma lo scrive nel registro e lo registra con l'uso. Non cambia nessun numero del lancio: il «+2 al backlash» è scritto come informazione, e il contraccolpo resta deciso dal Master.
+253. **Il Master toglie o rimette l'overcast di un uso dopo il lancio.** Ciò che il programma aveva calcolato resta scritto accanto.
+254. **Lo storico d'uso ha cinque campi in più rispetto allo schema**: il grado usato, il livello di lancio, l'overcast, l'overcast calcolato, chi ha fatto la richiesta.
+255. **Un uso si registra quando l'azione viene accettata**, anche se apre una finestra di reazione: il costo è già pagato. L'esito si completa quando la finestra si chiude.
+256. **«Annulla» toglie anche gli usi registrati dall'azione annullata**, e l'abilità conta un uso in meno.
+257. **Il contatore degli usi conta l'abilità usata, non i nodi del paradigma.**
+258. **Togliere un'abilità a un personaggio porta via il suo storico d'uso** e i nodi allegati ai suoi tiri. È un dato del personaggio (scelta 224). I tiri restano, senza quella voce.
+259. **L'uso non fa crescere né la percentuale né il grado.** Nessuna regola lo dice. Il punto in cui succederà è già pronto: se un uso porta l'abilità al grado X nasce la richiesta di specializzazione. Vedi DOMANDE_IN_SOSPESO, «Passo 7c».
+260. **Ogni abilità allegata a un tiro è un nodo**, con il suo bonus e la sua nota: due campi in più rispetto allo schema. Si allega con l'id dell'istanza. Le skill scritte sulla scheda non si allegano più.
+261. **A un tiro si possono allegare abilità di alberi diversi**, com'è sempre stato; più nodi dello stesso albero solo se ciascuno è padroneggiato. Vedi DOMANDE_IN_SOSPESO, «Passo 7c».
+262. **L'origine di uno status è l'istanza che l'ha causato**, con un riferimento vero. Se l'istanza viene tolta lo status resta e l'origine si svuota. La voce che l'ha causato è la definizione dell'abilità; se lo status nasce per soglia da un altro status (tre Gelo → Congelato) la voce resta quello status, e l'abilità si legge dall'istanza.
+263. **I nomi scritti nell'origine prima di questo passo non si collegano a nulla**: erano di abilità delle schede, che non sono istanze (D59). Resta scritto che lo status viene da un'abilità.
+264. **Uno status causato da ciò che non è un'abilità del catalogo** (l'attacco di una creatura, la passiva di un titolo) dice solo «da un'abilità», senza indicare quale.
+265. **La ricarica nel pannello della plancia porta l'id dell'istanza.** Il nome accanto è ciò che si mostra. Una riga senza id (scritta a mano, o di prima) non blocca nulla.
+266. **«Usa abilità» non offre più l'attacco base**: offre le abilità del catalogo. L'attacco base resta nello scontro.
+267. **Un'abilità senza meccanica non si usa**: non c'è nulla da calcolare. Prima un'abilità «solo testo» pagava il costo e scriveva l'effetto nel registro.
+268. **La padronanza è letterale e sta in un punto solo**: il grado di adesso è almeno X. La risposta alla domanda aperta del passo 7b si applica lì e in nessun altro punto. «Arrivare a X chiude un ciclo» resta un confronto a parte.
+269. **Nella Forgia l'overcast «automatico» vuol dire «al lancio».** La stima del backlash del wizard lo conta solo se il Master sceglie «Sì».
+270. **L'opzione «forza» resta nelle rotte**, ma per gli incantesimi non c'è più nulla da forzare. Serve ancora ai miracoli finché hanno avvisi propri.
+271. **Un PNG usa le sue abilità con un uso registrato a mano dal Master**: paradigma, overcast e storico come per un PG, senza passare dal motore. I PNG non entrano ancora negli scontri come combattenti.
+272. **Tornando indietro di una revisione** lo storico d'uso e i nodi dei tiri si perdono; le meccaniche tornano con nomi e codici; l'origine di uno status torna il nome dell'abilità.
+
+300. **Negli editor uno status si sceglie, non si scrive** (D4). L'editor delle meccaniche mostra un elenco; il catalogo delle abilità, i wizard della Forgia e le richieste di incantesimo rifiutano uno status che non è nel catalogo. Corregge le scelte 87 e 200. Le abilità già scritte sulle schede non si toccano (D59): lì un'etichetta funziona come prima, fino ai passi 7b e 7c.
+301. **Gli editor del catalogo sono una sola scheda di «Mondo», «Catalogo», con cinque sezioni**: Statistiche, Risorse, Magia, Status, Bestiario. Ognuna ha il suo indirizzo. Cinque schede in più avrebbero riempito il menu.
+302. **Fede e Fortuna sono di una statistica sola ciascuna.** Le formule cercano «la statistica con quel flag»: con due, sceglierebbero a caso. L'editor rifiuta la seconda finché la prima lo tiene.
+303. **Le quattro statistiche di sistema si rinominano soltanto.** Codice, flag e archivio no: ogni scheda le ha e il programma le chiama per codice.
+304. **Si cambia il codice di una statistica emergente; non quello di una risorsa o di una sfera, né la chiave di un dio.** Questi sono ciò che meccaniche, bozze e abilità salvate scrivono. Il nome si cambia sempre. *(Corretta dalla scelta 505: neanche il codice di una statistica emergente si cambia più.)*
+305. **I flag di nascita restano** (scelta 33) per una statistica che nasce da una scheda. Una statistica creata dall'editor ha solo i flag che il Master le dà.
+306. **Il contesto del turno e quello del riposo sono uno solo ciascuno.** Darlo a un contesto lo toglie all'altro. Un contesto archiviato non ha ruoli; riportato nel catalogo li riprende solo se nel frattempo non li ha presi un altro.
+307. **La chiave con cui una rigenerazione compare sulla scheda la sceglie il programma**, e resta quella finché la regola è mostrata. Il Master sceglie solo il nome e l'unità.
+308. **L'editor delle risorse assegna la risorsa ai PG.** Chi la riceve parte dal massimo. Se la risorsa segue una statistica, si dà e si toglie anche quella (D37).
+309. **Un tipo di danno non prende il nome di un altro.** Una sfera, un dominio o uno status che infligge un danno suo non possono chiamarsi come un tipo che c'è già: le meccaniche salvate che scrivono quel nome indicherebbero quello sbagliato.
+310. **Rinominando un dio, un dominio o uno status, il nome di prima resta fra gli altri nomi.** Ciò che è stato salvato con il vecchio nome (un miracolo sulla scheda, un tipo di danno in una meccanica, uno status in un'abilità) continua a trovarlo.
+311. **La chiave di un dio creato dall'editor nasce dal suo nome**, in minuscolo e senza spazi. Il Master non la vede.
+312. **La categoria di uno status è un elenco chiuso**, oggi solo «forma». Come per i flag, una categoria senza codice che la legge non farebbe nulla.
+313. **Lo status che il motore applica da solo per un flag** (scudo, salvavita…) resta il più vecchio fra quelli di base non archiviati (scelta 84). L'editor lo mostra; per cambiarlo si archivia il più vecchio. Nessun campo nuovo.
+314. **Uno status che è un tipo di danno resta tale finché un altro status ne infligge il danno.**
+315. **La rarità di una creatura è una di quelle del gioco**, scritta con il nome di oggi. La chiave stabile di D18 non è ancora stata introdotta.
+316. **Un abbozzo modificato dal Master diventa una voce definita.**
+317. **Una risorsa archiviata non compare più fra i costi dell'editor delle meccaniche.** Le meccaniche che la usano già restano valide.
+318. **Nessuna revisione nuova.** Gli editor scrivono tabelle che esistevano. Ogni tabella è scritta solo dal suo servizio; le rotte traducono la richiesta.
+319. **Un flag ereditato non si toglie dal derivato.** L'editor lo mostra spuntato e fermo: per toglierlo si toglie la derivazione, oppure lo si toglie al genitore.
+320. **Una sfera creata dall'editor riceve subito la sua conoscenza** (scelta 198), con il suo nome.
+
+400. **(Passo 7d.) Il passo 7d non aggiunge revisioni.** I quattro tipi di richiesta erano già nell'elenco chiuso (passo 2), i due numeri della potenza sul miracolo (7a), la richiesta di origine sulle particolarità (7b).
+401. **Le quattro richieste sulle abilità stanno in un modulo solo** (`app/richieste_abilita.py`): lo schema del contenuto, chi può proporre, l'esecutore. Gli esecutori non scrivono tabelle: chiamano le funzioni che già lo fanno (catalogo delle abilità, abilità dei personaggi), nella transazione della decisione.
+402. **Il contenuto di una richiesta si rende canonico due volte**: alla proposta e all'esecuzione. Dentro una meccanica i nomi dei tipi di danno e degli status diventano riferimenti; anche il contenuto finale di una «accettata con modifiche» si salva così. Per questo l'esecutore ora sa chi sta decidendo e può ritoccare il contenuto che esegue: due righe in più nel modulo delle decisioni.
+403. **Chi ha proposto è chi «ha creato» la definizione; chi ha deciso è chi «ha concesso» la particolarità.** Una skill o un miracolo nati da una richiesta portano l'account di chi li ha proposti; una variante o una specializzazione portano quello del Master che ha accettato, e la richiesta da cui nascono.
+404. **L'istanza nata da un'evoluzione o da un miracolo non porta la richiesta**: non c'è la colonna, e non ho aggiunto una revisione per questo. L'id dell'istanza è nell'esito della richiesta.
+405. **Un ramo per ciclo si conta così**: cicli chiusi, più uno se la skill è al grado X, meno i rami che ha già. È la lettura di D2 («per aprire un secondo ramo il PG ricomincia il ciclo della skill madre»). Vale per proporre e per accettare.
+406. **Il Master può ancora aprire un ramo a mano fuori da quel momento**, con l'avviso di prima (scelta 217). La richiesta è la via normale; la correzione a mano resta, come per grado e percentuale.
+407. **Ramo e specializzazione nascono alla stessa chiusura, in qualsiasi ordine.** Se il Master chiude prima il ciclo, il giocatore può ancora proporre il ramo di quel ciclo: la skill è tornata al grado I ma ha un ciclo chiuso senza ramo.
+408. **Una sola proposta di evoluzione e una sola specializzazione in attesa per abilità.** Le varianti in attesa possono essere più d'una: valgono i tetti di ogni richiesta del giocatore.
+409. **La richiesta di specializzazione nasce da sola quando un'abilità arriva al grado X**: oggi quando il Master corregge il grado o dà un'abilità già al grado X; dal passo 7c anche quando il grado sale con l'uso (un aggancio di una riga). È intestata al Master e indirizzata al proprietario del PG, che la vede e ci scrive.
+410. **La specializzazione nasce senza contenuto.** D2: non la sceglie il giocatore e non è calcolata. «Accetta» da sola è rifiutata: serve «accetta con modifiche» con ciò che aggiunge.
+411. **Una skill nuova proposta dal giocatore ha solo nome e descrizione**: la meccanica la scrive il Master accettando con modifiche. Se il Master non indica la categoria vale quella della skill madre.
+412. **Il wizard del miracolo del giocatore produce una richiesta di decisione**, non più una richiesta «incanto». La bozza si traduce nel contenuto: il dio e il PG per id, la definizione da creare e, a parte, ciò che del wizard non è della definizione (natura, livello, voti e tabù, che cosa succede contro la volontà del dio). Accettando, quest'ultima parte va nella libreria della Forgia, com'era.
+413. **Un miracolo richiesto non si corregge: si ritira e si rimanda.** Per gli incantesimi resta «Modifica l'incantesimo».
+414. **La base `potenza` della meccanica**: `pct% × (a + b × Fede)`, 100% se la percentuale manca. È ammessa solo se la meccanica è di un miracolo, e allora `a` e `b` sono obbligatori. Una specializzazione, che è una passiva a sé, non la usa.
+415. **Un miracolo non usa le basi «incantesimo» e «arma» né i moltiplicatori magico e fisico** (D27): il validatore li rifiuta. Restano le percentuali della vita o del danno e la scala per grado, stack e simili, che non sono moltiplicatori di chi invoca.
+416. **La potenza si calcola in un punto solo** (`rules.potenza_miracolo`): lo usano il motore, la scheda, la Forgia e il contesto delle richieste.
+417. **La Fede è di chi invoca, PG o PNG**, letta dal flag della statistica. Un portatore senza statistiche ha Fede 0.
+418. **Il favore come aumento o diminuzione è uno status** con il modificatore nuovo «potenza dei miracoli»: il suo valore è la percentuale, anche negativa, e più status si sommano. D27 dice che status, passive e titoli possono agire sulla potenza: lo status si può fare già oggi, il resto arriva con i modificatori (passo 8). Non ho creato uno status di partenza: lo crei tu in Mondo → Catalogo → Status.
+419. **Il tipo di danno di un miracolo si impone due volte**: quando la meccanica si salva e quando si legge. Così se un dio cambia dominio i suoi miracoli lo seguono senza toccarli. Vale per ogni effetto che fa danno, anche quelli aggiunti da una variante. Un dio senza dominio lascia il tipo scritto.
+420. **La conversione di un modello per un miracolo** (D27): il valore principale è il primo valore proprio del modello; un intervallo o dei dadi valgono la loro media; la base «incantesimo» vale 22,5; arma e percentuali restano com'erano; il costo del modello si toglie (D16). Un valore oltre dieci volte il principale resta fisso.
+421. **`a` e `b` nel wizard non hanno suggerimento** (D16). Scegliendo un modello si riempiono con i numeri che lo riproducono, e si possono cambiare.
+422. **Il costo di un miracolo può essere 0** (D16: «una risorsa qualsiasi o nessuna»). Il suggerimento per livello resta.
+423. **Un miracolo scritto sulla scheda prima del catalogo** (D59) non ha `a` e `b`: i suoi valori restano fissi e la Fede non li moltiplica più. Nei dati reali non ce ne sono.
+424. **Il seed di «Cura» è scritto ma non nasce**: manca il dio. Basta indicare la chiave del dio nell'elenco dei miracoli di partenza.
+425. **Le vecchie richieste «evoluzione» e «comunicazione»** non nascono più. Quelle rimaste si leggono e si chiudono come una richiesta qualsiasi. Nei dati reali non ce ne sono.
+426. **La schermata delle decisioni è una sola per tutti i tipi.** I quattro tipi sulle abilità hanno il loro modulo per le modifiche; gli altri (oggi la combinazione di status) si ritoccano scrivendo il contenuto.
+
+### Correzioni dopo l'audit «entità, non stringhe» dei passi 7a–7d (500–516)
+
+Che cosa ha trovato l'audit e che cosa è stato fatto: [AUDIT_7.md](archivio/AUDIT_7.md).
+
+500. **Una voce della libreria che ha la sua definizione nel catalogo non ne tiene copia.** Nome, effetto, dio, dominio, sfere, categoria, potenza e meccanica si leggono dal catalogo ogni volta che la voce si mostra (`libreria_forgia.dati`). Anche il riepilogo si compone in quel momento: per queste voci la colonna `summary` resta vuota. Così una modifica dal catalogo si vede subito nella libreria.
+501. **Le tre foreign key di `forge_entries`** (revisione 0016). `abilita_id` → `abilita.voce_id` senza `ondelete`: le abilità non si cancellano, si archiviano. `assigned_to` → `characters.id` e `npc_id` → `npcs.id` con `SET NULL`: la voce è della campagna e sopravvive al PG o al PNG. Un indice su ognuna. Un collegamento orfano viene svuotato e segnalato prima di creare il vincolo. Nei dati reali non ce n'erano: la libreria ha una sola voce, un titolo non assegnato.
+502. **La bozza di un wizard manda ancora la chiave del dio e il codice della sfera.** Non cambiano mai (scelta 304), e diventano id appena la bozza entra nel programma (`forge.build`). Ciò che si salva sono id. Il tipo di una skill scelto nel wizard («Combat») è un elenco chiuso delle regole, perché decide la regola del Grado I: la categoria del catalogo che gli corrisponde si ricava una volta, per id (`categoria_id`).
+503. **Un solo punto in cui il nome di un dio diventa un id**: `dei.per_nome`, con la ricerca del catalogo (forma di confronto e altri nomi). Lo usano solo le voci della libreria scritte prima (`libreria_forgia.riferimenti`) e le etichette scritte a mano in una meccanica. `rules.god_of` cerca solo per chiave.
+504. **Il dio di un miracolo è un'etichetta derivata.** Chi usa un miracolo lo riceve con il riferimento del suo dio fra le etichette (`app/uso.py`), com'è per le sfere di un incantesimo. Il wizard non scrive più il nome del dio nella meccanica. Un'etichetta scritta a mano con il nome di un dio diventa il suo riferimento; la revisione 0016 converte quelle già salvate. Una regola come «ogni miracolo di Luxor» continua a funzionare, e sopravvive se il dio viene rinominato.
+505. **Il codice di una statistica non cambia più, nemmeno per le emergenti.** Corregge la scelta 304. Lo scrivono ancora requisiti e bonus degli oggetti, bonus dei titoli, modificatori delle razze e statistiche chiave delle classi, che non sono ancora entità. Ho scartato «si cambia solo se nessuno la usa»: quei riferimenti stanno in JSON sparsi (borse, schede, libreria) e un controllo completo sarebbe fragile. Si cambia il nome, oppure si archivia la statistica e se ne crea un'altra.
+506. **Il destinatario di una richiesta lo scrive `decisioni.proponi`** (`destinatario_id`). È il solo punto che scrive `tickets` per le decisioni.
+507. **`app/libreria_forgia.py` è il solo modulo che legge e scrive `forge_entries`.** Le rotte decidono che cosa nasce (la definizione, l'istanza del PG, il PNG) e gli passano gli id. Nessun servizio importa una rotta. Quando un PG viene eliminato, il collegamento della voce lo toglie la foreign key e non più il programma.
+508. **Lo storico delle assegnazioni di una voce tiene l'id del PG, senza il nome.** Il nome si legge quando si mostra. Per un PG che non esiste più compare «PG eliminato» (oppure il nome scritto a suo tempo, se la riga è di prima della revisione).
+509. **Uno status «conteggio» si riconosce dai flag del catalogo** (`azioni_extra`, `reazioni_extra`), non dal nome, quando un modello viene convertito per un miracolo (scelta 420).
+510. **Il tipo di danno di uno status si indica solo per riferimento nelle rotte.** Il servizio `status.crea` accetta ancora un nome, perché lo usano i valori di partenza: è la rotta a rifiutarlo.
+511. **`mech_nelle_righe`**: è il server a dire alla schermata delle decisioni se la meccanica è già fra le righe mostrate. La schermata non guarda più il testo di un'etichetta.
+512. **Tornando alla revisione 0015** i nomi si rileggono dal catalogo di adesso. Il riepilogo si ricompone in forma breve e la copia della meccanica nella voce non viene riscritta: il programma di prima la leggeva dal catalogo, per id.
+513. **Le sfere di un incantesimo della libreria sono quelle della definizione.** Nella voce restano, per `sfera_id`, l'ordine, il ruolo e l'uso traverso scelti nel wizard. Una sfera aggiunta dal catalogo compare in fondo, senza ruolo.
+514. **L'editor delle meccaniche manda ancora il nome dello status** (la parte facoltativa dell'audit). Mandando l'id, l'anteprima del wizard scriverebbe «voce:12» al posto del nome. Il nome diventa id in un punto solo (`abilita.mech_da_nomi`), che accetta già tutti e due.
+515. **`sfere.per_codice` confronta nella forma del catalogo** (maiuscole e accenti non contano), e `sfere.crea` la usa per i doppioni.
+516. **`abilita.py` non interroga più `dio` e `sfera`**: passa da `dei.per_id`, `sfere.per_id` e `sfere.definizioni`. `richieste_abilita` non interroga più `abilita` e `dio`: passa da `abilita.rami_di` e `dei.per_id`.
+
+600. **(Passo 8.) Una riga, un bersaglio, per id.** Statistica, risorsa e miracolo sono riferimenti al catalogo. Una derivata si indica con la sua chiave e, se serve, con il parametro della formula: sono due elenchi chiusi scritti nel programma (`rules.DERIVATE`), non nel database. Aggiungere una derivata non richiede una revisione.
+601. **La fonte la decide chi concede.** Uno status è un effetto in corso: `attiva`. Una specializzazione, e poi titoli, razza, classi e talenti: `passiva`. L'editor non la chiede.
+602. **`aumenta` si scrive in punti percentuali**: −10 vuol dire −10%.
+603. **Un valore scritto sulla riga vale per ogni stack** (`somma` e `aumenta`): due stack di −10% fanno −20% (D57). Un `imposta` non si moltiplica mai.
+604. **Una riga di status può non avere un valore**: allora vale l'intensità con cui lo status è stato applicato, com'è, senza moltiplicarla per gli stack. È ciò che faceva il flag «potenza dei miracoli». Solo gli status: nient'altro ha un'istanza con un'intensità.
+605. **Uno status derivato porta anche i modificatori del genitore**, come ne eredita i flag.
+606. **«Tutte le statistiche» è una riga per statistica.** Una statistica creata dopo viene coperta da sola per le voci che modificano allo stesso modo tutte le altre.
+607. **Sulla potenza, senza un miracolo indicato, la riga vale per tutti i miracoli del portatore.** Una specializzazione agisce solo sul miracolo della sua istanza: lo scrive il programma.
+608. **I bonus fissi che la scheda porta già sono `somma`** (D25): le colonne «Titoli» e «Oggetti» delle statistiche e i bonus degli oggetti su derivate e massimi. Un `imposta` non li cancella. Senza `imposta` i numeri sono identici a prima.
+609. **Il tetto di critico e blocco (75%) resta l'ultima cosa.** D17 dice «nessun tetto» dei modificatori; quel 75% è una regola delle due derivate. Vedi DOMANDE_IN_SOSPESO.
+610. **Parametri dichiarati**: il divisore di Bonus Fortuna (100), Evasione (20), Bonus EXP (20), Res. veleni (5), Res. elementi (10). Le altre formule non ne hanno: per cambiarle si agisce sul valore finale.
+611. **Un divisore portato a zero dà 0**, non un errore. L'editor rifiuta `imposta divisore = 0`.
+612. **Il bonus EXP della morte è `somma +50` sulla derivata «Bonus EXP».** Quella derivata oggi si mostra e basta: l'EXP la assegni tu.
+613. **Alla morte i massimi si leggono dopo aver applicato la penalità**: si rinasce con la metà dei massimi da indebolito.
+614. **Lo status «Modifica» non è una riga**: che cosa modifica e di quanto lo decide chi lo applica, e sta sull'istanza. Entra nel calcolo come un `aumenta` attivo.
+615. **Nello scontro il motore applica dal vivo** ciò che gli status fanno alle statistiche di combattimento e alla potenza, leggendo gli status che ha nello stato. Tutto il resto (statistiche, parametri, massimi, rigenerazione, Fede) arriva dalla scheda, riletta a ogni azione.
+616. **Se la scheda ha già un modificatore su una statistica di combattimento**, lo scontro porta con sé la base e l'elenco, e il motore ricalcola tutto insieme: le percentuali si sommano una volta sola anche fra scheda e scontro.
+617. **Uno status nascosto al giocatore**: nella spiegazione il giocatore legge «Effetto nascosto», senza nome (D53). Il numero cambia comunque.
+618. **Una specializzazione può avere solo modificatori.** La meccanica resta vuota.
+619. **Solo le specializzazioni portano modificatori**, non le varianti: una variante cambia come si usa l'abilità.
+620. **Il flag «potenza dei miracoli» non esiste più.** La revisione lo trasforma; tornando indietro lo rimette.
+621. **`status.mech` resta vuoto.** Gli effetti numerici di uno status sono le righe di `modificatore`.
+622. **L'aggancio per i passi 9–11** è una funzione sola (`modificatori.registra_tratti`): chi sa quali voci un personaggio possiede le elenca, e i loro modificatori entrano come passivi. La funzione di calcolo non cambia.
+623. **Salvando un editor le righe si mandano tutte.** Quelle indicate con il loro id restano le stesse righe.
+624. **Chi è stato attivato per ultimo**: per gli status, il momento in cui sono stati applicati; nello scontro, l'ordine in cui sono arrivati; per le specializzazioni, l'ordine in cui sono nate.
+625. **La Fede è un totale come gli altri**: «−10% a tutte le statistiche» abbassa anche la potenza dei miracoli.
+626. **Un valore non si legge mai sopra il suo massimo.** Se uno status abbassa un massimo, la risorsa si legge entro il nuovo massimo, come già succede togliendo un oggetto. Vedi DOMANDE_IN_SOSPESO.
+627. **L'anteprima della creazione e del level up non conta gli status**: lavora su righe scritte a mano, senza un personaggio.
+628. **Modificando la scheda, i massimi con cui si controllano le risorse sono quelli di adesso**, status compresi.
+
+700. **(Passo 9.) La rarità è un vocabolario chiuso del programma** (`rules.RARITA`): otto livelli in ordine, ognuno con una chiave stabile (`comune`, `non_comune` … `divino`) e un nome mostrato («Non comune»). Le tabelle salvano la chiave, con un vincolo CHECK (`titolo`, `concessione`, `creatura`). Danno base delle armi e moltiplicatore delle creature sono dati di regole indicizzati per chiave (`rules.RARITA_REGOLE`), fuori dal vocabolario.
+701. **Un nome di rarità scritto prima si riconosce in un punto solo** (`rules.rarita_chiave`): «Non Comune», «Non comune» e `non_comune` sono la stessa rarità. Oggetti, missioni, incontri e titoli scritti sulle schede non sono ancora entità e tengono il nome di prima: `RARITY_SCALE` resta per loro, costruita dal vocabolario.
+702. **La rarità di una specie del bestiario è la chiave.** Corregge la scelta 315. La revisione converte i nomi; nei dati reali non ci sono specie.
+703. **Un'abilità concessa come tratto ha un'istanza** (`pg_abilita.concessione_id`). SCHEMA §3.7b dice «calcolato in lettura»: per gli status è così, per le abilità no, perché un'abilità si usa con la sua istanza (ricariche, storico d'uso, paradigma, diario hanno bisogno di un id). L'istanza non è una copia: non ha né nome né meccanica. Nasce e sparisce in un punto solo (`concessioni.allinea`), chiamato quando un titolo si dà, si toglie o cambia ciò che concede; se la concessione viene cancellata, il database toglie l'istanza (ON DELETE CASCADE). Perdendo il titolo si perdono anche lo storico d'uso e le specializzazioni di quell'istanza.
+704. **Un'abilità che il personaggio conosce già per conto suo non diventa un tratto.** Resta sua: perdendo il titolo la tiene. Se due titoli concedono la stessa abilità vale il più vecchio; perdendone uno l'istanza passa all'altro.
+705. **Uno status concesso come tratto non ha una riga** in `status_istanza`: si legge dalle concessioni ogni volta. È perenne, nello scontro non si dissolve, non si toglie a mano (si perde con il titolo). Si attiva quando il titolo è stato acquisito.
+706. **Una dotazione arriva una volta, quando il titolo viene dato.** Una dotazione aggiunta dopo non arriva a chi il titolo lo ha già, e togliendo il titolo resta. Uno status in dotazione si applica con origine «sistema», con la durata scritta nella concessione o quella suggerita dallo status.
+707. **I parametri di una concessione sono validati per tipo**: per un'abilità il grado di partenza (da 1 al grado che chiude il ciclo); per uno status stack e intensità, e la durata solo per una dotazione. Oggi si concedono abilità e status; un titolo che concede un altro titolo è nel contratto ma non è fatto.
+708. **Cambiare ciò che un titolo concede vale subito per chi lo possiede** (D6): le abilità di tratto nuove arrivano, quelle tolte spariscono. Le dotazioni no.
+709. **Una passiva del catalogo porta modificatori, e valgono per chi la conosce.** È così che la passiva «Re dei Giochi» porta il divisore del Bonus Fortuna a 50. Solo le passive: un'attiva cambia i numeri con lo status che applica, skill, incantesimi e miracoli con le loro specializzazioni (D33). L'editor delle abilità ha la sezione «Cosa cambia ai numeri» solo per le passive.
+710. **La colonna «Titoli» è la somma dei bonus fissi (`somma`) che i titoli posseduti danno a quella statistica**, calcolata in lettura (D21). Un titolo che imposta un valore o dà una percentuale non sta in una colonna: si legge nella spiegazione del totale.
+711. **Il valore salvato nella colonna `titoli` resta, e non conta.** Si chiama `titoli_vecchi`; la scheda lo mostra in grigio, solo se non è zero, con la spiegazione. Nessuno lo scrive più. Sui dati reali i totali scendono di quel valore (la STR di Eric perde 213): è D21 con D59. *Superata dalla scelta 2225: la colonna è stata tolta (revisione 0035) e la scheda non mostra più quel numero.*
+712. **I titoli scritti sulle schede (`characters.titles`) sono un dato di prima, solo da leggere** (D59). La modifica della scheda li rifiuta, non si allegano più ai tiri, e nello scontro una loro passiva scritta sulla scheda non entra più.
+713. **Un titolo unico ha un possessore solo, e lo garantisce il database** (`pg_titolo.unico_blocco`, SCHEMA §4.5). Il servizio lo dice prima con un messaggio; se due richieste arrivano insieme, la seconda la ferma il vincolo e si annulla solo quell'inserimento. Rendere unico un titolo che possiedono in due è rifiutato.
+714. **I titoli sono solo dei PG.** `pg_titolo` punta a `characters`; i PNG non ne hanno.
+715. **«Re dei Giochi» è fatto solo di ciò che c'è per tutti** (D9): lo status «All In» (stack 1, durata suggerita 60 secondi cioè 10 turni, buono, flag nuovo «avvisa alla scadenza», `imposta divisore = 1` sul Bonus Fortuna, fonte attiva), la passiva «Re dei Giochi» (`imposta divisore = 50`, fonte passiva), l'attiva «All In» (applica a sé lo status per 10 turni) e il titolo unico che le concede come tratti. Nessun punto del programma ne conosce i nomi. Rarità vuota (non definita). Non lo ha nessuno: lo dai tu (D59). In un database nuovo lo scrive il seed, in uno esistente la revisione 0018; se una voce con quel nome c'è già si usa com'è.
+716. **L'attiva «All In» non ha costo né ricarica.** D9 non li dice. Vedi DOMANDE_IN_SOSPESO, «Passo 9».
+717. **Alla scadenza di uno status con il flag «avvisa alla scadenza» il Master riceve un avviso**: una richiesta di tipo `avviso`, aperta dal programma, che si chiude come le altre. Vale fuori dagli scontri (il tempo che passa) e dentro (fine del turno). Non è una richiesta di decisione: non c'è nulla da eseguire.
+718. **Un titolo della Forgia nasce nel catalogo dei titoli.** I bonus diventano righe `somma` per id; come si ottiene, l'effetto e ciò che sblocca vanno nella descrizione; la rarità diventa la chiave. Assegnarlo è dare quel titolo. L'evoluzione (`prev`, scelto per nome nel wizard) toglie il titolo precedente se il PG lo possiede. La voce della libreria indica il titolo per id (`forge_entries.titolo_id`) e ne mostra nome, rarità e bonus letti dal catalogo. Una voce salvata prima riceve il suo titolo quando la assegni.
+719. **Un titolo allegato a un tiro si indica con il suo id** (`roll_titolo`, con foreign key), solo se il PG lo possiede; il nome si legge quando il tiro si mostra.
+720. **I dati di esempio (sviluppo e test) danno ai PG di esempio i titoli scritti sulle loro schede**, creati nel catalogo con gli stessi bonus: i numeri restano quelli di prima. Non vale per un database reale.
+721. **Tornando alla revisione 0017** spariscono titoli, concessioni, titoli posseduti e allegati ai tiri. Le istanze di abilità che un titolo concedeva restano al personaggio come abilità sue; le voci di «Re dei Giochi» restano nel catalogo; il flag «avvisa alla scadenza» si toglie; la rarità delle specie torna il nome.
+722. **Un titolo archiviato non si dà più**; chi lo possiede lo conserva, con i suoi tratti.
+723. **Gli allegati del diario restano fotografie**: un titolo allegato a un appunto è ancora scelto fra quelli scritti sulla scheda. Non è un riferimento letto dal programma.
+800. **(Passo 10.) Il catalogo dei talenti nasce vuoto.** SCHEMA §8 dice «dopo l'elenco deciso dall'autore» e D18 «uno per uno»: nei documenti quell'elenco non c'è, quindi né la revisione né il programma creano talenti. Nessun talento scritto sulle schede diventa una voce (D59). Vedi DOMANDE_IN_SOSPESO, «Passo 10».
+801. **Un talento è una voce con una rarità, e i suoi effetti sono la descrizione** (D18). `talento` ha solo `rarita`: una chiave del vocabolario chiuso, o vuota. Nessun punto del programma riconosce un talento dal nome o ne deduce qualcosa.
+802. **Modificatori e concessioni di un talento usano i meccanismi dei titoli, e sono facoltativi.** `app/talenti.py` si registra con `modificatori.registra_tratti` e `concessioni.registra_fonte`, come `app/titoli.py`: nessuno dei due servizi sa che cos'è un talento. Un talento senza righe non fa nulla in automatico, com'era prima. È ciò che SCHEMA §3.7 e §3.8 e D18 («i talenti useranno la stessa struttura») chiedono; D18 mette però «effetti meccanici dei talenti» fra le cose da non fare adesso. Vedi DA_RIVEDERE, «Passo 10», punto 1.
+803. **Il portatore di un talento è un PG o un PNG** (`pg_talento.pg_id` / `npc_id`, esattamente uno, con un vincolo CHECK), come per le abilità (scelta 213). Nessuna creatura. Il servizio vale per tutti e due; le rotte e la schermata, per ora, solo per i PG.
+804. **La rarità a cui un personaggio possiede un talento parte da quella della definizione.** Il Master può indicarne un'altra quando lo dà e cambiarla dopo; vuota = non definita. Cambiare la rarità della definizione non tocca quella di chi lo possiede. Oggi quella rarità non decide nulla: serve all'evoluzione, che è nel contratto (D18).
+805. **`concessione.rarita` resta vuota.** Ciò che un talento concede non dipende ancora dalla rarità a cui lo si possiede.
+806. **Un talento non è mai «unico».** Lo stesso talento si dà a quanti personaggi si vuole, anche con rarità Unico; una riga per portatore (`UNIQUE(pg_id, talento_id)`, `UNIQUE(npc_id, talento_id)`). Vedi DOMANDE_IN_SOSPESO, «Passo 10».
+807. **I talenti scritti sulle schede (`characters.talents`) sono un dato di prima, solo da leggere** (D18, D59). La modifica della scheda li rifiuta (422 al Master; 403 al giocatore, come ogni campo del Master), non si allegano più ai tiri e al diario, e in uno scontro una loro meccanica passiva non entra più. Nei dati reali nessun talento ha una meccanica.
+808. **Un talento allegato a un tiro si indica con il suo id** (`roll_talento`, con foreign key), solo se il PG lo possiede; il nome si legge quando il tiro si mostra. Il valore suggerito è 0, per tutti.
+809. **Il Bonus Fortuna è una voce del tiro a parte, sempre.** Prima, se sulla scheda c'era un talento che si chiamava «Re dei Giochi», il programma metteva il Bonus Fortuna su quel talento e nascondeva la voce a parte. Il riconoscimento per nome non c'è più. La voce «Fortuna» resta indicata con la sua etichetta fissa: è un valore derivato della scheda (`bonusFortuna`), non un'entità.
+810. **Il diario allega un talento del catalogo che il PG possiede, per id.** L'allegato resta una fotografia (nome, rarità posseduta, effetto di quel momento). Corregge in parte la scelta 723: per i titoli il diario legge ancora quelli scritti sulla scheda.
+811. **La colonna «Titoli» resta dei titoli.** Un bonus fisso che un talento dà a una statistica entra nel totale e si legge nella spiegazione del numero, non in una colonna.
+812. **Un talento può chiamarsi come un titolo.** Il nome è unico fra le voci dello stesso tipo: «Re dei Giochi» talento e «Re dei Giochi» titolo sono due entità con due id.
+813. **Un talento archiviato non si dà più**; chi lo possiede lo conserva, con ciò che fa.
+814. **I dati di esempio (sviluppo e test) non hanno talenti nel catalogo.** Per i titoli la scelta 720 li creava perché cambiano i numeri; i talenti di esempio non ne cambiano nessuno, e il catalogo vuoto è ciò che avrà un database reale.
+815. **Tornando alla revisione 0018** spariscono le tre tabelle, con i talenti dati e quelli allegati ai tiri. Le definizioni restano nel database come voci, con altri nomi, modificatori e concessioni: risalendo ritrovano la loro riga, senza la rarità. Le istanze di abilità che un talento concedeva come tratto restano al personaggio come abilità sue.
+
+900. **(Passo 11.) Una classe e una razza sono voci del catalogo** con la loro tabella (`classe`, `razza`), scritte ognuna da un solo modulo (`app/classi.py`, `app/razze.py`). I loro tratti sono gli stessi dei titoli: righe di `modificatore` (fonte passiva) e di `concessione`, con lo stesso aggancio (`modificatori.registra_tratti`, `concessioni.registra_fonte`).
+901. **Una specializzazione eredita tutti i tratti della madre** (D18): flag, modificatori, concessioni di tratto, risalendo l'albero. Chi ha madre e figlia li conta una volta sola. Le **dotazioni** no: arrivano solo dalla classe che viene data.
+902. **Contano i tratti di tutte le classi acquisite**, non solo dell'attuale (SCHEMA §3.8 dice «classi»). Vedi DOMANDE_IN_SOSPESO, «Passo 11».
+903. **La classe attuale è l'ultima riga di `pg_classe`**, per ordine di inserimento. Togliendo l'ultima, l'attuale torna la precedente.
+904. **Una classe si acquisisce una volta sola**: `UNIQUE(pg_id, classe_id)`, che SCHEMA §4.5b non diceva.
+905. **`livello_ottenuta` vale il livello di adesso se non lo indichi**, e il Master lo corregge dopo. Le classi sono solo dei PG: i PNG hanno il ruolo, che resta testo.
+906. **L'albero non ha cicli**: lo rifiuta il servizio; il database rifiuta solo la classe madre di se stessa (CHECK).
+907. **`classe.equip_iniziale` è una colonna in più**, non prevista da SCHEMA §3.7: gli oggetti con cui parte chi sceglie la classe alla creazione, in JSON come ogni oggetto finché gli oggetti non sono entità (§5). Per ora si legge e basta.
+908. **Due flag nuovi, solo per le classi**: `scelta_creazione` (si può scegliere creando un personaggio) e `incantatore`. Il secondo sostituisce il controllo `"mago" in classe` della Forgia: oggi cambia solo la riga «✓ Mago» del wizard dell'incantesimo.
+909. **I dati iniziali sono quelli che il programma già aveva** (D6): le quattro classi di `rules.CLASSES`, con il flag `scelta_creazione`, l'equipaggiamento e, per «Mago», `incantatore`; le razze di `rules.RACES_KNOWN` e dei preset dei PNG, con i soli altri nomi che D6 indica (Umana, Umani, Dragonborn). Nessun bonus, nessuna concessione, rarità vuota. In un database nuovo li scrive il seed, in uno esistente la revisione 0020. «Faro della Civiltà», «Domatore», «Monaco» non sono dati iniziali (§8b: li ricrei tu).
+910. **I modelli di razza della Forgia (`RACE_TEMPLATES`) non sono razze del catalogo**: restano punti di partenza del wizard. «Elfi di Eldermoor» non è un altro nome di «Elfo» finché non lo decidi tu.
+911. **`rules_config` non porta più `classes`**: la creazione legge `GET /api/classi/creazione` (D6: niente elenchi nel codice).
+912. **L'abilità iniziale di una classe non si scrive più sulla scheda.** Era una copia per nome in `active_skills`, che dal passo 7c non si usa. Chi nasce riceve ciò che la classe concede come dotazione. Le quattro abilità iniziali restano scritte nella descrizione della classe: la loro definizione nel catalogo è una domanda (DOMANDE_IN_SOSPESO).
+913. **Creazione al volo** (D6, §8b): chi assegna manda l'id oppure il nome. Il nome si cerca fra nomi e altri nomi; se non c'è, la voce nasce come **abbozzo** e viene assegnata nella stessa transazione. Se l'assegnazione fallisce non nasce nulla.
+914. **La razza non ha una data di acquisizione**: i suoi modificatori si considerano attivati prima di ogni altra fonte.
+915. **Cambiare razza** toglie i tratti di quella di prima; le sue dotazioni restano.
+916. **I testi di prima non si scrivono più**: `characters.classe` e `npcs.race` nascono vuoti; `profile.razza` resta quello salvato qualunque profilo arrivi. `classe` è passato dai campi bloccati ai campi del Master, per dare 403 al giocatore e 422 al Master come per i titoli.
+917. **Nelle risposte `classe` è il nome della classe attuale**, letto dal catalogo; `classe_vecchia` è il testo di prima. Per un PNG `race` è il nome della razza del catalogo e `race_vecchia` il testo di prima. Così gli elenchi restano come sono.
+918. **La razza di un PNG nato dai preset** viene dalla chiave del suo preset (`umano`, `elementale_minore`), tradotta in un punto solo (`razze.per_preset`): è un nome arrivato da un file scritto a mano. Nella scheda resta la chiave, che è lo strato del preset. I preset non sono stati toccati.
+919. **La richiesta `voce_catalogo` vale per classi e razze**, i due tipi che un giocatore sceglie per il suo personaggio. Il contenuto ha `voce_id` (una voce che c'è) oppure `nome` e `descrizione` (una voce da creare), `parent_id`, `pg_id`, `livello`.
+920. **«La collega a una voce esistente» (D6) è «accetta con modifiche»** con `voce_id` al posto del nome.
+921. **Un nome proposto che è già nel catalogo è rifiutato** quando si propone e quando si esegue: quella voce si sceglie.
+922. **La voce nata da una richiesta** è definita se ha una descrizione, abbozzo altrimenti; l'ha creata chi l'ha proposta.
+923. **Un giocatore propone solo per un suo personaggio**; il Master può proporre una voce per il solo catalogo.
+924. **Una classe o una razza della Forgia nasce nel suo catalogo** (`forge_entries.classe_id`, `razza_id`). La classe di provenienza, scelta per nome nel wizard, diventa la madre in un punto solo (`classi.per_nome`). I modificatori di una razza diventano righe `somma`. Abilità iniziale, equipaggiamento, talenti razziali, lingue e rapporti restano testo della voce di libreria.
+925. **Tornando alla revisione di prima** spariscono le tre tabelle e le quattro colonne. Le voci restano nel catalogo con i loro altri nomi; i loro modificatori e le loro concessioni si tolgono; le abilità che concedevano come tratto restano al personaggio come abilità sue; i due flag si tolgono.
+926. **I dati di esempio (sviluppo e test)** danno ai PG la classe scritta nell'esempio, creata nel catalogo, e ai PNG la razza. Non vale per un database reale.
+
+### Risposte del 25/11 (D61–D82)
+
+1000. **Un solo campo: `vincolata`. «Tratto» e «dotazione» spariscono come modi della concessione** (D80, D82). La differenza che c'era fra i due si ottiene così:
+   - **Vincolata** = si calcola in lettura finché il personaggio ha la fonte; segue la definizione della fonte (aggiungi una concessione → chi ha la fonte la riceve; la togli → sparisce).
+   - **Non vincolata** = si consegna al personaggio quando riceve la fonte, e da lì è sua. Se il Master aggiunge dopo una concessione non vincolata a una fonte, la ricevono anche quelli che la hanno già (come oggi per i titoli, D6). Se la toglie dalla fonte, ciò che è già stato consegnato resta.
+   - Il contenuto segue comunque il catalogo: una passiva concessa è un riferimento per id, quindi cambiare i numeri della passiva vale subito per tutti, vincolata o no.
+   - Lo status concesso: vincolato = addosso finché c'è la fonte, senza durata; non vincolato = applicato una volta, con la durata scritta nella concessione (vuota = perenne).
+   - Esempio: «Nano» concede «Scurovisione» vincolata (natura del corpo: cambiando razza la perde) e «Lingua nanica» non vincolata (bagaglio: resta). Non serve un terzo caso: per questo il secondo campo non si tiene.
+1001. **(D80, D82; parte A.) Nessuna colonna oltre `vincolata`: da dove viene un'abilità consegnata si calcola in lettura.** Un'istanza vincolata viene dalla sua concessione (`pg_abilita.concessione_id`, che c'era già). Un'istanza del personaggio viene dalla fonte che detiene adesso e che la concede in modo non vincolato (`concessioni.provenienza`). Persa la fonte, l'abilità resta ed è solo sua: un bonus consegnato da un titolo resta nel totale ed esce dalla colonna «Titoli».
+1002. **Un'abilità vincolata ha ancora un'istanza** (resta la scelta 703). `concessioni.allinea` è il solo punto che la crea e la toglie. Quando la concessione smette di valere l'istanza si toglie, con specializzazioni e storico, com'era dal passo 9; se torna a valere rinasce. D81 lo cambierà: l'aggancio è `allinea`.
+1003. **Per le classi «detenere» e «essere vincolati» sono due cose.** Ogni fonte si registra con quattro funzioni (`concessioni.registra_fonte`): chi la detiene, che cosa detiene un portatore, per chi vincola, che cosa vincola un portatore. Per titoli, talenti e razza coincidono. Per una classe: la detiene chi l'ha acquisita; vincola chi l'ha come attuale, lei o una sua specializzazione.
+1004. **Una specializzazione eredita le concessioni vincolate della madre, e i suoi flag.** Corregge la scelta 901. Le concessioni non vincolate della madre le riceve solo chi acquisisce la madre. I **flag** (`incantatore`) restano come al passo 11: di tutte le classi acquisite e delle loro madri. Vedi DOMANDE_IN_SOSPESO, «Dopo D61–D82».
+1005. **Cambiare «vincolata» su una concessione che c'è già.** Da vincolata a non vincolata: è una consegna, l'istanza che il personaggio aveva diventa sua e uno status viene applicato una volta. Da non vincolata a vincolata: ciò che è già stato consegnato resta; da quel momento chi non l'ha la riceve vincolata.
+1006. **Uno status non vincolato dura quanto è scritto nella concessione; vuoto = perenne.** Corregge la scelta 706, che usava la durata suggerita dello status.
+1007. **Il bonus scritto nell'editor di una fonte è il campo `bonus`** dei corpi di titoli, talenti, classi e razze: `[{nome?, vincolata, modificatori}]`. Si **aggiunge** a ciò che la fonte concede. Nome proposto: quello della fonte; se è già di un'altra passiva, «Fonte: STR +5»; poi con un numero. Il campo `modificatori` è rifiutato (422) se non è vuoto. Dopo, i numeri si cambiano sulla passiva, da Mondo → Abilità.
+1008. **La revisione 0021 fa una passiva per fonte**, con tutti i modificatori che la fonte aveva e il nome della fonte («Nome (bonus)» se è già di un'altra passiva). La concede **non vincolata** (D80 alla lettera) e la consegna a chi aveva la fonte; per una classe anche a chi ha una sua specializzazione, che fino a ieri ne ereditava i modificatori. Uno status concesso come `tratto` diventa non vincolato: la revisione lo scrive nel registro e non applica nulla.
+1009. **I bonus dei titoli e delle razze della Forgia, e dei titoli di esempio, sono vincolati.** L'evoluzione di un titolo della Forgia toglie il precedente con i suoi bonus (scelta 718, D21); i modificatori di una razza sono natura del corpo (D81). Chi crea la fonte qui è il programma, e sceglie così. Vedi DA_RIVEDERE.
+1010. **(D69.) Il tetto è il parametro `tetto` di critico e blocco** (`rules.DERIVATE`), calcolato con la funzione unica e applicato per ultimo. Vale anche nello scontro: il combattente porta `tetti`, e ciò che uno status aggiunge dal vivo non lo supera. Prima, in scontro, lo superava.
+1011. **«Viene da un talento» vuol dire: una passiva concessa da un talento che il personaggio possiede adesso.** In scrittura sono rifiutati: uno status, una specializzazione, un bonus sul tetto in una fonte che non è un talento, una passiva che cambia il tetto concessa da un'altra fonte. Nel calcolo un modificatore sul tetto senza un talento dietro è scartato, con il motivo. Perso un talento non vincolato, la passiva resta e il tetto torna quello di tutti.
+1012. **«Togliere il tetto» è portarlo a un valore che non taglia** (100 o più). `imposta tetto` a 0 o meno è rifiutato. Sul tetto vale anche `somma` (D25), oltre a `imposta` e `aumenta`.
+1013. **(D76.) La rarità a cui si possiede un talento non è mai vuota né sotto quella della definizione.** Corregge la scelta 804. Non indicata = quella della definizione; se la definizione non ne ha una va indicata. Se la rarità della definizione **sale**, chi era sotto sale con lei; se scende non cambia nulla a nessuno.
+1014. **Nelle risposte**: una fonte non ha più `modificatori`; ogni concessione porta i `modificatori` della passiva che concede; una classe sulla scheda dice di ogni concessione `ereditata` e `vale`; una voce della spiegazione porta `concessa_da`, `concessa_da_id`, `concessa_da_tipo`, `vincolata`; una derivata con il tetto porta `tetto`, e `cap` è il tetto che vale adesso. Uno status vincolato resta sotto la chiave `tratto` (risposte e stato dello scontro): è solo un nome.
+1015. **Nei dati di esempio le passive dei titoli compaiono fra le abilità dei PG.** I test che contano le abilità partono senza i titoli di esempio (`senza_esempi`).
+
+### D68 — Il Bestiario propone livello e rarità all'incontro (1200–1207)
+
+1200. **La riga di un incontro indica la specie per id** (`creatura_id`), accanto al nome. Vale per le tre righe che il Master scrive: lo scontro al volo, le creature aggiunte a uno scontro in corso, le creature di un incontro della Forgia. L'esemplare che nasce è di quella specie; il nome della riga, se è diverso, è il nome dell'esemplare («Capobranco»). Le righe degli incontri stanno nei dati della voce di libreria, che non è una tabella: il vincolo vero resta `creatura_istanza.creatura_id`.
+1201. **Un punto solo completa la riga**: `creature.riga_incontro`. Livello e rarità vuoti prendono quelli della specie; se la riga li porta, vince la riga. Lo zero è un livello scritto, non un campo vuoto. La specie non cambia mai da qui.
+1202. **Senza id vale il nome**: se il nome (o un altro nome) è già di una specie, la riga propone come se l'avessi scelta. Un nome nuovo non crea nulla quando scrivi la riga: la specie nasce come abbozzo quando la creatura entra in uno scontro, come prima (D6).
+1203. **Se la specie non ha livello o rarità** quel campo resta com'era: nello scontro al volo livello 1 e Comune, nella Forgia il livello del gruppo e Comune. Nella Forgia una riga senza livello resta un passo da completare.
+1204. **La rarità di una riga si salva come chiave** (`raro`, `non_comune`). Le righe salvate prima, con il nome («Non Comune»), si leggono ancora: ogni calcolo riconosce la rarità con `rules.rarita_chiave`. Dove la rarità di una creatura esce come testo (EXP, materiali del bottino, incontro in corso sulla plancia) esce il nome.
+1205. **L'esemplare non salva la rarità**: lo schema non ha la colonna. La rarità scelta nella riga decide Vita e Danno con cui l'esemplare nasce, e quelli restano suoi.
+1206. **Nelle schermate la specie si sceglie scrivendo il nome**: il campo propone le specie del Bestiario (archiviate escluse). Scelta la specie, livello e rarità si scrivono nella riga; cambiarli dopo non li fa tornare indietro finché la specie è la stessa. Cambiare il nome in uno che non è di nessuna specie scioglie il legame.
+1207. **Nessuna revisione del database.** Chi avvia gli scontri riceve il Bestiario in `GET /api/scontri/candidati` (`bestiario`, `rarita`) e la Forgia in `GET /api/forge/meta` (`bestiario`; `rarities[].chiave`).
+
+### Parte B: istanze multiple, grado nella sfera, potenza dei miracoli, ricariche lunghe (D61–D64, D67, D73)
+
+Riassunto in [D61_D73.md](archivio/D61_D73.md). Revisione `0022`.
+
+**Più istanze della stessa abilità (D62)**
+
+1100. **L'unicità su portatore e abilità sparisce dal database.** `dai` continua a rifiutare un'abilità che il personaggio conosce già: una seconda istanza nasce solo con `riapprendi`.
+1101. **«Torna ai fondamentali» è un'azione diretta, non una richiesta.** D62 dice che lo sceglie il giocatore, senza limiti: nessuna approvazione. Il giocatore lo fa per il suo PG (`POST /api/characters/{id}/abilita/{istanza_id}/riapprendi`), il Master per chiunque (`POST /api/abilita/istanze/{id}/riapprendi`).
+1102. **Nessuna condizione sul grado.** La tabella di D62 ha «Spada IV, Spada III»: si riapprende anche un'abilità che non è a X.
+1103. **La nuova istanza nasce accanto a quella indicata**: stesso portatore, stessa abilità, stessa madre se è un ramo.
+1104. **Un'istanza vincolata a una fonte non si riapprende** (`concessione_id`, D80): non è un ciclo del personaggio. Un'abilità ricevuta in modo non vincolato è sua e si riapprende. L'istanza personale di D81 (al primo uso di un'abilità concessa) è del passo successivo.
+1105. **Solo incantesimi, miracoli e skill si riapprendono**: gli altri tipi non hanno cicli.
+1106. **Un'istanza chiude un ciclo solo.** «Ciclo chiuso» = al grado X con almeno un ciclo chiuso. A ciclo chiuso una seconda specializzazione è rifiutata e la richiesta al Master non si riapre.
+1107. **`cicli_chiusi` resta com'è.** Per le istanze nuove vale 0 o 1. Un'istanza di prima di D62 con più cicli chiusi e il grado sotto X può chiuderne ancora uno: la revisione non la tocca (D59).
+1108. **Un ramo per istanza**: `max(cicli chiusi, 1 se è a X) − rami`. Prima era «cicli chiusi + 1 se è a X».
+1109. **Il ramo nasce sotto l'istanza che chiude il ciclo.** L'evoluzione la indica (`madre_id`). Quando il Master dà un ramo a mano e la madre ha più istanze: la più vecchia che ha ancora un ramo da aprire, altrimenti l'ultima.
+1110. **Le istanze della stessa abilità** sono quelle dello stesso portatore con la stessa definizione, qualunque madre abbiano.
+1111. **Padroneggiata = almeno un'istanza a X.** È la condizione per combinare nodi. `grado_nodo` resta il grado di una sola istanza: lo usa `specializza`.
+1112. **Il grado complessivo** è il grado dell'abilità di base più il grado di ogni ramo, ognuno contato come abilità con le sue istanze. *Precisata dalla scelta 1730 (D99): per definizione, ognuna una volta.*
+1113. **Nel motore ogni istanza è una voce distinta**, con il suo id per ricariche e storico. Il nome dice quale: «Dardo Arcano (2ª istanza)». Il grado è quello dell'abilità. *Corretta dalla scelta 1507 (D86): la ricarica è dell'abilità; e dalla 1705 (D100): le istanze a X sono un nodo solo.*
+1114. **Tutte le passive restano attive.** Sulla potenza di un miracolo valgono le specializzazioni di tutte le sue istanze. *Con D100 sono le passive dei percorsi del nodo.*
+1115. **Nodo predefinito di un incantesimo quando la conoscenza ha più istanze**: la più recente. È quella che raccoglie lo storico per la passiva che deve ancora nascere.
+1116. **Due istanze della stessa abilità scelte insieme non sono una combinazione**: il grado si conta una volta. Lo stesso per i nodi allegati a un tiro.
+
+**Sostituibilità (D64)**
+
+1117. **I nodi validi di una skill sono lei e i suoi discendenti.** Prima era tutto l'albero. `abilita.catena` risale i genitori con `status.catena_di`, la funzione degli status derivati.
+1118. **Le passive applicate**: l'azione porta l'elenco dei nodi validi non scelti (`esclusi`). Le loro specializzazioni tacciono per quell'azione: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. *Sostituita dalle scelte 1500–1502 (D84): valgono anche le passive degli antenati.*
+1119. **Restano sempre attive**: la specializzazione dell'incantesimo lanciato, e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. *Corretta dalle scelte 1718–1722 (D100): un bonus alla scheda vale sotto il suo nodo.* *Superata da D112: una specializzazione non ha effetti né modificatori suoi; quando vale l'abilità che concede lo dice la sua condizione d'uso (scelte 2305, 2330).*
+1120. **Dove l'uso si registra**: contano un uso i nodi scelti. Un incantesimo o un miracolo conta anche sé stesso. Una skill eseguita con una sua specializzazione conta sulla specializzazione e non su di sé. `uso_abilita.istanza_id` resta l'abilità usata; lo storico di un'istanza elenca gli usi registrati su di lei.
+1121. **Chi cita un'abilità trova i suoi discendenti**: ogni abilità porta nel motore le definizioni da cui deriva (`antenati`). Vale per «dopo un'abilità», combo e fusione.
+
+**Il grado nella sfera (D63)**
+
+1122. **Due forme, nessuna base nuova**: moltiplicatore `grado_sfera` e scala `grado_sfera`, con il campo `sfera` sulla formula e sulla scala. «10 × grado nella sfera» e «+10% per grado» coprono ciò che D63 chiede.
+1123. **La sfera è un riferimento** (`voce:<id>`). In ingresso vale anche il codice o il nome, tradotti nel punto unico (`abilita.mech_da_nomi`).
+1124. **Sfera vuota = l'unica dell'incantesimo.** Con più sfere è obbligatoria; una sfera che l'incantesimo non ha è rifiutata, anche quando si cambiano le sfere.
+1125. **Solo gli incantesimi.** Una variante sì (si valida con la base); una specializzazione no, perché è una passiva a sé.
+1126. **Sfera non studiata = grado 0**: una formula che la moltiplica vale 0. È la scelta di chi scrive l'incantesimo.
+1127. **Il motore riceve il grado di ogni sfera con l'azione** (`uso.sfere`). Senza una scelta vale il paradigma predefinito, preparato con l'abilità.
+
+**Potenza dei miracoli (D67) e «Cura» (D61)**
+
+1128. **`potenza_c` vuoto vale 1.** La revisione scrive 1 sui miracoli che hanno già la potenza. `c` non è mai negativo (CHECK).
+1129. **I modificatori di D27 si applicano dopo il fattore del grado.**
+1130. **Chi non indica il grado calcola al grado I**: le anteprime della Forgia e delle richieste, dove il miracolo non esiste ancora.
+1131. **L'anteprima per grado** usa i gradi I, V e X e le Fedi 0, 100, 500, 1000. Sono costanti in un punto solo (`forge.GRADI_ANTEPRIMA`, `FEDE_ANTEPRIMA`).
+1132. **«Cura»** nasce nella revisione (il dio si trova dalla chiave stabile `luxor`) e nel seed del programma. Un miracolo «Cura» che esiste già non si tocca.
+
+**Ricariche lunghe (D73)**
+
+1133. *Sostituita dalla scelta 1506 (D86): una riga per portatore e abilità.* **Tabella `ricarica`**: una riga per istanza, i secondi di tempo di gioco che mancano, `lunga`. Sostituisce le voci con `istanza_id` di `combat.cooldowns` e le ricariche «reali» di `combat.ricariche`, che erano per nome e sull'ora del mondo reale. Solo `app/ricariche.py` la scrive.
+1134. **I promemoria scritti a mano** sulla plancia restano nel JSON: non indicano nessuna entità.
+1135. **Unità**: turni, minuti, ore, giorni, settimane, mesi, anni. Un mese vale 30 giorni e un anno 365, scritti in un punto solo (`mech.CD_SECONDI`). *D315: un anno vale 360 giorni (scelta 4089).* Il valore arriva a 9.999.
+1136. *(Superata da 3661: lo scontro rilegge le ricariche a ogni azione, D226.)* **Nello scontro** la ricarica lunga sta nello stato del motore (`ricarica_lunga`, in secondi), perde 6 secondi a ogni fine turno e chi salva lo scontro la riporta sul personaggio. A scontro aperto, per le ricariche che lo scontro conosce vale lo stato; una ricarica partita dalla scheda mentre lo scontro è aperto resta sul personaggio, ma lo scontro non la vede.
+1137. **«Nuovo scontro» e la morte** svuotano le ricariche a turni, non quelle lunghe.
+1138. **«All In»**: la ricarica di un giorno è nel seed (`titoli.SEED_RICARICA_ALL_IN`) e nella revisione, che la scrive solo se la ricarica è ancora zero.
+1139. **L'editor della meccanica ha la ricarica.** Prima non c'era: la ricarica si scriveva solo nei wizard della Forgia, in turni. Nella Forgia vince quella della meccanica, se indicata.
+1140. **Far passare il tempo** resta limitato a 366 giorni per volta: una ricarica di anni si consuma in più volte.
+
+**La revisione**
+
+1141. **Tornando indietro le istanze in più si uniscono alla più vecchia**: cicli chiusi e usi si sommano, grado e percentuale sono quelli della più recente, particolarità, rami, storico e nodi dei tiri passano a lei. Fra le loro ricariche resta la più lunga.
+1142. **Tornando indietro** le ricariche dei PG tornano sulla plancia in turni; quelle dei PNG si perdono. La ricarica di «All In» torna a zero solo se è ancora quella della revisione.
+1143. **Un'istanza vincolata e una personale della stessa abilità possono stare insieme** (D80, D81), ora che l'unicità non c'è più. Per il grado contano allo stesso modo: somma di quelle a X, altrimenti la più alta. Finché l'istanza personale è sotto il livello concesso, l'abilità si usa al livello concesso, come chiede D81; se entrambe sono a X si sommano. Perdendo la fonte sparisce solo quella vincolata. Oggi nessuna via del programma le crea insieme: `dai` e l'allineamento delle concessioni si fermano a «la conosce già»; lo farà l'istanza personale di D81.
+
+### D81: istanza personale delle abilità concesse e status come fonte (1300–1322)
+
+Riassunto in [D81.md](archivio/D81.md). Revisione `0023`.
+
+**Livello concesso e progresso personale**
+
+1300. **Il livello concesso non entra nella somma di D62.** Corregge la scelta 1143 («se entrambe sono a X si sommano»). Il grado con cui l'abilità si usa è il più alto fra il livello concesso e il grado delle istanze del personaggio (somma di quelle a X, altrimenti la più alta). D81 dice «finché la concessione vale, l'abilità si usa al livello concesso»; se il personaggio da sé è arrivato più in alto vale il suo, per non punirlo. Il calcolo sta in un punto solo (`pg_abilita._grado_gruppo`).
+1301. **Due righe di `pg_abilita`, non due colonne.** Il livello concesso è l'istanza con `concessione_id` (c'era già, scelta 1002). Il progresso personale è un'istanza del personaggio della stessa abilità. Così storico, particolarità e rami hanno già la loro foreign key.
+1302. **Una sola colonna nuova: `pg_abilita.provvisoria`.** Distingue l'istanza nata al primo uso da una che il personaggio aveva già o che il Master gli ha dato: solo la prima se ne va con la concessione quando è senza progresso.
+1303. **L'istanza personale nasce al grado I e allo 0%.** Il grado iniziale di ogni istanza.
+1304. **«Senza progresso»** = grado I, percentuale sotto 1, nessun ciclo chiuso. In più, per essere tolta, l'istanza non deve avere particolarità né rami sotto. La soglia è scritta in un punto solo (`pg_abilita.SOGLIA_PROGRESSO`).
+1305. **Con un progresso l'istanza smette di essere provvisoria quando la concessione finisce.** Da lì è del personaggio per sempre: se riprende la fonte e la riperde, resta anche se il Master l'ha riportata a zero.
+1306. **Il livello concesso nasce anche per chi conosce già l'abilità di suo.** Corregge la scelta 1002 («una che conosce già resta sua e non diventa vincolata»): senza, chi torna alla classe non riavrebbe l'accesso.
+1307. **Il grado del livello concesso è quello della concessione**, e `allinea` lo tiene uguale. Il Master non lo corregge a mano (`PATCH` → 422): si cambia nella fonte.
+1308. **Il Master apre l'istanza personale anche prima del primo uso** (`POST /api/abilita/istanze/{id}/personale`): nasce provvisoria, come al primo uso.
+1309. **Dare l'abilità a chi ha solo l'istanza provvisoria la conferma**: non è più provvisoria, e sale al grado e alla percentuale indicati se sono più alti. Lo stesso per una consegna non vincolata.
+1310. **Solo incantesimi, miracoli e skill hanno un'istanza personale** (`pg_abilita.matura_progresso`): i tipi con i cicli. Un'attiva o una passiva ha una sola istanza, concessa oppure sua. Darla a chi la ha per una concessione fa diventare sua quella che ha. Vedi DOMANDE_IN_SOSPESO.
+1311. **L'uso si registra sull'istanza personale**: riga dello storico, nodi del paradigma, conto degli usi. Vale anche per un nodo concesso scelto come paradigma di un'altra abilità. La ricarica resta dell'istanza usata.
+1312. **Lo storico chiesto dal livello concesso è quello dell'istanza personale.**
+1313. **Nel motore l'istanza nata al primo uso non è una voce a sé** finché la concessione vale e non ha varianti: sarebbe la stessa abilità due volte. Un'istanza personale non provvisoria sì, e si chiama «Spada (personale)».
+1314. **`istanze` e `istanza_n` contano solo le istanze del personaggio.** Il livello concesso porta 1 e 1.
+1315. **Un ramo del personaggio sotto un livello concesso che finisce** passa sotto la sua istanza personale della skill madre, che nasce provvisoria se manca e resta perché regge il ramo.
+1316. **Varianti e specializzazioni sul livello concesso restano possibili**, e se ne vanno con lui. Comportamento di prima. Vedi DOMANDE_IN_SOSPESO.
+
+**Lo status come fonte**
+
+1317. **Lo status si registra come fonte con le quattro funzioni di sempre** (`concessioni.registra_fonte`). Chi lo detiene: chi ne ha una riga in `status_istanza`. Lo dice `app/status_istanze.py`, il solo modulo che legge la tabella.
+1318. **`applica` e `rimuovi` avvisano le concessioni.** Sono le sole due vie per cui uno status arriva o se ne va: così vale a mano, in scontro, per il tempo, alla morte, dopo il riposo. Se nessuno status del catalogo concede qualcosa costa una lettura.
+1319. **Solo PG e PNG.** L'esemplare di una creatura non ha righe in `pg_abilita` (scelta 213): per lui uno status non concede nulla.
+1320. **Non vincolata da uno status = consegnata una volta, quando lo status arriva** (scelta 1000). Un altro stack non consegna. Tolto e riapplicato, consegna di nuovo: un'abilità che ha già resta com'è, uno status concesso viene riapplicato.
+1321. **Un derivato porta le concessioni dello status da cui deriva**, con `status.catena_di`. **Uno status avuto senza riga** per una concessione vincolata concede le sue vincolate; non consegna le sue non vincolate, che arrivano solo quando lo status viene applicato.
+1322. **Uno status non ha `bonus`**: porta già i suoi modificatori (D82). **Il nome di uno status nascosto** non arriva al giocatore nemmeno come fonte: `concessa_da.fonte` = «un effetto nascosto», `fonte_id` vuoto.
+
+### D88, D89, D90: insight, prestito e blocco, consegne degli status (1400–1426)
+
+Riassunto in [D88_D90.md](archivio/D88_D90.md). Revisione `0024`.
+
+**La conversione fra gradi**
+
+1400. **Una sola funzione, in un file senza database**: `app/progresso.py` (`peso`, `cambio`, `avanza`). Insight, prestito e blocco sono la stessa chiamata: cambia solo il grado a cui si agisce.
+1401. **Il rapporto 1,6 sta nella tabella `regola`** (`chiave`, `valore`), che solo `app/regole.py` legge e scrive. L'elenco delle regole è chiuso nel codice, con il valore di partenza e i limiti (da 1 a 10). La revisione e il seed scrivono la riga; il Master la cambia da `PUT /api/regole/{chiave}`. Cambiarla non ricalcola ciò che è già stato dato.
+1402. **«Dare un avanzamento» è un'operazione nuova** (`POST /api/abilita/istanze/{id}/avanza`), in punti percentuali. `PATCH` resta la correzione a mano di grado e percentuale, senza cambio.
+1403. **Il grado a cui si agisce, per il cambio**: il livello concesso se è sopra ciò che il personaggio ha da sé; altrimenti il grado dell'istanza che avanza; poi il blocco lo limita. Le altre istanze sue (D62) non amplificano: chi riapprende un'abilità che ha a X matura sulla nuova istanza al grado di quella. Vedi DOMANDE_IN_SOSPESO.
+1404. **Il cambio si ricalcola a ogni grado**, e con lui il grado a cui si agisce: un prestito smette di amplificare quando il personaggio lo raggiunge.
+1405. **Al grado X la percentuale si ferma al 100%.** I punti in più tornano nella risposta (`avanzo`) con un avviso al Master: non si applicano e non spariscono. Vedi DOMANDE_IN_SOSPESO.
+
+**Il blocco**
+
+1406. **Tre colonne su `status_istanza`**: `blocco_abilita_id` (FK `abilita`, ON DELETE CASCADE), `blocco_grado`, `blocco_rami`. Qualsiasi status del catalogo può fare da blocco: lo sceglie il Master. Nessuno status nuovo nel seed.
+1407. **Un blocco si applica con `status_istanze.blocca`**, che non passa dalle regole degli stack: ogni blocco è un'istanza a sé, anche dello stesso status. Il personaggio deve conoscere l'abilità, che deve avere i gradi (incantesimo, miracolo, skill); il grado va da 1 a X.
+1408. **Un blocco limita e basta** (`min`): sopra il grado del personaggio non fa nulla. Limita anche un livello concesso. Due blocchi sulla stessa abilità: il grado più basso e il moltiplicatore dei rami più basso.
+1409. **Che cosa un blocco non tocca**: grado, percentuale e cicli dell'istanza; la padronanza; il grado complessivo dell'albero; le specializzazioni, che restano attive.
+1410. **Il moltiplicatore dei rami vale per ogni discendente** dell'abilità bloccata (`abilita.catena`), a qualsiasi profondità, anche se l'abilità bloccata non è a X. Si applica ai punti prima del cambio. Con 0 nulla viene scritto e la risposta porta l'avviso (`avvisi`); non nasce una richiesta.
+1411. **Nello scontro il blocco viaggia con l'istanza dello status** (`blocco` nello stato del motore): se un «Annulla» la ricrea, resta un blocco.
+
+**La scheda**
+
+1412. **`grado_abilita` è il grado a cui il personaggio agisce.** Campi nuovi di ogni abilità: `grado_proprio`, `prestito`, `blocco`, `progresso_rami`, `barra_nascosta`.
+1413. **La barra nascosta la nasconde la schermata.** La risposta porta ancora grado e percentuale dell'istanza: servono al Master, e il giocatore li conosceva già.
+1414. **«Senza progresso» = grado I, 0%, nessun ciclo chiuso** (`pg_abilita.senza_progresso`). Sostituisce la soglia dell'1% della scelta 1304.
+1415. **Sul livello concesso varianti e specializzazioni sono rifiutate** (422). Corregge la scelta 1316. Un livello concesso a X non apre la richiesta di specializzazione e non propone l'evoluzione. Un ramo del personaggio sotto un livello concesso resta possibile (scelta 1315).
+
+**L'insight**
+
+1416. **Un insight è 100 punti maturati al grado ricevuto**, con la funzione unica: quindi anche lui ricalcola il cambio a ogni grado. Chi è al V, 30% e riceve il V arriva al VI, 18,75%, non al VI, 30%.
+1417. **Quando una ricezione è un insight**: la consegna di una non vincolata a chi conosce già l'abilità; l'arrivo di una fonte che la concede in modo vincolato. Non lo è tornare a una classe lasciata, né una concessione vincolata aggiunta a una fonte che il personaggio ha già, né una concessione che da vincolata diventa non vincolata. Vedi DOMANDE_IN_SOSPESO.
+1418. **«La ha già»** = ha un'istanza sua, compresa quella nata dal prestito se contiene un progresso. Il contenitore ancora vuoto non conta: la consegna lo conferma e basta.
+1419. **Su quale istanza** (D62): quella di grado più alto fra le sue che sono almeno al grado ricevuto e non sono a X; a parità la più recente.
+1420. **Se la ha solo a X** l'insight non si applica e non si scarta: nasce un avviso per il Master. Vedi DOMANDE_IN_SOSPESO.
+1421. **Tabella `insight`**: l'istanza, l'abilità e la concessione per id, il grado ricevuto, i punti, l'istanza prima e dopo, lo stato (`applicato`, `annullato`, `riappreso`), l'avviso. Solo `app/insight.py`.
+1422. **Cambiare, annullare e riapprendere valgono finché l'istanza è rimasta com'era dopo l'insight.** Altrimenti 409: la corregge il Master a mano.
+1423. **Riapprendere al posto dell'insight** è un'azione del giocatore sul suo PG, senza approvazione, come «torna ai fondamentali» (scelta 1101). Per un PNG il Master annulla l'insight e riapprende a mano.
+
+**Le consegne**
+
+1424. **`concessione.limite_consegne`** (da 1 a 999, vuoto = senza limite) vale per ogni fonte, non solo per gli status. Il conto è nella tabella `consegna`, una riga per concessione e portatore; solo `app/consegne.py`.
+1425. **Si conta ogni ricezione riuscita**: una consegna, un insight, l'arrivo di una fonte con una concessione vincolata. Per una concessione vincolata il limite ferma solo l'insight: l'accesso si calcola in lettura e resta. Cambiare il limite non consegna nulla. Il conto parte da zero con la revisione.
+1426. **L'avviso dell'editor** lo calcola il server (`avviso` sulla concessione) e, prima di salvare, la schermata: solo per uno status che consegna un'abilità non vincolata senza limite.
+
+### D84, D86: passive degli antenati e ricarica dell'abilità (1500–1523)
+
+Riassunto in [D84_D86.md](archivio/D84_D86.md). Revisione `0025`.
+
+**Le passive degli antenati (D84)**
+
+1500. **Tacciono i nodi dello stesso albero che non sono né scelti né antenati di uno scelto**: rami fratelli e discendenti. Sostituisce la scelta 1118 («tacciono i nodi validi non scelti»). L'azione porta ancora l'elenco (`esclusi`); lo calcola `uso._esclusi`. *Estesa dalla scelta 1716 (D100): tacciono anche gli altri alberi.*
+1501. **Si ragiona per definizione, non per istanza.** Del nodo scelto e di ogni disciplina da cui deriva valgono tutte le istanze che il personaggio ha: più istanze a X, il livello concesso e l'istanza personale (D81). La catena è `abilita.catena`, la stessa di D64. *Con D100 le istanze a X sono un nodo solo, con le passive di tutti i suoi percorsi.*
+1502. **L'albero è quello intero della radice, non solo i nodi validi.** Eseguendo «Spada: Iaido» tace «Spada: Kendo». Prima non taceva: non era fra i nodi validi di Iaido, e la 1118 guardava solo quelli.
+1503. **Che cosa tace non cambia**: rider, potenziamenti del grado, «dopo un'abilità», eventi scatenati dall'azione. **Resta la scelta 1119**: sono sempre attive la specializzazione dell'incantesimo lanciato e le specializzazioni fatte di modificatori (D33), che cambiano i numeri della scheda e non un'azione. Fra queste ultime i conflitti li risolve la funzione unica (D17). Vedi DOMANDE_IN_SOSPESO. *Corretta dalle scelte 1718–1722 (D100) e 2100–2112 (D105, D106).* *Superata da D112 (scelte 2305, 2330).*
+1504. **Resta la scelta 1120**: l'uso conta sui nodi scelti e, se non è una skill, sull'abilità usata. Gli antenati non ricevono né il conto né lo storico.
+1505. **Nodi combinati**: valgono le passive di ognuno e dei loro antenati; il grado è la somma, come prima.
+
+**La ricarica dell'abilità (D86)**
+
+1506. **`ricarica`: una riga per portatore e abilità.** `pg_id` oppure `npc_id`, più `abilita_id`, con foreign key vere e unicità su portatore e abilità. Sostituisce la scelta 1133 («una riga per istanza»). Solo `app/ricariche.py` la legge e la scrive.
+1507. **Nel motore la chiave d'uso è il riferimento alla definizione** (`voce:<id>`, `engine.chiave_uso`). Corregge la scelta 1113: ogni istanza resta una voce distinta, con il suo `id` (`ist:<id>`) per indicarla nell'azione, nello storico, in ciò che mantiene; ricarica e contatori non sono più suoi. Una specializzazione e ciò che non viene dal catalogo tengono la chiave di prima.
+1508. **«Ogni contatore legato all'uso»** sono cinque: ricarica a turni, ricarica lunga, usi per scontro o per turno della meccanica, cariche, e il conto dei lanci che leggono «dal N-esimo lancio» e «per ogni lancio».
+1509. **Gli usi per ricarica sono un bersaglio nuovo dei modificatori**, `usi_ricarica`, con l'abilità indicata per id. La base, 1, è scritta in un punto solo (`calcolo.USI_PER_RICARICA`).
+1510. **Lo porta una passiva o uno status. Una specializzazione no.** D86 nomina quei due; una specializzazione nasce chiudendo un ciclo, e «riapprendere non aumenta mai quante volte si può usare». La rifiutano il servizio e un vincolo del database. Vedi DOMANDE_IN_SOSPESO. *Superata da D112: gli usi per ricarica li porta l'abilità passiva che la specializzazione concede (scelta 2331); il vincolo del database è stato tolto dalla revisione 0034 (scelta 2340).*
+1511. **Il valore è intero, per difetto, e mai meno di 1.** Un `imposta` sotto 1 è rifiutato. Per impedire l'uso di un'abilità ci sono gli status, non gli usi a zero.
+1512. **L'abilità è obbligatoria**: non esiste «tutte le abilità». Non può essere una passiva.
+1513. **La ricarica parte quando gli usi sono finiti**, e lì il conto torna a zero. È il test di D86 alla lettera: «due lanci, poi ricarica». Un uso fatto a metà non scade con il tempo. Vedi DOMANDE_IN_SOSPESO.
+1514. **Se gli usi scendono a conto iniziato** (lo status finisce), il lancio successivo fa partire la ricarica. Nessuno resta bloccato con un conto che non si chiude.
+1515. **Un'abilità senza ricarica non conta usi.**
+1516. **Un calcolo solo** (`calcolo.usi_per_ricarica`). Come per la potenza: i modificatori delle passive arrivano al motore con l'abilità, quelli degli status li legge dallo stato, dal vivo.
+1517. *(Superata da 3661, D226.)* **Nello scontro vale la scelta 1136, per abilità.** In più: gli usi già fatti di una ricarica lunga entrano nello scontro e chi lo salva li riporta sul personaggio. Quelli di una ricarica a turni restano nello scontro. «Nuovo scontro» e la morte svuotano le ricariche a turni con i loro usi contati (scelta 1137).
+1518. **La riga resta al personaggio anche se perde l'abilità.** Prima spariva con l'istanza. Ora togliere un'istanza non può toglierla (ne restano altre), e togliere l'ultima non la toglie: altrimenti perdere e riprendere una fonte azzererebbe la ricarica. Non si mostra finché l'abilità manca; il tempo la consuma. Vedi DOMANDE_IN_SOSPESO.
+1519. **Sulla plancia la ricarica porta `abilita_id`**, non più `istanza_id`. Nel pannello due istanze restano due voci, con la stessa ricarica. Ogni abilità dello scontro porta `uso`, la chiave con cui si leggono ricarica e usi.
+1520. **Il pannello mostra due numeri**: `usi_per_ricarica` e `usi_fatti`. La spiegazione completa del calcolo non c'è ancora.
+
+**La revisione**
+
+1521. **`0025` segue `0023`**, per ora: la `0024` nasce in parallelo. Non tocca nulla di ciò che non le serve.
+1522. **In avanti, fra più ricariche della stessa abilità resta la più lunga.** Negli scontri salvati le chiavi si riscrivono: la ricarica più lunga, la somma di usi e contatori, le cariche più basse.
+1523. **Tornando indietro** la ricarica va sull'istanza più vecchia di quell'abilità; quella di un'abilità che il personaggio non ha più si perde, con gli usi contati e i modificatori sugli usi.
+
+### D83: le fonti non hanno flag, «Incantatore» è una passiva (1600–1613)
+
+Riassunto in [D83.md](archivio/D83.md). Revisione `0026_flag_classi.py`.
+
+1600. **Un'abilità può portare un flag di comportamento, e lo porta solo una passiva.** Il vocabolario dei flag delle abilità è `catalogo.FLAG_PER_TIPO["abilita"]`, oggi il solo `incantatore`. Un flag dice che cosa è chi **possiede** l'abilità: una passiva vale sempre, quindi possederla basta. Su ogni altro tipo di abilità è rifiutato (422). Gli status tengono i loro flag, com'erano; `incantatore` non è fra quelli: «incantatore finché dura uno status» si ottiene facendo concedere la passiva allo status (D81).
+1601. **La domanda del motore è `pg_abilita.ha_flag(db, portatore, flag)`**: il portatore ha adesso un'istanza di un'abilità che porta quel flag? Conta ogni istanza, sua o concessa; la provenienza non si guarda. Un'abilità vincolata a una fonte persa non ha più la sua istanza (scelta 1002), quindi smette di contare da sé. Un'abilità archiviata conta, come per tutto ciò che si possiede. Non risale le derivazioni: i flag stanno sulle passive, che non hanno rami. `classi.ha_flag` e `classi.pg_ha_flag` non esistono più.
+1602. **«Mago» concede «Incantatore» non vincolata**, nel seed e nella revisione. È il predefinito di D80, e D80 dice che le concessioni che esistono diventano non vincolate; è anche ciò che ha fatto la 0021 con i bonus (scelta 1008). Rispetto a prima:
+   - chi cambia classe **resta** incantatore, com'era (il flag valeva per ogni classe acquisita);
+   - chi acquisisce **solo una specializzazione** di «Mago» non lo è più, mentre prima il flag si ereditava dalla madre. È la regola di D80: una specializzazione eredita le vincolate, non ciò che la madre consegna. Vedi DA_RIVEDERE.
+1603. **La revisione consegna la passiva a chi era incantatore**: chi ha acquisito una classe con il flag, o una sua specializzazione. Nessuno perde nulla migrando. Chi la ha già non la riceve due volte.
+1604. **Una sola passiva per tutto il catalogo.** La revisione usa, nell'ordine: un'abilità che ha già il flag; una passiva che si chiama «Incantatore» o ha quell'altro nome, a cui mette il flag (lo scrive nel registro); una passiva nuova. Il seed dell'app fa lo stesso con la prima e la terza via. Nome e descrizione sono valori di seed (D26).
+1605. **`scelta_creazione` è la colonna `classe.scelta_creazione`**: vero o falso, non nulla, predefinito falso. Non si eredita dalla madre, come già il flag. Nelle API è il campo `scelta_creazione` della classe; `null` in una modifica è rifiutato (422).
+1606. **Dove si rifiutano i flag sulle fonti.** Tre punti: il corpo di una classe (`flags` non vuoto → 422 con la spiegazione; vuoto è accettato, come `modificatori`); razze, titoli e talenti non hanno il campo (422); il servizio dei flag (`catalogo.imposta_flag`, `imposta_flags`) rifiuta ogni flag su una voce di tipo `classe`, `razza`, `titolo`, `talento` (`catalogo.TIPI_SENZA_FLAG`), da qualunque parte arrivi.
+1607. **Nelle risposte**: una classe ha `scelta_creazione` e non ha più `flags`; `ereditati` è `{concessioni}`; il catalogo delle classi non ha più `flag`; `Character.classi[]` non ha più `flags`. Ogni abilità ha `flags`; il catalogo delle abilità ha `flag: [{v, nome}]`. `POST` e `PATCH /api/abilita` accettano `flags`.
+1608. **Il vocabolario dei flag**: `scelta_creazione` non è più un flag. `incantatore` resta, con il testo «Chi la possiede è un incantatore». La revisione toglie anche ogni altro flag rimasto su una fonte (oggi nessuno).
+1609. **Tornando alla revisione di prima**: le classi che concedono un'abilità con il flag riprendono il flag; il flag si toglie dalle abilità; `scelta_creazione` torna un flag e la colonna sparisce. La passiva, le concessioni e le istanze restano. Si perde chi era incantatore per una fonte che non è una classe.
+1610. **Il wizard dell'incantesimo scrive «✓ Incantatore»**, dove scriveva «✓ Mago», accanto alla classe. Resta un'informazione: non blocca l'assegnazione.
+1611. **`classi.SEED`** ha `scelta_creazione` e `concede_incantatore` al posto di `flags`. Un test prova che le revisioni 0020 e 0026 insieme scrivono gli stessi valori, e che un database nato dalle revisioni ha lo stesso catalogo di uno nato dal seed.
+1612. **La passiva «Incantatore» compare fra le abilità del catalogo** in ogni database, anche in quelli di test. Nessun PG di esempio è «Mago», quindi nessuno la possiede in partenza.
+1613. **La revisione è la 0026 e per ora segue la 0023.** Le 0024 e 0025 nascono in parallelo: la catena va ricucita. La 0026 inserisce righe in `abilita` e `pg_abilita` indicando solo le colonne che conosce.
+
+### D99 (schema) e D100: più genitori, fusione dei nodi, passive sotto il loro nodo (1700–1731)
+
+Riassunto in [D99_D100.md](archivio/D99_D100.md). Revisione `0027_fusione_nodi.py`.
+
+**Il nodo padroneggiato e i suoi percorsi (D100)**
+
+1700. **Una colonna sola: `pg_abilita.fuso_in_id`.** L'istanza che arriva a X resta una riga e indica il nodo con cui si è fusa: è un **percorso** del nodo. Così lo storico d'uso (`uso_abilita`, `uso_nodo`, `roll_nodo`) continua a indicare una riga vera, la passiva resta sulla riga del ciclo da cui è nata, e tornando indietro non si perde nulla. Scartata l'alternativa di unire le righe e ripuntare storico e particolarità: avrebbe chiesto una colonna di provenienza su quattro tabelle e una revisione che non si può disfare.
+1701. **Il nodo è la prima istanza arrivata a X.** Quando un'altra lo raggiunge il nodo resta lo stesso, con il suo id. Nei dati che c'erano già, il nodo è l'istanza più vecchia fra quelle a X. Un percorso indica sempre un nodo, mai un altro percorso.
+1702. **Il grado di una riga resta fra 1 e X.** Il grado del nodo non si scrive: è la somma dei gradi dei suoi percorsi, calcolata in lettura (`pg_abilita._grado_proprio`, il solo punto). `PATCH` corregge la riga indicata; un grado sopra X è rifiutato come prima.
+1703. **Una funzione tiene vera la regola: `pg_abilita.riallinea`.** La chiama ogni funzione che scrive il grado di un'istanza del personaggio: `dai`, `imposta`, `avanza`, `insight_su`, `riporta`, `lega_concessione`, `rimuovi`. È idempotente. Chi un giorno scrivesse un grado da un altro punto deve chiamarla.
+1704. **Un'istanza che scende sotto X torna in apprendimento**, con ciò che ha (passiva, rami, storico). Se era il nodo, il nodo diventa il più vecchio dei percorsi rimasti a X. Succede per una correzione del Master o per un insight annullato.
+1705. **La scheda mostra il nodo come una voce sola.** I percorsi fusi non compaiono nell'elenco: stanno in `percorsi` del nodo. `grado_nodo` è la somma; `grado`, `pct` e `cicli_chiusi` restano quelli della riga del nodo, per le correzioni a mano; `usi` è la somma dei percorsi. `istanze` e `istanza_n` contano il nodo e le istanze in apprendimento. Corregge la scelta 1113 per le istanze a X.
+1706. **Un ramo non si sposta.** `pg_abilita.parent_id` resta il percorso da cui il ramo è nato; il suo genitore nell'albero è il nodo di quel percorso. Nelle risposte `parent_id` è il nodo e `nato_da_id` il percorso. Resta la scelta 1108, riga per riga: un ramo per percorso.
+1707. **Il percorso appena fuso chiude ancora il suo ciclo.** La specializzazione e il ramo nascono sulla sua riga, con le funzioni di sempre. Il nodo dice quale percorso aspetta: `chiudi_id` e `evolve_id`. `ciclo_chiuso` del nodo è vero quando lo è ogni percorso.
+1708. **Ogni passiva ricorda il ciclo da cui è nata** con la riga a cui appartiene (`percorso_id`). `particolarita.ciclo` non cambia. Per mostrarla, `ciclo_nodo` conta i cicli dei percorsi in fila: la passiva del secondo percorso è «del ciclo 2».
+1709. **Le varianti di tutti i percorsi entrano nella meccanica del nodo.** Prima ogni istanza era una voce con le sue. Vedi DA_RIVEDERE.
+1710. **Lo storico del nodo è quello di tutti i suoi percorsi**; quello di un percorso è il suo solo. Gli usi nuovi si registrano sulla riga del nodo.
+1711. **Chi indica un percorso fuso usa il nodo**: nell'azione, nel paradigma, nell'uso registrato a mano. Serve a una schermata rimasta indietro.
+1712. **Togliere il nodo toglie tutti i suoi percorsi**, e chiede conferma per i rami di ognuno. Togliere un percorso toglie lui e i rami nati da lui. Un percorso che resterebbe senza nodo ne trova uno con `riallinea`. Le istanze in apprendimento non si toccano.
+1713. **Il livello concesso non si fonde mai** (D81): lo vieta un vincolo del database. Resta la scelta 1300: vale il più alto fra il livello concesso e il nodo. Un'istanza nata dal prestito che arriva a X è del personaggio: si fonde.
+1714. **`pg_abilita.istanza_in_apprendimento(db, portatore, abilita_id, crea=True)`** è il solo punto che dice dove va un progresso destinato a un nodo padroneggiato (D92, D93): l'istanza sua sotto X più alta (grado, poi percentuale, poi la più recente); se manca e `crea` è vero nasce accanto al nodo, al grado I. Per chi ha l'abilità solo per una concessione nasce l'istanza personale di D81. `avanza` non la usa ancora: al grado X vale la scelta 1405 finché non arriva D93 (costruita in parallelo).
+1715. **Nel motore il nodo e un'istanza in apprendimento restano due voci**, «(1ª istanza)» e «(2ª istanza)». Agiscono tutte e due al grado del nodo, e ognuna raccoglie il suo storico. Il nodo fuso è una voce sola.
+
+**Una passiva vale solo sotto il suo nodo (D100)**
+
+1716. **Tacciono le specializzazioni di ogni abilità che non è in uso**, non solo quelle dello stesso albero. Corregge le scelte 1500 e 1502. In uso sono i nodi scelti con tutti i loro antenati (`uso.paradigma`, `attivi`); un incantesimo, un miracolo o un'attiva sono anche il proprio nodo. *Superata da D112: nessuna specializzazione «tace»; un'abilità passiva vale secondo la sua condizione d'uso (scelta 2330).*
+1717. **`esclusi` elenca solo i nodi che hanno una specializzazione** (`pg_abilita.nodi_con_passive`). Un nodo senza passive non ha nulla da tacere. *Superata da D112: `esclusi` non c'è più, l'azione porta `attivi` (scelte 2330, 2337).*
+1718. **Quali bonus alla scheda sono legati al nodo**: quelli a un valore che un'azione legge per chi agisce. Sono quattro: precisione, probabilità di critico, moltiplicatore del danno fisico e magico (`calcolo.DERIVATE_DI_AZIONE`, il solo punto), al valore o a un parametro della formula. Corregge le scelte 1119 e 1503. *Superata da D112: nessun bonus è «legato al nodo». `calcolo.DERIVATE_DI_AZIONE` resta solo come informazione per l'avviso dell'editor (scelta 2313).*
+1719. **Sulla scheda quei bonus tacciono.** Non c'è un'azione, quindi nessun nodo è in uso: il numero è quello di base. Il modificatore resta nell'elenco con il motivo, e la spiegazione lo mostra fra gli scartati: «vale solo usando «Spada» o un suo ramo». Ogni riga di una specializzazione dice se è legata al nodo (`sotto_il_nodo`). *Superata da D112: sulla scheda tace una riga la cui abilità ha una condizione d'uso; il motivo è «vale solo usando «Spada» o un suo discendente». `sotto_il_nodo` non c'è più (scelta 2305).*
+1720. **Un solo punto decide chi tace**: `calcolo.nel_contesto`, chiamata da `modificatori.del_portatore(…, in_uso=)`. La funzione unica (`calcolo.calcola`) scarta ciò che porta `tace`. *Rivista da D112: il punto unico è ancora `calcolo.nel_contesto`, ma legge la condizione d'uso dell'abilità, non il nodo (scelta 2305).*
+1721. **Nell'azione i valori di chi agisce si ricalcolano sul server** con i nodi in uso e arrivano al motore con l'azione (`uso.valori`: gli stessi tre dati di `valori_scheda`). Il motore li usa solo per chi agisce (`engine.stat`). Se nessun bonus è legato ai nodi in uso non si aggiunge nulla. Restano con una finestra di reazione, che riprende la stessa azione; non escono mai verso un client (`engine.finestra_pubblica`), come già `calcolo` sul combattente. Non restano con un effetto mantenuto o a turni: nei turni dopo valgono i valori del combattente. *Corretta dalla scelta 2123 (D106): restano con tutto ciò che l'azione crea.* *Rivista da D112: i valori di chi agisce si ricalcolano quando c'è una riga la cui condizione d'uso è vera (scelta 2308).*
+1722. **Gli altri bonus di una specializzazione restano sempre attivi**: statistiche, massimi delle risorse, difese, iniziativa e ogni altro valore derivato. Un'azione di chi li possiede non li leggerebbe mai, e il bonus andrebbe perso (D88). Vedi DOMANDE_IN_SOSPESO. *Superata da D105: una specializzazione non li porta (scelte 2100–2106).* *Superata anche da D112: l'abilità concessa porta qualsiasi bonus; senza condizione d'uso è sempre attivo.*
+1723. **La potenza di un miracolo non cambia**: indica già il suo miracolo. **Gli usi per ricarica dati da una specializzazione (D98)** valgono se l'abilità indicata è il nodo della specializzazione o un suo discendente; per ogni altra abilità tacciono sempre (`modificatori.fuori_dal_nodo`). Oggi una specializzazione non può ancora portarli: la regola è pronta per quando D98 arriva. *D98 è arrivata: scelta 1957.* *Superata da D112: `modificatori.fuori_dal_nodo` non c'è più; gli usi per ricarica si leggono «usando quell'abilità» (scelta 2331).*
+1724. **Chi non sta agendo ha tutte le sue passive**, come prima: quando viene colpito, a inizio turno, con l'attacco base. Vedi DOMANDE_IN_SOSPESO. *Superata da D106: fuori dalle proprie azioni valgono solo le passive generali (scelte 2113–2125).* *Superata anche da D112: chi non sta agendo ha tutte le sue abilità passive senza condizione d'uso (scelta 2330).*
+
+**Più genitori (D99, solo schema)**
+
+1725. **`abilita_genitore` tiene i genitori in più; `abilita.deriva_da_id` resta il primo.** Il primo è quello sotto cui sta l'istanza nell'albero del personaggio (`pg_abilita.parent_id` è uno solo): toglierlo avrebbe riscritto il catalogo, le richieste di evoluzione e le schermate senza nulla in cambio. Il primo genitore non si ripete nella tabella. Solo `app/abilita.py` la legge e la scrive (`genitori`, `altri_genitori`, `imposta_genitori`).
+1726. **Regole verificate dal servizio**: solo una skill che ha già il primo genitore; ogni genitore è una skill del catalogo; mai sé stessa, mai un suo discendente per nessuna linea, mai il primo genitore due volte. Il database garantisce le foreign key e che genitore e figlia siano diversi.
+1727. **Una sola funzione risale gli antenati, anche con più genitori**: `status.catena_di`, la stessa degli status derivati. Sale per livelli dal più vicino e conta una volta l'antenato comune. Con un genitore solo l'esito è quello di prima.
+1728. **L'ultimo elemento di `abilita.catena` non è più «la radice»**: una sintesi può averne due. Chi la cercava usa `abilita.radici`.
+1729. **I nodi validi (D64) comprendono le voci la cui definizione discende per un genitore in più.** Una sintesi sta sotto il primo genitore e compare anche dove è richiesto l'altro, una volta sola. Estende la scelta 1117.
+1730. **Il grado complessivo si calcola per definizione**: la radice e ogni abilità che ne discende, ognuna una volta. Precisa la scelta 1112.
+1731. **Nessuna rotta e nessuna schermata scrivono i genitori in più.** D99 chiede solo lo schema: `imposta_genitori` la usano i test e la userà la richiesta di sintesi. `rami` di una definizione conta i figli per ogni genitore; `genitori_ids` li elenca.
+
+### D91–D95: insight in tutti i versi, progresso oltre X, riapprendere, insight una volta (1800–1819)
+
+Riassunto in [D91_D95.md](archivio/D91_D95.md). Revisione `0028_insight_d91_d95.py`.
+
+**Consegnata più in alto (D91)**
+
+1800. **Il valore del proprio percorso sta in una funzione sola**: `progresso.punti_del_percorso(pct)` = 100 + la percentuale, in punti maturati al grado di prima. È l'ipotesi di D91 (`peso(g) × (1 + pct)`): si corregge lì e basta.
+1801. **Salire è scrivere il grado consegnato allo 0% e poi avanzare** con quei punti, con la funzione unica (`pg_abilita.sale_a`). Nessuna formula nuova.
+1802. **Sale l'istanza in apprendimento** (la più alta sotto X). Le altre istanze della stessa abilità non si toccano.
+1803. **Il verso lo decide `pg_abilita.grado_proprio`**: sotto il grado consegnato si sale, altrimenti è l'insight di D88. Chi ha «Spada» X e «Spada» II e riceve la V ha già la X: è un insight, e va sulla II (D92).
+1804. **Due colonne su `insight`**: `verso` (`ricevuto` | `percorso`) e `istanza_nata`. Senza `verso` non si può cambiare un insight con il conto giusto: i punti di una salita sono maturati al grado di prima, quelli di un insight al grado ricevuto.
+1805. **Ciò che è maturato sull'istanza nata dal prestito è un percorso**: la consegna conferma l'istanza e poi vale la stessa regola. Prima la portava al grado consegnato allo 0%, e il percorso si perdeva.
+1806. **Una concessione vincolata più alta non è un insight**: è un prestito (D89). D91 parla solo delle non vincolate.
+
+**Un insight a chi ha l'abilità a X (D92)**
+
+1807. **Una sola funzione decide dove va**: `pg_abilita.istanza_in_apprendimento(db, portatore, abilita_id, crea=True)`. Fra le istanze del personaggio, la più alta sotto X; a parità la più avanti, poi la più recente. Sostituisce le scelte 1419 e 1420. Stesso nome e stessa firma usati da D100.
+1808. **La nuova istanza nasce con `riapprendi`**, accanto alla più recente: stessa madre, se è un ramo. Nessuna destinazione.
+1809. **Annullato un insight scritto su un'istanza nata, l'istanza resta** al grado I e allo 0%. Non si cancella da sola: il registro degli insight sparirebbe con lei, e un percorso aperto è legittimo. «Riapprendi invece» su quell'insight lo toglie e lascia la stessa istanza.
+1810. **«Riapprendi invece» è rifiutato per una salita** (409). Vedi DOMANDE_IN_SOSPESO. *Con D103 al suo posto c'è «Tieni separate» (scelte 2007–2011).*
+
+**Il progresso oltre X (D93)**
+
+1811. **I punti in eccesso diventano punti di grado X** (`avanzo × cambio(grado agito, X)`), poi si scrivono su chi li riceve con X come grado a cui si agisce (`pg_abilita.oltre_x`). Un blocco sull'istanza a X riduce anche l'eccesso.
+1812. **`avanzo` resta nella risposta e vale sempre 0.** Dove sono finiti i punti lo dice `flusso`. Un tetto di 200 passaggi evita un ciclo senza fine; con il massimo di 10.000 punti non si raggiunge.
+1813. **Cambiare i punti di un insight oltre X, 100% è rifiutato** (409 con il massimo ammesso). È un valore scelto dal Master, non una ricompensa: il resto lo dà come avanzamento.
+1814. **La richiesta di specializzazione di chi riceve l'eccesso** nasce dalla rotta `avanza`, come per l'istanza indicata.
+
+**Riapprendere (D94)**
+
+1815. **Nessun cambiamento nel codice**: la scelta 1403 è confermata. Un test fissa il caso della decisione.
+
+**L'insight di una vincolata, una volta sola (D95)**
+
+1816. **Il momento è `concessioni.allinea`**, il solo punto che sa quando una concessione vincolata comincia a valere. Vale così per ogni fonte, anche per le vincolate della madre di una specializzazione acquisita da sola.
+1817. **«Già dato» è la riga di `consegna`** di quel personaggio per quella concessione. Nessuna colonna nuova. Conseguenze:
+   - la riga nasce la prima volta che la concessione vale, anche se non c'era un insight da dare. Vedi DOMANDE_IN_SOSPESO;
+   - una non vincolata già consegnata che diventa vincolata non dà un insight: è la stessa relazione;
+   - `limite_consegne` su una vincolata non ha più effetto;
+   - chi aveva già la fonte prima di questa versione, senza riga, riceve l'insight al primo riallineamento: per lui la concessione vale per la prima volta.
+1818. **Una riga di concessione che passa a concedere un'altra cosa riparte da zero**: il suo conto in `consegna` si cancella per tutti (`consegne.dimentica`). Vale per il limite di D90 e per «già valsa» di D95.
+1819. **La revisione è la 0028 e per ora segue la 0026.** La 0027 nasce in parallelo: la catena va ricucita. *Ricucita: scelta 1950.*
+
+### D96, D97, D98: ricarica dal primo uso, ricarica che resta, specializzazioni e usi (1900–1917)
+
+Riassunto in [D96_D98.md](archivio/D96_D98.md). Revisione `0029`.
+
+**La ricarica parte dal primo uso (D96)**
+
+1900. **«Gli usi sono tutti disponibili» vuol dire «la ricarica non sta scorrendo».** Il primo uso fatto così la fa partire, intera; ogni altro uso si conta e basta. Una funzione sola (`calcolo.conta_uso`), per la scheda e per il motore. Sostituisce la scelta 1513.
+1901. **`ricarica.usi` conta gli usi fatti da quando la ricarica è partita.** Stessa colonna, significato nuovo. Una riga esiste solo finché la ricarica scorre, e alla fine sparisce con il conto: gli usi tornano tutti. Il vincolo `secondi > 0 OR usi > 0` resta com'è, per non ricreare la tabella.
+1902. **Un uso fatto mentre la ricarica scorre non la tocca.** Non riparte e non si allunga, nemmeno se nel frattempo la meccanica dell'abilità è cambiata.
+1903. **Nessun limite alla concatenazione.** Fino a 2N − 1 usi di seguito, come dice D96. Con un uso la regola è quella di sempre.
+1904. **Se gli usi per ricarica cambiano mentre scorre**, valgono quelli di adesso meno quelli già fatti. Se scendono, l'abilità resta ferma fino alla fine della ricarica e non oltre. Se salgono, l'uso in più c'è subito. Sostituisce la scelta 1514. Vedi DOMANDE_IN_SOSPESO.
+1905. **Nel motore il conto vive con la ricarica.** `usi_ricarica{chiave}` si scrive a ogni uso di un'abilità che ha una ricarica, anche con un solo uso. Si toglie quando la ricarica finisce: a fine turno, o per un effetto che la accorcia.
+1906. **Una ricarica in corso senza un conto vale come usi finiti; un conto senza ricarica non vale nulla.** È ciò che resta scritto da prima di D96, nel database e negli scontri salvati. Il primo uso riscrive il conto.
+1907. **Gli scontri salvati non si riscrivono.** Si leggono con la regola 1906.
+1908. **La revisione toglie i conti rimasti senza ricarica.** Quell'uso, fatto prima di D96, è condonato: non si sa quando è stato fatto, quindi non si può dire quanta ricarica resterebbe.
+1909. **Il conto lo fa il server.** Ogni abilità con una ricarica porta `usi_per_ricarica` e `usi_disponibili`, nello scontro e nel pannello della scheda. Si calcolano sullo stato intero, status nascosti compresi. Il client li legge e non rifà il conto. `usi_fatti` resta, nel pannello.
+1910. **Il registro parla degli usi solo se sono più di uno**: «uso 1 di 2, la ricarica parte», «uso 2 di 2 in questa ricarica».
+1911. *(Superata da 3661, D226.)* **Nello scontro resta la scelta 1517**, con la regola nuova: la ricarica lunga entra con gli usi già fatti e chi salva lo scontro la riporta con il conto. Le ricariche a turni della scheda non entrano (scelta 1136).
+
+**La ricarica resta al personaggio (D97)**
+
+1912. **Resta la scelta 1518.** In `app/ricariche.py` nessuna funzione guarda se il portatore possiede l'abilità, tranne `di`, che decide solo che cosa mostrare. «Nuovo scontro» e la morte svuotano ancora le ricariche a turni (scelta 1137), anche di un'abilità persa.
+1913. **Nello scontro gli usi di una ricarica lunga si leggono dalle ricariche, non dall'elenco delle abilità** (`engine.usi_lunghi`). Prima, persa l'abilità durante lo scontro, la ricarica tornava al personaggio senza i suoi usi.
+1914. **La scheda del combattente non mostra la ricarica di un'abilità che non ha più.** Prima ne mostrava la chiave.
+
+**Una specializzazione e gli usi per ricarica (D98)**
+
+1915. **Tolti il rifiuto del servizio e il vincolo del database.** Sostituisce la scelta 1510. Una specializzazione può indicare qualunque abilità che si usa, non solo la sua: è una passiva come le altre. Restano le scelte 1511 e 1512. *Precisata dalla scelta 1957: fuori dal suo nodo tace.*
+1916. **Anche una richiesta di specializzazione può portarlo.** La propone il giocatore, la decide il Master: è il «lo decide il Master» di D98. Nel contenuto della richiesta l'abilità scelta resta scritta (`modificatori.valide_per_istanza`); per la potenza no, è sempre il miracolo dell'istanza.
+1917. **La revisione `0029` segue la `0026`, per ora**: le `0027` e `0028` nascono in parallelo. Ricrea `modificatore` solo se il vincolo è ancora quello di prima. Tornando indietro toglie i modificatori sugli usi delle specializzazioni e azzera il conto delle ricariche in corso, che per il programma di prima bloccano l'abilità. *Ricucita: scelta 1950.*
+
+---
+
+### Integrazione di D91–D98 con la fusione dei nodi (1950–1958)
+
+Unione di D91–D95 e di D96–D98 sopra D99–D100. Riassunti in [D91_D95.md](archivio/D91_D95.md), [D96_D98.md](archivio/D96_D98.md) e [D99_D100.md](archivio/D99_D100.md).
+
+1950. **La catena delle revisioni è 0026 → 0027 → 0028 → 0029.** Chiude le scelte 1819 e 1917. I test di ogni revisione verificano il proprio id; l'ultima è la `0029`.
+1951. **`pg_abilita.istanza_in_apprendimento` è una sola: quella di D100.** La usano l'insight (D92), l'avanzamento oltre X (D93) e `oltre_x`. Rispetto a quella scritta con D91–D95:
+  - la nuova istanza nasce accanto al nodo padroneggiato, non accanto all'istanza più recente;
+  - chi non ha nessuna istanza sua riceve la sua istanza personale provvisoria (D81); `oltre_x` la conferma quando ci scrive un progresso;
+  - per un'abilità che non matura progresso torna vuota, senza errore.
+1952. **`sale_a` e `oltre_x` riallineano il nodo padroneggiato** (`riallinea`), come ogni funzione che scrive un grado. `avanza` riallinea l'istanza prima di passare l'eccesso. Completa l'elenco della scelta di D100: `dai`, `imposta`, `avanza`, `insight_su`, `sale_a`, `oltre_x`, `riporta`, `lega_concessione`, `rimuovi`.
+1953. **«Oltre X» (D93) è oltre il 100% della riga indicata.** Il grado di un nodo fuso è la somma, ma ogni sua riga va da I a X. Un avanzamento dato al nodo riempie la riga del nodo; l'eccesso va all'istanza in apprendimento, o a una nuova accanto al nodo.
+  - Un percorso fuso rimasto sotto il 100% non riceve l'eccesso del nodo: resta com'è. A X la percentuale non produce nulla.
+  - Indicando un percorso fuso l'avanzamento si scrive sulla sua riga; oltre il suo 100% passa allo stesso modo.
+1954. **Un avanzamento che attraversa più percorsi li fonde uno a uno.** Ogni istanza che arriva a X si fonde subito con il nodo; ciò che resta apre il percorso successivo accanto al nodo. I numeri di D93 non cambiano.
+1955. **L'insight resta scritto sulla riga che l'ha ricevuto**, anche se quella riga si fonde. Annullato o cambiato, la riga torna al grado di prima: se scende sotto X torna in apprendimento.
+1956. **Una salita (D91) incontra un nodo padroneggiato solo quando il Master cambia i punti dell'insight** dopo che un altro percorso è arrivato a X. Alla consegna non può succedere: chi ha già il nodo non è «più in basso». Il caso è coperto lo stesso.
+1957. **Gli usi per ricarica dati da una specializzazione (D98) valgono solo sotto il suo nodo (D100).** È la scelta 1723, ora attiva. Precisa la scelta 1915: *Superata da D112: vale la condizione d'uso dell'abilità passiva che porta la riga (scelta 2331).*
+  - valgono se l'abilità indicata è il nodo della specializzazione o un suo discendente;
+  - una riga che indica un'altra abilità (la madre, un ramo fratello, un altro albero) è accettata, ma tace sempre (*corretta dalla scelta 2103: l'editor la rifiuta*);
+  - la scheda lo dice: la riga porta `sotto_il_nodo`, come gli altri bonus legati al nodo.
+1958. **Test adattati alla fusione, senza cambiare i numeri di una decisione**:
+  - `test_d91_d95.py`: `stato` elenca le righe (i percorsi di un nodo fuso compresi); `voci` elenca le voci della scheda;
+  - `test_d96_d98.py`: le due istanze a X di Dardo Arcano sono un nodo XX con due percorsi. Una terza, in apprendimento, prova che gli usi sono «per tutte le istanze»;
+  - `test_d96_d98.py`: una specializzazione che indica un'abilità di un altro albero lascia quell'abilità a 1 uso (prima 3: valeva la scelta 1915 senza D100);
+  - `test_d99_d100.py`: una concessione vincolata al grado X a chi ha già il nodo apre un nuovo percorso con il suo insight (D92, D95). Il livello concesso resta una riga a sé, e non si fonde.
+
+### D101, D103: eccesso oltre X uno a uno, istanze tenute separate (2000–2013)
+
+Riassunto in [D101_D103.md](archivio/D101_D103.md). Nessuna revisione dello schema.
+
+**Il progresso assegnato oltre X (D101)**
+
+2000. **Una sola funzione fa passare il progresso oltre X, e distingue i due casi dal grado**: `pg_abilita.oltre_x`. Senza `grado` è progresso assegnato dal Master, e passa uno a uno; con `grado` è un insight (D92), e resta il cambio dei pesi. Chi chiama non sceglie una formula: dice che cosa sta passando.
+2001. **«Uno a uno» vuol dire «come dato a chi lo riceve»**: l'istanza che riceve l'eccesso avanza con il suo `stato_progresso`, lo stesso che userebbe se il Master le desse i punti direttamente. È ciò che rende vero «all'una o all'altra, lo stesso risultato» in ogni caso, non solo senza blocchi.
+2002. **Un blocco (D89) vale su chi riceve, non due volte.** Prima l'eccesso di un'istanza a X bloccata al III veniva ridotto dal cambio del blocco e poi riconvertito. Ora i punti che l'istanza a X non usa passano com'erano, e il blocco pesa su chi li riceve come peserebbe dandoglieli: sotto il grado usabile nulla, sopra sì. Il blocco continua a rallentare il riempimento dell'istanza a X.
+2003. **Il moltiplicatore dei rami di un'abilità bloccata si applica una volta sola**, all'ingresso, come prima: nodo e istanza in apprendimento sono la stessa abilità.
+2004. **`flusso[].punti` sono i punti assegnati che sono passati**, non più punti di grado X. La somma di `flusso[].punti` più i punti usati dall'istanza indicata è l'avanzamento dato (per il moltiplicatore dei rami).
+2005. **900 punti da I a X**: nove gradi interi. La nuova istanza arriva a X, 0% e lì si fonde con il nodo (D100). Lo verifica il test dando i punti al nodo, alla nuova istanza, e un po' all'uno e un po' all'altra.
+2006. **Test di D93 riscritti con i numeri di D101** (`test_d91_d95.py`): X 90% + 30 → nuova al I, 20% (prima V, 68,5%); IX 50% + 100 → X, 50% (prima X, 68,75%); il test del blocco dice ora che pesa su chi riceve. I test dell'insight a X non sono cambiati.
+
+**Tenere separate le istanze (D103)**
+
+2007. **La scelta si fa sull'insight della salita, come «Riapprendi invece» di D88**: `insight.separa`, `POST /api/characters/{id}/insight/{insight_id}/separa`. La consegna arriva da sola (un titolo dato, una classe acquisita) e non può fermarsi ad aspettare una risposta: applica il predefinito, e la scelta lo sostituisce. «Se non viene fatta vale il predefinito» è vero senza un secondo meccanismo.
+2008. **La scelta vale finché l'istanza è rimasta come la salita l'ha lasciata**, come ogni azione su un insight. Dopo un avanzamento o una correzione non si sa più che cosa separare: 409, e lo corregge il Master a mano.
+2009. **Separare è due scritture già esistenti**: l'istanza torna al grado e alla percentuale di prima (`riporta`), e accanto nasce un'istanza al grado consegnato, 0% (`pg_abilita.ricevi_separata`, che usa `riapprendi` e scrive il grado). Stessa madre se è un ramo; non vincolata; non provvisoria.
+2010. **Nessuno stato nuovo su `insight`**: fatta la scelta l'insight è `riappreso` e `nuova_istanza_id` è l'istanza consegnata. `verso` dice quale delle due scelte è stata (`ricevuto` = ha riappreso da zero, D88; `percorso` = le ha tenute separate, D103). Uno stato `separato` avrebbe chiesto di ricostruire la tabella per il CHECK: non serviva a nessuna lettura.
+2011. **«Riapprendi invece» su una salita resta rifiutato** (409): un'istanza dal grado I al posto di una consegna al V non è ciò che D103 offre. Il messaggio ora dice che cosa si può scegliere. Chiude la scelta 1810.
+2012. **Il Master ne ha notizia**: l'avviso della salita dice che il giocatore può tenerle separate, e la separazione apre un avviso suo («Istanze separate»). Il Master può fare la scelta al posto del giocatore (stessa rotta), e dopo corregge a mano: toglie un'istanza, ne cambia grado e percentuale.
+2013. **Consegnata a X e tenuta separata, l'istanza consegnata è il nodo padroneggiato** (o si fonde con quello che c'è): è `riallinea` a deciderlo, come per ogni scrittura di un grado.
+
+### D102, D104: occasione di una vincolata, usi calcolati sul momento (2050–2057)
+
+Riassunto in [D102_D104.md](archivio/D102_D104.md). Nessuna revisione: lo schema non cambia. Il codice faceva già ciò che le due decisioni chiedono; sono stati aggiunti solo i test (`test_d102_d104.py`) e una nota in `ricariche.py`.
+
+**L'occasione di una concessione vincolata (D102)**
+
+2050. **L'occasione è la riga di `consegna` che `concessioni._prima_volta` scrive la prima volta che la concessione vale.** La scrive prima di decidere che cosa dare, quindi sempre: con l'insight, con il prestito, e anche quando non c'è nulla da dare (l'abilità non matura progresso). È la stessa riga di D95: nessuna colonna nuova per distinguere «ha dato un insight» da «ha dato un prestito».
+2051. **Riprendere la fonte non guarda il grado di adesso.** `_prima_volta` salta ogni concessione già segnata senza confrontare i gradi: chi nel frattempo ha superato il grado concesso, o è sceso sotto, non riceve nulla. Vale per titoli, classi e status vincolanti allo stesso modo.
+2052. **L'occasione è della concessione, non dell'abilità.** Una riga di concessione che cambia oggetto è una concessione nuova (scelta di D95, invariata), e un'altra fonte che concede la stessa abilità ha la sua occasione. D102 non lo cambia.
+2053. **Imparare l'abilità mentre la fonte manca non riapre nulla.** È il caso già coperto da D95 («chi non la aveva quando la concessione è valsa la prima volta»): ora ha un test con il nome di D102.
+
+**Gli usi disponibili sul momento (D104)**
+
+2054. **La riga `ricarica` non ricorda gli usi per ricarica di quando è partita.** Tiene solo `secondi` e `usi` (quelli spesi). Gli usi disponibili li calcola chi legge, con `calcolo.usi_disponibili(spesi, usi di adesso, scorre)`: una funzione sola per la scheda, per l'elenco di «Usa abilità» e per il motore dello scontro. Non c'è nessun valore in cache da aggiornare.
+2055. **Il conto degli spesi non si ritocca quando gli usi scendono.** Con 2 spesi e 1 uso per ricarica la riga resta a 2 e gli usi disponibili sono 0. Se lo status torna mentre la ricarica scorre, i due usi restano spesi: è «non si restituisce nulla».
+2056. **`usi_fatti` nell'elenco di «Usa abilità» è «usi per ricarica meno disponibili»**, quindi non supera mai gli usi di adesso (nell'esempio dice 1 di 1, non 2 di 1). È un valore da mostrare; il conto vero è nella riga. Lasciato com'è.
+2057. **Una ricarica in corso senza un conto (scritta prima di D96) vale come usi finiti**, anche se gli usi per ricarica poi salgono: non si sa quanti ne siano stati spesi (scelta di D96, invariata). Riguarda solo dati di prima di D96, che l'hosting azzera (D59).
+
+### D105, D106: specializzazioni e passive generali (2100–2149)
+
+Riassunto in [D105_D106.md](archivio/D105_D106.md). Revisione `0030_status_specializzazioni.py`. I numeri 2134–2149 sono liberi.
+
+> **Tutto il blocco è superato da D112** (scelte 2100–2133). Restano scritte come storia. In breve:
+> - i rifiuti di D105 (2100–2106, 2131, 2132) non ci sono più: una specializzazione concede un'abilità, e l'abilità
+>   porta qualsiasi cosa (scelte 2320, 2321);
+> - le righe e gli effetti «di prima» che **tacevano** (2107–2112) non esistono più come caso: la revisione 0034
+>   converte ogni specializzazione di prima in un'abilità passiva con la condizione «usando l'abilità del ciclo»
+>   (scelta 2339);
+> - `Ctx.agisce`, `engine.tace`, `ascolta`, `portata` (2113–2118, 2121) sono sostituiti da `engine.vale` e da
+>   `attivi` (scelta 2330);
+> - la tabella `status_istanza_specializzazione` e il legame fra status e specializzazioni (2119, 2120, 2122, 2125,
+>   2126, 2127) sono tolti dalla revisione 0034 (scelta 2340). L'effetto è scritto nello status quando nasce;
+> - resta vera la 2123 (ciò che un'azione crea riapre la stessa azione), detta di nuovo nella 2336; resta vera la
+>   2124 (i valori dell'azione non escono verso un client);
+> - lo script degli elenchi e i nomi proposti (2128–2130) sono tolti: li sostituisce il registro della revisione 0034;
+> - la 2133 è capovolta: alla chiusura di un ciclo c'è il gesto «crea e concedi» (scelta 2326).
+
+**Che cosa può modificare una specializzazione (D105)**
+
+2100. **L'insieme ammesso è scritto in un punto solo**: `calcolo.ammesso_su_specializzazione`. Una riga di modificatore su una specializzazione è ammessa se il bersaglio è: *Superata da D112.*
+   - un valore derivato che il motore legge per chi agisce, al valore o a un parametro: `precisione`, `critico`, `moltFis`, `moltMag` (`calcolo.DERIVATE_DI_AZIONE`, invariato dalla scelta 1718);
+   - la potenza del miracolo dell'istanza (`potenza`);
+   - gli usi per ricarica di un'abilità (`usi_ricarica`), se l'abilità è il nodo o un suo ramo.
+2101. **Tutto il resto è della scheda, ed è rifiutato**: ogni statistica, il massimo di ogni risorsa, e ogni altro valore derivato (difesa, difesa magica, blocco, iniziativa, attacchi per turno, velocità, resistenze, Bonus Fortuna, carico, Bonus EXP…). Il criterio è il codice, non un elenco di nomi: è ammesso solo ciò che `engine.stat` legge per `src` con i valori dell'azione. Vedi DOMANDE_IN_SOSPESO per i valori di confine. *Superata da D112.*
+2102. **«Costi» non sono un bersaglio dei modificatori.** D105 li nomina fra ciò che un'azione legge. Oggi il costo di un'abilità sta nella sua meccanica e nessun modificatore lo cambia: non è stato aggiunto un bersaglio nuovo. Vedi DOMANDE_IN_SOSPESO. *Superata da D112.*
+2103. **Gli usi per ricarica di un'abilità fuori dal nodo sono rifiutati** (la madre, un ramo fratello, un altro albero). Corregge la scelta 1957: prima erano accettati e tacevano. *Superata da D112.*
+2104. **Il rifiuto è nel servizio** (`modificatori._riga`, con `nodo` = la definizione dell'istanza): vale per l'editor, per `PATCH` e per le richieste di specializzazione. Risposta 422 con il nome del bersaglio e l'alternativa (la passiva generale). Viene dopo i controlli sul bersaglio: una derivata inventata dà ancora «si sceglie dall'elenco». *Superata da D112.*
+2105. **Nessun vincolo nuovo nel database.** Un CHECK avrebbe fatto fallire la revisione sui database che hanno righe di prima. Lo garantisce il servizio, che è il solo a scrivere `modificatore`. *Superata da D112.*
+2106. **Un effetto «Sempre (passivo)» nella meccanica di una specializzazione è rifiutato** (`pg_abilita.aggiunta_valida`). Un effetto sempre attivo non è di nessuna azione: con D106 non scatterebbe mai. È lo stesso caso degli usi fuori dal nodo. Una variante lo può ancora avere: è l'abilità stessa. *Superata da D112.*
+
+**Le righe di prima (D105)**
+
+2107. **Restano nel database e tacciono sempre.** Una riga non ammessa su una specializzazione esistente non si toglie e non si converte: `modificatori._da_specializzazioni` la raccoglie con `tace` (il motivo) e `non_ammesso`, e la funzione unica la scarta. Nessun errore al caricamento. *Superata da D112.*
+2108. **Si vede dove serve**: nella spiegazione del numero fra gli scartati, con il motivo; sulla specializzazione, riga per riga (`non_ammesso` = il motivo, vuoto se ammessa); nell'elenco di migrazione. *Superata da D112.*
+2109. **Un solo punto dice perché una riga salvata non vale**: `modificatori.non_ammesso`. Due motivi: `calcolo.MOTIVO_NON_AMMESSO` e `calcolo.MOTIVO_FUORI_DAL_NODO`. *Superata da D112.*
+2110. **Chi corregge una specializzazione di prima deve togliere le righe non ammesse**: `PATCH` valida tutte le righe mandate. Senza toccare i modificatori la specializzazione si salva com'è. *Superata da D112.*
+2111. **Gli effetti «sempre» di prima tacciono**: la specializzazione li conserva e dice quanti sono (`fuori_dalle_azioni`). *Superata da D112.*
+2112. **Tolto il ramo «bonus sempre attivi di una specializzazione»** (scelta 1722). Una riga di specializzazione ora è una di tre cose: legata al nodo, della potenza del suo miracolo, degli usi del suo nodo. Oppure tace. *Superata da D112.*
+
+**Fuori dalle proprie azioni (D106)**
+
+2113. **Chi sta agendo lo dice `Ctx.agisce`**, un blocco che si apre e si chiude. Dentro: l'azione di quel combattente (`{esclusi, istanza}`) e i suoi valori per l'azione. Fuori: nulla. Sostituisce `Ctx.esclusi`, che restava scritto fino alla fine della chiamata. *Superata da D112.*
+2114. **`engine.tace` è il solo punto che decide.** Una specializzazione tace se chi la possiede non sta agendo, se agisce senza un nodo, o se il suo nodo è fra gli esclusi del paradigma. Una passiva generale (senza `particolarita_id`) non tace mai. *Superata da D112.*
+2115. **Sono azioni del personaggio**: lanciare un'abilità (`cast`) e reagire con un'abilità (`react`). L'attacco base è un'azione senza nodo: nessuna specializzazione vale. *Superata da D112.*
+2116. **Un'azione senza paradigma** (un'abilità del catalogo usata senza `uso`): vale solo la specializzazione dell'istanza usata. Non si sa quali altri nodi sono in uso, quindi non se ne assume nessuno. *Superata da D112.*
+2117. **Un evento si serve con l'azione che era in corso quando è nato** (`Ctx.accoda`). Chi colpisce sta agendo: le passive dei suoi nodi in uso rispondono a «quando colpisce» e «quando uccide». Chi viene colpito no: rispondono le sue passive generali. *Superata da D112.*
+2118. **Tacciono ora anche**: gli effetti «sempre» all'inizio dello scontro e all'ingresso di un combattente; «inizio turno» e «fine turno»; la soglia di vita. Prima valevano per ogni specializzazione. *Superata da D112.*
+
+**Ciò che un'azione crea (D106)**
+
+2119. **Uno status ricorda le specializzazioni dell'azione che lo ha creato**, per id: tabella `status_istanza_specializzazione` (`status_istanza_id`, `particolarita_id`), due foreign key vere, CASCADE da entrambe. Nello stato di uno scontro è `status.specializzazioni`. Solo `app/status_istanze.py` la legge e la scrive. *Superata da D112.*
+2120. **Porta tutte le specializzazioni in effetto in quell'azione**: quelle del nodo scelto e dei suoi antenati, non quelle escluse. Riapplicato da un'altra azione, lo status porta anche le sue (unione). *Superata da D112.*
+2121. **Finché lo status è addosso a chi possiede la specializzazione, i suoi effetti a evento valgono** (`engine.portata`, `engine.ascolta`): quando è colpito, a inizio e fine turno, sotto una soglia di vita, quando colpisce o uccide, alla morte. Non valgono ciò che modifica un'altra azione: rider, potenziamenti del grado, «dopo un'abilità», bonus alla scheda. Quelli restano legati al nodo in uso. *Superata da D112.*
+2122. **Su un altro portatore il legame si scrive, ma non agisce.** Uno Scudo lanciato su un alleato ricorda la specializzazione; l'alleato colpito non riflette. Che cosa debba succedere è una regola: vedi DOMANDE_IN_SOSPESO. *Superata da D112.*
+2123. **Anche ciò che non è uno status è «ciò che l'azione crea»**: un effetto mantenuto, una canalizzazione, una bomba, una trappola. Tengono l'uso dell'azione (`uso_di`: esclusi e valori) e quando scattano riaprono `Ctx.agisce`. Un effetto mantenuto tiene sveglia la specializzazione finché dura. Corregge la scelta 1721. *Resta vera con D112, detta di nuovo nella scelta 2336; non c'è più `Ctx.agisce`, l'uso tiene `attivi`.*
+2124. **I valori dell'azione non escono mai verso un client**: `engine.senza_valori` li toglie dalle finestre in attesa e dagli effetti mantenuti. *Resta vera con D112.*
+2125. **Uno status rubato non porta le specializzazioni** di chi lo aveva lanciato. Uno status che nasce per soglia da un altro (tre Gelo → Congelato) porta quelle dell'azione che ha fatto scattare la soglia. *Superata da D112.*
+
+**La revisione 0030 e gli elenchi**
+
+2126. **`0030` segue `0029`** (nata come `0032` in parallelo, rinumerata all'unione). Crea solo la tabella, vuota. Tornando indietro la tabella sparisce e i legami si perdono; gli status restano. *Superata da D112.*
+2127. **Nulla da trasformare.** Gli status esistenti ricordano l'istanza dell'abilità (`origine_pg_abilita_id`), non le specializzazioni: non si ricostruisce. *Superata da D112.*
+2128. **Gli elenchi di migrazione sono uno script di sola lettura**: `python -m scripts.d105_d106 --db <copia>`. `--db` è obbligatorio e un file SQLite si apre in sola lettura (`mode=ro`). Usa le stesse funzioni dell'app per dire che cosa non è ammesso. *Superata da D112.*
+2129. **Il nome proposto per la passiva generale** è «Maestria di ‹abilità›», con il numero del ciclo dal secondo in poi e il nome del personaggio se il nome c'è già. È un valore di seed (D26): l'autore lo rivede. *Superata da D112.*
+2130. **La forma proposta per un effetto fuori dalle azioni**: «passiva generale» se è «sempre» o sull'attacco base; «effetto dello status creato dall'abilità» se l'abilità del nodo lascia qualcosa che dura (uno status, un effetto mantenuto); altrimenti «passiva generale», perché così com'è non scatterebbe mai. *Superata da D112.*
+
+**L'editor**
+
+2131. **Il server dice all'editor che cosa proporre**: `GET /api/catalogo/modificatori` ha `specializzazione` (`bersagli`, `derivate`) e, per ogni abilità, `antenati`. Il frontend non ripete la regola: filtra. *Superata da D112.*
+2132. **L'editor di una specializzazione non propone** statistiche, massimi, le derivate della scheda, le abilità fuori dal nodo, l'evento «Sempre». Una riga di prima resta visibile con la sua scelta, e l'errore sotto l'editor dice di toglierla. *Superata da D112.*
+2133. **La passiva generale non ha una schermata nuova.** È un'abilità passiva del catalogo: si crea in Mondo → Abilità e si dà al personaggio come ogni altra, o la concede una fonte (D82). Non è stato aggiunto il gesto «crea la passiva e assegnala» dalla chiusura del ciclo. *Superata da D112.*
+
+### D107: contrazione dei dati scritti prima del catalogo (2200–2249)
+
+Riassunto in [D107.md](archivio/D107.md).
+
+**La revisione 0031**
+
+2200. **Una revisione sola, solo contrazione**: `0031_contrazione_dati_vecchi.py`, dopo `0030`. Toglie `characters.classe`, `stats`, `resources`, `titles`, `skills`, `active_skills`, `talents`, `npcs.race`, e la chiave `razza` da `characters.profile`. Nessuna tabella nuova.
+2201. **Le colonne si tolgono ricostruendo la tabella** (batch di Alembic, tabella riflessa), come le revisioni `0020` e `0026`. Indici, foreign key e il blocco ottimistico (`version`) restano.
+2202. **Idempotente per presenza**: toglie solo le colonne che ci sono, e la chiave `razza` solo dai profili che la hanno. Rieseguita non fa nulla.
+2203. **Tornando indietro le colonne tornano vuote, con i vincoli di prima**: NOT NULL e nessun valore predefinito nel database. Il predefinito (`[]`, `{}`, testo vuoto) serve solo a riempire le righe esistenti e si toglie subito dopo. `profile.razza` non torna.
+2204. **La revisione scrive nel registro quante righe avevano un valore** in ogni colonna tolta, e quanti profili avevano una razza scritta. Nessun dato viene copiato altrove: la copia è quella automatica del database (`…-pre-0031.db`).
+2205. **`pg_statistica.titoli` resta.** È il numero che la colonna «Titoli» aveva prima del passo 9 (`titoli_vecchi` nel programma). D107 non la nomina: non è stata toccata. Vedi DA_RIVEDERE. *Superata dalla scelta 2225: tolta con la revisione 0035.*
+
+**Le API**
+
+2206. **Un `PATCH` con un campo tolto riceve 422 con un messaggio suo**, non il generico «campo non ammesso»: «Il campo «titles» non esiste più: i titoli si danno e si tolgono dal catalogo (Titoli, sulla scheda)». Vale per `titles`, `talents`, `skills`, `active_skills`, `classe`, anche dentro `rimossi`, e per `profile.razza`. L'elenco è `schemas.CAMPI_TOLTI`.
+2207. **Il 422 vale per chiunque.** Prima un giocatore riceveva 403 («solo il Master») per questi campi. Ora il campo non esiste per nessuno: il controllo viene prima di quello sui campi del Master.
+2208. **`profile.razza` è rifiutata anche vuota.** Prima era accettata se uguale a quella salvata, perché la scheda rimandava il profilo intero. Ora il profilo non ha quella chiave.
+2209. **Le risposte non hanno più** `titles`, `skills`, `active_skills`, `talents`, `classe_vecchia` (scheda e riepilogo), `profile.razza`, `race_vecchia` (PNG). `classe` e `race` restano: sono i nomi letti dal catalogo, vuoti finché il Master non assegna.
+2210. **`stats` e `resources` restano nelle API** come prima: erano già lette da `pg_statistica` e `pg_risorsa`. Sono sparite solo le colonne.
+2211. **Tolto dal `PATCH` il controllo delle meccaniche sul catalogo** (codici delle risorse, tipi di danno, nomi di status liberi). Guardava solo `active_skills`, `skills`, `talents`, `titles`. Per le abilità del catalogo lo fanno già le loro rotte.
+2212. **Tolti da `rules.sheet_errors`** i controlli su Gradi e cicli delle skill e sulla rarità dei talenti scritti. Restano quelli su oggetti, skill dei famigli, quest e reputazione.
+
+**Il diario**
+
+2213. **Il tipo dell'allegato di un'abilità resta `skill`**, per non cambiare gli allegati salvati. A schermo si chiama «Abilità».
+2214. **Un'abilità si allega con l'id della sua istanza** (`pg_abilita`): è la voce che il personaggio vede nella tab «Abilità». Il dettaglio è «tipo · Grado a cui la usa (`grado_abilita`) · descrizione». Un titolo si allega con l'id del titolo, come un talento con l'id del talento.
+2215. **Si propongono tutte le abilità che il personaggio conosce**, anche quelle concesse da una fonte: comprese le passive dei bonus dei titoli (D82), che hanno il nome del titolo. Nessun filtro per tipo: sarebbe stata una regola in più.
+2216. **Un allegato già salvato resta com'era quando la pagina si modifica** (`journal._attachments`, `gia`). Se un titolo, un'abilità o un talento rimandato con lo stesso tipo e riferimento non si trova più fra ciò che il personaggio possiede, si tiene la fotografia salvata. Vale per gli allegati scritti per nome prima di D107 e per ciò che il personaggio ha perso. Aggiungerne uno nuovo che non si possiede resta 422. Prima, modificare una pagina con un talento tolto dava 422.
+
+**La Forgia, i dati di esempio, le schermate**
+
+2217. **`skills` e `active_skills` tolti dal contesto dei wizard senza sostituirli**: nessun wizard li leggeva. `PG_FIELDS` della rotta ora è `stats` e `inventory`: `titles` era la colonna vecchia e nessun `apply` la scriveva più.
+2218. **I dati di esempio non hanno più skill, skill attive e talenti scritti.** Non sono stati ricreati nel catalogo: il catalogo delle abilità e dei talenti lo costruisce l'autore (D59). I titoli dell'esempio nascono nel catalogo come prima; la chiave `titles` del seed è solo l'elenco da cui nascono.
+2219. **I promemoria di ricarica scritti a mano nell'esempio di Kelvin restano** («Comando: Battaglia», «Comando: Sottomissione»): sono testo in `combat.cooldowns`, non riferimenti a un'abilità.
+2220. **`SheetLists.tsx` è stato eliminato**: serviva solo alle tab vecchie e agli elenchi «scritti prima». Con lui i tipi `Title`, `Skill`, `ActiveSkill`, `Talent`, il campo «Meccanica» dell'editor delle liste e la modifica di una parte di lista (`ListSubset`).
+2221. **Senza classe la scheda dice «Senza classe»**; senza razza non mostra nulla. Nell'elenco del Master: «senza classe». Per un PNG senza razza: «—».
+2222. **La modalità dimostrativa del frontend tiene la classe come testo**, come prima: non ha il catalogo delle classi. Ha perso titoli, skill e talenti scritti.
+
+**I test**
+
+2223. **I test delle revisioni vecchie che rileggevano le colonne tolte** ora guardano solo le tabelle nuove: dopo `0031` «la colonna vecchia è rimasta com'era» non si può più provare, perché la colonna non c'è.
+2224. **Un test prova che nessun modulo dell'app nomina più i dati di prima** (`test_d107.py`, per testo): `stats_vecchie`, `classe_vecchia`, `race_vecchia`, `c.skills`…
+
+**Aggiunta: il numero «Titoli» scritto a mano (revisione 0035)**
+
+2225. **`pg_statistica.titoli` è tolta.** Era il numero che la colonna «Titoli» aveva prima del passo 9 (`titoli_vecchi` nel programma). Il programma la leggeva soltanto, per mostrarla in grigio; nessun calcolo la sommava e nessuno la scriveva. È un dato scritto prima del catalogo: per D107 si butta. Sostituisce le scelte 711 e 2205.
+2226. **Revisione `0035_contrazione_titoli_scritti.py`, dopo `0034`.** Solo contrazione, come la `0031`: ricostruisce la tabella (batch di Alembic, tabella riflessa), è idempotente per presenza, non importa l'app, non ha SQL testuale. Scrive nel registro quante righe avevano un numero diverso da zero. Tornando indietro la colonna torna a 0 su ogni riga, NOT NULL con predefinito 0 come prima: i numeri non tornano.
+2227. **`titoli_vecchi` è sparito da ogni punto**: modello, `statistiche.righe`, le righe della scheda nelle risposte, `StatRowEdit`, `IGNORATE` del `PATCH`; nel frontend il tipo, la riga grigia nella spiegazione di una statistica e «Titoli (prima)» nell'editor. Una riga di statistica inviata con `titoli_vecchi` riceve 422 (il campo non esiste), come gli altri campi tolti da D107. La scheda non lo manda: lo toglieva già prima di salvare.
+2228. **Sulla copia dei dati veri la colonna non era vuota**: 21 righe su 41, di 4 personaggi su 8, avevano un numero (somma 3223). Non contavano nel totale dal passo 9. Restano leggibili solo nella copia del database fatta prima della migrazione. Vedi DA_RIVEDERE, «D112».
+
+### D112: ogni variazione è un'abilità concessa da una fonte (2300–2419)
+
+Piano in [PIANO_D112.md](archivio/PIANO_D112.md). Cinque pacchetti, ognuno con il suo file: [D112_A.md](archivio/D112_A.md) (fondamenta), [D112_B.md](archivio/D112_B.md) (la specializzazione come fonte e il motore), [D112_C.md](archivio/D112_C.md) (lo status come fonte), [D112_D.md](archivio/D112_D.md) (interfaccia e parole), [D112_E.md](archivio/D112_E.md) (i comportamenti da ogni fonte, **in scrittura**). Revisioni `0032` (A), `0033` (C), `0034` (B). I numeri 2344–2359 e 2387–2389 sono liberi.
+
+In breve:
+- una **specializzazione** indica un'abilità del catalogo e la concede; non ha effetti né modificatori suoi;
+- uno **status** concede, vincolate, le abilità passive che portano i suoi comportamenti e i suoi numeri; *Superato da D113: lo status agisce in proprio e può anche concedere abilità (blocco «D113–D122»).*
+- **quando un'abilità passiva vale** lo dice la sua condizione d'uso (`abilita.vale_usando_id`): «usando l'abilità X o un suo discendente». Vuota = sempre;
+- due bersagli nuovi dei modificatori: `costo` e `intensita_status`;
+- superate: le scelte 1119, 1503, 1510, 1716–1724, 1957 e il blocco 2100–2133 (segnate una per una).
+
+Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacchetti: il testo completo è lì.
+
+**Pacchetto A — fondamenta: schema e condizione d'uso (2300–2319)**
+
+2300. **La `0032` segue la `0031`.** Solo aggiunte. Non legge e non tocca `characters` e `npcs`.
+2301. **La condizione d'uso è di ogni abilità passiva**, non di chi la concede. Vale per tutta l'abilità: ogni suo effetto e ogni sua riga di modificatore.
+2302. **Il database garantisce due regole** (`ck_abilita_vale_usando`): solo su una passiva, mai verso sé stessa. Che l'abilità indicata esista lo garantisce la foreign key.
+2303. **La condizione non indica un'altra abilità passiva**: una passiva non si usa. Lo rifiuta il servizio. Skill, incantesimi, miracoli e attive sono ammessi, anche archiviati.
+2304. **Nessuna regola di cancellazione** su `vale_usando_id` e `particolarita.abilita_id`: un'abilità del catalogo si archivia, non si cancella.
+2305. **Un solo punto decide se una riga vale**: `calcolo.nel_contesto`. Se l'abilità della condizione non è fra quelle in uso la riga tace, con il motivo «vale solo usando «X» o un suo discendente».
+2306. **«Discendente» si legge dagli antenati dell'azione**: in uso sono le abilità usate con tutti i loro antenati (`attivi`). «Usando Spada» è vera usando Spada, Iaido o Scherma; «usando Iaido» è falsa usando Scherma.
+2307. **Il test del «ramo fratello» è scritto con due condizioni**: il piano diceva che con Scherma in uso «usando Spada» tace, ma Scherma discende da Spada. Vale D112.
+2308. **I valori di chi agisce si ricalcolano** anche per una riga con una condizione d'uso vera (`routers/scontri.uso_azione`).
+2309. **Il bersaglio `costo`**: `risorsa_id` facoltativo (vuoto = ogni costo dell'azione). `calcolo.costo` applica D17 e ferma il risultato a zero.
+2310. **Il bersaglio `intensita_status`**: colonna nuova `modificatore.status_id`, obbligatoria per questo bersaglio e vietata per gli altri. Vale anche per gli status che ne derivano.
+2311. **I due bersagli stanno su ciò che porta modificatori**, come gli altri.
+2312. **In `modificatori.py`** `status_id` è aggiunto in scrittura, lettura, nomi e testo. Nessun comportamento di prima cambia.
+2313. **`in_azione` nel vocabolario dei modificatori**: i bersagli e le derivate che un'azione legge per chi agisce. Serve all'avviso dell'editor: nulla è rifiutato.
+2314. **`pg_abilita` e `particolarita` si indicano a vicenda** (`use_alter` nel modello; l'avviso di SQLAlchemy sull'ordine è spento in `migrations/runner.py`).
+2315. **Un'istanza ha al più una fonte che la tiene in vita** (`ck_pg_abilita_una_fonte`): `concessione_id` e `particolarita_id` mai insieme.
+2316. **Gli id non si riusano**: la `0032` ricostruisce tre tabelle e riporta i contatori degli id al valore di prima.
+2317. **Tornando indietro dalla `0032`** si perdono le righe con i due bersagli nuovi e le condizioni d'uso (quelle passive valgono sempre). Il registro dice quante.
+2318. **Un test confronta tutto lo schema**, tabella per tabella, fra un database nato dalle revisioni e uno nato dai modelli: colonne, foreign key, indici, CHECK, unicità (`test_d112_a.py`).
+2319. **I test che fissavano lo schema seguono le aggiunte**, senza cambiare ciò che provano.
+
+**Pacchetto B — la specializzazione come fonte, e il motore (2320–2343)**
+
+2320. **La specializzazione è una riga con un riferimento**: `particolarita.abilita_id`. La sua `mech` è sempre vuota. `ck_particolarita_abilita`: una specializzazione ha sempre l'abilità, una variante mai.
+2321. **Che cosa si può concedere**: un'abilità passiva o attiva del catalogo, non archiviata. È il solo controllo. Resta D69, che vale per ogni fonte: il tetto di critico e blocco lo cambia solo ciò che concede un talento. *Superata da D116 (scelte 2533, 2534): nessun controllo sul tipo di fonte del tetto; l'abilità vale chiunque la conceda, e l'editor avvisa (2535).*
+2322. **Due fonti, la stessa abilità: la regola delle concessioni.** Nessun rifiuto. Di una passiva o di un'attiva il personaggio ha una sola istanza. Se la ha già, la specializzazione nasce e il ciclo si chiude senza una seconda istanza. Finita la fonte che la teneva, l'istanza passa a un'altra fonte che la concede ancora; sparisce quando non la concede più nessuno.
+2323. **Un solo punto crea le istanze concesse da una specializzazione**: `pg_abilita.allinea_specializzazioni`, idempotente.
+2324. **Un'istanza concessa da una specializzazione non si toglie a mano**: si perde togliendo la specializzazione.
+2325. **Non si fonde** (D100): è di un'abilità passiva o attiva, che non ha gradi né cicli.
+2326. **«Crea e concedi» usa il corpo del catalogo** (`nuova` = il corpo di `POST /api/abilita`), in una sola transazione: se la specializzazione non può nascere, l'abilità non resta nel catalogo.
+2327. **«Vale usando» non è della specializzazione.** Il server accetta qualsiasi valore, anche vuoto. Proporre l'abilità del ciclo è un aiuto dell'interfaccia.
+2328. **Una specializzazione non si corregge**: si corregge l'abilità nel catalogo, oppure si toglie la specializzazione. `PATCH` resta per le varianti.
+2329. **Una richiesta scritta prima di D112** (con `mech` e `modificatori`) si legge come «da definire».
+2330. **`engine.vale` è il solo punto che decide** nel motore. L'azione porta `attivi`: l'abilità usata, i nodi del paradigma e i loro antenati. L'attacco base e le abilità delle creature non mettono in uso nulla. La regola è la stessa della scheda (`calcolo.condizione_vera`).
+2331. **Usi per ricarica e potenza si leggono «usando quell'abilità»**: contano le righe la cui condizione è vera con l'abilità e i suoi antenati. I nodi di sfera scelti al lancio non si aggiungono.
+2332. **Le righe di costo e intensità viaggiano con la passiva** verso il motore. Quelle di un'abilità avuta per uno status si leggono dallo stato, dal vivo: così non contano due volte.
+2333. **Il costo** non scende mai sotto zero. Vale per i costi in una risorsa, al lancio e a turno; stack e cariche non cambiano.
+2334. **L'intensità di uno status** cambia solo se chi lo causa sta compiendo un'azione. Applicato dal Master o da uno scatto non cambia. Il numero resta scritto sull'istanza.
+2335. **Gli effetti «al lancio» di una passiva che vale si aggiungono all'azione**, sugli stessi bersagli e con lo stesso tiro. Anche per una passiva senza condizione d'uso: si aggiungono a ogni azione, attacco base compreso. Domanda in DOMANDE_IN_SOSPESO. *La domanda ha risposta in D115: vale per ogni azione, con un avviso nell'editor (scelta 2573).*
+2336. **Ciò che un'azione crea riapre la stessa azione** (effetto mantenuto, canalizzazione, bomba, trappola). Uno status non tiene sveglia nessuna passiva fuori dalle azioni.
+2337. **Gli scontri salvati prima di D112 si caricano senza errori**: `esclusi`, le voci `spec:` e `specializzazioni` su uno status si ignorano.
+2338. **La `0034` segue la `0033`** (nata dopo la `0032`, ricucita all'unione).
+2339. **La conversione.** Ogni specializzazione di prima diventa una passiva «‹Abilità›: maestria del ciclo ‹n›», con la meccanica e le righe di prima e la condizione «usando ‹l'abilità›». Il registro segna «DA RIVEDERE» quelle con bonus a statistiche, massimi o difese o con effetti «sempre»: con la condizione d'uso non agiscono.
+2340. **Che cosa la `0034` toglie**: `modificatore.particolarita_id` con i suoi vincoli (`voce_id` diventa obbligatorio) e la tabella `status_istanza_specializzazione`. Tornando indietro tornano, vuote.
+2341. **La provenienza** dice anche l'abilità avuta da una specializzazione: `fonte_tipo: "specializzazione"`, `fonte_id` vuoto.
+2342. **Fuori dall'elenco dei file del pacchetto**: `calcolo.spiega` porta `condizione`; `modificatori.valide_per_nuova`; gli aiuti di due file di test.
+2343. **Tornare indietro oltre la `0032` e poi avanti** dà alle specializzazioni un'abilità nuova, vuota. Succede solo nei test.
+
+**Pacchetto C — lo status come fonte (2360–2386)**
+
+*Superato in gran parte da D113: la `0036` (pacchetto A) rimette sugli status comportamenti e righe e toglie le passive e le concessioni della `0033`. Le scelte cambiate sono segnate una per una.*
+
+2360. **La `0033` segue la `0032`.** Solo dati, più una colonna tolta (`status.mech`). *I dati che la `0033` ha spostato tornano sugli status con la `0036` (D113, scelte 2500–2508).*
+2361. **Quali flag restano sullo status** (`status.FLAG_PROPRI`): `si_rompe_colpito`, `si_rompe_agisce`, `invisibilita`, `valore_negativo`, `termina_con_scontro`, `persiste_alla_morte`, `malus_morte`, `bonus_morte`, `rimosso_dal_riposo`, `avvisa_scadenza`. Gli altri 27 sono comportamenti e stanno sulle passive. *Superata da D113 (pacchetto A, scelta 2501): ogni flag di `status.FLAG_STATUS`, comportamenti compresi, sta di nuovo sullo status; `FLAG_PROPRI` è tolto.*
+2362. **Una passiva per comportamento**: la più vecchia passiva non archiviata con quel flag. Il programma la cerca dal flag, mai dal nome. *Superata da D113 (scelte 2501, 2505): la `0036` toglie queste passive, riconosciute dalla forma.*
+2363. **I nomi** sono quelli del piano. Se il nome c'è già nasce con « (passiva)» in coda: nei dati di partenza succede una volta, «Furto di vita (passiva)». *Superata da D113: quelle passive non esistono più (scelta 2501).*
+2364. **Le tre passive dei modificatori**: «Corpo provato dalla morte» (lo status con `malus_morte`), «Esperienza della rinascita» (`bonus_morte`), «Tutto sul piatto» (lo status «All In»). Ogni altro status con righe proprie: «Effetto di ‹nome›». *Superata da D113: la `0036` riporta le righe sugli status e toglie le tre passive (scelta 2501); la `0039` riconosce «All In» dalla struttura, non dal nome (scelta 2576).*
+2365. **`modificatore.fonte` sulle righe spostate diventa `passiva`.** Se la riga conta come attiva o passiva lo decide da dove il portatore ha l'abilità (2370). *Superata da D113 §2: la colonna `modificatore.fonte` non c'è più (`0037`, scelte 2520–2523); in corso o permanente lo decide chi porta la riga.*
+2366. **La revisione non crea le istanze per chi ha già uno status addosso**: i numeri non ne hanno bisogno. Nei dati veri non c'è nessuno status addosso. *Superata da D113: non ci sono istanze da creare, lo status porta da sé ciò che fa (pacchetto A).*
+2367. **Tornando indietro dalla `0033`** comportamenti e modificatori tornano sugli status. Passive e concessioni restano nel catalogo. *Vale ancora per la `0033`. Oggi è la `0036` a riportare tutto sugli status (scelta 2501), e la sua discesa rifà la `0033` (scelta 2508).*
+2368. **`status.definizioni` ricompone** flag e righe dalle passive concesse in modo vincolato, proprie ed ereditate. Una concessione non vincolata non conta. *Superata da D113 (pacchetto A): `status.definizioni` non ricompone più nulla; legge flag e righe dello status, propri ed ereditati.*
+2369. **Per i numeri vale la definizione, non l'istanza dell'abilità**: così una creatura, che non ha abilità del catalogo, e un personaggio leggono le stesse righe. *Superata da D113 (pacchetto A): il salto è tolto; una passiva concessa da uno status conta come ogni altra, effetto permanente, e non scala con gli stack (scelta 2512).*
+2370. **Attivo o passivo (D17)**: una riga avuta per uno status addosso è `attiva`, attivata quando lo status è stato applicato. Domanda in DOMANDE_IN_SOSPESO. *Superata da D113 §2 (scelta 2520): una riga di uno status è un effetto in corso, una riga di un'abilità passiva un effetto permanente, chiunque la conceda. La domanda è chiusa.*
+2371. **Il nome nella spiegazione** è quello dell'abilità; sotto, lo status con gli stack («da Debolezza post-mortem ×2»). Con uno status nascosto (D53) il giocatore non legge né l'uno né l'altro. *Superata da D113 (scelta 2518): le righe sono dello status, senza un'abilità in mezzo; con uno status nascosto portano solo `nascosto`.*
+2372. **Lo status «Modifica»** legge ancora bersaglio e valore dall'istanza; nella spiegazione porta il nome della passiva «Statistica modificata». *Superata da D113 (pacchetto A): «Modifica» si riconosce dal flag `stat_mod` della definizione; la passiva «Statistica modificata» concessa dallo status non c'è più.*
+2373. **Una passiva con una condizione d'uso concessa da uno status**: sulla scheda vale durante l'azione giusta; verso il motore le sue righe non viaggiano. Limite noto, da chiudere con il pacchetto E. *Superata da D113 (pacchetto A, scelta 2513): una passiva concessa da uno status è un'abilità come le altre e arriva al motore con `uso.per_motore`.*
+2374. **Una riga senza valore su una passiva** è accettata: vale l'intensità di chi concede (l'istanza dello status, o `parametri.valore` della concessione). Senza un'intensità tace, e la spiegazione dice «manca l'intensità».
+2375. **`parametri.valore` sulla concessione di un'abilità**: un numero, accanto a `grado`.
+2376. **`imposta_di_voce` rifiuta uno status**, con il messaggio delle altre fonti (D82). *Superata da D113 (pacchetto A): `imposta_di_voce` accetta le righe di uno status; `/api/status` le scrive in `modificatori`.*
+2377. **I due gesti rapidi** degli status (`comportamenti`, `bonus`) aggiungono concessioni e non tolgono mai. *Superata da D113 (scelta 2514): `comportamenti` e `bonus` su uno status rispondono 422 a tutti (D118).*
+2378. **Un comportamento scritto in `flags` è rifiutato**, non tradotto in silenzio. *Superata da D113 (pacchetto A): `flags` accetta ogni flag di `FLAG_STATUS`, comportamenti compresi.*
+2379. **Il bonus di uno status nasce vincolato.** *Superata da D113 (scelta 2515): ogni concessione nasce non vincolata se non è detto altrimenti, anche da uno status (D82).*
+2380. **D53 e l'abilità concessa**: una passiva avuta per uno status nascosto non compare nella scheda del giocatore. Per un'attiva o una skill resta com'era. *Corretta da D113 (scelta 2513): un'abilità avuta per uno status nascosto si vede, passiva o attiva, senza il nome dello status.*
+2381. **Stessa passiva da uno status e posseduta di suo**: contano entrambe. Domanda in DOMANDE_IN_SOSPESO.
+2382. **Il seed** scrive lo stesso catalogo della revisione. Un test li confronta.
+2383. **`Status.mech` tolta dal modello.**
+2384. **`flags[].modificatore` in `/api/status`**: vero = è un comportamento; falso = è un flag dello status. *Rivista da D113 (pacchetto A): resta, per raggruppare i flag nell'editor; ma ogni flag, comportamento compreso, si scrive sullo status.*
+2385. **`status` nel vocabolario dei modificatori**, per il bersaglio `intensita_status`.
+2386. **I test che fissavano il catalogo** sono aggiornati dove leggevano righe o comportamenti sullo status.
+
+**Pacchetto D — interfaccia e parole (2390–2399)**
+
+2390. **«Vale usando» è un campo del modulo dell'abilità.** Da Mondo → Abilità parte vuoto; dalla chiusura di un ciclo parte sull'abilità del ciclo. Si cambia e si toglie.
+2391. **Una sola forma per «scegli o crea l'abilità concessa»**, usata dalla scheda e dalla richiesta di specializzazione.
+2392. **Una specializzazione non si riscrive: si toglie.** La matita resta per le varianti.
+2393. **La provenienza sulla scheda** («dalla specializzazione di Dardo Arcano, ciclo 1») si ricava dai due id.
+2394. **Un solo editor dei modificatori**, senza limiti per chi concede. L'editor delle concessioni ha il campo «intensità» anche per un'abilità passiva. *Corretta da D113 (scelta 2516): l'editor delle concessioni non ha più la proprietà `status`; il campo «intensità» c'è per ogni fonte.*
+2395. **I due bersagli nuovi nell'editor**: «Costo dell'azione» (risorsa facoltativa) e «Intensità di uno status applicato» (status obbligatorio).
+2396. **Gli avvisi non bloccano**: una riga con condizione d'uso su un valore che nessuna azione legge; l'effetto «quando vieni colpito» con una condizione d'uso. Si salva lo stesso.
+2397. **Lo status nell'editor**: si scrivono le concessioni e i flag «quando finisce e altre regole»; comportamenti e numeri si leggono soltanto, ricomposti dal server. *Superata da D113 (pacchetto A, §4.5 del piano): comportamenti e righe dello status si scrivono di nuovo nel suo editor; le concessioni restano per ciò che lo status concede.*
+2398. **L'interfaccia non afferma ciò che non sa**: senza `vale_usando` non scrive «vale sempre».
+2399. **Il test sulle parole guarda i sorgenti del frontend**, commenti compresi.
+
+**Pacchetto E — i comportamenti da ogni fonte (2400–2419)**
+
+Dettagli in [D112_E.md](archivio/D112_E.md). Il motore legge i comportamenti da ogni abilità passiva posseduta, qualunque fonte la conceda (piano §10), rispettando la condizione d'uso e senza contare due volte ciò che arriva da uno status. Chiude i limiti della scelta 2373 e del punto 8 di §4.3 del piano. Nessuna revisione.
+
+2400. **La via scelta: l'abilità passiva porta i suoi comportamenti, e `statuses`/`has` li leggono.**
+2401. **La forma di ciò che `statuses` restituisce per una passiva.**
+2402. **L'intensità di un comportamento di una passiva.**
+2403. **Niente doppio conteggio: l'istanza avuta per uno status non porta comportamenti.** *Superata da D113 (pacchetto A): `uso._per_uno_status` è tolta; una passiva concessa da uno status porta i suoi comportamenti come ogni altra, e lo status porta i suoi.*
+2404. **Due fonti diverse non sono un doppio conteggio.**
+2405. **La condizione d'uso di un comportamento dato da uno status sta sull'istanza.** *Superata da D113 (scelta 2510): un comportamento proprio di uno status non ha condizione d'uso.*
+2406. **Come `statuses` sa che cosa il combattente sta usando.**
+2407. **Fuori dalle proprie azioni la condizione d'uso è falsa, anche per un comportamento.**
+2408. **Le righe con una condizione d'uso di uno status viaggiano nella tabella del motore.** *Superata da D113 (scelta 2510): la tabella del motore non porta più condizioni sulle righe degli status.*
+2409. **Nessun doppio conteggio fra scheda e motore per quelle righe.**
+2410. **Lo status «Modifica» con una condizione d'uso.** *Superata da D113 (scelte 2510, 2561): niente condizione d'uso sullo status; `porta` legge solo vero o falso.*
+2411. **Ciò che un comportamento consuma resta scritto sul combattente.** *Superata da D119 (PIANO_D113 §13.1, scelte 2564–2566): consumare lo scudo o il salvavita di una passiva è un uso, che la fa ricaricare come dice la sua meccanica; senza ricarica torna intero subito dopo.*
+2412. **Danno e cura a turno di una passiva.**
+2413. **Comportamenti che chiedono un dato dell'istanza.** *Superata da D121 (scelte 2610–2619): il dato sta sull'abilità, per id, è una lista ed è obbligatorio; senza il dato il comportamento non agisce (2614).*
+2414. **`mod` di un'istanza già nello stato di uno scontro aperto non si ricompone.**
+
+2415–2419 sono liberi.
+
+**Unione**
+
+- La catena delle revisioni è `0031` → `0032` → `0033` → `0034` → `0035`.
+- **Il test sulle parole c'è anche per il backend**: `tests/test_d112_parole.py` cerca in tutta `backend/app` (codice, messaggi, documentazione nel codice), senza escludere nessun file, con la stessa regola del frontend (scelta 2399).
+- L'aggiunta a D107 (la colonna `pg_statistica.titoli`, revisione `0035`) è nelle scelte 2225–2228.
+
+### D113–D122 (2500–2649)
+
+Piano in [PIANO_D113.md](archivio/PIANO_D113.md). Quattro pacchetti per D113–D119, ognuno con il suo file: [D113_A.md](archivio/D113_A.md) (lo status agisce in proprio), [D113_B.md](archivio/D113_B.md) (effetti in corso e permanenti, contributo di una statistica, tetto), [D113_C.md](archivio/D113_C.md) (anatomia di una fonte), [D113_D.md](archivio/D113_D.md) (Fortuna nei tiri, ricariche delle passive, «alla scadenza applica», Re dei Giochi); più [D120_D122.md](archivio/D120_D122.md) (effetto aggiunto, dato di un comportamento, regola di ramo). Revisioni `0036` (A), `0037` (B), `0038` (C), `0039` (D, fase 2), `0040` (D120), `0041` (D121), `0042` (D122). I numeri 2580–2599, 2607–2609 e 2635–2649 sono liberi.
+
+In breve:
+- uno **status** agisce in proprio: comportamenti e righe di modificatore stanno sullo status. Può anche concedere abilità, con le regole di ogni concessione;
+- **effetto in corso** (una riga di uno status) ed **effetto permanente** (una riga di un'abilità passiva o della lista di una fonte) prendono il posto di «attiva» e «passiva». Lo decide chi porta la riga: la colonna `modificatore.fonte` sparisce;
+- un bersaglio nuovo, il **contributo di una statistica** (`fattore`, `divisore`): vale in ogni formula che legge quella statistica. L'Evasione ha due termini;
+- titolo, talento, classe e razza hanno la loro lista **«Statistiche che dà»** (`fonte_statistica`, più `dono_statistica` per i bonus non vincolati consegnati);
+- il **Bonus Fortuna entra nei tiri** di chi agisce; **scudo e salvavita di una passiva** si ricaricano come dice la sua meccanica; ogni status può avere un **«alla scadenza applica»**; Re dei Giochi, All In e Sfortuna come in D113 §4;
+- **il tetto non guarda la fonte** (D116): l'editor avvisa, non blocca;
+- l'**effetto aggiunto** sull'istanza di uno status (D120), il **dato di un comportamento** sull'abilità (D121), la **regola di ramo** al posto della categoria (D122; via anche `trasforma`);
+- superate o corrette, nel blocco D112: le scelte 2321, 2360–2373, 2376–2380, 2384, 2394, 2397, 2403, 2405, 2408, 2410, 2411, 2413 (segnate una per una).
+
+Qui sotto le scelte sono in forma breve, con gli stessi numeri dei file dei pacchetti: il testo completo è lì.
+
+**Pacchetto A — lo status agisce in proprio (2500–2519)**
+
+2500. **La `0036` segue la `0035`.** È la prima della catena `0036` → `0037` → `0038`; all'unione non cambia.
+2501. **Che cosa è «della `0033`» si riconosce dalla forma**, mai dal solo nome: nome e descrizione che la `0033` scrive, un solo flag oppure solo righe, nessuna condizione d'uso, mai modificata (`version` 1). La concessione: vincolata, senza parametri, rarità e limite.
+2502. **Una concessione indicata da qualcosa non si tocca** (istanze, consegne, insight): la coppia status → passiva resta e il registro lo dice.
+2503. **La passiva dei modificatori concessa anche da un'altra fonte non si tocca**: lo status continua a concederla. Il piano la toglieva e lasciava lo status senza numeri. Nei dati veri non succede.
+2504. **Quando una passiva è «indicata»**: le foreign key lette con l'ispettore, più le scritture `voce:<id>` e `"abilita_id"` nei testi. Nel dubbio si tiene.
+2505. **Si guardano solo le passive concesse da uno status** all'inizio della revisione; le altre sono abilità del catalogo come tutte.
+2506. **Il registro** ripete gli avvisi («continua a concedere», «resta») a ogni esecuzione.
+2507. **`voce` con AUTOINCREMENT**: il contatore si porta all'id più alto prima di cancellare. Sui dati veri la prossima voce è la 148.
+2508. **Tornando indietro** la discesa rifà la trasformazione della `0033`, copiata nella revisione; le passive rinascono con id nuovi.
+2509. **`flags_propri` resta dentro `status.definizioni`**, per il seed e i test; l'API non lo manda e l'editor lo ricava.
+2510. **Nessuna condizione d'uso sullo status**: via `condizioni_di`, `mod_di` scrive solo vero, la tabella del motore non porta condizioni.
+2511. **`FONTE_PER_TIPO` riprende `status`** finché la `0037` non toglie la colonna `fonte`; all'unione vince la versione del pacchetto B.
+2512. **L'intensità di una passiva concessa da uno status**: `parametri.valore` della concessione, altrimenti l'intensità dell'istanza dello status. Non scala con gli stack: è un effetto permanente.
+2513. **D53 e l'abilità concessa (correzione di 2380).** Un'abilità avuta per uno status nascosto si vede, passiva o attiva, con la fonte «un effetto nascosto»; la passiva arriva anche al motore.
+2514. **`comportamenti` e `bonus` su `/api/status`: 422 per tutti** (D118), con il messaggio che dice di usare `flags` e `modificatori`.
+2515. **`aggiungi_bonus` resta per ogni fonte**, senza `BONUS_VINCOLATO`: una concessione nasce non vincolata se non è detto altrimenti.
+2516. **L'editor delle concessioni**: via la proprietà `status`; il campo «intensità» per ogni passiva concessa; l'avviso di D90 con la proprietà `riapplicabile`.
+2517. **Il seed** scrive flag e righe sugli status, come la `0036`. Un test confronta i due cataloghi.
+2518. **Le righe di uno status nascosto** portano nella spiegazione solo `nascosto`: non c'è più un'abilità in mezzo da mostrare.
+2519. **I test**: `test_d113_a.py` nuovo, `test_d112_c.py` riscritto; gli altri tornano a scrivere comportamenti e righe sullo status.
+
+**Pacchetto B — effetti in corso e permanenti, contributo, tetto (2520–2539)**
+
+2520. **`effetto` su ogni modificatore raccolto** (`permanente` o `in_corso`). Fra due `imposta` prevale quello in corso, poi l'ultimo attivato. Senza `effetto` vale permanente.
+2521. **Nella spiegazione il tipo è `effetto_tipo`**: la chiave `effetto` è già il testo da leggere («= 50»).
+2522. **Le righe per gli editor dicono `effetto`**, deciso in un punto solo da chi porta la riga (`effetto_di`).
+2523. **La `0037` toglie `fonte`.** Tornando indietro la colonna si riempie da chi porta la riga, poi diventa NOT NULL. Idempotente.
+2524. **Il CHECK del contributo chiede `parametro IS NOT NULL`**: senza, una riga senza parametro passerebbe.
+2525. **`rules.Contributi` legge ogni termine**: statistiche di sistema per codice, emergenti per flag, formule-dato per id.
+2526. **Un termine senza id di statistica** vale valore × molt / divisore: nessun modificatore lo raggiunge.
+2527. **Gli esiti dei contributi entrano nella spiegazione della derivata**, una volta per statistica e parametro, con il nome della passiva.
+2528. **`derived[].contributi` senza nomi**: i nomi li porta la spiegazione, già filtrata per chi legge (D53).
+2529. **Ogni derivata ha la sua `explain`, scritta con `k.testo`.** Il testo di prima resta uguale; con un contributo cambiato si legge «1333×2 / 20».
+2530. **Evasione**: «DEX / 20 + LCK / 20 %». Il termine della Fortuna c'è solo se il personaggio ha la statistica.
+2531. **Formule-dato**: ogni termine su una statistica si legge come contributo; un termine sul massimo di un'altra risorsa resta com'era.
+2532. **Vocabolario**: il divisore ha predefinito vuoto (dipende dalla formula); `contributo` e `bonusFortuna` sono fra ciò che un'azione legge.
+2533. **D116 nel calcolo**: via `FONTE_DEL_TETTO` e `MOTIVO_TETTO`; `tetto_esito` applica ogni riga sul tetto e dice chi l'ha cambiato.
+2534. **D116 nella scrittura**: via ogni controllo sul tipo di fonte del tetto. Resta «un tetto è un numero maggiore di 0».
+2535. **L'avviso del tetto** riconosce una riga sul parametro `tetto` di una derivata. Avviso, non errore.
+2536. **Tipi del frontend**: `DerivedRow` riceve `contributi`; il tooltip ripete solo i termini cambiati.
+2537. **Le parole**: i test cercano anche «effetto attivo/passivo» e «fonte attiva/passiva». Cambiati solo commenti ed etichette.
+2538. **Aiuti dei test**: `senza_id_risorse` toglie anche `statistica_id` dai contributi.
+2539. **`copri_statistica`** raggruppa le righe senza `fonte`.
+
+**Pacchetto C — anatomia di una fonte (2540–2559)**
+
+2540. **Un modulo solo per le due tabelle**: `app/statistiche_fonte.py`. Gli altri le toccano solo attraverso di lui; un test lo controlla.
+2541. **`fonte_statistica`**: fonte, statistica, valore diverso da 0, vincolata (predefinito no); una riga per fonte e statistica. Solo titolo, talento, classe e razza: uno status agisce in proprio.
+2542. **`dono_statistica`**: il bonus non vincolato consegnato a un PG o a un PNG. Tolta la riga dalla fonte, il dono resta e dice sempre da dove viene.
+2543. **Le righe vincolate seguono le fonti delle concessioni vincolate** (`concessioni.vincolanti`): per le classi, l'attuale e le sue madri (D80).
+2544. **Il dono nasce a ogni acquisizione della fonte**, per ogni riga non vincolata. Nessun limite di consegne.
+2545. **Una riga aggiunta a una fonte già detenuta**, se non vincolata, si consegna subito ai detentori. Cambiarne il valore non tocca i doni già fatti.
+2546. **Nel calcolo ogni riga è una `somma` permanente sulla statistica**: «Fortuna (titolo Re dei Giochi) +10», contata anche nella colonna «Titoli».
+2547. **Il dono di una fonte persa** dice da dove viene, ma non conta più nella colonna «Titoli» (D21).
+2548. **Righe e doni valgono per PG e PNG**; una creatura non ha fonti.
+2549. **Le API delle quattro fonti**: `statistiche` sostituisce l'elenco intero. 422 per una statistica che non c'è, un valore 0 o non finito, una statistica ripetuta, più di 50 righe.
+2550. **`modificatori` su una fonte resta rifiutato** (D82), con l'aiuto «per un bonus fisso usa «statistiche»». Il gesto `bonus` resta.
+2551. **La Forgia** scrive i bonus di titoli e razze nella lista, vincolati come prima.
+2552. **L'editor**, nell'ordine di D113 §3: nome e descrizione, «Statistiche che dà», abilità passive concesse, abilità attive concesse, altro che concede; poi il gesto «bonus».
+2553. **Le funzioni pure** stanno in `frontend/src/lib/statisticheFonte.ts`, con i loro test.
+2554. **Che cosa la `0038` converte**: solo una passiva di sole righe `statistica` + `somma`, concessa solo da fonti con la lista, mai del personaggio né indicata da altro. Altrimenti resta com'è.
+2555. **Che cosa si toglie**: la concessione e le istanze vincolate; la passiva solo se nessuno la indica più.
+2556. **Il registro** dice le passive convertite e quelle tenute; le altre non si nominano: sono abilità.
+2557. **Prima e dopo l'unione** la `0038` scrive `fonte` solo se la colonna c'è.
+2558. **Tornando indietro** ogni fonte con righe torna a concedere una passiva con quelle righe. Si perde un dono che la passiva non rappresenta, e il registro lo dice.
+2559. **Sui dati veri** la `0038` crea le due tabelle vuote: nessuna conversione, nessun numero cambia. Il seed scrive i titoli di esempio con la lista.
+
+**Pacchetto D — Fortuna nei tiri, ricariche delle passive, «alla scadenza applica», Re dei Giochi (2560–2579)**
+
+2560. **Il Bonus Fortuna è un valore di combattimento** (`STAT_SCONTRO`), non in `DEFAULT_STATS`: chi non lo porta ha 0.
+2561. **`porta` legge solo vero o falso.** La forma a elenco, tenuta finché il pacchetto A non era unito, è cancellata all'unione.
+2562. **Tiro per colpire**: il Bonus Fortuna si somma dopo i limiti 5–95, senza altri limiti.
+2563. **Tiro del critico**: tutto ciò che si aggiunge, Bonus Fortuna e «+N% critico» di un effetto, sta sotto il tetto.
+2564. **Una passiva ha un uso** se la ricarica non scorre o le restano usi (`engine.disponibile`). Gli usi dati dal vivo da uno status non si leggono: limite noto. *Superato da 3301: lo scudo e il salvavita leggono anche gli usi che uno status dà dal vivo.*
+2565. **Durante la ricarica sparisce solo ciò che si consuma** (scudo, salvavita); gli altri comportamenti della stessa passiva restano.
+2566. **`segna_uso` è la parte di `pay` che conta l'uso**; la chiamano `pay` e `spendi`.
+2567. **Gli usi per ricarica di una passiva si scrivono dall'editor**: all'unione è tolto `SENZA_USI`.
+2568. **`status.alla_scadenza` sta in `status.py`**, dopo `passa`.
+2569. **Il tempo oltre la scadenza.** Il nuovo status nasce con `secondi − oltre`; se basta a farlo scadere, scatta subito il suo seguito. Se lo status è già addosso si somma e la catena si ferma. Al più `MAX_SCADENZE` = 100 passaggi.
+2570. **Chi applica lo status «alla scadenza»**: nessun combattente, veicolo `sistema`, stack 1. Nascosto se lo era lo status scaduto; si applica anche se archiviato.
+2571. **In scontro scatta in `end_turn_of`**, dopo le reazioni al tempo.
+2572. **Fuori dagli scontri, lo stesso `add_status`**, in `passa_tempo` e in `Scorrere`. Il racconto aggiunge «alla scadenza: …».
+2573. **Gli avvisi dell'editor** (D115 e §13.1 del piano) stanno in `AvvisiCondizione`.
+2574. **D114 era già vero**: solo il test.
+2575. **«Alla scadenza applica» non indica lo status stesso.** Diversamente dal piano, lo rifiutavano il servizio (422) e il database (`ck_status_alla_scadenza_altro`); una catena fra status diversi restava possibile, fermata da `MAX_SCADENZE`. La coppia si eredita intera; i secondi sono un intero da 1 in su. *Rivista all'unione (D119): uno status può indicare sé stesso in «alla scadenza applica». Il servizio non lo rifiuta più e il vincolo `ck_status_alla_scadenza_altro` è tolto dalla stessa revisione `0039` (mai girata sui dati veri, che sono alla `0035`). Una catena che gira la ferma `MAX_SCADENZE`; un test prova uno status che si riapplica alla scadenza.*
+2576. **La `0039` trova le voci per struttura, in coppie** (la passiva e il titolo che la concede, lo status, l'attiva), mai dal nome. Un pezzo che manca o è doppio non si tocca.
+2577. **L'attiva non si tocca; le descrizioni cambiano solo se sono ancora quelle del seed.** Sulle voci cambiate `version` sale di uno.
+2578. **La Sfortuna nasce una volta** e, tornando indietro, si cancella solo se nessuno la indica.
+2579. **Il seed scrive lo stesso catalogo.** Se la Fortuna non c'è ancora, la fa nascere il seed dei titoli (e la `0039` su un database nuovo).
+
+**D120, D121, D122 (2600–2634)**
+
+2600. **Le due tabelle di PIANO_D113 §4.6**: `aggiunta_status` (passiva, status, status aggiunto, intensità facoltativa) e `status_istanza_aggiunta` (sull'istanza, CASCADE). Tutto per foreign key.
+2601. **Sull'istanza l'intensità è già un numero**: quella vuota si risolve alla nascita (D114).
+2602. **Solo quando chi applica sta agendo**, con la condizione d'uso della passiva. Uno status dato dal Master, per soglia, per combinazione o «alla scadenza» non riceve aggiunte.
+2603. **Un'aggiunta porta ciò che lo status aggiunto fa da sé**, non ciò che concede.
+2604. **Nel motore un'aggiunta non è uno status**: non si dissolve, non si ruba, non conta per regola di ramo, combinazioni e soglia. Finisce con l'istanza.
+2605. **Uno scudo o un salvavita aggiunto si consuma sull'istanza**; l'istanza resta.
+2606. **Fuori dagli scontri** la scheda legge le righe delle aggiunte e `status_istanze.di` le mostra.
+2610. **`abilita_dato`: una riga per elemento della lista**, con uno solo fra ogni tipo, tipo di danno, statistica, derivata. Un solo modulo: `app/dati_comportamento.py`.
+2611. **Il dato di «Statistica modificata»**: una statistica per id o una derivata per chiave. Sulla scheda una riga `aumenta` per elemento, effetto permanente.
+2612. **Provocazione e legame su una passiva non si salvano**: il loro dato è un combattente, che solo l'istanza di uno status conosce.
+2613. **Il danno a turno di una passiva resta com'era** (danno puro): non chiede un dato.
+2614. **Senza dato non agisce**: non arriva al motore né alla scheda. Il flag resta sull'abilità e l'editor avvisa.
+2615. **La lista da riferire**: la `0041` la scrive nel registro; il catalogo la manda in ogni momento (`senza_dato`).
+2616. **Gli status non cambiano**: tengono il dato sull'istanza. D121 riguarda le abilità.
+2617. **Modificare i comportamenti ricontrolla il dato**; un `PATCH` senza quei campi non tocca nulla.
+2618. **«Crea e concedi» chiede lo stesso**: dato, aggiunte ed eccezioni come `POST /api/abilita`.
+2619. **L'editor in un gesto**: «Su che cosa agisce» sotto il comportamento; «Crea una simile» parte da un'abilità esistente.
+2620. **Colonne e tabelle**: su `status` `unibile`, `priorita`, `eccezione_priorita`; `status_genitore` come `abilita_genitore` (D99).
+2621. **L'eredità con più genitori**: `unibile` vale «no» se un genitore lo dice; vale la priorità più alta; gli altri campi dal più vicino, a pari distanza dal primo genitore.
+2622. **La regola in un punto solo**: `status.regola_di_ramo`, chiamata solo da `engine.add_status`, da cui passa ogni status applicato.
+2623. **Chi perde.** Se il nuovo perde anche contro uno solo, non si applica; altrimenti si tolgono tutti quelli che perdono, con `rimuovi`.
+2624. **Uno status posseduto come tratto non si toglie**: è il nuovo a non applicarsi.
+2625. **Le eccezioni delle due istanze contano entrambe**; fra quella dello status e quella data da una passiva vale la più alta.
+2626. **L'eccezione da una passiva** (`eccezione_status`) si scrive sull'istanza alla nascita, con la condizione d'uso della passiva.
+2627. **Lo stesso status riapplicato** non passa dalla regola.
+2628. **Combinazione con il risultato vuoto**: accettata, i due status si tolgono e non nasce nulla. Due regole uguali non si scrivono.
+2629. **La conversione (PROPOSTA_D122)**: ogni categoria, riconosciuta dalla colonna, diventa un capostipite con `unibile` = no. Sui dati veri solo «Forma».
+2630. **Via `trasforma`**: una trasformazione è l'applicazione di uno status derivato da «Forma». La revisione elenca le meccaniche che la usano (nessuna).
+2631. **`categoria` nell'API: 422 per tutti** (D118), con il messaggio che dice come si fa ora.
+2632. **Tornando indietro** `categoria` torna (`forma` per i capostipiti con «no»); le combinazioni vuote si tolgono.
+2633. **Dove uno status si applica senza il motore** (consegna non vincolata, blocco di D89) passa dalla stessa regola.
+2634. **I diciotto casi della simulazione sono test** (`test_d120_d122.py`); i casi 12 e 13 cambiano perché l'eccezione opposta non esiste.
+
+**Unione**
+
+- La catena delle revisioni è `0035` → `0036` → `0037` → `0038` → `0039` → `0040` → `0041` → `0042`.
+- La `0040` è nata dopo la `0038`, mentre la `0039` nasceva in parallelo; all'unione è ricucita sulla `0039`.
+- Sullo status restano i campi di tutti e due i lati: «alla scadenza applica» (`0039`) e la regola di ramo (`0042`: `unibile`, `priorita`, `eccezione_priorita`). `categoria` non c'è più.
+- Fatto all'unione ciò che i pacchetti annunciavano: vince la versione di B senza `fonte` (2511), `porta` senza la forma a elenco (2561), via `SENZA_USI` (2567).
+- **Correzione su 2575** (D119): uno status può indicare sé stesso in «alla scadenza applica». Tolto il rifiuto dal servizio e il vincolo `ck_status_alla_scadenza_altro` dalla `0039`; `MAX_SCADENZE` ferma una catena che gira; un test lo prova.
+
+### D123–D132 (2700–2849)
+
+Tre pacchetti, ognuno con il suo file: [D124_D126.md](archivio/D124_D126.md) (scelte 2700–2733), [D127_D130.md](archivio/D127_D130.md) (2750–2791), [D131_D132.md](archivio/D131_D132.md) (2800–2830). Revisioni `0043`, `0044`, `0045`.
+
+In breve:
+- una **durata nuova, «finché l'origine lo mantiene»** (`status_istanza.finche_origine`, `Azione.finche_origine` nelle meccaniche): l'istanza ricorda chi la mantiene (PG, PNG o esemplare) e con quale abilità. Un'unica funzione fuori dagli scontri (`status_istanze.controlla_mantenuti`) e il motore in scontro la tolgono con `rimuovi`;
+- il **gruppo** (`gruppo`, `gruppo_membro`, scritti solo da `app/gruppi.py`), «Gruppo di Alba Chiara» con gli 8 PG; `gruppi.insieme` decide chi è insieme; l'azione del Master **«Esce dallo scontro»**; alla chiusura di uno scontro si toglie solo uno status mantenuto da un'origine fuori dal gruppo del portatore;
+- **nessun danno senza tipo**: il tipo di una formula di danno è obbligatorio; il danno a turno e il danno riflesso di una passiva chiedono un solo tipo (`dati_comportamento.UN_SOLO`); uno status che infligge danno senza tipo non si salva. Riflesso e quota del legame passano dalla funzione del danno senza diventare colpi; l'esecuzione porta la vita a zero. «Spine» ha il tipo `fisico` (revisione `0044`; **confermato dall'autore il 27/11/2026**);
+- **la forma dell'applicazione di uno status** (`app/applicazione.py`: `CampiApplicazione`, `Applicazione`), usata dall'applicazione a mano e da «alla scadenza applica» (tabella `status_alla_scadenza`). *Dalla 0052 anche le meccaniche delle abilità (scelte 3304–3307).*
+- l'**avviso** dell'editor quando si aggiunge come effetto uno status che concede abilità (D132).
+
+### D171–D180: le risposte sugli oggetti (3200–3219)
+
+Revisione `0051`. Le regole sono in [REGOLE/oggetti.md](REGOLE/oggetti.md); i test in `test_oggetti_d.py`.
+
+3200. **Il parametro dell'armatura (D171)** si chiama `armatura` per Difesa e Difesa magica e `scudo` per Blocco (`rules.PARAMETRO_ARMATURA`, `PARAMETRO_SCUDO`): è un parametro della formula come il divisore dell'evasione, e una passiva lo indica con `derivata` + `parametro`. Il termine VIT/100 (INT/100) entra fra i contributi della formula solo se il parametro non è 0, STR/40 solo se il blocco dello scudo è più di 0: senza armatura la spiegazione resta «VIT/10». Nessun dato da convertire: né il seed né i dati veri hanno un `somma` sul valore di queste derivate (la conversione della `0050` non portava i bonus).
+3201. **La proposta «vincolata» (D172) è un dato del tipo di fonte** (`registra_fonte(..., vincolata_proposta=True)` per l'oggetto), non un caso degli oggetti: `RigaIn.vincolata` vuota prende la proposta della fonte, e un oggetto concesso resta non vincolato (D170). Vale anche per un bonus scritto nell'editor di un oggetto (la passiva è un'abilità che l'oggetto concede). L'editor riceve la proposta dal server (`vincolata_proposta` nella sezione del catalogo).
+3202. **Una consegna sola (D173) è il limite di consegne di D90 che vale 1** quando la concessione non ne dichiara uno (`registra_fonte(..., una_consegna=True)`, `concessioni.limite_di`): il conto c'è già (`consegna`, per personaggio e per concessione, cioè per definizione). Un limite scritto sulla riga resta quello. Una consegna mancata per questo limite non dà note (rimettere un oggetto non è un errore). Le righe di statistica non vincolate seguono la stessa regola, con il registro che c'è già (`dono_statistica`): una riga già donata a quel personaggio non si dona più.
+3203. **Il grado dell'uso (D174)** è `oggetto.uso_grado` (vuoto = 1, come prima), per ogni abilità d'uso e non solo per gli incantesimi. Il motore riceve quel grado come grado ed efficacia (l'efficacia della definizione, se c'è) e, per un incantesimo, come grado in ognuna delle sue sfere (`gradi_sfere`) e le sfere fra le etichette: il paradigma di chi lo usa non entra, quindi non c'è overcast. Le abilità che si usano sono attive, skill e incantesimi (`oggetti.TIPI_USO`), con una meccanica non passiva; un miracolo no (vedi DA_RIVEDERE, «Oggetti»).
+3204. **I requisiti senza l'oggetto stesso (D177)** tolgono dal calcolo le righe vincolate la cui fonte è quell'oggetto (statistiche che dà, passive e status che concede finché lo ha). Ciò che l'oggetto ha già consegnato (non vincolato) è del personaggio (D80) e conta. Per saperlo, le righe di uno status concesso in modo vincolato portano ora in `origine` la fonte che lo concede (`fonte_id`, `vincolata`).
+3205. **Passare e buttare (D180)** sono rotte della scheda (`/api/characters/{id}/oggetti/{istanza}/passa` e `/butta`), con gli stessi controlli di indossare (`get_char`: il giocatore del PG o il Master) e le stesse funzioni del Master (`oggetti.sposta`, `oggetti.togli`). Si passa a qualunque altro PG (`…/destinatari`: tutti gli altri, per id e nome, come i bersagli di «Usa abilità»).
+
+### Pacchetto A del motore: D69, D86, D4, D41, D131 (3300–3349)
+
+Revisione `0052`. Le regole sono in [REGOLE/status.md](REGOLE/status.md), [REGOLE/modificatori.md](REGOLE/modificatori.md) e [REGOLE/oggetti.md](REGOLE/oggetti.md); i test in `test_d69_d86.py` e `test_d4_d41_d131.py`.
+
+3300. **Il tetto di chi non ha una scheda (D69)** si calcola nel motore con la funzione della scheda (`rules.tetti` → `rules.tetto_esito`): parte dal valore dichiarato della derivata e lo cambiano le righe sul parametro `tetto` che gli status addosso gli danno (`engine.tetto_di`, `tetti_vivi`). Un PG porta ancora i `tetti` calcolati dalla scheda, che già contengono le righe delle sue passive e dei suoi status: il motore non li ricalcola, così nulla conta due volte. Un combattente senza `tetti` (PNG, creatura, evocazione, uno stato salvato prima) passa sempre dal tetto, anche senza modificatori vivi.
+3301. **Gli usi di una passiva per scudo e salvavita (D86)**: `disponibile`, `come_status` e `statuses` ricevono lo stato dello scontro (`s`) da chi consuma il comportamento (il danno, la morte), e gli usi si contano con `usi_disponibili(s, …)` come per ogni abilità. Chi legge un comportamento senza consumarlo non passa lo stato: per lui non cambia nulla.
+3302. **Gli usi per ricarica dell'uso di un oggetto (D86)** passano da una funzione sola, `uso.usi_ricarica_per_motore`, per l'abilità conosciuta e per l'uso dell'oggetto (`oggetti.usi_per_motore`). L'uso di un oggetto porta ora anche `antenati` (D64): una riga «usando X» vale anche quando l'oggetto esegue un discendente di X, come per l'abilità conosciuta.
+3303. *(Superata in parte da 3500: fuori da uno scontro agiscono tutte le passive.)* **L'immunità (D4, D41)** è il comportamento `immunita` di un'abilità passiva (`catalogo.IMMUNITA`, `COMPORTAMENTI_ABILITA`), con il dato «status» (`dati_comportamento.STATUS`, colonna `abilita_dato.status_id`, revisione `0052`). Non è fra i comportamenti degli status (`catalogo.COMPORTAMENTI`): uno status rende immuni concedendo la passiva (D113). Il motore la legge in un punto (`engine.immunita_di`): lo status si rifiuta in `add_status` (`status.immune`, con `e_un`), il danno in `deal` (`tipi_danno.coperto`, D121). Fuori da uno scontro lo stato di lavoro porta le passive del portatore che danno immunità (`status_istanze.abilita_immuni`, lette solo se ne ha una: `pg_abilita.ha_flag`); una concessione che consegna uno status e il blocco chiedono `status_istanze.immune`.
+3304. **L'applicazione in una meccanica (D131)** è `Azione.applicazione` (`mech.ApplicazioneMech`, sottoclasse di `applicazione.Applicazione`): nel catalogo `status_id` è l'id, in ingresso anche il nome o `voce:<id>`, tradotti in `abilita.mech_da_nomi` (l'unico punto, D4 «Transizione»); `mech_con_nomi` la rimanda all'editor con il nome. Con un'applicazione l'azione non porta più status, stack, turni, «finché lo mantiene» e intensità, e l'effetto non porta una probabilità: `mech_errors` lo rifiuta.
+3305. **La forma di prima si legge ancora** (`mech.applicazione_comune`, un `model_validator` dell'effetto): modelli della Forgia, meccaniche scritte a mano, stati degli scontri e contenuti delle richieste salvati prima. Turni N → `durata_s` = N × 6; **turni 0 → `perenne`** (prima voleva dire «finché non viene rimosso»: il comportamento resta lo stesso); «finché lo mantiene» resta tale; la probabilità dell'effetto passa nell'applicazione e l'effetto resta al 100%.
+3306. **La probabilità dell'applicazione si tira dove si tirava quella dell'effetto** (`mech.probabilita_di`, la chiave `proc:`): prima del tiro per colpire, e se non riesce non scattano nemmeno gli effetti che stanno sotto. La durata vuota è quella suggerita dallo status, poi perenne (`applicazione.durata`), come per il Master.
+3307. **La revisione 0052** converte `abilita.mech` e `particolarita.mech` (le sole tabelle con una meccanica salvata). Gli stati degli scontri e il contenuto delle richieste non si toccano: li legge 3305. Tornando indietro una durata in secondi diventa i turni per eccesso, la durata vuota diventa 0 turni con il registro, e il dato e il comportamento «immunità» si tolgono con il registro.
+
+### Pacchetto B (flussi): tempo per ogni portatore, incantesimo fra le richieste, ogni voce del catalogo, varianti come fonti, carica sull'istanza (3350–3449)
+
+Revisione `0053`. Le regole sono in REGOLE/[tempo e durate](REGOLE/tempo_e_durate.md), [richieste](REGOLE/richieste.md), [abilità](REGOLE/abilita.md), [fonti e concessioni](REGOLE/fonti_e_concessioni.md), [miracoli](REGOLE/miracoli.md), [oggetti](REGOLE/oggetti.md); i test in `test_pacchetto_b.py` e `test_incanti.py`.
+
+3350. **Ogni portatore passa per `avanza_tempo`** (D15, D29, D125): `serialize.bearer_input` dà i dati per le regole anche di un esemplare di creatura (`creature_input`: nessuna statistica, le risorse delle sue righe, i modificatori degli status). La reazione «ricariche» salta le ricariche delle abilità per un esemplare (non ha abilità del catalogo). `POST /api/tempo/avanza` e il riposo accettano `portatori: [{tipo, id}]` accanto a `char_ids`; solo un PG ha la riga nel registro della plancia.
+3351. **Chi si propone** (D125): tutti i membri del primo gruppo che ne ha (`gruppi.proposti_portatori`), non più solo i PG; `proposti` resta con gli id dei soli PG.
+3352. **Il massimo di un esemplare** è scritto dallo scontro: `pg_risorsa.massimo` (solo per un esemplare, CHECK), scritto da `scontri.push` con il valore attuale. Un esemplare non ha statistiche, quindi la formula del massimo non sa dare il suo: senza questo dato il tempo taglierebbe i suoi PV al massimo della formula.
+3353. **Un esemplare senza massimo scritto** (nato prima della 0053) vale il suo valore attuale: il tempo non lo porta oltre e non lo taglia. Mai toccato e senza massimo: la formula, come per ogni portatore.
+3354. In scontro le creature non hanno le regole di rigenerazione (come prima): il pacchetto non cambia lo scontro.
+3360. **La carica sull'istanza** (D166) è un dato dell'uso: `oggetto.uso_cariche` (quante ne ha ogni copia) e `oggetto.uso_ricarica_s` (in quanti secondi tornano; vuoto = non tornano con il tempo). La copia tiene `cariche_spese` e `ricarica_s` (quanto manca). È la regola di ogni ricarica (D73, D96, D104) applicata all'istanza: parte al primo uso fatto con tutte le cariche, le altre restano usabili, alla fine tornano tutte; le disponibili si calcolano sul momento. La fa scalare la reazione «ricariche» di `avanza_tempo` (`oggetti.passa_cariche`), e in scontro 6 secondi a ogni fine turno di chi la porta (`scontri._cariche_a_fine_turno`). Senza cariche l'uso è rifiutato prima dell'azione (scheda e scontro).
+3361. *(Superata da 3520: un oggetto con cariche non si impila, D204.)* **Cariche e pile**: una copia con cariche spese non si unisce a una pila e una pila con cariche spese non riceve copie piene; una parte di una pila che si sposta porta con sé le cariche della pila. Domanda all'autore in DA_RIVEDERE.
+3370. **L'incantesimo fra le richieste** (D6, D13): tipo di decisione `incantesimo` (CHECK di `tickets` nella 0053), registrato in app/richieste_abilita.py come il miracolo. Il contenuto viene dalla bozza del wizard con le sfere per id (`incanti.contenuto_incantesimo`); accettato, nasce la definizione (o vale quella con lo stesso nome, D1, come faceva l'approvazione), il PG la impara al grado I, 1%, e nasce la voce della libreria. Le rotte `/approva` e `PUT /incanti/{id}` non ci sono più; la 0053 chiude come `ritirata` le richieste `incanto` ancora attive (la bozza resta leggibile). Accettandolo con modifiche il Master cambia nome, effetto, meccanica e chi lo impara; le sfere e i numeri del wizard restano quelli proposti.
+3380. **Ogni voce del catalogo si propone** (D6): `voce_catalogo` ha un registro di tipi (`richieste_catalogo.TIPI_VOCE`), ognuno con i suoi pezzi (come si crea con nome e descrizione, come si dà a un personaggio, se ha una madre, un codice, un livello). Il flusso guarda i pezzi, mai il nome del tipo; la voce scelta o nuova si cerca con la funzione unica del catalogo (`catalogo.trova`, nomi e altri nomi). Non si registrano le abilità (hanno le loro richieste), il dio (D158) e il dominio (D152). Il contenuto ha il campo `codice` (statistica, risorsa, sfera).
+3381. **Una voce che non si dà a un personaggio** (una specie, una sfera, un contesto, una categoria) il giocatore la propone per il catalogo, senza un PG; quella che si dà la propone per un suo PG. Uno status proposto per un PG gli si applica con la durata suggerita.
+3390. **La variante come fonte** (D113) ha la forma della specializzazione: `particolarita.abilita_id` e l'istanza concessa (`pg_abilita.particolarita_id`), con la stessa funzione che le allinea. Una variante concede un'abilità del catalogo (`abilita_id`), una da creare (`nuova`) oppure nasce da ciò che aggiunge (`mech`): allora nasce l'abilità passiva `nome` (vuoto: «‹Abilità›: variante di ‹personaggio›») con quella meccanica e la condizione d'uso «usando l'abilità della variante», come la 0034 fece con le specializzazioni. Il validatore che vieta di riscrivere la base resta.
+3391. *(Superata da 3460.)* **La variante di un miracolo che usa la potenza o infligge danno resta sull'istanza** (`pg_abilita.resta_sull_istanza`) finché non arrivano D199 (la passiva può usare la potenza del miracolo in uso) e D200 (il tipo di danno si sceglie scrivendo la variante): oggi una passiva non usa la potenza e il suo danno non seguirebbe il dio. Il CHECK `abilita` di `particolarita` ora chiede l'abilità solo alla specializzazione.
+3392. **La 0053 converte le varianti** già scritte (né il seed né i dati veri ne hanno: D59) e, tornando indietro, le riporta sull'istanza con la meccanica dell'abilità che concedevano.
+
+### Pacchetto C: smettere, insieme e portata, statistica nella formula, scatti delle passive, varianti dei miracoli (3450–3499)
+
+Revisione `0054`. Le regole sono in REGOLE/[status](REGOLE/status.md), [tempo e durate](REGOLE/tempo_e_durate.md), [abilità](REGOLE/abilita.md), [miracoli](REGOLE/miracoli.md), [fonti e concessioni](REGOLE/fonti_e_concessioni.md), [richieste](REGOLE/richieste.md); i test in `test_pacchetto_c.py`.
+
+3450. **Smettere (D190)** si rifiuta per un'abilità passiva in un punto per lato: `status_istanze.smetti_di_mantenere` (fuori: 422 se `abilita_id` è una passiva, e senza `abilita_id` ciò che applicano le passive resta) e `engine.smetti_di_mantenere` (in scontro: `EngineError` se la chiave è di una passiva, dal tipo dell'abilità o della sua meccanica). La plancia non offre «smetti» per le passive (`Scontro.tsx`, `mantenuteDa`). «Passiva» è il tipo dell'abilità, il pezzo che D190 nomina: nessun nome, nessuna fonte.
+3455. **Uno nello scontro e l'altro no (D192)** è `gruppi.insieme`: se uno dei due è un combattente dello scontro in corso e l'altro no, non sono insieme. Chi è uscito (`uscito`, D126) non vi è più: con chi è fuori decide il gruppo, come prima. Lo controlla `controlla_mantenuti` a ogni salvataggio dello scontro (`status_istanze.salva`), quindi già all'inizio: un compagno rimasto fuori perde l'aura, e la riceve di nuovo con il riallineamento del gruppo.
+3456. **La portata (D192)** è il comportamento `portata` di un'abilità passiva (`catalogo.PORTATA`, `COMPORTAMENTI_ABILITA`) con il dato «abilità» (D121: `dati_comportamento.ABILITA`, colonna `abilita_dato.abilita_indicata_id`, revisione `0054`). Vale la derivazione delle abilità (D64): indicare «Invoca» comprende le sue specializzazioni. Una passiva con una condizione d'uso non dà portata fuori da un'azione (D112). Non è fra i comportamenti degli status: uno status la dà concedendo la passiva, come l'immunità (3303).
+3457. **Dove la portata conta**: dove uno status «finché l'origine lo mantiene» finirebbe perché i due non sono più insieme. Fuori: `status_istanze.perche_finisce` (con `raggiunto_da`). In scontro: `engine.esce` (chi esce tiene ciò che lo raggiunge, e ciò che manteneva resta su chi ha la sua portata: `lascia_mantenuti(lontano=True)`, `raggiunge`). Alla chiusura: `routers/scontri._insieme_fuori`. Morte dell'origine, abilità persa e «smetti» non guardano la portata: non dipendono dall'essere insieme. Il bersaglio di un'abilità non è limitato da «insieme» né oggi né con la portata: la portata decide solo ciò che resta.
+3460. **La variante di un miracolo è una fonte come le altre (D113 con D199, D200; supera 3391)**: `pg_abilita.aggiungi_variante` crea sempre l'abilità passiva (non c'è più `resta_sull_istanza`). Il tipo di danno di ciò che aggiunge passa da `_tipi_della_variante`: un danno senza tipo prende il dominio del dio del miracolo, uno scritto dev'essere fra quelli ammessi (3480). Si controlla ciò che la variante scrive (`mech`); un'abilità del catalogo concessa per id o creata con `nuova` è un'abilità come le altre e non si ricontrolla qui.
+3461. **La revisione 0054** converte le varianti di miracoli rimaste sull'istanza come la 0053 ha convertito le altre; il tipo di danno dei loro danni diventa quello che la lettura dell'istanza dava (il dominio del dio), scritto sulla passiva. Tornando indietro le varianti di miracoli che concedono una passiva con la potenza o un danno tornano sull'istanza (com'era con la 0053); il dato e il comportamento «portata» si tolgono con il registro, poi le due colonne. Né il seed né i dati veri ne hanno (D59).
+3465. **Una statistica di chi usa (D193)** è il moltiplicatore `statistica` della formula (`mech.STATISTICA`), con `stat` (`voce:<id>`, in ingresso il codice o il nome: `abilita.mech_da_nomi`) e `coeff` (1): il valore × `coeff` × la statistica. Solo una statistica del catalogo; *(superato da 3530)* non con le basi `incantesimo` e `arma`, che hanno già il loro moltiplicatore. `stat` e `coeff` si scrivono solo con quel moltiplicatore (`Formula._solo_se_c_e`): le altre formule restano identiche.
+3466. **Il valore della statistica** arriva al motore con l'abilità (`ab["statistiche"]` = {id: totale}, letto da `pg_abilita.statistiche_di` con i modificatori del portatore, come la Fede): `uso.per_motore` e `oggetti.usi_per_motore`, solo se una formula ne cita una (`mech.statistiche_citate`). Chi non la ha (una creatura) la ha a 0 (`engine.statistica_di`).
+3470. **Lo scatto di una passiva fuori dagli scontri (D198)** è nello stesso lavoro degli status (`status_istanze.Scorrere`): le passive del portatore con danno o cura a turno (`passive_a_turno`, la forma di `engine.come_status`, con l'intensità della fonte e il tipo del dato) scattano come uno status perenne, con `engine.scatto_status`, intrecciate con la rigenerazione (`tempo._con_scatti`). Una passiva con una condizione d'uso non scatta fuori da un'azione (D112).
+3471. **I secondi dall'ultimo scatto** di una passiva stanno sulla sua istanza (`pg_abilita.scatto_s`, revisione `0054`), come `status_istanza.scatto_s` (D48): così il risultato non dipende da come si divide il tempo (D38). In scontro la passiva scatta a inizio turno, come prima.
+3475. **La potenza negli effetti aggiunti (D199)**: l'effetto che una passiva aggiunge all'azione (effetti «al lancio», rider, effetti «dopo un'abilità») riceve il miracolo in uso (`engine.con_miracolo`, `_miracolo`): `potenza_effetto` usa la potenza, il grado e i modificatori di quel miracolo. `mech_errors` ammette la base `potenza` nelle passive. Fuori da un miracolo l'effetto vale 0 e il registro lo dice. Gli inneschi (quando colpito, a inizio turno…) non sono un'aggiunta all'azione: lì una passiva non ha una potenza.
+3480. **I tipi ammessi in un miracolo (D200)** li dà una funzione sola, `tipi_danno.ammessi_miracolo`: i tre di sistema, le sfere, il dominio del dio e i domini la cui catena lo comprende. Li controlla `abilita.tipi_non_ammessi`, chiamata da `mech_di_miracolo_da_salvare` quando un miracolo si crea, si modifica, cambia dio, o arriva da una richiesta, e quando si scrive una variante. `mech_di_miracolo` non riscrive più un tipo scritto: dà il dominio solo al danno che non ne ha uno.
+3481. **Cambiare il dio di un miracolo** con un tipo di danno che il nuovo dio non ammette è rifiutato (422): il tipo resta quello scritto (D200) e il Master lo cambia insieme al dio. Spostare un dominio nell'albero non ricontrolla i miracoli già scritti: il tipo resta (domanda in DA_RIVEDERE).
+
+### Pacchetto D: tutte le passive fuori dagli scontri, l'immunità che toglie, le cariche copia per copia, la statistica sopra «arma» e «incantesimo» (3500–3549)
+
+Revisione `0055`. Le regole sono in REGOLE/[status](REGOLE/status.md), [tempo e durate](REGOLE/tempo_e_durate.md), [oggetti](REGOLE/oggetti.md), [abilità](REGOLE/abilita.md), [miracoli](REGOLE/miracoli.md), [fonti e concessioni](REGOLE/fonti_e_concessioni.md), [richieste](REGOLE/richieste.md); i test in `test_pacchetto_d.py`.
+
+3500. **Fuori dagli scontri lo stato di lavoro porta tutte le passive del portatore (D202; supera la 3303 nella parte «fuori da uno scontro solo l'immunità»)**: `status_istanze._stato_di` le legge con `passive_di`, cioè `uso.per_motore` (la via di uno scontro: condizione d'uso, dato dei comportamenti, intensità della fonte) limitato alle abilità passive. Lo usano tutti i percorsi fuori dagli scontri: il Master a mano (`applica_con_regole`), la combinazione accettata, «alla scadenza applica» e il tempo che fa scattare danni e cure a turno (`Scorrere`, che ora prende da lì anche le passive con l'effetto a turno, 3470). Le abilità attive no: D202 nomina le passive. Il percorso è quello del motore (`engine.add_status`, `engine.scatto_status`): nessun caso a parte.
+3501. *(Superata in parte da 3554: lo scudo speso in parte si scrive e resta speso.)* **Ciò che una passiva consuma fuori da uno scontro è un uso** (D202 con §13.1 di D113): lo stato di lavoro riceve le ricariche che scorrono (`_ricariche_su`: a turni, lunghe, usi già fatti, come `routers/scontri.pg_combatant`), così il salvavita in ricarica non salva; gli usi che il motore conta (`segna_uso`) tornano sul portatore con la funzione delle ricariche (`ricariche.usa`, `_usi_delle_passive`), che fa partire la ricarica scritta nella meccanica. Lo scudo di una passiva assorbito in parte (`passive_spese`) vale dentro lo stesso passaggio di tempo e non si scrive: al passaggio dopo è intero, come all'inizio di uno scontro (domanda in DA_RIVEDERE). Gli usi per scontro o per giorno della meccanica (`usi`) non si contano fuori dagli scontri.
+3502. *(Superata da 3550: gli inneschi scattano anche fuori dagli scontri, D214.)* **Gli inneschi delle passive fuori dagli scontri non scattano** (soglia di vita, «quando vieni colpito»…): lo stato di lavoro non serve la coda degli eventi, e il danno a turno non è un colpo. Agiscono i comportamenti (resistenze, riduzioni, immunità, invulnerabilità, scudi, anti-cura, salvavita, «rivelato»…). Domanda in DA_RIVEDERE.
+3503. **Lo status che una concessione consegna passa da `applica_con_regole`** (D202), con `origine_voce_id` = la fonte della concessione (nuovo parametro, che arriva al motore come `origine`) e il veicolo `sistema`; il risultato dice `applicato`. Prima era `status_istanze.applica` dopo i controlli di immunità e regola di ramo: ora valgono tutte le regole di un'applicazione e tutte le passive. Conseguenza al tavolo: lo stesso status che il portatore ha già si somma alla sua istanza (stack, durata più lunga) invece di nascere a parte; uno status archiviato non si consegna più.
+3504. **Riportare lo stato sulle tabelle mentre qualcosa toglie un'istanza**: una concessione o un'immunità che arrivano durante `sincronizza` possono togliere un'istanza che lo stato conosce ancora. `sincronizza` la riconosce (`_tolta`: già cancellata nella transazione) e non la riscrive né la ritocca.
+3510. **Il solo punto in cui si osserva che le abilità di un portatore sono cambiate (D203)** è l'evento `after_flush` (`status_istanze._segna_immuni`, accanto a quello di D124): un'istanza di abilità nuova (`pg_abilita`) segna il suo portatore, qualunque via l'abbia creata (`concessioni.allinea` per un titolo, uno status, un oggetto indossato; `pg_abilita.dai`); un dato o un flag dell'immunità cambiati (`dati_comportamento.toccano`) o una definizione di abilità cambiata (la condizione d'uso) segnano tutti i portatori con uno status addosso. Prima del commit `togli_per_immunita` toglie con `rimuovi`, a ogni portatore segnato, gli status a cui è immune e i loro derivati (`engine.immune_allo_status`, la domanda del motore), con una riga nel registro del combattimento di un PG; il ciclo di `_prima_del_commit` ripete finché togliere non cambia altro (D81), e prima del primo giro scrive ciò che è in sospeso.
+3511. *(Superata in parte da 3560: durante l'azione un'immunità con condizione d'uso toglie anche lo status che c'è, D216.)* **Perché la risposta sia già giusta** `togli_per_immunita` gira anche alla fine di `_esito` (il Master a mano, una combinazione, «alla scadenza») e del salvataggio di uno scontro (`status_istanze.salva`, che poi rilegge lo stato dalle tabelle con `carica_su`). Uno status posseduto come tratto non ha una riga e non si toglie (domanda in DA_RIVEDERE). Una passiva con una condizione d'uso vale solo durante un'azione (D112, D213): fuori da un'azione non toglie nulla, e durante l'azione il motore rifiuta solo gli status nuovi (domanda in DA_RIVEDERE).
+3520. *(Superata in parte da 3580: le copie partono con tutte le cariche, D218.)* **Un oggetto con le cariche non si impila (D204)** è un dato: CHECK `impilabile_cariche` su `oggetto` (revisione 0055). Dare le cariche all'uso (`oggetti._imposta_uso`) rende l'oggetto non impilabile e divide le sue pile (`_dividi_pile`): ogni copia da 1 nasce nello stesso portatore, nella borsa (la copia indossata resta indossata), con le cariche spese e la ricarica della pila; ciò che l'oggetto concede non cambia (possesso e indosso restano). Rendere impilabile un oggetto con cariche è rifiutato (422). L'editor non offre «Si impila» per un oggetto con cariche. Supera la 3361: le pile non hanno più cariche, e `_pila` e `sposta` non le guardano più.
+3521. **La revisione 0055** fa con i dati scritti la stessa cosa di `_dividi_pile` (né il seed né i dati veri ne hanno: D59) e aggiunge il CHECK; tornando indietro toglie il CHECK, e le copie restano separate e non impilabili, con il registro.
+3530. **La statistica sopra «arma» e «incantesimo» (D208)**: `mech_errors` non rifiuta più il moltiplicatore `statistica` con quelle due basi, e `engine.amount` lo moltiplica sopra il molt. fisico o magico (base × molt. × coefficiente × statistica). Gli altri moltiplicatori con quelle due basi restano senza effetto, come prima: non diventano un errore, perché una meccanica salvata che ne ha uno non sparirebbe dal motore. Il testo della formula li dice in quest'ordine («base arma × molt. fisico × 2 × FED»). Nell'editor delle meccaniche, con quelle basi il campo «In più» offre solo la statistica di chi usa.
+3540. **D205 e D209 restano da progettare / contratto**: REGOLE li descrive così (tempo e durate, miracoli); nel programma non cambia nulla (valgono le scelte 3352 e 3481).
+3550. **Gli inneschi delle passive fuori dagli scontri (D214; supera la 3502)** passano dalla coda degli eventi del motore (`engine.drain`), la stessa di uno scontro: lo stato di lavoro fuori dagli scontri la serve dopo ogni operazione del motore (`applica_con_regole`, «alla scadenza applica», gli scatti di `Scorrere`), come lo scontro la serve dopo gli scatti di inizio turno (`engine.start_turn`). Nessun caso a parte: gli eventi sono quelli che il motore fa nascere (lo scatto di un danno a turno è un colpo, come in scontro: «quando vieni colpito», la soglia di vita, la morte). Gli HP che un innesco cambia tornano a chi fa passare il tempo con quelli degli scatti; gli status che applica e gli usi che conta si salvano come gli altri.
+3551. **Un innesco senza un bersaglio valido non agisce** (D214): chi risponde a un evento non sceglie il bersaglio, e il motore, che per un'azione rifiuta la scelta («Scegli un bersaglio valido»), per un innesco scrive nel registro che l'effetto non agisce e prosegue. Vale anche in scontro, dove prima l'errore fermava l'azione intera. Fuori dagli scontri non c'è un nemico: «quando vieni colpito: danno al nemico» non agisce.
+3552. *(Superata da 3610: senza un autore il portatore non conta come chi colpisce, D220.)* **Chi è «l'altro» di un evento fuori dagli scontri** è quello del motore: chi ha causato lo status che scatta se è nello stato, altrimenti il portatore stesso (come in scontro per uno status la cui fonte non è nello scontro). Fuori dagli scontri lo stato di lavoro ha solo il portatore: lo scatto del suo Veleno fa scattare anche il suo «quando colpisci» (domanda in DA_RIVEDERE).
+3553. *(Superata da 3620: lo stato di lavoro porta tutte le risorse e le statistiche di combattimento.)* **Lo stato di lavoro fuori dagli scontri non ha le altre risorse né le statistiche di combattimento**: un innesco che dà o toglie MP, SP o un'altra risorsa non le cambia, e una formula che legge una statistica di chi agisce la legge come un combattente senza scheda. Da fare nel programma, in REGOLE «tempo e durate».
+3554. **Lo scudo di una passiva speso fuori dagli scontri resta speso (D215; supera la 3501 nella parte sullo scudo)**: è una riga di `passiva_spesa` (revisione 0056) per portatore e abilità, come la ricarica (D86), con quanto è già stato assorbito. Lo stato di lavoro la legge (`_ricariche_su`: `passive_spese`, come il motore lo tiene in scontro) e la riscrive (`_usi_delle_passive`, con `ricariche.scrivi_spese`). Torna intero solo con la sua ricarica, come in scontro (`engine._ricarica_finita`): quando lo scudo si esaurisce è un uso, che fa partire la ricarica e toglie la riga; quando la ricarica di quell'abilità finisce (`ricariche.passa`, `azzera_turni`, `imposta` a zero) la riga si toglie con lei. Senza ricarica scritta, esaurito torna intero subito, come in scontro. Perdere e riprendere l'abilità non lo rende intero (come la ricarica, D97).
+3555. **La situazione ferma del tempo che passa** (`tempo._con_scatti`, che salta i turni identici) guarda anche lo scudo speso delle passive e gli usi contati (`Scorrere.impronta`): uno scudo che cala a ogni scatto non è una situazione ferma.
+3556. *(Superata da 3600: lo scudo è uno solo, D219.)* **Gli scontri non leggono lo scudo speso fuori** (D215 parla di fuori dagli scontri): uno scontro comincia con lo scudo intero e ciò che spende in parte non resta dopo, come prima. La riga resta e vale di nuovo fuori dallo scontro (domanda in DA_RIVEDERE).
+3557. **La revisione 0056** crea la tabella `passiva_spesa`; non converte nulla (prima di D215 lo scudo speso non si scriveva). Tornando indietro la toglie, e gli scudi spesi tornano interi, con il registro.
+3560. **Un'immunità con condizione d'uso toglie lo status mentre vale (D216; supera la 3511 nella parte «durante l'azione non toglie»)**: il punto in cui il motore fa valere le passive con una condizione d'uso è `Ctx.agisce` (chi comincia ad agire con un'abilità). Lì `engine.togli_per_immunita` toglie dallo stato gli status a cui il combattente è immune adesso, con i loro derivati (la domanda di sempre, `immune_allo_status`), con una riga nel registro; chi salva lo scontro li toglie dalle tabelle con `rimuovi` (`sincronizza`). Vale per ogni azione: un'abilità usata, una reazione, un effetto mantenuto, una canalizzazione, una bomba. Tolto, lo status non torna dopo l'azione. Uno status posseduto come tratto non si toglie (D217).
+3570. **D217 è una conferma**: uno status posseduto come tratto non ha una riga e resta finché si ha la fonte, anche diventando immuni; l'immunità ne ferma il danno (`immune_al_danno`). Nessun cambiamento nel programma; il test lo prova in scontro e sulla scheda.
+3580. **Le copie di una pila divisa partono piene (D218; supera la 3520 nella parte «con le cariche spese e la ricarica della pila»)**: `oggetti._dividi_pile` dà a ogni copia, anche a quella che resta dov'era, nessuna carica spesa e nessuna ricarica che scorre. La revisione 0055 resta com'è (divideva i dati scritti prima tenendo le cariche della pila): né il seed né i dati veri avevano pile con cariche (D59).
+3600. **Lo scudo di una passiva è uno solo (D219; supera la 3556)**: è la riga di `passiva_spesa`, con lo stesso scrittore (`app/ricariche.py`). Un PG porta nello stato dello scontro lo scudo già speso quando entra (`routers/scontri.start`, `aggiungi`) e prima di ogni azione (`pull`, come gli status: le tabelle sono la verità), con `status_istanze.spese_su` (`ricariche.spese`); dopo ogni azione (`push`) lo stato lo riscrive con `status_istanze.scrivi_spese_da` (`ricariche.scrivi_spese`), la stessa funzione dello stato di lavoro fuori dagli scontri. «Annulla» riporta anche lo scudo com'era. Esaurito in scontro è un uso, che fa partire la ricarica e toglie la riga; una ricarica lunga resta al PG (D73), una a turni si svuota con lo scontro come ogni ricarica a turni, e lo scudo torna intero con lei (`engine._ricarica_finita`, `ricariche.azzera_turni`).
+3601. *(Superata da 3668: «Usa abilità» passa dal nucleo e legge e salva lo scudo speso.)* **«Usa abilità» dalla plancia non legge né salva lo scudo speso**: lo stato di quell'azione (`routers/ability_use.stato_temporaneo`, con `pg_combatant`) non conta ciò che le passive consumano, né prima di D219 né ora (lo scudo vi è intero e ciò che spende non resta; anche il salvavita non vi è un uso). Fuori dal pacchetto F: segnato in REGOLE «tempo e durate», «Da fare nel programma».
+3610. **Lo status senza autore (D220; supera la 3552)**: chi ha messo lo status è `engine.autore_di`: il combattente `fonte`, se è nello stato; altrimenti il combattente che è il portatore che l'istanza ricorda come chi l'ha causata (`usata_da_pg`, `usata_da`, chi lo mantiene), anche il portatore stesso; il danno o la cura a turno di una passiva sono del portatore. Altrimenti non si sa: il Master a mano, il programma, un tratto, chi non è nello stato (fuori dagli scontri lo stato ha solo il portatore). `engine.scatto_status` passa a `deal` e a `check_death` `autore` falso: niente storico «colpisce», furto di vita, riflesso, «quando colpisci», né storico ed evento «uccide»; «quando vieni colpito», la soglia di vita, «muore» e la morte sì. «L'altro» di «quando vieni colpito» resta il portatore, come prima: un effetto rivolto al nemico fuori dagli scontri non ha un bersaglio (3551). Conseguenza in scontro: lo scatto di uno status letto dalle tabelle trova anche l'autore che è nello scontro (prima contava solo `fonte`, vuota per una riga).
+3611. **«Quando uccidi» è di chi colpisce** (D220 nomina solo «quando colpisci»): senza autore nessuno uccide. Domanda in DA_RIVEDERE.
+3620. **Lo stato di lavoro fuori dagli scontri porta tutte le risorse e le statistiche di combattimento (supera la 3553)**: `status_istanze._stato_di` costruisce il portatore con `engine.combatant`, come uno scontro: le risorse possedute con i valori di adesso (`risorse.per_scontro`, i massimi della scheda), le statistiche di combattimento dalla funzione unica (`rules.valori_scheda`, spostata da `routers/scontri.py`, che la ri-esporta) per PG e PNG; un esemplare di creatura non ne ha (D205). Resta vivo anche a 0 HP («a terra» fuori da uno scontro è solo avere 0 HP). Le risorse cambiate tornano sul portatore: `_esito` (il Master a mano, una combinazione, «alla scadenza applica») le scrive con `risorse.scrivi`, solo quelle cambiate; il tempo che passa le dà a `Scorrere.passa` a ogni pezzo e le riceve indietro (prima solo gli HP), e `tempo._con_scatti` le scrive alla fine, come prima.
+3630. **Gli status che sono un tratto, fuori dagli scontri**: lo stato di lavoro li porta come lo stato di uno scontro (`_tratto_per_motore`, come `carica_su`); `sincronizza` non li scrive mai. `scorrere` parte anche per chi ha solo un tratto. I secondi dall'ultimo scatto di un tratto a scatti stanno nella tabella `tratto_scatto` (revisione 0057), per portatore e status (il tratto si identifica con il suo status: `concessioni.status_vincolati` ne dà uno per status); solo `status_istanze` la scrive (`Scorrere.salva`).
+3631. **Lo stesso status applicato a chi lo ha come tratto nasce accanto al tratto** (`engine.add_status`: il tratto non riceve stack): portando i tratti, lo stato di lavoro avrebbe sommato al tratto lo status dato a mano, e il tratto non ha una riga (l'aggiunta si perdeva, come già succedeva in scontro). Così fuori dagli scontri resta ciò che faceva prima (una riga accanto al tratto), e in scontro lo status applicato non si perde più. Domanda in DA_RIVEDERE.
+3640. **Le righe degli inneschi tornano con il tempo che passa (D214)**: `Scorrere` raccoglie le righe che il registro di lavoro riceve mentre gli inneschi agiscono (`_drain`, dopo gli scatti e dopo «alla scadenza applica»; il resto del registro di lavoro si svuota), `passa_tempo` fa lo stesso per «alla scadenza applica» senza scatti; l'esito di `durata_status` porta `registro` (Master) e `registro_pubblico` (giocatore, D53), al massimo 100 righe più una che conta le altre (`righe_inneschi`). `POST /api/tempo/avanza` e il riposo del gruppo le danno nella voce di ogni portatore (`registro`), la fine turno sulla scheda le scrive nel registro della plancia nella forma per il giocatore. Nella finestra «Il tempo passa» una riga dice quanti inneschi, con il dettaglio nel tooltip; il messaggio del riposo le elenca. Quando il tempo salta una situazione ferma (3555) i turni saltati non ripetono le righe.
+3641. **D221 è una conferma**: il tempo che passa fuori dagli scontri non serve gli inneschi «a inizio turno» e «a fine turno» (gli eventi nascono solo da `engine.start_turn` e dalla fine turno di uno scontro); il test lo prova.
+3642. **La revisione 0057** crea la tabella `tratto_scatto`; non converte nulla (prima del pacchetto F un tratto non scattava fuori dagli scontri). Tornando indietro la toglie, con il registro dei secondi persi.
+
+### D224–D228: il nucleo del motore, il gesto unico, le rettifiche (3650–3749)
+
+Il piano e l'analisi sono in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md).
+
+3650. **Un solo nucleo, `app/portatore_motore.py`**: `carica` costruisce il combattente di qualunque portatore (PG, PNG, esemplare) con tutto ciò che porta e una **foto** di ciò che ha letto; `rileggi` aggiorna un combattente in uno stato aperto; `salva` riscrive solo ciò che differisce dalla foto, con gli scrittori unici (`risorse`, `status_istanze`, `ricariche`, `creature`). Sostituisce i due costruttori di prima (`scontri.pg_combatant` con `pull`/`push`, `status_istanze._stato_di` con `_scrivi_risorse` e `_usi_delle_passive`): sono ora chiamate al nucleo. Le differenze volute sono parametri del contesto (`Pezzi`: solo le passive e «vivo a zero» fuori dagli scontri), mai del tipo di portatore; ciò che un portatore non ha (statistiche e abilità di un esemplare, una plancia) non c'è.
+3651. **La foto delle risorse è quella delle tabelle** (non dello stato): così un esemplare appena entrato, che non ha ancora righe, riceve valori e massimo (D125), e ciò che è cambiato fuori a stato aperto non si sovrascrive se lo stato non lo ha toccato. Il massimo si scrive solo dove il portatore lo conserva sulla riga (l'esemplare: `risorse.dal_combattente`).
+3652. **Le ricariche si scrivono dagli usi contati** (risposta tecnica 7): ogni uso che il motore conta dopo la foto (`contatori`) passa da `ricariche.usa`; per le chiavi che nessun uso ha toccato una ricarica lunga scrive i secondi che restano nello stato, una a turni scala di 6 secondi per ogni turno sceso (`ricariche.scala`). Conseguenza al tavolo: una ricarica di 2 turni usata in scontro dura 12 secondi e scala alla fine di ogni turno di chi l'ha usata, come fuori dagli scontri (prima lo stato contava un turno in più). Corregge anche un doppio conto: due istanze della stessa abilità non contano due volte lo stesso uso.
+3653. **Il lato di un bersaglio** lo dice chi lo sceglie (`lato`: alleato o nemico); senza, quello dell'abilità («qualsiasi» = nemico). L'interfaccia propone: un PG con chi agisce, il resto contro, tutti alleati per un'abilità solo per alleati.
+3654. **Il gesto unico è `app/gesto.py` con `POST /api/gesto`** (`modo` stima o applica). «Usa abilità» della plancia (`/api/characters/{id}/abilita`) e l'uso di un oggetto (`/oggetti/{id}/usa`) restano come **forme di richiesta** sopra il gesto (stessa operazione, nessuna strada a parte): l'interfaccia usa `/api/gesto`. La chiave dei combattenti resta «io» e «bersaglio» (poi «bersaglio2»…), così i tiri indicati per chiave valgono come prima.
+3655. **La lista delle entità è un filtro**: il Master vede PG, PNG ed esemplari al tavolo e fa agire chiunque; un giocatore agisce con i suoi PG e ha come bersagli i PG e gli esemplari al tavolo, non i PNG. Superata per i bersagli da D231: anche i PNG, di cui il giocatore vede solo il nome.
+3656. ~~**Esemplari al tavolo** = vivi, nello scontro in corso o in nessuno scontro.~~ Superata da D235 (scelta 3753).
+3657. **Anche un'entità «a voce» agisce** (solo il Master, D224 la mette fra le voci della lista): con `livello` è una creatura della scala dell'incontro (vita, attacco, statistiche dal livello), altrimenti ha vita, difesa, evasione e resistenza indicate; senza vita indicata non muore e la sua vita non va nel registro.
+3658. **Il Simulatore è `stima_tutte`**: la stima del gesto per ogni abilità di chi agisce, con le ipotesi (`grado`, `bonus_danni`, `risorse_piene`), solo del Master e solo per la stima. Ciò che si fa su di sé o su un alleato si stima su chi agisce, che con `risorse_piene` parte da 1 HP (si vede la cura intera), come faceva il Simulatore. `routers/simulatore.py` non c'è più.
+3659. **La creatura dell'incontro della Forgia non è più un bersaglio di «Usa abilità»**: il bersaglio è un esemplare salvato (domanda 4 del nucleo). ~~L'incontro «in corso» della Forgia resta il contatore del Master (`live.hp`, con i suoi ±), che nessun'altra strada scrive più. Creare gli esemplari all'«Avvia» non è fatto (DA_RIVEDERE).~~ Superata da D234: le creature dell'incontro sono esemplari dall'«Avvia» (scelte 3750–3759).
+3660. ~~**Uno scontro strutturato nuovo comincia senza ricariche a turni** per i PG e i PNG che entrano (`ricariche.azzera_turni`), come «Nuovo scontro» sulla plancia: prima, con la scelta 1136, le ricariche a turni della scheda non entravano nello scontro; ora che lo scontro le rilegge (D226) questo è il modo meno invasivo di tenere lo stesso inizio. Chi entra a scontro aperto (`aggiungi`) le tiene.~~ Superata da D230: chi entra porta le ricariche a turni che ha.
+3661. **Lo scontro rilegge le ricariche a ogni azione (D226; supera 1136, 1517, 1911)**: a turni e lunghe, con gli usi fatti; `ricariche.dallo_scontro` non si usa più nello scontro.
+3662. **La posizione (D227)** è quella della plancia (`characters.combat.position`): il nucleo la legge, e quella cambiata dal motore torna sulla plancia con una riga «Posizione: …» nel registro. Chi non ha una plancia (PNG, esemplare) non la conserva fuori dallo stato.
+3663. **«Annulla» (D228)**: `pull` prende la foto delle tabelle che lo stato non tiene (`fotografa_tabelle`: ricariche, scudo speso, copie degli oggetti con quantità e cariche) e la storia la porta accanto allo stato (`{stato, tabelle}`; una voce di prima è solo lo stato). Annullare riscrive lo stato di prima sui portatori (senza riscrivere le ricariche dallo stato) e poi rimette la foto. Una copia di oggetto che la foto non conosce resta (un'azione non crea oggetti). Una ricarica nata dopo l'azione, anche fuori dallo scontro, se ne va con «Annulla».
+3664. **I PNG entrano negli scontri** (`png`: [{id, lato}] in avvio e in `aggiungi`), con id «g<id>»; i giocatori non li controllano. L'interfaccia per sceglierli non è fatta.
+3665. **La rettifica del Master (D225)** è `POST /api/rettifiche` {portatore, risorsa_id, valore}: il valore diventa quello (tra 0 e il massimo), con la funzione unica delle risorse, senza regole in mezzo; il registro della plancia (chi ce l'ha) e quello del server scrivono «Rettifica del Master». In uno scontro aperto vale dall'azione dopo (lo scontro rilegge). «Al massimo» del Master resta la modifica della scheda.
+3666. **Il giocatore non cambia a mano le sue risorse (D225)**: `PATCH /api/characters/{id}` con `resources` è del Master.
+3667. **Spariscono `POST /combat/action` (danno, cura, spendi, ripristina) e `DELETE /combat/effects`**, con `status_istanze.assorbi`; restano fine turno, «Nuovo scontro», morte e posizione. La revisione 0058 toglie dai dati le chiavi `cooldowns` ed `effects` di `characters.combat`, che nessuno legge più (D59: non si convertono; si scrive nel registro quante ne toglie).
+3668. **«Usa abilità» dalla plancia passa dal nucleo (supera la 3601)**: legge e salva lo scudo speso dalle passive, conta gli usi delle passive (il salvavita, lo scudo esaurito), salva tutte le risorse di ogni bersaglio, gli status di un esemplare, la posizione. La ricarica non si conta più a parte.
+3669. **Un PNG senza punti vita** entra nello stato «a terra» (non ha HP): per farlo agire o colpirlo il Master gli dà la risorsa. Nessun caso a parte.
+
+### D234–D237: gli esemplari dell'incontro (3750–3849)
+
+3750. **Un modulo, `app/incontri.py`**, lega l'incontro della Forgia al tavolo: `avvia`, `al_tavolo` / `esemplari_al_tavolo`, `per_lo_scontro`, `turno_successivo`. La rotta `POST /api/forge/encounters/{id}/live` e lo scontro (`routers/scontri.py`) lo chiamano; la voce della libreria la scrive ancora solo `libreria_forgia`.
+3751. **Un esemplare nasce in un modo solo** (D234): `creature.fabbrica` (prima `scontri.esemplari`, che ora la chiama), usata da `portatore_motore.creature_da_righe` dallo scontro e dall'«Avvia». All'«Avvia» le righe diventano combattenti come nello scontro (vita, danno e statistiche dalla riga o dalla scala) e il nucleo scrive le risorse degli esemplari (`portatore_motore.salva`, con il massimo sulla riga: D125). Nessuna vita a parte: `live.hp` e le azioni `damage`/`heal` non ci sono più.
+3752. **Il legame esemplare → incontro** è `creatura_istanza.incontro_id` (vuoto, foreign key su `forge_entries` con ON DELETE SET NULL: se l'incontro si toglie dalla libreria l'esemplare resta, senza incontro). Revisione `0059`. `scontro_id` diventa «l'ultimo scontro in cui è entrato» (`creature.entra_in_scontro` lo scrive sempre, non solo se è vuoto).
+3753. **Al tavolo** (D235) = di un incontro in corso, oppure nello scontro in corso; mai di un incontro chiuso. La lista delle entità mostra quelli vivi (come prima). Un esemplare **senza incontro e fuori dallo scontro in corso non è al tavolo**: prima lo era se non era in nessuno scontro (scelta 3656), ma nessuna strada del programma crea un esemplare così, tranne lo scontro finito il cui id è stato tolto. Gli esemplari che sono membri di un gruppo (D125) non tornano al tavolo da soli: il tempo passa per loro dalle rotte del tempo, come prima.
+3754. **Chi non è al tavolo non si sceglie** (D235: «non sono più bersagli»): `gesto.portatore` rifiuta (404 «… non è al tavolo») un esemplare che non è al tavolo, come chi agisce, come bersaglio e nella rettifica del Master, che passa dallo stesso punto. A terra (0 HP) no: si raggiunge ancora con il gesto e la rettifica se è al tavolo (la lista lo nasconde, come prima).
+3755. **Sospendere** cambia solo `live.active`: gli esemplari restano con ciò che hanno (vita, status, oggetti). Alla ripresa l'«Avvia» li ritrova (nascono solo se l'incontro non ne ha). Avviare un altro incontro sospende quello in corso, come prima.
+3756. **Lo scontro da un incontro** (D236) costruisce i combattenti dalle righe come per ogni creatura (statistiche e attacco della riga, con la scala) ma con l'id dell'esemplare che c'è già, nell'ordine in cui sono nati (le righe di un incontro salvato non cambiano); entrano solo i vivi. Poi il nucleo li **rilegge dalle tabelle** prima di avviare (`PM.rileggi`): la vita è quella dell'esemplare, non quella piena della riga, con status e massimo. In `aggiungi` con `encounter_id` entrano solo quelli che non sono già dentro.
+3757. **Uno scontro da un incontro non avviato lo avvia** (risposta tecnica a D236): nascono gli esemplari come con «Avvia», l'incontro diventa quello in corso (e sospende l'altro), e lo scontro li usa. Così c'è una sola strada per far nascere le creature di un incontro. Uno scontro da un incontro sospeso lo riprende.
+3758. **«Annulla» dopo aver aggiunto gli esemplari di un incontro** li fa uscire dallo scontro (`scontro_id` vuoto) senza cancellarli: esistevano prima dello scontro (`creature.togli_estranei`). Gli esemplari nati nello scontro da righe scritte a mano si cancellano come prima.
+3759. **«Turno successivo»** (D237) chiama `tempo.avanza_tempo` con `rules.TURNO_SECONDI` nel contesto con il flag `turno_scontro` (`risorse.contesto_turno`; senza quel contesto: 409, come il riposo senza il suo) per i PG del gruppo dell'incontro (`data.party`) e i suoi esemplari vivi; la risposta e il registro di ogni PG sono quelli di «Il tempo passa» (`routers/tempo.racconta`). `live.turn` resta il contatore dell'incontro. Non è uno scontro: gli inneschi di inizio e fine turno non scattano (D221). Se è aperto uno scontro **da questo incontro**, «Turno successivo» è rifiutato (409): i turni li conta lo scontro, e i 6 secondi passerebbero due volte.
+3760. ~~**Gli esemplari fuori dallo scontro agiscono come prima** (D205): il gesto li carica dal nucleo senza statistiche (i valori predefiniti del motore e l'attacco di base del loro livello), non con i numeri della riga, che valgono solo nello scontro strutturato. Vedi DA_RIVEDERE.~~ Superata da D238: hanno i numeri della scala del loro livello (`serialize.creature_input` porta `scala`, `portatore_motore._valori` e `carica` li danno).
+3761. **I dati di prima** (D59): la revisione `0059` toglie la chiave `hp` da `data.live` degli incontri (la Vita per riga) e non la converte: un incontro che era in corso fa nascere i suoi esemplari, a vita piena, al prossimo «Avvia» (o al prossimo scontro). Tornando indietro la colonna si toglie e la Vita per riga non torna.
+3762. **La plancia del Master**: nel pannello dell'incontro in corso ogni esemplare ha la sua barra di vita e la «Rettifica» (al posto di «− Vita» e «+ Vita» per riga); il colpo si dà con «Usa abilità» del gruppo, la cui lista si ricarica quando cambia chi è al tavolo. «Prossimo turno» si chiama «Turno successivo» e dice che cosa hanno fatto i 6 secondi (`lib/riposo.righeTurno`).
+
+### D244–D284: le missioni (3850–3949)
+
+Revisione `0060`, passo 1 (il programma, senza le schermate). Le regole sono in [REGOLE/missioni.md](REGOLE/missioni.md); i test in `test_missioni.py`. Domande e ipotesi in DA_RIVEDERE («Missioni (D244–D255), passo 1»).
+
+3850. **Un modulo, `app/missioni.py`**, è il solo che legge e scrive le tabelle delle missioni; le rotte stanno in `routers/missioni.py` (`/api/missioni`). Il tempo (`app/tempo.py`), il diario (`routers/journal.py`) e le richieste (`app/decisioni.py`) passano da lui.
+3851. **Le tabelle** (revisione `0060`): `missione` (la definizione), `missione_allegato`, `missione_partecipazione`, `missione_membro`, `missione_obiettivo`, `missione_finale`, `missione_condizione`, `missione_ricompensa`, `missione_conoscenza`. Tutto per id, con le foreign key; nessun nome indica un'entità.
+3852. **Gli allegati** (D244) sono righe con un'entità sola fra un PG, un PNG, un esemplare di creatura e una **voce del catalogo** (una specie del Bestiario, un oggetto, un titolo, un dio: ogni voce è già un'entità con un tipo). Una volta per missione (vincoli unici). Tolto il PG, il PNG o l'esemplare, l'allegato se ne va con lui; le voci non si cancellano. **I luoghi non sono ancora entità**: avranno la loro colonna nello stesso vincolo.
+3853. **L'origine** (D244) è un PG, un PNG o il Mondo (nessuno dei due); `origine_nome` tiene il nome di allora, così se il PG o il PNG si elimina (la colonna diventa vuota) la missione mostra «non c'è più» e non «il Mondo».
+3854. **Obiettivi e finali stanno sulla definizione (modello) o su una partecipazione**, esattamente uno dei due (vincolo `proprietario`). All'apertura i modelli si **copiano** nella partecipazione, con le condizioni (riportate sugli obiettivi copiati), le ricompense probabili e la scadenza piena; da lì sono della partecipazione: aggiunte in corso d'opera (D245), spunte e rivelazioni non toccano il modello né le altre partecipazioni. Le righe di «chi conosce» del modello non si copiano.
+3855. **Il titolare** (D244) è esattamente uno fra un PG e un gruppo (vincolo `titolare`); gilde e regni entreranno nello stesso vincolo con la loro colonna (nessuna tabella finta). Eliminato il PG o il gruppo, le sue partecipazioni se ne vanno con lui, anche quelle chiuse.
+3856. **I due limiti** (D244): `max_chiusure` conta le partecipazioni chiuse con un finale **che non è un fallimento** (la taglia presa da uno che poi fugge resta libera); `max_per_titolare` conta **tutte** le partecipazioni di quel titolare, aperte e chiuse (la chiamata alle armi non si rifà, nemmeno dopo un fallimento). Aprirne una oltre un limite è rifiutato (409). Due partecipazioni aperte della stessa taglia: chiusa la prima con successo, la seconda si chiude solo con un fallimento (409 altrimenti).
+3857. **Lo stato di una partecipazione** è aperta o chiusa; **il finale raggiunto** è `missione_finale.raggiunto_at` (una colonna «finale» sulla partecipazione farebbe una foreign key circolare). Il fallimento è un campo del finale (`fallimento`, D247), non uno stato.
+3858. **Chiudere è del Master** (`POST …/partecipazioni/{id}/chiudi` con il finale): rifiutato (409) se una condizione non è spuntata, se il finale è scaduto, se la partecipazione è già chiusa. Spuntare l'ultima condizione **non chiude da sola**: alla chiusura il Master sceglie le ricompense vere (D252). Ogni finale dice se è `pronto` (aperto e con le condizioni spuntate). Un finale senza condizioni è sempre pronto (di solito il fallimento).
+3859. **Il conteggio di un obiettivo è descrittivo**: arrivare a «3 di 3» non spunta; spunta il Master (D246).
+3860. **Una partecipazione chiusa non cambia più** (409 su obiettivi e finali): il resoconto l'ha registrata.
+3861. **La missione successiva** (D247): chiudendo con un finale che ne apre una, si apre per lo stesso titolare (un gruppo con la stessa scelta di chi incassa). Se un limite la impedisce, la chiusura resta e `note` dice perché la successiva non si è aperta.
+3862. **Il committente** (D246) è un PG, un PNG, il Mondo (`committente_mondo`) o nessuno, con il nome di allora (`committente_nome`). Il Master lo cambia quando qualcuno eredita il finale (D249).
+3863. **Il committente morto** (D249): un PNG è morto se la sua scheda (app/png) lo dice per la partita della campagna. Un PG non muore per sempre nel programma (la morte è un esito con i suoi status), quindi per un PG conta solo l'eliminazione. Un committente eliminato resta come nome («assente») e dà lo stesso avviso.
+3864. **Il tempo di un finale** (D248). Non c'è un orologio di gioco globale: il tempo passa per i portatori (D15). Ogni finale con scadenza ha i suoi `secondi_rimasti`, e la partecipazione i suoi `secondi_trascorsi`. Una **reazione al passaggio**, nuova in `app/tempo.py` (`registra_passaggio`), scatta **una volta per chiamata** di `avanza_tempo`, dopo le reazioni dei portatori: ogni partecipazione aperta il cui titolare è fra chi il tempo lo passa (il PG stesso; per un gruppo, uno qualsiasi dei suoi membri adesso) aggiunge i secondi una volta sola, anche se passano sei membri, e i finali aperti scalano. A zero: `scaduto_at`, si chiude solo quel finale.
+3865. **Quali passaggi contano**: ogni strada di `avanza_tempo` («Il tempo passa», il riposo, la fine turno sulla scheda, il «Turno successivo» dell'incontro). I turni dello scontro strutturato non passano da lì (il motore fa scalare in proprio) e non scalano le missioni; la fine turno sulla scheda è un passaggio per ogni PG che la preme (6 secondi a testa). Vedi DA_RIVEDERE.
+3866. **Gli avvisi** (D248, D249) si calcolano in lettura (`GET /api/missioni/avvisi`, e in `GET /api/missioni` per il Master), per ogni partecipazione aperta: un finale scaduto finché il Master non lo segna visto (`scadenza_vista`); nessun finale aperto, **evidente** se c'erano finali e sono scaduti tutti (normale se la partecipazione non ne ha ancora); il committente di un finale aperto morto o sparito.
+3867. **Ridare tempo**: il Master scrive `secondi_rimasti` (o una scadenza nuova, che riparte piena) e un finale scaduto torna aperto.
+3868. **Chi conosce** (D250) si calcola con una regola di partenza; le righe di `missione_conoscenza` sono solo le **eccezioni**, per un PG: «conosce» (vero) o «non conosce» (falso); null le toglie. Una missione: i PG titolari di una sua partecipazione (il PG, o i PG membri del gruppo adesso), il PG che l'ha aperta, tutti se `pubblica`. Un obiettivo o un finale: chi conosce la missione e, se è di una partecipazione, ne è titolare; uno segreto non rivelato nessuno. Una riga vince sulla regola; per un obiettivo o un finale serve anche conoscere la missione. Chi conosce è sempre un PG: i giocatori vedono attraverso i loro PG.
+3869. **Al giocatore** arriva solo ciò che i suoi PG conoscono: le missioni, i loro obiettivi e finali, e solo le partecipazioni di cui un suo PG è titolare; niente resoconto, niente righe di conoscenza; la missione successiva che non conosce non si nomina. Una missione che non conosce dà 404, come se non esistesse.
+3870. **Il capogruppo** (D251) è un segno sulla riga del membro (`gruppo_membro.capogruppo`: vero o vuoto), non una colonna del gruppo che indica un membro (sarebbe una foreign key circolare). Il vincolo unico su (gruppo, capogruppo) ne ammette uno per gruppo; chi esce dal gruppo smette di esserlo perché la sua riga se ne va. Lo sceglie il Master (`PATCH /api/gruppi/{id}` `capogruppo`).
+3871. **Chi incassa** (D251): all'apertura e alla chiusura si fotografano i membri del titolare (`missione_membro`, per id con il nome di allora). Per un gruppo il cui party è cambiato, chiudere senza la scelta (`incassano`: apertura o chiusura) è rifiutato (409); la scelta si dà all'apertura, dopo (PATCH) o alla chiusura. Un PG titolare incassa lui.
+3872. **Le ricompense** (D251, D252) sono una tabella sola: le probabili di un finale e le vere di una partecipazione. Un testo e/o una voce del catalogo per id, la rarità, la quantità, «per ciascuno» o «una sola». **Che tipo di ricompensa è lo dice la voce** (o il testo): nessun elenco chiuso di tipi (D119).
+3873. **Il resoconto** (D252) è scritto alla chiusura: finale, numero di obiettivi e quelli fatti, segreti e segreti rivelati (obiettivi e finali, per id), finali scaduti, secondi impiegati, chi incassa, capogruppo. È una fotografia; le righe restano nelle loro tabelle.
+3874. **Le ricompense non si danno da sole** (D252: il Master sceglie): darle passa dalle rotte che ci sono (oggetti, titoli, talenti, status, abilità). Darle dalla chiusura chiederebbe un «dai» per ogni tipo di voce. Vedi DA_RIVEDERE.
+3875. **D253 non è fatto**: una concessione ha per fonte una voce del catalogo (`concessione.fonte_id`) e una missione non lo è. Il punto di estensione è `missioni.titolari_aperti` (chi detiene una missione aperta: ciò che `concessioni.registra_fonte` chiede a una fonte). Domanda in DA_RIVEDERE.
+3876. **La proposta del giocatore** (D254) è il tipo di decisione `missione` (vincolo di `tickets`, revisione `0060`), con il contenuto `{pg_id, titolo, descrizione, rarita, livello_consigliato}`. Si propone da `POST /api/missioni/proposte`, con i tetti delle richieste. Accettata, anche modificata: nasce la missione con origine il PG e una partecipazione aperta per lui; poi il Master la struttura.
+3877. **Il diario** (D255): un allegato `quest` è l'id di una missione fra quelle che il PG della pagina conosce (senza PG: quelle che conosce uno dei PG dell'autore; il Master: tutte), con titolo e rarità di adesso. Un allegato già salvato, anche una quest per nome di prima, resta com'era (come titoli e oggetti).
+3878. **Le quest di prima** (D59): la revisione `0060` toglie `characters.quests` e `campaigns.open_quests` senza convertirle; il registro dice quante se ne perdono. `quests` nel PATCH della scheda è un 422 «non esiste più»; `PATCH /api/campaign/quests/{id}` non c'è più; la campagna (anche nella plancia) non ha più `open_quests`. Tornando indietro le due colonne tornano vuote, le missioni si perdono (con il registro), le richieste `missione` diventano richieste di contenuto.
+3879. **I dati di esempio**: tre missioni al posto delle quest di prima: «Il Wyrm che non brucia» presa da Kelvin (un obiettivo a conteggio 2 di 3, uno segreto, un finale con l'uovo come ricompensa probabile, committente Marta), «Ambasceria a Qadesh» presa da Eric, «Taglia su Dante» pubblica, una sola chiusura, scadenza di 24 ore, che Dante non conosce.
+3880. **Eliminare una missione** toglie anche le sue partecipazioni, chiuse comprese; un finale di un'altra missione che la apriva non apre più nulla. **Annullare una partecipazione** (DELETE) la toglie con i suoi obiettivi e finali: serve a correggere un'apertura sbagliata.
+3881. **Il frontend** compila con le modifiche minime: la tab «Quest» della scheda, la tabella «Quest aperte» dell'Area Master e il pannello «Quest aperte» della plancia sono tolti; negli allegati del diario la voce si chiama «Missioni». Le schermate delle missioni sono i passi 2 e 3.
+
+Passo 1b (D256–D267), revisione `0061`; test in `test_missioni_1b.py` (e quelli di `test_missioni.py` riscritti, che lo dicono nel loro testo). Domande e ipotesi in DA_RIVEDERE («Missioni, passo 1b (D256–D267)»). Le scelte 3859, 3861, 3864, 3865, 3867, 3874, 3875 e la parte di 3855 e 3880 sulle partecipazioni chiuse sono superate da quelle qui sotto.
+
+3882. **D256, D257 e D260 confermano il passo 1** (scelte 3856, 3858, 3854): nessun codice nuovo, un test per ognuna.
+3883. **Il conteggio pieno spunta** (D258): in una partecipazione, quando il conteggio o il totale cambiano e l'obiettivo passa da non pieno a pieno, si spunta; anche un obiettivo aggiunto già pieno e quello copiato pieno all'apertura. Un obiettivo che era già pieno non si rispunta da solo: il Master che ha tolto la spunta la ritrova tolta finché il conteggio non torna a riempirsi; la spunta mandata nella stessa modifica vince sul conteggio. Il modello non si spunta.
+3884. **La missione successiva la conferma il Master** (D259): chiudere non apre più nulla. La partecipazione chiusa ha `successiva` (vuota = da decidere, `aperta`, `scartata`); finché è vuota e il finale raggiunto apre una missione, c'è l'avviso `missione_successiva` («è pronta la missione successiva»). `POST …/partecipazioni/{pid}/successiva` la apre per lo stesso titolare, com'è adesso (il Master la ritocca prima con le rotte di sempre), o la scarta; i limiti valgono come per ogni apertura. Se il titolare non c'è più: 409.
+3885. **L'orologio della campagna** (D261) è `campaigns.ora_gioco`, in secondi di gioco; lo legge e lo muove solo `app/tempo.py` (`ora_di_gioco`, `avanza_orologio`), e chi ne dipende si registra con `registra_orologio` (le missioni). **Chi lo muove** è chi tiene il tempo del tavolo: «Il tempo passa» del Master, il «Riposo del gruppo», il «Turno successivo» di un incontro (6 secondi), lo scontro strutturato (6 secondi per ogni round passato, contati dove si salva lo stato, così vale per ogni strada che fa passare i turni; «Annulla» non lo riporta indietro). **La fine turno sulla plancia di un PG non lo muove**: è il turno di un solo personaggio, che il giocatore preme per conto suo; sei giocatori che la premono nello stesso round farebbero passare al mondo 36 secondi invece di 6. `avanza_tempo` resta il tempo dei portatori e non lo muove: lo fa chi chiama. La reazione al passaggio della scelta 3864 non c'è più.
+3886. **La scadenza è un'ora dell'orologio** (D261): `missione_finale.scade_a` al posto di `secondi_rimasti`; all'apertura è l'ora di allora più `scadenza_s`. `secondi_rimasti` si calcola in lettura. Ogni volta che l'orologio avanza (e quando il Master cambia una scadenza o apre una partecipazione) i finali aperti la cui ora è passata sono scaduti. Il Master che ridà tempo (`secondi_rimasti`, o una scadenza nuova) la fa partire da adesso; zero secondi = scade adesso.
+3887. **Il tempo impiegato** (D252, D261) è `chiusa_ora − aperta_ora` (o adesso, se aperta): le due ore dell'orologio sulla partecipazione al posto di `secondi_trascorsi`.
+3888. **Il calendario** (D261) è un contratto: `tempo.calendario(secondi)` è il solo punto che dirà che giorno è; oggi ritorna `{secondi}`, e le API lo mostrano accanto a ogni scadenza (`calendario`).
+3889. **Le ricompense si consegnano** (D262) con `richieste_catalogo.dai_voce`: il `dai` che ogni tipo di voce registra per la richiesta di una voce del catalogo (la stessa strada di una richiesta accettata), più le abilità, che si danno ma non si propongono da lì (`SOLO_DAI`, `pg_abilita.dai`). Il tipo che si dà in più copie lo dichiara (`quantita`: l'oggetto); per gli altri la quantità non conta (nota). Ogni consegna è in un punto di salvataggio: se non si può dare (la ha già, il tipo non si dà a un personaggio) resta registrata con il motivo e la chiusura va avanti. Ricevono i PG: un PNG o un esemplare fra chi incassa ha una nota. «Una sola» va al capogruppo se è un PG, o al PG titolare; un gruppo senza capogruppo PG con una ricompensa «una sola» con una voce: 409. Il resoconto ha `consegne`. Chi la dà è il Master che agisce (D151).
+3890. **La storia** (D263): `missione_partecipazione.missione_id`, `pg_id`, `gruppo_id` sono `SET NULL`, con il titolo e il nome di allora (`missione_titolo`, `titolare_nome`, scritti all'apertura e alla chiusura); i vincoli ammettono una partecipazione senza missione o senza titolare solo se è chiusa. **Il punto unico** è al salvataggio (`missioni._eliminati`, `before_flush`): chiunque elimini un PG, un gruppo o una missione, le partecipazioni aperte se ne vanno con lui e le chiuse prendono il nome; il database poi svuota le colonne. Eliminare un gruppo o una missione passa prima da `titolare_eliminato` ed `elimina`, che tolgono anche ciò che la missione concedeva ai membri. I membri fotografati (`missione_membro`) diventano `SET NULL` e restano con il nome. Le chiuse di una missione eliminata sono nello `storico` dell'elenco del Master.
+3891. **Le fonti fuori dal catalogo** (D264): `concessione.missione_id` accanto a `fonte_id`, esattamente una (vincolo `fonte`). Un tipo di fonte si registra con la sua `colonna`, il suo `nome` e, se vale, `solo_vincolate`; il motore indica una fonte con `(colonna, id)` (`_chiave`, `_chiave_riga`, `_dove`) e non chiede mai quale sia. Scrivere le concessioni (`imposta`, `aggiungi_bonus`) accetta una `FonteEsterna` al posto della voce. Da dove viene un'abilità: `fonte_id` vuoto, `fonte_tipo` = `missione`, `fonte` = il titolo, `fonte_esterna` = {tipo, id}. **Un dungeon o un evento** saranno una colonna in più nel vincolo e una `registra_fonte`.
+3892. **La missione come fonte** (D253): le concessioni stanno sulla definizione (una per missione, non per partecipazione). La detiene chi tiene una sua partecipazione aperta: il PG titolare, i PG e i PNG membri del gruppo titolare (un esemplare non ha abilità del catalogo). Sono sempre vincolate (D124: `solo_vincolate`, proposta vincolata; «non vincolata» è 422), quindi un oggetto non si concede (si darebbe per sempre: è una ricompensa). Gli status si leggono da sé; le abilità (le passive) hanno la loro istanza da `allinea`, chiamato all'apertura, alla chiusura, all'annullamento e quando qualcuno entra in un gruppo o ne esce (`gruppi._missioni_cambiate`). La rotta è `PUT /api/missioni/{id}/concessioni`.
+3893. **D265 è un contratto** (nessun codice): la morte definitiva di un PG entrerà dove oggi entra la sua eliminazione. Per le missioni: il committente (`_committente_api`, oggi `vivo` è sempre vero per un PG presente) e le partecipazioni (`_eliminati`: un PG morto per sempre non si elimina, quindi le sue partecipazioni aperte diventeranno un avviso invece di sparire). Per i legami: la cancellazione di oggi è in `routers/characters.py` (`delete_character`).
+3894. **Chi conosce può essere un gruppo** (D266): `missione_conoscenza.gruppo_id` accanto a `pg_id`, esattamente uno (vincolo `soggetto`), con i suoi vincoli unici. La riga vale per i membri PG del gruppo di adesso; la riga del PG vince su quella del suo gruppo. Gilde e regni avranno la loro colonna nello stesso vincolo.
+3895. **Condividere** (D267) è una tabella sua, `missione_offerta`, e non una richiesta di decisione: le richieste vanno a chi decide (il Master, D13), qui decide il giocatore del PG che la riceve. Offre il giocatore di un PG che tiene la partecipazione aperta (titolare o membro del gruppo titolare), al PG di un altro giocatore che non la tiene già; una sola offerta aperta per partecipazione e PG. Accettata nasce la partecipazione del PG con `apri` (i limiti della missione valgono), **copiata da quella di chi la offre e non dal modello**: tutti gli obiettivi e i finali, ma quelli che chi la offre non conosce arrivano come segreti non rivelati (il Master li vede tutti e li rivela quando vuole), e quelli che conosce arrivano visibili; il progresso si rifà (niente spunte, conteggi a zero); le scadenze sono le stesse ore dell'orologio. Se intanto la partecipazione di chi la offre si è chiusa: 409.
+3896. **La revisione 0061** porta i valori sull'orologio fermo a 0 (`scade_a` = i secondi che restavano, `aperta_ora` = meno i secondi trascorsi), così scadenze e tempo impiegato non cambiano. Tornando indietro si perde, con il registro, ciò che la 0060 non sa tenere (offerte, righe di gruppo, partecipazioni chiuse senza missione o titolare, concessioni delle missioni: le abilità che davano restano ai PG come loro).
+3897. **Il frontend** non cambia: compila, e le schermate restano dei passi 2 e 3.
+
+Passo 1c (D268–D274), revisioni `0062` (solo dati) e `0063`; test in `test_missioni_1c.py` (e quelli riscritti di `test_missioni.py`, `test_missioni_1b.py` e `test_d80_d82.py`, che lo dicono nel loro testo). Domande e ipotesi in DA_RIVEDERE («Missioni, passo 1c (D268–D274)»). La parte di 3885 su «Annulla», la parte di 3892 sui PNG membri, la parte di 3889 e 3895 superate da D271 e D274 sono sostituite da quelle qui sotto.
+
+3898. **La reazione all'orologio guarda l'ora, nei due versi** (D248, D269, D270): `missioni._all_orologio` dice come stanno le scadenze a quell'ora. Un finale aperto la cui ora è passata scade; un finale scaduto la cui ora è tornata nel futuro (l'orologio è andato indietro) si riapre, con `scadenza_vista` da rifare. Solo nelle partecipazioni aperte e per i finali non raggiunti: ciò che il Master ha chiuso resta chiuso, in tutti e due i versi. Le reazioni ricevono solo l'ora nuova (`fn(db, ora)`), come prima; l'orologio va avanti con `avanza_orologio` e a un'ora qualsiasi con `imposta_orologio`, che passano entrambi da `tempo._sposta`.
+3899. **«Annulla» e l'orologio** (D270): la voce della storia di uno scontro porta `orologio`, i secondi che l'azione ha fatto passare al mondo (6 per round, quando ne ha fatto passare); una voce senza tabelle e senza orologio resta lo stato nudo di prima. «Annulla» toglie quei secondi dall'ora di adesso (`imposta_orologio`, mai sotto 0), così la reazione riapre il finale scaduto in quel round. Toglie solo quelli: il tempo che il Master ha fatto passare fuori dallo scontro nel frattempo resta, e il tempo delle azioni uscite dalla storia (`HISTORY_MAX`, le ultime 10) resta passato. Finita la storia «Annulla» è 409 e l'orologio non si muove.
+3900. **Lo zero è l'apertura dell'MMO** (D269): `tempo.ORA_DI_PARTENZA` = 100 × 86400 secondi; il seed crea la campagna lì. La revisione `0062` è solo dati: se l'orologio della prima campagna è a 0 lo porta al giorno 100 e sposta della stessa quantità `aperta_ora`, `chiusa_ora` e `scade_a` (le scadenze restano alla stessa distanza dall'adesso); le altre campagne a 0 vanno al giorno 100. Idempotente. Tornando indietro rimette tutto a 0 solo se l'orologio è ancora esattamente al giorno 100 e nessuna ora delle missioni è prima di quel giorno; altrimenti lo lascia (con il registro): per la 0061 è un numero qualunque.
+3901. **Il tempo per qualcuno** (D268): `muove_orologio` (vero di partenza) nel corpo di `POST /api/tempo/avanza` e di `POST /api/forge/party/rest`; falso = `avanza_tempo` per i portatori scelti, e l'orologio resta. Il «Turno successivo» di un incontro e i round dello scontro non hanno la scelta: sono il tempo del tavolo.
+3902. **Regolare l'orologio** (D269): `PUT /api/tempo/orologio` {ora_gioco, anteprima}, solo il Master (come tutte le rotte del tempo), fra 0 e `tempo.ORA_MAX` (mille anni). Non è tempo vissuto: nessun portatore rigenera o scala. Prima di cambiare calcola le scadenze attraversate (`missioni.scadenze_attraversate`: avanti quelle che scadono, indietro quelle che si riaprono, solo nelle partecipazioni aperte) e le rende con il testo dell'avviso (`avviso_scadenze`); con `anteprima` non cambia nulla.
+3903. **Condividere** (D274). **Chi**: il PG del giocatore che ha accesso alla partecipazione aperta (`_Lettore.accede`): la tiene (titolare o membro del gruppo titolare) o è **committente** di un suo finale. Per avere quell'accesso il committente PG conosce la missione (un finale del modello o di una partecipazione lo nomina) e, della partecipazione che giudica, ciò che un titolare conosce (non i segreti non rivelati); la vede nella sua lista, senza poterla toccare. **A chi**: `missione_offerta.a_pg_id` oppure `a_gruppo_id` (vincolo `destinatario`); a un PG di un altro giocatore che non la tiene già, o a un gruppo che non ne è già il titolare (anche il gruppo di chi condivide). L'offerta a un gruppo la decide un qualsiasi giocatore che vi ha un PG (o il Master), e la partecipazione nata è del gruppo. `DESTINATARI` è il punto di estensione: il PNG immortale (D271) e il regno (chi ne ha la facoltà estende il mandato) sono contratti, ognuno con una colonna nel vincolo. **Il progresso**: `con_progresso` copia spunte e conteggi della partecipazione condivisa all'accettazione (poi ognuna va per conto suo); senza, da capo. **I segreti**: si copia tutto; un segreto resta segreto, rivelato per chi riceve solo se chi condivide lo conosce; ciò che chi condivide non conosce arriva segreto e non rivelato.
+3904. **Gli immortali** (D271): `missioni.immortale(x)` è la sola domanda «le missioni sono sue?»; oggi vero per un PG. Lo chiedono chi incassa (alla chiusura: i membri all'apertura e adesso sono solo gli immortali, quindi un PNG che entra o esce non chiede la scelta di D251), chi detiene una missione o una partecipazione come fonte di concessioni (`_detenute`, `_detentori`, e le loro gemelle della partecipazione) e il giocatore, che legge solo attraverso i suoi PG. L'istantanea dei membri resta completa (è storia). **Contratto, il PNG immortale**: entrerà in `immortale` con il dato che lo dice (oggi nessuna colonna); chi lo chiede lo seguirà.
+3905. **La durata di uno status dato** (D272): un tipo di voce dichiara `durata` (`TipoVoce`, lo status) e il suo `dai` accetta `durata_s`; `dai_voce` la passa. Senza, vale la durata suggerita dallo status del catalogo (ereditata, `applicazione.durata`), perenne solo se lo status non ne suggerisce una; una suggerita «finché l'origine lo mantiene» resta addosso (nessuno la mantiene), con una nota. È la stessa strada della richiesta di una voce accettata, che quindi cambia allo stesso modo. `missione_ricompensa.durata_s` (vuota = la suggerita) si accetta solo per una voce che dura (`richieste_catalogo.a_durata`), altrimenti 422; si copia dal finale modello alla partecipazione e arriva con la consegna.
+3906. **La storia per il giocatore** (D263, decisa dall'autore come dettaglio): `GET /api/missioni` dà al giocatore `storico`, le partecipazioni chiuse rimaste senza missione di cui un suo PG era titolare (lui o il suo gruppo) o fra i membri all'apertura o alla chiusura. Ciò che conosce lo dice `_LettoreStorico`: la missione non c'è più, quindi vale la riga di chi conosce (del PG o del suo gruppo), altrimenti non segreto o rivelato. Senza il resoconto, che è del Master.
+3907. **Una sola partecipazione come fonte** (D273): `concessione.partecipazione_id` accanto a `fonte_id` e `missione_id`, esattamente una (vincolo `fonte`), CASCADE con la partecipazione. Il tipo di fonte `partecipazione` si registra come la missione (`solo_vincolate`, proposta vincolata), con `nome` = «titolo (titolare)»; la detengono gli immortali titolari della partecipazione finché è aperta. La rotta è `PUT /api/missioni/partecipazioni/{pid}/concessioni` (409 su una chiusa); il Master la vede in `concessioni` della partecipazione. Chiusura, annullamento ed entrata o uscita da un gruppo riallineano come per la missione; l'annullamento chiede prima se la partecipazione concedeva, perché le sue concessioni se ne vanno con lei.
+3908. **La revisione 0063** aggiunge `concessione.partecipazione_id`, `missione_ricompensa.durata_s`, `missione_offerta.a_gruppo_id` e `con_progresso` (`a_pg_id` diventa facoltativo); nessun dato si converte. Tornando indietro si perde, con il registro, ciò che la 0062 non sa tenere: le concessioni delle partecipazioni (le abilità che davano restano ai PG come loro, come nella 0061), le durate delle ricompense, le offerte a un gruppo, la scelta del progresso.
+3909. **Il frontend** non cambia: compila, e le schermate restano dei passi 2 e 3.
+
+Passo 2 (le schermate del Master), nessuna revisione; test in `frontend/tests/missioni.test.ts` e `backend/tests/test_missioni_2.py`. Domande e ipotesi in DA_RIVEDERE («Missioni, passo 2 (schermate del Master)»).
+
+3910. **Le voci per l'editor**: `GET /api/missioni/voci` (Master) → `{voci: [{id, nome, tipo, tipo_nome, si_da, quantita, durata}], concedibili}`. Ogni voce non archiviata, con ciò che il suo tipo dichiara (`richieste_catalogo.si_da`, `a_quantita`, `a_durata`): nessun caso per tipo nello schermo. `tipo_nome` è il nome del modulo del tipo; le abilità, che non hanno un modulo fra le richieste di voci, hanno un'etichetta (`_NOMI_TIPO`). `concedibili` è quello di ogni editor di fonti (`concessioni.per_editor`). La rotta sta prima di `/{mid}`.
+3911. **Le ricompense si scelgono fra le voci che si danno** (`si_da`), più quella già scelta; il resto è un testo. Quantità e durata compaiono solo se la voce le dichiara (un oggetto, uno status); la durata vuota è la suggerita (D272).
+3912. **Il promemoria** (D255) è `components/missioni/Promemoria.tsx`, in cima alla colonna di destra della plancia (`data-sec="altro"` sul telefono, con il pallino sulla barra quando c'è un avviso `evidente`). Legge `GET /api/missioni` ogni 15 secondi (`usePolling`); una riga per partecipazione aperta, aperta una alla volta. Ogni modifica sostituisce la missione con quella della risposta e rilegge l'elenco (avvisi e orologio).
+3913. **L'orologio sullo schermo** è «Giorno N · hh:mm»: N = secondi ÷ 86.400 (giorno 0 = l'apertura dell'MMO, D269), l'ora del giorno su 24 ore (`lib/missioni.ts`, `testoOrologio`, `secondiOrologio`). È solo come si legge: il calendario resta un contratto del server (D261). «Regola» chiama `PUT /api/tempo/orologio` con `anteprima`, mostra le scadenze attraversate, poi conferma con la stessa ora; cambiando giorno o ora l'anteprima si rifà.
+3914. **Nuova missione in tre secondi** (D244): due chiamate, `POST /api/missioni` (titolo e origine) e `POST …/partecipazioni` (il titolare). Se la seconda è rifiutata la missione resta, senza partecipazioni, nell'editor. *Corretta da D275 (scelta 3936): il modulo chiede anche la rarità.*
+3915. **L'editor** è la pagina `pages/Missioni.tsx`, rotta `/master/missioni`, scheda «Missioni» di Campagna. `?m=<id>` sceglie la missione, `&p=<id>` apre una sua partecipazione (dal promemoria, dagli avvisi e dalla richiesta accettata). Elenco e scheda sono quelli del catalogo (`Elenco`, `Scheda`).
+3916. **Una partecipazione si mostra con un componente solo** (`PartecipazioneVista`), compatto sulla plancia e pieno nell'editor (modificare e togliere obiettivi e finali, chi incassa, concessioni della partecipazione, annullare).
+3917. **«Pronto» è un quarto stato sullo schermo**: un finale `aperto` con `pronto` vero si mostra «pronto» (`statoVisto`); lo dice il server.
+3918. **La chiusura** (D252, D257, D262) è una finestra (`Chiusura`, il `dialog` della chiusura dell'incontro): le ricompense vere partono dalle probabili (`ricompenseProposte`); per un gruppo «chi incassa» si chiede, obbligatorio se il party è cambiato secondo i PG (`partyCambiato`, D271), guardando i membri di adesso da `/api/gruppi`; il giudice resta il server (409). L'esito mostra `consegne` e il `resoconto` della partecipazione chiusa.
+3919. **La scadenza nel modulo di un finale**: per il modello è la durata dall'apertura (`scadenza_s`); per un finale di una partecipazione che ha già una scadenza è «il tempo che resta» da adesso (`secondi_rimasti`), altrimenti una scadenza nuova (`scadenza_s`, che parte da adesso). Vuota = nessuna scadenza. Si manda solo se toccata.
+3920. **Le concessioni di una missione e di una partecipazione** usano l'editor di ogni fonte (`ConcessioniEditor`) con le sole abilità e status (un oggetto si darebbe per sempre: è una ricompensa) e la proposta vincolata; una non vincolata è fermata dallo schermo prima del 422 del server.
+3921. **Chi conosce** è un modulo solo: che cosa (la missione, gli obiettivi e i finali del modello e delle partecipazioni aperte), chi (un PG o un gruppo), conosce o no; «✕» su una riga torna alla regola di partenza (`conosce: null`).
+3922. **Il capogruppo** (D251) si sceglie in Catalogo → Gruppi, solo per un gruppo già creato, fra i membri spuntati nel modulo (un non PG è segnato: non incassa); si manda solo se cambia, dopo i membri (come fa la rotta).
+3923. **«Muove anche l'orologio del mondo»** (D268) è una casella in «Il tempo passa» e nel «Riposo del gruppo», spuntata di partenza (anche a ogni nuova apertura del riposo); tolta, il client manda `muove_orologio: false`.
+3924. **La proposta di missione** (D254) nella pagina delle Richieste ha il suo riquadro (per chi, titolo, rarità, livello, descrizione) e il suo modulo di modifica (titolo, descrizione, rarità, livello: il resto del contenuto resta); dopo la decisione mostra il contenuto deciso e il collegamento all'editor.
+3925. **Le classi CSS delle missioni** hanno il prefisso `mi-` (`styles/missioni.css`): `ms-` è già dell'Area Master.
+
+Passo 3 (le schermate del giocatore e il diario; D275), revisione `0064`; test in `backend/tests/test_missioni_3.py` (e `test_missioni.py` riscritto, che lo dice nel suo testo) e `frontend/tests/missioni_giocatore.test.ts`. Domande e ipotesi in DA_RIVEDERE («Missioni, passo 3 (giocatore e diario)»). La scelta 3914 è corretta da D275.
+
+3926. **La rarità è necessaria** (D275): creare una missione (`POST /api/missioni`) senza rarità, o toglierla (`PATCH` con `null`), è un 422 con il messaggio `RARITA_NECESSARIA`; lo schema (`MissioneIn`) la lascia facoltativa solo perché il rifiuto dica il motivo con parole sue. Proporre una missione senza rarità è un 422; accettarne una che non ce l'ha (una richiesta di prima, o ritoccata togliendola) è un 422 che dice di sceglierla con «Accetta con modifiche» (`_esegui_proposta`). `ContenutoMissione` la tiene facoltativa perché una richiesta di prima si legga ancora.
+3927. **La revisione 0064**: una missione rimasta senza rarità prende «comune», la più bassa, con il registro (quante e quali, da riguardare); poi `missione.rarita` è NOT NULL e il vincolo `rarita` non ammette il vuoto. Idempotente; tornando indietro la colonna torna facoltativa e nulla si perde. I dati veri si cancellano all'hosting (D59); nella copia dei dati di oggi le missioni sono zero.
+3928. **Le missioni di un PG**: `GET /api/missioni?pg_id=` dà ciò che conosce quel PG soltanto (le missioni, le sue offerte, la sua storia), con la stessa regola del giocatore (D250); il PG di un altro giocatore è un 404. Anche il Master lo chiede, dalla scheda del PG: vede come il giocatore, senza resoconti, chi conosce e avvisi.
+3929. **A chi si offre**: `GET /api/missioni/destinatari` (ogni utente) dà i PG degli altri giocatori, con il nome del giocatore, e i gruppi: solo i nomi, il resto lo controlla `…/condividi`. Prima il giocatore non aveva un elenco dei PG degli altri.
+3930. **L'orologio anche al giocatore**: `GET /api/missioni` dà `ora_gioco` a chiunque (D261: è la stessa per tutti); il giocatore leggeva già `scade_a` dei finali che conosce.
+3931. **La tab «Missioni» della scheda** (`components/missioni/Giocatore.tsx`, `MissioniPg`): sopra le offerte da decidere («Accetta», «Rifiuta») e quelle fatte («Ritira»); poi «In corso», «Da committente» (D274, `ruoloDi`), «Conosciute» (missioni senza una partecipazione che il PG veda, una taglia affissa), «Storia» (le chiuse, anche delle missioni eliminate, dalla più recente; `vistaPg`). Una riga per partecipazione (titolo, rarità, chi la fa, obiettivi fatti, la scadenza più vicina: `prossimaScadenza`) che si apre su descrizione, committenti, obiettivi e finali con le loro ricompense probabili; il dettaglio nel tooltip. Il numero sulla tab sono le missioni in corso; le offerte da decidere sono un numero in evidenza (`TabDef.badge`). `?tab=missioni` apre la scheda su quella tab (la barra delle tab scorre fino a lei). Al giocatore «pronto» si dice solo di un finale con condizioni che non è un fallimento: un finale senza condizioni resta «aperto». Il Master la vede come il giocatore, con «Apri nell'editor» e senza i comandi del giocatore.
+3932. **Sulla plancia del PG** una finestra «Missioni» (`MissioniPlancia`; sul telefono nella sezione «Tiro»): le missioni in corso con gli obiettivi fatti, in sola lettura, e quante offerte aspettano; il resto è nella scheda. Senza missioni in corso né offerte la finestra non c'è.
+3933. **Proporre** (D254, D275): `ProponiMissione` (per quale PG, titolo, rarità, livello, descrizione, motivazione) dalla tab della scheda, per quel PG, e dalle Richieste («＋ Proponi una missione», accanto a «Proponi una voce del catalogo»).
+3934. **Condividere** (D267, D274): «Condividi» su una partecipazione aperta, con un menu (i gruppi, tranne quello che la tiene; i PG degli altri giocatori, con il nome del giocatore) e «con il mio progresso»; offre il PG della scheda. Le regole (chi ha accesso, i limiti, i doppioni) restano del server.
+3935. **Il diario** (D255) non cambia nel backend: gli allegati per id fra le missioni che il PG conosce ci sono dal passo 1 (scelta 3877). «Annota nel diario» da una missione apre il compositore con `?char=&missione=&titolo=` (`missioneDaQuery`): la missione allegata per id; il titolo serve solo a mostrarla prima della fotografia del server.
+3936. **Le schermate del Master per D275**: «+ Nuova» del promemoria e l'editor chiedono la rarità (`SceltaRarita` senza voce vuota: «Scegli la rarità…», non sceglibile); le missioni non hanno più il segno «?». Una proposta senza rarità nelle Richieste si accetta solo con «Definisci e accetta».
+
+Le risposte del 02/12 (D276–D284), revisioni `0065` e `0066`; test in `backend/tests/test_missioni_4.py` e `test_d282.py` (e quelli riscritti di `test_missioni_1c.py`, `test_missioni_3.py`, `test_corner_cases.py` e `test_passo9.py`, che lo dicono nel loro testo), `frontend/tests/missioni_d276_d284.test.ts`. Che cosa cambia al tavolo e le domande nuove in DA_RIVEDERE («Risposte del 02/12 (D276–D284)»). La parte di 3903 sul committente che vede le spunte e su chi decide un'offerta a un gruppo, la parte di 3905 su «finché l'origine lo mantiene» come ricompensa e la parte di 3961 sull'id assurdo sono sostituite da quelle qui sotto; 3931 (le sezioni della tab) è corretta da 3943, 3905 per le ricompense da 3946.
+
+3937. **D276 e D277 confermano 3898 e 3899**: nessun codice nuovo, un test per ognuna (`test_d276_…`, `test_d277_…`).
+3938. **Chi decide per un gruppo** (D278) è una funzione sola, `missioni.decidono_per_gruppo`: il giocatore del capogruppo se il capogruppo è un PG (un immortale, D271, con un giocatore); altrimenti, senza capogruppo o con un capogruppo PNG, ogni giocatore che vi ha un PG. La usano l'offerta a un gruppo (`_chi_decide`) e prendersi una missione per il gruppo (D280). Il Master decide sempre. L'offerta lo dice (`decide`: il capogruppo, o null); un membro che la vede ma non la decide riceve un 409 che nomina il capogruppo (chi non la vede: 404, come prima).
+3939. **Il report** (D279) è una tabella sua, `missione_report` (revisione `0065`): la partecipazione (CASCADE), chi lo manda (`da_pg_id`, SET NULL con `da_nome`), il committente a cui va (`a_pg_id`, CASCADE), la fotografia `obiettivi` ([{id, testo, spuntato, conteggio, conteggio_totale, segreto}]), la `nota` (fino a 2000 caratteri), l'ora vera e quella dell'orologio (`ora`). È una fotografia: gli obiettivi cambiati o tolti dopo non la cambiano. Lo scrive solo `missioni.manda_report`: `POST /api/missioni/partecipazioni/{pid}/report` {da_pg_id, a_pg_id?, nota}. Lo manda il PG del giocatore che **tiene** la partecipazione aperta (il committente che non la tiene: 422; chi non ci ha accesso: 404; chiusa: 409), al PG committente di un finale che chi manda conosce (non a se stesso); senza `a_pg_id` va all'unico committente PG (più di uno: 422 che li nomina; nessuno: 409). Nella fotografia gli obiettivi che chi manda conosce adesso: un segreto che gli è stato rivelato c'è, uno che non conosce no.
+3940. **Ciò che il committente vede** (D279): in `_partecipazione_api`, per i PG di chi guarda (`pgs`), se nessuno la tiene e uno ne è committente la partecipazione è `riferita`: gli obiettivi sono quelli che conosce (come prima) più quelli che l'ultimo report ricevuto gli ha detto, con lo stato del report (senza report: niente spuntato, conteggi a zero), e «pronto» dei finali si calcola da quegli stati. Un giocatore che ha anche un PG che la tiene la vede dal vivo. `report` della partecipazione: il Master tutti; il giocatore quelli mandati o ricevuti dai suoi PG. Il Master che guarda la scheda di un PG (`?pg_id=`) la vede come quel PG.
+3941. **Il committente condivide il progresso del report** (D279): in `accetta_offerta`, se chi ha offerto non tiene la partecipazione e l'offerta è `con_progresso`, il progresso copiato è quello dell'ultimo report ricevuto da lui all'accettazione (`apri(..., progresso=…)`: spuntato e conteggio per obiettivo; un obiettivo che il report non nomina parte da zero); senza report, da capo. Il titolare che condivide dà il suo progresso di adesso, come prima.
+3942. **Prendersi una missione** (D280): `POST /api/missioni/{mid}/prendi` {pg_id, per_gruppo} (ogni utente). Il PG è suo (404 altrimenti) e conosce la missione (404 altrimenti, come se non esistesse). Titolare: il PG o, con `per_gruppo`, il suo gruppo, se chi chiede decide per il gruppo (3938; altrimenti 409 che nomina il capogruppo). Il titolare non deve averne già una aperta (409); poi `apri`, con i limiti di sempre (D256: `max_chiusure` sulle riuscite, `max_per_titolare` su tutte). Nessuna richiesta al Master: la vede nel promemoria come ogni partecipazione aperta. Ipotesi adottata: il titolare è il PG o il gruppo, a scelta del giocatore (DA_RIVEDERE).
+3943. **La tab «Missioni»** (D283, corregge 3931): sezioni «Offerte», «Aperte», «Chiuse» sempre, ognuna con il suo numero (anche zero, con una riga che dice che non c'è nulla); «Da committente» e «Conosciute» solo quando ce ne sono, con il loro numero. Il numero sulla tab resta quello delle aperte, le offerte da decidere il numero dorato.
+3944. **Il giocatore e il report** (D279): su una partecipazione aperta che tiene, con un committente PG fra i finali che vede, «Manda un report» apre il modulo (a quale committente, se più di uno; una nota); sotto gli obiettivi i report mandati. Su una partecipazione `riferita` gli obiettivi si intitolano «come ti sono stati riferiti», con i report ricevuti, o una riga che dice che non ce ne sono ancora. Il Master li vede nella partecipazione (promemoria ed editor), dal più recente, con il dettaglio nel tooltip (`ReportElenco`). **«Me la prendo»** (D280) in «Conosciute»: un modulo con «per il mio gruppo» e il pulsante; i limiti e chi decide per il gruppo li dice il server. **Le offerte al gruppo** (D278): ai membri che non le decidono la riga dice «la decide il capogruppo, X» al posto di «Accetta» e «Rifiuta» (`decideIo`).
+3945. **L'esito della chiusura resta in vista** (prova al tavolo del 01–02/12): la finestra della chiusura è dentro la riga della partecipazione, e il promemoria (che rilegge l'elenco ogni 15 secondi e mostra solo le aperte) la toglieva con la riga. Ora `Chiusura` avvisa subito chi sta sopra (`onChiusa`): il promemoria e l'editor tengono l'esito in un riquadro (`EsitiChiusure`) finché il Master non lo toglie, e compare anche un messaggio. L'esito dice sempre qualcosa: le consegne («consegnata» / «non consegnabile» con il motivo) o «Nessuna voce del catalogo da consegnare: le ricompense solo testo le dai tu, a voce».
+3946. **La durata che una ricompensa deve dire** (D284, corregge 3905 per le ricompense): un tipo di voce che dura dichiara anche `durata_da_chiedere(db, voce_id)` → il motivo per cui la durata va scritta (`TipoVoce`, `richieste_catalogo.durata_da_chiedere`); lo status la registra per una durata suggerita «finché l'origine lo mantiene» (ereditata). Le missioni chiedono solo al tipo, mai «è uno status?» (D119): definire o chiudere una ricompensa con quella voce senza `durata_s` è un 422 con il motivo. `GET /api/missioni/voci` dà `durata_necessaria` per voce, e il modulo delle ricompense la chiede prima di mandare (`erroreDurata`). La richiesta di una voce accettata non cambia (resta la nota di 3905).
+3947. **Un id fuori dagli interi di SQLite è un'entità che non c'è** (tecnica (a), corregge 3961): `accesso.per_id(db, modello, id)` risponde None per un id che non è un intero da 1 al più grande intero di SQLite; lo usano `pg_visibile`, `mio_pg`, `pg_esistente`, `png_esistente`, le rotte che leggevano il PG o il PNG da sé (amministrazione, Forgia, archivio dei PNG, razze, legami) e i getter delle missioni. Prima rispondeva 422 «numero fuori intervallo» (il gestore di `OverflowError` di `main.py`, che resta per gli altri numeri), non 500 come diceva la domanda del giro TRIZ; solo la mappa dei legami rispondeva 404. Il test di prima (`test_corner_cases.py`) è riscritto.
+
+D282 (titoli e classi dei PNG), revisione `0066`, nello stesso giro:
+
+3948. **Il possesso di un titolo e di una classe ha il portatore PG oppure PNG** (`pg_titolo.npc_id`, `pg_classe.npc_id`, CASCADE; `pg_id` facoltativo; vincolo `portatore`; unici per (npc_id, voce)), come talenti e devozione. **Il titolo unico** resta unico fra PG e PNG perché `UNIQUE(unico_blocco)` è sulla stessa tabella. `titoli` e `classi` scelgono la colonna dal tipo del portatore (`COLONNA`) e passano dal nucleo `possesso` come prima; le fonti registrate (`_posseduti`, `_detenute`, `_vincolanti`, `_detentori`, `_vincolati`, `_chi_possiede`) contano anche i PNG, così il motore (statistiche che danno, concessioni, passive) legge un PNG come un PG senza cambiare. I possessori del catalogo hanno `tipo` («pg» / «png»). `classi.nomi_attuali` resta dei PG (per id di PG); per un PNG `nome_attuale` legge la sua ultima classe. Il livello a cui un PNG ottiene una classe è il suo `level`.
+3949. **Le rotte** sono quelle della devozione: `POST|DELETE /api/titoli/png/{npc_id}[/{titolo_id}]`, `POST /api/classi/png/{npc_id}`, `PATCH|DELETE /api/classi/png/{npc_id}/{classe_id}`, risposta {npc, note} (`rotte.png`, la stessa che ora usa anche la devozione). `npc_out` dà `titoli` e `classi` (come `titoli.di` e `classi.di`). Nell'archivio dei PNG (Area Master) il riquadro «Titoli e classi» accanto alla devozione (`TitoliClassiPng`). **La revisione 0066** ricostruisce le due tabelle tenendo il contatore degli id; idempotente. Tornando indietro si perdono, con il registro, i titoli e le classi dei PNG (ciò che era stato consegnato resta, D80).
+
+### Ottimizzazione TRIZ, giro 2 (3950–3999)
+
+Solo rifattorizzazioni e prestazioni, **nessun cambiamento al tavolo**: le stesse risposte, gli stessi codici di stato, gli stessi messaggi (la serie dei test è la stessa, più `test_memo.py`). Le misure e le domande sono in DA_RIVEDERE («Ottimizzazione TRIZ, giro 2»).
+
+3950. **Una memoria per sessione, `app/memo.py`** (`di_sessione(db, chiave, calcola)`): ciò che si legge spesso e cambia solo quando qualcuno scrive si calcola una volta per sessione del database e si ricorda in `db.info`. È l'unico pezzo: le definizioni delle risorse, che lo facevano a mano (una chiave in `db.info` e sette `db.info.pop` sparsi nelle scritture), ora passano da lì.
+3951. **Mai un dato vecchio a chi usa la stessa sessione.** La memoria si svuota a ogni `flush`, alla fine di ogni transazione (commit, rollback, savepoint, chiusura) e a ogni istruzione che non è una lettura (`update`/`delete` scritti a mano). Finché la sessione ha modifiche in sospeso (oggetti nuovi, cambiati o cancellati non ancora scritti: `autoflush=False`) la memoria non si usa e si ricalcola, come prima. Così le scritture del catalogo non devono più ricordarsi di svuotarla.
+3952. **Copia o no.** Chi chiama riceve una copia profonda (`copia=True`, il default): può modificarla senza toccare la memoria né gli altri (`status.genitori` lo fa davvero: `modifica` prova una catena nuova sopra l'elenco). Senza copia solo due risultati grandi che nessun chiamante modifica, controllato chiamante per chiamante e scritto nella funzione: le definizioni delle risorse (già prima le stesse per tutti) e quelle degli status (copiarle costava quasi quanto calcolarle: ~2 ms contro ~17).
+3953. **Cosa passa dalla memoria**: `status.definizioni` e `status.genitori`, `risorse.definizioni`, `classi._genitori` e `classi.nomi_attuali`; per ogni portatore (chiave con tipo e id) `concessioni.vincolanti` e `concessioni.status_vincolati`, che la scheda di un PG calcolava tre e due volte (statistiche date dalle fonti, modificatori degli status, status addosso). Un portatore non ancora scritto (senza id) non passa dalla memoria.
+3954. **Il nome della classe attuale** ha una sola lettura: `classi.nome_attuale` legge da `nomi_attuali` (una query per tutti i PG, ricordata), e gli elenchi di PG (plancia del Master, opzioni della Forgia e dei wizard del giocatore, avvio di uno scontro, utenti dell'amministrazione) leggono una volta `nomi_attuali` invece di due query per PG.
+3955. **Non fatto in questo giro**: dividere il carico della plancia (`GET /api/forge/board`, ogni 5 s) in una parte che cambia spesso (party, incontro attivo, registro) e una che cambia di rado (biblioteca, conteggi, PNG). Cambia ciò che il frontend chiede: è il passo successivo, in DA_RIVEDERE.
+
+3960. **Chi può toccare quale personaggio, `app/accesso.py`** (non è una rotta): il predicato `vede(user, p)` (il Master ogni portatore, il giocatore solo i suoi PG) e `e_suo(user, c)`; `pg_visibile` (prima `routers/characters.get_char`, usato da sei moduli di rotte, e le sue copie in diario, incantesimi, richieste), `mio_pg` (prima in `routers/legami.py`), `pg_esistente`/`png_esistente` (le rotte del Master: prima `_pg`/`_png` copiati in classi, titoli, devozione, talenti, catalogo); gli elenchi `pg_visibili` (elenco dei PG, wizard del giocatore), `suoi_pg` (le missioni) e `ids_suoi` (tiri, richieste di tiro, combattenti di uno scontro). Le rotte importano da lì e non più l'una dall'altra per questo; le missioni, che hanno il loro rifiuto (`MissioneNonTrovata`, `NonPermesso`), ne usano i predicati.
+3961. **Stessi codici e stesse parole**: 404 «Personaggio non trovato.» / «PNG non trovato.»; le rotte che rispondono con altre parole («Legame non trovato.», «Persona non trovata.», «Portatore non trovato.») le tengono e usano solo il predicato. Il controllo «un id fuori dagli interi di SQLite è un PG che non c'è» resta dove c'era (`mio_pg`): estenderlo agli altri cambierebbe un errore 500 in un 404 (DA_RIVEDERE). *Esteso a tutte le rotte di un PG o di un PNG (scelta 3947).*
+
+3970. **Dare e togliere una fonte, `app/possesso.py`**: lo scheletro comune di `titoli.dai/togli`, `classi.dai/togli`, `devozione.dai/togli`, `talenti.dai/togli`. Dare: non archiviata → non già posseduta → i controlli del modulo e la riga nuova (`nuova_riga`: il titolo unico, il livello della classe, la rarità del talento) → l'inserimento in un savepoint, con il vincolo UNIQUE che ferma la seconda di due richieste insieme annullando solo lei → `concessioni.acquisita`. Togliere: posseduta → la riga se ne va → `concessioni.persa`. Ogni modulo dà le sue parole e la sua eccezione; l'ordine dei controlli e i messaggi sono quelli di prima.
+3971. **Chi riceve che cosa non cambia**: titoli e classi solo un PG, devozione e talenti anche un PNG. Lo decide chi chiama `possesso`, non il nucleo (la domanda è in DA_RIVEDERE). *Superata da D282 (scelta 3948): anche titoli e classi a un PNG.*
+3972. **I pezzi comuni alle rotte del catalogo, `app/rotte.py`**: `errore` (il rifiuto di un servizio come risposta: 404 se dice «… non trovata.» / «… non trovato.», altrimenti 422; prima cinque copie, quattro delle quali confrontavano il messaggio esatto del loro modulo: oggi è lo stesso, perché nei servizi di quei moduli l'unico messaggio che finisce così è quello), `fai` (chiama un servizio e traduce il rifiuto) e `scheda` (conferma e rimanda la scheda del PG con le note). La copia di `_fai` della devozione faceva anche `rollback` prima di rispondere: la sessione della richiesta si chiude subito dopo e annulla comunque, nessun ascoltatore guarda il rollback, quindi non cambia nulla.
+
+3980. **Codice morto e doppioni piccoli**: tolti `serialize.maxes` e `serialize.resources` (nessuno li chiamava). Nelle missioni, la regola «la riga di chi conosce vince; senza riga un obiettivo o un finale segreto non rivelato non lo conosce nessuno» è una sola (`_Lettore.per_riga`), usata dalle domande della missione e da quelle dello storico (`_LettoreStorico`).
+
+### D289–D328: i regni (4000–4099)
+
+Revisione `0067`, passo 1 (il programma, senza le schermate); revisione `0068`, le risposte del 02/12 (D309–D318,
+scelte 4082–4093); revisione `0069`, le risposte dopo (D319–D323, scelte 4094–4099); le risposte alle sue domande (D324–D326, scelte 4112–4114). Le regole sono in [REGOLE/regni.md](REGOLE/regni.md); i test in `test_regni.py` (e quelli riscritti elencati in DA_RIVEDERE). Domande e ipotesi in DA_RIVEDERE («Regni, passo 1 (D289–D308)»). Per ogni tensione sciolta con una mossa TRIZ la riga lo dice («TRIZ: …»).
+
+4000. **Un modulo, `app/regni.py`**, è il solo che legge e scrive le tabelle dei regni; le rotte stanno in `routers/regni.py` (`/api/regni`: `pubblico` per ogni utente, `router` per il Master). La scheda del PG (`serialize`), la creazione e il PATCH del PG (`routers/characters.py`), la Forgia (le opzioni «origine») e il generatore dei PNG passano da lui.
+4001. **Il regno è una voce del catalogo** (`voce.tipo = regno`, tabella `regno`) composta di pezzi per id: `forma_governo_id` (una voce `forma_governo`), `culto_id` (un dio; *D314: superato, i culti hanno la loro quota, scelta 4086*), `moneta_id` (un oggetto; vuota = baratto, D299; *D311: il baratto è una colonna sua, scelta 4087*). Popoli (`regno_popolo`: razza e quota su cento), mercato (`regno_mercato`: un oggetto o una categoria, «produce» o «cerca»), cambi (`regno_cambio`), relazioni, seggi e possedimenti sono tabelle sue. Identità: nome, descrizione e altri nomi della voce, `opportunita` (D291), `chiave` (per i file del generatore, 4060). Non si cancella: si archivia (D304, la voce). TRIZ, risorse che esistono già: il regno usa la voce del catalogo (nome unico, altri nomi, archiviazione, ricerca) invece di un'anagrafica nuova.
+4002. **Il mondo di partenza è un dato solo, con un caricatore solo**: `MONDO` e `semina_mondo(conn)` stanno nella revisione `0067`; la revisione lo semina sui DB che hanno dati (un utente), l'app su un DB nuovo (`regni.assicura_seed`, che carica la revisione da file e chiama la stessa funzione sulla connessione della sessione). TRIZ, unire due pezzi che fanno lo stesso lavoro: senza, il seme dell'app e quello della revisione sarebbero due copie da tenere uguali. Il prezzo: l'app legge un file delle migrazioni (DA_RIVEDERE).
+4003. **I Liberi Confini non sono un regno**: sono un possedimento di tipo «Regione» senza titolare, cioè terra di nessuno (D304); Valheim (la città) sta dentro di loro (contenitore) ed è tenuta dal regno di Valheim. TRIZ, separare nello spazio: «territorio» e «governo» sono due pezzi, e un territorio senza governo è solo un possedimento senza titolare; nessun «regno finto» né un flag «senza governo».
+4004. **Boudicca e Libertaria hanno navi**: il loro possedimento-capitale è di tipo «Nave»; la posizione cambia nel tempo (4020). Il Khanato mobile di D289 è un regno con un'«Orda» e nessuna geografia fissa (test).
+4005. **I pezzi del catalogo** sono voci (tipi nuovi di `voce.tipo`): `forma_governo`, `tipo_possedimento` (tabella sua: emergenza e portata), `tipo_relazione`, `legge_successione` (i flag `rieleggibile` e `candidati_elettori`, D300), `misura` (i numeri di un possedimento: abitanti, produzione, ricchezza, forza militare… nessun elenco chiuso), `piano` (la mappa). Si creano e si cambiano da `/api/regni/pezzi`. TRIZ, risorse che esistono già: le leggi di successione non hanno una tabella, usano `voce_flag` (`catalogo.FLAG_PER_TIPO["legge_successione"]`).
+4006. **Il modificatore di un dominio** (D290, D292) è una riga di `misura_modificatore`: la fonte (una voce: oggi la forma di governo), la misura, `somma` o `aumenta` (in percentuale), il valore. Non è una riga di `modificatore`: quello cambia i numeri di un portatore (PG, PNG) e il suo vincolo `bersaglio_tipo` è un vocabolario del motore; qui il bersaglio è il dominio di un titolare. Domanda in DA_RIVEDERE.
+
+Il possedimento, il dominio, il vassallaggio:
+
+4010. **Il possedimento** (D293, D295, D307): `tipo_id`, `contenitore_id` (un altro possedimento; nessun ciclo), il **titolare** (`pg_id`, `npc_id`, `regno_id`: al più uno; vincolo `titolare`), l'**amministratore** (`amm_pg_id`, `amm_npc_id`, `amm_seggio_id`: al più uno), `capitale`, `portata`, i numeri in `possedimento_misura`. Gilde e gruppi entreranno con la loro colonna nello stesso vincolo (nessuna tabella finta). Eliminato il PG o il PNG titolare, la colonna diventa vuota: il possedimento è terra di nessuno.
+4011. **Terra di nessuno** (D304) = nessun titolare, oppure un regno archiviato. Si conquista con un passaggio di mano. Un regno archiviato non riceve possedimenti (422).
+4012. **Il passaggio di mano** (D293, D296, D304) è la sola strada per cambiare il titolare (`POST …/possedimenti/{pid}/passaggio`, con il motivo); scrive la storia (`regno_evento`, genere `passaggio`, con i nomi di allora). Il possedimento che passa smette di essere la capitale di chi lo teneva. Tenere di nuovo ciò che si tiene già è un 409.
+4013. **Il dominio** (D292, D293) è una funzione sola, `regni.dominio(tipo, id)`: i possedimenti del titolare più, lungo la catena dei vassallaggi in corso, quelli dei vassalli; per ogni misura la **somma** dei numeri, poi i modificatori dei pezzi del titolare (prima le somme, poi gli aumenti in percentuale). La stessa funzione per un barone PG e per un impero. **I pezzi di un titolare** che agiscono sul dominio li dice `pezzi_del_titolare`: per un regno la sua forma di governo; per un PG o un PNG oggi nessuno (D290: sul PG nessun bonus del regno di cui è cittadino). È il punto in cui entreranno un titolo nobiliare o un casato.
+4014. **Il contenitore è geografia, non possesso**: un possedimento senza titolare dentro uno con titolare resta terra di nessuno e non entra nel dominio di chi tiene il contenitore. Domanda in DA_RIVEDERE.
+4015. **Le province** (D294): un tipo di possedimento può emergere da un altro (`tipo_possedimento.emerge_da_id`, `emerge_soglia`: «Provincia» emerge da 5 «Città», un dato del catalogo). Nel dominio: `province.emerse` (per ogni tipo che emerge: quante, cioè `conta // soglia` dei possedimenti **propri** del titolare di quel tipo) e `province.con_nome` (i suoi possedimenti di un tipo che emerge: Tilea). TRIZ, descrivere invece di elencare: nessun «se città ≥ 5 allora provincia» nel codice; il tipo dice da che cosa emerge.
+4016. **Il vassallaggio** (D293, D306): `vassallaggio` con il vassallo e il signore (ognuno un PG, un PNG o un regno, esattamente uno), l'inizio e la fine sull'orologio. Un titolare ha un signore alla volta (409); la catena non torna su se stessa (422). Rompere (`…/rompi`) scrive la fine e ferma il contratto; le righe rotte sono la storia. TRIZ, separare nel tempo: presente e storia stanno nella stessa riga (`all_ora` vuoto = in corso), come le relazioni.
+4017. **Il contratto di vassallaggio** (D306) sono gli inneschi del vassallaggio (`innesco_regno.vassallaggio_id`): la misura dovuta, la `percentuale` del dominio del vassallo **oppure** una `quantita` fissa, ogni quanto (`ogni_s`). Il dovuto si calcola sul dominio del vassallo (i suoi possedimenti e i suoi vassalli, con i suoi pezzi) prima di passare a chi sta sopra. TRIZ, unire due pezzi che fanno lo stesso lavoro: il contratto non ha una tabella, è un innesco a ricorrenza (D306 lo dice).
+4018. **Nessun trasferimento automatico** (D306, D301: il Master decide): scattato il contratto è un avviso con il dovuto; il Master lo **registra** (`…/inneschi/{iid}/registra`), che scrive la storia con quanto si doveva e porta avanti la ricorrenza. Dare davvero (un oggetto, una moneta) resta un gesto del Master con le rotte di sempre.
+
+La posizione e la mappa (D295; lo studio della mappa emergente):
+
+4020. **La posizione con la storia** è `possedimento_posizione`: un piano del catalogo (`piano`: il continente occidentale, Abyssos sotto il mare, il cielo di Traysimos…), `x`, `y`, `da_ora`, `a_ora` (vuota = adesso). Spostare (`…/posizione`) chiude la riga di adesso all'ora dell'orologio e ne apre una nuova; due spostamenti alla stessa ora restano una riga. TRIZ, separare nel tempo: la stessa tabella è la posizione di adesso e la sua storia.
+4021. **La portata** (quanto territorio un possedimento si prende attorno) è un numero del tipo (`tipo_possedimento.portata`) e, se il singolo la ha, del possedimento (`possedimento.portata`, vuota = quella del tipo). Nessun confine si calcola in questo passo: solo i dati. Il seme non scrive posizioni (nessuna geografia inventata): le mette il Master, o il passo della mappa.
+
+Relazioni, seggi, successione:
+
+4030. **Le relazioni** (D296): `regno_relazione` con due regni, un tipo del catalogo, l'inizio e la fine sull'orologio, `pubblica` (D308) e `vista` (l'avviso). Finire una relazione (`…/fine`) la lascia come storia.
+4031. **Il seggio** (D297, D300): `seggio` del regno, con `titolo_id` (il titolo che sedervi dà), `legge_id`, `mandato_s` (vuoto = a vita), l'occupante (`pg_id` o `npc_id`, al più uno; tolto il PG o il PNG la colonna diventa vuota) e `insediato_ora`. **Sedere è possedere il titolo** (`titoli.dai`/`togli`, quindi `possesso` e le concessioni del titolo): il titolo «Re di Valeria» è unico e passa con il seggio. Chi siede in due seggi con lo stesso titolo (due torri) lo tiene finché ne occupa uno. TRIZ, risorse che esistono già: l'autorità e le facoltà sono quelle del titolo (concessioni), nessun «permesso del re» a parte.
+4032. **Insediare** (D301: il Master decide) è `POST …/seggi/{sid}/insedia` con l'occupante (o nessuno) e il motivo: il titolo passa, il mandato riparte da adesso, la storia registra (genere `insediamento`, da chi a chi, il motivo). Nessuna regola lo impedisce: l'usurpazione è la stessa rotta con un altro motivo. Rimettere chi siede già è rinnovargli il mandato.
+4033. **Chi sceglie** (D300) sono le righe di `seggio_elettore`: un altro seggio (chi vi siede) oppure i membri di un **gruppo** (la torre di Valheim). TRIZ, risorse che esistono già: la «torre come entità» di D300 è un gruppo (D125) finché non esiste una gilda; la gilda avrà la sua colonna nello stesso vincolo. *D309: la torre è anche un possedimento, scelta 4085.*
+4034. **La proposta di successione** (D300, D301) è `regni.successione`: gli elettori (gli occupanti dei seggi elettori e i membri PG e PNG dei gruppi elettori) e i candidati secondo la legge (gli elettori stessi con `candidati_elettori`, chi sedeva con `rieleggibile`); senza elettori «sceglie il Master»; con un PG fra gli elettori la proposta lo dice (il Master può lasciar scegliere i giocatori). Il programma propone, nessuno vota nel programma.
+4035. **L'autorità** di un portatore sui regni è `regni.autorita(p)`: i seggi in cui siede. È la domanda che faranno le facoltà (D274: estendere il mandato di una missione), oggi contratto (4071).
+
+Gli inneschi (D302):
+
+4040. **Il nucleo comune** è `app/inneschi.py`: funzioni pure del tempo dell'orologio (`rimasti`, `passata`, `fine`, `scatti`, `dopo`). Le missioni lo usano per i secondi che restano a una scadenza (`missioni._secondi_rimasti`); i regni per i mandati, le ricorrenze e i contratti. Flussi e rotte restano separati (`/api/regni/avvisi` e `/api/missioni/avvisi`; un avviso dei regni non è fra quelli delle missioni). TRIZ, unire due pezzi che fanno lo stesso lavoro: un solo modo di dire «quando scatta» per i due flussi; separare nello spazio: le loro decisioni restano nelle loro rotte.
+4041. **Un innesco dei regni** è una riga di `innesco_regno`: di un regno o di un vassallaggio (esattamente uno), `prossima_ora`, `ogni_s` (vuota = una volta), il testo, e la missione da proporre (`missione_id`, facoltativa). **Scattato è un avviso calcolato in lettura** (quante volte è scattato fino ad adesso); il Master lo registra e la prossima ora va oltre adesso (uno che non ricorre si spegne). Nessuna reazione all'orologio, nessuna riga scritta quando l'orologio si muove: l'orologio che torna indietro rimette le cose come stavano. TRIZ, separare nel tempo e «self-service»: lo stato dice da sé se l'innesco è scattato, come gli avvisi delle missioni (scelta 3866).
+4042. **Gli avvisi dei regni** (`GET /api/regni/avvisi`): `mandato_scaduto` (la fine del mandato è passata), `occupante_morto` (un PNG che siede è morto per la partita della campagna, lo stesso dato di D249), `seggio_vacante` (il seggio aveva qualcuno, che non c'è più: un PG eliminato), ognuno con la proposta di successione; `innesco` (con il dovuto, per un contratto, e la missione proposta); `relazione` (cominciata o finita, finché il Master non la segna vista). Un seggio mai occupato (il seme) non è un avviso; un regno archiviato non dà avvisi. Il calendario resta un contratto (D261): un anno di gioco qui vale 365 giorni (`ANNO` della revisione, il mandato di Valheim). *D315: 360 giorni, scelta 4089.*
+4043. **Un innesco a evento apre una proposta, non una missione**: la missione da proporre è un id; aprirla resta un gesto del Master con le rotte delle missioni (D302: uno tocca l'altro solo per decisione del Master).
+
+Cittadinanza, partenza, percezione, generatore:
+
+4050. **`characters.regno` (un nome) non c'è più** (revisione `0067`): `regno_di_partenza_id` e `cittadinanza_id` (regni per id, SET NULL). Alla creazione `regno_id` è l'id di un regno non archiviato (`GET /api/regni/partenza`, con le opportunità): diventa la partenza e la prima cittadinanza (D291, D298). Il Master cambia l'una e l'altra con il PATCH della scheda (`cittadinanza_id`, `regno_di_partenza_id`, anche null); un regno archiviato non si sceglie (422); `regno` nel PATCH è un 422 «non esiste più» (come i campi di D107). La scheda dà `regno_di_partenza` e `cittadinanza` ({id, nome, archiviato}).
+4051. **La revisione riconosce i nomi scritti** (D59 non chiede di convertire, ma è innocuo): il nome della scheda è il nome o un altro nome (unico) di un regno del seme; le schede prendono quel regno come partenza e cittadinanza; un nome che non si riconosce resta vuoto, con il registro. Sui dati veri: 6 «Valeria» e 2 «Qadesh», tutti riconosciuti. Tornando indietro `regno` torna con il nome della cittadinanza (o della partenza).
+4052. **Ciò che un giocatore sa** (D308, per ora): `GET /api/regni/pubblici[/{id}]` dà identità, forma di governo, culto, moneta, popoli, chi siede (il nome) e le relazioni pubbliche in corso. Il dominio, i possedimenti, il mercato, la storia, le relazioni non pubbliche sono del Master (403). La percezione graduale e il Master che rivela sono un contratto (4072).
+4053. **`rules.KINGDOMS` non c'è più**, e `GET /api/rules` non ha `kingdoms`. La Forgia dà le opzioni «origine» dai regni del catalogo (`regni.nomi`): le bozze della Forgia sono testi e tengono il nome.
+4060. **Il generatore dei PNG legge l'identità dal database** (D289, una fonte sola): `regni.per_generatore(db)` → {chiave: {id, nome, capitale {nome, abitanti}, moneta, culto, popoli}} per i regni non archiviati con una chiave; `png.dati.catalogo(mondo)` li unisce a ciò che `preset/luoghi/regni.yaml` dice sotto la stessa chiave (solo conta, fasce, nomi: lo schema del file non ammette più nome, capitale, moneta, culto, popoli). Le rotte di `/api/png` passano il mondo (`_cat(db)`); senza (i controlli dei soli file) i regni hanno solo ciò che è del generatore. **La chiave** (`regno.chiave`) è il legame stabile fra il file e il regno, come `dio.chiave` per le bozze: un file non può conoscere gli id di un database. I popoli arrivano con la chiave del preset della razza (il nome con «_», come `razze.per_preset` al contrario). La moneta è il nome dell'oggetto (prima una chiave di `regole.valute`, che resta nel file ma non si controlla più contro i regni). La scheda di un PNG tiene il luogo come prima («valeria/villaggio»): è la provenienza del generatore.
+
+Contratti (nessun codice in questo passo):
+
+4070. **Rivendicazioni** (D305): saranno righe sue (chi rivendica quale possedimento, da quando), accanto al titolare e mai al suo posto; il casus belli è un dato della rivendicazione. Tilea ha nella descrizione che Valeria la rivendica.
+4071. **Il regno come titolare di una missione e come destinatario di un'offerta** (D274). Il titolare: `missione_partecipazione` ha il vincolo `titolare` (PG o gruppo) e 37 punti di `missioni.py` leggono `gruppo_id`; il regno avrà la sua colonna nello stesso vincolo e la sua riga in `immortale`, `_titolare_api`, chi incassa e chi conosce. Il destinatario: `missioni.DESTINATARI` avrà `a_regno_id`, e chi decide sarà chi ha l'autorità (`regni.autorita`). Non piccolo: rimandato con le domande (chi incassa per un regno?) in DA_RIVEDERE. Un regno si può già **allegare** a una missione (è una voce del catalogo). *Fatto con D310: scelte 4090 e 4091.*
+4072. **La percezione graduale** (D308, D243): un pezzo solo, da progettare, per avversari e regni; il punto è `regni.pubblico` (oggi la scala minima). Il Master che rivela un'informazione a un giocatore entrerà come una riga di «chi sa che cosa». Ora è il pezzo unico della visione (D354).
+4073. **Casato e legami fra PNG** (D303): il casato sarà un'entità con i suoi membri; la successione ereditaria lo leggerà per i candidati (oggi la legge «Successione ereditaria» non propone candidati: sceglie il Master). I legami fra PNG senza un PG restano un contratto della mappa dei legami.
+4074. **La mappa emergente e la simulazione** (D289, D299): i dati ci sono (piano, x, y, portata, storia delle posizioni; mercato e cambi); i confini, i prezzi e la simulazione geopolitica no.
+4075. **Il calendario** (D261) resta un contratto: mandati e ricorrenze sono secondi di gioco; `tempo.calendario` li accompagna nelle risposte.
+
+4080. **La revisione 0067**: il vincolo `voce.tipo` si ricostruisce (con il contatore degli id), nascono le quindici tabelle, il mondo si semina (solo con un utente e senza regni), `characters` si ricostruisce con le due colonne e senza `regno`. Idempotente. Tornando indietro: `regno` torna (nome della cittadinanza), le tabelle si tolgono con il registro (quanti regni, possedimenti, seggi, vassallaggi), le voci dei tipi nuovi si tolgono con i loro altri nomi, i flag e le righe di missioni che le nominano (allegati, ricompense). I titoli dei seggi e le monete nuove restano: sono titoli e oggetti come gli altri.
+4081. **Il frontend** compila con le modifiche minime: la creazione del PG sceglie il regno di partenza fra quelli del server con le sue opportunità («È un'indicazione: nessun bonus né malus»); la scheda mostra la cittadinanza (la partenza nel suggerimento); il modulo del Master «Finestra di stato» cambia la cittadinanza. La modalità dimostrativa ha quattro regni. Le schermate dei regni sono il passo 2.
+
+Le risposte del 02/12 (D309–D318), revisione `0068`:
+
+4082. **La revisione 0068** fa tre cose. Lo schema: la tabella `regno_culto` (D314), `regno.baratto` (D311) al posto di
+`regno.culto_id`, `missione_partecipazione.regno_id` (D310, nel vincolo `titolare`) e `missione_offerta.a_regno_id`
+(D274, nel vincolo `destinatario`). I dati: il seme di prima diventa quello nuovo (4083). Tornando indietro: il culto
+maggioritario torna in `culto_id` (gli altri si perdono, con il registro); il baratto torna a essere «nessuna moneta»
+(un regno con la moneta non definita si leggerà come baratto, con il registro); le partecipazioni di un regno restano
+con il solo nome (D263) e quelle aperte si chiudono senza finale; le offerte a un regno si tolgono. Il seme nuovo
+resta: nomi dei seggi, torri, monete sono dati validi anche alla 0067. Idempotente.
+4083. **Il seme di prima cambia solo dove è ancora quello di prima** (ciò che il Master ha cambiato resta): Mysteria
+passa alla corona solo se ha ancora la «Corona di Mysteria», e il suo cambio a 2,3 si toglie solo se è ancora quello;
+la «Corona di Mysteria» si **archivia** (non si cancella: un oggetto può essere in un inventario) solo se nessun regno
+la usa più. Un seggio di Mysteria prende il nome della sua casata solo se si chiama ancora «Capofamiglia N» ed è
+vuoto; il dodicesimo, vuoto e senza elettori né storia, si toglie (altrimenti resta, con il registro). Un mandato di
+Valheim diventa di 7 × 360 giorni solo se è ancora esattamente 7 × 365. Le torri si seminano solo se Valheim non ha
+nessun possedimento «Torre». Una moneta vuota resta baratto, tranne per i quattro regni del seme per cui l'autore non
+ha detto baratto (Libertaria, Eldermoor, Raijin, Traysimos), che diventano «non definita». Il culto che c'era diventa
+un culto con quota 100 (nessun testo dell'autore dà quote).
+4084. **Un caricatore per due schemi**: `semina_mondo` (0067) scrive ciò che lo schema del momento sa tenere: alla
+0067 il culto maggioritario in `culto_id`, dalla 0068 le righe di `regno_culto` e `baratto`. Le torri hanno la loro
+funzione (`semina_torri`), che usano `semina_mondo` e la 0068 (che carica la 0067 da file, come l'app, scelta 4002).
+TRIZ, unire due pezzi che fanno lo stesso lavoro: il seme resta un dato e un caricatore soli per il DB nuovo, per
+quello migrato dalla 0066 oggi e per quello seminato ieri.
+4085. **Le torri di Valheim** (D309): sette possedimenti di tipo «Torre» («Torre I»…«Torre VII»: nomi, immagini e
+storia li darà l'autore), del regno di Valheim, dentro la città, ognuno **amministrato dal seggio del suo
+arcialchimista** (D307), con la misura nuova «Produzione giornaliera» (0). Il legame con chi elegge passa dal
+seggio: torre → seggio (amministratore) → elettori (il gruppo della torre, `seggio_elettore`). Nessuna colonna nuova.
+TRIZ, risorse che esistono già: l'amministratore è già il legame fra un possedimento e un seggio, e gli elettori quello
+fra un seggio e un gruppo. **Il punto di estensione della gilda**: quando la gilda esisterà, la comunità della torre
+sarà una gilda: entrerà con la sua colonna nel vincolo di `seggio_elettore` (chi elegge) e, se la torre deve essere
+della gilda e non del regno, nel vincolo `titolare` del possedimento (scelta 4010). Gli elementi prodotti al giorno
+sono una misura del catalogo come le altre: il dominio di Valheim li somma; quali elementi (un oggetto, una
+categoria) è un contratto, come la simulazione del mercato.
+4086. **I culti** (D314): `regno_culto` (un dio e la sua quota su cento, somma ≤ 100, un dio una volta), come i
+popoli; `PUT /api/regni/{id}/culti` con l'elenco intero. **Il maggioritario emerge** (`regni.culto_maggioritario`):
+la quota più alta; con due culti alla pari in testa **nessuno** (domanda in DA_RIVEDERE). Le risposte hanno `culti` e
+`culto` (il maggioritario, come prima); `culto_id` nel PATCH è un 422 (il campo non c'è più). Il generatore dei PNG
+riceve il nome del maggioritario.
+4087. **La moneta** (D311): `regno.baratto` è la scelta del baratto; una moneta e il baratto si escludono (scegliere
+l'una toglie l'altro, tutte e due insieme sono un 422); né l'una né l'altro = **non definita**, che vale la corona di
+Valeria. Le risposte hanno `moneta` (quella del regno; la corona se non definita; nessuna se baratta), `baratto` e
+`moneta_definita`. **La corona** (`regni.corona`) è l'unità di conto del catalogo, la prima moneta che seminano gli
+oggetti (`oggetti.MONETE`, D161): si trova per quel nome fra gli oggetti. È l'unico punto in cui i regni cercano una
+voce per nome (domanda in DA_RIVEDERE). Il generatore dei PNG riceve la corona per una moneta non definita, nessuna
+moneta per il baratto (come prima). *D323: la corona è la moneta di conto della campagna, per id; `regni.corona` non c'è più (scelta 4098).*
+4088. **Mysteria** (D312, D317, D318): nel seme la corona, nessun cambio, nessuna «Corona di Mysteria» (tolta anche dal
+file del generatore, `png/regole.yaml`, dove l'aurum diventa 1,1 come D313). I seggi del consiglio sono undici: le
+sette casate con un nome (Nocturn, Argentum, Carmesinus, Viridian, Nix, Electrum, Obsidian, nell'ordine
+dell'allegato) e quattro «Casata da nominare I–IV»; ognuno con una riga di descrizione presa dall'allegato (il testo
+intero resta in `allegati/mysteria_casate.md`). Aureus, in esilio, non ha seggio: lo dice la descrizione del regno. Il
+titolo resta «Capofamiglia di Mysteria» (non unico); la casata come entità resta un contratto (D303). Nessun seggio ha
+un occupante: nessun PNG inventato (D318).
+4089. **L'anno di 360 giorni** (D315): `mech.CD_SECONDI["anni"]` (le ricariche e le durate in anni),
+`rules.durata_circa`, `durataCirca` del frontend e `ANNO` del seme (il mandato di Valheim). Una ricarica scritta «2
+anni» ora dura 720 giorni (si ricalcola dall'unità). Restano com'erano i **tetti** scritti in anni da 365 giorni
+(`missioni.SCADENZA_MAX`, `oggetti.RICARICA_MAX_S`, `tempo.ORA_MAX`): sono limiti, non anni da contare, e abbassarli
+potrebbe rifiutare un dato già scritto. Il calendario (mesi, stagioni) resta un contratto (D261).
+4090. **Il regno titolare di una missione** (D310): `missioni.TITOLARI` ({tipo: modello, colonna}) è il punto unico
+dei titolari (titolare, apertura, limite per titolare, risposta, missione successiva, eliminazione); la gilda entrerà
+con la sua riga. **I membri di un regno sono i PG suoi cittadini** (D298, `cittadini`): la conoscono
+(`_Lettore.tiene`), si fotografano all'apertura e alla chiusura, e ricevono ciò che la missione concede finché è
+aperta (`_detenute`, come per i membri di un gruppo: domanda in DA_RIVEDERE). **Incassa chi la chiude**: alla chiusura
+il Master indica il PG (`chiude_pg_id`, necessario per un regno, rifiutato per gli altri titolari), che riceve ogni
+ricompensa, «per ciascuno» e «una sola»; il resoconto lo scrive in `incassano` e in `chiusa_da`. Il PG che chiude non
+deve essere un cittadino: lo sceglie il Master. TRIZ, separare nello spazio: chi conosce (i cittadini) e chi incassa
+(chi chiude) sono due pezzi diversi dello stesso titolare.
+4091. **Il regno destinatario di un'offerta** (D274): `missione_offerta.a_regno_id`. La offre solo un PG che siede in
+un seggio del regno (`seduti`: l'autorità è sedere, D297; la facoltà specifica di un titolo resta un contratto; *D322: è un dato del seggio, scelta 4097*); la
+decidono i giocatori dei PG che siedono nei suoi seggi (`decidono_per_regno`), anche chi l'ha offerta. `destinatari`
+dà i regni in un cui seggio siede un PG del giocatore (il Master: tutti i non archiviati); il giocatore vede le offerte
+ai regni in cui siede un suo PG. Accettata, nasce la partecipazione del regno (4090).
+4092. **D316** non cambia codice: conferma la scelta 4014 (un possedimento senza titolare dentro uno tenuto resta terra
+di nessuno e fuori dal dominio); il test lo nomina.
+4093. **I test** delle risposte sono in `test_regni.py` (D309–D318 e la revisione 0068, che parte da un DB riportato a
+mano al seme di prima). Riscritti: gli anni da 365 giorni in `test_d61_d73.py`, `test_d84_d86.py` e
+`frontend/tests/format.test.ts` (D315).
+
+4094. **D319** non cambia codice: conferma la scelta 4086 (con due culti alla pari in testa nessuno è maggioritario:
+`culto` è null nelle risposte, nella vista del giocatore e per il generatore dei PNG); il test lo nomina.
+4095. **Chi riceve ciò che concede la missione di un regno** (D320): chi la sta facendo, cioè chi ne tiene una
+partecipazione aperta sua (un PG, i membri di un gruppo), anche straniero; un regno titolare non detiene e i suoi
+cittadini nemmeno. Nel codice: `missioni.titolari_aperti` salta le partecipazioni di un regno (è chi detiene la
+missione come fonte, D253); ciò che concede la sola partecipazione del regno (D273) va agli stessi che fanno la
+missione (`_chi_riallineare`, `_detentori_partecipazione`, e in `_detenute_partecipazioni` le partecipazioni di un
+regno della stessa missione di una partecipazione aperta del portatore); la cittadinanza non entra più in
+`_detenute`. `_ha_concessioni` risponde sì anche quando una partecipazione aperta di un regno della stessa missione
+concede: aprire o chiudere la propria partecipazione riallinea chi la fa. I cittadini restano i membri del regno
+titolare per la conoscenza e per le istantanee (D310, scelta 4090). TRIZ, separare nello spazio: chi conosce (i
+cittadini), chi riceve (chi la fa) e chi incassa (chi la chiude) sono tre pezzi diversi dello stesso titolare.
+4096. **D321** non cambia codice: conferma la scelta 4090 (`chiude_pg_id` è un PG qualunque, non per forza un
+cittadino); il test lo nomina con un PG straniero che chiude e incassa.
+4097. **La facoltà del seggio** (D322): `seggio.facolta`, un elenco di codici del vocabolario `regni.FACOLTA` (oggi
+uno: `estende_missioni`). L'elenco è chiuso perché a ogni codice corrisponde un comportamento del programma (scelta
+10); quali seggi le hanno è un dato del seggio, che il Master scrive con il seggio (`POST …/seggi`, `PATCH
+…/seggi/{sid}`; una facoltà sconosciuta è un 422; `GET /api/regni/pezzi` dà il vocabolario). Scartati: la facoltà sul
+titolo (i titoli non portano flag di comportamento, `catalogo.TIPI_SENZA_FLAG`, e lo stesso titolo siede in più
+seggi: «Capofamiglia di Mysteria») e una tabella nuova (più struttura per un elenco corto). TRIZ, risorse che
+esistono già: il seggio è già l'autorità sul regno (D297), la facoltà ne è un dato. `regni.con_facolta` è la sola
+domanda «chi ha questa facoltà»; `missioni.seduti`, `decidono_per_regno`, i destinatari e le offerte visibili al
+giocatore passano da lì (offrire al regno e decidere l'offerta vogliono la stessa facoltà). `regni.autorita` dà anche
+le facoltà di ogni seggio. **Il seme**: tutti i seggi del mondo di partenza la hanno: sono i regnanti (Re di Valeria,
+Imperatrice di Qadesh, Capo dei clan, Capo della gilda, Re dei pirati, Gran druido, Sovrano, Shogun, Trono di Giada)
+e i membri dei consigli che governano da soli (le casate di Mysteria, gli arcialchimisti di Valheim, gli arcimaghi di
+Traysimos); nessun seggio del seme è un funzionario (domanda in DA_RIVEDERE). Un seggio creato dal Master nasce
+senza facoltà.
+4098. **La moneta di conto** (D323): due colonne della campagna, `campaigns.moneta_conto_id` (un oggetto) e
+`campaigns.categoria_monete_id` (la categoria delle monete: la scelta si valida per id e non per il nome «Monete»; il
+Master la indica con `categoria_id`). `oggetti.moneta_di_conto` la legge (una volta per sessione, app/memo.py);
+`regni.moneta_api` la usa per la moneta non definita (D311): la funzione `regni.corona`, l'ultimo punto in cui i
+regni cercavano una voce per nome, non c'è più (risponde alla domanda della scelta 4087). `GET|PUT
+/api/catalogo/moneta-di-conto` (Master). La moneta scelta deve stare nella categoria delle monete o in una sua sotto
+categoria (D160) e avere un valore maggiore di zero. **Il riscalamento**: con `f` il valore della nuova nella vecchia,
+ogni valore si divide per `f` (la nuova vale 1) e i cambi dei regni espressi nella vecchia (`in_moneta_id`) si
+esprimono nella nuova (`regni.riscala_cambi`, il solo che scrive i cambi): «X vale t vecchie» → «X vale t/f nuove»,
+«la nuova vale t vecchie» → «la vecchia vale 1/t nuove»; un cambio fra due monete che non è nella moneta di conto è
+un rapporto che non cambia, e resta. Se un regno ha già il cambio nella nuova resta il suo (con una nota). Nessun
+arrotondamento: tornare alla moneta di prima rende i valori di prima (a meno dell'errore dei numeri con la virgola).
+Senza una moneta di conto di prima non c'è nulla da riscalare. Il valore resta un contratto per tutto il resto
+(D161): questo è il solo punto che lo legge. La categoria delle monete non dà comportamento agli oggetti (D119,
+D159): dice solo fra quali si sceglie la moneta di conto.
+4099. **La revisione 0069**: `seggio.facolta` (JSON, `[]`), `campaigns.moneta_conto_id` e
+`campaigns.categoria_monete_id` (foreign key SET NULL). I dati: i seggi del seme senza facoltà ricevono
+`estende_missioni` (`semina_facolta`: i seggi che il seme della 0067 nomina, per chiave del regno e nome del
+seggio); la moneta di conto e la categoria, dove sono vuote, la Corona e la categoria «Monete» (`semina_moneta_di_conto`:
+il seme è il solo punto che li cerca per nome). L'app su un DB nuovo usa le stesse due funzioni (caricando la
+revisione da file, scelta 4002). Tornando indietro le tre colonne si tolgono, con il registro se si perdono una
+moneta di conto diversa dalla Corona (i valori restano espressi in essa) o le facoltà di seggi creati dal Master.
+Idempotente.
+
+### Ottimizzazione, giro 3 (4100–4149)
+
+Dopo i regni, passo 1. Solo rifattorizzazioni, prestazioni e igiene dei test, **nessun cambiamento al tavolo**: le stesse risposte, gli stessi codici di stato, gli stessi messaggi. Le risposte delle letture dei regni sono state confrontate prima e dopo (identiche); le misure e ciò che resta sono in DA_RIVEDERE («Ottimizzazione, giro 3»).
+
+4100. **Da dove veniva il costo delle letture dei regni**: la sessione tiene le entità solo finché qualcuno le usa (mappa delle identità debole), quindi `db.get` di una voce, di un tipo di possedimento, di un PG o di un PNG (con statistiche e risorse: tre istruzioni) si ripeteva a ogni riga che li nomina; e il dominio di un vassallo si ricalcolava, catena compresa, per ogni contratto e per ogni livello sopra di lui. La cura è una sola: **`app/memo.py`** (scelta 3950), con le sue garanzie (mai un dato vecchio a chi usa la stessa sessione; con modifiche in sospeso non si usa).
+4101. **L'adesso della campagna** (`tempo.ora_di_gioco`) passa dalla memoria: un seggio, un innesco, un finale lo chiedevano ognuno con una lettura. L'orologio si muove solo con `tempo._sposta`, che scrive (e quindi svuota la memoria). Vale per regni e missioni: il pezzo è uno.
+4102. **«Il PNG è vivo?» è un pezzo solo, `png.archivio.vivo`** (D249), con `png.archivio.partita` (la partita della campagna, chiave dello stato nella scheda): prima due copie identiche in `missioni._png_vivo` (il committente) e `regni._png_vivo` (chi siede), e una terza lettura della partita in `routers/png._partita`. TRIZ, unire due pezzi che fanno lo stesso lavoro.
+4103. **Il nome di una voce per id, `catalogo.nome`** (con `catalogo.nomi`, {id: nome} letto una volta per sessione): `regni.nome_regno` e `regni._voce_breve` lo usano. Con modifiche in sospeso legge dalla sessione come `db.get` (un nome cambiato e non ancora scritto è già quello nuovo). `memo.in_sospeso` è il solo punto che dice «la sessione ha modifiche non scritte».
+4104. **Le entità e i pezzi dei regni letti una volta per sessione**: `regni._entita` (titolari, amministratori, occupanti, vassalli: il PG, il PNG, il regno, il seggio per id), `regni._tipi` (i tipi di possedimento, anche per le province), le righe degli elettori di tutti i seggi, i flag di una legge di successione. Un elenco di possedimenti legge i numeri e le posizioni di tutti in due istruzioni (`misure_di`, `_posizioni_di`) invece di due per possedimento; il dettaglio di un regno fa lo stesso per i suoi.
+4105. **Il dominio di un titolare si ricorda per sessione** (`regni.dominio`): il dominio di un vassallo si calcola una volta anche se gli avvisi, il dettaglio e il dominio del signore lo chiedono più volte. Chi lo riceve ne ha una copia (`dominio_api` toglie una chiave). La difesa dai cicli resta quella di prima: chi chiede con dei titolari già visti riusa il ricordo solo se nessuno di quelli sta nel sottoalbero ricordato (e li aggiunge ai visti come avrebbe fatto il calcolo); altrimenti ricalcola come sempre.
+4106. **Il rifiuto di un servizio come risposta è uno, `rotte.errore`/`rotte.fai`** (scelta 3972), con `conflitti`: le eccezioni che sono un 409. Le rotte dei regni avevano la loro copia (`_errore`, con il 409 di `Conflitto`); ora `_fai` è una riga sopra `rotte.fai`. Le missioni restano con la loro traduzione per tipo (`MissioneNonTrovata` → 404): i loro messaggi «non trovata» non finiscono tutti allo stesso modo, e unirle cambierebbe dei codici (DA_RIVEDERE).
+4107. **Una riga che è presente e storia insieme finisce in un modo solo** (`regni._chiudi`): finire una relazione e rompere un vassallaggio (scelta 4016: `all_ora` vuota = in corso) scrivono la fine adesso, mai prima dell'inizio, e una seconda volta è un 409 con le loro parole.
+
+4110. **Le prove storiche arrivano alla 0064** (`ULTIMA_REVISIONE_STORICA = 64`, il DB vero è alla 0064): passano fra le storiche `test_missioni_1b.py::test_revisione_0061_avanti_e_indietro` e `test_missioni_1c.py::test_revisioni_0062_e_0063_avanti_e_indietro` (~6 s di CPU). Restano nella serie normale le prove della 0060 e della 0064, che una regola cita (il meccanismo di sempre), e quelle delle revisioni più recenti (0065, 0066, 0067). Serie normale 1485, storiche 137.
+4111. **Nessun test tolto.** Fra i test degli ultimi due giorni (missioni, regni, D282, memoria, esemplari, gesto) quelli delle missioni e dei regni sono citati da una regola come file intero (`REGOLE/missioni.md`, `REGOLE/regni.md`); dei non citati (`test_memo.py`, tre di `test_gesto.py`) nessuno è un doppione: `test_gesto.py::test_hypotheses_are_only_for_the_masters_estimate` tocca come `test_simulatore.py` il 403 del giocatore con le ipotesi, ma prova anche il 422 delle ipotesi in un'applicazione e il 200 della stima del Master. Nessuna preparazione ripetuta che costi: il tempo di quei file è dentro i test (le revisioni, gli scontri), non nelle fixture.
+
+4112. **D324** non cambia codice: conferma la scelta 4097 (ogni seggio del seme ha la facoltà, anche in un consiglio). `test_regni.py::test_d324_in_un_consiglio_ogni_seggio_estende_da_solo` lo nomina.
+4113. **Una valuta è di Valori** (D325): `oggetti.assicura_valuta` controlla che l'oggetto stia nella categoria delle monete della campagna (`campaigns.categoria_monete_id`) o in una sua sotto categoria; senza categoria scelta non controlla. Lo usano `regni.modifica` (moneta del regno), `regni.imposta_mercato` (le due monete di ogni cambio, 422 «non è una valuta…») e la moneta di conto (che già controllava la stessa categoria). Il valore di partenza della categoria passa da «Monete» a **«Valori»**: ho cambiato la revisione `0069` stessa (non è ancora sul DB vero, che è alla 0064) invece di aggiungere una 0070; resta idempotente (scrive solo dove la colonna è vuota) e il downgrade non cambia. Il seme (Corona, Scellino, Solare, Aurum, Perla di corrente, Tael) sta sotto «Monete», sotto «Valori»: non serve spostare nulla. `oggetti.CATEGORIA_MONETE` resta «Monete» (dove il seme mette le monete); `CATEGORIA_VALUTE` = «Valori».
+4114. **La moneta di conto vale 1** (D326): `oggetti.modifica` rifiuta (422) un `valore` diverso da 1 sull'oggetto che è la moneta di conto («È la moneta di conto: vale sempre 1; per cambiare unità cambia la moneta di conto.»); riscrivere 1 passa. Il riscalamento di `imposta_moneta_di_conto` scrive il valore direttamente, quindi non è toccato, e la moneta di prima torna libera.
+
+4120. **Il PG e i regni per il giocatore** (passo 2): `GET /api/regni/pg/{char_id}` nel router `pubblico`, con `accesso.pg_visibile` (il giocatore i suoi PG, il Master ognuno; un altro PG o un id assurdo 404, come ogni rotta di un PG). La lettura è `regni.del_pg`: cittadinanza e regno di partenza (`regno_breve`), i possedimenti di cui il PG è titolare (`possedimento_api` senza la storia: i passaggi di mano possono nominare altri), il dominio (`dominio`, la stessa funzione del Master) ridotto a statistiche (senza i modificatori), province e vassalli; **di un vassallo solo chi è e quanti possedimenti tiene, non le sue statistiche** (TRIZ: il giocatore deve vedere il suo dominio e non i numeri degli altri → la somma è sua, le parti restano del Master). Di un PNG (amministratore, vassallo, signore) il nome senza l'id, come chi siede in un seggio in `pubblico` (`_chi_pubblico`). Nessuna rotta nuova per il dettaglio di un regno: bastano `pubblici` e `pubblici/{id}`.
+4121. **Le missioni del regno del PG** (D310) nella stessa risposta: le missioni con una partecipazione del regno di cui il PG è cittadino che il PG conosce (`missioni.conosce`, quindi anche le righe di conoscenza del Master), con `in_corso` se una di quelle partecipazioni è aperta; i campi della missione sono i soli di testa (titolo, rarità, livello, descrizione). Il dettaglio resta delle missioni (`/api/missioni`).
+4122. **La pagina `/regni` del giocatore** è una sottoscheda del Diario («Pagine · Legami · Regni», `layout/nav.ts`: una funzione nuova entra come sottoscheda, non come voce nuova), con il client a parte `api/regniPubblici.ts` (le rotte del Master stanno in `api/regni.ts`). Il PG si sceglie con `?pg=` (dalla scheda: la cittadinanza è un collegamento) o è quello corrente; il regno mostrato è quello scelto dall'elenco, altrimenti la cittadinanza. Le parole («Baratto», «moneta di conto», i vassalli lungo la catena) sono in `lib/regni.ts`, con i test in `frontend/tests/regni_giocatore.test.ts`.
+4123. **Le valute arrivano con la moneta di conto** (D327; TRIZ: usare una risorsa che c'è già, niente rotta nuova): `GET|PUT /api/catalogo/moneta-di-conto` dà anche `valute` ([{id, nome, valore}], gli oggetti non archiviati della categoria delle monete e sotto, per nome; senza categoria scelta tutti), `oggetti.valute`. Il frontend del Master la legge in `useDati` (e in `ricarica`, perché cambiare la categoria cambia l'elenco) e la usa nei tre menu. Il server continua a rifiutare il resto (D325). Test: `test_regni.py::test_d325_…`.
+
+### D329–D336: una sola entità per le organizzazioni, la reputazione per id (4200–4249)
+
+Passo 1a (D329–D332): revisione `0070_organizzazioni`. Codice in `app/organizzazioni.py` (nuovo, il solo modulo che scrive tipi, membri, ranghi e requisiti), `app/gruppi.py` (riscritto: una vista sulle organizzazioni), `app/regni.py`, `app/missioni.py`, `app/status_istanze.py`, `app/catalogo.py`, `app/models.py`; rotte nuove in `routers/organizzazioni.py`. Regole in [REGOLE/associazioni.md](REGOLE/associazioni.md), test in `test_d329_d332.py`.
+
+4200. **L'organizzazione è la tabella `regno`**, non una tabella nuova: ogni pezzo la indica già per `regno_id` (possedimenti, seggi, relazioni, vassallaggi, inneschi, storia, missioni), quindi tenerla è il cambiamento con il rischio minore. Il nome della tabella e delle colonne resta (`regno_id` vuol dire «l'organizzazione»), le voci restano `voce.tipo = "regno"` (il nome è unico fra tutte le organizzazioni). Colonne nuove: `tipo_id` (obbligatoria), `max_membri`, `esclusiva` (D331).
+4201. **Il tipo è una voce `tipo_organizzazione`** con i flag in `voce_flag` (`catalogo.FLAG_PER_TIPO`): `esclusiva`, `viaggiano_insieme`, `cittadinanza`, `incassa_chi_chiude`. Nessuna tabella per il tipo: i flag sono il pezzo (D112, D119). Il seme sta nella revisione (`semina_tipi`), che l'app legge da file su un DB nuovo (scelta 4002).
+4202. **Nessun `if tipo == …`**: dove il programma prima distingueva un gruppo da un regno ora chiede un flag del tipo. «I regni» = le organizzazioni il cui tipo ha `cittadinanza` (elenco dei regni, cittadinanza, partenza, pubblici); «i gruppi» = quelle con `viaggiano_insieme` (`/api/gruppi`, «insieme» D126, riposo e tempo); `incassa_chi_chiude` prende il posto di «è un regno» nelle missioni (D310: incassa chi chiude; D320: le concessioni vanno a chi la fa); per tutte le altre i membri incassano come in un gruppo (D251, apertura o chiusura).
+4203. **Le rotte di sempre creano del primo tipo adatto**: `POST /api/regni` crea un'organizzazione del primo tipo (per id) che dà la cittadinanza, `POST /api/gruppi` del primo che fa viaggiare insieme. Senza un tipo così, 422.
+4204. **Le parole delle risposte restano «gruppo» e «regno»** (`organizzazioni.etichetta`): un'organizzazione titolare, destinataria o che conosce si chiama «regno» se il suo tipo dà la cittadinanza, «gruppo» altrimenti. `TITOLARI` e `DESTINATARI` delle missioni accettano entrambe le parole con la stessa colonna; i campi delle richieste (`gruppo_id`, `a_gruppo_id`, `a_regno_id`, `per_gruppo`) restano.
+4205. **I membri stanno in `appartenenza`** (regno_id, pg_id | npc_id | creatura_id, rango_id, entrato_at): uno per organizzazione (unici `regno_id`+portatore). **L'esclusiva nel database**: `esclusiva_tipo_id` è il tipo dell'organizzazione quando il tipo è esclusivo, vuoto altrimenti; gli unici (portatore, `esclusiva_tipo_id`) ignorano i vuoti. `organizzazioni.riallinea_esclusive` la riscrive quando un tipo cambia i flag o un'organizzazione cambia tipo (409 se qualcuno è già in due). L'esclusiva della sola organizzazione (`regno.esclusiva`) la controlla il programma.
+4206. **Il rango** (`rango`: nome unico nell'organizzazione, ordine, `max_membri`, `capo`, `seggio_id`). Il capo è al più uno per organizzazione (unico `regno_id`+`capo`, con `capo` vero o vuoto) e tenuto da uno solo (CHECK `capo IS NULL OR max_membri = 1`). Il capogruppo D251 è il rango di capo: `PATCH /api/gruppi/{id}` con `capogruppo` crea il rango «Capogruppo» (ordine 100) se manca.
+4207. **Un rango che è un seggio insedia** chi lo riceve (`regni.insedia`, con il motivo «Rango … in …»); togliere il rango non toglie dal seggio (la successione è del seggio, D301).
+4208. **I requisiti** (`requisito_ingresso`, di un'organizzazione o di un tipo): `cittadinanza` (un'organizzazione che dà la cittadinanza), `razza`, `livello` (minimo; un esemplare non ha livello e non lo soddisfa), `titolo` (uno dei titoli del portatore), `classe`. Si controllano all'ingresso, salvo `forza`; il Master che compone un party da `/api/gruppi` forza sempre (come prima: nessun requisito). Forzare non supera l'esclusiva né i numeri.
+4209. **Chi fa parte di un'organizzazione** (`organizzazioni.partecipanti`): i membri, più i PG cittadini se il tipo dà la cittadinanza (D298, D310). Lo usano le missioni (i membri del titolare, la conoscenza) e gli elettori di un seggio.
+4210. **Chi decide per un'organizzazione** (un'offerta, una missione da prendere, D278, D274, D322): il giocatore del capo, se il capo è un PG; altrimenti, se l'organizzazione ha seggi con la facoltà `estende_missioni`, i giocatori dei PG che vi siedono; altrimenti ogni giocatore che vi ha un PG. Estendere una missione a un'organizzazione richiede di sedere in un suo seggio con la facoltà solo se ne ha (un regno sì, un party no): `regni.ha_facolta`.
+4211. **La conoscenza per organizzazione** (`missione_conoscenza.regno_id`): vale per ogni organizzazione del PG (di cui è membro o cittadino). La riga del PG vince; fra le righe delle sue organizzazioni basta che una dica «conosce».
+4212. **Le colonne del gruppo passano all'organizzazione** (revisione 0070): `missione_partecipazione.gruppo_id` → `regno_id`, `missione_offerta.a_gruppo_id` → `a_regno_id` (colonne che c'erano già, D310), `missione_conoscenza.gruppo_id` → `regno_id` (nuova), `seggio_elettore.gruppo_id` → `elettore_regno_id` (nuova). Nessuna doppia colonna resta.
+4213. **La conversione del gruppo**: una voce `regno` con il nome del gruppo (se il nome è già preso da un'organizzazione: «nome (gruppo N)»), la riga di `regno` del tipo Party, i membri in `appartenenza` con l'esclusiva del tipo, il capogruppo con il rango «Capogruppo». L'id del gruppo cambia: è quello della sua voce. Sui dati veri: 1 gruppo, 8 membri, nessun capogruppo, nessuna missione, conoscenza, offerta o elettore che lo indicava. La 0067 (`semina_mondo`) riceve il tipo dei regni quando la chiama l'app (`tipo_regno`), come la 0069 nella scelta 4113: non è ancora sul DB vero.
+4214. **Indietro**: le organizzazioni dei tipi che fanno viaggiare insieme (e non danno la cittadinanza) tornano gruppi; quelle che danno la cittadinanza restano regni; le altre si tolgono con ciò che le indica (registro). Un portatore in più party resta nel primo.
+4215. **Eliminare un gruppo** (`DELETE /api/gruppi/{id}`) toglie davvero l'organizzazione e la sua voce, come prima; le organizzazioni create da `/api/organizzazioni` si archiviano (`archiviata`), come i regni (D304).
+4216. **Le rotte nuove** (`/api/organizzazioni`, Master): tipi (`GET|POST /tipi`, `PATCH /tipi/{id}`, `PUT /tipi/{id}/requisiti`), organizzazioni (`GET|POST ""`, `GET|PATCH /{id}`, `PUT /{id}/requisiti`), membri (`POST /{id}/membri` {tipo, id, rango_id?, forza?}, `PATCH /{id}/membri` per il rango, `POST /{id}/membri/esce`), ranghi (`POST /{id}/ranghi`, `PATCH|DELETE /ranghi/{id}`). Il giocatore: `GET /api/organizzazioni/pg/{char_id}` (le organizzazioni del suo PG con tipo e rango; `accesso.pg_visibile`). Errori: 404, 409 per un limite, 422 per un valore. Entrare o uscire fa ciò che faceva il gruppo: gli status mantenuti, le passive «sempre» se il tipo fa viaggiare insieme, le concessioni delle missioni aperte (D253).
+4217. **I pezzi del regno per ogni organizzazione** si compongono con le rotte di sempre (`/api/regni/{id}/seggi`, `/relazioni`, `/api/regni/inneschi`…): `regni.regno` accetta ogni organizzazione. Solo gli elenchi e la cittadinanza filtrano per `cittadinanza`.
+4218. **Le revisioni vecchie rieseguite dopo la 0070 non rifanno il gruppo**: le prove storiche rieseguono le revisioni su un database già in testa; la 0043 (tabelle `gruppo`, «Gruppo di Alba Chiara»), la 0061 (`missione_conoscenza.gruppo_id`) e la 0063 (`missione_offerta.a_gruppo_id`) non fanno nulla se c'è già la tabella `appartenenza` (il gruppo è un'organizzazione). Le altre si fermavano già da sole.
+
+Passo 1b (D333–D336): revisione `0071_reputazione`. Codice in `app/reputazione.py` (nuovo, il solo modulo che scrive la reputazione), `routers/reputazione.py` (nuovo), `app/missioni.py` (la ricompensa), `app/serialize.py` (la forma di sempre); regole in [REGOLE/reputazione.md](REGOLE/reputazione.md); test in `test_d333_d336.py`.
+
+4220. **Una riga per PG e bersaglio** (`reputazione`: `pg_id`, una sola fra `npc_id`, `dio_id`, `regno_id`, `valore` intero), uniche per coppia. Il bersaglio «organizzazione» è la colonna `regno_id` (scelta 4200). Il tipo che la scheda di prima scriveva («Regionale», «PNG»…) non si salva: le risposte danno come `scope` il nome del tipo dell'organizzazione, «PNG» o «Dio».
+4221. **La scala è una voce `scala_reputazione`** (`bersaglio` png | dio | organizzazione, `tipo_organizzazione_id` facoltativo, `portata` ≥ 1) con le fasce in `fascia_reputazione` (`nome`, `da`: ogni fascia vale dal suo numero in su; la prima si estende anche sotto). Per un'organizzazione vale la scala del suo tipo, se c'è, altrimenti quella di tutte le organizzazioni. Il seme: PNG ±10, organizzazioni ±100, regni (tipo Regno) ±1000, dei ±100; fasce a −1, −0,6, −0,2, +0,2, +0,6 della portata (Ostile, Diffidente, Neutrale, Amico, Venerato; per i dei Blasfemo, Inviso, Ignoto, Gradito, Eletto).
+4222. **Il valore resta nella portata**: ogni cambio lo ferma a ±portata (un bersaglio senza scala non ha limite). Le fasce nuove devono stare nella portata (422 altrimenti).
+4223. **Ogni cambio va nella storia** (`reputazione_evento`: delta, valore dopo, motivo, origine master | missione | innesco | conversione, partecipazione, ora del gioco e ora vera, nome del bersaglio). Togliere una riga è un cambio a zero. La storia è del Master.
+4224. **La ricompensa di una missione** (`missione_reputazione`, di un finale o di un obiettivo, del modello o della partecipazione, come le altre ricompense): verso il committente (`verso_committente`) o verso un PNG, un dio, un'organizzazione per id; `valore` ≠ 0. All'apertura si copia nella partecipazione; alla chiusura cambia per ognuno dei PG che incassano (il finale raggiunto e gli obiettivi spuntati), e il resoconto lo dice (`resoconto["reputazione"]`). «Verso il committente» vale se il committente del finale è un PNG; altrimenti non cambia e il resoconto lo annota.
+4225. **Gli inneschi** (`innesco_reputazione`: PG, bersaglio, delta, prossima ora, ogni quanto, testo, attivo) sono avvisi come gli altri (`app/inneschi.py`): scattati, il Master li registra (`POST /api/reputazione/inneschi/{id}/registra`), il cambio è uno per ogni scatto e la prossima ora avanza.
+4226. **Il giocatore** legge le righe del proprio PG (`GET /api/reputazione/pg/{id}`, con `pg_visibile`): bersaglio, valore, portata e fascia. Non la storia, non gli inneschi.
+4227. **Rotte nuove** (`/api/reputazione`): Master `GET|POST /scale`, `PATCH /scale/{id}`; `GET /pg/{id}` (anche il giocatore); Master `POST /pg/{id}` (rettifica: `delta` o `valore`, uno solo, e il `motivo`), `DELETE /pg/{id}/{riga}`, `GET /pg/{id}/storia`, `GET|POST /inneschi`, `PATCH /inneschi/{id}`, `POST /inneschi/{id}/registra`. Le missioni accettano `reputazione` in obiettivi e finali (creare e modificare).
+4228. **Compatibilità**: la scheda (`serialize`, anche la forgia) porta ancora `reputation` (righe con `scope`, `target`, `value`, `range`, `label`, più `bersaglio`, `valore`, `portata`, `fascia`) e `gilda` ({nome, ruolo}: la prima organizzazione del PG che non fa viaggiare insieme e non dà la cittadinanza, con il rango; «—» se non ne ha). Scriverle con `PATCH /api/characters/{id}` è un 422 che dice dove si cambiano (anche per il giocatore, prima 403). Nel frontend la gilda esce dall'editor dell'intestazione e la tab Reputazione non si modifica più: si legge.
+4229. **La conversione** (revisione 0071): ogni reputazione della scheda si cerca per nome (e alias) fra PNG, dei e organizzazioni; l'ambito di prima («PNG», «Cosmica») dice dove cercare prima. Trovata una sola volta, diventa una riga (con un evento «conversione» che ricorda la riga di prima); altrimenti, o se è un doppione, resta nelle alleanze del profilo come «Reputazione (da collegare): …». La gilda si cerca per nome fra le organizzazioni: trovata, il PG ne diventa membro con il rango del ruolo; altrimenti «Gilda (da collegare): …». «—» e «Nessuna gilda» non sono gilde. La conversione non crea organizzazioni.
+4230. **Indietro**: le righe tornano `reputation` (con la portata della scala e la fascia come etichetta), le annotazioni tornano righe e lasciano il profilo; la gilda è la prima organizzazione come in 4228. Le scale, la storia, le ricompense e gli inneschi si perdono (il programma di prima non li ha).
+4231. **I dati di esempio** (`seed.semina_esempio`) fanno ciò che fa la revisione, ma creano ciò che manca: la gilda di Eric («Lanterne di Valeria», Gilda di giocatori, rango «Diplomatico») e la «Gilda dei Conciatori» (Associazione) bersaglio di Kelvin.
+4232. **Nessuna regola della scheda sulla reputazione** (`rules.py`): il limite è la portata della scala, tenuto da `app/reputazione.py`.
+4233. **Le colonne `characters.gilda` e `characters.reputation` se ne vanno** (ricostruzione della tabella senza AUTOINCREMENT, come era).
+4234. **La reputazione non entra in nessun calcolo** (come prima, D147): né la devozione né i requisiti la leggono.
+4235. **Le prove storiche non confrontano gilda e reputazione** (`conftest.senza_gilda_e_reputazione`, come gli oggetti per D59): un database riportato sotto la 0070 perde le gilde e le associazioni, e risalendo la 0071 le annota invece di ricrearle, mentre il seed le consegna. La conversione stessa la prova `test_d333_d336.py`.
+4260. **La fascia successiva nella risposta** (passo 2 del giocatore): ogni riga di `GET /api/reputazione/pg/{id}` porta anche `prossima_fascia` ({nome, da} della prima fascia che comincia sopra il valore e non è quella di adesso; `null` in cima alla scala o senza scala), perché la scheda la mostri al passaggio del mouse senza leggere le scale (che restano del Master). È un campo in più, calcolato: nessuna revisione. Test: `test_d333_d336.py::test_d336_il_giocatore_vede_fascia_e_numero`.
+4280. **Il dettaglio delle organizzazioni per il giocatore** (risposta del 02/12 alla domanda 2 del passo 2 del giocatore): `GET /api/organizzazioni/pg/{id}` porta per ogni organizzazione anche `descrizione` (testo, vuoto se manca), `capo` ({tipo, id, nome, rango} di chi tiene il rango `capo`, `null` se nessuno) e `membri` (gli altri membri, senza il PG stesso, con il rango: dal rango più alto per `ordine`, i senza rango in fondo, poi in ordine d'ingresso). Per i tipi con il flag `cittadinanza` `membri` è `null` (possono essere tanti e il regno ha la sua pagina): resta il flag a decidere, nessun «se è un regno». Stessa rotta, stessi permessi (`pg_visibile`: il giocatore solo i propri PG, 404 altrimenti); nessuna revisione. Nella pagina dei regni, «Le mie organizzazioni»: la riga resta compatta (nome, tipo, rango; tooltip con capo e numero dei membri), al clic si apre sotto la descrizione, il capo e gli altri membri (lista in `.scroll-y`, 160 px); senza nulla da aprire la riga non è un pulsante. La modalità demo risponde con gli stessi campi. Test: `test_d329_d332.py::test_d330_il_giocatore_vede_descrizione_capo_e_membri`, `organizzazioni_giocatore.test.ts`.
+4281. **La reputazione nel riquadro «Che cosa è arrivato»** (risposta del 02/12 alla domanda 2 del passo 2 del Master): `POST /api/missioni/partecipazioni/{pid}/chiudi` porta anche `reputazione`, la stessa lista del resoconto (`{verso, da, valore, a: [{pg, bersaglio, valore, fascia}], note}`), perché la finestra della chiusura e gli esiti fuori dalla finestra la mostrino senza cercare la partecipazione. Il riquadro aggiunge sotto le consegne una riga per PG e bersaglio («reputazione»: chi → verso chi, di quanto, il valore nuovo e la fascia; da quale finale o obiettivo nel tooltip) e una riga «non cambiata» con le note quando non è arrivata a nessuno (committente non PNG, bersaglio sparito); le note già dette non si ripetono sotto. Il tooltip di una partecipazione chiusa (editor) le elenca con le consegne. Il giocatore non ha il riquadro (il resoconto è del Master). Test: `test_d333_d336.py::test_d335_rettifica_missione_e_inneschi`, `missioni.test.ts`.
+4290. **La revisione 0072 toglie i gruppi non più validi** (D339): il DB vero era già alla 0071, che aveva annotato i due gruppi nelle alleanze del profilo come «(da collegare)»; la 0072 toglie le righe annotate il cui nome (prima di « — ») è in `SCARTATE`, confrontato con `norm`. Le altre annotazioni restano (l'«Eclipse» di Corax). Indietro non fa nulla. I dati di esempio (`seed.py`, `api/mock.ts`) non li hanno più: Eric è il Capo dell'Eclissi. Sulla copia dei dati veri: 2 annotazioni tolte, resta «Gilda (da collegare): Eclipse». Test: `test_d333_d336.py::test_revisione_0071_converte_la_scheda_e_torna_indietro`.
+4282. **«1 membro», al singolare**: i messaggi del server sui numeri (organizzazione e rango, al massimo e «più di N» quando si abbassa il limite) dicono «1 membro», «N membri». Test: `test_d329_d332.py::test_d330_il_giocatore_vede_descrizione_capo_e_membri`.
+
+4300. **Il Maleficium nasce nel catalogo dei domini, senza dio** (D340): `dei.crea_dominio` e `POST /api/catalogo/domini` (nome, descrizione, alias, `genitore_id`; vuoto = radice) creano un dominio che nessun dio ha, subito tipo di danno (D41), con lo stesso controllo dei nomi dei tipi di danno. `dio.dominio_id` resta NOT NULL UNIQUE: è il dominio che può non avere un dio, non il contrario. `dominio_di_partenza` (D157) salta i domini senza dio. Nell'editor Magia → Domini divini c'è «+ Dominio» (nome; il genitore si sceglie poi dalla riga). Test: `test_d340_d343.py::test_d340_il_maleficium_e_un_dominio_senza_dio`.
+4301. **Il ramo si riconosce da un flag, non dal nome** (D119): lo status radice porta `maledizione`, che ogni derivato eredita (`status.FLAG_INTERNI`, `catalogo.FLAGS`); la tab, il seed e il frontend leggono il flag (`app/maledizioni.py`, `lib/maledizioni.ts`). Rinominare «Maledizione» non cambia nulla.
+4302. **«Non dissolvibile» è un flag ereditato** (D342): la colonna `status.dispellabile` resta di ciascuno, ma la definizione la spegne se il flag `non_dissolvibile` è proprio o di un antenato; l'op `dispel` (e `ruba_buff`) del motore legge già `dispellabile` della definizione. Così una maledizione creata nel catalogo con la casella accesa resta non dissolvibile. Test: `test_d340_d343.py::test_d342_resta_alla_morte_al_riposo_e_al_dissolvi`.
+4303. **La radice seminata**: «Maledizione», polarità cattiva, `dispellabile` falso, `unibile` vero (un PG porta più maledizioni insieme), nessuna durata suggerita, tipo di danno = il Maleficium, flag `maledizione`, `persiste_alla_morte`, `non_dissolvibile`; nessun `rimosso_dal_riposo`. Il seme è una funzione della revisione 0073 (`semina`), che il seed dei dati di esempio riusa (`maledizioni.assicura_seed`, caricando la revisione come la 0071 per le scale): un dato solo.
+4304. **La conversione** (revisione 0073, D343): per ogni PG, per ordine di id, ogni maledizione con un nome (spazi ripuliti) diventa uno status derivato da «Maledizione» (polarità cattiva, `dispellabile` falso) e un'istanza addosso (perenne, visibile, `veicolo` = mano, stack 1). Stesso nome = stesso status: vale la descrizione del primo, e se un'altra è diversa il registro lo dice. Un nome già di uno status fuori dal ramo diventa «nome (maledizione)» (registro). La stessa maledizione due volte sullo stesso PG si mette una volta (registro). Quelle senza nome si saltano. Su un DB senza catalogo degli status la revisione toglie solo la colonna (il seed semina poi). Indietro: la colonna torna dalle istanze del ramo addosso ai PG (la descrizione si riapre in desc, bonus, malus; quelle su PNG e creature si perdono, registro), il ramo e il Maleficium si tolgono con ciò che li indicava (un tipo di danno Maleficium di uno status che resta diventa «magico»; una ricompensa che li indicava diventa testo), `toglie` si toglie (la ricompensa diventa «Toglie: nome»). Test: `test_d340_d343.py::test_revisione_0073_converte_le_maledizioni_e_torna_indietro`.
+4305. **La ricompensa che toglie** (D342): `missione_ricompensa.toglie` (BOOL, default falso). Vale solo per una voce il cui tipo dichiara `togli` nel registro delle richieste del catalogo (`TipoVoce.togli`, oggi lo status: nessun caso per tipo); niente durata né quantità (422). Alla chiusura, a ciascuno di quelli che incassano (o a quello della «una sola», come per il dare), si tolgono le istanze dello status e dei suoi derivati (`status_istanze.togli_ramo`); gli status posseduti come tratto restano (si perdono con la fonte). La consegna porta `toglie: true` e le note («Tolto a Kelvin: «Braccio degli antichi».» o «non aveva addosso»). `GET /api/missioni/voci` dice `si_toglie`. L'editor delle ricompense mostra «dà / toglie» per una voce che si toglie e nasconde quantità e durata; il testo della ricompensa comincia con «toglie». Test: `test_d340_d343.py::test_d342_una_missione_toglie_la_maledizione`, `maledizioni.test.ts`.
+4306. **La scheda porta `maledizioni`**: le righe di `status_istanze.di` (stessa forma degli status addosso, stessi permessi: le nascoste solo al Master, D53) degli status del ramo, più `effetti` (le righe di modificatore, ereditate e proprie, in testo) e `concede` (le concessioni della catena, in testo). Restano anche fra gli `status`. `curses` non c'è più: inviarlo è il 422 «non esiste più» con dove si cambia (`CAMPI_TOLTI`).
+4307. **La tab Maledizioni** (frontend, `components/Maledizioni.tsx`): righe compatte (nome, prima riga della descrizione, «effetti» se ne ha) in `.scroll-y`; tooltip con descrizione intera, effetti, concessioni e «resta finché…». Il giocatore legge. Il Master: «+ Dai maledizione» sceglie fra gli status del catalogo con il flag `maledizione` (non archiviati, per nome), con «Visibile al giocatore», e la dà perenne (`POST /api/status/portatori/pg/{id}`); ✕ la toglie (`DELETE /api/status/istanze/{id}`); un link porta al catalogo degli status per crearne di nuove. L'editor delle liste non ha più le maledizioni. La modalità demo ha «Braccio degli antichi» fra le maledizioni e gli status di Kelvin. Test: `maledizioni.test.ts`.
+4308. **I dati di esempio**: Kelvin ha «Braccio degli antichi» (con la descrizione di D343) addosso; il seed lo crea con la stessa descrizione della revisione (`maledizioni.semina_esempio`).
+4309. **I test che usavano «Maledizione» come nome di uno status qualsiasi** (`test_d88_d90.py`, `test_passo6c2.py`) ora usano «Malocchio»: il nome è del seed. Quelli che provavano le liste della scheda sulle maledizioni le provano sui famigli. I test che contano gli status addosso ai PG di esempio li contano senza la maledizione di esempio (fixture `senza_maledizioni`, e `senza_esempi` la toglie con titoli, classi e razze; `conftest.senza_maledizioni_di_esempio`); quelli che elencano il catalogo contano anche il Maleficium fra i domini e i tipi di danno, e «Maledizione» e «Braccio degli antichi» fra gli status (`conftest.STATUS_MALEDIZIONI`). Nessun dato del seed cambia per i test.
+4310. **Sulla copia dei dati veri** (dalla 0071): 1 maledizione convertita (Kelvin, «Braccio degli antichi»), 1 status nuovo nel ramo; Maleficium (id 320), «Maledizione» (321), «Braccio degli antichi» (322, figlio di 321); colonna `curses` tolta; `toglie` aggiunta; `python -m migrations verifica`: «Tutto a posto».
+
+### Inserimento dei dati: piano A–E dello studio (4400–4449)
+
+Solo processi di creazione, nessuna regola nuova e nessuna revisione: [STUDIO_INSERIMENTO.md](STUDIO_INSERIMENTO.md). Codice nuovo in `components/SceltaRicerca.tsx`, `components/RigheInBlocco.tsx`, `lib/scelta.ts`, `lib/righe.ts`, `lib/bozze.ts`; test in `scelta.test.ts` e `backend/tests/test_inserimento.py`.
+
+4400. **Il menu con ricerca è uno solo** (`SceltaRicerca`, la logica pura in `lib/scelta.ts`): un campo di testo che filtra per nome e alias senza accenti né maiuscole (prima chi comincia così, poi chi lo contiene; al più 200 righe), con gruppi, frecce, Invio ed Esc. Il menu si apre **sotto il campo, nel flusso della pagina** (non sopra, non fuori dal riquadro): dentro le finestre e le liste che scorrono non viene tagliato e non fa nascere barre di scorrimento orizzontali; la lista ha `.scroll-y` e un'altezza massima.
+4401. **«+ Crea "testo"» solo dove il server crea già con il solo nome**: concessioni (abilità passive e attive; oggetti), titoli e classi di un PNG, titoli e talenti della scheda, dei delle devozioni, committente PNG di una missione, tipo di un'organizzazione nuova, tipo di un possedimento nuovo. La riga compare solo se il testo non è già il nome di una voce del menu (stesso confronto della ricerca). Lo status al volo non c'è (D4, domanda 2 dello studio). Nessuna rotta nuova.
+4402. **Al volo nasce un abbozzo dove la voce ha già lo stato**: `POST /api/titoli`, `POST /api/talenti` e `POST /api/oggetti` accettano `abbozzo` (falso di default: le chiamate di sempre non cambiano), che scrive `voce.stato = "abbozzo"`; `catalogo.definisci` lo porta a «definita» alla prima modifica, come per classi e razze. `abbozzo` non è un campo della modifica (PATCH lo ignora). `GET /api/oggetti/definizioni` porta `stato`. Abilità, dei, tipi di organizzazione, pezzi dei regni e PNG creati al volo nascono come prima (definiti, o senza stato): DA_RIVEDERE.
+4403. **«Da completare» legge lo stato che c'è** (`voce.stato == "abbozzo"`, oppure il vecchio `abbozzo` delle risposte che lo portano): ogni elenco del catalogo (`catalogo/Comuni.tsx` → `Elenco`) mostra il contatore «N da completare» quando ce n'è almeno uno; il clic filtra l'elenco sui soli abbozzi e il secondo clic lo toglie. Nessuna tabella, nessuna rotta.
+4404. **«Salva e nuova» è un secondo pulsante di invio** dello stesso modulo (`value="nuova"`, `vuoleNuova`): salva come «Salva», poi apre una voce nuova vuota invece di restare su quella salvata.
+4405. **«Duplica» copia nel browser**: apre una voce nuova con i campi della voce aperta e il nome «… (copia)» (o «(copia 2)», … se il nome è preso); niente si scrive finché non si crea. Le concessioni, i modificatori e i comportamenti (dell'oggetto, salvati dopo la creazione con la rotta di sempre) si copiano senza gli id; i campi che devono essere unici (il codice di una sfera, il dominio di un dio) si lasciano vuoti, con una nota. Non c'è per le statistiche (flag esclusivi e codici), i gruppi e il bestiario (che non ho toccato: lo cura un'altra parte del lavoro).
+4406. **Le bozze durature stanno nel `localStorage` del browser**, una per sezione e voce (`statisfy:bozza:<sezione>:<voce|nuova>`), scritte a ogni modifica, tolte al salvataggio o all'annulla, scadute dopo 30 giorni; ogni lettura e scrittura è in `try/catch` (in una finestra privata non si salva nulla e la pagina funziona). Riaprendo una voce con una bozza, l'editor la riprende e lo dice («ripresa la bozza non salvata»). Le bozze restano di quel browser: non arrivano agli altri né al server.
+4407. **L'avviso sulle modifiche non salvate**: `beforeunload` mentre un editor è «sporco» e una conferma quando si cambia voce, tab o si apre «nuova» (`puoiLasciare`); la bozza resta comunque.
+4408. **Le righe in blocco** (`RigheInBlocco`, la lettura in `lib/righe.ts`): un riquadro «uno per riga» che toglie puntini e numeri in testa, legge «×N» (o «xN») in fondo, scarta le righe vuote e i doppioni, e dice gli errori per riga prima di inviare. Le righe si aggiungono **una dopo l'altra con la rotta della riga singola**; alla prima che il server rifiuta si ferma e lascia nel campo le righe non aggiunte. Obiettivi: «×N» = conteggio, una casella «segreti» vale per tutte. Ranghi: «×N» = al più N membri; l'ordine lo danno le righe (la prima più in alto), sotto i ranghi che ci sono già; capo e seggio si danno poi con «Modifica».
+
+### Ottimizzazione, giro 5: la memoria del catalogo (4450–4459)
+
+TRIZ giro 4, tensione 10 (DA_RIVEDERE). Solo prestazioni, **nessun cambiamento al tavolo**: le risposte di 310 richieste (ogni `GET /api/…` senza parametri, la scheda, le abilità e gli oggetti di ogni PG, missioni, regni, status addosso, come Master e come i due giocatori, più scritture e riletture: status dati, level up, tempo che passa, abilità date e create) sono state confrontate prima e dopo: identiche byte per byte (`json.dumps(sort_keys=True)`, orari a parte). Le misure sono in DA_RIVEDERE («Ottimizzazione, giro 5»).
+
+4450. **Da dove veniva il costo.** La memoria per sessione c'era già (D3950, scelte 4100–4105): nelle letture le istruzioni ripetute erano poche (la scheda di un PG: 89 istruzioni, quasi tutte diverse). Il costo stava nelle **scritture**: ogni `flush` svuotava tutta la memoria, e una richiesta che scrive a passi (il tempo che passa, uno status dato, un level up) rileggeva da capo le definizioni del catalogo dopo ogni passo (le risorse: 8 istruzioni, ripetute 7 volte in `POST /api/tempo/avanza`), anche se aveva scritto solo righe di un PG.
+4451. **Una memoria del catalogo che resiste alle scritture dello stato** (`memo.di_catalogo`). Le tabelle dello **stato** (`memo.STATO`: utenti, campagna/orologio, PG, PNG, esemplari, ciò che hanno addosso, conoscono, usano, ricevono, appartenenze, reputazione, e il tavolo: scontri, tiri, diario, richieste, legami) non contengono definizioni; una tabella che non è elencata conta come catalogo. Un ricordo del catalogo vale finché **nessuno scrive una tabella del catalogo**: un contatore di processo avanza a ogni istruzione SQL che la scrive (riconosciuta dal testo: `INSERT`/`UPDATE`/`DELETE`/`REPLACE` sulla tabella; ogni altra scrittura conta come catalogo), da qualunque sessione o connessione, e di nuovo alla conferma o all'annullamento della transazione che l'ha scritta (gli altri la vedono da lì; un annullamento, anche di un savepoint, la toglie). Una cancellazione conta anche per le tabelle che le foreign key `ON DELETE` si portano dietro (cancellare un PG tocca missioni e possedimenti: conta come catalogo). Finché la sessione ha in sospeso oggetti del catalogo, il ricordo non si usa. `dimentica` svuota anche questa memoria. La memoria di sempre (`di_sessione`) non cambia.
+4452. **Che cosa è una definizione del catalogo**: un calcolo che legge solo tabelle del catalogo, con istruzioni SQL o da oggetti del catalogo. Il calcolo **registra le tabelle che legge** (dal testo delle istruzioni): se ne legge una dello stato, o usa un ricordo di `di_sessione`, si ricorda come ogni altro (`di_sessione`) e chi lo usa dentro un'altra definizione la fa scendere allo stesso modo. Il limite, scritto nel modulo: il registro non vede un oggetto dello stato già caricato e letto senza SQL; per questo una definizione non riceve mai un portatore. Passano da `di_catalogo`: le definizioni degli status e i loro genitori, quelle delle risorse, i nomi delle voci, i genitori delle classi, i tipi di possedimento, i flag e i tipi delle organizzazioni (prima in `di_sessione`), e ora anche i flag di un gruppo di voci (`catalogo.flag_di`), le fonti esterne che concedono (`concessioni.esterne_che_concedono`), le concessioni di un gruppo di fonti (`concessioni._righe_di`, comune alle vincolanti e agli status vincolati), le righe vincolate e i nomi delle statistiche delle fonti (`statistiche_fonte`), la scala e le fasce della reputazione, il regno in breve della scheda (`regni.regno_breve`).
+4453. **Tre letture del portatore passano dalla memoria di sempre** (`di_sessione`, svuotata a ogni scrittura): i modificatori di un portatore (`modificatori.del_portatore`, per portatore e abilità in uso: la scheda li chiedeva due volte), le istanze di status addosso (`status_istanze._righe`: quattro volte nella scheda) e le istanze di abilità (`pg_abilita._righe`). Come le fonti di un portatore (D3950) usano del portatore solo l'id. Gli oggetti restituiti sono quelli della sessione (come prima: una nuova lettura restituiva gli stessi oggetti dalla mappa delle identità); l'elenco è una copia.
+4454. **Gli oggetti già caricati non cambiano con la memoria**: rileggere un oggetto della sessione dopo che un'altra sessione l'ha cambiato dà ancora il valore vecchio (la mappa delle identità di SQLAlchemy), con o senza memoria; le letture per colonne (`catalogo.nomi`) vedono il nuovo. È il comportamento di sempre, la prova lo usa così.
+4455. **Le prove** (`tests/test_memo.py`, sei nuove): il catalogo resta lo stesso oggetto dopo una scrittura dello stato (in sospeso, flush, conferma); segue ogni sua scrittura (in sospeso, flush, `update` a mano, annullamento, conferma di un'altra sessione) e l'annullamento di un savepoint; un calcolo che legge lo stato (e chi lo usa) non resiste a un flush; quali istruzioni contano come scritture del catalogo; dare uno status e rileggere modificatori e numeri del PG nella stessa sessione, e la stessa cosa dalle rotte (status dato, scheda riletta).
+4456. **Non fatto: una memoria fra richieste.** Il contatore di processo la renderebbe possibile (la scheda risparmierebbe ancora ~30 istruzioni su ~89), ma ogni scrittura fuori da SQLAlchemy la ingannerebbe: i test copiano il DB modello sopra quello dell'app con l'API di backup di SQLite, e un ripristino a mano farebbe lo stesso. Resta una proposta (DA_RIVEDERE). **Fatta poi con D367** (scelte 4750–4758), con il controllo di `PRAGMA data_version`.
+
+### D344–D350: specie e famigli, passo 1 (4320–4339)
+
+Revisione `0074_specie_e_famigli`; regole in [REGOLE/famigli.md](REGOLE/famigli.md); ipotesi e domande in [DA_RIVEDERE.md](DA_RIVEDERE.md). Stalle, comandi e visibilità del legame sono il passo 2 (dopo D354).
+
+4320. **Le statistiche della specie sono righe** (D345): `specie_statistica(creatura_id FK creatura CASCADE, statistica_id FK statistica, base, crescita, UNIQUE(creatura_id, statistica_id))`. Una statistica del catalogo per riga, per id; `base` ≥ 0 e la crescita (anche negativa) li controlla `famigli.imposta_statistiche`, che sostituisce tutte le righe della specie (`[]` = nessuna). Una statistica sconosciuta o ripetuta: 422.
+4321. **Il valore al livello** (D345): `max(0, base + crescita × moltiplicatore × (L − riferimento))`, riferimento = `creatura.livello_base` (vuoto = 1), moltiplicatore = quello della rarità della **specie** (`famigli.valore_al_livello`). Si calcola in lettura: l'esemplare non ha righe di statistica (`famigli.statistiche_esemplare` le costruisce nella forma di una scheda, con il valore nella colonna «iniziale», perché le formule le leggano come quelle di un PG).
+4322. **La crescita per rarità è una regola del Master** (D345, D26): chiavi `crescita_<rarità>` in `regola` (`app/regole.py`, da 0,01 a 100), una per gradino della scala; partenza comune 1, +0,25 per gradino, divino 2,75 (`regole.CRESCITA_SEED`, scritta anche dalla revisione). `PUT /api/catalogo/creature/crescita/{rarita}`; il bestiario la porta in `crescita: [{chiave, valore}]`. Una specie senza rarità: 1.
+4323. **Le risorse dell'esemplare vengono dalle formule di tutti** (D345): `famigli.scheda` dà `{stats, risorse}` con `rules.owned_resources(..., sistema=True)` (vita, mana, stamina e le risorse di cui l'esemplare ha una riga) e i modificatori che porta (`MOD.del_portatore`). `serialize.creature_input` la usa quando la specie ha statistiche; senza, resta la scala del livello (D233), come prima.
+4324. **«Cavalcabile» è una colonna della specie** (D344): `creatura.cavalcabile BOOL NOT NULL DEFAULT 0`. Famiglio, cavalcatura ed evocazione non sono tipi: un esemplare legato è un pet, e ciò che la specie sa fare lo dicono i suoi pezzi (D112, D119).
+4325. **La specie è una fonte di concessioni** (D346): `concessioni.registra_fonte("creatura", …, vincolata_proposta=True)`; le concessioni si scrivono con `CONC.imposta` (campo `concessioni` di `POST/PATCH /api/catalogo/creature`, `concedibili` nella sezione). Nessun PG o PNG detiene una specie: a loro non arriva nulla. All'esemplare arrivano in lettura le **abilità** concesse (`famigli.abilita_di`, `da: "specie"`, con il grado della concessione o 1), senza istanze.
+4326. **Le abilità sue dell'esemplare sono istanze** (D346, supera la scelta 213): `pg_abilita.creatura_id` (FK creatura_istanza CASCADE), CHECK `portatore` = esattamente uno fra `pg_id`, `npc_id`, `creatura_id`; `UNIQUE(id, creatura_id)` e le FK composte di `parent_id` e `fuso_in_id` anche per la creatura. In `app/pg_abilita.py` `COLONNE_ISTANZA` ha i tre portatori, `COLONNA` resta quello di chi ha una scheda (PG e PNG: ricariche, insight, motore); `colonna_di(r)` dice il portatore di un'istanza (usato da `gruppo` e `uso.insieme_a`).
+4327. **L'esperienza dell'esemplare** (D347): `creatura_istanza.exp_pct REAL NOT NULL DEFAULT 0` (CHECK 0 ≤ exp_pct < 100), `descrizione TEXT NULL`. `famigli.dai_exp` usa `rules.gain_exp` (ogni 100% un livello, fino a `creature.LIVELLO_MAX`); `famigli.rettifica` corregge nome (uguale alla specie = vuoto), descrizione, livello, esperienza.
+4328. **Il legame è uno status** (D344, D123): «Legame permanente» (radice, polarità buona, `dispellabile` falso, non unibile, nessuna durata), flag `legame_permanente` (interno, `status.FLAG_INTERNI`), `persiste_alla_morte`, `non_dissolvibile`. Il nome non è «Legame» perché quello c'è già (lo status di scontro che divide il danno, id 66 sui dati veri); se il nome è preso da altro, «Legame permanente (famigli)». Il seme è una funzione della revisione (`semina`) che l'app riusa (`famigli.assicura_seed`), come per le maledizioni.
+4329. **Chi è il padrone**: l'istanza di «Legame permanente» sta sull'esemplare (`status_istanza.creatura_id`) con `usata_da_pg_id` = il PG; perenne, visibile, `veicolo` = mano. Il ramo si riconosce dal flag (`famigli.ramo`), mai dal nome. Sciogliere toglie l'istanza; l'esemplare resta, con statistiche e abilità.
+4330. **Il controllo è una derivata** (D350): `rules.DERIVED["controllo"]` («Controllo (pet)», parametro `base` = 1, formula «1»), con i modificatori come ogni derivata (bersaglio `derivata` `controllo`). `famigli.lega` conta gli esemplari legati e rifiuta oltre il valore (422 con il messaggio «oltre il limite»), salvo `oltre_il_limite`; chi ne ha già di più li tiene.
+4331. **Le rotte** `/api/famigli/pg/{char_id}` (`routers/famigli.py`): `GET` per il giocatore del PG e il Master; lega, rettifica, exp, sciogli, abilità sue (dai, imposta, togli) solo Master. Ogni risposta è `famigli.per_scheda` (`{controllo, legati, esemplari}`), la stessa forma di `famigli` nella scheda. Un esemplare non legato a quel PG: 422.
+4332. **La scheda porta `famigli`, non più `pets`** (D344, D349): `pets` e `rimossi` sono in `schemas.CAMPI_TOLTI` (422 «non esiste più», con dove si fa). Con `pets` se ne vanno le liste con id della scheda (D35): `rules.LIST_FIELDS`, `ensure_list_ids`, `new_item_id`, il controllo delle liste in `sheet_errors`, l'ascoltatore `_list_ids` dei modelli, `seed.migrate`, `merge_list` e `LIST_LABELS` della rotta.
+4333. **La conversione** (revisione 0074, D349): per PG in ordine di id, ogni famiglio di `pets` diventa un esemplare (nome se diverso da quello della specie, livello, «Passiva: …» nella descrizione, esperienza 0) e un'istanza di «Legame permanente». La specie si cerca per nome e alias fra le creature del bestiario, se no nasce come abbozzo (e la riga `creatura` si crea se manca). Ogni abilità si cerca per nome fra le abilità (una: quella; più d'una: la skill, se no la prima, registro), se no nasce come abbozzo di skill; il grado resta entro 1..X (registro se cambia), «MAX» = 100%, una ripetuta si tiene una volta (registro). Un famiglio senza nome né specie si salta (registro). Su un DB senza catalogo degli status la colonna si toglie e basta (il seed semina poi). Poi `characters.pets` si toglie (ricostruzione senza AUTOINCREMENT, come era).
+4334. **Indietro**: `pets` torna dagli esemplari legati ai PG (`{id: "el-fam<id>", name, species, lvl, passive (dalla descrizione «Passiva: …»), skills: [{name, lvl, pct}]}`); gli esemplari legati se ne vanno con ciò che li indicava; «Legame permanente» si toglie; le abilità sue di esemplari non legati si perdono (registro); `pg_abilita` torna a due portatori; `specie_statistica`, le colonne nuove e le regole `crescita_*` si tolgono. Specie e abilità nate come abbozzi restano (il programma di prima le conosce).
+4335. **Il bestiario** (`routers/catalogo.py`): ogni specie porta `statistiche` ({statistica_id, codice, nome, base, crescita}), `cavalcabile`, `concessioni`; la sezione `crescita`, `statistiche` (quelle del catalogo fra cui scegliere) e `concedibili`. `POST`/`PATCH` accettano `statistiche`, `cavalcabile`, `concessioni` (il `PATCH` tocca solo i campi inviati) e rispondono con le `note` delle concessioni.
+4336. **I dati di esempio non hanno pet legati**: il seed semina solo «Legame permanente» (`famigli.assicura_seed`) e non scrive più `pets`. Un esemplare legato è una `creatura_istanza` (id, status addosso) e una specie nel bestiario: nei dati di esempio cambierebbe gli id degli esemplari negli scontri e il bestiario di partenza su cui contano molti test, per un dato che il Master crea in un clic («+ Lega pet»). I famigli di Kelvin li porta la conversione dei dati veri; la modalità demo del frontend li mostra.
+4337. **Il frontend**: la tab «Pet» della scheda (`components/Famigli.tsx`) ha righe compatte in `.scroll-y` (nome, livello, specie e statistiche; tooltip con tutto, `lib/famigli.ts`) e in cima «Controllo legati / controllo». Il Master: «+ Lega pet» (specie non archiviate del bestiario, nome, livello, «Oltre il limite» solo se serve), ✎ (correggi nome, livello, EXP; dai EXP; abilità sue: dai dal catalogo, ✕ toglie), ✕ scioglie (con conferma). L'editor delle liste non ha più i pet (resta la reputazione, che dalla 0071 non si modifica da lì). Il bestiario (`pages/catalogo/Bestiario.tsx`) ha «Cavalcabile», le righe «Statistiche» (statistica, base, crescita; tooltip con il valore a +10 e +50 livelli), «Che cosa concede» (`ConcessioniEditor`) e il pannello «Crescita per rarità». La modalità demo ha i due pet di Kelvin. Test: `famigli.test.ts`.
+4338. **I test**: quelli che provavano le liste della scheda sui famigli (`test_master_edit.py`, `test_corner_cases.py`, `test_d107.py`) ora provano che `pets` e `rimossi` sono un 422; quelli che elencano gli status di partenza contano anche «Legame permanente» (`conftest.STATUS_FAMIGLI`, e `STATUS_AGGIUNTI` = maledizioni + famigli); `/api/regole` elenca anche le `crescita_*` (`test_d88_d90.py`); `pg_abilita` ha la colonna `creatura_id` e il vincolo `uq_pg_abilita_id_creatura_id` (`test_passo7b.py`, e nelle prove storiche `test_d81.py`, `test_d61_d73.py`); le prove storiche contano anche «Legame permanente» con i suoi tre flag (che scendendo sotto la 0074 se ne va) e la fonte `creatura`; le schede di un DB di prima risalito non confrontano `famigli` (`conftest.senza_id_risorse`, come gli oggetti): i pet scritti risalendo diventano esemplari, mentre i dati di esempio non ne hanno.
+4339. **Sulla copia dei dati veri** (dalla 0071): 2 famigli convertiti (Celsius, Lv 56, e Fahrenheit, Lv 3, di Kelvin), 2 specie nuove come abbozzi (Topo dei Ghiacci, Wyrm del Fuoco), 3 abilità date, 2 nuove come abbozzi di skill (Morso glaciale, Mimetismo nella neve; «Ignis» è la skill già nel catalogo, id 88); «Legame permanente» = status 323; 8 regole `crescita_*`; colonna `pets` tolta; `python -m migrations verifica`: «Tutto a posto».
+
+### D355: import ed export JSON del catalogo (4500–4513)
+
+Nessuna revisione: solo lettura e scrittura delle tabelle che ci sono. Codice in `app/catalogo_json.py`, `routers/catalogo_json.py`, `frontend/src/pages/catalogo/ImportExport.tsx`, `lib/importExport.ts`, `api/catalogoJson.ts`; regole in [REGOLE/import_export.md](REGOLE/import_export.md); ipotesi in [DA_RIVEDERE.md](DA_RIVEDERE.md).
+
+4500. **Il formato** (`formato: "statisfy-catalogo"`, `versione: 1`): `{voci: [{tipo, sottotipo?, nome, id?, descrizione, stato, x_ciclo, alias, dati?, righe?}], combinazioni_status: [...], regole: {chiave: valore}}`. `dati` = le colonne della tabella del tipo, `righe` = `{tabella: [righe]}` delle tabelle che appartengono alla voce. Le colonne hanno i nomi del DB: il file si scrive anche a mano o con un agente guardando un export. Un'altra versione del formato: 422 prima di guardare le voci.
+4501. **Che cosa è catalogo lo dice un elenco** (`CATALOGO` e `FUORI` in `catalogo_json.py`): la voce, la tabella del tipo (18 tipi con tabella propria; gli altri, come i pezzi dei regni e i tipi di organizzazione, sono solo `voce`), 21 tabelle di righe con la colonna della voce a cui appartengono (`SATELLITI`: flag, rigenerazioni, compatibilità fra sfere, «alla scadenza», genitori, statistiche delle specie, categorie e slot e requisiti degli oggetti, sfere degli incantesimi, dati e aggiunte ed eccezioni delle abilità, modificatori, concessioni, statistiche di una fonte, modificatori delle misure, fasce di reputazione, requisiti d'ingresso di un tipo di organizzazione), gli alias, le formule, le combinazioni fra status, le regole. Tutto il resto è `FUORI`. Un test vuole che ogni tabella dei modelli stia in uno dei due: una tabella nuova (anche di un lavoro in parallelo) lo fa fallire finché non si sceglie. Le voci `regno` sono istanze (D329) e restano fuori; si possono indicare (un requisito «cittadinanza»), non nascono abbozzi.
+4502. **Riferimenti per tipo e nome**: una colonna che punta a una voce (a `voce` o alla tabella di un tipo) vale `{tipo, sottotipo?, nome, id}`. L'import cerca il nome e poi gli alias di quel tipo (`catalogo.norm`, D6) e **non usa mai l'id**: in un altro DB lo stesso id è un'altra voce. Senza sottotipo un'abilità si trova se il nome è di una sola; per farla nascere abbozzo il sottotipo serve. Una colonna verso una tabella fuori dal catalogo (missione, utente) non viaggia, e le righe che la usano (la concessione di una missione, il requisito di un'organizzazione precisa) non sono catalogo. `creata_da` non viaggia: le voci nuove sono del Master che importa.
+4503. **Le formule viaggiano dentro chi le usa** (`{base, fonte, termini}`): non hanno nome. All'aggiornamento si riscrive la formula che c'è (stesso id), non se ne crea un'altra.
+4504. **Gli id dentro i campi JSON** (la meccanica di un'abilità): `voce:<id>` e `#voce:<id>` e un numero sotto `status_id` diventano `{"$voce": rif, "$forma": "voce:"}` (senza `$forma` = il numero); l'import li riporta agli id del DB. La meccanica si controlla con `mech.parse` come negli editor.
+4505. **Prova a secco e applicazione sono lo stesso giro**: tutto in una transazione, ogni voce nel suo savepoint (un errore toglie solo ciò che quella voce aveva scritto, abbozzi compresi, e il rapporto lo dice); alla fine rollback, oppure commit se `applica` e nessun errore. Il driver di SQLite apre la transazione solo alla prima scrittura, e un SAVEPOINT arrivato prima ne apre una sua che il RELEASE conferma: l'import apre la transazione con una scrittura che non tocca nulla (`UPDATE regola … WHERE chiave IS NULL`) prima del primo savepoint. Le scritture passano da SQLAlchemy Core: la memoria del catalogo (scelte 4450–4456) le vede, e `voce.version` sale quando una voce cambia (un editor aperto prima riceve il 409 di sempre).
+4506. **Il giro in tre passi**: (1) le voci nuove del file nascono con i soli campi obbligatori della loro tabella, prima i domini (un dio ne indica uno); (2) ogni voce scrive i suoi campi, gli alias e le righe, quando ormai tutte le voci del file esistono (riferimenti incrociati e cicli fra status non danno problemi); (3) le voci che c'erano si riesportano e si confrontano con il loro export di prima: «aggiorna» con l'elenco dei campi cambiati, oppure «invariata». Poi le combinazioni, le regole (`regole.imposta`, con i suoi limiti) e, per ogni statistica nuova, `modificatori.copri_statistica` come fa l'editor.
+4507. **Gli abbozzi** nascono con il nome e i campi obbligatori: il codice di una statistica, di una risorsa o di una sfera e la chiave di un dio si ricavano dal nome (libero, con un numero se serve); una risorsa ha una formula vuota; un dio prende il dominio con il suo nome se è libero, se no ne nasce uno abbozzo («Dominio di …»). Una scala di reputazione non nasce abbozzo (bersaglio e portata non si inventano): errore.
+4508. **Un campo assente non si tocca; un elenco di righe presente diventa quello del file.** Le righe si abbinano per il vincolo di unicità che comprende la voce (una concessione no, un modificatore no) o per la chiave primaria composta; dove non c'è, per posizione nell'ordine canonico dell'export: una riga uguale resta con il suo id (la concessione a cui punta una consegna), una riga in più si toglie. **L'import non tocca ciò che i personaggi hanno ricevuto**: una riga che una tabella fuori dal catalogo indica (una concessione con consegne o istanze vincolate, le statistiche di una fonte già donate) non si cambia né si toglie: la voce ha un errore e il messaggio manda al suo editor, che riallinea chi la possiede (`concessioni.imposta`). Senza questo controllo il CASCADE del database toglierebbe le istanze dei PG. Una concessione **nuova** invece si aggiunge senza consegnarla a chi detiene già la fonte (DA_RIVEDERE).
+4509. **Le combinazioni fra status sono una sezione a sé** perché `status_a_id < status_b_id` dipende dagli id: si scrivono in ordine e si aggiungono se mancano, mai si tolgono.
+4510. **I controlli dell'import** sono quelli del database (unicità, CHECK, foreign key: il messaggio dice quale), il tipo di ogni valore secondo la colonna (intero, numero, vero/falso, testo con la sua lunghezza), le colonne sconosciute, i flag sconosciuti o su una fonte che non ne porta (D83), il tipo di ogni riferimento, i doppioni nel file. I controlli degli editor che non sono vincoli del database non si ripetono (DA_RIVEDERE).
+4511. **Le rotte**: `GET /api/catalogo/export` (allegato `catalogo-AAAA-MM-GG.json`) e `POST /api/catalogo/import` in multipart (`file`, `modo` = aggiorna | salta, `applica`), per stare nel limite di 6 MB invece di 1 (il JSON). `NaN` e `Infinity` nel file: 422, come per ogni JSON. Solo Master.
+4512. **Il frontend**: Mondo → Catalogo → «Import/Export». «Scarica il catalogo»; «Importa»: si sceglie il file e il modo, la prova a secco parte da sola; contatori, poi un elenco in `.scroll-y` (errori, nuove, che cambiano, abbozzi; le uguali con una casella), una riga per voce con il dettaglio nel tooltip; «Applica (N modifiche)» con conferma, spento se ci sono errori o nulla da fare. Test: `import_export.test.ts`.
+4513. **Sui dati veri** (copia della 0071 migrata alla 0074): export di 284 voci (73 categorie di oggetti, 43 status, 18 oggetti, 16 abilità, 13 titoli, 12 tipi di possedimento, 11 statistiche, …), 260 righe, 9 regole, 0 combinazioni, 107 KB, in 0,07 s. Prova a secco sul DB del seed: 4 nuove (2 abilità, 2 specie), 280 uguali, 0 abbozzi, 0 errori, 0,4 s. Applicato su un DB appena migrato senza seed: 66 nuove, 1 cambiata («Debolezza post-mortem»: le statistiche in più), 217 uguali; il nuovo export è uguale a quello dei dati veri salvo gli id, e reimportato dà 284 uguali.
+
+### D358–D359: un innesco solo, il party sciolto si archivia (4550–4569)
+
+4550. **Una tabella, un motore, una rotta** (D358): `innesco` (revisione 0075) è letta e scritta solo da `app/inneschi.py`, che tiene anche il nucleo del tempo di sempre (`rimasti`, `scatti`, `dopo`, `fine`, `passata`). Rotta unica `/api/inneschi` (`routers/inneschi.py`, solo Master); `/api/regni/inneschi` e `/api/reputazione/inneschi` non ci sono più. Il dettaglio di un regno (`inneschi`) e il contratto di un vassallaggio (`contratto`) sono le stesse righe filtrate (`inneschi.elenco`), con la stessa forma.
+4551. **Chi lo possiede**: esattamente uno fra `regno_id` (un'organizzazione di qualunque tipo, D329), `vassallaggio_id`, `pg_id` (CHECK `proprietario`), CASCADE. Le rotte lo dicono `proprietario: {tipo: organizzazione | vassallaggio | pg, id}` («regno» e «gruppo» valgono «organizzazione», come per la reputazione, scelta 4204). Chi lo possiede non cambia dopo la creazione.
+4552. **L'azione è un nome, senza CHECK** (D358: «i sistemi nuovi aggiungono azioni, non tabelle»): `azione TEXT(30)`, il nome di un tipo di azione registrato in `inneschi.AZIONI` con `nuova_azione(Azione(...))` dal modulo del suo sistema, all'import (`inneschi.azioni()` importa `regni` e `reputazione` per averle tutte). Un'`Azione` dice: di chi può essere (`proprietari`), quali dati usa (`dati`, fra `bersaglio`, `delta`, `misura_id`, `percentuale`, `quantita`), come si valida, il testo dell'avviso, che cosa fa alla registrazione (ritorna le chiavi dell'esito), ciò che aggiunge alla risposta (`extra`). Un dato che l'azione non usa è un 422; un'azione sconosciuta un 422.
+4553. **I dati delle azioni sono colonne per id**, non JSON: il bersaglio `bersaglio_npc_id | bersaglio_dio_id | bersaglio_regno_id` (al più uno, CHECK `bersaglio`, CASCADE: tolto il bersaglio l'innesco se ne va, come prima), `delta` (vuoto o ≠ 0), `misura_id` (FK voce), `percentuale | quantita` (non insieme). Un'azione nuova che abbia bisogno di un'altra entità (uno status, una missione da aprire) aggiunge la sua colonna con una revisione: le chiavi esterne restano vere.
+4554. **Le azioni di oggi**: `avviso` (di un'organizzazione, di un vassallaggio o di un PG; nessun dato; registrato va nella storia dei regni, `regno_evento` genere «registrazione», se non è di un PG), `dovuto` (di un vassallaggio; la misura e quanto; registrato scrive la storia con il dovuto e lo ritorna, nessun trasferimento: scelta 4041; in `app/regni.py`), `reputazione` (di un PG; bersaglio e delta; registrata chiama `reputazione.cambia(delta × scatti, origine «innesco», motivo = la nota o il testo)` e ritorna la `riga`; in `app/reputazione.py`). La missione da proporre (`missione_id`) vale per ogni azione e va nel testo dell'avviso.
+4555. **Il motore**: scattato è un avviso calcolato in lettura (`inneschi.scattato`: 0 se fermo o se l'organizzazione che lo possiede è archiviata, D304, D359); `registra` fa l'azione una volta per tutti gli scatti, poi la prossima ora va oltre adesso o l'innesco si ferma (come prima). «Non ancora scattato» è 409 per tutti (la reputazione dava 422). `avvisi` = gli inneschi scattati con il testo dell'avviso (`avviso`). Gli avvisi dei regni (`GET /api/regni/avvisi`, tipo `innesco`) sono quelli che non sono di un PG, nella forma di prima.
+4556. **«Il tempo passa» usa la tabella unica** (`POST /api/tempo/avanza`): conta gli scatti prima (`conta_scatti`) e dopo, e risponde `inneschi: [{id, azione, scatti, avviso}]` con quelli scattati (o scattati più volte) in quel passo. Non registra niente: lo fa il Master. Il frontend lo dice nel toast e in una riga del pannello «Il tempo passa».
+4557. **La risposta** (`inneschi.api`) è una sola per ogni azione: `{id, azione, proprietario {tipo, id, nome}, regno_id, vassallaggio_id, pg, testo, prossima_ora, calendario, ogni_s, attivo, scattato, secondi_rimasti, missione, bersaglio, delta, misura, percentuale, quantita, dovuto}`; ciò che l'azione non usa è vuoto. Il nome di un vassallaggio è «vassallo → signore» (`regni.nome_vassallaggio`). `POST …/registra` → `{innesco, scatti, …esito}` (`dovuto` o `riga`).
+4558. **La conversione** (revisione 0075): ogni riga di `innesco_regno` diventa un innesco con lo **stesso id** (così `regno_evento.innesco_id` resta giusto): `dovuto` se è di un vassallaggio (con misura e quanto), `avviso` se è di un regno (misura e quanto, che la 0067 non permetteva per un regno, restano vuoti). Ogni riga di `innesco_reputazione` diventa un `reputazione` del PG, con un id nuovo dopo quelli dei regni. `regno_evento` si ricostruisce con la chiave esterna verso `innesco`. Poi le due tabelle si tolgono. Idempotente (un id già presente non si copia due volte).
+4559. **Indietro**: `avviso` e `dovuto` di un'organizzazione o di un vassallaggio tornano in `innesco_regno` con lo stesso id; `reputazione` in `innesco_reputazione`; gli altri (un `avviso` di un PG, azioni arrivate dopo) si perdono con una riga di registro ciascuno e il conto; la storia che indicava un innesco perso resta senza (`innesco_id` vuoto), poi torna la chiave verso `innesco_regno`.
+4560. **Il frontend**: `api/inneschi.ts` (`inneschiApi`: `elenco(filtro)`, `crea`, `modifica`, `elimina`, `registra`; il tipo `Innesco` unico, riesportato da `api/regni.ts`). `components/regni/Inneschi.tsx` riceve `di = {tipo: organizzazione | vassallaggio, id}` e crea `avviso` o `dovuto`; gli avvisi dei regni registrano con la rotta unica; la vista «Inneschi di reputazione» (`components/organizzazioni/Reputazione.tsx`) chiede `azione=reputazione` e crea con `proprietario: {tipo: pg}`. Nessun cambio di schermata oltre alle rotte.
+4561. **I test di prima** (`test_regni.py` d302/d306, `test_d333_d336.py` d335) usano la rotta unica; il «non ancora scattato» della reputazione è un 409. Le prove nuove in `test_d358_d359.py`; una registra per prova un tipo di azione che non esiste nell'app e lo toglie alla fine (`inneschi.AZIONI`).
+4562. **Sulla copia dei dati veri** (dalla 0071, `?mode=ro` → scratchpad): `innesco_regno` e `innesco_reputazione` erano vuote: 0 inneschi di regni, 0 contratti, 0 di reputazione; `innesco` nasce vuota, `regno_evento.innesco_id` → `innesco` (SET NULL), le due tabelle tolte; `python -m migrations verifica`: «Tutto a posto».
+4563. **Sciogliere un gruppo lo archivia** (D359): `POST /api/gruppi/{id}/sciogli` (non c'è più `DELETE /api/gruppi/{id}`) chiama `gruppi.sciogli` → `organizzazioni.modifica(archiviata=True)`, lo stesso gesto di ogni organizzazione (`PATCH /api/organizzazioni/{id}`), che fa lo stesso per tutte: nessun caso speciale del party. Le righe di `appartenenza` restano (i membri di allora); voce, ranghi, requisiti, alias e allegati restano.
+4564. **Un'organizzazione archiviata non conta più per i suoi membri**, per ogni tipo: `riallinea_esclusive` scrive `esclusiva_tipo_id` vuoto sulle sue righe (il vincolo del database non le vede) e non le confronta; `_controlla_esclusiva` e lo spostamento fra party (`imposta_membri`) non la guardano (`organizzazioni.di(…, archiviate=False)`); per i party `gruppi.tutti`, `gruppo`, `gruppi_di` (e quindi «insieme», `gruppo_di`, i proposti del riposo) la saltano. Archiviare chiama `status_istanze.controlla_mantenuti` (chi manteneva uno status sui compagni smette). Nessuno entra in un'organizzazione archiviata (409).
+4565. **Tornare fra gli attivi** (`archiviata: false`) riscrive l'esclusiva: 409 con i nomi se un membro di allora sta intanto in un'altra organizzazione dello stesso tipo esclusivo (il Master lo fa prima uscire).
+4566. **Le missioni del party sciolto restano** (ipotesi, DA_RIVEDERE): la chiusa come storia, l'aperta aperta (prima, eliminando il gruppo, l'aperta se ne andava). Il Master la chiude o la annulla. `missioni.titolare_eliminato(gruppo=…)` resta per chi lo chiamasse, ma `gruppi` non lo usa più. Il frontend (`pages/catalogo/Gruppi.tsx`) dice «Sciogli» con la conferma che spiega l'archivio e un toast; il party sciolto si rivede in Mondo → Organizzazioni.
+
+### D361–D364, D366: una maledizione sola, maledizioni di PNG ed esemplari, il controllo con l'Autorità, il nome del pet (4600–4619)
+
+4600. **Togliere una maledizione sola (D361) non chiede codice nuovo.** Il pezzo «rimuovi status» (`status_rimuovi`) toglie lo status indicato **e i suoi derivati** (`engine.portati`, `ST.e_un`): indicare la radice «Maledizione» toglie il ramo, indicare una maledizione precisa toglie lei (e solo ciò che deriva da lei). Nessun caso speciale per le maledizioni: `non_dissolvibile` riguarda solo il «dissolvi» generico. L'editor delle meccaniche lo dice accanto alla scelta dello status («e i suoi derivati»). La meccanica indica lo status per nome, tradotto in id in un punto solo (`status.risolvi`), come ogni altro riferimento a status delle meccaniche: vedi DA_RIVEDERE.
+4601. **Le maledizioni di PNG ed esemplari (D362)**: `maledizioni.di` vale per ogni portatore (PG, PNG, esemplare). L'esemplare le porta in `Esemplare.maledizioni` (le nascoste solo al Master: `famigli.per_scheda(master=…)`, e la risposta del giocatore che rinomina non le ha); il PNG le legge da `GET /api/status/portatori/{tipo}/{id}/maledizioni` (Master). Dare e togliere sono le rotte di sempre degli status addosso.
+4602. **Un componente solo** (`components/Maledizioni.tsx`, `MaledizioniPortatore`): riceve il portatore (`{tipo, id}`) e la lista se chi lo mostra l'ha già (la scheda del PG, il pet), altrimenti la chiede da sé. `MaledizioniPersonaggio` resta come involucro della tab del PG. Nel PNG è una finestra «Maledizioni» dell'archivio (Mondo → PNG, non per le comparse); nell'esemplare è nel pannello del Master del pet (tab «Pet» della scheda), e la riga del pet mostra quante ne ha (i nomi nel tooltip).
+4603. **Il Maleficium non ha codice suo (D363)**: verificato; nessun modulo dell'app né del frontend nomina il Maleficium in una stringa (un test lo controlla), è un tipo di danno come ogni dominio (una resistenza al Maleficium lo riduce, una alla Luce no). L'esclusione da `dei.dominio_di_partenza` riguarda ogni dominio senza dio (D340: avere un dio è un pezzo), non il Maleficium.
+4604. **La formula del controllo (D364)** è quella della derivata `controllo` in `rules.DERIVED`, come le altre derivate: `base + ⌊Autorità / divisore⌋`, parametri `base` = 1 e `divisore` = 50 (valori provvisori, D26). Il Master la cambia come ogni formula delle derivate: un modificatore sul valore o su un parametro (`base`, `divisore`) dato da una fonte (classe, passiva, titolo, status), e il contributo dell'Autorità ha i suoi `fattore` e `divisore` (D113 §5). L'arrotondamento per difetto rende «+1 ogni 50». Nessun termine sul livello.
+4605. **L'Autorità si riconosce per flag** (D6, come Fede e Fortuna): flag di statistica `autorita` (`catalogo.FLAGS`, `FLAG_PER_TIPO["statistica"]`), una statistica sola. Una statistica che nasce con il codice «AUT» lo riceve (`statistiche._flag_di_nascita`, come «LCK» → fortuna); poi conta solo il flag. Senza una statistica con il flag il controllo è la sola `base`.
+4606. **Revisione 0076** (`0076_controllo_autorita.py`, precedente 0075): dà il flag `autorita` alla statistica con il codice «AUT» se nessuna lo ha già; indietro lo toglie. Nessuna tabella nuova.
+4607. **Il giocatore rinomina il suo pet (D366)** con la stessa rotta della rettifica, `PATCH /api/famigli/pg/{char_id}/{esemplare_id}`: per chi non è Master vale solo `nome` (un altro campo: 403), solo per un esemplare legato al suo PG (altrimenti 403); un PG non suo è un 404 come ogni rotta (`accesso.pg_visibile`, D3960: ciò che il giocatore non può toccare per lui non esiste). Il Master cambia tutto come prima. Nel frontend il giocatore ha ✎ sulla riga del pet e un campo nome (`lib/famigli.nomePet`: vuoto = torna il nome della specie).
+4608. **I test** sono in `backend/tests/test_d361_d366.py` e in `frontend/tests/famigli.test.ts`. `test_d350_chi_ne_ha_gia_di_piu_li_tiene` usa Eric (senza Autorità, controllo 1): Kelvin, con 62 di Autorità, ha ora controllo 2.
+
+### D357, D360: la Forgia chiede solo il nome, l'elenco «Da completare» (4700–4709)
+
+4700. **I controlli dei wizard Classe, Razza e Titolo** (`forge.class_check`, `race_check`, `title_check`) chiedono solo il nome (non vuoto, non già preso). Ciò che è scritto resta controllato se non ha senso (un livello minimo fuori da 1–999, un bonus che non è un intero, una rarità o un tipo fuori dal vocabolario, un titolo segreto senza il momento in cui si rivela, un'evoluzione che torna su sé stessa, un oggetto due volte nell'equipaggiamento). Le righe vuote (un bonus senza valore, una statistica a 0) si ignorano.
+4701. **Ciò che ha un pezzo vero ci va, per id** (D357): l'**abilità iniziale** di una classe (`abId`), l'**equipaggiamento** (`equip: [{oggetto_id, qty}]`, concessioni di oggetti non vincolate con la quantità, D170), i **talenti razziali** e le **lingue** di una razza (`traitIds`, `langIds`), l'**abilità** di un titolo (`abId`) diventano righe di `concessione` della voce nata (`classi/razze/titoli.da_forgia`, con `crea(..., concessioni=…)`); il tipo «base» di una classe è `scelta_creazione`; i modificatori di una razza e i bonus di un titolo erano già la lista di statistiche. «Vincolata» non si indica: vale la proposta del tipo di fonte (D80). Un id che non è un'abilità o un oggetto del catalogo è rifiutato dalla concessione (422) e nulla nasce. Restano **nella descrizione**, perché non hanno un pezzo: classe — tipo avanzata o di produzione, focus, come si sblocca, chi la insegna, livello minimo, statistiche chiave, percorso dei talenti; razza — origine, come la ottiene un Immortale, durata della vita, rapporti con le altre razze; titolo — come si ottiene, ciò che sblocca, azione scatenante, contesto, testimoni, quando si rivela. Le incompatibilità e l'evoluzione di un titolo restano nella voce della libreria (per nome, come prima).
+4702. **Le bozze di prima** (salvate nel browser con abilità, equipaggiamento, talenti, lingue ed effetto scritti come testo: `abMode`/`ab`, `equip[].name`, `traits`, `langs`, `effType`/`effText`) si salvano ancora: il loro testo va nella descrizione, e il wizard lo dice accanto al campo.
+4703. **La scelta nel wizard** è `SceltaRicerca` (`forge/Concesse.tsx`: `ScegliConcessa`, `ScegliConcesse`; funzioni pure in `lib/forgiaConcessioni.ts`). «+ Crea» fa ciò che il server già permette: un'abilità passiva o attiva con il solo nome (`POST /api/abilita`), una lingua (una skill della categoria «Lingua», D60, se c'è), un oggetto **abbozzo** (`POST /api/catalogo/oggetti` con `abbozzo`). L'abilità creata al volo nasce «definita», non abbozzo: `POST /api/abilita` non ha un campo `abbozzo` e non l'ho aggiunto (vedi DA_RIVEDERE). Il nome della voce nata resta nella bozza (`_nuove`, che il server ignora) finché la Forgia non rilegge il catalogo. Le opzioni vengono da `GET /api/forge/meta` → `concedibili` (`{abilita: [{…, lingua}], oggetti, lingua}`: `concessioni.per_editor` più la categoria delle lingue).
+4704. **«Da completare» sta nel Catalogo** (Mondo → Catalogo → «Da completare», `/master/catalogo/da-completare`): è lì che il Master cura le voci, e la pagina sta accanto ai loro editor. Una rotta sola, `GET /api/catalogo/da-completare` (solo Master, `app/da_completare.py`, sola lettura), restituisce le righe `{tipo, tipo_nome, sottotipo, id, nome, motivo, pg_id}`.
+4705. **Il criterio** (D360): un **abbozzo** è ogni voce con `stato = 'abbozzo'`, di qualunque tipo (le archiviate no). Una **maledizione** (status con il flag `maledizione`, D343) ci sta se una riga della sua descrizione comincia con «Bonus:» o «Malus:» (il segno della revisione 0073) **e** non ha né modificatori né concessioni sue. Un **esemplare** (D349) ci sta se una riga della descrizione comincia con «Passiva:» (revisione 0074) **e** non ha nessuna abilità passiva sua. Messi i pezzi, la riga lascia l'elenco anche se il testo resta.
+4706. **Ogni riga apre la voce nel suo editor** (`lib/daCompletare.indirizzoRiga`): le sezioni del catalogo con `?voce=<id>` (lo leggono `useScelta` per gli editor che lo usano, il Bestiario, gli Status e Mondo → Abilità; Magia apre la vista «Dei e domini» con `&vista=dei`); un esemplare apre la scheda del PG che lo ha legato (`?tab=pet`); i pezzi dei regni e i tipi di organizzazione aprono la loro pagina (senza la voce); una scala di reputazione non ha ancora un editor da aprire (la riga resta da leggere).
+4707. **Rifiniture dalle prove al tavolo**: il «+ Lega pet» della scheda sceglie la specie con `SceltaRicerca` (nome, altri nomi, dettaglio al passaggio; nessuna specie scelta in partenza); il Bestiario usa `useScelta` e ha «Duplica» (stessi pezzi, senza gli altri nomi, con le concessioni senza id) e «Salva e nuova», come titoli e oggetti.
+4708. **I test** sono in `backend/tests/test_d357_d360.py` e in `frontend/tests/forgia_d357.test.ts`.
+
+### D367: la memoria del catalogo fra le richieste (4750–4759)
+
+Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313 richieste del giro 5 (script fuori dal repo, sul DB del seed) sono identiche byte per byte prima e dopo (`json.dumps(sort_keys=True)`, orari a parte). Misure in DA_RIVEDERE («Ottimizzazione, giro 6: D367»). Codice in `backend/app/memo.py` (in fondo, «fra le richieste») e `backend/app/db.py` (`data_version`).
+
+4750. **Dove sta la memoria.** Oltre a quella della sessione (scelte 4450–4456, invariata), ogni definizione del catalogo che `di_catalogo` ricorda va anche in una memoria **di processo, una per engine** (`memo._processi`, un `WeakKeyDictionary` con l'engine come chiave: un altro DB, un altro URL, un engine di prova hanno la loro, e un engine buttato via se la porta con sé). Tiene solo i ricordi della generazione di adesso (alla prima scrittura dopo una nuova generazione si svuota) e al più 4096 voci (oltre si svuota: le chiavi con gruppi di id, come `catalogo.flag_di`, possono essere tante). Un lock la protegge: FastAPI esegue le rotte sync in un pool di thread.
+4751. **Quando non vale più**: (a) la generazione avanza, come prima, a ogni scrittura del catalogo che passa da SQLAlchemy (qualunque sessione, connessione o engine del processo, migrazioni comprese) e alla sua conferma o al suo annullamento; (b) **il DB cambia da fuori dall'app**: la prima volta che una sessione usa questa memoria, `PRAGMA data_version` sulla sua connessione si confronta con quello che la stessa connessione aveva visto l'ultima volta (nella `info` della connessione, che vive quanto la connessione DBAPI). `data_version` cambia solo quando **un'altra** connessione conferma una scrittura: le scritture della connessione stessa le conta già la generazione. Se è cambiato, o la connessione è nuova (nessun valore visto: dopo un `engine.dispose()`, come fanno i test, o la prima volta), la generazione avanza e tutto si butta; (c) cambia l'engine: un'altra chiave.
+4752. **Non si distingue fra fuori dall'app e un'altra connessione dell'app**: una scrittura dello **stato** confermata da un'altra connessione del pool cambia `data_version` come una scrittura da fuori, e la memoria si butta anche allora. È la scelta prudente e semplice (contare le conferme dell'app non basta: `data_version` dice «è cambiato», non di quanto). Con le richieste una dopo l'altra (i test, un tavolo tranquillo) il pool usa una connessione sola e la memoria resiste alle scritture dello stato; con richieste in parallelo su più connessioni si butta più spesso: si perde solo il risparmio, mai la correttezza.
+4753. **Una volta per sessione.** Il controllo costa un'istruzione (`PRAGMA data_version`, nel conteggio) alla prima definizione che la sessione chiede alla memoria del processo; dopo vale per tutta la sessione, come la memoria della sessione già ignorava le scritture da fuori fatte mentre la richiesta era in corso. Il `PRAGMA` sta in `db.py` (`data_version`) accanto a quello delle foreign key: le sole istruzioni testuali dell'app, costanti (D23; `test_backend_has_no_textual_sql` lascia `db.py`).
+4754. **Chi la usa.** Una sessione legge e scrive questa memoria solo se: il DB è SQLite (solo lui ha `data_version`; altrimenti resta la memoria della sessione); la sua connessione non ha scritture del catalogo non confermate (altrimenti riceverebbe definizioni che non le vedono); la sua **vista del catalogo è quella di adesso**: nessuna scrittura del catalogo da quando la sessione è cominciata (la generazione all'inizio della prima transazione, `after_begin`), oppure la sessione non tiene oggetti del catalogo. Con `expire_on_commit=False` un oggetto caricato prima della scrittura di un'altra sessione resta vecchio (scelta 4454): un calcolo che lo legge va bene per la sessione stessa, non per gli altri.
+4755. **Solo valori semplici fra le richieste** (`memo._semplice`: numeri, testi, date, `None`, dizionari, elenchi, tuple, insiemi di questi). Un oggetto ORM è legato alla sessione che l'ha caricato e non passa mai a un'altra sessione o a un altro thread: il controllo è sul valore, ogni volta che lo si ricorda, quindi un calcolo che restituisce oggetti ORM resta nella sola memoria della sessione senza doverlo dichiarare. Oggi sono cinque, **esclusi**: `concessioni._righe_di` (righe di `Concessione`), `statistiche_fonte._vincolate` (righe di `FonteStatistica`), `regni._tipi` (`TipoPossedimento`), `reputazione.scala_di` (`ScalaReputazione`) e `reputazione.fasce` (`FasciaReputazione`). Passano fra le richieste: le definizioni degli status e i loro genitori, le definizioni delle risorse, i nomi delle voci, i flag di un gruppo di voci, i genitori delle classi, le fonti esterne che concedono, i nomi delle statistiche delle fonti, i flag e i tipi delle organizzazioni, il regno in breve. Tutti dizionari ed elenchi costruiti dal calcolo.
+4756. **`copia=False` vale fra le richieste**: le definizioni degli status e delle risorse, i nomi delle voci, i nomi delle statistiche e i flag di un tipo di organizzazione sono lo stesso oggetto per ogni richiesta e ogni thread, come prima lo erano per ogni chiamata della stessa sessione. Nessuno li modifica (verificato per il giro 5 su ogni chiamante, scritto nelle funzioni); chi lo facesse ora sporcherebbe anche le richieste dopo. Le altre si copiano a ogni chiamata, come prima.
+4757. **`memo.dimentica` resta della sessione**: svuota la sua memoria, non quella del processo. Le sue chiamate seguono scritture del catalogo che passano da SQLAlchemy (un seme sulla connessione della sessione, un flag cambiato), che la generazione conta già.
+4758. **Le prove** (`tests/test_memo.py`, sette nuove): la stessa definizione (lo stesso oggetto) da una sessione alla dopo, anche dopo una scrittura dello stato confermata; una scrittura del catalogo da una rotta si vede alla richiesta dopo; una scrittura da un'altra connessione `sqlite3` grezza si vede alla richiesta dopo; il ripristino del file con l'API di backup (come `conftest`), senza chiudere le connessioni, si vede alla richiesta dopo; un altro engine (una copia del DB, poi cambiata) ha la sua memoria; gli oggetti ORM (le fasce della reputazione) restano della loro sessione; due thread leggono mentre un terzo scrive e conferma quindici volte, e chi legge senza conferme nel mezzo vede sempre l'ultima. Togliendo il controllo di `data_version` le tre prove «da fuori», «ripristino» e «altro DB» falliscono (verificato).
+
+### D356: gli status nelle meccaniche per id, lo status abbozzo creato dall'editor delle meccaniche (4650–4669)
+
+4650. **Che cosa era per nome.** Nelle meccaniche **salvate** gli status erano già riferimenti dal passo 7c (`voce:<id>` nei campi `status` e `consuma_status`, l'id in `azione.applicazione.status_id` dalla 0052): rinominare uno status non rompeva nessuna abilità salvata (e il nome di prima resta un alias). Il nome viaggiava invece **fra il server e l'editor**: `mech_nomi` traduceva gli status in nomi, il vocabolario `GET /api/forge/meta` → `mech.status.status` era indicizzato per nome, i modelli della Forgia li scrivevano per nome, e l'editor rimandava nomi che `abilita.mech_da_nomi` ritraduceva. Ora anche lì si va per id: il nome resta solo per mostrare e per cercare.
+4651. **La forma per id nella meccanica non cambia**: `voce:<id>` nei campi `status` (azione «rimuovi» e «consuma», condizione, scaling, costo in stack) e `consuma_status` (combo); l'**id** intero nell'applicazione (D131). È la forma che la meccanica usa per ogni altra entità (risorse, sfere, statistiche, abilità citate, specie): nessun campo nuovo (`status_id` accanto a `status` avrebbe dato due forme per la stessa cosa), quindi `catalogo_json.py` (che traduce già `voce:<id>` e `status_id`) non cambia, e l'andata e ritorno dell'export resta identica (`test_d355.py`).
+4652. **Le API accettano l'id** (`voce:<id>`, l'id, nell'applicazione anche l'intero) e, come prima, anche il nome, tradotto in un punto solo (`status.risolvi` dentro `abilita.mech_da_nomi`): le richieste scritte a mano, i test e i modelli restano validi. Un nome che non è nel catalogo è rifiutato come prima (D4).
+4653. **`mech_nomi` tiene gli status per id** (`abilita.mech_con_nomi(…, status_per_id=True)`) in ogni risposta che lo porta: catalogo delle abilità, abilità del personaggio, particolarità, richieste (evoluzione, variante, specializzazione, miracolo, incantesimo). Le altre entità restano tradotte in nomi come prima (4660). `mech_testo` (il riepilogo) dice il nome. Dove la meccanica si mostra e basta (`uso`, `oggetti`: i costi in stack) gli status restano nomi.
+4654. **Il vocabolario degli status è per id**: `status.per_forgia` → `{"<id>": {id, nome, alias?, abbozzo?, polarita, desc, …}}` (prima la chiave era il nome). Gli archiviati restano fuori.
+4655. **I modelli della Forgia** (`mech_templates.py`, scritti con i nomi di partenza) arrivano all'editor con gli status per id (`abilita.status_per_riferimento`, in `GET /api/forge/meta` e quindi anche in `GET /api/incanti/meta`); un nome che il catalogo non ha resta testo e l'editor lo segna.
+4656. **L'anteprima della Forgia** descrive la bozza con i nomi degli status: il contesto dei wizard porta `status_con_nomi` (`abilita.status_con_nomi`), che `forge.with_mech` usa prima di `mech.describe`.
+4657. **D356, lo status abbozzo.** `POST /api/status` accetta `abbozzo: true` (solo alla creazione; in `PATCH` si ignora): la voce nasce con `stato = "abbozzo"` (D6), come classi, razze, specie, titoli e talenti nati al volo. Nessuna colonna nuova: lo stato è della voce e c'era già per ogni tipo. `status.definizioni` e `GET /api/status` portano `abbozzo`, così l'elenco del catalogo lo conta fra i «da completare» (`components/catalogo/Comuni.tsx`, `eAbbozzo`). **Qualunque modifica del Master** (`status.modifica`, anche solo delle concessioni) lo rende definito (`catalogo.definisci`), come per titoli e specie. Solo il Master crea uno status (la rotta è del Master: un giocatore riceve 403).
+4658. **La polarità si sceglie nel momento** fra quelle del modello: positivo (`buono`) o negativo (`cattivo`). «Neutro» non esiste nel modello (`_POLARITA_STATUS`): non l'ho aggiunto (vedi DA_RIVEDERE). Gli altri campi restano vuoti (non definiti, D6).
+4659. **L'editor delle meccaniche** (`components/mech/MechEditor.tsx`, `StatusSel`): il menu a tendina per nome diventa il menu con ricerca (`SceltaRicerca`), per id, con nomi e altri nomi, raggruppato per polarità. Per il Master (`useAuth`, ruolo `master`) un nome nuovo propone «+ Crea lo status «…»»: sotto il campo compare la scelta «positivo / negativo / Annulla»; scelta la polarità nasce l'abbozzo (`statusApi.creaAbbozzo`), entra nel vocabolario già caricato (`lib/statusMech.aggiungiAbbozzo`) e diventa la scelta, per id. Un abbozzo scelto ha l'etichetta «abbozzo». Il giocatore (che compone una variante o un incantesimo) sceglie soltanto. Un nome scritto prima che non è nel catalogo resta visibile («non è nel catalogo»), segnato, finché non lo si sostituisce.
+4660. **Le altre entità indicate per nome nell'editor** (lavoro diverso, non fatto qui: ognuna chiede il suo menu per id): il tipo di danno (`formula.tipo`, un elenco di nomi), la statistica di «Modifica statistica» e della formula (`stat`, testo con suggerimenti), la sfera del grado nella sfera (`sfera`), l'abilità di «dopo un'abilità» e delle fusioni (`trigger.abilita`, `fusione`), le etichette, la specie evocata (`azione.nome`). Nel salvato sono già tutte riferimenti (passo 7c); viaggiano per nome solo fra server ed editor, come gli status prima di qui. Sono **testo** anche nel salvato le condizioni «è del tipo» e «è della taglia» (`condizioni.testo`, confrontate con il tipo e la taglia del combattente) e gli eventi dello storico: se tipo e taglia di una creatura diventano voci del catalogo, vanno portate agli id con la loro migrazione.
+4661. **Il riepilogo compatto** (`components/mech/summary.ts`, senza vocabolario) dice il nome degli status registrati da chi ha caricato il vocabolario (`lib/statusMech.registraStatus`: l'editor e `MechField.loadVocab`); prima che il vocabolario arrivi mostra il riferimento.
+4662. **Revisione 0077** (`0077_meccaniche_status_per_id.py`, precedente 0076): nelle meccaniche salvate (`abilita.mech`, `particolarita.mech`) un nome di status rimasto diventa `voce:<id>` (l'id intero nell'applicazione, anche da `voce:<id>`); il nome si cerca come in `status.risolvi` (forma di confronto, nomi poi altri nomi). Un nome che non si trova resta e va nel registro come avviso; nessuno status si inventa. Idempotente. All'indietro nulla da disfare (la forma per id è quella che la 0076 già legge e scrive). Le richieste aperte (`tickets`) e le voci della libreria non hanno meccaniche per nome: si rendono canoniche quando nascono.
+4663. **Sulla copia dei dati veri** (dalla 0071, `?mode=ro` → scratchpad, migrata fino alla 0077): 40 status nel catalogo, 2 meccaniche salvate, nessuna da cambiare: 0 riferimenti convertiti, 0 nomi non trovati (l'unico status indicato, nell'applicazione di un'abilità, era già un id); `python -m migrations verifica`: «Tutto a posto».
+4664. **I test** sono in `backend/tests/test_d356.py` e in `frontend/tests/d356.test.ts`. Cambiati perché il vocabolario e `mech_nomi` sono per id: `test_editor_catalogo.py` (archiviato fuori dal vocabolario, vocabolario uguale al catalogo, `mech_nomi` della condizione), `test_passo7d.py` (`mech_nomi` della variante), `test_scontri.py` e `test_status.py` (lo status nel vocabolario, cercato per nome), `test_passo7a.py` (`mech_nomi` dell'applicazione). `test_d361_d366.py::test_revisione_0076_…` scende ora a `0075` per nome (con la 0077 «-1» non arriva più sotto la 0076). Le prove storiche che confrontano il vocabolario fra due catalogi seminati (`test_status.py`, `test_passo6c1.py`) lo confrontano per nome con `status_per_nome` di `tests/conftest.py`: gli id degli status rinascono a ogni semina.
+
+### Giro 6 di TRIZ e prove al tavolo della notte del 02–03/12 (scelte 4800–4803)
+
+4800. **Un'abilità nata al volo è un abbozzo** (D6, come status, oggetti, titoli e specie). `POST /api/abilita` accetta `abbozzo: true` (solo alla creazione; `PATCH` lo rifiuta con 422): la voce nasce con `stato = "abbozzo"` e compare in «Da completare» (D360). Qualunque modifica del Master (`abilita.modifica`) la rende definita (`catalogo.definisci`). La usano `ConcessioniEditor` e la Forgia (`forge/Concesse.tsx`). **Una lingua no**: ha solo il nome, come una statistica (44), e nasce definita.
+4801. **Il campo con ricerca in un contenitore a colonna** (`.field`, `.mc-f`) è alto quanto il suo contenuto: la base `flex: 1 1 160px` di `.sr` vale per le righe e in colonna diventava un'altezza di 160px (il buco sopra «Effetto» nell'editor delle meccaniche, e nel modulo «+ Lega pet»). Il chip «abbozzo» dello status non si allarga più a tutta la colonna.
+4802. **Cambiando l'effetto, la formula d'ufficio non passa a un effetto che non la chiede.** Un effetto nuovo nasce «Danno» con la formula «Arma»; passando ad «Applica status» (o a un altro effetto fuori da `FORMULA_OPS`) la formula restava, la casella «Usa una formula» risultava spuntata e l'intensità dello status sarebbe stata il danno dell'arma senza che il Master l'avesse scelto. Ora si toglie; chi la vuole la rimette con la casella.
+4803. **I test** sono in `backend/tests/test_abilita_abbozzo.py`. Le prove al tavolo sono in DA_RIVEDERE, «Prove al tavolo e TRIZ, giro 6».
+
+### D368: le etichette sono voci del catalogo, l'editor delle meccaniche sceglie ogni voce per id (4850–4899)
+
+4850. **Un'etichetta è una voce** (`voce.tipo = "etichetta"`, `app/etichette.py`): nome, altri nomi, descrizione, stato. Nessuna tabella nuova e nessun campo di comportamento: il motore la confronta e basta. Il vincolo `ck_voce_tipo` ammette il tipo nuovo (revisione 0078).
+4851. **Nella meccanica salvata** un'etichetta è `voce:<id>` fra le `etichette` e nel `rider[].etichetta`, `#voce:<id>` dove è citata (`trigger.abilita` con `dopo_abilita`, `interazioni[].dopo`, `fusione`). È la stessa forma delle sfere e degli dei che facevano già da etichetta: nessun campo nuovo.
+4852. **Un nome si risolve in un punto solo** (`abilita.mech_da_nomi`, chiusura `etichetta`): prima una sfera (codice o nome), poi un dio (nome o altro nome), poi un'etichetta che c'è (nome o altro nome, `etichette.trova`); se non c'è, l'etichetta **nasce abbozzo** (`etichette.trova_o_crea`). Le API accettano quindi ancora il nome (richieste scritte a mano, modelli, test). Un `voce:<id>` di un'altra voce (uno status, una classe) è rifiutato con 422.
+4853. **Il motore confronta per id.** Lo scontro riceve `catalogo_status.etichette` = `{nome o altro nome in forma di confronto: id}` (`etichette.per_scontro`, archiviate comprese: una meccanica salvata può ancora indicarle). `engine.etichetta_di` porta un nome a `voce:<id>`; le etichette di chi lancia sono l'unione dei riferimenti e dei nomi così tradotti, e il rider confronta sia il suo testo sia il suo id. Serve per l'«Arma» che l'attacco base scrive per nome: se il catalogo ha l'etichetta «Arma» il rider per id la raggiunge; se non c'è, resta il nome come prima.
+4854. **Nessuna etichetta seminata.** Il catalogo parte senza etichette: nascono dall'editor (abbozzo) o dal catalogo. L'«Arma» dell'attacco base trova la sua voce solo quando il Master la crea (vedi DA_RIVEDERE).
+4855. **Rinominare non rompe nulla**: la meccanica tiene l'id; il nome di prima diventa un altro nome (`etichette.modifica`), così anche un vecchio testo lo ritrova. Qualunque modifica del Master la rende definita (`catalogo.definisci`).
+4856. **Editor del catalogo**: Mondo → Catalogo → Etichette (`pages/catalogo/Etichette.tsx`), con nome, descrizione, altri nomi, archivia e ripristina, sulla traccia di Statistiche e Talenti. Rotte `GET/POST /api/catalogo/etichette`, `PATCH /api/catalogo/etichette/{id}`, `POST …/{id}/archivia|ripristina`, solo Master. Gli abbozzi compaiono in «Da completare» (`da_completare.NOMI_TIPO`, `lib/daCompletare.SEZIONE`).
+4857. **`mech_nomi` è tutto per id** (`abilita.mech_con_nomi(…, per_id=True)`, che sostituisce `status_per_id`): non traduce più nulla. Il server e l'editor si scambiano la forma salvata; i nomi stanno nel vocabolario. `mech_testo` e `descrivi` dicono i nomi come prima; l'anteprima della Forgia traduce con `con_nomi` nel contesto dei wizard.
+4858. **Il vocabolario delle voci** (`abilita.voci_editor`, in `GET /api/forge/meta` → `mech.voci`): per tipo una mappa `{riferimento: {nome, alias?, gruppo?, abbozzo?, desc?}}`. Tipi: `tipi_danno`, `statistiche`, `stat_combattimento` (le chiavi di `rules.DERIVED`), `sfere`, `risorse`, `abilita` (con l'attacco base), `specie`, `etichette` (con sfere e dei, nei gruppi «Sfere» e «Dei»). Gli archiviati restano fuori.
+4859. **Un componente solo nell'editor** (`MechEditor.tsx`, `VoceSel` e `VociMulti`, sopra `SceltaRicerca`): si configura con il vocabolario del tipo e, se serve, con la funzione che crea. Lo usano «dopo un'abilità», «Modifica statistica» (tre vocabolari uniti: statistiche di combattimento, statistiche, tipi di danno), la specie evocata, la risorsa, la sfera e la statistica della formula, il tipo di danno (nel miracolo con la voce vuota «Il dominio del dio»), lo scaling, il costo in risorsa, le etichette e la fusione. `StatusSel` è ora `VoceSel` con i bottoni della polarità.
+4860. **«+ Crea» solo per il Master e solo per etichetta e specie.** Una sfera, un tipo di danno, una statistica o una risorsa hanno regole che l'editor non sa scrivere: si creano nel loro catalogo. Etichetta e specie nascono abbozzo (`POST /api/catalogo/etichette` e `POST /api/catalogo/creature` con `abbozzo: true`), entrano nel vocabolario già caricato (`lib/vociMech.aggiungiVoce`) e diventano la scelta, per id.
+4861. **Un nome scritto prima** (un modello della Forgia, una meccanica da una richiesta vecchia) si riconosce per nome o altro nome (`lib/vociMech.chiaveDi`); se non c'è resta visibile come «non è nel catalogo», segnato, finché non lo si sostituisce.
+4862. **Il riepilogo compatto** (`components/mech/summary.ts`) dice il nome delle etichette registrate da chi ha caricato il vocabolario (`lib/vociMech.registraVoci`); prima mostra il riferimento, come per gli status (4661).
+4863. **Revisione 0078** (`0078_etichette_voci.py`, precedente 0077): allarga il vincolo; nelle meccaniche salvate (`abilita.mech`, `particolarita.mech`) ogni etichetta testo diventa `voce:<id>` (il `#` resta), cercata come in 4852; un nome che non c'è nasce abbozzo, uno per nome; due nomi della stessa etichetta nello stesso elenco diventano uno. Il registro dice meccaniche lette e cambiate, riferimenti convertiti, etichette nate e riusate. Idempotente. All'indietro i riferimenti tornano nomi, le voci `etichetta` (con altri nomi e flag) si tolgono, il vincolo torna quello della 0077.
+4864. **Sulla copia dei dati veri** (dalla 0071, `?mode=ro` → scratchpad, migrata fino alla 0078): 3 abilità con meccanica (2 non vuote), 0 particolarità; nessuna etichetta scritta: 0 convertite, 0 nate, 0 riusate. `python -m migrations verifica`: «Tutto a posto».
+4865. **Le richieste aperte e gli scontri salvati** possono ancora avere etichette testo: le richieste si rendono canoniche all'approvazione (`mech_da_nomi`), gli scontri le confrontano per nome (4853). Nessuna conversione per loro.
+4866. **Le condizioni «è del tipo» e «è della taglia»** restano testo (4660): non sono etichette.
+4867. **I test** sono in `backend/tests/test_d368.py` e in `frontend/tests/d368.test.ts`; le regole in `REGOLE/etichette.md`. Cambiati perché `mech_nomi` è per id o perché un'etichetta libera è ora una voce: `test_passo7a.py`, `test_passo7b.py`, `test_passo7c.py`, `test_passo7d.py`, `test_editor_catalogo.py`, `test_audit7.py`, `test_d152.py`, `test_d61_d73.py`, `test_forge.py`, `test_pacchetto_c.py`, `test_scontri.py`; `test_d356.py` scende alla 0076 per nome (con la 0078 «-1» non basta più); la prova storica `test_d99_d100.py::test_revision_0027_back_and_forth` confronta l'albero senza `mech` e `mech_nomi` (le etichette rinascono alla 0078 con id nuovi; resta `mech_testo`, per nome). `SCHEMA_TABELLE.md` rigenerato.
+
+## Domande aperte
+
+Nessuna. Le domande sulle regole del gioco nate durante la migrazione sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), tutte con risposta (l'ultima sezione, «Dopo D113–D122», ha risposta in D123–D132). I punti da guardare sono in [DA_RIVEDERE.md](DA_RIVEDERE.md).

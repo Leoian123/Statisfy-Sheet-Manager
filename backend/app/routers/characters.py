@@ -9,25 +9,19 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import evolution, rules
+from .. import classi, modificatori, regni, risorse, rules, statistiche
+from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
-from ..models import Character, ForgeEntry, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
-from ..schemas import (LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
+from ..models import Character, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
+from ..schemas import (CAMPI_TOLTI, LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
-from ..serialize import character_out, maxes, maxes_of, summary_out
+from ..serialize import character_out, maxes_of, rules_input, summary_out
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
 NAME_RE = re.compile(r"^[A-Za-z0-9À-ÖØ-öø-ÿ]+$")
-
-
-def get_char(char_id: int, user: User, db: Session) -> Character:
-    c = db.get(Character, char_id)
-    if c is None or (user.role != "master" and c.owner_id != user.id):
-        raise HTTPException(404, "Personaggio non trovato.")
-    return c
 
 
 def set_json(c: Character, field: str, value) -> None:
@@ -46,33 +40,22 @@ def tidy(v):
     return v
 
 
-def starting_inventory(classe: dict, stats: list[dict], level: int) -> list[dict]:
-    """Equipaggiamento di classe (Comune) + 20 Corone; indossa subito ciò che ha i requisiti soddisfatti."""
-    items = [{"rarity": "Comune", "qty": 1, **copy.deepcopy(e)} for e in classe["equip"]]
-    items.append({"name": "Corone d'Oro", "stats_text": "Moneta di Valeria", "rarity": "Comune", "type": "Monete",
-                  "qty": 20, "weight": 0})
-    inv = rules.normalize_inventory(items)
-    rules.ensure_item_ids(inv)
-    return rules.starting_equipment({"stats": stats, "level": level, "inventory": inv})
-
-
-def save(db: Session, c: Character) -> dict:
+def save(db: Session, c: Character, user: User | None = None) -> dict:
+    """Conferma e ritorna la scheda. `user` = chi la riceve: senza, o se non è il Master, la scheda non contiene gli
+    status nascosti al giocatore (D53)."""
     db.commit()
     db.refresh(c)
-    return character_out(c)
+    return character_out(c, master=user is not None and user.role == "master")
 
 
 @router.get("")
 def list_characters(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    q = select(Character).order_by(Character.id)
-    if user.role != "master":
-        q = q.where(Character.owner_id == user.id)
-    return [summary_out(c) for c in db.scalars(q).unique()]
+    return [summary_out(c) for c in pg_visibili(db, user)]
 
 
 @router.get("/{char_id}")
 def get_character(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return character_out(get_char(char_id, user, db))
+    return character_out(pg_visibile(db, user, char_id), master=user.role == "master")
 
 
 @router.post("", status_code=201)
@@ -92,12 +75,16 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     spent = sum(v - cr["base"] for v in values.values())
     if spent != cr["bonus_points"]:
         raise HTTPException(422, f"Vanno distribuiti esattamente {cr['bonus_points']} punti bonus (ora {spent}).")
-    classe = next((k for k in rules.CLASSES if k["id"] == data.classe_id), None)
+    # passo 11: la classe è una voce del catalogo, indicata per id, fra quelle che si scelgono alla creazione
+    classe = classi.di_creazione(db, data.classe_id)
     if classe is None:
         raise HTTPException(422, "Classe inesistente.")
-    regno = next((k for k in rules.KINGDOMS if k["id"] == data.regno_id), None)
-    if regno is None:
-        raise HTTPException(422, "Regno inesistente.")
+    # D291: il regno di partenza è un regno del catalogo, per id (un'indicazione: nessun bonus); è anche la prima
+    # cittadinanza (D298), che poi può cambiare
+    try:
+        regno_id = regni.regno_sceglibile(db, data.regno_id, "Regno di partenza")
+    except regni.RegnoNonValido:
+        raise HTTPException(422, "Regno inesistente.") from None
     owner_id = user.id
     if data.owner_id is not None and data.owner_id != user.id:
         if user.role != "master":
@@ -110,33 +97,49 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "creazione": values[code] - cr["base"], "investiti": 0, "levelup": 0, "altro": 0, "titoli": 0,
               "note": None} for code in rules.BASE_STATS]
     c = Character(
-        owner_id=owner_id, name=name, name_key=name.lower(), classe=classe["name"], level=1, exp_pct=0,
-        regno=regno["name"], pvp="Bianco", corone=20, scellini=0, gilda={"nome": "—", "ruolo": "Nessuna gilda"},
-        stats=stats, item_bonus={}, equip={"difesa": 0, "difesaMagica": 0, "blocco": 0},
+        owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
+        regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, pvp="Bianco",
         magia={"nucleo": 0, "talenti": 0},
-        titles=[], skills=[], talents=[], pets=[], curses=[], quests=[], reputation=[],
-        active_skills=[{"name": classe["skill"], "effect": classe["skill_text"], "lvl": 1, "pct": 0,
-                        "cost": classe["cost"], "cd": classe["cooldown"]}],
-        inventory=starting_inventory(classe, stats, 1),
-        combat={"position": "Mischia", "turn": 1, "effects": [], "cooldowns": [], "log": []},
+        combat={"position": "Mischia", "turn": 1, "log": []},
         death=None,
     )
-    c.resources = maxes(c)
     db.add(c)
-    return save(db, c)
+    statistiche.salva(db, c, stats)
+    db.flush()
+    # Nessun oggetto alla nascita (revisione 0049): l'equipaggiamento iniziale della classe diventa una concessione di
+    # oggetti con il pacchetto B (D170), e il denaro un oggetto del catalogo (D161) che il Master dà.
+    # la classe scelta è la prima del suo elenco (`pg_classe`), ottenuta al livello 1: le sue dotazioni (le abilità
+    # che la classe concede «una volta») arrivano adesso, i suoi tratti valgono da subito
+    classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
+    ri = rules_input(c)
+    risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
+    return save(db, c, user)
+
+
+# campi di una riga di statistica che si leggono soltanto: «Titoli» (D21) e, dal pacchetto B degli oggetti, «Oggetti»
+# (D164) si calcolano in lettura dai modificatori, come la spiegazione
+IGNORATE = ("titoli", "oggetti", "modificatori")
 
 
 def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
-    """Righe di statistica dal Master: tiene le colonne calcolate (oggetti) già salvate, scarta `total`."""
+    """Righe di statistica dal Master: tiene le colonne calcolate (oggetti) già salvate, scarta `total`.
+    Una riga che c'era già conserva l'id della sua statistica e i flag (campi interni di app/statistiche.py).
+    `titoli` (calcolata in lettura dai titoli posseduti, D21) e la spiegazione `modificatori` non si scrivono: si
+    scartano."""
     prev = {r.get("code"): r for r in old}
     out = []
     for r in rows:
         before = prev.get(r["code"], {})
-        for k in rules.COMPUTED_SOURCES:
+        for k in IGNORATE:
+            r.pop(k, None)
+        for k in rules.COMPUTED_SOURCES - set(IGNORATE):
             sent = r.pop(k, None)
             stored = rules.num(before.get(k))
             if sent is not None and rules.num(sent) != stored:
                 raise HTTPException(422, f"{r['code']}: la colonna «{k.capitalize()}» è calcolata e non si modifica.")
+            if k in before:
+                r[k] = before[k]
+        for k in statistiche.INTERNI:
             if k in before:
                 r[k] = before[k]
         r.pop("total", None)
@@ -145,61 +148,81 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
+
+
 @router.patch("/{char_id}")
 def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     locked = sorted(k for k in body if k in LOCKED_FIELDS)
     if locked:
         raise HTTPException(422, f"Campo non modificabile: {', '.join(locked)}.")
+    # D107: ciò che era scritto sulla scheda prima del catalogo non esiste più. Chiunque lo invii riceve un 422 che
+    # dice dove si fa adesso (per la razza, anche dentro «profile»)
+    tolti = [k for k in CAMPI_TOLTI if k in body]
+    if tolti:
+        raise HTTPException(422, f"Il campo «{tolti[0]}» non esiste più: {CAMPI_TOLTI[tolti[0]]}.")
+    if isinstance(body.get("profile"), dict) and "razza" in body["profile"]:
+        raise HTTPException(422, "Il campo «profile.razza» non esiste più: la razza si sceglie dal catalogo "
+                                 "(Razza, sulla scheda).")
     if user.role != "master":
         denied = sorted(k for k in body if k in MASTER_FIELDS)
         if denied:
             raise HTTPException(403, f"Solo il Master può modificare: {', '.join(denied)}.")
     data = validate(CharacterPatch, body)
-    fields = {k: v for k, v in data.model_dump(exclude_unset=True).items() if v is not None}
+    # D291, D298: partenza e cittadinanza sono regni per id; null = nessuno (anche vuoti si applicano)
+    campi_regno = {k: body[k] for k in ("cittadinanza_id", "regno_di_partenza_id") if k in body}
+    try:
+        campi_regno = {k: regni.regno_sceglibile(db, v, "Cittadinanza" if k == "cittadinanza_id" else
+                                                 "Regno di partenza") for k, v in campi_regno.items()}
+    except regni.RegnoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    fields = {k: v for k, v in data.model_dump(exclude_unset=True).items()
+              if v is not None and k not in campi_regno}
     combat_patch = fields.pop("combat", None)
     if combat_patch is not None and combat_patch["position"] not in rules.POSITIONS:
         raise HTTPException(422, f"Posizione non valida: {combat_patch['position']}.")
+    stats_now = statistiche.righe(c)
     if "stats" in fields:
-        fields["stats"] = merge_stats(c.stats or [], fields["stats"])
+        fields["stats"] = statistiche.annota(db, merge_stats(stats_now, fields["stats"]))
     fields = {k: tidy(v) for k, v in fields.items() if k in PLAYER_FIELDS or k in MASTER_FIELDS}
     if "profile" in fields:
         fields["profile"] = {k: v.strip() for k, v in fields["profile"].items()}
-    if "inventory" in fields:
-        # Inventario MMORPG: id agli oggetti e slot coerenti (i requisiti no: il Master può forzare)
-        inv = rules.normalize_inventory(fields["inventory"])
-        rules.ensure_item_ids(inv)
-        problem = rules.validate_equipment(inv)
-        if problem:
-            raise HTTPException(422, problem)
-        fields["inventory"] = inv
-
     # Regole: controlla lo stato risultante prima di toccare il personaggio
-    errs = rules.sheet_errors({**fields, "stats": fields.get("stats", c.stats or []), "_changed": set(fields)})
-    after = {"stats": fields.get("stats", c.stats or []), "equip": fields.get("equip", c.equip or {}),
-             "magia": fields.get("magia", c.magia or {}), "item_bonus": fields.get("item_bonus", c.item_bonus or {}),
-             "inventory": fields.get("inventory", c.inventory or [])}
-    new_max = maxes_of(rules.apply_equipment(after))  # massimi con gli oggetti indossati
+    errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
+    after = {"stats": fields.get("stats", stats_now), "magia": fields.get("magia", c.magia or {})}
+    # Le risorse che la scheda possiederà dopo la modifica (una statistica nuova può portarne una, es. il KI)
+    after["risorse"] = risorse.possedute(c, after["stats"])
+    # … e ciò che status e specializzazioni cambiano ai suoi numeri (passo 8): i massimi sono quelli di adesso
+    after = rules.con_modificatori(after, modificatori.del_portatore(db, c))
+    new_max = maxes_of(after)
+    res_now = rules.resource_values(after)
+    new_res = None
     if "resources" in fields:
         errs += rules.resource_errors(fields["resources"], new_max)
-        if not errs:  # il KI non inviato resta quello salvato
-            fields["resources"] = rules.clamp_resources({**(c.resources or {}), **{k: v for k, v in fields["resources"].items() if v is not None}}, new_max)
+        if not errs:  # una risorsa non inviata resta quella salvata
+            new_res = rules.clamp_resources({**res_now, **{k: v for k, v in fields["resources"].items() if v is not None}}, new_max)
+        del fields["resources"]
     if errs:
         raise HTTPException(422, " ".join(errs[:3]) + (f" (e altri {len(errs) - 3})" if len(errs) > 3 else ""))
 
-    before = {f: copy.deepcopy(getattr(c, f) or []) for f in ("skills", "active_skills")}
     for k, v in fields.items():
+        if k == "stats":  # le statistiche stanno nelle loro tabelle: un codice nuovo crea la voce del catalogo (D6)
+            try:
+                statistiche.salva(db, c, v, creata_da=user.id)
+            except statistiche.StatisticaNonValida as e:
+                raise HTTPException(422, str(e)) from None
+            continue
         setattr(c, k, v)
         if isinstance(v, (dict, list)):
             flag_modified(c, k)
-    if "resources" not in fields and {"stats", "equip", "magia", "item_bonus", "inventory"} & set(fields):
+    for k, v in campi_regno.items():
+        setattr(c, k, v)
+    if new_res is None and {"stats", "magia"} & set(fields):
         # Se i massimi scendono, le risorse correnti non li superano
-        res = rules.clamp_resources(c.resources, new_max)
-        if res != (c.resources or {}):
-            set_json(c, "resources", res)
-    if user.role == "master" and {"skills", "active_skills"} & set(fields):
-        evolution.open_requests(db, c, user, before)  # Grado X raggiunto ora: richieste al Master e al giocatore
+        new_res = rules.clamp_resources(res_now, new_max)
+    if new_res is not None:  # le risorse stanno nelle loro righe (passo 4)
+        risorse.scrivi(c, new_res, rules_input(c))
     if combat_patch is not None:
         pos = combat_patch["position"]
         combat = copy.deepcopy(c.combat or {})
@@ -207,21 +230,21 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
             combat["position"] = pos
             rules.add_log(combat, f"Posizione: {pos}.")
         set_json(c, "combat", combat)
-    return save(db, c)
+    return save(db, c, user)
 
 
 @router.delete("/{char_id}", status_code=204)
 def delete_character(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.role != "master":
         raise HTTPException(403, "Solo il Master può eliminare un personaggio.")
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     # Le tabelle collegate usano l'id del PG senza chiave esterna e SQLite può riusare l'id dell'ultimo PG eliminato:
-    # tiri e richieste di tiro spariscono con lui; diario, richieste al Master e Forgia perdono solo il collegamento.
+    # tiri e richieste di tiro spariscono con lui; diario e richieste al Master perdono solo il collegamento. Le
+    # voci della libreria della Forgia lo perdono da sole: `forge_entries.assigned_to` ha la foreign key (SET NULL).
     db.execute(delete(Roll).where(Roll.char_id == c.id))
     db.execute(delete(RollRequest).where(RollRequest.char_id == c.id))
     db.execute(update(JournalEntry).where(JournalEntry.char_id == c.id).values(char_id=None, version=JournalEntry.version + 1))
     db.execute(update(Ticket).where(Ticket.char_id == c.id).values(char_id=None, version=Ticket.version + 1))
-    db.execute(update(ForgeEntry).where(ForgeEntry.assigned_to == c.id).values(assigned_to=None, version=ForgeEntry.version + 1))
     # Mappa dei legami: via la mappa del PG, le sue persone e le frecce che lo toccano (l'id potrebbe tornare)…
     from .legami import togli_legami
     keys = [f"pg:{c.id}"] + [f"per:{i}" for i in db.scalars(select(MappaPersona.id).where(MappaPersona.char_id == c.id))]
@@ -237,6 +260,8 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
     for s in db.scalars(select(SegretoLegame)):
         if c.id in (s.rivelato_a or []):
             s.rivelato_a = [i for i in s.rivelato_a if i != c.id]
+    # D263: le sue missioni aperte se ne vanno, le chiuse restano come storia con il suo nome (app/missioni.py, al
+    # salvataggio)
     db.delete(c)
     db.commit()
     return Response(status_code=204)
@@ -244,16 +269,16 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
 
 @router.post("/{char_id}/level-up")
 def level_up(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
+    c = pg_visibile(db, user, char_id)
     old = c.level
     if old >= MAX_LEVEL:
         raise HTTPException(422, f"Livello massimo raggiunto ({rules.fmt_n(MAX_LEVEL)}).")
     c.level = old + 1
     c.exp_pct = 0
-    stats = copy.deepcopy(c.stats or [])
+    stats = statistiche.righe(c)
     for r in stats:
         r["levelup"] = rules.clean(rules.num(r.get("levelup")) + rules.LEVEL["auto_per_level"])
-    set_json(c, "stats", stats)
+    statistiche.salva(db, c, stats)
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"Level up: livello {rules.fmt_n(old)} → {rules.fmt_n(c.level)}. "
                           f"+{rules.LEVEL['auto_per_level']} a ogni statistica, "
@@ -262,13 +287,13 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
         rules.add_log(combat, f"Nuovo talento disponibile (livello {rules.fmt_n(c.level)}) — "
                               "scelto dal Master in base allo stile di gioco.")
     set_json(c, "combat", combat)
-    return save(db, c)
+    return save(db, c, user)
 
 
 @router.post("/{char_id}/distribute")
 def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    c = get_char(char_id, user, db)
-    stats = copy.deepcopy(c.stats or [])
+    c = pg_visibile(db, user, char_id)
+    stats = statistiche.righe(c)
     codes = {r["code"] for r in stats}
     unknown = sorted(k for k in data.alloc if k not in codes)
     if unknown:
@@ -288,32 +313,8 @@ def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_us
         if p > 0:
             r["investiti"] = rules.clean(rules.num(r.get("investiti")) + p)
             parts.append(f"{r['code']} +{p}")
-    set_json(c, "stats", stats)
+    statistiche.salva(db, c, stats)
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"Distribuzione confermata: {' · '.join(parts)}.")
     set_json(c, "combat", combat)
-    return save(db, c)
-
-
-class EvolutionOpenIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    field: Literal["skills", "active_skills"]
-    name: str = Field(min_length=1, max_length=120)
-
-
-@router.post("/{char_id}/evoluzione")
-def open_evolution(char_id: int, data: EvolutionOpenIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master apre a mano l'evoluzione di una skill già al Grado X (es. importata così)."""
-    if user.role != "master":
-        raise HTTPException(403, "Solo il Master apre un'evoluzione.")
-    c = get_char(char_id, user, db)
-    sk = evolution.find_skill(c, data.field, data.name.strip())
-    if sk is None:
-        raise HTTPException(404, "Skill non trovata.")
-    if int(sk.get("lvl") or 0) != 10:
-        raise HTTPException(422, "L'evoluzione si apre al Grado X.")
-    made = evolution.open_requests(db, c, user, only=(data.field, data.name))
-    if not made:
-        raise HTTPException(409, "C'è già un'evoluzione per questo ciclo.")
-    db.commit()
-    return {"opened": [t.id for t in made]}
+    return save(db, c, user)

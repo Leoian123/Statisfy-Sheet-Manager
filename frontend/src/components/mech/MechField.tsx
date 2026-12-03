@@ -7,23 +7,33 @@ import { forgeApi } from "../../api/forge";
 import type { Mech, MechVocabulary } from "../../api/mech";
 import { MechEditor, type MechKindHint } from "./MechEditor";
 import { mechSummary } from "./summary";
+import { registraStatus } from "../../lib/statusMech";
+import { registraVoci } from "../../lib/vociMech";
 
 let vocabP: Promise<{ vocab: MechVocabulary | null; stats: string[] }> | null = null;
-function loadVocab() {
-  vocabP ??= forgeApi.meta().then((m) => ({ vocab: m.mech ?? null, stats: m.stat_codes ?? [] }));
+/** Il vocabolario delle meccaniche (da /forge/meta), caricato una volta sola e condiviso da chi apre un editor. */
+export function loadVocab() {
+  // D356, D368: gli status e le altre voci del vocabolario danno il nome agli id nel riepilogo compatto (summary.ts)
+  vocabP ??= forgeApi.meta().then((m) => { registraStatus(m.mech?.status.status); registraVoci(m.mech?.voci); return { vocab: m.mech ?? null, stats: m.stat_codes ?? [] }; });
   vocabP.catch(() => { vocabP = null; });
   return vocabP;
 }
 
-export function MechField({ value, onChange, kindHint, name }: {
+export function MechField({ value, onChange, kindHint, name, onPotenza }: {
   value: Mech | null | undefined; onChange: (m: Mech | null) => void; kindHint: MechKindHint; name: string;
+  /** Miracoli: i due numeri della potenza del modello scelto, applicati insieme alla meccanica. */
+  onPotenza?: (a: number, b: number) => void;
 }) {
+  const potenza = useRef<[number, number] | null>(null);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Mech | null>(value ?? null);
   const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const sum = mechSummary(value);
+  // il riepilogo mostra gli status per nome: il vocabolario (una volta sola, condiviso) li registra
+  const [, ridisegna] = useState(0);
+  useEffect(() => { if (value) loadVocab().then(() => ridisegna((n) => n + 1)).catch(() => undefined); }, [value]);
 
   useEffect(() => {
     if (!open) return;
@@ -32,7 +42,7 @@ export function MechField({ value, onChange, kindHint, name }: {
     if (!voc) loadVocab().then(setVoc).catch((e) => setErr(errorText(e)));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = () => { setDraft(value ? JSON.parse(JSON.stringify(value)) as Mech : null); setErr(null); setOpen(true); };
+  const start = () => { potenza.current = null; setDraft(value ? JSON.parse(JSON.stringify(value)) as Mech : null); setErr(null); setOpen(true); };
   const close = () => { ref.current?.close(); setOpen(false); };
 
   return (
@@ -52,13 +62,14 @@ export function MechField({ value, onChange, kindHint, name }: {
             {err ? <p className="hint bad" role="alert">Vocabolario non disponibile: {err}</p>
               : !voc ? <p className="small muted">Caricamento…</p>
                 : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-                  : <MechEditor value={draft} onChange={setDraft} vocab={voc.vocab} kindHint={kindHint} statKeys={voc.stats} />}
+                  : <MechEditor value={draft} onChange={setDraft} vocab={voc.vocab} kindHint={kindHint}
+                      onPotenza={(a, b) => { potenza.current = [a, b]; }} />}
           </div>
           <div className="row mc-dlgf">
             <span className="xs muted">Il server verifica la meccanica al salvataggio della sezione.</span>
             <button type="button" className="btn" onClick={close}>Annulla</button>
             <button type="button" className="btn primary" disabled={!voc?.vocab}
-              onClick={() => { onChange(draft); close(); }}>Applica</button>
+              onClick={() => { onChange(draft); if (potenza.current) onPotenza?.(...potenza.current); close(); }}>Applica</button>
           </div>
         </dialog>,
         document.body,

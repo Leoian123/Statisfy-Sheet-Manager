@@ -11,12 +11,13 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { Wizard, nf, type DraftState, type WizardDef } from "../forge/engine";
 import { MAGIC_WIZARDS } from "../forge/wizardsMagic";
-import { oggetto } from "../forge/wizardsItem";
 import { PG_WIZARDS } from "../forge/wizardsPg";
 import { WORLD_WIZARDS } from "../forge/wizardsWorld";
+import { oggetto } from "../forge/wizardOggetto";
 import "../styles/forge.css";
 
-export const WIZARDS: WizardDef[] = [...PG_WIZARDS, oggetto, ...WORLD_WIZARDS, ...MAGIC_WIZARDS];
+// Il wizard Oggetto (oggetti, pacchetto C) crea una definizione del catalogo degli oggetti (Mondo → Catalogo → Oggetti).
+export const WIZARDS: WizardDef[] = [...PG_WIZARDS, ...WORLD_WIZARDS, oggetto, ...MAGIC_WIZARDS];
 const GROUPS = [
   { key: "Personaggi", text: "Ciò che i giocatori possono diventare e ottenere." },
   { key: "Mondo", text: "Chi e cosa incontrano ad Aethermoor." },
@@ -166,6 +167,8 @@ function Library({ meta, lib, setLib, kind, setKind, onChars }: {
                   <span className="fg-lib-name">{e.name}</span>
                   <span className="chip violet">{label(e.kind)}</span>
                   {e.assigned_name && <span className="chip gold" title="Assegnato a questo PG al salvataggio">{e.assigned_name}</span>}
+                  {e.abilita_id != null && <span className="chip violet" title="È una definizione del catalogo delle abilità: si modifica da Mondo → Abilità">catalogo</span>}
+                  {e.oggetto_id != null && <span className="chip violet" title="È una definizione del catalogo degli oggetti: si modifica e si dà da Mondo → Catalogo → Oggetti">catalogo</span>}
                 </div>
                 <p className="small muted fg-lib-sum">{e.summary}</p>
                 <div className="fg-lib-act">

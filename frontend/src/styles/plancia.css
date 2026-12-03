@@ -36,9 +36,6 @@
 .pl-fill { height: 100%; border-radius: 999px; transition: width .3s ease; }
 .pl-hp-bg { background: var(--hp); } .pl-gold-bg { background: var(--gold); }
 .pl-thin { height: 4px; }
-.pl-dmg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.pl-dmg .input { width: 9ch; flex: 1 1 70px; }
-.pl-dmg .btn { padding: 5px 10px; }
 
 /* Assegna */
 .pl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -73,6 +70,7 @@
 .pl-enc-t { font-family: var(--font-display); font-size: var(--fs-lg); }
 .pl-cr { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .pl-cr-h { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pl-esemplari.scroll-y { --scroll-max: 340px; display: flex; flex-direction: column; gap: 6px; }
 .pl-kv2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pl-enc-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .pl-enc-act .btn { flex: 1 1 auto; }
@@ -107,7 +105,7 @@
   .pl-quick { flex-direction: column; align-items: stretch; }
   .pl-quick-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pl-quick-b .btn { justify-content: center; min-height: 48px; }
-  .pl-pc-act .btn, .pl-dmg .btn, .pl-enc-act .btn, .pl-chipbtn, .pl-kinds button, .pl-note .btn { min-height: 44px; }
+  .pl-pc-act .btn, .pl-enc-act .btn, .pl-chipbtn, .pl-kinds button, .pl-note .btn { min-height: 44px; }
   .pl-party { grid-template-columns: minmax(0, 1fr); }
   /* Sezioni della plancia: schede in cima, sotto l'intestazione (la barra in basso è quella dell'app) */
   .pl-tabbar {
@@ -130,8 +128,13 @@
 /* Riposo del gruppo (conferma in due passi) e richieste rapide */
 .pl-rest { gap: 8px; margin-bottom: 10px; align-items: center; }
 .pl-rest .small { flex: 1 1 220px; min-width: 0; }
+.pl-rest .pl-rest-q { flex: 0 1 8ch; min-width: 6ch; }
+.pl-rest .pl-rest-u { flex: 0 1 12ch; min-width: 0; }
 .pl-quickask { display: flex; flex-wrap: wrap; gap: 6px; }
 .pl-qa { cursor: pointer; font: inherit; font-size: var(--fs-xs, 12px); background: var(--panel-2); color: inherit; border: 1px solid var(--line); }
 .pl-qa:hover { border-color: var(--violet); }
 .pl-qa[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 @media (max-width: 760px) { .pl-qa { min-height: 36px; padding: 6px 10px; } .pl-rest .btn { min-height: 44px; } }
+
+/* D224: «Usa abilità» del Master, sotto il gruppo */
+.pl-gesto { margin-top: 8px; min-width: 0; }

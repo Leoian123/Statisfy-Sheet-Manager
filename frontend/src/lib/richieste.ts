@@ -1,28 +1,31 @@
 /* Richieste al Master: funzioni pure della pagina (ordine, stato "da leggere", testi delle date, mosse del Master).
    Testate in tests/richieste.test.ts. Solo `import type`: il client HTTP non va caricato nei test. */
-import type { PlayerTicketKind, Ticket, TicketKind, TicketList, TicketStatus } from "../api/tickets";
+import type { PlayerTicketKind, Ticket, TicketKind, TicketStatus } from "../api/tickets";
 
 export const KIND_SHORT: Record<TicketKind, string> = {
   funzione: "Funzione", contenuto: "Contenuto", regola: "Regola", incanto: "Incantesimo", evoluzione: "Evoluzione", comunicazione: "Dal Master",
+  decisione: "Decisione",
 };
 export const KIND_HINTS: Record<TicketKind, string> = {
   funzione: "Un'idea per l'app: una schermata, un pulsante, un automatismo.",
   contenuto: "Oggetti, mostri, classi, missioni o luoghi da aggiungere al gioco.",
   regola: "Un dubbio sul regolamento: il Master risponde e può fissarlo nelle regole.",
   incanto: "Componi un incantesimo (o un miracolo, se sei un chierico) con il wizard: il Master lo approva o lo respinge.",
-  evoluzione: "Una skill ha raggiunto il Grado X: il Master definisce la passiva e il nuovo ciclo.",
+  evoluzione: "Richiesta del vecchio flusso delle skill: oggi evoluzioni e specializzazioni sono decisioni.",
   comunicazione: "Messaggio del Master: rispondi con un messaggio.",
+  decisione: "Una proposta che attende una decisione: si accetta, si accetta con modifiche o si rifiuta.",
 };
 export const KIND_ORDER: PlayerTicketKind[] = ["funzione", "contenuto", "regola"];
 /** Filtro del Master: anche le richieste aperte dal sistema. */
 export const KIND_FILTER: TicketKind[] = ["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione"];
-/** Aperte dal sistema: non si risolvono a mano (l'evoluzione si chiude con «Definisci evoluzione»). */
+/** Aperte dal sistema nel vecchio flusso delle skill (prima del passo 7d): l'autore non le ritira. */
 export function isSystemKind(k: TicketKind): boolean {
   return k === "evoluzione" || k === "comunicazione";
 }
-/** Si chiudono «risolte» solo con il loro modulo (evoluzione, approvazione dell'incantesimo), non con «Risolvi». */
+/** Si chiudono solo con il loro modulo (approvazione dell'incantesimo, esito della decisione), non con «Risolvi».
+ *  Le vecchie «evoluzione» e «comunicazione» non hanno più un modulo: si chiudono come le altre. */
 export function isFormKind(k: TicketKind): boolean {
-  return isSystemKind(k) || k === "incanto";
+  return k === "incanto" || k === "decisione";
 }
 /** Colore del chip di stato (classi .chip del tema). */
 export const STATUS_TONE: Record<TicketStatus, string> = {
@@ -126,11 +129,6 @@ export function sortTickets(items: Ticket[], role: "master" | "giocatore", seen:
     .map((x) => x.t);
 }
 
-/** Totale delle richieste non in archivio (tutti gli stati). */
-export function activeTotal(counts: TicketList["counts"]): number {
-  return counts.aperta + counts.in_esame + counts.risolta + counts.respinta + counts.ritirata;
-}
-
 /** Controllo locale prima di inviare (il server rifà gli stessi controlli). */
 export function newTicketError(title: string, body: string, limits: { title: number; body: number }): string | null {
   const t = title.split(/\s+/).filter(Boolean).join(" ");
@@ -179,7 +177,8 @@ export function bucketOf(t: Ticket, role: "master" | "giocatore"): Bucket {
 
 export interface KindGroup { key: string; label: string; kinds: TicketKind[] }
 export const KIND_GROUPS: KindGroup[] = [
-  { key: "evoluzione", label: "Evoluzioni", kinds: ["evoluzione"] },
+  { key: "decisione", label: "Decisioni", kinds: ["decisione"] },
+  { key: "evoluzione", label: "Evoluzioni (vecchie)", kinds: ["evoluzione"] },
   { key: "comunicazione", label: "Dal Master", kinds: ["comunicazione"] },
   { key: "incanto", label: "Incantesimi", kinds: ["incanto"] },
   { key: "regola", label: "Domande", kinds: ["regola"] },

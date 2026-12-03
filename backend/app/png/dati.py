@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -49,7 +49,9 @@ SCHEMA = {
                "affinita", "conta", "difetti", "motivi_no", "malizia", "ricchezza", "valute", "ranghi_mestiere",
                "dettaglio", "promozione", "anni_massimi"},
     "insediamenti": {"abitanti", "voci", "esempio"},
-    "regni": {"nome", "capitale", "moneta", "culto", "popoli", "conta", "fascia_gente_comune", "fasce_ruoli", "nomi"},
+    # D289 (revisione 0067): nome, capitale, moneta, culto e popoli sono l'identità del regno e stanno nel database
+    # (app/regni.py, `per_generatore`); il file tiene solo ciò che è del generatore, con la chiave del regno
+    "regni": {"conta", "fascia_gente_comune", "fasce_ruoli", "nomi"},
     "zone": {"nome", "fonte", "regno", "insediamento", "forestieri", "affinita_iniziale", "luoghi", "usanze", "prezzi",
              "nomi_usati"},
 }
@@ -141,6 +143,9 @@ class Catalogo:
     regni: File
     zone: File
     errori_lettura: list[str]
+    # D289: l'identità dei regni letta dal database ({chiave: {id, nome, capitale, moneta, culto, popoli}}); None =
+    # solo i file (i controlli dei preset senza database)
+    mondo: dict | None = None
 
     def tutti(self) -> list[tuple[str, str, File]]:
         """(genere, nome, file) per ogni file letto."""
@@ -190,8 +195,26 @@ def _carica(firma: tuple) -> Catalogo:
     )
 
 
-def catalogo() -> Catalogo:
-    return _carica(_firma())
+# l'identità di un regno: viene dal database, mai dai file (D289)
+IDENTITA_REGNO = ("id", "nome", "capitale", "moneta", "culto", "popoli")
+
+
+def catalogo(mondo: dict | None = None) -> Catalogo:
+    """Il catalogo dei preset; con `mondo` (app/regni.per_generatore) i regni sono quelli del database, ognuno con
+    la sua identità più ciò che il file `regni.yaml` dice di lui sotto la stessa chiave (una fonte sola, D289)."""
+    cat = _carica(_firma())
+    return con_mondo(cat, mondo) if mondo is not None else cat
+
+
+def con_mondo(cat: Catalogo, mondo: dict) -> Catalogo:
+    """I regni del generatore diventano quelli del mondo: identità dal database, il resto dal file (stessa chiave). Un
+    regno che sta solo nel file non c'è (lo segnala il controllo dei preset)."""
+    extra = cat.regni.dati or {}
+    dati = {k: {**{c: v for c, v in (extra.get(k) or {}).items() if c not in IDENTITA_REGNO},
+                **{c: v for c, v in (mondo.get(k) or {}).items() if c in IDENTITA_REGNO}} for k in mondo}
+    f = File(rel=cat.regni.rel, dati=dati, righe=cat.regni.righe, commenti=cat.regni.commenti,
+             intestazioni=cat.regni.intestazioni)
+    return replace(cat, regni=f, mondo=mondo)
 
 
 def slug(testo: str) -> str:

@@ -4,6 +4,7 @@
      Il risultato lo genera il server (POST /api/table/characters/{id}/rolls) e calcola anche il critico sul naturale.
    - A lato: Combattimento (progressive disclosure: chiuso quando non serve, si apre da solo se ci sono effetti o
      cooldown o il turno è > 1) e gli allegati al tiro (skill, skill attive, titoli, talenti, Fortuna).
+   - Le missioni in corso del PG con gli obiettivi fatti, in sola lettura (passo 3 delle missioni); il resto nella scheda.
    - Un solo registro con filtro Tutto / Tiri / Combattimento.
    - Telefono: HUD sticky e selettore di sezione Tiro / Combattimento / Allegati.
    - Tastiera (lib/shortcuts.ts): + Sopra, − Sotto, L lancia, R ripete la preparazione dell'ultimo tiro.
@@ -11,8 +12,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, errorText } from "../api/client";
-import type { Character, CombatActionType, ResourceKey, Roll, RollCall, RollMod, RollRequest } from "../api/types";
+import type { Character, Roll, RollCall, RollMod, RollRequest } from "../api/types";
 import { useAppData } from "../auth/AppData";
+import { useAuth } from "../auth/AuthContext";
+import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
 import { CallPicker } from "../components/CallPicker";
 import { CombatPanel } from "../components/CombatPanel";
 import { DiceTray, useDiceSound, useFastRoll, type DiceTrayHandle, type ThrowOpts } from "../components/DiceTray";
@@ -28,6 +31,7 @@ import { SHORTCUT_HELP, boardShortcut } from "../lib/shortcuts";
 import { useBusy, useCharacter } from "../lib/useCharacter";
 import { usePolling } from "../lib/usePolling";
 import { BattleBanner } from "../components/combat/BattleBanner";
+import { MissioniPlancia } from "../components/missioni/Giocatore";
 import "../styles/tavolo.css";
 import "../styles/gioco.css";
 
@@ -63,12 +67,13 @@ export function PlanciaGiocatore() {
   const { char, setChar, error, reload } = useCharacter(id);
   if (error && !char) return <ErrorBox title="Plancia di gioco" message={error} action={<button className="btn" type="button" onClick={reload}>Riprova</button>} />;
   if (!char || char.id !== id) return <Loading text="Il tavolo si prepara…" />;
-  return <Board key={char.id} c={char} setChar={setChar} />;
+  return <Board key={char.id} c={char} setChar={setChar} reload={reload} />;
 }
 
-function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }) {
+function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) => void; reload: () => void }) {
   const toast = useToast();
   const { rules, refreshChars } = useAppData();
+  const { user } = useAuth();
   const phone = usePhone();
   const groups = useMemo(() => attachables(c), [c]);
   const saved = memo.get(c.id);
@@ -87,7 +92,6 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
   const [pollErr, setPollErr] = useState<string | null>(null);
   const [sound, toggleSound] = useDiceSound();
   const [fast, toggleFast] = useFastRoll();
-  const [amt, setAmt] = useState("50");
   const { busy, error: actErr, run } = useBusy();
   const tray = useRef<DiceTrayHandle>(null);
   const rollBtn = useRef<HTMLButtonElement>(null);
@@ -97,7 +101,7 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
   const mutations = useRef(0);
 
   /* Combattimento: aperto se in corso (effetti, cooldown o turno > 1), altrimenti come l'ultima scelta */
-  const active = c.combat.effects.length > 0 || c.combat.cooldowns.length > 0 || c.combat.turn > 1;
+  const active = (c.status?.length ?? 0) > 0 || c.combat.cooldowns.length > 0 || c.combat.turn > 1;
   const [open, setOpen] = useState(() => active || load(COMBAT_OPEN_KEY) === "open");
   const wasActive = useRef(active);
   useEffect(() => {
@@ -142,12 +146,6 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
     if (out) setChar(out);
     return out;
   }, [run, setChar]);
-  const amount = Math.floor(Number(amt));
-  const onAction = (type: CombatActionType) => { if (Number.isFinite(amount) && amount > 0) apply(() => api.combatAction(c.id, type, amount)); };
-  // Recupero relativo calcolato dal server sul valore salvato: non riscrive HP/MP/SP cambiati da un'altra sessione
-  const onRestore = (key: Exclude<ResourceKey, "hp">) => {
-    if (amount > 0) apply(() => api.combatAction(c.id, `restore_${key}`, amount));
-  };
   const onPosition = (p: string) => apply(() => api.patchCharacter(c.id, { combat: { position: p } }));
 
   /* ---------- Tiro ---------- */
@@ -166,7 +164,10 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
     }
     setRolling(true);
     setErr(null);
-    const mods: RollMod[] = list.map((a) => ({ kind: a.kind, name: a.name, mod: clampMod(a.mod), text: a.text.slice(0, 300) }));
+    // un'abilità va al server con l'id dell'istanza (un nodo, D10), un titolo e un talento con il loro id: il nome serve solo a mostrarli qui
+    const mods: RollMod[] = list.map((a) => ({ kind: a.kind, name: a.name, mod: clampMod(a.mod), text: a.text.slice(0, 300),
+      ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}), ...(a.titolo_id != null ? { titolo_id: a.titolo_id } : {}),
+      ...(a.talento_id != null ? { talento_id: a.talento_id } : {}) }));
     try {
       const r = await api.rollForChar(c.id, { call, reason: reason.trim().slice(0, 120), mods, request_id: requestId });
       setLast(null);
@@ -240,8 +241,8 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
   return (
     <div className="pg-root" data-tab={tab}>
       <BattleBanner charId={c.id} />
-      <PlayerHud c={c} amt={amt} setAmt={setAmt} busy={busy} error={actErr} positions={positions}
-        onAction={onAction} onRestore={onRestore} onPosition={onPosition} />
+      <PlayerHud c={c} busy={busy} error={actErr} positions={positions} onPosition={onPosition}
+        master={user?.role === "master"} onRettifica={setChar} />
 
       <div className="seg pg-tabs" role="group" aria-label="Sezione della plancia">
         <button type="button" aria-pressed={tab === "tiro"} onClick={() => setTab("tiro")}>Tiro</button>
@@ -305,9 +306,18 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
 
         <div className="stack pg-side">
           <div className="pg-sec sec-combattimento pg-combat-wrap">
-            <CombatPanel c={c} rules={rules} busy={busy} amt={amt} setAmt={setAmt} apply={apply} onDied={refreshChars}
+            <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars}
               open={open || phone} onToggle={phone ? undefined : toggleOpen} />
           </div>
+          {/* le missioni in corso con gli obiettivi fatti, in sola lettura (passo 3): il resto è nella scheda */}
+          <MissioniPlancia pgId={c.id} />
+          <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
+            {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
+            <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px" insight={c.insight}
+              // dare o togliere un'abilità può cambiare anche status, risorse e numeri (es. un'immunità toglie lo status, D203):
+              // si rilegge la scheda intera, non solo l'elenco delle abilità
+              onChange={(abilita) => { mutations.current += 1; setChar({ ...c, abilita }); reload(); }} onNumeri={reload} />
+          </Win>
           <Win title="Allegati al tiro" className="pg-sec sec-allegati" right={list.length ? <span className="chip gold num">{signed(sum)}</span> : undefined}>
             {list.length ? (
               <ul className="tv-att scroll-y">
@@ -345,7 +355,7 @@ function Board({ c, setChar }: { c: Character; setChar: (c: Character) => void }
                   </div>
                 )) : <p className="small muted">Nessun risultato.</p>}
               </div>
-              <p className="footnote">Valori suggeriti: skill e skill attive +2 per Grado; titoli e talenti 0 (scrivi tu l'effetto sul tiro); Re dei Giochi = bonus Fortuna. Sono una proposta: cambiali sugli allegati.</p>
+              <p className="footnote">Valori suggeriti: abilità +2 per Grado; titoli e talenti 0 (scrivi tu l'effetto sul tiro); Bonus Fortuna = il valore della scheda. Sono una proposta: cambiali sugli allegati.</p>
             </> : <p className="small muted">Nessuna skill, titolo o talento da allegare.</p>}
           </Win>
         </div>

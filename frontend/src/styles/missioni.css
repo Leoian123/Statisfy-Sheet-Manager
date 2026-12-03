@@ -1,0 +1,105 @@
+/* Missioni (D244–D275): promemoria sulla plancia (D255), editor del Master, schermate del giocatore (passo 3). Righe compatte, dettaglio nel tooltip,
+   liste lunghe che scorrono dentro il loro pannello, niente scroll orizzontale. */
+.mi-largo { grid-column: 1 / -1; flex-basis: 100%; }
+.mi-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+/* Un campo con la sola casella (la missione «Pubblica»): titolo a sinistra come gli altri campi, non centrato. */
+.field.mi-check { display: flex; align-items: flex-start; cursor: default; }
+.field.mi-check > span:not(.label) { display: inline-flex; align-items: center; gap: 4px; min-height: 2.2rem; cursor: pointer; }
+.mi-q { width: 4.2em; }
+.mi-ora { width: 5.2em; }
+.mi-durata { display: inline-flex; gap: 4px; min-width: 0; }
+.mi-durata .input.num { width: 5em; }
+.mi-durata select.input { width: auto; }
+
+/* promemoria sulla plancia */
+.mi-oro { cursor: pointer; font: inherit; font-size: var(--fs-xs, 12px); background: transparent; }
+.mi-righe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mi-righe.scroll-y { --scroll-max: min(56vh, 520px); }
+.mi-righe > li { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); min-width: 0; }
+.mi-righe > li.aperta { border-color: var(--gold); }
+.mi-riga {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding: 6px 10px; text-align: left;
+  background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; min-width: 0;
+}
+.mi-riga-t { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.mi-riga-chi { overflow-wrap: anywhere; }
+.mi-dentro { padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); }
+.mi-avvisi { display: flex; flex-direction: column; gap: 4px; }
+.mi-avv { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; border-left: 2px solid var(--warn); background: var(--panel-2); border-radius: 4px; }
+.mi-avv.evidente { border-left-color: var(--bad); border: 1px solid var(--bad); box-shadow: 0 0 10px color-mix(in srgb, var(--bad) 30%, transparent); }
+.mi-avv > .small { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.mi-avv-act { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.mi-veloce, .mi-regola { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+.mi-veloce .input { flex: 1 1 140px; min-width: 0; width: auto; }
+.mi-veloce > span { flex: 1 1 140px; min-width: 0; display: flex; }
+.mi-veloce > span .input { flex: 1 1 auto; }
+.mi-veloce > .row { flex-basis: 100%; }
+.mi-regola label { display: inline-flex; align-items: center; gap: 4px; }
+.mi-scad { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+
+/* una partecipazione */
+.mi-part { gap: 8px; }
+.mi-blocco { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mi-ob, .mi-fi { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 2px 0; }
+.mi-ob input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
+.mi-ob-t { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.mi-ob-t.input { padding: 2px 6px; }
+.mi-ob.fatto .mi-ob-t:not(.input) { color: var(--muted); text-decoration: line-through; }
+.mi-ob.segreto .mi-ob-t { font-style: italic; }
+.mi-ob-segno { width: 1em; text-align: center; color: var(--muted); }
+.mi-conta { display: inline-flex; align-items: center; gap: 4px; }
+.mi-fi-t { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.mi-fi-pronto .mi-fi-t { color: var(--good); font-weight: 600; }
+.mi-fi-scaduto .mi-fi-t, .mi-fi-raggiunto .mi-fi-t { color: var(--muted); }
+.mi-nuovo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mi-nuovo > .input:first-child { flex: 1 1 160px; min-width: 0; width: auto; }
+.mi-inline { flex-direction: row; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mi-inline select.input { width: auto; max-width: 100%; }
+
+/* moduli */
+.mi-form {
+  display: grid; gap: 8px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; margin: 4px 0 8px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel);
+}
+@media (max-width: 560px) { .mi-form { grid-template-columns: minmax(0, 1fr); } }
+.mi-fs { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.mi-checks { gap: 12px; flex-wrap: wrap; }
+.mi-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mi-chips .chip { white-space: normal; text-align: left; }
+.mi-ric { gap: 6px; }
+.mi-ric-r { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); min-width: 0; }
+.mi-ric-r > select.input { flex: 1 1 150px; min-width: 0; width: auto; }
+.mi-ric-r > input.input:not(.num) { flex: 2 1 150px; min-width: 0; width: auto; }
+
+/* chiusura */
+.mi-dlg { width: min(640px, calc(100vw - 32px)); overflow-y: auto; }
+.mi-consegne { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mi-consegne.scroll-y { --scroll-max: 220px; }
+.mi-consegne li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+
+/* editor (Campagna → Missioni) */
+.mi-pagina .ab-lato { min-width: 0; }
+.mi-sez > .win-b { gap: 8px; }
+.mi-def { display: grid; gap: 8px 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) { .mi-def { grid-template-columns: minmax(0, 1fr); } }
+.mi-alleg { display: flex; flex-wrap: wrap; gap: 4px; }
+.mi-alleg-n { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mi-alleg-n select.input { flex: 1 1 140px; min-width: 0; width: auto; }
+.mi-alleg-n input.input { flex: 1 1 120px; min-width: 0; width: auto; }
+.mi-parti { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mi-parti > li { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); min-width: 0; }
+.mi-parti > li.aperta { border-color: var(--gold); }
+.mi-con { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.mi-con li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.mi-con-n { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.mi-con-n select.input { flex: 1 1 140px; min-width: 0; width: auto; }
+.mi-nota { width: 8em; padding: 1px 6px; }
+
+/* il giocatore (passo 3): la tab della scheda e la finestra della plancia */
+.mi-pg { gap: 10px; min-width: 0; }
+.mi-pg .mi-righe.scroll-y { --scroll-max: min(48vh, 420px); }
+.mi-plancia .mi-righe.scroll-y { --scroll-max: 260px; }
+.mi-desc { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mi-azioni { gap: 6px; flex-wrap: wrap; }
+.mi-offerta { border-left-color: var(--gold); }
+.mi-offerta-fatta { border-left-color: var(--line-strong); }

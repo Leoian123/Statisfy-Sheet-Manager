@@ -1,5 +1,8 @@
-"""Richieste di incantesimo: il giocatore compone con il wizard della Forgia, il Master approva o respinge."""
+"""Richieste di incantesimo e di miracolo: il giocatore compone con il wizard della Forgia, e la bozza diventa una
+richiesta di decisione (D6, D13, D16)."""
 import copy
+
+import pytest
 
 from test_ki import char_id
 
@@ -18,10 +21,10 @@ def spell(cid, **kw):
 
 def miracle(cid, **kw):
     return {"god": "luxor", "name": "Luce che Risana", "nature": "guarigione", "effect": "Chiude le ferite di un alleato",
-            "level": 1, "fede": None, "favor": None, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
+            "level": 1, "potenzaA": 50, "potenzaB": 0.1, "cost": None, "cd": None, "vows": ["Non mentire sotto giuramento"],
             "customVows": "", "against": "indebolito", "againstNote": "", "charId": cid,
             "mech": {"v": 1, "effetti": [{"bersaglio": {"lato": "alleato", "forma": "singolo"}, "azione": {"op": "cura"},
-                                          "formula": {"base": "incantesimo", "tipo": "magico"}}]}, **kw}
+                                          "formula": {"base": "potenza", "pct": 100}}]}, **kw}
 
 
 def send(client, h, kind, draft, note=""):
@@ -29,13 +32,14 @@ def send(client, h, kind, draft, note=""):
 
 
 def skills(client, h, cid):
-    return [s["name"] for s in client.get(f"/api/characters/{cid}", headers=h).json()["active_skills"]]
+    """Le abilità del catalogo che il PG conosce (passo 7b): un incantesimo approvato arriva qui, non sulla scheda."""
+    return [s["nome"] for s in client.get(f"/api/characters/{cid}", headers=h).json()["abilita"]]
 
 
 def test_player_meta_and_preview_see_only_own_characters(client, p1, p2):
     kid = char_id(client, p1, "Kelvin")
     m = client.get(f"{I}/meta", headers=p1).json()
-    assert [c["name"] for c in m["characters"]] == ["Kelvin"] and m["characters"][0]["cleric"] is False
+    assert [c["name"] for c in m["characters"]] == ["Kelvin"] and "cleric" not in m["characters"][0]  # nessun blocco per classe (D16)
     assert set(m["steps"]) == {"spells", "miracles"} and m["spell_origins"] and m["gods"] and m["mech"]
     assert m["library_skills"] == [] and m["known_titles"] == []
     pv = client.post(f"{I}/preview", json={"kind": "spells", "draft": spell(kid)}, headers=p1).json()
@@ -52,7 +56,13 @@ def test_player_meta_and_preview_see_only_own_characters(client, p1, p2):
     assert client.get(f"{I}/meta").status_code == 401
 
 
-def test_send_validate_and_approve(client, p1, p2, master):
+def decidi(client, h, tid, esito, **corpo):
+    return client.post(f"{T}/{tid}/decisione", json={"esito": esito, **corpo}, headers=h)
+
+
+def test_a_spell_proposal_is_a_decision_request_accepted_only_by_its_route(client, p1, p2, master):
+    """D6, D13: la proposta di un incantesimo è una richiesta di decisione `incantesimo`, nel canale unico, con l'esito
+    strutturato; finché non è accettata l'incantesimo non esiste."""
     kid = char_id(client, p1, "Kelvin")
     # bozza incompleta: errore del passo
     r = send(client, p1, "spells", spell(kid, mech=None))
@@ -63,86 +73,76 @@ def test_send_validate_and_approve(client, p1, p2, master):
     r = send(client, p1, "spells", spell(kid), note="Lo uso contro i golem")
     assert r.status_code == 201, r.text
     t = r.json()
-    assert t["kind"] == "incanto" and t["title"] == "Incantesimo: Dardo di Forza" and t["char_name"] == "Kelvin"
-    assert "Lo uso contro i golem" in t["body"] and t["meta"]["forge_kind"] == "spells"
-    card = t["meta"]["card"]
-    assert "20 MP" in card["summary"] and "15–30" in card["mech_text"] and card["issues"] == []
-    assert t["meta"]["draft"]["assign"] is False
+    assert (t["kind"], t["decisione_tipo"], t["autore_tipo"]) == ("decisione", "incantesimo", "giocatore")
+    assert t["title"] == "Incantesimo: Dardo di Forza (Kelvin)" and t["char_name"] == "Kelvin"
+    assert "Lo uso contro i golem" in t["body"] and t["meta"] is None
+    c = t["contenuto"]
+    # ogni riferimento è un id: la sfera e il PG
+    assert c["pg_id"] == kid and isinstance(c["sfere"][0]["sfera_id"], int) and c["forgia"]["costo"] == 20
     assert client.get(f"{T}/summary", headers=master).json()["count"] == 1
-    # «Risolvi» e la modifica di titolo e testo non valgono per gli incantesimi
+    # il contesto con i nomi accanto agli id, per chi decide e per chi l'ha scritta
+    ctx = client.get(f"/api/richieste-abilita/{t['id']}/contesto", headers=p1).json()
+    assert ["Sfere", "Vis (forma)"] in ctx["righe"] and ctx["avviso"] == ""
+    # «Risolvi» non vale: l'unica via è la decisione, e la prende solo il Master
     assert client.patch(f"{T}/{t['id']}", json={"status": "risolta", "answer": "ok"}, headers=master).status_code == 422
-    assert client.patch(f"{T}/{t['id']}", json={"title": "Altro titolo"}, headers=p1).status_code == 422
-    # solo il Master approva
-    assert client.post(f"{I}/{t['id']}/approva", json={}, headers=p1).status_code == 403
-    assert client.post(f"{I}/{t['id']}/approva", json={"version": t["version"] + 5}, headers=master).status_code == 409
-    r = client.post(f"{I}/{t['id']}/approva", json={"version": t["version"]}, headers=master)
+    assert decidi(client, p1, t["id"], "accettata").status_code == 403
+    assert client.post(f"{I}/{t['id']}/approva", json={}, headers=master).status_code in (404, 405)  # la rotta di prima non c'è più
+    assert "Dardo di Forza" not in skills(client, master, kid)
+    r = decidi(client, master, t["id"], "accettata")
     assert r.status_code == 200, r.text
-    done = r.json()["ticket"]
-    assert done["status"] == "risolta" and "grimorio di Kelvin" in done["answer"] and done["meta"]["learned"] is True
-    assert done["meta"]["entry_id"] and any("grimorio" in m for m in r.json()["messages"])
-    assert "Dardo di Forza" in skills(client, master, kid)
+    done = r.json()
+    assert done["status"] == "risolta" and done["esito"]["esito"] == "accettata"
+    ris = done["esito"]["risultato"]
+    assert ris["definizione_creata"] is True and ris["pg_id"] == kid and ris["voce_forgia_id"]
+    sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["abilita"] if s["nome"] == "Dardo di Forza")
+    assert (sk["tipo"], sk["sfere"], sk["grado"], sk["pct"]) == ("incantesimo", ["Vis"], 1, 1)
     lib = client.get("/api/forge/library?kind=spells", headers=master).json()
     assert [e["name"] for e in lib] == ["Dardo di Forza"] and lib[0]["assigned_to"] == kid
-    # il giocatore la vede risolta e non letta
     assert client.get(T, headers=p1).json()["items"][0]["unread"] is True
-    assert client.post(f"{I}/{t['id']}/approva", json={}, headers=master).status_code == 409
-    # stesso nome già nel grimorio: non si richiede di nuovo
-    assert send(client, p1, "spells", spell(kid)).status_code == 409
+    assert decidi(client, master, t["id"], "accettata").status_code == 409
+    # stesso nome già nel grimorio: non si propone di nuovo
+    r = send(client, p1, "spells", spell(kid))
+    assert r.status_code == 422 and "conosce già" in r.json()["detail"]
 
 
-def test_master_edits_and_forces(client, p1, master):
+def test_the_master_accepts_a_spell_modified_or_rejects_it(client, p1, master):
+    """D13, D16: accettata con modifiche si esegue il contenuto finale; rifiutata, non nasce nulla. Un incantesimo che
+    il catalogo ha già con quel nome vale quello (D1)."""
     kid = char_id(client, p1, "Kelvin")
     two = spell(kid, name="Fiamma di Forza",
                 spheres=[{"s": "Vis", "role": "forma", "trav": False}, {"s": "Ignis", "role": "sostanza", "trav": False}])
     t = send(client, p1, "spells", two).json()
-    assert any("Ignis" in i for i in t["meta"]["card"]["issues"])
-    # senza forzare l'assegnazione non passa
-    r = client.post(f"{I}/{t['id']}/approva", json={}, headers=master)
-    assert r.status_code == 422 and "forza" in r.json()["detail"]
-    # il Master ritocca la bozza (costo contrattato) e forza
-    d = {**t["meta"]["draft"], "cost": 35, "charId": "999"}
-    r = client.post(f"{I}/{t['id']}/approva", json={"draft": d, "force": True, "risposta": "Va bene, ma costa di più."}, headers=master)
+    finale = {**t["contenuto"], "nome": "Fiamma Minore", "descrizione": "Più debole"}
+    r = decidi(client, master, t["id"], "accettata_modificata", contenuto=finale, motivazione="Va bene, ma più debole.")
     assert r.status_code == 200, r.text
-    assert r.json()["ticket"]["answer"] == "Va bene, ma costa di più."
-    assert "35 MP" in r.json()["ticket"]["meta"]["card"]["summary"]
-    sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["active_skills"] if s["name"] == "Fiamma di Forza")
-    assert sk["cost"] == "35 MP"  # il PG resta quello della richiesta, non quello della bozza
-
-
-def test_player_revises_then_master_rejects(client, p1, p2, master):
-    kid = char_id(client, p1, "Kelvin")
-    t = send(client, p1, "spells", spell(kid), note="prima nota").json()
-    client.patch(f"{T}/{t['id']}", json={"status": "in_esame"}, headers=master)
-    client.post(f"{T}/{t['id']}/messages", json={"text": "Abbassa il livello o cambia nome"}, headers=master)
-    t = client.get(f"{T}/{t['id']}", headers=p1).json()
-    # altri non la modificano; versione vecchia → 409
-    assert client.put(f"{I}/{t['id']}", json={"draft": spell(kid)}, headers=p2).status_code == 404
-    assert client.put(f"{I}/{t['id']}", json={"draft": spell(kid), "version": t["version"] - 1}, headers=p1).status_code == 409
-    r = client.put(f"{I}/{t['id']}", json={"draft": spell(kid, name="Dardo Minore"), "version": t["version"]}, headers=p1)
-    assert r.status_code == 200, r.text
-    u = r.json()
-    assert u["status"] == "aperta" and u["title"] == "Incantesimo: Dardo Minore" and "prima nota" in u["body"]
-    assert u["messages"][-1]["text"] == "Ho aggiornato l'incantesimo." and u["meta"]["draft"]["name"] == "Dardo Minore"
-    # il Master respinge con la risposta
-    assert client.patch(f"{T}/{t['id']}", json={"status": "respinta"}, headers=master).status_code == 422
-    r = client.patch(f"{T}/{t['id']}", json={"status": "respinta", "answer": "Troppo forte per ora."}, headers=master)
-    assert r.status_code == 200 and r.json()["status"] == "respinta"
-    assert client.put(f"{I}/{t['id']}", json={"draft": spell(kid)}, headers=p1).status_code == 409
+    assert r.json()["esito"]["contenuto"]["nome"] == "Fiamma Minore" and t["contenuto"]["nome"] == "Fiamma di Forza"
+    sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["abilita"] if s["nome"] == "Fiamma Minore")
+    assert (sk["tipo"], sk["sfere"]) == ("incantesimo", ["Ignis", "Vis"])
+    # rifiutata: nulla cambia
+    t = send(client, p1, "spells", spell(kid, name="Dardo Minore")).json()
+    assert decidi(client, master, t["id"], "rifiutata", motivazione="Troppo forte per ora.").json()["status"] == "respinta"
     assert "Dardo Minore" not in skills(client, master, kid)
-    # i normali ticket non si toccano con gli endpoint degli incanti
-    other = client.post(T, json={"kind": "regola", "title": "Una domanda", "body": "Testo"}, headers=p1).json()
-    assert client.put(f"{I}/{other['id']}", json={"draft": spell(kid)}, headers=p1).status_code == 422
+    # il Master propone per un altro PG lo stesso incantesimo: accettando, vale la definizione che c'è già
+    eric = char_id(client, master, "Eric")
+    t = send(client, master, "spells", spell(eric, name="Fiamma Minore")).json()
+    assert t["autore_tipo"] == "master"
+    ris = decidi(client, master, t["id"], "accettata").json()["esito"]["risultato"]
+    assert ris["definizione_creata"] is False and ris["abilita_id"] == sk["abilita_id"]
 
 
 def test_miracle_request(client, p1, master):
     kid = char_id(client, p1, "Kelvin")
     t = send(client, p1, "miracles", miracle(kid)).json()
-    assert t["title"] == "Miracolo: Luce che Risana"
-    assert any("chierico" in i for i in t["meta"]["card"]["issues"])
-    r = client.post(f"{I}/{t['id']}/approva", json={"force": True}, headers=master)
+    # D16: il wizard del giocatore produce una richiesta di decisione `miracolo`, non una richiesta «incanto»
+    assert t["title"] == "Miracolo: Luce che Risana (Kelvin)" and (t["kind"], t["decisione_tipo"]) == ("decisione", "miracolo")
+    assert t["meta"] is None and t["contenuto"]["pg_id"] == kid and t["contenuto"]["potenza_a"] == 50
+    # non si approva dalla via degli incantesimi: l'unica via è la decisione
+    assert client.post(f"{I}/{t['id']}/approva", json={}, headers=master).status_code in (404, 405)
+    assert skills(client, master, kid) == []
+    r = client.post(f"/api/tickets/{t['id']}/decisione", json={"esito": "accettata"}, headers=master)
     assert r.status_code == 200, r.text
-    sk = client.get(f"/api/characters/{kid}", headers=master).json()["active_skills"][-1]
-    assert sk["name"] == "Luce che Risana" and sk["kind"] == "Miracolo"
+    sk = client.get(f"/api/characters/{kid}", headers=master).json()["abilita"][-1]
+    assert sk["nome"] == "Luce che Risana" and sk["tipo"] == "miracolo" and sk["dio"] == "Luxor" and sk["potenza"]["valore"] == 50
 
 
 def test_request_limits_shared_with_tickets(client, p1, monkeypatch):
@@ -151,3 +151,7 @@ def test_request_limits_shared_with_tickets(client, p1, monkeypatch):
     kid = char_id(client, p1, "Kelvin")
     assert send(client, p1, "spells", spell(kid)).status_code == 201
     assert send(client, p1, "spells", spell(kid, name="Altro Dardo")).status_code == 429
+
+
+# I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
+pytestmark = pytest.mark.usefixtures("senza_esempi")

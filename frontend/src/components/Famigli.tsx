@@ -1,0 +1,196 @@
+/* Scheda · tab «Pet» (D344–D350, revisione 0074): gli esemplari legati al PG dallo status «Legame permanente».
+   Righe compatte: nome, specie, livello, le statistiche al livello; tutto il resto (descrizione, crescita, risorse,
+   abilità della specie e sue) nel tooltip. In cima il controllo (D350): quanti pet ha su quanti ne può legare.
+   Il giocatore legge e cambia solo il nome dei suoi pet (D366). Il Master lega un esemplare nuovo di una specie del bestiario (oltre il controllo solo
+   scegliendo «oltre il limite»), apre un pet per correggerlo (D347: nome, livello, esperienza), dargli esperienza,
+   dargli o togliergli abilità sue (D346) e scioglie il legame. Statistiche, crescita e abilità della specie si
+   scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni». */
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { abilitaApi, type AbilitaDef } from "../api/abilita";
+import { catalogoApi, type CreaturaDef } from "../api/catalogo";
+import { errorText } from "../api/client";
+import { famigliApi } from "../api/famigli";
+import type { Character, Esemplare } from "../api/types";
+import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
+import { MaledizioniPortatore } from "./Maledizioni";
+import { SceltaRicerca } from "./SceltaRicerca";
+import { InlineError } from "./Status";
+
+interface Props { c: Character; master: boolean; onReload: () => void }
+
+export function FamigliPersonaggio({ c, master, onReload }: Props) {
+  const f = c.famigli ?? { controllo: 1, legati: 0, esemplari: [] };
+  const [specie, setSpecie] = useState<CreaturaDef[] | null>(null);
+  const [lega, setLega] = useState<{ specie: number | null; nome: string; livello: string; oltre: boolean } | null>(null);
+  const [aperto, setAperto] = useState<number | null>(null);
+  const [rinomina, setRinomina] = useState<{ id: number; nome: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function fai(op: () => Promise<unknown>) {
+    setBusy(true); setError(null);
+    try { await op(); onReload(); return true; } catch (e) { setError(errorText(e)); return false; } finally { setBusy(false); }
+  }
+
+  async function apriLega() {
+    setError(null);
+    setLega({ specie: null, nome: "", livello: "", oltre: false });
+    if (specie) return;
+    try {
+      const r = await catalogoApi.creature();
+      const vive = r.creature.filter((s) => !s.archiviata);
+      setSpecie(vive);
+    } catch (e) { setError(errorText(e)); }
+  }
+
+  async function confermaLega() {
+    if (!lega || lega.specie == null) return;
+    const liv = lega.livello.trim() === "" ? null : Number(lega.livello);
+    if (await fai(() => famigliApi.lega(c.id, { specie_id: lega.specie as number, nome: lega.nome.trim() || null, livello: liv, oltre_il_limite: lega.oltre }))) setLega(null);
+  }
+
+  const pieno = posti(f) === 0;
+  const sel = f.esemplari.find((e) => e.id === aperto) ?? null;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row">
+        <span className={`chip ${f.legati > f.controllo ? "warn" : "gold"} num`}
+          title="Controllo: quanti pet il personaggio può avere legati. È una derivata della scheda: 1 + 1 ogni 50 di Autorità, poi i modificatori (abilità, titoli, status…).">
+          Controllo {testoControllo(f)}
+        </span>
+        <span className="spacer" />
+        {master && !lega && <button type="button" className="btn ghost tv-mini" onClick={apriLega}>+ Lega pet</button>}
+      </div>
+      {f.esemplari.length ? (
+        <ul className="lu-list pg-list pg-st-list scroll-y" aria-label="Pet">{f.esemplari.map((e) => (
+          <li key={e.id} title={tipEsemplare(e)}>
+            <span className="chip gold">{e.nome}</span>
+            <span className="chip num">Lv {e.livello}</span>
+            <span className="small pg-list-txt">{[e.nome !== e.specie.nome ? e.specie.nome : "", rigaStatistiche(e) || e.descrizione].filter(Boolean).join(" · ")}</span>
+            {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
+            {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
+            {e.maledizioni.length > 0 && <span className="chip bad" title={e.maledizioni.map((m) => m.nome).join("\n")}>{e.maledizioni.length} maledizion{e.maledizioni.length === 1 ? "e" : "i"}</span>}
+            {!master && <button type="button" className="btn icon ghost" aria-label={`Rinomina ${e.nome}`} title="Cambia il nome del tuo pet"
+              onClick={() => setRinomina(rinomina?.id === e.id ? null : { id: e.id, nome: e.nome_proprio ?? "" })}>✎</button>}
+            {master && <button type="button" className="btn icon ghost" aria-label={`Apri ${e.nome}`} title="Correggi, dai esperienza o abilità"
+              onClick={() => setAperto(aperto === e.id ? null : e.id)}>✎</button>}
+            {master && <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Sciogli ${e.nome}`}
+              title="Scioglie il legame: l'esemplare resta nel mondo, ma non è più del personaggio"
+              onClick={() => window.confirm(`Sciogliere il legame con ${e.nome}?`) && fai(() => famigliApi.sciogli(c.id, e.id))}>✕</button>}
+          </li>
+        ))}</ul>
+      ) : <div className="sc-empty muted small">Nessun pet.</div>}
+      {error && <InlineError message={error} />}
+      {!master && rinomina && (
+        <div className="lu-form pg-st-form anim-in">
+          <div className="field pg-st-chi"><label className="label" htmlFor="fam-rin">Nome del pet</label>
+            <input className="input" id="fam-rin" maxLength={80} autoFocus placeholder="quello della specie" value={rinomina.nome}
+              onChange={(x) => setRinomina({ ...rinomina, nome: x.target.value })}
+              onKeyDown={(x) => { if (x.key === "Enter") { x.preventDefault(); void fai(() => famigliApi.rettifica(c.id, rinomina.id, { nome: nomePet(rinomina.nome) })).then((ok) => ok && setRinomina(null)); } }} /></div>
+          <div className="row">
+            <button type="button" className="btn primary" disabled={busy}
+              onClick={() => fai(() => famigliApi.rettifica(c.id, rinomina.id, { nome: nomePet(rinomina.nome) })).then((ok) => ok && setRinomina(null))}>Rinomina</button>
+            <button type="button" className="btn ghost" onClick={() => setRinomina(null)}>Annulla</button>
+          </div>
+        </div>
+      )}
+      {master && lega && (
+        !specie ? <p className="small muted">Caricamento del bestiario…</p> : !specie.length
+          ? <p className="small muted">Il bestiario è vuoto: crea la specie nel <Link to="/master/catalogo/bestiario">bestiario</Link>.</p> : (
+            <div className="lu-form pg-st-form anim-in">
+              <div className="field pg-st-chi"><label className="label" htmlFor="fam-sp">Specie</label>
+                <SceltaRicerca id="fam-sp" label="Specie" placeholder="Scrivi per cercare…" value={lega.specie != null ? String(lega.specie) : ""}
+                  opzioni={specie.map((s) => ({ value: String(s.id), nome: `${s.nome}${s.abbozzo ? " (abbozzo)" : ""}`, alias: [s.nome, ...s.alias],
+                    dettaglio: [s.livello_base != null ? `Lv ${s.livello_base}` : "", s.rarita_nome, s.descrizione].filter(Boolean).join(" · ") || undefined }))}
+                  onChange={(v) => setLega({ ...lega, specie: v ? Number(v) : null })} /></div>
+              <div className="field"><label className="label" htmlFor="fam-nome">Nome</label>
+                <input className="input" id="fam-nome" maxLength={80} placeholder="quello della specie" value={lega.nome} onChange={(e) => setLega({ ...lega, nome: e.target.value })} /></div>
+              <div className="field"><label className="label" htmlFor="fam-liv">Livello</label>
+                <input className="input num" id="fam-liv" inputMode="numeric" placeholder="della specie" value={lega.livello} onChange={(e) => setLega({ ...lega, livello: e.target.value })} /></div>
+              {pieno && (
+                <label className="lu-check small pg-st-vis" htmlFor="fam-oltre" title="Il personaggio ha già tutti i pet che il suo controllo permette: legarne un altro è una scelta del Master">
+                  <input type="checkbox" id="fam-oltre" checked={lega.oltre} onChange={(e) => setLega({ ...lega, oltre: e.target.checked })} /> Oltre il limite del controllo
+                </label>
+              )}
+              <div className="row">
+                <button type="button" className="btn primary" disabled={busy || lega.specie == null || (pieno && !lega.oltre)} onClick={confermaLega}>Lega</button>
+                <button type="button" className="btn ghost" onClick={() => setLega(null)}>Annulla</button>
+              </div>
+            </div>
+          )
+      )}
+      {master && sel && <PannelloEsemplare key={sel.id} pg={c.id} e={sel} busy={busy} fai={fai} chiudi={() => setAperto(null)} onReload={onReload} />}
+    </div>
+  );
+}
+
+function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
+  pg: number; e: Esemplare; busy: boolean; fai: (op: () => Promise<unknown>) => Promise<boolean>; chiudi: () => void; onReload: () => void;
+}) {
+  const [m, setM] = useState({ nome: e.nome_proprio ?? "", livello: String(e.livello), exp: String(e.exp_pct), dai: "" });
+  const [cat, setCat] = useState<AbilitaDef[] | null>(null);
+  const [scelta, setScelta] = useState<number | null>(null);
+  const liv = Number(m.livello), exp = Number(m.exp.replace(",", ".")), dai = Number(m.dai.replace(",", "."));
+  const guasto = !Number.isInteger(liv) || liv < 0 ? "Il livello è un intero da 0 in su."
+    : !Number.isFinite(exp) || exp < 0 || exp >= 100 ? "L'esperienza va da 0 a meno di 100 (%)." : "";
+
+  async function caricaAbilita() {
+    if (cat) return;
+    try {
+      const r = await abilitaApi.catalogo();
+      const l = r.abilita.filter((a) => !a.archiviata).sort((a, b) => a.nome.localeCompare(b.nome, "it"));
+      setCat(l); setScelta(l[0]?.id ?? null);
+    } catch { setCat([]); }
+  }
+
+  return (
+    <div className="lu-form pg-st-form anim-in" aria-label={`Pet ${e.nome}`}>
+      <div className="field pg-st-chi"><label className="label" htmlFor="fe-nome">Nome di {e.specie.nome}</label>
+        <input className="input" id="fe-nome" maxLength={80} placeholder="quello della specie" value={m.nome} onChange={(x) => setM({ ...m, nome: x.target.value })} /></div>
+      <div className="field"><label className="label" htmlFor="fe-liv">Livello</label>
+        <input className="input num" id="fe-liv" inputMode="numeric" value={m.livello} onChange={(x) => setM({ ...m, livello: x.target.value })} /></div>
+      <div className="field"><label className="label" htmlFor="fe-exp" title="Verso il livello dopo">EXP %</label>
+        <input className="input num" id="fe-exp" inputMode="decimal" value={m.exp} onChange={(x) => setM({ ...m, exp: x.target.value })} /></div>
+      <div className="row">
+        <button type="button" className="btn primary" disabled={busy || !!guasto} title={guasto || "Rettifica del Master"}
+          onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { nome: m.nome.trim() || null, livello: liv, exp_pct: exp }))}>Correggi</button>
+        <input className="input num" style={{ width: 80 }} aria-label="Esperienza da dare (%)" inputMode="decimal" placeholder="+EXP %" value={m.dai} onChange={(x) => setM({ ...m, dai: x.target.value })} />
+        <button type="button" className="btn ghost" disabled={busy || !(dai > 0)} title="Ogni 100% è un livello"
+          onClick={() => fai(() => famigliApi.exp(pg, e.id, dai)).then((ok) => ok && setM((x) => ({ ...x, dai: "" })))}>Dai EXP</button>
+        <span className="spacer" />
+        <button type="button" className="btn ghost" onClick={chiudi}>Chiudi</button>
+      </div>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <span className="label">Abilità</span>
+        {e.abilita.length ? (
+          <ul className="lu-list pg-list scroll-y" aria-label={`Abilità di ${e.nome}`}>{e.abilita.map((a) => (
+            <li key={`${a.da}-${a.id ?? a.abilita_id}`} title={[a.descrizione, a.da === "specie" ? "Dalla specie: si toglie dal bestiario" : ""].filter(Boolean).join("\n") || undefined}>
+              <span className={`chip ${a.da === "specie" ? "muted" : "good"}`}>{a.da === "specie" ? "specie" : "sua"}</span>
+              <span className="small pg-list-txt">{a.nome} · {a.tipo} · grado {a.grado}{a.da === "sua" ? ` · ${a.pct}%` : ""}</span>
+              {a.da === "sua" && a.id != null && (() => { const id = a.id; return (
+                <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${a.nome}`} onClick={() => fai(() => famigliApi.togliAbilita(pg, e.id, id))}>✕</button>
+              ); })()}
+            </li>
+          ))}</ul>
+        ) : <span className="small muted">Nessuna abilità.</span>}
+        <span className="small muted">{abilitaDa(e, "specie").length} dalla specie, {abilitaDa(e, "sua").length} sue.</span>
+        <div className="row">
+          {cat == null
+            ? <button type="button" className="btn ghost tv-mini" onClick={caricaAbilita}>+ Dai abilità</button>
+            : <>
+              <select className="input" aria-label="Abilità da dare" value={scelta ?? ""} onChange={(x) => setScelta(Number(x.target.value))}>
+                {cat.map((a) => <option key={a.id} value={a.id}>{a.nome} ({a.tipo})</option>)}
+              </select>
+              <button type="button" className="btn primary" disabled={busy || scelta == null}
+                onClick={() => scelta != null && fai(() => famigliApi.daiAbilita(pg, e.id, { abilita_id: scelta }))}>Dai</button>
+            </>}
+        </div>
+      </div>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <span className="label">Maledizioni</span>
+        <MaledizioniPortatore chi={{ tipo: "creatura", id: e.id }} lista={e.maledizioni} master onReload={onReload} />
+      </div>
+    </div>
+  );
+}

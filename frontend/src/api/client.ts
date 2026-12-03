@@ -1,7 +1,7 @@
 // Client HTTP: token da localStorage, 401 -> logout, errori `detail` leggibili.
 import type {
-  Campaign, Character, CharacterSummary, CombatActionType, CreateCharacterRequest, Issue, LoginResponse,
-  CharRollRequest, NewEffect, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, SlotKey, User,
+  Campaign, Character, CharacterSummary, CreateCharacterRequest, Issue, LoginResponse, RegnoPartenza,
+  CharRollRequest, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, User,
 } from "./types";
 
 export const TOKEN_KEY = "statisfy-token";
@@ -109,22 +109,14 @@ export const api = {
   characters: () => request<CharacterSummary[]>("GET", "/characters"),
   character: (id: number) => request<Character>("GET", `/characters/${enc(id)}`),
   createCharacter: (req: CreateCharacterRequest) => request<Character>("POST", "/characters", req),
+  /** D291: i regni fra cui si sceglie alla creazione, con le loro opportunità (per ogni utente) */
+  regniPartenza: () => request<RegnoPartenza[]>("GET", "/regni/partenza"),
   patchCharacter: (id: number, patch: Record<string, unknown>) => request<Character>("PATCH", `/characters/${enc(id)}`, patch),
   levelUp: (id: number) => request<Character>("POST", `/characters/${enc(id)}/level-up`),
   distribute: (id: number, alloc: Record<string, number>) => request<Character>("POST", `/characters/${enc(id)}/distribute`, { alloc }),
 
-  equip: (id: number, itemId: string, slot?: SlotKey) =>
-    request<Character>("POST", `/characters/${enc(id)}/equipment/equip`, slot ? { item_id: itemId, slot } : { item_id: itemId }),
-  unequip: (id: number, slot: SlotKey) => request<Character>("POST", `/characters/${enc(id)}/equipment/unequip`, { slot }),
-  moveSlot: (id: number, fromSlot: SlotKey, toSlot: SlotKey) =>
-    request<Character>("POST", `/characters/${enc(id)}/equipment/move`, { from_slot: fromSlot, to_slot: toSlot }),
-
-  combatAction: (id: number, type: CombatActionType, amount: number) =>
-    request<Character>("POST", `/characters/${enc(id)}/combat/action`, { type, amount }),
+  // D225: niente danno, cura e spese a mano: un colpo è un'abilità (api/gesto.ts), un numero una rettifica del Master
   endTurn: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/end-turn`),
-  addEffect: (id: number, eff: NewEffect) => request<Character>("POST", `/characters/${enc(id)}/combat/effects`, eff),
-  removeEffect: (id: number, index: number, name?: string) =>
-    request<Character>("DELETE", `/characters/${enc(id)}/combat/effects/${enc(index)}${name != null ? `?name=${encodeURIComponent(name)}` : ""}`),
   resetCombat: (id: number) => request<Character>("POST", `/characters/${enc(id)}/combat/reset`),
   death: (id: number, hubris: boolean, respawn: "checkpoint" | "here") =>
     request<Character>("POST", `/characters/${enc(id)}/death`, { hubris, respawn }),
@@ -132,6 +124,8 @@ export const api = {
   campaign: () => request<Campaign>("GET", "/campaign"),
   newSession: () => request<Campaign>("POST", "/campaign/session"),
   npcs: () => request<Npc[]>("GET", "/npcs"),
+  /** un PNG con il solo nome (creazione al volo, studio sull'inserimento): il resto si completa nell'archivio dei PNG */
+  createNpc: (b: { name: string; level?: number }) => request<Npc>("POST", "/npcs", b),
   patchNpc: (id: number, patch: Partial<Npc>) => request<Npc>("PATCH", `/npcs/${enc(id)}`, patch),
   addInteraction: (id: number, text: string) => request<Npc>("POST", `/npcs/${enc(id)}/interactions`, { text }),
   issues: () => request<Issue[]>("GET", "/issues"),

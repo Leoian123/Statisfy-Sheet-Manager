@@ -1,0 +1,83 @@
+/* Editor del catalogo (pages/Catalogo.tsx e pages/catalogo/*): usano la griglia e le righe di abilita.css, qui c'è
+   solo ciò che hanno in più. Nessuno scroll orizzontale: ogni riga va a capo quando non ci sta. */
+.ct-pagina { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ct-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-voce {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+  color: var(--muted); text-decoration: none; font-family: var(--font-display); font-weight: 600; font-size: var(--fs-sm);
+}
+.ct-voce:hover { color: var(--fg); border-color: var(--line-strong); }
+.ct-voce[aria-current="page"] { color: var(--fg); border-color: var(--gold); background: var(--gold-soft); }
+
+.ct-codice { font-family: var(--font-mono); }
+.ct-archiviata { text-decoration: line-through; opacity: 0.55; }
+.ct-fissa { cursor: default; opacity: 0.85; }
+.ct-pagina .ab-form .ab-check { align-self: end; min-height: 34px; }
+.ct-pagina .ab-form .ab-check.ab-largo { min-height: 0; }
+
+/* formula: base e termini, una riga ciascuno */
+.ct-formula { gap: 6px; }
+.ct-anteprima { font-family: var(--font-mono); color: var(--fg); text-transform: none; letter-spacing: 0; margin-left: 6px; overflow-wrap: anywhere; }
+.ct-termine { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ct-termine > select { flex: 1 1 150px; min-width: 0; }
+.ct-termine > .num { flex: 0 1 76px; min-width: 56px; width: 76px; }
+.ct-termine > .btn.icon { flex: 0 0 auto; }
+
+.ct-colore { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.ct-colore > .input { flex: 1 1 0; min-width: 0; }
+.ct-colore > .num { flex: 0 1 90px; }
+.ct-tinta { flex: 0 0 38px; width: 38px; height: 34px; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; }
+
+/* regole di rigenerazione: una riga per contesto, il modulo si apre sotto */
+.ct-regole { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ct-regole > li { border-bottom: 1px solid var(--line); padding: 3px 0; min-width: 0; }
+.ct-regola { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ct-regola .btn { flex: 0 0 auto; padding: 3px 10px; }
+.ct-sotto { margin: 8px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
+
+/* giudizi di compatibilità: una casella per sfera */
+.ct-giudizi { display: grid; gap: 6px 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ct-giudizio { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ct-giudizio > .input { min-width: 0; padding: 4px 6px; }
+
+/* contesti: i ruoli sono pulsanti a etichetta; su uno schermo stretto il nome sta su una riga sua */
+.ct-contesto { flex-wrap: wrap; }
+@media (max-width: 520px) { .ab-cat-r.ct-contesto .ab-cat-nome { flex: 1 1 100%; } }
+.ct-ruolo { flex: 0 0 auto; cursor: pointer; background: transparent; font: inherit; font-size: var(--fs-xs); }
+.ct-ruolo:disabled { cursor: not-allowed; opacity: 0.5; }
+.ab-cat-r .input.ct-ore { flex: 0 0 52px; width: 52px; min-width: 0; text-align: right; }
+
+.ct-combo { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-combo > select { flex: 1 1 130px; min-width: 0; }
+
+/* studio sull'inserimento: contatore degli abbozzi (C) e bozza da riprendere (E) */
+.ct-contatore { cursor: pointer; font: inherit; font-size: var(--fs-xs); }
+.ct-contatore.attivo { outline: 1px solid var(--gold); }
+.ct-bozza { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px dashed var(--gold); border-radius: var(--radius); background: var(--gold-soft); min-width: 0; }
+/* Domini divini: in un pannello stretto «altri nomi» e «deriva da» vanno a capo invece di schiacciarsi */
+.ab-cat-r.ct-dominio { flex-wrap: wrap; }
+.ab-cat-r.ct-dominio .ab-cat-alias { flex: 1 1 12ch; min-width: 12ch; }
+/* Import/Export (D355): righe compatte, il dettaglio nel tooltip; l'elenco scorre in verticale dentro il pannello */
+.ie-pagina { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; max-width: 860px; }
+.ie-pagina .win { min-width: 0; }
+.ie-scelte { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; min-width: 0; margin-bottom: 8px; }
+.ie-scelte > label { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
+.ie-file input { max-width: 100%; min-width: 0; }
+.ie-anteprima { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ie-conti { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.ie-grave { color: var(--bad); }
+.ie-tutte { display: flex; align-items: center; gap: 6px; }
+.ie-righe { --scroll-max: min(50vh, 420px); list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.ie-riga { display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-bottom: 1px solid var(--line); min-width: 0; cursor: default; }
+.ie-riga:last-child { border-bottom: 0; }
+.ie-esito { flex: 0 0 auto; min-width: 7.5ch; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ie-testo { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ie-errore .ie-esito { color: var(--bad); }
+.ie-crea .ie-esito { color: var(--good); }
+.ie-aggiorna .ie-esito { color: var(--gold); }
+.ie-abbozzo .ie-esito { color: var(--violet); }
+.ie-azioni { display: flex; justify-content: flex-end; }
+
+/* D360: le righe di «Da completare» sono link all'editor della voce */
+a.ab-riga { text-decoration: none; }
+span.ab-riga { cursor: default; }

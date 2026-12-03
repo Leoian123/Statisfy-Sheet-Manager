@@ -53,6 +53,9 @@ table.t td { overflow-wrap: anywhere; }
   pointer-events: none;
 }
 .tiprow:hover > .tip, .tiprow:focus-visible > .tip { opacity: 1; visibility: visible; transform: none; }
+/* Dentro un elenco che scorre (.scroll-y) il tooltip nascosto non deve occupare spazio: allungherebbe il contenuto
+   e farebbe comparire una barra di scorrimento anche con una riga sola. */
+.scroll-y .tiprow:not(:hover):not(:focus-visible) > .tip { display: none; }
 .tline { display: flex; justify-content: space-between; gap: 12px; }
 .tsum { border-top: 1px solid var(--line); padding-top: 3px; margin-top: 2px; color: var(--gold); }
 
@@ -102,6 +105,8 @@ table.t td { overflow-wrap: anywhere; }
 .sc-sub { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; }
 .sc-meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px 16px; flex: 2 1 320px; min-width: 0; }
 .sc-meta .kv .v { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.sc-meta .sc-regno { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sc-meta .sc-regno:hover, .sc-meta .sc-regno:focus-visible { color: var(--gold); }
 .sc-res { display: flex; flex-direction: column; gap: 14px; }
 .sc-res-row { display: flex; gap: 8px; align-items: flex-end; }
 .sc-res-row .bar { flex: 1 1 auto; }
@@ -222,6 +227,16 @@ table.t td { overflow-wrap: anywhere; }
 .ms-low .bar-top .num { color: var(--bad); font-weight: 600; }
 .ms-empty { padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--muted); }
 .ms-cols { display: grid; gap: 20px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; }
+/* «Il tempo passa»: chi (etichette da spuntare), quanto, facendo cosa. L'esito scorre dentro il pannello. */
+.ms-tempo-chi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.ms-tempo-pg { cursor: pointer; user-select: none; }
+.ms-tempo-pg:focus-within { outline: 2px solid var(--violet); outline-offset: 1px; }
+.ms-tempo-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; min-width: 0; }
+.ms-tempo-row .field { flex: 0 1 130px; min-width: 0; }
+.ms-tempo-row .field.ms-tempo-num { flex: 0 1 90px; }
+.ms-tempo-row .field.ms-tempo-ctx { flex: 1 1 200px; }
+.ms-tempo-out.scroll-y { --scroll-max: 220px; }
+.ms-tempo-out li b { min-width: 0; overflow-wrap: anywhere; }
 .ms-npc-wrap { container-type: inline-size; min-width: 0; }
 .ms-npc { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 560px) { .ms-npc { grid-template-columns: minmax(0, 220px) minmax(0, 1fr); } }
@@ -305,3 +320,23 @@ table.t td { overflow-wrap: anywhere; }
 .sc-prof > div { min-width: 0; }
 .sc-prof > div.wide { grid-column: 1 / -1; }
 .sc-prof dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+/* Editor dei modificatori (passo 8): una riga per modificatore, i campi vanno a capo insieme; l'elenco lungo scorre
+   dentro il suo riquadro */
+.md-editor { gap: 6px; min-width: 0; }
+.md-righe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; --scroll-max: min(40vh, 300px); }
+.md-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.md-riga > .input { min-width: 0; padding: 4px 6px; }
+.md-riga > .md-cosa { flex: 1 1 150px; }
+.md-riga > .md-quale { flex: 2 1 150px; }
+.md-riga > .md-par { flex: 1 1 130px; }
+.md-riga > .md-tipo { flex: 0 1 132px; }
+.md-riga > .md-val { flex: 0 1 76px; width: 76px; min-width: 56px; }
+.md-riga > .md-ist { flex: 0 0 auto; min-height: 0; white-space: nowrap; }
+.md-avvisi { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
+.md-riga > .btn.icon { flex: 0 0 auto; }
+/* la spiegazione di un calcolo dentro un tooltip: ciò che ha agito e, barrato, ciò che è stato scartato */
+.tmod { color: var(--violet, var(--fg)); }
+.tmod.scartato { color: var(--muted); text-decoration: line-through; }
+.dot.mod { background: var(--violet, #a78bfa); }
+.mod-t { color: var(--violet, #a78bfa); }

@@ -38,6 +38,11 @@ STATISFY_ENV=production STATISFY_SECRET=... STATISFY_DB_URL=sqlite:////srv/stati
   .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --proxy-headers
 ```
 
+All'avvio il server applica le migrazioni dello schema (Alembic, `backend/migrations`). Prima di migrare un DB con
+dati ne salva una copia datata accanto al file (`…-backup-AAAA-MM-GG-hhmmss-pre-REV.db`) e controlla integrità e
+foreign key; se un controllo fallisce il server non parte e la copia resta. Si può migrare anche a mano, a server
+fermo: `.venv/bin/python -m migrations`; `.venv/bin/python -m migrations verifica` controlla senza modificare.
+
 - **Un solo worker**: SQLite e il limitatore dei tentativi di login vivono nel processo.
 - Con `STATISFY_ENV=production` e il DB vuoto **non** vengono creati dati né utenti di esempio: crea il Master con
   `python -m app.users create <nome> --role master` (password chiesta a terminale). I giocatori li crea poi il Master
@@ -66,6 +71,7 @@ statisfy.example.it {
 
 SQLite: copia a caldo con `sqlite3 statisfy.db ".backup 'statisfy-$(date +%F).db'"` una volta al giorno, tenendo
 almeno 14 copie. Prova il ripristino avviando l'app su una copia con `STATISFY_DB_URL`.
+Le copie fatte prima delle migrazioni (`…-backup-…-pre-REV.db`) si tengono finché la nuova versione non è provata.
 
 ## 7. Account e sessioni
 

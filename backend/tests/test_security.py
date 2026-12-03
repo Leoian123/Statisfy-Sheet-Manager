@@ -1,4 +1,5 @@
 """Audit di sicurezza: autenticazione, autorizzazione (IDOR), iniezioni, CORS, rate limit del login."""
+from conftest import id_classe, id_regno
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -13,6 +14,10 @@ from app.models import Character, Roll, User
 from conftest import login
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+# D341: la maledizione di esempio di Kelvin (uno status addosso) non è ciò che questi test contano
+pytestmark = pytest.mark.usefixtures("senza_maledizioni")
 
 
 def cid(client, h, name):
@@ -174,13 +179,6 @@ def test_cors(client):
     assert "access-control-allow-origin" not in r.headers
 
 
-def test_multiple_sessions_same_user(client):
-    """Login in più schede: ogni token è valido in modo indipendente (logout = solo lato client)."""
-    a, b = login(client, "giocatore1"), login(client, "giocatore1")
-    assert client.get("/api/auth/me", headers=a).status_code == 200
-    assert client.get("/api/auth/me", headers=b).status_code == 200
-
-
 # ---------------------------------------------------------------- autorizzazione (IDOR)
 
 def _player_calls(eric):
@@ -190,15 +188,10 @@ def _player_calls(eric):
         ("PATCH", base, {"resources": {"hp": 1, "mp": 1, "sp": 1}}),
         ("POST", f"{base}/level-up", None),
         ("POST", f"{base}/distribute", {"alloc": {"STR": 1}}),
-        ("POST", f"{base}/combat/action", {"type": "damage", "amount": 5}),
+        ("POST", f"{base}/abilita", {"istanza_id": 1}),
         ("POST", f"{base}/combat/end-turn", None),
-        ("POST", f"{base}/combat/effects", {"name": "X", "kind": "bad", "turns": 2}),
-        ("DELETE", f"{base}/combat/effects/0", None),
         ("POST", f"{base}/combat/reset", None),
         ("POST", f"{base}/death", {"hubris": True}),
-        ("POST", f"{base}/equipment/equip", {"item_id": "x"}),
-        ("POST", f"{base}/equipment/unequip", {"slot": "testa"}),
-        ("POST", f"{base}/equipment/move", {"from_slot": "anello1", "to_slot": "anello2"}),
         ("POST", f"/api/table/characters/{eric}/rolls", {"call": "sopra", "reason": "furto"}),
     ]
 
@@ -246,6 +239,13 @@ def test_player_rolls_and_requests_isolation(client, master, p1, p2):
 
 MASTER_ONLY = [
     ("GET", "/api/campaign", None), ("POST", "/api/campaign/session", None),
+    ("POST", "/api/missioni", {"titolo": "x"}), ("PATCH", "/api/missioni/1", {"titolo": "x"}),
+    ("DELETE", "/api/missioni/1", None), ("POST", "/api/missioni/1/partecipazioni", {"titolare": {"tipo": "pg", "id": 1}}),
+    ("POST", "/api/missioni/partecipazioni/1/chiudi", {"finale_id": 1}), ("GET", "/api/missioni/avvisi", None),
+    ("GET", "/api/missioni/voci", None),
+    ("POST", "/api/missioni/obiettivi", {"missione_id": 1, "testo": "x"}), ("PATCH", "/api/missioni/obiettivi/1", {}),
+    ("POST", "/api/missioni/finali", {"missione_id": 1, "titolo": "x"}), ("DELETE", "/api/missioni/finali/1", None),
+    ("PUT", "/api/missioni/conoscenza", {"pg_id": 1, "missione_id": 1, "conosce": True}),
     ("GET", "/api/npcs", None), ("POST", "/api/npcs", {"name": "X"}), ("PATCH", "/api/npcs/1", {"name": "X"}),
     ("POST", "/api/npcs/1/interactions", {"text": "x"}),
     ("GET", "/api/issues", None), ("PATCH", "/api/issues/1", {"resolved": True}),
@@ -269,22 +269,17 @@ def test_master_only_endpoints(client, p1, method, url, body):
     assert client.request(method, url, json=body).status_code == 401
 
 
-def test_import_master_only(client, p1):
-    files = {"file": ("a.xlsx", b"x", "application/octet-stream")}
-    assert client.post("/api/import/excel", headers=p1, files=files).status_code == 403
-
-
 def test_player_create_for_other_owner(client, p1):
-    body = {"name": "Intruso", "classe_id": "guerriero", "regno_id": "valeria",
+    body = {"name": "Intruso", "classe_id": id_classe("Guerriero"), "regno_id": id_regno("valeria"),
             "stats": {"STR": 15, "DEX": 15, "VIT": 15, "INT": 15}, "owner_id": user_id("giocatore2")}
     assert client.post("/api/characters", headers=p1, json=body).status_code == 403
 
 
 @pytest.mark.parametrize("field,value,code", [
     ("owner_id", 2, 422), ("id", 1, 422), ("name", "Nuovo", 422), ("classe", "Dio", 422),
-    ("level", 999, 403), ("exp_pct", 99, 403), ("stats", [], 403), ("corone", 10 ** 6, 403),
-    ("inventory", [], 403), ("titles", [], 403), ("item_bonus", {"hp": 10 ** 6}, 403), ("equip", {}, 403),
-    ("magia", {"nucleo": 9}, 403), ("pvp", "Rosso", 403), ("gilda", {"nome": "X"}, 403),
+    ("level", 999, 403), ("exp_pct", 99, 403), ("stats", [], 403), ("corone", 10 ** 6, 422),
+    ("inventory", [], 422), ("titles", [], 422), ("skills", [], 422), ("item_bonus", {"hp": 10 ** 6}, 422), ("equip", {}, 422),
+    ("magia", {"nucleo": 9}, 403), ("pvp", "Rosso", 403), ("gilda", {"nome": "X"}, 422),
     ("death", None, 422), ("version", 1, 422), ("password_hash", "x", 422),
 ])
 def test_player_patch_forbidden_fields(client, p1, field, value, code):
@@ -312,9 +307,9 @@ def test_stored_xss_payloads_are_returned_as_inert_json(client, master, p1):
         r = client.post(f"/api/table/characters/{kid}/rolls", headers=p1, json={"call": "sopra", "reason": payload[:120]})
         assert r.status_code == 201 and r.json()["reason"] == payload[:120]
         assert r.headers["content-type"].startswith("application/json")
-        r = client.post(f"/api/characters/{kid}/combat/effects", headers=p1,
-                        json={"name": payload[:60], "kind": "bad", "turns": 1, "text": payload})
-        assert r.status_code == 200 and r.json()["combat"]["effects"][-1]["text"] == payload
+        # uno status non si scrive a mano: si sceglie dal catalogo (D4, D52), un testo qualsiasi viene rifiutato
+        r = client.post(f"/api/status/portatori/pg/{kid}", headers=master, json={"status": payload[:60]})
+        assert r.status_code == 422 and client.get(f"/api/characters/{kid}", headers=p1).json()["status"] == []
         n = client.post("/api/npcs", headers=master, json={"name": payload, "secret": payload}).json()
         assert n["name"] == payload
 

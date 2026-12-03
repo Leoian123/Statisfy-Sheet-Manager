@@ -1,5 +1,6 @@
 """Forgia del Master: libreria della campagna, wizard (anteprima e salvataggio), profilo di drop, chiusura incontri.
-Solo per il Master. Regole in rules.py, logica dei wizard in forge.py."""
+Solo per il Master. Regole in rules.py, logica dei wizard in forge.py. La libreria (`forge_entries`) la legge e la
+scrive solo app/libreria_forgia.py: qui si decide che cosa fare, lì lo si scrive."""
 import copy
 import random
 from datetime import datetime, timezone
@@ -8,16 +9,18 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import forge, mech, mech_templates, rules, status_catalog
-from ..auth import require_master
+from ..accesso import per_id
+from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import libreria_forgia as LF
+from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Campaign, Character, ForgeEntry, Npc
+from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from ..serialize import maxes_of, npc_out, rules_input
-from .combat import _state, _store
+from ..serialize import bearer_input, maxes_of, npc_out, resources_of, rules_input
+from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
 
@@ -50,16 +53,19 @@ class AssignIn(BaseModel):
 
 
 class LiveIn(BaseModel):
+    """`start` = «Avvia» (D234), `stop` = sospendi (D235), `next_turn` = «Turno successivo» (D237). La vita delle
+    creature non è più dell'incontro: è di ogni esemplare (gesto e rettifica)."""
     model_config = ConfigDict(extra="forbid")
-    action: Literal["start", "stop", "next_turn", "damage", "heal"]
-    index: int | None = None
-    amount: int | None = Field(None, ge=0, le=10 ** 9)
+    action: Literal["start", "stop", "next_turn"]
 
 
-class RestIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    char_ids: list[int] | None = Field(None, max_length=200)
-    clear_effects: bool = True
+class RestIn(rotte_tempo.Portatori):
+    """`secondi` = quanto dura il riposo, lo indica il Master (D56); senza, vale la durata proposta dal contesto del
+    riposo (un valore di partenza del catalogo: 8 ore). Chi riposa: `portatori` (PG, PNG, creature) e/o `char_ids`;
+    senza nessuno dei due, i membri del gruppo (D125)."""
+    secondi: int | None = Field(None, gt=0, le=rotte_tempo.MAX_SECONDI)
+    # D268: falso = il riposo passa solo per chi riposa, l'orologio della campagna resta dov'è
+    muove_orologio: bool = True
 
 
 class CloseIn(BaseModel):
@@ -71,45 +77,85 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _session(db: Session) -> int:
-    c = db.scalar(select(Campaign).order_by(Campaign.id))
-    return c.session if c else 1
-
-
 def _chars(db: Session) -> list[Character]:
     return list(db.scalars(select(Character).order_by(Character.id)).unique())
 
 
 def _char_ctx(c: Character) -> dict:
+    """`sfere_gradi` = il grado del PG in ogni sfera di cui conosce la conoscenza nel catalogo (D3, SCHEMA §7): la
+    Forgia lo mostra accanto al livello di lancio, solo come informazione."""
     ri = rules_input(c)
-    return {"id": c.id, "name": c.name, "level": c.level, "classe": c.classe, "exp_pct": c.exp_pct,
-            "stats": ri["stats"], "skills": c.skills or [], "active_skills": c.active_skills or [],
-            "titles": c.titles or [], "reputation": c.reputation or [], "ri": ri,
+    db = object_session(c)
+    return {"id": c.id, "name": c.name, "level": c.level, "classe": classi.nome_attuale(db, c),
+            # D83: possiede un'abilità con il flag `incantatore`? Mai la classe, mai un nome: lo mostra il wizard
+            # dell'incantesimo
+            "incantatore": pg_abilita.ha_flag(db, c, abilita.FLAG_INCANTATORE), "exp_pct": c.exp_pct,
+            "sfere_gradi": uso.gradi_sfere(object_session(c), c),
+            "stats": ri["stats"],
+            "titles": _titoli_ctx(object_session(c), c), "reputation": reputazione.per_scheda(object_session(c), c), "ri": ri,
             "derived": {d["key"]: d["value"] for d in rules.derived(ri)}}
 
 
-def _entries(db: Session, kind: str | None = None) -> list[ForgeEntry]:
-    q = select(ForgeEntry).order_by(ForgeEntry.id)
-    if kind:
-        q = q.where(ForgeEntry.kind == kind)
-    return list(db.scalars(q))
+def _titoli_ctx(db: Session, c: Character) -> list[dict]:
+    """I titoli del catalogo che il PG possiede, nella forma dei wizard (passo 9)."""
+    return [{"name": t["nome"], "titolo_id": t["titolo_id"], "rarity": t["rarita_nome"],
+             # i bonus fissi sulle statistiche (per l'anteprima di un'evoluzione, che toglie quelli del precedente)
+             "bonus": concessioni.bonus_fissi(t["concessioni"], t.get("statistiche"))}
+            for t in titoli.di(db, c)]
 
 
-def _ctx(db: Session) -> dict:
-    lib: dict[str, list] = {k: [] for k in forge.KINDS}
-    for e in _entries(db):
-        lib.setdefault(e.kind, []).append(e.data or {})
-    return {"chars": [_char_ctx(c) for c in _chars(db)], "library": lib, "npc_names": sorted(archivio.nomi_usati(db))}
+def _titoli_catalogo(db: Session) -> list[dict]:
+    return [{"name": t["nome"], "rarity": t["rarita_nome"]} for t in titoli.definizioni(db)]
 
 
-def entry_out(e: ForgeEntry, names: dict[int, str] | None = None) -> dict:
-    return {"id": e.id, "kind": e.kind, "name": e.name, "summary": e.summary, "data": e.data or {},
-            "assigned_to": e.assigned_to, "assigned_name": (names or {}).get(e.assigned_to) if e.assigned_to else None,
-            "npc_id": e.npc_id, "closed": e.closed, "session": e.session, "created_at": e.created_at}
+def magia_ctx(db: Session) -> dict:
+    """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py), e i tipi di danno
+    del catalogo per il passo Meccanica (D41). `status_noto` dice se un nome scritto in una meccanica è uno status del
+    catalogo: chi non lo è viene rifiutato (D4: negli editor uno status si sceglie, non si scrive)."""
+    tab = status.per_scontro(db)
+    letta: list[dict] = []
+
+    def _tabella() -> dict:  # i nomi di tutto il catalogo, letti solo se l'anteprima descrive una meccanica
+        if not letta:
+            letta.append(abilita.tabella(db, tab))
+        return letta[0]
+    return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": tab["tipi_danno"],
+            "status_noto": lambda nome: status.risolvi(tab, nome) is not None,
+            # D356, D368: la bozza indica ogni voce per id; il riepilogo dell'anteprima la mostra con il nome
+            "con_nomi": lambda m: abilita.mech_con_nomi(_tabella(), m)}
 
 
-def _names(db: Session) -> dict[int, str]:
-    return {c.id: c.name for c in _chars(db)}
+def oggetti_ctx(db: Session) -> dict:
+    """Ciò che il wizard Oggetto controlla (app/forge.py, `item_check`): le categorie per id (archiviata o no), le
+    statistiche per id, gli slot del vocabolario chiuso, i nomi e gli altri nomi già usati da un oggetto del catalogo
+    (forma di confronto), i limiti del dare (app/oggetti.py)."""
+    defs = oggetti.definizioni(db)
+    return {"categorie": {c["id"]: c["archiviata"] for c in oggetti.categorie(db)},
+            "statistiche": {s["id"]: s["codice"] for s in statistiche.definizioni(db) if not s["archiviata"]},
+            "slot": list(oggetti.SLOT), "presi": sorted({catalogo.norm(n) for d in defs for n in (d["nome"], *d["alias"])}),
+            "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX}
+
+
+def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
+    """Il contesto dei wizard (app/forge.py). `library` = le voci come si mostrano (con i nomi letti ora dal catalogo);
+    `categorie_skill` = la categoria del catalogo di ogni tipo di skill del wizard, per id."""
+    return {"chars": [_char_ctx(c) for c in _chars(db)], "library": LF.per_contesto(db),
+            "npc_names": sorted(archivio.nomi_usati(db)),
+            "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
+            "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
+            "titoli_catalogo": _titoli_catalogo(db),
+            # D68: una riga di creature di un incontro è completata dal Bestiario (specie per id, livello e rarità
+            # proposti); un id che non è di una specie si ignora e conta il nome
+            "riga_creatura": lambda riga: creature.riga_incontro(db, riga, rigida=False),
+            # passo 11: le classi fra cui il wizard sceglie la classe di provenienza, e i nomi già presi nei due
+            # cataloghi (due classi, o due razze, non hanno lo stesso nome)
+            "classi_catalogo": classi.nomi(db), "classi_presi": classi.nomi_presi(db), "razze_presi": razze.nomi_presi(db),
+            "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, "oggetti": oggetti_ctx(db), **magia_ctx(db)}
+
+
+def entry_out(db: Session, e: ForgeEntry) -> dict:
+    """Una voce come esce dalle API: con i nomi letti adesso dal catalogo (`libreria_forgia.esposta`)."""
+    return LF.esposte(db, [e])[0]
 
 
 def _rng(seed: int | None) -> random.Random:
@@ -121,42 +167,79 @@ def _set_json(obj: Any, field: str, value: Any) -> None:
     flag_modified(obj, field)
 
 
+def concedibili_forgia(db: Session) -> dict:
+    """Da dove i wizard Classe, Razza e Titolo scelgono ciò che la voce concede (D357): le abilità e gli oggetti del
+    catalogo (`concessioni.per_editor`), più la categoria delle lingue (D60, «Lingua») e le skill che vi stanno."""
+    cat = concessioni.per_editor(db)
+    lingua = abilita.categoria_per_nome(db, "Lingua")
+    lid = lingua.voce_id if lingua is not None and lingua.voce.stato != "archiviata" else None
+    lingue = set(db.scalars(select(Abilita.voce_id).where(Abilita.categoria_id == lid))) if lid is not None else set()
+    return {"abilita": [{**a, "lingua": a["id"] in lingue} for a in cat["abilita"]], "oggetti": cat["oggetti"],
+            "lingua": lid}
+
+
 @router.get("/meta")
 def meta(db: Session = Depends(get_db)):
     """Opzioni dei wizard: costanti della Forgia, PG, contenuti già creati, regni e classi base."""
     chars = _chars(db)
-    lib = _entries(db)
-    ctx_like = {"chars": [{"titles": c.titles or []} for c in chars],
-                "library": {"titles": [e.data for e in lib if e.kind == "titles"]}}
-    codes = list(dict.fromkeys([*rules.FORGE_STATS, *(r.get("code") for c in chars for r in (c.stats or []) if r.get("code"))]))
+    nomi_classe = classi.nomi_attuali(db)
+    lib = LF.per_contesto(db)
+    ctx_like = {"chars": [{"titles": _titoli_ctx(db, c)} for c in chars], "library": {"titles": lib["titles"]},
+                "titoli_catalogo": _titoli_catalogo(db)}
+    stats = statistiche.elenco(db)  # le quattro di sistema più tutte le emergenti del catalogo (D9)
+    tab = status.per_scontro(db)
+
+    def flag_di(rif) -> list[str]:  # i flag che il catalogo dà allo status scritto in un modello (nome → id → flag)
+        return status.definizione(tab, status.risolvi(tab, rif)).get("flags") or []
+    codes = [s["code"] for s in stats]
     return {
-        **rules.forge_config(),
+        **rules.forge_config(stats, sfere.per_forgia(db), dei.pubblici(dei.definizioni(db))),
         "kinds": [{"key": k, "label": v} for k, v in forge.KIND_LABEL.items()],
         "steps": {k: list(w["steps"]) for k, w in forge.WIZARDS.items()},
-        "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "grade": r["grade"],
+        # D68: ciò che ogni specie del Bestiario propone a una riga di creature di un incontro
+        "bestiario": creature.per_incontro(db),
+        "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
                       "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.RARITY_SCALE],
         "roman": list(rules.ROMAN), "grades": list(rules.GRADES),
         "stat_codes": codes,
-        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": c.classe, "exp_pct": rules.clean(rules.num(c.exp_pct))}
-                       for c in chars],
-        "library_skills": [{"name": e.name, "type": e.data.get("type"), "mode": e.data.get("mode")} for e in lib if e.kind == "skills"],
+        "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
+                        "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
+        "library_skills": [{"name": x.get("name"), "type": x.get("type"), "mode": x.get("mode")} for x in lib["skills"]],
         "known_titles": forge.known_titles(ctx_like),
-        "classes": [c["name"] for c in rules.CLASSES] + [e.name for e in lib if e.kind == "classes"],
-        "races": [e.name for e in lib if e.kind == "races"],
-        "kingdoms": [k["name"] for k in rules.KINGDOMS],
-        "session": _session(db),
-        "item_bonus": forge.item_bonus_options(),
-        "equip_types": [{"key": k, "label": v["label"], "slots": [rules.SLOT_LABELS[x] for x in v["slots"]],
-                         "two_handed": bool(v.get("two_handed"))} for k, v in rules.EQUIP_TYPES.items()],
+        "classes": classi.nomi(db),  # dal catalogo (passo 11): non più l'elenco del programma
+        "races": razze.nomi(db),
+        "kingdoms": regni.nomi(db),  # D289: i regni del catalogo (le bozze tengono il nome: sono testi)
+        "session": LF.sessione(db),
         "assignable": list(forge.ASSIGNABLE),
-        "mech": {**mech.vocabulary(), "status": status_catalog.catalog(), "templates": mech_templates.templates()},
+        # D357: ciò che i wizard Classe, Razza e Titolo concedono si sceglie dal catalogo, per id (abilità e oggetti);
+        # le lingue sono le skill della categoria «Lingua» (`lingua`: il suo id, None se non c'è)
+        "concedibili": concedibili_forgia(db),
+        # il wizard Oggetto (pacchetto C): categorie, slot e statistiche fra cui sceglie, per id
+        "oggetti": {"categorie": [{k: c[k] for k in ("id", "nome", "genitori", "archiviata")} for c in oggetti.categorie(db)],
+                    "slot": [dict(x) for x in rules.SLOTS],
+                    "statistiche": [{"id": x["id"], "codice": x["codice"], "nome": x["nome"]}
+                                    for x in statistiche.definizioni(db) if not x["archiviata"]],
+                    "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX},
+        "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db) if not r["archiviata"]},
+                                   tipi_danno.scelte(status.tipi_danno(db))),
+                 # D368: ogni voce che una meccanica indica, per riferimento (la chiave), con nome e altri nomi
+                 "voci": abilita.voci_editor(db),
+                 "status": status.per_forgia(db), "templates": _modelli_per_id(tab, mech_templates.templates(flag_di))},
     }
+
+
+def _modelli_per_id(tab, modelli: list[dict]) -> list[dict]:
+    """I modelli della galleria con gli status per id (D1, D4, D356): l'editor delle meccaniche sceglie gli status per
+    id; i modelli li scrivono con il nome di partenza, che diventa il riferimento dello status del catalogo (un nome
+    che non c'è resta, e l'editor lo segna)."""
+    return [{**t, "mech": abilita.status_per_riferimento(tab, t["mech"]),
+             "miracolo": ({**t["miracolo"], "mech": abilita.status_per_riferimento(tab, t["miracolo"]["mech"])}
+                          if t.get("miracolo") else t.get("miracolo"))} for t in modelli]
 
 
 @router.get("/library")
 def library(kind: Kind | None = None, db: Session = Depends(get_db)):
-    names = _names(db)
-    return [entry_out(e, names) for e in _entries(db, kind)]
+    return LF.esposte(db, LF.voci(db, kind))
 
 
 @router.post("/preview")
@@ -166,49 +249,114 @@ def preview(data: DraftIn, db: Session = Depends(get_db)):
 
 
 @router.post("/entries", status_code=201)
-def create_entry(data: DraftIn, db: Session = Depends(get_db)):
-    """Salva la bozza nella libreria; se il wizard assegna a un PG (skill, titolo, incantesimo, miracolo) lo modifica."""
-    ctx = _ctx(db)
+def create_entry(data: DraftIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Salva la bozza nella libreria; se il wizard assegna a un PG (skill, titolo, incantesimo, miracolo) lo modifica.
+    Una skill, un incantesimo o un miracolo diventano anche una **definizione del catalogo delle abilità** (passo 7a,
+    app/abilita.py): la voce della libreria ne porta l'id in `abilita_id`. Un nome già nel catalogo per quel tipo
+    ferma il wizard al passo del nome (D34). Assegnarla a un PG vuol dire dargli quella definizione (passo 7b,
+    app/pg_abilita.py): nasce la sua istanza al Grado I, e sulla scheda non si scrive più nessuna copia."""
+    return salva_voce(db, data, user)
+
+
+def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -> dict:
+    """Il salvataggio di `POST /api/forge/entries`. `riusa` (richieste di incantesimo approvate): se nel catalogo
+    delle abilità c'è già una definizione di quel tipo con quel nome non è un errore, e la voce indica quella.
+    Decide che cosa nasce (la definizione del catalogo, l'istanza del PG, il PNG); la voce la scrive
+    `libreria_forgia.crea`, con gli id di ciò che è nato."""
+    ctx = _ctx(db, nomi_catalogo=not riusa)
     entry, err = forge.build(data.kind, data.draft, ctx)
     if entry is None:
         raise HTTPException(422, err)
-    session = _session(db)
     messages = [f"{forge.KIND_ONE[data.kind]}: «{entry['name']}» {'aggiunta' if data.kind in forge.KIND_FEMININE else 'aggiunto'} alla libreria."]
-    e = ForgeEntry(kind=data.kind, name=entry["name"][:100], summary=entry.get("summary", ""), session=session, created_at=_now())
-    apply = forge.apply_fn(data.kind)
+    definizione = None
+    if data.kind in abilita.TIPO_FORGIA:
+        # `riusa`: il nome arriva dalla bozza della richiesta e diventa una definizione nel punto che lo fa (`per_nome`)
+        definizione = abilita.per_nome(db, abilita.TIPO_FORGIA[data.kind], entry["name"]) if riusa else None
+        if definizione is not None:
+            messages.append(f"«{definizione.voce.nome}» era già nel catalogo delle abilità: la definizione resta quella.")
+        else:
+            try:
+                definizione = abilita.da_forgia(db, data.kind, entry, creata_da=user.id)
+            except abilita.AbilitaNonValida as ex:
+                raise HTTPException(422, f"Catalogo delle abilità: {ex}") from None
+            messages.append(f"«{entry['name']}» è nel catalogo delle abilità (Mondo → Abilità).")
+    titolo = None
+    if data.kind == LF.TITOLI:
+        # passo 9: il titolo nasce nel catalogo dei titoli, con i bonus come modificatori (D18, D25)
+        try:
+            titolo, note = titoli.da_forgia(db, entry, creata_da=user.id)
+        except titoli.TitoloNonValido as ex:
+            raise HTTPException(422, f"Catalogo dei titoli: {ex}") from None
+        messages += [f"«{titolo.voce.nome}» è nel catalogo dei titoli (Mondo → Catalogo → Titoli).", *note]
+    classe = razza = None
+    if data.kind == LF.CLASSI:
+        # passo 11: la classe nasce nel catalogo delle classi; la classe di provenienza diventa la madre, per id
+        try:
+            classe, note = classi.da_forgia(db, entry, creata_da=user.id)
+        except classi.ClasseNonValida as ex:
+            raise HTTPException(422, f"Catalogo delle classi: {ex}") from None
+        messages += [f"«{classe.voce.nome}» è nel catalogo delle classi (Mondo → Catalogo → Classi).", *note]
+    if data.kind == LF.RAZZE:
+        # passo 11: la razza nasce nel catalogo delle razze, con i modificatori come righe `somma` (D25)
+        try:
+            razza, note = razze.da_forgia(db, entry, creata_da=user.id)
+        except razze.RazzaNonValida as ex:
+            raise HTTPException(422, f"Catalogo delle razze: {ex}") from None
+        messages += [f"«{razza.voce.nome}» è nel catalogo delle razze (Mondo → Catalogo → Razze).", *note]
     target = entry.get("assignedTo")
-    if apply and target:
+    c = None
+    if target and (definizione is not None or titolo is not None):
         c = db.get(Character, target)
         if c is None:
             raise HTTPException(404, "Personaggio non trovato.")
-        messages += _apply_to(c, entry, apply)
-        e.assigned_to = c.id
-        entry["assignments"] = [{"char_id": c.id, "name": c.name, "at": _now(), "session": session}]
+        messages += (_dai(db, c, data.kind, definizione, entry) if definizione is not None
+                     else _dai_titolo(db, c, titolo, entry, user))
+    oggetto = None
+    if data.kind == LF.OGGETTI:
+        # oggetti, pacchetto C: la definizione nasce nel catalogo degli oggetti (D6, D163); la voce la indica per id
+        campi = entry.pop("oggetto")
+        try:
+            oggetto = oggetti.crea(db, campi.pop("nome"), **campi, creata_da=user.id)
+        except (oggetti.OggettoNonValido, catalogo.VoceNonValida) as ex:
+            raise HTTPException(422, f"Catalogo degli oggetti: {ex}") from None
+        entry["oggetto_id"] = oggetto.voce_id
+        messages.append(f"«{oggetto.voce.nome}» è nel catalogo degli oggetti (Mondo → Catalogo → Oggetti).")
+        if target:
+            c = db.get(Character, target)
+            if c is None:
+                raise HTTPException(404, "Personaggio non trovato.")
+            try:
+                oggetti.dai(db, c, oggetto.voce_id, entry.get("qty") or 1)
+            except oggetti.OggettoNonValido as ex:
+                raise HTTPException(422, str(ex)) from None
+            messages.append(f"{c.name} riceve «{oggetto.voce.nome}» ×{entry.get('qty') or 1}.")
+    npc_id = None
     if data.kind == "npcs":
         n = entry["npc"]
         npc = archivio.salva(db, {k: v for k, v in n.items() if k not in ("knows", "debts", "secret")})
         npc.knows, npc.debts, npc.secret = n["knows"], n["debts"], n["secret"]
-        npc.last = f"Sessione {session} — creato nella Forgia del Master."
+        npc.last = f"Sessione {LF.sessione(db)} — creato nella Forgia del Master."
         db.flush()
-        e.npc_id = npc.id
+        npc_id = npc.id
         entry["npc"]["id"] = npc.id
         messages.append(f"«{n['nome']}» aggiunto all'archivio PNG (Mondo → PNG).")
-    e.summary = entry.get("summary", "")
-    entry["events"] = [{"at": _now(), "session": session, "text": m} for m in messages]
-    e.data = entry
-    db.add(e)
+    try:
+        e = LF.crea(db, data.kind, entry, abilita_id=definizione.voce_id if definizione is not None else None,
+                    titolo_id=titolo.voce_id if titolo is not None else None,
+                    classe_id=classe.voce_id if classe is not None else None,
+                    razza_id=razza.voce_id if razza is not None else None, assegnata_a=c, npc_id=npc_id, messaggi=messages)
+    except LF.VoceNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
     db.commit()
     db.refresh(e)
-    return {"entry": entry_out(e, _names(db)), "messages": messages}
+    return {"entry": entry_out(db, e), "messages": messages}
 
 
 @router.delete("/entries/{entry_id}", status_code=204)
 def delete_entry(entry_id: int, db: Session = Depends(get_db)):
-    """Toglie la voce dalla libreria. Non annulla le assegnazioni già fatte ai PG né cancella il PNG creato."""
-    e = db.get(ForgeEntry, entry_id)
-    if e is None:
-        raise HTTPException(404, "Voce della libreria non trovata.")
-    db.delete(e)
+    """Toglie la voce dalla libreria. Non annulla le assegnazioni già fatte ai PG né cancella il PNG creato, e non
+    tocca il catalogo delle abilità: la definizione resta (si archivia dal suo editor)."""
+    LF.elimina(db, _entry(db, entry_id))
     db.commit()
     return Response(status_code=204)
 
@@ -233,36 +381,48 @@ def drop_roll(data: DropRollIn):
     return rules.roll_drop(data.profile, _rng(data.seed))
 
 
-PG_FIELDS = ("stats", "skills", "active_skills", "titles", "inventory")
+_PCT_INIZIALE = {"skills": 0, "spells": 1, "miracles": 1}  # come prima: un incantesimo o un miracolo nasce all'1%
 
 
-def _apply_to(c: Character, entry: dict, apply) -> list[str]:
-    """Applica una voce al PG su copie dei campi, poi salva i JSON modificati."""
-    pg = {"name": c.name, **{f: copy.deepcopy(getattr(c, f) or []) for f in PG_FIELDS}}
-    msgs = apply(entry, pg)
-    rules.ensure_item_ids(pg["inventory"])
-    for f in PG_FIELDS:
-        if pg[f] != (getattr(c, f) or []):
-            _set_json(c, f, pg[f])
-    return msgs
+def _dai(db: Session, c: Character, kind: str, definizione, entry: dict) -> list[str]:
+    """Dà al PG la definizione del catalogo di una skill, di un incantesimo o di un miracolo: nasce la sua istanza al
+    Grado I (passo 7b) e sulla scheda non si scrive nessuna copia."""
+    pct = _PCT_INIZIALE[kind]
+    try:
+        pg_abilita.dai(db, c, definizione.voce_id, pct=pct)
+    except pg_abilita.IstanzaNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    if kind == "spells":
+        return [f"Aggiunto al grimorio di {c.name}: Grado I · {pct}%."]
+    if kind == "miracles":
+        return [f"Assegnato a {c.name}: Grado I · {pct}%."]
+    return [f"{c.name}: nuova skill{' attiva' if entry.get('mode') == 'attiva' else ''} «{definizione.voce.nome}», Grado I · {pct}%."]
 
 
-def _event(db: Session, e: ForgeEntry, text: str) -> None:
-    data = dict(e.data or {})
-    data["events"] = [*(data.get("events") or []), {"at": _now(), "session": _session(db), "text": text}][-50:]
-    e.data = data
-    flag_modified(e, "data")
+def _dai_titolo(db: Session, c: Character, titolo, entry: dict, user: User) -> list[str]:
+    """Dà al PG il titolo del catalogo (passo 9). Se il wizard dice che evolve da un titolo che il PG possiede
+    (`prev`, scelto per nome nel wizard: diventa un titolo qui, con `titoli.per_nome`), quello si toglie prima."""
+    msgs = []
+    prev = titoli.per_nome(db, entry.get("prev")) if entry.get("prev") else None
+    try:
+        if prev is not None and prev.voce_id != titolo.voce_id and titoli.possiede(db, c, prev.voce_id) is not None:
+            msgs += [f"Sostituisce «{prev.voce.nome}»: i suoi bonus non valgono più.", *titoli.togli(db, c, prev.voce_id)]
+        _, note = titoli.dai(db, c, titolo.voce_id, applicata_da=user.id)
+    except titoli.TitoloNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    return [f"{c.name}: nuovo titolo «{titolo.voce.nome}»"
+            + (f" ({rules.rarita_nome(titolo.rarita)})." if titolo.rarita else "."), *msgs, *note]
 
 
 def _entry(db: Session, entry_id: int) -> ForgeEntry:
-    e = db.get(ForgeEntry, entry_id)
+    e = LF.voce(db, entry_id)
     if e is None:
         raise HTTPException(404, "Voce della libreria non trovata.")
     return e
 
 
 def _char(db: Session, char_id: int) -> Character:
-    c = db.get(Character, char_id)
+    c = per_id(db, Character, char_id)
     if c is None:
         raise HTTPException(404, "Personaggio non trovato.")
     return c
@@ -275,61 +435,106 @@ def assign_preview(entry_id: int, char_id: int, db: Session = Depends(get_db)):
     e = _entry(db, entry_id)
     if e.kind not in forge.ASSIGNABLE:
         raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
-    return forge.assign_preview(e.kind, e.data or {}, _char_ctx(_char(db, char_id)))
+    return _anteprima(db, e, _char(db, char_id))
+
+
+def _anteprima(db: Session, e: ForgeEntry, c: Character) -> dict:
+    """L'esito dell'assegnazione. Per skill, incantesimi e miracoli conta se il PG conosce già la definizione del
+    catalogo (per id): le abilità con lo stesso nome scritte sulla scheda prima del catalogo non contano (D59)."""
+    a = LF.definizione(db, e)  # senza crearla: per una voce scritta prima del catalogo può non esserci ancora
+    conosce = a is not None and pg_abilita.conosce(db, c, a.voce_id) is not None
+    pv = forge.assign_preview(e.kind, LF.dati(e, LF.catalogo_per(db, [e])), _char_ctx(c), conosce=conosce)
+    t, _ = LF.titolo(db, e)
+    if t is not None and not pv["error"]:
+        if titoli.possiede(db, c, t.voce_id) is not None:
+            pv["error"] = f"{c.name} ha già il titolo «{t.voce.nome}»."
+        elif t.unico and any(x["id"] != c.id for x in titoli.possessori(db, t.voce_id)):
+            pv["error"] = f"«{t.voce.nome}» è un titolo unico e ha già un possessore."
+    return pv
 
 
 @router.post("/entries/{entry_id}/assign")
-def assign_entry(entry_id: int, data: AssignIn, db: Session = Depends(get_db)):
+def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Assegna a un PG una voce già salvata (titolo, oggetto, skill, incantesimo, miracolo) con le regole del wizard:
-    i bonus dei titoli vanno nella colonna «Titoli» e l'evoluzione sostituisce il precedente; l'oggetto va nella borsa."""
+    i bonus dei titoli vanno nella colonna «Titoli» e l'evoluzione sostituisce il precedente; l'oggetto va nella borsa.
+    Una skill, un incantesimo o un miracolo: il PG riceve la definizione del catalogo al Grado I (passo 7b); una voce
+    salvata prima che esistesse il catalogo ci entra adesso."""
     e = _entry(db, entry_id)
     if e.kind not in forge.ASSIGNABLE:
         raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
     c = _char(db, data.char_id)
-    pv = forge.assign_preview(e.kind, e.data or {}, _char_ctx(c))
+    pv = _anteprima(db, e, c)
     if pv["error"]:
         raise HTTPException(422, pv["error"])
     if pv["issues"] and not data.force:
         raise HTTPException(422, f"{pv['issues'][0]}: conferma per forzare l'assegnazione.")
-    entry = copy.deepcopy(e.data or {})
-    messages = _apply_to(c, entry, forge.apply_fn(e.kind))
-    entry["assignments"] = [*(entry.get("assignments") or []),
-                            {"char_id": c.id, "name": c.name, "at": _now(), "session": _session(db), "forced": bool(pv["issues"])}]
-    if e.assigned_to is None:
-        e.assigned_to = c.id
-    e.data = entry
-    flag_modified(e, "data")
-    _event(db, e, messages[0])
+    campi = None
+    if e.kind in abilita.TIPO_FORGIA:
+        try:  # la definizione che la voce indica; una voce scritta prima del catalogo ci entra adesso
+            definizione = LF.definizione(db, e, creata_da=user.id)
+        except LF.VoceNonValida as ex:
+            raise HTTPException(422, str(ex)) from None
+        messages = _dai(db, c, e.kind, definizione, e.data or {})
+    elif e.kind == LF.TITOLI:
+        try:  # il titolo del catalogo che la voce indica; una voce scritta prima del catalogo ci entra adesso
+            t, note = LF.titolo(db, e, creata_da=user.id)
+        except LF.VoceNonValida as ex:
+            raise HTTPException(422, str(ex)) from None
+        messages = _dai_titolo(db, c, t, e.data or {}, user) + note
+    else:  # pragma: no cover: ASSIGNABLE contiene solo titoli e abilità
+        raise HTTPException(422, "Questo tipo di voce non si assegna a un PG.")
+    LF.assegna(db, e, c, forzata=bool(pv["issues"]), messaggio=messages[0], campi=campi)
     db.commit()
     db.refresh(e)
-    return {"entry": entry_out(e, _names(db)), "messages": messages}
+    return {"entry": entry_out(db, e), "messages": messages}
 
 
 @router.post("/party/rest")
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
-    """Riposo del gruppo: HP, MP, SP (e KI) al massimo per i PG scelti (tutti se `char_ids` manca).
-    Con `clear_effects` toglie anche effetti e cooldown e riporta il turno a 1; l'esito della morte sparisce.
-    Una riga nel registro del combattimento di ognuno."""
-    chars = _chars(db)
-    if data.char_ids is not None:
-        want = set(data.char_ids)
-        missing = want - {c.id for c in chars}
-        if missing:
-            raise HTTPException(404, f"Personaggio {min(missing)} non trovato.")
-        chars = [c for c in chars if c.id in want]
-    rested = []
-    for c in chars:
-        combat, r = _state(c)
-        mx = maxes_of(rules_input(c))
-        for k, v in mx.items():
-            r[k] = v
-        if data.clear_effects:
-            combat.update({"turn": 1, "effects": [], "cooldowns": []})
-        rules.add_log(combat, "Riposo: risorse al massimo" + (", effetti e ricariche azzerati." if data.clear_effects else "."))
-        _store(c, combat, r)
-        rested.append({"id": c.id, "name": c.name})
+    """Riposo del gruppo (D56): **fa passare il tempo** per i portatori scelti (senza indicarli, i membri del gruppo,
+    PG, PNG ed esemplari di creature: D15, D29, D125; tutti i PG se nessun gruppo ha membri), nel contesto del riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
+    1. `tempo.avanza_tempo` nel contesto con il flag `riposo`: le risorse si rigenerano con le regole di quel contesto
+       (dati del catalogo), le durate degli status scalano e a zero scadono, danni e cure a turno agiscono, le
+       ricariche della plancia scalano;
+    2. poi `status_istanze.dopo_riposo` toglie, con `rimuovi`, gli status la cui definizione ha il flag
+       `rimosso_dal_riposo`. Gli altri restano: un PG avvelenato resta avvelenato, se il Veleno non è scaduto.
+    Non riporta più le risorse al massimo per conto suo e non svuota le ricariche: ci pensa il tempo, con le regole
+    del contesto (i valori di partenza danno tutto al massimo in 8 ore). Il turno della plancia torna a 1 e l'esito
+    della morte sparisce, come prima. Una riga nel registro del combattimento di ognuno. L'orologio della campagna
+    avanza della durata del riposo, a meno che il Master non scelga di farlo passare solo per chi riposa
+    (`muove_orologio` falso, D268).
+    Ritorna {rested: [{id, name}], secondi, contesto: {id, nome}, personaggi: [come `POST /api/tempo/avanza`, più
+    `tolti`: i nomi degli status tolti dal riposo]}."""
+    # D125: senza indicarli riposano i membri del gruppo (PG, PNG, creature: D15, D29); tutti i PG se non c'è un gruppo
+    if data.char_ids is not None or data.portatori is not None:
+        chars = rotte_tempo.portatori_di(db, data.chiavi())
+    else:
+        chars = gruppi.proposti_portatori(db) or _chars(db)
+    ctx = risorse.contesto_riposo(db)
+    if ctx is None:
+        raise HTTPException(409, "Nel catalogo non c'è un contesto per il riposo: usa «Il tempo passa» e scegli tu "
+                                 "il contesto.")
+    secondi = data.secondi or ctx["secondi"]
+    try:
+        esiti = tempo.avanza_tempo(db, chars, secondi, ctx["id"])
+        if data.muove_orologio:  # D261: il riposo è tempo del tavolo; D268: il Master può fermare il mondo
+            tempo.avanza_orologio(db, secondi)
+    except tempo.TempoNonValido as e:
+        raise HTTPException(422, str(e)) from None
+    personaggi = []
+    for e in esiti:
+        c = e["portatore"]
+        tolti = status_istanze.dopo_riposo(db, c)
+        visti = [x["nome"] for x in tolti if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)
+        voce = rotte_tempo.racconta(e, f"Riposo di {rotte_tempo.durata(secondi)}",
+                                    ["tolti dal riposo: " + ", ".join(visti)] if visti else None, sempre=True)
+        if isinstance(c, Character):  # la plancia e l'esito della morte sono di un PG
+            c.combat = {**(c.combat or {}), "turn": 1}
+            c.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
+        personaggi.append({**voce, "tolti": [x["nome"] for x in tolti]})
     db.commit()
-    return {"rested": rested}
+    return {"rested": [{"tipo": p["tipo"], "id": p["id"], "name": p["name"]} for p in personaggi], "secondi": secondi,
+            "contesto": {"id": ctx["id"], "nome": ctx["nome"]}, "personaggi": personaggi}
 
 
 def _live(e: ForgeEntry) -> dict:
@@ -337,53 +542,51 @@ def _live(e: ForgeEntry) -> dict:
 
 
 def _creature_rows(e: ForgeEntry) -> list[dict]:
-    return [{"name": c.get("name"), "count": c.get("count", 1), "rarity": c.get("rarity"), "level": c.get("level"),
-             "max": rules.clean(rules.num(c.get("hp")) * (int(rules.num(c.get("count"))) or 1))}
+    return [{"name": c.get("name"), "count": c.get("count", 1), "rarity": rules.rarity_info(c.get("rarity"))["name"],
+             "level": c.get("level")}
             for c in (e.data or {}).get("creatures") or []]
 
 
+def _esemplare_out(x) -> dict:
+    """Un esemplare dell'incontro per la plancia: la vita e le risorse per id del catalogo (per la rettifica, D225)."""
+    ri = bearer_input(x)
+    mx, val = rules.resource_maxes(ri), rules.resource_values(ri)
+    return {"id": x.id, "nome": creature.nome_di(x), "specie": x.creatura.voce.nome, "livello": x.livello,
+            "viva": bool(x.viva), "hp": rules.clean(rules.num(val.get("hp"))), "hp_max": rules.clean(rules.num(mx.get("hp"))),
+            "risorse": [{"id": r["id"], "codice": r["codice"], "cur": rules.clean(rules.num(val.get(r["code"]))),
+                         "max": rules.clean(rules.num(mx.get(r["code"])))} for r in ri.get("risorse") or []]}
+
+
 @router.post("/encounters/{entry_id}/live")
-def encounter_live(entry_id: int, data: LiveIn, db: Session = Depends(get_db)):
-    """Incontro in corso sulla plancia: avvio (uno alla volta), sospensione, turni, Vita delle creature
-    (per riga: numero × Vita)."""
+def encounter_live(entry_id: int, data: LiveIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """L'incontro al tavolo (D234–D237): «Avvia» (uno alla volta; la prima volta nasce un esemplare per creatura),
+    sospensione (gli esemplari lasciano il tavolo e tornano alla ripresa con le stesse ferite), «Turno successivo»
+    (passano 6 secondi per i PG del gruppo e gli esemplari: `personaggi`, come `POST /api/tempo/avanza`)."""
     e = _encounter(db, entry_id)
     if e.closed:
         raise HTTPException(409, "Incontro già chiuso.")
-    live = _live(e)
-    rows = _creature_rows(e)
-    if data.action == "start":
-        for other in _entries(db, "encounters"):
-            if other.id != e.id and _live(other).get("active"):
-                other.data = {**(other.data or {}), "live": {**_live(other), "active": False}}
-                flag_modified(other, "data")
-        live = {"active": True, "turn": live.get("turn") or 1, "hp": live.get("hp") or [r["max"] for r in rows]}
-        text = f"Incontro «{e.name}» in corso (turno {live['turn']})."
-    elif not live.get("active"):
-        raise HTTPException(409, "L'incontro non è in corso: avvialo prima.")
-    elif data.action == "stop":
-        live["active"] = False
-        text = f"Incontro «{e.name}» sospeso al turno {live.get('turn', 1)}."
-    elif data.action == "next_turn":
-        live["turn"] = int(live.get("turn") or 1) + 1
-        text = f"«{e.name}»: turno {live['turn']}."
-    else:
-        i = data.index
-        if i is None or not 0 <= i < len(rows):
-            raise HTTPException(422, "Creatura non valida.")
-        if not data.amount:
-            raise HTTPException(422, "Indica un valore maggiore di 0.")
-        hp = list(live.get("hp") or [r["max"] for r in rows])
-        sign = -1 if data.action == "damage" else 1
-        hp[i] = rules.clean(max(0, min(rows[i]["max"], rules.num(hp[i]) + sign * data.amount)))
-        live["hp"] = hp
-        text = (f"«{rows[i]['name']}» {'−' if sign < 0 else '+'}{rules.fmt_n(data.amount)} Vita"
-                f" ({rules.fmt_n(hp[i])} / {rules.fmt_n(rows[i]['max'])})." + (" Sconfitta." if hp[i] == 0 else ""))
-    e.data = {**(e.data or {}), "live": live}
-    flag_modified(e, "data")
-    _event(db, e, text)
+    personaggi: list[dict] = []
+    try:
+        if data.action == "start":
+            text = incontri.avvia(db, e, user.id)
+        elif not incontri.in_corso(e):
+            raise HTTPException(409, "L'incontro non è in corso: avvialo prima.")
+        elif data.action == "stop":
+            LF.imposta_live(db, e, {**_live(e), "active": False})
+            text = f"Incontro «{e.name}» sospeso al turno {_live(e).get('turn', 1)}."
+            LF.evento(db, e, text)
+        else:
+            turno, esiti = incontri.turno_successivo(db, e)
+            text = f"«{e.name}»: turno {turno}."
+            personaggi = [rotte_tempo.racconta(x, f"Turno {turno} di «{e.name}»") for x in esiti]
+            LF.evento(db, e, text)
+    except incontri.IncontroNonValido as ex:
+        raise HTTPException(409, str(ex)) from None
+    except tempo.TempoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
     db.commit()
     db.refresh(e)
-    return {"entry": entry_out(e, _names(db)), "message": text}
+    return {"entry": entry_out(db, e), "message": text, "personaggi": personaggi}
 
 
 @router.get("/board")
@@ -392,42 +595,45 @@ def board(db: Session = Depends(get_db)):
     camp = db.scalar(select(Campaign).order_by(Campaign.id))
     session = camp.session if camp else 1
     party = []
+    nomi_classe = classi.nomi_attuali(db)
     for c in _chars(db):
-        mx = maxes_of(rules_input(c))
-        party.append({"id": c.id, "name": c.name, "classe": c.classe, "owner_name": c.owner.display_name if c.owner else "",
+        ri = rules_input(c)
+        mx = maxes_of(ri)
+        party.append({"id": c.id, "name": c.name, "classe": nomi_classe.get(c.id, ""), "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
-                      "resources": rules.clamp_resources(c.resources, mx), "maxes": mx, "dead": bool(c.death),
-                      "effects": [{"name": x.get("name"), "kind": x.get("kind"), "turns": x.get("turns")}
-                                  for x in (c.combat or {}).get("effects") or []]})
-    entries = _entries(db)
-    names = _names(db)
+                      "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
+                      # D225: le risorse per id del catalogo, per la rettifica del Master
+                      "risorse": [{"id": r["id"], "codice": r["codice"], "cur": rules.clean(rules.num(resources_of(ri).get(r["code"]))),
+                                  "max": rules.clean(rules.num(mx.get(r["code"])))} for r in ri.get("risorse") or []],
+                      # gli status addosso (D52), anche quelli nascosti al giocatore: la plancia è del Master
+                      "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
+                                 for x in status_istanze.di(db, c, nascosti=True)]})
+    entries = LF.voci(db)
+    cat = LF.catalogo_per(db, entries)
     encounters = []
     for e in entries:
         if e.kind != "encounters" or e.closed:
             continue
-        rows = _creature_rows(e)
-        live = _live(e)
-        hp = live.get("hp") or [r["max"] for r in rows]
-        encounters.append({**entry_out(e, names), "live": live,
-                           "creatures": [{**r, "hp": hp[i] if i < len(hp) else r["max"]} for i, r in enumerate(rows)]})
+        # D234: la vita è di ogni esemplare nato all'«Avvia» (prima dell'«Avvia» non ce ne sono)
+        encounters.append({**LF.esposta(e, cat), "live": _live(e), "creatures": _creature_rows(e),
+                           "esemplari": [_esemplare_out(x) for x in incontri.esemplari(db, e)]})
     log = sorted(((ev, e) for e in entries for ev in (e.data or {}).get("events") or [] if ev.get("session") == session),
                  key=lambda x: x[0].get("at") or "", reverse=True)[:20]
     return {
-        "campaign": {"name": camp.name, "session": session, "master_name": camp.master_name,
-                     "open_quests": camp.open_quests or []} if camp else None,
+        "campaign": {"name": camp.name, "session": session, "master_name": camp.master_name} if camp else None,
         "party": party,
         "npcs": [npc_out(n) for n in db.scalars(select(Npc).order_by(Npc.id))],
         "encounters": encounters,
         "active_encounter_id": next((x["id"] for x in encounters if x["live"].get("active")), None),
-        "library": [entry_out(e, names) for e in entries if e.kind in forge.ASSIGNABLE],
+        "library": [LF.esposta(e, cat) for e in entries if e.kind in forge.ASSIGNABLE],
         "counts": {k: sum(1 for e in entries if e.kind == k) for k in forge.KINDS},
         "log": [{"at": ev.get("at"), "text": ev.get("text"), "entry_id": e.id, "kind": e.kind} for ev, e in log],
     }
 
 
 def _encounter(db: Session, entry_id: int) -> ForgeEntry:
-    e = db.get(ForgeEntry, entry_id)
-    if e is None or e.kind != "encounters":
+    e = LF.voce(db, entry_id, "encounters")
+    if e is None:
         raise HTTPException(404, "Incontro non trovato.")
     return e
 
@@ -471,10 +677,10 @@ def close_encounter(entry_id: int, data: CloseIn, db: Session = Depends(get_db))
         rules.add_log(combat, f"Incontro «{e.name}» chiuso: +{rules.fmt_it(r['pct'])}% EXP.")
         if r["ups"]:
             c.level = r["after_level"]
-            stats = copy.deepcopy(c.stats or [])
+            stats = statistiche.righe(c)
             for s in stats:
                 s["levelup"] = rules.clean(rules.num(s.get("levelup")) + rules.LEVEL["auto_per_level"] * r["ups"])
-            _set_json(c, "stats", stats)
+            statistiche.salva(db, c, stats)
             rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.LEVEL['auto_per_level'] * r['ups']} a ogni "
                                   f"statistica, +{rules.LEVEL['free_per_level'] * r['ups']} punti liberi.")
             talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.LEVEL["talent_every"] == 0]
@@ -484,12 +690,9 @@ def close_encounter(entry_id: int, data: CloseIn, db: Session = Depends(get_db))
             line += f" · LEVEL UP → Lv {c.level}"
         _set_json(c, "combat", combat)
         lines.append(line)
-    e.closed = {"mode": data.mode, "at": _now(), "session": _session(db), "results": rows, "text": "\n".join(lines)}
-    flag_modified(e, "closed")
-    if _live(e):
-        e.data = {**(e.data or {}), "live": {**_live(e), "active": False}}
-    _event(db, e, f"Incontro «{e.name}» chiuso, EXP {data.mode}.")
+    LF.chiudi(db, e, {"mode": data.mode, "at": _now(), "session": LF.sessione(db), "results": rows, "text": "\n".join(lines)})
+    LF.evento(db, e, f"Incontro «{e.name}» chiuso, EXP {data.mode}.")
     db.commit()
     db.refresh(e)
     head = f"Incontro «{e.name}» chiuso, EXP {'divisa nel gruppo' if data.mode == 'divisa' else 'intera a ogni PG'}."
-    return {"entry": entry_out(e, _names(db)), "results": rows, "messages": [head, *lines]}
+    return {"entry": entry_out(db, e), "results": rows, "messages": [head, *lines]}

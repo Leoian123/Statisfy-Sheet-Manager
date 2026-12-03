@@ -1,0 +1,43 @@
+# Import ed export del catalogo
+
+Le regole dell'import e dell'export JSON del catalogo così come valgono oggi. Fra parentesi la decisione da cui vengono; la storia è in [DECISIONI.md](../DECISIONI.md) (D355 e le scelte tecniche 4500–4513). I test sono in `backend/tests/test_d355.py` e `frontend/tests/import_export.test.ts`.
+
+Fuori da questo file: che cos'è un abbozzo e come si completa → D6 e la vista «Da completare»; il catalogo di ogni tipo → il file di REGOLE/ del tipo.
+
+## Che cosa viaggia
+
+- Il catalogo intero si scarica in un file JSON con una versione di formato: le voci di ogni tipo (statistiche, risorse con le loro formule, contesti, sfere, dei e domini, status, titoli, talenti, classi, razze, oggetti e categorie, specie con le loro statistiche, abilità con la meccanica, tipi di organizzazione e di possedimento, i pezzi dei regni) con alias, flag, modificatori, concessioni e le altre righe che appartengono a una voce, le combinazioni fra status e le regole del Master (D355). — test: `test_d355.py::test_andata_e_ritorno_su_un_db_senza_quel_catalogo`
+- PG, PNG, istanze, scontri, missioni e organizzazioni (i regni con membri, ranghi, seggi) non sono catalogo: non si esportano e l'import non li tocca. Ogni tabella è o catalogo o no: una tabella nuova obbliga a scegliere (D355, D59). — test: `test_d355.py::test_ogni_tabella_e_catalogo_oppure_no`, `test_d355.py::test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione`
+- Una voce ne indica un'altra per **tipo e nome** (più il sottotipo delle abilità), così il file vale su un altro database; l'id accanto è solo un aiuto per chi legge (D1, D355). — test: `test_d355.py::test_andata_e_ritorno_su_un_db_senza_quel_catalogo`
+- Esportato e reimportato su un database che non ha quel catalogo, il file ridà lo stesso catalogo, salvo gli id (D355). — test: `test_d355.py::test_andata_e_ritorno_su_un_db_senza_quel_catalogo`
+
+## La prova a secco
+
+- L'import fa prima una prova a secco: dice che cosa nasce, che cosa cambia (e quali campi), che cosa resta uguale, che cosa non c'è, e gli errori voce per voce. La prova non scrive nulla (D355). — test: `test_d355.py::test_prova_a_secco_dice_cosa_fa_e_non_scrive`
+- Poi il Master conferma e l'import si applica in una transazione sola. Se anche una sola voce ha un errore non si scrive nulla: si corregge il file e si riprova (D355). — test: `test_d355.py::test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione`
+- Un errore resta nella sua voce: le altre si provano lo stesso e il rapporto le dice tutte (D355). — test: `test_d355.py::test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione`
+
+## Nomi, alias e abbozzi
+
+- Un nome si cerca fra i nomi e gli alias delle voci di quel tipo, senza maiuscole né accenti (D6). — test: `test_d355.py::test_un_alias_vale_come_il_nome`
+- Una voce indicata che non c'è nasce **abbozzo** con il solo nome, e la prova a secco dice chi la indica (D6, D355). Un'organizzazione non nasce come abbozzo: è un errore. — test: `test_d355.py::test_le_voci_che_mancano_nascono_abbozzi`
+- Una voce del file che c'è già (stesso tipo e nome, o un alias) si **aggiorna** con il file; a scelta si **salta** e resta com'è (D355). — test: `test_d355.py::test_prova_a_secco_dice_cosa_fa_e_non_scrive`, `test_d355.py::test_modo_salta_lascia_le_voci_che_ci_sono`
+- Un campo che il file non dice non si tocca; un elenco di righe che il file dice (le concessioni, i modificatori…) diventa quello del file. Reimportare lo stesso file non cambia nulla: le righe restano con il loro id, e ciò che i personaggi hanno ricevuto continua a puntarci (D355). — test: `test_d355.py::test_reimportare_lascia_le_righe_con_il_loro_id`
+- Una voce nuova del file nasce «definita», salvo che il file dica il suo stato (D6). — test: `test_d355.py::test_prova_a_secco_dice_cosa_fa_e_non_scrive`
+
+## Chi lo fa
+
+- Solo il Master esporta e importa (D6, D355). — test: `test_d355.py::test_solo_il_master`
+- Un file che non è un export del catalogo, o di un'altra versione del formato, si rifiuta prima di guardarne le voci. — test: `test_d355.py::test_file_non_valido`
+
+## Non deciso
+
+- Niente: le ipotesi prese senza chiedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md) («D355: import ed export del catalogo»).
+
+## Da fare nel programma
+
+- I controlli degli editor che non sono vincoli del database (cicli fra genitori, parametri delle concessioni, coerenza fra i flag e il tipo di abilità) non si ripetono nell'import: DA_RIVEDERE.
+
+## Regole senza test
+
+- Nessuna.

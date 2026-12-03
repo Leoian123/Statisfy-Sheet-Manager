@@ -1,0 +1,245 @@
+"""Il tempo (D15): una sola operazione lo fa avanzare, `avanza_tempo`, e tutto ciò che dipende dal tempo reagisce a
+quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
+
+- La durata è in secondi; il turno di scontro dura `rules.TURNO_SECONDI` (scritto solo lì).
+- Il contesto dice cosa fanno i portatori in quel tempo: è una voce aperta del catalogo. Nessun contesto ha un
+  trattamento speciale; quello del turno di scontro si trova dal flag `turno_scontro` (`risorse.contesto_turno`).
+- Le reazioni sono funzioni registrate in `REAZIONI`: `fn(portatore, dati_regole, secondi, contesto_id) -> esito`.
+  Sono tre: la rigenerazione delle risorse (calcolata sul tempo trascorso, con i decimali: D38), la durata degli
+  status (passo 6b: uno status a tempo scala ogni volta che per il suo portatore passa del tempo, in qualsiasi
+  contesto, e a zero scade) e le ricariche a turni della plancia di un PG (D39: scalano del tempo trascorso e
+  l'abilità torna pronta). Altre si aggiungono con `registra`, senza toccare l'operazione.
+- **L'orologio della campagna (D261)** è un'altra cosa: un solo «adesso» in secondi di gioco
+  (`campaigns.ora_gioco`), uguale per tutti. Non si muove con `avanza_tempo` (che è il tempo **di qualcuno**) ma con
+  `avanza_orologio`, che chiama chi tiene il tempo del tavolo: il Master che fa passare il tempo («Il tempo passa»,
+  il «Riposo del gruppo»), il «Turno successivo» di un incontro (D237) e i round dello scontro strutturato. La fine
+  turno sulla plancia di un PG no: è il turno di un solo personaggio, e sei giocatori che la premono nello stesso
+  round non fanno passare 36 secondi al mondo. Chi dipende dall'orologio si registra con `registra_orologio`
+  (`fn(db, ora)`, dopo ogni movimento): le scadenze dei finali delle missioni (D248, app/missioni.py).
+  **Lo zero è l'apertura dell'MMO nella finzione** (D269): una campagna nuova parte da `ORA_DI_PARTENZA` (il giorno
+  100). **Il Master può fare passare il tempo per qualcuno senza muovere il mondo** (D268): chi dorme mentre gli altri
+  combattono; allora chi chiama non tocca l'orologio. **Il Master può regolarlo** (`imposta_orologio`, D269), avanti o
+  indietro, e lo fa anche «Annulla» di uno scontro (D270), che riporta indietro il tempo che l'azione annullata aveva
+  fatto passare. Le reazioni ricevono solo l'ora nuova: dicono come stanno le cose a quell'ora, nei due versi.
+  **Il calendario** (giorni, mesi, stagioni) è un contratto (D261): `calendario` è il punto in cui entrerà.
+- **Danni e cure a turno (D48)**: chi ha addosso uno status che agisce a ogni turno (Veleno, Rigenerazione…) lo
+  subisce anche fuori dagli scontri, una volta per ogni turno trascorso e fino alla scadenza. Per queste persone le
+  prime due reazioni si intrecciano (`_con_scatti`): il tempo passa un pezzo alla volta fino al prossimo scatto, e in
+  ogni pezzo prima si rigenera e poi lo status scatta. Così il risultato non dipende da come il tempo viene diviso
+  (18 secondi in una volta = 6 secondi per tre volte), nemmeno quando una risorsa arriva al massimo o a zero.
+
+Chi la chiama: il Master fuori dagli scontri (routers/tempo.py) e la fine turno sulla scheda (routers/combat.py).
+Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica le stesse due reazioni con le
+stesse regole (`engine.REAZIONI_TURNO`: la rigenerazione calcolata da `risorse.per_scontro`, le durate con
+`status.passa`, la stessa funzione usata qui).
+"""
+from __future__ import annotations
+
+from typing import Callable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, object_session
+
+from . import memo, oggetti, ricariche, risorse, rules, serialize, status_istanze
+from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc
+
+
+class TempoNonValido(ValueError):
+    pass
+
+
+# Quanti scatti di status si calcolano uno per uno in una sola chiamata, per portatore. Una situazione ferma (HP a
+# zero o al massimo, dove ogni turno finisce com'era cominciato) si salta in un passo e non conta. Oltre, il tempo va
+# fatto passare in più volte: il risultato è lo stesso.
+MAX_SCATTI = 20000
+
+
+def _rigenerazione(p: Character | Npc, ri: dict, secondi: int, contesto_id: int) -> dict:
+    return risorse.rigenera(p, ri, secondi, contesto_id)
+
+
+def _durata_status(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
+    """Le durate degli status non dipendono dal contesto: il tempo passa comunque (D15)."""
+    return status_istanze.passa_tempo(object_session(p), p, secondi)
+
+
+def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -> dict:
+    """Le ricariche (D39, D73): il tempo passa in qualsiasi contesto. Quelle delle abilità del catalogo sono righe per
+    abilità (D86), anche lunghe giorni, mesi o anni (app/ricariche.py), di PG e PNG. Ritorna {pronte: i nomi delle
+    abilità tornate pronte}."""
+    db = object_session(p)
+    # un esemplare di creatura non conosce abilità del catalogo (`pg_abilita` è di PG e PNG): non ha ricariche
+    pronte = ricariche.passa(db, p, secondi) if isinstance(p, (Character, Npc)) else []
+    # D166: anche la carica sull'istanza di un oggetto si ricarica come ogni ricarica (app/oggetti.py)
+    pronte += oggetti.passa_cariche(db, p, secondi)
+    return {"pronte": pronte}
+
+
+# Registro delle reazioni al tempo: (nome, funzione). L'ordine è quello in cui si applicano, lo stesso della fine
+# turno di uno scontro: prima la rigenerazione, poi le durate, poi le ricariche.
+REAZIONI: list[tuple[str, Callable]] = [("rigenerazione", _rigenerazione), ("durata_status", _durata_status),
+                                        ("ricariche", _ricariche)]
+
+
+def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int) -> dict | None:
+    """Rigenerazione e status di chi ha addosso un danno o una cura a turno (D48), intrecciati nel tempo. None se il
+    portatore non ne ha: allora le due reazioni si applicano una dopo l'altra, come sempre.
+    Ritorna {"rigenerazione": …, "durata_status": …}, nella stessa forma delle due reazioni."""
+    sc = status_istanze.scorrere(db, p)
+    if sc is None:
+        return None
+    ri = serialize.bearer_input(p)
+    valori = dict(rules.resource_values(ri))
+    partenza = dict(valori)
+    regen: dict[str, dict] = {}
+    turno = rules.TURNO_SECONDI
+    visto: tuple | None = None  # (momento, situazione, rigenerato fin lì, scatti fin lì) all'ultimo scatto
+    t = giri = 0
+    while t < secondi:
+        prossimo = sc.prossimo()
+        pezzo = min(secondi - t, prossimo) if prossimo is not None else secondi - t
+        for k, g in rules.regenerate(ri, pezzo, contesto_id, valori).items():
+            valori[k] = g["value"]
+            regen[k] = {"gain": regen.get(k, {}).get("gain", 0) + g["gain"], "value": g["value"], "label": g["label"]}
+        # le risorse dopo gli scatti e gli inneschi (pacchetto F: un innesco cambia anche MP, SP e le altre)
+        valori = {k: rules.clean(v) for k, v in sc.passa(pezzo, valori).items()}
+        for k, g in regen.items():
+            g["value"] = valori.get(k, g["value"])
+        t += pezzo
+        if prossimo is None or pezzo < prossimo:
+            continue  # nessuno scatto in questo pezzo (era l'ultimo)
+        giri += 1
+        if giri > MAX_SCATTI:
+            raise TempoNonValido(f"Troppo tempo in una volta per {status_istanze.nome_di(p)}, che ha addosso un danno "
+                                 f"o una cura a turno: fai passare il tempo in più volte (il risultato è lo stesso).")
+        # Situazione ferma: se dopo un turno intero risorse e status sono identici, lo saranno anche nei turni
+        # seguenti finché uno status non scade. Quei turni si saltano in un passo, sommando ciò che ognuno fa.
+        ora = (tuple(sorted(valori.items())), sc.impronta())
+        guadagni = {k: g["gain"] for k, g in regen.items()}
+        scatti = {k: (x["scatti"], x["hp"]) for k, x in sc.totali.items()}
+        if visto is not None and visto[0] == t - turno and visto[1] == ora:
+            durata = sc.durata_minima()
+            n = min((secondi - t) // turno, (durata - 1) // turno if durata is not None else secondi)
+            if n > 0:
+                for k, g in regen.items():
+                    g["gain"] += n * (g["gain"] - visto[2].get(k, 0))
+                for k, x in sc.totali.items():
+                    x["scatti"] += n * (x["scatti"] - visto[3].get(k, (0, 0))[0])
+                    x["hp"] += n * (x["hp"] - visto[3].get(k, (0, 0))[1])
+                sc.salta(n * turno)
+                t += n * turno
+                visto = None
+                continue
+        if visto is None or visto[0] <= t - turno:
+            visto = (t, ora, guadagni, scatti)
+    cambiati = {k: v for k, v in valori.items() if v != partenza.get(k)}
+    if cambiati:
+        risorse.scrivi(p, cambiati, ri)
+    return {"rigenerazione": {k: {**g, "gain": rules.clean(g["gain"])} for k, g in regen.items()},
+            "durata_status": sc.salva()}
+
+
+def registra(nome: str, fn: Callable) -> None:
+    """Aggiunge una reazione al tempo (es. la durata degli status, passo 6)."""
+    if any(n == nome for n, _ in REAZIONI):
+        raise ValueError(f"Reazione già registrata: {nome}.")
+    REAZIONI.append((nome, fn))
+
+
+# ---------------------------------------------------------------- l'orologio della campagna (D261)
+
+# D269: lo zero dell'orologio è l'apertura dell'MMO nella finzione; una campagna nuova (il seed, la revisione 0062
+# per un DB fermo a 0) parte dal giorno 100
+ORA_DI_PARTENZA = 100 * 86400
+# il più grande valore a cui il Master regola l'orologio: mille anni di gioco
+ORA_MAX = 1000 * 366 * 86400
+
+# Chi reagisce all'orologio: (nome, funzione `fn(db, ora)`), dopo ogni movimento, in avanti o indietro
+OROLOGIO: list[tuple[str, Callable]] = []
+
+
+def registra_orologio(nome: str, fn: Callable) -> None:
+    """Aggiunge una reazione all'orologio della campagna: `fn(db, ora)` dopo ogni avanzamento."""
+    if any(n == nome for n, _ in OROLOGIO):
+        raise ValueError(f"Reazione all'orologio già registrata: {nome}.")
+    OROLOGIO.append((nome, fn))
+
+
+def _reazioni_orologio() -> list[tuple[str, Callable]]:
+    from . import missioni  # noqa: F401  import locale: caricandosi si registra (D248, D261)
+    return OROLOGIO
+
+
+def _campagna(db: Session) -> Campaign | None:
+    return db.scalar(select(Campaign).order_by(Campaign.id))
+
+
+def ora_di_gioco(db: Session) -> int:
+    """**L'adesso della campagna** (D261), in secondi di gioco dall'inizio. 0 senza campagna. Letto una volta per
+    sessione finché nessuno scrive (app/memo.py; scelta 4101): l'orologio si muove solo con `_sposta`, che scrive."""
+    def calcola() -> int:
+        c = _campagna(db)
+        return int(c.ora_gioco or 0) if c is not None else 0
+    return memo.di_sessione(db, "tempo.ora_di_gioco", calcola, copia=False)
+
+
+def avanza_orologio(db: Session, secondi: int) -> int:
+    """**L'orologio della campagna avanza di `secondi`** (D261), e chi ne dipende reagisce (le scadenze dei finali:
+    si valutano ogni volta che l'orologio si muove). Lo chiama solo chi tiene il tempo del tavolo (vedi sopra), e il
+    Master può scegliere di non muoverlo (D268); non salva. Ritorna l'ora nuova."""
+    if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
+        raise TempoNonValido("L'orologio avanza di un numero intero di secondi maggiore di zero.")
+    c = _campagna(db)
+    if c is None:
+        return 0
+    return _sposta(db, c, int(c.ora_gioco or 0) + secondi)
+
+
+def _sposta(db: Session, c: Campaign, ora: int) -> int:
+    c.ora_gioco = ora
+    db.flush()
+    for _nome, fn in _reazioni_orologio():
+        fn(db, ora)
+    return ora
+
+
+def imposta_orologio(db: Session, ora: int) -> int:
+    """**L'orologio della campagna va a `ora`** (D269: lo regola il Master; D270: «Annulla» di uno scontro lo riporta
+    indietro), in avanti o indietro, e chi ne dipende reagisce come a ogni movimento: le reazioni dicono come stanno
+    le cose a quell'ora (un finale la cui scadenza è passata è scaduto, uno la cui scadenza torna nel futuro è di nuovo
+    aperto: app/missioni.py). Non salva. Ritorna l'ora nuova."""
+    if isinstance(ora, bool) or not isinstance(ora, int) or ora < 0 or ora > ORA_MAX:
+        raise TempoNonValido(f"L'ora della campagna è un numero intero di secondi fra 0 e {ORA_MAX}.")
+    c = _campagna(db)
+    if c is None:
+        return 0
+    return _sposta(db, c, ora)
+
+
+def calendario(secondi: int) -> dict:
+    """**Il punto del calendario** (D261, contratto). Oggi l'ora di gioco è solo un numero di secondi; quando il
+    calendario unico della campagna esisterà (giorni, mesi, stagioni) questa funzione dirà che giorno è, e chi
+    mostra l'ora (le scadenze, la plancia) passerà da qui. Nessuno calcola date per conto suo."""
+    return {"secondi": int(secondi)}
+
+
+def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
+                 contesto_id: int) -> list[dict]:
+    """Fa passare `secondi` per i portatori dati (PG, PNG ed esemplari di creature, D15, D29), che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
+    cui il tempo passa. Non salva: chi chiama conferma la transazione.
+    Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}. L'esito di `durata_status` è
+    {scaduti, rimasti, scatti, a_terra}: `scatti` dice quali status hanno agito e di quanto hanno cambiato gli HP
+    (D48)."""
+    if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
+        raise TempoNonValido("La durata è un numero intero di secondi maggiore di zero.")
+    ctx = db.get(Contesto, contesto_id) if contesto_id is not None else None
+    if ctx is None:
+        raise TempoNonValido("Contesto sconosciuto.")
+    out = []
+    for p in portatori:
+        esito: dict = {"portatore": p}
+        intreccio = _con_scatti(db, p, secondi, contesto_id) or {}
+        for nome, fn in REAZIONI:
+            esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), secondi, contesto_id)
+        out.append(esito)
+    return out

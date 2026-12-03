@@ -10,14 +10,15 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session, object_session
 
-from .. import accounts
+from ..accesso import per_id
+from .. import accounts, classi
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
-from ..models import AdminLog, Character, JournalEntry, Roll, Ticket, User
+from ..models import AdminLog, Character, JournalEntry, Particolarita, Roll, StatusCombinazione, Ticket, User, Voce
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -59,11 +60,13 @@ def _user(db: Session, user_id: int) -> User:
 
 
 def _out(u: User, me: User, chars: list[Character]) -> dict:
+    nomi_classe = classi.nomi_attuali(object_session(chars[0])) if chars else {}
     return {
         "id": u.id, "username": u.username, "display_name": u.display_name, "role": u.role, "active": bool(u.active),
         "must_change_password": bool(u.must_change_password), "created_at": u.created_at or "",
         "last_login_at": u.last_login_at or "", "is_self": u.id == me.id,
-        "characters": [{"id": c.id, "name": c.name, "classe": c.classe, "level": c.level} for c in chars],
+        "characters": [{"id": c.id, "name": c.name, "classe": nomi_classe.get(c.id, ""),
+                        "level": c.level} for c in chars],
     }
 
 
@@ -175,19 +178,24 @@ def delete_user(user_id: int, me: User = Depends(require_master), db: Session = 
         _guard_last_master(db, u, False, False)
         used = [label for label, model, col in (
             ("personaggi", Character, Character.owner_id), ("tiri", Roll, Roll.author_id),
-            ("pagine di diario", JournalEntry, JournalEntry.author_id), ("richieste", Ticket, Ticket.author_id))
+            ("pagine di diario", JournalEntry, JournalEntry.author_id), ("richieste", Ticket, Ticket.author_id),
+            ("decisioni prese", Ticket, Ticket.deciso_da), ("voci del catalogo", Voce, Voce.creata_da),
+            ("regole di combinazione fra status", StatusCombinazione, StatusCombinazione.creata_da),
+            ("varianti o specializzazioni concesse", Particolarita, Particolarita.concessa_da))
             if db.scalar(select(func.count()).select_from(model).where(col == u.id))]
         if used:
             raise HTTPException(409, f"L'account ha già {', '.join(used)}: disattivalo invece di eliminarlo "
                                      "(i personaggi si possono prima assegnare a un altro giocatore).")
         accounts.log(db, me, "elimina", u.username, ROLE_LABEL.get(u.role, u.role))
+        # le comunicazioni ricevute restano, senza destinatario (con le foreign key attive non può restare orfano)
+        db.execute(update(Ticket).where(Ticket.recipient_id == u.id).values(recipient_id=None, version=Ticket.version + 1))
         db.delete(u)
         db.commit()
 
 
 @router.patch("/characters/{char_id}/owner")
 def assign_character(char_id: int, data: OwnerIn, me: User = Depends(require_master), db: Session = Depends(get_db)):
-    c = db.get(Character, char_id)
+    c = per_id(db, Character, char_id)
     if c is None:
         raise HTTPException(404, "Personaggio non trovato.")
     new = db.get(User, data.owner_id)

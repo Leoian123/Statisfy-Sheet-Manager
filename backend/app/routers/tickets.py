@@ -5,6 +5,8 @@ Archiviazione (logrotate): una richiesta chiusa da più di `config.TICKET_ARCHIV
 (`archived_at`) a ogni lettura dell'elenco, all'avvio e con «Archivia ora» del Master. In archivio è solo leggibile.
 Una domanda sul regolamento risolta può diventare una «Questione delle regole» decisa (Area Master).
 Le richieste di incantesimo («incanto»: wizard della Forgia composto dal giocatore) stanno in routers/incanti.py.
+Le richieste di decisione (kind «decisione», D13) si chiudono solo con l'esito, da `POST /{id}/decisione`: quelle
+sulle abilità (evoluzione, variante, specializzazione, miracolo) si propongono da routers/richieste_abilita.py.
 
 Permessi: il giocatore vede e scrive solo le sue richieste; il Master le vede tutte e ne cambia lo stato."""
 from datetime import datetime, timedelta, timezone
@@ -17,12 +19,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import config
+from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, Issue, Ticket, User
 import threading
 
-from .. import evolution
+from .. import decisioni
 from .journal import _clean_text, _like
 
 _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo worker, vedi docs/DEPLOY.md)
@@ -30,8 +33,11 @@ _CREATE_LOCK = threading.Lock()  # conteggio + inserimento atomici (un solo work
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
 
 Kind = Literal["funzione", "contenuto", "regola"]  # quelle che il giocatore può aprire
-AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione"]  # + incanti e quelle di sistema
-FORM_KINDS = ("evoluzione", "comunicazione", "incanto")  # si chiudono con il loro modulo, non con «Risolvi»
+AnyKind = Literal["funzione", "contenuto", "regola", "incanto", "evoluzione", "comunicazione", "decisione",
+                  "avviso"]  # «avviso»: aperto dal programma per il Master (passo 9, app/avvisi.py)
+# Si chiudono con il loro modulo, non con «Risolvi». Le richieste «evoluzione» e «comunicazione» del vecchio flusso
+# (prima del passo 7d) non hanno più un modulo: quelle rimaste si chiudono come una richiesta qualsiasi (D59).
+FORM_KINDS = ("incanto", "decisione")
 Status = Literal["aperta", "in_esame", "risolta", "respinta", "ritirata"]
 ACTIVE = ("aperta", "in_esame")
 CLOSED = ("risolta", "respinta", "ritirata")
@@ -72,16 +78,13 @@ class TicketPatch(BaseModel):
     promote_issue: bool = False  # solo Master, solo domande sul regolamento risolte
 
 
-class EvolveIn(BaseModel):
-    """Il Master definisce l'evoluzione di una skill arrivata al Grado X."""
+class DecisioneIn(BaseModel):
+    """Esito di una richiesta di decisione (D13): il contenuto si manda solo per accettarla modificata."""
     model_config = ConfigDict(extra="forbid")
     version: int | None = None
-    passiva_nome: str = Field("", max_length=120)
-    passiva_effetto: str = Field("", max_length=2000)
-    passiva_mech: dict | None = None
-    skill_mech: dict | None = None  # nuove caratteristiche della Forgia per la skill stessa (sostituisce la meccanica)
-    togli_meccanica: bool = False
-    risposta: str = Field("", max_length=5000)
+    esito: Literal["accettata", "accettata_modificata", "rifiutata"]
+    contenuto: dict | None = None
+    motivazione: str = Field("", max_length=5000)
 
 
 def rotate(db: Session, now: datetime | None = None) -> int:
@@ -118,7 +121,10 @@ def _out(t: Ticket, names: dict[int, str], chars: dict[int, str], user: User) ->
             "recipient_name": names.get(t.recipient_id) if t.recipient_id else None,
             "to_me": t.recipient_id == user.id, "meta": t.meta,
             "created_at": t.created_at, "updated_at": t.updated_at, "closed_at": t.closed_at,
-            "archived_at": t.archived_at, "archive_at": archive_at, "version": t.version}
+            "archived_at": t.archived_at, "archive_at": archive_at, "version": t.version,
+            "decisione_tipo": t.decisione_tipo, "autore_tipo": t.autore_tipo, "contenuto": t.contenuto,
+            "contenuto_versione": t.contenuto_versione, "esito": t.esito, "deciso_da": t.deciso_da,
+            "deciso_da_name": names.get(t.deciso_da) if t.deciso_da else None, "deciso_at": t.deciso_at}
 
 
 def _chars(db: Session) -> dict[int, str]:
@@ -208,9 +214,7 @@ def _create_ticket(data: TicketIn, user: User, db: Session):
     if len(title) < 3 or not body:
         raise HTTPException(422, "Scrivi un titolo (almeno 3 caratteri) e il testo della richiesta.")
     if data.char_id is not None:
-        c = db.get(Character, data.char_id)
-        if c is None or (user.role != "master" and c.owner_id != user.id):
-            raise HTTPException(404, "Personaggio non trovato.")
+        pg_visibile(db, user, data.char_id)
     now = _iso(_now())
     t = Ticket(author_id=user.id, char_id=data.char_id, kind=data.kind, title=title, body=body, status="aperta",
                answer="", messages=[], seen_by_author=True, created_at=now, updated_at=now)
@@ -256,18 +260,6 @@ def add_message(ticket_id: int, data: MessageIn, user: User = Depends(current_us
         t.seen_by_author = False
     if t.recipient_id is not None and user.id != t.recipient_id:
         t.seen_by_recipient = False
-    if t.kind == "comunicazione" and user.id == t.recipient_id:
-        # La proposta del giocatore arriva anche nella richiesta di evoluzione del Master
-        other = evolution.pair_of(db, t)
-        if other is not None and not other.archived_at:
-            om = list(other.messages or [])
-            if len(om) < config.TICKET_MAX_MESSAGES:
-                om.append({"by": user.id, "by_name": user.display_name, "role": user.role, "text": text, "at": now})
-                other.messages = om
-                flag_modified(other, "messages")
-                other.updated_at = now
-                if other.status == "in_esame":
-                    other.status = "aperta"  # proposta nuova: torna tra le richieste da guardare
     db.commit()
     return _out(t, _names(db), _chars(db), user)
 
@@ -283,8 +275,10 @@ def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current
     now = _now()
     if not master and t.author_id != user.id:
         raise HTTPException(403, "Le comunicazioni del Master si commentano con un messaggio.")
-    if t.kind in ("evoluzione", "comunicazione") and data.status == "risolta":
-        raise HTTPException(422, "Un'evoluzione si chiude con «Definisci evoluzione».")
+    if t.kind == "decisione" and data.status in ("risolta", "respinta"):
+        raise HTTPException(422, "Una decisione si chiude con «Decidi»: accettata, accettata con modifiche o rifiutata.")
+    if t.kind == "decisione" and data.status == "ritirata" and t.autore_tipo != "giocatore":
+        raise HTTPException(422, "Si ritirano solo le proposte scritte da un giocatore.")
     if t.kind == "incanto" and data.status == "risolta":
         raise HTTPException(422, "Un incantesimo si approva con «Rivedi e approva»: entra nella libreria e nel grimorio del PG.")
     if t.kind == "incanto" and ("title" in f or "body" in f):
@@ -336,39 +330,22 @@ def patch_ticket(ticket_id: int, data: TicketPatch, user: User = Depends(current
     return _out(t, _names(db), _chars(db), user)
 
 
-@router.post("/{ticket_id}/evoluzione", dependencies=[Depends(require_master)])
-def define_evolution(ticket_id: int, data: EvolveIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master definisce l'evoluzione: passiva nuova tra le skill, meccanica facoltativa della skill, ciclo completato.
-    Chiude la richiesta e la comunicazione al giocatore con la stessa risposta."""
+@router.post("/{ticket_id}/decisione", dependencies=[Depends(require_master)])
+def decide(ticket_id: int, data: DecisioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il decisore chiude una richiesta di decisione: è l'unica via per applicarne l'effetto (D13)."""
     t = _get(db, user, ticket_id)
     _editable(t)
-    if t.kind == "comunicazione":
-        t = evolution.pair_of(db, t) or t
-    if t.kind != "evoluzione":
-        raise HTTPException(422, "Questa richiesta non è un'evoluzione.")
+    if t.kind != "decisione":
+        raise HTTPException(422, "Questa richiesta non è una decisione.")
     if data.version is not None and data.version != t.version:
         raise HTTPException(409, "La richiesta è cambiata in un'altra sessione: ricarica e riprova.")
-    if t.status not in ACTIVE:
-        raise HTTPException(409, "L'evoluzione è già chiusa.")
     try:
-        c, text = evolution.complete(db, t, data)
-    except ValueError as ex:
+        decisioni.risolvi(db, t, data.esito, decisore=user, contenuto=data.contenuto,
+                          motivazione=_clean_text(data.motivazione).strip())
+    except decisioni.DecisioneChiusa as ex:
+        raise HTTPException(409, str(ex)) from None
+    except decisioni.DecisioneNonValida as ex:
         raise HTTPException(422, str(ex)) from None
-    from .. import rules as R
-    errs = R.sheet_errors({"skills": c.skills, "active_skills": c.active_skills, "stats": c.stats or [],
-                           "_changed": {"skills", "active_skills"}})
-    if errs:
-        raise HTTPException(422, " ".join(errs[:3]))
-    now = _iso(_now())
-    for x in (t, evolution.pair_of(db, t)):
-        if x is None or x.archived_at:
-            continue
-        x.answer = text
-        x.status = "risolta"
-        x.closed_at = now
-        x.updated_at = now
-        if x.recipient_id:
-            x.seen_by_recipient = False
     db.commit()
     db.refresh(t)
     return _out(t, _names(db), _chars(db), user)

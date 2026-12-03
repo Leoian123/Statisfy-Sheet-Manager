@@ -1,0 +1,281 @@
+"""Creature: tabelle `creatura` (la voce del bestiario) e `creatura_istanza` (il singolo esemplare), passo 6b della
+migrazione a entità (docs/migrazione/SCHEMA.md §4.6b; D6, D19; scelta tecnica 14).
+
+È il solo modulo che legge e scrive le due tabelle.
+- Una **specie** è una voce del catalogo di tipo `creatura`: bastano id e nome (D6). Nasce quando il Master la nomina
+  per la prima volta, cioè quando una creatura con quel nome entra in uno scontro: `trova_o_crea` è **l'unico punto**
+  in cui il nome libero scritto nella riga di un incontro diventa un id. Prima di creare cerca fra nomi e alias.
+- Un **esemplare** è un portatore come un PG: i suoi PV stanno in `pg_risorsa` (app/risorse.py) e i suoi status in
+  `status_istanza` (app/status_istanze.py), con `creatura_id`. Nasce quando entra in uno scontro o quando si avvia
+  l'incontro della Forgia da cui viene (D234, app/incontri.py), sempre da `fabbrica`.
+Le evocazioni non passano di qui: il loro nome viene dalla meccanica e diventano creature al passo 7.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import catalogo
+from .models import Creatura, CreaturaIstanza
+
+NOME_PREDEFINITO = "Creatura"
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def specie(db: Session, voce_id) -> Creatura | None:
+    """La specie con quell'id; None se l'id manca o non è di una creatura."""
+    return db.get(Creatura, voce_id) if isinstance(voce_id, int) and not isinstance(voce_id, bool) else None
+
+
+def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> Creatura:
+    """La specie con quel nome (o alias); se non c'è nasce come abbozzo, con un solo gesto (D6). Livello di base e
+    rarità restano vuoti, cioè «non ancora definiti»: quelli scritti nella riga dell'incontro sono dell'esemplare."""
+    nome = re.sub(r"\s+", " ", str(nome or "")).strip()[:catalogo.NOME_MAX] or NOME_PREDEFINITO
+    voce = catalogo.trova(db, "creatura", nome)
+    if voce is None:
+        voce = catalogo.crea(db, "creatura", nome, creata_da=creata_da)
+    c = db.get(Creatura, voce.id)
+    if c is None:
+        c = Creatura(voce_id=voce.id, voce=voce)
+        db.add(c)
+        db.flush()
+    return c
+
+
+# ---------------------------------------------------------------- la riga di un incontro (D68)
+
+def _vuoto(v) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def per_incontro(db: Session) -> list[dict]:
+    """Le specie che si propongono quando il Master aggiunge una creatura a un incontro (D68), archiviate escluse:
+    [{id, nome, alias, livello_base, rarita (chiave), rarita_nome}]. Livello e rarità vuoti = la specie non propone
+    nulla per quel campo."""
+    return [{k: d[k] for k in ("id", "nome", "alias", "livello_base", "rarita", "rarita_nome")}
+            for d in definizioni(db) if not d["archiviata"]]
+
+
+def riga_incontro(db: Session, riga: dict, *, rigida: bool = True) -> dict:
+    """La riga di un incontro (`creatura_id`, `name`, `level`, `rarity`, più ciò che porta) completata con ciò che
+    propone il Bestiario (D68). **L'unico punto** in cui livello di base e rarità di una specie entrano in una riga.
+    - La specie è quella di `creatura_id`; senza id, quella che ha già quel nome (o alias). Qui non nasce nessuna
+      specie: un nome nuovo resta un nome, e diventa una voce quando la creatura entra in uno scontro (D6).
+    - `level` e `rarity` **vuoti** prendono livello di base e rarità della specie; se la riga li porta, vince la riga:
+      valgono per quell'esemplare e la specie non cambia. Se la specie non li ha restano vuoti, e chi chiama fa ciò
+      che faceva prima.
+    - `rarity` esce come chiave della scala (`rules.rarita_chiave`); un testo che non è una rarità resta com'è.
+    - `name` vuoto con una specie = il nome della specie.
+    `rigida`: un `creatura_id` che non è di una specie è un errore; altrimenti si ignora e si guarda il nome."""
+    from . import rules  # import locale, come sotto
+    r = dict(riga)
+    sid = r.pop("creatura_id", None)
+    c = None
+    if sid is not None:
+        c = specie(db, sid)
+        if c is None and rigida:
+            raise CreaturaNonValida("Creatura non trovata nel Bestiario.")
+    if c is None and isinstance(r.get("name"), str) and r["name"].strip():
+        voce = catalogo.trova(db, "creatura", r["name"])
+        c = db.get(Creatura, voce.id) if voce is not None else None
+    if c is not None:
+        r["creatura_id"] = c.voce_id
+        if _vuoto(r.get("name")):
+            r["name"] = c.voce.nome
+        if _vuoto(r.get("level")) and c.livello_base is not None:
+            r["level"] = c.livello_base
+        if _vuoto(r.get("rarity")) and c.rarita:
+            r["rarity"] = c.rarita
+    if not _vuoto(r.get("rarity")):
+        r["rarity"] = rules.rarita_chiave(r["rarity"]) or r["rarity"]
+    return r
+
+
+# ---------------------------------------------------------------- editor del catalogo (Mondo → Bestiario)
+
+LIVELLO_MAX = 9999
+_MANCA = object()  # in `modifica`: campo non indicato
+
+
+class CreaturaNonValida(ValueError):
+    pass
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise CreaturaNonValida(str(e)) from None
+
+
+def _esiste(db: Session, creatura_id) -> Creatura:
+    c = db.get(Creatura, creatura_id) if isinstance(creatura_id, int) and not isinstance(creatura_id, bool) else None
+    if c is None:
+        raise CreaturaNonValida("Creatura non trovata.")
+    return c
+
+
+def _livello(v) -> int | None:
+    if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= LIVELLO_MAX):
+        raise CreaturaNonValida(f"Il livello di base va da 0 a {LIVELLO_MAX}, oppure vuoto (non ancora definito).")
+    return v
+
+
+def _rarita(v) -> str | None:
+    """La rarità della specie: la **chiave** di una rarità della scala chiusa (passo 9, SCHEMA §10), oppure vuota =
+    non ancora definita. Si riconosce con `rules.rarita_chiave`, l'unico punto che legge una rarità."""
+    from . import rules  # import locale: questo modulo non dipende dalle regole per il resto
+    v = str(v or "").strip() or None
+    if v is None:
+        return None
+    k = rules.rarita_chiave(v)
+    if k is None:
+        raise CreaturaNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITA_CHIAVI)}.")
+    return k
+
+
+def _nome_rarita(k: str | None) -> str:
+    from . import rules
+    return rules.rarita_nome(k)
+
+
+def definizioni(db: Session) -> list[dict]:
+    """Le specie del bestiario in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, livello_base,
+    rarita (chiave), rarita_nome, alias, stato, abbozzo, archiviata, esemplari: quanti esemplari ne esistono}]. `abbozzo` = nata da un nome
+    scritto in un incontro e non ancora curata dal Master (D6)."""
+    tutte = sorted(db.scalars(select(Creatura)), key=lambda c: c.voce.nome_norm)
+    alias = catalogo.alias_di(db, [c.voce_id for c in tutte])
+    quanti: dict[int, int] = {}
+    for cid in db.scalars(select(CreaturaIstanza.creatura_id)):
+        quanti[cid] = quanti.get(cid, 0) + 1
+    return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
+             "livello_base": c.livello_base, "rarita": c.rarita, "rarita_nome": _nome_rarita(c.rarita),
+             "cavalcabile": bool(c.cavalcabile), "alias": alias.get(c.voce_id, []),
+             "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
+             "esemplari": quanti.get(c.voce_id, 0)} for c in tutte]
+
+
+def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base: int | None = None,
+         rarita: str | None = None, alias=(), creata_da: int | None = None, abbozzo: bool = False) -> Creatura:
+    """Nuova specie del bestiario, creata dall'editor: nasce definita, oppure abbozzo se nasce al volo (`abbozzo`, D6:
+    dall'editor delle meccaniche, la specie di un'evocazione, D368). Livello di base e rarità possono restare vuoti."""
+    livello_base, rarita = _livello(livello_base), _rarita(rarita)
+    voce = _voce(catalogo.crea, db, "creatura", nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
+    c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita=rarita, voce=voce)
+    db.add(c)
+    db.flush()
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    return c
+
+
+def modifica(db: Session, creatura_id: int, *, nome=_MANCA, descrizione=_MANCA, livello_base=_MANCA, rarita=_MANCA,
+             alias=_MANCA) -> Creatura:
+    """Cambia una specie: gli esemplari la indicano per id e la seguono. Un abbozzo curato dal Master diventa una voce
+    definita. Livello e rarità degli esemplari già nati restano i loro."""
+    c = _esiste(db, creatura_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, c.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, c.voce, descrizione)
+    if livello_base is not _MANCA:
+        c.livello_base = _livello(livello_base)
+    if rarita is not _MANCA:
+        c.rarita = _rarita(rarita)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, c.voce, alias or ())
+    catalogo.definisci(db, c.voce)
+    db.flush()
+    return c
+
+
+def archivia(db: Session, creatura_id: int, archiviata: bool = True) -> Creatura:
+    """Una specie archiviata non si propone più nel bestiario; i suoi esemplari restano, con PV e status."""
+    c = _esiste(db, creatura_id)
+    catalogo.imposta_stato(db, c.voce, archiviata)
+    return c
+
+
+def nuovo_esemplare(db: Session, creatura: Creatura, *, nome: str | None = None, livello: int = 0,
+                    scontro_id: int | None = None, incontro_id: int | None = None) -> CreaturaIstanza:
+    """Un esemplare della specie. `nome` = come si mostra («Lupo A»); vuoto = il nome della specie. `incontro_id` =
+    l'incontro della Forgia da cui nasce (D234)."""
+    e = CreaturaIstanza(creatura_id=creatura.voce_id, nome=(str(nome).strip()[:80] or None) if nome else None,
+                        livello=max(0, int(livello or 0)), scontro_id=scontro_id, incontro_id=incontro_id, viva=True,
+                        created_at=_ora(), creatura=creatura)
+    db.add(e)
+    db.flush()
+    return e
+
+
+def esemplare(db: Session, esemplare_id) -> CreaturaIstanza | None:
+    return db.get(CreaturaIstanza, esemplare_id) if isinstance(esemplare_id, int) and not isinstance(esemplare_id, bool) else None
+
+
+def nome_di(e: CreaturaIstanza) -> str:
+    return e.nome or e.creatura.voce.nome
+
+
+def dello_scontro(db: Session, scontro_id: int) -> list[CreaturaIstanza]:
+    return list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.scontro_id == scontro_id)
+                           .order_by(CreaturaIstanza.id)))
+
+
+def dell_incontro(db: Session, incontro_id: int) -> list[CreaturaIstanza]:
+    """Gli esemplari nati dall'incontro (D234), nell'ordine in cui sono nati, vivi e no."""
+    return list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.incontro_id == incontro_id)
+                           .order_by(CreaturaIstanza.id)))
+
+
+def entra_in_scontro(db: Session, esemplare_ids: list[int], scontro_id: int) -> None:
+    """Lega allo scontro gli esemplari che vi entrano: quelli nati prima che lo scontro avesse un id e quelli di un
+    incontro che c'erano già (D236). `scontro_id` = l'ultimo scontro in cui l'esemplare è entrato."""
+    for i in esemplare_ids:
+        e = esemplare(db, i)
+        if e is not None:
+            e.scontro_id = scontro_id
+    db.flush()
+
+
+def fabbrica(db: Session, creata_da: int | None, *, scontro_id: int | None = None,
+             incontro_id: int | None = None):
+    """Chi fa nascere gli esemplari per `portatore_motore.creature_da_righe` (`esemplare`): uno per ogni creatura di
+    una riga, salvato. La riga indica la specie per id (`creatura_id`, D68); se porta solo un nome libero, quello
+    diventa una voce del bestiario in un punto solo (`trova_o_crea`), che la trova per nome o alias oppure la crea come
+    abbozzo (D6). Ritorna (la funzione, l'elenco degli id nati). È l'unico modo in cui nasce un esemplare: dallo
+    scontro e dall'«Avvia» di un incontro (D234)."""
+    nati: list[int] = []
+
+    def nasce(nome_specie: str, nome: str, livello: int, specie_id: int | None = None) -> int:
+        c = specie(db, specie_id) or trova_o_crea(db, nome_specie, creata_da=creata_da)
+        e = nuovo_esemplare(db, c, nome=nome if catalogo.norm(nome) != c.voce.nome_norm else None, livello=livello,
+                            scontro_id=scontro_id, incontro_id=incontro_id)
+        nati.append(e.id)
+        return e.id
+    return nasce, nati
+
+
+def segna(e: CreaturaIstanza, viva: bool) -> None:
+    if bool(e.viva) != bool(viva):
+        e.viva = bool(viva)
+
+
+def togli_estranei(db: Session, scontro_id: int, presenti: set[int]) -> int:
+    """Toglie gli esemplari dello scontro che non sono più fra i suoi combattenti (un «Annulla» dopo aver aggiunto
+    creature). Con loro spariscono PV e status (ON DELETE CASCADE). Un esemplare di un incontro (D234) esisteva prima
+    dello scontro: esce dallo scontro e resta dell'incontro, con ciò che ha. Ritorna quanti."""
+    via = [e for e in dello_scontro(db, scontro_id) if e.id not in presenti]
+    for e in via:
+        if e.incontro_id is not None:
+            e.scontro_id = None
+        else:
+            db.delete(e)
+    if via:
+        db.flush()
+    return len(via)

@@ -1,27 +1,35 @@
 """Forgia del Master: logica dei wizard (porting di mockup/screens/wizards-master.js e wizards-magia.js).
 
-Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e quattro funzioni pure:
+Ogni wizard ha una bozza libera (`draft`, dict JSON con i campi del modulo) e tre funzioni pure:
   check(d, ctx)   -> un messaggio per passo ("" = passo valido)
   compute(d, ctx) -> valori calcolati per l'anteprima (numeri, formule, requisiti)
   build(d, ctx)   -> voce della libreria {name, summary, ...}
-  apply(e, pg)    -> modifica il PG assegnato (dict con stats/skills/active_skills/titles) e ritorna i messaggi
+Un titolo, una skill, un incantesimo o un miracolo si assegnano dando al PG la voce del catalogo (app/titoli.py,
+app/pg_abilita.py), non scrivendo una copia sulla scheda. Il wizard Oggetto (oggetti, pacchetto C) crea una definizione
+del catalogo degli oggetti (app/oggetti.py, l'unico che la scrive) e, se il Master lo chiede, ne dà copie a un PG.
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
-  {"chars": [{id, name, level, classe, exp_pct, stats, skills, active_skills, titles, reputation, ri, derived}],
-   "library": {kind: [voce, ...]}}
+  {"chars": [{id, name, level, classe, exp_pct, stats, titles (del catalogo), reputation, ri, derived}],
+   "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]},
+   "sfere", "dei": le definizioni di app/sfere.py e app/dei.py, "categorie_skill": {tipo della skill: id della categoria}}
+
+**Le voci indicano le entità per id.** La bozza di un wizard arriva con la chiave del dio («luxor») e il codice delle
+sfere («Vis»), che non cambiano mai: qui diventano id (`dio_id`, `sfera_id`, `categoria_id`) e la voce costruita non
+porta né nomi né codici. I nomi servono solo a mostrare, e si leggono dal catalogo in quel momento (`riepilogo`).
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from typing import Any, Callable
 
 from . import mech as MECH
 from . import rules as R
+from .catalogo import norm
 from .png import genera as PNG
 
 KIND_LABEL = {"skills": "Skill", "classes": "Classi", "races": "Razze", "titles": "Titoli", "npcs": "PNG",
-              "encounters": "Incontri", "spells": "Incantesimi", "miracles": "Miracoli",
-              "items": "Oggetti"}
+              "encounters": "Incontri", "spells": "Incantesimi", "miracles": "Miracoli", "items": "Oggetti"}
 # Un singolo elemento («Titolo: «Drago» aggiunto»), non la categoria
 KIND_ONE = {"skills": "Skill", "classes": "Classe", "races": "Razza", "titles": "Titolo", "npcs": "PNG",
             "encounters": "Incontro", "spells": "Incantesimo", "miracles": "Miracolo", "items": "Oggetto"}
@@ -30,12 +38,41 @@ KINDS = list(KIND_LABEL)
 
 
 # ---------- Meccanica strutturata (passo «Meccanica» di incantesimi, miracoli e skill) ----------
-def mech_msg(d: dict, required: bool = False) -> str:
-    """Passo Meccanica: facoltativo per le skill (senza `mech` resta descrittiva), obbligatorio per incantesimi e miracoli."""
-    raw = d.get("mech")
+def resource_codes(ctx: dict | None) -> list[str]:
+    """Codici delle risorse del catalogo (ctx["risorse"] = definizioni di app/risorse.py)."""
+    return [r["codice"] for r in (ctx or {}).get("risorse") or []]
+
+
+def mech_catalog_errors(m, ctx: dict | None) -> list[str]:
+    """Ciò che di una meccanica si controlla sul catalogo, se il contesto lo porta: le risorse (ctx["risorse"]) e i
+    tipi di danno (ctx["tipi_danno"], la tabella di app/status.tipi_danno; D41) e gli status (ctx["status_noto"], la
+    funzione che dice se un nome è uno status del catalogo; D4: niente status liberi)."""
+    ctx = ctx or {}
+    # D368: l'editor indica la risorsa per id (`voce:<id>`); il codice resta accettato
+    codici = {r["codice"]: r["id"] for r in ctx.get("risorse") or [] if "id" in r}
+    errs = MECH.resource_errors(m, codici or resource_codes(ctx)) if "risorse" in ctx else []
+    errs += MECH.damage_type_errors(m, ctx["tipi_danno"]) if "tipi_danno" in ctx else []
+    return errs + (MECH.status_errors(m, ctx["status_noto"]) if "status_noto" in ctx else [])
+
+
+def _con_tipo(raw: Any, tipo: str | None) -> Any:
+    """La meccanica della bozza con il tipo che il wizard le darà salvando (`mech_final`): le regole di un tipo (per
+    esempio la potenza, solo dei miracoli) si verificano già al passo Meccanica."""
+    if not tipo or not isinstance(raw, dict):
+        return raw
+    return {**raw, "tipo": "passiva" if raw.get("tipo") == "passiva" else tipo}
+
+
+def mech_msg(d: dict, required: bool = False, ctx: dict | None = None, tipo: str | None = None) -> str:
+    """Passo Meccanica: facoltativo per le skill (senza `mech` resta descrittiva), obbligatorio per incantesimi e miracoli.
+    Il costo e l'azione «risorsa» devono indicare una risorsa che esiste nel catalogo, e ogni formula un tipo di danno
+    che esiste."""
+    raw = _con_tipo(d.get("mech"), tipo)
     if not raw:
         return "Definisci la meccanica: parti da un modello o da zero." if required else ""
     m, errs = MECH.parse(raw)
+    if m and not errs:
+        errs = mech_catalog_errors(m, ctx)
     if errs:
         return errs[0]
     return "Aggiungi almeno un effetto alla meccanica." if required and m and not m.effetti else ""
@@ -49,10 +86,11 @@ def mech_final(d: dict, tipo: str, cost: Any = None, res: str = "MP", cd: Any = 
     m = dict(raw)
     m["tipo"] = "passiva" if m.get("tipo") == "passiva" else tipo
     costi = list(m.get("costi") or [])
-    has_launch = any(k.get("per", "lancio") == "lancio" and k.get("risorsa") in ("MP", "SP", "KI", "HP", "FEDE")
-                     for k in costi if isinstance(k, dict))
+    has_launch = any(k.get("per", "lancio") == "lancio" and k.get("risorsa") not in MECH.COSTI_SPECIALI
+                     for k in costi if isinstance(k, dict))  # un costo al lancio in una risorsa qualsiasi
     if not has_launch and cost and m["tipo"] != "passiva":  # il costo calcolato dal wizard, se il Master non ne ha messo uno
-        m["costi"] = [{"risorsa": res if res in MECH.RESOURCES else "MP", "valore": cost, "per": "lancio"}, *costi][:4]
+        res = res if isinstance(res, str) and re.fullmatch(r"[A-Z][A-Z0-9]{0,9}", res) else "MP"
+        m["costi"] = [{"risorsa": res, "valore": cost, "per": "lancio"}, *costi][:4]
     if not (m.get("cooldown") or {}).get("valore") and cd:
         m["cooldown"] = {"valore": int(cd), "unita": "turni"}
     et = [str(x) for x in (m.get("etichette") or [])]
@@ -75,22 +113,28 @@ def mech_ops(m: dict | None) -> str:
 
 
 def with_mech(check: Callable, compute: Callable, at: int = -1, required: bool = False,
-              final: Callable | None = None) -> tuple[Callable, Callable]:
+              final: Callable | None = None, tipo: str | None = None) -> tuple[Callable, Callable]:
     """Aggiunge il passo Meccanica a un wizard (in posizione `at`, default penultimo) e la sua descrizione
-    all'anteprima. `final(d, ctx)` dà la meccanica come verrà salvata (costo e ricarica del wizard compresi)."""
+    all'anteprima. `final(d, ctx)` dà la meccanica come verrà salvata (costo e ricarica del wizard compresi).
+    `tipo` = il tipo che il wizard dà alla meccanica (incantesimo, miracolo): si valida con quello."""
     def c(d: dict, ctx: dict) -> list[str]:
         msgs = check(d, ctx)
         i = at if at >= 0 else len(msgs) - 1
-        return msgs[:i] + [mech_msg(d, required)] + msgs[i:]
+        return msgs[:i] + [mech_msg(d, required, ctx, tipo)] + msgs[i:]
 
     def k(d: dict, ctx: dict) -> dict:
         out = compute(d, ctx)
-        raw = d.get("mech")
+        raw = _con_tipo(d.get("mech"), tipo)
         if raw:
             m, errs = MECH.parse(raw)
+            if m and not errs:
+                errs = mech_catalog_errors(m, ctx)
             if m and not errs and final:
                 done = final(d, ctx)
                 m = MECH.parse(done)[0] if done else m
+            nomi = ctx.get("con_nomi")  # D356, D368: la bozza indica le voci per id; il riepilogo dice il nome
+            if m and nomi:
+                m = MECH.parse(nomi(MECH.dump(m)))[0] or m
             out["mech"] = {"text": MECH.describe(m) if m else "", "errors": errs}
         else:
             out["mech"] = None
@@ -164,6 +208,19 @@ def name_taken(ctx: dict, kind: str, name: str, extra: list[str] | None = None) 
     return any(txt(x.get("name")).lower() == n for x in lib(ctx, kind)) or any(txt(x).lower() == n for x in (extra or []))
 
 
+CATALOGO_TIPO = {"skills": "skill", "spells": "incantesimo", "miracles": "miracolo"}  # ciò che la Forgia scrive nel catalogo delle abilità
+
+
+def in_catalogo(ctx: dict, kind: str, name: Any) -> str:
+    """Messaggio se nel catalogo delle abilità c'è già una voce di quel tipo con quel nome o alias (D34: il nome è
+    unico dentro lo stesso tipo); "" se è libero. ctx["nomi_catalogo"] = app/abilita.nomi_presi."""
+    n = norm(name)
+    if n and n in ((ctx.get("nomi_catalogo") or {}).get(CATALOGO_TIPO.get(kind, "")) or ()):
+        return (f"«{txt(name)}» esiste già nel catalogo delle abilità: scegli un altro nome, oppure modifica quella "
+                "che c'è da Mondo → Abilità.")
+    return ""
+
+
 def char_by_id(ctx: dict, cid: Any) -> dict | None:
     i = as_int(cid, 1, 10 ** 9)
     return next((c for c in ctx.get("chars") or [] if c["id"] == i), None) if i else None
@@ -184,7 +241,8 @@ def skill_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     att = d.get("mode") == "attiva"
     s0 = ("dai un nome alla skill (almeno 2 caratteri)." if len(name) < 2
-          else f"«{name}» esiste già nella libreria." if name_taken(ctx, "skills", name) else "")
+          else f"«{name}» esiste già nella libreria." if name_taken(ctx, "skills", name)
+          else in_catalogo(ctx, "skills", name))
     if d.get("type") not in R.SKILL_TYPES:
         s0 = s0 or "scegli il tipo della skill."
     s1 = ""
@@ -222,10 +280,8 @@ def skill_check(d: dict, ctx: dict) -> list[str]:
     c = char_by_id(ctx, d.get("charId"))
     if d.get("charId") not in (None, "") and c is None:
         s4 = "personaggio non trovato."
-    elif c:
-        lst_ = c["active_skills"] if att else c["skills"]
-        if any(txt(x.get("name")).lower() == name.lower() for x in lst_):
-            s4 = f"{c['name']} ha già una skill chiamata «{name}»."
+    # una skill nuova è una definizione nuova del catalogo: il PG non può conoscerla già. Le skill con lo stesso nome
+    # scritte sulla scheda prima del catalogo non contano più (D59)
     return [s0, s1, s2, s3, s4]
 
 
@@ -253,9 +309,10 @@ def skill_build(d: dict, ctx: dict) -> dict:
     att = d.get("mode") == "attiva"
     rows = [{"what": txt(r.get("what")), "unit": r.get("unit") or "%", "vals": [R.clean(as_num(v) or 0) for v in lst(r.get("vals"))[:R.SKILL_GRADES]]}
             for r in _skill_rows(d)]
-    g1 = R.grade_text(rows, 1) or "—"
-    return {
+    e = {
         "name": txt(d.get("name")), "type": d.get("type"), "mode": "attiva" if att else "passiva",
+        # la categoria del catalogo che corrisponde al tipo scelto nel wizard (D60), per id
+        "categoria_id": (ctx.get("categorie_skill") or {}).get(d.get("type")),
         "res": d.get("res") if att else None, "cost": as_int(d.get("cost"), 1, 99999) if att else None,
         "cd": as_int(d.get("cd"), 0, 99) if att else None, "effect": txt(d.get("effect")), "perGrade": rows,
         "costRedPerGrade": R.clean(as_num(d.get("costRed")) or 0) if att else 0, "passiveX": txt(d.get("passiveX")),
@@ -263,31 +320,39 @@ def skill_build(d: dict, ctx: dict) -> dict:
         "method": txt(d.get("method")) or "Level up", "assignedTo": c["id"] if c else None,
         "mech": mech_final(d, "skill" if att else "passiva", as_int(d.get("cost"), 1, 99999) if att else None,
                            str(d.get("res") or "SP"), as_int(d.get("cd"), 0, 99) if att else None, [d.get("type")]),
-        "summary": f"{d.get('type')} · {'attiva, ' + R.fmt_n(as_num(d.get('cost')) or 0) + ' ' + str(d.get('res')) + ', cd ' + R.fmt_n(as_num(d.get('cd')) or 0) if att else 'passiva'}"
-                   f" · Grado I: {g1}" + (f" · assegnata a {c['name']}" if c else ""),
     }
-
-
-def skill_apply(e: dict, pg: dict) -> list[str]:
-    if e["mode"] == "attiva":
-        pg["active_skills"].append({"name": e["name"], "effect": e["effect"], "lvl": 1, "pct": 0,
-                                    "cost": f"{e['cost']} {e['res']}", "cd": e["cd"], "kind": "Skill",
-                                    **({"mech": e["mech"]} if e.get("mech") else {})})
-        return [f"{pg['name']}: nuova skill attiva «{e['name']}», Grado I · 0%."]
-    pg["skills"].append({"name": e["name"], "lvl": 1, "pct": 0, "type": e["type"],
-                         **({"mech": e["mech"]} if e.get("mech") else {})})
-    return [f"{pg['name']}: nuova skill «{e['name']}», Grado I · 0%."]
+    return {**e, "summary": riepilogo("skills", e)}
 
 
 # ======================================================================
 # 2. CLASSE
+# D357: la Forgia chiede solo il nome, come il Catalogo (D6). Ciò che ha un pezzo vero ci va, per id: l'abilità
+# iniziale è una **concessione** della classe (un'abilità del catalogo), l'equipaggiamento sono concessioni di oggetti
+# (D170), il tipo «base» è `scelta_creazione`. Il resto (focus, sblocco, maestro, livello minimo, statistiche chiave,
+# percorso dei talenti) va nella descrizione (app/classi.da_forgia). Le bozze scritte prima (abilità e oggetti come
+# testo: `abMode`, `ab`, `equip[].name`) si leggono ancora: il loro testo va nella descrizione.
 # ======================================================================
+def ids(v: Any) -> list[int]:
+    """Gli id (interi positivi, senza doppioni, nell'ordine) di un elenco della bozza; il resto si ignora."""
+    out: list[int] = []
+    for x in lst(v):
+        i = as_int(x, 1, 10 ** 9)
+        if i is not None and i not in out:
+            out.append(i)
+    return out
+
+
 def _class_skill(d: dict, ctx: dict) -> dict | None:
+    """L'abilità iniziale scritta come testo (bozze di prima di D357): solo per la descrizione."""
+    if d.get("abId") not in (None, ""):
+        return None
     if d.get("abMode") == "lib":
         s = next((x for x in lib(ctx, "skills") if x.get("name") == d.get("abLib")), None)
         return {"name": s["name"], "res": s.get("res"), "cost": s.get("cost"), "cd": s.get("cd"), "effect": s.get("effect", ""),
                 "mode": s.get("mode", "attiva"), "fromLibrary": True} if s else None
     ab = dct(d.get("ab"))
+    if not filled(ab.get("name")):
+        return None
     return {"name": txt(ab.get("name")), "res": ab.get("res") or "SP", "cost": as_int(ab.get("cost"), 1, 99999),
             "cd": as_int(ab.get("cd"), 0, 99), "effect": txt(ab.get("effect")), "mode": "attiva", "fromLibrary": False}
 
@@ -296,72 +361,82 @@ def _skill_line(s: dict | None) -> str:
     if not s:
         return ""
     if s.get("mode") == "attiva":
-        return f"{R.fmt_n(R.num(s.get('cost')))} {s.get('res')} · {s.get('effect')} · cooldown {R.fmt_n(R.num(s.get('cd')))} turni"
+        costo = f"{R.fmt_n(R.num(s.get('cost')))} {s.get('res')}" if s.get("cost") is not None else ""
+        cd = f"cooldown {R.fmt_n(R.num(s.get('cd')))} turni" if s.get("cd") is not None else ""
+        return " · ".join(x for x in (costo, txt(s.get("effect")), cd) if x)
     return f"Passiva · {s.get('effect')}"
+
+
+def _equip(d: dict) -> tuple[list[dict], list[dict]]:
+    """L'equipaggiamento della bozza: ([{oggetto_id, qty}] dal catalogo, [{name, note}] scritti come testo prima di
+    D357). Una riga senza oggetto si ignora."""
+    cat, testo = [], []
+    for x in lst(d.get("equip")):
+        x = dct(x)
+        oid = as_int(x.get("oggetto_id"), 1, 10 ** 9)
+        if oid is not None:
+            cat.append({"oggetto_id": oid, "qty": as_int(x.get("qty"), 1, 10 ** 6) or 1})
+        elif filled(x.get("name")):
+            testo.append({"name": txt(x.get("name")), "note": txt(x.get("note"))})
+    return cat, testo
 
 
 def class_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
-    base_names = [c["name"] for c in R.CLASSES]
-    s0 = ("dai un nome alla classe." if len(name) < 2
-          else f"la classe «{name}» esiste già." if name_taken(ctx, "classes", name, base_names)
-          else "" if filled(d.get("focus"), 5) else "descrivi la classe e il suo focus.")
-    if not s0 and d.get("ctype") not in R.CLASS_LABEL:
-        s0 = "scegli il tipo di classe."
-    s1 = ""
-    if d.get("ctype") != "base" and not filled(d.get("unlock"), 10):
-        s1 = "spiega come si sblocca giocando (almeno 10 caratteri)."
-    elif d.get("minLevel") not in (None, "") and as_int(d.get("minLevel"), 1, 999) is None:
-        s1 = "il livello minimo va da 1 a 999, o lascialo vuoto."
-    elif not lst(d.get("keyStats")):
-        s1 = "scegli almeno una statistica chiave."
-    s2 = ""
-    if d.get("abMode") == "lib":
-        if not _class_skill(d, ctx):
-            s2 = "scegli una skill della libreria."
-    else:
-        ab = dct(d.get("ab"))
-        if not filled(ab.get("name"), 2):
-            s2 = "dai un nome all'abilità."
-        elif as_int(ab.get("cost"), 1, 99999) is None:
-            s2 = "indica il costo (intero ≥ 1)."
-        elif as_int(ab.get("cd"), 0, 99) is None:
-            s2 = "indica il cooldown in turni (0–99)."
-        elif not filled(ab.get("effect"), 5):
-            s2 = "descrivi l'effetto dell'abilità."
-    eq = [x for x in lst(d.get("equip")) if isinstance(x, dict)]
-    s3 = ("indica almeno un oggetto di equipaggiamento iniziale." if not any(filled(x.get("name"), 2) for x in eq)
-          else "una riga di equipaggiamento ha la nota ma non il nome."
-          if any(not filled(x.get("name")) and filled(x.get("note")) for x in eq) else "")
+    s0 = ("dai un nome alla classe." if not name
+          else f"la classe «{name}» esiste già: è nel catalogo delle classi (Mondo → Catalogo → Classi)."
+          if name_taken(ctx, "classes", name, ctx.get("classi_presi") or [])
+          else "scegli un tipo di classe fra quelli proposti, o nessuno." if d.get("ctype") not in (None, "", *R.CLASS_LABEL)
+          else "")
+    s1 = ("il livello minimo va da 1 a 999, o lascialo vuoto."
+          if d.get("minLevel") not in (None, "") and as_int(d.get("minLevel"), 1, 999) is None else "")
+    s2 = ("l'abilità iniziale si sceglie dal catalogo, per id." if d.get("abId") not in (None, "")
+          and as_int(d.get("abId"), 1, 10 ** 9) is None else "")
+    righe = [dct(x) for x in lst(d.get("equip"))]
+    eq = _equip(d)[0]
+    s3 = ("la quantità di un oggetto è un intero da 1 in su."
+          if any(x.get("qty") not in (None, "") and as_int(x.get("qty"), 1, 10 ** 6) is None for x in righe)
+          else "un oggetto compare due volte: tienine una riga sola, con la quantità."
+          if len(eq) != len({x["oggetto_id"] for x in eq}) else "")
     return [s0, s1, s2, s3]
 
 
 def class_compute(d: dict, ctx: dict) -> dict:
     sk = _class_skill(d, ctx)
     return {"skill": sk, "skill_line": _skill_line(sk), "label": R.CLASS_LABEL.get(d.get("ctype") or "", ""),
-            "from_options": [c["name"] for c in R.CLASSES] + [x["name"] for x in lib(ctx, "classes")]}
+            "from_options": list(ctx.get("classi_catalogo") or [])}  # le classi del catalogo (passo 11)
 
 
 def class_build(d: dict, ctx: dict) -> dict:
-    sk = _class_skill(d, ctx) or {}
-    eq = [{"name": txt(x.get("name")), "note": txt(x.get("note"))} for x in lst(d.get("equip")) if isinstance(x, dict) and filled(x.get("name"))]
+    sk = _class_skill(d, ctx)
+    eq, eq_testo = _equip(d)
     name = txt(d.get("name"))
     tal = dct(d.get("tal"))
-    ctype = d.get("ctype")
+    ctype = d.get("ctype") if d.get("ctype") in R.CLASS_LABEL else None
+    ab_id = as_int(d.get("abId"), 1, 10 ** 9)
+    key = [str(k) for k in lst(d.get("keyStats"))]
+    parti = [R.CLASS_LABEL.get(ctype or "", ""), "abilità iniziale" if ab_id or sk else "",
+             f"{len(eq) + len(eq_testo)} oggett{'o' if len(eq) + len(eq_testo) == 1 else 'i'}" if eq or eq_testo else "",
+             f"stat {'/'.join(key)}" if key else ""]
     return {
         "name": name, "type": ctype, "focus": txt(d.get("focus")),
         "unlock": "Disponibile alla creazione" if ctype == "base" else txt(d.get("unlock")),
         "from": d.get("from") or None, "teacher": txt(d.get("teacher")),
-        "minLevel": as_int(d.get("minLevel"), 1, 999), "keyStats": [str(k) for k in lst(d.get("keyStats"))],
-        "skill": sk, "equip": eq, "talents": {str(lv): txt(tal.get(str(lv))) for lv in R.TALENT_LEVELS},
-        "class": {"id": slug(name), "name": name, "skill": sk.get("name"), "skill_text": _skill_line(sk),
-                  "equip": [f"{e['name']} ({e['note']})" if e["note"] else e["name"] for e in eq]},
-        "summary": f"{R.CLASS_LABEL.get(ctype, '')} · abilità {sk.get('name')} · stat {'/'.join(map(str, lst(d.get('keyStats'))))}",
+        "minLevel": as_int(d.get("minLevel"), 1, 999), "keyStats": key,
+        # D357: l'abilità iniziale e l'equipaggiamento sono concessioni della classe, per id
+        "abilita_id": ab_id, "equip": eq,
+        **({"skill": sk, "skill_text": _skill_line(sk)} if sk else {}), **({"equip_testo": eq_testo} if eq_testo else {}),
+        "talents": {str(lv): txt(tal.get(str(lv))) for lv in R.TALENT_LEVELS if filled(tal.get(str(lv)))},
+        "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
 
 # ======================================================================
 # 3. RAZZA (deciso: statistiche e talenti razziali liberi, senza limiti fissi)
+# D357: solo il nome è obbligatorio. I talenti razziali e le lingue sono abilità del catalogo che la razza concede
+# (`traitIds`, `langIds`, per id); i modificatori sono la lista di statistiche della razza. Origine, durata della vita,
+# rapporti e come la ottiene un Immortale vanno nella descrizione. Le bozze di prima (talenti e lingue come testo:
+# `traits`, `langs`) si leggono ancora: il loro testo va nella descrizione.
 # ======================================================================
 def _race_mods(d: dict) -> dict:
     out: dict[str, float] = {}
@@ -372,23 +447,26 @@ def _race_mods(d: dict) -> dict:
     return out
 
 
+def _langs_testo(d: dict) -> list[str]:
+    v = d.get("langs")
+    return [s.strip() for s in (v if isinstance(v, str) else ",".join(map(str, lst(v)))).split(",") if s.strip()]
+
+
 def race_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
-    s0 = ("dai un nome alla razza." if len(name) < 2
-          else f"«{name}» esiste già nella libreria." if name_taken(ctx, "races", name)
-          else "scegli l'origine o il regno." if not filled(d.get("origin"))
-          else "" if filled(d.get("desc"), 10) else "scrivi una descrizione (almeno 10 caratteri).")
+    s0 = ("dai un nome alla razza." if not name
+          else f"«{name}» esiste già: è nel catalogo delle razze (Mondo → Catalogo → Razze)."
+          if name_taken(ctx, "races", name, ctx.get("razze_presi") or []) else "")
     tr = [t for t in lst(d.get("traits")) if isinstance(t, dict)]
-    ok = [t for t in tr if filled(t.get("name"), 2) and filled(t.get("effect"), 5)]
-    s1 = ("aggiungi almeno un talento razziale con nome ed effetto." if not ok
-          else "completa o togli i talenti a metà."
-          if any((filled(t.get("name")) or filled(t.get("effect"))) and not (filled(t.get("name"), 2) and filled(t.get("effect"), 5)) for t in tr)
-          else "")
+    s1 = ("completa o togli i talenti scritti a metà (nome ed effetto)."
+          if any(filled(t.get("effect")) and not filled(t.get("name")) for t in tr) else "")
     s2 = ""
     seen = set()
     for i, r in enumerate(lst(d.get("mods"))):
         r = dct(r)
         code = txt(r.get("code")).upper()
+        if not code and r.get("val") in (None, "", 0, "0"):
+            continue  # riga vuota: si ignora
         if not re.fullmatch(r"[A-Z]{2,5}", code):
             s2 = f"riga {i + 1}: scegli la statistica."
             break
@@ -396,20 +474,20 @@ def race_check(d: dict, ctx: dict) -> list[str]:
             s2 = f"{code} compare due volte: somma i valori in una riga."
             break
         seen.add(code)
-        if as_int(r.get("val"), -99999, 99999) is None:
+        if r.get("val") not in (None, "") and as_int(r.get("val"), -99999, 99999) is None:
             s2 = f"{code}: scrivi un intero (anche negativo)."
             break
-    s3 = ("indica almeno una lingua." if not filled(d.get("langs"), 2)
-          else "indica la durata della vita in anni (intero ≥ 1)." if as_int(d.get("life"), 1, 100000) is None
-          else "dai un nome a ogni razza nei rapporti, o togli la riga."
-          if any(not filled(dct(r).get("race"), 2) for r in lst(d.get("rel"))) else "")
+    s3 = ("la durata della vita è un numero intero di anni (da 1 in su), o lasciala vuota."
+          if d.get("life") not in (None, "") and as_int(d.get("life"), 1, 100000) is None else "")
     return [s0, s1, s2, s3]
 
 
 def race_compute(d: dict, ctx: dict) -> dict:
     mods = _race_mods(d)
-    race = {"stats": R.race_level1_stats(mods)}
-    human = {"stats": R.race_level1_stats({})}
+    race = {"stats": R.race_level1_stats(mods, ctx.get("stat_catalog"))}
+    human = {"stats": R.race_level1_stats({}, ctx.get("stat_catalog"))}
+    for sheet in (race, human):  # massimi di HP, MP, SP dalle risorse del catalogo
+        sheet["risorse"] = R.owned_resources(ctx.get("risorse") or [], sheet["stats"])
     rv = {x["key"]: x for x in R.derived(race)}
     hv = {x["key"]: x for x in R.derived(human)}
     return {"mods": mods, "level1": [{"key": k, "label": rv[k]["label"], "fmt": rv[k]["fmt"], "value": rv[k]["value"],
@@ -420,22 +498,32 @@ def race_compute(d: dict, ctx: dict) -> dict:
 def race_build(d: dict, ctx: dict) -> dict:
     traits = [{"name": txt(t.get("name")), "effect": txt(t.get("effect"))} for t in lst(d.get("traits")) if isinstance(t, dict) and filled(t.get("name"))]
     mods = {k: v for k, v in _race_mods(d).items() if v}
-    ms = ", ".join(f"{k} {signed(v)}" for k, v in mods.items()) or "nessun modificatore"
+    ms = ", ".join(f"{k} {signed(v)}" for k, v in mods.items())
     life = as_int(d.get("life"), 1, 100000) or 0
+    tratti, lingue = ids(d.get("traitIds")), ids(d.get("langIds"))
+    parti = [txt(d.get("origin")), f"{len(tratti) + len(traits)} talenti razziali" if tratti or traits else "", ms,
+             f"vita {R.fmt_n(life)} anni" if life else ""]
     return {
         "name": txt(d.get("name")), "origin": txt(d.get("origin")), "originNote": txt(d.get("originNote")), "desc": txt(d.get("desc")),
         "acquire": txt(d.get("acquire")), "traits": traits, "mods": mods,
-        "langs": [s.strip() for s in txt(d.get("langs")).split(",") if s.strip()], "lifespan": life,
+        # D357: talenti razziali e lingue sono abilità del catalogo che la razza concede, per id
+        "traitIds": tratti, "langIds": lingue,
+        "langs": _langs_testo(d), "lifespan": life,
         "relations": [{"race": txt(dct(r).get("race")), "rel": dct(r).get("rel") or "Neutrali"} for r in lst(d.get("rel")) if filled(dct(r).get("race"))],
-        "summary": f"{txt(d.get('origin'))} · {len(traits)} talenti razziali · {ms} · vita {R.fmt_n(life)} anni",
+        "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
 
 # ======================================================================
 # 4. TITOLO (deciso: l'evoluzione sostituisce il precedente e ne toglie i bonus)
+# Passo 9: salvando, il titolo nasce nel catalogo dei titoli (i bonus diventano modificatori `somma`) e assegnarlo
+# è dare quel titolo al PG (app/titoli.py); lo fa la rotta. `c["titles"]` sono i titoli del catalogo che il PG
+# possiede: quelli scritti sulla scheda prima del catalogo non contano (D59).
 # ======================================================================
 def known_titles(ctx: dict) -> list[dict]:
     seen: dict[str, str] = {}
+    for t in ctx.get("titoli_catalogo") or []:
+        seen.setdefault(t["name"], t.get("rarity") or "Comune")
     for t in lib(ctx, "titles"):
         seen.setdefault(t["name"], t.get("rarity", "Comune"))
     for c in ctx.get("chars") or []:
@@ -462,26 +550,25 @@ def _title_clash(d: dict, c: dict | None) -> str:
 
 
 def title_check(d: dict, ctx: dict) -> list[str]:
+    """D357: solo il nome è obbligatorio. Ciò che è scritto deve però essere sensato (un bonus con un valore che non è
+    un intero, un'evoluzione che torna su sé stessa)."""
     name = txt(d.get("name"))
-    s0 = ("dai un nome al titolo." if len(name) < 2
+    s0 = ("dai un nome al titolo." if not name
           else f"«{name}» esiste già nella libreria." if name_taken(ctx, "titles", name)
-          else "scegli la rarità." if d.get("rarity") not in R.RARITIES
-          else "" if filled(d.get("how"), 5) else "scrivi come si ottiene, in una frase.")
+          else f"«{name}» è già nel catalogo dei titoli (Mondo → Catalogo → Titoli): assegnalo da lì."
+          if name_taken({}, "titles", name, [t["name"] for t in ctx.get("titoli_catalogo") or []])
+          else "scegli la rarità fra quelle della scala, o nessuna." if d.get("rarity") not in (None, "", *R.RARITIES) else "")
     rows = [dct(b) for b in lst(d.get("bonus"))]
     s1 = ""
-    if any(not txt(b.get("code")) for b in rows):
+    if any(b.get("val") not in (None, "") and as_int(b.get("val"), -999, 999) is None for b in rows):
+        s1 = "ogni bonus vuole un valore intero (o togli la riga)."
+    elif any(b.get("val") not in (None, "", 0, "0") and not txt(b.get("code")) for b in rows):
         s1 = "scegli la statistica di ogni bonus."
-    elif any(as_int(b.get("val"), -999, 999) in (None, 0) for b in rows):
-        s1 = "ogni bonus vuole un valore intero diverso da 0 (o togli la riga)."
-    elif d.get("effType") in ("passivo", "attivo") and not filled(d.get("effText"), 5):
-        s1 = f"descrivi l'effetto {d.get('effType')}."
-    elif not rows and d.get("effType") in (None, "", "nessuno") and not filled(d.get("unlocks")):
-        s1 = "un titolo deve dare almeno un bonus, un effetto o una stat sbloccata."
-    s2 = ("descrivi l'azione scatenante." if not filled(d.get("trigger"), 5)
-          else "un titolo segreto vuole il momento in cui si rivela." if d.get("secret") and not filled(d.get("reveal"), 5) else "")
+    elif d.get("abId") not in (None, "") and as_int(d.get("abId"), 1, 10 ** 9) is None:
+        s1 = "l'abilità concessa si sceglie dal catalogo, per id."
+    s2 = "un titolo segreto vuole il momento in cui si rivela." if d.get("secret") and not filled(d.get("reveal")) else ""
     s3 = ("precedente e successivo non possono coincidere." if d.get("prev") and d.get("prev") == d.get("next")
-          else "il titolo non può evolvere da sé stesso." if d.get("prev") and d.get("prev") == name
-          else "scrivi la condizione per evolvere nel titolo successivo." if d.get("next") and not filled(d.get("evoCond"), 5) else "")
+          else "il titolo non può evolvere da sé stesso." if d.get("prev") and d.get("prev") == name else "")
     c = char_by_id(ctx, d.get("charId"))
     s4 = "personaggio non trovato." if d.get("charId") not in (None, "") and c is None else _title_clash(d, c)
     return [s0, s1, s2, s3, s4]
@@ -520,31 +607,27 @@ def title_delta(bonus: dict, prev_name: str | None, c: dict) -> dict:
 
 
 def title_build(d: dict, ctx: dict) -> dict:
+    """D357: l'abilità che il titolo concede (`abId`) è una concessione, per id; un effetto scritto come testo (bozze
+    di prima: `effType`, `effText`) va nella descrizione, con come si ottiene, i requisiti e ciò che sblocca."""
     c = char_by_id(ctx, d.get("charId"))
-    bonus = R.expand_title_bonus([dct(b) for b in lst(d.get("bonus"))])
-    eff = d.get("effType") if d.get("effType") in ("passivo", "attivo") else None
+    rows = [dct(b) for b in lst(d.get("bonus")) if txt(dct(b).get("code")) and as_int(dct(b).get("val"), -999, 999)]
+    bonus = R.expand_title_bonus(rows)
+    eff = d.get("effType") if d.get("effType") in ("passivo", "attivo") and filled(d.get("effText")) else None
+    rarity = d.get("rarity") if d.get("rarity") in R.RARITIES else None
+    parti = [rarity or "", ", ".join(f"{k} {signed(v)}" for k, v in bonus.items()),
+             "abilità concessa" if as_int(d.get("abId"), 1, 10 ** 9) else "", "segreto" if d.get("secret") else "",
+             f"assegnato a {c['name']}" if c else ""]
     return {
-        "name": txt(d.get("name")), "rarity": d.get("rarity"), "how": txt(d.get("how")), "bonus": bonus,
-        "bonusRows": [{"code": dct(b).get("code"), "val": as_int(dct(b).get("val"), -999, 999)} for b in lst(d.get("bonus"))],
+        "name": txt(d.get("name")), "rarity": rarity, "how": txt(d.get("how")), "bonus": bonus,
+        "bonusRows": [{"code": b.get("code"), "val": as_int(b.get("val"), -999, 999)} for b in rows],
+        "abilita_id": as_int(d.get("abId"), 1, 10 ** 9),
         "effect": {"type": eff, "text": txt(d.get("effText"))} if eff else None, "unlocks": txt(d.get("unlocks")),
         "trigger": txt(d.get("trigger")), "context": txt(d.get("context")), "witnesses": txt(d.get("witnesses")),
         "secret": bool(d.get("secret")), "reveal": txt(d.get("reveal")) if d.get("secret") else "",
         "incompatible": _incompat(d), "prev": d.get("prev") or None, "next": d.get("next") or None,
         "evoCond": txt(d.get("evoCond")) if d.get("next") else "", "assignedTo": c["id"] if c else None,
-        "summary": f"{d.get('rarity')} · {', '.join(f'{k} {signed(v)}' for k, v in bonus.items()) or 'nessun bonus'}"
-                   + (" · segreto" if d.get("secret") else "") + (f" · assegnato a {c['name']}" if c else ""),
+        "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
-
-
-def title_apply(e: dict, pg: dict) -> list[str]:
-    res = R.assign_title(pg["stats"], pg["titles"], e, e.get("prev"))
-    msgs = [f"{pg['name']}: nuovo titolo «{e['name']}» ({e['rarity']})."]
-    if res["replaced"]:
-        msgs.append(f"Sostituisce «{res['replaced']}»: i suoi bonus sono stati tolti.")
-    if res["missing"]:
-        msgs.append(f"Bonus ignorati (statistica assente): {', '.join(res['missing'])}.")
-        e["summary"] += f" (ignorati: {', '.join(res['missing'])})"
-    return msgs
 
 
 # ======================================================================
@@ -600,18 +683,26 @@ def npc_build(d: dict, ctx: dict) -> dict:
 # ======================================================================
 # 6. INCONTRO
 # ======================================================================
-def _creatures(d: dict) -> list[dict]:
-    return [dct(c) for c in lst(d.get("creatures"))]
+def _creatures(d: dict, ctx: dict | None = None) -> list[dict]:
+    """Le righe di creature della bozza. Con il contesto dei wizard ogni riga è completata dal Bestiario (D68,
+    `ctx["riga_creatura"]` = `creature.riga_incontro`): `creatura_id` è la specie, e livello e rarità lasciati vuoti
+    sono quelli che la specie propone. Ciò che la riga porta vince."""
+    completa = (ctx or {}).get("riga_creatura")
+    righe = [dct(c) for c in lst(d.get("creatures"))]
+    return [completa(c) for c in righe] if completa else righe
 
 
-def valid_creatures(d: dict) -> list[dict]:
+def valid_creatures(d: dict, ctx: dict | None = None) -> list[dict]:
+    """Le righe valide, come si salvano: la rarità è la chiave della scala e, con il contesto, `creatura_id` è la
+    specie del Bestiario (assente se il nome non è ancora di nessuna specie)."""
     out = []
-    for c in _creatures(d):
+    for c in _creatures(d, ctx):
         lv, n = as_int(c.get("level"), 1, 999), as_int(c.get("count"), 1, 99)
         if filled(c.get("name")) and lv and n:
             out.append({"name": txt(c.get("name")), "level": lv, "count": n,
-                        "rarity": c.get("rarity") if c.get("rarity") in R.RARITIES else "Comune",
-                        "size": c.get("size") if c.get("size") in [s["v"] for s in R.SIZES] else "Normale"})
+                        "rarity": R.rarita_chiave(c.get("rarity")) or R.RARITA_CHIAVI[0],
+                        "size": c.get("size") if c.get("size") in [s["v"] for s in R.SIZES] else "Normale",
+                        **({"creatura_id": c["creatura_id"]} if ctx and c.get("creatura_id") is not None else {})})
     return out
 
 
@@ -630,7 +721,7 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
     s1 = ("scegli almeno un PG che partecipa." if not _party(d, ctx)
           else "" if as_int(d.get("level"), 1, 999) else "il livello del gruppo va da 1 a 999.")
     s2 = ""
-    cs = _creatures(d)
+    cs = _creatures(d, ctx)
     if not cs:
         s2 = "aggiungi almeno una creatura."
     for i, c in enumerate(cs):
@@ -640,7 +731,7 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
             s2 = f"livello della creatura {i + 1}: da 1 a 999."
         elif as_int(c.get("count"), 1, 99) is None:
             s2 = f"numero della creatura {i + 1}: da 1 a 99."
-        elif c.get("rarity") not in R.RARITIES:
+        elif R.rarita_chiave(c.get("rarity")) is None:
             s2 = f"rarità della creatura {i + 1} non valida."
         if s2:
             break
@@ -649,11 +740,11 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
 
 
 def encounter_compute(d: dict, ctx: dict) -> dict:
-    cs = valid_creatures(d)
+    cs = valid_creatures(d, ctx)
     pcs = _party(d, ctx)
     lv = as_int(d.get("level"), 1, 999) or 1
-    rows = [{**R.creature(c.get("level"), c.get("rarity") if c.get("rarity") in R.RARITIES else "Comune", c.get("size")), "i": i}
-            for i, c in enumerate(_creatures(d))]
+    rows = [{**R.creature(c.get("level"), c.get("rarity"), c.get("size")), "i": i}
+            for i, c in enumerate(_creatures(d, ctx))]
     powers = [{"id": p["id"], "name": p["name"], "level": p["level"], **R.pg_power(p["ri"], p["level"])} for p in pcs]
     diff = R.difficulty(cs, powers) if cs and pcs else None
     top = R.top_rarity(cs)
@@ -668,7 +759,7 @@ def encounter_compute(d: dict, ctx: dict) -> dict:
 
 def encounter_build(d: dict, ctx: dict) -> dict:
     cs = [{**c, "hp": R.creature(c["level"], c["rarity"], c["size"])["hp"], "dmg": R.creature(c["level"], c["rarity"], c["size"])["dmg"]}
-          for c in valid_creatures(d)]
+          for c in valid_creatures(d, ctx)]
     pcs = _party(d, ctx)
     powers = [R.pg_power(p["ri"], p["level"]) for p in pcs]
     diff = R.difficulty(cs, powers)
@@ -697,6 +788,11 @@ def _spheres(d: dict) -> list[dict]:
     return [{"s": dct(x).get("s"), "role": txt(dct(x).get("role")), "trav": bool(dct(x).get("trav"))} for x in lst(d.get("spheres"))]
 
 
+def _sfera_id(ctx: dict, codice: Any) -> int | None:
+    """L'id della sfera che la bozza indica con il codice (ctx["sfere"] = definizioni di app/sfere.py)."""
+    return next((s["id"] for s in ctx.get("sfere") or [] if s["key"] == codice), None)
+
+
 def _levels(d: dict) -> dict:
     env = dct(d.get("env"))
     lvl = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL)
@@ -723,27 +819,31 @@ def _spell_state(d: dict, ctx: dict) -> dict:
     V = _spell_vals(d)
     c = _spell_char(d, ctx)
     origin = next((o for o in R.SPELL_ORIGINS if o["key"] == d.get("origin")), None)
-    reqs = R.sphere_reqs(_spheres(d), V["L"]["cast"], bool(d.get("combo")), c["skills"] if c else None)
+    # SCHEMA §7, punto 1: il grado nelle sfere e il confronto con il livello di lancio sono solo informazione. Vengono
+    # dalla conoscenza delle sfere che il PG ha nel catalogo (`sfere_gradi`, per id), non dalle skill della scheda.
+    reqs = R.sphere_reqs(_spheres(d), V["L"]["cast"], c.get("sfere_gradi") if c else None)
     risk = dct(d.get("risk"))
-    ov = risk.get("overcast") or "auto"
-    over_auto = bool(c) and any(r["status"] != "ok" for r in reqs)
-    over = over_auto if ov == "auto" else ov == "si"
-    B = R.backlash(_spheres(d), V["L"]["cast"], risk, bool(dct(d.get("env")).get("anti")), over)
-    return {"V": V, "char": c, "origin": origin, "reqs": reqs, "missing": [r for r in reqs if r["status"] == "missing"],
-            "can_skill": bool(origin and origin["skill"]), "overcast_auto": over_auto, "backlash": B}
+    # L'overcast vero si calcola al lancio, sul nodo scelto (D30): la stima del backlash qui lo conta solo se il
+    # Master lo indica («sì»). «auto» = al lancio.
+    over = risk.get("overcast") == "si"
+    B = R.backlash(_spheres(d), V["L"]["cast"], risk, bool(dct(d.get("env")).get("anti")), over, ctx.get("sfere"))
+    avvisi = [f"{c['name']} non ha ancora studiato {r['s']}" for r in reqs if not r["studiata"]] if c else []
+    return {"V": V, "char": c, "origin": origin, "reqs": reqs, "avvisi": avvisi,
+            "can_skill": bool(origin and origin["skill"]), "backlash": B}
 
 
 def spell_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     s0 = ("Dai un nome all'incantesimo (almeno 2 caratteri)." if len(name) < 2
           else "Nome troppo lungo: massimo 40 caratteri." if len(name) > 40
+          else in_catalogo(ctx, "spells", name) if in_catalogo(ctx, "spells", name)
           else "Descrivi l'effetto dichiarato dal giocatore." if not filled(d.get("effect"), 5)
           else "Scegli l'origine." if d.get("origin") not in [o["key"] for o in R.SPELL_ORIGINS] else "")
     sph = _spheres(d)
     keys = [x["s"] for x in sph]
     s1 = ("Scegli almeno una sfera." if not sph
           else "Al massimo tre sfere." if len(sph) > 3
-          else "Sfera sconosciuta." if any(k not in R.SPHERE_KEYS for k in keys)
+          else "Sfera sconosciuta." if any(k not in R.sphere_keys(ctx.get("sfere")) for k in keys)
           else "Ogni sfera una sola volta." if len(set(keys)) != len(keys) else "")
     if not s1:
         empty = next((x for x in sph if not x["role"]), None)
@@ -762,23 +862,23 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
         A = _spell_state(d, ctx)
         if not A["char"]:
             s4 = "Nessun PG da assegnare."
-        elif A["can_skill"] and A["missing"] and not d.get("force"):
-            miss = ", ".join(f"{r['s']} Grado {R.ROMAN[r['need']]}" for r in A["missing"])
-            s4 = f"{A['char']['name']} non possiede {miss}: forza o togli l'assegnazione."
+        # SCHEMA §7, punto 2: nessun blocco se manca una sfera e nessuna opzione «forza» (D30). Resta l'avviso
+        # «non ha ancora studiato…», che arriva con i valori calcolati (`avvisi`).
     return [s0, s1, s2, s3, s4]
 
 
 def spell_compute(d: dict, ctx: dict) -> dict:
     A = _spell_state(d, ctx)
     c = A["char"]
-    pairs = R.compat_pairs([x["s"] for x in _spheres(d) if x["s"] in R.SPHERE_KEYS])
+    note = R.sphere_keys(ctx.get("sfere"))  # le sfere del catalogo (ctx["sfere"] = definizioni di app/sfere.py)
+    pairs = R.compat_pairs([x["s"] for x in _spheres(d) if x["s"] in note], ctx.get("sfere"))
     return {
         "levels": A["V"]["L"], "sugg": A["V"]["sugg"], "cost": A["V"]["cost"], "cd": A["V"]["cd"], "turns": A["V"]["turns"],
-        "backlash": A["backlash"], "reqs": A["reqs"], "missing": len(A["missing"]),
-        "overcast_auto": A["overcast_auto"], "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
-        "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))]),
+        "backlash": A["backlash"], "reqs": A["reqs"], "avvisi": A["avvisi"],
+        "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
+        "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")),
         "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "molt_mag": c["derived"].get("moltMag", 1),
-                 "mage": "mago" in txt(c["classe"]).lower()} if c else None,
+                 "mage": bool(c.get("incantatore"))} if c else None,
         "name_taken": name_taken(ctx, "spells", d.get("name")),
         "ley_surge": next((x["surge"] for x in R.LEY_LINES if x["v"] == A["V"]["L"]["ley"]), 0),
     }
@@ -790,20 +890,18 @@ def spell_build(d: dict, ctx: dict) -> dict:
     assign = bool(d.get("assign") and A["can_skill"] and A["char"])
     sph = _spheres(d)
     mech = _spell_mech(d, ctx)
-    ops = mech_ops(mech)
-    return {
+    e = {
         "name": txt(d.get("name")),
-        "summary": f"Lv {V['L']['cast']} · {'+'.join(x['s'] for x in sph)} · {R.fmt_n(V['cost'])} MP"
-                   + (f" · {ops}" if ops else "") + f" · backlash {B['band']}",
         "type": "Incantesimo", "effect": txt(d.get("effect")), "origin": d.get("origin"),
-        "spheres": [{"sphere": x["s"], "role": x["role"], "traverso": x["trav"]} for x in sph], "combo": bool(d.get("combo")),
+        "spheres": [{"sfera_id": _sfera_id(ctx, x["s"]), "role": x["role"], "traverso": x["trav"]} for x in sph],
+        "combo": bool(d.get("combo")),
         "level": V["L"]["base"], "castLevel": V["L"]["cast"], "efficacy": V["L"]["eff"],
-        "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))]), "env": dct(d.get("env")),
+        "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")), "env": dct(d.get("env")),
         "cost": int(V["cost"]), "castTurns": V["turns"], "cd": int(V["cd"]),
         "backlash": {"score": B["score"], "band": B["band"]}, "assignedTo": A["char"]["id"] if assign else None,
-        "forced": bool(assign and A["missing"]),
         "mech": mech,
     }
+    return {**e, "summary": riepilogo("spells", {**e, "spheres": [{"sphere": x["s"]} for x in sph]})}
 
 
 def _spell_mech(d: dict, ctx: dict) -> dict | None:
@@ -812,75 +910,94 @@ def _spell_mech(d: dict, ctx: dict) -> dict | None:
     return mech_final(d, "incantesimo", as_int(V["cost"], 1, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [x["s"] for x in _spheres(d)])
 
 
-def spell_apply(e: dict, pg: dict) -> list[str]:
-    pg["active_skills"].append({"name": e["name"], "effect": e["effect"], "lvl": 1, "pct": 1, "cost": f"{e['cost']} MP",
-                                "cd": e["cd"], "kind": "Incantesimo", "spheres": [x["sphere"] for x in e["spheres"]],
-                                "efficacia": e.get("efficacy"),
-                                **({"mech": e["mech"]} if e.get("mech") else {})})
-    return [f"Aggiunto al grimorio di {pg['name']}: Grado I · 1%."]
-
-
 # ======================================================================
 # 8. MIRACOLO
 # ======================================================================
-def _god(d: dict) -> dict | None:
-    return next((g for g in R.GODS if g["key"] == d.get("god")), None)
+def _god(d: dict, ctx: dict) -> dict | None:
+    """Il dio della bozza (ctx["dei"] = definizioni di app/dei.py); un dio archiviato non si sceglie più."""
+    g = R.god_of(ctx.get("dei"), key=d.get("god") or "")
+    return g if g and not g.get("archiviata") else None
 
 
-def _miracle_vals(d: dict) -> dict:
+def _potenza_num(v: Any) -> float | None:
+    """Uno dei due numeri della potenza scritto nel wizard: un numero finito, altrimenti None (non indicato)."""
+    if isinstance(v, bool) or v in (None, ""):
+        return None
+    try:
+        n = float(str(v).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    return n if math.isfinite(n) and abs(n) <= 1e9 else None
+
+
+def _miracle_vals(d: dict, ctx: dict) -> dict:
+    """I numeri del wizard. La potenza `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D67): `a` e `b` non hanno
+    valori suggeriti né predefiniti e si decidono qui; `c` (quanto il grado la moltiplica) vale 1 se non indicato.
+    Costo e ricarica hanno un suggerimento per livello; il costo può essere 0 (nessun costo)."""
     L = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL) or 0
-    god = _god(d)
+    god = _god(d, ctx)
     affine = bool(god and d.get("nature") in god["affine"])
-    sugg = {"fede": R.miracle_fede(L), "favor": R.favor_required(L, affine), "cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
-    return {"L": L, "god": god, "affine": affine, "sugg": sugg, "fede": _pick(d.get("fede"), sugg["fede"]),
-            "favor": _pick(d.get("favor"), sugg["favor"]), "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
+    sugg = {"cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
+    c = _potenza_num(d.get("potenzaC"))
+    return {"L": L, "god": god, "affine": affine, "sugg": sugg, "a": _potenza_num(d.get("potenzaA")),
+            "b": _potenza_num(d.get("potenzaB")), "c": R.POTENZA_C if c is None else c, "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
 
 
-def _vows(d: dict) -> list[str]:
-    god = _god(d)
+def _vows(d: dict, ctx: dict) -> list[str]:
+    god = _god(d, ctx)
     own = [str(v) for v in lst(d.get("vows")) if god and v in god["vows"]]
     return own + [s.strip() for s in txt(d.get("customVows")).split("\n") if s.strip()]
 
 
+FEDE_ANTEPRIMA = (0, 100, 500, 1000)  # D16: l'anteprima della potenza per alcuni valori di Fede
+GRADI_ANTEPRIMA = (1, 5, 10)  # D67: e per alcuni gradi
+
+
+def griglia_potenza(a: Any, b: Any, c: Any) -> list[dict]:
+    """L'anteprima della potenza per grado e per Fede (D67): [{grado, valori: [{fede, valore}]}]."""
+    return [{"grado": g, "valori": [{"fede": f, "valore": R.potenza_miracolo(a, b, f, c=c, grado=g)} for f in FEDE_ANTEPRIMA]}
+            for g in GRADI_ANTEPRIMA]
+
+
 def _miracle_state(d: dict, ctx: dict) -> dict:
-    V = _miracle_vals(d)
+    """Il PG scelto e la potenza del miracolo con la sua Fede (letta dal flag `fede`). **Nessun requisito** (D16): né
+    Fede minima, né classe, né favore del dio. `issues` resta nella forma di sempre ed è sempre vuoto."""
+    V = _miracle_vals(d, ctx)
     c = char_by_id(ctx, d.get("charId"))
     fede = R.char_fede(c["stats"]) if c else 0
-    fav = R.char_favor(c["reputation"], V["god"]["name"]) if c and V["god"] else {"v": 0, "recorded": False}
-    need = as_int(V["favor"], -3, 4) or 0
-    issues = []
-    if c and not R.is_cleric(c["classe"]):
-        issues.append(f"{c['name']} non è un chierico ({c['classe'] or '—'})")
-    if c and as_int(V["fede"], 0, 10 ** 7) is not None and fede < V["fede"]:
-        issues.append(f"Fede {R.fmt_n(fede)} su {R.fmt_n(V['fede'])} richiesta")
-    if c and V["god"] and fav["v"] < need:
-        issues.append(f"favore di {V['god']['name']}: {R.favor_name(fav['v'])}, serve {R.favor_name(need)}")
-    return {"V": V, "char": c, "fede": fede, "fav": fav, "need": need, "issues": issues,
-            "power": {"fm": R.favor_mult(fav["v"], need) if fav["recorded"] else {"mult": 1.0, "state": "non registrato"}}}
+    definita = V["a"] is not None and V["b"] is not None
+    return {"V": V, "char": c, "fede": fede, "issues": [],
+            "power": {"a": V["a"], "b": V["b"], "c": V["c"], "definita": definita,
+                      "anteprima": [{"fede": f, "valore": R.potenza_miracolo(V["a"], V["b"], f)} for f in FEDE_ANTEPRIMA]
+                      if definita else [],
+                      # D67: anche per grado (il miracolo nasce al grado I, dove vale `anteprima`)
+                      "per_grado": griglia_potenza(V["a"], V["b"], V["c"]) if definita else [],
+                      "valore": R.potenza_miracolo(V["a"], V["b"], fede) if definita and c else None}}
 
 
 def miracle_check(d: dict, ctx: dict) -> list[str]:
-    s0 = "" if _god(d) else "Scegli la divinità che concede il miracolo."
+    s0 = "" if _god(d, ctx) else "Scegli la divinità che concede il miracolo."
     name = txt(d.get("name"))
     s1 = ("Dai un nome al miracolo (almeno 2 caratteri)." if len(name) < 2
           else "Nome troppo lungo: massimo 40 caratteri." if len(name) > 40
+          else in_catalogo(ctx, "miracles", name) if in_catalogo(ctx, "miracles", name)
           else "Scegli la natura del miracolo." if d.get("nature") not in [n["key"] for n in R.MIRACLE_NATURES]
           else "" if filled(d.get("effect"), 5) else "Descrivi l'effetto del miracolo.")
-    V = _miracle_vals(d)
+    V = _miracle_vals(d, ctx)
+    usa = MECH.usa_potenza(d.get("mech") if isinstance(d.get("mech"), dict) else None)
+    indicati = [k for k in ("potenzaA", "potenzaB") if d.get(k) not in (None, "")]
     s2 = ("Il livello va da 1 a 10." if not V["L"]
-          else "La Fede richiesta deve essere un intero ≥ 0." if as_int(V["fede"], 0, 10 ** 7) is None
-          else "Il favore richiesto va da −3 a +4." if as_int(V["favor"], -3, 4) is None
-          else "Il costo Mana deve essere un intero ≥ 1." if as_int(V["cost"], 1, 10 ** 7) is None
+          else "La potenza: indica due numeri, quanto fa senza Fede (a) e quanto aggiunge ogni punto di Fede (b)."
+          if any(_potenza_num(d.get(k)) is None for k in indicati) or len(indicati) == 1
+          else "La meccanica usa la potenza del miracolo: indica a e b. Non hanno un valore predefinito."
+          if usa and not indicati
+          else "Quanto il grado moltiplica la potenza (c): un numero da 0 in su (0 = il grado non conta), oppure vuoto (vale 1)."
+          if d.get("potenzaC") not in (None, "") and (_potenza_num(d.get("potenzaC")) is None or _potenza_num(d.get("potenzaC")) < 0)
+          else "Il costo Mana deve essere un intero ≥ 0 (0 = nessun costo)." if as_int(V["cost"], 0, 10 ** 7) is None
           else "La ricarica deve essere un intero ≥ 0." if as_int(V["cd"], 0, 999) is None else "")
-    s3 = ("Indica almeno una condizione, un voto o un tabù del dio." if not _vows(d)
+    s3 = ("Indica almeno una condizione, un voto o un tabù del dio." if not _vows(d, ctx)
           else "" if d.get("against") in [a["key"] for a in R.MIRACLE_AGAINST] else "Scegli cosa succede se usato contro la volontà del dio.")
-    s4 = ""
-    if d.get("assign"):
-        A = _miracle_state(d, ctx)
-        if not A["char"]:
-            s4 = "Nessun PG da assegnare."
-        elif A["issues"] and not d.get("force"):
-            s4 = f"{cap(A['issues'][0])}: forza o togli l'assegnazione."
+    s4 = "Nessun PG da assegnare." if d.get("assign") and not _miracle_state(d, ctx)["char"] else ""
     return [s0, s1, s2, s3, s4]
 
 
@@ -888,169 +1005,215 @@ def miracle_compute(d: dict, ctx: dict) -> dict:
     A = _miracle_state(d, ctx)
     V, c = A["V"], A["char"]
     return {
-        "level": V["L"], "affine": V["affine"], "sugg": V["sugg"], "fede": V["fede"], "favor": V["favor"], "cost": V["cost"], "cd": V["cd"],
-        "favor_name": R.favor_name(V["favor"]), "sugg_favor_name": R.favor_name(V["sugg"]["favor"]),
-        "power": A["power"], "char_fede": A["fede"], "char_favor": A["fav"], "char_favor_name": R.favor_name(A["fav"]["v"]),
-        "issues": A["issues"], "vows": _vows(d), "name_taken": name_taken(ctx, "miracles", d.get("name")),
-        "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "cleric": R.is_cleric(c["classe"])} if c else None,
+        "level": V["L"], "affine": V["affine"], "sugg": V["sugg"], "cost": V["cost"], "cd": V["cd"],
+        "power": A["power"], "char_fede": A["fede"],
+        "issues": A["issues"], "vows": _vows(d, ctx), "name_taken": name_taken(ctx, "miracles", d.get("name")),
+        "char": {**char_brief(c), "mp": c["derived"].get("mp", 0)} if c else None,
     }
 
 
 def miracle_build(d: dict, ctx: dict) -> dict:
     A = _miracle_state(d, ctx)
     V = A["V"]
-    nat = next(n for n in R.MIRACLE_NATURES if n["key"] == d.get("nature"))
     assign = bool(d.get("assign") and A["char"])
     mech = _miracle_mech(d, ctx)
-    ops = mech_ops(mech)
-    return {
+    e = {
         "name": txt(d.get("name")),
-        "summary": f"{V['god']['name']} · {nat['name']} · Lv {V['L']} · {R.fmt_n(V['cost'])} MP" + (f" · {ops}" if ops else "")
-                   + f" · Fede {R.fmt_n(V['fede'])} · {R.favor_name(V['favor'])}",
-        "type": "Miracolo", "god": V["god"]["name"], "domain": V["god"]["domain"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
-        "level": V["L"], "fede": int(V["fede"]), "favor": int(V["favor"]), "favorName": R.favor_name(V["favor"]),
-        "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
-        "assignedTo": A["char"]["id"] if assign else None, "forced": bool(assign and A["issues"]),
+        "type": "Miracolo", "dio_id": V["god"]["id"], "nature": d.get("nature"), "effect": txt(d.get("effect")),
+        "level": V["L"], "potenza_a": V["a"], "potenza_b": V["b"],
+        "potenza_c": V["c"] if V["a"] is not None or V["b"] is not None else None,
+        "cost": int(V["cost"]), "cd": int(V["cd"]), "vows": _vows(d, ctx), "against": d.get("against"), "againstNote": txt(d.get("againstNote")),
+        "assignedTo": A["char"]["id"] if assign else None, "forced": False,
         "mech": mech,
     }
+    return {**e, "summary": riepilogo("miracles", {**e, "god": V["god"]["name"]})}
 
 
 def _miracle_mech(d: dict, ctx: dict) -> dict | None:
-    """Meccanica del miracolo con il costo Mana e la ricarica del wizard, il dio come etichetta."""
-    V = _miracle_vals(d)
-    return mech_final(d, "miracolo", as_int(V["cost"], 1, 10 ** 7), "MP", as_int(V["cd"], 0, 999), [V["god"]["name"]] if V["god"] else [])
-
-
-def miracle_apply(e: dict, pg: dict) -> list[str]:
-    pg["active_skills"].append({"name": e["name"], "effect": e["effect"], "lvl": 1, "pct": 1, "cost": f"{e['cost']} MP",
-                                "cd": e["cd"], "kind": "Miracolo", "god": e["god"], "efficacia": e.get("level"),
-                                "favor": e.get("favor"),
-                                **({"mech": e["mech"]} if e.get("mech") else {})})
-    return [f"Assegnato a {pg['name']}: Grado I · 1%."]
+    """Meccanica del miracolo con il costo Mana e la ricarica del wizard. Il dio non si scrive fra le etichette: è
+    della definizione (`dio_id`), e chi usa il miracolo lo riceve come etichetta derivata (app/uso.py)."""
+    V = _miracle_vals(d, ctx)
+    return mech_final(d, "miracolo", as_int(V["cost"], 0, 10 ** 7), "MP", as_int(V["cd"], 0, 999))
 
 
 # ======================================================================
-# 9. OGGETTO (inventario MMORPG: tipo → slot, bonus alle statistiche e alle derivate, requisiti)
+# 9. OGGETTO (oggetti, pacchetto C: D6, D163): una definizione del catalogo degli oggetti (app/oggetti.py)
 # ======================================================================
-ITEM_BONUS_KEYS = list(dict.fromkeys([*R.EQUIP_FORMULA_KEYS, *R.DERIVED_KEYS]))
+# Basta il nome (D6): ogni altro campo vuoto vuol dire «non definito». Qui si controlla la forma, per dirlo al passo
+# giusto; ciò che è valido lo decide app/oggetti.py quando la definizione nasce. ctx["oggetti"] (routers/forge.py):
+# {categorie: {id: archiviata}, statistiche: {id: codice}, slot: [chiave], presi: [nomi in forma di confronto],
+#  quantita_max, copie_max}. Nessuna categoria decide qualcosa (D159): si scelgono per id e classificano soltanto.
+def _ogg_ctx(ctx: dict) -> dict:
+    return dct(ctx.get("oggetti"))
 
 
-def item_bonus_options() -> list[dict]:
-    labels = {d["key"]: d["label"] for d in R.DERIVED}
-    labels.update({"difesa": "Difesa (equip)", "difesaMagica": "Difesa magica (equip)", "blocco": "Blocco scudo (equip)"})
-    return [{"v": k, "l": labels.get(k, k)} for k in ITEM_BONUS_KEYS]
-
-
-def _rows_map(rows: Any, key: str = "code") -> dict:
-    out: dict[str, float] = {}
-    for r in lst(rows):
-        r = dct(r)
-        k = txt(r.get(key))
-        v = as_num(r.get("val"))
-        if k and v:
-            out[k] = R.clean(out.get(k, 0) + v)
+def _ogg_ids(v: Any) -> list[int]:
+    out: list[int] = []
+    for x in lst(v):
+        i = as_int(x, 1, 10 ** 12)
+        if i is not None and i not in out:
+            out.append(i)
     return out
 
 
-def _item(d: dict) -> dict:
-    req = _rows_map(d.get("req"))
-    lv = as_int(d.get("reqLevel"), 1, 999)
-    if lv:
-        req = {"level": lv, **req}
-    et = d.get("equip_type") if d.get("equip_type") in R.EQUIP_TYPES else None
-    raw = {"name": txt(d.get("name")) or "Oggetto", "rarity": d.get("rarity") or "Comune", "type": txt(d.get("type")),
-           "equip_type": et, "stats": _rows_map(d.get("stats")), "bonus": _rows_map(d.get("bonus"), "key"), "req": req,
-           "weapon_base": as_num(d.get("weapon_base")) or None, "weight": as_num(d.get("weight")) or 0,
-           "qty": as_int(d.get("qty"), 1, 99999) or 1, "desc": txt(d.get("desc")) or None, "stats_text": txt(d.get("stats_text"))}
-    it = R.normalize_item(raw)
-    if not it["stats_text"]:
-        parts = [R.EQUIP_TYPES[et]["label"]] if et else []
-        if it["weapon_base"]:
-            parts.append(f"Base {R.fmt_n(it['weapon_base'])}")
-        parts += [f"{k} {signed(v)}" for k, v in it["stats"].items()]
-        labels = {o["v"]: o["l"] for o in item_bonus_options()}
-        parts += [f"{labels.get(k, k)} {signed(v)}" for k, v in it["bonus"].items()]
-        it["stats_text"] = " · ".join(parts)
-    return it
+def _ogg_slot(d: dict, ctx: dict) -> tuple[list[list[str]], str]:
+    """Le alternative di slot della bozza (scelta 3010) e il primo problema ("" = nessuno). Un'alternativa vuota non
+    conta (l'editor ne lascia una da riempire); due alternative uguali sono una sola."""
+    validi = {str(s) for s in lst(_ogg_ctx(ctx).get("slot"))}
+    out: list[list[str]] = []
+    viste: set[frozenset] = set()
+    for i, a in enumerate(lst(d.get("slot")), 1):
+        a = [str(s) for s in lst(a)]
+        if not a:
+            continue
+        ignoti = [s for s in a if s not in validi]
+        if ignoti:
+            return out, f"lo slot «{ignoti[0]}» non c'è: scegli fra quelli dell'elenco."
+        if len(set(a)) != len(a):
+            return out, f"l'alternativa {i} ripete uno slot."
+        if frozenset(a) not in viste:
+            viste.add(frozenset(a))
+            out.append(a)
+    return out, ""
+
+
+def _ogg_requisiti(d: dict, ctx: dict) -> tuple[list[dict], str]:
+    stat = {str(k) for k in dct(_ogg_ctx(ctx).get("statistiche"))}
+    out: list[dict] = []
+    for r in lst(d.get("requisiti")):
+        r = dct(r)
+        if not filled(r.get("statistica_id")) and not filled(r.get("valore")):
+            continue  # riga vuota: non conta
+        sid = as_int(r.get("statistica_id"), 1, 10 ** 12)
+        if sid is None or str(sid) not in stat:
+            return out, "ogni requisito indica una statistica dell'elenco."
+        if any(x["statistica_id"] == sid for x in out):
+            return out, "una statistica compare due volte fra i requisiti."
+        v = as_num(r.get("valore"))
+        if v is None or v <= 0:
+            return out, "il valore minimo di un requisito è un numero maggiore di 0."
+        out.append({"statistica_id": sid, "valore": v})
+    return out, ""
+
+
+def _ogg_numero(v: Any, *, intero: bool, minimo: float) -> tuple[float | int | None, bool]:
+    """(numero, valido): vuoto = non definito (D6), mai zero al suo posto."""
+    if not filled(v):
+        return None, True
+    n = as_num(v)
+    if n is None or n < minimo or n > 10 ** 12 or (intero and not float(n).is_integer()):
+        return None, False
+    return (int(n) if intero else n), True
+
+
+def _ogg_vals(d: dict, ctx: dict) -> dict:
+    o = _ogg_ctx(ctx)
+    liv, liv_ok = _ogg_numero(d.get("livello"), intero=True, minimo=1)
+    val, val_ok = _ogg_numero(d.get("valore"), intero=False, minimo=0)
+    peso, peso_ok = _ogg_numero(d.get("peso"), intero=False, minimo=0)
+    dur, dur_ok = _ogg_numero(d.get("durabilita"), intero=True, minimo=1)
+    slot, slot_err = _ogg_slot(d, ctx)
+    req, req_err = _ogg_requisiti(d, ctx)
+    alias = [a.strip() for a in txt(d.get("alias")).split(",") if a.strip()][:20]
+    return {"livello": liv, "livello_ok": liv_ok, "valore": val, "valore_ok": val_ok, "peso": peso, "peso_ok": peso_ok,
+            "durabilita": dur, "durabilita_ok": dur_ok, "slot": slot, "slot_err": slot_err, "requisiti": req,
+            "req_err": req_err, "categorie": _ogg_ids(d.get("categorie")), "alias": alias,
+            "impilabile": bool(d.get("impilabile")), "char": char_by_id(ctx, d.get("assignTo")),
+            "qty": as_int(d.get("qty") if filled(d.get("qty")) else 1, 1, int(o.get("quantita_max") or 10 ** 9))}
 
 
 def item_check(d: dict, ctx: dict) -> list[str]:
-    s0 = ("dai un nome all'oggetto (almeno 2 caratteri)." if not filled(d.get("name"), 2)
-          else "scegli la rarità." if d.get("rarity") not in R.RARITIES
-          else "indica il tipo (es. Arma, Armatura, Pozione)." if not filled(d.get("type"), 2)
-          else "tipo di equipaggiamento sconosciuto." if d.get("equip_type") not in (None, "", *R.EQUIP_TYPES) else "")
-    s1 = ""
-    if d.get("weapon_base") not in (None, "") and (as_num(d.get("weapon_base")) is None or as_num(d.get("weapon_base")) < 0):
-        s1 = "la Base danno dell'arma è un numero ≥ 0, o lasciala vuota."
-    for i, r in enumerate(lst(d.get("stats"))):
-        r = dct(r)
-        if s1:
-            break
-        if not re.fullmatch(r"[A-Z]{2,5}", txt(r.get("code"))):
-            s1 = f"statistica {i + 1}: scegli il codice."
-        elif as_int(r.get("val"), -99999, 99999) in (None, 0):
-            s1 = f"{txt(r.get('code'))}: un intero diverso da 0, o togli la riga."
-    for i, r in enumerate(lst(d.get("bonus"))):
-        r = dct(r)
-        if s1:
-            break
-        if r.get("key") not in ITEM_BONUS_KEYS:
-            s1 = f"bonus {i + 1}: scegli il valore derivato."
-        elif as_num(r.get("val")) in (None, 0):
-            s1 = f"bonus {i + 1}: un numero diverso da 0, o togli la riga."
-    s2 = ""
-    if d.get("reqLevel") not in (None, "") and as_int(d.get("reqLevel"), 1, 999) is None:
-        s2 = "il livello richiesto va da 1 a 999, o lascialo vuoto."
-    for i, r in enumerate(lst(d.get("req"))):
-        r = dct(r)
-        if s2:
-            break
-        if not re.fullmatch(r"[A-Z]{2,5}", txt(r.get("code"))) or as_int(r.get("val"), 1, 99999) is None:
-            s2 = f"requisito {i + 1}: statistica e valore minimo (intero ≥ 1)."
-    if not s2 and (as_num(d.get("weight")) is None or (as_num(d.get("weight")) or 0) < 0):
-        s2 = "il peso è un numero ≥ 0 (kg)."
-    if not s2 and as_int(d.get("qty"), 1, 99999) is None:
-        s2 = "la quantità è un intero ≥ 1."
-    c = char_by_id(ctx, d.get("charId"))
-    s3 = "personaggio non trovato." if d.get("charId") not in (None, "") and c is None else ""
+    o = _ogg_ctx(ctx)
+    V = _ogg_vals(d, ctx)
+    name = txt(d.get("name"))
+    presi = {str(x) for x in lst(o.get("presi"))}
+    cats = {str(k): bool(v) for k, v in dct(o.get("categorie")).items()}
+    s0 = ("dai un nome all'oggetto." if not name
+          else "il nome è lungo al massimo 120 caratteri." if len(name) > 120
+          else f"«{name}» è già nel catalogo degli oggetti: scegli un altro nome, oppure modificalo da Mondo → Catalogo → Oggetti."
+          if norm(name) in presi
+          else "un altro nome è già usato da un oggetto del catalogo." if any(norm(a) in presi for a in V["alias"])
+          else "una categoria scelta non c'è più nel catalogo." if any(str(c) not in cats for c in V["categorie"])
+          else "una categoria scelta è archiviata: riportala nel catalogo o toglila." if any(cats[str(c)] for c in V["categorie"])
+          else "")
+    s1 = (V["slot_err"] or V["req_err"]
+          or ("" if V["livello_ok"] else "il livello richiesto è un intero da 1 in su, oppure vuoto."))
+    s2 = ("il valore è un numero da 0 in su, oppure vuoto." if not V["valore_ok"]
+          else "il peso è un numero da 0 in su, oppure vuoto." if not V["peso_ok"]
+          else "la durabilità massima è un intero da 1 in su, oppure vuota." if not V["durabilita_ok"] else "")
+    s3 = ""
+    if filled(d.get("assignTo")):
+        copie_max = int(o.get("copie_max") or 100)
+        s3 = ("scegli un personaggio dell'elenco, oppure nessuno." if V["char"] is None
+              else "la quantità è un intero da 1 in su." if V["qty"] is None
+              else f"un oggetto che non si impila si dà al più in {copie_max} copie per volta."
+              if not V["impilabile"] and V["qty"] > copie_max else "")
     return [s0, s1, s2, s3]
 
 
 def item_compute(d: dict, ctx: dict) -> dict:
-    it = _item(d)
-    c = char_by_id(ctx, d.get("charId"))
-    et = R.EQUIP_TYPES.get(it["equip_type"] or "")
-    return {"item": it, "slots": [R.SLOT_LABELS[s] for s in et["slots"]] if et else [],
-            "two_handed": bool(et and et.get("two_handed")), "category": next((x["label"] for x in R.CATEGORIES if x["key"] == it["category"]), ""),
-            "weapon_range": R.weapon_base_range(it["rarity"]), "char": char_brief(c),
-            "unmet": R.unmet_requirements(c["ri"], it) if c else []}
+    V = _ogg_vals(d, ctx)
+    return {"slot": V["slot"], "requisiti": V["requisiti"], "char": char_brief(V["char"]), "qty": V["qty"]}
 
 
 def item_build(d: dict, ctx: dict) -> dict:
-    it = _item(d)
-    c = char_by_id(ctx, d.get("charId"))
-    return {"name": it["name"], "rarity": it["rarity"], "item": it, "assignedTo": c["id"] if c else None,
-            "summary": f"{it['rarity']} · {it['type']}{' · ' + it['stats_text'] if it['stats_text'] else ''}"
-                       + (f" · a {c['name']}" if c else "")}
+    """La voce della libreria con i campi della definizione da creare (`oggetto`, per app/oggetti.crea). La voce poi
+    non ne tiene copia: indica l'oggetto per id (`oggetto_id`, scritto da chi lo crea, routers/forge.py)."""
+    V = _ogg_vals(d, ctx)
+    name = txt(d.get("name"))
+    assign = V["char"] is not None and filled(d.get("assignTo"))
+    return {"name": name, "summary": "",
+            "oggetto": {"nome": name, "descrizione": txt(d.get("desc")) or None, "categorie": V["categorie"],
+                        "slot": V["slot"], "requisiti": V["requisiti"], "livello_richiesto": V["livello"],
+                        "valore": V["valore"], "peso": V["peso"], "durabilita_max": V["durabilita"],
+                        "impilabile": V["impilabile"], "alias": V["alias"]},
+            "assignedTo": V["char"]["id"] if assign else None, "qty": V["qty"] if assign else None}
 
 
-def item_apply(e: dict, pg: dict) -> list[str]:
-    it = R.normalize_item({**e["item"], "id": R.new_item_id(), "slot": None})
-    pg["inventory"].append(it)
-    return [f"{pg['name']}: «{it['name']}» nella borsa{' (×' + str(it['qty']) + ')' if it['qty'] > 1 else ''}."]
+# ======================================================================
+# Il riepilogo di una skill, di un incantesimo o di un miracolo
+# ======================================================================
+def riepilogo(kind: str, e: dict) -> str:
+    """La riga che riassume una voce. Non si salva: si compone quando la voce si mostra, da ciò che il wizard ha
+    raccolto e dai **nomi letti in quel momento dal catalogo**, che chi chiama mette accanto agli id: `god` (il nome
+    del dio), `spheres[].sphere` (il codice di ogni sfera), `mech` (la meccanica della definizione)."""
+    ops = mech_ops(e.get("mech"))
+    if kind == "skills":
+        att = e.get("mode") == "attiva"
+        g1 = R.grade_text(lst(e.get("perGrade")), 1) or "—"
+        uso = (f"attiva, {R.fmt_n(R.num(e.get('cost')))} {e.get('res')}, cd {R.fmt_n(R.num(e.get('cd')))}" if att
+               else "passiva")
+        return f"{e.get('type')} · {uso} · Grado I: {g1}"
+    if kind == "spells":
+        sfere = "+".join(str(x.get("sphere")) for x in lst(e.get("spheres")) if dct(x).get("sphere"))
+        return (f"Lv {e.get('castLevel')} · {sfere} · {R.fmt_n(R.num(e.get('cost')))} MP" + (f" · {ops}" if ops else "")
+                + f" · backlash {dct(e.get('backlash')).get('band')}")
+    if kind == "miracles":
+        nat = next((n["name"] for n in R.MIRACLE_NATURES if n["key"] == e.get("nature")), "")
+        a, b = e.get("potenza_a"), e.get("potenza_b")
+        costo = R.num(e.get("cost"))
+        return (" · ".join(x for x in (txt(e.get("god")), nat, f"Lv {e.get('level')}") if x)
+                + (f" · {R.fmt_n(costo)} MP" if costo else "") + (f" · {ops}" if ops else "")
+                + (f" · potenza {R.fmt_dec(a)} + {R.fmt_dec(b)} × Fede" if a is not None and b is not None else ""))
+    return txt(e.get("summary"))
 
 
 # ======================================================================
 # Assegnare a un PG una voce già nella libreria
 # ======================================================================
-ASSIGNABLE = ["titles", "items", "skills", "spells", "miracles"]
+ASSIGNABLE = ["titles", "skills", "spells", "miracles"]
 
 
-def assign_preview(kind: str, e: dict, c: dict) -> dict:
+def assign_preview(kind: str, e: dict, c: dict, conosce: bool = False) -> dict:
     """Esito dell'assegnazione di una voce della libreria al PG `c` (dict di contesto):
-    {error, issues (servono force), lines/replaces (titoli), unmet (oggetti), text}."""
-    out: dict = {"error": "", "issues": [], "lines": [], "replaces": None, "unmet": []}
+    {error, issues (servono force), info (solo da leggere), lines/replaces (titoli), text}.
+    `e` = la voce come si mostra (`libreria_forgia.dati`: con i codici delle sfere letti dal catalogo). `conosce` = il PG conosce già la
+    definizione del catalogo di questa skill, incantesimo o miracolo (lo dice chi chiama, per id: passo 7b)."""
+    out: dict = {"error": "", "issues": [], "info": [], "lines": [], "replaces": None}
     name = txt(e.get("name"))
+    if conosce and kind in CATALOGO_TIPO:
+        out["error"] = f"{c['name']} conosce già «{name}»."
+        return out
     if kind == "titles":
         if any(txt(t.get("name")).lower() == name.lower() for t in c["titles"]):
             out["error"] = f"{c['name']} ha già il titolo «{name}»."
@@ -1059,28 +1222,18 @@ def assign_preview(kind: str, e: dict, c: dict) -> dict:
             out["error"] = f"{c['name']} ha «{'», «'.join(bad)}», incompatibile con questo titolo."
         out.update(title_delta(dct(e.get("bonus")), e.get("prev"), c))
     elif kind == "skills":
-        lst_ = c["active_skills"] if e.get("mode") == "attiva" else c["skills"]
-        if any(txt(x.get("name")).lower() == name.lower() for x in lst_):
-            out["error"] = f"{c['name']} ha già una skill chiamata «{name}»."
+        pass  # nessun altro controllo: conta solo se la conosce già
     elif kind == "spells":
-        if any(txt(x.get("name")).lower() == name.lower() for x in c["active_skills"]):
-            out["error"] = f"{c['name']} ha già «{name}» tra le skill attive."
-        elif e.get("origin") == "improvvisato":
+        if e.get("origin") == "improvvisato":
             out["error"] = "Un incantesimo improvvisato non diventa una skill."
         else:
+            # SCHEMA §7, punto 3: il grado complessivo e quello della radice, solo come informazione. Nessun effetto.
             sph = [{"s": x.get("sphere")} for x in lst(e.get("spheres"))]
-            reqs = R.sphere_reqs(sph, int(R.num(e.get("castLevel"))), bool(e.get("combo")), c["skills"])
-            out["issues"] = [f"{c['name']} non possiede {r['s']} Grado {R.ROMAN[r['need']]}" for r in reqs if r["status"] == "missing"]
+            reqs = R.sphere_reqs(sph, int(R.num(e.get("castLevel"))), c.get("sfere_gradi"))
+            out["info"] = [f"{r['s']}: complessivo {r['complessivo']}, radice {r['has']} (livello di lancio {r['rec']})"
+                           if r["studiata"] else f"{c['name']} non ha ancora studiato {r['s']}" for r in reqs]
     elif kind == "miracles":
-        if any(txt(x.get("name")).lower() == name.lower() for x in c["active_skills"]):
-            out["error"] = f"{c['name']} ha già «{name}» tra le skill attive."
-        else:
-            god = next((g for g in R.GODS if g["name"] == e.get("god")), None)
-            d = {"god": god["key"] if god else "", "level": e.get("level"), "fede": e.get("fede"), "favor": e.get("favor"),
-                 "cost": e.get("cost"), "cd": e.get("cd"), "nature": e.get("nature"), "charId": c["id"]}
-            out["issues"] = _miracle_state(d, {"chars": [c]})["issues"]
-    elif kind == "items":
-        out["unmet"] = R.unmet_requirements(c["ri"], dct(e.get("item")))
+        pass  # nessun requisito (D16): né Fede, né classe, né favore del dio. Conta solo se lo conosce già
     else:
         out["error"] = "Questo tipo di voce non si assegna a un PG."
     return out
@@ -1090,28 +1243,28 @@ def assign_preview(kind: str, e: dict, c: dict) -> dict:
 # Registro dei wizard
 # ======================================================================
 _SK = with_mech(skill_check, skill_compute)
-_SP = with_mech(spell_check, spell_compute, at=1, required=True, final=_spell_mech)
-_MI = with_mech(miracle_check, miracle_compute, at=2, required=True, final=_miracle_mech)
+_SP = with_mech(spell_check, spell_compute, at=1, required=True, final=_spell_mech, tipo="incantesimo")
+_MI = with_mech(miracle_check, miracle_compute, at=2, required=True, final=_miracle_mech, tipo="miracolo")
 
 WIZARDS: dict[str, dict[str, Any]] = {
     "skills": {"steps": ["Identità", "Effetto", "Gradi", "Ottenimento", "Meccanica", "Assegna"],
-               "check": _SK[0], "compute": _SK[1], "build": skill_build, "apply": skill_apply},
+               "check": _SK[0], "compute": _SK[1], "build": skill_build},
     "classes": {"steps": ["Identità", "Sblocco", "Abilità iniziale", "Equipaggiamento e talenti"], "check": class_check,
-                "compute": class_compute, "build": class_build, "apply": None},
+                "compute": class_compute, "build": class_build},
     "races": {"steps": ["Identità", "Talenti razziali", "Statistiche", "Lingue e rapporti"], "check": race_check,
-              "compute": race_compute, "build": race_build, "apply": None},
+              "compute": race_compute, "build": race_build},
     "titles": {"steps": ["Identità", "Effetti", "Requisiti", "Evoluzione", "Assegna"], "check": title_check,
-               "compute": title_compute, "build": title_build, "apply": title_apply},
+               "compute": title_compute, "build": title_build},
     "npcs": {"steps": ["Strati", "Persona", "Sette campi", "Storia", "Rapporto con i PG"], "check": npc_check,
-             "compute": npc_compute, "build": npc_build, "apply": None},
+             "compute": npc_compute, "build": npc_build},
     "encounters": {"steps": ["Scena", "Gruppo", "Creature", "Bottino e ganci"], "check": encounter_check,
-                   "compute": encounter_compute, "build": encounter_build, "apply": None},
+                   "compute": encounter_compute, "build": encounter_build},
     "spells": {"steps": ["Concetto", "Meccanica", "Sfere", "Potenza", "Costo e rischi", "Anteprima"],
-               "check": _SP[0], "compute": _SP[1], "build": spell_build, "apply": spell_apply},
-    "miracles": {"steps": ["Divinità", "Natura", "Meccanica", "Requisiti e costo", "Voti e tabù", "Anteprima"],
-                 "check": _MI[0], "compute": _MI[1], "build": miracle_build, "apply": miracle_apply},
-    "items": {"steps": ["Identità", "Effetti", "Requisiti e peso", "Assegna"], "check": item_check,
-              "compute": item_compute, "build": item_build, "apply": item_apply},
+               "check": _SP[0], "compute": _SP[1], "build": spell_build},
+    "miracles": {"steps": ["Divinità", "Natura", "Meccanica", "Potenza e costo", "Voti e tabù", "Anteprima"],
+                 "check": _MI[0], "compute": _MI[1], "build": miracle_build},
+    "items": {"steps": ["Identità", "Slot e requisiti", "Valore, peso e durabilità", "Assegna"], "check": item_check,
+              "compute": item_compute, "build": item_build},
 }
 
 
@@ -1130,7 +1283,3 @@ def build(kind: str, draft: dict, ctx: dict) -> tuple[dict | None, str | None]:
     if bad != -1:
         return None, f"Passo {bad + 1} ({w['steps'][bad]}): {msgs[bad]}"
     return w["build"](draft, ctx), None
-
-
-def apply_fn(kind: str) -> Callable[[dict, dict], list[str]] | None:
-    return WIZARDS[kind]["apply"]

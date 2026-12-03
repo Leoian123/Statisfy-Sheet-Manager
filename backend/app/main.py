@@ -12,13 +12,36 @@ from .db import SessionLocal
 from .errors import message
 from .guard import BodyGuard
 from .web import SecurityHeaders, frontend_dist, page_csp, spa_handler
-from .routers import (ability_use, admin, auth, characters, combat, equipment, forge, imports, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
-                      simulatore, table, tickets)
+from .routers import (abilita, ability_use, catalogo, admin, auth, characters, combat, forge, journal, legami, legami_gestione, segreti, master, png, rules, scontri,
+                      status, table, tempo, tickets)
+from .routers import pg_abilita as rotte_pg_abilita
+from .routers import gesto as rotte_gesto
+from .routers import rettifiche as rotte_rettifiche
+from .routers import progresso as rotte_progresso
+from .routers import classi as rotte_classi
+from .routers import razze as rotte_razze
+from .routers import richieste_abilita as rotte_richieste_abilita
+from .routers import talenti as rotte_talenti
+from .routers import devozione as rotte_devozione
+from .routers import richieste_catalogo as rotte_richieste_catalogo
+from .routers import catalogo_json as rotte_catalogo_json
+from .routers import titoli as rotte_titoli
+from .routers import gruppi as rotte_gruppi
+from .routers import organizzazioni as rotte_organizzazioni
+from .routers import reputazione as rotte_reputazione
+from .routers import famigli as rotte_famigli
+from .routers import oggetti as rotte_oggetti
+from .routers import oggetti_pg as rotte_oggetti_pg
+from .routers import missioni as rotte_missioni
+from .routers import regni as rotte_regni
+from .routers import inneschi as rotte_inneschi
 from .seed import seed_if_empty
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from migrations.runner import prepara
+    prepara()  # schema all'ultima revisione, con copia datata del DB prima di ogni migrazione (D5)
     with SessionLocal() as db:
         seed_if_empty(db)
         tickets.rotate(db)  # archivia le richieste chiuse da più dei giorni di conservazione
@@ -65,8 +88,31 @@ async def overflow_handler(request: Request, exc: OverflowError):
     return JSONResponse(status_code=422, content={"detail": "Dati non validi — numero fuori intervallo."})
 
 
-for r in (auth.router, rules.router, characters.router, combat.router, equipment.router, master.router, imports.router,
-          forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, simulatore.router, png.router, segreti.router, legami_gestione.router, legami.router):
+for r in (auth.router, rules.router, characters.router, combat.router, master.router,
+          forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router, catalogo.router):
+    app.include_router(r)
+app.include_router(rotte_catalogo_json.router)  # D355: import ed export JSON del catalogo
+app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
+app.include_router(rotte_progresso.router)  # D88, D89: i numeri delle regole e gli insight
+app.include_router(rotte_richieste_abilita.router)  # passo 7d: evoluzione, variante, specializzazione, miracolo
+app.include_router(rotte_titoli.router)  # passo 9: il catalogo dei titoli e i titoli dei personaggi
+app.include_router(rotte_talenti.router)  # passo 10: il catalogo dei talenti e i talenti dei personaggi
+app.include_router(rotte_devozione.router)  # D137: la devozione di un PG o di un PNG a un dio
+app.include_router(rotte_gruppi.router)  # D125: il gruppo
+app.include_router(rotte_organizzazioni.router)  # D329–D332: le organizzazioni
+app.include_router(rotte_reputazione.router)  # D333–D336: la reputazione per id
+app.include_router(rotte_famigli.router)  # D344–D350: i famigli, esemplari legati a un PG
+app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
+app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
+app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato
+app.include_router(rotte_rettifiche.router)  # D225: la rettifica del Master
+app.include_router(rotte_missioni.router)  # D244–D255: le missioni
+app.include_router(rotte_regni.pubblico)  # D291, D308: ciò che ogni utente sa dei regni (prima delle rotte del Master)
+app.include_router(rotte_regni.router)  # D289–D308: i regni
+app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tutti i sistemi
+# passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
+# Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
+for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):
     app.include_router(r)
 
 

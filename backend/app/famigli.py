@@ -1,0 +1,416 @@
+"""Specie e famigli, passo 1 (D344–D350, revisione 0074; docs/migrazione/REGOLE/famigli.md).
+
+Un famiglio (anche una cavalcatura, un'evocazione) è un **esemplare** di una specie del bestiario, come le creature
+degli scontri, legato al PG dallo status permanente «Legame permanente» (D344, D123): nessuna entità nuova. Chi lo ha
+legato è `usata_da_pg_id` dell'istanza dello status; lo status si riconosce dal flag `legame_permanente` (D119: un
+pezzo, mai un nome nel codice).
+
+È il solo modulo che legge e scrive `specie_statistica`, e il solo che lega e scioglie.
+- **La specie** (D345): statistiche al livello di riferimento (`creatura.livello_base`; vuoto = 1) e crescita per
+  livello, moltiplicata dalla rarità della specie (le regole `crescita_<rarità>`, app/regole.py). L'esemplare ha i
+  valori del suo livello (`statistiche_esemplare`); HP, MP, SP e rigenerazione escono dalle formule di tutti
+  (`scheda`), come per un PG: niente più massimo dell'ultimo scontro (risponde a D205). Una specie senza statistiche
+  resta com'era (il massimo scritto dallo scontro).
+- **Le abilità** (D346): quelle della specie sono le sue concessioni (la specie è una fonte, `concessioni`), lette
+  adesso; quelle sue sono istanze di `pg_abilita` con `creatura_id`, che crescono come quelle di un PG.
+- **L'esperienza** (D347): `creatura_istanza.exp_pct`; a 100 l'esemplare sale di livello da sé. Il Master rettifica.
+- **Il controllo** (D350, D364): quanti pet il PG può avere legati è la derivata `controllo` della sua scheda
+  (`1 + ⌊Autorità / 50⌋`, poi i modificatori: app/rules.py). Legarne uno oltre il limite si rifiuta, salvo che il
+  Master lo voglia (`oltre_il_limite`, D30).
+- **Il nome** (D366): il giocatore rinomina i pet del suo PG (`rettifica` con il solo nome; il controllo è della rotta).
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+import importlib.util
+import math
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import abilita as AB
+from . import catalogo, concessioni, creature, maledizioni, memo, regole, risorse, rules, statistiche
+from . import modificatori as MOD
+from . import pg_abilita as PA
+from . import status as ST
+from . import status_istanze as SI
+from .models import Character, Creatura, CreaturaIstanza, PgAbilita, SpecieStatistica, Statistica, StatusIstanza
+
+FLAG = "legame_permanente"
+VALORE_MAX = 1_000_000.0
+STATISTICHE_MAX = 50
+
+
+class FamiglioNonValido(ValueError):
+    pass
+
+
+def _revisione_0074():
+    """La revisione 0074, che porta il seme di «Legame permanente»: un dato solo per i DB nuovi e quelli migrati."""
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0074_specie_e_famigli.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0074", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def assicura_seed(db: Session) -> int:
+    """Lo status «Legame permanente» (D344) su un DB che non lo ha: quello della revisione 0074. Ritorna l'id."""
+    db.flush()
+    sid = _revisione_0074().semina(db.connection())
+    memo.dimentica(db)
+    return sid
+
+
+def ramo(db: Session) -> set[int]:
+    """Gli status che legano: quelli con il flag `legame_permanente`, proprio o ereditato."""
+    return {d["id"] for d in ST.definizioni(db) if FLAG in d["flags"]}
+
+
+def status_legame(db: Session) -> int:
+    """Lo status con cui si lega: il primo senza genitore con il flag; nasce se manca (D6)."""
+    sid = next((d["id"] for d in ST.definizioni(db) if d["parent_id"] is None and FLAG in d["flags_propri"]), None)
+    return sid if sid is not None else assicura_seed(db)
+
+
+# ---------------------------------------------------------------- la specie (D345)
+
+def _numero(v, cosa: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > VALORE_MAX:
+        raise FamiglioNonValido(f"{cosa}: un numero (al massimo {int(VALORE_MAX)} in valore assoluto).")
+    return float(v)
+
+
+def riferimento(c: Creatura) -> int:
+    """Il livello a cui la specie ha le sue statistiche: il livello di base; vuoto = 1."""
+    return c.livello_base if c.livello_base is not None else 1
+
+
+def statistiche_specie(db: Session, creatura_ids=None) -> dict[int, list[dict]]:
+    """{id della specie: [{statistica_id, codice, nome, base, crescita}]}, nell'ordine delle statistiche del
+    catalogo (prima quelle di sistema)."""
+    q = select(SpecieStatistica, Statistica).join(Statistica, Statistica.voce_id == SpecieStatistica.statistica_id)
+    if creatura_ids is not None:
+        ids = list(creatura_ids)
+        if not ids:
+            return {}
+        q = q.where(SpecieStatistica.creatura_id.in_(ids))
+    out: dict[int, list[dict]] = {}
+    for r, s in sorted(db.execute(q).all(), key=lambda x: (not x[1].di_sistema, x[1].voce_id)):
+        out.setdefault(r.creatura_id, []).append({"statistica_id": s.voce_id, "codice": s.codice, "nome": s.voce.nome,
+                                                  "base": rules.clean(r.base), "crescita": rules.clean(r.crescita)})
+    return out
+
+
+def imposta_statistiche(db: Session, creatura_id: int, righe) -> None:
+    """Le statistiche della specie diventano esattamente `righe`: [{statistica_id, base, crescita}]. Una statistica
+    una volta sola. Gli esemplari la seguono subito (si calcolano in lettura)."""
+    c = creature._esiste(db, creatura_id)
+    if not isinstance(righe, (list, tuple)) or len(righe) > STATISTICHE_MAX:
+        raise FamiglioNonValido(f"Statistiche della specie: un elenco, al massimo {STATISTICHE_MAX}.")
+    volute: dict[int, tuple[float, float]] = {}
+    for g in righe:
+        sid = g.get("statistica_id") if isinstance(g, dict) else None
+        if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Statistica, sid) is None:
+            raise FamiglioNonValido("Statistiche della specie: ogni riga indica una statistica del catalogo, per id.")
+        if sid in volute:
+            raise FamiglioNonValido(f"Statistiche della specie: «{db.get(Statistica, sid).voce.nome}» compare due volte.")
+        base = _numero(g.get("base", 0), "Il valore al livello di riferimento")
+        if base < 0:
+            raise FamiglioNonValido("Il valore al livello di riferimento non può essere negativo.")
+        volute[sid] = (base, _numero(g.get("crescita", 0), "La crescita per livello"))
+    attuali = {r.statistica_id: r for r in db.scalars(select(SpecieStatistica)
+                                                      .where(SpecieStatistica.creatura_id == c.voce_id))}
+    for sid, r in attuali.items():
+        if sid not in volute:
+            db.delete(r)
+    for sid, (base, cresc) in volute.items():
+        r = attuali.get(sid)
+        if r is None:
+            db.add(SpecieStatistica(creatura_id=c.voce_id, statistica_id=sid, base=base, crescita=cresc))
+        else:
+            r.base, r.crescita = base, cresc
+    db.flush()
+
+
+def imposta_cavalcabile(db: Session, creatura_id: int, cavalcabile: bool) -> None:
+    creature._esiste(db, creatura_id).cavalcabile = bool(cavalcabile)
+    db.flush()
+
+
+def valore_al_livello(base: float, crescita: float, moltiplicatore: float, livello: int, rif: int) -> float:
+    """D345: `base + crescita × moltiplicatore × (livello − riferimento)`, mai sotto zero."""
+    return max(0.0, base + crescita * moltiplicatore * (livello - rif))
+
+
+# ---------------------------------------------------------------- l'esemplare: statistiche e risorse
+
+def statistiche_esemplare(db: Session, e: CreaturaIstanza, righe: list[dict] | None = None) -> list[dict]:
+    """Le righe di statistica dell'esemplare al suo livello, nella forma di una scheda (`statistiche._riga`): il
+    valore sta nella colonna «iniziale». Vuote se la specie non ne ha."""
+    righe = statistiche_specie(db, [e.creatura_id]).get(e.creatura_id, []) if righe is None else righe
+    if not righe:
+        return []
+    c = e.creatura
+    molt, rif = regole.crescita(db, c.rarita), riferimento(c)
+    flags = catalogo.flag_di(db, [r["statistica_id"] for r in righe])
+    out = []
+    for r in righe:
+        st = db.get(Statistica, r["statistica_id"])
+        out.append({"code": r["codice"], "name": r["nome"], "kind": "base" if st.di_sistema else "avanzata",
+                    **{k: 0 for k in statistiche.COLONNE},
+                    "iniziale": rules.clean(valore_al_livello(r["base"], r["crescita"], molt, e.livello, rif)),
+                    "titoli": 0, "oggetti": 0, "note": None, "stat_id": r["statistica_id"],
+                    "flags": list(flags.get(r["statistica_id"], ()))})
+    return out
+
+
+def ha_statistiche(db: Session, e: CreaturaIstanza) -> bool:
+    return db.scalar(select(SpecieStatistica.id).where(SpecieStatistica.creatura_id == e.creatura_id).limit(1)) is not None
+
+
+def scheda(db: Session, e: CreaturaIstanza) -> dict:
+    """I dati per le regole di un esemplare la cui specie ha statistiche (D345): le statistiche del suo livello, le
+    risorse di sistema e quelle di cui ha la riga, con le formule di tutti, e i modificatori che ha (gli status
+    addosso, le passive sue)."""
+    stats = statistiche_esemplare(db, e)
+    ris = rules.owned_resources(risorse.definizioni(db), stats, risorse.leggi_esemplare(db, e), sistema=True)
+    return rules.con_modificatori({"stats": stats, "risorse": ris}, MOD.del_portatore(db, e))
+
+
+# ---------------------------------------------------------------- il legame (D344) e il controllo (D350)
+
+def _legami(db: Session, *, pg_id: int | None = None, esemplare_id: int | None = None) -> list[StatusIstanza]:
+    ids = ramo(db)
+    if not ids:
+        return []
+    q = select(StatusIstanza).where(StatusIstanza.status_id.in_(ids), StatusIstanza.creatura_id.is_not(None))
+    if pg_id is not None:
+        q = q.where(StatusIstanza.usata_da_pg_id == pg_id)
+    if esemplare_id is not None:
+        q = q.where(StatusIstanza.creatura_id == esemplare_id)
+    return list(db.scalars(q.order_by(StatusIstanza.id)))
+
+
+def padrone_id(db: Session, e: CreaturaIstanza) -> int | None:
+    """Il PG a cui l'esemplare è legato; None se non è legato (o il padrone non c'è più)."""
+    return next((r.usata_da_pg_id for r in _legami(db, esemplare_id=e.id) if r.usata_da_pg_id is not None), None)
+
+
+def legati(db: Session, pg: Character) -> list[CreaturaIstanza]:
+    """Gli esemplari legati al PG, nell'ordine in cui sono stati legati (uno per esemplare)."""
+    out, visti = [], set()
+    for r in _legami(db, pg_id=pg.id):
+        if r.creatura_id not in visti:
+            visti.add(r.creatura_id)
+            out.append(db.get(CreaturaIstanza, r.creatura_id))
+    return out
+
+
+def controllo(ri: dict) -> float:
+    """Il controllo del PG (D350): la derivata `controllo` della sua scheda, con i suoi modificatori."""
+    d = next((d for d in rules.derived_for(ri) if d["key"] == "controllo"), None)
+    return rules.derivata_esito(d, ri)["valore"] if d is not None else 1
+
+
+def _ri(pg: Character) -> dict:
+    from .serialize import rules_input  # import locale: serialize usa questo modulo
+    return rules_input(pg)
+
+
+def _livello(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= creature.LIVELLO_MAX:
+        raise FamiglioNonValido(f"Il livello va da 0 a {creature.LIVELLO_MAX}.")
+    return v
+
+
+def _exp(v) -> float:
+    x = _numero(v, "L'esperienza")
+    if not 0 <= x < 100:
+        raise FamiglioNonValido("L'esperienza verso il livello dopo va da 0 a meno di 100 (%).")
+    return x
+
+
+def _testo(v, massimo: int) -> str | None:
+    return (str(v).strip()[:massimo] or None) if v is not None else None
+
+
+def lega(db: Session, pg: Character, specie_id: int, *, nome: str | None = None, livello: int | None = None,
+         descrizione: str | None = None, applicata_da: int | None = None, oltre_il_limite: bool = False) -> CreaturaIstanza:
+    """Un esemplare nuovo della specie, legato al PG (D344): nasce con il livello indicato (vuoto = il livello di base
+    della specie, o 1) e riceve «Legame permanente», perenne, con il PG come chi lo ha applicato. Oltre il controllo
+    del PG (D350) si rifiuta, salvo `oltre_il_limite` (lo decide il Master, D30)."""
+    c = creature.specie(db, specie_id)
+    if c is None:
+        raise FamiglioNonValido("Specie non trovata nel bestiario.")
+    if c.voce.stato == "archiviata":
+        raise FamiglioNonValido(f"«{c.voce.nome}» è archiviata: riportala nel bestiario prima di legarne un esemplare.")
+    gia, limite = len(legati(db, pg)), controllo(_ri(pg))
+    if gia + 1 > limite and not oltre_il_limite:
+        raise FamiglioNonValido(f"{pg.name} ha già {gia} pet su un controllo di {rules.fmt_it(limite)}: per legarne un "
+                                "altro oltre il limite scegli «oltre il limite».")
+    liv = _livello(livello) if livello is not None else (c.livello_base if c.livello_base is not None else 1)
+    e = creature.nuovo_esemplare(db, c, nome=_testo(nome, 80), livello=liv)
+    e.descrizione = _testo(descrizione, 4000)
+    SI.applica(db, e, status_legame(db), veicolo="mano", usata_da_pg_id=pg.id, applicata_da=applicata_da)
+    db.flush()
+    return e
+
+
+def legato_o_none(db: Session, pg: Character, esemplare_id) -> CreaturaIstanza | None:
+    """L'esemplare legato a quel PG; None se non c'è o non è suo."""
+    e = creature.esemplare(db, esemplare_id)
+    return e if e is not None and padrone_id(db, e) == pg.id else None
+
+
+def legato(db: Session, pg: Character, esemplare_id) -> CreaturaIstanza:
+    """L'esemplare legato a quel PG; errore se non lo è."""
+    e = legato_o_none(db, pg, esemplare_id)
+    if e is None:
+        raise FamiglioNonValido(f"Non è un pet di {pg.name}.")
+    return e
+
+
+def sciogli(db: Session, pg: Character, e: CreaturaIstanza) -> None:
+    """Il legame si scioglie: l'esemplare resta nel mondo, con ciò che ha, ma non è più del PG."""
+    for r in _legami(db, pg_id=pg.id, esemplare_id=e.id):
+        SI.rimuovi(db, r)
+
+
+def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., livello=..., exp_pct=...) -> None:
+    """Il Master corregge l'esemplare (D347): nome, descrizione, livello, esperienza. Cambia solo ciò che indica."""
+    if nome is not ...:
+        e.nome = _testo(nome, 80) if nome and catalogo.norm(nome) != e.creatura.voce.nome_norm else None
+    if descrizione is not ...:
+        e.descrizione = _testo(descrizione, 4000)
+    if livello is not ...:
+        e.livello = _livello(livello)
+    if exp_pct is not ...:
+        e.exp_pct = _exp(exp_pct)
+    db.flush()
+
+
+def dai_exp(db: Session, e: CreaturaIstanza, pct) -> dict:
+    """D347: l'esemplare riceve esperienza (in %): ogni 100% sale di un livello da sé. {livello, exp_pct, saliti}."""
+    pct = _numero(pct, "L'esperienza")
+    if pct <= 0:
+        raise FamiglioNonValido("L'esperienza da dare è più di 0 (%).")
+    g = rules.gain_exp(e.livello, e.exp_pct, pct)
+    if g["level"] > creature.LIVELLO_MAX:
+        raise FamiglioNonValido(f"Il livello non va oltre {creature.LIVELLO_MAX}.")
+    e.livello, e.exp_pct = g["level"], float(g["exp_pct"])
+    db.flush()
+    return {"livello": e.livello, "exp_pct": rules.clean(e.exp_pct), "saliti": g["ups"]}
+
+
+# ---------------------------------------------------------------- le abilità (D346)
+
+def dai_abilita(db: Session, e: CreaturaIstanza, abilita_id, *, grado: int = 1, pct: float = 0) -> PgAbilita:
+    if AB.per_id(db, abilita_id) is None:
+        raise FamiglioNonValido("Abilità non trovata nel catalogo.")
+    try:
+        return PA.dai(db, e, abilita_id, grado=grado, pct=pct)
+    except PA.IstanzaNonValida as ex:
+        raise FamiglioNonValido(str(ex)) from None
+
+
+def _sua(db: Session, e: CreaturaIstanza, istanza_id) -> PgAbilita:
+    r = PA.istanza(db, istanza_id) if isinstance(istanza_id, int) and not isinstance(istanza_id, bool) else None
+    if r is None or r.creatura_id != e.id:
+        raise FamiglioNonValido(f"Non è un'abilità di {e.name}.")
+    return r
+
+
+def imposta_abilita(db: Session, e: CreaturaIstanza, istanza_id, *, grado=..., pct=...) -> None:
+    r = _sua(db, e, istanza_id)
+    kw = {k: v for k, v in (("grado", grado), ("pct", pct)) if v is not ...}
+    try:
+        PA.imposta(db, r, **kw)
+    except PA.IstanzaNonValida as ex:
+        raise FamiglioNonValido(str(ex)) from None
+
+
+def togli_abilita(db: Session, e: CreaturaIstanza, istanza_id) -> None:
+    try:
+        PA.rimuovi(db, _sua(db, e, istanza_id), con_rami=True)
+    except PA.IstanzaNonValida as ex:
+        raise FamiglioNonValido(str(ex)) from None
+
+
+def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) -> list[dict]:
+    """Le abilità dell'esemplare: quelle della specie (le sue concessioni di abilità, lette adesso: `da` = specie,
+    il grado della concessione) e le sue (`da` = sua, con grado e percentuale), per nome.
+    [{id (dell'istanza; vuoto per quelle della specie), abilita_id, nome, tipo, descrizione, grado, pct, x, da}]"""
+    conc = concessioni.di_fonti(db, [e.creatura_id]).get(e.creatura_id, []) if conc is None else conc
+    out = []
+    for c in conc:
+        if c["oggetto_tipo"] != "abilita":
+            continue
+        a = AB.per_id(db, c["oggetto_id"])
+        out.append({"id": None, "abilita_id": c["oggetto_id"], "nome": c["oggetto"], "tipo": c["oggetto_sottotipo"],
+                    "descrizione": a.voce.descrizione or "" if a else "",
+                    "grado": (c.get("parametri") or {}).get("grado") or 1, "pct": 0, "x": PA.x_di(a) if a else 10,
+                    "da": "specie"})
+    for r in db.scalars(select(PgAbilita).where(PgAbilita.creatura_id == e.id).order_by(PgAbilita.id)):
+        a = AB.per_id(db, r.abilita_id)
+        out.append({"id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome, "tipo": a.sottotipo,
+                    "descrizione": a.voce.descrizione or "", "grado": r.grado, "pct": rules.clean(r.pct),
+                    "x": PA.x_di(a), "da": "sua"})
+    return sorted(out, key=lambda x: (catalogo.norm(x["nome"]), x["da"] != "specie"))
+
+
+# ---------------------------------------------------------------- lettura
+
+def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = None, master: bool = False) -> dict:
+    """Un esemplare come lo mostrano la scheda del padrone e il bestiario: {id, nome, specie {id, nome, rarita,
+    rarita_nome, cavalcabile, livello_riferimento}, livello, exp_pct, viva, descrizione, statistiche [{statistica_id,
+    codice, nome, valore, base, crescita}], risorse [{codice, nome, colore, valore, massimo}], abilita (`abilita_di`),
+    legame_id (l'istanza di «Legame permanente»), maledizioni (D362: `maledizioni.di`, le nascoste solo al Master)}."""
+    c = e.creatura
+    righe = statistiche_specie(db, [c.voce_id]).get(c.voce_id, [])
+    ri = scheda(db, e) if righe else {"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True}
+    valori = {r["stat_id"]: rules.stat_total(r) for r in ri["stats"]}
+    massimi, attuali = rules.resource_maxes(ri), rules.resource_values(ri)
+    return {
+        "id": e.id, "nome": creature.nome_di(e), "nome_proprio": e.nome,
+        "specie": {"id": c.voce_id, "nome": c.voce.nome, "rarita": c.rarita, "rarita_nome": rules.rarita_nome(c.rarita),
+                   "cavalcabile": bool(c.cavalcabile), "livello_riferimento": riferimento(c),
+                   "abbozzo": c.voce.stato == "abbozzo"},
+        "livello": e.livello, "exp_pct": rules.clean(e.exp_pct or 0), "viva": bool(e.viva),
+        "descrizione": e.descrizione or "",
+        "statistiche": [{**r, "valore": rules.clean(valori.get(r["statistica_id"], 0))} for r in righe],
+        "risorse": [{"codice": d["code"], "nome": d.get("nome") or d["code"], "colore": d.get("colore") or "",
+                     "valore": attuali.get(d["code"]), "massimo": massimi.get(d["code"])} for d in ri["risorse"]],
+        "abilita": abilita_di(db, e), "legame_id": legame_id,
+        "maledizioni": maledizioni.di(db, e, nascosti=master),
+    }
+
+
+def per_scheda(db: Session, pg: Character, ri: dict | None = None, *, master: bool = False) -> dict:
+    """Ciò che la scheda del PG mostra dei suoi pet: {controllo (D350), legati (quanti), esemplari [esemplare_out]}.
+    Il controllo è quello della scheda (`ri`, con i suoi modificatori)."""
+    ri = _ri(pg) if ri is None else ri
+    esemplari, visti = [], set()
+    for r in _legami(db, pg_id=pg.id):
+        if r.creatura_id in visti:
+            continue
+        visti.add(r.creatura_id)
+        esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id, master=master))
+    return {"controllo": rules.clean(controllo(ri)), "legati": len(esemplari), "esemplari": esemplari}
+
+
+# ---------------------------------------------------------------- la specie come fonte (D346)
+# Una specie concede abilità ai suoi esemplari: le sue concessioni si scrivono con app/concessioni.py come per ogni
+# fonte, e si leggono qui (`abilita_di`). Nessun PG o PNG detiene una specie: a loro non arriva nulla.
+
+def _nessuna(db: Session, p) -> list[dict]:
+    return []
+
+
+def _nessuno(db: Session, voce_id: int) -> list:
+    return []
+
+
+concessioni.registra_fonte("creatura", _nessuna, _nessuno, vincolata_proposta=True)

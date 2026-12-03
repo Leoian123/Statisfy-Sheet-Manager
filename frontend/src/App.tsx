@@ -17,12 +17,18 @@ import { PlanciaGiocatore } from "./pages/PlanciaGiocatore";
 import { Scontro } from "./pages/Scontro";
 import { Simulatore } from "./pages/Simulatore";
 import { Png } from "./pages/Png";
+import { Abilita } from "./pages/Abilita";
+import { Catalogo } from "./pages/Catalogo";
 import { Diario } from "./pages/Diario";
 import { Legami } from "./pages/Legami";
 import { Richieste } from "./pages/Richieste";
 import { Incanto } from "./pages/Incanto";
 import { Account, ForcedPassword } from "./pages/Account";
 import { Amministrazione } from "./pages/Amministrazione";
+import { Missioni } from "./pages/Missioni";
+import { Regni } from "./pages/Regni";
+import { RegniMaster } from "./pages/RegniMaster";
+import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
 
 export function App() {
   return (
@@ -60,6 +66,7 @@ function Gate() {
           <Route path="/crea" element={<Crea />} />
           <Route path="/diario" element={<Diario />} />
           <Route path="/legami" element={<Legami />} />
+          <Route path="/regni" element={<Regni />} />
           <Route path="/richieste" element={<Richieste />} />
           <Route path="/richieste/incanto" element={<Incanto />} />
           <Route path="/account" element={<Account />} />
@@ -67,8 +74,13 @@ function Gate() {
           <Route path="/master/forgia" element={<MasterOnly><Forgia /></MasterOnly>} />
           <Route path="/master/simulatore" element={<MasterOnly><Simulatore /></MasterOnly>} />
           <Route path="/master/png" element={<MasterOnly><Png /></MasterOnly>} />
+          <Route path="/master/abilita" element={<MasterOnly><Abilita /></MasterOnly>} />
+          <Route path="/master/catalogo/:sezione?" element={<MasterOnly><Catalogo /></MasterOnly>} />
           <Route path="/master/plancia" element={<MasterOnly><Plancia /></MasterOnly>} />
           <Route path="/master/amministrazione" element={<MasterOnly><Amministrazione /></MasterOnly>} />
+          <Route path="/master/missioni" element={<MasterOnly><Missioni /></MasterOnly>} />
+          <Route path="/master/regni" element={<MasterOnly><RegniMaster /></MasterOnly>} />
+          <Route path="/master/organizzazioni" element={<MasterOnly><OrganizzazioniMaster /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

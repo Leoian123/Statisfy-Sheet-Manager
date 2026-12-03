@@ -1,0 +1,1385 @@
+"""Gli oggetti (D159–D170; docs/migrazione/archivio/OGGETTI_A.md e OGGETTI_B.md): categorie, definizioni, istanze,
+e ciò che un oggetto fa (pacchetto B).
+
+È il solo modulo che legge e scrive `categoria_oggetto`, `categoria_oggetto_genitore`, `oggetto`, `oggetto_categoria`,
+`oggetto_slot`, `oggetto_requisito` e `oggetto_istanza`.
+
+- **Le categorie** (D159, D160) sono voci del catalogo in un albero con più genitori: classificano soltanto. Nessuna
+  funzione qui sotto, né altrove, legge una categoria per decidere qualcosa.
+- **La definizione** (D163) è una voce del catalogo: categorie, slot che occupa (alternative di insiemi di slot,
+  scelta 3010), requisiti per id, valore in corone (contratto, D161), peso, durabilità massima, se si impila.
+- **L'istanza** (D163) è la copia di un portatore (PG, PNG o esemplare di creatura): quantità, durabilità attuale,
+  alternativa di slot in cui è indossata (vuota = nella borsa).
+- **Dare e spostare** (D168): il Master dà un oggetto del catalogo a un portatore e sposta un'istanza (o una parte di
+  una pila) da un portatore a un altro. Le copie di un oggetto impilabile si uniscono in una sola istanza. Un oggetto
+  con le cariche sull'istanza non si impila (D204): ogni copia è un'istanza con le sue cariche.
+- **Indossare e togliere** (D163, D6; pacchetto B): un'istanza si indossa in una delle alternative di slot della sua
+  definizione e le occupa tutte; ciò che occupava uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
+  caso «due mani»: un'arma a due mani è un'alternativa con due slot.
+- **I requisiti** (D10, D30) si calcolano e si mostrano (`requisiti_mancanti`): non vietano nulla, nemmeno indossare.
+- **L'oggetto è una fonte** (D113, D164, D135, D136), con lo stesso meccanismo di titoli, classi e dei: ciò che
+  concede (`concessione`) e le statistiche che dà (`fonte_statistica`), ognuna con la condizione «mentre indossato» o
+  «mentre posseduto» (`vale_se`). Si registra in app/concessioni.py con i due **stati** in cui si detiene: posseduto
+  (una copia qualsiasi) e indossato (una copia indossata). Ogni gesto che cambia lo stato di un portatore (dare,
+  spostare, togliere, indossare, consumare) lo dice alle concessioni (`_cambio`): ciò che è non vincolato si consegna
+  quando lo stato comincia, ciò che è vincolato vale finché lo stato dura. La stessa abilità da più oggetti è una sola
+  istanza (app/concessioni.py `allinea`).
+- **L'uso** (D165, D166, D174): un'abilità del catalogo che si usa (attiva, skill o incantesimo) indicata dalla
+  definizione (`uso_id`), con la sua meccanica, i suoi costi, la sua ricarica e i suoi bersagli, eseguita al grado
+  scritto sulla definizione (`uso_grado`): il grado e le sfere di chi la usa non contano; si usa mentre è indossato o
+  mentre è posseduto (`uso_vale_se`).
+- **Una sola consegna e «vincolata» proposta** (D172, D173): registrandosi come fonte l'oggetto dichiara che le sue
+  concessioni di abilità e status nascono vincolate e che una non vincolata si consegna una volta per personaggio.
+- **I requisiti** si guardano senza ciò che l'oggetto stesso dà (D177).
+- **Il giocatore** passa ad altri PG e butta le copie del suo PG (D180), con `sposta` e `togli` (routers/oggetti_pg.py).
+  Il motore la riceve fra le azioni del portatore (`usi_per_motore`) e la esegue come ogni abilità. Se l'uso
+  consuma (`uso_consuma`), usarlo toglie una copia (`consuma`): a zero l'istanza sparisce. L'arma è un oggetto il cui
+  uso è un attacco: chi ne impugna due ha due attacchi; senza, resta l'attacco base (D165).
+Il valore non si legge mai per calcolare nulla (D161); peso e durabilità si mostrano soltanto (D167).
+"""
+from __future__ import annotations
+
+import importlib.util
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import catalogo, concessioni, memo
+from .models import (_SLOT, _VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
+                     CreaturaIstanza, Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot,
+                     Statistica, Voce)
+
+TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
+SLOT = _SLOT
+QUANTITA_MAX = 10 ** 9
+COPIE_MAX = 100  # quante istanze separate nascono al più in un gesto, per un oggetto che non si impila
+NUMERO_MAX = 10 ** 12
+ALTERNATIVE_MAX = len(SLOT)
+
+Portatore = Character | Npc | CreaturaIstanza
+COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
+TIPI_PORTATORE = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}  # come le rotte indicano il portatore
+_MANCA = object()  # in `modifica`: campo non indicato
+# D164: gli stati in cui un oggetto si detiene, come fonte. Il primo è quello che l'editor propone
+POSSEDUTO, INDOSSATO = "posseduto", "indossato"
+STATI = (INDOSSATO, POSSEDUTO)
+assert set(STATI) == set(_VALE_SE)
+TIPO_FONTE = "oggetto"
+PREFISSO_USO = "ogg:"  # la chiave nel motore dell'uso di un'istanza: "ogg:<id dell'istanza>"
+# D166, D174, D182: l'uso di un oggetto è un'abilità del catalogo che si usa (segue le regole di ogni azione): un'attiva,
+# una skill, un incantesimo (una pergamena lancia proprio quell'incantesimo) o un miracolo, la cui potenza viene dalla
+# Fede di chi usa l'oggetto (D182). Una passiva non si usa.
+TIPI_USO = ("attiva", "skill", "incantesimo", "miracolo")
+GRADO_USO_MAX = 99  # come il grado di una concessione (app/concessioni.py)
+CARICHE_MAX = 10 ** 6  # quante cariche al più ha una copia (D166)
+RICARICA_MAX_S = 1000 * 365 * 86400  # una ricarica di mille anni di gioco è già molto (D73: senza un tetto di regola)
+CON_ATTACCO = "attacco"  # il tipo di meccanica di un attacco: un oggetto indossato con un uso così è un'arma (D165)
+
+# ---------------------------------------------------------------- seed (D159, D169, D161)
+
+# La tassonomia dell'autore (D159, completata da D169): macro categoria → sotto categorie. Valori di partenza: il Master
+# li rinomina, li sposta e ne aggiunge. La revisione 0049 scrive lo stesso elenco sui DB esistenti.
+TASSONOMIA = (
+    ("Equipaggiamento", ("Armi", "Armature", "Scudi", "Accessori", "Munizioni")),
+    ("Consumabili", ("Pozioni", "Cibo e bevande", "Pergamene magiche", "Consumabili utilitari", "Tinture alchemiche")),
+    ("Materiali", ("Risorse grezze", "Materiali raffinati", "Componenti di creature", "Componenti arcane")),
+    ("Reagenti", ("Catalizzatori", "Polveri arcane", "Essenze elementali", "Incensi rituali", "Sigilli magici")),
+    ("Strumenti", ("Strumenti di raccolta", "Strumenti di lavorazione")),
+    ("Reliquie", ("Chiavi", "Sigilli", "Mappe", "Artefatti antichi")),
+    ("Valori", ("Monete", "Lingotti monetari", "Voucher", "Contratti", "Licenze")),
+    ("Arredi", ("Mobili", "Decorazioni", "Trofei", "Illuminazione", "Tappeti", "Librerie")),
+    ("Pet Items", ("Uova", "Sigilli di evocazione", "Equipaggiamento per pet", "Cibo per pet", "Armature per mount")),
+    ("Libri", ("Libri abilità", "Grimori", "Tomi", "Diari")),
+)
+# Il terzo livello di D159: (genitore, figli)
+SOTTO = (
+    ("Armi", ("Armi a una mano", "Armi a due mani", "Armi ad asta", "Armi da tiro", "Armi da lancio", "Armi magiche")),
+    ("Armature", ("Armature leggere", "Armature medie", "Armature pesanti")),
+    ("Accessori", ("Anelli", "Collane", "Amuleti", "Bracciali", "Cinture", "Orecchini", "Talismani", "Mantelli",
+                   "Spille")),
+)
+# Le monete (D161): oggetti del catalogo con una quantità, sotto Valori → Monete. Una Corona vale 1 corona (l'unità di
+# conto); lo Scellino 1/20 di corona, **seed provvisorio** (D26): è la frazione che il tiro del bottino usava (0–19
+# scellini accanto alle corone, rules.make_drop_profile). Il Master la corregge.
+MONETE = (("Corona", 1.0, "La moneta d'oro dei regni: l'unità di conto del valore (D161)."),
+          ("Scellino", 0.05, "La moneta minore."))
+CATEGORIA_MONETE = "Monete"
+# D325: una valuta è un oggetto di Valori o di una sua sotto categoria; è la categoria di partenza della campagna
+# (`campaigns.categoria_monete_id`), che il Master può restringere. Le monete del seme restano sotto «Monete».
+CATEGORIA_VALUTE = "Valori"
+
+
+class OggettoNonValido(ValueError):
+    pass
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _voce(fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except catalogo.VoceNonValida as e:
+        raise OggettoNonValido(str(e)) from None
+
+
+def _id(v) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+# ---------------------------------------------------------------- categorie
+
+def categoria(db: Session, categoria_id) -> CategoriaOggetto | None:
+    i = _id(categoria_id)
+    return db.get(CategoriaOggetto, i) if i is not None else None
+
+
+def _categoria(db: Session, categoria_id) -> CategoriaOggetto:
+    c = categoria(db, categoria_id)
+    if c is None:
+        raise OggettoNonValido("Categoria non trovata.")
+    return c
+
+
+def categoria_per_nome(db: Session, nome: str) -> CategoriaOggetto | None:
+    v = catalogo.trova(db, TIPO_CATEGORIA, nome)
+    return db.get(CategoriaOggetto, v.id) if v is not None else None
+
+
+def _genitori_di(db: Session) -> dict[int, set[int]]:
+    out: dict[int, set[int]] = {}
+    for cid, gid in db.execute(select(CategoriaOggettoGenitore.categoria_id, CategoriaOggettoGenitore.genitore_id)):
+        out.setdefault(cid, set()).add(gid)
+    return out
+
+
+def antenati(db: Session, categoria_id: int, genitori: dict[int, set[int]] | None = None) -> set[int]:
+    """Tutte le categorie sopra questa, per ogni via (D160): un antenato comune a due genitori si conta una volta."""
+    genitori = _genitori_di(db) if genitori is None else genitori
+    visti: set[int] = set()
+    da_fare = list(genitori.get(categoria_id, ()))
+    while da_fare:
+        g = da_fare.pop()
+        if g not in visti:
+            visti.add(g)
+            da_fare.extend(genitori.get(g, ()))
+    return visti
+
+
+def _ids(valori, cosa: str) -> list[int]:
+    if valori is None:
+        return []
+    if isinstance(valori, (str, bytes)) or not all(_id(v) is not None for v in valori):
+        raise OggettoNonValido(f"{cosa}: un elenco di id.")
+    return list(dict.fromkeys(valori))
+
+
+def _imposta_genitori(db: Session, c: CategoriaOggetto, genitori) -> None:
+    voluti = _ids(genitori, "Genitori")
+    for g in voluti:
+        _categoria(db, g)
+    if c.voce_id in voluti:
+        raise OggettoNonValido("Una categoria non sta sotto sé stessa.")
+    tutti = _genitori_di(db)
+    tutti[c.voce_id] = set(voluti)
+    if c.voce_id in antenati(db, c.voce_id, tutti):
+        raise OggettoNonValido("Così la categoria finirebbe sotto una sua sotto categoria: l'albero non ha cicli.")
+    for riga in list(db.scalars(select(CategoriaOggettoGenitore).where(CategoriaOggettoGenitore.categoria_id == c.voce_id))):
+        if riga.genitore_id not in voluti:
+            db.delete(riga)
+    db.flush()
+    gia = set(db.scalars(select(CategoriaOggettoGenitore.genitore_id)
+                         .where(CategoriaOggettoGenitore.categoria_id == c.voce_id)))
+    for g in voluti:
+        if g not in gia:
+            db.add(CategoriaOggettoGenitore(categoria_id=c.voce_id, genitore_id=g))
+    db.flush()
+
+
+def crea_categoria(db: Session, nome: str, *, descrizione: str | None = None, genitori=(), alias=(),
+                   creata_da: int | None = None) -> CategoriaOggetto:
+    """Nuova categoria degli oggetti, sotto i `genitori` indicati per id (nessuno = macro categoria)."""
+    voce = _voce(catalogo.crea, db, TIPO_CATEGORIA, nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato="definita")
+    c = CategoriaOggetto(voce_id=voce.id, voce=voce)
+    db.add(c)
+    db.flush()
+    _imposta_genitori(db, c, genitori)
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    return c
+
+
+def modifica_categoria(db: Session, categoria_id: int, *, nome=_MANCA, descrizione=_MANCA, genitori=_MANCA,
+                       alias=_MANCA) -> CategoriaOggetto:
+    c = _categoria(db, categoria_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, c.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, c.voce, descrizione)
+    if genitori is not _MANCA:
+        _imposta_genitori(db, c, genitori or ())
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, c.voce, alias or ())
+    catalogo.definisci(db, c.voce)
+    db.flush()
+    return c
+
+
+def archivia_categoria(db: Session, categoria_id: int, archiviata: bool = True) -> CategoriaOggetto:
+    """Una categoria archiviata non si propone più; gli oggetti e le sotto categorie che la indicano la conservano."""
+    c = _categoria(db, categoria_id)
+    catalogo.imposta_stato(db, c.voce, archiviata)
+    return c
+
+
+def categorie(db: Session) -> list[dict]:
+    """Le categorie in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, alias, genitori: [id],
+    figli: quante sotto categorie, oggetti: quante definizioni la indicano direttamente, archiviata}]."""
+    tutte = sorted(db.scalars(select(CategoriaOggetto)), key=lambda c: c.voce.nome_norm)
+    genitori = _genitori_di(db)
+    figli: dict[int, int] = {}
+    for cid, gs in genitori.items():
+        for g in gs:
+            figli[g] = figli.get(g, 0) + 1
+    quanti = dict(db.execute(select(OggettoCategoria.categoria_id, func.count())
+                             .group_by(OggettoCategoria.categoria_id)).all())
+    alias = catalogo.alias_di(db, [c.voce_id for c in tutte])
+    return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
+             "alias": alias.get(c.voce_id, []), "genitori": sorted(genitori.get(c.voce_id, ())),
+             "figli": figli.get(c.voce_id, 0), "oggetti": quanti.get(c.voce_id, 0),
+             "archiviata": c.voce.stato == "archiviata"} for c in tutte]
+
+
+# ---------------------------------------------------------------- definizioni
+
+def definizione(db: Session, oggetto_id) -> Oggetto | None:
+    i = _id(oggetto_id)
+    return db.get(Oggetto, i) if i is not None else None
+
+
+def _oggetto(db: Session, oggetto_id) -> Oggetto:
+    o = definizione(db, oggetto_id)
+    if o is None:
+        raise OggettoNonValido("Oggetto non trovato.")
+    return o
+
+
+def per_nome(db: Session, nome: str) -> Oggetto | None:
+    v = catalogo.trova(db, TIPO_OGGETTO, nome)
+    return db.get(Oggetto, v.id) if v is not None else None
+
+
+def _numero(v, cosa: str, *, intero: bool = False, minimo: float = 0) -> float | int | None:
+    """Un numero facoltativo dell'editor: vuoto = non definito (D6), mai zero al suo posto."""
+    if v is None:
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        raise OggettoNonValido(f"{cosa}: un numero, oppure vuoto (non definito).")
+    if intero and float(v) != int(v):
+        raise OggettoNonValido(f"{cosa}: un intero, oppure vuoto (non definito).")
+    if v < minimo or v > NUMERO_MAX:
+        raise OggettoNonValido(f"{cosa}: da {minimo:g} in su, oppure vuoto (non definito).")
+    return int(v) if intero else float(v)
+
+
+def _slot(alternative) -> list[list[str]]:
+    """Le alternative di slot (scelta 3010): un elenco di insiemi di slot del vocabolario chiuso. Ogni alternativa ha
+    almeno uno slot, senza doppioni; due alternative uguali sono una sola. L'ordine dato resta (1, 2, …)."""
+    if alternative is None:
+        return []
+    if isinstance(alternative, (str, bytes)) or not all(isinstance(a, (list, tuple)) for a in alternative):
+        raise OggettoNonValido("Slot: un elenco di alternative, ciascuna un elenco di slot.")
+    if len(alternative) > ALTERNATIVE_MAX:
+        raise OggettoNonValido(f"Slot: al massimo {ALTERNATIVE_MAX} alternative.")
+    out: list[list[str]] = []
+    viste: set[frozenset] = set()
+    for i, a in enumerate(alternative, 1):
+        if not a:
+            raise OggettoNonValido(f"Slot: l'alternativa {i} è vuota.")
+        ignoti = [s for s in a if s not in SLOT]
+        if ignoti:
+            raise OggettoNonValido(f"Slot sconosciuto: {ignoti[0]}. Valgono: {', '.join(SLOT)}.")
+        if len(set(a)) != len(a):
+            raise OggettoNonValido(f"Slot: l'alternativa {i} ripete uno slot.")
+        if frozenset(a) not in viste:
+            viste.add(frozenset(a))
+            out.append(list(a))
+    return out
+
+
+def _requisiti(db: Session, righe) -> list[tuple[int, float]]:
+    """I requisiti sulle statistiche: [{statistica_id, valore}], per id (D6), una riga per statistica."""
+    if righe is None:
+        return []
+    if isinstance(righe, (str, bytes)) or not all(isinstance(r, dict) for r in righe):
+        raise OggettoNonValido("Requisiti: un elenco di {statistica_id, valore}.")
+    out: dict[int, float] = {}
+    for r in righe:
+        sid = _id(r.get("statistica_id"))
+        if sid is None or db.get(Statistica, sid) is None:
+            raise OggettoNonValido("Requisito: statistica non trovata.")
+        if sid in out:
+            raise OggettoNonValido("Requisiti: una statistica compare due volte.")
+        v = _numero(r.get("valore"), "Requisito", minimo=0)
+        if v is None or v <= 0:
+            raise OggettoNonValido("Requisito: il valore minimo è un numero maggiore di 0.")
+        out[sid] = v
+    return list(out.items())
+
+
+def _imposta_categorie(db: Session, o: Oggetto, ids) -> None:
+    voluti = _ids(ids, "Categorie")
+    for c in voluti:
+        _categoria(db, c)
+    for riga in list(db.scalars(select(OggettoCategoria).where(OggettoCategoria.oggetto_id == o.voce_id))):
+        if riga.categoria_id not in voluti:
+            db.delete(riga)
+    db.flush()
+    gia = set(db.scalars(select(OggettoCategoria.categoria_id).where(OggettoCategoria.oggetto_id == o.voce_id)))
+    for c in voluti:
+        if c not in gia:
+            db.add(OggettoCategoria(oggetto_id=o.voce_id, categoria_id=c))
+    db.flush()
+
+
+def _imposta_slot(db: Session, o: Oggetto, alternative: list[list[str]]) -> None:
+    for riga in list(db.scalars(select(OggettoSlot).where(OggettoSlot.oggetto_id == o.voce_id))):
+        db.delete(riga)
+    db.flush()
+    for i, a in enumerate(alternative, 1):
+        for s in a:
+            db.add(OggettoSlot(oggetto_id=o.voce_id, alternativa=i, slot=s))
+    db.flush()
+
+
+def _imposta_requisiti(db: Session, o: Oggetto, righe: list[tuple[int, float]]) -> None:
+    for riga in list(db.scalars(select(OggettoRequisito).where(OggettoRequisito.oggetto_id == o.voce_id))):
+        db.delete(riga)
+    db.flush()
+    for sid, v in righe:
+        db.add(OggettoRequisito(oggetto_id=o.voce_id, statistica_id=sid, valore=v))
+    db.flush()
+
+
+def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=(), slot=(), requisiti=(),
+         livello_richiesto: int | None = None, valore: float | None = None, peso: float | None = None,
+         durabilita_max: int | None = None, impilabile: bool = False, alias=(), creata_da: int | None = None,
+         abbozzo: bool = False) -> Oggetto:
+    """Nuova definizione di oggetto nel catalogo (D163). Bastano id e nome (D6): ogni altro campo vuoto = non definito.
+    `abbozzo`: nata al volo da un nome scritto altrove, resta da completare finché non la si modifica."""
+    alternative, req = _slot(slot), _requisiti(db, requisiti)
+    campi = {"livello_richiesto": _numero(livello_richiesto, "Livello richiesto", intero=True, minimo=1),
+             "valore": _numero(valore, "Valore"), "peso": _numero(peso, "Peso"),
+             "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1)}
+    voce = _voce(catalogo.crea, db, TIPO_OGGETTO, nome, descrizione=str(descrizione or "").strip() or None,
+                 creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
+    o = Oggetto(voce_id=voce.id, impilabile=bool(impilabile), voce=voce, **campi)
+    db.add(o)
+    db.flush()
+    _imposta_categorie(db, o, categorie)
+    _imposta_slot(db, o, alternative)
+    _imposta_requisiti(db, o, req)
+    _voce(catalogo.imposta_alias, db, voce, alias or ())
+    return o
+
+
+def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, categorie=_MANCA, slot=_MANCA,
+             requisiti=_MANCA, livello_richiesto=_MANCA, valore=_MANCA, peso=_MANCA, durabilita_max=_MANCA,
+             impilabile=_MANCA, alias=_MANCA) -> Oggetto:
+    """Cambia una definizione: le istanze la indicano per id e la seguono (D1, D6). Un'istanza indossata in
+    un'alternativa di slot che non c'è più torna nella borsa."""
+    o = _oggetto(db, oggetto_id)
+    if nome is not _MANCA:
+        _voce(catalogo.rinomina, db, o.voce, nome)
+    if descrizione is not _MANCA:
+        catalogo.descrivi(db, o.voce, descrizione)
+    if categorie is not _MANCA:
+        _imposta_categorie(db, o, categorie or ())
+    if slot is not _MANCA:
+        alternative = _slot(slot or ())
+        prima = alternative_di(db, [o.voce_id]).get(o.voce_id, [])
+        _imposta_slot(db, o, alternative)
+        tolte = []
+        for ist in db.scalars(select(OggettoIstanza).where(OggettoIstanza.oggetto_id == o.voce_id,
+                                                           OggettoIstanza.alternativa.is_not(None))):
+            vecchia = prima[ist.alternativa - 1] if ist.alternativa <= len(prima) else None
+            nuova = alternative[ist.alternativa - 1] if ist.alternativa <= len(alternative) else None
+            if vecchia is None or nuova is None or set(vecchia) != set(nuova):
+                tolte.append((portatore_di(db, ist), _stati(db, portatore_di(db, ist), o.voce_id)))
+                ist.alternativa = None
+        db.flush()
+        for p, stati in tolte:  # chi non la indossa più perde ciò che valeva mentre era indossata
+            _cambio(db, p, o.voce_id, stati)
+    if requisiti is not _MANCA:
+        _imposta_requisiti(db, o, _requisiti(db, requisiti or ()))
+    if livello_richiesto is not _MANCA:
+        o.livello_richiesto = _numero(livello_richiesto, "Livello richiesto", intero=True, minimo=1)
+    if valore is not _MANCA:
+        v = _numero(valore, "Valore")
+        if o.voce_id == moneta_di_conto(db) and v != 1:  # D326: l'unità si cambia cambiando la moneta di conto
+            raise OggettoNonValido("È la moneta di conto: vale sempre 1; per cambiare unità cambia la moneta di conto.")
+        o.valore = v
+    if peso is not _MANCA:
+        o.peso = _numero(peso, "Peso")
+    if durabilita_max is not _MANCA:
+        o.durabilita_max = _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1)
+    if impilabile is not _MANCA:
+        if impilabile and o.uso_cariche:
+            raise OggettoNonValido(f"«{o.voce.nome}» ha le cariche sull'istanza: non si impila, ogni copia ha le sue "
+                                   "cariche (D204). Togli le cariche dall'uso per farlo impilare.")
+        o.impilabile = bool(impilabile)
+    if alias is not _MANCA:
+        _voce(catalogo.imposta_alias, db, o.voce, alias or ())
+    catalogo.definisci(db, o.voce)
+    db.flush()
+    return o
+
+
+def archivia(db: Session, oggetto_id: int, archiviata: bool = True) -> Oggetto:
+    """Un oggetto archiviato non si propone più e non si dà; chi ne ha una copia la conserva."""
+    o = _oggetto(db, oggetto_id)
+    catalogo.imposta_stato(db, o.voce, archiviata)
+    return o
+
+
+def alternative_di(db: Session, oggetto_ids) -> dict[int, list[list[str]]]:
+    """Le alternative di slot di più definizioni: {id: [[slot, …], …]} nell'ordine delle alternative."""
+    ids = sorted({i for i in oggetto_ids if i is not None})
+    out: dict[int, dict[int, list[str]]] = {}
+    if ids:
+        for oid, alt, s in db.execute(select(OggettoSlot.oggetto_id, OggettoSlot.alternativa, OggettoSlot.slot)
+                                      .where(OggettoSlot.oggetto_id.in_(ids))):
+            out.setdefault(oid, {}).setdefault(alt, []).append(s)
+    ordine = {s: i for i, s in enumerate(SLOT)}
+    return {oid: [sorted(alts[k], key=ordine.__getitem__) for k in sorted(alts)] for oid, alts in out.items()}
+
+
+def _per_definizione(db: Session, tabella, colonna, ids) -> dict[int, list]:
+    out: dict[int, list] = {}
+    if ids:
+        for riga in db.scalars(select(tabella).where(tabella.oggetto_id.in_(ids))):
+            out.setdefault(riga.oggetto_id, []).append(getattr(riga, colonna) if colonna else riga)
+    return out
+
+
+def definizioni(db: Session, ids=None) -> list[dict]:
+    """Le definizioni in ordine alfabetico, archiviate comprese (o solo quelle di `ids`): [{id, nome, descrizione,
+    alias, categorie: [id], slot: [[slot]], requisiti: [{statistica_id, codice, valore}], livello_richiesto, valore,
+    peso, durabilita_max, impilabile, copie: quante istanze ne esistono, archiviata}]."""
+    q = select(Oggetto)
+    if ids is not None:
+        q = q.where(Oggetto.voce_id.in_(sorted(set(ids))))
+    tutte = sorted(db.scalars(q), key=lambda o: o.voce.nome_norm)
+    ids_ = [o.voce_id for o in tutte]
+    cat = _per_definizione(db, OggettoCategoria, "categoria_id", ids_)
+    req = _per_definizione(db, OggettoRequisito, None, ids_)
+    alt = alternative_di(db, ids_)
+    alias = catalogo.alias_di(db, ids_)
+    codici = {s.voce_id: s.codice for s in db.scalars(select(Statistica))}
+    # le copie nel mondo sono le quantità, non le istanze: una pila di 3 frecce sono 3 copie
+    copie = {k: int(v) for k, v in db.execute(select(OggettoIstanza.oggetto_id, func.sum(OggettoIstanza.quantita))
+                                             .group_by(OggettoIstanza.oggetto_id)).all()}
+    from . import concessioni, statistiche_fonte as SF  # import locale: concessioni registra questo modulo come fonte
+    conc, stat = concessioni.di_fonti(db, ids_), SF.di_fonti(db, ids_)
+    usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({o.uso_id for o in tutte if o.uso_id})))}
+    return [{"id": o.voce_id, "nome": o.voce.nome, "descrizione": o.voce.descrizione or "",
+             "alias": alias.get(o.voce_id, []), "categorie": sorted(cat.get(o.voce_id, [])),
+             "slot": alt.get(o.voce_id, []),
+             "requisiti": [{"statistica_id": r.statistica_id, "codice": codici.get(r.statistica_id, ""),
+                            "valore": _pulito(r.valore)}
+                           for r in sorted(req.get(o.voce_id, []), key=lambda r: r.statistica_id)],
+             "livello_richiesto": o.livello_richiesto, "valore": _pulito(o.valore), "peso": _pulito(o.peso),
+             "durabilita_max": o.durabilita_max, "impilabile": bool(o.impilabile),
+             # pacchetto B: ciò che dà (D113, D164) e il suo uso (D165, D166)
+             "concessioni": conc.get(o.voce_id, []), "statistiche": stat.get(o.voce_id, []),
+             "uso": _uso_out(o, usi),
+             "copie": copie.get(o.voce_id, 0), "stato": o.voce.stato, "archiviata": o.voce.stato == "archiviata"} for o in tutte]
+
+
+def _pulito(v):
+    if v is None:
+        return None
+    return int(v) if float(v).is_integer() else v
+
+
+def _uso_out(o: Oggetto, nomi: dict[int, Voce] | None = None) -> dict | None:
+    if o.uso_id is None:
+        return None
+    v = (nomi or {}).get(o.uso_id)
+    return {"abilita_id": o.uso_id, "nome": v.nome if v is not None else "", "consuma": bool(o.uso_consuma),
+            "vale_se": o.uso_vale_se, "grado": o.uso_grado, "cariche": o.uso_cariche,
+            "ricarica_s": _pulito(o.uso_ricarica_s)}
+
+
+# ---------------------------------------------------------------- la carica sull'istanza (D166, D73, D96)
+
+def cariche_di(ist: OggettoIstanza) -> dict | None:
+    """Le cariche di una copia, come le mostra la scheda: {max, disponibili, spese, ricarica_s (i secondi che mancano
+    perché tornino tutte; vuoto = nessuna ricarica che scorre), ricarica_tot_s (quanto dura la ricarica intera;
+    vuoto = le cariche non tornano con il tempo)}. None se l'uso non ha cariche. Le disponibili si calcolano sul
+    momento (D104): cariche della definizione di adesso meno quelle spese, mai sotto zero."""
+    o = ist.oggetto
+    if o.uso_id is None or not o.uso_cariche:
+        return None
+    return {"max": o.uso_cariche, "disponibili": max(0, o.uso_cariche - ist.cariche_spese), "spese": ist.cariche_spese,
+            "ricarica_s": _pulito(ist.ricarica_s), "ricarica_tot_s": _pulito(o.uso_ricarica_s)}
+
+
+def puo_usare(db: Session, istanza_id: int) -> None:
+    """Una copia con le cariche finite non si usa finché non tornano (D166). Dice perché, oppure niente."""
+    ist = istanza(db, istanza_id)
+    c = cariche_di(ist) if ist is not None else None
+    if c is not None and c["disponibili"] <= 0:
+        quando = (f": tornano fra {_durata(c['ricarica_s'])} di tempo di gioco" if c["ricarica_s"]
+                  else ": non tornano con il tempo, le ridà il Master")
+        raise OggettoNonValido(f"«{ist.oggetto.voce.nome}» non ha più cariche{quando}.")
+
+
+def _durata(secondi) -> str:
+    s = int(math.ceil(float(secondi or 0)))
+    g, r = divmod(s, 86400)
+    h, r = divmod(r, 3600)
+    m, s = divmod(r, 60)
+    return " ".join(x for x in (f"{g} g" if g else "", f"{h} h" if h else "", f"{m} min" if m else "",
+                                f"{s} s" if s else "") if x) or "0 s"
+
+
+def _spendi_carica(ist: OggettoIstanza) -> bool:
+    """Una carica in meno (D166). La ricarica **parte al primo uso fatto con tutte le cariche** e dura quanto dice la
+    definizione; mentre scorre le altre cariche restano usabili, e non riparte né si allunga (D96, D104). Ritorna
+    True se una carica è stata spesa."""
+    o = ist.oggetto
+    if o.uso_id is None or not o.uso_cariche:
+        return False
+    if ist.cariche_spese == 0 and ist.ricarica_s is None and o.uso_ricarica_s:
+        ist.ricarica_s = float(o.uso_ricarica_s)
+    ist.cariche_spese += 1
+    return True
+
+
+def passa_cariche(db: Session, p: Portatore, secondi: float) -> list[str]:
+    """**Il tempo passa per le cariche delle copie del portatore** (D166 con D73, D96): la stessa regola di ogni
+    ricarica, per l'istanza. Ogni ricarica che scorre perde `secondi`; a zero tornano tutte le cariche. Il risultato
+    non dipende da come il tempo viene diviso. La chiama la reazione «ricariche» di `tempo.avanza_tempo` (fuori dagli
+    scontri) e la fine turno di uno scontro (6 secondi per chi chiude il turno). Ritorna i nomi degli oggetti le cui
+    cariche sono tornate."""
+    if p is None or p.id is None:
+        return []
+    tornate = []
+    for ist in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.ricarica_s.is_not(None))
+                          .order_by(OggettoIstanza.id)):
+        resta = float(ist.ricarica_s) - float(secondi)
+        if resta <= 0:
+            ist.ricarica_s, ist.cariche_spese = None, 0
+            tornate.append(f"{ist.oggetto.voce.nome} (cariche)")
+        else:
+            ist.ricarica_s = resta
+    db.flush()
+    return tornate
+
+
+# ---------------------------------------------------------------- portatori e istanze
+
+def portatore(db: Session, tipo: str, pid) -> Portatore | None:
+    """Il portatore indicato da tipo («pg», «npc», «creatura») e id; None se non esiste."""
+    modello = TIPI_PORTATORE.get(tipo)
+    i = _id(pid)
+    return db.get(modello, i) if modello is not None and i is not None else None
+
+
+def _colonna(p: Portatore):
+    return getattr(OggettoIstanza, COLONNA[type(p)])
+
+
+def _di_chi(ist: OggettoIstanza) -> dict:
+    return {COLONNA[m]: getattr(ist, COLONNA[m]) for m in COLONNA}
+
+
+def _metti(ist: OggettoIstanza, p: Portatore) -> None:
+    for m, col in COLONNA.items():
+        setattr(ist, col, p.id if isinstance(p, m) else None)
+
+
+def istanza(db: Session, istanza_id) -> OggettoIstanza | None:
+    i = _id(istanza_id)
+    return db.get(OggettoIstanza, i) if i is not None else None
+
+
+def istanza_esistente(db: Session, istanza_id) -> OggettoIstanza:
+    ist = istanza(db, istanza_id)
+    if ist is None:
+        raise OggettoNonValido("Istanza non trovata.")
+    return ist
+
+
+def portatore_di(db: Session, ist: OggettoIstanza) -> Portatore:
+    for m, col in COLONNA.items():
+        if getattr(ist, col) is not None:
+            return db.get(m, getattr(ist, col))
+    raise OggettoNonValido("Istanza senza portatore.")  # pragma: no cover: lo vieta il vincolo del database
+
+
+def _quantita(v) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= QUANTITA_MAX:
+        raise OggettoNonValido(f"La quantità è un intero da 1 a {QUANTITA_MAX}.")
+    return v
+
+
+def _pila(db: Session, p: Portatore, oggetto_id: int, durabilita: int | None,
+          tranne: int | None = None) -> OggettoIstanza | None:
+    """La pila dello stesso oggetto impilabile che il portatore ha già nella borsa, con la stessa durabilità (scelta
+    3022): le copie arrivate si uniscono a lei. Un oggetto con le cariche sull'istanza non si impila (D204): non ha
+    pile, e le sue copie non arrivano qui."""
+    q = select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.oggetto_id == oggetto_id,
+                                     OggettoIstanza.alternativa.is_(None))
+    q = q.where(OggettoIstanza.durabilita.is_(None) if durabilita is None else OggettoIstanza.durabilita == durabilita)
+    if tranne is not None:
+        q = q.where(OggettoIstanza.id != tranne)
+    return db.scalars(q.order_by(OggettoIstanza.id)).first()
+
+
+def _nuova(db: Session, p: Portatore, oggetto_id: int, quantita: int, durabilita: int | None) -> OggettoIstanza:
+    ist = OggettoIstanza(oggetto_id=oggetto_id, quantita=quantita, durabilita=durabilita, created_at=_ora())
+    _metti(ist, p)
+    db.add(ist)
+    db.flush()
+    return ist
+
+
+def dai(db: Session, p: Portatore, oggetto_id: int, quantita: int = 1, *,
+        note: list[str] | None = None) -> list[OggettoIstanza]:
+    """**Il Master dà un oggetto del catalogo** a un portatore (D168), nella borsa. Un oggetto impilabile si unisce
+    alla pila che il portatore ha già (una sola istanza con la quantità); uno che non si impila dà `quantita` istanze
+    da 1. La durabilità attuale parte dalla massima della definizione (vuota se non è definita). Chi non lo
+    possedeva lo riceve come fonte (D164): in `note` ciò che gli è stato consegnato.
+    Ritorna le istanze toccate."""
+    o = _oggetto(db, oggetto_id)
+    if o.voce.stato == "archiviata":
+        raise OggettoNonValido(f"«{o.voce.nome}» è archiviato: riportalo nel catalogo per darlo.")
+    quantita = _quantita(quantita)
+    dur = o.durabilita_max
+    prima = _stati(db, p, o.voce_id)
+    if o.impilabile:
+        pila = _pila(db, p, o.voce_id, dur)
+        if pila is not None:
+            pila.quantita = _quantita(pila.quantita + quantita)
+            db.flush()
+            toccate = [pila]
+        else:
+            toccate = [_nuova(db, p, o.voce_id, quantita, dur)]
+    else:
+        if quantita > COPIE_MAX:
+            raise OggettoNonValido(f"«{o.voce.nome}» non si impila: se ne danno al più {COPIE_MAX} copie per volta.")
+        toccate = [_nuova(db, p, o.voce_id, 1, dur) for _ in range(quantita)]
+    _annota(note, _cambio(db, p, o.voce_id, prima))
+    return toccate
+
+
+def sposta(db: Session, istanza_id: int, verso: Portatore, quantita: int | None = None, *,
+           note: list[str] | None = None) -> OggettoIstanza:
+    """**Un'istanza passa a un altro portatore** (D168: scambio, furto, bottino raccolto), tutta o una parte della
+    pila (`quantita`; vuota = tutta). Arriva nella borsa: chi la indossava se la toglie. Un oggetto impilabile si unisce
+    alla pila che il nuovo portatore ha già. Chi la lascia perde ciò che valeva mentre la aveva, chi la riceve lo
+    riceve (D164; in `note`). Ritorna l'istanza arrivata."""
+    ist = istanza_esistente(db, istanza_id)
+    da = portatore_di(db, ist)
+    q = ist.quantita if quantita is None else _quantita(quantita)
+    if q > ist.quantita:
+        raise OggettoNonValido(f"La pila ha {ist.quantita} copie: non se ne spostano {q}.")
+    if type(da) is type(verso) and da.id == verso.id:
+        raise OggettoNonValido("L'istanza è già di questo portatore.")
+    oid = ist.oggetto_id
+    prima_da, prima_verso = _stati(db, da, oid), _stati(db, verso, oid)
+    pila = _pila(db, verso, ist.oggetto_id, ist.durabilita, tranne=ist.id) if ist.oggetto.impilabile else None
+    if q == ist.quantita:
+        if pila is not None:
+            pila.quantita = _quantita(pila.quantita + q)
+            db.delete(ist)
+            db.flush()
+            arrivata = pila
+        else:
+            _metti(ist, verso)
+            ist.alternativa = None
+            db.flush()
+            arrivata = ist
+    else:
+        ist.quantita -= q
+        if pila is not None:
+            pila.quantita = _quantita(pila.quantita + q)
+            db.flush()
+            arrivata = pila
+        else:
+            arrivata = _nuova(db, verso, ist.oggetto_id, q, ist.durabilita)
+    _annota(note, _cambio(db, da, oid, prima_da))
+    _annota(note, _cambio(db, verso, oid, prima_verso))
+    return arrivata
+
+
+def togli(db: Session, istanza_id: int, quantita: int | None = None, *, note: list[str] | None = None) -> None:
+    """Toglie un'istanza, oppure `quantita` copie della sua pila: a quantità zero l'istanza sparisce (D166). Chi non
+    ne ha più una copia perde ciò che l'oggetto dava mentre lo possedeva (D164)."""
+    ist = istanza_esistente(db, istanza_id)
+    q = ist.quantita if quantita is None else _quantita(quantita)
+    if q > ist.quantita:
+        raise OggettoNonValido(f"La pila ha {ist.quantita} copie: non se ne tolgono {q}.")
+    p, oid = portatore_di(db, ist), ist.oggetto_id
+    prima = _stati(db, p, oid)
+    if q == ist.quantita:
+        db.delete(ist)
+    else:
+        ist.quantita -= q
+    db.flush()
+    _annota(note, _cambio(db, p, oid, prima))
+
+
+def di(db: Session, p: Portatore) -> list[dict]:
+    """Le istanze di un portatore, in ordine di arrivo: [{id, oggetto_id, nome, descrizione, quantita, durabilita,
+    durabilita_max, alternativa, indossata: [slot] (vuota = nella borsa), slot: le alternative della definizione,
+    impilabile, peso, valore, categorie: [id], archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
+    richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; non vietano nulla), concede
+    (i testi di ciò che dà, D113), uso ({abilita_id, nome, consuma, vale_se, usabile: lo stato lo permette adesso}
+    oppure vuoto)}]. Nome e dati si leggono adesso dalla definizione (D1): l'istanza non ne copia nulla."""
+    righe = list(db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id)))
+    ids = {r.oggetto_id for r in righe}
+    alt = alternative_di(db, ids)
+    cat = _per_definizione(db, OggettoCategoria, "categoria_id", sorted(ids))
+    mancanti = requisiti_mancanti(db, p, ids)
+    from . import concessioni, statistiche_fonte as SF  # import locale: concessioni registra questo modulo come fonte
+    conc, stat = concessioni.di_fonti(db, ids), SF.di_fonti(db, ids)
+    usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({r.oggetto.uso_id for r in righe
+                                                                       if r.oggetto.uso_id})))} if righe else {}
+    out = []
+    for r in righe:
+        o = r.oggetto
+        alts = alt.get(o.voce_id, [])
+        uso = _uso_out(o, usi)
+        if uso is not None:
+            uso["usabile"] = o.uso_vale_se != INDOSSATO or r.alternativa is not None
+            uso["cariche_istanza"] = cariche_di(r)  # D166: le cariche di questa copia
+        out.append({"id": r.id, "oggetto_id": o.voce_id, "nome": o.voce.nome, "descrizione": o.voce.descrizione or "",
+                    "quantita": r.quantita, "durabilita": r.durabilita, "durabilita_max": o.durabilita_max,
+                    "alternativa": r.alternativa,
+                    "indossata": alts[r.alternativa - 1] if r.alternativa and r.alternativa <= len(alts) else [],
+                    "slot": alts,
+                    "impilabile": bool(o.impilabile), "peso": _pulito(o.peso), "valore": _pulito(o.valore),
+                    "categorie": sorted(cat.get(o.voce_id, [])), "archiviato": o.voce.stato == "archiviata",
+                    "requisiti_mancanti": mancanti.get(o.voce_id, []),
+                    "concede": [*(s["testo"] for s in stat.get(o.voce_id, [])),
+                                *(c["testo"] for c in conc.get(o.voce_id, []))],
+                    "uso": uso})
+    return out
+
+
+# ---------------------------------------------------------------- l'oggetto come fonte (D113, D164)
+
+_CAMPI_COPIA = ("oggetto_id", "quantita", "durabilita", "alternativa", "cariche_spese", "ricarica_s", "created_at")
+
+
+def fotografa(db: Session, p: Portatore) -> list[dict]:
+    """Le copie degli oggetti del portatore come sono adesso (quantità, cariche, dove sono indossate), per «Annulla»
+    di uno scontro (D228)."""
+    return [{"id": r.id, **{k: getattr(r, k) for k in _CAMPI_COPIA}}
+            for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id))]
+
+
+def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
+    """Le copie del portatore tornano come nella foto (`fotografa`): «Annulla» restituisce gli oggetti consumati e le
+    cariche spese con l'azione annullata (D228). Una copia sparita torna con il suo id. Una copia che la foto non
+    conosce resta: un'azione non crea oggetti, quindi è arrivata da fuori (il Master l'ha data dopo). Le concessioni
+    seguono il cambio di stato (D164), come quando un oggetto si riceve o si perde. Ritorna le note."""
+    adesso = {r.id: r for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id))}
+    voluti = {x["id"]: x for x in foto or []}
+    toccati = {x["oggetto_id"] for x in voluti.values()}
+    prima = {oid: _stati(db, p, oid) for oid in toccati}
+    for i, x in voluti.items():
+        r = adesso.get(i)
+        if r is None:
+            if db.get(Oggetto, x["oggetto_id"]) is None or db.get(OggettoIstanza, i) is not None:
+                continue  # la definizione non c'è più, o la copia ora è di un altro portatore
+            r = OggettoIstanza(id=i, **{k: x[k] for k in _CAMPI_COPIA})
+            _metti(r, p)
+            db.add(r)
+        else:
+            for k in _CAMPI_COPIA:
+                if getattr(r, k) != x[k]:
+                    setattr(r, k, x[k])
+    db.flush()
+    note: list[str] = []
+    for oid in sorted(toccati):
+        note += _cambio(db, p, oid, prima[oid])
+    return note
+
+
+def _annota(note: list[str] | None, altre: list[str]) -> None:
+    if note is not None:
+        note.extend(altre)
+
+
+def _stati(db: Session, p: Portatore, oggetto_id: int) -> set[str]:
+    """Gli stati in cui il portatore detiene l'oggetto come fonte (D164): `posseduto` se ne ha una copia, e in più
+    `indossato` se una copia è indossata. Vuoto se non ne ha."""
+    righe = list(db.execute(select(OggettoIstanza.alternativa).where(_colonna(p) == p.id,
+                                                                     OggettoIstanza.oggetto_id == oggetto_id)).scalars())
+    if not righe:
+        return set()
+    return {POSSEDUTO} | ({INDOSSATO} if any(a is not None for a in righe) else set())
+
+
+def _cambio(db: Session, p: Portatore, oggetto_id: int, prima: set[str]) -> list[str]:
+    """**Lo stato del portatore rispetto all'oggetto è cambiato** (`prima` → adesso): lo si dice alle concessioni, come
+    quando si riceve o si perde un titolo (D80, D164). Uno stato che comincia consegna le righe non vincolate che
+    valgono in quello stato (`concessioni.acquisita`); uno che finisce fa smettere le vincolate (`concessioni.persa`).
+    Solo PG e PNG hanno fonti: l'esemplare di una creatura porta oggetti, ma non riceve nulla da loro."""
+    if not isinstance(p, (Character, Npc)):
+        return []
+    dopo = _stati(db, p, oggetto_id)
+    note: list[str] = []
+    for stato in (POSSEDUTO, INDOSSATO):
+        if stato in dopo and stato not in prima:
+            note += concessioni.acquisita(db, p, oggetto_id, stato=stato)
+    if prima - dopo:
+        note += concessioni.persa(db, p)
+    return note
+
+
+def _fonti(db: Session, p: Portatore) -> list[dict]:
+    """Gli oggetti che un PG o un PNG detiene, come fonti (app/concessioni.py): uno per definizione, anche con più
+    copie (la stessa abilità da più copie è una sola istanza), con gli stati in cui lo detiene adesso (D164) e, come
+    data, l'arrivo della copia più vecchia."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return []
+    per: dict[int, dict] = {}
+    for oid, alt, quando, nome in db.execute(
+            select(OggettoIstanza.oggetto_id, OggettoIstanza.alternativa, OggettoIstanza.created_at, Voce.nome)
+            .join(Voce, Voce.id == OggettoIstanza.oggetto_id).where(_colonna(p) == p.id).order_by(OggettoIstanza.id)):
+        f = per.setdefault(oid, {"voce_id": oid, "tipo": TIPO_FONTE, "nome": nome, "acquisito_at": quando or "",
+                                 "stati": {POSSEDUTO}})
+        if alt is not None:
+            f["stati"].add(INDOSSATO)
+    return [{**f, "stati": tuple(sorted(f["stati"]))} for f in per.values()]
+
+
+def _detentori_in(db: Session, oggetto_id: int, stato: str | None = None) -> list:
+    """I PG e i PNG che hanno una copia dell'oggetto (`stato` = `indossato`: una copia indossata)."""
+    out: list = []
+    for modello, col in ((Character, OggettoIstanza.pg_id), (Npc, OggettoIstanza.npc_id)):
+        q = select(col).where(OggettoIstanza.oggetto_id == oggetto_id, col.is_not(None))
+        if stato == INDOSSATO:
+            q = q.where(OggettoIstanza.alternativa.is_not(None))
+        ids = sorted(set(db.scalars(q)))
+        out += [db.get(modello, i) for i in ids]
+    return [p for p in out if p is not None]
+
+
+def _detentori(db: Session, oggetto_id: int) -> list:
+    return _detentori_in(db, oggetto_id)
+
+
+def comportamenti(db: Session, oggetto_id: int, *, concessioni_=_MANCA, bonus=_MANCA, statistiche=_MANCA, uso=_MANCA,
+                  creata_da: int | None = None) -> list[str]:
+    """**Ciò che l'oggetto fa**, come per ogni fonte (D113 §3, D164) più il suo uso (D166): `statistiche` = le
+    statistiche che dà [{statistica_id, valore, vincolata, vale_se}], tutte; `concessioni_` = le righe di `concessione`
+    [{id?, oggetto_id, vincolata, parametri, limite_consegne, vale_se}], tutte; `bonus` = [{nome?, vincolata,
+    modificatori, vale_se}]: ognuno diventa una passiva concessa (D82); `uso` = {abilita_id, consuma, vale_se} oppure
+    vuoto (non si usa). `vale_se` vuoto = «indossato», quello che l'editor propone (D164). Cambiano solo i campi
+    indicati, e il cambiamento vale subito per chi ne ha una copia (D135). Ritorna le note."""
+    from . import statistiche_fonte as SF  # import locale: statistiche_fonte legge le fonti da concessioni
+    o = _oggetto(db, oggetto_id)
+    note: list[str] = []
+    try:
+        if statistiche is not _MANCA:
+            note += SF.imposta(db, o.voce, statistiche or [])
+        if concessioni_ is not _MANCA:
+            note += concessioni.imposta(db, o.voce, concessioni_ or [], applicata_da=creata_da)
+        if bonus is not _MANCA and bonus:
+            note += concessioni.aggiungi_bonus(db, o.voce, bonus, creata_da=creata_da)
+    except (concessioni.ConcessioneNonValida, SF.StatisticheNonValide) as e:
+        raise OggettoNonValido(str(e)) from None
+    if uso is not _MANCA:
+        _imposta_uso(db, o, uso, note)
+    db.flush()
+    return note
+
+
+def _imposta_uso(db: Session, o: Oggetto, uso, note: list[str] | None = None) -> None:
+    """L'uso (D165, D166, D174): un'abilità del catalogo che si usa (`TIPI_USO`: un'attiva, una skill, un
+    incantesimo), per id, con la sua meccanica (costi, ricarica, bersagli, tipo di danno obbligatorio: D127, lo
+    controlla chi la salva); `grado` = il grado a cui l'oggetto la esegue (vuoto = 1): il grado e le sfere di chi la
+    usa non contano (D174); `consuma` = usarlo toglie una copia; `vale_se` = si usa mentre è indossato o mentre è
+    posseduto (vuoto: indossato se l'oggetto si indossa, altrimenti posseduto); `cariche` = la carica sull'istanza
+    (D166: quante cariche ha ogni copia; vuoto = nessuna), `ricarica_s` = in quanti secondi di tempo di gioco tornano
+    tutte, come ogni ricarica (D73, D96; vuoto = non tornano con il tempo)."""
+    if uso is None:
+        o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = None, False, None, None
+        o.uso_cariche, o.uso_ricarica_s = None, None
+        return
+    if not isinstance(uso, dict):
+        raise OggettoNonValido("Uso: {abilita_id, grado, consuma, vale_se}, oppure vuoto.")
+    a = db.get(Abilita, _id(uso.get("abilita_id"))) if _id(uso.get("abilita_id")) is not None else None
+    if a is None:
+        raise OggettoNonValido("Uso: l'abilità indicata non è nel catalogo.")
+    if a.sottotipo not in TIPI_USO or (a.mech or {}).get("tipo") == "passiva":
+        raise OggettoNonValido(f"Uso: «{a.voce.nome}» non si usa. L'uso di un oggetto è un'abilità del catalogo che "
+                               "si usa: un'attiva, una skill o un incantesimo, con la sua meccanica (D166, D174).")
+    grado = uso.get("grado")
+    if grado is not None and (isinstance(grado, bool) or not isinstance(grado, int)
+                              or not 1 <= grado <= GRADO_USO_MAX):
+        raise OggettoNonValido(f"Uso: il grado è un intero da 1 a {GRADO_USO_MAX}, oppure vuoto (1).")
+    consuma = uso.get("consuma", False)
+    if not isinstance(consuma, bool):
+        raise OggettoNonValido("Uso: «consuma» è sì o no.")
+    vale_se = uso.get("vale_se") or (INDOSSATO if alternative_di(db, [o.voce_id]).get(o.voce_id) else POSSEDUTO)
+    if vale_se not in STATI:
+        raise OggettoNonValido(f"Uso: «quando si usa» è uno fra {', '.join(STATI)}.")
+    cariche = uso.get("cariche")
+    if cariche is not None and (isinstance(cariche, bool) or not isinstance(cariche, int)
+                                or not 1 <= cariche <= CARICHE_MAX):
+        raise OggettoNonValido(f"Uso: le cariche sono un intero da 1 a {CARICHE_MAX}, oppure vuote (nessuna).")
+    ricarica = uso.get("ricarica_s")
+    if ricarica is not None:
+        if cariche is None:
+            raise OggettoNonValido("Uso: si ricarica solo un uso con le cariche (D166).")
+        if isinstance(ricarica, bool) or not isinstance(ricarica, (int, float)) or not 1 <= ricarica <= RICARICA_MAX_S:
+            raise OggettoNonValido("Uso: la ricarica delle cariche è un numero di secondi di tempo di gioco, almeno 1.")
+    o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = a.voce_id, consuma, vale_se, grado
+    o.uso_cariche, o.uso_ricarica_s = cariche, float(ricarica) if ricarica is not None else None
+    if cariche is not None:
+        _dividi_pile(db, o, note)
+
+
+def _dividi_pile(db: Session, o: Oggetto, note: list[str] | None = None) -> int:
+    """**Un oggetto con le cariche sull'istanza non si impila** (D204): ogni copia è un'istanza con le sue cariche.
+    Dare le cariche a un oggetto che si impilava lo rende non impilabile e divide ogni sua pila in copie da 1, nello
+    stesso posto (la borsa, o lo slot per la copia indossata); **ogni copia parte con tutte le sue cariche** (D218:
+    nessuna carica spesa, nessuna ricarica che scorre), anche quella che resta dov'era. Ciò che l'oggetto dà non
+    cambia: chi lo possedeva o lo indossava lo possiede o lo indossa ancora. Ritorna quante copie sono nate."""
+    o.impilabile = False
+    nate = 0
+    for ist in list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.oggetto_id == o.voce_id,
+                                                            OggettoIstanza.quantita > 1).order_by(OggettoIstanza.id))):
+        p = portatore_di(db, ist)
+        for _ in range(ist.quantita - 1):
+            nuova = _nuova(db, p, o.voce_id, 1, ist.durabilita)
+            nuova.cariche_spese, nuova.ricarica_s = 0, None  # D218: piena
+            nate += 1
+        ist.quantita, ist.cariche_spese, ist.ricarica_s = 1, 0, None
+    db.flush()
+    if nate and note is not None:
+        note.append(f"«{o.voce.nome}» ha le cariche sull'istanza e non si impila più: le pile sono diventate "
+                    f"{nate} copie in più, ognuna con le sue cariche (D204).")
+    return nate
+
+
+# ---------------------------------------------------------------- indossare e togliere (D163, D6)
+
+def _slot_di(alts: dict[int, list[list[str]]], ist: OggettoIstanza) -> set[str]:
+    a = alts.get(ist.oggetto_id, [])
+    return set(a[ist.alternativa - 1]) if ist.alternativa and ist.alternativa <= len(a) else set()
+
+
+def indossa(db: Session, istanza_id: int, alternativa: int | None = None, *,
+            note: list[str] | None = None) -> list[OggettoIstanza]:
+    """**Indossa un'istanza** in una delle alternative di slot della sua definizione (`alternativa`, da 1; vuota = la
+    prima che ha tutti gli slot liberi, altrimenti la prima). L'istanza occupa **tutti** gli slot dell'alternativa;
+    ogni altra istanza del portatore che occupa uno di quegli slot torna nella borsa (uno slot, un'istanza). Nessun
+    caso «due mani» (D6): un'arma a due mani è un'alternativa con due slot. I requisiti non contano (D10, D30): si
+    mostrano. Le concessioni seguono (D164). Ritorna le istanze tolte di dosso."""
+    ist = istanza_esistente(db, istanza_id)
+    p = portatore_di(db, ist)
+    nome = ist.oggetto.voce.nome
+    tutte = list(db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id)))
+    alts = alternative_di(db, {i.oggetto_id for i in tutte})
+    proprie = alts.get(ist.oggetto_id, [])
+    if not proprie:
+        raise OggettoNonValido(f"«{nome}» non si indossa: la sua definizione non dichiara slot.")
+    occupati = set().union(*(_slot_di(alts, i) for i in tutte if i.id != ist.id and i.alternativa is not None))
+    if alternativa is None:
+        alternativa = next((n for n, a in enumerate(proprie, 1) if not set(a) & occupati), 1)
+    if isinstance(alternativa, bool) or not isinstance(alternativa, int) or not 1 <= alternativa <= len(proprie):
+        raise OggettoNonValido(f"«{nome}» si indossa in {len(proprie)} modi: l'alternativa va da 1 a {len(proprie)}.")
+    if ist.alternativa == alternativa:
+        return []
+    voluti = set(proprie[alternativa - 1])
+    toccati = {ist.oggetto_id} | {i.oggetto_id for i in tutte if i.id != ist.id and _slot_di(alts, i) & voluti}
+    prima = {oid: _stati(db, p, oid) for oid in toccati}
+    tolte = [i for i in tutte if i.id != ist.id and _slot_di(alts, i) & voluti]
+    for i in tolte:
+        i.alternativa = None
+    ist.alternativa = alternativa
+    db.flush()
+    for oid in sorted(toccati):
+        _annota(note, _cambio(db, p, oid, prima[oid]))
+    return tolte
+
+
+def togli_di_dosso(db: Session, istanza_id: int, *, note: list[str] | None = None) -> OggettoIstanza:
+    """L'istanza indossata torna nella borsa: smette di valere ciò che l'oggetto dava mentre era indossato (D164)."""
+    ist = istanza_esistente(db, istanza_id)
+    if ist.alternativa is None:
+        raise OggettoNonValido(f"«{ist.oggetto.voce.nome}» non è indossato.")
+    p = portatore_di(db, ist)
+    prima = _stati(db, p, ist.oggetto_id)
+    ist.alternativa = None
+    db.flush()
+    _annota(note, _cambio(db, p, ist.oggetto_id, prima))
+    return ist
+
+
+# ---------------------------------------------------------------- i requisiti (D10, D30)
+
+def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list[dict]]:
+    """**I requisiti che il portatore non raggiunge**, per definizione: {id: [{statistica_id, codice, richiesto,
+    attuale}]}. Il totale è quello della scheda (la funzione unica, con ogni modificatore che il portatore ha) **senza
+    ciò che dà l'oggetto stesso** (D177: un guanto +5 STR che chiede STR 30 non è raggiunto con STR 25); il
+    livello è una riga con `statistica_id` vuoto e codice «Livello». Il sistema calcola e mostra, non vieta (D10,
+    D30): nessuna funzione legge questo elenco per decidere qualcosa. Una statistica che il portatore non ha vale 0."""
+    ids = sorted({i for i in oggetto_ids if i is not None})
+    if not ids:
+        return {}
+    req = _per_definizione(db, OggettoRequisito, None, ids)
+    livelli = {o.voce_id: o.livello_richiesto for o in db.scalars(select(Oggetto).where(Oggetto.voce_id.in_(ids)))
+               if o.livello_richiesto is not None}
+    if not req and not livelli:
+        return {}
+    totali: dict[int, dict[int, float]] = {}  # {oggetto: {statistica: totale senza ciò che quell'oggetto dà}}
+    if req and isinstance(p, (Character, Npc)):
+        from . import modificatori as MOD, rules, statistiche  # import locale: il calcolo della scheda
+        righe_stat, mods = statistiche.del_portatore(db, p), MOD.del_portatore(db, p)
+
+        def senza(oid: int | None) -> dict[int, float]:
+            # D177: il confronto si fa senza i contributi dell'oggetto di cui si guardano i requisiti: le righe che
+            # valgono perché il portatore ha quell'oggetto (vincolate, con l'oggetto come fonte). Ciò che l'oggetto
+            # ha già consegnato (non vincolato) è del personaggio (D80) e conta
+            tenuti = [m for m in mods if not ((m.get("origine") or {}).get("fonte_id") == oid
+                                              and (m.get("origine") or {}).get("vincolata"))] if oid else mods
+            scheda = rules.con_modificatori({"stats": righe_stat}, tenuti)
+            return {r["stat_id"]: rules.num(rules.stat_total(r)) for r in scheda["stats"] if r.get("stat_id") is not None}
+        dell_oggetto = {(m.get("origine") or {}).get("fonte_id") for m in mods if (m.get("origine") or {}).get("vincolata")}
+        tutti = senza(None)
+        totali = {oid: senza(oid) if oid in dell_oggetto else tutti for oid in req}
+    codici = {s.voce_id: s.codice for s in db.scalars(select(Statistica).where(
+        Statistica.voce_id.in_({r.statistica_id for rr in req.values() for r in rr})))} if req else {}
+    livello = getattr(p, "level", None)
+    livello = getattr(p, "livello", 0) if livello is None else livello
+    out: dict[int, list[dict]] = {}
+    for oid in ids:
+        righe = []
+        if oid in livelli and (livello or 0) < livelli[oid]:
+            righe.append({"statistica_id": None, "codice": "Livello", "richiesto": livelli[oid], "attuale": livello or 0})
+        for r in sorted(req.get(oid, []), key=lambda r: r.statistica_id):
+            attuale = totali.get(oid, {}).get(r.statistica_id, 0)
+            if attuale < r.valore:
+                righe.append({"statistica_id": r.statistica_id, "codice": codici.get(r.statistica_id, ""),
+                              "richiesto": _pulito(r.valore), "attuale": _pulito(float(attuale))})
+        if righe:
+            out[oid] = righe
+    return out
+
+
+# ---------------------------------------------------------------- l'uso (D165, D166)
+
+def istanza_di_chiave(testo) -> int | None:
+    """L'id dell'istanza di oggetto indicata dalla chiave del motore («ogg:<id>»); None se non è l'uso di un oggetto."""
+    t = str(testo or "")
+    if not t.startswith(PREFISSO_USO):
+        return None
+    resto = t[len(PREFISSO_USO):]
+    return int(resto) if resto.isdigit() else None
+
+
+def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
+    """**Gli usi degli oggetti del portatore, per il motore** (D165, D166), nella forma delle abilità che riceve
+    (engine.py, «Abilità»): uno per istanza che si può usare adesso (indossata, se l'uso vale «mentre indossato»), con
+    la meccanica dell'abilità indicata dalla definizione, al grado scritto sull'oggetto (D174). `id` = «ogg:<id
+    dell'istanza>»: due spade sono due attacchi. Ricarica e usi sono dell'abilità (D86, D176: `abilita_id`), come per
+    ogni sua istanza: due oggetti con lo stesso uso vanno in ricarica insieme. Il nome è quello dell'oggetto (con
+    l'abilità, se si chiama diversamente)."""
+    if not isinstance(p, (Character, Npc)) or p.id is None:
+        return []
+    righe = [r for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id))
+             if r.oggetto.uso_id is not None and (r.oggetto.uso_vale_se != INDOSSATO or r.alternativa is not None)]
+    if not righe:
+        return []
+    from . import abilita as AB, mech as MECH, tipi_danno as TD, uso as USO  # import locale: il motore e le abilità
+    from . import calcolo, modificatori as MOD, pg_abilita as PA
+    tab = AB.tabella(db)
+    # D86, D182: i modificatori del portatore, letti una volta: quelli che lo scontro non ricalcola da solo (`fissi`)
+    # danno gli usi per ricarica dell'uso e la potenza di un miracolo; la Fede si legge solo se c'è un miracolo
+    tutti = MOD.del_portatore(db, p)
+    fissi, fede = calcolo.senza_vivi(tutti), None
+    totali: dict[str, float] | None = None  # D193: le statistiche di chi usa, solo se una formula ne legge una
+    quante: dict[int, int] = {}
+    for r in righe:
+        quante[r.oggetto_id] = quante.get(r.oggetto_id, 0) + 1
+    visti: dict[int, int] = {}
+    out = []
+    for r in righe:
+        o = r.oggetto
+        a = db.get(Abilita, o.uso_id)
+        if a is None or not a.mech:
+            continue
+        grezza = dict(a.mech)
+        # D174: il grado è quello scritto sull'oggetto (vuoto = 1); per un incantesimo è anche il grado in ognuna delle
+        # sue sfere, qualunque sia quello di chi lo usa (anche senza la sfera). Le etichette comprendono le sfere,
+        # per riferimento, come per l'incantesimo conosciuto (app/uso.py `per_motore`, D3)
+        grado = int(o.uso_grado or 1)
+        sfere = [s.sfera_id for s in a.sfere] if a.sottotipo == "incantesimo" else []
+        if sfere:
+            grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
+                                                      *(TD.rif_voce(s) for s in sfere)]))[:12]
+        potenza = None
+        if a.sottotipo == "miracolo":
+            # D182: la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza, per la
+            # stessa via del miracolo conosciuto (pg_abilita.potenza_per_motore); il grado è quello dell'oggetto (D174)
+            if a.dio_id is not None:
+                grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []), TD.rif_voce(a.dio_id)]))[:12]
+            if fede is None:
+                fede = PA.fede_di(db, p, tutti)
+            pt = AB.potenza(a, fede, grado=grado)
+            if pt is not None:
+                potenza = {"a": pt["a"], "b": pt["b"], "c": pt["c"], "fede": fede,
+                           "mods": [x for x in PA._mods_potenza(fissi, a.voce_id, AB.catena(db, a.voce_id))
+                                    if not x.get("tace")]}
+        m, errori = MECH.parse(grezza)
+        if m is None or errori:
+            continue
+        salvata = MECH.dump(m)
+        nomi = AB.mech_con_nomi(tab, salvata) or {}
+        lette = [TD.voce_di(x) for x in MECH.statistiche_citate(salvata) if TD.voce_di(x) is not None]  # D193
+        if lette and totali is None:
+            totali = PA.statistiche_di(db, p, tutti)
+        visti[o.voce_id] = visti.get(o.voce_id, 0) + 1
+        nome = o.voce.nome if catalogo.norm(a.voce.nome) == o.voce.nome_norm else f"{o.voce.nome}: {a.voce.nome}"
+        if quante[o.voce_id] > 1:
+            nome += f" ({visti[o.voce_id]}ª copia)"
+        catena = AB.catena(db, a.voce_id)
+        car = cariche_di(r)
+        if car is not None:  # D166: le cariche di questa copia, nel nome che si legge in scontro
+            nome += f" · cariche {car['disponibili']}/{car['max']}"
+        out.append({"id": f"{PREFISSO_USO}{r.id}", "oggetto_istanza_id": r.id, "oggetto_id": o.voce_id,
+                    **({"cariche": car} if car is not None else {}),
+                    "abilita_id": a.voce_id, "tipo_abilita": a.sottotipo, "fonte": "oggetto", "grado": grado,
+                    # D64: l'abilità dell'uso è anche quelle da cui deriva; D86: i suoi usi per ricarica per la via di
+                    # ogni abilità (`uso.usi_ricarica_per_motore`), con le righe delle passive di chi usa l'oggetto
+                    "antenati": list(catena[1:]), **USO.usi_ricarica_per_motore(fissi, a.voce_id, catena),
+                    "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
+                    **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
+                    **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
+                    **({"potenza": potenza} if potenza is not None else {}),
+                    **({"statistiche": {str(i): (totali or {}).get(str(i), 0) for i in lette}} if lette else {}),
+                    "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
+                    "citate": USO._citate(salvata, tab),
+                    "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})
+    return out
+
+
+def armato(usi: list[dict]) -> bool:
+    """Il portatore ha un'arma pronta (D165): fra gli usi dei suoi oggetti (`usi_per_motore`) c'è un attacco. Allora
+    l'attacco è quello dell'arma; senza, resta l'attacco base. Lo dice il tipo della meccanica, mai la categoria."""
+    return any((u.get("mech") or {}).get("tipo") == CON_ATTACCO for u in usi)
+
+
+def consuma(db: Session, istanza_id: int, *, note: list[str] | None = None) -> bool:
+    """**L'oggetto è stato usato** (D166): se l'uso ha la carica sull'istanza se ne spende una (`_spendi_carica`); se
+    consuma, si toglie una copia; a zero l'istanza sparisce, e con lei ciò che l'oggetto dava (D164). Ritorna True se
+    una copia è stata consumata."""
+    ist = istanza(db, istanza_id)
+    if ist is None:
+        return False
+    if _spendi_carica(ist):
+        db.flush()
+        c = cariche_di(ist)
+        if note is not None and c is not None:  # le cariche dopo l'uso: il nome dell'azione porta quelle di prima
+            note.append(f"{ist.oggetto.voce.nome}: restano {c['disponibili']}/{c['max']} cariche.")
+    if not ist.oggetto.uso_consuma:
+        return False
+    togli(db, ist.id, 1, note=note)
+    return True
+
+
+# ---------------------------------------------------------------- l'equipaggiamento iniziale di prima (D170)
+
+# Come si leggono gli oggetti di `classe.equip_iniziale` (il JSON di prima, revisione 0050): il tipo di
+# equipaggiamento dice gli slot (le stesse regole di `rules.EQUIP_TYPES` di prima: «due mani» è un'alternativa con
+# due slot), il tipo dice la categoria del catalogo (solo per classificare, D159). La revisione 0050 ha la sua copia.
+SLOT_DI_PRIMA = {
+    "elmo": [["testa"]], "amuleto": [["collo"]], "spallacci": [["spalle"]], "mantello": [["mantello"]],
+    "corazza": [["torso"]], "bracciali": [["polsi"]], "guanti": [["mani"]], "cintura": [["cintura"]],
+    "gambali": [["gambe"]], "stivali": [["piedi"]], "anello": [["anello1"], ["anello2"]],
+    "ninnolo": [["ninnolo1"], ["ninnolo2"]], "unaMano": [["manoPrincipale"], ["manoSecondaria"]],
+    "manoPrincipale": [["manoPrincipale"]], "dueMani": [["manoPrincipale", "manoSecondaria"]],
+    "scudo": [["manoSecondaria"]], "tenuto": [["manoSecondaria"]]}
+CATEGORIA_DI_PRIMA = {"Arma": {"unaMano": "Armi a una mano", "dueMani": "Armi a due mani", None: "Armi"},
+                      "Armatura": {None: "Armature"}, "Scudo": {None: "Scudi"}, "Accessorio": {None: "Accessori"},
+                      "Libro": {None: "Libri"}, "Strumento": {None: "Strumenti"}}
+
+
+def da_equip_di_prima(db: Session, x: dict, *, creata_da: int | None = None) -> tuple[Oggetto, list[str]]:
+    """Un oggetto di `classe.equip_iniziale` come definizione del catalogo (D170): quella con lo stesso nome se c'è
+    già, altrimenti una nuova con nome, descrizione (il testo di prima), slot, categoria, requisiti (per codice → id)
+    e peso. Bonus e danno base di prima non diventano nulla: sono un'abilità che il Master scrive (D82, D165). Ritorna
+    la definizione e le note su ciò che non si porta."""
+    from . import statistiche  # import locale: il solo punto che legge un codice di statistica
+    nome = str(x.get("name") or "").strip()[:120]
+    if not nome:
+        raise OggettoNonValido("Un oggetto senza nome.")
+    gia = per_nome(db, nome)
+    if gia is not None:
+        return gia, []
+    tipo, et = x.get("type"), x.get("equip_type")
+    cat_nome = (CATEGORIA_DI_PRIMA.get(tipo) or {}).get(et) or (CATEGORIA_DI_PRIMA.get(tipo) or {}).get(None)
+    cat = categoria_per_nome(db, cat_nome) if cat_nome else None
+    req, note = [], []
+    for codice, v in (x.get("req") or {}).items():
+        st = statistiche.per_codice(db, str(codice))
+        if st is not None and isinstance(v, (int, float)) and v > 0:
+            req.append({"statistica_id": st.voce_id, "valore": v})
+    perso = [k for k in ("bonus", "weapon_base", "stats") if x.get(k)]
+    if perso:
+        note.append(f"«{nome}»: {', '.join(perso)} di prima non diventano nulla (sono un'abilità da scrivere).")
+    peso = x.get("weight")
+    o = crea(db, nome, descrizione=str(x.get("stats_text") or "").strip() or None,
+             categorie=[cat.voce_id] if cat else [], slot=SLOT_DI_PRIMA.get(et or "", []), requisiti=req,
+             peso=float(peso) if isinstance(peso, (int, float)) and peso >= 0 else None, creata_da=creata_da)
+    return o, note
+
+
+# Gli oggetti sono fonti di concessioni (D164), come titoli e talenti: chi ne ha una copia riceve ciò che concedono,
+# nello stato in cui la ha (posseduta, indossata). D172: le sue concessioni di abilità e status nascono vincolate, se
+# non dicono altro. D173: una non vincolata si consegna una volta sola per personaggio e per definizione (la prima
+# volta che entra nello stato dichiarato, con qualunque copia): rimettere l'oggetto o indossarne un'altra copia non
+# consegna di nuovo.
+concessioni.registra_fonte(TIPO_FONTE, _fonti, _detentori, stati=STATI, detentori_in=_detentori_in,
+                           vincolata_proposta=True, una_consegna=True)
+
+
+# ---------------------------------------------------------------- la moneta di conto (D323)
+
+def _campagna(db: Session) -> Campaign | None:
+    return db.scalar(select(Campaign).order_by(Campaign.id))
+
+
+def moneta_di_conto(db: Session) -> int | None:
+    """**La moneta di conto** (D323): l'id dell'oggetto in cui sono espressi i valori degli oggetti e i cambi, una
+    scelta della campagna (oggi la Corona). Una moneta non definita di un regno (D311) vale lei. None senza campagna o
+    senza scelta. Letta una volta per sessione finché nessuno scrive (app/memo.py)."""
+    def calcola() -> int | None:
+        c = _campagna(db)
+        return c.moneta_conto_id if c is not None else None
+    return memo.di_sessione(db, "oggetti.moneta_di_conto", calcola, copia=False)
+
+
+def _in_categoria(db: Session, o: Oggetto, categoria_id: int) -> bool:
+    """L'oggetto sta nella categoria o in una sua sotto categoria (D160: per ogni via)."""
+    genitori = _genitori_di(db)
+    mie = set(db.scalars(select(OggettoCategoria.categoria_id).where(OggettoCategoria.oggetto_id == o.voce_id)))
+    return any(c == categoria_id or categoria_id in antenati(db, c, genitori) for c in mie)
+
+
+def assicura_valuta(db: Session, oggetto_id) -> None:
+    """D325: l'oggetto è una valuta, cioè sta nella categoria delle monete della campagna (di partenza «Valori») o in una
+    sua sotto categoria. Senza una categoria scelta non c'è nulla da controllare. Lo chiamano i regni (moneta e
+    cambi) e la moneta di conto."""
+    c = _campagna(db)
+    if c is None or c.categoria_monete_id is None:
+        return
+    o = _oggetto(db, oggetto_id)
+    if not _in_categoria(db, o, c.categoria_monete_id):
+        raise OggettoNonValido(f"«{o.voce.nome}» non è una valuta: una valuta è un oggetto della categoria "
+                               f"«{catalogo.nome(db, c.categoria_monete_id)}» o di una sua sotto categoria (D325).")
+
+
+def moneta_di_conto_api(db: Session) -> dict:
+    """{moneta: {id, nome, valore} o None, categoria: {id, nome} o None, valute: [{id, nome, valore}]} (D323, D327)."""
+    c = _campagna(db)
+    m = db.get(Oggetto, c.moneta_conto_id) if c is not None and c.moneta_conto_id is not None else None
+    cat = db.get(CategoriaOggetto, c.categoria_monete_id) if c is not None and c.categoria_monete_id else None
+    return {"moneta": {"id": m.voce_id, "nome": m.voce.nome, "valore": _pulito(m.valore)} if m else None,
+            "categoria": {"id": cat.voce_id, "nome": cat.voce.nome} if cat else None,
+            "valute": valute(db)}
+
+
+def valute(db: Session) -> list[dict]:
+    """D327: le valute che i menu propongono, cioè gli oggetti della categoria delle monete e delle sue sotto categorie
+    (D325), per nome. Senza una categoria scelta ogni oggetto può fare da valuta."""
+    c = _campagna(db)
+    tutti = db.scalars(select(Oggetto)).all()
+    scelte = [o for o in tutti if o.voce.stato != "archiviata" and (c is None or c.categoria_monete_id is None or _in_categoria(db, o, c.categoria_monete_id))]
+    return sorted(({"id": o.voce_id, "nome": o.voce.nome, "valore": _pulito(o.valore)} for o in scelte),
+                  key=lambda v: v["nome"].casefold())
+
+
+def imposta_moneta_di_conto(db: Session, moneta_id, *, categoria_id=_MANCA) -> list[str]:
+    """**Il Master sceglie la moneta di conto** (D323): un oggetto della categoria delle monete (o di una sua sotto
+    categoria). `categoria_id` sceglie anche la categoria delle monete (Valori → Monete, D161). Cambiarla **riscala**
+    i valori: se la nuova valeva `f` della vecchia (il suo `valore`), ogni valore si divide per `f` (la nuova vale 1,
+    la vecchia 1/f) e i cambi dei regni espressi nella vecchia si esprimono nella nuova (`regni.riscala_cambi`); il
+    valore relativo di ogni cosa resta lo stesso. Senza una moneta di conto di prima non c'è nulla da riscalare. La
+    nuova deve avere un valore maggiore di zero. Ritorna le note."""
+    from . import regni  # import locale: i cambi sono dei regni, il solo modulo che li scrive
+    c = _campagna(db)
+    if c is None:
+        raise OggettoNonValido("Nessuna campagna presente.")
+    cat_id = c.categoria_monete_id
+    if categoria_id is not _MANCA:
+        cat_id = _categoria(db, categoria_id).voce_id
+    if cat_id is None:
+        raise OggettoNonValido("Scegli prima la categoria delle monete (D323).")
+    nuova = _oggetto(db, moneta_id)
+    if not _in_categoria(db, nuova, cat_id):
+        raise OggettoNonValido(f"«{nuova.voce.nome}» non è una moneta: la moneta di conto è un oggetto della "
+                               f"categoria «{catalogo.nome(db, cat_id)}» (D323).")
+    note: list[str] = []
+    vecchia = c.moneta_conto_id
+    if vecchia is not None and vecchia != nuova.voce_id:
+        f = nuova.valore
+        if f is None or f <= 0:
+            raise OggettoNonValido(f"«{nuova.voce.nome}» non ha un valore nella moneta di conto di adesso: senza, "
+                                   "valori e cambi non si riscalano (D323). Dagli un valore prima.")
+        n = 0
+        for o in db.scalars(select(Oggetto).where(Oggetto.valore.is_not(None))):
+            o.valore = 1.0 if o.voce_id == nuova.voce_id else o.valore / f
+            n += 1
+        note.append(f"Valori riscalati: {n} oggetti, ora in «{nuova.voce.nome}» (1 «{catalogo.nome(db, vecchia)}» "
+                    f"= {_pulito(round(1 / f, 4))}).")
+        note += regni.riscala_cambi(db, vecchia, nuova.voce_id, f)
+    c.moneta_conto_id, c.categoria_monete_id = nuova.voce_id, cat_id
+    db.flush()
+    return note
+
+
+def assicura_moneta_di_conto(db: Session) -> None:
+    """Il seme della moneta di conto (D323) sulla campagna appena nata: la Corona e la categoria «Monete», con lo
+    stesso caricatore della revisione 0069 (un dato e un caricatore soli, come per i regni)."""
+    percorso = (Path(__file__).resolve().parent.parent / "migrations" / "versions"
+                / "0069_facolta_e_moneta_di_conto.py")
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0069_oggetti", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    db.flush()
+    modulo.semina_moneta_di_conto(db.connection())
+
+
+# ---------------------------------------------------------------- seed
+
+def assicura_seed(db: Session) -> None:
+    """La tassonomia di partenza (D159, D169) e le monete (D161), se il catalogo degli oggetti è vuoto. DB di sviluppo
+    o di test appena svuotato; la revisione 0049 fa lo stesso sui DB esistenti."""
+    if db.scalar(select(func.count()).select_from(CategoriaOggetto)) == 0:
+        ids: dict[str, int] = {}
+        for macro, figli in TASSONOMIA:
+            ids[macro] = crea_categoria(db, macro).voce_id
+            for f in figli:
+                ids[f] = crea_categoria(db, f, genitori=[ids[macro]]).voce_id
+        for padre, figli in SOTTO:
+            for f in figli:
+                ids[f] = crea_categoria(db, f, genitori=[ids[padre]]).voce_id
+    if db.scalar(select(func.count()).select_from(Oggetto)) == 0:
+        monete = categoria_per_nome(db, CATEGORIA_MONETE)
+        for nome, valore, descr in MONETE:
+            crea(db, nome, descrizione=descr, categorie=[monete.voce_id] if monete else [], valore=valore, peso=None,
+                 impilabile=True)

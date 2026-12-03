@@ -1,26 +1,36 @@
+import { Rettifica } from "../components/Rettifica";
 import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { api } from "../api/client";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { Character, Derived, ResourceKey } from "../api/types";
 import { resourceMaxes, resourcesFor } from "../lib/resources";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { EditToggle } from "../components/edit/fields";
-import { HeaderEditor, ListSectionEditor, PROFILE_FIELDS, ProfileEditor, ResourcesEditor, StatsEditor, type ListKey, type ListSubset } from "../components/edit/sections";
+import { HeaderEditor, ListSectionEditor, PROFILE_FIELDS, ProfileEditor, ResourcesEditor, StatsEditor, type ListKey } from "../components/edit/sections";
+import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
 import { Bar } from "../components/Bar";
 import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
-import { Grade, Progress } from "../components/Grade";
 import { Inventory } from "../components/Inventory";
-import { activeKind, ActiveListTab, SkillsTab, TalentsTab, TitlesTab, type ActiveSection } from "../components/SheetLists";
-import { RarityChip } from "../components/RarityChip";
+import { BottoneDaiOggetto } from "../components/oggetti/GestioneOggetti";
+import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
+import { TitoliPersonaggio } from "../components/TitoliPersonaggio";
+import { DevozioniPersonaggio } from "../components/Devozioni";
+import { ClassiRazzaPersonaggio } from "../components/ClassiRazzaPersonaggio";
+import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
+import { OrganizzazioniCompatte } from "../components/organizzazioniGiocatore/Organizzazioni";
+import { ReputazionePersonaggio } from "../components/organizzazioniGiocatore/Reputazione";
+import { FamigliPersonaggio } from "../components/Famigli";
+import { MaledizioniPersonaggio } from "../components/Maledizioni";
+import { offerteDi, vistaPg } from "../lib/missioni";
 import { SourceLegend, StatRow } from "../components/StatRow";
-import { ErrorBox, InlineError, Loading } from "../components/Status";
+import { ErrorBox, Loading } from "../components/Status";
 import { Tabs, type TabDef } from "../components/Tabs";
 import { Win } from "../components/Win";
 import { n } from "../lib/format";
-import { useBusy, useCharacter } from "../lib/useCharacter";
+import { useCharacter } from "../lib/useCharacter";
 
-type TabKey = "profilo" | "titoli" | "skill" | "attive" | "incantesimi" | "miracoli" | "talenti" | "inventario" | "pet" | "maledizioni" | "quest" | "reputazione";
+type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "missioni" | "pet" | "maledizioni" | "reputazione";
+const TAB_KEYS: readonly TabKey[] = ["profilo", "classi", "titoli", "devozione", "abilita", "talenti", "inventario", "missioni", "pet", "maledizioni", "reputazione"];
 
 export function PvpChip({ flag }: { flag: string }) {
   const cls = ({ Bianco: "muted", Grigio: "warn", Rosso: "bad" } as Record<string, string>)[flag] || "muted";
@@ -40,7 +50,7 @@ export function Scheda() {
   const { char, setChar, error, reload } = useCharacter(id);
   if (error && !char) return <ErrorBox title="Scheda personaggio" message={error} action={<button className="btn" type="button" onClick={reload}>Riprova</button>} />;
   if (!char) return <Loading text="Caricamento scheda…" />;
-  return <SchedaView c={char} onChange={setChar} />;
+  return <SchedaView c={char} onChange={setChar} onReload={reload} />;
 }
 
 /** Il Master modifica ogni sezione; il giocatore resta in sola lettura sui campi del Master. */
@@ -48,14 +58,13 @@ function useIsMaster() {
   return useAuth().user?.role === "master";
 }
 
-function SchedaView({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
-  const d = dmap(c.derived);
+function SchedaView({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
   return (
     <>
       <Header c={c} onChange={onChange} />
       <div className="grid-2">
         <div className="stack" style={{ gap: 20 }}>
-          <ResourcesWin c={c} d={d} onChange={onChange} />
+          <ResourcesWin c={c} onChange={onChange} />
           <StatsWin c={c} onChange={onChange} />
         </div>
         <div className="stack" style={{ gap: 20 }}>
@@ -65,7 +74,7 @@ function SchedaView({ c, onChange }: { c: Character; onChange: (c: Character) =>
           </Win>
         </div>
       </div>
-      <Details c={c} onChange={onChange} />
+      <Details c={c} onChange={onChange} onReload={onReload} />
     </>
   );
 }
@@ -83,7 +92,10 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
         <div className="sc-head-main">
           <h1 className="sc-name">{c.name}</h1>
           <div className="row">
-            <span className="sc-sub">{c.classe}</span>
+            {/* la classe attuale e la razza, dal catalogo: finché il Master non le assegna la scheda resta senza */}
+            {c.classe ? <span className="sc-sub">{c.classe}</span>
+              : <span className="sc-sub muted" title="La classe si assegna dal catalogo, in «Classi e razza»">Senza classe</span>}
+            {c.razza && <span className="sc-sub">· {c.razza.nome}</span>}
             <span className="chip gold num">Lv {c.level}</span>
             <span className="chip violet" title="Rango di potere per livello">{c.power_rank}</span>
             <PvpChip flag={c.pvp} />
@@ -91,13 +103,10 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
           <Bar kind="exp" label="EXP %" cur={c.exp_pct} max={100} valueText={`${n(c.exp_pct)}%`} />
         </div>
         <div className="sc-meta">
-          <div className="kv"><span className="label">Regno</span><span className="v">{c.regno || "—"}</span></div>
-          <div className="kv">
-            <span className="label">Gilda</span><span className="v">{c.gilda?.nome || "—"}</span>
-            {c.gilda?.ruolo && <span className="xs muted">{c.gilda.ruolo}</span>}
-          </div>
-          <div className="kv"><span className="label">Corone</span><span className="v">{n(c.corone)}</span></div>
-          <div className="kv"><span className="label">Scellini</span><span className="v">{n(c.scellini)}</span></div>
+          <div className="kv" title={c.regno_di_partenza ? `Regno di partenza: ${c.regno_di_partenza.nome}` : undefined}><span className="label">Cittadinanza</span>
+            <Link className="v sc-regno" to={`/regni?pg=${c.id}`} title="Regni: cittadinanza, possedimenti e dominio">{c.cittadinanza?.nome || "—"}</Link></div>
+          {/* D330: la gilda è un'organizzazione; qui le organizzazioni del PG con il rango (passo 2) */}
+          <OrganizzazioniCompatte key={c.id} pgId={c.id} />
         </div>
       </div>
       )}
@@ -105,53 +114,35 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
   );
 }
 
-function ResourcesWin({ c, d, onChange }: { c: Character; d: Record<string, Derived>; onChange: (c: Character) => void }) {
-  const { busy, error, run } = useBusy();
+function ResourcesWin({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
   const master = useIsMaster();
   const [edit, setEdit] = useState(false);
 
-  const res = resourcesFor(d);
-  const curOf = (k: ResourceKey, max: number) => c.resources[k] ?? max;  // KI mancante = al massimo
-
-  async function move(k: ResourceKey, dir: 1 | -1) {
-    const max = d[k]?.value ?? 0;
-    const step = Math.max(1, Math.round(max * 0.1));
-    const cur = Math.min(curOf(k, max), max);
-    const next = Math.max(0, Math.min(max, cur + dir * step));
-    if (next === c.resources[k]) return;
-    // solo la risorsa cambiata: le altre restano quelle salvate (anche se un'altra sessione le ha modificate)
-    const res = await run(() => api.patchCharacter(c.id, { resources: { [k]: next } }));
-    if (res) onChange(res);
-  }
+  const res = resourcesFor(c);
+  const curOf = (k: ResourceKey, max: number) => c.resources[k] ?? max;  // senza valore = al massimo
 
   if (edit) {
     return (
       <Win title="Risorse" right={<EditToggle on onClick={() => setEdit(false)} label="risorse" />}>
-        <ResourcesEditor key={c.id} c={c} max={resourceMaxes(d)} onChange={onChange} onClose={() => setEdit(false)} />
+        <ResourcesEditor key={c.id} c={c} max={resourceMaxes(c)} onChange={onChange} onClose={() => setEdit(false)} />
       </Win>
     );
   }
 
   return (
     <Win title="Risorse" right={master ? <EditToggle on={false} onClick={() => setEdit(true)} label="risorse" /> : undefined}>
+      {/* D225: niente −/+ sulla scheda. Un numero deciso al tavolo è una rettifica del Master, segnata nel registro;
+          il giocatore non cambia a mano le sue risorse. */}
       <div className="sc-res">
-        {res.map(({ key: k, label, max }) => {
-          const cur = curOf(k, max);
-          return (
-            <div className="sc-res-row" key={k}>
-              <Bar kind={k} label={label} cur={Math.min(cur, max)} max={max} />
-              <div className="sc-res-btns">
-                <button type="button" className="btn icon" disabled={busy || cur <= 0} onClick={() => move(k, -1)}
-                  aria-label={`${label}: −10%`} title="−10% del massimo">−</button>
-                <button type="button" className="btn icon" disabled={busy || cur >= max} onClick={() => move(k, 1)}
-                  aria-label={`${label}: +10%`} title="+10% del massimo">+</button>
-              </div>
-            </div>
-          );
-        })}
+        {res.map(({ key: k, label, max, color, look }) => (
+          <div className="sc-res-row" key={k}>
+            <Bar color={color} label={label} cur={Math.min(curOf(k, max), max)} max={max} look={look} />
+          </div>
+        ))}
       </div>
-      <InlineError message={error} />
-      <p className="footnote">I bottoni spostano la risorsa del 10% del massimo e salvano subito.</p>
+      {master && <Rettifica portatore={{ tipo: "pg", id: c.id }}
+        risorse={res.map((x) => ({ id: x.id, nome: x.short, cur: Math.min(curOf(x.key, x.max), x.max), max: x.max }))}
+        onDone={(out) => out.character && onChange(out.character)} />}
     </Win>
   );
 }
@@ -197,161 +188,99 @@ function StatsWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
 }
 
 /* ---------- Tab ---------- */
-const TAB_FIELD: Record<Exclude<TabKey, "profilo">, ListKey> = {
-  titoli: "titles", skill: "skills", attive: "active_skills", incantesimi: "active_skills", miracoli: "active_skills",
-  talenti: "talents", inventario: "inventory", pet: "pets", maledizioni: "curses", quest: "quests", reputazione: "reputation",
+/* I titoli (passo 9), i talenti (passo 10), classi e razza (passo 11) sono del catalogo: si danno e si tolgono dalla loro tab, non con l'editor delle liste */
+/* D341 (revisione 0073): le maledizioni sono status del ramo «Maledizione»: si danno e si tolgono dalla loro tab */
+/* D344 (revisione 0074): i pet sono esemplari legati, con i loro comandi nella tab */
+const TAB_FIELD: Record<Exclude<TabKey, "profilo" | "abilita" | "titoli" | "devozione" | "talenti" | "classi" | "inventario" | "missioni" | "maledizioni" | "pet">, ListKey> = {
+  reputazione: "reputation",
 };
-/* Skill attive, incantesimi e miracoli sono tutti in active_skills (campo `kind`): ogni tab ne modifica solo la sua parte. */
-const ACTIVE_TABS: Partial<Record<TabKey, ActiveSection>> = { attive: "Skill", incantesimi: "Incantesimo", miracoli: "Miracolo" };
-function tabSubset(tab: TabKey): ListSubset | undefined {
-  const kind = ACTIVE_TABS[tab];
-  if (!kind) return undefined;
-  return {
-    match: (it) => activeKind(it as never) === kind,
-    blank: kind === "Skill" ? {} : { kind, cost: "0 MP", ...(kind === "Miracolo" ? { god: "" } : { spheres: [] }) },
-    noun: kind === "Skill" ? "Skill attiva" : kind,
-  };
-}
-
-function Details({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
-  const [tab, setTab] = useState<TabKey>(() => (hasProfile(c) ? "profilo" : "titoli"));
+function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Character) => void; onReload: () => void }) {
+  // ?tab=missioni (dalla plancia, passo 3 delle missioni) apre direttamente quella tab
+  const [cerca] = useSearchParams();
+  const daUrl = cerca.get("tab");
+  const [tab, setTab] = useState<TabKey>(() => (TAB_KEYS.includes(daUrl as TabKey) ? daUrl as TabKey : hasProfile(c) ? "profilo" : "titoli"));
   const master = useIsMaster();
   const [edit, setEdit] = useState(false);
+  // le missioni che il PG conosce (D250): anche per il conto sulla tab e le offerte da decidere (D267)
+  const missioni = useMissioniPg(c.id);
+  const inCorso = missioni.dati ? vistaPg(missioni.dati, c.id).inCorso.length : undefined;
+  const offerte = missioni.dati ? offerteDi(missioni.dati.offerte, c.id).arrivo.length : 0;
   const tabs: TabDef<TabKey>[] = [
     { key: "profilo", label: "Profilo" },
-    { key: "titoli", label: "Titoli", count: c.titles.length },
-    { key: "skill", label: "Skill", count: c.skills.length },
-    { key: "attive", label: "Skill attive", count: c.active_skills.filter((s) => activeKind(s) === "Skill").length },
-    { key: "incantesimi", label: "Incantesimi", count: c.active_skills.filter((s) => activeKind(s) === "Incantesimo").length },
-    { key: "miracoli", label: "Miracoli", count: c.active_skills.filter((s) => activeKind(s) === "Miracolo").length },
-    { key: "talenti", label: "Talenti", count: c.talents.length },
-    { key: "inventario", label: "Inventario", count: c.inventory.length },
-    { key: "pet", label: "Pet", count: c.pets.length },
-    { key: "maledizioni", label: "Maledizioni", count: c.curses.length },
-    { key: "quest", label: "Quest", count: c.quests.length },
+    { key: "classi", label: "Classi e razza", count: c.classi.length },
+    { key: "titoli", label: "Titoli", count: c.titoli.length },
+    { key: "devozione", label: "Devozione", count: c.devozioni?.length ?? 0 },
+    { key: "abilita", label: "Abilità", count: c.abilita.length },
+    { key: "talenti", label: "Talenti", count: c.talenti.length },
+    { key: "inventario", label: "Inventario", count: c.oggetti.length },
+    { key: "missioni", label: "Missioni", count: inCorso, badge: offerte, badgeTitle: `${offerte} ${offerte === 1 ? "offerta" : "offerte"} di condivisione da decidere` },
+    { key: "pet", label: "Pet", count: c.famigli?.legati ?? 0 },
+    { key: "maledizioni", label: "Maledizioni", count: c.maledizioni?.length ?? 0 },
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
   ];
   const label = tabs.find((t) => t.key === tab)?.label ?? "";
-  if (edit) {
+  // le tab del catalogo («Abilità», «Titoli», «Talenti», «Classi e razza») hanno i loro comandi
+  // l'inventario (revisione 0049) è fatto di istanze del catalogo: il Master le dà, sposta e toglie dai comandi della
+  // tab (components/oggetti), non con l'editor delle liste
+  const modificabile = master && tab !== "abilita" && tab !== "titoli" && tab !== "devozione" && tab !== "talenti" && tab !== "classi"
+    && tab !== "inventario" && tab !== "missioni" && tab !== "reputazione"  // D333: la reputazione si rettifica per id (/api/reputazione)
+    && tab !== "maledizioni"  // D341: le maledizioni sono status, con i loro comandi nella tab
+    && tab !== "pet";  // D344: i pet sono esemplari legati, con i loro comandi nella tab
+  if (edit && modificabile) {
     return (
       <Win title={<>Dettagli · Modifica {label}</>} right={<EditToggle on onClick={() => setEdit(false)} label={label} />}>
         {tab === "profilo"
           ? <ProfileEditor key={c.id} c={c} onChange={onChange} onClose={() => setEdit(false)} />
-          : <ListSectionEditor key={`${c.id}-${tab}`} c={c} field={TAB_FIELD[tab]} subset={tabSubset(tab)} what={label} onChange={onChange} onClose={() => setEdit(false)} />}
+          : tab !== "pet" && <ListSectionEditor key={`${c.id}-${tab}`} c={c} field={TAB_FIELD[tab]} what={label} onChange={onChange} onClose={() => setEdit(false)} />}
       </Win>
     );
   }
   return (
-    <Win title="Dettagli" right={master ? <EditToggle on={false} onClick={() => setEdit(true)} label={label} /> : undefined}>
-      <Tabs tabs={tabs} active={tab} onChange={setTab} label="Sezioni della scheda">
+    <Win title="Dettagli" right={modificabile ? <EditToggle on={false} onClick={() => setEdit(true)} label={label} />
+      // oggetti, pacchetto C (D168): il Master dà, sposta e toglie le copie del PG; la lista resta quella della tab
+      : master && tab === "inventario" ? <BottoneDaiOggetto a={{ tipo: "pg", id: c.id, nome: c.name }} onFatto={() => onReload()} /> : undefined}>
+      <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
+        {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master} insight={c.insight}
+          onChange={(abilita) => { onChange({ ...c, abilita }); onReload(); }} onNumeri={onReload} />}
         {tab === "profilo" && <TabProfilo c={c} />}
-        {tab === "titoli" && <TitlesTab c={c} />}
-        {tab === "skill" && <SkillsTab c={c} />}
-        {ACTIVE_TABS[tab] && <ActiveListTab key={tab} c={c} kind={ACTIVE_TABS[tab]!} />}
-        {tab === "talenti" && <TalentsTab c={c} />}
-        {tab === "inventario" && <Inventory c={c} onChange={onChange} />}
-        {tab === "pet" && <TabPet c={c} />}
-        {tab === "maledizioni" && <TabMaledizioni c={c} />}
-        {tab === "quest" && <TabQuest c={c} />}
-        {tab === "reputazione" && <TabReputazione c={c} />}
+        {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
+        {tab === "devozione" && <DevozioniPersonaggio c={c} master={master} onChange={onChange} />}
+        {tab === "classi" && <ClassiRazzaPersonaggio c={c} master={master} onChange={onChange} />}
+        {tab === "talenti" && <TalentiPersonaggio c={c} master={master} onChange={onChange} />}
+        {tab === "inventario" && <Inventory c={c} onChange={onChange} master={master} onReload={onReload} />}
+        {tab === "missioni" && <MissioniPg pgId={c.id} nome={c.name} master={master} {...missioni} />}
+        {tab === "pet" && <FamigliPersonaggio c={c} master={master} onReload={onReload} />}
+        {tab === "maledizioni" && <MaledizioniPersonaggio c={c} master={master} onReload={onReload} />}
+        {tab === "reputazione" && <ReputazionePersonaggio key={c.id} pgId={c.id} />}
       </Tabs>
     </Win>
   );
 }
 
 function hasProfile(c: Character) {
-  return PROFILE_FIELDS.some((f) => c.profile?.[f.key]);
+  return PROFILE_FIELDS.some((f) => c.profile?.[f.key]) || !!c.razza;
 }
 
 function TabProfilo({ c }: { c: Character }) {
   if (!hasProfile(c)) return <Empty text="Profilo non compilato." />;
   const group = (g: "id" | "look", title: string) => {
     const rows = PROFILE_FIELDS.filter((f) => f.group === g && c.profile[f.key]);
-    if (!rows.length) return null;
+    const razza = g === "id" ? c.razza : null;
+    if (!rows.length && !razza) return null;
     return (
       <section className="sc-prof-g" aria-label={title}>
         <h4 className="label">{title}</h4>
         <dl className="sc-prof">
+          {razza && <div><dt className="xs muted">Razza</dt><dd className="small">{razza.nome}</dd></div>}
           {rows.map((f) => (
-            <div key={f.key} className={f.area ? "wide" : undefined}><dt className="xs muted">{f.label}</dt><dd className="small">{c.profile[f.key]}</dd></div>
+            <div key={f.key} className={f.area ? "wide" : undefined}>
+              <dt className="xs muted">{f.label}</dt>
+              <dd className="small">{c.profile[f.key]}</dd>
+            </div>
           ))}
         </dl>
       </section>
     );
   };
   return <div className="sc-prof-wrap">{group("id", "Identità")}{group("look", "Aspetto")}</div>;
-}
-
-function TabPet({ c }: { c: Character }) {
-  if (!c.pets.length) return <Empty text="Nessun pet." />;
-  return (
-    <div className="sc-cards scroll-y">{c.pets.map((p, i) => (
-      <article className="sc-card" key={i}>
-        <div className="row"><h4>{p.name}</h4><span className="chip gold num">Lv {p.lvl}</span></div>
-        <span className="small muted">{p.species}</span>
-        <div className="small"><span className="label">Passiva</span> {p.passive || "—"}</div>
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="label">Skill</span>
-          {p.skills?.length ? p.skills.map((s, j) => (
-            <div className="row small" style={{ justifyContent: "space-between" }} key={j}>
-              <span>{s.name} · <Grade lvl={s.lvl} /></span><Progress pct={s.pct} />
-            </div>
-          )) : <span className="muted small">—</span>}
-        </div>
-      </article>
-    ))}</div>
-  );
-}
-
-function TabMaledizioni({ c }: { c: Character }) {
-  if (!c.curses.length) return <Empty text="Nessuna maledizione." />;
-  return (
-    <div className="sc-cards scroll-y">{c.curses.map((m, i) => (
-      <article className="sc-card" key={i}>
-        <h4>{m.name}</h4>
-        <p className="small">{m.desc}</p>
-        <div className="row"><span className="chip good">Bonus</span><span className="small">{m.bonus}</span></div>
-        <div className="row"><span className="chip bad">Malus</span><span className="small">{m.malus}</span></div>
-      </article>
-    ))}</div>
-  );
-}
-
-function TabQuest({ c }: { c: Character }) {
-  if (!c.quests.length) return <Empty text="Nessuna quest." />;
-  return (
-    <ul className="sc-list scroll-y">{c.quests.map((q, i) => (
-      <li key={i}>
-        <div className="sc-grow"><b>{q.name}</b> {q.rarity && <RarityChip rarity={q.rarity} />}<div className="xs muted">Ricompensa: {q.reward}</div></div>
-        <span className="chip violet num">{q.progress}</span>
-      </li>
-    ))}</ul>
-  );
-}
-
-function TabReputazione({ c }: { c: Character }) {
-  if (!c.reputation.length) return <Empty text="Nessuna reputazione registrata." />;
-  return (
-    <div className="stack scroll-y" style={{ gap: 16 }}>{c.reputation.map((r, i) => {
-      const title = (
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span><span className="label">{r.scope}</span> <b>{r.target}</b></span>
-          <span className="small">{r.label}{r.range ? <> · <span className="num">{r.value > 0 ? "+" : ""}{n(r.value)}</span></> : null}</span>
-        </div>
-      );
-      if (!r.range) return <div className="sc-rep" key={i}>{title}<span className="xs muted">Scala non numerica.</span></div>;
-      const v = Math.max(-r.range, Math.min(r.range, Number(r.value) || 0));
-      const w = (Math.abs(v) / r.range) * 50;
-      const left = v >= 0 ? 50 : 50 - w;
-      return (
-        <div className="sc-rep" key={i}>
-          {title}
-          <div className="sc-rep-track" role="meter" aria-label={`Reputazione ${r.target}`} aria-valuemin={-r.range} aria-valuemax={r.range} aria-valuenow={v}>
-            <div className={`sc-rep-fill ${v >= 0 ? "pos" : "neg"}`} style={{ left: `${left}%`, width: `${w}%` }} />
-          </div>
-          <div className="sc-rep-scale xs muted num"><span>−{n(r.range)}</span><span>0</span><span>+{n(r.range)}</span></div>
-        </div>
-      );
-    })}</div>
-  );
 }

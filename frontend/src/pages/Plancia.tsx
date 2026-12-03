@@ -7,7 +7,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type Rea
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorText } from "../api/client";
 import type { Roll, RollCall, RollRequest } from "../api/types";
-import { forgeApi, type AssignPreview, type Board, type BoardEncounter, type BoardPc, type ForgeEntry, type ForgeKind, type ForgeMeta } from "../api/forge";
+import { forgeApi, type AssignPreview, type Board, type BoardEncounter, type BoardPc, type ForgeEntry, type ForgeKind, type ForgeMeta, type LiveAction } from "../api/forge";
 import { useAppData } from "../auth/AppData";
 import { RarityChip } from "../components/RarityChip";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
@@ -20,7 +20,16 @@ import { usePolling } from "../lib/usePolling";
 import { quickAsks } from "../lib/asks";
 import { CloseEncounter } from "./Forgia";
 import { battleApi } from "../api/scontri";
+import { durataStatus } from "../api/status";
+import { tempoApi, type PortatoreTempo } from "../api/tempo";
+import { nRes } from "../lib/format";
+import { UNITA_RIPOSO, durataRiposo, righeRiposo, righeTurno, secondiRiposo } from "../lib/riposo";
 import { BattleBanner } from "../components/combat/BattleBanner";
+import { Gesto } from "../components/combat/Gesto";
+import { Rettifica } from "../components/Rettifica";
+import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
+import { Promemoria } from "../components/missioni/Promemoria";
+import { AvvisiRegni } from "../components/regni/Avvisi";
 import "../styles/forge.css";
 import "../styles/plancia.css";
 import "../styles/tavolo.css";
@@ -30,7 +39,7 @@ const nf = (n: unknown) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleSt
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
 const TRUST: Record<string, string> = { Scarso: "bad", Neutrale: "muted", Buono: "good", Eccellente: "gold" };
-const KIND_ORDER: ForgeKind[] = ["titles", "items", "skills", "spells", "miracles"];
+const KIND_ORDER: ForgeKind[] = ["titles", "skills", "spells", "miracles"];
 
 export function Plancia() {
   const { refreshChars } = useAppData();
@@ -45,6 +54,8 @@ export function Plancia() {
   const [reqs, setReqs] = useState<RollRequest[]>([]);
   const [tableErr, setTableErr] = useState<string | null>(null);
   const [askPc, setAskPc] = useState<{ id: number; n: number } | null>(null);
+  // D248: gli avvisi evidenti delle missioni (nessun finale aperto) si vedono anche dalla barra del telefono
+  const [evidenti, setEvidenti] = useState(0);
 
   // Tavolo: tiri, richieste e gruppo (HP, livelli, stati cambiati dai giocatori), aggiornati ogni 5 s con la pagina visibile
   const refreshTable = useCallback(async () => {
@@ -72,7 +83,6 @@ export function Plancia() {
   if (error) return <ErrorBox title="Plancia di comando" message={error} action={<button type="button" className="btn" onClick={() => setNonce((x) => x + 1)}>Riprova</button>} />;
   if (!board || !meta) return <Loading text="Accensione della plancia…" />;
 
-  const camp = board.campaign;
   const active = board.encounters.find((e) => e.id === board.active_encounter_id) ?? null;
 
   function goAsk(id: number) {
@@ -91,6 +101,7 @@ export function Plancia() {
           .map(([k, label, icon]) => (
             <button key={k} type="button" aria-current={tab === k ? "page" : undefined} onClick={() => { setTab(k); window.scrollTo({ top: 0 }); }}>
               {icon}<span>{label}</span>{k === "incontro" && active && <span className="pl-dot" aria-label="incontro in corso" />}
+              {k === "altro" && evidenti > 0 && <span className="pl-dot" aria-label="una missione senza finali aperti" />}
             </button>
           ))}
       </nav>
@@ -103,27 +114,28 @@ export function Plancia() {
           <AssignPanel ref={assignRef} board={board} meta={meta} pc={assignPc} setPc={setAssignPc} onDone={refresh} />
         </div>
         <div className="pl-side">
+          {/* D255: il promemoria discreto delle missioni aperte, con gli obiettivi da spuntare */}
+          <Promemoria onEvidenti={setEvidenti} />
+          {/* D301, D302: gli avvisi dei regni (successioni, inneschi scattati, relazioni da vedere), discreti */}
+          <AvvisiRegni plancia />
           <AskPanel board={board} reqs={reqs} ask={askPc} onChanged={refreshTable} />
           <section className="win pl-sec" data-sec="tiri" aria-labelledby="pl-rl">
             <header className="win-h" id="pl-rl">Registro dei tiri<span className="spacer" /><span className="chip muted">{rolls?.length ?? 0}</span></header>
-            <div className="win-b">
+            <div className="win-b scroll-y">
               <InlineError message={tableErr} />
               {rolls == null ? <Loading /> : <RollLog rolls={rolls.slice(0, 30)} showWho empty="Nessun tiro." />}
             </div>
           </section>
           <EncounterPanel board={board} active={active} onChanged={refresh} />
           <NpcPanel board={board} onChanged={refresh} />
-          <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-q">
-            <header className="win-h" id="pl-q">Quest aperte<span className="spacer" /><span className="chip muted">{camp?.open_quests.length ?? 0}</span></header>
-            <div className="win-b pl-list">
-              {camp?.open_quests.length ? camp.open_quests.map((q, i) => (
-                <div key={i} className="pl-li"><div className="pl-li-t"><b>{q.name}</b><span className="xs muted">{q.who} · scadenza {q.due}</span></div><RarityChip rarity={q.rarity} /></div>
-              )) : <p className="small muted">Nessuna quest aperta.</p>}
-            </div>
+          {/* oggetti, pacchetto C (D168): dare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
+          <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-ogg">
+            <header className="win-h" id="pl-ogg">Oggetti</header>
+            <div className="win-b"><OggettiDiChiunque onCambio={refreshChars} /></div>
           </section>
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-log">
             <header className="win-h" id="pl-log">Registro della sessione</header>
-            <div className="win-b pl-log">
+            <div className="win-b pl-log scroll-y">
               {board.log.length ? board.log.map((l, i) => (
                 <div key={i} className="pl-log-r"><span className="mono xs muted">{new Date(l.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</span><span className="small">{l.text}</span></div>
               )) : <p className="small muted">Ancora niente in questa sessione: creazioni, assegnazioni e incontri compaiono qui.</p>}
@@ -150,7 +162,7 @@ const ICONS = {
 function Bar({ label, cur, max, cls }: { label: string; cur: number; max: number; cls: string }) {
   return (
     <div className="pl-bar">
-      <div className="pl-bar-t"><span className={`label pl-${cls}`}>{label}</span><span className="mono xs">{ni(cur)} / {ni(max)}</span></div>
+      <div className="pl-bar-t"><span className={`label pl-${cls}`}>{label}</span><span className="mono xs">{nRes(cur)} / {ni(max)}</span></div>
       <div className="bar-track"><div className={`pl-fill pl-${cls}-bg`} style={{ width: `${pct(cur, max)}%` }} /></div>
     </div>
   );
@@ -162,11 +174,41 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
   const [sortBy, setSortBy] = useState<"level" | "hp">("level");
   const [confirmRest, setConfirmRest] = useState(false);
   const [resting, setResting] = useState(false);
+  // Quanto dura il riposo lo indica il Master (D56); il valore proposto e le regole del riposo vengono dal catalogo
+  const [quanto, setQuanto] = useState("8");
+  const [unita, setUnita] = useState("h");
+  const [regole, setRegole] = useState("");
+  // D125: chi riposa; si propongono i PG del gruppo (tutti se non c'è un gruppo), il Master li cambia
+  const [chi, setChi] = useState<Set<number>>(new Set());
+  // D15, D29, D125: anche i PNG e le creature del gruppo riposano, per la stessa via
+  const [altri, setAltri] = useState<PortatoreTempo[]>([]);
+  const [altriScelti, setAltriScelti] = useState<Set<string>>(new Set());
+  // D268: di partenza il riposo è tempo del mondo; tolto, riposano solo i portatori scelti e l'orologio resta
+  const [orologio, setOrologio] = useState(true);
+  const secondi = secondiRiposo(quanto, unita);
+  function askRest() {
+    setConfirmRest(true);
+    setOrologio(true);
+    setChi(new Set(board.party.map((p) => p.id)));
+    tempoApi.contesti().then((r) => {
+      if (r.proposti?.length) setChi(new Set(r.proposti));
+      const fuori = (r.portatori_proposti ?? []).filter((p) => p.tipo !== "pg");
+      setAltri(fuori); setAltriScelti(new Set(fuori.map((p) => `${p.tipo}:${p.id}`)));
+      if (!r.riposo) return;
+      const d = durataRiposo(r.riposo.secondi);
+      setQuanto(d.quanto); setUnita(d.unita);
+      const c = r.contesti.find((x) => x.id === r.riposo?.contesto_id);
+      setRegole(c?.rigenerazioni.length
+        ? c.rigenerazioni.map((g) => `${g.risorsa}: ${g.formula} ${g.ogni_secondi === 3600 ? "all'ora" : g.ogni_secondi === 60 ? "al minuto" : `ogni ${g.ogni_secondi} s`}`).join("\n")
+        : "Nel contesto del riposo nessuna risorsa si rigenera.");
+    }).catch(() => { /* senza il valore proposto resta quello del modulo */ });
+  }
   async function rest() {
+    if (secondi == null) return;
     setResting(true);
     try {
-      const out = await forgeApi.partyRest();
-      toast("SISTEMA", [`Riposo: ${out.rested.map((x) => x.name).join(", ") || "nessuno"}.`, "Risorse al massimo, effetti e ricariche azzerati."], { gold: true });
+      const out = await forgeApi.partyRest([...chi], secondi, altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })), orologio);
+      toast("SISTEMA", [...righeRiposo(out.secondi, out.personaggi), ...(orologio ? [] : ["L'orologio del mondo resta dov'era."])], { gold: true });
       onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setResting(false); setConfirmRest(false); }
   }
@@ -184,15 +226,42 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
       <div className="win-b">
         <div className="row pl-rest">
           {confirmRest ? <>
-            <span className="small">Tutto il gruppo al massimo di HP, MP, SP e KI, senza effetti né ricariche?</span>
-            <button type="button" className="btn primary" disabled={resting} onClick={rest}>{resting ? "Riposo…" : "Sì, riposo"}</button>
+            <label className="small" htmlFor="pl-rest-q" title={regole || undefined}>Quanto riposa il gruppo?</label>
+            <input className="input num pl-rest-q" id="pl-rest-q" type="number" min={1} inputMode="numeric" value={quanto} disabled={resting}
+              onChange={(e) => setQuanto(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") rest(); else if (e.key === "Escape") setConfirmRest(false); }} autoFocus />
+            <select className="input pl-rest-u" aria-label="Unità di tempo" value={unita} disabled={resting} onChange={(e) => setUnita(e.target.value)}>
+              {UNITA_RIPOSO.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+            </select>
+            <span className="row pl-rest-chi" role="group" aria-label="Chi riposa">
+              {board.party.map((p) => (
+                <label key={p.id} className={`chip ${chi.has(p.id) ? "violet" : "muted"}`} title="Chi riposa: si propongono i PG del gruppo">
+                  <input type="checkbox" checked={chi.has(p.id)} disabled={resting}
+                    onChange={(e) => setChi((s) => { const n = new Set(s); if (e.target.checked) n.add(p.id); else n.delete(p.id); return n; })} /> {p.name}
+                </label>
+              ))}
+              {altri.map((p) => {
+                const k = `${p.tipo}:${p.id}`;
+                return (
+                  <label key={k} className={`chip ${altriScelti.has(k) ? "violet" : "muted"}`} title={`${p.tipo === "npc" ? "PNG" : "Creatura"} del gruppo: riposa anche lei`}>
+                    <input type="checkbox" checked={altriScelti.has(k)} disabled={resting}
+                      onChange={(e) => setAltriScelti((s) => { const n = new Set(s); if (e.target.checked) n.add(k); else n.delete(k); return n; })} /> {p.nome}
+                  </label>
+                );
+              })}
+            </span>
+            <label className="small row" title="Di partenza il riposo fa avanzare anche l'orologio della campagna (le scadenze delle missioni). Tolto, il tempo passa solo per chi riposa: uno dorme mentre gli altri combattono">
+              <input type="checkbox" checked={orologio} disabled={resting} onChange={(e) => setOrologio(e.target.checked)} /> muove anche l'orologio del mondo</label>
+            <button type="button" className="btn primary" disabled={resting || secondi == null || chi.size + altriScelti.size === 0} onClick={rest}
+              title={"Per i PG scelti passa questo tempo, riposando: le risorse si rigenerano, gli status scalano e scadono, veleni e cure a turno agiscono, le ricariche tornano pronte. Poi si tolgono gli status che il riposo rimuove." + (regole ? `\n${regole}` : "")}>{resting ? "Riposo…" : "Riposa"}</button>
             <button type="button" className="btn ghost" disabled={resting} onClick={() => setConfirmRest(false)}>Annulla</button>
-          </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={() => setConfirmRest(true)}
-            title="Fine scontro o riposo lungo: risorse al massimo, effetti, ricariche e turno azzerati per tutti i PG">☾ Riposo del gruppo</button>}
+          </> : <button type="button" className="btn ghost" disabled={!board.party.length} onClick={askRest}
+            title="Il gruppo riposa: per i PG del gruppo (li puoi cambiare) passa il tempo che indichi (proposto: 8 ore). Le risorse si rigenerano, gli status scalano e scadono, poi si tolgono quelli che il riposo rimuove. Gli altri status restano">☾ Riposo del gruppo</button>}
         </div>
         <div className="pl-party">{list.map((p) => <PcCard key={p.id} p={p} last={rolls.find((r) => r.char_id === p.id) ?? null}
           open={reqs.filter((q) => q.char_id === p.id && q.status === "aperta").length} onAsk={onAsk} onAssign={onAssign} onChanged={onChanged} />)}</div>
-        <span className="xs muted">Bordo rosso sotto il 30% di HP. Passa sopra a un PG (o toccalo) per MP, SP, KI e stati attivi.</span>
+        {/* D224: il Master fa agire chiunque della lista unica, su uno o più bersagli */}
+        <div className="pl-gesto"><Gesto master onDone={onChanged} ver={alTavolo(board)} /></div>
+        <span className="xs muted">Bordo rosso sotto il 30% di HP. Passa sopra a un PG (o toccalo) per le altre risorse e gli stati attivi.</span>
       </div>
     </section>
   );
@@ -201,40 +270,29 @@ function Party({ board, rolls, reqs, onAsk, onAssign, onChanged }: PartyProps) {
 interface PcProps { p: BoardPc; last: Roll | null; open: number; onAsk: (id: number) => void; onAssign: (id: number) => void; onChanged: () => void }
 function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const hp = p.resources.hp ?? 0;
   const low = pct(hp, p.maxes.hp) < 30;
   async function restOne() {
+    // Una correzione a mano del Master, non un riposo (che fa passare il tempo, D56): scrive i massimi sulla scheda
     setBusy(true);
     try {
-      await forgeApi.partyRest([p.id], false);
-      toast("SISTEMA", [`${p.name}: risorse al massimo (effetti lasciati).`]);
-      setOpen(false); onChanged();
-    } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
-  }
-  async function act(type: "damage" | "heal") {
-    const n = Math.round(Number(amount));
-    if (!n || n < 0) return;
-    setBusy(true);
-    try {
-      await api.combatAction(p.id, type, n);
-      toast("COMBAT", [`${p.name}: ${type === "damage" ? "−" : "+"}${ni(n)} HP.`]);
-      setAmount(""); setOpen(false); onChanged();
+      await api.patchCharacter(p.id, { resources: p.maxes });
+      toast("SISTEMA", [`${p.name}: risorse al massimo.`]);
+      onChanged();
     } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
   const tip = <>
-    {(["mp", "sp", "ki"] as const).filter((k) => p.maxes[k] != null).map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{ni(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
+    {Object.keys(p.maxes).filter((k) => k !== "hp").map((k) => <span key={k} className="tline"><span>{k.toUpperCase()}</span><span className="mono">{nRes(p.resources[k])} / {ni(p.maxes[k])}</span></span>)}
     <span className="tline"><span>Rango</span><span>{p.power_rank}</span></span>
-    {p.effects.length ? p.effects.map((e, i) => <span key={i} className="tline"><span>{e.name}</span><span>{e.turns} turni</span></span>) : <span className="muted">Nessuno stato attivo.</span>}
+    {p.status.length ? p.status.map((e, i) => <span key={e.id ?? `t${i}`} className="tline"><span>{e.nome}{e.stack > 1 ? ` ×${e.stack}` : ""}{e.visibile ? "" : " (nascosto)"}</span><span>{e.durata_s == null ? "perenne" : durataStatus(e.durata_s)}</span></span>) : <span className="muted">Nessuno status addosso.</span>}
     {p.dead && <span className="pl-bad">Morto: in attesa di rinascita.</span>}
   </>;
   return (
     <article className={`pl-pc${low ? " is-low" : ""}`}>
       <TipRow className="pl-pc-top" tip={tip}>
         <div className="pl-pc-h"><h3>{p.name}</h3><span className="mono xs muted">Lv <b className="pl-fg">{p.level}</b></span></div>
-        <span className="xs muted">{p.classe} · {p.owner_name}{p.effects.length ? ` · ${p.effects.length} stati` : ""}</span>
+        <span className="xs muted">{[p.classe, p.owner_name, p.status.length ? `${p.status.length} status` : ""].filter(Boolean).join(" · ")}</span>
         <Bar label="HP" cur={hp} max={p.maxes.hp} cls="hp" />
         <div className="pl-bar">
           <div className="pl-bar-t"><span className="label pl-gold">EXP</span><span className="mono xs">{nf(p.exp_pct)}%</span></div>
@@ -246,24 +304,14 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
           Ultimo tiro: {last ? <><b className={`num${last.crit ? " pl-gold" : " pl-fg"}`}>{nf(last.total)}</b> <CritChip crit={last.crit} /></> : "—"}</span>
         <button type="button" className="btn" onClick={() => onAsk(p.id)}>{openReqs ? `Richiesta aperta (${openReqs})` : "Chiedi un tiro"}</button>
       </div>
-      {open ? (
-        <div className="pl-dmg">
-          <label className="pl-sr" htmlFor={`pl-amt-${p.id}`}>Quantità per {p.name}</label>
-          <input id={`pl-amt-${p.id}`} className="input num" type="number" inputMode="numeric" min={1} placeholder="HP" value={amount} onChange={(e) => setAmount(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); act(e.shiftKey ? "heal" : "damage"); } else if (e.key === "Escape") setOpen(false); }}
-            title="Invio = Danno · Maiusc+Invio = Cura · Esc chiude" autoFocus />
-          <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("damage")}>Danno</button>
-          <button type="button" className="btn" disabled={busy || !Number(amount)} onClick={() => act("heal")}>Cura</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`HP, MP, SP (e KI) di ${p.name} al massimo; effetti e ricariche restano`}>Al massimo</button>
-          <button type="button" className="btn ghost icon" aria-label="Chiudi" onClick={() => setOpen(false)}>✕</button>
-        </div>
-      ) : (
-        <div className="pl-pc-act">
-          <button type="button" className="btn" onClick={() => setOpen(true)}>Danno / cura</button>
-          <button type="button" className="btn" onClick={() => onAssign(p.id)}>Assegna</button>
-          <Link className="btn ghost" to={`/personaggi/${p.id}`} aria-label={`Scheda di ${p.name}`}>Scheda</Link>
-        </div>
-      )}
+      <div className="pl-pc-act">
+        {/* D225: un numero deciso al tavolo è una rettifica del Master, senza regole in mezzo */}
+        <Rettifica portatore={{ tipo: "pg", id: p.id }} risorse={p.risorse.map((x) => ({ id: x.id, nome: x.codice, cur: x.cur, max: x.max }))}
+          onDone={(out) => { toast("SISTEMA", [`${p.name}: ${out.risorsa.codice} ${nRes(out.prima)} → ${nRes(out.dopo)} (rettifica del Master).`]); onChanged(); }} />
+        <button type="button" className="btn ghost" disabled={busy} onClick={restOne} title={`Rettifica: tutte le risorse di ${p.name} al massimo. Non è un riposo: il tempo non passa, status e ricariche restano`}>Al massimo</button>
+        <button type="button" className="btn" onClick={() => onAssign(p.id)}>Assegna</button>
+        <Link className="btn ghost" to={`/personaggi/${p.id}`} aria-label={`Scheda di ${p.name}`}>Scheda</Link>
+      </div>
     </article>
   );
 }
@@ -347,8 +395,10 @@ const AssignPanel = forwardRef<HTMLElement, AssignProps>(function AssignPanel({ 
                     {l.missing ? <span className="chip warn">non presente</span>
                       : <span className="mono">{ni(l.before)} → <b className={l.delta >= 0 ? "pl-good" : "pl-bad"}>{ni(l.after)}</b> <span className="xs muted">(tot. {ni(l.total_after)})</span></span>}</div>
                 ))}
-                {kind === "items" && <span className="small">{pv.unmet.length ? <span className="pl-warn">Nella borsa, ma per equipaggiarlo servono: {pv.unmet.join(", ")}.</span> : "Va nella borsa; i requisiti sono soddisfatti."}</span>}
                 {(kind === "skills" || kind === "spells" || kind === "miracles") && !pv.error && <span className="small">Nuova skill al Grado I.</span>}
+                {(pv.info ?? []).length > 0 && (
+                  <span className="xs muted" title="Solo informazione: l'incantesimo si può assegnare comunque. L'overcast si calcola al lancio, sul nodo scelto.">{(pv.info ?? []).join(" · ")}</span>
+                )}
                 {pv.issues.length > 0 && <>
                   <div className="sysmsg bad"><span className="tag">[AVVISO]</span>{pv.issues.map((t) => <span key={t}>{t}.</span>)}</div>
                   <label className="wz-check"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /><span>Forza l'assegnazione (decisione del Master)</span></label>
@@ -367,9 +417,13 @@ const AssignPanel = forwardRef<HTMLElement, AssignProps>(function AssignPanel({ 
 const WIZARD_FOR: Record<string, string> = { titles: "titolo", items: "oggetto", skills: "skill", spells: "incantesimo", miracles: "miracolo" };
 
 /* ---------------- Incontro in corso ---------------- */
+/** Cambia quando cambia chi è al tavolo (D235): la lista delle entità del gesto si ricarica. */
+function alTavolo(board: Board): string {
+  return board.encounters.filter((e) => e.live.active).map((e) => `${e.id}:${e.esemplari.filter((x) => x.viva).map((x) => x.id).join(",")}`).join(";");
+}
 function EncounterBanner({ enc, onOpen }: { enc: BoardEncounter; onOpen: () => void }) {
-  const tot = enc.creatures.reduce((s, c) => s + c.hp, 0);
-  const max = enc.creatures.reduce((s, c) => s + c.max, 0);
+  const tot = enc.esemplari.reduce((s, c) => s + c.hp, 0);
+  const max = enc.esemplari.reduce((s, c) => s + c.hp_max, 0);
   return (
     <button type="button" className="pl-banner pl-sec" data-sec="gruppo" onClick={onOpen}>
       <span className="label pl-gold">Incontro in corso · Turno {enc.live.turn ?? 1}</span>
@@ -384,7 +438,6 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
   const toast = useToast();
   const navigate = useNavigate();
   const fight = (id: number) => run(async () => { await battleApi.start({ encounter_id: id }); navigate("/scontro"); });
-  const [amounts, setAmounts] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState(false);
   const [loot, setLoot] = useState<string | null>(null);
   const [closing, setClosing] = useState<ForgeEntry | null>(null);
@@ -393,8 +446,8 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
     setBusy(true);
     try { await fn(); } catch (e) { toast("SISTEMA", [errorText(e)], { bad: true }); } finally { setBusy(false); }
   }
-  const live = (id: number, action: "start" | "stop" | "next_turn" | "damage" | "heal", index?: number, amount?: number) =>
-    run(async () => { const r = await forgeApi.live(id, action, index, amount); if (action !== "damage" && action !== "heal") toast("SISTEMA", [r.message]); onChanged(); });
+  const live = (id: number, action: LiveAction) =>
+    run(async () => { const r = await forgeApi.live(id, action); toast("SISTEMA", [r.message, ...righeTurno(r.personaggi)]); onChanged(); });
 
   async function rollLoot(e: BoardEncounter) {
     await run(async () => {
@@ -413,28 +466,28 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
             <b className="pl-enc-t">{active.name}</b>
             <span className="xs muted">{[active.data.place, active.data.env, `${(active.data.party ?? []).length} PG, livello ${active.data.level}`].filter(Boolean).join(" · ")}</span>
           </div>
-          {active.creatures.map((c, i) => (
-            <div key={i} className="pl-cr">
-              <div className="pl-cr-h"><b>{c.count}× {c.name}</b><RarityChip rarity={c.rarity} /></div>
-              <span className="mono xs muted">Lv {c.level} · Vita {ni(c.hp)} / {ni(c.max)}{c.hp === 0 ? " · sconfitta" : ""}</span>
-              <div className="bar-track"><div className="pl-fill pl-hp-bg" style={{ width: `${pct(c.hp, c.max)}%` }} /></div>
-              <div className="pl-dmg">
-                <label className="pl-sr" htmlFor={`pl-cr-${i}`}>Vita da togliere o ridare a {c.name}</label>
-                <input id={`pl-cr-${i}`} className="input num" type="number" inputMode="numeric" min={1} placeholder="Vita" value={amounts[i] ?? ""}
-                  onChange={(e) => setAmounts((a) => ({ ...a, [i]: e.target.value }))} />
-                <button type="button" className="btn" disabled={busy || !Number(amounts[i])} onClick={() => { live(active.id, "damage", i, Math.round(Number(amounts[i]))); setAmounts((a) => ({ ...a, [i]: "" })); }}>− Vita</button>
-                <button type="button" className="btn" disabled={busy || !Number(amounts[i])} onClick={() => { live(active.id, "heal", i, Math.round(Number(amounts[i]))); setAmounts((a) => ({ ...a, [i]: "" })); }}>+ Vita</button>
+          <span className="xs muted">{active.creatures.map((c) => `${c.count}× ${c.name} (Lv ${c.level}, ${c.rarity})`).join(" · ")}</span>
+          {/* D234: ogni creatura è un esemplare con la sua vita; un colpo si dà con il gesto, un numero con la rettifica */}
+          <div className="scroll-y pl-esemplari">
+            {active.esemplari.map((x) => (
+              <div key={x.id} className="pl-cr" title={`${x.specie}, livello ${x.livello}: si colpisce con il gesto (Gruppo), un numero si dà con la rettifica`}>
+                <div className="pl-cr-h"><b>{x.nome}</b>{!x.viva && <span className="chip bad">a terra</span>}<span className="spacer" />
+                  <Rettifica portatore={{ tipo: "creatura", id: x.id }} risorse={x.risorse.map((r) => ({ id: r.id, nome: r.codice, cur: r.cur, max: r.max }))}
+                    onDone={(out) => { toast("SISTEMA", [`${x.nome}: ${out.risorsa.codice} ${nRes(out.prima)} → ${nRes(out.dopo)} (rettifica del Master).`]); onChanged(); }} /></div>
+                <span className="mono xs muted">Vita {ni(x.hp)} / {ni(x.hp_max)}</span>
+                <div className="bar-track"><div className="pl-fill pl-hp-bg" style={{ width: `${pct(x.hp, x.hp_max)}%` }} /></div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
           <div className="pl-kv2">
             <div className="kv"><span className="label">Difficoltà</span><span><span className={`chip ${active.data.difficulty?.byMaster ? "gold" : "muted"}`}>{active.data.difficulty?.label ?? "—"}</span></span></div>
             <div className="kv"><span className="label">EXP intera a lv {active.data.level}</span><span className="v">{nf(active.data.expPct)}%</span></div>
           </div>
           {loot && <div className="sysmsg gold"><span className="tag">[BOTTINO]</span><span className="pl-pre">{loot}</span></div>}
           <div className="pl-enc-act">
-            <button type="button" className="btn" disabled={busy} onClick={() => live(active.id, "next_turn")}>Prossimo turno</button>
+            <button type="button" className="btn" disabled={busy} title="Passano 6 secondi per i PG del gruppo e le creature dell'incontro: status a turni, danni e cure a turno, ricariche" onClick={() => live(active.id, "next_turn")}>Turno successivo</button>
             <button type="button" className="btn" disabled={busy} onClick={() => rollLoot(active)}>Tira il bottino</button>
+            <button type="button" className="btn" disabled={busy} title="Plancia di scontro con queste creature, ferite comprese: turni, abilità con anteprima del calcolo, reazioni" onClick={() => fight(active.id)}>Scontro</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={() => live(active.id, "stop")}>Sospendi</button>
             <button type="button" className="btn primary" disabled={busy} onClick={() => setClosing(active)}>Chiudi incontro</button>
           </div>
@@ -475,7 +528,7 @@ function NpcPanel({ board, onChanged }: { board: Board; onChanged: () => void })
         {board.npcs.map((n) => (
           <div key={n.id} className="pl-npc">
             <div className="pl-li">
-              <div className="pl-li-t"><b>{n.name}</b><span className="xs muted">{n.role} · Lv {n.level}</span></div>
+              <div className="pl-li-t"><b>{n.name}</b><span className="xs muted">{[n.role, `Lv ${n.level}`].filter(Boolean).join(" · ")}</span></div>
               <span className={`chip ${TRUST[n.trust] ?? "muted"}`}>{n.trust}</span>
               <button type="button" className="btn ghost" aria-expanded={open === n.id} onClick={() => { setOpen(open === n.id ? null : n.id); setText(""); }}>Nota</button>
             </div>

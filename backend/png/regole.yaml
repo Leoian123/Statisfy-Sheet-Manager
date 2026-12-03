@@ -92,8 +92,8 @@ ricchezza:                          # PROPOSTA: corone che riesce a mettere insi
 
 valute:                             # quante corone di Valeria vale una moneta
   corona: 1                         # FONTE Ambientazione.txt: la valuta di riferimento
-  aurum: 1                          # FONTE Discrepanze_da_risolvere.txt: 1 aurum di Valheim = 1 corona (deciso)
-  corona_di_mysteria: 2.3           # FONTE Supplemento.txt, profilo di Mysteria
+  aurum: 1.1                        # D313: l'aurum di Valheim vale 1,1 corone (Discrepanze_da_risolvere.txt diceva 1)
+                                    # D312: la «corona di Mysteria» non esiste: Mysteria usa la corona
   perla_di_corrente: null           # Discrepanze_da_risolvere.txt: parità con Abyssos da confermare
   tael: null                        # Supplemento Impero Celeste: «valore variabile per regione»
 

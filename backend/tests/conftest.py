@@ -1,30 +1,333 @@
+import atexit
 import os
+import re
+import shutil
+import sqlite3
 import sys
 import tempfile
+from contextlib import closing
 from pathlib import Path
 
+# Ogni processo di pytest (anche ogni worker di pytest-xdist) ha la sua cartella temporanea e il suo DB: niente
+# in comune tra worker, e il DB reale (backend/statisfy.db) non è mai raggiungibile. Docs: docs/TEST.md
 _tmp = Path(tempfile.mkdtemp(prefix="statisfy-test-"))
-os.environ["STATISFY_DB_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
+_DB = _tmp / "test.db"
+_MODELLO = _tmp / "modello.db"  # il DB in testa con il seed, preparato una volta per processo
+os.environ["STATISFY_DB_URL"] = f"sqlite:///{_DB.as_posix()}"
 os.environ["STATISFY_BCRYPT_ROUNDS"] = "4"
 os.environ["STATISFY_SECRET_FILE"] = str(_tmp / "secret_key")  # niente file nella cartella backend durante i test
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+atexit.register(shutil.rmtree, _tmp, ignore_errors=True)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import event  # noqa: E402
+from sqlalchemy.engine import Engine  # noqa: E402
 
+from app import config  # noqa: E402
 from app.auth import login_limiter  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import reset  # noqa: E402
 
+assert config.DATABASE_URL == os.environ["STATISFY_DB_URL"] and str(engine.url.database) == _DB.as_posix(), \
+    "i test devono usare solo il DB temporaneo"
+
+
+def _script_directory_una_volta() -> None:
+    """Alembic rilegge e ricompila tutte le revisioni a ogni `ScriptDirectory.from_config` (a ogni `prepara`,
+    `command.upgrade/downgrade`, `testa()`): ~0,25 s ogni volta. Nei test le revisioni non cambiano, quindi la
+    cartella si carica una volta per processo; i moduli delle revisioni restano gli stessi oggetti (i test non li
+    modificano)."""
+    from alembic.script import ScriptDirectory
+    originale = ScriptDirectory.from_config.__func__
+    caricate: dict[str, ScriptDirectory] = {}
+
+    def from_config(cls, cfg):
+        chiave = str(cfg.get_alembic_option("script_location"))
+        if chiave not in caricate:
+            caricate[chiave] = originale(cls, cfg)
+        return caricate[chiave]
+    ScriptDirectory.from_config = classmethod(from_config)
+
+
+def _copia_db(da: Path, a: Path) -> None:
+    """Copia coerente di un DB SQLite sopra un altro (API di backup: sostituisce tutto, anche uno schema tornato
+    a una revisione vecchia da un test di migrazione)."""
+    with closing(sqlite3.connect(da)) as src, closing(sqlite3.connect(a)) as dst:
+        dst.execute("PRAGMA synchronous=OFF")
+        src.backup(dst)
+
+
+# I file che sono ancora la copia intatta di un modello: {file: (modello, impronta)}. L'impronta è la dimensione più
+# l'intestazione di SQLite, che contiene il contatore delle modifiche: ogni scrittura confermata lo cambia.
+_copie_intatte: dict[Path, tuple[Path, tuple]] = {}
+
+
+def _impronta(f: Path) -> tuple:
+    try:
+        with open(f, "rb") as h:
+            return f.stat().st_size, h.read(100)
+    except OSError:
+        return ()
+
+
+def _copia_modello(modello: Path, f: Path) -> None:
+    _copia_db(modello, f)
+    _copie_intatte[f] = (modello, _impronta(f))
+
+
+def _prepara_da_vuoto_una_volta() -> None:
+    """`prepara(url)` su un file che non c'è (o vuoto) esegue tutta la catena delle revisioni (~2,5 s): molti test
+    di migrazione partono così da un `tmp_path`. La catena gira davvero la prima volta in ogni processo, su un DB
+    modello; le volte dopo il file riceve una copia di quel modello e l'esito è lo stesso ({da: None, a: testa,
+    copia: None}). Ogni altro caso (DB con tabelle, con dati, a un'altra revisione) passa da `prepara` vero."""
+    from migrations import runner
+    originale = runner.prepara
+    vuoto = _tmp / "modello-vuoto.db"
+
+    def prepara(url: str | None = None, *, copia: bool = True) -> dict:
+        f = runner._file_sqlite(url) if url is not None else None
+        if f is None or not f.parent.is_dir() or (f.exists() and f.stat().st_size > 0):
+            return originale(url, copia=copia)
+        if not vuoto.exists():
+            esito = originale(f"sqlite:///{vuoto.as_posix()}", copia=copia)
+            assert esito["da"] is None and esito["copia"] is None, esito
+        _copia_modello(vuoto, f)
+        return {"da": None, "a": runner.testa(), "copia": None}
+    runner.prepara = prepara
+
+
+def _confronto_con_i_modelli_per_schema() -> None:
+    """`verifica` confronta lo schema del DB con i modelli (`compare_metadata`: legge tutte le tabelle, ~1 s). Lo
+    chiama ogni `prepara` che migra e quasi ogni prova di migrazione, e i test ripassano dagli stessi schemi (in testa,
+    o tornati in testa dopo un'andata e ritorno). L'esito dipende solo dallo schema (il testo di `sqlite_master`: le
+    tabelle, gli indici, i vincoli) e dai modelli, che nei test non cambiano: qui si calcola una volta per schema e per
+    processo. Gli altri controlli di `verifica` (integrità, foreign key, revisione) restano quelli di sempre."""
+    import hashlib
+    from migrations import runner
+    originale = runner.compare_metadata
+    esiti: dict[bytes, list] = {}
+
+    def compare_metadata(ctx, metadata):
+        conn = ctx.connection
+        if conn is None or conn.dialect.name != "sqlite":
+            return originale(ctx, metadata)
+        righe = conn.exec_driver_sql("SELECT type, name, tbl_name, sql FROM sqlite_master UNION ALL "
+                                     "SELECT type, name, tbl_name, sql FROM sqlite_temp_master").fetchall()
+        firma = hashlib.blake2b(repr((id(metadata), sorted(map(tuple, righe), key=repr))).encode()).digest()
+        if firma not in esiti:
+            esiti[firma] = originale(ctx, metadata)
+        return list(esiti[firma])
+    runner.compare_metadata = compare_metadata
+
+
+@event.listens_for(Engine, "connect")
+def _senza_fsync(dbapi_conn, _record) -> None:
+    """Nei test i DB sono temporanei: SQLite non aspetta il disco a ogni commit (su Windows ~5-10 ms l'uno).
+    Transazioni, lock e foreign key restano quelli di sempre; cambia solo la durata dopo un crash della macchina."""
+    if isinstance(dbapi_conn, sqlite3.Connection):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA synchronous=OFF")
+        cur.close()
+
+
+_script_directory_una_volta()
+_prepara_da_vuoto_una_volta()
+_confronto_con_i_modelli_per_schema()
+
+
+@pytest.fixture(scope="session")
+def _db_modello() -> Path:
+    """Il DB come lo lascia `app.seed.reset()` (schema in testa + seed), costruito una sola volta per processo.
+    Prima ogni test lo ricostruiva da capo (~1,4 s); ora ogni test ne riceve una copia (pochi ms)."""
+    engine.dispose()
+    reset()
+    _copia_db(_DB, _MODELLO)
+    return _MODELLO
+
 
 @pytest.fixture
-def client():
-    reset()
+def client(_db_modello):
+    """Il client dell'app su un DB appena seminato: identico, per il test, a `reset()` + avvio dell'app."""
+    engine.dispose()  # nessuna connessione aperta sul DB che si sta per sostituire
+    _copia_modello(_db_modello, _DB)
     login_limiter.reset()
     with TestClient(app) as c:
         yield c
     engine.dispose()
+
+
+def pre_alembic(url: str) -> None:
+    """Riporta un DB di test com'era prima del passo 1: schema della revisione iniziale e niente Alembic.
+    Serve a provare l'adozione dei DB vecchi.
+    Il ritorno a 0001 costa qualche secondo: se il DB è ancora la copia intatta di un modello (quello vuoto in testa
+    o quello del seed), il risultato si calcola una volta per processo e si copia."""
+    from migrations.runner import _file_sqlite
+    f = _file_sqlite(url)
+    modello = _copie_intatte.get(f) if f is not None else None
+    if modello is not None and _impronta(f) == modello[1]:
+        pre = modello[0].with_name(modello[0].stem + "-pre-alembic.db")
+        if not pre.exists():
+            _copia_db(modello[0], pre)
+            _pre_alembic_vero(f"sqlite:///{pre.as_posix()}")
+        _copia_db(pre, f)
+        _copie_intatte.pop(f, None)
+        return
+    _pre_alembic_vero(url)
+
+
+def _pre_alembic_vero(url: str) -> None:
+    from alembic import command
+    from sqlalchemy import MetaData, Table, create_engine, pool
+
+    from migrations.runner import _config
+    eng = create_engine(url, poolclass=pool.NullPool)
+    try:
+        with eng.connect() as c:
+            command.downgrade(_config(c), "0001")
+        with eng.begin() as c:
+            Table("alembic_version", MetaData(), autoload_with=c).drop(c)
+    finally:
+        eng.dispose()
+
+
+# Per i test delle regole pure, che non hanno un database: gli id del catalogo sono finti ma coerenti.
+_ID_STAT = {"STR": 1, "DEX": 2, "VIT": 3, "INT": 4}
+CONTESTI_FINTI = {"combattimento": 201, "fuori": 202, "meditazione": 203}
+RIPOSO_FINTO = 204  # il contesto del riposo (D56, passo 6c-3): nasce per ultimo, dopo gli altri
+
+
+def definizioni_seed() -> list[dict]:
+    """Le risorse di partenza del catalogo (app.risorse.SEED_RISORSE) nella forma che `rules` legge, senza database."""
+    from app.risorse import SEED_RIPOSO, SEED_RISORSE
+    ris = {s["codice"]: 101 + i for i, s in enumerate(SEED_RISORSE)}
+    ctx = list(CONTESTI_FINTI.values())
+
+    def formula(base, termini, fonte="Regole"):
+        return {"base": base, "fonte": fonte, "termini": [
+            {"stat_id": None if ref.endswith(" max") else _ID_STAT.setdefault(ref, 50 + len(_ID_STAT)),
+             "risorsa_id": ris[ref[:-4]] if ref.endswith(" max") else None, "ref": ref.removesuffix(" max"),
+             "molt": molt, "div": div} for ref, molt, div in termini]}
+    out = []
+    for s in SEED_RISORSE:
+        mx = formula(*s["max"], s.get("fonte") or "Regole")
+        out.append({"id": ris[s["codice"]], "code": s["codice"].lower(), "codice": s["codice"], "name": s["nome"],
+                    "colore": s["colore"], "di_sistema": s["di_sistema"], "note": s.get("descrizione"), "aspetto": "barra",
+                    "archiviata": False,
+                    "segue": [t["stat_id"] for t in mx["termini"]] if s.get("segue_statistica") else [], "max": mx,
+                    "regen": [{"id": 1000 + ris[s["codice"]] * 10 + i, "contesto_id": ctx[i], "ogni": ogni or 6,
+                               "chiave": chiave, "etichetta": etichetta, "unita": unita, "formula": formula(*f)}
+                              for i, ogni, f, chiave, etichetta, unita in s["regen"]]})
+    for d in out:  # la regola del riposo, uguale per ogni risorsa: una parte del massimo ogni ora
+        d["regen"].append({"id": 2000 + d["id"], "contesto_id": RIPOSO_FINTO, "ogni": SEED_RIPOSO["ogni"], "chiave": None,
+                           "etichetta": None, "unita": "",
+                           "formula": formula(0, [(f"{d['codice']} max", SEED_RIPOSO["molt"], SEED_RIPOSO["div"])],
+                                              SEED_RIPOSO["fonte"])})
+    return out
+
+
+def con_risorse(c: dict) -> dict:
+    """Una scheda scritta a mano in un test (solo `stats` con i codici) come la preparano le API: ogni riga di
+    statistica con il suo id e la scheda con le risorse che possiede (quelle di partenza del catalogo)."""
+    from app import rules
+    defs = definizioni_seed()
+    stats = [{**r, "stat_id": r.get("stat_id", _ID_STAT.setdefault(r["code"], 50 + len(_ID_STAT)))} for r in c.get("stats") or []]
+    return {**c, "stats": stats, "risorse": rules.owned_resources(defs, stats)}
+
+
+def sfere_seed() -> list[dict]:
+    """Le sfere di partenza del catalogo (app.sfere.seed_righe) nella forma che `rules` legge, senza database."""
+    from app.sfere import seed_righe
+    righe = seed_righe()
+    ids = {r["codice"]: 301 + i for i, r in enumerate(righe)}
+    return [{"id": ids[r["codice"]], "key": r["codice"], "name": r["codice"], "it": r["elemento"], "field": r["campo"],
+             "flags": ["sfera_pura"] if r["pura"] else [], "compat": r["compat_predefinita"],
+             "giudizi": {ids[k]: g for k, g in r["giudizi"].items()}, "nota": r["nota_compat"],
+             "meta": {"name": r["metamagia"][0], "text": r["metamagia"][1]} if r["metamagia"] else None,
+             "note_gradi": None, "archiviata": False} for r in righe]
+
+
+def dei_seed() -> list[dict]:
+    """Gli dei di partenza del catalogo (app.dei.SEED_DEI) nella forma che `rules` legge, senza database."""
+    from app.dei import SEED_DEI
+    domini = {d["nome"]: d for d in domini_seed()}
+    per_id = {d["id"]: d["nome"] for d in domini.values()}
+    return [{**g, "id": 401 + i, "domain_id": domini[g["domain"]]["id"],
+             "domain_root": per_id[domini[g["domain"]]["catena"][-1]], "archiviata": False}
+            for i, g in enumerate(SEED_DEI)]
+
+
+def domini_seed() -> list[dict]:
+    """I domini divini di partenza (uno per dio di app.dei.SEED_DEI, con l'albero di SEED_GENITORI: D152), senza
+    database, nell'ordine in cui li crea il seed (prima quelli che non derivano da nessuno)."""
+    from app.dei import SEED_DEI, SEED_GENITORI, catene
+    ordine = sorted(SEED_DEI, key=lambda g: g["key"] in SEED_GENITORI)
+    ids = {g["key"]: 451 + i for i, g in enumerate(ordine)}
+    genitori = {ids[g["key"]]: ids.get(SEED_GENITORI.get(g["key"])) for g in ordine}
+    cat = catene(genitori)
+    return [{"id": ids[g["key"]], "nome": g["domain"], "archiviata": False, "genitore_id": genitori[ids[g["key"]]],
+             "catena": cat[ids[g["key"]]]} for g in ordine]
+
+
+def status_seed() -> dict:
+    """Gli status di partenza del catalogo (app.status.seed_righe) nella forma che il motore legge, senza database,
+    con i tipi di danno del catalogo di partenza (sfere, domini e status: app/tipi_danno.py)."""
+    from app import status, tipi_danno as TD
+    righe = status.seed_righe()
+    ids = {r["nome"]: 501 + i for i, r in enumerate(righe)}
+    base = TD.tabella(sfere_seed(), domini_seed())
+
+    def tipo(r):  # il riferimento del tipo di danno predefinito, come lo scrive `status.crea`
+        return TD.rif_voce(ids[r["nome"]]) if r["danno_proprio"] else TD.risolvi(base, r["tipo_danno"])
+    defs = [{
+        "id": ids[r["nome"]], "nome": r["nome"], "descrizione": r["descrizione"], "parent_id": None,
+        "catena": [ids[r["nome"]]], "unibile": r["unibile"], "polarita": r["polarita"],
+        "durata_suggerita_s": r["durata_suggerita_s"],
+        "stack_max": r["stack_max"], "soglia": r["soglia"], "diventa_id": ids.get(r["diventa"]), "mech": None,
+        "dispellabile": r["dispellabile"], "tipo_danno": tipo(r), "flags": sorted(r["flags"]),
+        "flags_propri": sorted(r["flags"]), "alias": [], "archiviata": False} for r in righe]
+    return status.tabella(defs, tipi_danno=TD.tabella(sfere_seed(), domini_seed(), defs))
+
+
+def senza_id_regni(scheda: dict) -> dict:
+    """La scheda con il regno di partenza e la cittadinanza per nome (D291, D298): scendendo sotto la revisione 0067 i
+    regni se ne vanno e risalendo rinascono con id nuovi; il regno resta lo stesso (lo riconosce il nome)."""
+    return {**scheda, **{k: (scheda[k] or {}).get("nome") for k in ("regno_di_partenza", "cittadinanza") if k in scheda}}
+
+
+def senza_gilda_e_reputazione(scheda: dict) -> dict:
+    """La scheda senza la gilda e la reputazione (D330, D333): scendendo sotto la revisione 0070 le gilde e le
+    associazioni se ne vanno, e risalendo la 0071 non le ricrea (le annota nelle alleanze, da collegare), mentre il seed
+    le consegna. Le annotazioni si tolgono dalle alleanze."""
+    scheda = {k: v for k, v in scheda.items() if k not in ("gilda", "reputation")}
+    if isinstance((scheda.get("profile") or {}).get("alleanze"), str):
+        scheda["profile"] = {**scheda["profile"], "alleanze": "\n".join(
+            x for x in scheda["profile"]["alleanze"].split("\n") if "(da collegare)" not in x).rstrip("\n")}
+    return scheda
+
+
+def senza_id_risorse(scheda: dict) -> dict:
+    """L'uscita di un PG senza gli id delle risorse del catalogo: cambiano se il catalogo è ricreato in un altro
+    ordine (seed di sviluppo o revisione), mentre tutto il resto deve restare identico. Lo stesso per l'id della
+    statistica nei termini delle formule (`derived[].contributi`, D113 §5)."""
+    derivate = [{**d, "contributi": [{k: v for k, v in t.items() if k != "statistica_id"} for t in d["contributi"]]}
+                if d.get("contributi") else d for d in scheda.get("derived") or []]
+    # Le copie degli oggetti non si confrontano: un DB riportato prima della revisione 0049 e rimigrato le perde
+    # (D59, D161), mentre il seed le consegna con la classe (D170, pacchetto B degli oggetti)
+    # Nemmeno i famigli (D344, D349): un DB di prima con i pet scritti sulla scheda, risalendo la 0074, li ha come
+    # esemplari legati, mentre i dati di esempio non ne hanno (scelta 4336); la conversione la prova test_d344_d350.py
+    scheda = {k: v for k, v in senza_gilda_e_reputazione(senza_id_regni(scheda)).items() if k not in ("oggetti", "famigli")}
+    # D343: una maledizione di esempio, scendendo sotto la revisione 0073, torna scritta sulla scheda e risalendo
+    # rinasce come status e istanza con id e orario nuovi: resta la stessa (nome, descrizione, durata)
+    mal = {m["nome"] for m in scheda.get("maledizioni") or []}
+    nuovi = ("id", "status_id", "applicata_at")
+    togli = lambda xs, tutte: [{k: v for k, v in x.items() if k not in nuovi} if tutte or x.get("nome") in mal else x  # noqa: E731
+                               for x in xs]
+    if "maledizioni" in scheda:
+        scheda = {**scheda, "maledizioni": togli(scheda["maledizioni"], True), "status": togli(scheda.get("status") or [], False)}
+    return {**scheda, "risorse": [{k: v for k, v in r.items() if k != "id"} for r in scheda.get("risorse") or []],
+            **({"derived": derivate} if "derived" in scheda else {})}
 
 
 def login(client, username, password=None):
@@ -46,3 +349,335 @@ def p1(client):
 @pytest.fixture
 def p2(client):
     return login(client, "giocatore2")
+
+
+# ---------- Abilità del catalogo per i test (passo 7c: si usano solo quelle, D59) ----------
+
+def dai_abilita(client, master, pg_id, nome, mech=None, *, tipo=None, grado=1, portatore="pg", **campi) -> dict:
+    """Mette nel catalogo l'abilità `nome` (se non c'è già) e la dà al personaggio: è il modo in cui un test prepara
+    un'abilità che si può usare. `tipo` = quello dell'abilità; senza, si ricava dalla meccanica (un attacco o una
+    passiva diventano una skill). Ritorna {istanza_id, abilita_id, chiave (quella con cui il motore la indica)}."""
+    if tipo is None:
+        tipo = (mech or {}).get("tipo") if (mech or {}).get("tipo") in ("incantesimo", "miracolo") else "skill"
+    cat = client.get("/api/abilita", headers=master).json()
+    a = next((x for x in cat["abilita"] if x["nome"].lower() == nome.lower() and x["tipo"] == tipo), None)
+    if a is None:
+        corpo = {"tipo": tipo, "nome": nome, **({"mech": mech} if mech else {}), **campi}
+        if tipo == "miracolo" and "dio_id" not in corpo:
+            corpo["dio_id"] = cat["dei"][0]["id"]
+        r = client.post("/api/abilita", json=corpo, headers=master)
+        assert r.status_code == 201, r.text
+        aid = r.json()["id"]
+    else:
+        aid = a["id"]
+    r = client.post(f"/api/abilita/portatori/{portatore}/{pg_id}", json={"abilita_id": aid, "grado": grado}, headers=master)
+    assert r.status_code == 201, r.text
+    return {"istanza_id": r.json()["id"], "abilita_id": aid, "chiave": f"ist:{r.json()['id']}"}
+
+
+def rettifica(client, h, pid, codice: str, valore, *, tipo: str = "pg", atteso: int = 200) -> dict:
+    """D225: la rettifica del Master porta la risorsa `codice` del portatore a `valore` (senza scudi né difese).
+    Ritorna la risposta (`character` per un PG)."""
+    from app import risorse
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        rid = risorse.per_codice(db, codice)["id"]
+    r = client.post("/api/rettifiche", json={"portatore": {"tipo": tipo, "id": pid}, "risorsa_id": rid, "valore": valore},
+                    headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
+def istanza(client, pg_id, nome: str) -> int | None:
+    """L'id dell'istanza con cui il PG conosce l'abilità del catalogo che si chiama così; None se non la conosce.
+    È una comodità dei test, che scrivono i nomi: il server accetta solo id, e il nome lo cerca qui il test."""
+    if getattr(client, "_master_test", None) is None:
+        client._master_test = login(client, "master")
+    r = client.get(f"/api/characters/{pg_id}", headers=client._master_test)
+    if r.status_code == 401:  # il test ha cambiato la password o disattivato il Master: niente comodità
+        return None
+    x = next((a for a in r.json().get("abilita") or [] if a["nome"] == nome), None)
+    return x["id"] if x else None
+
+
+def chiave(client, attore, nome: str) -> str:
+    """La chiave con cui un'azione di scontro indica l'abilità `nome` del combattente `attore` ("p1"): quella
+    dell'istanza del catalogo se il PG la conosce, altrimenti il nome com'è (l'attacco base, le creature)."""
+    testo = str(attore)
+    if not (testo.startswith("p") and testo[1:].isdigit()):
+        return nome
+    iid = istanza(client, int(testo[1:]), nome)
+    return f"ist:{iid}" if iid is not None else nome
+
+
+# ---------------------------------------------------------------- passo 9: titoli
+# Ciò che il passo 9 aggiunge al catalogo di partenza (D9): lo status «All In», la passiva «Re dei Giochi», l'attiva
+# «All In», il titolo «Re dei Giochi». Lo scrivono la revisione 0018 (DB con un catalogo) e `titoli.assicura_seed`.
+# I test dei passi precedenti confrontano il loro catalogo senza queste voci.
+STATUS_PASSO9 = ("All In", "Sfortuna")  # D113 §4: «Sfortuna» arriva alla scadenza di «All In»
+# D341, D343 (revisione 0073): la radice del ramo delle maledizioni e la maledizione di esempio di Kelvin
+STATUS_MALEDIZIONI = ("Maledizione", "Braccio degli antichi")
+# D344 (revisione 0074): lo status del legame fra un PG e i suoi pet
+STATUS_FAMIGLI = ("Legame permanente",)
+# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344)
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI
+ABILITA_PASSO9 = ("Re dei Giochi", "All In")
+# Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
+MIRACOLI_SEED = ("Cura",)
+# D83: la passiva che porta il flag `incantatore`, concessa da «Mago» (tests/test_d83.py)
+PASSIVE_D83 = ("Incantatore",)
+
+
+# D112 → D113: le abilità passive che la revisione 0033 aveva fatto concedere agli status di partenza. Dalla 0036 lo
+# status agisce in proprio e quelle passive non ci sono più (tests/test_d113_a.py): l'elenco è vuoto
+PASSIVE_D112: tuple[str, ...] = ()
+
+
+def senza_passo9_status(tab: dict) -> dict:
+    """Una tabella `status.per_scontro` (o la sua forma con i nomi) senza gli status del passo 9."""
+    via = {d.get("id") for d in tab["def"].values() if d.get("nome") in STATUS_PASSO9} - {None}
+    return {**tab, "def": {k: d for k, d in tab["def"].items() if d.get("nome") not in STATUS_PASSO9},
+            "nomi": {k: v for k, v in tab["nomi"].items() if v not in via and v not in STATUS_PASSO9}}
+
+
+_SENZA_ESEMPI = _tmp / "modello-senza-esempi.db"  # il modello del seed dopo `senza_titoli_di_esempio`
+
+
+def senza_titoli_di_esempio() -> None:
+    """Toglie ai PG di esempio i titoli del catalogo che il seed dà loro (app/seed.py `_titoli_di_esempio`) e ne
+    porta i bonus nella colonna «Altro», così i numeri restano quelli di prima. Serve ai test che tornano a una
+    revisione di prima del passo 9 e poi risalgono: `pg_titolo` lì non esiste e i titoli dati si perderebbero (D59:
+    nessuna conversione), quindi la fotografia «prima» si prende già senza di loro.
+    Costa ~0,2 s e lo chiedono circa 400 test (la fixture `senza_esempi`): se il DB del test è ancora la copia intatta
+    del modello del seed (niente scritto dopo la copia), il risultato è sempre lo stesso, quindi si calcola davvero la
+    prima volta in ogni processo e le volte dopo si copia (non scrive orari né valori che dipendono dal momento:
+    verificato confrontando il dump). Altrimenti (un login, dati del test) si esegue com'è."""
+    modello = _copie_intatte.get(_DB)
+    if modello is None or modello[0] != _MODELLO or _impronta(_DB) != modello[1]:
+        _senza_titoli_di_esempio_vero()
+        return
+    engine.dispose()
+    if _SENZA_ESEMPI.exists():
+        _copia_modello(_SENZA_ESEMPI, _DB)
+        return
+    _senza_titoli_di_esempio_vero()
+    engine.dispose()
+    _copia_db(_DB, _SENZA_ESEMPI)
+    _copie_intatte[_DB] = (_SENZA_ESEMPI, _impronta(_DB))
+
+
+def _senza_titoli_di_esempio_vero() -> None:
+    from sqlalchemy import delete, select
+    from app import concessioni, modificatori, pg_abilita, statistiche, statistiche_fonte, titoli
+    from app.db import SessionLocal
+    from app.models import Abilita, Character, Concessione, FonteStatistica, Modificatore, PgAbilita, PgTitolo, Voce
+    with SessionLocal() as db:
+        passive: set[int] = set()
+        righe_fonte: set[int] = set()
+        for c in db.scalars(select(Character).order_by(Character.id)).unique():
+            tid = list(db.scalars(select(PgTitolo.titolo_id).where(PgTitolo.pg_id == c.id)))
+            if not tid:
+                continue
+            bonus: dict[int, float] = {}
+            for t in tid:
+                # D113 §3: i titoli di esempio danno i loro bonus come statistiche del titolo, vincolate
+                for r in statistiche_fonte.di_fonte(db, t):
+                    righe_fonte.add(r["id"])
+                    if r["vincolata"]:
+                        bonus[r["statistica_id"]] = bonus.get(r["statistica_id"], 0) + r["valore"]
+                # D82: il bonus di un titolo è la passiva che concede (per quelli di esempio vincolata: va via con il titolo)
+                for x in concessioni.di_fonti(db, [t]).get(t, []):
+                    for m in modificatori.righe_della_voce(db, x["oggetto_id"]):
+                        passive.add(x["oggetto_id"])
+                        if m.bersaglio_tipo == "statistica" and m.tipo == "somma":
+                            bonus[m.statistica_id] = bonus.get(m.statistica_id, 0) + m.valore
+                titoli.togli(db, c, t)
+            for r in list(db.scalars(select(PgAbilita).where(PgAbilita.pg_id == c.id, PgAbilita.abilita_id.in_(passive)))):
+                pg_abilita.rimuovi(db, r)
+            righe = statistiche.righe(c)
+            for r in righe:
+                r["altro"] = rules_num(r.get("altro")) + bonus.get(r["stat_id"], 0)
+            statistiche.salva(db, c, righe)
+        # le passive di esempio escono anche dal catalogo: prima del passo 9 non esistevano. Solo qui, in un aiuto dei
+        # test, si cancella una voce: il programma non lo fa mai. Lo stesso per le righe dei titoli di esempio (D113)
+        if righe_fonte:
+            db.execute(delete(FonteStatistica).where(FonteStatistica.id.in_(righe_fonte)))
+        if passive:
+            db.execute(delete(Concessione).where(Concessione.oggetto_id.in_(passive)))
+            db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(passive)))
+            db.execute(delete(Abilita).where(Abilita.voce_id.in_(passive)))
+            db.execute(delete(Voce).where(Voce.id.in_(passive)))
+        db.commit()
+    senza_classi_e_razze_di_esempio()
+
+
+def passive_di_esempio() -> set[int]:
+    """Gli id delle abilità passive che i titoli di esempio concedono (D82: sono i loro bonus). I test che contano «le
+    abilità del catalogo» o «le abilità di un PG» le lasciano fuori: sono dati di esempio, non il catalogo di partenza."""
+    from sqlalchemy import select
+    from app.db import SessionLocal
+    from app.models import Concessione, PgTitolo, Voce
+    with SessionLocal() as db:
+        return set(db.scalars(select(Concessione.oggetto_id).join(Voce, Voce.id == Concessione.oggetto_id)
+                              .where(Concessione.fonte_id.in_(select(PgTitolo.titolo_id)),
+                                     Voce.tipo == "abilita", Voce.sottotipo == "passiva")))
+
+
+def senza_esempio(righe: list[dict], chiave: str = "abilita_id") -> list[dict]:
+    """Un elenco di abilità (del catalogo con `chiave="id"`, di un PG con `abilita_id`) senza le passive di esempio."""
+    via = passive_di_esempio()
+    return [r for r in righe if r.get(chiave) not in via]
+
+
+def senza_classi_e_razze_di_esempio() -> None:
+    """Toglie ai PG di esempio la classe del catalogo e ai PNG di esempio la razza che il seed dà loro (passo 11).
+    Serve agli stessi test di `senza_titoli_di_esempio`: tornando a una revisione di prima del passo 11 `pg_classe` e
+    `razza_id` non esistono e ciò che è stato dato si perde (D59), quindi la fotografia «prima» si prende senza."""
+    from sqlalchemy import select
+    from app import classi, razze
+    from app.db import SessionLocal
+    from app.models import Character, Npc, PgClasse
+    with SessionLocal() as db:
+        for c in db.scalars(select(Character).order_by(Character.id)).unique():
+            for kid in list(db.scalars(select(PgClasse.classe_id).where(PgClasse.pg_id == c.id))):
+                classi.togli(db, c, kid)
+            razze.assegna(db, c, None)
+        for n in db.scalars(select(Npc)):
+            razze.assegna(db, n, None)
+        db.commit()
+
+
+def senza_maledizioni_di_esempio() -> None:
+    """Toglie ai PG di esempio le maledizioni che il seed mette loro addosso (D341, revisione 0073: «Braccio degli
+    antichi» di Kelvin è uno status). Serve ai test che contano gli status addosso a un PG di esempio: la maledizione
+    è un dato di esempio, non ciò che provano. Il catalogo (il Maleficium, «Maledizione», le maledizioni) resta."""
+    from sqlalchemy import delete
+    from app import maledizioni
+    from app.db import SessionLocal
+    from app.models import StatusIstanza
+    with SessionLocal() as db:
+        db.execute(delete(StatusIstanza).where(StatusIstanza.pg_id.is_not(None),
+                                               StatusIstanza.status_id.in_(maledizioni.ramo(db))))
+        db.commit()
+
+
+def id_classe(nome: str) -> int:
+    """L'id della classe del catalogo con quel nome: i test indicano una classe come fa il programma, per id."""
+    from app import classi
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        return classi.per_nome(db, nome).voce_id
+
+
+def id_regno(chiave: str) -> int:
+    """L'id del regno con quella chiave (D291, revisione 0067): i test indicano un regno come fa il programma, per id."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Regno
+    with SessionLocal() as db:
+        return db.scalar(select(Regno.voce_id).where(Regno.chiave == chiave))
+
+
+def id_gruppo(nome: str = "Gruppo di Alba Chiara") -> int:
+    """L'id del gruppo (un'organizzazione di tipo Party, D332, revisione 0070: l'id è quello della sua voce)."""
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Regno, Voce
+    with SessionLocal() as db:
+        return db.scalar(select(Regno.voce_id).join(Voce, Voce.id == Regno.voce_id).where(Voce.nome == nome))
+
+
+def id_razza(nome: str) -> int:
+    from app import razze
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        return razze.per_nome(db, nome).voce_id
+
+
+def rules_num(v) -> float:
+    from app import rules
+    return rules.num(v)
+
+
+def titoli_come_modificatori(c: dict) -> dict:
+    """Una scheda scritta a mano (già passata da `con_risorse`) con la colonna «Titoli» delle sue righe portata nei
+    modificatori `somma` di un titolo posseduto, come li dà il catalogo dal passo 9 (D21, D25): così i test delle
+    regole pure tengono i loro numeri. La colonna scritta non conta più."""
+    from app import rules
+    mods = [{"bersaglio_tipo": "statistica", "statistica_id": r["stat_id"], "tipo": "somma", "effetto": "permanente",
+             "valore": float(r["titoli"]), "istanza_id": None, "ordine": ["", i],
+             "origine": {"tipo": "voce", "id": 900, "nome": "Titoli di esempio", "voce_tipo": "titolo"}}
+            for i, r in enumerate(c.get("stats") or []) if r.get("titoli")]
+    return rules.con_modificatori(c, mods)
+
+
+def consegne_senza_oggetti():
+    """La query del conto delle consegne (`consegna.quante`) senza quelle degli oggetti concessi: dal pacchetto B degli
+    oggetti (D170) le classi dei PG di esempio consegnano il loro equipaggiamento iniziale, e quelle consegne si
+    contano come ogni altra."""
+    from sqlalchemy import select as _select
+    from app.models import Concessione, Consegna, Voce
+    return (_select(Consegna.quante).join(Concessione, Concessione.id == Consegna.concessione_id)
+            .join(Voce, Voce.id == Concessione.oggetto_id).where(Voce.tipo != "oggetto").order_by(Consegna.id))
+
+
+@pytest.fixture
+def senza_esempi(client):
+    """Per i test che guardano le abilità del catalogo e dei personaggi: i PG di esempio senza i titoli (e quindi senza
+    le passive dei loro bonus, D82), le classi, le razze e le maledizioni che il seed dà loro. Un modulo la rende automatica con
+    `pytestmark = pytest.mark.usefixtures("senza_esempi")`."""
+    senza_titoli_di_esempio()
+    senza_maledizioni_di_esempio()
+
+
+@pytest.fixture
+def senza_maledizioni(client):
+    """Per i test che contano gli status addosso ai PG di esempio: senza le maledizioni che il seed dà loro (D341). Un
+    modulo la rende automatica con `pytestmark = pytest.mark.usefixtures("senza_maledizioni")`."""
+    senza_maledizioni_di_esempio()
+
+
+# ---------------------------------------------------------------- prove storiche delle migrazioni
+# Le revisioni fino a questa le ha già passate il DB vero (backend/statisfy.db): sono congelate, e i dati di prima
+# non tornano (D59). Le loro prove su DB vecchi (pre-Alembic, a una revisione precedente, andata e ritorno) costano
+# la metà del tempo della serie e non proteggono più niente di nuovo: sono «storiche» e si lanciano a parte con
+# `-m storico` (pytest.ini), prima di un rilascio o quando si tocca una migrazione. Si alza quando il DB vero avanza.
+ULTIMA_REVISIONE_STORICA = 71
+_PROVA_DI_MIGRAZIONE = re.compile(r"revision|pre_alembic|existing_db|existing_rolls_table|_db_and_back|"
+                                  r"seed_of_dev_db|column_added_to_existing|old_database")
+_NUMERO_REVISIONE = re.compile(r"(?<!\d)00(\d\d)(?!\d)")
+
+
+def _citati_dalle_regole() -> set[str]:
+    """I test che una regola nomina («— test: `file::test`» in docs/migrazione/REGOLE): girano sempre."""
+    cartella = Path(__file__).resolve().parents[2] / "docs" / "migrazione" / "REGOLE"
+    citati: set[str] = set()
+    for f in cartella.glob("*.md"):
+        citati |= set(re.findall(r"`(test_\w+\.py::test_\w+)`", f.read_text(encoding="utf-8")))
+    return citati
+
+
+def pytest_collection_modifyitems(config, items):
+    """Segna `storico` le prove di migrazione delle revisioni già congelate (fino a ULTIMA_REVISIONE_STORICA). Restano
+    fuori: test_migrazioni.py (il meccanismo delle migrazioni, che vale per ogni revisione nuova), le prove che
+    nominano una revisione più recente e quelle che una regola cita come sua prova."""
+    citati = _citati_dalle_regole()
+    for item in items:
+        nome = item.name.split("[")[0]
+        file = Path(str(item.fspath)).name
+        if file == "test_migrazioni.py" or f"{file}::{nome}" in citati or not _PROVA_DI_MIGRAZIONE.search(nome):
+            continue
+        numeri = [int(n) for n in _NUMERO_REVISIONE.findall(nome)]
+        if numeri and max(numeri) > ULTIMA_REVISIONE_STORICA:
+            continue
+        item.add_marker(pytest.mark.storico)
+
+
+def status_per_nome(voc: dict) -> dict:
+    """Il vocabolario degli status dell'editor delle meccaniche (`GET /api/forge/meta` → `mech.status`) nella forma di
+    prima di D356, per nome e senza id: le prove che scendono e risalgono le revisioni lo confrontano, e gli status
+    rinati hanno id nuovi."""
+    return {**voc, "status": {v["nome"]: {k: x for k, x in v.items() if k not in ("id", "nome", "alias", "abbozzo")}
+                              for v in voc["status"].values()}}

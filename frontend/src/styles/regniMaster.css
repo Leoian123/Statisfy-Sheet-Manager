@@ -1,0 +1,54 @@
+/* Regni del Master (D289–D326): righe compatte, dettaglio nel tooltip, liste lunghe che scorrono dentro il loro
+   pannello, niente scroll orizzontale. Si appoggia a abilita.css e missioni.css (stessa famiglia di Campagna → Missioni). */
+.rg-pagina { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rg-mini { padding: 4px 10px; font-size: var(--fs-xs); }
+.rg-taglia { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rg-corto { width: auto; max-width: 100%; }
+.rg-num { width: 6em; }
+
+/* righe */
+.rg-righe { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rg-righe.scroll-y { --scroll-max: min(40vh, 360px); }
+.rg-righe.rg-lunga.scroll-y { --scroll-max: min(64vh, 620px); }
+.rg-riga { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-width: 0; padding: 3px 6px; border-radius: 4px; }
+.rg-riga:hover { background: var(--panel-2); }
+.rg-riga-t { font-weight: 600; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.rg-act { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.rg-finita .rg-riga-t { color: var(--muted); font-weight: 400; }
+.rg-riga-mod { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.rg-riga-mod > select.input { flex: 1 1 150px; min-width: 0; width: auto; }
+.rg-riga-mod > input.input:not(.num) { flex: 2 1 140px; min-width: 0; width: auto; }
+
+/* blocchi che si aprono (seggi, vassallaggi, inneschi) */
+.rg-blocco { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); min-width: 0; }
+.rg-blocco.aperta { border-color: var(--gold); }
+.rg-blocco > .rg-righe { padding: 2px 4px; }
+.rg-testa {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding: 6px 10px; text-align: left;
+  background: transparent; border: 0; color: inherit; font: inherit; cursor: pointer; min-width: 0;
+}
+.rg-prop { padding: 6px 8px; border-left: 2px solid var(--violet); background: var(--panel); border-radius: 4px; display: flex; flex-direction: column; gap: 4px; }
+.rg-prop p { margin: 0; overflow-wrap: anywhere; }
+.rg-x { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 0 0 0 4px; font: inherit; }
+.rg-x:hover { color: var(--bad); }
+
+/* storia */
+.rg-storia { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rg-storia.scroll-y { --scroll-max: 240px; }
+.rg-storia li { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rg-storia li > .mono { flex: 0 0 auto; }
+.rg-storia-tutta .rg-storia.scroll-y { --scroll-max: min(64vh, 620px); }
+
+/* pezzi del catalogo */
+.rg-tipi { display: flex; flex-wrap: wrap; gap: 4px; }
+.rg-tipi .chip { cursor: pointer; font: inherit; font-size: var(--fs-xs); background: transparent; }
+.rg-tipi .chip[aria-pressed="true"] { border-color: var(--gold); color: var(--fg); }
+
+/* avvisi (pagina e plancia) */
+.rg-avvisi { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rg-avvisi > li { flex-wrap: nowrap; }
+.rg-avvisi > li .mi-avv-act { flex: 0 0 auto; }
+.rg-avv-bad { border-left-color: var(--bad); }
+.rg-avvisi.scroll-y { --scroll-max: 200px; }
+.rg-plancia .rg-avvisi.scroll-y { --scroll-max: 220px; }
+@media (max-width: 560px) { .rg-avvisi > li { flex-wrap: wrap; } .rg-riga-t { max-width: 100%; } }

@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText } from "../api/client";
+import { razzeApi, type Quale, type RazzaScelta } from "../api/classi";
 import type { Campaign, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
-import { RarityChip } from "../components/RarityChip";
+import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
+import { DevozioniPng } from "../components/Devozioni";
+import { TitoliClassiPng } from "../components/TitoliClassiPng";
 import { LegamiWin } from "../components/LegamiGestione";
+import { TempoWin } from "../components/TempoWin";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
+import { riconosci } from "../lib/classi";
 import { powerRankFor } from "../lib/format";
 import { useBusy } from "../lib/useCharacter";
 import { PvpChip } from "./Scheda";
@@ -41,21 +46,10 @@ export function Master() {
     <div className="ms-root">
       <CampaignWin campaign={campaign} setCampaign={setCampaign} npcCount={npcs.length} />
       <PcsWin />
+      <TempoWin />
       <div className="ms-cols">
         <NpcsWin npcs={npcs} setNpcs={setNpcs} session={campaign.session} />
         <div className="stack" style={{ gap: 20 }}>
-          <Win title="Quest aperte" right={<span className="chip muted">{campaign.open_quests.length}</span>}>
-            {campaign.open_quests.length ? (
-              <div className="table-wrap">
-                <table className="t">
-                  <thead><tr><th>Quest</th><th>Assegnata a</th><th>Rarità</th><th>Scadenza</th></tr></thead>
-                  <tbody>{campaign.open_quests.map((q, i) => (
-                    <tr key={i}><td>{q.name}</td><td>{q.who}</td><td><RarityChip rarity={q.rarity} /></td><td>{q.due}</td></tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            ) : <p className="ms-empty">Nessuna quest aperta.</p>}
-          </Win>
           <IssuesWin issues={issues} setIssues={setIssues} />
           <LegamiWin />
         </div>
@@ -94,7 +88,7 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
         <div className="kv"><span className="label">Personaggi</span><span className="v">{list.length} <small>PG</small></span></div>
         <div className="kv"><span className="label">Archivio</span><span className="v">{npcCount} <small>PNG</small></span></div>
         <div className="kv"><span className="label">Livello medio</span><span className="v">{avg} <small>{avg ? powerRankFor(rules, avg) : ""}</small></span></div>
-        <div className="kv"><span className="label">Quest aperte</span><span className="v">{campaign.open_quests.length} <small>{low ? `${low} PG con HP critici` : "nessun PG in pericolo"}</small></span></div>
+        <div className="kv"><span className="label">In pericolo</span><span className="v">{low} <small>{low ? "PG con HP critici" : "nessun PG in pericolo"}</small></span></div>
       </div>
     </Win>
   );
@@ -141,7 +135,8 @@ function PcsWin() {
                 <PvpChip flag={c.pvp} />
               </div>
               <div className="row small">
-                <span>{c.classe}</span>
+                {c.classe ? <span>{c.classe}</span>
+                  : <span className="muted" title="La classe si assegna dalla scheda, dal catalogo">senza classe</span>}
                 <span className="num">Lv {c.level}</span>
                 <span className="chip violet">{c.power_rank}</span>
               </div>
@@ -149,7 +144,7 @@ function PcsWin() {
                 <span className="label">Gilda</span>{" "}
                 {hasGuild ? <>{c.gilda.nome}{c.gilda.ruolo && <span className="muted"> · {c.gilda.ruolo}</span>}</> : <span className="muted">Nessuna gilda</span>}
               </div>
-              <Bar kind="hp" label={low ? "HP · critici" : "HP"} cur={c.hp} max={c.hp_max} />
+              <Bar color="var(--hp)" label={low ? "HP · critici" : "HP"} cur={c.hp} max={c.hp_max} />
               <div className="row">
                 <Link className="btn" to={`/personaggi/${c.id}`}>Apri scheda</Link>
                 <Link className="btn ghost" to={`/personaggi/${c.id}/plancia`}>Plancia di gioco</Link>
@@ -160,6 +155,49 @@ function PcsWin() {
       </div>
       <p className="footnote">HP sotto il 30% del massimo evidenziati in rosso.</p>
     </Win>
+  );
+}
+
+/* La razza di un PNG è una voce del catalogo (passo 11): si sceglie, oppure si crea al volo scrivendone il nome. */
+function RazzaPng({ npc, onChange }: { npc: Npc; onChange: (n: Npc) => void }) {
+  const toast = useToast();
+  const { busy, error, run } = useBusy();
+  const [scelte, setScelte] = useState<RazzaScelta[] | null>(null);
+  const [testo, setTesto] = useState("");
+  const trovata = scelte ? riconosci(testo, scelte) : null;
+  const stessa = !!trovata && "id" in trovata && npc.razza?.id === trovata.id;
+  async function apri() {
+    const r = await run(() => razzeApi.scelte());
+    if (r) { setScelte(r); setTesto(""); }
+  }
+  async function assegna(q: Quale | null) {
+    const r = await run(() => razzeApi.delPng(npc.id, q));
+    if (!r) return;
+    onChange(r.npc);
+    setScelte(null);
+    toast("PNG", [r.npc.razza ? `${r.npc.name} è di razza «${r.npc.razza.nome}».` : `${r.npc.name} non ha più una razza del catalogo.`,
+                  ...(r.creata ? ["La razza è nata adesso nel catalogo, come abbozzo: completala in Mondo → Catalogo → Razze."] : []), ...r.note]);
+  }
+  if (!scelte) {
+    return (
+      <div className="row">
+        <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={apri}>{npc.razza ? "Cambia razza" : "Scegli razza"}</button>
+        {npc.razza && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => assegna(null)}>Togli razza</button>}
+        <InlineError message={error} />
+      </div>
+    );
+  }
+  return (
+    <div className="stack">
+      <SceltaVoce tipo="razza" scelte={scelte} testo={testo} onTesto={setTesto} motivo={stessa ? "È già la sua razza." : ""} />
+      <div className="row">
+        <button type="button" className="btn primary" disabled={busy || !trovata || stessa}
+                onClick={() => trovata && assegna("id" in trovata ? { id: trovata.id } : { nome: trovata.nuovo })}>
+          {trovata && "nuovo" in trovata ? "Crea e assegna" : "Assegna"}</button>
+        <button type="button" className="btn ghost" onClick={() => setScelte(null)}>Annulla</button>
+      </div>
+      <InlineError message={error} />
+    </div>
   );
 }
 
@@ -210,7 +248,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
             {npcs.map((x) => (
               <button className="pick" type="button" key={x.id} aria-pressed={sel?.id === x.id} onClick={() => select(x.id)} title={`${x.role} · ${x.place}`}>
                 <span className="ms-npc-name">{x.name}</span>
-                <span className="xs muted ms-npc-sub">Lv {x.level} · {x.role.replace(/_/g, " ")}</span>
+                <span className="xs muted ms-npc-sub">{[`Lv ${x.level}`, x.role.replace(/_/g, " ")].filter(Boolean).join(" · ")}</span>
                 <span>{chipPng(x)}</span>
               </button>
             ))}
@@ -226,10 +264,15 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
                 <Link to={`/master/png?tab=archivio&id=${sel.id}`}>Mondo → PNG → Archivio</Link>.</p>}
               <div className="ms-facts">
                 <div className="kv"><span className="label">Livello</span><span className="v num">{sel.level}</span></div>
-                <div className="kv"><span className="label">Razza</span><span className="v">{sel.race}</span></div>
+                <div className="kv"><span className="label">Razza</span>
+                  <span className={sel.race ? "v" : "v muted"}>{sel.race || "—"}</span>
+                </div>
                 <div className="kv"><span className="label">Luogo</span><span className="v">{sel.place}</span></div>
                 <div className="kv"><span className="label">Ruolo</span><span className="v">{sel.role}</span></div>
               </div>
+              <RazzaPng key={sel.id} npc={sel} onChange={replace} />
+              <DevozioniPng key={`d${sel.id}`} npc={sel} onChange={replace} />
+              <TitoliClassiPng key={`tk${sel.id}`} npc={sel} onChange={replace} />
               {!sel.scheda && <div className="field">
                 <label className="label" htmlFor="ms-npc-trust">Fiducia verso il gruppo</label>
                 <select className="input" id="ms-npc-trust" value={sel.trust} disabled={busy} onChange={(e) => setTrust(e.target.value as Trust)}>
@@ -280,7 +323,7 @@ function IssuesWin({ issues, setIssues }: { issues: Issue[]; setIssues: (x: Issu
   const replace = (it: Issue) => setIssues(issues.map((x) => (x.id === it.id ? it : x)));
   return (
     <Win title="Questioni aperte sulle regole" right={<span className={`chip ${open ? "warn" : "good"}`}>{open} aperte</span>}>
-      <p className="small muted">Discrepanze trovate confrontando il regolamento con le schede Excel.</p>
+      <p className="small muted">Discrepanze fra regolamento e schede, con la decisione presa.</p>
       <ul className="ms-issues">
         {issues.map((it) => <IssueItem key={it.id} it={it} onChange={replace} />)}
       </ul>

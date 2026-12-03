@@ -9,7 +9,6 @@ from . import mech as MECH
 # Tetti generici: oltre questi valori i numeri non hanno senso di gioco e gli interi non stanno in SQLite (int64)
 MAX_LEVEL = 9999
 MAX_AMOUNT = 10 ** 9
-MAX_COINS = 10 ** 12
 
 
 class LoginIn(BaseModel):
@@ -28,18 +27,17 @@ class StatRowIn(BaseModel):
     levelup: float = 0
     altro: float = 0
     titoli: float = 0
-    oggetti: float = 0  # calcolata dal server: in /preview vale solo se non si passa `inventory`
+    oggetti: float = 0  # calcolata dal server; dalla revisione 0049 nessun oggetto la riempie (pacchetto B)
     note: str | None = None
 
 
 class PreviewIn(BaseModel):
+    """L'anteprima dei numeri di una scheda (creazione guidata, level up). Dalla revisione 0049 non porta oggetti:
+    `inventory`, `item_bonus`, `equip` e `classe_id` (che aggiungeva l'equipaggiamento iniziale) rispondono 422 (D118);
+    ciò che gli oggetti danno arriva con il pacchetto B."""
+    model_config = ConfigDict(extra="forbid")
     stats: list[StatRowIn] = Field(max_length=100)
-    item_bonus: dict[str, float] | None = None
-    equip: dict[str, float] | None = None
     magia: dict[str, int] | None = None
-    inventory: list[dict[str, Any]] | None = Field(None, max_length=2000)  # se presente, l'equipaggiato ricalcola Oggetti/equip/bonus
-    # Creazione guidata: aggiunge l'equipaggiamento iniziale della classe, indossato come alla creazione del PG
-    classe_id: str | None = None
 
 
 class CreationStats(BaseModel):
@@ -50,26 +48,22 @@ class CreationStats(BaseModel):
 
 
 class CharacterCreate(BaseModel):
+    """`classe_id` = l'id di una classe del catalogo che si può scegliere alla creazione (`GET /api/classi/creazione`)."""
     name: str
-    classe_id: str
+    classe_id: int
     stats: CreationStats
-    regno_id: str
+    regno_id: int  # D291: il regno di partenza, per id, fra quelli di `GET /api/regni/partenza`
     owner_id: int | None = None
 
 
-class Gilda(BaseModel):
-    nome: str = ""
-    ruolo: str = ""
-
-
 ProfileText = Annotated[str, Field(max_length=2000)]
-PROFILE_KEYS = ("razza", "eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura")
+PROFILE_KEYS = ("eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura")
 
 
 class Profile(BaseModel):
-    """Profilo descrittivo del PG: solo testo, nessun effetto sulle regole."""
+    """Profilo descrittivo del PG: solo testo, nessun effetto sulle regole. La razza non sta qui: è una voce del
+    catalogo (`characters.razza_id`); il testo scritto prima del catalogo non c'è più (D107)."""
     model_config = ConfigDict(extra="forbid")
-    razza: ProfileText = ""
     eta: ProfileText = ""
     sesso: ProfileText = ""
     patria: ProfileText = ""
@@ -81,18 +75,11 @@ class Profile(BaseModel):
     statura: ProfileText = ""
 
 
-class Resources(BaseModel):
-    # Una risorsa assente resta quella salvata: chi cambia solo l'MP non riscrive HP magari vecchi di un'altra sessione
-    hp: float | None = Field(default=None, ge=0)
-    mp: float | None = Field(default=None, ge=0)
-    sp: float | None = Field(default=None, ge=0)
-    ki: float | None = Field(default=None, ge=0)  # solo per i PG con la statistica avanzata KI
-
-
-class Equip(BaseModel):
-    difesa: float = 0
-    difesaMagica: float = 0
-    blocco: float = 0
+# Risorse attuali: {chiave: valore}, dove la chiave è il codice minuscolo di una risorsa che il personaggio possiede
+# ("hp", "mp", "sp", "ki"…). Nessun elenco fisso: quali chiavi valgono lo dice il catalogo (app/risorse.py).
+# Una risorsa assente resta quella salvata: chi cambia solo l'MP non riscrive HP magari vecchi di un'altra sessione
+ResourceKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,9}$")]
+Resources = Annotated[dict[ResourceKey, Annotated[float, Field(ge=0)] | None], Field(max_length=50)]
 
 
 class Magia(BaseModel):
@@ -107,10 +94,42 @@ class CombatPatch(BaseModel):
 
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
-MASTER_FIELDS = {"level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip",
-                 "magia", "titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests",
-                 "reputation"}
-LOCKED_FIELDS = {"name", "classe", "id", "owner_id"}
+# D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
+MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia",
+                 "resources"}
+LOCKED_FIELDS = {"name", "id", "owner_id"}
+# D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
+# 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
+CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, sulla scheda)",
+               "talents": "i talenti si danno e si tolgono dal catalogo (Talenti, sulla scheda)",
+               "skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
+               "active_skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
+               "classe": "la classe si dà e si toglie dal catalogo (Classi, sulla scheda)",
+               # D161, D163 (revisione 0049): gli oggetti sono istanze di una definizione del catalogo, il denaro è un
+               # oggetto con una quantità
+               "inventory": "gli oggetti si danno e si spostano dal catalogo (Mondo → Catalogo → Oggetti)",
+               "item_bonus": "ciò che un oggetto dà sta sulla sua definizione nel catalogo",
+               "equip": "ciò che un oggetto dà sta sulla sua definizione nel catalogo",
+               "corone": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
+               "scellini": "il denaro è un oggetto del catalogo (Valori → Monete) con una quantità",
+               # D244 (revisione 0060): le missioni sono entità, con obiettivi e finali
+               "quests": "le missioni sono entità a parte (/api/missioni): il Master le apre e le assegna",
+               # D291, D298 (revisione 0067): il regno è un'entità per id
+               "regno": "il regno di partenza (`regno_di_partenza_id`) e la cittadinanza (`cittadinanza_id`) sono "
+                        "regni per id (/api/regni)",
+               # D330, D333 (revisione 0071): la gilda è un'appartenenza, la reputazione una riga per bersaglio
+               "gilda": "la gilda è un'organizzazione di cui il PG è membro (/api/organizzazioni)",
+               "reputation": "la reputazione è verso un PNG, un dio o un'organizzazione per id; la cambia il Master "
+                             "con una rettifica (/api/reputazione)",
+               # D341, D343 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG
+               "curses": "una maledizione è uno status del ramo «Maledizione»: il Master la dà e la toglie come ogni "
+                         "status (Plancia → Status addosso, o la tab Maledizioni della scheda); il catalogo degli "
+                         "status è in Mondo → Catalogo → Status",
+               # D344, D349 (revisione 0074): un famiglio è un esemplare di una specie del bestiario legato al PG; le
+               # liste con «rimossi» (D35) finiscono con lui
+               "pets": "un famiglio è un esemplare di una specie del bestiario legato al PG: il Master lo lega, lo "
+                       "corregge e gli dà le abilità dalla tab Famigli della scheda (/api/famigli)",
+               "rimossi": "la scheda non ha più liste di elementi: i famigli sono esemplari legati (/api/famigli)"}
 
 # ---------- Elementi delle sezioni modificabili dal Master ----------
 # extra="allow": i campi non previsti (es. slot, bonus e id degli oggetti dell'inventario MMORPG) restano intatti.
@@ -122,7 +141,8 @@ Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 class StatRowEdit(BaseModel):
     """Riga di statistica inviata dal Master. `total` è calcolato e viene ignorato; `oggetti` è calcolata
-    dagli oggetti equipaggiati e non si può cambiare."""
+    dagli oggetti equipaggiati e non si può cambiare. Passo 9 (D21): `titoli` si calcola dai titoli posseduti: si
+    accetta (la scheda la rimanda com'era) e si ignora, come la spiegazione `modificatori`."""
     model_config = ConfigDict(extra="forbid")
     code: str = Field(pattern=r"^[A-Z]{2,5}$")
     name: str = Field(min_length=1, max_length=40)
@@ -136,6 +156,7 @@ class StatRowEdit(BaseModel):
     note: str | None = None
     oggetti: float | None = None
     total: float | None = None
+    modificatori: dict[str, Any] | None = None
 
 
 class _Item(BaseModel):
@@ -156,72 +177,6 @@ class _Item(BaseModel):
         return self
 
 
-class TitleIn(_Item):
-    rarity: str
-    bonus: dict[str, float] = Field(default_factory=dict)
-
-
-class SkillIn(_Item):
-    lvl: int
-    pct: Pct = 0
-    type: str = ""
-    passive: str | None = None
-
-
-class ActiveSkillIn(_Item):
-    effect: str = ""
-    lvl: int = 1
-    pct: Pct = 0
-    cost: str = ""
-    cd: int = Field(0, ge=0)
-
-
-class TalentIn(_Item):
-    rarity: str
-    origin: str = ""
-    effect: str = ""
-
-
-class InventoryItemIn(_Item):
-    rarity: str
-    type: str = ""
-    stats: str | dict[str, float] | None = ""
-    qty: int = Field(1, ge=0)
-    weight: float = Field(0, ge=0)
-
-
-class PetSkillIn(_Item):
-    lvl: int
-    pct: Pct = 0
-
-
-class PetIn(_Item):
-    species: str = ""
-    lvl: int = Field(1, ge=1)
-    passive: str = ""
-    skills: list[PetSkillIn] = Field(default_factory=list)
-
-
-class CurseIn(_Item):
-    desc: str = ""
-    bonus: str = ""
-    malus: str = ""
-
-
-class QuestIn(_Item):
-    progress: str = ""
-    reward: str = ""
-    rarity: str = ""
-
-
-class ReputationIn(BaseModel):
-    model_config = ConfigDict(extra="allow")
-    scope: str = ""
-    target: Name
-    value: float = 0
-    range: float = Field(0, ge=0)
-    label: str = ""
-
 
 class CharacterPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -229,65 +184,17 @@ class CharacterPatch(BaseModel):
     combat: CombatPatch | None = None
     level: int | None = Field(None, ge=1, le=MAX_LEVEL)
     exp_pct: float | None = Field(None, ge=0, le=100)
-    regno: str | None = None
+    # D291, D298: regni per id; null = nessuno (si applicano anche vuoti: routers/characters.py)
+    cittadinanza_id: int | None = None
+    regno_di_partenza_id: int | None = None
     pvp: Literal["Bianco", "Grigio", "Rosso"] | None = None
-    gilda: Gilda | None = None
     profile: Profile | None = None
-    corone: int | None = Field(None, ge=0, le=MAX_COINS)
-    scellini: int | None = Field(None, ge=0, le=MAX_COINS)
     stats: list[StatRowEdit] | None = None
-    item_bonus: dict[str, float] | None = None
-    equip: Equip | None = None
     magia: Magia | None = None
-    titles: list[TitleIn] | None = None
-    skills: list[SkillIn] | None = None
-    active_skills: list[ActiveSkillIn] | None = None
-    talents: list[TalentIn] | None = None
-    inventory: list[InventoryItemIn] | None = None
-    pets: list[PetIn] | None = None
-    curses: list[CurseIn] | None = None
-    quests: list[QuestIn] | None = None
-    reputation: list[ReputationIn] | None = None
-
-
-SlotKey = Literal["testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cintura", "gambe", "piedi",
-                  "anello1", "anello2", "ninnolo1", "ninnolo2", "manoPrincipale", "manoSecondaria"]
-
-
-class EquipIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    item_id: str = Field(min_length=1)
-    slot: SlotKey | None = None
-
-
-class UnequipIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    slot: SlotKey
-
-
-class MoveSlotIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    from_slot: SlotKey
-    to_slot: SlotKey
 
 
 class DistributeIn(BaseModel):
     alloc: dict[str, int]
-
-
-class CombatActionIn(BaseModel):
-    # restore_*: recupero relativo fino al massimo, non registrato (i +/- della plancia), calcolato sul valore salvato
-    type: Literal["damage", "heal", "spend_mp", "spend_sp", "spend_ki", "restore_mp", "restore_sp", "restore_ki"]
-    amount: int = Field(gt=0, le=MAX_AMOUNT)
-
-
-class EffectIn(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    kind: Literal["good", "bad"]
-    turns: int = Field(ge=1, le=99)
-    text: str | None = Field(None, max_length=300)
-    hpPerTurn: float | None = Field(None, ge=-MAX_AMOUNT, le=MAX_AMOUNT, allow_inf_nan=False)
-    absorb: float | None = Field(None, ge=0, le=MAX_AMOUNT, allow_inf_nan=False)
 
 
 class DeathIn(BaseModel):
@@ -309,10 +216,14 @@ def _nome_pieno(v: str | None) -> str | None:
 
 
 class NpcCreate(BaseModel):
+    """`razza_id` = una razza del catalogo; oppure `razza_nome` = creazione al volo (D6): la razza con quel nome, e
+    se non c'è nasce come abbozzo. Il testo `race` di prima non c'è più (D107)."""
+    model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     _nome = field_validator("name")(_nome_pieno)
     level: int = Field(1, ge=1)
-    race: str = ""
+    razza_id: int | None = None
+    razza_nome: str | None = Field(None, min_length=1, max_length=120)
     place: str = ""
     role: str = ""
     trust: Trust = "Neutrale"
@@ -327,7 +238,6 @@ class NpcPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     _nome = field_validator("name")(_nome_pieno)
     level: int | None = Field(None, ge=1)
-    race: str | None = None
     place: str | None = None
     role: str | None = None
     trust: Trust | None = None
@@ -344,3 +254,4 @@ class InteractionIn(BaseModel):
 class IssuePatch(BaseModel):
     resolved: bool | None = None
     decision: str | None = None
+

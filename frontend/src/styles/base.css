@@ -148,6 +148,13 @@ main#view { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .grid-3 { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+/* Una riga di campi di un modulo che va a capo invece di schiacciarsi: il primo campo largo, i numeri stretti, il
+   resto si divide lo spazio. `primo-intero`: il primo campo occupa una riga sua. */
+.campi { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.campi > .input { flex: 1 1 6em; min-width: 4.5em; }
+.campi > .input:first-child { flex: 1 1 10em; }
+.campi > .num { flex: 1 1 4.4em; }
+.campi.primo-intero > :first-child { flex-basis: 100%; }
 .stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 @media (max-width: 1100px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
@@ -192,7 +199,12 @@ main#view { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .bar-top .num { color: var(--fg); }
 .bar-track { height: 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 999px; background: var(--c, var(--violet)); transition: width .3s ease; }
-.bar.hp { --c: var(--hp); } .bar.mp { --c: var(--mp); } .bar.sp { --c: var(--sp); } .bar.ki { --c: var(--ki); }
+/* Il colore di una barra di risorsa (--c) viene dalla definizione della risorsa, messo sulla barra dal componente:
+   --hp, --mp, --sp e --ki qui sopra sono solo la tavolozza del tema a cui quelle definizioni si riferiscono. */
+/* Contatore a tacche: una tacca per punto, piena se il punto c'è. Stessa altezza e stesso colore della barra. */
+.bar-pips { display: flex; gap: 3px; height: 8px; }
+.bar-pip { flex: 1 1 0; min-width: 2px; max-width: 18px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); }
+.bar-pip.on { background: var(--c, var(--violet)); border-color: transparent; }
 .bar.exp { --c: var(--gold); } .bar.exp .bar-track { height: 5px; }
 
 /* ---------- Tabelle ---------- */
@@ -221,6 +233,7 @@ table.t tfoot td { font-weight: 600; border-top: 1px solid var(--line-strong); }
 }
 .tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--gold); }
 .tabs button .count { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); margin-left: 4px; }
+.tabs button .tab-badge { color: var(--gold); border: 1px solid var(--gold); border-radius: 8px; padding: 0 5px; }
 
 /* ---------- Campi ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -270,3 +283,41 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
 .scroll-y::-webkit-scrollbar { width: 8px; }
 .scroll-y::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
 .scroll-y::-webkit-scrollbar-track { background: transparent; }
+
+/* Scelta con ricerca (components/SceltaRicerca.tsx): il menu sta nel flusso, sotto il campo, e scorre dentro sé. */
+.sr { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
+.sr > .sr-campo { min-width: 0; width: 100%; }
+/* In un contenitore a colonna (.field, .mc-f) la base di un figlio (160px del campo con ricerca, 220px di un .mc-wide
+   annidato) diventerebbe un'altezza: lì ogni figlio è alto quanto il suo contenuto. */
+.field > .sr, .mc-f > * { flex: 0 0 auto; }
+.sr-menu {
+  --scroll-max: 240px; list-style: none; margin: 0; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--panel-2); min-width: 0;
+}
+.sr-gruppo { padding: 4px 6px 2px; text-transform: uppercase; letter-spacing: .04em; }
+.sr-riga { padding: 4px 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; line-height: 1.3; }
+.sr-riga.luce { background: var(--gold-soft); }
+.sr-riga.scelta { font-weight: 600; }
+.sr-riga.sr-crea { color: var(--gold); font-weight: 600; border-top: 1px dashed var(--line); }
+.sr-vuoto { margin: 0; padding: 2px 4px; }
+/* Righe in blocco (components/RigheInBlocco.tsx): «uno per riga» */
+.righe-blocco { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 100%; }
+.righe-blocco > textarea { min-width: 0; width: 100%; resize: vertical; }
+.righe-blocco > .row { flex-wrap: wrap; }
+
+/* Schede che scorrono di lato (.tabs, le sezioni della barra in alto): il bordo da cui ce ne sono altre sfuma, così si
+   vede che continuano. Solo se la fila scorre davvero (senza scroll la timeline non è attiva e non sfuma nulla). */
+@property --sx-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sx-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sx-sfuma {
+  0% { --sx-l: 0px; --sx-r: 32px; }
+  10% { --sx-l: 32px; }
+  90% { --sx-r: 32px; }
+  100% { --sx-l: 32px; --sx-r: 0px; }
+}
+@supports (animation-timeline: scroll()) {
+  .tabs, .sh-tabs {
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--sx-l), #000 calc(100% - var(--sx-r)), transparent 100%);
+    animation: sx-sfuma linear both; animation-timeline: scroll(self inline);
+  }
+}

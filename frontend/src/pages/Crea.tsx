@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { classiApi, type ClasseCreazione } from "../api/classi";
 import { api, errorText } from "../api/client";
-import type { Derived, RulesConfig, StatRow } from "../api/types";
+import type { Derived, RegnoPartenza, RulesConfig, StatRow } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
-import { fmt, n } from "../lib/format";
+import { fmt } from "../lib/format";
 
 const STEPS = ["Nome", "Classe", "Statistiche", "Riepilogo"];
 type Code = "STR" | "DEX" | "VIT" | "INT";
@@ -22,9 +23,11 @@ const PREVIEW_KEYS = ["hp", "mp", "sp", "carico", "evasione", "precisione", "dif
 interface Wizard {
   step: number;
   name: string;
-  classId: string | null;
+  /** l'id di una classe del catalogo che si sceglie alla creazione */
+  classId: number | null;
   stats: Record<Code, number>;
-  regno: string;
+  /** D291: l'id del regno di partenza (null = il primo dell'elenco del server) */
+  regno: number | null;
 }
 
 // Lo stato del wizard sopravvive ai cambi di schermata (come nel mockup)
@@ -32,7 +35,7 @@ let saved: Wizard | null = null;
 
 function fresh(rules: RulesConfig): Wizard {
   const b = rules.creation.base;
-  return { step: 1, name: "", classId: null, stats: { STR: b, DEX: b, VIT: b, INT: b }, regno: rules.kingdoms[0]?.id ?? "" };
+  return { step: 1, name: "", classId: null, stats: { STR: b, DEX: b, VIT: b, INT: b }, regno: null };
 }
 
 export function Crea() {
@@ -52,13 +55,24 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   const [stale, setStale] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
+  // le classi che si possono scegliere vengono dal catalogo (passo 11), non più dalle regole
+  const [classi, setClassi] = useState<ClasseCreazione[] | null>(null);
+  const [classiErr, setClassiErr] = useState<string | null>(null);
+  useEffect(() => {
+    classiApi.perCreazione().then(setClassi).catch((e) => setClassiErr(errorText(e)));
+  }, []);
+  // D291: i regni di partenza sono entità del catalogo, con le loro opportunità (non più un elenco delle regole)
+  const [regni, setRegni] = useState<RegnoPartenza[] | null>(null);
+  useEffect(() => {
+    api.regniPartenza().then(setRegni).catch((e) => setClassiErr(errorText(e)));
+  }, []);
 
   useEffect(() => { saved = w; }, [w]);
   const upd = (p: Partial<Wizard>) => setW((x) => ({ ...x, ...p }));
 
   const remaining = C.bonus_points - CODES.reduce((s, k) => s + (w.stats[k] - C.base), 0);
-  const cls = rules.classes.find((x) => x.id === w.classId) ?? null;
-  const kingdom = rules.kingdoms.find((k) => k.id === w.regno) ?? rules.kingdoms[0];
+  const cls = classi?.find((x) => x.id === w.classId) ?? null;
+  const kingdom = regni?.find((k) => k.id === w.regno) ?? regni?.[0] ?? null;
 
   const nameCheck = useMemo(() => {
     const name = w.name.trim();
@@ -89,7 +103,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
         code, name: STAT_INFO[code].name, kind: "base", iniziale: C.base, creazione: w.stats[code] - C.base,
         investiti: 0, levelup: 0, altro: 0, titoli: 0, oggetti: 0, note: null, total: w.stats[code],
       }));
-      api.preview({ stats, ...(w.classId ? { classe_id: w.classId } : {}) })
+      api.preview({ stats })
         .then((r) => { setPreview(r.derived); setPreviewErr(null); })
         .catch((e) => setPreviewErr(errorText(e)))
         .finally(() => setStale(false));
@@ -172,20 +186,27 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   } else if (w.step === 2) {
     body = (
       <Win title="Passo 2 · Classe">
-        <p className="small muted">La classe determina l'abilità e l'equipaggiamento di partenza. Le statistiche si distribuiscono al passo successivo.</p>
+        <p className="small muted">La classe determina ciò che ricevi in partenza e l'equipaggiamento. Le statistiche si distribuiscono al passo successivo.</p>
+        {classiErr && <SysMsg tag="[ERRORE]">{classiErr}</SysMsg>}
+        {!classi && !classiErr && <Loading text="Caricamento delle classi…" />}
+        {classi && !classi.length && <p className="small muted">Il catalogo non ha classi che si possono scegliere alla creazione: le indica il Master in Mondo → Catalogo → Classi.</p>}
         <div className="grid-2">
-          {rules.classes.map((c) => (
+          {(classi ?? []).map((c) => (
             <button key={c.id} type="button" className="pick cr-pick" aria-pressed={c.id === w.classId} onClick={() => upd({ classId: c.id })}>
-              <h3>{c.name}</h3>
-              <div className="stack" style={{ gap: 2 }}>
-                <span className="label">Abilità iniziale</span>
-                <span><b>{c.skill}</b></span>
-                <span className="small muted">{c.cost} · {c.skill_text} · cooldown {c.cooldown} {c.cooldown === 1 ? "turno" : "turni"}</span>
-              </div>
-              <div className="stack" style={{ gap: 2 }}>
-                <span className="label">Equipaggiamento</span>
-                <ul className="small">{c.equip.map((e, i) => <li key={i}>{e.name} <span className="muted xs">· {e.type}, {n(e.weight)} kg</span></li>)}</ul>
-              </div>
+              <h3>{c.nome}</h3>
+              {c.descrizione && <span className="small muted">{c.descrizione}</span>}
+              {c.concede.length > 0 && (
+                <div className="stack" style={{ gap: 2 }}>
+                  <span className="label">Concede</span>
+                  <ul className="small">{c.concede.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                </div>
+              )}
+              {c.equip.length > 0 && (
+                <div className="stack" style={{ gap: 2 }}>
+                  <span className="label" title="Gli oggetti che la classe concede: arrivano nella borsa quando il personaggio nasce">Equipaggiamento</span>
+                  <ul className="small">{c.equip.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                </div>
+              )}
             </button>
           ))}
         </div>
@@ -255,19 +276,19 @@ function Wizard({ rules }: { rules: RulesConfig }) {
         <div className="sysmsg gold cr-tele">
           <span className="tag">[SISTEMA] Registrazione Immortale</span>
           {line("Nome", w.name.trim() || "—")}
-          {line("Classe", cls ? cls.name : "—")}
+          {line("Classe", cls ? cls.nome : "—")}
           {line("Statistiche", CODES.map((k) => `${k} ${w.stats[k]}`).join(" · "))}
           {line("Risorse", res)}
-          {line("Abilità iniziale", cls ? `${cls.skill} (${cls.cost} · ${cls.skill_text} · cooldown ${cls.cooldown})` : "—")}
-          {line("Equipaggiamento", cls ? cls.equip.map((e) => e.name).join(" · ") : "—")}
-          {line("Regno di partenza", kingdom?.name ?? "—")}
+          {line("Dalla classe", cls ? (cls.concede.join(" · ") || cls.descrizione || "—") : "—")}
+          {line("Equipaggiamento", "Lo dà il Master dal catalogo degli oggetti")}
+          {line("Regno di partenza", kingdom?.nome ?? "—")}
         </div>
         <div className="field">
           <label className="label" htmlFor="cr-regno">Regno di partenza</label>
-          <select className="input" id="cr-regno" value={w.regno} onChange={(e) => upd({ regno: e.target.value })}>
-            {rules.kingdoms.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+          <select className="input" id="cr-regno" value={kingdom?.id ?? ""} onChange={(e) => upd({ regno: Number(e.target.value) })}>
+            {(regni ?? []).map((k) => <option key={k.id} value={k.id}>{k.nome}</option>)}
           </select>
-          <span className="hint">{kingdom?.text}</span>
+          <span className="hint">{kingdom ? kingdom.opportunita + " È un'indicazione: nessun bonus né malus." : ""}</span>
         </div>
         <SysMsg tag="[AVVISO]" lines={["Dopo la conferma nome e statistiche non sono modificabili."]} />
         {issues.length > 0 && (

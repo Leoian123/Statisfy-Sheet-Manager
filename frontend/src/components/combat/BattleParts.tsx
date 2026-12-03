@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type Waiting } from "../../api/scontri";
+import { durataStatus } from "../../api/status";
+import { conNome, propostaTesto, type SpecieProposta } from "../../lib/bestiario";
 import { Loading } from "../Status";
 import { ni } from "./CombatantCard";
 
@@ -40,18 +42,18 @@ export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
   return (
     <div className="sysmsg gold cb-react" role="alert">
       <span className="tag">[REAZIONE]</span>
-      <span><b>{actor?.nome ?? "?"}</b> sta per usare <b>{w.abilita}</b>{targets ? <> su {targets}</> : null}.</span>
+      <span><b>{actor?.nome ?? "?"}</b> sta per usare <b>{w.nome ?? w.abilita}</b>{targets ? <> su {targets}</> : null}.</span>
       {mineCand.length > 0 ? (
         <div className="row">
           {mineCand.map((c) => (
             <button key={`${c.id}-${c.abilita}`} type="button" className="btn primary" disabled={busy}
-              onClick={() => onReact(w.id, c.id, c.abilita)}>{c.nome}: {c.abilita}</button>
+              onClick={() => onReact(w.id, c.id, c.abilita)}>{c.nome}: {c.nome_abilita ?? c.abilita}</button>
           ))}
           {canSkip && <button type="button" className="btn" disabled={busy} onClick={() => onReact(w.id, null, null)}>Nessuna reazione</button>}
         </div>
       ) : canSkip ? (
         <div className="row">
-          <span className="xs muted">Può reagire: {(w.candidati ?? []).map((c) => `${c.nome} (${c.abilita})`).join(", ")}</span>
+          <span className="xs muted">Può reagire: {(w.candidati ?? []).map((c) => `${c.nome} (${c.nome_abilita ?? c.abilita})`).join(", ")}</span>
           <button type="button" className="btn" disabled={busy} onClick={() => onReact(w.id, null, null)}>Prosegui senza reazione</button>
         </div>
       ) : <span className="xs muted">In attesa della risposta degli avversari…</span>}
@@ -70,7 +72,7 @@ export function Pending({ battle }: { battle: Battle }) {
       {items.map((w) => (
         <span key={w.id} className={`chip ${w.tipo === "trappola" ? "warn" : "gold"}`}
           title={w.tipo === "canalizzazione" ? "Canalizzazione: si può interrompere" : w.tipo === "bomba" ? "Esplode quando scade" : "Scatta quando un nemico agisce"}>
-          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
+          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.nome || w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
         </span>
       ))}
     </div>
@@ -91,8 +93,21 @@ export function BattleLog({ battle }: { battle: Battle }) {
   );
 }
 
-const EMPTY_CREATURE: ManualCreature = { name: "", count: 1, level: 1, rarity: "Comune" };
-const RARITIES = ["Comune", "Non Comune", "Raro", "Epico", "Unico", "Leggendario", "Mitico", "Divino"];
+const EMPTY_CREATURE: ManualCreature = { name: "", count: 1, level: 1, rarity: "comune" };
+const TIP_BESTIARIO = "Scrivi un nome o scegli una specie del Bestiario: livello e rarità della specie arrivano già scritti, e li puoi cambiare per questi esemplari.";
+
+/** Le specie del Bestiario fra cui scegliere scrivendo il nome (D68), con ciò che propongono. */
+function ElencoSpecie({ id, specie }: { id: string; specie: SpecieProposta[] }) {
+  return <datalist id={id}>{specie.map((s) => <option key={s.id} value={s.nome}>{propostaTesto(s)}</option>)}</datalist>;
+}
+
+/** La scala delle rarità di una riga: la chiave si salva, il nome si mostra. */
+function Rarita({ scala, value }: { scala: BattleCandidates["rarita"]; value: string }) {
+  return <>
+    {!scala.some((r) => r.chiave === value) && <option value={value}>{value}</option>}
+    {scala.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
+  </>;
+}
 
 /** Avvio di uno scontro (Master): da un incontro della Forgia o al volo (PG + creature). */
 export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
@@ -112,8 +127,22 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
     try { onStarted(await battleApi.start(body)); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
   const quickOk = pcs.length > 0 && cr.some((c) => c.name.trim());
+  const conStatus = cand.characters.filter((c) => (c.status ?? []).length > 0);
+  const elenco = (c: BattleCandidates["characters"][number]) => (c.status ?? []).map((s) =>
+    `${s.nome}${s.stack > 1 ? ` ×${s.stack}` : ""} (${s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}${s.visibile ? "" : ", nascosto"})`).join(", ");
   return (
     <div className="cb-start">
+      {conStatus.length > 0 && (
+        <section className="win cb-start-st" aria-label="Status già addosso ai personaggi">
+          <header className="win-h">Status già addosso</header>
+          <div className="win-b">
+            <ul className="lu-list scroll-y">
+              {conStatus.map((c) => <li key={c.id}><b>{c.name}</b> <span className="small">{elenco(c)}</span></li>)}
+            </ul>
+            <p className="footnote">Chi entra nello scontro li porta con sé, con la durata che resta. Nulla si toglie da solo: se uno non deve valere, toglilo dalla plancia del personaggio o fai passare il tempo prima di cominciare.</p>
+          </div>
+        </section>
+      )}
       <section className="win">
         <header className="win-h">Da un incontro della Forgia</header>
         <div className="win-b">
@@ -135,27 +164,28 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
             <legend className="label">Personaggi</legend>
             <div className="cb-pcs">
               {cand.characters.map((c) => (
-                <label key={c.id} className="cb-pc" title={`${c.abilities} abilità con meccanica`}>
+                <label key={c.id} className="cb-pc" title={`${c.abilities} abilità con meccanica${(c.status ?? []).length ? `\nStatus addosso: ${elenco(c)}` : ""}`}>
                   <input type="checkbox" checked={pcs.includes(c.id)}
                     onChange={(e) => setPcs((p) => (e.target.checked ? [...p, c.id] : p.filter((x) => x !== c.id)))} />
-                  <span>{c.name} <span className="xs muted">Lv {c.level}{c.abilities ? ` · ${c.abilities} abilità` : ""}</span></span>
+                  <span>{c.name} <span className="xs muted">Lv {c.level}{c.abilities ? ` · ${c.abilities} abilità` : ""}{(c.status ?? []).length ? ` · ${c.status!.length} status` : ""}</span></span>
                 </label>
               ))}
             </div>
           </fieldset>
           <fieldset className="cb-fs">
             <legend className="label">Creature</legend>
+            <ElencoSpecie id="cb-specie" specie={cand.bestiario} />
             {cr.map((c, i) => (
-              <div key={i} className="cb-cr-row">
-                <input className="input" placeholder="Lupo" aria-label="Nome" value={c.name} maxLength={60}
-                  onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <div key={i} className="campi">
+                <input className="input" placeholder="Lupo" aria-label="Nome" value={c.name} maxLength={60} list="cb-specie" title={TIP_BESTIARIO}
+                  onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? conNome(x, e.target.value, cand.bestiario) : x)))} />
                 <input className="input num" type="number" min={1} max={20} aria-label="Quante" value={c.count}
                   onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? { ...x, count: Math.max(1, Number(e.target.value) || 1) } : x)))} />
                 <input className="input num" type="number" min={0} aria-label="Livello" value={c.level}
                   onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? { ...x, level: Math.max(0, Number(e.target.value) || 0) } : x)))} />
                 <select className="input" aria-label="Rarità" value={c.rarity}
                   onChange={(e) => setCr((l) => l.map((x, j) => (j === i ? { ...x, rarity: e.target.value } : x)))}>
-                  {RARITIES.map((r) => <option key={r}>{r}</option>)}
+                  <Rarita scala={cand.rarita} value={c.rarity} />
                 </select>
                 <button type="button" className="btn ghost" aria-label="Togli" disabled={cr.length === 1}
                   onClick={() => setCr((l) => l.filter((_, j) => j !== i))}>×</button>
@@ -163,7 +193,7 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
             ))}
             <div className="row">
               <button type="button" className="btn ghost" disabled={cr.length >= 12} onClick={() => setCr((l) => [...l, { ...EMPTY_CREATURE }])}>+ Creatura</button>
-              <span className="xs muted">numero · livello · rarità</span>
+              <span className="xs muted" title={TIP_BESTIARIO}>numero · livello · rarità{cand.bestiario.length > 0 && " · il Bestiario li propone"}</span>
             </div>
           </fieldset>
           <button type="button" className="btn primary" disabled={busy || !quickOk}
@@ -193,15 +223,17 @@ export function AddCombatants({ battle, busy, onAdd }: {
   const [c, setC] = useState<ManualCreature>({ ...EMPTY_CREATURE });
   const [enc, setEnc] = useState("");
   const [pc, setPc] = useState("");
-  useEffect(() => { if (open && !cand) battleApi.candidates().then(setCand).catch(() => setCand({ encounters: [], characters: [] })); }, [open, cand]);
+  useEffect(() => { if (open && !cand) battleApi.candidates().then(setCand).catch(() => setCand({ encounters: [], characters: [], bestiario: [], rarita: [] })); }, [open, cand]);
+  const bestiario = cand?.bestiario ?? [];
   const inBattle = new Set(Object.values(battle.state.combattenti).map((x) => x.rif));
   const freePcs = (cand?.characters ?? []).filter((x) => !inBattle.has(`pg:${x.id}`));
   return (
     <details className="cb-add" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>+ Aggiungi nemici o personaggi</summary>
       <div className="cb-add-row">
-        <input className="input" placeholder="Lupo" aria-label="Nome della creatura" maxLength={60} value={c.name}
-          onChange={(e) => setC({ ...c, name: e.target.value })} />
+        <ElencoSpecie id="cb-add-specie" specie={bestiario} />
+        <input className="input" placeholder="Lupo" aria-label="Nome della creatura" maxLength={60} value={c.name} list="cb-add-specie" title={TIP_BESTIARIO}
+          onChange={(e) => setC(conNome(c, e.target.value, bestiario))} />
         <input className="input num" type="number" min={1} max={20} aria-label="Quante" value={c.count}
           onChange={(e) => setC({ ...c, count: Math.max(1, Number(e.target.value) || 1) })} />
         <input className="input num" type="number" min={0} aria-label="Livello" value={c.level}
@@ -209,7 +241,7 @@ export function AddCombatants({ battle, busy, onAdd }: {
       </div>
       <div className="row">
         <select className="input" aria-label="Rarità" value={c.rarity} style={{ flex: 1 }} onChange={(e) => setC({ ...c, rarity: e.target.value })}>
-          {RARITIES.map((r) => <option key={r}>{r}</option>)}
+          <Rarita scala={cand?.rarita ?? []} value={c.rarity} />
         </select>
         <button type="button" className="btn" disabled={busy || !c.name.trim()}
           onClick={() => onAdd({ creature: [{ ...c, name: c.name.trim() }] }).then(() => setC({ ...EMPTY_CREATURE }))}>Aggiungi</button>

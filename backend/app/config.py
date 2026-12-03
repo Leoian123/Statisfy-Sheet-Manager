@@ -53,7 +53,7 @@ _dist = os.environ.get("STATISFY_FRONTEND_DIST")
 FRONTEND_DIST = (Path(_dist) if _dist else BACKEND_DIR.parent / "frontend" / "dist") if _dist != "" else None
 # Limiti delle richieste (anti-abuso, proporzionati a un'app tra amici)
 MAX_JSON_BYTES = 1024 * 1024            # corpo JSON
-MAX_UPLOAD_BYTES = 6 * 1024 * 1024      # multipart (import Excel: 5 MB + margine)
+MAX_UPLOAD_BYTES = 6 * 1024 * 1024      # multipart
 LOGIN_MAX_FAILS = 10                    # tentativi falliti per utente e IP...
 LOGIN_WINDOW_S = 10 * 60                # ...in questa finestra, poi 429
 # Diario e richieste al Master

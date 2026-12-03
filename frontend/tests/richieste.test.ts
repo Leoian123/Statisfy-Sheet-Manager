@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Ticket } from "../src/api/tickets.ts";
 import {
-  activeTotal, ageText, bucketOf, countBuckets, archiveText, canEdit, canWithdraw, isClosed, masterMoves, masterUnread, newTicketError, pruneSeen, sortTickets,
+  ageText, bucketOf, countBuckets, archiveText, canEdit, canWithdraw, isClosed, masterMoves, masterUnread, newTicketError, pruneSeen, sortTickets,
 } from "../src/lib/richieste.ts";
 
 const NOW = Date.parse("2026-11-21T12:00:00+00:00");
@@ -56,13 +56,13 @@ test("mosse del Master: chiudere richiede la risposta, Riapri solo per risolte e
 });
 
 test("da leggere per il Master: nuova o ultimo messaggio del giocatore, finché non la vede", () => {
-  const msg = (role: "master" | "giocatore") => ({ by: 1, by_name: "x", role, text: "t", at: "2026-11-20T10:00:00+00:00" });
+  const msg = (role: "master" | "player") => ({ by: 1, by_name: "x", role, text: "t", at: "2026-11-20T10:00:00+00:00" });
   assert.equal(masterUnread(tk(), undefined), true);
   assert.equal(masterUnread(tk(), "2026-11-20T10:00:00+00:00"), false);
   assert.equal(masterUnread(tk({ updated_at: "2026-11-20T11:00:00+00:00" }), "2026-11-20T10:00:00+00:00"), true);
   assert.equal(masterUnread(tk({ status: "in_esame", messages: [msg("master")] }), undefined), false);
-  assert.equal(masterUnread(tk({ status: "in_esame", messages: [msg("master"), msg("giocatore")] }), undefined), true);
-  assert.equal(masterUnread(tk({ status: "risolta", messages: [msg("giocatore")] }), undefined), false);
+  assert.equal(masterUnread(tk({ status: "in_esame", messages: [msg("master"), msg("player")] }), undefined), true);
+  assert.equal(masterUnread(tk({ status: "risolta", messages: [msg("player")] }), undefined), false);
   assert.equal(masterUnread(tk({ archived_at: "2026-11-21T00:00:00+00:00" }), undefined), false);
 });
 
@@ -79,8 +79,7 @@ test("ordine: prima le da leggere, poi dalla più recente", () => {
   assert.deepEqual(sortTickets([a, b, c], "master", seen).map((t) => t.id), [1, 2, 3]);
 });
 
-test("totale attive e validazione della nuova richiesta", () => {
-  assert.equal(activeTotal({ aperta: 1, in_esame: 2, risolta: 3, respinta: 4, ritirata: 5, archivio: 100 }), 15);
+test("validazione della nuova richiesta", () => {
   const lim = { title: 10, body: 20 };
   assert.match(newTicketError("  a   ", "x", lim) ?? "", /almeno 3/);
   assert.match(newTicketError("abcdefghijk", "x", lim) ?? "", /troppo lungo/);
@@ -120,7 +119,8 @@ test("richieste di incantesimo: si chiudono con l'approvazione e si correggono c
   const { isFormKind, canReviseIncanto, KIND_GROUPS } = await import("../src/lib/richieste.ts");
   const inc = tk({ kind: "incanto" });
   assert.equal(isFormKind("incanto"), true);
-  assert.equal(isFormKind("evoluzione"), true);
+  assert.equal(isFormKind("decisione"), true);
+  assert.equal(isFormKind("evoluzione"), false);  // il vecchio flusso non ha più un modulo: si chiude come le altre
   assert.equal(isFormKind("regola"), false);
   // titolo e testo li scrive il server dalla bozza: niente «Modifica titolo e testo»
   assert.equal(canEdit(inc), false);

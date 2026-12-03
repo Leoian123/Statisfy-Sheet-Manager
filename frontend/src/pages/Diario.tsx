@@ -1,5 +1,5 @@
 /* Diario dell'avventuriero: appunti in stile blog di giocatori e Master, con allegati (tiri, oggetti, titoli, skill,
-   talenti, quest) salvati dal server come istantanee.
+   talenti, missioni per id, D255) salvati dal server come istantanee.
    - Timeline per sessione ("Sessione 15"), pagine fissate in cima; "Mostra altre" carica a blocchi di 20.
    - Filtri: testo, Tutto / Le mie / Del gruppo, personaggio, tag.
    - "Nuova pagina": compositore chiuso finché non serve (la bozza resta se lo richiudi); Ctrl+Invio salva.
@@ -22,7 +22,7 @@ import { Win } from "../components/Win";
 import { rarityKey } from "../lib/format";
 import {
   KIND_ICON, KIND_ONE, KINDS, LIMITS, NEEDS_CHAR, addTags, filterCandidates, fmtWhen, fromSnapshots, groupBySession, isLong,
-  mergePage, pickKey, prefillFromQuery, pruneForChar, samePicks, toRefs, togglePick, type Picked,
+  mergePage, missioneDaQuery, pickKey, prefillFromQuery, pruneForChar, samePicks, toRefs, togglePick, type Picked,
 } from "../lib/diario";
 import "../styles/diario.css";
 
@@ -111,15 +111,18 @@ export function Diario() {
   const [seed, setSeed] = useState<Seed | null>(null);
   const [seedKey, setSeedKey] = useState(0);
 
-  // "Annota nel diario": ?char=&roll= apre il compositore con il tiro allegato, poi l'URL si ripulisce.
+  // "Annota nel diario": ?char=&roll= apre il compositore con il tiro allegato (con &missione= la missione, D255),
+  // poi l'URL si ripulisce.
   useEffect(() => {
     if (!chars || !user) return;
     const { charId, rollId, nodo } = prefillFromQuery(params);
-    if (charId == null && rollId == null && nodo == null) return;
+    const missione = missioneDaQuery(params);
+    if (charId == null && rollId == null && nodo == null && missione == null) return;
     const ch = charId != null && ownChars.some((c) => c.id === charId) ? charId : null;
     const s = emptySeed(ch ?? defaultChar);
     if (rollId) s.picked = [{ kind: "roll", ref: rollId, label: `Tiro #${rollId}`, detail: "", rarity: null }];
     if (nodo) s.picked = [...s.picked, { kind: "png", ref: nodo.ref, label: nodo.nome, detail: "", rarity: null }];
+    if (missione) s.picked = [...s.picked, { kind: "quest", ref: missione.ref, label: missione.titolo, detail: "", rarity: null }];
     setSeed(s);
     setSeedKey((k) => k + 1);
     setOpen(true);
@@ -141,7 +144,7 @@ export function Diario() {
     <div className="dj-root">
       <Win og title="Diario dell'avventuriero">
         <div className="dj-intro">
-          <p className="small muted">Appunti della campagna: scrivi cosa è successo e allega tiri, oggetti, titoli, skill, talenti, quest e le persone della tua mappa dei legami.</p>
+          <p className="small muted">Appunti della campagna: scrivi cosa è successo e allega tiri, oggetti, titoli, skill, talenti, missioni e le persone della tua mappa dei legami.</p>
           {!open && (
             <button type="button" className="btn primary dj-new" onClick={() => setOpen(true)} aria-expanded={false} aria-controls="dj-composer">
               ＋ Nuova pagina

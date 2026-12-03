@@ -7,6 +7,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
+import { ParadigmPicker } from "./ParadigmPicker";
+import { nRes } from "../../lib/format";
+import { chiaveUso } from "../../lib/paradigma";
+import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { ni, shieldOf, statusText } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
@@ -26,7 +30,8 @@ interface Props {
   actor: Combatant | null;
   sel: string[];
   setSel: (ids: string[]) => void;
-  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean) => Promise<unknown>;
+  /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito). */
+  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[]) => Promise<unknown>;
   onStop: (abilita: string) => void;
   onEndTurn: () => void;
   canEnd: boolean;
@@ -39,6 +44,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   const curId = st.ordine[st.turno];
   const [cmd, setCmd] = useState<Cmd | null>(null);
   const [abName, setAbName] = useState<string | null>(null);
+  const [nodi, setNodi] = useState<number[]>([]);
   const [focus, setFocus] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -48,22 +54,22 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   const myTurn = !!actor && actor.id === curId;
   const forza = battle.master && !!actor && !myTurn;
   const usable = actor ? actor.abilita.filter((a) => a.tipo !== "passiva") : [];
-  const ab = usable.find((a) => a.nome === abName) ?? null;
+  const ab = usable.find((a) => a.id === abName) ?? null;
   const pool = useMemo(() => (actor ? targetPool(battle, actor, ab) : []), [battle, actor, ab]);
   const maxT = maxTargets(ab);
   const chosen = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
   const why = actor && ab ? blocked(actor, ab, myTurn, forza) : null;
 
   // Nuovo turno o nuovo attore: si riparte dal menu dei comandi
-  useEffect(() => { setCmd(null); setAbName(null); setVals({}); setPv(null); setTable(false); }, [actor?.id, st.round, st.turno]);
+  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setVals({}); setPv(null); setTable(false); }, [actor?.id, st.round, st.turno]);
 
   // Anteprima dal server a ogni cambio di abilità, bersagli o stato
-  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}`;
+  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}`;
   useEffect(() => {
     if (!actor || !ab) { setPv(null); setPvErr(null); return; }
     let alive = true;
     const t = window.setTimeout(() => {
-      battleApi.preview(battle.id, actor.id, ab.nome, chosen)
+      battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi)
         .then((p) => { if (alive) { setPv(p); setPvErr(null); } })
         .catch((e) => { if (alive) { setPv(null); setPvErr(errorText(e)); } });
     }, 200);
@@ -79,7 +85,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   }
   function pickAb(a: CombatAbility) {
     if (!actor) return;
-    setAbName(a.nome);
+    setAbName(a.id);
+    setNodi([]);
     setVals({});
     const p = targetPool(battle, actor, a);
     const keep = sel.filter((id) => p.some((x) => x.id === id)).slice(0, maxTargets(a) || 20);
@@ -97,7 +104,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
     if (!ab) return;
     const tiri: Record<string, number> = {};
     if (table) for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    await onAct(ab.nome, chosen, tiri, forza);
+    await onAct(ab.id, chosen, tiri, forza, nodi);
     setCmd(null);
     setAbName(null);
   }
@@ -112,7 +119,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
       targeting && !can ? "dim" : "", can && !on ? "can" : "", c.vivo ? "" : "down", focus === c.id ? "focus" : ""].filter(Boolean).join(" ");
     return (
       <button key={c.id} type="button" className={cls} onClick={() => clickToken(c)} aria-pressed={on || focus === c.id}
-        title={`${c.nome} · HP ${ni(c.hp)}/${ni(c.hp_max)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
+        title={`${c.nome} · HP ${nRes(c.hp)}/${ni(c.hp_max)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
         {c.id === curId && <span className="b1-arrow" aria-hidden="true">▶</span>}
         <span className="b1-sp">{initials(c.nome)}</span>
         <span className="b1-tn">{c.nome}</span>
@@ -147,11 +154,11 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           {party.map((c) => (
             <div key={c.id} className={`b1-srow${c.id === actor?.id ? " me" : ""}${c.vivo ? "" : " down"}`}>
               <b>{c.nome}</b>
-              <span className="b1-sb" title={`HP ${ni(c.hp)}/${ni(c.hp_max)}${shieldOf(c) ? ` + scudo ${ni(shieldOf(c))}` : ""}`}>
-                <small>HP {ni(c.hp)}</small><i className="hp"><em style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></i>
+              <span className="b1-sb" title={`HP ${nRes(c.hp)}/${ni(c.hp_max)}${shieldOf(c) ? ` + scudo ${nRes(shieldOf(c))}` : ""}`}>
+                <small>HP {nRes(c.hp)}</small><i className="hp"><em style={{ width: `${pct(c.hp, c.hp_max)}%` }} /></i>
               </span>
-              <span className="b1-sb" title={`MP ${ni(c.mp)}/${ni(c.mp_max)} · SP ${ni(c.sp)}/${ni(c.sp_max)}`}>
-                <small>MP {ni(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
+              <span className="b1-sb" title={`MP ${nRes(c.mp)}/${ni(c.mp_max)} · SP ${nRes(c.sp)}/${ni(c.sp_max)}`}>
+                <small>MP {nRes(c.mp)}</small><i className="mp"><em style={{ width: `${pct(c.mp, c.mp_max)}%` }} /></i>
               </span>
             </div>
           ))}
@@ -178,18 +185,20 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           {!cmd && <span className="xs muted">{actor ? "Scegli un comando." : ""}</span>}
           {cmd === "mantieni" && actor?.mantenuti.map((m) => (
             <div key={m.abilita} className="b1-si row-between">
-              <span>↻ {m.abilita} <small className="muted">{m.turni}t</small></span>
+              <span>↻ {m.nome ?? m.abilita} <small className="muted">{m.turni}t</small></span>
               <button type="button" className="btn ghost" disabled={busy} onClick={() => onStop(m.abilita)}>Interrompi</button>
             </div>
           ))}
           {cmd && cmd !== "mantieni" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
-            const cd = actor?.cooldown?.[a.nome];
+            const cd = actor?.cooldown?.[chiaveUso(a)];
+            const scorre = !!cd || !!actor?.ricarica_lunga?.[chiaveUso(a)];
+            const restano = usiInRicarica(a, scorre);  // D96: la ricarica scorre, ma restano usi
             return (
-              <button key={a.nome} type="button" className={`b1-si${abName === a.nome ? " on" : ""}${no ? " off" : ""}`}
-                onClick={() => pickAb(a)} title={[a.descrizione, no ? `Ora non disponibile: ${no}` : "", a.testo ? "Senza meccanica: effetto applicato dal Master" : ""].filter(Boolean).join("\n")}>
-                <span>{abName === a.nome ? "▶ " : ""}{a.nome}{a.testo && <small className="muted"> · testo</small>}</span>
-                <small className="muted">{cd ? `⏳${cd}` : costText(a).replace("gratis", "")}</small>
+              <button key={a.id} type="button" className={`b1-si${abName === a.id ? " on" : ""}${no ? " off" : ""}`}
+                onClick={() => pickAb(a)} title={[a.descrizione, testoUsi(a, scorre), no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>
+                <span>{abName === a.id ? "▶ " : ""}{a.nome}</span>
+                <small className="muted">{cd ? `⏳${cd}${restano ? ` · ${quantiUsi(restano)}` : ""}` : restano ? `⏳ · ${quantiUsi(restano)}` : costText(a).replace("gratis", "")}</small>
               </button>
             );
           })}
@@ -207,7 +216,8 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
               {hit != null && <> · {hit}% di colpire</>}
             </span>
           </div>
-          {ab.testo && <p className="xs muted">Senza meccanica: paga il costo e scrive l'effetto nel registro; lo applichi tu.</p>}
+          <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
+          {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
           {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
           {why && <p className="hint warn">{why}</p>}
           {table && pv && (

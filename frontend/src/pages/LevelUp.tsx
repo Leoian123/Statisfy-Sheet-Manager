@@ -20,7 +20,7 @@ export function LevelUp() {
     <div className="stack" style={{ gap: 16 }}>
       <div className="lu-head">
         <h1>Level up</h1>
-        <p className="muted small">{char.name} · {char.classe} · Livello {n(char.level)}. Le modifiche vengono salvate sul server.</p>
+        <p className="muted small">{char.name} · {char.classe || "senza classe"} · Livello {n(char.level)}. Le modifiche vengono salvate sul server.</p>
       </div>
       <div className="lu-level-wrap"><LevelWin key={char.id} c={char} onChange={setChar} /></div>
     </div>
@@ -54,7 +54,7 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
     setStale(true);
     const t = window.setTimeout(() => {
       const stats = c.stats.map((r) => ({ ...r, investiti: r.investiti + (pending[r.code] || 0) }));
-      api.preview({ stats, item_bonus: c.item_bonus, equip: c.equip, magia: c.magia, inventory: c.inventory })
+      api.preview({ stats, magia: c.magia })
         .then((r) => { setAfter(r); setPreviewErr(null); })
         .catch((e) => setPreviewErr(errorText(e)))
         .finally(() => setStale(false));

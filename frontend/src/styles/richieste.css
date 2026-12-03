@@ -116,3 +116,9 @@
 @media (max-width: 760px) {
   .in-root .btn, .in-root .wz-step, .in-root .pick, .in-root .input { min-height: 44px; }
 }
+
+/* Richieste di decisione (D13): contesto, modulo delle modifiche, i tre esiti */
+.rq-dec, .rq-dec-form, .rq-dec-mod { min-width: 0; }
+.rq-dec-mod { padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel-2); }
+.rq-dec-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); min-width: 0; }
+.rq-json { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; max-height: 240px; overflow-y: auto; }

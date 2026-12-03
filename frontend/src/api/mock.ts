@@ -1,9 +1,15 @@
 // Mock in memoria del backend, attivo solo con VITE_MOCK=1 (npm run dev:mock).
 // Simula il server: qui (e solo qui) le regole sono replicate dal mockup per poter sviluppare senza backend.
 import type {
-  Campaign, Character, CharacterSummary, Derived, DerivedFmt, Effect, EquipTypeDef, InventoryItem, ItemPreview, Issue, Npc,
-  Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, SlotKey, StatRow, User,
+  Campaign, Character, CharacterSummary, ClassDef, Derived, DerivedFmt, Issue, Npc,
+  OwnedResource, RegnoBreve, RegnoPartenza, Resources, Roll, RollCall, RollCrit, RollMod, RollRequest, RulesConfig, SlotDef, StatRow, User,
 } from "./types";
+
+/* La modalità dimostrativa non ha il catalogo degli oggetti (revisione 0049, pacchetti A e C): la scheda esce con
+   `oggetti` vuoto e nessuna formula legge un oggetto. «Difesa equip» e «Blocco scudo» restano nelle formule e valgono
+   0, come nel server (scelta 3043). */
+type Equip = { difesa: number; difesaMagica: number; blocco: number };
+const SENZA_EQUIP: Equip = { difesa: 0, difesaMagica: 0, blocco: 0 };
 
 type Res = { status: number; data: unknown };
 
@@ -11,7 +17,7 @@ type Res = { status: number; data: unknown };
 const SOURCES = ["iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "oggetti"] as const;
 const statTotal = (r: Partial<StatRow>) => SOURCES.reduce((s, k) => s + (Number(r[k]) || 0), 0);
 
-type Calc = { t: Record<string, number>; eq: Character["equip"]; mg: Character["magia"]; has: (code: string) => boolean };
+type Calc = { t: Record<string, number>; eq: Equip; mg: Character["magia"]; has: (code: string) => boolean };
 interface Def {
   key: string; label: string; fmt: DerivedFmt; src: string; cap?: number; disputed?: boolean;
   /** derivata di una statistica avanzata: vale solo se il PG ha quella statistica */
@@ -25,8 +31,8 @@ const DEFS: Def[] = [
   { key: "mp", label: "Mana (MP) max", fmt: "int", src: "Regole", calc: ({ t }) => 50 + t.INT * 10, formula: f("50 + INT×10") },
   { key: "sp", label: "Stamina (SP) max", fmt: "int", src: "Regole (confermata il 19/11/2026)", calc: ({ t }) => 50 + (t.STR + t.DEX) * 5, formula: f("50 + (STR+DEX)×5") },
   { key: "carico", label: "Carico massimo", fmt: "kg", src: "Regole", calc: ({ t }) => 50 + t.STR * 2, formula: f("50 + STR×2 kg") },
-  // Con la Fortuna (LCK) l'Evasione è (DEX + LCK)/20, come nel foglio Excel di Dante
-  { key: "evasione", label: "Evasione", fmt: "pct", src: "Regole + Excel (Fortuna)", calc: ({ t }) => (t.DEX + (t.LCK ?? 0)) / 20,
+  // Con la Fortuna (LCK) l'Evasione è (DEX + LCK)/20
+  { key: "evasione", label: "Evasione", fmt: "pct", src: "Regole", calc: ({ t }) => (t.DEX + (t.LCK ?? 0)) / 20,
     formula: ({ has }) => (has("LCK") ? "(DEX + LCK) / 20 %" : "DEX / 20 %"),
     explain: ({ t, has }) => (has("LCK") ? `(${t.DEX} + ${t.LCK}) / 20` : `${t.DEX} / 20`) },
   { key: "precisione", label: "Precisione", fmt: "pct", src: "Regole", calc: ({ t }) => 70 + t.DEX / 10, formula: f("70 + DEX/10 %") },
@@ -49,18 +55,17 @@ const DEFS: Def[] = [
   { key: "blocco", label: "Prob. blocco", fmt: "pct", src: "Regole (decisa il 19/11/2026)", cap: 75,
     calc: ({ t, eq }) => (eq.blocco > 0 ? eq.blocco + t.STR / 40 : 0), formula: f("Blocco scudo + STR/40 % (solo con scudo, max 75%)"),
     explain: ({ t, eq }) => (eq.blocco > 0 ? `${eq.blocco} + ${t.STR}/40` : "nessuno scudo equipaggiato → 0"), note: f("Un blocco riuscito annulla il colpo.") },
-  { key: "attacchi", label: "Attacchi per turno", fmt: "dec", src: "Excel", calc: ({ t }) => 1 + t.DEX * 0.005, formula: f("1 + DEX×0.005") },
-  { key: "velocita", label: "Velocità movimento", fmt: "pct", src: "Excel", calc: ({ t }) => 100 + t.DEX / 5, formula: f("100 + DEX/5 %") },
-  { key: "resVeleni", label: "Res. veleni", fmt: "pct", src: "Excel", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 %") },
-  { key: "resElementi", label: "Res. elementi", fmt: "pct", src: "Excel", calc: ({ t }) => t.VIT / 10, formula: f("VIT / 10 %") },
-  // Derivate delle statistiche avanzate (formule dei fogli Excel)
-  { key: "bonusFortuna", label: "Bonus Fortuna sui tiri", fmt: "dec", src: "Excel (Dante)", onlyIf: "LCK", calc: ({ t }) => t.LCK / 100, formula: f("LCK / 100"),
-    note: f("Nel foglio di Dante la cella calcola LCK/100, ma la descrizione dice LCK/10: da confermare.") },
-  { key: "ki", label: "KI max", fmt: "int", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => 100 + t.KI * 8, formula: f("100 + KI×8"),
+  { key: "attacchi", label: "Attacchi per turno", fmt: "dec", src: "Regole", calc: ({ t }) => 1 + t.DEX * 0.005, formula: f("1 + DEX×0.005") },
+  { key: "velocita", label: "Velocità movimento", fmt: "pct", src: "Regole", calc: ({ t }) => 100 + t.DEX / 5, formula: f("100 + DEX/5 %") },
+  { key: "resVeleni", label: "Res. veleni", fmt: "pct", src: "Regole", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 %") },
+  { key: "resElementi", label: "Res. elementi", fmt: "pct", src: "Regole", calc: ({ t }) => t.VIT / 10, formula: f("VIT / 10 %") },
+  // Derivate delle statistiche avanzate
+  { key: "bonusFortuna", label: "Bonus Fortuna sui tiri", fmt: "dec", src: "Regole", onlyIf: "LCK", calc: ({ t }) => t.LCK / 100, formula: f("LCK / 100") },
+  { key: "ki", label: "KI max", fmt: "int", src: "Regole", onlyIf: "KI", calc: ({ t }) => 100 + t.KI * 8, formula: f("100 + KI×8"),
     note: f("Risorsa come Vita e Mana: si spende in combattimento e rigenera a fine turno.") },
-  { key: "kiCombat", label: "Regen KI in combattimento", fmt: "dec", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => t.VIT / 30, formula: f("VIT / 30 a turno") },
-  { key: "kiFuori", label: "Regen KI fuori combattimento", fmt: "permin", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => t.VIT / 15, formula: f("VIT / 15 al minuto") },
-  { key: "kiMeditazione", label: "Regen KI in meditazione", fmt: "permin", src: "Excel (Corax)", onlyIf: "KI", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 al minuto") },
+  { key: "kiCombat", label: "Regen KI in combattimento", fmt: "dec", src: "Regole", onlyIf: "KI", calc: ({ t }) => t.VIT / 30, formula: f("VIT / 30 a turno") },
+  { key: "kiFuori", label: "Regen KI fuori combattimento", fmt: "permin", src: "Regole", onlyIf: "KI", calc: ({ t }) => t.VIT / 15, formula: f("VIT / 15 al minuto") },
+  { key: "kiMeditazione", label: "Regen KI in meditazione", fmt: "permin", src: "Regole", onlyIf: "KI", calc: ({ t }) => t.VIT / 5, formula: f("VIT / 5 al minuto") },
 ];
 
 function totalsOf(stats: Partial<StatRow>[]): Record<string, number> {
@@ -68,10 +73,10 @@ function totalsOf(stats: Partial<StatRow>[]): Record<string, number> {
   for (const r of stats) if (r.code) o[r.code] = statTotal(r);
   return o;
 }
-function derivedOf(stats: Partial<StatRow>[], ib: Record<string, number> = {}, eq?: Partial<Character["equip"]>, mg?: Partial<Character["magia"]>): Derived[] {
+function derivedOf(stats: Partial<StatRow>[], ib: Record<string, number> = {}, eq?: Partial<Equip>, mg?: Partial<Character["magia"]>): Derived[] {
   const x: Calc = {
     t: totalsOf(stats),
-    eq: { difesa: 0, difesaMagica: 0, blocco: 0, ...(eq || {}) },
+    eq: { ...SENZA_EQUIP, ...(eq || {}) },
     mg: { nucleo: 0, talenti: 0, ...(mg || {}) },
     has: (code) => stats.some((r) => r.code === code),
   };
@@ -88,7 +93,7 @@ function derivedOf(stats: Partial<StatRow>[], ib: Record<string, number> = {}, e
 }
 
 
-/* ---------- Equipaggiamento (copia di backend/app/rules.py) ---------- */
+/* ---------- Gli slot (copia di backend/app/rules.SLOTS) ---------- */
 const SLOT_DEFS: SlotDef[] = [
   { key: "testa", label: "Testa", side: "left" }, { key: "collo", label: "Collo", side: "left" },
   { key: "spalle", label: "Spalle", side: "left" }, { key: "mantello", label: "Mantello", side: "left" },
@@ -99,145 +104,10 @@ const SLOT_DEFS: SlotDef[] = [
   { key: "ninnolo1", label: "Ninnolo", side: "bottom" }, { key: "ninnolo2", label: "Ninnolo", side: "bottom" },
   { key: "manoPrincipale", label: "Mano principale", side: "bottom" }, { key: "manoSecondaria", label: "Mano secondaria", side: "bottom" },
 ];
-const MAIN: SlotKey = "manoPrincipale";
-const OFF: SlotKey = "manoSecondaria";
-const et = (key: string, label: string, slots: SlotKey[], two_handed = false): EquipTypeDef => ({ key, label, slots, two_handed });
-const EQUIP_TYPES: EquipTypeDef[] = [
-  et("elmo", "Elmo", ["testa"]), et("amuleto", "Amuleto", ["collo"]), et("spallacci", "Spallacci", ["spalle"]),
-  et("mantello", "Mantello", ["mantello"]), et("corazza", "Corazza / Veste", ["torso"]), et("bracciali", "Bracciali", ["polsi"]),
-  et("guanti", "Guanti", ["mani"]), et("cintura", "Cintura", ["cintura"]), et("gambali", "Gambali", ["gambe"]),
-  et("stivali", "Stivali", ["piedi"]), et("anello", "Anello", ["anello1", "anello2"]), et("ninnolo", "Ninnolo", ["ninnolo1", "ninnolo2"]),
-  et("unaMano", "Una mano", [MAIN, OFF]), et("manoPrincipale", "Mano principale", [MAIN]), et("dueMani", "Due mani", [MAIN], true),
-  et("scudo", "Scudo", [OFF]), et("tenuto", "Tenuto in mano secondaria", [OFF]),
-];
-const ET: Record<string, EquipTypeDef> = Object.fromEntries(EQUIP_TYPES.map((t) => [t.key, t]));
-const FORMULA_KEYS = ["difesa", "difesaMagica", "blocco"] as const;
-const CONSUMABLE_TYPES = ["Cibo", "Pozione", "Consumabile", "Bevanda", "Pergamena"];
-const slotLabel = (k: string) => SLOT_DEFS.find((x) => x.key === k)?.label ?? k;
-
-let itemSeq = 1;
-type ItemIn = Partial<InventoryItem> & { name: string };
-function mkItem(p: ItemIn): InventoryItem {
-  const it: InventoryItem = {
-    id: p.id || `mk-${itemSeq++}`, rarity: "Comune", type: "", category: "altro", equip_type: null, slot: null, stats: {}, bonus: {},
-    req: {}, durability: null, weapon_base: null, weight: 0, qty: 1, desc: null, stats_text: "", unmet: [], ...p,
-  };
-  it.category = p.category || (it.equip_type ? "equipaggiamento" : CONSUMABLE_TYPES.includes(it.type) ? "consumabili" : it.type === "Materiale" ? "materiali" : "altro");
-  return it;
-}
-const etOf = (it: InventoryItem) => (it.equip_type ? ET[it.equip_type] : undefined);
-const twoHanded = (it: InventoryItem) => !!etOf(it)?.two_handed;
-const worn = (it: InventoryItem) => !!it.slot && !!etOf(it)?.slots.includes(it.slot);
-function eqMap(inv: InventoryItem[]): Partial<Record<SlotKey, string>> {
-  const m: Partial<Record<SlotKey, string>> = {};
-  for (const it of inv) if (worn(it)) { m[it.slot!] = it.id; if (twoHanded(it)) m[OFF] = it.id; }
-  return m;
-}
-const occupant = (inv: InventoryItem[], slot: SlotKey) => { const id = eqMap(inv)[slot]; return id ? inv.find((x) => x.id === id) : undefined; };
-
-type RulesIn = { stats: StatRow[]; equip: Character["equip"]; item_bonus: Record<string, number>; magia: Character["magia"]; inventory: InventoryItem[]; level: number };
-function applied(c: RulesIn) {
-  const st: Record<string, number> = {};
-  const eq = { ...c.equip };
-  const ib: Record<string, number> = { ...c.item_bonus };
-  for (const it of c.inventory) {
-    if (!worn(it)) continue;
-    for (const [k, v] of Object.entries(it.stats)) st[k] = (st[k] || 0) + v;
-    for (const [k, v] of Object.entries(it.bonus)) {
-      if ((FORMULA_KEYS as readonly string[]).includes(k)) eq[k as keyof typeof eq] += v;
-      else ib[k] = (ib[k] || 0) + v;
-    }
-  }
-  return { stats: c.stats.map((r) => ({ ...r, oggetti: st[r.code] || 0 })), equip: eq, item_bonus: ib };
-}
-const derivedFor = (c: RulesIn) => { const a = applied(c); return derivedOf(a.stats, a.item_bonus, a.equip, c.magia); };
-function unmetOf(c: RulesIn, it: InventoryItem, t = totalsOf(applied(c).stats)): string[] {
-  return Object.entries(it.req).filter(([k, v]) => (k === "level" ? c.level : t[k] ?? 0) < v).map(([k, v]) => (k === "level" ? `Livello ${v}` : `${k} ${v}`));
-}
-class EqErr extends Error {}
-const wrongSlot = (it: InventoryItem, slot: string) =>
-  new EqErr(`${it.name} (${etOf(it)?.label}) non va nello slot ${slotLabel(slot)}. Slot ammessi: ${(etOf(it)?.slots || []).map(slotLabel).join(", ")}.`);
-function equipOp(c: RulesIn, id: string, slot?: SlotKey): InventoryItem[] {
-  const inv = clone(c.inventory);
-  const it = inv.find((x) => x.id === id);
-  if (!it) throw new EqErr("Oggetto non trovato nell'inventario.");
-  const t = etOf(it);
-  if (!t) throw new EqErr(`${it.name}: oggetto non equipaggiabile.`);
-  if (it.qty !== 1) throw new EqErr(`${it.name}: si può equipaggiare solo un oggetto singolo (quantità 1).`);
-  if (slot && !t.slots.includes(slot)) throw wrongSlot(it, slot);
-  if (it.slot) return !slot || slot === it.slot ? inv : moveOp({ ...c, inventory: inv }, it.slot, slot);
-  const unmet = unmetOf(c, it);
-  if (unmet.length) throw new EqErr(`Impossibile equipaggiare ${it.name}: requisiti non soddisfatti (${unmet.join(", ")}).`);
-  const clear = (k: SlotKey) => { const o = occupant(inv, k); if (o) o.slot = null; };
-  let target: SlotKey;
-  if (t.two_handed) { target = MAIN; clear(MAIN); clear(OFF); }
-  else {
-    const m = eqMap(inv);
-    target = slot || t.slots.find((k) => !m[k]) || t.slots[0];
-    if (target === MAIN || target === OFF) { const main = occupant(inv, MAIN); if (main && twoHanded(main)) main.slot = null; }
-    clear(target);
-  }
-  it.slot = target;
-  return inv;
-}
-function unequipOp(c: RulesIn, slot: SlotKey): InventoryItem[] {
-  const inv = clone(c.inventory);
-  const it = occupant(inv, slot);
-  if (!it) throw new EqErr(`Lo slot ${slotLabel(slot)} è vuoto.`);
-  it.slot = null;
-  return inv;
-}
-function moveOp(c: RulesIn, from: SlotKey, to: SlotKey): InventoryItem[] {
-  const inv = clone(c.inventory);
-  const it = occupant(inv, from);
-  if (!it) throw new EqErr(`Lo slot ${slotLabel(from)} è vuoto.`);
-  if (from === to) throw new EqErr("Lo slot di partenza e quello di arrivo coincidono.");
-  if (twoHanded(it)) throw new EqErr(`${it.name} è un'arma a due mani: occupa entrambe le mani e non si sposta.`);
-  if (!etOf(it)!.slots.includes(to)) throw wrongSlot(it, to);
-  const other = occupant(inv, to);
-  if (other) other.slot = !twoHanded(other) && etOf(other)!.slots.includes(from) ? from : null;
-  it.slot = to;
-  return inv;
-}
-function finalVals(c: RulesIn) {
-  const a = applied(c);
-  return { stats: totalsOf(a.stats), der: Object.fromEntries(derivedOf(a.stats, a.item_bonus, a.equip, c.magia).map((d) => [d.key, d.value])) as Record<string, number> };
-}
-function diff(a: Record<string, number>, b: Record<string, number>) {
-  const o: Record<string, number> = {};
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = (b[k] || 0) - (a[k] || 0); if (Math.abs(d) > 1e-9) o[k] = d; }
-  return o;
-}
-function previews(c: RulesIn): Record<string, ItemPreview> {
-  const before = finalVals(c);
-  const out: Record<string, ItemPreview> = {};
-  for (const it of c.inventory) {
-    if (it.slot || !etOf(it)) continue;
-    try {
-      const inv = equipOp(c, it.id);
-      const after = finalVals({ ...c, inventory: inv });
-      const was = new Set(Object.values(eqMap(c.inventory)));
-      const now = new Set(Object.values(eqMap(inv)));
-      const replaces = c.inventory.filter((x) => was.has(x.id) && !now.has(x.id)).map((x) => x.name);
-      out[it.id] = { ok: true, error: null, unmet: [], slot: inv.find((x) => x.id === it.id)!.slot, replaces, stats: diff(before.stats, after.stats), derived: diff(before.der, after.der) };
-    } catch (e) {
-      out[it.id] = { ok: false, error: (e as Error).message, unmet: unmetOf(c, it), slot: null, replaces: [], stats: {}, derived: {} };
-    }
-  }
-  return out;
-}
-function startingEquipment(c: RulesIn): InventoryItem[] {
-  let inv = c.inventory;
-  for (const it of c.inventory) {
-    const t = etOf(it);
-    if (!t) continue;
-    const m = eqMap(inv);
-    const free = t.slots.find((k) => !m[k]);
-    if (!free || (t.two_handed && m[OFF])) continue;
-    try { inv = equipOp({ ...c, inventory: inv }, it.id, free); } catch { /* requisiti non soddisfatti: resta in borsa */ }
-  }
-  return inv;
-}
+type RulesIn = { stats: StatRow[]; magia: Character["magia"]; level: number };
+/** Le statistiche con la colonna «Oggetti» a 0: nessun oggetto dà statistiche finché non arriva il pacchetto B. */
+const applied = (c: RulesIn) => ({ stats: c.stats.map((r) => ({ ...r, oggetti: 0 })) });
+const derivedFor = (c: RulesIn) => derivedOf(applied(c).stats, {}, SENZA_EQUIP, c.magia);
 
 const POWER_RANKS = [
   { min: 1, name: "Soldato Semplice" }, { min: 100, name: "Guerriero Scelto" }, { min: 200, name: "Guerriero Importante" },
@@ -248,7 +118,6 @@ const powerRank = (lvl: number) => [...POWER_RANKS].reverse().find((r) => lvl >=
 const RULES: RulesConfig = {
   creation: { base: 10, bonus_points: 20, min: 1, name_min: 3, name_max: 15 },
   level: { auto_per_level: 1, free_per_level: 10, talent_every: 5 },
-  regen: { mp_pct: 15, sp_pct: 25 },
   sources: [
     { key: "iniziale", label: "Iniziale", help: "Valore di partenza della statistica" },
     { key: "creazione", label: "Creazione", help: "Punti bonus assegnati in creazione (20 da distribuire)" },
@@ -265,45 +134,34 @@ const RULES: RulesConfig = {
     name: name as string, key: String(name).toLowerCase().replace(/\s+/g, ""), grade: grade as number,
     weapon_base: [a as number, b as number | null], creature_mult: Math.pow(grade as number, 3),
   })),
-  classes: [
-    { id: "guerriero", name: "Guerriero", skill: "Attacco Possente", skill_text: "+50% danno fisico", cost: "15 SP", cooldown: 3,
-      equip: [
-        { name: "Spada di Ferro", type: "Arma", equip_type: "unaMano", weapon_base: 20, req: { STR: 15 }, weight: 3, stats_text: "Una mano · Base 20" },
-        { name: "Armatura di Cuoio Rinforzato", type: "Armatura", equip_type: "corazza", bonus: { difesa: 5 }, weight: 5, stats_text: "Difesa 5" },
-        { name: "Scudo di Legno", type: "Scudo", equip_type: "scudo", bonus: { blocco: 20 }, weight: 4, stats_text: "Blocco 20%" }] },
-    { id: "mago", name: "Mago", skill: "Dardo Magico", skill_text: "Colpisce sempre", cost: "20 MP", cooldown: 1,
-      equip: [
-        { name: "Bastone di Frassino", type: "Arma", equip_type: "dueMani", weapon_base: 18, req: { INT: 15 }, weight: 3, stats_text: "Due mani · Base 18 · +10% Mana" },
-        { name: "Vesti di Stoffa", type: "Armatura", equip_type: "corazza", bonus: { difesaMagica: 2 }, weight: 2, stats_text: "+3 Regen Mana" },
-        { name: "Grimorio Basilare", type: "Libro", equip_type: null, weight: 1, stats_text: "Dardo Magico + 2 slot liberi" }] },
-    { id: "ladro", name: "Ladro", skill: "Colpo Furtivo", skill_text: "+100% critico se non visto", cost: "10 SP", cooldown: 2,
-      equip: [
-        { name: "Daga Affilata", type: "Arma", equip_type: "unaMano", weapon_base: 15, bonus: { critico: 5 }, req: { DEX: 15 }, weight: 1, stats_text: "Una mano · Base 15 · +5% Critico" },
-        { name: "Armatura di Cuoio Morbido", type: "Armatura", equip_type: "corazza", bonus: { evasione: 10 }, weight: 4, stats_text: "+10% Evasione" },
-        { name: "Kit da Scasso", type: "Strumento", equip_type: null, weight: 1, stats_text: "Grimaldelli e lime" }] },
-    { id: "chierico", name: "Chierico", skill: "Cura Minore", skill_text: "Ripristina 40–60 HP", cost: "25 MP", cooldown: 1,
-      equip: [
-        { name: "Mazza Benedetta", type: "Arma", equip_type: "unaMano", weapon_base: 20, req: { STR: 12 }, weight: 3, stats_text: "Una mano · Base 20 · +10% vs non-morti" },
-        { name: "Vesti Sacre", type: "Armatura", equip_type: "corazza", bonus: { difesaMagica: 5 }, weight: 2, stats_text: "Difesa magica 5" },
-        { name: "Simbolo Sacro", type: "Accessorio", equip_type: "tenuto", weight: 0.5, stats_text: "Tenuto in mano secondaria · Focus divino" }] },
-  ],
-  kingdoms: [
-    { id: "valeria", name: "Valeria", text: "Regno d'oro e grano. Il più comune per iniziare; moneta: Corone d'Oro." },
-    { id: "qadesh", name: "Qadesh", text: "Sole e sabbia, rotte carovaniere." },
-    { id: "frostland", name: "Frostland", text: "Ghiacci del nord, popoli duri." },
-    { id: "eldermoor", name: "Eldermoor", text: "Foreste verde e oro, tradizioni antiche." },
-  ],
   positions: ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"],
   power_ranks: POWER_RANKS,
   slots: SLOT_DEFS,
-  equip_types: EQUIP_TYPES,
-  equip_formula_keys: [...FORMULA_KEYS],
-  item_categories: [
-    { key: "equipaggiamento", label: "Equipaggiamento" }, { key: "consumabili", label: "Consumabili" },
-    { key: "materiali", label: "Materiali" }, { key: "altro", label: "Altro" },
-  ],
 };
-type ClassItem = RulesConfig["classes"][number]["equip"][number] & Partial<InventoryItem>;
+/* Le classi della modalità dimostrativa: qui non c'è il catalogo, quindi restano un elenco (con un id numerico,
+   come le classi del catalogo vere). */
+const CLASSI: ClassDef[] = [
+    { id: 1, name: "Guerriero", skill: "Attacco Possente", skill_text: "+50% danno fisico", cost: "15 SP", cooldown: 3,
+      equip: [
+        { name: "Spada di Ferro", type: "Arma", weight: 3, stats_text: "Una mano · Base 20" },
+        { name: "Armatura di Cuoio Rinforzato", type: "Armatura", weight: 5, stats_text: "Difesa 5" },
+        { name: "Scudo di Legno", type: "Scudo", weight: 4, stats_text: "Blocco 20%" }] },
+    { id: 2, name: "Mago", skill: "Dardo Magico", skill_text: "Colpisce sempre", cost: "20 MP", cooldown: 1,
+      equip: [
+        { name: "Bastone di Frassino", type: "Arma", weight: 3, stats_text: "Due mani · Base 18 · +10% Mana" },
+        { name: "Vesti di Stoffa", type: "Armatura", weight: 2, stats_text: "+3 Regen Mana" },
+        { name: "Grimorio Basilare", type: "Libro", weight: 1, stats_text: "Dardo Magico + 2 slot liberi" }] },
+    { id: 3, name: "Ladro", skill: "Colpo Furtivo", skill_text: "+100% critico se non visto", cost: "10 SP", cooldown: 2,
+      equip: [
+        { name: "Daga Affilata", type: "Arma", weight: 1, stats_text: "Una mano · Base 15 · +5% Critico" },
+        { name: "Armatura di Cuoio Morbido", type: "Armatura", weight: 4, stats_text: "+10% Evasione" },
+        { name: "Kit da Scasso", type: "Strumento", weight: 1, stats_text: "Grimaldelli e lime" }] },
+    { id: 4, name: "Chierico", skill: "Cura Minore", skill_text: "Ripristina 40–60 HP", cost: "25 MP", cooldown: 1,
+      equip: [
+        { name: "Mazza Benedetta", type: "Arma", weight: 3, stats_text: "Una mano · Base 20 · +10% vs non-morti" },
+        { name: "Vesti Sacre", type: "Armatura", weight: 2, stats_text: "Difesa magica 5" },
+        { name: "Simbolo Sacro", type: "Accessorio", weight: 0.5, stats_text: "Tenuto in mano secondaria · Focus divino" }] },
+];
 
 /* ---------- Dati ---------- */
 const USERS: (User & { password: string })[] = [
@@ -311,119 +169,65 @@ const USERS: (User & { password: string })[] = [
   ...[1, 2, 3, 4, 5, 6].map((i) => ({ id: i + 1, username: `giocatore${i}`, password: `giocatore${i}`, display_name: `Giocatore ${i}`, role: "player" as const })),
 ];
 
-type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "equipped" | "item_previews">;
+/** D291, D298 (revisione 0067): i regni sono entità per id; la demo ne ha alcuni, con le loro opportunità. */
+const REGNI: RegnoPartenza[] = [
+  { id: 1, nome: "Valeria", opportunita: "Uno start semplice e frugale: il regno più comune per iniziare. Moneta: la corona." },
+  { id: 2, nome: "Qadesh", opportunita: "Terre sconfinate ed esotiche: sole, sabbia e rotte carovaniere." },
+  { id: 3, nome: "Mysteria", opportunita: "Essere buttato nella mischia: potere, segreti e dodici famiglie." },
+  { id: 4, nome: "Impero Celeste", opportunita: "Il wuxia: le arti marziali e le Tre Vie del continente orientale." },
+];
+function regnoBreve(id: number | null | undefined): RegnoBreve | null {
+  const r = REGNI.find((x) => x.id === id);
+  return r ? { id: r.id, nome: r.nome, archiviato: false } : null;
+}
+function regni(nome: string): Pick<Character, "regno_di_partenza" | "cittadinanza"> {
+  const id = REGNI.find((x) => x.nome === nome)?.id;
+  return { regno_di_partenza: regnoBreve(id), cittadinanza: regnoBreve(id) };
+}
+type Stored = Omit<Character, "derived" | "totals" | "free_points" | "power_rank" | "next_talent_level" | "oggetti" | "risorse" | "status" | "abilita" | "titoli" | "talenti" | "classi" | "razza">;
 
 const st = (code: string, name: string, kind: "base" | "avanzata", iniziale: number, creazione: number, investiti: number, levelup: number, altro: number, titoli: number, note?: string): StatRow =>
   ({ code, name, kind, iniziale, creazione, investiti, levelup, altro, titoli, oggetti: 0, note: note ?? null, total: 0 });
 
-const emptyProfile = { razza: "", eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
-const emptyLists = { titles: [], skills: [], active_skills: [], talents: [], inventory: [], pets: [], curses: [], quests: [], reputation: [] };
+const emptyProfile = { eta: "", sesso: "", patria: "", alleanze: "", capelli: "", occhi: "", abbigliamento: "", segni: "", statura: "" };
+const emptyLists = { famigli: { controllo: 1, legati: 0, esemplari: [] }, maledizioni: [], reputation: [] };
+// D344 (revisione 0074): i pet di Kelvin sono esemplari legati; le specie e le abilità nate dalla conversione sono abbozzi
+const specieMock = (id: number, nome: string) => ({ id, nome, rarita: null, rarita_nome: "", cavalcabile: false, livello_riferimento: 1, abbozzo: true });
+const abMock = (id: number, abilita_id: number, nome: string, grado: number, pct: number) =>
+  ({ id, abilita_id, nome, tipo: "skill", descrizione: "", grado, pct, x: 10, da: "sua" as const });
 
 const kelvin: Stored = {
-  id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
-  gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile }, corone: 25, scellini: 30,
+  id: 1, owner_id: 2, owner_name: "Giocatore 1", name: "Kelvin", classe: "Domatore", level: 77, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
+  gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile },
   stats: [
     st("STR", "Forza", "base", 10, 0, 84, 76, 0, 0), st("DEX", "Destrezza", "base", 10, 0, 401, 76, 0, 5),
     st("VIT", "Vitalità", "base", 10, 20, 75, 76, 0, 5), st("INT", "Intelligenza", "base", 10, 0, 0, 76, 0, 0),
     st("FIN", "Finesse", "avanzata", 0, 0, 200, 35, 354, 60, "Altro = talento Finesse IV: (somma+titoli)×1,2"),
     st("AUT", "Autorità", "avanzata", 5, 0, 0, 7, 0, 50, "Sbloccata al livello 70"),
   ],
-  // Difesa, critico ed evasione arrivano dagli oggetti equipaggiati
-  item_bonus: {}, equip: { difesa: 0, difesaMagica: 0, blocco: 0 }, magia: { nucleo: 4, talenti: 0 },
+  magia: { nucleo: 4, talenti: 0 },
   resources: { hp: 2410, mp: 640, sp: 2900 },
-  titles: [
-    { name: "Artigiano Talentuoso", rarity: "Raro", bonus: { DEX: 5, VIT: 5, FIN: 10 } },
-    { name: "Il Primo Passo verso l'Artigiano", rarity: "Raro", bonus: { FIN: 50 } },
-    { name: "Domatore delle Epoche", rarity: "Epico", bonus: { AUT: 50 } },
-  ],
-  skills: [
-    { name: "Cooking", lvl: 10, pct: "MAX", type: "Craft", passive: "Gli effetti dei consumabili ingeriti raddoppiano" },
-    { name: "Crafting", lvl: 10, pct: "MAX", type: "Craft", passive: "Passiva di Grado X sbloccata" },
-    { name: "Leatherworking", lvl: 9, pct: 20, type: "Craft" }, { name: "Ispeziona", lvl: 8, pct: 85, type: "Utility" },
-    { name: "Domare", lvl: 6, pct: 40, type: "Classe" }, { name: "Gathering", lvl: 7, pct: 12, type: "Gathering" },
-    { name: "Spear", lvl: 4, pct: 66, type: "Combat" }, { name: "Schivata", lvl: 5, pct: 30, type: "Defense" },
-    { name: "Vis", lvl: 1, pct: 80, type: "Knowledge" }, { name: "Lingua Eldarin", lvl: 1, pct: 85, type: "Language" },
-  ],
-  active_skills: [
-    { name: "Comando: Sottomissione", effect: "Tenta di sottomettere una creatura indebolita", lvl: 1, pct: 0, cost: "120 MP", cd: 5 },
-    { name: "Comando: Battaglia", effect: "I compagni attaccano il bersaglio indicato con +20% danno", lvl: 1, pct: 60, cost: "80 SP", cd: 3 },
-  ],
-  talents: [
-    { name: "Ispeziona", rarity: "Non Comune", origin: "Lvl 05", effect: "Rivela statistiche base di oggetti e creature" },
-    { name: "Gatherer", rarity: "Comune", origin: "Lvl 10", effect: "+20% materiali raccolti" },
-    { name: "Segugio", rarity: "Non Comune", origin: "Lvl 15", effect: "Segue le tracce di creature fino a 24 ore" },
-    { name: "Finesse I", rarity: "Raro", origin: "Lvl 20", effect: "Sblocca la statistica Finesse" },
-    { name: "Finesse II", rarity: "Raro", origin: "Libro Abilità", effect: "Finesse ×1,05" },
-    { name: "Giant Killer", rarity: "Epico", origin: "Lvl 45", effect: "+30% danno contro creature di taglia grande" },
-    { name: "Linguistica", rarity: "Non Comune", origin: "Lvl 55", effect: "Apprendimento lingue raddoppiato" },
-    { name: "Finesse IV", rarity: "Epico", origin: "Lvl 75", effect: "Finesse ×1,2 su somma e titoli" },
-  ],
-  inventory: ([
-    { id: "it-thanatos", name: "La Promessa di Thanatos", rarity: "Unico", type: "Arma", equip_type: "dueMani", slot: "manoPrincipale", weapon_base: 410,
-      bonus: { critico: 12 }, durability: { cur: 182, max: 200 }, req: { level: 70, DEX: 300 }, stats_text: "Lancia a due mani · Base 410 · +12% critico",
-      desc: "Una promessa fatta a un dio non si spezza: si consuma.", weight: 6 },
-    { id: "it-simbionte", name: "Spalla del Simbionte", rarity: "Epico", type: "Armatura", equip_type: "spallacci", slot: "spalle", bonus: { difesa: 85, evasione: 10 },
-      durability: { cur: 95, max: 120 }, req: { level: 60 }, stats_text: "Difesa 85 · +10% Evasione", desc: "Cresce di qualche fibra ogni notte.", weight: 4 },
-    { id: "it-elmo", name: "Elmo del Domatore", rarity: "Raro", type: "Armatura", equip_type: "elmo", stats: { VIT: 8, AUT: 5 }, bonus: { difesa: 30 },
-      durability: { cur: 70, max: 70 }, req: { level: 50 }, weight: 3 },
-    { id: "it-mantello", name: "Mantello del Gelo", rarity: "Raro", type: "Armatura", equip_type: "mantello", stats: { VIT: 5 }, bonus: { difesaMagica: 15, resElementi: 5 },
-      durability: { cur: 40, max: 60 }, weight: 2 },
-    { id: "it-stivali", name: "Stivali del Segugio", rarity: "Non Comune", type: "Armatura", equip_type: "stivali", stats: { DEX: 6 }, bonus: { difesa: 12, velocita: 5 },
-      durability: { cur: 50, max: 50 }, weight: 2 },
-    { id: "it-anello-wyrm", name: "Anello del Wyrm", rarity: "Epico", type: "Accessorio", equip_type: "anello", stats: { INT: 12 }, bonus: { difesaMagica: 20 }, req: { level: 75 }, weight: 0.1 },
-    { id: "it-anello-fin", name: "Anello dell'Artigiano", rarity: "Non Comune", type: "Accessorio", equip_type: "anello", stats: { FIN: 15 }, weight: 0.1 },
-    { id: "it-scudo", name: "Scudo di pelle di Wyrm", rarity: "Raro", type: "Scudo", equip_type: "scudo", bonus: { blocco: 20, difesa: 25 },
-      durability: { cur: 80, max: 80 }, req: { STR: 150 }, weight: 5 },
-    { id: "it-zanna", name: "Zanna del Topo dei Ghiacci", rarity: "Non Comune", type: "Accessorio", equip_type: "ninnolo", bonus: { critico: 3 }, weight: 0.2 },
-    { id: "it-corazza", name: "Corazza di scaglie di Wyrm", rarity: "Raro", type: "Armatura", equip_type: "corazza", stats: { VIT: 6 }, bonus: { difesa: 55 },
-      durability: { cur: 90, max: 110 }, req: { level: 55, STR: 120 }, weight: 9 },
-    { id: "it-gambali", name: "Gambali da battitore", rarity: "Non Comune", type: "Armatura", equip_type: "gambali", stats: { DEX: 4 }, bonus: { difesa: 18 }, durability: { cur: 60, max: 60 }, weight: 4 },
-    { id: "it-guanti", name: "Guanti del Conciatore", rarity: "Non Comune", type: "Armatura", equip_type: "guanti", stats: { FIN: 8 }, bonus: { difesa: 6 }, durability: { cur: 30, max: 40 }, weight: 1 },
-    { id: "it-bracciali", name: "Bracciali di corda gelata", rarity: "Comune", type: "Armatura", equip_type: "bracciali", bonus: { difesa: 5, resElementi: 2 }, durability: { cur: 35, max: 35 }, weight: 0.5 },
-    { id: "it-cintura", name: "Cintura delle esche", rarity: "Comune", type: "Armatura", equip_type: "cintura", stats: { STR: 3 }, bonus: { difesa: 4 }, weight: 0.5 },
-    { id: "it-amuleto", name: "Amuleto del Branco", rarity: "Epico", type: "Accessorio", equip_type: "amuleto", stats: { AUT: 14 }, bonus: { difesaMagica: 10 }, req: { level: 65 }, weight: 0.2 },
-    { id: "it-pugnale", name: "Pugnale da scuoiatore", rarity: "Non Comune", type: "Arma", equip_type: "unaMano", weapon_base: 24, stats: { DEX: 4 }, bonus: { critico: 4 },
-      durability: { cur: 45, max: 50 }, weight: 1 },
-    { id: "it-coltello", name: "Coltello d'osso", rarity: "Comune", type: "Arma", equip_type: "unaMano", weapon_base: 18, bonus: { critico: 2 }, durability: { cur: 20, max: 40 }, weight: 0.8 },
-    { id: "it-frusta", name: "Frusta del Domatore", rarity: "Raro", type: "Arma", equip_type: "manoPrincipale", weapon_base: 120, stats: { AUT: 10 },
-      durability: { cur: 70, max: 70 }, req: { level: 40 }, weight: 2 },
-    { id: "it-fischietto", name: "Fischietto del Branco", rarity: "Raro", type: "Accessorio", equip_type: "tenuto", stats: { AUT: 8 }, desc: "Un fischio, e il branco risponde.", weight: 0.1 },
-    { id: "it-kit", name: "Kit del conciatore", stats_text: "+5% qualità pelli", rarity: "Non Comune", type: "Strumento", weight: 3 },
-    { id: "it-pelle", name: "Pelle di Wyrm", stats_text: "Materiale grezzo", rarity: "Raro", type: "Materiale", qty: 4, weight: 2 },
-    { id: "it-razione", name: "Razione da viaggio", stats_text: "+50% recupero per 1h", rarity: "Comune", type: "Cibo", qty: 12, weight: 0.5 },
-    { id: "it-diario", name: "Diario di caccia", stats_text: "Appunti sulle creature domate", rarity: "Comune", type: "Libro", weight: 1 },
-    { id: "it-pozione-hp", name: "Pozione di cura maggiore", stats_text: "Ripristina 600 HP", rarity: "Raro", type: "Pozione", qty: 7, weight: 0.3 },
-    { id: "it-pozione-mp", name: "Pozione di mana", stats_text: "Ripristina 250 MP", rarity: "Non Comune", type: "Pozione", qty: 4, weight: 0.3 },
-    { id: "it-stufato", name: "Stufato di Wyrm", stats_text: "+15% STR per 2h (raddoppiato da Cooking)", rarity: "Raro", type: "Cibo", qty: 3, weight: 0.8 },
-    { id: "it-pergamena", name: "Pergamena del ritorno", stats_text: "Teletrasporto alla città vincolata", rarity: "Non Comune", type: "Pergamena", qty: 2, weight: 0.1 },
-    { id: "it-zanne", name: "Zanne di lupo grigio", stats_text: "Materiale di conciatura", rarity: "Comune", type: "Materiale", qty: 46, weight: 0.1 },
-    { id: "it-cristallo", name: "Cristallo di gelo", stats_text: "Catalizzatore magico", rarity: "Epico", type: "Materiale", weight: 0.5 },
-    { id: "it-uovo", name: "Frammento di guscio di Wyrm", stats_text: "Indizio per la quest «Il Wyrm che non brucia»", rarity: "Raro", type: "Oggetto quest", qty: 2, weight: 0.4 },
-    { id: "it-corone", name: "Corone d'Oro", stats_text: "Moneta di Valeria", rarity: "Comune", type: "Monete", qty: 25, weight: 0 },
-    { id: "it-scellini", name: "Scellini", stats_text: "Moneta minore", rarity: "Comune", type: "Monete", qty: 30, weight: 0 },
-  ] as ItemIn[]).map(mkItem),
-  pets: [
-    { name: "Celsius", species: "Topo dei Ghiacci", lvl: 56, passive: "Aura di gelo", skills: [{ name: "Morso glaciale", lvl: 6, pct: 30 }, { name: "Mimetismo nella neve", lvl: 4, pct: 10 }] },
-    { name: "Fahrenheit", species: "Wyrm del Fuoco", lvl: 3, passive: "Immunità alla lava", skills: [{ name: "Ignis", lvl: 9, pct: 0 }] },
-  ],
-  curses: [{ name: "Braccio degli antichi", desc: "Il braccio destro è posseduto da uno spirito antico.", bonus: "+20% FOR nelle prove con il braccio posseduto", malus: "−2 livelli di skill nei lavori di precisione" }],
-  quests: [
-    { name: "Il Wyrm che non brucia", progress: "2/3 indizi", reward: "Uovo di Wyrm (Raro)", rarity: "Raro" },
-    { name: "Pelli per la gilda dei conciatori", progress: "8/20 pelli", reward: "120 Corone, +Reputazione Valeria", rarity: "Comune" },
-  ],
+  famigli: { controllo: 2, legati: 2, esemplari: [
+    { id: 1, nome: "Celsius", nome_proprio: "Celsius", specie: specieMock(901, "Topo dei Ghiacci"), livello: 56, exp_pct: 0, viva: true,
+      descrizione: "Passiva: Aura di gelo", statistiche: [], risorse: [], legame_id: 1, maledizioni: [],
+      abilita: [abMock(1, 911, "Mimetismo nella neve", 4, 10), abMock(2, 912, "Morso glaciale", 6, 30)] },
+    { id: 2, nome: "Fahrenheit", nome_proprio: "Fahrenheit", specie: specieMock(902, "Wyrm del Fuoco"), livello: 3, exp_pct: 0, viva: true,
+      descrizione: "Passiva: Immunità alla lava", statistiche: [], risorse: [], legame_id: 2, maledizioni: [], abilita: [abMock(3, 913, "Ignis", 9, 0)] },
+  ] },
+  // D341, D343 (revisione 0073): la maledizione è uno status del ramo «Maledizione» addosso, con la descrizione di prima
+  maledizioni: [{
+    id: 1, status_id: 322, nome: "Braccio degli antichi", polarita: "cattivo", durata_s: null, turni: 0, stack: 1, valore: 0,
+    descrizione: "Il braccio destro è posseduto da uno spirito antico.\nBonus: +20% FOR nelle prove con il braccio posseduto\nMalus: −2 livelli di skill nei lavori di precisione",
+    chiave: "", origine_voce_id: null, applicata_at: "", veicolo: "mano", visibile: true,
+    flags: ["maledizione", "non_dissolvibile", "persiste_alla_morte"], effetti: [], concede: [],
+  }],
   reputation: [
     { scope: "Regionale", target: "Valeria", value: 340, range: 1000, label: "Benvoluto" },
-    { scope: "Gruppo", target: "Gilda dei Conciatori", value: 42, range: 100, label: "Amico" },
     { scope: "PNG", target: "Marta la Locandiera", value: 6, range: 10, label: "Fiducia" },
     { scope: "Cosmica", target: "Luxor", value: 0, range: 0, label: "Neutrale" },
   ],
   combat: {
     position: "Media distanza", turn: 1,
-    effects: [
-      { name: "Emorragia", kind: "bad", text: "−3 HP/turno", turns: 2, hpPerTurn: -3 },
-      { name: "Scudo Magico", kind: "good", text: "Assorbe 50 danni", turns: 3, absorb: 50 },
-      { name: "Concentrazione", kind: "good", text: "+50% al prossimo attacco", turns: 1 },
-    ],
     cooldowns: [{ name: "Comando: Battaglia", turns: 2 }, { name: "Comando: Sottomissione", turns: 4 }],
     log: [],
   },
@@ -431,14 +235,35 @@ const kelvin: Stored = {
 };
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
-const RES_KEYS = ["hp", "mp", "sp", "ki"] as const;
-type ResKey = (typeof RES_KEYS)[number];
-/** Massimi delle risorse: hp, mp, sp e ki solo per chi ha la statistica KI (come serialize.maxes_of). */
-function maxesOf(c: RulesIn): Resources {
-  const d = Object.fromEntries(derivedFor(c).map((x) => [x.key, x.value]));
-  return asRes(Object.fromEntries(RES_KEYS.filter((k) => k in d).map((k) => [k, d[k]])));
+/* Catalogo delle risorse della modalità dimostrativa. Nel programma vero sta nel database (backend/app/risorse.py) e
+   il Master può aggiungerne: qui è un elenco di dati di prova, letto come lo leggerebbe il server. Una risorsa è
+   posseduta se la scheda ne ha il massimo fra le derivate; `turno` = quanto recupera a fine turno di scontro. */
+interface MockRisorsa {
+  id: number; code: string; codice: string; name: string; colore: string; di_sistema: boolean;
+  turno?: (max: number, d: Record<string, number>) => number;
 }
-/** Applica `fn` a ogni risorsa presente (hp, mp, sp e l'eventuale ki). */
+const MOCK_RISORSE: MockRisorsa[] = [
+  { id: 1, code: "hp", codice: "HP", name: "Vita", colore: "var(--hp)", di_sistema: true },
+  { id: 2, code: "mp", codice: "MP", name: "Mana", colore: "var(--mp)", di_sistema: true, turno: (max) => (max * 15) / 100 },
+  { id: 3, code: "sp", codice: "SP", name: "Stamina", colore: "var(--sp)", di_sistema: true, turno: (max) => (max * 25) / 100 },
+  { id: 4, code: "ki", codice: "KI", name: "KI", colore: "var(--ki)", di_sistema: false, turno: (_max, d) => d.kiCombat ?? 0 },
+];
+type ResKey = string;
+const derivedMap = (c: RulesIn) => Object.fromEntries(derivedFor(c).map((x) => [x.key, x.value]));
+/** Le risorse che la scheda possiede, dal catalogo (come risorse.pubbliche del server). */
+function risorseOf(c: RulesIn & { resources?: Resources }): OwnedResource[] {
+  const d = derivedMap(c);
+  return MOCK_RISORSE.filter((r) => r.code in d).map((r) => ({
+    id: r.id, code: r.code, codice: r.codice, name: r.name, colore: r.colore, di_sistema: r.di_sistema,
+    value: c.resources?.[r.code] ?? d[r.code], max: d[r.code], aspetto: "barra",
+    turno: r.turno ? r.turno(d[r.code], d) : null,  // esatto, come il server: si arrotonda solo quando si mostra
+  }));
+}
+/** Massimi delle risorse possedute: {chiave: massimo} (come serialize.maxes_of). */
+function maxesOf(c: RulesIn): Resources {
+  return asRes(Object.fromEntries(risorseOf(c).map((r) => [r.code, r.max])));
+}
+/** Applica `fn` a ogni risorsa presente. */
 const asRes = (o: Record<string, number>) => o as unknown as Resources;
 const mapRes = (r: Resources, fn: (v: number, k: ResKey) => number) =>
   asRes(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, fn(v, k as ResKey)])));
@@ -449,12 +274,12 @@ function clampRes(c: Stored) {
 }
 
 /** Gli altri PG: dati reali da backend/app/seed.py (OTHERS), cioè dalle schede Excel STATISFY. */
-type RealIn = Pick<Stored, "name" | "classe" | "level" | "exp_pct" | "regno" | "pvp" | "gilda" | "corone" | "scellini" | "stats"> & Partial<Stored>;
+type RealIn = Pick<Stored, "name" | "classe" | "level" | "exp_pct" | "regno_di_partenza" | "cittadinanza" | "pvp" | "gilda" | "stats"> & Partial<Stored>;
 function real(id: number, owner: number, data: RealIn): Stored {
   const c: Stored = {
-    id, owner_id: owner + 1, owner_name: `Giocatore ${owner}`, item_bonus: {}, equip: { difesa: 0, difesaMagica: 0, blocco: 0 },
+    id, owner_id: owner + 1, owner_name: `Giocatore ${owner}`,
     magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 }, ...clone(emptyLists),
-    combat: { position: "Mischia", turn: 1, effects: [], cooldowns: [], log: [] }, death: null, profile: { ...emptyProfile }, ...data,
+    combat: { position: "Mischia", turn: 1, cooldowns: [], log: [] }, death: null, profile: { ...emptyProfile }, ...data,
   };
   if (!data.resources) c.resources = maxesOf(c);
   return c;
@@ -465,8 +290,8 @@ const db = {
   chars: [
     kelvin,
     real(2, 2, {
-      name: "Eric", classe: "Faro della Civiltà", level: 110, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
-      gilda: {"nome": "Lanterne di Valeria", "ruolo": "Diplomatico"}, corone: 0, scellini: 0,
+      name: "Eric", classe: "Faro della Civiltà", level: 110, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
+      gilda: {"nome": "Eclissi", "ruolo": "Capo"},
       stats: [
         st("STR", "Forza", "base", 10, 0, 0, 109, 0, 213),
         st("DEX", "Destrezza", "base", 10, 5, 0, 109, 0, 220),
@@ -475,11 +300,10 @@ const db = {
         st("CHA", "Carisma", "avanzata", 5, 0, 90, 109, 0, 265),
         st("WIS", "Saggezza", "avanzata", 5, 0, 0, 129, 0, 180, "Excel: Punti Level Up 129, più dei 109 level up del livello 110"),
       ],
-      titles: [{"name": "Questo Matrimonio non s'ha da fare", "rarity": "Raro", "bonus": {"STR": 5, "VIT": 10}}, {"name": "Fratello d'Armi del Passo dell'Aquila", "rarity": "Raro", "bonus": {"STR": 8, "VIT": 10}}, {"name": "EROE DELL'ECLISSI", "rarity": "Unico", "bonus": {"VIT": 20, "INT": 25, "CHA": 30}}, {"name": "Primo Erudito", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Portatore di Eclissi", "rarity": "Epico", "bonus": {"VIT": 12, "INT": 8, "CHA": 10}}, {"name": "Primo Maestro della Sfera del Flusso", "rarity": "Epico", "bonus": {"DEX": 10, "VIT": 8, "INT": 15}}, {"name": "Amico delle scaglie Blu", "rarity": "Raro", "bonus": {"VIT": 5, "INT": 10}}, {"name": "Pionoere di Abyssos", "rarity": "Epico", "bonus": {"VIT": 10, "INT": 10, "CHA": 15}}, {"name": "Cacciatore di Maghi", "rarity": "Epico", "bonus": {"DEX": 5, "VIT": 10, "INT": 5}}, {"name": "Portatore di Calamità", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Amici dei Draghi", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "CHA": 50, "WIS": 50}}, {"name": "Maestro dell'accademia Magica di Valeria", "rarity": "Raro", "bonus": {"INT": 30}}, {"name": "Pioniere di Karak'Ktur", "rarity": "Epico", "bonus": {"VIT": 30}}, {"name": "Uccisore del Corvo", "rarity": "Leggendario", "bonus": {"STR": 30, "DEX": 30, "VIT": 30, "INT": 30, "CHA": 30, "WIS": 30}}, {"name": "Cacciatori degli Abissi", "rarity": "Unico", "bonus": {"STR": 20, "DEX": 25, "VIT": 50}}, {"name": "Mano destra e Mano sinistra del dottore", "rarity": "Raro", "bonus": {"VIT": 15}}, {"name": "Signore dei Nani", "rarity": "Unico", "bonus": {"VIT": 50, "CHA": 30}}],
     }),
     real(3, 3, {
-      name: "Corax", classe: "Monaco", level: 181, exp_pct: 0, regno: "Valeria", pvp: "Grigio",
-      gilda: {"nome": "Pugno di Raijin", "ruolo": "Ufficiale"}, corone: 0, scellini: 0,
+      name: "Corax", classe: "Monaco", level: 181, exp_pct: 0, ...regni("Valeria"), pvp: "Grigio",
+      gilda: {"nome": "Pugno di Raijin", "ruolo": "Ufficiale"},
       stats: [
         st("STR", "Forza", "base", 10, -2, 150, 185, 0, 180, "Excel: Punti Level Up 185, al livello 181 sarebbero 180"),
         st("DEX", "Destrezza", "base", 10, 10, 300, 185, 0, 235, "Excel: Punti Level Up 185, al livello 181 sarebbero 180"),
@@ -489,22 +313,20 @@ const db = {
         st("KI", "KI", "avanzata", 5, 10, 430, 144, 0, 140),
         st("CHA", "Carisma", "avanzata", 10, 0, 100, 108, 30, 150, "Titoli: +150 dai bonus CHA dei titoli (nell’Excel la cella Punti Titoli era 0 senza formula)"),
       ],
-      titles: [{"name": "La Santa del Mattatoio", "rarity": "Epico", "bonus": {"DEX": 10, "VIT": 8, "INT": 6, "SHA": 10}}, {"name": "Prima Maestra", "rarity": "Epico", "bonus": {"DEX": 25}}, {"name": "Primo Monaco", "rarity": "Epico", "bonus": {"DEX": 15, "VIT": 15, "KI": 10}}, {"name": "Il Primo Agente dei Nocturn", "rarity": "Unico", "bonus": {"VIT": -20, "INT": 15, "SHA": 30, "CHA": 20}}, {"name": "Mano DX e Mano Sx del Doc", "rarity": "Raro", "bonus": {"VIT": 15}}, {"name": "Underdog", "rarity": "Epico", "bonus": {"DEX": 50}}, {"name": "Cacciatore di Maghi", "rarity": "Epico", "bonus": {"DEX": 5, "VIT": 10, "INT": 5}}, {"name": "Portatori di Calamità", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "SHA": 50, "KI": 50, "CHA": 50}}, {"name": "Amici dei Draghi", "rarity": "Leggendario", "bonus": {"STR": 50, "DEX": 50, "VIT": 50, "INT": 50, "SHA": 50, "KI": 50, "CHA": 50}}, {"name": "Come Russel", "rarity": "Leggendario", "bonus": {"STR": 30, "DEX": 30, "VIT": 30, "INT": 30, "SHA": 30, "KI": 30, "CHA": 30}}, {"name": "Confessore della Madre", "rarity": "Raro", "bonus": {"SHA": 50}}, {"name": "Sangue di Oni", "rarity": "Epico", "bonus": {"STR": 50, "VIT": 35}}],
     }),
     real(4, 4, {
-      name: "Deniel", classe: "Guerriero", level: 110, exp_pct: 0, regno: "Valeria", pvp: "Bianco",
-      gilda: {"nome": "—", "ruolo": ""}, corone: 0, scellini: 0,
+      name: "Deniel", classe: "Guerriero", level: 110, exp_pct: 0, ...regni("Valeria"), pvp: "Bianco",
+      gilda: {"nome": "—", "ruolo": ""},
       stats: [
         st("STR", "Forza", "base", 10, 15, 600, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
         st("DEX", "Destrezza", "base", 10, 5, 100, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
         st("VIT", "Vitalità", "base", 10, 0, 390, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
         st("INT", "Intelligenza", "base", 10, 0, 0, 110, 0, 0, "Excel: Punti Level Up 110, al livello 110 sarebbero 109"),
       ],
-      talents: [{"name": "Rabbia del Berserker", "rarity": "Raro", "origin": "Excel", "effect": "Sotto il 25% della vita"}],
     }),
     real(5, 5, {
-      name: "Connor", classe: "Guerriero", level: 111, exp_pct: 0, regno: "Qadesh", pvp: "Bianco",
-      gilda: {"nome": "—", "ruolo": ""}, corone: 0, scellini: 0,
+      name: "Connor", classe: "Guerriero", level: 111, exp_pct: 0, ...regni("Qadesh"), pvp: "Bianco",
+      gilda: {"nome": "—", "ruolo": ""},
       stats: [
         st("STR", "Forza", "base", 10, 10, 150, 110, 0, 13),
         st("DEX", "Destrezza", "base", 10, 5, 163, 110, 0, 0),
@@ -512,11 +334,10 @@ const db = {
         st("INT", "Intelligenza", "base", 10, 0, 56, 110, 0, 25),
         st("CHA", "Carisma", "avanzata", 0, 0, 0, 69, 0, 30),
       ],
-      titles: [{"name": "Questo Matrimonio non s'ha da fare", "rarity": "Raro", "bonus": {"STR": 5, "VIT": 10}}, {"name": "Fratello d'Armi del Passo dell'Aquila", "rarity": "Raro", "bonus": {"STR": 8, "VIT": 10}}, {"name": "EROE DELL'ECLISSI", "rarity": "Unico", "bonus": {"VIT": 20, "INT": 25, "CHA": 30}}],
     }),
     real(6, 6, {
-      name: "Dante", classe: "Ladro", level: 120, exp_pct: 0, regno: "Valeria", pvp: "Rosso",
-      gilda: {"nome": "—", "ruolo": ""}, corone: 0, scellini: 0,
+      name: "Dante", classe: "Ladro", level: 120, exp_pct: 0, ...regni("Valeria"), pvp: "Rosso",
+      gilda: {"nome": "—", "ruolo": ""},
       stats: [
         st("STR", "Forza", "base", 10, 0, 0, 119, 0, 0),
         st("DEX", "Destrezza", "base", 10, 10, 0, 119, 0, 0),
@@ -524,16 +345,10 @@ const db = {
         st("INT", "Intelligenza", "base", 10, 10, 0, 119, 0, 0),
         st("LCK", "Fortuna", "avanzata", 5, 0, 1190, 113, 25, 0, "Fortuna: la gimmick di Dante. Altro = +25 dal talento Re dei Giochi. Entra nell’Evasione: (DEX + LCK)/20"),
       ],
-      talents: [{"name": "Re dei Giochi", "rarity": "Epico", "origin": "Evolutivo", "effect": "Fortuna +25. Talento evolutivo: cresce evolvendo. Bonus Fortuna sui tiri = LCK/100."}],
     }),
   ] as Stored[],
   campaign: {
     id: 1, name: "Campagna di Alba Chiara", session: 15, master_name: "Il Narratore",
-    open_quests: [
-      { name: "Il Wyrm che non brucia", who: "Kelvin", rarity: "Raro", due: "—" },
-      { name: "Taglia su Dante", who: "Dante", rarity: "Epico", due: "24h di gioco" },
-      { name: "Ambasceria a Qadesh", who: "Eric, Connor", rarity: "Raro", due: "Sessione 18" },
-    ],
   } as Campaign,
   npcs: [
     { id: 1, name: "Marta la Locandiera", level: 12, race: "Umana", place: "Alba Chiara — Il Gallo Storto", role: "Locandiera, informatrice", trust: "Buono",
@@ -571,18 +386,25 @@ function full(c: Stored): Character {
   const used = c.stats.reduce((s, r) => s + (Number(r.investiti) || 0), 0);
   const total = (c.level - 1) * RULES.level.free_per_level;
   const every = RULES.level.talent_every;
+  const resto = clone(c);
   return {
-    ...clone(c), stats,
-    inventory: c.inventory.map((it) => ({ ...clone(it), unmet: unmetOf(c, it, t) })),
-    equipped: eqMap(c.inventory), item_previews: previews(c),
-    derived: derivedOf(a.stats, a.item_bonus, a.equip, c.magia), totals: t,
+    ...resto, stats,
+    oggetti: [],  // la modalità dimostrativa non ha il catalogo degli oggetti (revisione 0049)
+    risorse: risorseOf(c),
+    // la modalità dimostrativa non ha il catalogo degli status: porta solo le maledizioni, che sono status (D341)
+    status: clone(c.maledizioni),
+    abilita: [],  // né quello delle abilità
+    titoli: [],   // né quello dei titoli (passo 9)
+    talenti: [],  // né quello dei talenti (passo 10)
+    classi: [], razza: null,  // né quelli di classi e razze (passo 11): la classe resta un testo
+    derived: derivedFor(c), totals: t,
     free_points: { total, used, left: total - used }, power_rank: powerRank(c.level),
     next_talent_level: (Math.floor(c.level / every) + 1) * every,
   };
 }
 function summary(c: Stored): CharacterSummary {
   return { id: c.id, owner_id: c.owner_id, owner_name: c.owner_name, name: c.name, classe: c.classe, level: c.level, exp_pct: c.exp_pct,
-    regno: c.regno, pvp: c.pvp, gilda: c.gilda, power_rank: powerRank(c.level), hp: c.resources.hp, hp_max: dmax(c, "hp") };
+    regno_di_partenza: c.regno_di_partenza, cittadinanza: c.cittadinanza, pvp: c.pvp, gilda: c.gilda, power_rank: powerRank(c.level), hp: c.resources.hp, hp_max: dmax(c, "hp") };
 }
 function log(c: Stored, text: string) {
   const n = c.combat.log.length;
@@ -594,7 +416,7 @@ function log(c: Stored, text: string) {
 
 /* ---------- Tavolo: tiri d100 (come backend/app/routers/table.py) ---------- */
 const table = { rolls: [] as (Roll & { secret: boolean })[], requests: [] as Omit<RollRequest, "char_name" | "roll_total" | "roll_natural" | "roll_crit">[], seq: 1 };
-const MOD_KINDS = ["Skill", "Skill attiva", "Titolo", "Talento", "Fortuna"] as const;
+const MOD_KINDS = ["Abilità", "Titolo", "Talento", "Fortuna"] as const;
 /* Dadi forzati per le prove (solo mock): da console `__mockDice(9, 9)` → il prossimo tiro dà 99 (decine 9, unità 9). */
 const forcedDice: number[] = [];
 (globalThis as unknown as { __mockDice: (...v: number[]) => void }).__mockDice = (...v: number[]) => { forcedDice.push(...v.map((x) => Math.abs(Math.trunc(x)) % 10)); };
@@ -620,12 +442,12 @@ function checkMods(c: Stored, raw: unknown): RollMod[] | string {
   if (!Array.isArray(raw) || raw.length > 30) return "Dati non validi — mods: deve essere una lista (max 30).";
   const hasLuck = derivedFor(c).some((d) => d.key === "bonusFortuna");
   const names: Record<string, string[]> = {
-    Skill: c.skills.map((x) => x.name), "Skill attiva": c.active_skills.map((x) => x.name), Titolo: c.titles.map((x) => x.name),
-    Talento: c.talents.map((x) => x.name), Fortuna: hasLuck ? ["Bonus Fortuna sui tiri"] : [],
+    // nella modalità di prova non c'è il catalogo: abilità, titoli e talenti (che si allegano per id) non ci sono
+    "Abilità": [], Titolo: [], Talento: [], Fortuna: hasLuck ? ["Bonus Fortuna sui tiri"] : [],
   };
   const out: RollMod[] = [];
   for (const m of raw as Record<string, unknown>[]) {
-    const kind = m?.kind as RollMod["kind"];
+    const kind = m?.kind as (typeof MOD_KINDS)[number];
     if (!MOD_KINDS.includes(kind)) return "Dati non validi — mods.kind: valore non ammesso.";
     if (!Number.isInteger(m.mod) || Math.abs(m.mod as number) > 999) return "Dati non validi — mods.mod: deve essere un intero tra −999 e 999.";
     const name = String(m.name ?? "");
@@ -667,23 +489,16 @@ export async function handle(method: string, path: string, body: unknown, token:
 
   if (method === "GET" && path === "/auth/me") return ok(me);
   if (method === "GET" && path === "/rules") return ok(RULES);
+  if (method === "GET" && path === "/regni/partenza") return ok(REGNI);
+  if (method === "GET" && path === "/classi/creazione") {
+    return ok(CLASSI.map((k) => ({ id: k.id, nome: k.name, equip: k.equip.map((e) => e.name), concede: [],
+      descrizione: `Abilità iniziale: ${k.skill} (${k.cost}, ricarica ${k.cooldown} ${k.cooldown === 1 ? "turno" : "turni"}): ${k.skill_text}.` })));
+  }
   if (method === "POST" && path === "/rules/preview") {
-    let stats = (b.stats as StatRow[]) || [];
-    let ib = (b.item_bonus as Record<string, number>) || {};
-    let eq: Character["equip"] = { difesa: 0, difesaMagica: 0, blocco: 0, ...((b.equip || {}) as Partial<Character["equip"]>) };
-    let inventory = Array.isArray(b.inventory) ? (b.inventory as ItemIn[]).map(mkItem) : null;
-    if (b.classe_id != null) {
-      // Creazione guidata: equipaggiamento iniziale della classe, indossato come alla creazione
-      const cls = RULES.classes.find((x) => x.id === b.classe_id);
-      if (!cls) return err(422, "Classe inesistente.");
-      const start = cls.equip.map((e) => mkItem({ ...(e as ClassItem), equip_type: (e as ClassItem).equip_type ?? null }));
-      inventory = startingEquipment({ stats, item_bonus: ib, equip: eq, magia: { nucleo: 0, talenti: 0 }, inventory: [...(inventory ?? []), ...start], level: 1 });
-    }
-    if (inventory) {
-      const a = applied({ stats, item_bonus: ib, equip: eq, magia: { nucleo: 0, talenti: 0 }, inventory, level: 1 });
-      stats = a.stats; ib = a.item_bonus; eq = a.equip;
-    }
-    return ok({ totals: totalsOf(stats), derived: derivedOf(stats, ib, eq, b.magia as Character["magia"]) });
+    const tolto = ["inventory", "item_bonus", "equip", "classe_id"].find((k) => k in b);
+    if (tolto) return err(422, `${tolto}: non c'è più (revisione 0049). Gli oggetti sono copie del catalogo e li dà il Master.`);
+    const stats = (b.stats as StatRow[]) || [];
+    return ok({ totals: totalsOf(stats), derived: derivedOf(stats, {}, SENZA_EQUIP, b.magia as Character["magia"]) });
   }
 
   if (path === "/characters" && method === "GET") {
@@ -694,9 +509,9 @@ export async function handle(method: string, path: string, body: unknown, token:
     const C = RULES.creation;
     if (!/^[A-Za-z0-9]+$/.test(name) || name.length < C.name_min || name.length > C.name_max) return err(422, "Nome non valido: 3–15 caratteri, solo lettere e numeri.");
     if (db.chars.some((c) => c.name.toLowerCase() === name.toLowerCase())) return err(422, `Il nome "${name}" è già in uso su questo server.`);
-    const cls = RULES.classes.find((x) => x.id === b.classe_id);
+    const cls = CLASSI.find((x) => x.id === b.classe_id);
     if (!cls) return err(422, "Classe inesistente.");
-    const reg = RULES.kingdoms.find((x) => x.id === b.regno_id);
+    const reg = regnoBreve(b.regno_id as number);
     if (!reg) return err(422, "Regno inesistente.");
     const s = (b.stats || {}) as Record<string, number>;
     const codes = ["STR", "DEX", "VIT", "INT"];
@@ -705,22 +520,43 @@ export async function handle(method: string, path: string, body: unknown, token:
     const names: Record<string, string> = { STR: "Forza", DEX: "Destrezza", VIT: "Vitalità", INT: "Intelligenza" };
     const owner = isMaster && typeof b.owner_id === "number" ? USERS.find((u) => u.id === b.owner_id) || me : me;
     const c: Stored = {
-      id: db.nextId++, owner_id: owner.id, owner_name: owner.display_name, name, classe: cls.name, level: 1, exp_pct: 0, regno: reg.name, pvp: "Bianco",
-      gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile }, corone: 20, scellini: 0,
+      id: db.nextId++, owner_id: owner.id, owner_name: owner.display_name, name, classe: cls.name, level: 1, exp_pct: 0, regno_di_partenza: reg, cittadinanza: reg, pvp: "Bianco",
+      gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile },
       stats: codes.map((k) => st(k, names[k], "base", C.base, Number(s[k]) - C.base, 0, 0, 0, 0)),
-      item_bonus: {}, equip: { difesa: 0, difesaMagica: 0, blocco: 0 }, magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 },
+      magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 },
       ...clone(emptyLists),
-      active_skills: [{ name: cls.skill, effect: cls.skill_text, lvl: 1, pct: 0, cost: cls.cost, cd: cls.cooldown }],
-      inventory: [
-        ...cls.equip.map((e) => mkItem({ ...(e as ClassItem), equip_type: (e as ClassItem).equip_type ?? null })),
-        mkItem({ name: "Corone d'Oro", stats_text: "Moneta di Valeria", type: "Monete", qty: 20, weight: 0 }),
-      ],
-      combat: { position: "Mischia", turn: 1, effects: [], cooldowns: [], log: [] }, death: null,
+      combat: { position: "Mischia", turn: 1, cooldowns: [], log: [] }, death: null,
     };
-    c.inventory = startingEquipment(c);
     c.resources = maxesOf(c);
     db.chars.push(c);
     return ok(full(c), 201);
+  }
+
+  // passo 2 del giocatore (D330, D336): organizzazioni e reputazione del PG, ricavate dalla scheda della demo
+  const og = method === "GET" ? /^\/(organizzazioni|reputazione)\/pg\/(\d+)$/.exec(path) : null;
+  if (og) {
+    const c = db.chars.find((x) => x.id === Number(og[2]));
+    if (!c || (!isMaster && c.owner_id !== me.id)) return err(404, "Personaggio non trovato.");
+    if (og[1] === "organizzazioni") {
+      const out: unknown[] = [];
+      if (c.gilda?.nome && c.gilda.nome !== "—") out.push({ id: 900 + c.id, nome: c.gilda.nome, archiviata: false,
+        tipo: { id: 2, nome: "Gilda di giocatori", flag: ["esclusiva"] }, rango: c.gilda.ruolo ? { id: 1, nome: c.gilda.ruolo } : null,
+        // scelta 4280: descrizione, capo e gli altri membri (gli altri PG della demo, senza rango)
+        descrizione: "La gilda della demo.", capo: null,
+        membri: db.chars.filter((x) => x.id !== c.id && x.gilda?.nome === c.gilda.nome).map((x) => ({ tipo: "pg", id: x.id, nome: x.name, rango: x.gilda.ruolo ? { id: 1, nome: x.gilda.ruolo } : null })) });
+      if (c.cittadinanza) out.push({ id: c.cittadinanza.id, nome: c.cittadinanza.nome, archiviata: c.cittadinanza.archiviato,
+        tipo: { id: 1, nome: "Regno", flag: ["cittadinanza", "incassa_chi_chiude"] }, rango: null, descrizione: "", capo: null, membri: null });
+      return ok(out);
+    }
+    const FASCE = ["Ostile", "Diffidente", "Neutrale", "Amico", "Venerato"];
+    const QUOTE = [-1, -0.6, -0.2, 0.2, 0.6];
+    return ok(c.reputation.map((r, i) => {
+      const tipo = r.scope === "PNG" ? "npc" : r.scope === "Dio" || r.scope === "Cosmica" ? "dio" : "organizzazione";
+      const da = QUOTE.map((q) => Math.round(q * r.range));
+      const j = da.findIndex((x, k) => x > r.value && k > 0 && FASCE[k] !== r.label);
+      return { id: String(i + 1), bersaglio: { tipo, id: i + 1, nome: r.target }, valore: Math.round(r.value), portata: r.range,
+        fascia: r.label, prossima_fascia: r.range && j > 0 ? { nome: FASCE[j], da: da[j] } : null, scope: r.scope };
+    }));
   }
 
   let m = /^\/characters\/(\d+)(\/.*)?$/.exec(path);
@@ -736,8 +572,15 @@ export async function handle(method: string, path: string, body: unknown, token:
       return { status: 204, data: null };
     }
     if (sub === "" && method === "PATCH") {
-      const masterKeys = ["level", "exp_pct", "regno", "pvp", "gilda", "profile", "corone", "scellini", "stats", "item_bonus", "equip", "magia",
-        "titles", "skills", "active_skills", "talents", "inventory", "pets", "curses", "quests", "reputation"];
+      const tolto = ["inventory", "item_bonus", "equip", "corone", "scellini"].find((k) => k in b);
+      if (tolto) return err(422, `${tolto}: non c'è più (revisione 0049). Gli oggetti e le monete sono copie del catalogo: li dà il Master.`);
+      if ("regno" in b) return err(422, "Il campo «regno» non esiste più: partenza e cittadinanza sono regni per id.");
+      if ("curses" in b) return err(422, "Il campo «curses» non esiste più: una maledizione è uno status del ramo «Maledizione» (revisione 0073).");
+      if ("cittadinanza_id" in b) {
+        if (!isMaster) return err(403, "Solo il Master può modificare: cittadinanza_id.");
+        c.cittadinanza = regnoBreve(b.cittadinanza_id as number | null);
+      }
+      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {
@@ -748,31 +591,15 @@ export async function handle(method: string, path: string, body: unknown, token:
       const mx = maxesOf(c);
       if (b.resources) {
         const r = b.resources as Partial<Character["resources"]>;
-        if (r.ki != null && mx.ki == null) return err(422, "KI: il personaggio non ha la statistica KI.");
-        for (const k of RES_KEYS) {
-          if (r[k] != null && mx[k] != null) c.resources[k] = Math.max(0, Math.min(mx[k]!, Math.round(Number(r[k]))));
+        const estranea = Object.keys(r).find((k) => r[k] != null && mx[k] == null);
+        if (estranea) return err(422, `${estranea.toUpperCase()}: il personaggio non possiede questa risorsa.`);
+        for (const k of Object.keys(mx)) {
+          if (r[k] != null) c.resources[k] = Math.max(0, Math.min(mx[k]!, Math.round(Number(r[k]))));
         }
       }
       clampRes(c);
       const cb = b.combat as Partial<Character["combat"]> | undefined;
       if (cb?.position) { c.combat.position = cb.position; log(c, `Posizione: ${cb.position}.`); }
-      return ok(full(c));
-    }
-    if (sub.startsWith("/equipment/") && method === "POST") {
-      try {
-        const slot = (k: unknown) => {
-          if (!SLOT_DEFS.some((x) => x.key === k)) throw new EqErr(`Slot inesistente: ${String(k)}.`);
-          return k as SlotKey;
-        };
-        if (sub === "/equipment/equip") c.inventory = equipOp(c, String(b.item_id || ""), b.slot ? slot(b.slot) : undefined);
-        else if (sub === "/equipment/unequip") c.inventory = unequipOp(c, slot(b.slot));
-        else if (sub === "/equipment/move") c.inventory = moveOp(c, slot(b.from_slot), slot(b.to_slot));
-        else return err(404, "Rotta mock non implementata.");
-      } catch (e) {
-        if (e instanceof EqErr) return err(422, e.message);
-        throw e;
-      }
-      clampRes(c);
       return ok(full(c));
     }
     if (sub === "/level-up" && method === "POST") {
@@ -793,66 +620,17 @@ export async function handle(method: string, path: string, body: unknown, token:
       }
       return ok(full(c));
     }
-    if (sub === "/combat/action" && method === "POST") {
-      const amt = Math.floor(Number(b.amount));
-      if (!(amt > 0)) return err(422, "La quantità deve essere maggiore di zero.");
-      const r = c.resources;
-      if (b.type === "damage") {
-        let rest = amt;
-        const sh = c.combat.effects.find((e) => Number(e.absorb) > 0);
-        if (sh) {
-          const abs = Math.min(Number(sh.absorb), rest);
-          sh.absorb = Number(sh.absorb) - abs; rest -= abs;
-          if (sh.absorb <= 0) { c.combat.effects = c.combat.effects.filter((e) => e !== sh); log(c, `${sh.name} assorbe ${nf(abs)} danni e si dissolve.`); }
-          else { sh.text = `Assorbe ${nf(sh.absorb)} danni`; log(c, `${sh.name} assorbe ${nf(abs)} danni.`); }
-        }
-        if (rest > 0) {
-          r.hp = Math.max(0, r.hp - rest);
-          log(c, `Subiti ${nf(rest)} danni. HP ${nf(r.hp)}.`);
-          if (r.hp === 0) log(c, "HP a zero: il personaggio è a terra.");
-        }
-      } else if (b.type === "heal") {
-        const max = dmax(c, "hp"); const g = Math.max(0, Math.min(amt, max - r.hp));
-        r.hp = Math.min(max, r.hp + amt); log(c, `Cura: +${nf(g)} HP. HP ${nf(r.hp)}.`);
-      } else if (b.type === "spend_mp" || b.type === "spend_sp" || b.type === "spend_ki") {
-        const k = String(b.type).slice(6) as "mp" | "sp" | "ki"; const L = k.toUpperCase();
-        const max = maxesOf(c)[k];
-        if (max == null) return err(422, `${c.name} non ha la statistica ${L}.`);
-        const cur = r[k] ?? max;
-        if (cur < amt) return err(422, `${L} insufficienti: servono ${nf(amt)}, disponibili ${nf(cur)}.`);
-        r[k] = cur - amt; log(c, `Spesi ${nf(amt)} ${L}. ${L} ${nf(cur - amt)}.`);
-      } else if (b.type === "restore_mp" || b.type === "restore_sp" || b.type === "restore_ki") {
-        const k = String(b.type).slice(8) as "mp" | "sp" | "ki";
-        const max = maxesOf(c)[k];
-        if (max == null) return err(422, `${c.name} non ha la statistica ${k.toUpperCase()}.`);
-        const cur = r[k] ?? max;
-        r[k] = Math.max(cur, Math.min(max, cur + amt));
-      } else return err(422, "Azione sconosciuta.");
-      return ok(full(c));
-    }
     if (sub === "/combat/end-turn" && method === "POST") {
       const r = c.resources;
-      const mpMax = dmax(c, "mp"), spMax = dmax(c, "sp"), hpMax = dmax(c, "hp");
-      const mpG = Math.max(0, Math.min(mpMax - r.mp, Math.round((mpMax * RULES.regen.mp_pct) / 100)));
-      const spG = Math.max(0, Math.min(spMax - r.sp, Math.round((spMax * RULES.regen.sp_pct) / 100)));
-      r.mp += mpG; r.sp += spG;
-      let line = `Fine turno: MP +${nf(mpG)}, SP +${nf(spG)}`;
-      const kiMax = maxesOf(c).ki;
-      if (kiMax != null) {  // KI: VIT/30 a turno (derivata kiCombat), entro il massimo
-        const regen = derivedFor(c).find((x) => x.key === "kiCombat")?.value ?? 0;
-        const cur = r.ki ?? kiMax;
-        const kiG = Math.max(0, Math.min(kiMax - cur, Math.round(regen)));
-        r.ki = cur + kiG; line += `, KI +${nf(kiG)}`;
+      // Ogni risorsa posseduta che a fine turno si rigenera recupera la sua quota, entro il massimo
+      const parts: string[] = [];
+      for (const x of risorseOf(c)) {
+        if (x.turno == null) continue;
+        const cur = r[x.code] ?? x.max;
+        const g = Math.max(0, Math.min(x.max - cur, x.turno));
+        r[x.code] = cur + g; parts.push(`${x.codice} +${nf(g)}`);
       }
-      log(c, `${line}.`);
-      for (const e of c.combat.effects) {
-        const h = Number(e.hpPerTurn) || 0;
-        if (h) { r.hp = Math.max(0, Math.min(hpMax, r.hp + h)); log(c, `${e.name}: ${h > 0 ? "+" : "−"}${nf(Math.abs(h))} HP.`); }
-        e.turns -= 1;
-      }
-      const exp = c.combat.effects.filter((e) => e.turns <= 0).map((e) => e.name);
-      c.combat.effects = c.combat.effects.filter((e) => e.turns > 0);
-      if (exp.length) log(c, `Effetti terminati: ${exp.join(", ")}.`);
+      log(c, `Fine turno${parts.length ? `: ${parts.join(", ")}` : ""}.`);
       for (const cd of c.combat.cooldowns) cd.turns -= 1;
       const ready = c.combat.cooldowns.filter((x) => x.turns <= 0).map((x) => x.name);
       c.combat.cooldowns = c.combat.cooldowns.filter((x) => x.turns > 0);
@@ -860,26 +638,8 @@ export async function handle(method: string, path: string, body: unknown, token:
       c.combat.turn += 1;
       return ok(full(c));
     }
-    if (sub === "/combat/effects" && method === "POST") {
-      const name = String(b.name || "").trim();
-      if (!name) return err(422, "Il nome dell'effetto è obbligatorio.");
-      const turns = Math.max(1, Math.floor(Number(b.turns)) || 1);
-      const e: Effect = { name, kind: b.kind === "good" ? "good" : "bad", text: String(b.text || (b.kind === "good" ? "Effetto positivo" : "Malus")), turns };
-      if (b.hpPerTurn) e.hpPerTurn = Number(b.hpPerTurn);
-      if (b.absorb) e.absorb = Number(b.absorb);
-      c.combat.effects.push(e);
-      log(c, `Nuovo effetto: ${name} (${turns} ${turns === 1 ? "turno" : "turni"}).`);
-      return ok(full(c));
-    }
-    m = /^\/combat\/effects\/(\d+)$/.exec(sub);
-    if (m && method === "DELETE") {
-      const i = Number(m[1]); const e = c.combat.effects[i];
-      if (!e) return err(404, "Effetto non trovato.");
-      c.combat.effects.splice(i, 1); log(c, `Effetto rimosso: ${e.name}.`);
-      return ok(full(c));
-    }
     if (sub === "/combat/reset" && method === "POST") {
-      c.combat = { ...c.combat, turn: 1, effects: [], cooldowns: [], log: [] };
+      c.combat = { ...c.combat, turn: 1, cooldowns: [], log: [] };
       return ok(full(c));
     }
     if (sub === "/death" && method === "POST") {
@@ -896,7 +656,7 @@ export async function handle(method: string, path: string, body: unknown, token:
       const r = c.resources;
       if (b.respawn === "here") r.hp = 1;
       else c.resources = mapRes(maxesOf(c), (m) => Math.round(m / 2));
-      c.combat = { ...c.combat, turn: 1, effects: [], cooldowns: [], log: [] };
+      c.combat = { ...c.combat, turn: 1, cooldowns: [], log: [] };
       c.death = death;
       log(c, death.protected ? "Morte (livello protetto)." : `Morte: livello ${from} → ${c.level}.`);
       const res = full(c);
@@ -965,6 +725,9 @@ export async function handle(method: string, path: string, body: unknown, token:
     return err(403, "Area riservata al Master.");
   }
   // La sezione PNG compone i preset YAML con il motore del server (app/png): qui non c'è una copia del motore.
+  if (path.startsWith("/tempo")) return err(isMaster ? 503 : 403, isMaster
+    ? "Il tempo fuori dagli scontri usa le regole di rigenerazione salvate sul server: in modalità finta non è disponibile. Avvia il backend."
+    : "Solo il Master.");
   if (path.startsWith("/legami")) return err(503, "La mappa dei legami vive sul server (chi vede cosa lo decide lui): in modalità finta non è disponibile. Avvia il backend.");
   if (path.startsWith("/png")) return err(503, "La sezione PNG usa i preset e il motore del server: in modalità finta non è disponibile. Avvia il backend.");
   if (path === "/campaign" && method === "GET") return ok(db.campaign);
@@ -991,6 +754,35 @@ export async function handle(method: string, path: string, body: unknown, token:
     if (typeof b.resolved === "boolean") it.resolved = b.resolved;
     if ("decision" in b) it.decision = (b.decision as string | null) || null;
     return ok(it);
+  }
+  // Catalogo delle abilità (passo 7a): nella modalità di prova c'è solo l'elenco vuoto, senza salvataggio
+  if (path === "/abilita" && method === "GET") {
+    if (!isMaster) return err(403, "Operazione riservata al Master.");
+    return ok({
+      abilita: [], categorie: [], sfere: [], dei: [], x_predefinito: 10,
+      tipi: [{ key: "incantesimo", nome: "Incantesimo" }, { key: "miracolo", nome: "Miracolo" }, { key: "skill", nome: "Skill" },
+             { key: "passiva", nome: "Passiva (di un titolo)" }, { key: "attiva", nome: "Attiva (di un titolo)" }],
+    });
+  }
+  if (path.startsWith("/abilita")) return err(422, "Nella modalità di prova il catalogo delle abilità non si salva.");
+  // Oggetti (pacchetto C): nella modalità di prova non c'è il catalogo, quindi non si dà né si sposta nulla
+  if (path.startsWith("/oggetti/")) {
+    if (!isMaster) return err(403, "Operazione riservata al Master.");
+    if (method === "GET") { const mo = /^\/oggetti\/(pg|npc|creatura)\/(\d+)$/.exec(path); if (mo) return ok({ tipo: mo[1], id: Number(mo[2]), istanze: [] }); }
+    return err(422, "Nella modalità di prova non ci sono oggetti da dare o spostare.");
+  }
+  // Editor del catalogo: nella modalità di prova ogni sezione è vuota e non si salva
+  if (path.startsWith("/catalogo/") || path === "/status" || /^\/status\/(\d+|combinazioni)/.test(path)) {
+    if (!isMaster) return err(403, "Operazione riservata al Master.");
+    if (method !== "GET") return err(422, "Nella modalità di prova il catalogo non si salva.");
+    if (path === "/catalogo/statistiche") return ok({ statistiche: [], flags: [] });
+    if (path === "/catalogo/risorse") return ok({ risorse: [], contesti: [], statistiche: [], personaggi: [], aspetti: ["barra", "tacche"], turno_secondi: 6 });
+    if (path === "/catalogo/magia") return ok({ sfere: [], domini: [], dei: [], giudizi: [], nature: [] });
+    if (path === "/catalogo/creature") return ok({ creature: [], rarita: [] });
+    if (path === "/catalogo/oggetti") return ok({ categorie: [], oggetti: [], slot: SLOT_DEFS, statistiche: [] });
+    if (path === "/titoli") return ok({ titoli: [], rarita: [], concedibili: { modi: [], abilita: [], status: [] } });
+    if (path === "/talenti") return ok({ talenti: [], rarita: [], concedibili: { modi: [], abilita: [], status: [] } });
+    if (path === "/status") return ok({ status: [], combinazioni: [], turno_secondi: 6, flags: [], tipi_danno: [], basi: {}, priorita_regola: 1 });
   }
   return err(404, "Rotta non trovata.");
 }

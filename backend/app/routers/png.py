@@ -15,14 +15,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..accesso import per_id
 from ..auth import require_master
 from ..db import get_db
-from ..models import Campaign, Npc
+from ..models import Npc
 from ..png import archivio
 from ..png import controlla as K
 from ..png import dati as D
 from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
+from .. import modificatori, razze, regni, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
 
 router = APIRouter(prefix="/api/png", tags=["png"], dependencies=[Depends(require_master)])
@@ -96,10 +98,12 @@ def _errore(x: Exception) -> HTTPException:
 
 
 def _partita(db: Session, partita: str | None) -> str:
-    if partita:
-        return partita
-    c = db.scalar(select(Campaign).order_by(Campaign.id))
-    return str(c.id) if c else "1"
+    return partita or archivio.partita(db)
+
+
+def _cat(db: Session) -> D.Catalogo:
+    """I preset con l'identità dei regni letta dal database (D289: una fonte sola; app/regni.per_generatore)."""
+    return D.catalogo(regni.per_generatore(db))
 
 
 def _usati(db: Session) -> set[str]:
@@ -107,7 +111,7 @@ def _usati(db: Session) -> set[str]:
 
 
 def _npc(db: Session, npc_id: int) -> Npc:
-    n = db.get(Npc, npc_id)
+    n = per_id(db, Npc, npc_id)
     if n is None:
         raise HTTPException(404, "PNG non trovato.")
     if not n.scheda:
@@ -141,13 +145,15 @@ def _immagini(r: Any) -> dict:
 
 
 @router.get("/catalogo")
-def catalogo():
-    cat = D.catalogo()
+def catalogo(db: Session = Depends(get_db)):
+    cat = _cat(db)
     def voci(d):
         return [{"nome": k, "descrizione": (f.dati or {}).get("descrizione"), "eredita": (f.dati or {}).get("eredita")}
                 for k, f in d.items()]
     return {"ruoli": voci(cat.ruoli), "eta": voci(cat.eta), "razze": voci(cat.razze),
-            "regni": [{"nome": k, "titolo": (v or {}).get("nome")} for k, v in (cat.regni.dati or {}).items()],
+            # D289: i regni del database con una chiave (`regno_id` = il regno, per id); la chiave resta ciò che i preset usano
+            "regni": [{"nome": k, "titolo": (v or {}).get("nome"), "regno_id": (v or {}).get("id")}
+                      for k, v in (cat.regni.dati or {}).items()],
             "insediamenti": list(D.INSEDIAMENTI),
             "zone": [{"nome": k, "titolo": (v or {}).get("nome"), "regno": (v or {}).get("regno"),
                       "insediamento": (v or {}).get("insediamento")} for k, v in (cat.zone.dati or {}).items()],
@@ -155,17 +161,17 @@ def catalogo():
 
 
 @router.post("/componi")
-def componi_preset(data: Strati):
+def componi_preset(data: Strati, db: Session = Depends(get_db)):
     try:
-        return vista(componi(data.ruolo, data.eta, data.razza, data.luogo(), data.ritocchi))
+        return vista(componi(data.ruolo, data.eta, data.razza, data.luogo(), data.ritocchi, _cat(db)))
     except (ErroreStrato, ValueError, OverflowError) as x:
         raise _errore(x)
 
 
 @router.get("/confronta/{ruolo}")
-def confronta(ruolo: str, regno: str = "valeria", insediamento: str = "villaggio"):
+def confronta(ruolo: str, regno: str = "valeria", insediamento: str = "villaggio", db: Session = Depends(get_db)):
     try:
-        return G.confronta(ruolo, {"regno": regno, "insediamento": insediamento})
+        return G.confronta(ruolo, {"regno": regno, "insediamento": insediamento}, cat=_cat(db))
     except (ErroreStrato, ValueError, OverflowError) as x:
         raise _errore(x)
 
@@ -175,7 +181,7 @@ def nuovo(data: NuovoIn, db: Session = Depends(get_db)):
     """Compone, pesca e propone una scheda. Con `salva` (in partita) la salva subito come bozza."""
     bozza = data.model_dump(exclude={"salva", "partita", "ritratto"}) | data.luogo()
     try:
-        out = G.da_bozza(bozza, _usati(db))
+        out = G.da_bozza(bozza, _usati(db), cat=_cat(db))
     except (ErroreStrato, ValueError, OverflowError) as x:
         raise _errore(x)
     if out["scheda"] is None:
@@ -196,16 +202,20 @@ def nuovo(data: NuovoIn, db: Session = Depends(get_db)):
 def comparse(data: ComparseIn, db: Session = Depends(get_db)):
     luogo = {k: v for k, v in (("regno", data.regno), ("insediamento", data.insediamento), ("zona", data.zona)) if v}
     try:
-        out = G.comparse(luogo, data.quante, data.ruoli, data.seme, _usati(db))
+        out = G.comparse(luogo, data.quante, data.ruoli, data.seme, _usati(db), cat=_cat(db))
     except (ErroreStrato, ValueError, OverflowError) as x:
         raise _errore(x)
     if data.salva:
         out["npc"] = []
         for r in out["comparse"]:
-            n = Npc(name=r["nome"][:100], level=r["livello"], race=r["razza"], role=r["ruolo"],
+            n = Npc(name=r["nome"][:100], level=r["livello"], role=r["ruolo"],
                     place=r["provenienza"]["luogo"], history=[], dettaglio="comparsa",
                     scheda={k: v for k, v in r.items() if k not in ("nome", "livello", "dettaglio")})
             db.add(n)
+            db.flush()
+            razza = razze.per_preset(db, r["razza"])  # la chiave del preset diventa la razza del catalogo (passo 11)
+            if razza is not None and razza.voce.stato != "archiviata":
+                razze.assegna(db, n, razza.voce_id)
             out["npc"].append(n)
         db.commit()
         out["npc"] = [npc_out(n) for n in out["npc"]]
@@ -246,7 +256,7 @@ def ritocca(npc_id: int, data: SchedaPatch, db: Session = Depends(get_db)):
         s.setdefault("origine", {})["livello"] = "scritto a mano"
     _salva(db, s, n)
     db.commit()
-    avvisi = K.controlla_schede([scheda_di(n)]).vista()
+    avvisi = K.controlla_schede([scheda_di(n)], _cat(db)).vista()
     return {"npc": npc_out(n), **avvisi}
 
 
@@ -317,14 +327,20 @@ def _valida_campi(campi: dict[str, Any], s: dict) -> dict:
 @router.get("/schede/{npc_id}/combattimento")
 def combattimento(npc_id: int, db: Session = Depends(get_db)):
     """Calcolato dai dati della scheda, non salvato."""
-    return G.combattimento(scheda_di(_npc(db, npc_id)))
+    npc = _npc(db, npc_id)
+    mods = modificatori.del_portatore(db, npc)  # gli status che il PNG ha addosso e le sue specializzazioni (passo 8)
+
+    def massimi(stats: list[dict]) -> dict:
+        righe = statistiche.annota(db, stats)
+        return rules.resource_maxes(rules.con_modificatori({"stats": righe, "risorse": risorse.per_scheda(db, righe)}, mods))
+    return G.combattimento(scheda_di(npc), massimi=massimi)
 
 
 @router.post("/schede/{npc_id}/promuovi")
 def promuovi(npc_id: int, db: Session = Depends(get_db)):
     n = _npc(db, npc_id)
     try:
-        out = G.promuovi(scheda_di(n), _usati(db) - {n.name})
+        out = G.promuovi(scheda_di(n), _usati(db) - {n.name}, cat=_cat(db))
     except ErroreStrato as x:
         raise HTTPException(422, f"Questo PNG non si può promuovere: {x}")
     except (ValueError, KeyError, TypeError):
@@ -343,7 +359,7 @@ def aggiorna(npc_id: int, data: AggiornaIn, db: Session = Depends(get_db)):
     if n.dettaglio == "comparsa":
         raise HTTPException(409, "Una comparsa non ha stato: promuovila a scheda.")
     ev = data.model_dump(exclude={"partita"})
-    out = G.aggiorna(scheda_di(n), _partita(db, data.partita), ev)
+    out = G.aggiorna(scheda_di(n), _partita(db, data.partita), ev, cat=_cat(db))
     _salva(db, out["scheda"], n)
     db.commit()
     return {"npc": npc_out(n), "avvisi": out["avvisi"]}
@@ -357,4 +373,4 @@ def riga(npc_id: int, db: Session = Depends(get_db)):
 @router.get("/controlla")
 def controlla(db: Session = Depends(get_db)):
     schede = [scheda_di(n) for n in db.scalars(select(Npc).where(Npc.scheda.is_not(None)))]
-    return K.controlla(schede)
+    return K.controlla(schede, _cat(db))

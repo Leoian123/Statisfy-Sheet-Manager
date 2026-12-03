@@ -1,7 +1,7 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
-   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami)
-   Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, PNG, Legami, Simulatore) · Campagna */
+   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami, regni)
+   Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
 export type Icon = "pg" | "dice" | "inbox" | "book" | "table" | "users" | "world" | "flag";
@@ -64,17 +64,20 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       },
       {
         key: "mondo", label: "Mondo", icon: "world", to: "/master/forgia",
-        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/legami"),
+        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/master/abilita") || p.startsWith("/master/catalogo") || p.startsWith("/legami"),
         tabs: [
-          { label: "Forgia", to: "/master/forgia" }, { label: "PNG", to: "/master/png" },
+          { label: "Forgia", to: "/master/forgia" }, { label: "Abilità", to: "/master/abilita" }, { label: "Catalogo", to: "/master/catalogo" }, { label: "PNG", to: "/master/png" },
           { label: "Legami", to: "/legami" }, { label: "Simulatore", to: "/master/simulatore" },
         ],
       },
       {
         key: "campagna", label: "Campagna", icon: "flag", to: "/master",
-        match: (p) => p === "/master" || p.startsWith("/master/amministrazione") || p.startsWith("/diario"),
+        match: (p) => p === "/master" || p.startsWith("/master/amministrazione") || p.startsWith("/master/missioni") || p.startsWith("/master/regni") || p.startsWith("/master/organizzazioni") || p.startsWith("/diario"),
         tabs: [
           { label: "Sessioni e regole", to: "/master", end: true },
+          { label: "Missioni", to: "/master/missioni" },
+          { label: "Regni", to: "/master/regni" },
+          { label: "Organizzazioni", to: "/master/organizzazioni" },
           { label: "Diario", to: "/diario" },
           { label: "Amministrazione", to: "/master/amministrazione" },
         ],
@@ -94,8 +97,9 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
     },
     richieste,
     {
-      key: "diario", label: "Diario", icon: "book", to: "/diario", match: (p) => p.startsWith("/diario") || p.startsWith("/legami"),
-      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Legami", to: "/legami" }],
+      key: "diario", label: "Diario", icon: "book", to: "/diario",
+      match: (p) => p.startsWith("/diario") || p.startsWith("/legami") || p.startsWith("/regni"),
+      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Legami", to: "/legami" }, { label: "Regni", to: "/regni" }],
     },
   ];
 }
