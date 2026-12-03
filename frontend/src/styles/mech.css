@@ -22,6 +22,7 @@ select.mc-in { width: auto; }
 .mc-unit { font-size: var(--fs-xs); color: var(--muted); }
 .mc-bad { border-color: var(--bad); }
 .mc-picks { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.mc-f > .ab-chip { align-self: flex-start; }
 .mc-pick {
   flex-direction: row; padding: 4px 10px; gap: 0; font-size: var(--fs-sm); color: inherit; font-family: inherit;
   border-radius: 999px; white-space: nowrap;

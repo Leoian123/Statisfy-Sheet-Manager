@@ -2345,7 +2345,7 @@ Ipotesi (non ho fatto domande: vale la più semplice):
 2. **Un talento razziale è un'abilità** (di solito passiva) che la razza concede, non un talento del catalogo: un talento non si concede (oggi una fonte concede abilità, status e oggetti). Se il Master vuole che una razza conceda un **talento** del catalogo serve il pezzo «una fonte concede una fonte» (già fra i «Non deciso» di fonti e concessioni).
 3. **Una lingua è una skill della categoria «Lingua»** (D60); «+ Crea» la fa nascere in quella categoria. Se la categoria è archiviata o non c'è, la lingua nasce come skill senza categoria e il wizard lo dice.
 4. **«Vincolata» non si sceglie nella Forgia**: vale la proposta del tipo di fonte (D80). L'equipaggiamento è sempre consegnato una volta (D170). Si cambia dopo, dall'editor della classe o della razza.
-5. **L'abilità creata al volo nella Forgia nasce «definita»**, non abbozzo: `POST /api/abilita` non ha il campo `abbozzo` (titoli, talenti e oggetti sì) e non l'ho aggiunto, perché l'editor delle abilità è in lavorazione in parallelo. Così un'abilità creata con il solo nome non compare in «Da completare». Proposta: aggiungere `abbozzo` a `POST /api/abilita` come per gli oggetti, e usarlo da `ConcessioniEditor` e dalla Forgia.
+5. *(Risolta il 03/12, scelta 4800: ora nasce abbozzo.)* **L'abilità creata al volo nella Forgia nasce «definita»**, non abbozzo: `POST /api/abilita` non ha il campo `abbozzo` (titoli, talenti e oggetti sì) e non l'ho aggiunto, perché l'editor delle abilità è in lavorazione in parallelo. Così un'abilità creata con il solo nome non compare in «Da completare». Proposta: aggiungere `abbozzo` a `POST /api/abilita` come per gli oggetti, e usarlo da `ConcessioniEditor` e dalla Forgia.
 6. **«Da completare» sta in Mondo → Catalogo**, come prima voce del menu, accanto agli editor (la pagina iniziale del catalogo resta Statistiche).
 7. **Il criterio delle descrizioni che aspettano**: una riga che comincia con «Bonus:» o «Malus:» (maledizione, D343) o «Passiva:» (esemplare, D349), **e** nessuno dei pezzi che la sostituiscono (per la maledizione nessun modificatore né concessione sua; per l'esemplare nessuna abilità passiva sua). Una maledizione con un modificatore messo ma un bonus ancora da mettere esce dall'elenco: il criterio non sa contare i bonus del testo.
 8. **Dove si apre una riga**: l'editor del suo tipo con la voce aperta (`?voce=<id>`). Si apre senza la voce: i pezzi dei regni (Regni del Master) e i tipi di organizzazione. Una **scala di reputazione** non ha un editor che la apra: la riga si legge soltanto. Un esemplare apre la tab «Pet» della scheda del PG che lo ha legato; uno non legato non si apre (oggi solo i pet hanno «Passiva:»).
@@ -2376,3 +2376,45 @@ Ipotesi:
 7. **Le altre entità indicate per nome nell'editor** (tipo di danno, statistica, sfera, abilità citate, etichette, specie evocata) sono un lavoro diverso: nel salvato sono già riferimenti, nell'editor ognuna chiede il suo menu per id (scelta 4660). Sono testo anche nel salvato le condizioni «è del tipo» e «è della taglia».
 
 Da provare al tavolo: nell'editor di un'abilità scrivere «Fuoco sacro» nel campo Status di «Applica status», scegliere «+ Crea lo status», poi «negativo»: lo status è scelto e ha l'etichetta «abbozzo»; salvare l'abilità; in Mondo → Catalogo → Status il contatore «da completare» lo conta; rinominarlo «Fiamma divina» e riaprire l'abilità: il campo mostra il nome nuovo e il riepilogo pure; completarlo (una descrizione) e vedere che esce dai «da completare». Da giocatore, nel wizard di un incantesimo: il menu degli status cerca ma non propone di crearne uno.
+
+## Prove al tavolo e TRIZ, giro 6 (notte del 02–03/12, scelte 4800–4803)
+
+Prove fatte su una copia dei dati veri (revisione 0077) con un Master e un giocatore di prova, nel browser e con le API.
+
+**Passate:**
+
+- **Maledizioni** (D361, D362): la maledizione nascosta non si vede dal giocatore, nemmeno con le API; quella di un PNG la vede solo il Master; ✕ chiede conferma e toglie la sola maledizione scelta.
+- **Inserimento dei dati** (A–E): voce creata al volo che nasce abbozzo, «Duplica», «Crea e nuova», obiettivi in blocco con `×4`, nessuno scroll orizzontale a 375px.
+- **Famigli** (D344–D350, D364, D366): conversione di Celsius e Fahrenheit; «Lega» spento oltre il limite senza la casella; Zanna ha VIT 20 al livello 1 e 60 all'11, risorse dalle formule. Il controllo di Kelvin vale 1 (AUT 12: 1 + ⌊12/50⌋). Il giocatore rinomina il suo pet e riceve 403 sugli altri campi e 404 sul pet di un altro PG. Nel modulo «+ Lega pet» la specie si cerca scrivendo: «lupo» trova «Lupo grigio».
+- **Dati vecchi** (6/6, prima e dopo D367): crescita della specie, rarità, moltiplicatore; un titolo da +50 STR si vede subito sia dal Master sia dal giocatore. Dopo D367, una scrittura fatta da fuori nel DB (un nome cambiato con sqlite) si vede alla richiesta dopo, e anche il ripristino.
+- **D355**: export e reimport a secco danno 292 invariate; dalla pagina «1 cambiano, 291 uguali»; a 375px va.
+- **D358**: un innesco di −3 ogni ora, avanzando di 3 ore, scatta 3 volte (Valeria passa da 340 a 331); il secondo «registra» dà 409.
+- **D357, D360**: la Forgia salva una classe con il solo nome («Domatore notturno» è in Catalogo → Classi, rarità non definita). «Da completare» elenca gli abbozzi e il clic apre l'editor.
+- **D356**: nell'editor di una nuova abilità, sotto «Applica status», ho scritto «Gelo notturno», poi «+ Crea lo status» e «negativo». Il risultato:
+  - lo status nasce abbozzo, «cattivo», ed è in «Da completare»;
+  - la meccanica salvata ha `status_id: 338`;
+  - rinominato «Brina notturna», il riepilogo dell'abilità dice «Applica Brina notturna a un nemico.».
+  
+  Il rinomina è una modifica del Master, quindi lo status esce dagli abbozzi (4657).
+
+**Trovati e corretti stanotte:**
+
+1. **Un buco nell'editor delle meccaniche** (4801): sopra «Effetto» compariva uno spazio vuoto grande quanto il campo Status, e il chip «abbozzo» era largo come la colonna. La causa è il campo con ricerca, che in un contenitore a colonna era alto 160px. Lo stesso accadeva in «+ Lega pet». Ora il campo è alto 40px in tutti e due.
+2. **La formula «Arma» restava passando da «Danno» ad «Applica status»** (4802): sarebbe diventata l'intensità dello status senza che il Master la scegliesse. Ora si toglie. Le abilità già salvate così non le ho cercate: sui dati veri le meccaniche sono 2.
+3. **Un'abilità creata al volo nasceva definita** (4800; era l'ipotesi 5 di D357): ora nasce abbozzo, eccetto una lingua.
+
+**TRIZ, giro 6: le tensioni rimaste.**
+
+| # | Tensione | Mossa | Stato |
+|---|---|---|---|
+| 1 | Un'abilità creata al volo deve comparire fra le cose da completare, ma una lingua non ha nulla da completare. | Omogeneità: D6 vale per ogni voce nata al volo. Eccezione: le voci complete col solo nome (statistica, lingua). | Fatto (4800). |
+| 2 | Un componente pensato per le righe finisce anche nelle colonne. | Qualità locale: decide il contenitore (`.field > .sr`, `.mc-f > .sr`), non il componente. | Fatto (4801). Altri contenitori a colonna non li ho guardati uno per uno. |
+| 3 | Un valore d'ufficio aiuta finché non passa in silenzio dove non serve. | Azione preliminare inversa: il valore d'ufficio vive solo dove l'ha messo l'effetto. | Fatto (4802). |
+| 4 | **Una razza vuole concedere un talento**, ma una fonte concede solo abilità, status e oggetti. | Manca un pezzo, «una fonte concede una fonte» (D119). Oggi il talento razziale è un'abilità concessa. | **Da decidere**: è un pezzo nuovo del modello. |
+| 5 | **I parametri del controllo dei pet** (base 1, un punto ogni 50 AUT) devono essere regole del Master, ma oggi stanno nel codice. | Separazione nel tempo: si spostano nella tabella `regola` quando il Master li vuole cambiare. | **Da decidere**: quando. |
+| 6 | **Archiviare una voce fa perdere l'esclusiva di regno.** | — | **Da guardare**: se l'esclusiva deve restare con la voce archiviata. |
+| 7 | **La memoria del catalogo fra le richieste (D367) è veloce, ma un valore condiviso non va toccato.** | Contromisura preliminare: nei test la memoria potrebbe restituire valori congelati, così chi li modifica fallisce subito. | Proposta, non fatta. Rischi noti: una scrittura sul pool svuota la memoria; un calcolo del catalogo che legga oggetti di stato caricati porterebbe valori vecchi; cinque funzioni che restituiscono oggetti ORM sono escluse. |
+| 8 | **Nell'editor delle meccaniche restano voci scelte per nome:** tipo di danno, statistica, sfera, abilità del trigger e della fusione, etichette, specie evocata. | Universalità: lo stesso campo di `StatusSel` (ricerca, id, «+ Crea» come abbozzo), uno per tipo di voce. | **Prossimo passo** (scelta 4660). «È del tipo» e «è della taglia» restano testo. |
+| 9 | **Gli status hanno solo due polarità**; uno come «Bagnato» non è né buono né cattivo. | Manca il valore «neutro», con il suo significato per «dissolvi» e «ruba effetti positivi». | **Da decidere** (ipotesi 4 di D356). |
+| 10 | **I lavori in parallelo litigano sui documenti.** Ogni unione dà conflitti in DECISIONI, DA_RIVEDERE e API, perché tutti aggiungono in fondo. | Segmentazione: ogni lavoro scrive in un file suo, unito alla fine. | Proposta: cambia come sono tenuti i documenti, quindi aspetta un sì. |
+| 11 | **Alcuni test storici sono risultati instabili** negli alberi di lavoro degli agenti (un flag `autorita` dove non c'era, `KeyError 'pets'`, `'creatura'` con `-n 2`). | Mai riprodotti sul ramo. Causa più probabile: test lanciati dalla cartella sbagliata. | Da tenere d'occhio. Regola per gli agenti: lanciare i test da `backend/` del proprio albero, dopo aver stampato `git rev-parse HEAD`. |

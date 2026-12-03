@@ -927,9 +927,10 @@ senza_dato, aggiunte, eccezioni}`.
 - `GET /api/abilita` → `Catalogo`, archiviate comprese.
 - `POST /api/abilita` `{tipo, nome, descrizione?, mech?, dio_id?, potenza_a?, potenza_b?, sfere?: [id], sfera_id?,
   deriva_da_id?, categoria_id?, x_ciclo?, alias?: [str], livello_lancio?, efficacia?, potenza_c?, modificatori?, flags?,
-  vale_usando_id?, dati?, aggiunte?, eccezioni?}` → 201 `Catalogo`.
-- `PATCH /api/abilita/{id}` con gli stessi campi tranne `tipo` → `Catalogo`. Cambiano solo i campi presenti; un campo
-  presente con `null` svuota il valore. Vale subito per chiunque conosca l'abilità.
+  vale_usando_id?, dati?, aggiunte?, eccezioni?, abbozzo?}` → 201 `Catalogo`. `abbozzo: true` (D6, scelta 4800): nata da un
+  nome scritto al volo, compare in «Da completare».
+- `PATCH /api/abilita/{id}` con gli stessi campi tranne `tipo` e `abbozzo` → `Catalogo`. Cambiano solo i campi presenti; un campo
+  presente con `null` svuota il valore. Vale subito per chiunque conosca l'abilità. Un abbozzo modificato diventa definito.
 - `POST /api/abilita/{id}/archivia`, `POST /api/abilita/{id}/ripristina` → `Catalogo`.
 - `POST /api/abilita/categorie` `{nome, descrizione?, alias?}` → 201; `PATCH /api/abilita/categorie/{id}`;
   `POST /api/abilita/categorie/{id}/archivia` e `/ripristina` → `Catalogo`. Una categoria archiviata non si propone

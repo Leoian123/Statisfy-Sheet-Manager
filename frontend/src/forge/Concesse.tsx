@@ -22,7 +22,7 @@ function useCrea(cosa: CosaConcessa) {
     fai: async (nome) => {
       const r = cosa === "oggetto" ? await oggettiApi.creaOggetto({ nome, abbozzo: true })
         : cosa === "lingua" ? await abilitaApi.crea({ tipo: "skill", nome, ...(x.meta.concedibili?.lingua ? { categoria_id: x.meta.concedibili.lingua } : {}) })
-        : await abilitaApi.crea({ tipo: cosa, nome });
+        : await abilitaApi.crea({ tipo: cosa, nome, abbozzo: true });  // D6: da completare (la lingua no: ha solo il nome)
       if (r.id == null) return undefined;
       nata.current = { id: r.id, nome, cosa };
       return String(r.id);

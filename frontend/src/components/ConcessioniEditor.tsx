@@ -55,7 +55,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
   // oggetto. Uno status no: va creato nel catalogo (D4, domanda aperta).
   const crea: Crea | undefined = creaAbilita
     ? { etichetta: (t) => `+ Crea l'abilità ${creaAbilita} «${t}»`, gruppo: "Abilità", fai: async (nome) => {
-        const r = await abilitaApi.crea({ tipo: creaAbilita, nome });
+        const r = await abilitaApi.crea({ tipo: creaAbilita, nome, abbozzo: true });  // D6: abbozzo, da completare
         if (r.id == null) return undefined;
         const id = r.id;
         setCreati((c) => ({ ...c, abilita: [...c.abilita, { id, nome, tipo: creaAbilita, x: 10, archiviata: false }] }));

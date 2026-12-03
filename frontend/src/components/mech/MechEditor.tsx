@@ -397,8 +397,11 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
 
         <Axis label="Cosa fa" tip="Azione">
           <Sel label="Effetto" value={op} wide opts={entries(vocab.ops)} onChange={(v) => up((e) => {
+            const prima = e.azione.op;
             e.azione = { op: v as MechOp };
             if (FORMULA_OPS.includes(v as MechOp) && !e.formula) e.formula = defaultFormula(k.kind);
+            // la formula messa d'ufficio per un danno non passa a un effetto che non la chiede (sarebbe l'intensità, senza dirlo)
+            else if (!FORMULA_OPS.includes(v as MechOp) && FORMULA_OPS.includes(prima)) delete e.formula;
           })} />
           {op === "cura" && <Check label="L'eccesso diventa scudo" checked={!!a.eccesso_scudo} onChange={(v) => setA("eccesso_scudo", v || undefined)} />}
           {op === "danno_e_cura" && pct("Cura", "% del danno che diventa cura (vuoto = 100%)")}

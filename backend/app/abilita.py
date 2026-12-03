@@ -1000,14 +1000,15 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
          livello_lancio: int | None = None, efficacia: int | None = None, flags: Iterable[str] | None = None,
          vale_usando_id: int | None = None, creata_da: int | None = None, dati: Mapping | None = None,
-         aggiunte: list | None = None, eccezioni: list | None = None) -> Abilita:
+         aggiunte: list | None = None, eccezioni: list | None = None, abbozzo: bool = False) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
     incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83).
     `vale_usando_id` = la condizione d'uso di una passiva (D112): vale usando quell'abilità o un suo discendente.
     `dati` = il dato dei comportamenti che lo chiedono (D121: {comportamento: [elemento, …]}, obbligatorio);
     `aggiunte` = gli effetti che aggiunge agli status che applica chi la possiede (D120); `eccezioni` = gli status
-    che applica e che si uniscono comunque (D122). Tutti e tre solo su una passiva."""
+    che applica e che si uniscono comunque (D122). Tutti e tre solo su una passiva. `abbozzo` (D6): nata da un nome
+    scritto al volo (una concessione, la Forgia), resta da completare finché il Master non la cura (`modifica`)."""
     if tipo not in TIPI:
         raise AbilitaNonValida(f"Tipo di abilità sconosciuto: {tipo}. Valgono: {', '.join(TIPI)}.")
     sfere_ids = _lista_sfere(sfere)
@@ -1016,7 +1017,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     salvata = mech_da_nomi(db, mech, tipo)
     try:
         voce = catalogo.crea(db, "abilita", nome, sottotipo=tipo, descrizione=str(descrizione or "").strip() or None,
-                             creata_da=creata_da, stato="definita")
+                             creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     except catalogo.VoceNonValida as e:
         raise AbilitaNonValida(str(e)) from None
     catalogo.imposta_x(db, voce, _x(x_ciclo))
@@ -1068,6 +1069,7 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
     (`dati`), il dato si controlla di nuovo (D121): un comportamento che lo chiede non resta senza; un comportamento
     tolto perde il suo dato."""
     a = _esiste(db, abilita_id)
+    catalogo.definisci(db, a.voce)  # D6: un abbozzo curato dal Master diventa una voce definita
     if flags is not _MANCA or dati is not _MANCA or aggiunte is not _MANCA or eccezioni is not _MANCA:
         nuovi = _flags(a.sottotipo, flags) if flags is not _MANCA else \
             [f for f in catalogo.flag_di(db, [a.voce_id]).get(a.voce_id, ()) if f in FLAG]

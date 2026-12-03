@@ -74,6 +74,8 @@ class AbilitaIn(BaseModel):
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
     eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
+    # D6: nata da un nome scritto al volo (una concessione, la Forgia): abbozzo, da completare. Solo alla creazione.
+    abbozzo: bool = False
 
 
 class AbilitaModifica(BaseModel):

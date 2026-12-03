@@ -107,7 +107,8 @@ export interface CategoriaCorpo { nome?: string; descrizione?: string | null; al
 
 export const abilitaApi = {
   catalogo: () => request<Catalogo>("GET", "/abilita"),
-  crea: (body: AbilitaCorpo & { tipo: TipoAbilita; nome: string }) => request<Catalogo>("POST", "/abilita", body),
+  /** `abbozzo` (D6): nata da un nome scritto al volo, resta da completare finché il Master non la modifica. */
+  crea: (body: AbilitaCorpo & { tipo: TipoAbilita; nome: string; abbozzo?: boolean }) => request<Catalogo>("POST", "/abilita", body),
   modifica: (id: number, body: AbilitaCorpo) => request<Catalogo>("PATCH", `/abilita/${id}`, body),
   archivia: (id: number, archiviata: boolean) => request<Catalogo>("POST", `/abilita/${id}/${archiviata ? "archivia" : "ripristina"}`),
   creaCategoria: (body: CategoriaCorpo & { nome: string }) => request<Catalogo>("POST", "/abilita/categorie", body),
