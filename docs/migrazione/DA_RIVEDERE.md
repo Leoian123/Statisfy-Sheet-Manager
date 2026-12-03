@@ -2418,3 +2418,21 @@ Prove fatte su una copia dei dati veri (revisione 0077) con un Master e un gioca
 | 9 | **Gli status hanno solo due polarità**; uno come «Bagnato» non è né buono né cattivo. | Manca il valore «neutro», con il suo significato per «dissolvi» e «ruba effetti positivi». | **Da decidere** (ipotesi 4 di D356). |
 | 10 | **I lavori in parallelo litigano sui documenti.** Ogni unione dà conflitti in DECISIONI, DA_RIVEDERE e API, perché tutti aggiungono in fondo. | Segmentazione: ogni lavoro scrive in un file suo, unito alla fine. | Proposta: cambia come sono tenuti i documenti, quindi aspetta un sì. |
 | 11 | **Alcuni test storici sono risultati instabili** negli alberi di lavoro degli agenti (un flag `autorita` dove non c'era, `KeyError 'pets'`, `'creatura'` con `-n 2`). | Mai riprodotti sul ramo. Causa più probabile: test lanciati dalla cartella sbagliata. | Da tenere d'occhio. Regola per gli agenti: lanciare i test da `backend/` del proprio albero, dopo aver stampato `git rev-parse HEAD`. |
+
+## D368: le etichette sono voci del catalogo, l'editor delle meccaniche per id (revisione 0078, scelte 4850–4867)
+
+Nessuna domanda fatta: dove serviva una scelta ho preso l'ipotesi più semplice.
+
+Ipotesi:
+
+1. **Nessuna etichetta seminata.** Il catalogo parte senza etichette. L'«Arma» dell'attacco base è scritta dal motore per nome: un rider «Arma» scelto per id la raggiunge solo se il Master ha creato l'etichetta «Arma» (o se l'editor l'ha fatta nascere abbozzo). Se serve, seminare «Arma» (e magari «Proiettile», «Incantesimo»): da decidere.
+2. **Una sfera o un dio restano la loro voce** anche come etichetta (`#Vis` è la sfera Vis), come prima: un nome si cerca prima fra le sfere, poi fra gli dei, poi fra le etichette. Un'etichetta con lo stesso nome di una sfera non si raggiunge per nome (si sceglie per id).
+3. **Anche il giocatore fa nascere etichette abbozzo, indirettamente**: se una sua richiesta (variante, incantesimo) porta un nome di etichetta che non c'è, all'approvazione `mech_da_nomi` la crea abbozzo, come già per le specie. Nell'editor il giocatore sceglie soltanto; «+ Crea» è del Master.
+4. **«+ Crea» solo per etichetta e specie.** Sfere, tipi di danno, statistiche e risorse hanno regole che l'editor non sa scrivere: si creano nel loro catalogo.
+5. **Le richieste aperte e gli scontri già salvati** possono avere etichette testo: la richiesta si rende canonica all'approvazione, lo scontro le confronta per nome (il motore guarda nome e id). Non li ho convertiti.
+6. **I modelli della Forgia** restano scritti per nome; l'editor li riconosce per nome o altro nome e al salvataggio diventano id.
+7. **Il riepilogo nella scheda di un giocatore** può mostrare `voce:<id>` di un'etichetta finché il vocabolario non è caricato, come per gli status (4661).
+8. **Rinominare un'etichetta** tiene il nome di prima fra gli altri nomi, come per gli status.
+9. **`mech_nomi` ora è per id per tutto**, non più solo per gli status: chi legge `mech_nomi` per mostrare nomi deve usare `mech_testo` o il vocabolario.
+
+Da provare al tavolo: in Mondo → Catalogo → Etichette creare «Proiettile» e salvarla. Nell'editor di un'abilità, nel campo Etichette, scrivere «proiettile»: si sceglie quella del catalogo; scrivere «Fuoco vivo» e scegliere «+ Crea»: nasce abbozzo, ha il chip «abbozzo» e compare in «Da completare». Su una passiva, Rider con etichetta «Proiettile» e un danno; in scontro un'abilità con l'etichetta «Proiettile» fa scattare il rider. Rinominare «Proiettile» in «Dardo» e riaprire le due abilità: mostrano «Dardo» e il rider scatta ancora. Nel campo «dopo un'abilità» cercare «#Dardo» fra le abilità e le etichette. Il tipo di danno, la statistica di «Modifica statistica», la sfera e la risorsa della formula, la specie evocata: si cercano per nome e il riepilogo dice il nome. Da giocatore, nel wizard di un incantesimo: i campi cercano ma non propongono di creare.

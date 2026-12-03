@@ -23,6 +23,12 @@ export interface FlagDef { key: string; testo: string }
 export interface SezStatistiche { id?: number; statistiche: StatisticaDef[]; flags: FlagDef[] }
 export interface StatisticaCorpo { codice?: string; nome?: string; descrizione?: string | null; flags?: string[]; alias?: string[] }
 
+// ---------------------------------------------------------------- etichette (D368)
+/** Un'etichetta del catalogo («Proiettile», «Arma»): una meccanica la indica per id. `abbozzo` = nata al volo. */
+export interface EtichettaDef extends Voce { descrizione: string; stato: string; abbozzo: boolean }
+export interface SezEtichette { id?: number; etichette: EtichettaDef[] }
+export interface EtichettaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
+
 // ---------------------------------------------------------------- risorse, formule, contesti
 /** Un termine: una statistica **oppure** il massimo di una risorsa, per id. */
 export interface TermineDef { stat_id: number | null; risorsa_id: number | null; ref: string; molt: number; div: number }
@@ -230,6 +236,11 @@ export const catalogoApi = {
   creaStatistica: (b: StatisticaCorpo & { codice: string; nome: string }) => request<SezStatistiche>("POST", `${C}/statistiche`, b),
   modificaStatistica: (id: number, b: StatisticaCorpo) => request<SezStatistiche>("PATCH", `${C}/statistiche/${id}`, b),
   archiviaStatistica: (id: number, a: boolean) => request<SezStatistiche>("POST", `${C}/statistiche/${id}/${stato(a)}`),
+  /** D368: le etichette delle meccaniche. `abbozzo` (solo alla creazione) = nata al volo dall'editor delle meccaniche */
+  etichette: () => request<SezEtichette>("GET", `${C}/etichette`),
+  creaEtichetta: (b: EtichettaCorpo & { nome: string; abbozzo?: boolean }) => request<SezEtichette>("POST", `${C}/etichette`, b),
+  modificaEtichetta: (id: number, b: EtichettaCorpo) => request<SezEtichette>("PATCH", `${C}/etichette/${id}`, b),
+  archiviaEtichetta: (id: number, a: boolean) => request<SezEtichette>("POST", `${C}/etichette/${id}/${stato(a)}`),
 
   risorse: () => request<SezRisorse>("GET", `${C}/risorse`),
   creaRisorsa: (b: RisorsaCorpo & { codice: string; nome: string }) => request<SezRisorse>("POST", `${C}/risorse`, b),
@@ -264,7 +275,7 @@ export const catalogoApi = {
   eliminaCombinazione: (id: number) => request<SezStatus>("DELETE", `/status/combinazioni/${id}`),
 
   creature: () => request<SezBestiario>("GET", `${C}/creature`),
-  creaCreatura: (b: CreaturaCorpo & { nome: string }) => request<SezBestiario>("POST", `${C}/creature`, b),
+  creaCreatura: (b: CreaturaCorpo & { nome: string; abbozzo?: boolean }) => request<SezBestiario>("POST", `${C}/creature`, b),
   modificaCreatura: (id: number, b: CreaturaCorpo) => request<SezBestiario>("PATCH", `${C}/creature/${id}`, b),
   archiviaCreatura: (id: number, a: boolean) => request<SezBestiario>("POST", `${C}/creature/${id}/${stato(a)}`),
   crescita: (rarita: string, valore: number) => request<SezBestiario>("PUT", `${C}/creature/crescita/${encodeURIComponent(rarita)}`, { valore }),

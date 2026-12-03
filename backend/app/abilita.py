@@ -29,8 +29,8 @@ Regole:
 - un ramo («Spada: Iaido») è una skill con `deriva_da_id`: una sola definizione per ramo (D20);
 - la categoria di una skill è una voce del catalogo, in un elenco curato dal Master (D60): solo per raggruppare;
 - **dentro la meccanica salvata ogni entità è un riferimento** (`fisico`, `voce:<id>`), mai un nome (D41; passo 7c):
-  i tipi di danno, gli status, la risorsa di un costo e dell'azione «risorsa», le etichette che sono una sfera, le
-  abilità citate («dopo quale abilità», le combo, le fusioni), la statistica del catalogo modificata da un effetto,
+  i tipi di danno, gli status, la risorsa di un costo e dell'azione «risorsa», le etichette (D368: una voce di tipo
+  `etichetta`, oppure una sfera o un dio), le abilità citate («dopo quale abilità», le combo, le fusioni), la statistica del catalogo modificata da un effetto,
   la specie di un'evocazione (una voce del bestiario). I nomi si accettano solo dove una richiesta entra nel
   programma e diventano riferimenti in `mech_da_nomi`. `mech_con_nomi` fa il percorso inverso, per mostrare. Un'abilità
   citata che non è nel catalogo viene rifiutata; l'attacco base è `attacco`, vocabolario del motore;
@@ -51,7 +51,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import calcolo, catalogo, creature, dei, mech as MECH, risorse, rules, sfere, statistiche, status
+from . import calcolo, catalogo, creature, dei, etichette, mech as MECH, risorse, rules, sfere, statistiche, status
 from . import dati_comportamento as DC
 from . import passive_status as PS
 from . import tipi_danno as TD
@@ -194,9 +194,11 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
     catalogo risorse e tipi di danno, poi scrive ogni tipo di danno come riferimento (`fisico`, `voce:<id>`) e ogni
     status come `voce:<id>`. Un nome di status che non è nel catalogo è rifiutato (D4: niente status liberi; gli
     editor lo scelgono dall'elenco). **Dal passo 7c diventano riferimenti anche**: la risorsa di un costo e
-    dell'azione «risorsa» (`voce:<id>`; «stack» e «cariche» restano, sono vocabolario del motore), le etichette che
-    sono una sfera o un dio (`voce:<id>`; le altre sono testo libero, senza `#`), le abilità citate (`voce:<id>`, oppure
-    `attacco` per l'attacco base, oppure `#etichetta`). Un'abilità citata che non è nel catalogo è un errore.
+    dell'azione «risorsa» (`voce:<id>`; «stack» e «cariche» restano, sono vocabolario del motore), le etichette
+    (`voce:<id>`: una sfera o un dio come prima; **D368**, ogni altra è una voce di tipo `etichetta`, trovata per nome
+    o altro nome oppure nata **abbozzo** in `etichette.trova_o_crea`), le abilità citate (`voce:<id>`, oppure
+    `attacco` per l'attacco base, oppure `#voce:<id>` di un'etichetta). Un'abilità citata che non è nel catalogo è
+    un errore.
     Chi manda già riferimenti li ritrova uguali. None = meccanica non definita."""
     if grezza is None or grezza == {}:
         return None
@@ -237,14 +239,22 @@ def mech_da_nomi(db: Session, grezza: Any, tipo_abilita: str) -> dict | None:
         t = str(testo or "").strip().lstrip("#").strip()
         vid = TD.voce_di(t)
         if vid is not None:
-            if vid not in sf.values() and dei.per_id(db, vid) is None:
-                raise AbilitaNonValida("Meccanica: un'etichetta indicata per id deve essere una sfera o un dio del catalogo.")
+            if vid not in sf.values() and dei.per_id(db, vid) is None and etichette.per_id(db, vid) is None:
+                raise AbilitaNonValida("Meccanica: un'etichetta indicata per id deve essere un'etichetta, una sfera o un "
+                                       "dio del catalogo.")
+            return t
+        if not t:
             return t
         vid = sf.get(catalogo.norm(t))
-        if vid is None and t:  # il nome di un dio scritto a mano come etichetta («ogni miracolo di Luxor»)
+        if vid is None:  # il nome di un dio scritto a mano come etichetta («ogni miracolo di Luxor»)
             g = dei.per_nome(db, t)
             vid = g.voce_id if g is not None else None
-        return TD.rif_voce(vid) if vid is not None else t
+        if vid is None:  # D368: ogni altra etichetta è una voce del catalogo; se il nome non c'è nasce abbozzo (D6)
+            try:
+                vid = etichette.trova_o_crea(db, t).id
+            except etichette.EtichettaNonValida as ex:
+                raise AbilitaNonValida(f"Meccanica: etichetta «{t}»: {ex}") from None
+        return TD.rif_voce(vid)
 
     def citata(testo: str) -> str:
         t = str(testo or "").strip()
@@ -320,13 +330,88 @@ def tabella(db: Session, tab: Mapping | None = None) -> dict:
     out["creature_nomi"] = dict(db.execute(select(Voce.id, Voce.nome).where(Voce.tipo == "creatura")).all())
     out["statistiche_codici"] = {v["stat_id"]: codice for codice, v in statistiche.mappa(db).items()}
     out["dei_nomi"] = {g["id"]: g["name"] for g in dei.definizioni(db)}
+    out["etichette_nomi"] = etichette.nomi(db)  # D368
     return out
+
+
+def voci_editor(db: Session) -> dict[str, dict[str, dict]]:
+    """**Il vocabolario per id dell'editor delle meccaniche** (D368; `GET /api/forge/meta` → `mech.voci`): per ogni
+    tipo di voce che una meccanica indica, {riferimento: {nome, alias?, gruppo?, abbozzo?, desc?}}. La chiave è il
+    riferimento **come si scrive nella meccanica** (`voce:<id>`, oppure il codice del motore: `fisico`, `precisione`,
+    `attacco`): l'editor sceglie la chiave, il nome serve a mostrare e a cercare. Le archiviate restano fuori (si
+    mostrano, se già scritte, con il nome che `mech_testo` dice). Gli status hanno il loro (`mech.status`, D356).
+    - `tipi_danno`: i tre di sistema, le sfere, i domini, gli status che infliggono un danno (D41);
+    - `statistiche`: quelle del catalogo (D193: le sole che una formula legge);
+    - `stat_combattimento`: le statistiche di combattimento del motore (`MECH.STAT_COMBATTIMENTO`), con il loro codice;
+    - `sfere`, `risorse` (il codice come nome), `abilita` (più «Attacco» = `attacco`), `specie` (il bestiario);
+    - `etichette`: le voci di tipo `etichetta`, più le sfere e gli dei, che una meccanica usa anche come etichette."""
+    def voce(nome, alias=(), gruppo=None, abbozzo=False, desc=None) -> dict:
+        e: dict = {"nome": nome}
+        alias = [a for a in alias or () if a and catalogo.norm(a) != catalogo.norm(nome)]
+        if alias:
+            e["alias"] = alias
+        if gruppo:
+            e["gruppo"] = gruppo
+        if abbozzo:
+            e["abbozzo"] = True
+        if desc:
+            e["desc"] = desc
+        return e
+    tipi = status.tipi_danno(db)
+    origini = {"sistema": "Di sistema", "sfera": "Sfere", "dominio": "Domini divini", "status": "Status"}
+    out: dict[str, dict[str, dict]] = {"tipi_danno": {}, "statistiche": {}, "stat_combattimento": {}, "sfere": {},
+                                       "risorse": {}, "abilita": {}, "specie": {}, "etichette": {}}
+    for r in tipi["ordine"]:
+        t = tipi["tipi"][r]
+        if not t["archiviata"]:
+            out["tipi_danno"][r] = voce(t["nome"], gruppo=origini.get(t["origine"]))
+    for s in statistiche.definizioni(db):
+        if not s["archiviata"]:
+            out["statistiche"][TD.rif_voce(s["id"])] = voce(s["nome"], [s["codice"], *(s.get("alias") or [])],
+                                                           desc=s.get("descrizione"))
+    etichette_motore = {d["key"]: d["label"] for d in rules.DERIVED if "key" in d}
+    for k in MECH.STAT_COMBATTIMENTO:
+        out["stat_combattimento"][k] = voce(etichette_motore.get(k, k), [k], gruppo="Combattimento")
+    for s in sfere.definizioni(db):
+        if not s.get("archiviata"):
+            out["sfere"][TD.rif_voce(s["id"])] = voce(s["key"], [s.get("name") or ""])
+            out["etichette"][TD.rif_voce(s["id"])] = voce(s["key"], [s.get("name") or ""], gruppo="Sfere")
+    for g in dei.definizioni(db):
+        if not g.get("archiviata"):
+            out["etichette"][TD.rif_voce(g["id"])] = voce(g["name"], g.get("alias") or (), gruppo="Dei")
+    for rif, e in etichette.per_editor(db).items():
+        out["etichette"][rif] = {**e, "gruppo": "Etichette"}
+    for r in risorse.definizioni(db):
+        if not r["archiviata"]:
+            out["risorse"][TD.rif_voce(r["id"])] = voce(r["codice"], [r.get("name") or ""])
+    out["abilita"][RIF_ATTACCO] = voce("Attacco", gruppo="Motore", desc="L'attacco base, con l'arma")
+    for vid, nome, sottotipo, stato in db.execute(select(Voce.id, Voce.nome, Voce.sottotipo, Voce.stato)
+                                                  .where(Voce.tipo == "abilita").order_by(Voce.nome_norm)):
+        if stato != "archiviata":
+            out["abilita"][TD.rif_voce(vid)] = voce(nome, gruppo=NOMI_TIPI.get(sottotipo, sottotipo),
+                                                    abbozzo=stato == "abbozzo")
+    for c in creature.definizioni(db):
+        if not c["archiviata"]:
+            out["specie"][TD.rif_voce(c["id"])] = voce(c["nome"], c.get("alias") or (), abbozzo=bool(c.get("abbozzo")))
+    return out
+
+
+def nome_etichetta(tab: Mapping, rif) -> str:
+    """Il nome di un'etichetta indicata per riferimento (D368: una voce `etichetta`, un dio o una sfera), senza `#`.
+    `tab` = `tabella(db)`. Ciò che non è un riferimento (una meccanica fuori dal catalogo) resta com'è."""
+    t = str(rif or "").strip().lstrip("#").strip()
+    vid = TD.voce_di(t)
+    if vid is None:
+        return t
+    return (tab.get("etichette_nomi") or {}).get(vid) or (tab.get("dei_nomi") or {}).get(vid) \
+        or TD.nome(tab.get("tipi_danno"), t)
 
 
 def solo_riferimenti(m: Mapping | None) -> list[str]:
     """Ciò che in una meccanica salvata **non** è un riferimento e dovrebbe esserlo: risorse, abilità citate. Lista
     vuota = a posto. Serve ai test e alla verifica dei dati: nel catalogo non resta nessun nome usato come
-    riferimento. Le etichette libere e gli status che non sono nel catalogo (scelta tecnica 200) sono testo."""
+    riferimento. Dal D368 anche le etichette (`voce:<id>`, citate `#voce:<id>`). Gli status che non sono nel catalogo
+    (scelta tecnica 200) sono testo."""
     if not m:
         return []
     resti: list[str] = []
@@ -338,9 +423,18 @@ def solo_riferimenti(m: Mapping | None) -> list[str]:
 
     def citata(testo: str) -> str:
         t = str(testo or "")
-        if not (t.startswith("#") or t == RIF_ATTACCO or TD.voce_di(t) is not None):
+        if t.startswith("#"):
+            etichetta(t)
+        elif not (t == RIF_ATTACCO or TD.voce_di(t) is not None):
             resti.append(f"abilità «{t}»")
         return testo
+
+    def etichetta(testo: str) -> str:
+        t = str(testo or "").strip().lstrip("#").strip()
+        if t and TD.voce_di(t) is None:
+            resti.append(f"etichetta «{t}»")
+        return testo
+
     def stat(testo: str) -> str:
         if not (testo in MECH.STAT_COMBATTIMENTO or testo in TD.SISTEMA or TD.voce_di(testo) is not None):
             resti.append(f"statistica o tipo di danno «{testo}»")
@@ -355,7 +449,7 @@ def solo_riferimenti(m: Mapping | None) -> list[str]:
         if TD.voce_di(testo) is None:
             resti.append(f"sfera «{testo}»")
         return testo
-    _traduci(dict(m), lambda t: t, lambda t: t, risorsa, lambda t: t, citata, stat, evocata, sfera)
+    _traduci(dict(m), lambda t: t, lambda t: t, risorsa, etichetta, citata, stat, evocata, sfera)
     return resti
 
 
@@ -401,19 +495,21 @@ def status_con_nomi(tab: Mapping, m: dict | None) -> dict | None:
     return _traduci(m, ident, st, ident, ident, ident, ident, ident)
 
 
-def mech_con_nomi(tab: Mapping, m: dict | None, *, status_per_id: bool = False) -> dict | None:
-    """La meccanica del catalogo con i nomi al posto dei riferimenti, per mostrarla e per l'editor delle meccaniche.
+def mech_con_nomi(tab: Mapping, m: dict | None, *, per_id: bool = False) -> dict | None:
+    """La meccanica del catalogo con i nomi al posto dei riferimenti, per mostrarla.
     `tab` = `tabella(db)` (con il solo `status.per_scontro` risorse e abilità citate restano riferimenti). Un
-    riferimento che non si trova resta com'è. `status_per_id` (D356, D4): gli status restano riferimenti (`voce:<id>`,
-    l'id nell'applicazione), come li sceglie l'editor delle meccaniche; è la forma di `mech_nomi` nelle risposte.
-    Senza, anche gli status diventano nomi: per descrivere (`descrivi`) e per mostrare (i costi in stack)."""
+    riferimento che non si trova resta com'è. `per_id` (D356 per gli status, D368 per tutto il resto): **ogni** voce
+    resta il suo riferimento (`voce:<id>`, l'id nell'applicazione, i codici del motore), come le sceglie l'editor
+    delle meccaniche; è la forma di `mech_nomi` nelle risposte. I nomi li porta il vocabolario dell'editor
+    (`GET /api/forge/meta` → `mech.voci`). Senza, tutto diventa nomi: per descrivere (`descrivi`) e per mostrare (le
+    etichette e i costi in stack)."""
     if m is None:
         return None
+    if per_id:
+        return _ap_per_id(copy.deepcopy(m))
 
     def st(testo: str) -> str:
         sid = TD.voce_di(testo)
-        if status_per_id:
-            return testo
         return status.definizione(tab, sid).get("nome") or testo if sid is not None else testo
     codici = tab.get("risorse_codici") or {}
     nomi = tab.get("abilita_nomi") or {}
@@ -423,10 +519,7 @@ def mech_con_nomi(tab: Mapping, m: dict | None, *, status_per_id: bool = False) 
         return (codice.lower() if azione else codice) if codice else testo
 
     def etichetta(testo: str) -> str:
-        vid = TD.voce_di(testo)
-        if vid is None:
-            return testo
-        return (tab.get("dei_nomi") or {}).get(vid) or TD.nome(tab.get("tipi_danno"), testo)
+        return nome_etichetta(tab, testo) if TD.voce_di(testo) is not None else testo
 
     def citata(testo: str) -> str:
         t = str(testo or "")
@@ -442,9 +535,8 @@ def mech_con_nomi(tab: Mapping, m: dict | None, *, status_per_id: bool = False) 
 
     def evocata(testo: str) -> str:
         return (tab.get("creature_nomi") or {}).get(TD.voce_di(testo)) or testo
-    out = _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata,
-                   lambda t: TD.nome(tab.get("tipi_danno"), t))
-    return _ap_per_id(out) if status_per_id else out
+    return _traduci(m, lambda t: TD.nome(tab.get("tipi_danno"), t), st, risorsa, etichetta, citata, stat, evocata,
+                    lambda t: TD.nome(tab.get("tipi_danno"), t))
 
 
 def descrivi(tab: Mapping, m: dict | None) -> str:
@@ -775,7 +867,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "usa_potenza": MECH.usa_potenza(mech),
             "deriva_catena": status.catena_di(madri, a.voce_id),
             "genitori_ids": list(madri.get(a.voce_id, ())),
-            "mech": mech, "mech_nomi": mech_con_nomi(tab, mech, status_per_id=True), "mech_testo": descrivi(tab, mech),
+            "mech": mech, "mech_nomi": mech_con_nomi(tab, mech, per_id=True), "mech_testo": descrivi(tab, mech),
             "mech_versione": a.mech_versione,
             "sfere": [{"id": r.sfera_id, "codice": codici.get(r.sfera_id), "grado_richiesto": r.grado_richiesto}
                       for r in a.sfere],

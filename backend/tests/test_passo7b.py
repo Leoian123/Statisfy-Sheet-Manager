@@ -139,7 +139,7 @@ def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1
     assert (a["grado"], a["pct"], a["cicli_chiusi"], a["usi"], a["x"], a["sfere"]) == (1, 0, 0, 0, 10, ["Vis"])
     assert a["acquisita_at"] and a["varianti"] == [] and a["specializzazioni"] == [] and a["mech_base"] is True
     assert a["mech"] == una(cat(client, master), dardo)["mech"] and "2d6 Vis" in a["mech_testo"]
-    assert a["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Vis"
+    assert a["mech_nomi"] == a["mech"]                                      # D368: all'editor per id
     assert r["portatore"] == {"pg_id": 1, "nome": "Kelvin"} and r["avvisi"] == []
     # sulla tabella non c'è posto per un nome o una meccanica
     colonne = {c.name for c in PgAbilita.__table__.columns}
@@ -438,7 +438,8 @@ def test_a_particolarita_only_adds_to_the_base(client, master):
         passiva = db.get(Abilita, v["abilita_id"])
         assert (passiva.voce.nome, passiva.sottotipo, passiva.vale_usando_id) == ("Dardo che insegue il bersaglio", "passiva", dardo)
         assert passiva.mech["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno")  # la forma comune (D131)
-        assert passiva.mech["etichette"] == ["Insegue"]
+        from app import etichette  # D368: l'etichetta è una voce del catalogo, nata abbozzo
+        assert passiva.mech["etichette"] == [TD.rif_voce(etichette.trova(db, "Insegue").id)]
         assert db.get(Abilita, dardo).mech == base                       # la base non è stata toccata
     # l'abilità effettiva di Dardo resta la base; il personaggio ha in più l'abilità concessa dalla variante
     assert a["mech"]["effetti"] == base["effetti"]

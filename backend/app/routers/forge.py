@@ -113,10 +113,16 @@ def magia_ctx(db: Session) -> dict:
     del catalogo per il passo Meccanica (D41). `status_noto` dice se un nome scritto in una meccanica è uno status del
     catalogo: chi non lo è viene rifiutato (D4: negli editor uno status si sceglie, non si scrive)."""
     tab = status.per_scontro(db)
+    letta: list[dict] = []
+
+    def _tabella() -> dict:  # i nomi di tutto il catalogo, letti solo se l'anteprima descrive una meccanica
+        if not letta:
+            letta.append(abilita.tabella(db, tab))
+        return letta[0]
     return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": tab["tipi_danno"],
             "status_noto": lambda nome: status.risolvi(tab, nome) is not None,
-            # D356: la bozza indica gli status per id; il riepilogo dell'anteprima li mostra con il nome
-            "status_con_nomi": lambda m: abilita.status_con_nomi(tab, m)}
+            # D356, D368: la bozza indica ogni voce per id; il riepilogo dell'anteprima la mostra con il nome
+            "con_nomi": lambda m: abilita.mech_con_nomi(_tabella(), m)}
 
 
 def oggetti_ctx(db: Session) -> dict:
@@ -216,6 +222,8 @@ def meta(db: Session = Depends(get_db)):
                     "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX},
         "mech": {**mech.vocabulary({r["codice"]: r["codice"] for r in risorse.definizioni(db) if not r["archiviata"]},
                                    tipi_danno.scelte(status.tipi_danno(db))),
+                 # D368: ogni voce che una meccanica indica, per riferimento (la chiave), con nome e altri nomi
+                 "voci": abilita.voci_editor(db),
                  "status": status.per_forgia(db), "templates": _modelli_per_id(tab, mech_templates.templates(flag_di))},
     }
 

@@ -14,7 +14,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D329–D332 (revisione 0070): il tipo di un'organizzazione (regno, party, associazione, casato…)
               "tipo_organizzazione",
               # D334 (revisione 0071): la scala della reputazione verso un tipo di bersaglio
-              "scala_reputazione")
+              "scala_reputazione",
+              # D368 (revisione 0078): l'etichetta di una meccanica («Proiettile», «Arma»), per id
+              "etichetta")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")

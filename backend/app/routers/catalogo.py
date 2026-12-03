@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import abilita, catalogo as voci, creature, dei, devozione, famigli, modificatori, regole, risorse, rules, sfere, statistiche, status
+from .. import abilita, catalogo as voci, creature, dei, devozione, etichette, famigli, modificatori, regole, risorse, rules, sfere, statistiche, status
 from .. import concessioni as CONC
 from .. import da_completare as DC
 from .. import statistiche_fonte as SF
@@ -38,7 +38,7 @@ Testo = Field(None, max_length=4000)
 Alias = Field(None, max_length=20)
 ERRORI = (statistiche.StatisticaNonValida, risorse.RisorsaNonValida, sfere.SferaNonValida, dei.DioNonValido,
           creature.CreaturaNonValida, status.StatusNonValido, voci.VoceNonValida, devozione.DevozioneNonValida,
-          famigli.FamiglioNonValido, CONC.ConcessioneNonValida, regole.RegolaNonValida)
+          famigli.FamiglioNonValido, CONC.ConcessioneNonValida, regole.RegolaNonValida, etichette.EtichettaNonValida)
 
 
 class Corpo(BaseModel):
@@ -136,6 +136,65 @@ def ripristina_statistica(stat_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, statistiche.archivia, db, stat_id, False)
     db.commit()
     return _statistiche(db, id=stat_id)
+
+
+# ---------------------------------------------------------------- etichette (D368)
+
+class EtichettaIn(Corpo):
+    """Un'etichetta nuova: basta il nome. `abbozzo` (solo alla creazione): nata al volo dall'editor delle meccaniche,
+    resta «da completare» finché il Master non la salva dal catalogo."""
+    nome: str = Nome
+    descrizione: str | None = Testo
+    alias: list[str] | None = Alias
+    abbozzo: bool = False
+
+
+class EtichettaModifica(Corpo):
+    nome: str | None = Field(None, min_length=1, max_length=120)
+    descrizione: str | None = Testo
+    alias: list[str] | None = Alias
+
+
+def _etichette(db: Session, **extra) -> dict:
+    return {**extra, "etichette": etichette.definizioni(db)}
+
+
+@router.get("/etichette")
+def elenco_etichette(db: Session = Depends(get_db)):
+    """Le etichette del catalogo (D368), archiviate comprese: {etichette: [{id, nome, alias, descrizione, stato,
+    abbozzo, archiviata}]}."""
+    return _etichette(db)
+
+
+@router.post("/etichette", status_code=201)
+def crea_etichetta(data: EtichettaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    e = fai(ERRORI, etichette.crea, db, data.nome, descrizione=data.descrizione, alias=data.alias or (),
+            creata_da=user.id, abbozzo=data.abbozzo)
+    db.commit()
+    return _etichette(db, id=e.id)
+
+
+@router.patch("/etichette/{etichetta_id}")
+def modifica_etichetta(etichetta_id: int, data: EtichettaModifica, db: Session = Depends(get_db)):
+    """Nome, descrizione, altri nomi. Le meccaniche la indicano per id: la seguono. Un abbozzo diventa definito; il
+    nome di prima resta un altro nome."""
+    fai(ERRORI, etichette.modifica, db, etichetta_id, **_campi(data))
+    db.commit()
+    return _etichette(db, id=etichetta_id)
+
+
+@router.post("/etichette/{etichetta_id}/archivia")
+def archivia_etichetta(etichetta_id: int, db: Session = Depends(get_db)):
+    fai(ERRORI, etichette.archivia, db, etichetta_id, True)
+    db.commit()
+    return _etichette(db, id=etichetta_id)
+
+
+@router.post("/etichette/{etichetta_id}/ripristina")
+def ripristina_etichetta(etichetta_id: int, db: Session = Depends(get_db)):
+    fai(ERRORI, etichette.archivia, db, etichetta_id, False)
+    db.commit()
+    return _etichette(db, id=etichetta_id)
 
 
 # ---------------------------------------------------------------- risorse, formule, contesti
@@ -646,6 +705,8 @@ class CreaturaIn(Corpo):
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
     cavalcabile: bool | None = None
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
+    # D368: nata al volo dall'editor delle meccaniche (la specie di un'evocazione) nasce abbozzo (D6); solo alla creazione
+    abbozzo: bool = False
 
 
 class CreaturaModifica(Corpo):
@@ -702,7 +763,7 @@ def elenco_creature(db: Session = Depends(get_db)):
 @router.post("/creature", status_code=201)
 def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = fai(ERRORI, creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
-             rarita=data.rarita, alias=data.alias or (), creata_da=user.id)
+             rarita=data.rarita, alias=data.alias or (), creata_da=user.id, abbozzo=data.abbozzo)
     note = _pezzi_della_specie(db, c.voce_id, {k: getattr(data, k) for k in ("statistiche", "cavalcabile", "concessioni")},
                                user.id)
     db.commit()

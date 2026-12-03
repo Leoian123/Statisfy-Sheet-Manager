@@ -421,7 +421,7 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
       {vocErr ? <p className="hint bad" role="alert">Vocabolario non disponibile: {vocErr}</p>
         : !voc ? <p className="small muted">Caricamento…</p>
           : !voc.vocab ? <p className="small muted">La meccanica strutturata non è disponibile in questa modalità.</p>
-            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" statKeys={voc.stats} aggiunta />}
+            : <MechEditor value={m.mech} onChange={(x: Mech | null) => x && set({ mech: x })} vocab={voc.vocab} kindHint="passiva" aggiunta />}
       {ctx.miracolo && (
         <div className="field">
           <label className="label" htmlFor="rq-dec-dio-nota" title="Solo una nota: non ha effetti sulle regole">Il rapporto con il dio (facoltativo)</label>

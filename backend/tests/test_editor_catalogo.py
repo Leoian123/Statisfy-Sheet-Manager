@@ -358,7 +358,7 @@ def test_archiving_a_sphere_keeps_spells_and_damage_type(client, master):
     assert una(m["sfere"], id=vis)["archiviata"]
     a = una(client.get("/api/abilita", headers=master).json()["abilita"], id=dardo)
     assert [s["codice"] for s in a["sfere"]] == ["Vis"] and a["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(vis)
-    assert a["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Vis" and "Vis" in a["mech_testo"]
+    assert a["mech_nomi"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(vis) and "Vis" in a["mech_testo"]  # D368: per id
     meta = client.get("/api/forge/meta", headers=master).json()
     assert "Vis" not in [s["key"] for s in meta["spheres"]] and "Vis" not in meta["mech"]["damage_types"]
     # chi la usa già continua a salvarsi; riportata nel catalogo torna fra le scelte
@@ -431,7 +431,9 @@ def test_renaming_a_god_or_a_domain_keeps_what_was_saved(client, master):
     m = chiedi(client, master, "PATCH", f"{C}/domini/{luce}", 200, nome="Splendore")
     assert una(m["dei"], id=luxor)["dominio"] == "Splendore" and una(m["domini"], id=luce)["alias"] == ["Luce"]
     a = una(client.get("/api/abilita", headers=master).json()["abilita"], id=giudizio)
-    assert (a["dio"], a["tipi_danno"], a["mech_nomi"]["effetti"][0]["formula"]["tipo"]) == ("Luxor il Giusto", ["Splendore"], "Splendore")
+    # D368: all'editor il tipo arriva per id (`mech_nomi`); il riepilogo dice il nome
+    assert (a["dio"], a["tipi_danno"], a["mech_nomi"]["effetti"][0]["formula"]["tipo"]) == ("Luxor il Giusto", ["Splendore"], TD.rif_voce(luce))
+    assert "Splendore" in a["mech_testo"]
     with SessionLocal() as db:  # una meccanica che scrive ancora «Luce» indica lo stesso dominio
         assert TD.risolvi(status.tipi_danno(db), "Luce") == TD.risolvi(status.tipi_danno(db), "splendore") == TD.rif_voce(luce)
     # archiviati: il miracolo conserva il suo dio, che non si propone più

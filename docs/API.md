@@ -2375,3 +2375,27 @@ RigaDaCompletare = {tipo: string;        // voce.tipo («classe», «creatura»,
 - `POST /api/status` accetta `abbozzo: true` (solo Master, solo alla creazione): lo status nasce abbozzo (D6), con
   i campi che il corpo porta (dall'editor delle meccaniche: nome e polarità). `GET /api/status` → `status[*].abbozzo`.
   Qualunque `PATCH /api/status/{id}` lo rende definito; `abbozzo` nel corpo di `PATCH` si ignora.
+
+## Le etichette sono voci del catalogo, l'editor delle meccaniche per id (D368, revisione 0078)
+
+- Un'**etichetta** è una voce del catalogo (`voce.tipo = "etichetta"`): nome, altri nomi, descrizione, stato.
+  - `GET /api/catalogo/etichette` → `{etichette: [{id, nome, alias, descrizione, stato, abbozzo, archiviata}]}`
+    (archiviate comprese).
+  - `POST /api/catalogo/etichette` `{nome, descrizione?, alias?, abbozzo?}` → 201 `{id, etichette}`. `abbozzo: true`
+    (solo alla creazione) la fa nascere da completare (D6). Nome già usato: 422.
+  - `PATCH /api/catalogo/etichette/{id}` `{nome?, descrizione?, alias?}` → `{id, etichette}`. Rinominata, il nome di
+    prima diventa un altro nome; qualunque modifica la rende definita.
+  - `POST /api/catalogo/etichette/{id}/archivia` e `/ripristina`. Solo Master: un giocatore riceve 403; un id che
+    non c'è: 404.
+- In una meccanica un'etichetta si indica **per id**: `voce:<id>` in `etichette` e in `rider[].etichetta`;
+  `#voce:<id>` dove è citata (`trigger.abilita` con l'evento `dopo_abilita`, `interazioni[].dopo`, `fusione`). Le API
+  accettano ancora il nome: si cerca fra le sfere, gli dei e le etichette (nome o altro nome); un nome che non c'è fa
+  nascere l'etichetta **abbozzo**. Un `voce:<id>` che non è un'etichetta, una sfera o un dio: 422.
+- `mech_nomi` (catalogo delle abilità, abilità della scheda, particolarità, contesto delle richieste) è ora **tutto
+  per id**, come la meccanica salvata: è la forma che l'editor legge e rimanda. `mech_testo` dice i nomi.
+- `GET /api/forge/meta` (e `GET /api/incanti/meta`) → `mech.voci`: per ogni tipo (`tipi_danno`, `statistiche`,
+  `stat_combattimento`, `sfere`, `risorse`, `abilita`, `specie`, `etichette`) una mappa `{riferimento: {nome, alias?,
+  gruppo?, abbozzo?, desc?}}`. Le etichette comprendono le sfere (gruppo «Sfere») e gli dei (gruppo «Dei»).
+- `POST /api/catalogo/creature` accetta `abbozzo: true` (la specie evocata creata al volo dall'editor).
+- Lo scontro (`catalogo_status.etichette`) porta `{nome o altro nome in forma di confronto: id}`: il motore riconosce
+  per id l'«Arma» che l'attacco base scrive per nome.

@@ -373,7 +373,10 @@ def test_stored_mechanics_hold_only_references(client, master):
         mp = TD.rif_voce(risorse.codici(db)["MP"])
         assert abilita.solo_riferimenti(db.get(Abilita, aid).mech) == []
     assert m["costi"][0]["risorsa"] == mp and m["effetti"][1]["azione"]["risorsa"] == mp
-    assert m["etichette"] == [s_vis, "Tuono"]                      # una sfera è un riferimento, il resto è testo
+    with SessionLocal() as db:                                     # D368: anche il resto è una voce (nata abbozzo)
+        tuono = catalogo_voce(db, "etichetta", "Tuono")
+        assert tuono.stato == "abbozzo"
+    assert m["etichette"] == [s_vis, TD.rif_voce(tuono.id)]        # una sfera resta la sfera
     assert m["effetti"][2]["trigger"]["abilita"] == TD.rif_voce(dardo)
     assert m["fusione"] == [TD.rif_voce(dardo), "attacco"]            # l'attacco base è vocabolario del motore
     assert m["interazioni"][0]["dopo"] == "#" + s_vis and m["rider"][0]["etichetta"] == s_vis
@@ -385,8 +388,10 @@ def test_stored_mechanics_hold_only_references(client, master):
         assert creature.specie(db, spirito.id) is not None and spirito.stato == "abbozzo"  # nata nel bestiario (D6)
     assert [e["azione"]["stat"] for e in m["effetti"][3:6]] == [TD.rif_voce(forza), "difesa", TD.rif_voce(sfera(c, "Ignis"))]
     assert m["effetti"][6]["azione"]["nome"] == TD.rif_voce(spirito.id)  # la specie evocata, per id
-    # a schermo tornano i nomi
-    n = a["mech_nomi"]
+    # D368: all'editor tutto arriva per id (`mech_nomi`); a schermo tornano i nomi (`mech_con_nomi` con la tabella)
+    assert a["mech_nomi"] == m
+    with SessionLocal() as db:
+        n = abilita.mech_con_nomi(abilita.tabella(db), m)
     assert n["costi"][0]["risorsa"] == "MP" and n["effetti"][1]["azione"]["risorsa"] == "mp"
     assert n["etichette"] == ["Vis", "Tuono"] and n["fusione"] == ["Dardo Arcano", "Attacco"]
     assert n["effetti"][2]["trigger"]["abilita"] == "Dardo Arcano" and n["interazioni"][0]["dopo"] == "#Vis"
@@ -405,7 +410,9 @@ def test_stored_mechanics_hold_only_references(client, master):
         **FENDENTE, "costi": [{"risorsa": "voce:999999", "valore": 1, "per": "lancio"}]})["detail"]
     # rinominata la citata, la citazione la segue: è un id
     modifica(client, master, dardo, nome="Dardo Maggiore")
-    assert una(cat(client, master), aid)["mech_nomi"]["fusione"][0] == "Dardo Maggiore"
+    assert "Dardo Maggiore" in una(cat(client, master), aid)["mech_testo"]
+    with SessionLocal() as db:
+        assert abilita.mech_con_nomi(abilita.tabella(db), m)["fusione"][0] == "Dardo Maggiore"
 
 
 def test_engine_matches_cited_abilities_by_id_and_logs_names(client, master):

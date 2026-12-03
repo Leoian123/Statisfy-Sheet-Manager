@@ -48,7 +48,9 @@ def mech_catalog_errors(m, ctx: dict | None) -> list[str]:
     tipi di danno (ctx["tipi_danno"], la tabella di app/status.tipi_danno; D41) e gli status (ctx["status_noto"], la
     funzione che dice se un nome è uno status del catalogo; D4: niente status liberi)."""
     ctx = ctx or {}
-    errs = MECH.resource_errors(m, resource_codes(ctx)) if "risorse" in ctx else []
+    # D368: l'editor indica la risorsa per id (`voce:<id>`); il codice resta accettato
+    codici = {r["codice"]: r["id"] for r in ctx.get("risorse") or [] if "id" in r}
+    errs = MECH.resource_errors(m, codici or resource_codes(ctx)) if "risorse" in ctx else []
     errs += MECH.damage_type_errors(m, ctx["tipi_danno"]) if "tipi_danno" in ctx else []
     return errs + (MECH.status_errors(m, ctx["status_noto"]) if "status_noto" in ctx else [])
 
@@ -130,7 +132,7 @@ def with_mech(check: Callable, compute: Callable, at: int = -1, required: bool =
             if m and not errs and final:
                 done = final(d, ctx)
                 m = MECH.parse(done)[0] if done else m
-            nomi = ctx.get("status_con_nomi")  # D356: gli status della bozza sono per id; il riepilogo dice il nome
+            nomi = ctx.get("con_nomi")  # D356, D368: la bozza indica le voci per id; il riepilogo dice il nome
             if m and nomi:
                 m = MECH.parse(nomi(MECH.dump(m)))[0] or m
             out["mech"] = {"text": MECH.describe(m) if m else "", "errors": errs}

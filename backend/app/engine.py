@@ -979,6 +979,24 @@ def _tag(t) -> str:
     return str(t or "").lstrip("#").strip().lower()
 
 
+def etichetta_di(s: dict, t) -> str:
+    """Come il motore confronta un'etichetta (D368): il suo riferimento `voce:<id>` (minuscolo). Un'etichetta scritta
+    con il nome (l'«Arma» dell'attacco base, una meccanica fuori dal catalogo, uno scontro salvato prima) diventa
+    il riferimento dell'etichetta del catalogo con quel nome o altro nome, se c'è (`catalogo_status.etichette`,
+    `etichette.per_scontro`); altrimenti resta il nome, come prima."""
+    x = _tag(t)
+    if TD.voce_di(x) is None and x:
+        vid = (catalogo(s).get("etichette") or {}).get(catalogo_voci.norm(x))
+        if vid is not None:
+            return TD.rif_voce(vid)
+    return x
+
+
+def etichette_di(s: dict, testi) -> set[str]:
+    """Le etichette di una meccanica come il motore le confronta (`etichetta_di`)."""
+    return {etichetta_di(s, t) for t in testi or ()}
+
+
 def cita(rif, chiave: str, voce, etichette) -> bool:
     """Ciò che una meccanica cita (`rif`: «dopo quale abilità», combo, fusione) è l'abilità con quella chiave e
     quella definizione, o una delle sue etichette? Nel catalogo `rif` è `voce:<id>` (un'abilità, oppure una sfera
@@ -2448,12 +2466,13 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
     ab = {**ab, "_m": m}
     hidden = list(statuses(actor, "si_rompe_agisce"))
     bonus_lv = 0
-    my_tags = {_tag(t) for t in m.etichette}
+    # D368: le etichette per riferimento, più il nome scritto (una meccanica fuori dal catalogo): `etichetta_di`
+    my_tags = etichette_di(s, m.etichette) | {_tag(t) for t in m.etichette}
     for other in actor.get("abilita") or []:
         if not vale(ctx, actor, other):
             continue
         for r in mech_of(other).rider:
-            if _tag(r.etichetta) in my_tags and r.grado:
+            if {_tag(r.etichetta), etichetta_di(s, r.etichetta)} & my_tags and r.grado:
                 bonus_lv += r.grado
     if bonus_lv:
         ab["efficacia"] = num(ab.get("efficacia") or ab.get("grado") or 1) + bonus_lv
@@ -2511,7 +2530,7 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         if kid(other) == kid(ab) or not vale(ctx, actor, other):
             continue
         for r in mech_of(other).rider:
-            if r.effetto and _tag(r.etichetta) in my_tags:
+            if r.effetto and {_tag(r.etichetta), etichetta_di(s, r.etichetta)} & my_tags:
                 ctx.log(f"{other['nome']}: effetto aggiunto a {ab['nome']}.", "trigger")
                 run_effects(ctx, actor, [r.effetto], chosen, con_miracolo(other, mech_of(other), ab),
                             "rider." + kid(other), False, only_event=None)

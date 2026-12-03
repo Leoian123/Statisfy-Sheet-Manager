@@ -3,13 +3,16 @@
 // chiavi dello schema (il server rifiuta le chiavi sconosciute): i campi lasciati vuoti prendono il default.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
-  Mech, MechAction, MechApplication, MechCondition, MechCost, MechEffect, MechFormula, MechKind, MechOp, MechScaling, MechTemplate, MechVocabulary,
+  CatalogoVoci, Mech, MechAction, MechApplication, MechCondition, MechCost, MechEffect, MechFormula, MechKind, MechOp, MechScaling, MechTemplate,
+  MechVocabulary, VociMech,
 } from "../../api/mech";
 import { isResourceCost } from "../../api/mech";
+import { catalogoApi } from "../../api/catalogo";
 import { errorText } from "../../api/client";
 import { statusApi } from "../../api/status";
 import { useAuth } from "../../auth/AuthContext";
-import { aggiungiAbbozzo, idStatus, ignoto, opzioniStatus, registraStatus, rifStatus } from "../../lib/statusMech";
+import { aggiungiAbbozzo, idStatus, registraStatus, rifStatus } from "../../lib/statusMech";
+import { aggiungiVoce, chiaveDi, citabili, fuoriCatalogo, nomeVoce, opzioniVoci, registraVoci, rifVoce, unisci } from "../../lib/vociMech";
 import { SceltaRicerca, type Crea } from "../SceltaRicerca";
 import { effectLine } from "./summary";
 
@@ -28,8 +31,6 @@ export interface MechEditorProps {
   /** Riepilogo leggibile ed errori calcolati dal server (anteprima della Forgia). */
   text?: string;
   errors?: string[];
-  /** Codici delle statistiche, suggeriti per «Modifica statistica». */
-  statKeys?: string[];
   /** Incantesimi e miracoli: la meccanica è obbligatoria (niente «Togli la meccanica»). */
   required?: boolean;
   /** Particolarità di un'abilità (variante, specializzazione): si scrive solo ciò che **si aggiunge** alla base,
@@ -185,57 +186,79 @@ function Axis({ label, children, tip }: { label: string; children: ReactNode; ti
   );
 }
 
-/** Lista di voci brevi (etichette, componenti di una fusione): Invio o virgola aggiungono, ✕ toglie. */
-function Tags({ value, onChange, label = "Etichette", ph = "es. Ignis, Proiettile", max = MAX_TAGS, hash = true, title }: {
-  value: string[]; onChange: (v: string[]) => void; label?: string; ph?: string; max?: number; hash?: boolean; title?: string;
+/* ---------------- Contesto condiviso dalle card ---------------- */
+/** `master`: solo il Master crea al volo uno status (D356), un'etichetta o una specie (D368). `voci` = il vocabolario
+ *  per id (D368); `citabili`, `statMod` = i suoi pezzi messi insieme per un campo. `creaEtichetta`, `creaSpecie`: la
+ *  creazione al volo, solo per il Master. */
+interface K {
+  vocab: MechVocabulary; kind: MechKind; master: boolean; voci: VociMech; citabili: CatalogoVoci; statMod: CatalogoVoci;
+  creaEtichetta?: Crea; creaSpecie?: Crea;
+}
+
+/** **D368: ogni voce di una meccanica si sceglie dal catalogo, per id**, con lo stesso campo per ogni tipo (D356 per
+    gli status): il menu con ricerca cerca fra nomi e altri nomi, raggruppati; la meccanica riceve la chiave del
+    vocabolario (`voce:<id>`, o il codice del motore). Con `crea` (solo il Master, solo dove creare ha senso: un'etichetta,
+    una specie, uno status) un nome che non c'è nasce **abbozzo** e diventa la scelta. Un nome scritto prima si
+    riconosce per nome; uno che il catalogo non ha resta visibile, segnato, finché non lo si sostituisce. `vuota` = la
+    scelta vuota (il campo si toglie). `children`: ciò che serve sotto il campo (la polarità di uno status nuovo). */
+function VoceSel({ label, cat, value, onChange, crea, vuota, ph, tip, children }: {
+  label: string; cat: CatalogoVoci; value: string | number | undefined; onChange: (v: string) => void;
+  crea?: Crea; vuota?: string; ph?: string; tip?: string; children?: ReactNode;
 }) {
   const id = useId();
-  const [s, setS] = useState("");
-  const add = (raw: string) => {
-    const next = [...value];
-    for (const p of raw.split(",").map((x) => (hash ? x.trim().replace(/^#/, "") : x.trim()).slice(0, 80)).filter(Boolean)) {
-      if (!next.some((x) => norm(x) === norm(p)) && next.length < max) next.push(p);
-    }
-    if (next.length !== value.length) onChange(next);
-    setS("");
-  };
+  const v = value == null ? "" : String(value);
+  const scelta = chiaveDi(cat, v);
+  const fuori = fuoriCatalogo(cat, v) ? v : "";
+  const titolo = fuori ? `«${fuori}» non è nel catalogo: scegline una voce${crea ? ", oppure creala scrivendo il nome" : ""}`
+    : (scelta && cat[scelta]?.desc) || tip;
   return (
-    <span className="mc-f mc-wide">
-      <label className="mc-k" htmlFor={id} title={title}>{label}</label>
-      <span className="mc-tags">
-        {value.map((t) => (
-          <span key={t} className="chip violet mc-tag">{hash ? "#" : ""}{t}
-            <button type="button" className="mc-x" aria-label={`Togli ${t} da ${label}`} onClick={() => onChange(value.filter((x) => x !== t))}>✕</button>
-          </span>
-        ))}
-        {value.length < max && (
-          <input id={id} className="input mc-in mc-tagin" value={s} placeholder={ph} autoComplete="off" maxLength={200}
-            onChange={(e) => { if (e.target.value.includes(",")) add(e.target.value); else setS(e.target.value); }}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(s); } else if (e.key === "Backspace" && !s && value.length) onChange(value.slice(0, -1)); }}
-            onBlur={() => s.trim() && add(s)} />
-        )}
-      </span>
+    <span className={`mc-f mc-wide${fuori ? " mc-bad" : ""}`} title={titolo}>
+      <label className="mc-k" htmlFor={id}>{label}</label>
+      <SceltaRicerca id={id} label={label} opzioni={opzioniVoci(cat)} value={scelta} onChange={onChange} vuota={vuota}
+        placeholder={fuori ? `${fuori} (non è nel catalogo)` : ph ?? "Cerca…"} crea={crea} className="mc-in" />
+      {scelta && cat[scelta]?.abbozzo && <span className="chip gold ab-chip" title="Nato al volo: da completare nel catalogo (D6)">abbozzo</span>}
+      {children}
     </span>
   );
 }
 
-/* ---------------- Contesto condiviso dalle card ---------------- */
-/** `master`: solo il Master crea uno status al volo (D356). */
-interface K { vocab: MechVocabulary; kind: MechKind; statList: string; master: boolean }
+/** Più voci dello stesso tipo (le etichette, le abilità di una fusione): ognuna si sceglie con `VoceSel`, ✕ la toglie. */
+function VociMulti({ label, cat, value, onChange, crea, max, tip, hash }: {
+  label: string; cat: CatalogoVoci; value: string[]; onChange: (v: string[]) => void; crea?: Crea; max: number; tip?: string;
+  /** le etichette si leggono con il `#` davanti */
+  hash?: boolean;
+}) {
+  return (
+    <span className="mc-f mc-wide" title={tip}>
+      <span className="mc-tags">
+        {value.map((t) => (
+          <span key={t} className={`chip violet mc-tag${fuoriCatalogo(cat, t) ? " mc-bad" : ""}`}
+            title={fuoriCatalogo(cat, t) ? `«${t}» non è nel catalogo: toglila e scegline una${crea ? ", oppure creala" : ""}` : cat[chiaveDi(cat, t)]?.desc}>
+            {hash ? "#" : ""}{nomeVoce(cat, t)}
+            <button type="button" className="mc-x" aria-label={`Togli ${nomeVoce(cat, t)} da ${label}`} onClick={() => onChange(value.filter((x) => x !== t))}>✕</button>
+          </span>
+        ))}
+      </span>
+      {value.length < max && (
+        <VoceSel label={label} cat={Object.fromEntries(Object.entries(cat).filter(([key]) => !value.some((x) => chiaveDi(cat, x) === key)))}
+          value="" crea={crea} ph="Aggiungi…" onChange={(v) => { if (v && !value.includes(v)) onChange([...value, v]); }} />
+      )}
+    </span>
+  );
+}
 
-/** **Uno status si sceglie dal catalogo, per id** (D1, D4): il menu con ricerca cerca fra nomi e altri nomi, e la
+/** **Uno status si sceglie dal catalogo, per id** (D1, D4): `VoceSel` con gli status, raggruppati per polarità; la
     meccanica riceve l'id (`onChange`). **D356**: il Master che scrive un nome che non c'è lo crea al volo («+ Crea lo
-    status»): scelta la polarità, nasce **abbozzo** e si completa poi in Mondo → Catalogo → Status. Un nome scritto
-    prima che non è nel catalogo resta visibile, segnato, finché non lo si sostituisce: il server non lo accetta. */
+    status»): scelta la polarità, nasce **abbozzo** e si completa poi in Mondo → Catalogo → Status. */
 function StatusSel({ value, onChange, k }: { value: string | number | undefined; onChange: (id: number) => void; k: K }) {
-  const id = useId();
   const cat = k.vocab.status.status;
+  const voci: CatalogoVoci = Object.fromEntries(Object.values(cat).map((s) => [String(s.id), {
+    nome: s.nome, alias: s.alias, abbozzo: s.abbozzo, desc: s.desc || undefined, gruppo: s.polarita === "buono" ? "Positivi" : "Negativi",
+  }]));
   const [attesa, setAttesa] = useState<{ nome: string; fine: (v: string | undefined) => void } | null>(null);
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const sid = idStatus(value);
-  const scelta = sid != null && cat[String(sid)] ? String(sid) : "";
-  const fuori = ignoto(cat, value) ? String(value) : "";
   const crea: Crea | undefined = k.master ? {
     etichetta: (t) => `+ Crea lo status «${t}»`,
     fai: (nome) => new Promise<string | undefined>((fine) => { setErrore(null); setAttesa({ nome, fine }); }),
@@ -255,16 +278,11 @@ function StatusSel({ value, onChange, k }: { value: string | number | undefined;
     }
   };
   const lascia = () => { attesa?.fine(undefined); setAttesa(null); setErrore(null); };
-  const titolo = fuori ? `«${fuori}» non è nel catalogo degli status: scegline uno${k.master ? ", oppure crealo scrivendo il nome" : ""}`
-    : scelta ? cat[scelta]?.desc || undefined
-      : k.master ? "Scegli uno status del catalogo, oppure scrivi un nome nuovo per crearlo (abbozzo, da completare nel catalogo)"
-        : "Gli status si scelgono dal catalogo";
   return (
-    <span className={`mc-f mc-wide${fuori ? " mc-bad" : ""}`} title={titolo}>
-      <label className="mc-k" htmlFor={id}>Status</label>
-      <SceltaRicerca id={id} label="Status" opzioni={opzioniStatus(cat)} value={scelta} onChange={(v) => { const n = idStatus(v); if (n != null) onChange(n); }}
-        placeholder={fuori ? `${fuori} (non è nel catalogo)` : "Cerca uno status…"} crea={crea} className="mc-in" />
-      {cat[scelta]?.abbozzo && <span className="chip gold ab-chip" title="Nato al volo: da completare in Mondo → Catalogo → Status (D356)">abbozzo</span>}
+    <VoceSel label="Status" cat={voci} value={sid != null && cat[String(sid)] ? String(sid) : value} crea={crea} ph="Cerca uno status…"
+      onChange={(v) => { const n = idStatus(v); if (n != null) onChange(n); }}
+      tip={k.master ? "Scegli uno status del catalogo, oppure scrivi un nome nuovo per crearlo (abbozzo, da completare nel catalogo)"
+        : "Gli status si scelgono dal catalogo"}>
       {attesa && (
         <span className="mc-picks" role="group" aria-label={`Polarità del nuovo status ${attesa.nome}`}>
           <span className="small">«{attesa.nome}» è</span>
@@ -274,7 +292,7 @@ function StatusSel({ value, onChange, k }: { value: string | number | undefined;
           {errore && <span className="hint bad" role="alert">{errore}</span>}
         </span>
       )}
-    </span>
+    </VoceSel>
   );
 }
 
@@ -376,7 +394,8 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           <Sel label="Evento" value={ev} opts={entries(vocab.events)} onChange={(v) => up((e) => { e.trigger = { evento: v as MechEffect["trigger"]["evento"] }; })} />
           {(ev === "inizio_turno" || ev === "fine_turno") &&
             <Chips label="Turno di" value={t.chi ?? "se"} opts={[["se", "Chi lancia"], ["bersaglio", "Bersaglio"]]} onPick={(v) => setT("chi", v)} />}
-          {ev === "dopo_abilita" && <Txt label="Dopo l'abilità" value={t.abilita} ph="Nome o #etichetta" onChange={(v) => setT("abilita", v)} />}
+          {ev === "dopo_abilita" && <VoceSel label="Dopo l'abilità" cat={k.citabili} value={t.abilita} ph="Un'abilità o un'#etichetta…"
+            tip="Dopo quale abilità scatta: una del catalogo, l'attacco base, oppure ogni abilità con un'etichetta (#)" onChange={(v) => setT("abilita", v)} />}
           {ev === "azione_nemica" && <Chips label="Azione" value={t.abilita ?? ""}
             opts={[["", "Qualsiasi"], ["lancio", "Lancio"], ["attacco", "Attacco"], ["movimento", "Movimento"]]} onPick={(v) => setT("abilita", v)} />}
           {ev === "soglia_hp" && <Num label="Soglia vita" unit="%" min={1} max={99} value={t.soglia} ph="30" onChange={(v) => setT("soglia", v)} />}
@@ -427,12 +446,15 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
             {op !== "status_rimuovi" && <Num label="Stack" int min={1} max={99} value={a.stack} ph="1" onChange={(v) => setA("stack", v)} />}
           </>}
           {op === "stat_mod" && <>
-            <Txt label="Statistica" value={a.stat} max={20} list={k.statList} ph="es. difesa, STR" onChange={(v) => setA("stat", v)} />
+            <VoceSel label="Statistica" cat={k.statMod} value={a.stat} ph="Cerca una statistica…"
+              tip="Una statistica di combattimento, una del catalogo o un tipo di danno (la resistenza a quel tipo)" onChange={(v) => setA("stat", v)} />
             <Num label="Variazione" unit="%" value={a.valore} ph="+20" onChange={(v) => setA("valore", v)} />
             {turni}
           </>}
           {op === "evoca" && <>
-            <Txt label="Nome" value={a.nome} ph="es. Lupo spettrale" onChange={(v) => setA("nome", v)} />
+            <VoceSel label="Specie" cat={k.voci.specie} value={a.nome} crea={k.creaSpecie} ph="Cerca una specie del bestiario…"
+              tip={k.master ? "La specie evocata, dal bestiario; un nome nuovo la crea (abbozzo, da completare nel Bestiario)" : "La specie evocata, dal bestiario"}
+              onChange={(v) => setA("nome", v)} />
             <Num label="Vita" unit="HP" min={0} value={a.hp} onChange={(v) => setA("hp", v)} />
             {turni}
           </>}
@@ -443,8 +465,7 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "sposta" && <Chips label="Modo" value={a.modo ?? ""} opts={[["spingi", "Spingi"], ["attira", "Attira"], ["scambia", "Scambia"]]} onPick={(v) => setA("modo", v)} />}
           {op === "dispel" && <Chips label="Dissolve" value={a.modo === "cattivi" ? "cattivi" : "buoni"} opts={[["buoni", "Effetti positivi"], ["cattivi", "Effetti negativi"]]} onPick={(v) => setA("modo", v)} />}
           {op === "risorsa" && <>
-            <Chips label="Risorsa" value={a.risorsa ?? ""} onPick={(v) => setA("risorsa", v)}
-              opts={entries(vocab.resources).filter(([r]) => isResourceCost(r)).map(([r, l]) => [r.toLowerCase(), l] as Opt)} />
+            <VoceSel label="Risorsa" cat={k.voci.risorse} value={a.risorsa} ph="Cerca una risorsa…" onChange={(v) => setA("risorsa", v)} />
             <Chips label="Modo" value={a.modo ?? ""} opts={[["dai", "Dai"], ["togli", "Togli"], ["ruba", "Ruba"]]} onPick={(v) => setA("modo", v)} />
           </>}
           {op === "cd_mod" && <Num label="Turni di cooldown" value={a.valore} ph="−1" title="Negativo riduce, positivo allunga" onChange={(v) => setA("valore", v)} />}
@@ -497,18 +518,17 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
                   e.formula = nf;
                 })} /></span>}
             {f.molt === "grado_sfera" && f.base !== "incantesimo" && f.base !== "arma" && f.base !== "potenza" &&
-              <span title="Di quale sfera si legge il grado: il nome o il codice (es. Vis). Vale il grado del nodo scelto al lancio per quella sfera, o la somma dei nodi combinati. Vuota = l'unica sfera dell'incantesimo; con più sfere va indicata.">
-                <Txt label="Sfera" value={f.sfera} ph="l'unica che ha" onChange={(v) => setF("sfera", v)} /></span>}
+              <VoceSel label="Sfera" cat={k.voci.sfere} value={f.sfera} vuota="L'unica che ha" onChange={(v) => setF("sfera", v)}
+                tip="Di quale sfera si legge il grado. Vale il grado del nodo scelto al lancio per quella sfera, o la somma dei nodi combinati. Vuota = l'unica sfera dell'incantesimo; con più sfere va indicata." />}
             {f.molt === "statistica" && f.base !== "potenza" &&
-              <span title="Quale statistica di chi usa legge la formula (D193): il codice o il nome (es. FED per la Fede). Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
-                <Txt label="Statistica" value={f.stat} ph="es. FED" onChange={(v) => setF("stat", v)} />
+              <span title="Quale statistica di chi usa legge la formula (D193). Il valore si moltiplica per coefficiente × statistica; chi non la ha la ha a 0.">
+                <VoceSel label="Statistica" cat={k.voci.statistiche} value={f.stat} ph="es. Fede" onChange={(v) => setF("stat", v)} />
                 <Num label="Coefficiente" value={f.coeff} ph="1" onChange={(v) => setF("coeff", v)} /></span>}
             {k.kind === "miracolo" && (op === "danno" || op === "danno_e_cura")
-              ? <span title="D200: si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano; il server rifiuta gli altri. Vuoto = il dominio del dio. Scritto, resta quello.">
-                  <Sel label="Tipo di danno" value={f.tipo ?? ""} opts={[["", "Il dominio del dio"], ...vocab.damage_types.map((d) => [d, d] as Opt)]}
-                       onChange={(v) => setF("tipo", v)} /></span>
-              : <Sel label={op === "danno" || op === "danno_e_cura" ? "Tipo di danno" : "Tipo"} value={f.tipo ?? ""}
-                     opts={vocab.damage_types.map((d) => [d, d] as Opt)} onChange={(v) => setF("tipo", v)} />}
+              ? <VoceSel label="Tipo di danno" cat={k.voci.tipi_danno} value={f.tipo} vuota="Il dominio del dio" onChange={(v) => setF("tipo", v)}
+                  tip="D200: si sceglie fra fisico, magico, puro, le sfere, il dominio del dio e i domini che ne derivano; il server rifiuta gli altri. Vuoto = il dominio del dio. Scritto, resta quello." />
+              : <VoceSel label={op === "danno" || op === "danno_e_cura" ? "Tipo di danno" : "Tipo"} cat={k.voci.tipi_danno} value={f.tipo}
+                  ph="Cerca un tipo di danno…" onChange={(v) => setF("tipo", v)} />}
             <Num label="Penetrazione" unit="%" min={0} max={1000} value={f.penetrazione} ph="0" title="% di resistenza ignorata" onChange={(v) => setF("penetrazione", v)} />
           </>}
         </Axis>
@@ -581,7 +601,7 @@ function ScaleRow({ s, k, onChange, onRemove }: { s: MechScaling; k: K; onChange
       }} />
       {(s.da === "stack" || s.da === "consumati") && <StatusSel value={s.status} k={k} onChange={(v) => set("status", rifStatus(v))} />}
       {s.da === "storico" && <Txt label="Evento" value={s.evento} ph="es. uccide" onChange={(v) => set("evento", v)} />}
-      {s.da === "grado_sfera" && <Txt label="Sfera" value={s.sfera} ph="l'unica che ha" onChange={(v) => set("sfera", v)} />}
+      {s.da === "grado_sfera" && <VoceSel label="Sfera" cat={k.voci.sfere} value={s.sfera} vuota="L'unica che ha" onChange={(v) => set("sfera", v)} />}
       <Num label="Passo" unit="%" value={s.passo} ph="10" onChange={(v) => set("passo", v ?? 0)} />
       <Num label="Tetto" unit="%" min={0} max={1000} value={s.max} ph="nessuno" onChange={(v) => set("max", v)} />
       <button type="button" className="btn icon ghost mc-rm" aria-label="Togli lo scaling" title="Togli" onClick={onRemove}>✕</button>
@@ -622,14 +642,35 @@ function Gallery({ templates, onPick, onClose }: { templates: MechTemplate[]; on
 }
 
 /* ---------------- Editor ---------------- */
-export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTemplateCosts, text, errors, statKeys, required, aggiunta, onPotenza }: MechEditorProps) {
-  const uid = useId().replace(/[^A-Za-z0-9_-]/g, "");
+export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTemplateCosts, text, errors, required, aggiunta, onPotenza }: MechEditorProps) {
   const [gallery, setGallery] = useState(false);
+  const [, ridisegna] = useState(0);
   const m = value;
   const kind: MechKind = m?.tipo ?? mechKind(kindHint);
   const { user } = useAuth();
-  const k: K = { vocab, kind, statList: `${uid}-sk`, master: user?.role === "master" };
+  const master = user?.role === "master";
+  const voci = vocab.voci;
+  /** D368: la voce nata al volo (abbozzo) entra nel vocabolario già caricato e diventa la scelta, per id */
+  const creaCon = (cat: CatalogoVoci, cosa: string, gruppo: string | undefined, fai: (nome: string) => Promise<number | undefined>): Crea | undefined =>
+    master ? {
+      etichetta: (t) => `+ Crea ${cosa} «${t}»`,
+      fai: async (nome) => {
+        const id = await fai(nome);
+        if (id == null) return undefined;
+        aggiungiVoce(cat, rifVoce(id), nome, gruppo);
+        registraVoci(voci);
+        ridisegna((n) => n + 1);
+        return rifVoce(id);
+      },
+    } : undefined;
+  const k: K = {
+    vocab, kind, master, voci, citabili: citabili(voci),
+    statMod: unisci([voci.stat_combattimento, "Di combattimento"], [voci.statistiche, "Del catalogo"], [voci.tipi_danno, "Tipi di danno"]),
+    creaEtichetta: creaCon(voci.etichette, "l'etichetta", "Etichette", async (nome) => (await catalogoApi.creaEtichetta({ nome, abbozzo: true })).id),
+    creaSpecie: creaCon(voci.specie, "la specie", undefined, async (nome) => (await catalogoApi.creaCreatura({ nome, abbozzo: true })).id),
+  };
   registraStatus(vocab.status.status);  // il riepilogo delle righe dice il nome degli status (per id: D356)
+  registraVoci(voci);                   // e delle altre voci (D368)
   const edit = (fn: (m: Mech) => void) => { if (!m) return; const n = clone(m); fn(n); onChange(n); };
 
   const pick = (t: MechTemplate) => {
@@ -653,14 +694,9 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
     }
     if (rest.length) n.costi = rest; else delete n.costi;
   });
-  const statOpts = [...(statKeys ?? []), ...Object.keys(vocab.status.modifiers)];
 
   return (
     <div className="mc">
-      <datalist id={k.statList}>
-        {Array.from(new Set(statOpts)).map((s) => <option key={s} value={s}>{vocab.status.modifiers[s] ?? s}</option>)}
-      </datalist>
-
       {!aggiunta && !m && required && <p className="small muted mc-intro">Descrive che cosa fa davvero: quando scatta, su chi, cosa fa, quanto e a quali
         condizioni. È ciò che il motore del combattimento applica; costo Mana e ricarica li aggiungono i passi successivi.</p>}
       {!aggiunta && !m && !required && <p className="small muted mc-intro">Facoltativa: descrive l'abilità in effetti che il motore del combattimento sa applicare
@@ -696,8 +732,8 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
             <Check label="Interrompibile" checked={m.durata?.interrompibile ?? true} onChange={(v) => edit((n) => { n.durata = { ...(n.durata ?? { tipo: dur }), interrompibile: v }; })} />}
           {dur === "mantenuto" && <>
             <Num label="Costo per turno" min={0} value={turnCost?.valore} ph="0" onChange={(v) => setTurnCost(v ? { valore: v } : null)} />
-            {turnCost && <Sel label="Risorsa" value={turnCost.risorsa} opts={entries(vocab.resources).filter(([r]) => r !== "stack")}
-              onChange={(v) => setTurnCost({ risorsa: v as MechCost["risorsa"] })} />}
+            {turnCost && <VoceSel label="Risorsa" cat={voci.risorse} value={turnCost.risorsa} ph="Cerca una risorsa…"
+              onChange={(v) => v && setTurnCost({ risorsa: v })} />}
           </>}
           <Check label="Tiro per colpire" checked={m.tiro_colpire ?? true} title="Senza tiro l'effetto colpisce sempre (come il Dardo Magico)"
             onChange={(v) => edit((n) => { n.tiro_colpire = v; })} />
@@ -709,7 +745,10 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
               onChange={(v) => edit((n) => { n.cooldown = { valore: n.cooldown?.valore ?? 1, unita: v as NonNullable<Mech["cooldown"]>["unita"] }; })} />}
           </>}
           </>}
-          <Tags value={m.etichette ?? []} onChange={(v) => edit((n) => { if (v.length) n.etichette = v; else delete n.etichette; })} />
+          <VociMulti label="Etichette" hash cat={voci.etichette} max={MAX_TAGS} crea={k.creaEtichetta} value={m.etichette ?? []}
+            tip={master ? "Le etichette dell'abilità («Proiettile», una sfera, un dio), dal catalogo; un nome nuovo la crea (abbozzo, da completare in Mondo → Catalogo → Etichette)"
+              : "Le etichette dell'abilità, dal catalogo"}
+            onChange={(v) => edit((n) => { if (v.length) n.etichette = v; else delete n.etichette; })} />
         </div>
 
         <EffectList items={m.effetti ?? []} max={vocab.max_effects} depth={1} k={k} noun="Effetto" addLabel="Effetto"
@@ -717,8 +756,8 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
 
         {(m.fusione !== undefined) && (
           <div className="mc-head">
-            <Tags label="Fusione di" hash={false} max={3} ph="es. due incantesimi che il personaggio conosce già"
-              title="Gli incantesimi (2 o 3) che questa abilità unisce: in combattimento si può usare solo se il personaggio li conosce tutti."
+            <VociMulti label="Fusione di" cat={k.citabili} max={3}
+              tip="Gli incantesimi (2 o 3) che questa abilità unisce: in combattimento si può usare solo se il personaggio li conosce tutti."
               value={m.fusione} onChange={(v) => edit((n) => { n.fusione = v; })} />
           </div>
         )}

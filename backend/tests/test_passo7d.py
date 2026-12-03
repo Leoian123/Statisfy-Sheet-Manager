@@ -466,7 +466,7 @@ def test_miracle_damage_without_a_type_takes_the_god_domain(client, master):
         luce = AB.definizione(db, aid)["dominio_id"]
         assert [e["formula"]["tipo"] for e in a.mech["effetti"]] == [TD.rif_voce(luce), "voce:" + str(sfera_id(c, "Ignis")), "magico"]
     d = next(x for x in cat(client, master)["abilita"] if x["id"] == aid)
-    assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == "Luce" and d["tipi_danno"] == ["Luce"]
+    assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(luce) and d["tipi_danno"] == ["Luce"]  # D368: per id
 
 
 def test_sheet_shows_the_power_with_the_bearer_faith(client, master, p1):
