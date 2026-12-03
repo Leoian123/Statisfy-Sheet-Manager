@@ -310,7 +310,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
               <li key={x.id}><button type="button" className={`png-li${x.id === n?.id ? " on" : ""}${m ? " morto" : ""}`} onClick={() => onApri(x.id)}
                 title={`${x.name} · Lv ${x.level} · ${parola(x.role)} · ${x.place}`}>
                 <Avatar nome={x.name} scheda={x.scheda} size={32} />
-                <span className="png-li-t"><b>{x.name}</b><span className="xs muted">Lv {x.level} · {parola(x.role)}</span></span>
+                <span className="png-li-t"><b>{x.name}</b><span className="xs muted">{[`Lv ${x.level}`, parola(x.role)].filter(Boolean).join(" · ")}</span></span>
                 <span className={`chip ${m ? "bad" : x.dettaglio === "comparsa" ? "muted" : x.dettaglio === "completa" ? "gold" : "violet"}`}>{m ? "morto" : x.dettaglio}</span>
               </button></li>
             );

@@ -248,7 +248,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
             {npcs.map((x) => (
               <button className="pick" type="button" key={x.id} aria-pressed={sel?.id === x.id} onClick={() => select(x.id)} title={`${x.role} · ${x.place}`}>
                 <span className="ms-npc-name">{x.name}</span>
-                <span className="xs muted ms-npc-sub">Lv {x.level} · {x.role.replace(/_/g, " ")}</span>
+                <span className="xs muted ms-npc-sub">{[`Lv ${x.level}`, x.role.replace(/_/g, " ")].filter(Boolean).join(" · ")}</span>
                 <span>{chipPng(x)}</span>
               </button>
             ))}

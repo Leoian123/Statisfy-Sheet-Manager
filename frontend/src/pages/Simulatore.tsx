@@ -35,8 +35,8 @@ function SidePicker({ label, side, set, elenco, lista, allowVoce }: {
       <legend className="label">{label}</legend>
       <div className="seg" role="group" aria-label={`${label}: tipo`}>
         <button type="button" aria-pressed={side.modo === "entita"} onClick={() => set({ ...side, modo: "entita", chiave: side.chiave || (elenco[0] ? chiaveEntita(elenco[0]) : "") })}>Dalla lista</button>
-        <button type="button" aria-pressed={side.modo === "creatura"} onClick={() => set({ ...side, modo: "creatura", voce: CREATURA })}>Creatura inventata</button>
-        {allowVoce && <button type="button" aria-pressed={side.modo === "voce"} onClick={() => set({ ...side, modo: "voce", voce: INVENTATO })}>Inventato</button>}
+        <button type="button" aria-pressed={side.modo === "creatura"} onClick={() => set({ ...side, modo: "creatura", voce: CREATURA })} title="Una creatura inventata: livello, rarità e taglia">Creatura</button>
+        {allowVoce && <button type="button" aria-pressed={side.modo === "voce"} onClick={() => set({ ...side, modo: "voce", voce: INVENTATO })} title="Un bersaglio inventato: solo vita, difesa, evasione e resistenza">Solo numeri</button>}
       </div>
       {side.modo === "entita" && (
         <select className="input" aria-label={label} value={side.chiave} onChange={(e) => set({ ...side, chiave: e.target.value })}>

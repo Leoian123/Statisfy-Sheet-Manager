@@ -121,7 +121,7 @@ export function Plancia() {
           <AskPanel board={board} reqs={reqs} ask={askPc} onChanged={refreshTable} />
           <section className="win pl-sec" data-sec="tiri" aria-labelledby="pl-rl">
             <header className="win-h" id="pl-rl">Registro dei tiri<span className="spacer" /><span className="chip muted">{rolls?.length ?? 0}</span></header>
-            <div className="win-b">
+            <div className="win-b scroll-y">
               <InlineError message={tableErr} />
               {rolls == null ? <Loading /> : <RollLog rolls={rolls.slice(0, 30)} showWho empty="Nessun tiro." />}
             </div>
@@ -135,7 +135,7 @@ export function Plancia() {
           </section>
           <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-log">
             <header className="win-h" id="pl-log">Registro della sessione</header>
-            <div className="win-b pl-log">
+            <div className="win-b pl-log scroll-y">
               {board.log.length ? board.log.map((l, i) => (
                 <div key={i} className="pl-log-r"><span className="mono xs muted">{new Date(l.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}</span><span className="small">{l.text}</span></div>
               )) : <p className="small muted">Ancora niente in questa sessione: creazioni, assegnazioni e incontri compaiono qui.</p>}
@@ -292,7 +292,7 @@ function PcCard({ p, last, open: openReqs, onAsk, onAssign, onChanged }: PcProps
     <article className={`pl-pc${low ? " is-low" : ""}`}>
       <TipRow className="pl-pc-top" tip={tip}>
         <div className="pl-pc-h"><h3>{p.name}</h3><span className="mono xs muted">Lv <b className="pl-fg">{p.level}</b></span></div>
-        <span className="xs muted">{p.classe} · {p.owner_name}{p.status.length ? ` · ${p.status.length} status` : ""}</span>
+        <span className="xs muted">{[p.classe, p.owner_name, p.status.length ? `${p.status.length} status` : ""].filter(Boolean).join(" · ")}</span>
         <Bar label="HP" cur={hp} max={p.maxes.hp} cls="hp" />
         <div className="pl-bar">
           <div className="pl-bar-t"><span className="label pl-gold">EXP</span><span className="mono xs">{nf(p.exp_pct)}%</span></div>
@@ -528,7 +528,7 @@ function NpcPanel({ board, onChanged }: { board: Board; onChanged: () => void })
         {board.npcs.map((n) => (
           <div key={n.id} className="pl-npc">
             <div className="pl-li">
-              <div className="pl-li-t"><b>{n.name}</b><span className="xs muted">{n.role} · Lv {n.level}</span></div>
+              <div className="pl-li-t"><b>{n.name}</b><span className="xs muted">{[n.role, `Lv ${n.level}`].filter(Boolean).join(" · ")}</span></div>
               <span className={`chip ${TRUST[n.trust] ?? "muted"}`}>{n.trust}</span>
               <button type="button" className="btn ghost" aria-expanded={open === n.id} onClick={() => { setOpen(open === n.id ? null : n.id); setText(""); }}>Nota</button>
             </div>

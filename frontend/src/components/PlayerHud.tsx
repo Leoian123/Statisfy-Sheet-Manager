@@ -33,7 +33,7 @@ export function PlayerHud({ c, busy, error, positions, onPosition, master = fals
       <div className="pg-hud-top">
         <span className="pg-hud-id" title={`${c.name} · ${c.classe} · Livello ${n(c.level)} · EXP ${n(c.exp_pct)}%`}>
           <b className="pg-hud-name">{c.name}</b>
-          <span className="xs muted pg-hud-sub">Lv {n(c.level)} · {c.classe}</span>
+          <span className="xs muted pg-hud-sub">Lv {n(c.level)} · {c.classe || "senza classe"}</span>
         </span>
         <span className="chip violet num" title="Turno di combattimento">T{n(c.combat.turn)}</span>
         {shield > 0 && <span className="chip good pg-hud-shield" title={`${shields.map((s) => s.nome).join(", ")}: assorbe ancora ${nRes(shield)} danni`}>⛨ {nRes(shield)}</span>}

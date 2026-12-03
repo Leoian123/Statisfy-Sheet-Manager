@@ -71,6 +71,8 @@
 .lg-filtri select.input { flex: 0 1 190px; }
 .lg-elenco { display: flex; flex-direction: column; --scroll-max: min(48vh, 440px); }
 .lg-riga { position: relative; }
+/* L'elenco è corto e scorre: un tooltip sospeso verrebbe tagliato dal suo bordo, quindi si apre sotto la riga, nel flusso. */
+.lg-riga:is(:hover, :focus-visible) > .tip { position: static; margin: 2px 0 4px; box-shadow: none; }
 .lg-riga-b {
   display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px 6px; text-align: left;
   background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: var(--fs-sm);

@@ -2456,3 +2456,21 @@ Corretti durante la prova:
 - i chip delle etichette stavano sopra il nome del campo: ora stanno sotto.
 
 Non provati nel browser: statistica, risorsa, sfera, abilità citata e specie evocata (le API e i test li coprono). Da notare: il tipo di danno del motore si legge «fisico», in minuscolo, accanto ai nomi del catalogo.
+
+## Giro a mano di tutta l'interfaccia, resa grafica (03/12, Master, copia dei dati, larghezza desktop, 375px e tema scuro)
+
+Pagine viste: Tavolo, Richieste, Personaggi (scheda in tutte le sezioni, Level up, Plancia del PG), Mondo (Forgia, Abilità, tutte le sezioni del Catalogo, PNG, Legami, Simulatore), Campagna (Sessioni, Missioni con l'editor, Regni, Organizzazioni, Diario, Amministrazione). Per ogni pagina un controllo automatico di scroll orizzontale, elementi oltre la larghezza, testi «undefined/NaN/null/voce:N» e campi troppo alti: nessuno trovato.
+
+Corretti:
+- sottotitoli con «·» in testa o doppio quando la classe o il ruolo del PNG mancano (Tavolo, Level up, barra del PG, Master, PNG): ora le parti vuote si saltano, la classe mancante si legge «senza classe»;
+- il registro dei tiri (30 righe) e il diario della sessione nella Plancia allungavano la pagina: ora scorrono nel loro pannello;
+- Simulatore: le tre scelte di «Contro» andavano a capo («Inventato» su una riga sua); ora si leggono «Dalla lista · Creatura · Solo numeri», con il significato nel suggerimento;
+- in un elenco che scorre, il tooltip nascosto di una riga allungava il contenuto e mostrava una barra di scorrimento anche con una riga sola (Legami): il tooltip nascosto non occupa più spazio; nell'elenco dei legami, corto, il tooltip si apre sotto la riga invece di essere tagliato.
+
+Visti e lasciati (da decidere o non urgenti):
+- le schede delle sezioni (Richieste, Campagna su telefono) scorrono di lato senza un segno che ce ne sono altre: «Archiviate», «Organizzazioni» restano tagliate;
+- nel Titoli della scheda il Master vede il nome del titolo ripetuto a destra accanto a «Togli»;
+- procedura guidata della Razza: «TALENTI RAZZIALI» compare due volte;
+- testi dell'interfaccia con codici interni («(D357)», «D360:», «(D6)» nel suggerimento dell'abbozzo);
+- «Da completare» scrive «Abilità · skill» (il tipo interno in minuscolo); il tipo di danno del motore si legge «fisico»;
+- nell'editor della missione l'etichetta «PUBBLICA» è centrata in modo strano.

@@ -53,6 +53,9 @@ table.t td { overflow-wrap: anywhere; }
   pointer-events: none;
 }
 .tiprow:hover > .tip, .tiprow:focus-visible > .tip { opacity: 1; visibility: visible; transform: none; }
+/* Dentro un elenco che scorre (.scroll-y) il tooltip nascosto non deve occupare spazio: allungherebbe il contenuto
+   e farebbe comparire una barra di scorrimento anche con una riga sola. */
+.scroll-y .tiprow:not(:hover):not(:focus-visible) > .tip { display: none; }
 .tline { display: flex; justify-content: space-between; gap: 12px; }
 .tsum { border-top: 1px solid var(--line); padding-top: 3px; margin-top: 2px; color: var(--gold); }
 
