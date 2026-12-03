@@ -230,6 +230,10 @@ function VociMulti({ label, cat, value, onChange, crea, max, tip, hash }: {
 }) {
   return (
     <span className="mc-f mc-wide" title={tip}>
+      {value.length < max && (
+        <VoceSel label={label} cat={Object.fromEntries(Object.entries(cat).filter(([key]) => !value.some((x) => chiaveDi(cat, x) === key)))}
+          value="" crea={crea} ph="Aggiungi…" onChange={(v) => { if (v && !value.includes(v)) onChange([...value, v]); }} />
+      )}
       <span className="mc-tags">
         {value.map((t) => (
           <span key={t} className={`chip violet mc-tag${fuoriCatalogo(cat, t) ? " mc-bad" : ""}`}
@@ -239,10 +243,6 @@ function VociMulti({ label, cat, value, onChange, crea, max, tip, hash }: {
           </span>
         ))}
       </span>
-      {value.length < max && (
-        <VoceSel label={label} cat={Object.fromEntries(Object.entries(cat).filter(([key]) => !value.some((x) => chiaveDi(cat, x) === key)))}
-          value="" crea={crea} ph="Aggiungi…" onChange={(v) => { if (v && !value.includes(v)) onChange([...value, v]); }} />
-      )}
     </span>
   );
 }

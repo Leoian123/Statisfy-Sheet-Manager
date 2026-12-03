@@ -287,8 +287,9 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
 /* Scelta con ricerca (components/SceltaRicerca.tsx): il menu sta nel flusso, sotto il campo, e scorre dentro sé. */
 .sr { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
 .sr > .sr-campo { min-width: 0; width: 100%; }
-/* In un contenitore a colonna (.field, .mc-f) la base di 160px diventerebbe un'altezza: lì il campo è alto quanto il suo contenuto. */
-.field > .sr, .mc-f > .sr { flex: 0 0 auto; }
+/* In un contenitore a colonna (.field, .mc-f) la base di un figlio (160px del campo con ricerca, 220px di un .mc-wide
+   annidato) diventerebbe un'altezza: lì ogni figlio è alto quanto il suo contenuto. */
+.field > .sr, .mc-f > * { flex: 0 0 auto; }
 .sr-menu {
   --scroll-max: 240px; list-style: none; margin: 0; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius);
   background: var(--panel-2); min-width: 0;

@@ -2445,4 +2445,14 @@ Passate:
 - **Rinomina:** «Proiettile notturno» → «Dardo d'ombra». La meccanica tiene lo stesso id e il vocabolario dell'editor (`mech.voci.etichette`) mostra il nome nuovo.
 - **Giocatore:** riceve 403 creando un'etichetta dal catalogo.
 
-Non provato: l'editor nel browser. La sessione di prova non aveva un accesso valido e non ho letto le credenziali fuori dallo script. Da provare: in «Etichette» di una nuova abilità scrivere un nome nuovo, «+ Crea», salvare; scegliere tipo di danno, statistica, risorsa e abilità citata dai menu con ricerca; Mondo → Catalogo → Etichette.
+**Nel browser (03/12, dopo l'accesso del Master):**
+- «Prova D368» si apre con «#Dardo d'ombra» e «#Ignis» per nome.
+- «Lama rotante» scritta nel campo Etichette → «+ Crea l'etichetta» → nasce abbozzo.
+- Il tipo di danno cerca fra i tipi senza «+ Crea»; scelto «Maleficium», salvato come `voce:327`, il testo dice «Infligge 5 Maleficium».
+- Catalogo → Etichette mostra le due etichette, il nome vecchio fra gli altri nomi, «1 da completare».
+
+Corretti durante la prova:
+- un `.mc-f.mc-wide` annidato in un campo a colonna era alto 220px (lo stesso buco di 4801): regola `.mc-f > .mc-f.mc-wide`;
+- i chip delle etichette stavano sopra il nome del campo: ora stanno sotto.
+
+Non provati nel browser: statistica, risorsa, sfera, abilità citata e specie evocata (le API e i test li coprono). Da notare: il tipo di danno del motore si legge «fisico», in minuscolo, accanto ai nomi del catalogo.

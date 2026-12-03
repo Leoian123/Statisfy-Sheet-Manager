@@ -7,6 +7,7 @@
 /* Campi compatti: etichetta piccola sopra, controllo sotto */
 .mc-f { display: inline-flex; flex-direction: column; gap: 3px; min-width: 0; max-width: 100%; }
 .mc-f.mc-wide { flex: 1 1 220px; }
+.mc-f > .mc-f.mc-wide { flex: 0 0 auto; }  /* annidato in un campo a colonna: la base sarebbe un'altezza */
 .mc-k, .mc-ax {
   font-size: var(--fs-xs); color: var(--muted); font-family: var(--font-display); font-weight: 600;
   letter-spacing: 0.04em; text-transform: uppercase;
