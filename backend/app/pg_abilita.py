@@ -1221,6 +1221,7 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
     if concessione_id is None:
         riallinea(db, p, a.voce_id)
         _arrivata(db, r)  # D139: data già al grado X
+        _cambiate(db, p, {a.voce_id})
     return r
 
 
@@ -1366,7 +1367,26 @@ def rimuovi(db: Session, r: PgAbilita, *, con_rami: bool = False, di_tratto: boo
         _fonte_finita(db, p)  # ciò che un'altra fonte concede ancora rinasce da quella
     else:
         allinea_specializzazioni(db, p)  # un'abilità tolta che una specializzazione concede la tiene ora lei
+    if not di_tratto:
+        _cambiate(db, p, toccate)
     return ids
+
+
+# D386: chi deve sapere che il Master ha dato o tolto a mano abilità a un portatore (non per una concessione: quelle
+# le segue app/concessioni.py). Lo registra app/eventi.py: una passiva «estende ai pet» cambia ciò che i pet ricevono.
+_CAMBIATE: list[Callable[[Session, Any, set[int]], Any]] = []
+
+
+def quando_cambiano(fn: Callable[[Session, Any, set[int]], Any]) -> Callable[[Session, Any, set[int]], Any]:
+    """Registra `fn(db, portatore, abilita_ids)`, chiamata dopo che il Master ha dato o tolto abilità a mano."""
+    if fn not in _CAMBIATE:
+        _CAMBIATE.append(fn)
+    return fn
+
+
+def _cambiate(db: Session, p, ids: set[int]) -> None:
+    for fn in list(_CAMBIATE):
+        fn(db, p, ids)
 
 
 def imposta(db: Session, r: PgAbilita, *, grado=_STESSO, pct=_STESSO, cicli_chiusi=_STESSO) -> PgAbilita:

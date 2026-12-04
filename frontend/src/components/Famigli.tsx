@@ -229,8 +229,9 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
         <span className="label">Abilità</span>
         {e.abilita.length ? (
           <ul className="lu-list pg-list scroll-y" aria-label={`Abilità di ${e.nome}`}>{e.abilita.map((a) => (
-            <li key={`${a.da}-${a.id ?? a.abilita_id}`} title={[a.descrizione, a.da === "specie" ? "Dalla specie: si toglie dal bestiario" : ""].filter(Boolean).join("\n") || undefined}>
-              <span className={`chip ${a.da === "specie" ? "muted" : "good"}`}>{a.da === "specie" ? "specie" : "sua"}</span>
+            <li key={`${a.da}-${a.id ?? a.abilita_id}`} title={[a.descrizione, a.da === "specie" ? "Dalla specie: si toglie dal bestiario"
+              : a.da === "concessa" ? `Da «${a.fonte}»: vale finché la fonte la concede` : ""].filter(Boolean).join("\n") || undefined}>
+              <span className={`chip ${a.da === "specie" ? "muted" : a.da === "concessa" ? "warn" : "good"}`}>{a.da === "specie" ? "specie" : a.da === "concessa" ? "concessa" : "sua"}</span>
               <span className="small pg-list-txt">{a.nome} · {a.tipo} · grado {a.grado}{a.da === "sua" ? ` · ${a.pct}%` : ""}</span>
               {a.da === "sua" && a.id != null && (() => { const id = a.id; return (
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${a.nome}`} onClick={() => fai(() => famigliApi.togliAbilita(pg, e.id, id))}>✕</button>
@@ -238,7 +239,7 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
             </li>
           ))}</ul>
         ) : <span className="small muted">Nessuna abilità.</span>}
-        <span className="small muted">{abilitaDa(e, "specie").length} dalla specie, {abilitaDa(e, "sua").length} sue.</span>
+        <span className="small muted">{abilitaDa(e, "specie").length} dalla specie, {abilitaDa(e, "concessa").length ? `${abilitaDa(e, "concessa").length} concesse, ` : ""}{abilitaDa(e, "sua").length} sue.</span>
         <div className="row">
           {cat == null
             ? <button type="button" className="btn ghost tv-mini" onClick={caricaAbilita}>+ Dai abilità</button>

@@ -242,7 +242,7 @@ Stime in giorni di lavoro come in [STIMA_REGNI.md](STIMA_REGNI.md); i test sono 
 | 2 ✅ | Le fonti e la lettura unica `GET /api/calendario` (finestra, osservatore, visione) con gli adattatori di missioni, inneschi, mandati, vassallaggi e relazioni, storie (**fatto**, D382, scelte 5020–5027) | 2–3 g | medio: la visione per ogni fonte |
 | 3 ✅ | Gli eventi: del Master (testo, a chi è rivelato, ricorrenza) e personali del giocatore; la richiesta di evento (**fatto**, D383, scelte 5030–5038) | 1,5–2,5 g | basso: è l'innesco |
 | 4 ✅ | La vista mese / settimana / agenda, sulla plancia del Master e nella pagina del PG (**fatto**, D384, scelte 5040–5048) | 3–4 g | medio: tutta interfaccia |
-| 5 ✅ | I cicli che concedono status (C9), anche per gli eventi che durano (**fatto**, D385, scelte 5050–5056) | 2–3 g | medio: la concessione deve accendersi e spegnersi con l'orologio, anche all'indietro |
+| 5 ✅ | I cicli che concedono status (C9), anche per gli eventi che durano (**fatto**, D385, scelte 5050–5056; agli esemplari D386, scelte 5060–5066) | 2–3 g | medio: la concessione deve accendersi e spegnersi con l'orologio, anche all'indietro |
 | 6 | Le porzioni e il differenziale delle voci | 1,5–2 g | basso |
 | 7 | Il tempo pigro per creature e PNG (D205) | 2–3 g | medio: tocca il caricamento dei portatori |
 | (8) | Le sessioni con l'ora di gioco, il diario datato (C11) | 0,5–1 g | basso |

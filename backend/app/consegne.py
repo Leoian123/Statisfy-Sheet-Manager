@@ -17,10 +17,10 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Character, Consegna, Npc
+from .models import Character, Consegna, CreaturaIstanza, Npc
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}
+Portatore = Character | Npc | CreaturaIstanza
+COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche un esemplare
 
 
 def _riga(db: Session, p: Portatore, concessione_id: int) -> Consegna | None:

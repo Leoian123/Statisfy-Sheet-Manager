@@ -92,7 +92,7 @@ SENZA_INTENSITA = ("manca l'intensità: la riga non ha un valore suo e chi conce
                    "(il parametro «valore» della concessione)")
 ABILITA_CON_MODIFICATORI = "passiva"  # il solo tipo di abilità che porta righe di `modificatore` sulla definizione
 COLONNA_STATUS = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
-COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id"}
+COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche le passive di un esemplare
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 USI_RICARICA = calcolo.USI_RICARICA
 COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO

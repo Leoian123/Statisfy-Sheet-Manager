@@ -115,10 +115,11 @@ export interface UsoOggetto {
 export interface UsoIstanza extends UsoOggetto { usabile: boolean }
 /** D344–D350 (revisione 0074): un pet è un esemplare di una specie del bestiario, legato al PG dallo status «Legame
  *  permanente». Statistiche e risorse vengono dalla specie al suo livello (D345); le abilità sono quelle della specie
- *  (`da` = "specie") e le sue (`da` = "sua", D346). */
+ *  (`da` = "specie"), quelle che una fonte gli concede adesso (`da` = "concessa", `fonte`: un evento, D386) e le sue
+ *  (`da` = "sua", D346). */
 export interface AbilitaEsemplare {
   id: number | null; abilita_id: number; nome: string; tipo: string; descrizione: string; grado: number; pct: number; x: number;
-  da: "specie" | "sua";
+  da: "specie" | "concessa" | "sua"; fonte?: string;
 }
 export interface Esemplare {
   id: number; nome: string; nome_proprio: string | null;

@@ -1500,7 +1500,7 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - Ogni riga di `status` porta `blocco: {abilita_id, abilita, grado, rami}` oppure `null`.
   - Si toglie e scade come ogni status.
 - **Insight**:
-  - `Character.insight`: gli insight applicati del PG, dal più recente: `[{id, pg_id, npc_id, portatore, istanza_id, abilita_id, abilita, fonte, fonte_id, fonte_tipo, grado_concesso, punti, grado_prima, pct_prima, grado_dopo, pct_dopo, stato, verso, istanza_nata, nuova_istanza_id, creato_at, modificabile, concessione_id, ticket_id}]`. `concessione_id` e `ticket_id` solo per il Master. `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata.
+  - `Character.insight`: gli insight applicati del PG, dal più recente: `[{id, pg_id, npc_id, creatura_id (D386), portatore, istanza_id, abilita_id, abilita, fonte, fonte_id, fonte_tipo, grado_concesso, punti, grado_prima, pct_prima, grado_dopo, pct_dopo, stato, verso, istanza_nata, nuova_istanza_id, creato_at, modificabile, concessione_id, ticket_id}]`. `concessione_id` e `ticket_id` solo per il Master. `modificabile` = l'istanza è rimasta come l'insight l'ha lasciata.
   - `verso` (D91): `ricevuto` = la aveva a un grado non inferiore, il grado ricevuto è diventato avanzamento; `percorso` = la aveva più in basso e la concessione non è vincolata: è salito a `grado_concesso`, e il suo percorso (`punti` maturati a `grado_prima`) è diventato avanzamento.
   - `istanza_nata` (D92): la aveva solo a X, e `istanza_id` è una nuova istanza nata per ricevere l'insight.
   - Una concessione vincolata dà l'insight una volta sola per personaggio, la prima volta che vale (D95).
@@ -2340,7 +2340,9 @@ Innesco = {id; azione; proprietario: {tipo: "organizzazione"|"vassallaggio"|"pg"
   vincolato) e `dura: boolean` (se dura adesso). `PUT /api/inneschi/{id}/concessioni` `{concessioni?: RigaConcessione[],
   bonus?: BonusIn[]}` (Master) → `{innesco, note}`: sostituisce ciò che concede, con le stesse regole delle missioni.
   Valgono mentre dura, per chi dice il proprietario: del mondo tutti i PG e i PNG, di un'organizzazione i membri (non
-  archiviata), di un PG lui. 422 se non è un evento o per una concessione non vincolata.
+  archiviata), di un PG lui. 422 se non è un evento o per una concessione non vincolata. D386 (revisione 0090): del
+  mondo anche gli esemplari vivi; di un'organizzazione o di un PG anche i pet con il padrone, se lui ha una passiva con
+  il comportamento `estende_ai_pet`.
 - Gli avvisi dei regni (`GET /api/regni/avvisi`, tipo `innesco`) vengono da qui: gli inneschi che non sono di un PG.
   Il dettaglio di un regno (`inneschi`) e il contratto di un vassallaggio (`contratto`) sono `Innesco[]` filtrati.
   `/api/regni/inneschi` e `/api/reputazione/inneschi` non ci sono più.
@@ -2358,7 +2360,7 @@ Esemplare = {id; nome; nome_proprio: string|null;
   livello: int; exp_pct: number; viva: bool; descrizione: string;
   statistiche: {statistica_id; codice; nome; base; crescita; valore}[];      // valore = al livello dell'esemplare
   risorse: {codice; nome; colore; valore: number|null; massimo: number|null}[]; // dalle formule di tutti
-  abilita: {id: int|null; abilita_id; nome; tipo; descrizione; grado; pct; x; da: "specie"|"sua"}[];
+  abilita: {id: int|null; abilita_id; nome; tipo; descrizione; grado; pct; x; da: "specie"|"concessa"|"sua"; fonte?: string}[];  // D386: concessa da una fonte (un evento)
   legame_id: int;                                                            // l'istanza di «Legame permanente»
   maledizioni: Maledizione[]}                                                // D362: come `Character.maledizioni` (le nascoste solo al Master)
 ```

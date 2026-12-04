@@ -39,6 +39,7 @@ export function tipEsemplare(e: Esemplare): string {
       : "La specie non ha ancora statistiche: valgono i numeri della scala del suo livello",
     e.risorse.length ? `Risorse: ${e.risorse.map((r) => `${r.nome} ${r.valore == null ? "—" : n(r.valore)}/${r.massimo == null ? "—" : n(r.massimo)}`).join("; ")}` : "",
     abilitaDa(e, "specie").length ? `Dalla specie: ${abilitaDa(e, "specie").map(abTesto).join("; ")}` : "",
+    abilitaDa(e, "concessa").length ? `Concesse: ${abilitaDa(e, "concessa").map((a) => `${abTesto(a)} (da ${a.fonte})`).join("; ")}` : "",
     abilitaDa(e, "sua").length ? `Sue: ${abilitaDa(e, "sua").map(abTesto).join("; ")}` : "",
     e.maledizioni?.length ? `Maledizioni: ${e.maledizioni.map((m) => m.nome).join("; ")}` : "",
   ].filter(Boolean).join("\n");

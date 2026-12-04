@@ -211,6 +211,8 @@ def nuovo_esemplare(db: Session, creatura: Creatura, *, nome: str | None = None,
                         created_at=_ora(), creatura=creatura)
     db.add(e)
     db.flush()
+    from . import eventi  # import locale: D386, ciò che gli eventi del mondo concedono vale anche per lui
+    eventi.esemplare_cambiato(db, e)
     return e
 
 

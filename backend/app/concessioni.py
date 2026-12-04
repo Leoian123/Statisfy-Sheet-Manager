@@ -45,7 +45,8 @@ app/status_istanze.py, che avvisa qui quando uno status arriva e quando se ne va
 - **vincolata** = finché lo status è addosso. Vale anche per uno status che il portatore ha senza riga, perché
   un'altra fonte glielo concede in modo vincolato (`vincolanti` segue la catena);
 - **non vincolata** = consegnata una volta, quando lo status arriva (non a ogni stack), e resta dopo che è finito.
-Solo PG e PNG (l'esemplare di una creatura non ha abilità del catalogo).
+Solo PG e PNG. **L'esemplare di una creatura (D386)** riceve ciò che concedono le fonti che lo dicono suo (oggi gli
+eventi, D385): status vincolati, abilità vincolate (istanze con `creatura_id`), la prima volta e l'insight come un PG.
 
 **Da dove viene un'abilità (`provenienza`).** Si calcola in lettura, senza altre colonne (D80: «nessun'altra
 modifica allo schema»): un'istanza vincolata viene dalla sua concessione; un'istanza del personaggio viene dalla
@@ -102,9 +103,9 @@ from . import rules
 from . import status as ST
 from . import status_istanze as SI
 from . import statistiche_fonte as SF
-from .models import Abilita, Character, Concessione, Npc, Status, Voce
+from .models import Abilita, Character, Concessione, CreaturaIstanza, Npc, Status, Voce
 
-Portatore = Character | Npc
+Portatore = Character | Npc | CreaturaIstanza  # D386: anche l'esemplare di una creatura
 # I tipi di voce che si possono concedere oggi: ognuno ha la sua realizzazione qui sotto. Aggiungerne uno è scrivere
 # quella realizzazione (un titolo che concede un altro titolo…). D170: un **oggetto** del catalogo si consegna una
 # volta, con la quantità (app/oggetti.py `dai`).
@@ -694,7 +695,7 @@ def _intensita_delle_fonti(db: Session, p: Any, fonte_ids: set[int]) -> dict[int
     """{id della fonte: la sua intensità per il portatore}, per le fonti fra `fonte_ids` che ne hanno una: uno status
     che ha addosso (lui o un suo derivato: la più alta fra le istanze) o che ha come tratto."""
     from .models import StatusIstanza  # import locale: solo qui
-    col = {Character: StatusIstanza.pg_id, Npc: StatusIstanza.npc_id}.get(type(p))
+    col = {Character: StatusIstanza.pg_id, Npc: StatusIstanza.npc_id, CreaturaIstanza: StatusIstanza.creatura_id}.get(type(p))
     if col is None or p.id is None:
         return {}
     genitori = ST.genitori(db)
@@ -749,7 +750,7 @@ def status_vincolati(db: Session, p: Any) -> list[dict]:
     rappresenta e non hanno durata. Uno stesso status concesso da due fonti compare una volta, dalla più vecchia.
     [{concessione_id, fonte_id, fonte, fonte_tipo, acquisito_at, status_id, stack, valore}]
     Calcolati una volta per sessione finché nessuno scrive (app/memo.py, D3950)."""
-    if not isinstance(p, (Character, Npc)):
+    if not isinstance(p, (Character, Npc, CreaturaIstanza)):
         return []
     if p.id is None:
         return _status_vincolati(db, p)
@@ -783,7 +784,7 @@ def provenienza(db: Session, p: Any, istanze: Iterable[Any]) -> dict[int, dict]:
       vincolato (la più vecchia, se sono più d'una). Se non c'è, l'abilità è solo sua e qui non compare: chi ha perso
       il titolo tiene la passiva che il titolo gli aveva consegnato, ma non è più «del titolo»."""
     istanze = list(istanze)
-    if not istanze or not isinstance(p, (Character, Npc)):
+    if not istanze or not isinstance(p, (Character, Npc, CreaturaIstanza)):
         return {}
     out: dict[int, dict] = {}
     vinc = fonti_di(db, {r.concessione_id for r in istanze if r.concessione_id is not None})
@@ -1011,7 +1012,22 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
         except PA.IstanzaNonValida as e:
             note.append(f"{p.name} non riceve l'abilità concessa da «{t['fonte']}»: {e}")
     PA.chiudi_provvisorie(db, p)
-    return note + _prima_volta(db, p, valgono)
+    note += _prima_volta(db, p, valgono)
+    for fn in _SEGUACI:  # D386: chi dipende dalle abilità del portatore (i pet di chi estende loro gli eventi)
+        for x in fn(db, p):
+            if x is not p:
+                note += allinea(db, x, senza=senza)
+    return note
+
+
+# D386: **i seguaci**, chi si riallinea dopo un portatore perché ciò che riceve dipende dalle abilità di lui (i pet di
+# un PG con la passiva «estende ai pet»). `fn(db, p) -> [portatore]`; registrato da chi lo sa (app/eventi.py).
+_SEGUACI: list[Callable[[Session, Any], list]] = []
+
+
+def registra_seguaci(fn: Callable[[Session, Any], list]) -> None:
+    if fn not in _SEGUACI:
+        _SEGUACI.append(fn)
 
 
 def _prima_volta(db: Session, p: Portatore, valgono: list[dict]) -> list[str]:

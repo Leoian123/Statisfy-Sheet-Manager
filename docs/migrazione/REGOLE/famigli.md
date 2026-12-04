@@ -75,6 +75,20 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
 - Le **evocazioni** non sono pet; un talento con il comportamento «comanda le evocazioni» le aggiunge. — test:
   `test_comandi_pet.py::test_le_evocazioni_non_sono_pet`, `test_un_talento_estende_il_comando_alle_evocazioni`
 
+## Gli eventi concedono anche ai pet (D385, D386)
+
+- Ciò che un **evento del mondo** concede mentre dura vale per tutti gli esemplari **vivi**, pet o no, anche in una
+  stalla; un esemplare morto non lo riceve, e lo riceve di nuovo se torna in vita. — test:
+  `test_eventi_esemplari.py::test_un_evento_del_mondo_concede_agli_esemplari_vivi`
+- Una **passiva concessa** a un esemplare conta sulle sue statistiche, e se ne va quando l'evento finisce. Contano
+  anche le passive che il pet ha di suo. — test:
+  `test_eventi_esemplari.py::test_una_passiva_concessa_conta_sulle_statistiche_dell_esemplare`
+- Ciò che concede un evento **del PG o della sua organizzazione** arriva ai suoi pet solo se lui ha una passiva con il
+  comportamento «estende ai pet», e solo ai pet che sono con lui (non affidati). — test:
+  `test_eventi_esemplari.py::test_ciò_che_concede_un_evento_del_pg_arriva_al_pet_con_la_passiva`
+- La prima volta che una concessione vale per un pet che ha già l'abilità a un grado non inferiore, il pet riceve un
+  **insight** come un PG, una volta sola. — test: `test_eventi_esemplari.py::test_l_esemplare_riceve_l_insight_come_un_pg`
+
 ## Il legame (D375, D376, D377)
 
 - Ogni pet legato ha un **legame** con il padrone, da 0 a 100: una risorsa come HP e MP. Nasce al **valore di

@@ -1731,13 +1731,14 @@ class Consegna(Base):
     ricezioni dopo non consegnano nulla e non danno insight. Conta ogni consegna di una concessione non vincolata.
     **Per una concessione vincolata la riga dice che è già valsa per quel personaggio (D95)**: nasce la prima volta
     che la concessione vale per lui, ed è ciò che il programma ricorda per non dare l'insight una seconda volta.
-    Il portatore è un PG o un PNG.
+    Il portatore è un PG, un PNG o (D386, revisione 0090) un esemplare di creatura: esattamente uno.
     Sparita la concessione o il personaggio, il conto sparisce con loro. Solo app/consegne.py la legge e la scrive."""
     __tablename__ = "consegna"
     __table_args__ = (
         UniqueConstraint("concessione_id", "pg_id"),
         UniqueConstraint("concessione_id", "npc_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("concessione_id", "creatura_id"),
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
         CheckConstraint("quante >= 1", name="quante"),
         {"sqlite_autoincrement": True},
     )
@@ -1745,6 +1746,8 @@ class Consegna(Base):
     concessione_id: Mapped[int] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"), index=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
     quante: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     ultima_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
@@ -1769,7 +1772,7 @@ class Insight(Base):
     Solo app/insight.py la legge e la scrive."""
     __tablename__ = "insight"
     __table_args__ = (
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        CheckConstraint(_UN_PORTATORE, name="portatore"),  # D386: anche un esemplare
         CheckConstraint(_in("stato", _STATI_INSIGHT), name="stato"),
         CheckConstraint("grado_concesso >= 1", name="grado_concesso"),
         CheckConstraint(_in("verso", _VERSI_INSIGHT), name="verso"),
@@ -1778,6 +1781,8 @@ class Insight(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
     istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
     concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)

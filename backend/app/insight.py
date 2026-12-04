@@ -44,10 +44,10 @@ from sqlalchemy.orm import Session
 from . import avvisi
 from . import pg_abilita as PA
 from . import progresso as PR
-from .models import Character, Insight, Npc
+from .models import Character, Insight, CreaturaIstanza, Npc
 
-Portatore = Character | Npc
-COLONNA = {Character: "pg_id", Npc: "npc_id"}
+Portatore = Character | Npc | CreaturaIstanza
+COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche un esemplare
 PUNTI_MAX = 1000.0
 STATI = ("applicato", "annullato", "riappreso")
 VERSI = ("ricevuto", "percorso")  # D88: il grado ricevuto diventa avanzamento; D91: sale, e il suo percorso diventa avanzamento
@@ -72,7 +72,9 @@ def per_id(db: Session, insight_id: int) -> Insight | None:
 
 
 def portatore_di(db: Session, ins: Insight) -> Portatore | None:
-    return db.get(Character, ins.pg_id) if ins.pg_id is not None else db.get(Npc, ins.npc_id)
+    if ins.pg_id is not None:
+        return db.get(Character, ins.pg_id)
+    return db.get(Npc, ins.npc_id) if ins.npc_id is not None else db.get(CreaturaIstanza, ins.creatura_id)
 
 
 # ---------------------------------------------------------------- la ricezione
@@ -294,7 +296,7 @@ def _out(db: Session, righe: list[Insight], *, master: bool) -> list[dict]:
                 visibili[chiave] = {s["status_id"] for s in SI.di(db, p)}
             if fonte_id not in visibili[chiave]:
                 fonte, fonte_id = PA.FONTE_NASCOSTA, None
-        out.append({"id": i.id, "pg_id": i.pg_id, "npc_id": i.npc_id, "portatore": p.name if p is not None else "",
+        out.append({"id": i.id, "pg_id": i.pg_id, "npc_id": i.npc_id, "creatura_id": i.creatura_id, "portatore": p.name if p is not None else "",
                     "istanza_id": i.istanza_id, "abilita_id": i.abilita_id, "abilita": a.voce.nome if a else "",
                     "concessione_id": i.concessione_id if master else None, "fonte": fonte, "fonte_id": fonte_id,
                     "fonte_tipo": f.get("fonte_tipo"), "grado_concesso": i.grado_concesso,
@@ -307,7 +309,7 @@ def _out(db: Session, righe: list[Insight], *, master: bool) -> list[dict]:
 
 
 def di(db: Session, p: Portatore, *, master: bool = False, limite: int = 20) -> list[dict]:
-    """Gli insight **applicati** del portatore, dal più recente: ciò che la scheda mostra. [{id, pg_id, npc_id,
+    """Gli insight **applicati** del portatore, dal più recente: ciò che la scheda mostra. [{id, pg_id, npc_id, creatura_id (D386),
     portatore, istanza_id, abilita_id, abilita, concessione_id, fonte, fonte_id, fonte_tipo, grado_concesso, punti,
     grado_prima, pct_prima, grado_dopo, pct_dopo, stato, verso (`ricevuto` | `percorso`: D88 | D91), istanza_nata
     (D92: l'istanza è nata per questo insight), nuova_istanza_id, ticket_id, creato_at, modificabile

@@ -71,6 +71,8 @@ FLAGS = {
     "portata": "Le abilità indicate lo raggiungono ovunque si trovi, anche lontano da chi le usa",
     # D378: il bersaglio «i propri pet» raggiunge anche le evocazioni di chi la possiede (app/engine.py)
     "comanda_evocazioni": "Le abilità sui propri pet raggiungono anche le sue evocazioni",
+    # D386: ciò che gli eventi concedono a chi la possiede arriva anche ai suoi pet (app/eventi.py)
+    "estende_ai_pet": "Ciò che gli eventi concedono a chi la possiede arriva anche ai suoi pet che sono con lui",
     # D354, D372: la visione (app/visione.py)
     "percepire": "Vede i campi indicati degli altri con il grado indicato (uno in meno se la sua lettura è più bassa "
                  "della furtività dell'altro)",
@@ -392,7 +394,11 @@ CELARE = "celare"
 # D378: **comanda le evocazioni** è un comportamento di un'abilità passiva, senza dato (un talento, es. di una classe
 # fra evocatore e domatore): il bersaglio «i propri pet» di chi la possiede comprende anche le sue evocazioni.
 COMANDA_EVOCAZIONI = "comanda_evocazioni"
-COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE, COMANDA_EVOCAZIONI)
+# D386: **estende ai pet** è un comportamento di un'abilità passiva, senza dato: ciò che gli eventi (della sua
+# organizzazione o suoi, D385) concedono a chi la possiede arriva anche ai suoi pet che sono con lui (non affidati a
+# una stalla). Quelli del mondo i pet li hanno già. Lo legge app/eventi.py
+ESTENDE_AI_PET = "estende_ai_pet"
+COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE, COMANDA_EVOCAZIONI, ESTENDE_AI_PET)
 
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna", "autorita"),

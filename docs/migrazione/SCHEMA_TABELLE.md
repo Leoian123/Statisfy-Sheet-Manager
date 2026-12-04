@@ -298,14 +298,17 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `concessione_id` | INTEGER | no |  | → `concessione.id` ON DELETE CASCADE |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `quante` | INTEGER | no | 1 |  |
 | `ultima_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_consegna_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_consegna_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_consegna_quante`: `quante >= 1`
+- UNIQUE `uq_consegna_concessione_id_creatura_id`: `concessione_id`, `creatura_id`
 - UNIQUE `uq_consegna_concessione_id_npc_id`: `concessione_id`, `npc_id`
 - UNIQUE `uq_consegna_concessione_id_pg_id`: `concessione_id`, `pg_id`
 - INDEX `ix_consegna_concessione_id`: `concessione_id`
+- INDEX `ix_consegna_creatura_id`: `creatura_id`
 - INDEX `ix_consegna_npc_id`: `npc_id`
 - INDEX `ix_consegna_pg_id`: `pg_id`
 
@@ -559,6 +562,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `istanza_id` | INTEGER | no |  | → `pg_abilita.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` |
 | `concessione_id` | INTEGER | sì |  | → `concessione.id` ON DELETE SET NULL |
@@ -576,11 +580,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `creato_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_insight_grado_concesso`: `grado_concesso >= 1`
-- CHECK `ck_insight_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_insight_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_insight_stato`: `stato IN ('applicato', 'annullato', 'riappreso')`
 - CHECK `ck_insight_verso`: `verso IN ('ricevuto', 'percorso')`
 - INDEX `ix_insight_abilita_id`: `abilita_id`
 - INDEX `ix_insight_concessione_id`: `concessione_id`
+- INDEX `ix_insight_creatura_id`: `creatura_id`
 - INDEX `ix_insight_istanza_id`: `istanza_id`
 - INDEX `ix_insight_npc_id`: `npc_id`
 - INDEX `ix_insight_pg_id`: `pg_id`

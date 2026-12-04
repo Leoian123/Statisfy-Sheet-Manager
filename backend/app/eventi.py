@@ -33,7 +33,7 @@ from sqlalchemy import select
 from . import accesso, decisioni
 from . import concessioni as CN
 from . import inneschi as IN
-from .models import Character, Innesco, Npc, Regno, Ticket, User
+from .models import Character, CreaturaIstanza, Innesco, Npc, Regno, Ticket, User
 
 AZIONE = "evento"
 TIPO_DECISIONE = "evento"
@@ -105,8 +105,42 @@ def _eventi_che_concedono(db: Session) -> list[Innesco]:
     return list(db.scalars(select(Innesco).where(Innesco.id.in_(ids), Innesco.azione == AZIONE).order_by(Innesco.id)))
 
 
+def _del_mondo(i: Innesco) -> bool:
+    return i.pg_id is None and i.regno_id is None and i.vassallaggio_id is None
+
+
+def estende_ai_pet(db: Session, pg) -> bool:
+    """**Il PG estende ai suoi pet ciò che gli eventi gli concedono?** (D386) Sì se possiede un'abilità passiva con il
+    comportamento «estende ai pet», da qualunque fonte (D112), senza condizione d'uso (vale solo durante un'azione)."""
+    from . import abilita as AB, catalogo, pg_abilita as PA  # import locale: si leggono solo qui
+    if not isinstance(pg, Character) or pg.id is None:
+        return False
+    flags = catalogo.flag_di(db, {r.abilita_id for r in PA._righe(db, pg)})
+    return any(catalogo.ESTENDE_AI_PET in f and AB.per_id(db, a) is not None and AB.per_id(db, a).vale_usando_id is None
+               for a, f in flags.items())
+
+
+def _pet(db: Session, pg) -> list:
+    """I pet vivi del PG che sono con lui (non affidati a una stalla, D376), se estende loro gli eventi (D386)."""
+    from . import famigli  # import locale: i famigli usano molti moduli
+    if not estende_ai_pet(db, pg):
+        return []
+    return [e for e in famigli.con_padrone(db, pg) if e.viva]
+
+
 def _tocca(db: Session, i: Innesco, p) -> bool:
-    """L'evento tocca il portatore? Del mondo tutti; di un'organizzazione i suoi membri; di un PG lui."""
+    """L'evento tocca il portatore? Del mondo tutti (anche gli esemplari vivi, D386); di un'organizzazione i suoi
+    membri; di un PG lui. Un pet vivo e con il padrone è toccato da ciò che tocca il padrone, se il padrone ha la
+    passiva che lo estende (D386)."""
+    if isinstance(p, CreaturaIstanza):
+        if not p.viva:
+            return False
+        if _del_mondo(i):
+            return True
+        from . import famigli  # import locale: i famigli usano molti moduli
+        pid = famigli.padrone_id(db, p)
+        pg = db.get(Character, pid) if pid is not None and p.stalla_id is None else None
+        return pg is not None and _tocca(db, i, pg) and estende_ai_pet(db, pg)
     if i.pg_id is not None:
         return isinstance(p, Character) and p.id == i.pg_id
     if i.regno_id is not None:
@@ -117,7 +151,7 @@ def _tocca(db: Session, i: Innesco, p) -> bool:
 
 def _detenute(db: Session, p) -> list[dict]:
     """Gli eventi che il portatore detiene adesso come fonti: quelli che lo toccano e durano adesso."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not isinstance(p, (Character, Npc, CreaturaIstanza)) or p.id is None:
         return []
     eventi = _eventi_che_concedono(db)
     if not eventi:
@@ -128,15 +162,21 @@ def _detenute(db: Session, p) -> list[dict]:
 
 
 def toccati(db: Session, i: Innesco) -> list:
-    """Chi l'evento tocca, che duri o no: di un PG lui, di un'organizzazione i membri (PG e PNG), del mondo tutti."""
+    """Chi l'evento tocca, che duri o no: di un PG lui, di un'organizzazione i membri (PG e PNG), del mondo tutti, con
+    gli esemplari vivi (D386). Di un PG o di un'organizzazione anche i pet con il padrone, se lui li estende (D386)."""
     if i.pg_id is not None:
         pg = db.get(Character, i.pg_id)
-        return [pg] if pg is not None else []
-    if i.regno_id is not None:
+        base = [pg] if pg is not None else []
+    elif i.regno_id is not None:
         from . import organizzazioni as OR  # import locale: le organizzazioni usano molti moduli
         r = db.get(Regno, i.regno_id)
-        return [x for x in OR.membri(db, r) if isinstance(x, (Character, Npc))] if r is not None else []
-    return list(db.scalars(select(Character).order_by(Character.id))) + list(db.scalars(select(Npc).order_by(Npc.id)))
+        base = [x for x in OR.membri(db, r) if isinstance(x, (Character, Npc))] if r is not None else []
+    else:
+        return (list(db.scalars(select(Character).order_by(Character.id)))
+                + list(db.scalars(select(Npc).order_by(Npc.id)))
+                + list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True))
+                                  .order_by(CreaturaIstanza.id))))
+    return base + [e for x in base for e in _pet(db, x)]
 
 
 def detentori(db: Session, iid: int) -> list:
@@ -196,9 +236,47 @@ def _all_orologio(db: Session, ora: int, prima: int) -> None:
 
 def membri_cambiati(db: Session, chi: list) -> None:
     """Questi portatori sono entrati in un'organizzazione o ne sono usciti: ciò che gli eventi delle organizzazioni
-    concedono comincia o smette di valere per loro."""
+    concedono comincia o smette di valere per loro (e per i loro pet, se lo estendono: D386)."""
     if chi and any(i.regno_id is not None for i in _eventi_che_concedono(db)):
-        IN._riallinea(db, [x for x in chi if isinstance(x, (Character, Npc))])
+        loro = [x for x in chi if isinstance(x, (Character, Npc))]
+        IN._riallinea(db, loro + [e for x in loro for e in _pet(db, x)])
+
+
+def esemplare_cambiato(db: Session, e) -> None:
+    """**L'esemplare è nato, è morto o tornato in vita, è stato legato, sciolto, affidato o reclamato** (D386): ciò che
+    gli eventi concedono comincia o smette di valere per lui."""
+    if isinstance(e, CreaturaIstanza) and e.id is not None and _eventi_che_concedono(db):
+        IN._riallinea(db, [e])
+
+
+def _seguaci(db: Session, p) -> list:
+    """Dopo che le abilità di un PG si sono riallineate (`concessioni.allinea`): i suoi pet, se qualche evento concede
+    qualcosa (la passiva che li estende può essere appena arrivata o andata via, D386)."""
+    from . import famigli  # import locale: i famigli usano molti moduli
+    if not isinstance(p, Character) or not _eventi_che_concedono(db):
+        return []
+    return [e for e in famigli.con_padrone(db, p) if e.viva]
+
+
+CN.registra_seguaci(_seguaci)
+
+
+def _abilita_cambiate(db: Session, p, ids: set[int]) -> None:
+    """Il Master ha dato o tolto a mano abilità a un PG: se fra loro c'è una passiva «estende ai pet», i suoi pet
+    ricevono o perdono ciò che gli eventi gli concedono (D386)."""
+    from . import catalogo, famigli  # import locale: si leggono solo qui
+    if not isinstance(p, Character) or not ids or not _eventi_che_concedono(db):
+        return
+    if any(catalogo.ESTENDE_AI_PET in f for f in catalogo.flag_di(db, ids).values()):
+        IN._riallinea(db, [e for e in famigli.con_padrone(db, p) if e.viva])
+
+
+def _registra_abilita() -> None:
+    from . import pg_abilita as PA  # import locale: pg_abilita usa molti moduli
+    PA.quando_cambiano(_abilita_cambiate)
+
+
+_registra_abilita()
 
 
 def _registra_tempo() -> None:

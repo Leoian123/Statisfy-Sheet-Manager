@@ -388,6 +388,7 @@ def lega(db: Session, pg: Character, specie_id: int, *, nome: str | None = None,
     _nasce_legame(db, e)
     SI.applica(db, e, status_legame(db), veicolo="mano", usata_da_pg_id=pg.id, applicata_da=applicata_da)
     db.flush()
+    _eventi(db, e)
     return e
 
 
@@ -412,6 +413,7 @@ def sciogli(db: Session, pg: Character, e: CreaturaIstanza) -> None:
     d = risorsa_legame(db)
     if d is not None:  # D377: senza legame non c'è più il suo valore
         risorse.togli_esemplare(db, e, d["id"])
+    _eventi(db, e)
 
 
 def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., livello=..., exp_pct=...,
@@ -438,6 +440,8 @@ def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., liv
     if legame is not ...:
         imposta_legame(db, e, legame)
     db.flush()
+    if viva is not ...:
+        _eventi(db, e)
 
 
 def dai_exp(db: Session, e: CreaturaIstanza, pct) -> dict:
@@ -489,8 +493,10 @@ def togli_abilita(db: Session, e: CreaturaIstanza, istanza_id) -> None:
 
 def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) -> list[dict]:
     """Le abilità dell'esemplare: quelle della specie (le sue concessioni di abilità, lette adesso: `da` = specie,
-    il grado della concessione) e le sue (`da` = sua, con grado e percentuale), per nome.
-    [{id (dell'istanza; vuoto per quelle della specie), abilita_id, nome, tipo, descrizione, grado, pct, x, da}]"""
+    il grado della concessione), quelle che una fonte gli concede adesso (`da` = concessa, `fonte` = il suo nome: un
+    evento, D386) e le sue (`da` = sua, con grado e percentuale), per nome.
+    [{id (dell'istanza; vuoto per quelle della specie), abilita_id, nome, tipo, descrizione, grado, pct, x, da,
+    fonte?}]"""
     conc = concessioni.di_fonti(db, [e.creatura_id]).get(e.creatura_id, []) if conc is None else conc
     out = []
     for c in conc:
@@ -501,12 +507,17 @@ def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) 
                     "descrizione": a.voce.descrizione or "" if a else "",
                     "grado": (c.get("parametri") or {}).get("grado") or 1, "pct": 0, "x": PA.x_di(a) if a else 10,
                     "da": "specie"})
-    for r in db.scalars(select(PgAbilita).where(PgAbilita.creatura_id == e.id).order_by(PgAbilita.id)):
+    righe = list(db.scalars(select(PgAbilita).where(PgAbilita.creatura_id == e.id).order_by(PgAbilita.id)))
+    fonti = concessioni.fonti_di(db, {r.concessione_id for r in righe if r.concessione_id is not None})
+    ordine = {"specie": 0, "concessa": 1, "sua": 2}
+    for r in righe:
         a = AB.per_id(db, r.abilita_id)
+        f = fonti.get(r.concessione_id) if r.concessione_id is not None else None
         out.append({"id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome, "tipo": a.sottotipo,
                     "descrizione": a.voce.descrizione or "", "grado": r.grado, "pct": rules.clean(r.pct),
-                    "x": PA.x_di(a), "da": "sua"})
-    return sorted(out, key=lambda x: (catalogo.norm(x["nome"]), x["da"] != "specie"))
+                    "x": PA.x_di(a), "da": "sua" if r.concessione_id is None else "concessa",
+                    **({"fonte": (f or {}).get("fonte") or ""} if r.concessione_id is not None else {})})
+    return sorted(out, key=lambda x: (catalogo.norm(x["nome"]), ordine[x["da"]]))
 
 
 # ---------------------------------------------------------------- lettura
@@ -620,6 +631,7 @@ def affida(db: Session, pg: Character, e: CreaturaIstanza, stalla_id) -> None:
         raise FamiglioNonValido(f"{p.nome} non ha posti liberi ({n} su {n}).")
     e.stalla_id = p.id
     db.flush()
+    _eventi(db, e)
 
 
 def reclama(db: Session, pg: Character, e: CreaturaIstanza, *, oltre_il_limite: bool = False) -> None:
@@ -633,6 +645,13 @@ def reclama(db: Session, pg: Character, e: CreaturaIstanza, *, oltre_il_limite: 
                                 "affidane uno prima di reclamarne un altro.")
     e.stalla_id = None
     db.flush()
+    _eventi(db, e)
+
+
+def _eventi(db: Session, e: CreaturaIstanza) -> None:
+    """D386: ciò che gli eventi concedono a un pet dipende da dove sta, da chi lo ha legato e se è vivo."""
+    from . import eventi  # import locale: gli eventi usano i famigli
+    eventi.esemplare_cambiato(db, e)
 
 
 # ---------------------------------------------------------------- la specie come fonte (D346)

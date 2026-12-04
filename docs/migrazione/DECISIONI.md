@@ -3374,6 +3374,15 @@ L'autore (04/12), sul passo 5 dello studio del calendario ([STUDIO_CALENDARIO.md
 - **Un ciclo è un evento che ricorre e dura** (la luna piena: ogni 29 giorni, per una notte). Nessuna entità nuova: un evento, che ricorra o no, se ha una durata può concedere status e abilità mentre dura, e solo mentre dura.
 - **A chi lo dice chi lo possiede**: un evento del mondo concede a tutti (i PG e i PNG), di un'organizzazione ai suoi membri, di un PG a lui.
 
+## D386 — Il calendario, passo 5: gli eventi concedono anche agli esemplari
+
+L'autore (04/12), sull'estensione agli esemplari di D385:
+
+- **Un evento del mondo** concede a tutti gli esemplari **vivi**: i pet legati e anche i nemici nati da uno scontro o da un incontro della Forgia.
+- **Ai pet arriva ciò che concede un evento di un'organizzazione o del PG** solo se il padrone ha **una passiva che lo estende**: un comportamento delle passive, «estende ai pet», da qualunque fonte (D112). Vale per gli eventi delle sue organizzazioni e per i suoi, e solo per i pet **che sono con lui** (non affidati a una stalla).
+- **Le passive di un esemplare contano sulle sue statistiche**, concesse o sue.
+- **Un esemplare riceve l'insight come un PG** la prima volta che una concessione vale per lui (D88, D95).
+
 ---
 
 ## Scelte tecniche
@@ -5576,10 +5585,20 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5050. **Un evento è una fonte delle concessioni** come una missione: la colonna `concessione.innesco_id` (revisione 0089), sempre vincolata, nessun oggetto (si darebbe per sempre). Le regole e l'editor sono quelli delle missioni.
 5051. **Quando dura**: senza durata mai; una volta sola, da `prossima_ora` per `durata_s`, se è attivo o registrato (registrato, `prossima_ora` resta la sua); se ricorre, la volta in corso (o quella prima, appena registrato), solo se attivo. Fermato dal Master non concede.
 5052. **Gli status concessi si leggono all'ora del gioco**, senza righe: l'orologio indietro li toglie e li ridà da sé. Le abilità hanno le righe del motore: le riallinea l'orologio quando un evento passa da «dura» a «non dura» (o il contrario), nei due versi, e lo cambiano e lo tolgono anche il Master che sposta o elimina l'evento e un membro che entra o esce da un'organizzazione.
-5053. **Chi tocca**: del mondo tutti i PG e i PNG; di un'organizzazione i membri (se non è archiviata), di un PG lui. Gli esemplari delle creature non ricevono concessioni: il motore oggi lavora solo su PG e PNG (da allargare quando serve).
+5053. **Chi tocca**: del mondo tutti i PG e i PNG; di un'organizzazione i membri (se non è archiviata), di un PG lui. Gli esemplari: D386 (scelte 5060–5066).
 5054. **La rotta**: `PUT /api/inneschi/{id}/concessioni` (Master); un innesco che non è un evento: 422. L'evento letto dice `concessioni` e `dura`.
 5055. **Nel calendario** il dettaglio di un evento, per il Master, ha «Concede mentre dura» (con «dura adesso»); un evento senza durata dice che è un istante.
 5056. **La reazione all'orologio** riceve anche l'ora di prima (`registra_orologio(..., prima=True)`): serve a capire che cosa ha smesso o cominciato a durare.
+
+**D386 — gli eventi concedono anche agli esemplari (il calendario, passo 5)**
+
+5060. **L'esemplare è il terzo portatore del motore delle concessioni**: status vincolati letti all'ora del gioco, abilità vincolate come istanze con `creatura_id`, la prima volta e l'insight. `consegna` e `insight` hanno la colonna `creatura_id` (revisione 0090). Le altre fonti (titoli, classi, razze, talenti, oggetti, devozione, missioni, status) per un esemplare restano vuote: oggi gli concedono solo gli eventi.
+5061. **Le passive di un esemplare contano** nei suoi modificatori (`COLONNA_ABILITA`): le sue e quelle concesse. Le abilità della specie restano lette dalla specie (`famigli.abilita_di`, D346), come prima.
+5062. **Il comportamento «estende ai pet»** (`estende_ai_pet`) è di una passiva senza dato e senza condizione d'uso. Lo legge `eventi.estende_ai_pet`; un pet è toccato da un evento del PG o della sua organizzazione se è vivo, con il padrone e il padrone ha la passiva.
+5063. **Quando si riallinea un esemplare**: quando nasce, muore o torna in vita (rettifica del Master), viene legato, sciolto, affidato o reclamato (`eventi.esemplare_cambiato`); quando il padrone entra o esce da un'organizzazione; quando le abilità del padrone si riallineano (`concessioni.registra_seguaci`: i suoi pet lo seguono) o il Master gli dà o toglie a mano una passiva «estende ai pet» (`pg_abilita.quando_cambiano`). Gli status non hanno bisogno di nulla: si leggono da sé.
+5064. **Un esemplare morto in scontro** perde subito gli status concessi (si leggono da sé); le sue abilità concesse restano fino al prossimo riallineamento (l'orologio, una rettifica): morto non le usa.
+5065. **Nella scheda del pet** un'abilità concessa ha `da` = `concessa` e il nome della fonte; non si toglie a mano.
+5066. **Gli insight di un esemplare** hanno `creatura_id` e li vede il Master (nell'elenco di tutti); l'avviso non ha un PG.
 
 ## Domande aperte
 
