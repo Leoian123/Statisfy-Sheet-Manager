@@ -659,7 +659,7 @@ def test_scontro_end_of_turn_is_todays_for_a_pg_and_syncs_every_owned_resource(c
 
 def test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost(client, master):
     v = client.get("/api/forge/meta", headers=master).json()
-    assert v["mech"]["resources"] == {"HP": "HP", "MP": "MP", "SP": "SP", "KI": "KI", "stack": "Stack di status", "cariche": "Cariche"}
+    assert v["mech"]["resources"] == {"HP": "HP", "MP": "MP", "SP": "SP", "KI": "KI", "LEG": "LEG", "stack": "Stack di status", "cariche": "Cariche"}
     # i modelli dei miracoli non hanno un costo predefinito (D16)
     assert all(k["risorsa"] != "FEDE" for t in TEMPLATES for k in t["mech"].get("costi") or [])
     costo = lambda ris: {"v": 1, "tipo": "skill", "costi": [{"risorsa": ris, "valore": 5}],

@@ -3293,6 +3293,13 @@ L'autore (04/12), sulle scelte di modello di D375:
 - **Il legame non lo vede nemmeno il padrone**: è un dato della visione con partenza «niente» per tutti; lo mostrano un'abilità che percepisce o il Master che rivela.
 - **Tre passi**: (1) il pet in campo e la morte, (2) le stalle, (3) il legame.
 
+## D377 — Il legame: una risorsa che solo il percepire e il Master mostrano
+
+L'autore (04/12), sul terzo passo di D376:
+
+- **Il legame è una risorsa del catalogo** («Legame», massimo 100, nessuna rigenerazione) che ogni pet legato possiede come HP e MP: abilità, status e Master la cambiano con i pezzi che ci sono già; sciolto il legame, la riga si toglie.
+- **Il campo «legame» della visione**, con partenza nulla: lo coprono solo un'abilità che percepisce quel campo, il Master che rivela e saperlo da un altro. Né l'essere padrone (il famiglio «intero», D371), né i compagni di gruppo, né Analisi lo mostrano.
+
 ---
 
 ## Scelte tecniche
@@ -5420,6 +5427,17 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4984. **Chi**: il giocatore per i pet del suo PG (un PG non suo o un pet non suo: 404), il Master per tutti. `GET /api/famigli/stalle` lo leggono tutti: le stalle con nome e posti (i possedimenti non hanno ancora una visione propria).
 4985. **Nella scheda** (tab «Pet»): «Affida»/«Sposta» apre la scelta fra le stalle con posti liberi; l'affidato ha il chip «stalla: …» e «Reclama»; in cima «Nelle stalle N». Il flag `posti_pet` su un'altra misura non ha ancora un editor: lo porta la misura seminata.
 4986. **I test** sono in `backend/tests/test_famigli_stalle.py`.
+
+### D375, D377: i famigli, passo 2 — il legame (4990–4999)
+
+4990. **Revisione 0085**: la risorsa «Legame» (codice LEG, o LEGAME se LEG è preso; massimo fisso 100, colore oro) con il flag `legame_pet` (nuovo in `catalogo.FLAGS`, ammesso sulle risorse), nata solo se nessuna risorsa ha il flag (tornando avanti dopo un ritorno indietro riprende la stessa); una riga di `pg_risorsa` per ogni pet legato (ramo dello status con `legame_permanente`) al valore di `legame_partenza`; le regole `legame_partenza` (50), `legame_soglia` (80), `visione_partenza_legame` (nulla); i CHECK del campo della visione (`visione.campo`, `abilita_dato.campo_visione`) ammettono `legame`. Su un DB nuovo la risorsa la semina `famigli.assicura_legame` con la funzione della revisione.
+4991. **Il pet si riconosce dal flag**, mai dal codice: `famigli.risorsa_legame`. La riga nasce con `lega` (al valore di partenza, con il massimo scritto, così vale anche per una specie senza statistiche) e si toglie con `sciogli` (`risorse.togli_esemplare`). Un esemplare senza la riga non ha legame (`legame` None) e conta nel controllo.
+4992. **Il controllo** conta `nel_controllo`: i pet con il PG (non affidati) con il legame **non sopra** la soglia (`<=`: «sopra la soglia» di D375). `legati` della scheda è questo numero; `reclama` non chiede posto per un pet con il legame sopra la soglia. Il giocatore vede il controllo: dal conto può dedurre che un pet è oltre la soglia, senza il valore.
+4993. **Una risorsa dice il suo campo della visione** (`vista` nelle definizioni: «legame» con il flag `legame_pet`, altrimenti «risorse»), e lo stato dello scontro lo porta sulla voce della risorsa. `engine.riduci` toglie una risorsa con il suo campo quando chi legge non lo vede esatto; `CAMPI_VISTA` ha `legame`. Nessun caso nel motore: il pezzo è «la risorsa segue il suo campo».
+4994. **Il campo che solo il percepire mostra**: `visione.CAMPI_SOLO_PERCEPITI = ("legame",)`. Su quei campi le fonti calcolate sono solo percepire e la partenza (abbassata da celare); esserne parte, i compagni e averlo analizzato non valgono. La riga del Master (anche sul portatore in sé, `""`) e saperlo da un altro valgono come sempre. In scontro i propri combattenti e chi è analizzato sono interi tranne questi campi, che seguono il `Lettore`.
+4995. **Fuori dallo scontro** `esemplare_out` toglie il legame dalle risorse e lo dà a parte (`legame_out`): il Master con `soglia` e `conta`; un altro (il padrone, nella sua scheda) solo con il campo «legame» almeno esatto, senza soglia.
+4996. **Il Master lo corregge** con la rettifica (`legame`, da 0 al massimo della risorsa); il giocatore no (403, D366). Nella tab «Pet» il chip «Legame N» (verde se non conta nel controllo) e il campo nel pannello del pet.
+4997. **I test** sono in `backend/tests/test_famigli_legame.py`.
 
 ## Domande aperte
 

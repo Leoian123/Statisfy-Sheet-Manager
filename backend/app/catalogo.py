@@ -30,6 +30,8 @@ FLAGS = {
     "posti_pet": "Posti per pet: un possedimento con questa misura > 0 è una stalla con quei posti (D376).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
+    "legame_pet": "Il legame di un pet con il padrone (D377): ogni pet legato la possiede; si vede con il campo «legame» "
+                  "della visione.",
     "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
     # Passo 6, D113: ciò che il motore di combattimento legge su chi ha addosso uno status. Il testo è quello
     # mostrato nell'editor delle meccaniche. I **comportamenti** (`COMPORTAMENTI`, più sotto) li porta lo status, e
@@ -390,7 +392,7 @@ COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE)
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna", "autorita"),
     "contesto": ("turno_scontro", "riposo"),
-    "risorsa": ("segue_statistica",),
+    "risorsa": ("segue_statistica", "legame_pet"),
     "sfera": ("sfera_pura",),
     "misura": ("posti_pet",),  # D376 (app/famigli.py, le stalle)
     # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)

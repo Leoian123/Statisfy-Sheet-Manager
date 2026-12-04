@@ -131,6 +131,9 @@ export interface Esemplare {
   maledizioni: Maledizione[];
   /** D376: la stalla (un possedimento) a cui è affidato; null = con il padrone */
   stalla?: { id: number; nome: string } | null;
+  /** D377: il legame con il padrone (0–massimo). Il Master lo vede sempre, con la soglia e se conta nel controllo;
+   *  il giocatore solo se la visione glielo dà (null = non lo vede). */
+  legame?: { valore: number; massimo: number; soglia?: number; conta?: boolean } | null;
 }
 /** I pet del PG: il controllo (quanti ne può legare, D350), quanti ne ha, gli esemplari. */
 /** `in_campo` (D375): quanti pet il PG può avere in campo insieme in uno scontro (una derivata, di base 1). */

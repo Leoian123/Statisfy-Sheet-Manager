@@ -3088,7 +3088,7 @@ def new_state(combattenti: list[dict], codici_risorse: dict | None = None, statu
 # ---------- La vista: ciò che vede chi legge (D354, D371) ----------
 
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(5)  # la scala di app/visione.py
-CAMPI_VISTA = ("vita", "risorse", "statistiche", "livello", "difese", "status", "abilita")
+CAMPI_VISTA = ("vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame")
 STAT_DIFESE = ("evasione", "blocco", "difesa", "difesaMag")  # le statistiche di combattimento che sono difese
 STATI_VITA = ("Illeso", "Ferito", "Gravemente ferito", "A terra")
 
@@ -3194,6 +3194,9 @@ def riduci(c: dict, vista: Vista) -> None:
             c[k] = None
         if c.get("risorse"):
             c["risorse"] = {k: r for k, r in c["risorse"].items() if (r or {}).get("campo") == "hp"}
+    if c.get("risorse"):  # D377: una risorsa con il suo campo della visione (il legame di un pet) segue quello
+        c["risorse"] = {k: r for k, r in c["risorse"].items()
+                        if not (r or {}).get("vista") or g.get(r["vista"], NULLA) >= ESATTO}
     st = dict(c.get("stat") or {})
     if g["statistiche"] < ESATTO:
         st = {k: v for k, v in st.items() if k in STAT_DIFESE}

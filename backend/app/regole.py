@@ -37,12 +37,15 @@ DADI_DEL_TAVOLO = "dadi_del_tavolo"
 PREFISSO_CRESCITA = "crescita_"
 PREFISSO_VISIONE = "visione_partenza_"
 STATO_GRAVE_SOTTO = "stato_grave_sotto"
+LEGAME_PARTENZA = "legame_partenza"  # D377
+LEGAME_SOGLIA = "legame_soglia"
 GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
-                "abilita": 0}
+                "abilita": 0, "legame": 0}  # D376: il legame non lo vede nessuno
 _NOMI_CAMPO = {"entita": "il portatore", "vita": "la vita", "risorse": "le risorse", "statistiche": "le statistiche",
-               "livello": "il livello", "difese": "le difese", "status": "gli status", "abilita": "le abilità"}
+               "livello": "il livello", "difese": "le difese", "status": "gli status", "abilita": "le abilità",
+               "legame": "il legame di un pet"}
 # D345: i valori di partenza (D26) della crescita per rarità; gli stessi che scrive la revisione 0074 (un test li
 # confronta)
 CRESCITA_SEED = {"comune": 1.0, "non_comune": 1.25, "raro": 1.5, "epico": 1.75, "unico": 2.0, "leggendario": 2.25,
@@ -75,6 +78,13 @@ REGOLE: dict[str, dict] = {
                        "rivela, qualcuno che gliel'ha detto (D354). Nulla: niente; Esiste: il nome; Minimo: la "
                        "fascia, lo stato a parole; Esatto: il valore; Intero: tutto."}
        for k, v in VISIONE_SEED.items()},
+    LEGAME_PARTENZA: {
+        "seed": 50.0, "min": 0.0, "max": 100.0, "nome": "Legame: valore di partenza",
+        "descrizione": "Il legame (0–100) che un pet ha con il padrone quando viene legato (D375, D377). Poi lo "
+                       "cambiano il Master, le abilità e gli status, come ogni risorsa."},
+    LEGAME_SOGLIA: {
+        "seed": 80.0, "min": 0.0, "max": 100.0, "nome": "Legame: soglia oltre il controllo",
+        "descrizione": "Un pet con il legame sopra questa soglia non conta nel controllo del padrone (D353, D375)."},
     STATO_GRAVE_SOTTO: {
         "seed": 50.0, "min": 1.0, "max": 99.0, "nome": "Vita a parole: gravemente ferito sotto il",
         "descrizione": "Chi non vede esatta la vita di qualcuno la legge a parole: «Gravemente ferito» fino a questa "

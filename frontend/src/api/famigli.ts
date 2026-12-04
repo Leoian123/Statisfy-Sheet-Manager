@@ -8,7 +8,7 @@ const F = "/famigli/pg";
 
 export interface LegaCorpo { specie_id: number; nome?: string | null; livello?: number | null; descrizione?: string | null; oltre_il_limite?: boolean }
 /** `viva` (D375, solo il Master): un pet morto resta legato; true lo riporta in vita (con 1 HP se ne aveva 0). */
-export interface RettificaCorpo { nome?: string | null; descrizione?: string | null; livello?: number; exp_pct?: number; viva?: boolean }
+export interface RettificaCorpo { nome?: string | null; descrizione?: string | null; livello?: number; exp_pct?: number; viva?: boolean; legame?: number }
 /** D376: un possedimento con posti per pet. */
 export interface Stalla { id: number; nome: string; posti: number; occupati: number; liberi: number }
 export type RispostaFamigli = Famigli & { id?: number; esito?: { livello: number; exp_pct: number; saliti: number } };

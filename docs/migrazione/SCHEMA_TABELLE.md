@@ -58,7 +58,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `campo_visione` | VARCHAR(20) | sì |  |  |
 | `grado_visione` | INTEGER | sì |  |  |
 
-- CHECK `ck_abilita_dato_campo_visione`: `campo_visione IS NULL OR campo_visione IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita')`
+- CHECK `ck_abilita_dato_campo_visione`: `campo_visione IS NULL OR campo_visione IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
 - CHECK `ck_abilita_dato_grado_visione`: `grado_visione IS NULL OR grado_visione BETWEEN 0 AND 4`
 - CHECK `ck_abilita_dato_ogni_tipo`: `ogni_tipo = 0 OR comportamento = 'resistenza'`
 - CHECK `ck_abilita_dato_tipo_danno_sistema`: `tipo_danno_sistema IS NULL OR tipo_danno_sistema IN ('fisico', 'magico', 'puro')`
@@ -2050,7 +2050,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `nota` | VARCHAR(500) | no |  |  |
 | `at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita')`
+- CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
 - CHECK `ck_visione_dato`: `(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) = 1`
 - CHECK `ck_visione_fonte`: `fonte IN ('master', 'altri')`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`

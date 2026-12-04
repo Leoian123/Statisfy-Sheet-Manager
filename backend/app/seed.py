@@ -275,6 +275,7 @@ def seed(db: Session) -> None:
     # contano negli scontri e nel bestiario (scelta 4336); i famigli di Kelvin li ha la conversione dei dati veri
     famigli.assicura_seed(db)
     famigli.assicura_posti(db)  # D376: la misura «Posti per pet»
+    famigli.assicura_legame(db)  # D377: la risorsa «Legame»
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:

@@ -35,7 +35,9 @@ def test_partenza_se_stesso_e_compagni():
     with SessionLocal() as db:
         k, e, n = db.get(Character, KELVIN), db.get(Character, ERIC), _npc(db)
         assert gruppi.stesso_gruppo(db, k, e)  # il seme: un solo gruppo con tutti i PG
-        assert all(_g(db, k, k, c) == V.INTERO for c in V.CAMPI)  # sé stesso, per intero
+        # sé stesso, per intero (D377: tranne i campi che solo percepire e il Master mostrano)
+        assert all(_g(db, k, k, c) == V.INTERO for c in V.CAMPI if c not in V.CAMPI_SOLO_PERCEPITI)
+        assert _g(db, k, k, "legame") == V.NULLA
         # un compagno: vita e risorse esatte (D371), il resto dalla partenza
         assert _g(db, k, e, "vita") == V.ESATTO and _g(db, k, e, "risorse") == V.ESATTO
         assert _g(db, k, e, "statistiche") == V.NULLA and _g(db, k, e, "livello") == V.MINIMO

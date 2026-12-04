@@ -54,7 +54,8 @@ def _in(col: str, valori: tuple[str, ...]) -> str:
 
 
 # D354: i campi di un portatore che la visione gradua ("" = il portatore in sé); li usano `visione` e `abilita_dato`
-_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita")
+# D377 (revisione 0085): `legame`, il legame di un pet con il padrone (lo coprono solo percepire, il Master, gli altri)
+_CAMPI_VISIONE = ("", "vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame")
 
 
 # Il portatore di un'istanza (SCHEMA.md §4): esattamente uno fra PG, PNG ed esemplare di creatura.

@@ -18,6 +18,11 @@ pezzo, mai un nome nel codice).
   (`1 + ⌊Autorità / 50⌋`, poi i modificatori: app/rules.py). Legarne uno oltre il limite si rifiuta, salvo che il
   Master lo voglia (`oltre_il_limite`, D30).
 - **Il nome** (D366): il giocatore rinomina i pet del suo PG (`rettifica` con il solo nome; il controllo è della rotta).
+- **Il legame** (D375, D377): una risorsa del catalogo con il flag `legame_pet` (0–100), che ogni pet legato possiede
+  come HP e MP: nasce al valore della regola `legame_partenza`, la cambiano il Master (`rettifica`), le abilità e gli
+  status; sciolto il legame, la riga si toglie. Un pet con il legame sopra la regola `legame_soglia` non conta nel
+  controllo (`nel_controllo`). Non lo vede nemmeno il padrone (D376): il campo «legame» della visione, che solo il
+  Master, percepire e saperlo da un altro coprono (`esemplare_out` con `oss`).
 - **Le stalle** (D375, D376): un possedimento con una misura che porta il flag `posti_pet` (valore > 0) è una stalla
   con quei posti. Il pet affidato (`creatura_istanza.stalla_id`) resta legato ma non conta nel controllo e non entra
   in campo; si affida a una stalla qualunque con un posto libero, si reclama se il controllo ha posto (il Master anche
@@ -83,6 +88,22 @@ def assicura_posti(db: Session) -> int | None:
     mid = _revisione_0084().semina_posti(db.connection())
     memo.dimentica(db)
     return mid
+
+
+def _revisione_0085():
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0085_legame.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0085", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def assicura_legame(db: Session) -> int | None:
+    """La risorsa «Legame» (D377) su un DB che non ne ha una con il flag: quella della revisione 0085."""
+    db.flush()
+    rid = _revisione_0085().semina_legame(db.connection())
+    memo.dimentica(db)
+    return rid
 
 
 def ramo(db: Session) -> set[int]:
@@ -231,8 +252,83 @@ def legati(db: Session, pg: Character) -> list[CreaturaIstanza]:
 
 
 def con_padrone(db: Session, pg: Character) -> list[CreaturaIstanza]:
-    """I pet del PG che sono con lui (non affidati a una stalla): quelli che contano nel controllo (D375)."""
+    """I pet del PG che sono con lui (non affidati a una stalla, D376)."""
     return [e for e in legati(db, pg) if e.stalla_id is None]
+
+
+def nel_controllo(db: Session, pg: Character) -> list[CreaturaIstanza]:
+    """I pet che contano nel controllo (D375): quelli con lui, tranne chi ha il legame sopra la soglia."""
+    return [e for e in con_padrone(db, pg) if conta_nel_controllo(db, e)]
+
+
+# ---------------------------------------------------------------- il legame (D375, D377)
+
+def risorsa_legame(db: Session) -> dict | None:
+    """La definizione della risorsa del legame: la prima con il flag `legame_pet`; None se il catalogo non ne ha."""
+    ids = set(catalogo.con_flag(db, "risorsa", "legame_pet"))
+    return next((d for d in risorse.definizioni(db) if d["id"] in ids), None) if ids else None
+
+
+def _massimo(d: dict) -> float:
+    return float(d["max"]["base"])
+
+
+def legame(db: Session, e: CreaturaIstanza) -> float | None:
+    """Il legame del pet (0–massimo); None se non ne ha la riga (un esemplare non legato)."""
+    d = risorsa_legame(db)
+    if d is None:
+        return None
+    valori = risorse.leggi_esemplare(db, e)
+    if d["id"] not in valori:
+        return None
+    v = valori[d["id"]]
+    return float(v) if v is not None else _massimo(d)
+
+
+def soglia(db: Session) -> float:
+    return regole.valore(db, regole.LEGAME_SOGLIA)
+
+
+def conta_nel_controllo(db: Session, e: CreaturaIstanza) -> bool:
+    """D375: un pet affidato a una stalla o con il legame sopra la soglia non conta nel controllo."""
+    lg = legame(db, e)
+    return e.stalla_id is None and (lg is None or lg <= soglia(db))
+
+
+def _nasce_legame(db: Session, e: CreaturaIstanza) -> None:
+    d = risorsa_legame(db)
+    if d is not None:
+        mx = _massimo(d)
+        risorse.scrivi_esemplare(db, e, {d["id"]: min(mx, regole.valore(db, regole.LEGAME_PARTENZA))}, {d["id"]: mx})
+
+
+def imposta_legame(db: Session, e: CreaturaIstanza, v) -> None:
+    """Il Master scrive il legame (D375): da 0 al massimo della risorsa."""
+    d = risorsa_legame(db)
+    if d is None:
+        raise FamiglioNonValido("Nel catalogo non c'è una risorsa con il flag «legame del pet».")
+    x, mx = _numero(v, "Il legame"), _massimo(d)
+    if not 0 <= x <= mx:
+        raise FamiglioNonValido(f"Il legame va da 0 a {rules.fmt_it(mx)}.")
+    risorse.scrivi_esemplare(db, e, {d["id"]: x}, {d["id"]: mx})
+
+
+def legame_out(db: Session, e: CreaturaIstanza, *, master: bool = False, oss=None) -> dict | None:
+    """Il legame come lo vede chi legge (D376): il Master sempre, con la soglia e se conta nel controllo; un altro
+    (`oss`, il PG che guarda) solo se la visione gli dà il campo «legame» esatto. None = non lo vede (o non c'è)."""
+    lg = legame(db, e)
+    if lg is None:
+        return None
+    if not master:
+        from . import visione as V  # import locale: visione usa questo modulo
+        if oss is None or V.grado(db, oss, e, "legame") < V.ESATTO:
+            return None
+    d = risorsa_legame(db)
+    out = {"valore": rules.clean(lg), "massimo": rules.clean(_massimo(d))}
+    if master:
+        s = soglia(db)
+        out.update({"soglia": rules.clean(s), "conta": lg <= s})
+    return out
 
 
 def _derivata(ri: dict, chiave: str) -> float:
@@ -282,13 +378,14 @@ def lega(db: Session, pg: Character, specie_id: int, *, nome: str | None = None,
         raise FamiglioNonValido("Specie non trovata nel bestiario.")
     if c.voce.stato == "archiviata":
         raise FamiglioNonValido(f"«{c.voce.nome}» è archiviata: riportala nel bestiario prima di legarne un esemplare.")
-    gia, limite = len(con_padrone(db, pg)), controllo(_ri(pg))
+    gia, limite = len(nel_controllo(db, pg)), controllo(_ri(pg))
     if gia + 1 > limite and not oltre_il_limite:
         raise FamiglioNonValido(f"{pg.name} ha già {gia} pet su un controllo di {rules.fmt_it(limite)}: per legarne un "
                                 "altro oltre il limite scegli «oltre il limite».")
     liv = _livello(livello) if livello is not None else (c.livello_base if c.livello_base is not None else 1)
     e = creature.nuovo_esemplare(db, c, nome=_testo(nome, 80), livello=liv)
     e.descrizione = _testo(descrizione, 4000)
+    _nasce_legame(db, e)
     SI.applica(db, e, status_legame(db), veicolo="mano", usata_da_pg_id=pg.id, applicata_da=applicata_da)
     db.flush()
     return e
@@ -312,10 +409,13 @@ def sciogli(db: Session, pg: Character, e: CreaturaIstanza) -> None:
     """Il legame si scioglie: l'esemplare resta nel mondo, con ciò che ha, ma non è più del PG."""
     for r in _legami(db, pg_id=pg.id, esemplare_id=e.id):
         SI.rimuovi(db, r)
+    d = risorsa_legame(db)
+    if d is not None:  # D377: senza legame non c'è più il suo valore
+        risorse.togli_esemplare(db, e, d["id"])
 
 
 def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., livello=..., exp_pct=...,
-              viva=...) -> None:
+              viva=..., legame=...) -> None:
     """Il Master corregge l'esemplare (D347): nome, descrizione, livello, esperienza, e se è vivo. Cambia solo ciò che
     indica. Un pet morto resta legato (D375); `viva` = True lo riporta in vita fuori da uno scontro, con 1 HP se ne
     aveva 0 (il resto lo rettifica il Master; in scontro lo fa un effetto di resurrezione); False lo fa morire."""
@@ -335,6 +435,8 @@ def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., liv
         e.livello = _livello(livello)
     if exp_pct is not ...:
         e.exp_pct = _exp(exp_pct)
+    if legame is not ...:
+        imposta_legame(db, e, legame)
     db.flush()
 
 
@@ -409,11 +511,13 @@ def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) 
 
 # ---------------------------------------------------------------- lettura
 
-def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = None, master: bool = False) -> dict:
+def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = None, master: bool = False,
+                  oss=None) -> dict:
     """Un esemplare come lo mostrano la scheda del padrone e il bestiario: {id, nome, specie {id, nome, rarita,
     rarita_nome, cavalcabile, livello_riferimento}, livello, exp_pct, viva, descrizione, statistiche [{statistica_id,
     codice, nome, valore, base, crescita}], risorse [{codice, nome, colore, valore, massimo}], abilita (`abilita_di`),
-    legame_id (l'istanza di «Legame permanente»), maledizioni (D362: `maledizioni.di`, le nascoste solo al Master)}."""
+    legame_id (l'istanza di «Legame permanente»), maledizioni (D362: `maledizioni.di`, le nascoste solo al Master),
+    stalla (D376), legame (D377: `legame_out`; fra le risorse non c'è)}."""
     c = e.creatura
     righe = statistiche_specie(db, [c.voce_id]).get(c.voce_id, [])
     ri = scheda(db, e) if righe else {"stats": [], "risorse": risorse.dell_esemplare(db, e), "scala": True}
@@ -428,10 +532,12 @@ def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = No
         "descrizione": e.descrizione or "",
         "statistiche": [{**r, "valore": rules.clean(valori.get(r["statistica_id"], 0))} for r in righe],
         "risorse": [{"codice": d["code"], "nome": d.get("nome") or d["code"], "colore": d.get("colore") or "",
-                     "valore": attuali.get(d["code"]), "massimo": massimi.get(d["code"])} for d in ri["risorse"]],
+                     "valore": attuali.get(d["code"]), "massimo": massimi.get(d["code"])} for d in ri["risorse"]
+                    if d.get("vista", "risorse") == "risorse"],
         "abilita": abilita_di(db, e), "legame_id": legame_id,
         "maledizioni": maledizioni.di(db, e, nascosti=master),
         "stalla": _stalla_breve(db, e.stalla_id),
+        "legame": legame_out(db, e, master=master, oss=oss),
     }
 
 
@@ -445,10 +551,11 @@ def per_scheda(db: Session, pg: Character, ri: dict | None = None, *, master: bo
         if r.creatura_id in visti:
             continue
         visti.add(r.creatura_id)
-        esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id, master=master))
+        esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id, master=master,
+                                       oss=pg))
     affidati = sum(1 for e in esemplari if e["stalla"] is not None)
     return {"controllo": rules.clean(controllo(ri)), "in_campo": rules.clean(in_campo(ri)),
-            "legati": len(esemplari) - affidati, "affidati": affidati, "esemplari": esemplari}
+            "legati": len(nel_controllo(db, pg)), "affidati": affidati, "esemplari": esemplari}
 
 
 # ---------------------------------------------------------------- le stalle (D375, D376)
@@ -519,8 +626,9 @@ def reclama(db: Session, pg: Character, e: CreaturaIstanza, *, oltre_il_limite: 
     """Il pet torna con il PG (D376): se il controllo ha posto, salvo `oltre_il_limite` (lo decide il Master, D30)."""
     if e.stalla_id is None:
         raise FamiglioNonValido(f"{creature.nome_di(e)} è già con {pg.name}.")
-    gia, limite = len(con_padrone(db, pg)), controllo(_ri(pg))
-    if gia + 1 > limite and not oltre_il_limite:
+    gia, limite = len(nel_controllo(db, pg)), controllo(_ri(pg))
+    lg = legame(db, e)  # tornato con il PG conta, salvo il legame sopra la soglia (D375)
+    if (lg is None or lg <= soglia(db)) and gia + 1 > limite and not oltre_il_limite:
         raise FamiglioNonValido(f"{pg.name} ha già {gia} pet con sé su un controllo di {rules.fmt_it(limite)}: "
                                 "affidane uno prima di reclamarne un altro.")
     e.stalla_id = None

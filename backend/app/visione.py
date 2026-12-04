@@ -61,6 +61,9 @@ MASTER, ALTRI = FONTI
 NOTA_MAX = 500
 # D371: dei compagni di gruppo si vedono esatte la vita e le risorse, non statistiche né scheda
 CAMPI_DEI_COMPAGNI = ("vita", "risorse")
+# D377: i campi che né esserne parte (il padrone del famiglio, sé stesso), né i compagni, né averlo analizzato
+# mostrano: solo il Master, percepire e saperlo da un altro (il legame di un pet: nemmeno il padrone lo vede, D376)
+CAMPI_SOLO_PERCEPITI = ("legame",)
 
 # come le rotte indicano chi guarda e che cosa: tipo -> (modello, colonna dell'osservatore, colonna del dato)
 OSSERVATORI = {"pg": (Character, "pg_id"), "npc": (Npc, "npc_id"), "creatura": (CreaturaIstanza, "creatura_id"),
@@ -298,6 +301,8 @@ class Lettore:
         elif isinstance(dat, StatusIstanza):
             g = ESATTO if dat.visibile_al_giocatore else NULLA
             out.append(_Fonte("partenza", g, "Uno status visibile." if g else "Uno status nascosto (D53)."))
+        elif campo in CAMPI_SOLO_PERCEPITI:
+            out += self._calcolate(dat, campo, analisi=False)
         else:
             if type(oss) is type(dat) and oss.id == dat.id:
                 out.append(_Fonte("parte", INTERO, "È lui stesso."))
@@ -314,10 +319,10 @@ class Lettore:
         out.sort(key=lambda f: -f.grado)
         return out
 
-    def _calcolate(self, dat, campo: str) -> list[_Fonte]:
-        """Averlo analizzato, percepire e la partenza (abbassata da celare), D372."""
+    def _calcolate(self, dat, campo: str, analisi: bool = True) -> list[_Fonte]:
+        """Averlo analizzato (se `analisi`), percepire e la partenza (abbassata da celare), D372."""
         out: list[_Fonte] = []
-        nome = self.analizzati().get((type(dat), _id(dat)))
+        nome = self.analizzati().get((type(dat), _id(dat))) if analisi else None
         if nome is not None:
             out.append(_Fonte("rivelato", INTERO, f"L'ha analizzato: lo vede intero finché dura «{nome}»."))
         perc = _su(self.percepiti(), campo, True)
@@ -426,10 +431,13 @@ def vista_scontro(db: Session, state: dict, oss, propri=()) -> "E.Vista":
     miei = {cid for cid, p in portatori.items()
             if oss is not None and p is not None and type(p) is type(oss) and p.id == _id(oss)}
     for cid, cb in combattenti.items():
-        if cid in propri or any(x.get("fonte") in miei for x in E.statuses(cb, "rivelato")):
-            gradi[cid] = {k: INTERO for k in campi}
-            continue
         p = portatori[cid]
+        if cid in propri or any(x.get("fonte") in miei for x in E.statuses(cb, "rivelato")):
+            # interi, tranne i campi che solo percepire e il Master mostrano (D377)
+            gradi[cid] = {k: INTERO if k not in CAMPI_SOLO_PERCEPITI else
+                          (lettore.grado(p, k) if p is not None and type(p) in _COL_DATO else regole.visione_partenza(db, k))
+                          for k in campi}
+            continue
         if p is not None and type(p) in _COL_DATO:
             gradi[cid] = {k: lettore.grado(p, k) for k in campi}
     istanze = {r.di_status_id: lettore.grado(db.get(StatusIstanza, r.di_status_id))

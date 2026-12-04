@@ -20,7 +20,7 @@ export const NOMI_TIPO_DATO: Record<TipoDato, string> = {
 };
 export const NOMI_CAMPI: Record<string, string> = {
   "": "tutto", vita: "vita", risorse: "risorse", statistiche: "statistiche", livello: "livello", difese: "difese",
-  status: "status", abilita: "abilità",
+  status: "status", abilita: "abilità", legame: "legame del pet",
 };
 
 export interface Visione {

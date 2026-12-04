@@ -114,6 +114,7 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         (regole.DADI_DEL_TAVOLO, 1.0, 1.0),  # revisione 0079: i dadi del tavolo dei giocatori, sì
         # D371 (revisione 0081): i gradi di partenza della visione, uno per campo
         *((regole.PREFISSO_VISIONE + k, float(v), float(v)) for k, v in regole.VISIONE_SEED.items()),
+        (regole.LEGAME_PARTENZA, 50.0, 50.0), (regole.LEGAME_SOGLIA, 80.0, 80.0),  # D377 (revisione 0085)
         (regole.STATO_GRAVE_SOTTO, 50.0, 50.0)]  # D371: la vita a parole
     assert client.get("/api/regole", headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=p1).status_code == 403

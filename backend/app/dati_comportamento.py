@@ -56,7 +56,8 @@ ABILITA = "abilita"  # D192: la portata indica le abilità del catalogo che ragg
 VISIONE = "visione"  # D372: percepire e celare indicano un campo della visione con il suo grado
 GRADI_VISIONE = ("nulla", "esiste", "minimo", "esatto", "intero")  # app/visione.py, GRADI
 NOMI_CAMPI_VISIONE = {"": "tutto", "vita": "vita", "risorse": "risorse", "statistiche": "statistiche",
-                      "livello": "livello", "difese": "difese", "status": "status", "abilita": "abilità"}
+                      "livello": "livello", "difese": "difese", "status": "status", "abilita": "abilità",
+                      "legame": "legame del pet"}
 # Il dato che ogni comportamento chiede. None = un dato che solo l'istanza di uno status ha (chi l'ha applicato).
 RICHIESTI: dict[str, str | None] = {"resistenza": TIPO_DANNO, "vulnerabilita": TIPO_DANNO, "stat_mod": STATISTICA,
                                     "tick_danno": TIPO_DANNO, "riflesso": TIPO_DANNO, "immunita": STATUS,

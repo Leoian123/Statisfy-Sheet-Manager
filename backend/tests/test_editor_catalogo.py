@@ -154,7 +154,7 @@ def _sez(client, master) -> dict:
 
 def test_resources_editor_creates_edits_and_validates(client, master):
     sez = _sez(client, master)
-    assert [r["codice"] for r in sez["risorse"]] == ["HP", "MP", "SP", "KI"] and sez["aspetti"] == ["barra", "tacche"]
+    assert [r["codice"] for r in sez["risorse"]] == ["HP", "MP", "SP", "KI", "LEG"] and sez["aspetti"] == ["barra", "tacche"]
     assert una(sez["risorse"], codice="HP")["max"]["testo"] == "100 + VIT×15"
     vit, hp = una(sez["statistiche"], codice="VIT")["id"], una(sez["risorse"], codice="HP")["id"]
     # una risorsa a tacche con il massimo fisso (D43): nessun termine

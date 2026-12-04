@@ -5,7 +5,8 @@ stessa forma di `famigli` nella scheda).
 Il Master:
 - `POST /api/famigli/pg/{char_id}` {specie_id, nome?, livello?, descrizione?, oltre_il_limite?}: lega un esemplare
   nuovo (D344); oltre il controllo del PG (D350) solo con `oltre_il_limite`;
-- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` {nome?, descrizione?, livello?, exp_pct?}: la rettifica (D347).
+- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` {nome?, descrizione?, livello?, exp_pct?, viva?, legame?}: la
+  rettifica (D347; `legame` da 0 al massimo della risorsa, D377).
   Anche il giocatore, ma **solo `nome`** e solo per i pet del suo PG (D366): un altro campo o un esemplare che non è
   legato al suo PG → 403; un PG non suo → 404 (come ogni rotta);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/exp` {pct}: l'esperienza, che fa salire di livello da sé (D347);
@@ -56,6 +57,7 @@ class RettificaIn(Corpo):
     livello: int | None = Field(None, ge=0, le=9999)
     exp_pct: float | None = Field(None, ge=0, lt=100, allow_inf_nan=False)
     viva: bool | None = None  # solo il Master: un pet morto resta legato e si può riportare in vita (D375)
+    legame: float | None = Field(None, ge=0, le=1_000_000, allow_inf_nan=False)  # solo il Master (D377)
 
 
 class AffidaIn(Corpo):
@@ -154,8 +156,8 @@ def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, user: User = D
         return _risposta(db, pg, master=False, id=e.id)
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
-    if campi.get("livello", 0) is None or campi.get("exp_pct", 0) is None or campi.get("viva", False) is None:
-        fai(ERRORI, _rifiuta, "Livello, esperienza e vita non si svuotano.")
+    if any(campi.get(k, 0) is None for k in ("livello", "exp_pct", "viva", "legame")):
+        fai(ERRORI, _rifiuta, "Livello, esperienza, vita e legame non si svuotano.")
     fai(ERRORI, FM.rettifica, db, e, **campi)
     return _risposta(db, pg, id=e.id)
 

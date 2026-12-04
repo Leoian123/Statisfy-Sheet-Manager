@@ -123,7 +123,8 @@ def test_analisi_rivela_solo_a_chi_la_usa():
         assert sid is not None
         SI.applica(db, n, sid, durata_s=60, usata_da_pg_id=KELVIN)
         db.flush()
-        assert all(V.grado(db, k, n, c) == V.INTERO for c in V.CAMPI)
+        assert all(V.grado(db, k, n, c) == V.INTERO for c in V.CAMPI if c not in V.CAMPI_SOLO_PERCEPITI)
+        assert V.grado(db, k, n, "legame") == V.NULLA  # D377: Analisi non mostra il legame
         f = V.spiega(db, k, n, "statistiche")["fonti"][0]
         assert f["fonte"] == "rivelato" and "Rivelato" in f["perche"]
         assert V.grado(db, e, n, "statistiche") == V.NULLA  # nessun altro

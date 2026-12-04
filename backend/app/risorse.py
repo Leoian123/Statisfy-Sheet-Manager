@@ -105,6 +105,8 @@ def _definizioni(db: Session) -> list[dict]:
             "id": r.voce_id, "code": r.codice.lower(), "codice": r.codice, "name": r.voce.nome, "colore": r.colore,
             "di_sistema": bool(r.di_sistema), "note": r.voce.descrizione, "segue": segue, "aspetto": r.aspetto,
             "archiviata": r.voce.stato == "archiviata",
+            # D377: il campo della visione che la mostra (il legame di un pet ha il suo)
+            "vista": "legame" if "legame_pet" in flags.get(r.voce_id, ()) else "risorse",
             "max": _formula(r.formula_max, stat, ris),
             "regen": [{"id": g.id, "contesto_id": g.contesto_id, "ogni": g.ogni_secondi, "chiave": g.chiave,
                        "etichetta": g.etichetta, "unita": g.unita, "formula": _formula(g.formula, stat, ris)}
@@ -615,6 +617,14 @@ def scrivi_esemplare(db: Session, e: CreaturaIstanza, valori: dict[int, float],
     return cambiato
 
 
+def togli_esemplare(db: Session, e: CreaturaIstanza, risorsa_id: int) -> None:
+    """L'esemplare non possiede più quella risorsa: la sua riga si toglie (D377: il legame, sciolto il legame)."""
+    for r in _righe(db, e):
+        if r.risorsa_id == risorsa_id:
+            db.delete(r)
+    db.flush()
+
+
 def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
     """Le risorse che un esemplare di creatura possiede (le sue righe), nella forma di `possedute`, per far passare il
     tempo anche per lui fuori dagli scontri (D15, D29, D125). Un esemplare non ha statistiche: il suo massimo non
@@ -829,6 +839,7 @@ def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
         top = mx(r["id"])
         e = {"id": r["id"], "codice": r["codice"], "nome": r["name"], "colore": r["colore"], "aspetto": r["aspetto"],
              "campo": r["code"] if r["di_sistema"] else None,
+             **({"vista": r["vista"]} if r.get("vista", "risorse") != "risorse" else {}),
              "regen": {"ogni": g["ogni"], "quanto": rules.clean(rules.regen_per_tick(ri, g, mx))} if g else None}
         if not r["di_sistema"]:
             e.update({"att": min(top, rules.num(val[r["code"]])), "max": top})

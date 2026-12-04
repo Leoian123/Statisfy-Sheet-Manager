@@ -2368,6 +2368,18 @@ Esemplare = {id; nome; nome_proprio: string|null;
 - Il giocatore solo per i pet del suo PG (un PG o un pet non suo: 404); il Master per tutti. Rispondono come il `GET`
   dei famigli. Nessun costo, per ora.
 
+### Il legame (D375, D377)
+
+- Ogni esemplare ha `legame: {valore, massimo, soglia?, conta?} | null`: il Master lo riceve sempre, con `soglia` e
+  `conta` (se conta nel controllo); il giocatore solo se la visione gli dà il campo `legame` esatto (senza soglia),
+  altrimenti `null`. La risorsa del legame non è fra le `risorse` dell'esemplare.
+- `legati` conta i pet nel controllo: con il PG e con il legame non sopra la soglia.
+- `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` `{legame}`: solo il Master, da 0 al massimo (422 fuori; il
+  giocatore 403).
+- La visione ha il campo `legame` (`PUT /api/visione`, percepire e celare): partenza nulla; non lo danno esserne
+  parte, i compagni, Analisi.
+- Nello scontro la voce della risorsa porta `vista: "legame"` e manca per chi non vede quel campo esatto.
+
 ## D357, D360: la Forgia chiede solo il nome, l'elenco «Da completare» (scelte 4700–4708)
 
 - `POST /api/forge/preview` e `POST /api/forge/entries` per `classes`, `races`, `titles`: basta `{name}`. I campi che

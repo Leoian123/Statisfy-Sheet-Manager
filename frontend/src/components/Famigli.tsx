@@ -6,7 +6,9 @@
    dargli o togliergli abilità sue (D346) e scioglie il legame. Statistiche, crescita e abilità della specie si
    scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni».
    Le stalle (D376): il giocatore (e il Master) affida un pet a una stalla con posto e lo reclama se il controllo ha
-   posto (il Master anche oltre); l'affidato resta legato ma non conta nel controllo e non entra in campo. */
+   posto (il Master anche oltre); l'affidato resta legato ma non conta nel controllo e non entra in campo.
+   Il legame (D377): una risorsa 0–100 che nemmeno il padrone vede; il Master la legge e la corregge, il giocatore la
+   vede solo se la visione glielo dà. Sopra la soglia il pet non conta nel controllo. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { abilitaApi, type AbilitaDef } from "../api/abilita";
@@ -97,6 +99,10 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
             {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
             {e.maledizioni.length > 0 && <span className="chip bad" title={e.maledizioni.map((m) => m.nome).join("\n")}>{e.maledizioni.length} maledizion{e.maledizioni.length === 1 ? "e" : "i"}</span>}
+            {e.legame && <span className={`chip num ${e.legame.conta === false ? "good" : "muted"}`}
+              title={e.legame.soglia != null
+                ? `Legame con il padrone (solo il Master lo vede, salvo visione). Sopra ${e.legame.soglia} non conta nel controllo${e.legame.conta === false ? ": ora non conta." : "."}`
+                : "Legame con il padrone: lo vedi grazie alla visione"}>Legame {e.legame.valore}</span>}
             {e.stalla && <span className="chip muted" title="Affidato a una stalla: non conta nel controllo e non entra in campo">stalla: {e.stalla.nome}</span>}
             {e.stalla && <button type="button" className="btn ghost tv-mini" disabled={busy || (!master && pieno)}
               title={!master && pieno ? "Il controllo è pieno: affida un altro pet prima di reclamare questo" : "Torna con il personaggio"}
@@ -177,12 +183,15 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
 function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
   pg: number; e: Esemplare; busy: boolean; fai: (op: () => Promise<unknown>) => Promise<boolean>; chiudi: () => void; onReload: () => void;
 }) {
-  const [m, setM] = useState({ nome: e.nome_proprio ?? "", livello: String(e.livello), exp: String(e.exp_pct), dai: "" });
+  const [m, setM] = useState({ nome: e.nome_proprio ?? "", livello: String(e.livello), exp: String(e.exp_pct), dai: "",
+    legame: e.legame ? String(e.legame.valore) : "" });
   const [cat, setCat] = useState<AbilitaDef[] | null>(null);
   const [scelta, setScelta] = useState<number | null>(null);
   const liv = Number(m.livello), exp = Number(m.exp.replace(",", ".")), dai = Number(m.dai.replace(",", "."));
+  const leg = Number(m.legame.replace(",", ".")), maxLeg = e.legame?.massimo ?? 100;
   const guasto = !Number.isInteger(liv) || liv < 0 ? "Il livello è un intero da 0 in su."
-    : !Number.isFinite(exp) || exp < 0 || exp >= 100 ? "L'esperienza va da 0 a meno di 100 (%)." : "";
+    : !Number.isFinite(exp) || exp < 0 || exp >= 100 ? "L'esperienza va da 0 a meno di 100 (%)."
+    : e.legame && (m.legame.trim() === "" || !Number.isFinite(leg) || leg < 0 || leg > maxLeg) ? `Il legame va da 0 a ${maxLeg}.` : "";
 
   async function caricaAbilita() {
     if (cat) return;
@@ -201,9 +210,13 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
         <input className="input num" id="fe-liv" inputMode="numeric" value={m.livello} onChange={(x) => setM({ ...m, livello: x.target.value })} /></div>
       <div className="field"><label className="label" htmlFor="fe-exp" title="Verso il livello dopo">EXP %</label>
         <input className="input num" id="fe-exp" inputMode="decimal" value={m.exp} onChange={(x) => setM({ ...m, exp: x.target.value })} /></div>
+      {e.legame && <div className="field"><label className="label" htmlFor="fe-leg"
+        title={`Il legame con il padrone, da 0 a ${maxLeg}: nemmeno il giocatore lo vede. Sopra ${e.legame.soglia ?? "la soglia"} non conta nel controllo.`}>Legame</label>
+        <input className="input num" id="fe-leg" inputMode="decimal" value={m.legame} onChange={(x) => setM({ ...m, legame: x.target.value })} /></div>}
       <div className="row">
         <button type="button" className="btn primary" disabled={busy || !!guasto} title={guasto || "Rettifica del Master"}
-          onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { nome: m.nome.trim() || null, livello: liv, exp_pct: exp }))}>Correggi</button>
+          onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { nome: m.nome.trim() || null, livello: liv, exp_pct: exp,
+            ...(e.legame && leg !== e.legame.valore ? { legame: leg } : {}) }))}>Correggi</button>
         <input className="input num" style={{ width: 80 }} aria-label="Esperienza da dare (%)" inputMode="decimal" placeholder="+EXP %" value={m.dai} onChange={(x) => setM({ ...m, dai: x.target.value })} />
         <button type="button" className="btn ghost" disabled={busy || !(dai > 0)} title="Ogni 100% è un livello"
           onClick={() => fai(() => famigliApi.exp(pg, e.id, dai)).then((ok) => ok && setM((x) => ({ ...x, dai: "" })))}>Dai EXP</button>

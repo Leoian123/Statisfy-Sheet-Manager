@@ -62,6 +62,19 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
 - Un pet **in campo** non si affida: prima si ritira. — test:
   `test_famigli_stalle.py::test_l_affidato_non_entra_in_campo_e_chi_e_in_campo_non_si_affida`
 
+## Il legame (D375, D376, D377)
+
+- Ogni pet legato ha un **legame** con il padrone, da 0 a 100: una risorsa come HP e MP. Nasce al **valore di
+  partenza** (regola del Master, 50), lo cambiano il Master, le abilità e gli status; sciolto il legame, sparisce. —
+  test: `test_famigli_legame.py::test_il_pet_nasce_con_il_legame_e_il_padrone_non_lo_vede`,
+  `test_sciolto_il_legame_la_riga_si_toglie`
+- Un pet con il legame **sopra la soglia** (regola del Master, 80) **non conta nel controllo**. — test:
+  `test_famigli_legame.py::test_sopra_la_soglia_non_conta_nel_controllo`
+- **Nemmeno il padrone lo vede**: lo mostrano solo un'abilità che percepisce il legame, il Master che lo rivela, o
+  qualcuno che l'ha detto; non l'essere padrone, non i compagni, non Analisi. Anche in scontro. — test:
+  `test_famigli_legame.py::test_lo_mostrano_il_master_e_percepire_non_l_essere_padrone`,
+  `test_in_scontro_il_padrone_non_vede_il_legame_del_pet`
+
 ## Dalla scheda di prima
 
 - Ogni famiglio scritto sulla scheda è diventato un esemplare legato al PG: la specie per nome (o alias) del bestiario, altrimenti un abbozzo; le abilità per nome fra quelle del catalogo, altrimenti abbozzi di skill, con il grado (entro la X) e la percentuale di prima («MAX» = 100); la passiva scritta va nella descrizione dell'esemplare («Passiva: …»). Un famiglio senza nome né specie si salta (D349). — test: `test_d344_d350.py::test_revisione_0074_converte_i_famigli_e_torna_indietro`
