@@ -214,7 +214,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
     { key: "talenti", label: "Talenti", count: c.talenti.length },
     { key: "inventario", label: "Inventario", count: c.oggetti.length },
     { key: "missioni", label: "Missioni", count: inCorso, badge: offerte, badgeTitle: `${offerte} ${offerte === 1 ? "offerta" : "offerte"} di condivisione da decidere` },
-    { key: "pet", label: "Pet", count: c.famigli?.legati ?? 0 },
+    { key: "pet", label: "Pet", count: c.famigli?.esemplari.length ?? 0 },  // anche gli affidati a una stalla (D376)
     { key: "maledizioni", label: "Maledizioni", count: c.maledizioni?.length ?? 0 },
     { key: "reputazione", label: "Reputazione", count: c.reputation.length },
   ];

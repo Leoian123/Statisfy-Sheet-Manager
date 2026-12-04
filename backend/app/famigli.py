@@ -18,6 +18,10 @@ pezzo, mai un nome nel codice).
   (`1 + ⌊Autorità / 50⌋`, poi i modificatori: app/rules.py). Legarne uno oltre il limite si rifiuta, salvo che il
   Master lo voglia (`oltre_il_limite`, D30).
 - **Il nome** (D366): il giocatore rinomina i pet del suo PG (`rettifica` con il solo nome; il controllo è della rotta).
+- **Le stalle** (D375, D376): un possedimento con una misura che porta il flag `posti_pet` (valore > 0) è una stalla
+  con quei posti. Il pet affidato (`creatura_istanza.stalla_id`) resta legato ma non conta nel controllo e non entra
+  in campo; si affida a una stalla qualunque con un posto libero, si reclama se il controllo ha posto (il Master anche
+  oltre). Senza costo, per ora (docs/migrazione/STUDIO_DENARO.md, riga 1).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -27,7 +31,7 @@ import importlib.util
 import math
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
@@ -36,7 +40,8 @@ from . import modificatori as MOD
 from . import pg_abilita as PA
 from . import status as ST
 from . import status_istanze as SI
-from .models import Character, Creatura, CreaturaIstanza, PgAbilita, SpecieStatistica, Statistica, StatusIstanza
+from .models import (Character, Creatura, CreaturaIstanza, PgAbilita, Possedimento, PossedimentoMisura,
+                     SpecieStatistica, Statistica, StatusIstanza)
 
 FLAG = "legame_permanente"
 VALORE_MAX = 1_000_000.0
@@ -62,6 +67,22 @@ def assicura_seed(db: Session) -> int:
     sid = _revisione_0074().semina(db.connection())
     memo.dimentica(db)
     return sid
+
+
+def _revisione_0084():
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0084_stalle.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0084", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def assicura_posti(db: Session) -> int | None:
+    """La misura «Posti per pet» (D376) su un DB che non ne ha una con il flag: quella della revisione 0084."""
+    db.flush()
+    mid = _revisione_0084().semina_posti(db.connection())
+    memo.dimentica(db)
+    return mid
 
 
 def ramo(db: Session) -> set[int]:
@@ -209,6 +230,11 @@ def legati(db: Session, pg: Character) -> list[CreaturaIstanza]:
     return out
 
 
+def con_padrone(db: Session, pg: Character) -> list[CreaturaIstanza]:
+    """I pet del PG che sono con lui (non affidati a una stalla): quelli che contano nel controllo (D375)."""
+    return [e for e in legati(db, pg) if e.stalla_id is None]
+
+
 def _derivata(ri: dict, chiave: str) -> float:
     d = next((d for d in rules.derived_for(ri) if d["key"] == chiave), None)
     return rules.derivata_esito(d, ri)["valore"] if d is not None else 1
@@ -256,7 +282,7 @@ def lega(db: Session, pg: Character, specie_id: int, *, nome: str | None = None,
         raise FamiglioNonValido("Specie non trovata nel bestiario.")
     if c.voce.stato == "archiviata":
         raise FamiglioNonValido(f"«{c.voce.nome}» è archiviata: riportala nel bestiario prima di legarne un esemplare.")
-    gia, limite = len(legati(db, pg)), controllo(_ri(pg))
+    gia, limite = len(con_padrone(db, pg)), controllo(_ri(pg))
     if gia + 1 > limite and not oltre_il_limite:
         raise FamiglioNonValido(f"{pg.name} ha già {gia} pet su un controllo di {rules.fmt_it(limite)}: per legarne un "
                                 "altro oltre il limite scegli «oltre il limite».")
@@ -405,12 +431,14 @@ def esemplare_out(db: Session, e: CreaturaIstanza, *, legame_id: int | None = No
                      "valore": attuali.get(d["code"]), "massimo": massimi.get(d["code"])} for d in ri["risorse"]],
         "abilita": abilita_di(db, e), "legame_id": legame_id,
         "maledizioni": maledizioni.di(db, e, nascosti=master),
+        "stalla": _stalla_breve(db, e.stalla_id),
     }
 
 
 def per_scheda(db: Session, pg: Character, ri: dict | None = None, *, master: bool = False) -> dict:
-    """Ciò che la scheda del PG mostra dei suoi pet: {controllo (D350), legati (quanti), esemplari [esemplare_out]}.
-    Il controllo è quello della scheda (`ri`, con i suoi modificatori)."""
+    """Ciò che la scheda del PG mostra dei suoi pet: {controllo (D350), in_campo (D375), legati (quanti sono con lui:
+    contano nel controllo), affidati (quanti sono in una stalla, D376), esemplari [esemplare_out]}. Il controllo è
+    quello della scheda (`ri`, con i suoi modificatori)."""
     ri = _ri(pg) if ri is None else ri
     esemplari, visti = [], set()
     for r in _legami(db, pg_id=pg.id):
@@ -418,8 +446,85 @@ def per_scheda(db: Session, pg: Character, ri: dict | None = None, *, master: bo
             continue
         visti.add(r.creatura_id)
         esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id, master=master))
-    return {"controllo": rules.clean(controllo(ri)), "in_campo": rules.clean(in_campo(ri)), "legati": len(esemplari),
-            "esemplari": esemplari}
+    affidati = sum(1 for e in esemplari if e["stalla"] is not None)
+    return {"controllo": rules.clean(controllo(ri)), "in_campo": rules.clean(in_campo(ri)),
+            "legati": len(esemplari) - affidati, "affidati": affidati, "esemplari": esemplari}
+
+
+# ---------------------------------------------------------------- le stalle (D375, D376)
+
+def misure_posti(db: Session) -> list[int]:
+    """Le misure che danno posti per pet: quelle con il flag `posti_pet`."""
+    return catalogo.con_flag(db, "misura", "posti_pet")
+
+
+def posti(db: Session, pids=None) -> dict[int, int]:
+    """{possedimento: posti per pet} dei possedimenti che sono stalle (la somma delle loro misure con il flag, > 0).
+    `pids` = solo quelli; vuoto = tutti."""
+    mids = misure_posti(db)
+    if not mids:
+        return {}
+    q = (select(PossedimentoMisura.possedimento_id, func.sum(PossedimentoMisura.valore))
+         .where(PossedimentoMisura.misura_id.in_(mids)).group_by(PossedimentoMisura.possedimento_id))
+    if pids is not None:
+        q = q.where(PossedimentoMisura.possedimento_id.in_(list(pids)))
+    return {pid: int(v) for pid, v in db.execute(q).all() if v is not None and int(v) > 0}
+
+
+def occupati(db: Session, pids) -> dict[int, int]:
+    """{stalla: quanti pet le sono affidati}."""
+    pids = list(pids)
+    if not pids:
+        return {}
+    return dict(db.execute(select(CreaturaIstanza.stalla_id, func.count()).where(CreaturaIstanza.stalla_id.in_(pids))
+                           .group_by(CreaturaIstanza.stalla_id)).all())
+
+
+def stalle(db: Session) -> list[dict]:
+    """Le stalle del mondo: [{id, nome, posti, occupati, liberi}], per nome. Qualunque stalla con posto accetta
+    (D376: nessun consenso del titolare)."""
+    quanti = posti(db)
+    occ = occupati(db, quanti)
+    out = [{"id": p.id, "nome": p.nome, "posti": quanti[p.id], "occupati": occ.get(p.id, 0),
+            "liberi": max(0, quanti[p.id] - occ.get(p.id, 0))}
+           for p in db.scalars(select(Possedimento).where(Possedimento.id.in_(list(quanti))))]
+    return sorted(out, key=lambda s: (s["nome"].casefold(), s["id"]))
+
+
+def _stalla_breve(db: Session, pid: int | None) -> dict | None:
+    if pid is None:
+        return None
+    p = db.get(Possedimento, pid)
+    return {"id": p.id, "nome": p.nome} if p is not None else None
+
+
+def affida(db: Session, pg: Character, e: CreaturaIstanza, stalla_id) -> None:
+    """Il pet va nella stalla (D376): una stalla con un posto libero. Se era in un'altra, cambia stalla. Che non sia in
+    campo lo controlla chi chiama (lo scontro è della rotta)."""
+    if isinstance(stalla_id, bool) or not isinstance(stalla_id, int):
+        raise FamiglioNonValido("Scegli una stalla.")
+    if e.stalla_id == stalla_id:
+        raise FamiglioNonValido(f"{creature.nome_di(e)} è già in quella stalla.")
+    p = db.get(Possedimento, stalla_id)
+    n = posti(db, [stalla_id]).get(stalla_id, 0)
+    if p is None or n <= 0:
+        raise FamiglioNonValido("Non è una stalla: il possedimento non ha posti per pet.")
+    if occupati(db, [stalla_id]).get(stalla_id, 0) >= n:
+        raise FamiglioNonValido(f"{p.nome} non ha posti liberi ({n} su {n}).")
+    e.stalla_id = p.id
+    db.flush()
+
+
+def reclama(db: Session, pg: Character, e: CreaturaIstanza, *, oltre_il_limite: bool = False) -> None:
+    """Il pet torna con il PG (D376): se il controllo ha posto, salvo `oltre_il_limite` (lo decide il Master, D30)."""
+    if e.stalla_id is None:
+        raise FamiglioNonValido(f"{creature.nome_di(e)} è già con {pg.name}.")
+    gia, limite = len(con_padrone(db, pg)), controllo(_ri(pg))
+    if gia + 1 > limite and not oltre_il_limite:
+        raise FamiglioNonValido(f"{pg.name} ha già {gia} pet con sé su un controllo di {rules.fmt_it(limite)}: "
+                                "affidane uno prima di reclamarne un altro.")
+    e.stalla_id = None
+    db.flush()
 
 
 # ---------------------------------------------------------------- la specie come fonte (D346)

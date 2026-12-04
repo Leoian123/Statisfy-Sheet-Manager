@@ -2353,6 +2353,20 @@ Esemplare = {id; nome; nome_proprio: string|null;
   usata, oltre il limite con `oltre: true`. Un pet ritirato torna con ciò che ha.
 - `POST /api/scontri/{sid}/pet/ritira` `{version, padrone, cid}`: lo ritira, alle stesse condizioni; esce come con
   `…/esce` (resta nello stato, `uscito`) e si può richiamare.
+- Un pet affidato a una stalla non compare in `pet` e chiamarlo dà 409.
+
+### Le stalle (D375, D376)
+
+- `famigli` ha `legati` (i pet con il PG: contano nel controllo) e `affidati` (quelli in una stalla); ogni esemplare
+  ha `stalla: {id, nome} | null`.
+- `GET /api/famigli/stalle` → `{stalle: [{id, nome, posti, occupati, liberi}]}`: i possedimenti con la misura
+  «Posti per pet» (flag `posti_pet`) > 0, per nome. Chiunque è autenticato.
+- `POST /api/famigli/pg/{char_id}/{esemplare_id}/affida` `{stalla_id}`: il pet va nella stalla (o ci si sposta da
+  un'altra). Non una stalla o piena: 422; il pet in campo nello scontro in corso: 409.
+- `POST /api/famigli/pg/{char_id}/{esemplare_id}/reclama` `{oltre_il_limite?}`: torna con il PG; con il controllo
+  pieno 422, salvo il Master con `oltre_il_limite: true` (il giocatore: 403).
+- Il giocatore solo per i pet del suo PG (un PG o un pet non suo: 404); il Master per tutti. Rispondono come il `GET`
+  dei famigli. Nessun costo, per ora.
 
 ## D357, D360: la Forgia chiede solo il nome, l'elenco «Da completare» (scelte 4700–4708)
 

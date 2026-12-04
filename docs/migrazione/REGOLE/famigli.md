@@ -51,6 +51,17 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
   Master («Riporta in vita», con 1 HP se ne aveva 0). — test:
   `test_famigli_campo.py::test_un_pet_morto_resta_legato_e_non_entra`
 
+## Le stalle (D375, D376)
+
+- Una **stalla** è un possedimento con la misura **«Posti per pet»** maggiore di 0: tanti posti quanto il valore. —
+  test: `test_famigli_stalle.py::test_la_misura_dei_posti_nasce_con_il_suo_flag`
+- Il giocatore **affida** un pet del suo PG a una stalla qualunque con un posto libero e lo **reclama** quando vuole,
+  senza costo (per ora). L'affidato **resta legato**, ma **non conta nel controllo** e **non entra in campo**; si
+  reclama solo se il controllo ha posto (il Master anche oltre). — test:
+  `test_famigli_stalle.py::test_il_giocatore_affida_e_reclama_il_suo_pet`, `test_solo_i_pet_del_suo_pg`
+- Un pet **in campo** non si affida: prima si ritira. — test:
+  `test_famigli_stalle.py::test_l_affidato_non_entra_in_campo_e_chi_e_in_campo_non_si_affida`
+
 ## Dalla scheda di prima
 
 - Ogni famiglio scritto sulla scheda è diventato un esemplare legato al PG: la specie per nome (o alias) del bestiario, altrimenti un abbozzo; le abilità per nome fra quelle del catalogo, altrimenti abbozzi di skill, con il grado (entro la X) e la percentuale di prima («MAX» = 100); la passiva scritta va nella descrizione dell'esemplare («Passiva: …»). Un famiglio senza nome né specie si salta (D349). — test: `test_d344_d350.py::test_revisione_0074_converte_i_famigli_e_torna_indietro`

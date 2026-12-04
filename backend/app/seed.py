@@ -274,6 +274,7 @@ def seed(db: Session) -> None:
     # D344 (revisione 0074): lo status «Legame permanente». I dati di esempio non hanno pet legati: gli esemplari
     # contano negli scontri e nel bestiario (scelta 4336); i famigli di Kelvin li ha la conversione dei dati veri
     famigli.assicura_seed(db)
+    famigli.assicura_posti(db)  # D376: la misura «Posti per pet»
     # D244: le missioni di esempio, entità come sui dati veri (le quest scritte di prima non ci sono più, D59)
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:

@@ -129,10 +129,13 @@ export interface Esemplare {
   abilita: AbilitaEsemplare[]; legame_id: number | null;
   /** D362: le maledizioni che ha addosso (le nascoste solo al Master), come la tab della scheda */
   maledizioni: Maledizione[];
+  /** D376: la stalla (un possedimento) a cui è affidato; null = con il padrone */
+  stalla?: { id: number; nome: string } | null;
 }
 /** I pet del PG: il controllo (quanti ne può legare, D350), quanti ne ha, gli esemplari. */
 /** `in_campo` (D375): quanti pet il PG può avere in campo insieme in uno scontro (una derivata, di base 1). */
-export interface Famigli { controllo: number; in_campo?: number; legati: number; esemplari: Esemplare[] }
+/** `legati` = quelli con il PG (contano nel controllo); `affidati` (D376) = quelli in una stalla. */
+export interface Famigli { controllo: number; in_campo?: number; legati: number; affidati?: number; esemplari: Esemplare[] }
 /** D341 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG: la riga di
  *  `StatusAddosso`, più ciò che fa ai numeri (`effetti`) e ciò che concede (`concede`), da leggere. */
 export interface Maledizione extends StatusAddosso { effetti: string[]; concede: string[] }

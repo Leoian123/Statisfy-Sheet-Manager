@@ -27,6 +27,7 @@ FLAGS = {
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "autorita": "Statistica dell'Autorità: fa crescere il controllo dei pet (D364).",
+    "posti_pet": "Posti per pet: un possedimento con questa misura > 0 è una stalla con quei posti (D376).",
     "turno_scontro": "Contesto passato dal motore a fine turno (D15).",
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
     "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
@@ -391,6 +392,7 @@ FLAG_PER_TIPO = {
     "contesto": ("turno_scontro", "riposo"),
     "risorsa": ("segue_statistica",),
     "sfera": ("sfera_pura",),
+    "misura": ("posti_pet",),  # D376 (app/famigli.py, le stalle)
     # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)
     "abilita": ("incantatore", *COMPORTAMENTI_ABILITA),
     "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)

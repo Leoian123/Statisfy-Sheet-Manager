@@ -12,6 +12,12 @@ Il Master:
 - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame (l'esemplare resta nel mondo);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/abilita` {abilita_id, grado?, pct?}: un'abilità sua (D346);
   `PATCH …/abilita/{istanza_id}` {grado?, pct?}; `DELETE …/abilita/{istanza_id}`.
+Le stalle (D375, D376), il giocatore per i pet del suo PG e il Master:
+- `GET /api/famigli/stalle` → {stalle: [{id, nome, posti, occupati, liberi}]}: i possedimenti con posti per pet;
+- `POST /api/famigli/pg/{char_id}/{esemplare_id}/affida` {stalla_id}: il pet va in una stalla con un posto libero
+  (non se è in campo nello scontro in corso); non conta più nel controllo e non entra in campo;
+- `POST /api/famigli/pg/{char_id}/{esemplare_id}/reclama` {oltre_il_limite?}: torna con il PG se il controllo ha
+  posto; `oltre_il_limite` solo il Master (il giocatore → 403). Senza costo, per ora.
 Ogni risposta è ciò che risponde il `GET`.
 """
 from __future__ import annotations
@@ -52,6 +58,14 @@ class RettificaIn(Corpo):
     viva: bool | None = None  # solo il Master: un pet morto resta legato e si può riportare in vita (D375)
 
 
+class AffidaIn(Corpo):
+    stalla_id: int
+
+
+class ReclamaIn(Corpo):
+    oltre_il_limite: bool = False
+
+
 class ExpIn(Corpo):
     pct: float = Field(gt=0, le=100_000, allow_inf_nan=False)
 
@@ -77,6 +91,42 @@ def _risposta(db: Session, pg, master: bool = True, **extra) -> dict:
 def famigli_del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """I pet del PG: il controllo (D350), quanti ne ha legati, gli esemplari con statistiche, risorse e abilità."""
     return FM.per_scheda(db, pg_visibile(db, user, char_id), master=user.role == "master")
+
+
+@router.get("/stalle")
+def stalle(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Le stalle del mondo, con i posti liberi (D376: qualunque stalla con posto accetta)."""
+    return {"stalle": FM.stalle(db)}
+
+
+def _pet_di(db: Session, user: User, char_id: int, esemplare_id: int):
+    """Il PG e il suo pet: il giocatore solo per il suo PG (un PG non suo: 404, come ogni rotta)."""
+    pg = pg_visibile(db, user, char_id) if user.role != "master" else pg_esistente(db, char_id)
+    e = FM.legato_o_none(db, pg, esemplare_id)
+    if e is None:
+        raise HTTPException(404, f"Non è un pet di {pg.name}.")
+    return pg, e
+
+
+@router.post("/pg/{char_id}/{esemplare_id}/affida")
+def affida(char_id: int, esemplare_id: int, data: AffidaIn, user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    from .scontri import pet_in_campo_ora  # import locale: il router degli scontri usa app/famigli.py
+    pg, e = _pet_di(db, user, char_id, esemplare_id)
+    if pet_in_campo_ora(db, e.id):
+        raise HTTPException(409, f"{e.name} è in campo: ritiralo dallo scontro prima di affidarlo.")
+    fai(ERRORI, FM.affida, db, pg, e, data.stalla_id)
+    return _risposta(db, pg, master=user.role == "master", id=e.id)
+
+
+@router.post("/pg/{char_id}/{esemplare_id}/reclama")
+def reclama(char_id: int, esemplare_id: int, data: ReclamaIn, user: User = Depends(current_user),
+            db: Session = Depends(get_db)):
+    pg, e = _pet_di(db, user, char_id, esemplare_id)
+    if data.oltre_il_limite and user.role != "master":
+        raise HTTPException(403, "Oltre il controllo lo decide il Master.")
+    fai(ERRORI, FM.reclama, db, pg, e, oltre_il_limite=data.oltre_il_limite)
+    return _risposta(db, pg, master=user.role == "master", id=e.id)
 
 
 @router.post("/pg/{char_id}", status_code=201, dependencies=master)

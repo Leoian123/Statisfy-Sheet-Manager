@@ -837,6 +837,9 @@ class CreaturaIstanza(Base):
     exp_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     # D349: ciò che di questo esemplare è scritto a mano (le passive dei famigli di prima); vuoto = niente
     descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    # D376 (revisione 0084): il possedimento-stalla a cui il pet è affidato; vuoto = con il padrone
+    stalla_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
     creatura: Mapped[Creatura] = relationship(lazy="joined")
 
     @property

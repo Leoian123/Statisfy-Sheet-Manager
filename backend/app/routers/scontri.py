@@ -366,7 +366,8 @@ PREFISSO_PET = "f"  # l'id nello stato di un pet chiamato in campo: f<id dell'es
 def pet_dei_pg(db: Session, state: dict, mine: list[str]) -> dict[str, dict]:
     """I pet che i PG di chi legge (`mine`; il Master: tutti) possono chiamare in campo (D348, D375), per id del
     padrone nello stato: {limite (la derivata `pet_in_campo`), in_campo (quanti, vivi, ci sono ora), pet [{id, nome,
-    livello, viva, cid (nello stato, o None se non è mai entrato), in_campo}]}. Gli affidati non ci sono (passo 2)."""
+    livello, viva, cid (nello stato, o None se non è mai entrato), in_campo}]}. Gli affidati a una stalla non ci
+    sono (D376)."""
     cs = state.get("combattenti") or {}
     out = {}
     for k in mine:
@@ -378,6 +379,8 @@ def pet_dei_pg(db: Session, state: dict, mine: list[str]) -> dict[str, dict]:
             cid = f"{PREFISSO_PET}{e.id}"
             cb = cs.get(cid)
             dentro = cb is not None and not cb.get("uscito") and cb.get("padrone") == k
+            if e.stalla_id is not None and not dentro:
+                continue
             voci.append({"id": e.id, "nome": creature.nome_di(e), "livello": e.livello,
                          "viva": bool(cb.get("vivo", True)) if dentro else bool(e.viva),
                          "cid": cid if cb is not None else None, "in_campo": dentro})
@@ -385,6 +388,13 @@ def pet_dei_pg(db: Session, state: dict, mine: list[str]) -> dict[str, dict]:
             out[k] = {"limite": rules.clean(famigli.in_campo(famigli._ri(pg))), "pet": voci,
                       "in_campo": sum(1 for v in voci if v["in_campo"] and v["viva"])}
     return out
+
+
+def pet_in_campo_ora(db: Session, esemplare_id: int) -> bool:
+    """Il pet è in campo nello scontro in corso (D376: non si affida)."""
+    s = _active(db)
+    cb = ((s.state or {}).get("combattenti") or {}).get(f"{PREFISSO_PET}{esemplare_id}") if s else None
+    return cb is not None and not cb.get("uscito")
 
 
 def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None,
@@ -978,6 +988,8 @@ def call_pet(sid: int, data: PetIn, user: User = Depends(current_user), db: Sess
     e = famigli.legato_o_none(db, pg, data.esemplare_id)
     if e is None:
         raise HTTPException(404, f"Non è un pet di {pg.name}.")
+    if e.stalla_id is not None:
+        raise HTTPException(409, f"{creature.nome_di(e)} è affidato a una stalla: reclamalo prima di chiamarlo.")
     info = pet_dei_pg(db, state, [data.padrone]).get(data.padrone) or {"limite": 1, "in_campo": 0}
     if info["in_campo"] >= info["limite"] and not (master and data.oltre):
         raise HTTPException(409, f"{pg.name} ha già {info['in_campo']} pet in campo su {rules.fmt_it(info['limite'])}"

@@ -4,13 +4,15 @@
    Il giocatore legge e cambia solo il nome dei suoi pet (D366). Il Master lega un esemplare nuovo di una specie del bestiario (oltre il controllo solo
    scegliendo «oltre il limite»), apre un pet per correggerlo (D347: nome, livello, esperienza), dargli esperienza,
    dargli o togliergli abilità sue (D346) e scioglie il legame. Statistiche, crescita e abilità della specie si
-   scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni». */
+   scrivono nel bestiario. Le maledizioni del pet (D362) sono la stessa vista della tab «Maledizioni».
+   Le stalle (D376): il giocatore (e il Master) affida un pet a una stalla con posto e lo reclama se il controllo ha
+   posto (il Master anche oltre); l'affidato resta legato ma non conta nel controllo e non entra in campo. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { abilitaApi, type AbilitaDef } from "../api/abilita";
 import { catalogoApi, type CreaturaDef } from "../api/catalogo";
 import { errorText } from "../api/client";
-import { famigliApi } from "../api/famigli";
+import { famigliApi, type Stalla } from "../api/famigli";
 import type { Character, Esemplare } from "../api/types";
 import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
 import { MaledizioniPortatore } from "./Maledizioni";
@@ -25,6 +27,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
   const [lega, setLega] = useState<{ specie: number | null; nome: string; livello: string; oltre: boolean } | null>(null);
   const [aperto, setAperto] = useState<number | null>(null);
   const [rinomina, setRinomina] = useState<{ id: number; nome: string } | null>(null);
+  const [affida, setAffida] = useState<{ id: number; stalla: number | null; stalle: Stalla[] | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,7 +53,25 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
     if (await fai(() => famigliApi.lega(c.id, { specie_id: lega.specie as number, nome: lega.nome.trim() || null, livello: liv, oltre_il_limite: lega.oltre }))) setLega(null);
   }
 
+  async function apriAffida(e: Esemplare) {
+    if (affida?.id === e.id) { setAffida(null); return; }
+    setError(null);
+    setAffida({ id: e.id, stalla: null, stalle: null });
+    try {
+      const r = await famigliApi.stalle();
+      const libere = r.stalle.filter((s) => s.liberi > 0 && s.id !== e.stalla?.id);
+      setAffida((a) => a && a.id === e.id ? { ...a, stalle: libere, stalla: libere[0]?.id ?? null } : a);
+    } catch (x) { setError(errorText(x)); setAffida(null); }
+  }
+
+  function reclama(e: Esemplare) {
+    const oltre = master && pieno;
+    if (oltre && !window.confirm(`${c.name} ha già tutti i pet che il controllo permette: reclamare ${e.nome} oltre il limite?`)) return;
+    void fai(() => famigliApi.reclama(c.id, e.id, oltre));
+  }
+
   const pieno = posti(f) === 0;
+  const inAffida = affida ? f.esemplari.find((e) => e.id === affida.id) ?? null : null;
   const sel = f.esemplari.find((e) => e.id === aperto) ?? null;
   return (
     <div className="stack" style={{ gap: 6 }}>
@@ -61,6 +82,8 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
         </span>
         {f.in_campo != null && <span className="chip num" title="Quanti pet può avere in campo insieme in uno scontro: 1, poi le abilità che lo alzano. Li chiama il giocatore, nel turno del personaggio, con l'azione bonus.">
           In campo {f.in_campo}</span>}
+        {!!f.affidati && <span className="chip num" title="Pet affidati a una stalla: restano legati, ma non contano nel controllo e non entrano in campo">
+          Nelle stalle {f.affidati}</span>}
         <span className="spacer" />
         {master && !lega && <button type="button" className="btn ghost tv-mini" onClick={apriLega}>+ Lega pet</button>}
       </div>
@@ -74,6 +97,13 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
             {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
             {e.maledizioni.length > 0 && <span className="chip bad" title={e.maledizioni.map((m) => m.nome).join("\n")}>{e.maledizioni.length} maledizion{e.maledizioni.length === 1 ? "e" : "i"}</span>}
+            {e.stalla && <span className="chip muted" title="Affidato a una stalla: non conta nel controllo e non entra in campo">stalla: {e.stalla.nome}</span>}
+            {e.stalla && <button type="button" className="btn ghost tv-mini" disabled={busy || (!master && pieno)}
+              title={!master && pieno ? "Il controllo è pieno: affida un altro pet prima di reclamare questo" : "Torna con il personaggio"}
+              onClick={() => reclama(e)}>Reclama</button>}
+            <button type="button" className="btn ghost tv-mini" disabled={busy} aria-pressed={affida?.id === e.id}
+              title={e.stalla ? "Spostalo in un'altra stalla" : "Affidalo a una stalla con un posto libero"}
+              onClick={() => apriAffida(e)}>{e.stalla ? "Sposta" : "Affida"}</button>
             {!master && <button type="button" className="btn icon ghost" aria-label={`Rinomina ${e.nome}`} title="Cambia il nome del tuo pet"
               onClick={() => setRinomina(rinomina?.id === e.id ? null : { id: e.id, nome: e.nome_proprio ?? "" })}>✎</button>}
             {master && <button type="button" className="btn icon ghost" aria-label={`Apri ${e.nome}`} title="Correggi, dai esperienza o abilità"
@@ -85,6 +115,22 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
         ))}</ul>
       ) : <div className="sc-empty muted small">Nessun pet.</div>}
       {error && <InlineError message={error} />}
+      {affida && inAffida && (
+        <div className="lu-form pg-st-form anim-in" aria-label={`Affida ${inAffida.nome}`}>
+          {affida.stalle == null ? <p className="small muted">Caricamento delle stalle…</p> : !affida.stalle.length
+            ? <p className="small muted">Nessuna stalla con posti liberi: una stalla è un possedimento con la misura «Posti per pet».</p> : (
+              <div className="field pg-st-chi"><label className="label" htmlFor="fam-stalla">Stalla per {inAffida.nome}</label>
+                <select className="input" id="fam-stalla" value={affida.stalla ?? ""} onChange={(x) => setAffida({ ...affida, stalla: Number(x.target.value) })}>
+                  {affida.stalle.map((s) => <option key={s.id} value={s.id}>{s.nome} ({s.liberi} liber{s.liberi === 1 ? "o" : "i"} su {s.posti})</option>)}
+                </select></div>
+            )}
+          <div className="row">
+            <button type="button" className="btn primary" disabled={busy || affida.stalla == null}
+              onClick={() => affida.stalla != null && fai(() => famigliApi.affida(c.id, affida.id, affida.stalla as number)).then((ok) => ok && setAffida(null))}>Affida</button>
+            <button type="button" className="btn ghost" onClick={() => setAffida(null)}>Annulla</button>
+          </div>
+        </div>
+      )}
       {!master && rinomina && (
         <div className="lu-form pg-st-form anim-in">
           <div className="field pg-st-chi"><label className="label" htmlFor="fam-rin">Nome del pet</label>

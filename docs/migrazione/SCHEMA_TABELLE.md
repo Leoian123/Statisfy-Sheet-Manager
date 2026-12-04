@@ -277,12 +277,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `created_at` | VARCHAR(40) | no |  |  |
 | `exp_pct` | FLOAT | no | 0 |  |
 | `descrizione` | TEXT | sì |  |  |
+| `stalla_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 
 - CHECK `ck_creatura_istanza_exp_pct`: `exp_pct >= 0 AND exp_pct < 100`
 - CHECK `ck_creatura_istanza_livello`: `livello >= 0`
 - INDEX `ix_creatura_istanza_creatura_id`: `creatura_id`
 - INDEX `ix_creatura_istanza_incontro_id`: `incontro_id`
 - INDEX `ix_creatura_istanza_scontro_id`: `scontro_id`
+- INDEX `ix_creatura_istanza_stalla_id`: `stalla_id`
 
 ## `devozione`
 
