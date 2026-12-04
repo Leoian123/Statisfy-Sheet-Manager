@@ -42,7 +42,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import engine as E
 from .. import gesto as G
-from .. import classi, creature, decisioni, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, status, tempo
+from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, status, tempo
 from .. import visione
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -249,12 +249,14 @@ def _active(db: Session) -> Scontro | None:
 
 
 def _mine(state: dict, user: User, db: Session) -> list[str]:
-    """Combattenti che l'utente controlla: il Master tutti, il giocatore i propri PG e le loro evocazioni."""
+    """Combattenti che l'utente controlla: il Master tutti, il giocatore i propri PG, i loro pet in campo (D348) e le
+    loro evocazioni."""
     cs = state.get("combattenti") or {}
     if user.role == "master":
         return list(cs)
     own = {f"pg:{cid}" for cid in ids_suoi(db, user)}
     mine = [k for k, c in cs.items() if c.get("rif") in own]
+    mine += [k for k, c in cs.items() if c.get("padrone") in mine]
     mine += [k for k, c in cs.items() if (c.get("evocazione") or {}).get("fonte") in mine]
     return mine
 
@@ -296,9 +298,10 @@ def push(db: Session, state: dict, utente: int | None = None, caricati: list[PM.
 
 
 def _propri(state: dict, cid: str) -> list[str]:
-    """Il combattente e le sue evocazioni (D354: li vede interi chi guarda con lui)."""
+    """Il combattente, i suoi pet (D348) e le sue evocazioni (D354: li vede interi chi guarda con lui)."""
     cs = state.get("combattenti") or {}
-    return [cid] + [k for k, c in cs.items() if (c.get("evocazione") or {}).get("fonte") == cid]
+    return [cid] + [k for k, c in cs.items()
+                    if c.get("padrone") == cid or (c.get("evocazione") or {}).get("fonte") == cid]
 
 
 def _pg_di(db: Session, cb: dict | None) -> Character | None:
@@ -353,7 +356,35 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
             "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
+            "pet": pet_dei_pg(db, s.state or {}, mine),
             **({"result": result} if result is not None else {})}
+
+
+PREFISSO_PET = "f"  # l'id nello stato di un pet chiamato in campo: f<id dell'esemplare>
+
+
+def pet_dei_pg(db: Session, state: dict, mine: list[str]) -> dict[str, dict]:
+    """I pet che i PG di chi legge (`mine`; il Master: tutti) possono chiamare in campo (D348, D375), per id del
+    padrone nello stato: {limite (la derivata `pet_in_campo`), in_campo (quanti, vivi, ci sono ora), pet [{id, nome,
+    livello, viva, cid (nello stato, o None se non è mai entrato), in_campo}]}. Gli affidati non ci sono (passo 2)."""
+    cs = state.get("combattenti") or {}
+    out = {}
+    for k in mine:
+        pg = _pg_di(db, cs.get(k))
+        if pg is None or cs[k].get("uscito"):
+            continue
+        voci = []
+        for e in famigli.legati(db, pg):
+            cid = f"{PREFISSO_PET}{e.id}"
+            cb = cs.get(cid)
+            dentro = cb is not None and not cb.get("uscito") and cb.get("padrone") == k
+            voci.append({"id": e.id, "nome": creature.nome_di(e), "livello": e.livello,
+                         "viva": bool(cb.get("vivo", True)) if dentro else bool(e.viva),
+                         "cid": cid if cb is not None else None, "in_campo": dentro})
+        if voci:
+            out[k] = {"limite": rules.clean(famigli.in_campo(famigli._ri(pg))), "pet": voci,
+                      "in_campo": sum(1 for v in voci if v["in_campo"] and v["viva"])}
+    return out
 
 
 def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: int | None = None,
@@ -916,6 +947,91 @@ def leave(sid: int, cid: str, data: EsceIn, user: User = Depends(require_master)
     res = _engine(E.esce, state, cid)
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res))
+
+
+class PetIn(VersionIn):
+    padrone: str = Field(max_length=40)
+    esemplare_id: int
+    oltre: bool = False  # solo il Master: oltre il numero di pet in campo (D30)
+
+
+@router.post("/{sid}/pet/chiama")
+def call_pet(sid: int, data: PetIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Il padrone chiama in campo un suo pet** (D348, D375): nel turno del suo PG, con l'azione bonus; entra dopo di
+    lui e agisce dal suo turno. Al più quanti ne dice la derivata `pet_in_campo` del PG (di base 1), vivi; un pet
+    morto non entra. Il Master può sempre: fuori dal turno del padrone senza costo, e oltre il limite (`oltre`)."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    state = copy.deepcopy(s.state)
+    master = user.role == "master"
+    cs = state.get("combattenti") or {}
+    pg = _pg_di(db, cs.get(data.padrone))
+    if pg is None:
+        raise HTTPException(404, "Il padrone non è un PG di questo scontro.")
+    turno = (E.current(state) or {}).get("id") == data.padrone
+    if not master:
+        _owns(state, user, db, data.padrone)
+        if not turno:
+            raise HTTPException(409, f"{pg.name} chiama un pet solo nel suo turno.")
+    e = famigli.legato_o_none(db, pg, data.esemplare_id)
+    if e is None:
+        raise HTTPException(404, f"Non è un pet di {pg.name}.")
+    info = pet_dei_pg(db, state, [data.padrone]).get(data.padrone) or {"limite": 1, "in_campo": 0}
+    if info["in_campo"] >= info["limite"] and not (master and data.oltre):
+        raise HTTPException(409, f"{pg.name} ha già {info['in_campo']} pet in campo su {rules.fmt_it(info['limite'])}"
+                                 + (": il Master può farne entrare altri." if not master else
+                                    ": per farne entrare un altro scegli «oltre il limite»."))
+    bonus = int((cs[data.padrone].get("azioni") or {}).get("bonus", 0))
+    costo = turno and (not master or bonus > 0)
+    cid = f"{PREFISSO_PET}{e.id}"
+    before = copy.deepcopy(s.state)
+    caricati = pull(db, state)
+    if cid in cs:
+        _engine(E.chiama_pet, state, data.padrone, cid=cid, costo=costo)
+    else:
+        if not e.viva:
+            raise HTTPException(409, f"{creature.nome_di(e)} è morto: non può entrare in campo.")
+        cb, c = PM.carica(db, e, cid=cid, lato=cs[data.padrone]["lato"], tab=state.get("catalogo_status"))
+        cb["creatura_id"] = e.id  # come ogni esemplare nello stato; nessuno scontro_id: un «Annulla» non lo toglie
+        _engine(E.chiama_pet, state, data.padrone, cb, costo=costo)
+        PM.foto_tabelle(db, state, c)
+        caricati.append(c)
+    _commit(db, s, state, before, user.id, caricati)
+    return out(s, user, db)
+
+
+class RitiraIn(VersionIn):
+    padrone: str = Field(max_length=40)
+    cid: str = Field(max_length=40)
+
+
+@router.post("/{sid}/pet/ritira")
+def withdraw_pet(sid: int, data: RitiraIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """**Il padrone ritira un suo pet dal campo** (D375): nel turno del suo PG, con l'azione bonus; il pet esce come chi
+    lascia lo scontro, con ciò che ha, e si può richiamare. Il Master può sempre (fuori turno senza costo)."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    state = copy.deepcopy(s.state)
+    master = user.role == "master"
+    cs = state.get("combattenti") or {}
+    pg = _pg_di(db, cs.get(data.padrone))
+    if pg is None:
+        raise HTTPException(404, "Il padrone non è un PG di questo scontro.")
+    turno = (E.current(state) or {}).get("id") == data.padrone
+    if not master:
+        _owns(state, user, db, data.padrone)
+        if not turno:
+            raise HTTPException(409, f"{pg.name} ritira un pet solo nel suo turno.")
+    bonus = int((cs[data.padrone].get("azioni") or {}).get("bonus", 0))
+    before = copy.deepcopy(s.state)
+    caricati = pull(db, state)
+    _engine(E.ritira_pet, state, data.padrone, data.cid, costo=turno and (not master or bonus > 0))
+    _commit(db, s, state, before, user.id, caricati)
+    return out(s, user, db)
 
 
 @router.post("/{sid}/mantenuti/smetti")

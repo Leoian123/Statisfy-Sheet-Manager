@@ -49,6 +49,7 @@ class RettificaIn(Corpo):
     descrizione: str | None = Field(None, max_length=4000)
     livello: int | None = Field(None, ge=0, le=9999)
     exp_pct: float | None = Field(None, ge=0, lt=100, allow_inf_nan=False)
+    viva: bool | None = None  # solo il Master: un pet morto resta legato e si può riportare in vita (D375)
 
 
 class ExpIn(Corpo):
@@ -103,8 +104,8 @@ def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, user: User = D
         return _risposta(db, pg, master=False, id=e.id)
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
-    if campi.get("livello", 0) is None or campi.get("exp_pct", 0) is None:
-        fai(ERRORI, _rifiuta, "Livello ed esperienza non si svuotano.")
+    if campi.get("livello", 0) is None or campi.get("exp_pct", 0) is None or campi.get("viva", False) is None:
+        fai(ERRORI, _rifiuta, "Livello, esperienza e vita non si svuotano.")
     fai(ERRORI, FM.rettifica, db, e, **campi)
     return _risposta(db, pg, id=e.id)
 

@@ -140,6 +140,11 @@ export function Scontro() {
           onAct={(ab, tg, tiri, forza, nodi) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onEndTurn={() => run(() => battleApi.endTurn(b.id, b.version))}
+          onPet={(chiama, esemplareId, cid, oltre) => {
+            if (!actor) return;
+            run(() => (chiama ? battleApi.chiamaPet(b.id, b.version, actor.id, esemplareId, oltre)
+              : battleApi.ritiraPet(b.id, b.version, actor.id, cid ?? "")));
+          }}
           renderFocus={(c, close) => (
             <div className="b1-focus-in">
               <CombatantCard c={c} current={c.id === curId} selected={false} selectable={false}

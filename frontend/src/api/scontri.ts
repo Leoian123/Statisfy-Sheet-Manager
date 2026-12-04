@@ -133,6 +133,13 @@ export interface Combatant {
   abilita: CombatAbility[]; evocazione?: { fonte: string; turni: number };
   /** D126: è uscito dallo scontro (fuga o uscita): non è più nell'ordine dei turni né insieme agli altri */
   uscito?: boolean;
+  /** D348: un pet in campo, l'id del suo padrone nello stato (lo comanda il giocatore del padrone). */
+  padrone?: string;
+}
+/** D375: i pet che un PG può chiamare in campo. `limite` = la derivata «Pet in campo»; `in_campo` = quanti, vivi, ci sono. */
+export interface PetDelPg {
+  limite: number; in_campo: number;
+  pet: { id: number; nome: string; livello: number; viva: boolean; cid: string | null; in_campo: boolean }[];
 }
 export interface Waiting {
   id: string; tipo: "reazione" | "canalizzazione" | "bomba" | "trappola"; fonte?: string; attore?: string;
@@ -157,6 +164,8 @@ export interface Battle {
   guarda_come?: { id: number; nome: string } | null;
   /** Se chi guarda può dare i propri tiri (il Master sempre, un giocatore se la regola «Dadi del tavolo» è sì). */
   tiri_a_mano: boolean;
+  /** D375: per id del padrone nello stato, i pet dei PG di chi legge (il Master: di tutti). */
+  pet?: Record<string, PetDelPg>;
 }
 export interface RollRequestSpec { key: string; tipo: "d100" | "valore"; label: string; min: number; max: number; soglia: number | null }
 /** Il paradigma verificato dal server per l'anteprima: i gradi per albero e l'overcast (D10, D30). */
@@ -211,6 +220,12 @@ export const battleApi = {
   /** D126: il Master fa uscire un combattente dallo scontro (fuga o uscita) */
   esce: (id: number, version: number, cid: string) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/esce`, { version }),
+  /** D375: chiamare in campo un pet (nel turno del padrone, con l'azione bonus; il Master sempre, `oltre` il limite) */
+  chiamaPet: (id: number, version: number, padrone: string, esemplareId: number, oltre = false) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/pet/chiama`, { version, padrone, esemplare_id: esemplareId, oltre }),
+  /** D375: ritirare un pet dal campo (si può richiamare) */
+  ritiraPet: (id: number, version: number, padrone: string, cid: string) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/pet/ritira`, { version, padrone, cid }),
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
   adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),

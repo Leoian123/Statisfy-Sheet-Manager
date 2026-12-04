@@ -3274,6 +3274,25 @@ L'autore (04/12), sul passo 5 di D354:
 - **Un solo «guarda come»**: un selettore di PG nella barra del Master, con un avviso sempre visibile («Guardi come Kelvin»), vale per ogni pagina che lo sa fare (scontro e gesto, legami, missioni, regni) e si toglie con un clic.
 - **Le spunte di oggi restano** («Alcuni» sui legami, rivela/nascondi i segreti, «chi conosce» nelle missioni, «pubblica» sulle relazioni): scrivono le stesse righe, che la pagina «Visione» mostra.
 
+## D375 — I famigli, passo 2: in campo, stalle, legame, morte
+
+L'autore (04/12), sul passo 2 dei famigli (D348, D351–D353, D365):
+
+- **In campo li chiama il giocatore**: durante lo scontro, nel turno del suo PG, chiamare o ritirare un pet costa **l'azione bonus**; il pet entra nell'ordine dopo il padrone e agisce dal suo turno, comandato dal giocatore (il Master può sempre). Nessun pet entra da solo.
+- **Uno alla volta**: quanti pet un PG può avere in campo insieme è un **valore del PG**, di base 1, che le abilità (attive o passive, es. «Comando Incrociato») alzano come ogni valore modificabile. Il controllo (D350) resta il limite dei legami.
+- **La stalla è un luogo del mondo**: è una possibilità di un **possedimento** (se la sede dell'Eclissi ha una stalla, può tenere dei pet). Il giocatore affida e reclama i pet del suo PG, per ora senza costo (il prezzo è un contratto della mappa del denaro, [STUDIO_DENARO.md](STUDIO_DENARO.md)); il Master può sempre. Affidato, il pet non conta nel controllo; per reclamarlo serve posto.
+- **Il legame è una risorsa 0–100** (D353): parte da un valore di partenza e la cambiano il Master, le abilità e gli status, come ogni risorsa; nessun aumento automatico. Sopra una soglia il pet non conta nel controllo. Partenza e soglia sono regole del Master.
+- **A 0 HP il pet muore**, subito (non va a terra come un PG), e **resta legato** finché il Master non scioglie il legame; si può resuscitare.
+
+## D376 — I famigli, passo 2: il modello
+
+L'autore (04/12), sulle scelte di modello di D375:
+
+- **La stalla è una misura**: una misura del catalogo con il flag «posti per pet»; un possedimento con quella misura sopra 0 è una stalla con quei posti. I modificatori delle misure la danno o la alzano, come ogni misura.
+- **Qualunque stalla con posto**: il giocatore affida a una stalla qualsiasi con posti liberi; chi tiene il possedimento non deve acconsentire (il prezzo arriverà con il denaro).
+- **Il legame non lo vede nemmeno il padrone**: è un dato della visione con partenza «niente» per tutti; lo mostrano un'abilità che percepisce o il Master che rivela.
+- **Tre passi**: (1) il pet in campo e la morte, (2) le stalle, (3) il legame.
+
 ---
 
 ## Scelte tecniche
@@ -5380,6 +5399,17 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4962. **«Guarda come» del gesto**: `GET /api/gesto/entita?come=` per il Master riduce i bersagli come li vede quel PG (interi i PG del suo giocatore); chi agisce resta chiunque. Il pannello delle abilità di un PG (`GET /api/characters/{id}/abilita`) passa quel PG come `come` solo per il giocatore: il Master lì vede tutto.
 4963. **Nel browser** il PG scelto sta in `sessionStorage` (`lib/guardaCome.ts`, `useGuardaCome`): resta ricaricando, nella stessa scheda. Legami, missioni e regni usano le rotte del passo 4 (`?pg_id=`, la mappa di un PG); con un PG scelto missioni e regni mostrano la vista del giocatore al posto dell'editor. Il vecchio «Guarda come» dei legami è il selettore unico.
 4964. **I test** sono in `backend/tests/test_visione_master.py`.
+
+### D375, D376: i famigli, passo 2 — il pet in campo e la morte (4970–4979)
+
+4970. **Un pet in campo è un combattente `f<id dell'esemplare>`**, caricato dal nucleo (`portatore_motore.carica`, come un PG o un PNG) con `padrone` (l'id del padrone nello stato) e `creatura_id`. Non riceve `scontro_id`: un esemplare legato esisteva prima dello scontro e non è un «estraneo» che «Annulla» cancella (`creature.togli_estranei`).
+4971. **Il motore** (`engine.chiama_pet`, `engine.ritira_pet`): chiamare spende l'azione bonus del padrone, mette il pet dalla sua parte, subito dopo di lui nell'ordine (come un'evocazione), senza cambiare chi ha il turno; chi entra riceve le passive «sempre» sue e degli altri (`_passive_di_chi_entra`, lo stesso blocco di `add_combatants`). Ritirare spende l'azione bonus e fa `esce`: il pet resta nello stato `uscito` e si richiama senza ricaricarlo (riceve solo le passive degli altri).
+4972. **«Pet in campo» è una derivata del codice** (`rules.DERIVED`, `pet_in_campo`, `base` 1), come il controllo: nessuna revisione. Contano i pet vivi in campo; uno morto in campo non occupa posto.
+4973. **Il Master «può sempre»** (D375): fuori dal turno del padrone chiama e ritira senza costo; nel turno del padrone paga l'azione bonus se c'è, altrimenti niente; oltre il limite con `oltre`. Il giocatore: solo i PG suoi, nel loro turno, con l'azione bonus.
+4974. **Il giocatore comanda i pet dei suoi PG** (`_mine`), e chi guarda con il padrone li vede interi (`_propri`, D354): sono suoi come le evocazioni. Lo scontro elenca i pet chiamabili (`pet` nella risposta, `pet_dei_pg`).
+4975. **La morte**: a 0 HP il pet è a terra come ogni combattente e, salvato, l'esemplare è morto (`viva` falso, come ogni creatura): resta legato (lo status di legame persiste alla morte, D344). Fuori dallo scontro il Master lo riporta in vita con la rettifica (`viva`), con 1 HP se ne aveva 0; il resto lo rettifica lui.
+4976. **Nel campo di battaglia** un pet ritirato non ha il segnalino: si richiama dal comando «Pet» del padrone.
+4977. **I test** sono in `backend/tests/test_famigli_campo.py`.
 
 ## Domande aperte
 

@@ -499,6 +499,17 @@ DERIVED: list[dict] = [
                                  if _has_flag(c, "autorita") else _f(p["base"])),
      "note": lambda c: "Quanti pet il personaggio può avere legati: famigli, cavalcature, evocazioni (D350). Cresce "
                        "di 1 ogni 50 di Autorità (D364)."},
+    # D375: quanti pet il PG può avere **in campo** insieme in uno scontro: uno, di partenza (D26); lo alzano le abilità
+    # (attive o passive, «Comando Incrociato») con un modificatore sul valore o su `base`, come ogni derivata. Il limite
+    # al chiamare un pet in campo (app/routers/scontri.py); il controllo resta il limite dei legami
+    {"key": "pet_in_campo", "label": "Pet in campo", "fmt": "int1", "src": "Regole (D375)",
+     "params": {"base": 1},
+     "calc": lambda k, c, p: num(p["base"]),
+     "formula": "1",
+     "formula_for": lambda c, p: _f(p["base"]),
+     "explain": lambda k, c, p: _f(p["base"]),
+     "note": lambda c: "Quanti pet il personaggio può avere in campo insieme in uno scontro (D375). Lo alzano le "
+                       "abilità, come «Comando Incrociato»."},
     # D354, D371, D372: la **lettura** (quanto un portatore vede degli altri) e la **furtività** (quanto si nasconde).
     # Una percezione dà il suo grado pieno se la lettura di chi guarda è almeno la furtività di chi è guardato,
     # altrimenti un grado sotto (app/visione.py). Crescono con INT e DEX (D372); `base` e `divisore` sono valori di

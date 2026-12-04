@@ -209,10 +209,19 @@ def legati(db: Session, pg: Character) -> list[CreaturaIstanza]:
     return out
 
 
+def _derivata(ri: dict, chiave: str) -> float:
+    d = next((d for d in rules.derived_for(ri) if d["key"] == chiave), None)
+    return rules.derivata_esito(d, ri)["valore"] if d is not None else 1
+
+
 def controllo(ri: dict) -> float:
     """Il controllo del PG (D350): la derivata `controllo` della sua scheda, con i suoi modificatori."""
-    d = next((d for d in rules.derived_for(ri) if d["key"] == "controllo"), None)
-    return rules.derivata_esito(d, ri)["valore"] if d is not None else 1
+    return _derivata(ri, "controllo")
+
+
+def in_campo(ri: dict) -> float:
+    """Quanti pet il PG può avere in campo insieme in uno scontro (D375): la derivata `pet_in_campo`, di base 1."""
+    return _derivata(ri, "pet_in_campo")
 
 
 def _ri(pg: Character) -> dict:
@@ -279,8 +288,19 @@ def sciogli(db: Session, pg: Character, e: CreaturaIstanza) -> None:
         SI.rimuovi(db, r)
 
 
-def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., livello=..., exp_pct=...) -> None:
-    """Il Master corregge l'esemplare (D347): nome, descrizione, livello, esperienza. Cambia solo ciò che indica."""
+def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., livello=..., exp_pct=...,
+              viva=...) -> None:
+    """Il Master corregge l'esemplare (D347): nome, descrizione, livello, esperienza, e se è vivo. Cambia solo ciò che
+    indica. Un pet morto resta legato (D375); `viva` = True lo riporta in vita fuori da uno scontro, con 1 HP se ne
+    aveva 0 (il resto lo rettifica il Master; in scontro lo fa un effetto di resurrezione); False lo fa morire."""
+    if viva is not ...:
+        if not isinstance(viva, bool):
+            raise FamiglioNonValido("«Viva» è sì o no.")
+        if viva and not e.viva:
+            hp = risorse.codici(db).get("HP")
+            if hp is not None and (risorse.leggi_esemplare(db, e).get(hp) or 0) <= 0:
+                risorse.scrivi_esemplare(db, e, {hp: 1})
+        creature.segna(e, viva)
     if nome is not ...:
         e.nome = _testo(nome, 80) if nome and catalogo.norm(nome) != e.creatura.voce.nome_norm else None
     if descrizione is not ...:
@@ -398,7 +418,8 @@ def per_scheda(db: Session, pg: Character, ri: dict | None = None, *, master: bo
             continue
         visti.add(r.creatura_id)
         esemplari.append(esemplare_out(db, db.get(CreaturaIstanza, r.creatura_id), legame_id=r.id, master=master))
-    return {"controllo": rules.clean(controllo(ri)), "legati": len(esemplari), "esemplari": esemplari}
+    return {"controllo": rules.clean(controllo(ri)), "in_campo": rules.clean(in_campo(ri)), "legati": len(esemplari),
+            "esemplari": esemplari}
 
 
 # ---------------------------------------------------------------- la specie come fonte (D346)

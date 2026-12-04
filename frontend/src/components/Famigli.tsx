@@ -59,6 +59,8 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
           title="Controllo: quanti pet il personaggio può avere legati. È una derivata della scheda: 1 + 1 ogni 50 di Autorità, poi i modificatori (abilità, titoli, status…).">
           Controllo {testoControllo(f)}
         </span>
+        {f.in_campo != null && <span className="chip num" title="Quanti pet può avere in campo insieme in uno scontro: 1, poi le abilità che lo alzano. Li chiama il giocatore, nel turno del personaggio, con l'azione bonus.">
+          In campo {f.in_campo}</span>}
         <span className="spacer" />
         {master && !lega && <button type="button" className="btn ghost tv-mini" onClick={apriLega}>+ Lega pet</button>}
       </div>
@@ -67,6 +69,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
           <li key={e.id} title={tipEsemplare(e)}>
             <span className="chip gold">{e.nome}</span>
             <span className="chip num">Lv {e.livello}</span>
+            {!e.viva && <span className="chip bad" title="È morto e resta legato: lo riporta in vita il Master (in scontro, un effetto di resurrezione)">morto</span>}
             <span className="small pg-list-txt">{[e.nome !== e.specie.nome ? e.specie.nome : "", rigaStatistiche(e) || e.descrizione].filter(Boolean).join(" · ")}</span>
             {e.abilita.length > 0 && <span className="chip good">{e.abilita.length} abilità</span>}
             {e.specie.cavalcabile && <span className="chip muted">cavalcabile</span>}
@@ -158,6 +161,8 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
         <input className="input num" style={{ width: 80 }} aria-label="Esperienza da dare (%)" inputMode="decimal" placeholder="+EXP %" value={m.dai} onChange={(x) => setM({ ...m, dai: x.target.value })} />
         <button type="button" className="btn ghost" disabled={busy || !(dai > 0)} title="Ogni 100% è un livello"
           onClick={() => fai(() => famigliApi.exp(pg, e.id, dai)).then((ok) => ok && setM((x) => ({ ...x, dai: "" })))}>Dai EXP</button>
+        {!e.viva && <button type="button" className="btn ghost" disabled={busy} title="Torna in vita, con 1 HP se ne aveva 0"
+          onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { viva: true }))}>Riporta in vita</button>}
         <span className="spacer" />
         <button type="button" className="btn ghost" onClick={chiudi}>Chiudi</button>
       </div>

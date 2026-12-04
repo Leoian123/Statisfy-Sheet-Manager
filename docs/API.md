@@ -2307,7 +2307,7 @@ PG dallo status «Legame permanente» (perenne, addosso all'esemplare, `usata_da
 risorse vengono dalla specie al suo livello (D345), le abilità dalla specie e sue (D346).
 
 ```
-Famigli = {controllo: number; legati: int; esemplari: Esemplare[]}
+Famigli = {controllo: number; in_campo: number; legati: int; esemplari: Esemplare[]}   // in_campo: D375
 Esemplare = {id; nome; nome_proprio: string|null;
   specie: {id; nome; rarita: string|null; rarita_nome; cavalcabile: bool; livello_riferimento: int; abbozzo: bool};
   livello: int; exp_pct: number; viva: bool; descrizione: string;
@@ -2328,14 +2328,31 @@ Esemplare = {id; nome; nome_proprio: string|null;
   - `POST /api/famigli/pg/{char_id}` `{specie_id, nome?, livello?, descrizione?, oltre_il_limite?}` → 201: lega un
     esemplare nuovo (livello vuoto = quello di base della specie, o 1). Oltre il controllo è un 422, salvo
     `oltre_il_limite: true`. Specie archiviata o sconosciuta: 422.
-  - `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` `{nome?, descrizione?, livello?, exp_pct? (0–<100)}`: la
-    rettifica (D347). Livello ed esperienza non si svuotano (422).
+  - `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` `{nome?, descrizione?, livello?, exp_pct? (0–<100), viva?}`: la
+    rettifica (D347). Livello, esperienza e `viva` non si svuotano (422). `viva: true` riporta in vita un pet morto
+    (resta legato, D375), con 1 HP se ne aveva 0; `false` lo fa morire.
   - `POST …/{esemplare_id}/exp` `{pct (> 0)}` → anche `esito: {livello, exp_pct, saliti}`: ogni 100% un livello.
   - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame; l'esemplare resta.
   - `POST …/{esemplare_id}/abilita` `{abilita_id, grado? (1), pct? (0)}` → 201; `PATCH …/abilita/{istanza_id}`
     `{grado?, pct?}`; `DELETE …/abilita/{istanza_id}`: le abilità sue (D346). Quelle della specie si cambiano nel
     bestiario.
   - Un esemplare che non è legato a quel PG: 422.
+
+### I pet in campo (D348, D375, D376)
+
+- `in_campo` = la derivata `pet_in_campo` della scheda: quanti pet il PG può avere in campo insieme (di base 1; i
+  modificatori sul valore o su `base`).
+- Lo scontro (`Battle`) ha `pet: {[id del padrone nello stato]: {limite, in_campo, pet: [{id, nome, livello, viva,
+  cid: string|null, in_campo: bool}]}}`: i pet dei PG di chi legge (il Master: di tutti); `in_campo` conta i vivi. Un
+  pet in campo è un combattente `f<id dell'esemplare>` con `padrone` (l'id del padrone nello stato) e `creatura_id`; lo
+  comanda il giocatore del padrone (è fra i suoi `mine`) e chi guarda con il padrone lo vede intero.
+- `POST /api/scontri/{sid}/pet/chiama` `{version, padrone, esemplare_id, oltre?}`: chiama in campo un pet legato al
+  PG `padrone`. Il giocatore solo per un suo PG (403) e nel turno di lui (409); costa l'azione bonus (422 se è già
+  usata); al più `limite` pet vivi in campo (409). Il pet entra nell'ordine subito dopo il padrone. Un pet morto: 409.
+  Il Master può sempre: fuori dal turno del padrone senza costo, nel suo turno senza costo se l'azione bonus è già
+  usata, oltre il limite con `oltre: true`. Un pet ritirato torna con ciò che ha.
+- `POST /api/scontri/{sid}/pet/ritira` `{version, padrone, cid}`: lo ritira, alle stesse condizioni; esce come con
+  `…/esce` (resta nello stato, `uscito`) e si può richiamare.
 
 ## D357, D360: la Forgia chiede solo il nome, l'elenco «Da completare» (scelte 4700–4708)
 

@@ -14,8 +14,8 @@ import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { ni, shieldOf, statusText } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
-type Cmd = "attacca" | "magia" | "abilita" | "mantieni";
-const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", mantieni: "Mantenuti" };
+type Cmd = "attacca" | "magia" | "abilita" | "mantieni" | "pet";
+const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", mantieni: "Mantenuti", pet: "Pet" };
 const ofCmd = (a: CombatAbility, c: Cmd) =>
   c === "attacca" ? a.base || a.tipo === "attacco"
     : c === "magia" ? a.tipo === "incantesimo" || a.tipo === "miracolo"
@@ -34,12 +34,14 @@ interface Props {
   onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[]) => Promise<unknown>;
   onStop: (abilita: string) => void;
   onEndTurn: () => void;
+  /** D375: chiama in campo (`esemplareId`) o ritira (`cid`) un pet di chi agisce */
+  onPet: (chiama: boolean, esemplareId: number, cid: string | null, oltre: boolean) => void;
   canEnd: boolean;
   /** Pannello di un combattente cliccato fuori dalla mira (dettagli e, per il Master, correzioni) */
   renderFocus: (c: Combatant, close: () => void) => ReactNode;
 }
 
-export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEndTurn, canEnd, renderFocus }: Props) {
+export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEndTurn, onPet, canEnd, renderFocus }: Props) {
   const st = battle.state;
   const curId = st.ordine[st.turno];
   const [cmd, setCmd] = useState<Cmd | null>(null);
@@ -109,8 +111,10 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
     setAbName(null);
   }
 
-  const foes = Object.values(st.combattenti).filter((c) => c.lato === "nemici");
-  const party = Object.values(st.combattenti).filter((c) => c.lato === "alleati");
+  // un pet ritirato non è in campo: si richiama dal comando «Pet» (D375)
+  const inCampo = Object.values(st.combattenti).filter((c) => !(c.padrone && c.uscito));
+  const foes = inCampo.filter((c) => c.lato === "nemici");
+  const party = inCampo.filter((c) => c.lato === "alleati");
   const targeting = !!ab && maxT > 0;
   const token = (c: Combatant) => {
     const can = targeting && pool.some((p) => p.id === c.id);
@@ -133,6 +137,9 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   const list = cmd ? usable.filter((a) => ofCmd(a, cmd)) : [];
   const cmds: Cmd[] = ["attacca", "magia", "abilita"];
   if (actor?.mantenuti.length) cmds.push("mantieni");
+  const pets = actor ? battle.pet?.[actor.id] : undefined;
+  if (pets) cmds.push("pet");
+  const bonus = (actor?.azioni.bonus ?? 0) > 0;
   const hit = pv?.richieste.find((r) => r.key.startsWith("colpo:"))?.soglia;
   const est = pv ? Object.entries(pv.stima).map(([cid, s]) => {
     const parts = Object.entries(s).map(([k, [lo, hi]]) => `${lo === hi ? ni(lo) : `${ni(lo)}–${ni(hi)}`} ${k}`);
@@ -171,7 +178,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
             <>
               <span className="b1-who">{myTurn ? actor.nome : `${actor.nome} (fuori turno)`}</span>
               {cmds.map((c) => {
-                const n = c === "mantieni" ? actor.mantenuti.length : usable.filter((a) => ofCmd(a, c)).length;
+                const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : usable.filter((a) => ofCmd(a, c)).length;
                 return (
                   <button key={c} type="button" role="menuitem" className={`b1-ci${cmd === c ? " on" : ""}`} disabled={!n}
                     onClick={() => chooseCmd(c)}>{cmd === c ? "▶ " : ""}{CMD_LABEL[c]}</button>
@@ -191,7 +198,29 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
               <button type="button" className="btn ghost" disabled={busy} onClick={() => onStop(m.abilita)}>Interrompi</button>
             </div>
           ))}
-          {cmd && cmd !== "mantieni" && list.map((a) => {
+          {cmd === "pet" && pets && (
+            <>
+              <span className="xs muted" title="Chiamare o ritirare un pet costa l'azione bonus; entra dopo di lui e agisce dal suo turno">
+                In campo {pets.in_campo}/{pets.limite} · azione bonus{bonus ? "" : " già usata"}
+              </span>
+              {pets.pet.map((p) => {
+                const pieno = !p.in_campo && pets.in_campo >= pets.limite;
+                const no = !p.viva && !p.in_campo ? "È morto: lo riporta in vita il Master."
+                  : !battle.master && !myTurn ? "Solo nel turno del padrone."
+                    : !battle.master && !bonus ? "L'azione bonus è già usata in questo turno."
+                      : !battle.master && pieno ? `Già ${pets.in_campo} pet in campo su ${pets.limite}.` : null;
+                return (
+                  <div key={p.id} className="b1-si row-between" title={no ?? undefined}>
+                    <span>{p.nome} <small className="muted">Lv {p.livello}{!p.viva ? " · morto" : p.in_campo ? " · in campo" : ""}</small></span>
+                    <button type="button" className="btn ghost" disabled={busy || !!no}
+                      title={battle.master && pieno ? "Oltre il limite di pet in campo (il Master può)" : undefined}
+                      onClick={() => onPet(!p.in_campo, p.id, p.cid, battle.master && pieno)}>{p.in_campo ? "Ritira" : "Chiama"}</button>
+                  </div>
+                );
+              })}
+            </>
+          )}
+          {cmd && cmd !== "mantieni" && cmd !== "pet" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
             const cd = actor?.cooldown?.[chiaveUso(a)];
             const scorre = !!cd || !!actor?.ricarica_lunga?.[chiaveUso(a)];

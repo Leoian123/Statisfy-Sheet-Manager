@@ -1902,6 +1902,68 @@ def esce(state: dict, cid: str) -> dict:
     return {"esito": "ok", "eventi": state["registro"][start:]}
 
 
+# ---------- I pet in campo (D348, D375) ----------
+
+def _bonus(padrone: dict) -> None:
+    """Chiamare o ritirare un pet costa l'azione bonus del padrone (D375)."""
+    az = padrone.setdefault("azioni", {})
+    if int(az.get("bonus", 0)) <= 0:
+        raise EngineError(f"{padrone['nome']} ha già usato l'azione bonus in questo turno.")
+    az["bonus"] = int(az["bonus"]) - 1
+
+
+def chiama_pet(state: dict, padrone_id: str, cb: dict | None = None, cid: str | None = None, *,
+               costo: bool = True) -> dict:
+    """**Il padrone chiama in campo un suo pet** (D348, D375): `cb` = il combattente di un pet che entra per la prima
+    volta (caricato dal nucleo), oppure `cid` = un pet già entrato e ritirato (`uscito`), che torna con ciò che ha.
+    Con `costo` spende l'azione bonus del padrone. Il pet sta dalla parte del padrone, entra nell'ordine subito dopo
+    di lui (come un'evocazione) e agisce dal suo turno; `padrone` = l'id del padrone nello stato. Chi ha il turno non
+    cambia. Quanti pet possono stare in campo lo controlla chi chiama (la derivata del PG)."""
+    ctx = Ctx(state, None, None)
+    padrone = C(state, padrone_id)
+    if not padrone.get("vivo", True) or padrone.get("uscito"):
+        raise EngineError(f"{padrone['nome']} non può chiamare nessuno: non è in campo.")
+    if cb is not None:
+        if cb["id"] in state["combattenti"]:
+            raise EngineError(f"{cb['nome']} è già nello scontro.")
+        pet = cb
+    else:
+        pet = C(state, str(cid))
+        if not pet.get("uscito"):
+            raise EngineError(f"{pet['nome']} è già in campo.")
+    if not pet.get("vivo", True):
+        raise EngineError(f"{pet['nome']} è morto: non può entrare in campo.")
+    if costo:
+        _bonus(padrone)
+    cur = current(state)
+    pet["lato"], pet["padrone"] = padrone["lato"], padrone_id
+    pet.pop("uscito", None)
+    pet.setdefault("iniziativa", padrone.get("iniziativa", 0))
+    state["combattenti"][pet["id"]] = pet
+    ctx.log(f"{padrone['nome']} chiama in campo {pet['nome']}.", "azione")
+    _passive_di_chi_entra(ctx, [pet], proprie=cb is not None)
+    order = [x for x in state.get("ordine") or [] if x != pet["id"]]
+    at = order.index(padrone_id) + 1 if padrone_id in order else len(order)
+    order.insert(at, pet["id"])
+    state["ordine"] = order
+    state["turno"] = order.index(cur["id"]) if cur is not None and cur["id"] in order else 0
+    return {"esito": "ok"}
+
+
+def ritira_pet(state: dict, padrone_id: str, cid: str, *, costo: bool = True) -> dict:
+    """**Il padrone ritira un suo pet dal campo** (D375): con `costo` spende l'azione bonus; il pet esce come chi lascia
+    lo scontro (`esce`): resta fra i combattenti, fuori dall'ordine, e si può richiamare."""
+    padrone, pet = C(state, padrone_id), C(state, cid)
+    if pet.get("padrone") != padrone_id:
+        raise EngineError(f"{pet['nome']} non è un pet di {padrone['nome']} in campo.")
+    if pet.get("uscito"):
+        raise EngineError(f"{pet['nome']} non è in campo.")
+    if costo:
+        _bonus(padrone)
+    Ctx(state, None, None).log(f"{padrone['nome']} ritira {pet['nome']}.", "azione")
+    return esce(state, cid)
+
+
 # ---------- Bersagli ----------
 
 def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list[dict]:
@@ -3237,25 +3299,17 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
     return s
 
 
-def add_combatants(state: dict, new: list[dict], rng: random.Random | None = None, tiri: dict | None = None) -> dict:
-    """Aggiunge combattenti a uno scontro in corso: tira l'iniziativa e li mette in ordine senza cambiare chi ha il
-    turno. Gli id devono essere già unici nello stato."""
-    ctx = Ctx(state, tiri, rng)
-    cur = current(state)
-    for c in new:
-        if c["id"] in state["combattenti"]:
-            raise EngineError(f"Combattente già presente: {c['nome']}.")
-        d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
-        c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
-        state["combattenti"][c["id"]] = c
+def _passive_di_chi_entra(ctx: "Ctx", new: list[dict], *, proprie: bool = True) -> None:
+    """Chi entra a scontro aperto: le sue passive «sempre» (D112: valgono senza una condizione d'uso), se `proprie`, e
+    quelle di chi è già nello scontro, che raggiungono anche lui e nessun altro (D125)."""
+    state = ctx.s
     nuovi = {c["id"] for c in new}
-    for c in new:
+    for c in new if proprie else []:
         for ab in c.get("abilita") or []:
             m = mech_of(ab)
-            if m.tipo == "passiva" and vale(ctx, c, ab):  # D112: «sempre» vale senza una condizione d'uso
+            if m.tipo == "passiva" and vale(ctx, c, ab):
                 run_effects(ctx, c, [e for e in m.effetti if e.trigger.evento == "passivo"], [], {**ab, "_m": m},
                             f"pas0.{kid(ab)}", False, only_event=None)
-    # D125: le passive «sempre» di chi è già nello scontro raggiungono anche chi entra adesso, e nessun altro
     for x in alive(state):
         if x["id"] in nuovi:
             continue
@@ -3271,6 +3325,20 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
                 pass
             finally:
                 ctx.solo = None
+
+
+def add_combatants(state: dict, new: list[dict], rng: random.Random | None = None, tiri: dict | None = None) -> dict:
+    """Aggiunge combattenti a uno scontro in corso: tira l'iniziativa e li mette in ordine senza cambiare chi ha il
+    turno. Gli id devono essere già unici nello stato."""
+    ctx = Ctx(state, tiri, rng)
+    cur = current(state)
+    for c in new:
+        if c["id"] in state["combattenti"]:
+            raise EngineError(f"Combattente già presente: {c['nome']}.")
+        d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
+        c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
+        state["combattenti"][c["id"]] = c
+    _passive_di_chi_entra(ctx, new)
     order = [x for x in state.get("ordine") or [] if x in state["combattenti"]] + [c["id"] for c in new]
     order.sort(key=lambda i: (-state["combattenti"][i].get("iniziativa", 0), state["combattenti"][i]["lato"] != "alleati",
                               state["combattenti"][i]["nome"]))

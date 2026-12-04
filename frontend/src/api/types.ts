@@ -131,7 +131,8 @@ export interface Esemplare {
   maledizioni: Maledizione[];
 }
 /** I pet del PG: il controllo (quanti ne può legare, D350), quanti ne ha, gli esemplari. */
-export interface Famigli { controllo: number; legati: number; esemplari: Esemplare[] }
+/** `in_campo` (D375): quanti pet il PG può avere in campo insieme in uno scontro (una derivata, di base 1). */
+export interface Famigli { controllo: number; in_campo?: number; legati: number; esemplari: Esemplare[] }
 /** D341 (revisione 0073): una maledizione è uno status del ramo «Maledizione» addosso al PG: la riga di
  *  `StatusAddosso`, più ciò che fa ai numeri (`effetti`) e ciò che concede (`concede`), da leggere. */
 export interface Maledizione extends StatusAddosso { effetti: string[]; concede: string[] }

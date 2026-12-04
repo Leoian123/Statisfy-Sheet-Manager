@@ -3,7 +3,7 @@
 Le regole delle specie e dei famigli così come valgono oggi (revisione 0074, passo 1 di D344–D353; revisione 0076 per D364). Fra parentesi la decisione da cui vengono; le scelte tecniche sono 4320–4339 e 4600–4608 in [DECISIONI.md](../DECISIONI.md).
 I test sono in `backend/tests/test_d344_d350.py` e `backend/tests/test_d361_d366.py` (backend), `frontend/tests/famigli.test.ts` (frontend).
 
-Fuori da questo file: come si dà e finisce uno status → [status](status.md); come cresce un'abilità → [abilità](abilita.md); che cosa concede una fonte → [fonti e concessioni](fonti_e_concessioni.md). Stalle, comandi e visibilità del legame sono il passo 2 (dopo D354): non ci sono ancora.
+Fuori da questo file: come si dà e finisce uno status → [status](status.md); come cresce un'abilità → [abilità](abilita.md); che cosa concede una fonte → [fonti e concessioni](fonti_e_concessioni.md). Il passo 2 (D375, D376) si fa in tre passi: il pet in campo e la morte (fatto), le stalle, il legame (da fare).
 
 ## La specie
 
@@ -29,6 +29,27 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
 - Il **controllo** è una derivata della scheda del PG: quanti pet può avere legati (D350). La sua formula cresce con l'**Autorità**: `1 + ⌊Autorità / 50⌋` (+1 ogni 50; valori di partenza provvisori), senza termini sul livello; chi non ha l'Autorità ha 1 (D364). — test: `test_d361_d366.py::test_d364_il_controllo_cresce_con_l_autorita`
 - La cambiano i modificatori come ogni derivata (un'abilità, un titolo, uno status), sul valore o sui parametri della formula (`base`, `divisore`): l'Allevatore «parte da 6» è una passiva della classe che imposta `base` a 6 (D350, D364). L'Autorità è la statistica con il flag `autorita` (D6), che la revisione 0076 dà alla statistica «AUT». — test: `test_d344_d350.py::test_d350_il_controllo_e_una_derivata_che_limita_i_legami`, `test_d361_d366.py::test_d364_il_controllo_cresce_con_l_autorita`, `test_d361_d366.py::test_revisione_0076_da_il_flag_all_autorita_e_torna_indietro`
 - Legare un pet oltre il controllo si rifiuta, salvo che il Master scelga «oltre il limite» (D350, D30). Chi ne ha già più del controllo li tiene. — test: `test_d344_d350.py::test_d350_il_controllo_e_una_derivata_che_limita_i_legami`, `test_d350_chi_ne_ha_gia_di_piu_li_tiene`
+
+## In campo (D348, D375)
+
+- Il pet entra in uno scontro solo se lo **chiama il giocatore** del padrone: nel turno del suo PG, con **l'azione
+  bonus**. Entra nell'ordine subito dopo il padrone, dalla sua parte, e agisce dal suo turno; lo comanda il giocatore
+  del padrone. Ritirarlo costa ancora l'azione bonus: esce dal campo con ciò che ha e si può richiamare. — test:
+  `test_famigli_campo.py::test_chiamare_un_pet_costa_l_azione_bonus`, `test_solo_i_suoi_pet_e_solo_nel_suo_turno`
+- **Uno alla volta**: quanti pet un PG può avere in campo insieme è la derivata **«Pet in campo»** della sua scheda, di
+  base 1; la alzano le abilità (es. «Comando Incrociato») con un modificatore, come ogni derivata. Contano i pet vivi.
+  Il controllo resta il limite dei legami. — test: `test_famigli_campo.py::test_in_campo_e_una_derivata_che_le_abilita_alzano`
+- Il **Master può sempre**: chiama e ritira fuori dal turno del padrone senza costo, e fa entrare un pet oltre il
+  limite. — test: `test_famigli_campo.py::test_chiamare_un_pet_costa_l_azione_bonus`
+- Annullare la chiamata («Annulla») toglie il pet dallo scontro, non dal mondo. — test:
+  `test_famigli_campo.py::test_annullare_la_chiamata_non_toglie_il_pet`
+
+## La morte (D375)
+
+- A 0 HP il pet **muore** (come ogni creatura nello scontro) e **resta legato** finché il Master non scioglie il
+  legame. Un pet morto non si chiama in campo; in scontro lo riporta in vita un effetto di resurrezione, fuori il
+  Master («Riporta in vita», con 1 HP se ne aveva 0). — test:
+  `test_famigli_campo.py::test_un_pet_morto_resta_legato_e_non_entra`
 
 ## Dalla scheda di prima
 
