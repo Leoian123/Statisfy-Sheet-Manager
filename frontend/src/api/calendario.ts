@@ -8,7 +8,7 @@ import type { Ticket } from "./tickets";
 export interface DataLetta { secondi: number; testo: string; date: { calendario_id: number; testo: string }[] }
 
 export type GenereVoce = "missione" | "scadenza" | "obiettivo" | "innesco" | "evento" | "mandato" | "vassallaggio" | "relazione"
-  | "storia" | "reputazione" | "posizione";
+  | "storia" | "reputazione" | "posizione" | "sessione";
 
 export interface EntitaVoce { tipo: string; id: number; nome: string }
 /** D387: ciò che una voce cambia e la fonte conosce (la reputazione verso qualcuno, un possedimento che passa) */
@@ -40,17 +40,26 @@ export type PropostaEvento = EventoNuovo & { pubblico?: boolean; motivazione?: s
 
 export interface Lettura { da?: number; a?: number; pg_id?: number; generi?: GenereVoce[]; entita?: string[] }
 
-/** D387: una porzione del calendario (del Master): una finestra fissa o relativa all'adesso più un filtro */
+/** D387: una porzione del calendario (del Master): una finestra fissa, relativa all'adesso o una sessione del tavolo
+ *  (D389: `sessione` = il numero; `sessione_ultima` = segue la sessione in corso) più un filtro */
 export interface Porzione {
-  id: number; nome: string; modo: "fissa" | "relativa";
+  id: number; nome: string; modo: "fissa" | "relativa" | "sessione";
   da_ora: number | null; a_ora: number | null; prima_s: number | null; dopo_s: number | null;
+  sessione: number | null; sessione_ultima: boolean;
   generi: GenereVoce[]; entita: EntitaVoce[]; pg: { id: number; nome: string } | null;
-  /** la finestra adesso */
-  da: number; a: number; data_da: DataLetta; data_a: DataLetta;
+  /** la finestra adesso (null: una sessione senza ora d'inizio) */
+  da: number | null; a: number | null; data_da: DataLetta | null; data_a: DataLetta | null;
 }
 export interface PorzioneCorpo {
-  nome?: string; da_ora?: number; a_ora?: number; prima_s?: number; dopo_s?: number; generi?: GenereVoce[];
+  nome?: string; da_ora?: number; a_ora?: number; prima_s?: number; dopo_s?: number; sessione?: number;
+  sessione_ultima?: boolean; generi?: GenereVoce[];
   entita?: { tipo: string; id: number }[]; pg_id?: number | null;
+}
+/** D389: una sessione del tavolo, con l'ora di gioco a cui è cominciata (null: non si sa) e la fine (l'inizio della
+ *  successiva che ha un'ora; null: dura fino ad adesso) */
+export interface SessioneTavolo {
+  id: number | null; numero: number; ora_inizio: number | null; data: DataLetta | null;
+  fine: number | null; data_fine: DataLetta | null; corrente: boolean;
 }
 export interface Misura { misura: DeltaVoce["misura"]; verso: DeltaVoce["verso"]; valore: number }
 export interface ContoGenere { voci: number; cominciate: number; finite: number }
@@ -91,4 +100,8 @@ export const calendarioApi = {
   eliminaPorzione: (id: number) => request<void>("DELETE", `/calendario/porzioni/${id}`),
   leggiPorzione: (id: number) => request<LetturaPorzione>("GET", `/calendario/porzioni/${id}/lettura`),
   confronta: (a: number, b: number) => request<Confronto>("GET", `/calendario/confronto?a=${a}&b=${b}`),
+  // D389: le sessioni del tavolo (le legge chiunque; l'ora d'inizio la scrive il Master)
+  sessioni: () => request<SessioneTavolo[]>("GET", "/calendario/sessioni"),
+  correggiSessione: (numero: number, ora_inizio: number | null) =>
+    request<SessioneTavolo[]>("PATCH", `/calendario/sessioni/${numero}`, { ora_inizio }),
 };

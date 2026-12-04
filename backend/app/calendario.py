@@ -30,7 +30,7 @@ PRIMA_S = 30 * GIORNO         # la finestra di partenza: un mese prima dell'ades
 DOPO_S = 90 * GIORNO          # …e tre mesi dopo
 
 GENERI = ("missione", "scadenza", "obiettivo", "innesco", "evento", "mandato", "vassallaggio", "relazione",
-          "storia", "reputazione", "posizione")
+          "storia", "reputazione", "posizione", "sessione")
 MISURE = ("reputazione", "possedimenti")  # i delta che le fonti conoscono (D387)
 
 
@@ -115,7 +115,7 @@ def leggi(db: Session, lettore: Any, *, da: int | None = None, a: int | None = N
     """**La lettura unica** (D382): {adesso, da, a, voci, troncato}. Le voci in ordine di ora; ognuna con la data
     letta nei calendari. `generi` e `entita` filtrano (una voce passa se tocca una delle entità)."""
     from . import calendari
-    from . import eventi, inneschi, missioni, regni, reputazione  # noqa: F401 (le fonti si registrano all'import)
+    from . import eventi, inneschi, missioni, regni, reputazione, sessioni  # noqa: F401 (le fonti si registrano)
     f = finestra(db, da, a)
     for g in generi or []:
         if g not in GENERI:

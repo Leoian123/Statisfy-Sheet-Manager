@@ -5,7 +5,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sfere, statistiche, status, tempo, titoli
+from . import abilita, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -264,6 +264,7 @@ def seed(db: Session) -> None:
     # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100
     db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name,
                     ora_gioco=tempo.ORA_DI_PARTENZA))
+    sessioni.semina(db, 15, tempo.ORA_DI_PARTENZA)  # D389: le sessioni del tavolo, come la revisione 0093
     oggetti.assicura_moneta_di_conto(db)  # D323: la Corona e la categoria «Monete», come la revisione 0069
     png = [_png_di_esempio(db, n) for n in NPCS]
     db.flush()

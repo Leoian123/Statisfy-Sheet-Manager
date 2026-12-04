@@ -5,7 +5,11 @@ indica per id fra quelle che il PG conosce (D255, app/missioni.py), mai per nome
 
 Visibilità: "privato" = solo l'autore (nemmeno il Master); "gruppo" = tutti gli utenti della campagna.
 Solo l'autore modifica; il Master può eliminare le pagine "gruppo" (moderazione), mai leggere quelle private.
-Gli allegati li risolve il server: il client manda solo {kind, ref} e non può inventare etichette o tiri altrui."""
+Gli allegati li risolve il server: il client manda solo {kind, ref} e non può inventare etichette o tiri altrui.
+
+La data di gioco (D389): una pagina nuova prende l'ora di gioco di adesso (`ora_gioco`, o quella mandata); l'autore
+la corregge (per raccontare un giorno passato). `data_gioco` è quell'ora letta nei calendari. Le pagine di prima non
+l'hanno."""
 import threading
 import unicodedata
 from datetime import datetime, timezone
@@ -16,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from .. import config
+from .. import calendari, config, tempo
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -76,6 +80,7 @@ class EntryIn(BaseModel):
     visibility: Visibility = "privato"
     pinned: bool = False
     attachments: list[AttachIn] = Field(default_factory=list, max_length=MAX_ATTACH)
+    ora_gioco: int | None = Field(None, ge=0)  # D389: senza, l'ora di gioco di adesso
 
     @field_validator("tags")
     @classmethod
@@ -98,6 +103,7 @@ class EntryPatch(BaseModel):
     visibility: Visibility | None = None
     pinned: bool | None = None
     attachments: list[AttachIn] | None = Field(None, max_length=MAX_ATTACH)
+    ora_gioco: int | None = Field(None, ge=0)  # D389: l'autore corregge la data di gioco della pagina
 
     @field_validator("tags")
     @classmethod
@@ -263,11 +269,12 @@ def _visible(user: User):
     return or_(JournalEntry.author_id == user.id, JournalEntry.visibility == "gruppo")
 
 
-def _entry_out(e: JournalEntry, names: dict[int, str], chars: dict[int, str], user: User) -> dict:
+def _entry_out(db: Session, e: JournalEntry, names: dict[int, str], chars: dict[int, str], user: User) -> dict:
     return {"id": e.id, "author_id": e.author_id, "author_name": names.get(e.author_id, "—"), "mine": e.author_id == user.id,
             "char_id": e.char_id, "char_name": chars.get(e.char_id) if e.char_id else None,
             "title": e.title, "body": e.body, "tags": e.tags or [], "attachments": e.attachments or [],
             "visibility": e.visibility, "pinned": bool(e.pinned), "session": e.session,
+            "ora_gioco": e.ora_gioco, "data_gioco": calendari.leggi(db, e.ora_gioco) if e.ora_gioco is not None else None,
             "created_at": e.created_at, "updated_at": e.updated_at, "version": e.version}
 
 
@@ -316,7 +323,7 @@ def list_entries(scope: Literal["tutto", "miei", "gruppo"] = "tutto", char_id: i
     all_tags = sorted({str(t) for t in db.scalars(select(je.c.value).select_from(JournalEntry).join(je, true())
                                                   .where(_visible(user)).distinct().limit(500)) if t is not None})
     names, chars = _maps(db)
-    return {"total": total, "tags": all_tags, "items": [_entry_out(e, names, chars, user) for e in rows]}
+    return {"total": total, "tags": all_tags, "items": [_entry_out(db, e, names, chars, user) for e in rows]}
 
 
 @router.get("/attachables")
@@ -367,18 +374,19 @@ def _create_entry(data: EntryIn, user: User, db: Session):
     now = _now()
     e = JournalEntry(author_id=user.id, char_id=char.id if char else None, title=title, body=_clean_text(data.body).strip(),
                      tags=data.tags, visibility=data.visibility, pinned=data.pinned, session=_session(db),
+                     ora_gioco=data.ora_gioco if data.ora_gioco is not None else tempo.ora_di_gioco(db),
                      attachments=_attachments(db, user, char, data.attachments, data.visibility),
                      created_at=now, updated_at=now)
     db.add(e)
     db.commit()
     names, chars = _maps(db)
-    return _entry_out(e, names, chars, user)
+    return _entry_out(db, e, names, chars, user)
 
 
 @router.get("/{entry_id}")
 def get_entry(entry_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     names, chars = _maps(db)
-    return _entry_out(_get(db, user, entry_id), names, chars, user)
+    return _entry_out(db, _get(db, user, entry_id), names, chars, user)
 
 
 @router.patch("/{entry_id}")
@@ -400,6 +408,8 @@ def patch_entry(entry_id: int, data: EntryPatch, user: User = Depends(current_us
         e.tags = data.tags
     if "pinned" in f and data.pinned is not None:
         e.pinned = data.pinned
+    if "ora_gioco" in f and data.ora_gioco is not None:
+        e.ora_gioco = data.ora_gioco
     if "visibility" in f and data.visibility is not None:
         e.visibility = data.visibility
     if "char_id" in f:
@@ -412,7 +422,7 @@ def patch_entry(entry_id: int, data: EntryPatch, user: User = Depends(current_us
     e.updated_at = _now()
     db.commit()
     names, chars = _maps(db)
-    return _entry_out(e, names, chars, user)
+    return _entry_out(db, e, names, chars, user)
 
 
 def _is_secret(db: Session, a: dict) -> bool:

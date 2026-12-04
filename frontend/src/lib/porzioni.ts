@@ -32,6 +32,11 @@ export const nomeEntita = (e: EntitaVoce | null): string => (e ? e.nome || `${e.
 
 /** La finestra detta a parole: «dal … al …» o «gli ultimi 10 giorni e i prossimi 5». */
 export function testoFinestra(p: Porzione): string {
+  if (p.modo === "sessione") {
+    const quale = p.sessione_ultima ? `l'ultima sessione (ora la ${p.sessione})` : `la sessione ${p.sessione}`;
+    return p.data_da && p.data_a ? `${quale}: dal ${p.data_da.testo} al ${p.data_a.testo}` : `${quale}, senza ora d'inizio`;
+  }
+  if (!p.data_da || !p.data_a) return "";
   if (p.modo === "fissa") return `dal ${p.data_da.testo} al ${p.data_a.testo}`;
   const giorni = (s: number) => { const g = Math.round(s / GIORNO * 10) / 10; return `${g} ${g === 1 ? "giorno" : "giorni"}`; };
   const parti = [p.prima_s ? `gli ultimi ${giorni(p.prima_s)}` : "", p.dopo_s ? `i prossimi ${giorni(p.dopo_s)}` : ""].filter(Boolean);

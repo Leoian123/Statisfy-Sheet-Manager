@@ -2,12 +2,14 @@
    finestra (fissa, o relativa all'adesso: «gli ultimi 30 giorni») più un filtro (generi, entità, come un PG), con un
    nome. Aperta, dice che cosa è successo per entità (il riepilogo: le voci per genere e i delta che le fonti
    conoscono) e le sue voci; con «Confronta con» si affianca a un'altra, entità per entità, con la differenza B − A.
-   I conti li fa il server (app/porzioni.py); i testi lib/porzioni.ts. */
+   I conti li fa il server (app/porzioni.py); i testi lib/porzioni.ts.
+   D389 (passo 8): una porzione può essere una sessione del tavolo, o «l'ultima»; sotto le porzioni, le sessioni con
+   l'ora di gioco a cui sono cominciate, che il Master scrive o corregge (anche per le passate). */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import {
   calendarioApi, type Confronto, type EntitaVoce, type GenereVoce, type LetturaPorzione, type Porzione, type PorzioneCorpo,
-  type RigaRiepilogo, type VoceCalendario,
+  type RigaRiepilogo, type SessioneTavolo, type VoceCalendario,
 } from "../../api/calendario";
 import { useAppData } from "../../auth/AppData";
 import { entitaDelleVoci, generiDi, nomeEntita, segno, testoFinestra, testoGenere, testoMisura } from "../../lib/porzioni";
@@ -63,12 +65,74 @@ export function Porzioni() {
             <button key={p.id} type="button" className={`cl-pz-voce${p.id === scelta ? " on" : ""}`} title={testoFinestra(p)}
               onClick={() => { setScelta(p.id); setModulo(null); }}>
               <span className="small cl-testo">{p.nome}</span>
-              <span className="xs muted">{p.modo === "relativa" ? "segue l'adesso" : p.data_da.testo}</span>
+              <span className="xs muted">{didascalia(p)}</span>
             </button>
           )) : <p className="small muted">Nessuna porzione.</p>}
         </div>
+        <Sessioni onCambiate={() => setNonce((n) => n + 1)} />
       </aside>
     </div>
+  );
+}
+
+const didascalia = (p: Porzione): string =>
+  p.modo === "relativa" ? "segue l'adesso"
+    : p.modo === "sessione" ? (p.sessione_ultima ? "l'ultima sessione" : `sessione ${p.sessione}`)
+      : p.data_da?.testo ?? "";
+
+/* ---------------------------------------------------------------- le sessioni del tavolo (D389) */
+
+function Sessioni({ onCambiate }: { onCambiate: () => void }) {
+  const [elenco, setElenco] = useState<SessioneTavolo[] | null>(null);
+  const [aperta, setAperta] = useState<number | null>(null);
+  const [ora, setOra] = useState<number | null>(null);
+  const [adesso, setAdesso] = useState(0);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+
+  useEffect(() => {
+    calendarioApi.sessioni().then((l) => setElenco(l)).catch((e) => setErr(errorText(e)));
+    calendarioApi.leggi({ da: 0, a: 0 }).then((l) => setAdesso(l.adesso.secondi)).catch(() => {});
+  }, []);
+
+  function apri(s: SessioneTavolo) { setAperta(s.numero); setOra(s.ora_inizio ?? adesso); setErr(null); }
+  async function salva(numero: number, valore: number | null) {
+    setBusy(true); setErr(null);
+    try {
+      setElenco(await calendarioApi.correggiSessione(numero, valore));
+      toast("CALENDARIO", [valore == null ? `Sessione ${numero}: ora d'inizio tolta.` : `Sessione ${numero}: ora d'inizio scritta.`]);
+      setAperta(null); onCambiate();
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <header className="win-h" title="L'ora di gioco a cui ogni sessione del tavolo è cominciata: «Nuova sessione» la scrive da sé; le passate le scrivi qui">Sessioni</header>
+      <div className="win-b scroll-y cl-pz-lista cl-ss-lista">
+        <InlineError message={err} />
+        {elenco == null ? (err ? null : <Loading />) : [...elenco].reverse().map((s) => (
+          <div key={s.numero} className={`cl-ss-voce${s.corrente ? " on" : ""}`}>
+            <div className="cl-ss-riga">
+              <span className="small">Sessione {s.numero}{s.corrente ? " (in corso)" : ""}</span>
+              <span className="spacer" />
+              {aperta !== s.numero && <button type="button" className="btn ghost xs" aria-label={`Scrivi l'ora d'inizio della sessione ${s.numero}`}
+                title="Scrivi o correggi l'ora d'inizio" disabled={busy} onClick={() => apri(s)}>✎</button>}
+            </div>
+            {aperta === s.numero ? (
+              <div className="stack cl-modulo">
+                <div className="row"><DataGioco ora={s.ora_inizio ?? adesso} onChange={setOra} disabled={busy} etichetta="Cominciata" /></div>
+                <div className="cl-azioni">
+                  <button type="button" className="btn primary xs" disabled={busy || ora == null} onClick={() => ora != null && salva(s.numero, ora)}>Salva</button>
+                  {s.ora_inizio != null && <button type="button" className="btn ghost xs" disabled={busy} onClick={() => salva(s.numero, null)}>Togli l'ora</button>}
+                  <button type="button" className="btn ghost xs" disabled={busy} onClick={() => setAperta(null)}>Annulla</button>
+                </div>
+              </div>
+            ) : <span className="xs muted">{s.data ? s.data.testo : "senza ora d'inizio"}</span>}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -78,7 +142,10 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
   const { chars } = useAppData();
   const toast = useToast();
   const [nome, setNome] = useState(porzione?.nome ?? "");
-  const [modo, setModo] = useState<"fissa" | "relativa">(porzione?.modo ?? "relativa");
+  const [modo, setModo] = useState<Porzione["modo"]>(porzione?.modo ?? "relativa");
+  // la sessione: «ultima» o il numero (D389)
+  const [sessione, setSessione] = useState(porzione?.sessione_ultima ? "ultima" : porzione?.sessione != null ? String(porzione.sessione) : "ultima");
+  const [sessioni, setSessioni] = useState<SessioneTavolo[]>([]);
   const [da, setDa] = useState<number | null>(porzione?.da ?? null);
   const [a, setA] = useState<number | null>(porzione?.a ?? null);
   const [prima, setPrima] = useState(String(porzione?.prima_s != null ? porzione.prima_s / GIORNO : 30));
@@ -95,6 +162,7 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
     if (da != null && a != null) return;
     calendarioApi.leggi({ da: 0, a: 0 }).then((l) => { setDa(Math.max(0, l.adesso.secondi - 30 * GIORNO)); setA(l.adesso.secondi); }).catch((e) => setErr(errorText(e)));
   }, [da, a]);
+  useEffect(() => { calendarioApi.sessioni().then(setSessioni).catch(() => setSessioni([])); }, []);
   // le entità che si possono scegliere: quelle che compaiono nelle voci della finestra (o dell'ultimo anno)
   const finestra = useMemo(() => {
     if (modo === "fissa") return da != null && a != null && a >= da ? { da, a } : null;
@@ -116,6 +184,8 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
       if (da == null || a == null) { setErr("Scrivi l'inizio e la fine."); return; }
       if (a < da) { setErr("La fine viene prima dell'inizio."); return; }
       corpo.da_ora = da; corpo.a_ora = a;
+    } else if (modo === "sessione") {
+      if (sessione === "ultima") corpo.sessione_ultima = true; else corpo.sessione = Number(sessione);
     } else {
       const p = Number(prima.replace(",", ".")), d = Number(dopo.replace(",", "."));
       if (!(p >= 0) || !(d >= 0)) { setErr("Quanti giorni prima e dopo l'adesso: 0 o più."); return; }
@@ -137,8 +207,18 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
         <div className="row" role="radiogroup" aria-label="La finestra">
           <label className="small"><input type="radio" checked={modo === "relativa"} disabled={busy} onChange={() => setModo("relativa")} /> Attorno all'adesso (segue l'orologio)</label>
           <label className="small"><input type="radio" checked={modo === "fissa"} disabled={busy} onChange={() => setModo("fissa")} /> Date fisse</label>
+          <label className="small"><input type="radio" checked={modo === "sessione"} disabled={busy} onChange={() => setModo("sessione")} /> Una sessione del tavolo</label>
         </div>
-        {modo === "relativa" ? (
+        {modo === "sessione" ? (
+          <label className="small">Sessione
+            <select className="input" value={sessione} disabled={busy} onChange={(e) => setSessione(e.target.value)}>
+              <option value="ultima">L'ultima (segue la sessione in corso)</option>
+              {[...sessioni].reverse().map((s) => (
+                <option key={s.numero} value={s.numero}>Sessione {s.numero}{s.data ? ` · ${s.data.testo}` : " · senza ora d'inizio"}</option>
+              ))}
+            </select>
+          </label>
+        ) : modo === "relativa" ? (
           <div className="row">
             <label className="small">Giorni prima <input className="input num" inputMode="decimal" value={prima} disabled={busy} onChange={(e) => setPrima(e.target.value)} /></label>
             <label className="small">Giorni dopo <input className="input num" inputMode="decimal" value={dopo} disabled={busy} onChange={(e) => setDopo(e.target.value)} /></label>
@@ -220,7 +300,7 @@ function DettaglioPorzione({ p, altre, onCambia, onElimina }: { p: Porzione; alt
     try {
       // A è quella che comincia prima, B quella dopo: B − A dice che cosa è cambiato
       const altra = altre.find((x) => x.id === conId);
-      if (conId != null && altra) { setConfronto(altra.da < p.da ? await calendarioApi.confronta(altra.id, p.id) : await calendarioApi.confronta(p.id, altra.id)); }
+      if (conId != null && altra) { setConfronto((altra.da ?? 0) < (p.da ?? 0) ? await calendarioApi.confronta(altra.id, p.id) : await calendarioApi.confronta(p.id, altra.id)); }
       else { setConfronto(null); setLettura(await calendarioApi.leggiPorzione(p.id)); }
       setErr(null);
     } catch (e) { setErr(errorText(e)); }

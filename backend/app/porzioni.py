@@ -1,8 +1,9 @@
 """**Le porzioni del calendario e il loro confronto** (D379, D387; studio del calendario, passo 6, C6).
 
 Una **porzione** (`Porzione`, revisione 0091) è una finestra di tempo più un filtro, con un nome, del Master. La
-finestra è fissa (dal giorno X al giorno Y) o relativa all'adesso («gli ultimi 30 giorni»: si sposta con
-l'orologio). Il filtro: i generi delle voci, le entità (per id), e chi guarda (tutto, o come un PG: ciò che sa).
+finestra è fissa (dal giorno X al giorno Y), relativa all'adesso («gli ultimi 30 giorni»: si sposta con
+l'orologio) o **una sessione del tavolo** (D389, app/sessioni.py: la sessione 14, o «l'ultima», che segue la sessione
+in corso). Il filtro: i generi delle voci, le entità (per id), e chi guarda (tutto, o come un PG: ciò che sa).
 
 La lettura di una porzione è la lettura unica del calendario (`calendario.leggi`) più il **riepilogo per entità**:
 per ogni entità toccata, per genere, quante voci, quante sono cominciate e quante finite nella finestra, e le
@@ -34,7 +35,7 @@ class PorzioneNonValida(ValueError):
 
 
 class PorzioneInConflitto(ValueError):
-    """Un nome già usato (409)."""
+    """Un nome già usato, o una sessione senza ora d'inizio da leggere (409)."""
 
 
 def _ora() -> str:
@@ -84,12 +85,20 @@ def _generi(valori: list) -> list[str]:
     return out
 
 
-CAMPI = ("nome", "da_ora", "a_ora", "prima_s", "dopo_s", "generi", "entita", "pg_id")
+CAMPI = ("nome", "da_ora", "a_ora", "prima_s", "dopo_s", "sessione", "sessione_ultima", "generi", "entita", "pg_id")
+
+
+def modo(p: Porzione) -> str:
+    if p.da_ora is not None:
+        return "fissa"
+    return "sessione" if p.sessione_numero is not None or p.sessione_ultima else "relativa"
 
 
 def imposta(db: Session, p: Porzione, campi: dict) -> Porzione:
-    """I campi inviati (`CAMPI`). La finestra è fissa (`da_ora` e `a_ora`) o relativa (`prima_s` e `dopo_s`): mandarne
-    una toglie l'altra. Lunga al massimo `calendario.SPAN_MAX`."""
+    """I campi inviati (`CAMPI`). La finestra è fissa (`da_ora` e `a_ora`), relativa (`prima_s` e `dopo_s`) o una
+    sessione (`sessione`: il numero, o `sessione_ultima`: l'ultima, D389): mandarne una toglie le altre. Lunga al
+    massimo `calendario.SPAN_MAX`."""
+    from . import sessioni
     if "nome" in campi:
         nome = " ".join(str(campi["nome"] or "").split())[:NOME_MAX]
         if not nome:
@@ -100,15 +109,29 @@ def imposta(db: Session, p: Porzione, campi: dict) -> Porzione:
         p.nome = nome
     fissa = {"da_ora", "a_ora"} & set(campi)
     relativa = {"prima_s", "dopo_s"} & set(campi)
-    if fissa and relativa:
-        raise PorzioneNonValida("La finestra è fissa (da, a) o relativa all'adesso (prima, dopo), non tutte e due.")
+    sessione = {"sessione", "sessione_ultima"} & set(campi)
+    if (bool(fissa) + bool(relativa) + bool(sessione)) > 1:
+        raise PorzioneNonValida("La finestra è fissa (da, a), relativa all'adesso (prima, dopo) o una sessione, "
+                                "una sola.")
     if fissa:
         p.da_ora, p.a_ora = campi.get("da_ora", p.da_ora), campi.get("a_ora", p.a_ora)
-        p.prima_s = p.dopo_s = None
+        p.prima_s = p.dopo_s = p.sessione_numero = None
+        p.sessione_ultima = False
     if relativa:
         p.prima_s, p.dopo_s = campi.get("prima_s", p.prima_s), campi.get("dopo_s", p.dopo_s)
-        p.da_ora = p.a_ora = None
-    if p.da_ora is not None or p.a_ora is not None:
+        p.da_ora = p.a_ora = p.sessione_numero = None
+        p.sessione_ultima = False
+    if sessione:
+        numero, ultima = campi.get("sessione"), bool(campi.get("sessione_ultima"))
+        if (numero is None) == (not ultima):
+            raise PorzioneNonValida("Una porzione di sessione indica una sessione (il numero) oppure l'ultima.")
+        if numero is not None and not 1 <= numero <= sessioni.corrente(db):
+            raise PorzioneNonValida(f"La sessione {numero} non c'è ancora (siamo alla {sessioni.corrente(db)}).")
+        p.sessione_numero, p.sessione_ultima = numero, ultima
+        p.da_ora = p.a_ora = p.prima_s = p.dopo_s = None
+    if p.sessione_numero is not None or p.sessione_ultima:
+        lunga = 0  # la finestra la dice la sessione; la lettura la controlla
+    elif p.da_ora is not None or p.a_ora is not None:
         if p.da_ora is None or p.a_ora is None or p.da_ora < 0 or p.a_ora < p.da_ora:
             raise PorzioneNonValida("Una finestra fissa ha un inizio e una fine dopo l'inizio.")
         lunga = p.a_ora - p.da_ora
@@ -139,10 +162,20 @@ def crea(db: Session, campi: dict) -> Porzione:
     return p
 
 
-def finestra(db: Session, p: Porzione) -> tuple[int, int]:
-    """[da, a] della porzione adesso: fissa, o attorno all'ora di gioco."""
+def numero_sessione(db: Session, p: Porzione) -> int | None:
+    """La sessione della porzione (l'ultima: quella in corso); None se la porzione non è di sessione."""
+    from . import sessioni
+    return sessioni.corrente(db) if p.sessione_ultima else p.sessione_numero
+
+
+def finestra(db: Session, p: Porzione) -> tuple[int, int] | None:
+    """[da, a] della porzione adesso: fissa, attorno all'ora di gioco, o la sessione (None se la sessione non ha
+    un'ora d'inizio)."""
     if p.da_ora is not None:
         return p.da_ora, p.a_ora
+    if p.sessione_numero is not None or p.sessione_ultima:
+        from . import sessioni
+        return sessioni.finestra(db, numero_sessione(db, p))
     from . import tempo
     adesso = tempo.ora_di_gioco(db)
     return max(0, adesso - p.prima_s), adesso + p.dopo_s
@@ -150,14 +183,17 @@ def finestra(db: Session, p: Porzione) -> tuple[int, int]:
 
 def api(db: Session, p: Porzione) -> dict:
     from . import calendari
-    da, a = finestra(db, p)
+    f = finestra(db, p)
+    da, a = f if f is not None else (None, None)
     pg = db.get(Character, p.pg_id) if p.pg_id is not None else None
-    return {"id": p.id, "nome": p.nome, "modo": "fissa" if p.da_ora is not None else "relativa",
+    return {"id": p.id, "nome": p.nome, "modo": modo(p),
             "da_ora": p.da_ora, "a_ora": p.a_ora, "prima_s": p.prima_s, "dopo_s": p.dopo_s,
+            "sessione": numero_sessione(db, p), "sessione_ultima": bool(p.sessione_ultima),
             "generi": list(p.generi or []),
             "entita": [{**e, "nome": nome_entita(db, e["tipo"], e["id"])} for e in p.entita or []],
             "pg": {"id": pg.id, "nome": pg.name} if pg is not None else None,
-            "da": da, "a": a, "data_da": calendari.leggi(db, da), "data_a": calendari.leggi(db, a)}
+            "da": da, "a": a, "data_da": calendari.leggi(db, da) if da is not None else None,
+            "data_a": calendari.leggi(db, a) if a is not None else None}
 
 
 def elenco(db: Session) -> list[dict]:
@@ -220,8 +256,13 @@ def _lettore(db: Session, p: Porzione):
 
 
 def leggi(db: Session, p: Porzione) -> dict:
-    """La porzione adesso: {porzione, adesso, voci, troncato, riepilogo}."""
-    da, a = finestra(db, p)
+    """La porzione adesso: {porzione, adesso, voci, troncato, riepilogo}. Una sessione senza ora d'inizio non si
+    legge finché il Master non la scrive (409)."""
+    f = finestra(db, p)
+    if f is None:
+        raise PorzioneInConflitto(f"La sessione {numero_sessione(db, p)} non ha un'ora d'inizio: scrivila nelle "
+                                  "sessioni del calendario.")
+    da, a = f
     ents = [(e["tipo"], e["id"]) for e in p.entita or []]
     lettura = CAL.leggi(db, _lettore(db, p), da=da, a=a, generi=list(p.generi or []) or None, entita=ents or None)
     return {"porzione": api(db, p), "adesso": lettura["adesso"], "voci": lettura["voci"],

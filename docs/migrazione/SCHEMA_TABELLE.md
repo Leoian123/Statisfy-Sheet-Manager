@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -615,6 +615,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `visibility` | VARCHAR(10) | no | 'privato' |  |
 | `pinned` | BOOLEAN | no | False |  |
 | `session` | INTEGER | no | 1 |  |
+| `ora_gioco` | INTEGER | sì |  |  |
 | `created_at` | VARCHAR(40) | no | '' |  |
 | `updated_at` | VARCHAR(40) | no | '' |  |
 | `version` | INTEGER | no | 1 |  |
@@ -1261,12 +1262,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `a_ora` | INTEGER | sì |  |  |
 | `prima_s` | INTEGER | sì |  |  |
 | `dopo_s` | INTEGER | sì |  |  |
+| `sessione_numero` | INTEGER | sì |  |  |
+| `sessione_ultima` | BOOLEAN | no | 0 |  |
 | `generi` | JSON | no |  |  |
 | `entita` | JSON | no |  |  |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
 | `creato_at` | VARCHAR(40) | no |  |  |
 
-- CHECK `ck_porzione_finestra`: `(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL AND a_ora >= da_ora) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL AND dopo_s IS NOT NULL AND prima_s >= 0 AND dopo_s >= 0)`
+- CHECK `ck_porzione_finestra`: `(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL AND a_ora >= da_ora AND sessione_numero IS NULL AND sessione_ultima = 0) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL AND dopo_s IS NOT NULL AND prima_s >= 0 AND dopo_s >= 0 AND sessione_numero IS NULL AND sessione_ultima = 0) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NULL AND dopo_s IS NULL AND ((sessione_numero IS NOT NULL AND sessione_numero >= 1 AND sessione_ultima = 0) OR (sessione_numero IS NULL AND sessione_ultima = 1)))`
 - UNIQUE `uq_porzione_nome`: `nome`
 - INDEX `ix_porzione_pg_id`: `pg_id`
 
@@ -1762,6 +1765,18 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - UNIQUE INDEX `ix_segreti_legami_legame_id`: `legame_id`
+
+## `sessione_tavolo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `numero` | INTEGER | no |  |  |
+| `ora_inizio` | INTEGER | sì |  |  |
+
+- CHECK `ck_sessione_tavolo_numero`: `numero >= 1`
+- CHECK `ck_sessione_tavolo_ora_inizio`: `ora_inizio IS NULL OR ora_inizio >= 0`
+- UNIQUE `uq_sessione_tavolo_numero`: `numero`
 
 ## `sfera`
 

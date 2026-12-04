@@ -1,4 +1,5 @@
 // API del Diario dell'avventuriero (/api/journal). Gli allegati li risolve il server: si mandano solo {kind, ref}.
+import type { DataLetta } from "./calendario";
 import { request } from "./client";
 
 export type JournalVisibility = "privato" | "gruppo";
@@ -24,6 +25,9 @@ export interface JournalEntry {
   visibility: JournalVisibility;
   pinned: boolean;
   session: number;
+  /** D389: l'ora di gioco della pagina (null: una pagina di prima) e la sua data nei calendari */
+  ora_gioco: number | null;
+  data_gioco: DataLetta | null;
   created_at: string;
   updated_at: string;
   version: number;
@@ -40,6 +44,8 @@ export interface EntryDraft {
   visibility: JournalVisibility;
   pinned: boolean;
   attachments: { kind: AttachKind; ref: string }[];
+  /** D389: senza, il server usa l'ora di gioco di adesso */
+  ora_gioco?: number;
 }
 export interface JournalQuery { scope?: "tutto" | "miei" | "gruppo"; char_id?: number; tag?: string; q?: string; limit?: number; offset?: number }
 

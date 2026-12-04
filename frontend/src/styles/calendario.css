@@ -24,6 +24,7 @@
 .g-storia { --cl-c: #b0b4c8; }
 .g-reputazione { --cl-c: #f28fc9; }
 .g-posizione { --cl-c: #8fc3d1; }
+.g-sessione { --cl-c: #e0c27a; }
 
 .cl-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
 .cl-corpo.con-lato { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); }
@@ -91,6 +92,11 @@
 .cl-pz-voce:hover { background: var(--panel-2); }
 .cl-pz-voce.on { border-color: var(--gold); }
 .cl-pz-voce > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* D389: le sessioni del tavolo, sotto le porzioni */
+.cl-ss-lista { max-height: 40vh; }
+.cl-ss-voce { display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 2px 6px; border-left: 2px solid transparent; }
+.cl-ss-voce.on { border-left-color: var(--gold); }
+.cl-ss-riga { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .cl-pz-tab { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .cl-pz-tab th { text-align: left; font-weight: normal; font-size: .8em; color: var(--muted); padding: 2px 4px; }
 .cl-pz-tab td { vertical-align: top; padding: 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }

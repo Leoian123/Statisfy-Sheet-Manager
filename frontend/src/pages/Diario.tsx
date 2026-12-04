@@ -7,14 +7,18 @@
    - Modifica in linea con la versione letta: 409 = cambiata altrove, si ricarica e la propria bozza resta copiabile.
    - "Annota nel diario" dal risultato di un tiro apre il compositore con ?char=&roll=; dalla mappa dei legami con
      ?char=&png=&nome= (la persona allegata).
+   - La data di gioco (D389): una pagina nuova prende l'ora di gioco di adesso; l'autore la cambia nel compositore
+     («Un altro giorno»), per raccontare un giorno passato.
    Titolo e testo sono testo dell'utente: si mostrano solo come testo (white-space: pre-wrap), mai come HTML. */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { calendarioApi } from "../api/calendario";
 import { ApiError, errorText } from "../api/client";
 import { ATTACH_LABELS, journalApi, type Attachables, type AttachKind, type JournalAttachment, type JournalEntry, type JournalQuery, type JournalVisibility } from "../api/journal";
 import type { CharacterSummary } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
+import { DataGioco } from "../components/DataGioco";
 import { Kv, OgTipHead, TipLayer, useOgTip } from "../components/og";
 import { InlineError, Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -320,6 +324,7 @@ function EntryCard({ e, isMaster, chars, tagsSuggest, bind, onTag, onChanged, on
         <span>{e.mine ? "Tu" : e.author_name}</span>
         {e.char_name && <> · <span className="dj-char">{e.char_name}</span></>}
         {when && <> · <time dateTime={e.created_at} title={edited ? `Modificata il ${edited}` : undefined}>{when}{edited ? " ✎" : ""}</time></>}
+        {e.data_gioco && <> · <span className="dj-gioco" title="La data di gioco della pagina">🗓 {e.data_gioco.testo}</span></>}
       </p>
       {e.body && (
         <>
@@ -384,6 +389,10 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  // D389: la data di gioco; null = quella che la pagina ha già (nuova: l'ora di adesso)
+  const [ora, setOra] = useState<number | null>(null);
+  const [cambiaData, setCambiaData] = useState(false);
+  const [oraDiPartenza, setOraDiPartenza] = useState<number | null>(entry?.ora_gioco ?? null);
   const titleRef = useRef<HTMLInputElement>(null);
   const uid = entry ? `e${entry.id}` : "new";
   // Il PG della pagina può non essere tra i propri (pagina vecchia): resta selezionabile.
@@ -415,7 +424,9 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
     const finalTags = commitTags();
     setBusy(true);
     setErr(null);
-    const draft = { title: t, body, tags: finalTags, char_id: charId, visibility: vis, pinned, attachments: toRefs(picked) };
+    if (cambiaData && ora == null) { setErr("Scrivi la data di gioco, o lascia quella di adesso."); setBusy(false); return; }
+    const draft = { title: t, body, tags: finalTags, char_id: charId, visibility: vis, pinned, attachments: toRefs(picked),
+      ...(cambiaData && ora != null ? { ora_gioco: ora } : {}) };
     // In modifica gli allegati si rimandano solo se cambiati: il server li risolverebbe di nuovo sulla scheda attuale
     // (un oggetto venduto nel frattempo farebbe fallire il salvataggio del solo testo).
     const same = entry != null && samePicks(picked, seed.picked);
@@ -430,6 +441,18 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
     } finally {
       setBusy(false);
     }
+  }
+
+  async function cominciaData() {
+    setErr(null);
+    let partenza = oraDiPartenza;
+    if (partenza == null) {
+      try { partenza = (await calendarioApi.leggi({ da: 0, a: 0 })).adesso.secondi; }
+      catch (x) { setErr(errorText(x)); return; }
+      setOraDiPartenza(partenza);
+    }
+    setOra(partenza);
+    setCambiaData(true);
   }
 
   function onKey(ev: RKeyboardEvent) {
@@ -475,6 +498,23 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
         </label>
       </div>
       <p className="hint">{VIS_HINT[vis]}</p>
+
+      <div className="field dj-data">
+        <span className="label">Data di gioco</span>
+        {cambiaData && oraDiPartenza != null ? (
+          <div className="dj-data-row">
+            <DataGioco ora={oraDiPartenza} onChange={setOra} etichetta="Data di gioco" />
+            <button type="button" className="btn ghost dj-mini" onClick={() => { setCambiaData(false); setOra(null); }}>
+              {entry ? "Lascia com'era" : "Adesso"}
+            </button>
+          </div>
+        ) : (
+          <div className="dj-data-row">
+            <span className="small">{entry ? (entry.data_gioco?.testo ?? "nessuna") : "adesso"}</span>
+            <button type="button" className="btn ghost dj-mini" onClick={cominciaData}>Un altro giorno</button>
+          </div>
+        )}
+      </div>
 
       <div className="field">
         <label className="label" htmlFor={`dj-tagin-${uid}`}>Tag {tagsLeft < LIMITS.tags && <span className="muted">({tagsLeft} liberi)</span>}</label>

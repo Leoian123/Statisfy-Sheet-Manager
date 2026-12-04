@@ -357,6 +357,15 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   la finestra adesso; una relativa segue l'orologio). Entità: pg, npc, regno, possedimento, missione, vassallaggio.
   422 per una finestra rovesciata, mancante, doppia o più lunga di 50 anni, un genere sconosciuto, un'entità che non
   c'è; 409 per un nome già usato (senza badare alle maiuscole).
+  D389: il terzo modo è **una sessione del tavolo**: `{sessione: N}` o `{sessione_ultima: true}` (segue la sessione in
+  corso); `modo: sessione`, e la porzione ha anche `sessione` (il numero, l'ultima: quella di adesso) e
+  `sessione_ultima`. Una sessione senza ora d'inizio ha `da`, `a`, `data_da`, `data_a` null e la lettura è 409. 422 per
+  una sessione che non c'è ancora, o per numero e ultima insieme.
+- **Le sessioni del tavolo** (D389, `app/sessioni.py`): `GET /api/calendario/sessioni` (tutti) → `[{id, numero,
+  ora_inizio, data, fine, data_fine, corrente}]`, dalla prima alla corrente (`fine`: l'inizio della sessione dopo che
+  ha un'ora, null per l'ultima); `PATCH /api/calendario/sessioni/{numero}` `{ora_inizio | null}`, solo il Master → lo
+  stesso elenco (404 per una sessione che non c'è ancora). L'inizio di ogni sessione è una voce del calendario
+  (genere `sessione`), per tutti.
 - `GET /api/calendario/porzioni/{id}/lettura` → `{porzione, adesso, voci, troncato, riepilogo: [{entita: {tipo, id,
   nome}|null, generi: {<genere>: {voci, cominciate, finite}}, misure: [{misura, verso, valore}]}]}`: le voci della
   porzione (con il suo filtro e la visione del suo PG) e, per entità, quante per genere (cominciate: l'ora nella
@@ -391,7 +400,7 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
   `PATCH /api/campaign/quests/{id}` non ci sono più (D244, revisione 0060): vedi «Missioni».
-- `POST /api/campaign/session` → campagna con `session`+1
+- `POST /api/campaign/session` → campagna con `session`+1; la sessione nuova comincia all'ora di gioco di adesso (D389)
 - `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
   Passo 11: `POST` accetta `razza_id` oppure `razza_nome` (creazione al volo); `race` non si scrive più (422 in `POST` e
   `PATCH`). In `Npc`: `race` = il nome della razza del catalogo ("" se non ne ha), `razza: {id, nome} | null`. D107: `race_vecchia` non c'è più.
@@ -602,7 +611,8 @@ Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Sol
   Titoli, abilità e talenti sono **quelli del catalogo che il PG possiede**, indicati per id (passo 10, D107). `ref` è un id scritto come testo:
   `item` → l'id dell'**istanza** dell'oggetto (`Character.oggetti[].id`, revisione 0049), con `detail` = «×quantità · descrizione»;
   `title` → l'id del titolo (`titolo_id`); `talent` → l'id del talento (`talento_id`); `skill` → l'id dell'**istanza** dell'abilità (`pg_abilita`, lo stesso `id` di `Character.abilita[]`), con `detail` = «tipo · Grado a cui la usa · descrizione». Un nome come `ref` → 422. L'allegato resta un'istantanea.
-- `POST /api/journal` `{title ≤120, body ≤20000, tags ≤8, char_id?, visibility, pinned, attachments ≤12: [{kind, ref}]}` → 201 `JournalEntry`.
+- `POST /api/journal` `{title ≤120, body ≤20000, tags ≤8, char_id?, visibility, pinned, attachments ≤12: [{kind, ref}], ora_gioco?}` → 201 `JournalEntry`.
+  D389: `ora_gioco` è la data di gioco della pagina (senza: l'ora di adesso; l'autore la cambia con `PATCH`); `JournalEntry` ha `ora_gioco` e `data_gioco` (letta nei calendari), null per le pagine di prima.
   Gli allegati li risolve il server in istantanee `{kind, ref, label, detail, rarity}`: 422 se l'elemento non c'è o non è dell'utente;
   un tiro segreto solo su pagina privata. Max `JOURNAL_MAX_ENTRIES` (1000) pagine per utente.
 - `PATCH /api/journal/{id}` (autore) stessi campi + `version`: 409 se cambiata nel frattempo. `DELETE /api/journal/{id}` → 204.

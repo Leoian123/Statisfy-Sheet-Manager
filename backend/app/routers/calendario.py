@@ -14,7 +14,11 @@
 - Le porzioni (D387, app/porzioni.py), solo il Master: `GET /api/calendario/porzioni`, `POST` {nome, da_ora, a_ora |
   prima_s, dopo_s, generi, entita: [{tipo, id}], pg_id}, `PATCH /porzioni/{id}` (i campi inviati), `DELETE`;
   `GET /porzioni/{id}/lettura` (le voci e il riepilogo per entità); `GET /api/calendario/confronto?a=&b=` (due
-  porzioni affiancate, entità per entità, con la differenza B − A).
+  porzioni affiancate, entità per entità, con la differenza B − A). Il terzo modo della finestra è una sessione
+  del tavolo (D389): `sessione` (il numero) o `sessione_ultima: true`.
+- Le sessioni del tavolo (D389, app/sessioni.py): `GET /api/calendario/sessioni` (tutti: numero, ora d'inizio, fine);
+  `PATCH /api/calendario/sessioni/{numero}` {ora_inizio | null}, solo il Master: scrive o corregge l'ora d'inizio,
+  anche di una sessione passata. «Nuova sessione» (`POST /api/campaign/session`) ne apre una all'ora di adesso.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from .. import accesso, decisioni
 from .. import porzioni as PZ
+from .. import sessioni as SS
 from .. import calendario as CAL
 from .. import eventi as EV
 from .. import inneschi as IN
@@ -158,6 +163,8 @@ class PorzioneIn(BaseModel):
     a_ora: int | None = Field(None, ge=0)
     prima_s: int | None = Field(None, ge=0)
     dopo_s: int | None = Field(None, ge=0)
+    sessione: int | None = Field(None, ge=1)
+    sessione_ultima: bool | None = None
     generi: list[str] | None = None
     entita: list[dict] | None = Field(None, max_length=PZ.ENTITA_MAX)
     pg_id: int | None = None
@@ -221,3 +228,29 @@ def leggi_porzione(pid: int, db: Session = Depends(get_db)):
 @router.get("/confronto", dependencies=[Depends(require_master)])
 def confronto(a: int, b: int, db: Session = Depends(get_db)):
     return _pz(db, PZ.confronta, db, _porzione(db, a), _porzione(db, b))
+
+
+# ---------------------------------------------------------------- le sessioni del tavolo (D389)
+
+class SessioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ora_inizio: int | None = Field(..., ge=0)
+
+
+@router.get("/sessioni", dependencies=[Depends(current_user)])
+def sessioni(db: Session = Depends(get_db)):
+    return SS.elenco(db)
+
+
+@router.patch("/sessioni/{numero}", dependencies=[Depends(require_master)])
+def correggi_sessione(numero: int, data: SessioneIn, db: Session = Depends(get_db)):
+    try:
+        SS.correggi(db, numero, data.ora_inizio)
+    except SS.SessioneNonTrovata as e:
+        db.rollback()
+        raise HTTPException(404, str(e)) from None
+    except SS.SessioneNonValida as e:
+        db.rollback()
+        raise HTTPException(422, str(e)) from None
+    db.commit()
+    return SS.elenco(db)

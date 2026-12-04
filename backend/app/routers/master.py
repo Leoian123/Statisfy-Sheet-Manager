@@ -37,8 +37,10 @@ def get_campaign(db: Session = Depends(get_db)):
 
 @router.post("/campaign/session")
 def next_session(db: Session = Depends(get_db)):
-    c = _campaign(db)
-    c.session += 1
+    """«Nuova sessione»: comincia all'ora di gioco di adesso (D389, app/sessioni.py)."""
+    from .. import sessioni
+    _campaign(db)
+    c = sessioni.apri(db)
     db.commit()
     return campaign_out(c)
 

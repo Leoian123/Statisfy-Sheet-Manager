@@ -81,6 +81,9 @@
 .dj-comp-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; min-width: 0; }
 .dj-f-char { flex: 1 1 180px; }
 .dj-comp-row .dj-seg { width: auto; }
+/* D389: la data di gioco della pagina */
+.dj-data-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dj-gioco { white-space: nowrap; }
 .dj-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); cursor: pointer; min-height: 36px; }
 .dj-check input { width: 16px; height: 16px; accent-color: var(--gold); }
 .dj-tagbox {

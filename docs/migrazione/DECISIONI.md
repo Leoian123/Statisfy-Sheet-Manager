@@ -3400,6 +3400,17 @@ L'autore (04/12), sul passo 7 dello studio del calendario ([STUDIO_CALENDARIO.md
 
 ---
 
+## D389 — Il calendario, passo 8: le sessioni con l'ora di gioco, il diario datato
+
+L'autore (04/12), sul passo 8 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)); C11, D380:
+
+- **Una porzione può essere una sessione del tavolo**, scelta per numero, oppure **«l'ultima»**, che segue sempre la sessione in corso: dall'ora di gioco a cui è cominciata all'inizio della successiva (o ad adesso).
+- **La data di gioco di una pagina del diario** è l'ora di adesso quando la si scrive, e **l'autore la può correggere** (per raccontare un giorno passato).
+- **L'inizio di ogni sessione è una voce del calendario**, vista da tutti, Master e giocatori.
+- **Le sessioni già giocate**: quella in corso prende l'ora di adesso; **il Master può scrivere o correggere l'ora d'inizio di ogni sessione**, anche passata.
+
+---
+
 ## Scelte tecniche
 
 Prese da chi implementa secondo D31. Nessuna cambia ciò che succede al tavolo. Da rileggere tutte insieme alla fine.
@@ -5637,6 +5648,16 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5085. **In uno scontro** i combattenti vivono i turni nel motore: a ogni round che fa avanzare l'orologio hanno vissuto fino all'ora nuova. Finché lo scontro è aperto non recuperano a riposo il tempo che passa fuori (il Master che lo fa passare per un altro): il loro tempo è quello dello scontro. «Annulla» che riporta indietro l'orologio non rifà vivere nulla.
 5086. **L'orologio indietro** (D269, D270) non toglie il tempo vissuto: chi ha vissuto oltre riprende a vivere quando l'orologio lo supera di nuovo.
 5087. **Un esemplare morto** non vive, ma il tempo passa anche per lui: rianimato, non recupera il tempo da morto.
+
+**D389 — le sessioni con l'ora di gioco, il diario datato (il calendario, passo 8)**
+
+5090. **Le sessioni** stanno in una tabella loro (`sessione_tavolo`, revisione 0093): il numero e l'ora di gioco d'inizio (vuota: non si sa). Il contatore resta `Campaign.session`; «Nuova sessione» (`sessioni.apri`) lo fa crescere e scrive la riga all'ora di adesso. La revisione (e il seed) dà una riga a ogni sessione da 1 alla corrente: la corrente all'ora di adesso, le altre vuote.
+5091. **Il Master scrive o toglie l'ora d'inizio** di una sessione già cominciata (`PATCH /api/calendario/sessioni/{numero}`); una sessione che non c'è ancora è 404. L'elenco lo leggono tutti.
+5092. **Una sessione dura** dal suo inizio a un secondo prima dell'inizio della prima sessione dopo che ha un'ora; l'ultima fino ad adesso. Se l'orologio è tornato indietro la finestra non è mai più corta di un istante.
+5093. **La porzione di sessione** è un terzo modo della finestra (`sessione_numero` o `sessione_ultima`; il vincolo della tabella dice i tre modi): mandarne uno toglie gli altri. Una sessione senza ora d'inizio ha la porzione ma non la finestra: la lettura (e il confronto) è 409 finché il Master non la scrive.
+5094. **La voce del calendario** è «Sessione N» all'ora d'inizio, genere «sessione», di nessuna entità (il mondo), per tutti; il dato è la riga della sessione, per id.
+5095. **La pagina del diario** ha `ora_gioco`: nuova, l'ora di adesso (o quella mandata); l'autore la cambia con `PATCH`. Le pagine di prima non l'hanno. L'API la dà già letta nei calendari (`data_gioco`); il raggruppamento per numero di sessione resta.
+5096. **Le schermate**: sotto le porzioni, le sessioni dalla più recente con l'ora d'inizio e la matita per scriverla (`DataGioco`); il modulo della porzione ha il terzo modo con la scelta della sessione o dell'ultima. Nel diario la data di gioco è sulla riga della pagina; il compositore dice «adesso» (o la data della pagina) e «Un altro giorno» apre i campi della data.
 
 ## Domande aperte
 

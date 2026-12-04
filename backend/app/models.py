@@ -297,6 +297,8 @@ class JournalEntry(Base):
     visibility: Mapped[str] = mapped_column(String(10), default="privato")
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
     session: Mapped[int] = mapped_column(Integer, default=1)
+    # D389 (revisione 0093): l'ora di gioco della pagina (quella a cui è scritta, l'autore la corregge); None = prima
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     created_at: Mapped[str] = mapped_column(String(40), default="")
     updated_at: Mapped[str] = mapped_column(String(40), default="")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -2945,12 +2947,18 @@ class Porzione(Base):
     del Master. La finestra è fissa (`da_ora`, `a_ora`: secondi dell'orologio) o relativa all'adesso (`prima_s` prima
     e `dopo_s` dopo: «gli ultimi 30 giorni» si sposta con l'orologio). `generi` = i generi delle voci (vuoto: tutti);
     `entita` = [{tipo, id}] (vuoto: tutte; una voce passa se ne tocca una). `pg_id` = guardare come quel PG (ciò che
-    sa, la visione); None = tutto. La lettura e il confronto sono in app/porzioni.py."""
+    sa, la visione); None = tutto. La lettura e il confronto sono in app/porzioni.py.
+    D389 (revisione 0093): il terzo modo è **una sessione del tavolo** (`sessione_numero`) o **l'ultima**
+    (`sessione_ultima`, segue la sessione in corso): dall'ora a cui è cominciata all'inizio della successiva."""
     __tablename__ = "porzione"
     __table_args__ = (
         CheckConstraint("(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL "
-                        "AND a_ora >= da_ora) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL "
-                        "AND dopo_s IS NOT NULL AND prima_s >= 0 AND dopo_s >= 0)", name="finestra"),
+                        "AND a_ora >= da_ora AND sessione_numero IS NULL AND sessione_ultima = 0) "
+                        "OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL AND dopo_s IS NOT NULL "
+                        "AND prima_s >= 0 AND dopo_s >= 0 AND sessione_numero IS NULL AND sessione_ultima = 0) "
+                        "OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NULL AND dopo_s IS NULL "
+                        "AND ((sessione_numero IS NOT NULL AND sessione_numero >= 1 AND sessione_ultima = 0) "
+                        "OR (sessione_numero IS NULL AND sessione_ultima = 1)))", name="finestra"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nome: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
@@ -2958,6 +2966,8 @@ class Porzione(Base):
     a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     prima_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     dopo_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    sessione_numero: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    sessione_ultima: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     generi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     entita: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
@@ -2983,3 +2993,18 @@ class TempoVissuto(Base):
     ora: Mapped[int] = mapped_column(Integer, nullable=False)
     npc: Mapped["Npc | None"] = relationship(foreign_keys=[npc_id])
     creatura: Mapped["CreaturaIstanza | None"] = relationship(foreign_keys=[creatura_id])
+
+
+class SessioneTavolo(Base):
+    """**Una sessione del tavolo** (C11, D380, D389; revisione 0093): il suo numero (come `Campaign.session`) e l'ora
+    di gioco a cui è cominciata (`ora_inizio`; None = non si sa, la scrive il Master). «Nuova sessione» ne apre una
+    all'ora di adesso. Una porzione può essere una sessione (dal suo inizio a quello della successiva); il calendario
+    ne mostra l'inizio. Le funzioni sono in app/sessioni.py."""
+    __tablename__ = "sessione_tavolo"
+    __table_args__ = (
+        CheckConstraint("numero >= 1", name="numero"),
+        CheckConstraint("ora_inizio IS NULL OR ora_inizio >= 0", name="ora_inizio"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    numero: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
+    ora_inizio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
