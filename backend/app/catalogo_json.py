@@ -22,7 +22,12 @@ regole del Master. Mai PG, PNG, istanze, scontri, missioni: un test controlla ch
      "voci": [{"tipo", "sottotipo"?, "nome", "id"?, "descrizione"?, "stato"?, "x_ciclo"?, "alias"?: [testi],
                "dati"?: {colonna: valore}, "righe"?: {tabella: [{colonna: valore}]}}],
      "combinazioni_status": [{"status_a_id": rif, "status_b_id": rif, "risultato_id": rif | null}],
-     "regole": {chiave: numero}}
+     "regole": {chiave: numero},
+     "rarita": [{"chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello"}],
+     "derivate": [{"chiave", "nome", "formato", "formula", "parametri", "tetto", …}]}
+
+La scala delle rarità (D413) e le derivate (D412) viaggiano per chiave, come le regole: l'import le crea o le
+aggiorna (le rarità per prime, perché le voci le indicano), mai le toglie.
 
 Le colonne hanno i nomi del DB; una colonna che indica una voce vale un riferimento, una formula vale la formula
 intera (`{"base", "fonte", "termini": [...]}`). Dentro i campi JSON (la meccanica di un'abilità) un `voce:<id>` e
@@ -44,6 +49,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import catalogo, mech, modificatori, regole
+from . import derivate as DV
+from . import rarita as RA
 from .db import Base
 from .models import _STATI_VOCE, _TIPI_VOCE
 
@@ -93,7 +100,7 @@ SATELLITI = {
 }
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.
-ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola")
+ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola", "rarita", "derivata")
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
 FUORI = frozenset((
@@ -342,12 +349,14 @@ def esporta(db: Session) -> dict:
     """Tutto il catalogo, nel formato del modulo."""
     e = _Esporta(db)
     return {"formato": FORMATO, "versione": VERSIONE, "esportato_at": _ora(), "voci": e.voci(),
-            "combinazioni_status": e.combinazioni(), "regole": e.regole()}
+            "combinazioni_status": e.combinazioni(), "regole": e.regole(), "rarita": RA.esporta(db),
+            "derivate": DV.esporta(db)}
 
 
 def uguali(a: dict, b: dict) -> bool:
     """Due export dicono lo stesso catalogo (salvo gli id e la data)."""
-    return all(_senza_id(a.get(k)) == _senza_id(b.get(k)) for k in ("voci", "combinazioni_status", "regole"))
+    return all(_senza_id(a.get(k)) == _senza_id(b.get(k))
+               for k in ("voci", "combinazioni_status", "regole", "rarita", "derivate"))
 
 
 # ---------------------------------------------------------------- import
@@ -385,6 +394,8 @@ class _Importa:
         self.abbozzi: list[dict] = []
         self.non_trovate: list[dict] = []
         self.regole_out: list[dict] = []
+        self.rarita_out: list[dict] = []
+        self.derivate_out: list[dict] = []
         self.combinazioni = {"nuove": 0, "gia": 0}
         self.errori: list[str] = []
         self.statistiche_nuove: list[int] = []
@@ -401,7 +412,8 @@ class _Importa:
             raise FileNonValido(f"Il file non è un export del catalogo (formato «{FORMATO}»).")
         if dati.get("versione") != VERSIONE:
             raise FileNonValido(f"Versione del formato non supportata: {dati.get('versione')!r} (questa è la {VERSIONE}).")
-        for k, tipo in (("voci", list), ("combinazioni_status", list), ("regole", dict)):
+        for k, tipo in (("voci", list), ("combinazioni_status", list), ("regole", dict), ("rarita", list),
+                        ("derivate", list)):
             if k in dati and not isinstance(dati[k], tipo):
                 raise FileNonValido(f"«{k}» deve essere {'un elenco' if tipo is list else 'un oggetto'}.")
         if len(dati.get("voci") or []) > VOCI_MAX:
@@ -709,6 +721,8 @@ class _Importa:
     # ------------------------------------------------ il giro intero
 
     def esegui(self) -> None:
+        self.voce_in_corso = "scala delle rarità"
+        self._per_chiave("rarita", RA.imposta, (RA.RaritaNonValida,), self.rarita_out, "Rarità")
         voci = self.file.get("voci") or []
         viste: dict[tuple, int] = {}
         piano: list[tuple[dict, dict, int | None]] = []  # (voce del file, riga del rapporto, id se c'è)
@@ -764,6 +778,8 @@ class _Importa:
         self.voce_in_corso = "combinazioni fra status"
         self._combinazioni()
         self._regole()
+        self.voce_in_corso = "derivate"
+        self._per_chiave("derivate", DV.imposta, (DV.FormulaNonValida,), self.derivate_out, "Derivata")
         for sid in self.statistiche_nuove:
             if sid in self.ix.per_id:
                 modificatori.copri_statistica(self.db, sid)
@@ -858,6 +874,27 @@ class _Importa:
             self.regole_out.append({"chiave": chiave, "esito": "crea" if prima is None else
                                     ("invariata" if prima == dopo else "aggiorna"), "da": prima, "a": dopo})
 
+    def _per_chiave(self, sezione: str, imposta: Callable, errori: tuple, out: list[dict], nome: str) -> None:
+        """Le righe di una sezione per chiave (rarità, derivate): ognuna in un savepoint."""
+        for x in self.file.get(sezione) or []:
+            chiave = x.get("chiave") if isinstance(x, dict) else None
+            if isinstance(x, dict) and self.modo == "salta":
+                esiste = (RA.esporta if sezione == "rarita" else DV.esporta)(self.db)
+                if any(r["chiave"] == chiave for r in esiste):
+                    out.append({"chiave": chiave, "esito": "salta"})
+                    continue
+            sp = self.db.begin_nested()
+            try:
+                if not isinstance(x, dict):
+                    raise ValueError("ogni riga è un oggetto con la sua chiave.")
+                esito = imposta(self.db, chiave, {k: v for k, v in x.items() if k != "chiave"})
+                sp.commit()
+            except (*errori, IntegrityError, ValueError, TypeError) as ex:
+                sp.rollback()
+                self.errori.append(f"{nome} «{chiave}»: {_messaggio(ex)}")
+                continue
+            out.append({"chiave": chiave, "esito": "invariata" if esito == "uguale" else esito})
+
     def rapporto(self, applicato: bool) -> dict:
         conta = {k: 0 for k in ("crea", "aggiorna", "invariata", "salta", "errore")}
         for r in self.voci_out:
@@ -867,9 +904,11 @@ class _Importa:
             "applicato": applicato, "modo": self.modo,
             "contatori": {**conta, "abbozzi": len(self.abbozzi), "non_trovate": len(self.non_trovate),
                           "regole": sum(1 for r in self.regole_out if r["esito"] in ("crea", "aggiorna")),
-                          "combinazioni": self.combinazioni["nuove"], "errori": len(errori)},
+                          "combinazioni": self.combinazioni["nuove"], "errori": len(errori),
+                          "rarita": sum(1 for r in self.rarita_out if r["esito"] in ("crea", "aggiorna")),
+                          "derivate": sum(1 for r in self.derivate_out if r["esito"] in ("crea", "aggiorna"))},
             "voci": self.voci_out, "abbozzi": self.abbozzi, "non_trovate": self.non_trovate,
-            "regole": self.regole_out, "errori": errori,
+            "regole": self.regole_out, "rarita": self.rarita_out, "derivate": self.derivate_out, "errori": errori,
         }
 
 

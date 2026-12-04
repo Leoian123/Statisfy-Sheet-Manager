@@ -66,8 +66,8 @@ def _rarita(v) -> str | None:
     """La rarità di un titolo: la **chiave** del vocabolario chiuso, oppure vuota = non ancora definita (D6)."""
     if v is None or v == "":
         return None
-    if v not in rules.RARITA_CHIAVI:
-        raise TitoloNonValido(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITA_CHIAVI)}.")
+    if v not in rules.rarita_chiavi():
+        raise TitoloNonValido(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
     return v
 
 

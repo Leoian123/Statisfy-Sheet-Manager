@@ -45,7 +45,7 @@ def mod(tipo, valore, effetto, ordine=0, nome="x", **bersaglio) -> dict:
 def bonus_fortuna(mods, fortuna=1500) -> dict:
     """L'esito del Bonus Fortuna (Fortuna / divisore, divisore 100) con quei modificatori."""
     c = {"stats": [{"code": "LCK", "stat_id": LCK, "flags": ["fortuna"], "iniziale": fortuna}]}
-    d = next(x for x in rules.DERIVED if x.get("key") == "bonusFortuna")
+    d = next(x for x in rules.derived_defs() if x.get("key") == "bonusFortuna")
     return rules.derivata_esito(d, rules.con_modificatori(c, mods) if mods else c)
 
 

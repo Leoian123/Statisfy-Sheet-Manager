@@ -267,19 +267,6 @@ export interface CharacterSummary {
 
 /** `chiave` = la chiave stabile della scala chiusa (passo 9); `name` e `key` sono quelli di prima. */
 export interface RarityDef { name: string; key: string; chiave?: string; grade: number; weapon_base: [number, number | null]; creature_mult: number }
-/** Una classe della modalità dimostrativa (src/api/mock.ts). Il programma vero legge le classi dal catalogo
- *  (`ClasseCreazione` in src/api/classi.ts): `RulesConfig` non le porta più (passo 11). */
-export interface ClassDef {
-  id: number;
-  name: string;
-  skill: string;
-  skill_text: string;
-  cost: string;
-  cooldown: number;
-  /** l'equipaggiamento iniziale, solo da leggere (come `classe.equip_iniziale`): diventa una concessione di oggetti
-   *  con il pacchetto B (D170). Non è un inventario: gli oggetti sono copie del catalogo (revisione 0049). */
-  equip: { name: string; type?: string; weight?: number; stats_text?: string }[];
-}
 export interface SlotDef { key: SlotKey; label: string; side: "left" | "right" | "bottom" }
 /** Un regno come lo mostra la scheda (D291, D298): per id, con il nome di adesso. */
 export interface RegnoBreve { id: number; nome: string; archiviato: boolean }

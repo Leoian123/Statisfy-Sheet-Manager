@@ -37,7 +37,46 @@ def load_secret() -> str:
 
 
 SECRET = load_secret()
+DB_URL_IMPOSTATO = "STATISFY_DB_URL" in os.environ
 DATABASE_URL = os.environ.get("STATISFY_DB_URL", f"sqlite:///{(BACKEND_DIR / 'statisfy.db').as_posix()}")
+FLAG_DB_VERO = "--anche-il-db-vero"
+
+
+class DBVeroProtetto(RuntimeError):
+    """Un comando che svuota o semina si è fermato: puntava al DB vero."""
+
+
+def _file_in_backend(url: str) -> Path | None:
+    """Il file SQLite dell'URL, se sta nella cartella backend (il DB vero, le sue copie datate, i ripristini)."""
+    from sqlalchemy.engine import make_url
+    try:
+        u = make_url(url)
+    except Exception:  # noqa: BLE001  un URL che non si legge non è il DB vero
+        return None
+    if not u.drivername.startswith("sqlite") or not u.database or u.database == ":memory:":
+        return None
+    f = Path(u.database).resolve()
+    return f if f.parent == BACKEND_DIR else None
+
+
+def proteggi_db_vero(azione: str, url: str | None = None, *, anche_il_db_vero: bool = False) -> None:
+    """Guardia dei comandi che svuotano o seminano (`python -m app.seed`, `--reset`, `migrations.runner.svuota`
+    e `azzera`). Si ferma, prima di toccare qualsiasi cosa, se `STATISFY_DB_URL` non è impostato (il comando
+    andrebbe sul DB di default, `backend/statisfy.db`) o se l'URL è un file `.db` della cartella backend.
+    Passa solo con il flag esplicito `--anche-il-db-vero`. L'avvio del server non passa di qui: semina solo un
+    DB vuoto, e le migrazioni fanno prima una copia datata."""
+    if anche_il_db_vero:
+        return
+    url = url or DATABASE_URL
+    if not DB_URL_IMPOSTATO and url == DATABASE_URL:
+        motivo = f"STATISFY_DB_URL non è impostato: il comando andrebbe sul DB di default ({url})"
+    elif (f := _file_in_backend(url)) is not None:
+        motivo = f"il DB indicato è un file della cartella backend ({f.name})"
+    else:
+        return
+    raise DBVeroProtetto(
+        f"Fermato prima di {azione}: {motivo}. Punta STATISFY_DB_URL su un DB di prova "
+        f"(es. sqlite:///C:/percorso/prova.db); per agire davvero sul DB vero aggiungi {FLAG_DB_VERO}.")
 TOKEN_HOURS = 12
 BCRYPT_ROUNDS = int(os.environ.get("STATISFY_BCRYPT_ROUNDS", "12"))
 # Ambiente: "production" spegne /docs e /openapi.json e aggiunge HSTS; altrimenti sviluppo

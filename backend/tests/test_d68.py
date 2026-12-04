@@ -144,7 +144,7 @@ def test_forge_encounter_rows(client, master):
     meta = chiedi(client, master, "GET", "/api/forge/meta", 200)
     assert {"id": lupo, "nome": "Lupo delle nevi", "alias": [], "livello_base": 3, "rarita": "raro",
             "rarita_nome": "Raro", "taglia": None} in meta["bestiario"]
-    assert [r["chiave"] for r in meta["rarities"]] == list(rules.RARITA_CHIAVI)
+    assert [r["chiave"] for r in meta["rarities"]] == list(rules.rarita_chiavi())
     voce = salva(client, master,
                  {"creatura_id": lupo, "name": "Lupo delle nevi", "count": 2, "size": "Normale"},             # proposti
                  {"creatura_id": lupo, "name": "Capobranco", "level": 10, "rarity": "Epico", "count": 1},     # scritti

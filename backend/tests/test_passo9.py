@@ -91,8 +91,8 @@ def status_id(nome: str) -> int:
 # ---------------------------------------------------------------- la rarità (D18, SCHEMA §10)
 
 def test_rarity_is_a_closed_ordered_vocabulary_with_stable_keys():
-    assert rules.RARITA_CHIAVI == models._RARITA == tuple(rules.RARITA_REGOLE)
-    assert rules.RARITA_CHIAVI == ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
+    assert rules.rarita_chiavi() == tuple(r["chiave"] for r in rules.scala_rarita())  # D413: il catalogo delle rarità
+    assert rules.rarita_chiavi() == ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
     assert [r["nome"] for r in rules.rarita_vocabolario()][:2] == ["Comune", "Non comune"]
     assert [r["grado"] for r in rules.rarita_vocabolario()] == list(range(1, 9))
     # un nome di prima si riconosce in un punto solo; ciò che non è una rarità resta tale
@@ -100,7 +100,7 @@ def test_rarity_is_a_closed_ordered_vocabulary_with_stable_keys():
         ["non_comune", "non_comune", "non_comune", "leggendario"]
     assert rules.rarita_chiave("Rarissimo") is None and rules.rarita_chiave(None) is None
     # i dati di regole sono indicizzati per chiave, fuori dal vocabolario
-    assert rules.rarity_info("Non Comune")["creature_mult"] == 8 == rules.RARITA_REGOLE["non_comune"]["creature_mult"]
+    assert rules.rarity_info("Non Comune")["creature_mult"] == 8 == next(r for r in rules.scala_rarita() if r["chiave"] == "non_comune")["molt_creatura"]
     assert rules.rarita_grado("divino") == 8 and rules.rarity_step("Raro", 1) == "Epico"
     assert rules.rules_config()["rarita"] == rules.rarita_vocabolario()
 
@@ -519,7 +519,7 @@ def test_revision_constants_equal_the_app_seed():
     assert (rev.SEED_PASSIVA["nome"], rev.SEED_PASSIVA["descrizione"]) == (s["passiva"]["nome"], r39.PRIMA["passiva"])
     assert (rev.SEED_ATTIVA["nome"], rev.SEED_ATTIVA["descrizione"]) == (s["attiva"]["nome"], r39.PRIMA["attiva"])
     assert {k: rev.SEED_TITOLO[k] for k in ("nome", "unico", "descrizione")} == {k: s["titolo"][k] for k in ("nome", "unico", "descrizione")}
-    assert rev.RARITA == rules.RARITA_CHIAVI and set(rev.NOMI_DI_PRIMA) == set(rules.RARITA_CHIAVI)
+    assert rev.RARITA == rules.rarita_chiavi() and set(rev.NOMI_DI_PRIMA) == set(rules.rarita_chiavi())
 def test_revision_mech_equals_what_the_ability_catalog_saves(client, master):
     """La meccanica che la 0018 scrive per l'attiva «All In» è quella che il catalogo delle abilità salva."""
     from app import abilita as AB

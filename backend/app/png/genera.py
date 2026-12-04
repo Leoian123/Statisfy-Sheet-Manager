@@ -320,7 +320,7 @@ def comparse(luogo: dict, quante: int, ruoli: list[str] | None = None, seme: int
 def stat_automatica(livello: int) -> int:
     """Valore automatico di una statistica base per un personaggio di quel livello, con il conto delle partite
     (Progressione §2: 10 alla creazione, +1 a ogni level up; a livello 2 si ha 11)."""
-    return R.CREATION["base"] + (max(1, int(livello)) - 1) * R.LEVEL["auto_per_level"]
+    return R.creation()["base"] + (max(1, int(livello)) - 1) * R.level_up()["auto_per_level"]
 
 
 def profilo_numerico(s: dict, cat: D.Catalogo | None = None) -> dict:
@@ -352,7 +352,7 @@ def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
     modello = reg.get("modello_numeri_png") or "creatura"
     if modello == "personaggio":
         p = profilo_numerico(s, cat)
-        stats = [{"code": k, "iniziale": R.CREATION["base"], "levelup": p["_base"] - R.CREATION["base"],
+        stats = [{"code": k, "iniziale": R.creation()["base"], "levelup": p["_base"] - R.creation()["base"],
                   "altro": p[k] - p["_base"]} for k in D.STATISTICHE]
         # Modello «personaggio»: vita, mana e stamina sono i massimi delle risorse di sistema di una scheda con
         # quelle statistiche. Le formule sono dati del catalogo (passo 4): le calcola `massimi(righe)`, che chi ha

@@ -103,8 +103,8 @@ def per_nome(db: Session, nome) -> Classe | None:
 def _rarita(v) -> str | None:
     if v is None or v == "":
         return None
-    if v not in rules.RARITA_CHIAVI:
-        raise ClasseNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITA_CHIAVI)}.")
+    if v not in rules.rarita_chiavi():
+        raise ClasseNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
     return v
 
 

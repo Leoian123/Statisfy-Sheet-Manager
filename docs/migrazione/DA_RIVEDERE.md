@@ -322,7 +322,7 @@ SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezi
       («master» o «giocatori»): chi legge riceve solo le sue.
 14. **Il valore di una risorsa per difetto vale anche nei registri degli scontri** (D54): a parità di valore, una riga
     «HP 17.129» di prima ora dice «HP 17.128». Nel confronto sui dati reali sono 152 righe su 3.547.
-15. **La finta API del frontend** (`npm run dev:mock`) non ha status addosso: lì il danno non passa da nessuno scudo.
+15. **La finta API del frontend** (`npm run dev:mock`) non ha status addosso: lì il danno non passa da nessuno scudo. *Chiuso da D411: il mock non c'è più.*
 16. **D39 per gli status** («il tempo consuma gli effetti, e gli effetti agiscono») è coperto così: le durate scalano
     dal passo 6b, gli effetti per turno agiscono da questo (D48), le ricariche dal 6c-1.
 17. **La «Fine turno» della plancia senza un contesto del turno di scontro** (se il Master lo archiviasse) fa scalare
@@ -748,7 +748,7 @@ Riassunto in [PASSO11.md](archivio/PASSO11.md).
 9. **Abilità iniziale, equipaggiamento e talenti di una classe della Forgia restano testo** nella voce di libreria (scelta 924). `abLib` sceglie ancora una skill della libreria per nome, dentro il wizard.
 10. **I modelli di razza della Forgia non sono nel catalogo** (scelta 910): salvando «Elfi di Eldermoor» nasce una razza diversa da «Elfo».
 11. **Il diario e gli altri testi liberi** che nominano una classe o una razza restano testo.
-12. **La modalità dimostrativa del frontend** (`npm run dev:mock`) non ha i cataloghi: lì la classe resta un testo e le classi un elenco.
+12. **La modalità dimostrativa del frontend** (`npm run dev:mock`) non ha i cataloghi: lì la classe resta un testo e le classi un elenco. *Chiuso da D411: il mock non c'è più.*
 13. **La richiesta `voce_catalogo` copre solo classi e razze** (scelta 919). D13 la nomina per «voci di catalogo proposte dai giocatori» in generale.
 14. **Tornando alla revisione di prima le voci restano nel catalogo** senza la loro tabella (scelta 925), come «Re dei Giochi» per la 0018.
 15. **Unione con il passo 10**: vedi PASSO11.md, «Rimane da fare».
@@ -2075,7 +2075,7 @@ Non fatto:
 - Il **contratto di vassallaggio** (che cosa il PG deve al signore, D306) non si mostra: gli inneschi hanno testi del Master.
 - La **storia** dei possedimenti (passaggi di mano) non si mostra al giocatore: nomina altri titolari.
 - **Plancia di gioco**: nessun collegamento ai regni (la plancia è già piena; c'è quello della scheda).
-- **Modalità mock** (`npm run dev:mock`): `api/mock.ts` non risponde a `/regni/pubblici` né a `/regni/pg/…`, la pagina mostra l'errore.
+- **Modalità mock** (`npm run dev:mock`): `api/mock.ts` non risponde a `/regni/pubblici` né a `/regni/pg/…`, la pagina mostra l'errore. *Chiuso da D411: il mock non c'è più.*
 - Percezione graduale (D308) e mappa: contratti, come prima.
 
 ## D329–D332: una sola entità (revisione 0070, scelte 4200–4217)
@@ -2181,7 +2181,7 @@ Domande:
 Non fatto:
 
 - Le viste del giocatore (organizzazioni e reputazione del suo PG): le fa un altro passo.
-- Modalità mock (`npm run dev:mock`): `api/mock.ts` non risponde a `/organizzazioni` né a `/reputazione`.
+- Modalità mock (`npm run dev:mock`): `api/mock.ts` non risponde a `/organizzazioni` né a `/reputazione`. *Chiuso da D411: il mock non c'è più.*
 
 ## D340–D343: maledizioni (revisione 0073)
 

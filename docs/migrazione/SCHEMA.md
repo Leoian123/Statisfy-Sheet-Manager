@@ -266,7 +266,7 @@ Passo 6c-3:
 - Ciò che danno tutte e quattro sono **concessioni** (§3.7b) e, da D113 §3 (revisione `0038`), **statistiche**: un bonus fisso senza condizioni a una statistica è una riga di `fonte_statistica` (§3.7e), non più una passiva. **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. **Nessuna ha flag di comportamento** (D83): «Incantatore» è un'abilità passiva che porta il flag `incantatore`, concessa dalla classe.
 - Sulla voce resta ciò che dice come si mostra o si propone nel catalogo: `rarita`, `unico`, `scelta_creazione`. L'equipaggiamento iniziale (`equip_iniziale`, tolto dalla revisione `0050`) è una concessione di oggetti (D170).
 
-**Rarità**: vocabolario chiuso e ordinato del motore, non una tabella. Ogni livello ha una chiave stabile e un nome mostrato (§10).
+**Rarità**: dalla revisione `0101` (**D413**) è un catalogo, la tabella `rarita` (§3.7f): le colonne `rarita` la indicano per chiave (foreign key verso `rarita.chiave`, non più un CHECK). Ogni gradino ha una chiave stabile e un nome mostrato (§10).
 
 **Com'è stato fatto (passo 10).**
 - `talento` (`rarita` chiave o NULL), `pg_talento` e `roll_talento` (il talento allegato a un tiro, per id), revisione `0019`. Una sola funzione per tabella: `app/talenti.py`.
@@ -349,6 +349,13 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 
 ### 3.7d `regola` (D26, D88, D89)
 `(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401. Dalla revisione `0074` (D345) anche `crescita_<rarità>`, una per gradino della scala: quanto la rarità della specie moltiplica la crescita per livello delle sue statistiche (partenza: comune 1, poi +0,25 per gradino, divino 2,75). Scelta 4322.
+
+**Dalla revisione `0101` (D410)** anche i numeri del gioco che erano ancora nel codice: 47 regole (`magia_…`, `miracolo_…`, `morte_…`, `creazione_…`, `livello_…`, `creatura_…`, `taglia_…`, `scala_…`, `difficolta_…`, `bottino_…`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max`), elencate in `regole.NUMERI_DEL_GIOCO` con il valore di prima. Le funzioni pure le leggono dal **quadro della richiesta** (`app/quadro.py`: regole, rarità e derivate lette una volta per richiesta; fuori da una richiesta, il seme). Scelte 5300–5304.
+
+### 3.7f `rarita` e `derivata`: la scala e le derivate come catalogo (D412, D413, revisione `0101`)
+- **`rarita`** `(id, chiave UNIQUE, nome, ordine ≥ 1, arma_base_min ≥ 0, arma_base_max ≥ 0, molt_creatura ≥ 0, fino_al_livello NULL ≥ 0)`: un gradino della scala. `ordine` non è unico. Le otto colonne `rarita` (`creatura`, `titolo`, `concessione`, `talento`, `pg_talento`, `classe`, `missione`, `missione_ricompensa`) hanno una foreign key verso `rarita.chiave`. Il solo modulo che la scrive è `app/rarita.py`. Scelte 5320–5324.
+- **`derivata`** `(id, chiave UNIQUE, nome, formato CHECK (kg, pct, mult, int, int1, dec, permin), fonte, ordine, prima_delle_rigenerazioni BOOL, solo_flag NULL, parametri JSON, tetto NULL ≥ 0, formula JSON, testo NULL, coda_formula NULL, coda_spiegazione NULL, nota NULL)`: una statistica derivata della scheda. La formula è un albero di espressione (la grammatica è in `app/derivate.py`: numero, `parametro`, `stat`, `somma`, `per`, `giu`, `se`, `se_flag`, `divisore_magico`), valutato e scritto senza mai eseguire testo. Il solo modulo che la scrive è `app/derivate.py`. Scelte 5310–5314.
+- Il seme delle due tabelle è in `app/seme/catalogo.json` (**D414**), lo stesso per il seed e per la revisione.
 
 ### 3.7e `fonte_statistica` e `dono_statistica` (D113 §3, revisione `0038`)
 - **`fonte_statistica`**: `(id, fonte_id FK voce, statistica_id FK statistica, valore REAL, vincolata BOOL)`, CHECK `valore <> 0`, `UNIQUE(fonte_id, statistica_id)`. Le statistiche che un titolo, una classe, una razza o un talento dà: una riga per statistica, un bonus fisso senza condizioni. `vincolata` come per le concessioni (D80): vera = vale finché il portatore ha la fonte (per le classi: l'attuale e le sue madri), calcolata in lettura; falsa (predefinito) = consegnata come dono. Uno status non ha righe qui: agisce con i suoi modificatori. Tutto ciò che ha una condizione, un innesco o cambia altro resta un'abilità passiva concessa.
@@ -968,6 +975,8 @@ Proposta:
 - `weapon_base` e `creature_mult` restano dati di regole indicizzati per chiave, fuori dal vocabolario.
 
 **Com'è stato fatto (passo 9).** Come proposto: `rules.RARITA` (chiave e nome, in ordine), `rules.RARITA_REGOLE` (per chiave), `rules.rarita_chiave` come unico punto che riconosce un nome scritto prima. La chiave si salva in `titolo`, `concessione` e `creatura`, con un vincolo CHECK. I dati che non sono ancora entità (oggetti, missioni, incontri) tengono il nome (scelte 700–702).
+
+**Dalla revisione `0101` (D413).** La scala è la tabella `rarita` (§3.7f), con i numeri di `weapon_base` e `creature_mult` (`arma_base_min`/`_max`, `molt_creatura`) e l'ultimo livello per cui è la rarità tipica di un'arma (`fino_al_livello`). Le costanti `rules.RARITA*` non ci sono più: `rules.scala_rarita()`, `rarita_chiavi()` e `rarita_vocabolario()` leggono il quadro della richiesta. `rules.rarita_chiave` resta il solo punto che riconosce un nome scritto prima.
 
 ---
 

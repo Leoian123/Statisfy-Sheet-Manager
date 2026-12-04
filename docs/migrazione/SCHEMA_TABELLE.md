@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -258,11 +258,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `parent_id` | INTEGER | sì |  | → `classe.voce_id` |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 | `scelta_creazione` | BOOLEAN | no | 0 |  |
 
 - CHECK `ck_classe_non_se_stessa`: `parent_id IS NULL OR parent_id <> voce_id`
-- CHECK `ck_classe_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - INDEX `ix_classe_parent_id`: `parent_id`
 
 ## `concessione`
@@ -277,14 +276,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `oggetto_id` | INTEGER | no |  | → `voce.id` |
 | `vincolata` | BOOLEAN | no | 0 |  |
 | `parametri` | JSON | sì |  |  |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 | `limite_consegne` | INTEGER | sì |  |  |
 | `vale_se` | VARCHAR(20) | sì |  |  |
 
 - CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) + (innesco_id IS NOT NULL) = 1`
 - CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
 - CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
-- CHECK `ck_concessione_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto')`
 - INDEX `ix_concessione_fonte_id`: `fonte_id`
 - INDEX `ix_concessione_innesco_id`: `innesco_id`
@@ -326,12 +324,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `livello_base` | INTEGER | sì |  |  |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 | `cavalcabile` | BOOLEAN | no | 0 |  |
 | `taglia` | VARCHAR(20) | sì |  |  |
 
 - CHECK `ck_creatura_livello_base`: `livello_base IS NULL OR livello_base >= 0`
-- CHECK `ck_creatura_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - CHECK `ck_creatura_taglia`: `taglia IS NULL OR taglia IN ('Fragile', 'Normale', 'Robusta')`
 
 ## `creatura_istanza`
@@ -356,6 +353,30 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_creatura_istanza_incontro_id`: `incontro_id`
 - INDEX `ix_creatura_istanza_scontro_id`: `scontro_id`
 - INDEX `ix_creatura_istanza_stalla_id`: `stalla_id`
+
+## `derivata`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `chiave` | VARCHAR(40) | no |  |  |
+| `nome` | VARCHAR(120) | no |  |  |
+| `formato` | VARCHAR(10) | no |  |  |
+| `fonte` | VARCHAR(200) | no | Regole |  |
+| `ordine` | INTEGER | no | 0 |  |
+| `prima_delle_rigenerazioni` | BOOLEAN | no | 0 |  |
+| `solo_flag` | VARCHAR(40) | sì |  |  |
+| `parametri` | JSON | no |  |  |
+| `tetto` | FLOAT | sì |  |  |
+| `formula` | JSON | no |  |  |
+| `testo` | TEXT | sì |  |  |
+| `coda_formula` | VARCHAR(60) | no |  |  |
+| `coda_spiegazione` | VARCHAR(60) | no |  |  |
+| `nota` | TEXT | sì |  |  |
+
+- CHECK `ck_derivata_formato`: `formato IN ('kg', 'pct', 'mult', 'int', 'int1', 'dec', 'permin')`
+- CHECK `ck_derivata_tetto`: `tetto IS NULL OR tetto >= 0`
+- UNIQUE `uq_derivata_chiave`: `chiave`
 
 ## `devozione`
 
@@ -704,7 +725,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `titolo` | VARCHAR(120) | no |  |  |
-| `rarita` | VARCHAR(20) | no |  |  |
+| `rarita` | VARCHAR(20) | no |  | → `rarita.chiave` |
 | `livello_consigliato` | INTEGER | sì |  |  |
 | `descrizione` | TEXT | sì |  |  |
 | `origine_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
@@ -719,7 +740,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_missione_max_chiusure`: `max_chiusure IS NULL OR max_chiusure >= 1`
 - CHECK `ck_missione_max_per_titolare`: `max_per_titolare IS NULL OR max_per_titolare >= 1`
 - CHECK `ck_missione_origine`: `origine_pg_id IS NULL OR origine_npc_id IS NULL`
-- CHECK `ck_missione_rarita`: `rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - INDEX `ix_missione_origine_npc_id`: `origine_npc_id`
 - INDEX `ix_missione_origine_pg_id`: `origine_pg_id`
 
@@ -927,7 +947,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `ordine` | INTEGER | no | 0 |  |
 | `testo` | VARCHAR(200) | no |  |  |
 | `voce_id` | INTEGER | sì |  | → `voce.id` |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 | `quantita` | INTEGER | sì |  |  |
 | `per_ciascuno` | BOOLEAN | no | 1 |  |
 | `durata_s` | INTEGER | sì |  |  |
@@ -937,7 +957,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_missione_ricompensa_durata_s`: `durata_s IS NULL OR durata_s >= 1`
 - CHECK `ck_missione_ricompensa_proprietario`: `(finale_id IS NULL) <> (partecipazione_id IS NULL)`
 - CHECK `ck_missione_ricompensa_quantita`: `quantita IS NULL OR quantita >= 1`
-- CHECK `ck_missione_ricompensa_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - INDEX `ix_missione_ricompensa_finale_id`: `finale_id`
 - INDEX `ix_missione_ricompensa_partecipazione_id`: `partecipazione_id`
 - INDEX `ix_missione_ricompensa_voce_id`: `voce_id`
@@ -1251,11 +1270,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `talento_id` | INTEGER | no |  | → `talento.voce_id` |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 | `acquisito_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_pg_talento_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
-- CHECK `ck_pg_talento_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 - UNIQUE `uq_pg_talento_npc_id_talento_id`: `npc_id`, `talento_id`
 - UNIQUE `uq_pg_talento_pg_id_talento_id`: `pg_id`, `talento_id`
 - INDEX `ix_pg_talento_npc_id`: `npc_id`
@@ -1375,6 +1393,26 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - UNIQUE `uq_rango_regno_id_nome`: `regno_id`, `nome`
 - INDEX `ix_rango_regno_id`: `regno_id`
 - INDEX `ix_rango_seggio_id`: `seggio_id`
+
+## `rarita`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `chiave` | VARCHAR(20) | no |  |  |
+| `nome` | VARCHAR(60) | no |  |  |
+| `ordine` | INTEGER | no |  |  |
+| `arma_base_min` | FLOAT | no | 0 |  |
+| `arma_base_max` | FLOAT | sì |  |  |
+| `molt_creatura` | FLOAT | no | 1 |  |
+| `fino_al_livello` | INTEGER | sì |  |  |
+
+- CHECK `ck_rarita_arma_base_max`: `arma_base_max IS NULL OR arma_base_max >= arma_base_min`
+- CHECK `ck_rarita_arma_base_min`: `arma_base_min >= 0`
+- CHECK `ck_rarita_fino_al_livello`: `fino_al_livello IS NULL OR fino_al_livello >= 0`
+- CHECK `ck_rarita_molt_creatura`: `molt_creatura >= 0`
+- CHECK `ck_rarita_ordine`: `ordine >= 1`
+- UNIQUE `uq_rarita_chiave`: `chiave`
 
 ## `razza`
 
@@ -2104,9 +2142,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
-| `rarita` | VARCHAR(20) | sì |  |  |
-
-- CHECK `ck_talento_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 
 ## `tempo_vissuto`
 
@@ -2181,10 +2217,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
-| `rarita` | VARCHAR(20) | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 | `unico` | BOOLEAN | no | 0 |  |
-
-- CHECK `ck_titolo_rarita`: `rarita IS NULL OR rarita IN ('comune', 'non_comune', 'raro', 'epico', 'unico', 'leggendario', 'mitico', 'divino')`
 
 ## `tratto_scatto`
 

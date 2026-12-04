@@ -7,7 +7,7 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-from . import calcolo
+from . import calcolo, derivate as DV, quadro
 
 BASE_STATS = ["STR", "DEX", "VIT", "INT"]
 STAT_NAMES = {"STR": "Forza", "DEX": "Destrezza", "VIT": "Vitalità", "INT": "Intelligenza"}
@@ -31,8 +31,35 @@ COMPUTED_SOURCES = {"oggetti", "titoli"}
 STORED_SOURCE_KEYS = [s["key"] for s in SOURCES if s["key"] not in COMPUTED_SOURCES]
 SOURCE_KEYS = [s["key"] for s in SOURCES]
 
-CREATION = {"base": 10, "bonus_points": 20, "min": 1, "name_min": 3, "name_max": 15}
-LEVEL = {"auto_per_level": 1, "free_per_level": 10, "talent_every": 5}
+# La lunghezza del nome di un personaggio: un limite tecnico del modulo, non una regola del gioco
+NOME_MIN, NOME_MAX = 3, 15
+
+
+def regola(chiave: str) -> float:
+    """Il valore di una regola (tabella `regola`, D26) nel quadro della richiesta (app/quadro.py); fuori da una
+    richiesta, il suo valore di partenza."""
+    return quadro.regola(chiave)
+
+
+def _intero(v: float) -> int | float:
+    return clean(v)
+
+
+def creation() -> dict:
+    """I numeri della creazione (D410): valore di partenza delle statistiche base, punti bonus da distribuire, minimo
+    di una statistica (regole `creazione_*`), più i limiti del nome."""
+    return {"base": _intero(regola("creazione_valore_base")), "bonus_points": _intero(regola("creazione_punti_bonus")),
+            "min": _intero(regola("creazione_minimo")), "name_min": NOME_MIN, "name_max": NOME_MAX}
+
+
+def level_up() -> dict:
+    """I numeri del level up (D410): +N a ogni statistica, punti liberi per livello, un talento ogni N livelli
+    (regole `livello_*`)."""
+    return {"auto_per_level": _intero(regola("livello_aumento_automatico")),
+            "free_per_level": _intero(regola("livello_punti_liberi")),
+            "talent_every": max(1, int(regola("livello_talento_ogni")))}
+
+
 # Durata di un turno di scontro, in secondi (D15): l'unico punto in cui è scritta.
 TURNO_SECONDI = 6
 
@@ -40,68 +67,78 @@ GRADES = ["Assoluto Novizio", "Novizio", "Praticante", "Amatore", "Dilettante", 
           "Abile", "Esperto", "Professionista", "Maestro"]
 ROMAN = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
-# ---------- Rarità (passo 9; D18, docs/migrazione/SCHEMA.md §10) ----------
-# **Il vocabolario**: chiuso e ordinato, otto livelli. Ogni livello ha una chiave stabile (ciò che si salva e che il
-# programma confronta) e un nome mostrato. L'ordine è la posizione nell'elenco. Solo questo è il vocabolario.
-RARITA = [
-    {"chiave": "comune", "nome": "Comune"}, {"chiave": "non_comune", "nome": "Non comune"},
-    {"chiave": "raro", "nome": "Raro"}, {"chiave": "epico", "nome": "Epico"}, {"chiave": "unico", "nome": "Unico"},
-    {"chiave": "leggendario", "nome": "Leggendario"}, {"chiave": "mitico", "nome": "Mitico"},
-    {"chiave": "divino", "nome": "Divino"},
-]
-RARITA_CHIAVI = tuple(r["chiave"] for r in RARITA)
-RARITA_NOMI = {r["chiave"]: r["nome"] for r in RARITA}
-# **Dati di regole**, indicizzati per chiave e fuori dal vocabolario: il danno base delle armi e il moltiplicatore
-# delle creature (grado³).
-RARITA_REGOLE = {
-    "comune": {"weapon_base": [15, 30], "creature_mult": 1},
-    "non_comune": {"weapon_base": [30, 60], "creature_mult": 8},
-    "raro": {"weapon_base": [60, 120], "creature_mult": 27},
-    "epico": {"weapon_base": [120, 250], "creature_mult": 64},
-    "unico": {"weapon_base": [250, 500], "creature_mult": 125},
-    "leggendario": {"weapon_base": [500, 1000], "creature_mult": 216},
-    "mitico": {"weapon_base": [1000, 2000], "creature_mult": 343},
-    "divino": {"weapon_base": [2000, None], "creature_mult": 512},
-}
-
+# ---------- Rarità (passo 9; D18; D413: un catalogo, revisione 0101) ----------
+# La scala è la tabella `rarita` (app/models.py `Rarita`), letta dal quadro della richiesta: chiave stabile (ciò che si
+# salva e che il programma confronta), nome mostrato, ordine, e i numeri che la rarità porta (danno base delle armi,
+# moltiplicatore delle creature, ultimo livello per cui è la rarità tipica dell'arma). Qui solo le funzioni che la
+# leggono.
 
 def _rarita_norm(testo: str) -> str:
     return "".join(ch for ch in testo.lower() if not ch.isspace() and ch != "_")
 
 
-_RARITA_PER_TESTO = {_rarita_norm(t): r["chiave"] for r in RARITA for t in (r["chiave"], r["nome"])}
+# I dati che non sono ancora entità (oggetti, missioni, talenti e titoli scritti sulle schede, creature degli
+# incontri salvati prima di D68) hanno la rarità scritta con il nome di prima, «Non Comune» compreso: `rarity_scale`
+# e `rarities` servono a loro. Si toglie quando anche quelli avranno la chiave. Chi deve *riconoscere* una rarità usa
+# `rarita_chiave`, mai il confronto con questi nomi.
+_NOMI_DI_PRIMA = {"non_comune": "Non Comune"}
+_INDICE: tuple = (None, {})
+
+
+def scala_rarita() -> list[dict]:
+    """Le righe della scala, in ordine: {id?, chiave, nome, ordine, arma_base_min, arma_base_max, molt_creatura,
+    fino_al_livello}. Nessuno le modifica."""
+    return quadro.attuale()["rarita"]
+
+
+def _per_testo() -> dict[str, str]:
+    global _INDICE
+    righe = scala_rarita()
+    if _INDICE[0] is not righe:
+        _INDICE = (righe, {_rarita_norm(t): r["chiave"] for r in righe for t in (r["chiave"], r["nome"])})
+    return _INDICE[1]
+
+
+def rarita_chiavi() -> tuple[str, ...]:
+    """Le chiavi della scala, dalla più comune."""
+    return tuple(r["chiave"] for r in scala_rarita())
 
 
 def rarita_chiave(v: Any) -> str | None:
     """**L'unico punto che riconosce una rarità**: dalla chiave (`non_comune`) o dal nome scritto in un dato di prima
     (`Non Comune`, `Non comune`), senza badare a maiuscole e spazi. None se non è una rarità."""
-    return _RARITA_PER_TESTO.get(_rarita_norm(v)) if isinstance(v, str) else None
+    return _per_testo().get(_rarita_norm(v)) if isinstance(v, str) else None
 
 
 def rarita_nome(chiave: str | None) -> str:
-    """Il nome mostrato di una rarità, dalla chiave; vuoto se la chiave manca o non è nel vocabolario."""
-    return RARITA_NOMI.get(chiave or "", "")
+    """Il nome mostrato di una rarità, dalla chiave; vuoto se la chiave manca o non è nella scala."""
+    return next((r["nome"] for r in scala_rarita() if r["chiave"] == (chiave or "")), "")
 
 
 def rarita_grado(v: Any) -> int:
-    """La posizione nella scala, da 1 (Comune) a 8 (Divino); 0 se non è una rarità."""
+    """La posizione nella scala, da 1 (la più comune); 0 se non è una rarità."""
     k = rarita_chiave(v)
-    return RARITA_CHIAVI.index(k) + 1 if k else 0
+    return rarita_chiavi().index(k) + 1 if k else 0
 
 
 def rarita_vocabolario() -> list[dict]:
     """La scala come la ricevono gli editor: [{chiave, nome, grado}]."""
-    return [{"chiave": r["chiave"], "nome": r["nome"], "grado": i + 1} for i, r in enumerate(RARITA)]
+    return [{"chiave": r["chiave"], "nome": r["nome"], "grado": i + 1} for i, r in enumerate(scala_rarita())]
 
 
-# I dati che non sono ancora entità (oggetti, missioni, talenti e titoli scritti sulle schede, creature degli
-# incontri salvati prima di D68) hanno la rarità scritta con il nome di prima, «Non Comune» compreso: questo elenco
-# serve a loro, e nasce dal vocabolario. Si toglie quando anche quelli avranno la chiave. Chi deve *riconoscere* una rarità usa
-# `rarita_chiave`, mai il confronto con questi nomi.
-_NOMI_DI_PRIMA = {"non_comune": "Non Comune"}
-RARITY_SCALE = [{"key": r["chiave"], "name": _NOMI_DI_PRIMA.get(r["chiave"], r["nome"]), "grade": i + 1,
-                 **RARITA_REGOLE[r["chiave"]]} for i, r in enumerate(RARITA)]
-RARITIES = [r["name"] for r in RARITY_SCALE]
+def rarity_scale() -> list[dict]:
+    """La scala con i dati di regole, nella forma di prima: [{key, name (il nome di prima), grade, weapon_base [min,
+    max | None], creature_mult}]."""
+    return [{"key": r["chiave"], "name": _NOMI_DI_PRIMA.get(r["chiave"], r["nome"]), "grade": i + 1,
+             "weapon_base": [clean(num(r["arma_base_min"])),
+                             None if r.get("arma_base_max") is None else clean(num(r["arma_base_max"]))],
+             "creature_mult": clean(num(r["molt_creatura"]))} for i, r in enumerate(scala_rarita())]
+
+
+def rarities() -> list[str]:
+    """I nomi della scala come li scrivono i dati di prima («Non Comune»)."""
+    return [r["name"] for r in rarity_scale()]
+
 
 POWER_RANKS = [
     {"min": 1, "name": "Soldato Semplice"}, {"min": 100, "name": "Guerriero Scelto"},
@@ -248,8 +285,9 @@ def totals(stats: list[dict]) -> dict[str, float | int]:
     return {row["code"]: stat_total(row) for row in stats}
 
 
-# D398: i numeri del divisore magico quando chi calcola non li ha letti dalle regole (i valori di partenza)
-MAGIA_DIVISORE = {"base": 100.0, "passo": 10.0, "minimo": 10.0}
+def _magia_divisore() -> dict[str, float]:
+    """D398: i numeri del divisore magico quando chi calcola non li ha letti dalle regole: quelli del quadro."""
+    return {k: regola(f"magia_divisore_{k}") for k in ("base", "passo", "minimo")}
 
 
 def magic(c: dict) -> dict:
@@ -262,7 +300,7 @@ def magic_divisor(c: dict, gradi_in_piu: float = 0) -> float:
     """Il divisore del moltiplicatore magico (D398): base − passo × (gradi del nucleo magico + `gradi_in_piu`, i gradi
     che un modificatore aggiunge: un talento affine), mai sotto il minimo. Base, passo e minimo sono regole (D26),
     in `c["regole_magia"]`; senza, i valori di partenza."""
-    r = {**MAGIA_DIVISORE, **(c.get("regole_magia") or {})}
+    r = {**_magia_divisore(), **(c.get("regole_magia") or {})}
     gradi = num(magic(c)["nucleo"]) + num(gradi_in_piu)
     return clean(max(num(r["minimo"]), num(r["base"]) - num(r["passo"]) * gradi))
 
@@ -396,171 +434,118 @@ def contributi_out(termini: list[dict]) -> list[dict]:
 PARAMETRO_ARMATURA, PARAMETRO_SCUDO = "armatura", "scudo"
 
 
-def _con_armatura(k: "Contributi", codice: str, armatura) -> float:
-    """La parte dell'armatura di Difesa e Difesa magica (D171): armatura × (1 + STAT/100). Senza armatura 0, e la
-    statistica non entra fra i termini della formula."""
-    return num(armatura) * (1 + k(codice, 100)) if num(armatura) else 0.0
-
-
-def _testo_armatura(k: "Contributi", codice: str, armatura) -> str:
-    return f" + {_f(armatura)} × (1 + {k.testo(codice, 100, sep='/')})" if num(armatura) else ""
-
-
-DERIVED: list[dict] = [
-    {"slot": "risorse_sistema"},   # massimo delle risorse di sistema
-    {"key": "carico", "label": "Carico massimo", "fmt": "kg", "src": "Regole",
-     "calc": lambda k, c: 50 + k("STR", molt=2), "formula": "50 + STR×2 kg",
-     "explain": lambda k, c: f"50 + {k.testo('STR', molt=2)} kg"},
-    # D113 §5: due termini, la Destrezza e la Fortuna (statistica emergente con il flag `fortuna`, D9), ciascuno con il
-    # suo contributo: un modificatore sulla Fortuna cambia solo il suo
-    {"key": "evasione", "label": "Evasione", "fmt": "pct", "src": "Regole", "params": {"divisore": 20},
-     "calc": lambda k, c, p: k("DEX", p["divisore"]) + (k("fortuna", p["divisore"]) if _has_flag(c, "fortuna") else 0),
-     "formula": "DEX / 20 %",
-     "formula_for": lambda c, p: (f"DEX / {_f(p['divisore'])} + {_code(c, 'fortuna')} / {_f(p['divisore'])} %"
-                                  if _has_flag(c, "fortuna") else f"DEX / {_f(p['divisore'])} %"),
-     "explain": lambda k, c, p: (f"{k.testo('DEX', p['divisore'])} + {k.testo('fortuna', p['divisore'])}"
-                                 if _has_flag(c, "fortuna") else k.testo("DEX", p["divisore"]))},
-    {"key": "precisione", "label": "Precisione", "fmt": "pct", "src": "Regole",
-     "calc": lambda k, c: 70 + k("DEX", 10), "formula": "70 + DEX/10 %",
-     "explain": lambda k, c: f"70 + {k.testo('DEX', 10, sep='/')}"},
-    {"slot": "regen_sistema"},     # rigenerazioni delle risorse di sistema mostrate sulla scheda
-    {"key": "bonusExp", "label": "Bonus EXP", "fmt": "pct", "src": "Regole", "params": {"divisore": 20},
-     "calc": lambda k, c, p: k("INT", p["divisore"]), "formula": "INT / 20 %",
-     "formula_for": lambda c, p: f"INT / {_f(p['divisore'])} %",
-     "explain": lambda k, c, p: k.testo("INT", p["divisore"])},
-    {"key": "moltFis", "label": "Molt. danno fisico", "fmt": "mult", "src": "Regole",
-     "calc": lambda k, c: 1 + k("STR", 100), "formula": "1 + STR/100",
-     "explain": lambda k, c: f"1 + {k.testo('STR', 100, sep='/')}"},
-    # D398: il divisore scende con i gradi del nucleo magico (una skill del catalogo); `gradi_nucleo` = i gradi in più
-    # che un modificatore aggiunge (un talento affine, con un'abilità passiva concessa che fa `somma` sul parametro)
-    {"key": "moltMag", "label": "Molt. danno magico", "fmt": "mult", "src": "Regole (decisa il 19/11/2026, D398)",
-     "params": {"gradi_nucleo": 0},
-     "calc": lambda k, c, p: 1 + k("INT", magic_divisor(c, p["gradi_nucleo"])),
-     "formula": "1 + INT / divisore",
-     "formula_for": lambda c, p: f"1 + INT/{_f(magic_divisor(c, p['gradi_nucleo']))}",
-     "explain": lambda k, c, p: f"1 + {k.testo('INT', magic_divisor(c, p['gradi_nucleo']), sep='/')}",
-     "note": lambda c: (lambda r: f"Divisore {_f(r['base'])}, −{_f(r['passo'])} per ogni grado del nucleo magico "
-                                  f"(grado {magic(c)['nucleo']}), minimo {_f(r['minimo'])}.")(
-         {**MAGIA_DIVISORE, **(c.get("regole_magia") or {})})},
-    # D171: la difesa dell'armatura è un parametro della formula (`armatura`, 0 se nessuna fonte lo dà). Un'armatura
-    # lo dà con un'abilità passiva concessa che fa `somma` sul parametro, non sul valore finale, e la formula lo fa
-    # crescere con VIT/100 (INT/100) come prima. Supera la scelta 3140
-    {"key": "difesa", "label": "Difesa", "fmt": "int1", "src": "Regole (decisa il 19/11/2026, D171)",
-     "params": {PARAMETRO_ARMATURA: 0},
-     "calc": lambda k, c, p: k("VIT", 10) + _con_armatura(k, "VIT", p[PARAMETRO_ARMATURA]),
-     "formula": "VIT/10 + difesa dell'armatura × (1 + VIT/100)",
-     "explain": lambda k, c, p: k.testo("VIT", 10, sep="/") + _testo_armatura(k, "VIT", p[PARAMETRO_ARMATURA]),
-     "note": lambda c: "Si sottrae al danno fisico subito (minimo 1)."},
-    {"key": "difesaMag", "label": "Difesa magica", "fmt": "int1", "src": "Regole (decisa il 19/11/2026, D171)",
-     "params": {PARAMETRO_ARMATURA: 0},
-     "calc": lambda k, c, p: k("INT", 10) + _con_armatura(k, "INT", p[PARAMETRO_ARMATURA]),
-     "formula": "INT/10 + difesa magica dell'armatura × (1 + INT/100)",
-     "explain": lambda k, c, p: k.testo("INT", 10, sep="/") + _testo_armatura(k, "INT", p[PARAMETRO_ARMATURA]),
-     "note": lambda c: "Riduce gli effetti magici ostili; il danno magico diretto ignora la Difesa fisica."},
-    {"key": "iniziativa", "label": "Iniziativa", "fmt": "dec", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda k, c: 10 + k("DEX", 10), "formula": "10 + DEX/10",
-     "explain": lambda k, c: f"10 + {k.testo('DEX', 10, sep='/')}",
-     "note": lambda c: "Ordine di turno decrescente; a parità agisce chi ha più DEX."},
-    {"key": "critico", "label": "Prob. critico", "fmt": "pct", "src": "Regole (decisa il 19/11/2026)", "tetto": 75,
-     "calc": lambda k, c: 5 + k("DEX", 40), "formula": "5 + DEX/40 % (max 75%)",
-     "explain": lambda k, c: f"5 + {k.testo('DEX', 40, sep='/')}",
-     "note": lambda c: "Il critico raddoppia il danno. I bonus degli oggetti si sommano, sempre entro il 75%."},
-    # D171: il blocco dello scudo è un parametro della formula (`scudo`, 0 se nessuna fonte lo dà); il termine STR/40
-    # vale solo se il blocco dello scudo è più di 0. Il tetto resta l'ultimo passo (D69)
-    {"key": "blocco", "label": "Prob. blocco", "fmt": "pct", "src": "Regole (decisa il 19/11/2026, D171)", "tetto": 75,
-     "params": {PARAMETRO_SCUDO: 0},
-     "calc": lambda k, c, p: num(p[PARAMETRO_SCUDO]) + k("STR", 40) if num(p[PARAMETRO_SCUDO]) > 0 else 0,
-     "formula": "blocco dello scudo + STR/40 %, solo se il blocco dello scudo è più di 0 (max 75%)",
-     "explain": lambda k, c, p: (f"{_f(p[PARAMETRO_SCUDO])} + {k.testo('STR', 40, sep='/')}"
-                                 if num(p[PARAMETRO_SCUDO]) > 0 else "0 senza il blocco di uno scudo"),
-     "note": lambda c: "Un blocco riuscito annulla il colpo."},
-    {"key": "attacchi", "label": "Attacchi per turno", "fmt": "dec", "src": "Regole",
-     "calc": lambda k, c: 1 + k("DEX", molt=0.005), "formula": "1 + DEX×0.005",
-     "explain": lambda k, c: f"1 + {k.testo('DEX', molt=0.005)}"},
-    {"key": "velocita", "label": "Velocità movimento", "fmt": "pct", "src": "Regole",
-     "calc": lambda k, c: 100 + k("DEX", 5), "formula": "100 + DEX/5 %",
-     "explain": lambda k, c: f"100 + {k.testo('DEX', 5, sep='/')}"},
-    {"key": "resVeleni", "label": "Res. veleni", "fmt": "pct", "src": "Regole", "params": {"divisore": 5},
-     "calc": lambda k, c, p: k("VIT", p["divisore"]), "formula": "VIT / 5 %",
-     "formula_for": lambda c, p: f"VIT / {_f(p['divisore'])} %",
-     "explain": lambda k, c, p: k.testo("VIT", p["divisore"])},
-    {"key": "resElementi", "label": "Res. elementi", "fmt": "pct", "src": "Regole", "params": {"divisore": 10},
-     "calc": lambda k, c, p: k("VIT", p["divisore"]), "formula": "VIT / 10 %",
-     "formula_for": lambda c, p: f"VIT / {_f(p['divisore'])} %",
-     "explain": lambda k, c, p: k.testo("VIT", p["divisore"])},
-    # Derivate delle statistiche avanzate: compaiono solo se il PG ha quella statistica
-    # `bonusFortuna(divisore=100)`: il divisore della formula è il punto di partenza del divisore del contributo della
-    # Fortuna (D113 §5): «Re dei Giochi» ne raddoppia il fattore, «All In» lo porta a 1 (D9, D17, D113 §4)
-    {"key": "bonusFortuna", "label": "Bonus Fortuna sui tiri", "fmt": "dec", "src": "Regole", "only_flag": "fortuna",
-     "params": {"divisore": 100},
-     "calc": lambda k, c, p: k("fortuna", p["divisore"]), "formula": "Fortuna / 100",
-     "formula_for": lambda c, p: f"{_code(c, 'fortuna')} / {_f(p['divisore'])}",
-     "explain": lambda k, c, p: k.testo("fortuna", p["divisore"])},
-    # D350 (revisione 0074), D364 (revisione 0076): quanti pet può avere legati il PG, il **controllo**. La formula
-    # cresce con l'Autorità (la statistica emergente con il flag `autorita`): `base + ⌊Autorità / divisore⌋`, di
-    # partenza 1 e 50 (+1 ogni 50 di Autorità; valori provvisori, D26). Nessun termine sul livello (D364). Come ogni
-    # derivata la cambiano i modificatori che una fonte le dà, sul valore o su un parametro (l'Allevatore «parte da
-    # 6» = una passiva della classe che imposta `base` a 6; il contributo dell'Autorità ha i suoi), D112, D119. È
-    # anche il limite al legare un pet nuovo (app/famigli.py)
-    {"key": "controllo", "label": "Controllo (pet)", "fmt": "int1", "src": "Regole (D350, D364)",
-     "params": {"base": 1, "divisore": 50},
-     "calc": lambda k, c, p: num(p["base"]) + (math.floor(k("autorita", p["divisore"]))
-                                               if _has_flag(c, "autorita") else 0),
-     "formula": "1 + ⌊Autorità / 50⌋",
-     "formula_for": lambda c, p: (f"{_f(p['base'])} + ⌊{_code(c, 'autorita')} / {_f(p['divisore'])}⌋"
-                                  if _has_flag(c, "autorita") else _f(p["base"])),
-     "explain": lambda k, c, p: (f"{_f(p['base'])} + ⌊{k.testo('autorita', p['divisore'])}⌋"
-                                 if _has_flag(c, "autorita") else _f(p["base"])),
-     "note": lambda c: "Quanti pet il personaggio può avere legati: famigli, cavalcature, evocazioni (D350). Cresce "
-                       "di 1 ogni 50 di Autorità (D364)."},
-    # D375: quanti pet il PG può avere **in campo** insieme in uno scontro: uno, di partenza (D26); lo alzano le abilità
-    # (attive o passive, «Comando Incrociato») con un modificatore sul valore o su `base`, come ogni derivata. Il limite
-    # al chiamare un pet in campo (app/routers/scontri.py); il controllo resta il limite dei legami
-    {"key": "pet_in_campo", "label": "Pet in campo", "fmt": "int1", "src": "Regole (D375)",
-     "params": {"base": 1},
-     "calc": lambda k, c, p: num(p["base"]),
-     "formula": "1",
-     "formula_for": lambda c, p: _f(p["base"]),
-     "explain": lambda k, c, p: _f(p["base"]),
-     "note": lambda c: "Quanti pet il personaggio può avere in campo insieme in uno scontro (D375). Lo alzano le "
-                       "abilità, come «Comando Incrociato»."},
-    # D354, D371, D372: la **lettura** (quanto un portatore vede degli altri) e la **furtività** (quanto si nasconde).
-    # Una percezione dà il suo grado pieno se la lettura di chi guarda è almeno la furtività di chi è guardato,
-    # altrimenti un grado sotto (app/visione.py). Crescono con INT e DEX (D372); `base` e `divisore` sono valori di
-    # partenza (D26), che i modificatori di abilità, status e oggetti cambiano come per ogni derivata
-    {"key": "lettura", "label": "Lettura", "fmt": "int1", "src": "Regole (D354, D372)",
-     "params": {"base": 10, "divisore": 10},
-     "calc": lambda k, c, p: num(p["base"]) + k("INT", p["divisore"]),
-     "formula": "10 + INT/10",
-     "formula_for": lambda c, p: f"{_f(p['base'])} + INT/{_f(p['divisore'])}",
-     "explain": lambda k, c, p: f"{_f(p['base'])} + {k.testo('INT', p['divisore'], sep='/')}",
-     "note": lambda c: "Quanto vede degli altri: una sua percezione dà il grado pieno se è almeno la furtività di "
-                       "chi guarda, altrimenti un grado sotto (D371)."},
-    {"key": "furtivita", "label": "Furtività", "fmt": "int1", "src": "Regole (D354, D372)",
-     "params": {"base": 10, "divisore": 10},
-     "calc": lambda k, c, p: num(p["base"]) + k("DEX", p["divisore"]),
-     "formula": "10 + DEX/10",
-     "formula_for": lambda c, p: f"{_f(p['base'])} + DEX/{_f(p['divisore'])}",
-     "explain": lambda k, c, p: f"{_f(p['base'])} + {k.testo('DEX', p['divisore'], sep='/')}",
-     "note": lambda c: "Quanto si nasconde: chi lo percepisce con una lettura più bassa vede un grado in meno (D371)."},
-    {"slot": "risorse_catalogo"},  # risorse del catalogo (KI…): massimo e rigenerazioni mostrate
-]
-DERIVED_KEYS = [d["key"] for d in DERIVED if "key" in d]  # le sole derivate scritte qui: quelle delle risorse sono dati
-# **Il vocabolario chiuso dei bersagli `derivata` di un modificatore** (SCHEMA §3.8): le derivate Python, ciascuna con
-# i parametri che la sua formula dichiara e il loro valore predefinito. Un modificatore indica la chiave e, se vuole
-# cambiare un parametro invece del valore finale, il nome del parametro. Aggiungere una derivata o un parametro è una
-# modifica di questo elenco, cioè del codice.
-#
-# **Il tetto (D69, D116).** Critico e blocco hanno un tetto, applicato come **ultimo passo** del calcolo: è il
-# parametro `tetto` di quelle due derivate (predefinito 75), dichiarato qui sopra con la chiave `tetto`. Solo un
-# modificatore che punta a quel parametro lo cambia (`imposta`, `somma`, `aumenta`, con le precedenze di D17).
-# **Chi lo porta non conta (D116)**: un'abilità passiva concessa da qualunque fonte, uno status. Riservarlo ai talenti
-# è un'indicazione di design del Master, non una regola del codice: l'editor avvisa. Le altre derivate non ne hanno.
 PARAMETRO_TETTO = "tetto"
-DERIVATE = {d["key"]: {"label": d["label"],
+
+
+# ---------- Le derivate come dati (D412, revisione 0101) ----------
+# Ogni derivata è una riga del catalogo `derivata` (app/models.py `Derivata`), letta dal quadro della richiesta: la
+# formula è un albero di espressione (app/derivate.py), valutato e scritto da leggere da lì. Qui le righe diventano le
+# voci che il resto di questo modulo calcola: {key, label, fmt, src, params, tetto?, only_flag?, calc, formula_for,
+# explain, note?}. Fra loro, nei loro «posti», i massimi e le rigenerazioni delle risorse (dati anche loro, passo 4).
+#
+# **Il tetto (D69, D116).** Una derivata con `tetto` (critico e blocco nel seme, 75) lo applica come **ultimo passo**
+# del calcolo: è il parametro `tetto` di quella derivata. Solo un modificatore che punta a quel parametro lo cambia
+# (`imposta`, `somma`, `aumenta`, con le precedenze di D17). **Chi lo porta non conta (D116)**: un'abilità passiva
+# concessa da qualunque fonte, uno status. Riservarlo ai talenti è un'indicazione di design del Master, non una
+# regola del codice: l'editor avvisa.
+
+class _KPigro:
+    """Il lettore dei contributi creato solo se serve (la formula da leggere di solito non lo usa)."""
+
+    def __init__(self, c: dict):
+        self._c, self._k = c, None
+
+    def _vero(self) -> "Contributi":
+        if self._k is None:
+            self._k = Contributi(self._c)
+        return self._k
+
+    def __call__(self, *a, **kw):
+        return self._vero()(*a, **kw)
+
+    def parti(self, *a, **kw):
+        return self._vero().parti(*a, **kw)
+
+    def testo(self, *a, **kw):
+        return self._vero().testo(*a, **kw)
+
+
+def _codice_di(c: dict, rif: Any) -> str:
+    """Il codice mostrato nella formula per un riferimento dell'albero: un codice di sistema com'è, un flag con il
+    codice della statistica che lo porta, un id con il codice della riga."""
+    if isinstance(rif, dict):
+        return _code(c, rif.get("flag") or "")
+    if _num_rif(rif):
+        r = emergent(c.get("stats"), stat_id=rif)
+        return str((r or {}).get("code") or "")
+    return str(rif)
+
+
+def _lettore(k: Any, c: dict, p: dict) -> DV.Lettore:
+    return DV.Lettore(k, c, p, ha_flag=_has_flag, codice=_codice_di, divisore_magico=magic_divisor, f=_f, num=num)
+
+
+def _valori_nota(c: dict) -> dict[str, str]:
+    r = {**_magia_divisore(), **(c.get("regole_magia") or {})}
+    return {"magia_base": _f(r["base"]), "magia_passo": _f(r["passo"]), "magia_minimo": _f(r["minimo"]),
+            "nucleo": str(magic(c)["nucleo"])}
+
+
+def _da_riga(r: dict) -> dict:
+    f = r["formula"]
+
+    def calc(k, c, p):
+        v = DV.valuta(f, _lettore(k, c, p))
+        return v if v is not None else 0
+
+    def formula_for(c, p):
+        if r.get("testo") is not None:
+            return r["testo"]
+        return (DV.testo(f, _lettore(_KPigro(c), c, p), spiegazione=False) or "0") + (r.get("coda_formula") or "")
+
+    def spiega(k, c, p):
+        return (DV.testo(f, _lettore(k, c, p), spiegazione=True) or "0") + (r.get("coda_spiegazione") or "")
+    d = {"key": r["chiave"], "label": r["nome"], "fmt": r["formato"], "src": r.get("fonte") or "Regole",
+         "params": dict(r.get("parametri") or {}), "calc": calc, "formula_for": formula_for, "explain": spiega}
+    if r.get("tetto") is not None:
+        d["tetto"] = clean(num(r["tetto"]))
+    if r.get("solo_flag"):
+        d["only_flag"] = r["solo_flag"]
+    if r.get("nota") is not None:
+        d["note"] = lambda c: DV.nota(r["nota"], _valori_nota(c))
+    return d
+
+
+_DERIVATE_FATTE: tuple = (None, [])
+
+
+def derived_defs() -> list[dict]:
+    """Tutte le voci della scheda nell'ordine: i posti delle risorse e le derivate del catalogo (D412)."""
+    global _DERIVATE_FATTE
+    righe = quadro.attuale()["derivate"]
+    if _DERIVATE_FATTE[0] is not righe:
+        voci = [_da_riga(r) for r in righe]
+        prima = [d for d, r in zip(voci, righe) if r.get("prima_delle_rigenerazioni")]
+        dopo = [d for d, r in zip(voci, righe) if not r.get("prima_delle_rigenerazioni")]
+        _DERIVATE_FATTE = (righe, [{"slot": "risorse_sistema"}, *prima, {"slot": "regen_sistema"}, *dopo,
+                                   {"slot": "risorse_catalogo"}])
+    return _DERIVATE_FATTE[1]
+
+
+def derived_keys() -> list[str]:
+    """Le chiavi delle derivate del catalogo (quelle delle risorse sono a parte)."""
+    return [d["key"] for d in derived_defs() if "key" in d]
+
+
+def derivate_vocabolario() -> dict[str, dict]:
+    """**Il vocabolario dei bersagli `derivata` di un modificatore** (SCHEMA §3.8): le derivate del catalogo, ciascuna
+    con i parametri che la sua formula dichiara (più `tetto`, se ne ha uno) e il loro valore di partenza. Un
+    modificatore indica la chiave e, se vuole cambiare un parametro invece del valore finale, il nome del parametro.
+    Aggiungere una derivata o un parametro è scrivere il catalogo (D412)."""
+    return {d["key"]: {"label": d["label"],
                        "parametri": {**(d.get("params") or {}),
                                      **({PARAMETRO_TETTO: d["tetto"]} if d.get("tetto") is not None else {})}}
-            for d in DERIVED if "key" in d}
+            for d in derived_defs() if "key" in d}
 
 
 def _div(a: float, b: float) -> float:
@@ -658,7 +643,7 @@ def tetti(mods: list[dict] | None = None) -> dict[str, float]:
     arriva da una scheda di PG (un PNG, una creatura, un'evocazione): parte dal valore dichiarato (75) e lo cambiano
     solo le righe sul parametro, come per chiunque (D116)."""
     out = {}
-    for d in DERIVED:
+    for d in derived_defs():
         e = tetto_esito(d, {"modificatori": list(mods or [])}) if "key" in d else None
         if e is not None:
             out[d["key"]] = e["valore"]
@@ -851,7 +836,7 @@ def regenerate(c: dict, secondi: float, contesto_id: int | None, values: dict[st
 
 
 def _resource_derived(c: dict) -> dict[str, list[dict]]:
-    """Le derivate che vengono dalle risorse possedute, nella stessa forma delle voci di DERIVED, divise per posto."""
+    """Le derivate che vengono dalle risorse possedute, nella stessa forma delle voci di `derived_defs`, divise per posto."""
     mx = resource_max_fn(c)
 
     def val(k: Contributi, t: dict) -> str:
@@ -896,7 +881,7 @@ def derived_catalog(defs: list[dict]) -> list[dict]:
     delle risorse del catalogo, da cui vengono massimi e rigenerazioni."""
     ris = _resource_derived({"risorse": defs})
     out: list[dict] = []
-    for d in DERIVED:
+    for d in derived_defs():
         out += [{"key": x["key"], "label": x["label"]} for x in (ris[d["slot"]] if "slot" in d else [d])]
     return out
 
@@ -912,7 +897,7 @@ def derived_for(c: dict) -> list[dict]:
     quelle delle risorse (massimi e rigenerazioni) dai dati delle risorse possedute."""
     out: list[dict] = []
     ris: dict[str, list[dict]] | None = None
-    for d in DERIVED:
+    for d in derived_defs():
         if "slot" in d:
             ris = _resource_derived(c) if ris is None else ris
             out += ris[d["slot"]]
@@ -1028,7 +1013,7 @@ def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
 
 
 def free_points_total(level: int) -> int:
-    return (level - 1) * LEVEL["free_per_level"]
+    return (level - 1) * level_up()["free_per_level"]
 
 
 def free_points(level: int, stats: list[dict]) -> dict:
@@ -1039,14 +1024,16 @@ def free_points(level: int, stats: list[dict]) -> dict:
 
 
 def next_talent_level(level: int) -> int:
-    e = LEVEL["talent_every"]
+    e = level_up()["talent_every"]
     return (level // e + 1) * e
 
 
 def death_penalty(level: int, exp_pct: float, hubris: bool) -> dict:
-    if level <= 2:
+    """La morte (D410: i numeri sono regole): fino al livello `morte_livello_protetto` non si perde nulla; sopra si
+    perdono `morte_livelli_persi` livelli, `morte_livelli_persi_tracotanza` con la tracotanza."""
+    if level <= regola("morte_livello_protetto"):
         return {"level": level, "exp_pct": exp_pct, "protected": True, "lost": 0}
-    lost = 3 if hubris else 1.5
+    lost = clean(regola("morte_livelli_persi_tracotanza") if hubris else regola("morte_livelli_persi"))
     pos = max(1, level + exp_pct / 100 - lost)
     new_level = math.floor(pos)
     new_exp = js_round((pos - new_level) * 100)
@@ -1102,12 +1089,12 @@ EQUIP_FORMULA_KEYS = ["difesa", "difesaMagica", "blocco"]
 
 def rules_config() -> dict:
     return {
-        "creation": dict(CREATION),
-        "level": dict(LEVEL),
+        "creation": creation(),
+        "level": level_up(),
         "sources": [dict(s) for s in SOURCES],
         "grades": list(GRADES),
         "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
-                      "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in RARITY_SCALE],
+                      "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in rarity_scale()],
         "rarita": rarita_vocabolario(),
         "positions": list(POSITIONS),
         "power_ranks": [dict(p) for p in POWER_RANKS],
@@ -1165,7 +1152,11 @@ CLASS_TYPES = [{"v": "base", "l": "Base", "sub": "scelta alla creazione"},
                {"v": "avanzata", "l": "Avanzata", "sub": "si sblocca giocando"},
                {"v": "produzione", "l": "Di produzione", "sub": "mestiere, si sblocca giocando"}]
 CLASS_LABEL = {"base": "Classe base", "avanzata": "Classe avanzata", "produzione": "Classe di produzione"}
-TALENT_LEVELS = [5, 10, 15, 20]
+def talent_levels() -> list[int]:
+    """I livelli a cui una classe dà un talento, come li propone la Forgia: i primi quattro multipli della regola
+    `livello_talento_ogni` (D410; 5, 10, 15, 20 nel seme)."""
+    e = level_up()["talent_every"]
+    return [e * i for i in range(1, 5)]
 
 # Razze (Ambientazione, Razze e popolazioni). Deciso: statistiche e talenti razziali liberi, senza limiti fissi.
 RACE_TEMPLATES = [
@@ -1191,7 +1182,7 @@ def race_level1_stats(mods: dict, catalog: dict | None = None) -> list[dict]:
     cat = catalog or {}
     return [{"code": k, "name": cat.get(k, {}).get("name") or STAT_NAMES.get(k, k),
              "kind": "base" if k in BASE_STATS else "avanzata",
-             "iniziale": CREATION["base"] if k in BASE_STATS else 0, "creazione": 0, "investiti": 0, "levelup": 0,
+             "iniziale": creation()["base"] if k in BASE_STATS else 0, "creazione": 0, "investiti": 0, "levelup": 0,
              "altro": num(mods.get(k)), "titoli": 0,
              "stat_id": cat.get(k, {}).get("stat_id"), "flags": list(cat.get(k, {}).get("flags") or [])} for k in codes]
 
@@ -1222,29 +1213,39 @@ def expand_title_bonus(rows: list[dict]) -> dict:
 TRUST_LEVELS = ["Scarso", "Neutrale", "Buono", "Eccellente"]
 RACES_KNOWN = ["Umano", "Umana", "Elfo", "Nano", "Dragonborn", "Drow", "Svirfneblin", "Duergar", "Halfling", "Elementale minore"]
 
-# Creature (Combat, "Creature" e "Taglia"): Danno = (10 + L×6) × rarità; Vita = (40 + L×20) × rarità × taglia
-SIZES = [{"v": "Fragile", "m": 0.5}, {"v": "Normale", "m": 1}, {"v": "Robusta", "m": 1.5}]
+# Creature (Combat, "Creature" e "Taglia"): Danno = (base + L×passo) × rarità; Vita = (base + L×passo) × rarità ×
+# taglia. I numeri sono regole (D410: `creatura_*`, `taglia_*`); le taglie sono il vocabolario chiuso del database
+# (models._TAGLIE, revisione 0100).
+TAGLIE = ("Fragile", "Normale", "Robusta")
+
+
+def sizes() -> list[dict]:
+    """Le taglie con il loro moltiplicatore della vita: [{v, m}] (regole `taglia_fragile`…)."""
+    return [{"v": t, "m": clean(regola(f"taglia_{t.lower()}"))} for t in TAGLIE]
 ENVIRONMENTS = ["Foresta", "Montagna", "Grotta o dungeon", "Città", "Deserto", "Ghiacci", "Mare o costa", "Palude",
                 "Sottosuolo", "Rovine", "Piano oscuro"]
 
 
 def rarity_info(name: str | None) -> dict:
-    """I dati di regole di una rarità, riconosciuta con `rarita_chiave` (chiave o nome); «Comune» se non lo è."""
+    """I dati di regole di una rarità, riconosciuta con `rarita_chiave` (chiave o nome); la prima se non lo è."""
     k = rarita_chiave(name)
-    return next((r for r in RARITY_SCALE if r["key"] == k), RARITY_SCALE[0])
+    scala = rarity_scale()
+    return next((r for r in scala if r["key"] == k), scala[0])
 
 
 def size_mult(size: str | None) -> float:
-    return next((s["m"] for s in SIZES if s["v"] == size), 1)
+    return next((s["m"] for s in sizes() if s["v"] == size), 1)
 
 
 def creature(level: Any, rarity: str | None, size: str | None = "Normale") -> dict:
     r = rarity_info(rarity)
     m = size_mult(size)
     lv = max(0, int(num(level)))
-    return {"dmg": clean((10 + lv * 6) * r["creature_mult"]), "hp": clean((40 + lv * 20) * r["creature_mult"] * m),
-            "dmg_formula": f"(10 + {lv}×6) × {r['creature_mult']}",
-            "hp_formula": f"(40 + {lv}×20) × {r['creature_mult']} × {fmt_it(m)}"}
+    db, dp = clean(regola("creatura_danno_base")), clean(regola("creatura_danno_per_livello"))
+    vb, vp = clean(regola("creatura_vita_base")), clean(regola("creatura_vita_per_livello"))
+    return {"dmg": clean((db + lv * dp) * r["creature_mult"]), "hp": clean((vb + lv * vp) * r["creature_mult"] * m),
+            "dmg_formula": f"({_f(db)} + {lv}×{_f(dp)}) × {r['creature_mult']}",
+            "hp_formula": f"({_f(vb)} + {lv}×{_f(vp)}) × {r['creature_mult']} × {fmt_it(m)}"}
 
 
 def scala_del_livello(level: Any) -> dict:
@@ -1253,8 +1254,18 @@ def scala_del_livello(level: Any) -> dict:
     e iniziativa come una creatura entrata in uno scontro."""
     lv = max(0, int(num(level)))
     c = creature(lv, rarity_for_level(lv), "Normale")
-    return {"hp": c["hp"], "arma": [js_round(c["dmg"] * 0.8), js_round(c["dmg"] * 1.2)],
-            "stat_vals": {"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5, "iniziativa": 10 + lv / 10}}
+    r = regola
+    return {"hp": c["hp"], "arma": [js_round(c["dmg"] * r("scala_arma_min")), js_round(c["dmg"] * r("scala_arma_max"))],
+            "stat_vals": {"precisione": clean(r("scala_precisione")),
+                          "evasione": min(clean(r("scala_evasione_massima")),
+                                          clean(r("scala_evasione_base")) + lv / _div1(r("scala_evasione_divisore"))),
+                          "critico": clean(r("scala_critico")),
+                          "iniziativa": clean(r("scala_iniziativa_base")) + lv / _div1(r("scala_iniziativa_divisore"))}}
+
+
+def _div1(v: float) -> float | int:
+    """Un divisore di regola: mai 0."""
+    return clean(v) if v else 1
 
 
 def fmt_it(x: float) -> str:
@@ -1264,14 +1275,14 @@ def fmt_it(x: float) -> str:
 
 
 # Esperienza (Progressione, Sezione 2): pari livello 2%, ±1 punto per livello di differenza, 0–10%; bersagli inermi la
-# metà; dal livello 10 metà, dal 50 un quarto. I numeri sono regole (D408, app/regole.py `exp`): `EXP_SEED` sono i
-# valori di partenza, usati da chi non passa le regole. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
-EXP_SEED = {"pari_livello": 2.0, "per_livello": 1.0, "minimo": 0.0, "massimo": 10.0, "inermi_fattore": 0.5,
-            "scalino1_livello": 10.0, "scalino1_fattore": 0.5, "scalino2_livello": 50.0, "scalino2_fattore": 0.25}
+# metà; dal livello 10 metà, dal 50 un quarto. I numeri sono regole (D408, app/regole.py `exp`): chi non le passa
+# legge quelle del quadro. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
+_CHIAVI_EXP = ("pari_livello", "per_livello", "minimo", "massimo", "inermi_fattore", "scalino1_livello",
+               "scalino1_fattore", "scalino2_livello", "scalino2_fattore")
 
 
 def exp_gain(pg_level: Any, c_level: Any, regole: dict | None = None, *, inerme: bool = False) -> dict:
-    r = {**EXP_SEED, **(regole or {})}
+    r = {**{k: regola(f"exp_{k}") for k in _CHIAVI_EXP}, **(regole or {})}
     base = max(r["minimo"], min(r["massimo"], r["pari_livello"] + r["per_livello"] * (num(c_level) - num(pg_level))))
     if inerme:
         base *= r["inermi_fattore"]
@@ -1318,24 +1329,38 @@ def exp_share(full_by_pc: dict, mode: str) -> dict:
 
 
 # Difficoltà (deciso: la decide il Master; il wizard mostra una stima di riferimento, proposta):
-# (ΣVita creature × ΣDanno creature) / (ΣVita gruppo × ΣDanno gruppo)
-DIFFICULTY_BANDS = [(0.1, "Banale", "muted"), (0.3, "Facile", "good"), (0.7, "Equilibrato", "violet"),
-                    (1.5, "Difficile", "warn"), (4, "Mortale", "bad"), (math.inf, "Impossibile", "bad")]
-DIFFICULTY_LABELS = [b[1] for b in DIFFICULTY_BANDS]
-# Proposta: rarità tipica dell'arma per livello (stima del danno dei PG senza arma registrata)
-LEVEL_RARITY = [(24, "Comune"), (59, "Non Comune"), (119, "Raro"), (199, "Epico"), (299, "Unico"),
-                (399, "Leggendario"), (499, "Mitico"), (math.inf, "Divino")]
+# (ΣVita creature × ΣDanno creature) / (ΣVita gruppo × ΣDanno gruppo). Le soglie sono regole (D410,
+# `difficolta_<fascia>_max`); i nomi e i toni delle fasce sono del programma.
+_FASCE_DIFFICOLTA = [("banale", "Banale", "muted"), ("facile", "Facile", "good"), ("equilibrato", "Equilibrato", "violet"),
+                     ("difficile", "Difficile", "warn"), ("mortale", "Mortale", "bad"), (None, "Impossibile", "bad")]
+DIFFICULTY_LABELS = [b[1] for b in _FASCE_DIFFICOLTA]
+
+
+def difficulty_bands() -> list[tuple]:
+    """Le fasce della stima: [(soglia, nome, tono)], l'ultima senza soglia (infinito)."""
+    return [(clean(regola(f"difficolta_{k}_max")) if k else math.inf, nome, tono) for k, nome, tono in _FASCE_DIFFICOLTA]
+
+
+def _livelli_rarita() -> list[tuple]:
+    """Proposta: rarità tipica dell'arma per livello (stima del danno dei PG senza arma registrata), dalla scala (D413:
+    `fino_al_livello` di ogni rarità; l'ultima senza è aperta). [(ultimo livello, nome di prima)]."""
+    righe = scala_rarita()
+    out = [(math.inf if r.get("fino_al_livello") is None else r["fino_al_livello"], s["name"])
+           for r, s in zip(righe, rarity_scale())]
+    if not out or out[-1][0] != math.inf:  # una scala senza l'ultima aperta: l'ultima vale per ogni livello oltre
+        out.append((math.inf, out[-1][1] if out else ""))
+    return out
 
 
 def difficulty_tone(label: str) -> str:
-    return next((b[2] for b in DIFFICULTY_BANDS if b[1] == label), "muted")
+    return next((b[2] for b in _FASCE_DIFFICOLTA if b[1] == label), "muted")
 
 
 def fascia_di_livello(level: Any) -> tuple[int, int | None]:
-    """La fascia della scala in cui cade un livello (le stesse di `LEVEL_RARITY`): (dal livello, al livello), con
+    """La fascia della scala in cui cade un livello (le stesse di `_livelli_rarita`, D413): (dal livello, al livello), con
     None per l'ultima, aperta. È il livello plausibile che vede chi non ha percezione dell'avversario (D243)."""
     da = 1
-    for mx, _ in LEVEL_RARITY:
+    for mx, _ in _livelli_rarita():
         if num(level) <= mx:
             return da, (None if mx == math.inf else int(mx))
         da = int(mx) + 1
@@ -1343,7 +1368,7 @@ def fascia_di_livello(level: Any) -> tuple[int, int | None]:
 
 
 def rarity_for_level(level: Any) -> str:
-    return next(r for mx, r in LEVEL_RARITY if num(level) <= mx)
+    return next(r for mx, r in _livelli_rarita() if num(level) <= mx)
 
 
 def weapon_base_mid(rarity: str) -> float:
@@ -1379,13 +1404,14 @@ def difficulty(creatures: list[dict], powers: list[dict]) -> dict:
         p_hp += p["hp"]
         p_dmg += p["dmg"]
     ratio = (c_hp * c_dmg) / (p_hp * p_dmg) if p_hp * p_dmg > 0 else math.inf
-    band = next(b for b in DIFFICULTY_BANDS if ratio < b[0]) if ratio != math.inf else DIFFICULTY_BANDS[-1]
+    bande = difficulty_bands()
+    band = next(b for b in bande if ratio < b[0]) if ratio != math.inf else bande[-1]
     return {"c_hp": clean(c_hp), "c_dmg": clean(c_dmg), "p_hp": clean(p_hp), "p_dmg": clean(round(p_dmg, 4)),
             "ratio": None if ratio == math.inf else clean(round(ratio, 4)), "label": band[1], "tone": band[2]}
 
 
 def top_rarity(creatures: list[dict]) -> str:
-    best = RARITY_SCALE[0]
+    best = rarity_scale()[0]
     for c in creatures:
         if rarity_info(c.get("rarity"))["grade"] > best["grade"]:
             best = rarity_info(c.get("rarity"))
@@ -1401,12 +1427,12 @@ DROP_KINDS = [
     {"name": "Tesoro", "text": "Un covo, un forziere, un boss: il bottino è il punto.", "up": 20, "same": 45, "down": 25},
 ]
 DROP_CATEGORIES = ["Arma", "Armatura", "Accessorio", "Consumabile", "Materiale raro", "Pergamena o libro"]
-DROP_MAX_ROLLS = 6
 
 
 def rarity_step(name: str, d: int) -> str:
     i = max(0, rarita_grado(name) - 1)
-    return RARITIES[max(0, min(len(RARITIES) - 1, i + d))]
+    nomi = rarities()
+    return nomi[max(0, min(len(nomi) - 1, i + d))]
 
 
 def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> dict:
@@ -1429,7 +1455,7 @@ def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> di
     mats = [{"name": f"Materiali di {str(x.get('name') or 'creatura').strip().lower()}",
              "qty": max(1, js_round(int(num(x.get("count"))) * rng.uniform(0.5, 2))), "rarity": rarity_info(x.get("rarity"))["name"]}
             for x in creatures]
-    rolls = min(DROP_MAX_ROLLS, sum(int(num(x.get("count"))) for x in creatures))
+    rolls = min(int(regola("bottino_tiri_max")), sum(int(num(x.get("count"))) for x in creatures))
     return {"kind": k["name"], "text": k["text"], "top": top, "rows": rows, "rolls": rolls,
             "corone": js_round(coins), "scellini": rng.randrange(20), "mats": mats}
 
@@ -1487,7 +1513,16 @@ METAMAGIC = [
     {"key": "penetrating", "name": "Penetrante", "en": "Penetrating", "lv": 2, "text": "Ignora le resistenze"},
     {"key": "persistent", "name": "Persistente", "en": "Persistent", "lv": 4, "text": "Continua senza concentrazione"},
 ]
-SPHERE_META_LV = 2  # deciso: metamagie di sfera +2 livelli
+def sphere_meta_lv() -> int:
+    """Quanti livelli aggiunge una metamagia di sfera (deciso: +2; regola `magia_metamagia_sfera`, D410)."""
+    return int(regola("magia_metamagia_sfera"))
+
+
+def spell_max_level() -> int:
+    """Il livello di lancio più alto (regola `magia_livello_massimo`, D410; 10 nel seme)."""
+    return max(1, int(regola("magia_livello_massimo")))
+
+
 MAGIC_ZONES = [
     {"key": "", "name": "Nessuna zona particolare"},
     {"key": "vulcano", "name": "Vulcano / deserto", "plus": "Ignis", "minus": "Aqua"},
@@ -1513,7 +1548,6 @@ BACKLASH_BASI = ("richiesto", "grado")  # la regola a scala `backlash_base`: da 
 # danno (il danno a chi lancia = la gravità × questo), a_terra (chi lancia va a terra)}. Un flag senza valore = lo
 # status e basta: l'incantesimo va, nessun danno
 FASCIA_SENZA_EFFETTO = {"lancio": 1.0, "danno": 0.0, "a_terra": False}
-SPELL_MAX_LEVEL = 10
 
 
 _SFERA_IGNOTA = {"id": None, "compat": "N", "giudizi": {}}  # un codice che non è nel catalogo: neutra, senza giudizi
@@ -1546,20 +1580,22 @@ def worst_pair(pairs: list[dict]) -> dict | None:
 
 
 def zone_mod(keys: list[str], zone: str) -> dict:
-    """Sintonia della zona: +2 per la sfera favorita, −2 per quella sfavorita; con più sfere si somma, limite ±2."""
+    """Sintonia della zona: +N per la sfera favorita, −N per quella sfavorita; con più sfere si somma, limite ±N
+    (N = regola `magia_zona_sintonia`, 2 nel seme; D410)."""
     z = next((x for x in MAGIC_ZONES if x["key"] == zone), None)
     if not z or not z["key"]:
         return {"mod": 0, "parts": []}
+    n = clean(regola("magia_zona_sintonia"))
     s = 0
     parts = []
     for k in keys:
         if k == z.get("plus"):
-            s += 2
-            parts.append(f"{k} +2")
+            s += n
+            parts.append(f"{k} +{_f(n)}")
         if k == z.get("minus"):
-            s -= 2
-            parts.append(f"{k} −2")
-    return {"mod": max(-2, min(2, s)), "parts": parts}
+            s -= n
+            parts.append(f"{k} −{_f(n)}")
+    return {"mod": max(-n, min(n, s)), "parts": parts}
 
 
 def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "", ley: Any = 0) -> dict:
@@ -1568,7 +1604,7 @@ def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "
     keys = [x.get("s") for x in spheres]
     base = int(level) if isinstance(level, (int, float)) and float(level).is_integer() else 0
     meta_std = sum(m["lv"] for m in METAMAGIC if m["key"] in meta)
-    meta_sph = sum(1 for k in keys if f"sph:{k}" in meta) * SPHERE_META_LV
+    meta_sph = sum(1 for k in keys if f"sph:{k}" in meta) * sphere_meta_lv()
     trav = sum(1 for x in spheres if x.get("trav"))
     z = zone_mod(keys, zone)
     ley_v = int(num(ley))
@@ -1578,8 +1614,10 @@ def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "
 
 
 def spell_cost(cast: int, combo: bool = False) -> int:
-    """Mana = 10 × L × (L+1) (livello 1 = 20, il Dardo arcano); combinazione ×1,5."""
-    return js_round(10 * cast * (cast + 1) * (1.5 if combo else 1))
+    """Mana = coefficiente × L × (L+1) (10 nel seme: livello 1 = 20, il Dardo arcano); combinazione × il suo fattore
+    (1,5). Regole `magia_costo_coefficiente`, `magia_combinazione_costo` (D410)."""
+    return js_round(regola("magia_costo_coefficiente") * cast * (cast + 1)
+                    * (regola("magia_combinazione_costo") if combo else 1))
 
 
 def livello_del_costo(richiesto: Any, gradi: Any) -> int | None:
@@ -1609,13 +1647,16 @@ def costo_sul_grado(costo: Any, fattore: Any) -> float:
 
 
 def cast_turns(cast: int, combo: bool = False) -> int:
-    """Tempo di lancio ⌈L/3⌉ turni (minimo 1); combinazione +50%."""
-    return math.ceil(max(1, math.ceil(cast / 3)) * (1.5 if combo else 1))
+    """Tempo di lancio ⌈L/divisore⌉ turni (3 nel seme; minimo 1); combinazione × il suo fattore (1,5). Regole
+    `magia_lancio_divisore`, `magia_combinazione_tempo` (D410)."""
+    return math.ceil(max(1, math.ceil(cast / _div1(regola("magia_lancio_divisore"))))
+                     * (regola("magia_combinazione_tempo") if combo else 1))
 
 
 def spell_cd(cast: int) -> int:
-    """Ricarica ⌈L/2⌉ turni, minimo 1."""
-    return max(1, math.ceil(cast / 2))
+    """Ricarica ⌈L/divisore⌉ turni (2 nel seme), mai sotto il minimo (1). Regole `magia_ricarica_divisore`,
+    `magia_ricarica_minima` (D410)."""
+    return max(int(regola("magia_ricarica_minima")), math.ceil(cast / _div1(regola("magia_ricarica_divisore"))))
 
 
 def sphere_reqs(spheres: list[dict], cast: int, gradi: dict | None) -> list[dict]:
@@ -1627,7 +1668,7 @@ def sphere_reqs(spheres: list[dict], cast: int, gradi: dict | None) -> list[dict
     `gradi` = {codice della sfera: {grado, complessivo, pct}}: il grado della conoscenza della sfera che il
     personaggio ha nel catalogo (`uso.gradi_sfere`, cercata per id della sfera, mai per nome); una sfera che non c'è
     non è stata studiata (`studiata` falso, grado 0)."""
-    rec = max(1, min(SPELL_MAX_LEVEL, cast))
+    rec = max(1, min(spell_max_level(), cast))
     out = []
     for x in spheres:
         g = (gradi or {}).get(x.get("s"))
@@ -1868,8 +1909,9 @@ MIRACLE_AGAINST = [
 
 
 def miracle_cost(level: int) -> int:
-    """Mana = 12,5 × L × (L+1) (livello 1 = 25, la Cura Minore)."""
-    return js_round(12.5 * level * (level + 1))
+    """Mana = coefficiente × L × (L+1) (12,5 nel seme: livello 1 = 25, la Cura Minore). Regola
+    `miracolo_costo_coefficiente` (D410)."""
+    return js_round(regola("miracolo_costo_coefficiente") * level * (level + 1))
 
 
 def char_fede(stats: list[dict]) -> float:
@@ -1879,13 +1921,16 @@ def char_fede(stats: list[dict]) -> float:
     return stat_total(row) if row else 0
 
 
-POTENZA_C = 1.0  # D67: quanto il grado moltiplica la potenza quando il miracolo non lo indica (ciò che l'editor propone)
+def potenza_c() -> float:
+    """D67: quanto il grado moltiplica la potenza quando il miracolo non lo indica (ciò che l'editor propone). Regola
+    `miracolo_potenza_grado` (D410; 1 nel seme)."""
+    return clean(regola("miracolo_potenza_grado"))
 
 
 def fattore_grado(c: Any, grado: Any) -> float:
     """Quanto il grado di un miracolo ne moltiplica la potenza (D67): `1 + c × (grado − 1)`. Grado I → 1, qualunque
-    sia `c`; con `c = 0` il grado non conta; `c` vuoto vale `POTENZA_C`."""
-    return 1.0 + (POTENZA_C if c is None else max(0.0, num(c))) * max(0.0, num(grado) - 1)
+    sia `c`; con `c = 0` il grado non conta; `c` vuoto vale `potenza_c()`."""
+    return 1.0 + (potenza_c() if c is None else max(0.0, num(c))) * max(0.0, num(grado) - 1)
 
 
 def potenza_esito(a: Any, b: Any, fede: Any, mods: list[dict] | None = None, *, c: Any = None, grado: Any = 1) -> dict:
@@ -1914,19 +1959,19 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "stats": [{"code": s["code"], "name": s["name"]} for s in stats],
         "skill_types": list(SKILL_TYPES), "acquire": copy.deepcopy(ACQUIRE), "grade1_rule": dict(GRADE1_RULE),
         "weapon_grade_rows": copy.deepcopy(WEAPON_GRADE_ROWS),
-        "class_types": copy.deepcopy(CLASS_TYPES), "talent_levels": list(TALENT_LEVELS),
+        "class_types": copy.deepcopy(CLASS_TYPES), "talent_levels": talent_levels(),
         "race_templates": copy.deepcopy(RACE_TEMPLATES), "race_origins_extra": list(RACE_ORIGINS_EXTRA),
         "relations": list(RELATIONS), "races_known": list(RACES_KNOWN),
         "title_acq": dict(TITLE_ACQ), "title_examples": dict(TITLE_EX), "title_effects": list(TITLE_EFFECTS),
-        "trust": list(TRUST_LEVELS), "sizes": copy.deepcopy(SIZES), "environments": list(ENVIRONMENTS),
-        "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in DIFFICULTY_BANDS],
+        "trust": list(TRUST_LEVELS), "sizes": sizes(), "environments": list(ENVIRONMENTS),
+        "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in difficulty_bands()],
         "drop_kinds": copy.deepcopy(DROP_KINDS), "exp_modes": list(EXP_MODES),
         "spheres": copy.deepcopy(magia["spheres"]), "spell_roles": list(SPELL_ROLES),
         "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": dict(magia["compat_notes"]),
-        "metamagic": copy.deepcopy(METAMAGIC), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": SPHERE_META_LV,
+        "metamagic": copy.deepcopy(METAMAGIC), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": sphere_meta_lv(),
         "zones": copy.deepcopy(MAGIC_ZONES), "ley_lines": copy.deepcopy(LEY_LINES),
         "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": copy.deepcopy(FAVOR_SCALE),
-        "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": SPELL_MAX_LEVEL,
+        "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": spell_max_level(),
     }
 
 
@@ -1942,7 +1987,7 @@ def _rarity_errors(where: str, rarity: Any, required: bool = True) -> list[str]:
     if not rarity and not required:
         return []
     if rarita_chiave(rarity) is None:
-        return [f"{where}: rarità «{rarity or '—'}» fuori scala ({', '.join(RARITIES)})."]
+        return [f"{where}: rarità «{rarity or '—'}» fuori scala ({', '.join(rarities())})."]
     return []
 
 

@@ -9,12 +9,11 @@ Il frontend **non calcola regole**: mostra `derived`, `totals`, `free_points` ec
 ```bash
 npm install
 npm run dev        # http://localhost:5174, /api in proxy verso http://127.0.0.1:8000 (backend FastAPI)
-npm run dev:mock   # stessa app con un backend finto in memoria (VITE_MOCK=1, file .env.mock)
 npm run build      # tsc -b + vite build -> dist/
 npm run preview
 ```
 
-## Utenti di sviluppo (seed del backend, replicati nel mock)
+## Utenti di sviluppo (seed del backend)
 
 | username | password | ruolo |
 |---|---|---|
@@ -23,7 +22,7 @@ npm run preview
 
 ## Struttura
 
-- `src/api/` — `client.ts` (fetch con token in localStorage, 401 → logout, messaggi `detail`), `types.ts` (tipi del contratto), `mock.ts` (solo con `VITE_MOCK=1`).
+- `src/api/` — `client.ts` (fetch con token in localStorage, 401 → logout, messaggi `detail`), `types.ts` (tipi del contratto). Niente backend finto: per sviluppare si avvia il backend vero (`python -m app.seed --reset`), unica copia delle regole (TRIZ C3).
 - `src/auth/` — `AuthContext` (utente/token), `AppData` (configurazione `/api/rules` e lista PG per il selettore).
 - `src/layout/AppShell.tsx` — topbar (selettore PG, utente, logout, tema) e navigazione laterale (riga scorrevole su mobile).
 - `src/components/` — `Win`, `Bar`, `RarityChip`, `TipRow` (riga compatta con tooltip), `StatRow`, `DerivedRow`, `Tabs`, `Toast`, `Grade`, `Status`.

@@ -959,7 +959,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         righe.append(["Miracolo", c.nome])
         righe.append(["Dio", g.voce.nome if g else "—"])
         if c.potenza_a is not None and c.potenza_b is not None:
-            pc = rules.POTENZA_C if c.potenza_c is None else c.potenza_c
+            pc = rules.potenza_c() if c.potenza_c is None else c.potenza_c
             righe.append(["Potenza", f"{rules.fmt_dec(c.potenza_a)} + {rules.fmt_dec(c.potenza_b)} × Fede"
                           + (f", × (1 + {rules.fmt_dec(pc)} × (grado − 1))" if pc else " (il grado non conta)")])
             fede = PA.fede_di(db, pg) if pg is not None else None

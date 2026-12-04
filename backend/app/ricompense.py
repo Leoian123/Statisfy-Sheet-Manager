@@ -65,11 +65,11 @@ def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
         c.level = g["level"]
         stats = statistiche.righe(c)
         for s in stats:
-            s["levelup"] = rules.clean(rules.num(s.get("levelup")) + rules.LEVEL["auto_per_level"] * g["ups"])
+            s["levelup"] = rules.clean(rules.num(s.get("levelup")) + rules.level_up()["auto_per_level"] * g["ups"])
         statistiche.salva(db, c, stats)
-        rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.LEVEL['auto_per_level'] * g['ups']} a ogni "
-                              f"statistica, +{rules.LEVEL['free_per_level'] * g['ups']} punti liberi.")
-        talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.LEVEL["talent_every"] == 0]
+        rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.level_up()['auto_per_level'] * g['ups']} a ogni "
+                              f"statistica, +{rules.level_up()['free_per_level'] * g['ups']} punti liberi.")
+        talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.level_up()["talent_every"] == 0]
         if talents:
             rules.add_log(combat, f"Nuovo talento disponibile (livello {', '.join(map(str, talents))}) — "
                                   "scelto dal Master in base allo stile di gioco.")
@@ -106,10 +106,10 @@ def partecipanti(db: Session, s: Scontro) -> list[Character]:
 def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
     p = SI.portatore(db, ST.portatore_di(cb))
     if isinstance(p, CreaturaIstanza):
-        return p.livello, cb.get("rarita") or p.creatura.rarita or rules.RARITA_CHIAVI[0]
+        return p.livello, cb.get("rarita") or p.creatura.rarita or rules.rarita_chiavi()[0]
     if isinstance(p, (Npc, Character)):
-        return int(p.level or 1), cb.get("rarita") or rules.RARITA_CHIAVI[0]
-    return 1, cb.get("rarita") or rules.RARITA_CHIAVI[0]
+        return int(p.level or 1), cb.get("rarita") or rules.rarita_chiavi()[0]
+    return 1, cb.get("rarita") or rules.rarita_chiavi()[0]
 
 
 def nemici(db: Session, s: Scontro) -> list[dict]:

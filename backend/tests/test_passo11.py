@@ -492,7 +492,7 @@ def test_revision_constants_equal_the_app_seed():
           "concede_incantatore": rev.FLAG_INCANTATORE in s["flags"], "equip_iniziale": s["equip_iniziale"]}
          for s in rev.SEED_CLASSI]).replace("Dardo Magico", "Dardo arcano"))
     assert come_oggi == classi.SEED and rev.SEED_RAZZE == razze.SEED
-    assert rev.RARITA == rules.RARITA_CHIAVI
+    assert rev.RARITA == rules.rarita_chiavi()
 
 
 def _seme(db) -> dict:

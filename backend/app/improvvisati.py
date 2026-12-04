@@ -73,7 +73,7 @@ class Definizione(BaseModel):
     nome: str = Field(min_length=2, max_length=120)
     descrizione: str = Field("", max_length=4000)
     sfere: list[int] = Field(min_length=1, max_length=20)
-    livello_lancio: int = Field(ge=1, le=10)
+    livello_lancio: int = Field(ge=1)  # fino alla regola `magia_livello_massimo` (D410), controllata in `valida`
     mech: dict[str, Any]
     fonti: list[int] = Field(default_factory=list, max_length=MAX_FONTI)
     visti: list[int] = Field(default_factory=list, max_length=MAX_FONTI)
@@ -89,6 +89,9 @@ def valida(db: Session, raw: Mapping | None, p=None) -> dict:
     except ValidationError as ex:
         e = ex.errors()[0]
         raise ImprovvisatoNonValido(f"Improvvisato: {'.'.join(str(x) for x in e['loc'])}: {e['msg']}") from None
+    if d.livello_lancio > rules.spell_max_level():
+        raise ImprovvisatoNonValido(f"Improvvisato: livello_lancio: Input should be less than or equal to "
+                                    f"{rules.spell_max_level()}")
     if len(set(d.sfere)) != len(d.sfere):
         raise ImprovvisatoNonValido("Ogni sfera una sola volta.")
     for sid in d.sfere:

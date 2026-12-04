@@ -157,7 +157,7 @@ def vocabolario() -> dict:
                           "derivate": list(calcolo.DERIVATE_DI_AZIONE)},
             "derivate": [{"chiave": k, "nome": d["label"],
                           "parametri": [{"nome": n, "predefinito": v} for n, v in d["parametri"].items()]}
-                         for k, d in rules.DERIVATE.items()]}
+                         for k, d in rules.derivate_vocabolario().items()]}
 
 
 def per_editor(db: Session) -> dict:
@@ -244,10 +244,10 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         if db.get(Risorsa, out["risorsa_id"]) is None:
             raise ModificatoreNonValido("Modificatore: la risorsa indicata non è nel catalogo.")
     elif b == "derivata":
-        d = rules.DERIVATE.get(g.get("derivata")) if isinstance(g.get("derivata"), str) else None
+        d = rules.derivate_vocabolario().get(g.get("derivata")) if isinstance(g.get("derivata"), str) else None
         if d is None:
             raise ModificatoreNonValido("Modificatore: il valore derivato si sceglie dall'elenco "
-                                        f"({', '.join(rules.DERIVATE)}).")
+                                        f"({', '.join(rules.derivate_vocabolario())}).")
         out["derivata"] = g["derivata"]
         par = g.get("parametro") or None
         if par is not None:
@@ -453,7 +453,7 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     elif b == "risorsa_max":
         cosa = f"{(nomi.get('risorsa') or {}).get(r.get('risorsa_id')) or r.get('risorsa') or 'risorsa'} max"
     elif b == "derivata":
-        cosa = (rules.DERIVATE.get(r.get("derivata")) or {}).get("label") or str(r.get("derivata"))
+        cosa = (rules.derivate_vocabolario().get(r.get("derivata")) or {}).get("label") or str(r.get("derivata"))
         if r.get("parametro"):
             cosa += f": {r['parametro']}"
     elif b == USI_RICARICA:
@@ -704,7 +704,7 @@ def _da_status(db: Session, p: Portatore) -> list[dict]:
                                    istanza=r.id)
         if FLAG_MODIFICA in (d.get("flags") or ()):  # «Modifica»: bersaglio e valore li legge dall'istanza
             suoi += calcolo.da_modifica(nome=nome, status_id=r.status_id, valore=r.valore, statistica_id=r.statistica_id,
-                                        derivata=r.chiave if r.chiave in rules.DERIVATE else None, ordine=ordine,
+                                        derivata=r.chiave if r.chiave in rules.derivate_vocabolario() else None, ordine=ordine,
                                         istanza=r.id)
         for a in r.aggiunte:  # D120: ciò che l'istanza porta in più, con la sua intensità e gli stack dell'istanza
             suoi += _righe_dello_status(defs.get(a.status_id) or {}, nome=nome, status_id=a.status_id, stack=r.stack,

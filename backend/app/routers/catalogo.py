@@ -737,7 +737,7 @@ def _bestiario(db: Session, **extra) -> dict:
     conc = CONC.di_fonti(db, ids)
     return {**extra, "creature": [{**d, "statistiche": stat.get(d["id"], []), "concessioni": conc.get(d["id"], [])}
                                   for d in defs],
-            "rarita": rules.rarita_vocabolario(), "taglie": [x["v"] for x in rules.SIZES], "crescita": [{"chiave": k, "valore": v} for k, v in regole.tutte_crescite(db).items()],
+            "rarita": rules.rarita_vocabolario(), "taglie": [x["v"] for x in rules.sizes()], "crescita": [{"chiave": k, "valore": v} for k, v in regole.tutte_crescite(db).items()],
             "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"], "archiviata": s["archiviata"]}
                             for s in statistiche.definizioni(db)],
             "concedibili": CONC.per_editor(db)}

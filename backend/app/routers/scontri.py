@@ -243,7 +243,7 @@ def righe_creature(db: Session, righe: list[CreatureIn]) -> list[dict]:
         if r.get("level") is None:
             r["level"] = 1
         if r.get("rarity") is None:
-            r["rarity"] = rules.RARITA_CHIAVI[0]
+            r["rarity"] = rules.rarita_chiavi()[0]
         if not r.get("size"):
             r["size"] = "Normale"
         out.append(r)

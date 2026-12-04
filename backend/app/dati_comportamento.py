@@ -129,7 +129,7 @@ def _elemento(db: Session, comportamento: str, e, tipi: dict) -> dict:
         if isinstance(sid, bool) or not isinstance(sid, int) or db.get(Statistica, sid) is None:
             raise DatoNonValido("La statistica indicata non è nel catalogo.")
         return {"statistica_id": sid}
-    if isinstance(der, str) and der in rules.DERIVATE:
+    if isinstance(der, str) and der in rules.derivate_vocabolario():
         return {"derivata": der}
     raise DatoNonValido(f"«{_nome_flag(comportamento)}» chiede una o più statistiche (del catalogo, per id, o un "
                         "valore derivato).")
@@ -251,7 +251,7 @@ def con_nomi(dati: Mapping[str, list], tipi: Mapping, statistiche: Mapping[int, 
             return f"{NOMI_CAMPI_VISIONE.get(e['campo'], e['campo'])} · {GRADI_VISIONE[int(e['grado'])]}"
         if e.get("statistica_id") is not None:
             return statistiche.get(e["statistica_id"], f"statistica {e['statistica_id']}")
-        return (rules.DERIVATE.get(e.get("derivata")) or {}).get("label") or str(e.get("derivata"))
+        return (rules.derivate_vocabolario().get(e.get("derivata")) or {}).get("label") or str(e.get("derivata"))
     return {f: [{**e, "nome": nome(e)} for e in lista] for f, lista in dati.items()}
 
 

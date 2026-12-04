@@ -151,8 +151,8 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
                 for p, v in tutte]
         voci = [v for v in voci if v is not None]
         chi = [v for _, v in tutte] if master else suoi
-    return {"chi": chi, "bersagli": voci, "rarita": list(rules.RARITIES),
-            "taglie": [s["v"] for s in rules.SIZES], "tiri_a_mano": master or regole.dadi_del_tavolo(db)}
+    return {"chi": chi, "bersagli": voci, "rarita": list(rules.rarities()),
+            "taglie": [s["v"] for s in rules.sizes()], "tiri_a_mano": master or regole.dadi_del_tavolo(db)}
 
 
 # ---------------------------------------------------------------- il paradigma
@@ -201,7 +201,7 @@ def a_voce(db: Session, cid: str, e: dict, lato: str) -> dict:
     nome = str(e.get("nome") or "").strip()[:60] or "Bersaglio"
     if e.get("livello") is not None:
         cb = PM.creature_da_righe([{"name": nome, "count": 1, "level": e["livello"],
-                                    "rarity": e.get("rarita") or rules.RARITA_CHIAVI[0],
+                                    "rarity": e.get("rarita") or rules.rarita_chiavi()[0],
                                     "size": e.get("taglia") or "Normale"}], "voce")[0]
         cb.update({"id": cid, "lato": lato, "rif": f"voce:{cid}"})
         return cb

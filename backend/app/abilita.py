@@ -375,7 +375,7 @@ def voci_editor(db: Session) -> dict[str, dict[str, dict]]:
         if not s["archiviata"]:
             out["statistiche"][TD.rif_voce(s["id"])] = voce(s["nome"], [s["codice"], *(s.get("alias") or [])],
                                                            desc=s.get("descrizione"))
-    etichette_motore = {d["key"]: d["label"] for d in rules.DERIVED if "key" in d}
+    etichette_motore = {d["key"]: d["label"] for d in rules.derived_defs() if "key" in d}
     for k in MECH.STAT_COMBATTIMENTO:
         out["stat_combattimento"][k] = voce(etichette_motore.get(k, k), [k], gruppo="Combattimento")
     for s in sfere.definizioni(db):
@@ -621,7 +621,7 @@ def potenza(a: Abilita | Mapping, fede: float = 0, mods: Iterable[Mapping] | Non
         else (a.potenza_a, a.potenza_b, a.potenza_c)
     if pa is None and pb is None:
         return None
-    pc = rules.POTENZA_C if pc is None else pc
+    pc = rules.potenza_c() if pc is None else pc
     esito = rules.potenza_esito(pa, pb, fede, list(mods or []), c=pc, grado=grado)
     sp = calcolo.spiegazione_per(calcolo.spiega(esito), master)
     return {"a": pa or 0.0, "b": pb or 0.0, "c": pc, "fede": fede, "grado": grado, "valore": esito["valore"],
@@ -970,14 +970,13 @@ def _id(v, cosa: str) -> int | None:
     return v
 
 
-LIVELLO_LANCIO_MAX = 10
-
-
 def _livello(v) -> int | None:
+    """Il livello di lancio: da 1 alla regola `magia_livello_massimo` (D410; 10 nel seme)."""
     if v is None:
         return None
-    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= LIVELLO_LANCIO_MAX:
-        raise AbilitaNonValida(f"Il livello di lancio va da 1 a {LIVELLO_LANCIO_MAX}, oppure vuoto (non stimato).")
+    massimo = rules.spell_max_level()
+    if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= massimo:
+        raise AbilitaNonValida(f"Il livello di lancio va da 1 a {massimo}, oppure vuoto (non stimato).")
     return v
 
 
@@ -1280,7 +1279,7 @@ def da_forgia(db: Session, kind: str, entry: Mapping, *, creata_da: int | None =
     if tipo == "incantesimo":
         # il livello di lancio e l'efficacia calcolati dal wizard: l'overcast si calcola al lancio (D30) e le formule
         # «× efficacia» leggono l'efficacia della definizione
-        extra["livello_lancio"] = intero(entry.get("castLevel"), LIVELLO_LANCIO_MAX)
+        extra["livello_lancio"] = intero(entry.get("castLevel"), rules.spell_max_level())
         extra["efficacia"] = intero(entry.get("efficacy"), 999)
         ids = [x.get("sfera_id") if isinstance(x, Mapping) else None for x in entry.get("spheres") or []]
         if any(not isinstance(i, int) or isinstance(i, bool) for i in ids):

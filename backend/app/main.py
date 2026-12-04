@@ -9,6 +9,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from . import config, regole
 from .db import SessionLocal
+from .quadro import Quadro
 from .errors import message
 from .guard import BodyGuard
 from .web import SecurityHeaders, frontend_dist, page_csp, spa_handler
@@ -56,6 +57,8 @@ async def lifespan(app: FastAPI):
 _docs = {} if not config.PRODUCTION else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 app = FastAPI(title="STATISFY Sheet Manager API", version="1.0", lifespan=lifespan, **_docs)
 _dist = frontend_dist()
+# D410: il quadro delle regole della richiesta (app/quadro.py), il più interno: lo vedono le rotte e i loro thread
+app.add_middleware(Quadro)
 app.add_middleware(BodyGuard)  # dimensione dei corpi e numeri non finiti (aggiunto prima: CORS resta il più esterno)
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_credentials=False,
                    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type"])

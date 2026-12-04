@@ -381,7 +381,7 @@ def test_miracle_power_formula_with_the_grade():
     assert rules.potenza_miracolo(50, 0.1, 1000, grado=10) == 1500         # c non indicato: 1, ciò che l'editor propone
     assert rules.potenza_miracolo(50, 0.1, 1000) == 150                    # chi non indica il grado calcola al grado I
     assert rules.potenza_miracolo(40, 0, 0, c=0.5, grado=5) == 120         # (1 + 0,5 × 4) × 40
-    assert [rules.fattore_grado(1, g) for g in (1, 2, 10, 20)] == [1, 2, 10, 20] and rules.POTENZA_C == 1
+    assert [rules.fattore_grado(1, g) for g in (1, 2, 10, 20)] == [1, 2, 10, 20] and rules.potenza_c() == 1
     # i modificatori restano quelli di D27, sulla potenza già moltiplicata
     piu30 = [{"bersaglio_tipo": "potenza", "tipo": "somma", "valore": 30, "effetto": "permanente", "nome": "x"}]
     assert rules.potenza_miracolo(50, 0.1, 1000, piu30, c=1, grado=10) == 1530
@@ -575,7 +575,7 @@ def test_revision_constants_equal_the_app_seed(client, master):
     rev = revisione()
     seme = next(s for s in AB.SEED_MIRACOLI if s["nome"] == rev.SEED_CURA["nome"])
     assert {k: seme[k] for k in rev.SEED_CURA} == rev.SEED_CURA and seme["dio"] == rev.CHIAVE_DIO_CURA
-    assert (rev.TURNO_SECONDI, rev.POTENZA_C) == (rules.TURNO_SECONDI, rules.POTENZA_C)
+    assert (rev.TURNO_SECONDI, rev.POTENZA_C) == (rules.TURNO_SECONDI, rules.potenza_c())
     assert rev.RICARICA_ALL_IN == titoli.SEED_RICARICA_ALL_IN and rev.NOME_ALL_IN == titoli.SEED["attiva"]["nome"]
     with SessionLocal() as db:  # la meccanica che la revisione scrive è quella che il catalogo salva
         assert AB.mech_da_nomi(db, seme["mech"], "miracolo") == rev.mech_cura() == AB.per_nome(db, "miracolo", "Cura").mech

@@ -126,7 +126,8 @@ def test_the_database_keeps_only_keys_as_talent_rarity(client):
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
-    assert models._RARITA == rules.RARITA_CHIAVI
+    # D413: le chiavi sono quelle del catalogo delle rarità (foreign key verso `rarita.chiave`)
+    assert [fk.column.table.name for fk in Talento.__table__.c.rarita.foreign_keys] == ["rarita"]
 
 
 # ---------------------------------------------------------------- il talento posseduto
@@ -472,7 +473,7 @@ def revisione():
 
 def test_revision_constants_equal_the_app():
     rev = revisione()
-    assert rev.RARITA == rules.RARITA_CHIAVI and rev.TIPO in models._TIPI_VOCE
+    assert rev.RARITA == rules.rarita_chiavi() and rev.TIPO in models._TIPI_VOCE
     assert (rev.revision, rev.down_revision) == ("0019", "0018")
 
 

@@ -121,7 +121,8 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         (regole.BACKLASH_PCT_PER_PUNTO, 10.0, 10.0), (regole.BACKLASH_MOLT_LIVELLO, 2.0, 2.0), (regole.BACKLASH_BASE, 0.0, 0.0),
         *((regole.PREFISSO_BACKLASH + f"fascia_{k}_max", v, v) for k, v in regole.BACKLASH_SOGLIE.items()),
         *((k, v, v) for k, v in regole.MAGIA_DIVISORE.items()),  # D398 (revisione 0098): il divisore magico
-        *((k, float(v), float(v)) for k, v in regole.EXP.items())]  # D408 (revisione 0100): l'EXP degli scontri
+        *((k, float(v), float(v)) for k, v in regole.EXP.items()),  # D408 (revisione 0100): l'EXP degli scontri
+        *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_DEL_GIOCO.items())]  # D410 (revisione 0101)
     assert client.get("/api/regole", headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 0.5}, headers=master).status_code == 422

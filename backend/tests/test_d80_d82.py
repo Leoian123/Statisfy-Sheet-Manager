@@ -56,10 +56,10 @@ def dai_talento(client, h, pid, tid) -> dict:
 # ---------------------------------------------------------------- D69: il tetto
 
 def test_the_cap_is_a_declared_parameter_of_two_derived_values_only():
-    con_tetto = {k for k, d in rules.DERIVATE.items() if "tetto" in d["parametri"]}
+    con_tetto = {k for k, d in rules.derivate_vocabolario().items() if "tetto" in d["parametri"]}
     assert con_tetto == {"critico", "blocco"}
-    assert rules.DERIVATE["critico"]["parametri"]["tetto"] == rules.DERIVATE["blocco"]["parametri"]["tetto"] == 75
-    assert "tetto" not in rules.DERIVATE["bonusFortuna"]["parametri"]  # le altre derivate restano senza tetto (D9, D17)
+    assert rules.derivate_vocabolario()["critico"]["parametri"]["tetto"] == rules.derivate_vocabolario()["blocco"]["parametri"]["tetto"] == 75
+    assert "tetto" not in rules.derivate_vocabolario()["bonusFortuna"]["parametri"]  # le altre derivate restano senza tetto (D9, D17)
     voc = {d["chiave"]: [p["nome"] for p in d["parametri"]] for d in MOD.vocabolario()["derivate"]}
     assert voc["critico"] == ["tetto"] and voc["bonusFortuna"] == ["divisore"]
 
@@ -157,7 +157,7 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     assert "from app" not in testo and "import app" not in testo
     assert "text(" not in testo and "exec_driver_sql" not in testo
     rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0021", "0020") and rev.RARITA == rules.RARITA_CHIAVI
+    assert (rev.revision, rev.down_revision) == ("0021", "0020") and rev.RARITA == rules.rarita_chiavi()
     # D81: dopo la 0021 anche lo status è una fonte di concessioni; dalla 0033 (D112) nemmeno lui porta modificatori suoi
     # D137 (0046): anche il dio è una fonte, e non porta modificatori suoi
     # oggetti pacchetto B (D164): anche l'oggetto è una fonte, senza modificatori suoi
@@ -174,10 +174,12 @@ def test_revision_0021_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         colonne = {x["name"]: x for x in inspect(c).get_columns("concessione")}
         assert "modo" not in colonne and colonne["vincolata"]["nullable"] is False
-        assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa", "ck_concessione_rarita",
+        assert {x["name"] for x in inspect(c).get_check_constraints("concessione")} == {"ck_concessione_non_se_stessa",  # D413 (0101): la rarità è una foreign key, non più un CHECK
                                                                                            "ck_concessione_limite_consegne",  # D90, revisione 0024
                                                                                            "ck_concessione_vale_se",  # D164, revisione 0050
                                                                                            "ck_concessione_fonte"}  # D264, revisione 0061
+        assert any(fk["referred_table"] == "rarita" and fk["constrained_columns"] == ["rarita"]
+                   for fk in inspect(c).get_foreign_keys("concessione"))
         co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)
         # … e «Mago» concede «Incantatore», non vincolata (D83, revisione 0026)

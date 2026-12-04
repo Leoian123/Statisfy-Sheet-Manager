@@ -138,18 +138,18 @@ def _rarita(v) -> str | None:
         return None
     k = rules.rarita_chiave(v)
     if k is None:
-        raise CreaturaNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.RARITA_CHIAVI)}.")
+        raise CreaturaNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
     return k
 
 
 def _taglia(v) -> str | None:
-    """D407: una taglia della scala (rules.SIZES), oppure vuota."""
+    """D407: una taglia della scala (rules.sizes()), oppure vuota."""
     from . import rules  # import locale, come sotto
     if v is None or (isinstance(v, str) and not v.strip()):
         return None
-    t = next((x["v"] for x in rules.SIZES if isinstance(v, str) and x["v"].lower() == v.strip().lower()), None)
+    t = next((x["v"] for x in rules.sizes() if isinstance(v, str) and x["v"].lower() == v.strip().lower()), None)
     if t is None:
-        raise CreaturaNonValida(f"Taglia: una fra {', '.join(x['v'] for x in rules.SIZES)}.")
+        raise CreaturaNonValida(f"Taglia: una fra {', '.join(x['v'] for x in rules.sizes())}.")
     return t
 
 

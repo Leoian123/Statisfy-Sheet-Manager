@@ -101,9 +101,11 @@ from . import applicazione as AP
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
-from .rules import tetti as rules_tetti
+from .rules import regola, tetti as rules_tetti
 
-CON_TETTO = frozenset(rules_tetti())  # le derivate che hanno un tetto (D69): critico e blocco
+def con_tetto() -> frozenset[str]:
+    """Le derivate che hanno un tetto (D69; critico e blocco nel seme): dal catalogo delle derivate (D412)."""
+    return frozenset(rules_tetti())
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
@@ -677,7 +679,7 @@ def tetto_di(s: dict | None, c: dict, da: dict, key: str) -> float | None:
     PNG, una creatura, un'evocazione) si calcola qui, con le righe sul parametro che gli status addosso gli danno."""
     if da.get("tetti") is not None:
         return da["tetti"].get(key)
-    if key not in CON_TETTO:
+    if key not in con_tetto():
         return None
     return tetti_vivi(s, c).get(key)
 
@@ -1232,7 +1234,7 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     elif b == "dadi":
         lo, hi = dice_range(f.dadi)
     elif b == "incantesimo":
-        lo, hi = 15 * eff_lv, 30 * eff_lv
+        lo, hi = regola("incantesimo_danno_min") * eff_lv, regola("incantesimo_danno_max") * eff_lv  # D410
     elif b == "arma":
         lo, hi = (src.get("arma") or [10, 10])[:2]
     elif b == "pct_hp":
@@ -1406,8 +1408,9 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     if can_crit and not dot and ctx.check(f"crit:{key}", f"Critico ({label})",
                                           stat(src, "critico", ctx.s, ctx.valori_di(src), in_piu=fortuna + crit_bonus),
                                           want=False):
-        dmg *= 2
-        ctx.step("Critico ×2")
+        molt_critico = regola("critico_moltiplicatore")  # D410
+        dmg *= molt_critico
+        ctx.step(f"Critico ×{fmt_dec(molt_critico, 2)}")
         ctx.log(f"Critico di {src['nome']}!", "colpo")
     mark = sum(num(x.get("valore")) for x in statuses(tgt, "marchio"))
     vuln = type_mod(ctx.s, tgt, "vulnerabilita", tipo)
@@ -2179,7 +2182,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                 continue
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
-                    soglia = max(5.0, min(95.0, stat(src, "precisione", ctx.s, ctx.valori_di(src)) - stat(tgt, "evasione", ctx.s)))
+                    soglia = max(regola("colpire_minimo"), min(regola("colpire_massimo"),  # D410
+                                 stat(src, "precisione", ctx.s, ctx.valori_di(src)) - stat(tgt, "evasione", ctx.s)))
                     fortuna = bonus_fortuna(ctx, src)  # D117: con il segno, dopo i limiti 5–95 e senza tetto
                     if fortuna:
                         soglia += fortuna

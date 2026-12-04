@@ -206,7 +206,7 @@ def meta(db: Session = Depends(get_db)):
         # D68: ciò che ogni specie del Bestiario propone a una riga di creature di un incontro
         "bestiario": creature.per_incontro(db),
         "rarities": [{"name": r["name"], "key": rules.rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
-                      "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.RARITY_SCALE],
+                      "creature_mult": r["creature_mult"], "weapon_base": list(r["weapon_base"])} for r in rules.rarity_scale()],
         "roman": list(rules.ROMAN), "grades": list(rules.GRADES),
         "stat_codes": codes,
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),

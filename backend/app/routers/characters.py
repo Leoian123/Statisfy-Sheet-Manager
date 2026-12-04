@@ -61,7 +61,7 @@ def get_character(char_id: int, user: User = Depends(current_user), db: Session 
 @router.post("", status_code=201)
 def create_character(data: CharacterCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     name = data.name.strip()
-    cr = rules.CREATION
+    cr = rules.creation()
     if not (cr["name_min"] <= len(name) <= cr["name_max"]):
         raise HTTPException(422, f"Il nome deve avere da {cr['name_min']} a {cr['name_max']} caratteri.")
     if not NAME_RE.match(name):
@@ -268,13 +268,13 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
     c.exp_pct = 0
     stats = statistiche.righe(c)
     for r in stats:
-        r["levelup"] = rules.clean(rules.num(r.get("levelup")) + rules.LEVEL["auto_per_level"])
+        r["levelup"] = rules.clean(rules.num(r.get("levelup")) + rules.level_up()["auto_per_level"])
     statistiche.salva(db, c, stats)
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"Level up: livello {rules.fmt_n(old)} → {rules.fmt_n(c.level)}. "
-                          f"+{rules.LEVEL['auto_per_level']} a ogni statistica, "
-                          f"+{rules.LEVEL['free_per_level']} punti liberi.")
-    if c.level % rules.LEVEL["talent_every"] == 0:
+                          f"+{rules.level_up()['auto_per_level']} a ogni statistica, "
+                          f"+{rules.level_up()['free_per_level']} punti liberi.")
+    if c.level % rules.level_up()["talent_every"] == 0:
         rules.add_log(combat, f"Nuovo talento disponibile (livello {rules.fmt_n(c.level)}) — "
                               "scelto dal Master in base allo stile di gioco.")
     set_json(c, "combat", combat)

@@ -14,7 +14,7 @@ python -m venv .venv
 .venv\Scripts\python -m uvicorn app.main:app --port 8000 --reload
 ```
 Al primo avvio crea `statisfy.db` (SQLite) e lo popola con i dati di seed se è vuoto.
-Per ricreare il DB da zero: `.venv\Scripts\python -m app.seed --reset`.
+Per ricreare un DB di prova da zero: `STATISFY_DB_URL` su un file di prova, poi `.venv\Scripts\python -m app.seed --reset`. Senza `STATISFY_DB_URL`, o su un file `.db` di questa cartella, il comando si ferma con un messaggio; sul DB vero serve il flag esplicito `--anche-il-db-vero`.
 
 Variabili d'ambiente (facoltative):
 - `STATISFY_SECRET` — segreto JWT, almeno 32 caratteri casuali. Se manca, al primo avvio ne viene generato

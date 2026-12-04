@@ -1,0 +1,86 @@
+"""**La scala delle rarità come catalogo** (D413, revisione 0101; scelte tecniche 5320–5325).
+
+Una rarità è una riga di `rarita` (app/models.py `Rarita`): chiave stabile, nome, ordine nella scala e i numeri che
+porta (danno base delle armi, moltiplicatore delle creature, ultimo livello per cui è la rarità tipica dell'arma). Le
+colonne `rarita` delle altre tabelle la indicano per chiave (foreign key). Il Master la cambia scrivendo il catalogo
+(l'import JSON, D355); il programma la legge dal quadro della richiesta (app/quadro.py, `rules.scala_rarita`).
+**È il solo modulo che scrive `rarita`.** La crescita delle specie per rarità resta una regola (`crescita_<chiave>`,
+D345): una rarità nuova senza la sua regola cresce come scritto nel bestiario (1).
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import quadro
+from .models import Rarita
+
+COLONNE = ("nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello")
+CHIAVE_RE = re.compile(r"^[a-z][a-z0-9_]{0,19}$")
+
+
+class RaritaNonValida(ValueError):
+    pass
+
+
+def _numero(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def riga_valida(chiave: Any, dati: Any) -> dict:
+    """Una riga di `rarita` controllata: {colonna: valore}. Solleva RaritaNonValida."""
+    if not isinstance(chiave, str) or not CHIAVE_RE.match(chiave):
+        raise RaritaNonValida(f"Chiave di una rarità non valida: «{chiave}» (minuscole, cifre e _).")
+    if not isinstance(dati, dict):
+        raise RaritaNonValida(f"Rarità «{chiave}»: i dati sono un oggetto.")
+    out = {k: dati[k] for k in COLONNE if k in dati}
+    if not isinstance(out.get("nome"), str) or not out["nome"].strip():
+        raise RaritaNonValida(f"Rarità «{chiave}»: manca il nome.")
+    if not isinstance(out.get("ordine"), int) or isinstance(out.get("ordine"), bool) or out["ordine"] < 1:
+        raise RaritaNonValida(f"Rarità «{chiave}»: l'ordine è un intero da 1 in su.")
+    for k in ("arma_base_min", "molt_creatura"):
+        if not _numero(out.get(k)) or out[k] < 0:
+            raise RaritaNonValida(f"Rarità «{chiave}»: {k} è un numero da 0 in su.")
+    if out.get("arma_base_max") is not None and (not _numero(out["arma_base_max"])
+                                                 or out["arma_base_max"] < out["arma_base_min"]):
+        raise RaritaNonValida(f"Rarità «{chiave}»: arma_base_max è vuoto o almeno arma_base_min.")
+    f = out.get("fino_al_livello")
+    if f is not None and (not isinstance(f, int) or isinstance(f, bool) or f < 0):
+        raise RaritaNonValida(f"Rarità «{chiave}»: fino_al_livello è vuoto o un intero da 0 in su.")
+    return out
+
+
+def semina(db: Session) -> int:
+    """Le rarità del seme che mancano (per chiave). Ritorna quante ne ha scritte."""
+    presenti = set(db.scalars(select(Rarita.chiave)))
+    nuove = [Rarita(chiave=r["chiave"], **riga_valida(r["chiave"], r)) for r in quadro.sezione("rarita")
+             if r["chiave"] not in presenti]
+    db.add_all(nuove)
+    db.flush()
+    return len(nuove)
+
+
+def imposta(db: Session, chiave: str, dati: dict) -> str:
+    """Crea o aggiorna la rarità `chiave` (solo le colonne date). Ritorna «crea», «aggiorna» o «uguale»."""
+    r = db.scalar(select(Rarita).where(Rarita.chiave == chiave))
+    pieni = {**({k: getattr(r, k) for k in COLONNE} if r is not None else {}), **dati}
+    riga = riga_valida(chiave, pieni)
+    if r is None:
+        db.add(Rarita(chiave=chiave, **riga))
+        db.flush()
+        return "crea"
+    if all(getattr(r, k) == v for k, v in riga.items()):
+        return "uguale"
+    for k, v in riga.items():
+        setattr(r, k, v)
+    db.flush()
+    return "aggiorna"
+
+
+def esporta(db: Session) -> list[dict]:
+    return [{"chiave": r.chiave, **{k: getattr(r, k) for k in COLONNE}}
+            for r in db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.chiave))]

@@ -5,7 +5,6 @@ import type {
 } from "./types";
 
 export const TOKEN_KEY = "statisfy-token";
-const USE_MOCK = import.meta.env.VITE_MOCK === "1";
 
 export class ApiError extends Error {
   status: number;
@@ -53,27 +52,20 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   let status: number;
   let data: unknown = null;
 
-  if (USE_MOCK) {
-    const mock = await import("./mock");
-    const res = await mock.handle(method, path, body, token);
-    status = res.status;
-    data = res.data;
-  } else {
-    const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = `Bearer ${token}`;
-    let res: Response;
-    try {
-      res = await fetch(`/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
-    } catch {
-      throw new ApiError(0, detailMessage(0, null));
-    }
-    status = res.status;
-    if (status !== 204) {
-      const text = await res.text();
-      if (text) {
-        try { data = JSON.parse(text); } catch { data = null; }
-      }
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch {
+    throw new ApiError(0, detailMessage(0, null));
+  }
+  status = res.status;
+  if (status !== 204) {
+    const text = await res.text();
+    if (text) {
+      try { data = JSON.parse(text); } catch { data = null; }
     }
   }
 

@@ -252,7 +252,7 @@ def imposta_formula_max(db: Session, risorsa: Risorsa, base: float, termini: lis
 
 
 def _chiave_libera(db: Session, chiave: str, *, tranne_regola: int | None = None) -> None:
-    usate = {*rules.DERIVED_KEYS, *rules.EQUIP_FORMULA_KEYS, *(d["code"] for d in definizioni(db))}
+    usate = {*rules.derived_keys(), *rules.EQUIP_FORMULA_KEYS, *(d["code"] for d in definizioni(db))}
     usate |= {g["chiave"] for d in definizioni(db) for g in d["regen"] if g["chiave"] and g["id"] != tranne_regola}
     if chiave in usate:
         raise RisorsaNonValida(f"La chiave «{chiave}» è già di un altro valore della scheda.")

@@ -426,7 +426,7 @@ def class_build(d: dict, ctx: dict) -> dict:
         # D357: l'abilità iniziale e l'equipaggiamento sono concessioni della classe, per id
         "abilita_id": ab_id, "equip": eq,
         **({"skill": sk, "skill_text": _skill_line(sk)} if sk else {}), **({"equip_testo": eq_testo} if eq_testo else {}),
-        "talents": {str(lv): txt(tal.get(str(lv))) for lv in R.TALENT_LEVELS if filled(tal.get(str(lv)))},
+        "talents": {str(lv): txt(tal.get(str(lv))) for lv in R.talent_levels() if filled(tal.get(str(lv)))},
         "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
@@ -557,7 +557,7 @@ def title_check(d: dict, ctx: dict) -> list[str]:
           else f"«{name}» esiste già nella libreria." if name_taken(ctx, "titles", name)
           else f"«{name}» è già nel catalogo dei titoli (Mondo → Catalogo → Titoli): assegnalo da lì."
           if name_taken({}, "titles", name, [t["name"] for t in ctx.get("titoli_catalogo") or []])
-          else "scegli la rarità fra quelle della scala, o nessuna." if d.get("rarity") not in (None, "", *R.RARITIES) else "")
+          else "scegli la rarità fra quelle della scala, o nessuna." if d.get("rarity") not in (None, "", *R.rarities()) else "")
     rows = [dct(b) for b in lst(d.get("bonus"))]
     s1 = ""
     if any(b.get("val") not in (None, "") and as_int(b.get("val"), -999, 999) is None for b in rows):
@@ -613,7 +613,7 @@ def title_build(d: dict, ctx: dict) -> dict:
     rows = [dct(b) for b in lst(d.get("bonus")) if txt(dct(b).get("code")) and as_int(dct(b).get("val"), -999, 999)]
     bonus = R.expand_title_bonus(rows)
     eff = d.get("effType") if d.get("effType") in ("passivo", "attivo") and filled(d.get("effText")) else None
-    rarity = d.get("rarity") if d.get("rarity") in R.RARITIES else None
+    rarity = d.get("rarity") if d.get("rarity") in R.rarities() else None
     parti = [rarity or "", ", ".join(f"{k} {signed(v)}" for k, v in bonus.items()),
              "abilità concessa" if as_int(d.get("abId"), 1, 10 ** 9) else "", "segreto" if d.get("secret") else "",
              f"assegnato a {c['name']}" if c else ""]
@@ -700,8 +700,8 @@ def valid_creatures(d: dict, ctx: dict | None = None) -> list[dict]:
         lv, n = as_int(c.get("level"), 1, 999), as_int(c.get("count"), 1, 99)
         if filled(c.get("name")) and lv and n:
             out.append({"name": txt(c.get("name")), "level": lv, "count": n,
-                        "rarity": R.rarita_chiave(c.get("rarity")) or R.RARITA_CHIAVI[0],
-                        "size": c.get("size") if c.get("size") in [s["v"] for s in R.SIZES] else "Normale",
+                        "rarity": R.rarita_chiave(c.get("rarity")) or R.rarita_chiavi()[0],
+                        "size": c.get("size") if c.get("size") in [s["v"] for s in R.sizes()] else "Normale",
                         **({"creatura_id": c["creatura_id"]} if ctx and c.get("creatura_id") is not None else {})})
     return out
 
@@ -795,7 +795,7 @@ def _sfera_id(ctx: dict, codice: Any) -> int | None:
 
 def _levels(d: dict) -> dict:
     env = dct(d.get("env"))
-    lvl = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL)
+    lvl = as_int(d.get("level"), 1, R.spell_max_level())
     return R.spell_levels(_spheres(d), lvl or 0, [str(m) for m in lst(d.get("meta"))], env.get("zone") or "", env.get("ley") or 0)
 
 
@@ -874,11 +874,11 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
     if not s1:
         empty = next((x for x in sph if not x["role"]), None)
         s1 = f"Indica il ruolo di {empty['s']} (es. forma, innesco)." if empty else ""
-    lvl = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL)
+    lvl = as_int(d.get("level"), 1, R.spell_max_level())
     L = _levels(d)
     s2 = ("Il livello base va da 1 a 10." if lvl is None
           else f"Livello richiesto (livello di lancio) {L['cast']}: oltre 10. Togli metamagia o abbassa il livello."
-          if L["cast"] > R.SPELL_MAX_LEVEL else "")
+          if L["cast"] > R.spell_max_level() else "")
     V = _spell_vals(d)
     risk = dct(d.get("risk"))
     s3 = ("Il costo Mana deve essere un intero ≥ 1." if as_int(V["cost"], 1, 10 ** 7) is None
@@ -974,13 +974,13 @@ def _miracle_vals(d: dict, ctx: dict) -> dict:
     """I numeri del wizard. La potenza `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D67): `a` e `b` non hanno
     valori suggeriti né predefiniti e si decidono qui; `c` (quanto il grado la moltiplica) vale 1 se non indicato.
     Costo e ricarica hanno un suggerimento per livello; il costo può essere 0 (nessun costo)."""
-    L = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL) or 0
+    L = as_int(d.get("level"), 1, R.spell_max_level()) or 0
     god = _god(d, ctx)
     affine = bool(god and d.get("nature") in god["affine"])
     sugg = {"cost": R.miracle_cost(L), "cd": R.spell_cd(L)}
     c = _potenza_num(d.get("potenzaC"))
     return {"L": L, "god": god, "affine": affine, "sugg": sugg, "a": _potenza_num(d.get("potenzaA")),
-            "b": _potenza_num(d.get("potenzaB")), "c": R.POTENZA_C if c is None else c, "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
+            "b": _potenza_num(d.get("potenzaB")), "c": R.potenza_c() if c is None else c, "cost": _pick(d.get("cost"), sugg["cost"]), "cd": _pick(d.get("cd"), sugg["cd"])}
 
 
 def _vows(d: dict, ctx: dict) -> list[str]:

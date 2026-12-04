@@ -1392,15 +1392,20 @@ Regole in [REGOLE/import_export.md](migrazione/REGOLE/import_export.md), scelte 
 - `GET /api/catalogo/export` → il catalogo intero, allegato `catalogo-AAAA-MM-GG.json`:
   `{formato: "statisfy-catalogo", versione: 1, esportato_at, voci: [{tipo, sottotipo?, nome, id, descrizione, stato,
   x_ciclo, alias: string[], dati?: {colonna: valore}, righe?: {tabella: riga[]}}], combinazioni_status: [{status_a_id,
-  status_b_id, risultato_id}], regole: {chiave: numero}}`. Una colonna che indica una voce vale `{tipo, sottotipo?,
+  status_b_id, risultato_id}], regole: {chiave: numero}, rarita: [{chiave, nome, ordine, arma_base_min, arma_base_max,
+  molt_creatura, fino_al_livello}], derivate: [{chiave, nome, formato, fonte, ordine, prima_delle_rigenerazioni,
+  solo_flag, parametri, tetto, formula, testo, coda_formula, coda_spiegazione, nota}]}` (le ultime due dalla revisione
+  0101, D412, D413: per chiave come le regole; la formula di una derivata è l'albero di `app/derivate.py`). Una colonna che indica una voce vale `{tipo, sottotipo?,
   nome, id}`; una formula `{base, fonte, termini: [{statistica_id, risorsa_max_id, moltiplicatore, divisore}]}`; dentro
   la meccanica `voce:<id>` e `status_id` valgono `{"$voce": rif, "$forma"?: "voce:" | "#voce:"}`. Niente organizzazioni
   (`regno`), PG, PNG, istanze, scontri, missioni.
 - `POST /api/catalogo/import` (multipart: `file`; `modo` = `aggiorna` (predefinito) | `salta`; `applica` = `false`
   (predefinito) | `true`) → `Rapporto`: `{applicato, modo, contatori: {crea, aggiorna, invariata, salta, errore,
-  abbozzi, non_trovate, regole, combinazioni, errori}, voci: [{tipo, sottotipo?, nome, esito, cambia: string[],
+  abbozzi, non_trovate, regole, combinazioni, errori, rarita, derivate}, voci: [{tipo, sottotipo?, nome, esito, cambia: string[],
   errori: string[]}], abbozzi: [{tipo, sottotipo?, nome, da}], non_trovate: [...], regole: [{chiave, esito, da, a}],
-  errori: string[]}`. Senza `applica` è la prova a secco: non scrive nulla. Con `applica` scrive tutto in una
+  rarita: [{chiave, esito}], derivate: [{chiave, esito}], errori: string[]}`. Le rarità e le derivate si creano o si
+  aggiornano per chiave, mai si tolgono; le rarità si scrivono prima delle voci, che le indicano. Una formula fuori
+  dalla grammatica, una rarità con una chiave non valida: errore. Senza `applica` è la prova a secco: non scrive nulla. Con `applica` scrive tutto in una
   transazione sola, solo se `errori` è vuoto (altrimenti `applicato: false` e nulla cambia). I nomi si risolvono in id
   per tipo, nome e alias (l'`id` del file non si usa); una voce indicata che non c'è nasce abbozzo; un campo assente
   non si tocca, un elenco di `righe` presente diventa quello del file. Una riga già data a un personaggio (una
@@ -1640,7 +1645,7 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - `POST /api/characters/{id}/insight/{insight_id}/separa` (il giocatore per il suo PG, o il Master; D103) → 201 `{character, istanza_id}`. Solo per `verso: "percorso"`: al posto della salita il personaggio **tiene separate le istanze**. Quella che aveva torna a `grado_prima`, `pct_prima`; quella consegnata nasce come istanza distinta (`istanza_id`), a `grado_concesso` e allo 0%. Nessun insight: lo stato passa a `riappreso` e `nuova_istanza_id` è l'istanza nata. Se la scelta non viene fatta vale la salita (D91). Apre un avviso per il Master. 409 per `verso: "ricevuto"`.
   - 409 dalle ultime quattro se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
-- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Dalla revisione 0101 (D410) anche i numeri del gioco che erano nel codice: `magia_*`, `miracolo_*`, `morte_*`, `creazione_*`, `livello_*`, `creatura_*`, `taglia_*`, `scala_*`, `difficolta_*`, `bottino_tiri_max`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max` (l'elenco con limiti e descrizioni è in `app/regole.py`, `NUMERI_DEL_GIOCO`). Una regola cambiata vale dalla richiesta dopo: anche `GET /api/rules` (`creation`, `level`, `rarities`, `rarita`) la legge. Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)

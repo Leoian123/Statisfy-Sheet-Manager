@@ -3597,6 +3597,58 @@ L'autore (04/12):
 - **Per un giocatore passa dalla visione** (D354): ciò che riguarda i suoi PG, e chi il PG non conosce resta «qualcuno».
 - *Come è fatto (revisione 0100).* Scelte tecniche 5266–5270.
 
+## D410 — I numeri del gioco sono regole
+
+L'autore (04/12), dal rapporto TRIZ (C2):
+
+- **Ogni numero di regola ancora scritto nel codice diventa una riga di `regola`** (D26), letta mentre il programma gira. Il valore di partenza è quello di oggi: nulla cambia al tavolo finché il Master non lo cambia.
+- Sono 47 regole nuove: il costo, il tempo e la ricarica degli incantesimi, il livello massimo di lancio, la metamagia per sfera e la sintonia delle zone; il costo e il grado dei miracoli; la morte (livello protetto, livelli persi, con la tracotanza); la creazione e il level up; il danno e la vita delle creature, le taglie; la scala del livello di chi non ha statistiche; le fasce di difficoltà e i tiri del bottino della Forgia; il critico e i limiti del colpire del motore, il danno di un incantesimo senza formula.
+- **Restano nel codice**, perché non sono numeri di una regola ma il telaio o un vocabolario: la durata del turno (l'impalcatura del tempo, D15), i limiti di lunghezza del nome e i tetti tecnici, le tabelle di nomi (gradi di potere, profili di bottino, zone magiche, linee di potere, metamagie, scala del favore), i valori predefiniti del motore. Restano domande per l'autore.
+- *Come è fatto (revisione 0101).* Scelte tecniche 5300–5309.
+
+## D411 — Via il mock del frontend
+
+L'autore (04/12), dal rapporto TRIZ (C3):
+
+- **Il frontend parla solo con il backend**: tolti `src/api/mock.ts`, `.env.mock` e `npm run dev:mock`. Il mockup resta come archivio di riferimento visivo.
+- *Come è fatto.* Scelta tecnica 5305.
+
+## D412 — Le derivate sono catalogo
+
+L'autore (04/12), dal rapporto TRIZ (C1):
+
+- **Le statistiche derivate** (carico, evasione, precisione, difesa, critico, lettura, furtività…) **sono voci di un catalogo**, `derivata`, con la formula come dato: un albero di espressione, mai testo eseguito.
+- Il seme riscrive le 20 derivate di prima con gli stessi numeri e gli stessi testi.
+- Il Master aggiunge o cambia una derivata scrivendo il catalogo (l'import JSON, D355): vale da subito.
+- *Come è fatto (revisione 0101).* Scelte tecniche 5310–5319.
+
+## D413 — Le rarità sono catalogo
+
+L'autore (04/12), dal rapporto TRIZ (C9):
+
+- **La scala delle rarità è una tabella**, `rarita`: chiave, nome, ordine e i numeri che porta (danno base delle armi, moltiplicatore delle creature, ultimo livello per cui è la rarità tipica di un'arma).
+- Le colonne `rarita` delle altre tabelle la indicano. Una rarità nuova vale subito ovunque.
+- Il seme sono gli otto gradini di oggi.
+- *Come è fatto (revisione 0101).* Scelte tecniche 5320–5325.
+
+## D414 — Il seme è un catalogo JSON
+
+L'autore (04/12), dal rapporto TRIZ (C4):
+
+- **Il catalogo di partenza di un DB nuovo è un file solo**, `backend/app/seme/catalogo.json`, nel formato dell'import JSON (D355): voci, combinazioni fra status, regole, rarità, derivate.
+- Il seed di un DB nuovo e la revisione 0101 leggono da lì regole nuove, rarità e derivate. Un test prova che il seed di un DB nuovo coincide con il file.
+- Il file serve anche all'hosting (D59): si importa su un DB vuoto.
+- *Come è fatto.* Scelte tecniche 5330–5334.
+
+## D415 — Prima dell'hosting: una revisione unica e il portatore unico
+
+L'autore (04/12), dal rapporto TRIZ (C5b, C6):
+
+- **Prima dell'hosting le revisioni si comprimono in una revisione base unica**: D59 azzera i dati, e una catena di cento revisioni non serve a nessun DB.
+- **Prima dell'hosting nasce una tabella `portatore` unica**: un id per ogni PG, PNG, esemplare, regno e organizzazione. Le tabelle di possesso lo indicano, invece di una colonna per tipo.
+- Per ora è un piano, senza codice: [PIANO_PRIMA_DELL_HOSTING.md](PIANO_PRIMA_DELL_HOSTING.md).
+- *Come è fatto.* Scelta tecnica 5340.
+
 ---
 
 ## Scelte tecniche
@@ -5975,6 +6027,36 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5269. **Il frontend**: «Racconto della sessione» nell'area Master e nel diario del giocatore, con la scelta della sessione.
 5270. **La discesa** della 0100 toglie `ricompensa` (con un avviso nel log: l'EXP e gli oggetti restano sulle schede) e `sessione_presenza`, le colonne nuove e le regole dell'EXP. Le abilità e le specie seminate restano.
 5271. **I test** sono in `backend/tests/test_d406_d409.py`.
+
+### D410–D415: le ottimizzazioni TRIZ — regole, derivate e rarità come dati, il seme JSON, il piano per l'hosting (5300–5359)
+
+5300. **Il quadro della richiesta** (`app/quadro.py`). Le funzioni di `rules.py` e il motore sono pure, senza sessione. Ogni richiesta HTTP `/api/…` legge una volta regole, rarità e derivate dal suo DB, attraverso la memoria del catalogo (`memo.di_catalogo`: una scrittura del catalogo la rinnova). Poi le mette in una variabile di contesto (`contextvars`); il middleware `Quadro` sta in `main.py`. Così non serve passare `db` alle circa 40 chiamate. Fuori da una richiesta (seed, migrazioni, prove dirette) vale il seme. `quadro.con(db)` dà i valori veri a chi ha una sessione.
+5301. **Le regole nuove** stanno in `regole.NUMERI_DEL_GIOCO` (chiave → seme, minimo, massimo, nome, descrizione), unito a `REGOLE`. Nell'elenco del Master vengono dopo quelle dell'EXP, e i nomi delle chiavi dicono il sistema (`magia_…`, `miracolo_…`, `morte_…`, `creazione_…`, `livello_…`, `creatura_…`, `taglia_…`, `scala_…`, `difficolta_…`, `bottino_…`, `critico_…`, `colpire_…`, `incantesimo_…`). `MAGIA_DIVISORE`, `EXP` e `CRESCITA_SEED` restano dove erano.
+5302. **Le costanti diventano funzioni** che leggono il quadro: `rules.creation()`, `level_up()`, `scala_rarita()`, `rarita_chiavi()`, `rarity_scale()`, `rarities()`, `sizes()`, `difficulty_bands()`, `talent_levels()`, `spell_max_level()`, `sphere_meta_lv()`, `potenza_c()`, `derived_defs()`, `derived_keys()`, `derivate_vocabolario()`; `engine.con_tetto()` al posto di `CON_TETTO`. Sono tolti `CREATION`, `LEVEL`, `RARITA_*`, `RARITY_SCALE`, `RARITIES`, `SIZES`, `DIFFICULTY_BANDS`, `LEVEL_RARITY`, `DROP_MAX_ROLLS`, `SPHERE_META_LV`, `SPELL_MAX_LEVEL`, `POTENZA_C`, `TALENT_LEVELS`, `DERIVED`, `DERIVED_KEYS`, `DERIVATE`, `rules.MAGIA_DIVISORE`, `EXP_SEED`, `models._RARITA`, `abilita.LIVELLO_LANCIO_MAX`. `level` diventa `level_up()`, perché il nome è anche un parametro.
+5303. **Un numero intero resta intero** nelle risposte (`rules.clean`): una regola è un `float` nel DB, ma `creation()` e i testi mostrano `20`, non `20.0`. Il critico nel registro dello scontro si scrive «Critico ×2».
+5304. **Restano nel codice** (D410): `TURNO_SECONDI` (45 usi; è il telaio del tempo, e la domanda sul tempo asincrono lo riapre), `NOME_MIN`/`NOME_MAX` e i tetti tecnici (`VOCI_MAX`…), le tabelle di nomi (`POWER_RANKS`, `DROP_KINDS`, `MAGIC_ZONES`, `LEY_LINES`, `METAMAGIC`, `FAVOR_SCALE`), i predefiniti del motore (`DEFAULT_STATS`, i campi delle meccaniche, `basic_attack`), `abilita.*_PREDEFINITO`, `calcolo.USI_PER_RICARICA`. Il testo d'aiuto «⌈L/3⌉ turni; combinazione +50%» della Forgia della magia (frontend) resta scritto: se il Master cambia la regola, il testo non lo dice.
+5305. **Il mock** (D411): tolti `frontend/src/api/mock.ts`, `.env.mock`, lo script `dev:mock`, `USE_MOCK` di `client.ts` (la chiamata va sempre al backend), il tipo `ClassDef` usato solo dal mock e le righe dei README. `vite-env.d.ts` resta il solo riferimento ai tipi di Vite.
+5306. **Verifica di equivalenza** (una volta, fuori dal repository): il `rules.py` della 6cffa2e caricato accanto al nuovo, sugli stessi ingressi. Sono stati provati 1326 casi di derivate (i 6 PG di esempio, statistiche casuali, modificatori su ogni parametro), la scala del livello e la morte per i livelli 0–129, i costi e i tempi degli incantesimi, le creature per livello, rarità e taglia, 400 incontri casuali (difficoltà, bottino con lo stesso seme casuale, EXP), le zone, `rules_config` e `forge_config`. Nessuna differenza.
+5307. **Le prove esistenti cambiate** sono solo quelle che leggevano le costanti tolte: `test_passo8`, `test_passo9`, `test_passo10`, `test_passo11`, `test_d61_d73`, `test_d68`, `test_d80_d82` (anche il CHECK `ck_concessione_rarita`, ora una foreign key), `test_d88_d90` (l'elenco delle regole cresce), `test_d113_b`, `test_visione_percepire` (la formula si legge da `formula_text`).
+5310. **La tabella `derivata`**: chiave unica, nome, formato (CHECK sui sette di prima), fonte, ordine, `prima_delle_rigenerazioni` (il posto nella scheda: prima o dopo le rigenerazioni delle risorse, come prima), `solo_flag` (la derivata c'è solo se il portatore ha la statistica con quel flag), `parametri` (JSON), `tetto`, `formula` (JSON), `testo` (la formula da leggere scritta a mano, per le tre che citano l'armatura), `coda_formula`, `coda_spiegazione` (« %», « kg»…), `nota`.
+5311. **La grammatica della formula** è chiusa e sta in `app/derivate.py`: numero, `parametro`, `stat`, `somma`, `per`, `giu`, `se`, `se_flag`, `divisore_magico`. Niente `eval`. `valida` rifiuta un nodo sconosciuto, un parametro non dichiarato, più di 12 livelli o più di 200 nodi.
+5312. **La formula da leggere e la spiegazione si generano dall'albero**, con i valori di adesso dei parametri: le stesse stringhe di prima, carattere per carattere. Una `nota` può citare `{magia_base}`, `{magia_passo}`, `{magia_minimo}` e `{nucleo}`.
+5313. **Il tetto** (D69) è una colonna: la derivata con un tetto lo dichiara anche come parametro `tetto`, che un modificatore cambia come prima.
+5314. **Una derivata** si crea o si cambia con l'import JSON (sezione `derivate`, per chiave): l'import non la toglie mai. Una derivata nuova compare in tutte le schede.
+5320. **La tabella `rarita`**: chiave unica (`[a-z][a-z0-9_]*`, al più 20), nome, ordine (non unico: due rarità possono stare allo stesso gradino), `arma_base_min`/`arma_base_max`, `molt_creatura`, `fino_al_livello` (vuoto = oltre l'ultimo).
+5321. **Le otto colonne `rarita`** (`creatura`, `titolo`, `concessione`, `talento`, `pg_talento`, `classe`, `missione`, `missione_ricompensa`) **sono foreign key verso `rarita.chiave`**, non verso l'id. La chiave era già stabile, unica e in tutte le righe, e l'API la usa: passare a un id intero avrebbe cambiato le risposte e una dozzina di rotte. Resta una domanda per l'autore (D3: «entità, non stringhe»).
+5322. **La crescita delle specie per rarità** resta una regola (`crescita_<chiave>`, D345). Una rarità nuova senza la sua regola cresce come scritto nel bestiario.
+5323. **I nomi di prima** («Non Comune» con la C maiuscola nei testi che li usavano) vengono da `rules._NOMI_DI_PRIMA`. Il nome nuovo si legge dal catalogo.
+5324. **La discesa** della 0101 rimette i CHECK delle otto chiavi di prima. Una rarità aggiunta diventa vuota, o «comune» dove la colonna è obbligatoria (`missione`), con un avviso nel log.
+5330. **Il file del seme** (`app/seme/catalogo.json`) ha le sezioni dell'import JSON. `regole`, `rarita` e `derivate` sono la fonte: il seed e la 0101 le leggono, e il quadro fuori da una richiesta le usa. Le regole del file devono coincidere con i semi di `regole.REGOLE`, perché nome, minimo e massimo stanno nel codice; un test lo controlla.
+5331. **Le voci e le combinazioni fra status del file sono uno specchio del seed del codice**: `python -m scripts.seme_json` le riscrive da un DB nuovo in una cartella temporanea (non apre mai un DB che c'è già). Un test (`catalogo_json.uguali`) fallisce se il file e il seed di oggi divergono.
+5332. **Il seed non importa ancora le voci dal file.** L'import crea le voci in un ordine suo (per tipo), quindi gli id cambierebbero, e le prove e i dati di esempio nominano gli id. In più il seed alterna voci del catalogo e dati di esempio (le abilità di partenza dopo i PG, le monete dopo la campagna). Rovesciare la fonte vuol dire o un import che conserva gli id, o prove senza id fissi. Domanda per l'autore.
+5333. **L'import e l'export JSON** (D355) portano anche `rarita` e `derivate`, per chiave come le regole: le rarità per prime, perché le voci le indicano. Il formato resta alla versione 1, perché le sezioni nuove sono facoltative.
+5334. **Il file intero si importa su un DB seminato senza cambiare nulla**: un test lo controlla.
+5340. **Il piano per l'hosting** (D415) è in `docs/migrazione/PIANO_PRIMA_DELL_HOSTING.md`: la revisione base unica e la tabella `portatore`. Nessun codice.
+5345. **La revisione 0101** legge il seme dal file dell'app, in sola lettura. È idempotente: una rarità, una derivata o una regola che c'è già non si riscrive. Le otto tabelle si ricostruiscono con `_Ricostruita`, che tiene `sqlite_sequence`.
+5350. **La guardia del DB vero** (`config.proteggi_db_vero`). `python -m app.seed` (con o senza `--reset`), `seed.reset()`, `migrations.runner.svuota` e `azzera` si fermano prima di toccare qualsiasi cosa in due casi: se `STATISFY_DB_URL` non è impostato (andrebbero sul DB di default), o se l'URL è un file della cartella `backend` (il DB vero, le copie datate, i ripristini). Da terminale stampano un messaggio chiaro ed escono con il codice 2. Passano solo con il flag esplicito `--anche-il-db-vero`. L'avvio del server e `python -m migrations` non passano di qui: il primo semina solo un DB vuoto, le seconde fanno prima una copia datata. La guardia nasce da un incidente del 04/12 alle 23:59: un `python -m app.seed --reset` lanciato senza `STATISFY_DB_URL` ha svuotato e riseminato `backend/statisfy.db`.
+5351. **I test** sono in `backend/tests/test_d410_d415.py` e `backend/tests/test_guardia_db_vero.py`.
 
 ## Domande aperte
 

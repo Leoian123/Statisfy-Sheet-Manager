@@ -128,15 +128,18 @@ def prepara(url: str | None = None, *, copia: bool = True) -> dict:
         eng.dispose()
 
 
-def svuota(url: str) -> None:
+def svuota(url: str, *, anche_il_db_vero: bool = False) -> None:
     """Toglie tutti i dati (solo `python -m app.seed --reset` e test). Se lo schema è già all'ultima revisione
-    svuota le tabelle e lo tiene; altrimenti toglie anche le tabelle, così `prepara` lo ricrea da capo."""
+    svuota le tabelle e lo tiene; altrimenti toglie anche le tabelle, così `prepara` lo ricrea da capo.
+    Si ferma sul DB vero senza `anche_il_db_vero` (`app.config.proteggi_db_vero`)."""
+    from app.config import proteggi_db_vero
+    proteggi_db_vero("svuotare il DB", url, anche_il_db_vero=anche_il_db_vero)
     eng = create_engine(url, poolclass=pool.NullPool)
     try:
         from app import models  # noqa: F401  registra le tabelle nella metadata
         from app.db import Base
         if corrente(eng) != testa() or not set(Base.metadata.tables) <= set(inspect(eng).get_table_names()):
-            return azzera(url)
+            return azzera(url, anche_il_db_vero=anche_il_db_vero)
         from sqlalchemy import MetaData
         md = MetaData()
         md.reflect(eng)
@@ -154,9 +157,12 @@ def svuota(url: str) -> None:
         eng.dispose()
 
 
-def azzera(url: str) -> None:
-    """Toglie tutte le tabelle (anche alembic_version)."""
+def azzera(url: str, *, anche_il_db_vero: bool = False) -> None:
+    """Toglie tutte le tabelle (anche alembic_version). Si ferma sul DB vero senza `anche_il_db_vero`."""
     from sqlalchemy import MetaData
+
+    from app.config import proteggi_db_vero
+    proteggi_db_vero("togliere le tabelle del DB", url, anche_il_db_vero=anche_il_db_vero)
     eng = create_engine(url, poolclass=pool.NullPool)
     try:
         md = MetaData()

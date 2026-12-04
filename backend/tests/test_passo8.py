@@ -164,8 +164,8 @@ def test_status_rows_follow_stacks_and_instance_value():
 
 def test_derived_formulas_declare_their_parameters():
     """SCHEMA §3.8: `bonusFortuna(divisore=100)`, e la formula legge il parametro già modificato."""
-    assert rules.DERIVATE["bonusFortuna"]["parametri"] == {"divisore": 100}
-    assert rules.DERIVATE["evasione"]["parametri"] == {"divisore": 20} and rules.DERIVATE["carico"]["parametri"] == {}
+    assert rules.derivate_vocabolario()["bonusFortuna"]["parametri"] == {"divisore": 100}
+    assert rules.derivate_vocabolario()["evasione"]["parametri"] == {"divisore": 20} and rules.derivate_vocabolario()["carico"]["parametri"] == {}
     c = {"stats": [{"code": "LCK", "iniziale": 1500, "stat_id": 9, "flags": ["fortuna"]}, {"code": "DEX", "iniziale": 100, "stat_id": 2}]}
     d = {x["key"]: x for x in rules.derived(c)}
     assert d["bonusFortuna"]["value"] == 15 and "modificatori" not in d["bonusFortuna"]

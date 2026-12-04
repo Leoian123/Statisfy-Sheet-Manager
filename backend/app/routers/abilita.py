@@ -145,7 +145,7 @@ def _catalogo(db: Session, **extra) -> dict:
                         "archiviata": tipi["tipi"][r]["archiviata"]} for r in tipi["ordine"]],
         "statistiche": [{"id": s["id"], "nome": s["nome"], "archiviata": s["archiviata"]}
                         for s in statistiche.definizioni(db)],
-        "derivate": [{"key": k, "nome": v["label"]} for k, v in rules.DERIVATE.items()],
+        "derivate": [{"key": k, "nome": v["label"]} for k, v in rules.derivate_vocabolario().items()],
         # D372: percepire e celare scelgono un campo della visione ("" = tutto) e un grado
         "campi_visione": [{"v": k, "nome": n} for k, n in DC.NOMI_CAMPI_VISIONE.items()],
         "gradi_visione": [{"v": i, "nome": n} for i, n in enumerate(DC.GRADI_VISIONE)],
@@ -155,7 +155,7 @@ def _catalogo(db: Session, **extra) -> dict:
         # D121, «Migrazione»: le abilità con un comportamento senza il suo dato (non agiscono)
         "senza_dato": DC.senza_dato(db),
         # D67: ciò che l'editor propone per `c`, e per quali gradi e quali Fedi mostrare l'anteprima della potenza
-        "potenza_c_predefinita": rules.POTENZA_C,
+        "potenza_c_predefinita": rules.potenza_c(),
         "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},
     }
 

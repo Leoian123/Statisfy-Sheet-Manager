@@ -5,7 +5,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita, backlash, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -239,6 +239,8 @@ def seed(db: Session) -> None:
     master = users["master"]
     statistiche.assicura_sistema(db)
     regole.semina(db)          # i numeri delle regole che il Master può cambiare (D26, D88, D89)
+    rarita.semina(db)          # D413: la scala delle rarità (revisione 0101)
+    derivate.semina(db)        # D412: le derivate con la formula come dato (revisione 0101)
     risorse.assicura_seed(db)  # contesti, HP/MP/SP e KI con le loro formule (passo 4)
     sfere.assicura_seed(db)    # le sfere della magia con compatibilità e metamagie (passo 5)
     dei.assicura_seed(db)      # gli dei (passo 5)
@@ -304,19 +306,33 @@ def seed_if_empty(db: Session) -> bool:
     return True
 
 
-def reset() -> None:
-    """DB ricreato da zero con i dati di seed (sviluppo e test)."""
+def reset(*, anche_il_db_vero: bool = False) -> None:
+    """DB ricreato da zero con i dati di seed (sviluppo e test). Si ferma, prima di toccare qualsiasi cosa, se
+    punterebbe al DB vero (`config.proteggi_db_vero`), salvo `anche_il_db_vero`."""
     from migrations.runner import prepara, svuota
-    svuota(config.DATABASE_URL)
+    config.proteggi_db_vero("ricreare il DB con i dati di seed", anche_il_db_vero=anche_il_db_vero)
+    svuota(config.DATABASE_URL, anche_il_db_vero=anche_il_db_vero)
     prepara(config.DATABASE_URL, copia=False)
     with SessionLocal() as db:
         seed_if_empty(db)
 
 
+def main(argv: list[str]) -> int:
+    """`python -m app.seed [--reset] [--anche-il-db-vero]`: senza STATISFY_DB_URL si ferma (codice 2)."""
+    vero = config.FLAG_DB_VERO in argv
+    try:
+        if "--reset" in argv:
+            reset(anche_il_db_vero=vero)
+            print("Database ricreato con i dati di seed.")
+            return 0
+        config.proteggi_db_vero("seminare il DB", anche_il_db_vero=vero)
+    except config.DBVeroProtetto as e:
+        print(e, file=sys.stderr)
+        return 2
+    with SessionLocal() as db:
+        print("Seed eseguito." if seed_if_empty(db) else "Database già popolato: nessuna modifica (usa --reset).")
+    return 0
+
+
 if __name__ == "__main__":
-    if "--reset" in sys.argv:
-        reset()
-        print("Database ricreato con i dati di seed.")
-    else:
-        with SessionLocal() as db:
-            print("Seed eseguito." if seed_if_empty(db) else "Database già popolato: nessuna modifica (usa --reset).")
+    sys.exit(main(sys.argv[1:]))

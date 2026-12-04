@@ -1,0 +1,146 @@
+"""**Il quadro della richiesta** (D410, D412, D413; scelte tecniche 5300–5309): i dati di regola che le funzioni pure
+leggono senza toccare il database.
+
+Le regole del gioco sono dati (D26): i numeri in `regola`, la scala delle rarità in `rarita`, le derivate in `derivata`.
+Le funzioni di app/rules.py e il motore (app/engine.py) però sono pure: non hanno una sessione. Invece di passare quei
+dati di mano in mano a ogni chiamata, ogni richiesta HTTP legge **una volta** il quadro dal suo database (con la
+memoria del catalogo, app/memo.py: fra una richiesta e l'altra non si rilegge finché nessuno scrive il catalogo) e lo
+mette in una variabile di contesto (`contextvars`): la vedono tutte le funzioni chiamate da quella richiesta, anche nei
+thread del pool (FastAPI copia il contesto). Le richieste non si vedono fra loro.
+
+Fuori da una richiesta (il seed, le migrazioni, una prova che chiama una funzione direttamente) il quadro è **il seme**:
+gli stessi valori che un database nuovo riceve (app/seme/catalogo.json e le regole di app/regole.py). Chi ha una
+sessione e vuole i valori veri fuori da una richiesta usa `con(db)`.
+
+Il quadro è {regole: {chiave: valore}, rarita: [righe in ordine], derivate: [righe in ordine]}: valori semplici, mai
+oggetti della sessione. Nessuno lo modifica.
+"""
+from __future__ import annotations
+
+import contextvars
+import json
+from contextlib import contextmanager
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Iterator
+
+SEME = Path(__file__).resolve().parent / "seme" / "catalogo.json"
+
+_QUADRO: contextvars.ContextVar[dict | None] = contextvars.ContextVar("statisfy_quadro", default=None)
+
+
+@lru_cache(maxsize=1)
+def file_del_seme() -> dict:
+    """Il file del seme del catalogo (D414), letto una volta per processo. Nessuno lo modifica."""
+    return json.loads(SEME.read_text(encoding="utf-8"))
+
+
+def sezione(nome: str) -> Any:
+    """Una sezione del seme (`rarita`, `derivate`, `regole`, `voci`…): una copia, che chi chiama può modificare."""
+    return json.loads(json.dumps(file_del_seme().get(nome)))
+
+
+@lru_cache(maxsize=1)
+def seme() -> dict:
+    """Il quadro di un database appena seminato: le regole al loro valore di partenza, le rarità e le derivate del
+    seme."""
+    from . import regole  # import locale: regole legge i modelli
+    return {"regole": {k: float(d["seed"]) for k, d in regole.REGOLE.items()},
+            "rarita": _rarita_righe(file_del_seme()["rarita"]),
+            "derivate": _derivate_righe(file_del_seme()["derivate"])}
+
+
+def attuale() -> dict:
+    """Il quadro della richiesta in corso; fuori da una richiesta, il seme."""
+    q = _QUADRO.get()
+    return q if q is not None else seme()
+
+
+def regola(chiave: str) -> float:
+    """Il valore di una regola nel quadro di adesso (D26). Una regola che il programma non conosce è un errore."""
+    r = attuale()["regole"]
+    if chiave in r:
+        return r[chiave]
+    return seme()["regole"][chiave]
+
+
+def _rarita_righe(righe: list[dict]) -> list[dict]:
+    return [dict(r) for r in sorted(righe, key=lambda r: r["ordine"])]
+
+
+def _derivate_righe(righe: list[dict]) -> list[dict]:
+    return [dict(r) for r in sorted(righe, key=lambda r: r["ordine"])]
+
+
+def carica(db) -> dict:
+    """Il quadro letto dal database (con la memoria del catalogo). Una tabella che non c'è ancora (un DB a una
+    revisione di prima) vale il seme."""
+    from . import memo
+    return memo.di_catalogo(db, ("quadro",), lambda: _leggi(db), copia=False)
+
+
+def _leggi(db) -> dict:
+    from sqlalchemy import inspect, select
+
+    from .models import Derivata, Rarita, Regola
+    s = seme()
+    tabelle = set(inspect(db.connection()).get_table_names())
+    scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all()) if "regola" in tabelle else {}
+    regole_q = {k: float(scritte.get(k, v)) for k, v in s["regole"].items()}
+    rar = s["rarita"]
+    if "rarita" in tabelle:
+        righe = [{c: getattr(r, c) for c in _COLONNE_RARITA} for r in db.scalars(select(Rarita).order_by(Rarita.ordine))]
+        rar = righe or rar
+    der = s["derivate"]
+    if "derivata" in tabelle:
+        righe = [{c: getattr(r, c) for c in _COLONNE_DERIVATA}
+                 for r in db.scalars(select(Derivata).order_by(Derivata.ordine, Derivata.id))]
+        der = righe or der
+    return {"regole": regole_q, "rarita": rar, "derivate": der}
+
+
+_COLONNE_RARITA = ("id", "chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello")
+_COLONNE_DERIVATA = ("id", "chiave", "nome", "formato", "fonte", "ordine", "prima_delle_rigenerazioni", "solo_flag",
+                     "parametri", "tetto", "formula", "testo", "coda_formula", "coda_spiegazione", "nota")
+
+
+@contextmanager
+def con(db) -> Iterator[dict]:
+    """Il quadro del database `db` per il blocco (fuori da una richiesta HTTP)."""
+    q = carica(db)
+    segno = _QUADRO.set(q)
+    try:
+        yield q
+    finally:
+        _QUADRO.reset(segno)
+
+
+def _dal_database() -> dict | None:
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from .db import SessionLocal
+    try:
+        with SessionLocal() as db:
+            return carica(db)
+    except SQLAlchemyError:
+        return None
+
+
+class Quadro:
+    """Middleware ASGI: ogni richiesta alle API legge il quadro dal database e lo mette nel contesto (vedi il modulo).
+    Se il database non si legge (una revisione di prima, un errore), la richiesta va avanti con il seme."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http" or not str(scope.get("path", "")).startswith("/api"):
+            await self.app(scope, receive, send)
+            return
+        from starlette.concurrency import run_in_threadpool
+        q = await run_in_threadpool(_dal_database)
+        segno = _QUADRO.set(q)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _QUADRO.reset(segno)

@@ -42,9 +42,9 @@ def valori(monkeypatch):
 
 
 def test_lettura_e_furtivita_sono_derivate():
-    per = {d.get("key"): d for d in rules.DERIVED}
-    assert per["lettura"]["formula"] == "10 + INT/10" and per["furtivita"]["formula"] == "10 + DEX/10"
-    assert rules.DERIVATE["lettura"]["parametri"] == {"base": 10, "divisore": 10}  # il Master li cambia
+    per = {d.get("key"): d for d in rules.derived_defs()}
+    assert [rules.formula_text(per[k], {"stats": []}) for k in ("lettura", "furtivita")] == ["10 + INT/10", "10 + DEX/10"]  # D412
+    assert rules.derivate_vocabolario()["lettura"]["parametri"] == {"base": 10, "divisore": 10}  # il Master li cambia
     with SessionLocal() as db:
         k = db.get(Character, KELVIN)
         ri = serialize.bearer_input(k)

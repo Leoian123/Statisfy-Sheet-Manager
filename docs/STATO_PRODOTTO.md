@@ -1,7 +1,7 @@
 # Stato del prodotto — 4 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D409** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0100** (sul
+Decisioni dell'autore: **D1–D415** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0101** (sul
 ramo `Post_Migrazione_1`).
 
 ## In una riga
@@ -32,6 +32,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Le routine, passo R-1** | il modello di un'abitudine del PG, l'approvazione del Master una volta, quando si fa (un innesco), i blocchi che si sovrappongono con la scelta di chi prevale | D381, D390 |
 | **La magia libera e il backlash dai dati** | il livello richiesto e lo scarto; probabilità e gravità del backlash dagli stessi punti, con pesi e soglie come regole; i fattori della situazione come modificatori di status e passive; il d100 al lancio; le fasce come status; incantesimi con quante sfere si vuole; lo status Apoteosi | D391–D394 |
 | **La serata al tavolo** | chi è al tavolo in ogni sessione (le azioni di gruppo toccano solo i presenti); le abilità di partenza di Guerriero, Ladro e Chierico e il bestiario della Valle con ciò che lascia; lo scontro chiuso dà l'EXP (regola del canone, numeri come dati) e il bottino ai presenti; il racconto della sessione, filtrato dalla visione (revisione 0100) | D406–D409 |
+| **Le regole come dati** | i numeri del gioco che erano nel codice (magia, miracoli, morte, creazione, level up, creature, taglie, Forgia, motore) sono regole che il Master cambia; le derivate della scheda sono un catalogo con la formula come dato; le rarità sono un catalogo; il catalogo di partenza è un file JSON solo (`backend/app/seme/catalogo.json`); il frontend parla solo con il backend (via il mock); il piano per l'hosting (revisione unica, portatore unico) (revisione 0101) | D410–D415 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).

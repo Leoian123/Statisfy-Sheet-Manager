@@ -39,9 +39,8 @@ _ASPETTI_RISORSA = ("barra", "tacche")
 # Come uno status è arrivato addosso a qualcuno (D55): dato dal Master a mano, da un'abilità usata, oppure dal
 # programma per una sua regola (morte, combinazione accettata, soglia, tempo).
 _VEICOLI_STATUS = ("mano", "abilita", "sistema")
-# La rarità (D18, SCHEMA.md §10): scala chiusa e ordinata di otto livelli, con chiave stabile. Il nome mostrato e i
-# dati di regole stanno in app/rules.py (`RARITA`, `RARITA_REGOLE`); un test verifica che le chiavi coincidano.
-_RARITA = ("comune", "non_comune", "raro", "epico", "unico", "leggendario", "mitico", "divino")
+# La rarità (D18, SCHEMA.md §10) non è più un vocabolario chiuso del codice: dalla revisione 0101 è il catalogo
+# `rarita` (D413), e ogni colonna `rarita` ne indica una riga per chiave (foreign key).
 # Gli slot (D6, D9: vocabolario chiuso del motore, D163): dove un oggetto si indossa. Il nome mostrato e il lato del
 # manichino stanno in app/rules.py (`SLOTS`); un test verifica che le chiavi coincidano.
 _SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cintura", "gambe", "piedi", "anello1",
@@ -52,7 +51,7 @@ _SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cint
 _VALE_SE = ("indossato", "posseduto")
 
 
-# D407 (revisione 0100): le taglie di una creatura (rules.SIZES)
+# D407 (revisione 0100): le taglie di una creatura (rules.sizes())
 _TAGLIE = ("Fragile", "Normale", "Robusta")
 
 
@@ -874,11 +873,10 @@ class Creatura(Base):
     definiti. `rarita` è la chiave del vocabolario chiuso (passo 9). Solo app/creature.py la legge e la scrive."""
     __tablename__ = "creatura"
     __table_args__ = (CheckConstraint("livello_base IS NULL OR livello_base >= 0", name="livello_base"),
-                      CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
                       CheckConstraint("taglia IS NULL OR " + _in("taglia", _TAGLIE), name="taglia"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     # D344 (revisione 0074): un esemplare di questa specie si può cavalcare. Un pezzo della specie, non un tipo
     cavalcabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     # D407 (revisione 0100): la taglia che la specie propone a una riga di creature, come livello e rarità (D68);
@@ -1778,9 +1776,8 @@ class Titolo(Base):
     concede; ogni bonus con una condizione è una passiva concessa).
     Solo app/titoli.py la legge e la scrive."""
     __tablename__ = "titolo"
-    __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     unico: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
 
@@ -1810,7 +1807,6 @@ class Concessione(Base):
         CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) "
                         "+ (innesco_id IS NOT NULL) = 1", name="fonte"),
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
-        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
         CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE), name="vale_se"),
         {"sqlite_autoincrement": True},
@@ -1826,7 +1822,7 @@ class Concessione(Base):
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     # D90: quante volte al massimo questa concessione viene ricevuta da uno stesso personaggio; vuoto = senza limite
     limite_consegne: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     vale_se: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # D164
@@ -1907,6 +1903,71 @@ class Insight(Base):
     creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
+class Rarita(Base):
+    """**Un gradino della scala delle rarità** (D413, revisione 0101): il catalogo che prima era l'elenco chiuso di
+    app/rules.py. `chiave` è stabile (ciò che le colonne `rarita` delle altre tabelle indicano, foreign key), `nome`
+    è ciò che si mostra, `ordine` la posizione nella scala (1 = la più comune: il «grado» della rarità). I numeri che
+    la rarità porta sono suoi: il danno base delle armi (`arma_base_min`–`arma_base_max`, vuoto = aperto in alto), il
+    moltiplicatore delle creature (`molt_creatura`, grado³ nel seme) e l'ultimo livello per cui è la rarità tipica
+    dell'arma (`fino_al_livello`, vuoto = da lì in su). Solo app/rarita.py la scrive; le funzioni pure la leggono dal
+    quadro della richiesta (app/quadro.py)."""
+    __tablename__ = "rarita"
+    __table_args__ = (
+        CheckConstraint("ordine >= 1", name="ordine"),
+        CheckConstraint("arma_base_min >= 0", name="arma_base_min"),
+        CheckConstraint("arma_base_max IS NULL OR arma_base_max >= arma_base_min", name="arma_base_max"),
+        CheckConstraint("molt_creatura >= 0", name="molt_creatura"),
+        CheckConstraint("fino_al_livello IS NULL OR fino_al_livello >= 0", name="fino_al_livello"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chiave: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    nome: Mapped[str] = mapped_column(String(60), nullable=False)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False)
+    arma_base_min: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    arma_base_max: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    molt_creatura: Mapped[float] = mapped_column(Float, nullable=False, default=1, server_default="1")
+    fino_al_livello: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+# I formati con cui una derivata si mostra (D412): un verbo del telaio (il frontend li sa scrivere)
+_FORMATI_DERIVATA = ("kg", "pct", "mult", "int", "int1", "dec", "permin")
+
+
+class Derivata(Base):
+    """**Una statistica derivata del catalogo** (D412, revisione 0101): precisione, evasione, difesa… La formula è un
+    dato, `formula`: un piccolo albero di espressione (app/derivate.py: numeri, parametri, il contributo di una
+    statistica, somma, prodotto, parte intera, «se», «se ha la statistica con il flag», il divisore magico), che il
+    programma valuta senza mai eseguire testo. `chiave` è stabile: la indicano i modificatori (`derivata`) e il motore
+    (precisione, evasione, critico…). `parametri` = {nome: valore di partenza} (i bersagli `derivata` + `parametro` dei
+    modificatori), `tetto` = il tetto di partenza (D69; vuoto = nessun tetto), `solo_flag` = la derivata c'è solo per
+    chi ha la statistica con quel flag. `testo` = la formula da leggere, se non la si vuole generata dall'albero;
+    `coda_formula` e `coda_spiegazione` = ciò che segue la formula e il calcolo («%», « kg»); `nota` = il testo d'aiuto,
+    con i segnaposto di app/derivate.py. `ordine` e `prima_delle_rigenerazioni` dicono dove sta sulla scheda (le
+    rigenerazioni delle risorse di sistema vengono dopo le derivate con il flag). Solo app/derivate.py la scrive."""
+    __tablename__ = "derivata"
+    __table_args__ = (
+        CheckConstraint(_in("formato", _FORMATI_DERIVATA), name="formato"),
+        CheckConstraint("tetto IS NULL OR tetto >= 0", name="tetto"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chiave: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    formato: Mapped[str] = mapped_column(String(10), nullable=False)
+    fonte: Mapped[str] = mapped_column(String(200), nullable=False, default="Regole", server_default="Regole")
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    prima_delle_rigenerazioni: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    solo_flag: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    parametri: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    tetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    formula: Mapped[Any] = mapped_column(JSON, nullable=False)
+    testo: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    coda_formula: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="")
+    coda_spiegazione: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="")
+    nota: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+
+
 class Regola(Base):
     """Un **numero delle regole che il Master può cambiare** (D26: i valori di seed sono dati, non costanti nel
     codice). Una riga per regola: `chiave` (l'elenco è chiuso, in app/regole.py: aggiungerne una è scrivere lì il
@@ -1958,9 +2019,8 @@ class Talento(Base):
     cambia ai numeri e ciò che concede sono righe di `fonte_statistica` (D113 §3) e di `concessione`, lo stesso
     meccanismo dei titoli. Solo app/talenti.py la legge e la scrive."""
     __tablename__ = "talento"
-    __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1974,14 +2034,13 @@ class PgTalento(Base):
         UniqueConstraint("pg_id", "talento_id"),
         UniqueConstraint("npc_id", "talento_id"),
         CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
-        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     talento_id: Mapped[int] = mapped_column(ForeignKey("talento.voce_id"), index=True)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
@@ -2024,11 +2083,10 @@ class Classe(Base):
     che cosa succede a chi la possiede). L'equipaggiamento iniziale è una concessione di oggetti come le altre
     (D170, revisione 0050). Solo app/classi.py la legge e la scrive."""
     __tablename__ = "classe"
-    __table_args__ = (CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
-                      CheckConstraint("parent_id IS NULL OR parent_id <> voce_id", name="non_se_stessa"))
+    __table_args__ = (CheckConstraint("parent_id IS NULL OR parent_id <> voce_id", name="non_se_stessa"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     scelta_creazione: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
 
@@ -2133,7 +2191,6 @@ class Missione(Base):
     `pubblica` (D250): la conoscono tutti i PG (una taglia affissa), oltre ai titolari."""
     __tablename__ = "missione"
     __table_args__ = (
-        CheckConstraint(_in("rarita", _RARITA), name="rarita"),
         CheckConstraint("livello_consigliato IS NULL OR livello_consigliato >= 1", name="livello_consigliato"),
         CheckConstraint("origine_pg_id IS NULL OR origine_npc_id IS NULL", name="origine"),
         CheckConstraint("max_chiusure IS NULL OR max_chiusure >= 1", name="max_chiusure"),
@@ -2142,7 +2199,7 @@ class Missione(Base):
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     titolo: Mapped[str] = mapped_column(String(120), nullable=False)
-    rarita: Mapped[str] = mapped_column(String(20), nullable=False)
+    rarita: Mapped[str] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=False)
     livello_consigliato: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
     origine_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
@@ -2340,7 +2397,6 @@ class MissioneRicompensa(Base):
     __table_args__ = (
         CheckConstraint("(finale_id IS NULL) <> (partecipazione_id IS NULL)", name="proprietario"),
         CheckConstraint("testo <> '' OR voce_id IS NOT NULL", name="che_cosa"),
-        CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         CheckConstraint("quantita IS NULL OR quantita >= 1", name="quantita"),
         CheckConstraint("durata_s IS NULL OR durata_s >= 1", name="durata_s"),
         {"sqlite_autoincrement": True},
@@ -2353,7 +2409,7 @@ class MissioneRicompensa(Base):
     ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
-    rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     quantita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     per_ciascuno: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # D272
