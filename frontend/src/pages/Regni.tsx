@@ -15,6 +15,7 @@ import { LeMieOrganizzazioni } from "../components/organizzazioniGiocatore/Organ
 import { InlineError, Loading, SysMsg } from "../components/Status";
 import { Win } from "../components/Win";
 import { useCurrentCharId } from "../layout/AppShell";
+import { impostaGuardaCome, useGuardaCome } from "../lib/guardaCome";
 import { n } from "../lib/format";
 import { testoOrologio } from "../lib/missioni";
 import {
@@ -30,7 +31,9 @@ export function Regni() {
   const current = useCurrentCharId();
   const isMaster = user?.role === "master";
   const ownChars = useMemo(() => (chars ?? []).filter((c) => isMaster || c.owner_id === user?.id), [chars, isMaster, user?.id]);
-  const pgId = idDaQuery(params.get("pg")) ?? current;
+  // D354 passo 5: il Master che «guarda come» un PG guarda con lui
+  const guarda = useGuardaCome(isMaster);
+  const pgId = guarda ?? idDaQuery(params.get("pg")) ?? current;
 
   const [regni, setRegni] = useState<RegnoPubblico[] | null>(null);
   const [regniErr, setRegniErr] = useState<string | null>(null);
@@ -61,6 +64,7 @@ export function Regni() {
   const visibili = useMemo(() => filtraRegni(regni ?? [], q), [regni, q]);
 
   const scegliPg = (id: number) => {
+    if (guarda != null) { impostaGuardaCome(id); return; }  // il Master guarda come un altro PG: vale ovunque
     const p = new URLSearchParams(params);
     p.set("pg", String(id));
     setParams(p, { replace: true });

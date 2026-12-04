@@ -8,6 +8,7 @@ import { activeSection, sections, type Icon, type NavSection } from "./nav";
 import "../styles/shell.css";
 import { TICKETS_CHANGED, ticketsApi } from "../api/tickets";
 import { usePolling } from "../lib/usePolling";
+import { impostaGuardaCome, useGuardaCome } from "../lib/guardaCome";
 
 const LAST_KEY = "statisfy-last-char";
 
@@ -122,6 +123,8 @@ export function AppShell() {
   const m = useMatch("/personaggi/:id/*");
   const suffix = m ? (m.params["*"] ? `/${m.params["*"]}` : "") : "";
   const isMaster = user?.role === "master";
+  const come = useGuardaCome(isMaster);
+  const nomeCome = come != null ? (chars ?? []).find((c) => c.id === come)?.name ?? `PG #${come}` : null;
 
   // Richieste da guardare (Master: nuove; giocatore: risposte non lette) e scontro in corso: richiami nel menu
   const [ticketCount, setTicketCount] = useState(0);
@@ -197,8 +200,23 @@ export function AppShell() {
                 </select>
               </label>
             )}
+            {isMaster && chars && chars.length > 0 && (
+              <label className="sh-pick small sh-come-pick" title="Guarda come un PG: scontro, legami, missioni e regni mostrano ciò che vede lui (D354)">
+                <span className="sh-sr">Guarda come</span>
+                <select className="input" value={come ?? ""} onChange={(e) => impostaGuardaCome(Number(e.target.value) || null)}>
+                  <option value="">Vedi tutto (Master)</option>
+                  {chars.map((c) => <option key={c.id} value={c.id}>Guarda come {c.name}</option>)}
+                </select>
+              </label>
+            )}
             <span className="sh-mobile-prof">{profile(true)}</span>
           </div>
+          {nomeCome && (
+            <p className="sh-come" role="status">
+              <span>Guardi come <b>{nomeCome}</b>: scontro, legami, missioni e regni mostrano ciò che vede lui.</span>
+              <button type="button" className="btn ghost" onClick={() => impostaGuardaCome(null)}>Torna a vedere tutto</button>
+            </p>
+          )}
           {sec && sec.tabs.length > 0 && (
             <nav className="sh-tabs" aria-label={`Sezione ${sec.label}`}>
               {sec.tabs.map((t) => (

@@ -73,6 +73,12 @@
 .sh-pick { margin-left: auto; }
 .sh-pick .input { width: auto; max-width: 260px; padding: 5px 8px; }
 .sh-mobile-prof { display: none; }
+/* «Guarda come…» del Master (D354 passo 5): il selettore e l'avviso sempre visibile */
+.sh-pick + .sh-come-pick { margin-left: 0; }
+.sh-come {
+  margin: 0 0 6px; padding: 6px 12px; border: 1px dashed var(--violet); border-radius: var(--radius);
+  background: var(--violet-soft); font-size: var(--fs-sm); display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
 .sh-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-bottom: -1px; }
 .sh-tabs::-webkit-scrollbar { display: none; }
 .sh-tab {

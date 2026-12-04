@@ -111,6 +111,8 @@ export function resourceValue(c: Combatant, codice: string): number {
 
 export interface Combatant {
   id: string; nome: string; rif: string; lato: Side; vivo: boolean; tipo: string; taglia: string;
+  /** L'esemplare salvato dietro una creatura (D224); null per PG, PNG, evocazioni e voci. */
+  creatura_id?: number | null;
   /** D354: null = chi guarda non ne vede il valore (della vita, al minimo, vede `stato_vita`). */
   hp: number | null; hp_max: number | null; mp: number | null; mp_max: number | null; sp: number | null; sp_max: number | null;
   /** D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
@@ -151,6 +153,8 @@ export interface Battle {
   mine: string[]; master: boolean; can_undo: boolean; result?: BattleResult;
   /** D354: il combattente (un PG del giocatore) con cui guarda; null per il Master o per chi non ha PG nello scontro. */
   come?: string | null;
+  /** D354 passo 5: il PG con cui il Master guarda («guarda come»), se ne ha scelto uno */
+  guarda_come?: { id: number; nome: string } | null;
   /** Se chi guarda può dare i propri tiri (il Master sempre, un giocatore se la regola «Dadi del tavolo» è sì). */
   tiri_a_mano: boolean;
 }
@@ -182,9 +186,12 @@ export interface ManualCreature { name: string; count: number; level: number; ra
 const enc = encodeURIComponent;
 
 export const battleApi = {
-  /** `come` (D354): il combattente con cui guarda il giocatore (uno dei suoi PG). */
-  active: (come?: string | null) =>
-    request<{ scontro: Battle | null }>("GET", `/scontri/attivo${come ? `?come=${encodeURIComponent(come)}` : ""}`),
+  /** `come` (D354): il combattente con cui guarda il giocatore (uno dei suoi PG). `guardaPg` (solo il Master, passo 5):
+   *  lo scontro come lo vede quel PG («guarda come»). */
+  active: (come?: string | null, guardaPg?: number | null) => {
+    const q = [come ? `come=${encodeURIComponent(come)}` : "", guardaPg != null ? `guarda_pg=${guardaPg}` : ""].filter(Boolean).join("&");
+    return request<{ scontro: Battle | null }>("GET", `/scontri/attivo${q ? `?${q}` : ""}`);
+  },
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
   start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),

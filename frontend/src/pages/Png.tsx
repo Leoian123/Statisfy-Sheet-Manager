@@ -20,6 +20,7 @@ import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { ATT_LABEL, ATT_TONE, affinitaLabel, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
+import { RivelaA } from "../components/visione/RivelaA";
 
 type Tab = "nuovo" | "comparse" | "archivio" | "preset" | "controlla";
 const TABS: Tab[] = ["nuovo", "comparse", "archivio", "preset", "controlla"];
@@ -330,6 +331,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                   try { await navigator.clipboard.writeText(r.markdown); toast("PNG", ["Riga di zona copiata."]); }
                   catch { toast("PNG", ["Copia non riuscita: selezionala qui sotto."], { bad: true }); setUltimi([r.markdown]); }
                 })}>Copia riga di zona</button>
+              <RivelaA dato={{ tipo: "npc", id: n.id, nome: n.name }} className="btn" />
             </div>
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {n.dettaglio === "comparsa"

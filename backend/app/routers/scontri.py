@@ -327,11 +327,20 @@ def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
     return visione.vista_scontro(db, state, pg, set(_propri(state, cid))) if pg is not None else None
 
 
-def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: str | None = None) -> dict:
+def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: str | None = None,
+        guarda_pg: int | None = None) -> dict:
     """Lo scontro per chi legge. Solo il Master riceve gli status nascosti e le righe di registro che li nominano
-    (D53); un giocatore riceve ciò che vede il PG con cui guarda (D354, `guarda`): `come` = quel combattente."""
+    (D53); un giocatore riceve ciò che vede il PG con cui guarda (D354, `guarda`): `come` = quel combattente.
+    Il Master con `guarda_pg` (D354 passo 5, «guarda come»): i dati come li vede quel PG (anche fuori dallo scontro:
+    la partenza), i comandi restano i suoi (`guarda_come` nella risposta)."""
     master = user.role == "master"
     vista, chi = guarda(db, s.state or {}, user, come)
+    come_pg = db.get(Character, guarda_pg) if master and guarda_pg is not None else None
+    if come_pg is not None:
+        cs = (s.state or {}).get("combattenti") or {}
+        cid = next((k for k, c in cs.items() if c.get("rif") == f"pg:{come_pg.id}"), None)
+        vista = visione.vista_scontro(db, s.state or {}, come_pg, set(_propri(s.state or {}, cid)) if cid else set())
+        master = False
     st = E.public(s.state or {}, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
@@ -341,8 +350,9 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
                   "passi": E.passi(result, vista)}
         result.pop("passi_vista", None)
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
-            "state": st, "mine": mine, "come": chi, "master": master, "can_undo": bool(s.history),
-            "tiri_a_mano": master or regole.dadi_del_tavolo(db),
+            "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
+            "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
+            "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
             **({"result": result} if result is not None else {})}
 
 
@@ -533,9 +543,11 @@ def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str],
 # ---------- Endpoint ----------
 
 @router.get("/attivo")
-def active(come: str | None = Come, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def active(come: str | None = Come, guarda_pg: int | None = None, user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    """`guarda_pg` (solo il Master, D354 passo 5): lo scontro come lo vede quel PG."""
     s = _active(db)
-    return {"scontro": out(s, user, db, come=come) if s else None}
+    return {"scontro": out(s, user, db, come=come, guarda_pg=guarda_pg) if s else None}
 
 
 @router.post("")

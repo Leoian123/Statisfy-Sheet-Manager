@@ -10,6 +10,7 @@ import { durataCirca } from "../../lib/format";
 import { alterna, chiaveEntita, latoProposto, serveBersaglio, testoFascia, testoStima, type BersaglioGesto, type LatoAbilita } from "../../lib/gesto";
 import { fermaPerRicarica, quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { ParadigmPicker } from "./ParadigmPicker";
+import { useGuardaCome } from "../../lib/guardaCome";
 import "../../styles/use-ability.css";
 
 const ricaricaResta = (a: AbilitaGesto) => (a.ricarica_secondi ? durataCirca(a.ricarica_secondi) : a.ricarica ? `${a.ricarica} ${a.ricarica === 1 ? "turno" : "turni"}` : "");
@@ -59,8 +60,10 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
     return t && id ? { tipo: t as BersaglioGesto["tipo"], id: Number(id) } : null;
   }, [fisso, chiScelto]);
 
-  // D354: un giocatore vede i bersagli come li vede il PG che agisce: cambiando chi agisce la lista si rilegge
-  const comePg = !master && chi?.tipo === "pg" ? chi.id ?? null : null;
+  // D354: un giocatore vede i bersagli come li vede il PG che agisce: cambiando chi agisce la lista si rilegge.
+  // Il Master che «guarda come» un PG (passo 5) li vede come lui
+  const guarda = useGuardaCome(master);
+  const comePg = master ? guarda : chi?.tipo === "pg" ? chi.id ?? null : null;
   useEffect(() => {
     if (!open) return;
     gestoApi.entita(comePg).then((l) => { setLista(l); setErr(null); if (!fisso && !chiScelto && l.chi[0]) setChiScelto(chiaveEntita(l.chi[0])); })

@@ -123,9 +123,10 @@ def _nome(db: Session, x) -> str:
         voce = db.get(Voce, x.status_id)
         return x.etichetta or (voce.nome if voce else f"status {x.id}")
     if isinstance(x, Legame):
-        return f"legame {x.da} → {x.a}"
+        return f"{_nodo(db, x.da)} → {_nodo(db, x.a)} ({x.tipo})"
     if isinstance(x, SegretoLegame):
-        return f"segreto del legame {x.legame_id}"
+        l = db.get(Legame, x.legame_id)
+        return f"segreto di {_nome(db, l)}" if l is not None else f"segreto del legame {x.legame_id}"
     if isinstance(x, Missione):
         return x.titolo
     if isinstance(x, (MissioneObiettivo, MissioneFinale)):
@@ -134,6 +135,16 @@ def _nome(db: Session, x) -> str:
         return f"relazione fra {OR.nome_org(db, x.regno_id)} e {OR.nome_org(db, x.altro_id)}"
     from .status_istanze import nome_di
     return nome_di(x)
+
+
+def _nodo(db: Session, key: str) -> str:
+    """Il nome di un nodo della mappa dei legami ("pg:1", "png:2", "per:3")."""
+    from .models import MappaPersona
+    t, _, i = str(key).partition(":")
+    x = db.get({"pg": Character, "png": Npc, "per": MappaPersona}.get(t, Character), int(i)) if i.isdigit() else None
+    if x is None:
+        return key
+    return x.nome if isinstance(x, MappaPersona) else _nome(db, x)
 
 
 def chiave_api(db: Session, x, *, dato_: bool = False) -> dict:
@@ -486,9 +497,42 @@ def per_api(db: Session, v: Visione) -> dict:
             "nota": v.nota, "at": v.at}
 
 
-def elenco(db: Session, oss=None) -> list[Visione]:
-    """Le visioni scritte, di un osservatore se si indica (solo le sue righe, non quelle ereditate)."""
+def elenco(db: Session, oss=None, dat=None) -> list[Visione]:
+    """Le visioni scritte, di un osservatore se si indica (solo le sue righe, non quelle ereditate) e su un dato se si
+    indica."""
     q = select(Visione)
     if oss is not None:
         q = q.where(getattr(Visione, _COL_OSS[type(oss)]) == _id(oss))
+    if dat is not None:
+        q = q.where(getattr(Visione, _COL_DATO[type(dat)]) == _id(dat))
     return list(db.scalars(q.order_by(Visione.id)))
+
+
+def scelte(db: Session) -> dict:
+    """Per l'interfaccia del Master (D354 passo 5): chi può guardare e che cosa si può rivelare, con i nomi.
+    {osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}]}. Le istanze di status non ci sono: si rivelano dal
+    portatore (scontro, plancia)."""
+    from .models import MissionePartecipazione
+    oss: list[dict] = []
+    for c in db.scalars(select(Character).order_by(Character.name, Character.id)).unique():
+        oss.append(chiave_api(db, c))
+    for n in db.scalars(select(Npc).order_by(Npc.name, Npc.id)):
+        oss.append(chiave_api(db, n))
+    for r in OR.tutte(db, archiviate=False):
+        oss.append(chiave_api(db, r))
+    dati = [dict(o) for o in oss if o["tipo"] in ("pg", "npc")]
+    for e in db.scalars(select(CreaturaIstanza).order_by(CreaturaIstanza.id)):
+        dati.append(chiave_api(db, e, dato_=True))
+    for m in (Legame, SegretoLegame, Missione, RegnoRelazione):
+        dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(m).order_by(m.id))]
+    for m in (MissioneObiettivo, MissioneFinale):
+        for x in db.scalars(select(m).order_by(m.id)):
+            mid = x.missione_id
+            if mid is None and x.partecipazione_id is not None:
+                p = db.get(MissionePartecipazione, x.partecipazione_id)
+                mid = p.missione_id if p is not None else None
+            mis = db.get(Missione, mid) if mid is not None else None
+            d = chiave_api(db, x, dato_=True)
+            d["nome"] = f"{mis.titolo}: {d['nome']}" if mis is not None else d["nome"]
+            dati.append(d)
+    return {"osservatori": oss, "dati": dati}

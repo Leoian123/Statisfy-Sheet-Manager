@@ -1,7 +1,7 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
    Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami, regni)
-   Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Simulatore) · Campagna */
+   Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Visione, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
 export type Icon = "pg" | "dice" | "inbox" | "book" | "table" | "users" | "world" | "flag";
@@ -64,10 +64,10 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       },
       {
         key: "mondo", label: "Mondo", icon: "world", to: "/master/forgia",
-        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/master/abilita") || p.startsWith("/master/catalogo") || p.startsWith("/legami"),
+        match: (p) => p.startsWith("/master/forgia") || p.startsWith("/master/simulatore") || p.startsWith("/master/png") || p.startsWith("/master/abilita") || p.startsWith("/master/catalogo") || p.startsWith("/legami") || p.startsWith("/master/visione"),
         tabs: [
           { label: "Forgia", to: "/master/forgia" }, { label: "Abilità", to: "/master/abilita" }, { label: "Catalogo", to: "/master/catalogo" }, { label: "PNG", to: "/master/png" },
-          { label: "Legami", to: "/legami" }, { label: "Simulatore", to: "/master/simulatore" },
+          { label: "Legami", to: "/legami" }, { label: "Visione", to: "/master/visione" }, { label: "Simulatore", to: "/master/simulatore" },
         ],
       },
       {

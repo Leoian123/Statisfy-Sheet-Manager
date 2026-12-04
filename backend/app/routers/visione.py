@@ -6,6 +6,7 @@ passo 4, un dato del narrativo (legame, segreto, missione, obiettivo, finale, re
   che eredita dalle organizzazioni);
 - `PUT /api/visione`: scrive o cambia una visione (una per osservatore, dato, campo e fonte);
 - `DELETE /api/visione/{id}`: la toglie (vale di nuovo ciò che dicono le altre fonti);
+- `GET /api/visione/scelte`: chi può guardare e che cosa si può rivelare, con i nomi (D354 passo 5);
 - `POST /api/visione/spiega`: il grado con cui un osservatore vede un dato, e tutte le fonti (la vincente per prima).
 """
 from __future__ import annotations
@@ -72,11 +73,20 @@ def _fai(fn, *args, **kw):
 
 
 @router.get("")
-def elenco(tipo: TipoOss | None = None, id: int | None = None, db: Session = Depends(get_db)):
-    """{visioni: [...], gradi: [...], campi: [...]}."""
+def elenco(tipo: TipoOss | None = None, id: int | None = None, dato_tipo: TipoDato | None = None,
+           dato_id: int | None = None, db: Session = Depends(get_db)):
+    """{visioni: [...], gradi: [...], campi: [...]}. `tipo`+`id`: di un osservatore; `dato_tipo`+`dato_id`: su un
+    dato (la finestra «Rivela a…», D354 passo 5)."""
     oss = _fai(V.osservatore, db, tipo, id) if tipo is not None else None
-    return {"visioni": [V.per_api(db, v) for v in V.elenco(db, oss)], "gradi": list(V.GRADI),
+    dat = _fai(V.dato, db, dato_tipo, dato_id) if dato_tipo is not None else None
+    return {"visioni": [V.per_api(db, v) for v in V.elenco(db, oss, dat)], "gradi": list(V.GRADI),
             "campi": [c for c in V.CAMPI if c]}
+
+
+@router.get("/scelte")
+def scelte(db: Session = Depends(get_db)):
+    """Chi può guardare e che cosa si può rivelare, con i nomi (per la pagina «Visione» del Master)."""
+    return V.scelte(db)
 
 
 @router.put("")

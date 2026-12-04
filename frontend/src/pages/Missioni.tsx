@@ -23,8 +23,25 @@ import { bozzaConcDa, erroreConcessioni, righeConcDa, type BozzaConc } from "../
 import { chiave, daChiave, fatti, nomeEntita, testoOrologio } from "../lib/missioni";
 import "../styles/abilita.css";
 import "../styles/missioni.css";
+import { useAppData } from "../auth/AppData";
+import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
+import { useGuardaCome } from "../lib/guardaCome";
+import { RivelaA } from "../components/visione/RivelaA";
+
+/** D354 passo 5: il Master che «guarda come» un PG vede le missioni come le vede lui (la stessa tab della scheda). */
+function MissioniCome({ pgId }: { pgId: number }) {
+  const { chars } = useAppData();
+  const missioni = useMissioniPg(pgId);
+  const nome = (chars ?? []).find((c) => c.id === pgId)?.name ?? `PG #${pgId}`;
+  return <Win title={`Missioni come le vede ${nome}`}><MissioniPg pgId={pgId} nome={nome} master {...missioni} /></Win>;
+}
 
 export function Missioni() {
+  const guarda = useGuardaCome();
+  return guarda != null ? <MissioniCome pgId={guarda} /> : <MissioniEditor />;
+}
+
+function MissioniEditor() {
   const [cerca, setCerca] = useSearchParams();
   const [dati, setDati] = useState<Elenco | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -100,6 +117,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
   return (
     <>
       <Scheda titolo={`Missione · ${m.titolo}`} chiudi={chiudi}>
+        <p className="row"><RivelaA dato={{ tipo: "missione", id: m.id, nome: m.titolo }} etichetta="Rivela a… (chi la conosce)" /></p>
         <Definizione key={`${m.id}`} m={m} mondo={mondo} onSalvata={onMissione} />
       </Scheda>
 

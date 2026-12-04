@@ -3,7 +3,7 @@
    Registro e comandi del Master a scomparsa. Lo stato arriva dal server ogni 3 s (GET /api/scontri/attivo). */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorText } from "../api/client";
-import { battleApi, type ActiveStatus, type Battle } from "../api/scontri";
+import { battleApi, type ActiveStatus, type Battle, type Combatant } from "../api/scontri";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { BattleB1 } from "../components/combat/BattleB1";
@@ -13,6 +13,8 @@ import { ErrorBox, Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { usePolling } from "../lib/usePolling";
+import { useGuardaCome } from "../lib/guardaCome";
+import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/combat.css";
 
 /** D124: le abilità con cui il combattente mantiene degli status, su chiunque nello scontro: [{chiave, nome}]. */
@@ -28,6 +30,13 @@ function mantenuteDa(b: Battle, cid: string): { chiave: string; nome: string }[]
 }
 
 
+/** Il portatore salvato dietro un combattente («pg:1», «npc:3», «creatura:7»), per «Rivela a…» (D354 passo 5). */
+function datoDi(c: Combatant): { tipo: "pg" | "npc" | "creatura"; id: number } | null {
+  if (c.creatura_id != null) return { tipo: "creatura", id: c.creatura_id };  // il rif è "creatura:‹origine›:‹n›"
+  const m = /^(pg|npc):(\d+)$/.exec(c.rif);
+  return m ? { tipo: m[1] as "pg" | "npc", id: Number(m[2]) } : null;
+}
+
 export function Scontro() {
   const toast = useToast();
   const { refreshChars } = useAppData();
@@ -40,18 +49,23 @@ export function Scontro() {
   const mutations = useRef(0);
   // D354: con quale dei suoi PG guarda il giocatore (l'ultimo che ha agito o ha il turno); il server lo usa per la vista
   const come = useRef<string | null>(null);
+  // D354 passo 5: il Master che «guarda come» un PG riceve lo scontro come lo vede lui (i comandi restano suoi)
+  const guarda = useGuardaCome();
+  const guardaRef = useRef<number | null>(guarda);
+  guardaRef.current = guarda;
   const turnKey = battle ? `${battle.id}:${battle.state.round}:${battle.state.turno}` : "";
   useEffect(() => { setActorPick(null); setSel([]); }, [turnKey]);
 
   const load = useCallback(async () => {
     const seq = mutations.current;
     try {
-      const r = await battleApi.active(come.current);
+      const r = await battleApi.active(come.current, guardaRef.current);
       if (seq === mutations.current) setBattle(r.scontro);
       setErr(null);
     } catch (e) { setErr(errorText(e)); }
   }, []);
   usePolling(load, 3000, [load]);
+  useEffect(() => { load(); }, [guarda, load]);
 
   async function run(fn: () => Promise<Battle>) {
     mutations.current += 1;
@@ -60,6 +74,7 @@ export function Scontro() {
       const b = await fn();
       mutations.current += 1;
       setBattle(b.active ? b : null);
+      if (guardaRef.current != null && b.active) load();  // la risposta di un comando è quella del Master: si rilegge come il PG
       const lines = resultLines(b);
       if (b.result && lines.length) toast(b.result.esito === "reazione" ? "REAZIONE" : "SCONTRO", lines, { gold: b.result.esito === "reazione" });
       refreshChars();
@@ -133,7 +148,10 @@ export function Scontro() {
                 onLeave={b.master ? () => run(() => battleApi.esce(b.id, b.version, c.id)) : undefined}
                 mantiene={mantenuteDa(b, c.id)}
                 onSmetti={b.master || b.mine.includes(c.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, c.id, k)) : undefined} />
-              <button type="button" className="btn ghost" onClick={close}>Chiudi</button>
+              <div className="row">
+                {b.master && datoDi(c) && <RivelaA dato={{ ...datoDi(c)!, nome: c.nome }} className="btn ghost" />}
+                <button type="button" className="btn ghost" onClick={close}>Chiudi</button>
+              </div>
             </div>
           )} />
         {showLog && (

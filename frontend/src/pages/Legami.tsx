@@ -3,7 +3,8 @@
      I suoi legami li vedono lui e il Master: chi altro li vede lo decide il Master.
    - Master (Mondo → Legami): vede tutte le mappe, decide la visibilità di ogni legame, aggiunge verità nascoste
      (rotte a parte, /api/legami/segreti), crea PNG sul momento e collega le persone dei giocatori ai PNG veri.
-     «Guarda come…» mostra la mappa esattamente come la vede un PG.
+     «Guarda come…» (il selettore unico nella barra del Master, D354 passo 5) mostra la mappa esattamente come la vede
+     un PG.
    - Mappa: trascina le persone (la disposizione resta salvata per te), rotella con Ctrl o pulsanti per lo zoom,
      trascina lo sfondo per spostarti, «Schermo intero» per lavorarci comodi (lì anche dita e rotella), «Trova» per
      saltare a una persona nelle mappe grandi.
@@ -24,6 +25,8 @@ import {
   TONO_VAR, cercaNodi, corto, curvature, disponi, filtra, frase, inizialiUniche, inquadraTutto, nomiDi, percorso, riquadro,
   tipoDi, viewBox, visLabel, vicini, zoomA, type Filtro, type Inquadra, type Punto,
 } from "../lib/legami";
+import { useGuardaCome } from "../lib/guardaCome";
+import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/legami.css";
 
 const NUOVA = "__nuova";
@@ -86,7 +89,7 @@ export function Legami() {
   const miei = useMemo(() => (chars ?? []).filter((c) => isMaster || c.owner_id === user?.id), [chars, isMaster, user?.id]);
   const charParam = Number(params.get("pg")) || null;
   const charId = isMaster ? null : (miei.find((c) => c.id === charParam)?.id ?? (miei.some((c) => c.id === current) ? current : miei[0]?.id ?? null));
-  const come = isMaster ? (Number(params.get("come")) || null) : null;
+  const come = useGuardaCome(isMaster);
 
   const [m, setM] = useState<Mappa | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -130,6 +133,9 @@ export function Legami() {
     return () => { alive = false; };
   }, [isMaster, charId, come, nonce, chars]);
 
+  // cambiando «guarda come» la selezione e il modulo di prima non valgono più
+  useEffect(() => { setSel(null); setModulo(null); }, [come]);
+
   // su telefono la scheda o il modulo stanno sotto la mappa: ci si porta lì quando si aprono
   const latoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -162,15 +168,7 @@ export function Legami() {
   return (
     <div className="lg-page">
       <div className="lg-top">
-        {isMaster ? (
-          <label className="lg-come">
-            <span className="label">Guarda come</span>
-            <select className="input" value={come ?? ""} onChange={(e) => setParam("come", e.target.value || null)}>
-              <option value="">Master — tutto</option>
-              {m.pg_tutti.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-            </select>
-          </label>
-        ) : miei.length > 1 ? (
+        {!isMaster && miei.length > 1 ? (
           <label className="lg-come">
             <span className="label">Mappa di</span>
             <select className="input" value={charId ?? ""} onChange={(e) => setParam("pg", e.target.value)}>
@@ -199,10 +197,7 @@ export function Legami() {
         </p>
       )}
       {anteprima && (
-        <p className="lg-anteprima">
-          Stai guardando la mappa come la vede <b>{m.pg_tutti.find((c) => c.id === m.pg)?.nome}</b>: solo lettura.{" "}
-          <button type="button" className="btn ghost" onClick={() => setParam("come", null)}>Torna alla vista completa</button>
-        </p>
+        <p className="hint">La mappa come la vede {m.pg_tutti.find((c) => c.id === m.pg)?.nome}: solo lettura (per cambiarla, «Torna a vedere tutto» in alto).</p>
       )}
 
       <div className="lg-cols">
@@ -909,6 +904,12 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
             )}
             <span className="hint">{vis === "nessuno" ? (l?.char_id != null ? `Lo vedete solo tu e ${l.autore}.` : "Resta tuo: i giocatori non lo vedono.")
               : "Lo vedono anche i personaggi spuntati."}</span>
+            {l && (
+              <span className="row">
+                <RivelaA dato={{ tipo: "legame", id: l.id }} etichetta="Rivela a… (anche a un'organizzazione)" />
+                {l.segreto && <RivelaA dato={{ tipo: "segreto", id: l.segreto.id }} etichetta="Rivela il segreto a…" />}
+              </span>
+            )}
           </div>
         ) : (
           <p className="hint">{l && l.visibilita !== "nessuno"

@@ -124,7 +124,8 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
     D354, D371: un giocatore vede ogni voce come la vede il PG con cui guarda (`come`, altrimenti il suo primo PG;
     `osservatore`): i suoi PG interi; degli altri, alla partenza, il nome, la fascia di livello (`fascia`: [da, a],
     a = None per l'ultima, D243) e la vita a parole (`stato_vita`); di un compagno di gruppo la vita esatta; di più
-    se il Master lo rivela (app/visione.py). `vista` = i gradi con cui la vede.
+    se il Master lo rivela (app/visione.py). `vista` = i gradi con cui la vede. Il Master con `come` (D354 passo 5,
+    «guarda come»): i bersagli come li vede quel PG (interi i PG del suo giocatore); agisce sempre con tutti.
     `tiri_a_mano`: se chi chiede può dare i propri tiri (il Master sempre; un giocatore se la regola
     `dadi_del_tavolo` è «sì», app/regole.py)."""
     master = user.role == "master"
@@ -133,16 +134,19 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
     tutte = [(c, _voce_entita(c, nomi.get(c.id, ""))) for c in pg]
     tutte += [(n, _voce_entita(n, n.role or "")) for n in db.scalars(select(Npc).order_by(Npc.id))]
     tutte += [(e, _voce_entita(e, e.creatura.voce.nome)) for e in _esemplari_in_gioco(db)]
-    if master:
+    guarda = db.get(Character, come["id"]) if master and come and come.get("tipo") == "pg" else None
+    if master and guarda is None:
         voci = [v for _, v in tutte]
         chi = voci
     else:
-        lettore, soglia = visione.Lettore(db, osservatore(db, user, come)), regole.stato_grave_sotto(db)
-        suoi = [v for p, v in tutte if isinstance(p, Character) and p.owner_id == user.id]
-        voci = [v if isinstance(p, Character) and p.owner_id == user.id else _ridotta(v, lettore, p, soglia)
+        oss = guarda if master else osservatore(db, user, come)
+        padrone = oss.owner_id if master else user.id
+        lettore, soglia = visione.Lettore(db, oss), regole.stato_grave_sotto(db)
+        suoi = [v for p, v in tutte if isinstance(p, Character) and p.owner_id == padrone]
+        voci = [v if isinstance(p, Character) and p.owner_id == padrone else _ridotta(v, lettore, p, soglia)
                 for p, v in tutte]
         voci = [v for v in voci if v is not None]
-        chi = suoi
+        chi = [v for _, v in tutte] if master else suoi
     return {"chi": chi, "bersagli": voci, "rarita": list(rules.RARITIES),
             "taglie": [s["v"] for s in rules.SIZES], "tiri_a_mano": master or regole.dadi_del_tavolo(db)}
 

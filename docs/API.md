@@ -2468,3 +2468,12 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 - **Regni**: `GET /api/regni/pubblici` e `GET /api/regni/pubblici/{id}` accettano `?pg_id=` (un PG di chi chiede; il
   Master: ognuno; altrimenti 404). Le relazioni sono quelle che quel PG conosce: pubbliche o rivelate, non negate.
   Senza `pg_id` il giocatore guarda con il suo primo PG, il Master vede solo le pubbliche.
+
+### L'interfaccia del Master sulla visione (D354 passo 5, D374)
+
+- **`GET /api/visione/scelte`** (solo il Master): `{osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}]}`, per
+  scegliere chi guarda e che cosa nella pagina «Visione» e nella finestra «Rivela a…».
+- **`GET /api/visione?dato_tipo=&dato_id=`**: solo le righe su quel dato.
+- **`GET /api/scontri/attivo?guarda_pg=`** (solo il Master): lo scontro come lo vede quel PG; `guarda_come: {id, nome}`
+  nella risposta, `master` resta vero. Il giocatore che lo passa non ottiene nulla di diverso.
+- **`GET /api/gesto/entita?come=`** per il Master: i bersagli come li vede quel PG; chi agisce resta chiunque.

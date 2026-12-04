@@ -3266,6 +3266,14 @@ L'autore (04/12), sul passo 4 di D354:
 - **Le copie della condivisione restano** (D267, D274): la copia di obiettivi e finali è lo stato della nuova partecipazione, non conoscenza; un elemento che chi condivide non conosce arriva ancora come segreto. Solo «chi conosce cosa» passa alla visione.
 - **Si guarda con un PG scelto** (D371): la pagina delle missioni e quella dei regni guardano con un PG; senza PG indicato il server usa il primo PG del giocatore, mai l'unione di ciò che sanno i suoi PG.
 
+## D374 — L'interfaccia del Master sulla visione: «rivela a…», «guarda come»
+
+L'autore (04/12), sul passo 5 di D354:
+
+- **Una pagina e dei pulsanti**: la pagina «Visione» (Mondo) elenca tutte le righe scritte, con i filtri, e permette di aggiungerle, cambiarle, toglierle e chiedere «Perché vede così?». Accanto a PNG, combattenti, legami, missioni e relazioni fra regni un pulsante «Rivela a…» apre la stessa finestra, già sul dato.
+- **Un solo «guarda come»**: un selettore di PG nella barra del Master, con un avviso sempre visibile («Guardi come Kelvin»), vale per ogni pagina che lo sa fare (scontro e gesto, legami, missioni, regni) e si toglie con un clic.
+- **Le spunte di oggi restano** («Alcuni» sui legami, rivela/nascondi i segreti, «chi conosce» nelle missioni, «pubblica» sulle relazioni): scrivono le stesse righe, che la pagina «Visione» mostra.
+
 ---
 
 ## Scelte tecniche
@@ -5364,6 +5372,14 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4955. **I regni**: `pubblico`, `pubblici` e le rotte `/api/regni/pubblici` ricevono il PG che guarda (`?pg_id=`; il giocatore senza: il suo primo PG; il Master senza: nessuno, cioè ciò che è pubblico); le relazioni passano dal lettore (`_relazioni(lettore=…)`).
 4956. **Niente unione** (D371, D373): `missioni.pg_che_guarda` (il primo PG di chi chiede) sostituisce l'unione in `elenco`, `dettaglio`, `note` e `storico_per_giocatore`; `GET /api/missioni/{id}` accetta `?pg_id=`. Le offerte e i seggi restano di tutti i PG del giocatore: sono ciò che fanno, non ciò che sanno (`pg_dell_utente`). La pagina dei regni passa il PG scelto; quella delle missioni lo passava già.
 4957. **I test** sono in `backend/tests/test_visione_narrativo.py` (con la revisione 0083 avanti e indietro); `test_legami.py` aggiornato (le righe che se ne vanno con il PG).
+
+### D354, D374: la visione, passo 5 — l'interfaccia del Master (4960–4969)
+
+4960. **Le scelte con i nomi**: `GET /api/visione/scelte` dà gli osservatori (PG, PNG, organizzazioni non archiviate) e i dati (PG, PNG, esemplari, legami, segreti, missioni, obiettivi, finali, relazioni) con un nome leggibile; `GET /api/visione` accetta `?dato_tipo=&dato_id=` (le righe su un dato, per la finestra «Rivela a…»). I nomi dei nodi dei legami vengono dalla mappa (`_nodo`).
+4961. **«Guarda come» dello scontro**: `GET /api/scontri/attivo?guarda_pg=` (solo il Master; il giocatore lo ignora) calcola la vista di quel PG (`vista_scontro`, con i suoi combattenti interi se è nello scontro) e riduce stato, registro e passi come per il giocatore; `master` resta vero e i comandi restano del Master. La risposta dice `guarda_come` (`{id, nome}`).
+4962. **«Guarda come» del gesto**: `GET /api/gesto/entita?come=` per il Master riduce i bersagli come li vede quel PG (interi i PG del suo giocatore); chi agisce resta chiunque. Il pannello delle abilità di un PG (`GET /api/characters/{id}/abilita`) passa quel PG come `come` solo per il giocatore: il Master lì vede tutto.
+4963. **Nel browser** il PG scelto sta in `sessionStorage` (`lib/guardaCome.ts`, `useGuardaCome`): resta ricaricando, nella stessa scheda. Legami, missioni e regni usano le rotte del passo 4 (`?pg_id=`, la mappa di un PG); con un PG scelto missioni e regni mostrano la vista del giocatore al posto dell'editor. Il vecchio «Guarda come» dei legami è il selettore unico.
+4964. **I test** sono in `backend/tests/test_visione_master.py`.
 
 ## Domande aperte
 

@@ -14,6 +14,7 @@ import { QuoteEditor, Riga, SceltaId, Storia, pezziDi, useAzione, vociDi, type D
 import { Inneschi } from "./Inneschi";
 import { DominioVista } from "./Possedimenti";
 import { Seggi } from "./Seggi";
+import { RivelaA } from "../visione/RivelaA";
 
 export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati: Dati; onCambiato: () => void; chiudi: () => void }) {
   const [r, setR] = useState<RegnoDettaglio | null>(null);
@@ -287,6 +288,7 @@ function RelazioneRiga({ x, busy, poi }: { x: Relazione; busy: boolean; poi: <T>
       {!x.vista && <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => poi(() => regniApi.modificaRelazione(x.id, { vista: true }))}>Vista</button>}
       <button type="button" className="btn ghost rg-mini" disabled={busy} title={x.pubblica ? "Rendila segreta" : "Rendila pubblica"}
         onClick={() => poi(() => regniApi.modificaRelazione(x.id, { pubblica: !x.pubblica }))}>{x.pubblica ? "Segreta" : "Pubblica"}</button>
+      <RivelaA dato={{ tipo: "relazione", id: x.id, nome: titolo }} className="btn ghost rg-mini" />
       {x.in_corso && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Finisce adesso sull'orologio; resta come storia"
         onClick={() => { if (window.confirm(`Finire «${titolo}» adesso?`)) poi(() => regniApi.fineRelazione(x.id), "Relazione finita: resta nella storia."); }}>Fine</button>}
       <button type="button" className="btn ghost icon" aria-label="Elimina la relazione" title="Elimina (anche dalla storia: per un errore)" disabled={busy}

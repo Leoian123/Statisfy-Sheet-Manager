@@ -20,11 +20,19 @@ import { Win } from "../components/Win";
 import "../styles/abilita.css";
 import "../styles/missioni.css";
 import "../styles/regniMaster.css";
+import { useGuardaCome } from "../lib/guardaCome";
+import { Regni } from "./Regni";
 
 type Vista = "regni" | "possedimenti" | "vassallaggi" | "pezzi" | "storia";
 const VISTE: Vista[] = ["regni", "possedimenti", "vassallaggi", "pezzi", "storia"];
 
+/** D354 passo 5: il Master che «guarda come» un PG vede i regni come li vede lui (la pagina del giocatore). */
 export function RegniMaster() {
+  const guarda = useGuardaCome();
+  return guarda != null ? <Regni /> : <RegniEditor />;
+}
+
+function RegniEditor() {
   const [cerca, setCerca] = useSearchParams();
   const { dati, errore, ricarica } = useDati();
   const v = cerca.get("vista");
