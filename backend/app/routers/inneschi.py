@@ -9,6 +9,8 @@ Master.
   misura_id, percentuale, quantita, durata_s}. Un evento (azione «evento», D383) può essere del mondo (senza id);
   `avvisa` vuoto = come vuole l'azione (un evento non avvisa);
 - `PATCH /api/inneschi/{id}` (i campi inviati, anche vuoti), `DELETE /api/inneschi/{id}`;
+- `PUT /api/inneschi/{id}/concessioni` {concessioni, bonus} (D385): ciò che un evento concede mentre dura, a chi
+  dice il suo proprietario (app/eventi.py); `{innesco, note}`. Nella risposta di un evento: `concessioni`, `dura`.
 - `POST /api/inneschi/{id}/registra` {nota}: l'azione fa il suo effetto, una volta per scatto. {innesco, scatti, e
   l'esito dell'azione: `dovuto` per un contratto, `riga` per la reputazione}.
 """
@@ -20,13 +22,15 @@ from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import eventi as EV
 from .. import inneschi as IN
 from .. import regni as RG
 from .. import reputazione as RP
 from .. import rotte
-from ..auth import require_master
+from ..auth import current_user, require_master
 from ..db import get_db
 from ..errors import validate
+from ..models import User
 
 router = APIRouter(prefix="/api/inneschi", tags=["inneschi"], dependencies=[Depends(require_master)])
 ERRORI = (IN.InnescoNonValido, RG.RegnoNonValido, RP.ReputazioneNonValida)
@@ -116,6 +120,13 @@ def modifica(iid: int, body: dict = Body(...), db: Session = Depends(get_db)):
 def elimina(iid: int, db: Session = Depends(get_db)):
     _fai(db, IN.elimina, db, iid)
     db.commit()
+
+
+@router.put("/{iid}/concessioni")
+def concessioni(iid: int, data: EV.ConcessioniIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    note = _fai(db, EV.imposta_concessioni, db, iid, data, applicata_da=user.id)
+    db.commit()
+    return {"innesco": IN.api(db, IN.innesco(db, iid)), "note": note}
 
 
 @router.post("/{iid}/registra")

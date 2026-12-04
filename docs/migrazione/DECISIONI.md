@@ -3367,6 +3367,13 @@ L'autore (04/12), sul passo 4 dello studio del calendario ([STUDIO_CALENDARIO.md
 - **Una pagina e un riquadro**: la pagina «Calendario» con mese, settimana e agenda (per il Master in Campagna, per il giocatore nel Diario, con un suo PG), e sulla plancia del Master e su quella del PG un riquadro compatto «Prossimamente» con le prossime voci e il conto alla rovescia, che apre la pagina.
 - **La settimana è quella del calendario mostrato**; un calendario senza giorni della settimana (Aethermoor oggi) la conta di 7 giorni dal primo del mese (1–7, 8–14…, l'ultima più corta), e il suo mese si dispone su 7 colonne.
 
+## D385 — Il calendario, passo 5: i cicli che concedono
+
+L'autore (04/12), sul passo 5 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)):
+
+- **Un ciclo è un evento che ricorre e dura** (la luna piena: ogni 29 giorni, per una notte). Nessuna entità nuova: un evento, che ricorra o no, se ha una durata può concedere status e abilità mentre dura, e solo mentre dura.
+- **A chi lo dice chi lo possiede**: un evento del mondo concede a tutti (i PG e i PNG), di un'organizzazione ai suoi membri, di un PG a lui.
+
 ---
 
 ## Scelte tecniche
@@ -5563,6 +5570,16 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5046. **Gli eventi dalla vista**: «Nuovo evento» (o doppio clic su un giorno) apre la maschera sul giorno scelto alle 08:00. Il Master sceglie di chi (il mondo, un'organizzazione, un PG), pubblico e «avvisami»; il giocatore un evento personale o la proposta al Master (pubblico e il perché). Un clic su un evento che chi guarda può cambiare (il Master tutti, il giocatore i suoi) dà «Cambia» ed «Elimina»; il Master ha anche il collegamento alla Visione per rivelarlo.
 5047. **Il testo di un evento del mondo** nel calendario è il solo testo, senza «il mondo:» davanti.
 5048. **Le rotte**: `/master/calendario` (Campagna → Calendario) e `/calendario` (Diario → Calendario), `?pg=` sceglie il PG.
+
+**D385 — i cicli che concedono (il calendario, passo 5)**
+
+5050. **Un evento è una fonte delle concessioni** come una missione: la colonna `concessione.innesco_id` (revisione 0089), sempre vincolata, nessun oggetto (si darebbe per sempre). Le regole e l'editor sono quelli delle missioni.
+5051. **Quando dura**: senza durata mai; una volta sola, da `prossima_ora` per `durata_s`, se è attivo o registrato (registrato, `prossima_ora` resta la sua); se ricorre, la volta in corso (o quella prima, appena registrato), solo se attivo. Fermato dal Master non concede.
+5052. **Gli status concessi si leggono all'ora del gioco**, senza righe: l'orologio indietro li toglie e li ridà da sé. Le abilità hanno le righe del motore: le riallinea l'orologio quando un evento passa da «dura» a «non dura» (o il contrario), nei due versi, e lo cambiano e lo tolgono anche il Master che sposta o elimina l'evento e un membro che entra o esce da un'organizzazione.
+5053. **Chi tocca**: del mondo tutti i PG e i PNG; di un'organizzazione i membri (se non è archiviata), di un PG lui. Gli esemplari delle creature non ricevono concessioni: il motore oggi lavora solo su PG e PNG (da allargare quando serve).
+5054. **La rotta**: `PUT /api/inneschi/{id}/concessioni` (Master); un innesco che non è un evento: 422. L'evento letto dice `concessioni` e `dura`.
+5055. **Nel calendario** il dettaglio di un evento, per il Master, ha «Concede mentre dura» (con «dura adesso»); un evento senza durata dice che è un istante.
+5056. **La reazione all'orologio** riceve anche l'ora di prima (`registra_orologio(..., prima=True)`): serve a capire che cosa ha smesso o cominciato a durare.
 
 ## Domande aperte
 

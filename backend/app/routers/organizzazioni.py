@@ -205,8 +205,9 @@ def _dopo(db: Session, r: Regno, chi) -> None:
     SI.controlla_mantenuti(db)
     if OR.ha(db, r, OR.INSIEME):
         gruppi.allinea(db, r)
-    from .. import missioni  # import locale, come in app/gruppi.py
+    from .. import eventi, missioni  # import locale, come in app/gruppi.py
     missioni.membri_cambiati(db, [chi])
+    eventi.membri_cambiati(db, [chi])  # D385: gli eventi dell'organizzazione che durano
 
 
 @router.post("/{oid}/membri", dependencies=master)

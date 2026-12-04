@@ -1694,13 +1694,14 @@ class Concessione(Base):
     **oggetto** del catalogo (D170): si consegna una volta, con la quantità.
     **La fonte fuori dal catalogo (D264, revisione 0061)**: chi concede è esattamente uno fra una voce del catalogo
     (`fonte_id`), una missione (`missione_id`, D253: finché una sua partecipazione è aperta) e una sola partecipazione
-    di una missione (`partecipazione_id`, D273, revisione 0063: finché è aperta, solo per i suoi titolari). Domani un
-    dungeon o un evento avranno la loro colonna nello stesso vincolo.
+    di una missione (`partecipazione_id`, D273, revisione 0063: finché è aperta, solo per i suoi titolari) e un
+    evento (`innesco_id`, D385, revisione 0089: mentre dura, a chi dice il suo proprietario). Domani un dungeon avrà
+    la sua colonna nello stesso vincolo.
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
-        CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) = 1",
-                        name="fonte"),
+        CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) "
+                        "+ (innesco_id IS NOT NULL) = 1", name="fonte"),
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
@@ -1713,6 +1714,8 @@ class Concessione(Base):
                                                     default=None, index=True)
     partecipazione_id: Mapped[int | None] = mapped_column(
         ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), nullable=True,
+                                                   default=None, index=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)

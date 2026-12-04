@@ -17,7 +17,7 @@ import {
   stessoGiorno, titolo, type Giorno, type Modo, type NelGiorno,
 } from "../../lib/vistaCalendario";
 import { InlineError, Loading } from "../Status";
-import { EventoGiocatore, EventoMaster, type Scelta } from "./Eventi";
+import { ConcessioniEvento, EventoGiocatore, EventoMaster, type Scelta } from "./Eventi";
 import "../../styles/calendario.css";
 
 const MODI: [Modo, string][] = [["mese", "Mese"], ["settimana", "Settimana"], ["agenda", "Agenda"]];
@@ -238,6 +238,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
             {ev.ogni_s ? `Ogni ${testoDurata(ev.ogni_s, "")}. ` : ""}{ev.pubblico ? "Pubblico. " : ""}{master && ev.avvisa ? "Ti avvisa. " : ""}
           </p>
         )}
+        {master && ev && <ConcessioniEvento key={`ce${ev.id}`} evento={ev} onFatto={() => setNonce((n) => n + 1)} />}
         <div className="cl-azioni">
           {ev && <button type="button" className="btn" onClick={() => setModulo({ evento: ev, ora: ev.prossima_ora })}>Cambia</button>}
           {ev && <button type="button" className="btn ghost" onClick={() => elimina(ev)}>Elimina</button>}

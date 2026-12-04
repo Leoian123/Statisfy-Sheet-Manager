@@ -2336,6 +2336,11 @@ Innesco = {id; azione; proprietario: {tipo: "organizzazione"|"vassallaggio"|"pg"
 - `POST /api/inneschi/{id}/registra` `{nota?}` → `{innesco, scatti, …l'esito dell'azione}` (`dovuto` per un contratto,
   `riga` per la reputazione); 409 se non è ancora scattato o non avvisa. La prossima ora va oltre adesso; un innesco che non ricorre
   si ferma.
+- D385 (revisione 0089): un `evento` ha anche `concessioni: Concessione[]` (ciò che concede mentre dura, sempre
+  vincolato) e `dura: boolean` (se dura adesso). `PUT /api/inneschi/{id}/concessioni` `{concessioni?: RigaConcessione[],
+  bonus?: BonusIn[]}` (Master) → `{innesco, note}`: sostituisce ciò che concede, con le stesse regole delle missioni.
+  Valgono mentre dura, per chi dice il proprietario: del mondo tutti i PG e i PNG, di un'organizzazione i membri (non
+  archiviata), di un PG lui. 422 se non è un evento o per una concessione non vincolata.
 - Gli avvisi dei regni (`GET /api/regni/avvisi`, tipo `innesco`) vengono da qui: gli inneschi che non sono di un PG.
   Il dettaglio di un regno (`inneschi`) e il contratto di un vassallaggio (`contratto`) sono `Innesco[]` filtrati.
   `/api/regni/inneschi` e `/api/reputazione/inneschi` non ci sono più.

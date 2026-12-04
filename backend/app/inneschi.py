@@ -116,6 +116,9 @@ class Azione:
     extra: Callable[[Session, Innesco, int], dict] | None = None
     avvisa: bool = True
     genere: str = "innesco"
+    # D385: per un'azione i cui inneschi concedono (un evento): chi ne ha le concessioni adesso. Cambiare o togliere
+    # l'innesco riallinea loro e chi le ha dopo (le abilità concesse hanno un'istanza: app/concessioni.py `allinea`)
+    chi_tocca: Callable[[Session, Innesco], list] | None = None
 
 
 AZIONI: dict[str, Azione] = {}
@@ -300,19 +303,40 @@ def innesco(db: Session, iid) -> Innesco:
     return i
 
 
+def _chi(db: Session, a: Azione, i: Innesco) -> list:
+    return list(a.chi_tocca(db, i)) if a.chi_tocca is not None else []
+
+
+def _riallinea(db: Session, chi: list) -> None:
+    from . import concessioni  # import locale: le concessioni non conoscono gli inneschi
+    visti = set()
+    for x in chi:
+        k = (type(x).__name__, x.id)
+        if k not in visti:
+            visti.add(k)
+            concessioni.allinea(db, x)
+
+
 def modifica(db: Session, iid, **campi) -> Innesco:
-    """Cambia i campi indicati (anche vuoti: `ogni_s` vuota = una volta). L'azione e chi lo possiede non cambiano."""
+    """Cambia i campi indicati (anche vuoti: `ogni_s` vuota = una volta). L'azione e chi lo possiede non cambiano.
+    D385: ciò che l'innesco concede segue (chi lo aveva e chi lo ha dopo si riallineano)."""
     i = innesco(db, iid)
+    a = _azione(i.azione)
     if campi.get("attivo") and i.vassallaggio_id is not None:
         _proprietario_valido(db, "vassallaggio", i.vassallaggio_id)
-    _imposta(db, i, _azione(i.azione), campi)
+    prima = _chi(db, a, i)
+    _imposta(db, i, a, campi)
     db.flush()
+    _riallinea(db, prima + _chi(db, a, i))
     return i
 
 
 def elimina(db: Session, iid) -> None:
-    db.delete(innesco(db, iid))
+    i = innesco(db, iid)
+    prima = _chi(db, _azione(i.azione), i)
+    db.delete(i)
     db.flush()
+    _riallinea(db, prima)
 
 
 def _archiviato(db: Session, i: Innesco) -> bool:

@@ -156,17 +156,22 @@ ORA_MAX = 1000 * 366 * 86400
 
 # Chi reagisce all'orologio: (nome, funzione `fn(db, ora)`), dopo ogni movimento, in avanti o indietro
 OROLOGIO: list[tuple[str, Callable]] = []
+# le reazioni che vogliono anche l'ora di prima (D385: un evento che comincia o smette di durare)
+_CON_PRIMA: set[str] = set()
 
 
-def registra_orologio(nome: str, fn: Callable) -> None:
-    """Aggiunge una reazione all'orologio della campagna: `fn(db, ora)` dopo ogni avanzamento."""
+def registra_orologio(nome: str, fn: Callable, *, prima: bool = False) -> None:
+    """Aggiunge una reazione all'orologio della campagna: `fn(db, ora)` dopo ogni movimento; con `prima`,
+    `fn(db, ora, prima)` (l'ora da cui si è mosso)."""
     if any(n == nome for n, _ in OROLOGIO):
         raise ValueError(f"Reazione all'orologio già registrata: {nome}.")
     OROLOGIO.append((nome, fn))
+    if prima:
+        _CON_PRIMA.add(nome)
 
 
 def _reazioni_orologio() -> list[tuple[str, Callable]]:
-    from . import missioni  # noqa: F401  import locale: caricandosi si registra (D248, D261)
+    from . import eventi, missioni  # noqa: F401  import locale: caricandosi si registrano (D248, D261, D385)
     return OROLOGIO
 
 
@@ -196,10 +201,14 @@ def avanza_orologio(db: Session, secondi: int) -> int:
 
 
 def _sposta(db: Session, c: Campaign, ora: int) -> int:
+    prima = int(c.ora_gioco or 0)
     c.ora_gioco = ora
     db.flush()
-    for _nome, fn in _reazioni_orologio():
-        fn(db, ora)
+    for nome, fn in _reazioni_orologio():
+        if nome in _CON_PRIMA:
+            fn(db, ora, prima)
+        else:
+            fn(db, ora)
     return ora
 
 

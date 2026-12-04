@@ -291,7 +291,7 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
 
 
 def _fonti_registrate() -> dict[str, _Fonte]:
-    from . import classi, devozione, famigli, missioni, oggetti, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
+    from . import classi, devozione, eventi, famigli, missioni, oggetti, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
     return _FONTI
 
 

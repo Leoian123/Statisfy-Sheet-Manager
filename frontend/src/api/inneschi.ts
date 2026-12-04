@@ -5,6 +5,7 @@
 import { request } from "./client";
 import type { Dovuto } from "./regni";
 import type { BersaglioNome, RigaReputazione, TipoBersaglio } from "./reputazione";
+import type { Concessione, RigaConcessione } from "./titoli";
 
 const enc = encodeURIComponent;
 const R = "/inneschi";
@@ -27,6 +28,8 @@ export interface Innesco {
   misura: { id: number; nome: string } | null; percentuale: number | null; quantita: number | null; dovuto: Dovuto | null;
   /** D383: quanto dura (un evento); lo sanno tutti; scattato è un avviso per il Master */
   durata_s: number | null; pubblico: boolean; avvisa: boolean;
+  /** D385, solo un evento: ciò che concede mentre dura (sempre vincolato) e se dura adesso */
+  concessioni?: Concessione[]; dura?: boolean;
 }
 /** Un innesco scattato, con il testo dell'avviso. */
 export type AvvisoInnesco = Innesco & { avviso: string };
@@ -56,4 +59,7 @@ export const inneschiApi = {
   modifica: (id: number, b: InnescoCorpo) => request<Innesco>("PATCH", `${R}/${enc(id)}`, b),
   elimina: (id: number) => request<void>("DELETE", `${R}/${enc(id)}`),
   registra: (id: number, nota = "") => request<EsitoRegistra>("POST", `${R}/${enc(id)}/registra`, { nota }),
+  /** D385: ciò che un evento concede mentre dura */
+  concessioni: (id: number, concessioni: RigaConcessione[]) =>
+    request<{ innesco: Innesco; note: string[] }>("PUT", `${R}/${enc(id)}/concessioni`, { concessioni }),
 };

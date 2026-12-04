@@ -233,9 +233,11 @@ def imposta_membri(db: Session, g: Regno, chi: list) -> list[dict]:
 
 
 def _missioni_cambiate(db: Session, chi: list) -> None:
-    """D253: chi entra in un gruppo o ne esce riceve o perde ciò che concedono le missioni aperte del gruppo."""
-    from . import missioni  # import locale: le missioni usano i gruppi
+    """D253: chi entra in un gruppo o ne esce riceve o perde ciò che concedono le missioni aperte del gruppo (e,
+    D385, gli eventi del gruppo che durano)."""
+    from . import eventi, missioni  # import locale: le missioni usano i gruppi
     missioni.membri_cambiati(db, [p for p in chi if p is not None])
+    eventi.membri_cambiati(db, [p for p in chi if p is not None])
 
 
 def imposta_capogruppo(db: Session, g: Regno, p) -> None:

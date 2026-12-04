@@ -2,10 +2,14 @@
    `/api/inneschi` (del mondo, di un'organizzazione o di un PG; pubblico; «avvisami»), il giocatore scrive gli eventi
    personali dei suoi PG (`/api/calendario/eventi`) o propone al Master un evento del mondo (una richiesta di
    decisione). Le regole (chi può, che cosa nasce) le applica il server: qui solo i campi. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { calendarioApi } from "../../api/calendario";
 import { inneschiApi, type Innesco, type Proprietario } from "../../api/inneschi";
+import { missioniApi } from "../../api/missioni";
+import type { Concedibili } from "../../api/titoli";
+import { bozzaConcDa, erroreConcessioni, righeConcDa, type BozzaConc } from "../../lib/titoli";
+import { ConcessioniEditor } from "../ConcessioniEditor";
 import { DataGioco, erroreData } from "../DataGioco";
 import { DurataLunga } from "../regni/Comuni";
 import { InlineError } from "../Status";
@@ -162,6 +166,44 @@ export function EventoGiocatore({ evento, ora, pg, pgId, onFatto, onAnnulla }: {
       <div className="cl-azioni">
         <button type="button" className="btn gold" disabled={busy} onClick={salva}>{evento ? "Salva" : proponi ? "Proponi" : "Crea l'evento"}</button>
         <button type="button" className="btn ghost" disabled={busy} onClick={onAnnulla}>Annulla</button>
+      </div>
+    </div>
+  );
+}
+
+/** **Ciò che un evento concede mentre dura** (D385): un ciclo (la luna piena, la notte, una stagione) o un evento che
+ *  dura è una fonte. Sempre vincolato: vale solo mentre dura, per chi dice il suo proprietario (del mondo tutti i PG e
+ *  i PNG, di un'organizzazione i membri, di un PG lui). Nessun oggetto: si darebbe per sempre. */
+export function ConcessioniEvento({ evento, onFatto }: { evento: Innesco; onFatto: () => void }) {
+  const toast = useToast();
+  const [cat, setCat] = useState<Concedibili | null>(null);
+  const [bozze, setBozze] = useState<BozzaConc[]>(() => (evento.concessioni ?? []).map(bozzaConcDa));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    missioniApi.voci().then((v) => setCat({ abilita: v.concedibili.abilita, status: v.concedibili.status })).catch((e) => setErr(errorText(e)));
+  }, []);
+  if (!evento.durata_s) return <p className="xs muted">Un evento senza durata è un istante: concede solo se dura.</p>;
+  if (!cat) return err ? <InlineError message={err} /> : null;
+  async function salva() {
+    setErr(null);
+    const e = erroreConcessioni(bozze, cat!) || (bozze.some((b) => !b.vincolata) ? "Un evento concede solo mentre dura: ogni concessione è vincolata." : "");
+    if (e) { setErr(e); return; }
+    setBusy(true);
+    try {
+      const r = await inneschiApi.concessioni(evento.id, righeConcDa(bozze));
+      toast("CALENDARIO", r.note.length ? r.note : ["Concessioni salvate."], { gold: true });
+      onFatto();
+    } catch (x) { setErr(errorText(x)); } finally { setBusy(false); }
+  }
+  return (
+    <div className="stack">
+      <span className="label" title="Mentre dura, a chi dice il suo proprietario: del mondo tutti i PG e i PNG, di un'organizzazione i membri, di un PG lui">
+        Concede mentre dura{evento.dura ? " (dura adesso)" : ""}</span>
+      <ConcessioniEditor righe={bozze} onChange={setBozze} cat={cat} fonte="l'evento" disabled={busy} vincolataProposta />
+      <div className="row">
+        <InlineError message={err} /><span className="spacer" />
+        <button type="button" className="btn primary tv-mini" disabled={busy} onClick={salva}>Salva le concessioni</button>
       </div>
     </div>
   );
