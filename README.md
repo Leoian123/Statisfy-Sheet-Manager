@@ -1,13 +1,21 @@
 # STATISFY Sheet Manager
 
-Gestionale di schede personaggio per il GDR STATISFY.
+Gestionale di schede personaggio e del mondo per il GDR STATISFY: calcolatrice al tavolo (chi usa quale abilità su
+chi, con stima e applicazione), catalogo del gioco per id, specie e famigli, organizzazioni e regni, missioni, chi sa
+che cosa, calendario. Che cosa c'è oggi e che cosa è aperto: [docs/STATO_PRODOTTO.md](docs/STATO_PRODOTTO.md).
 
 | Cartella | Contenuto |
 |---|---|
-| `backend/` | API FastAPI + SQLite. Tutte le regole (formule, creazione, level up, combattimento, morte) sono in `backend/app/rules.py` |
+| `backend/` | API FastAPI + SQLite (SQLAlchemy, revisioni Alembic in `backend/migrations/`). Un modulo per sistema in `backend/app/`; le formule pure in `backend/app/rules.py`, il motore in `backend/app/engine.py` |
 | `frontend/` | App React + Vite + TypeScript |
 | `backend/png/` | Preset dei PNG (YAML da ritoccare a mano): vedi `backend/png/LEGGIMI.md` |
+| `docs/STATO_PRODOTTO.md` | Stato del prodotto: che cosa c'è, qualità, dati veri, che cosa è aperto |
 | `docs/API.md` | Contratto API fra frontend e backend |
+| `docs/migrazione/DECISIONI.md` | Le decisioni dell'autore (D1–…) e le scelte tecniche |
+| `docs/migrazione/REGOLE/` | Le regole come valgono oggi, ognuna con il test che la verifica |
+| `docs/migrazione/STUDIO_*.md` | Gli studi di progettazione (visione, calendario, routine, denaro, mappa, inserimento) |
+| `docs/migrazione/SCHEMA_TABELLE.md` | Lo schema delle tabelle, generato dai modelli |
+| `docs/TEST.md`, `docs/DEPLOY.md` | Come girano i test; il rilascio in produzione |
 | `mockup/` | Prototipo di design approvato (riferimento visivo) |
 | `statisfy/` | Regolamento del gioco |
 
@@ -51,9 +59,10 @@ Sono solo per lo sviluppo locale.
 
 ## Altri comandi
 
-- Test backend: `backend/.venv/Scripts/python -m pytest -q` (da `backend/`)
+- Test backend: `.venv/Scripts/python -m pytest -n auto -q` (da `backend/`, in parallelo, circa 3 minuti; vedi `docs/TEST.md`)
 - Rilascio in produzione: `docs/DEPLOY.md`
-- Test frontend (logica pura, test runner di Node 22, nessuna dipendenza in più): `npm --prefix frontend test`
+- Test frontend (logica pura, test runner di Node 22, nessuna dipendenza in più): `npm --prefix frontend test`; controllo dei tipi: `npx tsc -b` (da `frontend/`)
+- Schema delle tabelle da rigenerare dopo una revisione: `.venv/Scripts/python -m scripts.schema_md` (da `backend/`)
 - Frontend contro un backend su un'altra porta: variabile `STATISFY_API` (es. `http://127.0.0.1:8011`) prima di `npm --prefix frontend run dev`
 - Ricreare il database con i dati di esempio: `backend/.venv/Scripts/python -m app.seed --reset` (da `backend/`)
 - Frontend con backend finto in memoria: `npm --prefix frontend run dev:mock`
