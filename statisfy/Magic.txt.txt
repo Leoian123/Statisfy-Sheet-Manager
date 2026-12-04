@@ -500,7 +500,7 @@ Gli incantesimi vanno dal livello 1 al 10. Nel programma il livello richiesto si
 - **Mana** = 10 × L × (L + 1), ×1,5 se l'incantesimo combina più sfere. **Il Mana si paga sul grado**: L qui è il più basso fra il livello richiesto e il grado minore del mago nelle sfere dell'incantesimo, minimo 1. Il livello richiesto decide ancora il backlash e il tetto dell'effetto. La bomba termobarica lanciata al Grado I costa 30 Mana, come un incantesimo combinato di livello 1, non 840.
 - **Tempo di lancio** = L/3 turni arrotondato per eccesso, +50% se combinato.
 - **Ricarica** = L/2 turni arrotondato per eccesso, minimo 1.
-- **Danno o cura** = 15–30 × efficacia × moltiplicatore del danno magico; poi ×1 con una sfera, ×0,85 con due, ×0,75 con tre (riduzione proposta, non ancora nel programma). L'efficacia è il livello base più linee di potere e sintonia del luogo. Il danno magico puro non sottrae la Difesa del bersaglio.
+- **Danno o cura** = 15–30 × efficacia × moltiplicatore del danno magico. Più sfere non riducono il danno: il loro prezzo è nel costo e nel tempo (×1,5), nelle coppie difficili del backlash e nell'overcast su ogni sfera. L'efficacia è il livello base più linee di potere e sintonia del luogo. Il danno magico puro non sottrae la Difesa del bersaglio.
 - **Moltiplicatore del danno magico** = 1 + INT/100; il divisore 100 scende di 10 per ogni grado di nucleo magico o di talento affine, fino a un minimo di 10.
 
 ### TIPI DI COMPOSIZIONE
@@ -974,7 +974,7 @@ LEGGENDE NON CONFERMATE:
 
 #### RISONANZA EMOTIVA DELLE SFERE
 
-Ogni sfera "umanizzata" influenza sottilmente chi la usa frequentemente:
+Ogni sfera ha un **carattere**: quello della conoscenza che espone, non la personalità di chi l'ha donata (dei progenitori non restano coscienze). Ignis è anche passione e creatività, Aqua anche cura e protezione. Chi usa spesso una sfera ne risente, sottilmente:
 
 EFFETTI A LUNGO TERMINE:
 
