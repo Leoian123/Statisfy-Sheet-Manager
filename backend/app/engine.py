@@ -2849,6 +2849,8 @@ def reaction_candidates(s: dict, actor: dict, targets: list[str], kind: str = ""
         if int((c.get("azioni") or {}).get("reazione", 0)) <= 0 or has(c, "salta_turno"):
             continue
         for ab in c.get("abilita") or []:
+            if ab.get("improvvisato"):  # D401: un improvvisato si lancia una volta, non risponde dopo
+                continue
             m = mech_of(ab)
             if kind == "attacco" and m.effetti and all(e.azione.op == "interrompi" for e in m.effetti):
                 continue
@@ -3468,6 +3470,8 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
                 st["stat"] = TD.nome(tipi, st["stat"])
         out = []
         for ab in c.get("abilita") or []:
+            if ab.get("improvvisato"):  # D401: resta nello stato per ciò che dura, ma non si usa di nuovo
+                continue
             m = mech_of(ab)
             first = m.effetti[0].bersaglio.model_dump() if m.effetti else None
             # `id` è la chiave con cui il client indica l'abilità; `uso` quella con cui ne legge ricarica e usi

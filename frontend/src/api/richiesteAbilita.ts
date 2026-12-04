@@ -71,7 +71,11 @@ export interface ContestoRichiesta {
   categoria_madre_id?: number | null;
   dei?: { id: number; nome: string; dominio: string }[];
   personaggi?: { id: number; nome: string }[];
+  /** D405: un incantesimo con un nome che il catalogo ha già. «variante» (sfere o effetti diversi): accettando nasce
+   *  una variante collegata, l'originale non cambia; «stessa»: vale la definizione che c'è (D1). */
+  confronto?: { esito: "variante" | "stessa"; originale: LatoConfronto & { id: number }; proposta: LatoConfronto } | null;
 }
+export interface LatoConfronto { nome: string; sfere: string[]; livello_lancio: number | null; mech_testo: string }
 
 type Con<T> = T & { motivazione?: string };
 

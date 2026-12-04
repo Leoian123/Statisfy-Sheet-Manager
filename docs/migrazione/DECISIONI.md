@@ -3519,6 +3519,49 @@ L'autore (04/12). Completa D346 (e le scelte tecniche 3650, 4325, 4326):
 - **Ricariche e storico d'uso stanno sull'esemplare**, come su un PG o un PNG.
 - *Come è fatto (revisione 0098).* Scelte tecniche 5168–5174.
 
+## D401 — Un incantesimo si usa senza definizione
+
+L'autore (04/12). Risponde a B3 della prova «Magia» (l'origine «improvvisato» diventava una skill):
+
+- **Nello scontro e nel gesto un PG lancia un incantesimo dato al momento**: descrizione, sfere, meccanica (lo schema delle meccaniche, validato, con i modelli che ci sono) e livello richiesto, che il Master fissa o conferma.
+- **Passa dalle stesse funzioni di ogni lancio**: gradi del paradigma, scarto, Mana sul grado (D395), backlash, tetto dell'effetto (D391), visione.
+- **Si registra un uso con la definizione in linea**; nessuna abilità nasce, né nel catalogo né sul PG. Le conoscenze delle sfere contano l'uso come per ogni incantesimo.
+- **L'origine «improvvisato» di una richiesta non produce più una skill**: la proposta si rifiuta (si usa «Improvvisa»).
+- *Come è fatto (revisione 0099).* Scelte tecniche 5200–5209.
+
+## D402 — La fusione di incantesimi conosciuti
+
+L'autore (04/12):
+
+- **Da due o più incantesimi del PG nasce un improvvisato** con l'unione delle sfere e degli effetti. Il Master conferma o fissa il livello.
+- **Si usa come uso improvvisato** (D401) **oppure come proposta di incantesimo permanente** (una richiesta, D13).
+- *Come è fatto.* Scelte tecniche 5210–5212.
+
+## D403 — Ciò che un PG ha visto lanciare è un dato
+
+L'autore (04/12):
+
+- **Ciò che un PG ha visto lanciare, filtrato dalla visione (D354), diventa un record citabile per imitare.**
+- **Il record tiene l'effetto e solo le sfere che il PG riconosce**, cioè quelle che ha studiato. Le sfere che non conosce entrano al grado 0.
+- *Come è fatto (revisione 0099).* Scelte tecniche 5213–5217.
+
+## D404 — Consolidare un improvvisato, con la pratica o nel grimorio
+
+L'autore (04/12):
+
+- **Con la pratica**: una richiesta (D13); accettata, il PG conosce l'incantesimo al Grado I, 1%.
+- **Subito, in uno slot del grimorio**: gli slot sono un numero sulla definizione dell'oggetto; gli slot pieni indicano l'incantesimo per id. Il «Grimorio Basilare» ha 2 slot liberi (D397).
+- *Come è fatto (revisione 0099).* Scelte tecniche 5218–5223.
+
+## D405 — Stesso nome, altra idea: una variante collegata
+
+L'autore (04/12). Risponde a B4 della prova «Magia» e precisa D1:
+
+- **Una proposta con lo stesso nome ma sfere o meccanica diverse crea una variante collegata**, non una sostituzione: l'originale resta com'è.
+- **Nella decisione il Master vede il confronto** fra l'originale e la proposta.
+- Con lo stesso nome e la stessa idea vale ancora la definizione che c'è già (D1).
+- *Come è fatto (revisione 0099).* Scelte tecniche 5224–5228.
+
 ---
 
 ## Scelte tecniche
@@ -5840,6 +5883,38 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5172. **Gli esemplari che ci sono** (revisione 0098): ognuno riceve le istanze che l'app gli darebbe per le concessioni di abilità della sua specie. La discesa toglie le istanze vincolate alla specie.
 5173. **La scheda dell'esemplare** (`famigli.abilita_di`): una riga «specie» per ogni concessione della specie, con l'id dell'istanza che la rappresenta; l'istanza non si ripete. Un'abilità consegnata che l'esemplare ha fatto salire si mostra come sua.
 5174. **I test** di D397–D400 sono in `backend/tests/test_d396_d400.py` e `test_engine.py`.
+
+### D401–D405: improvvisare, fondere, vedere, consolidare, la variante (5200–5249)
+
+5200. **L'uso senza istanza** (`uso_abilita`, revisione 0099): `istanza_id` diventa facoltativo; colonne nuove `pg_id`, `npc_id`, `creatura_id` (ON DELETE CASCADE) e `definizione` (JSON). CHECK `improvvisato`: senza istanza c'è la definizione, e viceversa; CHECK `portatore`: senza istanza, esattamente un portatore. Le righe `uso_nodo` restano quelle di ogni uso.
+5201. **La definizione** (`improvvisati.Definizione`, `valida`): nome, descrizione, sfere (id distinti del catalogo, almeno una), livello richiesto 1–10, meccanica (`mech_schema`, almeno un effetto), `fonti` (D402) e `visti` (D403). Il costo in Mana viene dalle regole al livello richiesto (`rules.spell_cost`) se la meccanica non ne ha, come la Forgia (`forge.mech_final`); i nomi diventano riferimenti per id (`abilita.mech_da_nomi`). Per l'uso improvvisato nessuna ricarica.
+5202. **Il paradigma di un improvvisato** (`uso.paradigma_improvvisato`, sullo stesso `_paradigma` di ogni incantesimo): gli alberi delle sfere date (`alberi_sfere`), il grado richiesto = il livello, l'efficacia = il livello fermato dal tetto dello scarto (D391), il Mana sul grado (D395), i punti del backlash.
+5203. **Solo il Master applica un improvvisato** (gesto e scontro: 403 per il giocatore, `improvvisati.puo_applicare`): il livello lo giudica lui (D401). Il giocatore ne vede la stima e l'anteprima. Vedi le domande aperte.
+5204. **Nello scontro** (`routers/scontri._improvvisato`): l'azione e l'anteprima accettano `improvvisato` al posto di `abilita` (esattamente uno dei due). L'abilità entra nello stato di chi lancia con la chiave `imp:<n>` (`engine.new_id`), con `improvvisato` vero: `public` e i candidati alle reazioni la saltano, e un'azione con una chiave `imp:` si rifiuta (non si riusa). `portatore_motore.rileggi` la conserva.
+5205. **Nel gesto** (`gesto.prepara(…, improvvisato=)`): la chiave è `imp:1`; per il resto il gesto passa dalle stesse funzioni.
+5206. **La registrazione** (`uso.registra_improvvisato`): l'uso con portatore, definizione, livello, overcast, backlash; le righe `uso_nodo` e l'uso contato sui nodi del paradigma. «Annulla» lo toglie (`uso.annulla`), la correzione del backlash e dell'overcast vale come per ogni uso (`portatore_uso`).
+5207. **L'uso esce** (`_uso_out`) con `improvvisato`, `definizione` e `portatore`; `GET /api/improvvisati/pg/{id}` dà gli usi improvvisati del PG (gli ultimi 50), i suoi grimori, le sfere non archiviate (con `studiata`) e gli incantesimi che conosce.
+5208. **La richiesta con l'origine «improvvisato»** (`richieste_abilita.proponi_incantesimo`): rifiutata con il motivo; una già aperta, se eseguita, crea la definizione ma non dà l'istanza.
+5209. **La discesa** della 0099 toglie gli usi improvvisati (e le loro righe `uso_nodo`) con un avviso nel log, poi rimette `istanza_id` obbligatorio.
+5210. **La bozza della fusione** (`improvvisati.bozza`, `POST /api/improvvisati/bozza`): le fonti devono essere incantesimi che il PG conosce (al più 6). Le sfere sono l'unione nell'ordine delle fonti; gli effetti si accodano fino al massimo dello schema; etichette unite; colpire se una fonte colpisce; il rischio è il più alto; il resto della meccanica viene dalla prima fonte, senza costi, ricarica, rischio, usi e fusione (li ridanno le regole). Il nome unisce i nomi con « + ».
+5211. **Il livello proposto** è il più alto fra le fonti, con `livello_da_confermare`: lo conferma o lo fissa il Master. Da soli visti non c'è livello proposto.
+5212. **Proporre** (`POST /api/improvvisati/proposta`): la definizione diventa il contenuto di una richiesta di incantesimo (origine «pratica»), con costo e ricarica dalle regole come la Forgia.
+5213. **Il visto** è una tabella (`incantesimo_visto`): PG che vede, quando, scontro e uso, chi lancia (`chi`, la chiave del portatore), l'incantesimo del catalogo se c'è, nome, descrizione, meccanica vista, sfere riconosciute.
+5214. **Chi vede**: nello scontro tutti i PG combattenti, nel gesto i PG bersaglio; mai chi lancia. Si registra solo se chi lancia esiste per l'osservatore (`visione.grado` del portatore ≥ «esiste», D354); un combattente senza portatore si vede sempre.
+5215. **Le sfere riconosciute** sono quelle di cui il PG conosce la skill di conoscenza (`sfera.conoscenza_id`); le altre non si registrano. Imitando, entrano nella bozza solo quelle; una sfera che il PG non conosce, se il Master la aggiunge, vale al grado 0 nel paradigma.
+5216. **La meccanica vista** è quella dell'incantesimo senza costi, ricarica, rischio, usi e fusione.
+5217. **I visti si leggono** con `GET /api/improvvisati/visti?pg_id=` (gli ultimi 100) e si citano nella bozza (`visti`): solo i propri.
+5218. **Gli slot del grimorio** sono `oggetto.slot_incantesimi` (vuoto = nessuno, almeno 1), scritti dall'editor degli oggetti. Il seme (revisione 0099, `semina`, riusata da `classi.assicura_grimorio`) dà 2 slot al «Grimorio Basilare» (per nome o altro nome), solo se vuoto.
+5219. **Gli slot sono per copia** (`slot_grimorio`: istanza dell'oggetto, incantesimo, uso da cui viene, data; UNIQUE per copia e incantesimo). Il Dardo arcano del Grimorio Basilare resta il testo dell'oggetto: i 2 slot sono quelli liberi.
+5220. **Scrivere** (`POST /api/improvvisati/usi/{id}/consolida` con `modo` «grimorio»): la copia deve essere del PG che ha lanciato, con uno slot libero. La definizione nasce come per una richiesta accettata (stesso nome e stessa idea: quella che c'è; idea diversa: la variante, D405) e il PG la conosce al Grado I, 1%, come la pratica. Un incantesimo che il PG conosce già si rifiuta.
+5221. **Con la pratica** (`modo` «pratica»): una richiesta di incantesimo con `uso_id` nel contenuto; il contesto della decisione mostra l'uso.
+5222. **Chi consolida**: il proprietario del PG o il Master; un altro giocatore riceve 404.
+5223. **Il frontend**: «Improvvisa» fra i comandi dello scontro (solo per un PG) e nel gesto (`ComponiImprovvisato`: sfere, con quelle non studiate segnate «0»; meccanica con l'editor e i suoi modelli; livello richiesto; fusione e visti come bozza); il pulsante del lancio è del Master. Nella scheda, scheda «Abilità», `MagiaImprovvisata`: gli usi da consolidare, i grimori con gli slot, i visti. L'editor degli oggetti scrive gli slot; la decisione mostra il confronto (D405).
+5224. **La variante** è una colonna, `abilita.variante_di_id` (FK `abilita`, solo fra incantesimi, mai sé stessa: CHECK `variante_di`).
+5225. **Diversa** (`richieste_abilita.diversa`): l'insieme delle sfere o gli effetti della meccanica (JSON ordinato) sono diversi. Livello, descrizione, costi e ricarica non contano.
+5226. **Il nome della variante** è «Nome (PG)», poi «Nome (PG) 2» e così via, perché i nomi del catalogo sono unici (D1).
+5227. **Il confronto** (`contesto` della richiesta, `confronto`): esito «variante» o «stessa», con nome, sfere, livello e testo della meccanica dell'originale e della proposta. Il catalogo dà `variante_di` {id, nome}.
+5228. **I test** sono in `backend/tests/test_d401_d405.py`; `test_incanti`, `test_d356` e `test_d368` aggiornati (stessa idea per D1; letture per colonna sotto la 0099).
 
 ## Domande aperte
 

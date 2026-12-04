@@ -6,16 +6,18 @@
 - `POST /api/gesto` {chi, abilita, nodi, bersagli, tiri, modo, ipotesi}: `modo` = «stima» (nessuna tabella cambia;
   senza `abilita` stima ogni abilità di chi agisce: il Simulatore) oppure «applica» (il motore esegue, il nucleo
   riscrive i portatori; con un PG che agisce la risposta porta la sua scheda). `ipotesi` (grado, bonus ai danni,
-  risorse piene) vale solo per la stima, ed è del Master.
+  risorse piene) vale solo per la stima, ed è del Master. `improvvisato` (D401) = un incantesimo improvvisato, la
+  definizione in linea al posto di `abilita` (app/improvvisati.py): chiunque lo stima, lo applica il Master.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import gesto as G
+from .. import improvvisati as IMP
 from .. import uso as USO
 from ..auth import current_user
 from ..db import get_db
@@ -59,6 +61,8 @@ class GestoIn(BaseModel):
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     modo: Literal["stima", "applica"] = "stima"
     ipotesi: IpotesiIn | None = None
+    # D401: un incantesimo improvvisato, la definizione in linea (app/improvvisati.py) al posto di `abilita`
+    improvvisato: dict[str, Any] | None = None
 
 
 def fai(fn, *a, **kw):
@@ -92,14 +96,20 @@ def gesto(data: GestoIn, user: User = Depends(current_user), db: Session = Depen
     chi = data.chi.model_dump()
     bersagli = [b.model_dump() for b in data.bersagli]
     ipotesi = data.ipotesi.model_dump() if data.ipotesi else None
+    imp = data.improvvisato
     if data.modo == "stima":
-        if data.abilita is None:
+        if data.abilita is None and imp is None:
             return fai(G.stima_tutte, db, user, chi, bersagli, ipotesi)
-        g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, ipotesi)
+        g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, ipotesi, imp)
         return fai(G.stima, db, g, user.role == "master")
-    if data.abilita is None:
+    if data.abilita is None and imp is None:
         raise HTTPException(422, "Scegli l'abilità da usare.")
-    g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi)
+    if imp is not None:
+        try:
+            IMP.puo_applicare(user)  # D401: il livello richiesto lo giudica il Master
+        except IMP.NonPermesso as ex:
+            raise HTTPException(403, str(ex)) from None
+    g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, None, imp)
     out = fai(G.applica, db, user, g, data.tiri)
     db.commit()
     if isinstance(g.attore, Character):

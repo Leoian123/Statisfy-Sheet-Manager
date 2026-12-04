@@ -5,8 +5,11 @@
    I numeri li calcola solo il backend (POST /scontri/{id}/anteprima). */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { errorText } from "../../api/client";
+import type { Definizione } from "../../api/improvvisati";
+import { pgDelRif } from "../../api/improvvisati";
 import { battleApi, vitaPct, vitaTesto, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
+import { ComponiImprovvisato } from "./ComponiImprovvisato";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
@@ -14,8 +17,8 @@ import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { ni, shieldOf, statusText } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
-type Cmd = "attacca" | "magia" | "abilita" | "mantieni" | "pet";
-const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", mantieni: "Mantenuti", pet: "Pet" };
+type Cmd = "attacca" | "magia" | "abilita" | "mantieni" | "pet" | "improvvisa";
+const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", mantieni: "Mantenuti", pet: "Pet", improvvisa: "Improvvisa" };
 const ofCmd = (a: CombatAbility, c: Cmd) =>
   c === "attacca" ? a.base || a.tipo === "attacco"
     : c === "magia" ? a.tipo === "incantesimo" || a.tipo === "miracolo"
@@ -33,6 +36,8 @@ interface Props {
   /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito). */
   onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[]) => Promise<unknown>;
   onStop: (abilita: string) => void;
+  /** D401: lancia un incantesimo dato al momento (lo applica il Master). */
+  onImprovvisa: (d: Definizione, bersagli: string[], tiri: Record<string, number>, forza: boolean) => Promise<unknown>;
   onEndTurn: () => void;
   /** D375: chiama in campo (`esemplareId`) o ritira (`cid`) un pet di chi agisce */
   onPet: (chiama: boolean, esemplareId: number, cid: string | null, oltre: boolean) => void;
@@ -41,7 +46,7 @@ interface Props {
   renderFocus: (c: Combatant, close: () => void) => ReactNode;
 }
 
-export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEndTurn, onPet, canEnd, renderFocus }: Props) {
+export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onImprovvisa, onEndTurn, onPet, canEnd, renderFocus }: Props) {
   const st = battle.state;
   const curId = st.ordine[st.turno];
   const [cmd, setCmd] = useState<Cmd | null>(null);
@@ -52,26 +57,31 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   const [vals, setVals] = useState<Record<string, string>>({});
   const [pv, setPv] = useState<BattlePreview | null>(null);
   const [pvErr, setPvErr] = useState<string | null>(null);
+  const [imp, setImp] = useState<Definizione | null>(null);
 
   const myTurn = !!actor && actor.id === curId;
   const forza = battle.master && !!actor && !myTurn;
   const usable = actor ? actor.abilita.filter((a) => a.tipo !== "passiva") : [];
   const ab = usable.find((a) => a.id === abName) ?? null;
-  const pool = useMemo(() => (actor ? targetPool(battle, actor, ab) : []), [battle, actor, ab]);
-  const maxT = maxTargets(ab);
+  const pgImp = pgDelRif(actor?.rif);
+  // D401: i bersagli dell'improvvisato li dice il primo effetto della sua meccanica
+  const abImp = useMemo(() => (cmd === "improvvisa" && imp ? ({ bersaglio: imp.mech.effetti[0]?.bersaglio } as unknown as CombatAbility) : null), [cmd, imp]);
+  const abT = ab ?? abImp;
+  const pool = useMemo(() => (actor ? targetPool(battle, actor, abT) : []), [battle, actor, abT]);
+  const maxT = maxTargets(abT);
   const chosen = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
   const why = actor && ab ? blocked(actor, ab, myTurn, forza) : null;
 
   // Nuovo turno o nuovo attore: si riparte dal menu dei comandi
-  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setVals({}); setPv(null); setTable(false); }, [actor?.id, st.round, st.turno]);
+  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setVals({}); setPv(null); setTable(false); setImp(null); }, [actor?.id, st.round, st.turno]);
 
   // Anteprima dal server a ogni cambio di abilità, bersagli o stato
-  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}`;
+  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${abImp ? JSON.stringify(imp) : ""}`;
   useEffect(() => {
-    if (!actor || !ab) { setPv(null); setPvErr(null); return; }
+    if (!actor || (!ab && !abImp)) { setPv(null); setPvErr(null); return; }
     let alive = true;
     const t = window.setTimeout(() => {
-      battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi)
+      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
         .then((p) => { if (alive) { setPv(p); setPvErr(null); } })
         .catch((e) => { if (alive) { setPv(null); setPvErr(errorText(e)); } });
     }, 200);
@@ -81,6 +91,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   function chooseCmd(c: Cmd) {
     setCmd(c);
     setAbName(null);
+    setImp(null);
     setSel([]);
     const list = usable.filter((a) => ofCmd(a, c));
     if (c === "attacca" && list.length === 1) pickAb(list[0]);
@@ -95,7 +106,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
     setSel(!keep.length && p.length === 1 ? [p[0].id] : keep);
   }
   function clickToken(c: Combatant) {
-    if (ab && pool.some((p) => p.id === c.id)) {
+    if (abT && pool.some((p) => p.id === c.id)) {
       const on = chosen.includes(c.id);
       setSel(on ? chosen.filter((x) => x !== c.id) : maxT === 1 ? [c.id] : [...chosen, c.id].slice(0, maxT));
       return;
@@ -103,10 +114,12 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
     setFocus((f) => (f === c.id ? null : c.id));
   }
   async function confirm() {
-    if (!ab) return;
+    if (!ab && !abImp) return;
     const tiri: Record<string, number> = {};
     if (table) for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    await onAct(ab.id, chosen, tiri, forza, nodi);
+    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi);
+    else if (imp) await onImprovvisa(imp, chosen, tiri, forza);
+    setImp(null);
     setCmd(null);
     setAbName(null);
   }
@@ -115,7 +128,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   const inCampo = Object.values(st.combattenti).filter((c) => !(c.padrone && c.uscito));
   const foes = inCampo.filter((c) => c.lato === "nemici");
   const party = inCampo.filter((c) => c.lato === "alleati");
-  const targeting = !!ab && maxT > 0;
+  const targeting = !!abT && maxT > 0;
   const token = (c: Combatant) => {
     const can = targeting && pool.some((p) => p.id === c.id);
     const on = chosen.includes(c.id);
@@ -139,6 +152,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
   if (actor?.mantenuti.length) cmds.push("mantieni");
   const pets = actor ? battle.pet?.[actor.id] : undefined;
   if (pets) cmds.push("pet");
+  if (pgImp != null) cmds.push("improvvisa");
   const bonus = (actor?.azioni.bonus ?? 0) > 0;
   const hit = pv?.richieste.find((r) => r.key.startsWith("colpo:"))?.soglia;
   const est = pv ? Object.entries(pv.stima).map(([cid, s]) => {
@@ -178,7 +192,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
             <>
               <span className="b1-who">{myTurn ? actor.nome : `${actor.nome} (fuori turno)`}</span>
               {cmds.map((c) => {
-                const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : usable.filter((a) => ofCmd(a, c)).length;
+                const n = c === "mantieni" ? actor.mantenuti.length : c === "pet" ? pets?.pet.length ?? 0 : c === "improvvisa" ? 1 : usable.filter((a) => ofCmd(a, c)).length;
                 return (
                   <button key={c} type="button" role="menuitem" className={`b1-ci${cmd === c ? " on" : ""}`} disabled={!n}
                     onClick={() => chooseCmd(c)}>{cmd === c ? "▶ " : ""}{CMD_LABEL[c]}</button>
@@ -220,7 +234,10 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
               })}
             </>
           )}
-          {cmd && cmd !== "mantieni" && cmd !== "pet" && list.map((a) => {
+          {cmd === "improvvisa" && (
+            <span className="xs muted">Un incantesimo dato al momento: sfere, meccanica e livello richiesto. Nessuna abilità nasce; il livello lo conferma il Master, che lo applica.</span>
+          )}
+          {cmd && cmd !== "mantieni" && cmd !== "pet" && cmd !== "improvvisa" && list.map((a) => {
             const no = actor ? blocked(actor, a, myTurn, forza) : null;
             const cd = actor?.cooldown?.[chiaveUso(a)];
             const scorre = !!cd || !!actor?.ricarica_lunga?.[chiaveUso(a)];
@@ -235,6 +252,30 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onEn
           })}
         </div>
       </div>
+
+      {cmd === "improvvisa" && actor && pgImp != null && (
+        <div className="b1-win b1-confirm scroll-y" style={{ maxHeight: "60vh" }}>
+          <ComponiImprovvisato pgId={pgImp} onChange={setImp} />
+          {imp && (
+            <>
+              <div className="b1-line">
+                <span>
+                  <b>{actor.nome}</b> → {abImp?.bersaglio?.lato === "se" ? "sé" : maxT === 0 ? "tutti" : chosen.length ? chosen.map((id) => st.combattenti[id]?.nome).join(", ") : <em className="muted">tocca un bersaglio sul campo</em>}
+                  {" · "}{imp.nome}
+                  {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
+                </span>
+              </div>
+              {pv?.paradigma && <p className={`hint${pv.paradigma.overcast ? " warn" : ""}`}>Grado {pv.paradigma.grado} · livello richiesto {pv.paradigma.livello_lancio}{pv.paradigma.overcast ? " · overcast: l'effetto si ferma al grado" : ""}</p>}
+              {pvErr && <p className="hint bad" role="alert">{pvErr}</p>}
+              {!battle.master && <p className="xs muted">Il livello richiesto lo giudica il Master: chiedigli di lanciarlo.</p>}
+              <div className="b1-actions">
+                <button type="button" className="btn ghost" onClick={() => { setCmd(null); setImp(null); setSel([]); }}>Indietro</button>
+                <button type="button" className="btn primary" disabled={busy || !battle.master || !!pvErr || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Lancia</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {ab && actor && (
         <div className="b1-win b1-confirm">

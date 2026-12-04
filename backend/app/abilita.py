@@ -887,7 +887,11 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "livello_lancio": a.livello_lancio, "efficacia": a.efficacia,
             "vale_usando_id": a.vale_usando_id,
             "vale_usando": ({"id": a.vale_usando_id, "nome": per_id[a.vale_usando_id].voce.nome}
-                            if a.vale_usando_id in per_id else None)})
+                            if a.vale_usando_id in per_id else None),
+            # D405: l'incantesimo di cui è una variante collegata
+            "variante_di_id": a.variante_di_id,
+            "variante_di": ({"id": a.variante_di_id, "nome": per_id[a.variante_di_id].voce.nome}
+                            if a.variante_di_id in per_id else None)})
     return out
 
 
@@ -1102,7 +1106,8 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
          categoria_id: int | None = None, x_ciclo: int | None = None, alias: Iterable[str] = (),
          livello_lancio: int | None = None, efficacia: int | None = None, flags: Iterable[str] | None = None,
          vale_usando_id: int | None = None, creata_da: int | None = None, dati: Mapping | None = None,
-         aggiunte: list | None = None, eccezioni: list | None = None, abbozzo: bool = False) -> Abilita:
+         aggiunte: list | None = None, eccezioni: list | None = None, abbozzo: bool = False,
+         variante_di_id: int | None = None) -> Abilita:
     """Nuova abilità del catalogo (voce + abilità): l'unico modo in cui una definizione nasce. `mech` è la meccanica
     come arriva da una richiesta (nomi o riferimenti: `mech_da_nomi`); `sfere` = gli id delle sfere di un
     incantesimo. Tutto il resto si indica per id. `flags` = i flag di comportamento di una passiva (D83).
@@ -1110,7 +1115,8 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     `dati` = il dato dei comportamenti che lo chiedono (D121: {comportamento: [elemento, …]}, obbligatorio);
     `aggiunte` = gli effetti che aggiunge agli status che applica chi la possiede (D120); `eccezioni` = gli status
     che applica e che si uniscono comunque (D122). Tutti e tre solo su una passiva. `abbozzo` (D6): nata da un nome
-    scritto al volo (una concessione, la Forgia), resta da completare finché il Master non la cura (`modifica`)."""
+    scritto al volo (una concessione, la Forgia), resta da completare finché il Master non la cura (`modifica`).
+    `variante_di_id` (D405) = l'incantesimo di cui questo è una variante collegata (solo un incantesimo)."""
     if tipo not in TIPI:
         raise AbilitaNonValida(f"Tipo di abilità sconosciuto: {tipo}. Valgono: {', '.join(TIPI)}.")
     sfere_ids = _lista_sfere(sfere)
@@ -1129,6 +1135,11 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
                 deriva_da_id=_id(deriva_da_id, "Skill da cui deriva"), categoria_id=_id(categoria_id, "Categoria"),
                 livello_lancio=_livello(livello_lancio), efficacia=_efficacia(efficacia),
                 vale_usando_id=_id(vale_usando_id, "Vale usando"), voce=voce)
+    if variante_di_id is not None:  # D405
+        orig = db.get(Abilita, _id(variante_di_id, "Variante di"))
+        if tipo != "incantesimo" or orig is None or orig.sottotipo != "incantesimo":
+            raise AbilitaNonValida("Una variante collegata è un incantesimo di un altro incantesimo.")
+        a.variante_di_id = orig.voce_id
     _controlla(db, a, sfere_ids)
     if tipo == "miracolo":
         a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id), status.tipi_danno(db))

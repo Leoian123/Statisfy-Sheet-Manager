@@ -175,6 +175,7 @@ class OggettoIn(Corpo):
     peso: float | None = Numero
     durabilita_max: int | None = Field(None, ge=1, le=oggetti.NUMERO_MAX)
     impilabile: bool = False
+    slot_incantesimi: int | None = Field(None, ge=1, le=99)  # D404: gli slot di un grimorio
     alias: list[str] | None = Alias
     # studio sull'inserimento (piano A): creato al volo da un nome scritto altrove nasce abbozzo (D6), finché il Master
     # non lo salva dal catalogo (la modifica lo rende definito)
@@ -192,6 +193,7 @@ class OggettoModifica(Corpo):
     peso: float | None = Numero
     durabilita_max: int | None = Field(None, ge=1, le=oggetti.NUMERO_MAX)
     impilabile: bool | None = None
+    slot_incantesimi: int | None = Field(None, ge=1, le=99)  # D404: gli slot di un grimorio
     alias: list[str] | None = Alias
 
 

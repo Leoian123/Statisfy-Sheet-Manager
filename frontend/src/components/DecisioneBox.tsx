@@ -151,6 +151,15 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {!abilita && !voce && !missione && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
+      {ctx?.confronto && (
+        <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
+          <span className="tag">[{ctx.confronto.esito === "variante" ? "STESSO NOME, ALTRA IDEA: NASCE UNA VARIANTE" : "STESSO NOME, STESSA IDEA: VALE QUELLO CHE C'È"}]</span>
+          {([["Nel catalogo", ctx.confronto.originale], ["Proposto", ctx.confronto.proposta]] as const).map(([k, x]) => (
+            <span key={k} className="small rq-pre"><span className="muted">{k}</span> <b>{x.nome}</b> · {x.sfere.join(" + ") || "—"}
+              {x.livello_lancio != null ? ` · livello ${x.livello_lancio}` : ""}{x.mech_testo ? ` · ${x.mech_testo}` : ""}</span>
+          ))}
+        </div>
+      )}
       {ctxErr && <InlineError message={ctxErr} />}
       {aperta && ctxVoce?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctxVoce.avviso}</span></div>}
       {aperta && ctx?.avviso && <div className="sysmsg bad" role="status"><span className="tag">[COSÌ COM'È NON SI PUÒ ESEGUIRE]</span><span className="small">{ctx.avviso}</span></div>}

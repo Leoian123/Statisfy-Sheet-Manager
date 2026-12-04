@@ -253,6 +253,7 @@ def seed(db: Session) -> None:
     oggetti.assicura_seed(db)
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
     classi.assicura_mago(db)   # D397, D398: «Dardo arcano», ciò che il Mago concede, «Nucleo magico» (revisione 0098)
+    classi.assicura_grimorio(db)  # D404: i 2 slot del «Grimorio Basilare» (revisione 0099)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
     regni.assicura_seed(db)    # D289: il mondo di partenza, lo stesso della revisione 0067 (dopo dei, monete e razze)
     calendari.assicura_seed(db)  # D380: Aethermoor e il mondo reale, come la revisione 0086

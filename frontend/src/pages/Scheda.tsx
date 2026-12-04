@@ -28,6 +28,7 @@ import { Tabs, type TabDef } from "../components/Tabs";
 import { Win } from "../components/Win";
 import { n } from "../lib/format";
 import { useCharacter } from "../lib/useCharacter";
+import { MagiaImprovvisata } from "../components/MagiaImprovvisata";
 
 type TabKey = "profilo" | "classi" | "titoli" | "devozione" | "abilita" | "talenti" | "inventario" | "missioni" | "pet" | "maledizioni" | "reputazione";
 const TAB_KEYS: readonly TabKey[] = ["profilo", "classi", "titoli", "devozione", "abilita", "talenti", "inventario", "missioni", "pet", "maledizioni", "reputazione"];
@@ -242,6 +243,7 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
       <Tabs tabs={tabs} active={tab} onChange={(t) => { setTab(t); setEdit(false); }} label="Sezioni della scheda">
         {tab === "abilita" && <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={master} proprietario={!master} insight={c.insight}
           onChange={(abilita) => { onChange({ ...c, abilita }); onReload(); }} onNumeri={onReload} />}
+        {tab === "abilita" && <MagiaImprovvisata pgId={c.id} />}
         {tab === "profilo" && <TabProfilo c={c} />}
         {tab === "titoli" && <TitoliPersonaggio c={c} master={master} onChange={onChange} />}
         {tab === "devozione" && <DevozioniPersonaggio c={c} master={master} onChange={onChange} />}

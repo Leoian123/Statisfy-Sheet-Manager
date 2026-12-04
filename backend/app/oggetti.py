@@ -368,13 +368,14 @@ def _imposta_requisiti(db: Session, o: Oggetto, righe: list[tuple[int, float]]) 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=(), slot=(), requisiti=(),
          livello_richiesto: int | None = None, valore: float | None = None, peso: float | None = None,
          durabilita_max: int | None = None, impilabile: bool = False, alias=(), creata_da: int | None = None,
-         abbozzo: bool = False) -> Oggetto:
+         abbozzo: bool = False, slot_incantesimi: int | None = None) -> Oggetto:
     """Nuova definizione di oggetto nel catalogo (D163). Bastano id e nome (D6): ogni altro campo vuoto = non definito.
     `abbozzo`: nata al volo da un nome scritto altrove, resta da completare finché non la si modifica."""
     alternative, req = _slot(slot), _requisiti(db, requisiti)
     campi = {"livello_richiesto": _numero(livello_richiesto, "Livello richiesto", intero=True, minimo=1),
              "valore": _numero(valore, "Valore"), "peso": _numero(peso, "Peso"),
-             "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1)}
+             "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1),
+             "slot_incantesimi": _numero(slot_incantesimi, "Slot per gli incantesimi", intero=True, minimo=1)}
     voce = _voce(catalogo.crea, db, TIPO_OGGETTO, nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     o = Oggetto(voce_id=voce.id, impilabile=bool(impilabile), voce=voce, **campi)
@@ -389,7 +390,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=()
 
 def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, categorie=_MANCA, slot=_MANCA,
              requisiti=_MANCA, livello_richiesto=_MANCA, valore=_MANCA, peso=_MANCA, durabilita_max=_MANCA,
-             impilabile=_MANCA, alias=_MANCA) -> Oggetto:
+             impilabile=_MANCA, alias=_MANCA, slot_incantesimi=_MANCA) -> Oggetto:
     """Cambia una definizione: le istanze la indicano per id e la seguono (D1, D6). Un'istanza indossata in
     un'alternativa di slot che non c'è più torna nella borsa."""
     o = _oggetto(db, oggetto_id)
@@ -434,6 +435,8 @@ def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, c
         o.impilabile = bool(impilabile)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, o.voce, alias or ())
+    if slot_incantesimi is not _MANCA:  # D404: gli slot già scritti restano; i liberi possono andare sotto zero
+        o.slot_incantesimi = _numero(slot_incantesimi, "Slot per gli incantesimi", intero=True, minimo=1)
     catalogo.definisci(db, o.voce)
     db.flush()
     return o
@@ -494,6 +497,7 @@ def definizioni(db: Session, ids=None) -> list[dict]:
                            for r in sorted(req.get(o.voce_id, []), key=lambda r: r.statistica_id)],
              "livello_richiesto": o.livello_richiesto, "valore": _pulito(o.valore), "peso": _pulito(o.peso),
              "durabilita_max": o.durabilita_max, "impilabile": bool(o.impilabile),
+             "slot_incantesimi": o.slot_incantesimi,  # D404
              # pacchetto B: ciò che dà (D113, D164) e il suo uso (D165, D166)
              "concessioni": conc.get(o.voce_id, []), "statistiche": stat.get(o.voce_id, []),
              "uso": _uso_out(o, usi),

@@ -165,8 +165,9 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 | deriva_da_id | FK abilita NULL. Solo per le skill nate come ramo: "Spada: Iaido" deriva da "Spada". Una sola definizione per ramo (D20). |
 | categoria_id | FK categoria_skill NULL. Solo le skill (D60). |
 | vale_usando_id | FK abilita NULL, con indice (D112, revisione `0032`). La **condizione d'uso** di un'abilità passiva: vale usando quell'abilità o un suo discendente. NULL = nessuna condizione d'uso: vale sempre. Nessun ON DELETE: un'abilità si archivia, non si cancella. |
+| variante_di_id | FK abilita NULL, con indice (**D405**, revisione `0099`). Solo un incantesimo: l'incantesimo di cui è la **variante collegata**, nata da una proposta con lo stesso nome e sfere o meccanica diverse. L'originale non cambia. |
 
-CHECK: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`; potenza solo ai miracoli; `sfera_id`, `categoria_id` e `deriva_da_id` solo alle skill; `deriva_da_id <> voce_id`; `vale_usando`: `vale_usando_id` solo su una passiva e mai uguale a `voce_id` (D112). Che la condizione non indichi un'altra passiva lo garantisce il servizio (scelta 2303).
+CHECK: `(sottotipo = 'miracolo') = (dio_id IS NOT NULL)`; potenza solo ai miracoli; `sfera_id`, `categoria_id` e `deriva_da_id` solo alle skill; `deriva_da_id <> voce_id`; `vale_usando`: `vale_usando_id` solo su una passiva e mai uguale a `voce_id` (D112); `variante_di`: `variante_di_id` solo su un incantesimo e mai uguale a `voce_id` (D405). Che la condizione non indichi un'altra passiva lo garantisce il servizio (scelta 2303).
 
 ### 3.4a `abilita_genitore` (D99)
 `(abilita_id FK abilita, genitore_id FK abilita)`, PK su entrambi, ON DELETE CASCADE, CHECK `abilita_id <> genitore_id`. Revisione `0027`.
@@ -667,6 +668,10 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 - **Indossare** scrive `oggetto_istanza.alternativa`; ciò che occupa uno degli slot torna nella borsa (uno slot, un'istanza).
 - **Oggetti concessi** (D170): `concessione.oggetto_id` può essere un oggetto, mai vincolato, con `parametri.quantita`.
 
+**Il grimorio** (**D404**, revisione `0099`):
+- `oggetto.slot_incantesimi` INT NULL (CHECK ≥ 1): quanti incantesimi si scrivono in **ogni copia** dell'oggetto. Vuoto = nessuno. Il seme dà 2 al «Grimorio Basilare» (D397: il Dardo arcano resta il suo testo, i 2 slot sono liberi).
+- **`slot_grimorio`** `(id AUTOINCREMENT, oggetto_istanza_id FK oggetto_istanza ON DELETE CASCADE, abilita_id FK abilita, uso_id FK uso_abilita NULL ON DELETE SET NULL, scritto_at)`, `UNIQUE(oggetto_istanza_id, abilita_id)`: gli slot pieni di una copia, ciascuno con l'incantesimo per id e l'uso improvvisato da cui viene. Gli slot liberi sono `slot_incantesimi` − righe. Scrivere in uno slot dà l'incantesimo al Grado I, 1% (`app/improvvisati.py`).
+
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
 - **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`, `cavalcabile BOOL NOT NULL DEFAULT 0` (**D344**, revisione `0074`). Le abilità (e il resto) che la specie dà ai suoi esemplari sono concessioni (§3.7b, fonte `creatura`, D346).
@@ -693,6 +698,8 @@ Oggi ogni combattente (PG, PNG, creatura, evocazione) vive nello stato dello sco
 ### 4.7 `uso_abilita`: lo storico d'uso (D2) e il paradigma (D10)
 `(id, istanza_id FK pg_abilita, scontro_id FK scontri NULL, turno, bersagli JSON, insieme_a JSON, esito TEXT, at)`. Si scrive quando il motore registra un uso. Parte vuota dalla migrazione (D22).
 
+**L'uso improvvisato** (**D401**, revisione `0099`): `istanza_id` è NULL e l'uso porta la `definizione` (JSON: nome, descrizione, sfere per id, livello richiesto, meccanica, fonti e visti citati) e il portatore (`pg_id` | `npc_id` | `creatura_id`, FK ON DELETE CASCADE, con indice). CHECK `improvvisato`: `(istanza_id IS NULL) = (definizione IS NOT NULL)`; CHECK `portatore`: con l'istanza nessun portatore serve, senza esattamente uno. Nessuna abilità nasce: consolidarlo (D404) crea l'incantesimo e lo dà.
+
 Passo 7c, cinque colonne in più (scelta tecnica 254): `grado` (quello usato), `livello_lancio`, `overcast` (ciò che vale, dopo l'eventuale correzione del Master), `overcast_calcolato` (ciò che il programma ha calcolato al lancio), `usata_da` FK users NULL. `turno` è il round dello scontro. D391 (revisione `0095`): `backlash` JSON NULL, il backlash dell'uso (probabilità, gravità, la fascia come id dello status, il d100, `avvenuto` correggibile dal Master, `calcolato`, gli ingressi del calcolo; scelte 5110–5121). Togliendo l'istanza le sue righe spariscono (CASCADE); chiudendo o cancellando lo scontro restano (SET NULL).
 
 Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
@@ -706,6 +713,9 @@ Un servizio verifica che i nodi siano validi e che, se sono più di uno, ciascun
 **Le passive applicate (D84).** Valgono le passive del nodo scelto e di tutti i suoi antenati, lungo l'intera catena, con ogni istanza che il personaggio ha di quelle discipline. Tacciono per quell'azione le specializzazioni degli altri nodi dello stesso albero: rami fratelli e discendenti. Gli antenati non ricevono storico. Combinare due nodi a X resta distinto: somma i gradi (scelte 1500–1505).
 
 Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Quale albero vale per ogni tipo di abilità, il nodo predefinito e con quale grado agisce l'abilità: scelte tecniche 245–249.
+
+### 4.7a `incantesimo_visto`: ciò che un PG ha visto lanciare (D403, revisione `0099`)
+`(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, at, scontro_id FK scontri NULL SET NULL, uso_id FK uso_abilita NULL SET NULL, abilita_id FK abilita NULL SET NULL, chi JSON, nome, descrizione, mech JSON, sfere JSON)`. Una riga per PG che ha visto un incantesimo (del catalogo o improvvisato) e per cui chi lancia esiste nella visione (D354). `mech` è l'effetto visto, senza costi, ricarica, rischio, usi e fusione; `sfere` sono gli id delle sole sfere che il PG ha studiato. Si cita per imitare (`app/improvvisati.py`).
 
 ### 4.7b Le letture del grado (D10, D62, D100)
 Funzioni separate, senza scorciatoie:

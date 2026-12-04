@@ -573,6 +573,23 @@ def assicura_seed(db: Session) -> list[Classe]:
     return out
 
 
+def assicura_grimorio(db: Session) -> dict:
+    """D397, D404: «Grimorio Basilare» con i suoi 2 slot per gli incantesimi, su un DB che non li ha (dopo le classi):
+    lo stesso seme della revisione 0099. Ritorna {grimorio} (id o None)."""
+    db.flush()
+    ids = _revisione("0099_improvvisati.py").semina(db.connection())
+    memo.dimentica(db)
+    return ids
+
+
+def _revisione(nome: str):
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / nome
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_" + nome[:4], percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def _revisione_0098():
     """La revisione che porta il seme del Mago e del nucleo magico (D397, D398): un dato solo per i DB nuovi e quelli
     migrati, come il backlash (app/backlash.py)."""

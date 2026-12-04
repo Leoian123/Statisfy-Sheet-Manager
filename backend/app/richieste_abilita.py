@@ -42,6 +42,7 @@ ammette. Le rotte sono in app/routers/richieste_abilita.py; l'esito passa da `PO
 """
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -225,7 +226,10 @@ class ForgiaIncantesimo(_C):
 
 class ContenutoIncantesimo(_C):
     """La bozza di un incantesimo (D6, D13): la definizione da creare, con le sfere per id, e il PG che la riceve.
-    Se il catalogo ha già un incantesimo con quel nome, il PG riceve quello (D1: la definizione è una sola)."""
+    Se il catalogo ha già un incantesimo con quel nome e le stesse sfere e gli stessi effetti, il PG riceve quello (D1:
+    la definizione è una sola); **con sfere o effetti diversi nasce una variante collegata** (D405: l'imitazione di
+    un incantesimo visto non sostituisce e non è sostituita). `uso_id` (D404) = l'uso improvvisato da cui nasce la
+    proposta («consolidare con la pratica»)."""
     nome: str = Field(min_length=2, max_length=120)
     descrizione: str = Field("", max_length=4000)
     sfere: list[SferaIncantesimo] = Field(min_length=1)  # quante si vuole, distinte (2026-12-04: nessun limite)
@@ -235,6 +239,7 @@ class ContenutoIncantesimo(_C):
     x_ciclo: int | None = Field(None, ge=1, le=99)
     pg_id: int | None = None
     forgia: ForgiaIncantesimo | None = None
+    uso_id: int | None = None
 
 
 SCHEMI = {EVOLUZIONE: ContenutoEvoluzione, VARIANTE: ContenutoVariante, SPECIALIZZAZIONE: ContenutoSpecializzazione,
@@ -662,10 +667,47 @@ def _esegui_miracolo(db: Session, tk: Ticket, c: ContenutoMiracolo) -> dict:
 
 # ---------------------------------------------------------------- incantesimo (D6, D13)
 
+IMPROVVISATO = "improvvisato"  # l'origine della Forgia che non diventa una skill (canone; D401)
+
+
+def _effetti(mech: dict | None) -> str:
+    return json.dumps((mech or {}).get("effetti") or [], sort_keys=True)
+
+
+def diversa(gia: Abilita, sfere: list[int], mech: dict | None) -> bool:
+    """**La proposta è un'altra idea con lo stesso nome?** (D405) Sì se le sfere non sono le stesse o se gli effetti
+    della meccanica (già canonica) sono diversi; costi, ricarica ed etichette non contano (li calcola il wizard dal
+    livello). Una proposta senza meccanica si confronta solo sulle sfere."""
+    if {r.sfera_id for r in gia.sfere} != set(sfere):
+        return True
+    return mech is not None and _effetti(mech) != _effetti(gia.mech)
+
+
+def nome_variante(db: Session, nome: str, pg: Character | None) -> str:
+    """Il nome di una variante collegata (D405): i nomi del catalogo sono unici, quindi «Nome (PG)», poi «Nome (PG) 2»…
+    Il Master lo cambia accettando con modifiche."""
+    base = f"{nome.strip()} ({pg.name})" if pg is not None else f"{nome.strip()} (variante)"
+    base = base[:110]
+    n, out = 1, base
+    while AB.per_nome(db, "incantesimo", out) is not None:
+        n += 1
+        out = f"{base} {n}"
+    return out
+
+
+def _variante(db: Session, gia: Abilita | None, c: ContenutoIncantesimo) -> bool:
+    return gia is not None and diversa(gia, [s.sfera_id for s in c.sfere], c.mech)
+
+
+def _improvvisato(c: ContenutoIncantesimo) -> bool:
+    return c.forgia is not None and c.forgia.origine == IMPROVVISATO
+
+
 def _controlla_incantesimo(db: Session, c: ContenutoIncantesimo) -> tuple[Abilita | None, Character | None]:
     """Le regole della bozza sullo stato di adesso: le sfere sono del catalogo, la meccanica è canonica (riferimenti),
-    il PG esiste e non conosce già quell'incantesimo. Ritorna (l'incantesimo del catalogo con quel nome, se c'è; il
-    PG o None)."""
+    il PG esiste e non conosce già quell'incantesimo (se la proposta vale quello del catalogo: una variante
+    collegata è un'altra definizione, D405). Ritorna (l'incantesimo del catalogo con quel nome, se c'è; il PG o
+    None)."""
     from . import sfere as SF
     for s in c.sfere:
         if SF.per_id(db, s.sfera_id) is None:
@@ -682,7 +724,7 @@ def _controlla_incantesimo(db: Session, c: ContenutoIncantesimo) -> tuple[Abilit
         pg = db.get(Character, c.pg_id)
         if pg is None:
             raise RichiestaNonValida("Il personaggio che dovrebbe impararlo non esiste più.")
-        if gia is not None and PA.conosce(db, pg, gia.voce_id) is not None:
+        if gia is not None and not _variante(db, gia, c) and PA.conosce(db, pg, gia.voce_id) is not None:
             raise RichiestaNonValida(f"{pg.name} conosce già «{gia.voce.nome}».")
     return gia, pg
 
@@ -691,6 +733,9 @@ def proponi_incantesimo(db: Session, user: User, contenuto: dict, motivazione: s
     """Chi compone un incantesimo (un giocatore per un suo PG, o il Master) manda la bozza: l'incantesimo non esiste
     finché il Master non accetta, anche modificato (D6, D13). Come il miracolo."""
     c = _valida(INCANTESIMO, contenuto)
+    if _improvvisato(c):  # canone, D401: un improvvisato non diventa una skill (prova «Magia», B3)
+        raise RichiestaNonValida("Un incantesimo improvvisato non diventa una skill: lancialo con «Improvvisa» nello "
+                                 "scontro o nel gesto; per tenerlo proponilo con l'origine Grimorio o Pratica.")
     gia, pg = _controlla_incantesimo(db, c)
     if user.role != "master":
         if pg is None:
@@ -701,12 +746,19 @@ def proponi_incantesimo(db: Session, user: User, contenuto: dict, motivazione: s
     testo = (f"{(pg.name + ' propone') if pg else 'Proposto'} l'incantesimo «{c.nome.strip()}».\n"
              + (c.descrizione.strip() + "\n" if c.descrizione.strip() else "")
              + (f"Meccanica: {mech_testo}" if mech_testo else "")
-             + (f"\n\nNel catalogo c'è già «{gia.voce.nome}»: accettando, vale quella definizione." if gia else "")
+             + (_testo_gia(db, gia, c, pg) if gia else "")
              + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
              + "\n\nL'incantesimo esiste solo se lo accetti, anche modificato: nasce nel catalogo"
              + (f" e {pg.name} lo impara al grado I." if pg else "."))
     return _proponi(db, INCANTESIMO, c, user=user, autore=autore, p=pg, testo=testo[:5000],
                     titolo=f"Incantesimo: {c.nome.strip()}" + (f" ({pg.name})" if pg else ""))
+
+
+def _testo_gia(db: Session, gia: Abilita, c: ContenutoIncantesimo, pg: Character | None) -> str:
+    if _variante(db, gia, c):  # D405: non sostituisce e non è sostituita
+        return (f"\n\nNel catalogo c'è già «{gia.voce.nome}» con sfere o effetti diversi: accettando nasce una "
+                f"variante collegata, «{nome_variante(db, c.nome, pg)}».")
+    return f"\n\nNel catalogo c'è già «{gia.voce.nome}», uguale: accettando, vale quella definizione."
 
 
 def _costo_lancio(mech: dict | None) -> float | None:
@@ -779,13 +831,16 @@ def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dic
     voce della libreria, che indica la definizione per id. Se il Master ha cambiato il livello di lancio, i numeri che
     ne dipendono si rifanno da quello (`_al_livello_deciso`)."""
     gia, pg = _controlla_incantesimo(db, c)
-    if gia is None:
+    variante = _variante(db, gia, c)  # D405: stesso nome, altra idea → una variante collegata
+    if gia is None or variante:
         _al_livello_deciso(db, tk, c, pg)
     try:
-        a = gia if gia is not None else AB.crea(
-            db, "incantesimo", c.nome, descrizione=c.descrizione, mech=c.mech, sfere=[s.sfera_id for s in c.sfere],
-            livello_lancio=c.livello_lancio, efficacia=c.efficacia, x_ciclo=c.x_ciclo, creata_da=tk.author_id)
-        r = PA.dai(db, pg, a.voce_id, pct=PCT_INCANTESIMO) if pg is not None else None
+        a = gia if gia is not None and not variante else AB.crea(
+            db, "incantesimo", nome_variante(db, c.nome, pg) if variante else c.nome, descrizione=c.descrizione,
+            mech=c.mech, sfere=[s.sfera_id for s in c.sfere], livello_lancio=c.livello_lancio, efficacia=c.efficacia,
+            x_ciclo=c.x_ciclo, creata_da=tk.author_id, variante_di_id=gia.voce_id if variante else None)
+        # canone, D401: un incantesimo improvvisato non diventa una skill (una richiesta scritta prima di D401)
+        r = PA.dai(db, pg, a.voce_id, pct=PCT_INCANTESIMO) if pg is not None and not _improvvisato(c) else None
     except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
         raise _errore(ex) from None
     voce = None
@@ -803,7 +858,8 @@ def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dic
                 messaggi=[f"Incantesimo: «{a.voce.nome}» accettato dalla richiesta #{tk.id}."]).id
         except libreria_forgia.VoceNonValida as ex:
             raise _errore(ex) from None
-    return {"abilita_id": a.voce_id, "definizione_creata": gia is None,
+    return {"abilita_id": a.voce_id, "definizione_creata": gia is None or variante,
+            **({"variante_di_id": gia.voce_id} if variante else {}),
             **({"pg_id": pg.id, "istanza_id": r.id} if r is not None else {}),
             **({"voce_forgia_id": voce} if voce is not None else {})}
 
@@ -937,7 +993,27 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         righe.append(["Per", pg.name if pg else "solo il catalogo"])
         gia = AB.per_nome(db, "incantesimo", c.nome)
         if gia is not None and not chiusa:
-            righe.append(["Nel catalogo", f"c'è già «{gia.voce.nome}»: accettando vale quella definizione"])
+            try:
+                c_can = c.model_copy(deep=True)
+                c_can.mech = AB.mech_da_nomi(db, c_can.mech, "incantesimo")
+            except AB.AbilitaNonValida:
+                c_can = c
+            variante = _variante(db, gia, c_can)
+            righe.append(["Nel catalogo", f"c'è già «{gia.voce.nome}» con sfere o effetti diversi: accettando nasce la "
+                          f"variante collegata «{nome_variante(db, c.nome, pg)}»" if variante
+                          else f"c'è già «{gia.voce.nome}», uguale: accettando vale quella definizione"])
+            # D405: il Master vede l'originale accanto alla proposta
+            g = AB.definizione(db, gia.voce_id) or {}
+            nome_sfera = lambda i: (SF.per_id(db, i).voce.nome if SF.per_id(db, i) else "?")
+            out["confronto"] = {
+                "esito": "variante" if variante else "stessa",
+                "originale": {"id": gia.voce_id, "nome": gia.voce.nome,
+                              "sfere": [nome_sfera(r.sfera_id) for r in gia.sfere],
+                              "livello_lancio": gia.livello_lancio, "mech_testo": g.get("mech_testo") or ""},
+                "proposta": {"nome": c.nome, "sfere": [nome_sfera(s.sfera_id) for s in c.sfere],
+                             "livello_lancio": c.livello_lancio, "mech_testo": AB.descrivi(tab, c.mech)}}
+        if c.uso_id is not None:
+            righe.append(["Dall'uso improvvisato", f"#{c.uso_id}"])
         out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech),
                    personaggi=[{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.name))]
                    if master else ([{"id": pg.id, "nome": pg.name}] if pg else []))

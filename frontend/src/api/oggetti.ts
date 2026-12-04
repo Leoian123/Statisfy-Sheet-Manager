@@ -23,6 +23,8 @@ export interface DefinizioneOggetto {
   requisiti: RequisitoOggetto[]; livello_richiesto: number | null;
   /** in corone: contratto, il programma non lo legge (D161) */
   valore: number | null; peso: number | null; durabilita_max: number | null; impilabile: boolean;
+  /** D404: quanti incantesimi si scrivono in ogni copia (un grimorio); null = nessuno */
+  slot_incantesimi?: number | null;
   /** quante istanze ne esistono */
   copie: number; archiviata: boolean;
   /** pacchetto B: ciò che concede e le statistiche che dà, ognuna con «quando vale» (D164); l'uso (D166) */
@@ -60,6 +62,7 @@ export interface OggettoCorpo {
   nome?: string; descrizione?: string | null; categorie?: number[]; slot?: SlotKey[][];
   requisiti?: { statistica_id: number; valore: number }[]; livello_richiesto?: number | null; valore?: number | null;
   peso?: number | null; durabilita_max?: number | null; impilabile?: boolean; alias?: string[];
+  slot_incantesimi?: number | null;
 }
 export type TipoPortatore = "pg" | "npc" | "creatura";
 export interface IstanzeDi { tipo: TipoPortatore; id: number; istanze: IstanzaOggetto[] }

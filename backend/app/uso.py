@@ -158,18 +158,7 @@ def alberi(db: Session, p: Portatore, r: PgAbilita) -> list[dict]:
     Miracolo e abilità dei titoli: l'istanza da sola."""
     a = AB.per_id(db, r.abilita_id)
     if a.sottotipo == "incantesimo" and a.sfere:
-        out = []
-        tipi = ST.tipi_danno(db)
-        for riga in a.sfere:
-            conoscenza = AB.conoscenza_della_sfera(db, riga.sfera_id)
-            radici = PA.voci(db, p, conoscenza.voce_id) if conoscenza is not None else []
-            radice = radici[-1] if radici else None
-            out.append({"sfera_id": riga.sfera_id, "sfera": TD.nome(tipi, TD.rif_voce(riga.sfera_id)),
-                        "radice_id": radice.id if radice else None,
-                        "nodi": _nodi_albero(db, p, radici),
-                        "predefinito": [radice.id] if radice else [],
-                        "complessivo": PA.grado_complessivo(db, radice) if radice else 0})
-        return out
+        return alberi_sfere(db, p, [riga.sfera_id for riga in a.sfere])
     if a.sottotipo == "skill":
         radice = PA.radice_di(db, r)
         r = PA.nodo_di(db, r)
@@ -241,7 +230,46 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     Non concede e non vieta nulla in base al grado (D10): rifiuta solo un paradigma scritto male."""
     r = PA.nodo_di(db, r)
     a = AB.per_id(db, r.abilita_id)
-    trees = alberi(db, p, r)
+    return _paradigma(db, alberi(db, p, r), nodi, nome=a.voce.nome, sottotipo=a.sottotipo,
+                      livello=a.livello_lancio if a.sottotipo == "incantesimo" else None, efficacia=a.efficacia,
+                      grado=lambda: PA.grado_abilita(db, r), rischio=(a.mech or {}).get("rischio"),
+                      proprio=r.abilita_id, istanza_id=r.id)
+
+
+def alberi_sfere(db: Session, p: Portatore, sfere: Iterable[int]) -> list[dict]:
+    """Gli alberi di un incantesimo, per ogni sfera indicata per id: la conoscenza di quella sfera e le sue
+    specializzazioni (D3, D64), predefinita la radice. La stessa forma di `alberi`; la usa anche l'incantesimo
+    improvvisato (D401), che non ha un'istanza."""
+    out = []
+    tipi = ST.tipi_danno(db)
+    for sfera_id in sfere:
+        conoscenza = AB.conoscenza_della_sfera(db, sfera_id)
+        radici = PA.voci(db, p, conoscenza.voce_id) if conoscenza is not None and p is not None else []
+        radice = radici[-1] if radici else None
+        out.append({"sfera_id": sfera_id, "sfera": TD.nome(tipi, TD.rif_voce(sfera_id)),
+                    "radice_id": radice.id if radice else None,
+                    "nodi": _nodi_albero(db, p, radici),
+                    "predefinito": [radice.id] if radice else [],
+                    "complessivo": PA.grado_complessivo(db, radice) if radice else 0})
+    return out
+
+
+def paradigma_improvvisato(db: Session, p: Portatore, d: Mapping, nodi: Iterable[int] | None = None) -> dict:
+    """**Il paradigma di un incantesimo improvvisato** (D401): le stesse regole di `paradigma` (D10, D30, D391, D395,
+    D396) sulle sfere della definizione portata in linea (`d` = quella di app/improvvisati.py, già valida). Chi
+    lancia lancia con il grado che ha in ogni sfera; una sfera che non conosce vale 0 (overcast). Il livello
+    richiesto è quello della definizione; l'effetto vale quel livello, fermo al grado più basso se c'è scarto."""
+    livello = int(d["livello_lancio"])
+    return _paradigma(db, alberi_sfere(db, p, d["sfere"]), nodi, nome=d["nome"], sottotipo="incantesimo",
+                      livello=livello, efficacia=None, grado=lambda: livello,
+                      rischio=(d.get("mech") or {}).get("rischio"), proprio=None, istanza_id=None)
+
+
+def _paradigma(db: Session, trees: list[dict], nodi, *, nome: str, sottotipo: str, livello, efficacia, grado,
+               rischio, proprio: int | None, istanza_id: int | None) -> dict:
+    """Il cuore di `paradigma` (D10, D30, D391, D395, D396), su alberi già letti: per un'abilità del catalogo
+    (`proprio` = la sua definizione, `istanza_id` = l'istanza usata) e per un incantesimo improvvisato (nessuna
+    definizione: D401). `grado` = la funzione che dà il grado di chi la esegue se non è una skill."""
     scelti = list(dict.fromkeys(nodi or []))
     if len(scelti) > MAX_NODI or any(isinstance(n, bool) or not isinstance(n, int) for n in scelti):
         raise UsoNonValido("Paradigma: indica i nodi con il loro id.")
@@ -249,7 +277,7 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     dove = {n["id"]: i for i, t in enumerate(trees) for n in t["nodi"]}
     fuori = [n for n in scelti if n not in dove]
     if fuori:
-        raise UsoNonValido(f"Paradigma: il nodo scelto non vale per «{a.voce.nome}». Valgono l'abilità richiesta e le "
+        raise UsoNonValido(f"Paradigma: il nodo scelto non vale per «{nome}». Valgono l'abilità richiesta e le "
                            "sue specializzazioni, non la disciplina da cui deriva (D64).")
     out_alberi, tutti, note, usate = [], [], [], []
     for i, t in enumerate(trees):
@@ -274,20 +302,21 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
                     if m["padroneggiato"] and m["abilita_id"] not in abilita:
                         madri.setdefault(m["abilita_id"], m)
             abilita = {**madri, **abilita}
-        grado = sum(d["grado"] for d in abilita.values())
+        g = sum(d["grado"] for d in abilita.values())
         out_alberi.append({"sfera_id": t["sfera_id"], "sfera": t["sfera"], "nodi": miei,
-                           "nomi": [d["nome"] for d in abilita.values()], "grado": grado})
+                           "nomi": [d["nome"] for d in abilita.values()], "grado": g})
         tutti += miei
         usate += list(abilita)
-    if a.sottotipo == "skill":
-        grado = out_alberi[0]["grado"]
-        if out_alberi[0]["nodi"] != [r.id]:
-            note.append(f"Paradigma: {' + '.join(out_alberi[0]['nomi'])} (grado {grado}).")
+    if sottotipo == "skill":
+        grado_usato = out_alberi[0]["grado"]
+        if out_alberi[0]["nodi"] != [istanza_id]:
+            note.append(f"Paradigma: {' + '.join(out_alberi[0]['nomi'])} (grado {grado_usato}).")
     else:
-        grado = PA.grado_abilita(db, r)
-    livello = a.livello_lancio if a.sottotipo == "incantesimo" else None
+        grado_usato = grado()
     # D112: ciò che è in uso. I nodi scelti; un incantesimo, un miracolo o un'attiva sono anche il proprio nodo
-    attivi = _attivi(db, usate if a.sottotipo == "skill" and usate else [*usate, r.abilita_id])
+    # (un incantesimo improvvisato non ha una definizione: solo i nodi delle sue sfere, D401)
+    propri = [proprio] if proprio is not None else []
+    attivi = _attivi(db, usate if sottotipo == "skill" and usate else [*usate, *propri])
     overcast = False
     for t in out_alberi:
         if t["sfera_id"] is None:
@@ -301,13 +330,13 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     # D391 (Magic.txt, «Creare è libero, applicare no»): con lo scarto l'effetto si ferma al grado del mago, il più
     # basso fra le sfere dell'incantesimo, mai sotto 1 (irrisorio, non nullo). È l'efficacia con cui il motore applica
     # l'effetto; il livello richiesto (backlash, costo) resta quello dell'incantesimo
-    efficacia = a.efficacia or grado
+    eff = efficacia or grado_usato
     gradi_sfere = [t["grado"] for t in out_alberi if t["sfera_id"] is not None]
     if livello is not None and gradi_sfere and min(gradi_sfere) < livello:
         tetto = max(1, min(gradi_sfere))
-        if efficacia > tetto:
-            note.append(f"Scarto: l'effetto si ferma al grado {tetto} (efficacia {rules.fmt_n(efficacia)} → {tetto}).")
-            efficacia = tetto
+        if eff > tetto:
+            note.append(f"Scarto: l'effetto si ferma al grado {tetto} (efficacia {rules.fmt_n(eff)} → {tetto}).")
+            eff = tetto
     # D395: il Mana si paga sul grado (l'energia mossa davvero): il livello richiesto fermo al grado più basso fra le
     # sfere, minimo 1. Il livello richiesto resta quello del backlash e del tetto dell'effetto
     livello_costo = rules.livello_del_costo(livello, gradi_sfere)
@@ -319,9 +348,9 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     regole_bl = BL.regole_di(db)
     sfere_gradi = [(t["sfera_id"], t["grado"]) for t in out_alberi if t["sfera_id"] is not None]
     backlash = {"pezzi": BL.pezzi(db, sfere_gradi, livello, regole_bl), "regole": regole_bl,
-                "rischio": rules.num((a.mech or {}).get("rischio"))}
-    return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
-            "efficacia": efficacia, "livello_lancio": livello, "overcast": overcast, "note": note,
+                "rischio": rules.num(rischio)}
+    return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado_usato,
+            "efficacia": eff, "livello_lancio": livello, "overcast": overcast, "note": note,
             "livello_costo": livello_costo, "costo_fattore": costo_fattore,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
             "attivi": attivi, "backlash": backlash}
@@ -612,6 +641,77 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
     return u
 
 
+PREFISSO_IMPROVVISATO = "imp:"  # la chiave nel motore di un incantesimo improvvisato (D401)
+
+
+def abilita_improvvisata(db: Session, p: Portatore, d: Mapping, chiave_motore: str, par: Mapping) -> dict:
+    """**Un incantesimo improvvisato come il motore lo riceve** (D401): la stessa forma di una voce di `per_motore`,
+    senza istanza né definizione (`istanza_id` e `abilita_id` vuoti: ricarica e usi si contano sulla sua chiave,
+    `engine.chiave_uso`), con la meccanica della definizione in linea (`d`, già valida: app/improvvisati.py), le
+    sfere fra le etichette (D3) e i gradi del paradigma (`par`). `improvvisato` la distingue: lo stato la tiene per
+    ciò che dura (una finestra di reazione, un effetto mantenuto) ma non la offre come abilità da usare."""
+    tab = AB.tabella(db)
+    grezza = dict(d["mech"])
+    grezza["tipo"] = "incantesimo"
+    grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
+                                              *(TD.rif_voce(s) for s in d["sfere"])]))[:12]
+    m, errori = MECH.parse(grezza)
+    if m is None or errori:
+        raise UsoNonValido((errori or ["Meccanica non valida."])[0])
+    salvata = MECH.dump(m)
+    nomi = AB.mech_con_nomi(tab, salvata) or {}
+    lette = MECH.statistiche_citate(salvata)
+    totali = PA.statistiche_di(db, p) if lette and p is not None else {}
+    return {"id": chiave_motore, "nome": d["nome"], "istanza_id": None, "abilita_id": None,
+            "tipo_abilita": "incantesimo", "fonte": "improvvisato", "improvvisato": True,
+            "grado": par["grado"], "efficacia": par["efficacia"], "livello_lancio": d["livello_lancio"],
+            "mech": salvata, "descrizione": (d.get("descrizione") or MECH.describe(m))[:300],
+            "citate": _citate(salvata, tab),
+            "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])},
+            "gradi_sfere": dict(par.get("sfere") or {}), "sfere_ids": list(d["sfere"]),
+            **({"statistiche": {str(TD.voce_di(x)): (totali or {}).get(str(TD.voce_di(x)), 0)
+                                for x in lette if TD.voce_di(x) is not None}} if lette else {})}
+
+
+def registra_improvvisato(db: Session, p: Portatore, d: Mapping, par: Mapping, *, scontro_id: int | None = None,
+                          turno: int | None = None, bersagli: Iterable[Mapping] = (), esito: str | None = None,
+                          usata_da: int | None = None, backlash: Mapping | None = None) -> UsoAbilita:
+    """**Registra un uso improvvisato** (D401): la riga dello storico con chi ha lanciato e la definizione in linea,
+    senza istanza; **non nasce nessuna abilità**. Contano un uso i nodi del paradigma (la conoscenza delle sfere con
+    cui ha lanciato, D64), come per ogni incantesimo. Il backlash è quello che il motore ha tirato; senza (un lancio
+    rimasto in una finestra di reazione) si calcola qui senza tiro, come `registra`."""
+    if backlash is None:
+        backlash = _backlash_senza_tiro_di(db, p, par)
+    nodi = list(dict.fromkeys(_personale(db, n) for n in par["nodi"]))
+    u = UsoAbilita(istanza_id=None, **PA.chiave_di(p), definizione=dict(d), scontro_id=scontro_id, turno=turno,
+                   bersagli=[dict(b) for b in bersagli][:40], insieme_a=[],
+                   esito=(str(esito)[:MAX_ESITO] or None) if esito else None, at=_ora(),
+                   grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
+                   overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
+                   backlash=_da_registrare(backlash))
+    db.add(u)
+    db.flush()
+    for n in nodi:
+        db.add(UsoNodo(uso_id=u.id, istanza_id=n))
+    db.flush()
+    for x in (db.get(PgAbilita, n) for n in nodi):
+        if x is not None:
+            PA.segna_uso(db, x, 1)
+    db.flush()
+    return u
+
+
+def portatore_uso(db: Session, u: UsoAbilita) -> Portatore | None:
+    """Chi ha lanciato: il portatore dell'istanza usata, oppure quello dell'uso improvvisato (D401)."""
+    if u.istanza_id is not None:
+        r = db.get(PgAbilita, u.istanza_id)
+        return PA.portatore_di(db, r) if r is not None else None
+    from .models import Character, CreaturaIstanza, Npc
+    if u.pg_id is not None:
+        return db.get(Character, u.pg_id)
+    return db.get(Npc, u.npc_id) if u.npc_id is not None else db.get(CreaturaIstanza, u.creatura_id)
+
+
 def _personale(db: Session, istanza_id: int) -> int:
     """L'id dell'istanza su cui si registra l'uso di quel nodo: lei stessa, o la sua istanza personale se è un
     livello concesso (D81; nasce se manca)."""
@@ -641,10 +741,13 @@ def aggiungi_esito(db: Session, u: UsoAbilita, testo: str) -> None:
 def _backlash_senza_tiro(db: Session, r: PgAbilita, par: Mapping) -> dict | None:
     """Il backlash di un uso che il motore non ha tirato (D391): la stessa funzione, con i modificatori del rischio che
     il portatore ha adesso (status e passive, nel contesto dell'azione), senza tiro (`avvenuto` vuoto)."""
+    return _backlash_senza_tiro_di(db, PA.portatore_di(db, r), par)
+
+
+def _backlash_senza_tiro_di(db: Session, p: Portatore | None, par: Mapping) -> dict | None:
     prep = par.get("backlash") or {}
     if not prep:
         return None
-    p = PA.portatore_di(db, r)
     mods = calcolo.per_rischio_backlash(MOD.del_portatore(db, p, in_uso=par.get("attivi") or [])) if p is not None else []
     mods = [m for m in mods if not m.get("tace")]
     esito = rules.backlash_esito(prep.get("pezzi"), prep.get("regole"), mods, prep.get("rischio"))
@@ -720,8 +823,8 @@ def _allinea_fascia(db: Session, u: UsoAbilita, prima: Mapping) -> None:
         b["fascia_applicata"] = ora
         u.backlash = b
         return
-    r = db.get(PgAbilita, u.istanza_id)
-    p = PA.portatore_di(db, r) if r is not None else None
+    r = db.get(PgAbilita, u.istanza_id) if u.istanza_id is not None else None
+    p = portatore_uso(db, u)  # D401: di un uso improvvisato, chi ha lanciato
     from . import status_istanze as SI  # import locale: status_istanze usa il motore
     if p is not None and ora is not None:
         tolta = db.scalars(select(StatusIstanza).filter_by(**SI.chiave_di(p))
@@ -734,7 +837,7 @@ def _allinea_fascia(db: Session, u: UsoAbilita, prima: Mapping) -> None:
     if p is not None and d:
         chi = {f"usata_da_{k}": v for k, v in SI.chiave_di(p).items()}
         SI.applica(db, p, voluta, durata_s=d.get("durata_suggerita_s") or None, veicolo="abilita",
-                   origine_pg_abilita_id=u.istanza_id, origine_voce_id=r.abilita_id, **chi)
+                   origine_pg_abilita_id=u.istanza_id, origine_voce_id=r.abilita_id if r is not None else None, **chi)
         messa = voluta
     b["fascia_applicata"] = messa
     u.backlash = b
@@ -757,11 +860,15 @@ def annulla(db: Session, scontro_id: int, restano: Iterable[int]) -> list[int]:
     tieni = set(restano)
     via = [u for u in db.scalars(select(UsoAbilita).where(UsoAbilita.scontro_id == scontro_id)) if u.id not in tieni]
     for u in via:
-        r = db.get(PgAbilita, u.istanza_id)
+        r = db.get(PgAbilita, u.istanza_id) if u.istanza_id is not None else None
         nodi = list(db.scalars(select(UsoNodo).where(UsoNodo.uso_id == u.id)))
         if r is not None:
             for x in _contate(db, r, [n.istanza_id for n in nodi]):
                 PA.segna_uso(db, x, -1)
+        elif u.istanza_id is None:  # D401: un uso improvvisato ha contato solo i nodi delle sue sfere
+            for x in (db.get(PgAbilita, n.istanza_id) for n in nodi):
+                if x is not None:
+                    PA.segna_uso(db, x, -1)
         for n in nodi:
             db.delete(n)
         db.flush()
@@ -773,6 +880,11 @@ def annulla(db: Session, scontro_id: int, restano: Iterable[int]) -> list[int]:
 def _uso_out(db: Session, u: UsoAbilita, nomi: Mapping[int, str]) -> dict:
     nodi = list(db.scalars(select(UsoNodo.istanza_id).where(UsoNodo.uso_id == u.id).order_by(UsoNodo.istanza_id)))
     return {"id": u.id, "istanza_id": u.istanza_id, "scontro_id": u.scontro_id, "turno": u.turno,
+            # D401: un uso improvvisato porta chi ha lanciato e la definizione in linea
+            **({"improvvisato": True, "definizione": u.definizione,
+                "portatore": {k: v for k, v in (("pg_id", u.pg_id), ("npc_id", u.npc_id),
+                                                ("creatura_id", u.creatura_id)) if v is not None}}
+               if u.istanza_id is None else {}),
             "bersagli": u.bersagli or [], "insieme_a": u.insieme_a or [], "esito": u.esito or "", "at": u.at,
             "grado": u.grado, "livello_lancio": u.livello_lancio, "overcast": bool(u.overcast),
             "overcast_calcolato": bool(u.overcast_calcolato), "usata_da": u.usata_da,
@@ -792,7 +904,15 @@ def _nomi_istanze(db: Session, ids: Iterable[int]) -> dict[int, str]:
 
 def uso_out(db: Session, u: UsoAbilita) -> dict:
     nodi = list(db.scalars(select(UsoNodo.istanza_id).where(UsoNodo.uso_id == u.id)))
-    return _uso_out(db, u, _nomi_istanze(db, [*nodi, u.istanza_id]))
+    return _uso_out(db, u, _nomi_istanze(db, [*nodi, *([u.istanza_id] if u.istanza_id is not None else [])]))
+
+
+def improvvisati_di(db: Session, p: Portatore, limite: int = 50) -> list[dict]:
+    """Gli usi improvvisati del portatore (D401), dal più recente: ciò che si può consolidare (D404)."""
+    col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
+    righe = list(db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None))
+                            .order_by(UsoAbilita.id.desc()).limit(max(1, min(200, limite)))))
+    return [uso_out(db, u) for u in righe]
 
 
 def storico(db: Session, r: PgAbilita, limite: int = 50) -> list[dict]:

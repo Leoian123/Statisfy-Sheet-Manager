@@ -12,6 +12,7 @@ import logging
 import random
 
 from alembic import command
+from sqlalchemy import select, update
 
 from app import abilita as AB
 from app import catalogo, etichette
@@ -186,7 +187,7 @@ def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, c
         command.downgrade(_config(conn), "0077")
         # all'indietro i riferimenti tornano nomi e le etichette lasciano il catalogo
     with SessionLocal() as db:
-        giu = db.get(Abilita, aid).mech
+        giu = db.scalar(select(Abilita.mech).where(Abilita.voce_id == aid))
         assert db.query(Voce).filter(Voce.tipo == "etichetta").count() == 0
     assert giu["etichette"] == ["Tuono", TD.rif_voce(vis), "Freccia"] and giu["rider"][0]["etichetta"] == "Tuono"
     assert giu["interazioni"][0]["dopo"] == "#Fulmine"
@@ -199,7 +200,7 @@ def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, c
         command.downgrade(_config(conn), "0077")
     engine.dispose()
     with SessionLocal() as db:
-        db.get(Abilita, aid).mech = m                                             # già per id: nulla da fare
+        db.execute(update(Abilita).where(Abilita.voce_id == aid).values(mech=m))  # già per id: nulla da fare
         db.commit()
     with SessionLocal() as db:
         n_prima = db.query(Voce).count()

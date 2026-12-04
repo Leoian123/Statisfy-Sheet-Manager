@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import engine as E
+from . import improvvisati as IMP
 from . import classi, creature, incontri, modificatori, oggetti, regole, risorse, rules, serialize, status, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
@@ -224,6 +225,7 @@ class Gesto:
     istanza: object = None
     par: dict | None = None
     bersagli: list[dict] = field(default_factory=list)  # [{cid, entita, portatore}]
+    improvvisato: dict | None = None  # D401: la definizione in linea, se è un incantesimo improvvisato
 
 
 def _lato_abilita(ab: dict) -> str:
@@ -247,16 +249,27 @@ def _pet_del_pg(db: Session, p, ab: dict) -> dict[int, CreaturaIstanza]:
     return {e.id: e for e in famigli.con_padrone(db, p) if e.viva}
 
 
-def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dict], nodi: list[int] | None = None,
-            ipotesi: dict | None = None) -> Gesto:
+def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: list[dict], nodi: list[int] | None = None,
+            ipotesi: dict | None = None, improvvisato: dict | None = None) -> Gesto:
     """Carica chi agisce e i bersagli nello stato del motore. `chi` e ogni bersaglio = {tipo, id} (pg, npc,
     creatura) oppure {tipo: "voce", nome, …}; un bersaglio uguale a chi agisce è «su di sé». `abilita` = la chiave
     dell'abilità nello stato (quella che `abilita_di` dà in `id`). `ipotesi` (solo per la stima): {grado, bonus_danni,
-    risorse_piene}."""
+    risorse_piene}. `improvvisato` (D401) = la definizione in linea di un incantesimo improvvisato, al posto di
+    `abilita`: passa dalle stesse funzioni di ogni lancio (app/improvvisati.py) e non crea nessuna abilità."""
     if len(bersagli or []) > MAX_BERSAGLI:
         raise GestoNonValido(f"Al massimo {MAX_BERSAGLI} bersagli.")
     tab = status.per_scontro(db)
     p, me, ca = _attore(db, user, chi, tab)
+    d_imp = par_imp = None
+    if improvvisato is not None:
+        if p is None:
+            raise GestoNonValido("Improvvisa un incantesimo un personaggio, un PNG o un esemplare, non un'entità «a voce».")
+        try:
+            d_imp, par_imp, ab_imp = IMP.prepara(db, p, improvvisato, nodi, USO.PREFISSO_IMPROVVISATO + "1")
+        except IMP.ImprovvisatoNonValido as ex:
+            raise GestoNonValido(str(ex)) from None
+        me.setdefault("abilita", []).append(ab_imp)
+        abilita = ab_imp["id"]
     ab = E.ability(me, str(abilita or ""))
     if ab is None:
         raise NonTrovato(f"{me['nome']} non conosce questa abilità.")
@@ -272,7 +285,11 @@ def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dic
     if limite and len(bersagli or []) > limite:
         raise GestoNonValido(f"{ab['nome']} raggiunge un solo bersaglio." if limite == 1
                              else f"{ab['nome']} raggiunge al massimo {limite} bersagli.")
-    r, par = paradigma(db, p, me, abilita, list(nodi or []))
+    if d_imp is not None:
+        r, par = None, par_imp
+        par["_uso"] = uso_azione(db, p, par)
+    else:
+        r, par = paradigma(db, p, me, abilita, list(nodi or []))
     combattenti, caricati, scelti = [me], [ca] if ca is not None else [], []
     visti = {(PM.tipo_di(p), p.id): ATTORE} if p is not None else {}
     pet = _pet_del_pg(db, p, ab)
@@ -307,7 +324,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dic
         uso.update(grado=ipotesi["grado"], efficacia=ipotesi["grado"])
     azione = {"attore": ATTORE, "abilita": E.kid(ab), "bersagli": [x["cid"] for x in scelti] or [ATTORE],
               "forza": True, **({"uso": uso} if uso is not None else {})}
-    return Gesto(state, p, caricati, azione, ab, r, par, scelti)
+    return Gesto(state, p, caricati, azione, ab, r, par, scelti, d_imp)
 
 
 def _attore(db: Session, user: User, chi: dict, tab: dict) -> tuple[PM.Portatore | None, dict, PM.Caricato | None]:
@@ -527,11 +544,18 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     if hasattr(g.attore, "death"):
         g.attore.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
     registrato = None
+    su = [PM.chiave_di(x["portatore"]) if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
+          for x in g.bersagli] or ([PM.chiave_di(g.attore)] if g.attore is not None else [])
     if g.istanza is not None:
-        su = [PM.chiave_di(x["portatore"]) if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
-              for x in g.bersagli] or [PM.chiave_di(g.attore)]
         registrato = USO.registra(db, g.istanza, g.par, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id,
                                   backlash=E.backlash_di(res, ATTORE))
+    elif g.improvvisato is not None:  # D401: l'uso con la sua definizione in linea, nessuna abilità nasce
+        registrato = USO.registra_improvvisato(db, g.attore, g.improvvisato, g.par, bersagli=su,
+                                               esito=" ".join(pubbliche), usata_da=user.id,
+                                               backlash=E.backlash_di(res, ATTORE))
+    # D403: chi è raggiunto dall'incantesimo lo vede lanciare
+    IMP.registra_lancio(db, g.state, ATTORE, g.ab, [x["cid"] for x in g.bersagli],
+                        uso_id=registrato.id if registrato is not None else None)
     db.flush()
     master = user.role == "master"
     return {"esito": res.get("esito"), "eventi": _righe_registro(res, master, g, None if master else vista),

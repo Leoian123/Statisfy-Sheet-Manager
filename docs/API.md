@@ -423,6 +423,25 @@ Il passo R-1: il modello, l'approvazione, quando si fa (`app/routine.py`). Una r
   [{risorsa, ogni_secondi, formula}]}]}`: i contesti fra cui si sceglie `contesto_id`, senza i portatori proposti di
   `GET /api/tempo/contesti` (che resta del Master).
 
+## Improvvisati, visti, grimori (`/api/improvvisati`, D401–D405, revisione 0099)
+
+Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
+- `POST /api/improvvisati/bozza` `{pg_id, fonti?: [id], visti?: [id]}` → `Definizione` con `livello_lancio` (il più alto
+  delle fonti, o null), `livello_da_confermare: true`, `mech_testo`. **Fusione (D402)**: le fonti sono incantesimi del
+  PG; sfere unite, effetti accodati. **Imitare (D403)**: dai visti del PG, solo le sfere che riconosce.
+- `GET /api/improvvisati/visti?pg_id=` → `{visti: [{id, at, pg_id, scontro_id, uso_id, abilita_id, chi: {tipo?, id?,
+  nome}, nome, descrizione (il testo dell'effetto visto), sfere: [{id, nome}]}]}`, dal più recente (gli ultimi 100).
+- `GET /api/improvvisati/pg/{pg_id}` → `{usi: [Uso improvvisato] (gli ultimi 50), grimori: [{oggetto_istanza_id,
+  oggetto_id, nome, slot, liberi, scritti: [{abilita_id, nome, uso_id, scritto_at}]}], sfere: [{id, codice, nome,
+  studiata}], incantesimi: [{id, nome, livello_lancio}]}`: le sfere fra cui comporre (una non studiata vale grado 0) e
+  gli incantesimi del PG da fondere.
+- `POST /api/improvvisati/proposta` (201) `{pg_id, definizione, motivazione?}` → `Ticket` di decisione «incantesimo»:
+  proporre l'improvvisato come incantesimo permanente (D402).
+- `POST /api/improvvisati/usi/{id}/consolida` `{modo: "pratica"|"grimorio", oggetto_istanza_id?, motivazione?}` (D404):
+  `pratica` → `{richiesta: Ticket}` (con `uso_id` nel contenuto); `grimorio` → `{grimorio: {abilita_id, nome, istanza_id,
+  definizione_creata, variante_di_id?, grimorio}}`: la copia è del PG, con uno slot libero; il PG impara l'incantesimo al
+  Grado I · 1%. 422 senza slot liberi o se il PG lo conosce già.
+
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
   `PATCH /api/campaign/quests/{id}` non ci sono più (D244, revisione 0060): vedi «Missioni».
@@ -783,11 +802,14 @@ kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso com
 - `POST /incanti` `{kind, draft, note?}` → 201 `Ticket` di decisione. La bozza deve passare tutti i passi (422 «Passo N …»);
   `draft.charId` = un PG di chi chiede (404 altrimenti). Stessi tetti delle richieste (429). Un incantesimo: contenuto
   `{nome, descrizione, sfere: [{sfera_id, ruolo, traverso}], livello_lancio, efficacia, mech, x_ciclo, pg_id, forgia:
-  {origine, combo, livello, metamagia, ambiente, costo, turni, ricarica, backlash}}`; 422 se il PG conosce già
-  quell'incantesimo. Accettato: nasce la definizione nel catalogo (o vale quella che c'è con quel nome, D1), il PG lo
-  impara al Grado I · 1% e nasce la voce della libreria; `esito.risultato = {abilita_id, definizione_creata, pg_id?,
-  istanza_id?, voce_forgia_id?}`. Il contesto si legge da `GET /api/richieste-abilita/{id}/contesto`. Un miracolo non
-  ha requisiti (D16).
+  {origine, combo, livello, metamagia, ambiente, costo, turni, ricarica, backlash}, uso_id?}`; 422 se il PG conosce già
+  quell'incantesimo, e per l'origine «improvvisato» (D401: si usa con «Improvvisa», non diventa una skill). Accettato:
+  nasce la definizione nel catalogo (o vale quella che c'è con quel nome e la stessa idea, D1), il PG lo impara al
+  Grado I · 1% e nasce la voce della libreria; `esito.risultato = {abilita_id, definizione_creata, variante_di_id?,
+  pg_id?, istanza_id?, voce_forgia_id?}`. **Stesso nome, sfere o meccanica diverse (D405)**: nasce una variante
+  collegata «Nome (PG)» (`abilita.variante_di_id`), l'originale non cambia. Il contesto si legge da
+  `GET /api/richieste-abilita/{id}/contesto`, con `confronto: {esito: "variante"|"stessa", originale: {id, nome, sfere,
+  livello_lancio, mech_testo}, proposta: {…}}` quando il catalogo ha già quel nome. Un miracolo non ha requisiti (D16).
 
 ## Account e amministrazione
 
@@ -879,6 +901,12 @@ Solo Master (`/api/admin`, 403 altrimenti):
   - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma}` (nessuna modifica).
   - `POST /{id}/azione` `{version, attore, abilita, nodi?, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
     se un nemico può reagire la risposta ha `result.esito = "reazione"` e una finestra in `state.in_attesa`.
+  - **Improvvisare (D401)**: `anteprima` e `azione` accettano `improvvisato: Definizione` al posto di `abilita`
+    (esattamente uno dei due, altrimenti 422). `Definizione = {nome, descrizione?, sfere: [id], livello_lancio (1–10),
+    mech, fonti?: [id], visti?: [id]}`. L'azione la applica solo il Master (403 per il giocatore, che ne vede
+    l'anteprima). L'abilità entra nello stato con la chiave `imp:<n>`, non si mostra e non si riusa (422); l'uso si
+    registra senza istanza, con la definizione. Dopo ogni incantesimo i PG combattenti che vedono chi lancia ricevono
+    un visto (D403).
   - `POST /{id}/reazione` `{version, finestra, attore?, abilita?, bersagli?}` (senza attore = nessuna reazione).
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
     rimuovi_istanza, remove_status, vivo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
@@ -1981,7 +2009,10 @@ un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazio
     dal valore atteso più alto. Ciò che si fa su di sé o su un alleato si stima su chi agisce.
   - `ipotesi` (solo stima, solo Master; altrimenti 403/422): il grado delle abilità, un bonus ai danni in %, chi agisce
     con le risorse piene (e quasi a zero HP per ciò che fa su di sé: si vede la cura intera).
-  - **applica** (serve `abilita`) → `{esito, eventi, passi, tiri, tiri_a_mano, uso, consumata, note, richieste, bersagli, character?}`:
+  - **Improvvisare (D401)**: `improvvisato: Definizione` (come nello scontro) al posto di `abilita`. La stima è di
+    tutti; applicarlo è del Master (403). L'uso registrato ha `improvvisato: true`, `istanza_id: null`, `definizione`,
+    `portatore`. I PG bersaglio che vedono chi lancia ricevono un visto (D403).
+  - **applica** (serve `abilita` o `improvvisato`) → `{esito, eventi, passi, tiri, tiri_a_mano, uso, consumata, note, richieste, bersagli, character?}`:
     il motore esegue, il nucleo riscrive ogni portatore (status, risorse, ricariche dagli usi contati, scudo speso,
     posizione), l'oggetto usato si consuma (D166), l'uso entra nello storico; `character` = la scheda di chi agisce, se
     è un PG. Un giocatore non può ferire il PG di un altro giocatore (403).
@@ -2021,7 +2052,7 @@ giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; n
   nessuno = macro categoria). Sé stessa o un ciclo → 422. Le categorie classificano soltanto (D159).
 - `POST /api/catalogo/oggetti` `{nome, descrizione?, categorie?: int[], slot?: SlotKey[][], requisiti?: [{statistica_id,
   valore > 0}], livello_richiesto?: int ≥ 1, valore?: number ≥ 0, peso?: number ≥ 0, durabilita_max?: int ≥ 1,
-  impilabile?: bool, alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
+  impilabile?: bool, slot_incantesimi?: int 1–99, alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
   non definito. `slot` = le alternative, ciascuna l'insieme di slot occupati insieme: `[["anello1"], ["anello2"]]` per un
   anello, `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani; slot sconosciuto, alternativa vuota o con uno
   slot ripetuto → 422 (due alternative uguali sono una). Cambiando gli slot, una copia indossata in un'alternativa che

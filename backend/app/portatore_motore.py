@@ -323,6 +323,8 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
                 base = rules.weapon_base_mid(rules.rarity_for_level(livello_di(p)))
                 basi = [E.basic_attack(list(cb.get("arma") or [base, base]))]
             nuove = basi + nuove
+        # D401: un incantesimo improvvisato vive solo nello stato (una finestra di reazione, un effetto che dura)
+        nuove += [a for a in cb.get("abilita") or [] if a.get("improvvisato")]
         cb["abilita"] = nuove
     stat_vals, calc, tetti = _valori(p, ri)
     if stat_vals:  # le statistiche di adesso (quelle della scala per chi non ne ha, D233, D238); l'arma resta

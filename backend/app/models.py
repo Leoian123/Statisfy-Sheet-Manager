@@ -1078,6 +1078,8 @@ class Oggetto(Base):
                         name="uso_ricarica_s"),
         # D204 (revisione 0055): le cariche si contano copia per copia, quindi un oggetto con cariche non si impila
         CheckConstraint("impilabile = 0 OR uso_cariche IS NULL", name="impilabile_cariche"),
+        # D404 (revisione 0099): gli slot per gli incantesimi di un grimorio
+        CheckConstraint("slot_incantesimi IS NULL OR slot_incantesimi >= 1", name="slot_incantesimi"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -1095,6 +1097,10 @@ class Oggetto(Base):
     # non tornano con il tempo
     uso_cariche: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     uso_ricarica_s: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D404 (revisione 0099): **gli slot per gli incantesimi** (un grimorio): quanti incantesimi si scrivono in ogni
+    # copia; vuoto = nessuno. Scrivere un incantesimo improvvisato in uno slot libero lo consolida subito. Gli slot
+    # pieni sono della copia (`slot_grimorio`)
+    slot_incantesimi: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1211,6 +1217,9 @@ class Abilita(Base):
         # D112: la condizione d'uso è solo di un'abilità passiva, e non indica mai l'abilità stessa
         CheckConstraint("vale_usando_id IS NULL OR (sottotipo = 'passiva' AND vale_usando_id <> voce_id)",
                         name="vale_usando"),
+        # D405 (revisione 0099): una variante collegata è solo di un incantesimo, e non indica mai sé stessa
+        CheckConstraint("variante_di_id IS NULL OR (sottotipo = 'incantesimo' AND variante_di_id <> voce_id)",
+                        name="variante_di"),
     )
     voce_id: Mapped[int] = mapped_column(Integer, primary_key=True)
     sottotipo: Mapped[str] = mapped_column(String(20))
@@ -1230,6 +1239,10 @@ class Abilita(Base):
     efficacia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     # D112: «vale usando quell'abilità o un suo discendente»; vuoto = nessuna condizione d'uso
     vale_usando_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None, index=True)
+    # D405 (revisione 0099): l'incantesimo di cui questo è una variante collegata (la stessa idea con altre sfere o
+    # un'altra meccanica: l'imitazione di un incantesimo visto); vuoto = nessuna
+    variante_di_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
+                                                       index=True)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id], primaryjoin="Abilita.voce_id == Voce.id")
     sfere: Mapped[list["IncantesimoSfera"]] = relationship(
         order_by="IncantesimoSfera.sfera_id", cascade="all, delete-orphan", lazy="selectin")
@@ -1480,15 +1493,31 @@ class UsoAbilita(Base):
     `backlash` (D391, revisione 0095): ciò che il programma ha calcolato al lancio ({punti, fattori, probabilita,
     gravita, fascia (lo status della fascia, per id), tiro, avvenuto, calcolato…}, `rules.backlash_esito`); vuoto se
     il lancio non aveva rischio. `avvenuto` lo corregge il Master, `calcolato` resta ciò che il programma ha deciso.
-    Solo app/uso.py la scrive."""
+    Un uso improvvisato (D401, revisione 0099) non ha istanza: porta la `definizione` in linea (nome, descrizione,
+    sfere per id, livello richiesto, meccanica, fonti e visti citati) e il portatore (`pg_id` | `npc_id` |
+    `creatura_id`). Nessuna abilità nasce. Solo app/uso.py la scrive."""
     __tablename__ = "uso_abilita"
     __table_args__ = (
         CheckConstraint("grado >= 0", name="grado"),
         CheckConstraint("turno IS NULL OR turno >= 0", name="turno"),
+        # D401 (revisione 0099): un uso è di un'istanza oppure improvvisato (la definizione in linea, il portatore)
+        CheckConstraint("(istanza_id IS NULL) = (definizione IS NOT NULL)", name="improvvisato"),
+        CheckConstraint("istanza_id IS NOT NULL OR " + _UN_PORTATORE, name="portatore"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
+    istanza_id: Mapped[int | None] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), nullable=True,
+                                                   default=None, index=True)
+    # D401 (revisione 0099): **l'uso improvvisato**, senza istanza: chi ha lanciato (esattamente uno) e la definizione
+    # portata in linea (app/improvvisati.py: nome, descrizione, sfere per id, livello richiesto, meccanica, fonti).
+    # Non nasce nessuna abilità
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                              default=None, index=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None,
+                                               index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
+                                                    nullable=True, default=None, index=True)
+    definizione: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     turno: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     bersagli: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
@@ -1501,6 +1530,45 @@ class UsoAbilita(Base):
     overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
     backlash: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)  # D391
+
+
+class SlotGrimorio(Base):
+    """**Uno slot pieno di un grimorio** (D404, revisione 0099): l'incantesimo scritto in una copia dell'oggetto, per
+    id. Gli slot sono un numero della definizione (`oggetto.slot_incantesimi`); i liberi = quel numero meno le righe
+    della copia. Scrivere un incantesimo improvvisato in uno slot libero lo consolida subito (`uso_id` = l'uso da cui
+    viene). Solo app/improvvisati.py la scrive."""
+    __tablename__ = "slot_grimorio"
+    __table_args__ = (UniqueConstraint("oggetto_istanza_id", "abilita_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_istanza_id: Mapped[int] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"), index=True)
+    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
+    uso_id: Mapped[int | None] = mapped_column(ForeignKey("uso_abilita.id", ondelete="SET NULL"), nullable=True,
+                                               default=None)
+    scritto_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class IncantesimoVisto(Base):
+    """**Un incantesimo che un PG ha visto lanciare** (D403, revisione 0099): ciò che quel PG ne ha potuto vedere, da
+    citare per imitarlo. `chi` = chi l'ha lanciato ({tipo, id, nome}, come lo vedeva); `nome` e `descrizione` = ciò che
+    ha visto; `mech` = gli effetti visti (la meccanica senza costi, ricarica né rischio); `sfere` = gli id delle sole
+    sfere che riconosce (quelle che ha studiato). `abilita_id` = l'incantesimo del catalogo, se lo era (un
+    improvvisato non ne ha); `uso_id` = l'uso osservato. Solo app/improvvisati.py la scrive."""
+    __tablename__ = "incantesimo_visto"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None)
+    uso_id: Mapped[int | None] = mapped_column(ForeignKey("uso_abilita.id", ondelete="SET NULL"), nullable=True,
+                                               default=None)
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    chi: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    descrizione: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
+    mech: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
+    sfere: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
 
 
 class Ricarica(Base):

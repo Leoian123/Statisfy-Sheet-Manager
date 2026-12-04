@@ -513,9 +513,12 @@ Gli incantesimi vanno dal livello 1 al 10. Nel programma il livello richiesto si
 
 ### IMPROVVISARE E CONSOLIDARE
 
-- Un incantesimo **improvvisato** si compone sul momento e non diventa una skill.
-- Un incantesimo **consolidato** equivale a un'abilità: è lo standard del mago. Si consolida scrivendolo in uno slot del grimorio (subito, senza pratica) o con la pratica: appena il mago lo usa con continuità entra «in pratica» come incantesimo di Grado I all'1%, e la percentuale sale con il tempo e con l'uso.
+- Un incantesimo **improvvisato** si compone sul momento e non diventa una skill. Il mago dice che cosa fa, con quali sfere e come; il Master fissa o conferma il livello richiesto. Per il resto è un lancio come gli altri: gradi, overcast, Mana sul grado, backlash, effetto fermo al grado.
+- **Fondere** due o più incantesimi che il mago conosce dà un improvvisato con tutte le loro sfere e tutti i loro effetti. Si lancia così com'è, oppure si propone al Master come incantesimo nuovo.
+- **Imitare**: ciò che il mago ha visto lanciare gli resta in mente, l'effetto e le sole sfere che ha studiato. Le altre non le riconosce: se vuole usarle, per lui valgono grado 0.
+- Un incantesimo **consolidato** equivale a un'abilità: è lo standard del mago. Si consolida scrivendolo in uno slot del grimorio (subito, senza pratica) o con la pratica: appena il mago lo usa con continuità entra «in pratica» come incantesimo di Grado I all'1%, e la percentuale sale con il tempo e con l'uso. Ogni grimorio ha i suoi slot; uno slot pieno è quell'incantesimo.
 - **Il Grimorio Basilare** contiene il Dardo arcano e due slot vuoti, che fanno da tutorial alla creazione di incantesimi.
+- **Stesso nome, altra idea**: se un mago chiama come un incantesimo che esiste già qualcosa con altre sfere o altri effetti, nasce la sua variante, accanto all'originale. L'originale non cambia.
 - A oggi ogni mago di Aethermoor ha un solo incantesimo standard: il Dardo arcano (sfera Vis).
 
 ### OLTRE IL GRADO X: LA TEORIA MAGICA

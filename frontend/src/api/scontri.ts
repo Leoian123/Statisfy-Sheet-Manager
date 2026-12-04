@@ -3,6 +3,7 @@ import { request } from "./client";
 import type { MechActionSlot, MechCost, MechDuration, MechKind, MechTarget, MechTiming } from "./mech";
 import type { ResourceLook } from "./types";
 import type { SpecieProposta } from "../lib/bestiario";
+import type { Definizione } from "./improvvisati";
 
 export type Side = "alleati" | "nemici";
 
@@ -210,6 +211,12 @@ export const battleApi = {
   act: (id: number, version: number, attore: string, abilita: string, bersagli: string[],
         tiri: Record<string, number> = {}, forza = false, nodi: number[] = []) =>
     request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza, nodi }),
+  /** D401: un incantesimo dato al momento, al posto di `abilita`. L'anteprima è di tutti; l'azione la fa il Master. */
+  previewImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
+    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, improvvisato, bersagli }),
+  actImp: (id: number, version: number, attore: string, improvvisato: Definizione, bersagli: string[],
+           tiri: Record<string, number> = {}, forza = false) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, improvvisato, bersagli, tiri, forza }),
   react: (id: number, version: number, finestra: string, attore: string | null, abilita: string | null, bersagli: string[] = []) =>
     request<Battle>("POST", `/scontri/${enc(id)}/reazione`, attore ? { version, finestra, attore, abilita, bersagli } : { version, finestra }),
   stopMaintained: (id: number, version: number, attore: string, abilita: string) =>

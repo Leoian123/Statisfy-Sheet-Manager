@@ -242,17 +242,18 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
     nome: ogg?.nome ?? (modello ? nomeCopia(modello.nome, dati.oggetti.map((o) => o.nome)) : ""), descrizione: src?.descrizione ?? "", categorie: (src?.categorie ?? []).map(String),
     slot: (src?.slot ?? []) as SlotKey[][], requisiti: (src?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNum(r.valore) })) as Req[],
     livello: testoNum(src?.livello_richiesto), valore: testoNum(src?.valore), peso: testoNum(src?.peso), durabilita: testoNum(src?.durabilita_max),
-    impilabile: src?.impilabile ?? false, alias: (ogg?.alias ?? []).join(", "),
+    impilabile: src?.impilabile ?? false, alias: (ogg?.alias ?? []).join(", "), slotInc: testoNum(src?.slot_incantesimi),
   }));
   const [filtroCat, setFiltroCat] = useState("");
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const bozza = useBozza("oggetti", ogg?.id ?? "nuova", m, setM);
-  const [livello, valore, peso, durabilita] = [numero(m.livello), numero(m.valore), numero(m.peso), numero(m.durabilita)];
+  const [livello, valore, peso, durabilita, slotInc] = [numero(m.livello), numero(m.valore), numero(m.peso), numero(m.durabilita), numero(m.slotInc ?? "")];
   const statRipetuta = new Set(m.requisiti.map((r) => r.statistica_id)).size !== m.requisiti.length;
   const guasto = !m.nome.trim() ? "Dai un nome all'oggetto."
     : m.slot.some((a) => new Set(a).size !== a.length) ? "Un'alternativa ripete uno slot."
     : [valore, peso].some((x) => x != null && (Number.isNaN(x) || x < 0)) ? "Valore e peso sono numeri da 0 in su, oppure vuoti."
     : [livello, durabilita].some((x) => x != null && (!Number.isInteger(x) || x < 1)) ? "Livello richiesto e durabilità massima sono interi da 1 in su, oppure vuoti."
+    : slotInc != null && (!Number.isInteger(slotInc) || slotInc < 1 || slotInc > 99) ? "Gli slot per gli incantesimi sono un intero da 1 a 99, oppure vuoti."
     : m.requisiti.some((r) => !r.statistica_id || !((numero(r.valore) ?? 0) > 0)) ? "Ogni requisito ha una statistica e un valore maggiore di 0."
     : statRipetuta ? "Una statistica compare due volte fra i requisiti."
     : "";
@@ -265,6 +266,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, categorie: m.categorie.map(Number), slot: alternativeDa(m.slot),
       requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })),
       livello_richiesto: livello, valore, peso, durabilita_max: durabilita, impilabile: m.impilabile, alias: elencoAlias(m.alias),
+      slot_incantesimi: slotInc,
     };
     const r = await fai(() => (ogg ? oggettiApi.modificaOggetto(ogg.id, corpo) : oggettiApi.creaOggetto(corpo)));
     if (!r) return;
@@ -352,6 +354,9 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
         </Campo>
         <Campo label="Durabilità massima" title="Dato mostrato; quando scende si decide con riparazione e crafting">
           <input className="input num" inputMode="numeric" value={m.durabilita} placeholder="non definita" onChange={(e) => set({ durabilita: e.target.value })} />
+        </Campo>
+        <Campo label="Slot per gli incantesimi" title="Un grimorio (D404): quanti incantesimi si scrivono in ogni copia. Vuoto = nessuno">
+          <input className="input num" inputMode="numeric" value={m.slotInc ?? ""} placeholder="nessuno" onChange={(e) => set({ slotInc: e.target.value })} />
         </Campo>
         <label className="field" title={ogg?.uso?.cariche ? "Ha le cariche sull'istanza: non si impila, ogni copia ha le sue. Togli le cariche dall'uso per farlo impilare." : "Le copie dello stesso portatore stanno in una sola istanza con la quantità"}>
           <span className="label">Si impila</span>

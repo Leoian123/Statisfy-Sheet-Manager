@@ -107,7 +107,7 @@ def test_a_spell_proposal_is_a_decision_request_accepted_only_by_its_route(clien
 
 def test_the_master_accepts_a_spell_modified_or_rejects_it(client, p1, master):
     """D13, D16: accettata con modifiche si esegue il contenuto finale; rifiutata, non nasce nulla. Un incantesimo che
-    il catalogo ha già con quel nome vale quello (D1)."""
+    il catalogo ha già con quel nome e la stessa idea vale quello (D1, D405)."""
     kid = char_id(client, p1, "Kelvin")
     two = spell(kid, name="Fiamma di Forza",
                 spheres=[{"s": "Vis", "role": "forma", "trav": False}, {"s": "Ignis", "role": "sostanza", "trav": False}])
@@ -122,9 +122,10 @@ def test_the_master_accepts_a_spell_modified_or_rejects_it(client, p1, master):
     t = send(client, p1, "spells", spell(kid, name="Dardo Minore")).json()
     assert decidi(client, master, t["id"], "rifiutata", motivazione="Troppo forte per ora.").json()["status"] == "respinta"
     assert "Dardo Minore" not in skills(client, master, kid)
-    # il Master propone per un altro PG lo stesso incantesimo: accettando, vale la definizione che c'è già
+    # il Master propone per un altro PG lo stesso incantesimo (stesse sfere, stessa meccanica): accettando, vale la
+    # definizione che c'è già (D1; con sfere o meccanica diverse sarebbe una variante collegata, D405)
     eric = char_id(client, master, "Eric")
-    t = send(client, master, "spells", spell(eric, name="Fiamma Minore")).json()
+    t = send(client, master, "spells", spell(eric, name="Fiamma Minore", spheres=two["spheres"])).json()
     assert t["autore_tipo"] == "master"
     ris = decidi(client, master, t["id"], "accettata").json()["esito"]["risultato"]
     assert ris["definizione_creata"] is False and ris["abilita_id"] == sk["abilita_id"]

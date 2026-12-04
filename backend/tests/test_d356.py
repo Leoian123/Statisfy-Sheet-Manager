@@ -3,6 +3,7 @@ come abbozzo (revisione 0077; docs/migrazione/REGOLE/status.md, «Che cos'è uno
 import logging
 
 from alembic import command
+from sqlalchemy import select
 
 from app import abilita as AB
 from app import status
@@ -111,7 +112,7 @@ def test_revisione_0077_converte_i_nomi_in_id_e_lascia_quelli_ignoti(client, mas
     with engine.connect() as conn:
         command.downgrade(_config(conn), "0076")  # D368: con la 0078 «-1» non arriva più sotto la 0077
     with SessionLocal() as db:
-        assert db.get(Abilita, ab).mech == a_nomi  # all'indietro nulla si riscrive
+        assert db.scalar(select(Abilita.mech).where(Abilita.voce_id == ab)) == a_nomi  # all'indietro nulla si riscrive
     engine.dispose()
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"), engine.connect() as conn:
         command.upgrade(_config(conn), "head")

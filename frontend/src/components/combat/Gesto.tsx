@@ -9,6 +9,8 @@ import type { Character } from "../../api/types";
 import { durataCirca } from "../../lib/format";
 import { alterna, chiaveEntita, latoProposto, serveBersaglio, testoFascia, testoStima, type BersaglioGesto, type LatoAbilita } from "../../lib/gesto";
 import { fermaPerRicarica, quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
+import type { Definizione } from "../../api/improvvisati";
+import { ComponiImprovvisato } from "./ComponiImprovvisato";
 import { ParadigmPicker } from "./ParadigmPicker";
 import { useGuardaCome } from "../../lib/guardaCome";
 import "../../styles/use-ability.css";
@@ -53,6 +55,9 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   const [vals, setVals] = useState<Record<string, string>>({});
   const [last, setLast] = useState<string[]>([]);
   const [lavoro, setLavoro] = useState(false);
+  // D401: «Improvvisa», un incantesimo dato al momento (solo un PG; lo applica il Master)
+  const [impMode, setImpMode] = useState(false);
+  const [imp, setImp] = useState<Definizione | null>(null);
 
   const chi: BersaglioGesto | null = useMemo(() => {
     if (fisso) return fisso;
@@ -77,10 +82,11 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   useEffect(() => { if (open) loadAbs(); }, [open, loadAbs, ver]);
 
   const ab = abs?.find((a) => a.id === kid) ?? null;
-  const lato = (ab?.bersaglio?.lato ?? "se") as LatoAbilita;
+  const lato = ((ab ? ab.bersaglio?.lato : impMode ? imp?.mech.effetti[0]?.bersaglio?.lato : undefined) ?? "se") as LatoAbilita;
   const bersagli = useMemo(() => scelti.map((b) => (b.tipo === "voce" ? { ...voce, lato: b.lato } : b)), [scelti, voce]);
-  const ready = !!ab && !!chi && (!serveBersaglio(lato) || bersagli.length > 0 || lato === "alleato" || lato === "pet");
-  const corpo = useMemo(() => (chi && ab ? { chi, abilita: ab.id, nodi, bersagli } : null), [chi, ab, nodi, bersagli]);
+  const ready = (!!ab || (impMode && !!imp)) && !!chi && (!serveBersaglio(lato) || bersagli.length > 0 || lato === "alleato" || lato === "pet");
+  const corpo = useMemo(() => (!chi ? null : ab ? { chi, abilita: ab.id, nodi, bersagli }
+    : impMode && imp ? { chi, improvvisato: imp, bersagli } : null), [chi, ab, nodi, bersagli, impMode, imp]);
 
   useEffect(() => {
     if (!corpo || !ready) { setPv(null); setPvErr(null); return; }
@@ -121,7 +127,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
         lines = r.eventi;
         onDone?.(r);
       }
-      setLast(lines.slice(-4)); setKid(null); setVals({}); loadAbs();
+      setLast(lines.slice(-4)); setKid(null); setVals({}); setImpMode(false); setImp(null); loadAbs();
     } catch (e) { setPvErr(errorText(e)); } finally { setLavoro(false); }
   }
 
@@ -144,20 +150,29 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
       <div className="ua-h">
         <b>Usa abilità</b>
         <span className="spacer" />
-        <button type="button" className="btn ghost tv-mini" onClick={() => { setOpen(false); setKid(null); }}>Chiudi</button>
+        <button type="button" className="btn ghost tv-mini" onClick={() => { setOpen(false); setKid(null); setImpMode(false); }}>Chiudi</button>
       </div>
       {err && <p className="hint bad" role="alert">{err}</p>}
       {!fisso && lista && (
         <div className="ua-row"><span className="label">Chi</span>
-          <select className="input" aria-label="Chi agisce" value={chiScelto} onChange={(e) => { setChiScelto(e.target.value); setKid(null); setAbs(null); setScelti([]); setLast([]); }}>
+          <select className="input" aria-label="Chi agisce" value={chiScelto} onChange={(e) => { setChiScelto(e.target.value); setKid(null); setAbs(null); setScelti([]); setLast([]); setImpMode(false); setImp(null); }}>
             {lista.chi.map((e) => <option key={chiaveEntita(e)} value={chiaveEntita(e)}>{e.nome}{e.sotto ? ` · ${e.sotto}` : ""}</option>)}
           </select>
         </div>
       )}
       {!abs && !err && <p className="small muted">Carico le abilità…</p>}
 
-      {abs && !ab && (
+      {abs && !ab && !impMode && (
         <div className="ua-list scroll-y">
+          {chi?.tipo === "pg" && (
+            <div className="ua-g">
+              <span className="label">Improvvisa</span>
+              <button type="button" className="ua-it" onClick={() => { setImpMode(true); setImp(null); setVals({}); }}
+                title="Un incantesimo dato al momento: sfere, meccanica e livello richiesto. Nessuna abilità nasce (D401).">
+                <span>Improvvisa un incantesimo</span><small className="muted">lo applica il Master</small>
+              </button>
+            </div>
+          )}
           {groups.map((g) => (
             <div key={g.k} className="ua-g">
               <span className="label">{KIND_LABEL[g.k] ?? g.k}</span>
@@ -174,11 +189,20 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
         </div>
       )}
 
-      {abs && ab && (
+      {abs && (ab || impMode) && (
         <div className="ua-step">
-          <div className="ua-row"><span className="label">Abilità</span>
-            <span><b>{ab.nome}</b> <small className="muted">{costText(ab)}</small></span>
-            <button type="button" className="btn ghost tv-mini" onClick={() => setKid(null)}>Cambia</button></div>
+          {ab ? (
+            <div className="ua-row"><span className="label">Abilità</span>
+              <span><b>{ab.nome}</b> <small className="muted">{costText(ab)}</small></span>
+              <button type="button" className="btn ghost tv-mini" onClick={() => setKid(null)}>Cambia</button></div>
+          ) : chi?.id != null && (
+            <>
+              <div className="ua-row"><span className="label">Improvvisa</span>
+                <span className="small muted">Il livello richiesto lo conferma il Master.</span>
+                <button type="button" className="btn ghost tv-mini" onClick={() => { setImpMode(false); setImp(null); }}>Cambia</button></div>
+              <div className="scroll-y" style={{ maxHeight: "50vh" }}><ComponiImprovvisato pgId={chi.id} onChange={setImp} /></div>
+            </>
+          )}
 
           {serveBersaglio(lato) && (
             <div className="ua-row ua-targets"><span className="label" title="Uno o più bersagli: clic per scegliere o togliere">Su chi</span>
@@ -219,7 +243,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
             </div>
           )}
 
-          <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
+          {ab && <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />}
           {pv?.paradigma?.overcast && (
             <p className="hint warn" role="status">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>
           )}
@@ -245,13 +269,14 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
             <details className="ua-steps"><summary className="xs">Come è calcolato</summary>
               <ul className="xs mono scroll-y">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul></details>
           )}
-          {usiRimasti(ab) && <p className="xs muted">{usiRimasti(ab)}</p>}
+          {ab && usiRimasti(ab) && <p className="xs muted">{usiRimasti(ab)}</p>}
+          {!ab && !master && <p className="xs muted">Il livello richiesto lo giudica il Master: la stima la vedi, il lancio lo applica lui.</p>}
           <div className="ua-act">
             {(lista?.tiri_a_mano ?? master) && (
               <button type="button" className="btn ghost" aria-pressed={mine} onClick={() => setTiroIo((m) => !m)}>{mine ? "Tira il server" : "Tiro io i dadi"}</button>
             )}
-            <button type="button" className="btn primary" disabled={busy || lavoro || !ready || !!inRicarica(ab) || !!pvErr} onClick={go}>
-              {inRicarica(ab) ? `In ricarica (${inRicarica(ab)})` : mine ? "Applica" : "Tira e applica"}
+            <button type="button" className="btn primary" disabled={busy || lavoro || !ready || (ab ? !!inRicarica(ab) : !master) || !!pvErr} onClick={go}>
+              {ab && inRicarica(ab) ? `In ricarica (${inRicarica(ab)})` : mine ? "Applica" : "Tira e applica"}
             </button>
           </div>
           {master && !fisso && <p className="xs muted">Stima e applicazione sono la stessa operazione: «Applica» scrive sulle schede.</p>}

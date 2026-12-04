@@ -1,6 +1,7 @@
 /* Il gesto unico (D224): `/api/gesto`. Chi usa quale abilità su quali bersagli, stimato o applicato. */
 import { request } from "./client";
 import type { CombatAbility, ParadigmCheck } from "./scontri";
+import type { Definizione } from "./improvvisati";
 import type { Character } from "./types";
 import type { BersaglioGesto, Entita } from "../lib/gesto";
 
@@ -42,6 +43,8 @@ export interface Ipotesi { grado?: number; bonus_danni?: number; risorse_piene?:
 export interface CorpoGesto {
   chi: BersaglioGesto; abilita?: string; nodi?: number[]; bersagli: BersaglioGesto[]; tiri?: Record<string, number>;
   ipotesi?: Ipotesi;
+  /** D401: un incantesimo dato al momento, al posto di `abilita` (la stima è di tutti, applicarlo è del Master). */
+  improvvisato?: Definizione;
 }
 
 /** L'esito di una rettifica del Master (D225): il valore di prima e di adesso; con un PG, la sua scheda. */
