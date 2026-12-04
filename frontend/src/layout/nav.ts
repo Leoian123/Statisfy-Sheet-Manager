@@ -1,6 +1,6 @@
 /* Mappa della navigazione: poche sezioni per ruolo, sottoschede dentro ogni sezione.
    Una funzione nuova entra come sottoscheda di una sezione esistente, non come voce di menu nuova.
-   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, mappa dei legami, regni)
+   Giocatore: Personaggio · Gioca · Richieste · Diario (pagine, calendario, mappa dei legami, regni)
    Master:    Tavolo · Richieste · Personaggi · Mondo (Forgia, Abilità, Catalogo, PNG, Legami, Visione, Simulatore) · Campagna */
 
 export type Role = "master" | "player";
@@ -72,9 +72,10 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
       },
       {
         key: "campagna", label: "Campagna", icon: "flag", to: "/master",
-        match: (p) => p === "/master" || p.startsWith("/master/amministrazione") || p.startsWith("/master/missioni") || p.startsWith("/master/regni") || p.startsWith("/master/organizzazioni") || p.startsWith("/diario"),
+        match: (p) => p === "/master" || p.startsWith("/master/amministrazione") || p.startsWith("/master/missioni") || p.startsWith("/master/regni") || p.startsWith("/master/organizzazioni") || p.startsWith("/master/calendario") || p.startsWith("/diario"),
         tabs: [
           { label: "Sessioni e regole", to: "/master", end: true },
+          { label: "Calendario", to: "/master/calendario" },
           { label: "Missioni", to: "/master/missioni" },
           { label: "Regni", to: "/master/regni" },
           { label: "Organizzazioni", to: "/master/organizzazioni" },
@@ -98,8 +99,8 @@ export function sections({ role, charId, tickets, battle }: NavCtx): NavSection[
     richieste,
     {
       key: "diario", label: "Diario", icon: "book", to: "/diario",
-      match: (p) => p.startsWith("/diario") || p.startsWith("/legami") || p.startsWith("/regni"),
-      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Legami", to: "/legami" }, { label: "Regni", to: "/regni" }],
+      match: (p) => p.startsWith("/diario") || p.startsWith("/legami") || p.startsWith("/regni") || p.startsWith("/calendario"),
+      tabs: [{ label: "Pagine", to: "/diario" }, { label: "Calendario", to: "/calendario" }, { label: "Legami", to: "/legami" }, { label: "Regni", to: "/regni" }],
     },
   ];
 }

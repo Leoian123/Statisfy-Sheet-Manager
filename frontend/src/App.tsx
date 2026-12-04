@@ -30,6 +30,7 @@ import { Regni } from "./pages/Regni";
 import { RegniMaster } from "./pages/RegniMaster";
 import { OrganizzazioniMaster } from "./pages/OrganizzazioniMaster";
 import { Visione } from "./pages/Visione";
+import { Calendario } from "./pages/Calendario";
 
 export function App() {
   return (
@@ -68,6 +69,7 @@ function Gate() {
           <Route path="/diario" element={<Diario />} />
           <Route path="/legami" element={<Legami />} />
           <Route path="/regni" element={<Regni />} />
+          <Route path="/calendario" element={<Calendario />} />
           <Route path="/richieste" element={<Richieste />} />
           <Route path="/richieste/incanto" element={<Incanto />} />
           <Route path="/account" element={<Account />} />
@@ -83,6 +85,7 @@ function Gate() {
           <Route path="/master/regni" element={<MasterOnly><RegniMaster /></MasterOnly>} />
           <Route path="/master/organizzazioni" element={<MasterOnly><OrganizzazioniMaster /></MasterOnly>} />
           <Route path="/master/visione" element={<MasterOnly><Visione /></MasterOnly>} />
+          <Route path="/master/calendario" element={<MasterOnly><Calendario /></MasterOnly>} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

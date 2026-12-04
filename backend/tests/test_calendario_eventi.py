@@ -45,7 +45,7 @@ def test_un_evento_del_mondo_con_durata_non_avvisa(client, master):
     voci = _di(vm, ev["id"])
     assert [v["ora"] for v in voci] == [T0 - 3 * GIORNO, T0 + 27 * GIORNO, T0 + 57 * GIORNO]
     assert voci[0]["quando"] == "in_corso" and voci[0]["fine"] == T0 + 2 * GIORNO and voci[0]["stato"] == ""
-    assert voci[0]["entita"] == [] and voci[0]["testo"] == "il mondo: La fiera d'autunno"
+    assert voci[0]["entita"] == [] and voci[0]["testo"] == "La fiera d'autunno"
     # il giocatore non lo sa finché non è pubblico
     assert not _di(_voci(client, p1), ev["id"])
     _ok(client.patch(f"{I}/{ev['id']}", json={"pubblico": True}, headers=master))
@@ -124,7 +124,7 @@ def test_la_richiesta_di_un_evento_del_mondo(client, master):
         "esito": "accettata_modificata", "contenuto": {**tk["contenuto"], "testo": "La luna di sangue"}},
         headers=master))
     vm = _voci(client, master, genere="evento")
-    assert len(vm) == 1 and vm[0]["testo"] == "il mondo: La luna di sangue" and vm[0]["fine"] == T0 + 11 * GIORNO
+    assert len(vm) == 1 and vm[0]["testo"] == "La luna di sangue" and vm[0]["fine"] == T0 + 11 * GIORNO
     iid = vm[0]["dato"]["id"]
     # chi l'ha proposto lo sa, l'altro no
     assert _di(_voci(client, p1), iid)
@@ -135,4 +135,4 @@ def test_la_richiesta_di_un_evento_del_mondo(client, master):
     tk2 = _ok(client.post(f"{E}/proposte", json={"pg_id": 1, "testo": "Il giubileo", "prossima_ora": T0 + 20 * GIORNO,
                                                   "pubblico": True}, headers=p1), 201)
     _ok(client.post(f"/api/tickets/{tk2['id']}/decisione", json={"esito": "accettata"}, headers=master))
-    assert any(v["testo"] == "il mondo: Il giubileo" for v in _voci(client, p2, genere="evento"))
+    assert any(v["testo"] == "Il giubileo" for v in _voci(client, p2, genere="evento"))

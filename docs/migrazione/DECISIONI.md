@@ -3360,6 +3360,13 @@ L'autore (04/12), sul passo 3 dello studio del calendario ([STUDIO_CALENDARIO.md
 - **Il giocatore propone un evento del mondo** con una richiesta; accettata, l'evento nasce del mondo e **il PG che l'ha proposto lo conosce**. Agli altri lo rivela il Master.
 - **Un evento del Master può essere pubblico**: come una relazione pubblica (D308) lo sanno tutti; il Master può negarlo a qualcuno.
 
+## D384 — Il calendario, passo 4: la vista
+
+L'autore (04/12), sul passo 4 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)):
+
+- **Una pagina e un riquadro**: la pagina «Calendario» con mese, settimana e agenda (per il Master in Campagna, per il giocatore nel Diario, con un suo PG), e sulla plancia del Master e su quella del PG un riquadro compatto «Prossimamente» con le prossime voci e il conto alla rovescia, che apre la pagina.
+- **La settimana è quella del calendario mostrato**; un calendario senza giorni della settimana (Aethermoor oggi) la conta di 7 giorni dal primo del mese (1–7, 8–14…, l'ultima più corta), e il suo mese si dispone su 7 colonne.
+
 ---
 
 ## Scelte tecniche
@@ -5544,6 +5551,18 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5036. **La richiesta di un evento** è una decisione «evento» (`tickets.decisione_tipo` lo ammette): l'ora si fissa quando il giocatore la propone («fra 10 giorni» da allora, non da quando il Master decide). Accettata, l'evento nasce del mondo, non avvisa, e il PG che l'ha proposto lo sa (una visione del Master, con la nota).
 5037. **Un evento del mondo con «avvisami»** compare fra gli avvisi dei regni senza regno (come un innesco di un vassallaggio senza regni); registrato non va in nessuna storia.
 5038. **L'interfaccia** per ora conosce i tipi (`api/inneschi.ts`, `api/calendario.ts`, «Evento proposto» fra le richieste, il cui contenuto si mostra e si ritocca come testo); le maschere sono del passo 4. I test sono in `backend/tests/test_calendario_eventi.py`.
+
+**D384 — la vista del calendario (il calendario, passo 4)**
+
+5040. **La disposizione è una libreria pura** (`frontend/src/lib/vistaCalendario.ts`, provata in `tests/vistaCalendario.test.ts`): i giorni, la griglia del mese, la settimana, gli spostamenti, la finestra da chiedere al server, dove va ogni voce, il conto alla rovescia. Le date le legge `lib/calendario.ts`, chi vede che cosa il server: la vista non decide nessun caso.
+5041. **Una voce che dura** sta nel giorno in cui comincia (▸) e in quello in cui finisce (◂); se finisce lo stesso giorno, una volta sola. Se è cominciata prima del periodo mostrato (una relazione, una missione in corso) sta sopra la griglia, «In corso», non su ogni giorno.
+5042. **Il conto alla rovescia** è in tempo di gioco, con le due unità più grandi che ci stanno («fra 3 giorni e 4 ore», un anno = 360 giorni); si aggiorna quando l'orologio si muove (il riquadro rilegge ogni 30 secondi).
+5043. **Il calendario della griglia** è il principale; se ce n'è più d'uno si sceglie. L'ora di una voce è letta in quello. Il dettaglio di una voce dice la data in tutti i calendari.
+5044. **L'agenda** mostra 30 giorni dal giorno scelto, solo quelli con qualcosa (e l'adesso); un giorno del mese con più di tre voci dice «+N altre» e apre l'agenda su quel giorno.
+5045. **Chi guarda**: il Master «Tutto» o «Come» un PG; il giocatore con un suo PG (se ne ha più d'uno sceglie). Il riquadro sulla plancia del PG guarda con quel PG.
+5046. **Gli eventi dalla vista**: «Nuovo evento» (o doppio clic su un giorno) apre la maschera sul giorno scelto alle 08:00. Il Master sceglie di chi (il mondo, un'organizzazione, un PG), pubblico e «avvisami»; il giocatore un evento personale o la proposta al Master (pubblico e il perché). Un clic su un evento che chi guarda può cambiare (il Master tutti, il giocatore i suoi) dà «Cambia» ed «Elimina»; il Master ha anche il collegamento alla Visione per rivelarlo.
+5047. **Il testo di un evento del mondo** nel calendario è il solo testo, senza «il mondo:» davanti.
+5048. **Le rotte**: `/master/calendario` (Campagna → Calendario) e `/calendario` (Diario → Calendario), `?pg=` sceglie il PG.
 
 ## Domande aperte
 

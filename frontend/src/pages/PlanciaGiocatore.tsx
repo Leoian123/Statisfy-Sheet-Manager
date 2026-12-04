@@ -32,6 +32,7 @@ import { useBusy, useCharacter } from "../lib/useCharacter";
 import { usePolling } from "../lib/usePolling";
 import { BattleBanner } from "../components/combat/BattleBanner";
 import { MissioniPlancia } from "../components/missioni/Giocatore";
+import { Prossimamente } from "../components/calendario/Prossimamente";
 import "../styles/tavolo.css";
 import "../styles/gioco.css";
 
@@ -311,6 +312,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
           </div>
           {/* le missioni in corso con gli obiettivi fatti, in sola lettura (passo 3): il resto è nella scheda */}
           <MissioniPlancia pgId={c.id} />
+          {/* D379: il calendario di ciò che il PG sa, le prossime voci (passo 4) */}
+          <Prossimamente master={user?.role === "master"} pgId={c.id} />
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
             {/* le abilità del catalogo che il PG conosce (passo 7b); usarle da qui arriva con il passo 7c */}
             <AbilitaPersonaggio tipo="pg" id={c.id} nome={c.name} lista={c.abilita} master={user?.role === "master"} proprietario={user?.role !== "master"} max="300px" insight={c.insight}

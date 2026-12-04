@@ -30,6 +30,7 @@ import { Rettifica } from "../components/Rettifica";
 import { OggettiDiChiunque } from "../components/oggetti/GestioneOggetti";
 import { Promemoria } from "../components/missioni/Promemoria";
 import { AvvisiRegni } from "../components/regni/Avvisi";
+import { Prossimamente } from "../components/calendario/Prossimamente";
 import "../styles/forge.css";
 import "../styles/plancia.css";
 import "../styles/tavolo.css";
@@ -118,6 +119,8 @@ export function Plancia() {
           <Promemoria onEvidenti={setEvidenti} />
           {/* D301, D302: gli avvisi dei regni (successioni, inneschi scattati, relazioni da vedere), discreti */}
           <AvvisiRegni plancia />
+          {/* D379: il calendario, le prossime voci con il conto alla rovescia (passo 4) */}
+          <Prossimamente master />
           <AskPanel board={board} reqs={reqs} ask={askPc} onChanged={refreshTable} />
           <section className="win pl-sec" data-sec="tiri" aria-labelledby="pl-rl">
             <header className="win-h" id="pl-rl">Registro dei tiri<span className="spacer" /><span className="chip muted">{rolls?.length ?? 0}</span></header>

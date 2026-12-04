@@ -336,7 +336,8 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   è ciò che il Master rivela nella visione. Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
   suo PG (`pg_id`, altrimenti il primo; un PG non suo: 404) e vede ciò che quel PG sa. Oltre 3000 voci `troncato`.
   `evento` (D383): ogni volta di un evento; con una durata `fine` è la fine, e compare anche se è cominciato prima
-  della finestra. Un evento pubblico lo sanno tutti.
+  della finestra. Un evento pubblico lo sanno tutti. Il testo di un evento del mondo è il solo testo (degli altri
+  inneschi «chi lo possiede: testo»).
 - **Gli eventi personali** (D383, `app/eventi.py`): `GET /api/calendario/eventi` → `Innesco[]` (gli eventi dei PG di
   chi chiede). `POST /api/calendario/eventi` `{pg_id, testo, prossima_ora? | tra_s?, ogni_s?, durata_s?}` → `Innesco`
   (201): un evento del PG, che non avvisa il Master. `PATCH /api/calendario/eventi/{id}` `{testo?, prossima_ora?,

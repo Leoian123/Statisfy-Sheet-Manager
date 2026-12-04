@@ -1,0 +1,83 @@
+/* Il calendario (D379, passo 4): mese, settimana, agenda; il riquadro «Prossimamente» sulle plance.
+   Righe compatte, il dettaglio al passaggio; le liste lunghe scorrono dentro il loro riquadro. */
+.cl-pagina { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cl-vista { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+.cl-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.cl-modi, .cl-nav { display: inline-flex; align-items: center; gap: 4px; }
+.cl-modi .btn.on { border-color: var(--gold); color: var(--gold); }
+.cl-titolo { margin-left: 6px; white-space: nowrap; }
+.cl-barra .input.cl-sel { flex: 0 1 auto; width: auto; max-width: 16em; }
+.cl-filtri { display: flex; flex-wrap: wrap; gap: 4px; }
+.cl-g { cursor: pointer; opacity: .65; }
+.cl-g.on { opacity: 1; border-color: var(--cl-c, var(--gold)); color: var(--cl-c, var(--gold)); }
+
+/* i colori dei generi: una tinta per genere, sempre tenue */
+.g-missione { --cl-c: #6fa8ff; }
+.g-scadenza { --cl-c: #ff7a7a; }
+.g-innesco { --cl-c: #c9a4ff; }
+.g-evento { --cl-c: var(--gold); }
+.g-mandato { --cl-c: #ffb36b; }
+.g-vassallaggio { --cl-c: #7fd1b9; }
+.g-relazione { --cl-c: #8fd17f; }
+.g-storia { --cl-c: #b0b4c8; }
+.g-reputazione { --cl-c: #f28fc9; }
+.g-posizione { --cl-c: #8fc3d1; }
+
+.cl-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+.cl-corpo.con-lato { grid-template-columns: minmax(0, 1fr) minmax(240px, 320px); }
+.cl-centro { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 860px) { .cl-corpo.con-lato { grid-template-columns: minmax(0, 1fr); } }
+
+.cl-incorso { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cl-incorso .cl-voce { width: auto; max-width: 22em; }
+
+.cl-mese, .cl-settimana { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-sett, .cl-riga-mese { display: grid; grid-template-columns: repeat(var(--cl-col, 7), minmax(0, 1fr)); gap: 2px; }
+.cl-sett > span { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-giorno {
+  min-width: 0; min-height: 84px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2);
+  display: flex; flex-direction: column; gap: 2px; cursor: pointer;
+}
+.cl-settimana .cl-giorno { min-height: 260px; }
+.cl-giorno.vuoto { background: transparent; border-color: transparent; cursor: default; }
+.cl-giorno.fuori { opacity: .4; }
+.cl-giorno.oggi { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-soft); }
+.cl-giorno.cursore { background: var(--gold-soft); }
+.cl-num { display: flex; justify-content: space-between; gap: 4px; font-size: .8rem; color: var(--muted); }
+.cl-giorno.oggi .cl-num > span:first-child { color: var(--gold); font-weight: 700; }
+.cl-voci { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow: hidden; }
+
+.cl-voce {
+  display: flex; align-items: baseline; gap: 4px; width: 100%; min-width: 0; padding: 1px 4px; border: 0; border-radius: 3px;
+  border-left: 3px solid var(--cl-c, var(--line-strong)); background: color-mix(in srgb, var(--cl-c, var(--line)) 14%, transparent);
+  color: inherit; font: inherit; font-size: .78rem; text-align: left; cursor: pointer;
+}
+.cl-voce:hover, .cl-voce.scelta { background: color-mix(in srgb, var(--cl-c, var(--line)) 30%, transparent); }
+.cl-voce.q-passato { opacity: .6; }
+.cl-ora { flex: none; font-size: .72rem; color: var(--muted); }
+.cl-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-altre { border: 0; background: none; padding: 0 4px; text-align: left; cursor: pointer; }
+
+.cl-agenda { display: flex; flex-direction: column; gap: 8px; }
+.cl-ag-giorno { display: flex; flex-direction: column; gap: 2px; }
+.cl-ag-data { margin: 0; font-size: .85rem; color: var(--muted); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.cl-ag-giorno.oggi .cl-ag-data { color: var(--gold); }
+.cl-ag-riga { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.cl-ag-quando { white-space: nowrap; }
+
+.cl-lato { position: sticky; top: 8px; }
+.cl-dett p { margin: 0 0 6px; }
+.cl-date { margin: 0 0 6px; padding-left: 1em; }
+.cl-modulo { display: flex; flex-direction: column; gap: 8px; }
+.cl-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cl-riga { display: flex; flex-wrap: wrap; gap: 8px; }
+.cl-spunta { display: inline-flex; gap: 6px; align-items: center; }
+.cl-scelta { display: flex; flex-direction: column; gap: 2px; }
+.cl-azioni { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* «Prossimamente» sulle plance */
+.cl-pr-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.cl-pr-riga { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.cl-pr-g { align-self: stretch; border-radius: 2px; background: var(--cl-c, var(--line-strong)); }
+.cl-pr-quando { white-space: nowrap; }

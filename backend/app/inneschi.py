@@ -470,7 +470,7 @@ def _voci_calendario(db: Session, f, lettore) -> list[dict]:
         if bt:
             ents.append({"tipo": "regno" if bt == "organizzazione" else bt, "id": bid, "nome": nome_entita(db, bt, bid)})
         a = _azione(i.azione)
-        testo = f"{nome_entita(db, pt, pid)}: {i.testo or a.nome}"
+        testo = i.testo or a.nome if pt == MONDO else f"{nome_entita(db, pt, pid)}: {i.testo or a.nome}"
         dur = i.durata_s or 0
         da = CAL.Finestra(max(0, f.da - dur), f.a, f.adesso)  # un evento cominciato prima che dura ancora
         for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, da):
