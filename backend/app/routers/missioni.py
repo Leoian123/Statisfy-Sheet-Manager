@@ -1,7 +1,7 @@
 """Le missioni (D244–D284): tutte le rotte passano da app/missioni.py, l'unico che legge e scrive le tabelle.
 
-Leggono tutti, ognuno ciò che conosce (D250): il Master tutto, il giocatore solo ciò che i suoi PG conoscono (il resto
-non si manda affatto; D271: solo attraverso i PG, gli immortali). Scrive solo il Master (D246). Il giocatore propone
+Leggono tutti, ognuno ciò che conosce (D250): il Master tutto, il giocatore solo ciò che conosce il PG con cui guarda
+(D371, D373: `?pg_id=`, senza il suo primo PG; niente unione; il resto non si manda affatto; D271: solo attraverso i PG, gli immortali). Scrive solo il Master (D246). Il giocatore propone
 una missione con una richiesta (D254) e condivide una missione a cui ha accesso (D267, D274).
 
 - `GET /api/missioni`, `GET /api/missioni/{id}`: le missioni (il Master: con partecipazioni, resoconti, chi conosce,
@@ -113,9 +113,11 @@ def voci(db: Session = Depends(get_db)):
 
 
 @router.get("/{mid}")
-def dettaglio(mid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def dettaglio(mid: int, pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """La missione; con `pg_id` ciò che ne conosce quel PG (D371: si guarda con un PG; senza, il primo di chi
+    chiede)."""
     try:
-        return MS.dettaglio(db, user, mid)
+        return MS.dettaglio(db, user, mid, [MS.pg_di(db, user, pg_id)] if pg_id is not None else None)
     except ERRORI as e:
         raise _errore(e) from None
 

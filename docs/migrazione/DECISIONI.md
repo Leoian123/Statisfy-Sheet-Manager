@@ -3258,6 +3258,14 @@ L'autore (03/12), sul passo 3 di D354:
 - **Analisi rivela solo a chi la usa**: chi la lancia vede intero il bersaglio finché dura lo status «Rivelato»; nessun altro. Il registro dice solo che è analizzato.
 - **Gli status nascosti (D53) restano del Master**: nessuna percezione li scopre; si mostrano come oggi.
 
+## D373 — Il narrativo nella visione: legami, missioni, regni
+
+L'autore (04/12), sul passo 4 di D354:
+
+- **Ciò che è pubblico è il grado di partenza del dato**: una missione pubblica (D250) e una relazione fra regni pubblica (D308) le sanno tutti; il Master può negarle a un PG o a un'organizzazione («tutti tranne lui») o rivelarne una segreta a chi sceglie, con la visione.
+- **Le copie della condivisione restano** (D267, D274): la copia di obiettivi e finali è lo stato della nuova partecipazione, non conoscenza; un elemento che chi condivide non conosce arriva ancora come segreto. Solo «chi conosce cosa» passa alla visione.
+- **Si guarda con un PG scelto** (D371): la pagina delle missioni e quella dei regni guardano con un PG; senza PG indicato il server usa il primo PG del giocatore, mai l'unione di ciò che sanno i suoi PG.
+
 ---
 
 ## Scelte tecniche
@@ -5345,6 +5353,17 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4945. **Il minimo e il massimo della stima** restano: sono la previsione dell'azione di chi agisce (il suo danno, la sua probabilità) e la soglia per colpire e i lanci, che dicono le difese del bersaglio, sono già `null` a chi non le vede (4937). Chiude il terzo punto di 4938.
 4946. **Gli status nascosti** (D53, D372): il punto di partenza di un'istanza resta `visibile_al_giocatore`; le passive «percepire» non toccano le istanze (solo i campi dei portatori).
 4947. **I test** sono in `backend/tests/test_visione_percepire.py`.
+
+### D354, D373: la visione, passo 4 — legami, missioni, regni (4950–4959)
+
+4950. **Il narrativo è un dato della visione** (revisione 0083): `visione` ha sei colonne nuove (`di_legame_id`, `di_segreto_id`, `di_missione_id`, `di_obiettivo_id`, `di_finale_id`, `di_relazione_id`), ognuna con la sua FK in cascata, contate nel CHECK `dato`. È sì/no: grado 0 o 3, campo vuoto; percepire e celare non lo toccano.
+4951. **Conversione**: `legami.visibile_a` (con «alcuni»), `segreti_legami.rivelato_a` e le righe di `missione_conoscenza` diventano righe del Master (esatto; «non conosce» = nulla), con lo stesso osservatore; un id di PG che non c'è più si perde. Poi spariscono `legami.visibilita`, `legami.visibile_a`, `segreti_legami.rivelato_a` e la tabella `missione_conoscenza`. All'indietro tornano dalle righe (quelle che prima non esistevano, come un'organizzazione su un legame o una relazione fra regni, si perdono con il registro). Rieseguite dopo la 0083, la 0060 non rifà `missione_conoscenza`, la 0070 non la cerca e la 0080 non tocca `legami.visibilita`.
+4952. **Il lettore** (`visione.Lettore.fonti`): sul narrativo la riga del Master vince (la sua, poi la più alta delle sue organizzazioni: la stessa regola di prima per le missioni, D266); senza riga decide il modulo del dato (`_narrativo`): l'autore di un legame ne è parte; una missione, un obiettivo o un finale li conosce chi li conosce per la regola di partenza di app/missioni.py (`conosce_per_regola`: titolari, committente, origine, `pubblica`, segreti); una relazione `pubblica` ha partenza esatta; altrimenti nulla. «Saperlo da un altro» vale come sempre.
+4953. **Le missioni** tengono la loro logica (`_Lettore`: la missione prima degli obiettivi, i segreti, le partecipazioni) e leggono le righe del Master dalla visione (`Lettore.del_master`); `PUT /api/missioni/conoscenza` scrive o toglie una riga di visione; `per_master` elenca le righe come prima (`conoscenza`, stessa forma).
+4954. **I legami**: `Ctx.lettore`, `rivelati` e `rivela_a` (routers/legami.py); le rotte mantengono `visibilita`, `visibile_a` e `rivelato_a` nelle risposte del Master, ricavati dalle righe dei PG, e le scrivono come righe. Una riga a un'organizzazione si scrive con `PUT /api/visione` (il dato `legame` o `segreto`) e vale per i membri. Eliminato un PG, le sue righe se ne vanno con la FK (via la pulizia a mano in `characters.py`).
+4955. **I regni**: `pubblico`, `pubblici` e le rotte `/api/regni/pubblici` ricevono il PG che guarda (`?pg_id=`; il giocatore senza: il suo primo PG; il Master senza: nessuno, cioè ciò che è pubblico); le relazioni passano dal lettore (`_relazioni(lettore=…)`).
+4956. **Niente unione** (D371, D373): `missioni.pg_che_guarda` (il primo PG di chi chiede) sostituisce l'unione in `elenco`, `dettaglio`, `note` e `storico_per_giocatore`; `GET /api/missioni/{id}` accetta `?pg_id=`. Le offerte e i seggi restano di tutti i PG del giocatore: sono ciò che fanno, non ciò che sanno (`pg_dell_utente`). La pagina dei regni passa il PG scelto; quella delle missioni lo passava già.
+4957. **I test** sono in `backend/tests/test_visione_narrativo.py` (con la revisione 0083 avanti e indietro); `test_legami.py` aggiornato (le righe che se ne vanno con il PG).
 
 ## Domande aperte
 

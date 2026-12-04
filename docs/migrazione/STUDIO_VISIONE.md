@@ -1,6 +1,6 @@
 # Studio — D354, la visione: chi vede cosa, con che grado, perché
 
-Stato: passi 1, 2 e 3 fatti (03/12/2026; D372, scelte tecniche 4920–4947), passi 4–5 da fare. Riferimenti: D354, D53, D231, D243, D245, D247, D250, D252, D267,
+Stato: passi 1, 2, 3 e 4 fatti (03–04/12/2026; D372, D373, scelte tecniche 4920–4957), passo 5 da fare. Riferimenti: D354, D53, D231, D243, D245, D247, D250, D252, D267,
 D274, D279, D285, D308, D328, D336, D353, D370. Le scelte da approvare sono in fondo (§8).
 
 Già deciso dall'autore il 03/12:

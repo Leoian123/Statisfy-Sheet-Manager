@@ -9,7 +9,12 @@ intero (tutto). Un dato sì/no (uno status) usa solo nulla ed esatto.
 un'organizzazione ne ereditano le visioni finché ne fanno parte (D371). Il Master guarda con `master=True`: vede tutto.
 
 **Il dato**: un portatore (PG, PNG, esemplare) e un suo campo (`CAMPI`; `""` = il portatore in sé), oppure
-un'istanza di status (campo sempre `""`).
+un'istanza di status (campo sempre `""`), oppure un dato del **narrativo** (D373, revisione 0083): un legame, un
+segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni. Il narrativo è sì/no (nulla o
+esatto, campo sempre `""`): il Master lo rivela o lo nega con una riga; chi ne è parte e il grado di partenza li dice
+il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py), chi conosce una missione per la
+regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
+né celare sul narrativo.
 
 **Le fonti**, il grado che vale è il più alto fra tutte, tranne la prima che vince su tutto:
 1. **il Master rivela** (riga `master`): vince su ogni altra fonte, anche se abbassa. La riga del PG vince su quelle
@@ -45,7 +50,8 @@ from . import famigli, gruppi, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import _CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Npc, Regno, StatusIstanza, Visione, Voce
+from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Legame, Missione, MissioneFinale,
+                     MissioneObiettivo, Npc, Regno, RegnoRelazione, SegretoLegame, StatusIstanza, Visione, Voce)
 
 GRADI = ("nulla", "esiste", "minimo", "esatto", "intero")
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(GRADI))
@@ -60,7 +66,12 @@ CAMPI_DEI_COMPAGNI = ("vita", "risorse")
 OSSERVATORI = {"pg": (Character, "pg_id"), "npc": (Npc, "npc_id"), "creatura": (CreaturaIstanza, "creatura_id"),
                "organizzazione": (Regno, "regno_id")}
 DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (CreaturaIstanza, "di_creatura_id"),
-        "status": (StatusIstanza, "di_status_id")}
+        "status": (StatusIstanza, "di_status_id"),
+        # il narrativo (D373): sì/no, senza campo
+        "legame": (Legame, "di_legame_id"), "segreto": (SegretoLegame, "di_segreto_id"),
+        "missione": (Missione, "di_missione_id"), "obiettivo": (MissioneObiettivo, "di_obiettivo_id"),
+        "finale": (MissioneFinale, "di_finale_id"), "relazione": (RegnoRelazione, "di_relazione_id")}
+NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -111,6 +122,16 @@ def _nome(db: Session, x) -> str:
     if isinstance(x, StatusIstanza):
         voce = db.get(Voce, x.status_id)
         return x.etichetta or (voce.nome if voce else f"status {x.id}")
+    if isinstance(x, Legame):
+        return f"legame {x.da} → {x.a}"
+    if isinstance(x, SegretoLegame):
+        return f"segreto del legame {x.legame_id}"
+    if isinstance(x, Missione):
+        return x.titolo
+    if isinstance(x, (MissioneObiettivo, MissioneFinale)):
+        return x.testo if isinstance(x, MissioneObiettivo) else x.titolo
+    if isinstance(x, RegnoRelazione):
+        return f"relazione fra {OR.nome_org(db, x.regno_id)} e {OR.nome_org(db, x.altro_id)}"
     from .status_istanze import nome_di
     return nome_di(x)
 
@@ -123,6 +144,11 @@ def chiave_api(db: Session, x, *, dato_: bool = False) -> dict:
 
 def _chiave(oss, dat, campo: str, fonte: str) -> str:
     return f"{_COL_OSS[type(oss)]}:{_id(oss)}|{_COL_DATO[type(dat)]}:{_id(dat)}|{campo}|{fonte}"
+
+
+def chiave_di(oss, dat, campo: str = "", fonte: str = MASTER) -> str:
+    """La chiave unica di una riga (per trovarla senza conoscerne l'id)."""
+    return _chiave(oss, dat, campo, fonte)
 
 
 # ---------------------------------------------------------------- lettura
@@ -256,7 +282,9 @@ class Lettore:
             return [m]
         out: list[_Fonte] = []
         oss, db = self.oss, self.db
-        if isinstance(dat, StatusIstanza):
+        if isinstance(dat, NARRATIVO):
+            out += _narrativo(self, dat)
+        elif isinstance(dat, StatusIstanza):
             g = ESATTO if dat.visibile_al_giocatore else NULLA
             out.append(_Fonte("partenza", g, "Uno status visibile." if g else "Uno status nascosto (D53)."))
         else:
@@ -304,6 +332,38 @@ class Lettore:
     def grado(self, dat, campo: str = "") -> int:
         return self.fonti(dat, campo)[0].grado
 
+    def del_master(self, dat, campo: str = "") -> int | None:
+        """Il grado della riga del Master che vale per chi guarda (la sua, altrimenti la più alta delle sue
+        organizzazioni); None = nessuna riga. Per i moduli del narrativo, che decidono il resto (D373)."""
+        if self.master:
+            return INTERO
+        m = self._del_master(dat, campo)
+        return m.grado if m is not None else None
+
+    def conosce(self, dat) -> bool:
+        """Un dato sì/no (il narrativo, D373): chi guarda lo conosce?"""
+        return self.grado(dat) >= ESATTO
+
+
+def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
+    """Chi è parte di un dato del narrativo e il suo grado di partenza (D373): lo dice il modulo di quel dato. Senza
+    nessuno dei due, la partenza è nulla."""
+    db, oss = lettore.db, lettore.oss
+    out: list[_Fonte] = []
+    if isinstance(dat, Legame):
+        if isinstance(oss, Character) and dat.char_id == oss.id:
+            out.append(_Fonte("parte", ESATTO, "È nella sua mappa: l'ha scritto lui."))
+    elif isinstance(dat, (Missione, MissioneObiettivo, MissioneFinale)):
+        if isinstance(oss, Character):
+            from . import missioni as MS  # import locale: missioni legge la visione
+            if MS.conosce_per_regola(db, oss, dat):
+                out.append(_Fonte("parte", ESATTO, "La conosce per la regola di partenza delle missioni (D250)."))
+    elif isinstance(dat, RegnoRelazione) and dat.pubblica:
+        out.append(_Fonte("partenza", ESATTO, "Una relazione pubblica: la sanno tutti (D308)."))
+    if not out:
+        out.append(_Fonte("partenza", NULLA, "Il grado di partenza: nessuno lo sa."))
+    return out
+
 
 def _n(x: float) -> str:
     return str(int(x)) if float(x).is_integer() else f"{x:g}"
@@ -311,11 +371,14 @@ def _n(x: float) -> str:
 
 def _controlla(dat, campo: str) -> None:
     if type(dat) not in _COL_DATO:
-        raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare o un'istanza di status.")
+        raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
+                               "missione, un obiettivo, un finale o una relazione fra regni.")
     if campo not in CAMPI:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
         raise VisioneNonValida("Di uno status si vede lo status in sé: nessun campo.")
+    if isinstance(dat, NARRATIVO) and campo:
+        raise VisioneNonValida("Del narrativo si vede il dato in sé: nessun campo.")
 
 
 def grado(db: Session, oss, dat, campo: str = "", *, master: bool = False) -> int:
@@ -375,6 +438,8 @@ def rivela(db: Session, oss, dat, campo: str, g: int, *, fonte: str = MASTER, da
         raise VisioneNonValida(f"Fonte sconosciuta: «{fonte}» (oggi: {', '.join(FONTI)}).")
     if isinstance(g, bool) or not isinstance(g, int) or not NULLA <= g <= INTERO:
         raise VisioneNonValida(f"Il grado va da {NULLA} ({GRADI[NULLA]}) a {INTERO} ({GRADI[INTERO]}).")
+    if isinstance(dat, NARRATIVO) and g not in (NULLA, ESATTO):
+        raise VisioneNonValida("Il narrativo è sì/no: grado 0 (nulla) o 3 (esatto).")
     if da is not None and (fonte != ALTRI or not isinstance(da, (Character, Npc))):
         raise VisioneNonValida("Chi l'ha detto si indica solo per «saperlo da un altro», ed è un PG o un PNG.")
     nota = str(nota or "").strip()

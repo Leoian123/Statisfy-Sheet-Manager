@@ -38,7 +38,8 @@ def _colonne(conn, tabella: str) -> set[str]:
 def upgrade() -> None:
     conn = op.get_bind()
     ins = sa.inspect(conn)
-    if ins.has_table("legami"):
+    # rieseguita dopo la 0083 (D373: chi vede un legame sta nella visione) la colonna non c'è più: nulla da fare
+    if ins.has_table("legami") and "visibilita" in {c["name"] for c in ins.get_columns("legami")}:
         n = conn.execute(sa.update(legami).where(legami.c.visibilita == "tutti")
                          .values(visibilita="nessuno", visibile_a=[])).rowcount
         log.info("0080: %s legami «visibili a tutti» tornano visibili solo all'autore e al Master.", n)

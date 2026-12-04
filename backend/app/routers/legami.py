@@ -4,8 +4,10 @@ PNG e persone scritte a mano.
 - Ogni giocatore compone la mappa del proprio PG: i legami che scrive stanno nella sua mappa (`char_id`).
   Può collegare qualsiasi PG, i PNG che già conosce (compaiono in un legame che vede) e le persone che scrive lui.
 - Un legame è di chi lo prova (D370): lo vedono solo chi l'ha scritto (il PG nella cui mappa sta) e il Master, anche
-  quando punta al PG di un altro giocatore. Il Master lo **rivela** a PG scelti ("alcuni", `visibile_a`); a tutti
-  insieme no. La mappa completa è solo del Master.
+  quando punta al PG di un altro giocatore. Il Master lo **rivela** a PG scelti ("alcuni", `visibile_a` nelle rotte);
+  a tutti insieme no. La mappa completa è solo del Master. Dal passo 4 di D354 (D373, revisione 0083) chi vede un
+  legame o un segreto lo dice la visione (app/visione.py): le rotte scrivono e leggono righe del Master; l'autore
+  ne è parte.
 - I segreti (verità dietro un legame) stanno a parte: tabella SegretoLegame e rotte /api/legami/segreti
   (routers/segreti.py), solo Master. Qui la mappa li mostra a chi li conosce.
 - Il Master collega una persona scritta da un giocatore a un PNG dell'archivio (o ne crea uno al volo): per il Master
@@ -27,9 +29,11 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from .. import accesso, classi
+from .. import visione as V
 from ..auth import current_user
 from ..db import get_db
-from ..models import Character, Legame, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User
+from ..models import (Character, Legame, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
+                      Visione)
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/legami", tags=["legami"])
@@ -222,6 +226,8 @@ class Ctx:
     """Tutto quello che serve per una vista: PG, PNG, persone, legami e segreti della campagna."""
 
     def __init__(self, db: Session):
+        self.db = db
+        self._lettori: dict[int, V.Lettore] = {}
         self.pg = {c.id: c for c in db.scalars(select(Character)).unique()}
         self.classi = classi.nomi_attuali(db)  # la classe attuale di ogni PG, letta dal catalogo (passo 11)
         self.png = {n.id: n for n in db.scalars(select(Npc))}
@@ -230,6 +236,33 @@ class Ctx:
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
         self.imp = impostazioni(db)
         self.tipi = tipi(db, self.imp)
+
+    def lettore(self, viewer: int) -> V.Lettore:
+        """La visione del PG che guarda (D373), letta una volta."""
+        if viewer not in self._lettori:
+            self._lettori[viewer] = V.Lettore(self.db, self.pg.get(viewer) or self.db.get(Character, viewer))
+        return self._lettori[viewer]
+
+    def rivelati(self, dat) -> list[int]:
+        """I PG a cui il Master l'ha rivelato (una riga sua, D373): per le rotte del Master."""
+        col = Visione.di_legame_id if isinstance(dat, Legame) else Visione.di_segreto_id
+        return sorted(self.db.scalars(select(Visione.pg_id).where(
+            col == dat.id, Visione.fonte == V.MASTER, Visione.campo == "", Visione.pg_id.is_not(None),
+            Visione.grado >= V.ESATTO)))
+
+    def rivela_a(self, dat, quali: list[int]) -> None:
+        """Il Master lo rivela esattamente a quei PG (D370, D373): toglie le sue righe sugli altri PG, scrive le nuove."""
+        quali = set(quali)
+        col = Visione.di_legame_id if isinstance(dat, Legame) else Visione.di_segreto_id
+        for r in list(self.db.scalars(select(Visione).where(col == dat.id, Visione.fonte == V.MASTER,
+                                                            Visione.pg_id.is_not(None)))):
+            if r.pg_id not in quali:
+                self.db.delete(r)
+        for pid in sorted(quali):
+            if pid in self.pg:
+                V.rivela(self.db, self.pg[pid], dat, "", V.ESATTO)
+        self.db.flush()
+        self._lettori.clear()
 
     def esiste(self, key: str) -> bool:
         m = _KEY.match(key or "")
@@ -248,14 +281,13 @@ class Ctx:
         return key
 
 
-def _vede(l: Legame, viewer: int) -> bool:
-    if l.char_id == viewer:
-        return True
-    return l.visibilita == "alcuni" and viewer in (l.visibile_a or [])
+def _vede(ctx: Ctx, l: Legame, viewer: int) -> bool:
+    """D373: la visione del PG che guarda (l'autore ne è parte, gli altri con una riga del Master)."""
+    return ctx.lettore(viewer).conosce(l)
 
 
-def sa_segreto(s: SegretoLegame, viewer: int | None) -> bool:
-    return viewer is None or viewer in (s.rivelato_a or [])
+def sa_segreto(ctx: Ctx, s: SegretoLegame, viewer: int | None) -> bool:
+    return viewer is None or ctx.lettore(viewer).conosce(s)
 
 
 def attivi(ctx: Ctx) -> list[Legame]:
@@ -265,7 +297,7 @@ def attivi(ctx: Ctx) -> list[Legame]:
 
 def visibili(ctx: Ctx, viewer: int | None) -> list[Legame]:
     tutti = attivi(ctx)
-    return tutti if viewer is None else [l for l in tutti if _vede(l, viewer)]
+    return tutti if viewer is None else [l for l in tutti if _vede(ctx, l, viewer)]
 
 
 def png_noti(ctx: Ctx, viewer: int) -> set[int]:
@@ -310,10 +342,10 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
     return out
 
 
-def segreto_out(s: SegretoLegame, master: bool) -> dict:
+def segreto_out(ctx: Ctx, s: SegretoLegame, master: bool) -> dict:
     out = {"id": s.id, "legame_id": s.legame_id, "tipo": s.tipo, "nota": s.nota, "version": s.version}
     if master:
-        out["rivelato_a"] = list(s.rivelato_a or [])
+        out["rivelato_a"] = ctx.rivelati(s)
     return out
 
 
@@ -324,12 +356,15 @@ def legame_out(ctx: Ctx, l: Legame, viewer: int | None, user: User) -> dict:
         "id": l.id, "da": ctx.canon(l.da, viewer), "a": ctx.canon(l.a, viewer), "tipo": l.tipo, "nota": l.nota,
         "reciproco": l.reciproco, "char_id": l.char_id, "autore": autore,
         "mio": master or (l.char_id is not None and l.char_id == viewer),
-        "visibilita": l.visibilita, "visibile_a": list(l.visibile_a or []) if master else [],
+        "visibilita": "nessuno", "visibile_a": [],
         "segreto": None, "scoperto": False, "version": l.version, "updated_at": l.updated_at,
     }
+    if master:
+        out["visibile_a"] = ctx.rivelati(l)
+        out["visibilita"] = "alcuni" if out["visibile_a"] else "nessuno"
     s = ctx.segreti.get(l.id)
-    if s and sa_segreto(s, viewer):
-        out["segreto"] = segreto_out(s, master)
+    if s and sa_segreto(ctx, s, viewer):
+        out["segreto"] = segreto_out(ctx, s, master)
         out["scoperto"] = viewer is not None
     return out
 
@@ -440,14 +475,17 @@ def _uguale(ctx: Ctx, autore: int | None, da: str, a: str, tipo: str, escludi: i
 
 
 def _applica_visibilita(ctx: Ctx, l: Legame, vis: str | None, quali: list[int] | None) -> None:
-    if vis is not None:
-        l.visibilita = vis
-    if quali is not None:
-        l.visibile_a = pg_validi(ctx, quali)
-    if l.visibilita != "alcuni":
-        l.visibile_a = []
-    elif not l.visibile_a:
+    """D370, D373: «nessuno» toglie le righe del Master sui PG; «alcuni» le scrive esattamente per quei PG."""
+    if vis is None and quali is None:
+        return
+    prima = ctx.rivelati(l)
+    vis = vis if vis is not None else ("alcuni" if prima else "nessuno")
+    lista = pg_validi(ctx, quali) if quali is not None else prima
+    if vis != "alcuni":
+        lista = []
+    elif not lista:
         raise HTTPException(422, "Con «Alcuni» spunta almeno un personaggio che lo vede.")
+    ctx.rivela_a(l, lista)
 
 
 def togli_legami(db: Session, cond) -> None:
@@ -550,10 +588,11 @@ def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depen
     if _uguale(ctx, autore, da, a, data.tipo):
         raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
     l = Legame(char_id=autore, autore_id=user.id, da=da, a=a, tipo=data.tipo, nota=data.nota, reciproco=data.reciproco,
-               visibilita="nessuno", visibile_a=[], created_at=now(), updated_at=now())
+               created_at=now(), updated_at=now())
+    db.add(l)
+    db.flush()
     # D370: un legame nasce visibile solo all'autore e al Master; il Master può rivelarlo subito a PG scelti
     _applica_visibilita(ctx, l, data.visibilita or "nessuno", data.visibile_a)
-    db.add(l)
     db.commit()
     ctx.legami.append(l)
     return legame_out(ctx, l, None if user.role == "master" else autore, user)

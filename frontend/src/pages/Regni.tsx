@@ -39,10 +39,11 @@ export function Regni() {
   const [scelto, setScelto] = useState<number | null>(idDaQuery(params.get("regno")));
   const [q, setQ] = useState("");
 
+  // D371, D373: si guarda con il PG scelto (le relazioni fra regni che conosce lui)
   const caricaRegni = useCallback(() => {
     setRegniErr(null);
-    regniPubbliciApi.elenco().then(setRegni, (e) => { setRegni([]); setRegniErr(errorText(e)); });
-  }, []);
+    regniPubbliciApi.elenco(pgId).then(setRegni, (e) => { setRegni([]); setRegniErr(errorText(e)); });
+  }, [pgId]);
   useEffect(caricaRegni, [caricaRegni]);
 
   useEffect(() => {

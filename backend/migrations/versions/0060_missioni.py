@@ -256,8 +256,10 @@ def _crea(t: str) -> None:
 def upgrade() -> None:
     conn = op.get_bind()
     t = _tabelle(conn)
+    # rieseguita dopo la 0083 (D373: chi conosce sta nella visione, `missione_conoscenza` non c'è più): non la rifà
+    dopo_0083 = "visione" in t and "di_missione_id" in _colonne(conn, "visione")
     for nome in TABELLE:
-        if nome not in t:
+        if nome not in t and not (nome == "missione_conoscenza" and dopo_0083):
             _crea(nome)
     if "gruppo_membro" in t and "capogruppo" not in _colonne(conn, "gruppo_membro"):
         with _Ricostruita(conn, "gruppo_membro", auto=True) as b:

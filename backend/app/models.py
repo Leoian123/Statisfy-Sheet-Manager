@@ -347,8 +347,8 @@ class Legame(Base):
     """Freccia della mappa dei legami (alla «relationship map» di Vampire): da un nodo a un altro, con un tipo e una
     nota. Nodi: "pg:<id>", "png:<id>", "per:<id>" (persona scritta a mano, vedi MappaPersona).
     `char_id` = PG nella cui mappa sta il legame (scritto dal giocatore); NULL = legame del Master.
-    Chi lo vede (D370): "nessuno" (solo l'autore e il Master) oppure "alcuni" (i PG in `visibile_a`, a cui il Master
-    l'ha rivelato). «Tutti» non c'è più (revisione 0080): un legame è di chi lo prova.
+    Chi lo vede (D370, D373): l'autore e il Master; gli altri PG solo con una visione che il Master scrive (tabella
+    `visione`, app/visione.py, revisione 0083). «Tutti» non c'è più (revisione 0080): un legame è di chi lo prova.
     I segreti stanno a parte (SegretoLegame, rotte /api/legami/segreti)."""
     __tablename__ = "legami"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -359,8 +359,6 @@ class Legame(Base):
     tipo: Mapped[str] = mapped_column(String(20))
     nota: Mapped[str] = mapped_column(Text, default="")
     reciproco: Mapped[bool] = mapped_column(Boolean, default=False)
-    visibilita: Mapped[str] = mapped_column(String(10), default="nessuno")
-    visibile_a: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[str] = mapped_column(String(40), default="")
     updated_at: Mapped[str] = mapped_column(String(40), default="")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -368,14 +366,13 @@ class Legame(Base):
 
 
 class SegretoLegame(Base):
-    """Verità nascosta dietro un legame (uno per legame): il tipo vero e una nota. La vedono solo il Master e i PG in
-    `rivelato_a`. Ha rotte sue (/api/legami/segreti), pensate anche per strumenti e agenti del Master."""
+    """Verità nascosta dietro un legame (uno per legame): il tipo vero e una nota. La vedono solo il Master e i PG a cui
+    il Master l'ha rivelata (una visione, D373). Ha rotte sue (/api/legami/segreti), pensate anche per strumenti e agenti del Master."""
     __tablename__ = "segreti_legami"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     legame_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)   # Legame.id, senza FK
     tipo: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # None = stesso tipo del legame
     nota: Mapped[str] = mapped_column(Text, default="")
-    rivelato_a: Mapped[list] = mapped_column(JSON, default=list)
     created_at: Mapped[str] = mapped_column(String(40), default="")
     updated_at: Mapped[str] = mapped_column(String(40), default="")
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -2174,38 +2171,6 @@ class MissioneRicompensa(Base):
     toglie: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
-class MissioneConoscenza(Base):
-    """**Chi conosce** (D250), quando non è quello di partenza: un PG, oppure i membri di un'organizzazione (D266,
-    revisione 0061; D332, revisione 0070: un party, un'associazione, un regno), conoscono (`conosce` vero) o non
-    conoscono (falso) una missione, un obiettivo o un finale (esattamente uno).
-    Chi conosce è esattamente uno fra un PG e un'organizzazione (`regno_id`).
-    Senza riga vale la regola di partenza (app/missioni.py, `conosce`): i titolari, e per una missione pubblica tutti
-    i PG; un obiettivo o un finale segreto nessuno finché non è rivelato. La riga del PG vince su quella del gruppo."""
-    __tablename__ = "missione_conoscenza"
-    __table_args__ = (
-        CheckConstraint("(missione_id IS NOT NULL) + (obiettivo_id IS NOT NULL) + (finale_id IS NOT NULL) = 1",
-                        name="elemento"),
-        CheckConstraint("(pg_id IS NOT NULL) + (regno_id IS NOT NULL) = 1", name="soggetto"),
-        UniqueConstraint("pg_id", "missione_id"), UniqueConstraint("pg_id", "obiettivo_id"),
-        UniqueConstraint("pg_id", "finale_id"),
-        UniqueConstraint("regno_id", "missione_id"), UniqueConstraint("regno_id", "obiettivo_id"),
-        UniqueConstraint("regno_id", "finale_id"),
-        {"sqlite_autoincrement": True},
-    )
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
-                                              default=None, index=True)
-    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
-                                                 default=None, index=True)
-    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
-                                                    default=None, index=True)
-    obiettivo_id: Mapped[int | None] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="CASCADE"),
-                                                     nullable=True, default=None, index=True)
-    finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"), nullable=True,
-                                                  default=None, index=True)
-    conosce: Mapped[bool] = mapped_column(Boolean, nullable=False)
-
-
 class MissioneOfferta(Base):
     """**Un'offerta di condivisione** (D267, D274, revisioni 0061 e 0063): il giocatore di `da_pg_id`, che ha accesso
     alla partecipazione aperta `partecipazione_id` (titolare, membro del gruppo titolare, o committente di un suo
@@ -2810,7 +2775,8 @@ class Visione(Base):
     abbassa) e **saperlo da un altro** (`altri`, con chi l'ha detto in `da_*`). Le altre due (esserne parte,
     percepire) si calcolano in lettura: app/visione.py, l'unico lettore.
     Chi guarda è esattamente uno fra un PG, un PNG, un esemplare e un'organizzazione (`regno_id`: i membri ereditano,
-    D371). Il dato è esattamente uno fra un PG, un PNG, un esemplare e un'istanza di status. `campo` vuoto = l'entità
+    D371). Il dato è esattamente uno fra un PG, un PNG, un esemplare, un'istanza di status e, dal narrativo (D373,
+    revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni. `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -2818,7 +2784,9 @@ class Visione(Base):
         CheckConstraint("(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) "
                         "+ (regno_id IS NOT NULL) = 1", name="osservatore"),
         CheckConstraint("(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) "
-                        "+ (di_status_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) "
+                        "+ (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) "
+                        "+ (di_relazione_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
@@ -2842,6 +2810,18 @@ class Visione(Base):
                                                        nullable=True, default=None, index=True)
     di_status_id: Mapped[int | None] = mapped_column(ForeignKey("status_istanza.id", ondelete="CASCADE"),
                                                      nullable=True, default=None, index=True)
+    di_legame_id: Mapped[int | None] = mapped_column(ForeignKey("legami.id", ondelete="CASCADE"), nullable=True,
+                                                     default=None, index=True)
+    di_segreto_id: Mapped[int | None] = mapped_column(ForeignKey("segreti_legami.id", ondelete="CASCADE"),
+                                                      nullable=True, default=None, index=True)
+    di_missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
+                                                       default=None, index=True)
+    di_obiettivo_id: Mapped[int | None] = mapped_column(ForeignKey("missione_obiettivo.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    di_finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"),
+                                                     nullable=True, default=None, index=True)
+    di_relazione_id: Mapped[int | None] = mapped_column(ForeignKey("regno_relazione.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     fonte: Mapped[str] = mapped_column(String(10), nullable=False)

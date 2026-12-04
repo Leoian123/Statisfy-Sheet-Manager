@@ -1,7 +1,8 @@
 """Segreti della mappa dei legami (/api/legami/segreti, solo Master).
 
 Un segreto è la verità dietro un legame: il tipo vero (o lo stesso del legame) e una nota. I giocatori vedono la
-faccia del legame; il segreto lo vede solo chi lo ha scoperto (`rivelato_a`). Uno per legame.
+faccia del legame; il segreto lo vede solo chi lo ha scoperto (`rivelato_a` nelle rotte: dal passo 4 di D354, D373,
+righe di visione del Master, app/visione.py). Uno per legame.
 
 Rotte separate e piccole, con verbi espliciti (rivela / nascondi), così le può usare anche uno strumento o un agente
 del Master senza passare dalla pagina: ogni risposta dice di che legame si tratta (`legame`: chi → chi, tipo).
@@ -64,7 +65,7 @@ def _out(ctx: Ctx, s: SegretoLegame) -> dict:
     return {
         "id": s.id, "legame_id": s.legame_id, "legame": legame,
         "tipo": s.tipo, "tipo_label": ctx.tipi[s.tipo]["label"] if s.tipo in ctx.tipi else None, "nota": s.nota,
-        "rivelato_a": [{"id": i, "nome": ctx.pg[i].name} for i in (s.rivelato_a or []) if i in ctx.pg],
+        "rivelato_a": [{"id": i, "nome": ctx.pg[i].name} for i in ctx.rivelati(s) if i in ctx.pg],
         "version": s.version, "created_at": s.created_at, "updated_at": s.updated_at,
     }
 
@@ -89,7 +90,7 @@ def elenco(legame_id: int | None = Query(None), char_id: int | None = Query(None
     for s in sorted(ctx.segreti.values(), key=lambda x: x.id):
         if legame_id is not None and s.legame_id != legame_id:
             continue
-        if char_id is not None and char_id not in (s.rivelato_a or []):
+        if char_id is not None and char_id not in ctx.rivelati(s):
             continue
         out.append(_out(ctx, s))
     return out
@@ -113,9 +114,10 @@ def crea(data: SegretoIn, user: User = Depends(require_master), db: Session = De
     ctx = Ctx(db)
     if data.tipo is not None:
         tipo_ok(ctx.tipi, data.tipo)
-    s = SegretoLegame(legame_id=l.id, tipo=data.tipo, nota=data.nota, rivelato_a=pg_validi(ctx, data.rivelato_a),
-                      created_at=now(), updated_at=now())
+    s = SegretoLegame(legame_id=l.id, tipo=data.tipo, nota=data.nota, created_at=now(), updated_at=now())
     db.add(s)
+    db.flush()
+    ctx.rivela_a(s, pg_validi(ctx, data.rivelato_a))
     db.commit()
     return _out(Ctx(db), s)
 
@@ -136,7 +138,8 @@ def modifica(sid: int, data: SegretoPatch, user: User = Depends(require_master),
     if l is not None and _vuoto(s.tipo, s.nota, l):
         raise HTTPException(422, "Un segreto dice qualcosa di diverso: per toglierlo usa DELETE.")
     if data.rivelato_a is not None:
-        s.rivelato_a = pg_validi(Ctx(db), data.rivelato_a)
+        ctx = Ctx(db)
+        ctx.rivela_a(s, pg_validi(ctx, data.rivelato_a))
     s.updated_at = now()
     db.commit()
     return _out(Ctx(db), s)
@@ -151,7 +154,7 @@ def rivela(sid: int, data: PgIn, user: User = Depends(require_master), db: Sessi
     nuovi = pg_validi(ctx, data.char_ids)
     if not nuovi:
         raise HTTPException(404, "Personaggio non trovato.")
-    s.rivelato_a = sorted(set(s.rivelato_a or []) | set(nuovi))
+    ctx.rivela_a(s, sorted(set(ctx.rivelati(s)) | set(nuovi)))
     s.updated_at = now()
     db.commit()
     return _out(Ctx(db), s)
@@ -162,7 +165,8 @@ def rivela(sid: int, data: PgIn, user: User = Depends(require_master), db: Sessi
 def nascondi(sid: int, data: PgIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Toglie i PG da chi conosce il segreto (es. rivelato per errore)."""
     s = _segreto(db, sid)
-    s.rivelato_a = [i for i in (s.rivelato_a or []) if i not in set(data.char_ids)]
+    ctx = Ctx(db)
+    ctx.rivela_a(s, [i for i in ctx.rivelati(s) if i not in set(data.char_ids)])
     s.updated_at = now()
     db.commit()
     return _out(Ctx(db), s)

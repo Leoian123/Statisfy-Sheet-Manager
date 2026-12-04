@@ -24,12 +24,14 @@ all'apertura l'ora di allora più la scadenza), uguale per tutti. Ogni volta che
 finale; niente fallisce da solo. Il Master riceve gli avvisi (`avvisi`): finale scaduto, nessun finale aperto (più
 evidente), committente morto o sparito (D249), missione successiva da confermare (D259).
 
-**Chi conosce (D250, D266).** Senza righe di `missione_conoscenza` vale la regola di partenza: una missione la
+**Chi conosce (D250, D266, D373).** Senza una riga di visione del Master (tabella `visione`, app/visione.py: la
+missione, l'obiettivo o il finale come dato, grado esatto = conosce, nulla = non conosce) vale la regola di partenza: una missione la
 conoscono i PG titolari di una sua partecipazione (il PG, o i PG membri del gruppo), il PG che l'ha aperta e, se è
 pubblica, tutti; un obiettivo o un finale li conosce chi conosce la sua missione (modello) o chi è titolare della sua
 partecipazione, ma uno segreto nessuno finché il Master non lo rivela. Una riga dice per un PG, o per i membri di un
 gruppo, «conosce» o «non conosce» e vince sulla regola («tutti tranne lui»); quella del PG vince su quella del suo
-gruppo. Al giocatore arriva solo ciò che i suoi PG conoscono: il resto non si manda affatto.
+gruppo. Al giocatore arriva solo ciò che conosce il PG con cui guarda (D371: niente unione; senza PG indicato il
+suo primo PG, `pg_che_guarda`): il resto non si manda affatto.
 
 **Chi incassa (D251).** All'apertura e alla chiusura si fotografano i membri del titolare (`missione_membro`). Se il
 party di un gruppo è cambiato, alla chiusura il Master sceglie se incassano i membri all'apertura o quelli alla
@@ -101,11 +103,12 @@ from . import organizzazioni as OR
 from . import reputazione as RP
 from . import regni as RG
 from . import status_istanze as SI
+from . import visione as V
 from .png import archivio
 from .models import (Character, CreaturaIstanza, Missione, MissioneAllegato, MissioneReputazione,
-                     MissioneCondizione, MissioneConoscenza, MissioneFinale, MissioneMembro, MissioneObiettivo,
+                     MissioneCondizione, MissioneFinale, MissioneMembro, MissioneObiettivo,
                      MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Regno,
-                     Ticket, User, Voce)
+                     Ticket, User, Visione, Voce)
 
 TITOLO_MAX = 120
 TESTO_MAX = 300
@@ -578,16 +581,8 @@ class _Lettore:
         for pg in pgs:
             if pg.cittadinanza_id is not None:
                 self.org.setdefault(pg.id, set()).add(pg.cittadinanza_id)
-        # (elemento, id, ("pg" | "org", id)) -> conosce
-        self.righe: dict[tuple[str, int, tuple[str, int]], bool] = {}
-        gids = sorted({g for v in self.org.values() for g in v})
-        if ids:
-            for r in db.scalars(select(MissioneConoscenza).where(or_(MissioneConoscenza.pg_id.in_(ids),
-                                                                     MissioneConoscenza.regno_id.in_(gids or [-1])))):
-                chi = ("pg", r.pg_id) if r.pg_id is not None else ("org", r.regno_id)
-                for k in ("missione_id", "obiettivo_id", "finale_id"):
-                    if getattr(r, k) is not None:
-                        self.righe[(k, getattr(r, k), chi)] = r.conosce
+        # D373: le righe del Master stanno nella visione; un lettore per PG, letto una volta
+        self.vis = {pg.id: V.Lettore(db, pg) for pg in pgs}
         # D274: il PG committente di un finale ha accesso a ciò che giudica: la missione (un finale del modello o di
         # una partecipazione) e la partecipazione di cui è committente. {pg_id: {missioni}}, {pg_id: {partecipazioni}}
         self.committente_m: dict[int, set[int]] = {}
@@ -611,13 +606,14 @@ class _Lettore:
         return self.tiene(pg, p) or self.committente(pg, p)
 
     def riga(self, chiave: str, eid: int, pg: Character) -> bool | None:
-        """La riga che vale per il PG (D250, D266): la sua; altrimenti quelle delle sue organizzazioni (basta che una
-        dica «conosce»); None = la regola."""
-        r = self.righe.get((chiave, eid, ("pg", pg.id)))
-        if r is None:
-            dette = [self.righe[k] for g in sorted(self.org.get(pg.id, ())) if (k := (chiave, eid, ("org", g))) in self.righe]
-            r = any(dette) if dette else None
-        return r
+        """La riga del Master che vale per il PG (D250, D266, D373: una visione): la sua; altrimenti quelle delle sue
+        organizzazioni (basta che una dica «conosce»); None = la regola."""
+        el = self.db.get(_ELEMENTI[chiave], eid)
+        if el is None:
+            return None
+        let = self.vis.get(pg.id) or self.vis.setdefault(pg.id, V.Lettore(self.db, pg))
+        g = let.del_master(el)
+        return None if g is None else g >= V.ESATTO
 
     def tiene(self, pg: Character, p: MissionePartecipazione) -> bool:
         """Il PG è (o è fra) il titolare della partecipazione, adesso: il PG, un membro dell'organizzazione o un suo
@@ -665,8 +661,36 @@ def conosce(db: Session, pg: Character, m: Missione) -> bool:
     return _Lettore(db, [pg]).conosce_missione(pg, m)
 
 
+_ELEMENTI = {"missione_id": Missione, "obiettivo_id": MissioneObiettivo, "finale_id": MissioneFinale}
+
+
+def conosce_per_regola(db: Session, pg: Character, el) -> bool:
+    """Per app/visione.py (D373): il PG conosce la missione, l'obiettivo o il finale per la regola di partenza (o per
+    le righe sulla sua missione)? La visione la chiede solo quando sull'elemento stesso non c'è una riga del Master."""
+    let = _Lettore(db, [pg])
+    if isinstance(el, Missione):
+        return let.conosce_missione(pg, el)
+    m = _missione_di(db, el)
+    if m is None:
+        return False
+    return (let.conosce_obiettivo if isinstance(el, MissioneObiettivo) else let.conosce_finale)(pg, el, m)
+
+
+def _missione_di(db: Session, el) -> Missione | None:
+    if el.missione_id is not None:
+        return db.get(Missione, el.missione_id)
+    p = db.get(MissionePartecipazione, el.partecipazione_id) if el.partecipazione_id is not None else None
+    return db.get(Missione, p.missione_id) if p is not None and p.missione_id is not None else None
+
+
 def pg_dell_utente(db: Session, user: User) -> list[Character]:
+    """Tutti i PG di chi chiede: per ciò che fanno (le offerte, i seggi), non per ciò che sanno."""
     return accesso.suoi_pg(db, user)
+
+
+def pg_che_guarda(db: Session, user: User) -> list[Character]:
+    """D371: si guarda con un PG, niente unione. Senza PG indicato, il primo PG di chi chiede (nessuno: niente)."""
+    return accesso.suoi_pg(db, user)[:1]
 
 
 def note(db: Session, user: User, pg: Character | None = None) -> list[Missione]:
@@ -674,7 +698,7 @@ def note(db: Session, user: User, pg: Character | None = None) -> list[Missione]
     si indica)."""
     if user.role == "master":
         return tutte(db)
-    pgs = [pg] if pg is not None else pg_dell_utente(db, user)
+    pgs = [pg] if pg is not None else pg_che_guarda(db, user)
     let = _Lettore(db, pgs)
     return [m for m in tutte(db) if let.qualcuno(let.conosce_missione, m)]
 
@@ -906,16 +930,16 @@ def per_master(db: Session, m: Missione) -> dict:
     pars = partecipazioni(db, m)
     ob_ids = [o.id for o in obs] + [o.id for p in pars for o in obiettivi_di(db, partecipazione_id=p.id)]
     fi_ids = [f.id for f in fins] + [f.id for p in pars for f in finali_di(db, partecipazione_id=p.id)]
-    righe = db.scalars(select(MissioneConoscenza).where(or_(
-        MissioneConoscenza.missione_id == m.id, MissioneConoscenza.obiettivo_id.in_(ob_ids or [-1]),
-        MissioneConoscenza.finale_id.in_(fi_ids or [-1]))).order_by(MissioneConoscenza.id))
+    righe = db.scalars(select(Visione).where(Visione.fonte == V.MASTER, or_(
+        Visione.di_missione_id == m.id, Visione.di_obiettivo_id.in_(ob_ids or [-1]),
+        Visione.di_finale_id.in_(fi_ids or [-1]))).order_by(Visione.id))
     return {**_base_api(db, m), "obiettivi": [_obiettivo_api(o) for o in obs],
             "finali": [_finale_api(db, f) for f in fins],
             "partecipazioni": [_partecipazione_api(db, p) for p in pars],
             "conoscenza": [{"id": r.id, "pg": _entita(db, "pg", r.pg_id) if r.pg_id is not None else None,
                             "gruppo": _entita(db, "gruppo", r.regno_id) if r.regno_id is not None else None,
-                            "missione_id": r.missione_id, "obiettivo_id": r.obiettivo_id, "finale_id": r.finale_id,
-                            "conosce": r.conosce} for r in righe],
+                            "missione_id": r.di_missione_id, "obiettivo_id": r.di_obiettivo_id,
+                            "finale_id": r.di_finale_id, "conosce": r.grado >= V.ESATTO} for r in righe],
             "concessioni": CN.di_esterna(db, _fonte(db, m))}
 
 
@@ -951,17 +975,19 @@ def elenco(db: Session, user: User, pgs: list[Character] | None = None) -> list[
     giocatore."""
     if pgs is None and user.role == "master":
         return [per_master(db, m) for m in tutte(db)]
-    pgs = pg_dell_utente(db, user) if pgs is None else pgs
+    pgs = pg_che_guarda(db, user) if pgs is None else pgs
     let = _Lettore(db, pgs)
     note_ids = {m.id for m in tutte(db) if let.qualcuno(let.conosce_missione, m)}
     return [x for m in tutte(db) if m.id in note_ids and (x := per_giocatore(db, m, pgs, note_ids)) is not None]
 
 
-def dettaglio(db: Session, user: User, mid: int) -> dict:
+def dettaglio(db: Session, user: User, mid: int, pgs: list[Character] | None = None) -> dict:
+    """La missione: il Master tutta; il giocatore ciò che ne conosce il PG con cui guarda (`pgs`, D371; senza, il suo
+    primo PG). Con `pgs` anche il Master la vede come il giocatore."""
     m = missione(db, mid)
-    if user.role == "master":
+    if user.role == "master" and pgs is None:
         return per_master(db, m)
-    out = per_giocatore(db, m, pg_dell_utente(db, user))
+    out = per_giocatore(db, m, pg_che_guarda(db, user) if pgs is None else pgs)
     if out is None:
         raise MissioneNonTrovata("Missione non trovata.")  # di ciò che non conosce non sa nemmeno che esiste
     return out
@@ -1780,16 +1806,14 @@ def imposta_conoscenza(db: Session, dati: ConoscenzaIn) -> None:
     if accesso.per_id(db, Character if chi == "pg_id" else Regno, sid) is None:
         raise MissioneNonValida(f"{'PG' if chi == 'pg_id' else 'Gruppo'} non trovato: {sid}.")
     (col, eid), = elementi.items()
-    {"missione_id": missione, "obiettivo_id": obiettivo, "finale_id": finale}[col](db, eid)
-    r = db.scalar(select(MissioneConoscenza).where(getattr(MissioneConoscenza, chi) == sid,
-                                                   getattr(MissioneConoscenza, col) == eid))
-    if dati.conosce is None:
+    el = {"missione_id": missione, "obiettivo_id": obiettivo, "finale_id": finale}[col](db, eid)
+    oss = db.get(Character if chi == "pg_id" else Regno, sid)
+    if dati.conosce is None:  # D373: una riga di visione del Master; tolta, torna la regola
+        r = db.scalar(select(Visione).where(Visione.chiave == V.chiave_di(oss, el, "", V.MASTER)))
         if r is not None:
-            db.delete(r)
-    elif r is None:
-        db.add(MissioneConoscenza(conosce=dati.conosce, **{chi: sid, col: eid}))
+            V.togli(db, r.id)
     else:
-        r.conosce = dati.conosce
+        V.rivela(db, oss, el, "", V.ESATTO if dati.conosce else V.NULLA)
     db.flush()
 
 
@@ -1968,7 +1992,7 @@ def storico_per_giocatore(db: Session, user: User, pgs: list[Character] | None =
     """**Il giocatore rilegge la sua storia** (D263, scelta 3906): le partecipazioni chiuse rimaste senza missione di
     cui un suo PG era titolare (il PG, o il gruppo di cui è membro) o fra i membri all'apertura o alla chiusura, con
     solo ciò che conosceva (`_LettoreStorico`). Senza il resoconto, che è del Master. `pgs` = solo quei PG."""
-    pgs = pg_dell_utente(db, user) if pgs is None else pgs
+    pgs = pg_che_guarda(db, user) if pgs is None else pgs
     if not pgs:
         return []
     let = _Lettore(db, pgs)

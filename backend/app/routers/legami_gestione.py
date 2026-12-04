@@ -58,10 +58,10 @@ def stato(ctx: Ctx) -> dict:
         "riepilogo": {
             "legami": len(ctx.legami),
             "legami_giocatori": sum(1 for l in ctx.legami if l.char_id is not None),
-            "legami_giocatori_privati": sum(1 for l in ctx.legami if l.char_id is not None and l.visibilita == "nessuno"),
+            "legami_giocatori_privati": sum(1 for l in ctx.legami if l.char_id is not None and not ctx.rivelati(l)),
             "persone_da_collegare": sum(1 for p in ctx.per.values() if p.char_id is not None and p.npc_id not in ctx.png),
             "segreti": len(ctx.segreti),
-            "segreti_rivelati": sum(1 for s in ctx.segreti.values() if s.rivelato_a),
+            "segreti_rivelati": sum(1 for s in ctx.segreti.values() if ctx.rivelati(s)),
         },
     }
 

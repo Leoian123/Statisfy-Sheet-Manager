@@ -297,6 +297,8 @@ def _offerte(conn, mappa: dict[int, int]) -> None:
 
 def _conoscenze(conn, mappa: dict[int, int]) -> None:
     tab = "missione_conoscenza"
+    if not sa.inspect(conn).has_table(tab):  # rieseguita dopo la 0083 (D373: chi conosce sta nella visione)
+        return
     colonne = _colonne(conn, tab)
     if "gruppo_id" not in colonne:
         return

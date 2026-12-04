@@ -101,7 +101,7 @@ FUORI = frozenset((
     "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "consegna", "insight", "pg_titolo", "roll_titolo",
     "pg_talento", "devozione", "roll_talento", "pg_classe", "dono_statistica",
     "missione", "missione_allegato", "missione_partecipazione", "missione_membro", "missione_obiettivo",
-    "missione_finale", "missione_condizione", "missione_ricompensa", "missione_conoscenza", "missione_offerta",
+    "missione_finale", "missione_condizione", "missione_ricompensa", "missione_offerta",
     "missione_report", "missione_reputazione",
     "regno", "regno_popolo", "regno_culto", "regno_mercato", "regno_cambio", "regno_relazione", "possedimento",
     "possedimento_misura", "possedimento_posizione", "vassallaggio", "seggio", "seggio_elettore", "rango",

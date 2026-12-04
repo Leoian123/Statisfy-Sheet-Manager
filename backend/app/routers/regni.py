@@ -3,7 +3,9 @@
 Per tutti (D291, D308):
 - `GET /api/regni/partenza`: i regni fra cui si sceglie alla creazione, con le loro opportunità;
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}`: ciò che un giocatore sa di un regno (identità, governo,
-  chi siede, relazioni pubbliche in corso). Il resto è del Master; la percezione graduale è un contratto (D308);
+  chi siede, relazioni in corso che conosce). `?pg_id=` = il PG con cui guarda (D371, D373: le relazioni pubbliche e
+  quelle che il Master gli ha rivelato; il giocatore senza PG indicato guarda con il suo primo PG). Il resto è del
+  Master;
 - `GET /api/regni/pg/{char_id}`: il PG e i regni per il suo giocatore (cittadinanza, possedimenti, dominio, signore,
   missioni del suo regno che conosce; scelta 4120). Il giocatore solo i suoi PG, il Master ognuno.
 
@@ -32,6 +34,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import accesso
 from .. import regni as RG
 from .. import rotte
 from ..accesso import pg_visibile
@@ -73,17 +76,27 @@ def partenza(_: User = Depends(current_user), db: Session = Depends(get_db)):
     return RG.di_partenza(db)
 
 
+def _chi_guarda(db: Session, user: User, pg_id: int | None):
+    """D371: si guarda con un PG. Indicato: un PG di chi chiede (il Master: ognuno); senza, il primo PG del giocatore
+    (il Master, e chi non ha PG: nessuno, cioè ciò che è pubblico)."""
+    if pg_id is not None:
+        return pg_visibile(db, user, pg_id)
+    if user.role == "master":
+        return None
+    return next(iter(accesso.suoi_pg(db, user)), None)
+
+
 @pubblico.get("/pubblici")
-def pubblici(_: User = Depends(current_user), db: Session = Depends(get_db)):
-    return RG.pubblici(db)
+def pubblici(pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return RG.pubblici(db, _chi_guarda(db, user, pg_id))
 
 
 @pubblico.get("/pubblici/{rid}")
-def pubblico_uno(rid: int, _: User = Depends(current_user), db: Session = Depends(get_db)):
+def pubblico_uno(rid: int, pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _fai(RG.regno, db, rid)
     if RG.archiviato(r):
         raise HTTPException(404, "Regno non trovato.")
-    return RG.pubblico(db, r)
+    return RG.pubblico(db, r, _chi_guarda(db, user, pg_id))
 
 
 @pubblico.get("/pg/{char_id}")

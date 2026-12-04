@@ -1,5 +1,6 @@
-"""La visione (D354, D371): chi vede che cosa, con che grado, perché. Solo il Master (passo 1 di D354; l'interfaccia
-arriva con il passo 5). Il lettore è app/visione.py.
+"""La visione (D354, D371, D373): chi vede che cosa, con che grado, perché. Il dato è un portatore, uno status o, dal
+passo 4, un dato del narrativo (legame, segreto, missione, obiettivo, finale, relazione fra regni). Solo il Master
+(passo 1 di D354; l'interfaccia arriva con il passo 5). Il lettore è app/visione.py.
 
 - `GET /api/visione?tipo=pg&id=1`: le visioni scritte (di un osservatore, se si indica: solo le sue righe, non quelle
   che eredita dalle organizzazioni);
@@ -21,7 +22,8 @@ from ..db import get_db
 
 router = APIRouter(prefix="/api/visione", tags=["visione"], dependencies=[Depends(require_master)])
 TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
-TipoDato = Literal["pg", "npc", "creatura", "status"]
+# D373: anche il narrativo (sì/no, campo vuoto, grado 0 o 3)
+TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "missione", "obiettivo", "finale", "relazione"]
 
 
 class Chi(BaseModel):

@@ -2455,3 +2455,16 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   e `percepire` (con lettura e furtività nel perché); la `partenza` può essere abbassata da celare.
 - **Scontro**: dopo un effetto `rivela` chi l'ha usato vede intero il bersaglio; il registro degli altri dice
   «‹chi› analizza ‹bersaglio›.».
+
+### Legami, missioni, regni nella visione (D354 passo 4, D373)
+
+- **`PUT /api/visione`**: il `dato` può essere anche `legame`, `segreto`, `missione`, `obiettivo`, `finale`,
+  `relazione` (fra regni): sì/no, `campo` vuoto, `grado` 0 o 3 (altrimenti 422). Un'organizzazione come osservatore
+  vale per i suoi membri. `POST /api/visione/spiega` dice il perché (`master`, `parte`, `partenza`, `altri`).
+- **Legami e segreti**: le rotte di sempre (`visibilita`/`visibile_a`, `rivelato_a`, `…/rivela`, `…/nascondi`)
+  scrivono righe di visione sui PG; nelle risposte del Master `visibile_a` e `rivelato_a` sono i PG con una riga.
+- **Missioni**: `PUT /api/missioni/conoscenza` scrive o toglie una riga; `GET /api/missioni/{id}` accetta `?pg_id=`.
+  Senza `pg_id` il giocatore guarda con il suo primo PG (niente unione, D371).
+- **Regni**: `GET /api/regni/pubblici` e `GET /api/regni/pubblici/{id}` accettano `?pg_id=` (un PG di chi chiede; il
+  Master: ognuno; altrimenti 404). Le relazioni sono quelle che quel PG conosce: pubbliche o rivelate, non negate.
+  Senza `pg_id` il giocatore guarda con il suo primo PG, il Master vede solo le pubbliche.

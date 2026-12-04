@@ -64,7 +64,8 @@ export interface PgRegni {
 }
 
 export const regniPubbliciApi = {
-  elenco: () => request<RegnoPubblico[]>("GET", "/regni/pubblici"),
-  uno: (id: number) => request<RegnoPubblico>("GET", `/regni/pubblici/${id}`),
+  /** `pgId` = il PG con cui si guarda (D371, D373: le relazioni che conosce lui); senza, il primo PG del giocatore */
+  elenco: (pgId?: number | null) => request<RegnoPubblico[]>("GET", pgId != null ? `/regni/pubblici?pg_id=${pgId}` : "/regni/pubblici"),
+  uno: (id: number, pgId?: number | null) => request<RegnoPubblico>("GET", `/regni/pubblici/${id}${pgId != null ? `?pg_id=${pgId}` : ""}`),
   delPg: (charId: number) => request<PgRegni>("GET", `/regni/pg/${charId}`),
 };

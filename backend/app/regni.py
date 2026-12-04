@@ -585,16 +585,18 @@ def moneta_api(db: Session, r: Regno) -> dict:
     return {"moneta": _voce_breve(db, moneta_di_conto(db)), "baratto": False, "moneta_definita": False}
 
 
-def _relazioni(db: Session, rid: int, *, solo_pubbliche: bool = False, storia: bool = True) -> list[dict]:
+def _relazioni(db: Session, rid: int, *, lettore=None, storia: bool = True) -> list[dict]:
+    """Le relazioni del regno. Con `lettore` (la visione di chi guarda, D373) solo quelle che conosce: pubbliche, o
+    rivelate dal Master a lui o a una sua organizzazione (e non negate); senza, tutte (il Master)."""
     q = select(RegnoRelazione).where(or_(RegnoRelazione.regno_id == rid, RegnoRelazione.altro_id == rid))
-    if solo_pubbliche:
-        q = q.where(RegnoRelazione.pubblica.is_(True))
     if not storia:
         q = q.where(RegnoRelazione.all_ora.is_(None))
     out = []
     for x in db.scalars(q.order_by(RegnoRelazione.dall_ora, RegnoRelazione.id)):
+        if lettore is not None and not lettore.conosce(x):
+            continue
         altro = x.altro_id if x.regno_id == rid else x.regno_id
-        out.append(relazione_api(db, x, altro=altro, master=not solo_pubbliche))
+        out.append(relazione_api(db, x, altro=altro, master=lettore is None))
     return out
 
 
@@ -662,17 +664,20 @@ def nomi(db: Session) -> list[str]:
     return [r.voce.nome for r in tutti(db, archiviati=False)]
 
 
-def pubblico(db: Session, r: Regno) -> dict:
-    """**Ciò che un giocatore sa di un regno** (D308, per ora): identità, forma di governo, culto, moneta, popoli, chi
-    siede, le relazioni pubbliche in corso. Le statistiche del dominio, i possedimenti, il mercato e la storia sono
-    del Master. Contratto: la percezione graduale (D243, D308) e il Master che rivela un'informazione."""
+def pubblico(db: Session, r: Regno, pg: Character | None = None, lettore=None) -> dict:
+    """**Ciò che un giocatore sa di un regno** (D308): identità, forma di governo, culto, moneta, popoli, chi siede, le
+    relazioni in corso che il PG con cui guarda conosce (D373, la visione: le pubbliche e quelle che il Master gli ha
+    rivelato; senza PG le pubbliche). Le statistiche del dominio, i possedimenti, il mercato e la storia sono del
+    Master."""
+    from . import visione as V  # import locale: la visione legge i regni
+    lettore = lettore or V.Lettore(db, pg)
     rid = r.voce_id
     culti = _culti(db, rid)
     return {"id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "", "opportunita": r.opportunita,
             "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti),
             "culti": culti, **moneta_api(db, r), "popoli": _popoli(db, rid),
             "seggi": [{"id": s.id, "nome": s.nome, "occupante": _occupante_pubblico(db, s)} for s in seggi_di(db, rid)],
-            "relazioni": _relazioni(db, rid, solo_pubbliche=True, storia=False)}
+            "relazioni": _relazioni(db, rid, lettore=lettore, storia=False)}
 
 
 def _occupante_pubblico(db: Session, s: Seggio) -> dict | None:
@@ -680,8 +685,10 @@ def _occupante_pubblico(db: Session, s: Seggio) -> dict | None:
     return {"tipo": tipo, "nome": _nome_entita(db, tipo, x)} if x is not None else None
 
 
-def pubblici(db: Session) -> list[dict]:
-    return [pubblico(db, r) for r in tutti(db, archiviati=False)]
+def pubblici(db: Session, pg: Character | None = None) -> list[dict]:
+    from . import visione as V
+    lettore = V.Lettore(db, pg)
+    return [pubblico(db, r, lettore=lettore) for r in tutti(db, archiviati=False)]
 
 
 # ---------------------------------------------------------------- relazioni (D296)

@@ -14,7 +14,7 @@ from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
-from ..models import Character, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, SegretoLegame, RollRequest, Ticket, User
+from ..models import Character, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, RollRequest, Ticket, User
 from ..schemas import (CAMPI_TOLTI, LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
 from ..serialize import character_out, maxes_of, rules_input, summary_out
@@ -251,15 +251,7 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
     togli_legami(db, or_(Legame.char_id == c.id, Legame.da.in_(keys), Legame.a.in_(keys)))
     db.execute(delete(MappaPersona).where(MappaPersona.char_id == c.id))
     db.execute(delete(MappaDisposizione).where(MappaDisposizione.chiave.in_([f"pg:{c.id}", f"come:{c.id}"])))
-    # …e da chi poteva vedere un legame o conosceva un segreto: un PG nuovo con lo stesso id non eredita nulla
-    for l in db.scalars(select(Legame)):
-        if c.id in (l.visibile_a or []):
-            l.visibile_a = [i for i in l.visibile_a if i != c.id]
-            if l.visibilita == "alcuni" and not l.visibile_a:
-                l.visibilita = "nessuno"
-    for s in db.scalars(select(SegretoLegame)):
-        if c.id in (s.rivelato_a or []):
-            s.rivelato_a = [i for i in s.rivelato_a if i != c.id]
+    # …chi poteva vedere un legame o conosceva un segreto sono righe di visione (D373): se ne vanno con il PG (FK)
     # D263: le sue missioni aperte se ne vanno, le chiuse restano come storia con il suo nome (app/missioni.py, al
     # salvataggio)
     db.delete(c)

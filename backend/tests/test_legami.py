@@ -173,10 +173,12 @@ def test_id_riusato_non_eredita_segreti(client, master, p1, mondo):
     solo_b = _post(client, master, da=f"png:{n1}", a=f"pg:{a}", tipo="paura", visibilita="alcuni", visibile_a=[b]).json()["id"]
     assert client.delete(f"/api/characters/{b}", headers=master).status_code == 204
     from app.db import SessionLocal
+    from app.routers.legami import Ctx
     from app.models import Legame, SegretoLegame
-    with SessionLocal() as db:
-        assert db.get(Legame, lid).visibile_a == [a] and db.get(SegretoLegame, sid).rivelato_a == []
-        assert db.get(Legame, solo_b).visibilita == "nessuno"
+    with SessionLocal() as db:  # D373: le righe di visione se ne vanno con il PG
+        ctx = Ctx(db)
+        assert ctx.rivelati(db.get(Legame, lid)) == [a] and ctx.rivelati(db.get(SegretoLegame, sid)) == []
+        assert ctx.rivelati(db.get(Legame, solo_b)) == []
 
 
 def test_capi_non_validi(client, master, p1, mondo):
