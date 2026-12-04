@@ -312,9 +312,14 @@ def voci_calendario(db: Session, finestra, lettore) -> list[dict]:
     for e in db.scalars(q.order_by(ReputazioneEvento.ora, ReputazioneEvento.id)):
         if not lettore.conosce(e):
             continue
+        verso = (("npc", e.npc_id) if e.npc_id is not None else ("dio", e.dio_id) if e.dio_id is not None
+                 else ("regno", e.regno_id) if e.regno_id is not None else (None, None))
         out.append(CAL.voce(db, e.ora, "reputazione", dato=("evento_reputazione", e.id),
                             testo=nome_evento(db, e) + (f": {e.motivo}" if e.motivo else ""),
-                            entita=[{"tipo": "pg", "id": e.pg_id}]))
+                            entita=[{"tipo": "pg", "id": e.pg_id}],
+                            delta=[{"entita": {"tipo": "pg", "id": e.pg_id}, "misura": "reputazione",
+                                    "verso": {"tipo": verso[0], "id": verso[1], "nome": e.bersaglio_nome or "qualcuno"},
+                                    "valore": e.delta}]))
     return out
 
 

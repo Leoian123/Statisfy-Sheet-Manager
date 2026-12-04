@@ -2164,6 +2164,8 @@ class MissioneObiettivo(Base):
     segreto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     rivelato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     spuntato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    # D387 (revisione 0091): l'ora di gioco della spunta; None = non spuntato, o spuntato prima della 0091
+    spuntato_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
@@ -2936,3 +2938,28 @@ class Visione(Base):
                                                   default=None, index=True)
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class Porzione(Base):
+    """**Una porzione del calendario** (D379, D387; revisione 0091): una finestra di tempo più un filtro, con un nome,
+    del Master. La finestra è fissa (`da_ora`, `a_ora`: secondi dell'orologio) o relativa all'adesso (`prima_s` prima
+    e `dopo_s` dopo: «gli ultimi 30 giorni» si sposta con l'orologio). `generi` = i generi delle voci (vuoto: tutti);
+    `entita` = [{tipo, id}] (vuoto: tutte; una voce passa se ne tocca una). `pg_id` = guardare come quel PG (ciò che
+    sa, la visione); None = tutto. La lettura e il confronto sono in app/porzioni.py."""
+    __tablename__ = "porzione"
+    __table_args__ = (
+        CheckConstraint("(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL "
+                        "AND a_ora >= da_ora) OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL "
+                        "AND dopo_s IS NOT NULL AND prima_s >= 0 AND dopo_s >= 0)", name="finestra"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    da_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    prima_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    dopo_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    generi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    entita: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                              index=True)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")

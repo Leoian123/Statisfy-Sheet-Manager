@@ -756,7 +756,7 @@ def _ricompensa_api(db: Session, r: MissioneRicompensa) -> dict:
 def _obiettivo_api(o: MissioneObiettivo) -> dict:
     return {"id": o.id, "testo": o.testo, "ordine": o.ordine, "conteggio": o.conteggio,
             "conteggio_totale": o.conteggio_totale, "segreto": o.segreto, "rivelato": o.rivelato_at is not None,
-            "spuntato": o.spuntato_at is not None, "spuntato_at": o.spuntato_at,
+            "spuntato": o.spuntato_at is not None, "spuntato_at": o.spuntato_at, "spuntato_ora": o.spuntato_ora,
             "reputazione": [_reputazione_api(object_session(o), r)
                             for r in _reputazioni(object_session(o), obiettivo_id=o.id)]}
 
@@ -1352,6 +1352,9 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
                               segreto=segreto(o), rivelato_at=rivelato(o), creato_at=ora, spuntato_at=spuntato_at)
         if da is None and _pieno(c):
             c.spuntato_at = ora  # D258
+        # D387: l'ora di gioco della spunta; copiata dalla fonte se la spunta è la sua, altrimenti adesso
+        c.spuntato_ora = (None if c.spuntato_at is None else o.spuntato_ora
+                          if o.spuntato_at is not None and c.spuntato_at == o.spuntato_at else adesso)
         db.add(c)
         db.flush()
         copie[o.id] = c.id
@@ -1642,6 +1645,7 @@ def aggiungi_obiettivo(db: Session, dati: ObiettivoIn) -> MissioneObiettivo:
         raise MissioneNonValida("L'obiettivo ha un testo.")
     if "partecipazione_id" in prop and _pieno(o):
         o.spuntato_at = o.creato_at  # D258
+        o.spuntato_ora = _ora_gioco(db)  # D387
     db.add(o)
     db.flush()
     _salva_reputazioni(db, dati.reputazione, obiettivo_id=o.id)
@@ -1654,7 +1658,7 @@ def modifica_obiettivo(db: Session, o: MissioneObiettivo, dati: ObiettivoModific
     Master può sempre togliere la spunta (e la spunta che manda vince sul conteggio della stessa modifica)."""
     _aperto(db, o)
     campi = dati.model_fields_set
-    era_pieno = _pieno(o)
+    era_pieno, era_spuntato = _pieno(o), o.spuntato_at
     if "testo" in campi and dati.testo is not None:
         o.testo = " ".join(dati.testo.split()) or o.testo
     if "conteggio_totale" in campi:
@@ -1665,6 +1669,10 @@ def modifica_obiettivo(db: Session, o: MissioneObiettivo, dati: ObiettivoModific
         o.spuntato_at = o.spuntato_at or _ora()  # D258
     if "spuntato" in campi and dati.spuntato is not None:
         o.spuntato_at = (o.spuntato_at or _ora()) if dati.spuntato else None
+    if o.spuntato_at is None:  # D387: l'ora di gioco della spunta
+        o.spuntato_ora = None
+    elif era_spuntato is None:
+        o.spuntato_ora = _ora_gioco(db)
     if "rivelato" in campi and dati.rivelato is not None:
         o.rivelato_at = (o.rivelato_at or _ora()) if dati.rivelato else None
     if "ordine" in campi and dati.ordine is not None:
@@ -2605,6 +2613,20 @@ def _voci_calendario(db: Session, f, lettore) -> list[dict]:
         ents = chi(p) + ([{"tipo": "missione", "id": m.id, "nome": m.titolo}] if m is not None else [])
         out.append(CAL.voce(db, fi.scade_a, "scadenza", dato=("finale", fi.id),
                             testo=f"Scade «{fi.titolo}» di «{titolo}»", entita=ents, stato=stato))
+    # D387: gli obiettivi spuntati, all'ora di gioco della spunta (quelli spuntati prima della 0091 non l'hanno)
+    q = select(MissioneObiettivo).where(MissioneObiettivo.partecipazione_id.is_not(None),
+                                        MissioneObiettivo.spuntato_ora >= f.da, MissioneObiettivo.spuntato_ora <= f.a)
+    for o in db.scalars(q.order_by(MissioneObiettivo.spuntato_ora, MissioneObiettivo.id)):
+        p = db.get(MissionePartecipazione, o.partecipazione_id)
+        if p is None or not sua(p) or not lettore.conosce(o):
+            continue
+        m = db.get(Missione, p.missione_id) if p.missione_id is not None else None
+        if m is not None and not lettore.conosce(m):
+            continue
+        titolo = m.titolo if m is not None else p.missione_titolo
+        ents = chi(p) + ([{"tipo": "missione", "id": m.id, "nome": m.titolo}] if m is not None else [])
+        out.append(CAL.voce(db, o.spuntato_ora, "obiettivo", dato=("obiettivo", o.id),
+                            testo=f"Fatto «{o.testo}» di «{titolo}»", entita=ents, stato="spuntato"))
     return out
 
 

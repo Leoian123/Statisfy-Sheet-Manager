@@ -29,8 +29,9 @@ VOCI_MAX = 3000               # oltre, la lettura si tronca (`troncato`)
 PRIMA_S = 30 * GIORNO         # la finestra di partenza: un mese prima dell'adesso…
 DOPO_S = 90 * GIORNO          # …e tre mesi dopo
 
-GENERI = ("missione", "scadenza", "innesco", "evento", "mandato", "vassallaggio", "relazione", "storia",
-          "reputazione", "posizione")
+GENERI = ("missione", "scadenza", "obiettivo", "innesco", "evento", "mandato", "vassallaggio", "relazione",
+          "storia", "reputazione", "posizione")
+MISURE = ("reputazione", "possedimenti")  # i delta che le fonti conoscono (D387)
 
 
 class CalendarioNonValido(ValueError):
@@ -64,8 +65,11 @@ def registra_fonte(nome: str, fn: Callable) -> None:
 
 
 def voce(db: Session, ora: int, genere: str, *, dato: tuple[str, int], testo: str, fine: int | None = None,
-         entita: list[dict] | None = None, stato: str = "") -> dict:
-    """La forma unica di una voce (vedi il modulo). Le entità senza nome lo prendono da qui."""
+         entita: list[dict] | None = None, stato: str = "", delta: list[dict] | None = None) -> dict:
+    """La forma unica di una voce (vedi il modulo). Le entità senza nome lo prendono da qui. `delta` (D387): ciò che
+    la voce cambia e la fonte conosce, [{entita: {tipo, id, nome}, misura, verso: {tipo, id, nome} | None, valore}]
+    (la reputazione di un PG verso qualcuno, un possedimento che passa di mano): lo somma il confronto delle
+    porzioni (app/porzioni.py)."""
     if genere not in GENERI:
         raise CalendarioNonValido(f"Genere sconosciuto: {genere}.")
     from . import inneschi  # import locale: inneschi registra una fonte qui
@@ -77,7 +81,7 @@ def voce(db: Session, ora: int, genere: str, *, dato: tuple[str, int], testo: st
                      "nome": e.get("nome") or inneschi.nome_entita(db, _tipo_innesco(e["tipo"]), e["id"])})
     return {"chiave": f"{dato[0]}:{dato[1]}:{int(ora)}", "ora": int(ora), "fine": None if fine is None else int(fine),
             "genere": genere, "dato": {"tipo": dato[0], "id": dato[1]}, "testo": testo, "entita": ents,
-            "stato": stato}
+            "stato": stato, "delta": [d for d in delta or [] if d.get("entita") and d["misura"] in MISURE]}
 
 
 def _tipo_innesco(tipo: str) -> str:

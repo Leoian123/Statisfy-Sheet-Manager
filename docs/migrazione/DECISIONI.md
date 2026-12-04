@@ -3383,6 +3383,15 @@ L'autore (04/12), sull'estensione agli esemplari di D385:
 - **Le passive di un esemplare contano sulle sue statistiche**, concesse o sue.
 - **Un esemplare riceve l'insight come un PG** la prima volta che una concessione vale per lui (D88, D95).
 
+## D387 — Il calendario, passo 6: le porzioni e il confronto
+
+L'autore (04/12), sul passo 6 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)):
+
+- **La finestra di una porzione è fissa o relativa all'adesso**: dal giorno X al giorno Y, oppure «gli ultimi N giorni e i prossimi M», che seguono l'orologio. «Dall'ultima sessione» verrà con il passo 8.
+- **Il confronto è un riepilogo per entità**: per ogni entità, affiancate le due porzioni, quante voci per genere e i delta che le fonti conoscono (la reputazione, i possedimenti passati di mano, le missioni aperte e chiuse), con la differenza.
+- **Un obiettivo spuntato ricorda l'ora di gioco della spunta**, da adesso in poi: diventa una voce del calendario e conta nel confronto. Quelli già spuntati restano senza.
+- **Porzioni e confronto sono solo del Master**, che può guardare anche come un PG (ciò che il PG sa).
+
 ---
 
 ## Scelte tecniche
@@ -5599,6 +5608,18 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5064. **Un esemplare morto in scontro** perde subito gli status concessi (si leggono da sé); le sue abilità concesse restano fino al prossimo riallineamento (l'orologio, una rettifica): morto non le usa.
 5065. **Nella scheda del pet** un'abilità concessa ha `da` = `concessa` e il nome della fonte; non si toglie a mano.
 5066. **Gli insight di un esemplare** hanno `creatura_id` e li vede il Master (nell'elenco di tutti); l'avviso non ha un PG.
+
+**D387 — le porzioni e il confronto (il calendario, passo 6)**
+
+5070. **Una porzione è una tabella** (`porzione`, revisione 0091): il nome (unico, senza badare alle maiuscole), la finestra (`da_ora`/`a_ora` o `prima_s`/`dopo_s`, un CHECK vuole una delle due), i generi e le entità come elenchi JSON di id (`{tipo, id}`: un filtro che tocca tipi diversi non ha una chiave esterna sola), il PG con cui guardare. Non è catalogo: non viaggia con l'esportazione.
+5071. **La lettura di una porzione è la lettura unica** del calendario con la sua finestra, il suo filtro e la visione del suo PG; nessuna lettura nuova.
+5072. **I delta li dice la fonte**, nella voce (`delta`): la reputazione dà il cambio verso il bersaglio, la storia dei regni dà −1 a chi perde un possedimento e +1 a chi lo prende. Un sistema nuovo aggiunge i suoi delta e il confronto li somma senza toccarlo; le misure di oggi sono `reputazione` e `possedimenti`.
+5073. **Il riepilogo conta, non decide**: per entità e genere, le voci, quante cominciano e quante finiscono nella finestra (le missioni aperte e chiuse sono questo), e i delta sommati per misura e verso. Con un filtro di entità mostra solo quelle; le voci di nessuno (il mondo) stanno in fondo.
+5074. **Il confronto** legge le due porzioni adesso e le affianca entità per entità, con la differenza B − A. Nell'interfaccia A è quella che comincia prima, così B − A dice che cosa è cambiato.
+5075. **L'ora di gioco della spunta** (`missione_obiettivo.spuntato_ora`) si scrive dove si scrive la spunta (a mano, con il conteggio pieno, alla nascita); togliere la spunta la toglie; la copia di una partecipazione la copia se la spunta è la stessa. L'obiettivo spuntato è il genere `obiettivo` del calendario, con la visione dell'obiettivo.
+5076. **Le rotte** sono sotto `/api/calendario` (`/porzioni`, `/porzioni/{id}/lettura`, `/confronto`), solo per il Master.
+5077. **Nell'interfaccia** il Master ha in Campagna → Calendario la scheda «Porzioni» (`?vista=porzioni`): l'elenco a lato, il modulo (nome, la finestra, i generi, le entità scelte fra quelle che compaiono nel calendario, «Guarda come»), la lettura (il riepilogo e le voci) e «Confronta con».
+5078. **Un conto senza inizio né fine nella finestra** (una relazione cominciata prima e ancora aperta) si scrive «in corso»; ▸ e ◂ compaiono solo se non sono zero.
 
 ## Domande aperte
 

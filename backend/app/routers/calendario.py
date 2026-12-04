@@ -11,6 +11,10 @@
 - `POST /api/calendario/eventi/proposte` {pg_id, testo, prossima_ora | tra_s, ogni_s, durata_s, pubblico,
   motivazione}: la richiesta di un evento del mondo (decisione «evento»); accettata, l'evento nasce del mondo e il PG
   lo sa.
+- Le porzioni (D387, app/porzioni.py), solo il Master: `GET /api/calendario/porzioni`, `POST` {nome, da_ora, a_ora |
+  prima_s, dopo_s, generi, entita: [{tipo, id}], pg_id}, `PATCH /porzioni/{id}` (i campi inviati), `DELETE`;
+  `GET /porzioni/{id}/lettura` (le voci e il riepilogo per entità); `GET /api/calendario/confronto?a=&b=` (due
+  porzioni affiancate, entità per entità, con la differenza B − A).
 """
 from __future__ import annotations
 
@@ -19,14 +23,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import accesso, decisioni
+from .. import porzioni as PZ
 from .. import calendario as CAL
 from .. import eventi as EV
 from .. import inneschi as IN
 from .. import visione as V
-from ..auth import current_user
+from ..auth import current_user, require_master
 from ..db import get_db
 from ..errors import validate
-from ..models import User
+from ..models import Porzione, User
 from .journal import _clean_text
 from .tickets import _CREATE_LOCK, _chars, _names, _out, check_limits
 
@@ -141,3 +146,78 @@ def proponi_evento(data: PropostaIn, user: User = Depends(current_user), db: Ses
         tk = _fai(db, EV.proponi, db, user, contenuto, _clean_text(data.motivazione).strip())
         db.commit()
         return _out(tk, _names(db), _chars(db), user)
+
+
+
+# ---------------------------------------------------------------- le porzioni e il confronto (D387)
+
+class PorzioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, max_length=PZ.NOME_MAX)
+    da_ora: int | None = Field(None, ge=0)
+    a_ora: int | None = Field(None, ge=0)
+    prima_s: int | None = Field(None, ge=0)
+    dopo_s: int | None = Field(None, ge=0)
+    generi: list[str] | None = None
+    entita: list[dict] | None = Field(None, max_length=PZ.ENTITA_MAX)
+    pg_id: int | None = None
+
+
+def _pz(db: Session, fn, *args):
+    try:
+        return fn(*args)
+    except PZ.PorzioneNonValida as e:
+        db.rollback()
+        raise HTTPException(422, str(e)) from None
+    except PZ.PorzioneInConflitto as e:
+        db.rollback()
+        raise HTTPException(409, str(e)) from None
+    except CAL.CalendarioNonValido as e:
+        raise HTTPException(422, str(e)) from None
+
+
+def _porzione(db: Session, pid: int) -> Porzione:
+    p = db.get(Porzione, pid)
+    if p is None:
+        raise HTTPException(404, "Porzione non trovata.")
+    return p
+
+
+def _campi(body: dict) -> dict:
+    data = validate(PorzioneIn, body)
+    return {k: v for k, v in data.model_dump().items() if k in body}
+
+
+@router.get("/porzioni", dependencies=[Depends(require_master)])
+def porzioni(db: Session = Depends(get_db)):
+    return PZ.elenco(db)
+
+
+@router.post("/porzioni", status_code=201, dependencies=[Depends(require_master)])
+def crea_porzione(body: dict = Body(...), db: Session = Depends(get_db)):
+    p = _pz(db, PZ.crea, db, _campi(body))
+    db.commit()
+    return PZ.api(db, p)
+
+
+@router.patch("/porzioni/{pid}", dependencies=[Depends(require_master)])
+def modifica_porzione(pid: int, body: dict = Body(...), db: Session = Depends(get_db)):
+    p = _pz(db, PZ.imposta, db, _porzione(db, pid), _campi(body))
+    db.commit()
+    return PZ.api(db, p)
+
+
+@router.delete("/porzioni/{pid}", status_code=204, dependencies=[Depends(require_master)])
+def elimina_porzione(pid: int, db: Session = Depends(get_db)):
+    db.delete(_porzione(db, pid))
+    db.commit()
+
+
+@router.get("/porzioni/{pid}/lettura", dependencies=[Depends(require_master)])
+def leggi_porzione(pid: int, db: Session = Depends(get_db)):
+    return _pz(db, PZ.leggi, db, _porzione(db, pid))
+
+
+@router.get("/confronto", dependencies=[Depends(require_master)])
+def confronto(a: int, b: int, db: Session = Depends(get_db)):
+    return _pz(db, PZ.confronta, db, _porzione(db, a), _porzione(db, b))

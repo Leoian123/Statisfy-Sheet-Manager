@@ -32,6 +32,8 @@ export interface RicompensaIn {
 export interface Obiettivo {
   id: number; testo: string; ordine: number; conteggio: number; conteggio_totale: number | null;
   segreto: boolean; rivelato: boolean; spuntato: boolean; spuntato_at: string | null;
+  /** D387: l'ora di gioco della spunta (null: non spuntato, o spuntato prima che si ricordasse) */
+  spuntato_ora?: number | null;
   /** D335: la reputazione che dà quando è fatto */
   reputazione?: RepMissione[];
 }

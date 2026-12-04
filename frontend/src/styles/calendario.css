@@ -15,6 +15,7 @@
 /* i colori dei generi: una tinta per genere, sempre tenue */
 .g-missione { --cl-c: #6fa8ff; }
 .g-scadenza { --cl-c: #ff7a7a; }
+.g-obiettivo { --cl-c: #9fd8ff; }
 .g-innesco { --cl-c: #c9a4ff; }
 .g-evento { --cl-c: var(--gold); }
 .g-mandato { --cl-c: #ffb36b; }
@@ -70,6 +71,7 @@
 .cl-dett p { margin: 0 0 6px; }
 .cl-date { margin: 0 0 6px; padding-left: 1em; }
 .cl-modulo { display: flex; flex-direction: column; gap: 8px; }
+.cl-modulo > .sr { flex: 0 0 auto; }  /* in colonna la scelta con ricerca non si allunga */
 .cl-campo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cl-riga { display: flex; flex-wrap: wrap; gap: 8px; }
 .cl-spunta { display: inline-flex; gap: 6px; align-items: center; }
@@ -81,3 +83,20 @@
 .cl-pr-riga { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .cl-pr-g { align-self: stretch; border-radius: 2px; background: var(--cl-c, var(--line-strong)); }
 .cl-pr-quando { white-space: nowrap; }
+
+/* le porzioni e il confronto (D387, passo 6) */
+.cl-pz-lista { display: flex; flex-direction: column; gap: 2px; max-height: 60vh; }
+.cl-pz-voce { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; width: 100%; padding: 4px 6px;
+  border: 1px solid transparent; border-radius: 4px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.cl-pz-voce:hover { background: var(--panel-2); }
+.cl-pz-voce.on { border-color: var(--gold); }
+.cl-pz-voce > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-pz-tab { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cl-pz-tab th { text-align: left; font-weight: normal; font-size: .8em; color: var(--muted); padding: 2px 4px; }
+.cl-pz-tab td { vertical-align: top; padding: 4px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.cl-pz-conti { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; min-width: 0; }
+.cl-pz-conti > * { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.cl-pz-voci { list-style: none; margin: 0; padding: 0; max-height: 40vh; display: flex; flex-direction: column; gap: 2px; }
+.cl-pz-v { display: grid; grid-template-columns: minmax(9em, auto) minmax(0, 1fr); gap: 8px; align-items: baseline;
+  border-left: 3px solid var(--cl-c, var(--line)); padding-left: 6px; }
+.cl-pz-v .cl-testo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

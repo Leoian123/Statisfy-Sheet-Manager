@@ -1,0 +1,297 @@
+/* Le porzioni del calendario (D387; studio del calendario, passo 6, C6), solo per il Master. Una porzione è una
+   finestra (fissa, o relativa all'adesso: «gli ultimi 30 giorni») più un filtro (generi, entità, come un PG), con un
+   nome. Aperta, dice che cosa è successo per entità (il riepilogo: le voci per genere e i delta che le fonti
+   conoscono) e le sue voci; con «Confronta con» si affianca a un'altra, entità per entità, con la differenza B − A.
+   I conti li fa il server (app/porzioni.py); i testi lib/porzioni.ts. */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { errorText } from "../../api/client";
+import {
+  calendarioApi, type Confronto, type EntitaVoce, type GenereVoce, type LetturaPorzione, type Porzione, type PorzioneCorpo,
+  type RigaRiepilogo, type VoceCalendario,
+} from "../../api/calendario";
+import { useAppData } from "../../auth/AppData";
+import { entitaDelleVoci, generiDi, nomeEntita, segno, testoFinestra, testoGenere, testoMisura } from "../../lib/porzioni";
+import { NOMI_GENERE } from "../../lib/vistaCalendario";
+import { DataGioco } from "../DataGioco";
+import { SceltaRicerca } from "../SceltaRicerca";
+import { InlineError, Loading } from "../Status";
+import { useToast } from "../Toast";
+import "../../styles/calendario.css";
+
+const GIORNO = 86400;
+const GENERI = Object.keys(NOMI_GENERE) as GenereVoce[];
+const chiave = (e: { tipo: string; id: number }) => `${e.tipo}:${e.id}`;
+
+export function Porzioni() {
+  const [elenco, setElenco] = useState<Porzione[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [scelta, setScelta] = useState<number | null>(null);
+  const [modulo, setModulo] = useState<Porzione | "nuova" | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const toast = useToast();
+
+  useEffect(() => {
+    calendarioApi.porzioni().then((l) => { setElenco(l); setErr(null); }).catch((e) => setErr(errorText(e)));
+  }, [nonce]);
+
+  const fatto = (p: Porzione | null) => { setModulo(null); if (p) setScelta(p.id); setNonce((n) => n + 1); };
+  async function elimina(p: Porzione) {
+    if (!window.confirm(`Eliminare la porzione «${p.nome}»? Le voci restano: si toglie solo la porzione.`)) return;
+    try { await calendarioApi.eliminaPorzione(p.id); toast("CALENDARIO", [`Porzione «${p.nome}» eliminata.`]); setScelta(null); setNonce((n) => n + 1); }
+    catch (e) { setErr(errorText(e)); }
+  }
+  const aperta = elenco?.find((p) => p.id === scelta) ?? null;
+  const altre = useMemo(() => (elenco ?? []).filter((x) => x.id !== scelta), [elenco, scelta]);
+
+  return (
+    <div className="cl-corpo con-lato cl-porzioni">
+      <div className="cl-centro">
+        <InlineError message={err} />
+        {modulo ? (
+          <ModuloPorzione key={modulo === "nuova" ? "n" : modulo.id} porzione={modulo === "nuova" ? null : modulo} onFatto={fatto} onAnnulla={() => setModulo(null)} />
+        ) : aperta ? (
+          <DettaglioPorzione key={`${aperta.id}:${nonce}`} p={aperta} altre={altre}
+            onCambia={() => setModulo(aperta)} onElimina={() => elimina(aperta)} />
+        ) : (
+          <p className="small muted">Una porzione è un periodo del calendario con un filtro, con un nome: «la sessione di ieri», «gli ultimi 30 giorni di Kelvin». Aprila per vedere che cosa è successo per entità; confrontane due per vedere che cosa è cambiato.</p>
+        )}
+      </div>
+      <aside className="win cl-lato">
+        <header className="win-h">Porzioni<span className="spacer" /><button type="button" className="btn xs" onClick={() => setModulo("nuova")}>Nuova</button></header>
+        <div className="win-b scroll-y cl-pz-lista">
+          {elenco == null ? (err ? null : <Loading />) : elenco.length ? elenco.map((p) => (
+            <button key={p.id} type="button" className={`cl-pz-voce${p.id === scelta ? " on" : ""}`} title={testoFinestra(p)}
+              onClick={() => { setScelta(p.id); setModulo(null); }}>
+              <span className="small cl-testo">{p.nome}</span>
+              <span className="xs muted">{p.modo === "relativa" ? "segue l'adesso" : p.data_da.testo}</span>
+            </button>
+          )) : <p className="small muted">Nessuna porzione.</p>}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- il modulo */
+
+function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione | null; onFatto: (p: Porzione) => void; onAnnulla: () => void }) {
+  const { chars } = useAppData();
+  const toast = useToast();
+  const [nome, setNome] = useState(porzione?.nome ?? "");
+  const [modo, setModo] = useState<"fissa" | "relativa">(porzione?.modo ?? "relativa");
+  const [da, setDa] = useState<number | null>(porzione?.da ?? null);
+  const [a, setA] = useState<number | null>(porzione?.a ?? null);
+  const [prima, setPrima] = useState(String(porzione?.prima_s != null ? porzione.prima_s / GIORNO : 30));
+  const [dopo, setDopo] = useState(String(porzione?.dopo_s != null ? porzione.dopo_s / GIORNO : 0));
+  const [generi, setGeneri] = useState<GenereVoce[]>(porzione?.generi ?? []);
+  const [entita, setEntita] = useState<EntitaVoce[]>(porzione?.entita ?? []);
+  const [pgId, setPgId] = useState<number | null>(porzione?.pg?.id ?? null);
+  const [candidate, setCandidate] = useState<EntitaVoce[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // le date di partenza: l'adesso (una porzione fissa nuova va da un mese fa ad adesso)
+  useEffect(() => {
+    if (da != null && a != null) return;
+    calendarioApi.leggi({ da: 0, a: 0 }).then((l) => { setDa(Math.max(0, l.adesso.secondi - 30 * GIORNO)); setA(l.adesso.secondi); }).catch((e) => setErr(errorText(e)));
+  }, [da, a]);
+  // le entità che si possono scegliere: quelle che compaiono nelle voci della finestra (o dell'ultimo anno)
+  const finestra = useMemo(() => {
+    if (modo === "fissa") return da != null && a != null && a >= da ? { da, a } : null;
+    return null;
+  }, [modo, da, a]);
+  useEffect(() => {
+    calendarioApi.leggi(finestra ?? {}).then((l) => setCandidate(entitaDelleVoci(l.voci))).catch(() => setCandidate([]));
+  }, [finestra]);
+  const opzioni = useMemo(() => {
+    const scelte = new Set(entita.map(chiave));
+    return candidate.filter((e) => !scelte.has(chiave(e))).map((e) => ({ value: chiave(e), nome: e.nome, gruppo: e.tipo }));
+  }, [candidate, entita]);
+
+  async function salva() {
+    setErr(null);
+    const corpo: PorzioneCorpo = { nome: nome.trim(), generi, entita: entita.map((e) => ({ tipo: e.tipo, id: e.id })), pg_id: pgId };
+    if (!corpo.nome) { setErr("La porzione ha un nome."); return; }
+    if (modo === "fissa") {
+      if (da == null || a == null) { setErr("Scrivi l'inizio e la fine."); return; }
+      if (a < da) { setErr("La fine viene prima dell'inizio."); return; }
+      corpo.da_ora = da; corpo.a_ora = a;
+    } else {
+      const p = Number(prima.replace(",", ".")), d = Number(dopo.replace(",", "."));
+      if (!(p >= 0) || !(d >= 0)) { setErr("Quanti giorni prima e dopo l'adesso: 0 o più."); return; }
+      corpo.prima_s = Math.round(p * GIORNO); corpo.dopo_s = Math.round(d * GIORNO);
+    }
+    setBusy(true);
+    try {
+      const p = porzione ? await calendarioApi.modificaPorzione(porzione.id, corpo) : await calendarioApi.creaPorzione(corpo);
+      toast("CALENDARIO", [porzione ? "Porzione cambiata." : `Porzione creata: «${p.nome}».`], { gold: true });
+      onFatto(p);
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="win">
+      <header className="win-h">{porzione ? `Cambia «${porzione.nome}»` : "Nuova porzione"}</header>
+      <div className="win-b stack cl-modulo">
+        <label className="small">Nome <input className="input" value={nome} maxLength={80} disabled={busy} onChange={(e) => setNome(e.target.value)} placeholder="La sessione di ieri" /></label>
+        <div className="row" role="radiogroup" aria-label="La finestra">
+          <label className="small"><input type="radio" checked={modo === "relativa"} disabled={busy} onChange={() => setModo("relativa")} /> Attorno all'adesso (segue l'orologio)</label>
+          <label className="small"><input type="radio" checked={modo === "fissa"} disabled={busy} onChange={() => setModo("fissa")} /> Date fisse</label>
+        </div>
+        {modo === "relativa" ? (
+          <div className="row">
+            <label className="small">Giorni prima <input className="input num" inputMode="decimal" value={prima} disabled={busy} onChange={(e) => setPrima(e.target.value)} /></label>
+            <label className="small">Giorni dopo <input className="input num" inputMode="decimal" value={dopo} disabled={busy} onChange={(e) => setDopo(e.target.value)} /></label>
+          </div>
+        ) : da != null && a != null ? (
+          <>
+            <div className="row"><DataGioco ora={da} onChange={setDa} disabled={busy} etichetta="Dal" /></div>
+            <div className="row"><DataGioco ora={a} onChange={setA} disabled={busy} etichetta="Al" /></div>
+          </>
+        ) : <Loading />}
+        <span className="small muted">Generi (nessuno = tutti)</span>
+        <div className="cl-filtri" aria-label="Generi">
+          {GENERI.map((g) => {
+            const on = generi.includes(g);
+            return <button key={g} type="button" className={`chip cl-g g-${g}${on ? " on" : ""}`} aria-pressed={on} disabled={busy}
+              onClick={() => setGeneri((xs) => (on ? xs.filter((x) => x !== g) : [...xs, g]))}>{NOMI_GENERE[g]}</button>;
+          })}
+        </div>
+        <span className="small muted" title="Le entità che compaiono nel calendario (nella finestra, se è fissa)">Entità (nessuna = tutte)</span>
+        {entita.length > 0 && (
+          <div className="cl-filtri">
+            {entita.map((e) => (
+              <span key={chiave(e)} className="chip">{e.nome}
+                <button type="button" className="btn ghost xs" aria-label={`Togli ${e.nome}`} disabled={busy} onClick={() => setEntita((xs) => xs.filter((x) => chiave(x) !== chiave(e)))}>×</button>
+              </span>
+            ))}
+          </div>
+        )}
+        <SceltaRicerca label="Aggiungi un'entità" opzioni={opzioni} value="" disabled={busy} placeholder="Cerca un PG, un regno, una missione…"
+          onChange={(v) => { const e = candidate.find((x) => chiave(x) === v); if (e) setEntita((xs) => [...xs, e]); }} />
+        <label className="small">Guarda come
+          <select className="input" value={pgId ?? ""} disabled={busy} onChange={(e) => setPgId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Tutto (Master)</option>
+            {(chars ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} (ciò che sa)</option>)}
+          </select>
+        </label>
+        <InlineError message={err} />
+        <div className="cl-azioni">
+          <button type="button" className="btn primary" disabled={busy} onClick={salva}>{porzione ? "Salva" : "Crea"}</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={onAnnulla}>Annulla</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------------- la lettura e il confronto */
+
+function Conti({ r }: { r: RigaRiepilogo | null }) {
+  if (!r) return <span className="xs muted">niente</span>;
+  return (
+    <div className="cl-pz-conti">
+      {generiDi(r).map(([g, c]) => <span key={g} className={`chip xs g-${g} cl-g on`}>{testoGenere(g, c)}</span>)}
+      {r.misure.map((m, i) => <span key={i} className="xs">{testoMisura(m)} <b className="mono">{segno(m.valore)}</b></span>)}
+    </div>
+  );
+}
+
+function Voci({ voci }: { voci: VoceCalendario[] }) {
+  if (!voci.length) return <p className="small muted">Nessuna voce.</p>;
+  return (
+    <ul className="cl-pz-voci scroll-y">
+      {voci.map((v) => (
+        <li key={v.chiave} className={`cl-pz-v g-${v.genere}`} title={`${NOMI_GENERE[v.genere]}${v.stato ? ` · ${v.stato}` : ""}${v.entita.length ? `\nTocca: ${v.entita.map((e) => e.nome).join(", ")}` : ""}`}>
+          <span className="xs muted mono">{v.data.testo}</span><span className="small cl-testo">{v.testo}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DettaglioPorzione({ p, altre, onCambia, onElimina }: { p: Porzione; altre: Porzione[]; onCambia: () => void; onElimina: () => void }) {
+  const [lettura, setLettura] = useState<LetturaPorzione | null>(null);
+  const [conId, setConId] = useState<number | null>(null);
+  const [confronto, setConfronto] = useState<Confronto | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const carica = useCallback(async () => {
+    try {
+      // A è quella che comincia prima, B quella dopo: B − A dice che cosa è cambiato
+      const altra = altre.find((x) => x.id === conId);
+      if (conId != null && altra) { setConfronto(altra.da < p.da ? await calendarioApi.confronta(altra.id, p.id) : await calendarioApi.confronta(p.id, altra.id)); }
+      else { setConfronto(null); setLettura(await calendarioApi.leggiPorzione(p.id)); }
+      setErr(null);
+    } catch (e) { setErr(errorText(e)); }
+  }, [p.id, p.da, conId, altre]);
+  useEffect(() => { carica(); }, [carica]);
+
+  const filtro = [p.generi.length ? p.generi.map((g) => NOMI_GENERE[g]).join(", ") : "", p.entita.map((e) => e.nome).join(", "),
+    p.pg ? `come ${p.pg.nome}` : ""].filter(Boolean).join(" · ");
+  return (
+    <section className="win">
+      <header className="win-h">{p.nome}<span className="spacer" />
+        <button type="button" className="btn xs" onClick={onCambia}>Cambia</button>
+        <button type="button" className="btn ghost xs" onClick={onElimina}>Elimina</button>
+      </header>
+      <div className="win-b stack">
+        <p className="small">{testoFinestra(p)}</p>
+        {filtro && <p className="xs muted">{filtro}</p>}
+        <label className="small" title="A è la porzione che comincia prima, B quella dopo: B − A dice che cosa è cambiato">Confronta con
+          <select className="input cl-sel" value={conId ?? ""} onChange={(e) => setConId(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">—</option>
+            {altre.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+          </select>
+        </label>
+        <InlineError message={err} />
+        {conId != null ? (confronto ? <TabellaConfronto c={confronto} /> : err ? null : <Loading />) : lettura ? (
+          <>
+            {lettura.troncato && <p className="xs muted">Troppe voci: la lettura è tagliata.</p>}
+            {lettura.riepilogo.length ? (
+              <table className="cl-pz-tab">
+                <thead><tr><th>Entità</th><th>Che cosa è successo</th></tr></thead>
+                <tbody>{lettura.riepilogo.map((r) => (
+                  <tr key={r.entita ? chiave(r.entita) : "-"}><td className="small">{nomeEntita(r.entita)}</td><td><Conti r={r} /></td></tr>
+                ))}</tbody>
+              </table>
+            ) : <p className="small muted">Niente in questa porzione.</p>}
+            <h4 className="small">Le voci</h4>
+            <Voci voci={lettura.voci} />
+          </>
+        ) : err ? null : <Loading />}
+      </div>
+    </section>
+  );
+}
+
+function TabellaConfronto({ c }: { c: Confronto }) {
+  return (
+    <>
+      {(c.a.troncato || c.b.troncato) && <p className="xs muted">Troppe voci: una lettura è tagliata.</p>}
+      {c.righe.length ? (
+        <table className="cl-pz-tab">
+          <thead><tr><th>Entità</th><th title={testoFinestra(c.a.porzione)}>A: {c.a.porzione.nome}</th><th title={testoFinestra(c.b.porzione)}>B: {c.b.porzione.nome}</th><th>B − A</th></tr></thead>
+          <tbody>{c.righe.map((r) => {
+            const generi = (Object.entries(r.differenza.generi) as [GenereVoce, number][]).filter(([, n]) => n !== 0);
+            const misure = r.differenza.misure.filter((m) => m.differenza !== 0);
+            return (
+              <tr key={r.entita ? chiave(r.entita) : "-"}>
+                <td className="small">{nomeEntita(r.entita)}</td>
+                <td><Conti r={r.a} /></td>
+                <td><Conti r={r.b} /></td>
+                <td>
+                  <div className="cl-pz-conti">
+                    {generi.map(([g, n]) => <span key={g} className="xs">{NOMI_GENERE[g]} <b className="mono">{segno(n)}</b></span>)}
+                    {misure.map((m, i) => <span key={i} className="xs" title={`A ${segno(m.a)} · B ${segno(m.b)}`}>{testoMisura(m)} <b className="mono">{segno(m.differenza)}</b></span>)}
+                    {!generi.length && !misure.length && <span className="xs muted">uguale</span>}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      ) : <p className="small muted">Niente in nessuna delle due.</p>}
+    </>
+  );
+}

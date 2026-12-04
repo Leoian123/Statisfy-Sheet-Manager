@@ -19,7 +19,7 @@ export const SETTIMANA_SENZA = 7;
 export const AGENDA_GIORNI = 30;
 
 export const NOMI_GENERE: Record<GenereVoce, string> = {
-  missione: "Missione", scadenza: "Scadenza", innesco: "Innesco", evento: "Evento", mandato: "Fine di un mandato",
+  missione: "Missione", scadenza: "Scadenza", obiettivo: "Obiettivo fatto", innesco: "Innesco", evento: "Evento", mandato: "Fine di un mandato",
   vassallaggio: "Vassallaggio", relazione: "Relazione", storia: "Storia dei regni", reputazione: "Reputazione",
   posizione: "Posizione",
 };

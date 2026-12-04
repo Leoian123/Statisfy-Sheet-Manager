@@ -7,14 +7,20 @@ import type { Ticket } from "./tickets";
 /** Una data letta nei calendari (app/calendari.leggi). */
 export interface DataLetta { secondi: number; testo: string; date: { calendario_id: number; testo: string }[] }
 
-export type GenereVoce = "missione" | "scadenza" | "innesco" | "evento" | "mandato" | "vassallaggio" | "relazione" | "storia"
-  | "reputazione" | "posizione";
+export type GenereVoce = "missione" | "scadenza" | "obiettivo" | "innesco" | "evento" | "mandato" | "vassallaggio" | "relazione"
+  | "storia" | "reputazione" | "posizione";
+
+export interface EntitaVoce { tipo: string; id: number; nome: string }
+/** D387: ciò che una voce cambia e la fonte conosce (la reputazione verso qualcuno, un possedimento che passa) */
+export interface DeltaVoce { entita: EntitaVoce; misura: "reputazione" | "possedimenti"; verso: { tipo: string | null; id: number | null; nome: string } | null; valore: number }
 
 export interface VoceCalendario {
   chiave: string; ora: number; fine: number | null; genere: GenereVoce;
   /** il dato della visione: ciò che il Master rivela */
   dato: { tipo: string; id: number };
-  testo: string; entita: { tipo: string; id: number; nome: string }[];
+  testo: string; entita: EntitaVoce[];
+  /** D387: i delta che la fonte conosce */
+  delta?: DeltaVoce[];
   /** detto dalla fonte: scaduto, scattato, ricorre, aperta, chiusa, rotto… */
   stato: string;
   quando: "passato" | "in_corso" | "futuro";
@@ -34,6 +40,34 @@ export type PropostaEvento = EventoNuovo & { pubblico?: boolean; motivazione?: s
 
 export interface Lettura { da?: number; a?: number; pg_id?: number; generi?: GenereVoce[]; entita?: string[] }
 
+/** D387: una porzione del calendario (del Master): una finestra fissa o relativa all'adesso più un filtro */
+export interface Porzione {
+  id: number; nome: string; modo: "fissa" | "relativa";
+  da_ora: number | null; a_ora: number | null; prima_s: number | null; dopo_s: number | null;
+  generi: GenereVoce[]; entita: EntitaVoce[]; pg: { id: number; nome: string } | null;
+  /** la finestra adesso */
+  da: number; a: number; data_da: DataLetta; data_a: DataLetta;
+}
+export interface PorzioneCorpo {
+  nome?: string; da_ora?: number; a_ora?: number; prima_s?: number; dopo_s?: number; generi?: GenereVoce[];
+  entita?: { tipo: string; id: number }[]; pg_id?: number | null;
+}
+export interface Misura { misura: DeltaVoce["misura"]; verso: DeltaVoce["verso"]; valore: number }
+export interface ContoGenere { voci: number; cominciate: number; finite: number }
+/** una riga del riepilogo per entità; `entita` null = le voci di nessuno (il mondo) */
+export interface RigaRiepilogo { entita: EntitaVoce | null; generi: Partial<Record<GenereVoce, ContoGenere>>; misure: Misura[] }
+export interface LetturaPorzione { porzione: Porzione; adesso: DataLetta; voci: VoceCalendario[]; troncato: boolean; riepilogo: RigaRiepilogo[] }
+export interface Differenza {
+  generi: Partial<Record<GenereVoce, number>>;
+  misure: { misura: Misura["misura"]; verso: Misura["verso"]; a: number; b: number; differenza: number }[];
+}
+export interface Confronto {
+  a: { porzione: Porzione; voci: VoceCalendario[]; troncato: boolean };
+  b: { porzione: Porzione; voci: VoceCalendario[]; troncato: boolean };
+  adesso: DataLetta;
+  righe: { entita: EntitaVoce | null; a: RigaRiepilogo | null; b: RigaRiepilogo | null; differenza: Differenza }[];
+}
+
 export const calendarioApi = {
   leggi: (q: Lettura = {}) => {
     const p = new URLSearchParams();
@@ -50,4 +84,11 @@ export const calendarioApi = {
   modificaEvento: (id: number, b: EventoCorpo) => request<Innesco>("PATCH", `/calendario/eventi/${id}`, b),
   eliminaEvento: (id: number) => request<void>("DELETE", `/calendario/eventi/${id}`),
   proponiEvento: (b: PropostaEvento) => request<Ticket>("POST", "/calendario/eventi/proposte", b),
+  // D387: le porzioni e il confronto (solo il Master)
+  porzioni: () => request<Porzione[]>("GET", "/calendario/porzioni"),
+  creaPorzione: (b: PorzioneCorpo) => request<Porzione>("POST", "/calendario/porzioni", b),
+  modificaPorzione: (id: number, b: PorzioneCorpo) => request<Porzione>("PATCH", `/calendario/porzioni/${id}`, b),
+  eliminaPorzione: (id: number) => request<void>("DELETE", `/calendario/porzioni/${id}`),
+  leggiPorzione: (id: number) => request<LetturaPorzione>("GET", `/calendario/porzioni/${id}/lettura`),
+  confronta: (a: number, b: number) => request<Confronto>("GET", `/calendario/confronto?a=${a}&b=${b}`),
 };

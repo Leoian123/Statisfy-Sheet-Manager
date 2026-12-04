@@ -338,6 +338,26 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   `evento` (D383): ogni volta di un evento; con una durata `fine` è la fine, e compare anche se è cominciato prima
   della finestra. Un evento pubblico lo sanno tutti. Il testo di un evento del mondo è il solo testo (degli altri
   inneschi «chi lo possiede: testo»).
+  D387 (revisione 0091): il genere `obiettivo` (un obiettivo spuntato, all'ora di gioco della spunta; gli obiettivi
+  spuntati prima della 0091 non l'hanno) e in ogni voce `delta: [{entita: {tipo, id, nome}, misura: reputazione |
+  possedimenti, verso: {tipo, id, nome} | null, valore}]`: ciò che la voce cambia e la fonte conosce (un cambio di
+  reputazione verso qualcuno; un possedimento che passa di mano: −1 a chi lo perde, +1 a chi lo prende).
+- **Le porzioni** (D387, `app/porzioni.py`), solo il Master (403 per gli altri): `GET /api/calendario/porzioni` →
+  `Porzione[]`; `POST /api/calendario/porzioni` `{nome, da_ora, a_ora | prima_s, dopo_s, generi?, entita?: [{tipo,
+  id}], pg_id?}` → `Porzione` (201); `PATCH /api/calendario/porzioni/{id}` (i campi inviati: mandare la finestra fissa
+  toglie la relativa e il contrario) → `Porzione`; `DELETE` (204). `Porzione = {id, nome, modo: fissa|relativa, da_ora,
+  a_ora, prima_s, dopo_s, generi, entita: [{tipo, id, nome}], pg: {id, nome}|null, da, a, data_da, data_a}` (`da`, `a`:
+  la finestra adesso; una relativa segue l'orologio). Entità: pg, npc, regno, possedimento, missione, vassallaggio.
+  422 per una finestra rovesciata, mancante, doppia o più lunga di 50 anni, un genere sconosciuto, un'entità che non
+  c'è; 409 per un nome già usato (senza badare alle maiuscole).
+- `GET /api/calendario/porzioni/{id}/lettura` → `{porzione, adesso, voci, troncato, riepilogo: [{entita: {tipo, id,
+  nome}|null, generi: {<genere>: {voci, cominciate, finite}}, misure: [{misura, verso, valore}]}]}`: le voci della
+  porzione (con il suo filtro e la visione del suo PG) e, per entità, quante per genere (cominciate: l'ora nella
+  finestra; finite: la fine nella finestra) e i delta sommati. Con un filtro di entità, il riepilogo è solo di quelle;
+  `entita` null = le voci di nessuno (il mondo).
+- `GET /api/calendario/confronto?a=&b=` → `{a: {porzione, voci, troncato}, b: {…}, adesso, righe: [{entita, a: riga |
+  null, b: riga | null, differenza: {generi: {<genere>: voci B − voci A}, misure: [{misura, verso, a, b,
+  differenza}]}}]}`: le due porzioni lette adesso, affiancate entità per entità.
 - **Gli eventi personali** (D383, `app/eventi.py`): `GET /api/calendario/eventi` → `Innesco[]` (gli eventi dei PG di
   chi chiede). `POST /api/calendario/eventi` `{pg_id, testo, prossima_ora? | tra_s?, ogni_s?, durata_s?}` → `Innesco`
   (201): un evento del PG, che non avvisa il Master. `PATCH /api/calendario/eventi/{id}` `{testo?, prossima_ora?,
@@ -2052,7 +2072,8 @@ Entita = {tipo: "pg"|"npc"|"creatura"|"gruppo"|"voce"|"mondo"|"nessuno"|"assente
           voce_tipo?}                 // "assente" = c'era e non c'è più (resta il nome di allora, D263)
 Ricompensa = {id; testo; voce: {id, nome, tipo}|null; rarita|null; rarita_nome; quantita: int|null; per_ciascuno: bool;
           durata_s: int|null /* D272: per uno status; vuota = la suggerita */}
-Obiettivo = {id; testo; ordine; conteggio: int; conteggio_totale: int|null; segreto; rivelato; spuntato; spuntato_at}
+Obiettivo = {id; testo; ordine; conteggio: int; conteggio_totale: int|null; segreto; rivelato; spuntato; spuntato_at;
+             spuntato_ora: int|null (D387: l'ora di gioco della spunta)}
 Finale = {id; titolo; descrizione; ordine; fallimento: bool; committente: Entita & {vivo: bool}; segreto; rivelato;
           scadenza_s: int|null; scade_a: int|null /* ora dell'orologio della campagna, D261 */;
           secondi_rimasti: int|null /* da adesso */; calendario: {secondi, testo, date}|null /* D380 */;

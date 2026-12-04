@@ -1796,9 +1796,16 @@ def _voci_storia(db: Session, f, lettore) -> list[dict]:
         if e.possedimento_id:
             ents.append({"tipo": "possedimento", "id": e.possedimento_id, "nome": _pos_nome(db, e.possedimento_id)})
         testo = nome_nel_tempo(db, e)
+        delta = []
+        if e.genere == "passaggio" and e.possedimento_id is not None:  # D387: chi lo perde, chi lo prende
+            pos = {"tipo": "possedimento", "id": e.possedimento_id, "nome": _pos_nome(db, e.possedimento_id)}
+            for lato, v in (("da", -1), ("a", 1)):
+                x = d.get(lato)
+                if isinstance(x, dict) and x.get("id") is not None:
+                    delta.append({"entita": x, "misura": "possedimenti", "verso": pos, "valore": v})
         out.append(CAL.voce(db, e.ora, "storia", dato=("evento_regno", e.id),
                             testo=(testo[:1].upper() + testo[1:]) + (f" ({e.nota})" if e.nota else ""), entita=ents,
-                            stato=e.genere))
+                            stato=e.genere, delta=delta))
     return out
 
 
