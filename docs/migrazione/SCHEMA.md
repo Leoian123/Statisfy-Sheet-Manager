@@ -62,6 +62,7 @@ Dalla revisione `0036` (D113) `voce.id` è `AUTOINCREMENT`: l'id di una voce can
 - **Chi porta un flag** (D83): statistiche, contesti, risorse, sfere, status e abilità passive. **Classi, razze, titoli e talenti no**: non portano né flag né modificatori, concedono entità. Lo rifiuta il servizio dei flag.
 - Il motore chiede "questa voce ha il flag X?" con una sola funzione, che per gli status risale anche il `parent_id` (D4).
 - I modificatori di `status_catalog.MODIFIERS` diventano questi flag.
+- **Le fasce del backlash** (D395, revisione `0097`): il valore del flag `backlash_<fascia>` sullo status della fascia è `{lancio, danno, a_terra}`: il fattore degli effetti dell'incantesimo (1 va a segno, 0 fallisce, in mezzo ridotto), il moltiplicatore della gravità per il danno a chi lancia, se chi lancia va a terra. Lo cambia il Master come ogni dato.
 
 ### Richieste: la tabella `tickets` esistente, estesa (D13)
 Niente tabella nuova per le proposte: il canale unico è `tickets`. Le richieste di oggi (proposte di funzione, domande sul regolamento, comunicazioni) restano come sono; le richieste **di decisione** usano le colonne nuove.
@@ -361,16 +362,17 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 | id | |
 | voce_id | FK voce **NOT NULL** (dalla revisione `0034`): chi lo porta. Uno status (di nuovo da D113, `0036`) o un'abilità passiva. Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio (`modificatori.SENZA_MODIFICATORI`). |
 | ~~particolarita_id~~ | **Tolta dalla revisione `0034` (D112)**, con la sua foreign key, il suo indice e i vincoli `una_fonte` e `valore`. Una specializzazione non porta righe: concede un'abilità, e le righe sono di quella. |
-| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86), e da D112 (revisione `0032`) `costo` (il costo dell'azione in corso) e `intensita_status` (l'intensità di uno status nel momento in cui un'azione lo applica), e da D113 §5 (revisione `0037`) `contributo` (il contributo di una statistica in ogni formula che la legge), e da D391 (revisione `0095`) `rischio_backlash` (i punti di rischio di backlash di chi lancia; senza oggetto: anche il rischio % della meccanica dell'incantesimo entra in quei punti, rischio / `backlash_pct_per_punto`, prima dei modificatori, così «imposta 0» azzera tutto; lo status «Apoteosi», revisione `0096`, è solo una riga `imposta 0`) |
+| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86), e da D112 (revisione `0032`) `costo` (il costo dell'azione in corso) e `intensita_status` (l'intensità di uno status nel momento in cui un'azione lo applica), e da D113 §5 (revisione `0037`) `contributo` (il contributo di una statistica in ogni formula che la legge), e da D391 (revisione `0095`) `rischio_backlash` (i punti di rischio di backlash di chi lancia; senza oggetto: anche il rischio % della meccanica dell'incantesimo entra in quei punti, rischio / `backlash_pct_per_punto`, prima dei modificatori, così un modificatore vale su tutto; lo status «Apoteosi», revisione `0096`, è solo una riga, `tetto 0` dalla revisione `0097`, D395) |
 | abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza (vuoto = tutti i miracoli del portatore). Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria (CHECK). |
 | statistica_id | FK statistica NULL. Obbligatoria per `statistica` e `contributo`. |
 | risorsa_id | FK risorsa NULL. Per `risorsa_max` è obbligatoria. Per `costo` è facoltativa: vuota = ogni costo dell'azione. |
 | status_id | FK status NULL (D112, revisione `0032`). Obbligatoria per `intensita_status`, vietata per gli altri bersagli (CHECK `status_id`). Vale anche per gli status che ne derivano. |
 | derivata | TEXT NULL: la chiave della derivata Python (`bonusFortuna`) |
 | parametro | TEXT NULL: il parametro della formula (`divisore`, e per critico e blocco `tetto`: D69). NULL = il valore finale. Per `contributo` è obbligatorio: `fattore` oppure `divisore`. |
-| tipo | `imposta`, `somma` (bonus fisso, D25) o `aumenta` (percentuale, D17) |
+| tipo | `imposta`, `somma` (bonus fisso, D25), `aumenta` (percentuale, D17) o, da D395 (revisione `0097`), `tetto` (il valore non supera questo; ultimo passo) |
 | ~~fonte~~ | **Tolta dalla revisione `0037` (D113 §2)**, con il vincolo `ck_modificatore_fonte`. Era `passiva` o `attiva` (D17). Se una riga è un **effetto in corso** o un **effetto permanente** lo decide chi la porta: uno status è in corso, un'abilità passiva è permanente (`modificatori.effetto_di`). Scritto in una colonna permetteva dati contraddittori. |
 | valore | REAL NULL. Vuoto = vale l'intensità di chi concede l'abilità: l'istanza dello status, oppure `parametri.valore` della concessione (scelta 2374). |
+| fattore_intensita | REAL NULL (D395, revisione `0097`): solo su una riga senza valore (CHECK `fattore_intensita`). La riga vale fattore × intensità; vuoto = 1. «Protezione dal backlash» ha −1: toglie un punto per intensità. |
 
 **Da dove la funzione unica raccoglie i modificatori di un portatore** (D17, D112, D113):
 - dalle **abilità passive che possiede**, da qualunque fonte le abbia: sue, concesse da titoli, razza, classi, talenti, status, o da una specializzazione. **Effetto permanente**;
@@ -386,7 +388,8 @@ Il momento di attivazione di un modificatore `attivo` è quello dell'istanza che
 1. base dalla formula;
 2. `imposta`: un effetto in corso prevale su uno permanente (era «un attivo prevale su un passivo»; D113 §2); a parità vince l'ultimo attivato;
 3. `+` la somma di tutti i bonus fissi `somma` (D25);
-4. `×` (1 + la somma di tutte le percentuali `aumenta`), applicata una volta.
+4. `×` (1 + la somma di tutte le percentuali `aumenta`), applicata una volta;
+5. `tetto` (D395, revisione `0097`): il valore non supera il tetto più basso; gli altri tetti sono scartati.
 
 `explain` elenca applicati e scartati con il motivo. Di una passiva concessa dice anche la fonte che la concede.
 

@@ -3464,6 +3464,19 @@ L'autore (04/12). L'apoteosi non è più un incantesimo a dieci sfere:
 - *Come è fatto (revisione 0096).* Il tetto di tre era solo nel programma (Forgia, richiesta, router delle abilità): nessuno schema cambia. Il rischio % della meccanica entra nei punti del backlash come fattore «meccanica» (rischio / percentuale per punto) prima dei modificatori, così un modificatore vale su tutto il rischio e «imposta 0» lo azzera senza un caso a parte nel motore; effetto voluto (stessi punti, D391): la gravità cresce di rischio / percentuale.
 - *Punto aperto per l'autore.* Per D17 le `somma` si applicano dopo l'`imposta`: Apoteosi con «Concentrazione spezzata» (+3) dà 3 punti, il 30%. Se il backlash deve essere impossibile in ogni caso serve una regola in più.
 
+## D395 — Il Mana sul grado, l'esito deciso dalla fascia, il tetto
+
+L'autore (04/12). Chiude il punto aperto di D394 e sostituisce la scelta tecnica 5115 (la correzione del Master non metteva né toglieva lo status) e la 5114 (le reazioni senza backlash):
+
+- **Il Mana si paga sul grado.** Il costo è la formula del costo dell'incantesimo al livello efficace = il più basso fra il livello richiesto e il grado minore del paradigma fra le sfere dell'incantesimo, minimo 1. Il livello richiesto decide ancora il backlash e il tetto dell'effetto. La bomba termobarica (Vis + Spatium + Ignis, richiesto 7) lanciata al Grado I costa come un incantesimo combinato di livello 1 (30), non 840. La Forgia e l'anteprima mostrano il costo che paga chi lancia.
+- **La fascia decide l'esito dell'incantesimo**, come dato dello status della fascia: minore va a segno; moderato va a segno ridotto (seme ×0,5); maggiore, grave e catastrofico falliscono (nessun effetto sui bersagli). Il tiro del backlash si risolve prima degli effetti.
+- **Gli effetti minimi delle fasce sono dati** che il Master cambia: minore un piccolo malus; moderato danno a chi lancia = gravità, più un malus; maggiore danno = gravità × 2 e un malus più lungo; grave danno = gravità × 3 e una cicatrice permanente (nessuna durata); catastrofico chi lancia va a terra. Il moltiplicatore del danno è un dato dello status; le durate restano quelle di prima.
+- **Un'operazione nuova dei modificatori, il «tetto»**, nel calcolo unico (D17): si applica per ultima, vale per ogni bersaglio. Apoteosi usa «tetto 0» invece di «imposta 0»: il backlash non avviene nemmeno con «Concentrazione spezzata».
+- **La protezione scala con l'intensità**: «Protezione dal backlash» toglie un punto per ogni intensità della sua concessione o istanza, con un fattore sulla riga (−1 × intensità), senza un caso a parte.
+- **La correzione del Master corregge anche lo status**: cambiare «avvenuto» o togliere l'overcast mette, toglie o sostituisce lo status della fascia in una chiamata sola.
+- **Anche le reazioni tirano il backlash**, con la stessa funzione.
+- *Come è fatto (revisione 0097).* Scelte tecniche 5130–5146.
+
 ---
 
 ## Scelte tecniche
@@ -5737,6 +5750,26 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5119. **Un'abilità che non è un incantesimo** (nessuna sfera) ha solo il rischio della meccanica; con base «livello richiesto» la sua base è 0.
 5120. **L'etichetta della sfera pura** dice solo le sfere pure usate («Sfera pura (Tempus)»).
 5121. **I test** sono in `backend/tests/test_backlash.py`.
+
+### D395: il Mana sul grado, le fasce e il tetto (5130–5146)
+
+5130. **Il livello del costo** (`rules.livello_del_costo`): il più basso fra il livello richiesto e i gradi del paradigma nelle sfere dell'incantesimo, minimo 1. `uso.paradigma` lo calcola con il fattore `costo_fattore` = costo al livello del costo / costo al livello richiesto (`rules.fattore_del_costo`, la formula di `spell_cost`); `per_azione` lo porta al motore (`_uso.costo_fattore`), `engine.costo_di` lo applica, `gesto.stima` e l'anteprima lo mostrano.
+5131. **Un costo scritto dal Master** sulla definizione è il prezzo al livello richiesto: si paga in proporzione (× il fattore, arrotondato con `js_round`). Così un costo contrattato resta contrattato e il grado lo abbassa come la formula.
+5132. **Scala ogni costo «al lancio»** dell'incantesimo (Mana o altra risorsa); i costi per turno, per stack e le cariche no.
+5133. **La Forgia** dà `costo_grado` = {livello, valore}: quello che il PG pagherebbe oggi, con i gradi della radice (come `sphere_reqs`); senza un PG nulla. L'anteprima del gesto dà `costo` e `costo_valore`.
+5134. **I parametri delle fasce** sono il valore del flag della fascia sullo status (`voce_flag.valore`, JSON `{lancio, danno, a_terra}`): `lancio` è il fattore degli effetti (1 va a segno, 0 fallisce, in mezzo ridotto), `danno` il moltiplicatore della gravità, `a_terra` se chi lancia va a terra. `rules.effetto_fascia` legge il dato (lancio fra 0 e 1, danno mai sotto 0); senza dato la fascia va a segno senza danno. `backlash.regole_di` lo aggiunge a ogni fascia; `rules.backlash_esito` dà `effetto` con `danno_valore` = gravità × danno.
+5135. **Al lancio** (`engine.backlash_al_lancio`, prima degli effetti) si applicano lo status della fascia, il danno e la caduta; poi `lancio_dopo_backlash` dà l'abilità intera, ridotta (`_uso.lancio`, che `amount` moltiplica, con un passo nel registro) o nulla («fallisce: nessun effetto»). Il malus dello status vale già sui tiri dello stesso lancio. Un lancio fallito conta comunque come azione (Mana speso, ricarica, `enemy_acted`).
+5136. **Il danno del backlash** è perdita diretta di PV: nessun tipo di danno, né resistenze né scudi; il salvavita vale come sempre (`check_death`). `a_terra` porta i PV a 0.
+5137. **Ridotto** vale solo per gli effetti dell'incantesimo: le aggiunte (rider) e gli effetti delle passive di chi lancia no.
+5138. **Il seme** (revisione 0097, `semina`, riusata da `backlash.assicura_seed`): i valori dei flag (minore {1, 0}, moderato {0,5, 1}, maggiore {0, 2}, grave {0, 3}, catastrofico {0, 0, a terra}), solo dove sono vuoti; i malus come righe `aumenta` sulla derivata `precisione` (minore −5%, moderato −10%, maggiore −15%, grave −20%; catastrofico nessuna), solo sulle fasce senza righe. La cicatrice del grave è lo status stesso (senza durata).
+5139. **Il tipo `tetto`** in `calcolo.calcola`: dopo `aumenta`; con più tetti vale il più basso, gli altri vanno fra gli scartati («vale il tetto più basso»). Il risultato dice `tetto` e `prima_del_tetto`; il backlash mostra il tetto fra i fattori («Apoteosi (tetto 0)»). Il CHECK di `modificatore.tipo` lo ammette; la revisione 0097 cambia la riga di Apoteosi da imposta 0 a tetto 0.
+5140. **Il fattore dell'intensità** è una colonna nuova, `modificatore.fattore_intensita` (vuota = 1), solo sulle righe senza valore (CHECK): la riga vale fattore × intensità (`calcolo.per_intensita`, usata da `da_status` e da `modificatori._da_abilita`). La riga di «Protezione dal backlash» diventa senza valore con fattore −1. L'editor dei modificatori lo scrive nella casella del valore quando «dalla fonte» è spuntato.
+5141. **Una passiva data senza intensità** (nessuna concessione con intensità) vale 0 su una riga senza valore: la protezione serve concessa da una fonte con la sua intensità.
+5142. **La correzione dello status** (`uso._allinea_fascia`, chiamata da `correggi_backlash` e `correggi_overcast`): la fascia voluta è quella dell'esito se avvenuto, nessuna altrimenti; se è diversa da quella messa, toglie l'istanza dello status messa da quest'uso (`origine_pg_abilita_id`, la più recente) e mette la nuova con la durata suggerita. `backlash.fascia_applicata` registra lo status messo. Il danno e la caduta non si rifanno né si restituiscono: li corregge il Master sui PV.
+5143. **Le reazioni** tirano `backlash_al_lancio` con la chiave `backlash:<reazione>` e passano da `lancio_dopo_backlash`: una reazione fallita non ha effetti.
+5144. **La discesa** della 0097: i tetti tornano imposta e le righe con un fattore tornano con valore = fattore (con un avviso); toglie la colonna e il CHECK. I valori dei flag restano (la colonna c'era già).
+5145. **Il frontend**: `tetto` fra i tipi dell'editor dei modificatori («≤ N», ultimo nell'ordine del calcolo), i testi della Forgia (`forge/wizardsMagic.tsx`) con il costo sul grado e l'esito delle fasce.
+5146. **I test** sono in `backend/tests/test_backlash_fasce.py` (e `test_backlash.py` aggiornato).
 
 ## Domande aperte
 

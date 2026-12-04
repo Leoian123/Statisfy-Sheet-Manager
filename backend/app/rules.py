@@ -1483,6 +1483,11 @@ LEY_LINES = [{"v": 0, "name": "Nessuna linea di potere", "surge": 0}, {"v": 1, "
 BACKLASH_FASCE = ("minore", "moderato", "maggiore", "grave", "catastrofico")
 FLAG_FASCIA = "backlash_"
 BACKLASH_BASI = ("richiesto", "grado")  # la regola a scala `backlash_base`: da che cosa parte la gravità
+# D395: ciò che fa una fascia quando il backlash avviene è un dato dello status della fascia, il valore del suo flag
+# (`backlash_<fascia>`): {lancio (1 = l'incantesimo va, fra 0 e 1 = va ridotto per quel fattore, 0 = fallisce),
+# danno (il danno a chi lancia = la gravità × questo), a_terra (chi lancia va a terra)}. Un flag senza valore = lo
+# status e basta: l'incantesimo va, nessun danno
+FASCIA_SENZA_EFFETTO = {"lancio": 1.0, "danno": 0.0, "a_terra": False}
 SPELL_MAX_LEVEL = 10
 
 
@@ -1550,6 +1555,32 @@ def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "
 def spell_cost(cast: int, combo: bool = False) -> int:
     """Mana = 10 × L × (L+1) (livello 1 = 20, il Dardo Magico); combinazione ×1,5."""
     return js_round(10 * cast * (cast + 1) * (1.5 if combo else 1))
+
+
+def livello_del_costo(richiesto: Any, gradi: Any) -> int | None:
+    """**Il livello su cui si paga il Mana** (D395: l'energia mossa davvero): il livello richiesto, fermo al grado più
+    basso fra le sfere dell'incantesimo, mai sotto 1. None se non c'è un livello richiesto o non si sanno i gradi."""
+    gradi = [int(num(g)) for g in gradi or []]
+    if richiesto is None or not gradi or int(num(richiesto)) < 1:
+        return None
+    return max(1, min(int(num(richiesto)), min(gradi)))
+
+
+def fattore_del_costo(richiesto: Any, livello: Any) -> float:
+    """Quanto del costo scritto si paga lanciando al `livello` del costo invece che al livello richiesto (D395): il
+    rapporto fra le due formule del Mana (×1,5 di una combinazione si semplifica). 1 se i due livelli coincidono o
+    uno non c'è. Il costo scritto nella definizione è il prezzo al livello richiesto, anche se l'ha scritto il Master:
+    si paga in proporzione (scelta tecnica 5131)."""
+    if richiesto is None or livello is None or int(num(richiesto)) < 1 or int(num(livello)) >= int(num(richiesto)):
+        return 1.0
+    return spell_cost(int(num(livello))) / spell_cost(int(num(richiesto)))
+
+
+def costo_sul_grado(costo: Any, fattore: Any) -> float:
+    """Il costo al lancio pagato sul grado (D395): il costo scritto × `fattore_del_costo`, arrotondato all'intero come
+    la formula del Mana. Con fattore 1 resta com'è."""
+    f = num(fattore) if fattore is not None else 1.0
+    return num(costo) if f == 1 else float(js_round(num(costo) * f))
 
 
 def cast_turns(cast: int, combo: bool = False) -> int:
@@ -1631,23 +1662,26 @@ def backlash_esito(pezzi: dict | None, regole: dict | None, mods: list[dict] | N
     scritto nella meccanica dell'abilità; `scarto_conta` falso = il Master ha tolto l'overcast (lo scarto vale 0).
     - **I punti** = i fattori dei dati **e il rischio della meccanica**, che entra nello stesso conto come punti
       (rischio % / `pct_per_punto`, il fattore `meccanica`), poi i modificatori con la funzione unica (D17: `somma`,
-      `imposta`, `aumenta`). Così un modificatore vale su tutto il rischio: «imposta 0» lo azzera tutto, senza un caso
-      a parte (lo status «Apoteosi», 2026-12-04, è solo un dato che lo fa).
+      `imposta`, `aumenta`, per ultimo `tetto`). Così un modificatore vale su tutto il rischio: «tetto 0» lo azzera
+      qualunque altro fattore ci sia, senza un caso a parte (lo status «Apoteosi», D394, D395: solo un dato).
     - **La probabilità** = punti × `pct_per_punto`, fra 0 e 100. Da 0 in giù non si tira.
     - **La gravità** = la base × `molt_livello` + i punti, mai sotto 0. La base è il livello richiesto o il grado (la
       regola a scala `backlash_base`).
     - **La fascia** è la prima la cui soglia contiene la gravità; l'ultima non ha soglia. Ognuna è uno status.
+    - **Ciò che la fascia fa** se il backlash avviene (D395, `effetto`): {lancio, danno, a_terra} dal valore del flag
+      dello status (`fasce[].effetto`, `effetto_fascia`), con `danno_valore` = la gravità × `danno`.
     Senza `regole` (un'abilità che non viene dal catalogo) non c'è la percentuale per punto: conta solo il rischio
     della meccanica, nessun modificatore, nessuna gravità. Con `pct_per_punto` a 0 i punti non danno probabilità, e
     il rischio della meccanica non ha come entrare nel conto: vale 0.
     Ritorna {punti, fattori [{tipo, label, v}], probabilita, gravita, base {tipo, v}, fascia (id dello status o None),
-    fascia_chiave, scarto, rischio}."""
+    fascia_chiave, effetto (None senza una fascia), scarto, rischio}."""
     pezzi = pezzi or {}
     fattori = [dict(x) for x in pezzi.get("fattori") or []]
     rischio = max(0.0, num(rischio))
     if not regole:
         return {"punti": 0, "fattori": [], "probabilita": clean(max(0.0, min(100.0, rischio))), "gravita": None,
-                "base": None, "fascia": None, "fascia_chiave": None, "scarto": 0, "rischio": clean(rischio)}
+                "base": None, "fascia": None, "fascia_chiave": None, "effetto": None, "scarto": 0,
+                "rischio": clean(rischio)}
     pct = num(regole.get("pct_per_punto"))
     if rischio and pct > 0:  # il rischio della meccanica in punti: lo stesso conto dei fattori e dei modificatori
         fattori.append({"tipo": "meccanica", "label": f"Rischio della meccanica {fmt_n(rischio)}%", "v": rischio / pct})
@@ -1666,17 +1700,52 @@ def backlash_esito(pezzi: dict | None, regole: dict | None, mods: list[dict] | N
                             "v": num(m.get("valore")) - motore})
     if es["aumenta"]:
         fattori.append({"tipo": "modificatore", "label": f"Aumenti {fmt_n(es['aumenta'])}%",
-                        "v": es["valore"] - ((num(es["imposta"]["valore"]) if es["imposta"] else motore) + es["somma"])})
+                        "v": es["prima_del_tetto"] - ((num(es["imposta"]["valore"]) if es["imposta"] else motore)
+                                                      + es["somma"])})
+    if es["tetto"] is not None and es["valore"] != es["prima_del_tetto"]:  # D395: per ultimo, il tetto
+        fattori.append({"tipo": "modificatore", "v": es["valore"] - es["prima_del_tetto"],
+                        "label": f"{calcolo.nome_di(es['tetto'])} (tetto {fmt_n(num(es['tetto'].get('valore')))})"})
     punti = es["valore"]
     prob = max(0.0, min(100.0, punti * pct))
     tipo = regole.get("base") if regole.get("base") in BACKLASH_BASI else BACKLASH_BASI[0]
     base_v = int(num(pezzi.get("richiesto") if tipo == "richiesto" else pezzi.get("grado")))
     gravita = max(0.0, base_v * num(regole.get("molt_livello")) + punti)
     fascia = next((x for x in regole.get("fasce") or [] if x.get("max") is None or gravita <= num(x["max"])), None)
+    effetto = None
+    if fascia is not None:  # D395: ciò che la fascia fa se il backlash avviene, dai dati del suo status
+        effetto = effetto_fascia(fascia.get("effetto"))
+        effetto["danno_valore"] = clean(gravita * num(effetto["danno"]))
     return {"punti": clean(punti), "fattori": [{**x, "v": clean(num(x["v"]))} for x in fattori],
             "probabilita": clean(prob), "gravita": clean(gravita), "base": {"tipo": tipo, "v": base_v},
             "fascia": (fascia or {}).get("status_id"), "fascia_chiave": (fascia or {}).get("chiave"),
-            "scarto": pezzi.get("scarto") or 0, "rischio": clean(rischio)}
+            "effetto": effetto, "scarto": pezzi.get("scarto") or 0, "rischio": clean(rischio)}
+
+
+def effetto_fascia(valore: Any) -> dict:
+    """**Ciò che fa una fascia** (D395) dal valore del suo flag sullo status: {lancio, danno, a_terra}, ogni numero
+    nel suo intervallo (lancio fra 0 e 1, danno mai sotto 0). Ciò che manca vale come `FASCIA_SENZA_EFFETTO`."""
+    v = valore if isinstance(valore, dict) else {}
+    out = dict(FASCIA_SENZA_EFFETTO)
+    if v.get("lancio") is not None:
+        out["lancio"] = clean(max(0.0, min(1.0, num(v["lancio"]))))
+    if v.get("danno") is not None:
+        out["danno"] = clean(max(0.0, num(v["danno"])))
+    out["a_terra"] = bool(v.get("a_terra"))
+    return out
+
+
+def testo_effetto_fascia(e: dict | None) -> str:
+    """L'esito di un backlash avvenuto, da leggere (D395): «l'incantesimo va a segno ridotto (×0,5); 13 danni a chi
+    lancia»."""
+    e = e or FASCIA_SENZA_EFFETTO
+    lancio = num(e.get("lancio", 1))
+    parti = ["l'incantesimo va a segno" if lancio >= 1 else "l'incantesimo fallisce" if lancio <= 0
+             else f"l'incantesimo va a segno ridotto (×{fmt_dec(lancio, 2)})"]
+    if num(e.get("danno_valore")) > 0:
+        parti.append(f"{fmt_n(num(e['danno_valore']))} danni a chi lancia")
+    if e.get("a_terra"):
+        parti.append("chi lancia va a terra")
+    return "; ".join(parti)
 
 
 def backlash_mods_ipotetici(scelte: Any, disponibili: Any) -> list[dict]:

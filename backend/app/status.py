@@ -59,7 +59,8 @@ log = logging.getLogger("statisfy.status")
 POLARITA = _POLARITA_STATUS
 TIPO_DECISIONE = "combinazione_status"
 # ciò che di una riga di `modificatore` viaggia con la definizione nello stato di uno scontro
-MOD_CAMPI = ("id", "bersaglio_tipo", "statistica_id", "risorsa_id", "derivata", "parametro", "abilita_id", "tipo", "valore")
+MOD_CAMPI = ("id", "bersaglio_tipo", "statistica_id", "risorsa_id", "derivata", "parametro", "abilita_id", "tipo", "valore",
+             "fattore_intensita")  # D395: il fattore dell'intensità di una riga senza valore
 # D122: la regola di ramo ha priorità 1; un capostipite che non dichiara la sua priorità ha 1
 PRIORITA_REGOLA = 1
 PRIORITA_RADICE = 1

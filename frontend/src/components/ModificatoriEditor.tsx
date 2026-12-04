@@ -24,13 +24,14 @@ export function useVocabolarioMod(): { voc: VocabolarioMod | null; errore: strin
   return { voc, errore };
 }
 
-const TIPO_BREVE: Record<TipoMod, string> = { imposta: "imposta a", somma: "somma", aumenta: "aumenta del %" };
+const TIPO_BREVE: Record<TipoMod, string> = { imposta: "imposta a", somma: "somma", aumenta: "aumenta del %", tetto: "al massimo" };
 const TIPO_AIUTO: Record<TipoMod, string> = {
   imposta: "Sostituisce il valore di partenza. Se più effetti impostano lo stesso valore, uno in corso (uno status) prevale su uno permanente (un'abilità passiva); fra pari vince l'ultimo attivato",
   somma: "Un bonus fisso, sommato dopo l'eventuale «imposta»",
   aumenta: "Una percentuale: tutte le percentuali si sommano e si applicano una volta sola, alla fine",
+  tetto: "Un tetto: per ultimo, dopo ogni altra operazione, il valore non lo supera. Con più tetti vale il più basso (D395)",
 };
-const DALLA_FONTE = "Il valore non è scritto qui: è l'intensità di ciò che concede l'abilità. Per uno status è l'intensità scelta da chi lo applica («Potenziato al 20%»); per un titolo o un'altra fonte è il valore scritto nella concessione. Senza un'intensità la riga non dà nulla";
+const DALLA_FONTE = "Il valore non è scritto qui: è l'intensità di ciò che concede l'abilità. Per uno status è l'intensità scelta da chi lo applica («Potenziato al 20%»); per un titolo o un'altra fonte è il valore scritto nella concessione. Senza un'intensità la riga non dà nulla. Il numero accanto, se lo scrivi, moltiplica l'intensità: −1 la toglie invece di aggiungerla (D395)";
 
 export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = "mod", valeUsando, chi = "abilita" }: {
   righe: Bozza[]; onChange: (righe: Bozza[]) => void;
@@ -144,12 +145,13 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
                         onChange={(e) => cambia(i, { tipo: e.target.value as TipoMod })}>
                   {voc.tipi.map((t) => <option key={t.v} value={t.v} title={TIPO_AIUTO[t.v]}>{TIPO_BREVE[t.v]}</option>)}
                 </select>
-                <input className="input num md-val" inputMode="decimal" value={b.istanza ? "" : b.valore}
-                       disabled={disabled || b.istanza} aria-label={`Modificatore ${i + 1}: valore`}
-                       placeholder={b.istanza ? "valore" : b.tipo === "aumenta" ? "es. −10" : "numero"}
+                <input className="input num md-val" inputMode="decimal" value={b.valore}
+                       disabled={disabled} aria-label={b.istanza ? `Modificatore ${i + 1}: fattore dell'intensità` : `Modificatore ${i + 1}: valore`}
+                       title={b.istanza ? "Il fattore dell'intensità della fonte: vuoto = 1, −1 la toglie (D395)" : undefined}
+                       placeholder={b.istanza ? "× 1" : b.tipo === "aumenta" ? "es. −10" : "numero"}
                        onChange={(e) => cambia(i, { valore: e.target.value })} />
                 <label className="ab-check xs md-ist" title={DALLA_FONTE}>
-                  <input type="checkbox" checked={b.istanza} disabled={disabled} onChange={(e) => cambia(i, { istanza: e.target.checked })} /> dalla fonte
+                  <input type="checkbox" checked={b.istanza} disabled={disabled} onChange={(e) => cambia(i, { istanza: e.target.checked, valore: "" })} /> dalla fonte
                 </label>
                 <button type="button" className="btn icon ghost" disabled={disabled} aria-label={`Togli il modificatore ${i + 1}`}
                         onClick={() => onChange(righe.filter((_, k) => k !== i))}>✕</button>
@@ -171,7 +173,7 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
                       .map((s) => ({ ...modello, id: null, statistica_id: s.id }))]);
                   }}>A tutte le statistiche</button>
         )}
-        <span className="xs muted">Ordine del calcolo: base → imposta → somma → percentuali sommate.</span>
+        <span className="xs muted">Ordine del calcolo: base → imposta → somma → percentuali sommate → tetto.</span>
       </div>
       {avvisi.length > 0 && (
         <ul className="hint warn-t md-avvisi" role="status" aria-label="Avvisi sui modificatori">

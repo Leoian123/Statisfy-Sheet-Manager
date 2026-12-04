@@ -497,7 +497,7 @@ Non esistono limiti del sistema: esistono capacità di base, e una concessione c
 Gli incantesimi vanno dal livello 1 al 10. Nel programma il livello richiesto si chiama ancora «livello di lancio».
 
 - **Livello richiesto (L)** = livello base + metamagie (+2 per ogni metamagia di sfera) + 1 per ogni sfera usata per vie traverse.
-- **Mana** = 10 × L × (L + 1), ×1,5 se l'incantesimo combina più sfere.
+- **Mana** = 10 × L × (L + 1), ×1,5 se l'incantesimo combina più sfere. **Il Mana si paga sul grado**: L qui è il più basso fra il livello richiesto e il grado minore del mago nelle sfere dell'incantesimo, minimo 1. Il livello richiesto decide ancora il backlash e il tetto dell'effetto. La bomba termobarica lanciata al Grado I costa 30 Mana, come un incantesimo combinato di livello 1, non 840.
 - **Tempo di lancio** = L/3 turni arrotondato per eccesso, +50% se combinato.
 - **Ricarica** = L/2 turni arrotondato per eccesso, minimo 1.
 - **Danno o cura** = 15–30 × efficacia × moltiplicatore del danno magico; poi ×1 con una sfera, ×0,85 con due, ×0,75 con tre (riduzione proposta, non ancora nel programma). L'efficacia è il livello base più linee di potere e sintonia del luogo. Il danno magico puro non sottrae la Difesa del bersaglio.
@@ -553,26 +553,29 @@ Il backlash si legge in due modi dagli stessi **punti di rischio**: la probabili
 | Coppia di sfere pericolosa | +2 |
 | Coppia di sfere debole | +1 |
 | Status e abilità che il mago porta: fatica magica, stato emotivo, concentrazione spezzata, zona antimagia | +1, +1, +3, +2 |
-| Protezioni (abilità passive o oggetti) | −1 ciascuna |
+| Protezioni (abilità passive o oggetti) | −1 per intensità di ciascuna |
 
 I fattori della situazione non sono caselle: sono status e abilità come tutti gli altri, con un modificatore al rischio di backlash. Chi li porta ne risente; chi li concede (il Master, un luogo, un oggetto) cambia il rischio.
 
 - **Probabilità** = 10% per punto di rischio, più l'eventuale rischio proprio dell'incantesimo. Un incantesimo lanciato nelle proprie capacità, senza sfere pure né coppie difficili, non rischia nulla.
 - **Gravità** = livello richiesto × 2 + punti di rischio. (Una regola permette di usare il grado del mago al posto del livello richiesto.)
+- **Un tetto vale su tutto.** Un modificatore può fissare il massimo dei punti: lo stato di Apoteosi ha tetto 0, e il backlash non arriva qualunque cosa si aggiunga.
 
 **Il tiro.** Al lancio si tira un d100 contro la probabilità. Al tavolo il giocatore dichiara «sopra» o «sotto»: con il 70% di probabilità, chi dichiara sopra evita il backlash con più di 70, chi dichiara sotto con 30 o meno. Le due scelte sono equivalenti; le abilità che aiutano spostano la soglia a favore, quelle nemiche e i malus contro.
 
-**L'effetto.** Se il backlash arriva, al mago si applica lo status della sua fascia. Le fasce sono status del catalogo: soglie, descrizioni ed effetti sono dati che il Master può cambiare, e lo status si toglie o si cambia come ogni altro.
+**L'effetto.** Il tiro si fa prima che l'incantesimo abbia effetto. Se il backlash arriva, al mago si applica lo status della sua fascia, e la fascia decide che cosa succede all'incantesimo e al mago. Le fasce sono status del catalogo: soglie, descrizioni, esito, danno ed effetti sono dati che il Master può cambiare, e lo status si toglie o si cambia come ogni altro. Se il Master corregge il backlash (non è avvenuto, o toglie l'overcast), lo status si corregge con lui.
 
-| Gravità | Fascia | Effetti di partenza |
-|---------|--------|---------|
-| fino a 8 | Minore | Mal di testa o nausea, piccole fughe dell'elemento (scintille, brina). Dura 1–10 minuti. |
-| 9–15 | Moderato | L'incantesimo rimbalza sul mago o produce un effetto casuale; drenaggio temporaneo. Dura 1–24 ore. |
-| 16–20 | Maggiore | Ferita seria al mago, danni magici all'ambiente, piccola alterazione permanente. Dura 1–7 giorni. |
-| 21–25 | Grave | Ferita mortale, area vasta colpita, cicatrice magica permanente. |
-| 26 e oltre | Catastrofico | Morte, pietrificazione o follia; squarcio nella realtà, zona di pericolo magico. |
+| Gravità | Fascia | L'incantesimo | Al mago, di partenza | Racconto |
+|---------|--------|---------------|----------------------|----------|
+| fino a 8 | Minore | va a segno | un piccolo malus (precisione −5%) | Mal di testa o nausea, piccole fughe dell'elemento (scintille, brina). Dura 1–10 minuti. |
+| 9–15 | Moderato | va a segno ridotto (metà) | danno = gravità; malus (precisione −10%) | L'incantesimo rimbalza sul mago o produce un effetto casuale; drenaggio temporaneo. Dura 1–24 ore. |
+| 16–20 | Maggiore | fallisce | danno = gravità × 2; malus più lungo (precisione −15%) | Ferita seria al mago, danni magici all'ambiente, piccola alterazione permanente. Dura 1–7 giorni. |
+| 21–25 | Grave | fallisce | danno = gravità × 3; cicatrice permanente (precisione −20%) | Ferita mortale, area vasta colpita, cicatrice magica permanente. |
+| 26 e oltre | Catastrofico | fallisce | il mago va a terra | Morte, pietrificazione o follia; squarcio nella realtà, zona di pericolo magico. |
 
-Esempio: la bomba termobarica del Grado I ha 8 punti di rischio. Probabilità 80%; gravità 7 × 2 + 8 = 22, Grave.
+Il danno del backlash è perso direttamente dai Punti Vita: nessuna resistenza o scudo lo ferma. Anche le reazioni tirano il backlash.
+
+Esempio: la bomba termobarica del Grado I ha 8 punti di rischio. Probabilità 80%; gravità 7 × 2 + 8 = 22, Grave: la bomba non parte e il mago subisce 66 danni. Ha pagato 30 Mana.
 
 ### INNOVATIVE CASTING TECHNIQUES
 

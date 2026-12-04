@@ -19,6 +19,8 @@ from test_passo7b import dai
 from test_passo7c import API, DARDO, conoscenza
 from test_sfere_dei import preview, sfere_di
 from test_forge import kelvin_id
+from test_passo9 import dai as dai_titolo
+from test_passo9 import titolo
 from conftest import sfere_seed
 
 
@@ -138,15 +140,18 @@ def test_seme_del_catalogo_e_regole_della_revisione(client):
         assert [f["max"] for f in R["fasce"]] == [8, 15, 20, 25, None]
         for k, sid in ids["fasce"].items():
             assert db.get(VoceFlag, (sid, rules.FLAG_FASCIA + k)) is not None
-            assert not db.scalars(select(Modificatore).where(Modificatore.voce_id == sid)).all()
+            # D395 (revisione 0097): ciò che fa la fascia è il valore del flag; i malus sono righe della fascia
+            assert db.get(VoceFlag, (sid, rules.FLAG_FASCIA + k)).valore is not None
         righe = {vid: [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
-            select(Modificatore).where(Modificatore.voce_id == vid))] for vid in [*ids["situazionali"].values(),
-                                                                                  ids["protezione"]]}
-        assert sorted(v for r in righe.values() for (_, _, v) in r) == [-1, 1, 1, 2, 3]
+            select(Modificatore).where(Modificatore.voce_id == vid))] for vid in ids["situazionali"].values()}
+        assert sorted(v for r in righe.values() for (_, _, v) in r) == [1, 1, 2, 3]
         assert all(b == calcolo.RISCHIO_BACKLASH and t == "somma" for r in righe.values() for (b, t, _) in r)
-        # «Apoteosi» (revisione 0096): una riga sola, che imposta 0
+        # la protezione (D395): una riga senza valore che toglie l'intensità
+        assert [(m.bersaglio_tipo, m.tipo, m.valore, m.fattore_intensita) for m in db.scalars(select(Modificatore).where(
+            Modificatore.voce_id == ids["protezione"]))] == [(calcolo.RISCHIO_BACKLASH, "somma", None, -1)]
+        # «Apoteosi» (revisione 0096, D395): una riga sola, il tetto 0
         assert [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
-            select(Modificatore).where(Modificatore.voce_id == ids["apoteosi"]))] == [(calcolo.RISCHIO_BACKLASH, "imposta", 0)]
+            select(Modificatore).where(Modificatore.voce_id == ids["apoteosi"]))] == [(calcolo.RISCHIO_BACKLASH, "tetto", 0)]
         # la Forgia li trova dai dati: ogni voce con una riga sul rischio
         assert {f["id"] for f in BL.fonti(db)} == {*ids["situazionali"].values(), ids["protezione"], ids["apoteosi"]}
     assert _seme() == ids  # una seconda volta non cambia nulla
@@ -199,7 +204,9 @@ def test_uno_status_e_una_protezione_cambiano_il_rischio(client, master):
     b = _lancia(client, master, iid, tiro=100)["uso"]["backlash"]
     assert (b["punti"], b["probabilita"]) == (6, 60)
     assert {"tipo": "modificatore", "label": "Concentrazione spezzata", "v": 3} in b["fattori"]
-    dai(client, master, ids["protezione"])  # la passiva: −1
+    t = titolo(client, master, "Protetto", concessioni=[{"oggetto_id": ids["protezione"], "vincolata": True,
+                                                         "parametri": {"valore": 1}}])
+    dai_titolo(client, master, kelvin_id(client, master), t["id"])  # concessa con intensità 1: −1
     b = _lancia(client, master, iid, tiro=100)["uso"]["backlash"]
     assert (b["punti"], b["probabilita"], b["gravita"]) == (5, 50, 15)
 
@@ -224,7 +231,8 @@ def test_il_master_corregge_se_e_avvenuto(client, master, p1):
 
 def test_togliere_l_overcast_rilegge_avvenuto_dallo_stesso_tiro(client, master):
     """Prova «Magia»: tolto l'overcast, la probabilità scende e «è avvenuto» si rilegge dallo stesso tiro (D391);
-    `calcolato` resta ciò che il programma aveva deciso al lancio. Lo status della fascia non si tocca (scelta 5115)."""
+    `calcolato` resta ciò che il programma aveva deciso al lancio. D395 (supera la scelta 5115): lo status della
+    fascia segue la correzione."""
     ids = _seme()
     iid = _dardo(client, master)
     with SessionLocal() as db:  # 2 punti in più che non sono lo scarto: senza overcast restano 20%
@@ -235,9 +243,9 @@ def test_togliere_l_overcast_rilegge_avvenuto_dallo_stesso_tiro(client, master):
     assert (u["backlash"]["probabilita"], u["backlash"]["avvenuto"]) == (50, True)
     b = client.patch(f"{API}/usi/{u['id']}", json={"overcast": False}, headers=master).json()["uso"]["backlash"]
     assert (b["probabilita"], b["tiro"], b["avvenuto"], b["calcolato"]) == (20, 25, False, True)
-    with SessionLocal() as db:  # lo status della fascia resta: lo toglie il Master
+    with SessionLocal() as db:  # D395: non è più avvenuto, lo status della fascia si toglie
         assert db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1, StatusIstanza.status_id.in_(
-            ids["fasce"].values()))).first() is not None
+            ids["fasce"].values()))).first() is None
     # rimesso l'overcast, lo stesso tiro dice di nuovo sì
     b = client.patch(f"{API}/usi/{u['id']}", json={"overcast": True}, headers=master).json()["uso"]["backlash"]
     assert (b["probabilita"], b["avvenuto"], b["calcolato"]) == (50, True, True)
@@ -357,10 +365,10 @@ def test_apoteosi_azzera_il_rischio_con_un_modificatore(client, master):
         SI.applica_con_regole(db, db.get(Character, 1), ids["apoteosi"])
         db.commit()
     b = _lancia(client, master, iid, tiro=1)["uso"]["backlash"]
-    # tutto il rischio, compreso quello della meccanica, è nei punti: «imposta 0» li azzera, e non si tira
+    # tutto il rischio, compreso quello della meccanica, è nei punti: «tetto 0» (D395) li azzera, e non si tira
     assert (b["punti"], b["probabilita"], b["tiro"], b["avvenuto"]) == (0, 0, None, False)
     assert {f["tipo"] for f in b["fattori"]} >= {"scarto", "sfera_pura", "coppia", "meccanica", "modificatore"}
-    assert {"tipo": "modificatore", "label": "Apoteosi (imposta 0)", "v": -14} in b["fattori"]  # 8 + 2 + 2 + 2
+    assert {"tipo": "modificatore", "label": "Apoteosi (tetto 0)", "v": -14} in b["fattori"]  # 8 + 2 + 2 + 2
     with SessionLocal() as db:
         assert not db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1, StatusIstanza.status_id.in_(
             ids["fasce"].values()))).all()
@@ -398,6 +406,6 @@ def test_revisione_0096_semina_l_apoteosi(client, master):
         nuovo = db.scalar(select(Voce.id).where(Voce.tipo == "status", Voce.nome_norm == "apoteosi"))
         assert nuovo is not None and nuovo != ids["apoteosi"]
         assert [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
-            select(Modificatore).where(Modificatore.voce_id == nuovo))] == [(calcolo.RISCHIO_BACKLASH, "imposta", 0)]
+            select(Modificatore).where(Modificatore.voce_id == nuovo))] == [(calcolo.RISCHIO_BACKLASH, "tetto", 0)]
         assert db.get(Voce, ids["apoteosi"]).nome == "Ascesa"  # quello del Master non si tocca
     assert _seme()["apoteosi"] == nuovo  # idempotente

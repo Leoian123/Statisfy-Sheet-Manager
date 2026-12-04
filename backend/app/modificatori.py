@@ -114,7 +114,9 @@ class RigaIn(BaseModel):
     l'intensità di uno status applicato (D112), `status_id` dello status, obbligatorio. Per il contributo di una
     statistica (D113 §5), `statistica_id` e `parametro` (`fattore` o `divisore`), obbligatori. Per i punti di rischio
     di backlash (D391), nessun bersaglio.
-    `valore` vuoto = l'intensità di chi concede l'abilità.
+    `valore` vuoto = l'intensità di chi concede l'abilità, per `fattore_intensita` (D395: vuoto = 1; −1 = la toglie,
+    come «Protezione dal backlash»). Il fattore si indica solo senza un valore.
+    `tipo` `tetto` (D395): per ultimo, il valore non supera quel numero.
     `id` = la riga che si sta correggendo; senza, è una riga nuova. Se è un effetto in corso o permanente non si
     indica: lo decide chi la porta (D113 §2)."""
     model_config = ConfigDict(extra="forbid")
@@ -127,8 +129,9 @@ class RigaIn(BaseModel):
     derivata: str | None = Field(None, max_length=40)
     parametro: str | None = Field(None, max_length=40)
     abilita_id: int | None = None
-    tipo: Literal["imposta", "somma", "aumenta"]
+    tipo: Literal["imposta", "somma", "aumenta", "tetto"]
     valore: float | None = Field(None, ge=-VALORE_MAX, le=VALORE_MAX)
+    fattore_intensita: float | None = Field(None, ge=-VALORE_MAX, le=VALORE_MAX)
 
 
 def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
@@ -223,7 +226,15 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         raise ModificatoreNonValido(f"Modificatore: il tipo è uno fra {', '.join(TIPI)}.")
     out = {"bersaglio_tipo": b, "abilita_id": None, "statistica_id": None, "risorsa_id": None, "status_id": None,
            "derivata": None, "parametro": None, "tipo": tipo,
-           "valore": _valore(g.get("valore"), vuoto=valore_istanza)}
+           "valore": _valore(g.get("valore"), vuoto=valore_istanza), "fattore_intensita": None}
+    if g.get("fattore_intensita") is not None:  # D395: intensità × fattore, solo per una riga senza valore
+        f = _valore(g["fattore_intensita"], vuoto=False)
+        if out["valore"] is not None:
+            raise ModificatoreNonValido("Modificatore: il fattore dell'intensità vale solo per una riga senza valore "
+                                        "(quella che prende l'intensità della fonte).")
+        if f == 0:
+            raise ModificatoreNonValido("Modificatore: il fattore dell'intensità non può essere 0.")
+        out["fattore_intensita"] = None if f == 1 else f
     if b == "statistica":
         out["statistica_id"] = _id(g.get("statistica_id"), "la statistica")
         if db.get(Statistica, out["statistica_id"]) is None:
@@ -294,7 +305,7 @@ def _madri(db: Session) -> Mapping:
 
 
 _BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "status_id", "derivata", "parametro")
-_COLONNE = (*_BERSAGLIO, "tipo", "valore")
+_COLONNE = (*_BERSAGLIO, "tipo", "valore", "fattore_intensita")
 
 
 def _valide(db: Session, righe: Any, **kw) -> list[dict]:
@@ -386,7 +397,7 @@ def valide_per_nuova(db: Session, righe: Any, sottotipo: str = ABILITA_CON_MODIF
         raise ModificatoreNonValido("Fra le abilità solo una passiva porta modificatori: un'attiva cambia i numeri con "
                                     "lo status che applica.")
     volute = _valide(db, righe, valore_istanza=False)
-    return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore")} for r in volute]
+    return [{k: r[k] for k in ("id", *_BERSAGLIO, "tipo", "valore", "fattore_intensita")} for r in volute]
 
 
 def copri_statistica(db: Session, statistica_id: int) -> int:
@@ -459,8 +470,12 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     else:
         nome = (nomi.get("abilita") or {}).get(r.get("abilita_id")) or r.get("abilita")
         cosa = f"Potenza di «{nome}»" if nome else "Potenza dei miracoli"
-    if r.get("valore") is None:
-        effetto = {"imposta": "= valore", "somma": "+valore", "aumenta": "+valore%"}[r.get("tipo")]
+    if r.get("valore") is None:  # D395: l'intensità per il suo fattore («−valore», «+2 × valore»)
+        f = calcolo.fattore_intensita(r)
+        quanto = "valore" if abs(f) == 1 else f"{calcolo.testo_effetto({'tipo': 'imposta', 'valore': abs(f)})[2:]} × valore"
+        meno = "−" if f < 0 else ""
+        effetto = {"imposta": f"= {meno}{quanto}", "somma": f"{meno or '+'}{quanto}",
+                   "aumenta": f"{meno or '+'}{quanto}%", "tetto": f"≤ {meno}{quanto}"}.get(r.get("tipo"), quanto)
     else:
         effetto = calcolo.testo_effetto(r)
     return f"{cosa} {effetto}"
@@ -475,7 +490,8 @@ def _out(m: Modificatore, nomi: Mapping) -> dict:
          "risorsa": nomi["risorsa"].get(m.risorsa_id), "status_id": m.status_id,
          "status": nomi["status"].get(m.status_id), "derivata": m.derivata, "parametro": m.parametro,
          "abilita_id": m.abilita_id, "abilita": nomi["abilita"].get(m.abilita_id), "tipo": m.tipo,
-         "effetto": effetto_di(tipo_voce), "valore": rules.clean(m.valore) if m.valore is not None else None}
+         "effetto": effetto_di(tipo_voce), "valore": rules.clean(m.valore) if m.valore is not None else None,
+         "fattore_intensita": rules.clean(m.fattore_intensita) if m.fattore_intensita is not None else None}
     return {**r, "testo": testo(r, nomi)}
 
 
@@ -535,7 +551,8 @@ def _riga_calcolo(m: Modificatore) -> dict:
     """Una riga per il calcolo, senza `effetto`: lo aggiunge chi la raccoglie, che sa chi la porta."""
     return {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
             "risorsa_id": m.risorsa_id, "status_id": m.status_id, "derivata": m.derivata, "parametro": m.parametro,
-            "abilita_id": m.abilita_id, "tipo": m.tipo, "valore": m.valore}
+            "abilita_id": m.abilita_id, "tipo": m.tipo, "valore": m.valore,
+            "fattore_intensita": m.fattore_intensita}
 
 
 def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
@@ -605,7 +622,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
         riga = _riga_calcolo(m)
         if m.valore is None:  # l'intensità la dà chi concede l'abilità
             v = intensita.get(f["concessione_id"]) if f is not None else None
-            riga["valore"] = v if v is not None else 0.0
+            riga["valore"] = calcolo.per_intensita(riga, v) if v is not None else 0.0  # D395: × il fattore
             if v is None:
                 riga["senza_intensita"] = True  # tace sempre: lo scrive `del_portatore`, dopo la condizione d'uso
         out.append({**riga, "effetto": calcolo.PERMANENTE, "istanza_id": None,

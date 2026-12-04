@@ -184,7 +184,8 @@ def test_revisione_0073_converte_le_maledizioni_e_torna_indietro(client, master,
             {"name": "Veleno", "desc": "Il sangue avvelenato", "bonus": "", "malus": "PV −1"}]))
     with SessionLocal() as db:
         assert db.scalar(select(Voce.id).where(Voce.nome == "Maleficium")) is None
-        assert ST.id_di(db, "Maledizione") is None
+        # a 0072 il modello (con le colonne nuove, come `modificatore.fattore_intensita` della 0097) non si carica
+        assert db.scalar(select(Voce.id).where(Voce.nome == "Maledizione")) is None
     engine.dispose()
     with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
         assert prepara(config.DATABASE_URL, copia=False)["da"] == "0072"

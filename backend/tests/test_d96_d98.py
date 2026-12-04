@@ -439,7 +439,8 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
         r = db.get(PgAbilita, iid)
         assert r is not None and MOD.valide_per_nuova(db, [usi_mod(dardo, 2, "imposta")]) == [
             {"id": None, "bersaglio_tipo": "usi_ricarica", "abilita_id": dardo, "statistica_id": None, "risorsa_id": None,
-             "status_id": None, "derivata": None, "parametro": None, "tipo": "imposta", "valore": 2.0}]
+             "status_id": None, "derivata": None, "parametro": None, "tipo": "imposta", "valore": 2.0,
+             "fattore_intensita": None}]
         # il database dice lo stesso: sull'abilità concessa la riga è accettata, senza abilità indicata no
         pid = db.get(Particolarita, db.scalar(select(func.max(Particolarita.id)))).abilita_id
 

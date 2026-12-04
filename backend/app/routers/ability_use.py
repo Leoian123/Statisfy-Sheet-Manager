@@ -123,7 +123,9 @@ def anteprima_di(db: Session, g: G.Gesto, user: User) -> dict:
     s = fai(G.stima, db, g, user.role == "master")
     nomi = {**{x["cid"]: x["nome"] for x in s["bersagli"]}, SELF: g.state["combattenti"][SELF]["nome"]}
     return {"stima": {nomi.get(x["cid"], x["cid"]): x["stima"] for x in s["bersagli"]}, "passi": s["passi"],
-            "richieste": s["richieste"], "colpire": s["colpire"]}
+            "richieste": s["richieste"], "colpire": s["colpire"],
+            # D395: il costo che chi lancia pagherebbe (al lancio, sul grado)
+            "costo": s["costo"], "costo_valore": s["costo_valore"]}
 
 
 @router.post("/anteprima")

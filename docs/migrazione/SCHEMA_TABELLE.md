@@ -949,11 +949,13 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `parametro` | VARCHAR(40) | sì |  |  |
 | `tipo` | VARCHAR(10) | no |  |  |
 | `valore` | FLOAT | sì |  |  |
+| `fattore_intensita` | FLOAT | sì |  |  |
 
 - CHECK `ck_modificatore_bersaglio`: `(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL AND parametro IN ('fattore', 'divisore') AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)`
 - CHECK `ck_modificatore_bersaglio_tipo`: `bersaglio_tipo IN ('statistica', 'derivata', 'risorsa_max', 'potenza', 'usi_ricarica', 'costo', 'intensita_status', 'contributo', 'rischio_backlash')`
+- CHECK `ck_modificatore_fattore_intensita`: `fattore_intensita IS NULL OR valore IS NULL`
 - CHECK `ck_modificatore_status_id`: `status_id IS NULL OR bersaglio_tipo = 'intensita_status'`
-- CHECK `ck_modificatore_tipo`: `tipo IN ('imposta', 'somma', 'aumenta')`
+- CHECK `ck_modificatore_tipo`: `tipo IN ('imposta', 'somma', 'aumenta', 'tetto')`
 - INDEX `ix_modificatore_voce_id`: `voce_id`
 
 ## `npcs`

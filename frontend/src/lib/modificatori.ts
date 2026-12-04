@@ -16,7 +16,7 @@ export interface Bozza {
   status_id: number | null;
   tipo: TipoMod; valore: string;
   /** il valore non è scritto: è l'intensità della fonte che concede l'abilità (lo status applicato, o il valore
-   *  scritto nella concessione di un titolo) */
+   *  scritto nella concessione di un titolo). D395: allora `valore` è il fattore dell'intensità (vuoto = 1). */
   istanza: boolean;
 }
 
@@ -32,7 +32,8 @@ export function bozzaDa(m: Modificatore | RigaMod): Bozza {
   return {
     id: m.id ?? null, bersaglio_tipo: m.bersaglio_tipo, statistica_id: m.statistica_id ?? null, risorsa_id: m.risorsa_id ?? null,
     derivata: m.derivata ?? "", parametro: m.parametro ?? "", abilita_id: m.abilita_id ?? null, status_id: m.status_id ?? null, tipo: m.tipo,
-    valore: m.valore == null ? "" : dec(m.valore).replace("−", "-"), istanza: m.valore == null,
+    valore: m.valore != null ? dec(m.valore).replace("−", "-") : m.fattore_intensita != null ? dec(m.fattore_intensita).replace("−", "-") : "",
+    istanza: m.valore == null,
   };
 }
 
@@ -88,7 +89,10 @@ export function erroreBozze(righe: Bozza[]): string {
     if (b.bersaglio_tipo === "derivata" && !b.derivata) return `${n}: scegli il valore derivato.`;
     if (b.bersaglio_tipo === "usi_ricarica" && b.abilita_id == null) return `${n}: scegli l'abilità.`;
     if (b.bersaglio_tipo === "intensita_status" && b.status_id == null) return `${n}: scegli lo status.`;
-    if (!b.istanza) {
+    if (b.istanza) {
+      const f = numero(b.valore);
+      if (f != null && (Number.isNaN(f) || f === 0)) return `${n}: il fattore dell'intensità è un numero diverso da 0 (vuoto = 1).`;
+    } else {
       const v = numero(b.valore);
       if (v == null) return `${n}: scrivi il valore.`;
       if (Number.isNaN(v)) return `${n}: il valore è un numero.`;
@@ -113,6 +117,7 @@ export function righeDa(righe: Bozza[]): RigaMod[] {
     ...(CON_ABILITA.includes(b.bersaglio_tipo) ? { abilita_id: b.abilita_id } : {}),
     ...(b.bersaglio_tipo === "intensita_status" ? { status_id: b.status_id } : {}),
     tipo: b.tipo, valore: b.istanza ? null : numero(b.valore),
+    ...(b.istanza && numero(b.valore) != null && numero(b.valore) !== 1 ? { fattore_intensita: numero(b.valore) } : {}),
   }));
 }
 
@@ -143,10 +148,15 @@ export function cosaBozza(b: Bozza, voc: VocabolarioMod | null): string {
 /** «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Costo dell'azione (MP) −10»: la riga che si sta scrivendo,
  *  da leggere. È lo stesso testo che il server dà alle righe salvate. */
 export function testoBozza(b: Bozza, voc: VocabolarioMod | null): string {
-  const v = b.istanza ? null : numero(b.valore);
-  const quanto = v == null || Number.isNaN(v) ? "valore" : dec(Math.abs(v));
-  const segno = v != null && !Number.isNaN(v) && v < 0 ? "−" : "+";
-  return `${cosaBozza(b, voc)} ${b.tipo === "imposta" ? `= ${v != null && !Number.isNaN(v) && v < 0 ? "−" : ""}${quanto}` : b.tipo === "somma" ? `${segno}${quanto}` : `${segno}${quanto}%`}`;
+  const n = numero(b.valore);
+  const ok = n != null && !Number.isNaN(n);
+  // D395: senza valore, il numero scritto è il fattore dell'intensità («−valore», «2 × valore»)
+  const quanto = b.istanza ? (ok && Math.abs(n) !== 1 ? `${dec(Math.abs(n))} × valore` : "valore") : ok ? dec(Math.abs(n)) : "valore";
+  const meno = ok && n < 0;
+  const segno = meno ? "−" : "+";
+  const effetto = b.tipo === "imposta" ? `= ${meno ? "−" : ""}${quanto}` : b.tipo === "tetto" ? `≤ ${meno ? "−" : ""}${quanto}`
+    : b.tipo === "somma" ? `${segno}${quanto}` : `${segno}${quanto}%`;
+  return `${cosaBozza(b, voc)} ${effetto}`;
 }
 
 /** D112: quel bersaglio è fra i valori che un'azione legge per chi agisce? Lo dice il server (`in_azione`); se non

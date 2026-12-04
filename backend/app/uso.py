@@ -67,7 +67,7 @@ from . import pg_abilita as PA
 from . import richieste_abilita as RA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import PgAbilita, Roll, RollNodo, UsoAbilita, UsoNodo, Voce
+from .models import PgAbilita, Roll, RollNodo, StatusIstanza, UsoAbilita, UsoNodo, Voce
 
 Portatore = PA.Portatore
 PREFISSO = "ist:"       # la chiave nel motore di un'abilità del catalogo: "ist:<id dell'istanza>"
@@ -201,6 +201,8 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     - un albero per cui non si è scelto nulla vale con il suo predefinito.
     Ritorna {nodi[id…] (tutti, da registrare), alberi[{sfera_id, sfera, nodi[id…], nomi[…], grado}],
     grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio (D391: il livello richiesto),
+    livello_costo e costo_fattore (D395: il Mana si paga sul grado, `rules.livello_del_costo`; il motore moltiplica
+    il costo al lancio scritto per `costo_fattore`),
     overcast (uno scarto > 0 in una sfera), note[righe per il registro], backlash {pezzi, regole, rischio} (D391: ciò
     che il motore riceve per il backlash),
     sfere {id della sfera: grado del suo paradigma} (D63: lo legge solo la formula che lo cita),
@@ -272,6 +274,13 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
         if efficacia > tetto:
             note.append(f"Scarto: l'effetto si ferma al grado {tetto} (efficacia {rules.fmt_n(efficacia)} → {tetto}).")
             efficacia = tetto
+    # D395: il Mana si paga sul grado (l'energia mossa davvero): il livello richiesto fermo al grado più basso fra le
+    # sfere, minimo 1. Il livello richiesto resta quello del backlash e del tetto dell'effetto
+    livello_costo = rules.livello_del_costo(livello, gradi_sfere)
+    costo_fattore = rules.fattore_del_costo(livello, livello_costo)
+    if costo_fattore != 1:
+        note.append(f"Mana sul grado: si paga come al livello {livello_costo}, non al {livello} richiesto "
+                    f"(costo × {rules.fmt_dec(costo_fattore, 3)}).")
     # D391: i pezzi del backlash che vengono dai dati, con le regole; il motore aggiunge i modificatori e tira
     regole_bl = BL.regole_di(db)
     sfere_gradi = [(t["sfera_id"], t["grado"]) for t in out_alberi if t["sfera_id"] is not None]
@@ -279,6 +288,7 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
                 "rischio": rules.num((a.mech or {}).get("rischio"))}
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
             "efficacia": efficacia, "livello_lancio": livello, "overcast": overcast, "note": note,
+            "livello_costo": livello_costo, "costo_fattore": costo_fattore,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
             "attivi": attivi, "backlash": backlash}
 
@@ -290,16 +300,20 @@ def _nodo_id(db: Session, istanza_id: int) -> int:
 
 
 def per_anteprima(par: Mapping) -> dict:
-    """Ciò che del paradigma si mostra prima di confermare: i gradi per albero, il livello di lancio, l'overcast."""
-    return {k: par[k] for k in ("alberi", "grado", "efficacia", "livello_lancio", "overcast", "note")}
+    """Ciò che del paradigma si mostra prima di confermare: i gradi per albero, il livello di lancio, l'overcast, il
+    livello su cui si paga il Mana (D395)."""
+    return {k: par.get(k) for k in ("alberi", "grado", "efficacia", "livello_lancio", "overcast", "note",
+                                    "livello_costo", "costo_fattore")}
 
 
 def per_azione(par: Mapping) -> dict:
     """Ciò che del paradigma serve al motore (`azione["uso"]`): il grado, l'efficacia, le righe per il registro, il
     grado del paradigma di ogni sfera (D63), le abilità in uso con i loro antenati (`attivi`, D112: da lì il
-    motore sa quali abilità passive con una condizione d'uso valgono in questa azione) e i pezzi del backlash (D391)."""
+    motore sa quali abilità passive con una condizione d'uso valgono in questa azione), i pezzi del backlash (D391)
+    e il fattore del costo al lancio pagato sul grado (D395, solo se non è 1)."""
     return {"grado": par["grado"], "efficacia": par["efficacia"], "note": list(par["note"]),
             "sfere": dict(par.get("sfere") or {}), "attivi": list(par.get("attivi") or []),
+            **({"costo_fattore": par["costo_fattore"]} if par.get("costo_fattore", 1) != 1 else {}),
             **({"backlash": dict(par["backlash"])} if par.get("backlash") else {})}
 
 
@@ -626,24 +640,70 @@ def correggi_overcast(db: Session, u: UsoAbilita, overcast: bool) -> UsoAbilita:
     """Il Master toglie (o rimette) l'overcast di un uso dopo il lancio (D30). Ciò che il programma aveva calcolato
     resta in `overcast_calcolato`. **D391**: senza overcast lo scarto di quell'uso vale 0, e il backlash registrato si
     ricalcola con gli stessi pezzi (`rules.backlash_ricalcola`); il tiro e ciò che il programma aveva deciso
-    restano, «è avvenuto» si rilegge dallo stesso tiro. Lo status della fascia non si mette né si toglie (scelta
-    5115): lo fa il Master."""
+    restano, «è avvenuto» si rilegge dallo stesso tiro. **D395** (supera la scelta 5115): se cambia l'esito o la
+    fascia, lo status della fascia su chi ha lanciato si toglie, si mette o si cambia (`_allinea_fascia`)."""
     u.overcast = bool(overcast)
     if u.backlash:
+        prima = u.backlash
         u.backlash = rules.backlash_ricalcola(u.backlash, scarto_conta=u.overcast)
+        _allinea_fascia(db, u, prima)
     db.flush()
     return u
 
 
 def correggi_backlash(db: Session, u: UsoAbilita, avvenuto: bool | None) -> UsoAbilita:
     """Il Master dice se il backlash di un uso è avvenuto (D391): vero, falso, o vuoto (non si sa). Ciò che il
-    programma aveva deciso resta in `calcolato`. Lo status della fascia lo applica o lo toglie il Master, come ogni
-    status. Un uso senza backlash registrato non ha nulla da correggere."""
+    programma aveva deciso resta in `calcolato`. **D395** (supera la scelta 5115): lo status della fascia segue la
+    correzione, nella stessa chiamata: avvenuto → chi ha lanciato lo prende; non avvenuto (o non si sa) → si toglie.
+    Un uso senza backlash registrato non ha nulla da correggere."""
     if not u.backlash:
         raise UsoNonValido("Questo uso non ha un backlash da correggere.")
+    prima = u.backlash
     u.backlash = {**u.backlash, "avvenuto": None if avvenuto is None else bool(avvenuto)}
+    _allinea_fascia(db, u, prima)
     db.flush()
     return u
+
+
+def _fascia_applicata(b: Mapping) -> int | None:
+    """Lo status della fascia che quell'uso ha messo addosso a chi ha lanciato. Un registro scritto prima di D395 non
+    lo dice: allora è la fascia, se il programma aveva deciso che il backlash era avvenuto (il motore la applicava)."""
+    if "fascia_applicata" in b:
+        return b["fascia_applicata"]
+    return b.get("fascia") if b.get("calcolato") and b.get("tiro") is not None else None
+
+
+def _allinea_fascia(db: Session, u: UsoAbilita, prima: Mapping) -> None:
+    """**Lo status della fascia segue la correzione del Master** (D395). Voluto: la fascia del backlash se è avvenuto,
+    nessuna altrimenti. Se è diverso da quello che l'uso aveva messo addosso, a chi ha lanciato (il portatore
+    dell'istanza usata) si toglie quello di prima (l'istanza con quell'origine: l'abilità di quest'uso) e si mette
+    quello nuovo, con la durata suggerita dallo status e l'abilità come origine (veicolo «abilità»). Il danno della
+    fascia non si rifà né si restituisce: la vita la corregge il Master."""
+    b = dict(u.backlash or {})
+    ora = _fascia_applicata(prima)
+    voluta = b.get("fascia") if b.get("avvenuto") else None
+    if voluta == ora:
+        b["fascia_applicata"] = ora
+        u.backlash = b
+        return
+    r = db.get(PgAbilita, u.istanza_id)
+    p = PA.portatore_di(db, r) if r is not None else None
+    from . import status_istanze as SI  # import locale: status_istanze usa il motore
+    if p is not None and ora is not None:
+        tolta = db.scalars(select(StatusIstanza).filter_by(**SI.chiave_di(p))
+                           .where(StatusIstanza.status_id == ora, StatusIstanza.origine_pg_abilita_id == u.istanza_id)
+                           .order_by(StatusIstanza.applicata_at.desc(), StatusIstanza.id.desc())).first()
+        if tolta is not None:
+            SI.rimuovi(db, tolta)
+    messa = None
+    d = ST.definizione(ST.per_scontro(db), voluta) if voluta is not None else None
+    if p is not None and d:
+        chi = {f"usata_da_{k}": v for k, v in SI.chiave_di(p).items()}
+        SI.applica(db, p, voluta, durata_s=d.get("durata_suggerita_s") or None, veicolo="abilita",
+                   origine_pg_abilita_id=u.istanza_id, origine_voce_id=r.abilita_id, **chi)
+        messa = voluta
+    b["fascia_applicata"] = messa
+    u.backlash = b
 
 
 def backlash_out(db: Session, b: Mapping | None) -> dict | None:

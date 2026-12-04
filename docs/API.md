@@ -576,6 +576,7 @@ Regole usate (tutte nel backend):
 - **Skill**: un valore per ognuno dei 10 Gradi per ogni riga «cosa migliora» (nessuna formula unica).
 - **Razze**: statistiche e talenti razziali liberi (qualsiasi statistica, anche negativa, nessun limite).
 - **Incantesimi**: Mana 10 × L × (L+1), lancio ⌈L/3⌉ turni, ricarica ⌈L/2⌉, backlash L×2 + fattori, danno 15–30 × efficacia × molt. magico × composizione.
+  D395: `computed.costo_grado` = `{livello, valore}` (il Mana che il PG paga, sul grado; null senza PG); `computed.backlash.effetto` = l'esito della fascia stimata.
 - **Miracoli** (D16, D27): potenza `a + b × Fede`, con `a` e `b` scritti nel wizard (`potenzaA`, `potenzaB`, senza valori
   suggeriti); Mana suggerito 12,5 × L × (L+1), 0 = nessun costo. Nessuna Fede richiesta, nessun favore richiesto, nessun
   controllo sulla classe. `computed.power` = `{a, b, definita, anteprima: [{fede, valore}], valore}` (`valore` con la
@@ -933,6 +934,8 @@ Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), 
   `Uso` = `{id, istanza_id, scontro_id, turno, bersagli, insieme_a, esito, at, grado, livello_lancio, overcast, overcast_calcolato, usata_da, nodi: [{istanza_id, nome}]}`.
   `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
   `PATCH /api/abilita/usi/{id}` `{overcast: bool}`: il Master toglie o rimette l'overcast dopo il lancio.
+  Da D395 togliere l'overcast o cambiare `backlash_avvenuto` mette, toglie o sostituisce anche lo status della fascia su chi
+  ha lanciato, nella stessa chiamata (`uso.backlash.fascia_applicata`); il danno del backlash non si rifà.
 - **Scheda** (`Character.abilita[]`), campi nuovi: `padroneggiata`, `radice_id`, `complessivo` (solo sulle radici),
   `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi, tranne gli status, che restano per id (D356).
 - **Status** (`Character.status[]`): `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome

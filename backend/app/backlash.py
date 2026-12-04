@@ -12,8 +12,11 @@ stessi pezzi. Qui stanno solo le letture dal database che le servono:
 - `fonti`: gli status e le abilità passive del catalogo che portano una riga `rischio_backlash` (D391: i fattori
   situazionali sono modificatori). La Forgia li elenca da qui: nessun elenco scritto nel codice; la stima li conta
   con `rules.backlash_mods_ipotetici`.
-- `assicura_seed`: il seme della revisione 0095 (le fasce, gli status situazionali, la protezione) e della 0096 (lo
-  status «Apoteosi», che imposta 0 i punti di rischio: solo un dato) su un DB nuovo.
+- `assicura_seed`: il seme della revisione 0095 (le fasce, gli status situazionali, la protezione), della 0096 (lo
+  status «Apoteosi»: solo un dato) e della 0097 (D395: ciò che fa ogni fascia, i malus delle fasce, «Apoteosi» con
+  il tetto 0, la protezione che toglie l'intensità) su un DB nuovo.
+- **Ciò che fa una fascia** (D395) è il valore del flag della fascia sullo status (`voce_flag.valore`): `regole_di`
+  lo mette in `fasce[].effetto`, e `rules.backlash_esito` lo legge con la funzione unica.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -29,7 +32,7 @@ from sqlalchemy.orm import Session
 from . import calcolo, memo, regole, rules, sfere
 from . import modificatori as MOD
 from . import status as ST
-from .models import Abilita, Modificatore, Voce
+from .models import Abilita, Modificatore, Voce, VoceFlag
 
 
 def _revisione(file: str):
@@ -47,6 +50,7 @@ def assicura_seed(db: Session) -> dict:
     db.flush()
     ids = _revisione("0095_backlash.py").semina(db.connection())
     ids.update(_revisione("0096_apoteosi.py").semina(db.connection()))
+    _revisione("0097_backlash_fasce.py").semina(db.connection())
     memo.dimentica(db)
     return ids
 
@@ -56,7 +60,14 @@ def regole_di(db: Session, tab: Mapping | None = None) -> dict:
     della fascia (lo status di base). `tab` = la tabella degli status del motore, se chi chiama ce l'ha già."""
     base = ((tab if tab is not None else ST.per_scontro(db)).get("base") or {})
     r = regole.backlash(db)
-    return {**r, "fasce": [{**f, "status_id": base.get(rules.FLAG_FASCIA + f["chiave"])} for f in r["fasce"]]}
+    fasce = []
+    for f in r["fasce"]:
+        flag = rules.FLAG_FASCIA + f["chiave"]
+        sid = base.get(flag)
+        riga = db.get(VoceFlag, (sid, flag)) if sid is not None else None
+        # D395: ciò che fa la fascia, dal valore del suo flag sullo status (mai dal nome)
+        fasce.append({**f, "status_id": sid, "effetto": rules.effetto_fascia(riga.valore if riga is not None else None)})
+    return {**r, "fasce": fasce}
 
 
 def pezzi(db: Session, sfere_gradi: Iterable[tuple[int, Any]], richiesto: Any, regole_bl: Mapping,
@@ -102,4 +113,4 @@ def _riga(r: Any) -> dict:
     g = (lambda k: r.get(k)) if isinstance(r, Mapping) else (lambda k: getattr(r, k))
     return {"id": g("id"), "bersaglio_tipo": g("bersaglio_tipo"), "tipo": g("tipo"), "valore": g("valore"),
             "statistica_id": None, "risorsa_id": None, "status_id": None, "derivata": None, "parametro": None,
-            "abilita_id": None}
+            "abilita_id": None, "fattore_intensita": g("fattore_intensita")}

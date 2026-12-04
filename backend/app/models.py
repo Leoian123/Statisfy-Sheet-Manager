@@ -1600,7 +1600,7 @@ class RollNodo(Base):
 # ---------- Modificatori (passo 8, SCHEMA.md §3.8; D17, D25, D27, D33) ----------
 
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
-_TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
+_TIPI_MODIFICATORE = ("imposta", "somma", "aumenta", "tetto")  # D395: `tetto`, applicato per ultimo
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
                           "intensita_status", "contributo", "rischio_backlash")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
@@ -1648,7 +1648,8 @@ class Modificatore(Base):
       **effetto permanente** (D113 §2) non si scrive: lo decide chi la porta (uno status è in corso, un'abilità
       passiva è permanente).
     - `valore`: il numero (`aumenta` = punti percentuali). Vuoto, solo per una voce: vale l'intensità dell'istanza
-      che lo porta (lo status applicato «al 20%»).
+      che lo porta (lo status applicato «al 20%»), per `fattore_intensita` (D395: vuoto = 1, −1 = la toglie).
+    - `tipo` `tetto` (D395): applicato per ultimo, il valore non supera quel numero.
     Solo app/modificatori.py la scrive."""
     __tablename__ = "modificatore"
     __table_args__ = (
@@ -1657,6 +1658,8 @@ class Modificatore(Base):
         CheckConstraint(_in("tipo", _TIPI_MODIFICATORE), name="tipo"),
         # D112: lo status si indica solo per il bersaglio «intensità di uno status applicato»
         CheckConstraint("status_id IS NULL OR bersaglio_tipo = 'intensita_status'", name="status_id"),
+        # D395: il fattore dell'intensità vale solo per una riga senza valore
+        CheckConstraint("fattore_intensita IS NULL OR valore IS NULL", name="fattore_intensita"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1670,6 +1673,8 @@ class Modificatore(Base):
     parametro: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     tipo: Mapped[str] = mapped_column(String(10))
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D395: solo per una riga senza valore: vale intensità × questo fattore (vuoto = 1; −1 = toglie l'intensità)
+    fattore_intensita: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 # ---------- Titoli e concessioni (passo 9, SCHEMA.md §3.7, §3.7b, §4.5; D6, D9, D18, D21) ----------

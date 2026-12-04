@@ -16,11 +16,11 @@ const DOMINI: Record<string, { signori: string; opposto: string }> = {
 };
 
 const D = {
-  costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo Magico; livello 10 = 1.100).",
+  costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo Magico; livello 10 = 1.100). Il Mana si paga sul grado (D395): al livello più basso fra il richiesto e il grado minore del paradigma nelle sfere dell'incantesimo, minimo 1; il costo scritto vale al livello richiesto e scala in proporzione.",
   tempo: "Tempo di lancio ⌈L/3⌉ turni; combinazione +50%.",
   ricarica: "Ricarica ⌈L/2⌉ turni (minimo 1).",
   // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui
-  gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, il rischio della meccanica diviso la percentuale per punto, gli status e le passive con una riga sul rischio: un modificatore vale su tutto, e «imposta 0» lo azzera). Probabilità = punti × la percentuale per punto; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100: se avviene, chi lancia prende lo status della fascia.",
+  gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, il rischio della meccanica diviso la percentuale per punto, gli status e le passive con una riga sul rischio: un modificatore vale su tutto, «tetto 0» lo azzera, la protezione toglie un punto per intensità). Probabilità = punti × la percentuale per punto; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100 prima degli effetti: se avviene, chi lancia prende lo status della fascia e la fascia decide l'esito (D395, dati dello status): minore va a segno, moderato va ridotto, maggiore e oltre fallisce; danno a chi lancia = gravità × il moltiplicatore della fascia, il catastrofico manda a terra.",
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
   traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
   metaSfera: "Metamagie di sfera: +2 livelli ciascuna.",
@@ -192,10 +192,11 @@ const incantesimo: WizardDef = {
       const L = x.c.levels as Draft | undefined;
       const mp = x.c.char?.mp;
       const cost = Number(x.d.cost ?? x.c.sugg?.cost);
+      const G = x.c.costo_grado as Draft | undefined;
       return <>
         <div className="wz-grid2">
           <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={1} why={D.costo}
-            hint={L ? `Suggerito: ${ni(x.c.sugg?.cost)} MP (10 × ${L.cast} × ${L.cast + 1}${x.d.combo ? " × 1,5 combinazione" : ""}).${mp && cost ? ` ${Math.round((cost / mp) * 100)}% del Mana massimo di ${x.c.char.name} (${ni(mp)}).` : ""}` : undefined} />
+            hint={L ? `Suggerito: ${ni(x.c.sugg?.cost)} MP (10 × ${L.cast} × ${L.cast + 1}${x.d.combo ? " × 1,5 combinazione" : ""}).${G ? ` ${x.c.char?.name ?? "Il PG"} paga ${ni(G.valore)} MP (sul grado: livello ${G.livello}).` : ""}${mp && cost ? ` ${Math.round(((G ? G.valore : cost) / mp) * 100)}% del Mana massimo di ${x.c.char.name} (${ni(mp)}).` : ""}` : undefined} />
           <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={D.ricarica} hint={L ? `Suggerito: ${x.c.sugg?.cd} turni (⌈${L.cast} / 2⌉).` : undefined} />
         </div>
         <p className="xs muted">Il costo lo decide il narratore e si può contrattare: il valore suggerito è un punto di partenza.</p>
@@ -259,8 +260,8 @@ const incantesimo: WizardDef = {
         <PvRow label="Livello di lancio" tip={L ? [`Base ${L.base} + metamagia ${L.meta}${L.trav ? ` + traverso ${L.trav}` : ""}`, (c.meta_names ?? []).length ? `Metamagia: ${c.meta_names.join(", ")}` : ""] : undefined}>
           <span className={L && L.cast > 10 ? "wz-bad" : ""}>{L?.cast || "—"}</span></PvRow>
         <PvRow label="Efficacia" tip={L ? [`Base ${L.base} + linea di potere ${L.ley} + sintonia ${L.zone}`, D.efficacia] : undefined}>{L?.eff ?? "—"}</PvRow>
-        <PvRow label="Costo Mana" tip={L ? [`Suggerito: 10 × ${L.cast} × ${L.cast + 1}${d.combo ? " × 1,5" : ""} = ${ni(c.sugg?.cost)} MP`, d.cost != null ? "Valore modificato a mano (contrattato)" : ""] : undefined}>
-          {c.cost != null ? `${ni(c.cost)} MP` : "—"}</PvRow>
+        <PvRow label="Costo Mana" tip={L ? [`Suggerito: 10 × ${L.cast} × ${L.cast + 1}${d.combo ? " × 1,5" : ""} = ${ni(c.sugg?.cost)} MP`, d.cost != null ? "Valore modificato a mano (contrattato)" : "", c.costo_grado ? `Si paga sul grado (livello ${c.costo_grado.livello}): ${ni(c.costo_grado.valore)} MP` : ""] : undefined}>
+          {c.cost != null ? `${ni(c.costo_grado ? c.costo_grado.valore : c.cost)} MP` : "—"}</PvRow>
         <PvRow label="Tempo di lancio" tip={D.tempo}>{c.turns ?? "—"} t</PvRow>
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>
         <PvRow label="Backlash" tip={B ? [...(B.fattori as Draft[]).map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`), `Punti ${nf(B.punti)}`, B.fascia_nome ? `Fascia: ${B.fascia_nome}` : ""] : undefined}>

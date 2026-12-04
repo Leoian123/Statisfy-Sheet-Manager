@@ -7,8 +7,9 @@
 // Il calcolo (imposta → somma → aumenta) lo fa solo il server: qui le righe si scrivono e la spiegazione si mostra.
 import { request } from "./client";
 
-export type TipoMod = "imposta" | "somma" | "aumenta";
-export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo";
+/** D395: `tetto` si applica per ultimo, il valore non lo supera. */
+export type TipoMod = "imposta" | "somma" | "aumenta" | "tetto";
+export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo" | "rischio_backlash";
 /** D113 §2: lo decide chi porta la riga. Uno status è un effetto in corso, un'abilità passiva un effetto permanente. */
 export type EffettoMod = "permanente" | "in_corso";
 /** D113 §5: i due parametri del contributo di una statistica. */
@@ -25,6 +26,8 @@ export interface Modificatore {
   /** solo per il bersaglio `intensita_status` (D112): lo status di cui cambia l'intensità quando viene applicato */
   status_id?: number | null; status?: string | null;
   tipo: TipoMod; valore: number | null;
+  /** D395: solo senza valore, l'intensità vale × questo fattore (vuoto = 1; −1 = la toglie) */
+  fattore_intensita?: number | null;
   /** D113 §2: in corso se la riga la porta uno status, permanente se la porta un'abilità passiva */
   effetto?: EffettoMod;
   /** la riga da leggere: «STR −10%» */
@@ -37,6 +40,7 @@ export interface RigaMod {
   id?: number | null; bersaglio_tipo: BersaglioMod;
   statistica_id?: number | null; risorsa_id?: number | null; derivata?: string | null; parametro?: string | null;
   abilita_id?: number | null; status_id?: number | null; tipo: TipoMod; valore: number | null;
+  fattore_intensita?: number | null;
 }
 export interface VoceVocabolario { id: number; codice: string; nome: string; archiviata: boolean }
 export interface DerivataVocabolario { chiave: string; nome: string; parametri: { nome: string; predefinito: number }[] }

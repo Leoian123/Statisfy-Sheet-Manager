@@ -353,13 +353,16 @@ def _ipotesi(me: dict, ab: dict, ipotesi: dict | None) -> None:
 
 # ---------------------------------------------------------------- stima
 
-def _costo(ab: dict) -> tuple[str, float]:
-    """Il costo come si mostra: per un'abilità del catalogo con i codici delle risorse letti dal catalogo (`mostra`)."""
+def _costo(ab: dict, fattore=None) -> tuple[str, float]:
+    """Il costo come si mostra: per un'abilità del catalogo con i codici delle risorse letti dal catalogo (`mostra`).
+    `fattore` (D395) = quello del paradigma: il costo al lancio in una risorsa si paga sul grado."""
     parts, tot = [], 0.0
     for k in (ab.get("mostra") or {}).get("costi") or ab["mech"].get("costi") or []:
         if k.get("per", "lancio") != "lancio":
             continue
         v = rules.num(k.get("valore"))
+        if k.get("risorsa") not in ("stack", "cariche"):
+            v = rules.costo_sul_grado(v, fattore)
         tot += v
         parts.append(f"{rules.fmt_n(v)} {k.get('status') if k.get('risorsa') == 'stack' else k.get('risorsa')}")
     return " + ".join(parts), tot
@@ -379,7 +382,7 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     richieste = E.richieste(p["richieste"], vista)
     hit = next((r["soglia"] for r in richieste if r["key"].startswith("colpo:")), None)
     crit = next((r["soglia"] for r in richieste if r["key"].startswith("crit:")), None)
-    cost_txt, cost = _costo(g.ab)
+    cost_txt, cost = _costo(g.ab, (g.par or {}).get("costo_fattore"))
     out = {"abilita": {"id": E.kid(g.ab), "nome": g.ab["nome"], "tipo": "attacco" if g.ab.get("base") else E.mech_of(g.ab).tipo,
                        "testo": bool(g.ab.get("testo"))},
            "costo": cost_txt, "costo_valore": rules.clean(cost), "colpire": hit, "critico": crit,

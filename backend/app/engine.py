@@ -99,7 +99,7 @@ from . import status as ST
 from . import tipi_danno as TD
 from . import applicazione as AP
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
-from .rules import FLAG_FASCIA, backlash_esito, backlash_registro
+from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
 from .rules import tetti as rules_tetti
 
@@ -872,9 +872,11 @@ def uso_di(ab: dict) -> dict | None:
     """Ciò che dell'uso resta con un effetto che dura (senza le note, già scritte nel registro). **L'azione comprende
     ciò che crea (D112)**: restano quindi anche le abilità in uso (`attivi`) e i valori di chi agisce calcolati per
     l'azione (`valori`), così nei turni dopo un effetto mantenuto, una canalizzazione, una bomba o una trappola
-    valgono come al lancio. I valori non escono mai verso un client (`senza_valori`)."""
+    valgono come al lancio. I valori non escono mai verso un client (`senza_valori`). D395: resta anche `lancio`,
+    quanto dell'incantesimo va dopo il backlash (una canalizzazione ridotta resta ridotta)."""
     u = ab.get("_uso")
-    return {k: u[k] for k in ("grado", "efficacia", "sfere", "attivi", "valori") if u.get(k) is not None} if u else None
+    return {k: u[k] for k in ("grado", "efficacia", "sfere", "attivi", "valori", "lancio")
+            if u.get(k) is not None} if u else None
 
 
 def grado_sfera(ab: dict | None, rif) -> float:
@@ -980,12 +982,17 @@ def costo_di(s: dict | None, c: dict, ab: dict, k, attivi=None) -> float:
     """**Quanto costa a `c` quel costo dell'abilità `ab`** (D112): il valore scritto nella meccanica, cambiato dai
     modificatori sul costo che valgono usando `ab` (`modificatori_azione`), con la funzione unica (`calcolo.costo`):
     mai sotto zero. Vale per i costi in una risorsa (al lancio e a turno); stack e cariche non sono un costo in una
-    risorsa e restano come sono. `attivi` = le definizioni in uso; senza, quelle dell'abilità (`attivi_di`)."""
+    risorsa e restano come sono. `attivi` = le definizioni in uso; senza, quelle dell'abilità (`attivi_di`).
+    **D395**: un costo al lancio parte dal valore scritto × il fattore del grado che il paradigma ha calcolato
+    (`_uso.costo_fattore`: il Mana si paga sul grado, non sul livello richiesto); poi i modificatori."""
     if k.risorsa in ("stack", "cariche"):
         return k.valore
+    base = k.valore
+    if k.per == "lancio":  # D395: il costo al lancio si paga sul grado (`uso.paradigma`, `costo_fattore`)
+        base = costo_sul_grado(k.valore, (ab.get("_uso") or {}).get("costo_fattore"))
     mods = calcolo.per_costo(modificatori_azione(s, c, attivi if attivi is not None else attivi_di(ab)),
                              id_risorsa(s, k.risorsa))
-    return calcolo.costo(k.valore, mods)["valore"] if mods else k.valore
+    return calcolo.costo(base, mods)["valore"] if mods else base
 
 
 def effetti_aggiunti(ctx: "Ctx", actor: dict, ab: dict, chosen: list[str], roll_hit: bool) -> None:
@@ -1236,7 +1243,7 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     elif b == "pct_danno":
         lo = hi = ctx.last_damage * f.pct / 100
     elif b == BASE_POTENZA:
-        return potenza_effetto(ctx, eff, src, tgt, ab, label)
+        return potenza_effetto(ctx, eff, src, tgt, ab, label) * ridotto(ctx, ab, label)
     else:
         lo = hi = ctx.overkill * f.pct / 100
     v = ctx.value(key, label, lo, hi)
@@ -1260,7 +1267,22 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     out = v * mult * (1 + sc / 100)
     ctx.step(f"{label}: {fmt(v)}" + (f" × {mult:.2f}".replace(".", ",") if mult != 1 else "")
              + (f" × (1 + {fmt(sc)}%)" if sc else "") + f" = {fmt(out)}")
-    return out
+    return out * ridotto(ctx, ab, label)
+
+
+def lancio_di(ab: dict | None) -> float:
+    """**Quanto dell'incantesimo va** dopo il backlash (D395): 1 = tutto (anche senza backlash), fra 0 e 1 = ridotto
+    per quel fattore. Lo scrive `_cast` nell'uso dell'abilità (`_uso.lancio`), dalla fascia del backlash avvenuto."""
+    v = ((ab or {}).get("_uso") or {}).get("lancio")
+    return 1.0 if v is None else max(0.0, min(1.0, num(v)))
+
+
+def ridotto(ctx: Ctx, ab: dict | None, label: str) -> float:
+    """Il fattore del backlash su un numero dell'effetto (D395), con il passo che lo dice; 1 senza riduzione."""
+    f = lancio_di(ab)
+    if f != 1:
+        ctx.step(f"{label}: backlash, ridotto × {fmt_dec(f, 2)}")
+    return f
 
 
 def potenza_effetto(ctx: Ctx, eff, src: dict, tgt: dict, ab: dict | None, label: str) -> float:
@@ -2594,14 +2616,19 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
 
 
 def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
-    """**Il backlash al lancio** (D391): una sola funzione di calcolo (`rules.backlash_esito`) con i pezzi che il
+    """**Il backlash al lancio** (D391, D395): una sola funzione di calcolo (`rules.backlash_esito`) con i pezzi che il
     paradigma ha preparato dai dati (`_uso.backlash`: lo scarto, la sfera pura, la coppia peggiore, le regole con lo
-    status di ogni fascia), i modificatori del rischio di chi lancia che valgono in questa azione
+    status di ogni fascia e ciò che fa), i modificatori del rischio di chi lancia che valgono in questa azione
     (`modificatori_azione`: status addosso e abilità passive) e il rischio della meccanica. Se la probabilità è sopra
-    0 si tira **una volta d100** (`ctx.check`: i dadi del tavolo valgono come per ogni tiro); se avviene, a chi lancia
-    si applica lo status della sua fascia, con l'abilità come origine, per la durata suggerita dallo status. Il
-    Master lo toglie o lo cambia come ogni status. Un'abilità che non viene dal catalogo (senza pezzi né regole) ha
-    solo il rischio della meccanica: se avviene, decide il Master. L'esito va in `ctx.backlash`, per lo storico."""
+    0 si tira **una volta d100** (`ctx.check`: i dadi del tavolo valgono come per ogni tiro). Si tira **prima degli
+    effetti**: la fascia decide che cosa fa l'incantesimo. Se avviene, a chi lancia:
+    - si applica lo status della sua fascia, con l'abilità come origine, per la durata suggerita dallo status (i suoi
+      modificatori sono i malus);
+    - arriva il danno della fascia (la gravità × `danno`, `backlash_danno`) e, se la fascia lo dice, va a terra;
+    e `effetto.lancio` dice quanto dell'incantesimo va (1, ridotto, 0 = fallisce): lo legge `_cast`.
+    Il Master toglie o cambia lo status come ogni status. Un'abilità che non viene dal catalogo (senza pezzi né
+    regole) ha solo il rischio della meccanica: se avviene, decide il Master. Vale anche per una reazione (D395).
+    L'esito va in `ctx.backlash`, per lo storico, con `fascia_applicata` (lo status messo addosso, o None)."""
     prep = (ab.get("_uso") or {}).get("backlash") or {}
     pezzi, regole = prep.get("pezzi"), prep.get("regole") or None
     azione = ctx.azione.get(actor.get("id"))
@@ -2610,7 +2637,7 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
     p = num(esito["probabilita"])
     if regole is None and p <= 0:
         return None
-    avvenuto, tiro = False, None
+    avvenuto, tiro, applicata = False, None, None
     if p > 0:
         key = f"backlash:{kid(ab)}"
         avvenuto = ctx.check(key, f"Backlash ({fmt(p)}%)", p, want=False)
@@ -2626,18 +2653,54 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
             ctx.log(f"Backlash! {ab['nome']} sfugge al controllo di {actor['nome']}{gravita}: decide il Master.", "avviso")
         else:
             ctx.log(f"Backlash! {ab['nome']} sfugge al controllo di {actor['nome']}: gravità {fmt(esito['gravita'])}, "
-                    f"{d.get('nome') or 'backlash'}.", "avviso")
+                    f"{d.get('nome') or 'backlash'}: {testo_effetto_fascia(esito.get('effetto'))}.", "avviso")
             prima = ctx.abilita
             ctx.abilita = origine_di(ab)  # D55: lo status ricorda l'abilità lanciata
             try:
-                add_status(ctx, actor, actor, sid, durata_s=int(num(d.get("durata_suggerita_s"))))
+                if add_status(ctx, actor, actor, sid, durata_s=int(num(d.get("durata_suggerita_s")))) is not None:
+                    applicata = sid
             finally:
                 ctx.abilita = prima
             esito = {**esito, "fascia": sid}
+        backlash_danno(ctx, actor, esito.get("effetto"))
     rec = {"attore": actor.get("id"), "abilita": kid(ab),
-           **backlash_registro(pezzi, regole, mods, m.rischio, esito, tiro=tiro, avvenuto=avvenuto)}
+           **backlash_registro(pezzi, regole, mods, m.rischio, esito, tiro=tiro, avvenuto=avvenuto),
+           "fascia_applicata": applicata}
     ctx.backlash.append(rec)
     return rec
+
+
+def backlash_danno(ctx: Ctx, actor: dict, effetto: Mapping | None) -> None:
+    """**Il danno della fascia a chi lancia** (D395): `danno_valore` (la gravità × il `danno` della fascia, un dato
+    dello status) toglie vita direttamente, senza tipo, resistenze né scudi (è la magia di chi lancia che gli sfugge);
+    con `a_terra` chi lancia va a terra. La morte passa da `check_death`: un salvavita vale come sempre."""
+    if not effetto or not actor.get("vivo", True):
+        return
+    v = num(effetto.get("danno_valore"))
+    if v > 0:
+        actor["hp"] = num(actor.get("hp")) - v
+        ctx.tot(actor["id"], "danno", v)
+        ctx.log(f"{actor['nome']} subisce {fmt(v)} danni dal backlash.", "danno", vita=actor)
+    if effetto.get("a_terra") and num(actor.get("hp")) > 0:
+        v += num(actor.get("hp"))
+        actor["hp"] = 0.0
+        ctx.log(f"Il backlash travolge {actor['nome']}.", "danno")
+    if v > 0:
+        check_death(ctx, actor, actor, v, autore=False)
+
+
+def lancio_dopo_backlash(ctx: Ctx, actor: dict, ab: dict, rec: Mapping | None) -> dict | None:
+    """**Che cosa fa l'incantesimo dopo il backlash** (D395): lo dice la fascia del backlash avvenuto (`effetto.lancio`,
+    un dato del suo status). 1 o nessun backlash: l'abilità com'è; fra 0 e 1: la stessa abilità con `_uso.lancio`,
+    che riduce ogni numero degli effetti (`ridotto`); 0: None, l'incantesimo fallisce (il registro lo dice)."""
+    e = (rec or {}).get("effetto") if (rec or {}).get("avvenuto") else None
+    f = 1.0 if not e else max(0.0, min(1.0, num(e.get("lancio", 1))))
+    if f >= 1:
+        return ab
+    if f <= 0:
+        ctx.log(f"{ab['nome']} fallisce: nessun effetto.", "avviso")
+        return None
+    return {**ab, "_uso": {**(ab.get("_uso") or {}), "lancio": f}}
 
 
 def backlash_di(res: Mapping | None, attore: str | None) -> dict | None:
@@ -2688,7 +2751,12 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         # abilità non le legge
         ctx.log(str(nota), "avviso", riserva={"di": [actor["id"]], "campo": "abilita", "alt": ""})
     remember(s, actor, "lancio", ab=kid(ab), voce=voci_di(ab) or None, bersagli=list(chosen), tags=sorted(my_tags))
-    backlash_al_lancio(ctx, actor, ab, m)
+    ab = lancio_dopo_backlash(ctx, actor, ab, backlash_al_lancio(ctx, actor, ab, m))
+    if ab is None:  # D395: la fascia fa fallire l'incantesimo, nessun effetto sui bersagli
+        enemy_acted(ctx, actor, "lancio" if m.tipo in ("incantesimo", "miracolo") else "attacco")
+        drain(ctx)
+        reveal(ctx, actor, hidden)
+        return
     if m.durata.tipo == "canalizzato":
         s.setdefault("in_attesa", []).append({
             "id": new_id(s, "c"), "tipo": "canalizzazione", "fonte": actor["id"], "abilita": kid(ab), "nome": ab["nome"],
@@ -2830,8 +2898,11 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         ctx.log(f"{r['nome']} reagisce con {rab['nome']}.", "azione")
         remember(state, r, "lancio", ab=kid(rab), voce=rab.get("abilita_id"), bersagli=targets)
         with ctx.agisce(r, rab):  # D112: reagire è un'azione di chi reagisce, compiuta con quell'abilità
-            run_effects(ctx, r, rm.effetti, targets, {**rab, "_m": rm}, "rea", False, only_event=None)
-            effetti_aggiunti(ctx, r, rab, targets, False)
+            # D395: chi reagisce tira il backlash come in ogni lancio, con la stessa funzione
+            rab = lancio_dopo_backlash(ctx, r, rab, backlash_al_lancio(ctx, r, rab, rm))
+            if rab is not None:
+                run_effects(ctx, r, rm.effetti, targets, {**rab, "_m": rm}, "rea", False, only_event=None)
+                effetti_aggiunti(ctx, r, rab, targets, False)
             drain(ctx)
         reveal(ctx, r, hidden_r)
     actor = state["combattenti"].get(w["attore"])

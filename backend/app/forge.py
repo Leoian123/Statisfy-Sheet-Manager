@@ -825,7 +825,20 @@ def _spell_state(d: dict, ctx: dict) -> dict:
     B = _backlash(d, ctx, V, c, reqs)
     avvisi = [f"{c['name']} non ha ancora studiato {r['s']}" for r in reqs if not r["studiata"]] if c else []
     return {"V": V, "char": c, "origin": origin, "reqs": reqs, "avvisi": avvisi,
-            "can_skill": bool(origin and origin["skill"]), "backlash": B}
+            "can_skill": bool(origin and origin["skill"]), "backlash": B, "costo_grado": _costo_grado(V, c, reqs)}
+
+
+def _costo_grado(V: dict, c: dict | None, reqs: list[dict]) -> dict | None:
+    """**Il Mana che il PG pagherebbe** (D395: si paga sul grado): il costo dell'incantesimo al livello richiesto, fermo
+    al grado più basso che il PG ha oggi fra le sfere (la radice, come `sphere_reqs`), con le stesse funzioni del
+    lancio (`rules.livello_del_costo`, `fattore_del_costo`, `costo_sul_grado`). Senza un PG: None."""
+    if c is None:
+        return None
+    livello = R.livello_del_costo(V["L"]["cast"], [r["has"] for r in reqs])
+    if livello is None:
+        return None
+    return {"livello": livello,
+            "valore": R.costo_sul_grado(V["cost"], R.fattore_del_costo(V["L"]["cast"], livello))}
 
 
 def _backlash(d: dict, ctx: dict, V: dict, c: dict | None, reqs: list[dict]) -> dict:
@@ -889,6 +902,7 @@ def spell_compute(d: dict, ctx: dict) -> dict:
     pairs = R.compat_pairs([x["s"] for x in _spheres(d) if x["s"] in note], ctx.get("sfere"))
     return {
         "levels": A["V"]["L"], "sugg": A["V"]["sugg"], "cost": A["V"]["cost"], "cd": A["V"]["cd"], "turns": A["V"]["turns"],
+        "costo_grado": A["costo_grado"],  # D395: il Mana che il PG pagherebbe, sul grado
         "backlash": A["backlash"], "reqs": A["reqs"], "avvisi": A["avvisi"],
         "can_skill": A["can_skill"], "pairs": pairs, "worst": R.worst_pair(pairs),
         "meta_names": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")),

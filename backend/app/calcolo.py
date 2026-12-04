@@ -11,14 +11,17 @@ ricarica di un'abilità) passa da
    prevale su un **effetto permanente** (un'abilità passiva, D113 §2); fra due dello stesso tipo vince l'ultimo
    attivato;
 3. **`+`** la somma di tutti i bonus fissi `somma` (D25);
-4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola.
+4. **`×`** (1 + la somma di tutte le percentuali `aumenta`), applicata una volta sola;
+5. **`tetto`** (D395): per ultimo, dopo ogni altra operazione, il valore non supera il numero del tetto. Con più
+   tetti vale il più basso (tutti sono rispettati). Vale per ogni bersaglio: «Apoteosi» porta il rischio di backlash
+   a 0 qualunque altro fattore ci sia.
 
 **Un modificatore che tace (D112)** non entra nel calcolo e finisce fra gli scartati, con il motivo: è la riga di
 un'abilità passiva con una **condizione d'uso**, fuori da un'azione compiuta con l'abilità indicata o con un suo
 discendente. Chi raccoglie i modificatori dice che cosa è in uso (`nel_contesto`); qui si legge solo `tace`.
 
-Nessun tetto qui: quello di critico e blocco è un parametro di quelle due derivate, che app/rules.py calcola con
-questa stessa funzione e applica per ultimo (D69). L'esito elenca i modificatori applicati e quelli scartati, con il
+Il tetto di critico e blocco resta un parametro di quelle due derivate, che app/rules.py calcola con questa stessa
+funzione e applica per ultimo (D69); il tipo `tetto` (D395) è un'altra cosa: un modificatore come gli altri. L'esito elenca i modificatori applicati e quelli scartati, con il
 motivo (`explain`).
 
 Un **modificatore raccolto** è un dict (lo preparano app/modificatori.py dalle tabelle e il motore dallo stato di uno
@@ -48,7 +51,7 @@ import math
 from typing import Any, Iterable, Mapping
 
 # Vocabolari chiusi (SCHEMA §11): il calcolo fa una cosa diversa per ciascun valore. Gli stessi dei vincoli del DB.
-TIPI = ("imposta", "somma", "aumenta")
+TIPI = ("imposta", "somma", "aumenta", "tetto")  # D395: `tetto`, per ultimo
 # D113 §2: un modificatore è un **effetto permanente** (un'abilità passiva, la lista di una fonte, gli oggetti) o un
 # **effetto in corso** (uno status). Non è scritto sulla riga: lo decide chi la porta.
 PERMANENTE, IN_CORSO = "permanente", "in_corso"
@@ -63,7 +66,8 @@ PARAMETRI_CONTRIBUTO = ("fattore", "divisore")  # fattore: parte da 1; divisore:
 RISCHIO_BACKLASH = "rischio_backlash"
 BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO,
             RISCHIO_BACKLASH)
-NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale"}
+NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale",
+             "tetto": "al massimo (tetto)"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
                  "potenza": "Potenza dei miracoli", USI_RICARICA: "Usi per ricarica di un'abilità",
                  COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato",
@@ -87,6 +91,7 @@ BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENS
 
 MOTIVO_IN_CORSO = "un effetto in corso prevale su uno permanente"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
+MOTIVO_TETTO = "vale il tetto più basso"
 
 
 def _num(v: Any) -> float:
@@ -103,14 +108,17 @@ def _ordine(m: Mapping) -> tuple:
 
 
 def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
-    """**L'unico calcolo** (D17, D25): base → `imposta` → `+ Σ somma` → `× (1 + Σ aumenta / 100)`.
+    """**L'unico calcolo** (D17, D25): base → `imposta` → `+ Σ somma` → `× (1 + Σ aumenta / 100)` → `tetto` (D395:
+    il valore non supera il tetto più basso).
     Ritorna {base, valore, imposta (il modificatore che ha sostituito la base, o None), somma, aumenta (le due
-    somme), applicati [modificatori, nell'ordine in cui agiscono], scartati [modificatori con `motivo`]}.
+    somme), tetto (il modificatore `tetto` che vale, o None), prima_del_tetto (il valore prima del tetto),
+    applicati [modificatori, nell'ordine in cui agiscono], scartati [modificatori con `motivo`]}.
     Senza modificatori il valore è la base, intatta. Un modificatore con `tace` (D112) non agisce: è fra gli
     scartati, con quel motivo."""
     base = _num(base)
     mods = [m for m in mods or [] if m.get("tipo") in TIPI]
-    esito = {"base": base, "valore": base, "imposta": None, "somma": 0.0, "aumenta": 0.0, "applicati": [], "scartati": []}
+    esito = {"base": base, "valore": base, "imposta": None, "somma": 0.0, "aumenta": 0.0, "tetto": None,
+             "prima_del_tetto": base, "applicati": [], "scartati": []}
     # D112: una riga la cui condizione d'uso non è vera tace: non entra nel calcolo, e la spiegazione dice perché
     esito["scartati"] += [{**m, "motivo": str(m["tace"])} for m in mods if m.get("tace")]
     mods = [m for m in mods if not m.get("tace")]
@@ -134,7 +142,16 @@ def calcola(base: Any, mods: Iterable[Mapping] | None = None) -> dict:
     esito["somma"] = sum(_num(m.get("valore")) for m in somme)
     esito["aumenta"] = sum(_num(m.get("valore")) for m in aumenti)
     esito["applicati"] += somme + aumenti
-    esito["valore"] = (v + esito["somma"]) * (1 + esito["aumenta"] / 100)
+    esito["valore"] = esito["prima_del_tetto"] = (v + esito["somma"]) * (1 + esito["aumenta"] / 100)
+    tetti = [m for m in mods if m["tipo"] == "tetto"]
+    if tetti:  # D395: per ultimo, il più basso; gli altri sono rispettati anche loro
+        vince = min(tetti, key=lambda m: _num(m.get("valore")))
+        for m in tetti:
+            if m is not vince:
+                esito["scartati"].append({**m, "motivo": f"{MOTIVO_TETTO}: {nome_di(vince)}"})
+        esito["tetto"] = vince
+        esito["applicati"].append(vince)
+        esito["valore"] = min(esito["valore"], _num(vince.get("valore")))
     return esito
 
 
@@ -333,16 +350,17 @@ def da_status(righe: Iterable[Mapping], *, nome: str, status_id: int | None, sta
               ordine: list | None = None, istanza: int | None = None) -> list[dict]:
     """I modificatori che un'istanza di status porta, dalle righe di `modificatore` della sua definizione (proprie ed
     ereditate). È l'unico punto che decide quanto vale una riga su un'istanza, per le tabelle e per il motore:
-    - `valore` vuoto sulla riga = **l'intensità dell'istanza** (ciò che ha deciso chi ha applicato lo status), com'è;
+    - `valore` vuoto sulla riga = **l'intensità dell'istanza** (ciò che ha deciso chi ha applicato lo status), per il
+      `fattore_intensita` della riga (D395: vuoto = 1; −1 = «toglie l'intensità»: `per_intensita`);
     - `valore` scritto sulla riga: un `somma` o un `aumenta` vale **per ogni stack** (D57: due morti, −20%); un
-      `imposta` non si moltiplica mai.
+      `imposta` o un `tetto` non si moltiplica mai.
     È sempre un **effetto in corso** (D113 §2) e il momento di attivazione è quello dell'istanza (D17)."""
     n = max(1, int(_num(stack) or 1))
     out = []
     for r in righe or []:
         if r.get("valore") is None:
-            v, etichetta = _num(valore), nome
-        elif r.get("tipo") == "imposta" or n == 1:
+            v, etichetta = per_intensita(r, valore), nome
+        elif r.get("tipo") in ("imposta", "tetto") or n == 1:
             v, etichetta = _num(r["valore"]), nome
         else:
             v, etichetta = _num(r["valore"]) * n, f"{nome} ×{n}"
@@ -353,6 +371,19 @@ def da_status(righe: Iterable[Mapping], *, nome: str, status_id: int | None, sta
                     "ordine": list(ordine or ["", 0]),
                     "origine": {"tipo": "status", "id": status_id, "nome": etichetta, "istanza": istanza}})
     return out
+
+
+def fattore_intensita(r: Mapping) -> float:
+    """**Il fattore dell'intensità di una riga senza valore** (D395): vuoto = 1. «Protezione dal backlash» ha −1:
+    toglie l'intensità con cui è concessa invece di aggiungerla. Non c'è un caso a parte: ogni riga senza valore
+    vale intensità × fattore, su uno status e su un'abilità passiva."""
+    f = r.get("fattore_intensita")
+    return 1.0 if f is None else _num(f)
+
+
+def per_intensita(r: Mapping, intensita: Any) -> float:
+    """Quanto vale una riga senza valore con quell'intensità (D112, D395): intensità × `fattore_intensita`."""
+    return _num(intensita) * fattore_intensita(r)
 
 
 def da_modifica(*, nome: str, status_id: int | None, valore: Any, statistica_id: int | None = None,
@@ -398,6 +429,8 @@ def testo_effetto(m: Mapping) -> str:
     """Che cosa fa un modificatore, in breve: «= 50», «+5», «−10%»."""
     if m.get("tipo") == "imposta":
         return f"= {_n(m.get('valore'))}"
+    if m.get("tipo") == "tetto":
+        return f"≤ {_n(m.get('valore'))}"
     if m.get("tipo") == "somma":
         return _segno(m.get("valore"))
     return f"{_segno(m.get('valore'))}%"
