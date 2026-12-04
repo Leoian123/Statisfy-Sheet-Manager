@@ -11,9 +11,10 @@ from sqlalchemy import MetaData, Table, inspect, select
 from app import backlash as BL
 from app import calcolo, config, regole, rules, status_istanze as SI
 from app.db import SessionLocal, engine
-from app.models import Character, Modificatore, StatusIstanza, UsoAbilita, VoceFlag
+from app.models import Character, Modificatore, StatusIstanza, UsoAbilita, Voce, VoceFlag
+from app.richieste_abilita import ContenutoIncantesimo
 from migrations.runner import _config, prepara, verifica
-from test_passo7a import cat, crea, sfera
+from test_passo7a import cat, crea, sfera, una
 from test_passo7b import dai
 from test_passo7c import API, DARDO, conoscenza
 from test_sfere_dei import preview, sfere_di
@@ -103,15 +104,22 @@ def test_modificatori_probabilita_e_rischio_della_meccanica():
     mods = [{"tipo": "somma", "valore": 3, "origine": {"nome": "Concentrazione spezzata"}},
             {"tipo": "somma", "valore": -1, "origine": {"nome": "Protezione dal backlash"}}]
     b = rules.backlash_esito(pezzi, R, mods, rischio=5)
-    assert (b["punti"], b["probabilita"], b["gravita"]) == (4, 45, 10)
-    assert b["fattori"][1:] == [{"tipo": "modificatore", "label": "Concentrazione spezzata", "v": 3},
+    # il rischio della meccanica entra nei punti: 5% / 10% per punto = 0,5; la probabilità è la stessa di prima
+    assert (b["punti"], b["probabilita"], b["gravita"]) == (4.5, 45, 10.5)
+    assert b["fattori"][1:] == [{"tipo": "meccanica", "label": "Rischio della meccanica 5%", "v": 0.5},
+                                {"tipo": "modificatore", "label": "Concentrazione spezzata", "v": 3},
                                 {"tipo": "modificatore", "label": "Protezione dal backlash", "v": -1}]
     # tanti punti negativi: la probabilità non va sotto 0 e la gravità nemmeno
     b = rules.backlash_esito(pezzi, R, [{"tipo": "somma", "valore": -20, "origine": {"nome": "x"}}])
     assert (b["probabilita"], b["gravita"]) == (0, 0)
-    # un `imposta` vale come ogni modificatore (D17): i punti diventano quel numero
-    b = rules.backlash_esito(pezzi, R, [{"tipo": "imposta", "valore": 0, "origine": {"nome": "Sigillo"}}])
+    # un `imposta` vale come ogni modificatore (D17): i punti diventano quel numero, compreso il rischio della meccanica
+    b = rules.backlash_esito(pezzi, R, [{"tipo": "imposta", "valore": 0, "origine": {"nome": "Sigillo"}}], rischio=40)
     assert (b["punti"], b["probabilita"]) == (0, 0) and sum(f["v"] for f in b["fattori"]) == 0
+    # un `aumenta` vale anche sul rischio della meccanica: (2 + 0,5) × 2 = 5 punti
+    b = rules.backlash_esito(pezzi, R, [{"tipo": "aumenta", "valore": 100, "origine": {"nome": "x"}}], rischio=5)
+    assert (b["punti"], b["probabilita"]) == (5, 50)
+    # con la percentuale per punto a 0 i punti non danno probabilità, e il rischio della meccanica non entra
+    assert rules.backlash_esito(pezzi, {**R, "pct_per_punto": 0}, [], rischio=30)["probabilita"] == 0
     # senza regole (un'abilità fuori dal catalogo) conta solo il rischio della meccanica
     assert rules.backlash_esito(None, None, [], rischio=15)["probabilita"] == 15
 
@@ -136,14 +144,17 @@ def test_seme_del_catalogo_e_regole_della_revisione(client):
                                                                                   ids["protezione"]]}
         assert sorted(v for r in righe.values() for (_, _, v) in r) == [-1, 1, 1, 2, 3]
         assert all(b == calcolo.RISCHIO_BACKLASH and t == "somma" for r in righe.values() for (b, t, _) in r)
+        # «Apoteosi» (revisione 0096): una riga sola, che imposta 0
+        assert [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
+            select(Modificatore).where(Modificatore.voce_id == ids["apoteosi"]))] == [(calcolo.RISCHIO_BACKLASH, "imposta", 0)]
         # la Forgia li trova dai dati: ogni voce con una riga sul rischio
-        assert {f["id"] for f in BL.fonti(db)} == {*ids["situazionali"].values(), ids["protezione"]}
+        assert {f["id"] for f in BL.fonti(db)} == {*ids["situazionali"].values(), ids["protezione"], ids["apoteosi"]}
     assert _seme() == ids  # una seconda volta non cambia nulla
     with SessionLocal() as db:
         assert db.scalar(select(Modificatore.id).where(Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)
                          .order_by(Modificatore.id.desc())) is not None
         assert len(db.scalars(select(Modificatore).where(
-            Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)).all()) == 5
+            Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)).all()) == 6
 
 
 # ---------------------------------------------------------------- al lancio
@@ -270,3 +281,98 @@ def test_revisione_0095_avanti_e_indietro(client, master, caplog):
         # le fasce tornano con il loro flag (gli status c'erano ancora); le righe sul rischio tolte non tornano
         assert {f["chiave"]: f["status_id"] for f in BL.regole_di(db)["fasce"]} == ids["fasce"]
         assert not db.scalars(select(Modificatore).where(Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)).all()
+
+
+# ---------------------------------------------------------------- 2026-12-04: la libertà della magia (revisione 0096)
+
+def test_le_sfere_di_un_incantesimo_sono_quante_si_vuole():
+    """Nessun numero massimo di sfere: le coppie, la peggiore e la sfera pura si contano su tutte."""
+    sf, R = sfere_seed(), regole.backlash_di({})
+    quattro = [{"s": k} for k in ("Vis", "Mens", "Terra", "Ventus")]
+    assert len(rules.compat_pairs([x["s"] for x in quattro], sf)) == 6
+    # la coppia peggiore è fra la terza e la quarta sfera
+    p = rules.backlash_fattori(quattro, 3, None, sf, R)
+    assert p["fattori"] == [{"tipo": "coppia", "label": "Coppia debole Terra + Ventus", "v": 1}]
+    # la quinta, Tempus, è pura e pericolosa con tutte e quattro
+    p = rules.backlash_fattori([*quattro, {"s": "Tempus"}], 3, {"Vis": 3, "Mens": 3, "Terra": 3, "Ventus": 3,
+                                                               "Tempus": 1}, sf, R)
+    assert [f["label"] for f in p["fattori"]] == ["Scarto 2 (Tempus: grado 1, richiesto 3)", "Sfera pura (Tempus)",
+                                                 "Coppia pericolosa Vis + Tempus"]
+    # anche la richiesta del giocatore ne accetta quante si vuole (almeno una)
+    assert len(ContenutoIncantesimo(nome="Convergenza", sfere=[{"sfera_id": i} for i in range(1, 7)]).sfere) == 6
+
+
+def test_un_incantesimo_con_cinque_sfere_si_crea_e_si_lancia(client, master):
+    c = cat(client, master)
+    codici = ("Vis", "Mens", "Terra", "Ventus", "Tempus")
+    a = una(crea(client, master, tipo="incantesimo", nome="Convergenza", mech=DARDO, sfere=[sfera(c, k) for k in codici],
+             livello_lancio=3))
+    assert sorted(s["codice"] for s in a["sfere"]) == sorted(codici)
+    iid = dai(client, master, a["id"], grado=1)["id"]
+    b = _lancia(client, master, iid, tiro=100)["uso"]["backlash"]
+    tipi = {f["tipo"]: f["label"] for f in b["fattori"]}
+    assert tipi["sfera_pura"] == "Sfera pura (Tempus)"
+    assert tipi["coppia"].startswith("Coppia pericolosa") and "Tempus" in tipi["coppia"]
+    assert b["probabilita"] > 0
+
+
+def _squarcio(client, master) -> int:
+    """Un incantesimo ad alto rischio: Tempus (pura, pericolosa con Ignis), livello richiesto 8 senza conoscenza
+    delle sfere (scarto 8) e il 20% di rischio nella meccanica."""
+    c = cat(client, master)
+    did = crea(client, master, tipo="incantesimo", nome="Squarcio", mech={**DARDO, "rischio": 20},
+               sfere=[sfera(c, "Tempus"), sfera(c, "Ignis")], livello_lancio=8)["id"]
+    return dai(client, master, did, grado=1)["id"]
+
+
+def test_apoteosi_azzera_il_rischio_con_un_modificatore(client, master):
+    ids = _seme()
+    iid = _squarcio(client, master)
+    with SessionLocal() as db:
+        SI.applica_con_regole(db, db.get(Character, 1), ids["apoteosi"])
+        db.commit()
+    b = _lancia(client, master, iid, tiro=1)["uso"]["backlash"]
+    # tutto il rischio, compreso quello della meccanica, è nei punti: «imposta 0» li azzera, e non si tira
+    assert (b["punti"], b["probabilita"], b["tiro"], b["avvenuto"]) == (0, 0, None, False)
+    assert {f["tipo"] for f in b["fattori"]} >= {"scarto", "sfera_pura", "coppia", "meccanica", "modificatore"}
+    assert {"tipo": "modificatore", "label": "Apoteosi (imposta 0)", "v": -14} in b["fattori"]  # 8 + 2 + 2 + 2
+    with SessionLocal() as db:
+        assert not db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1, StatusIstanza.status_id.in_(
+            ids["fasce"].values()))).all()
+        # tolto lo status, il rischio torna
+        SI.rimuovi(db, db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1,
+                                                              StatusIstanza.status_id == ids["apoteosi"])).one())
+        db.commit()
+    b = _lancia(client, master, iid, tiro=100)["uso"]["backlash"]
+    assert (b["punti"], b["probabilita"]) == (14, 100)
+
+
+def test_la_forgia_stima_l_apoteosi_come_ogni_fonte(client, master):
+    ids = _seme()
+    kid = kelvin_id(client, master)
+    d = {**sfere_di("Tempus", "Ignis", charId=kid, mech={**DARDO, "rischio": 30})}
+    assert preview(client, master, "spells", d)["computed"]["backlash"]["probabilita"] > 0
+    d["risk"] = {"fonti": [{"id": ids["apoteosi"], "n": 1}]}
+    b = preview(client, master, "spells", d)["computed"]["backlash"]
+    assert (b["punti"], b["probabilita"]) == (0, 0)
+
+
+def test_revisione_0096_semina_l_apoteosi(client, master):
+    ids = _seme()
+    with SessionLocal() as db:  # lo status di prima cambia nome: è del Master, e la revisione ne semina uno nuovo
+        v = db.get(Voce, ids["apoteosi"])
+        v.nome, v.nome_norm = "Ascesa", "ascesa"
+        db.commit()
+    engine.dispose()
+    with engine.connect() as conn:
+        command.downgrade(_config(conn), "0095")
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0095"
+    assert verifica(engine) == []
+    with SessionLocal() as db:
+        nuovo = db.scalar(select(Voce.id).where(Voce.tipo == "status", Voce.nome_norm == "apoteosi"))
+        assert nuovo is not None and nuovo != ids["apoteosi"]
+        assert [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
+            select(Modificatore).where(Modificatore.voce_id == nuovo))] == [(calcolo.RISCHIO_BACKLASH, "imposta", 0)]
+        assert db.get(Voce, ids["apoteosi"]).nome == "Ascesa"  # quello del Master non si tocca
+    assert _seme()["apoteosi"] == nuovo  # idempotente

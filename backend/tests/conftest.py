@@ -422,8 +422,10 @@ STATUS_FAMIGLI = ("Legame permanente",)
 # D391 (revisione 0095): le fasce del backlash e i fattori situazionali del suo rischio
 STATUS_BACKLASH = ("Backlash minore", "Backlash moderato", "Backlash maggiore", "Backlash grave", "Backlash catastrofico",
                    "Fatica magica", "Turbamento emotivo", "Concentrazione spezzata", "Zona antimagia")
-# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH
+# 2026-12-04 (revisione 0096): lo stato di chi ascende, che imposta 0 i punti di rischio di backlash
+STATUS_APOTEOSI = ("Apoteosi",)
+# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096)
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
@@ -649,7 +651,7 @@ def senza_maledizioni(client):
 # non tornano (D59). Le loro prove su DB vecchi (pre-Alembic, a una revisione precedente, andata e ritorno) costano
 # la metà del tempo della serie e non proteggono più niente di nuovo: sono «storiche» e si lanciano a parte con
 # `-m storico` (pytest.ini), prima di un rilascio o quando si tocca una migrazione. Si alza quando il DB vero avanza.
-ULTIMA_REVISIONE_STORICA = 71
+ULTIMA_REVISIONE_STORICA = 94
 _PROVA_DI_MIGRAZIONE = re.compile(r"revision|pre_alembic|existing_db|existing_rolls_table|_db_and_back|"
                                   r"seed_of_dev_db|column_added_to_existing|old_database")
 _NUMERO_REVISIONE = re.compile(r"(?<!\d)00(\d\d)(?!\d)")

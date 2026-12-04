@@ -1629,16 +1629,28 @@ def backlash_esito(pezzi: dict | None, regole: dict | None, mods: list[dict] | N
     `regole.backlash`, con le fasce che portano il loro status (`fasce[].status_id`); `mods` = i modificatori dei
     punti di rischio di chi lancia (`calcolo.per_rischio_backlash`: status e abilità passive); `rischio` = il rischio %
     scritto nella meccanica dell'abilità; `scarto_conta` falso = il Master ha tolto l'overcast (lo scarto vale 0).
-    - **I punti** = i fattori dei dati, poi i modificatori con la funzione unica (D17: `somma`, `imposta`, `aumenta`).
-    - **La probabilità** = punti × `pct_per_punto` + il rischio della meccanica, fra 0 e 100. Da 0 in giù non si tira.
+    - **I punti** = i fattori dei dati **e il rischio della meccanica**, che entra nello stesso conto come punti
+      (rischio % / `pct_per_punto`, il fattore `meccanica`), poi i modificatori con la funzione unica (D17: `somma`,
+      `imposta`, `aumenta`). Così un modificatore vale su tutto il rischio: «imposta 0» lo azzera tutto, senza un caso
+      a parte (lo status «Apoteosi», 2026-12-04, è solo un dato che lo fa).
+    - **La probabilità** = punti × `pct_per_punto`, fra 0 e 100. Da 0 in giù non si tira.
     - **La gravità** = la base × `molt_livello` + i punti, mai sotto 0. La base è il livello richiesto o il grado (la
       regola a scala `backlash_base`).
     - **La fascia** è la prima la cui soglia contiene la gravità; l'ultima non ha soglia. Ognuna è uno status.
-    Senza `regole` (un'abilità che non viene dal catalogo) conta solo il rischio della meccanica: nessuna gravità.
+    Senza `regole` (un'abilità che non viene dal catalogo) non c'è la percentuale per punto: conta solo il rischio
+    della meccanica, nessun modificatore, nessuna gravità. Con `pct_per_punto` a 0 i punti non danno probabilità, e
+    il rischio della meccanica non ha come entrare nel conto: vale 0.
     Ritorna {punti, fattori [{tipo, label, v}], probabilita, gravita, base {tipo, v}, fascia (id dello status o None),
     fascia_chiave, scarto, rischio}."""
     pezzi = pezzi or {}
     fattori = [dict(x) for x in pezzi.get("fattori") or []]
+    rischio = max(0.0, num(rischio))
+    if not regole:
+        return {"punti": 0, "fattori": [], "probabilita": clean(max(0.0, min(100.0, rischio))), "gravita": None,
+                "base": None, "fascia": None, "fascia_chiave": None, "scarto": 0, "rischio": clean(rischio)}
+    pct = num(regole.get("pct_per_punto"))
+    if rischio and pct > 0:  # il rischio della meccanica in punti: lo stesso conto dei fattori e dei modificatori
+        fattori.append({"tipo": "meccanica", "label": f"Rischio della meccanica {fmt_n(rischio)}%", "v": rischio / pct})
     if not scarto_conta:
         for x in fattori:
             if x.get("tipo") == "scarto":
@@ -1656,11 +1668,7 @@ def backlash_esito(pezzi: dict | None, regole: dict | None, mods: list[dict] | N
         fattori.append({"tipo": "modificatore", "label": f"Aumenti {fmt_n(es['aumenta'])}%",
                         "v": es["valore"] - ((num(es["imposta"]["valore"]) if es["imposta"] else motore) + es["somma"])})
     punti = es["valore"]
-    rischio = max(0.0, num(rischio))
-    if not regole:
-        return {"punti": 0, "fattori": [], "probabilita": clean(max(0.0, min(100.0, rischio))), "gravita": None,
-                "base": None, "fascia": None, "fascia_chiave": None, "scarto": 0, "rischio": clean(rischio)}
-    prob = max(0.0, min(100.0, punti * num(regole.get("pct_per_punto")) + rischio))
+    prob = max(0.0, min(100.0, punti * pct))
     tipo = regole.get("base") if regole.get("base") in BACKLASH_BASI else BACKLASH_BASI[0]
     base_v = int(num(pezzi.get("richiesto") if tipo == "richiesto" else pezzi.get("grado")))
     gravita = max(0.0, base_v * num(regole.get("molt_livello")) + punti)

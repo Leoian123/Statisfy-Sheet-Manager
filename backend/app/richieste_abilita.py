@@ -224,7 +224,7 @@ class ContenutoIncantesimo(_C):
     Se il catalogo ha già un incantesimo con quel nome, il PG riceve quello (D1: la definizione è una sola)."""
     nome: str = Field(min_length=2, max_length=120)
     descrizione: str = Field("", max_length=4000)
-    sfere: list[SferaIncantesimo] = Field(min_length=1, max_length=3)
+    sfere: list[SferaIncantesimo] = Field(min_length=1)  # quante si vuole, distinte (2026-12-04: nessun limite)
     livello_lancio: int | None = Field(None, ge=1, le=10)
     efficacia: int | None = Field(None, ge=1, le=999)
     mech: dict[str, Any] | None = None

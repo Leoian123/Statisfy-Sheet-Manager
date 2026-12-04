@@ -56,7 +56,7 @@ class AbilitaIn(BaseModel):
     potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_c: float | None = Field(None, ge=0, le=1e6, allow_inf_nan=False)
-    sfere: list[int] | None = Field(None, max_length=20)
+    sfere: list[int] | None = None
     sfera_id: int | None = None
     deriva_da_id: int | None = None
     categoria_id: int | None = None
@@ -89,7 +89,7 @@ class AbilitaModifica(BaseModel):
     potenza_a: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_b: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
     potenza_c: float | None = Field(None, ge=0, le=1e6, allow_inf_nan=False)
-    sfere: list[int] | None = Field(None, max_length=20)
+    sfere: list[int] | None = None
     sfera_id: int | None = None
     deriva_da_id: int | None = None
     categoria_id: int | None = None

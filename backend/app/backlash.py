@@ -12,7 +12,8 @@ stessi pezzi. Qui stanno solo le letture dal database che le servono:
 - `fonti`: gli status e le abilità passive del catalogo che portano una riga `rischio_backlash` (D391: i fattori
   situazionali sono modificatori). La Forgia li elenca da qui: nessun elenco scritto nel codice; la stima li conta
   con `rules.backlash_mods_ipotetici`.
-- `assicura_seed`: il seme della revisione 0095 (le fasce, gli status situazionali, la protezione) su un DB nuovo.
+- `assicura_seed`: il seme della revisione 0095 (le fasce, gli status situazionali, la protezione) e della 0096 (lo
+  status «Apoteosi», che imposta 0 i punti di rischio: solo un dato) su un DB nuovo.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -31,20 +32,21 @@ from . import status as ST
 from .models import Abilita, Modificatore, Voce
 
 
-def _revisione_0095():
-    """La revisione 0095, che porta il seme del backlash: un dato solo per i DB nuovi e quelli migrati."""
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0095_backlash.py"
-    spec = importlib.util.spec_from_file_location("statisfy_revisione_0095", percorso)
+def _revisione(file: str):
+    """Una revisione che porta il seme del backlash (0095, 0096): un dato solo per i DB nuovi e quelli migrati."""
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / file
+    spec = importlib.util.spec_from_file_location(f"statisfy_revisione_{file[:4]}", percorso)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
 
 
 def assicura_seed(db: Session) -> dict:
-    """Le fasce, gli status situazionali e «Protezione dal backlash» su un DB che non li ha (dopo gli status di
-    partenza): quelli della revisione 0095. Ritorna gli id."""
+    """Le fasce, gli status situazionali e «Protezione dal backlash» (revisione 0095), poi lo status «Apoteosi»
+    (revisione 0096), su un DB che non li ha (dopo gli status di partenza). Ritorna gli id."""
     db.flush()
-    ids = _revisione_0095().semina(db.connection())
+    ids = _revisione("0095_backlash.py").semina(db.connection())
+    ids.update(_revisione("0096_apoteosi.py").semina(db.connection()))
     memo.dimentica(db)
     return ids
 

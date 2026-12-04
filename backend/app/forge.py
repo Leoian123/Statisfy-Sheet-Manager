@@ -834,7 +834,7 @@ def _backlash(d: dict, ctx: dict, V: dict, c: dict | None, reqs: list[dict]) -> 
     che il PG ha oggi in ogni sfera (la radice, come `sphere_reqs`: senza un PG lo scarto si vede al lancio), le
     regole del backlash (`ctx["backlash_regole"]`) e i fattori situazionali scelti fra quelli del catalogo
     (`risk.fonti` = [{tipo, id, n}] fra `ctx["backlash_fonti"]`: status e passive con una riga sul rischio). Il rischio %
-    della meccanica scritta nella bozza si aggiunge alla probabilità. Nessun numero è scritto qui."""
+    della meccanica scritta nella bozza entra nei punti (`rules.backlash_esito`). Nessun numero è scritto qui."""
     risk = dct(d.get("risk"))
     regole_bl = ctx.get("backlash_regole") or None
     gradi = {r["s"]: r["has"] for r in reqs} if c else None
@@ -856,7 +856,6 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
     sph = _spheres(d)
     keys = [x["s"] for x in sph]
     s1 = ("Scegli almeno una sfera." if not sph
-          else "Al massimo tre sfere." if len(sph) > 3
           else "Sfera sconosciuta." if any(k not in R.sphere_keys(ctx.get("sfere")) for k in keys)
           else "Ogni sfera una sola volta." if len(set(keys)) != len(keys) else "")
     if not s1:

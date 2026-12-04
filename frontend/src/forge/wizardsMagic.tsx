@@ -20,7 +20,7 @@ const D = {
   tempo: "Tempo di lancio ⌈L/3⌉ turni; combinazione +50%.",
   ricarica: "Ricarica ⌈L/2⌉ turni (minimo 1).",
   // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui
-  gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, gli status e le passive con una riga sul rischio). Probabilità = punti × la percentuale per punto + il rischio della meccanica; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100: se avviene, chi lancia prende lo status della fascia.",
+  gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, il rischio della meccanica diviso la percentuale per punto, gli status e le passive con una riga sul rischio: un modificatore vale su tutto, e «imposta 0» lo azzera). Probabilità = punti × la percentuale per punto; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100: se avviene, chi lancia prende lo status della fascia.",
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
   traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
   metaSfera: "Metamagie di sfera: +2 livelli ciascuna.",
@@ -93,7 +93,7 @@ function toggleSphere(x: WCtx, k: string) {
   x.upd((d) => {
     const at = (d.spheres as Draft[]).findIndex((s) => s.s === k);
     if (at >= 0) { d.spheres.splice(at, 1); d.meta = (d.meta as string[]).filter((m) => m !== `sph:${k}`); }
-    else if (d.spheres.length < 3) d.spheres.push({ s: k, role: d.spheres.length ? "" : "forma", trav: false });
+    else d.spheres.push({ s: k, role: d.spheres.length ? "" : "forma", trav: false });
   });
 }
 
@@ -122,11 +122,11 @@ const incantesimo: WizardDef = {
       const reqs = (x.c.reqs ?? []) as Draft[];
       const pairs = (x.c.pairs ?? []) as Draft[];
       return <>
-        <p className="small muted">Scegli da 1 a 3 sfere: la prima è la principale. Più sfere danno più controllo, non per forza più potenza.</p>
+        <p className="small muted">Scegli una o più sfere, quante ne vuoi: la prima è la principale. Più sfere danno più controllo, non per forza più potenza.</p>
         <div className="wz-spheres" role="group" aria-label="Sfere arcane">
           {x.meta.spheres.map((s) => {
             const on = sel.some((y) => y.s === s.key);
-            return <button key={s.key} type="button" className="wz-sph" aria-pressed={on} disabled={!on && sel.length >= 3} title={s.field} onClick={() => toggleSphere(x, s.key)}>
+            return <button key={s.key} type="button" className="wz-sph" aria-pressed={on} title={s.field} onClick={() => toggleSphere(x, s.key)}>
               <b>{s.key}</b><span className="xs muted">{s.it}{s.pure ? " · pura" : ""}</span></button>;
           })}
         </div>
@@ -206,9 +206,9 @@ const incantesimo: WizardDef = {
           <div className="row wz-between"><span className="label">Backlash stimato <Decided why={D.gravita} /></span>
             <span className={`chip ${backlashTone(B)}`}>{nf(B.probabilita)}% · gravità {nf(B.gravita)}{B.fascia_nome ? ` · ${B.fascia_nome}` : ""}</span></div>
           {(B.fattori as Draft[]).length > 0
-            ? <ul className="wz-list">{(B.fattori as Draft[]).map((f, i) => <li key={i}><span className="num">{f.v >= 0 ? "+" : "−"}{Math.abs(f.v)}</span> {f.label}</li>)}</ul>
+            ? <ul className="wz-list">{(B.fattori as Draft[]).map((f, i) => <li key={i}><span className="num">{f.v >= 0 ? "+" : "−"}{nf(Math.abs(f.v))}</span> {f.label}</li>)}</ul>
             : <span className="small muted">Nessun fattore: punti 0.</span>}
-          <span className="wz-calc">punti <b>{nf(B.punti)}</b>{B.rischio ? <> · rischio della meccanica <b>+{nf(B.rischio)}%</b></> : null} · base della gravità <b>{nf(B.base?.v)}</b> ({B.base?.tipo === "grado" ? "grado" : "livello richiesto"})</span>
+          <span className="wz-calc">punti <b>{nf(B.punti)}</b>· base della gravità <b>{nf(B.base?.v)}</b> ({B.base?.tipo === "grado" ? "grado" : "livello richiesto"})</span>
           {B.senza_pg && <span className="xs muted">Senza un PG lo scarto non si stima: si vede al lancio.</span>}
           {B.fascia && !B.fascia_nome && <span className="xs muted">La fascia non ha uno status nel catalogo.</span>}
         </div>}

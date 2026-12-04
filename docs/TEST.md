@@ -19,7 +19,7 @@ Dalla cartella `backend/`, con il venv del progetto:
   un processo e ~3,5 min con `-n auto` o `-n 8` (16 worker non fanno meglio di 8).
 - `--durations=30` elenca i test più lenti (con `setup` e `call` separati).
 - **Prove storiche delle migrazioni** (`storico`, da `pytest.ini` e `tests/conftest.py`): le prove su DB vecchi delle
-  revisioni che il DB vero ha già passato (fino a `ULTIMA_REVISIONE_STORICA`, oggi 0071) non girano di solito: erano
+  revisioni che il DB vero ha già passato (fino a `ULTIMA_REVISIONE_STORICA`, oggi 0094) non girano di solito: erano
   la metà del tempo della serie e non proteggono niente di nuovo (D59). Restano sempre nella serie normale le prove
   di `test_migrazioni.py`, quelle delle revisioni più recenti e quelle che una regola in `REGOLE/` cita come sua
   prova. Si lanciano a parte con `-m storico` (o tutto con `-m ""`), prima di un rilascio o toccando una migrazione;

@@ -3461,6 +3461,8 @@ L'autore (04/12). L'apoteosi non è più un incantesimo a dieci sfere:
 - **Due fini gioco simmetrici.** Astrazione: verticale, si dà sé stessi e si diventa una sfera (codice aperto). Apoteosi: orizzontale, maestria ampia su molte sfere, si resta sé stessi e si sale a scala mitica o divina (codice di un'azienda, come i domini). Il «Grado Celestiale» della Progressione ne è l'aggancio.
 - **Lo stato di Apoteosi** è il sintomo: uno status del catalogo, temporaneo, che il Master concede; mentre dura il backlash non può avvenire, perché porta i punti di rischio a 0. Nessuna regola speciale nel motore: è un modificatore come gli altri.
 - **Niente tetto alle sfere di un incantesimo** (la libertà di D392): un incantesimo ha quante sfere vuole.
+- *Come è fatto (revisione 0096).* Il tetto di tre era solo nel programma (Forgia, richiesta, router delle abilità): nessuno schema cambia. Il rischio % della meccanica entra nei punti del backlash come fattore «meccanica» (rischio / percentuale per punto) prima dei modificatori, così un modificatore vale su tutto il rischio e «imposta 0» lo azzera senza un caso a parte nel motore; effetto voluto (stessi punti, D391): la gravità cresce di rischio / percentuale.
+- *Punto aperto per l'autore.* Per D17 le `somma` si applicano dopo l'`imposta`: Apoteosi con «Concentrazione spezzata» (+3) dà 3 punti, il 30%. Se il backlash deve essere impossibile in ogni caso serve una regola in più.
 
 ---
 

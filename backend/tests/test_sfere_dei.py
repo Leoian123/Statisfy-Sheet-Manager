@@ -334,8 +334,9 @@ def test_a_new_sphere_works_in_the_wizard_without_touching_the_code(client, mast
     m = meta(client, master)
     assert m["spheres"][-1] == {"key": "Gravitas", "it": "Gravità", "field": "Peso, attrazione, orbite"}
     assert m["sphere_meta"]["Gravitas"]["name"] == "Schiacciante" and m["compat_notes"]["Gravitas"] == "pesante da combinare"
+    # 2026-12-04: nessun numero massimo di sfere; quattro vanno, e ogni coppia è giudicata (6 coppie)
     pv = preview(client, master, "spells", sfere_di("Gravitas", "Ventus", "Mens", "Tempus", meta=["sph:Gravitas"]))
-    assert pv["steps"][2] == "Al massimo tre sfere."
+    assert pv["steps"][2] == "" and len(pv["computed"]["pairs"]) == 6 and pv["computed"]["worst"]["level"] == "D"
     pv = preview(client, master, "spells", sfere_di("Gravitas", "Ventus", "Mens", meta=["sph:Gravitas"]))
     c = pv["computed"]
     assert pv["first_bad"] == -1 and c["meta_names"] == ["Schiacciante (Gravitas)"]

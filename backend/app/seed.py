@@ -246,7 +246,7 @@ def seed(db: Session) -> None:
     dei.assicura_seed(db)      # gli dei (passo 5)
     status.assicura_seed(db)   # gli status del motore di combattimento (passo 6a)
     modificatori.assicura_seed(db)  # ciò che i due status della morte fanno ai numeri (passo 8, D50)
-    backlash.assicura_seed(db)  # D391: le fasce, gli status situazionali e la protezione, come la revisione 0095
+    backlash.assicura_seed(db)  # D391: le fasce, gli status situazionali e la protezione (0095); «Apoteosi» (0096)
     risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
     titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno
