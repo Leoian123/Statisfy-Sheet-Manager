@@ -155,3 +155,37 @@ def test_request_limits_shared_with_tickets(client, p1, monkeypatch):
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
 pytestmark = pytest.mark.usefixtures("senza_esempi")
+
+
+def test_changing_the_cast_level_on_acceptance_redoes_cost_cooldown_and_backlash(client, p1, master):
+    """Prova «Magia» e «Crescita», B1: il Master accetta con modifiche cambiando il livello di lancio; costo Mana,
+    ricarica, tempo di lancio e stima del backlash si rifanno dal livello deciso (le funzioni della Forgia), salvo il
+    costo o la ricarica che il Master ha cambiato lui."""
+    kid = char_id(client, p1, "Kelvin")
+    t = send(client, p1, "spells", spell(kid, name="Corrente Guida")).json()
+    c0 = t["contenuto"]
+    assert (c0["livello_lancio"], c0["forgia"]["costo"], c0["forgia"]["ricarica"]) == (1, 20, 1)
+    r = decidi(client, master, t["id"], "accettata_modificata", contenuto={**c0, "livello_lancio": 3})
+    assert r.status_code == 200, r.text
+    fin = r.json()["esito"]["contenuto"]
+    # 10 × 3 × 4 = 120 MP, ricarica ⌈3/2⌉ = 2, la stima rifatta al livello 3
+    assert (fin["forgia"]["costo"], fin["forgia"]["ricarica"], fin["forgia"]["turni"]) == (120, 2, 1)
+    assert fin["forgia"]["backlash"]["gravita"] != c0["forgia"]["backlash"]["gravita"]
+    sk = next(s for s in client.get(f"/api/characters/{kid}", headers=master).json()["abilita"]
+              if s["nome"] == "Corrente Guida")
+    assert sk["livello_lancio"] == 3 and [k["valore"] for k in sk["mech"]["costi"]] == [120]
+    assert sk["mech"]["cooldown"]["valore"] == 2
+    lib = next(e for e in client.get("/api/forge/library?kind=spells", headers=master).json() if e["name"] == "Corrente Guida")
+    assert "120 MP" in lib["summary"] or lib.get("cost") == 120, lib
+    # il costo scritto dal Master vince; la ricarica, che non ha toccato, si rifà
+    t = send(client, p1, "spells", spell(kid, name="Marea Lenta")).json()
+    c0 = t["contenuto"]
+    mech = copy.deepcopy(c0["mech"])
+    mech["costi"][0]["valore"] = 50
+    fin = decidi(client, master, t["id"], "accettata_modificata",
+                 contenuto={**c0, "livello_lancio": 5, "mech": mech}).json()["esito"]["contenuto"]
+    assert (fin["forgia"]["costo"], fin["forgia"]["ricarica"]) == (50, 3)
+    assert fin["mech"]["costi"][0]["valore"] == 50 and fin["mech"]["cooldown"]["valore"] == 3
+    # accettata senza modifiche: i numeri restano quelli della proposta
+    t = send(client, p1, "spells", spell(kid, name="Goccia")).json()
+    assert decidi(client, master, t["id"], "accettata").json()["esito"]["contenuto"] is None

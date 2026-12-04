@@ -1713,11 +1713,17 @@ def backlash_registro(pezzi: dict | None, regole: dict | None, mods: list[dict] 
 
 def backlash_ricalcola(rec: dict, scarto_conta: bool) -> dict:
     """Il backlash registrato rifatto con gli stessi ingressi (D391), con o senza lo scarto (il Master ha tolto o
-    rimesso l'overcast). Tiro, «è avvenuto» e ciò che il programma aveva deciso restano com'erano."""
+    rimesso l'overcast). Il tiro e ciò che il programma aveva deciso (`calcolato`) restano com'erano; «è avvenuto» si
+    rilegge dallo **stesso tiro** con la probabilità nuova, come al lancio (avviene se tiro ≤ probabilità; prova
+    «Magia»). Senza un tiro (al lancio non si è tirato, o l'uso registrato a mano) resta com'era."""
     ing = rec.get("ingressi") or {}
     esito = backlash_esito(ing.get("pezzi"), ing.get("regole") or None, ing.get("mods"), ing.get("rischio"),
                            scarto_conta=scarto_conta)
-    return {**rec, **esito}
+    out = {**rec, **esito}
+    if rec.get("tiro") is not None:
+        p = num(esito["probabilita"])
+        out["avvenuto"] = p > 0 and num(rec["tiro"]) <= p
+    return out
 
 
 def spell_meta_names(meta: list[str], sfere: list[dict] | None) -> list[str]:

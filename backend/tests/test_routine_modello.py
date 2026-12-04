@@ -182,3 +182,17 @@ def test_i_blocchi_sovrapposti_si_risolvono_scegliendo_chi_prevale(client, maste
     assert med and all(x["superata_da"] is not None for x in med)
     # «prevale» sconosciuto
     _quando(client, p1, m["id"], 422, **corpo, prevale="nessuna")
+
+
+def test_il_giocatore_legge_i_contesti_da_cui_sceglie(client, master):
+    """Prova «Crescita», B3: il giocatore che scrive una routine sceglie il contesto, quindi lo legge (i contesti del
+    catalogo, senza i portatori proposti del tempo, che restano del Master)."""
+    p1 = login(client, "giocatore1")
+    assert client.get("/api/tempo/contesti", headers=p1).status_code == 403
+    cs = _ok(client.get(f"{R}/contesti", headers=p1))["contesti"]
+    assert _contesto() in [c["id"] for c in cs] and all({"id", "nome", "rigenerazioni"} <= set(c) for c in cs)
+    assert "portatori_proposti" not in _ok(client.get(f"{R}/contesti", headers=p1))
+    assert client.get(f"{R}/contesti").status_code == 401
+    # con quell'id il giocatore scrive la sua routine
+    r = _studio(client, master, p1)
+    assert r["contesto"]["id"] == _contesto()

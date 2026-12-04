@@ -309,7 +309,7 @@ class Ctx:
         coda, hp, max}; chi non vede esatta la vita di quel combattente legge la riga senza la coda, con lo stato a
         parole se ne vede il minimo (`testo_riga`). Di un bersaglio «a voce» (`vita_nascosta`) la vita non si scrive.
         `riserva` = {di: [id dei combattenti], campo, alt}: la riga dice un `campo` di quei combattenti; chi non lo
-        vede esatto per tutti legge `alt` (la stessa notizia senza i valori)."""
+        vede esatto per tutti legge `alt` (la stessa notizia senza i valori; niente, se `alt` è vuoto)."""
         reg = self.s.setdefault("registro", [])
         per = per or ("master" if self.nascosto else None)
         riga = {"r": self.s.get("round", 1), "t": text, "k": kind, **({"per": per} if per else {})}
@@ -2043,6 +2043,12 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
             if hostile and hidden:
                 raise EngineError(f"{hidden[0]} non può essere scelto come bersaglio.")
             if not hostile and b.lato in ("alleato", "qualsiasi"):
+                # un alleato scelto ma a terra non si cambia in silenzio con chi lancia (prova «Serata», B1): come
+                # per i nemici, si rifiuta
+                giu = [s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]
+                       and s["combattenti"][x]["lato"] == src["lato"] and not s["combattenti"][x].get("vivo", True)]
+                if giu:
+                    raise EngineError(f"{giu[0]} è a terra: non può essere scelto come bersaglio.")
                 return [src]  # nessun alleato scelto: l'effetto va su chi lancia
             if len(pool) == 1:
                 return pool
@@ -2678,7 +2684,9 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         " su " + ", ".join(s["combattenti"][x]["nome"] for x in chosen if x in s["combattenti"]) if chosen else "") + ".",
         "azione")
     for nota in (ab.get("_uso") or {}).get("note") or []:  # il paradigma scelto e l'overcast (D10, D30)
-        ctx.log(str(nota), "avviso")
+        # D354 (prova «Magia», B2): le righe dicono le abilità e i gradi di chi lancia; chi non ne vede esatte le
+        # abilità non le legge
+        ctx.log(str(nota), "avviso", riserva={"di": [actor["id"]], "campo": "abilita", "alt": ""})
     remember(s, actor, "lancio", ab=kid(ab), voce=voci_di(ab) or None, bersagli=list(chosen), tags=sorted(my_tags))
     backlash_al_lancio(ctx, actor, ab, m)
     if m.durata.tipo == "canalizzato":
@@ -3235,9 +3243,13 @@ def testo_riga(r: dict, vista: Vista | None = None) -> str:
 
 def righe(righe_: list[dict], master: bool, vista: Vista | None = None) -> list[dict]:
     """Le righe di registro come le legge chi legge: quelle per lui (`per_chi`, D53) con il testo della sua vista
-    (`testo_riga`); `v` non esce."""
-    return [{**{k: x for k, x in r.items() if k not in ("v", "ris")}, "t": testo_riga(r, vista)}
-            for r in per_chi(righe_, master)]
+    (`testo_riga`); `v` non esce. Una riga che per lui non dice nulla (`alt` vuoto) non c'è."""
+    out = []
+    for r in per_chi(righe_, master):
+        t = testo_riga(r, vista)
+        if t or not r.get("ris"):
+            out.append({**{k: x for k, x in r.items() if k not in ("v", "ris")}, "t": t})
+    return out
 
 
 def testi(righe_: list[dict], master: bool, vista: Vista | None = None) -> list[str]:

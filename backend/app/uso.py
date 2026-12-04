@@ -210,7 +210,8 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     **Il grado usato**: per una skill, quello del paradigma del suo albero; per un incantesimo, un miracolo o
     un'abilità di un titolo, quello dell'abilità (`grado_abilita`, D62: due «Dardo Arcano» a X valgono 20): il
     paradigma delle sfere serve all'overcast (SCHEMA §7) e alle formule che lo citano (D63).
-    **L'efficacia** è quella della definizione, se la indica; altrimenti il grado usato.
+    **L'efficacia** è quella della definizione, se la indica; altrimenti il grado usato. Con lo scarto (un incantesimo
+    sopra il grado del paradigma in una sua sfera) si ferma al grado più basso fra le sfere, minimo 1 (D391).
     Non concede e non vieta nulla in base al grado (D10): rifiuta solo un paradigma scritto male."""
     r = PA.nodo_di(db, r)
     a = AB.per_id(db, r.abilita_id)
@@ -261,13 +262,23 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
             overcast = True
             note.append(f"Overcast: {t['sfera']} grado {t['grado']}, sotto il livello richiesto {livello} "
                         f"(scarto {livello - t['grado']}). Il Master può toglierlo.")
+    # D391 (Magic.txt, «Creare è libero, applicare no»): con lo scarto l'effetto si ferma al grado del mago, il più
+    # basso fra le sfere dell'incantesimo, mai sotto 1 (irrisorio, non nullo). È l'efficacia con cui il motore applica
+    # l'effetto; il livello richiesto (backlash, costo) resta quello dell'incantesimo
+    efficacia = a.efficacia or grado
+    gradi_sfere = [t["grado"] for t in out_alberi if t["sfera_id"] is not None]
+    if livello is not None and gradi_sfere and min(gradi_sfere) < livello:
+        tetto = max(1, min(gradi_sfere))
+        if efficacia > tetto:
+            note.append(f"Scarto: l'effetto si ferma al grado {tetto} (efficacia {rules.fmt_n(efficacia)} → {tetto}).")
+            efficacia = tetto
     # D391: i pezzi del backlash che vengono dai dati, con le regole; il motore aggiunge i modificatori e tira
     regole_bl = BL.regole_di(db)
     sfere_gradi = [(t["sfera_id"], t["grado"]) for t in out_alberi if t["sfera_id"] is not None]
     backlash = {"pezzi": BL.pezzi(db, sfere_gradi, livello, regole_bl), "regole": regole_bl,
                 "rischio": rules.num((a.mech or {}).get("rischio"))}
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
-            "efficacia": a.efficacia or grado, "livello_lancio": livello, "overcast": overcast, "note": note,
+            "efficacia": efficacia, "livello_lancio": livello, "overcast": overcast, "note": note,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
             "attivi": attivi, "backlash": backlash}
 
@@ -614,8 +625,9 @@ def backlash_al_lancio(db: Session, u: UsoAbilita, b: Mapping | None) -> None:
 def correggi_overcast(db: Session, u: UsoAbilita, overcast: bool) -> UsoAbilita:
     """Il Master toglie (o rimette) l'overcast di un uso dopo il lancio (D30). Ciò che il programma aveva calcolato
     resta in `overcast_calcolato`. **D391**: senza overcast lo scarto di quell'uso vale 0, e il backlash registrato si
-    ricalcola con gli stessi pezzi (`rules.backlash_ricalcola`); il tiro, «è avvenuto» e ciò che il programma aveva
-    deciso restano."""
+    ricalcola con gli stessi pezzi (`rules.backlash_ricalcola`); il tiro e ciò che il programma aveva deciso
+    restano, «è avvenuto» si rilegge dallo stesso tiro. Lo status della fascia non si mette né si toglie (scelta
+    5115): lo fa il Master."""
     u.overcast = bool(overcast)
     if u.backlash:
         u.backlash = rules.backlash_ricalcola(u.backlash, scarto_conta=u.overcast)

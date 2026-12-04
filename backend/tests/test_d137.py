@@ -187,6 +187,30 @@ def test_a_grant_added_later_to_a_god_reaches_existing_devotees(client, master):
     assert not istanze(c, giudizio) and istanze(c, pesare)
 
 
+def test_the_faith_a_god_gives_counts_without_a_row_on_the_sheet(client, master):
+    """Prova «Serata», B4: la Fede che un dio dà al devoto conta anche se il PG non aveva la riga della statistica: la
+    riga nasce a zero (D16: la Fede «si sblocca quando crede»), da devoto e quando il dio la dà a chi è già devoto."""
+    r = client.post("/api/catalogo/statistiche", json={"codice": "FED", "nome": "Fede", "flags": ["fede"]}, headers=master)
+    assert r.status_code == 201, r.text
+    fed = r.json()["id"]
+    did, eric = pg_id(client, master, "Dante"), pg_id(client, master, "Eric")
+    luxor, morteus = dio_id(client, master, "Luxor"), dio_id(client, master, "Morteus")
+    assert "FED" not in scheda(client, master, did)["totals"]
+    concedi(client, master, luxor, statistiche=[{"statistica_id": fed, "valore": 30, "vincolata": True}])
+    out = devoto(client, master, did, luxor)
+    assert out["character"]["totals"]["FED"] == 30 and any("statistica FED" in n for n in out["note"])
+    with SessionLocal() as db:
+        from app import pg_abilita as PA
+        from app.models import Character
+        assert PA.fede_di(db, db.get(Character, did)) == 30
+    # già devoto, il dio comincia a dare la Fede dopo
+    devoto(client, master, eric, morteus)
+    out = concedi(client, master, morteus, statistiche=[{"statistica_id": fed, "valore": 12, "vincolata": True}])
+    assert scheda(client, master, eric)["totals"]["FED"] == 12 and any("statistica FED" in n for n in out["note"])
+    # persa la devozione la riga resta, a zero
+    assert non_devoto(client, master, did, luxor)["character"]["totals"]["FED"] == 0
+
+
 def test_a_bound_ability_from_a_god_cannot_be_removed_by_hand_while_devoted(client, master):
     """D136: si toglie la devozione, o si cambia la concessione sul dio."""
     did = pg_id(client, master, "Dante")

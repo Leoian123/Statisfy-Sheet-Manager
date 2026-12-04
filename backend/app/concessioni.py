@@ -1013,6 +1013,7 @@ def allinea(db: Session, p: Portatore, *, senza: Iterable[int] = ()) -> list[str
             note.append(f"{p.name} non riceve l'abilità concessa da «{t['fonte']}»: {e}")
     PA.chiudi_provvisorie(db, p)
     note += _prima_volta(db, p, valgono)
+    note += SF.assicura_righe(db, p)  # le statistiche che le fonti gli danno adesso: la riga serve perché contino
     for fn in _SEGUACI:  # D386: chi dipende dalle abilità del portatore (i pet di chi estende loro gli eventi)
         for x in fn(db, p):
             if x is not p:

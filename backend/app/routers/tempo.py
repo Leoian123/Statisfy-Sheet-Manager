@@ -96,6 +96,18 @@ def portatori_di(db: Session, chiavi: list[tuple[str, int]]) -> list:
     return out
 
 
+def contesti_con_regole(db: Session) -> list[dict]:
+    """I contesti non archiviati, ognuno con le regole di rigenerazione che vi valgono: [{risorsa, formula,
+    ogni_secondi}] (solo da leggere). Li leggono anche i giocatori, per le routine (routers/routine.py)."""
+    out = []
+    for c in risorse.contesti(db):
+        regole = [{"risorsa": d["codice"], "ogni_secondi": g["ogni"],
+                   "formula": rules.formula_text_of(g["formula"]) or "0"}
+                  for d in risorse.definizioni(db) for g in d["regen"] if g["contesto_id"] == c["id"]]
+        out.append({**c, "rigenerazioni": regole})
+    return out
+
+
 @router.get("/contesti")
 def contesti(db: Session = Depends(get_db)):
     """I contesti fra cui scegliere e la durata di un turno di scontro. Per ogni contesto, le regole di rigenerazione
@@ -104,12 +116,7 @@ def contesti(db: Session = Depends(get_db)):
     vuoto se nessun contesto è quello del riposo. `portatori_proposti` = chi la scelta propone (D125: i membri del
     gruppo, PG, PNG ed esemplari di creature: [{tipo, id, nome}]), modificabili; `proposti` = gli id dei soli PG fra
     loro (come prima)."""
-    out = []
-    for c in risorse.contesti(db):
-        regole = [{"risorsa": d["codice"], "ogni_secondi": g["ogni"],
-                   "formula": rules.formula_text_of(g["formula"]) or "0"}
-                  for d in risorse.definizioni(db) for g in d["regen"] if g["contesto_id"] == c["id"]]
-        out.append({**c, "rigenerazioni": regole})
+    out = contesti_con_regole(db)
     r = risorse.contesto_riposo(db)
     chi = gruppi.proposti_portatori(db)
     return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI,

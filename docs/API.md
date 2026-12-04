@@ -416,6 +416,9 @@ Il passo R-1: il modello, l'approvazione, quando si fa (`app/routine.py`). Una r
 - `GET /api/routine/agenda?pg_id=&da=&a=` (di partenza da adesso a 7 giorni dopo, al più un anno) → `{adesso, da, a,
   blocchi: [{routine_id, nome, inizio, fine, stato, superata_da: {id, nome}|null}]}`. Nel calendario i blocchi sono
   voci «routine», con `stato` «superata» dove prevale un'altra routine.
+- `GET /api/routine/contesti` (anche il giocatore) → `{contesti: [{id, nome, turno_scontro, riposo, rigenerazioni:
+  [{risorsa, ogni_secondi, formula}]}]}`: i contesti fra cui si sceglie `contesto_id`, senza i portatori proposti di
+  `GET /api/tempo/contesti` (che resta del Master).
 
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
@@ -849,8 +852,9 @@ Solo Master (`/api/admin`, 403 altrimenti):
     ogni azione lo scontro rilegge dalle tabelle risorse, status, ricariche a turni e lunghe (con gli usi fatti), scudo
     speso e posizione della plancia (D226: una sola ricarica; una ricarica a turni partita in scontro è subito sulla
     scheda e scala di 6 secondi alla fine di ogni turno di chi l'ha usata); dopo, riscrive solo ciò che cambia. La
-    posizione cambiata da un'abilità torna sulla plancia (D227). Uno scontro nuovo comincia senza ricariche a turni per
-    chi entra (scelta 3660). «Annulla» rimette anche ricariche lunghe, scudo speso, copie e cariche degli oggetti (D228).
+    posizione cambiata da un'abilità torna sulla plancia (D227). Chi entra in uno scontro nuovo porta le ricariche a
+    turni che ha, anche quelle prese fuori dagli scontri (D230, che supera la scelta 3660); «Nuovo scontro» sulla
+    plancia e la morte le azzerano. «Annulla» rimette anche ricariche lunghe, scudo speso, copie e cariche degli oggetti (D228).
   - `POST /api/scontri` (Master) `{encounter_id?, pg_ids?, png?: [{id, lato: "alleati"|"nemici"}], creature?: [{creatura_id?, name?, count, level?, rarity?, size}], tiri?}`.
     `png` (D224): i PNG entrano come ogni entità, con id `g<id>` (anche in `/{id}/aggiungi`); `candidati` ha `npcs: [{id, name, level}]`.
     **D68**: `creatura_id` = la specie del Bestiario (non trovata → 404); senza, la specie è quella che ha quel `name`

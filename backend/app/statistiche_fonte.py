@@ -260,7 +260,34 @@ def imposta(db: Session, fonte: Voce | int, righe: Any) -> list[str]:
     for stato in dict.fromkeys(r.vale_se for r in nuove):  # D164: a chi la detiene nello stato in cui la riga vale
         for p in _detentori(db, v, stato):
             note += _dona(db, p, v, [r for r in nuove if r.vale_se == stato])
+    visti: set = set()
+    for stato in dict.fromkeys(g["vale_se"] for g in volute):  # anche le vincolate: la riga della statistica serve
+        for p in _detentori(db, v, stato):
+            if (type(p), p.id) not in visti:
+                visti.add((type(p), p.id))
+                note += assicura_righe(db, p)
     return note
+
+
+def assicura_righe(db: Session, p: Any) -> list[str]:
+    """**Una statistica che una fonte dà, il portatore la ha** (prova «Serata», B4): una riga di statistica che il
+    portatore non ha ancora nasce a zero (`statistiche.assegna`), così il bonus della fonte entra nel totale invece di
+    restare scritto e non contare (la Fede che un dio dà al devoto: «si sblocca quando crede», D16). Vale per ogni
+    fonte e per ogni riga che vale adesso, vincolata o donata (`del_portatore`); la riga resta anche se la fonte si
+    perde, a zero come chi non l'ha mai avuta. Ritorna le note."""
+    if COLONNA.get(type(p)) is None or getattr(p, "id", None) is None:
+        return []
+    from . import statistiche  # import locale: statistiche usa i modificatori, che usano questo modulo
+    date = list(dict.fromkeys(m["statistica_id"] for m in del_portatore(db, p)))
+    if not date:
+        return []
+    hanno = {r.get("stat_id") for r in statistiche.del_portatore(db, p)}
+    nuove = [sid for sid in date if sid not in hanno and statistiche.assegna(db, p, sid)]
+    if not nuove:
+        return []
+    nomi = _nomi_statistiche(db, nuove)
+    return [f"{p.name} ha ora la statistica {', '.join(nomi.get(sid, ('statistica', ''))[0] for sid in nuove)}: "
+            "una fonte gliela dà."]
 
 
 def _dona(db: Session, p: Portatore, v: Voce, righe: Iterable[FonteStatistica]) -> list[str]:

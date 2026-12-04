@@ -11,6 +11,8 @@
   «routine»). Se il blocco si sovrappone ad altre routine del PG la risposta è 409 con `conflitti` finché `prevale`
   («questa» o «altre») non dice quale vale; `DELETE /api/routine/{id}/quando`: non si fa più.
 - `GET /api/routine/agenda?pg_id=&da=&a=`: i blocchi del PG nella finestra, con quelli superati.
+- `GET /api/routine/contesti`: i contesti fra cui il giocatore sceglie quello della routine (prova «Crescita», B3: la
+  lettura dei contesti del tempo è del Master), con ciò che vi si rigenera.
 Una routine di un PG non suo è 404.
 """
 from __future__ import annotations
@@ -79,6 +81,14 @@ def _fai(db: Session, fn, *args, **kw):
 @router.get("")
 def elenco(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [RT.api(db, r) for r in RT.di_pg(db, _pg(db, user, pg_id))]
+
+
+@router.get("/contesti")
+def contesti(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """I contesti del catalogo non archiviati, per il `contesto_id` di una routine (D390): {contesti: [{id, nome,
+    rigenerazioni: [{risorsa, ogni_secondi, formula}]}]}. Solo dati del catalogo: nessun portatore, nessun gruppo."""
+    from .tempo import contesti_con_regole
+    return {"contesti": contesti_con_regole(db)}
 
 
 @router.get("/agenda")

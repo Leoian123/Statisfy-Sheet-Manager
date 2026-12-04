@@ -734,3 +734,24 @@ def test_engine_keys_abilities_by_id_not_by_name():
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.
 pytestmark = pytest.mark.usefixtures("senza_esempi")
+
+
+def test_with_scarto_the_effect_stops_at_the_casters_grade(client, master, p1):
+    """D391 (Magic.txt, «Creare è libero, applicare no»; prova «Magia»): con lo scarto l'efficacia dell'effetto si
+    ferma al grado più basso fra le sfere, minimo 1; senza scarto resta quella della definizione."""
+    c = cat(client, master)
+    bomba = crea(client, master, tipo="incantesimo", nome="Bomba", mech=DARDO, sfere=[sfera(c, "Vis")],
+                 livello_lancio=5, efficacia=5)["id"]
+    iid = dai(client, master, bomba, grado=1)["id"]
+    body = {"istanza_id": iid, "bersaglio": {"tipo": "voce", "nome": "Golem"}}
+    # Vis non studiata: grado 0, l'effetto è irrisorio ma non nullo
+    p = client.post("/api/characters/1/abilita/anteprima", json=body, headers=p1).json()["paradigma"]
+    assert p["efficacia"] == 1 and "Scarto: l'effetto si ferma al grado 1 (efficacia 5 → 1)." in p["note"]
+    vis = dai(client, master, conoscenza(client, master, "Vis"), grado=2)["id"]
+    r = client.post("/api/characters/1/abilita", json=body, headers=p1)
+    assert r.status_code == 200, r.text
+    assert "Scarto: l'effetto si ferma al grado 2 (efficacia 5 → 2)." in r.json()["eventi"]
+    # al livello richiesto non c'è scarto: l'efficacia è quella della definizione
+    imposta(client, master, vis, grado=5)
+    p = client.post("/api/characters/1/abilita/anteprima", json=body, headers=p1).json()["paradigma"]
+    assert p["efficacia"] == 5 and not any(n.startswith("Scarto:") for n in p["note"])

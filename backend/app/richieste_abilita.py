@@ -705,11 +705,78 @@ def proponi_incantesimo(db: Session, user: User, contenuto: dict, motivazione: s
                     titolo=f"Incantesimo: {c.nome.strip()}" + (f" ({pg.name})" if pg else ""))
 
 
+def _costo_lancio(mech: dict | None) -> float | None:
+    """Il valore del primo costo al lancio della meccanica (quello che il wizard riempie con il Mana), o None."""
+    k = next((k for k in (mech or {}).get("costi") or [] if isinstance(k, dict) and k.get("per", "lancio") == "lancio"),
+             None)
+    return rules.num(k.get("valore")) if k is not None else None
+
+
+def _ricarica(mech: dict | None) -> float | None:
+    v = ((mech or {}).get("cooldown") or {}).get("valore")
+    return rules.num(v) if v is not None else None
+
+
+def _al_livello_deciso(db: Session, tk: Ticket, c: ContenutoIncantesimo, pg: Character | None) -> None:
+    """Accettata con modifiche che cambiano il livello di lancio (prova «Magia», B1): costo Mana, tempo di lancio,
+    ricarica e stima del backlash si rifanno dal livello deciso con le stesse funzioni della proposta (la Forgia:
+    `rules.spell_cost`, `cast_turns`, `spell_cd`, `backlash_fattori`, `backlash_esito`). Il costo o la ricarica che il
+    Master ha cambiato lui (nella meccanica o nei numeri della Forgia) restano i suoi. La stima rifatta non porta i
+    fattori situazionali ipotetici della bozza (la richiesta non li conserva): sono le condizioni del lancio, non
+    dell'incantesimo."""
+    prima = tk.contenuto or {}
+    f0 = prima.get("forgia")
+    if c.forgia is None or not isinstance(f0, dict) or c.livello_lancio is None \
+            or c.livello_lancio == prima.get("livello_lancio"):
+        return
+    from . import backlash as BL
+    from . import sfere as SF
+    from . import status as ST
+    from . import uso as U
+    f, L, m0 = c.forgia, c.livello_lancio, prima.get("mech")
+    costo_master = (f.costo != f0.get("costo") or _costo_lancio(c.mech) != _costo_lancio(m0))
+    ricarica_master = (f.ricarica != f0.get("ricarica") or _ricarica(c.mech) != _ricarica(m0))
+    if not costo_master:
+        nuovo = rules.spell_cost(L, f.combo)
+        if c.mech is not None:  # la voce del costo che il wizard aveva riempito (vale il costo della proposta)
+            for k in c.mech.get("costi") or []:
+                if isinstance(k, dict) and k.get("per", "lancio") == "lancio" \
+                        and rules.num(k.get("valore")) == rules.num(f0.get("costo")):
+                    k["valore"] = nuovo
+                    break
+        f.costo = nuovo
+    elif _costo_lancio(c.mech) != _costo_lancio(m0) and f.costo == f0.get("costo"):
+        f.costo = int(_costo_lancio(c.mech) or 0)  # il Master l'ha scritto nella meccanica: la libreria lo segue
+    if not ricarica_master:
+        nuova = rules.spell_cd(L)
+        if c.mech is not None and (c.mech.get("cooldown") or {}).get("valore") is not None \
+                and rules.num(c.mech["cooldown"]["valore"]) == rules.num(f0.get("ricarica")):
+            c.mech["cooldown"]["valore"] = nuova
+        f.ricarica = nuova
+    elif _ricarica(c.mech) != _ricarica(m0) and f.ricarica == f0.get("ricarica"):
+        f.ricarica = int(_ricarica(c.mech) or 0)
+    f.turni = rules.cast_turns(L, f.combo)
+    defs = SF.definizioni(db)
+    codici = {d["id"]: d["key"] for d in defs}
+    spheres = [{"s": codici.get(s.sfera_id)} for s in c.sfere]
+    gradi = None
+    if pg is not None:  # come la Forgia: il grado di oggi nella radice di ogni sfera; senza PG lo scarto si vede al lancio
+        gradi = {r["s"]: r["has"] for r in rules.sphere_reqs(spheres, L, U.gradi_sfere(db, pg))}
+    regole_bl = BL.regole_di(db, ST.per_scontro(db))
+    esito = rules.backlash_esito(rules.backlash_fattori(spheres, L, gradi, defs, regole_bl), regole_bl, [],
+                                 (c.mech or {}).get("rischio"))
+    f.backlash = {"punti": esito["punti"], "probabilita": esito["probabilita"], "gravita": esito["gravita"],
+                  "fascia": esito["fascia"]}
+
+
 def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dict:
     """Accettato: nasce la definizione nel catalogo (creata da chi l'ha proposta) o vale quella che c'è già con quel
     nome; se la bozza indica un PG, lo impara al grado I, 1%. Se la bozza viene dal wizard della Forgia nasce anche la
-    voce della libreria, che indica la definizione per id."""
+    voce della libreria, che indica la definizione per id. Se il Master ha cambiato il livello di lancio, i numeri che
+    ne dipendono si rifanno da quello (`_al_livello_deciso`)."""
     gia, pg = _controlla_incantesimo(db, c)
+    if gia is None:
+        _al_livello_deciso(db, tk, c, pg)
     try:
         a = gia if gia is not None else AB.crea(
             db, "incantesimo", c.nome, descrizione=c.descrizione, mech=c.mech, sfere=[s.sfera_id for s in c.sfere],

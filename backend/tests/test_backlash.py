@@ -222,6 +222,31 @@ def test_il_master_corregge_se_e_avvenuto(client, master, p1):
     assert client.patch(f"{API}/usi/{u['id']}", json={"backlash_avvenuto": True}, headers=master).status_code == 422
 
 
+def test_togliere_l_overcast_rilegge_avvenuto_dallo_stesso_tiro(client, master):
+    """Prova «Magia»: tolto l'overcast, la probabilità scende e «è avvenuto» si rilegge dallo stesso tiro (D391);
+    `calcolato` resta ciò che il programma aveva deciso al lancio. Lo status della fascia non si tocca (scelta 5115)."""
+    ids = _seme()
+    iid = _dardo(client, master)
+    with SessionLocal() as db:  # 2 punti in più che non sono lo scarto: senza overcast restano 20%
+        SI.applica_con_regole(db, db.get(Character, 1), ids["situazionali"]["Fatica magica"])
+        SI.applica_con_regole(db, db.get(Character, 1), ids["situazionali"]["Fatica magica"])
+        db.commit()
+    u = _lancia(client, master, iid, tiro=25)["uso"]
+    assert (u["backlash"]["probabilita"], u["backlash"]["avvenuto"]) == (50, True)
+    b = client.patch(f"{API}/usi/{u['id']}", json={"overcast": False}, headers=master).json()["uso"]["backlash"]
+    assert (b["probabilita"], b["tiro"], b["avvenuto"], b["calcolato"]) == (20, 25, False, True)
+    with SessionLocal() as db:  # lo status della fascia resta: lo toglie il Master
+        assert db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1, StatusIstanza.status_id.in_(
+            ids["fasce"].values()))).first() is not None
+    # rimesso l'overcast, lo stesso tiro dice di nuovo sì
+    b = client.patch(f"{API}/usi/{u['id']}", json={"overcast": True}, headers=master).json()["uso"]["backlash"]
+    assert (b["probabilita"], b["avvenuto"], b["calcolato"]) == (50, True, True)
+    # nella stessa correzione, ciò che il Master dice di «avvenuto» vince sul tiro
+    b = client.patch(f"{API}/usi/{u['id']}", json={"overcast": False, "backlash_avvenuto": True},
+                     headers=master).json()["uso"]["backlash"]
+    assert (b["probabilita"], b["avvenuto"]) == (20, True)
+
+
 def test_uso_registrato_a_mano_ha_il_calcolo_senza_tiro(client, master):
     iid = _dardo(client, master)
     r = client.post(f"{API}/istanze/{iid}/usi", json={"esito": "a voce"}, headers=master)

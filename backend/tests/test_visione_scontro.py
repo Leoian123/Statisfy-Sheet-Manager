@@ -181,3 +181,29 @@ def test_gesto_applica_scrive_la_vita_a_parole(client, master):
     assert colpi and not any(HP.search(t) for t in colpi)
     log = client.get("/api/characters/1", headers=master).json()["combat"]["log"]
     assert not any("Bandito" in line and HP.search(line) for line in log)  # la plancia di Kelvin, letta dal giocatore
+
+
+def test_le_righe_del_paradigma_seguono_la_visione_delle_abilita(client, master):
+    """Prova «Magia», B2: le righe «Paradigma» e «Overcast» dicono le sfere e i gradi di chi lancia. Le legge chi
+    vede esatte le sue abilità (sé stesso, il Master); chi le vede a «nulla» non le legge (D354)."""
+    from test_passo7a import cat, crea, sfera
+    from test_passo7b import dai
+    from test_passo7c import DARDO
+    c = cat(client, master)
+    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")],
+                 livello_lancio=3)["id"]
+    iid = dai(client, master, dardo, pid=2)["id"]  # a Eric (p2), compagno di Kelvin
+    sc = _scontro(client, master)
+    r = client.post(f"/api/scontri/{sc['id']}/azione", headers=master, json={
+        "version": sc["version"], "attore": "p2", "abilita": f"ist:{iid}", "bersagli": ["n1"], "forza": True})
+    assert r.status_code == 200, r.text
+    reg_m = client.get("/api/scontri/attivo", headers=master).json()["scontro"]["state"]["registro"]
+    assert any(x["t"].startswith("Paradigma:") for x in reg_m) and any(x["t"].startswith("Overcast:") for x in reg_m)
+    p1 = login(client, "giocatore1")  # Kelvin non vede le abilità di Eric
+    st = client.get("/api/scontri/attivo", headers=p1).json()["scontro"]["state"]
+    assert st["combattenti"]["p2"]["abilita"] == []
+    assert not any(x["t"].startswith(("Paradigma:", "Overcast:")) or not x["t"] for x in st["registro"])
+    assert any("Eric usa Dardo Arcano" in x["t"] for x in st["registro"])
+    p2 = login(client, "giocatore2")  # Eric legge le sue
+    reg2 = client.get("/api/scontri/attivo", headers=p2).json()["scontro"]["state"]["registro"]
+    assert any(x["t"].startswith("Paradigma:") for x in reg2)
