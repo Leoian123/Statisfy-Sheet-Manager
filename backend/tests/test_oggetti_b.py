@@ -231,7 +231,7 @@ def test_an_item_with_faith_raises_the_miracle_power(client, master, p1):
     """D140: la Fede data da un oggetto conta tutta nella potenza di un miracolo, per la stessa via di ogni fonte."""
     from test_api import kelvin_id
     kid = kelvin_id(client, master)
-    aid = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(cat_abilita(client, master), "Solaria"),
+    aid = crea(client, master, tipo="miracolo", nome="Cura Leggera", dio_id=dio(cat_abilita(client, master), "Solaria"),
                mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
     iid = dai_abilita(client, master, aid, pid=kid)["id"]
     fede(client, master, kid, 120)

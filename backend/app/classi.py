@@ -550,7 +550,8 @@ def _descrizione_seed(k: Mapping) -> str:
 # non sono più l'autorità su cosa esiste. Ognuna si può scegliere alla creazione e concede il suo equipaggiamento
 # iniziale come oggetti del catalogo (D170: le stesse definizioni che la revisione 0050 scrive nei DB esistenti,
 # `oggetti.da_equip_di_prima`); l'abilità iniziale è scritta nella descrizione. Per il Mago (D397) è anche nel catalogo:
-# «Dardo arcano» e la conoscenza di Vis, concessi al grado I (`assicura_mago`, revisione 0098). «Mago» è la sola che il programma di prima riconosceva come classe di
+# «Dardo arcano» e la conoscenza di Vis, concessi al grado I (`assicura_mago`, revisione 0098); per Guerriero, Ladro e
+# Chierico (D407) «Attacco Possente», «Colpo Furtivo» e «Cura Minore» (`assicura_partenza`, revisione 0100). «Mago» è la sola che il programma di prima riconosceva come classe di
 # incantatori: **concede la passiva «Incantatore»** (`concede_incantatore`; D83), non vincolata come ogni concessione
 # che non dichiara altro (D80). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
 # 0026 (la passiva, la concessione e `scelta_creazione`) nei DB esistenti: contratto provato da un test.
@@ -606,5 +607,16 @@ def assicura_mago(db: Session) -> dict:
     stesso seme della revisione 0098. Ritorna {dardo, nucleo} (id)."""
     db.flush()
     ids = _revisione_0098().semina(db.connection())
+    memo.dimentica(db)
+    return ids
+
+
+def assicura_partenza(db: Session) -> dict:
+    """D407: le abilità iniziali di Guerriero, Ladro e Chierico (concesse al grado I, non vincolate, come il Mago) e il
+    bestiario della Valle con ciò che lascia, su un DB che non li ha: lo stesso seme della revisione 0100. Nel seed
+    dei DB nuovi viene dopo i PG di esempio; chi ha già la classe riceve l'abilità come in un DB migrato.
+    Ritorna {abilita: {nome: id}, specie: {nome: id}}."""
+    db.flush()
+    ids = _revisione("0100_tavolo_serata.py").semina(db.connection())
     memo.dimentica(db)
     return ids

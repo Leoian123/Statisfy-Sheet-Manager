@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..accesso import per_id
-from .. import abilita, backlash, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, backlash, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, regole, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -156,7 +156,8 @@ def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
             # passo 11: le classi fra cui il wizard sceglie la classe di provenienza, e i nomi già presi nei due
             # cataloghi (due classi, o due razze, non hanno lo stesso nome)
             "classi_catalogo": classi.nomi(db), "classi_presi": classi.nomi_presi(db), "razze_presi": razze.nomi_presi(db),
-            "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, "oggetti": oggetti_ctx(db), **magia_ctx(db)}
+            "nomi_catalogo": abilita.nomi_presi(db) if nomi_catalogo else {}, "oggetti": oggetti_ctx(db), **magia_ctx(db),
+            "regole_exp": regole.exp(db)}  # D408: i numeri dell'EXP sono regole
 
 
 def entry_out(db: Session, e: ForgeEntry) -> dict:
@@ -498,7 +499,8 @@ def assign_entry(entry_id: int, data: AssignIn, user: User = Depends(current_use
 @router.post("/party/rest")
 def party_rest(data: RestIn, db: Session = Depends(get_db)):
     """Riposo del gruppo (D56): **fa passare il tempo** per i portatori scelti (senza indicarli, i membri del gruppo,
-    PG, PNG ed esemplari di creature: D15, D29, D125; tutti i PG se nessun gruppo ha membri), nel contesto del riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
+    PG, PNG ed esemplari di creature: D15, D29, D125; tutti i PG se nessun gruppo ha membri; D406: se la sessione dice
+    chi è al tavolo, solo i PG presenti e gli altri membri che non sono pet di un assente), nel contesto del riposo e per la durata indicata dal Master. È costruito su due cose che esistono già, senza regole proprie:
     1. `tempo.avanza_tempo` nel contesto con il flag `riposo`: le risorse si rigenerano con le regole di quel contesto
        (dati del catalogo), le durate degli status scalano e a zero scadono, danni e cure a turno agiscono, le
        ricariche della plancia scalano;
@@ -602,11 +604,14 @@ def board(db: Session = Depends(get_db)):
     session = camp.session if camp else 1
     party = []
     nomi_classe = classi.nomi_attuali(db)
+    from .. import sessioni  # import locale: D406, chi è al tavolo
+    al_tavolo = sessioni.presenza(db)
     for c in _chars(db):
         ri = rules_input(c)
         mx = maxes_of(ri)
         party.append({"id": c.id, "name": c.name, "classe": nomi_classe.get(c.id, ""), "owner_name": c.owner.display_name if c.owner else "",
                       "level": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)), "power_rank": rules.power_rank(c.level),
+                      "presente": al_tavolo is None or c.id in al_tavolo,
                       "resources": rules.clamp_resources(resources_of(ri), mx), "maxes": mx, "dead": bool(c.death),
                       # D225: le risorse per id del catalogo, per la rettifica del Master
                       "risorse": [{"id": r["id"], "codice": r["codice"], "cur": rules.clean(rules.num(resources_of(ri).get(r["code"]))),
@@ -648,7 +653,7 @@ def _exp_rows(db: Session, e: ForgeEntry, mode: str) -> list[dict]:
     """EXP di ogni PG che partecipa, ricalcolata sul suo livello attuale (Progressione, Sezione 2, × grado³)."""
     creatures = (e.data or {}).get("creatures") or []
     pcs = [c for c in (db.get(Character, int(i)) for i in (e.data or {}).get("party") or []) if c is not None]
-    full = {c.id: rules.exp_for(c.level, creatures)["pct"] for c in pcs}
+    full = {c.id: rules.exp_for(c.level, creatures, regole.exp(db))["pct"] for c in pcs}
     share = rules.exp_share(full, mode)
     rows = []
     for c in pcs:
@@ -674,28 +679,12 @@ def close_encounter(entry_id: int, data: CloseIn, db: Session = Depends(get_db))
         raise HTTPException(409, "Incontro già chiuso.")
     rows = _exp_rows(db, e, data.mode)
     lines = []
+    from .. import ricompense  # D408: la stessa EXP della chiusura di uno scontro, registrata per la sessione
     for r in rows:
         c = db.get(Character, r["id"])
-        old = c.level
-        c.exp_pct = r["after_exp"]
-        line = f"{c.name}: +{rules.fmt_it(r['pct'])}% EXP"
-        combat = copy.deepcopy(c.combat or {})
-        rules.add_log(combat, f"Incontro «{e.name}» chiuso: +{rules.fmt_it(r['pct'])}% EXP.")
-        if r["ups"]:
-            c.level = r["after_level"]
-            stats = statistiche.righe(c)
-            for s in stats:
-                s["levelup"] = rules.clean(rules.num(s.get("levelup")) + rules.LEVEL["auto_per_level"] * r["ups"])
-            statistiche.salva(db, c, stats)
-            rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.LEVEL['auto_per_level'] * r['ups']} a ogni "
-                                  f"statistica, +{rules.LEVEL['free_per_level'] * r['ups']} punti liberi.")
-            talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.LEVEL["talent_every"] == 0]
-            if talents:
-                rules.add_log(combat, f"Nuovo talento disponibile (livello {', '.join(map(str, talents))}) — "
-                                      "scelto dal Master in base allo stile di gioco.")
-            line += f" · LEVEL UP → Lv {c.level}"
-        _set_json(c, "combat", combat)
-        lines.append(line)
+        lines.append(ricompense.dai_exp(db, c, r["pct"], f"Incontro «{e.name}» chiuso")["riga"])
+        if r["pct"] > 0:
+            ricompense.registra_exp(db, c, r["pct"], incontro_id=e.id)
     LF.chiudi(db, e, {"mode": data.mode, "at": _now(), "session": LF.sessione(db), "results": rows, "text": "\n".join(lines)})
     LF.evento(db, e, f"Incontro «{e.name}» chiuso, EXP {data.mode}.")
     db.commit()

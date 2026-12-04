@@ -25,6 +25,11 @@ Le regole:
   (`backlash_base`, **a scala**: 0 il livello richiesto, 1 il grado, cioè il grado più basso fra le sfere
   dell'incantesimo) e le soglie delle fasce (`backlash_fascia_<fascia>_max`: minore 8, moderato 15, maggiore 20, grave
   25; sopra è catastrofico). Li legge `backlash` e li usa `rules.backlash_esito`.
+- **L'EXP (D408, Progressione §2)**: un nemico di pari livello dà `exp_pari_livello` (seed 2) per cento del livello, ogni
+  livello di differenza aggiunge o toglie `exp_per_livello` (seed 1), fra `exp_minimo` (0) e `exp_massimo` (10); un
+  bersaglio inerme o inattivo vale `exp_inermi_fattore` (0,5); dal livello `exp_scalino1_livello` (10) ogni guadagno
+  vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25). Li legge
+  `exp` e li usa `rules.exp_gain`.
 - `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
   questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
 
@@ -59,6 +64,22 @@ BACKLASH_SOGLIE = {"minore": 8.0, "moderato": 15.0, "maggiore": 20.0, "grave": 2
 # D398: il divisore del moltiplicatore magico (1 + INT / divisore): base − passo × gradi del nucleo magico, mai sotto
 # il minimo. I tre numeri sono regole; il grado è quello della skill con il flag `nucleo_magico` (app/pg_abilita.py)
 MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "magia_divisore_minimo": 10.0}
+# D408: i numeri dell'EXP (Progressione_Personaggio_Completo.txt, Sezione 2). Gli stessi della revisione 0100
+EXP = {"exp_pari_livello": 2.0, "exp_per_livello": 1.0, "exp_minimo": 0.0, "exp_massimo": 10.0,
+       "exp_inermi_fattore": 0.5, "exp_scalino1_livello": 10.0, "exp_scalino1_fattore": 0.5,
+       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25}
+_NOMI_EXP = {
+    "exp_pari_livello": ("EXP: nemico di pari livello", "Quanta EXP (in % del livello) dà un nemico del proprio livello."),
+    "exp_per_livello": ("EXP: per livello di differenza",
+                        "Quanti punti percentuali aggiunge ogni livello in più del nemico, e toglie ogni livello in meno."),
+    "exp_minimo": ("EXP: minimo per nemico", "L'EXP di un nemico non scende sotto questo numero (in %)."),
+    "exp_massimo": ("EXP: massimo per nemico", "L'EXP di un nemico non sale sopra questo numero (in %)."),
+    "exp_inermi_fattore": ("EXP: bersagli inermi o inattivi", "Un nemico inerme o inattivo vale questa parte dell'EXP."),
+    "exp_scalino1_livello": ("EXP: primo scalino, dal livello", "Da questo livello del PG ogni guadagno è ridotto."),
+    "exp_scalino1_fattore": ("EXP: primo scalino, fattore", "Quanto vale ogni guadagno dal primo scalino."),
+    "exp_scalino2_livello": ("EXP: secondo scalino, dal livello", "Da questo livello del PG ogni guadagno è ridotto di più."),
+    "exp_scalino2_fattore": ("EXP: secondo scalino, fattore", "Quanto vale ogni guadagno dal secondo scalino."),
+}
 _NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
               "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
@@ -147,6 +168,8 @@ REGOLE: dict[str, dict] = {
         "seed": MAGIA_DIVISORE["magia_divisore_minimo"], "min": 1.0, "max": 10000.0,
         "nome": "Moltiplicatore magico: divisore minimo",
         "descrizione": "Il divisore del moltiplicatore magico non scende mai sotto questo numero (D398)."},
+    **{k: {"seed": v, "min": 0.0, "max": 10000.0, "nome": _NOMI_EXP[k][0],
+           "descrizione": _NOMI_EXP[k][1] + " (D408, Progressione §2)."} for k, v in EXP.items()},
 }
 
 
@@ -254,6 +277,12 @@ def magia(db: Session) -> dict[str, float]:
     """I numeri del divisore magico (D398): {base, passo, minimo}, come li legge `rules.magic_divisor`."""
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore).where(Regola.chiave.in_(MAGIA_DIVISORE))).all())
     return {k.removeprefix("magia_divisore_"): float(scritte.get(k, v)) for k, v in MAGIA_DIVISORE.items()}
+
+
+def exp(db: Session) -> dict[str, float]:
+    """I numeri dell'EXP (D408): {chiave senza `exp_`: valore}, come li legge `rules.exp_gain`."""
+    scritte = dict(db.execute(select(Regola.chiave, Regola.valore).where(Regola.chiave.in_(EXP))).all())
+    return {k.removeprefix("exp_"): float(scritte.get(k, v)) for k, v in EXP.items()}
 
 
 def stato_grave_sotto(db: Session) -> float:

@@ -195,11 +195,11 @@ def test_npc_is_a_bearer_too(client, master):
     assert [a["nome"] for a in conosciute(client, master, "npc", nid)] == ["Spada"]
     assert conosciute(client, master) == []  # il PG con lo stesso numero non c'entra
     with SessionLocal() as db:
-        riga = db.scalar(select(PgAbilita))
+        riga = db.scalar(select(PgAbilita).where(PgAbilita.npc_id.is_not(None)))  # D407: i PG hanno quelle di classe
         assert (riga.pg_id, riga.npc_id) == (None, nid)
         db.delete(db.get(Npc, nid))  # eliminato il PNG, le sue istanze se ne vanno con lui
         db.commit()
-        assert db.scalar(select(func.count()).select_from(PgAbilita)) == 0
+        assert db.scalar(select(func.count()).select_from(PgAbilita).where(PgAbilita.npc_id.is_not(None))) == 0
 
 
 def test_grade_pct_and_cycles_are_set_by_the_master(client, master):

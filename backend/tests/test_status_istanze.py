@@ -16,7 +16,7 @@ from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Creatura, CreaturaIstanza, Npc, PgRisorsa, Scontro, StatusIstanza, Ticket, User, Voce
-from conftest import chiave, pre_alembic, senza_gilda_e_reputazione as SGR, senza_id_regni, senza_titoli_di_esempio
+from conftest import BESTIARIO_SEED, chiave, pre_alembic, senza_gilda_e_reputazione as SGR, senza_id_regni, senza_titoli_di_esempio
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_scontri import give, start
 from test_status import applica, regola, sid
@@ -493,7 +493,7 @@ def test_encounter_creatures_become_saved_exemplars_with_hp_and_statuses(client,
     assert [(k, cs[k]["nome"], cs[k]["rif"]) for k in ("n1", "n2", "n3")] == [
         ("n1", "Bandito A", f"creatura:{eid}:1"), ("n2", "Bandito B", f"creatura:{eid}:2"), ("n3", "capo   BANDITO", f"creatura:{eid}:3")]
     with SessionLocal() as db:
-        specie = {c.voce.nome: c for c in db.scalars(select(Creatura))}
+        specie = {c.voce.nome: c for c in db.scalars(select(Creatura)) if c.voce.nome not in BESTIARIO_SEED}  # D407
         # il nome libero della riga è diventato una voce del bestiario: un abbozzo, una per specie (D6)
         assert sorted(specie) == ["Bandito", "capo BANDITO"]
         assert all(c.voce.tipo == "creatura" and c.voce.stato == "abbozzo" and c.livello_base is None and c.rarita is None
@@ -523,11 +523,11 @@ def test_encounter_creatures_become_saved_exemplars_with_hp_and_statuses(client,
     sc = chiudi(client, master, r.json())
     with SessionLocal() as db:
         assert [e.viva for e in creature.dello_scontro(db, sc["id"])] == [True, False, True]
-        assert db.scalar(select(func.count()).select_from(Creatura)) == 2
+        assert db.scalar(select(func.count()).select_from(Creatura)) == 2 + len(BESTIARIO_SEED)
     # un secondo scontro con lo stesso nome riusa la voce del bestiario (anche scritto in un altro modo)
     sc2 = start(client, master, creature=[{"name": "bandito", "count": 1, "level": 2}])
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Creatura)) == 2
+        assert db.scalar(select(func.count()).select_from(Creatura)) == 2 + len(BESTIARIO_SEED)
         nuovo = db.get(CreaturaIstanza, sc2["state"]["combattenti"]["n1"]["creatura_id"])
         assert (nuovo.creatura.voce.nome, nuovo.nome, nuovo.scontro_id) == ("Bandito", None, sc2["id"])
         assert SI.di(db, nuovo) == []  # un esemplare nuovo: gli status dell'altro scontro non lo riguardano
@@ -547,7 +547,7 @@ def test_adding_creatures_and_undo_keep_exemplars_in_step(client, master):
     with SessionLocal() as db:
         assert [creature.nome_di(e) for e in creature.dello_scontro(db, sc["id"])] == ["Lupo"]
         assert db.scalar(select(func.count()).select_from(PgRisorsa).where(PgRisorsa.creatura_id.is_not(None))) == 1
-        assert sorted(c.voce.nome for c in db.scalars(select(Creatura))) == ["Lupo", "Orso"]  # la voce resta: non si cancella
+        assert sorted(c.voce.nome for c in db.scalars(select(Creatura)) if c.voce.nome not in BESTIARIO_SEED) == ["Lupo", "Orso"]  # la voce resta: non si cancella
 
 
 def test_the_estimate_on_a_spoken_creature_saves_no_creature(client, master):
@@ -558,7 +558,7 @@ def test_the_estimate_on_a_spoken_creature_saves_no_creature(client, master):
     assert r.status_code == 200, r.text
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(CreaturaIstanza)) == 0
-        assert db.scalar(select(func.count()).select_from(Creatura)) == 0
+        assert db.scalar(select(func.count()).select_from(Creatura)) == len(BESTIARIO_SEED)  # D407: solo quelle di partenza
 
 
 def test_summons_keep_their_statuses_in_the_fight_state(client, master):

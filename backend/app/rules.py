@@ -1263,27 +1263,38 @@ def fmt_it(x: float) -> str:
     return str(v).replace(".", ",")
 
 
-# Esperienza (Progressione, Sezione 2): pari livello 2%, ±1 punto per livello di differenza, 0–10%;
-# dal livello 10 metà, dal 50 un quarto. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
-def exp_gain(pg_level: Any, c_level: Any) -> dict:
-    base = max(0.0, min(10.0, 2 + (num(c_level) - num(pg_level))))
+# Esperienza (Progressione, Sezione 2): pari livello 2%, ±1 punto per livello di differenza, 0–10%; bersagli inermi la
+# metà; dal livello 10 metà, dal 50 un quarto. I numeri sono regole (D408, app/regole.py `exp`): `EXP_SEED` sono i
+# valori di partenza, usati da chi non passa le regole. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
+EXP_SEED = {"pari_livello": 2.0, "per_livello": 1.0, "minimo": 0.0, "massimo": 10.0, "inermi_fattore": 0.5,
+            "scalino1_livello": 10.0, "scalino1_fattore": 0.5, "scalino2_livello": 50.0, "scalino2_fattore": 0.25}
+
+
+def exp_gain(pg_level: Any, c_level: Any, regole: dict | None = None, *, inerme: bool = False) -> dict:
+    r = {**EXP_SEED, **(regole or {})}
+    base = max(r["minimo"], min(r["massimo"], r["pari_livello"] + r["per_livello"] * (num(c_level) - num(pg_level))))
+    if inerme:
+        base *= r["inermi_fattore"]
     pl = num(pg_level)
-    factor = 0.25 if pl >= 50 else 0.5 if pl >= 10 else 1
-    return {"base": clean(base), "factor": factor, "pct": clean(base * factor)}
+    factor = (r["scalino2_fattore"] if pl >= r["scalino2_livello"] else r["scalino1_fattore"]
+              if pl >= r["scalino1_livello"] else 1)
+    return {"base": clean(round(base, 6)), "factor": clean(factor), "pct": clean(round(base * factor, 6))}
 
 
-def exp_for(pg_level: Any, creatures: list[dict]) -> dict:
-    """EXP (in % del livello) che un PG di quel livello prende da un incontro intero."""
+def exp_for(pg_level: Any, creatures: list[dict], regole: dict | None = None) -> dict:
+    """EXP (in % del livello) che un PG di quel livello prende da un incontro intero. Una riga con `inerme` vero è un
+    bersaglio inerme o inattivo (la metà, D408)."""
     tot = 0.0
     parts = []
     for c in creatures:
         n = max(0, int(num(c.get("count"))))
         if not n:
             continue
-        g = exp_gain(pg_level, c.get("level"))
+        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")))
         rm = rarity_info(c.get("rarity"))["creature_mult"]
         tot += g["pct"] * rm * n
         parts.append(f"{n}× {str(c.get('name') or 'creatura').strip()}: {fmt_it(g['base'])}%"
+                     + (" (inerme)" if c.get("inerme") else "")
                      + (f" × {fmt_it(g['factor'])}" if g["factor"] < 1 else "")
                      + (f" × {rm} ({rarity_info(c.get('rarity'))['name']})" if rm > 1 else ""))
     return {"pct": clean(round(tot, 6)), "parts": parts}

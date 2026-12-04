@@ -10,6 +10,7 @@
 - «Re dei Giochi» e «All In» (D9) con i numeri di D17, attraverso il titolo vero; l'avviso al Master alla scadenza;
 - la Forgia dei titoli, i titoli scritti sulle schede (D59), la revisione 0018 avanti e indietro."""
 import pytest
+from conftest import ABILITA_PARTENZA
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, func, inspect, select, update
@@ -394,7 +395,8 @@ def test_d17_numbers_through_the_real_title(client, master):
     assert bf()["value"] == 15
     # il titolo → Fortuna 1510 e la passiva «Re dei Giochi» (fattore 2 sul contributo) → 30,2
     c = dai(client, master, did, rdg["id"])["character"]
-    assert {a["nome"]: a["tipo"] for a in c["abilita"] if a["concessa_da"]} == {"Re dei Giochi": "passiva", "All In": "attiva"}
+    assert {a["nome"]: a["tipo"] for a in c["abilita"] if a["concessa_da"] and a["nome"] not in ABILITA_PARTENZA} == {
+        "Re dei Giochi": "passiva", "All In": "attiva"}  # D407: la classe di Dante concede la sua
     assert bf()["value"] == pytest.approx(30.2) and bf()["formula"] == "LCK / 100"
     # più lo status «All In» (divisore 1 e fattore 1, in corso) → 1510, con la passiva scartata
     all_in = status_id("All In")

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
@@ -35,12 +36,22 @@ def get_campaign(db: Session = Depends(get_db)):
     return campaign_out(_campaign(db))
 
 
+class NuovaSessioneIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    presenti: list[int] | None = Field(default=None, max_length=200)
+
+
 @router.post("/campaign/session")
-def next_session(db: Session = Depends(get_db)):
-    """«Nuova sessione»: comincia all'ora di gioco di adesso (D389, app/sessioni.py)."""
+def next_session(data: NuovaSessioneIn | None = None, db: Session = Depends(get_db)):
+    """«Nuova sessione»: comincia all'ora di gioco di adesso (D389, app/sessioni.py). `presenti` = i PG al tavolo
+    (D406); senza, restano quelli della sessione di prima."""
     from .. import sessioni
     _campaign(db)
-    c = sessioni.apri(db)
+    try:
+        c = sessioni.apri(db, data.presenti if data is not None else None)
+    except sessioni.SessioneNonTrovata as e:
+        db.rollback()
+        raise HTTPException(404, str(e)) from None
     db.commit()
     return campaign_out(c)
 

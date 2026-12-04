@@ -12,7 +12,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, CreaturaIstanza, VoceFlag
-from conftest import STATUS_AGGIUNTI, STATUS_PASSO9
+from conftest import BESTIARIO_SEED, STATUS_AGGIUNTI, STATUS_PASSO9
 from test_scontri import start
 
 C = "/api/catalogo"
@@ -632,7 +632,10 @@ def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
 def test_bestiary_editor(client, master):
     b = chiedi(client, master, "GET", f"{C}/creature", 200)
     # passo 9 (SCHEMA §10): la rarità è la chiave stabile della scala chiusa; il nome si mostra
-    assert b["creature"] == [] and b["rarita"] == rules.rarita_vocabolario()
+    # D407 (revisione 0100): il bestiario di partenza, con la taglia proposta
+    assert sorted(x["nome"] for x in b["creature"]) == sorted(BESTIARIO_SEED) and b["rarita"] == rules.rarita_vocabolario()
+    assert b["taglie"] == ["Fragile", "Normale", "Robusta"]
+    assert {x["nome"]: x["taglia"] for x in b["creature"]}["Cinghiale"] == "Robusta"
     assert [r["chiave"] for r in b["rarita"]][:2] == ["comune", "non_comune"] and b["rarita"][1]["nome"] == "Non comune"
     b = chiedi(client, master, "POST", f"{C}/creature", 201, nome="Lupo delle nevi", livello_base=3, rarita="raro",
                descrizione="Caccia in branco.", alias=["Lupo bianco"])

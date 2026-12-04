@@ -166,6 +166,8 @@ def creature_da_righe(rows: list[dict], ref="x", k: int = 0, taken: set | None =
                                         "iniziativa": 10 + lv / 10},
                              rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
                              taglia=str(row.get("size") or "Normale"))
+            if row.get("rarity"):
+                cb["rarita"] = str(row["rarity"])  # D408: la rarità della riga, per l'EXP della chiusura
             if esemplare is not None:
                 cb["creatura_id"] = esemplare(specie, name, int(lv), row.get("creatura_id"))
             out.append(cb)

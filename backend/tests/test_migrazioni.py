@@ -194,9 +194,9 @@ def test_flags_are_a_closed_vocabulary(client):
 
 def test_archived_entries_leave_search_but_stay(client):
     with SessionLocal() as db:
-        v = catalogo.crea(db, "classe", "Custode del Faro")
+        v = catalogo.crea(db, "classe", "Guardiano del Faro")
         catalogo.archivia(db, v)
         db.commit()
-        assert catalogo.cerca(db, "custode") == []
-        assert [x.id for x in catalogo.cerca(db, "custode", archiviate=True)] == [v.id]
+        assert catalogo.cerca(db, "guardiano") == []
+        assert [x.id for x in catalogo.cerca(db, "guardiano", archiviate=True)] == [v.id]
         assert db.scalar(select(Voce).where(Voce.id == v.id)).stato == "archiviata"

@@ -43,7 +43,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
-from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, status, tempo
+from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
 from .. import visione
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -73,7 +73,7 @@ class CreatureIn(BaseModel):
     count: int = Field(1, ge=1, le=20)
     level: int | None = Field(None, ge=0, le=9999)
     rarity: str | None = Field(None, max_length=20)
-    size: str = Field("Normale", max_length=20)
+    size: str | None = Field(None, max_length=20)  # D407: omessa = quella della specie, altrimenti Normale
 
     @model_validator(mode="after")
     def _nome_o_specie(self):
@@ -232,8 +232,8 @@ def rileggi_entrati(db: Session, state: dict, cids: set[str]) -> list[PM.Caricat
 
 
 def righe_creature(db: Session, righe: list[CreatureIn]) -> list[dict]:
-    """Le righe scritte dal Master, completate dal Bestiario (D68, `creature.riga_incontro`): livello e rarità omessi
-    sono quelli della specie; se nemmeno la specie li ha, livello 1 e Comune come prima."""
+    """Le righe scritte dal Master, completate dal Bestiario (D68, `creature.riga_incontro`): livello, rarità e taglia
+    (D407) omessi sono quelli della specie; se nemmeno la specie li ha, livello 1, Comune e Normale come prima."""
     out = []
     for c in righe:
         try:
@@ -244,6 +244,8 @@ def righe_creature(db: Session, righe: list[CreatureIn]) -> list[dict]:
             r["level"] = 1
         if r.get("rarity") is None:
             r["rarity"] = rules.RARITA_CHIAVI[0]
+        if not r.get("size"):
+            r["size"] = "Normale"
         out.append(r)
     return out
 
@@ -620,8 +622,9 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     nasce, nati = esemplari(db, user)
     name = data.name.strip()
     pg_ids = list(dict.fromkeys(data.pg_ids))
-    if data.tutti:
-        pg_ids = list(db.scalars(select(Character.id).order_by(Character.id)))
+    if data.tutti:  # D406: «tutti» sono i PG al tavolo, se la sessione lo dice
+        al_tavolo = sessioni.presenza(db)
+        pg_ids = al_tavolo if al_tavolo is not None else list(db.scalars(select(Character.id).order_by(Character.id)))
     if data.encounter_id is not None:
         e = libreria_forgia.voce(db, data.encounter_id, "encounters")
         if e is None:
@@ -660,7 +663,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
-                created_at=now())
+                created_at=now(), sessione=sessioni.corrente(db), ora_inizio=tempo.ora_di_gioco(db))  # D409
     db.add(s)
     db.flush()  # serve l'id dello scontro
     creature.entra_in_scontro(db, nati + [c["creatura_id"] for c in dall_enc], s.id)
@@ -1135,11 +1138,78 @@ def close(sid: int, data: VersionIn, user: User = Depends(require_master), db: S
     _salva(db, s, state, None, user.id, cs)
     s.active = False
     s.closed_at = now()
+    s.ora_fine = tempo.ora_di_gioco(db)  # D409
     s.history = []
     flag_modified(s, "history")
     db.commit()
     db.refresh(s)
     return out(s, user, db)
+
+
+# ---------- D408: la chiusura con l'EXP e il bottino ----------
+
+class NemicoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cid: str = Id
+    inerme: bool = False
+
+
+class BottinoIn(BaseModel):
+    """Una riga del bottino: a quale PG (`a`), che cosa (un oggetto nella borsa di un nemico sconfitto, `istanza_id`,
+    oppure uno del catalogo, `oggetto_id`) e quante copie (vuota = tutta la pila, o 1 dal catalogo)."""
+    model_config = ConfigDict(extra="forbid")
+    a: int
+    istanza_id: int | None = None
+    oggetto_id: int | None = None
+    quantita: int | None = Field(None, ge=1, le=oggetti.QUANTITA_MAX)
+
+    @model_validator(mode="after")
+    def _uno(self):
+        if (self.istanza_id is None) == (self.oggetto_id is None):
+            raise ValueError("indica un oggetto della borsa (istanza_id) oppure del catalogo (oggetto_id)")
+        return self
+
+
+class RicompenseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    modo: Literal["intera", "divisa"] = "intera"
+    exp: bool = True
+    nemici: list[NemicoIn] | None = Field(None, max_length=200)
+    pg_ids: list[int] | None = Field(None, max_length=200)
+    bottino: list[BottinoIn] = Field(default_factory=list, max_length=200)
+
+
+def _ricompense(fn, *a, **kw):
+    from .. import ricompense as RC
+    try:
+        return fn(*a, **kw)
+    except RC.GiaAssegnata as e:
+        raise HTTPException(409, str(e)) from None
+    except RC.RicompensaNonValida as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@router.get("/{sid}/ricompense")
+def ricompense_anteprima(sid: int, modo: Literal["intera", "divisa"] = "intera", user: User = Depends(require_master),
+                         db: Session = Depends(get_db)):
+    """D408: ciò che la chiusura darebbe (EXP per PG con i nemici contati, il bottino nelle borse degli sconfitti, i
+    PG al tavolo a cui darlo). Non cambia nulla."""
+    from .. import ricompense as RC
+    return _ricompense(RC.anteprima, db, _get(db, sid), modo=modo)
+
+
+@router.post("/{sid}/ricompense")
+def ricompense_assegna(sid: int, data: RicompenseIn, user: User = Depends(require_master),
+                       db: Session = Depends(get_db)):
+    """D408: lo scontro chiuso dà l'EXP (ai PG che hanno combattuto, o a `pg_ids`; per i nemici sconfitti, o per
+    `nemici` con gli inermi) e il bottino (ai PG al tavolo), una volta sola. Ritorna {exp, bottino, messaggi}."""
+    from .. import ricompense as RC
+    s = _get(db, sid)
+    out = _ricompense(RC.assegna, db, s, user, modo=data.modo, exp=data.exp,
+                      scelti=[x.model_dump() for x in data.nemici] if data.nemici is not None else None,
+                      pg_ids=data.pg_ids, bottino=[x.model_dump() for x in data.bottino])
+    db.commit()
+    return out
 
 
 @router.get("/candidati")
@@ -1150,12 +1220,13 @@ def candidates(user: User = Depends(require_master), db: Session = Depends(get_d
     encs = reversed(libreria_forgia.voci(db, "encounters"))
     chars = db.scalars(select(Character).order_by(Character.id))
     nomi_classe = classi.nomi_attuali(db)
+    al_tavolo = sessioni.presenza(db)  # D406
     return {
         "encounters": [{"id": e.id, "name": e.name, "summary": e.summary, "party": (e.data or {}).get("party") or [],
                         "creatures": sum(int(rules.num(c.get("count")) or 1) for c in (e.data or {}).get("creatures") or [])}
                        for e in encs if not e.closed],
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
-                        "abilities": len(abilities_of(c)),
+                        "abilities": len(abilities_of(c)), "presente": al_tavolo is None or c.id in al_tavolo,
                         "status": [{k: x[k] for k in ("id", "nome", "polarita", "durata_s", "turni", "stack", "visibile")}
                                    for x in SI.di(db, c, nascosti=True)]} for c in chars],
         # D224: i PNG entrano come ogni altra entità

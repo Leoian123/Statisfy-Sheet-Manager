@@ -601,6 +601,12 @@ def insieme_a(db: Session, r: PgAbilita, scontro_id: int | None, turno: int | No
     return [{"uso_id": u, "istanza_id": i, "abilita_id": a} for u, i, a in righe]
 
 
+def _quando(db: Session) -> dict:
+    """D409: la sessione del tavolo e l'ora di gioco dell'uso, per la lettura della sessione (app/racconto.py)."""
+    from . import sessioni, tempo  # import locale: le sessioni leggono la campagna
+    return {"sessione": sessioni.corrente(db), "ora_gioco": tempo.ora_di_gioco(db)}
+
+
 def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None = None, turno: int | None = None,
              bersagli: Iterable[Mapping] = (), esito: str | None = None, usata_da: int | None = None,
              backlash: Mapping | None = None) -> UsoAbilita:
@@ -623,7 +629,7 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    at=_ora(), grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
-                   backlash=_da_registrare(backlash))
+                   backlash=_da_registrare(backlash), **_quando(db))
     db.add(u)
     db.flush()
     for n in nodi:
@@ -688,7 +694,7 @@ def registra_improvvisato(db: Session, p: Portatore, d: Mapping, par: Mapping, *
                    esito=(str(esito)[:MAX_ESITO] or None) if esito else None, at=_ora(),
                    grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
                    overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
-                   backlash=_da_registrare(backlash))
+                   backlash=_da_registrare(backlash), **_quando(db))
     db.add(u)
     db.flush()
     for n in nodi:

@@ -369,6 +369,19 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   ha un'ora, null per l'ultima); `PATCH /api/calendario/sessioni/{numero}` `{ora_inizio | null}`, solo il Master → lo
   stesso elenco (404 per una sessione che non c'è ancora). L'inizio di ogni sessione è una voce del calendario
   (genere `sessione`), per tutti.
+  D406 (revisione 0100): ogni sessione ha `presenti` (gli id dei PG al tavolo; null = non lo dice).
+  `PUT /api/calendario/sessioni/{numero}/presenti` `{pg_ids}`, solo il Master → lo stesso elenco (404 per una sessione
+  che non c'è ancora o un PG che non esiste; la lista vuota toglie la dichiarazione). Le azioni di gruppo (riposo del
+  gruppo, scontro con `tutti`, bottino) toccano solo i presenti.
+- **Il racconto della sessione** (D409, `app/racconto.py`): `GET /api/calendario/sessioni/{numero}/racconto?pg_id=`
+  (tutti) → `{numero, corrente, ora_inizio, data, fine, data_fine, tempo_passato_s, adesso, presenti: [{id, nome}],
+  gesti: [{id, ora_gioco, data, chi, abilita, bersagli: [nome], esito}], scontri: [{id, nome, esito (vittoria |
+  sconfitta | chiuso | in corso), round, ora_inizio, data_inizio, ora_fine, data_fine, durata_s, alleati: [{nome,
+  a_terra, uscito}], sconfitti, fuggiti, in_piedi}], diario: [{id, titolo, pg, ora_gioco, data, visibilita}],
+  ricompense: [{id, pg_id, pg, exp_pct, oggetto_id, oggetto, quantita, scontro_id, scontro, incontro_id, ora_gioco}]}`.
+  I gesti sono gli usi fuori dagli scontri. Il Master vede tutto (con `pg_id` come quel PG); il giocatore i gesti e
+  gli scontri dei suoi PG, le loro ricompense, le pagine del diario sue e del gruppo, e «qualcuno» per chi il PG con
+  cui guarda (`pg_id`, altrimenti il primo) non conosce. 404 per una sessione che non c'è.
 - `GET /api/calendario/porzioni/{id}/lettura` → `{porzione, adesso, voci, troncato, riepilogo: [{entita: {tipo, id,
   nome}|null, generi: {<genere>: {voci, cominciate, finite}}, misure: [{misura, verso, valore}]}]}`: le voci della
   porzione (con il suo filtro e la visione del suo PG) e, per entità, quante per genere (cominciate: l'ora nella
@@ -445,7 +458,8 @@ Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
   `PATCH /api/campaign/quests/{id}` non ci sono più (D244, revisione 0060): vedi «Missioni».
-- `POST /api/campaign/session` → campagna con `session`+1; la sessione nuova comincia all'ora di gioco di adesso (D389)
+- `POST /api/campaign/session` `{presenti?: [pg_id]}` → campagna con `session`+1; la sessione nuova comincia all'ora di
+  gioco di adesso (D389). D406: senza `presenti` restano al tavolo i PG della sessione di prima.
 - `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
   Passo 11: `POST` accetta `razza_id` oppure `razza_nome` (creazione al volo); `race` non si scrive più (422 in `POST` e
   `PATCH`). In `Npc`: `race` = il nome della razza del catalogo ("" se non ne ha), `razza: {id, nome} | null`. D107: `race_vecchia` non c'è più.
@@ -912,6 +926,18 @@ Solo Master (`/api/admin`, 403 altrimenti):
     rimuovi_istanza, remove_status, vivo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
     `rimuovi_istanza` = l'id (`istanza`) dello status da togliere, 404 se quel combattente non lo ha; `remove_status`
     (il testo mostrato) resta per ciò che non è salvato: etichette senza meccanica e status delle evocazioni.
+  - D408 (revisione 0100), solo il Master: `GET /{id}/ricompense?modo=intera|divisa` → `{scontro_id, nome, attivo,
+    gia_assegnate, exp_gia_data, modo, nemici: [{cid, nome, livello, rarita, sconfitto, uscito, creatura_id, contato,
+    inerme}], exp: [{pg_id, nome, livello, exp_pct, piena, pct, livello_dopo, exp_dopo, saliti}], bottino:
+    [{istanza_id, oggetto_id, nome, quantita, da: {cid, nome, creatura_id}}], destinatari: [{id, nome}]}`.
+    `POST /{id}/ricompense` `{modo?, exp? (vero), nemici?: [{cid, inerme?}], pg_ids?, bottino?: [{a (pg_id),
+    istanza_id | oggetto_id, quantita?}]}` → `{exp, bottino: [{pg_id, nome, oggetto_id, oggetto, quantita, da}],
+    messaggi}`. A scontro chiuso (422 prima), una volta (409). Senza `nemici` contano i caduti; un inerme dà metà
+    (regole `exp_*`). L'EXP va ai PG che hanno combattuto (o a `pg_ids`); se lo scontro nasce da un incontro della
+    Forgia già chiuso non si dà, se è aperto si chiude. Il bottino: un oggetto nella borsa di un esemplare caduto
+    (`istanza_id`) o del catalogo (`oggetto_id`), a un PG al tavolo (422 se la sessione dice che non c'è). Ogni dono è
+    una riga di `ricompensa`; anche la chiusura di un incontro della Forgia scrive le sue.
+  - D409: lo scontro ricorda `sessione`, `ora_inizio`, `ora_fine`; `GET /candidati` dà `presente` per ogni PG (D406).
   - Il giocatore agisce solo con i propri PG (e le loro evocazioni), nel proprio turno o in una finestra di
     reazione; `forza` solo il Master. `version` diversa → 409. Le risorse dei PG si sincronizzano con la scheda.
   - Combattente: `hp/hp_max`, `mp/mp_max`, `sp/sp_max` e `risorse: {"<id>": {id, codice, nome, colore, aspetto, campo, att?, max?, regen}}`,
@@ -1350,7 +1376,8 @@ concessioni: Concessione[]}], rarita: [{chiave, nome, grado}], crescita: [{chiav
 nome, archiviata}], concedibili: Concedibili}`. `abbozzo` = nata da un nome scritto in un incontro (D6).
 - `GET /api/catalogo/creature` → `SezBestiario`.
 - `POST /api/catalogo/creature` `{nome, descrizione?, livello_base?, rarita?, alias?, statistiche?, cavalcabile?,
-  concessioni?}` → 201; `PATCH /api/catalogo/creature/{id}` (gli stessi campi). `livello_base` e `rarita` `null` = non
+  concessioni?, taglia?}` → 201 (D407: `taglia` Fragile, Normale o Robusta, la proposta per l'incontro; la sezione
+  ha `taglie`); `PATCH /api/catalogo/creature/{id}` (gli stessi campi). `livello_base` e `rarita` `null` = non
   ancora definiti; `rarita` è una di quelle dell'elenco. Modificare un abbozzo lo rende una voce definita.
 - D344–D346 (revisione 0074): `statistiche` = `[{statistica_id, base (≥ 0), crescita}]`, le statistiche della specie
   al livello di riferimento (il livello di base; vuoto = 1) e quanto crescono per livello; inviate sostituiscono

@@ -2,6 +2,7 @@
 (scontro al volo, scontro in corso, incontro della Forgia) il livello di base e la rarità della specie arrivano già
 scritti; ciò che il Master scrive vince e vale per quell'esemplare; una specie senza livello o rarità non propone
 nulla e resta ciò che c'era prima (livello 1, Comune). La specie si indica per id, la rarità si salva come chiave."""
+from conftest import BESTIARIO_SEED
 from app import rules
 from app.db import SessionLocal
 from app.models import CreaturaIstanza
@@ -60,7 +61,8 @@ def test_a_known_name_proposes_like_the_id(client, master):
     a, b, c = nemici(sc)
     assert [x["hp"] for x in (a, b, c)] == [vita(3, "raro")] * 3
     assert {esemplare(x)[:2] for x in (a, b, c)} == {(lupo, 3)}
-    assert len(chiedi(client, master, "GET", f"{C}/creature", 200)["creature"]) == 1  # nessuna specie nuova
+    assert len([x for x in chiedi(client, master, "GET", f"{C}/creature", 200)["creature"]
+                if x["nome"] not in BESTIARIO_SEED]) == 1  # nessuna specie nuova (D407: il bestiario di partenza a parte)
 
 
 def test_explicit_values_win_and_belong_to_the_exemplar(client, master):
@@ -119,8 +121,9 @@ def test_candidates_carry_what_the_bestiary_proposes(client, master):
     via = specie(client, master, "Dodo")
     chiedi(client, master, "POST", f"{C}/creature/{via}/archivia", 200)
     r = chiedi(client, master, "GET", "/api/scontri/candidati", 200)
-    assert r["bestiario"] == [{"id": lupo, "nome": "Lupo delle nevi", "alias": ["Lupo bianco"], "livello_base": 3,
-                               "rarita": "raro", "rarita_nome": "Raro"}]  # una specie archiviata non si propone
+    assert [x for x in r["bestiario"] if x["nome"] not in BESTIARIO_SEED] == [
+        {"id": lupo, "nome": "Lupo delle nevi", "alias": ["Lupo bianco"], "livello_base": 3, "rarita": "raro",
+         "rarita_nome": "Raro", "taglia": None}]  # una specie archiviata non si propone (D407: la taglia proposta)
     assert r["rarita"] == rules.rarita_vocabolario()
 
 
@@ -140,7 +143,7 @@ def test_forge_encounter_rows(client, master):
     orso = specie(client, master, "Orso")
     meta = chiedi(client, master, "GET", "/api/forge/meta", 200)
     assert {"id": lupo, "nome": "Lupo delle nevi", "alias": [], "livello_base": 3, "rarita": "raro",
-            "rarita_nome": "Raro"} in meta["bestiario"]
+            "rarita_nome": "Raro", "taglia": None} in meta["bestiario"]
     assert [r["chiave"] for r in meta["rarities"]] == list(rules.RARITA_CHIAVI)
     voce = salva(client, master,
                  {"creatura_id": lupo, "name": "Lupo delle nevi", "count": 2, "size": "Normale"},             # proposti
@@ -167,7 +170,7 @@ def test_forge_encounter_rows(client, master):
     assert esemplare(per_nome["Capobranco"]) == (lupo, 10, "Capobranco")
     assert esemplare(per_nome["Lupo delle nevi A"])[:2] == (lupo, 3)
     nomi = {c["nome"] for c in chiedi(client, master, "GET", f"{C}/creature", 200)["creature"]}
-    assert nomi == {"Lupo delle nevi", "Orso", "Bandito"}  # «Capobranco» non è diventato una specie
+    assert nomi - set(BESTIARIO_SEED) == {"Lupo delle nevi", "Orso", "Bandito"}  # «Capobranco» non è diventato una specie
     assert del_bestiario(client, master, id=lupo)["esemplari"] == 4
 
 

@@ -8,6 +8,7 @@ import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { BattleB1 } from "../components/combat/BattleB1";
 import { AddCombatants, BattleLog, Pending, ReactionPrompt, StartBattle, TurnStrip, resultLines } from "../components/combat/BattleParts";
+import { ChiusuraScontro } from "../components/combat/ChiusuraScontro";
 import { CombatantCard } from "../components/combat/CombatantCard";
 import { ErrorBox, Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -46,6 +47,7 @@ export function Scontro() {
   const [showLog, setShowLog] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [actorPick, setActorPick] = useState<string | null>(null);
+  const [chiuso, setChiuso] = useState<number | null>(null);  // D408: lo scontro appena chiuso, per l'EXP e il bottino
   const mutations = useRef(0);
   // D354: con quale dei suoi PG guarda il giocatore (l'ultimo che ha agito o ha il turno); il server lo usa per la vista
   const come = useRef<string | null>(null);
@@ -88,7 +90,10 @@ export function Scontro() {
 
   if (err && battle === undefined) return <ErrorBox title="Scontro" message={err} action={<button type="button" className="btn" onClick={load}>Riprova</button>} />;
   if (battle === undefined) return <Loading text="Schieramento dei combattenti…" />;
-  if (battle === null) return <NoBattle onStarted={(b) => setBattle(b)} />;
+  const chiusura = chiuso != null && (
+    <ChiusuraScontro sid={chiuso} onDone={(m) => { setChiuso(null); refreshChars(); if (m.length) toast("SISTEMA", m, { gold: true }); }} />
+  );
+  if (battle === null) return <>{chiusura}<NoBattle onStarted={(b) => setBattle(b)} /></>;
 
   const b = battle;
   const st = b.state;
@@ -124,7 +129,7 @@ export function Scontro() {
               <AddCombatants battle={b} busy={busy} onAdd={(body) => run(() => battleApi.add(b.id, b.version, body))} />
               <button type="button" className="btn ghost" disabled={busy || !b.can_undo} onClick={() => run(() => battleApi.undo(b.id, b.version))}>Annulla ultima azione</button>
               <button type="button" className="btn danger" disabled={busy}
-                onClick={() => { if (window.confirm("Chiudere lo scontro? Le risorse dei PG restano come sono ora.")) run(() => battleApi.close(b.id, b.version)); }}>Chiudi scontro</button>
+                onClick={() => { if (window.confirm("Chiudere lo scontro? Le risorse dei PG restano come sono ora.")) run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Chiudi scontro</button>
             </div>
           </details>
         )}

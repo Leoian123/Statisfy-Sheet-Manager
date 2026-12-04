@@ -751,7 +751,7 @@ def encounter_compute(d: dict, ctx: dict) -> dict:
     return {
         "creatures": rows, "valid": len(cs), "avg_level": avg_level(pcs), "party": [char_brief(p) for p in pcs],
         "difficulty": diff, "powers": [{**p, "dmg": R.clean(round(p["dmg"], 2))} for p in powers],
-        "exp": R.exp_for(lv, cs), "exp_by_pc": [{"id": p["id"], "name": p["name"], "level": p["level"], "pct": R.exp_for(p["level"], cs)["pct"]} for p in pcs],
+        "exp": R.exp_for(lv, cs, ctx.get("regole_exp")), "exp_by_pc": [{"id": p["id"], "name": p["name"], "level": p["level"], "pct": R.exp_for(p["level"], cs, ctx.get("regole_exp"))["pct"]} for p in pcs],
         "top_rarity": top, "weapon_base_range": R.weapon_base_range(top),
         "master_tone": R.difficulty_tone(d.get("masterDiff")) if d.get("masterDiff") else None,
     }
@@ -764,7 +764,7 @@ def encounter_build(d: dict, ctx: dict) -> dict:
     powers = [R.pg_power(p["ri"], p["level"]) for p in pcs]
     diff = R.difficulty(cs, powers)
     lv = as_int(d.get("level"), 1, 999) or 1
-    exp = R.exp_for(lv, cs)
+    exp = R.exp_for(lv, cs, ctx.get("regole_exp"))
     top = R.top_rarity(cs)
     label = d.get("masterDiff") or diff["label"]
     profile = d.get("drop") if isinstance(d.get("drop"), dict) else None
@@ -773,7 +773,7 @@ def encounter_build(d: dict, ctx: dict) -> dict:
         "name": txt(d.get("name")), "place": txt(d.get("place")), "env": d.get("env") or "", "conditions": txt(d.get("conditions")),
         "party": [p["id"] for p in pcs], "level": lv, "creatures": cs,
         "difficulty": {"label": label, "estimate": diff["label"], "ratio": diff["ratio"], "byMaster": bool(d.get("masterDiff"))},
-        "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], cs)["pct"] for p in pcs},
+        "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], cs, ctx.get("regole_exp"))["pct"] for p in pcs},
         "loot": {"rarity": top, "weaponBase": list(R.rarity_info(top)["weapon_base"]), "profile": profile, "note": txt(d.get("lootNote"))},
         "hooks": txt(d.get("hooks")),
         "summary": f"{txt(d.get('place'))} · {n_cr} {'creatura' if n_cr == 1 else 'creature'} · {label}{'' if d.get('masterDiff') else ' (stima)'}"

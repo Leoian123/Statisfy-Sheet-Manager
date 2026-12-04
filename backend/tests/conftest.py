@@ -440,6 +440,11 @@ PASSIVE_D112: tuple[str, ...] = ()
 PASSIVE_BACKLASH = ("Protezione dal backlash",)
 # D397, D398 (revisione 0098): l'incantesimo del Mago e la skill del nucleo magico
 ABILITA_MAGO = ("Dardo arcano", "Nucleo magico")
+# D407 (revisione 0100): le abilità di partenza di Guerriero, Ladro e Chierico, il bestiario minimo e i suoi drop
+ABILITA_PARTENZA = ("Attacco Possente", "Colpo Furtivo", "Cura Minore")
+BESTIARIO_SEED = ("Topo gigante", "Lupo di prateria", "Lupo capobranco", "Cinghiale", "Goblin esploratore",
+                  "Custode d'ossa")
+OGGETTI_BESTIARIO = ("Pelle di topo", "Pelle di lupo", "Carne", "Zanna di cinghiale", "Mappa grezza")
 
 
 def senza_passo9_status(tab: dict) -> dict:
@@ -625,11 +630,13 @@ def titoli_come_modificatori(c: dict) -> dict:
 def consegne_senza_oggetti():
     """La query del conto delle consegne (`consegna.quante`) senza quelle degli oggetti concessi: dal pacchetto B degli
     oggetti (D170) le classi dei PG di esempio consegnano il loro equipaggiamento iniziale, e quelle consegne si
-    contano come ogni altra."""
+    contano come ogni altra. Fuori anche le abilità di partenza delle classi (D407, revisione 0100), che i PG di esempio
+    nati con una classe ricevono."""
     from sqlalchemy import select as _select
     from app.models import Concessione, Consegna, Voce
     return (_select(Consegna.quante).join(Concessione, Concessione.id == Consegna.concessione_id)
-            .join(Voce, Voce.id == Concessione.oggetto_id).where(Voce.tipo != "oggetto").order_by(Consegna.id))
+            .join(Voce, Voce.id == Concessione.oggetto_id)
+            .where(Voce.tipo != "oggetto", Voce.nome.not_in(ABILITA_PARTENZA)).order_by(Consegna.id))
 
 
 @pytest.fixture
@@ -656,7 +663,7 @@ def senza_maledizioni(client):
 ULTIMA_REVISIONE_STORICA = 94
 _PROVA_DI_MIGRAZIONE = re.compile(r"revision|pre_alembic|existing_db|existing_rolls_table|_db_and_back|"
                                   r"seed_of_dev_db|column_added_to_existing|old_database")
-_NUMERO_REVISIONE = re.compile(r"(?<!\d)00(\d\d)(?!\d)")
+_NUMERO_REVISIONE = re.compile(r"(?<!\d)0(\d\d\d)(?!\d)")  # 0098 → 98, 0100 → 100
 
 
 def _citati_dalle_regole() -> set[str]:

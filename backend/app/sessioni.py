@@ -9,6 +9,10 @@ cominciata** (`SessioneTavolo`, revisione 0093). Il tempo del tavolo resta fuori
 - Una sessione dura dal suo inizio all'inizio della sessione dopo che ha un'ora; l'ultima fino ad adesso
   (`finestra`). Una porzione può essere una sessione, o «l'ultima» (app/porzioni.py).
 - Il calendario mostra l'inizio di ogni sessione a tutti (la fonte «sessioni», genere «sessione»).
+- **Chi è al tavolo** (D406, revisione 0100): il Master dice quali PG sono presenti quando apre la sessione (senza
+  dirlo restano quelli della sessione prima) e lo cambia durante (`imposta_presenti`). Le azioni di gruppo (il riposo
+  del gruppo, il tempo che passa per «il gruppo», «tutti» in uno scontro) leggono i presenti (`presenti`). Una
+  sessione che non lo ha detto (nessuna riga) fa come prima: `presenti` è None.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -17,7 +21,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Campaign, SessioneTavolo
+from .models import Campaign, Character, SessionePresenza, SessioneTavolo
 
 
 class SessioneNonValida(ValueError):
@@ -53,20 +57,90 @@ def semina(db: Session, n: int, ora: int) -> None:
     db.add_all(SessioneTavolo(numero=i, ora_inizio=ora if i == n else None) for i in range(1, n + 1))
 
 
-def apri(db: Session) -> Campaign:
-    """«Nuova sessione»: il numero cresce di uno, e la sessione comincia all'ora di gioco di adesso."""
+def apri(db: Session, presenti: list[int] | None = None) -> Campaign:
+    """«Nuova sessione»: il numero cresce di uno, e la sessione comincia all'ora di gioco di adesso. `presenti` = gli id
+    dei PG al tavolo (D406); None = gli stessi della sessione prima (nessuno detto, se lei non lo diceva)."""
     from . import tempo
     c = _campagna(db)
     if c is None:
         raise SessioneNonTrovata("Nessuna campagna.")
+    if presenti is not None:
+        _controlla_pg(db, presenti)
+    prima = presenza(db, c.session)
     c.session += 1
     ora = tempo.ora_di_gioco(db)
     r = db.scalar(select(SessioneTavolo).where(SessioneTavolo.numero == c.session))
     if r is None:
-        db.add(SessioneTavolo(numero=c.session, ora_inizio=ora))
+        r = SessioneTavolo(numero=c.session, ora_inizio=ora)
+        db.add(r)
     else:
         r.ora_inizio = ora
+    db.flush()
+    scelti = presenti if presenti is not None else prima
+    if scelti is not None:
+        _scrivi_presenti(db, r, scelti)
     return c
+
+
+# ---------------------------------------------------------------- chi è al tavolo (D406)
+
+def _controlla_pg(db: Session, ids: list[int]) -> None:
+    mancano = sorted({i for i in ids} - set(db.scalars(select(Character.id).where(Character.id.in_(ids)))))
+    if mancano:
+        raise SessioneNonTrovata(f"Personaggio {mancano[0]} non trovato.")
+
+
+def _riga(db: Session, numero: int) -> SessioneTavolo | None:
+    return db.scalar(select(SessioneTavolo).where(SessioneTavolo.numero == numero))
+
+
+def _scrivi_presenti(db: Session, r: SessioneTavolo, ids: list[int]) -> None:
+    voluti = list(dict.fromkeys(int(i) for i in ids))
+    for x in db.scalars(select(SessionePresenza).where(SessionePresenza.sessione_id == r.id)):
+        if x.pg_id not in voluti:
+            db.delete(x)
+    gia = set(db.scalars(select(SessionePresenza.pg_id).where(SessionePresenza.sessione_id == r.id)))
+    db.add_all(SessionePresenza(sessione_id=r.id, pg_id=i) for i in voluti if i not in gia)
+    db.flush()
+
+
+def presenza(db: Session, numero: int | None = None) -> list[int] | None:
+    """Gli id dei PG presenti nella sessione `numero` (None = quella in corso), in ordine di id; None se la sessione
+    non ha detto chi c'è."""
+    r = _riga(db, corrente(db) if numero is None else numero)
+    if r is None:
+        return None
+    ids = sorted(db.scalars(select(SessionePresenza.pg_id).where(SessionePresenza.sessione_id == r.id)))
+    return ids or None
+
+
+def imposta_presenti(db: Session, numero: int, ids: list[int]) -> list[int] | None:
+    """Il Master scrive chi è al tavolo in una sessione già cominciata (vuoto = la sessione non lo dice più)."""
+    if not 1 <= numero <= corrente(db):
+        raise SessioneNonTrovata(f"La sessione {numero} non c'è ancora (siamo alla {corrente(db)}).")
+    _controlla_pg(db, ids)
+    r = _riga(db, numero)
+    if r is None:
+        r = SessioneTavolo(numero=numero, ora_inizio=None)
+        db.add(r)
+        db.flush()
+    _scrivi_presenti(db, r, ids)
+    return presenza(db, numero)
+
+
+def presenti(db: Session) -> list[Character] | None:
+    """I PG al tavolo nella sessione in corso (D406); None se la sessione non lo dice (le azioni di gruppo fanno come
+    prima)."""
+    ids = presenza(db)
+    if ids is None:
+        return None
+    return list(db.scalars(select(Character).where(Character.id.in_(ids)).order_by(Character.id)))
+
+
+def e_presente(db: Session, pg_id: int) -> bool:
+    """Se il PG è al tavolo nella sessione in corso; vero anche quando la sessione non dice chi c'è."""
+    ids = presenza(db)
+    return ids is None or pg_id in ids
 
 
 def correggi(db: Session, numero: int, ora: int | None) -> None:
@@ -107,7 +181,8 @@ def finestra(db: Session, numero: int) -> tuple[int, int] | None:
 
 
 def elenco(db: Session) -> list[dict]:
-    """Le sessioni giocate, dalla prima alla corrente: {id, numero, ora_inizio, data, fine, data_fine, corrente}.
+    """Le sessioni giocate, dalla prima alla corrente: {id, numero, ora_inizio, data, fine, data_fine, corrente,
+    presenti (gli id dei PG al tavolo, D406; None = la sessione non lo dice)}.
     `fine` = l'inizio della sessione dopo (None: l'ultima, o una senza ora)."""
     from . import calendari
     n = corrente(db)
@@ -120,7 +195,7 @@ def elenco(db: Session) -> list[dict]:
         out.append({"id": r.id if r is not None else None, "numero": k, "ora_inizio": ora,
                     "data": calendari.leggi(db, ora) if ora is not None else None,
                     "fine": fine, "data_fine": calendari.leggi(db, fine) if fine is not None else None,
-                    "corrente": k == n})
+                    "corrente": k == n, "presenti": presenza(db, k)})
     return out
 
 

@@ -18,7 +18,12 @@
   del tavolo (D389): `sessione` (il numero) o `sessione_ultima: true`.
 - Le sessioni del tavolo (D389, app/sessioni.py): `GET /api/calendario/sessioni` (tutti: numero, ora d'inizio, fine);
   `PATCH /api/calendario/sessioni/{numero}` {ora_inizio | null}, solo il Master: scrive o corregge l'ora d'inizio,
-  anche di una sessione passata. «Nuova sessione» (`POST /api/campaign/session`) ne apre una all'ora di adesso.
+  anche di una sessione passata. «Nuova sessione» (`POST /api/campaign/session` {presenti?}) ne apre una all'ora di
+  adesso.
+- Chi è al tavolo (D406): `PUT /api/calendario/sessioni/{numero}/presenti` {pg_ids}, solo il Master (lista vuota =
+  presenza non dichiarata).
+- Il racconto della serata (D409, app/racconto.py): `GET /api/calendario/sessioni/{numero}/racconto?pg_id=`. Il
+  Master vede tutto (con `pg_id` come quel PG); il giocatore ciò che riguarda i suoi PG, filtrato dalla visione.
 """
 from __future__ import annotations
 
@@ -27,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import accesso, decisioni
+from .. import racconto as RC
 from .. import porzioni as PZ
 from .. import sessioni as SS
 from .. import calendario as CAL
@@ -254,3 +260,30 @@ def correggi_sessione(numero: int, data: SessioneIn, db: Session = Depends(get_d
         raise HTTPException(422, str(e)) from None
     db.commit()
     return SS.elenco(db)
+
+
+class PresentiIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pg_ids: list[int] = Field(default_factory=list, max_length=200)
+
+
+@router.put("/sessioni/{numero}/presenti", dependencies=[Depends(require_master)])
+def imposta_presenti(numero: int, data: PresentiIn, db: Session = Depends(get_db)):
+    """Chi è al tavolo nella sessione `numero` (D406). Le azioni di gruppo toccano solo i presenti."""
+    try:
+        SS.imposta_presenti(db, numero, data.pg_ids)
+    except SS.SessioneNonTrovata as e:
+        db.rollback()
+        raise HTTPException(404, str(e)) from None
+    db.commit()
+    return SS.elenco(db)
+
+
+@router.get("/sessioni/{numero}/racconto")
+def racconto(numero: int, pg_id: int | None = None, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    """Il racconto della serata (D409): gesti, scontri con l'esito, tempo passato, diario, EXP e bottino."""
+    try:
+        return RC.leggi(db, numero, user, come=pg_id)
+    except RC.SessioneNonTrovata as e:
+        raise HTTPException(404, str(e)) from None

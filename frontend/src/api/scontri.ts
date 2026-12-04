@@ -184,6 +184,8 @@ export interface BattleCandidates {
   /** `status` = ciò che il PG ha già addosso, con la durata che resta: entra nello scontro con lui */
   characters: {
     id: number; name: string; level: number; classe: string; abilities: number;
+    /** D406: al tavolo in questa sessione (vero anche se la sessione non lo dice) */
+    presente?: boolean;
     status?: { id: number; nome: string; polarita: "buono" | "cattivo"; durata_s: number | null; turni: number; stack: number; visibile: boolean }[];
   }[];
   /** D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità */
@@ -194,6 +196,38 @@ export interface BattleCandidates {
 export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string; creatura_id?: number | null }
 
 const enc = encodeURIComponent;
+
+/** D408: una riga dell'EXP che la chiusura dà a un PG (ricalcolata sul suo livello). */
+export interface RigaExp {
+  pg_id: number; nome: string; livello: number; exp_pct: number; piena: number; pct: number;
+  livello_dopo: number; exp_dopo: number; saliti: number;
+}
+export interface NemicoChiusura {
+  cid: string; nome: string; livello: number; rarita: string; sconfitto: boolean; uscito: boolean;
+  creatura_id: number | null; contato: boolean; inerme: boolean;
+}
+export interface BottinoDisponibile {
+  istanza_id: number; oggetto_id: number; nome: string; quantita: number; da: { cid: string; nome: string; creatura_id: number };
+}
+/** D408: ciò che la chiusura di uno scontro darebbe (GET /api/scontri/{id}/ricompense). */
+export interface AnteprimaRicompense {
+  scontro_id: number; nome: string; attivo: boolean; gia_assegnate: boolean; exp_gia_data: boolean;
+  modo: "intera" | "divisa"; nemici: NemicoChiusura[]; exp: RigaExp[]; bottino: BottinoDisponibile[];
+  destinatari: { id: number; nome: string }[];
+}
+export interface RigaBottino { a: number; istanza_id?: number; oggetto_id?: number; quantita?: number | null }
+export interface CorpoRicompense {
+  modo: "intera" | "divisa"; exp: boolean; nemici?: { cid: string; inerme: boolean }[]; pg_ids?: number[]; bottino: RigaBottino[];
+}
+export interface EsitoRicompense {
+  exp: RigaExp[]; bottino: { pg_id: number; nome: string; oggetto_id: number; oggetto: string; quantita: number }[]; messaggi: string[];
+}
+
+export const ricompenseApi = {
+  anteprima: (id: number, modo: "intera" | "divisa" = "intera") =>
+    request<AnteprimaRicompense>("GET", `/scontri/${enc(id)}/ricompense?modo=${modo}`),
+  assegna: (id: number, body: CorpoRicompense) => request<EsitoRicompense>("POST", `/scontri/${enc(id)}/ricompense`, body),
+};
 
 export const battleApi = {
   /** `come` (D354): il combattente con cui guarda il giocatore (uno dei suoi PG). `guardaPg` (solo il Master, passo 5):

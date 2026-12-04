@@ -110,6 +110,7 @@ FUORI = frozenset((
     "possedimento_misura", "possedimento_posizione", "vassallaggio", "seggio", "seggio_elettore", "rango",
     "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto",
     "sessione_tavolo", "routine", "routine_passo", "slot_grimorio", "incantesimo_visto",
+    "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")

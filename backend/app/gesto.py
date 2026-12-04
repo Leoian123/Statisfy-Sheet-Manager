@@ -132,7 +132,10 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
     master = user.role == "master"
     pg = list(db.scalars(select(Character).order_by(Character.id)))
     nomi = classi.nomi_attuali(db)
-    tutte = [(c, _voce_entita(c, nomi.get(c.id, ""))) for c in pg]
+    from . import sessioni  # import locale: D406, chi è al tavolo (per scegliere «il gruppo» fra i bersagli)
+    al_tavolo = sessioni.presenza(db)
+    tutte = [(c, {**_voce_entita(c, nomi.get(c.id, "")), "presente": al_tavolo is None or c.id in al_tavolo})
+             for c in pg]
     tutte += [(n, _voce_entita(n, n.role or "")) for n in db.scalars(select(Npc).order_by(Npc.id))]
     tutte += [(e, _voce_entita(e, e.creatura.voce.nome)) for e in _esemplari_in_gioco(db)]
     guarda = db.get(Character, come["id"]) if master and come and come.get("tipo") == "pg" else None

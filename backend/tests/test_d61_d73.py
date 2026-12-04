@@ -9,6 +9,7 @@
 - D73: ricariche lunghe sul tempo di gioco, per abilità (D86); «All In» si ricarica in un giorno, senza costo;
 - la revisione 0022 avanti e indietro, su un database vuoto, rieseguita."""
 import pytest
+from conftest import ABILITA_PARTENZA
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, func, inspect, select
@@ -445,7 +446,7 @@ def test_the_third_coefficient_lives_on_the_miracle_and_the_editor_previews_by_g
 
 def test_cura_is_a_miracle_of_luxor(client, master):
     c = cat(client, master)
-    [cura] = [a for a in c["abilita"] if a["tipo"] == "miracolo"]
+    [cura] = [a for a in c["abilita"] if a["tipo"] == "miracolo" and a["nome"] not in ABILITA_PARTENZA]  # D407
     assert (cura["nome"], cura["dio_id"], cura["dio"]) == ("Cura", dio(c, "Luxor"), "Luxor")
     assert (cura["potenza_a"], cura["potenza_b"], cura["potenza_c"], cura["usa_potenza"]) == (50, 0.1, 1, True)
     assert cura["tipi_danno"] == ["Luce"]                               # il dominio, e quindi il tipo di danno, viene da lui

@@ -674,7 +674,7 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 
 ### 4.6b Creature: il contratto (D19)
 Solo schema per ora; l'uso nello scontro arriva quando lo si implementa.
-- **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`, `cavalcabile BOOL NOT NULL DEFAULT 0` (**D344**, revisione `0074`). Le abilità (e il resto) che la specie dà ai suoi esemplari sono concessioni (§3.7b, fonte `creatura`, D346).
+- **`creatura`** (PK `voce_id`): la voce del bestiario. `livello_base INTEGER NULL`, `rarita NULL`, `cavalcabile BOOL NOT NULL DEFAULT 0` (**D344**, revisione `0074`), `taglia NULL` (Fragile, Normale, Robusta: CHECK `taglia`; **D407**, revisione `0100`), la taglia che la specie propone a una riga d'incontro. Le abilità (e il resto) che la specie dà ai suoi esemplari sono concessioni (§3.7b, fonte `creatura`, D346).
 - **`specie_statistica`** (**D345**, revisione `0074`): `(id, creatura_id FK creatura ON DELETE CASCADE, statistica_id FK statistica, base REAL (≥ 0, lo controlla il servizio), crescita REAL, UNIQUE(creatura_id, statistica_id))`. Il valore della statistica al livello di riferimento della specie (`livello_base`; vuoto = 1) e quanto cresce per livello; al livello L vale `max(0, base + crescita × crescita_<rarità> × (L − riferimento))` (`app/famigli.py`). Si calcola in lettura: nessuna riga per esemplare. Le risorse vengono dalle formule di tutti (`rules.owned_resources`).
 - **`creatura_istanza`**: `(id, creatura_id FK creatura, nome TEXT NULL, livello INTEGER, scontro_id FK scontri NULL, viva BOOL, created_at, exp_pct REAL NOT NULL DEFAULT 0 (0 ≤ exp_pct < 100), descrizione TEXT NULL)`. È il singolo esemplare: un portatore come un PG. `exp_pct` e `descrizione` dalla revisione `0074` (D347, D349). Le risorse dell'esemplare stanno in `pg_risorsa` con `creatura_id`.
 - **Il legame** (**D344**, revisione `0074`): un famiglio, una cavalcatura o un'evocazione è un esemplare con addosso lo status «Legame permanente» (flag `legame_permanente`, `persiste_alla_morte`, `non_dissolvibile`; perenne); `status_istanza.usata_da_pg_id` è il padrone. Nessuna tabella di legame. Il controllo (quanti se ne legano, D350) è la derivata `controllo` della scheda, base 1. La colonna `characters.pets` è tolta (D349).
@@ -702,6 +702,8 @@ Oggi ogni combattente (PG, PNG, creatura, evocazione) vive nello stato dello sco
 
 Passo 7c, cinque colonne in più (scelta tecnica 254): `grado` (quello usato), `livello_lancio`, `overcast` (ciò che vale, dopo l'eventuale correzione del Master), `overcast_calcolato` (ciò che il programma ha calcolato al lancio), `usata_da` FK users NULL. `turno` è il round dello scontro. D391 (revisione `0095`): `backlash` JSON NULL, il backlash dell'uso (probabilità, gravità, la fascia come id dello status, il d100, `avvenuto` correggibile dal Master, `calcolato`, gli ingressi del calcolo; scelte 5110–5121). Togliendo l'istanza le sue righe spariscono (CASCADE); chiudendo o cancellando lo scontro restano (SET NULL).
 
+**La sessione dell'uso** (**D409**, revisione `0100`): `sessione INTEGER NULL` (il numero della sessione del tavolo) e `ora_gioco INTEGER NULL` (l'orologio della campagna), scritte a ogni uso. Il racconto della sessione legge per sessione.
+
 Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
 - **`uso_nodo`**: `(uso_id FK uso_abilita, istanza_id FK pg_abilita)`, PK su entrambi;
 - **`roll_nodo`**: `(roll_id FK rolls, istanza_id FK pg_abilita, mod INTEGER, testo)`, PK su `(roll_id, istanza_id)`, per i tiri. `mod` e `testo` sono il bonus e la nota di quel nodo (scelta tecnica 260).
@@ -716,6 +718,11 @@ Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Qu
 
 ### 4.7a `incantesimo_visto`: ciò che un PG ha visto lanciare (D403, revisione `0099`)
 `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, at, scontro_id FK scontri NULL SET NULL, uso_id FK uso_abilita NULL SET NULL, abilita_id FK abilita NULL SET NULL, chi JSON, nome, descrizione, mech JSON, sfere JSON)`. Una riga per PG che ha visto un incantesimo (del catalogo o improvvisato) e per cui chi lancia esiste nella visione (D354). `mech` è l'effetto visto, senza costi, ricarica, rischio, usi e fusione; `sfere` sono gli id delle sole sfere che il PG ha studiato. Si cita per imitare (`app/improvvisati.py`).
+
+### 4.7c La serata al tavolo (D406, D408, D409, revisione `0100`)
+- **`sessione_presenza`** `(id AUTOINCREMENT, sessione_id FK sessione_tavolo ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE)`, `UNIQUE(sessione_id, pg_id)`: i PG al tavolo in quella sessione (D406). Nessuna riga = la sessione non lo dice. Una sessione nuova copia le righe di quella di prima (`app/sessioni.py`).
+- **`ricompensa`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, scontro_id FK scontri NULL SET NULL, incontro_id FK forge_entries NULL SET NULL, exp_pct REAL NULL, oggetto_id FK oggetto NULL, quantita INTEGER NULL, da_creatura_id FK creatura_istanza NULL SET NULL, sessione INTEGER NULL, ora_gioco INTEGER NULL, assegnata_da FK users NULL SET NULL, at)`: l'EXP o un oggetto dato a un PG alla fine di uno scontro o di un incontro della Forgia (D408). CHECK `cosa`: o l'EXP o l'oggetto; `exp_pct ≥ 0`; la quantità c'è con l'oggetto e vale almeno 1. È la memoria per il racconto; l'EXP e gli oggetti stanno sulla scheda e nella borsa (`app/ricompense.py`).
+- **`scontri`**: `sessione INTEGER NULL`, `ora_inizio INTEGER NULL`, `ora_fine INTEGER NULL` (l'orologio della campagna all'avvio e alla chiusura).
 
 ### 4.7b Le letture del grado (D10, D62, D100)
 Funzioni separate, senza scorciatoie:
@@ -986,6 +993,7 @@ Sono chiusi solo i vocabolari **da cui dipende il codice**: il motore o un servi
 | `particolarita.tipo` | variante, specializzazione | Invarianti di D1, ridotti in D32. |
 | `status.polarita` | buono, cattivo | Il motore la usa per dissolvi, ruba buff e cure. Resta un campo proprio (scelta tecnica 12). |
 | Durata del turno | 6 secondi | Costante unica di D15. |
+| `creatura.taglia` | Fragile, Normale, Robusta | Le taglie del motore (`rules.SIZES`, moltiplicatore della vita); D407, revisione `0100`. |
 
 Restano nel codice, fuori dallo schema, due elenchi da togliere durante la migrazione:
 - `rules.REGEN` e il suo doppione `engine.py:1305-1309` (15% e 25%): diventano i seed della §3.2;

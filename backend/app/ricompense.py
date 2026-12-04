@@ -1,0 +1,304 @@
+"""**La chiusura di uno scontro con l'EXP e il bottino come dati** (D408, revisione 0100).
+
+Alla fine di uno scontro (aperto dall'incontro della Forgia o direttamente) il Master assegna, una volta:
+- **l'EXP** ai PG che hanno combattuto, con la regola del canone (Progressione §2, `rules.exp_gain`: i numeri sono
+  regole, D26, `regole.exp`): per ogni nemico sconfitto il suo livello contro quello del PG, la rarità × grado³ come
+  per gli incontri della Forgia, «intera» a ognuno o «divisa» fra loro. I nemici contati sono quelli a terra (non
+  usciti); il Master ne toglie o ne aggiunge e segna gli inermi (la metà). Ogni 100% è un livello, con il level up
+  della Forgia (`dai_exp`);
+- **il bottino**: oggetti del catalogo (monete comprese, D161) dati ai PG al tavolo (D406). Vengono dalla borsa degli
+  esemplari sconfitti (ciò che la specie concede ai suoi esemplari, D407: la pelle, la carne) oppure dal catalogo.
+
+Ogni cosa data è una riga di `ricompensa` (il PG, l'EXP o l'oggetto con la quantità, l'esemplare da cui viene, la
+sessione e l'ora di gioco): la lettura della sessione la racconta (app/racconto.py). Uno scontro nato da un incontro
+della Forgia ancora aperto chiude anche l'incontro, così l'EXP non si dà due volte; se l'incontro è già chiuso (l'EXP
+l'ha data la Forgia) lo scontro dà solo il bottino.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+import copy
+from datetime import datetime, timezone
+from typing import Iterable
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import libreria_forgia as LF
+from . import oggetti, regole, rules, sessioni, statistiche, tempo
+from . import status as ST
+from . import status_istanze as SI
+from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
+
+MODI = tuple(rules.EXP_MODES)  # «intera», «divisa»
+
+
+class RicompensaNonValida(ValueError):
+    """Una richiesta che non si può soddisfare (422)."""
+
+
+class GiaAssegnata(RuntimeError):
+    """Le ricompense di questo scontro sono già state date (409)."""
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _quando(db: Session) -> dict:
+    return {"sessione": sessioni.corrente(db), "ora_gioco": tempo.ora_di_gioco(db), "at": _ora()}
+
+
+# ---------------------------------------------------------------- l'EXP data a un PG (anche dalla Forgia)
+
+def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
+    """Il PG riceve `pct` di EXP: ogni 100% è un livello (+1 automatico a ogni statistica per livello, come il level up
+    della Forgia), con le righe nel registro della plancia. Ritorna {pct, prima, dopo, livello, saliti, riga}."""
+    old = c.level
+    g = rules.gain_exp(c.level, c.exp_pct, pct)
+    c.exp_pct = g["exp_pct"]
+    combat = copy.deepcopy(c.combat or {})
+    rules.add_log(combat, f"{intestazione}: +{rules.fmt_it(pct)}% EXP.")
+    riga = f"{c.name}: +{rules.fmt_it(pct)}% EXP"
+    if g["ups"]:
+        c.level = g["level"]
+        stats = statistiche.righe(c)
+        for s in stats:
+            s["levelup"] = rules.clean(rules.num(s.get("levelup")) + rules.LEVEL["auto_per_level"] * g["ups"])
+        statistiche.salva(db, c, stats)
+        rules.add_log(combat, f"Level up: livello {old} → {c.level}. +{rules.LEVEL['auto_per_level'] * g['ups']} a ogni "
+                              f"statistica, +{rules.LEVEL['free_per_level'] * g['ups']} punti liberi.")
+        talents = [lv for lv in range(old + 1, c.level + 1) if lv % rules.LEVEL["talent_every"] == 0]
+        if talents:
+            rules.add_log(combat, f"Nuovo talento disponibile (livello {', '.join(map(str, talents))}) — "
+                                  "scelto dal Master in base allo stile di gioco.")
+        riga += f" · LEVEL UP → Lv {c.level}"
+    c.combat = combat
+    return {"pct": pct, "livello": c.level, "saliti": g["ups"], "riga": riga}
+
+
+def registra_exp(db: Session, c: Character, pct: float, *, scontro_id: int | None = None,
+                 incontro_id: int | None = None, utente: int | None = None) -> Ricompensa:
+    r = Ricompensa(pg_id=c.id, scontro_id=scontro_id, incontro_id=incontro_id, exp_pct=float(pct),
+                   assegnata_da=utente, **_quando(db))
+    db.add(r)
+    return r
+
+
+# ---------------------------------------------------------------- chi ha combattuto, chi è stato sconfitto
+
+def _combattenti(s: Scontro) -> list[dict]:
+    return list(((s.state or {}).get("combattenti") or {}).values())
+
+
+def _pg_di(db: Session, cb: dict) -> Character | None:
+    p = SI.portatore(db, ST.portatore_di(cb))
+    return p if isinstance(p, Character) else None
+
+
+def partecipanti(db: Session, s: Scontro) -> list[Character]:
+    """I PG che hanno combattuto nello scontro (dalla parte degli alleati), in ordine di id."""
+    out = {c.id: c for c in (_pg_di(db, cb) for cb in _combattenti(s) if cb.get("lato") == "alleati") if c is not None}
+    return [out[k] for k in sorted(out)]
+
+
+def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
+    p = SI.portatore(db, ST.portatore_di(cb))
+    if isinstance(p, CreaturaIstanza):
+        return p.livello, cb.get("rarita") or p.creatura.rarita or rules.RARITA_CHIAVI[0]
+    if isinstance(p, (Npc, Character)):
+        return int(p.level or 1), cb.get("rarita") or rules.RARITA_CHIAVI[0]
+    return 1, cb.get("rarita") or rules.RARITA_CHIAVI[0]
+
+
+def nemici(db: Session, s: Scontro) -> list[dict]:
+    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (a terra, non uscito), uscito,
+    creatura_id}]."""
+    out = []
+    for cb in _combattenti(s):
+        if cb.get("lato") == "alleati" or cb.get("padrone"):
+            continue
+        lv, rar = _livello_rarita(db, cb)
+        out.append({"cid": cb["id"], "nome": cb.get("nome") or cb["id"], "livello": lv, "rarita": rar,
+                    "sconfitto": not cb.get("vivo", True) and not cb.get("uscito"), "uscito": bool(cb.get("uscito")),
+                    "creatura_id": ST.portatore_di(cb).get("creatura_id")})
+    return out
+
+
+def _contati(db: Session, s: Scontro, scelti: list[dict] | None) -> list[dict]:
+    """I nemici che danno EXP: senza scelta quelli sconfitti; con la scelta del Master [{cid, inerme}] quelli."""
+    tutti = {n["cid"]: n for n in nemici(db, s)}
+    if scelti is None:
+        return [{**n, "inerme": False} for n in tutti.values() if n["sconfitto"]]
+    out = []
+    for x in scelti:
+        n = tutti.get(str(x.get("cid")))
+        if n is None:
+            raise RicompensaNonValida(f"«{x.get('cid')}» non è un nemico di questo scontro.")
+        out.append({**n, "inerme": bool(x.get("inerme"))})
+    return out
+
+
+def righe_exp(db: Session, pcs: Iterable[Character], contati: list[dict], modo: str) -> list[dict]:
+    """L'EXP di ogni PG (ricalcolata sul suo livello di adesso), intera o divisa, con chi sale di livello."""
+    if modo not in MODI:
+        raise RicompensaNonValida(f"Il modo dell'EXP è uno fra {', '.join(MODI)}.")
+    pcs = list(pcs)
+    reg = regole.exp(db)
+    righe = [{"name": n["nome"], "level": n["livello"], "rarity": n["rarita"], "count": 1, "inerme": n["inerme"]}
+             for n in contati]
+    full = {c.id: rules.exp_for(c.level, righe, reg) for c in pcs}
+    share = rules.exp_share({k: v["pct"] for k, v in full.items()}, modo)
+    out = []
+    for c in pcs:
+        g = rules.gain_exp(c.level, c.exp_pct, share[c.id])
+        out.append({"pg_id": c.id, "nome": c.name, "livello": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)),
+                    "piena": full[c.id]["pct"], "parti": full[c.id]["parts"], "pct": share[c.id],
+                    "livello_dopo": g["level"], "exp_dopo": g["exp_pct"], "saliti": g["ups"]})
+    return out
+
+
+# ---------------------------------------------------------------- il bottino
+
+def _bottino_disponibile(db: Session, s: Scontro) -> list[dict]:
+    """Ciò che hanno in borsa gli esemplari sconfitti: [{istanza_id, oggetto_id, nome, quantita, da: {cid, nome,
+    creatura_id}}]."""
+    out = []
+    for n in nemici(db, s):
+        e = db.get(CreaturaIstanza, n["creatura_id"]) if n["sconfitto"] and n["creatura_id"] else None
+        if e is None:
+            continue
+        for x in oggetti.di(db, e):
+            out.append({"istanza_id": x["id"], "oggetto_id": x["oggetto_id"], "nome": x["nome"],
+                        "quantita": x["quantita"], "da": {"cid": n["cid"], "nome": n["nome"], "creatura_id": e.id}})
+    return out
+
+
+def destinatari(db: Session, s: Scontro) -> list[Character]:
+    """A chi il Master dà il bottino (D406): i PG al tavolo; se la sessione non lo dice, quelli che hanno combattuto."""
+    al_tavolo = sessioni.presenti(db)
+    return al_tavolo if al_tavolo is not None else partecipanti(db, s)
+
+
+def gia_assegnate(db: Session, scontro_id: int) -> bool:
+    return db.scalar(select(Ricompensa.id).where(Ricompensa.scontro_id == scontro_id).limit(1)) is not None
+
+
+def _exp_gia_data(db: Session, s: Scontro) -> bool:
+    """Lo scontro nasce da un incontro della Forgia già chiuso: l'EXP l'ha data la Forgia."""
+    if s.encounter_id is None:
+        return False
+    e = LF.voce(db, s.encounter_id, "encounters")
+    return e is not None and bool(e.closed)
+
+
+def anteprima(db: Session, s: Scontro, *, modo: str = "intera", scelti: list[dict] | None = None,
+              pg_ids: list[int] | None = None) -> dict:
+    """Ciò che la chiusura darebbe: {scontro_id, attivo, gia_assegnate, exp_gia_data, modo, nemici (tutti, con
+    `contato`), exp (le righe per PG), bottino (nelle borse degli sconfitti), destinatari [{id, nome}]}."""
+    contati = _contati(db, s, scelti)
+    pcs = _pg(db, pg_ids) if pg_ids is not None else partecipanti(db, s)
+    ids_contati = {n["cid"] for n in contati}
+    return {"scontro_id": s.id, "nome": s.name, "attivo": bool(s.active), "gia_assegnate": gia_assegnate(db, s.id),
+            "exp_gia_data": _exp_gia_data(db, s), "modo": modo,
+            "nemici": [{**n, "contato": n["cid"] in ids_contati,
+                        "inerme": next((c["inerme"] for c in contati if c["cid"] == n["cid"]), False)}
+                       for n in nemici(db, s)],
+            "exp": righe_exp(db, pcs, contati, modo),
+            "bottino": _bottino_disponibile(db, s),
+            "destinatari": [{"id": c.id, "nome": c.name} for c in destinatari(db, s)]}
+
+
+def _pg(db: Session, ids: list[int]) -> list[Character]:
+    out = []
+    for i in dict.fromkeys(ids):
+        c = db.get(Character, i)
+        if c is None:
+            raise RicompensaNonValida(f"Personaggio {i} non trovato.")
+        out.append(c)
+    return out
+
+
+def assegna(db: Session, s: Scontro, user: User, *, modo: str = "intera", exp: bool = True,
+            scelti: list[dict] | None = None, pg_ids: list[int] | None = None,
+            bottino: list[dict] | None = None) -> dict:
+    """**Chiude lo scontro con l'EXP e il bottino** (D408), una volta sola e a scontro chiuso.
+    `bottino` = [{a (id del PG), istanza_id (dalla borsa di un esemplare sconfitto) | oggetto_id (dal catalogo),
+    quantita}]. Ritorna {exp: [righe], bottino: [{pg_id, nome, oggetto_id, oggetto, quantita, da}], messaggi}."""
+    if s.active:
+        raise RicompensaNonValida("Chiudi prima lo scontro: l'EXP e il bottino si danno alla fine.")
+    if gia_assegnate(db, s.id):
+        raise GiaAssegnata("Le ricompense di questo scontro sono già state date.")
+    messaggi: list[str] = []
+    righe: list[dict] = []
+    if exp and _exp_gia_data(db, s):
+        messaggi.append("L'incontro della Forgia da cui nasce lo scontro è già chiuso: l'EXP l'ha già data lui.")
+        exp = False
+    if exp:
+        pcs = _pg(db, pg_ids) if pg_ids is not None else partecipanti(db, s)
+        righe = righe_exp(db, pcs, _contati(db, s, scelti), modo)
+        for r in righe:
+            c = db.get(Character, r["pg_id"])
+            if r["pct"] <= 0:
+                continue
+            messaggi.append(dai_exp(db, c, r["pct"], f"Scontro «{s.name}» chiuso")["riga"])
+            registra_exp(db, c, r["pct"], scontro_id=s.id, utente=user.id)
+        if s.encounter_id is not None:  # l'incontro della Forgia da cui nasce si chiude con lo stesso esito
+            e = LF.voce(db, s.encounter_id, "encounters")
+            if e is not None and not e.closed:
+                LF.chiudi(db, e, {"mode": modo, "at": _ora(), "session": LF.sessione(db), "scontro_id": s.id,
+                                  "results": righe, "text": "\n".join(messaggi)})
+                LF.evento(db, e, f"Incontro «{e.name}» chiuso dallo scontro, EXP {modo}.")
+    dati = _bottino(db, s, user, bottino or [])
+    messaggi += [f"{d['nome']} riceve «{d['oggetto']}»" + (f" × {d['quantita']}" if d["quantita"] > 1 else "") + "."
+                 for d in dati]
+    return {"exp": righe, "bottino": dati, "messaggi": messaggi}
+
+
+def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dict]:
+    if not righe:
+        return []
+    al_tavolo = sessioni.presenza(db)
+    disponibili = {x["istanza_id"]: x for x in _bottino_disponibile(db, s)}
+    out = []
+    for x in righe:
+        c = db.get(Character, x.get("a")) if isinstance(x.get("a"), int) else None
+        if c is None:
+            raise RicompensaNonValida(f"Personaggio {x.get('a')} non trovato.")
+        if al_tavolo is not None and c.id not in al_tavolo:
+            raise RicompensaNonValida(f"{c.name} non è al tavolo in questa sessione: il bottino va ai presenti.")
+        q = x.get("quantita")
+        da = None
+        try:
+            if x.get("istanza_id") is not None:
+                d = disponibili.get(x["istanza_id"])
+                if d is None:
+                    raise RicompensaNonValida("Quell'oggetto non è nella borsa di un nemico sconfitto in questo scontro.")
+                oid, da = d["oggetto_id"], d["da"]
+                oggetti.sposta(db, x["istanza_id"], c, q)
+                q = q or d["quantita"]
+                if q == d["quantita"]:
+                    disponibili.pop(x["istanza_id"])
+                else:
+                    disponibili[x["istanza_id"]] = {**d, "quantita": d["quantita"] - q}
+            elif x.get("oggetto_id") is not None:
+                oid, q = x["oggetto_id"], q or 1
+                oggetti.dai(db, c, oid, q)
+            else:
+                raise RicompensaNonValida("Una riga del bottino indica un oggetto della borsa o del catalogo.")
+        except oggetti.OggettoNonValido as e:
+            raise RicompensaNonValida(str(e)) from None
+        nome = db.get(Oggetto, oid).voce.nome
+        db.add(Ricompensa(pg_id=c.id, scontro_id=s.id, oggetto_id=oid, quantita=int(q),
+                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id, **_quando(db)))
+        combat = copy.deepcopy(c.combat or {})
+        rules.add_log(combat, f"Bottino di «{s.name}»: «{nome}»" + (f" × {q}" if q > 1 else "") + ".")
+        c.combat = combat
+        out.append({"pg_id": c.id, "nome": c.name, "oggetto_id": oid, "oggetto": nome, "quantita": int(q), "da": da})
+    db.flush()
+    return out
+
+
+def di_scontro(db: Session, scontro_id: int) -> list[Ricompensa]:
+    return list(db.scalars(select(Ricompensa).where(Ricompensa.scontro_id == scontro_id).order_by(Ricompensa.id)))

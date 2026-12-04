@@ -56,9 +56,9 @@ def _vuoto(v) -> bool:
 
 def per_incontro(db: Session) -> list[dict]:
     """Le specie che si propongono quando il Master aggiunge una creatura a un incontro (D68), archiviate escluse:
-    [{id, nome, alias, livello_base, rarita (chiave), rarita_nome}]. Livello e rarità vuoti = la specie non propone
-    nulla per quel campo."""
-    return [{k: d[k] for k in ("id", "nome", "alias", "livello_base", "rarita", "rarita_nome")}
+    [{id, nome, alias, livello_base, rarita (chiave), rarita_nome, taglia (D407)}]. Livello, rarità e taglia vuoti =
+    la specie non propone nulla per quel campo."""
+    return [{k: d[k] for k in ("id", "nome", "alias", "livello_base", "rarita", "rarita_nome", "taglia")}
             for d in definizioni(db) if not d["archiviata"]]
 
 
@@ -67,7 +67,7 @@ def riga_incontro(db: Session, riga: dict, *, rigida: bool = True) -> dict:
     propone il Bestiario (D68). **L'unico punto** in cui livello di base e rarità di una specie entrano in una riga.
     - La specie è quella di `creatura_id`; senza id, quella che ha già quel nome (o alias). Qui non nasce nessuna
       specie: un nome nuovo resta un nome, e diventa una voce quando la creatura entra in uno scontro (D6).
-    - `level` e `rarity` **vuoti** prendono livello di base e rarità della specie; se la riga li porta, vince la riga:
+    - `level`, `rarity` e `size` **vuoti** prendono livello di base, rarità e taglia (D407) della specie; se la riga li porta, vince la riga:
       valgono per quell'esemplare e la specie non cambia. Se la specie non li ha restano vuoti, e chi chiama fa ciò
       che faceva prima.
     - `rarity` esce come chiave della scala (`rules.rarita_chiave`); un testo che non è una rarità resta com'è.
@@ -92,6 +92,8 @@ def riga_incontro(db: Session, riga: dict, *, rigida: bool = True) -> dict:
             r["level"] = c.livello_base
         if _vuoto(r.get("rarity")) and c.rarita:
             r["rarity"] = c.rarita
+        if _vuoto(r.get("size")) and c.taglia:  # D407: la taglia, come livello e rarità
+            r["size"] = c.taglia
     if not _vuoto(r.get("rarity")):
         r["rarity"] = rules.rarita_chiave(r["rarity"]) or r["rarity"]
     return r
@@ -140,6 +142,17 @@ def _rarita(v) -> str | None:
     return k
 
 
+def _taglia(v) -> str | None:
+    """D407: una taglia della scala (rules.SIZES), oppure vuota."""
+    from . import rules  # import locale, come sotto
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    t = next((x["v"] for x in rules.SIZES if isinstance(v, str) and x["v"].lower() == v.strip().lower()), None)
+    if t is None:
+        raise CreaturaNonValida(f"Taglia: una fra {', '.join(x['v'] for x in rules.SIZES)}.")
+    return t
+
+
 def _nome_rarita(k: str | None) -> str:
     from . import rules
     return rules.rarita_nome(k)
@@ -147,7 +160,7 @@ def _nome_rarita(k: str | None) -> str:
 
 def definizioni(db: Session) -> list[dict]:
     """Le specie del bestiario in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, livello_base,
-    rarita (chiave), rarita_nome, alias, stato, abbozzo, archiviata, esemplari: quanti esemplari ne esistono}]. `abbozzo` = nata da un nome
+    rarita (chiave), rarita_nome, taglia, alias, stato, abbozzo, archiviata, esemplari: quanti esemplari ne esistono}]. `abbozzo` = nata da un nome
     scritto in un incontro e non ancora curata dal Master (D6)."""
     tutte = sorted(db.scalars(select(Creatura)), key=lambda c: c.voce.nome_norm)
     alias = catalogo.alias_di(db, [c.voce_id for c in tutte])
@@ -156,19 +169,20 @@ def definizioni(db: Session) -> list[dict]:
         quanti[cid] = quanti.get(cid, 0) + 1
     return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
              "livello_base": c.livello_base, "rarita": c.rarita, "rarita_nome": _nome_rarita(c.rarita),
-             "cavalcabile": bool(c.cavalcabile), "alias": alias.get(c.voce_id, []),
+             "cavalcabile": bool(c.cavalcabile), "taglia": c.taglia, "alias": alias.get(c.voce_id, []),
              "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
              "esemplari": quanti.get(c.voce_id, 0)} for c in tutte]
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base: int | None = None,
-         rarita: str | None = None, alias=(), creata_da: int | None = None, abbozzo: bool = False) -> Creatura:
+         rarita: str | None = None, taglia: str | None = None, alias=(), creata_da: int | None = None,
+         abbozzo: bool = False) -> Creatura:
     """Nuova specie del bestiario, creata dall'editor: nasce definita, oppure abbozzo se nasce al volo (`abbozzo`, D6:
     dall'editor delle meccaniche, la specie di un'evocazione, D368). Livello di base e rarità possono restare vuoti."""
     livello_base, rarita = _livello(livello_base), _rarita(rarita)
     voce = _voce(catalogo.crea, db, "creatura", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
-    c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita=rarita, voce=voce)
+    c = Creatura(voce_id=voce.id, livello_base=livello_base, rarita=rarita, taglia=_taglia(taglia), voce=voce)
     db.add(c)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -176,7 +190,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base
 
 
 def modifica(db: Session, creatura_id: int, *, nome=_MANCA, descrizione=_MANCA, livello_base=_MANCA, rarita=_MANCA,
-             alias=_MANCA) -> Creatura:
+             taglia=_MANCA, alias=_MANCA) -> Creatura:
     """Cambia una specie: gli esemplari la indicano per id e la seguono. Un abbozzo curato dal Master diventa una voce
     definita. Livello e rarità degli esemplari già nati restano i loro."""
     c = _esiste(db, creatura_id)
@@ -188,6 +202,8 @@ def modifica(db: Session, creatura_id: int, *, nome=_MANCA, descrizione=_MANCA, 
         c.livello_base = _livello(livello_base)
     if rarita is not _MANCA:
         c.rarita = _rarita(rarita)
+    if taglia is not _MANCA:
+        c.taglia = _taglia(taglia)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, c.voce, alias or ())
     catalogo.definisci(db, c.voce)

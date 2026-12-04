@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText } from "../api/client";
+import { calendarioApi } from "../api/calendario";
 import { razzeApi, type Quale, type RazzaScelta } from "../api/classi";
 import { insightApi, type Regola } from "../api/pgAbilita";
 import type { Campaign, Issue, Npc, Trust } from "../api/types";
@@ -10,6 +11,7 @@ import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { DevozioniPng } from "../components/Devozioni";
 import { TitoliClassiPng } from "../components/TitoliClassiPng";
 import { LegamiWin } from "../components/LegamiGestione";
+import { RaccontoSessione } from "../components/RaccontoSessione";
 import { TempoWin } from "../components/TempoWin";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -48,6 +50,7 @@ export function Master() {
       <CampaignWin campaign={campaign} setCampaign={setCampaign} npcCount={npcs.length} />
       <PcsWin />
       <TempoWin />
+      <RaccontoSessione key={campaign.session} />
       <RegoleWin />
       <div className="ms-cols">
         <NpcsWin npcs={npcs} setNpcs={setNpcs} session={campaign.session} />
@@ -67,13 +70,30 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
   const list = chars ?? [];
   const avg = list.length ? Math.round(list.reduce((s, c) => s + c.level, 0) / list.length) : 0;
   const low = list.filter((c) => c.hp_max > 0 && c.hp / c.hp_max < 0.3).length;
+  // D406: chi è al tavolo nella sessione in corso (null = non segnato: le azioni di gruppo toccano tutti)
+  const [presenti, setPresenti] = useState<number[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    calendarioApi.sessioni().then((el) => { if (alive) setPresenti(el.find((s) => s.corrente)?.presenti ?? null); }).catch(() => {});
+    return () => { alive = false; };
+  }, [campaign.session]);
 
   async function newSession() {
     const res = await run(() => api.newSession());
     if (!res) return;
     setCampaign(res);
-    toast("SISTEMA", [`Sessione ${res.session} aperta.`, "Le nuove interazioni con i PNG verranno registrate in questa sessione."], { gold: true });
+    toast("SISTEMA", [`Sessione ${res.session} aperta.`, "Le nuove interazioni con i PNG verranno registrate in questa sessione.",
+                      "Al tavolo restano i PG della sessione di prima: cambiali qui sotto."], { gold: true });
   }
+  async function segna(ids: number[]) {
+    const el = await run(() => calendarioApi.presenti(campaign.session, ids));
+    if (el) setPresenti(el.find((s) => s.corrente)?.presenti ?? null);
+  }
+  const alTavolo = (id: number) => presenti == null || presenti.includes(id);
+  const cambia = (id: number) => {
+    const ora = presenti ?? list.map((c) => c.id);
+    segna(ora.includes(id) ? ora.filter((x) => x !== id) : [...ora, id]);
+  };
 
   return (
     <Win title="Sistema · Campagna" gold>
@@ -91,6 +111,16 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
         <div className="kv"><span className="label">Archivio</span><span className="v">{npcCount} <small>PNG</small></span></div>
         <div className="kv"><span className="label">Livello medio</span><span className="v">{avg} <small>{avg ? powerRankFor(rules, avg) : ""}</small></span></div>
         <div className="kv"><span className="label">In pericolo</span><span className="v">{low} <small>{low ? "PG con HP critici" : "nessun PG in pericolo"}</small></span></div>
+      </div>
+      <div className="row small" style={{ gap: 6, flexWrap: "wrap", marginTop: 8 }}
+        title="Le azioni di gruppo (riposo, scontro di tutti, bottino) toccano solo i PG al tavolo">
+        <span className="label">Al tavolo</span>
+        {list.map((c) => (
+          <button key={c.id} type="button" className={`chip${alTavolo(c.id) ? " gold" : " muted"}`} disabled={busy}
+            aria-pressed={alTavolo(c.id)} onClick={() => cambia(c.id)}>{c.name}</button>
+        ))}
+        {presenti == null ? <span className="xs muted">tutti (non segnato)</span>
+          : <button type="button" className="btn ghost xs" disabled={busy} onClick={() => segna([])}>Tutti</button>}
       </div>
     </Win>
   );

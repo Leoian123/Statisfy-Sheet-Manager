@@ -52,6 +52,10 @@ _SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cint
 _VALE_SE = ("indossato", "posseduto")
 
 
+# D407 (revisione 0100): le taglie di una creatura (rules.SIZES)
+_TAGLIE = ("Fragile", "Normale", "Robusta")
+
+
 def _in(col: str, valori: tuple[str, ...]) -> str:
     return f"{col} IN ({', '.join(repr(v) for v in valori)})"
 
@@ -246,6 +250,11 @@ class Scontro(Base):
     created_at: Mapped[str] = mapped_column(String(40), default="")
     closed_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    # D409 (revisione 0100): la sessione del tavolo (il numero) e le ore di gioco in cui lo scontro è cominciato e
+    # finito; vuote per gli scontri di prima. La lettura della sessione le racconta (app/racconto.py)
+    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    ora_inizio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    ora_fine: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     __mapper_args__ = {"version_id_col": version}
 
 
@@ -865,12 +874,16 @@ class Creatura(Base):
     definiti. `rarita` è la chiave del vocabolario chiuso (passo 9). Solo app/creature.py la legge e la scrive."""
     __tablename__ = "creatura"
     __table_args__ = (CheckConstraint("livello_base IS NULL OR livello_base >= 0", name="livello_base"),
-                      CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"))
+                      CheckConstraint("rarita IS NULL OR " + _in("rarita", _RARITA), name="rarita"),
+                      CheckConstraint("taglia IS NULL OR " + _in("taglia", _TAGLIE), name="taglia"))
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     livello_base: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     rarita: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     # D344 (revisione 0074): un esemplare di questa specie si può cavalcare. Un pezzo della specie, non un tipo
     cavalcabile: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # D407 (revisione 0100): la taglia che la specie propone a una riga di creature, come livello e rarità (D68);
+    # vuota = non definita (la riga resta «Normale»)
+    taglia: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1530,6 +1543,9 @@ class UsoAbilita(Base):
     overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
     backlash: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)  # D391
+    # D409 (revisione 0100): la sessione del tavolo (il numero) e l'ora di gioco dell'uso; vuote per gli usi di prima
+    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class SlotGrimorio(Base):
@@ -3097,6 +3113,49 @@ class SessioneTavolo(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     numero: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
     ora_inizio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class SessionePresenza(Base):
+    """**Chi è al tavolo** in una sessione (D406, revisione 0100): una riga per PG presente. Il Master la scrive quando
+    apre la sessione e la cambia durante. Una sessione senza righe non ha detto chi c'è: le azioni di gruppo fanno
+    come prima. Le funzioni sono in app/sessioni.py."""
+    __tablename__ = "sessione_presenza"
+    __table_args__ = (UniqueConstraint("sessione_id", "pg_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    sessione_id: Mapped[int] = mapped_column(ForeignKey("sessione_tavolo.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+
+
+class Ricompensa(Base):
+    """**Ciò che un PG ha ricevuto alla chiusura di uno scontro o di un incontro** (D408, revisione 0100): l'EXP (in %
+    del livello, `exp_pct`) oppure un oggetto del catalogo con la sua quantità (`oggetto_id`, `quantita`: il bottino,
+    monete comprese, D161). `da_creatura_id` = l'esemplare dalla cui borsa viene l'oggetto (vuoto = dato dal
+    catalogo). `sessione` e `ora_gioco` dicono quando: la lettura della sessione la racconta. Solo app/ricompense.py
+    la scrive."""
+    __tablename__ = "ricompensa"
+    __table_args__ = (
+        CheckConstraint("(exp_pct IS NULL) <> (oggetto_id IS NULL)", name="cosa"),
+        CheckConstraint("exp_pct IS NULL OR exp_pct >= 0", name="exp_pct"),
+        CheckConstraint("(oggetto_id IS NULL) = (quantita IS NULL)", name="quantita"),
+        CheckConstraint("quantita IS NULL OR quantita >= 1", name="quantita_positiva"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    incontro_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"), nullable=True,
+                                                    default=None, index=True)
+    exp_pct: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
+                                                   index=True)
+    quantita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    da_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="SET NULL"),
+                                                       nullable=True, default=None)
+    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    assegnata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 _STATI_ROUTINE = ("proposta", "approvata", "rifiutata")

@@ -10,6 +10,7 @@
    - La data di gioco (D389): una pagina nuova prende l'ora di gioco di adesso; l'autore la cambia nel compositore
      («Un altro giorno»), per raccontare un giorno passato.
    Titolo e testo sono testo dell'utente: si mostrano solo come testo (white-space: pre-wrap), mai come HTML. */
+import { RaccontoSessione } from "../components/RaccontoSessione";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as RKeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { calendarioApi } from "../api/calendario";
@@ -167,6 +168,8 @@ export function Diario() {
             }} />
         </div>
       </Win>
+      {/* D409: la serata raccontata, per ciò che i PG del giocatore sanno */}
+      {!isMaster && <RaccontoSessione pgId={charFilter != null && ownChars.some((c) => c.id === charFilter) ? charFilter : null} />}
 
       <div className="dj-grid">
         <aside className="dj-side" aria-label="Filtri del diario">

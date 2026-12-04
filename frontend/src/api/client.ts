@@ -122,7 +122,8 @@ export const api = {
     request<Character>("POST", `/characters/${enc(id)}/death`, { hubris, respawn }),
 
   campaign: () => request<Campaign>("GET", "/campaign"),
-  newSession: () => request<Campaign>("POST", "/campaign/session"),
+  /** D406: `presenti` = i PG al tavolo; senza, restano quelli della sessione di prima */
+  newSession: (presenti?: number[]) => request<Campaign>("POST", "/campaign/session", presenti ? { presenti } : undefined),
   npcs: () => request<Npc[]>("GET", "/npcs"),
   /** un PNG con il solo nome (creazione al volo, studio sull'inserimento): il resto si completa nell'archivio dei PNG */
   createNpc: (b: { name: string; level?: number }) => request<Npc>("POST", "/npcs", b),

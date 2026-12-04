@@ -39,7 +39,7 @@ from . import status as ST
 from . import status_istanze as SI
 from . import uso as USO
 from .accesso import per_id
-from .models import Appartenenza, Character, Npc, Regno, Voce
+from .models import Appartenenza, Character, CreaturaIstanza, Npc, Regno, Voce
 
 NOME_MAX = 80
 MEMBRI_MAX = 60
@@ -135,12 +135,29 @@ def capogruppo(db: Session, g: Regno):
 def proposti_portatori(db: Session) -> list:
     """**Chi il riposo del gruppo e «Il tempo passa» propongono** (D125): tutti i membri del primo gruppo che ne ha,
     PG, PNG ed esemplari di creature (D15, D29: il tempo passa per ogni portatore). Il Master li cambia. Vuoto se
-    nessun gruppo ha membri."""
+    nessun gruppo ha membri.
+    **D406: chi è al tavolo.** Se la sessione in corso dice quali PG sono presenti, i PG proposti sono solo loro
+    (anche quelli fuori dal gruppo), e degli altri membri restano i PNG e gli esemplari che non sono pet di un PG
+    assente. Un assente non si tocca."""
+    from . import famigli, sessioni  # import locale: le sessioni leggono la campagna
+    chi: list = []
     for g in tutti(db):
         chi = membri(db, g)
         if chi:
-            return chi
-    return []
+            break
+    al_tavolo = sessioni.presenti(db)
+    if al_tavolo is None:
+        return chi
+    ids = {c.id for c in al_tavolo}
+
+    def resta(p) -> bool:
+        if isinstance(p, Character):
+            return False  # i PG sono quelli al tavolo, qui sotto
+        if isinstance(p, CreaturaIstanza):
+            padrone = famigli.padrone_id(db, p)
+            return padrone is None or padrone in ids
+        return True
+    return list(al_tavolo) + [p for p in chi if resta(p)]
 
 
 def proposti(db: Session) -> list[int]:

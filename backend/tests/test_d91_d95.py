@@ -11,6 +11,7 @@
 from pathlib import Path
 
 import pytest
+from conftest import ABILITA_PARTENZA
 from alembic import command
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -355,9 +356,11 @@ def _conto(abilita_id: int | None = None) -> tuple[int, list[int]]:
     with SessionLocal() as db:
         from conftest import consegne_senza_oggetti
         q = consegne_senza_oggetti()  # le consegne dell'equipaggiamento iniziale degli esempi non contano (D170)
-        if abilita_id is not None:
+        quanti = select(func.count()).select_from(Insight)
+        if abilita_id is not None:  # D407: anche l'abilità di partenza della classe, ricevuta di nuovo, dà un insight
             q = q.where(Concessione.oggetto_id == abilita_id)
-        return db.scalar(select(func.count()).select_from(Insight)), db.scalars(q).all()
+            quanti = quanti.where(Insight.abilita_id == abilita_id)
+        return db.scalar(quanti), db.scalars(q).all()
 
 
 def test_a_bound_grant_added_later_gives_insight_once_and_never_again(client, master):
@@ -367,7 +370,9 @@ def test_a_bound_grant_added_later_gives_insight_once_and_never_again(client, ma
     catalogo = client.get(K, headers=master).json()["classi"]
     g = next(k for k in catalogo if k["nome"] == "Guerriero")             # la classe del seed
     guerriero = g["id"]
-    gia = [{"id": x["id"], "oggetto_id": x["oggetto_id"], "vincolata": x["vincolata"], "parametri": x["parametri"]} for x in g["concessioni"]]
+    # D407: senza l'abilità di partenza della classe, che a ogni ritorno nell'albero darebbe il suo insight
+    gia = [{"id": x["id"], "oggetto_id": x["oggetto_id"], "vincolata": x["vincolata"], "parametri": x["parametri"]} for x in g["concessioni"]
+           if x["oggetto"] not in ABILITA_PARTENZA]
     erudito = classe(client, master, "Erudito")["id"]
     dai_classe(client, master, did, classe_id=guerriero)
     assert _conto(spada) == (0, [])

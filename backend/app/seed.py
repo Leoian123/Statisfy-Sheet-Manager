@@ -261,6 +261,9 @@ def seed(db: Session) -> None:
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])
     db.flush()
+    # D407 (revisione 0100): le abilità iniziali delle classi e il bestiario della Valle, dopo i PG di esempio; chi
+    # di loro ha Guerriero o Ladro le riceve come in un DB migrato
+    classi.assicura_partenza(db)
     gruppi.seed(db, list(pcs.values()))  # D125: il gruppo dei PG, come la revisione 0043 lo crea sui dati veri
     # D269: l'orologio parte dall'apertura dell'MMO nella finzione; la campagna di esempio è al giorno 100
     db.add(Campaign(name="Campagna di Alba Chiara", session=15, master_name=master.display_name,

@@ -1,0 +1,113 @@
+/* D409: il racconto di una sessione del tavolo — chi c'era, quanto tempo è passato, i gesti, gli scontri con l'esito,
+   le pagine del diario, l'EXP e il bottino. Il Master vede tutto; il giocatore ciò che riguarda i suoi PG, filtrato
+   dalla visione (chi il suo PG non conosce è «qualcuno»). Ogni lista scorre nel suo riquadro. */
+import { useEffect, useState } from "react";
+import { errorText } from "../api/client";
+import { calendarioApi, type RaccontoSessione as Racconto, type SessioneTavolo } from "../api/calendario";
+import { durataCirca } from "../lib/format";
+import { InlineError, Loading } from "./Status";
+import { Win } from "./Win";
+
+const nf = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
+const ESITO: Record<Racconto["scontri"][number]["esito"], string> = {
+  vittoria: "good", sconfitta: "bad", chiuso: "muted", "in corso": "gold",
+};
+
+export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
+  const [sessioni, setSessioni] = useState<SessioneTavolo[] | null>(null);
+  const [numero, setNumero] = useState<number | null>(null);
+  const [r, setR] = useState<Racconto | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    calendarioApi.sessioni().then((el) => {
+      if (!alive) return;
+      setSessioni(el);
+      setNumero((n) => n ?? el.find((s) => s.corrente)?.numero ?? el[el.length - 1]?.numero ?? null);
+    }).catch((e) => { if (alive) setErr(errorText(e)); });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (numero == null) return;
+    let alive = true;
+    setR(null);
+    calendarioApi.racconto(numero, pgId).then((x) => { if (alive) { setR(x); setErr(null); } })
+      .catch((e) => { if (alive) setErr(errorText(e)); });
+    return () => { alive = false; };
+  }, [numero, pgId]);
+
+  const scelta = sessioni && (
+    <select className="input" style={{ width: "auto", padding: "2px 6px" }} value={numero ?? ""} aria-label="Sessione"
+      onChange={(e) => setNumero(Number(e.target.value))}>
+      {[...sessioni].reverse().map((s) => <option key={s.numero} value={s.numero}>Sessione {s.numero}{s.corrente ? " (in corso)" : ""}</option>)}
+    </select>
+  );
+
+  return (
+    <Win title="Racconto della sessione" right={scelta || undefined}>
+      <InlineError message={err} />
+      {!r ? (!err && <Loading text="Si ricostruisce la serata…" />) : (
+        <div className="stack" style={{ gap: 10 }}>
+          <p className="small">
+            {r.data ? <>Dal <b>{r.data.testo}</b></> : "Inizio non segnato"}
+            {r.data_fine ? <> al <b>{r.data_fine.testo}</b></> : r.corrente ? " a adesso" : ""}
+            {r.tempo_passato_s != null && <span className="muted"> · {durataCirca(r.tempo_passato_s)} di gioco</span>}
+          </p>
+          <p className="small">
+            <span className="label">Al tavolo </span>
+            {r.presenti.length ? r.presenti.map((p) => <span key={p.id} className="chip">{p.nome}</span>) : <span className="muted">non segnato</span>}
+          </p>
+
+          <Sezione titolo="Scontri" vuota="Nessuno scontro." n={r.scontri.length}>
+            {r.scontri.map((s) => (
+              <li key={s.id} className="small" title={[
+                s.sconfitti.length ? `Caduti: ${s.sconfitti.join(", ")}` : "",
+                s.fuggiti.length ? `Fuggiti: ${s.fuggiti.join(", ")}` : "",
+                s.in_piedi.length ? `In piedi: ${s.in_piedi.join(", ")}` : "",
+                `Gruppo: ${s.alleati.map((a) => a.nome + (a.a_terra ? " (a terra)" : a.uscito ? " (uscito)" : "")).join(", ")}`,
+              ].filter(Boolean).join("\n")}>
+                <span className={`chip ${ESITO[s.esito]}`}>{s.esito}</span> <b>{s.nome || `Scontro ${s.id}`}</b>
+                <span className="muted"> · {s.sconfitti.length} caduti{s.fuggiti.length ? `, ${s.fuggiti.length} fuggiti` : ""}
+                  {s.durata_s != null ? ` · ${durataCirca(s.durata_s)}` : ""}</span>
+              </li>
+            ))}
+          </Sezione>
+
+          <Sezione titolo="Gesti" vuota="Nessun gesto fuori dagli scontri." n={r.gesti.length}>
+            {r.gesti.map((g) => (
+              <li key={g.id} className="small" title={[g.data?.testo, g.esito].filter(Boolean).join(" · ")}>
+                <b>{g.chi}</b> usa «{g.abilita}»{g.bersagli.length ? <> su {g.bersagli.join(", ")}</> : null}
+              </li>
+            ))}
+          </Sezione>
+
+          <Sezione titolo="EXP e bottino" vuota="Nessuna ricompensa." n={r.ricompense.length}>
+            {r.ricompense.map((x) => (
+              <li key={x.id} className="small" title={x.scontro ? `Dallo scontro «${x.scontro}»` : x.incontro_id ? "Da un incontro della Forgia" : undefined}>
+                <b>{x.pg}</b> {x.exp_pct != null ? <>+{nf(x.exp_pct)}% EXP</> : <>riceve «{x.oggetto}»{(x.quantita ?? 1) > 1 ? ` × ${x.quantita}` : ""}</>}
+              </li>
+            ))}
+          </Sezione>
+
+          <Sezione titolo="Diario" vuota="Nessuna pagina." n={r.diario.length}>
+            {r.diario.map((d) => (
+              <li key={d.id} className="small" title={d.data?.testo}>
+                {d.titolo}{d.pg ? <span className="muted"> · {d.pg}</span> : null}{d.visibilita !== "gruppo" ? <span className="xs muted"> (privata)</span> : null}
+              </li>
+            ))}
+          </Sezione>
+        </div>
+      )}
+    </Win>
+  );
+}
+
+function Sezione({ titolo, vuota, n, children }: { titolo: string; vuota: string; n: number; children: React.ReactNode }) {
+  return (
+    <div className="stack" style={{ gap: 2 }}>
+      <span className="label">{titolo}{n ? ` · ${n}` : ""}</span>
+      {n ? <ul className="scroll-y" style={{ maxHeight: 160, margin: 0, paddingLeft: 18 }}>{children}</ul> : <span className="xs muted">{vuota}</span>}
+    </div>
+  );
+}

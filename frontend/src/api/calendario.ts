@@ -60,6 +60,26 @@ export interface PorzioneCorpo {
 export interface SessioneTavolo {
   id: number | null; numero: number; ora_inizio: number | null; data: DataLetta | null;
   fine: number | null; data_fine: DataLetta | null; corrente: boolean;
+  /** D406: i PG al tavolo (id); null = la sessione non lo dice (le azioni di gruppo toccano tutti) */
+  presenti: number[] | null;
+}
+/** D409: il racconto di una sessione. «qualcuno» = chi il PG che guarda non sa che esiste. */
+export interface RaccontoSessione {
+  numero: number; corrente: boolean; ora_inizio: number | null; data: DataLetta | null;
+  fine: number | null; data_fine: DataLetta | null; tempo_passato_s: number | null; adesso: number;
+  presenti: { id: number; nome: string }[];
+  gesti: { id: number; ora_gioco: number | null; data: DataLetta | null; chi: string; abilita: string; bersagli: string[]; esito: string }[];
+  scontri: {
+    id: number; nome: string; esito: "vittoria" | "sconfitta" | "chiuso" | "in corso"; round: number | null;
+    ora_inizio: number | null; data_inizio: DataLetta | null; ora_fine: number | null; data_fine: DataLetta | null;
+    durata_s: number | null; alleati: { nome: string; a_terra: boolean; uscito: boolean }[];
+    sconfitti: string[]; fuggiti: string[]; in_piedi: string[];
+  }[];
+  diario: { id: number; titolo: string; pg: string | null; ora_gioco: number | null; data: DataLetta | null; visibilita: string }[];
+  ricompense: {
+    id: number; pg_id: number; pg: string; exp_pct: number | null; oggetto_id: number | null; oggetto: string | null;
+    quantita: number | null; scontro_id: number | null; scontro: string | null; incontro_id: number | null; ora_gioco: number | null;
+  }[];
 }
 export interface Misura { misura: DeltaVoce["misura"]; verso: DeltaVoce["verso"]; valore: number }
 export interface ContoGenere { voci: number; cominciate: number; finite: number }
@@ -104,4 +124,10 @@ export const calendarioApi = {
   sessioni: () => request<SessioneTavolo[]>("GET", "/calendario/sessioni"),
   correggiSessione: (numero: number, ora_inizio: number | null) =>
     request<SessioneTavolo[]>("PATCH", `/calendario/sessioni/${numero}`, { ora_inizio }),
+  /** D406: chi è al tavolo (solo il Master); la lista vuota toglie la dichiarazione */
+  presenti: (numero: number, pg_ids: number[]) =>
+    request<SessioneTavolo[]>("PUT", `/calendario/sessioni/${numero}/presenti`, { pg_ids }),
+  /** D409: il racconto della serata; `pg_id` = il PG con cui guardare */
+  racconto: (numero: number, pg_id?: number | null) =>
+    request<RaccontoSessione>("GET", `/calendario/sessioni/${numero}/racconto${pg_id != null ? `?pg_id=${pg_id}` : ""}`),
 };

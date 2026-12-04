@@ -187,7 +187,9 @@ def test_revision_0021_on_an_empty_db(tmp_path):
         righe = c.execute(select(v.c.nome, co.c.vincolata).join(v, v.c.id == co.c.fonte_id).join(o, o.c.id == co.c.oggetto_id)
                           .where(v.c.tipo != "status", o.c.tipo != "oggetto").order_by(co.c.id)).all()
         # … e, dalla revisione 0098 (D397), la conoscenza di Vis e «Dardo arcano»
-        assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False), ("Mago", False), ("Mago", False)]
+        # … e, dalla revisione 0100 (D407), l'abilità di partenza di Guerriero, Ladro e Chierico
+        assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False), ("Mago", False), ("Mago", False),
+                         ("Guerriero", False), ("Ladro", False), ("Chierico", False)]
     assert verifica(eng) == []
     eng.dispose()
 

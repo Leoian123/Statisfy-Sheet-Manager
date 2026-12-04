@@ -701,6 +701,7 @@ class CreaturaIn(Corpo):
     descrizione: str | None = Testo
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
     rarita: str | None = Field(None, max_length=20)
+    taglia: str | None = Field(None, max_length=20)  # D407: Fragile, Normale, Robusta; vuota = non definita
     alias: list[str] | None = Alias
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
     cavalcabile: bool | None = None
@@ -714,6 +715,7 @@ class CreaturaModifica(Corpo):
     descrizione: str | None = Testo
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
     rarita: str | None = Field(None, max_length=20)
+    taglia: str | None = Field(None, max_length=20)
     alias: list[str] | None = Alias
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
     cavalcabile: bool | None = None
@@ -735,7 +737,7 @@ def _bestiario(db: Session, **extra) -> dict:
     conc = CONC.di_fonti(db, ids)
     return {**extra, "creature": [{**d, "statistiche": stat.get(d["id"], []), "concessioni": conc.get(d["id"], [])}
                                   for d in defs],
-            "rarita": rules.rarita_vocabolario(), "crescita": [{"chiave": k, "valore": v} for k, v in regole.tutte_crescite(db).items()],
+            "rarita": rules.rarita_vocabolario(), "taglie": [x["v"] for x in rules.SIZES], "crescita": [{"chiave": k, "valore": v} for k, v in regole.tutte_crescite(db).items()],
             "statistiche": [{"id": s["id"], "codice": s["codice"], "nome": s["nome"], "archiviata": s["archiviata"]}
                             for s in statistiche.definizioni(db)],
             "concedibili": CONC.per_editor(db)}
@@ -763,7 +765,7 @@ def elenco_creature(db: Session = Depends(get_db)):
 @router.post("/creature", status_code=201)
 def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = fai(ERRORI, creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
-             rarita=data.rarita, alias=data.alias or (), creata_da=user.id, abbozzo=data.abbozzo)
+             rarita=data.rarita, taglia=data.taglia, alias=data.alias or (), creata_da=user.id, abbozzo=data.abbozzo)
     note = _pezzi_della_specie(db, c.voce_id, {k: getattr(data, k) for k in ("statistiche", "cavalcabile", "concessioni")},
                                user.id)
     db.commit()

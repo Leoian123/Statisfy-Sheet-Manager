@@ -11,6 +11,7 @@
 import random
 
 import pytest
+from conftest import ABILITA_PARTENZA
 from sqlalchemy import select
 
 from app import abilita as AB
@@ -439,9 +440,9 @@ def test_power_base_only_in_miracles_and_needs_both_numbers(client, master):
     assert "è dei miracoli, e degli effetti che una passiva aggiunge a un miracolo in uso (D199)" in r["detail"]
     assert "non prende moltiplicatori" in crea(client, master, 422, tipo="miracolo", nome="X", dio_id=dio(c, "Solaria"), potenza_a=1, potenza_b=1, mech={
         **CURA, "effetti": [{**CURA["effetti"][0], "formula": {"base": "potenza", "molt": "moltMag"}}]})["detail"]
-    r = crea(client, master, 422, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA)
+    r = crea(client, master, 422, tipo="miracolo", nome="Cura Leggera", dio_id=dio(c, "Solaria"), mech=CURA)
     assert "indica i due numeri" in r["detail"]
-    ok = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)
+    ok = crea(client, master, tipo="miracolo", nome="Cura Leggera", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)
     d = next(a for a in ok["abilita"] if a["id"] == ok["id"])
     assert d["usa_potenza"] is True and "100% della potenza" in d["mech_testo"]
     # D199: l'abilità passiva che una specializzazione concede può usare la potenza del miracolo in uso
@@ -472,7 +473,7 @@ def test_miracle_damage_without_a_type_takes_the_god_domain(client, master):
 def test_sheet_shows_the_power_with_the_bearer_faith(client, master, p1):
     kid = kelvin_id(client, master)
     c = cat(client, master)
-    aid = crea(client, master, tipo="miracolo", nome="Cura Minore", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
+    aid = crea(client, master, tipo="miracolo", nome="Cura Leggera", dio_id=dio(c, "Solaria"), mech=CURA, potenza_a=50, potenza_b=0.1)["id"]
     iid = dai(client, master, aid, pid=kid)["id"]
     base = {"a": 50.0, "b": 0.1, "c": 1.0, "grado": 1}  # al grado I il fattore del grado è 1 (D67)
     assert nodo({"abilita": scheda(client, p1, kid)["abilita"]}, iid)["potenza"] == {**base, "fede": 0, "valore": 50.0}
@@ -558,7 +559,8 @@ def test_cura_seed_is_created_the_moment_its_god_is_chosen(client, master):
     cura = next(s for s in AB.SEED_MIRACOLI if s["nome"] == "Cura")
     assert cura["dio"] == "luxor" and (cura["potenza_a"], cura["potenza_b"], cura["potenza_c"]) == (50.0, 0.1, 1.0)  # D61, D67
     # il dio è deciso: il miracolo c'è già, uno solo, e rieseguire il seed non aggiunge nulla
-    assert [(a["nome"], a["dio"]) for a in cat(client, master)["abilita"] if a["tipo"] == "miracolo"] == [("Cura", "Luxor")]
+    assert [(a["nome"], a["dio"]) for a in cat(client, master)["abilita"] if a["tipo"] == "miracolo"
+            and a["nome"] not in ABILITA_PARTENZA] == [("Cura", "Luxor")]  # D407: «Cura Minore» è del Chierico
     with SessionLocal() as db:
         assert AB.assicura_miracoli(db) == []
         altro = {**cura, "nome": "Cura dell'Alba"}
