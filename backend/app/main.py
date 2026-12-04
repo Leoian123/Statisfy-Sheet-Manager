@@ -38,6 +38,7 @@ from .routers import inneschi as rotte_inneschi
 from .routers import visione as rotte_visione
 from .routers import calendari as rotte_calendari
 from .routers import calendario as rotte_calendario
+from .routers import routine as rotte_routine
 from .seed import seed_if_empty
 
 
@@ -122,6 +123,7 @@ app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tu
 app.include_router(rotte_visione.router)  # D354, D371: la visione (chi vede che cosa)
 app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'orologio della campagna
 app.include_router(rotte_calendario.router)  # D382: la lettura unica di ciò che è datato
+app.include_router(rotte_routine.router)  # D381, D390: le routine (modello, approvazione, quando si fa)
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

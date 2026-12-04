@@ -1,0 +1,140 @@
+"""Le routine, passo R-1 (D381, D390; app/routine.py): il modello, l'approvazione, quando si fa.
+
+- `GET /api/routine?pg_id=`: le routine del PG (il giocatore: un suo PG; il Master: qualunque).
+- `POST /api/routine` {pg_id, nome, contesto_id, passi: [{abilita_id, specie_id, livello, oggetto_id, durata_s}],
+  stop: [{risorsa_id, sotto_pct}], motivazione}: un modello nuovo. Del giocatore nasce in approvazione (una
+  richiesta di decisione «routine»), del Master già approvato.
+- `PATCH /api/routine/{id}` (i campi inviati: nome, contesto_id, passi, stop, motivazione): cambiare ciò che rende
+  (contesto, passi, stop) rimette il modello in approvazione (D390).
+- `DELETE /api/routine/{id}`: toglie il modello e il suo blocco.
+- `PUT /api/routine/{id}/quando` {prossima_ora | tra_s, ogni_s, durata_s, prevale}: quando si fa (un innesco
+  «routine»). Se il blocco si sovrappone ad altre routine del PG la risposta è 409 con `conflitti` finché `prevale`
+  («questa» o «altre») non dice quale vale; `DELETE /api/routine/{id}/quando`: non si fa più.
+- `GET /api/routine/agenda?pg_id=&da=&a=`: i blocchi del PG nella finestra, con quelli superati.
+Una routine di un PG non suo è 404.
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from .. import accesso, decisioni
+from .. import inneschi as IN
+from .. import routine as RT
+from ..auth import current_user
+from ..db import get_db
+from ..errors import validate
+from ..models import User
+from .journal import _clean_text
+from .tickets import _CREATE_LOCK, check_limits
+
+router = APIRouter(prefix="/api/routine", tags=["routine"])
+
+
+class RoutineDati(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, max_length=RT.NOME_MAX)
+    contesto_id: int | None = None
+    passi: list[dict] | None = None
+    stop: list[dict] | None = None
+    motivazione: str = Field("", max_length=2000)
+
+
+class RoutineIn(RoutineDati):
+    pg_id: int
+    nome: str = Field(min_length=1, max_length=RT.NOME_MAX)
+    contesto_id: int
+    passi: list[dict]
+
+
+class QuandoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    prossima_ora: int | None = Field(None, ge=0)
+    tra_s: int | None = Field(None, ge=0)
+    ogni_s: int | None = Field(None, ge=1)
+    durata_s: int = Field(ge=1, le=RT.BLOCCO_MAX)
+    prevale: str | None = None
+
+
+def _pg(db: Session, user: User, pg_id: int):
+    return accesso.pg_visibile(db, user, pg_id) if user.role == "master" else accesso.mio_pg(db, user, pg_id)
+
+
+def _fai(db: Session, fn, *args, **kw):
+    try:
+        return fn(*args, **kw)
+    except RT.NonPermesso:
+        db.rollback()
+        raise HTTPException(404, "Routine non trovata.") from None
+    except RT.RoutineInConflitto:
+        db.rollback()
+        raise
+    except (RT.RoutineNonValida, IN.InnescoNonValido, decisioni.DecisioneNonValida) as e:
+        db.rollback()
+        raise HTTPException(422, str(e)) from None
+
+
+@router.get("")
+def elenco(pg_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return [RT.api(db, r) for r in RT.di_pg(db, _pg(db, user, pg_id))]
+
+
+@router.get("/agenda")
+def agenda(pg_id: int, da: int | None = None, a: int | None = None, user: User = Depends(current_user),
+           db: Session = Depends(get_db)):
+    pg = _pg(db, user, pg_id)
+    adesso = IN._adesso(db)
+    da = adesso if da is None else da
+    a = da + 7 * RT.GIORNO if a is None else a
+    if a < da or a - da > RT.ORIZZONTE:
+        raise HTTPException(422, "La finestra va da `da` ad `a`, al più un anno di gioco.")
+    return {"adesso": adesso, "da": da, "a": a, "blocchi": RT.agenda(db, pg, da, a)}
+
+
+@router.post("", status_code=201)
+def crea(data: RoutineIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pg = _pg(db, user, data.pg_id)
+    with _CREATE_LOCK:
+        if user.role != "master":
+            check_limits(db, user)
+        r = _fai(db, RT.crea, db, user, pg, nome=data.nome, contesto_id=data.contesto_id, passi=data.passi,
+                 stop=data.stop, motivazione=_clean_text(data.motivazione).strip())
+        db.commit()
+    return RT.api(db, r)
+
+
+@router.patch("/{rid}")
+def modifica(rid: int, body: dict = Body(...), user: User = Depends(current_user), db: Session = Depends(get_db)):
+    data = validate(RoutineDati, body)
+    campi = {k: v for k, v in data.model_dump().items() if k in body and k != "motivazione"}
+    with _CREATE_LOCK:
+        if user.role != "master" and any(k in campi for k in ("contesto_id", "passi", "stop")):
+            check_limits(db, user)
+        r = _fai(db, RT.modifica, db, user, rid, motivazione=_clean_text(data.motivazione).strip(), **campi)
+        db.commit()
+    return RT.api(db, r)
+
+
+@router.delete("/{rid}", status_code=204)
+def elimina(rid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _fai(db, RT.elimina, db, user, rid)
+    db.commit()
+
+
+@router.put("/{rid}/quando")
+def quando(rid: int, data: QuandoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    try:
+        r = _fai(db, RT.pianifica, db, user, rid, **data.model_dump())
+    except RT.RoutineInConflitto as e:
+        return JSONResponse(status_code=409, content={"detail": str(e), "conflitti": e.conflitti})
+    db.commit()
+    return RT.api(db, r)
+
+
+@router.delete("/{rid}/quando")
+def non_si_fa(rid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _fai(db, RT.togli_pianificazione, db, user, rid)
+    db.commit()
+    return RT.api(db, r)

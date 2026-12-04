@@ -9,7 +9,9 @@ un'azione verso un'entità per id**: ogni sistema porta i suoi tipi di azione (`
   trasferimento;
 - `reputazione` (app/reputazione.py): la reputazione del PG verso il bersaglio cambia di `delta` per scatto (D335);
 - `evento` (app/eventi.py, D383): un evento del calendario, anche **del mondo** (senza proprietario), con una durata;
-  quando l'orologio ci passa sopra non succede niente, salvo che il Master chieda di essere avvisato (`avvisa`).
+  quando l'orologio ci passa sopra non succede niente, salvo che il Master chieda di essere avvisato (`avvisa`);
+- `routine` (app/routine.py, D390): il blocco di una routine di un PG, con la sua durata; nel calendario la voce è
+  «superata» quando in quel blocco prevale un'altra routine del PG (`Azione.stato`).
 Ogni innesco può essere `pubblico` (lo sanno tutti, D383) e può non avvisare (`avvisa` falso: scattato non è un
 avviso e non c'è niente da registrare).
 Una tabella (`innesco`), un motore (questo modulo), una rotta (`/api/inneschi`, routers/inneschi.py); le viste dei
@@ -119,6 +121,8 @@ class Azione:
     # D385: per un'azione i cui inneschi concedono (un evento): chi ne ha le concessioni adesso. Cambiare o togliere
     # l'innesco riallinea loro e chi le ha dopo (le abilità concesse hanno un'istanza: app/concessioni.py `allinea`)
     chi_tocca: Callable[[Session, Innesco], list] | None = None
+    # D390: lo stato di una sua voce del calendario all'ora data (una routine superata da un'altra), se l'azione lo dice
+    stato: Callable[[Session, Innesco, int], str] | None = None
 
 
 AZIONI: dict[str, Azione] = {}
@@ -132,7 +136,7 @@ def nuova_azione(a: Azione) -> Azione:
 
 def azioni() -> dict[str, Azione]:
     """I tipi di azione, con quelli dei sistemi che li portano (import locali: i sistemi usano questo modulo)."""
-    from . import eventi, regni, reputazione  # noqa: F401
+    from . import eventi, regni, reputazione, routine  # noqa: F401
     return AZIONI
 
 
@@ -500,6 +504,8 @@ def _voci_calendario(db: Session, f, lettore) -> list[dict]:
         for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, da):
             stato = ("scattato" if ora <= f.adesso and i.avvisa else
                      "ricorre" if ora > f.adesso and i.ogni_s else "")
+            if a.stato is not None:
+                stato = a.stato(db, i, ora) or stato
             out.append(CAL.voce(db, ora, a.genere, dato=("innesco", i.id), testo=testo, entita=ents, stato=stato,
                                 fine=ora + dur if dur else None))
     return out

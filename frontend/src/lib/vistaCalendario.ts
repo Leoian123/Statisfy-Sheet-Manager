@@ -21,7 +21,7 @@ export const AGENDA_GIORNI = 30;
 export const NOMI_GENERE: Record<GenereVoce, string> = {
   missione: "Missione", scadenza: "Scadenza", obiettivo: "Obiettivo fatto", innesco: "Innesco", evento: "Evento", mandato: "Fine di un mandato",
   vassallaggio: "Vassallaggio", relazione: "Relazione", storia: "Storia dei regni", reputazione: "Reputazione",
-  posizione: "Posizione", sessione: "Sessione",
+  posizione: "Posizione", sessione: "Sessione", routine: "Routine",
 };
 
 export const chiaveGiorno = (g: Giorno): string => `${g.anno}-${g.mese}-${g.giorno}`;

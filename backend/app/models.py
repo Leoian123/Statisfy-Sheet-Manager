@@ -23,9 +23,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up", "incantesimo", "missione", "evento")  # D6, D13 (revisione 0053): anche la proposta
-# di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088): l'evento del
-# mondo che un giocatore propone
+                   "class_up", "incantesimo", "missione", "evento", "routine")  # D6, D13 (revisione 0053): anche
+# la proposta di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088):
+# l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
@@ -3008,3 +3008,62 @@ class SessioneTavolo(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     numero: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
     ora_inizio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+_STATI_ROUTINE = ("proposta", "approvata", "rifiutata")
+
+
+class Routine(Base):
+    """**Il modello di una routine** (D381, D390; revisione 0094): un'abitudine di un PG, un ciclo di passi
+    (`RoutinePasso`) in un contesto (`contesto_id`: che cosa fa il PG in quel tempo, D15), con le condizioni di stop
+    (`stop`: [{risorsa_id, sotto_pct}], la routine si ferma quando una risorsa scende sotto quella percentuale del
+    massimo). Il Master approva il modello la prima volta (`stato`; la richiesta di decisione «routine» è `ticket_id`);
+    cambiare ciò che rende (contesto, passi, stop) lo rimette in approvazione. **Quando si fa** è un innesco con
+    l'azione «routine» (`innesco_id`, D358): una volta (una macro) o ricorrente, con la durata del blocco; due blocchi
+    dello stesso PG che si sovrappongono li ordina `priorita` (prevale il più alto). Le funzioni sono in
+    app/routine.py."""
+    __tablename__ = "routine"
+    __table_args__ = (CheckConstraint(_in("stato", _STATI_ROUTINE), name="stato"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    contesto_id: Mapped[int] = mapped_column(ForeignKey("contesto.voce_id"), index=True)
+    stato: Mapped[str] = mapped_column(String(12), nullable=False, default="proposta", server_default="proposta")
+    priorita: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    stop: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+    innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, unique=True)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    passi: Mapped[list["RoutinePasso"]] = relationship(order_by="RoutinePasso.ordine", cascade="all, delete-orphan",
+                                                      passive_deletes=True)
+
+
+class RoutinePasso(Base):
+    """**Un passo del ciclo di una routine** (D381, D390; revisione 0094): un gesto (D224). `abilita_id` = l'abilità
+    che il PG usa (vuota: solo il tempo che passa nel contesto, es. meditare); `specie_id` e `livello` = la preda, un
+    esemplare vero di quella specie a quel livello (finché non c'è la mappa lo scrive la routine); `oggetto_id` = la
+    fonte (un manuale); `durata_s` = quanto dura il passo (senza preda è obbligatoria: con una preda la dà lo scambio
+    di colpi)."""
+    __tablename__ = "routine_passo"
+    __table_args__ = (
+        UniqueConstraint("routine_id", "ordine"),
+        CheckConstraint("ordine >= 0", name="ordine"),
+        CheckConstraint("(specie_id IS NULL) = (livello IS NULL)", name="preda"),
+        CheckConstraint("livello IS NULL OR livello >= 1", name="livello"),
+        CheckConstraint("durata_s IS NULL OR durata_s > 0", name="durata_s"),
+        CheckConstraint("durata_s IS NOT NULL OR specie_id IS NOT NULL", name="quanto_dura"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    routine_id: Mapped[int] = mapped_column(ForeignKey("routine.id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False)
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
+                                                   index=True)
+    specie_id: Mapped[int | None] = mapped_column(ForeignKey("creatura.voce_id"), nullable=True, default=None,
+                                                  index=True)
+    livello: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
+                                                   index=True)
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)

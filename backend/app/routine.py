@@ -1,0 +1,499 @@
+"""**Le routine, passo R-1** (D381, D390; studio delle routine): il modello, l'approvazione, quando si fa.
+
+- **Il modello** (`Routine`, `RoutinePasso`, revisione 0094): un PG, un nome, un contesto (che cosa fa in quel tempo,
+  D15), un ciclo di passi (un gesto, D224: l'abilità, la preda con il suo livello, la fonte, la durata) e le condizioni
+  di stop. Tutto per id.
+- **L'approvazione** (D381): un modello scritto dal giocatore nasce `proposta`, con una richiesta di decisione
+  «routine» (D13); il Master la accetta (anche ritoccata) e il modello diventa `approvata`; rifiutata, la routine
+  resta ferma (`stato` la dice `rifiutata`). Il Master scrive modelli già approvati. **Cambiare ciò che rende**
+  (contesto, passi, stop) rimette in approvazione e ritira la richiesta di prima; il nome, l'orario, la ricorrenza e
+  la durata del blocco si cambiano liberi (D390).
+- **Quando si fa** (D358): un innesco con l'azione «routine», del PG, con la durata del blocco: una volta (una macro)
+  o ricorrente. Non avvisa: quando l'orologio ci passa sopra la routine si risolve (passi R-2, R-4).
+- **I blocchi che si sovrappongono** (D390): pianificare un blocco che si sovrappone a un'altra routine dello stesso
+  PG è rifiutato con l'elenco dei conflitti (`RoutineInConflitto`), finché chi pianifica non sceglie quale prevale
+  (`prevale`: «questa» o «altre»). La scelta è un ordine fra le routine del PG (`priorita`): in ogni blocco
+  sovrapposto vale la più alta, l'altra salta solo lì. Una una tantum che prevale toglie quindi un solo blocco
+  all'altra; una ricorrente che prevale vince su ogni istanza che si sovrappone (lo dice l'avviso del conflitto).
+- **L'agenda** (`agenda`): i blocchi di un PG in una finestra, con quelli superati da un'altra routine. Il calendario
+  mostra i blocchi come voci «routine» (la fonte degli inneschi), con lo stato «superata».
+
+Chi vede una routine: il giocatore le routine dei suoi PG, il Master tutte; nel calendario un altro PG la conosce solo
+se la visione gliela dà (partenza nulla, D381). Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import accesso, catalogo, decisioni
+from . import inneschi as IN
+from .models import Abilita, Character, Contesto, Creatura, Innesco, Oggetto, Routine, RoutinePasso, Ticket, User
+
+AZIONE = "routine"
+TIPO_DECISIONE = "routine"
+NOME_MAX = 120
+PASSI_MAX = 20
+STOP_MAX = 10
+GIORNO = 86400
+BLOCCO_MAX = 30 * GIORNO      # un blocco dura al più un mese di gioco
+ORIZZONTE = 360 * GIORNO      # quanto avanti si cercano i conflitti di un blocco ricorrente (un anno di gioco)
+PREVALE = ("questa", "altre")
+
+
+class RoutineNonValida(ValueError):
+    pass
+
+
+class NonPermesso(Exception):
+    """Il PG o la routine non è di chi chiede (404)."""
+
+
+class RoutineInConflitto(RoutineNonValida):
+    """Il blocco si sovrappone ad altre routine del PG: chi pianifica sceglie quale prevale (409)."""
+
+    def __init__(self, messaggio: str, conflitti: list[dict]):
+        super().__init__(messaggio)
+        self.conflitti = conflitti
+
+
+# ---------------------------------------------------------------- il modello
+
+class PassoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    abilita_id: int | None = None
+    specie_id: int | None = None
+    livello: int | None = Field(None, ge=1)
+    oggetto_id: int | None = None
+    durata_s: int | None = Field(None, ge=1, le=BLOCCO_MAX)
+
+
+class StopIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    risorsa_id: int
+    sotto_pct: int = Field(ge=1, le=99)
+
+
+class ContenutoRoutine(BaseModel):
+    """Il modello che il Master approva (D381): la routine, il nome, il contesto, i passi, gli stop. Accettato
+    ritoccato, il contenuto finale diventa il modello."""
+    model_config = ConfigDict(extra="forbid")
+    routine_id: int
+    nome: str = Field(min_length=1, max_length=NOME_MAX)
+    contesto_id: int
+    passi: list[PassoIn] = Field(min_length=1, max_length=PASSI_MAX)
+    stop: list[StopIn] = Field(default_factory=list, max_length=STOP_MAX)
+
+
+def _ora_reale() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _nome(nome) -> str:
+    n = " ".join(str(nome or "").split())
+    if not n:
+        raise RoutineNonValida("Una routine ha un nome.")
+    if len(n) > NOME_MAX:
+        raise RoutineNonValida(f"Il nome di una routine è lungo al più {NOME_MAX} caratteri.")
+    return n
+
+
+def _passi(db: Session, passi) -> list[PassoIn]:
+    try:
+        ps = [p if isinstance(p, PassoIn) else PassoIn.model_validate(p) for p in passi or []]
+    except ValidationError as e:
+        x = e.errors()[0]
+        raise RoutineNonValida(f"Passo non valido: {'.'.join(map(str, x['loc']))}: {x['msg']}.") from None
+    if not ps:
+        raise RoutineNonValida("Una routine ha almeno un passo.")
+    if len(ps) > PASSI_MAX:
+        raise RoutineNonValida(f"Una routine ha al più {PASSI_MAX} passi.")
+    for n, p in enumerate(ps, 1):
+        if (p.specie_id is None) != (p.livello is None):
+            raise RoutineNonValida(f"Passo {n}: una preda ha una specie e un livello.")
+        if p.durata_s is None and p.specie_id is None:
+            raise RoutineNonValida(f"Passo {n}: senza una preda serve quanto dura.")
+        if p.abilita_id is not None and db.get(Abilita, p.abilita_id) is None:
+            raise RoutineNonValida(f"Passo {n}: abilità non trovata.")
+        if p.specie_id is not None and db.get(Creatura, p.specie_id) is None:
+            raise RoutineNonValida(f"Passo {n}: specie non trovata.")
+        if p.oggetto_id is not None and db.get(Oggetto, p.oggetto_id) is None:
+            raise RoutineNonValida(f"Passo {n}: oggetto non trovato.")
+    return ps
+
+
+def _stop(db: Session, stop) -> list[dict]:
+    from . import risorse
+    try:
+        ss = [s if isinstance(s, StopIn) else StopIn.model_validate(s) for s in stop or []]
+    except ValidationError as e:
+        x = e.errors()[0]
+        raise RoutineNonValida(f"Condizione di stop non valida: {'.'.join(map(str, x['loc']))}: {x['msg']}.") \
+            from None
+    if len(ss) > STOP_MAX:
+        raise RoutineNonValida(f"Una routine ha al più {STOP_MAX} condizioni di stop.")
+    ids = {d["id"] for d in risorse.definizioni(db)}
+    visti = set()
+    for s in ss:
+        if s.risorsa_id not in ids:
+            raise RoutineNonValida("Condizione di stop: risorsa non trovata.")
+        if s.risorsa_id in visti:
+            raise RoutineNonValida("Condizione di stop: una sola per risorsa.")
+        visti.add(s.risorsa_id)
+    return [s.model_dump() for s in ss]
+
+
+def _contesto(db: Session, cid) -> int:
+    if cid is None or isinstance(cid, bool) or not isinstance(cid, int) or db.get(Contesto, cid) is None:
+        raise RoutineNonValida("Contesto non trovato.")
+    return cid
+
+
+def _scrivi_passi(db: Session, r: Routine, passi: list[PassoIn]) -> None:
+    r.passi.clear()
+    db.flush()  # i passi di prima si tolgono prima dei nuovi (l'ordine è unico per routine)
+    r.passi.extend(RoutinePasso(ordine=n, **p.model_dump()) for n, p in enumerate(passi))
+
+
+def _contenuto(r: Routine) -> dict:
+    return {"routine_id": r.id, "nome": r.nome, "contesto_id": r.contesto_id,
+            "passi": [{"abilita_id": p.abilita_id, "specie_id": p.specie_id, "livello": p.livello,
+                       "oggetto_id": p.oggetto_id, "durata_s": p.durata_s} for p in r.passi],
+            "stop": list(r.stop or [])}
+
+
+def _richiedi(db: Session, user: User, r: Routine, pg: Character, motivazione: str = "") -> None:
+    """Il modello va in approvazione: una richiesta nuova; quella di prima, se aperta, si ritira."""
+    vecchia = db.get(Ticket, r.ticket_id) if r.ticket_id is not None else None
+    if vecchia is not None and vecchia.status in decisioni.APERTE:
+        decisioni.ritira(db, vecchia, "Superata: la routine è cambiata e c'è una richiesta nuova.")
+    passi = "; ".join(_testo_passo(db, p) for p in r.passi)
+    testo = (f"{pg.name} propone la routine «{r.nome}» ({catalogo.nome(db, r.contesto_id) or 'contesto'}): {passi}."
+             + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
+             + "\n\nApprovata una volta, si ripete da sola: tempo, risorse, usi, esperienza e bottino si applicano; "
+               "il progresso delle abilità resta una proposta (D381).")
+    tk = decisioni.proponi(db, TIPO_DECISIONE, _contenuto(r),
+                           autore_tipo="master" if user.role == "master" else "giocatore", autore_id=user.id,
+                           titolo=f"Routine: {r.nome} ({pg.name})", testo=testo[:5000], char_id=pg.id)
+    r.stato = "proposta"
+    r.ticket_id = tk.id
+
+
+def _testo_passo(db: Session, p: RoutinePasso) -> str:
+    parti = []
+    if p.abilita_id is not None:
+        parti.append(catalogo.nome(db, p.abilita_id) or "un'abilità")
+    if p.specie_id is not None:
+        parti.append(f"contro {catalogo.nome(db, p.specie_id) or 'una specie'} di livello {p.livello}")
+    if p.oggetto_id is not None:
+        parti.append(f"con {catalogo.nome(db, p.oggetto_id) or 'un oggetto'}")
+    if p.durata_s is not None:
+        parti.append(f"per {durata_testo(p.durata_s)}")
+    return " ".join(parti) or "il tempo che passa"
+
+
+def durata_testo(s: int) -> str:
+    g, r = divmod(int(s), GIORNO)
+    h, r = divmod(r, 3600)
+    m, sec = divmod(r, 60)
+    pezzi = [f"{g} g"] * bool(g) + [f"{h} h"] * bool(h) + [f"{m} min"] * bool(m) + [f"{sec} s"] * bool(sec)
+    return " ".join(pezzi) or "0 s"
+
+
+def crea(db: Session, user: User, pg: Character, *, nome, contesto_id, passi, stop=None,
+         motivazione: str = "") -> Routine:
+    """Un modello nuovo per il PG: del Master già approvato, del giocatore in approvazione (D381)."""
+    r = Routine(pg_id=pg.id, nome=_nome(nome), contesto_id=_contesto(db, contesto_id), stop=_stop(db, stop) or None,
+                stato="approvata" if user.role == "master" else "proposta", priorita=0, creato_at=_ora_reale())
+    ps = _passi(db, passi)
+    db.add(r)
+    db.flush()
+    _scrivi_passi(db, r, ps)
+    db.flush()
+    if user.role != "master":
+        _richiedi(db, user, r, pg, motivazione)
+    db.flush()
+    return r
+
+
+def routine(db: Session, user: User, rid) -> Routine:
+    """Una routine di un PG di chi chiede (il Master: di un PG qualunque); altrimenti `NonPermesso`."""
+    r = accesso.per_id(db, Routine, rid)
+    pg = db.get(Character, r.pg_id) if r is not None else None
+    if r is None or pg is None or not accesso.vede(user, pg):
+        raise NonPermesso()
+    return r
+
+
+def modifica(db: Session, user: User, rid, *, motivazione: str = "", **campi) -> Routine:
+    """Cambia i campi inviati. Il nome è libero; contesto, passi e stop sono ciò che rende (D390): cambiati da un
+    giocatore rimettono il modello in approvazione (il Master li cambia e resta approvato)."""
+    r = routine(db, user, rid)
+    if "nome" in campi:
+        r.nome = _nome(campi["nome"])
+        if r.innesco_id is not None:
+            IN.modifica(db, r.innesco_id, testo=r.nome)
+    prima = _contenuto(r)
+    if "contesto_id" in campi:
+        r.contesto_id = _contesto(db, campi["contesto_id"])
+    if "stop" in campi:
+        r.stop = _stop(db, campi["stop"]) or None
+    if "passi" in campi:
+        _scrivi_passi(db, r, _passi(db, campi["passi"]))
+    db.flush()
+    dopo = _contenuto(r)
+    rende = any(prima[k] != dopo[k] for k in ("contesto_id", "passi", "stop"))
+    if rende and user.role != "master":
+        _richiedi(db, user, r, db.get(Character, r.pg_id), motivazione)
+    elif rende and r.stato != "approvata":
+        # il Master cambia il modello di una routine in attesa: lo approva così com'è (la richiesta si ritira)
+        tk = db.get(Ticket, r.ticket_id) if r.ticket_id is not None else None
+        if tk is not None and tk.status in decisioni.APERTE:
+            decisioni.ritira(db, tk, "Il Master ha cambiato e approvato la routine.")
+        r.stato = "approvata"
+    db.flush()
+    return r
+
+
+def elimina(db: Session, user: User, rid) -> None:
+    r = routine(db, user, rid)
+    tk = db.get(Ticket, r.ticket_id) if r.ticket_id is not None else None
+    if tk is not None and tk.status in decisioni.APERTE:
+        decisioni.ritira(db, tk, "La routine è stata tolta.")
+    if r.innesco_id is not None:
+        IN.elimina(db, r.innesco_id)
+    db.delete(r)
+    db.flush()
+
+
+def stato(db: Session, r: Routine) -> str:
+    """`approvata`, `proposta` (in attesa del Master) o `rifiutata` (la sua richiesta è stata respinta)."""
+    if r.stato == "proposta" and r.ticket_id is not None:
+        tk = db.get(Ticket, r.ticket_id)
+        if tk is not None and tk.status == "respinta":
+            return "rifiutata"
+    return r.stato
+
+
+def di_pg(db: Session, pg: Character) -> list[Routine]:
+    return list(db.scalars(select(Routine).where(Routine.pg_id == pg.id).order_by(Routine.id)))
+
+
+def _esegui(db: Session, tk: Ticket, c: ContenutoRoutine) -> dict:
+    """Accettata (anche ritoccata): il contenuto diventa il modello, approvato. Solo l'ultima richiesta della
+    routine vale."""
+    r = db.get(Routine, c.routine_id)
+    if r is None:
+        raise decisioni.DecisioneNonValida("La routine non c'è più.")
+    if r.ticket_id != tk.id:
+        raise decisioni.DecisioneNonValida("La routine è cambiata dopo questa richiesta: decide l'ultima.")
+    try:
+        r.nome = _nome(c.nome)
+        r.contesto_id = _contesto(db, c.contesto_id)
+        r.stop = _stop(db, c.stop) or None
+        _scrivi_passi(db, r, _passi(db, c.passi))
+    except RoutineNonValida as e:
+        raise decisioni.DecisioneNonValida(str(e)) from None
+    r.stato = "approvata"
+    if r.innesco_id is not None:
+        IN.modifica(db, r.innesco_id, testo=r.nome)
+    db.flush()
+    return {"routine_id": r.id, "nome": r.nome}
+
+
+decisioni.registra(TIPO_DECISIONE, ContenutoRoutine, _esegui)
+
+
+# ---------------------------------------------------------------- quando si fa: l'innesco «routine» (D358)
+
+def _valida_innesco(db: Session, i: Innesco) -> None:
+    if i.durata_s is None:
+        raise IN.InnescoNonValido("Il blocco di una routine ha una durata.")
+    if i.durata_s > BLOCCO_MAX:
+        raise IN.InnescoNonValido("Il blocco di una routine dura al più un mese di gioco.")
+    if i.ogni_s is not None and i.ogni_s < i.durata_s:
+        raise IN.InnescoNonValido("Un blocco ricorrente non può durare più di quanto passa fra una volta e l'altra.")
+
+
+def _avviso(db: Session, i: Innesco, n: int) -> str:
+    pt, pid = IN.proprietario(i)
+    return f"{IN.nome_entita(db, pt, pid)}: routine «{i.testo}»{IN.volte(n)}."
+
+
+def _registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
+    return {}
+
+
+def _di_innesco(db: Session, i: Innesco) -> Routine | None:
+    return db.scalar(select(Routine).where(Routine.innesco_id == i.id))
+
+
+def _stato_voce(db: Session, i: Innesco, ora: int) -> str:
+    """La voce del calendario di un blocco: «superata» se in quel blocco prevale un'altra routine del PG."""
+    r = _di_innesco(db, i)
+    if r is None:
+        return ""
+    return "superata" if _superata_da(db, r, ora, ora + int(i.durata_s or 0)) is not None else ""
+
+
+IN.nuova_azione(IN.Azione(AZIONE, ("pg",), ("durata_s",), _valida_innesco, _avviso, _registra, avvisa=False,
+                          genere="routine", stato=_stato_voce))
+
+
+def _sovrapposto(inizio: int, fine: int, prossima: int, ogni: int | None, durata: int) -> int | None:
+    """La prima ora di un blocco (alle `prossima` e ogni `ogni`, di `durata`) che si sovrappone a [inizio, fine);
+    None se nessuno."""
+    if ogni:
+        k = max(0, (inizio - durata - prossima) // ogni + 1)
+        ora = prossima + k * ogni
+    else:
+        ora = prossima
+    return ora if ora < fine and ora + durata > inizio else None
+
+
+def _pianificate(db: Session, pg_id: int) -> list[tuple[Routine, Innesco]]:
+    out = []
+    for r in db.scalars(select(Routine).where(Routine.pg_id == pg_id, Routine.innesco_id.is_not(None))
+                        .order_by(Routine.id)):
+        i = db.get(Innesco, r.innesco_id)
+        if i is not None and i.attivo and i.durata_s:
+            out.append((r, i))
+    return out
+
+
+def _sopra(a: Routine, b: Routine) -> bool:
+    """`a` prevale su `b`: priorità più alta; a parità la più recente."""
+    return (a.priorita, a.id) > (b.priorita, b.id)
+
+
+def _superata_da(db: Session, r: Routine, inizio: int, fine: int) -> Routine | None:
+    """La routine del PG che prevale su `r` nel blocco [inizio, fine), se c'è."""
+    for o, i in _pianificate(db, r.pg_id):
+        if o.id != r.id and _sopra(o, r) and _sovrapposto(inizio, fine, i.prossima_ora, i.ogni_s,
+                                                          int(i.durata_s)) is not None:
+            return o
+    return None
+
+
+def _conflitti(db: Session, r: Routine, prossima: int, ogni: int | None, durata: int) -> list[dict]:
+    """Le altre routine pianificate del PG con almeno un blocco che si sovrappone a uno di questa, entro
+    l'orizzonte (un anno di gioco da quando comincia, o da adesso)."""
+    from . import calendario as CAL
+    da = max(prossima, IN._adesso(db))
+    f = CAL.Finestra(da - durata, da + ORIZZONTE, IN._adesso(db))
+    mie = CAL.ricorrenze(prossima, ogni, f)
+    out = []
+    for o, i in _pianificate(db, r.pg_id):
+        if o.id == r.id:
+            continue
+        volte, prima = 0, None
+        for ora in mie:
+            x = _sovrapposto(ora, ora + durata, i.prossima_ora, i.ogni_s, int(i.durata_s))
+            if x is not None:
+                volte += 1
+                prima = ora if prima is None else prima
+        if volte:
+            out.append({"routine_id": o.id, "nome": o.nome, "ricorrente": bool(i.ogni_s), "volte": volte,
+                        "prima_ora": prima, "priorita": o.priorita})
+    return out
+
+
+def pianifica(db: Session, user: User, rid, *, prossima_ora=None, tra_s=None, ogni_s=None, durata_s=None,
+              prevale: str | None = None) -> Routine:
+    """Quando si fa la routine: un blocco di `durata_s` a `prossima_ora` (o fra `tra_s` secondi), una volta o ogni
+    `ogni_s`. Se si sovrappone ad altre routine del PG serve `prevale` (D390): «questa» la mette sopra a tutte quelle
+    in conflitto, «altre» sotto."""
+    r = routine(db, user, rid)
+    if durata_s is None:
+        raise RoutineNonValida("Quanto dura il blocco della routine.")
+    if prevale is not None and prevale not in PREVALE:
+        raise RoutineNonValida("Prevale «questa» o «altre».")
+    if prossima_ora is None:
+        if tra_s is None:
+            raise RoutineNonValida("Quando: un'ora dell'orologio o fra quanti secondi.")
+        if isinstance(tra_s, bool) or not isinstance(tra_s, int) or tra_s < 0:
+            raise RoutineNonValida("Fra quanti secondi: un intero non negativo.")
+        prossima_ora = IN._adesso(db) + tra_s
+    for v, cosa in ((prossima_ora, "L'ora"), (durata_s, "La durata")):
+        if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+            raise RoutineNonValida(f"{cosa} è un numero intero di secondi di gioco.")
+    if durata_s < 1 or durata_s > BLOCCO_MAX:
+        raise RoutineNonValida("Il blocco di una routine dura da un secondo a un mese di gioco.")
+    if ogni_s is not None and (isinstance(ogni_s, bool) or not isinstance(ogni_s, int) or ogni_s < durata_s):
+        raise RoutineNonValida("Un blocco ricorrente non può durare più di quanto passa fra una volta e l'altra.")
+    conflitti = _conflitti(db, r, prossima_ora, ogni_s, durata_s)
+    if conflitti and prevale is None:
+        nomi = ", ".join(f"«{c['nome']}»" for c in conflitti)
+        if ogni_s:
+            msg = (f"Il blocco si sovrappone a {nomi}. Scegli quale prevale: questa routine è ricorrente, se prevale "
+                   f"vince su ogni istanza che si sovrappone, non solo sulla prima.")
+        else:
+            msg = (f"Il blocco si sovrappone a {nomi}. Scegli quale prevale: questa è una tantum, se prevale "
+                   f"l'altra salta solo in questo blocco.")
+        raise RoutineInConflitto(msg, conflitti)
+    if conflitti:
+        pr = [c["priorita"] for c in conflitti]
+        r.priorita = max(pr) + 1 if prevale == "questa" else min(pr) - 1
+    campi = {"testo": r.nome, "prossima_ora": prossima_ora, "ogni_s": ogni_s, "durata_s": durata_s}
+    try:
+        if r.innesco_id is not None and db.get(Innesco, r.innesco_id) is not None:
+            IN.modifica(db, r.innesco_id, **campi, attivo=True)
+        else:
+            i = IN.crea(db, azione=AZIONE, proprietario={"tipo": "pg", "id": r.pg_id}, avvisa=False, pubblico=False,
+                        **campi)
+            r.innesco_id = i.id
+    except IN.InnescoNonValido as e:
+        raise RoutineNonValida(str(e)) from None
+    db.flush()
+    return r
+
+
+def togli_pianificazione(db: Session, user: User, rid) -> Routine:
+    """La routine non si fa più (il modello resta)."""
+    r = routine(db, user, rid)
+    if r.innesco_id is not None:
+        IN.elimina(db, r.innesco_id)
+        r.innesco_id = None
+    db.flush()
+    return r
+
+
+def agenda(db: Session, pg: Character, da: int, a: int) -> list[dict]:
+    """I blocchi delle routine del PG che toccano [da, a], in ordine: {routine_id, nome, inizio, fine, stato
+    (della routine), superata_da: {id, nome} | None}."""
+    from . import calendario as CAL
+    out = []
+    for r, i in _pianificate(db, pg.id):
+        dur = int(i.durata_s)
+        for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, CAL.Finestra(max(0, da - dur), a, IN._adesso(db))):
+            if ora + dur <= da:
+                continue
+            sopra = _superata_da(db, r, ora, ora + dur)
+            out.append({"routine_id": r.id, "nome": r.nome, "inizio": ora, "fine": ora + dur,
+                        "stato": stato(db, r),
+                        "superata_da": {"id": sopra.id, "nome": sopra.nome} if sopra is not None else None})
+    out.sort(key=lambda x: (x["inizio"], x["routine_id"]))
+    return out
+
+
+# ---------------------------------------------------------------- la risposta delle rotte
+
+def api(db: Session, r: Routine) -> dict:
+    i = db.get(Innesco, r.innesco_id) if r.innesco_id is not None else None
+    return {
+        "id": r.id, "pg_id": r.pg_id, "nome": r.nome, "stato": stato(db, r), "priorita": r.priorita,
+        "contesto": {"id": r.contesto_id, "nome": catalogo.nome(db, r.contesto_id) or ""},
+        "passi": [{"ordine": p.ordine, "abilita_id": p.abilita_id,
+                   "abilita": catalogo.nome(db, p.abilita_id) if p.abilita_id is not None else None,
+                   "specie_id": p.specie_id,
+                   "specie": catalogo.nome(db, p.specie_id) if p.specie_id is not None else None,
+                   "livello": p.livello, "oggetto_id": p.oggetto_id,
+                   "oggetto": catalogo.nome(db, p.oggetto_id) if p.oggetto_id is not None else None,
+                   "durata_s": p.durata_s, "testo": _testo_passo(db, p)} for p in r.passi],
+        "stop": list(r.stop or []),
+        "quando": IN.api(db, i) if i is not None else None,
+        "richiesta_id": r.ticket_id,
+    }

@@ -54,8 +54,8 @@ def _proponi(contenuto=None, autore_tipo="sistema", autore="master", char_id=Non
 
 def test_only_registered_types_are_active(client):
     # `combinazione_status` dal passo 6a; i quattro sulle abilità dal passo 7d (app/richieste_abilita.py)
-    # … e `voce_catalogo` dal passo 11 (app/richieste_catalogo.py); `incantesimo` dal pacchetto B (D6, D13); `missione` (D254); `evento` (D383)
-    assert decisioni.attivi() == ["combinazione_status", "evento", "evoluzione", "incantesimo", "miracolo", "missione", "specializzazione", "variante",
+    # … e `voce_catalogo` dal passo 11 (app/richieste_catalogo.py); `incantesimo` dal pacchetto B (D6, D13); `missione` (D254); `evento` (D383); `routine` (D390)
+    assert decisioni.attivi() == ["combinazione_status", "evento", "evoluzione", "incantesimo", "miracolo", "missione", "routine", "specializzazione", "variante",
                                   "voce_catalogo"]
     with SessionLocal() as db, pytest.raises(decisioni.DecisioneNonValida, match="non sono ancora attive"):
         decisioni.proponi(db, "class_up", {}, autore_tipo="giocatore", autore_id=_uid("giocatore1"), titolo="x")

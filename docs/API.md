@@ -397,6 +397,26 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   status terminati: Veleno.»).
   404 se un PG o il contesto non esiste (o è archiviato), 422 per durata o corpo non validi, 403 per i giocatori.
 
+## Le routine (`/api/routine`, D381, D390, revisione 0094)
+
+Il passo R-1: il modello, l'approvazione, quando si fa (`app/routine.py`). Una routine di un PG non suo è 404.
+- `GET /api/routine?pg_id=` → `[{id, pg_id, nome, stato: proposta|approvata|rifiutata, priorita, contesto: {id, nome},
+  passi: [{ordine, abilita_id, abilita, specie_id, specie, livello, oggetto_id, oggetto, durata_s, testo}],
+  stop: [{risorsa_id, sotto_pct}], quando: Innesco|null, richiesta_id}]`.
+- `POST /api/routine` (201) `{pg_id, nome, contesto_id, passi: [{abilita_id?, specie_id?, livello?, oggetto_id?,
+  durata_s?}], stop?: [{risorsa_id, sotto_pct (1–99)}], motivazione?}`: del giocatore nasce `proposta` con una
+  richiesta di decisione «routine» (il contenuto è il modello, accettabile ritoccato); del Master `approvata`. 422
+  per un passo senza preda né durata, una preda senza livello, un id che non c'è.
+- `PATCH /api/routine/{id}` (i campi inviati: `nome`, `contesto_id`, `passi`, `stop`, `motivazione`): il nome è
+  libero; contesto, passi e stop del giocatore rimettono in approvazione (la richiesta di prima si ritira).
+- `DELETE /api/routine/{id}` (204): il modello e il suo blocco.
+- `PUT /api/routine/{id}/quando` `{prossima_ora | tra_s, ogni_s?, durata_s, prevale?: questa|altre}`: un innesco
+  «routine» del PG. **409** `{detail, conflitti: [{routine_id, nome, ricorrente, volte, prima_ora, priorita}]}` se il
+  blocco si sovrappone ad altre routine del PG e manca `prevale`. `DELETE /api/routine/{id}/quando`: non si fa più.
+- `GET /api/routine/agenda?pg_id=&da=&a=` (di partenza da adesso a 7 giorni dopo, al più un anno) → `{adesso, da, a,
+  blocchi: [{routine_id, nome, inizio, fine, stato, superata_da: {id, nome}|null}]}`. Nel calendario i blocchi sono
+  voci «routine», con `stato` «superata» dove prevale un'altra routine.
+
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
   `PATCH /api/campaign/quests/{id}` non ci sono più (D244, revisione 0060): vedi «Missioni».

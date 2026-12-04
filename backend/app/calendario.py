@@ -30,7 +30,7 @@ PRIMA_S = 30 * GIORNO         # la finestra di partenza: un mese prima dell'ades
 DOPO_S = 90 * GIORNO          # …e tre mesi dopo
 
 GENERI = ("missione", "scadenza", "obiettivo", "innesco", "evento", "mandato", "vassallaggio", "relazione",
-          "storia", "reputazione", "posizione", "sessione")
+          "storia", "reputazione", "posizione", "sessione", "routine")
 MISURE = ("reputazione", "possedimenti")  # i delta che le fonti conoscono (D387)
 
 

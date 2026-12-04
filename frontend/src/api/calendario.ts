@@ -8,7 +8,7 @@ import type { Ticket } from "./tickets";
 export interface DataLetta { secondi: number; testo: string; date: { calendario_id: number; testo: string }[] }
 
 export type GenereVoce = "missione" | "scadenza" | "obiettivo" | "innesco" | "evento" | "mandato" | "vassallaggio" | "relazione"
-  | "storia" | "reputazione" | "posizione" | "sessione";
+  | "storia" | "reputazione" | "posizione" | "sessione" | "routine";
 
 export interface EntitaVoce { tipo: string; id: number; nome: string }
 /** D387: ciò che una voce cambia e la fonte conosce (la reputazione verso qualcuno, un possedimento che passa) */
