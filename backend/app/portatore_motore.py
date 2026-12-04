@@ -10,6 +10,9 @@ Il motore (`engine.py`) non tocca il database. Questo modulo è il solo punto ch
   scrittori unici che esistono già (`risorse`, `status_istanze`, `ricariche`, `creature`). Non scrive mai una tabella
   da sé e non fa commit.
 
+**Le abilità di un esemplare (D400)** sono quelle della sua specie (istanze vincolate, `famigli`) e le sue: il nucleo
+le carica come per un personaggio, e ricariche e storico d'uso stanno sull'esemplare. Le statistiche no (D205).
+
 **Nessun caso per tipo di portatore (D112, D119).** Le differenze volute stanno nel contesto (`Pezzi`), mai nel tipo:
 fuori dagli scontri lo stato porta solo le passive (D202) e chi arriva a 0 HP resta vivo (scelta 3620). Ciò che un
 portatore non ha (le statistiche di un esemplare, D205; le abilità del catalogo di un esemplare; una plancia per la
@@ -77,10 +80,31 @@ def nome_di(p: Portatore) -> str:
     return SI.nome_di(p)
 
 
-def _ha_abilita(p: Portatore) -> bool:
-    """Il portatore ha una scheda: statistiche e abilità del catalogo (`pg_abilita` è di PG e PNG; un esemplare di
-    creatura non ne ha, D205)."""
+def _ha_scheda(p: Portatore) -> bool:
+    """Il portatore ha una scheda con le statistiche (PG e PNG; un esemplare non ne ha, D205: le sue sono quelle
+    della scala del suo livello)."""
     return type(p) in PA.COLONNA and p.id is not None
+
+
+def _ha_abilita(p: Portatore) -> bool:
+    """Il portatore ha abilità del catalogo, con le loro ricariche e il loro storico d'uso: un PG, un PNG o (D400) un
+    esemplare di creatura, che usa quelle della sua specie (le sue istanze vincolate, `famigli`) e le sue."""
+    return type(p) in PA.COLONNE_ISTANZA and p.id is not None
+
+
+def morto(p: Portatore) -> bool:
+    """D399: chi è **morto**, non solo a terra: un PG o un PNG con la morte segnata dal Master (`death`), un esemplare
+    non più vivo (un pet muore a 0 HP, scelta 4975). Una cura rialza chi è a terra, mai chi è morto."""
+    if isinstance(p, CreaturaIstanza):
+        return not p.viva
+    return bool(getattr(p, "death", None))
+
+
+def _segna_morto(p: Portatore, cb: dict) -> None:
+    if morto(p):
+        cb["morto"] = True
+    else:
+        cb.pop("morto", None)
 
 
 def livello_di(p: Portatore) -> int:
@@ -151,7 +175,7 @@ def creature_da_righe(rows: list[dict], ref="x", k: int = 0, taken: set | None =
 def _valori(p: Portatore, ri: dict) -> tuple[dict, dict, dict]:
     """Statistiche di combattimento dalla funzione unica (passo 8). Chi non ha statistiche (`scala`: un PNG scritto a
     mano, un esemplare) ha quelle della scala del suo livello (D233, D238)."""
-    stat_vals, calc, tetti = rules.valori_scheda(ri) if _ha_abilita(p) else ({}, {}, {})
+    stat_vals, calc, tetti = rules.valori_scheda(ri) if _ha_scheda(p) else ({}, {}, {})
     if ri.get("scala"):
         stat_vals = {**stat_vals, **rules.scala_del_livello(livello_di(p))["stat_vals"]}
     return stat_vals, calc, tetti
@@ -255,6 +279,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     cb["portatore"] = chiave_di(p)
     if pezzi.vivo_a_zero:
         cb["vivo"] = True
+    _segna_morto(p, cb)
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)
     c = Caricato(p, cid, pezzi)
@@ -330,6 +355,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
         cb["vivo"] = True
     elif rules.num(cb.get("hp")) > 0 and not cb.get("vivo", True) and not getattr(p, "death", None):
         cb["vivo"] = True  # rialzato fuori dallo scontro
+    _segna_morto(p, cb)
     cb["posizione"] = posizione_di(p) if hasattr(p, "combat") else cb.get("posizione") or "Mischia"
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)

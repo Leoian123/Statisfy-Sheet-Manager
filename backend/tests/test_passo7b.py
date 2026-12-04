@@ -130,12 +130,12 @@ def test_routes_are_master_only(client, master, p1):
 def test_instance_points_to_the_definition_and_copies_nothing(client, master, p1, p2):
     """D1: l'istanza ha solo i dati suoi; nome e meccanica si leggono dalla definizione, ogni volta."""
     c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo Arcano", descrizione="Un dardo di forza", sfere=[sfera(c, "Vis")], mech=DARDO)
+    dardo = nuova(client, master, "incantesimo", "Saetta Arcana", descrizione="Un dardo di forza", sfere=[sfera(c, "Vis")], mech=DARDO)
     assert scheda(client, master)["abilita"] == []
     r = dai(client, master, dardo)
     a = nodo(r)
     assert (a["abilita_id"], a["parent_id"], a["profondita"], a["nome"], a["tipo"], a["descrizione"]) == \
-        (dardo, None, 0, "Dardo Arcano", "incantesimo", "Un dardo di forza")
+        (dardo, None, 0, "Saetta Arcana", "incantesimo", "Un dardo di forza")
     assert (a["grado"], a["pct"], a["cicli_chiusi"], a["usi"], a["x"], a["sfere"]) == (1, 0, 0, 0, 10, ["Vis"])
     assert a["acquisita_at"] and a["varianti"] == [] and a["specializzazioni"] == [] and a["mech_base"] is True
     assert a["mech"] == una(cat(client, master), dardo)["mech"] and "2d6 Vis" in a["mech_testo"]
@@ -321,10 +321,10 @@ def test_a_skill_has_no_variants(client, master):
 def test_a_specialization_is_born_only_when_a_cycle_closes(client, master):
     """D2, D11: serve il grado X della definizione (10 se non indicato). Nascendo chiude il ciclo."""
     c = cat(client, master)
-    lunga = dai(client, master, nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")], mech=DARDO))["id"]
+    lunga = dai(client, master, nuova(client, master, "incantesimo", "Saetta Arcana", sfere=[sfera(c, "Vis")], mech=DARDO))["id"]
     corta = dai(client, master, nuova(client, master, "skill", "Arte Breve", x_ciclo=5), grado=4, pct=99)["id"]
     r = particolare(client, master, lunga, "specializzazioni", BONUS, 422)
-    assert "nasce solo alla chiusura di un ciclo: «Dardo Arcano» è al grado 1, il ciclo si chiude al grado 10" in r["detail"]
+    assert "nasce solo alla chiusura di un ciclo: «Saetta Arcana» è al grado 1, il ciclo si chiude al grado 10" in r["detail"]
     imposta(client, master, lunga, grado=9, pct=100)
     assert "è al grado 9" in particolare(client, master, lunga, "specializzazioni", BONUS, 422)["detail"]
     assert "il ciclo si chiude al grado 5" in particolare(client, master, corta, "specializzazioni", BONUS, 422)["detail"]
@@ -374,7 +374,7 @@ def test_a_miracle_variant_is_granted_only_by_a_master(client, master, p1):
     c = cat(client, master)
     cura = dai(client, master, nuova(client, master, "miracolo", "Mano che Risana", dio_id=dio(c, "Luxor"),
                                      mech=M(EFF("cura", F("fissa", min=20), lato="alleato"), tipo="miracolo")))["id"]
-    dardo = dai(client, master, nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")], mech=DARDO))["id"]
+    dardo = dai(client, master, nuova(client, master, "incantesimo", "Saetta Arcana", sfere=[sfera(c, "Vis")], mech=DARDO))["id"]
     with SessionLocal() as db:
         giocatore = db.scalar(select(User).where(User.role == "player").order_by(User.id))
         il_master = db.scalar(select(User).where(User.role == "master"))
@@ -407,7 +407,7 @@ def test_a_miracle_variant_is_granted_only_by_a_master(client, master, p1):
 def test_a_particolarita_only_adds_to_the_base(client, master):
     """D1: nessuna particolarità può togliere o riscrivere campi della base. L'abilità effettiva si calcola in lettura."""
     c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")], mech=DARDO)
+    dardo = nuova(client, master, "incantesimo", "Saetta Arcana", sfere=[sfera(c, "Vis")], mech=DARDO)
     iid = dai(client, master, dardo)["id"]
     base = una(cat(client, master), dardo)["mech"]
     for vietato, nome in ((("costi", [{"risorsa": "MP", "valore": 1}]), "i costi"), (("tipo", "passiva"), "il tipo"),
@@ -458,7 +458,7 @@ def test_a_particolarita_only_adds_to_the_base(client, master):
     assert nodo(r.json(), iid)["varianti"] == [] and una(cat(client, master), v["abilita_id"])["nome"] == "Dardo che insegue il bersaglio"
     # senza un nome, quello di partenza dice di che cosa e di chi è la variante
     r = particolare(client, master, iid, "varianti", INSEGUE)
-    assert "Dardo Arcano: variante di" in nodo(r, iid)["varianti"][0]["abilita"]["nome"]
+    assert "Saetta Arcana: variante di" in nodo(r, iid)["varianti"][0]["abilita"]["nome"]
 
 
 def test_effective_mechanics_is_pure_and_tolerant():

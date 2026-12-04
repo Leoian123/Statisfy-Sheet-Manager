@@ -292,19 +292,34 @@ def test_overheal_becomes_shield():
     assert con_nome(p2, "Scudo")[0]["valore"] == 30
 
 
-def test_a_heal_on_a_downed_ally_is_refused_not_moved_to_the_caster():
-    """Prova «Serata», B1: una cura su un alleato a terra non va in silenzio a chi la lancia (mentre il registro dice
-    «su» l'alleato): si rifiuta, come per un nemico a terra. Senza un alleato scelto va ancora su chi lancia."""
+def test_d399_a_heal_on_a_downed_ally_raises_them_a_dead_one_is_refused():
+    """D399 (supera la correzione della prova «Serata», B1): una cura su un alleato a terra, non morto, lo rialza con
+    gli HP che gli dà; non va mai in silenzio a chi la lancia. Su un alleato morto (`morto`: la morte data dal Master,
+    un esemplare non più vivo) si rifiuta. Senza un alleato scelto va ancora su chi lancia."""
     s = base_state([ab("Cura", TPL[5], 1)])
     p1, p2 = s["combattenti"]["p1"], s["combattenti"]["p2"]
     p1["hp"], p2["hp"], p2["vivo"] = 1000, 0, False
     prima = copy.deepcopy(s)
+    use(s, "Cura", ["p2"], tiri={"cura:a.0:p2": 20})
+    p2 = s["combattenti"]["p2"]
+    assert p2["vivo"] and p2["hp"] > 0 and s["combattenti"]["p1"]["hp"] == 1000
+    assert any("Corax si rialza." in r["t"] for r in s["registro"])
+    s = copy.deepcopy(prima)
+    s["combattenti"]["p2"]["morto"] = True
     with pytest.raises(E.EngineError, match="Corax è a terra: non può essere scelto come bersaglio."):
         use(s, "Cura", ["p2"], tiri={"cura:a.0:p2": 20})
-    assert p1["hp"] == 1000
     s = prima
     use(s, "Cura", [], tiri={"cura:a.0:p1": 20})
     assert s["combattenti"]["p1"]["hp"] > 1000
+
+
+def test_d399_a_heal_fully_cancelled_by_anti_heal_leaves_the_ally_down():
+    s = base_state([ab("Cura", TPL[5], 1)])
+    p2 = s["combattenti"]["p2"]
+    E.add_status(ctx(s), s["combattenti"]["n1"], p2, "Ferita grave", valore=100, turni=3)
+    p2["hp"], p2["vivo"] = 0, False
+    use(s, "Cura", ["p2"], tiri={"cura:a.0:p2": 20})
+    assert not s["combattenti"]["p2"]["vivo"] and s["combattenti"]["p2"]["hp"] == 0
 
 
 def test_anti_heal_halves_heals():

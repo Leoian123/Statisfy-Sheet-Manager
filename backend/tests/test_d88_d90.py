@@ -119,7 +119,8 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         # D391 (revisione 0095): il backlash
         *((regole.PREFISSO_BACKLASH + "peso_" + k, v, v) for k, v in regole.BACKLASH_PESI.items()),
         (regole.BACKLASH_PCT_PER_PUNTO, 10.0, 10.0), (regole.BACKLASH_MOLT_LIVELLO, 2.0, 2.0), (regole.BACKLASH_BASE, 0.0, 0.0),
-        *((regole.PREFISSO_BACKLASH + f"fascia_{k}_max", v, v) for k, v in regole.BACKLASH_SOGLIE.items())]
+        *((regole.PREFISSO_BACKLASH + f"fascia_{k}_max", v, v) for k, v in regole.BACKLASH_SOGLIE.items()),
+        *((k, v, v) for k, v in regole.MAGIA_DIVISORE.items())]  # D398 (revisione 0098): il divisore magico
     assert client.get("/api/regole", headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 0.5}, headers=master).status_code == 422

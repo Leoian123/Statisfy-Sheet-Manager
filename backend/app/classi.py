@@ -31,7 +31,9 @@ Nessuna funzione qui fa `commit`.
 from __future__ import annotations
 
 import copy
+import importlib.util
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from sqlalchemy import select
@@ -547,8 +549,8 @@ def _descrizione_seed(k: Mapping) -> str:
 # Le quattro classi che il programma offriva alla creazione (`rules.CLASSES`) sono i dati iniziali del catalogo (D6):
 # non sono più l'autorità su cosa esiste. Ognuna si può scegliere alla creazione e concede il suo equipaggiamento
 # iniziale come oggetti del catalogo (D170: le stesse definizioni che la revisione 0050 scrive nei DB esistenti,
-# `oggetti.da_equip_di_prima`); l'abilità iniziale è scritta nella descrizione (la sua definizione nel catalogo delle abilità non c'è:
-# vedi DOMANDE_IN_SOSPESO, «Passo 11»). «Mago» è la sola che il programma di prima riconosceva come classe di
+# `oggetti.da_equip_di_prima`); l'abilità iniziale è scritta nella descrizione. Per il Mago (D397) è anche nel catalogo:
+# «Dardo arcano» e la conoscenza di Vis, concessi al grado I (`assicura_mago`, revisione 0098). «Mago» è la sola che il programma di prima riconosceva come classe di
 # incantatori: **concede la passiva «Incantatore»** (`concede_incantatore`; D83), non vincolata come ogni concessione
 # che non dichiara altro (D80). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
 # 0026 (la passiva, la concessione e `scelta_creazione`) nei DB esistenti: contratto provato da un test.
@@ -569,3 +571,23 @@ def assicura_seed(db: Session) -> list[Classe]:
             out.append(crea(db, s["nome"], descrizione=s["descrizione"], scelta_creazione=s["scelta_creazione"],
                             concessioni=concede))
     return out
+
+
+def _revisione_0098():
+    """La revisione che porta il seme del Mago e del nucleo magico (D397, D398): un dato solo per i DB nuovi e quelli
+    migrati, come il backlash (app/backlash.py)."""
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0098_mago_nucleo_esemplari.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0098", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def assicura_mago(db: Session) -> dict:
+    """D397, D398: l'incantesimo «Dardo arcano», le concessioni della classe «Mago» (la conoscenza di Vis e il Dardo,
+    al grado I, non vincolate) e la skill «Nucleo magico» con il suo flag, su un DB che non li ha (dopo le classi): lo
+    stesso seme della revisione 0098. Ritorna {dardo, nucleo} (id)."""
+    db.flush()
+    ids = _revisione_0098().semina(db.connection())
+    memo.dimentica(db)
+    return ids

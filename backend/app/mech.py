@@ -359,7 +359,7 @@ class Mech(_M):
     timing: Literal[tuple(TIMINGS)] = "mio_turno"  # type: ignore[valid-type]
     azione: Literal[tuple(ACTIONS)] = "principale"  # type: ignore[valid-type]
     durata: Durata = Field(default_factory=Durata)
-    tiro_colpire: bool = True  # False = colpisce sempre (dardo magico)
+    tiro_colpire: bool = True  # False = colpisce sempre (Dardo arcano)
     rischio: Pct = 0  # % di contraccolpo al lancio
     etichette: list[Short] = Field(default_factory=list, max_length=12)
     effetti: list[Effetto] = Field(default_factory=list, max_length=MAX_EFFECTS)

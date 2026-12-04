@@ -138,6 +138,8 @@ class Character(Base):
     # D330, D333 (revisione 0071): niente `gilda` né `reputation`. La gilda è un'appartenenza a un'organizzazione
     # (`appartenenza`, app/organizzazioni.py), la reputazione una riga per bersaglio (`reputazione`, app/reputazione.py)
     profile: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)  # età, aspetto, alleanze…
+    # D398 (revisione 0098): niente `magia` (nucleo e talenti scritti a mano): il nucleo è la skill con il flag
+    # `nucleo_magico`, con i suoi gradi (app/serialize.py `magia_di`)
     # Passo 11: la razza è una voce del catalogo (solo app/razze.py la scrive); le classi stanno in `pg_classe`
     # (app/classi.py). I testi scritti prima del catalogo (`classe`, `profile.razza`) non ci sono più (D107).
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
@@ -146,7 +148,6 @@ class Character(Base):
         order_by="PgStatistica.ordine", cascade="all, delete-orphan", lazy="selectin")
     # D161, D59 (revisione 0049): niente `item_bonus` né `equip` (i valori scritti a mano dal Master): ciò che un
     # oggetto dà arriva con il pacchetto B degli oggetti, come ogni altra fonte
-    magia: Mapped[dict] = mapped_column(JSON, default=dict)
     # Passo 4: le risorse attuali stanno in `pg_risorsa` (solo app/risorse.py le legge e le scrive).
     righe_risorsa: Mapped[list["PgRisorsa"]] = relationship(
         order_by="PgRisorsa.risorsa_id", cascade="all, delete-orphan", lazy="selectin")
@@ -1505,7 +1506,8 @@ class UsoAbilita(Base):
 class Ricarica(Base):
     """La ricarica di un'abilità per un personaggio (D39, D73, D86): **una riga per portatore e abilità**, mai per
     istanza. Tutte le istanze della stessa abilità condividono la riga: usarne una mette in ricarica l'abilità,
-    qualunque istanza si scelga dopo (D86). Il portatore è un PG o un PNG: esattamente uno. L'abilità si indica per id
+    qualunque istanza si scelga dopo (D86). Il portatore è un PG, un PNG o (D400, revisione 0098) un esemplare di
+    creatura: esattamente uno. L'abilità si indica per id
     della definizione, mai per nome.
     - `secondi`: il tempo di gioco che manca (D15). Lo fa scalare solo il tempo che passa per il portatore
       (`avanza_tempo`, e a fine turno il motore di combattimento): nessun uso dell'ora reale.
@@ -1520,7 +1522,8 @@ class Ricarica(Base):
     __table_args__ = (
         UniqueConstraint("pg_id", "abilita_id"),
         UniqueConstraint("npc_id", "abilita_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("creatura_id", "abilita_id"),  # D400 (revisione 0098)
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
         CheckConstraint("secondi >= 0", name="secondi"),
         CheckConstraint("usi >= 0", name="usi"),
         CheckConstraint("secondi > 0 OR usi > 0", name="in_corso"),
@@ -1529,6 +1532,8 @@ class Ricarica(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
     secondi: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     lunga: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -1538,7 +1543,7 @@ class Ricarica(Base):
 class PassivaSpesa(Base):
     """**Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri** (D215, §13.1 di D113): ciò che il
     comportamento ha già consumato e non è ancora tornato. Come la ricarica è dell'abilità, non dell'istanza (D86):
-    una riga per portatore e abilità, un PG o un PNG (esattamente uno). Torna intero solo quando lo scudo si esaurisce
+    una riga per portatore e abilità, un PG, un PNG o un esemplare (D400; esattamente uno). Torna intero solo quando lo scudo si esaurisce
     (è un uso: parte la ricarica scritta nella meccanica) o quando la ricarica di quell'abilità finisce; finché non
     torna la riga resta, anche se il portatore perde l'abilità (come la ricarica, D97). Solo app/ricariche.py la
     scrive."""
@@ -1546,13 +1551,16 @@ class PassivaSpesa(Base):
     __table_args__ = (
         UniqueConstraint("pg_id", "abilita_id"),
         UniqueConstraint("npc_id", "abilita_id"),
-        CheckConstraint("(pg_id IS NULL) <> (npc_id IS NULL)", name="portatore"),
+        UniqueConstraint("creatura_id", "abilita_id"),  # D400 (revisione 0098)
+        CheckConstraint(_UN_PORTATORE, name="portatore"),
         CheckConstraint("scudo > 0", name="scudo"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), index=True)
     scudo: Mapped[float] = mapped_column(Float, nullable=False)
 

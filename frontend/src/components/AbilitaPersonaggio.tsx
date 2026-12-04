@@ -599,8 +599,8 @@ function ChiudiCiclo({ a, cat, nome, busy, errore, chiudi, onSalva }: {
         <button type="button" className="btn icon ghost" aria-label="Chiudi senza salvare" onClick={chiudi}>✕</button>
       </div>
       <div className="mc-dlgb stack">
-        <p className="small muted">«{a.nome}» è al grado {romano(a.grado)}: la specializzazione di questo ciclo concede a {nome} un'abilità del catalogo, passiva o attiva. L'abilità compare fra le sue, con il suo nome, e la perde solo se la specializzazione viene tolta. Salvando il ciclo si chiude: «{a.nome}» resta al grado {romano(a.grado)}, padroneggiata per sempre. Per un nuovo ciclo il personaggio torna ai fondamentali.</p>
-        <ScegliAbilitaConcessa id="pa-sc" cat={cat} via={via} onVia={setVia} abilitaId={abilitaId} onAbilita={setAbilitaId}
+        <p className="small muted">«{a.nome}» è al grado {romano(a.grado)}: la specializzazione di questo ciclo concede a {nome} un'abilità del catalogo, passiva o attiva, oppure un ramo di «{a.nome}» con i suoi gradi (una teoria, D396). L'abilità compare fra le sue, con il suo nome, e la perde solo se la specializzazione viene tolta. Salvando il ciclo si chiude: «{a.nome}» resta al grado {romano(a.grado)}, padroneggiata per sempre. Per un nuovo ciclo il personaggio torna ai fondamentali.</p>
+        <ScegliAbilitaConcessa id="pa-sc" cat={cat} via={via} onVia={setVia} abilitaId={abilitaId} onAbilita={setAbilitaId} ramoDi={a.abilita_id}
           m={m} set={(p) => setM((x) => ({ ...x, ...p }))} mods={mods} setMods={setMods} flags={flags} setFlags={setFlags} disabled={busy} />
         {a.tipo === "miracolo" && (
           <div className="field"><label className="label" htmlFor="pa-dio" title="Solo una nota: non ha effetti sulle regole">Il rapporto con {a.dio ?? "il dio"} (facoltativo)</label>

@@ -313,7 +313,7 @@ def templates(flag_di: Callable[[Any], Iterable[str]] | None = None) -> list[dic
 _INVIS = {"soggetto": "se", "test": "ha_status", "status": "Invisibile"}
 _VIS = {"soggetto": "se", "test": "non_ha_status", "status": "Invisibile"}
 CLASS_MECH: dict[str, dict] = {
-    "dardo magico": M(E("danno", F(tipo="Vis")), mp=20, tiro_colpire=False, cooldown={"valore": 1, "unita": "turni"},
+    "dardo arcano": M(E("danno", F(tipo="Vis")), mp=20, tiro_colpire=False, cooldown={"valore": 1, "unita": "turni"},
                       etichette=["Vis", "Proiettile"]),
     "attacco possente": M(E("danno", F("arma", tipo="fisico"), scaling=[{"da": "grado", "passo": 50, "max": 50}]),
                           tipo="skill", mp=15, cooldown={"valore": 3, "unita": "turni"}),

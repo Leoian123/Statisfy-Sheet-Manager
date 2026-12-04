@@ -67,6 +67,10 @@ X_PREDEFINITO = 10  # il grado X di una voce che non ne indica uno (D11)
 FLAG = catalogo.FLAG_PER_TIPO["abilita"]
 FLAG_INCANTATORE = "incantatore"
 TIPO_CON_FLAG = "passiva"
+# D398: un flag che dice che cosa è **un'abilità con gradi**, non chi la possiede: il nucleo magico è una skill, e il
+# suo grado conta (app/serialize.py, `magia_di`). Sta solo sul tipo indicato; ogni altro flag solo su una passiva
+FLAG_NUCLEO_MAGICO = "nucleo_magico"
+FLAG_DI_TIPO = {FLAG_NUCLEO_MAGICO: "skill"}
 TIPO_CON_CONDIZIONE = "passiva"  # D112: il solo tipo di abilità che ha una condizione d'uso (`vale_usando_id`)
 # Il tipo scritto dentro la meccanica (app/mech.KINDS) che ogni tipo di abilità ammette; il primo è il predefinito.
 _MECH_TIPI = {"incantesimo": ("incantesimo", "passiva"), "miracolo": ("miracolo", "passiva"),
@@ -1083,8 +1087,12 @@ def _flags(tipo: str, flags) -> list[str]:
         voluti = catalogo.flag_scelti(flags or (), FLAG)
     except catalogo.VoceNonValida as e:
         raise AbilitaNonValida(str(e)) from None
-    if voluti and tipo != TIPO_CON_FLAG:
-        raise AbilitaNonValida("Solo un'abilità passiva porta un flag di comportamento: dice che cosa è chi la possiede.")
+    for f in voluti:
+        if FLAG_DI_TIPO.get(f, TIPO_CON_FLAG) != tipo:
+            if f in FLAG_DI_TIPO:
+                raise AbilitaNonValida(f"Il flag «{catalogo.FLAGS[f]}» sta solo su una {NOMI_TIPI[FLAG_DI_TIPO[f]].lower()}.")
+            raise AbilitaNonValida("Solo un'abilità passiva porta un flag di comportamento: dice che cosa è chi la "
+                                   "possiede.")
     return voluti
 
 

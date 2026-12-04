@@ -19,7 +19,7 @@ from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, Dio, IncantesimoSfera, Sfera, Voce
-from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH
+from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO
 from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import SKILL, save
 from test_passo6c3 import usa
@@ -83,7 +83,7 @@ def controlla_seed(db) -> None:
     assert {c["nome"]: c["alias"] for c in cats} == {c["nome"]: c["alias"] for c in abilita.SEED_CATEGORIE}
     assert not any(c["archiviata"] for c in cats)
     # passo 9: tests/test_passo9.py; il miracolo di partenza (D61): tests/test_d61_d73.py; «Incantatore» (D83): tests/test_d83.py
-    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9 + MIRACOLI_SEED + PASSIVE_D83 + PASSIVE_D112 + PASSIVE_BACKLASH]
+    defs = [d for d in abilita.definizioni(db) if d["nome"] not in ABILITA_PASSO9 + MIRACOLI_SEED + PASSIVE_D83 + PASSIVE_D112 + PASSIVE_BACKLASH + ABILITA_MAGO]
     sfere = {s.voce_id: s for s in db.scalars(select(Sfera))}
     assert len(defs) == len(sfere) == 10 and {d["sfera_id"] for d in defs} == set(sfere)
     cat_sfere = next(c for c in cats if c["nome"] == "Sfera della magia")
@@ -122,8 +122,8 @@ def test_today_sheet_abilities_are_not_converted(client, master):
     """D59, D107: le abilità che erano scritte sulle schede non sono entrate nel catalogo."""
     with SessionLocal() as db:
         # solo le conoscenze delle sfere, più la passiva e l'attiva di «Re dei Giochi» (passo 9) e «Cura» (D61)
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83) + len(PASSIVE_D112) + len(PASSIVE_BACKLASH)
-        assert db.scalar(select(func.count()).select_from(IncantesimoSfera)) == 0
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83) + len(PASSIVE_D112) + len(PASSIVE_BACKLASH) + len(ABILITA_MAGO)
+        assert db.scalar(select(func.count()).select_from(IncantesimoSfera)) == 1  # D397: «Dardo arcano» (Vis)
 
 
 # ---------------------------------------------------------------- API: permessi
@@ -301,12 +301,12 @@ def test_skill_category_sphere_and_branches(client, master):
 def test_patch_changes_only_what_is_sent_and_nothing_is_deleted(client, master):
     c = cat(client, master)
     vis, ignis = sfera(c, "Vis"), sfera(c, "Ignis")
-    a = una(crea(client, master, tipo="incantesimo", nome="Dardo Arcano", descrizione="Un proiettile", sfere=[vis],
+    a = una(crea(client, master, tipo="incantesimo", nome="Saetta Arcana", descrizione="Un proiettile", sfere=[vis],
                  mech=M(EFF("danno", F("incantesimo", tipo="Vis"))), x_ciclo=8))
     b = una(modifica(client, master, a["id"], descrizione="Un proiettile di energia pura"))
     assert {k: b[k] for k in ("nome", "sfere", "mech", "x_ciclo")} == {k: a[k] for k in ("nome", "sfere", "mech", "x_ciclo")}
     assert b["descrizione"] == "Un proiettile di energia pura" and b["id"] == a["id"]
-    b = una(modifica(client, master, a["id"], sfere=[ignis, vis], x_ciclo=None, descrizione=None, alias=["Dardo Magico"]))
+    b = una(modifica(client, master, a["id"], sfere=[ignis, vis], x_ciclo=None, descrizione=None, alias=["Saetta Magica"]))
     assert [s["codice"] for s in b["sfere"]] == ["Ignis", "Vis"] and b["x_ciclo"] is None and b["descrizione"] == ""
     assert una(modifica(client, master, a["id"], sfere=[]))["sfere"] == []
     assert "non è nel catalogo" in modifica(client, master, a["id"], 422, sfere=[999999])["detail"]
@@ -316,11 +316,11 @@ def test_patch_changes_only_what_is_sent_and_nothing_is_deleted(client, master):
     # archiviare non cancella: resta nel catalogo, con il suo id e il suo nome, e si può riportare
     r = client.post(f"{API}/{a['id']}/archivia", headers=master).json()
     assert una(r, a["id"])["archiviata"] and una(r, a["id"])["stato"] == "archiviata"
-    assert "Esiste già" in crea(client, master, 422, tipo="incantesimo", nome="Dardo Arcano")["detail"]
-    assert "Esiste già" in crea(client, master, 422, tipo="incantesimo", nome="Dardo Magico")["detail"]  # il suo alias
+    assert "Esiste già" in crea(client, master, 422, tipo="incantesimo", nome="Saetta Arcana")["detail"]
+    assert "Esiste già" in crea(client, master, 422, tipo="incantesimo", nome="Saetta Magica")["detail"]  # il suo alias
     with SessionLocal() as db:
-        assert catalogo.cerca(db, "dardo arcano", "abilita") == []
-        assert [v.nome for v in catalogo.cerca(db, "dardo arcano", "abilita", archiviate=True)] == ["Dardo Arcano"]
+        assert catalogo.cerca(db, "saetta arcana", "abilita") == []
+        assert [v.nome for v in catalogo.cerca(db, "saetta arcana", "abilita", archiviate=True)] == ["Saetta Arcana"]
     r = client.post(f"{API}/{a['id']}/ripristina", headers=master).json()
     assert not una(r, a["id"])["archiviata"] and una(r, a["id"])["stato"] == "definita"
     assert client.post(f"{API}/999999/archivia", headers=master).status_code == 404
@@ -420,7 +420,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     r = save(client, master, "skills", SKILL)
     assert r.status_code == 422 and "esiste già nel catalogo delle abilità" in r.json()["detail"]
     with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83) + len(PASSIVE_D112) + len(PASSIVE_BACKLASH) + 4
+        assert db.scalar(select(func.count()).select_from(Abilita)) == 10 + len(ABILITA_PASSO9) + len(MIRACOLI_SEED) + len(PASSIVE_D83) + len(PASSIVE_D112) + len(PASSIVE_BACKLASH) + len(ABILITA_MAGO) + 4
 
 
 def test_an_approved_spell_request_enters_the_catalog_once(client, master, p1, p2):
@@ -484,7 +484,7 @@ def test_revision_on_a_pre_alembic_db(client, master):
 def test_revision_on_a_0012_db_and_back(client, master):
     senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
     c = cat(client, master)
-    spell = una(crea(client, master, tipo="incantesimo", nome="Dardo Arcano", sfere=[sfera(c, "Vis")]))
+    spell = una(crea(client, master, tipo="incantesimo", nome="Saetta Arcana", sfere=[sfera(c, "Vis")]))
     prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
     with SessionLocal() as db:
         voci_prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(

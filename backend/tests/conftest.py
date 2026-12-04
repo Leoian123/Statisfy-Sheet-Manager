@@ -438,6 +438,8 @@ PASSIVE_D83 = ("Incantatore",)
 PASSIVE_D112: tuple[str, ...] = ()
 # D391 (revisione 0095): la passiva che abbassa il rischio di backlash
 PASSIVE_BACKLASH = ("Protezione dal backlash",)
+# D397, D398 (revisione 0098): l'incantesimo del Mago e la skill del nucleo magico
+ABILITA_MAGO = ("Dardo arcano", "Nucleo magico")
 
 
 def senza_passo9_status(tab: dict) -> dict:

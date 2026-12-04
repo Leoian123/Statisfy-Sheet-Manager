@@ -190,7 +190,7 @@ def test_le_righe_del_paradigma_seguono_la_visione_delle_abilita(client, master)
     from test_passo7b import dai
     from test_passo7c import DARDO
     c = cat(client, master)
-    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")],
+    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")],
                  livello_lancio=3)["id"]
     iid = dai(client, master, dardo, pid=2)["id"]  # a Eric (p2), compagno di Kelvin
     sc = _scontro(client, master)
@@ -203,7 +203,7 @@ def test_le_righe_del_paradigma_seguono_la_visione_delle_abilita(client, master)
     st = client.get("/api/scontri/attivo", headers=p1).json()["scontro"]["state"]
     assert st["combattenti"]["p2"]["abilita"] == []
     assert not any(x["t"].startswith(("Paradigma:", "Overcast:")) or not x["t"] for x in st["registro"])
-    assert any("Eric usa Dardo Arcano" in x["t"] for x in st["registro"])
+    assert any("Eric usa Saetta Arcana" in x["t"] for x in st["registro"])
     p2 = login(client, "giocatore2")  # Eric legge le sue
     reg2 = client.get("/api/scontri/attivo", headers=p2).json()["scontro"]["state"]["registro"]
     assert any(x["t"].startswith("Paradigma:") for x in reg2)

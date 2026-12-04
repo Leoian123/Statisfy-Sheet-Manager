@@ -81,9 +81,9 @@ def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
             sorted((x["name"], False) for x in s["equip_iniziale"])
         assert "equip_iniziale" not in k
         assert "flags" not in k and "flags" not in k["ereditati"]  # D83: una classe non ha flag
-    # D83: «Mago» è la sola che concede la passiva «Incantatore»; le altre non concedono nulla
+    # D83: «Mago» è la sola che concede la passiva «Incantatore»; D397: e la conoscenza di Vis e «Dardo arcano»
     assert {k["nome"]: [x["oggetto"] for x in k["concessioni"] if x["oggetto_tipo"] != "oggetto"] for k in cat["classi"]
-            if any(x["oggetto_tipo"] != "oggetto" for x in k["concessioni"])} == {"Mago": ["Incantatore"]}
+            if any(x["oggetto_tipo"] != "oggetto" for x in k["concessioni"])} == {"Mago": ["Incantatore", "Vis", "Dardo arcano"]}
     assert "flag" not in cat and len(cat["rarita"]) == 8
     # chi crea un personaggio legge solo quelle che si scelgono alla creazione; il catalogo è del Master
     scelte = client.get(f"{K}/creazione", headers=p1).json()
@@ -143,7 +143,7 @@ def test_a_character_has_a_list_of_classes_and_the_last_is_current(client, maste
     c = out["character"]
     assert c["classe"] == "Mago" and out["creata"] is False
     assert [(k["nome"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [("Ladro", 1, False), ("Mago", 60, True)]
-    assert "flags" not in c["classi"][1] and [x["oggetto"] for x in c["classi"][1]["concessioni"] if x["oggetto_tipo"] != "oggetto"] == ["Incantatore"]
+    assert "flags" not in c["classi"][1] and [x["oggetto"] for x in c["classi"][1]["concessioni"] if x["oggetto_tipo"] != "oggetto"] == ["Incantatore", "Vis", "Dardo arcano"]
     # negli elenchi il nome si legge dal catalogo: rinominata la classe, cambia ovunque (è indicata per id)
     client.patch(f"{K}/{mago}", json={"nome": "Arcanista"}, headers=master)
     assert scheda(client, master, did)["classe"] == "Arcanista"
@@ -481,10 +481,13 @@ def revisione():
 def test_revision_constants_equal_the_app_seed():
     rev = revisione()
     # la 0020 scriveva i due flag sulle classi; la 0026 li porta dove stanno oggi (D83): `scelta_creazione` è una
-    # colonna, `incantatore` è la concessione della passiva. Tradotti così, i valori sono quelli dell'app
-    come_oggi = [{"nome": s["nome"], "descrizione": s["descrizione"], "scelta_creazione": rev.FLAG_CREAZIONE in s["flags"],
-                  "concede_incantatore": rev.FLAG_INCANTATORE in s["flags"], "equip_iniziale": s["equip_iniziale"]}
-                 for s in rev.SEED_CLASSI]
+    # colonna, `incantatore` è la concessione della passiva. D397: la 0098 rinomina «Dardo Magico» in «Dardo arcano»
+    # nei testi. Tradotti così, i valori sono quelli dell'app
+    import json
+    come_oggi = json.loads(json.dumps(
+        [{"nome": s["nome"], "descrizione": s["descrizione"], "scelta_creazione": rev.FLAG_CREAZIONE in s["flags"],
+          "concede_incantatore": rev.FLAG_INCANTATORE in s["flags"], "equip_iniziale": s["equip_iniziale"]}
+         for s in rev.SEED_CLASSI]).replace("Dardo Magico", "Dardo arcano"))
     assert come_oggi == classi.SEED and rev.SEED_RAZZE == razze.SEED
     assert rev.RARITA == rules.RARITA_CHIAVI
 

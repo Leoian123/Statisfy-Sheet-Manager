@@ -26,7 +26,7 @@ Sono i dati da cui parte la proposta. Il DB è quello reale del 24/11/2026.
 | "Re dei Giochi" è un talento di Dante. | Si migra a titolo unico assegnato a Dante (D9). |
 | Gelo ha `soglia: 3` e `diventa: "Congelato"`: al terzo stack Gelo sparisce e diventa Congelato per 1 turno (`engine.add_status`). Non esiste nessuna regola "Bagnato + Gelo". La combinazione fra due status oggi si fa solo con un'abilità che consuma uno status (`status_consuma`). "Bagnato" non è nel catalogo. | La soglia resta automatica; le combinazioni diventano regole di catalogo che generano una richiesta (D12, §3.6). |
 | Le formule attuali dei massimi: HP `100 + VIT×15`, MP `50 + INT×10`, SP `50 + (STR+DEX)×5`, KI `100 + KI×8`. Rigenerazioni: HP `VIT / 10` al minuto (solo mostrata, nessun punto la applica); KI `VIT / 30` a turno, `VIT / 15` al minuto, `VIT / 5` al minuto in meditazione; **MP +15% e SP +25% del proprio massimo a fine turno**, solo per i PG (`rules.REGEN`, ripetuto a mano in `engine.py:1305-1309`). | Sono i valori di seed della §3.2 (INVENTARI §4, punto 4). |
-| `moltMag` dipende da `magia.nucleo` e `magia.talenti`, due numeri liberi sulla scheda. | Restano come sono: non sono riferimenti a entità. |
+| `moltMag` dipende da `magia.nucleo` e `magia.talenti`, due numeri liberi sulla scheda. | Restano come sono: non sono riferimenti a entità. **Superato da D398 (revisione `0098`)**: il nucleo magico è una skill del catalogo con il flag `nucleo_magico`; i due numeri diventano il suo grado e la colonna `characters.magia` si toglie. |
 
 ---
 
@@ -62,6 +62,7 @@ Dalla revisione `0036` (D113) `voce.id` è `AUTOINCREMENT`: l'id di una voce can
 - **Chi porta un flag** (D83): statistiche, contesti, risorse, sfere, status e abilità passive. **Classi, razze, titoli e talenti no**: non portano né flag né modificatori, concedono entità. Lo rifiuta il servizio dei flag.
 - Il motore chiede "questa voce ha il flag X?" con una sola funzione, che per gli status risale anche il `parent_id` (D4).
 - I modificatori di `status_catalog.MODIFIERS` diventano questi flag.
+- **Il nucleo magico** (D398, revisione `0098`): il flag `nucleo_magico` sta su una skill (la sola eccezione alle passive: `abilita.FLAG_DI_TIPO`). Il grado dell'abilità del portatore con quel flag abbassa il divisore del moltiplicatore magico; i numeri del divisore sono le regole `magia_divisore_base`, `_passo`, `_minimo`.
 - **Le fasce del backlash** (D395, revisione `0097`): il valore del flag `backlash_<fascia>` sullo status della fascia è `{lancio, danno, a_terra}`: il fattore degli effetti dell'incantesimo (1 va a segno, 0 fallisce, in mezzo ridotto), il moltiplicatore della gravità per il danno a chi lancia, se chi lancia va a terra. Lo cambia il Master come ogni dato.
 
 ### Richieste: la tabella `tickets` esistente, estesa (D13)
@@ -464,7 +465,7 @@ Le abilità e gli status esistono anche sui PNG con scheda (`npcs.scheda`) e sul
 | concessione_id | FK concessione NULL, ON DELETE CASCADE (passo 9). Con un valore l'istanza è il **livello concesso** da una fonte in modo vincolato (D80, D81): vive finché la concessione vale, il grado è quello della concessione, non conta usi. |
 | provvisoria | BOOL, predefinito falso (D81, revisione `0023`). Istanza del personaggio nata dal prestito di un'abilità concessa: al grado I e allo 0% se ne va con la concessione; con un qualsiasi progresso dato dal Master resta e torna falso (D89, scelta 1414). |
 | fuso_in_id | FK pg_abilita NULL (D100, revisione `0027`): il nodo padroneggiato con cui questa istanza, arrivata a X, si è fusa. Due FK composte, `(fuso_in_id, pg_id)` e `(fuso_in_id, npc_id)`, ON DELETE CASCADE: stesso portatore del nodo. CHECK: mai sé stessa, mai su un livello concesso. Vuoto = è un nodo o un'istanza in apprendimento. |
-| particolarita_id | FK particolarita NULL, ON DELETE CASCADE, con indice (D112, revisione `0032`). Con un valore l'istanza esiste **perché quella specializzazione concede l'abilità**: è come `concessione_id` per le altre fonti. CHECK `una_fonte`: mai insieme a `concessione_id`. |
+| particolarita_id | FK particolarita NULL, ON DELETE CASCADE, con indice (D112, revisione `0032`). Con un valore l'istanza esiste **perché quella specializzazione concede l'abilità**: è come `concessione_id` per le altre fonti. CHECK `una_fonte`: mai insieme a `concessione_id`. D396: un **nodo dell'albero** concesso dalla specializzazione (una skill che deriva dall'abilità del ciclo, la teoria di una sfera) non ha `particolarita_id`: nasce come istanza del personaggio sotto l'istanza che chiude il ciclo, al grado I, e resta se la specializzazione si toglie. |
 
 Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in lettura: base più particolarità.
 
@@ -490,8 +491,8 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 - Non si fonde (D100): è di un'abilità passiva o attiva, che non ha gradi né cicli.
 - Scelte 2315, 2322–2325.
 
-### 4.3b `ricarica` (D73, D86, D96, D97)
-`(id, pg_id FK characters NULL, npc_id FK npcs NULL, abilita_id FK abilita, secondi REAL ≥ 0, lunga BOOLEAN, usi INTEGER ≥ 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `secondi > 0 OR usi > 0`. UNIQUE su `(pg_id, abilita_id)` e su `(npc_id, abilita_id)`.
+### 4.3b `ricarica` (D73, D86, D96, D97, D400)
+`(id, pg_id FK characters NULL, npc_id FK npcs NULL, creatura_id FK creatura_istanza NULL, abilita_id FK abilita, secondi REAL ≥ 0, lunga BOOLEAN, usi INTEGER ≥ 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore (D400, revisione `0098`: anche un esemplare di creatura, che usa le abilità della sua specie); `secondi > 0 OR usi > 0`. UNIQUE su `(pg_id, abilita_id)`, `(npc_id, abilita_id)` e `(creatura_id, abilita_id)`.
 
 **La ricarica è dell'abilità, non dell'istanza (D86)**: una riga per portatore e abilità. Tutte le istanze della stessa abilità la condividono.
 - `secondi`: il tempo di gioco che manca (D15). Una riga esiste solo finché la ricarica scorre.
@@ -502,8 +503,8 @@ Non contiene né il nome né la meccanica. L'abilità effettiva si calcola in le
 
 Solo `app/ricariche.py` la scrive. I promemoria scritti a mano sulla plancia prima del catalogo restano in `characters.combat.cooldowns` (scelte 1134–1137, 1506–1518, 1900–1914).
 
-### 4.3b-bis `passiva_spesa` (D215, revisione `0056`)
-`(id, pg_id FK characters NULL, npc_id FK npcs NULL, abilita_id FK abilita, scudo REAL > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore; `scudo > 0`. UNIQUE su `(pg_id, abilita_id)` e su `(npc_id, abilita_id)`.
+### 4.3b-bis `passiva_spesa` (D215, revisione `0056`; D400, revisione `0098`)
+`(id, pg_id FK characters NULL, npc_id FK npcs NULL, creatura_id FK creatura_istanza NULL, abilita_id FK abilita, scudo REAL > 0)`, tutte le FK con ON DELETE CASCADE. CHECK: esattamente un portatore (anche un esemplare); `scudo > 0`. UNIQUE su `(pg_id, abilita_id)`, `(npc_id, abilita_id)` e `(creatura_id, abilita_id)`.
 
 Lo scudo di un'abilità passiva assorbito in parte fuori dagli scontri e non ancora tornato (D215). Come la ricarica è dell'abilità, non dell'istanza (D86). La riga si toglie quando lo scudo si esaurisce (è un uso: parte la ricarica) o quando la ricarica di quell'abilità finisce; resta se il portatore perde l'abilità (D97). Solo `app/ricariche.py` la scrive (scelte 3554–3557). Uno scontro la legge quando un PG entra e prima di ogni azione, e la riscrive dopo ogni azione: lo scudo è uno solo (D219, scelta 3600).
 

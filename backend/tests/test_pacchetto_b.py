@@ -162,7 +162,7 @@ def test_a_variant_grants_a_catalog_ability_that_another_character_can_receive(c
     sull'istanza. La stessa abilità si dà anche a un altro personaggio, e una variante può concederne una del
     catalogo. Tolta la variante, se ne va ciò che concedeva."""
     c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")], mech=DARDO)
+    dardo = nuova(client, master, "incantesimo", "Saetta Arcana", sfere=[sfera(c, "Vis")], mech=DARDO)
     iid = dai(client, master, dardo)["id"]
     r = particolare(client, master, iid, "varianti", INSEGUE, nome="Dardo che insegue il bersaglio")
     concessa = r["abilita_id"]

@@ -225,8 +225,10 @@ export const alGradoX = (a: AbilitaConosciuta) => a.grado >= a.x;
 
 /** D112: le abilità del catalogo che una specializzazione può concedere: le abilità passive e le abilità attive.
  *  Nessun altro filtro: ciò che l'abilità fa non dipende da chi la concede. */
-export function concedibiliDaSpecializzazione(catalogo: AbilitaDef[]): AbilitaDef[] {
-  return catalogo.filter((d) => !d.archiviata && (d.tipo === "passiva" || d.tipo === "attiva"))
+export function concedibiliDaSpecializzazione(catalogo: AbilitaDef[], ramoDi: number | null = null): AbilitaDef[] {
+  // D396: anche un nodo dell'albero dell'abilità del ciclo (una skill che ne deriva, la teoria di una sfera, D392)
+  return catalogo.filter((d) => !d.archiviata && (d.tipo === "passiva" || d.tipo === "attiva"
+    || (ramoDi != null && d.tipo === "skill" && d.deriva_da_id === ramoDi)))
     .sort((a, b) => norm(a.nome).localeCompare(norm(b.nome), "it"));
 }
 /** D1: solo incantesimi e miracoli hanno varianti. */

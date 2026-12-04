@@ -46,7 +46,7 @@ from . import pg_abilita as PA
 from . import status as ST
 from . import status_istanze as SI
 from .models import (Character, Creatura, CreaturaIstanza, PgAbilita, Possedimento, PossedimentoMisura,
-                     SpecieStatistica, Statistica, StatusIstanza)
+                     SpecieStatistica, Statistica, StatusIstanza, Voce)
 
 FLAG = "legame_permanente"
 VALORE_MAX = 1_000_000.0
@@ -495,22 +495,34 @@ def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) 
     """Le abilità dell'esemplare: quelle della specie (le sue concessioni di abilità, lette adesso: `da` = specie,
     il grado della concessione), quelle che una fonte gli concede adesso (`da` = concessa, `fonte` = il suo nome: un
     evento, D386) e le sue (`da` = sua, con grado e percentuale), per nome.
-    [{id (dell'istanza; vuoto per quelle della specie), abilita_id, nome, tipo, descrizione, grado, pct, x, da,
-    fonte?}]"""
+    D400: un'abilità della specie ha la sua istanza sull'esemplare (il livello concesso di una concessione vincolata,
+    oppure l'istanza sua consegnata): la riga della specie ne porta l'id, e l'istanza non si ripete. Un'abilità
+    consegnata che l'esemplare ha fatto salire (grado o percentuale) è sua, e si mostra come sua.
+    [{id (dell'istanza; vuoto per quelle della specie che non l'hanno ancora), abilita_id, nome, tipo, descrizione,
+    grado, pct, x, da, fonte?}]"""
     conc = concessioni.di_fonti(db, [e.creatura_id]).get(e.creatura_id, []) if conc is None else conc
-    out = []
+    righe = list(db.scalars(select(PgAbilita).where(PgAbilita.creatura_id == e.id).order_by(PgAbilita.id)))
+    vincolate = {r.concessione_id: r for r in righe if r.concessione_id is not None}
+    out, mostrate = [], set()
     for c in conc:
         if c["oggetto_tipo"] != "abilita":
             continue
         a = AB.per_id(db, c["oggetto_id"])
-        out.append({"id": None, "abilita_id": c["oggetto_id"], "nome": c["oggetto"], "tipo": c["oggetto_sottotipo"],
-                    "descrizione": a.voce.descrizione or "" if a else "",
-                    "grado": (c.get("parametri") or {}).get("grado") or 1, "pct": 0, "x": PA.x_di(a) if a else 10,
-                    "da": "specie"})
-    righe = list(db.scalars(select(PgAbilita).where(PgAbilita.creatura_id == e.id).order_by(PgAbilita.id)))
+        grado = (c.get("parametri") or {}).get("grado") or 1
+        r = vincolate.get(c["id"])
+        if r is None and not c.get("vincolata"):  # consegnata: l'istanza sua, finché è com'era alla consegna
+            r = next((x for x in righe if x.abilita_id == c["oggetto_id"] and x.concessione_id is None
+                      and x.particolarita_id is None and x.id not in mostrate and x.grado == grado and not x.pct), None)
+        if r is not None:
+            mostrate.add(r.id)
+        out.append({"id": r.id if r is not None else None, "abilita_id": c["oggetto_id"], "nome": c["oggetto"],
+                    "tipo": c["oggetto_sottotipo"], "descrizione": a.voce.descrizione or "" if a else "",
+                    "grado": grado, "pct": 0, "x": PA.x_di(a) if a else 10, "da": "specie"})
     fonti = concessioni.fonti_di(db, {r.concessione_id for r in righe if r.concessione_id is not None})
     ordine = {"specie": 0, "concessa": 1, "sua": 2}
     for r in righe:
+        if r.id in mostrate:
+            continue
         a = AB.per_id(db, r.abilita_id)
         f = fonti.get(r.concessione_id) if r.concessione_id is not None else None
         out.append({"id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome, "tipo": a.sottotipo,
@@ -654,16 +666,27 @@ def _eventi(db: Session, e: CreaturaIstanza) -> None:
     eventi.esemplare_cambiato(db, e)
 
 
-# ---------------------------------------------------------------- la specie come fonte (D346)
+# ---------------------------------------------------------------- la specie come fonte (D346, D400)
 # Una specie concede abilità ai suoi esemplari: le sue concessioni si scrivono con app/concessioni.py come per ogni
 # fonte, e si leggono qui (`abilita_di`). Nessun PG o PNG detiene una specie: a loro non arriva nulla.
+# D400: **l'esemplare detiene la sua specie**, e ne è vincolato. Le concessioni vincolate della specie diventano le sue
+# istanze (`concessioni.allinea`: il livello concesso, con `creatura_id`), quelle non vincolate gli si consegnano
+# quando nasce (`creature.nuovo_esemplare`, `concessioni.acquisita`). Così il motore le carica come per un
+# personaggio, e ricariche e usi stanno sull'esemplare.
 
-def _nessuna(db: Session, p) -> list[dict]:
-    return []
+def _specie_di(db: Session, p) -> list[dict]:
+    """La specie dell'esemplare, come fonte: [{voce_id, tipo, nome, acquisito_at}]; vuoto per un PG o un PNG."""
+    if not isinstance(p, CreaturaIstanza) or p.id is None:
+        return []
+    v = db.get(Voce, p.creatura_id)
+    return [{"voce_id": p.creatura_id, "tipo": "creatura", "nome": v.nome if v is not None else "",
+             "acquisito_at": p.created_at or ""}]
 
 
-def _nessuno(db: Session, voce_id: int) -> list:
-    return []
+def _esemplari_di(db: Session, voce_id: int) -> list:
+    """Gli esemplari di quella specie (anche quelli non più vivi: le istanze restano con loro)."""
+    return list(db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.creatura_id == voce_id)
+                           .order_by(CreaturaIstanza.id)))
 
 
-concessioni.registra_fonte("creatura", _nessuna, _nessuno, vincolata_proposta=True)
+concessioni.registra_fonte("creatura", _specie_di, _esemplari_di, vincolata_proposta=True)

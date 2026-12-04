@@ -105,6 +105,9 @@ FLAGS = {
     # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
     # incantesimi: «il personaggio possiede un'abilità con questo flag?»
     "incantatore": "Chi la possiede è un incantatore",
+    # D398: sta su una skill, il nucleo magico. Lo legge app/serialize.py (`magia_di`): il suo grado abbassa il divisore
+    # del moltiplicatore magico (app/rules.py, `magic_divisor`)
+    "nucleo_magico": "È il nucleo magico: il suo grado abbassa il divisore del moltiplicatore magico",
     # D300: stanno su una legge di successione. Li legge app/regni.py (`successione`) per la proposta del programma
     "rieleggibile": "Chi siede può essere scelto di nuovo",
     "candidati_elettori": "I candidati sono gli elettori stessi (la torre elegge uno dei suoi)",
@@ -412,8 +415,8 @@ FLAG_PER_TIPO = {
     "risorsa": ("segue_statistica", "legame_pet"),
     "sfera": ("sfera_pura",),
     "misura": ("posti_pet",),  # D376 (app/famigli.py, le stalle)
-    # solo sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112)
-    "abilita": ("incantatore", *COMPORTAMENTI_ABILITA),
+    # sulle passive (app/abilita.py): `incantatore` (D83) e i comportamenti (D112); `nucleo_magico` (D398) su una skill
+    "abilita": ("incantatore", "nucleo_magico", *COMPORTAMENTI_ABILITA),
     "legge_successione": ("rieleggibile", "candidati_elettori"),  # D300 (app/regni.py)
     # D329–D332 (app/organizzazioni.py)
     "tipo_organizzazione": ("esclusiva", "viaggiano_insieme", "cittadinanza", "incassa_chi_chiude"),

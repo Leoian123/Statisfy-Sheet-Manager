@@ -170,7 +170,7 @@ def test_second_branch_needs_the_mother_cycle_again(client, master, p1):
 def test_evolution_is_only_for_skills_and_rejection_changes_nothing(client, master, p1):
     kid = kelvin_id(client, master)
     c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo Arcano", mech=DARDO, sfere=[next(s["id"] for s in c["sfere"] if s["codice"] == "Vis")])
+    dardo = nuova(client, master, "incantesimo", "Saetta Arcana", mech=DARDO, sfere=[next(s["id"] for s in c["sfere"] if s["codice"] == "Vis")])
     did = dai(client, master, dardo, pid=kid, grado=10)["id"]
     assert "Solo le skill" in chiedi(client, p1, "evoluzione", 422, istanza_id=did, nuova={"nome": "Dardo: Doppio"})["detail"]
     _aid, iid = spada(client, master, kid)
@@ -189,7 +189,7 @@ def test_evolution_is_only_for_skills_and_rejection_changes_nothing(client, mast
 def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, p1):
     kid = kelvin_id(client, master)
     c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo Arcano", mech=DARDO, sfere=[next(s["id"] for s in c["sfere"] if s["codice"] == "Vis")])
+    dardo = nuova(client, master, "incantesimo", "Saetta Arcana", mech=DARDO, sfere=[next(s["id"] for s in c["sfere"] if s["codice"] == "Vis")])
     did = dai(client, master, dardo, pid=kid, grado=3)["id"]
     # una variante che riscrive la base è rifiutata già alla proposta
     assert "non la riscrive" in chiedi(client, p1, "variante", 422, istanza_id=did, mech={**INSEGUE, "costi": []})["detail"]
@@ -199,7 +199,7 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
     assert t["autore_tipo"] == "giocatore" and "Applica Veleno" in t["body"]
     ctx = contesto(client, p1, t["id"])  # chi l'ha scritta la rilegge con i nomi
     # D356: lo status resta per id anche per l'editor; il nome è nel riepilogo
-    assert ctx["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and "Dardo Arcano" in ctx["righe"][1][1]
+    assert ctx["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and "Saetta Arcana" in ctx["righe"][1][1]
     assert nodo({"abilita": conosciute(client, master, pid=kid)}, did)["varianti"] == []
     fatta = decidi(client, master, t["id"], "accettata")
     with SessionLocal() as db:

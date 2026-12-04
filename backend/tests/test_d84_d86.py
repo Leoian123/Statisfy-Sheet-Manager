@@ -46,7 +46,7 @@ def rider(quanto, etichetta="Vis", tipo="Vis") -> dict:
     return {"rider": [{"etichetta": etichetta, "effetto": EFF("danno", F("fissa", tipo=tipo, min=quanto))}]}
 
 
-def dardo_arcano(client, master, cooldown=None, nome="Dardo Arcano") -> int:
+def dardo_arcano(client, master, cooldown=None, nome="Saetta Arcana") -> int:
     """L'incantesimo di Vis dei test: 10 danni fissi, senza costo. Ritorna l'id della definizione."""
     extra = {"cooldown": cooldown} if cooldown else {}
     return nuova(client, master, "incantesimo", nome, sfere=[sfera(cat(client, master), "Vis")],
@@ -95,10 +95,11 @@ def test_d84_casting_with_the_specialization_applies_the_passive_of_vis_and_uses
     dardo = dai(client, master, dardo_arcano(client, master))["id"]
     p = stima(client, master, dardo, [ramo])
     assert p["danno"] == [15, 15]                                         # 10 + la passiva di Vis
-    assert [(a["nodi"], a["grado"]) for a in p["paradigma"]["alberi"]] == [([ramo], 2)]
+    # D396: il ramo di una sfera somma la sfera padroneggiata (X) ai suoi gradi (II)
+    assert [(a["nodi"], a["grado"]) for a in p["paradigma"]["alberi"]] == [([ramo], 12)]
     with SessionLocal() as db:
         par = USO.paradigma(db, db.get(Character, 1), db.get(PgAbilita, dardo), [ramo])
-        assert par["sfere"] == {str(sfera(cat(client, master), "Vis")): 2} and vis in par["attivi"]
+        assert par["sfere"] == {str(sfera(cat(client, master), "Vis")): 12} and vis in par["attivi"]
     # l'uso si registra solo sul nodo scelto: l'antenato non riceve storico
     usa(client, master, dardo, [ramo])
     ab = {a["id"]: a for a in conosciute(client, master)}
@@ -127,9 +128,10 @@ def test_d84_the_whole_chain_of_ancestors_applies_but_not_siblings_nor_descendan
         assert set(USO.paradigma(db, pg, r, [fq])["attivi"]) == {d(dardo), d(fq), vis}
         assert set(USO.paradigma(db, pg, r)["attivi"]) == {d(dardo), vis}
         assert set(USO.paradigma(db, pg, r, [onde])["attivi"]) == {d(dardo), d(onde), d(fq), vis}
-    # combinare due nodi a X resta un'altra cosa: aggiunge la somma dei gradi (e valgono le passive di entrambi)
+    # combinare due nodi a X resta un'altra cosa: aggiunge la somma dei gradi (e valgono le passive di entrambi);
+    # D396: più la sfera madre padroneggiata, una volta (X + X + X)
     p = stima(client, master, dardo, [fq, termo])
-    assert p["danno"] == [122, 122] and p["paradigma"]["alberi"][0]["grado"] == 20
+    assert p["danno"] == [122, 122] and p["paradigma"]["alberi"][0]["grado"] == 30
     # l'uso si registra solo sul nodo scelto: nessun antenato riceve storico
     usa(client, master, dardo, [onde])
     ab = {a["id"]: a for a in conosciute(client, master)}
@@ -224,7 +226,7 @@ def test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d
 
 
 def test_d86_two_instances_of_dardo_arcano_share_one_cooldown(client, master):
-    """Il primo test di D86: due istanze di Dardo Arcano. Dopo un lancio nessuna delle due si usa fino alla fine
+    """Il primo test di D86: due istanze di Saetta Arcana. Dopo un lancio nessuna delle due si usa fino alla fine
     della ricarica."""
     dardo = dardo_arcano(client, master, DUE_TURNI)
     d1 = dai(client, master, dardo)["id"]
@@ -233,7 +235,7 @@ def test_d86_two_instances_of_dardo_arcano_share_one_cooldown(client, master):
     c = usa(client, master, d1)["character"]
     assert ricariche_di() == [(dardo, 12.0, False, 1)]                    # una riga sola, dell'abilità
     assert [x for x in c["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == \
-        [{"abilita_id": dardo, "name": "Dardo Arcano", "turns": 2, "secondi": 12, "lunga": False, "usi": 1}]
+        [{"abilita_id": dardo, "name": "Saetta Arcana", "turns": 2, "secondi": 12, "lunga": False, "usi": 1}]
     assert [lista(client, master)[i]["ricarica"] for i in (d1, d2)] == [2, 2]
     for iid in (d1, d2):                                                  # né quella usata né l'altra
         assert "è in ricarica" in usa(client, master, iid, atteso=422)["detail"]
@@ -256,7 +258,7 @@ def test_d86_a_passive_that_brings_the_uses_to_two_gives_two_casts_then_the_cool
     d1 = dai(client, master, dardo)["id"]
     d2 = riapprendi(client, master, d1)["id"]
     p = passiva(client, master, "Doppio dardo", [usi_mod(dardo)])
-    assert [x["testo"] for x in p["modificatori"]] == ["Usi per ricarica di «Dardo Arcano» +1"]
+    assert [x["testo"] for x in p["modificatori"]] == ["Usi per ricarica di «Saetta Arcana» +1"]
     dai(client, master, p["id"])
     assert [(lista(client, master)[i]["usi_per_ricarica"], lista(client, master)[i]["usi_fatti"]) for i in (d1, d2)] == [(2, 0)] * 2
     r = usa(client, master, d1)
@@ -300,7 +302,7 @@ def test_d86_the_passive_can_come_from_a_talent_and_a_status_follows_d17(client,
     # uno status che lo dichiara: un `imposta` attivo sostituisce la base, e la somma della passiva si aggiunge (D17)
     st = nuovo_status(client, master, "Furia arcana", [usi_mod(dardo, 3, "imposta")])
     assert [x["testo"] for x in next(s for s in st["status"] if s["id"] == st["id"])["modificatori"]] == \
-        ["Usi per ricarica di «Dardo Arcano» = 3"]
+        ["Usi per ricarica di «Saetta Arcana» = 3"]
     istanza = applica(client, master, 1, st["id"])
     assert lista(client, master)[d1]["usi_per_ricarica"] == 4
     for _ in range(4):
@@ -317,7 +319,7 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
     dardo = dardo_arcano(client, master, DUE_TURNI)
     vocabolario = voc(client, master)
     assert {"v": "usi_ricarica", "nome": "Usi per ricarica di un'abilità"} in vocabolario["bersagli"]
-    assert {"id": dardo, "nome": "Dardo Arcano", "tipo": "incantesimo", "archiviata": False, "antenati": []} in vocabolario["abilita"]
+    assert {"id": dardo, "nome": "Saetta Arcana", "tipo": "incantesimo", "archiviata": False, "antenati": []} in vocabolario["abilita"]
     # D113 §13.1 (scelta 2567, all'unione): anche una passiva ha usi per ricarica, e il vocabolario la elenca
     assert any(a["tipo"] == "passiva" for a in vocabolario["abilita"])
     # anche una specializzazione li può portare, se il Master la definisce così (D98, tests/test_d96_d98.py)
@@ -467,8 +469,9 @@ def test_d86_the_cooldown_service_is_keyed_by_bearer_and_ability_with_real_forei
         insp = inspect(conn)
         fk = {f["name"]: (f["referred_table"], f["options"].get("ondelete")) for f in insp.get_foreign_keys("ricarica")}
         assert fk == {"fk_ricarica_pg_id_characters": ("characters", "CASCADE"), "fk_ricarica_npc_id_npcs": ("npcs", "CASCADE"),
-                      "fk_ricarica_abilita_id_abilita": ("abilita", "CASCADE")}
-        assert {u["name"] for u in insp.get_unique_constraints("ricarica")} == {"uq_ricarica_pg_id_abilita_id", "uq_ricarica_npc_id_abilita_id"}
+                      "fk_ricarica_abilita_id_abilita": ("abilita", "CASCADE"),
+                      "fk_ricarica_creatura_id_creatura_istanza": ("creatura_istanza", "CASCADE")}  # D400
+        assert {u["name"] for u in insp.get_unique_constraints("ricarica")} == {"uq_ricarica_pg_id_abilita_id", "uq_ricarica_npc_id_abilita_id", "uq_ricarica_creatura_id_abilita_id"}
         assert "istanza_id" not in {c["name"] for c in insp.get_columns("ricarica")}
 
 

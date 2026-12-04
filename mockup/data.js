@@ -277,12 +277,12 @@
         { name: "Spada di Ferro", type: "Arma", slot: "unaMano", weaponBase: 20, req: { STR: 15 }, stats_text: "Una mano · Base 20", weight: 3 },
         { name: "Armatura di Cuoio Rinforzato", type: "Armatura", slot: "corazza", bonus: { difesa: 5 }, stats_text: "Difesa 5", weight: 5 },
         { name: "Scudo di Legno", type: "Scudo", slot: "scudo", bonus: { blocco: 20 }, stats_text: "Blocco 20%", weight: 4 } ] },
-    { id: "mago", name: "Mago", skill: "Dardo Magico", skillText: "20 MP · colpisce sempre · cooldown 1 turno",
+    { id: "mago", name: "Mago", skill: "Dardo arcano", skillText: "20 MP · colpisce sempre · cooldown 1 turno",
       equip: ["Bastone di Frassino (Req 15 INT, +10% Mana)", "Vesti di Stoffa (+3 Regen Mana)", "Grimorio Basilare (Dardo + 2 slot liberi)"],
       items: [
         { name: "Bastone di Frassino", type: "Arma", slot: "dueMani", weaponBase: 18, req: { INT: 15 }, stats_text: "Due mani · Base 18 · +10% Mana", weight: 3 },
         { name: "Vesti di Stoffa", type: "Armatura", slot: "corazza", bonus: { difesaMagica: 2 }, stats_text: "+3 Regen Mana", weight: 2 },
-        { name: "Grimorio Basilare", type: "Libro", slot: null, stats_text: "Dardo Magico + 2 slot liberi", weight: 1 } ] },
+        { name: "Grimorio Basilare", type: "Libro", slot: null, stats_text: "Dardo arcano + 2 slot liberi", weight: 1 } ] },
     { id: "ladro", name: "Ladro", skill: "Colpo Furtivo", skillText: "10 SP · +100% critico se non visto · cooldown 2 turni",
       equip: ["Daga Affilata (Req 15 DEX, +5% Critico)", "Armatura di Cuoio Morbido (+10% Evasione)", "Kit da Scasso"],
       items: [

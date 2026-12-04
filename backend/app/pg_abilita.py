@@ -979,6 +979,17 @@ def grado_abilita(db: Session, r: PgAbilita) -> int:
     return _agito(_grado_senza_blocco(db, r), _blocchi(db, portatore_di(db, r)).get(r.abilita_id))
 
 
+def grado_con_flag(db: Session, p: Portatore | None, flag: str) -> int:
+    """**Il grado dell'abilità del portatore che porta quel flag** (D398: il nucleo magico, `nucleo_magico`): il più
+    alto fra le sue istanze di abilità con il flag (`grado_abilita`: sua, concessa da una fonte come un talento,
+    con i blocchi); 0 se non ne ha. Il programma chiede il flag, mai il nome."""
+    if p is None or p.id is None:
+        return 0
+    righe = [r for r in _righe(db, p) if r.fuso_in_id is None]
+    flags = catalogo.flag_di(db, {r.abilita_id for r in righe})
+    return max((grado_abilita(db, r) for r in righe if flag in flags.get(r.abilita_id, ())), default=0)
+
+
 def padroneggiato(db: Session, r: PgAbilita) -> bool:
     """**La padronanza** (D10, D62): l'abilità ha almeno un'istanza al grado X della sua definizione (X = 10 se la
     definizione non ne indica uno, D11). Chiuso un ciclo l'istanza resta a X, quindi chi ha padroneggiato un'abilità
@@ -1721,6 +1732,10 @@ def aggiungi_variante(db: Session, r: PgAbilita, mech: Any = None, *, concessa_d
 
 
 CONCESSE_DA_SPECIALIZZAZIONE = ("passiva", "attiva")  # D112: «un'abilità passiva o attiva di riferimento»
+# D396: anche **un nodo dell'albero** dell'abilità che chiude il ciclo (la teoria magica di una sfera al Grado X, D392):
+# una skill che deriva da lei, con i suoi gradi I–X. Si consegna una volta, come ramo del personaggio sotto l'istanza
+# che chiude il ciclo, e resta sua
+NODO_DELL_ALBERO = "skill"
 
 
 def _puo_chiudere(db: Session, r: PgAbilita) -> Abilita:
@@ -1742,15 +1757,20 @@ def _puo_chiudere(db: Session, r: PgAbilita) -> Abilita:
     return a
 
 
-def concedibile(db: Session, abilita_id) -> Abilita:
+def concedibile(db: Session, abilita_id, *, ramo_di: Abilita | None = None) -> Abilita:
     """L'abilità del catalogo che una specializzazione può concedere (D112): **un'abilità passiva o un'abilità
-    attiva**, non archiviata. È l'unico controllo sull'abilità: che cosa fa e quando agisce lo dice lei (effetti,
-    modificatori, costo, usi, inneschi, condizione d'uso), e nulla è rifiutato «perché è una specializzazione»: anche
-    un'abilità che cambia il tetto di critico e blocco (D116)."""
+    attiva**, non archiviata, oppure (D396) **un nodo dell'albero dell'abilità che chiude il ciclo** (`ramo_di`): una
+    skill che deriva da lei, come «Aqua: Flusso» da Aqua (la teoria magica, D392). È l'unico controllo sull'abilità:
+    che cosa fa e quando agisce lo dice lei (effetti, modificatori, costo, usi, inneschi, condizione d'uso), e nulla è
+    rifiutato «perché è una specializzazione»: anche un'abilità che cambia il tetto di critico e blocco (D116)."""
     a = _definizione(db, abilita_id)
-    if a.sottotipo not in CONCESSE_DA_SPECIALIZZAZIONE:
-        raise IstanzaNonValida(f"Una specializzazione concede un'abilità passiva o un'abilità attiva del catalogo: "
-                               f"«{a.voce.nome}» è {AB.NOMI_TIPI.get(a.sottotipo, a.sottotipo).lower()}.")
+    nodo = a.sottotipo == NODO_DELL_ALBERO and ramo_di is not None and a.deriva_da_id == ramo_di.voce_id
+    if a.sottotipo not in CONCESSE_DA_SPECIALIZZAZIONE and not nodo:
+        dove = f" o un ramo di «{ramo_di.voce.nome}» (una skill che ne deriva)" if ramo_di is not None else ""
+        raise IstanzaNonValida(f"Una specializzazione concede un'abilità passiva o un'abilità attiva del catalogo{dove}: "
+                               f"«{a.voce.nome}» è {AB.NOMI_TIPI.get(a.sottotipo, a.sottotipo).lower()}"
+                               + (" e non deriva da lei." if a.sottotipo == NODO_DELL_ALBERO and ramo_di is not None
+                                  else "."))
     if a.voce.stato == "archiviata":
         raise IstanzaNonValida(f"«{a.voce.nome}» è archiviata: riportala nel catalogo prima di concederla.")
     return a
@@ -1806,6 +1826,9 @@ def allinea_specializzazioni(db: Session, p: Portatore) -> list[PgAbilita]:
     for x in spec:
         if x.abilita_id is None or istanze_di(db, p, x.abilita_id):
             continue
+        a = AB.per_id(db, x.abilita_id)
+        if a is not None and matura_progresso(a):  # D396: un nodo dell'albero si consegna una volta (`specializza`)
+            continue
         r = PgAbilita(**chiave_di(p), abilita_id=x.abilita_id, grado=1, pct=0.0, acquisita_at=_ora(),
                       particolarita_id=x.id)
         db.add(r)
@@ -1845,10 +1868,19 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     padroneggiata per sempre (D62). Un'istanza chiude un ciclo solo: per la specializzazione successiva si torna ai
     fondamentali (`riapprendi`). Registra il grado a cui è nata e il ciclo che ha chiuso.
     Il personaggio riceve l'istanza dell'abilità concessa (`allinea_specializzazioni`). **Se la ha già non nasce una
-    seconda volta**, come per ogni altra fonte: la specializzazione nasce lo stesso e il ciclo si chiude."""
+    seconda volta**, come per ogni altra fonte: la specializzazione nasce lo stesso e il ciclo si chiude.
+    **Un nodo dell'albero (D396)**: se l'abilità concessa è una skill che deriva da quella del ciclo (la teoria magica
+    di una sfera, D392), nasce **una volta**, come ramo del personaggio sotto l'istanza che chiude il ciclo, al grado I
+    (`dai`, come un'evoluzione accettata): ha i suoi gradi e resta sua anche se la specializzazione si toglie. Vale
+    come il ramo di quel ciclo (un ramo per ciclo, D2)."""
     a = _puo_chiudere(db, r)
     chi = _concedente(concessa_da)
-    data = concedibile(db, abilita_id)
+    data = concedibile(db, abilita_id, ramo_di=a)
+    nodo = matura_progresso(data)  # D396: un nodo dell'albero, con i suoi gradi
+    p = portatore_di(db, r)
+    if nodo and rami_liberi(r, x_di(a), len(_figli(db, r))) <= 0:
+        raise IstanzaNonValida(f"Questa istanza di «{a.voce.nome}» ha già aperto il suo ramo in questo ciclo: un ramo "
+                               "per ciclo (D2). La specializzazione può concedere un'abilità passiva o attiva.")
     part = Particolarita(istanza_id=r.id, tipo="specializzazione", mech=copy.deepcopy(VUOTA),
                          mech_versione=AB.MECH_VERSIONE, concessa_da=chi.id, grado_nascita=r.grado,
                          ciclo=r.cicli_chiusi + 1, contesto_dio=_contesto(a, contesto_dio),
@@ -1857,7 +1889,11 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     db.flush()
     r.cicli_chiusi += 1  # D62: il grado non torna a I e la percentuale non si azzera
     db.flush()
-    allinea_specializzazioni(db, portatore_di(db, r))
+    if nodo and not personali(db, p, data.voce_id):
+        # D396: il nodo nasce sotto l'istanza che chiude il ciclo, al grado I, ed è del personaggio: sale con i suoi
+        # gradi come ogni ramo (il Master concede gli avanzamenti, D392)
+        dai(db, p, data.voce_id, madre_id=r.id)
+    allinea_specializzazioni(db, p)
     return part
 
 
@@ -1865,20 +1901,28 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
 CAMPI_NUOVA = ("descrizione", "alias", "flags", "efficacia", "vale_usando_id", "dati", "aggiunte", "eccezioni")
 
 
-def nuova_valida(db: Session, nuova: Any) -> dict:
+def nuova_valida(db: Session, nuova: Any, *, ramo_di: Abilita | None = None) -> dict:
     """I dati di un'abilità **da creare alla chiusura di un ciclo** (D112, «crea e concedi»), controllati senza
     scrivere nulla. È **lo stesso corpo con cui si crea un'abilità dal catalogo** (`POST /api/abilita`): {tipo
     (`passiva` o `attiva`), nome, descrizione, mech (riferimenti), modificatori [righe], vale_usando_id, flags,
     alias, efficacia}; i campi che sono di altri tipi di abilità (dio, sfere, potenza…), se arrivano vuoti, si
     ignorano. Serve alle richieste, che li tengono nel contenuto finché il Master non decide. I controlli veri li fa
     il catalogo quando l'abilità nasce (`nuova_abilita`); qui si anticipano quelli che si possono dire subito: il
-    tipo, il nome libero, la meccanica, le righe."""
+    tipo, il nome libero, la meccanica, le righe.
+    **D396**: con `ramo_di` (l'abilità che chiude il ciclo) il tipo può essere anche `skill`: un nodo del suo albero,
+    che deriva da lei (la teoria magica di una sfera, D392). Una skill non porta righe, flag né condizione d'uso."""
     if not isinstance(nuova, Mapping):
         raise IstanzaNonValida("L'abilità da creare: un oggetto con nome, tipo e ciò che fa.")
     tipo = nuova.get("tipo") or "passiva"
-    if tipo not in CONCESSE_DA_SPECIALIZZAZIONE:
+    nodo = tipo == NODO_DELL_ALBERO and ramo_di is not None
+    if tipo not in CONCESSE_DA_SPECIALIZZAZIONE and not nodo:
         raise IstanzaNonValida("Una specializzazione concede un'abilità passiva o un'abilità attiva: il tipo è "
-                               "«passiva» oppure «attiva».")
+                               "«passiva» oppure «attiva»" + (", oppure «skill» (un nodo dell'albero)." if ramo_di is not None
+                                                             else "."))
+    if nodo and (nuova.get("modificatori") or nuova.get("flags") or nuova.get("vale_usando_id") is not None
+                 or nuova.get("dati") or nuova.get("aggiunte") or nuova.get("eccezioni")):
+        raise IstanzaNonValida("Un nodo dell'albero è una skill: non porta modificatori, comportamenti né una "
+                               "condizione d'uso (li porta un'abilità passiva).")
     nome = str(nuova.get("nome") or "").strip()
     if len(nome) < 2:
         raise IstanzaNonValida("L'abilità da creare ha bisogno di un nome.")
@@ -1903,17 +1947,19 @@ def nuova_valida(db: Session, nuova: Any) -> dict:
         raise IstanzaNonValida(str(e)) from None
     return {**{k: nuova[k] for k in CAMPI_NUOVA if nuova.get(k) is not None},
             "nome": nome, "descrizione": str(nuova.get("descrizione") or ""), "tipo": tipo, "mech": mech,
-            "modificatori": righe, "vale_usando_id": usando}
+            "modificatori": righe, "vale_usando_id": usando,
+            **({"deriva_da_id": ramo_di.voce_id, "categoria_id": ramo_di.categoria_id} if nodo else {})}
 
 
-def nuova_abilita(db: Session, nuova: Mapping, *, creata_da: int | None = None) -> Abilita:
+def nuova_abilita(db: Session, nuova: Mapping, *, creata_da: int | None = None,
+                  ramo_di: Abilita | None = None) -> Abilita:
     """Crea nel catalogo l'abilità descritta da `nuova` (la forma di `nuova_valida`), con i suoi modificatori, come
     la crea `POST /api/abilita`. È un'abilità del catalogo come ogni altra: da qui in poi si corregge da Mondo →
-    Abilità."""
-    dati = nuova_valida(db, nuova)
+    Abilità. Con `ramo_di` può essere un nodo del suo albero (D396): una skill che deriva da lei, nella sua categoria."""
+    dati = nuova_valida(db, nuova, ramo_di=ramo_di)
     try:
         a = AB.crea(db, dati["tipo"], dati["nome"], mech=dati["mech"], creata_da=creata_da,
-                    **{k: dati[k] for k in CAMPI_NUOVA if dati.get(k) is not None})
+                    **{k: dati[k] for k in (*CAMPI_NUOVA, "deriva_da_id", "categoria_id") if dati.get(k) is not None})
         if dati["modificatori"]:
             MOD.imposta_di_voce(db, a.voce_id, [{k: v for k, v in m.items() if k != "id"} for m in dati["modificatori"]])
     except (AB.AbilitaNonValida, MOD.ModificatoreNonValido) as e:
@@ -1925,9 +1971,9 @@ def specializza_con_nuova(db: Session, r: PgAbilita, nuova: Mapping, *, concessa
                           contesto_dio: str | None = None, ticket_id: int | None = None) -> Particolarita:
     """**Crea e concedi, in un gesto** (D112): l'abilità nasce nel catalogo (`nuova_abilita`) e la specializzazione
     la concede (`specializza`), nella stessa transazione. Se il ciclo non si può chiudere non nasce nulla."""
-    _puo_chiudere(db, r)
+    madre = _puo_chiudere(db, r)
     chi = _concedente(concessa_da)
-    a = nuova_abilita(db, nuova, creata_da=chi.id)
+    a = nuova_abilita(db, nuova, creata_da=chi.id, ramo_di=madre)
     return specializza(db, r, a.voce_id, concessa_da=concessa_da, contesto_dio=contesto_dio, ticket_id=ticket_id)
 
 

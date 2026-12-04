@@ -240,7 +240,6 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `pvp` | VARCHAR(10) | no | 'Bianco' |  |
 | `profile` | JSON | sì |  |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
-| `magia` | JSON | no |  |  |
 | `combat` | JSON | no |  |  |
 | `death` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
@@ -1099,14 +1098,17 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
 | `scudo` | FLOAT | no |  |  |
 
-- CHECK `ck_passiva_spesa_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_passiva_spesa_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_passiva_spesa_scudo`: `scudo > 0`
+- UNIQUE `uq_passiva_spesa_creatura_id_abilita_id`: `creatura_id`, `abilita_id`
 - UNIQUE `uq_passiva_spesa_npc_id_abilita_id`: `npc_id`, `abilita_id`
 - UNIQUE `uq_passiva_spesa_pg_id_abilita_id`: `pg_id`, `abilita_id`
 - INDEX `ix_passiva_spesa_abilita_id`: `abilita_id`
+- INDEX `ix_passiva_spesa_creatura_id`: `creatura_id`
 - INDEX `ix_passiva_spesa_npc_id`: `npc_id`
 - INDEX `ix_passiva_spesa_pg_id`: `pg_id`
 
@@ -1565,18 +1567,21 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `id` | INTEGER | no |  | PK |
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
+| `creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `abilita_id` | INTEGER | no |  | → `abilita.voce_id` ON DELETE CASCADE |
 | `secondi` | FLOAT | no | 0 |  |
 | `lunga` | BOOLEAN | no | 0 |  |
 | `usi` | INTEGER | no | 0 |  |
 
 - CHECK `ck_ricarica_in_corso`: `secondi > 0 OR usi > 0`
-- CHECK `ck_ricarica_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
+- CHECK `ck_ricarica_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_ricarica_secondi`: `secondi >= 0`
 - CHECK `ck_ricarica_usi`: `usi >= 0`
+- UNIQUE `uq_ricarica_creatura_id_abilita_id`: `creatura_id`, `abilita_id`
 - UNIQUE `uq_ricarica_npc_id_abilita_id`: `npc_id`, `abilita_id`
 - UNIQUE `uq_ricarica_pg_id_abilita_id`: `pg_id`, `abilita_id`
 - INDEX `ix_ricarica_abilita_id`: `abilita_id`
+- INDEX `ix_ricarica_creatura_id`: `creatura_id`
 - INDEX `ix_ricarica_npc_id`: `npc_id`
 - INDEX `ix_ricarica_pg_id`: `pg_id`
 

@@ -166,11 +166,11 @@ def test_a_passive_granted_by_a_status_is_the_characters_and_keeps_its_usage_con
 
 def test_the_rows_of_a_passive_granted_by_a_status_reach_the_engine_with_their_condition(client, master):
     """Le righe di una passiva con una condizione d'uso, concessa da uno status: sono della passiva del personaggio,
-    e valgono solo durante quell'uso (il critico usando Scherma, il costo usando Dardo Arcano)."""
+    e valgono solo durante quell'uso (il critico usando Scherma, il costo usando Saetta Arcana)."""
     mp = ris_id(client, master, "MP")
     scherma, sp = skill(client, master, "Scherma", SCHERMA)
     _, ascia = skill(client, master, "Ascia", SCHERMA)
-    dardo, d = incantesimo(client, master, "Dardo Arcano", DARDO)
+    dardo, d = incantesimo(client, master, "Saetta Arcana", DARDO)
     _, sc = incantesimo(client, master, "Scintilla", SCINTILLA)
     occhio = nuova(client, master, "passiva", "Occhio del duellante", vale_usando_id=scherma, modificatori=[
         {"bersaglio_tipo": "derivata", "derivata": "critico", "tipo": "somma", "valore": 100}])
@@ -191,7 +191,7 @@ def test_the_rows_of_a_passive_granted_by_a_status_reach_the_engine_with_their_c
     lancia(s, sc)
     assert c(s)["mp"] == 1000 - 5                                                # Scintilla costa il suo
     lancia(s, d)
-    assert c(s)["mp"] == 1000 - 5 - 20                                           # Dardo Arcano: 30 − 10
+    assert c(s)["mp"] == 1000 - 5 - 20                                           # Saetta Arcana: 30 − 10
     # sulla creatura, che non ha abilità del catalogo, ciò che lo status concede non vale
     lupo = c(s, "n1")
     E.add_status(ctx(s), c(s), lupo, stato, turni=3)

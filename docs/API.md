@@ -56,8 +56,9 @@ Slot (16, vocabolario chiuso: D6, D9): `testa, collo, spalle, mantello, torso, p
 anello2, ninnolo1, ninnolo2, manoPrincipale, manoSecondaria`. Quali slot occupa un oggetto lo dice la sua definizione nel
 catalogo (`slot`: alternative di insiemi di slot, revisione 0049); i tipi di equipaggiamento di prima non ci sono più.
 
-- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe) `{stats: [StatRow...], magia?: {}}` → `{totals: {CODE: number},
-  derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza. Revisione 0049: `inventory`,
+- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe) `{stats: [StatRow...], magia?: {nucleo}}` → `{totals: {CODE: number},
+  derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza. `magia.nucleo` = il grado
+  del nucleo magico com'è sulla scheda (D398); i numeri del divisore sono le regole. Revisione 0049: `inventory`,
   `item_bonus`, `equip` e `classe_id` (che aggiungeva l'equipaggiamento iniziale) non ci sono più → 422 (D118).
 
 ## Tipi
@@ -106,7 +107,8 @@ Character = {
   regno_di_partenza: RegnoBreve|null; cittadinanza: RegnoBreve|null;  // D291, D298 (revisione 0067): regni per id
   gilda: {nome: string; ruolo: string};
   profile: {eta; sesso; patria; alleanze; capelli; occhi; abbigliamento; segni; statura};  // solo testo, max 2000 caratteri
-  stats: StatRow[]; magia: {nucleo: int; talenti: int};   // revisione 0049: niente corone, scellini, item_bonus, equip
+  stats: StatRow[]; magia: {nucleo: int};   // revisione 0049: niente corone, scellini, item_bonus, equip
+                                 // D398 (revisione 0098): nucleo = il grado della skill con il flag `nucleo_magico`, in lettura
   resources: {hp: number; mp: number; sp: number; [codice: string]: number};  // valore attuale di ogni risorsa posseduta;
                                  // la chiave è il codice minuscolo ("ki" solo per chi possiede il KI)
   risorse: {id: int; code: string; codice: string; name: string; colore: string; di_sistema: bool;
@@ -181,7 +183,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
     famiglio è un esemplare legato (`/api/famigli`).
   - **Player** (solo i propri PG): `resources`, `combat.position`. Qualsiasi campo del Master → 403.
   - **Master**: anche `level` (int ≥ 1), `exp_pct` (0–100), `cittadinanza_id` e `regno_di_partenza_id` (D298: id di un
-    regno non archiviato, o null; `regno` è un 422 «non esiste più»), `pvp`, `gilda`, `profile`, `stats`, `magia` e le
+    regno non archiviato, o null; `regno` è un 422 «non esiste più»), `pvp`, `gilda`, `profile`, `stats` e le
     `curses` (revisione 0073) è un 422 «non esiste più»: una maledizione è uno status.
   - Non modificabili da nessuno: `name`, `id`, `owner_id` → 422.
   - **D107, campi tolti**: `titles`, `talents`, `skills`, `active_skills`, `classe` (anche dentro `rimossi`) e
@@ -200,7 +202,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   - `resources`: `{codice minuscolo: valore}`; 0 ≤ valore ≤ massimo (calcolato sulle stat dopo la modifica), altrimenti 422.
     Ogni chiave è facoltativa: una risorsa non inviata resta quella salvata. Una chiave che non è una risorsa posseduta
     dal PG (es. `ki` per chi non ha il KI) → 422 «il personaggio non possiede questa risorsa».
-    Se `stats` o `magia` abbassano un massimo, le risorse correnti scendono al nuovo massimo.
+    Se `stats` abbassa un massimo, le risorse correnti scendono al nuovo massimo. `magia` (D398, revisione 0098) → 422
+    «non esiste più»: il nucleo magico è una skill del catalogo, con i suoi gradi.
     Il KI segue la statistica KI: se il Master la aggiunge il KI parte dal massimo; se la toglie, `resources.ki` sparisce.
   - Regole sulle liste (`rules.sheet_errors`):
     `lvl` (Grado) 1–10 e `pct` 0–100 o `"MAX"` per skill, skill attive e skill dei pet; `cd` ≥ 0; `lvl` dei pet ≥ 1;
@@ -849,6 +852,10 @@ Solo Master (`/api/admin`, 403 altrimenti):
     (D52; solo un'informazione).
   - `POST /{id}/chiudi` (Master): gli status restano addosso (D4, D49), tranne quelli con il flag `termina_con_scontro`
     (Legame, Provocato e i loro derivati: D51), che si tolgono; il registro lo dice.
+  - **Le abilità degli esemplari (D400).** Un esemplare entra con le abilità della sua specie e le sue (istanze
+    sull'esemplare), con ricariche e storico d'uso suoi; le statistiche restano quelle della scala del livello.
+  - **Una cura rialza (D399).** Una cura su un alleato a terra, non morto, lo rialza («si rialza»); su un alleato morto
+    (la morte del Master, un esemplare non più vivo) → 422 «è a terra: non può essere scelto come bersaglio».
   - **Sopra il nucleo (D224, D226–D228).** Ogni portatore che entra (PG, PNG, esemplare) lo carica il nucleo; prima di
     ogni azione lo scontro rilegge dalle tabelle risorse, status, ricariche a turni e lunghe (con gli usi fatti), scudo
     speso e posizione della plancia (D226: una sola ricarica; una ricarica a turni partita in scontro è subito sulla
@@ -1103,10 +1110,13 @@ nodo_abilita_id, nodo_istanza_id, ciclo}`.
   `PATCH /particolarita/{id}` `mech` (422): si corregge l'abilità nel catalogo. La richiesta `variante`
   (`POST /api/richieste-abilita/variante`) ha lo stesso contenuto.
 - `POST /api/abilita/istanze/{id}/specializzazioni` (D112) `{abilita_id, contesto_dio?}` oppure `{nuova: <il corpo di
-  POST /api/abilita, tipo passiva o attiva>, contesto_dio?}` → 201 `Conosciute` più `abilita_id` (l'abilità concessa).
+  POST /api/abilita, tipo passiva o attiva, oppure skill: un nodo dell'albero (D396)>, contesto_dio?}` → 201 `Conosciute`
+  più `abilita_id` (l'abilità concessa). D396: si concede anche **un nodo dell'albero** dell'abilità del ciclo, una skill
+  che deriva da lei (la teoria di una sfera, D392): nasce al grado I sotto l'istanza che chiude il ciclo, è del
+  personaggio e conta come il ramo del ciclo; lanciando con lei il grado è quello della sfera padroneggiata più il suo.
   Una delle due, mai tutte e due (422). Serve `grado ≥ x` (422 altrimenti). **Chiude il ciclo**: `cicli_chiusi` + 1;
-  l'istanza resta al grado X (D62). 422 se ha già chiuso il suo ciclo, se l'abilità non è una passiva o un'attiva del
-  catalogo, se è archiviata. Con `nuova` l'abilità nasce e viene concessa nella stessa transazione: se la
+  l'istanza resta al grado X (D62). 422 se ha già chiuso il suo ciclo, se l'abilità non è una passiva, un'attiva o un nodo
+  dell'albero dell'abilità del ciclo, se è archiviata, se il ciclo non ha più un ramo libero (con un nodo). Con `nuova` l'abilità nasce e viene concessa nella stessa transazione: se la
   specializzazione non può nascere, l'abilità non resta nel catalogo.
 - `PATCH /api/abilita/particolarita/{id}` `{mech?, contesto_dio?}`: **solo per una variante**. Su una specializzazione →
   422: non si corregge, si toglie (ciò che fa si corregge nel catalogo, sull'abilità che concede).
@@ -2426,6 +2436,7 @@ Esemplare = {id; nome; nome_proprio: string|null;
   statistiche: {statistica_id; codice; nome; base; crescita; valore}[];      // valore = al livello dell'esemplare
   risorse: {codice; nome; colore; valore: number|null; massimo: number|null}[]; // dalle formule di tutti
   abilita: {id: int|null; abilita_id; nome; tipo; descrizione; grado; pct; x; da: "specie"|"concessa"|"sua"; fonte?: string}[];  // D386: concessa da una fonte (un evento)
+                                 // D400: una riga «specie» porta l'id dell'istanza dell'esemplare che la rappresenta
   legame_id: int;                                                            // l'istanza di «Legame permanente»
   maledizioni: Maledizione[]}                                                // D362: come `Character.maledizioni` (le nascoste solo al Master)
 ```

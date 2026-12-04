@@ -16,7 +16,7 @@ const DOMINI: Record<string, { signori: string; opposto: string }> = {
 };
 
 const D = {
-  costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo Magico; livello 10 = 1.100). Il Mana si paga sul grado (D395): al livello più basso fra il richiesto e il grado minore del paradigma nelle sfere dell'incantesimo, minimo 1; il costo scritto vale al livello richiesto e scala in proporzione.",
+  costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo arcano; livello 10 = 1.100). Il Mana si paga sul grado (D395): al livello più basso fra il richiesto e il grado minore del paradigma nelle sfere dell'incantesimo, minimo 1; il costo scritto vale al livello richiesto e scala in proporzione.",
   tempo: "Tempo di lancio ⌈L/3⌉ turni; combinazione +50%.",
   ricarica: "Ricarica ⌈L/2⌉ turni (minimo 1).",
   // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui

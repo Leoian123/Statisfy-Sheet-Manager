@@ -163,7 +163,7 @@ def test_paradigm_of_a_spell_is_the_sphere_tree_and_overcast_is_computed_at_cast
     c = cat(client, master)
     vis = conoscenza(client, master, "Vis")
     quantica = nuova(client, master, "skill", "Vis: Fisica quantica", deriva_da_id=vis)
-    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")],
+    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")],
                  livello_lancio=5)["id"]
     iid = dai(client, master, dardo, grado=2)["id"]
     with SessionLocal() as db:
@@ -287,7 +287,7 @@ def test_every_use_is_recorded_with_its_nodes_and_undo_removes_it(client, master
 
 def test_overcast_at_cast_is_automatic_never_blocks_and_the_master_can_remove_it(client, master, p1):
     c = cat(client, master)
-    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")],
+    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")],
                  livello_lancio=5)["id"]
     iid = dai(client, master, dardo, grado=1)["id"]
     radice = dai(client, master, conoscenza(client, master, "Vis"), grado=2)["id"]
@@ -357,15 +357,15 @@ def test_status_origin_is_a_foreign_key_to_the_instance(client, master):
 
 def test_stored_mechanics_hold_only_references(client, master):
     c = cat(client, master)
-    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")])["id"]
+    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")])["id"]
     combo = M(EFF("danno", F("dadi", tipo="Vis", dadi="1d6")),
               EFF("risorsa", F("fissa", min=5), lato="se", risorsa="mp", modo="dai"),
-              EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "Dardo Arcano"}),
+              EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "Saetta Arcana"}),
               EFF("stat_mod", lato="se", stat="str", valore=10, turni=2),
               EFF("stat_mod", lato="se", stat="difesa", valore=10, turni=2),
               EFF("status_applica", lato="se", status="Resistente", stat="Ignis", valore=40, turni=3),
               EFF("evoca", F("intervallo", min=5, max=9), lato="se", nome="Spirito  Guardiano", hp=200, turni=3),
-              etichette=["#Vis", "Tuono"], fusione=["Dardo Arcano", "Attacco"],
+              etichette=["#Vis", "Tuono"], fusione=["Saetta Arcana", "Attacco"],
               interazioni=[{"dopo": "#vis", "entro_turni": 2, "effetto": EFF("danno", F("fissa", min=4))}],
               rider=[{"etichetta": "Vis", "grado": 1}], durata={"tipo": "mantenuto"})
     aid = crea(client, master, tipo="incantesimo", nome="Tuono Arcano", mech=combo)["id"]
@@ -397,8 +397,8 @@ def test_stored_mechanics_hold_only_references(client, master):
     with SessionLocal() as db:
         n = abilita.mech_con_nomi(abilita.tabella(db), m)
     assert n["costi"][0]["risorsa"] == "MP" and n["effetti"][1]["azione"]["risorsa"] == "mp"
-    assert n["etichette"] == ["Vis", "Tuono"] and n["fusione"] == ["Dardo Arcano", "Attacco"]
-    assert n["effetti"][2]["trigger"]["abilita"] == "Dardo Arcano" and n["interazioni"][0]["dopo"] == "#Vis"
+    assert n["etichette"] == ["Vis", "Tuono"] and n["fusione"] == ["Saetta Arcana", "Attacco"]
+    assert n["effetti"][2]["trigger"]["abilita"] == "Saetta Arcana" and n["interazioni"][0]["dopo"] == "#Vis"
     assert [e["azione"]["stat"] for e in n["effetti"][3:6]] == ["STR", "difesa", "Ignis"]
     assert n["effetti"][6]["azione"]["nome"] == "Spirito Guardiano"
     assert "voce:" not in a["mech_testo"]
@@ -421,8 +421,8 @@ def test_stored_mechanics_hold_only_references(client, master):
 
 def test_engine_matches_cited_abilities_by_id_and_logs_names(client, master):
     c = cat(client, master)
-    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")])["id"]
-    eco = M(EFF("status_applica", F("fissa", min=1), status="Veleno", turni=2, evento="dopo_abilita", trig={"abilita": "Dardo Arcano"}),
+    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")])["id"]
+    eco = M(EFF("status_applica", F("fissa", min=1), status="Veleno", turni=2, evento="dopo_abilita", trig={"abilita": "Saetta Arcana"}),
             tipo="passiva", mp=0)
     crea(client, master, tipo="skill", nome="Eco Velenosa", mech=eco)
     ricarica = M(EFF("risorsa", F("fissa", min=7), lato="se", risorsa="mp", modo="dai"),
@@ -655,12 +655,12 @@ def colonne(tabella: str) -> set[str]:
 
 def test_revision_0015_back_and_forth_keeps_origins_and_mechanics(client, master):
     c = cat(client, master)
-    dardo = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")], livello_lancio=4)["id"]
+    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")], livello_lancio=4)["id"]
     eco = crea(client, master, tipo="incantesimo", nome="Eco", mech=M(
-        EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "Dardo Arcano"}),
+        EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "Saetta Arcana"}),
         EFF("stat_mod", lato="se", stat="STR", valore=10, turni=2),
         EFF("evoca", F("intervallo", min=5, max=9), lato="se", nome="Famiglio", hp=50, turni=3), etichette=["Vis"],
-        fusione=["Dardo Arcano", "Attacco"], durata={"tipo": "mantenuto"}))["id"]
+        fusione=["Saetta Arcana", "Attacco"], durata={"tipo": "mantenuto"}))["id"]
     veleno = dai_abilita(client, master, 1, "Morso Velenoso", AVVELENA_ALLEATO)["istanza_id"]
     sc = start(client, master, pg_ids=(1, 2))
     azione(client, master, sc, f"ist:{veleno}", bersagli=["p2"])
@@ -682,7 +682,7 @@ def test_revision_0015_back_and_forth_keeps_origins_and_mechanics(client, master
         assert conn.execute(select(si.c.origine_abilita).where(si.c.pg_id == 2)).scalar() == "Morso Velenoso"
         prima = conn.execute(select(ab.c.mech).where(ab.c.voce_id == eco)).scalar()
         assert prima["costi"][0]["risorsa"] == "MP" and prima["etichette"] == ["Vis"]
-        assert prima["effetti"][0]["trigger"]["abilita"] == "Dardo Arcano" and prima["fusione"] == ["Dardo Arcano", "Attacco"]
+        assert prima["effetti"][0]["trigger"]["abilita"] == "Saetta Arcana" and prima["fusione"] == ["Saetta Arcana", "Attacco"]
         assert (prima["effetti"][1]["azione"]["stat"], prima["effetti"][2]["azione"]["nome"]) == ("STR", "Famiglio")
     engine.dispose()
     esito = prepara(config.DATABASE_URL, copia=False)

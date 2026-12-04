@@ -180,13 +180,14 @@ def test_a_specialization_grants_a_catalog_ability_and_closes_the_cycle(client, 
 
 def test_what_a_specialization_can_grant(client, master):
     spada, iid = skill(client, master, "Spada")
-    _, dardo_i = incantesimo(client, master, "Dardo Arcano", DARDO)
+    _, dardo_i = incantesimo(client, master, "Saetta Arcana", DARDO)
     with SessionLocal() as db:
         passive_prima = db.scalar(select(func.count()).select_from(Abilita).where(Abilita.sottotipo == "passiva"))
     # un'abilità passiva o un'abilità attiva del catalogo: non un incantesimo, non una skill, non una che non c'è
     altro = nuova(client, master, "skill", "Ascia")
     assert "passiva o un'abilità attiva" in chiudi(client, master, iid, 422, abilita_id=altro)["detail"]
-    assert "«passiva» oppure «attiva»" in chiudi(client, master, iid, 422, nuova={"nome": "Fendente alto", "tipo": "skill"})["detail"]
+    # D396: una skill nuova sì, come nodo dell'albero dell'abilità del ciclo; un incantesimo no
+    assert "«passiva» oppure «attiva»" in chiudi(client, master, iid, 422, nuova={"nome": "Fendente alto", "tipo": "incantesimo"})["detail"]
     assert "Non è un'abilità del catalogo" in chiudi(client, master, iid, 422, abilita_id=999999)["detail"]
     # una sola fra `abilita_id` e `nuova`, e una delle due
     for corpo in ({}, {"abilita_id": altro, "nuova": {"nome": "Doppia", "tipo": "passiva"}}):
@@ -342,19 +343,19 @@ def test_a_specialization_is_removed_not_corrected(client, master):
 # ================================================================ il costo dell'azione
 
 def test_dardo_arcano_costs_10_mp_less_and_a_cost_of_5_does_not_go_below_zero(client, master):
-    """Chiudendo un ciclo di Dardo Arcano con la passiva «Dardo Arcano costa 10 MP in meno» (condizione: usando Dardo
+    """Chiudendo un ciclo di Saetta Arcana con la passiva «Saetta Arcana costa 10 MP in meno» (condizione: usando Dardo
     Arcano): il lancio costa 10 in meno; un altro incantesimo costa il suo; un costo di 5 non scende sotto 0."""
     mp = ris_id(client, master, "MP")
-    dardo, d = incantesimo(client, master, "Dardo Arcano", DARDO)
+    dardo, d = incantesimo(client, master, "Saetta Arcana", DARDO)
     _globo, g = incantesimo(client, master, "Globo", DARDO)
     scintilla, sc = incantesimo(client, master, "Scintilla", SCINTILLA)
     meno = lambda usando: {"tipo": "passiva", "vale_usando_id": usando, "modificatori": [  # noqa: E731
         {"bersaglio_tipo": "costo", "risorsa_id": mp, "tipo": "somma", "valore": -10}]}
-    chiudi(client, master, d, nuova={"nome": "Dardo Arcano costa meno", **meno(dardo)})
+    chiudi(client, master, d, nuova={"nome": "Saetta Arcana costa meno", **meno(dardo)})
     chiudi(client, master, sc, nuova={"nome": "Scintilla costa meno", **meno(scintilla)})
     # al motore arriva una passiva fatta solo di quella riga, con la sua condizione d'uso
-    [p] = [x for x in per_motore() if x["nome"] == "Dardo Arcano costa meno"]
-    assert p["mech"]["tipo"] == "passiva" and p["vale_usando"] == {"abilita_id": dardo, "nome": "Dardo Arcano"}
+    [p] = [x for x in per_motore() if x["nome"] == "Saetta Arcana costa meno"]
+    assert p["mech"]["tipo"] == "passiva" and p["vale_usando"] == {"abilita_id": dardo, "nome": "Saetta Arcana"}
     assert [(m["bersaglio_tipo"], m["risorsa_id"], m["valore"]) for m in p["modificatori"]] == [("costo", mp, -10)]
     assert not [x for x in per_motore() if str(x["id"]).startswith("spec:")]
     s = scontro()
@@ -366,7 +367,7 @@ def test_dardo_arcano_costs_10_mp_less_and_a_cost_of_5_does_not_go_below_zero(cl
     assert c(s)["mp"] == 950                                                     # 5 − 10 non è un guadagno: 0
     # la plancia mostra il costo che vale per lui, e quello scritto
     costi = {a["nome"]: a["costi"] for a in E.public(s)["combattenti"]["p1"]["abilita"] if a["tipo"] != "passiva"}
-    assert [(k["valore"], k.get("valore_base")) for k in costi["Dardo Arcano"]] == [(20, 30)]
+    assert [(k["valore"], k.get("valore_base")) for k in costi["Saetta Arcana"]] == [(20, 30)]
     assert [(k["valore"], k.get("valore_base")) for k in costi["Globo"]] == [(30, None)]
     assert [(k["valore"], k.get("valore_base")) for k in costi["Scintilla"]] == [(0, 5)]
     # «può usarla?» guarda il costo cambiato
@@ -510,18 +511,18 @@ def test_d100_two_paths_of_one_node_each_grant_their_passive(client, master):
 
 def test_d84_a_passive_using_vis_holds_casting_with_a_branch_of_vis(client, master):
     """«Vis» a X con una passiva «usando Vis», «Vis: Fisica quantica» al grado II → lanciando con il ramo la passiva
-    vale e il grado usato è II."""
+    vale e il grado usato è X + II (D396: il ramo di una sfera somma la sfera padroneggiata)."""
     vis = conoscenza(client, master, "Vis")
     v = dai(client, master, vis, grado=10)["id"]
     _, ramo = skill(client, master, "Vis: Fisica quantica", grado=2, deriva_da_id=vis)
-    _, d = incantesimo(client, master, "Dardo Arcano", DARDO, grado=1)
+    _, d = incantesimo(client, master, "Saetta Arcana", DARDO, grado=1)
     base = derivata(scheda(client, master), "critico")["value"]
     chiudi(client, master, v, nuova={"nome": "Mente arcana", "tipo": "passiva", "modificatori": [critico(4)],
                                      "vale_usando_id": vis})
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         par = USO.paradigma(db, pg, db.get(PgAbilita, d), [ramo])
-    assert par["alberi"][0]["grado"] == 2 and vis in par["attivi"] and "esclusi" not in par
+    assert par["alberi"][0]["grado"] == 12 and vis in par["attivi"] and "esclusi" not in par
     assert set(USO.per_azione(par)) == {"grado", "efficacia", "note", "sfere", "attivi", "backlash"}  # D391
     assert in_azione(d, "critico", [ramo]) == base + 4 == in_azione(d, "critico")   # con il ramo e con la radice
     _, altro = skill(client, master, "Spada")
@@ -529,9 +530,9 @@ def test_d84_a_passive_using_vis_holds_casting_with_a_branch_of_vis(client, mast
 
 
 def test_d98_uses_per_recharge_come_from_the_granted_passive(client, master):
-    """Due istanze di Dardo Arcano a X senza modificatori → 1 uso; una specializzazione che concede «usi per ricarica
-    di Dardo Arcano = 2» → 2 usi."""
-    dardo, d1 = incantesimo(client, master, "Dardo Arcano", {**DARDO, "cooldown": {"valore": 2, "unita": "turni"}})
+    """Due istanze di Saetta Arcana a X senza modificatori → 1 uso; una specializzazione che concede «usi per ricarica
+    di Saetta Arcana = 2» → 2 usi."""
+    dardo, d1 = incantesimo(client, master, "Saetta Arcana", {**DARDO, "cooldown": {"valore": 2, "unita": "turni"}})
     chiudi(client, master, d1, nuova={"nome": "Mano sicura", "tipo": "passiva", "mech": passiva(**lama(1))})
     d2 = riapprendi(client, master, d1)["id"]
     imposta(client, master, d2, grado=10)
@@ -539,7 +540,7 @@ def test_d98_uses_per_recharge_come_from_the_granted_passive(client, master):
     assert usi() == {1}
     chiudi(client, master, d2, nuova={"nome": "Doppio dardo", "tipo": "passiva", "vale_usando_id": dardo, "modificatori": [
         {"bersaglio_tipo": "usi_ricarica", "abilita_id": dardo, "tipo": "imposta", "valore": 2}]})
-    assert usi() == {2}                                                          # si legge usando Dardo Arcano
+    assert usi() == {2}                                                          # si legge usando Saetta Arcana
     s = scontro()
     lancia(s, d1, mode="max")
     lancia(s, d1, mode="max")

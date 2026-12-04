@@ -214,7 +214,7 @@ export interface Character {
   gilda: { nome: string; ruolo: string };
   profile: Profile;
   stats: StatRow[];
-  magia: { nucleo: number; talenti: number };
+  magia: { nucleo: number };  // D398: il grado della skill con il flag «nucleo_magico» (in lettura; non si scrive più)
   resources: Resources;
   risorse: OwnedResource[];
   /** Gli status che il personaggio ha addosso, dentro e fuori dagli scontri (li cambia solo il Master). */

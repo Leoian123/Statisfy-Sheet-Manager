@@ -45,14 +45,16 @@ export function AvvisiCondizione({ mech, valeUsando, flags }: { mech: Modulo["me
 
 /** D112: l'abilità che una specializzazione concede. Due vie: sceglierla dal catalogo (passiva o attiva), oppure
  *  crearla lì e concederla in un gesto. Nessun elenco di ciò che può o non può fare: è un'abilità come le altre.
+ *  D396: con `ramoDi` (l'abilità del ciclo che si chiude) anche un nodo del suo albero, una skill che ne deriva (la
+ *  teoria magica di una sfera al Grado X, D392), con i suoi gradi.
  *  Lo stato lo tiene chi chiama (la chiusura del ciclo sulla scheda, la richiesta di specializzazione). */
-export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m, set, mods, setMods, flags, setFlags, disabled, id = "sc" }: {
+export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m, set, mods, setMods, flags, setFlags, disabled, id = "sc", ramoDi = null }: {
   cat: Catalogo; via: "ramo" | "nuova"; onVia: (v: "ramo" | "nuova") => void; abilitaId: number | null; onAbilita: (id: number | null) => void;
   m: Modulo; set: (p: Partial<Modulo>) => void; mods: Bozza[]; setMods: (r: Bozza[]) => void;
-  flags: string[]; setFlags: (f: string[]) => void; disabled?: boolean; id?: string;
+  flags: string[]; setFlags: (f: string[]) => void; disabled?: boolean; id?: string; ramoDi?: number | null;
 }) {
   const [cerca, setCerca] = useState("");
-  const tutte = concedibiliDaSpecializzazione(cat.abilita);
+  const tutte = concedibiliDaSpecializzazione(cat.abilita, ramoDi);
   const t = norm(cerca);
   const visibili = tutte.filter((a) => !t || [a.nome, ...a.alias, a.descrizione].some((x) => norm(x).includes(t)));
   const scelta = cat.abilita.find((a) => a.id === abilitaId) ?? null;
@@ -63,7 +65,7 @@ export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m
         <button type="button" aria-pressed={via === "nuova"} disabled={disabled} onClick={() => onVia("nuova")}>Un'abilità nuova</button>
       </div>
       {via === "ramo" ? <>
-        <input className="input" type="search" value={cerca} placeholder="Cerca fra le abilità passive e attive" aria-label="Cerca l'abilità da concedere"
+        <input className="input" type="search" value={cerca} placeholder={ramoDi != null ? "Cerca fra le abilità passive, attive e i rami" : "Cerca fra le abilità passive e attive"} aria-label="Cerca l'abilità da concedere"
                onChange={(e) => setCerca(e.target.value)} />
         {visibili.length > 0 ? (
           <ul className="ab-righe scroll-y pa-scelte">
@@ -81,7 +83,7 @@ export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m
         ) : <p className="small muted">{tutte.length ? "Nessuna abilità corrisponde." : "Il catalogo non ha ancora abilità passive o attive: creane una nuova qui."}</p>}
         {scelta && <p className="small" title={dettaglio(scelta, cat.x_predefinito)}><span className="label">Concede</span> {testoAbilita(scelta)}</p>}
       </> : (
-        <NuovaAbilita id={id} cat={cat} m={m} set={set} mods={mods} setMods={setMods} flags={flags} setFlags={setFlags} disabled={disabled} />
+        <NuovaAbilita id={id} cat={cat} m={m} set={set} mods={mods} setMods={setMods} flags={flags} setFlags={setFlags} disabled={disabled} nodo={ramoDi != null} />
       )}
     </div>
   );
@@ -90,11 +92,13 @@ export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m
 const TIPI_CONCESSI: TipoAbilita[] = ["passiva", "attiva"];
 
 /** Il modulo compatto di un'abilità nuova, passiva o attiva: nome, tipo, descrizione, effetti e, per una passiva,
- *  condizione d'uso, modificatori e comportamenti. È la stessa abilità che si scriverebbe in Mondo → Abilità. */
-export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disabled, id = "na" }: {
+ *  condizione d'uso, modificatori e comportamenti. È la stessa abilità che si scriverebbe in Mondo → Abilità.
+ *  `nodo` (D396): si può creare anche una skill, un nodo dell'albero dell'abilità del ciclo (deriva da lei). */
+export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disabled, id = "na", nodo = false }: {
   cat: Catalogo; m: Modulo; set: (p: Partial<Modulo>) => void; mods: Bozza[]; setMods: (r: Bozza[]) => void;
-  flags: string[]; setFlags: (f: string[]) => void; disabled?: boolean; id?: string;
+  flags: string[]; setFlags: (f: string[]) => void; disabled?: boolean; id?: string; nodo?: boolean;
 }) {
+  const tipi: TipoAbilita[] = nodo ? [...TIPI_CONCESSI, "skill"] : TIPI_CONCESSI;
   const usando = m.tipo === "passiva" ? nomeCondizione(cat.abilita, m.vale_usando_id) : null;
   return (
     <div className="ab-form">
@@ -103,9 +107,9 @@ export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disa
         <input className="input" id={`${id}-nome`} value={m.nome} maxLength={120} disabled={disabled} onChange={(e) => set({ nome: e.target.value })} />
       </div>
       <div className="field">
-        <label className="label" htmlFor={`${id}-tipo`} title="Passiva: agisce da sola, secondo la sua condizione. Attiva: si usa, con il suo costo e la sua ricarica">Tipo</label>
+        <label className="label" htmlFor={`${id}-tipo`} title={`Passiva: agisce da sola, secondo la sua condizione. Attiva: si usa, con il suo costo e la sua ricarica${nodo ? ". Ramo: un nodo dell'albero dell'abilità del ciclo (una teoria), con i suoi gradi" : ""}`}>Tipo</label>
         <select className="input" id={`${id}-tipo`} value={m.tipo} disabled={disabled} onChange={(e) => set({ tipo: e.target.value as TipoAbilita })}>
-          {cat.tipi.filter((t) => TIPI_CONCESSI.includes(t.key)).map((t) => <option key={t.key} value={t.key}>{t.nome}</option>)}
+          {cat.tipi.filter((t) => tipi.includes(t.key)).map((t) => <option key={t.key} value={t.key}>{t.key === "skill" ? "Ramo (skill con i suoi gradi)" : t.nome}</option>)}
         </select>
       </div>
       <div className="field ab-largo">
@@ -117,7 +121,7 @@ export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disa
       )}
       <div className="field ab-largo">
         <span className="label">Effetti</span>
-        <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint={m.tipo === "attiva" ? "skill" : "passiva"} />
+        <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint={m.tipo === "attiva" || m.tipo === "skill" ? "skill" : "passiva"} />
       </div>
       {m.tipo === "passiva" && <>
         <AvvisiCondizione mech={m.mech} valeUsando={usando} flags={flags} />

@@ -72,6 +72,8 @@ EQUIPAGGIAMENTO INIZIALE:
 - Vesti di Stoffa (+3 Rigenerazione Mana)
 - Grimorio Basilare (Contiene 1 incantesimo, Dardo arcano, e ha 2 slot liberi per impararne rapidamente altri 2)
 
+CONOSCENZE INIZIALI: la sfera Vis al Grado I e l'incantesimo Dardo arcano (Vis), al Grado I. Il Mago li conosce dalla creazione e lancia subito il Dardo.
+
 #### LADRO
 
 DESCRIZIONE: Specialista della furtività e degli attacchi precisi

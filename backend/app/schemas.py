@@ -82,11 +82,6 @@ ResourceKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,9}$")]
 Resources = Annotated[dict[ResourceKey, Annotated[float, Field(ge=0)] | None], Field(max_length=50)]
 
 
-class Magia(BaseModel):
-    nucleo: int = Field(0, ge=0)
-    talenti: int = Field(0, ge=0)
-
-
 class CombatPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     position: str
@@ -95,12 +90,14 @@ class CombatPatch(BaseModel):
 # Campi modificabili dal player e dal solo master
 PLAYER_FIELDS = {"resources", "combat"}
 # D225: anche le risorse (`resources`): il giocatore non le cambia a mano, il Master le rettifica
-MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "magia",
-                 "resources"}
+MASTER_FIELDS = {"level", "exp_pct", "cittadinanza_id", "regno_di_partenza_id", "pvp", "profile", "stats", "resources"}
 LOCKED_FIELDS = {"name", "id", "owner_id"}
 # D107: i campi scritti sulla scheda prima del catalogo non esistono più. Chi li invia (Master o giocatore) riceve un
 # 422 che dice dove si fa adesso la stessa cosa (routers/characters.py).
 CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, sulla scheda)",
+               # D398 (revisione 0098): il nucleo magico è una skill del catalogo, con i suoi gradi
+               "magia": "il nucleo magico è una skill del catalogo (Abilità, sulla scheda): il suo grado abbassa il "
+                        "divisore magico, e un talento affine la concede o le aggiunge gradi",
                "talents": "i talenti si danno e si tolgono dal catalogo (Talenti, sulla scheda)",
                "skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
                "active_skills": "le abilità si danno dal catalogo (Abilità, sulla scheda)",
@@ -190,7 +187,6 @@ class CharacterPatch(BaseModel):
     pvp: Literal["Bianco", "Grigio", "Rosso"] | None = None
     profile: Profile | None = None
     stats: list[StatRowEdit] | None = None
-    magia: Magia | None = None
 
 
 class DistributeIn(BaseModel):

@@ -42,7 +42,7 @@ def _seme() -> dict:
 def _dardo(client, master, livello=5, grado_vis=2) -> int:
     """Kelvin conosce un incantesimo di Vis con quel livello richiesto e la conoscenza di Vis a quel grado."""
     c = cat(client, master)
-    did = crea(client, master, tipo="incantesimo", nome="Dardo Arcano", mech=DARDO, sfere=[sfera(c, "Vis")],
+    did = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")],
                livello_lancio=livello)["id"]
     iid = dai(client, master, did, grado=1)["id"]
     dai(client, master, conoscenza(client, master, "Vis"), grado=grado_vis)
@@ -183,7 +183,7 @@ def test_il_d100_applica_lo_status_della_fascia(client, master):
     r = _lancia(client, master, iid, tiro=1)
     b = r["uso"]["backlash"]
     assert (b["tiro"], b["avvenuto"], b["calcolato"], b["fascia"]) == (1, True, True, ids["fasce"]["moderato"])
-    assert any(e.startswith("Backlash! Dardo Arcano sfugge al controllo di Kelvin: gravità 13") for e in r["eventi"])
+    assert any(e.startswith("Backlash! Saetta Arcana sfugge al controllo di Kelvin: gravità 13") for e in r["eventi"])
     with SessionLocal() as db:
         st = db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 1,
                                                     StatusIstanza.status_id == ids["fasce"]["moderato"])).one()

@@ -30,7 +30,6 @@ KELVIN = {
         stat("FIN", "Finesse", "avanzata", 0, 0, 200, 35, 354, 60, "Altro = talento Finesse IV: (somma+titoli)×1,2"),
         stat("AUT", "Autorità", "avanzata", 5, 0, 0, 7, 0, 50, "Sbloccata al livello 70"),
     ],
-    "magia": {"nucleo": 4, "talenti": 0},
     "resources": {"hp": 2410, "mp": 640, "sp": 2900},
     "titles": [
         {"name": "Artigiano Talentuoso", "rarity": "Raro", "bonus": {"DEX": 5, "VIT": 5, "FIN": 10}},
@@ -181,7 +180,6 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     c = Character(
         owner_id=owner.id, name=data["name"], name_key=data["name"].lower(),
         level=data["level"], exp_pct=data["exp_pct"], regno_di_partenza_id=rid, cittadinanza_id=rid, pvp=data["pvp"],
-        magia=data.get("magia", {"nucleo": 0, "talenti": 0}),
         combat=data.get("combat", {"position": "Mischia", "turn": 1, "log": []}),
         death=None,
     )
@@ -254,6 +252,7 @@ def seed(db: Session) -> None:
     # concedono il loro equipaggiamento iniziale come oggetti del catalogo (D170, revisione 0050)
     oggetti.assicura_seed(db)
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
+    classi.assicura_mago(db)   # D397, D398: «Dardo arcano», ciò che il Mago concede, «Nucleo magico» (revisione 0098)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
     regni.assicura_seed(db)    # D289: il mondo di partenza, lo stesso della revisione 0067 (dopo dei, monete e razze)
     calendari.assicura_seed(db)  # D380: Aethermoor e il mondo reale, come la revisione 0086

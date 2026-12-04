@@ -64,7 +64,9 @@ def test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability(client, mast
     # «Mago» la concede, non vincolata (D80: predefinito); nessuna classe ha flag
     m = next(k for k in client.get(K, headers=master).json()["classi"] if k["nome"] == "Mago")
     # D170 (revisione 0050): concede anche il suo equipaggiamento iniziale, come oggetti
-    assert [(x["oggetto_id"], x["vincolata"]) for x in m["concessioni"] if x["oggetto_tipo"] != "oggetto"] == [(inc, False)]
+    # D397: e la conoscenza di Vis e «Dardo arcano», al grado I
+    assert [(x["oggetto"], x["vincolata"]) for x in m["concessioni"] if x["oggetto_tipo"] != "oggetto"] ==         [("Incantatore", False), ("Vis", False), ("Dardo arcano", False)]
+    assert m["concessioni"][0]["oggetto_id"] == inc or any(x["oggetto_id"] == inc for x in m["concessioni"])
     assert "flags" not in m
     with SessionLocal() as db:
         fonti = select(Voce.id).where(Voce.tipo.in_(catalogo.TIPI_SENZA_FLAG))
@@ -206,7 +208,9 @@ def test_creation_choice_is_a_property_of_the_class(client, master, p2):
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.voce_id == druido)) == 0
     # chi sceglie «Mago» alla creazione nasce con la passiva
     r = client.post("/api/characters", json={**body, "classe_id": id_classe("Mago")}, headers=p2)
-    assert r.status_code == 201 and [a["abilita_id"] for a in r.json()["abilita"]] == [passiva_incantatore()]
+    # D397: e con la conoscenza di Vis e «Dardo arcano»
+    assert r.status_code == 201 and passiva_incantatore() in [a["abilita_id"] for a in r.json()["abilita"]]
+    assert sorted(a["nome"] for a in r.json()["abilita"]) == ["Dardo arcano", "Incantatore", "Vis"]
     assert mago(client, master, r.json()["id"]) is True
     # tolta la scelta, la classe non si propone più e non si può più scegliere; chi la ha la conserva
     r = client.patch(f"{K}/{druido}", json={"scelta_creazione": False}, headers=master)

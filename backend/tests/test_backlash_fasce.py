@@ -214,7 +214,7 @@ def test_minore_va_a_segno_maggiore_fallisce_catastrofico_va_a_terra(client, mas
     _regola("backlash_fascia_minore_max", 5)
     _regola("backlash_fascia_moderato_max", 10)  # 13: maggiore
     r = _lancia(client, master, iid, tiro=1, danno=10)
-    assert "Dardo Arcano fallisce: nessun effetto." in r["eventi"]
+    assert "Saetta Arcana fallisce: nessun effetto." in r["eventi"]
     assert not any(e.startswith("Golem subisce") for e in r["eventi"]) and _hp(r) == prima - 26
     for k in ("maggiore", "grave"):
         _regola(f"backlash_fascia_{k}_max", 11)  # 13: catastrofico

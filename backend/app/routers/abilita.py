@@ -134,8 +134,8 @@ def _catalogo(db: Session, **extra) -> dict:
         "dei": [{"id": g["id"], "nome": g["name"], "dominio": g["domain"], "archiviata": g["archiviata"]}
                 for g in dei.definizioni(db)],
         "x_predefinito": abilita.X_PREDEFINITO,
-        # D83: i flag di comportamento che una passiva può portare (chi la possiede è ciò che il flag dice)
-        "flag": [{"v": f, "nome": catalogo_voci.FLAGS[f]} for f in abilita.FLAG],
+        # i flag che un editor può mettere su una passiva (D83); quelli di un altro tipo (D398: il nucleo magico) no
+        "flag": [{"v": f, "nome": catalogo_voci.FLAGS[f]} for f in abilita.FLAG if f not in abilita.FLAG_DI_TIPO],
         # D121: quale dato chiede ogni comportamento (`tipo_danno`, `statistica`; null = solo l'istanza di uno status
         # lo sa: una passiva non lo porta) e fra che cosa si sceglie
         "dati_richiesti": dict(DC.RICHIESTI), "ogni_tipo": {"rif": "*", "per": list(DC.CON_OGNI_TIPO)},

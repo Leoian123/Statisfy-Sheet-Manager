@@ -96,14 +96,14 @@ def test_d96_two_uses_one_day_cast_at_midnight_and_at_2359_then_two_uses_at_midn
     assert ricariche_di() == [(dardo, float(GIORNO), True, 1)]
     assert stato(client, master, d1) == (0, GIORNO, 2, 1, 1)              # scorre, e resta un uso: la scheda lo dice
     assert [(x["secondi"], x["usi"]) for x in r["character"]["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == [(GIORNO, 1)]
-    assert "Dardo Arcano" not in passa(client, master, GIORNO - MINUTO)[0]["pronte"]   # le 23:59
+    assert "Saetta Arcana" not in passa(client, master, GIORNO - MINUTO)[0]["pronte"]   # le 23:59
     assert stato(client, master, d1) == (0, MINUTO, 2, 1, 1)
     r = usa(client, master, d1)                                           # il secondo uso non tocca la ricarica
     assert any("uso 2 di 2 in questa ricarica" in x for x in r["eventi"])
     assert ricariche_di() == [(dardo, float(MINUTO), True, 2)]
     assert stato(client, master, d1) == (0, MINUTO, 2, 2, 0)
     assert "manca ancora" in usa(client, master, d1, atteso=422)["detail"]
-    assert "Dardo Arcano" in passa(client, master, MINUTO)[0]["pronte"]   # le 0:00 del giorno dopo
+    assert "Saetta Arcana" in passa(client, master, MINUTO)[0]["pronte"]   # le 0:00 del giorno dopo
     assert ricariche_di() == [] and stato(client, master, d1) == (0, 0, 2, 0, 2)
     # l'effetto voluto: chi ha tenuto un uso fino alla fine ne concatena 2N − 1 = 3, senza limiti aggiunti
     usa(client, master, d1)
@@ -173,7 +173,7 @@ def test_d96_the_cooldown_service_never_restarts_nor_stretches_a_running_cooldow
         assert (riga.secondi, riga.lunga, riga.usi) == (GIORNO - 1000, True, 3)
         assert RIC.usi_fatti(db, pg) == {dardo: 3}
         assert RIC.per_motore(db, pg) == ({}, {dardo: float(GIORNO - 1000)}, {dardo: 3})
-        assert RIC.passa(db, pg, GIORNO) == ["Dardo Arcano"] and RIC.usi_fatti(db, pg) == {}
+        assert RIC.passa(db, pg, GIORNO) == ["Saetta Arcana"] and RIC.usi_fatti(db, pg) == {}
         assert RIC.usa(db, pg, dardo, None, 3) is False and db.scalar(select(func.count()).select_from(Ricarica)) == 0
         # una riga non esiste senza una ricarica che scorre
         RIC.imposta(db, pg, dardo, 0, usi=2)
@@ -348,7 +348,7 @@ def test_d97_in_a_fight_cooldown_and_uses_stay_with_the_fighter_who_loses_the_ab
 # ================================================================ D98: una specializzazione e gli usi per ricarica
 
 def test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declare_two(client, master):
-    """Il test di D98: due istanze di Dardo Arcano a X senza modificatori → 1 uso; una specializzazione con «usi per
+    """Il test di D98: due istanze di Saetta Arcana a X senza modificatori → 1 uso; una specializzazione con «usi per
     ricarica = 2» → 2 usi."""
     dardo = dardo_arcano(client, master, DUE_TURNI)
     d1 = dai(client, master, dardo, grado=10)["id"]
@@ -356,7 +356,7 @@ def test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declar
     specializza(client, master, d1, [], mech=RIDER)
     d2 = riapprendi(client, master, d1)["id"]
     imposta(client, master, d2, grado=10)                                 # due istanze a X, nessun modificatore
-    # D100: due istanze a X sono un nodo solo, «Dardo Arcano XX», con i suoi due percorsi
+    # D100: due istanze a X sono un nodo solo, «Saetta Arcana XX», con i suoi due percorsi
     [nodo] = istanze_di(client, master, dardo)["sue"]
     assert d1 != d2 and (nodo["id"], nodo["grado_nodo"], [g["id"] for g in nodo["percorsi"]]) == (d1, 20, [d1, d2])
     d3 = riapprendi(client, master, d1)["id"]                             # e una terza, ancora in apprendimento
@@ -368,7 +368,7 @@ def test_d98_two_mastered_instances_give_one_use_and_a_specialization_can_declar
     fine_turno(client, master)
     # il Master definisce la specializzazione della seconda (il percorso appena fuso) con «usi per ricarica = 2»
     r = specializza(client, master, d2, [usi_mod(dardo, 2, "imposta")])
-    assert "Usi per ricarica di «Dardo Arcano» = 2" in str(r)
+    assert "Usi per ricarica di «Saetta Arcana» = 2" in str(r)
     assert stato(client, master, d1) == stato(client, master, d3) == (0, 0, 2, 0, 2)
     usa(client, master, d1)
     usa(client, master, d2)                                               # chi indica il percorso usa il nodo
@@ -426,7 +426,7 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
     assert "almeno 1" in specializza(client, master, iid, [usi_mod(dardo, 0, "imposta")], atteso=422)["detail"]
     buona = passiva(client, master, "Mano lesta", [usi_mod(dardo)])["id"]
     assert "del catalogo" in specializza(client, master, iid, [usi_mod(10 ** 6)], atteso=422)["detail"]
-    # la passiva concessa vale «usando Dardo Arcano»: gli usi di un'altra abilità, scritti lì, non contano (D112)
+    # la passiva concessa vale «usando Saetta Arcana»: gli usi di un'altra abilità, scritti lì, non contano (D112)
     specializza(client, master, iid, [usi_mod(dardo, 2), usi_mod(altro, 2)])
     assert stato(client, master, a2)[2] == 1 and stato(client, master, iid)[2] == 3
     # si somma alle altre fonti con le regole di sempre (D17)

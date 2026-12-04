@@ -123,14 +123,14 @@ CLASSES = [
                 "bonus": {"difesa": 5}, "weight": 5, "stats_text": "Difesa 5"},
                {"name": "Scudo di Legno", "type": "Scudo", "equip_type": "scudo", "bonus": {"blocco": 20},
                 "weight": 4, "stats_text": "Blocco 20%"}]},
-    {"id": "mago", "name": "Mago", "skill": "Dardo Magico", "skill_text": "Colpisce sempre",
+    {"id": "mago", "name": "Mago", "skill": "Dardo arcano", "skill_text": "Colpisce sempre",
      "cost": "20 MP", "cooldown": 1,
      "equip": [{"name": "Bastone di Frassino", "type": "Arma", "equip_type": "dueMani", "weapon_base": 18,
                 "req": {"INT": 15}, "weight": 3, "stats_text": "Due mani · Base 18 · +10% Mana"},
                {"name": "Vesti di Stoffa", "type": "Armatura", "equip_type": "corazza", "bonus": {"difesaMagica": 2},
                 "weight": 2, "stats_text": "+3 Regen Mana"},
                {"name": "Grimorio Basilare", "type": "Libro", "equip_type": None, "weight": 1,
-                "stats_text": "Dardo Magico + 2 slot liberi"}]},
+                "stats_text": "Dardo arcano + 2 slot liberi"}]},
     {"id": "ladro", "name": "Ladro", "skill": "Colpo Furtivo", "skill_text": "+100% critico se non visto",
      "cost": "10 SP", "cooldown": 2,
      "equip": [{"name": "Daga Affilata", "type": "Arma", "equip_type": "unaMano", "weapon_base": 15,
@@ -248,13 +248,23 @@ def totals(stats: list[dict]) -> dict[str, float | int]:
     return {row["code"]: stat_total(row) for row in stats}
 
 
+# D398: i numeri del divisore magico quando chi calcola non li ha letti dalle regole (i valori di partenza)
+MAGIA_DIVISORE = {"base": 100.0, "passo": 10.0, "minimo": 10.0}
+
+
 def magic(c: dict) -> dict:
-    return {"nucleo": 0, "talenti": 0, **(c.get("magia") or {})}
+    """Ciò che la scheda mostra della magia (D398): {nucleo} = il grado del nucleo magico, la skill del catalogo con il
+    flag `nucleo_magico` (letto da app/serialize.py). Non si scrive più a mano."""
+    return {"nucleo": int(num((c.get("magia") or {}).get("nucleo")))}
 
 
-def magic_divisor(c: dict) -> int:
-    m = magic(c)
-    return max(10, 100 - 10 * (int(num(m["nucleo"])) + int(num(m["talenti"]))))
+def magic_divisor(c: dict, gradi_in_piu: float = 0) -> float:
+    """Il divisore del moltiplicatore magico (D398): base − passo × (gradi del nucleo magico + `gradi_in_piu`, i gradi
+    che un modificatore aggiunge: un talento affine), mai sotto il minimo. Base, passo e minimo sono regole (D26),
+    in `c["regole_magia"]`; senza, i valori di partenza."""
+    r = {**MAGIA_DIVISORE, **(c.get("regole_magia") or {})}
+    gradi = num(magic(c)["nucleo"]) + num(gradi_in_piu)
+    return clean(max(num(r["minimo"]), num(r["base"]) - num(r["passo"]) * gradi))
 
 
 def _f(v: float) -> str:
@@ -421,13 +431,17 @@ DERIVED: list[dict] = [
     {"key": "moltFis", "label": "Molt. danno fisico", "fmt": "mult", "src": "Regole",
      "calc": lambda k, c: 1 + k("STR", 100), "formula": "1 + STR/100",
      "explain": lambda k, c: f"1 + {k.testo('STR', 100, sep='/')}"},
-    {"key": "moltMag", "label": "Molt. danno magico", "fmt": "mult", "src": "Regole (decisa il 19/11/2026)",
-     "calc": lambda k, c: 1 + k("INT", magic_divisor(c)),
+    # D398: il divisore scende con i gradi del nucleo magico (una skill del catalogo); `gradi_nucleo` = i gradi in più
+    # che un modificatore aggiunge (un talento affine, con un'abilità passiva concessa che fa `somma` sul parametro)
+    {"key": "moltMag", "label": "Molt. danno magico", "fmt": "mult", "src": "Regole (decisa il 19/11/2026, D398)",
+     "params": {"gradi_nucleo": 0},
+     "calc": lambda k, c, p: 1 + k("INT", magic_divisor(c, p["gradi_nucleo"])),
      "formula": "1 + INT / divisore",
-     "formula_for": lambda c: f"1 + INT/{magic_divisor(c)}",
-     "explain": lambda k, c: f"1 + {k.testo('INT', magic_divisor(c), sep='/')}",
-     "note": lambda c: (f"Divisore base 100, −10 per ogni grado di nucleo e talento magico "
-                        f"(nucleo {magic(c)['nucleo']}, talenti {magic(c)['talenti']}).")},
+     "formula_for": lambda c, p: f"1 + INT/{_f(magic_divisor(c, p['gradi_nucleo']))}",
+     "explain": lambda k, c, p: f"1 + {k.testo('INT', magic_divisor(c, p['gradi_nucleo']), sep='/')}",
+     "note": lambda c: (lambda r: f"Divisore {_f(r['base'])}, −{_f(r['passo'])} per ogni grado del nucleo magico "
+                                  f"(grado {magic(c)['nucleo']}), minimo {_f(r['minimo'])}.")(
+         {**MAGIA_DIVISORE, **(c.get("regole_magia") or {})})},
     # D171: la difesa dell'armatura è un parametro della formula (`armatura`, 0 se nessuna fonte lo dà). Un'armatura
     # lo dà con un'abilità passiva concessa che fa `somma` sul parametro, non sul valore finale, e la formula lo fa
     # crescere con VIT/100 (INT/100) come prima. Supera la scelta 3140
@@ -1553,7 +1567,7 @@ def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "
 
 
 def spell_cost(cast: int, combo: bool = False) -> int:
-    """Mana = 10 × L × (L+1) (livello 1 = 20, il Dardo Magico); combinazione ×1,5."""
+    """Mana = 10 × L × (L+1) (livello 1 = 20, il Dardo arcano); combinazione ×1,5."""
     return js_round(10 * cast * (cast + 1) * (1.5 if combo else 1))
 
 

@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import classi, modificatori, regni, risorse, rules, statistiche
+from .. import classi, modificatori, regni, regole, risorse, rules, serialize, statistiche
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
@@ -99,7 +99,6 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
         regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, pvp="Bianco",
-        magia={"nucleo": 0, "talenti": 0},
         combat={"position": "Mischia", "turn": 1, "log": []},
         death=None,
     )
@@ -190,7 +189,7 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
         fields["profile"] = {k: v.strip() for k, v in fields["profile"].items()}
     # Regole: controlla lo stato risultante prima di toccare il personaggio
     errs = rules.sheet_errors({**fields, "stats": fields.get("stats", stats_now), "_changed": set(fields)})
-    after = {"stats": fields.get("stats", stats_now), "magia": fields.get("magia", c.magia or {})}
+    after = {"stats": fields.get("stats", stats_now), "magia": serialize.magia_di(db, c), "regole_magia": regole.magia(db)}
     # Le risorse che la scheda possiederà dopo la modifica (una statistica nuova può portarne una, es. il KI)
     after["risorse"] = risorse.possedute(c, after["stats"])
     # … e ciò che status e specializzazioni cambiano ai suoi numeri (passo 8): i massimi sono quelli di adesso
@@ -218,7 +217,7 @@ def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(c
             flag_modified(c, k)
     for k, v in campi_regno.items():
         setattr(c, k, v)
-    if new_res is None and {"stats", "magia"} & set(fields):
+    if new_res is None and "stats" in fields:
         # Se i massimi scendono, le risorse correnti non li superano
         new_res = rules.clamp_resources(res_now, new_max)
     if new_res is not None:  # le risorse stanno nelle loro righe (passo 4)

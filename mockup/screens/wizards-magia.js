@@ -27,9 +27,9 @@
 
   /* Proposte (numeri e regole che i testi non danno): chiave → spiegazione mostrata nel title del chip */
   const PROPOSTE = {
-    costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio. Tarato sul Dardo Magico (livello 1 = 20 MP); livello 3 = 120, livello 5 = 300, livello 10 = 1.100. Il narratore può contrattarlo.",
+    costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio. Tarato sul Dardo arcano (livello 1 = 20 MP); livello 3 = 120, livello 5 = 300, livello 10 = 1.100. Il narratore può contrattarlo.",
     tempo: "Tempo di lancio = 1 turno ogni 3 livelli di lancio (arrotondato per eccesso): 1–3 → 1 turno, 4–6 → 2, 7–9 → 3, 10 → 4.",
-    ricarica: "Ricarica = livello di lancio / 2, arrotondato per eccesso (minimo 1 turno). Il Dardo Magico (livello 1) torna a 1 turno.",
+    ricarica: "Ricarica = livello di lancio / 2, arrotondato per eccesso (minimo 1 turno). Il Dardo arcano (livello 1) torna a 1 turno.",
     gravita: "Gravità del backlash = livello di lancio × 2 + fattori. Sostituisce il d20 del testo originale (i dadi sono aboliti); le fasce restano quelle di Magic.txt (≤8, 9–15, 16–20, 21–25, 26+).",
     sferaPura: "+2 alla gravità se l'incantesimo usa Spatium o Tempus: il testo dice che i loro backlash sono «più severi e impersonali», ma non dà un numero.",
     coppie: "+2 alla gravità se c'è una coppia Pericolosa, +1 se la peggiore è Debole (si conta solo la coppia peggiore).",
@@ -987,7 +987,7 @@
       row("Livello di lancio", V.L.cast ? String(V.L.cast) : "—", [`Base ${V.L.base} + metamagia ${V.L.meta}${V.L.trav ? ` + traverso ${V.L.trav}` : ""}`, metas.length ? `Metamagia: ${metas.join(", ")}` : "", "Fonte: Magic.txt, Metamagic (livelli 1–10)"],
         { cls: V.L.cast > 10 ? "wm-bad" : "", prop: V.L.trav ? "traverso" : V.L.metaSph ? "metaSfera" : null }),
       row("Efficacia", String(V.L.eff), [`Base ${V.L.base} + linea di potere ${V.L.ley} + sintonia ${V.L.zone}`, w.env.anti ? "Zona antimagia attiva" : ""], { prop: "efficacia" }),
-      row("Costo Mana", badNum(V.cost, 1) ? "—" : `${fmtN(V.cost)} MP`, [`Suggerito: 10 × ${V.L.cast} × ${V.L.cast + 1}${w.combo ? " × 1,5" : ""} = ${fmtN(V.sugg.cost)} MP`, w.cost !== null ? "Valore modificato a mano (contrattato)" : "", "Dardo Magico: 20 MP a livello 1 (Creazione personaggio.txt)"], { prop: "costo" }),
+      row("Costo Mana", badNum(V.cost, 1) ? "—" : `${fmtN(V.cost)} MP`, [`Suggerito: 10 × ${V.L.cast} × ${V.L.cast + 1}${w.combo ? " × 1,5" : ""} = ${fmtN(V.sugg.cost)} MP`, w.cost !== null ? "Valore modificato a mano (contrattato)" : "", "Dardo arcano: 20 MP a livello 1 (Creazione personaggio.txt)"], { prop: "costo" }),
       row("Tempo di lancio", `${V.turns} t`, [`⌈${V.L.cast}/3⌉${w.combo ? " × 1,5 (combinazione, Magic.txt)" : ""}`], { prop: "tempo" }),
       row("Ricarica", badNum(V.cd, 0) ? "—" : `${V.cd} t`, [`Suggerito: ⌈${V.L.cast}/2⌉ = ${V.sugg.cd}`], { prop: "ricarica" }),
       row("Backlash", `${B.band.name} · ${B.score}`, B.factors.map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`).concat([B.band.text]), { cls: "wm-" + ({ good: "ok", warn: "warn", bad: "bad" }[B.band.cls]), prop: "gravita" }),

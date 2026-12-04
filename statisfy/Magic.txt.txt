@@ -501,7 +501,7 @@ Gli incantesimi vanno dal livello 1 al 10. Nel programma il livello richiesto si
 - **Tempo di lancio** = L/3 turni arrotondato per eccesso, +50% se combinato.
 - **Ricarica** = L/2 turni arrotondato per eccesso, minimo 1.
 - **Danno o cura** = 15–30 × efficacia × moltiplicatore del danno magico. Più sfere non riducono il danno: il loro prezzo è nel costo e nel tempo (×1,5), nelle coppie difficili del backlash e nell'overcast su ogni sfera. L'efficacia è il livello base più linee di potere e sintonia del luogo. Il danno magico puro non sottrae la Difesa del bersaglio.
-- **Moltiplicatore del danno magico** = 1 + INT/100; il divisore 100 scende di 10 per ogni grado di nucleo magico o di talento affine, fino a un minimo di 10.
+- **Moltiplicatore del danno magico** = 1 + INT/100; il divisore 100 scende di 10 per ogni grado di nucleo magico o di talento affine, fino a un minimo di 10. Il **nucleo magico** è un'abilità con i suoi gradi, come le altre: un talento affine la concede o le aggiunge gradi. I tre numeri (100, 10, 10) sono regole che il Master cambia.
 
 ### TIPI DI COMPOSIZIONE
 
@@ -523,6 +523,8 @@ Gli incantesimi vanno dal livello 1 al 10. Nel programma il livello richiesto si
 Chi arriva al Grado X di una sfera **non crea una sfera nuova**: elabora una **teoria magica**, una propria applicazione specifica della materia. Esempio: Aqua X porta ad «Aqua: Flusso», la gestione di tutto ciò che scorre; e, in un certo senso, anche la magia scorre.
 
 Una teoria ha i suoi gradi, come ogni specializzazione, ma **non avanza da sola**. Il giocatore deve spiegare il concetto dentro la sfera (che cos'è il flusso, in Aqua), ricavarne incantesimi o teorie nuove e convincere il Master a concedergli gli avanzamenti. Per questo le sfere concettuali non si evolvono facilmente: **progettare il proprio percorso di studio è parte del gioco**.
+
+**Il grado di una teoria si somma a quello della sfera.** La teoria è un ramo della sfera da cui nasce: lanciando con lei, il grado è quello padroneggiato della sfera più i gradi della teoria. Una teoria appena nata (Grado I) sotto una sfera al Grado X vale 11: nessun overcast su un incantesimo di livello 10. Chi ha chiuso due cicli della sfera (XX) e ha la teoria al Grado I lancia a 21.
 
 ### ESEMPI DI COMPOSIZIONI
 

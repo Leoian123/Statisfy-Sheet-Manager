@@ -43,13 +43,13 @@ def _vis(db) -> int:
 
 
 def test_l_etichetta_e_una_voce_del_catalogo_con_il_suo_editor(client, master, p1):
-    r = _ok(client.post(C, json={"nome": "Proiettile", "descrizione": "Vola verso il bersaglio.", "alias": ["Dardo"]},
+    r = _ok(client.post(C, json={"nome": "Freccia", "descrizione": "Vola verso il bersaglio.", "alias": ["Dardo"]},
                         headers=master), 201)
     pid = r["id"]
     e = next(x for x in r["etichette"] if x["id"] == pid)
     assert (e["nome"], e["alias"], e["descrizione"], e["abbozzo"], e["archiviata"]) == (
-        "Proiettile", ["Dardo"], "Vola verso il bersaglio.", False, False)
-    _ok(client.post(C, json={"nome": "proiettile"}, headers=master), 422)          # il nome è già preso
+        "Freccia", ["Dardo"], "Vola verso il bersaglio.", False, False)
+    _ok(client.post(C, json={"nome": "freccia"}, headers=master), 422)          # il nome è già preso
     _ok(client.post(C, json={"nome": "Dardo"}, headers=master), 422)               # anche come altro nome
     # nata al volo è un abbozzo, ed è «da completare»; il Master la cura e diventa definita
     ab = _ok(client.post(C, json={"nome": "Lama", "abbozzo": True}, headers=master), 201)["id"]
@@ -104,8 +104,8 @@ def test_la_meccanica_indica_le_etichette_per_id_e_le_crea_abbozzo(client, maste
 
 
 def test_rinominare_un_etichetta_non_rompe_nulla(client, master):
-    pid = _ok(client.post(C, json={"nome": "Proiettile"}, headers=master), 201)["id"]
-    mech = M(EFF("danno", F("fissa", min=1)), tipo="passiva", rider=[{"etichetta": "proiettile", "grado": 1}])
+    pid = _ok(client.post(C, json={"nome": "Freccia"}, headers=master), 201)["id"]
+    mech = M(EFF("danno", F("fissa", min=1)), tipo="passiva", rider=[{"etichetta": "freccia", "grado": 1}])
     aid = _ok(client.post("/api/abilita", json={"tipo": "passiva", "nome": "Mira", "mech": mech}, headers=master), 201)["id"]
     with SessionLocal() as db:
         prima = db.get(Abilita, aid).mech
@@ -113,11 +113,11 @@ def test_rinominare_un_etichetta_non_rompe_nulla(client, master):
     _ok(client.patch(f"{C}/{pid}", json={"nome": "Freccia"}, headers=master))
     with SessionLocal() as db:
         assert db.get(Abilita, aid).mech == prima                                 # nessun riferimento cambia
-        assert etichette.trova(db, "Proiettile").id == pid                        # il nome di prima resta un altro nome
+        assert etichette.trova(db, "Freccia").id == pid                        # il nome di prima resta un altro nome
     c = next(x for x in _ok(client.get("/api/abilita", headers=master))["abilita"] if x["id"] == aid)
     assert "Freccia" in c["mech_testo"]
     # scritta ancora con il nome di prima, è la stessa
-    m2 = M(EFF("danno", F("fissa", min=1)), tipo="passiva", etichette=["Proiettile"])
+    m2 = M(EFF("danno", F("fissa", min=1)), tipo="passiva", etichette=["Freccia"])
     a2 = _ok(client.post("/api/abilita", json={"tipo": "passiva", "nome": "Mira 2", "mech": m2}, headers=master), 201)["id"]
     with SessionLocal() as db:
         assert db.get(Abilita, a2).mech["etichette"] == [TD.rif_voce(pid)]
@@ -126,17 +126,17 @@ def test_rinominare_un_etichetta_non_rompe_nulla(client, master):
 def test_il_motore_confronta_le_etichette_per_id():
     """Rider e «dopo un'abilità con #etichetta» per id; l'«Arma» dell'attacco base, scritta dal motore con il nome, è
     l'etichetta del catalogo con quel nome."""
-    proiettile, arma = "voce:500", "voce:501"
+    freccia, arma = "voce:500", "voce:501"
     dardo = M(EFF("danno", F("fissa", tipo="fisico", min=10)), tipo="skill", mp=0, tiro_colpire=False,
-              etichette=[proiettile])
-    rider = passiva(rider=[{"etichetta": proiettile, "effetto": EFF("danno", F("fissa", tipo="fisico", min=7))}])
-    dopo = passiva(EFF("danno", F("fissa", tipo="fisico", min=5), evento="dopo_abilita", trig={"abilita": "#" + proiettile}))
+              etichette=[freccia])
+    rider = passiva(rider=[{"etichetta": freccia, "effetto": EFF("danno", F("fissa", tipo="fisico", min=7))}])
+    dopo = passiva(EFF("danno", F("fissa", tipo="fisico", min=5), evento="dopo_abilita", trig={"abilita": "#" + freccia}))
     lama = passiva(rider=[{"etichetta": arma, "effetto": EFF("danno", F("fissa", tipo="fisico", min=3))}])
     s = base_state([del_catalogo("Dardo", dardo, 1, 100), del_catalogo("Spinta", rider, 2, 200),
                     del_catalogo("Eco", dopo, 3, 300), del_catalogo("Lama", lama, 4, 400)])
-    s["catalogo_status"]["etichette"] = {"arma": 501, "proiettile": 500}
+    s["catalogo_status"]["etichette"] = {"arma": 501, "freccia": 500}
     usa(s, "ist:1", ["n2"])
-    assert hp(s, "n2") == 1000 - 10 - 7 - 5                                      # rider e «dopo #Proiettile»: per id
+    assert hp(s, "n2") == 1000 - 10 - 7 - 5                                      # rider e «dopo #Freccia»: per id
     E.act(s, {"attore": "p1", "abilita": "Attacco", "bersagli": ["n1"], "forza": True}, random.Random(1),
           mode="max", reactions=False)
     assert hp(s, "n1") == 1000 - 50 - 3                                          # «Arma» del motore = voce:501
@@ -152,7 +152,7 @@ def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, c
         EFF("danno", F("fissa", min=1)), tipo="passiva")}, headers=master), 201)["id"]
     with SessionLocal() as db:
         vis = _vis(db)
-        esistente = etichette.crea(db, "Proiettile", alias=["Dardo"]).id
+        esistente = etichette.crea(db, "Freccia", alias=["Dardo"]).id
         db.commit()
     # una meccanica salvata prima di D368: le etichette sono testo
     a_nomi = M(EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "#Tuono"}), tipo="passiva",
@@ -161,7 +161,7 @@ def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, c
     with SessionLocal() as db:
         db.get(Abilita, aid).mech = a_nomi
         db.commit()
-    # il registro torna alla 0077 senza toccare le voci: l'etichetta «Proiettile» c'è già e si riusa
+    # il registro torna alla 0077 senza toccare le voci: l'etichetta «Freccia» c'è già e si riusa
     engine.dispose()
     with engine.connect() as conn:
         command.stamp(_config(conn), "0077")
@@ -188,7 +188,7 @@ def test_revisione_0078_converte_le_etichette_ed_e_idempotente(client, master, c
     with SessionLocal() as db:
         giu = db.get(Abilita, aid).mech
         assert db.query(Voce).filter(Voce.tipo == "etichetta").count() == 0
-    assert giu["etichette"] == ["Tuono", TD.rif_voce(vis), "Proiettile"] and giu["rider"][0]["etichetta"] == "Tuono"
+    assert giu["etichette"] == ["Tuono", TD.rif_voce(vis), "Freccia"] and giu["rider"][0]["etichetta"] == "Tuono"
     assert giu["interazioni"][0]["dopo"] == "#Fulmine"
     assert "Revisione 0078, all'indietro" in caplog.text
     engine.dispose()

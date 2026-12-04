@@ -2,19 +2,29 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
+
+NUCLEO_MAGICO = "nucleo_magico"  # D398: il flag della skill «Nucleo magico» (app/catalogo.py)
 
 
 def raw_input(c: Character) -> dict:
     """Dati salvati del PG per le regole. Gli oggetti non vi entrano (revisione 0049): ciò che danno arriva con il
     pacchetto B, come per ogni altra fonte."""
     stats = statistiche.righe(c)
+    db = object_session(c)
     # i modificatori che valgono per lui adesso (passo 8): da qui ogni totale, derivata, massimo e potenza ne tiene conto
     return rules.con_modificatori(
-        {"stats": stats, "magia": c.magia or {}, "level": c.level,
-         "risorse": risorse.possedute(c, stats)}, modificatori.del_portatore(object_session(c), c))
+        {"stats": stats, "magia": magia_di(db, c), "regole_magia": regole.magia(db), "level": c.level,
+         "risorse": risorse.possedute(c, stats)}, modificatori.del_portatore(db, c))
+
+
+def magia_di(db, p) -> dict:
+    """D398: ciò che le regole leggono della magia di un portatore: {nucleo} = il grado del nucleo magico, la skill
+    del catalogo con il flag `nucleo_magico` (sua o concessa: un talento affine la concede a un grado; 0 se non la
+    ha). Non è più un numero scritto a mano sulla scheda."""
+    return {"nucleo": pg_abilita.grado_con_flag(db, p, NUCLEO_MAGICO)}
 
 
 def npc_input(n: Npc) -> dict:

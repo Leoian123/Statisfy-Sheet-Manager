@@ -543,7 +543,7 @@
             <div class="wz-grid2">${fNum("cost", "Costo", { req: true, min: 1, ph: "15" })}${fNum("cd", "Cooldown (turni)", { req: true, min: 0, max: 99, ph: "3" })}</div>
           </div>
           ${fText("effect", "Effetto", { req: true, area: true, ph: "es. +50% danno fisico al prossimo colpo" })}
-          ${ref("Esempi dal regolamento: Attacco Possente 15 SP, +50% danno fisico, cooldown 3; Dardo Magico 20 MP, colpisce sempre, cooldown 1 (Creazione personaggio).")}`
+          ${ref("Esempi dal regolamento: Attacco Possente 15 SP, +50% danno fisico, cooldown 3; Dardo arcano 20 MP, colpisce sempre, cooldown 1 (Creazione personaggio).")}`
           : `${fText("effect", "Effetto della passiva", { req: true, area: true, ph: "es. Riconosce le pelli migliori e ne ricava materiale di qualità superiore" })}
           ${ref("Una skill passiva non ha costo né cooldown: lavora sempre, e migliora salendo di Grado.")}` },
       { label: "Gradi",
@@ -718,7 +718,7 @@
                <div class="wz-grid2">${fPicks("ab.res", "Risorsa", [{ v: "SP", l: "SP" }, { v: "MP", l: "MP" }])}
                  <div class="wz-grid2">${fNum("ab.cost", "Costo", { req: true, min: 1 })}${fNum("ab.cd", "Cooldown", { req: true, min: 0, max: 99 })}</div></div>
                ${fText("ab.effect", "Effetto", { req: true, area: true, rows: 2 })}`}
-          ${ref("Riferimento, classi base: Attacco Possente (15 SP, +50% danno fisico, cd 3) · Dardo Magico (20 MP, colpisce sempre, cd 1) · Colpo Furtivo (10 SP, +100% critico se non visto, cd 2) · Cura Minore (25 MP, 40–60 HP, cd 1).")}`;
+          ${ref("Riferimento, classi base: Attacco Possente (15 SP, +50% danno fisico, cd 3) · Dardo arcano (20 MP, colpisce sempre, cd 1) · Colpo Furtivo (10 SP, +100% critico se non visto, cd 2) · Cura Minore (25 MP, 40–60 HP, cd 1).")}`;
         } },
       { label: "Equipaggiamento e talenti",
         check(st) { return st.equip.some((e) => filled(e.name, 2)) ? (st.equip.some((e) => !filled(e.name) && filled(e.note)) ? "una riga di equipaggiamento ha la nota ma non il nome." : "") : "indica almeno un oggetto di equipaggiamento iniziale."; },

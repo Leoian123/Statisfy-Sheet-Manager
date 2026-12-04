@@ -24,7 +24,7 @@ interface Def {
   onlyIf?: string;
   calc: (x: Calc) => number; formula: (x: Calc) => string; explain?: (x: Calc) => string; note?: (x: Calc) => string;
 }
-const div = (mg: Calc["mg"]) => Math.max(10, 100 - 10 * ((mg.nucleo || 0) + (mg.talenti || 0)));
+const div = (mg: Calc["mg"]) => Math.max(10, 100 - 10 * (mg.nucleo || 0));  // D398: i numeri sono regole (backend)
 const f = (s: string) => () => s;
 const DEFS: Def[] = [
   { key: "hp", label: "Vita (HP) max", fmt: "int", src: "Regole", calc: ({ t }) => 100 + t.VIT * 15, formula: f("100 + VIT×15") },
@@ -41,7 +41,7 @@ const DEFS: Def[] = [
   { key: "moltFis", label: "Molt. danno fisico", fmt: "mult", src: "Regole", calc: ({ t }) => 1 + t.STR / 100, formula: f("1 + STR/100") },
   { key: "moltMag", label: "Molt. danno magico", fmt: "mult", src: "Regole (decisa il 19/11/2026)",
     calc: ({ t, mg }) => 1 + t.INT / div(mg), formula: ({ mg }) => `1 + INT/${div(mg)}`, explain: ({ t, mg }) => `1 + ${t.INT}/${div(mg)}`,
-    note: ({ mg }) => `Divisore base 100, −10 per ogni grado di nucleo e talento magico (nucleo ${mg.nucleo}, talenti ${mg.talenti}).` },
+    note: ({ mg }) => `Divisore base 100, −10 per ogni grado del nucleo magico (grado ${mg.nucleo}), minimo 10.` },
   { key: "difesa", label: "Difesa", fmt: "int1", src: "Regole (decisa il 19/11/2026)",
     calc: ({ t, eq }) => t.VIT / 10 + eq.difesa * (1 + t.VIT / 100), formula: f("VIT/10 + Difesa equip × (1 + VIT/100)"),
     explain: ({ t, eq }) => `${t.VIT}/10 + ${eq.difesa} × (1 + ${t.VIT}/100)`, note: f("Si sottrae al danno fisico subito (minimo 1).") },
@@ -77,7 +77,7 @@ function derivedOf(stats: Partial<StatRow>[], ib: Record<string, number> = {}, e
   const x: Calc = {
     t: totalsOf(stats),
     eq: { ...SENZA_EQUIP, ...(eq || {}) },
-    mg: { nucleo: 0, talenti: 0, ...(mg || {}) },
+    mg: { nucleo: 0, ...(mg || {}) },
     has: (code) => stats.some((r) => r.code === code),
   };
   return DEFS.filter((d) => !d.onlyIf || x.has(d.onlyIf)).map((d) => {
@@ -146,11 +146,11 @@ const CLASSI: ClassDef[] = [
         { name: "Spada di Ferro", type: "Arma", weight: 3, stats_text: "Una mano · Base 20" },
         { name: "Armatura di Cuoio Rinforzato", type: "Armatura", weight: 5, stats_text: "Difesa 5" },
         { name: "Scudo di Legno", type: "Scudo", weight: 4, stats_text: "Blocco 20%" }] },
-    { id: 2, name: "Mago", skill: "Dardo Magico", skill_text: "Colpisce sempre", cost: "20 MP", cooldown: 1,
+    { id: 2, name: "Mago", skill: "Dardo arcano", skill_text: "Colpisce sempre", cost: "20 MP", cooldown: 1,
       equip: [
         { name: "Bastone di Frassino", type: "Arma", weight: 3, stats_text: "Due mani · Base 18 · +10% Mana" },
         { name: "Vesti di Stoffa", type: "Armatura", weight: 2, stats_text: "+3 Regen Mana" },
-        { name: "Grimorio Basilare", type: "Libro", weight: 1, stats_text: "Dardo Magico + 2 slot liberi" }] },
+        { name: "Grimorio Basilare", type: "Libro", weight: 1, stats_text: "Dardo arcano + 2 slot liberi" }] },
     { id: 3, name: "Ladro", skill: "Colpo Furtivo", skill_text: "+100% critico se non visto", cost: "10 SP", cooldown: 2,
       equip: [
         { name: "Daga Affilata", type: "Arma", weight: 1, stats_text: "Una mano · Base 15 · +5% Critico" },
@@ -205,7 +205,7 @@ const kelvin: Stored = {
     st("FIN", "Finesse", "avanzata", 0, 0, 200, 35, 354, 60, "Altro = talento Finesse IV: (somma+titoli)×1,2"),
     st("AUT", "Autorità", "avanzata", 5, 0, 0, 7, 0, 50, "Sbloccata al livello 70"),
   ],
-  magia: { nucleo: 4, talenti: 0 },
+  magia: { nucleo: 4 },
   resources: { hp: 2410, mp: 640, sp: 2900 },
   famigli: { controllo: 2, legati: 2, esemplari: [
     { id: 1, nome: "Celsius", nome_proprio: "Celsius", specie: specieMock(901, "Topo dei Ghiacci"), livello: 56, exp_pct: 0, viva: true,
@@ -278,7 +278,7 @@ type RealIn = Pick<Stored, "name" | "classe" | "level" | "exp_pct" | "regno_di_p
 function real(id: number, owner: number, data: RealIn): Stored {
   const c: Stored = {
     id, owner_id: owner + 1, owner_name: `Giocatore ${owner}`,
-    magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 }, ...clone(emptyLists),
+    magia: { nucleo: 0 }, resources: { hp: 0, mp: 0, sp: 0 }, ...clone(emptyLists),
     combat: { position: "Mischia", turn: 1, cooldowns: [], log: [] }, death: null, profile: { ...emptyProfile }, ...data,
   };
   if (!data.resources) c.resources = maxesOf(c);
@@ -523,7 +523,7 @@ export async function handle(method: string, path: string, body: unknown, token:
       id: db.nextId++, owner_id: owner.id, owner_name: owner.display_name, name, classe: cls.name, level: 1, exp_pct: 0, regno_di_partenza: reg, cittadinanza: reg, pvp: "Bianco",
       gilda: { nome: "—", ruolo: "Nessuna gilda" }, profile: { ...emptyProfile },
       stats: codes.map((k) => st(k, names[k], "base", C.base, Number(s[k]) - C.base, 0, 0, 0, 0)),
-      magia: { nucleo: 0, talenti: 0 }, resources: { hp: 0, mp: 0, sp: 0 },
+      magia: { nucleo: 0 }, resources: { hp: 0, mp: 0, sp: 0 },
       ...clone(emptyLists),
       combat: { position: "Mischia", turn: 1, cooldowns: [], log: [] }, death: null,
     };
@@ -580,7 +580,7 @@ export async function handle(method: string, path: string, body: unknown, token:
         if (!isMaster) return err(403, "Solo il Master può modificare: cittadinanza_id.");
         c.cittadinanza = regnoBreve(b.cittadinanza_id as number | null);
       }
-      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "magia", "reputation"];
+      const masterKeys = ["level", "exp_pct", "pvp", "gilda", "profile", "stats", "reputation"];
       const sent = Object.keys(b).filter((k) => masterKeys.includes(k));
       if (sent.length && !isMaster) return err(403, `Solo il Master può modificare: ${sent.join(", ")}.`);
       for (const k of sent) {

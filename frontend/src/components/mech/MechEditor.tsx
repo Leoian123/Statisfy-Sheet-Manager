@@ -735,7 +735,7 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
             {turnCost && <VoceSel label="Risorsa" cat={voci.risorse} value={turnCost.risorsa} ph="Cerca una risorsa…"
               onChange={(v) => v && setTurnCost({ risorsa: v })} />}
           </>}
-          <Check label="Tiro per colpire" checked={m.tiro_colpire ?? true} title="Senza tiro l'effetto colpisce sempre (come il Dardo Magico)"
+          <Check label="Tiro per colpire" checked={m.tiro_colpire ?? true} title="Senza tiro l'effetto colpisce sempre (come il Dardo arcano)"
             onChange={(v) => edit((n) => { n.tiro_colpire = v; })} />
           {m.tipo !== "passiva" && <>
             <Num label="Ricarica" int min={0} max={vocab.cd_max ?? 9999} value={m.cooldown?.valore || undefined} ph="nessuna"

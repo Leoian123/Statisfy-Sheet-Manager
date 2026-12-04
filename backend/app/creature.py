@@ -211,7 +211,10 @@ def nuovo_esemplare(db: Session, creatura: Creatura, *, nome: str | None = None,
                         created_at=_ora(), creatura=creatura)
     db.add(e)
     db.flush()
-    from . import eventi  # import locale: D386, ciò che gli eventi del mondo concedono vale anche per lui
+    from . import concessioni, eventi  # import locale: D386, ciò che gli eventi del mondo concedono vale anche per lui
+    # D400: l'esemplare detiene la sua specie: riceve le abilità che la specie concede (le vincolate come istanze
+    # che valgono finché è di quella specie, le altre consegnate), e il motore le carica come per un personaggio
+    concessioni.acquisita(db, e, creatura.voce_id)
     eventi.esemplare_cambiato(db, e)
     return e
 

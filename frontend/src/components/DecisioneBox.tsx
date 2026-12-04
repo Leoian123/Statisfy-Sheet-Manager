@@ -286,9 +286,9 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
   if (tipo === "specializzazione") {
     return (
       <div className="stack rq-dec-mod">
-        <span className="small muted">La specializzazione di questo ciclo concede al personaggio un'abilità del catalogo, passiva o attiva: scegline una, oppure creala qui. Accettando, il ciclo si chiude e l'abilità del ciclo resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali.</span>
+        <span className="small muted">La specializzazione di questo ciclo concede al personaggio un'abilità del catalogo, passiva o attiva, oppure un ramo dell'abilità del ciclo con i suoi gradi (una teoria, D396): scegline una, oppure creala qui. Accettando, il ciclo si chiude e l'abilità del ciclo resta al grado X, padroneggiata: per un nuovo ciclo il personaggio torna ai fondamentali.</span>
         {!cat ? <p className="small muted">Caricamento…</p> : (
-          <ScegliAbilitaConcessa id="rq-sc" cat={cat} via={m.via} onVia={(via) => set({ via })} abilitaId={m.abilita_id} onAbilita={(abilita_id) => set({ abilita_id })}
+          <ScegliAbilitaConcessa id="rq-sc" cat={cat} via={m.via} onVia={(via) => set({ via })} abilitaId={m.abilita_id} onAbilita={(abilita_id) => set({ abilita_id })} ramoDi={ctx.nodo_abilita_id ?? null}
             m={m.nuova} set={(p) => set({ nuova: { ...m.nuova, ...p } })} mods={m.modificatori} setMods={(modificatori) => set({ modificatori })}
             flags={m.flags} setFlags={(flags) => set({ flags })} />
         )}

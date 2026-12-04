@@ -8,7 +8,10 @@ from conftest import CONTESTI_FINTI, con_risorse, titoli_come_modificatori
 def kelvin():
     """Kelvin com'è nel seed. Dalla revisione 0049 non ha oggetti (D161, D59): ciò che un oggetto dà arriva con il
     pacchetto B. Passo 9 (D21): i titoli entrano come modificatori del titolo posseduto, non come colonna scritta."""
-    return titoli_come_modificatori(con_risorse({k: KELVIN[k] for k in ("stats", "magia", "level")}))
+    # D398: il nucleo magico è il grado della skill del catalogo (`serialize.magia_di`). Il Kelvin di esempio non ha
+    # più il numero scritto a mano (scelta 5164): qui la regola si prova con il nucleo al grado 4, come prima
+    return titoli_come_modificatori(con_risorse({**{k: KELVIN[k] for k in ("stats", "level")},
+                                                 "magia": {"nucleo": 4}}))
 
 
 def by_key(c):
@@ -70,8 +73,18 @@ def test_cap_applies_to_bonus():
 
 
 def test_magic_divisor_min():
-    assert rules.magic_divisor({"magia": {"nucleo": 9, "talenti": 5}}) == 10
+    assert rules.magic_divisor({"magia": {"nucleo": 14}}) == 10
     assert rules.magic_divisor({}) == 100
+
+
+def test_d398_the_divisor_numbers_are_rules_and_a_modifier_adds_grades():
+    """D398: base, passo e minimo del divisore sono regole (D26); i gradi in più (un talento affine, con un
+    modificatore sul parametro `gradi_nucleo` di moltMag) si sommano al grado del nucleo."""
+    regole = {"base": 200, "passo": 20, "minimo": 50}
+    assert rules.magic_divisor({"magia": {"nucleo": 2}, "regole_magia": regole}) == 160
+    assert rules.magic_divisor({"magia": {"nucleo": 2}, "regole_magia": regole}, gradi_in_piu=3) == 100
+    assert rules.magic_divisor({"magia": {"nucleo": 9}, "regole_magia": regole}) == 50
+    assert rules.magic_divisor({"magia": {"nucleo": 2}}, gradi_in_piu=1) == 70
 
 
 def test_death_penalty():

@@ -1526,8 +1526,22 @@ def riflessi(ctx: Ctx, src: dict, tgt: dict, taken: float, key: str = "") -> Non
     ctx.last_damage, ctx.overkill = ultimo, eccesso
 
 
-def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, quiet: bool = False) -> float:
-    if not tgt.get("vivo", True) or val <= 0:
+def rialzabile(c: dict) -> bool:
+    """D399: chi è a terra ma non morto (`morto`, lo segna il nucleo dal portatore: la morte data dal Master, un
+    esemplare non più vivo) e non è uscito dallo scontro: una cura lo rialza."""
+    return not c.get("vivo", True) and not c.get("morto") and not c.get("uscito")
+
+
+def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, quiet: bool = False,
+         rialza: bool = False) -> float:
+    """La cura. Su chi è a terra non fa nulla, salvo `rialza` (l'effetto «cura», D399): un alleato a terra e non
+    morto (`rialzabile`) si rialza con gli HP che la cura gli dà; una cura che non dà nulla (tutta assorbita
+    dall'anti-cura) lo lascia a terra.
+    Contratto futuro (D399), senza codice per ora: «skill di rianimazione che annullano il conto alla rovescia dopo
+    la morte e riportano nello scontro». Oggi chi è morto torna solo con la resurrezione (`resuscita`) o con il
+    Master."""
+    giu = not tgt.get("vivo", True)
+    if (giu and not (rialza and rialzabile(tgt))) or val <= 0:
         return 0.0
     anti = sum(num(x.get("valore")) for x in statuses(tgt, "anti_cura"))
     if anti:
@@ -1535,8 +1549,13 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
         ctx.step(f"Anti-cura −{fmt(anti)}%", di=tgt, campo="status", alt="Un effetto sul bersaglio riduce la cura")
     room = num(tgt["hp_max"]) - num(tgt["hp"])
     gain = max(0.0, min(val, room))
+    if giu and gain <= 0:
+        return 0.0
     tgt["hp"] = num(tgt["hp"]) + gain
     ctx.tot(tgt["id"], "cura", gain)
+    if giu:
+        tgt["vivo"] = True
+        ctx.log(f"{tgt['nome']} si rialza.", "cura", vita=tgt)
     if not quiet:
         ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP.", "cura", vita=tgt)
     extra = val - gain
@@ -2042,8 +2061,11 @@ def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list
         return (picked or pool)[:1]
     if hostile and b.forma in ("singolo", "catena", "casuale"):
         pool = [c for c in pool if not has(c, "non_bersagliabile")]
+    if eff.azione.op == "cura" and not hostile:  # D399: una cura raggiunge anche un alleato a terra, e lo rialza
+        pool = pool + [c for c in s["combattenti"].values()
+                       if c["lato"] == src["lato"] and rialzabile(c) and c not in pool]
     picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"]
-              and s["combattenti"][x].get("vivo", True)]
+              and (s["combattenti"][x].get("vivo", True) or s["combattenti"][x] in pool)]
     picked = [c for c in picked if c in pool]
     if hostile:
         taunt = next((x for x in statuses(src, "provocazione")
@@ -2193,7 +2215,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             heal(ctx, src, src, got * (a.pct or 100) / 100)
     elif op == "cura":
         v = amount(ctx, f"cura:{key}", eff, src, tgt, ab, label) * calo
-        heal(ctx, src, tgt, v, a.eccesso_scudo)
+        heal(ctx, src, tgt, v, a.eccesso_scudo, rialza=True)  # D399: rialza un alleato a terra
     elif op == "scudo":
         v = amount(ctx, f"scudo:{key}", eff, src, tgt, ab, label) * calo
         add_status(ctx, src, tgt, di_base(s, "scudo"), valore=v, turni=a.turni)

@@ -105,9 +105,9 @@ def test_the_grade_of_an_ability_with_several_instances_is_the_table_of_d62(clie
 
 
 def test_two_instances_of_a_spell_at_x_are_worth_twenty_and_a_miracle_too(client, master):
-    """D62: vale per ogni tipo. Due «Dardo Arcano» a X valgono Dardo Arcano 20."""
+    """D62: vale per ogni tipo. Due «Saetta Arcana» a X valgono Saetta Arcana 20."""
     c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")],
+    dardo = nuova(client, master, "incantesimo", "Saetta Arcana", sfere=[sfera(c, "Vis")],
                   mech=M(EFF("danno", F("fissa", tipo="Vis", min=10, molt="efficacia")), tiro_colpire=False))
     d1 = dai(client, master, dardo, grado=10)["id"]
     d2 = riapprendi(client, master, d1)["id"]
@@ -115,10 +115,10 @@ def test_two_instances_of_a_spell_at_x_are_worth_twenty_and_a_miracle_too(client
     imposta(client, master, d2, grado=10)
     p = stima(client, master, d2)
     assert p["paradigma"]["grado"] == 20 and p["danno"] == [200, 200]
-    # D100: arrivata a X la seconda si è fusa con la prima: nel motore è una voce sola, il nodo Dardo Arcano XX
+    # D100: arrivata a X la seconda si è fusa con la prima: nel motore è una voce sola, il nodo Saetta Arcana XX
     with SessionLocal() as db:
         voci = [(a["nome"], a["grado"], a["efficacia"]) for a in USO.per_motore(db, db.get(Character, 1))]
-    assert voci == [("Dardo Arcano", 20, 20)]
+    assert voci == [("Saetta Arcana", 20, 20)]
     # un miracolo: il grado usato è lo stesso, e la potenza lo moltiplica (D67)
     luce = crea(client, master, tipo="miracolo", nome="Luce", dio_id=dio(c, "Luxor"), potenza_a=10, potenza_b=0, potenza_c=1)["id"]
     m1 = dai(client, master, luce, grado=10)["id"]
@@ -258,7 +258,7 @@ def test_the_chosen_node_decides_grade_passives_and_where_the_use_is_recorded(cl
         return {"rider": [{"etichetta": "Vis", "effetto": EFF("danno", F("fissa", tipo="Vis", min=quanto))}]}
     particolare(client, master, radice, "specializzazioni", rider(5))
     particolare(client, master, ramo, "specializzazioni", rider(7))
-    dardo = dai(client, master, nuova(client, master, "incantesimo", "Dardo Arcano", sfere=[sfera(c, "Vis")], livello_lancio=3,
+    dardo = dai(client, master, nuova(client, master, "incantesimo", "Saetta Arcana", sfere=[sfera(c, "Vis")], livello_lancio=3,
                                       mech=M(EFF("danno", F("fissa", tipo="Vis", min=10)), tiro_colpire=False)))["id"]
     # i nodi validi: la conoscenza della sfera e le sue specializzazioni; predefinita la radice (come prima)
     alberi = client.get("/api/characters/1/abilita", headers=master).json()["abilita"]

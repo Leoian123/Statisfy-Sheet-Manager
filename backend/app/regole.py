@@ -56,6 +56,9 @@ BACKLASH_MOLT_LIVELLO = "backlash_molt_livello"
 BACKLASH_BASE = "backlash_base"
 BASI_BACKLASH = ("Livello richiesto", "Grado")  # i nomi della scala di `backlash_base` (rules.BACKLASH_BASI)
 BACKLASH_SOGLIE = {"minore": 8.0, "moderato": 15.0, "maggiore": 20.0, "grave": 25.0}
+# D398: il divisore del moltiplicatore magico (1 + INT / divisore): base − passo × gradi del nucleo magico, mai sotto
+# il minimo. I tre numeri sono regole; il grado è quello della skill con il flag `nucleo_magico` (app/pg_abilita.py)
+MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "magia_divisore_minimo": 10.0}
 _NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
               "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
@@ -130,6 +133,20 @@ REGOLE: dict[str, dict] = {
         "descrizione": f"La gravità più alta che è ancora un backlash {k} (D391). Ogni fascia è uno status del "
                        "catalogo (il flag della fascia); sopra l'ultima soglia è catastrofico."}
        for k, v in BACKLASH_SOGLIE.items()},
+    "magia_divisore_base": {
+        "seed": MAGIA_DIVISORE["magia_divisore_base"], "min": 1.0, "max": 10000.0,
+        "nome": "Moltiplicatore magico: divisore di partenza",
+        "descrizione": "Il moltiplicatore del danno magico è 1 + INT / divisore. Il divisore parte da qui e scende con "
+                       "i gradi del nucleo magico (D398)."},
+    "magia_divisore_passo": {
+        "seed": MAGIA_DIVISORE["magia_divisore_passo"], "min": 0.0, "max": 10000.0,
+        "nome": "Moltiplicatore magico: quanto toglie un grado del nucleo",
+        "descrizione": "Quanto ogni grado del nucleo magico (la skill, con i gradi che le danno i talenti) abbassa il "
+                       "divisore del moltiplicatore magico (D398)."},
+    "magia_divisore_minimo": {
+        "seed": MAGIA_DIVISORE["magia_divisore_minimo"], "min": 1.0, "max": 10000.0,
+        "nome": "Moltiplicatore magico: divisore minimo",
+        "descrizione": "Il divisore del moltiplicatore magico non scende mai sotto questo numero (D398)."},
 }
 
 
@@ -231,6 +248,12 @@ def backlash_di(scritte: Mapping) -> dict:
             "base": rules.BACKLASH_BASI[max(0, min(len(rules.BACKLASH_BASI) - 1, base))],
             "fasce": [{"chiave": k, "max": v(f"{PREFISSO_BACKLASH}fascia_{k}_max") if k in BACKLASH_SOGLIE else None}
                       for k in rules.BACKLASH_FASCE]}
+
+
+def magia(db: Session) -> dict[str, float]:
+    """I numeri del divisore magico (D398): {base, passo, minimo}, come li legge `rules.magic_divisor`."""
+    scritte = dict(db.execute(select(Regola.chiave, Regola.valore).where(Regola.chiave.in_(MAGIA_DIVISORE))).all())
+    return {k.removeprefix("magia_divisore_"): float(scritte.get(k, v)) for k, v in MAGIA_DIVISORE.items()}
 
 
 def stato_grave_sotto(db: Session) -> float:

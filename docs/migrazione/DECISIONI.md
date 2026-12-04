@@ -3477,6 +3477,48 @@ L'autore (04/12). Chiude il punto aperto di D394 e sostituisce la scelta tecnica
 - **Anche le reazioni tirano il backlash**, con la stessa funzione.
 - *Come è fatto (revisione 0097).* Scelte tecniche 5130–5146.
 
+## D396 — La teoria al Grado X è un nodo dell'albero della sfera, con i suoi gradi
+
+L'autore (04/12). Precisa D392 e D32:
+
+- **La specializzazione di fine ciclo può concedere, in una richiesta sola, un nodo dell'albero dell'abilità che chiude il ciclo**: una skill che ne deriva (la teoria «Aqua: Flusso» sotto la conoscenza di Aqua), già del catalogo o creata lì, con i suoi gradi I–X. Nasce al grado I sotto l'istanza che chiude il ciclo ed è del personaggio: sale con i gradi che il Master concede (D66). È il ramo di quel ciclo (un ramo per ciclo).
+- **Lanciando con la teoria, il suo grado è il grado padroneggiato della sfera madre più i gradi della teoria**: una teoria al Grado I sotto una sfera a X vale 11, e non dà overcast su un incantesimo di livello 10. Con il nodo fuso di D100 (due cicli, XX) la teoria al Grado I vale 21.
+- Nessun caso per nome: vale per ogni nodo di un albero di sfera scelto nel paradigma (D10), con gli antenati padroneggiati.
+- *Come è fatto (revisione 0098).* Scelte tecniche 5150–5155.
+
+## D397 — Il Mago nasce con Vis e il Dardo arcano
+
+L'autore (04/12):
+
+- **La classe «Mago» concede alla creazione**, con concessioni come le altre (D80, non vincolate): la conoscenza di **Vis al Grado I**, l'incantesimo **«Dardo arcano»** (Vis, 20 MP, ricarica 1 turno, colpisce sempre) e l'oggetto **«Grimorio Basilare»** (il Dardo e 2 slot liberi: solo l'oggetto e il suo testo). Un Mago nuovo lancia subito il Dardo.
+- **Il nome è «Dardo arcano» ovunque** (codice, seme, testi, DB esistenti): la migrazione rinomina per id; il nome di prima resta un altro nome.
+- *Come è fatto (revisione 0098).* Scelte tecniche 5156–5160.
+
+## D398 — Il nucleo magico è una skill del catalogo con i suoi gradi
+
+L'autore (04/12). Sostituisce i campi `magia.nucleo` e `magia.talenti` scritti a mano:
+
+- **«Nucleo magico» è una skill del catalogo con i suoi gradi**, riconosciuta da un flag (`nucleo_magico`), mai dal nome. Il suo grado, più i gradi che un talento affine concede o aggiunge (una concessione dell'abilità, oppure un modificatore sui gradi del nucleo), abbassa il divisore del moltiplicatore magico: `max(minimo, base − passo × gradi)`.
+- **I numeri della formula sono regole** (D26): base 100, passo 10, minimo 10.
+- I valori scritti a mano si convertono fedelmente (D59): nucleo + talenti diventano il grado del nucleo magico del personaggio. I campi spariscono da schema e interfaccia.
+- *Come è fatto (revisione 0098).* Scelte tecniche 5161–5164.
+
+## D399 — Una cura rialza un alleato a terra
+
+L'autore (04/12). Supera la correzione della prova «Serata» (B1, commit 71da5bb), che rifiutava la cura su un alleato a terra:
+
+- **Una cura su un alleato a terra, non morto, lo rialza** con gli HP che gli dà. Su un alleato morto (la morte segnata dal Master, un esemplare non più vivo) si rifiuta, come prima.
+- **Contratto futuro**, senza codice per ora: «skill di rianimazione che annullano il conto alla rovescia dopo la morte e riportano nello scontro».
+- *Come è fatto.* Scelte tecniche 5165–5167.
+
+## D400 — Un esemplare usa in combattimento le abilità della sua specie
+
+L'autore (04/12). Completa D346 (e le scelte tecniche 3650, 4325, 4326):
+
+- **Il motore carica le abilità di un esemplare**: quelle che la sua specie concede e le sue, come per un personaggio. Le statistiche restano quelle della scala del livello (D205).
+- **Ricariche e storico d'uso stanno sull'esemplare**, come su un PG o un PNG.
+- *Come è fatto (revisione 0098).* Scelte tecniche 5168–5174.
+
 ---
 
 ## Scelte tecniche
@@ -5770,6 +5812,34 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5144. **La discesa** della 0097: i tetti tornano imposta e le righe con un fattore tornano con valore = fattore (con un avviso); toglie la colonna e il CHECK. I valori dei flag restano (la colonna c'era già).
 5145. **Il frontend**: `tetto` fra i tipi dell'editor dei modificatori («≤ N», ultimo nell'ordine del calcolo), i testi della Forgia (`forge/wizardsMagic.tsx`) con il costo sul grado e l'esito delle fasce.
 5146. **I test** sono in `backend/tests/test_backlash_fasce.py` (e `test_backlash.py` aggiornato).
+
+### D396–D400: la teoria come nodo, il Mago, il nucleo magico, la cura che rialza, le abilità degli esemplari (5150–5179)
+
+5150. **Il nodo concesso** (`pg_abilita.concedibile(…, ramo_di=)`): oltre a una passiva o un'attiva, una skill del catalogo con `deriva_da_id` = l'abilità del ciclo. Creata lì (`nuova_valida`, `nuova_abilita` con `ramo_di`) nasce skill con `deriva_da_id` e la categoria dell'abilità del ciclo; non porta modificatori, flag, condizione d'uso, comportamenti, aggiunte né eccezioni (sono di una passiva).
+5151. **Il nodo si consegna una volta**: `specializza` gli dà un'istanza personale al grado I sotto l'istanza che chiude il ciclo (`madre_id`), se il personaggio non lo conosce già. Non è tenuto in vita dalla specializzazione (non ha `particolarita_id`): togliere la specializzazione lascia il nodo, che è progresso (D89). `allinea_specializzazioni` salta le abilità che maturano progresso.
+5152. **Il nodo è il ramo del ciclo**: con un nodo la chiusura richiede un ramo libero (`rami_liberi`), come un ramo aperto a mano.
+5153. **Il grado nel paradigma** (`uso.paradigma`, `_antenati`): per un albero di sfera, gli antenati padroneggiati del nodo scelto (risalendo `parent_id`, attraverso il nodo fuso di D100) si aggiungono ai nodi combinati, e i gradi si sommano (la regola di D10 per la specializzazione padroneggiata). Gli alberi delle skill che non sono di una sfera restano come prima (D10: «il grado usato è quello del nodo scelto»): vedi la domanda aperta.
+5154. **L'interfaccia**: la scelta dell'abilità concessa (`ScegliAbilitaConcessa`, `concedibiliDaSpecializzazione`) propone anche i rami dell'abilità del ciclo; il modulo della nuova abilità ammette il tipo «Ramo (skill con i suoi gradi)».
+5155. **I test** di D396 sono in `backend/tests/test_d396_d400.py`.
+5156. **Il seme del Mago** (revisione 0098, `semina`, riusata da `classi.assicura_mago` dopo le classi): «Dardo arcano» (incantesimo, livello di lancio 1, sfera Vis senza grado richiesto, mech v1 con 20 MP, ricarica 1 turno, danno di Vis «incantesimo» su un nemico a distanza, senza tiro per colpire, etichette Vis e «Proiettile»). L'etichetta «Proiettile» si trova per nome o altro nome; se manca nasce abbozzo, come `etichette.trova_o_crea`.
+5157. **Il rinomina per id**: un incantesimo «Dardo Magico» si rinomina in «Dardo arcano» e tiene «Dardo Magico» come altro nome; se «Dardo arcano» c'è già non si tocca nulla. Il testo «Dardo Magico» nelle descrizioni del Mago e del Grimorio diventa «Dardo arcano».
+5158. **Le concessioni del Mago**: conoscenza di Vis e Dardo arcano, non vincolate, `parametri` {grado: 1}. Chi ha già la classe le riceve nella migrazione come le darebbe `concessioni.imposta` (un'istanza sua al grado I, se non la conosce già di suo, e la consegna contata).
+5159. **Il rinomina nel codice**: `rules.CLASSES`, `mech_templates.CLASS_MECH` (chiave «dardo arcano»), commenti, testi del frontend e del mockup. I test che creavano un incantesimo «Dardo Arcano» usano «Saetta Arcana» (il nome è ora del seme).
+5160. **Il test del seme delle classi** (`test_passo11`) confronta la 0020 con il seme dell'app applicando il rinomina della 0098.
+5161. **La skill «Nucleo magico»** (revisione 0098): flag `nucleo_magico` nel vocabolario chiuso, ammesso solo su una skill (`abilita.FLAG_DI_TIPO`; l'editor dei flag delle passive non lo propone). Categoria «Generale» se c'è. Se una skill ha già il flag, è lei.
+5162. **Il grado letto** (`pg_abilita.grado_con_flag`, `serialize.magia_di`): il grado più alto fra le istanze del portatore (non fuse) di un'abilità con il flag, livello concesso compreso. I gradi in più di un talento affine sono il parametro `gradi_nucleo` della derivata `moltMag` (una passiva concessa che fa `somma` sul parametro). `rules.magic_divisor` legge le regole da `regole_magia` (`regole.magia`), con i valori di partenza se mancano.
+5163. **La conversione** (revisione 0098): chi aveva nucleo + talenti > 0 riceve un'istanza sua di «Nucleo magico» a quel grado (al massimo X: il divisore è già al minimo al grado 9). La colonna `characters.magia` si toglie; la discesa la rimette con nucleo = il grado più alto, talenti 0. `PATCH` con `magia` risponde 422 con il motivo (`CAMPI_TOLTI`); `POST /api/rules/preview` accetta ancora `magia` {nucleo}.
+5164. **Il seme di esempio**: Kelvin aveva nucleo 4 scritto a mano; i dati di esempio non si convertono (D59) e Kelvin nasce senza «Nucleo magico» (i test che lo vogliono senza abilità restano come sono). Un DB esistente invece si converte (5163).
+5165. **Morto o a terra** (`portatore_motore.morto`): il nucleo segna `morto` sul combattente quando carica e rilegge: un PG o un PNG con `death`, un esemplare non più vivo (un pet muore a 0 HP, scelta 4975).
+5166. **La cura che rialza** (`engine.rialzabile`, `heal(…, rialza=True)` solo dall'effetto `cura`): il bersaglio a terra, non morto e non uscito torna `vivo` con gli HP curati («si rialza»); una cura tutta assorbita lo lascia a terra. `pick_targets` aggiunge gli alleati rialzabili alla scelta di una cura (anche ad area); un alleato morto scelto si rifiuta con il messaggio di prima. `danno_e_cura` e le altre cure non rialzano.
+5167. **Il contratto futuro** della rianimazione è scritto nella docstring di `engine.heal`.
+5168. **La specie è una fonte che l'esemplare detiene e che lo vincola** (`famigli._specie_di`, `_esemplari_di`): le concessioni vincolate della specie diventano istanze vincolate dell'esemplare (`concessioni.allinea`), le non vincolate gli si consegnano quando nasce (`creature.nuovo_esemplare` chiama `concessioni.acquisita`). Una concessione cambiata della specie raggiunge i suoi esemplari (`_propaga`).
+5169. **Il motore** (`portatore_motore`): `_ha_abilita` vale per PG, PNG ed esemplari (abilità, ricariche, scudo speso, «Annulla»), `_ha_scheda` solo per PG e PNG (le statistiche, e le righe condizionate del gesto).
+5170. **Ricariche e scudo speso** (`ricarica`, `passiva_spesa`): colonna `creatura_id` (ON DELETE CASCADE), CHECK «esattamente un portatore» come `pg_abilita`, UNIQUE(creatura_id, abilita_id). `ricariche` usa `pg_abilita.COLONNE_ISTANZA`.
+5171. **Lo storico d'uso** è già dell'istanza (`uso_abilita.istanza_id`): l'uso di un esemplare si registra sulla sua istanza personale (D81), che nasce al primo uso.
+5172. **Gli esemplari che ci sono** (revisione 0098): ognuno riceve le istanze che l'app gli darebbe per le concessioni di abilità della sua specie. La discesa toglie le istanze vincolate alla specie.
+5173. **La scheda dell'esemplare** (`famigli.abilita_di`): una riga «specie» per ogni concessione della specie, con l'id dell'istanza che la rappresenta; l'istanza non si ripete. Un'abilità consegnata che l'esemplare ha fatto salire si mostra come sua.
+5174. **I test** di D397–D400 sono in `backend/tests/test_d396_d400.py` e `test_engine.py`.
 
 ## Domande aperte
 

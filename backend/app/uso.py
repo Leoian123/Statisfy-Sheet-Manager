@@ -191,6 +191,26 @@ def _attivi(db: Session, scelte: Iterable[int]) -> list[int]:
     return out
 
 
+def _antenati(db: Session, nodo_id: int, per_id: Mapping[int, dict]) -> list[dict]:
+    """I nodi dell'albero (come li mostra `alberi`) da cui il nodo `nodo_id` discende nell'albero del personaggio, dal
+    più vicino: si risale `parent_id`, e di ogni percorso vale il suo nodo (D100). Solo quelli dell'albero."""
+    out: list[dict] = []
+    x = PA.istanza(db, nodo_id)
+    visti = {nodo_id}
+    while x is not None and x.parent_id is not None:
+        madre = PA.istanza(db, x.parent_id)
+        if madre is None:
+            break
+        madre = PA.nodo_di(db, madre)
+        if madre.id in visti:
+            break
+        visti.add(madre.id)
+        if madre.id in per_id:
+            out.append(per_id[madre.id])
+        x = madre
+    return out
+
+
 def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | None = None) -> dict:
     """**Il paradigma con cui l'istanza `r` viene usata** (D10), verificato. `nodi` = gli id dei nodi scelti dal
     giocatore; vuoto = quelli predefiniti. È l'unico punto che applica le regole di D10:
@@ -212,6 +232,10 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     **Il grado usato**: per una skill, quello del paradigma del suo albero; per un incantesimo, un miracolo o
     un'abilità di un titolo, quello dell'abilità (`grado_abilita`, D62: due «Dardo Arcano» a X valgono 20): il
     paradigma delle sfere serve all'overcast (SCHEMA §7) e alle formule che lo citano (D63).
+    **Il grado di una sfera con un suo nodo (D396)**: lanciando con un nodo che discende dalla conoscenza della sfera
+    (la teoria magica nata al Grado X, D392) contano i suoi gradi più quelli degli antenati padroneggiati nell'albero
+    del personaggio (la sfera madre a X, o XX se fusa, D100): una teoria fresca al Grado I vale 11, e non dà overcast
+    a chi ha la sfera a X. Nessun nome: è la forma dell'albero (`_antenati`).
     **L'efficacia** è quella della definizione, se la indica; altrimenti il grado usato. Con lo scarto (un incantesimo
     sopra il grado del paradigma in una sua sfera) si ferma al grado più basso fra le sfere, minimo 1 (D391).
     Non concede e non vieta nulla in base al grado (D10): rifiuta solo un paradigma scritto male."""
@@ -240,6 +264,16 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
                 d = deboli[0]
                 raise UsoNonValido(f"Paradigma: «{d['nome']}» è al grado {d['grado']} e non è padroneggiato (serve il "
                                    f"grado {d['x']}): più nodi si combinano solo se ciascuno è padroneggiato.")
+        if t["sfera_id"] is not None:
+            # D396: lanciando con un nodo dell'albero della sfera (una teoria, D392) contano anche i gradi degli
+            # antenati padroneggiati: la sfera madre a X più i gradi della teoria. Un antenato già scelto conta una
+            # volta; uno non padroneggiato non aggiunge nulla (come per combinare i nodi, D10)
+            madri: dict[int, dict] = {}
+            for n in miei:
+                for m in _antenati(db, n, per_id):
+                    if m["padroneggiato"] and m["abilita_id"] not in abilita:
+                        madri.setdefault(m["abilita_id"], m)
+            abilita = {**madri, **abilita}
         grado = sum(d["grado"] for d in abilita.values())
         out_alberi.append({"sfera_id": t["sfera_id"], "sfera": t["sfera"], "nodi": miei,
                            "nomi": [d["nome"] for d in abilita.values()], "grado": grado})

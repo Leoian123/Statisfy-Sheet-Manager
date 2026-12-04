@@ -27,6 +27,9 @@ scrive app/decisioni.py. Qui si leggono solo le richieste aperte e i personaggi.
   indicando **l'abilità del catalogo che la specializzazione concede**, passiva o attiva (`abilita_id`), oppure
   l'abilità da creare adesso (`nuova`: nasce nel catalogo solo quando il Master accetta, con i suoi effetti, i suoi
   modificatori e la sua condizione d'uso). La specializzazione non ha effetti né modificatori propri.
+  **D396**: può concedere anche **un nodo dell'albero** dell'abilità del ciclo, in una richiesta sola: una skill che
+  deriva da lei (del catalogo, o `nuova` con tipo `skill`), che nasce sotto l'istanza al grado I con i suoi gradi. È la
+  teoria magica di una sfera al Grado X (D392, «Aqua: Flusso»).
 - `miracolo` (D16): chi compone un miracolo manda la bozza, il dio per id e la motivazione; il miracolo esiste solo
   quando il Master accetta, anche modificato. Accettando nasce la definizione nel catalogo e, se chiesto, l'istanza.
 
@@ -122,7 +125,8 @@ class ContenutoVariante(_C):
 class NuovaAbilita(BaseModel):
     """L'abilità che il catalogo non ha ancora e che una specializzazione concederà (D112, «crea e concedi»): nasce
     solo se la richiesta è accettata. **È il corpo con cui si crea un'abilità dal catalogo** (`POST /api/abilita`):
-    `tipo` = `passiva` o `attiva`; `modificatori` = le righe di un'abilità passiva, con il bersaglio per id;
+    `tipo` = `passiva` o `attiva` (D396: o `skill`, un nodo dell'albero dell'abilità del ciclo, che deriva da lei);
+    `modificatori` = le righe di un'abilità passiva, con il bersaglio per id;
     `vale_usando_id` = la sua condizione d'uso («usando quell'abilità o un suo discendente»): l'interfaccia la
     propone già impostata sull'abilità del ciclo che si chiude, ma è un dato come gli altri, e può essere vuota
     («sempre») o indicare un'altra abilità. I campi di quel corpo che sono di altri tipi di abilità (dio, sfere,
@@ -464,9 +468,9 @@ def _controlla_specializzazione(db: Session, c: ContenutoSpecializzazione, *, co
         raise RichiestaNonValida("Il rapporto con il dio si annota solo sui miracoli.")
     try:
         if c.abilita_id is not None:
-            PA.concedibile(db, c.abilita_id)
+            PA.concedibile(db, c.abilita_id, ramo_di=a)  # D396: anche un nodo del suo albero (una teoria, D392)
         elif c.nuova is not None:  # canonica: la meccanica con i riferimenti, le righe controllate
-            c.nuova = NuovaAbilita(**PA.nuova_valida(db, c.nuova.model_dump()))
+            c.nuova = NuovaAbilita(**PA.nuova_valida(db, c.nuova.model_dump(), ramo_di=a))
         elif completa:
             raise RichiestaNonValida("La specializzazione è ancora da definire: accettala «con modifiche» indicando "
                                      "l'abilità che concede, del catalogo oppure da creare (la definisce il Master, "

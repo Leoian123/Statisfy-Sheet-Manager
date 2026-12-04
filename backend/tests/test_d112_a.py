@@ -298,7 +298,7 @@ def test_the_cost_and_status_intensity_selectors():
     esito = calcolo.costo(5, [m(bersaglio_tipo="costo")])
     assert esito["valore"] == 0 and esito["base"] == 5 and len(esito["applicati"]) == 1
     # una riga che tace (la condizione d'uso non è vera) non cambia il costo
-    zitta = calcolo.nel_contesto([m(bersaglio_tipo="costo", condizione={"abilita_id": 3, "nome": "Dardo Arcano"})], [4])
+    zitta = calcolo.nel_contesto([m(bersaglio_tipo="costo", condizione={"abilita_id": 3, "nome": "Saetta Arcana"})], [4])
     assert calcolo.costo(40, calcolo.per_costo(zitta, 11))["valore"] == 40
     assert calcolo.costo(40, calcolo.per_costo(calcolo.nel_contesto(zitta, [3]), 11))["valore"] == 30
     # l'intensità di uno status applicato: lo status indicato e i suoi derivati

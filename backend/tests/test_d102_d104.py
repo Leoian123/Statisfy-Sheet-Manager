@@ -6,7 +6,7 @@
   Guerriero senza Spada, classe che concede Spada III vincolata; impara fino al VI, lascia la classe e la riprende →
   nessun insight.
 - D104: gli usi disponibili si calcolano sul momento: usi per ricarica di adesso meno quelli spesi in questa ricarica,
-  mai sotto zero, nulla di restituito. Dardo Arcano, 1 uso, ricarica di un giorno: lanciato, poi uno status porta gli
+  mai sotto zero, nulla di restituito. Saetta Arcana, 1 uso, ricarica di un giorno: lanciato, poi uno status porta gli
   usi a 2 → 1 uso subito, ricarica invariata; lanciato anche quello, lo status finisce → 0 usi fino alla fine della
   ricarica; alla fine tornano tutti quelli che ha in quel momento.
 """
@@ -197,7 +197,7 @@ def test_d104_the_count_is_current_uses_minus_spent_never_below_zero():
 
 
 def test_d104_dardo_arcano_one_use_one_day_a_status_raises_the_uses_to_two_and_then_ends(client, master):
-    """Il test di D104. Dardo Arcano, 1 uso, ricarica di un giorno. Lanciato, poi uno status porta gli usi a 2 → 1
+    """Il test di D104. Saetta Arcana, 1 uso, ricarica di un giorno. Lanciato, poi uno status porta gli usi a 2 → 1
     uso disponibile subito, ricarica invariata. Lanciato anche quello, poi lo status finisce → 0 usi disponibili fino
     alla fine della ricarica."""
     dardo = dardo_arcano(client, master, UN_GIORNO)
@@ -233,7 +233,7 @@ def test_d104_dardo_arcano_one_use_one_day_a_status_raises_the_uses_to_two_and_t
     assert stato(client, master, d1) == (MINUTO, 1, 0)
     assert "manca ancora" in usa(client, master, d1, atteso=422)["detail"]
     # alla fine tornano tutti gli usi che ha in quel momento: senza lo status, uno
-    assert "Dardo Arcano" in passa(client, master, MINUTO)[0]["pronte"]
+    assert "Saetta Arcana" in passa(client, master, MINUTO)[0]["pronte"]
     assert ricariche_di() == [] and stato(client, master, d1) == (0, 1, 1)
     usa(client, master, d1)
     assert "manca ancora" in usa(client, master, d1, atteso=422)["detail"]
@@ -324,5 +324,5 @@ def test_d104_the_cooldown_row_keeps_the_spent_count_and_nothing_else(client, ma
         assert (riga.secondi, riga.lunga, riga.usi) == (GIORNO - ORA, True, 2)
         assert RIC.usi_fatti(db, pg) == {dardo: 2}
         assert [calcolo.usi_disponibili(riga.usi, n, True) for n in (1, 2, 3)] == [0, 0, 1]
-        assert RIC.passa(db, pg, GIORNO - ORA) == ["Dardo Arcano"] and RIC.usi_fatti(db, pg) == {}
+        assert RIC.passa(db, pg, GIORNO - ORA) == ["Saetta Arcana"] and RIC.usi_fatti(db, pg) == {}
         db.rollback()

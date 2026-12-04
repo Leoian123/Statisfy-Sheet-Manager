@@ -159,7 +159,7 @@ def uso_azione(db: Session, p: PM.Portatore, par: dict) -> dict:
     (D112, `condizione`): sul combattente quelle righe tacciono; qui si ricalcolano con i modificatori nel contesto
     dell'azione (`par["attivi"]`), e il motore li usa per chi agisce (`uso.valori`)."""
     uso = USO.per_azione(par)
-    if PM._ha_abilita(p):
+    if PM._ha_scheda(p):
         mods = modificatori.del_portatore(db, p, in_uso=par.get("attivi") or [])
         if any(m.get("condizione") and not m.get("tace") for m in mods):
             stat_vals, calc, tetti = rules.valori_scheda(rules.con_modificatori(serialize.bearer_input(p), mods))

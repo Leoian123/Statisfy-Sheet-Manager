@@ -38,6 +38,9 @@ D84_D86.md, D96_D98.md, D102_D104.md).
   quando la ricarica di quell'abilità finisce (`passa`, `azzera_turni`, `imposta` a zero) la riga si toglie con lei;
   quando lo scudo si esaurisce è un uso, che fa partire la ricarica (`usa`), e la riga si toglie (`scrivi_spese`).
 
+- **Il portatore** è un PG, un PNG o (D400, revisione 0098) un esemplare di creatura: le abilità della sua specie
+  hanno le loro ricariche sull'esemplare, come quelle di un personaggio.
+
 I promemoria scritti a mano sulla plancia prima del catalogo (`combat.cooldowns`) non ci sono più (revisione 0058).
 """
 from __future__ import annotations
@@ -59,17 +62,17 @@ TURNO = MECH.TURNO_SECONDI
 
 
 def _righe(db: Session, p: Portatore) -> list[Ricarica]:
-    col = getattr(Ricarica, PA.COLONNA[type(p)])
+    col = getattr(Ricarica, PA.COLONNE_ISTANZA[type(p)])
     return list(db.scalars(select(Ricarica).where(col == p.id).order_by(Ricarica.abilita_id)))
 
 
 def _riga(db: Session, p: Portatore, abilita_id: int) -> Ricarica | None:
-    col = getattr(Ricarica, PA.COLONNA[type(p)])
+    col = getattr(Ricarica, PA.COLONNE_ISTANZA[type(p)])
     return db.scalar(select(Ricarica).where(col == p.id, Ricarica.abilita_id == abilita_id))
 
 
 def _spese(db: Session, p: Portatore) -> list[PassivaSpesa]:
-    col = getattr(PassivaSpesa, PA.COLONNA[type(p)])
+    col = getattr(PassivaSpesa, PA.COLONNE_ISTANZA[type(p)])
     return list(db.scalars(select(PassivaSpesa).where(col == p.id).order_by(PassivaSpesa.abilita_id)))
 
 

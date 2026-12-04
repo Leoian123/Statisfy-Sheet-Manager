@@ -70,8 +70,8 @@ def test_carica_then_salva_without_changes_writes_nothing(client, master):
 
 
 def test_pg_png_and_creature_have_the_same_keys_except_what_they_lack(client, master):
-    """Nessun ramo per tipo: la forma del combattente è la stessa; un esemplare non ha statistiche della scheda né
-    ricariche (D205: nessuna abilità del catalogo)."""
+    """Nessun ramo per tipo: la forma del combattente è la stessa; un esemplare non ha statistiche della scheda
+    (D205); ha abilità e ricariche (D400)."""
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         png = db.scalar(select(Npc).order_by(Npc.id))
@@ -86,7 +86,7 @@ def test_pg_png_and_creature_have_the_same_keys_except_what_they_lack(client, ma
         assert a["portatore"] == {"pg_id": 1} and b["portatore"] == {"npc_id": png.id} \
             and k["portatore"] == {"creatura_id": e.id}
         assert k["hp"] == 80 and k["hp_max"] == 100
-        assert "ricarica_lunga" in a and "ricarica_lunga" not in k
+        assert "ricarica_lunga" in a and "ricarica_lunga" in k  # D400: un esemplare ha le sue ricariche
         assert ck.foto["risorse"]
 
 
