@@ -1476,6 +1476,9 @@ class UsoAbilita(Base):
     nodi combinati (D10); i nodi stanno in `uso_nodo`. `livello_lancio` e `overcast` (D30): l'overcast si calcola al
     lancio sul grado del paradigma; `overcast_calcolato` è ciò che il programma ha calcolato, `overcast` ciò che vale
     dopo l'eventuale correzione del Master. `usata_da` = l'utente che ha fatto la richiesta.
+    `backlash` (D391, revisione 0095): ciò che il programma ha calcolato al lancio ({punti, fattori, probabilita,
+    gravita, fascia (lo status della fascia, per id), tiro, avvenuto, calcolato…}, `rules.backlash_esito`); vuoto se
+    il lancio non aveva rischio. `avvenuto` lo corregge il Master, `calcolato` resta ciò che il programma ha deciso.
     Solo app/uso.py la scrive."""
     __tablename__ = "uso_abilita"
     __table_args__ = (
@@ -1496,6 +1499,7 @@ class UsoAbilita(Base):
     overcast: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+    backlash: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)  # D391
 
 
 class Ricarica(Base):
@@ -1598,7 +1602,7 @@ class RollNodo(Base):
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta")
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                          "intensita_status", "contributo")
+                          "intensita_status", "contributo", "rischio_backlash")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
@@ -1622,7 +1626,10 @@ _BERSAGLIO_COERENTE = (
     # D113 §5: il contributo di una statistica in ogni formula che la legge (`parametro`: `fattore` o `divisore`)
     "(bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL "
     "AND parametro IN ('fattore', 'divisore') "
-    "AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL)")
+    "AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR "
+    # D391: i punti di rischio di backlash di chi lancia (nessuna colonna di bersaglio)
+    "(bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "AND parametro IS NULL AND abilita_id IS NULL)")
 
 
 class Modificatore(Base):
@@ -1631,7 +1638,8 @@ class Modificatore(Base):
     (D86); e, da D112, il **costo** dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo) e
     l'**intensità di uno status** nel momento in cui un'azione lo applica (`status_id`: vale anche per i derivati);
     e, da D113, il **contributo di una statistica** in ogni formula che la legge (`statistica_id`, `parametro` =
-    `fattore` o `divisore`).
+    `fattore` o `divisore`); e, da D391, i **punti di rischio di backlash** di chi lancia (`rischio_backlash`, senza
+    colonna di bersaglio).
     - **Chi lo concede**: sempre una voce del catalogo (`voce_id`: uno status, un'abilità passiva). Una
       specializzazione non porta righe (D112): concede un'abilità del catalogo, e le righe sono di quella.
     - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`

@@ -199,7 +199,7 @@ export const giudizioDi = (s: SferaDef, altra: number): Giudizio => s.giudizi[St
 export function dettaglioSfera(s: SferaDef, tutte: SferaDef[], nomiGiudizi: Record<string, string>): string {
   const per = (g: Giudizio) => tutte.filter((x) => x.id !== s.id && !x.archiviata && s.giudizi[String(x.id)] === g).map((x) => x.codice).join(", ");
   return righe(
-    `${s.codice} — ${s.nome}${s.elemento ? ` (${s.elemento})` : ""}${archiviata(s)}`, s.campo, s.pura && "Sfera pura: +2 alla gravità del backlash.",
+    `${s.codice} — ${s.nome}${s.elemento ? ` (${s.elemento})` : ""}${archiviata(s)}`, s.campo, s.pura && "Sfera pura: un incantesimo che la usa ha più rischio di backlash (il peso è una regola della campagna).",
     `Con le altre: ${nomiGiudizi[s.compat_predefinita] ?? s.compat_predefinita}`,
     ...(["S", "W", "D", "N"] as Giudizio[]).filter((g) => g !== s.compat_predefinita && per(g)).map((g) => `${nomiGiudizi[g] ?? g} con ${per(g)}`),
     s.nota_compat, s.metamagia_nome && `Metamagia: ${s.metamagia_nome} — ${s.metamagia_testo}`, s.note_gradi && `Gradi: ${s.note_gradi}`,

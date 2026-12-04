@@ -53,6 +53,9 @@ il motivo. Una passiva senza condizione d'uso vale sempre.
 **Costo dell'azione e intensità di uno status applicato (D112)** sono due bersagli come gli altri: `costo` (con
 `risorsa_id` facoltativo: vuoto = ogni costo dell'azione) e `intensita_status` (con `status_id`, che vale anche per
 gli status derivati). Si leggono solo durante un'azione (`calcolo.per_costo`, `calcolo.per_intensita_status`).
+**I punti di rischio di backlash (D391)** sono un bersaglio senza colonna (`rischio_backlash`): in punti, anche
+negativi. Ogni status o abilità passiva che ne porta una riga cambia il rischio di chi lancia; si leggono solo
+durante un'azione (`calcolo.per_rischio_backlash`, `rules.backlash_esito`).
 
 Se una riga è un **effetto in corso** o un **effetto permanente** (D113 §2) non è scritto sulla riga: lo decide ciò
 che la porta. Uno status è in corso; un'abilità passiva è permanente, chiunque la conceda. Ogni modificatore raccolto
@@ -96,6 +99,7 @@ COLONNA_ABILITA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura
 FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono dell'istanza (calcolo.da_modifica)
 USI_RICARICA = calcolo.USI_RICARICA
 COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO
+RISCHIO_BACKLASH = calcolo.RISCHIO_BACKLASH  # D391
 
 
 class ModificatoreNonValido(ValueError):
@@ -108,14 +112,15 @@ class RigaIn(BaseModel):
     potenza, `abilita_id` (vuoto = tutti i miracoli); per gli usi per ricarica (D86), `abilita_id` dell'abilità,
     obbligatorio. Per il costo dell'azione (D112) `risorsa_id` è facoltativo: vuoto = ogni costo dell'azione. Per
     l'intensità di uno status applicato (D112), `status_id` dello status, obbligatorio. Per il contributo di una
-    statistica (D113 §5), `statistica_id` e `parametro` (`fattore` o `divisore`), obbligatori.
+    statistica (D113 §5), `statistica_id` e `parametro` (`fattore` o `divisore`), obbligatori. Per i punti di rischio
+    di backlash (D391), nessun bersaglio.
     `valore` vuoto = l'intensità di chi concede l'abilità.
     `id` = la riga che si sta correggendo; senza, è una riga nuova. Se è un effetto in corso o permanente non si
     indica: lo decide chi la porta (D113 §2)."""
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                            "intensita_status", "contributo"]
+                            "intensita_status", "contributo", "rischio_backlash"]
     statistica_id: int | None = None
     risorsa_id: int | None = None
     status_id: int | None = None
@@ -268,6 +273,8 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         if par == "divisore" and tipo == "imposta" and out["valore"] == 0:
             raise ModificatoreNonValido("Modificatore: un divisore non può essere 0.")
         out["parametro"] = par
+    elif b == RISCHIO_BACKLASH:  # D391: i punti di rischio di backlash di chi lancia; nessun bersaglio da indicare
+        pass
     elif b == INTENSITA_STATUS:  # D112: l'intensità di uno status nel momento in cui un'azione lo applica
         out["status_id"] = _id(g.get("status_id"), "lo status")
         if db.get(Status, out["status_id"]) is None:
@@ -424,7 +431,7 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
 def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     """Una riga da leggere: «STR −10%», «Bonus Fortuna sui tiri: divisore = 50», «Potenza dei miracoli +valore%»,
     «Usi per ricarica di «Dardo Arcano» +1», «Costo dell'azione (MP) −10», «Intensità di «Veleno» applicato +20%»,
-    «Contributo di LCK: fattore = 2»."""
+    «Contributo di LCK: fattore = 2», «Rischio di backlash +1»."""
     nomi = nomi or {}
     b = r.get("bersaglio_tipo")
     if b == CONTRIBUTO:
@@ -444,6 +451,8 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
     elif b == COSTO:
         risorsa = (nomi.get("risorsa") or {}).get(r.get("risorsa_id")) or r.get("risorsa")
         cosa = f"Costo dell'azione ({risorsa})" if risorsa else "Costo dell'azione"
+    elif b == RISCHIO_BACKLASH:
+        cosa = "Rischio di backlash"
     elif b == INTENSITA_STATUS:
         nome = (nomi.get("status") or {}).get(r.get("status_id")) or r.get("status")
         cosa = f"Intensità di «{nome}» applicato" if nome else "Intensità di uno status applicato"

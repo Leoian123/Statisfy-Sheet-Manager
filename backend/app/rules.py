@@ -1478,13 +1478,11 @@ MAGIC_ZONES = [
 ]
 LEY_LINES = [{"v": 0, "name": "Nessuna linea di potere", "surge": 0}, {"v": 1, "name": "Linea minore (+1)", "surge": 0},
              {"v": 2, "name": "Linea maggiore (+2)", "surge": 10}, {"v": 3, "name": "Incrocio di linee (+3)", "surge": 25}]
-BACKLASH_BANDS = [
-    {"max": 8, "name": "Minore", "tone": "good", "text": "Mal di testa o nausea, piccole fughe dell'elemento (scintille, brina). Dura 1–10 minuti."},
-    {"max": 15, "name": "Moderato", "tone": "warn", "text": "L'incantesimo rimbalza sul mago o produce un effetto casuale; drenaggio temporaneo. Dura 1–24 ore."},
-    {"max": 20, "name": "Maggiore", "tone": "warn", "text": "Ferita seria al mago, danni magici all'ambiente, piccola alterazione permanente. Dura 1–7 giorni."},
-    {"max": 25, "name": "Grave", "tone": "bad", "text": "Ferita mortale, area vasta colpita, cicatrice magica permanente."},
-    {"max": math.inf, "name": "Catastrofico", "tone": "bad", "text": "Morte, pietrificazione o follia; squarcio nella realtà, zona di pericolo magico."},
-]
+# D391: le fasce del backlash. Le soglie sono regole (app/regole.py, `backlash_fascia_<chiave>_max`), ogni fascia è uno
+# status del catalogo con il flag `backlash_<chiave>` (FLAG_FASCIA): i nomi, i testi e ciò che fa sono suoi
+BACKLASH_FASCE = ("minore", "moderato", "maggiore", "grave", "catastrofico")
+FLAG_FASCIA = "backlash_"
+BACKLASH_BASI = ("richiesto", "grado")  # la regola a scala `backlash_base`: da che cosa parte la gravità
 SPELL_MAX_LEVEL = 10
 
 
@@ -1565,7 +1563,8 @@ def spell_cd(cast: int) -> int:
 
 
 def sphere_reqs(spheres: list[dict], cast: int, gradi: dict | None) -> list[dict]:
-    """Il grado del personaggio in ogni sfera dell'incantesimo, a confronto con il livello di lancio. **È solo
+    """Il grado del personaggio in ogni sfera dell'incantesimo, a confronto con il livello richiesto (il livello di
+    lancio, D391: il mago lancia sempre con il grado pieno che ha; sotto, lo scarto alza il backlash). **È solo
     un'informazione** (D10, D30, SCHEMA §7): non esiste più «sfera mancante», né per un incantesimo semplice né per
     uno combinato, e nulla viene bloccato. L'overcast vero si calcola al lancio, sul nodo che il giocatore sceglie
     (app/uso.py); qui `status` dice come andrebbe oggi lanciando con la radice: `ok` oppure `overcast`.
@@ -1583,37 +1582,134 @@ def sphere_reqs(spheres: list[dict], cast: int, gradi: dict | None) -> list[dict
     return out
 
 
-def backlash_band(score: float) -> dict:
-    return next(b for b in BACKLASH_BANDS if score <= b["max"])
+def _pesi(regole: dict | None) -> dict:
+    return (regole or {}).get("pesi") or {}
 
 
-def backlash(spheres: list[dict], cast: int, risk: dict, anti: bool, overcast: bool, sfere: list[dict] | None) -> dict:
-    """Gravità = livello di lancio × 2 + fattori (al posto del d20, deciso). `sfere` = definizioni del catalogo."""
-    f = [{"label": f"Livello di lancio {cast} × 2", "v": cast * 2}]
-    if risk.get("fatigue"):
-        f.append({"label": "Fatica (molti incantesimi oggi)", "v": 1})
-    if risk.get("emotion"):
-        f.append({"label": "Stato emotivo (stress, rabbia, paura)", "v": 1})
-    if risk.get("interrupt"):
-        f.append({"label": "Lancio interrotto", "v": 3})
-    if overcast:
-        f.append({"label": "Overcast (oltre le proprie capacità)", "v": 2})
-    if anti:
-        f.append({"label": "Zona antimagia", "v": 2})
-    prot = max(0, min(5, int(num(risk.get("protections")))))
-    if prot:
-        f.append({"label": f"Protezioni prese ({prot})", "v": -prot})
-    pure = [s["key"] for s in sfere or [] if "sfera_pura" in s["flags"]]  # dal flag, mai dal nome
-    if any(x.get("s") in pure for x in spheres):
-        f.append({"label": f"Sfera pura ({'/'.join(pure)})", "v": 2})
-    wp = worst_pair(compat_pairs([x.get("s") for x in spheres], sfere))
+def backlash_fattori(spheres: list[dict], richiesto: Any, gradi: dict | None, sfere: list[dict] | None,
+                     regole: dict | None) -> dict:
+    """**I fattori del backlash che vengono dai dati** (D391): lo scarto, la sfera pura, la coppia peggiore. Non tocca
+    il database: `spheres` = [{s: codice}] le sfere dell'incantesimo; `richiesto` = il livello richiesto dall'effetto
+    (il livello di lancio: base + metamagie + vie traverse, `spell_levels`); `gradi` = {codice: grado della sfera nel
+    paradigma} (None = non si sa: lo scarto si vede al lancio); `sfere` = le definizioni del catalogo (anche solo
+    quelle dell'incantesimo); `regole` = i numeri di `regole.backlash`.
+    - **Lo scarto** di una sfera è max(0, richiesto − grado); conta quello della sfera peggiore × il peso dello scarto.
+    - **Una sfera pura** (dal flag `sfera_pura`, mai dal nome) dà il suo peso una volta.
+    - **La coppia peggiore**: Pericolosa o Debole, ciascuna con il suo peso.
+    Ritorna {fattori [{tipo, label, v}], richiesto, grado (il grado più basso fra le sfere; None se non si sa),
+    scarto (quello della sfera peggiore)}: è ciò che `backlash_esito` riceve, al lancio (il motore) e nella stima
+    della Forgia."""
+    pesi = _pesi(regole)
+    keys = [x.get("s") for x in spheres or []]
+    rich = int(num(richiesto)) if richiesto is not None else None
+    f: list[dict] = []
+    scarti = {k: max(0, rich - int(num((gradi or {}).get(k)))) for k in keys} if gradi is not None and rich else {}
+    peggiore = max(scarti.values(), default=0)
+    if peggiore:
+        k = next(k for k in keys if scarti.get(k) == peggiore)
+        f.append({"tipo": "scarto", "v": peggiore * num(pesi.get("scarto")),
+                  "label": f"Scarto {peggiore} ({k}: grado {int(num(gradi.get(k)))}, richiesto {rich})"})
+    pure = [k for k in keys if "sfera_pura" in ((sphere_of(sfere, k) or {}).get("flags") or ())]  # dal flag
+    if pure:
+        f.append({"tipo": "sfera_pura", "label": f"Sfera pura ({'/'.join(pure)})", "v": num(pesi.get("sfera_pura"))})
+    wp = worst_pair(compat_pairs(keys, sfere))
     if wp and wp["level"] == "D":
-        f.append({"label": f"Coppia pericolosa {wp['a']} + {wp['b']}", "v": 2})
+        f.append({"tipo": "coppia", "label": f"Coppia pericolosa {wp['a']} + {wp['b']}",
+                  "v": num(pesi.get("coppia_pericolosa"))})
     elif wp and wp["level"] == "W":
-        f.append({"label": f"Coppia debole {wp['a']} + {wp['b']}", "v": 1})
-    score = max(0, sum(x["v"] for x in f))
-    b = backlash_band(score)
-    return {"score": score, "band": b["name"], "tone": b["tone"], "text": b["text"], "factors": f, "overcast": overcast}
+        f.append({"tipo": "coppia", "label": f"Coppia debole {wp['a']} + {wp['b']}", "v": num(pesi.get("coppia_debole"))})
+    grado = min((int(num(gradi.get(k))) for k in keys), default=None) if gradi is not None else None
+    return {"fattori": [x for x in f if x["v"]], "richiesto": rich, "grado": grado, "scarto": peggiore}
+
+
+def backlash_esito(pezzi: dict | None, regole: dict | None, mods: list[dict] | None = None, rischio: Any = 0,
+                   scarto_conta: bool = True) -> dict:
+    """**Il backlash: l'unica funzione** (D391), per il lancio (il motore), per l'uso registrato a mano e per la stima
+    della Forgia, con gli stessi pezzi. `pezzi` = l'esito di `backlash_fattori`; `regole` = i numeri di
+    `regole.backlash`, con le fasce che portano il loro status (`fasce[].status_id`); `mods` = i modificatori dei
+    punti di rischio di chi lancia (`calcolo.per_rischio_backlash`: status e abilità passive); `rischio` = il rischio %
+    scritto nella meccanica dell'abilità; `scarto_conta` falso = il Master ha tolto l'overcast (lo scarto vale 0).
+    - **I punti** = i fattori dei dati, poi i modificatori con la funzione unica (D17: `somma`, `imposta`, `aumenta`).
+    - **La probabilità** = punti × `pct_per_punto` + il rischio della meccanica, fra 0 e 100. Da 0 in giù non si tira.
+    - **La gravità** = la base × `molt_livello` + i punti, mai sotto 0. La base è il livello richiesto o il grado (la
+      regola a scala `backlash_base`).
+    - **La fascia** è la prima la cui soglia contiene la gravità; l'ultima non ha soglia. Ognuna è uno status.
+    Senza `regole` (un'abilità che non viene dal catalogo) conta solo il rischio della meccanica: nessuna gravità.
+    Ritorna {punti, fattori [{tipo, label, v}], probabilita, gravita, base {tipo, v}, fascia (id dello status o None),
+    fascia_chiave, scarto, rischio}."""
+    pezzi = pezzi or {}
+    fattori = [dict(x) for x in pezzi.get("fattori") or []]
+    if not scarto_conta:
+        for x in fattori:
+            if x.get("tipo") == "scarto":
+                x.update(v=0, tolto=True, label=f"{x['label']}: overcast tolto dal Master")
+    motore = sum(num(x.get("v")) for x in fattori)
+    es = calcolo.calcola(motore, mods or [])
+    for m in es["applicati"]:
+        nome = calcolo.nome_di(m)
+        if m["tipo"] == "somma":
+            fattori.append({"tipo": "modificatore", "label": nome, "v": num(m.get("valore"))})
+        elif m["tipo"] == "imposta":
+            fattori.append({"tipo": "modificatore", "label": f"{nome} (imposta {fmt_n(num(m.get('valore')))})",
+                            "v": num(m.get("valore")) - motore})
+    if es["aumenta"]:
+        fattori.append({"tipo": "modificatore", "label": f"Aumenti {fmt_n(es['aumenta'])}%",
+                        "v": es["valore"] - ((num(es["imposta"]["valore"]) if es["imposta"] else motore) + es["somma"])})
+    punti = es["valore"]
+    rischio = max(0.0, num(rischio))
+    if not regole:
+        return {"punti": 0, "fattori": [], "probabilita": clean(max(0.0, min(100.0, rischio))), "gravita": None,
+                "base": None, "fascia": None, "fascia_chiave": None, "scarto": 0, "rischio": clean(rischio)}
+    prob = max(0.0, min(100.0, punti * num(regole.get("pct_per_punto")) + rischio))
+    tipo = regole.get("base") if regole.get("base") in BACKLASH_BASI else BACKLASH_BASI[0]
+    base_v = int(num(pezzi.get("richiesto") if tipo == "richiesto" else pezzi.get("grado")))
+    gravita = max(0.0, base_v * num(regole.get("molt_livello")) + punti)
+    fascia = next((x for x in regole.get("fasce") or [] if x.get("max") is None or gravita <= num(x["max"])), None)
+    return {"punti": clean(punti), "fattori": [{**x, "v": clean(num(x["v"]))} for x in fattori],
+            "probabilita": clean(prob), "gravita": clean(gravita), "base": {"tipo": tipo, "v": base_v},
+            "fascia": (fascia or {}).get("status_id"), "fascia_chiave": (fascia or {}).get("chiave"),
+            "scarto": pezzi.get("scarto") or 0, "rischio": clean(rischio)}
+
+
+def backlash_mods_ipotetici(scelte: Any, disponibili: Any) -> list[dict]:
+    """I modificatori del rischio per una stima (la Forgia, D391): `scelte` = [{id, n}] le fonti indicate fra le
+    `disponibili` (app/backlash.py, `fonti`: status e abilità passive con una riga `rischio_backlash`), ciascuna per n
+    (gli stack di uno status, le protezioni prese): una riga con un valore vale per ognuna, una senza vale n, come
+    l'intensità di un'istanza (`calcolo.da_status`). Una fonte si indica con `tipo` (`status`, il default, o
+    `abilita`) e `id`: status e voci hanno id da tabelle diverse. Una fonte che non è fra le disponibili non conta."""
+    per_id = {(f.get("tipo") or "status", f.get("id")): f for f in disponibili or [] if isinstance(f, dict)}
+    out: list[dict] = []
+    for i, x in enumerate(scelte if isinstance(scelte, list) else []):
+        f = per_id.get((x.get("tipo") or "status", x.get("id"))) if isinstance(x, dict) else None
+        n = int(num(x.get("n"))) if isinstance(x, dict) else 0
+        if f is None or n < 1:
+            continue
+        out += calcolo.da_status(f.get("righe") or [], nome=f.get("nome") or "", status_id=f.get("id"), stack=n,
+                                 valore=n, ordine=["", i])
+    return calcolo.per_rischio_backlash(out)
+
+
+def backlash_registro(pezzi: dict | None, regole: dict | None, mods: list[dict] | None, rischio: Any, esito: dict,
+                      tiro: Any = None, avvenuto: bool | None = None) -> dict:
+    """Ciò che di un backlash si scrive con l'uso (D391): l'esito, il tiro, se è avvenuto (`calcolato` = ciò che ha
+    deciso il programma, che resta anche quando il Master corregge `avvenuto`), e gli **ingressi** del calcolo (i
+    pezzi, le regole di allora, i modificatori ridotti a ciò che il calcolo legge, il rischio della meccanica): con
+    loro `backlash_ricalcola` rifà lo stesso conto senza lo scarto, se il Master toglie l'overcast."""
+    corti = [{"tipo": m.get("tipo"), "valore": m.get("valore"), "effetto": m.get("effetto"),
+              "ordine": list(m.get("ordine") or ["", 0]), "origine": {"nome": calcolo.nome_di(m)}}
+             for m in mods or [] if not m.get("tace")]
+    return {**esito, "tiro": tiro, "avvenuto": avvenuto, "calcolato": avvenuto,
+            "ingressi": {"pezzi": copy.deepcopy(pezzi or {}), "regole": copy.deepcopy(regole or {}), "mods": corti,
+                         "rischio": num(rischio)}}
+
+
+def backlash_ricalcola(rec: dict, scarto_conta: bool) -> dict:
+    """Il backlash registrato rifatto con gli stessi ingressi (D391), con o senza lo scarto (il Master ha tolto o
+    rimesso l'overcast). Tiro, «è avvenuto» e ciò che il programma aveva deciso restano com'erano."""
+    ing = rec.get("ingressi") or {}
+    esito = backlash_esito(ing.get("pezzi"), ing.get("regole") or None, ing.get("mods"), ing.get("rischio"),
+                           scarto_conta=scarto_conta)
+    return {**rec, **esito}
 
 
 def spell_meta_names(meta: list[str], sfere: list[dict] | None) -> list[str]:
@@ -1721,7 +1817,6 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": dict(magia["compat_notes"]),
         "metamagic": copy.deepcopy(METAMAGIC), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": SPHERE_META_LV,
         "zones": copy.deepcopy(MAGIC_ZONES), "ley_lines": copy.deepcopy(LEY_LINES),
-        "backlash_bands": [{**b, "max": None if b["max"] == math.inf else b["max"]} for b in BACKLASH_BANDS],
         "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": copy.deepcopy(FAVOR_SCALE),
         "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": SPELL_MAX_LEVEL,
     }

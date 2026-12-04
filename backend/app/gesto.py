@@ -527,7 +527,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     if g.istanza is not None:
         su = [PM.chiave_di(x["portatore"]) if x["portatore"] is not None else {"nome": x["entita"]["nome"]}
               for x in g.bersagli] or [PM.chiave_di(g.attore)]
-        registrato = USO.registra(db, g.istanza, g.par, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id)
+        registrato = USO.registra(db, g.istanza, g.par, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id,
+                                  backlash=E.backlash_di(res, ATTORE))
     db.flush()
     master = user.role == "master"
     return {"esito": res.get("esito"), "eventi": _righe_registro(res, master, g, None if master else vista),

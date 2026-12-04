@@ -127,8 +127,11 @@ class UsoIn(BaseModel):
 
 
 class OvercastIn(BaseModel):
+    """La correzione del Master di un uso: l'overcast (D30) e/o se il backlash è avvenuto (D391: vero, falso, o
+    null = non si sa). Un campo non mandato non cambia."""
     model_config = ConfigDict(extra="forbid")
-    overcast: bool
+    overcast: bool | None = None
+    backlash_avvenuto: bool | None = None
 
 
 def _portatore(db: Session, tipo: str, pid: int):
@@ -292,11 +295,18 @@ def registra_uso(iid: int, data: UsoIn, user: User = Depends(current_user), db: 
 
 @router.patch("/usi/{uid}")
 def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db)):
-    """Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30)."""
+    """Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30; D391: lo scarto di quell'uso vale 0 e il
+    backlash si ricalcola) e dice se il backlash è avvenuto (D391). Ciò che il programma aveva calcolato resta."""
     u = USO.uso(db, uid)
     if u is None:
         raise HTTPException(404, "Uso non trovato.")
-    USO.correggi_overcast(db, u, data.overcast)
+    if "overcast" in data.model_fields_set and data.overcast is not None:
+        USO.correggi_overcast(db, u, data.overcast)
+    if "backlash_avvenuto" in data.model_fields_set:
+        try:
+            USO.correggi_backlash(db, u, data.backlash_avvenuto)
+        except USO.UsoNonValido as ex:
+            raise HTTPException(422, str(ex)) from None
     db.commit()
     return {"uso": USO.uso_out(db, u)}
 

@@ -575,10 +575,10 @@ def _esito(res: dict, vista: E.Vista | None = None) -> str:
 def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str], res: dict, utente: int,
               attore: str | None = None):
     """Scrive l'uso nello storico (D2) e ne tiene l'id nello stato dello scontro: «Annulla» toglie gli usi che lo
-    stato tornato indietro non conosce."""
+    stato tornato indietro non conosce. Con il backlash che il motore ha tirato per il lancio di `attore` (D391)."""
     u = USO.registra(db, r, par, scontro_id=s.id, turno=int(rules.num(state.get("round")) or 1),
                      bersagli=_bersagli(state, bersagli), esito=_esito(res, vista_di(db, state, attore)),
-                     usata_da=utente)
+                     usata_da=utente, backlash=E.backlash_di(res, attore))
     state.setdefault("usi_abilita", []).append(u.id)
     return u
 
@@ -735,6 +735,7 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
         USO.aggiungi_esito(db, in_sospeso, _esito(res, vista_di(db, state, w["attore"])))
+        USO.backlash_al_lancio(db, in_sospeso, E.backlash_di(res, w["attore"]))  # D391: il lancio è avvenuto ora
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res), come=data.attore)
 

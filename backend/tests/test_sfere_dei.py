@@ -10,7 +10,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import MetaData, Table, create_engine, func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, config, dei, forge, mech as MECH, rules, sfere, status, tipi_danno as TD
+from app import catalogo, config, dei, forge, mech as MECH, regole, rules, sfere, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import Dio, Sfera, SferaCompatibilita, Voce, VoceAlias, VoceFlag
 from conftest import dei_seed, pre_alembic, senza_id_risorse, sfere_seed, senza_titoli_di_esempio
@@ -245,12 +245,13 @@ def test_every_pair_is_judged_as_before(client):
 
 def test_backlash_and_metamagic_texts_are_todays():
     sf = sfere_seed()
-    b = rules.backlash([{"s": "Tempus"}, {"s": "Ignis"}], 4, {}, False, False, sf)
-    assert [f for f in b["factors"] if f["v"] == 2 and "Livello" not in f["label"]] == [
-        {"label": "Sfera pura (Spatium/Tempus)", "v": 2}, {"label": "Coppia pericolosa Tempus + Ignis", "v": 2}]
-    b = rules.backlash([{"s": "Ignis"}, {"s": "Aqua"}], 1, {}, False, False, sf)
-    assert b["factors"][-1] == {"label": "Coppia debole Ignis + Aqua", "v": 1} and b["score"] == 3
-    assert rules.backlash([{"s": "Mens"}, {"s": "Vis"}], 1, {}, False, False, sf)["score"] == 2
+    R = regole.backlash_di({})
+    b = rules.backlash_fattori([{"s": "Tempus"}, {"s": "Ignis"}], 4, None, sf, R)
+    assert b["fattori"] == [{"tipo": "sfera_pura", "label": "Sfera pura (Tempus)", "v": 2},
+                            {"tipo": "coppia", "label": "Coppia pericolosa Tempus + Ignis", "v": 2}]
+    b = rules.backlash_esito(rules.backlash_fattori([{"s": "Ignis"}, {"s": "Aqua"}], 1, None, sf, R), R)
+    assert b["fattori"][-1] == {"tipo": "coppia", "label": "Coppia debole Ignis + Aqua", "v": 1} and b["gravita"] == 3
+    assert rules.backlash_esito(rules.backlash_fattori([{"s": "Mens"}, {"s": "Vis"}], 1, None, sf, R), R)["gravita"] == 2
     assert rules.spell_meta_names(["sph:Ignis", "empower", "sph:Gravità", "sph:Tempus"], sf) == [
         "Ustionante (Ignis)", "Potenziata", "Sincronizzata (Tempus)"]
 
@@ -343,24 +344,24 @@ def test_a_new_sphere_works_in_the_wizard_without_touching_the_code(client, mast
     assert {(p["a"], p["b"]): (p["level"], p["views"][1]) for p in c["pairs"]} == {
         ("Gravitas", "Ventus"): ("W", "Ventus → Gravitas: Neutra"), ("Gravitas", "Mens"): ("N", "Mens → Gravitas: Forte"),
         ("Ventus", "Mens"): ("N", "Mens → Ventus: Forte")}
-    assert c["worst"]["level"] == "W" and {"label": "Coppia debole Gravitas + Ventus", "v": 1} in c["backlash"]["factors"]
+    assert c["worst"]["level"] == "W" and {"tipo": "coppia", "label": "Coppia debole Gravitas + Ventus", "v": 1} in c["backlash"]["fattori"]
     # e pericolosa per Tempus, che lo è con tutte tranne Spatium
     pv = preview(client, master, "spells", sfere_di("Gravitas", "Tempus"))
     assert pv["computed"]["worst"]["level"] == "D"
 
 
 def test_pure_sphere_is_a_flag_never_a_name(client, master):
-    fattore = lambda *codici: [f for f in preview(client, master, "spells", sfere_di(*codici))["computed"]["backlash"]["factors"]
+    fattore = lambda *codici: [f for f in preview(client, master, "spells", sfere_di(*codici))["computed"]["backlash"]["fattori"]
                                if f["label"].startswith("Sfera pura")]
-    assert fattore("Spatium") == [{"label": "Sfera pura (Spatium/Tempus)", "v": 2}] and fattore("Vis") == []
+    assert fattore("Spatium") == [{"tipo": "sfera_pura", "label": "Sfera pura (Spatium)", "v": 2}] and fattore("Vis") == []
     with SessionLocal() as db:
         vis, spatium = sfere.per_codice(db, "Vis"), sfere.per_codice(db, "Spatium")
         catalogo.imposta_flag(db, vis.voce, "sfera_pura")      # una sfera diventa pura: basta il flag
         catalogo.togli_flag(db, spatium.voce, "sfera_pura")    # e Spatium smette di esserlo, senza cambiare nome
         catalogo.rinomina(db, sfere.per_codice(db, "Tempus").voce, "Chronos")  # il nome non conta
         db.commit()
-    assert fattore("Vis") == [{"label": "Sfera pura (Vis/Tempus)", "v": 2}]
-    assert fattore("Tempus") == [{"label": "Sfera pura (Vis/Tempus)", "v": 2}] and fattore("Spatium") == []
+    assert fattore("Vis") == [{"tipo": "sfera_pura", "label": "Sfera pura (Vis)", "v": 2}]
+    assert fattore("Tempus") == [{"tipo": "sfera_pura", "label": "Sfera pura (Tempus)", "v": 2}] and fattore("Spatium") == []
     sp = meta(client, master)["spheres"]
     assert {s["key"] for s in sp if s.get("pure")} == {"Vis", "Tempus"}
 
@@ -421,7 +422,7 @@ def test_player_wizard_uses_the_catalog_too(client, p1, master):
     r = client.post("/api/tickets/incanti/preview", json={"kind": "spells", "draft": sfere_di("Tempus", "Ignis", charId=kid)}, headers=p1)
     assert r.status_code == 200, r.text
     c = r.json()["computed"]
-    assert c["worst"]["level"] == "D" and {"label": "Sfera pura (Spatium/Tempus)", "v": 2} in c["backlash"]["factors"]
+    assert c["worst"]["level"] == "D" and {"tipo": "sfera_pura", "label": "Sfera pura (Tempus)", "v": 2} in c["backlash"]["fattori"]
     r = client.post("/api/tickets/incanti/preview", json={"kind": "miracles", "draft": {**MIRACLE, "god": "luxor", "charId": kid}}, headers=p1)
     assert r.status_code == 200 and r.json()["steps"][0] == "" and r.json()["computed"]["affine"] is True
 

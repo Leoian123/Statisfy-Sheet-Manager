@@ -20,11 +20,11 @@ const D = {
   tempo: "Tempo di lancio ⌈L/3⌉ turni; combinazione +50%.",
   ricarica: "Ricarica ⌈L/2⌉ turni (minimo 1).",
   // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui
-  gravita: (pure: string[]) => `Gravità del backlash = L × 2 + fattori, al posto del d20;${pure.length ? ` +2 con ${pure.join(" o ")};` : ""} +2 con una coppia Pericolosa, +1 se la peggiore è Debole.`,
+  gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, gli status e le passive con una riga sul rischio). Probabilità = punti × la percentuale per punto + il rischio della meccanica; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100: se avviene, chi lancia prende lo status della fascia.",
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
   traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
   metaSfera: "Metamagie di sfera: +2 livelli ciascuna.",
-  gradoConsigliato: "Sotto il livello di lancio il lancio conta come overcast (+2 al backlash). Si calcola al momento del lancio, sul grado del nodo che il giocatore sceglie, e il Master può toglierlo dopo: qui lo conti solo se scegli «Sì».",
+  gradoConsigliato: "Il livello di lancio è il livello richiesto: si lancia sempre con il grado pieno del paradigma. Se il grado in una sfera è sotto, lo scarto entra nel backlash (overcast); qui si stima con il grado che il PG ha oggi, al lancio vale quello del nodo scelto, e il Master può toglierlo dopo.",
   sintonia: "Con più sfere la sintonia della zona si somma sfera per sfera, limite ±2.",
   efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
   miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
@@ -103,7 +103,7 @@ const incantesimo: WizardDef = {
   heading: "Nuovo incantesimo",
   intro: "Il giocatore descrive l'effetto, il Master lo traduce in meccanica e ne valuta sfere, livello, costo e rischi (Magia_Creazione_Incantesimi.txt, Magic.txt).",
   fresh: (meta) => ({ name: "", effect: "", origin: "grimorio", spheres: [], combo: false, level: 1, meta: [],
-    env: { zone: "", ley: 0, anti: false }, risk: { fatigue: false, emotion: false, interrupt: false, overcast: "auto", protections: 0 },
+    env: { zone: "", ley: 0 }, risk: { fonti: [] },
     cost: null, cd: null, mech: null, charId: meta.characters[0] ? String(meta.characters[0].id) : "", assign: true, force: false }),
   saveLabel: (x) => (x.d.assign && x.c.can_skill && x.c.char ? `Salva e aggiungi a ${x.c.char.name}` : "Salva nella libreria"),
   playerHeading: "Richiedi un incantesimo",
@@ -177,7 +177,6 @@ const incantesimo: WizardDef = {
           <SelF path="env.zone" label="Sintonia della zona" opts={x.meta.zones.map((z) => ({ v: z.key, l: `${z.name}${z.plus ? ` · ${z.plus} +2${z.minus ? `, ${z.minus} −2` : ""}` : ""}` }))} />
           <SelF path="env.ley" label="Linea di potere" num opts={x.meta.ley_lines.map((l) => ({ v: l.v, l: `${l.name}${l.surge ? ` · ${l.surge}% sbalzo selvaggio` : ""}` }))} />
         </div>
-        <CheckF path="env.anti" label="Zona antimagia (+2 al backlash; un campo antimagia vero sopprime l'incantesimo)" />
         {L && <div className="wz-box">
           <div className="row wz-between"><span className="label">Livello di lancio</span><span className={`wz-big ${L.cast > 10 ? "wz-bad" : ""}`}>{L.cast || "—"}</span></div>
           <span className="wz-calc">= base <b>{L.base}</b> + metamagia <b>{L.meta}</b>{L.trav ? <> + traverso <b>{L.trav}</b></> : null}{L.cast > 10 ? " · massimo 10" : ""}</span>
@@ -202,21 +201,16 @@ const incantesimo: WizardDef = {
         <p className="xs muted">Il costo lo decide il narratore e si può contrattare: il valore suggerito è un punto di partenza.</p>
         <div className="wz-box"><span className="label">Tempo di lancio <Decided why={D.tempo} /></span>
           <span className="wz-big">{x.c.turns ?? "—"} {x.c.turns === 1 ? "turno" : "turni"}</span></div>
-        <fieldset className="wz-fs"><legend className="label">Fattori di backlash (Magic.txt)</legend>
-          <CheckF path="risk.fatigue" label="Fatica: molti incantesimi oggi (+1)" />
-          <CheckF path="risk.emotion" label="Stato emotivo: stress, rabbia, paura (+1)" />
-          <CheckF path="risk.interrupt" label="Valuta con lancio interrotto (+3)" />
-          <div className="wz-grid2">
-            <SelF path="risk.overcast" label="Overcast (+2)" after={<Decided why={D.gradoConsigliato} />} opts={[
-              { v: "auto", l: "Si calcola al lancio" }, { v: "si", l: "Sì: contalo nella stima" }, { v: "no", l: "No" }]} />
-            <SelF path="risk.protections" label="Protezioni prese (−1 ciascuna)" num opts={[0, 1, 2, 3, 4, 5].map((n) => ({ v: n, l: String(n) }))} />
-          </div>
-        </fieldset>
+        <BacklashFonti />
         {B && <div className="wz-box">
-          <div className="row wz-between"><span className="label">Fascia di backlash <Decided why={D.gravita(x.meta.spheres.filter((s) => s.pure).map((s) => s.key))} /></span><span className={`chip ${B.tone}`}>{B.band} · {B.score}</span></div>
-          <ul className="wz-list">{(B.factors as Draft[]).map((f, i) => <li key={i}><span className="num">{f.v >= 0 ? "+" : "−"}{Math.abs(f.v)}</span> {f.label}</li>)}</ul>
-          <span className="small">{B.text}</span>
-          <span className="xs muted">Fasce: Minore ≤8 · Moderato 9–15 · Maggiore 16–20 · Grave 21–25 · Catastrofico 26+ (Magic.txt, Backlash table)</span>
+          <div className="row wz-between"><span className="label">Backlash stimato <Decided why={D.gravita} /></span>
+            <span className={`chip ${backlashTone(B)}`}>{nf(B.probabilita)}% · gravità {nf(B.gravita)}{B.fascia_nome ? ` · ${B.fascia_nome}` : ""}</span></div>
+          {(B.fattori as Draft[]).length > 0
+            ? <ul className="wz-list">{(B.fattori as Draft[]).map((f, i) => <li key={i}><span className="num">{f.v >= 0 ? "+" : "−"}{Math.abs(f.v)}</span> {f.label}</li>)}</ul>
+            : <span className="small muted">Nessun fattore: punti 0.</span>}
+          <span className="wz-calc">punti <b>{nf(B.punti)}</b>{B.rischio ? <> · rischio della meccanica <b>+{nf(B.rischio)}%</b></> : null} · base della gravità <b>{nf(B.base?.v)}</b> ({B.base?.tipo === "grado" ? "grado" : "livello richiesto"})</span>
+          {B.senza_pg && <span className="xs muted">Senza un PG lo scarto non si stima: si vede al lancio.</span>}
+          {B.fascia && !B.fascia_nome && <span className="xs muted">La fascia non ha uno status nel catalogo.</span>}
         </div>}
       </>;
     } },
@@ -264,19 +258,49 @@ const incantesimo: WizardDef = {
           {w ? <span className={toneCls(w.tone)}>{w.name}</span> : DASH}</PvRow>
         <PvRow label="Livello di lancio" tip={L ? [`Base ${L.base} + metamagia ${L.meta}${L.trav ? ` + traverso ${L.trav}` : ""}`, (c.meta_names ?? []).length ? `Metamagia: ${c.meta_names.join(", ")}` : ""] : undefined}>
           <span className={L && L.cast > 10 ? "wz-bad" : ""}>{L?.cast || "—"}</span></PvRow>
-        <PvRow label="Efficacia" tip={L ? [`Base ${L.base} + linea di potere ${L.ley} + sintonia ${L.zone}`, d.env.anti ? "Zona antimagia attiva" : "", D.efficacia] : undefined}>{L?.eff ?? "—"}</PvRow>
+        <PvRow label="Efficacia" tip={L ? [`Base ${L.base} + linea di potere ${L.ley} + sintonia ${L.zone}`, D.efficacia] : undefined}>{L?.eff ?? "—"}</PvRow>
         <PvRow label="Costo Mana" tip={L ? [`Suggerito: 10 × ${L.cast} × ${L.cast + 1}${d.combo ? " × 1,5" : ""} = ${ni(c.sugg?.cost)} MP`, d.cost != null ? "Valore modificato a mano (contrattato)" : ""] : undefined}>
           {c.cost != null ? `${ni(c.cost)} MP` : "—"}</PvRow>
         <PvRow label="Tempo di lancio" tip={D.tempo}>{c.turns ?? "—"} t</PvRow>
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>
-        <PvRow label="Backlash" tip={B ? [...(B.factors as Draft[]).map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`), B.text] : undefined}>
-          {B ? <span className={toneCls(B.tone)}>{B.band} · {B.score}</span> : "—"}</PvRow>
+        <PvRow label="Backlash" tip={B ? [...(B.fattori as Draft[]).map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`), `Punti ${nf(B.punti)}`, B.fascia_nome ? `Fascia: ${B.fascia_nome}` : ""] : undefined}>
+          {B ? <span className={toneCls(backlashTone(B))}>{nf(B.probabilita)}% · gravità {nf(B.gravita)}</span> : "—"}</PvRow>
         <PvRow label="Sfere del PG" tip={["Solo informazione: l'overcast si calcola al lancio, sul nodo scelto.", ...reqs.map((r) => `${r.s}: ${r.studiata ? `Grado ${roman(x, r.has)}, complessivo ${r.complessivo}` : "non studiata"} · livello di lancio ${r.rec}`)]}>
           <span className="muted">{!c.char ? "—" : over ? `${over} sotto il livello di lancio` : "al livello di lancio"}</span></PvRow>
       </PvWin>
     );
   },
 };
+
+/** Il tono del backlash stimato: dalla sola probabilità (nessuna soglia di fascia scritta qui, D391). */
+function backlashTone(B: Draft): string {
+  const p = Number(B.probabilita) || 0;
+  return p <= 0 ? "good" : p < 50 ? "warn" : "bad";
+}
+
+/** I fattori situazionali del backlash (D391): gli status e le passive del catalogo con una riga sul rischio,
+ *  dati dal System (`backlash.fonti`); per ognuno quante volte conta nella stima (`risk.fonti` = [{tipo, id, n}]). */
+function BacklashFonti() {
+  const x = useW();
+  const fonti = ((x.c.backlash?.fonti ?? []) as Draft[]);
+  const scelte = ((x.d.risk?.fonti ?? []) as Draft[]);
+  const uguale = (f: Draft, tipo: string, id: number) => (f.tipo ?? "status") === tipo && f.id === id;
+  const n = (tipo: string, id: number) => Number(scelte.find((f) => uguale(f, tipo, id))?.n ?? 0);
+  const set = (tipo: string, id: number, v: number) => x.upd((d) => {
+    const cur = ((d.risk ??= {}).fonti ??= []) as Draft[];
+    const i = cur.findIndex((f) => uguale(f, tipo, id));
+    if (v > 0) { if (i >= 0) cur[i].n = v; else cur.push({ tipo, id, n: v }); } else if (i >= 0) cur.splice(i, 1);
+  });
+  return <fieldset className="wz-fs"><legend className="label">Fattori situazionali del backlash</legend>
+    {fonti.length === 0 ? <span className="small muted">Nessuno status o passiva del catalogo cambia il rischio di backlash.</span>
+      : <ul className="wz-list">{fonti.map((f) => <li key={`${f.tipo}:${f.id}`} className="row wz-between">
+        <span title={f.testo}>{f.nome} <span className="xs muted">{f.tipo === "status" ? "status" : "passiva"} · {f.testo}</span></span>
+        <input type="number" className="input" style={{ width: "7ch" }} min={0} max={99} value={n(f.tipo, f.id)} aria-label={`Quante volte conta ${f.nome}`}
+          onChange={(e) => set(f.tipo, f.id, Math.max(0, Math.min(99, Math.trunc(Number(e.target.value) || 0))))} />
+      </li>)}</ul>}
+    <span className="xs muted">Solo per la stima: al lancio contano gli status e le passive che chi lancia ha davvero.</span>
+  </fieldset>;
+}
 
 function SpellCard() {
   const { d, c, meta } = useW();
@@ -289,7 +313,7 @@ function SpellCard() {
       <span><span className="muted">Sfere</span> {(d.spheres as Draft[]).map((s) => `${s.s} (${String(s.role).trim() || "?"}${s.trav ? ", traverso" : ""})`).join(" + ") || "—"}</span>
       {(c.meta_names ?? []).length > 0 && <span><span className="muted">Metamagia</span> {c.meta_names.join(", ")}</span>}
       <span><span className="muted">Costo</span> {ni(c.cost)} MP · <span className="muted">Lancio</span> {c.turns} t · <span className="muted">Ricarica</span> {c.cd} t</span>
-      <span><span className="muted">Rischio</span> backlash {c.backlash?.band} ({c.backlash?.score})</span>
+      <span><span className="muted">Rischio</span> backlash {nf(c.backlash?.probabilita)}% · gravità {nf(c.backlash?.gravita)}{c.backlash?.fascia_nome ? ` (${c.backlash.fascia_nome})` : ""}</span>
       <span><span className="muted">Effetto</span> {String(d.effect).trim() || "—"}</span>
       {c.mech?.text && <span><span className="muted">Meccanica</span> {c.mech.text}</span>}
       <span><span className="muted">Origine</span> {ori}{d.combo ? " · combinazione" : ""}</span>

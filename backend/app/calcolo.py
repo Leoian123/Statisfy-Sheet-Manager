@@ -38,8 +38,9 @@ scontro, con le stesse funzioni di questo modulo):
 `condizione` vale solo mentre chi possiede l'abilità compie un'azione con quell'abilità o con un suo discendente;
 altrimenti tace, con il motivo. Lo decide `nel_contesto`, e nessun altro.
 
-**Due valori si leggono solo durante un'azione (D112)**: il **costo** dell'azione in corso (`per_costo`, `costo`) e
-l'**intensità di uno status** nel momento in cui l'azione lo applica (`per_intensita_status`).
+**Tre valori si leggono solo durante un'azione (D112, D391)**: il **costo** dell'azione in corso (`per_costo`,
+`costo`), l'**intensità di uno status** nel momento in cui l'azione lo applica (`per_intensita_status`) e i **punti di
+rischio di backlash** di chi lancia (`per_rischio_backlash`).
 """
 from __future__ import annotations
 
@@ -57,12 +58,16 @@ COSTO = "costo"                          # D112: il costo dell'azione in corso
 INTENSITA_STATUS = "intensita_status"    # D112: l'intensità di uno status nel momento in cui un'azione lo applica
 CONTRIBUTO = "contributo"              # D113 §5: il contributo di una statistica in ogni formula che la legge
 PARAMETRI_CONTRIBUTO = ("fattore", "divisore")  # fattore: parte da 1; divisore: parte da quello della formula
-BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO)
+# D391: i punti di rischio di backlash di chi lancia (rules.backlash_esito), in punti, anche negativi. Nessuna colonna
+# di bersaglio: la riga vale per ogni lancio di chi la porta (con la condizione d'uso della passiva, se ne ha una)
+RISCHIO_BACKLASH = "rischio_backlash"
+BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO,
+            RISCHIO_BACKLASH)
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
                  "potenza": "Potenza dei miracoli", USI_RICARICA: "Usi per ricarica di un'abilità",
                  COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato",
-                 CONTRIBUTO: "Contributo di una statistica"}
+                 CONTRIBUTO: "Contributo di una statistica", RISCHIO_BACKLASH: "Rischio di backlash"}
 USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
@@ -78,7 +83,7 @@ DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag", "bonusFortu
 # derivate (D113 §5). Il massimo di una risorsa e le altre derivate (difese, blocco, evasione, iniziativa…) nessuna
 # azione li legge: su un'abilità passiva con una condizione d'uso un modificatore così non avrebbe mai effetto, e
 # l'editor avvisa.
-BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO)
+BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO, RISCHIO_BACKLASH)
 
 MOTIVO_IN_CORSO = "un effetto in corso prevale su uno permanente"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
@@ -266,6 +271,13 @@ def per_intensita_status(mods: Iterable[Mapping] | None, status_id: int | None,
         return []
     validi = {status_id, *(antenati or ())}
     return [m for m in mods or [] if m.get("bersaglio_tipo") == INTENSITA_STATUS and m.get("status_id") in validi]
+
+
+def per_rischio_backlash(mods: Iterable[Mapping] | None) -> list[dict]:
+    """I modificatori dei **punti di rischio di backlash** di chi lancia (D391): si leggono solo durante un'azione,
+    come il costo. `mods` sono quelli di chi agisce, già passati da `nel_contesto`; i punti li calcola
+    `rules.backlash_esito`, con questa stessa funzione di calcolo."""
+    return [m for m in mods or [] if m.get("bersaglio_tipo") == RISCHIO_BACKLASH]
 
 
 def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:

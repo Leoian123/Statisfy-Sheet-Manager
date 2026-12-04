@@ -49,6 +49,7 @@ from . import applicazione as AP
 from . import catalogo, decisioni, dei, etichette, memo, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
+from . import rules
 from .rules import TURNO_SECONDI
 from .models import (_POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, StatusGenitore, Ticket, User,
                      VoceAlias)
@@ -79,9 +80,11 @@ MODIFICATORI = (
 # `non_dissolvibile` (D342, revisione 0073): un «dissolvi» generico non lo toglie; vale anche ereditato (la
 # definizione ha `dispellabile` falso). `maledizione` (D341): lo status è una maledizione (app/maledizioni.py).
 # `legame_permanente` (D344, revisione 0074): lo status lega un esemplare al PG che lo ha applicato (app/famigli.py).
+# D391: `backlash_<fascia>` = lo status che il motore applica a chi lancia quando il backlash avviene, per fascia.
+FLAG_FASCE_BACKLASH = tuple(rules.FLAG_FASCIA + k for k in rules.BACKLASH_FASCE)
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
                 "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione",
-                "legame_permanente")
+                "legame_permanente", *FLAG_FASCE_BACKLASH)
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità
 # passiva che ne porta uno). L'editor degli status li mostra a parte dagli altri flag (`flags[].modificatore`).
@@ -90,7 +93,9 @@ COMPORTAMENTI = catalogo.COMPORTAMENTI
 # statistica) si trovano dal flag: è lo «status di base» di quel flag, cioè la prima definizione senza genitore che
 # lo ha fra i suoi.
 # `malus_morte` e `bonus_morte` (D50): i due status che la morte di un PG applica dopo la pulizia.
-FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod", "malus_morte", "bonus_morte")
+# D391: le fasce del backlash (`FLAG_FASCE_BACKLASH`): lo status di base del flag è quello che il lancio applica.
+FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod", "malus_morte", "bonus_morte",
+                *FLAG_FASCE_BACKLASH)
 
 # Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0008
 # scrive nei DB esistenti. È l'elenco che fino al passo 5 stava in status_catalog.py (STATUS), copiato com'era: qui è

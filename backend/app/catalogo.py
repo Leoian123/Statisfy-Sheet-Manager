@@ -32,7 +32,7 @@ FLAGS = {
     "segue_statistica": "Risorsa posseduta da chi ha la statistica emergente della sua formula del massimo (oggi il KI).",
     "legame_pet": "Il legame di un pet con il padrone (D377): ogni pet legato la possiede; si vede con il campo «legame» "
                   "della visione.",
-    "sfera_pura": "Sfera pura: un incantesimo che la usa ha +2 alla gravità del backlash.",
+    "sfera_pura": "Sfera pura: un incantesimo che la usa ha più rischio di backlash (la regola del suo peso, D391).",
     # Passo 6, D113: ciò che il motore di combattimento legge su chi ha addosso uno status. Il testo è quello
     # mostrato nell'editor delle meccaniche. I **comportamenti** (`COMPORTAMENTI`, più sotto) li porta lo status, e
     # anche un'abilità passiva; gli altri (quando finisce, come si legge il valore) sono solo dello status.
@@ -84,6 +84,12 @@ FLAGS = {
     "persiste_alla_morte": "Resta addosso anche dopo la morte (D50)",
     "malus_morte": "È la penalità che la morte applica (D50)",
     "bonus_morte": "È il bonus che la morte applica (D50)",
+    # D391: le fasce del backlash. Il motore applica a chi lancia lo status di base della fascia (rules.BACKLASH_FASCE)
+    "backlash_minore": "È il backlash minore che il lancio applica (D391)",
+    "backlash_moderato": "È il backlash moderato che il lancio applica (D391)",
+    "backlash_maggiore": "È il backlash maggiore che il lancio applica (D391)",
+    "backlash_grave": "È il backlash grave che il lancio applica (D391)",
+    "backlash_catastrofico": "È il backlash catastrofico che il lancio applica (D391)",
     # Passo 6c-3: letti da app/risorse.py (`contesto_riposo`) e da app/status_istanze.py (`dopo_riposo`)
     "riposo": "Contesto usato dal «Riposo del gruppo»; il valore è la durata proposta, in secondi (D56)",
     "rimosso_dal_riposo": "Il riposo del gruppo lo toglie (D56)",

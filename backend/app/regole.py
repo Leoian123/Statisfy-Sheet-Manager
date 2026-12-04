@@ -18,6 +18,13 @@ Le regole:
   un altro portatore, quando nessun'altra fonte dà di più (app/visione.py). È una regola **a scala** (`scala`): vale
   l'indice di un grado (0 nulla, 1 esiste, 2 minimo, 3 esatto, 4 intero). Seed: il portatore, la vita (a parole) e il
   livello (la fascia) al minimo, gli status visibili esatti, il resto nulla.
+- **Il backlash (D391)**: i pesi dei fattori che il programma ricava dai dati (`backlash_peso_scarto` seed 1, per ogni
+  grado di scarto della sfera peggiore; `backlash_peso_sfera_pura` seed 2; `backlash_peso_coppia_pericolosa` seed 2;
+  `backlash_peso_coppia_debole` seed 1), le due letture degli stessi punti (`backlash_pct_per_punto` seed 10: la
+  probabilità; `backlash_molt_livello` seed 2: quanto pesa la base nella gravità), la base della gravità
+  (`backlash_base`, **a scala**: 0 il livello richiesto, 1 il grado, cioè il grado più basso fra le sfere
+  dell'incantesimo) e le soglie delle fasce (`backlash_fascia_<fascia>_max`: minore 8, moderato 15, maggiore 20, grave
+  25; sopra è catastrofico). Li legge `backlash` e li usa `rules.backlash_esito`.
 - `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
   questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
 
@@ -26,6 +33,7 @@ Nessuna funzione qui fa `commit`.
 from __future__ import annotations
 
 import math
+from typing import Mapping
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,6 +48,16 @@ STATO_GRAVE_SOTTO = "stato_grave_sotto"
 LEGAME_PARTENZA = "legame_partenza"  # D377
 LEGAME_SOGLIA = "legame_soglia"
 GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
+# D391: il backlash. Le chiavi delle fasce sono quelle di rules.BACKLASH_FASCE (l'ultima non ha soglia)
+PREFISSO_BACKLASH = "backlash_"
+BACKLASH_PESI = {"scarto": 1.0, "sfera_pura": 2.0, "coppia_pericolosa": 2.0, "coppia_debole": 1.0}
+BACKLASH_PCT_PER_PUNTO = "backlash_pct_per_punto"
+BACKLASH_MOLT_LIVELLO = "backlash_molt_livello"
+BACKLASH_BASE = "backlash_base"
+BASI_BACKLASH = ("Livello richiesto", "Grado")  # i nomi della scala di `backlash_base` (rules.BACKLASH_BASI)
+BACKLASH_SOGLIE = {"minore": 8.0, "moderato": 15.0, "maggiore": 20.0, "grave": 25.0}
+_NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
+              "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
 VISIONE_SEED = {"entita": 2, "vita": 2, "risorse": 0, "statistiche": 0, "livello": 2, "difese": 0, "status": 3,
                 "abilita": 0, "legame": 0}  # D376: il legame non lo vede nessuno
@@ -89,6 +107,29 @@ REGOLE: dict[str, dict] = {
         "seed": 50.0, "min": 1.0, "max": 99.0, "nome": "Vita a parole: gravemente ferito sotto il",
         "descrizione": "Chi non vede esatta la vita di qualcuno la legge a parole: «Gravemente ferito» fino a questa "
                        "percentuale del massimo, «Ferito» sopra, «Illeso» al massimo, «A terra» a zero (D371)."},
+    **{f"{PREFISSO_BACKLASH}peso_{k}": {
+        "seed": v, "min": 0.0, "max": 100.0, "nome": f"Backlash: peso del fattore «{_NOMI_PESI[k]}»",
+        "descrizione": f"Quanti punti di rischio di backlash dà {_NOMI_PESI[k]} (D391). Con 0 il fattore non conta."}
+       for k, v in BACKLASH_PESI.items()},
+    BACKLASH_PCT_PER_PUNTO: {
+        "seed": 10.0, "min": 0.0, "max": 100.0, "nome": "Backlash: probabilità per punto",
+        "descrizione": "Quanti punti percentuali di probabilità di backlash vale un punto di rischio (D391). Alla "
+                       "probabilità si aggiunge il rischio scritto nella meccanica dell'abilità; da 0 in giù non si "
+                       "tira."},
+    BACKLASH_MOLT_LIVELLO: {
+        "seed": 2.0, "min": 0.0, "max": 100.0, "nome": "Backlash: peso della base nella gravità",
+        "descrizione": "La gravità del backlash è la base × questo numero + i punti di rischio, mai sotto 0 (D391)."},
+    BACKLASH_BASE: {
+        "seed": 0.0, "min": 0.0, "max": float(len(BASI_BACKLASH) - 1), "scala": BASI_BACKLASH,
+        "nome": "Backlash: la base della gravità",
+        "descrizione": "Da che cosa parte la gravità del backlash (D391). Livello richiesto: quello che l'effetto "
+                       "chiede (il livello di lancio). Grado: il grado più basso fra le sfere dell'incantesimo nel "
+                       "paradigma, cioè l'energia mossa davvero."},
+    **{f"{PREFISSO_BACKLASH}fascia_{k}_max": {
+        "seed": v, "min": 0.0, "max": 1000.0, "nome": f"Backlash: soglia della fascia {k}",
+        "descrizione": f"La gravità più alta che è ancora un backlash {k} (D391). Ogni fascia è uno status del "
+                       "catalogo (il flag della fascia); sopra l'ultima soglia è catastrofico."}
+       for k, v in BACKLASH_SOGLIE.items()},
 }
 
 
@@ -168,6 +209,28 @@ def semina(db: Session) -> int:
     db.add_all(nuove)
     db.flush()
     return len(nuove)
+
+
+def backlash(db: Session) -> dict:
+    """I numeri del backlash (D391) come li riceve `rules.backlash_fattori` / `rules.backlash_esito`: {pesi {scarto,
+    sfera_pura, coppia_pericolosa, coppia_debole}, pct_per_punto, molt_livello, base (`richiesto` o `grado`), fasce
+    [{chiave, max}] (l'ultima, catastrofico, senza soglia)}. Gli status delle fasce li aggiunge chi ha il catalogo
+    (app/backlash.py, `regole_di`)."""
+    return backlash_di(dict(db.execute(select(Regola.chiave, Regola.valore)).all()))
+
+
+def backlash_di(scritte: Mapping) -> dict:
+    """I numeri del backlash (vedi `backlash`) da {chiave: valore}; una regola che manca vale il suo seed (D26)."""
+    from . import rules  # import locale: le chiavi delle fasce e delle basi
+
+    def v(chiave: str) -> float:
+        return float(scritte.get(chiave, REGOLE[chiave]["seed"]))
+    base = int(v(BACKLASH_BASE))
+    return {"pesi": {k: v(f"{PREFISSO_BACKLASH}peso_{k}") for k in BACKLASH_PESI},
+            "pct_per_punto": v(BACKLASH_PCT_PER_PUNTO), "molt_livello": v(BACKLASH_MOLT_LIVELLO),
+            "base": rules.BACKLASH_BASI[max(0, min(len(rules.BACKLASH_BASI) - 1, base))],
+            "fasce": [{"chiave": k, "max": v(f"{PREFISSO_BACKLASH}fascia_{k}_max") if k in BACKLASH_SOGLIE else None}
+                      for k in rules.BACKLASH_FASCE]}
 
 
 def stato_grave_sotto(db: Session) -> float:

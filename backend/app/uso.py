@@ -28,9 +28,16 @@ D30, D59).
     indietro) usa il nodo. Lo storico di un nodo comprende quello dei suoi percorsi.
   - **Il grado nella sfera (D63)**: il grado del paradigma di ogni sfera va al motore (`sfere`), dove lo legge solo
     la formula che lo cita.
-- **L'overcast (D30)** si calcola qui, al lancio: il grado del paradigma di una sfera è sotto il livello di lancio
-  dell'incantesimo. È una conseguenza, non un permesso: non blocca nulla. Si registra con l'uso e il Master lo può
-  togliere dopo (`correggi_overcast`). Vale allo stesso modo per gli incantesimi combinati: `COMBO_GRADE` non c'è più.
+- **L'overcast (D30, D391)** si calcola qui, al lancio: il livello di lancio dell'incantesimo è **il livello
+  richiesto** dall'effetto, e il mago lancia sempre con il grado pieno che ha in ogni sfera (il paradigma). Se il
+  grado di una sfera è sotto il richiesto c'è uno **scarto**: è l'overcast. È una conseguenza, non un permesso: non
+  blocca nulla. Si registra con l'uso e il Master lo può togliere dopo (`correggi_overcast`: lo scarto di quell'uso
+  vale 0). Vale allo stesso modo per gli incantesimi combinati: `COMBO_GRADE` non c'è più.
+- **Il backlash (D391)**: `paradigma` prepara i pezzi che vengono dai dati (lo scarto della sfera peggiore, la sfera
+  pura, la coppia peggiore: `backlash.pezzi`) e i numeri delle regole con lo status di ogni fascia; il motore li
+  riceve con l'azione (`per_azione`), aggiunge i modificatori del rischio di chi lancia e tira una volta d100
+  (`engine.backlash_al_lancio`). L'esito si registra con l'uso (`uso_abilita.backlash`); un uso registrato a mano,
+  senza il motore, ha il calcolo senza il tiro. Il Master corregge «è avvenuto» (`correggi_backlash`).
 - **Lo storico (D2)**: ogni uso è una riga di `uso_abilita` con i suoi nodi in `uso_nodo`, e l'istanza conta un uso
   in più. Ogni tiro con un bonus da un'abilità ha i suoi nodi in `roll_nodo`.
 - **L'uso di un'abilità concessa si registra sull'istanza personale (D81)**: il livello concesso è della fonte e non
@@ -50,7 +57,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
-from . import calcolo, catalogo, concessioni
+from . import backlash as BL
+from . import calcolo, catalogo, concessioni, rules
 from . import dati_comportamento as DC
 from . import mech as MECH
 from . import passive_status as PS
@@ -59,13 +67,12 @@ from . import pg_abilita as PA
 from . import richieste_abilita as RA
 from . import status as ST
 from . import tipi_danno as TD
-from .models import PgAbilita, Roll, RollNodo, UsoAbilita, UsoNodo
+from .models import PgAbilita, Roll, RollNodo, UsoAbilita, UsoNodo, Voce
 
 Portatore = PA.Portatore
 PREFISSO = "ist:"       # la chiave nel motore di un'abilità del catalogo: "ist:<id dell'istanza>"
 MAX_ESITO = 2000
 MAX_NODI = 12
-BACKLASH_OVERCAST = 2  # ciò che l'overcast aggiunge alla gravità del backlash (rules.backlash)
 
 
 class UsoNonValido(ValueError):
@@ -193,7 +200,9 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
       non sono una combinazione: il loro grado è già uno solo (D62) e si conta una volta;
     - un albero per cui non si è scelto nulla vale con il suo predefinito.
     Ritorna {nodi[id…] (tutti, da registrare), alberi[{sfera_id, sfera, nodi[id…], nomi[…], grado}],
-    grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio, overcast, note[righe per il registro],
+    grado (il grado con cui l'abilità viene eseguita), efficacia, livello_lancio (D391: il livello richiesto),
+    overcast (uno scarto > 0 in una sfera), note[righe per il registro], backlash {pezzi, regole, rischio} (D391: ciò
+    che il motore riceve per il backlash),
     sfere {id della sfera: grado del suo paradigma} (D63: lo legge solo la formula che lo cita),
     attivi[id di definizione…] (D84, D112: le abilità in uso con tutti i loro antenati. Un'abilità passiva con una
     condizione d'uso vale in questa azione se l'abilità che indica è fra queste)}.
@@ -250,12 +259,17 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
         note.append(f"Paradigma: {come} (grado {t['grado']}).")
         if livello is not None and t["grado"] < livello:
             overcast = True
-            note.append(f"Overcast: {t['sfera']} grado {t['grado']}, sotto il livello di lancio {livello} "
-                        f"(+{BACKLASH_OVERCAST} al backlash). Il Master può toglierlo.")
+            note.append(f"Overcast: {t['sfera']} grado {t['grado']}, sotto il livello richiesto {livello} "
+                        f"(scarto {livello - t['grado']}). Il Master può toglierlo.")
+    # D391: i pezzi del backlash che vengono dai dati, con le regole; il motore aggiunge i modificatori e tira
+    regole_bl = BL.regole_di(db)
+    sfere_gradi = [(t["sfera_id"], t["grado"]) for t in out_alberi if t["sfera_id"] is not None]
+    backlash = {"pezzi": BL.pezzi(db, sfere_gradi, livello, regole_bl), "regole": regole_bl,
+                "rischio": rules.num((a.mech or {}).get("rischio"))}
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado,
             "efficacia": a.efficacia or grado, "livello_lancio": livello, "overcast": overcast, "note": note,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
-            "attivi": attivi}
+            "attivi": attivi, "backlash": backlash}
 
 
 def _nodo_id(db: Session, istanza_id: int) -> int:
@@ -271,10 +285,11 @@ def per_anteprima(par: Mapping) -> dict:
 
 def per_azione(par: Mapping) -> dict:
     """Ciò che del paradigma serve al motore (`azione["uso"]`): il grado, l'efficacia, le righe per il registro, il
-    grado del paradigma di ogni sfera (D63) e le abilità in uso con i loro antenati (`attivi`, D112: da lì il
-    motore sa quali abilità passive con una condizione d'uso valgono in questa azione)."""
+    grado del paradigma di ogni sfera (D63), le abilità in uso con i loro antenati (`attivi`, D112: da lì il
+    motore sa quali abilità passive con una condizione d'uso valgono in questa azione) e i pezzi del backlash (D391)."""
     return {"grado": par["grado"], "efficacia": par["efficacia"], "note": list(par["note"]),
-            "sfere": dict(par.get("sfere") or {}), "attivi": list(par.get("attivi") or [])}
+            "sfere": dict(par.get("sfere") or {}), "attivi": list(par.get("attivi") or []),
+            **({"backlash": dict(par["backlash"])} if par.get("backlash") else {})}
 
 
 def gradi_sfere(db: Session, p: Portatore) -> dict[str, dict]:
@@ -368,7 +383,8 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     - `vale_usando` ({abilita_id, nome} oppure None): la condizione d'uso di un'abilità passiva (D112). Il motore
       decide con quella se la passiva vale nell'azione in corso (`engine.vale`);
     - `modificatori` (solo un'abilità passiva che ne ha): le sue righe sul **costo dell'azione** e sull'**intensità
-      di uno status applicato** (D112), che si leggono solo durante un'azione. Un'abilità passiva fatta solo di
+      di uno status applicato** (D112) e sui **punti di rischio di backlash** (D391), che si leggono solo durante
+      un'azione. Un'abilità passiva fatta solo di
       queste righe arriva al motore lo stesso, con una meccanica vuota;
     - `comportamenti` (solo un'abilità passiva che ne ha, D112 pacchetto E): {flags, valore} = i suoi comportamenti
       (`catalogo.COMPORTAMENTI`: «Non subisce danni», «Salta il turno»…) e l'intensità con cui la fonte la concede
@@ -400,10 +416,12 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     # legge il motore dallo stato, dal vivo
     fissi = calcolo.senza_vivi(MOD.del_portatore(db, p))
     usi = [m for m in fissi if m.get("bersaglio_tipo") == calcolo.USI_RICARICA]  # D86
-    di_azione: dict[int, list[dict]] = {}  # D112: costo e intensità di uno status, per istanza della passiva
+    # D112: costo e intensità di uno status, per istanza della passiva; D391: i punti di rischio di backlash
+    di_azione: dict[int, list[dict]] = {}
     for m in fissi:
         origine = m.get("origine") or {}
-        if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS) and origine.get("tipo") == "abilita" \
+        if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH) \
+                and origine.get("tipo") == "abilita" \
                 and origine.get("istanza") is not None:
             di_azione.setdefault(origine["istanza"], []).append({k: v for k, v in m.items() if k != "tace"})
     # D112 (pacchetto E), D113: i comportamenti delle passive, da ogni fonte, uno status compreso
@@ -496,7 +514,8 @@ def insieme_a(db: Session, r: PgAbilita, scontro_id: int | None, turno: int | No
 
 
 def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None = None, turno: int | None = None,
-             bersagli: Iterable[Mapping] = (), esito: str | None = None, usata_da: int | None = None) -> UsoAbilita:
+             bersagli: Iterable[Mapping] = (), esito: str | None = None, usata_da: int | None = None,
+             backlash: Mapping | None = None) -> UsoAbilita:
     """**Registra un uso** dell'istanza con il paradigma `par` (quello ritornato da `paradigma`): la riga dello
     storico e i suoi nodi. **L'uso si registra sui nodi scelti (D64)**: contano un uso in più i nodi del paradigma e,
     se non è una skill, l'istanza stessa (un incantesimo si esegue con i nodi delle sue sfere ma resta lui a essere
@@ -504,13 +523,19 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
     regola. `bersagli` = su chi ([{pg_id}|{npc_id}|{creatura_id}|{nome}]), `turno` = il round dello scontro.
     **Un'abilità concessa (D81)**: l'uso si registra sull'istanza personale del personaggio, non sul livello concesso.
     Se non c'è ancora nasce adesso, allo 0%: è il primo uso. Vale per l'istanza usata e per ogni nodo del paradigma.
-    L'uso conta e basta (D66): percentuale e grado li alza il Master."""
+    L'uso conta e basta (D66): percentuale e grado li alza il Master.
+    **Il backlash (D391)**: `backlash` = ciò che il motore ha calcolato e tirato al lancio (`engine.backlash_di`).
+    Senza (un uso registrato a mano, o un lancio rimasto in una finestra di reazione) si calcola qui con i
+    modificatori che il portatore ha adesso, senza tiro: «è avvenuto» lo dice il Master."""
+    if backlash is None:
+        backlash = _backlash_senza_tiro(db, r, par)
     r = PA.personale_di(db, PA.nodo_di(db, r), crea=True)
     nodi = list(dict.fromkeys(_personale(db, n) for n in par["nodi"]))
     u = UsoAbilita(istanza_id=r.id, scontro_id=scontro_id, turno=turno, bersagli=[dict(b) for b in bersagli][:40],
                    insieme_a=insieme_a(db, r, scontro_id, turno), esito=(str(esito)[:MAX_ESITO] or None) if esito else None,
                    at=_ora(), grado=max(0, int(par["grado"])), livello_lancio=par.get("livello_lancio"),
-                   overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da)
+                   overcast=bool(par.get("overcast")), overcast_calcolato=bool(par.get("overcast")), usata_da=usata_da,
+                   backlash=_da_registrare(backlash))
     db.add(u)
     db.flush()
     for n in nodi:
@@ -554,12 +579,70 @@ def aggiungi_esito(db: Session, u: UsoAbilita, testo: str) -> None:
     db.flush()
 
 
+def _backlash_senza_tiro(db: Session, r: PgAbilita, par: Mapping) -> dict | None:
+    """Il backlash di un uso che il motore non ha tirato (D391): la stessa funzione, con i modificatori del rischio che
+    il portatore ha adesso (status e passive, nel contesto dell'azione), senza tiro (`avvenuto` vuoto)."""
+    prep = par.get("backlash") or {}
+    if not prep:
+        return None
+    p = PA.portatore_di(db, r)
+    mods = calcolo.per_rischio_backlash(MOD.del_portatore(db, p, in_uso=par.get("attivi") or [])) if p is not None else []
+    mods = [m for m in mods if not m.get("tace")]
+    esito = rules.backlash_esito(prep.get("pezzi"), prep.get("regole"), mods, prep.get("rischio"))
+    return rules.backlash_registro(prep.get("pezzi"), prep.get("regole"), mods, prep.get("rischio"), esito)
+
+
+def _da_registrare(b: Mapping | None) -> dict | None:
+    """Il backlash si scrive sull'uso solo se c'era qualcosa da calcolare: un livello richiesto, un fattore, una
+    probabilità. Un'abilità senza rischio non ne ha."""
+    if not b:
+        return None
+    pezzi = (b.get("ingressi") or {}).get("pezzi") or {}
+    if pezzi.get("richiesto") is None and not b.get("fattori") and not b.get("probabilita"):
+        return None
+    return {k: v for k, v in b.items() if k not in ("attore", "abilita")}
+
+
+def backlash_al_lancio(db: Session, u: UsoAbilita, b: Mapping | None) -> None:
+    """Il backlash tirato dal motore per un uso che era rimasto in una finestra di reazione (D391): il lancio è avvenuto
+    adesso, e ciò che il motore ha calcolato prende il posto del calcolo senza tiro. Senza un esito non cambia nulla."""
+    if b:
+        u.backlash = _da_registrare(b)
+        db.flush()
+
+
 def correggi_overcast(db: Session, u: UsoAbilita, overcast: bool) -> UsoAbilita:
     """Il Master toglie (o rimette) l'overcast di un uso dopo il lancio (D30). Ciò che il programma aveva calcolato
-    resta in `overcast_calcolato`."""
+    resta in `overcast_calcolato`. **D391**: senza overcast lo scarto di quell'uso vale 0, e il backlash registrato si
+    ricalcola con gli stessi pezzi (`rules.backlash_ricalcola`); il tiro, «è avvenuto» e ciò che il programma aveva
+    deciso restano."""
     u.overcast = bool(overcast)
+    if u.backlash:
+        u.backlash = rules.backlash_ricalcola(u.backlash, scarto_conta=u.overcast)
     db.flush()
     return u
+
+
+def correggi_backlash(db: Session, u: UsoAbilita, avvenuto: bool | None) -> UsoAbilita:
+    """Il Master dice se il backlash di un uso è avvenuto (D391): vero, falso, o vuoto (non si sa). Ciò che il
+    programma aveva deciso resta in `calcolato`. Lo status della fascia lo applica o lo toglie il Master, come ogni
+    status. Un uso senza backlash registrato non ha nulla da correggere."""
+    if not u.backlash:
+        raise UsoNonValido("Questo uso non ha un backlash da correggere.")
+    u.backlash = {**u.backlash, "avvenuto": None if avvenuto is None else bool(avvenuto)}
+    db.flush()
+    return u
+
+
+def backlash_out(db: Session, b: Mapping | None) -> dict | None:
+    """Il backlash di un uso come si mostra (D391): senza gli ingressi del calcolo, con il nome della fascia letto
+    adesso dal catalogo (lo status, per id)."""
+    if not b:
+        return None
+    out = {k: v for k, v in b.items() if k != "ingressi"}
+    v = db.get(Voce, b.get("fascia")) if isinstance(b.get("fascia"), int) else None
+    out["fascia_nome"] = v.nome if v is not None else None
+    return out
 
 
 def annulla(db: Session, scontro_id: int, restano: Iterable[int]) -> list[int]:
@@ -587,6 +670,7 @@ def _uso_out(db: Session, u: UsoAbilita, nomi: Mapping[int, str]) -> dict:
             "bersagli": u.bersagli or [], "insieme_a": u.insieme_a or [], "esito": u.esito or "", "at": u.at,
             "grado": u.grado, "livello_lancio": u.livello_lancio, "overcast": bool(u.overcast),
             "overcast_calcolato": bool(u.overcast_calcolato), "usata_da": u.usata_da,
+            "backlash": backlash_out(db, u.backlash),
             "nodi": [{"istanza_id": n, "nome": nomi.get(n, "")} for n in nodi]}
 
 

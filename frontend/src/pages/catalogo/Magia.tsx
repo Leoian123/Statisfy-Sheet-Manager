@@ -49,7 +49,7 @@ export function Magia() {
                     riga={(s) => ({
                       prima: <span className="chip violet ab-chip ct-codice">{s.codice}</span>,
                       sotto: [s.elemento, s.campo].filter(Boolean).join(" · "),
-                      chips: s.pura && <span className="chip gold ab-chip" title="Sfera pura: +2 alla gravità del backlash">pura</span>,
+                      chips: s.pura && <span className="chip gold ab-chip" title="Sfera pura: un incantesimo che la usa ha più rischio di backlash (il peso è una regola della campagna)">pura</span>,
                       dettaglio: dettaglioSfera(s, dati.sfere, nomiGiudizi),
                     })} />
           : <Elenco titolo="Dei" voci={dati.dei} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo dio"
@@ -144,7 +144,7 @@ function ModuloSfera({ dati, sfera, modello, busy, errore, fai, chiudi, creata, 
         <Campo label="Elemento" title="Il nome comune: «Fuoco» per Ignis">
           <input className="input" value={m.elemento} maxLength={40} onChange={(e) => set({ elemento: e.target.value })} />
         </Campo>
-        <label className="ab-check small" title="Un incantesimo che usa una sfera pura ha +2 alla gravità del backlash">
+        <label className="ab-check small" title="Un incantesimo che usa una sfera pura ha più rischio di backlash (il peso è una regola della campagna)">
           <input type="checkbox" checked={m.pura} onChange={(e) => set({ pura: e.target.checked })} /> sfera pura
         </label>
         <Campo label="Cosa governa" largo>

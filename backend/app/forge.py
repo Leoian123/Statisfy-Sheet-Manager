@@ -822,14 +822,28 @@ def _spell_state(d: dict, ctx: dict) -> dict:
     # SCHEMA §7, punto 1: il grado nelle sfere e il confronto con il livello di lancio sono solo informazione. Vengono
     # dalla conoscenza delle sfere che il PG ha nel catalogo (`sfere_gradi`, per id), non dalle skill della scheda.
     reqs = R.sphere_reqs(_spheres(d), V["L"]["cast"], c.get("sfere_gradi") if c else None)
-    risk = dct(d.get("risk"))
-    # L'overcast vero si calcola al lancio, sul nodo scelto (D30): la stima del backlash qui lo conta solo se il
-    # Master lo indica («sì»). «auto» = al lancio.
-    over = risk.get("overcast") == "si"
-    B = R.backlash(_spheres(d), V["L"]["cast"], risk, bool(dct(d.get("env")).get("anti")), over, ctx.get("sfere"))
+    B = _backlash(d, ctx, V, c, reqs)
     avvisi = [f"{c['name']} non ha ancora studiato {r['s']}" for r in reqs if not r["studiata"]] if c else []
     return {"V": V, "char": c, "origin": origin, "reqs": reqs, "avvisi": avvisi,
             "can_skill": bool(origin and origin["skill"]), "backlash": B}
+
+
+def _backlash(d: dict, ctx: dict, V: dict, c: dict | None, reqs: list[dict]) -> dict:
+    """**La stima del backlash** (D391) con la stessa funzione del lancio (`rules.backlash_fattori`,
+    `rules.backlash_esito`), su ingressi ipotetici: il livello richiesto del wizard (il livello di lancio), il grado
+    che il PG ha oggi in ogni sfera (la radice, come `sphere_reqs`: senza un PG lo scarto si vede al lancio), le
+    regole del backlash (`ctx["backlash_regole"]`) e i fattori situazionali scelti fra quelli del catalogo
+    (`risk.fonti` = [{tipo, id, n}] fra `ctx["backlash_fonti"]`: status e passive con una riga sul rischio). Il rischio %
+    della meccanica scritta nella bozza si aggiunge alla probabilità. Nessun numero è scritto qui."""
+    risk = dct(d.get("risk"))
+    regole_bl = ctx.get("backlash_regole") or None
+    gradi = {r["s"]: r["has"] for r in reqs} if c else None
+    pezzi = R.backlash_fattori(_spheres(d), V["L"]["cast"], gradi, ctx.get("sfere"), regole_bl)
+    mods = R.backlash_mods_ipotetici(lst(risk.get("fonti")), ctx.get("backlash_fonti"))
+    esito = R.backlash_esito(pezzi, regole_bl, mods, dct(d.get("mech")).get("rischio"))
+    return {**esito, "fascia_nome": dct(ctx.get("backlash_fasce")).get(esito["fascia"]),
+            "overcast": bool(pezzi["scarto"]), "senza_pg": c is None,
+            "fonti": [{k: f[k] for k in ("id", "tipo", "nome", "testo")} for f in ctx.get("backlash_fonti") or []]}
 
 
 def spell_check(d: dict, ctx: dict) -> list[str]:
@@ -851,12 +865,14 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
     lvl = as_int(d.get("level"), 1, R.SPELL_MAX_LEVEL)
     L = _levels(d)
     s2 = ("Il livello base va da 1 a 10." if lvl is None
-          else f"Livello di lancio {L['cast']}: oltre 10. Togli metamagia o abbassa il livello." if L["cast"] > R.SPELL_MAX_LEVEL else "")
+          else f"Livello richiesto (livello di lancio) {L['cast']}: oltre 10. Togli metamagia o abbassa il livello."
+          if L["cast"] > R.SPELL_MAX_LEVEL else "")
     V = _spell_vals(d)
     risk = dct(d.get("risk"))
     s3 = ("Il costo Mana deve essere un intero ≥ 1." if as_int(V["cost"], 1, 10 ** 7) is None
           else "La ricarica deve essere un intero ≥ 0." if as_int(V["cd"], 0, 999) is None
-          else "Protezioni: da 0 a 5." if as_int(risk.get("protections", 0), 0, 5) is None else "")
+          else "Fattori del backlash: ognuno da 1 a 99 volte." if any(
+              as_int(dct(x).get("n"), 1, 99) is None for x in lst(risk.get("fonti"))) else "")
     s4 = ""
     if d.get("assign"):
         A = _spell_state(d, ctx)
@@ -898,10 +914,21 @@ def spell_build(d: dict, ctx: dict) -> dict:
         "level": V["L"]["base"], "castLevel": V["L"]["cast"], "efficacy": V["L"]["eff"],
         "metamagic": R.spell_meta_names([str(m) for m in lst(d.get("meta"))], ctx.get("sfere")), "env": dct(d.get("env")),
         "cost": int(V["cost"]), "castTurns": V["turns"], "cd": int(V["cd"]),
-        "backlash": {"score": B["score"], "band": B["band"]}, "assignedTo": A["char"]["id"] if assign else None,
+        # D391: la stima del backlash, con la fascia per id (lo status)
+        "backlash": {"punti": B["punti"], "probabilita": B["probabilita"], "gravita": B["gravita"],
+                     "fascia": B["fascia"]},
+        "assignedTo": A["char"]["id"] if assign else None,
         "mech": mech,
     }
     return {**e, "summary": riepilogo("spells", {**e, "spheres": [{"sphere": x["s"]} for x in sph]})}
+
+
+def _backlash_breve(b: dict) -> str:
+    """Il backlash stimato in una riga del riepilogo (D391): la probabilità e la gravità."""
+    if b.get("probabilita") is None:
+        return ""
+    gravita = f", gravità {R.fmt_n(R.num(b['gravita']))}" if b.get("gravita") is not None else ""
+    return f" · backlash {R.fmt_n(R.num(b['probabilita']))}%{gravita}"
 
 
 def _spell_mech(d: dict, ctx: dict) -> dict | None:
@@ -1187,7 +1214,7 @@ def riepilogo(kind: str, e: dict) -> str:
     if kind == "spells":
         sfere = "+".join(str(x.get("sphere")) for x in lst(e.get("spheres")) if dct(x).get("sphere"))
         return (f"Lv {e.get('castLevel')} · {sfere} · {R.fmt_n(R.num(e.get('cost')))} MP" + (f" · {ops}" if ops else "")
-                + f" · backlash {dct(e.get('backlash')).get('band')}")
+                + _backlash_breve(dct(e.get("backlash"))))
     if kind == "miracles":
         nat = next((n["name"] for n in R.MIRACLE_NATURES if n["key"] == e.get("nature")), "")
         a, b = e.get("potenza_a"), e.get("potenza_b")

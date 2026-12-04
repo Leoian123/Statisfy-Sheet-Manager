@@ -522,7 +522,7 @@ def test_d84_a_passive_using_vis_holds_casting_with_a_branch_of_vis(client, mast
         pg = db.get(Character, 1)
         par = USO.paradigma(db, pg, db.get(PgAbilita, d), [ramo])
     assert par["alberi"][0]["grado"] == 2 and vis in par["attivi"] and "esclusi" not in par
-    assert set(USO.per_azione(par)) == {"grado", "efficacia", "note", "sfere", "attivi"}
+    assert set(USO.per_azione(par)) == {"grado", "efficacia", "note", "sfere", "attivi", "backlash"}  # D391
     assert in_azione(d, "critico", [ramo]) == base + 4 == in_azione(d, "critico")   # con il ramo e con la radice
     _, altro = skill(client, master, "Spada")
     assert in_azione(altro, "critico") is None                                   # con un'altra abilità tace

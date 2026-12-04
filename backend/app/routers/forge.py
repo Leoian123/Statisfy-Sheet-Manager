@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, object_session
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..accesso import per_id
-from .. import abilita, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
+from .. import abilita, backlash, catalogo, classi, concessioni, creature, dei, incontri, forge, gruppi, razze, regni, reputazione, mech, mech_templates, oggetti, pg_abilita, risorse, rules, sfere, statistiche, status, status_istanze, tempo, tipi_danno, titoli, uso
 from .. import libreria_forgia as LF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -109,8 +109,8 @@ def _titoli_catalogo(db: Session) -> list[dict]:
 
 
 def magia_ctx(db: Session) -> dict:
-    """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py), e i tipi di danno
-    del catalogo per il passo Meccanica (D41). `status_noto` dice se un nome scritto in una meccanica è uno status del
+    """Sfere e dei del catalogo per i wizard Incantesimo e Miracolo (app/sfere.py, app/dei.py), i tipi di danno
+    del catalogo per il passo Meccanica (D41) e ciò che la stima del backlash legge dai dati (D391, app/backlash.py). `status_noto` dice se un nome scritto in una meccanica è uno status del
     catalogo: chi non lo è viene rifiutato (D4: negli editor uno status si sceglie, non si scrive)."""
     tab = status.per_scontro(db)
     letta: list[dict] = []
@@ -119,7 +119,13 @@ def magia_ctx(db: Session) -> dict:
         if not letta:
             letta.append(abilita.tabella(db, tab))
         return letta[0]
+    regole_bl = backlash.regole_di(db, tab)
     return {"sfere": sfere.definizioni(db), "dei": dei.definizioni(db), "tipi_danno": tab["tipi_danno"],
+            # D391: i numeri del backlash con lo status di ogni fascia (il nome, per mostrarla), e i fattori
+            # situazionali: gli status e le passive del catalogo con una riga sul rischio di backlash
+            "backlash_regole": regole_bl, "backlash_fonti": backlash.fonti(db),
+            "backlash_fasce": {f["status_id"]: status.definizione(tab, f["status_id"]).get("nome")
+                               for f in regole_bl["fasce"] if f["status_id"] is not None},
             "status_noto": lambda nome: status.risolvi(tab, nome) is not None,
             # D356, D368: la bozza indica ogni voce per id; il riepilogo dell'anteprima la mostra con il nome
             "con_nomi": lambda m: abilita.mech_con_nomi(_tabella(), m)}

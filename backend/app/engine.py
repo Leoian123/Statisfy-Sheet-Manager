@@ -99,6 +99,7 @@ from . import status as ST
 from . import tipi_danno as TD
 from . import applicazione as AP
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
+from .rules import FLAG_FASCIA, backlash_esito, backlash_registro
 from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
 from .rules import tetti as rules_tetti
 
@@ -192,6 +193,8 @@ class Ctx:
         # {id del combattente: {stat, calcolo, tetti}} = le sue statistiche di combattimento per l'azione in corso,
         # con le righe delle abilità passive la cui condizione d'uso è vera (le prepara chi prepara l'azione)
         self.valori: dict[str, dict] = {}
+        # D391: i backlash calcolati in questa risoluzione, uno per lancio: [{attore, abilita, …registro}]
+        self.backlash: list[dict] = []
 
     def valori_di(self, c: dict) -> dict | None:
         """Le statistiche di combattimento di `c` per l'azione in corso (D112); None = quelle di sempre."""
@@ -958,7 +961,8 @@ def id_risorsa(s: dict | None, codice) -> int | None:
 
 def modificatori_azione(s: dict | None, c: dict, attivi) -> list[dict]:
     """I modificatori di `c` che **si leggono solo durante un'azione** (D112: il costo, l'intensità di uno status
-    applicato), per un'azione con quelle definizioni in uso (`attivi`; None = non sta agendo):
+    applicato; D391: i punti di rischio di backlash), per un'azione con quelle definizioni in uso (`attivi`; None =
+    non sta agendo):
     - le righe `modificatori` delle sue abilità passive che valgono (`vale_con`);
     - quelle che gli status addosso gli danno, dal vivo (`modificatori_vivi`), con la stessa condizione se la portano.
     Chi chiama sceglie le righe del suo valore (`calcolo.per_costo`, `calcolo.per_intensita_status`)."""
@@ -966,7 +970,8 @@ def modificatori_azione(s: dict | None, c: dict, attivi) -> list[dict]:
     for ab in c.get("abilita") or []:
         if ab.get("modificatori") and vale_con(attivi, ab):
             out += ab["modificatori"]
-    vivi = [m for m in modificatori_vivi(s, c) if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS)]
+    vivi = [m for m in modificatori_vivi(s, c)
+            if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH)]
     out += [m for m in calcolo.nel_contesto(vivi, attivi if attivi is not None else ()) if not m.get("tace")]
     return [{k: v for k, v in m.items() if k != "tace"} for m in out]
 
@@ -2582,6 +2587,59 @@ def pay(ctx: Ctx, c: dict, ab: dict, m: Mech, reaction: bool, force: bool):
                     c["lancio_doppio"] = True
 
 
+def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
+    """**Il backlash al lancio** (D391): una sola funzione di calcolo (`rules.backlash_esito`) con i pezzi che il
+    paradigma ha preparato dai dati (`_uso.backlash`: lo scarto, la sfera pura, la coppia peggiore, le regole con lo
+    status di ogni fascia), i modificatori del rischio di chi lancia che valgono in questa azione
+    (`modificatori_azione`: status addosso e abilità passive) e il rischio della meccanica. Se la probabilità è sopra
+    0 si tira **una volta d100** (`ctx.check`: i dadi del tavolo valgono come per ogni tiro); se avviene, a chi lancia
+    si applica lo status della sua fascia, con l'abilità come origine, per la durata suggerita dallo status. Il
+    Master lo toglie o lo cambia come ogni status. Un'abilità che non viene dal catalogo (senza pezzi né regole) ha
+    solo il rischio della meccanica: se avviene, decide il Master. L'esito va in `ctx.backlash`, per lo storico."""
+    prep = (ab.get("_uso") or {}).get("backlash") or {}
+    pezzi, regole = prep.get("pezzi"), prep.get("regole") or None
+    azione = ctx.azione.get(actor.get("id"))
+    mods = calcolo.per_rischio_backlash(modificatori_azione(ctx.s, actor, azione.get("attivi") if azione else None))
+    esito = backlash_esito(pezzi, regole, mods, m.rischio)
+    p = num(esito["probabilita"])
+    if regole is None and p <= 0:
+        return None
+    avvenuto, tiro = False, None
+    if p > 0:
+        key = f"backlash:{kid(ab)}"
+        avvenuto = ctx.check(key, f"Backlash ({fmt(p)}%)", p, want=False)
+        tiro = ctx.used.get(key)
+    if avvenuto:
+        tab = catalogo(ctx.s)
+        sid = esito.get("fascia")
+        if sid is not None and not ST.definizione(tab, sid) and esito.get("fascia_chiave"):
+            sid = (tab.get("base") or {}).get(FLAG_FASCIA + esito["fascia_chiave"])  # lo status di base, se è cambiato
+        d = ST.definizione(tab, sid)
+        if not d:
+            gravita = f" (gravità {fmt(esito['gravita'])})" if esito.get("gravita") is not None else ""
+            ctx.log(f"Backlash! {ab['nome']} sfugge al controllo di {actor['nome']}{gravita}: decide il Master.", "avviso")
+        else:
+            ctx.log(f"Backlash! {ab['nome']} sfugge al controllo di {actor['nome']}: gravità {fmt(esito['gravita'])}, "
+                    f"{d.get('nome') or 'backlash'}.", "avviso")
+            prima = ctx.abilita
+            ctx.abilita = origine_di(ab)  # D55: lo status ricorda l'abilità lanciata
+            try:
+                add_status(ctx, actor, actor, sid, durata_s=int(num(d.get("durata_suggerita_s"))))
+            finally:
+                ctx.abilita = prima
+            esito = {**esito, "fascia": sid}
+    rec = {"attore": actor.get("id"), "abilita": kid(ab),
+           **backlash_registro(pezzi, regole, mods, m.rischio, esito, tiro=tiro, avvenuto=avvenuto)}
+    ctx.backlash.append(rec)
+    return rec
+
+
+def backlash_di(res: Mapping | None, attore: str | None) -> dict | None:
+    """Il backlash del lancio di `attore` in un esito del motore (`act`, `react`), per lo storico (D391); None se quel
+    lancio non ne aveva."""
+    return next((b for b in (res or {}).get("backlash") or [] if b.get("attore") == attore), None)
+
+
 def reveal(ctx: Ctx, c: dict, before: list[dict]):
     """Dopo aver agito: finiscono gli status che si rompono agendo e che c'erano già prima dell'azione
     (l'invisibilità vale ancora per il colpo; quella appena lanciata resta)."""
@@ -2622,8 +2680,7 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
     for nota in (ab.get("_uso") or {}).get("note") or []:  # il paradigma scelto e l'overcast (D10, D30)
         ctx.log(str(nota), "avviso")
     remember(s, actor, "lancio", ab=kid(ab), voce=voci_di(ab) or None, bersagli=list(chosen), tags=sorted(my_tags))
-    if m.rischio and ctx.check(f"rischio:{kid(ab)}", f"Contraccolpo ({fmt(m.rischio)}%)", m.rischio, want=False):
-        ctx.log(f"Contraccolpo! {ab['nome']} sfugge al controllo di {actor['nome']}: decide il Master.", "avviso")
+    backlash_al_lancio(ctx, actor, ab, m)
     if m.durata.tipo == "canalizzato":
         s.setdefault("in_attesa", []).append({
             "id": new_id(s, "c"), "tipo": "canalizzazione", "fonte": actor["id"], "abilita": kid(ab), "nome": ab["nome"],
@@ -2736,7 +2793,7 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
     cast(ctx, actor, ab, m, chosen, False, force)
     ctx.segna_a_mano()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
-            "totali": ctx.totals, "tiri_usati": ctx.used, "tiri_a_mano": list(ctx.a_mano)}
+            "totali": ctx.totals, "tiri_usati": ctx.used, "tiri_a_mano": list(ctx.a_mano), "backlash": ctx.backlash}
 
 
 def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Random | None = None,
@@ -2780,7 +2837,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         cast(ctx, actor, ab, mech_of(ab), chosen, False, True)
     ctx.segna_a_mano()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
-            "totali": ctx.totals, "tiri_a_mano": list(ctx.a_mano)}
+            "totali": ctx.totals, "tiri_a_mano": list(ctx.a_mano), "backlash": ctx.backlash}
 
 
 def preview(state: dict, azione: dict) -> dict:

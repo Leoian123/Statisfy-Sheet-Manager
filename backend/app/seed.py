@@ -5,7 +5,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -246,6 +246,7 @@ def seed(db: Session) -> None:
     dei.assicura_seed(db)      # gli dei (passo 5)
     status.assicura_seed(db)   # gli status del motore di combattimento (passo 6a)
     modificatori.assicura_seed(db)  # ciò che i due status della morte fanno ai numeri (passo 8, D50)
+    backlash.assicura_seed(db)  # D391: le fasce, gli status situazionali e la protezione, come la revisione 0095
     risorse.assicura_riposo(db)  # il contesto del riposo, per ultimo come nei DB migrati (passo 6c-3)
     abilita.assicura_seed(db)  # le categorie delle skill e la conoscenza di ogni sfera (passo 7a)
     titoli.assicura_seed(db)   # «Re dei Giochi» con la passiva e l'attiva «All In» (passo 9, D9): non lo ha nessuno

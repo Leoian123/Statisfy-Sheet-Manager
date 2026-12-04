@@ -296,13 +296,17 @@ def test_overcast_at_cast_is_automatic_never_blocks_and_the_master_can_remove_it
     assert p["paradigma"]["overcast"] is True and p["paradigma"]["alberi"][0]["nodi"] == [radice]
     r = client.post("/api/characters/1/abilita", json=body, headers=p1)  # il giocatore lancia: nulla lo blocca
     assert r.status_code == 200, r.text
-    assert any(line.startswith("Overcast: Vis grado 2, sotto il livello di lancio 5") for line in r.json()["eventi"])
+    assert any(line.startswith("Overcast: Vis grado 2, sotto il livello richiesto 5") for line in r.json()["eventi"])
     u = r.json()["uso"]
     assert (u["overcast"], u["overcast_calcolato"], u["livello_lancio"], [n["nome"] for n in u["nodi"]]) == (True, True, 5, ["Vis"])
     # solo il Master lo toglie dopo il lancio; ciò che il programma aveva calcolato resta scritto
     assert client.patch(f"{API}/usi/{u['id']}", json={"overcast": False}, headers=p1).status_code == 403
     r = client.patch(f"{API}/usi/{u['id']}", json={"overcast": False}, headers=master)
     assert r.status_code == 200 and (r.json()["uso"]["overcast"], r.json()["uso"]["overcast_calcolato"]) == (False, True)
+    # D391: il backlash dell'uso si ricalcola senza lo scarto (3 punti → 0); il tiro e ciò che era stato deciso restano
+    b0, b1 = u["backlash"], r.json()["uso"]["backlash"]
+    assert (b0["punti"], b0["probabilita"], b0["gravita"]) == (3, 30, 13) and b0["tiro"] is not None
+    assert (b1["punti"], b1["probabilita"], b1["gravita"]) == (0, 0, 10) and (b1["tiro"], b1["calcolato"]) == (b0["tiro"], b0["calcolato"])
     assert client.patch(f"{API}/usi/999999", json={"overcast": False}, headers=master).status_code == 404
 
 
@@ -319,7 +323,7 @@ def test_combined_spell_needs_no_grade_seven(client, master):
         p = USO.paradigma(db, db.get(Character, 1), db.get(PgAbilita, iid))
         assert sorted(p["nodi"]) == sorted([v, a]) and p["overcast"] is True  # Aqua I sotto il livello 4
         assert [n for n in p["note"] if n.startswith("Overcast")] == [
-            "Overcast: Aqua grado 1, sotto il livello di lancio 4 (+2 al backlash). Il Master può toglierlo."]
+            "Overcast: Aqua grado 1, sotto il livello richiesto 4 (scarto 3). Il Master può toglierlo."]
     r = client.post("/api/characters/1/abilita", json={"istanza_id": iid, "bersaglio": {"tipo": "voce"}}, headers=master)
     assert r.status_code == 200, r.text
 

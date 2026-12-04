@@ -143,6 +143,15 @@ export interface UsoAbilita {
   id: number; istanza_id: number; scontro_id: number | null; turno: number | null; esito: string; at: string;
   grado: number; livello_lancio: number | null; overcast: boolean; overcast_calcolato: boolean;
   nodi: { istanza_id: number; nome: string }[];
+  /** Il backlash dell'uso (D391), se l'abilità ne ha uno: null altrimenti. */
+  backlash: BacklashUso | null;
+}
+/** Il backlash di un uso (D391): l'esito del calcolo, il d100 (null = uso registrato a mano, nessun tiro), se è
+ *  avvenuto (`calcolato` = ciò che ha deciso il programma; `avvenuto` può correggerlo il Master, null = da decidere). */
+export interface BacklashUso {
+  punti: number; probabilita: number; gravita: number; fascia: number | null; fascia_nome: string | null;
+  fattori: { tipo: string; label: string; v: number }[]; scarto: number; rischio: number;
+  tiro: number | null; avvenuto: boolean | null; calcolato: boolean | null;
 }
 export interface StoricoUsi { istanza_id: number; usi: UsoAbilita[]; complessivo: number; padroneggiata: boolean }
 
@@ -154,6 +163,8 @@ export const pgAbilitaApi = {
   usi: (istanza: number) => request<StoricoUsi>("GET", `/abilita/istanze/${istanza}/usi`),
   /** Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30). */
   overcast: (uso: number, overcast: boolean) => request<{ uso: UsoAbilita }>("PATCH", `/abilita/usi/${uso}`, { overcast }),
+  /** Il Master dice se il backlash di un uso è avvenuto (D391): il registro, non applica né toglie lo status. */
+  backlashAvvenuto: (uso: number, avvenuto: boolean) => request<{ uso: UsoAbilita }>("PATCH", `/abilita/usi/${uso}`, { backlash_avvenuto: avvenuto }),
   di: (tipo: TipoPortatore, id: number) => request<Conosciute>("GET", `/abilita/portatori/${tipo}/${id}`),
   /** Dà un'abilità del catalogo. Se nel catalogo deriva da una skill che il personaggio conosce, apre il ramo. */
   dai: (tipo: TipoPortatore, id: number, body: { abilita_id: number; grado?: number; pct?: number }) =>

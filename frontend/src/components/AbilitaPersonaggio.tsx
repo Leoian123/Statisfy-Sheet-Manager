@@ -25,7 +25,7 @@ import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
-import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
+import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type BacklashUso, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, corpoNuova, dettaglio, filtra, moduloDaChiusura, problema, sotto, type Filtro, type Modulo } from "../lib/abilita";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, eDaSpecializzazione, gradoNodo, haSpecializzazioni, haVarianti,
@@ -382,10 +382,10 @@ function UsiIstanza({ a }: { a: AbilitaConosciuta }) {
   const [busy, setBusy] = useState(false);
   if (!a.usi) return null;
   const carica = () => pgAbilitaApi.usi(a.id).then((r) => { setUsi(r.usi); setErrore(null); }).catch((e) => setErrore(errorText(e)));
-  async function correggi(u: UsoAbilita) {
+  async function correggi(u: UsoAbilita, backlash = false) {
     setBusy(true);
     try {
-      const r = await pgAbilitaApi.overcast(u.id, !u.overcast);
+      const r = await (backlash ? pgAbilitaApi.backlashAvvenuto(u.id, !u.backlash?.avvenuto) : pgAbilitaApi.overcast(u.id, !u.overcast));
       setUsi((xs) => (xs ?? []).map((x) => (x.id === u.id ? r.uso : x)));
       setErrore(null);
     } catch (e) { setErrore(errorText(e)); } finally { setBusy(false); }
@@ -406,12 +406,28 @@ function UsiIstanza({ a }: { a: AbilitaConosciuta }) {
                   title={u.overcast ? "Overcast calcolato al lancio. Tocca per toglierlo." : "Overcast tolto dal Master. Tocca per rimetterlo."}>
                   {u.overcast ? "overcast" : "overcast tolto"}</button>
               )}
+              {u.backlash && <BacklashChip b={u.backlash} busy={busy} onToggle={() => correggi(u, true)} />}
             </li>
           ))}
         </ul>
       )}
       <InlineError message={errore} />
     </div>
+  );
+}
+
+/** Il backlash di un uso (D391): probabilità, gravità, fascia e d100 nel tooltip; il Master tocca per dire se è
+    avvenuto (corregge il registro: lo status della fascia lo mette o lo toglie lui, dalla scheda). */
+function BacklashChip({ b, busy, onToggle }: { b: BacklashUso; busy: boolean; onToggle: () => void }) {
+  const stato = b.avvenuto == null ? "da decidere" : b.avvenuto ? "avvenuto" : "non avvenuto";
+  const tip = [`Backlash: ${b.probabilita}% · gravità ${b.gravita}${b.fascia_nome ? ` · ${b.fascia_nome}` : ""}`,
+    ...b.fattori.map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`),
+    b.tiro != null ? `d100: ${b.tiro}` : "Uso registrato a mano: nessun tiro",
+    b.calcolato != null && b.calcolato !== b.avvenuto ? `Il programma aveva calcolato: ${b.calcolato ? "avvenuto" : "non avvenuto"}` : "",
+    `Tocca per segnarlo come ${b.avvenuto ? "non avvenuto" : "avvenuto"}.`].filter(Boolean).join("\n");
+  return (
+    <button type="button" className={`chip ${b.avvenuto ? "bad" : "muted"} pa-chip`} disabled={busy} onClick={onToggle} title={tip}>
+      backlash {b.probabilita}% · {stato}</button>
   );
 }
 

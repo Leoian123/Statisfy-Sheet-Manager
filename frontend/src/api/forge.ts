@@ -57,7 +57,6 @@ export interface ForgeMeta {
   sphere_meta_lv: number;
   zones: { key: string; name: string; plus?: string; minus?: string }[];
   ley_lines: { v: number; name: string; surge: number }[];
-  backlash_bands: { max: number | null; name: string; tone: string; text: string }[];
   gods: God[];
   natures: { key: string; name: string; text: string; base?: [number, number] }[];
   favor: { v: number; name: string }[];

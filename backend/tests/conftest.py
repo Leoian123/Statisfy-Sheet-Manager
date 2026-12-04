@@ -419,8 +419,11 @@ STATUS_PASSO9 = ("All In", "Sfortuna")  # D113 §4: «Sfortuna» arriva alla sca
 STATUS_MALEDIZIONI = ("Maledizione", "Braccio degli antichi")
 # D344 (revisione 0074): lo status del legame fra un PG e i suoi pet
 STATUS_FAMIGLI = ("Legame permanente",)
-# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI
+# D391 (revisione 0095): le fasce del backlash e i fattori situazionali del suo rischio
+STATUS_BACKLASH = ("Backlash minore", "Backlash moderato", "Backlash maggiore", "Backlash grave", "Backlash catastrofico",
+                   "Fatica magica", "Turbamento emotivo", "Concentrazione spezzata", "Zona antimagia")
+# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391)
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)
@@ -431,6 +434,8 @@ PASSIVE_D83 = ("Incantatore",)
 # D112 → D113: le abilità passive che la revisione 0033 aveva fatto concedere agli status di partenza. Dalla 0036 lo
 # status agisce in proprio e quelle passive non ci sono più (tests/test_d113_a.py): l'elenco è vuoto
 PASSIVE_D112: tuple[str, ...] = ()
+# D391 (revisione 0095): la passiva che abbassa il rischio di backlash
+PASSIVE_BACKLASH = ("Protezione dal backlash",)
 
 
 def senza_passo9_status(tab: dict) -> dict:

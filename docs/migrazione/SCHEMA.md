@@ -360,7 +360,7 @@ Un modo unico per "titoli, razze, passive, status e oggetti modificano statistic
 | id | |
 | voce_id | FK voce **NOT NULL** (dalla revisione `0034`): chi lo porta. Uno status (di nuovo da D113, `0036`) o un'abilità passiva. Un titolo, una razza, una classe, un talento non ne hanno: lo rifiuta il servizio (`modificatori.SENZA_MODIFICATORI`). |
 | ~~particolarita_id~~ | **Tolta dalla revisione `0034` (D112)**, con la sua foreign key, il suo indice e i vincoli `una_fonte` e `valore`. Una specializzazione non porta righe: concede un'abilità, e le righe sono di quella. |
-| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86), e da D112 (revisione `0032`) `costo` (il costo dell'azione in corso) e `intensita_status` (l'intensità di uno status nel momento in cui un'azione lo applica), e da D113 §5 (revisione `0037`) `contributo` (il contributo di una statistica in ogni formula che la legge) |
+| bersaglio_tipo | `statistica`, `derivata`, `risorsa_max`, `potenza` (la potenza di un miracolo, D27), `usi_ricarica` (gli usi disponibili per ricarica di un'abilità, D86), e da D112 (revisione `0032`) `costo` (il costo dell'azione in corso) e `intensita_status` (l'intensità di uno status nel momento in cui un'azione lo applica), e da D113 §5 (revisione `0037`) `contributo` (il contributo di una statistica in ogni formula che la legge), e da D391 (revisione `0095`) `rischio_backlash` (i punti di rischio di backlash di chi lancia; senza oggetto) |
 | abilita_id | FK abilita NULL: il miracolo di cui si modifica la potenza (vuoto = tutti i miracoli del portatore). Per `usi_ricarica` è l'abilità di cui cambiano gli usi, obbligatoria (CHECK). |
 | statistica_id | FK statistica NULL. Obbligatoria per `statistica` e `contributo`. |
 | risorsa_id | FK risorsa NULL. Per `risorsa_max` è obbligatoria. Per `costo` è facoltativa: vuota = ogni costo dell'azione. |
@@ -688,7 +688,7 @@ Oggi ogni combattente (PG, PNG, creatura, evocazione) vive nello stato dello sco
 ### 4.7 `uso_abilita`: lo storico d'uso (D2) e il paradigma (D10)
 `(id, istanza_id FK pg_abilita, scontro_id FK scontri NULL, turno, bersagli JSON, insieme_a JSON, esito TEXT, at)`. Si scrive quando il motore registra un uso. Parte vuota dalla migrazione (D22).
 
-Passo 7c, cinque colonne in più (scelta tecnica 254): `grado` (quello usato), `livello_lancio`, `overcast` (ciò che vale, dopo l'eventuale correzione del Master), `overcast_calcolato` (ciò che il programma ha calcolato al lancio), `usata_da` FK users NULL. `turno` è il round dello scontro. Togliendo l'istanza le sue righe spariscono (CASCADE); chiudendo o cancellando lo scontro restano (SET NULL).
+Passo 7c, cinque colonne in più (scelta tecnica 254): `grado` (quello usato), `livello_lancio`, `overcast` (ciò che vale, dopo l'eventuale correzione del Master), `overcast_calcolato` (ciò che il programma ha calcolato al lancio), `usata_da` FK users NULL. `turno` è il round dello scontro. D391 (revisione `0095`): `backlash` JSON NULL, il backlash dell'uso (probabilità, gravità, la fascia come id dello status, il d100, `avvenuto` correggibile dal Master, `calcolato`, gli ingressi del calcolo; scelte 5110–5121). Togliendo l'istanza le sue righe spariscono (CASCADE); chiudendo o cancellando lo scontro restano (SET NULL).
 
 Il paradigma scelto all'uso si registra per id dei nodi, con FK vere:
 - **`uso_nodo`**: `(uso_id FK uso_abilita, istanza_id FK pg_abilita)`, PK su entrambi;

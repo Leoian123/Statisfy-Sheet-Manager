@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from app import forge, rules
+from app import forge, regole, rules
 from conftest import sfere_seed
 from test_api import kelvin_id
 
@@ -54,9 +54,15 @@ def test_spell_rules():
     assert p["level"] == "D" and p["disagree"]
     L = rules.spell_levels([{"s": "Ignis", "trav": True}, {"s": "Ventus"}], 3, ["empower", "sph:Ignis"], "vulcano", 2)
     assert (L["cast"], L["eff"], L["zone"]) == (3 + 2 + 2 + 1, 3 + 2 + 2, 2)
-    b = rules.backlash([{"s": "Tempus"}, {"s": "Ignis"}], 4, {"fatigue": True, "protections": 1}, False, True, sfere_seed())
-    # 8 + fatica 1 + overcast 2 − protezioni 1 + sfera pura 2 + coppia pericolosa 2 = 14
-    assert b["score"] == 14 and b["band"] == "Moderato"
+    # D391: richiesto 4, Tempus al grado 2 e Ignis al 4 (scarto 2 × 1), sfera pura 2, coppia pericolosa 2 = 6 punti;
+    # un modificatore +1 (fatica) e uno −1 (protezione) si annullano
+    R = regole.backlash_di({})
+    pezzi = rules.backlash_fattori([{"s": "Tempus"}, {"s": "Ignis"}], 4, {"Tempus": 2, "Ignis": 4}, sfere_seed(), R)
+    mods = [{"tipo": "somma", "valore": 1, "origine": {"nome": "Fatica magica"}},
+            {"tipo": "somma", "valore": -1, "origine": {"nome": "Protezione dal backlash"}}]
+    b = rules.backlash_esito(pezzi, R, mods)
+    # probabilità 6 × 10 = 60%; gravità 4 × 2 + 6 = 14: fascia moderato (≤ 15)
+    assert (b["punti"], b["probabilita"], b["gravita"], b["fascia_chiave"]) == (6, 60, 14, "moderato")
 
 
 def test_miracle_rules():
@@ -249,9 +255,9 @@ def test_spell_and_miracle_assignment(client, master):
     # «Vis» scritta sulla sua scheda non conta più), ed è solo un'informazione. Nulla è «mancante»
     assert c["reqs"] == [{"s": "Vis", "rec": 1, "has": 0, "complessivo": 0, "pct": None, "studiata": False, "status": "overcast"}]
     assert c["avvisi"] == ["Kelvin non ha ancora studiato Vis"] and "missing" not in c and "overcast_auto" not in c
-    # l'overcast si calcola al lancio (D30): con «auto» la stima del backlash qui non lo conta
-    assert c["backlash"]["score"] == 2 and "effect" not in c
-    assert preview(client, master, "spells", {**spell, "risk": {"overcast": "si", "protections": 0}})["computed"]["backlash"]["score"] == 4
+    # D391: la stima conta lo scarto dal grado che il PG ha oggi (Vis 0, richiesto 1: scarto 1 × 1 = 1 punto);
+    # gravità 1 × 2 + 1 = 3, probabilità 10%
+    assert (c["backlash"]["punti"], c["backlash"]["gravita"], c["backlash"]["probabilita"]) == (1, 3, 10)         and c["backlash"]["overcast"] and "effect" not in c
     # la meccanica è obbligatoria (passo 2) e l'anteprima la mostra con il costo e la ricarica del wizard
     assert "20 MP" in c["mech"]["text"] and "15–30" in c["mech"]["text"]
     nomech = preview(client, master, "spells", {**spell, "mech": None})
