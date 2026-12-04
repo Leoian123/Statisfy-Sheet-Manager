@@ -1,5 +1,5 @@
 // Gli inneschi, uno solo per tutti i sistemi (D302, D335, D358; `/api/inneschi`, solo Master). Quando scatta, ogni
-// quanto, attivo o fermo, chi lo possiede per id (un'organizzazione, un vassallaggio o un PG) e l'effetto: un'azione
+// quanto, attivo o fermo, chi lo possiede per id (un'organizzazione, un vassallaggio, un PG o il mondo, D383) e l'effetto: un'azione
 // verso un'entità per id (`avviso`, `dovuto` il contratto di un vassallaggio, `reputazione`). Le viste dei regni e
 // della reputazione filtrano la stessa tabella. Scattato è un avviso: il Master lo registra.
 import { request } from "./client";
@@ -10,9 +10,10 @@ const enc = encodeURIComponent;
 const R = "/inneschi";
 
 /** I tipi di azione di oggi; il server ne può avere altri (`azioni` nell'elenco). */
-export type AzioneInnesco = "avviso" | "dovuto" | "reputazione" | (string & {});
-export type TipoProprietario = "organizzazione" | "vassallaggio" | "pg";
-export interface Proprietario { tipo: TipoProprietario; id: number }
+export type AzioneInnesco = "avviso" | "dovuto" | "reputazione" | "evento" | (string & {});
+/** «mondo»: nessun proprietario, un evento del mondo (D383; senza id) */
+export type TipoProprietario = "organizzazione" | "vassallaggio" | "pg" | "mondo";
+export interface Proprietario { tipo: TipoProprietario; id: number | null }
 
 export interface Innesco {
   id: number; azione: AzioneInnesco; proprietario: Proprietario & { nome: string };
@@ -24,6 +25,8 @@ export interface Innesco {
   /** i dati dell'azione: vuoti quando l'azione non li usa */
   bersaglio: BersaglioNome | null; delta: number | null;
   misura: { id: number; nome: string } | null; percentuale: number | null; quantita: number | null; dovuto: Dovuto | null;
+  /** D383: quanto dura (un evento); lo sanno tutti; scattato è un avviso per il Master */
+  durata_s: number | null; pubblico: boolean; avvisa: boolean;
 }
 /** Un innesco scattato, con il testo dell'avviso. */
 export type AvvisoInnesco = Innesco & { avviso: string };
@@ -32,6 +35,7 @@ export interface InnescoCorpo {
   testo?: string; prossima_ora?: number | null; tra_s?: number | null; ogni_s?: number | null; missione_id?: number | null;
   attivo?: boolean; bersaglio?: { tipo: TipoBersaglio; id: number } | null; delta?: number | null;
   misura_id?: number | null; percentuale?: number | null; quantita?: number | null;
+  durata_s?: number | null; pubblico?: boolean; avvisa?: boolean;
 }
 export interface Filtro { azione?: AzioneInnesco; organizzazione_id?: number; vassallaggio_id?: number; pg_id?: number }
 export interface EsitoRegistra {

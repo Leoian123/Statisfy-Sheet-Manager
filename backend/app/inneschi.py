@@ -7,7 +7,11 @@ un'azione verso un'entità per id**: ogni sistema porta i suoi tipi di azione (`
   un'organizzazione o di un vassallaggio;
 - `dovuto` (app/regni.py): il contratto di un vassallaggio, la misura e quanto (D306); una proposta, nessun
   trasferimento;
-- `reputazione` (app/reputazione.py): la reputazione del PG verso il bersaglio cambia di `delta` per scatto (D335).
+- `reputazione` (app/reputazione.py): la reputazione del PG verso il bersaglio cambia di `delta` per scatto (D335);
+- `evento` (app/eventi.py, D383): un evento del calendario, anche **del mondo** (senza proprietario), con una durata;
+  quando l'orologio ci passa sopra non succede niente, salvo che il Master chieda di essere avvisato (`avvisa`).
+Ogni innesco può essere `pubblico` (lo sanno tutti, D383) e può non avvisare (`avvisa` falso: scattato non è un
+avviso e non c'è niente da registrare).
 Una tabella (`innesco`), un motore (questo modulo), una rotta (`/api/inneschi`, routers/inneschi.py); le viste dei
 regni e della reputazione la filtrano. Le missioni usano solo il nucleo del tempo (`rimasti`, scadenze dei finali).
 
@@ -76,13 +80,14 @@ def dopo(prossima: int, ogni: int | None, adesso: int) -> int | None:
 
 TESTO_MAX = 500
 VALORE_MAX = 1_000_000
-# chi possiede un innesco: {tipo come lo dicono le rotte: colonna}
-PROPRIETARI = {"organizzazione": "regno_id", "vassallaggio": "vassallaggio_id", "pg": "pg_id"}
+# chi possiede un innesco: {tipo come lo dicono le rotte: colonna}; «mondo» = nessuno (D383: un evento del mondo)
+PROPRIETARI = {"organizzazione": "regno_id", "vassallaggio": "vassallaggio_id", "pg": "pg_id", "mondo": None}
+MONDO = "mondo"
 # il bersaglio di un'azione, per id: {tipo: (colonna, modello)}; «regno» e «gruppo» valgono «organizzazione»
 BERSAGLI = {"npc": ("bersaglio_npc_id", Npc), "dio": ("bersaglio_dio_id", Dio),
             "organizzazione": ("bersaglio_regno_id", Regno)}
 # i dati di un'azione (oltre a quando scatta, il testo e la missione da proporre)
-DATI = ("bersaglio", "delta", "misura_id", "percentuale", "quantita")
+DATI = ("bersaglio", "delta", "misura_id", "percentuale", "quantita", "durata_s")
 
 
 class InnescoNonValido(ValueError):
@@ -99,7 +104,9 @@ class Azione:
     essere (chiavi di `PROPRIETARI`); `dati`: quali dati di `DATI` usa (gli altri restano vuoti); `valida(db, i)`
     rifiuta dati incompleti; `avviso(db, i, scatti)` è il testo dell'avviso; `registra(db, i, scatti, nota)` fa
     l'effetto e ritorna l'esito (chiavi che si aggiungono alla risposta di `registra`); `extra(db, i, scatti)`
-    aggiunge alla risposta ciò che l'azione calcola (il dovuto)."""
+    aggiunge alla risposta ciò che l'azione calcola (il dovuto). `avvisa`: se un innesco nuovo di questa azione avvisa
+    il Master quando scatta, se chi lo crea non lo dice (D383: un evento no); `genere`: il genere delle sue voci nel
+    calendario."""
     nome: str
     proprietari: tuple[str, ...]
     dati: tuple[str, ...]
@@ -107,6 +114,8 @@ class Azione:
     avviso: Callable[[Session, Innesco, int], str]
     registra: Callable[[Session, Innesco, int, str], dict]
     extra: Callable[[Session, Innesco, int], dict] | None = None
+    avvisa: bool = True
+    genere: str = "innesco"
 
 
 AZIONI: dict[str, Azione] = {}
@@ -120,7 +129,7 @@ def nuova_azione(a: Azione) -> Azione:
 
 def azioni() -> dict[str, Azione]:
     """I tipi di azione, con quelli dei sistemi che li portano (import locali: i sistemi usano questo modulo)."""
-    from . import regni, reputazione  # noqa: F401
+    from . import eventi, regni, reputazione  # noqa: F401
     return AZIONI
 
 
@@ -155,12 +164,15 @@ def _testo(t) -> str:
     return t
 
 
-def proprietario(i: Innesco) -> tuple[str, int]:
-    """(tipo, id) di chi possiede l'innesco."""
-    return next((t, getattr(i, c)) for t, c in PROPRIETARI.items() if getattr(i, c) is not None)
+def proprietario(i: Innesco) -> tuple[str, int | None]:
+    """(tipo, id) di chi possiede l'innesco; («mondo», None) per un evento del mondo (D383)."""
+    return next(((t, getattr(i, c)) for t, c in PROPRIETARI.items() if c and getattr(i, c) is not None),
+                (MONDO, None))
 
 
 def _proprietario_valido(db: Session, tipo: str, pid) -> None:
+    if tipo == MONDO:
+        return
     if tipo == "organizzazione":
         if per_id(db, Regno, pid) is None:
             raise InnescoNonValido("Organizzazione non trovata.")
@@ -197,6 +209,8 @@ def _imposta_bersaglio(db: Session, i: Innesco, b) -> None:
 
 def nome_entita(db: Session, tipo: str | None, eid) -> str:
     """Il nome di chi possiede un innesco o del bersaglio, per id; "" se non c'è."""
+    if tipo == MONDO:
+        return "il mondo"
     if eid is None:
         return ""
     if tipo == "pg":
@@ -238,31 +252,41 @@ def _imposta(db: Session, i: Innesco, a: Azione, campi: dict) -> None:
     for k in ("misura_id", "percentuale", "quantita"):
         if k in campi:
             setattr(i, k, campi[k])
+    if "durata_s" in campi:
+        d = campi["durata_s"]
+        i.durata_s = None if d is None else _intero(d, "La durata è un numero intero di secondi maggiore di zero.",
+                                                    minimo=1)
+    for k in ("pubblico", "avvisa"):
+        if k in campi and campi[k] is not None:
+            setattr(i, k, bool(campi[k]))
     a.valida(db, i)
 
 
 def crea(db: Session, *, azione: str, proprietario: dict, testo: str = "", prossima_ora=None, tra_s=None,
-         ogni_s=None, missione_id=None, **dati) -> Innesco:
-    """**Un innesco nuovo** (D358): l'azione, chi lo possiede ({tipo: organizzazione | vassallaggio | pg, id}), quando
-    scatta (`prossima_ora`, oppure fra `tra_s` secondi da adesso; senza nessuno dei due, alla prima ricorrenza da
-    adesso), ogni quanto, il testo, la missione da proporre e i dati dell'azione."""
+         ogni_s=None, missione_id=None, pubblico=None, avvisa=None, **dati) -> Innesco:
+    """**Un innesco nuovo** (D358): l'azione, chi lo possiede ({tipo: organizzazione | vassallaggio | pg | mondo, id};
+    il mondo senza id, D383), quando scatta (`prossima_ora`, oppure fra `tra_s` secondi da adesso; senza nessuno dei
+    due, alla prima ricorrenza da adesso), ogni quanto, il testo, la missione da proporre, se è pubblico, se avvisa il
+    Master (senza dirlo: come vuole l'azione) e i dati dell'azione."""
     a = _azione(azione)
     proprietario = proprietario or {}
     tipo = proprietario.get("tipo")
     tipo = "organizzazione" if tipo in ("regno", "gruppo") else tipo
     if tipo not in PROPRIETARI:
-        raise InnescoNonValido("Un innesco è di un'organizzazione, di un vassallaggio o di un PG.")
+        raise InnescoNonValido("Un innesco è di un'organizzazione, di un vassallaggio, di un PG o del mondo.")
     if tipo not in a.proprietari:
         raise InnescoNonValido(f"Un innesco «{a.nome}» è di: {', '.join(a.proprietari)}.")
-    pid = proprietario.get("id")
+    pid = None if tipo == MONDO else proprietario.get("id")
     _proprietario_valido(db, tipo, pid)
     ogni = _ogni(ogni_s)
     if prossima_ora is None:
         if tra_s is None and ogni is None:
             raise InnescoNonValido("Quando scatta: un'ora, fra quanti secondi, o una ricorrenza.")
         prossima_ora = _adesso(db) + _intero(tra_s if tra_s is not None else ogni, "Fra quanti secondi: un intero.")
-    i = Innesco(azione=a.nome, attivo=True, prossima_ora=0, testo="", **{PROPRIETARI[tipo]: pid})
+    i = Innesco(azione=a.nome, attivo=True, prossima_ora=0, testo="",
+                **({PROPRIETARI[tipo]: pid} if PROPRIETARI[tipo] else {}))
     _imposta(db, i, a, {"testo": testo, "prossima_ora": prossima_ora, "ogni_s": ogni, "missione_id": missione_id,
+                        "pubblico": bool(pubblico), "avvisa": a.avvisa if avvisa is None else avvisa,
                         **{k: dati.get(k) for k in DATI}})
     db.add(i)
     db.flush()
@@ -300,14 +324,16 @@ def _archiviato(db: Session, i: Innesco) -> bool:
 
 
 def scattato(db: Session, i: Innesco, adesso: int) -> int:
-    """Quante volte l'innesco è scattato e aspetta il Master (0 se è fermo o è di un'organizzazione archiviata)."""
-    return scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo and not _archiviato(db, i) else 0
+    """Quante volte l'innesco è scattato e aspetta il Master (0 se è fermo, non avvisa o è di un'organizzazione
+    archiviata)."""
+    return scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo and i.avvisa and not _archiviato(db, i) else 0
 
 
 def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
     """{id, azione, proprietario {tipo, id, nome}, regno_id, vassallaggio_id, pg {id, nome}, testo, prossima_ora,
     calendario, ogni_s, attivo, scattato, secondi_rimasti, missione {id, titolo}, bersaglio {tipo, id, nome}, delta,
-    misura {id, nome}, percentuale, quantita, dovuto}: ciò che un'azione non usa è vuoto."""
+    misura {id, nome}, percentuale, quantita, durata_s, pubblico, avvisa, dovuto}: ciò che un'azione non usa è
+    vuoto."""
     from . import tempo  # import locale: il tempo usa molti moduli
     adesso = _adesso(db) if adesso is None else adesso
     a = _azione(i.azione)
@@ -325,7 +351,8 @@ def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
            "bersaglio": {"tipo": bt, "id": bid, "nome": nome_entita(db, bt, bid)} if bt else None,
            "delta": i.delta,
            "misura": {"id": i.misura_id, "nome": catalogo.nome(db, i.misura_id) or ""} if i.misura_id else None,
-           "percentuale": i.percentuale, "quantita": i.quantita, "dovuto": None}
+           "percentuale": i.percentuale, "quantita": i.quantita, "durata_s": i.durata_s,
+           "pubblico": bool(i.pubblico), "avvisa": bool(i.avvisa), "dovuto": None}
     if a.extra is not None:
         out.update(a.extra(db, i, max(n, 1)))
     return out
@@ -371,7 +398,8 @@ def registra(db: Session, iid, *, nota: str = "") -> dict:
     adesso = _adesso(db)
     n = scattato(db, i, adesso)
     if n == 0:
-        raise InnescoConflitto("L'innesco non è ancora scattato.")
+        raise InnescoConflitto("L'innesco non è ancora scattato." if i.avvisa or not i.attivo
+                               else "L'innesco non avvisa: non c'è niente da registrare.")
     esito = _azione(i.azione).registra(db, i, n, _testo(nota))
     prossima = dopo(i.prossima_ora, i.ogni_s, adesso)
     if prossima is None:
@@ -426,7 +454,9 @@ nuova_azione(Azione("avviso", ("organizzazione", "vassallaggio", "pg"), (), _nie
 
 def _voci_calendario(db: Session, f, lettore) -> list[dict]:
     """La fonte del calendario: ogni volta che un innesco attivo scatta dentro la finestra (le ricorrenze comprese),
-    se chi guarda lo conosce. Prima dell'adesso una volta non registrata è «scattato»."""
+    se chi guarda lo conosce. Prima dell'adesso una volta non registrata è «scattato» (se avvisa). Il genere lo dice
+    l'azione (un evento è «evento», D383); con una durata la voce è un intervallo e conta anche se è cominciata prima
+    della finestra."""
     from . import calendario as CAL
     q = select(Innesco).where(Innesco.attivo.is_(True), Innesco.prossima_ora <= f.a)
     out = []
@@ -439,10 +469,15 @@ def _voci_calendario(db: Session, f, lettore) -> list[dict]:
                  "nome": nome_entita(db, pt, pid)}]
         if bt:
             ents.append({"tipo": "regno" if bt == "organizzazione" else bt, "id": bid, "nome": nome_entita(db, bt, bid)})
-        testo = f"{nome_entita(db, pt, pid)}: {i.testo or _azione(i.azione).nome}"
-        for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, f):
-            out.append(CAL.voce(db, ora, "innesco", dato=("innesco", i.id), testo=testo, entita=ents,
-                                stato="scattato" if ora <= f.adesso else ("ricorre" if i.ogni_s else "")))
+        a = _azione(i.azione)
+        testo = f"{nome_entita(db, pt, pid)}: {i.testo or a.nome}"
+        dur = i.durata_s or 0
+        da = CAL.Finestra(max(0, f.da - dur), f.a, f.adesso)  # un evento cominciato prima che dura ancora
+        for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, da):
+            stato = ("scattato" if ora <= f.adesso and i.avvisa else
+                     "ricorre" if ora > f.adesso and i.ogni_s else "")
+            out.append(CAL.voce(db, ora, a.genere, dato=("innesco", i.id), testo=testo, entita=ents, stato=stato,
+                                fine=ora + dur if dur else None))
     return out
 
 

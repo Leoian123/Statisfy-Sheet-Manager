@@ -3351,6 +3351,15 @@ L'autore (04/12), sul passo 2 dello studio del calendario ([STUDIO_CALENDARIO.md
 - **Un PG sa da sé ciò di cui è parte**: i suoi vassallaggi (da signore o da vassallo) e i loro contratti, il seggio in cui siede, gli spostamenti dei suoi possedimenti e la storia che li tocca, i cambi della sua reputazione; e **gli inneschi del suo PG**.
 - **Tutto il resto parte nascosto**: la fine dei mandati degli altri, la storia del suo regno, gli inneschi del Master. Il Master li rivela quando vuole.
 
+## D383 — Il calendario, passo 3: gli eventi
+
+L'autore (04/12), sul passo 3 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)):
+
+- **Un evento è un innesco** (D358) con l'azione «evento»: ora, ricorrenza, visione e calendario sono quelli dell'innesco. Ha in più **una durata** facoltativa (dura dal… al…) e può essere **del mondo**, senza un proprietario (la Guerra della Primavera, un festival).
+- **Quando l'orologio passa sopra un evento non succede niente**: è una nota sul calendario, che diventa passata o in corso. Il Master può segnare un suo evento **«avvisami»**: allora scattato è un avviso da registrare, come gli altri inneschi.
+- **Il giocatore propone un evento del mondo** con una richiesta; accettata, l'evento nasce del mondo e **il PG che l'ha proposto lo conosce**. Agli altri lo rivela il Master.
+- **Un evento del Master può essere pubblico**: come una relazione pubblica (D308) lo sanno tutti; il Master può negarlo a qualcuno.
+
 ---
 
 ## Scelte tecniche
@@ -5523,6 +5532,18 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5025. **Chi guarda**: il Master senza `pg_id` vede tutto; con `pg_id` come quel PG. Il giocatore guarda con un suo PG, altrimenti il primo (D371: niente unione).
 5026. **L'interfaccia della visione** conosce i tipi nuovi (`frontend/src/api/visione.ts`); il client della lettura è `frontend/src/api/calendario.ts`, per la vista del passo 4.
 5027. **I test** sono in `backend/tests/test_calendario_lettura.py`.
+
+**D383 — gli eventi (il calendario, passo 3; revisione 0088)**
+
+5030. **Un evento è un innesco** con l'azione «evento» (`app/eventi.py`): nessuna tabella nuova. La tabella `innesco` ammette un proprietario al più (nessuno = del mondo: il tipo «mondo», senza id) e ha tre colonne nuove: `durata_s`, `pubblico`, `avvisa`.
+5031. **Il mondo solo per gli eventi**: un'azione dice di chi può essere; «evento» è del mondo, di un'organizzazione o di un PG. La durata è un dato dell'azione «evento» (un'altra azione la rifiuta); al massimo cento anni di gioco.
+5032. **«Avvisami» è di ogni innesco** (`avvisa`): un'azione dice il valore di partenza (l'evento no, le altre sì; gli inneschi di prima restano sì). Senza, scattato non è un avviso, «Il tempo passa» non lo nomina e registrarlo è un 409 («non c'è niente da registrare»).
+5033. **Pubblico è di ogni innesco**: per la visione è un grado di partenza «lo sa», come una relazione pubblica.
+5034. **Nel calendario** un evento ha il genere «evento» (lo dice l'azione); con una durata è un intervallo e compare anche se è cominciato prima della finestra e dura ancora. Un evento che non avvisa non è mai «scattato»: le sue volte passate restano nel calendario.
+5035. **Gli eventi personali** li scrive il giocatore da `/api/calendario/eventi`: del suo PG, non avvisano, non pubblici; li cambia e li toglie solo lui (o il Master), e da lì non tocca gli inneschi che non sono eventi né «avvisa» e «pubblico».
+5036. **La richiesta di un evento** è una decisione «evento» (`tickets.decisione_tipo` lo ammette): l'ora si fissa quando il giocatore la propone («fra 10 giorni» da allora, non da quando il Master decide). Accettata, l'evento nasce del mondo, non avvisa, e il PG che l'ha proposto lo sa (una visione del Master, con la nota).
+5037. **Un evento del mondo con «avvisami»** compare fra gli avvisi dei regni senza regno (come un innesco di un vassallaggio senza regni); registrato non va in nessuna storia.
+5038. **L'interfaccia** per ora conosce i tipi (`api/inneschi.ts`, `api/calendario.ts`, «Evento proposto» fra le richieste, il cui contenuto si mostra e si ritocca come testo); le maschere sono del passo 4. I test sono in `backend/tests/test_calendario_eventi.py`.
 
 ## Domande aperte
 

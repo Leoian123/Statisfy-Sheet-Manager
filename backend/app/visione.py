@@ -390,6 +390,8 @@ def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
                 out.append(_Fonte("parte", ESATTO, "La conosce per la regola di partenza delle missioni (D250)."))
     elif isinstance(dat, RegnoRelazione) and dat.pubblica:
         out.append(_Fonte("partenza", ESATTO, "Una relazione pubblica: la sanno tutti (D308)."))
+    elif isinstance(dat, Innesco) and dat.pubblico:
+        out.append(_Fonte("partenza", ESATTO, "Un evento pubblico: lo sanno tutti (D383)."))
     elif isinstance(dat, TEMPO) and isinstance(oss, Character):
         from . import regni, reputazione  # import locali: leggono la visione
         perche = (reputazione.parte_di(db, oss, dat) if isinstance(dat, ReputazioneEvento)

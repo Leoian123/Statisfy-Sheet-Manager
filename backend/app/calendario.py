@@ -2,7 +2,7 @@
 sull'orologio della campagna, raccolta da chi lo possiede, mostrata a chi lo può vedere. Nessun dato copiato: ogni
 sistema registra una **fonte** (`registra_fonte(nome, fn)`), una funzione `fn(db, finestra, lettore) -> [voce]` che
 legge le sue tabelle nella finestra e chiede alla visione (`lettore.conosce`, D382) che cosa chi guarda sa. Le fonti
-di oggi: missioni (partecipazioni e scadenze), inneschi, regni (mandati, vassallaggi, relazioni, storia, posizioni),
+di oggi: missioni (partecipazioni e scadenze), inneschi ed eventi (D383), regni (mandati, vassallaggi, relazioni, storia, posizioni),
 reputazione. Un sistema nuovo aggiunge una fonte e compare nel calendario senza toccarlo.
 
 **Una voce** ha sempre la stessa forma (`voce`): {chiave, ora, fine, genere, dato: {tipo, id} (il dato della visione,
@@ -29,8 +29,8 @@ VOCI_MAX = 3000               # oltre, la lettura si tronca (`troncato`)
 PRIMA_S = 30 * GIORNO         # la finestra di partenza: un mese prima dell'adesso…
 DOPO_S = 90 * GIORNO          # …e tre mesi dopo
 
-GENERI = ("missione", "scadenza", "innesco", "mandato", "vassallaggio", "relazione", "storia", "reputazione",
-          "posizione")
+GENERI = ("missione", "scadenza", "innesco", "evento", "mandato", "vassallaggio", "relazione", "storia",
+          "reputazione", "posizione")
 
 
 class CalendarioNonValido(ValueError):
@@ -111,7 +111,7 @@ def leggi(db: Session, lettore: Any, *, da: int | None = None, a: int | None = N
     """**La lettura unica** (D382): {adesso, da, a, voci, troncato}. Le voci in ordine di ora; ognuna con la data
     letta nei calendari. `generi` e `entita` filtrano (una voce passa se tocca una delle entità)."""
     from . import calendari
-    from . import inneschi, missioni, regni, reputazione  # noqa: F401 (le fonti si registrano all'import)
+    from . import eventi, inneschi, missioni, regni, reputazione  # noqa: F401 (le fonti si registrano all'import)
     f = finestra(db, da, a)
     for g in generi or []:
         if g not in GENERI:

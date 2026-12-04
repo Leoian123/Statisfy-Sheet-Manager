@@ -4,8 +4,10 @@ Master.
 - `GET /api/inneschi?azione=&organizzazione_id=&vassallaggio_id=&pg_id=`: {ora_gioco, azioni, inneschi, avvisi}, gli
   inneschi filtrati (la vista della reputazione chiede `azione=reputazione`; quelle dei regni li ricevono anche nel
   dettaglio di un regno e nel contratto di un vassallaggio) e, fra loro, quelli scattati (`avvisi`, con il testo);
-- `POST /api/inneschi` {azione, proprietario: {tipo: organizzazione | vassallaggio | pg, id}, testo, prossima_ora |
-  tra_s, ogni_s, missione_id, e i dati dell'azione: bersaglio {tipo, id}, delta, misura_id, percentuale, quantita};
+- `POST /api/inneschi` {azione, proprietario: {tipo: organizzazione | vassallaggio | pg | mondo, id}, testo,
+  prossima_ora | tra_s, ogni_s, missione_id, pubblico, avvisa, e i dati dell'azione: bersaglio {tipo, id}, delta,
+  misura_id, percentuale, quantita, durata_s}. Un evento (azione «evento», D383) può essere del mondo (senza id);
+  `avvisa` vuoto = come vuole l'azione (un evento non avvisa);
 - `PATCH /api/inneschi/{id}` (i campi inviati, anche vuoti), `DELETE /api/inneschi/{id}`;
 - `POST /api/inneschi/{id}/registra` {nota}: l'azione fa il suo effetto, una volta per scatto. {innesco, scatti, e
   l'esito dell'azione: `dovuto` per un contratto, `riga` per la reputazione}.
@@ -42,8 +44,8 @@ def _fai(db: Session, fn, *args, **kw):
 
 class Chi(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["organizzazione", "regno", "gruppo", "vassallaggio", "pg"]
-    id: int
+    tipo: Literal["organizzazione", "regno", "gruppo", "vassallaggio", "pg", "mondo"]
+    id: int | None = None  # il mondo non ha id (D383)
 
 
 class Bersaglio(BaseModel):
@@ -63,6 +65,9 @@ class Dati(BaseModel):
     misura_id: int | None = None
     percentuale: float | None = Field(None, ge=0)
     quantita: float | None = Field(None, ge=0)
+    durata_s: int | None = Field(None, ge=1)
+    pubblico: bool | None = None
+    avvisa: bool | None = None
 
 
 class InnescoIn(Dati):

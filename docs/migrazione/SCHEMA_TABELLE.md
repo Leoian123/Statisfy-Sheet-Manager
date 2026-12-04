@@ -536,12 +536,16 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `misura_id` | INTEGER | sì |  | → `voce.id` |
 | `percentuale` | FLOAT | sì |  |  |
 | `quantita` | FLOAT | sì |  |  |
+| `durata_s` | INTEGER | sì |  |  |
+| `pubblico` | BOOLEAN | no | 0 |  |
+| `avvisa` | BOOLEAN | no | 1 |  |
 
 - CHECK `ck_innesco_bersaglio`: `(bersaglio_npc_id IS NOT NULL) + (bersaglio_dio_id IS NOT NULL) + (bersaglio_regno_id IS NOT NULL) <= 1`
 - CHECK `ck_innesco_delta`: `delta IS NULL OR delta <> 0`
 - CHECK `ck_innesco_dovuto`: `(percentuale IS NULL) OR (quantita IS NULL)`
+- CHECK `ck_innesco_durata_s`: `durata_s IS NULL OR durata_s > 0`
 - CHECK `ck_innesco_ogni_s`: `ogni_s IS NULL OR ogni_s > 0`
-- CHECK `ck_innesco_proprietario`: `(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) = 1`
+- CHECK `ck_innesco_proprietario`: `(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) <= 1`
 - INDEX `ix_innesco_pg_id`: `pg_id`
 - INDEX `ix_innesco_regno_id`: `regno_id`
 - INDEX `ix_innesco_vassallaggio_id`: `vassallaggio_id`
@@ -1962,7 +1966,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_tickets_autore_tipo`: `autore_tipo IS NULL OR autore_tipo IN ('giocatore', 'master', 'sistema', 'modello')`
 - CHECK `ck_tickets_decisione_kind`: `(decisione_tipo IS NULL) = (kind <> 'decisione')`
-- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo', 'missione')`
+- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo', 'missione', 'evento')`
 - INDEX `ix_tickets_archived_at`: `archived_at`
 - INDEX `ix_tickets_author_id`: `author_id`
 - INDEX `ix_tickets_decisione_tipo`: `decisione_tipo`

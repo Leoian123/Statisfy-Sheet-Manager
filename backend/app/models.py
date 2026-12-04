@@ -23,8 +23,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up", "incantesimo", "missione")  # D6, D13 (revisione 0053): anche la proposta di un
-# incantesimo; D254 (revisione 0060): la missione che un giocatore propone
+                   "class_up", "incantesimo", "missione", "evento")  # D6, D13 (revisione 0053): anche la proposta
+# di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088): l'evento del
+# mondo che un giocatore propone
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
@@ -2770,16 +2771,19 @@ class Innesco(Base):
     """**Un innesco, uno solo per tutti i sistemi** (D358, revisione 0075; scelte tecniche 4550–4569). Quando scatta
     (`prossima_ora` sull'orologio della campagna, D261) e ogni quanto (`ogni_s`; vuota = una volta), attivo o fermo
     (`attivo`: falso quando è finito o il Master lo ha fermato), il testo, e chi lo possiede per id: un'organizzazione
-    (`regno_id`: un regno, una gilda, un party), un vassallaggio (il contratto, D306) o un PG; esattamente uno.
+    (`regno_id`: un regno, una gilda, un party), un vassallaggio (il contratto, D306) o un PG; al più uno (D383).
     **L'effetto è un'azione verso un'entità per id** (`azione`, il nome di un tipo di azione di app/inneschi.py, con i
     suoi dati): `avviso` (solo il testo e la missione da proporre, D302), `dovuto` (il contratto di un vassallaggio:
     la misura, la `percentuale` del dominio del vassallo oppure una `quantita`, D306), `reputazione` (la reputazione
     del PG verso il bersaglio cambia di `delta`, D335). Un sistema nuovo aggiunge un tipo di azione, non una tabella.
-    Scattato è un avviso finché il Master non lo registra (app/inneschi.py). `missione_id`: la missione da proporre."""
+    Scattato è un avviso finché il Master non lo registra (app/inneschi.py). `missione_id`: la missione da proporre.
+    D383 (revisione 0088): senza proprietario è **del mondo** (un evento); `durata_s` quanto dura (un evento);
+    `pubblico` lo sanno tutti (come una relazione pubblica); `avvisa` falso = scattato non è un avviso per il Master."""
     __tablename__ = "innesco"
     __table_args__ = (
-        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) = 1",
+        CheckConstraint("(regno_id IS NOT NULL) + (vassallaggio_id IS NOT NULL) + (pg_id IS NOT NULL) <= 1",
                         name="proprietario"),
+        CheckConstraint("durata_s IS NULL OR durata_s > 0", name="durata_s"),
         CheckConstraint("(bersaglio_npc_id IS NOT NULL) + (bersaglio_dio_id IS NOT NULL) + "
                         "(bersaglio_regno_id IS NOT NULL) <= 1", name="bersaglio"),
         CheckConstraint("ogni_s IS NULL OR ogni_s > 0", name="ogni_s"),
@@ -2811,6 +2815,9 @@ class Innesco(Base):
     misura_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     percentuale: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     quantita: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    pubblico: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    avvisa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
 
 
 class RegnoEvento(Base):

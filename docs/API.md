@@ -335,6 +335,16 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   ricorrenze comprese), mandato (la fine), vassallaggio, relazione, storia (dei regni), reputazione, posizione. `dato`
   è ciò che il Master rivela nella visione. Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
   suo PG (`pg_id`, altrimenti il primo; un PG non suo: 404) e vede ciò che quel PG sa. Oltre 3000 voci `troncato`.
+  `evento` (D383): ogni volta di un evento; con una durata `fine` è la fine, e compare anche se è cominciato prima
+  della finestra. Un evento pubblico lo sanno tutti.
+- **Gli eventi personali** (D383, `app/eventi.py`): `GET /api/calendario/eventi` → `Innesco[]` (gli eventi dei PG di
+  chi chiede). `POST /api/calendario/eventi` `{pg_id, testo, prossima_ora? | tra_s?, ogni_s?, durata_s?}` → `Innesco`
+  (201): un evento del PG, che non avvisa il Master. `PATCH /api/calendario/eventi/{id}` `{testo?, prossima_ora?,
+  ogni_s?, durata_s?}` → `Innesco`; `DELETE` (204). Un PG o un evento non suo, o un innesco che non è un evento: 404;
+  un testo vuoto o un campo in più: 422.
+- `POST /api/calendario/eventi/proposte` `{pg_id, testo, prossima_ora? | tra_s?, ogni_s?, durata_s?, pubblico?,
+  motivazione?}` → la richiesta (201), una decisione `evento` (D13) con l'ora fissata adesso. Accettata (anche
+  ritoccata), l'evento nasce del mondo, non avvisa, e il PG lo sa. Un PG non suo: 404; senza quando: 422.
 - `PUT /api/tempo/orologio` `{ora_gioco: int (0–31.622.400.000), anteprima?: bool}` → `{ora_gioco, prima, calendario,
   anteprima, scadenze: [{effetto: "scade"|"riapre", missione_id, missione, partecipazione_id, titolare, finale_id,
   finale, scade_a, calendario}], avviso: string}`: **il Master regola l'orologio** (D269), avanti o indietro. Non è
@@ -2303,25 +2313,27 @@ un'entità per id**. Scattato è un avviso (calcolato in lettura) finché il Mas
 | `reputazione` | PG | `bersaglio {tipo: npc\|dio\|organizzazione, id}`, `delta` ≠ 0 | la reputazione cambia di `delta` per scatto; `riga` |
 
 ```
-Innesco = {id; azione; proprietario: {tipo: "organizzazione"|"vassallaggio"|"pg", id, nome}; regno_id|null;
+Innesco = {id; azione; proprietario: {tipo: "organizzazione"|"vassallaggio"|"pg"|"mondo", id|null, nome}; regno_id|null;
            vassallaggio_id|null; pg: {id, nome}|null; testo; prossima_ora; calendario; ogni_s|null; attivo;
            scattato: int; secondi_rimasti|null; missione: {id, titolo}|null; bersaglio: {tipo, id, nome}|null;
-           delta|null; misura: {id, nome}|null; percentuale|null; quantita|null;
+           delta|null; misura: {id, nome}|null; percentuale|null; quantita|null; durata_s|null; pubblico; avvisa;
            dovuto: {misura_id, misura, per_volta, scatti, totale, dominio_del_vassallo|null, percentuale, quantita,
                     vassallo: Entita, signore: Entita}|null}
 ```
 
 - `GET /api/inneschi?azione=&organizzazione_id=&vassallaggio_id=&pg_id=` → `{ora_gioco, azioni: string[], inneschi:
   Innesco[], avvisi: (Innesco & {avviso: string})[]}`: le viste filtrano (la reputazione chiede
-  `azione=reputazione`). Un innesco fermo o di un'organizzazione archiviata non scatta (`scattato` 0).
-- `POST /api/inneschi` `{azione, proprietario: {tipo, id}, testo?, prossima_ora? | tra_s?, ogni_s?, missione_id?, e i
-  dati dell'azione}` → `Innesco` (201). Senza `prossima_ora` né `tra_s` scatta alla prima ricorrenza da adesso. 422
+  `azione=reputazione`). Un innesco fermo, che non avvisa o di un'organizzazione archiviata non scatta (`scattato` 0).
+- `POST /api/inneschi` `{azione, proprietario: {tipo, id?}, testo?, prossima_ora? | tra_s?, ogni_s?, missione_id?,
+  pubblico?, avvisa?, e i dati dell'azione}` → `Innesco` (201). Senza `prossima_ora` né `tra_s` scatta alla prima
+  ricorrenza da adesso. D383: l'azione `evento` (dati: `durata_s`) è anche del mondo (`{tipo: "mondo"}`, senza id);
+  `avvisa` assente = come vuole l'azione (un evento non avvisa, le altre sì); `pubblico` lo sanno tutti. 422
   per un'azione sconosciuta, un proprietario che l'azione non ammette, un dato che l'azione non usa o che manca; 404
   per un proprietario, un bersaglio o una missione che non c'è; 409 per un vassallaggio rotto.
 - `PATCH /api/inneschi/{id}` (i campi inviati, anche `null`; più `attivo`) → `Innesco`; l'azione e il proprietario
   non cambiano. `DELETE /api/inneschi/{id}` (204).
 - `POST /api/inneschi/{id}/registra` `{nota?}` → `{innesco, scatti, …l'esito dell'azione}` (`dovuto` per un contratto,
-  `riga` per la reputazione); 409 se non è ancora scattato. La prossima ora va oltre adesso; un innesco che non ricorre
+  `riga` per la reputazione); 409 se non è ancora scattato o non avvisa. La prossima ora va oltre adesso; un innesco che non ricorre
   si ferma.
 - Gli avvisi dei regni (`GET /api/regni/avvisi`, tipo `innesco`) vengono da qui: gli inneschi che non sono di un PG.
   Il dettaglio di un regno (`inneschi`) e il contratto di un vassallaggio (`contratto`) sono `Innesco[]` filtrati.
