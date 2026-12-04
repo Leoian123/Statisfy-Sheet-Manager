@@ -1,7 +1,7 @@
 # Stato del prodotto — 4 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D390** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0094**.
+Decisioni dell'autore: **D1–D394** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0096**.
 
 ## In una riga
 
@@ -29,20 +29,21 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Dadi del tavolo** | i giocatori danno i propri tiri solo se il Master lo permette | D369 |
 | **Il calendario** | calendari come dato (Aethermoor, il mondo reale); lettura unica di ciò che è datato con la visione; eventi del Master, personali e proposti; vista mese, settimana, agenda; cicli che concedono; porzioni e confronto; il tempo pigro di PNG ed esemplari; le sessioni del tavolo con l'ora di gioco; il diario datato | D379–D389 |
 | **Le routine, passo R-1** | il modello di un'abitudine del PG, l'approvazione del Master una volta, quando si fa (un innesco), i blocchi che si sovrappongono con la scelta di chi prevale | D381, D390 |
+| **La magia libera e il backlash dai dati** | il livello richiesto e lo scarto; probabilità e gravità del backlash dagli stessi punti, con pesi e soglie come regole; i fattori della situazione come modificatori di status e passive; il d100 al lancio; le fasce come status; incantesimi con quante sfere si vuole; lo status Apoteosi | D391–D394 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 1688, serie intera in parallelo (`pytest -n auto`, circa 3 minuti; vedi [TEST.md](TEST.md)).
+- **Test backend**: 1702 nella serie normale, serie intera in parallelo (`pytest -n auto`, circa 3 minuti; vedi [TEST.md](TEST.md)).
 - **Test frontend**: 315, controllo dei tipi (`npx tsc -b`) e build puliti.
 - **Revisioni del database**: ognuna provata avanti e indietro su una copia; lo schema coincide con i modelli.
 
 ## Dati veri
 
-- Il database vero (`backend/statisfy.db`) è alla **0088**: al prossimo avvio del server passerà da solo dalla 0089
-  alla 0094, con la sua copia di sicurezza.
+- Il database vero (`backend/statisfy.db`) è alla **0094**: al prossimo avvio del server passerà da solo alla 0095 e
+  alla 0096, con la sua copia di sicurezza.
 - Al rilascio sul server i dati verranno azzerati (D59): le revisioni non convertono i dati vecchi.
 
 ## Aperto
