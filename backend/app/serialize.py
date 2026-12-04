@@ -41,9 +41,12 @@ def creature_input(e: CreaturaIstanza) -> dict:
 
 
 def bearer_input(p: Character | Npc | CreaturaIstanza) -> dict:
-    """I dati per le regole di qualunque portatore: PG, PNG o esemplare di creatura."""
+    """I dati per le regole di qualunque portatore: PG, PNG o esemplare di creatura. Un PNG o un esemplare rimasto
+    indietro sull'orologio vive prima il tempo che gli manca (il tempo pigro, D388: `tempo.vivi`)."""
     if isinstance(p, Character):
         return rules_input(p)
+    from . import tempo  # import locale: tempo legge i portatori da qui
+    tempo.vivi(object_session(p), p)
     return creature_input(p) if isinstance(p, CreaturaIstanza) else npc_input(p)
 
 

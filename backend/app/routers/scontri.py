@@ -412,6 +412,8 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     if before is not None and round_passati > 0:
         passati = round_passati * rules.TURNO_SECONDI
         tempo.avanza_orologio(db, passati)
+        # D388: i combattenti hanno vissuto quei turni nello scontro: chi li legge dopo non li fa rivivere
+        tempo.ha_vissuto(db, [c.portatore for c in (caricati if caricati is not None else PM.caricati_di(db, state))])
     if before is not None:
         hist = list(s.history or [])
         voce = {"stato": before, "tabelle": tabelle} if tabelle is not None else {"stato": before}

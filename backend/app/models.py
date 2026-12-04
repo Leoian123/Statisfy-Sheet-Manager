@@ -2963,3 +2963,23 @@ class Porzione(Base):
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
                                               index=True)
     creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class TempoVissuto(Base):
+    """**Fino a che ora del mondo ha vissuto** un PNG o un esemplare di creatura (D205, D379, D388; revisione 0092): il
+    tempo pigro. Una riga per portatore (`npc_id` o `creatura_id`); `ora` = secondi dell'orologio della campagna. Chi
+    lo legge quando l'orologio è più avanti gli fa vivere il tempo che manca, come un riposo (`tempo.vivi`). Sta in
+    una tabella sua perché recuperare il tempo non è cambiare il PNG (la sua versione, il blocco ottimistico, resta
+    quella). Nasce con il portatore, all'ora di gioco di allora."""
+    __tablename__ = "tempo_vissuto"
+    __table_args__ = (
+        CheckConstraint("(npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1", name="portatore"),
+        CheckConstraint("ora >= 0", name="ora"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True, unique=True)
+    creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
+                                                    unique=True)
+    ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    npc: Mapped["Npc | None"] = relationship(foreign_keys=[npc_id])
+    creatura: Mapped["CreaturaIstanza | None"] = relationship(foreign_keys=[creatura_id])

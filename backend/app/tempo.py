@@ -28,6 +28,14 @@ quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
   ogni pezzo prima si rigenera e poi lo status scatta. Così il risultato non dipende da come il tempo viene diviso
   (18 secondi in una volta = 6 secondi per tre volte), nemmeno quando una risorsa arriva al massimo o a zero.
 
+**Il tempo pigro** (D205, D379, D388; studio del calendario, passo 7): PNG ed esemplari di creature ricordano fino a
+che ora del mondo hanno vissuto (`TempoVissuto`). Chi legge uno di loro (i dati per le regole, `serialize.bearer_input`,
+e gli status addosso) quando l'orologio è più avanti gli fa vivere il tempo che manca **come un riposo** (il contesto
+del «Riposo del gruppo»), con `avanza_tempo`: `vivi`. Vale per tutti quelli rimasti indietro, anche i membri del
+gruppo che il Master non ha scelto; chi il tempo l'ha già vissuto (scelto in «Il tempo passa», o in uno scontro) non lo
+rivive. Un esemplare morto non vive. L'orologio che torna indietro non toglie il tempo vissuto: si riprende a vivere
+quando l'orologio lo supera di nuovo. I PG restano come prima: vivono il tempo che il Master fa passare per loro.
+
 Chi la chiama: il Master fuori dagli scontri (routers/tempo.py) e la fine turno sulla scheda (routers/combat.py).
 Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica le stesse due reazioni con le
 stesse regole (`engine.REAZIONI_TURNO`: la rigenerazione calcolata da `risorse.per_scontro`, le durate con
@@ -37,11 +45,11 @@ from __future__ import annotations
 
 from typing import Callable
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session, object_session
 
 from . import memo, oggetti, ricariche, risorse, rules, serialize, status_istanze
-from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc
+from .models import Campaign, Character, Contesto, CreaturaIstanza, Npc, TempoVissuto
 
 
 class TempoNonValido(ValueError):
@@ -246,6 +254,20 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     ctx = db.get(Contesto, contesto_id) if contesto_id is not None else None
     if ctx is None:
         raise TempoNonValido("Contesto sconosciuto.")
+    # D388: chi è rimasto indietro vive prima il tempo che gli manca (riposando), poi questo; e lo ha vissuto
+    adesso = ora_di_gioco(db)
+    for p in portatori:
+        vivi(db, p)
+    out = _avanza(db, portatori, secondi, contesto_id)
+    for p in portatori:
+        riga = _riga(db, p)
+        if riga is not None:
+            riga.ora = max(riga.ora, adesso) + secondi
+            _visti(db)[_chiave(p)] = None  # da rileggere: l'orologio di chi chiama si muove dopo
+    return out
+
+
+def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int) -> list[dict]:
     out = []
     for p in portatori:
         esito: dict = {"portatore": p}
@@ -254,3 +276,95 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
             esito[nome] = intreccio[nome] if nome in intreccio else fn(p, serialize.bearer_input(p), secondi, contesto_id)
         out.append(esito)
     return out
+
+
+
+# ---------------------------------------------------------------- il tempo pigro (D205, D379, D388)
+
+_VISTI = "tempo.vissuti"
+_SCONTRO = "tempo.scontro"
+
+
+def _visti(db: Session) -> dict:
+    """{(tipo, id): ora a cui il portatore è già stato messo in pari in questa transazione}: chi legge spesso lo
+    stesso portatore (la scheda lo legge più volte) non rifà il conto."""
+    return db.info.setdefault(_VISTI, {})
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _dimentica(session: Session, _transazione) -> None:
+    session.info.pop(_VISTI, None)
+    session.info.pop(_SCONTRO, None)
+
+
+def _chiave(p) -> tuple[str, int]:
+    return (type(p).__name__, p.id)
+
+
+def _riga(db: Session, p) -> TempoVissuto | None:
+    """La riga del tempo vissuto di un PNG o di un esemplare (None per un PG, o se il portatore non è ancora scritto)."""
+    if not isinstance(p, (Npc, CreaturaIstanza)) or p.id is None:
+        return None
+    col = TempoVissuto.npc_id if isinstance(p, Npc) else TempoVissuto.creatura_id
+    riga = db.scalar(select(TempoVissuto).where(col == p.id))
+    if riga is None:  # un portatore di prima che si contasse (non dovrebbe esserci): vive da adesso
+        riga = TempoVissuto(**{"npc_id" if isinstance(p, Npc) else "creatura_id": p.id}, ora=ora_di_gioco(db))
+        db.add(riga)
+    return riga
+
+
+def vivi(db: Session, p) -> dict | None:
+    """**Il tempo pigro** (vedi il modulo): se l'orologio è più avanti di dove il PNG o l'esemplare ha vissuto, gli fa
+    vivere il tempo che manca nel contesto del riposo, e ora ha vissuto fino ad adesso. Un esemplare morto non vive
+    (ha vissuto lo stesso: da morto). Senza contesto del riposo resta indietro finché il Master non ne indica uno.
+    Ritorna l'esito di `avanza_tempo` per lui, o None se non c'era niente da vivere. Non salva."""
+    if not isinstance(p, (Npc, CreaturaIstanza)) or p.id is None:
+        return None
+    ora = ora_di_gioco(db)
+    visti = _visti(db)
+    if visti.get(_chiave(p)) == ora:
+        return None
+    visti[_chiave(p)] = ora  # prima del conto: il conto rilegge il portatore
+    riga = _riga(db, p)
+    if riga.ora >= ora:
+        return None
+    if (isinstance(p, CreaturaIstanza) and not p.viva) or _combatte(db, p):
+        # un morto ha vissuto da morto; chi è nello scontro aperto vive i turni dello scontro, non un riposo
+        riga.ora = ora
+        return None
+    riposo = risorse.contesto_riposo(db)
+    if riposo is None:
+        return None
+    manca = ora - riga.ora
+    riga.ora = ora
+    return _avanza(db, [p], manca, riposo["id"])[0]
+
+
+def _combatte(db: Session, p) -> bool:
+    """Il portatore è un combattente dello scontro aperto? (uno stato letto una volta per transazione)"""
+    from . import status_istanze as SI  # import locale: status_istanze legge `tempo`
+    if _SCONTRO not in db.info:
+        db.info[_SCONTRO] = SI.scontro_attivo(db)
+    return SI.in_scontro(db.info[_SCONTRO], p) is not None
+
+
+def ha_vissuto(db: Session, portatori: list) -> None:
+    """D388: questi portatori hanno vissuto fino ad adesso in un altro modo (uno scontro: il motore ha fatto passare
+    i loro turni). Chi li legge dopo non fa rivivere quel tempo."""
+    ora = ora_di_gioco(db)
+    for p in portatori:
+        riga = _riga(db, p)
+        if riga is not None:
+            riga.ora = ora
+            _visti(db)[_chiave(p)] = ora
+
+
+@event.listens_for(Session, "before_flush")
+def _nasce(session: Session, _ctx, _istanze) -> None:
+    """Un PNG o un esemplare nuovo ha vissuto fino all'ora di gioco a cui nasce."""
+    nuovi = [o for o in session.new if isinstance(o, (Npc, CreaturaIstanza))]
+    if not nuovi:
+        return
+    ora = ora_di_gioco(session)
+    for o in nuovi:
+        session.add(TempoVissuto(npc=o, ora=ora) if isinstance(o, Npc) else TempoVissuto(creatura=o, ora=ora))

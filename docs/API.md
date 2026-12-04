@@ -302,6 +302,13 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   registro del PG no («…, Veleno −30 HP, status terminati: Veleno»; per uno nascosto «altro −15 HP»).
   **D261**: l'orologio della campagna avanza degli stessi secondi; la risposta porta `ora_gioco` (l'ora nuova).
   **D268**: con `muove_orologio: false` il tempo passa solo per i portatori scelti e l'orologio resta dov'è.
+  **D388 (il tempo pigro, revisione 0092)**: un PNG o un esemplare scelto che era rimasto indietro sull'orologio vive
+  prima il tempo che gli mancava (riposando, sotto), poi questo; da lì ha vissuto fino all'ora nuova (con
+  `muove_orologio: false`, oltre l'orologio: quando il mondo lo raggiunge non rivive niente). **Chi non è scelto** non
+  resta fermo: ogni rotta che legge un PNG o un esemplare (la scheda, uno scontro, gli status, il tempo che passa) gli
+  fa vivere il tempo che manca nel contesto del «Riposo del gruppo»; una lettura che non salva lo rifà uguale alla
+  prossima. Un esemplare morto non vive. L'orologio che torna indietro non toglie il tempo vissuto. I PG restano
+  come prima.
   **D358**: `inneschi: [{id, azione, scatti, avviso}]` = gli inneschi scattati in questo passo (prima non lo erano, o
   meno volte), che aspettano il Master in `/api/inneschi`.
 - `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi, testo, date}}`: l'orologio della campagna (D261), in

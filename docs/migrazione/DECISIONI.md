@@ -3392,6 +3392,12 @@ L'autore (04/12), sul passo 6 dello studio del calendario ([STUDIO_CALENDARIO.md
 - **Un obiettivo spuntato ricorda l'ora di gioco della spunta**, da adesso in poi: diventa una voce del calendario e conta nel confronto. Quelli già spuntati restano senza.
 - **Porzioni e confronto sono solo del Master**, che può guardare anche come un PG (ciò che il PG sa).
 
+## D388 — Il calendario, passo 7: il tempo pigro
+
+L'autore (04/12), sul passo 7 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)); chiude il residuo di D205 con D379:
+
+- **Recupera chiunque sia rimasto indietro**: ogni PNG ed esemplare vivo che non ha vissuto il tempo del mondo lo vive riposando quando qualcuno lo legge, anche un membro del gruppo che il Master non ha scelto. Chi quel tempo l'ha già vissuto (scelto quando il tempo passa, o in uno scontro) non lo rivive. I PG restano come prima: vivono il tempo che il Master fa passare per loro.
+
 ---
 
 ## Scelte tecniche
@@ -5620,6 +5626,17 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5076. **Le rotte** sono sotto `/api/calendario` (`/porzioni`, `/porzioni/{id}/lettura`, `/confronto`), solo per il Master.
 5077. **Nell'interfaccia** il Master ha in Campagna → Calendario la scheda «Porzioni» (`?vista=porzioni`): l'elenco a lato, il modulo (nome, la finestra, i generi, le entità scelte fra quelle che compaiono nel calendario, «Guarda come»), la lettura (il riepilogo e le voci) e «Confronta con».
 5078. **Un conto senza inizio né fine nella finestra** (una relazione cominciata prima e ancora aperta) si scrive «in corso»; ▸ e ◂ compaiono solo se non sono zero.
+
+**D388 — il tempo pigro (il calendario, passo 7)**
+
+5080. **Fino a che ora ha vissuto** sta in una tabella sua (`tempo_vissuto`, revisione 0092), una riga per PNG o esemplare: recuperare il tempo non è cambiare il PNG, e la sua versione (il blocco ottimistico) resta quella. La riga nasce con il portatore, all'ora di gioco di allora; la revisione dà a quelli che c'erano l'ora di adesso (nessun tempo arretrato).
+5081. **«Quando qualcuno lo legge»** è la lettura dei dati per le regole (`serialize.bearer_input`) e degli status addosso (`status_istanze`): ogni via che usa lo stato di un PNG o di un esemplare passa da lì, quindi chi scrive scrive sempre su uno stato in pari. Il conto si fa una volta per transazione.
+5082. **Una lettura che non salva** (una scheda, un elenco) mostra lo stato in pari ma non lo scrive: alla prossima lettura il conto si rifà, uguale. Così due letture insieme non si pestano i piedi e non scrivono mai sopra una modifica fatta nel frattempo.
+5083. **Il tempo che manca** si vive con `avanza_tempo` nel contesto del «Riposo del gruppo» (quello con il flag, mai per nome); senza quel contesto il portatore resta indietro finché il Master non ne indica uno.
+5084. **Chi è scelto quando il tempo passa** (il Master, il riposo, il turno di un incontro) prima recupera, poi vive i secondi scelti; da lì ha vissuto fino all'ora nuova, anche oltre l'orologio se il Master non lo muove (D268).
+5085. **In uno scontro** i combattenti vivono i turni nel motore: a ogni round che fa avanzare l'orologio hanno vissuto fino all'ora nuova. Finché lo scontro è aperto non recuperano a riposo il tempo che passa fuori (il Master che lo fa passare per un altro): il loro tempo è quello dello scontro. «Annulla» che riporta indietro l'orologio non rifà vivere nulla.
+5086. **L'orologio indietro** (D269, D270) non toglie il tempo vissuto: chi ha vissuto oltre riprende a vivere quando l'orologio lo supera di nuovo.
+5087. **Un esemplare morto** non vive, ma il tempo passa anche per lui: rianimato, non recupera il tempo da morto.
 
 ## Domande aperte
 

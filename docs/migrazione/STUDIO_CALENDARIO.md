@@ -244,7 +244,7 @@ Stime in giorni di lavoro come in [STIMA_REGNI.md](STIMA_REGNI.md); i test sono 
 | 4 ✅ | La vista mese / settimana / agenda, sulla plancia del Master e nella pagina del PG (**fatto**, D384, scelte 5040–5048) | 3–4 g | medio: tutta interfaccia |
 | 5 ✅ | I cicli che concedono status (C9), anche per gli eventi che durano (**fatto**, D385, scelte 5050–5056; agli esemplari D386, scelte 5060–5066) | 2–3 g | medio: la concessione deve accendersi e spegnersi con l'orologio, anche all'indietro |
 | 6 ✅ | Le porzioni e il differenziale delle voci (**fatto**, D387, scelte 5070–5078) | 1,5–2 g | basso |
-| 7 | Il tempo pigro per creature e PNG (D205) | 2–3 g | medio: tocca il caricamento dei portatori |
+| 7 ✅ | Il tempo pigro per creature e PNG (D205) (**fatto**, D388, scelte 5080–5087) | 2–3 g | medio: tocca il caricamento dei portatori |
 | (8) | Le sessioni con l'ora di gioco, il diario datato (C11) | 0,5–1 g | basso |
 
 **Il nucleo (passi 1–4): 8–11,5 giorni. Tutto (1–8): 14–20,5 giorni.**

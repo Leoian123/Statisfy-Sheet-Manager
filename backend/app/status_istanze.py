@@ -140,6 +140,9 @@ def _righe(db: Session, p: Portatore) -> list[StatusIstanza]:
     col = getattr(StatusIstanza, COLONNA[type(p)])
     if p.id is None:
         return []
+    if not isinstance(p, Character):  # D388: il tempo pigro, prima di leggere ciò che ha addosso
+        from . import tempo  # import locale: tempo usa questo modulo
+        tempo.vivi(db, p)
     return list(memo.di_sessione(db, ("status_istanze.righe", type(p).__name__, p.id), lambda: list(db.scalars(
         select(StatusIstanza).where(col == p.id).order_by(StatusIstanza.id))), copia=False))
 
