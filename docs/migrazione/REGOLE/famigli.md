@@ -43,6 +43,8 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
   limite. — test: `test_famigli_campo.py::test_chiamare_un_pet_costa_l_azione_bonus`
 - Annullare la chiamata («Annulla») toglie il pet dallo scontro, non dal mondo. — test:
   `test_famigli_campo.py::test_annullare_la_chiamata_non_toglie_il_pet`
+- Un pet di una specie **senza statistiche proprie** entra con la vita della scala del suo livello. — test:
+  `test_famigli_campo.py::test_un_pet_senza_statistiche_entra_con_la_vita_della_scala`
 
 ## La morte (D375)
 
@@ -61,6 +63,17 @@ Fuori da questo file: come si dà e finisce uno status → [status](status.md); 
   `test_famigli_stalle.py::test_il_giocatore_affida_e_reclama_il_suo_pet`, `test_solo_i_pet_del_suo_pg`
 - Un pet **in campo** non si affida: prima si ritira. — test:
   `test_famigli_stalle.py::test_l_affidato_non_entra_in_campo_e_chi_e_in_campo_non_si_affida`
+
+## Le abilità di comando (D351, D378)
+
+- Un'abilità può avere per bersaglio **i propri pet** (es. «Comando: Attacca»): in scontro i pet in campo, fuori
+  quelli che sono con il padrone (non quelli in una stalla). Con più pet si sceglie quale, o li prende tutti se
+  l'abilità è «a tutti». — test: `test_comandi_pet.py::test_il_comando_va_al_proprio_pet_in_campo`,
+  `test_due_pet_si_sceglie_quale_o_tutti`, `test_fuori_scontro_raggiunge_i_pet_con_il_padrone`
+- **Senza pet da comandare** l'abilità si rifiuta e non costa nulla. — test:
+  `test_comandi_pet.py::test_senza_pet_si_rifiuta_e_non_costa`
+- Le **evocazioni** non sono pet; un talento con il comportamento «comanda le evocazioni» le aggiunge. — test:
+  `test_comandi_pet.py::test_le_evocazioni_non_sono_pet`, `test_un_talento_estende_il_comando_alle_evocazioni`
 
 ## Il legame (D375, D376, D377)
 

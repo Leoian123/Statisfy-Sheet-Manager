@@ -636,6 +636,12 @@ def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
     for d in definizioni(db):
         r = righe.get(d["id"])
         if r is None:
+            # D375: un esemplare senza la sua vita (un pet legato che non è mai stato in uno scontro) ha quella della
+            # scala del suo livello, come un PNG senza statistiche (D233, `della_scala`); al massimo. Non è sulle
+            # tabelle (`senza_riga`): lo scontro la scrive comunque (app/portatore_motore.py `_valori_salvati`)
+            if d["codice"] == "HP" and d["di_sistema"]:
+                out.append({**d, "attuale": None, "senza_riga": True,
+                            "max": {"base": float(rules.scala_del_livello(e.livello)["hp"]), "termini": []}})
             continue
         mx = r.massimo if r.massimo is not None else r.attuale
         out.append({**d, "attuale": r.attuale,

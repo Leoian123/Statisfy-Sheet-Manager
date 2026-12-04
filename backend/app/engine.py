@@ -559,6 +559,13 @@ def immunita_di(c: dict) -> list[int]:
     return out
 
 
+def passiva_con(c: dict, comportamento: str) -> bool:
+    """Il combattente ha adesso un'abilità passiva con quel comportamento senza dato, che non è di uno status (D378:
+    «comanda le evocazioni»), con la sua condizione d'uso vera: come `immunita_di`, da qualunque fonte venga."""
+    return any(comportamento in ((ab.get("comportamenti") or {}).get("flags") or ()) and vale_con(in_uso(c), ab)
+               for ab in c.get("abilita") or [])
+
+
 def immune_allo_status(s: dict, c: dict, sid) -> bool:
     """Il combattente è immune allo status `sid`? Sì se è immune a lui o a uno status da cui deriva: l'immunità segue
     la derivazione (D4), con l'unica funzione che la risale (`status.immune`)."""
@@ -1966,11 +1973,37 @@ def ritira_pet(state: dict, padrone_id: str, cid: str, *, costo: bool = True) ->
 
 # ---------- Bersagli ----------
 
+def propri_pet(s: dict, src: dict) -> list[dict]:
+    """**I propri pet** di chi agisce (D351, D378), vivi: i combattenti con `padrone` = lui (i pet in campo, o con il
+    padrone fuori dallo scontro); con il comportamento «comanda le evocazioni» anche le sue evocazioni."""
+    evoca = passiva_con(src, catalogo_voci.COMANDA_EVOCAZIONI)
+    return [c for c in alive(s) if c is not src and (c.get("padrone") == src["id"]
+            or (evoca and (c.get("evocazione") or {}).get("fonte") == src["id"]))]
+
+
 def pick_targets(ctx: Ctx, src: dict, eff, chosen: list[str], path: str) -> list[dict]:
     s = ctx.s
     b = eff.bersaglio
     if b.lato == "se":
         return [src]
+    if b.lato == "pet":  # D378: solo fra i propri pet; senza, l'abilità si rifiuta
+        pool = propri_pet(s, src)
+        if not pool:
+            raise EngineError(f"{src['nome']} non ha pet da comandare.")
+        picked = [s["combattenti"][x] for x in chosen if x in s["combattenti"] and s["combattenti"][x] in pool]
+        if b.forma == "singolo":
+            if picked or len(pool) == 1:
+                return (picked or pool)[:1]
+            raise EngineError("Scegli quale dei tuoi pet.")
+        if b.forma == "tutti":
+            return pool
+        if b.forma in ("area", "catena"):
+            return (picked or pool)[: b.n if b.n > 1 else len(pool)]
+        rest, out = list(pool), []
+        for k in range(min(b.n, len(rest))):
+            i = int(ctx.value(f"caso:{path}:{k}", "Pet a caso", 1, len(rest))) - 1
+            out.append(rest.pop(max(0, min(len(rest) - 1, i))))
+        return out
     hostile = b.lato == "nemico"
     side_allies = b.lato == "alleato"
     if has(src, "charme"):
@@ -2075,8 +2108,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                 "bersagli": [t["id"] for t in pick_targets(ctx, src, eff, chosen, p)]})
             ctx.log(f"{ab['nome'] if ab else 'Effetto'}: scatterà tra {eff.ritardo} turni.", "azione")
             continue
-        targets = [ev_target] if ev_target is not None and eff.bersaglio.lato != "se" and eff.bersaglio.forma == "singolo" \
-            else pick_targets(ctx, src, eff, chosen, p)
+        targets = [ev_target] if ev_target is not None and eff.bersaglio.lato not in ("se", "pet") \
+            and eff.bersaglio.forma == "singolo" else pick_targets(ctx, src, eff, chosen, p)
         if ctx.solo is not None:  # D125: chi entra a scontro iniziato, e nessun altro
             targets = [t for t in targets if t["id"] in ctx.solo]
         calo = 1.0

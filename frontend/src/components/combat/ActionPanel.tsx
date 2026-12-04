@@ -57,6 +57,8 @@ export function targetPool(b: Battle, actor: Combatant, a: CombatAbility | null)
   if (!a?.bersaglio || a.bersaglio.lato === "se") return [];
   const all = Object.values(b.state.combattenti).filter((x) => x.vivo);
   const L = a.bersaglio.lato;
+  // D378: i propri pet (e le evocazioni, che il motore accetta solo a chi ha il talento «comanda le evocazioni»)
+  if (L === "pet") return all.filter((x) => x.padrone === actor.id || x.evocazione?.fonte === actor.id);
   return all.filter((x) => L === "qualsiasi" || (L === "nemico" ? x.lato !== actor.lato : x.lato === actor.lato));
 }
 

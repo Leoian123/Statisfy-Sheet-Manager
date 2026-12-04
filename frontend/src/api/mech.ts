@@ -4,7 +4,8 @@
 export type MechEvent =
   | "al_lancio" | "inizio_turno" | "fine_turno" | "quando_colpito" | "quando_colpisce" | "uccide" | "muore"
   | "morte_alleato" | "azione_nemica" | "dopo_abilita" | "soglia_hp" | "passivo";
-export type MechSide = "se" | "alleato" | "nemico" | "qualsiasi";
+/** `pet` (D378): i propri pet di chi agisce, le abilità di comando (D351). */
+export type MechSide = "se" | "alleato" | "nemico" | "qualsiasi" | "pet";
 export type MechShape = "singolo" | "area" | "catena" | "casuale" | "tutti";
 export type MechReach = "mischia" | "distanza" | "a_vista";
 export type MechOp =

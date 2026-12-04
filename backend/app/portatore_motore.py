@@ -170,6 +170,8 @@ def _valori_salvati(ri: dict) -> tuple[dict, dict]:
     val, mx = rules.resource_values(ri), rules.resource_maxes(ri)
     att, top = {}, {}
     for r in ri.get("risorse") or []:
+        if r.get("senza_riga"):  # non è sulle tabelle (risorse.dell_esemplare): va scritta
+            continue
         att[r["id"]] = rules.num(val.get(r["code"]))
         top[r["id"]] = rules.num(mx.get(r["code"]))
     return att, top

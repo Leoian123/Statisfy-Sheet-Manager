@@ -24,7 +24,7 @@ export interface BersaglioGesto {
 }
 
 /** Il lato dell'abilità (dal suo primo effetto). */
-export type LatoAbilita = "se" | "alleato" | "nemico" | "qualsiasi";
+export type LatoAbilita = "se" | "alleato" | "nemico" | "qualsiasi" | "pet";
 
 /** La chiave di un'entità nella pagina («pg:1», «voce»). */
 export const chiaveEntita = (b: { tipo: TipoEntita; id?: number }): string => (b.tipo === "voce" ? "voce" : `${b.tipo}:${b.id}`);
@@ -32,7 +32,7 @@ export const chiaveEntita = (b: { tipo: TipoEntita; id?: number }): string => (b
 /** Il lato proposto per un bersaglio scelto: un PG sta con chi agisce, il resto contro, salvo un'abilità solo per
  *  alleati (allora è un alleato chiunque sia). Il giocatore e il Master possono sempre cambiarlo. */
 export function latoProposto(tipo: TipoEntita, lato: LatoAbilita): "alleato" | "nemico" {
-  if (lato === "se" || lato === "alleato") return "alleato";
+  if (lato === "se" || lato === "alleato" || lato === "pet") return "alleato";
   if (lato === "nemico") return "nemico";
   return tipo === "pg" ? "alleato" : "nemico";
 }

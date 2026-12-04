@@ -133,3 +133,15 @@ def test_in_campo_e_una_derivata_che_le_abilita_alzano(client, master):
     sc = _chiama(client, master, _scontro(client, master), a)
     sc = _chiama(client, master, sc, b)  # il Master, senza «oltre»: il limite è 2
     assert sc["pet"]["p1"] == {**sc["pet"]["p1"], "limite": 2, "in_campo": 2}
+
+
+def test_un_pet_senza_statistiche_entra_con_la_vita_della_scala(client, master):
+    """Un pet di una specie senza statistiche, mai stato in uno scontro, non ha la riga della vita: entra con la vita
+    della scala del suo livello, come un PNG senza statistiche (D233), non a 0 HP da morto."""
+    from app import rules
+    sid = _ok(client.post("/api/catalogo/creature", json={"nome": "Gatto d'ombra", "livello_base": 5},
+                          headers=master), 201)["id"]
+    gatto = lega(client, master, pg=KELVIN, specie_id=sid, nome="Gatto")["id"]
+    sc = _chiama(client, master, _scontro(client, master), gatto)
+    cb = sc["state"]["combattenti"][f"f{gatto}"]
+    assert cb["vivo"] is True and cb["hp"] == cb["hp_max"] == rules.scala_del_livello(5)["hp"] > 0

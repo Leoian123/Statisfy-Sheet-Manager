@@ -69,6 +69,8 @@ FLAGS = {
     "immunita": "Immune agli status indicati (e ai loro derivati) e al loro danno",
     # D192: le abilità indicate raggiungono chi possiede l'abilità ovunque si trovi
     "portata": "Le abilità indicate lo raggiungono ovunque si trovi, anche lontano da chi le usa",
+    # D378: il bersaglio «i propri pet» raggiunge anche le evocazioni di chi la possiede (app/engine.py)
+    "comanda_evocazioni": "Le abilità sui propri pet raggiungono anche le sue evocazioni",
     # D354, D372: la visione (app/visione.py)
     "percepire": "Vede i campi indicati degli altri con il grado indicato (uno in meno se la sua lettura è più bassa "
                  "della furtività dell'altro)",
@@ -387,7 +389,10 @@ PORTATA = "portata"
 # vedono quel campo di chi la possiede al più con quel grado, se non lo percepiscono. Li legge app/visione.py
 PERCEPIRE = "percepire"
 CELARE = "celare"
-COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE)
+# D378: **comanda le evocazioni** è un comportamento di un'abilità passiva, senza dato (un talento, es. di una classe
+# fra evocatore e domatore): il bersaglio «i propri pet» di chi la possiede comprende anche le sue evocazioni.
+COMANDA_EVOCAZIONI = "comanda_evocazioni"
+COMPORTAMENTI_ABILITA = (*COMPORTAMENTI, IMMUNITA, PORTATA, PERCEPIRE, CELARE, COMANDA_EVOCAZIONI)
 
 FLAG_PER_TIPO = {
     "statistica": ("fede", "fortuna", "autorita"),

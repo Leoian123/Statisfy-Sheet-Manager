@@ -2380,6 +2380,15 @@ Esemplare = {id; nome; nome_proprio: string|null;
   parte, i compagni, Analisi.
 - Nello scontro la voce della risorsa porta `vista: "legame"` e manca per chi non vede quel campo esatto.
 
+### Le abilità di comando (D351, D378)
+
+- La meccanica ammette `bersaglio.lato: "pet"` («I propri pet»; `vocab.sides`). In scontro (`/azione`,
+  `/anteprima`) i bersagli validi sono i pet in campo di chi agisce (`padrone`) e, con una passiva con il
+  comportamento `comanda_evocazioni`, le sue evocazioni. Senza pet: 422 «… non ha pet da comandare.»; con più pet e
+  un effetto singolo senza scelta: 422.
+- Nel gesto (`POST /api/gesto`) di un PG i suoi pet con lui (non affidati) entrano da soli: `bersagli` può restare
+  vuoto.
+
 ## D357, D360: la Forgia chiede solo il nome, l'elenco «Da completare» (scelte 4700–4708)
 
 - `POST /api/forge/preview` e `POST /api/forge/entries` per `classes`, `races`, `titles`: basta `{name}`. I campi che

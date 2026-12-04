@@ -234,8 +234,17 @@ def _lato_abilita(ab: dict) -> str:
 def _lato(e: dict, ab: dict) -> str:
     """Il lato del bersaglio nello stato: lo dice chi lo sceglie (`alleato`, `nemico`); altrimenti quello
     dell'abilità («qualsiasi» = nemico)."""
-    scelto = e.get("lato") or ("alleato" if _lato_abilita(ab) in ("se", "alleato") else "nemico")
+    scelto = e.get("lato") or ("alleato" if _lato_abilita(ab) in ("se", "alleato", "pet") else "nemico")
     return "alleati" if scelto == "alleato" else "nemici"
+
+
+def _pet_del_pg(db: Session, p, ab: dict) -> dict[int, CreaturaIstanza]:
+    """D378: i pet che un'abilità di comando raggiunge fuori dallo scontro: quelli vivi con il PG che agisce (non
+    affidati a una stalla, D376). Solo se un effetto ha per bersaglio i propri pet."""
+    if not isinstance(p, Character) or all(e.bersaglio.lato != "pet" for e in E.mech_of(ab).effetti):
+        return {}
+    from . import famigli  # import locale: famigli non dipende dal gesto
+    return {e.id: e for e in famigli.con_padrone(db, p) if e.viva}
 
 
 def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dict], nodi: list[int] | None = None,
@@ -266,6 +275,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dic
     r, par = paradigma(db, p, me, abilita, list(nodi or []))
     combattenti, caricati, scelti = [me], [ca] if ca is not None else [], []
     visti = {(PM.tipo_di(p), p.id): ATTORE} if p is not None else {}
+    pet = _pet_del_pg(db, p, ab)
     for i, e in enumerate(bersagli or []):
         cid = cid_bersaglio(i)
         if e.get("tipo") == "voce":
@@ -276,12 +286,19 @@ def prepara(db: Session, user: User, chi: dict, abilita: str, bersagli: list[dic
         gia = visti.get((PM.tipo_di(q), q.id))
         if gia is None:
             cb, c = PM.carica(db, q, cid=cid, lato=_lato(e, ab), tab=tab)
+            if isinstance(q, CreaturaIstanza) and q.id in pet:  # un suo pet: dalla sua parte, con lui come padrone
+                cb.update(lato=me["lato"], padrone=ATTORE)
             combattenti.append(cb)
             caricati.append(c)
             visti[(PM.tipo_di(q), q.id)] = gia = cid
         if all(x["cid"] != gia for x in scelti):
             scelti.append({"cid": gia, "entita": {"tipo": PM.tipo_di(q), "id": q.id, "nome": PM.nome_di(q)},
                            "portatore": q})
+    for i, q in enumerate(x for k, x in pet.items() if ("creatura", k) not in visti):  # D378: gli altri pet con lui
+        cb, c = PM.carica(db, q, cid=f"pet{i + 1}", lato=me["lato"], tab=tab)
+        cb["padrone"] = ATTORE
+        combattenti.append(cb)
+        caricati.append(c)
     state = PM.stato(db, combattenti)
     state["catalogo_status"] = tab
     _ipotesi(me, ab, ipotesi)

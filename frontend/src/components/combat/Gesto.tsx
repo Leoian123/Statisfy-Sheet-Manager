@@ -79,7 +79,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
   const ab = abs?.find((a) => a.id === kid) ?? null;
   const lato = (ab?.bersaglio?.lato ?? "se") as LatoAbilita;
   const bersagli = useMemo(() => scelti.map((b) => (b.tipo === "voce" ? { ...voce, lato: b.lato } : b)), [scelti, voce]);
-  const ready = !!ab && !!chi && (!serveBersaglio(lato) || bersagli.length > 0 || lato === "alleato");
+  const ready = !!ab && !!chi && (!serveBersaglio(lato) || bersagli.length > 0 || lato === "alleato" || lato === "pet");
   const corpo = useMemo(() => (chi && ab ? { chi, abilita: ab.id, nodi, bersagli } : null), [chi, ab, nodi, bersagli]);
 
   useEffect(() => {

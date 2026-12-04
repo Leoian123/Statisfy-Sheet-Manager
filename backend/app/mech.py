@@ -44,7 +44,9 @@ EVENTS = {
 }
 REACTIVE_EVENTS = {"quando_colpito", "quando_colpisce", "uccide", "muore", "morte_alleato", "azione_nemica",
                    "dopo_abilita", "soglia_hp"}
-SIDES = {"se": "Sé stesso", "alleato": "Alleato", "nemico": "Nemico", "qualsiasi": "Chiunque"}
+# D378: «pet» = i propri pet (gli esemplari legati a chi usa l'abilità e con lui; con il comportamento «comanda le
+# evocazioni» anche le sue evocazioni): le abilità di comando (D351)
+SIDES = {"se": "Sé stesso", "alleato": "Alleato", "nemico": "Nemico", "qualsiasi": "Chiunque", "pet": "I propri pet"}
 SHAPES = {"singolo": "Singolo", "area": "Area", "catena": "Catena", "casuale": "Casuali", "tutti": "Tutti"}
 REACH = {"mischia": "Mischia", "distanza": "Distanza", "a_vista": "A vista (nessun limite di portata)"}
 OPS = {
@@ -539,14 +541,15 @@ def _durata(secondi: int) -> str:
 def describe_effect(e: Effetto) -> str:
     a = e.azione
     op = a.op
-    who = {"se": "su di sé", "alleato": "a un alleato", "nemico": "a un nemico", "qualsiasi": "a un bersaglio"}[
-        e.bersaglio.lato]
+    who = {"se": "su di sé", "alleato": "a un alleato", "nemico": "a un nemico", "qualsiasi": "a un bersaglio",
+           "pet": "a un proprio pet"}[e.bersaglio.lato]
     sh = e.bersaglio.forma
+    plurale = {"alleato": "alleati", "pet": "propri pet"}.get(e.bersaglio.lato, "nemici")
     if sh == "area":
-        who = f"ad area ({'alleati' if e.bersaglio.lato == 'alleato' else 'nemici'}"
+        who = f"ad area ({plurale}"
         who += f", raggio {_n(e.bersaglio.raggio)} m)" if e.bersaglio.raggio else ")"
     elif sh == "tutti":
-        who = "a tutti gli " + ("alleati" if e.bersaglio.lato == "alleato" else "nemici")
+        who = "a tutti i propri pet" if e.bersaglio.lato == "pet" else "a tutti gli " + plurale
     elif sh == "catena":
         who = f"a catena su {e.bersaglio.n} bersagli" + (f" (−{_n(e.bersaglio.calo)}% a salto)" if e.bersaglio.calo else "")
     elif sh == "casuale":
