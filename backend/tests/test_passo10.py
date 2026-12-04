@@ -564,12 +564,15 @@ def test_revision_0019_on_an_empty_db(tmp_path):
     with eng.connect() as c:
         isp = inspect(c)
         assert {"talento", "pg_talento", "roll_talento"} <= set(isp.get_table_names())
-        assert {x["name"] for x in isp.get_check_constraints("pg_talento")} == {"ck_pg_talento_portatore", "ck_pg_talento_rarita"}
-        assert {x["name"] for x in isp.get_check_constraints("talento")} == {"ck_talento_rarita"}
+        # D413 (0101): la rarità è una foreign key verso `rarita`, non più un CHECK
+        assert {x["name"] for x in isp.get_check_constraints("pg_talento")} == {"ck_pg_talento_portatore"}
+        assert {x["name"] for x in isp.get_check_constraints("talento")} == set()
+        assert "rarita" in {fk["referred_table"] for fk in isp.get_foreign_keys("pg_talento")} and "rarita" in {fk["referred_table"] for fk in isp.get_foreign_keys("talento")}
         assert {x["name"] for x in isp.get_unique_constraints("pg_talento")} == \
             {"uq_pg_talento_pg_id_talento_id", "uq_pg_talento_npc_id_talento_id"}
         assert {(tuple(f["constrained_columns"]), f["referred_table"], f["options"].get("ondelete")) for f in isp.get_foreign_keys("pg_talento")} == \
-            {(("pg_id",), "characters", "CASCADE"), (("npc_id",), "npcs", "CASCADE"), (("talento_id",), "talento", None)}
+            {(("pg_id",), "characters", "CASCADE"), (("npc_id",), "npcs", "CASCADE"), (("talento_id",), "talento", None),
+             (("rarita",), "rarita", None)}  # D413 (0101)
         assert {(tuple(f["constrained_columns"]), f["referred_table"], f["options"].get("ondelete")) for f in isp.get_foreign_keys("roll_talento")} == \
             {(("roll_id",), "rolls", "CASCADE"), (("talento_id",), "talento", None)}
         t = Table("talento", MetaData(), autoload_with=c)
