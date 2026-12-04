@@ -5,7 +5,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sfere, statistiche, status, tempo, titoli
+from . import abilita, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -255,6 +255,7 @@ def seed(db: Session) -> None:
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
     regni.assicura_seed(db)    # D289: il mondo di partenza, lo stesso della revisione 0067 (dopo dei, monete e razze)
+    calendari.assicura_seed(db)  # D380: Aethermoor e il mondo reale, come la revisione 0086
     pcs = {id(KELVIN): _character(db, KELVIN, users["giocatore1"])}
     for o in OTHERS:
         pcs[id(o)] = _character(db, o, users[o["owner"]])

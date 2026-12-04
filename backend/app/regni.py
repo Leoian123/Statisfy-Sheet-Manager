@@ -1206,7 +1206,7 @@ def seggio_api(db: Session, s: Seggio) -> dict:
             if legge else None,
             "mandato_s": s.mandato_s, "occupante": entita_api(db, *occupante_di(db, s)),
             "insediato_ora": s.insediato_ora, "scade_ora": fine, "secondi_rimasti": inneschi.rimasti(fine, adesso),
-            "calendario": tempo.calendario(fine) if fine is not None else None,
+            "calendario": tempo.calendario(db, fine) if fine is not None else None,
             "elettori": [_elettore_api(db, e) for e in _elettori_righe(db, s)], "facolta": list(s.facolta or [])}
 
 

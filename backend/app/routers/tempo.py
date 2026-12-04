@@ -182,9 +182,9 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
 @router.get("/orologio")
 def orologio(db: Session = Depends(get_db)):
     """L'orologio della campagna (D261): {ora_gioco (secondi di gioco dall'apertura dell'MMO, D269), calendario
-    (contratto: oggi solo i secondi)}."""
+    (D380: {secondi, testo, date}, `tempo.calendario`)}."""
     ora = tempo.ora_di_gioco(db)
-    return {"ora_gioco": ora, "calendario": tempo.calendario(ora)}
+    return {"ora_gioco": ora, "calendario": tempo.calendario(db, ora)}
 
 
 class OrologioIn(BaseModel):
@@ -215,5 +215,5 @@ def regola_orologio(data: OrologioIn, db: Session = Depends(get_db)):
         except tempo.TempoNonValido as e:
             raise HTTPException(422, str(e)) from None
         db.commit()
-    return {"ora_gioco": ora, "prima": prima, "calendario": tempo.calendario(ora), "anteprima": data.anteprima,
+    return {"ora_gioco": ora, "prima": prima, "calendario": tempo.calendario(db, ora), "anteprima": data.anteprima,
             "scadenze": scadenze, "avviso": MS.avviso_scadenze(scadenze)}

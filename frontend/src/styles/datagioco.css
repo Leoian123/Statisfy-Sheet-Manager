@@ -1,0 +1,14 @@
+/* Una data di gioco in un modulo (components/DataGioco.tsx, D380): giorno, mese, anno e ora del calendario principale. */
+.dg-data { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.dg-data .input.num.mi-q { width: 4.2em; }
+.dg-data .input.dg-mese { width: auto; max-width: 14em; min-width: 0; }
+.dg-data .input.dg-anno { width: 5.6em; }
+.dg-data .input.mi-ora { width: 5.2em; }
+
+/* L'editor dei calendari (Catalogo → Calendari) */
+.cal-righe .ct-regola > .input { min-width: 0; }
+.cal-righe .ct-regola > .input.cal-nome { flex: 1 1 12ch; }
+.cal-righe .ct-regola > .input.num { flex: 0 0 6em; width: 6em; }
+.cal-rapporto { display: inline-flex; gap: 4px; align-items: center; }
+.cal-rapporto > .input.num { width: 5em; }
+.cal-letture { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }

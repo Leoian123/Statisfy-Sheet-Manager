@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contesto`, `creatura`, `creatura_istanza`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sfera`, `sfera_compatibilita`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `talento`, `tickets`, `tipo_possedimento`, `titolo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
 
 ## `abilita`
 
@@ -128,6 +128,68 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_appartenenza_pg_id`: `pg_id`
 - INDEX `ix_appartenenza_rango_id`: `rango_id`
 - INDEX `ix_appartenenza_regno_id`: `regno_id`
+
+## `calendario`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `principale` | BOOLEAN | no | 0 |  |
+| `rapporto_num` | INTEGER | no | 1 |  |
+| `rapporto_den` | INTEGER | no | 1 |  |
+| `inizio_anno` | INTEGER | no | 0 |  |
+| `inizio_giorno` | INTEGER | no | 0 |  |
+| `inizio_secondi` | INTEGER | no | 0 |  |
+| `settimana_scarto` | INTEGER | no | 0 |  |
+
+- CHECK `ck_calendario_inizio`: `inizio_anno >= 0 AND inizio_giorno >= 0 AND inizio_secondi >= 0 AND inizio_secondi < 86400`
+- CHECK `ck_calendario_rapporto`: `rapporto_num >= 1 AND rapporto_den >= 1`
+- CHECK `ck_calendario_settimana_scarto`: `settimana_scarto >= 0`
+
+## `calendario_era`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `calendario_id` | INTEGER | no |  | → `calendario.voce_id` ON DELETE CASCADE |
+| `nome` | VARCHAR(80) | no |  |  |
+| `dall_anno` | INTEGER | no |  |  |
+| `all_anno` | INTEGER | sì |  |  |
+
+- CHECK `ck_calendario_era_anni`: `dall_anno >= 0 AND (all_anno IS NULL OR all_anno > dall_anno)`
+- UNIQUE `uq_calendario_era_calendario_id_dall_anno`: `calendario_id`, `dall_anno`
+- UNIQUE `uq_calendario_era_calendario_id_nome`: `calendario_id`, `nome`
+- INDEX `ix_calendario_era_calendario_id`: `calendario_id`
+
+## `calendario_giorno`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `calendario_id` | INTEGER | no |  | → `calendario.voce_id` ON DELETE CASCADE |
+| `ordine` | INTEGER | no |  |  |
+| `nome` | VARCHAR(40) | no |  |  |
+
+- CHECK `ck_calendario_giorno_ordine`: `ordine >= 0`
+- UNIQUE `uq_calendario_giorno_calendario_id_nome`: `calendario_id`, `nome`
+- UNIQUE `uq_calendario_giorno_calendario_id_ordine`: `calendario_id`, `ordine`
+- INDEX `ix_calendario_giorno_calendario_id`: `calendario_id`
+
+## `calendario_mese`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `calendario_id` | INTEGER | no |  | → `calendario.voce_id` ON DELETE CASCADE |
+| `ordine` | INTEGER | no |  |  |
+| `nome` | VARCHAR(40) | no |  |  |
+| `giorni` | INTEGER | no |  |  |
+
+- CHECK `ck_calendario_mese_giorni`: `giorni >= 1 AND giorni <= 1000`
+- CHECK `ck_calendario_mese_ordine`: `ordine >= 0`
+- UNIQUE `uq_calendario_mese_calendario_id_nome`: `calendario_id`, `nome`
+- UNIQUE `uq_calendario_mese_calendario_id_ordine`: `calendario_id`, `ordine`
+- INDEX `ix_calendario_mese_calendario_id`: `calendario_id`
 
 ## `campaigns`
 
@@ -2091,7 +2153,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 

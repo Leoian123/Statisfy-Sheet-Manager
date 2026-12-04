@@ -36,6 +36,7 @@ from .routers import missioni as rotte_missioni
 from .routers import regni as rotte_regni
 from .routers import inneschi as rotte_inneschi
 from .routers import visione as rotte_visione
+from .routers import calendari as rotte_calendari
 from .seed import seed_if_empty
 
 
@@ -118,6 +119,7 @@ app.include_router(rotte_regni.pubblico)  # D291, D308: ciò che ogni utente sa 
 app.include_router(rotte_regni.router)  # D289–D308: i regni
 app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tutti i sistemi
 app.include_router(rotte_visione.router)  # D354, D371: la visione (chi vede che cosa)
+app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'orologio della campagna
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

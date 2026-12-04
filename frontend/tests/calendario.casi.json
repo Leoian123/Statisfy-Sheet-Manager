@@ -1,0 +1,2188 @@
+{
+ "_nota": "Casi comuni di app/calendari.py e frontend/src/lib/calendario.ts (D380): le due copie della lettura devono dare gli stessi risultati. Rigenerato con app.calendari; i test dei due lati lo leggono.",
+ "calendari": [
+  {
+   "id": 1,
+   "nome": "Calendario di Aethermoor",
+   "rapporto": {
+    "num": 1,
+    "den": 1
+   },
+   "inizio": {
+    "anno": 1844,
+    "giorno": 0,
+    "secondi": 0
+   },
+   "settimana_scarto": 0,
+   "mesi": [
+    {
+     "id": 100,
+     "nome": "Primo mese",
+     "giorni": 30
+    },
+    {
+     "id": 101,
+     "nome": "Secondo mese",
+     "giorni": 30
+    },
+    {
+     "id": 102,
+     "nome": "Terzo mese",
+     "giorni": 30
+    },
+    {
+     "id": 103,
+     "nome": "Quarto mese",
+     "giorni": 30
+    },
+    {
+     "id": 104,
+     "nome": "Quinto mese",
+     "giorni": 30
+    },
+    {
+     "id": 105,
+     "nome": "Sesto mese",
+     "giorni": 30
+    },
+    {
+     "id": 106,
+     "nome": "Settimo mese",
+     "giorni": 30
+    },
+    {
+     "id": 107,
+     "nome": "Ottavo mese",
+     "giorni": 30
+    },
+    {
+     "id": 108,
+     "nome": "Nono mese",
+     "giorni": 30
+    },
+    {
+     "id": 109,
+     "nome": "Decimo mese",
+     "giorni": 30
+    },
+    {
+     "id": 110,
+     "nome": "Undicesimo mese",
+     "giorni": 30
+    },
+    {
+     "id": 111,
+     "nome": "Dodicesimo mese",
+     "giorni": 30
+    }
+   ],
+   "settimana": [],
+   "ere": [
+    {
+     "id": 5000,
+     "nome": "Era della Genesi",
+     "dall_anno": 0,
+     "all_anno": 500
+    },
+    {
+     "id": 5001,
+     "nome": "Guerre Divine",
+     "dall_anno": 500,
+     "all_anno": 800
+    },
+    {
+     "id": 5002,
+     "nome": "Grande Alleanza",
+     "dall_anno": 1200,
+     "all_anno": 1250
+    },
+    {
+     "id": 5003,
+     "nome": "Era dei Regni",
+     "dall_anno": 1250,
+     "all_anno": 1847
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "nome": "Calendario del mondo reale",
+   "rapporto": {
+    "num": 1,
+    "den": 3
+   },
+   "inizio": {
+    "anno": 2045,
+    "giorno": 0,
+    "secondi": 0
+   },
+   "settimana_scarto": 5,
+   "mesi": [
+    {
+     "id": 200,
+     "nome": "gennaio",
+     "giorni": 31
+    },
+    {
+     "id": 201,
+     "nome": "febbraio",
+     "giorni": 28
+    },
+    {
+     "id": 202,
+     "nome": "marzo",
+     "giorni": 31
+    },
+    {
+     "id": 203,
+     "nome": "aprile",
+     "giorni": 30
+    },
+    {
+     "id": 204,
+     "nome": "maggio",
+     "giorni": 31
+    },
+    {
+     "id": 205,
+     "nome": "giugno",
+     "giorni": 30
+    },
+    {
+     "id": 206,
+     "nome": "luglio",
+     "giorni": 31
+    },
+    {
+     "id": 207,
+     "nome": "agosto",
+     "giorni": 31
+    },
+    {
+     "id": 208,
+     "nome": "settembre",
+     "giorni": 30
+    },
+    {
+     "id": 209,
+     "nome": "ottobre",
+     "giorni": 31
+    },
+    {
+     "id": 210,
+     "nome": "novembre",
+     "giorni": 30
+    },
+    {
+     "id": 211,
+     "nome": "dicembre",
+     "giorni": 31
+    }
+   ],
+   "settimana": [
+    {
+     "id": 2000,
+     "nome": "lunedì"
+    },
+    {
+     "id": 2001,
+     "nome": "martedì"
+    },
+    {
+     "id": 2002,
+     "nome": "mercoledì"
+    },
+    {
+     "id": 2003,
+     "nome": "giovedì"
+    },
+    {
+     "id": 2004,
+     "nome": "venerdì"
+    },
+    {
+     "id": 2005,
+     "nome": "sabato"
+    },
+    {
+     "id": 2006,
+     "nome": "domenica"
+    }
+   ],
+   "ere": []
+  },
+  {
+   "id": 3,
+   "nome": "Strano",
+   "rapporto": {
+    "num": 7,
+    "den": 5
+   },
+   "inizio": {
+    "anno": 12,
+    "giorno": 40,
+    "secondi": 3723
+   },
+   "settimana_scarto": 4,
+   "mesi": [
+    {
+     "id": 301,
+     "nome": "Corto",
+     "giorni": 3
+    },
+    {
+     "id": 302,
+     "nome": "Lungo",
+     "giorni": 45
+    },
+    {
+     "id": 303,
+     "nome": "Medio",
+     "giorni": 17
+    }
+   ],
+   "settimana": [
+    {
+     "id": 311,
+     "nome": "Uno"
+    },
+    {
+     "id": 312,
+     "nome": "Due"
+    },
+    {
+     "id": 313,
+     "nome": "Tre"
+    },
+    {
+     "id": 314,
+     "nome": "Quattro"
+    },
+    {
+     "id": 315,
+     "nome": "Cinque"
+    }
+   ],
+   "ere": [
+    {
+     "id": 321,
+     "nome": "Antica",
+     "dall_anno": 0,
+     "all_anno": 10
+    },
+    {
+     "id": 322,
+     "nome": "Nuova",
+     "dall_anno": 13,
+     "all_anno": null
+    }
+   ]
+  }
+ ],
+ "date": [
+  {
+   "calendario": 1,
+   "ora": -50,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "1 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 0,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "1 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 1,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 1,
+    "testo": "1 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 2,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 2,
+    "testo": "1 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 3,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 3,
+    "testo": "1 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 59,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 59,
+    "testo": "1 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 3599,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 59,
+    "secondo": 59,
+    "testo": "1 Primo mese 1844 · 00:59"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 86399,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 23,
+    "minuto": 59,
+    "secondo": 59,
+    "testo": "1 Primo mese 1844 · 23:59"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 86400,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 2,
+    "giorno_anno": 2,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "2 Primo mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 8640000,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 103,
+     "nome": "Quarto mese",
+     "ordine": 3
+    },
+    "giorno": 11,
+    "giorno_anno": 101,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "11 Quarto mese 1844 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 8669107,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 103,
+     "nome": "Quarto mese",
+     "ordine": 3
+    },
+    "giorno": 11,
+    "giorno_anno": 101,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 8,
+    "minuto": 5,
+    "secondo": 7,
+    "testo": "11 Quarto mese 1844 · 08:05"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 31103999,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1844,
+    "mese": {
+     "id": 111,
+     "nome": "Dodicesimo mese",
+     "ordine": 11
+    },
+    "giorno": 30,
+    "giorno_anno": 360,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 23,
+    "minuto": 59,
+    "secondo": 59,
+    "testo": "30 Dodicesimo mese 1844 · 23:59"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 31104000,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1845,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": {
+     "id": 5003,
+     "nome": "Era dei Regni"
+    },
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "1 Primo mese 1845 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 93312000,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1847,
+    "mese": {
+     "id": 100,
+     "nome": "Primo mese",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": null,
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "1 Primo mese 1847 · 00:00"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 123456789,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1847,
+    "mese": {
+     "id": 111,
+     "nome": "Dodicesimo mese",
+     "ordine": 11
+    },
+    "giorno": 19,
+    "giorno_anno": 349,
+    "settimana": null,
+    "era": null,
+    "ora": 21,
+    "minuto": 33,
+    "secondo": 9,
+    "testo": "19 Dodicesimo mese 1847 · 21:33"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 987654321,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1875,
+    "mese": {
+     "id": 109,
+     "nome": "Decimo mese",
+     "ordine": 9
+    },
+    "giorno": 2,
+    "giorno_anno": 272,
+    "settimana": null,
+    "era": null,
+    "ora": 4,
+    "minuto": 25,
+    "secondo": 21,
+    "testo": "2 Decimo mese 1875 · 04:25"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 2000000000,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 1908,
+    "mese": {
+     "id": 103,
+     "nome": "Quarto mese",
+     "ordine": 3
+    },
+    "giorno": 19,
+    "giorno_anno": 109,
+    "settimana": null,
+    "era": null,
+    "ora": 3,
+    "minuto": 33,
+    "secondo": 20,
+    "testo": "19 Quarto mese 1908 · 03:33"
+   }
+  },
+  {
+   "calendario": 1,
+   "ora": 31000000000,
+   "atteso": {
+    "calendario_id": 1,
+    "anno": 2840,
+    "mese": {
+     "id": 107,
+     "nome": "Ottavo mese",
+     "ordine": 7
+    },
+    "giorno": 27,
+    "giorno_anno": 237,
+    "settimana": null,
+    "era": null,
+    "ora": 7,
+    "minuto": 6,
+    "secondo": 40,
+    "testo": "27 Ottavo mese 2840 · 07:06"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": -50,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "domenica 1 gennaio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 0,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "domenica 1 gennaio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 1,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "domenica 1 gennaio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 2,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "domenica 1 gennaio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 3,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 1,
+    "testo": "domenica 1 gennaio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 59,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 19,
+    "testo": "domenica 1 gennaio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 3599,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 19,
+    "secondo": 59,
+    "testo": "domenica 1 gennaio 2045 · 00:19"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 86399,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 7,
+    "minuto": 59,
+    "secondo": 59,
+    "testo": "domenica 1 gennaio 2045 · 07:59"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 86400,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 200,
+     "nome": "gennaio",
+     "ordine": 0
+    },
+    "giorno": 1,
+    "giorno_anno": 1,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 8,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "domenica 1 gennaio 2045 · 08:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 8640000,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 201,
+     "nome": "febbraio",
+     "ordine": 1
+    },
+    "giorno": 3,
+    "giorno_anno": 34,
+    "settimana": {
+     "id": 2004,
+     "nome": "venerdì"
+    },
+    "era": null,
+    "ora": 8,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "venerdì 3 febbraio 2045 · 08:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 8669107,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 201,
+     "nome": "febbraio",
+     "ordine": 1
+    },
+    "giorno": 3,
+    "giorno_anno": 34,
+    "settimana": {
+     "id": 2004,
+     "nome": "venerdì"
+    },
+    "era": null,
+    "ora": 10,
+    "minuto": 41,
+    "secondo": 42,
+    "testo": "venerdì 3 febbraio 2045 · 10:41"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 31103999,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 203,
+     "nome": "aprile",
+     "ordine": 3
+    },
+    "giorno": 30,
+    "giorno_anno": 120,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 23,
+    "minuto": 59,
+    "secondo": 59,
+    "testo": "domenica 30 aprile 2045 · 23:59"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 31104000,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 204,
+     "nome": "maggio",
+     "ordine": 4
+    },
+    "giorno": 1,
+    "giorno_anno": 121,
+    "settimana": {
+     "id": 2000,
+     "nome": "lunedì"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "lunedì 1 maggio 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 93312000,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2045,
+    "mese": {
+     "id": 211,
+     "nome": "dicembre",
+     "ordine": 11
+    },
+    "giorno": 27,
+    "giorno_anno": 361,
+    "settimana": {
+     "id": 2002,
+     "nome": "mercoledì"
+    },
+    "era": null,
+    "ora": 0,
+    "minuto": 0,
+    "secondo": 0,
+    "testo": "mercoledì 27 dicembre 2045 · 00:00"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 123456789,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2046,
+    "mese": {
+     "id": 203,
+     "nome": "aprile",
+     "ordine": 3
+    },
+    "giorno": 22,
+    "giorno_anno": 112,
+    "settimana": {
+     "id": 2006,
+     "nome": "domenica"
+    },
+    "era": null,
+    "ora": 7,
+    "minuto": 11,
+    "secondo": 3,
+    "testo": "domenica 22 aprile 2046 · 07:11"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 987654321,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2055,
+    "mese": {
+     "id": 205,
+     "nome": "giugno",
+     "ordine": 5
+    },
+    "giorno": 10,
+    "giorno_anno": 161,
+    "settimana": {
+     "id": 2001,
+     "nome": "martedì"
+    },
+    "era": null,
+    "ora": 9,
+    "minuto": 28,
+    "secondo": 27,
+    "testo": "martedì 10 giugno 2055 · 09:28"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 2000000000,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2066,
+    "mese": {
+     "id": 201,
+     "nome": "febbraio",
+     "ordine": 1
+    },
+    "giorno": 21,
+    "giorno_anno": 52,
+    "settimana": {
+     "id": 2001,
+     "nome": "martedì"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 11,
+    "secondo": 6,
+    "testo": "martedì 21 febbraio 2066 · 01:11"
+   }
+  },
+  {
+   "calendario": 2,
+   "ora": 31000000000,
+   "atteso": {
+    "calendario_id": 2,
+    "anno": 2372,
+    "mese": {
+     "id": 208,
+     "nome": "settembre",
+     "ordine": 8
+    },
+    "giorno": 1,
+    "giorno_anno": 244,
+    "settimana": {
+     "id": 2002,
+     "nome": "mercoledì"
+    },
+    "era": null,
+    "ora": 18,
+    "minuto": 22,
+    "secondo": 13,
+    "testo": "mercoledì 1 settembre 2372 · 18:22"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": -50,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 3,
+    "testo": "Cinque 38 Lungo 12 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 0,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 3,
+    "testo": "Cinque 38 Lungo 12 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 1,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 4,
+    "testo": "Cinque 38 Lungo 12 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 2,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 5,
+    "testo": "Cinque 38 Lungo 12 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 3,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 7,
+    "testo": "Cinque 38 Lungo 12 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 59,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 1,
+    "minuto": 3,
+    "secondo": 25,
+    "testo": "Cinque 38 Lungo 12 · 01:03"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 3599,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 38,
+    "giorno_anno": 41,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": null,
+    "ora": 2,
+    "minuto": 26,
+    "secondo": 1,
+    "testo": "Cinque 38 Lungo 12 · 02:26"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 86399,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 39,
+    "giorno_anno": 42,
+    "settimana": {
+     "id": 311,
+     "nome": "Uno"
+    },
+    "era": null,
+    "ora": 10,
+    "minuto": 38,
+    "secondo": 1,
+    "testo": "Uno 39 Lungo 12 · 10:38"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 86400,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 12,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 39,
+    "giorno_anno": 42,
+    "settimana": {
+     "id": 311,
+     "nome": "Uno"
+    },
+    "era": null,
+    "ora": 10,
+    "minuto": 38,
+    "secondo": 3,
+    "testo": "Uno 39 Lungo 12 · 10:38"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 8640000,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 14,
+    "mese": {
+     "id": 303,
+     "nome": "Medio",
+     "ordine": 2
+    },
+    "giorno": 3,
+    "giorno_anno": 51,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 3,
+    "testo": "Cinque 3 Medio 14 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 8669107,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 14,
+    "mese": {
+     "id": 303,
+     "nome": "Medio",
+     "ordine": 2
+    },
+    "giorno": 3,
+    "giorno_anno": 51,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 12,
+    "minuto": 21,
+    "secondo": 12,
+    "testo": "Cinque 3 Medio 14 · 12:21"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 31103999,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 20,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 22,
+    "giorno_anno": 25,
+    "settimana": {
+     "id": 314,
+     "nome": "Quattro"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 1,
+    "testo": "Quattro 22 Lungo 20 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 31104000,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 20,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 22,
+    "giorno_anno": 25,
+    "settimana": {
+     "id": 314,
+     "nome": "Quattro"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 3,
+    "testo": "Quattro 22 Lungo 20 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 93312000,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 35,
+    "mese": {
+     "id": 303,
+     "nome": "Medio",
+     "ordine": 2
+    },
+    "giorno": 10,
+    "giorno_anno": 58,
+    "settimana": {
+     "id": 312,
+     "nome": "Due"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 1,
+    "minuto": 2,
+    "secondo": 3,
+    "testo": "Due 10 Medio 35 · 01:02"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 123456789,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 43,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 23,
+    "giorno_anno": 26,
+    "settimana": {
+     "id": 315,
+     "nome": "Cinque"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 12,
+    "minuto": 0,
+    "secondo": 27,
+    "testo": "Cinque 23 Lungo 43 · 12:00"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 987654321,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 258,
+    "mese": {
+     "id": 303,
+     "nome": "Medio",
+     "ordine": 2
+    },
+    "giorno": 6,
+    "giorno_anno": 54,
+    "settimana": {
+     "id": 313,
+     "nome": "Tre"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 16,
+    "minuto": 49,
+    "secondo": 32,
+    "testo": "Tre 6 Medio 258 · 16:49"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 2000000000,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 511,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 10,
+    "giorno_anno": 13,
+    "settimana": {
+     "id": 312,
+     "nome": "Due"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 10,
+    "minuto": 48,
+    "secondo": 43,
+    "testo": "Due 10 Lungo 511 · 10:48"
+   }
+  },
+  {
+   "calendario": 3,
+   "ora": 31000000000,
+   "atteso": {
+    "calendario_id": 3,
+    "anno": 7740,
+    "mese": {
+     "id": 302,
+     "nome": "Lungo",
+     "ordine": 1
+    },
+    "giorno": 32,
+    "giorno_anno": 35,
+    "settimana": {
+     "id": 314,
+     "nome": "Quattro"
+    },
+    "era": {
+     "id": 322,
+     "nome": "Nuova"
+    },
+    "ora": 20,
+    "minuto": 35,
+    "secondo": 23,
+    "testo": "Quattro 32 Lungo 7740 · 20:35"
+   }
+  }
+ ],
+ "inverse": [
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 59,
+   "atteso": 3540
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 23,
+   "minuto": 59,
+   "atteso": 86340
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 0,
+   "giorno": 2,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 86400
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 3,
+   "giorno": 11,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 8640000
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 3,
+   "giorno": 11,
+   "ora": 8,
+   "minuto": 5,
+   "atteso": 8669100
+  },
+  {
+   "calendario": 1,
+   "anno": 1844,
+   "mese": 11,
+   "giorno": 30,
+   "ora": 23,
+   "minuto": 59,
+   "atteso": 31103940
+  },
+  {
+   "calendario": 1,
+   "anno": 1845,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 31104000
+  },
+  {
+   "calendario": 1,
+   "anno": 1847,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 93312000
+  },
+  {
+   "calendario": 1,
+   "anno": 1847,
+   "mese": 11,
+   "giorno": 19,
+   "ora": 21,
+   "minuto": 33,
+   "atteso": 123456780
+  },
+  {
+   "calendario": 1,
+   "anno": 1875,
+   "mese": 9,
+   "giorno": 2,
+   "ora": 4,
+   "minuto": 25,
+   "atteso": 987654300
+  },
+  {
+   "calendario": 1,
+   "anno": 1908,
+   "mese": 3,
+   "giorno": 19,
+   "ora": 3,
+   "minuto": 33,
+   "atteso": 1999999980
+  },
+  {
+   "calendario": 1,
+   "anno": 2840,
+   "mese": 7,
+   "giorno": 27,
+   "ora": 7,
+   "minuto": 6,
+   "atteso": 30999999960
+  },
+  {
+   "calendario": 1,
+   "anno": -1,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 1,
+   "anno": 2000,
+   "mese": 12,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 1,
+   "anno": 2000,
+   "mese": 0,
+   "giorno": 0,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 1,
+   "anno": 2000,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 24,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 1,
+   "anno": 0,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 0
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 19,
+   "atteso": 3420
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 7,
+   "minuto": 59,
+   "atteso": 86220
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 8,
+   "minuto": 0,
+   "atteso": 86400
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 1,
+   "giorno": 3,
+   "ora": 8,
+   "minuto": 0,
+   "atteso": 8640000
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 1,
+   "giorno": 3,
+   "ora": 10,
+   "minuto": 41,
+   "atteso": 8668980
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 3,
+   "giorno": 30,
+   "ora": 23,
+   "minuto": 59,
+   "atteso": 31103820
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 4,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 31104000
+  },
+  {
+   "calendario": 2,
+   "anno": 2045,
+   "mese": 11,
+   "giorno": 27,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": 93312000
+  },
+  {
+   "calendario": 2,
+   "anno": 2046,
+   "mese": 3,
+   "giorno": 22,
+   "ora": 7,
+   "minuto": 11,
+   "atteso": 123456780
+  },
+  {
+   "calendario": 2,
+   "anno": 2055,
+   "mese": 5,
+   "giorno": 10,
+   "ora": 9,
+   "minuto": 28,
+   "atteso": 987654240
+  },
+  {
+   "calendario": 2,
+   "anno": 2066,
+   "mese": 1,
+   "giorno": 21,
+   "ora": 1,
+   "minuto": 11,
+   "atteso": 1999999980
+  },
+  {
+   "calendario": 2,
+   "anno": 2372,
+   "mese": 8,
+   "giorno": 1,
+   "ora": 18,
+   "minuto": 22,
+   "atteso": 30999999960
+  },
+  {
+   "calendario": 2,
+   "anno": -1,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 2,
+   "anno": 2000,
+   "mese": 12,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 2,
+   "anno": 2000,
+   "mese": 0,
+   "giorno": 0,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 2,
+   "anno": 2000,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 24,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 2,
+   "anno": 0,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 38,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 38,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 38,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 38,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 38,
+   "ora": 1,
+   "minuto": 3,
+   "atteso": 41
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 38,
+   "ora": 2,
+   "minuto": 26,
+   "atteso": 3598
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 39,
+   "ora": 10,
+   "minuto": 38,
+   "atteso": 86398
+  },
+  {
+   "calendario": 3,
+   "anno": 12,
+   "mese": 1,
+   "giorno": 39,
+   "ora": 10,
+   "minuto": 38,
+   "atteso": 86398
+  },
+  {
+   "calendario": 3,
+   "anno": 14,
+   "mese": 2,
+   "giorno": 3,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": 8639998
+  },
+  {
+   "calendario": 3,
+   "anno": 14,
+   "mese": 2,
+   "giorno": 3,
+   "ora": 12,
+   "minuto": 21,
+   "atteso": 8669098
+  },
+  {
+   "calendario": 3,
+   "anno": 20,
+   "mese": 1,
+   "giorno": 22,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": 31103998
+  },
+  {
+   "calendario": 3,
+   "anno": 20,
+   "mese": 1,
+   "giorno": 22,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": 31103998
+  },
+  {
+   "calendario": 3,
+   "anno": 35,
+   "mese": 2,
+   "giorno": 10,
+   "ora": 1,
+   "minuto": 2,
+   "atteso": 93311998
+  },
+  {
+   "calendario": 3,
+   "anno": 43,
+   "mese": 1,
+   "giorno": 23,
+   "ora": 12,
+   "minuto": 0,
+   "atteso": 123456770
+  },
+  {
+   "calendario": 3,
+   "anno": 258,
+   "mese": 2,
+   "giorno": 6,
+   "ora": 16,
+   "minuto": 49,
+   "atteso": 987654298
+  },
+  {
+   "calendario": 3,
+   "anno": 511,
+   "mese": 1,
+   "giorno": 10,
+   "ora": 10,
+   "minuto": 48,
+   "atteso": 1999999970
+  },
+  {
+   "calendario": 3,
+   "anno": 7740,
+   "mese": 1,
+   "giorno": 32,
+   "ora": 20,
+   "minuto": 35,
+   "atteso": 30999999984
+  },
+  {
+   "calendario": 3,
+   "anno": -1,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 2000,
+   "mese": 3,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 2000,
+   "mese": 0,
+   "giorno": 0,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 2000,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 24,
+   "minuto": 0,
+   "atteso": null
+  },
+  {
+   "calendario": 3,
+   "anno": 0,
+   "mese": 0,
+   "giorno": 1,
+   "ora": 0,
+   "minuto": 0,
+   "atteso": null
+  }
+ ]
+}

@@ -55,7 +55,7 @@ test("D248, D257: lo stato di un finale e la sua scadenza rispetto all'orologio"
   assert.equal(statoVisto({ stato: "raggiunto", pronto: false }), "raggiunto");
   assert.equal(testoScadenza({ stato: "aperto", scadenza_s: 2 * G, scade_a: 102 * G, secondi_rimasti: G + 3600 }), "scade fra 1 g 1 h");
   assert.equal(testoScadenza({ stato: "aperto", scadenza_s: 60, scade_a: 100 * G, secondi_rimasti: 0 }), "scade adesso");
-  assert.equal(testoScadenza({ stato: "scaduto", scadenza_s: G, scade_a: 101 * G + 3600, secondi_rimasti: 0 }), "scaduto (giorno 101 · 01:00)");
+  assert.equal(testoScadenza({ stato: "scaduto", scadenza_s: G, scade_a: 101 * G + 3600, secondi_rimasti: 0 }), "scaduto (Giorno 101 · 01:00)");
   assert.equal(testoScadenza({ stato: "aperto", scadenza_s: G, scade_a: null, secondi_rimasti: null }), "1 g dall'apertura");
   assert.equal(testoScadenza({ stato: "aperto", scadenza_s: null, scade_a: null, secondi_rimasti: null }), "");
 });

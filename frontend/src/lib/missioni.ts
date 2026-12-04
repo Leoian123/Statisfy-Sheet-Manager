@@ -4,6 +4,7 @@ import type {
   Avviso, CambioReputazione, Elenco, EntitaM, Finale, Membro, Missione, Obiettivo, Offerta, Partecipazione, Ricompensa,
   RicompensaIn,
 } from "../api/missioni";
+import { testoData } from "./calendario.ts";
 
 export const GIORNO = 86400;
 
@@ -17,8 +18,9 @@ export function oraDi(secondi: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
-/** «Giorno 100 · 08:05»: come si legge l'orologio della campagna (il calendario vero è un contratto, D261). */
-export const testoOrologio = (secondi: number): string => `Giorno ${giornoDi(secondi)} · ${oraDi(secondi)}`;
+/** Un'ora dell'orologio della campagna scritta con il calendario principale (D380, lib/calendario.ts): «11 Quarto
+ *  mese 1844 · 08:05»; senza calendari come prima, «Giorno 100 · 08:05». */
+export const testoOrologio = (secondi: number): string => testoData(secondi);
 
 /** I secondi dell'orologio da un giorno e un'ora scritti nel modulo («100», «08:30»); null = non valido. */
 export function secondiOrologio(giorno: string, ora: string): number | null {
@@ -54,7 +56,7 @@ export const CHIP_STATO: Record<StatoVisto, string> = { aperto: "muted", pronto:
  *  un modello. Vuoto senza scadenza. */
 export function testoScadenza(f: Pick<Finale, "stato" | "scadenza_s" | "scade_a" | "secondi_rimasti">): string {
   if (f.scade_a == null) return f.scadenza_s != null ? `${durataBreve(f.scadenza_s)} dall'apertura` : "";
-  if (f.stato === "scaduto") return `scaduto (giorno ${giornoDi(f.scade_a)} · ${oraDi(f.scade_a)})`;
+  if (f.stato === "scaduto") return `scaduto (${testoOrologio(f.scade_a)})`;
   if (f.stato === "raggiunto") return "";
   const r = f.secondi_rimasti ?? 0;
   return r > 0 ? `scade fra ${durataBreve(r)}` : "scade adesso";

@@ -16,7 +16,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D334 (revisione 0071): la scala della reputazione verso un tipo di bersaglio
               "scala_reputazione",
               # D368 (revisione 0078): l'etichetta di una meccanica («Proiettile», «Arma»), per id
-              "etichetta")
+              "etichetta",
+              # D380 (revisione 0086): un calendario, una lettura dell'orologio della campagna
+              "calendario")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -512,6 +514,73 @@ class Contesto(Base):
     __tablename__ = "contesto"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     voce: Mapped[Voce] = relationship(lazy="joined")
+
+
+# ---------- Calendari (D261, D379, D380; revisione 0086) ----------
+
+class Calendario(Base):
+    """**Un calendario** (D380): una voce del catalogo che dice come si legge l'orologio della campagna (secondi di
+    gioco dall'apertura dell'MMO, D269). `rapporto_num / rapporto_den` = secondi del calendario per secondo di gioco
+    (Aethermoor 1/1; il mondo reale della finzione 1/3: un'ora reale vale tre ore di gioco). La data all'apertura
+    dell'MMO: `inizio_anno`, `inizio_giorno` dell'anno (da 0), `inizio_secondi` del giorno. `settimana_scarto` = il
+    giorno della settimana (indice) del giorno 0 del calendario. `principale` = quello con cui lo schermo scrive le
+    date: uno solo, lo tiene app/calendari.py. La lettura è `app/calendari.py`, `data`."""
+    __tablename__ = "calendario"
+    __table_args__ = (
+        CheckConstraint("rapporto_num >= 1 AND rapporto_den >= 1", name="rapporto"),
+        CheckConstraint("inizio_anno >= 0 AND inizio_giorno >= 0 AND inizio_secondi >= 0 AND inizio_secondi < 86400",
+                        name="inizio"),
+        CheckConstraint("settimana_scarto >= 0", name="settimana_scarto"),
+    )
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    voce: Mapped[Voce] = relationship(lazy="joined")
+    principale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    rapporto_num: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    rapporto_den: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    inizio_anno: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    inizio_giorno: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    inizio_secondi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    settimana_scarto: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class CalendarioMese(Base):
+    """Un mese di un calendario (D380), nel suo `ordine` (da 0), con quanti `giorni` ha."""
+    __tablename__ = "calendario_mese"
+    __table_args__ = (UniqueConstraint("calendario_id", "ordine"), UniqueConstraint("calendario_id", "nome"),
+                      CheckConstraint("ordine >= 0", name="ordine"),
+                      CheckConstraint("giorni >= 1 AND giorni <= 1000", name="giorni"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendario_id: Mapped[int] = mapped_column(ForeignKey("calendario.voce_id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False)
+    nome: Mapped[str] = mapped_column(String(40), nullable=False)
+    giorni: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class CalendarioGiorno(Base):
+    """Un giorno della settimana di un calendario (D380), nel suo `ordine` (da 0). Un calendario può non averne."""
+    __tablename__ = "calendario_giorno"
+    __table_args__ = (UniqueConstraint("calendario_id", "ordine"), UniqueConstraint("calendario_id", "nome"),
+                      CheckConstraint("ordine >= 0", name="ordine"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendario_id: Mapped[int] = mapped_column(ForeignKey("calendario.voce_id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False)
+    nome: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class CalendarioEra(Base):
+    """Un'era di un calendario (D380): dall'anno `dall_anno` all'anno `all_anno` escluso, in cui comincia
+    l'era dopo («0–500, 500–800», come scrive l'ambientazione; vuoto: ancora aperta)."""
+    __tablename__ = "calendario_era"
+    __table_args__ = (UniqueConstraint("calendario_id", "nome"), UniqueConstraint("calendario_id", "dall_anno"),
+                      CheckConstraint("dall_anno >= 0 AND (all_anno IS NULL OR all_anno > dall_anno)", name="anni"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendario_id: Mapped[int] = mapped_column(ForeignKey("calendario.voce_id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(80), nullable=False)
+    dall_anno: Mapped[int] = mapped_column(Integer, nullable=False)
+    all_anno: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class Formula(Base):

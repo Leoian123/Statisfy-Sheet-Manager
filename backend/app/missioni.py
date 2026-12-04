@@ -148,10 +148,10 @@ def _ora_gioco(db: Session) -> int:
     return tempo.ora_di_gioco(db)
 
 
-def _calendario(secondi: int | None) -> dict | None:
-    """Un'ora di gioco come la dirà il calendario (D261, contratto: app/tempo.py, `calendario`)."""
+def _calendario(db: Session, secondi: int | None) -> dict | None:
+    """Un'ora di gioco letta dai calendari (D261, D380: app/tempo.py, `calendario`)."""
     from . import tempo
-    return tempo.calendario(secondi) if secondi is not None else None
+    return tempo.calendario(db, secondi) if secondi is not None else None
 
 
 # ---------------------------------------------------------------- i dati in ingresso (le rotte li validano)
@@ -779,7 +779,7 @@ def _finale_api(db: Session, f: MissioneFinale, missioni_note=None, ora: int | N
     return {"id": f.id, "titolo": f.titolo, "descrizione": f.descrizione, "ordine": f.ordine,
             "fallimento": f.fallimento, "committente": _committente_api(db, f), "segreto": f.segreto,
             "rivelato": f.rivelato_at is not None, "scadenza_s": f.scadenza_s, "scade_a": f.scade_a,
-            "secondi_rimasti": _secondi_rimasti(f, ora), "calendario": _calendario(f.scade_a),
+            "secondi_rimasti": _secondi_rimasti(f, ora), "calendario": _calendario(db, f.scade_a),
             "stato": _stato_finale(f), "scadenza_vista": f.scadenza_vista,
             "condizioni": [o.id for o in cond],
             "pronto": _stato_finale(f) == "aperto" and all(o.spuntato_at for o in cond),
@@ -822,7 +822,7 @@ def _report_api(db: Session, r: MissioneReport) -> dict:
     da = _entita(db, "pg", r.da_pg_id) if r.da_pg_id is not None else {
         "tipo": "assente", "id": None, "nome": r.da_nome, "presente": False}
     return {"id": r.id, "da": da, "a": _entita(db, "pg", r.a_pg_id), "obiettivi": list(r.obiettivi or []),
-            "nota": r.nota, "creato_at": r.creato_at, "ora": r.ora, "calendario": _calendario(r.ora)}
+            "nota": r.nota, "creato_at": r.creato_at, "ora": r.ora, "calendario": _calendario(db, r.ora)}
 
 
 def _detto(ricevuti: list[MissioneReport]) -> dict[int, dict]:
@@ -1881,7 +1881,7 @@ def scadenze_attraversate(db: Session, da: int, a: int) -> list[dict]:
     for f, p in db.execute(q.order_by(MissioneFinale.scade_a, MissioneFinale.id)).all():
         out.append({"effetto": effetto, "missione_id": p.missione_id, "missione": p.missione_titolo,
                     "partecipazione_id": p.id, "titolare": _titolare_api(db, p)["nome"], "finale_id": f.id,
-                    "finale": f.titolo, "scade_a": f.scade_a, "calendario": _calendario(f.scade_a)})
+                    "finale": f.titolo, "scade_a": f.scade_a, "calendario": _calendario(db, f.scade_a)})
     return out
 
 

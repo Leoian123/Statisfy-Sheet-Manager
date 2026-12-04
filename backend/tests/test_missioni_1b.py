@@ -175,7 +175,8 @@ def test_d261_l_orologio_della_campagna_e_chi_lo_muove(client, master, p1):
     # la scadenza è un'ora dell'orologio: passata quell'ora il finale è scaduto, per chiunque passi il tempo
     p = part(dettaglio(client, master, m["id"]), pid)
     assert p["finali"][0]["scade_a"] == T0 + 3600 and p["finali"][0]["secondi_rimasti"] == 3600 - 1612
-    assert p["finali"][0]["calendario"] == {"secondi": T0 + 3600}  # D261: il calendario è un contratto
+    assert p["finali"][0]["calendario"]["secondi"] == T0 + 3600  # D261; D380: con la data letta
+    assert p["finali"][0]["calendario"]["testo"] == "11 Quarto mese 1844 · 01:00"
     passa(client, master, 2000, (ERIC,))
     p = part(dettaglio(client, master, m["id"]), pid)
     assert p["finali"][0]["stato"] == "scaduto" and p["secondi_trascorsi"] == 3612

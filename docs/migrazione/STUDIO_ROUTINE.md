@@ -1,0 +1,194 @@
+# Studio — le routine: abitudini che occupano il tempo e lo fanno contare (04/12)
+
+Richiesta dell'autore (04/12): nei giochi di ruolo con un narratore (Voyage, AI Dungeon, Claude con un regolamento
+codificato) la cosa che pesa di più sull'esperienza, soprattutto in un **MMIRPG** (Massive Multiplayer Immersive
+Roleplay Game), è la **routine**: le azioni che diventano abitudini e che al tavolo non servono. «Ogni mattina mi alzo
+e per un'ora studio il manuale di Vis», e il manuale a un certo punto finisce. «Ogni giorno passo 4 ore a farmare quel
+mob, quel dungeon, quell'azione»: a ogni routine completata vanno quantificati il bottino, l'esperienza al momento in
+cui il mob è sconfitto, le risorse spese (HP, MP, KI…). Più una routine è stabile, più i giocatori la sfrutteranno a
+danno del resto, e questo deve avere un peso nel gioco, se no è una fabbrica di esperienza e bottino senza senso. La
+routine ha una **durata** e un **ciclo di azioni**, sta sul **calendario**, e il giocatore la imposta nei tempi morti,
+come azione una tantum (una macro) o ricorrente.
+
+Si appoggia allo studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md), D379, D380). Nessun codice ancora.
+
+## 1. Che cosa c'è già (dal codice e dalle decisioni)
+
+| Pezzo | Dove | Che cosa dà alla routine |
+|---|---|---|
+| **Il gesto unico** (D224) | `app/gesto.py` | *chi* usa *quale abilità* su *quali bersagli*, stima o applica, senza interfaccia: il passo del ciclo |
+| **I contesti** (D15, D26) | `risorse.contesti` | che cosa fa il portatore in quel tempo (studio, caccia, meditazione); decidono la rigenerazione |
+| **Il tempo che passa** (D15) | `tempo.avanza_tempo` | rigenerazione, status, ricariche per la durata della routine, nel suo contesto |
+| **L'innesco ricorrente** (D358) | `app/inneschi.py` | «ogni giorno alle 7»: la ricorrenza |
+| **L'orologio e le sue reazioni** (D261) | `tempo.registra_orologio` | quando l'orologio passa sopra una routine, la routine si risolve |
+| **Il tempo pigro** (D379) | studio del calendario, C7 | chi non è al tavolo vive il tempo quando lo si legge di nuovo |
+| **L'esperienza al momento** | `rules.exp_gain(livello del PG, livello della creatura)`, `exp_for`, `exp_share` | l'esperienza contestualizzata al mob sconfitto, a quel livello |
+| **Il bottino** | `rules.make_drop_profile`, `rules.roll_drop` | il bottino tirato (oggi un profilo; gli oggetti veri sono contratto, D168) |
+| **Le specie e gli esemplari** (D344, D345) | `app/creature.py`, `app/famigli.py` | il mob è un esemplare vero, con la scheda della sua specie al suo livello |
+| **Il progresso delle abilità** (D66, D89) | `scambio_di_progresso.md` | usare un'abilità ne **conta** le volte; **il progresso lo dà solo il Master** |
+| **Le fonti e le concessioni** (D112, D113, D264) | `fonti_e_concessioni.md` | un manuale, un'abitudine: fonti che concedono |
+| **Le richieste di decisione** (D13) | `app/decisioni.py` | proposta e decisione: il programma propone, il Master decide |
+| **I dadi del server** (D369) | regola `dadi_del_tavolo` | nessuno si sceglie il tiro, neanche un client automatico |
+| **La visione** (D354) | `app/visione.py` | chi sa che cosa: anche di una routine altrui |
+
+## 2. TRIZ
+
+### Risultato finale ideale
+
+> **La routine gioca da sola le parti che al tavolo non servono, con le stesse regole del tavolo, e restituisce solo
+> ciò che conta: un resoconto vero e le decisioni che spettano al Master.** Nessun motore nuovo: è il gesto unico
+> ripetuto dentro un blocco di tempo del calendario. Il suo costo nel gioco non è una regola anti-farm scritta apposta:
+> viene dal fatto che il tempo, il mondo e l'attenzione degli altri sono finiti.
+
+### Contraddizioni e come si sciolgono
+
+**R1. La routine deve girare senza il Master, ma al tavolo è il Master che dà il progresso (D66) e decide gli esiti
+(D13).**
+*Principi: azione preliminare (10), intermediario (24).*
+Si separa **il modello** dall'**esito**:
+- Il giocatore scrive un **modello di routine** («studio il manuale di Vis, un'ora, ogni mattina»). La prima volta è una
+  richiesta: il Master la approva (o la cambia) **una volta sola**. Da lì le ripetizioni non chiedono più.
+- Ogni ripetizione produce un **esito**. Ciò che il programma sa calcolare da sé con le regole (il tempo che passa, le
+  risorse spese, i colpi, le volte che un'abilità è usata, il bottino tirato) si applica. Ciò che al tavolo spetta al
+  Master (il progresso di un'abilità, D66) diventa una **proposta** nell'esito, che il Master accetta in blocco.
+- Domani lo stesso posto lo prende una regola del Master («le routine approvate danno il progresso da sole») o un
+  LLM: è il cambio di decisore previsto da D13, senza riscrivere nulla.
+
+**R2. Ogni mob sconfitto va quantificato al momento (esperienza, bottino, risorse), ma simulare quattro ore di
+combattimenti a turni costa e non lo guarda nessuno.**
+*Principi: segmentazione (1), «fare un po' meno» (16).*
+**Un giro del ciclo è un quanto**, risolto dal gesto unico in modo «applica» su uno stato di lavoro, con i dadi del
+server:
+- il mob è un **esemplare vero** della specie scelta, al livello del luogo o della routine (D345): esperienza con
+  `exp_gain` al livello del PG *in quel momento* (se sale di livello a metà routine, i giri dopo rendono meno), bottino
+  con `roll_drop`;
+- un giro di combattimento si risolve **a scambi** fra il PG e il mob (attacco, risposta) finché uno dei due cade o
+  scatta una condizione di stop: lo strato dello scontro a turni non serve (D224: è facoltativo);
+- le risorse spese restano spese: il giro dopo parte da lì, rigenerando solo il tempo che passa nel contesto.
+
+Il resoconto non è un riassunto: è la somma dei quanti, ciascuno verificabile nel registro.
+
+**R3. I giocatori vogliono routine stabili e redditizie, ma una routine stabile e redditizia distrugge il gioco.**
+*Principi: «trasformare il danno in vantaggio» (22), qualità locale (3), retroazione (23).*
+La stabilità diventa **a doppio taglio**, con pezzi che esistono già:
+1. **L'abitudine.** Ogni ripetizione dello stesso modello fa crescere uno status «Abitudine» (D113) sul PG, con un
+   grado. Dà **efficienza** (i giri durano meno, costano meno: diventi bravo a farlo) e toglie **apprendimento** (il
+   progresso e l'esperienza proposti calano: ciò che fai sempre ti insegna sempre meno). Le curve sono regole del
+   Master. Interrompere la routine fa calare l'abitudine.
+2. **La finitezza.** Un **manuale** è una fonte (D264) che concede progresso **fino a un tetto** (un grado): arrivato
+   lì, il manuale è finito e la routine si ferma da sola («ho finito il manuale di Vis»). Una zona ha una
+   **popolazione** di una specie e un ritmo con cui si ripopola: chi la svuota trova sempre meno mob (e in un MMO gli
+   altri giocatori competono per la stessa zona).
+3. **Il costo del tempo.** La routine **occupa l'agenda** del PG sul calendario: mentre farmi le scadenze corrono,
+   gli eventi passano, il gruppo va avanti senza di te.
+4. **La prevedibilità.** Una routine fissa è un fatto del PG che altri possono sapere (la visione, D354): un agguato
+   sul sentiero di ogni mattina, un ladro che sa quando la casa è vuota, un PNG che ti aspetta. Più è stabile, più è
+   leggibile.
+5. **Il rischio.** Ogni quanto può andare male, con i dadi veri. Le condizioni di stop fermano la routine prima della
+   morte e mandano un avviso; non la rendono sicura.
+
+**R4. La routine deve risolversi anche quando il giocatore non c'è, ma il tempo non passa da solo (D15).**
+*Principio: azione preliminare (10).*
+La routine si risolve quando **l'orologio della campagna passa sopra il suo blocco** (una reazione all'orologio,
+come le scadenze) o, se il PG non era fra quelli per cui il tempo è passato, **quando qualcuno lo legge di nuovo**
+(il tempo pigro di D379, che per un PG in routine vive il tempo nel contesto della routine, non in quello del riposo).
+Il tempo non scorre da sé: lo fa scorrere il tavolo, come oggi.
+
+**R5. Il PG in routine è «via», ma il gruppo può averne bisogno adesso.**
+*Principio: separazione nel tempo.*
+Un PG in routine è **occupato** sul calendario. Il Master lo può chiamare in scena: la routine si **interrompe**, si
+risolve fino all'ultimo giro completo (i giri sono quanti: nessun mezzo giro) e il resto del blocco si libera.
+
+**R6. Il giocatore deve poter scrivere qualunque abitudine, ma il programma non deve decidere i casi (D119).**
+*Principio: universalità (6).*
+Un passo del ciclo è sempre la stessa cosa: **un gesto** (abilità, bersaglio) dentro un **contesto**, più una
+**durata**. «Studiare» è usare la skill di conoscenza di Vis con il manuale come fonte, nel contesto «studio»;
+«farmare» è usare le proprie abilità su un esemplare di una specie, nel contesto «caccia»; «meditare» è il tempo che
+passa nel contesto «meditazione». Un'attività che i pezzi non descrivono è un pezzo che manca, non un caso da scrivere:
+la si porta all'autore (D119).
+
+**R7. Il mondo deve essere finito (popolazione delle zone), ma la mappa non c'è ancora.**
+*Principio: azione preliminare (10).*
+Finché non ci sono i luoghi, la finitezza è **per fonte**: il rendimento decrescente si conta su quella specie, quel
+manuale. Quando la mappa avrà i luoghi, la popolazione diventa un dato del luogo e la fonte si sposta lì. Il modello
+della routine non cambia.
+
+### La soluzione in pezzi
+
+| Pezzo | Che cos'è | Nuovo o riusato |
+|---|---|---|
+| **Il modello di routine** | di un PG: nome, contesto, ciclo (gesti: abilità, bersaglio, fonte), durata di un giro, condizioni di stop | nuovo |
+| **L'approvazione** | la prima volta il modello è una richiesta di decisione (D13) | riusato |
+| **L'occorrenza** | un blocco sull'agenda del PG (da, a), una tantum o generata da un innesco ricorrente | nuovo, piccolo; la ricorrenza è riusata |
+| **Il risolutore dei quanti** | ripete il gesto unico su uno stato di lavoro fino alla fine del blocco o a uno stop | nuovo, sopra pezzi riusati |
+| **L'esito** | i giri, le risorse spese, gli usi contati, l'esperienza, il bottino, il progresso proposto | nuovo; una voce del calendario |
+| **L'abitudine** | uno status con un grado, efficienza e apprendimento come modificatori | riusato (status, modificatori) |
+| **La fonte con un tetto** | un manuale concede progresso fino a un grado, poi è finito | piccolo pezzo nuovo sulle concessioni |
+| **La popolazione** | quanti esemplari di una specie, e il ritmo con cui tornano: per fonte, poi per luogo | contratto con la mappa |
+
+### Due esempi
+
+**«Ogni mattina studio il manuale di Vis per un'ora.»** Modello: contesto «studio», un giro = 1 ora, gesto = la
+conoscenza di Vis con il manuale come fonte; ricorrente ogni giorno alle 7; stop «manuale finito». L'orologio passa la
+mattina: un giro, un uso contato, un progresso **proposto** (ridotto dall'abitudine). Il Master accetta l'esito nella
+plancia insieme agli altri. Quando la conoscenza arriva al tetto del manuale, la routine si ferma e lo dice.
+
+**«Ogni giorno passo 4 ore a farmare lupi.»** Modello: contesto «caccia», un giro = un lupo (la durata la dà lo
+scambio di colpi), stop «vita sotto il 40%», «MP finiti», «inventario pieno». Ogni giro: un esemplare di lupo al suo
+livello, scambi di colpi con i dadi del server, esperienza al livello del PG di quel momento, bottino tirato, risorse
+che restano spese. Dopo 4 ore: «11 lupi, 3 pelli, −420 HP, 1 avviso: fermato al nono giro del secondo giorno per vita
+bassa». La zona ha sempre meno lupi; l'abitudine rende i giri più rapidi e meno istruttivi; chi sa che Kelvin caccia
+lì ogni mattina può aspettarlo.
+
+## 3. Sforzo
+
+Stime in giorni come in [STIMA_REGNI.md](STIMA_REGNI.md), test compresi. **Dipende dal calendario**: passi 1 (le
+date), 2 (la routine è una fonte del calendario), 3 (gli inneschi ricorrenti come eventi), 7 (il tempo pigro) e
+8 (le sessioni, per il resoconto «dall'ultima sessione») dello [studio del calendario](STUDIO_CALENDARIO.md).
+
+| Passo | Contenuto | Sforzo | Rischio |
+|---|---|---|---|
+| R-1 | Modello di routine, approvazione, occorrenze sull'agenda (revisione) | 1–1,5 g | basso |
+| R-2 | Il risolutore dei quanti senza combattimento (studio, meditazione, lavoro): tempo, usi, progresso proposto, stop | 1,5–2 g | medio |
+| R-3 | L'esito: voce del calendario, accettazione in blocco del Master, avvisi | 1–1,5 g | basso |
+| R-4 | Il risolutore con combattimento: esemplari veri, scambi di colpi, esperienza e bottino al momento | 2–3 g | alto: è il motore senza scontro, va provato bene |
+| R-5 | L'abitudine e la fonte con un tetto (il manuale che finisce) | 1,5–2 g | medio |
+| R-6 | Interfaccia: impostare una routine nei tempi morti, l'agenda, il resoconto | 2–3 g | medio |
+| (R-7) | La popolazione per luogo | 1–2 g | dipende dalla mappa |
+
+**Senza combattimento (R-1, R-2, R-3, R-5, R-6): 7–10 giorni. Con il combattimento: 9–13. Con la popolazione: 10–15.**
+
+## 4. Guadagno
+
+- **Per il tavolo**: tolte le abitudini, la sessione resta per ciò che conta. Il Master non calcola più a mano «quattro
+  ore di farm»: accetta un esito.
+- **Per l'MMIRPG**: le routine sono ciò che fa vivere il mondo quando il giocatore non c'è; la finitezza e la
+  prevedibilità creano conflitto fra giocatori (zone contese, agguati) senza regole scritte apposta.
+- **Per l'LLM**: il resoconto è un insieme di fatti verificabili (giri, dadi, esperienza, bottino) da raccontare, non
+  da inventare; le decisioni restano del Master finché lui non le cede. Una routine è anche il modo più naturale per
+  un LLM di «giocare» per un giocatore assente: con i suoi modelli approvati e gli stessi limiti.
+- **Per il codice**: il risolutore dei quanti è il gesto unico ripetuto, cioè la prova che il motore funziona senza
+  schermata (headless core). Servirà anche ai PNG che vivono il loro tempo (D205) e alla simulazione del mondo.
+
+## 5. Domande (risposte in §6)
+
+1. **L'approvazione**: il Master approva un modello di routine la prima volta e poi si ripete da solo, o approva
+   ogni esito, o le routine sono libere?
+2. **Progresso ed esperienza dalle routine**: l'esperienza (che il programma sa calcolare) si applica da sola e il
+   progresso delle abilità resta una proposta al Master (D66), o anche l'esperienza è una proposta?
+3. **Il rendimento decrescente**: si conta sulla routine (lo stesso modello), sulla fonte (quel manuale, quella
+   specie) o sull'attività (il contesto: tutto lo studio)?
+4. **Il combattimento nelle routine**: si risolve a quanti in automatico (R-4), o per ora le routine sono solo
+   attività senza scontro?
+5. **La prevedibilità**: una routine è un fatto del PG che altri possono scoprire con la visione (D354), o resta
+   privata?
+
+## 6. Risposte dell'autore (04/12) — D381
+
+1. **Il modello si approva una volta**; tempo, risorse, usi, esperienza e bottino si applicano da soli; il progresso
+   delle abilità è una proposta che il Master accetta in blocco.
+2. **Il rendimento decrescente si conta sulla fonte** (quel manuale, quella specie; poi quel luogo).
+3. **Il combattimento si risolve a quanti** (R-4 entra nel piano).
+4. **Una routine si può scoprire** con la visione (partenza nulla).
+
+Il piano è quello del §3, con il combattimento: 9–13 giorni, dopo il nucleo del calendario.

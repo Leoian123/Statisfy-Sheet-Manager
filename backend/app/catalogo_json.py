@@ -61,7 +61,7 @@ TIPI_FUORI = ("regno",)
 # tipo di organizzazione.
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
-          "scala_reputazione")
+          "scala_reputazione", "calendario")
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -87,6 +87,9 @@ SATELLITI = {
     "misura_modificatore": "fonte_id",
     "fascia_reputazione": "scala_id",
     "requisito_ingresso": "tipo_id",
+    "calendario_mese": "calendario_id",
+    "calendario_giorno": "calendario_id",
+    "calendario_era": "calendario_id",
 }
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.

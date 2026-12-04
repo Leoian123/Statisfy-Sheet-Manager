@@ -318,7 +318,7 @@ def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
     out = {"id": i.id, "azione": i.azione, "proprietario": {"tipo": pt, "id": pid, "nome": nome_entita(db, pt, pid)},
            "regno_id": i.regno_id, "vassallaggio_id": i.vassallaggio_id,
            "pg": {"id": i.pg_id, "nome": nome_entita(db, "pg", i.pg_id)} if i.pg_id else None,
-           "testo": i.testo, "prossima_ora": i.prossima_ora, "calendario": tempo.calendario(i.prossima_ora),
+           "testo": i.testo, "prossima_ora": i.prossima_ora, "calendario": tempo.calendario(db, i.prossima_ora),
            "ogni_s": i.ogni_s, "attivo": bool(i.attivo), "scattato": n,
            "secondi_rimasti": rimasti(i.prossima_ora, adesso) if i.attivo else None,
            "missione": {"id": m.id, "titolo": m.titolo} if m else None,

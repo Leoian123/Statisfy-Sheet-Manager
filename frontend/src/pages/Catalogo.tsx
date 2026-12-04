@@ -1,9 +1,10 @@
 /* Catalogo del mondo (Mondo → Catalogo, solo Master): gli editor delle voci che il resto del programma indica per id.
    Statistiche · Risorse e contesti · Magia (sfere, dei, domini) · Status · Etichette (D368) · Titoli · Talenti · Classi · Razze · Oggetti ·
-   Categorie degli oggetti · Bestiario · Gruppi · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
+   Categorie degli oggetti · Bestiario · Gruppi · Calendari (D380) · Import/Export (D355) · Da completare (D360). Le abilità hanno la loro scheda
    accanto (Mondo → Abilità). Ogni editor ha il suo indirizzo: /master/catalogo/<sezione>. */
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Bestiario } from "./catalogo/Bestiario";
+import { Calendari } from "./catalogo/Calendari";
 import { CategorieOggetti, Oggetti } from "./catalogo/Oggetti";
 import { Classi } from "./catalogo/Classi";
 import { DaCompletare } from "./catalogo/DaCompletare";
@@ -35,6 +36,7 @@ const SEZIONI = [
   { key: "categorie-oggetti", label: "Categorie oggetti", titolo: "Le categorie degli oggetti: un albero con più genitori", vista: CategorieOggetti },
   { key: "bestiario", label: "Bestiario", titolo: "Le specie delle creature", vista: Bestiario },
   { key: "gruppi", label: "Gruppi", titolo: "Chi viaggia insieme: PG, PNG e creature", vista: Gruppi },
+  { key: "calendari", label: "Calendari", titolo: "Come si legge l'orologio della campagna: mesi, settimana, ere e la data all'apertura dell'MMO", vista: Calendari },
   { key: "import-export", label: "Import/Export", titolo: "Il catalogo in un file JSON: scarica, carica, prova a secco, conferma", vista: ImportExport },
 ] as const;
 

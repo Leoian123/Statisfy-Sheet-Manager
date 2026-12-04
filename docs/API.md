@@ -304,10 +304,28 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   **D268**: con `muove_orologio: false` il tempo passa solo per i portatori scelti e l'orologio resta dov'è.
   **D358**: `inneschi: [{id, azione, scatti, avviso}]` = gli inneschi scattati in questo passo (prima non lo erano, o
   meno volte), che aspettano il Master in `/api/inneschi`.
-- `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi}}`: l'orologio della campagna (D261), in secondi di gioco;
-  lo fanno avanzare anche il riposo del gruppo, il «Turno successivo» di un incontro e i round dello scontro
-  strutturato, non la fine turno sulla scheda. Il calendario (giorni, mesi, stagioni) è un contratto. Lo zero è
-  l'apertura dell'MMO: la campagna parte dal giorno 100 (8.640.000, D269).
+- `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi, testo, date}}`: l'orologio della campagna (D261), in
+  secondi di gioco; lo fanno avanzare anche il riposo del gruppo, il «Turno successivo» di un incontro e i round dello
+  scontro strutturato, non la fine turno sulla scheda. Lo zero è l'apertura dell'MMO: la campagna parte dal giorno 100
+  (8.640.000, D269). `calendario` (D380) è la lettura di quell'ora nei calendari: `testo` nel principale
+  («11 Quarto mese 1844 · 00:00»; senza calendari «Giorno 100 · 00:00»), `date` una per calendario (il principale per
+  primo): `{calendario_id, anno, mese: {id, nome, ordine}, giorno, giorno_anno, settimana: {id, nome}|null,
+  era: {id, nome}|null, ora, minuto, secondo, testo}`. Ogni rotta che dava `calendario` accanto a un'ora (scadenze,
+  inneschi, avvisi) dà questa stessa forma.
+- **I calendari** (D380, revisione 0086; `app/calendari.py`): letture dell'orologio, voci del catalogo (tipo
+  `calendario`). `GET /api/calendari` (chiunque; `?archiviati=true` solo il Master, 403 altrimenti) →
+  `[{id, nome, descrizione, principale, archiviato, rapporto: {num, den}, inizio: {anno, giorno, secondi},
+  settimana_scarto, mesi: [{id, nome, giorni}], settimana: [{id, nome}], ere: [{id, nome, dall_anno, all_anno|null}]` (la fine esclusa: l'anno in cui
+  comincia l'era dopo), `apertura: <data all'ora 0>}]`, il principale per primo. `rapporto` = secondi del calendario per secondo di gioco
+  (Aethermoor 1/1, il mondo reale 1/3). `POST /api/calendari` (Master, 201) e `PATCH /api/calendari/{id}` (Master)
+  `{nome, descrizione?, principale?, archiviato?, rapporto, inizio: {anno, mese (ordine da 0), giorno (da 1), ora?,
+  minuto?}, mesi: [{id?, nome, giorni}], settimana?: [{id?, nome}], settimana_apertura?: int|null, ere?: [{id?, nome,
+  dall_anno, all_anno|null}]}` (nel PATCH tutto facoltativo): i mesi, i giorni e le ere con `id` restano quelle righe
+  (rinominate o riordinate), senza nascono, quelle che mancano spariscono. `settimana_apertura` = l'indice del giorno
+  della settimana all'apertura (assente: resta quello di prima, se c'è ancora). Diventare principale toglie il
+  principale all'altro; il principale non si archivia né smette di esserlo da sé. 422 per nomi doppi (mesi, giorni,
+  ere, calendari), ere sovrapposte, un'apertura che non c'è. Cambiare un calendario non sposta l'orologio né le
+  scadenze: cambia come si leggono.
 - `PUT /api/tempo/orologio` `{ora_gioco: int (0–31.622.400.000), anteprima?: bool}` → `{ora_gioco, prima, calendario,
   anteprima, scadenze: [{effetto: "scade"|"riapre", missione_id, missione, partecipazione_id, titolare, finale_id,
   finale, scade_a, calendario}], avviso: string}`: **il Master regola l'orologio** (D269), avanti o indietro. Non è
@@ -2017,7 +2035,7 @@ Ricompensa = {id; testo; voce: {id, nome, tipo}|null; rarita|null; rarita_nome; 
 Obiettivo = {id; testo; ordine; conteggio: int; conteggio_totale: int|null; segreto; rivelato; spuntato; spuntato_at}
 Finale = {id; titolo; descrizione; ordine; fallimento: bool; committente: Entita & {vivo: bool}; segreto; rivelato;
           scadenza_s: int|null; scade_a: int|null /* ora dell'orologio della campagna, D261 */;
-          secondi_rimasti: int|null /* da adesso */; calendario: {secondi}|null /* contratto, D261 */;
+          secondi_rimasti: int|null /* da adesso */; calendario: {secondi, testo, date}|null /* D380 */;
           stato: "aperto"|"scaduto"|"raggiunto"; scadenza_vista;
           condizioni: int[] /* id degli obiettivi */; pronto: bool; ricompense: Ricompensa[];
           apre_missione: {id, titolo}|null}
@@ -2167,7 +2185,7 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   di 6 per ogni round passato; la fine turno sulla scheda no. «Annulla» dello scontro toglie i secondi che l'azione
   annullata aveva fatto passare (D270). Ogni volta che si muove i finali la cui ora di scadenza è passata sono
   scaduti, e quelli scaduti la cui ora torna nel futuro si riaprono (solo nelle partecipazioni aperte).
-  `GET /api/tempo/orologio` (Master) → `{ora_gioco, calendario: {secondi}}` (il calendario è un contratto);
+  `GET /api/tempo/orologio` (Master) → `{ora_gioco, calendario: {secondi, testo, date}}` (D380: i calendari);
   `PUT /api/tempo/orologio` lo regola (D269, vedi il tempo fuori dagli scontri). Parte dal giorno 100 (D269).
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.

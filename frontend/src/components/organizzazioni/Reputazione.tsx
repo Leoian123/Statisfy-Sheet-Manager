@@ -8,7 +8,7 @@ import { inneschiApi, type Innesco } from "../../api/inneschi";
 import {
   reputazioneApi, type BersaglioScala, type EventoReputazione, type RigaReputazione, type Scala,
 } from "../../api/reputazione";
-import { giornoDi, oraDi, secondiOrologio } from "../../lib/missioni";
+import { DataGioco, erroreData } from "../DataGioco";
 import {
   NOMI_BERSAGLIO, bersaglioDa, chiaveBersaglio, conSegno, erroreRettifica, erroreScala, fasceDa, fasciaDi, intero,
   testoEventoReputazione, type BozzaFascia,
@@ -195,14 +195,12 @@ function InnescoForm({ dati, bersagli, ora, onFatto, onAnnulla }: { dati: DatiOr
   const [pg, setPg] = useState<number | null>(null);
   const [bers, setBers] = useState("");
   const [delta, setDelta] = useState("");
-  const [giorno, setGiorno] = useState(String(giornoDi(ora)));
-  const [oraTesto, setOraTesto] = useState(oraDi(ora));
+  const [assoluta, setAssoluta] = useState<number | null>(ora);
   const [ogni, setOgni] = useState<number | null | undefined>(null);
   const [testo, setTesto] = useState("");
   const d = intero(delta);
-  const assoluta = secondiOrologio(giorno, oraTesto);
   const err = pg == null ? "Per quale PG?" : !bersaglioDa(bers) ? "Verso chi?" : d == null || d === undefined || d === 0 ? "Di quanto cambia (un intero diverso da zero)?"
-    : assoluta == null ? "Giorno e ora non sono validi." : ogni === undefined ? "La ricorrenza non è valida." : "";
+    : assoluta == null ? erroreData() : ogni === undefined ? "La ricorrenza non è valida." : "";
   async function crea(e: React.FormEvent) {
     e.preventDefault();
     if (err) return;
@@ -215,11 +213,8 @@ function InnescoForm({ dati, bersagli, ora, onFatto, onAnnulla }: { dati: DatiOr
       <label className="field"><span className="label">Verso</span><SceltaBersaglio bersagli={bersagli} value={bers} onChange={setBers} label="Bersaglio" disabled={busy} /></label>
       <label className="field"><span className="label">Di quanto</span>
         <input className="input num" inputMode="numeric" value={delta} placeholder="−2" disabled={busy} onChange={(e) => setDelta(e.target.value)} /></label>
-      <span className="field"><span className="label" title={`Adesso: ${quando(ora)}`}>Giorno e ora</span>
-        <span className="mi-durata">
-          <input className="input num" aria-label="Giorno" inputMode="numeric" value={giorno} disabled={busy} onChange={(e) => setGiorno(e.target.value)} />
-          <input className="input mi-ora" aria-label="Ora" value={oraTesto} disabled={busy} onChange={(e) => setOraTesto(e.target.value)} />
-        </span>
+      <span className="field"><span className="label" title={`Adesso: ${quando(ora)}`}>Quando</span>
+        <span className="mi-durata"><DataGioco ora={ora} disabled={busy} onChange={setAssoluta} etichetta="Quando scatta" /></span>
       </span>
       <label className="field"><span className="label" title="Vuota = una volta sola">Ogni</span><DurataLunga valore={null} onChange={setOgni} placeholder="una volta" label="Ricorrenza" /></label>
       <label className="field mi-largo"><span className="label">Testo (va nella storia come motivo)</span>

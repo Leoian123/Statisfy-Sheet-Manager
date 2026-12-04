@@ -2,9 +2,10 @@
    con una missione da proporre; per un vassallaggio che cosa si deve (una misura) e quanto (una percentuale del dominio
    del vassallo o una quantità). Il programma propone, il Master registra: «Registra» scrive la storia e porta
    l'innesco alla prossima ricorrenza, nessuno sposta niente da sé. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { inneschiApi, type Innesco, type InnescoCorpo, type Proprietario } from "../../api/inneschi";
-import { giornoDi, oraDi, secondiOrologio } from "../../lib/missioni";
+import { orologioApi } from "../../api/missioni";
+import { DataGioco, erroreData } from "../DataGioco";
 import { numero, quando, testoDurata } from "../../lib/regniMaster";
 import { DurataLunga, Riga, SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
 
@@ -74,18 +75,25 @@ function InnescoForm({ i, dati, contratto, busy, onSalva, onAnnulla }: {
   const [testo, setTesto] = useState(i?.testo ?? "");
   const [modo, setModo] = useState<"fra" | "il" | "ricorre">(i ? "il" : "ricorre");
   const [tra, setTra] = useState<number | null | undefined>(null);
-  const [giorno, setGiorno] = useState(i ? String(giornoDi(i.prossima_ora)) : "");
-  const [ora, setOra] = useState(i ? oraDi(i.prossima_ora) : "00:00");
+  // la data di partenza: quella dell'innesco, o l'ora della campagna per uno nuovo (D380: i campi del calendario)
+  const [partenza, setPartenza] = useState<number | null>(i ? i.prossima_ora : null);
+  const [data, setData] = useState<number | null>(i ? i.prossima_ora : null);
+  useEffect(() => {
+    if (i) return;
+    let vivo = true;
+    orologioApi.leggi().then((o) => { if (vivo) { setPartenza(o.ora_gioco); setData(o.ora_gioco); } }).catch(() => { if (vivo) setPartenza(0); });
+    return () => { vivo = false; };
+  }, [i]);
   const [ogni, setOgni] = useState<number | null | undefined>(i?.ogni_s ?? null);
   const [missione, setMissione] = useState<number | null>(i?.missione?.id ?? null);
   const [misura, setMisura] = useState<number | null>(i?.misura?.id ?? null);
   const [come, setCome] = useState<"percentuale" | "quantita">(i?.quantita != null ? "quantita" : "percentuale");
   const [quanto, setQuanto] = useState(i ? String(i.percentuale ?? i.quantita ?? "") : "");
-  const assoluta = modo === "il" ? secondiOrologio(giorno, ora) : null;
+  const assoluta = modo === "il" ? data : null;
   const q = numero(quanto);
   const errore = ogni === undefined ? "La ricorrenza non è valida."
     : modo === "fra" && !tra ? "Fra quanto scatta?"
-    : modo === "il" && assoluta == null ? "Giorno e ora non sono validi."
+    : modo === "il" && assoluta == null ? erroreData()
     : modo === "ricorre" && !ogni ? "Senza un'ora serve una ricorrenza: scatta alla prima."
     : contratto && (misura == null || q == null || q === undefined || q < 0) ? "Il contratto dice che cosa (una misura) e quanto (un numero non negativo)."
     : "";
@@ -109,10 +117,10 @@ function InnescoForm({ i, dati, contratto, busy, onSalva, onAnnulla }: {
       </label>
       {modo === "fra" && <label className="field"><span className="label">Fra</span><DurataLunga valore={null} onChange={setTra} label="Fra quanto" /></label>}
       {modo === "il" && (
-        <span className="field"><span className="label">Giorno e ora</span>
+        <span className="field"><span className="label">Quando</span>
           <span className="mi-durata">
-            <input className="input num" aria-label="Giorno" inputMode="numeric" value={giorno} onChange={(e) => setGiorno(e.target.value)} />
-            <input className="input mi-ora" aria-label="Ora" value={ora} onChange={(e) => setOra(e.target.value)} />
+            {partenza == null ? <span className="muted small">…</span>
+              : <DataGioco ora={partenza} onChange={setData} etichetta="Quando scatta" />}
           </span>
         </span>
       )}

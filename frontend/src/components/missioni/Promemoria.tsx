@@ -7,7 +7,9 @@ import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { missioniApi, orologioApi, type Avviso, type Elenco, type Missione, type ScadenzaAttraversata } from "../../api/missioni";
 import { usePolling } from "../../lib/usePolling";
-import { daChiave, oraDi, giornoDi, ordinaAvvisi, secondiOrologio, testoOrologio } from "../../lib/missioni";
+import { daChiave, ordinaAvvisi, testoOrologio } from "../../lib/missioni";
+import { DataGioco, erroreData } from "../DataGioco";
+import { righeDate } from "../../lib/calendario";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
 import {
@@ -46,7 +48,7 @@ export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void })
         <span className="spacer" />
         {dati?.ora_gioco != null && (
           <button type="button" className="chip muted mi-oro" aria-expanded={regola} onClick={() => setRegola((x) => !x)}
-            title="L'orologio della campagna: giorni dall'apertura dell'MMO. Clicca per regolarlo">{testoOrologio(dati.ora_gioco)}</button>
+            title={["L'orologio della campagna (D380):", ...righeDate(dati.ora_gioco), "Clicca per regolarlo"].join("\n")}>{testoOrologio(dati.ora_gioco)}</button>
         )}
         <button type="button" className="btn ghost tv-mini" aria-expanded={nuova} onClick={() => setNuova((x) => !x)}>+ Nuova</button>
       </header>
@@ -161,10 +163,8 @@ function NuovaMissione({ mondo, onCreata, onAnnulla }: { mondo: Mondo; onCreata:
 export function RegolaOrologio({ ora, onFatto }: { ora: number; onFatto: () => void }) {
   const toast = useToast();
   const { busy, run } = useAzione();
-  const [giorno, setGiorno] = useState(String(giornoDi(ora)));
-  const [hhmm, setHhmm] = useState(oraDi(ora));
+  const [nuova, setNuova] = useState<number | null>(ora);
   const [anteprima, setAnteprima] = useState<{ ora: number; scadenze: ScadenzaAttraversata[]; avviso: string } | null>(null);
-  const nuova = secondiOrologio(giorno, hhmm);
   async function guarda(e: React.FormEvent) {
     e.preventDefault();
     if (nuova == null) return;
@@ -179,14 +179,12 @@ export function RegolaOrologio({ ora, onFatto }: { ora: number; onFatto: () => v
   return (
     <form className="mi-regola" onSubmit={guarda}>
       <span className="small muted" title="È una correzione dell'ora, non tempo che passa: nessuno rigenera, gli status non scalano. Il tempo che passa si dà con «Il tempo passa» o il riposo">Regola l'orologio</span>
-      <label className="small">Giorno <input className="input num mi-q" inputMode="numeric" value={giorno} disabled={busy}
-        onChange={(e) => { setGiorno(e.target.value); setAnteprima(null); }} /></label>
-      <label className="small">Ora <input className="input mi-ora" value={hhmm} placeholder="08:00" disabled={busy}
-        onChange={(e) => { setHhmm(e.target.value); setAnteprima(null); }} /></label>
+      <DataGioco ora={ora} disabled={busy} etichetta="L'ora nuova dell'orologio"
+        onChange={(s) => { setNuova(s); setAnteprima(null); }} />
       {!anteprima
         ? <button type="submit" className="btn tv-mini" disabled={busy || nuova == null || nuova === ora}>Anteprima</button>
         : <button type="button" className="btn primary tv-mini" disabled={busy} onClick={conferma}>Conferma</button>}
-      {nuova == null && <span className="xs pl-bad">Giorno intero e ora come 08:30.</span>}
+      {nuova == null && <span className="xs pl-bad">{erroreData()}</span>}
       {anteprima && (
         <div className="mi-largo stack">
           {anteprima.scadenze.length === 0

@@ -216,11 +216,13 @@ def imposta_orologio(db: Session, ora: int) -> int:
     return _sposta(db, c, ora)
 
 
-def calendario(secondi: int) -> dict:
-    """**Il punto del calendario** (D261, contratto). Oggi l'ora di gioco è solo un numero di secondi; quando il
-    calendario unico della campagna esisterà (giorni, mesi, stagioni) questa funzione dirà che giorno è, e chi
-    mostra l'ora (le scadenze, la plancia) passerà da qui. Nessuno calcola date per conto suo."""
-    return {"secondi": int(secondi)}
+def calendario(db: Session, secondi: int) -> dict:
+    """**Il punto del calendario** (D261, D380): l'ora `secondi` dell'orologio letta da ogni calendario della
+    campagna, {secondi, testo (del principale), date: [una per calendario]} (app/calendari.py, `leggi`). Chi mostra
+    un'ora (le scadenze, la plancia) passa da qui o dalla funzione gemella dello schermo; nessuno calcola date per
+    conto suo."""
+    from . import calendari
+    return calendari.leggi(db, secondi)
 
 
 def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
