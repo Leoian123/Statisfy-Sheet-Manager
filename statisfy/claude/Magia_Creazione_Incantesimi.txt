@@ -37,7 +37,7 @@ Deduzione del narratore, da confermare: ogni Mago parte con Vis al Grado I, perc
 
 - Un incantesimo improvvisato si compone sul momento.
 - Un incantesimo consolidato equivale a un'abilità (skill): è lo standard del mago, distinto dall'improvvisazione.
-- A oggi ogni mago di Aethermoor ha un solo incantesimo standard: il Dardo arcano (il "Dardo Magico" di `Creazione personaggio.txt`, sfera Vis).
+- A oggi ogni mago di Aethermoor ha un solo incantesimo standard: il Dardo arcano (sfera Vis).
 
 ### Consolidare con la pratica
 

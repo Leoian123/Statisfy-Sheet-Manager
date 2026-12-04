@@ -1,0 +1,270 @@
+# Studio — il tempo asincrono: il presente di ciascuno (04/12)
+
+Richiesta dell'autore (04/12, rispondendo alla domanda R-2 delle routine): «come fanno due personaggi a fare cose
+differenti a parità di tempo? Manca un pezzo: la gestione asincrona del tempo per i giocatori. Ognuno va a ritmi e
+giornate diverse, quindi il programma dovrebbe gestire istantanee differenti dello stato del gioco a seconda di dove si
+trova chi nel tempo.» E ancora: «come fa giocatore B che sta indietro, nel caso impattasse a livello mondiale, ad
+influenzare giocatore A che sta già nel futuro? Era uno dei classici problemi del tavolo».
+
+Già deciso dall'autore: **un presente per ogni PG, con istantanee dello stato del gioco**; **il Master può fermare un
+PG che è avanti** finché gli altri non lo raggiungono; **gli annunci globali** sono uno strumento utile ma non
+indispensabile. Il riepilogo del 4 dicembre (punto 13) apre lo studio: prima il modello e le domande, niente codice.
+
+Si appoggia alla ricerca ([reports/Tempo asincrono fra giocatori.md](../reports/Tempo%20asincrono%20fra%20giocatori.md)
+e le note in `research_notes/Tempo asincrono fra giocatori/`), alla prova della serata
+([reports/Prove al tavolo/Serata.md](../reports/Prove%20al%20tavolo/Serata.md) §4), agli studi del
+[calendario](migrazione/STUDIO_CALENDARIO.md) e delle [routine](migrazione/STUDIO_ROUTINE.md), e al canone di Tempus
+e Spatium (`statisfy/Magic.txt.txt`). Nessun codice ancora.
+
+## 0. Il problema in parole semplici
+
+**Al tavolo.** La stagione 2024/25 si è fermata per questo. Ogni giocatore gioca nei giorni in cui può, e dopo qualche
+mese un PG è al giorno 160, un altro al 130, un terzo al 100. Finché stanno lontani non succede niente. Il problema
+nasce quando quello indietro tocca il mondo (uccide il re di Valeria) e quello avanti è già passato da Valeria al
+giorno 150, con il re vivo. Il Master può solo vietare l'azione, fermare chi è avanti o lasciare che il mondo si
+contraddica.
+
+**Nell'app di oggi** (Serata.md §4). Brann va al mercato da solo per un giorno, Lyra e Aldo restano due ore alla
+locanda. Con `tempo/avanza` e `muove_orologio:false` (D268) Brann rigenera e consuma i suoi status, ma l'app **non sa
+che ha un suo presente**: il suo innesco a T0+20h non scatta nel suo giorno, un suo scontro sposta l'orologio di tutti,
+Fra' Teodoro è al presente della campagna, calendario e visione leggono l'«adesso» comune. Spostare l'orologio avanti e
+poi indietro è peggio: se Brann **agisce** su Teodoro nel suo futuro, Teodoro resta nel futuro per tutti (D388:
+«L'orologio che torna indietro non toglie il tempo vissuto»).
+
+**Il nodo.** «Ogni divergenza resta nella testa del Master» (la serata). La stagione non si è rotta perché i giocatori
+erano a mesi di distanza, ma perché nessuno sapeva dire **quali di quei mesi si toccavano** (la ricerca).
+
+## 1. Che cosa c'è già (dal codice)
+
+| Pezzo | Dove | Che cosa fa oggi rispetto al tempo |
+|---|---|---|
+| **L'orologio della campagna** (D261, D269, D270) | `campaigns.ora_gioco`, `tempo.avanza_orologio`, `imposta_orologio`, `registra_orologio` | un solo «adesso» per tutti; lo muovono «Il tempo passa», il riposo del gruppo, i turni e i round degli scontri; «Annulla» lo riporta indietro |
+| **Il tempo di qualcuno** (D15, D268) | `tempo.avanza_tempo(portatori, secondi, contesto)` | rigenera, consuma gli status, scala le ricariche dei portatori scelti; l'orologio può restare fermo |
+| **Il tempo pigro** (D379, D388) | `TempoVissuto` (una riga per PNG o esemplare, `ora`), `tempo.vivi` | chi legge un PNG o un esemplare gli fa vivere, come riposo, il tempo fino all'orologio; **i PG no**; una marca sola, sovrascritta: lo stato vecchio non resta |
+| **Gli inneschi** (D358) | `app/inneschi.py`: `rimasti`, `scatti`, `dopo` | funzioni pure di `adesso`; lo scatto si **calcola in lettura**; il Master lo **registra**, e solo allora l'azione scrive |
+| **Il calendario** (D379–D387) | `app/calendario.py`, `leggi(finestra, lettore)` | una lettura delle fonti, con la visione di chi guarda; `quando` (passato, in corso, futuro) è rispetto all'unico adesso |
+| **Le routine** (D381, D390) | `app/routine.py` | il blocco è un innesco «routine»; R-2 (risolvere il blocco) è **in pausa** proprio per questo studio |
+| **La visione** (D354, D371–D373) | `app/visione.py` | chi vede che cosa, con che grado, perché; si calcola in lettura; i fatti nel tempo (D382) sono narrativo |
+| **Il gesto** (D224) e il nucleo del portatore | `app/gesto.py`, `app/portatore_motore.py` | carica → motore puro → salva; lo scontro è uno strato facoltativo |
+| **Lo storico d'uso** (D2, D391) | `UsoAbilita.at` | datato in **ora reale** (stringa), non in ora di gioco |
+| **Le sessioni e il diario** (D389) | `SessioneTavolo`, `journal_entries.ora_gioco` | la pagina ha la sua ora di gioco (all'adesso, correggibile); la sessione ricorda un'ora d'inizio sola |
+
+Due fatti contano: **gli inneschi sono già asincroni per costruzione** (lo scatto è una funzione di `adesso` letta al
+momento: passargli il presente di un PG basta perché scattino nel suo giorno), e **`TempoVissuto` è già metà del pezzo
+nuovo**, una marca «fin qui ho vissuto», ma una sola e sovrascritta: un PNG si legge solo all'ora più avanti a cui
+qualcuno l'ha portato, ed è la rottura della via B.
+
+## 2. Il modello proposto
+
+### Risultato finale ideale
+
+> **Ogni PG vive il suo presente sullo stesso tempo del mondo.** Due PG lontani possono stare a mesi di distanza senza
+> che nessuno debba fare niente. Il programma sa sempre quanta storia è ancora in movimento, e **segnala solo i
+> contatti**: un PG che tocca qualcosa che un altro ha già vissuto più avanti. Il Master decide solo quelli, con
+> pochi strumenti che sono dati: differire, far pagare, orientare, fermare. Nessun motore nuovo. Il presente è una
+> marca, la frontiera un minimo, il contatto un confronto fra marche.
+
+### 2.1 Il presente di ogni PG
+
+Ogni PG ha un **presente**: l'ora dell'orologio fino a cui ha vissuto. Si muove solo quando il PG vive del tempo (il
+Master lo fa passare per lui, uno scontro, una sua routine). Dove serve un «adesso», il PG legge al suo presente: il
+calendario e i conti alla rovescia, i suoi inneschi e scadenze, la data del diario, lo stato dei PNG che incontra. Il
+Master vede tutti i presenti come cursori sullo stesso asse del calendario.
+
+### 2.2 La frontiera
+
+La **frontiera** è il minimo dei presenti dei PG attivi (il Global Virtual Time di Time Warp, nella ricerca). **Sotto**
+tutti hanno già vissuto quel tempo: niente lo cambia più, la storia si consolida. **Sopra** è vissuto solo da alcuni.
+La storia in movimento è lunga quanto lo scarto massimo fra i PG, non quanto la campagna. È alla lettera il canone:
+«Ciò che tutti hanno già vissuto è storia fissata [...] Ciò che solo alcuni hanno vissuto è ancora in movimento».
+
+### 2.3 Storia fissata e storia provvisoria: si fissa solo ciò che è osservato
+
+| Zona | Che cos'è | Chi la può cambiare |
+|---|---|---|
+| **Fissata** | sotto la frontiera | nessuno (VIAGGIARE NEL TEMPO: «Nella storia fissata il viaggio è impossibile») |
+| **Vissuta da altri** | sopra la frontiera, ciò che un PG più avanti ha **osservato o toccato** | chi è indietro può contraddirla solo con un costo: un **contatto** che il Master decide (§2.4) |
+| **Libera** | sopra la frontiera, ciò che nessuno più avanti ha osservato | chi ci arriva per primo; per chi non c'è ancora arrivato il futuro è probabilistico |
+
+È il **canone per osservazione** della ricerca (Blades in the Dark: un flashback non è un viaggio nel tempo). Se un PG è
+stato nella capitale al giorno 100 senza vedere il ponte nord, chi è al giorno 60 lo distrugge senza conflitto. La
+superficie da proteggere diventa piccola, se **il programma registra che cosa ha osservato ciascuno, e quando**: oggi la
+visione dice che cosa un PG *può* vedere, non che cosa gli è stato *mostrato*.
+
+### 2.4 Il contatto: stesso luogo, stesso tempo
+
+Il canone: «una contraddizione nasce solo quando due vite si toccano nello stesso luogo e nello stesso tempo», e «la
+distanza è anche tempo» (il **lookahead** della sincronizzazione conservativa). Un **contatto** è un PG al presente T
+che agisce su un'entità (PNG, esemplare, oggetto, regno, luogo) già **vissuta più avanti di T** da un altro: la marca
+c'è già (`TempoVissuto.ora` > T). Non è un errore: il programma lo **segnala** al Master con i due presenti e ciò che
+l'altro ha osservato. Se nessuno più avanti ha osservato quel dato, il contatto è vuoto e l'azione passa. Finché non c'è
+la mappa (STUDIO_MAPPA) ogni entità condivisa toccata è «stesso luogo»; poi la distanza allarga il margine.
+
+### 2.5 Le conseguenze differite
+
+L'azione di chi è indietro con un effetto sul mondo **non cambia subito ciò che un altro ha già vissuto**: pianta un
+innesco (D358) che **atterra più avanti** (domanda 6). La causa sta nel passato di chi agisce, l'effetto nel futuro di
+tutti: la contraddizione è esclusa per costruzione. Serve una ragione nella finzione (la notizia viaggia, il Sistema
+elabora). Il pezzo esiste: un innesco con un'azione verso un'entità per id, una voce del calendario.
+
+### 2.6 L'aggregazione alla frontiera
+
+Le pressioni che si sommano (reputazione per `delta`, D335; statistiche dei regni; denaro; popolazione) non hanno
+bisogno di ordine: i contributi si accumulano e **si applicano quando la frontiera supera il loro periodo**, come il
+tick di Elite Dangerous o il turno di un play-by-mail. Non vale per i fatti puntuali (uccidere, prendere un oggetto
+unico).
+
+### 2.7 Il recupero di chi è indietro
+
+Meglio **far muovere chi è indietro** che fermare chi è avanti: salta in avanti e vive l'intervallo **a forfait**,
+come il tempo pigro dei PNG (D388), riposando o con le sue routine approvate (D381). Perde il gioco di
+quell'intervallo, ma ha gli esiti delle sue abitudini; il motore ha quasi tutto per calcolarlo.
+
+### 2.8 Il fermo del Master
+
+Il Master può **fermare** un PG avanti: non vive tempo finché la frontiera non lo raggiunge o il Master lo sblocca. Il
+modello lo rende raro (scarto troppo grande, non ogni contatto). Per D112/D113 è uno status «Fermo nel tempo» concesso
+dal Master, non un caso speciale (domanda 10).
+
+### 2.9 Gli annunci globali
+
+Un annuncio del Sistema («il re di Valeria è morto») è un **fatto fissato per tutti a una data**, come la barra
+globale di Warframe, l'unica conseguenza davvero condivisa trovata dalla ricerca. Nel modello è un evento del mondo
+pubblico (D383) e un criterio di fissità. Resta da dire quando arriva a chi è indietro (domanda 12). Utile, non
+indispensabile.
+
+### 2.10 La fisica di Tempus e Spatium
+
+La proposta è che **questo modello sia la fisica del mondo, non solo una regola del tavolo**: il canone ha già il
+presente di ciascuno, la storia fissata, il movimento, la distanza che è tempo, il portale che «avvicina anche i tempi
+di chi la attraversa». Così regole del tavolo e regole della magia non possono divergere. Tre conseguenze, con pezzi
+esistenti:
+- **Il paradosso è un backlash.** Contraddire ciò che altri hanno già vissuto «costa enormemente» e «ogni paradosso
+  scatena un backlash, tanto più devastante quanto più grande è la contraddizione». La pipeline di D391 (punti,
+  probabilità, gravità, fasce come status) può prendere la grandezza del contatto come fattore. È il «paradosso con
+  costo» della ricerca (TimeWatch, Continuum), già scritto nel canone.
+- **Spostare il proprio presente** (Tempus dal Grado V) è un'abilità che agisce sul presente del PG, solo nella zona
+  in movimento.
+- **Un teletrasporto** (Spatium) accorcia la distanza, quindi il margine: due PG che si raggiungono con un portale
+  vanno messi allo stesso presente.
+
+### Due esempi
+
+**Brann al mercato.** Il presente di Brann va a T0+24h e il suo fabbro scatta nel suo giorno. Se Brann solo guarda
+Teodoro, non scrive niente (la visione registra che l'ha visto a T0+20h). Se lo colpisce, la marca di Teodoro va a
+T0+20h; quando Lyra e Aldo, a T0+2h, vanno da lui è un **contatto**. Il Master sceglie: Teodoro com'era alle 2 (le
+istantanee, §3), il fatto di Brann differito, Lyra e Aldo che recuperano, o la contraddizione con un costo.
+
+**B indietro uccide il re.** A, al giorno 150, ha visto il re vivo al 140; B, al 110, lo uccide. Contatto con un fatto
+osservato. **Novikov**: il re sopravvive ferito. **Differita**: il re muore al 110, ma notizia e successione atterrano
+oltre il 150 (il corpo era nascosto). **Paradosso con costo**: la morte vale subito e B paga un backlash di Tempus
+grande quanto la contraddizione. Il default è la domanda 5.
+
+## 3. Sui pezzi esistenti: che cosa serve a ciascuno
+
+Pezzi, non casi: ogni modulo impara a leggere «adesso» come **il presente di chi legge o agisce**, e a dire la marca
+di ciò che scrive.
+
+| Modulo | Che cosa serve |
+|---|---|
+| **Orologio** (D261, D269, D270) | Diventa la frontiera, o resta «l'ora del mondo» del Master (domanda 1). Gli scontri muovono solo il presente di chi partecipa (oggi tutti, Serata A3); così «Annulla». |
+| **Tempo vissuto** (D388) | Si estende ai PG: il presente è la loro marca. PNG ed esemplari vivono fino al presente **di chi li legge**. Leggere un'entità sotto la sua marca chiede le **istantanee**: versioni datate delle entità condivise, solo sopra la frontiera («l'ultima versione non posteriore a T»); sotto si consolidano. |
+| **Inneschi** (D358) | `scatti`/`rimasti` ricevono il presente del proprietario; quelli del mondo la frontiera o il presente di chi legge (domanda 6). La registrazione (una scrittura) avviene alla frontiera o diventa differita. Azione nuova per l'aggregazione. |
+| **Calendario** (D379–D389) | `quando` e i conti alla rovescia sul presente del lettore; il Master vede i cursori e la frontiera; una fonte nuova, i contatti. D379 punto 3 si riapre, entro la storia in movimento. |
+| **Routine** (D381, D390) | Il blocco si risolve quando **il presente del PG** ci passa sopra: la risposta che R-2 aspettava. |
+| **Visione** (D354) | Il grado si calcola sullo stato **al presente di chi guarda**; un **registro delle osservazioni** (chi ha visto che cosa, a che ora) dice se un contatto è vuoto. |
+| **Gesto e scontro** (D224) | Prima di applicare, il nucleo confronta la marca dei bersagli col presente dell'attore e segnala il contatto. Uno scontro porta i partecipanti allo **stesso presente** (domanda 8). `UsoAbilita` prende l'ora di gioco, per ordinare i fatti. |
+| **Diario e sessioni** (D389) | La pagina prende il presente del PG; la sessione ricorda i presenti di chi c'era, e «l'ultima sessione» di un PG va dal suo presente d'inizio a quello di fine. |
+| **Missioni** (D248) | Le scadenze si leggono al presente dei PG; una missione condivisa a presenti diversi è un contatto, non una regola sua. |
+| **Backlash** (D391) | Un fattore, la grandezza del paradosso, se si sceglie il paradosso con costo. |
+| **Mappa** (contratto) | Distanza e velocità delle notizie danno il margine del contatto; finché non c'è, è zero. |
+
+## 4. Le alternative considerate e perché no
+
+| Alternativa | Perché no (o non da sola) |
+|---|---|
+| **Orologio unico** (oggi; West Marches) | È ciò che ha fermato la stagione. |
+| **Blocco di tutti** (lockstep, «tutti pronti») | Tutti al passo del più lento; resta come fermo mirato (§2.8). |
+| **Phasing** (shard, layer, canoni multipli) | Le viste non si riconciliano mai: si perde il mondo comune. |
+| **Annullamento selettivo** (Time Warp, GGPO) | Scelte, dadi del server (D369) e ciò che è già stato raccontato non si rieseguono. |
+| **Storia bitemporale per tutto** | Fowler la sconsiglia se si può vietare la retroattività; le istantanee servono solo sopra la frontiera. |
+| **Time jail con scuderia** | Con un solo protagonista è il blocco del giocatore. |
+| **Grana grossa** (stagioni, Ars Magica) | Il calendario è a secondi; al più una tolleranza del contatto. |
+| **Solo delta commutativi** (CRDT) | Convergono ma non rispettano l'intenzione (l'ultima spada); solo per §2.6. |
+| **Solo Novikov** | Se il giocatore vuole l'esito incompatibile diventa un binario; resta uno strumento. |
+
+Il modello tiene ciò che la ricerca giudica davvero diverso da phasing e blocco: il vincolo sull'entità, il canone per
+osservazione, la conseguenza differita, l'accumulo a frontiera, il recupero forfettario.
+
+## 5. Il primo passo minimo
+
+**Il presente di ogni PG, senza istantanee.**
+
+1. **Il presente è una marca**: `TempoVissuto` esteso ai PG, nato all'orologio di oggi, così nulla cambia finché
+   nessuno diverge.
+2. **Far vivere il tempo a un PG muove il suo presente** (D268 reso visibile: l'app ricorda che Brann è avanti); uno
+   scontro muove solo i presenti di chi partecipa.
+3. **La frontiera è calcolata** e la plancia del Master la mostra con i presenti e il fermo.
+4. **Inneschi, calendario e diario di un PG leggono il suo presente.**
+5. **Il contatto è solo un avviso** al Master, con i due presenti. Niente istantanee né differite automatiche: il
+   Master decide a voce, come oggi, ma lo **sa**.
+
+Chiude le rotture 1, 2 e 5 della serata (inneschi, scontro che muove tutti, calendario) e rende visibile la 4 (Teodoro
+nel futuro per tutti) come contatto; la chiudono le istantanee. Sblocca R-2. Se tutti i presenti coincidono, il
+programma si comporta come oggi. Dopo, in ordine: il registro delle osservazioni, le istantanee, le differite proposte
+dal contatto, l'aggregazione, il recupero con le routine, il paradosso come backlash.
+
+## 6. Rischi
+
+- **Il PG abbandonato tiene ferma la frontiera per sempre**: serve una regola (domanda 11).
+- **Il «sottile equilibrio»** (parole dell'autore su R-2). Il presente per PG tocca orologio, tempo pigro, scontri e
+  «Annulla». Il passo minimo deve restare identico a oggi quando i presenti coincidono, e i test devono provarlo.
+- **Le istantanee costano.** Lo spazio è limitato dallo scarto massimo, ma `portatore_motore` deve imparare a leggere
+  «a T»: il punto delicato, come lo fu il tempo pigro.
+- **La gratificazione ritardata** della conseguenza differita va provata al tavolo (la ricerca).
+- **Il lavoro del Master si sposta, non sparisce**: ogni contatto non vuoto è suo; il registro delle osservazioni li
+  rende pochi.
+- **Il forum e l'LLM.** Il forum del tavolo è già scritto da un LLM: un post datato al presente di chi scrive racconta
+  il futuro a chi è indietro. Le letture dell'LLM devono passare dal presente del PG, come già dalla visione.
+- **Il mondo reale della finzione** (D380): se l'asincronia vale anche lì (campionati, Guild Wars), si complica.
+
+## 7. Domande per l'autore
+
+Solo domande di regola e di modello. Le risposte vengono prima di qualunque codice.
+
+1. **Che cos'è l'orologio della campagna** con i presenti per PG? Diventa la frontiera (il minimo, calcolato), resta
+   «l'ora del mondo» che il Master muove per gli eventi del mondo, o è il presente del Master?
+2. **Chi ha un presente.** Solo i PG? Un gruppo (D125) che gioca insieme condivide un presente? PNG ed esemplari
+   restano pigri e vivono fino al presente di chi li legge?
+3. **Che cosa si fissa sopra la frontiera.** Tutto ciò che un PG più avanti ha vissuto, solo ciò che ha **osservato**
+   (visto o toccato), o solo ciò che ha **cambiato**? Il canone dice «vissuto»; la ricerca consiglia «osservato».
+4. **Lo stesso luogo, senza mappa.** Finché non ci sono i luoghi, ogni entità condivisa toccata conta come contatto?
+   Quando la mappa ci sarà, la distanza (giorni di viaggio, velocità di una notizia) allarga il margine come dice
+   «la distanza è anche tempo»?
+5. **Il default di un contatto non vuoto.** Quando chi è indietro contraddice ciò che un altro ha già vissuto, la
+   strada di partenza è vietare, differire, far pagare (paradosso → backlash di Tempus), o far orientare l'esito al
+   Master (Novikov)? Oppure è sempre il Master a scegliere caso per caso?
+6. **Dove atterra una conseguenza differita.** Alla frontiera, oltre il presente più avanzato, o a una data scelta dal
+   Master? E un evento del mondo (D383) scatta per ciascuno al suo presente o alla frontiera?
+7. **L'aggregazione.** Quali effetti si sommano (reputazione, statistiche dei regni, denaro, popolazione), e con che
+   cadenza si applicano (il giorno, la settimana, la stagione)?
+8. **Due PG che si incontrano** a presenti diversi: chi è indietro recupera fino al presente dell'altro, o l'incontro
+   avviene al presente di chi è indietro e quello avanti «torna» (possibile solo con Tempus, sopra la frontiera)?
+9. **Il recupero di chi è indietro.** A forfait (riposo, routine approvate) o giocato? Lo sceglie il giocatore o il
+   Master? Ha un costo oltre al gioco perso?
+10. **Il fermo.** Che cosa può fare un PG fermo: diario, forum, impostare routine, niente? Il fermo è solo manuale, o
+    scatta da sé oltre uno scarto massimo che è una regola della campagna?
+11. **Il PG assente a lungo.** Dopo quanto (una regola) esce dal calcolo della frontiera, e quando torna recupera a
+    forfait?
+12. **Gli annunci globali.** Un annuncio arriva a ciascuno quando il suo presente raggiunge la data del fatto, o a
+    tutti subito, anche a chi per lui è nel futuro? Un fatto annunciato diventa storia fissata?
+13. **Il mondo reale della finzione** (D380). L'asincronia vale anche lì (il forum, i campionati, le Guild Wars), o il
+    calendario reale è uno solo per tutti?
+14. **La fisica di Tempus e Spatium.** Il modello diventa la fisica del mondo? Spostare il proprio presente con Tempus
+    (dal Grado V, solo nella zona in movimento) è un'abilità ammessa? Il paradosso entra nel backlash (D391) come
+    fattore grande quanto la contraddizione?
+15. **«Annulla» (D270)** con i presenti: riporta indietro solo i presenti di chi era nello scontro?
+16. **Lo stato del mondo a una data** (D379 punto 3, riaperto). Il Master può guardare il mondo a qualunque ora sopra
+    la frontiera, o solo ai presenti dei PG? Sotto la frontiera la storia si consolida e le istantanee si buttano?
+17. **Il primo passo.** Va bene partire dal §5 (presente per PG, frontiera, contatto come avviso, nessuna istantanea),
+    con R-2 che riparte subito dopo?

@@ -177,7 +177,7 @@ Ogni Immortale parte con l'equipaggiamento della sua classe (da Creazione_person
 | Classe | Arma | Protezione | Terzo oggetto | Abilità iniziale |
 |---|---|---|---|---|
 | Guerriero | Spada di Ferro (Req 15 STR) | Armatura di Cuoio Rinforzato (+5 Difesa) | Scudo di Legno (Blocco 20%) | Attacco Possente: 15 SP, +50% danno fisico, cooldown 3 turni |
-| Mago | Bastone di Frassino (Req 15 INT, +10% Mana) | Vesti di Stoffa (+3 Rigenerazione Mana) | Grimorio Basilare (Dardo + 2 slot vuoti) | Dardo Magico: 20 MP, danno magico puro, colpisce sempre, cooldown 1 |
+| Mago | Bastone di Frassino (Req 15 INT, +10% Mana) | Vesti di Stoffa (+3 Rigenerazione Mana) | Grimorio Basilare (Dardo + 2 slot vuoti) | Dardo arcano: 20 MP, danno magico puro, colpisce sempre, cooldown 1 |
 | Ladro | Daga Affilata (Req 15 DEX, +5% Critico) | Armatura di Cuoio Morbido (+10% Evasione) | Kit da Scasso | Colpo Furtivo: 10 SP, +100% critico se non visto, cooldown 2 |
 | Chierico | Mazza Benedetta (Req 12 STR, +10% vs Non-morti) | Vesti Sacre (+5 Difesa Magica) | Simbolo Sacro | Cura Minore: 25 MP, ripristina 40-60 HP, cooldown 1 |
 

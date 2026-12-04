@@ -19,7 +19,7 @@ l'elenco è vuoto, questo file va cancellato.
 - Restano nomi del mondo reale non toccati: "Atlantide", "acciaio damasceno", oltre alle Tre Vie e a Shaolin tenuti per scelta.
 - `Combat.txt`, "Rarità dell'incontro": la scala cubica (×1, ×8, ×27, ×64, ×125, ×216) è decisa. Restano da assegnare le rarità alle specie fuori dalla Valle di Lumengarde; per ora sono fissati solo goblin e bestie ordinarie (Comune) e draghi (Leggendario).
 - Cambio tra le valute: deciso 1 aurum di Valheim = 1 corona di Valeria. Da confermare se la parità vale anche per le valute degli altri regni, come le Perle di Corrente di Abyssos.
-- Nome dell'incantesimo iniziale del Mago: "Dardo Magico" in `Creazione personaggio.txt`, "Dardo arcano" nelle parole dell'autore. Per ora sono trattati come lo stesso incantesimo.
+- RISOLTO (04/12): il nome è "Dardo arcano" ovunque (documenti, classe, codice).
 - Ogni Mago parte con Vis al Grado I perché conosce il Dardo arcano: è una deduzione del narratore.
 
 ## REGOLE ANCORA MANCANTI
