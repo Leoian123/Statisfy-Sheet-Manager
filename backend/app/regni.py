@@ -1664,6 +1664,170 @@ def del_pg(db: Session, c: Character) -> dict:
             "missioni": _missioni_del_regno(db, c)}
 
 
+
+# ---------------------------------------------------------------- nel tempo: visione e calendario (D382)
+
+def _pos_nome(db: Session, pid) -> str:
+    p = db.get(Possedimento, pid) if pid is not None else None
+    return p.nome if p is not None else "un possedimento"
+
+
+def nome_nel_tempo(db: Session, x) -> str:
+    """Il nome di un fatto nel tempo dei regni per la visione e il calendario."""
+    if isinstance(x, Innesco):
+        pt, pid = inneschi.proprietario(x)
+        return f"{inneschi.nome_entita(db, pt, pid)}: {x.testo or x.azione}"
+    if isinstance(x, Seggio):
+        tipo, occ = occupante_di(db, x)
+        chi = f"{_nome_entita(db, tipo, occ)} in " if occ is not None else ""
+        return f"il mandato di {chi}{_nome_entita(db, 'seggio', x)}"
+    if isinstance(x, Vassallaggio):
+        return f"vassallaggio {nome_vassallaggio(db, x.id)}"
+    if isinstance(x, RegnoEvento):
+        d = x.dati or {}
+        if x.genere == "passaggio":
+            return (f"{d.get('possedimento') or _pos_nome(db, x.possedimento_id)} passa da {x.da_nome or 'nessuno'} "
+                    f"a {x.a_nome or 'nessuno'}")
+        if x.genere == "insediamento":
+            return f"{x.a_nome or 'nessuno'} siede in {d.get('seggio') or 'un seggio'}"
+        return f"registrato: {d.get('testo') or 'un innesco'}"
+    if isinstance(x, PossedimentoPosizione):
+        piano = catalogo.nome(db, x.piano_id) or "un piano"
+        return f"{_pos_nome(db, x.possedimento_id)} su {piano} ({x.x:g}, {x.y:g})"
+    return ""
+
+
+def _e_lui(chi: dict | None, pg: Character) -> bool:
+    return bool(chi) and chi.get("tipo") == "pg" and chi.get("id") == pg.id
+
+
+def parte_di(db: Session, pg: Character, x) -> str:
+    """**D382: il PG è parte di un fatto nel tempo dei regni?** Il perché (per `visione.spiega`), "" se no: i suoi
+    inneschi e i contratti dei suoi vassallaggi, il seggio in cui siede, i suoi vassallaggi (signore o vassallo), le
+    posizioni dei suoi possedimenti, la storia che tocca lui, i suoi possedimenti, il suo seggio o un suo innesco."""
+    if isinstance(x, Innesco):
+        if x.pg_id == pg.id:
+            return "È un innesco del suo PG"
+        v = db.get(Vassallaggio, x.vassallaggio_id) if x.vassallaggio_id else None
+        return "È il contratto di un suo vassallaggio" if v is not None and parte_di(db, pg, v) else ""
+    if isinstance(x, Seggio):
+        return "Siede in questo seggio" if x.pg_id == pg.id else ""
+    if isinstance(x, Vassallaggio):
+        return "È un suo vassallaggio" if pg.id in (x.vassallo_pg_id, x.signore_pg_id) else ""
+    if isinstance(x, PossedimentoPosizione):
+        p = db.get(Possedimento, x.possedimento_id)
+        return "È un suo possedimento" if p is not None and p.pg_id == pg.id else ""
+    if isinstance(x, RegnoEvento):
+        d = x.dati or {}
+        if _e_lui(d.get("da"), pg) or _e_lui(d.get("a"), pg):
+            return "La storia lo riguarda"
+        p = db.get(Possedimento, x.possedimento_id) if x.possedimento_id else None
+        if p is not None and p.pg_id == pg.id:
+            return "Tocca un suo possedimento"
+        s = db.get(Seggio, x.seggio_id) if x.seggio_id else None
+        if s is not None and s.pg_id == pg.id:
+            return "Tocca il seggio in cui siede"
+        i = db.get(Innesco, x.innesco_id) if x.innesco_id else None
+        return "Registra un innesco che conosce come parte" if i is not None and parte_di(db, pg, i) else ""
+    return ""
+
+
+def _voci_mandati(db: Session, f, lettore) -> list[dict]:
+    """La fine dei mandati (D300) dentro la finestra."""
+    from . import calendario as CAL
+    out = []
+    for s in db.scalars(select(Seggio).where(Seggio.mandato_s.is_not(None), Seggio.insediato_ora.is_not(None))
+                        .order_by(Seggio.id)):
+        fine_ = scadenza(s)
+        if fine_ is None or not f.tocca(fine_) or not lettore.conosce(s):
+            continue
+        tipo, occ = occupante_di(db, s)
+        out.append(CAL.voce(db, fine_, "mandato", dato=("seggio", s.id),
+                            testo=f"Finisce {nome_nel_tempo(db, s)}",
+                            entita=[{"tipo": "regno", "id": s.regno_id},
+                                    {"tipo": tipo, "id": occ.id, "nome": _nome_entita(db, tipo, occ)}],
+                            stato="scaduto" if fine_ <= f.adesso else ""))
+    return out
+
+
+def _voci_vassallaggi(db: Session, f, lettore) -> list[dict]:
+    from . import calendario as CAL
+    q = select(Vassallaggio).where(Vassallaggio.dall_ora <= f.a,
+                                   or_(Vassallaggio.all_ora.is_(None), Vassallaggio.all_ora >= f.da))
+    out = []
+    for v in db.scalars(q.order_by(Vassallaggio.dall_ora, Vassallaggio.id)):
+        if not lettore.conosce(v):
+            continue
+        ents = [e for e in (entita_api(db, *_lato(db, v, "vassallo")), entita_api(db, *_lato(db, v, "signore"))) if e]
+        out.append(CAL.intervallo(CAL.voce(db, v.dall_ora, "vassallaggio", dato=("vassallaggio", v.id),
+                                           fine=v.all_ora, testo=nome_nel_tempo(db, v)[:1].upper()
+                                           + nome_nel_tempo(db, v)[1:], entita=ents,
+                                           stato="rotto" if v.all_ora is not None else ""), v.all_ora))
+    return out
+
+
+def _voci_relazioni(db: Session, f, lettore) -> list[dict]:
+    from . import calendario as CAL
+    q = select(RegnoRelazione).where(RegnoRelazione.dall_ora <= f.a,
+                                     or_(RegnoRelazione.all_ora.is_(None), RegnoRelazione.all_ora >= f.da))
+    out = []
+    for x in db.scalars(q.order_by(RegnoRelazione.dall_ora, RegnoRelazione.id)):
+        if not lettore.conosce(x):
+            continue
+        tipo = _voce_breve(db, x.tipo_id)
+        testo = f"{(tipo or {}).get('nome') or 'Relazione'} fra {nome_regno(db, x.regno_id)} e {nome_regno(db, x.altro_id)}"
+        out.append(CAL.intervallo(CAL.voce(db, x.dall_ora, "relazione", dato=("relazione", x.id), fine=x.all_ora,
+                                           testo=testo, entita=[{"tipo": "regno", "id": x.regno_id},
+                                                                {"tipo": "regno", "id": x.altro_id}],
+                                           stato="finita" if x.all_ora is not None else ""), x.all_ora))
+    return out
+
+
+def _voci_storia(db: Session, f, lettore) -> list[dict]:
+    from . import calendario as CAL
+    q = select(RegnoEvento).where(RegnoEvento.ora >= f.da, RegnoEvento.ora <= f.a)
+    out = []
+    for e in db.scalars(q.order_by(RegnoEvento.ora, RegnoEvento.id)):
+        if not lettore.conosce(e):
+            continue
+        d = e.dati or {}
+        ents = [{"tipo": "regno", "id": e.regno_id}] if e.regno_id else []
+        ents += [x for x in (d.get("da"), d.get("a")) if isinstance(x, dict) and x.get("id") is not None]
+        if e.possedimento_id:
+            ents.append({"tipo": "possedimento", "id": e.possedimento_id, "nome": _pos_nome(db, e.possedimento_id)})
+        testo = nome_nel_tempo(db, e)
+        out.append(CAL.voce(db, e.ora, "storia", dato=("evento_regno", e.id),
+                            testo=(testo[:1].upper() + testo[1:]) + (f" ({e.nota})" if e.nota else ""), entita=ents,
+                            stato=e.genere))
+    return out
+
+
+def _voci_posizioni(db: Session, f, lettore) -> list[dict]:
+    from . import calendario as CAL
+    q = select(PossedimentoPosizione).where(
+        PossedimentoPosizione.da_ora <= f.a,
+        or_(PossedimentoPosizione.a_ora.is_(None), PossedimentoPosizione.a_ora >= f.da))
+    out = []
+    for x in db.scalars(q.order_by(PossedimentoPosizione.da_ora, PossedimentoPosizione.id)):
+        if not lettore.conosce(x):
+            continue
+        out.append(CAL.intervallo(CAL.voce(db, x.da_ora, "posizione", dato=("posizione", x.id), fine=x.a_ora,
+                                           testo=nome_nel_tempo(db, x),
+                                           entita=[{"tipo": "possedimento", "id": x.possedimento_id,
+                                                    "nome": _pos_nome(db, x.possedimento_id)}]), x.a_ora))
+    return out
+
+
+def _registra_calendario() -> None:
+    from . import calendario
+    for nome, fn in (("mandati", _voci_mandati), ("vassallaggi", _voci_vassallaggi), ("relazioni", _voci_relazioni),
+                     ("storia dei regni", _voci_storia), ("posizioni", _voci_posizioni)):
+        calendario.registra_fonte(nome, fn)
+
+
+_registra_calendario()
+
+
 # ---------------------------------------------------------------- il generatore dei PNG (una fonte sola)
 
 def per_generatore(db: Session) -> dict[str, dict]:

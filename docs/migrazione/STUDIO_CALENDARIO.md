@@ -239,7 +239,7 @@ Stime in giorni di lavoro come in [STIMA_REGNI.md](STIMA_REGNI.md); i test sono 
 | Passo | Contenuto | Sforzo | Rischio |
 |---|---|---|---|
 | 1 ✅ | I calendari come dato: revisione, editor del Master, `tempo.calendario` che dice la data in ogni calendario, tutte le API e lo schermo che la mostrano da lì (**fatto**, scelte 5010–5018) | 1,5–2 g | basso |
-| 2 | Le fonti e la lettura unica `GET /api/calendario` (finestra, osservatore, visione) con gli adattatori di missioni, inneschi, mandati, vassallaggi e relazioni, storie | 2–3 g | medio: la visione per ogni fonte |
+| 2 ✅ | Le fonti e la lettura unica `GET /api/calendario` (finestra, osservatore, visione) con gli adattatori di missioni, inneschi, mandati, vassallaggi e relazioni, storie (**fatto**, D382, scelte 5020–5027) | 2–3 g | medio: la visione per ogni fonte |
 | 3 | Gli eventi: del Master (testo, a chi è rivelato, ricorrenza) e personali del giocatore; la richiesta di evento | 1,5–2,5 g | basso: è l'innesco |
 | 4 | La vista mese / settimana / agenda, sulla plancia del Master e nella pagina del PG | 3–4 g | medio: tutta interfaccia |
 | 5 | I cicli che concedono status (C9), anche per gli eventi che durano | 2–3 g | medio: la concessione deve accendersi e spegnersi con l'orologio, anche all'indietro |

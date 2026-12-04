@@ -326,6 +326,15 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   principale all'altro; il principale non si archivia né smette di esserlo da sé. 422 per nomi doppi (mesi, giorni,
   ere, calendari), ere sovrapposte, un'apertura che non c'è. Cambiare un calendario non sposta l'orologio né le
   scadenze: cambia come si leggono.
+- **Il calendario** (D382; `app/calendario.py`, la lettura unica di ciò che è datato): `GET /api/calendario`
+  `?da=&a=` (secondi dell'orologio; di partenza un mese prima e tre dopo l'adesso; al massimo 50 anni di gioco, 422
+  oltre o all'indietro), `&pg_id=`, `&genere=` e `&entita=tipo:id` (ripetibili) → `{adesso: <data>, da, a, pg: {id,
+  nome}|null, troncato, voci: [{chiave, ora, fine|null, genere, dato: {tipo, id}, testo, entita: [{tipo, id, nome}],
+  stato, quando: passato|in_corso|futuro, data, data_fine|null}]}` in ordine di ora. `genere`: missione (dall'apertura
+  alla chiusura di una partecipazione), scadenza (di un finale), innesco (ogni volta che scatta nella finestra, le
+  ricorrenze comprese), mandato (la fine), vassallaggio, relazione, storia (dei regni), reputazione, posizione. `dato`
+  è ciò che il Master rivela nella visione. Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
+  suo PG (`pg_id`, altrimenti il primo; un PG non suo: 404) e vede ciò che quel PG sa. Oltre 3000 voci `troncato`.
 - `PUT /api/tempo/orologio` `{ora_gioco: int (0–31.622.400.000), anteprima?: bool}` → `{ora_gioco, prima, calendario,
   anteprima, scadenze: [{effetto: "scade"|"riapre", missione_id, missione, partecipazione_id, titolare, finale_id,
   finale, scade_a, calendario}], avviso: string}`: **il Master regola l'orologio** (D269), avanti o indietro. Non è
@@ -2538,6 +2547,16 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 - **Regni**: `GET /api/regni/pubblici` e `GET /api/regni/pubblici/{id}` accettano `?pg_id=` (un PG di chi chiede; il
   Master: ognuno; altrimenti 404). Le relazioni sono quelle che quel PG conosce: pubbliche o rivelate, non negate.
   Senza `pg_id` il giocatore guarda con il suo primo PG, il Master vede solo le pubbliche.
+
+### I fatti nel tempo nella visione (D382, revisione 0087)
+
+- **`PUT /api/visione`**: il `dato` può essere anche `innesco`, `seggio` (il mandato), `vassallaggio`, `evento_regno`
+  (la storia dei regni), `evento_reputazione` o `posizione` (di un possedimento): narrativo, sì/no come sopra. Sono in
+  `GET /api/visione/scelte`.
+- **La partenza** (`POST /api/visione/spiega`, fonte `parte`): un PG sa i suoi inneschi e i contratti dei suoi
+  vassallaggi, il seggio in cui siede, i suoi vassallaggi, le posizioni dei suoi possedimenti, la storia che tocca
+  lui, i suoi possedimenti, il suo seggio o un suo innesco, i cambi della sua reputazione. Il resto è nulla finché il
+  Master non lo rivela.
 
 ### L'interfaccia del Master sulla visione (D354 passo 5, D374)
 

@@ -420,3 +420,35 @@ def _avviso_registra(db: Session, i: Innesco, n: int, nota: str) -> dict:
 
 nuova_azione(Azione("avviso", ("organizzazione", "vassallaggio", "pg"), (), _niente, _avviso_testo,
                     _avviso_registra))
+
+
+# ---------------------------------------------------------------- il calendario (D382)
+
+def _voci_calendario(db: Session, f, lettore) -> list[dict]:
+    """La fonte del calendario: ogni volta che un innesco attivo scatta dentro la finestra (le ricorrenze comprese),
+    se chi guarda lo conosce. Prima dell'adesso una volta non registrata è «scattato»."""
+    from . import calendario as CAL
+    q = select(Innesco).where(Innesco.attivo.is_(True), Innesco.prossima_ora <= f.a)
+    out = []
+    for i in db.scalars(q.order_by(Innesco.prossima_ora, Innesco.id)):
+        if not lettore.conosce(i):
+            continue
+        pt, pid = proprietario(i)
+        bt, bid = bersaglio(i)
+        ents = [{"tipo": "regno" if pt == "organizzazione" else pt, "id": pid,
+                 "nome": nome_entita(db, pt, pid)}]
+        if bt:
+            ents.append({"tipo": "regno" if bt == "organizzazione" else bt, "id": bid, "nome": nome_entita(db, bt, bid)})
+        testo = f"{nome_entita(db, pt, pid)}: {i.testo or _azione(i.azione).nome}"
+        for ora in CAL.ricorrenze(i.prossima_ora, i.ogni_s, f):
+            out.append(CAL.voce(db, ora, "innesco", dato=("innesco", i.id), testo=testo, entita=ents,
+                                stato="scattato" if ora <= f.adesso else ("ricorre" if i.ogni_s else "")))
+    return out
+
+
+def _registra_calendario() -> None:
+    from . import calendario
+    calendario.registra_fonte("inneschi", _voci_calendario)
+
+
+_registra_calendario()

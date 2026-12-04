@@ -14,7 +14,10 @@ segreto di un legame, una missione, un obiettivo, un finale, una relazione fra r
 esatto, campo sempre `""`): il Master lo rivela o lo nega con una riga; chi ne è parte e il grado di partenza li dice
 il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py), chi conosce una missione per la
 regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
-né celare sul narrativo.
+né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
+(il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
+possedimento. Un PG ne è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
+nascosto finché il Master non lo rivela.
 
 **Le fonti**, il grado che vale è il più alto fra tutte, tranne la prima che vince su tutto:
 1. **il Master rivela** (riga `master`): vince su ogni altra fonte, anche se abbassa. La riga del PG vince su quelle
@@ -50,8 +53,10 @@ from . import famigli, gruppi, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Legame, Missione, MissioneFinale,
-                     MissioneObiettivo, Npc, Regno, RegnoRelazione, SegretoLegame, StatusIstanza, Visione, Voce)
+from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
+                     MissioneFinale, MissioneObiettivo, Npc, PossedimentoPosizione, Regno, RegnoEvento,
+                     RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
+                     Voce)
 
 GRADI = ("nulla", "esiste", "minimo", "esatto", "intero")
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(GRADI))
@@ -73,8 +78,14 @@ DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (C
         # il narrativo (D373): sì/no, senza campo
         "legame": (Legame, "di_legame_id"), "segreto": (SegretoLegame, "di_segreto_id"),
         "missione": (Missione, "di_missione_id"), "obiettivo": (MissioneObiettivo, "di_obiettivo_id"),
-        "finale": (MissioneFinale, "di_finale_id"), "relazione": (RegnoRelazione, "di_relazione_id")}
-NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione)
+        "finale": (MissioneFinale, "di_finale_id"), "relazione": (RegnoRelazione, "di_relazione_id"),
+        # i fatti nel tempo (D382): ciò che il calendario mostra
+        "innesco": (Innesco, "di_innesco_id"), "seggio": (Seggio, "di_seggio_id"),
+        "vassallaggio": (Vassallaggio, "di_vassallaggio_id"), "evento_regno": (RegnoEvento, "di_evento_id"),
+        "evento_reputazione": (ReputazioneEvento, "di_reputazione_evento_id"),
+        "posizione": (PossedimentoPosizione, "di_posizione_id")}
+TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
+NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -136,6 +147,9 @@ def _nome(db: Session, x) -> str:
         return x.testo if isinstance(x, MissioneObiettivo) else x.titolo
     if isinstance(x, RegnoRelazione):
         return f"relazione fra {OR.nome_org(db, x.regno_id)} e {OR.nome_org(db, x.altro_id)}"
+    if isinstance(x, TEMPO):
+        from . import regni, reputazione  # import locali: leggono la visione
+        return reputazione.nome_evento(db, x) if isinstance(x, ReputazioneEvento) else regni.nome_nel_tempo(db, x)
     from .status_istanze import nome_di
     return nome_di(x)
 
@@ -376,6 +390,12 @@ def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
                 out.append(_Fonte("parte", ESATTO, "La conosce per la regola di partenza delle missioni (D250)."))
     elif isinstance(dat, RegnoRelazione) and dat.pubblica:
         out.append(_Fonte("partenza", ESATTO, "Una relazione pubblica: la sanno tutti (D308)."))
+    elif isinstance(dat, TEMPO) and isinstance(oss, Character):
+        from . import regni, reputazione  # import locali: leggono la visione
+        perche = (reputazione.parte_di(db, oss, dat) if isinstance(dat, ReputazioneEvento)
+                  else regni.parte_di(db, oss, dat))
+        if perche:
+            out.append(_Fonte("parte", ESATTO, f"{perche} (D382)."))
     if not out:
         out.append(_Fonte("partenza", NULLA, "Il grado di partenza: nessuno lo sa."))
     return out
@@ -388,7 +408,8 @@ def _n(x: float) -> str:
 def _controlla(dat, campo: str) -> None:
     if type(dat) not in _COL_DATO:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
-                               "missione, un obiettivo, un finale o una relazione fra regni.")
+                               "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
+                               "vassallaggio, un evento della storia o della reputazione, una posizione.")
     if campo not in CAMPI:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
@@ -531,7 +552,7 @@ def scelte(db: Session) -> dict:
     dati = [dict(o) for o in oss if o["tipo"] in ("pg", "npc")]
     for e in db.scalars(select(CreaturaIstanza).order_by(CreaturaIstanza.id)):
         dati.append(chiave_api(db, e, dato_=True))
-    for m in (Legame, SegretoLegame, Missione, RegnoRelazione):
+    for m in (Legame, SegretoLegame, Missione, RegnoRelazione, *TEMPO):
         dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(m).order_by(m.id))]
     for m in (MissioneObiettivo, MissioneFinale):
         for x in db.scalars(select(m).order_by(m.id)):

@@ -290,6 +290,42 @@ def storia(db: Session, pg: Character) -> list[dict]:
     return out
 
 
+
+# ---------------------------------------------------------------- nel tempo (D382)
+
+def nome_evento(db: Session, e: ReputazioneEvento) -> str:
+    """Il nome di un cambio di reputazione per la visione e il calendario: «Kelvin verso Abysso +10»."""
+    pg = db.get(Character, e.pg_id)
+    return f"{pg.name if pg else 'un PG'} verso {e.bersaglio_nome or 'qualcuno'} {e.delta:+d}"
+
+
+def parte_di(db: Session, pg: Character, e: ReputazioneEvento) -> str:
+    """D382: il PG è parte dei cambi della sua reputazione."""
+    return "È la sua reputazione" if e.pg_id == pg.id else ""
+
+
+def voci_calendario(db: Session, finestra, lettore) -> list[dict]:
+    """La fonte del calendario (D382): i cambi di reputazione nella finestra, che chi guarda conosce."""
+    from . import calendario as CAL
+    q = select(ReputazioneEvento).where(ReputazioneEvento.ora >= finestra.da, ReputazioneEvento.ora <= finestra.a)
+    out = []
+    for e in db.scalars(q.order_by(ReputazioneEvento.ora, ReputazioneEvento.id)):
+        if not lettore.conosce(e):
+            continue
+        out.append(CAL.voce(db, e.ora, "reputazione", dato=("evento_reputazione", e.id),
+                            testo=nome_evento(db, e) + (f": {e.motivo}" if e.motivo else ""),
+                            entita=[{"tipo": "pg", "id": e.pg_id}]))
+    return out
+
+
+def _registra_calendario() -> None:
+    from . import calendario
+    calendario.registra_fonte("reputazione", voci_calendario)
+
+
+_registra_calendario()
+
+
 # ---------------------------------------------------------------- la gilda di sempre (compatibilità)
 
 def gilda_di(db: Session, pg: Character) -> dict:

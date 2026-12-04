@@ -6,17 +6,22 @@ const V = "/visione";
 const enc = encodeURIComponent;
 
 export type TipoOss = "pg" | "npc" | "creatura" | "organizzazione";
-export type TipoDato = "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione";
+export type TipoDato = "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione"
+  // D382: i fatti nel tempo che il calendario mostra
+  | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione";
 export interface Rif<T extends string = string> { tipo: T; id: number; nome?: string }
 
 /** Il narrativo è sì/no: grado 0 (non lo sa) o 3 (lo sa), senza campo (D373). */
-export const NARRATIVO: TipoDato[] = ["legame", "segreto", "missione", "obiettivo", "finale", "relazione"];
+export const NARRATIVO: TipoDato[] = ["legame", "segreto", "missione", "obiettivo", "finale", "relazione",
+  "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione"];
 export const PORTATORI: TipoDato[] = ["pg", "npc", "creatura"];
 
 export const NOMI_TIPO_OSS: Record<TipoOss, string> = { pg: "PG", npc: "PNG", creatura: "Esemplare", organizzazione: "Organizzazione" };
 export const NOMI_TIPO_DATO: Record<TipoDato, string> = {
   pg: "PG", npc: "PNG", creatura: "Esemplare", status: "Status", legame: "Legame", segreto: "Segreto di un legame",
   missione: "Missione", obiettivo: "Obiettivo", finale: "Finale", relazione: "Relazione fra regni",
+  innesco: "Innesco", seggio: "Mandato di un seggio", vassallaggio: "Vassallaggio", evento_regno: "Storia dei regni",
+  evento_reputazione: "Cambio di reputazione", posizione: "Posizione di un possedimento",
 };
 export const NOMI_CAMPI: Record<string, string> = {
   "": "tutto", vita: "vita", risorse: "risorse", statistiche: "statistiche", livello: "livello", difese: "difese",

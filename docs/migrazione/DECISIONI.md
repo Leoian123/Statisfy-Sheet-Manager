@@ -3343,6 +3343,14 @@ L'autore (04/12), sullo studio delle routine ([STUDIO_ROUTINE.md](STUDIO_ROUTINE
 - **Il combattimento si risolve a quanti**: un mob alla volta, esemplare vero della sua specie, con i dadi del server, esperienza e bottino al momento in cui è sconfitto, risorse che restano spese; condizioni di stop prima della morte.
 - **Una routine si può scoprire**: è un fatto del PG nella visione (D354), con partenza nulla; la scoprono le abilità che percepiscono, il Master che rivela, saperlo da un altro.
 
+## D382 — Il calendario, passo 2: che cosa vede un PG del tempo
+
+L'autore (04/12), sul passo 2 dello studio del calendario ([STUDIO_CALENDARIO.md](STUDIO_CALENDARIO.md)):
+
+- **La visione si estende**: gli inneschi, i seggi (il mandato), i vassallaggi, gli eventi della storia dei regni, gli eventi della reputazione e le posizioni dei possedimenti diventano dati del narrativo (D373), sì/no come missioni e relazioni. Il Master ne rivela o ne nega uno alla volta; il resto lo dice il grado di partenza.
+- **Un PG sa da sé ciò di cui è parte**: i suoi vassallaggi (da signore o da vassallo) e i loro contratti, il seggio in cui siede, gli spostamenti dei suoi possedimenti e la storia che li tocca, i cambi della sua reputazione; e **gli inneschi del suo PG**.
+- **Tutto il resto parte nascosto**: la fine dei mandati degli altri, la storia del suo regno, gli inneschi del Master. Il Master li rivela quando vuole.
+
 ---
 
 ## Scelte tecniche
@@ -5504,6 +5512,17 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5017. **L'editor** è in Catalogo → Calendari: rapporto, apertura, mesi, settimana con il giorno dell'apertura, ere, principale e archivio, con la lettura dell'apertura e di adesso prima di salvare. Il principale non si archivia né smette di esserlo da sé: lo diventa un altro.
 5018. **I test** sono in `backend/tests/test_calendari.py` e `frontend/tests/calendario.test.ts`.
 5019. **Un'era finisce nell'anno in cui comincia la dopo** (`all_anno` escluso), come scrive l'ambientazione («Genesi 0–500, Guerre Divine 500–800»): con la fine compresa le ere di partenza si sovrapponevano e il calendario non si poteva risalvare (trovato nella prova a schermo). Così l'Era dei Regni (1250–1847) non copre il 1847, l'anno della Guerra della Primavera. I calendari viaggiano nell'export del catalogo (D355) come la scala della reputazione: tipo con tabella propria, mesi, giorni ed ere come righe.
+
+### D382: il calendario, passo 2 — la lettura unica e la visione dei fatti nel tempo (5020–5029)
+
+5020. **Il registro delle fonti** (`app/calendario.py`): ogni sistema registra all'import una funzione `(db, finestra, lettore) -> voci`, come le reazioni all'orologio. Oggi: missioni (partecipazioni e scadenze dei finali, in app/missioni.py), inneschi (app/inneschi.py), mandati, vassallaggi, relazioni, storia dei regni e posizioni (app/regni.py), reputazione (app/reputazione.py). Nessuna tabella nuova: le voci si leggono dalle tabelle di sempre.
+5021. **Una voce ha una forma sola** (`calendario.voce`): ora, fine, genere, il dato della visione, testo, entità per id con il nome, stato della fonte; la lettura aggiunge `quando` (passato, in corso, futuro) e la data nei calendari. Un intervallo senza fine è «in corso».
+5022. **La finestra** di partenza va da un mese prima a tre mesi dopo l'adesso; al massimo 50 anni di gioco; un innesco ricorrente dà al massimo 1000 volte per finestra; la lettura si tronca a 3000 voci (`troncato`).
+5023. **La visione dei fatti nel tempo** (revisione 0087): sei colonne nuove in `visione` (`di_innesco_id`, `di_seggio_id`, `di_vassallaggio_id`, `di_evento_id`, `di_reputazione_evento_id`, `di_posizione_id`), narrativo sì/no. Chi è parte lo dicono i moduli: `regni.parte_di` e `reputazione.parte_di`; il nome `regni.nome_nel_tempo` e `reputazione.nome_evento`.
+5024. **Le missioni nel calendario di un PG** sono le partecipazioni di cui è titolare lui o una sua organizzazione, della missione che conosce; le scadenze, dei finali che conosce. Una partecipazione chiusa senza missione la vede solo il Master.
+5025. **Chi guarda**: il Master senza `pg_id` vede tutto; con `pg_id` come quel PG. Il giocatore guarda con un suo PG, altrimenti il primo (D371: niente unione).
+5026. **L'interfaccia della visione** conosce i tipi nuovi (`frontend/src/api/visione.ts`); il client della lettura è `frontend/src/api/calendario.ts`, per la vista del passo 4.
+5027. **I test** sono in `backend/tests/test_calendario_lettura.py`.
 
 ## Domande aperte
 

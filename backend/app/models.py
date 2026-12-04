@@ -2849,7 +2849,9 @@ class Visione(Base):
     percepire) si calcolano in lettura: app/visione.py, l'unico lettore.
     Chi guarda è esattamente uno fra un PG, un PNG, un esemplare e un'organizzazione (`regno_id`: i membri ereditano,
     D371). Il dato è esattamente uno fra un PG, un PNG, un esemplare, un'istanza di status e, dal narrativo (D373,
-    revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni. `campo` vuoto = l'entità
+    revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni
+    e, dai fatti nel tempo (D382, revisione 0087), un innesco, un seggio (il mandato), un vassallaggio, un evento della
+    storia dei regni, un evento della reputazione, una posizione di un possedimento. `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -2859,7 +2861,9 @@ class Visione(Base):
         CheckConstraint("(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) "
                         "+ (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) "
                         "+ (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) "
-                        "+ (di_relazione_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
+                        "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
+                        "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
@@ -2894,6 +2898,19 @@ class Visione(Base):
     di_finale_id: Mapped[int | None] = mapped_column(ForeignKey("missione_finale.id", ondelete="CASCADE"),
                                                      nullable=True, default=None, index=True)
     di_relazione_id: Mapped[int | None] = mapped_column(ForeignKey("regno_relazione.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    # D382 (revisione 0087): i fatti nel tempo che il calendario mostra
+    di_innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), nullable=True,
+                                                      default=None, index=True)
+    di_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="CASCADE"), nullable=True,
+                                                     default=None, index=True)
+    di_vassallaggio_id: Mapped[int | None] = mapped_column(ForeignKey("vassallaggio.id", ondelete="CASCADE"),
+                                                           nullable=True, default=None, index=True)
+    di_evento_id: Mapped[int | None] = mapped_column(ForeignKey("regno_evento.id", ondelete="CASCADE"), nullable=True,
+                                                     default=None, index=True)
+    di_reputazione_evento_id: Mapped[int | None] = mapped_column(
+        ForeignKey("reputazione_evento.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
+    di_posizione_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento_posizione.id", ondelete="CASCADE"),
                                                         nullable=True, default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)

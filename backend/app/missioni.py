@@ -2559,6 +2559,63 @@ def _registra_tempo() -> None:
 _registra_tempo()
 
 
+# ---------------------------------------------------------------- il calendario (D382)
+
+def _voci_calendario(db: Session, f, lettore) -> list[dict]:
+    """La fonte del calendario: le partecipazioni (dall'apertura alla chiusura) e le scadenze dei loro finali. Il
+    Master tutte; un PG quelle di cui è titolare lui o una sua organizzazione, della missione che conosce, e dei
+    finali che conosce (la visione, D373)."""
+    from . import calendario as CAL
+    pg = None if lettore.master else lettore.oss
+    if not lettore.master and not isinstance(pg, Character):
+        return []
+    orgs = {r.voce_id for r in OR.di(db, pg, archiviate=False)} if pg is not None else set()
+
+    def sua(p: MissionePartecipazione) -> bool:
+        return lettore.master or p.pg_id == pg.id or (p.regno_id is not None and p.regno_id in orgs)
+
+    def chi(p: MissionePartecipazione) -> list[dict]:
+        if p.pg_id is not None:
+            return [{"tipo": "pg", "id": p.pg_id}]
+        return [{"tipo": "regno", "id": p.regno_id}] if p.regno_id is not None else []
+
+    out = []
+    q = select(MissionePartecipazione).where(
+        MissionePartecipazione.aperta_ora <= f.a,
+        or_(MissionePartecipazione.chiusa_ora.is_(None), MissionePartecipazione.chiusa_ora >= f.da))
+    for p in db.scalars(q.order_by(MissionePartecipazione.aperta_ora, MissionePartecipazione.id)):
+        m = db.get(Missione, p.missione_id) if p.missione_id is not None else None
+        if not sua(p) or (m is not None and not lettore.conosce(m)) or (m is None and not lettore.master):
+            continue
+        titolo = m.titolo if m is not None else p.missione_titolo
+        ents = chi(p) + ([{"tipo": "missione", "id": m.id, "nome": m.titolo}] if m is not None else [])
+        out.append(CAL.intervallo(CAL.voce(
+            db, p.aperta_ora, "missione", dato=("missione", m.id) if m is not None else ("partecipazione", p.id),
+            fine=p.chiusa_ora, testo=f"«{titolo}»" + (f", {p.titolare_nome}" if p.titolare_nome else ""),
+            entita=ents, stato=p.stato), p.chiusa_ora))
+    q = select(MissioneFinale).where(MissioneFinale.partecipazione_id.is_not(None),
+                                     MissioneFinale.scade_a >= f.da, MissioneFinale.scade_a <= f.a)
+    for fi in db.scalars(q.order_by(MissioneFinale.scade_a, MissioneFinale.id)):
+        p = db.get(MissionePartecipazione, fi.partecipazione_id)
+        if p is None or not sua(p) or not lettore.conosce(fi):
+            continue
+        m = db.get(Missione, p.missione_id) if p.missione_id is not None else None
+        titolo = m.titolo if m is not None else p.missione_titolo
+        stato = "raggiunto" if fi.raggiunto_at else "scaduto" if fi.scaduto_at else ""
+        ents = chi(p) + ([{"tipo": "missione", "id": m.id, "nome": m.titolo}] if m is not None else [])
+        out.append(CAL.voce(db, fi.scade_a, "scadenza", dato=("finale", fi.id),
+                            testo=f"Scade «{fi.titolo}» di «{titolo}»", entita=ents, stato=stato))
+    return out
+
+
+def _registra_calendario() -> None:
+    from . import calendario
+    calendario.registra_fonte("missioni", _voci_calendario)
+
+
+_registra_calendario()
+
+
 # ---------------------------------------------------------------- dati di esempio
 
 def seed(db: Session, pg: dict[str, Character], png: Npc | None = None) -> None:

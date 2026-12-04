@@ -2104,6 +2104,12 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `di_obiettivo_id` | INTEGER | sì |  | → `missione_obiettivo.id` ON DELETE CASCADE |
 | `di_finale_id` | INTEGER | sì |  | → `missione_finale.id` ON DELETE CASCADE |
 | `di_relazione_id` | INTEGER | sì |  | → `regno_relazione.id` ON DELETE CASCADE |
+| `di_innesco_id` | INTEGER | sì |  | → `innesco.id` ON DELETE CASCADE |
+| `di_seggio_id` | INTEGER | sì |  | → `seggio.id` ON DELETE CASCADE |
+| `di_vassallaggio_id` | INTEGER | sì |  | → `vassallaggio.id` ON DELETE CASCADE |
+| `di_evento_id` | INTEGER | sì |  | → `regno_evento.id` ON DELETE CASCADE |
+| `di_reputazione_evento_id` | INTEGER | sì |  | → `reputazione_evento.id` ON DELETE CASCADE |
+| `di_posizione_id` | INTEGER | sì |  | → `possedimento_posizione.id` ON DELETE CASCADE |
 | `campo` | VARCHAR(20) | no |  |  |
 | `grado` | INTEGER | no |  |  |
 | `fonte` | VARCHAR(10) | no |  |  |
@@ -2113,7 +2119,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_visione_campo`: `campo IN ('', 'vita', 'risorse', 'statistiche', 'livello', 'difese', 'status', 'abilita', 'legame')`
-- CHECK `ck_visione_dato`: `(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) = 1`
+- CHECK `ck_visione_dato`: `(di_pg_id IS NOT NULL) + (di_npc_id IS NOT NULL) + (di_creatura_id IS NOT NULL) + (di_status_id IS NOT NULL) + (di_legame_id IS NOT NULL) + (di_segreto_id IS NOT NULL) + (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) + (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) + (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) + (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) = 1`
 - CHECK `ck_visione_fonte`: `fonte IN ('master', 'altri')`
 - CHECK `ck_visione_grado`: `grado >= 0 AND grado <= 4`
 - CHECK `ck_visione_osservatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + (regno_id IS NOT NULL) = 1`
@@ -2122,15 +2128,21 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_visione_da_npc_id`: `da_npc_id`
 - INDEX `ix_visione_da_pg_id`: `da_pg_id`
 - INDEX `ix_visione_di_creatura_id`: `di_creatura_id`
+- INDEX `ix_visione_di_evento_id`: `di_evento_id`
 - INDEX `ix_visione_di_finale_id`: `di_finale_id`
+- INDEX `ix_visione_di_innesco_id`: `di_innesco_id`
 - INDEX `ix_visione_di_legame_id`: `di_legame_id`
 - INDEX `ix_visione_di_missione_id`: `di_missione_id`
 - INDEX `ix_visione_di_npc_id`: `di_npc_id`
 - INDEX `ix_visione_di_obiettivo_id`: `di_obiettivo_id`
 - INDEX `ix_visione_di_pg_id`: `di_pg_id`
+- INDEX `ix_visione_di_posizione_id`: `di_posizione_id`
 - INDEX `ix_visione_di_relazione_id`: `di_relazione_id`
+- INDEX `ix_visione_di_reputazione_evento_id`: `di_reputazione_evento_id`
+- INDEX `ix_visione_di_seggio_id`: `di_seggio_id`
 - INDEX `ix_visione_di_segreto_id`: `di_segreto_id`
 - INDEX `ix_visione_di_status_id`: `di_status_id`
+- INDEX `ix_visione_di_vassallaggio_id`: `di_vassallaggio_id`
 - INDEX `ix_visione_npc_id`: `npc_id`
 - INDEX `ix_visione_pg_id`: `pg_id`
 - INDEX `ix_visione_regno_id`: `regno_id`
