@@ -238,7 +238,9 @@ I ruoli tipici valgono per città e capitali. In un villaggio le stesse cariche 
 
 La magia ha due origini distinte. Dettagli in `Magic.txt.txt` e `Ambientazione.txt`.
 
-### Sfere arcane (magia dei progenitori)
+### Sfere arcane
+
+Otto sfere sono la conoscenza esposta di un progenitore che si è astratto; Spatium e Tempus sono le dimensioni del mondo. I nomi dei progenitori sono conoscenza dell'autore: chi vive nel mondo li può solo ricostruire studiando.
 
 | Sfera | Dominio |
 |-------|---------|
@@ -261,6 +263,14 @@ La magia ha due origini distinte. Dettagli in `Magic.txt.txt` e `Ambientazione.t
 | Ombra | Umbranis (detta anche Umbris) | Morteus, Tempestus, Venenum | Luce |
 
 Un chierico non usa le sfere arcane: riceve potere dal dio in cui crede. Un dio non si astrae come i progenitori: coltiva il proprio potere e lo concede ai fedeli.
+
+### Oltre la maestria
+
+| Termine | Significato |
+|---------|-------------|
+| Teoria magica | Ciò che nasce al Grado X di una sfera: un'applicazione specifica della materia (Aqua: Flusso), con i suoi gradi, che avanza solo con lo studio e il consenso del Master |
+| Astrazione | Fine gioco verticale: chi converge su un concetto con più sfere può diventare una sfera nuova, sparendo per sempre e cambiando retroattivamente le leggi del mondo |
+| Apoteosi | Fine gioco orizzontale: l'ascesa a scala mitica o divina di chi ha una maestria ampia; lo stato di Apoteosi è il suo sintomo temporaneo, in cui il backlash non tocca |
 ---
 
 *Glossario di riferimento rapido per tutti i termini tecnici di STATISFY.*

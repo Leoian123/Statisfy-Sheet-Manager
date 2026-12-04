@@ -100,7 +100,7 @@ ABILITÀ INIZIALE: "Cura Minore"
 EQUIPAGGIAMENTO INIZIALE:
 - Mazza Benedetta (Req: 12 STR, +10% vs Non-morti)
 - Vesti Sacre (+5 Difesa Magica)
-- Simbolo Sacro (Focus per incantesimi divini)
+- Simbolo Sacro (Focus per i prodigi divini)
 
 **NOTA IMPORTANTE:**
 Le classi base sono solo il punto di partenza. Attraverso le tue azioni e scelte potrai:

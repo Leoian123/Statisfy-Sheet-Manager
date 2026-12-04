@@ -3434,6 +3434,34 @@ L'autore (04/12). Sostituisce la scelta tecnica 252 (il «+2 al backlash» solo 
 - **Le fasce**: le soglie sono regole (8, 15, 20, 25; sopra, catastrofico); ogni fascia è uno status del catalogo, trovato dal suo flag. Se il backlash avviene, chi lancia prende lo status della fascia, con l'uso come fonte.
 - **L'uso registra il backlash** (probabilità, gravità, fascia, tiro, se è avvenuto); il Master può correggere «avvenuto».
 
+## D392 — Il Grado X di una sfera porta a una teoria magica, non a una sfera nuova
+
+L'autore (04/12). Corregge la Progressione («al Grado X il giocatore crea la propria sfera»):
+
+- Al Grado X di una sfera nasce una **teoria magica**: un'applicazione specifica della materia (Aqua X → «Aqua: Flusso», tutto ciò che scorre, anche la magia). Nel programma è la specializzazione di fine ciclo (D32), con i suoi gradi.
+- **Una teoria non avanza da sola**: il giocatore spiega il concetto dentro la sfera, ne ricava incantesimi o teorie e convince il Master, che concede gli avanzamenti (coerente con D66). Progettare il percorso di studio è parte del gioco.
+- Il principio: la magia è libertà, le sfere si comportano come insiemi intersecabili.
+
+## D393 — L'astrazione: un contratto di fine gioco, la memoria dei progenitori
+
+L'autore (04/12):
+
+- **Una sfera nuova nasce solo per astrazione.** Chi porta più sfere a convergere su un concetto (per ora almeno 3 o 4 teorie o specializzazioni sullo stesso tema, per esempio l'elettricità) può astrarsi e diventare quella sfera.
+- **Il rituale non è definito**: c'è solo il contratto. Entra: la convergenza e i requisiti (da definire quando servirà). Esce, senza ritorno: la sfera nuova; chi si astrae sparisce dalla storia e dai ricordi dei mortali; le leggi del mondo cambiano retroattivamente.
+- **I possessori**: diventa possessore della sfera nuova chi era investito nei suoi concetti, con un grado proporzionale all'investimento (come la crittografia, capita da chi conosceva i teoremi applicati).
+- **La compatibilità** della sfera nuova: Forte con le sfere da cui è nata, Neutra con le altre finché il Master non decide.
+- **La memoria**: nessun mortale ricorda un progenitore; lo si conosce solo studiando fonti e testimonianze, senza poterlo provare del tutto. Le divinità e le entità di scala mitica sono fuori dal ciclo e ricordano. Niente echi, coscienze residue o influenze della personalità dei progenitori.
+- Spatium e Tempus hanno progenitori fuori dall'universo (Padre Tempo e Madre Spazio): conoscenza dell'autore, non del mondo.
+- Nel programma, oggi, niente: l'astrazione non si costruisce finché non capita.
+
+## D394 — L'apoteosi: il fine gioco orizzontale, lo stato di Apoteosi
+
+L'autore (04/12). L'apoteosi non è più un incantesimo a dieci sfere:
+
+- **Due fini gioco simmetrici.** Astrazione: verticale, si dà sé stessi e si diventa una sfera (codice aperto). Apoteosi: orizzontale, maestria ampia su molte sfere, si resta sé stessi e si sale a scala mitica o divina (codice di un'azienda, come i domini). Il «Grado Celestiale» della Progressione ne è l'aggancio.
+- **Lo stato di Apoteosi** è il sintomo: uno status del catalogo, temporaneo, che il Master concede; mentre dura il backlash non può avvenire, perché porta i punti di rischio a 0. Nessuna regola speciale nel motore: è un modificatore come gli altri.
+- **Niente tetto alle sfere di un incantesimo** (la libertà di D392): un incantesimo ha quante sfere vuole.
+
 ---
 
 ## Scelte tecniche

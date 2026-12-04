@@ -26,7 +26,7 @@ Ogni sfera aggiunta o tolta cambia il carattere dell'incantesimo, non solo i num
 
 ## Le sfere servono
 
-- Per mettere una sfera in una composizione il mago deve possederla, cioè avere maestria in quella sfera.
+- Per mettere una sfera in una composizione il mago deve possederla, cioè avere maestria in quella sfera. *(Superato il 4/12/2026: si compone anche con una sfera non studiata, al grado 0; lo scarto la manda in overcast e alza il rischio di backlash. Vedi Magic.txt, "Creare è libero, applicare no"; D30, D391.)*
 - Il narratore può stabilire che un certo incantesimo richiede una determinata sfera per funzionare, e chiederla al giocatore.
 - Una sfera può ottenere per vie traverse un effetto che appartiene a un'altra, ma con più complessità. Accendere un fuoco con Vis è più difficile che con Ignis, però non è impossibile: l'attrito genera calore. Muovere un oggetto con Ignis è molto più complesso che farlo con Vis.
 - Più l'effetto è lontano dal campo naturale della sfera, più salgono difficoltà, costo e rischio.

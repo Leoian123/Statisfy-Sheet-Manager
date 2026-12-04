@@ -121,6 +121,8 @@ SKILL BASE → GRADI I-X → STILI SPECIALIZZATI I-X → TRASCENDENZA
 
 ### GUADAGNO ESPERIENZA MAESTRIA
 
+Sono indicazioni per il Master: l'uso si conta, ma la maestria non sale da sola. I punti li concede il Master (D66).
+
 | Attività | Guadagno |
 |----------|----------|
 | Uso in combattimento | +0.3% per uso |
@@ -157,7 +159,7 @@ SKILL BASE → GRADI I-X → STILI SPECIALIZZATI I-X → TRASCENDENZA
 
 La maestria non si ferma al Grado X: evolve nella propria sofisticazione. Spada X diventa una scuola personale, e anche le abilità si specializzano attorno al modo di giocare di chi le usa. La scuola ha a sua volta i suoi gradi fino al X, e poi si specializza ancora. Il modello è quello dei percorsi accademici: ogni livello restringe il campo e lo approfondisce.
 
-Al Grado X di una sfera o di un'abilità il giocatore crea la propria sfera o abilità, con una passiva propria.
+Al Grado X di una sfera il giocatore non crea una sfera nuova: elabora la propria **teoria magica**, un'applicazione specifica della materia (Aqua X → Aqua: Flusso), con i suoi gradi. Al Grado X di un'abilità nasce allo stesso modo la sua specializzazione. Una teoria non avanza da sola: il giocatore la spiega e la sviluppa, e il Master concede gli avanzamenti (vedi `Magic.txt.txt`, "Oltre il Grado X"). Una sfera nuova nasce solo per astrazione ("Fine gioco: astrazione e apoteosi").
 
 Il grado Celestiale è una forma di potere che rasenta la conoscenza enciclopedica di una materia. È un concetto, non una meccanica con numeri. Chi lo raggiunge in una competenza è degno dell'ascensione (vedi `Ambientazione.txt`, "Natura degli dèi").
 
