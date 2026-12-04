@@ -61,7 +61,9 @@ Quasi nessuno. Gli eruditi sono già pochi, e ancora meno sono quelli che arriva
 La magia arcana delle sfere è distinta dalla magia divina. I chierici non attingono alle sfere: ricevono potere dagli dèi dei domini di Luce e Ombra (vedi `Ambientazione.txt`, "Natura degli dèi").
 
 #### LE DUE SFERE PURE
-**Spatium e Tempus** sono le uniche sfere senza progenitori - forze cosmiche primordiali che esistevano prima di qualsiasi essere senziente. Per questo sono le più difficili da padroneggiare, mancando della risonanza umana che facilita l'apprendimento delle altre otto.
+Le otto sfere dei progenitori sono **conoscenze esposte**: un essere che si è astratto ha messo a disposizione di chiunque acceda alla magia il proprio sapere e il proprio automatismo, come una libreria. Chi lancia una palla di fuoco non innesca la combustione: usa ciò che Igna sapeva del fuoco.
+
+**Spatium e Tempus** non hanno progenitore. Non sono la conoscenza di qualcuno, ma **le due dimensioni in cui si estende l'universo**, nate con la genesi di Aethermoor. Le otto sfere sono ciò che si fa nel mondo; Spatium e Tempus sono *dove* e *quando* lo si fa. Per questo sono le più difficili da padroneggiare: manca la risonanza umana che facilita l'apprendimento delle altre otto.
 
 ---
 
@@ -391,77 +393,74 @@ BIOMAGIA:
 
 ---
 
+### SPATIUM E TEMPUS: LE DIMENSIONI DEL MONDO
+
+#### CHE COSA SONO
+Spatium (lo spazio) e Tempus (il tempo) sono le due dimensioni dentro cui si estende l'intero universo, nate con la genesi di Aethermoor. Non sono state donate da nessuno: nessun progenitore si è astratto per diventarle, e nessun dio le possiede come dominio. Ogni altra magia, ogni gesto e ogni vita accade **dentro** di loro.
+
+#### CHI LE MANIPOLA
+Giocatori e PNG che hanno accesso alle sfere possono manipolarle come le altre. Si insegna però che **Spatium e Tempus non producono incantesimi prima del Grado V di maestria** (Dilettante): prima di allora le si studia, non le si piega.
+
+#### PERCHÉ SONO COSÌ DIFFICILI
+- Non portano la conoscenza di nessuno: manca la risonanza umana che guida l'apprendimento delle altre otto
+- Nessuna eco emotiva durante lo studio o l'uso
+- Sono astrazioni pure, senza il "ponte" dell'esperienza mortale
+- Non portano benevolenza verso i mortali: i loro backlash sono più severi perché impersonali
+
+#### LO SPAZIO E IL TEMPO SI TENGONO
+Un fatto lontano raggiunge qualcuno solo dopo il tempo che serve ad arrivare fin lì: la distanza è anche tempo. Per questo due esseri lontani possono vivere momenti diversi senza contraddirsi, e una contraddizione nasce solo quando due vite si toccano **nello stesso luogo e nello stesso tempo**. Chi accorcia la distanza (un portale, un teletrasporto) avvicina anche i tempi di chi la attraversa.
+
+---
+
 ### SFERA DELLO SPAZIO (SPATIUM)
 
-#### LA PRIMA SFERA PURA
-
-**Natura Primordiale:**
-Spatium rappresenta una delle due forze cosmiche primordiali che esistevano prima di qualsiasi essere senziente. Non ha progenitore mortale, rendendo la sua padronanza incredibilmente difficile per mancanza di risonanza umana.
-
-**Perché È Così Difficile:**
-- **Mancano di risonanza umana** che faciliti la comprensione
-- **Non hanno eco emotive** che guidino l'apprendimento
-- **Sono astrazioni pure** senza il "ponte" dell'esperienza mortale
-- **Non portano benevolenza intrinseca** verso i mortali
-
-#### MECCANICHE E PRINCIPI
+#### LA PRIMA DIMENSIONE
 
 PRINCIPI ARCANI:
 - Distanza, ubicazione, dimensioni
 - Portali e teletrasporto
-- Manipolazione spazio fisico
-- Accesso piani dimensionali
+- Manipolazione dello spazio fisico
+- Accesso ai piani dimensionali (Abyssos, il cielo di Traysimos…)
 
-APPLICAZIONI BASE:
-- Teletrasporto corto raggio
-- Portali temporanei
-- Spatial compression/expansion
-- Scrying distanza
-- Dimensional pockets
+APPLICAZIONI (dal Grado V):
+- Teletrasporto
+- Portali fra due punti
+- Compressione ed espansione dello spazio
+- Scrutare a distanza
+- Tasche dimensionali
+- Passaggio fra i piani
+- Ancore di realtà, che impediscono il teletrasporto
 
-SPELL SIGNATURE:
-- Blink (Lvl 1) - Teletrasporto 10m
-- Portal (Lvl 3) - Collegamento due punti
-- Pocket Dimension (Lvl 4)
-- Plane Shift (Lvl 5)
-- Reality Anchor (Lvl 3) - Previene teleport
-
-DIFFICOLTÀ SPECIALI:
-- Richiedono pura comprensione intellettuale
-- Nessun aiuto emotivo durante l'apprendimento
-- Backlash più severi e impersonali
-- Rappresentano il vero test della maestria magica
+I VIAGGIATORI FRA LE DIMENSIONI:
+Chi arriva a spostarsi fra le dimensioni porta con sé i suoi problemi: chi annulla le distanze mette in contatto vite che il mondo teneva separate.
 
 ---
 
-### ⏰ SFERA DEL TEMPO (TEMPUS)
+### SFERA DEL TEMPO (TEMPUS)
 
-#### LA SECONDA SFERA PURA
-
-**Natura Primordiale:**
-Tempus, come Spatium, è una forza cosmica primordiale senza progenitore mortale. La manipolazione temporale rappresenta il pinnacolo assoluto della magia, con restrizioni severe per prevenire paradossi devastanti.
-
-#### MECCANICHE E PRINCIPI
+#### LA SECONDA DIMENSIONE
 
 PRINCIPI ARCANI:
-- Flusso temporale, causalità
+- Flusso del tempo e causalità
 - Predizione e postcognizione
-- Accelerazione/rallentamento
-- Paradossi temporali (pericolosi)
+- Accelerazione e rallentamento
+- Paradossi (pericolosi)
 
-APPLICAZIONI BASE:
-- Accelerare/rallentare oggetti
-- Brevi glimpse del futuro
-- Post-cognitive visions
-- Temporal shields
-- Time dilation fields
+APPLICAZIONI (dal Grado V):
+- Accelerare e rallentare oggetti ed esseri
+- Brevi visioni del futuro
+- Visioni del passato
+- Scudi temporali
+- Campi di dilatazione del tempo, che fanno scorrere il tempo di un luogo più piano o più in fretta
+- Effetti sincronizzati, che scattano a un'ora stabilita
 
-RESTRIZIONI SEVERE:
-- Viaggi nel tempo veri IMPOSSIBILI
-- Paradossi causano backlash devastanti
-- Futuro sempre "probabilistico"
-- Cambiare passato costa enormemente
-- Divinità di Tempus puniscono abusi
+#### IL PRESENTE DI CIASCUNO
+Il tempo del mondo è uno solo, ma ogni essere vive **il suo presente** su quel tempo, e non tutti sono allo stesso punto. Ciò che tutti hanno già vissuto è **storia fissata**: nessuna magia la cambia. Ciò che solo alcuni hanno vissuto è ancora **in movimento**: per chi non c'è ancora arrivato, il futuro è sempre probabilistico.
+
+#### VIAGGIARE NEL TEMPO
+- Nella storia fissata il viaggio è impossibile
+- Dove il tempo è ancora in movimento, chi padroneggia Tempus può spostare il proprio presente, ma cambiare ciò che altri hanno già vissuto costa enormemente
+- Ogni paradosso scatena un backlash, tanto più devastante quanto più grande è la contraddizione
 
 DIFFICOLTÀ SPECIALI:
 - Richiede comprensione puramente intellettuale
