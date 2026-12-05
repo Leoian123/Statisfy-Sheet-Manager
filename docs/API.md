@@ -1035,7 +1035,8 @@ Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), 
   vita tolta dal backlash) e `uso.backlash.correzione` `{vita (+ restituita, − tolta), lancio, bersagli, da_fare}`.
   **D442**: la vita dei bersagli si rifà da sola (`bersagli`: [{portatore, nome, vita}]); `da_fare` resta per ciò che
   non si rifà (gli status). **D438**: `{livello_lancio}` (solo un improvvisato) corregge il livello dopo il lancio e
-  rifà scarto, overcast e backlash come sopra.
+  rifà scarto, overcast e backlash come sopra; **D451**: ricalcola il Mana sul grado e restituisce o toglie la
+  differenza a chi ha lanciato (`uso.definizione.mana_corretto`: [{risorsa, pagato_prima, pagato_ora, cambio}]).
 - **Scheda** (`Character.abilita[]`), campi nuovi: `padroneggiata`, `radice_id`, `complessivo` (solo sulle radici),
   `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi, tranne gli status, che restano per id (D356).
 - **Status** (`Character.status[]`): `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome
@@ -2602,7 +2603,7 @@ Esemplare = {id; nome; nome_proprio: string|null;
   - `PATCH /api/famigli/pg/{char_id}/{esemplare_id}` `{nome?, descrizione?, livello?, exp_pct? (0–<100), viva?}`: la
     rettifica (D347). Livello, esperienza e `viva` non si svuotano (422). `viva: true` riporta in vita un pet morto
     (resta legato, D375), con 1 HP se ne aveva 0; `false` lo fa morire.
-  - `POST …/{esemplare_id}/exp` `{pct (> 0)}` → anche `esito: {livello, exp_pct, saliti}`: ogni 100% un livello.
+  - `POST …/{esemplare_id}/exp` `{pct (> 0)}` → anche `esito: {livello, exp_pct, saliti}`: ogni 100% un livello; D452: l'avanzo resta (ricontestualizzato) e salendo le risorse tornano piene.
   - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame; l'esemplare resta.
   - `POST …/{esemplare_id}/abilita` `{abilita_id, grado? (1), pct? (0)}` → 201; `PATCH …/abilita/{istanza_id}`
     `{grado?, pct?}`; `DELETE …/abilita/{istanza_id}`: le abilità sue (D346). Quelle della specie si cambiano nel

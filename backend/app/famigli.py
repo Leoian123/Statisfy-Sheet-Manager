@@ -445,14 +445,18 @@ def rettifica(db: Session, e: CreaturaIstanza, *, nome=..., descrizione=..., liv
 
 
 def dai_exp(db: Session, e: CreaturaIstanza, pct) -> dict:
-    """D347: l'esemplare riceve esperienza (in %): ogni 100% sale di un livello da sé. {livello, exp_pct, saliti}."""
-    pct = _numero(pct, "L'esperienza")
+    """D347: l'esemplare riceve esperienza (in %): ogni 100% sale di un livello da sé. {livello, exp_pct, saliti}.
+    D452 (come D431 per i PG): l'avanzo oltre il 100% resta, ricontestualizzato al livello nuovo (`rules.gain_exp`), e
+    salendo le risorse tornano piene al massimo nuovo (`risorse.piene`, la stessa funzione del level up di un PG)."""
+    pct =_numero(pct, "L'esperienza")
     if pct <= 0:
         raise FamiglioNonValido("L'esperienza da dare è più di 0 (%).")
     g = rules.gain_exp(e.livello, e.exp_pct, pct)
     if g["level"] > creature.LIVELLO_MAX:
         raise FamiglioNonValido(f"Il livello non va oltre {creature.LIVELLO_MAX}.")
     e.livello, e.exp_pct = g["level"], float(g["exp_pct"])
+    if g["ups"]:
+        risorse.piene(e)
     db.flush()
     return {"livello": e.livello, "exp_pct": rules.clean(e.exp_pct), "saliti": g["ups"]}
 

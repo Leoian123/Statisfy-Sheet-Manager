@@ -73,7 +73,7 @@ def test_a_title_granting_no_damage_makes_the_holder_take_no_damage(client, mast
     dai_titolo(client, master, 1, tid)
     # al motore arriva la passiva, fatta solo del suo comportamento: non è uno status e non sta fra gli status
     [p] = [x for x in per_motore() if x["nome"] == "Pelle di pietra"]
-    assert p["mech"]["tipo"] == "passiva" and p["comportamenti"] == {"flags": ["invulnerabile"], "valore": 0.0}
+    assert p["mech"]["tipo"] == "passiva" and p["comportamenti"] == {"flags": ["invulnerabile"], "valore": 1.0}  # D453: senza intensità vale la regola (1)
     s = scontro()
     assert c(s)["status"] == [] and E.has(c(s), "invulnerabile")
     [x] = E.statuses(c(s), "invulnerabile")
