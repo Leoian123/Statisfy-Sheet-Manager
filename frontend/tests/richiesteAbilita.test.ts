@@ -54,7 +54,7 @@ test("D112, specializzazione: il contenuto indica l'abilità concessa per id, op
   // un'abilità del catalogo
   const scelta = { ...vuoto, abilita_id: 70, contesto_dio: "  " };
   assert.equal(erroreModulo("specializzazione", scelta), "");
-  assert.deepEqual(contenutoFinale("specializzazione", daDefinire, scelta), { istanza_id: 4, abilita_id: 70, nuova: null, contesto_dio: null });
+  assert.deepEqual(contenutoFinale("specializzazione", daDefinire, scelta), { istanza_id: 4, abilita_id: 70, nuova: null, contesto_dio: null, proposta: null });
   // un'abilità nuova, creata lì: «Vale usando» parte dall'abilità del ciclo che si chiude
   assert.deepEqual([vuoto.nuova.tipo, vuoto.nuova.vale_usando_id], ["passiva", 7]);
   const nuova = { ...vuoto, via: "nuova" as const, nuova: { ...vuoto.nuova, nome: " Dardo rapido " } };

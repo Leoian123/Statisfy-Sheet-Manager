@@ -114,3 +114,94 @@ def _riga(r: Any) -> dict:
     return {"id": g("id"), "bersaglio_tipo": g("bersaglio_tipo"), "tipo": g("tipo"), "valore": g("valore"),
             "statistica_id": None, "risorsa_id": None, "status_id": None, "derivata": None, "parametro": None,
             "abilita_id": None, "fattore_intensita": g("fattore_intensita")}
+
+
+# ---------------------------------------------------------------- D449: l'editor delle fasce
+
+class FasciaNonValida(ValueError):
+    """I parametri delle fasce non vanno (422)."""
+
+
+def fasce(db: Session) -> list[dict]:
+    """**Le fasce del backlash come il Master le cambia** (D449): per ogni fascia, nell'ordine della scala, {chiave,
+    status_id, status (il nome), soglia (la regola `backlash_fascia_<k>_max`; None per l'ultima, catastrofico),
+    soglia_regola (la chiave della regola), effetto {lancio, danno, a_terra} (il valore del flag sullo status, D395),
+    scritto (il flag ha un valore: altrimenti vale il neutro)}. Gli stessi dati che legge il motore (`regole_di`)."""
+    out = []
+    for f in regole_di(db)["fasce"]:
+        sid = f.get("status_id")
+        voce = db.get(Voce, sid) if sid is not None else None
+        riga = db.get(VoceFlag, (sid, rules.FLAG_FASCIA + f["chiave"])) if sid is not None else None
+        out.append({"chiave": f["chiave"], "status_id": sid, "status": voce.nome if voce is not None else None,
+                    "soglia": f.get("max"),
+                    "soglia_regola": (f"{regole.PREFISSO_BACKLASH}fascia_{f['chiave']}_max"
+                                      if f["chiave"] in regole.BACKLASH_SOGLIE else None),
+                    "effetto": f["effetto"], "scritto": riga is not None and riga.valore is not None})
+    return out
+
+
+def _numero(v: Any, cosa: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")):
+        raise FasciaNonValida(f"{cosa}: un numero.")
+    return float(v)
+
+
+def imposta_fasce(db: Session, voluti: Iterable[Mapping], utente_id: int | None = None) -> list[dict]:
+    """**Il Master cambia le fasce** (D449): [{chiave, soglia?, effetto? {lancio, danno, a_terra}}]. Controlla tutto
+    prima di scrivere: la fascia esiste e ha il suo status (trovato dal flag); `lancio` fra 0 e 1, `danno` da 0 in su,
+    `a_terra` sì/no; le soglie, con quelle che non cambiano, non scendono lungo la scala e sono nei limiti della
+    regola. Poi scrive il valore del flag sullo status (`catalogo.imposta_flag`) e le soglie con `regole.imposta`
+    (che lascia la traccia del cambio, D419, con `utente_id`). Ritorna le fasce come `fasce`."""
+    from . import catalogo
+    attuali = {f["chiave"]: f for f in fasce(db)}
+    soglie = {k: f["soglia"] for k, f in attuali.items() if f["soglia_regola"] is not None}
+    effetti: dict[str, dict] = {}
+    nuove_soglie: dict[str, float] = {}
+    for v in voluti:
+        k = v.get("chiave")
+        f = attuali.get(k)
+        if f is None:
+            raise FasciaNonValida(f"«{k}» non è una fascia del backlash ({', '.join(attuali)}).")
+        if v.get("soglia") is not None:
+            if f["soglia_regola"] is None:
+                raise FasciaNonValida(f"La fascia {k} è l'ultima: non ha soglia (vale sopra tutte le altre).")
+            s = _numero(v["soglia"], f"Soglia della fascia {k}")
+            d = regole.REGOLE[f["soglia_regola"]]
+            if not d["min"] <= s <= d["max"]:
+                raise FasciaNonValida(f"Soglia della fascia {k}: da {d['min']:g} a {d['max']:g}.")
+            soglie[k] = nuove_soglie[k] = s
+        e = v.get("effetto")
+        if e is not None:
+            if f["status_id"] is None:
+                raise FasciaNonValida(f"La fascia {k} non ha uno status nel catalogo (il flag {rules.FLAG_FASCIA}{k}): "
+                                      "dallo a uno status prima di cambiarne l'effetto.")
+            if not isinstance(e, Mapping) or set(e) - {"lancio", "danno", "a_terra"}:
+                raise FasciaNonValida(f"Effetto della fascia {k}: solo lancio, danno, a_terra.")
+            out = dict(f["effetto"])
+            if "lancio" in e:
+                out["lancio"] = _numero(e["lancio"], f"Lancio della fascia {k}")
+                if not 0 <= out["lancio"] <= 1:
+                    raise FasciaNonValida(f"Lancio della fascia {k}: da 0 (fallisce) a 1 (va a segno); in mezzo "
+                                          "va a segno ridotto.")
+            if "danno" in e:
+                out["danno"] = _numero(e["danno"], f"Danno della fascia {k}")
+                if out["danno"] < 0:
+                    raise FasciaNonValida(f"Danno della fascia {k}: da 0 in su (moltiplica la gravità).")
+            if "a_terra" in e:
+                if not isinstance(e["a_terra"], bool):
+                    raise FasciaNonValida(f"A terra della fascia {k}: sì o no.")
+                out["a_terra"] = e["a_terra"]
+            effetti[k] = out
+    ordine = [k for k in rules.BACKLASH_FASCE if k in soglie]
+    for a, b in zip(ordine, ordine[1:]):
+        if soglie[b] < soglie[a]:
+            raise FasciaNonValida(f"Le soglie salgono lungo la scala: la fascia {b} ({soglie[b]:g}) non può stare "
+                                  f"sotto la fascia {a} ({soglie[a]:g}).")
+    for k, e in effetti.items():
+        voce = db.get(Voce, attuali[k]["status_id"])
+        catalogo.imposta_flag(db, voce, rules.FLAG_FASCIA + k, {"lancio": e["lancio"], "danno": e["danno"],
+                                                                "a_terra": bool(e["a_terra"])})
+    for k, s in nuove_soglie.items():
+        regole.imposta(db, attuali[k]["soglia_regola"], s, utente_id)
+    db.flush()
+    return fasce(db)

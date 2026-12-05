@@ -77,7 +77,17 @@ export interface RaccontoSessione {
     durata_s: number | null; alleati: { nome: string; a_terra: boolean; uscito: boolean }[];
     sconfitti: string[]; fuggiti: string[]; in_piedi: string[];
   }[];
-  diario: { id: number; titolo: string; pg: string | null; ora_gioco: number | null; data: DataLetta | null; visibilita: string }[];
+  /** D450: `scritta_nella_sessione` = la pagina ha la data di questa sessione ma è stata scritta in un'altra */
+  diario: { id: number; titolo: string; pg: string | null; ora_gioco: number | null; data: DataLetta | null; visibilita: string; scritta_nella_sessione?: number }[];
+  /** D450: chi è andato a terra e chi è stato rialzato negli scontri; `da` = chi l'ha fatto (null: non si sa) */
+  cadute: { scontro_id: number; scontro: string; round: number | null; evento: "a_terra" | "rialzato"; chi: string; da: string | null }[];
+  /** D450: gli incantesimi improvvisati; `livello` solo per chi li legge per intero */
+  improvvisati: { id: number; ora_gioco: number | null; data: DataLetta | null; chi: string; abilita: string; scontro_id: number | null; livello?: number }[];
+  /** D450: i backlash avvenuti, con la fascia */
+  backlash: {
+    id: number; ora_gioco: number | null; data: DataLetta | null; chi: string; abilita: string; scontro_id: number | null;
+    fascia: string | null; fascia_nome: string; gravita?: number | null; tiro?: number | null;
+  }[];
   ricompense: {
     id: number; pg_id: number; pg: string; exp_pct: number | null; oggetto_id: number | null; oggetto: string | null;
     quantita: number | null; scontro_id: number | null; scontro: string | null; incontro_id: number | null; ora_gioco: number | null;

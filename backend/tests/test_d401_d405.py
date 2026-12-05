@@ -253,34 +253,46 @@ def _improvvisa(client, master, nome) -> int:
     return uid
 
 
+def _scrivi(client, h, uso_id, g, atteso=200) -> dict:
+    r = client.post(f"/api/improvvisati/usi/{uso_id}/consolida", json={"modo": "grimorio", "oggetto_istanza_id": g},
+                    headers=h)
+    assert r.status_code == atteso, r.text
+    return r.json()
+
+
 def test_d404_scrivere_in_uno_slot_libero_consolida_subito(client, master, p1):
+    """D404, rivista da D447: scrivere un improvvisato nel grimorio passa dalla richiesta del grimorio, con la
+    definizione dell'uso già scritta; lo slot è tenuto mentre il Master decide, e accettata si riempie."""
     g = _grimorio(client, master)
     usi = [_improvvisa(client, master, n) for n in ("Primo lampo", "Secondo lampo", "Terzo lampo")]
     r = client.get("/api/improvvisati/pg/1", headers=p1).json()
     [gr] = r["grimori"]
     assert (gr["oggetto_istanza_id"], gr["slot"], gr["liberi"]) == (g, 2, 2)
-    r = client.post(f"/api/improvvisati/usi/{usi[0]}/consolida", json={"modo": "grimorio", "oggetto_istanza_id": g},
-                    headers=p1)
+    tk = _scrivi(client, p1, usi[0], g)["richiesta"]
+    with SessionLocal() as db:
+        from app.models import Ticket
+        t = db.get(Ticket, tk["id"])
+        assert t.contenuto["oggetto_istanza_id"] == g and t.contenuto["uso_id"] == usi[0] and t.contenuto["sfere"]
+    gr = client.get("/api/improvvisati/pg/1", headers=p1).json()["grimori"][0]
+    assert (gr["liberi"], gr["in_attesa"]) == (1, 1)  # la richiesta tiene il suo slot
+    r = client.post(f"/api/tickets/{tk['id']}/decisione", json={"esito": "accettata"}, headers=master)
     assert r.status_code == 200, r.text
-    out = r.json()["grimorio"]
+    out = r.json()["esito"]["risultato"]
+    assert out["grimorio"] == g
     with SessionLocal() as db:
         ist = db.get(PgAbilita, out["istanza_id"])
         a = AB.per_id(db, out["abilita_id"])
         assert (a.voce.nome, a.livello_lancio, ist.grado, float(ist.pct)) == ("Primo lampo", 3, 1, 1.0)
         assert a.mech["cooldown"]["valore"] >= 1 and a.mech["costi"]
-    assert client.get("/api/improvvisati/pg/1", headers=p1).json()["grimori"][0]["liberi"] == 1
+    gr = client.get("/api/improvvisati/pg/1", headers=p1).json()["grimori"][0]
+    assert (gr["liberi"], gr["in_attesa"], [s["nome"] for s in gr["scritti"]]) == (1, 0, ["Primo lampo"])
     # lo stesso uso non si scrive due volte (lo conosce già)
-    assert client.post(f"/api/improvvisati/usi/{usi[0]}/consolida",
-                       json={"modo": "grimorio", "oggetto_istanza_id": g}, headers=p1).status_code == 422
-    assert client.post(f"/api/improvvisati/usi/{usi[1]}/consolida",
-                       json={"modo": "grimorio", "oggetto_istanza_id": g}, headers=p1).status_code == 200
-    r = client.post(f"/api/improvvisati/usi/{usi[2]}/consolida", json={"modo": "grimorio", "oggetto_istanza_id": g},
-                    headers=p1)
-    assert r.status_code == 422 and "slot liberi" in r.json()["detail"]
+    _scrivi(client, p1, usi[0], g, 422)
+    _scrivi(client, p1, usi[1], g)
+    assert "slot liberi" in _scrivi(client, p1, usi[2], g, 422)["detail"]
     # un grimorio che non è suo
     g2 = _grimorio(client, master, pg_id=2)
-    assert client.post(f"/api/improvvisati/usi/{usi[2]}/consolida",
-                       json={"modo": "grimorio", "oggetto_istanza_id": g2}, headers=p1).status_code == 422
+    _scrivi(client, p1, usi[2], g2, 422)
 
 
 def test_d404_consolidare_con_la_pratica_e_una_richiesta(client, master, p1):

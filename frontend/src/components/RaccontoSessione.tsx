@@ -1,5 +1,6 @@
 /* D409: il racconto di una sessione del tavolo — chi c'era, quanto tempo è passato, i gesti, gli scontri con l'esito,
-   le pagine del diario, l'EXP e il bottino. Il Master vede tutto; il giocatore ciò che riguarda i suoi PG, filtrato
+   le pagine del diario (D450: nella sessione della loro data), l'EXP e il bottino; D450: cadute e rialzi,
+   improvvisati e backlash avvenuti. Il Master vede tutto; il giocatore ciò che riguarda i suoi PG, filtrato
    dalla visione (chi il suo PG non conosce è «qualcuno»). Ogni lista scorre nel suo riquadro. */
 import { useEffect, useState } from "react";
 import { errorText } from "../api/client";
@@ -74,6 +75,32 @@ export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
             ))}
           </Sezione>
 
+          <Sezione titolo="Cadute e rialzi" vuota="Nessuno è andato a terra." n={r.cadute.length}>
+            {r.cadute.map((x, i) => (
+              <li key={i} className="small" title={`${x.scontro || `Scontro ${x.scontro_id}`}${x.round != null ? `, round ${x.round}` : ""}`}>
+                {x.evento === "a_terra"
+                  ? <><b>{x.chi}</b> va a terra{x.da ? <> per mano di {x.da}</> : null}</>
+                  : <><b>{x.chi}</b> si rialza{x.da ? <> grazie a {x.da}</> : null}</>}
+              </li>
+            ))}
+          </Sezione>
+
+          <Sezione titolo="Incantesimi improvvisati" vuota="Nessun improvvisato." n={r.improvvisati.length}>
+            {r.improvvisati.map((x) => (
+              <li key={x.id} className="small" title={x.data?.testo}>
+                <b>{x.chi}</b> improvvisa «{x.abilita}»{x.livello != null ? <span className="muted"> · livello {x.livello}</span> : null}
+              </li>
+            ))}
+          </Sezione>
+
+          <Sezione titolo="Backlash" vuota="Nessun backlash." n={r.backlash.length}>
+            {r.backlash.map((x) => (
+              <li key={x.id} className="small" title={[x.data?.testo, x.gravita != null ? `gravità ${nf(x.gravita)}` : "", x.tiro != null ? `tiro ${x.tiro}` : ""].filter(Boolean).join(" · ")}>
+                <b>{x.chi}</b>: «{x.abilita}» → <span className="chip bad">{x.fascia_nome}</span>
+              </li>
+            ))}
+          </Sezione>
+
           <Sezione titolo="Gesti" vuota="Nessun gesto fuori dagli scontri." n={r.gesti.length}>
             {r.gesti.map((g) => (
               <li key={g.id} className="small" title={[g.data?.testo, g.esito].filter(Boolean).join(" · ")}>
@@ -105,6 +132,7 @@ export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
             {r.diario.map((d) => (
               <li key={d.id} className="small" title={d.data?.testo}>
                 {d.titolo}{d.pg ? <span className="muted"> · {d.pg}</span> : null}{d.visibilita !== "gruppo" ? <span className="xs muted"> (privata)</span> : null}
+                {d.scritta_nella_sessione != null ? <span className="xs muted"> (scritta nella sessione {d.scritta_nella_sessione})</span> : null}
               </li>
             ))}
           </Sezione>

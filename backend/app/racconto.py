@@ -9,7 +9,12 @@ tempo: le sessioni che cominciano alla stessa ora non si mescolano, e il seed di
   in piedi), in corso o chiuso; chi è caduto, chi è fuggito;
 - **le pagine del diario** della sessione;
 - **l'EXP e il bottino** dati (le righe di `ricompensa`, D408);
-- **i cambi di regola** della sessione (D419), solo per il Master.
+- **i cambi di regola** della sessione (D419), solo per il Master;
+- **D450 (l'autore, 05/12)**: **le cadute e i rialzi** degli scontri (chi è andato a terra, chi lo ha fatto cadere,
+  chi lo ha rialzato: la lista `cadute` che il motore scrive nello stato, `engine.segna_caduta`), **gli incantesimi
+  improvvisati** lanciati (gli usi senza istanza, `uso.e_improvvisato`) e **i backlash avvenuti** con la loro fascia
+  (il registro del backlash dell'uso). **Una pagina del diario con la data di gioco sta nella sessione di quella data**
+  (la sessione la cui finestra la contiene, `sessioni.finestra`); senza data, in quella in cui è stata scritta.
 
 **Per un giocatore la lettura passa dalla visione** (D354): vede i gesti e gli scontri in cui c'è un suo PG, le
 ricompense dei suoi PG, le pagine del diario che può leggere (le sue e quelle «gruppo»), e di chi il suo PG non sa
@@ -27,6 +32,7 @@ from sqlalchemy.orm import Session
 
 from . import calendari, regole, sessioni, tempo, visione
 from . import pg_abilita as PA
+from . import uso as USO
 from . import status as ST
 from . import status_istanze as SI
 from .models import (Character, CreaturaIstanza, JournalEntry, Npc, Oggetto, PgAbilita, Ricompensa, Scontro,
@@ -174,13 +180,30 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
     return out
 
 
+def _sessione_della_data(db: Session, ora: int) -> int | None:
+    """D450: la sessione a cui appartiene un'ora di gioco: quella la cui finestra la contiene (la più recente, se
+    l'orologio è tornato indietro e due finestre si sovrappongono). None se nessuna la contiene."""
+    for n in range(sessioni.corrente(db), 0, -1):
+        f = sessioni.finestra(db, n)
+        if f is not None and f[0] <= ora <= f[1]:
+            return n
+    return None
+
+
 def _diario(db: Session, numero: int, vista: _Vista) -> list[dict]:
-    q = select(JournalEntry).where(JournalEntry.session == numero,
-                                   or_(JournalEntry.author_id == vista.user.id, JournalEntry.visibility == "gruppo"))
+    """Le pagine della sessione che chi legge può leggere (le sue e quelle «gruppo»). D450: una pagina con la data di
+    gioco è della sessione di quella data; senza data (o con una data che nessuna sessione contiene), di quella in cui
+    è stata scritta."""
+    q = select(JournalEntry).where(or_(JournalEntry.author_id == vista.user.id, JournalEntry.visibility == "gruppo"))
     nomi = {c.id: c.name for c in db.scalars(select(Character))}
-    out = [{"id": e.id, "titolo": e.title, "pg": nomi.get(e.char_id) if e.char_id else None,
-            "ora_gioco": e.ora_gioco, "data": _data(db, e.ora_gioco), "visibilita": e.visibility}
-           for e in db.scalars(q)]
+    out = []
+    for e in db.scalars(q):
+        di = _sessione_della_data(db, e.ora_gioco) if e.ora_gioco is not None else None
+        if (di if di is not None else e.session) != numero:
+            continue
+        out.append({"id": e.id, "titolo": e.title, "pg": nomi.get(e.char_id) if e.char_id else None,
+                    "ora_gioco": e.ora_gioco, "data": _data(db, e.ora_gioco), "visibilita": e.visibility,
+                    **({"scritta_nella_sessione": e.session} if e.session != numero else {})})
     return sorted(out, key=lambda x: (x["ora_gioco"] is None, x["ora_gioco"] or 0, x["id"]))
 
 
@@ -199,6 +222,77 @@ def _ricompense(db: Session, numero: int, vista: _Vista) -> list[dict]:
     return out
 
 
+def _cadute(db: Session, numero: int, vista: _Vista) -> list[dict]:
+    """D450: chi è andato a terra e chi è stato rialzato negli scontri della sessione, nell'ordine in cui è successo,
+    con chi l'ha fatto (vuoto se non si sa). Per un giocatore solo gli scontri che vede (`_scontri`), con i nomi della
+    visione."""
+    visibili = {x["id"] for x in _scontri(db, numero, vista)}
+    out = []
+    for s in db.scalars(select(Scontro).where(Scontro.sessione == numero).order_by(Scontro.id)):
+        if s.id not in visibili:
+            continue
+        cbs = (s.state or {}).get("combattenti") or {}
+
+        def nome(cid: str | None) -> str | None:
+            if not cid:
+                return None
+            c = cbs.get(cid)
+            if c is None:
+                return QUALCUNO
+            p = SI.portatore(db, ST.portatore_di(c)) if ST.portatore_di(c) else None
+            return vista.nome(p) if p is not None else str(c.get("nome") or cid)
+        for x in (s.state or {}).get("cadute") or []:
+            out.append({"scontro_id": s.id, "scontro": s.name, "round": x.get("r"), "evento": x.get("ev"),
+                        "chi": nome(x.get("chi")), "da": nome(x.get("da"))})
+    return out
+
+
+def _usi_magici(db: Session, numero: int, vista: _Vista) -> tuple[list[dict], list[dict]]:
+    """D450: gli incantesimi improvvisati lanciati nella sessione e i backlash avvenuti (con la fascia). Chi legge li
+    vede come i gesti (D423): quelli dei suoi PG per intero; quelli fatti al tavolo mentre un suo PG c'era (di chi non
+    è un PG assente), con i nomi della visione; negli scontri, quelli degli scontri che vede."""
+    visibili = None if vista.master else {x["id"] for x in _scontri(db, numero, vista)}
+    nomi_fasce = _nomi_fasce(db)
+    improvvisati, backlash = [], []
+    q = select(UsoAbilita).where(UsoAbilita.sessione == numero).order_by(UsoAbilita.id).limit(MAX_GESTI)
+    for u in db.scalars(q):
+        imp = USO.e_improvvisato(u)
+        bl = u.backlash if isinstance(u.backlash, dict) else None
+        avvenuto = bool(bl and bl.get("avvenuto") and (bl.get("fascia_chiave") or bl.get("fascia")))
+        if not imp and not avvenuto:
+            continue
+        chi = _portatore_uso(db, u)
+        mio = isinstance(chi, Character) and chi.id in vista.miei
+        if not vista.master and not mio:
+            if u.scontro_id is not None:
+                if u.scontro_id not in (visibili or set()):
+                    continue
+            elif not vista.presenti or chi is None or vista.assente(chi):
+                continue
+        pieno = vista.master or mio
+        nome = _nome_abilita(db, u)
+        base = {"id": u.id, "ora_gioco": u.ora_gioco, "data": _data(db, u.ora_gioco), "chi": vista.nome(chi),
+                "scontro_id": u.scontro_id, "abilita": nome if pieno else vista.abilita(chi, nome)}
+        if imp:
+            d = u.definizione or {}
+            improvvisati.append({**base, **({"livello": d.get("livello_lancio")} if pieno else {})})
+        if avvenuto:
+            k = bl.get("fascia_chiave")
+            backlash.append({**base, "fascia": k, "fascia_nome": nomi_fasce.get(k) or (k or "").capitalize(),
+                             **({"gravita": bl.get("gravita"), "tiro": bl.get("tiro")} if pieno else {})})
+    return improvvisati, backlash
+
+
+def _nomi_fasce(db: Session) -> dict[str, str]:
+    """{chiave della fascia: nome del suo status} (trovato dal flag, D391)."""
+    from . import backlash as BL
+    out = {}
+    for f in BL.regole_di(db)["fasce"]:
+        v = db.get(Voce, f["status_id"]) if f.get("status_id") is not None else None
+        out[f["chiave"]] = v.nome if v is not None else f["chiave"].capitalize()
+    return out
+
+
 def leggi(db: Session, numero: int, user: User, *, come: int | None = None) -> dict:
     """Il racconto della sessione `numero`: {numero, corrente, ora_inizio, data, fine, data_fine, tempo_passato_s,
     presenti [{id, nome}], gesti, scontri, diario, ricompense}. `come` = il PG con cui guarda (un suo PG; il Master
@@ -208,6 +302,7 @@ def leggi(db: Session, numero: int, user: User, *, come: int | None = None) -> d
         raise SessioneNonTrovata(f"La sessione {numero} non c'è ancora (siamo alla {n}).")
     vista = _Vista(db, user, come)
     vista.al_tavolo(db, numero)
+    improvvisati, backlash = _usi_magici(db, numero, vista)
     f = sessioni.finestra(db, numero)
     fine = f[1] if f is not None and numero < n else None
     ids = sessioni.presenza(db, numero) or []
@@ -220,5 +315,7 @@ def leggi(db: Session, numero: int, user: User, *, come: int | None = None) -> d
             "adesso": tempo.ora_di_gioco(db),
             "presenti": presenti, "gesti": _gesti(db, numero, vista), "scontri": _scontri(db, numero, vista),
             "diario": _diario(db, numero, vista), "ricompense": _ricompense(db, numero, vista),
+            # D450: cadute e rialzi, improvvisati, backlash avvenuti
+            "cadute": _cadute(db, numero, vista), "improvvisati": improvvisati, "backlash": backlash,
             # D419: i cambi di regola della sessione, solo per il Master
             **({"regole": regole.storia(db, numero)} if vista.master else {})}

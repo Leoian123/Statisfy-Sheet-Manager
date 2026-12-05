@@ -307,6 +307,9 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                           onClick={() => setProponi({ a, quale: "evoluzione" })}>Proponi l'evoluzione</button>}
                         {a.tipo === "incantesimo" && <button type="button" className="btn ghost tv-mini"
                           title="Proponi al Master ciò che l'uso ti ha fatto scoprire" onClick={() => setProponi({ a, quale: "variante" })}>Proponi una variante</button>}
+                        {a.chiudi_id != null && <button type="button" className="btn ghost tv-mini"
+                          title="Al grado X: descrivi la tua concessione unica o passiva, il Master la contestualizza (D448)"
+                          onClick={() => setProponi({ a, quale: "specializzazione" })}>Proponi la tua specializzazione</button>}
                       </div>
                     )}
                     {master && maturaProgresso(a) && (

@@ -3,7 +3,8 @@
 import type { Mech } from "../api/mech.ts";
 import type { Aggiunta } from "../api/pgAbilita.ts";
 import type {
-  ContenutoEvoluzione, ContenutoMiracolo, ContenutoSpecializzazione, ContenutoVariante, ContestoRichiesta, TipoRichiestaAbilita,
+  ContenutoEvoluzione, ContenutoIncantesimo, ContenutoMiracolo, ContenutoSpecializzazione, ContenutoVariante, ContestoRichiesta,
+  TipoRichiestaAbilita,
 } from "../api/richiesteAbilita.ts";
 import { corpoNuova, moduloDaChiusura, problema, type Modulo as ModuloAbilita } from "./abilita.ts";
 import { bozzaDa, erroreBozze, righeDa, type Bozza } from "./modificatori.ts";
@@ -27,6 +28,8 @@ export interface Modulo {
   /** specializzazione, via "nuova" (D112): l'abilità da creare (come in Mondo → Abilità), i suoi modificatori e i
    *  suoi comportamenti */
   nuova: ModuloAbilita; modificatori: Bozza[]; flags: string[];
+  /** D447, un incantesimo dal grimorio: il Master scrive le sfere (per id) e il livello richiesto */
+  grimorio: boolean; sfere: number[]; livello: string;
 }
 
 const testo = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? String(n).replace(".", ",") : "");
@@ -61,6 +64,17 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
     contesto_dio: c.contesto_dio ?? "", dio_id: c.dio_id ?? null, potenza_a: testo(c.potenza_a), potenza_b: testo(c.potenza_b),
     potenza_c: testo(c.potenza_c), pg_id: c.pg_id ?? null,
     nuova: daCreare, modificatori: (sua?.modificatori ?? []).map(bozzaDa), flags: sua?.flags ?? [],
+    ...grimorioDa(tipo, contenuto),
+  };
+}
+
+/** D447: la parte del modulo di un incantesimo che nasce dal grimorio (le sfere e il livello si scrivono qui). */
+function grimorioDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, unknown>): Pick<Modulo, "grimorio" | "sfere" | "livello"> {
+  const c = contenuto as Partial<ContenutoIncantesimo>;
+  return {
+    grimorio: tipo === "incantesimo" && c.oggetto_istanza_id != null,
+    sfere: (c.sfere ?? []).map((s) => s.sfera_id),
+    livello: c.livello_lancio != null ? String(c.livello_lancio) : "",
   };
 }
 
@@ -80,7 +94,15 @@ export function erroreModulo(tipo: TipoRichiestaAbilita, m: Modulo): string {
     if (Number.isNaN(c) || (c ?? 0) < 0) return "Potenza per grado (c): un numero da 0 in su, oppure vuoto (vale 1).";
     return "";
   }
-  if (tipo === "incantesimo") return m.nome.trim().length < 2 ? "Dai un nome all'incantesimo (almeno 2 caratteri)." : "";
+  if (tipo === "incantesimo") {
+    if (m.nome.trim().length < 2) return "Dai un nome all'incantesimo (almeno 2 caratteri).";
+    if (!m.grimorio) return "";
+    // D447: dal grimorio la definizione la scrive il Master
+    if (!m.sfere.length) return "Scegli almeno una sfera.";
+    const l = Number(m.livello);
+    if (!Number.isInteger(l) || l < 1) return "Il livello richiesto è un intero da 1 in su.";
+    return m.mech?.effetti?.length ? "" : "Scrivi la meccanica: almeno un effetto.";
+  }
   if (tipo === "specializzazione") {
     // D112: serve solo l'abilità che la specializzazione concede. Che cosa quell'abilità fa non si controlla qui
     if (m.via === "ramo") return m.abilita_id == null ? "Scegli l'abilità che la specializzazione concede, oppure creane una nuova." : "";
@@ -104,12 +126,17 @@ export function contenutoFinale(tipo: TipoRichiestaAbilita, originale: Record<st
     return { ...o, nome: m.nome.trim(), descrizione: m.descrizione.trim(), dio_id: m.dio_id, potenza_a: numero(m.potenza_a),
              potenza_b: numero(m.potenza_b), potenza_c: numero(m.potenza_c), mech: m.mech ?? null, pg_id: m.pg_id };
   }
-  if (tipo === "incantesimo") return { ...o, nome: m.nome.trim(), descrizione: m.descrizione.trim(), mech: m.mech ?? null, pg_id: m.pg_id };
+  if (tipo === "incantesimo") {
+    const base = { ...o, nome: m.nome.trim(), descrizione: m.descrizione.trim(), mech: m.mech ?? null, pg_id: m.pg_id };
+    // D447: dal grimorio anche le sfere e il livello sono del Master
+    return m.grimorio ? { ...base, sfere: m.sfere.map((sfera_id) => ({ sfera_id })), livello_lancio: Number(m.livello) || null } : base;
+  }
   if (tipo === "specializzazione") {
     // D112: l'abilità concessa per id, oppure i dati di quella da creare; mai tutti e due
     const dio = m.contesto_dio.trim() || null;
-    if (m.via === "ramo") return { istanza_id: o.istanza_id, abilita_id: m.abilita_id, nuova: null, contesto_dio: dio };
-    return { istanza_id: o.istanza_id, abilita_id: null, nuova: corpoNuova(m.nuova, righeDa(m.modificatori), m.flags), contesto_dio: dio };
+    const proposta = o.proposta ?? null;  // D448: le parole del giocatore restano nella richiesta
+    if (m.via === "ramo") return { istanza_id: o.istanza_id, abilita_id: m.abilita_id, nuova: null, contesto_dio: dio, proposta };
+    return { istanza_id: o.istanza_id, abilita_id: null, nuova: corpoNuova(m.nuova, righeDa(m.modificatori), m.flags), contesto_dio: dio, proposta };
   }
   const aggiunta: Aggiunta = soloAggiunta(m.mech);
   // D113: ciò che la variante aggiunge diventa l'abilità passiva che concede, con il nome scelto (vuoto: quello di partenza)
@@ -129,7 +156,7 @@ export function testoRisultato(tipo: string | null | undefined, risultato: unkno
   if (tipo === "variante") return r.abilita_id != null
     ? `La variante concede al personaggio un'abilità del catalogo${r.definizione_creata ? ", nata adesso" : ""}: vale usando questa abilità.`
     : "La variante è stata aggiunta a come il personaggio usa l'abilità.";
-  if (tipo === "incantesimo") return `${r.definizione_creata === false ? "Vale l'incantesimo che il catalogo aveva già" : "L'incantesimo è nel catalogo"}${r.istanza_id != null ? " e il personaggio lo conosce dal grado I" : ""}.`;
+  if (tipo === "incantesimo") return `${r.definizione_creata === false ? "Vale l'incantesimo che il catalogo aveva già" : "L'incantesimo è nel catalogo"}${r.istanza_id != null ? " e il personaggio lo conosce dal grado I" : ""}${r.grimorio != null ? ", scritto in uno slot del grimorio" : ""}.`;
   if (tipo === "specializzazione") return `La specializzazione del ciclo ${r.ciclo ?? ""} è assegnata${r.definizione_creata ? ": l'abilità che concede è nata nel catalogo" : ""}. Il personaggio ha l'abilità che concede, il ciclo è chiuso e l'abilità del ciclo resta al grado X, padroneggiata. Per un nuovo ciclo si torna ai fondamentali.`.replace("  ", " ");
   if (tipo === "miracolo") return r.istanza_id != null ? "Il miracolo è nel catalogo e il personaggio lo conosce dal grado I." : "Il miracolo è nel catalogo.";
   return "";

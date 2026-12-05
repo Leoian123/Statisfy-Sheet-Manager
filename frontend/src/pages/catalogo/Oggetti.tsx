@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { oggettiApi, type CategoriaOggetto, type DefinizioneOggetto, type SezOggetti } from "../../api/oggetti";
 import type { SlotKey } from "../../api/types";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scelte, Scheda, altezza, lasciare, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
+import { SceltaRarita } from "../../components/missioni/Pezzi";
 import { ComportamentoOggetto } from "../../components/oggetti/ComportamentoOggetto";
 import { BottoneDaiOggetto } from "../../components/oggetti/GestioneOggetti";
 import { useToast } from "../../components/Toast";
@@ -243,6 +244,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
     slot: (src?.slot ?? []) as SlotKey[][], requisiti: (src?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNum(r.valore) })) as Req[],
     livello: testoNum(src?.livello_richiesto), valore: testoNum(src?.valore), peso: testoNum(src?.peso), durabilita: testoNum(src?.durabilita_max),
     impilabile: src?.impilabile ?? false, alias: (ogg?.alias ?? []).join(", "), slotInc: testoNum(src?.slot_incantesimi),
+    rarita: src?.rarita ?? "",
   }));
   const [filtroCat, setFiltroCat] = useState("");
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
@@ -266,7 +268,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, categorie: m.categorie.map(Number), slot: alternativeDa(m.slot),
       requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })),
       livello_richiesto: livello, valore, peso, durabilita_max: durabilita, impilabile: m.impilabile, alias: elencoAlias(m.alias),
-      slot_incantesimi: slotInc,
+      slot_incantesimi: slotInc, rarita: m.rarita || null,
     };
     const r = await fai(() => (ogg ? oggettiApi.modificaOggetto(ogg.id, corpo) : oggettiApi.creaOggetto(corpo)));
     if (!r) return;
@@ -354,6 +356,9 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
         </Campo>
         <Campo label="Durabilità massima" title="Dato mostrato; quando scende si decide con riparazione e crafting">
           <input className="input num" inputMode="numeric" value={m.durabilita} placeholder="non definita" onChange={(e) => set({ durabilita: e.target.value })} />
+        </Campo>
+        <Campo label="Rarità" title="Una rarità del catalogo (D447). Vuota = non detta">
+          <SceltaRarita value={m.rarita ?? ""} vuota="non detta" onChange={(rarita) => set({ rarita })} />
         </Campo>
         <Campo label="Slot per gli incantesimi" title="Un grimorio (D404): quanti incantesimi si scrivono in ogni copia. Vuoto = nessuno">
           <input className="input num" inputMode="numeric" value={m.slotInc ?? ""} placeholder="nessuno" onChange={(e) => set({ slotInc: e.target.value })} />

@@ -17,7 +17,8 @@ export interface OpzioniRichieste {
   istanza_id: number; nome: string; tipo: string;
   evoluzione: { puo: boolean; motivo: string; in_attesa: number | null; rami: Ramo[] };
   variante: { puo: boolean; motivo: string };
-  specializzazione: { puo: boolean; motivo: string; in_attesa: number | null };
+  /** D448: il giocatore propone a parole la sua specializzazione; `proposta` = ciò che ha già scritto nella richiesta */
+  specializzazione: { puo: boolean; motivo: string; in_attesa: number | null; proposta?: string };
 }
 
 export interface NuovaSkill { nome: string; descrizione?: string; categoria_id?: number | null; mech?: Mech | null; x_ciclo?: number | null }
@@ -32,7 +33,11 @@ export interface ContenutoVariante {
 /** D112: la specializzazione concede un'abilità. `abilita_id` = un'abilità passiva o attiva del catalogo; oppure
  *  `nuova` = i dati dell'abilità da creare (come `POST /abilita`). Tutti e due vuoti = ancora da definire (la
  *  richiesta nata da sola quando l'abilità arriva al grado X). */
-export interface ContenutoSpecializzazione { istanza_id: number; abilita_id?: number | null; nuova?: AbilitaNuova | null; contesto_dio?: string | null }
+export interface ContenutoSpecializzazione {
+  istanza_id: number; abilita_id?: number | null; nuova?: AbilitaNuova | null; contesto_dio?: string | null;
+  /** D448: la specializzazione descritta a parole dal giocatore */
+  proposta?: string | null;
+}
 export interface ForgiaMiracolo { natura: string; livello: number; costo: number; ricarica: number; voti: string[]; contro: string; contro_nota: string }
 export interface ContenutoMiracolo {
   nome: string; descrizione?: string; dio_id: number; potenza_a?: number | null; potenza_b?: number | null;
@@ -46,6 +51,8 @@ export interface ContenutoIncantesimo {
   nome: string; descrizione?: string; sfere: { sfera_id: number; ruolo?: string; traverso?: boolean }[];
   livello_lancio?: number | null; efficacia?: number | null; mech?: Mech | null; x_ciclo?: number | null; pg_id?: number | null;
   forgia?: Record<string, unknown> | null;
+  /** D447: la copia del grimorio dove l'incantesimo occuperà uno slot (l'origine «grimorio») */
+  oggetto_istanza_id?: number | null; uso_id?: number | null;
 }
 
 /** Ciò che serve per decidere senza guardare altro: i nomi accanto agli id del contenuto. */
@@ -74,6 +81,8 @@ export interface ContestoRichiesta {
   /** D405: un incantesimo con un nome che il catalogo ha già. «variante» (sfere o effetti diversi): accettando nasce
    *  una variante collegata, l'originale non cambia; «stessa»: vale la definizione che c'è (D1). */
   confronto?: { esito: "variante" | "stessa"; originale: LatoConfronto & { id: number }; proposta: LatoConfronto } | null;
+  /** D447: un incantesimo dal grimorio; le sfere del catalogo fra cui il Master sceglie */
+  grimorio?: boolean; sfere?: { id: number; nome: string }[];
 }
 export interface LatoConfronto { nome: string; sfere: string[]; livello_lancio: number | null; mech_testo: string }
 

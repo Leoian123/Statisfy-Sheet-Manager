@@ -229,7 +229,8 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
     for h in (p1, master):
         assert "Una skill non ha varianti" in chiedi(client, h, "variante", 422, istanza_id=sp, mech=INSEGUE)["detail"]
     o = client.get(f"{R}/opzioni/{sp}", headers=p1).json()
-    assert o["variante"]["puo"] is False and o["evoluzione"]["puo"] is True and o["specializzazione"]["puo"] is False
+    assert o["variante"]["puo"] is False and o["evoluzione"]["puo"] is True
+    assert o["specializzazione"]["puo"] is True  # D448: al X il giocatore propone a parole la sua specializzazione
 
 
 # ---------------------------------------------------------------- specializzazione (D2, D32)
@@ -245,10 +246,15 @@ def test_specialization_opens_itself_at_grade_x_and_the_master_defines_it(client
     t = client.get(f"/api/tickets/{tid}", headers=p1)  # il proprietario del PG la vede e può scrivere nei messaggi
     assert t.status_code == 200 and t.json()["to_me"] is True
     t = t.json()
-    assert (t["decisione_tipo"], t["autore_tipo"], t["contenuto"]) == ("specializzazione", "sistema", {"istanza_id": iid, "abilita_id": None, "nuova": None, "contesto_dio": None})
+    assert (t["decisione_tipo"], t["autore_tipo"], t["contenuto"]) == ("specializzazione", "sistema", {"istanza_id": iid, "abilita_id": None, "nuova": None, "contesto_dio": None, "proposta": None})
     assert imposta(client, master, iid, pct=50).get("richiesta_id") is None  # una sola in attesa per ciclo
     assert len(aperte("specializzazione")) == 1
-    assert "definisce il Master" in chiedi(client, p1, "specializzazione", 422, istanza_id=iid)["detail"]
+    assert "a parole" in chiedi(client, p1, "specializzazione", 422, istanza_id=iid)["detail"]
+    # D448: il giocatore la propone a parole, dentro la richiesta nata da sola al X (nessuna richiesta nuova)
+    t2 = chiedi(client, p1, "specializzazione", istanza_id=iid, proposta="Un affondo che ignora lo scudo")
+    assert t2["id"] == tid and len(aperte("specializzazione")) == 1
+    with SessionLocal() as db:
+        assert db.get(Ticket, tid).contenuto["proposta"] == "Un affondo che ignora lo scudo"
     assert client.post(f"/api/tickets/{tid}/messages", json={"text": "La vorrei sulla precisione"}, headers=p1).status_code == 200
     # senza contenuto non si accetta così com'è: resta aperta e nulla cambia
     assert "con modifiche" in decidi(client, master, tid, "accettata", 422)["detail"]

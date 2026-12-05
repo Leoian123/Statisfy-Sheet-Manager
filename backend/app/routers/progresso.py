@@ -3,6 +3,8 @@
 - **`/api/regole`** (solo Master): i numeri delle regole che il Master può cambiare (app/regole.py). Oggi il
   rapporto fra i gradi, da cui dipende quanto vale un insight e quanto il progresso è amplificato in un prestito o
   ridotto in un blocco.
+- **`/api/backlash/fasce`** (solo Master, D449): l'editor delle fasce del backlash — ciò che fa ogni fascia (il
+  valore del flag sul suo status: lancio, danno, a terra) e le soglie (le regole `backlash_fascia_<k>_max`).
 - **`/api/insight`** (solo Master): gli insight che il programma ha applicato da solo (app/insight.py). Il Master
   ne cambia i punti o li annulla.
 - **`/api/characters/{id}/insight/{insight_id}/riapprendi`** (il giocatore per il suo PG, o il Master): al posto
@@ -14,12 +16,13 @@ Gli insight applicati di un PG arrivano con la scheda (`GET /api/characters/{id}
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import backlash as BL
 from .. import insight as INS
 from .. import regole
 from ..accesso import pg_visibile
@@ -67,6 +70,39 @@ def imposta_regola(chiave: str, data: RegolaIn, db: Session = Depends(get_db), u
         raise HTTPException(422, str(ex)) from None
     db.commit()
     return {"regola": regole.una(db, chiave)}
+
+
+class FasciaIn(BaseModel):
+    """D449: una fascia da cambiare. `soglia` = la gravità più alta della fascia (non per l'ultima); `effetto` =
+    {lancio 0–1, danno ≥ 0, a_terra sì/no}, anche solo in parte (il resto resta com'è)."""
+    model_config = ConfigDict(extra="forbid")
+    chiave: str = Field(max_length=40)
+    soglia: float | None = Field(None, allow_inf_nan=False)
+    effetto: dict[str, Any] | None = None
+
+
+class FasceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fasce: list[FasciaIn] = Field(min_length=1, max_length=20)
+
+
+@router.get("/api/backlash/fasce", dependencies=[Depends(require_master)])
+def leggi_fasce(db: Session = Depends(get_db)):
+    """D449: {fasce: [{chiave, status_id, status, soglia, soglia_regola, effetto {lancio, danno, a_terra}, scritto}]}."""
+    return {"fasce": BL.fasce(db)}
+
+
+@router.put("/api/backlash/fasce")
+def imposta_fasce(data: FasceIn, db: Session = Depends(get_db), user: User = Depends(require_master)):
+    """D449: cambia le fasce indicate, tutte o nessuna (422 con il motivo). Le soglie passano da `regole.imposta` e
+    lasciano la traccia del cambio (D419). Ritorna {fasce} come la lettura."""
+    try:
+        out = BL.imposta_fasce(db, [f.model_dump(exclude_unset=True) for f in data.fasce], user.id)
+    except BL.FasciaNonValida as ex:
+        db.rollback()
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return {"fasce": out}
 
 
 @router.get("/api/insight", dependencies=[Depends(require_master)])

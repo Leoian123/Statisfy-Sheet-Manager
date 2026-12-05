@@ -557,7 +557,7 @@ def test_the_specialization_request_carries_the_ability(client, master, p1):
     r = dai(client, master, spada, pid=kid, grado=10)
     iid, tid = r["id"], r["richiesta_id"]
     t = client.get(f"/api/tickets/{tid}", headers=p1).json()
-    assert t["contenuto"] == {"istanza_id": iid, "abilita_id": None, "nuova": None, "contesto_dio": None}
+    assert t["contenuto"] == {"istanza_id": iid, "abilita_id": None, "nuova": None, "contesto_dio": None, "proposta": None}
     assert ["Concede", "da definire: scegli l'abilità, o creala, e accetta «con modifiche»"] in contesto(client, master, tid)["righe"]
     assert "con modifiche" in decidi(client, master, tid, "accettata", 422)["detail"]
     # un contenuto scritto prima di D112 (`mech`, `modificatori`) si legge: quei due campi si ignorano
@@ -587,13 +587,12 @@ def test_the_specialization_request_carries_the_ability(client, master, p1):
     k = contesto(client, master, tid)                                            # decisa: mostra l'abilità del catalogo
     assert k["abilita"]["nome"] == "Polso sciolto" and k["nuova"] is None
     assert k["abilita_proposta"]["id"] == esito["abilita_id"] and set(k["abilita_proposta"]) == {"id", "nome", "tipo", "testo"}
-    # il giocatore non la propone
+    # il giocatore non sceglie l'abilità (D448: la propone a parole, la contestualizza il Master)
     _, altra = skill(client, master, "Ascia")
     with SessionLocal() as db:
         db.get(PgAbilita, altra).pg_id = kid
         db.commit()
-    assert "definisce il Master" in chiedi(client, p1, "specializzazione", 422, istanza_id=altra,
-                                           abilita_id=esito["abilita_id"])["detail"]
+    assert chiedi(client, p1, "specializzazione", 422, istanza_id=altra, abilita_id=esito["abilita_id"])["detail"]
 
 
 # ================================================================ la revisione 0034

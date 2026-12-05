@@ -685,6 +685,7 @@ Pacchetto A degli oggetti ([OGGETTI_A.md](archivio/OGGETTI_A.md), scelte 3000–
 
 **Il grimorio** (**D404**, revisione `0099`):
 - `oggetto.slot_incantesimi` INT NULL (CHECK ≥ 1): quanti incantesimi si scrivono in **ogni copia** dell'oggetto. Vuoto = nessuno. Il seme dà 2 al «Grimorio Basilare» (D397: il Dardo arcano resta il suo testo, i 2 slot sono liberi).
+- `oggetto.rarita` VARCHAR(20) NULL, FK `rarita.chiave` (`fk_oggetto_rarita_rarita`; D447, revisione `0104`): la rarità della definizione, come titoli e talenti. Vuota = non detta. Il seme dà `epico` al «Grimorio Basilare». Il programma oggi la scrive e la mostra soltanto.
 - **`slot_grimorio`** `(id AUTOINCREMENT, oggetto_istanza_id FK oggetto_istanza ON DELETE CASCADE, abilita_id FK abilita, uso_id FK uso_abilita NULL ON DELETE SET NULL, scritto_at)`, `UNIQUE(oggetto_istanza_id, abilita_id)`: gli slot pieni di una copia, ciascuno con l'incantesimo per id e l'uso improvvisato da cui viene. Gli slot liberi sono `slot_incantesimi` − righe. Scrivere in uno slot dà l'incantesimo al Grado I, 1% (`app/improvvisati.py`).
 
 ### 4.6b Creature: il contratto (D19)
@@ -738,6 +739,7 @@ Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Qu
 - **`sessione_presenza`** `(id AUTOINCREMENT, sessione_id FK sessione_tavolo ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE)`, `UNIQUE(sessione_id, pg_id)`: i PG al tavolo in quella sessione (D406). Nessuna riga = la sessione non lo dice, salvo `sessione_tavolo.presenza_dichiarata` (D444, revisione `0103`): vera con nessuna riga = «nessuno al tavolo»; falsa = «tutti» (mai dichiarata). Una sessione nuova copia le righe e la dichiarazione di quella di prima (`app/sessioni.py`); un PG creato a sessione aperta con la presenza dichiarata entra fra i presenti.
 - **`ricompensa`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, scontro_id FK scontri NULL SET NULL, incontro_id FK forge_entries NULL SET NULL, exp_pct REAL NULL, oggetto_id FK oggetto NULL, quantita INTEGER NULL, da_creatura_id FK creatura_istanza NULL SET NULL, sessione INTEGER NULL, ora_gioco INTEGER NULL, assegnata_da FK users NULL SET NULL, at)`: l'EXP o un oggetto dato a un PG alla fine di uno scontro o di un incontro della Forgia (D408). CHECK `cosa`: o l'EXP o l'oggetto; `exp_pct ≥ 0`; la quantità c'è con l'oggetto e vale almeno 1. È la memoria per il racconto; l'EXP e gli oggetti stanno sulla scheda e nella borsa (`app/ricompense.py`).
 - **`scontri`**: `sessione INTEGER NULL`, `ora_inizio INTEGER NULL`, `ora_fine INTEGER NULL` (l'orologio della campagna all'avvio e alla chiusura).
+- **`scontri.state`** (JSON) ha da D450 la chiave `cadute`: `[{r, ev: a_terra|rialzato, chi, da}]` (al più 500), che legge solo il racconto della sessione. Nessuna colonna nuova.
 
 ### 4.7b Le letture del grado (D10, D62, D100)
 Funzioni separate, senza scorciatoie:

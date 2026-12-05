@@ -122,6 +122,7 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         *((regole.PREFISSO_BACKLASH + f"fascia_{k}_max", v, v) for k, v in regole.BACKLASH_SOGLIE.items()),
         *((k, v, v) for k, v in regole.MAGIA_DIVISORE.items()),  # D398 (revisione 0098): il divisore magico
         (regole.INTENSITA_PARTENZA, 1.0, 1.0),  # D443 (revisione 0103): l'intensità di una concessione che non la dice
+        (regole.FUSIONE_FONTI_BASE, 2.0, 2.0),  # D446 (revisione 0104): le fonti di una fusione
         *((k, float(v), float(v)) for k, v in regole.EXP.items()),  # D408 (revisione 0100): l'EXP degli scontri
         *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_DEL_GIOCO.items())]  # D410 (revisione 0101)
     assert client.get("/api/regole", headers=p1).status_code == 403

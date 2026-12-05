@@ -14,6 +14,10 @@ non diventa una skill; si consolida scrivendolo in uno slot del grimorio (subito
 - **La fusione** (D402, `bozza`): da due o più incantesimi che il PG conosce (e dai suoi visti) nasce la bozza di una
   definizione con l'unione delle sfere e degli effetti; il livello lo conferma o lo decide il Master. La bozza si usa
   come improvvisato o si propone come incantesimo permanente (`proponi`).
+  **D446**: la bozza ha le sue parti (`_parti`: sfere, livello, rischio, colpire, azione, durata, ogni gruppo di effetti
+  e il suo bersaglio, etichette, interazioni, aggiunte), ciascuna con le opzioni fra le fonti e il valore di partenza
+  più favorevole (livello e rischio: il più alto); il giocatore sceglie parte per parte (`scelte`), solo fra i valori
+  delle fonti. Le fonti sono al più `fonti_massime`: la regola `fusione_fonti_base` (2) o il flag `fusione_ampia`.
 - **Il visto** (D403, `registra_lancio`): chi vede lanciare un incantesimo ne tiene ciò che ha potuto vedere — gli
   effetti, e solo le sfere che riconosce (quelle che ha studiato); chi lancia deve esistere per lui (visione D354).
   Imitare è una bozza che parte da un visto: le sfere che il PG non conosce entrano al grado 0 (overcast).
@@ -21,6 +25,9 @@ non diventa una skill; si consolida scrivendolo in uno slot del grimorio (subito
   `uso_id`: Grado I, 1%, come oggi) oppure subito, scrivendolo in uno **slot libero di un grimorio** (`scrivi`): gli
   slot sono un numero della definizione dell'oggetto (`oggetto.slot_incantesimi`), gli slot pieni indicano
   l'incantesimo per id (`slot_grimorio`).
+  **D447**: scrivere nel grimorio è una richiesta al Master (origine «grimorio», con la copia), come la creazione di
+  un incantesimo descritto a parole (`proponi_dal_grimorio`): accettata, lo slot si riempie
+  (`richieste_abilita._esegui_incantesimo`). Uno slot è tenuto finché la richiesta è in attesa.
 - **Stesso nome, altra idea** (D405): una proposta o una scrittura con il nome di un incantesimo del catalogo ma con
   sfere o effetti diversi crea una variante collegata (`abilita.variante_di_id`), mai una sostituzione
   (`richieste_abilita.diversa`, `nome_variante`).
@@ -33,7 +40,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import abilita as AB
@@ -51,7 +58,7 @@ from .models import (Character, CreaturaIstanza, IncantesimoVisto, Npc, Oggetto,
 # della meccanica vista restano gli effetti e la loro forma; ciò che non si vede (quanto costa, la ricarica, il
 # rischio, gli usi, ciò che serve conoscere) no (D403)
 _NON_VISTI = ("costi", "cooldown", "rischio", "usi", "fusione")
-MAX_FONTI = 6
+MAX_FONTI = 20  # il tetto tecnico della lunghezza (D446: il limite vero è `fonti_massime`)
 # prova «Regole» del 05/12, B7: un visto può non avere sfere riconosciute; la definizione ne chiede almeno una
 SCEGLI_UNA_SFERA = ("Scegli almeno una sfera per l'incantesimo: una sfera che il personaggio non ha studiato vale "
                     "grado 0 (overcast).")
@@ -169,44 +176,255 @@ def _visto_di(db: Session, p, vid: int) -> IncantesimoVisto:
     return v
 
 
-def bozza(db: Session, p, fonti: Iterable[int] = (), visti: Iterable[int] = ()) -> dict:
-    """**La bozza di un incantesimo da ciò che il PG conosce e ha visto** (D402, D403): l'unione delle sfere (di un
-    visto solo quelle che riconosce) e degli effetti, nell'ordine delle fonti; il resto della meccanica (azione,
-    durata, bersagli) viene dalla prima, «colpisce sempre» solo se tutte colpiscono sempre, il rischio è il più alto.
-    Costi e ricarica non passano: si rifanno dal livello. **Il livello** proposto è il più alto fra quelli degli
-    incantesimi fusi (vuoto se non se ne conosce nessuno): lo conferma o lo decide il Master. Non scrive nulla."""
-    fonti, visti = list(dict.fromkeys(fonti)), list(dict.fromkeys(visti))
-    if not fonti and not visti:
-        raise ImprovvisatoNonValido("Scegli almeno un incantesimo che conosci o uno che hai visto.")
-    if len(fonti) + len(visti) > MAX_FONTI:
-        raise ImprovvisatoNonValido(f"Al massimo {MAX_FONTI} fonti.")
-    tab = AB.tabella(db)
-    pezzi: list[dict] = []  # {nome, descrizione, sfere, mech, livello}
+TUTTE = "tutte"  # D446: il valore di una parte che unisce ciò che hanno tutte le fonti (sfere, etichette, aggiunte)
+FONTI_TECNICHE = 20  # solo un tetto tecnico (la lunghezza della richiesta): il limite vero è la regola e la capacità
+FLAG_FUSIONE_AMPIA = "fusione_ampia"  # D446: la capacità di fondere più fonti della regola (catalogo.FLAGS)
+# D446: l'ordine di «più favorevole» per chi lancia (scelte tecniche 5462–5464): l'azione che costa meno, la forma
+# che prende più bersagli, la portata più lunga
+_AZIONE_RANGO = {"libera": 0, "bonus": 1, "principale": 2, "reazione": 3}
+_FORMA_RANGO = {"singolo": 0, "catena": 1, "casuale": 2, "area": 3, "tutti": 4}
+_PORTATA_RANGO = {"mischia": 0, "distanza": 1, "a_vista": 2}
+_DURATA_RANGO = {"istantaneo": 0, "canalizzato": 1, "turni": 1, "mantenuto": 2}
+
+
+def fonti_massime(db: Session, p) -> int:
+    """**Quante fonti fonde il portatore** (D446): la regola `fusione_fonti_base` (2), oppure di più con la capacità
+    concessa da una fonte (il flag `fusione_ampia` su un'abilità che possiede, come il frazionamento, D437). Il valore
+    del flag, se è un numero, dice quante; vuoto vuol dire senza limite (resta il tetto tecnico). Con più abilità che
+    lo portano vale la più ampia."""
+    from . import catalogo
+    from . import regole as RG
+    base = max(1, int(RG.valore(db, RG.FUSIONE_FONTI_BASE)))
+    ids = {r.abilita_id for r in PA._righe(db, p)} if getattr(p, "id", None) is not None else set()
+    flags = catalogo.flag_di(db, ids)
+    con = [vid for vid, fl in flags.items() if FLAG_FUSIONE_AMPIA in fl]
+    if not con:
+        return min(base, FONTI_TECNICHE)
+    from .models import VoceFlag
+    valori = list(db.scalars(select(VoceFlag.valore).where(VoceFlag.voce_id.in_(con),
+                                                            VoceFlag.flag == FLAG_FUSIONE_AMPIA)))
+    if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in valori):
+        return FONTI_TECNICHE
+    return min(FONTI_TECNICHE, max(base, *(int(v) for v in valori)))
+
+
+def _num(x) -> float:
+    return rules.num(x) if x is not None else 0.0
+
+
+def _chiave_effetto(e: Mapping) -> str:
+    return str(((e or {}).get("azione") or {}).get("op") or "effetto")
+
+
+def _ampiezza(b: Mapping | None) -> tuple:
+    """Quanto un bersaglio arriva lontano: la forma, quanti, il raggio, la portata (D446: il più favorevole)."""
+    b = b or {}
+    return (_FORMA_RANGO.get(b.get("forma") or "singolo", 0), _num(b.get("n", 1)), _num(b.get("raggio")),
+            _PORTATA_RANGO.get(b.get("portata") or "distanza", 1))
+
+
+def _durata_rango(d: Mapping | None) -> tuple:
+    d = d or {}
+    return (_DURATA_RANGO.get(d.get("tipo") or "istantaneo", 0), _num(d.get("turni")))
+
+
+def _testo_bersaglio(b: Mapping | None) -> str:
+    b = b or {}
+    forma = MECH.SHAPES.get(b.get("forma") or "singolo", b.get("forma") or "")
+    lato = MECH.SIDES.get(b.get("lato") or "nemico", b.get("lato") or "")
+    n = int(_num(b.get("n", 1)) or 1)
+    raggio = _num(b.get("raggio"))
+    return (f"{lato} · {forma}" + (f" fino a {n}" if n > 1 else "") + (f" · {rules.fmt_dec(raggio)} m" if raggio else "")
+            + f" · {MECH.REACH.get(b.get('portata') or 'distanza', '')}")
+
+
+def _testo_durata(d: Mapping | None) -> str:
+    d = d or {}
+    t = MECH.DURATIONS.get(d.get("tipo") or "istantaneo", d.get("tipo") or "")
+    n = int(_num(d.get("turni")))
+    return t.replace("N ", f"{n} ") if n else t
+
+
+def _sorgenti(db: Session, p, fonti: list[int], visti: list[int]) -> list[dict]:
+    """Le fonti della fusione, nell'ordine: [{indice, tipo, id, nome, descrizione, sfere, mech, livello}]. Le
+    fonti sono incantesimi che il PG conosce (con il loro livello), i visti sono suoi (senza livello, D403)."""
+    out: list[dict] = []
     for aid in fonti:
         a = AB.per_id(db, aid)
         if a is None or a.sottotipo != "incantesimo" or PA.conosce(db, p, aid) is None:
             raise ImprovvisatoNonValido(f"{p.name} non conosce l'incantesimo da fondere (id {aid}).")
-        pezzi.append({"nome": a.voce.nome, "descrizione": a.voce.descrizione or "",
-                      "sfere": [r.sfera_id for r in a.sfere], "mech": dict(a.mech or {}), "livello": a.livello_lancio})
+        out.append({"tipo": "fonte", "id": aid, "nome": a.voce.nome, "descrizione": a.voce.descrizione or "",
+                    "sfere": [r.sfera_id for r in a.sfere], "mech": dict(a.mech or {}), "livello": a.livello_lancio})
     for vid in visti:
         v = _visto_di(db, p, vid)
-        pezzi.append({"nome": v.nome, "descrizione": v.descrizione or "", "sfere": list(v.sfere or []),
-                      "mech": dict(v.mech or {}), "livello": None})
-    sfere = list(dict.fromkeys(s for x in pezzi for s in x["sfere"]))
-    rif_sfere = {TD.rif_voce(s) for x in pezzi for s in x["sfere"]}
-    primo = dict(pezzi[0]["mech"])
-    effetti = [e for x in pezzi for e in (x["mech"].get("effetti") or [])][:MECH.MAX_EFFECTS]
-    etichette = list(dict.fromkeys(t for x in pezzi for t in (x["mech"].get("etichette") or []) if t not in rif_sfere))
+        out.append({"tipo": "visto", "id": vid, "nome": v.nome, "descrizione": v.descrizione or "",
+                    "sfere": list(v.sfere or []), "mech": dict(v.mech or {}), "livello": None})
+    for i, x in enumerate(out):
+        x["indice"] = i
+    return out
+
+
+def _parti(db: Session, tab: dict, src: list[dict]) -> list[dict]:
+    """**Le parti componibili della fusione** (D446) dallo schema delle meccaniche, ognuna con le sue opzioni (solo
+    valori delle fonti) e il suo valore di partenza, il più favorevole: [{chiave, nome, opzioni [{valore, testo}],
+    default}]. `valore` è l'indice della fonte, oppure «tutte» dove la parte si unisce (sfere, gli effetti dello
+    stesso tipo, etichette, interazioni e aggiunte: l'unione di D402). Il bersaglio di un gruppo di effetti vale per
+    tutti gli effetti del gruppo. Livello e rischio partono dal più alto (il massimale, l'autore 05/12)."""
+    nomi_sfera = {d["id"]: d["name"] for d in SF.definizioni(db)}
+    parti: list[dict] = []
+
+    def parte(chiave, nome, opzioni, default):
+        if opzioni:
+            parti.append({"chiave": chiave, "nome": nome, "opzioni": opzioni, "default": default})
+
+    def con_tutte(chiave, nome, valori: list[tuple[int, list]], testo):
+        piene = [(i, v) for i, v in valori if v]
+        if not piene:
+            return
+        opz = ([{"valore": TUTTE, "testo": "Tutte le fonti: " + testo(list(dict.fromkeys(x for _, v in piene for x in v)))}]
+               if len(piene) > 1 else [])
+        opz += [{"valore": i, "testo": f"{src[i]['nome']}: {testo(v)}"} for i, v in piene]
+        parte(chiave, nome, opz, opz[0]["valore"])
+
+    con_tutte("sfere", "Sfere", [(x["indice"], x["sfere"]) for x in src],
+              lambda v: ", ".join(nomi_sfera.get(s, "?") for s in v))
+    livelli = [(x["indice"], x["livello"]) for x in src if x["livello"]]
+    if livelli:
+        parte("livello", "Livello richiesto", [{"valore": i, "testo": f"{src[i]['nome']}: livello {L}"} for i, L in livelli],
+              max(livelli, key=lambda t: t[1])[0])
+    rischi = [(x["indice"], _num(x["mech"].get("rischio"))) for x in src]
+    parte("rischio", "Rischio", [{"valore": i, "testo": f"{src[i]['nome']}: {rules.fmt_dec(r)}%"} for i, r in rischi],
+          max(rischi, key=lambda t: t[1])[0])
+    colpire = [(x["indice"], bool(x["mech"].get("tiro_colpire", True))) for x in src]
+    parte("colpire", "Colpire", [{"valore": i, "testo": f"{src[i]['nome']}: " + ("tira per colpire" if c else "colpisce sempre")}
+                                 for i, c in colpire], min(colpire, key=lambda t: t[1])[0])
+    azioni = [(x["indice"], x["mech"].get("azione") or "principale", x["mech"].get("timing") or "mio_turno") for x in src]
+    parte("azione", "Azione", [{"valore": i, "testo": f"{src[i]['nome']}: {MECH.ACTIONS.get(a, a)} · {MECH.TIMINGS.get(t, t)}"}
+                               for i, a, t in azioni], min(azioni, key=lambda t: _AZIONE_RANGO.get(t[1], 9))[0])
+    durate = [(x["indice"], x["mech"].get("durata") or {}) for x in src]
+    parte("durata", "Durata", [{"valore": i, "testo": f"{src[i]['nome']}: {_testo_durata(d)}"} for i, d in durate],
+          max(durate, key=lambda t: _durata_rango(t[1]))[0])
+    gruppi = _gruppi_effetti(src)
+    for k, membri in gruppi.items():
+        etichetta = MECH.OPS.get(k.split("#")[0], k.split("#")[0])
+        etichetta = etichetta if isinstance(etichetta, str) else k.split("#")[0]
+        n = k.split("#")[1] if "#" in k else ""
+        nome = f"Effetto: {etichetta}" + (f" ({int(n) + 1}°)" if n and n != "0" else "")
+        descr = lambda e: AB.descrivi(tab, {"tipo": "incantesimo", "effetti": [e]}) or etichetta
+        opz = ([{"valore": TUTTE, "testo": "Tutte le fonti: " + " · ".join(descr(e) for _, e in membri)}]
+               if len(membri) > 1 else [])
+        opz += [{"valore": i, "testo": f"{src[i]['nome']}: {descr(e)}"} for i, e in membri]
+        parte(f"effetto:{k}", nome, opz, opz[0]["valore"])
+        parte(f"bersaglio:{k}", f"Bersaglio di «{etichetta}»" + (f" ({int(n) + 1}°)" if n and n != "0" else ""),
+              [{"valore": i, "testo": f"{src[i]['nome']}: {_testo_bersaglio(e.get('bersaglio'))}"} for i, e in membri],
+              max(membri, key=lambda t: _ampiezza(t[1].get("bersaglio")))[0])
+    rif_sfere = {TD.rif_voce(s) for x in src for s in x["sfere"]}
+    nomi_et = lambda v: ", ".join((AB.mech_con_nomi(tab, {"tipo": "incantesimo", "etichette": v}) or {}).get("etichette") or v)
+    con_tutte("etichette", "Etichette", [(x["indice"], [t for t in x["mech"].get("etichette") or [] if t not in rif_sfere])
+                                         for x in src], nomi_et)
+    con_tutte("interazioni", "Interazioni", [(x["indice"], list(x["mech"].get("interazioni") or [])) for x in src],
+              lambda v: f"{len(v)} interazion{'e' if len(v) == 1 else 'i'}")
+    con_tutte("rider", "Aggiunte", [(x["indice"], list(x["mech"].get("rider") or [])) for x in src],
+              lambda v: f"{len(v)} aggiunt{'a' if len(v) == 1 else 'e'}")
+    return parti
+
+
+def _gruppi_effetti(src: list[dict]) -> dict[str, list[tuple[int, dict]]]:
+    """Gli effetti delle fonti raggruppati per tipo (l'operazione dell'azione; il secondo dello stesso tipo in una fonte
+    è «op#1»), nell'ordine in cui compaiono: {chiave: [(indice della fonte, effetto)]}."""
+    gruppi: dict[str, list[tuple[int, dict]]] = {}
+    for x in src:
+        visti: dict[str, int] = {}
+        for e in x["mech"].get("effetti") or []:
+            op = _chiave_effetto(e)
+            n = visti.get(op, 0)
+            visti[op] = n + 1
+            gruppi.setdefault(op if n == 0 else f"{op}#{n}", []).append((x["indice"], e))
+    return dict(list(gruppi.items())[:MECH.MAX_EFFECTS])
+
+
+def _scelte_valide(parti: list[dict], scelte: Mapping | None) -> dict:
+    """D446: ogni scelta deve essere una delle opzioni della sua parte (un valore delle fonti, mai un dato inventato).
+    Le parti non scelte prendono il valore di partenza."""
+    per = {x["chiave"]: x for x in parti}
+    out = {k: x["default"] for k, x in per.items()}
+    for k, v in dict(scelte or {}).items():
+        x = per.get(k)
+        if x is None:
+            raise ImprovvisatoNonValido(f"La fusione non ha la parte «{k}»: le parti sono quelle delle fonti.")
+        if isinstance(v, bool) or not any(o["valore"] == v for o in x["opzioni"]):
+            raise ImprovvisatoNonValido(f"«{x['nome']}»: si sceglie solo fra i valori delle fonti "
+                                        f"({', '.join(str(o['valore']) for o in x['opzioni'])}).")
+        out[k] = v
+    return out
+
+
+def bozza(db: Session, p, fonti: Iterable[int] = (), visti: Iterable[int] = (), scelte: Mapping | None = None) -> dict:
+    """**La bozza di un incantesimo dalle sue fonti** (D402, D403; **D446**, l'autore 05/12): le fonti sono incantesimi
+    che il PG conosce e visti suoi, al più quante dice `fonti_massime` (la regola, o la capacità concessa). Ogni parte
+    componibile (le sfere, ogni effetto e il suo bersaglio, la durata, l'azione, il livello, il rischio, le etichette,
+    colpire, le interazioni e le aggiunte) parte dal valore più favorevole fra le fonti (livello e rischio: il più
+    alto; sfere, effetti dello stesso tipo, etichette e aggiunte: tutte, l'unione di D402); `scelte` = {parte: indice della fonte, o «tutte» dove si unisce} sceglie da quale fonte prenderla, e ogni
+    scelta si controlla sulle fonti (`_scelte_valide`). Costi e ricarica non passano: si rifanno dal livello. Il
+    livello lo conferma o lo decide il Master. Non scrive nulla."""
+    fonti, visti = list(dict.fromkeys(fonti)), list(dict.fromkeys(visti))
+    if not fonti and not visti:
+        raise ImprovvisatoNonValido("Scegli almeno un incantesimo che conosci o uno che hai visto.")
+    massimo = fonti_massime(db, p)
+    if len(fonti) + len(visti) > massimo:
+        raise ImprovvisatoNonValido(f"{p.name} fonde al massimo {massimo} fonti (la regola «Fusione: fonti di base»); "
+                                    "di più solo con una capacità che lo conceda.")
+    tab = AB.tabella(db)
+    src = _sorgenti(db, p, fonti, visti)
+    parti = _parti(db, tab, src)
+    sc = _scelte_valide(parti, scelte)
+    for x in parti:
+        x["scelta"] = sc[x["chiave"]]
+
+    def da(chiave, campo, vuoto=None):
+        v = sc.get(chiave)
+        return src[v]["mech"].get(campo, vuoto) if isinstance(v, int) else vuoto
+
+    def unione(chiave, valori):
+        v = sc.get(chiave)
+        if v is None:
+            return []
+        if v == TUTTE:
+            return [y for x in src for y in valori(x)]
+        return list(valori(src[v]))
+
+    sfere = list(dict.fromkeys(unione("sfere", lambda x: x["sfere"])))
+    rif_sfere = {TD.rif_voce(s) for x in src for s in x["sfere"]}
+    effetti = []
+    for k, membri in _gruppi_effetti(src).items():
+        i_eff = sc.get(f"effetto:{k}")
+        b = next((e2.get("bersaglio") for i, e2 in membri if i == sc.get(f"bersaglio:{k}")), None)
+        for i, e in membri:
+            if i_eff == TUTTE or i == i_eff:
+                effetti.append({**e, **({"bersaglio": b} if b is not None else {})})
+    primo = src[0]["mech"]
     mech = {k: v for k, v in primo.items() if k not in _NON_VISTI}
-    mech.update(tipo="incantesimo", effetti=effetti, etichette=etichette[:12],
-                tiro_colpire=any(x["mech"].get("tiro_colpire", True) for x in pezzi),
-                rischio=max(rules.num(x["mech"].get("rischio")) for x in pezzi))
-    livelli = [x["livello"] for x in pezzi if x["livello"]]
-    nome = " + ".join(x["nome"] for x in pezzi)[:120] if len(pezzi) > 1 else pezzi[0]["nome"]
-    return {"nome": nome, "descrizione": "\n".join(x["descrizione"] for x in pezzi if x["descrizione"])[:4000],
-            "sfere": sfere, "livello_lancio": max(livelli) if livelli else None,
+    mech.update(tipo="incantesimo", effetti=effetti[:MECH.MAX_EFFECTS],
+                etichette=list(dict.fromkeys(t for t in unione("etichette", lambda x: x["mech"].get("etichette") or [])
+                                             if t not in rif_sfere))[:12],
+                interazioni=unione("interazioni", lambda x: x["mech"].get("interazioni") or [])[:6],
+                rider=unione("rider", lambda x: x["mech"].get("rider") or [])[:6],
+                tiro_colpire=bool(da("colpire", "tiro_colpire", True)),
+                rischio=_num(da("rischio", "rischio", 0)),
+                azione=da("azione", "azione", primo.get("azione") or "principale"),
+                timing=da("azione", "timing", primo.get("timing") or "mio_turno"),
+                durata=da("durata", "durata", primo.get("durata") or {"tipo": "istantaneo"}) or {"tipo": "istantaneo"})
+    for k in ("interazioni", "rider"):
+        if not mech[k]:
+            mech.pop(k)
+    livello = src[sc["livello"]]["livello"] if isinstance(sc.get("livello"), int) else None
+    nome = " + ".join(x["nome"] for x in src)[:120] if len(src) > 1 else src[0]["nome"]
+    return {"nome": nome, "descrizione": "\n".join(x["descrizione"] for x in src if x["descrizione"])[:4000],
+            "sfere": sfere, "livello_lancio": livello,
             "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech, per_id=True), "mech_testo": AB.descrivi(tab, mech),
             "fonti": fonti, "visti": visti, "livello_da_confermare": True,
+            "sorgenti": [{k: x[k] for k in ("indice", "tipo", "id", "nome", "livello")} for x in src],
+            "parti": parti, "scelte": sc, "fonti_massime": massimo,
             # prova «Regole» del 05/12, B7: da un visto senza sfere riconosciute la bozza non ne ha; lo dice
             **({"avviso": SCEGLI_UNA_SFERA} if not sfere else {})}
 
@@ -376,7 +594,8 @@ def scelte_di(db: Session, p: Character) -> dict:
 
 def grimori_di(db: Session, p) -> list[dict]:
     """Le copie che il portatore ha di un oggetto con slot per gli incantesimi: [{oggetto_istanza_id, oggetto_id,
-    nome, slot, liberi, scritti [{abilita_id, nome, uso_id, scritto_at}]}]."""
+    nome, slot, liberi, in_attesa, scritti [{abilita_id, nome, uso_id, scritto_at}]}]. `liberi` non conta gli slot
+    tenuti dalle richieste in attesa (D447)."""
     col = getattr(OggettoIstanza, PA.COLONNE_ISTANZA[type(p)])
     out = []
     for ist in db.scalars(select(OggettoIstanza).join(Oggetto, Oggetto.voce_id == OggettoIstanza.oggetto_id)
@@ -384,48 +603,49 @@ def grimori_di(db: Session, p) -> list[dict]:
         scritti = list(db.scalars(select(SlotGrimorio).where(SlotGrimorio.oggetto_istanza_id == ist.id)
                                   .order_by(SlotGrimorio.id)))
         n = _slot_di(ist.oggetto)
+        attesa = RA.in_attesa_sul_grimorio(db, ist.id)  # D447: le richieste in attesa tengono il loro slot
         out.append({"oggetto_istanza_id": ist.id, "oggetto_id": ist.oggetto_id, "nome": ist.oggetto.voce.nome,
-                    "slot": n, "liberi": max(0, n - len(scritti)),
+                    "slot": n, "liberi": max(0, n - len(scritti) - attesa), "in_attesa": attesa,
                     "scritti": [{"abilita_id": s.abilita_id,
                                  "nome": (AB.per_id(db, s.abilita_id).voce.nome if AB.per_id(db, s.abilita_id) else ""),
                                  "uso_id": s.uso_id, "scritto_at": s.scritto_at} for s in scritti]})
     return out
 
 
-def scrivi(db: Session, user: User, uso_id: int, oggetto_istanza_id: int) -> dict:
-    """**Consolidare subito, scrivendo in uno slot libero di un grimorio** (D404): l'incantesimo nasce nel catalogo
-    dalla definizione dell'uso improvvisato (o vale quello che c'è con lo stesso nome, le stesse sfere e gli stessi
-    effetti, D1; con sfere o effetti diversi nasce una variante collegata, D405) e il PG lo impara al Grado I, 1%
-    (come la pratica: cambia il quando, non il grado). Lo slot pieno indica l'incantesimo per id. La copia del
-    grimorio deve essere del PG che ha improvvisato e avere uno slot libero."""
-    u, pg = _uso_improvvisato(db, user, uso_id)
+def _copia_del_grimorio(db: Session, pg: Character, oggetto_istanza_id) -> OggettoIstanza:
     ist = db.get(OggettoIstanza, oggetto_istanza_id) if isinstance(oggetto_istanza_id, int) else None
     if ist is None or ist.pg_id != pg.id:
         raise ImprovvisatoNonValido(f"{pg.name} non ha questa copia.")
-    n = _slot_di(ist.oggetto)
-    if n <= 0:
+    if _slot_di(ist.oggetto) <= 0:
         raise ImprovvisatoNonValido(f"«{ist.oggetto.voce.nome}» non ha slot per gli incantesimi.")
-    pieni = db.scalar(select(func.count()).select_from(SlotGrimorio)
-                      .where(SlotGrimorio.oggetto_istanza_id == ist.id)) or 0
-    if pieni >= n:
-        raise ImprovvisatoNonValido(f"«{ist.oggetto.voce.nome}» non ha più slot liberi ({n} su {n} scritti).")
+    return ist
+
+
+def proponi_dal_grimorio(db: Session, user: User, pg_id: int, oggetto_istanza_id: int, descrizione: str,
+                         nome: str = "", motivazione: str = ""):
+    """**Il grimorio insegna a creare un incantesimo** (D447, l'autore 05/12; rivede D404): il giocatore descrive a
+    parole l'incantesimo che vuole; nasce una richiesta `incantesimo` con l'origine «grimorio» (la copia, per id) e le
+    sue parole, senza sfere né meccanica. Il Master lo contestualizza accettando «con modifiche» (sfere, meccanica,
+    livello richiesto), cercando di accontentarlo; accettata, il PG lo conosce al Grado I, 1%, e lo slot si riempie.
+    Lo slot è tenuto mentre si decide."""
+    pg = _pg_di(db, user, pg_id)
+    ist = _copia_del_grimorio(db, pg, oggetto_istanza_id)
+    parole = (descrizione or "").strip()
+    if len(parole) < 3:
+        raise ImprovvisatoNonValido("Descrivi a parole l'incantesimo che vuoi scrivere nel grimorio.")
+    titolo = (nome or "").strip() or f"Incantesimo di {pg.name}"
+    return RA.proponi_incantesimo(db, user, {"nome": titolo[:120], "descrizione": parole[:4000], "sfere": [],
+                                             "pg_id": pg.id, "oggetto_istanza_id": ist.id}, motivazione)
+
+
+def scrivi(db: Session, user: User, uso_id: int, oggetto_istanza_id: int, motivazione: str = ""):
+    """**Consolidare un improvvisato in uno slot del grimorio** (D404, rivista da D447): passa dalla stessa richiesta
+    del grimorio, con la definizione dell'uso già scritta (il Master la conferma o la corregge). Accettata,
+    l'incantesimo nasce nel catalogo (stesso nome e stessa idea: quello che c'è, D1; idea diversa: la variante, D405),
+    il PG lo conosce al Grado I, 1%, e lo slot pieno lo indica per id. La copia deve essere del PG che ha
+    improvvisato e avere uno slot libero (anche dalle richieste in attesa)."""
+    u, pg = _uso_improvvisato(db, user, uso_id)
+    ist = _copia_del_grimorio(db, pg, oggetto_istanza_id)
     d = valida(db, u.definizione)
     c = contenuto(db, pg, d, origine="grimorio", uso_id=u.id)
-    gia = AB.per_nome(db, "incantesimo", d["nome"])
-    variante = gia is not None and RA.diversa(gia, d["sfere"], c["mech"])
-    try:
-        if gia is not None and not variante:
-            a = gia
-        else:
-            a = AB.crea(db, "incantesimo", RA.nome_variante(db, d["nome"], pg) if variante else d["nome"],
-                        descrizione=d["descrizione"], mech=c["mech"], sfere=d["sfere"], livello_lancio=d["livello_lancio"],
-                        creata_da=user.id, variante_di_id=gia.voce_id if variante else None)
-        if PA.conosce(db, pg, a.voce_id) is not None:
-            raise ImprovvisatoNonValido(f"{pg.name} conosce già «{a.voce.nome}».")
-        r = PA.dai(db, pg, a.voce_id, pct=RA.PCT_INCANTESIMO)
-    except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
-        raise ImprovvisatoNonValido(str(ex)) from None
-    db.add(SlotGrimorio(oggetto_istanza_id=ist.id, abilita_id=a.voce_id, uso_id=u.id, scritto_at=_ora()))
-    db.flush()
-    return {"abilita_id": a.voce_id, "nome": a.voce.nome, "istanza_id": r.id, "definizione_creata": a is not gia,
-            **({"variante_di_id": gia.voce_id} if variante else {}), "grimorio": oggetto_istanza_id}
+    return RA.proponi_incantesimo(db, user, {**c, "oggetto_istanza_id": ist.id}, motivazione)

@@ -1041,6 +1041,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `uso_cariche` | INTEGER | sì |  |  |
 | `uso_ricarica_s` | FLOAT | sì |  |  |
 | `slot_incantesimi` | INTEGER | sì |  |  |
+| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
 
 - CHECK `ck_oggetto_durabilita_max`: `durabilita_max IS NULL OR durabilita_max >= 1`
 - CHECK `ck_oggetto_impilabile_cariche`: `impilabile = 0 OR uso_cariche IS NULL`

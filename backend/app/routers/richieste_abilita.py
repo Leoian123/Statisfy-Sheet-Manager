@@ -5,7 +5,8 @@ dall'unica rotta che applica una decisione, `POST /api/tickets/{id}/decisione`.
 Chi propone che cosa (lo decide app/richieste_abilita.py):
 - evoluzione: il giocatore per una skill di un suo PG che chiude un ciclo, oppure il Master;
 - variante: il giocatore per un incantesimo di un suo PG, oppure il Master; di un miracolo solo il Master;
-- specializzazione: solo il Master (di norma la richiesta nasce da sola quando l'abilità arriva al grado X);
+- specializzazione: il Master, oppure il giocatore a parole (D448); di norma la richiesta nasce da sola quando
+  l'abilità arriva al grado X, e la proposta del giocatore entra in lei;
 - miracolo: il giocatore per un suo PG, oppure il Master.
 
 Tutto si indica per id. Dentro una meccanica i nomi dei tipi di danno e degli status si accettano come li scrive
@@ -56,6 +57,7 @@ class SpecializzazioneIn(_In):
     abilita_id: int | None = None
     nuova: RA.NuovaAbilita | None = None
     contesto_dio: str | None = Field(None, max_length=2000)
+    proposta: str | None = Field(None, max_length=4000)  # D448: il giocatore la descrive a parole
 
 
 class MiracoloIn(_In, RA.ContenutoMiracolo):
@@ -91,7 +93,8 @@ def variante(data: VarianteIn, user: User = Depends(current_user), db: Session =
 
 @router.post("/specializzazione", status_code=201)
 def specializzazione(data: SpecializzazioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Il Master apre a mano la richiesta di specializzazione di un'abilità al grado X."""
+    """Il Master apre a mano la richiesta di specializzazione di un'abilità al grado X; D448: il giocatore propone a
+    parole la sua (`proposta`), anche dentro la richiesta nata da sola al X (allora risponde con quella)."""
     return _proponi(db, user, RA.proponi_specializzazione, data)
 
 

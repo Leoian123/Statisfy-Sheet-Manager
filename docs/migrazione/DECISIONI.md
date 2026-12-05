@@ -3539,6 +3539,9 @@ L'autore (04/12). Risponde a B3 della prova «Magia» (l'origine «improvvisato�
 
 ## D402 — La fusione di incantesimi conosciuti
 
+> **Rivista da D446 (05/12).** Per ogni parte componibile il giocatore sceglie da quale fonte prenderla; il valore di
+> partenza è il più favorevole (livello e rischio: il più alto). Due fonti di base, di più con una capacità concessa.
+
 L'autore (04/12):
 
 - **Da due o più incantesimi del PG nasce un improvvisato** con l'unione delle sfere e degli effetti. Il Master conferma o fissa il livello.
@@ -3557,6 +3560,10 @@ L'autore (04/12):
 - *Come è fatto (revisione 0099).* Scelte tecniche 5213–5217.
 
 ## D404 — Consolidare un improvvisato, con la pratica o nel grimorio
+
+> **Rivista da D447 (05/12).** Il grimorio è lo strumento che insegna a creare un incantesimo: il giocatore lo descrive
+> a parole, il Master lo contestualizza e lo approva (una richiesta). Anche scrivere un improvvisato in uno slot passa
+> da quella richiesta. Il «Grimorio Basilare» è Epico.
 
 L'autore (04/12):
 
@@ -3601,6 +3608,9 @@ L'autore (04/12):
 - *Come è fatto (revisione 0100).* Scelte tecniche 5259–5265.
 
 ## D409 — Il racconto della sessione
+
+> **Completata da D450 (05/12).** Il racconto dice anche cadute e rialzi, improvvisati e backlash; una pagina del
+> diario sta nella sessione della sua data di gioco.
 
 L'autore (04/12):
 
@@ -3869,7 +3879,7 @@ L'autore (05/12):
 
 ## D443 — Una concessione senza intensità vale 1
 
-L'autore (05/12): una protezione dal backlash (e ogni passiva) data senza intensità vale 1; il valore è una regola (`intensita_partenza`, partenza 1). Serve un editor delle fasce (lavoro aperto).
+L'autore (05/12): una protezione dal backlash (e ogni passiva) data senza intensità vale 1; il valore è una regola (`intensita_partenza`, partenza 1). L'editor delle fasce è D449.
 
 - *Come è fatto (revisione 0103).* Scelta tecnica 5444.
 
@@ -3889,6 +3899,72 @@ L'autore (05/12), senza codice nuovo:
 - **Il Dardo arcano segue la regola del costo** (D418, D427): il costo non scritto è quello della regola.
 - L'ereditarietà di D428 è confermata così come è scritta.
 - Le risposte su equipaggiamento, grimorio, fusione, racconto, «dalla regola» ovunque, default, portatori e tempo asincrono non sono di questo blocco: si registrano nel rapporto e si fanno nei loro passi.
+
+## D446 — La fusione si compone parte per parte, fra i valori delle fonti
+
+L'autore (05/12), rivede D402:
+
+- **Per ogni parte componibile dell'incantesimo il giocatore sceglie da quale fonte prenderla**, prima di accettare la
+  bozza: le sfere, ogni effetto e il suo bersaglio (forma, area, portata), la durata, l'azione, il livello richiesto,
+  il rischio, le etichette, colpire, le interazioni e le aggiunte (le parti dello schema delle meccaniche).
+- **Il valore di partenza di ogni parte è il più favorevole fra le fonti**; per il livello e il rischio è il più
+  alto (il massimale).
+- **Si sceglie solo fra i valori delle fonti**: nessun dato si inventa, e il programma controlla ogni scelta.
+- **Le fonti sono due di base** (una regola); di più solo con una capacità che una fonte concede, come le altre
+  capacità (D437, D439): nessun limite di sistema.
+- *Come è fatto (revisione 0104).* Scelte tecniche 5460–5469.
+
+## D447 — Il grimorio insegna a creare un incantesimo
+
+L'autore (05/12), rivede D404:
+
+- **Il grimorio è lo strumento che insegna a creare un incantesimo**: il giocatore lo descrive a parole, il Master lo
+  contestualizza (lo traduce in una definizione: sfere, meccanica, livello richiesto) cercando di accontentarlo, e lo
+  approva. È così che nasce un incantesimo nuovo da una descrizione.
+- **È una richiesta** (D13) con l'origine «grimorio»: le parole del giocatore e la copia del grimorio; accettata, il PG
+  conosce l'incantesimo al Grado I, 1%, e l'incantesimo occupa uno slot di quella copia.
+- **Consolidare un improvvisato nel grimorio passa dalla stessa richiesta**: l'uso improvvisato ne scrive già la
+  definizione, che il Master conferma o corregge.
+- **Si dà a inizio gioco** (il Mago, D397), **poi si trova difficilmente**: il «Grimorio Basilare» ha una rarità alta,
+  Epica. Gli oggetti hanno una rarità del catalogo.
+- *Come è fatto (revisione 0104).* Scelte tecniche 5470–5479.
+
+## D448 — Al X il giocatore propone la sua specializzazione
+
+L'autore (05/12), precisa D2, D32 e D428:
+
+- **Ciò che vale davvero del X è la concessione unica o la passiva** (la specializzazione), **e la propone il
+  giocatore**: «Proponi la tua specializzazione» su un'istanza al X che non l'ha ancora.
+- **Il giocatore la descrive a parole; il Master la contestualizza** in un'abilità o una passiva del catalogo (o in un
+  nodo dell'albero, una teoria: D396, D428) **e la approva.** Accettata, la concede la specializzazione come sempre.
+- *Come è fatto.* Scelte tecniche 5480–5484.
+
+## D449 — L'editor delle fasce del backlash
+
+L'autore (05/12): «serve un editor delle fasce» (completa D391, D395 e D443).
+
+- **Il Master cambia ciò che fa ogni fascia del backlash da una schermata sua**: la soglia di gravità (la regola della
+  fascia) e l'effetto quando il backlash avviene — il lancio (1 va a segno, 0 fallisce, in mezzo va a segno ridotto),
+  il danno a chi lancia (× la gravità), se chi lancia va a terra.
+- **Nessun dato nuovo**: sono il valore del flag della fascia sul suo status (D395) e le regole
+  `backlash_fascia_<fascia>_max` (D391). Il motore legge gli stessi dati.
+- **Si controlla tutto prima di scrivere**: il lancio fra 0 e 1, il danno da 0 in su, «a terra» sì o no, le soglie che
+  salgono lungo la scala; l'ultima fascia (catastrofico) non ha soglia. Un errore non scrive nulla a metà.
+- Una soglia cambiata lascia la sua traccia come ogni regola (D419).
+- *Come è fatto.* Scelte tecniche 5485–5489.
+
+## D450 — Il racconto dice cadute e rialzi, improvvisati e backlash; il diario sta nella sessione della sua data
+
+L'autore (05/12), completa D409 e D423:
+
+- **Il racconto della sessione dice chi è andato a terra e chi lo ha rialzato** negli scontri (e, se si sa, chi lo ha
+  fatto cadere).
+- **Dice gli incantesimi improvvisati** lanciati e **i backlash avvenuti**, con la loro fascia.
+- **Una pagina del diario sta nella sessione della sua data di gioco**, non in quella in cui è stata scritta; senza
+  data (o con una data che nessuna sessione contiene) resta dove è stata scritta.
+- Per il giocatore passa dalla visione come il resto (D354, D423).
+- Riposi e cambi di regola: no (non scelti dall'autore; i cambi di regola restano solo per il Master, D419).
+- *Come è fatto.* Scelte tecniche 5490–5498.
 
 ---
 
@@ -6371,6 +6447,103 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5446. **`sessioni.entra`**: la creazione di un PG con una sessione aperta e la presenza dichiarata lo aggiunge.
 5447. **La revisione 0103**: i vincoli di `modificatore`, la colonna e il suo seme, le due regole. Indietro: si perdono le righe `tempo_lancio` e la colonna.
 5459. **I test** sono in `backend/tests/test_risposte_05_12.py` e `frontend/tests/d433.test.ts`.
+
+### Le risposte del 5 dicembre, blocco 2: D446–D450 (5460–5499)
+
+5460. **Le parti** (`improvvisati._parti`): `sfere`, `livello`, `rischio`, `colpire`, `azione` (azione e momento),
+  `durata`, per ogni gruppo di effetti `effetto:<op>` e `bersaglio:<op>` (gli effetti si raggruppano per l'operazione
+  dell'azione; il secondo dello stesso tipo in una fonte è `<op>#1`), `etichette`, `interazioni`, `rider`. Ogni parte ha
+  le sue opzioni [{valore, testo}]: `valore` è l'indice della fonte, oppure «tutte» dove la parte si unisce. Una parte
+  che nessuna fonte ha non compare (il livello senza fonti conosciute: lo fissa il Master).
+5461. **«Tutte»** (l'unione di D402) è il valore di partenza delle sfere, degli effetti dello stesso tipo, delle
+  etichette, delle interazioni e delle aggiunte: è il più favorevole. Il bersaglio scelto per un gruppo vale per tutti
+  gli effetti del gruppo. Al più `MECH.MAX_EFFECTS` gruppi; interazioni e aggiunte al più 6, etichette 12.
+5462. **Il più favorevole** è un ordine scritto nel codice (domanda all'autore): l'azione che costa meno (libera, bonus,
+  principale, reazione), colpire «colpisce sempre», la durata più lunga (istantaneo < turni o canalizzato < mantenuto,
+  poi i turni), il bersaglio più ampio (forma singolo < catena < casuale < area < tutti, poi quanti, il raggio, la
+  portata). Livello e rischio: il più alto.
+5463. **Le scelte** (`bozza(…, scelte)`, `POST /api/improvvisati/bozza` con `scelte`): {parte: valore}. Una parte che non
+  c'è, o un valore che non è fra le opzioni (anche «tutte» dove non si unisce), è un 422. Le parti non scelte prendono
+  il valore di partenza. La risposta dice `sorgenti`, `parti` (con `default` e `scelta`), `scelte` e `fonti_massime`.
+5464. Ciò che la definizione non prende dalle parti (costi, ricarica, usi, fusione) non passa, come prima: si rifanno
+  dal livello.
+5465. **Le fonti massime** (`improvvisati.fonti_massime`): la regola `fusione_fonti_base` (2, revisione 0104), oppure
+  il flag `fusione_ampia` (catalogo, su un'abilità): con un numero come valore, quel numero; senza valore, nessun limite
+  oltre il tetto tecnico (20, `FONTI_TECNICHE`, la lunghezza della richiesta). Con più abilità vale la più ampia. Il
+  valore del flag oggi si scrive solo dall'import JSON (l'editor delle abilità scrive i flag senza valore).
+5466. **L'interfaccia** (`ComponiImprovvisato`): dopo «Crea la bozza» una tendina per parte, con il valore di partenza
+  segnato; cambiare una parte rifà la bozza dal server (le modifiche scritte a mano sotto si perdono, e lo dice).
+5469. I test sono in `backend/tests/test_blocco2_05_12.py`; `test_d401_d405` resta valido (due effetti di danno uniti).
+5470. **La richiesta del grimorio** è una richiesta `incantesimo` con `oggetto_istanza_id` (la copia). Le sfere possono
+  mancare (le parole sole: `descrizione`); senza la copia ne serve almeno una (`ContenutoIncantesimo._sfere`). Il nome
+  è facoltativo: senza, «Incantesimo di <PG>».
+5471. **Lo slot è tenuto** mentre si decide: proponendo, la copia deve avere uno slot libero contando le richieste in
+  attesa su di lei (`in_attesa_sul_grimorio`); eseguendo, contando solo gli slot scritti. `grimori_di` dà `in_attesa` e
+  `liberi` senza gli slot tenuti.
+5472. **Eseguendo** (`_controlla_grimorio(…, completa=True)`): servono sfere, livello e una meccanica con un effetto
+  (422 «il grimorio chiede la definizione»: si accetta «con modifiche»). Costo e ricarica che il Master non scrive
+  vengono dalla regola (`abilita.regole_alla_nascita`, D427), sulla meccanica com'è scritta. Poi l'incantesimo nasce
+  (o vale quello che c'è, D1; o la variante, D405), il PG lo conosce al Grado I, 1%, e nasce la riga `slot_grimorio`
+  (con l'uso, se viene da un improvvisato). Il risultato dice `grimorio`.
+5473. **Consolidare nel grimorio** (`improvvisati.scrivi`) manda la richiesta con la definizione dell'uso e la voce
+  della Forgia (origine «grimorio», come la pratica): `POST /api/improvvisati/usi/{id}/consolida` risponde sempre
+  `{richiesta}`. Le parole sole: `POST /api/improvvisati/grimorio`.
+5474. **La rarità degli oggetti** è una colonna, `oggetto.rarita` (foreign key `rarita.chiave`, come titoli e talenti;
+  revisione 0104), scritta dall'editor degli oggetti. Il seme (`semina`, riusata da `classi.assicura_grimorio`) dà al
+  «Grimorio Basilare» la rarità `epico`, se non ne ha una: la rarità alta che ho scelto (domanda all'autore). Il
+  programma oggi non la legge (valore e danno dalla rarità sono un'altra risposta del 05/12).
+5475. **Il Master contestualizza** nella decisione (`DecisioneBox`, `ModuloAbilita` dell'incantesimo): con il grimorio
+  sceglie anche le sfere (il contesto dà `grimorio` e `sfere`) e il livello; le parole del giocatore sono una riga del
+  contesto.
+5479. I test sono in `backend/tests/test_blocco2_05_12.py`, `test_d401_d405` (aggiornato: lo slot passa dalla richiesta)
+  e `frontend/tests/d446.test.ts`.
+5480. **La proposta** è il campo `proposta` della richiesta `specializzazione`. Il giocatore (per un suo PG) la manda con
+  le sole parole: con `abilita_id` o `nuova` è un 422 (l'abilità la sceglie o la crea il Master).
+5481. **Una richiesta già aperta** per l'istanza (quella nata da sola al X) riceve la proposta: il contenuto prende
+  `proposta`, un messaggio la ripete, e la rotta risponde con quella richiesta. Altrimenti ne nasce una con il giocatore
+  come autore.
+5482. `opzioni` dice `specializzazione.puo` anche al giocatore (al X, ciclo non chiuso) e `proposta` (ciò che ha già
+  scritto). Il contesto mostra «La proposta del giocatore». Accettando con modifiche la proposta resta nel contenuto.
+5483. **La scheda** (`AbilitaPersonaggio`): «Proponi la tua specializzazione» su una voce con `chiudi_id` (un percorso
+  al X senza specializzazione); `ProponiAbilita` con il tipo «specializzazione».
+5484. I test sono in `backend/tests/test_blocco2_05_12.py`; aggiornati `test_passo7d` e `test_d112_b`.
+5485. **La lettura** (`app/backlash.py`, `fasce`): per ogni fascia di `regole_di` {chiave, status_id, status (il nome),
+  soglia, soglia_regola, effetto, scritto}. `scritto` falso = il flag dello status non ha valore e vale il neutro
+  (`rules.FASCIA_SENZA_EFFETTO`).
+5486. **La scrittura** (`imposta_fasce`): prima controlla tutte le fasce chieste (con le soglie che non cambiano,
+  l'ordine di `rules.BACKLASH_FASCE`, i limiti della regola), poi scrive. L'effetto si completa con quello di adesso
+  (si può mandare solo `lancio`) e si salva intero nel flag (`catalogo.imposta_flag`), sempre come numeri e un booleano.
+  Le soglie passano da `regole.imposta` con chi le cambia (D419). Una fascia senza status (nessuno status ha il suo
+  flag) ha solo la soglia: cambiarne l'effetto è un 422 che lo dice.
+5487. **Le rotte** (`app/routers/progresso.py`, accanto a `/api/regole`): `GET` e `PUT /api/backlash/fasce`, solo il
+  Master (403). Il corpo è chiuso (`extra="forbid"`), l'effetto un dizionario che controlla il servizio, così i
+  messaggi sono in italiano.
+5488. **Il frontend**: `FasceBacklashWin` (`components/FasceBacklash.tsx`) nell'area Master sotto «Regole del tavolo»;
+  salva solo le fasce cambiate. `lib/fasce.ts` (`sogliaFuoriOrdine`) ripete il controllo dell'ordine per spegnere
+  «Salva».
+5489. I test sono in `backend/tests/test_blocco2_fasce_racconto.py` e `frontend/tests/d449.test.ts`.
+5490. **Le cadute** sono una lista nello stato dello scontro, `cadute` (`engine.segna_caduta`, al più 500): {r, ev
+  «a_terra» o «rialzato», chi, da}. La scrivono `check_death` (da = chi colpisce, vuoto se non si sa o se è chi cade:
+  il backlash, il Master che porta la vita a 0 con D425), la cura che rialza (D399, da = chi cura) e la resurrezione.
+  Nessuna colonna: lo stato è JSON. Il registro del motore è testo che si accorcia e lo storico del combattente lo
+  leggono le condizioni: per questo una lista a sé, che legge solo il racconto. Gli scontri giocati prima non l'hanno:
+  il racconto non dice le loro cadute.
+5491. **Il racconto** (`racconto._cadute`): le cadute degli scontri della sessione che chi legge vede (`_scontri`), con i
+  nomi della visione; un id che non è più fra i combattenti è «qualcuno».
+5492. **Improvvisati e backlash** (`racconto._usi_magici`): gli usi della sessione (anche negli scontri) che sono
+  improvvisati (`uso.e_improvvisato`) o hanno un backlash avvenuto con una fascia (`uso_abilita.backlash`: `avvenuto` e
+  `fascia_chiave`). Il nome della fascia è il nome del suo status. Chi legge li vede come i gesti: i suoi PG per intero
+  (livello, gravità, tiro); quelli fuori dagli scontri fatti al tavolo mentre un suo PG c'era, di chi non è un PG
+  assente; quelli negli scontri che vede. L'abilità altrui passa dalla visione.
+5493. **Il diario** (`racconto._diario`, `_sessione_della_data`): una pagina con `ora_gioco` va alla sessione la cui
+  finestra (`sessioni.finestra`) la contiene, la più recente se due si sovrappongono; altrimenti (o senza data) alla
+  sessione in cui è stata scritta (`session`). La pagina porta `scritta_nella_sessione` se le due sono diverse. Una
+  pagina nuova senza data esplicita prende l'ora di adesso (D389), quindi cade di solito nella sessione in corso.
+5494. **Il frontend** (`RaccontoSessione.tsx`): tre sezioni nuove (Cadute e rialzi, Incantesimi improvvisati, Backlash)
+  e la nota «scritta nella sessione N» sul diario.
+5495. I test di D450 sono in `backend/tests/test_blocco2_fasce_racconto.py`.
+5499. **La revisione 0104**: la colonna `oggetto.rarita`, il suo seme, la regola `fusione_fonti_base`. Indietro: si perde
+  la rarità degli oggetti (il registro dice quanti); la regola resta. `app/seme/catalogo.json` rigenerato.
 
 ## Domande aperte
 

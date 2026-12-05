@@ -1143,6 +1143,19 @@ def history(c: dict, ev: str, entro: int, rnow: int, ab: str = "") -> list[dict]
     return out
 
 
+CADUTE = "cadute"  # D450: le cadute e i rialzi dello scontro, per il racconto della sessione (app/racconto.py)
+CADUTE_MAX = 500
+
+
+def segna_caduta(s: dict, c: dict, ev: str, da: str | None = None) -> None:
+    """**D450: chi cade e chi lo rialza**, nello stato dello scontro (`cadute`): {r, ev («a_terra» o «rialzato»), chi
+    (l'id del combattente), da (chi l'ha fatto cadere o rialzato; vuoto = non si sa)}. Il registro del motore è testo e
+    si accorcia; lo storico del combattente lo leggono le condizioni: questa lista la legge solo il racconto."""
+    st = s.setdefault(CADUTE, [])
+    st.append({"r": s.get("round", 1), "ev": ev, "chi": c["id"], **({"da": da} if da else {})})
+    del st[:-CADUTE_MAX]
+
+
 def remember(s: dict, c: dict, ev: str, **kw):
     st = c.setdefault("storico", [])
     st.append({"r": s.get("round", 1), "ev": ev, **kw})
@@ -1568,6 +1581,7 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
     if giu:
         tgt["vivo"] = True
         ctx.log(f"{tgt['nome']} si rialza.", "cura", vita=tgt)
+        segna_caduta(ctx.s, tgt, "rialzato", src.get("id"))
     if not quiet:
         ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP.", "cura", vita=tgt)
     extra = val - gain
@@ -1590,6 +1604,7 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float, autore: bool = Tru
         return
     tgt["vivo"] = False
     ctx.log(f"{tgt['nome']} è a terra.", "morte")
+    segna_caduta(ctx.s, tgt, "a_terra", src["id"] if autore and src is not tgt else None)
     remember(ctx.s, tgt, "muore", da=src["id"])
     if autore:
         remember(ctx.s, src, "uccide", a=tgt["id"])
@@ -2407,6 +2422,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             tgt["vivo"] = True
             tgt["hp"] = max(1.0, num(tgt["hp_max"]) * (a.pct or 10) / 100)
             ctx.log(f"{tgt['nome']} torna in vita.", "cura", vita=tgt)
+            segna_caduta(s, tgt, "rialzato", src.get("id"))
     elif op == "salvavita":
         add_status(ctx, src, tgt, di_base(s, "salvavita"), turni=a.turni)
     elif op == "legame":

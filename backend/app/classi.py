@@ -576,9 +576,11 @@ def assicura_seed(db: Session) -> list[Classe]:
 
 def assicura_grimorio(db: Session) -> dict:
     """D397, D404: «Grimorio Basilare» con i suoi 2 slot per gli incantesimi, su un DB che non li ha (dopo le classi):
-    lo stesso seme della revisione 0099. Ritorna {grimorio} (id o None)."""
+    lo stesso seme della revisione 0099. D447: e la sua rarità Epica, il seme della revisione 0104. Ritorna {grimorio,
+    rarita}."""
     db.flush()
     ids = _revisione("0099_improvvisati.py").semina(db.connection())
+    ids.update(_revisione("0104_blocco2_05_12.py").semina(db.connection()))
     memo.dimentica(db)
     return ids
 

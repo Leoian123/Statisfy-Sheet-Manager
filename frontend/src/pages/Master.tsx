@@ -9,6 +9,7 @@ import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { DevozioniPng } from "../components/Devozioni";
+import { FasceBacklashWin } from "../components/FasceBacklash";
 import { TitoliClassiPng } from "../components/TitoliClassiPng";
 import { LegamiWin } from "../components/LegamiGestione";
 import { RaccontoSessione } from "../components/RaccontoSessione";
@@ -52,6 +53,7 @@ export function Master() {
       <TempoWin />
       <RaccontoSessione key={campaign.session} />
       <RegoleWin />
+      <FasceBacklashWin />
       <div className="ms-cols">
         <NpcsWin npcs={npcs} setNpcs={setNpcs} session={campaign.session} />
         <div className="stack" style={{ gap: 20 }}>

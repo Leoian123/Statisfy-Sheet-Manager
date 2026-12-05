@@ -158,6 +158,8 @@ class ContenutoSpecializzazione(_C):
     abilita_id: int | None = None
     nuova: NuovaAbilita | None = None
     contesto_dio: str | None = Field(None, max_length=PA.MAX_CONTESTO)
+    # D448: la specializzazione che il giocatore propone, a parole; il Master la contestualizza in un'abilità
+    proposta: str | None = Field(None, max_length=4000)
 
     @model_validator(mode="before")
     @classmethod
@@ -232,10 +234,15 @@ class ContenutoIncantesimo(_C):
     Se il catalogo ha già un incantesimo con quel nome e le stesse sfere e gli stessi effetti, il PG riceve quello (D1:
     la definizione è una sola); **con sfere o effetti diversi nasce una variante collegata** (D405: l'imitazione di
     un incantesimo visto non sostituisce e non è sostituita). `uso_id` (D404) = l'uso improvvisato da cui nasce la
-    proposta («consolidare con la pratica»)."""
+    proposta («consolidare con la pratica»).
+    **D447 (l'origine «grimorio»)**: `oggetto_istanza_id` = la copia del grimorio del PG in cui l'incantesimo occuperà
+    uno slot. Il giocatore può mandare solo le parole (`descrizione`, senza sfere né meccanica): il Master lo
+    contestualizza accettando «con modifiche» (sfere, meccanica, livello). Accettata, il PG lo conosce al Grado I, 1%,
+    e lo slot si riempie."""
     nome: str = Field(min_length=2, max_length=120)
     descrizione: str = Field("", max_length=4000)
-    sfere: list[SferaIncantesimo] = Field(min_length=1)  # quante si vuole, distinte (2026-12-04: nessun limite)
+    # quante si vuole, distinte (2026-12-04: nessun limite); almeno una, salvo la proposta del grimorio (D447)
+    sfere: list[SferaIncantesimo] = Field(default_factory=list)
     # il livello massimo è la regola `magia_livello_massimo` (D410), non un numero dello schema (prova «Regole» del
     # 05/12, B2): `_livello_ammesso`
     livello_lancio: int | None = Field(None, ge=1, le=LIVELLO_TECNICO)
@@ -245,6 +252,13 @@ class ContenutoIncantesimo(_C):
     pg_id: int | None = None
     forgia: ForgiaIncantesimo | None = None
     uso_id: int | None = None
+    oggetto_istanza_id: int | None = None  # D447: il grimorio (la copia) dove l'incantesimo occupa uno slot
+
+    @model_validator(mode="after")
+    def _sfere(self):
+        if not self.sfere and self.oggetto_istanza_id is None:
+            raise ValueError("indica almeno una sfera")
+        return self
 
     @model_validator(mode="after")
     def _livello_ammesso(self):
@@ -512,19 +526,58 @@ def _testo_chiusura(p: PA.Portatore, a: Abilita, r: PgAbilita) -> str:
 
 def proponi_specializzazione(db: Session, user: User, contenuto: dict, motivazione: str = "", *,
                              sistema: bool = False) -> Ticket:
-    """La apre il Master, oppure il programma quando un ciclo si chiude (`alla_chiusura`). Il giocatore non la
-    propone: la specializzazione non la sceglie lui (D2). La vede e può scrivere nei messaggi."""
+    """La apre il Master, oppure il programma quando un ciclo si chiude (`alla_chiusura`). **D448 (l'autore, 05/12)**:
+    la propone anche il giocatore, per un suo PG al X, a parole (`proposta`): ciò che vale davvero del X è la sua
+    concessione unica o passiva, e il Master la contestualizza in un'abilità del catalogo (o in un nodo dell'albero,
+    D396) accettando «con modifiche». Se una richiesta è già aperta per quell'istanza (quella nata da sola al X), la
+    proposta del giocatore entra in lei invece di aprirne un'altra (`_proposta_del_giocatore`)."""
     c = _valida(SPECIALIZZAZIONE, contenuto)
+    if not sistema and user.role != "master" and (c.abilita_id is not None or c.nuova is not None):
+        raise RichiestaNonValida("Il giocatore descrive la specializzazione a parole: l'abilità che la concede la "
+                                 "sceglie o la crea il Master (D448).")
     r, p, a = _controlla_specializzazione(db, c, completa=False)
     if not sistema and autore_di(user, p) != "master":
-        raise RichiestaNonValida("La specializzazione la definisce il Master alla chiusura del ciclo (D2): il giocatore "
-                                 "non la propone. Scrivi nei messaggi della richiesta come la vorresti.")
+        return _proposta_del_giocatore(db, user, c, r, p, a, motivazione)
     if _aperta(db, SPECIALIZZAZIONE, r.id) is not None:
         raise RichiestaNonValida(f"C'è già una specializzazione in attesa per «{a.voce.nome}» di {_chi(p)}.")
     testo = _testo_chiusura(p, a, r) + (f"\n\nNota: {motivazione.strip()}" if motivazione.strip() else "")
     return _proponi(db, SPECIALIZZAZIONE, c, user=user, autore="sistema" if sistema else "master", p=p, testo=testo,
                     titolo=f"Specializzazione: {a.voce.nome}, ciclo {r.cicli_chiusi + 1} ({_chi(p)})",
                     destinatario=p.owner_id if isinstance(p, Character) else None)
+
+
+def _proposta_del_giocatore(db: Session, user: User, c: ContenutoSpecializzazione, r: PgAbilita, p, a: Abilita,
+                            motivazione: str) -> Ticket:
+    """D448: il giocatore descrive la specializzazione che vorrebbe; non sceglie l'abilità (la contestualizza il
+    Master). Con una richiesta già aperta per l'istanza, la proposta si scrive in lei (il contenuto e un messaggio);
+    altrimenti ne nasce una, con il giocatore come autore."""
+    from datetime import datetime, timezone
+    from sqlalchemy.orm.attributes import flag_modified
+    parole = (c.proposta or "").strip()
+    if len(parole) < 3:
+        raise RichiestaNonValida("Descrivi a parole la specializzazione che vorresti.")
+    t = _aperta(db, SPECIALIZZAZIONE, r.id)
+    if t is None:
+        testo = (f"{_chi(p)} ha portato «{a.voce.nome}» al grado {r.grado} e propone la sua specializzazione:\n{parole}"
+                 + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
+                 + "\n\nContestualizzala: accetta «con modifiche» scegliendo o creando l'abilità che la "
+                   "specializzazione concede (o un ramo dell'albero, D396). Accettando, il ciclo si chiude.")
+        return _proponi(db, SPECIALIZZAZIONE, c.model_copy(update={"proposta": parole}), user=user, autore="giocatore",
+                        p=p, testo=testo[:5000],
+                        titolo=f"Specializzazione proposta: {a.voce.nome}, ciclo {r.cicli_chiusi + 1} ({_chi(p)})")
+    ora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    t.contenuto = {**(t.contenuto or {}), "proposta": parole}
+    flag_modified(t, "contenuto")
+    msgs = list(t.messages or [])
+    msgs.append({"by": user.id, "by_name": user.display_name, "role": user.role, "at": ora,
+                 "text": f"Propongo la specializzazione: {parole}"
+                         + (f"\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")})
+    t.messages = msgs
+    flag_modified(t, "messages")
+    t.updated_at = ora
+    t.seen_by_author = user.id == t.author_id
+    db.flush()
+    return t
 
 
 def alla_chiusura(db: Session, r: PgAbilita, master_id: int | None = None) -> Ticket | None:
@@ -716,7 +769,47 @@ def _improvvisato(c: ContenutoIncantesimo) -> bool:
     return c.forgia is not None and c.forgia.origine == IMPROVVISATO
 
 
-def _controlla_incantesimo(db: Session, c: ContenutoIncantesimo) -> tuple[Abilita | None, Character | None]:
+def _grimorio(c: ContenutoIncantesimo) -> bool:
+    return c.oggetto_istanza_id is not None
+
+
+def in_attesa_sul_grimorio(db: Session, oggetto_istanza_id: int, *, salvo: int | None = None) -> int:
+    """D447: quante richieste dal grimorio sono in attesa su quella copia (ognuna tiene uno slot mentre si decide)."""
+    n = 0
+    for t in db.scalars(select(Ticket).where(Ticket.decisione_tipo == INCANTESIMO, Ticket.status.in_(decisioni.APERTE))):
+        if t.id != salvo and (t.contenuto or {}).get("oggetto_istanza_id") == oggetto_istanza_id:
+            n += 1
+    return n
+
+
+def _controlla_grimorio(db: Session, c: ContenutoIncantesimo, pg: Character | None, *, completa: bool,
+                        ticket_id: int | None = None):
+    """D447: la copia del grimorio è del PG e ha uno slot: proponendo, libero anche dalle richieste in attesa;
+    eseguendo, libero davvero. Eseguendo serve la definizione che il Master ha scritto: sfere, meccanica, livello."""
+    from .models import OggettoIstanza, SlotGrimorio
+    from sqlalchemy import func
+    if pg is None:
+        raise RichiestaNonValida("Il grimorio insegna a un personaggio: indica chi lo scrive.")
+    ist = db.get(OggettoIstanza, c.oggetto_istanza_id)
+    if ist is None or ist.pg_id != pg.id:
+        raise RichiestaNonValida(f"{pg.name} non ha questa copia del grimorio.")
+    n = int(ist.oggetto.slot_incantesimi or 0)
+    if n <= 0:
+        raise RichiestaNonValida(f"«{ist.oggetto.voce.nome}» non ha slot per gli incantesimi.")
+    pieni = db.scalar(select(func.count()).select_from(SlotGrimorio).where(SlotGrimorio.oggetto_istanza_id == ist.id)) or 0
+    attesa = 0 if completa else in_attesa_sul_grimorio(db, ist.id, salvo=ticket_id)
+    if pieni + attesa >= n:
+        raise RichiestaNonValida(f"«{ist.oggetto.voce.nome}» non ha più slot liberi ({pieni} su {n} scritti"
+                                 + (f", {attesa} in attesa" if attesa else "") + ").")
+    if completa:
+        if not c.sfere or c.livello_lancio is None or not (c.mech or {}).get("effetti"):
+            raise RichiestaNonValida("Il grimorio chiede la definizione: accetta «con modifiche» scrivendo le sfere, "
+                                     "la meccanica (almeno un effetto) e il livello richiesto (D447).")
+    return ist
+
+
+def _controlla_incantesimo(db: Session, c: ContenutoIncantesimo, *, completa: bool = False,
+                           ticket_id: int | None = None) -> tuple[Abilita | None, Character | None]:
     """Le regole della bozza sullo stato di adesso: le sfere sono del catalogo, la meccanica è canonica (riferimenti),
     il PG esiste e non conosce già quell'incantesimo (se la proposta vale quello del catalogo: una variante
     collegata è un'altra definizione, D405). Ritorna (l'incantesimo del catalogo con quel nome, se c'è; il PG o
@@ -739,6 +832,8 @@ def _controlla_incantesimo(db: Session, c: ContenutoIncantesimo) -> tuple[Abilit
             raise RichiestaNonValida("Il personaggio che dovrebbe impararlo non esiste più.")
         if gia is not None and not _variante(db, gia, c) and PA.conosce(db, pg, gia.voce_id) is not None:
             raise RichiestaNonValida(f"{pg.name} conosce già «{gia.voce.nome}».")
+    if _grimorio(c):
+        _controlla_grimorio(db, c, pg, completa=completa, ticket_id=ticket_id)
     return gia, pg
 
 
@@ -756,15 +851,26 @@ def proponi_incantesimo(db: Session, user: User, contenuto: dict, motivazione: s
         autore_di(user, pg)
     autore = "master" if user.role == "master" else "giocatore"
     mech_testo = AB.descrivi(AB.tabella(db), c.mech)
+    if _grimorio(c) and not c.sfere:  # D447: solo le parole del giocatore; la definizione la scrive il Master
+        testo = (f"{pg.name} scrive nel grimorio un incantesimo nuovo, «{c.nome.strip()}», con le sue parole:\n"
+                 f"{c.descrizione.strip() or '(nessuna descrizione)'}"
+                 + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
+                 + "\n\nContestualizzalo: accetta «con modifiche» scrivendo le sfere, la meccanica e il livello "
+                   "richiesto, cercando di accontentarlo. Accettato, nasce nel catalogo, "
+                   f"{pg.name} lo conosce al grado I e occupa uno slot del grimorio.")
+        return _proponi(db, INCANTESIMO, c, user=user, autore=autore, p=pg, testo=testo[:5000],
+                        titolo=f"Grimorio: {c.nome.strip()} ({pg.name})")
     testo = (f"{(pg.name + ' propone') if pg else 'Proposto'} l'incantesimo «{c.nome.strip()}».\n"
              + (c.descrizione.strip() + "\n" if c.descrizione.strip() else "")
              + (f"Meccanica: {mech_testo}" if mech_testo else "")
              + (_testo_gia(db, gia, c, pg) if gia else "")
              + (f"\n\nMotivazione: {motivazione.strip()}" if motivazione.strip() else "")
              + "\n\nL'incantesimo esiste solo se lo accetti, anche modificato: nasce nel catalogo"
-             + (f" e {pg.name} lo impara al grado I." if pg else "."))
+             + (f" e {pg.name} lo impara al grado I." if pg else ".")
+             + (" Lo scrive in uno slot del grimorio." if _grimorio(c) else ""))
     return _proponi(db, INCANTESIMO, c, user=user, autore=autore, p=pg, testo=testo[:5000],
-                    titolo=f"Incantesimo: {c.nome.strip()}" + (f" ({pg.name})" if pg else ""))
+                    titolo=("Grimorio: " if _grimorio(c) else "Incantesimo: ") + c.nome.strip()
+                    + (f" ({pg.name})" if pg else ""))
 
 
 def _testo_gia(db: Session, gia: Abilita, c: ContenutoIncantesimo, pg: Character | None) -> str:
@@ -843,7 +949,10 @@ def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dic
     nome; se la bozza indica un PG, lo impara al grado I, 1%. Se la bozza viene dal wizard della Forgia nasce anche la
     voce della libreria, che indica la definizione per id. Se il Master ha cambiato il livello di lancio, i numeri che
     ne dipendono si rifanno da quello (`_al_livello_deciso`)."""
-    gia, pg = _controlla_incantesimo(db, c)
+    if _grimorio(c) and c.forgia is None and c.mech:  # D447, D427: costo e ricarica non scritti dal Master
+        # vengono dalla regola (sulla meccanica com'è scritta, prima che diventi canonica)
+        c.mech, _ = AB.regole_alla_nascita(db, "incantesimo", c.mech, c.livello_lancio, len(c.sfere))
+    gia, pg = _controlla_incantesimo(db, c, completa=True, ticket_id=tk.id)
     variante = _variante(db, gia, c)  # D405: stesso nome, altra idea → una variante collegata
     if gia is None or variante:
         _al_livello_deciso(db, tk, c, pg)
@@ -856,6 +965,12 @@ def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dic
         r = PA.dai(db, pg, a.voce_id, pct=PCT_INCANTESIMO) if pg is not None and not _improvvisato(c) else None
     except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
         raise _errore(ex) from None
+    if _grimorio(c) and r is not None:  # D447: l'incantesimo occupa uno slot della copia, per id
+        from datetime import datetime, timezone
+        from .models import SlotGrimorio
+        db.add(SlotGrimorio(oggetto_istanza_id=c.oggetto_istanza_id, abilita_id=a.voce_id, uso_id=c.uso_id,
+                            scritto_at=datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        db.flush()
     voce = None
     if c.forgia is not None:
         f = c.forgia
@@ -874,6 +989,7 @@ def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dic
     return {"abilita_id": a.voce_id, "definizione_creata": gia is None or variante,
             **({"variante_di_id": gia.voce_id} if variante else {}),
             **({"pg_id": pg.id, "istanza_id": r.id} if r is not None else {}),
+            **({"grimorio": c.oggetto_istanza_id} if _grimorio(c) and r is not None else {}),
             **({"voce_forgia_id": voce} if voce is not None else {})}
 
 
@@ -932,17 +1048,17 @@ def opzioni(db: Session, user: User, istanza_id: int) -> dict:
             raise RichiestaNonValida("La variante di un miracolo la dona il dio: la concede solo il Master.")
 
     def specializzazione():
-        if autore != "master":
-            raise RichiestaNonValida("La definisce il Master alla chiusura del ciclo.")
         _controlla_specializzazione(db, ContenutoSpecializzazione(istanza_id=r.id), completa=False)
-        if spec is not None:
+        if spec is not None and autore == "master":
             raise RichiestaNonValida("C'è già una specializzazione in attesa.")
+        # D448: il giocatore la propone a parole, anche dentro la richiesta nata da sola al X
     m_evo, m_var, m_spec = _prova(evoluzione), _prova(variante), _prova(specializzazione)
     return {"istanza_id": r.id, "nome": a.voce.nome, "tipo": a.sottotipo,
             "evoluzione": {"puo": not m_evo, "motivo": m_evo, "in_attesa": evo.id if evo else None,
                            "rami": _rami(db, p, a) if a.sottotipo == "skill" else []},
             "variante": {"puo": not m_var, "motivo": m_var},
-            "specializzazione": {"puo": not m_spec, "motivo": m_spec, "in_attesa": spec.id if spec else None}}
+            "specializzazione": {"puo": not m_spec, "motivo": m_spec, "in_attesa": spec.id if spec else None,
+                                 "proposta": ((spec.contenuto or {}).get("proposta") or "") if spec else ""}}
 
 
 def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
@@ -1027,10 +1143,20 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
                              "livello_lancio": c.livello_lancio, "mech_testo": AB.descrivi(tab, c.mech)}}
         if c.uso_id is not None:
             righe.append(["Dall'uso improvvisato", f"#{c.uso_id}"])
+        if _grimorio(c):  # D447: la proposta dal grimorio; il Master scrive la definizione (sfere, livello, meccanica)
+            from .models import OggettoIstanza
+            ist = db.get(OggettoIstanza, c.oggetto_istanza_id)
+            righe.append(["Grimorio", ist.oggetto.voce.nome if ist is not None else "una copia che non c'è più"])
+            prima = tk.contenuto or {}
+            if prima.get("descrizione"):
+                righe.append(["Le parole del giocatore", str(prima["descrizione"])])
+            out["grimorio"] = True
+            out["sfere"] = [{"id": d["id"], "nome": d["name"]} for d in SF.definizioni(db)
+                            if not d["archiviata"] or any(s.sfera_id == d["id"] for s in c.sfere)]
         out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech),
                    personaggi=[{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.name))]
                    if master else ([{"id": pg.id, "nome": pg.name}] if pg else []))
-        out["avviso"] = prova(lambda: _controlla_incantesimo(db, c.model_copy(deep=True)))
+        out["avviso"] = prova(lambda: _controlla_incantesimo(db, c.model_copy(deep=True), ticket_id=tk.id))
         return out
     r = PA.istanza(db, c.istanza_id)
     p = PA.portatore_di(db, r) if r is not None else None
@@ -1113,6 +1239,9 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         righe.append(["Concede", "da definire: scegli l'abilità, o creala, e accetta «con modifiche»"])
     if c.contesto_dio:
         righe.append(["Il rapporto con il dio", c.contesto_dio])
+    proposta = c.proposta or (tk.contenuto or {}).get("proposta")
+    if proposta:  # D448: le parole del giocatore, che il Master contestualizza
+        righe.insert(3, ["La proposta del giocatore", str(proposta)])
     out["avviso"] = prova(lambda: _controlla_specializzazione(db, c.model_copy(deep=True), completa=False))
     return out
 

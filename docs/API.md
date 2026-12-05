@@ -389,6 +389,10 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   c'era, anche i gesti fatti in sua presenza (non di un PG assente: `presente: true`, `esito` vuoto, `abilita` =
   «un'abilità» se la visione non gliela mostra) e gli scontri della sessione. **D419**: il Master riceve anche
   `regole` (i cambi di regola della sessione, come `GET /api/regole/storia`). 404 per una sessione che non c'è.
+  **D450**: in più `cadute [{scontro_id, scontro, round, evento: a_terra|rialzato, chi, da}]` (dagli scontri giocati
+  dopo D450), `improvvisati [{id, ora_gioco, data, chi, abilita, scontro_id, livello?}]`, `backlash [{id, ora_gioco,
+  data, chi, abilita, scontro_id, fascia, fascia_nome, gravita?, tiro?}]`; una pagina del `diario` sta nella sessione
+  della sua data di gioco e porta `scritta_nella_sessione` quando è stata scritta in un'altra.
 - `GET /api/calendario/porzioni/{id}/lettura` → `{porzione, adesso, voci, troncato, riepilogo: [{entita: {tipo, id,
   nome}|null, generi: {<genere>: {voci, cominciate, finite}}, misure: [{misura, verso, valore}]}]}`: le voci della
   porzione (con il suo filtro e la visione del suo PG) e, per entità, quante per genere (cominciate: l'ora nella
@@ -450,18 +454,28 @@ Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
   delle fonti, o null), `livello_da_confermare: true`, `mech_testo`. **Fusione (D402)**: le fonti sono incantesimi del
   PG; sfere unite, effetti accodati. **Imitare (D403)**: dai visti del PG, solo le sfere che riconosce. Se non ne
   riconosce nessuna, la bozza ha `avviso` («scegli almeno una sfera», scelta 5364).
+  **D446**: in più `scelte?: {parte: indice | "tutte"}` (le parti di una fusione: `sfere`, `livello`, `rischio`,
+  `colpire`, `azione`, `durata`, `effetto:<op>`, `bersaglio:<op>`, `etichette`, `interazioni`, `rider`). La risposta ha
+  in più `sorgenti: [{indice, tipo: fonte|visto, id, nome}]`, `parti: [{chiave, nome, opzioni: [{valore, testo}],
+  default, scelta}]`, `scelte` e `fonti_massime`. Una parte sconosciuta o un valore fuori dalle opzioni → 422; più fonti
+  di `fonti_massime` (la regola `fusione_fonti_base`, 2, o il flag `fusione_ampia` di un'abilità del PG) → 422.
 - `GET /api/improvvisati/visti?pg_id=` → `{visti: [{id, at, pg_id, scontro_id, uso_id, abilita_id, chi: {tipo?, id?,
   nome}, nome, descrizione (il testo dell'effetto visto), sfere: [{id, nome}]}]}`, dal più recente (gli ultimi 100).
 - `GET /api/improvvisati/pg/{pg_id}` → `{usi: [Uso improvvisato] (gli ultimi 50), grimori: [{oggetto_istanza_id,
-  oggetto_id, nome, slot, liberi, scritti: [{abilita_id, nome, uso_id, scritto_at}]}], sfere: [{id, codice, nome,
+  oggetto_id, nome, slot, liberi, in_attesa (D447: gli slot tenuti dalle richieste in attesa, fuori da `liberi`), scritti: [{abilita_id, nome, uso_id, scritto_at}]}], sfere: [{id, codice, nome,
   studiata}], incantesimi: [{id, nome, livello_lancio}]}`: le sfere fra cui comporre (una non studiata vale grado 0) e
   gli incantesimi del PG da fondere.
 - `POST /api/improvvisati/proposta` (201) `{pg_id, definizione, motivazione?}` → `Ticket` di decisione «incantesimo»:
   proporre l'improvvisato come incantesimo permanente (D402).
-- `POST /api/improvvisati/usi/{id}/consolida` `{modo: "pratica"|"grimorio", oggetto_istanza_id?, motivazione?}` (D404):
-  `pratica` → `{richiesta: Ticket}` (con `uso_id` nel contenuto); `grimorio` → `{grimorio: {abilita_id, nome, istanza_id,
-  definizione_creata, variante_di_id?, grimorio}}`: la copia è del PG, con uno slot libero; il PG impara l'incantesimo al
-  Grado I · 1%. 422 senza slot liberi o se il PG lo conosce già.
+- `POST /api/improvvisati/usi/{id}/consolida` `{modo: "pratica"|"grimorio", oggetto_istanza_id?, motivazione?}` (D404,
+  D447): sempre `{richiesta: Ticket}` (con `uso_id` nel contenuto). Con `grimorio` il contenuto porta anche
+  `oggetto_istanza_id`: la copia è del PG e ha uno slot libero (contando le richieste in attesa), che resta tenuto.
+  Accettata, il PG impara l'incantesimo al Grado I · 1% e lo slot si riempie; il risultato ha `grimorio`. 422 senza slot
+  liberi o se il PG lo conosce già.
+- `POST /api/improvvisati/grimorio` (201) `{pg_id, oggetto_istanza_id, descrizione (3–4000), nome?, motivazione?}` (D447)
+  → `Ticket` di decisione «incantesimo» con `oggetto_istanza_id` e senza sfere: il giocatore descrive l'incantesimo a
+  parole, il Master lo contestualizza accettando con modifiche (sfere, meccanica, `livello_lancio`; senza → 422 «il
+  grimorio chiede la definizione»). Costo e ricarica non scritti vengono dalla regola (D427).
 
 ## Master
 - `GET /api/campaign` → `{id, name, session: int, master_name}`. Le quest della campagna (`open_quests`) e
@@ -784,7 +798,7 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
 |---|---|---|---|
 | `POST /evoluzione` | `{istanza_id, abilita_id}` (un ramo del catalogo che deriva da quella skill) oppure `{istanza_id, nuova: {nome, descrizione?, categoria_id?, mech?, x_ciclo?}}` | proprietario del PG, Master | nasce il ramo: `{pg_id \| npc_id, istanza_id, parent_id, abilita_id, definizione_creata}` |
 | `POST /variante` | `{istanza_id, mech, contesto_dio?}` | incantesimo: proprietario o Master; miracolo: solo Master; skill: nessuno | `{istanza_id, particolarita_id}` |
-| `POST /specializzazione` | `{istanza_id, abilita_id?, nuova?, contesto_dio?}` (D112): `abilita_id` = un'abilità passiva o attiva del catalogo; `nuova` = quella da creare, con il corpo di `POST /api/abilita`. Tutti e due vuoti = da definire | solo Master (di norma nasce da sola al grado X, autore `sistema`, `recipient_id` = proprietario) | `{istanza_id, particolarita_id, ciclo, abilita_id, definizione_creata}`; il ciclo si chiude e il personaggio riceve l'abilità |
+| `POST /specializzazione` | `{istanza_id, abilita_id?, nuova?, contesto_dio?, proposta?}` (D112): `abilita_id` = un'abilità passiva o attiva del catalogo; `nuova` = quella da creare, con il corpo di `POST /api/abilita`. Tutti e due vuoti = da definire. **D448**: `proposta` = la specializzazione descritta a parole dal giocatore | Master; il proprietario del PG solo con `proposta` (con `abilita_id` o `nuova` → 422): se c'è già una richiesta aperta (quella nata da sola al grado X, autore `sistema`, `recipient_id` = proprietario) la proposta va lì e la rotta risponde con quella | `{istanza_id, particolarita_id, ciclo, abilita_id, definizione_creata}`; il ciclo si chiude e il personaggio riceve l'abilità |
 | `POST /miracolo` | `{nome, descrizione?, dio_id, potenza_a?, potenza_b?, mech?, x_ciclo?, pg_id?, forgia?}` | proprietario del PG (`pg_id` obbligatorio), Master | `{abilita_id, pg_id?, istanza_id?, voce_forgia_id?}` |
 
 - Evoluzione: solo skill; solo alla chiusura di un ciclo, **un ramo per ciclo** (cicli chiusi + 1 se è al grado X − rami
@@ -797,8 +811,10 @@ tipi di danno e status come li scrive l'editor: il contenuto salvato porta i rif
   oltre alla definizione; accettando finisce nella libreria della Forgia. Se la meccanica usa la base `potenza`,
   `potenza_a` e `potenza_b` sono obbligatori. Nessun requisito di classe, Fede o favore.
 - `GET /opzioni/{istanza_id}` → `{istanza_id, nome, tipo, evoluzione: {puo, motivo, in_attesa, rami: [{id, nome,
-  descrizione}]}, variante: {puo, motivo}, specializzazione: {puo, motivo, in_attesa}}`: che cosa chi chiede può
-  proporre per quell'abilità.
+  descrizione}]}, variante: {puo, motivo}, specializzazione: {puo, motivo, in_attesa, proposta}}`: che cosa chi chiede può
+  proporre per quell'abilità (D448: anche il giocatore può proporre la specializzazione; `proposta` è ciò che ha già
+  scritto). Il contesto di una specializzazione ha la riga «La proposta del giocatore»; quello di una richiesta del
+  grimorio (D447) le righe «Grimorio» e «Le parole del giocatore», più `grimorio: true` e `sfere` fra cui scegliere.
 - `GET /{ticket_id}/contesto` (chi può leggere la richiesta) → `{tipo, righe: [[etichetta, valore]], avviso, mech_nomi,
   mech_testo, mech_nelle_righe (il testo della meccanica è già una delle `righe`: chi mostra non lo ripete), base_testo?, miracolo?, rami?, categorie?, categoria_madre_id?, dei?, personaggi?}`: ciò che serve per
   decidere, con i nomi accanto agli id. `avviso` = perché oggi non si potrebbe eseguire ("" se si può). Di una
@@ -1698,7 +1714,8 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - `POST /api/characters/{id}/insight/{insight_id}/separa` (il giocatore per il suo PG, o il Master; D103) → 201 `{character, istanza_id}`. Solo per `verso: "percorso"`: al posto della salita il personaggio **tiene separate le istanze**. Quella che aveva torna a `grado_prima`, `pct_prima`; quella consegnata nasce come istanza distinta (`istanza_id`), a `grado_concesso` e allo 0%. Nessun insight: lo stato passa a `riappreso` e `nuova_istanza_id` è l'istanza nata. Se la scelta non viene fatta vale la salita (D91). Apre un avviso per il Master. 409 per `verso: "ricevuto"`.
   - 409 dalle ultime quattro se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
-- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → `{regola: {…}}`, **solo la regola cambiata** (D419). Ogni cambio lascia la sua traccia: `GET /api/regole/storia?sessione=` (Master) → `{cambi: [{id, chiave, nome, prima, dopo, utente_id, utente, at, sessione, ora_gioco}]}`, dal più recente; il racconto della sessione la dà al Master (`regole`). D420: anche `crescita_<rarità>` di una rarità aggiunta al catalogo (valore di partenza 1). Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Dalla revisione 0101 (D410) anche i numeri del gioco che erano nel codice: `magia_*`, `miracolo_*`, `morte_*`, `creazione_*`, `livello_*`, `creatura_*`, `taglia_*`, `scala_*`, `difficolta_*`, `bottino_tiri_max`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max` (l'elenco con limiti e descrizioni è in `app/regole.py`, `NUMERI_DEL_GIOCO`). Una regola cambiata vale dalla richiesta dopo: anche `GET /api/rules` (`creation`, `level`, `rarities`, `rarita`) la legge. Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → `{regola: {…}}`, **solo la regola cambiata** (D419). Ogni cambio lascia la sua traccia: `GET /api/regole/storia?sessione=` (Master) → `{cambi: [{id, chiave, nome, prima, dopo, utente_id, utente, at, sessione, ora_gioco}]}`, dal più recente; il racconto della sessione la dà al Master (`regole`). D420: anche `crescita_<rarità>` di una rarità aggiunta al catalogo (valore di partenza 1). Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Dalla revisione 0101 (D410) anche i numeri del gioco che erano nel codice: `magia_*`, `miracolo_*`, `morte_*`, `creazione_*`, `livello_*`, `creatura_*`, `taglia_*`, `scala_*`, `difficolta_*`, `bottino_tiri_max`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max` (l'elenco con limiti e descrizioni è in `app/regole.py`, `NUMERI_DEL_GIOCO`). Una regola cambiata vale dalla richiesta dopo: anche `GET /api/rules` (`creation`, `level`, `rarities`, `rarita`) la legge. Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala). D446 (revisione 0104): `fusione_fonti_base` (seed 2).
+- **Fasce del backlash** (D449, Master): `GET /api/backlash/fasce` → `{fasce: [{chiave, status_id, status, soglia, soglia_regola, effetto {lancio, danno, a_terra}, scritto}]}` nell'ordine della scala; `soglia` null per l'ultima (catastrofico). `PUT /api/backlash/fasce` `{fasce: [{chiave, soglia?, effetto? {lancio?, danno?, a_terra?}}]}`: tutto o niente; 422 con il motivo (lancio fuori da 0–1, danno negativo, a terra non sì/no, soglie che scendono lungo la scala, soglia sull'ultima fascia, fascia sconosciuta o senza status). Le soglie lasciano la traccia (D419). Risponde come la lettura.
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)
@@ -2146,7 +2163,7 @@ giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; n
   nessuno = macro categoria). Sé stessa o un ciclo → 422. Le categorie classificano soltanto (D159).
 - `POST /api/catalogo/oggetti` `{nome, descrizione?, categorie?: int[], slot?: SlotKey[][], requisiti?: [{statistica_id,
   valore > 0}], livello_richiesto?: int ≥ 1, valore?: number ≥ 0, peso?: number ≥ 0, durabilita_max?: int ≥ 1,
-  impilabile?: bool, slot_incantesimi?: int 1–99, alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
+  impilabile?: bool, slot_incantesimi?: int 1–99, rarita?: chiave di una rarità (D447, revisione 0104; sconosciuta → 422), alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
   non definito. `slot` = le alternative, ciascuna l'insieme di slot occupati insieme: `[["anello1"], ["anello2"]]` per un
   anello, `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani; slot sconosciuto, alternativa vuota o con uno
   slot ripetuto → 422 (due alternative uguali sono una). Cambiando gli slot, una copia indossata in un'alternativa che

@@ -1,10 +1,13 @@
 /* «Improvvisa» (D401–D403): un incantesimo dato al momento, senza definizione nel catalogo. Il giocatore sceglie le
    sfere (quelle non studiate valgono grado 0), scrive la meccanica (dai modelli o a mano) e propone il livello
    richiesto, che il Master conferma o fissa. Si parte anche da una bozza: la fusione di incantesimi che il PG conosce
-   (D402) o ciò che ha visto lanciare (D403). Il componente restituisce la definizione (o null se incompleta). */
+   (D402) o ciò che ha visto lanciare (D403). D446: la fusione mostra una tendina per ogni parte componibile (sfere,
+   effetti e bersagli, durata, azione, livello, rischio, etichette, colpire…) con il valore di partenza, il più
+   favorevole, e le alternative: si sceglie solo fra i valori delle fonti, il server lo controlla. Il componente
+   restituisce la definizione (o null se incompleta). */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
-import { improvvisatiApi, type Definizione, type ImprovvisatiPg, type Visto } from "../../api/improvvisati";
+import { improvvisatiApi, type Bozza, type Definizione, type ImprovvisatiPg, type ValoreParte, type Visto } from "../../api/improvvisati";
 import type { Mech, MechVocabulary } from "../../api/mech";
 import { ticketsApi } from "../../api/tickets";
 import { blankMech, MechEditor } from "../mech/MechEditor";
@@ -29,6 +32,8 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
   const [citati, setCitati] = useState<{ fonti: number[]; visti: number[] }>({ fonti: [], visti: [] });
   const [nota, setNota] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
+  /** D446: la bozza della fusione con le sue parti, e le scelte del giocatore */
+  const [fusa, setFusa] = useState<Bozza | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -46,9 +51,10 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
     } : null);
   }, [pronta, nome, descr, sfere, livello, mech, citati]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function bozza() {
+  async function bozza(scelte: Record<string, ValoreParte> = {}) {
     try {
-      const b = await improvvisatiApi.bozza(pgId, fonti, daVisti);
+      const b = await improvvisatiApi.bozza(pgId, fonti, daVisti, scelte);
+      setFusa(b);
       setNome(b.nome); setDescr(b.descrizione ?? ""); setSfere(b.sfere); setMech(b.mech_nomi ?? b.mech);
       if (b.livello_lancio != null) setLivello(b.livello_lancio);
       setCitati({ fonti: b.fonti ?? [], visti: b.visti ?? [] });
@@ -81,7 +87,23 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
                   onClick={() => setDaVisti((x) => alterna(x, v.id))}>{v.nome}</button>
               ))}
             </div>
-            <button type="button" className="btn ghost" disabled={!fonti.length && !daVisti.length} onClick={bozza}>Crea la bozza</button>
+            <button type="button" className="btn ghost" disabled={!fonti.length && !daVisti.length} onClick={() => bozza()}>Crea la bozza</button>
+            {fusa?.parti && fusa.parti.length > 0 && (
+              <div className="stack scroll-y" style={{ gap: 4, maxHeight: 260 }} role="group" aria-label="Da quale fonte prendere ogni parte">
+                <span className="label" title="Ogni parte parte dal valore più favorevole fra le fonti (livello e rischio: il più alto). Si sceglie solo fra le fonti.">
+                  Da quale fonte, parte per parte{fusa.fonti_massime ? <small className="muted"> · fonti al massimo {fusa.fonti_massime}</small> : null}</span>
+                {fusa.parti.map((p) => (
+                  <label key={p.chiave} className="row-between xs" title={p.opzioni.find((o) => o.valore === p.default)?.testo}>
+                    <span>{p.nome}</span>
+                    <select className="input" aria-label={p.nome} value={String(p.scelta)}
+                      onChange={(e) => bozza({ ...(fusa.scelte ?? {}), [p.chiave]: e.target.value === "tutte" ? "tutte" : Number(e.target.value) })}>
+                      {p.opzioni.map((o) => <option key={String(o.valore)} value={String(o.valore)}>{o.testo}{o.valore === p.default ? " (di partenza)" : ""}</option>)}
+                    </select>
+                  </label>
+                ))}
+                <span className="xs muted">Cambiare una parte rifà la bozza: le modifiche scritte a mano sotto si perdono.</span>
+              </div>
+            )}
           </div>
         </details>
       )}

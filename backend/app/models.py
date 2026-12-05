@@ -1112,6 +1112,9 @@ class Oggetto(Base):
     # copia; vuoto = nessuno. Scrivere un incantesimo improvvisato in uno slot libero lo consolida subito. Gli slot
     # pieni sono della copia (`slot_grimorio`)
     slot_incantesimi: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D447 (revisione 0104): la rarità dell'oggetto, una rarità del catalogo per chiave (come titoli e talenti); vuota
+    # = non detta. Il «Grimorio Basilare» è Epico: si dà a inizio gioco e poi si trova difficilmente
+    rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 

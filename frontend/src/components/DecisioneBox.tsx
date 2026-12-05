@@ -130,7 +130,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   // D112: una specializzazione senza l'abilità che concede è ancora da definire (la richiesta nata al grado X)
   // D275: una missione proposta senza rarità (una richiesta di prima) non nasce: la rarità si sceglie prima
   const senzaRarita = missione && !((t.contenuto ?? {}) as { rarita?: unknown }).rarita;
-  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita;
+  // D447: un incantesimo dal grimorio con le sole parole del giocatore: la definizione la scrive il Master
+  const grimorioDaDefinire = tipo === "incantesimo" && (t.contenuto as { oggetto_istanza_id?: number | null; sfere?: unknown[] } | null)?.oggetto_istanza_id != null
+    && !((t.contenuto as { sfere?: unknown[] }).sfere ?? []).length;
+  const serveModifica = (spec && proposta?.abilita_id == null && !proposta?.nuova) || senzaRarita || grimorioDaDefinire;
   // l'abilità proposta, con il suo testo: dal contesto se il server la descrive, altrimenti dal catalogo (il Master)
   const scelta = proposta?.abilita_id != null ? cat?.abilita.find((a) => a.id === proposta.abilita_id) ?? null : null;
   const testoProposta = !spec ? "" : ctx?.abilita_proposta
@@ -146,6 +149,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
         {testoProposta && <span className="small rq-pre"><span className="muted">Abilità che la specializzazione concede</span> {testoProposta}</span>}
         {spec && serveModifica && <span className="small muted">Ancora da definire: scegli un'abilità del catalogo, passiva o attiva, oppure creane una nuova.</span>}
+        {grimorioDaDefinire && <span className="small muted">Ancora da definire: scrivi sfere, meccanica e livello con «Definisci e accetta».</span>}
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
@@ -370,7 +374,23 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
         </div>
         <div className="field"><span className="label">Meccanica</span>
           <MechField value={m.mech} onChange={(mech) => set({ mech })} name={m.nome} kindHint="incantesimo" /></div>
-        <span className="hint">Le sfere, il livello e il costo restano quelli della proposta. Se il catalogo ha già un incantesimo con questo nome, vale quello.</span>
+        {m.grimorio && <>
+          <div className="field"><span className="label">Sfere</span>
+            <div className="row wrap scroll-y" style={{ maxHeight: 120 }}>
+              {(ctx.sfere ?? []).map((x) => (
+                <button key={x.id} type="button" className="chip" aria-pressed={m.sfere.includes(x.id)}
+                  onClick={() => set({ sfere: m.sfere.includes(x.id) ? m.sfere.filter((y) => y !== x.id) : [...m.sfere, x.id] })}>{x.nome}</button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="rq-dec-liv">Livello richiesto</label>
+            <input className="input num" id="rq-dec-liv" inputMode="numeric" value={m.livello} onChange={(e) => set({ livello: e.target.value })} />
+          </div>
+        </>}
+        <span className="hint">{m.grimorio
+          ? "Dal grimorio (D447): traduci le parole del giocatore in sfere, meccanica e livello, cercando di accontentarlo. Costo e ricarica non scritti vengono dalle regole. Accettato, il personaggio lo conosce al grado I e occupa uno slot del grimorio."
+          : "Le sfere, il livello e il costo restano quelli della proposta. Se il catalogo ha già un incantesimo con questo nome, vale quello."}</span>
       </div>
     );
   }
