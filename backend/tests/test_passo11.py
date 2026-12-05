@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app import classi, config, razze, rules
 from app.db import SessionLocal, engine
 from app.models import Character, Classe, Concessione, Npc, PgClasse, Razza, Voce, VoceAlias, VoceFlag
-from conftest import id_classe, id_regno, id_razza, login
+from conftest import id_classe, id_regno, id_razza, login, KIT_COMUNE
 from migrations.runner import _config, prepara, verifica
 from migrations.runner import testa as ultima_revisione
 from test_passo7b import nuova, scheda
@@ -78,7 +78,7 @@ def test_starting_catalog_is_the_seed_and_nothing_else(client, master, p1):
             (s["scelta_creazione"], s["descrizione"], None, None)
         # D170 (revisione 0050): l'equipaggiamento iniziale è una concessione di oggetti della classe, non vincolata
         assert sorted((x["oggetto"], x["vincolata"]) for x in k["concessioni"] if x["oggetto_tipo"] == "oggetto") == \
-            sorted((x["name"], False) for x in s["equip_iniziale"])
+            sorted([(x["name"], False) for x in s["equip_iniziale"]] + [(n, False) for n in KIT_COMUNE])  # D459, 0105
         assert "equip_iniziale" not in k
         assert "flags" not in k and "flags" not in k["ereditati"]  # D83: una classe non ha flag
     # D83: «Mago» è la sola che concede la passiva «Incantatore»; D397: e la conoscenza di Vis e «Dardo arcano»

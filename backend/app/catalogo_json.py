@@ -23,7 +23,8 @@ regole del Master. Mai PG, PNG, istanze, scontri, missioni: un test controlla ch
                "dati"?: {colonna: valore}, "righe"?: {tabella: [{colonna: valore}]}}],
      "combinazioni_status": [{"status_a_id": rif, "status_b_id": rif, "risultato_id": rif | null}],
      "regole": {chiave: numero},
-     "rarita": [{"chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello"}],
+     "rarita": [{"chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",
+                 "valore_oggetto"?}],
      "derivate": [{"chiave", "nome", "formato", "formula", "parametri", "tetto", …}]}
 
 La scala delle rarità (D413) e le derivate (D412) viaggiano per chiave, come le regole: l'import le crea o le

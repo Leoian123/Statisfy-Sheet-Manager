@@ -190,8 +190,11 @@ def test_revision_0021_on_an_empty_db(tmp_path):
                           .where(v.c.tipo != "status", o.c.tipo != "oggetto").order_by(co.c.id)).all()
         # … e, dalla revisione 0098 (D397), la conoscenza di Vis e «Dardo arcano»
         # … e, dalla revisione 0100 (D407), l'abilità di partenza di Guerriero, Ladro e Chierico
+        # … e, dalla revisione 0105 (D455), le passive dei bonus della dotazione, vincolate a chi la indossa
         assert righe == [("Re dei Giochi", True), ("Re dei Giochi", True), ("Mago", False), ("Mago", False), ("Mago", False),
-                         ("Guerriero", False), ("Ladro", False), ("Chierico", False)]
+                         ("Guerriero", False), ("Ladro", False), ("Chierico", False),
+                         ("Armatura di Cuoio Rinforzato", True), ("Vesti Sacre", True), ("Scudo di Legno", True),
+                         ("Armatura di Cuoio Morbido", True), ("Daga Affilata", True), ("Bastone di Frassino", True)]
     assert verifica(eng) == []
     eng.dispose()
 

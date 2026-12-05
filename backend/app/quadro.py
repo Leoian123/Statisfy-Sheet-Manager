@@ -99,7 +99,8 @@ def _leggi(db) -> dict:
     return {"regole": regole_q, "rarita": rar, "derivate": der}
 
 
-_COLONNE_RARITA = ("id", "chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello")
+_COLONNE_RARITA = ("id", "chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",
+                   "valore_oggetto")
 _COLONNE_DERIVATA = ("id", "chiave", "nome", "formato", "fonte", "ordine", "prima_delle_rigenerazioni", "solo_flag",
                      "parametri", "tetto", "formula", "testo", "coda_formula", "coda_spiegazione", "nota")
 

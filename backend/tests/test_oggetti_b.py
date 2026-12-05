@@ -311,13 +311,15 @@ def test_a_source_grants_items_once_with_quantity_never_bound(client, master):
 
 
 def test_creation_delivers_the_class_starting_equipment(client, p2):
-    from conftest import id_classe, id_regno
+    from conftest import KIT_COMUNE, id_classe, id_regno
     body = {"name": "Elmira", "classe_id": id_classe("Mago"), "stats": {"STR": 10, "DEX": 15, "VIT": 15, "INT": 20},
             "regno_id": id_regno("valeria")}
     r = client.post(PG, json=body, headers=p2)
     assert r.status_code == 201, r.text
     oggetti = r.json()["oggetti"]
-    assert sorted(x["nome"] for x in oggetti) == ["Bastone di Frassino", "Grimorio Basilare", "Vesti di Stoffa"]
+    # … e, dalla revisione 0105 (D459), il kit comune
+    assert sorted(x["nome"] for x in oggetti) == sorted(["Bastone di Frassino", "Grimorio Basilare", "Vesti di Stoffa",
+                                                         *KIT_COMUNE])
     bastone = next(x for x in oggetti if x["nome"] == "Bastone di Frassino")
     assert bastone["slot"] == [["manoPrincipale", "manoSecondaria"]] and bastone["indossata"] == []
     with SessionLocal() as db:

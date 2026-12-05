@@ -1258,7 +1258,9 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     elif b == "incantesimo":
         lo, hi = regola("incantesimo_danno_min") * eff_lv, regola("incantesimo_danno_max") * eff_lv  # D410
     elif b == "arma":
-        lo, hi = (src.get("arma") or [10, 10])[:2]
+        # D456: l'attacco di un'arma colpisce con la sua arma (il danno base dell'oggetto); ogni altra abilità con
+        # l'arma di chi agisce (quella pronta, oppure la regola del suo livello)
+        lo, hi = ((ab or {}).get("arma") or src.get("arma") or [10, 10])[:2]
     elif b == "pct_hp":
         who = src if f.di == "se" else tgt
         base = {"max": num(who.get("hp_max")), "attuale": num(who.get("hp")),

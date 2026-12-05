@@ -298,6 +298,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     arma = [base, base]
     if ri.get("scala"):  # D233, D238: senza statistiche, il danno della scala del livello (le statistiche: `_valori`)
         arma = rules.scala_del_livello(livello_di(p))["arma"]
+    arma = oggetti.arma_pronta(abilita) or arma  # D456: con un'arma pronta, il suo danno base
     cb = E.combatant(cid, nome_di(p), lato, rules.num(mx.get("hp")), mp=rules.num(mx.get("mp")),
                      sp=rules.num(mx.get("sp")), risorse=risorse.per_scontro(db, ri), stat_vals=stat_vals,
                      arma=arma, abilita=abilita,
@@ -356,8 +357,9 @@ def arma_della_regola(p: Portatore, cb: dict) -> list | None:
 
 
 def _arma_su(p: Portatore, cb: dict) -> None:
-    """D432: l'arma dalle regole di adesso e l'attacco base che la usa."""
-    arma = arma_della_regola(p, cb)
+    """D432: l'arma dalle regole di adesso e l'attacco base che la usa. D456: con un'arma pronta (un oggetto con un
+    attacco e un danno base) l'arma del combattente è la sua."""
+    arma = oggetti.arma_pronta(cb.get("abilita") or []) or arma_della_regola(p, cb)
     if arma is None or list(arma) == list(cb.get("arma") or []):
         return
     cb["arma"] = list(arma)

@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from . import quadro
 from .models import Rarita
 
-COLONNE = ("nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello")
+COLONNE = ("nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello", "valore_oggetto")
 CHIAVE_RE = re.compile(r"^[a-z][a-z0-9_]{0,19}$")
 
 
@@ -48,6 +48,9 @@ def riga_valida(chiave: Any, dati: Any) -> dict:
     if out.get("arma_base_max") is not None and (not _numero(out["arma_base_max"])
                                                  or out["arma_base_max"] < out["arma_base_min"]):
         raise RaritaNonValida(f"Rarità «{chiave}»: arma_base_max è vuoto o almeno arma_base_min.")
+    vo = out.get("valore_oggetto")  # D457: il valore di partenza di un oggetto della rarità, vuoto = nessuno
+    if vo is not None and (not _numero(vo) or vo < 0):
+        raise RaritaNonValida(f"Rarità «{chiave}»: valore_oggetto è vuoto o un numero da 0 in su.")
     f = out.get("fino_al_livello")
     if f is not None and (not isinstance(f, int) or isinstance(f, bool) or f < 0):
         raise RaritaNonValida(f"Rarità «{chiave}»: fino_al_livello è vuoto o un intero da 0 in su.")

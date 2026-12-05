@@ -79,7 +79,10 @@ def test_create_character(client, p2):
     assert "active_skills" not in c  # l'abilità iniziale non si scrive sulla scheda: la dà la classe, se la concede
     # D170 (revisione 0050): l'equipaggiamento iniziale è una concessione di oggetti della classe, consegnato alla
     # nascita nella borsa; il denaro è un oggetto che il Master dà (D161). Nella borsa nessuno scudo dà blocco
-    assert sorted(x["nome"] for x in c["oggetti"]) == ["Armatura di Cuoio Rinforzato", "Scudo di Legno", "Spada di Ferro"]
+    # … e, dalla revisione 0105 (D459), il kit comune
+    from conftest import KIT_COMUNE
+    assert sorted(x["nome"] for x in c["oggetti"]) == sorted(["Armatura di Cuoio Rinforzato", "Scudo di Legno", "Spada di Ferro",
+                                                               *KIT_COMUNE])
     assert all(x["indossata"] == [] for x in c["oggetti"]) and "corone" not in c and "inventory" not in c
     d = {x["key"]: x for x in c["derived"]}
     assert d["blocco"]["value"] == 0

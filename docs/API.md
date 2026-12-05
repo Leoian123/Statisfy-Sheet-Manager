@@ -1445,7 +1445,8 @@ Scelte tecniche 5400–5419. Le rotte di ogni tipo (qui sopra e nelle sezioni de
 - `incantesimo` (D427): con `livello_lancio` e una meccanica senza costo in Mana al lancio o senza `cooldown`, costo e
   ricarica vengono dalle regole della magia del livello (`costo_dalla_regola`/`ricarica_dalla_regola` veri: seguono la
   regola quando cambia). Un valore scritto, anche 0, resta del Master.
-- `rarita`: `{nome, arma_base_min, molt_creatura, arma_base_max?, fino_al_livello?, chiave?, ordine?}`; senza chiave,
+- `rarita`: `{nome, arma_base_min, molt_creatura, arma_base_max?, fino_al_livello?, valore_oggetto?, chiave?, ordine?}`
+  (`valore_oggetto`: D457, revisione 0105); senza chiave,
   dal nome; senza ordine, dopo l'ultima. La risposta porta `dalla_regola` e `crescita` (D420). `derivata`:
   `{nome, formato, formula, chiave?, …}` (le colonne dell'import); senza chiave, dal nome. Una chiave che c'è già → 422.
 - `GET /api/catalogo/voci/tipi` → `{tipi: [{tipo, obbligatori, facoltativi, per_nome}]}`: per ogni tipo ciò che serve e
@@ -1462,7 +1463,7 @@ Regole in [REGOLE/import_export.md](migrazione/REGOLE/import_export.md), scelte 
   `{formato: "statisfy-catalogo", versione: 1, esportato_at, voci: [{tipo, sottotipo?, nome, id, descrizione, stato,
   x_ciclo, alias: string[], dati?: {colonna: valore}, righe?: {tabella: riga[]}}], combinazioni_status: [{status_a_id,
   status_b_id, risultato_id}], regole: {chiave: numero}, rarita: [{chiave, nome, ordine, arma_base_min, arma_base_max,
-  molt_creatura, fino_al_livello}], derivate: [{chiave, nome, formato, fonte, ordine, prima_delle_rigenerazioni,
+  molt_creatura, fino_al_livello, valore_oggetto?}], derivate: [{chiave, nome, formato, fonte, ordine, prima_delle_rigenerazioni,
   solo_flag, parametri, tetto, formula, testo, coda_formula, coda_spiegazione, nota}]}` (le ultime due dalla revisione
   0101, D412, D413: per chiave come le regole; la formula di una derivata è l'albero di `app/derivate.py`). Una colonna che indica una voce vale `{tipo, sottotipo?,
   nome, id}`; una formula `{base, fonte, termini: [{statistica_id, risorsa_max_id, moltiplicatore, divisore}]}`; dentro
@@ -2163,12 +2164,13 @@ giocatore, che vede le copie del suo PG in `Character.oggetti`). Tutto per id; n
   nessuno = macro categoria). Sé stessa o un ciclo → 422. Le categorie classificano soltanto (D159).
 - `POST /api/catalogo/oggetti` `{nome, descrizione?, categorie?: int[], slot?: SlotKey[][], requisiti?: [{statistica_id,
   valore > 0}], livello_richiesto?: int ≥ 1, valore?: number ≥ 0, peso?: number ≥ 0, durabilita_max?: int ≥ 1,
-  impilabile?: bool, slot_incantesimi?: int 1–99, rarita?: chiave di una rarità (D447, revisione 0104; sconosciuta → 422), alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
+  impilabile?: bool, slot_incantesimi?: int 1–99, rarita?: chiave di una rarità (D447, revisione 0104; sconosciuta → 422), danno_base?: number ≥ 0 (D456, revisione 0105: il danno base di un'arma, che l'attacco del suo uso legge; vuoto = dalla rarità), alias?}` → 201; `PATCH …/{id}`; `POST …/{id}/archivia|ripristina`. Bastano id e nome (D6): vuoto =
   non definito. `slot` = le alternative, ciascuna l'insieme di slot occupati insieme: `[["anello1"], ["anello2"]]` per un
   anello, `[["manoPrincipale", "manoSecondaria"]]` per un'arma a due mani; slot sconosciuto, alternativa vuota o con uno
   slot ripetuto → 422 (due alternative uguali sono una). Cambiando gli slot, una copia indossata in un'alternativa che
   cambia torna nella borsa. `valore` nella moneta di conto (oggi la corona): si scrive, il programma lo legge solo per
-  riscalare quando la moneta di conto cambia (D161, D323). Sulla moneta di conto vale sempre 1: un `valore` diverso → 422
+  riscalare quando la moneta di conto cambia (D161, D323). Senza `valore`, un oggetto vale quello della sua rarità
+  (`rarita.valore_oggetto`, D457), se la rarità lo dice. Sulla moneta di conto vale sempre 1: un `valore` diverso → 422
   «È la moneta di conto: vale sempre 1…» (D326).
 - `GET /api/catalogo/moneta-di-conto` → `{moneta: {id, nome, valore}|null, categoria: {id, nome}|null}` (D323): la
   moneta in cui sono espressi i valori degli oggetti e i cambi dei regni, e la categoria delle valute (di partenza
@@ -2194,7 +2196,10 @@ DefinizioneOggetto = { id; nome; descrizione; alias: string[]; categorie: int[];
                        peso: number|null; durabilita_max: int|null; impilabile: bool; copie: int; archiviata: bool;
                        // pacchetto B
                        concessioni: Concessione[]; statistiche: StatisticaFonte[];
-                       uso: {abilita_id; nome; consuma: bool; vale_se: "indossato"|"posseduto"} | null }
+                       uso: {abilita_id; nome; consuma: bool; vale_se: "indossato"|"posseduto"} | null;
+                       // D456, D457 (revisione 0105): scritto, oppure dalla rarità (D427)
+                       danno_base: number|null; effettivi: {valore: number|null; arma: [min, max]|null};
+                       dalla_regola: ("valore"|"arma")[] }
 ```
 
 ## Oggetti, pacchetto B (revisione 0050)
@@ -2220,7 +2225,8 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
 - `vale_se` vale per ogni concessione e riga di statistica, ma solo una fonte che ha stati (un oggetto) lo accetta: su un
   titolo, una classe, un dio… → 422. Ogni editor delle fonti può concedere **oggetti** (D170): `oggetto_id` = la
   definizione, `parametri: {quantita?: int ≥ 1}` (vuota = 1), mai `vincolata` (422): si consegnano una volta, quando si
-  riceve la fonte. La classe non ha più `equip_iniziale`; `GET /api/classi/creazione` → `equip: string[]` (i nomi degli
+  riceve la fonte. D458 (revisione 0105): `quantita_max?` (≥ `quantita`, altrimenti 422: una quantità a caso fra le
+  due) e `probabilita?` (0 < p ≤ 100, in %; vuota = sempre: un drop raro che, non uscito, è consegnato senza oggetti). La classe non ha più `equip_iniziale`; `GET /api/classi/creazione` → `equip: string[]` (i nomi degli
   oggetti che la classe concede).
 - Proprietario del PG o Master:
   - `POST /api/characters/{id}/oggetti/{istanza}/indossa` `{alternativa?: int ≥ 1}` → `{character, tolte: int[], note}`:

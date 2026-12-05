@@ -237,3 +237,16 @@ export function comportamentiDi(o: DefinizioneOggetto): ComportamentiCorpo {
     uso: u ? { abilita_id: u.abilita_id, grado: u.grado ?? null, consuma: u.consuma, vale_se: u.vale_se, cariche: u.cariche ?? null, ricarica_s: u.ricarica_s ?? null } : null,
   };
 }
+
+// ---------------------------------------------------------------- dalla rarità (D456, D457)
+
+/** Il segnaposto di un campo che, non scritto, vale ciò che dice la rarità (D427): «dalla rarità: 15–30»; senza
+ *  rarità (o se la rarità non lo dice) il testo di sempre. */
+export function dallaRarita(o: Pick<DefinizioneOggetto, "effettivi" | "dalla_regola"> | null | undefined,
+                            campo: "valore" | "arma", vuoto: string): string {
+  if (!o?.dalla_regola?.includes(campo) || !o.effettivi) return vuoto;
+  const v = o.effettivi[campo];
+  if (v == null) return vuoto;
+  const n = (x: number) => String(x).replace(".", ",");
+  return "dalla rarità: " + (Array.isArray(v) ? (v[0] === v[1] ? n(v[0]) : `${n(v[0])}–${n(v[1])}`) : n(v));
+}

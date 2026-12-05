@@ -16,7 +16,7 @@ import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { cerca, elencoAlias, numero } from "../../lib/catalogo";
 import {
-  albero, alternativeDa, comportamentiDi, dettaglioOggetto, genitoriPossibili, inCategoria, opzioniCategorie, percorso, requisitiTesto, slotTesto,
+  albero, alternativeDa, comportamentiDi, dallaRarita, dettaglioOggetto, genitoriPossibili, inCategoria, opzioniCategorie, percorso, requisitiTesto, slotTesto,
 } from "../../lib/oggetti";
 import "../../styles/oggetti.css";
 
@@ -220,7 +220,7 @@ export function Oggetti() {
           : (
             <Win title="Scheda dell'oggetto">
               <p className="small muted">Un oggetto è una definizione del catalogo: le copie dei personaggi la indicano per id e la seguono. Bastano id e nome: un campo vuoto vuol dire «non definito».</p>
-              <p className="hint">Il valore è in corone ed è solo scritto: il programma non lo legge ancora.</p>
+              <p className="hint">Valore (in corone) e danno base di un'arma, se non li scrivi, vengono dalla sua rarità.</p>
             </Win>
           )}
       </div>
@@ -244,16 +244,16 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
     slot: (src?.slot ?? []) as SlotKey[][], requisiti: (src?.requisiti ?? []).map((r) => ({ statistica_id: String(r.statistica_id), valore: testoNum(r.valore) })) as Req[],
     livello: testoNum(src?.livello_richiesto), valore: testoNum(src?.valore), peso: testoNum(src?.peso), durabilita: testoNum(src?.durabilita_max),
     impilabile: src?.impilabile ?? false, alias: (ogg?.alias ?? []).join(", "), slotInc: testoNum(src?.slot_incantesimi),
-    rarita: src?.rarita ?? "",
+    rarita: src?.rarita ?? "", danno: testoNum(src?.danno_base),
   }));
   const [filtroCat, setFiltroCat] = useState("");
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const bozza = useBozza("oggetti", ogg?.id ?? "nuova", m, setM);
-  const [livello, valore, peso, durabilita, slotInc] = [numero(m.livello), numero(m.valore), numero(m.peso), numero(m.durabilita), numero(m.slotInc ?? "")];
+  const [livello, valore, peso, durabilita, slotInc, danno] = [numero(m.livello), numero(m.valore), numero(m.peso), numero(m.durabilita), numero(m.slotInc ?? ""), numero(m.danno ?? "")];
   const statRipetuta = new Set(m.requisiti.map((r) => r.statistica_id)).size !== m.requisiti.length;
   const guasto = !m.nome.trim() ? "Dai un nome all'oggetto."
     : m.slot.some((a) => new Set(a).size !== a.length) ? "Un'alternativa ripete uno slot."
-    : [valore, peso].some((x) => x != null && (Number.isNaN(x) || x < 0)) ? "Valore e peso sono numeri da 0 in su, oppure vuoti."
+    : [valore, peso, danno].some((x) => x != null && (Number.isNaN(x) || x < 0)) ? "Valore, peso e danno base sono numeri da 0 in su, oppure vuoti."
     : [livello, durabilita].some((x) => x != null && (!Number.isInteger(x) || x < 1)) ? "Livello richiesto e durabilità massima sono interi da 1 in su, oppure vuoti."
     : slotInc != null && (!Number.isInteger(slotInc) || slotInc < 1 || slotInc > 99) ? "Gli slot per gli incantesimi sono un intero da 1 a 99, oppure vuoti."
     : m.requisiti.some((r) => !r.statistica_id || !((numero(r.valore) ?? 0) > 0)) ? "Ogni requisito ha una statistica e un valore maggiore di 0."
@@ -268,7 +268,7 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, categorie: m.categorie.map(Number), slot: alternativeDa(m.slot),
       requisiti: m.requisiti.map((r) => ({ statistica_id: Number(r.statistica_id), valore: numero(r.valore) ?? 0 })),
       livello_richiesto: livello, valore, peso, durabilita_max: durabilita, impilabile: m.impilabile, alias: elencoAlias(m.alias),
-      slot_incantesimi: slotInc, rarita: m.rarita || null,
+      slot_incantesimi: slotInc, rarita: m.rarita || null, danno_base: danno,
     };
     const r = await fai(() => (ogg ? oggettiApi.modificaOggetto(ogg.id, corpo) : oggettiApi.creaOggetto(corpo)));
     if (!r) return;
@@ -348,8 +348,11 @@ function ModuloOggetto({ dati, ogg, modello, busy, errore, fai, chiudi, creato, 
           ))}
           <div className="row"><button type="button" className="btn" onClick={() => set({ requisiti: [...m.requisiti, { statistica_id: "", valore: "" }] })}>＋ Requisito</button></div>
         </fieldset>
-        <Campo label="Valore (corone) · non ancora usato" title="Contratto: si scrive ma il programma non lo legge ancora. Vuoto = non definito">
-          <input className="input num" inputMode="decimal" value={m.valore} placeholder="non definito" onChange={(e) => set({ valore: e.target.value })} />
+        <Campo label="Valore (corone)" title="Scritto, è tuo; vuoto = il valore della sua rarità, se la rarità ne dice uno (D457)">
+          <input className="input num" inputMode="decimal" value={m.valore} placeholder={dallaRarita(ogg, "valore", "non definito")} onChange={(e) => set({ valore: e.target.value })} />
+        </Campo>
+        <Campo label="Danno base (arma)" title="Il danno dell'attacco del suo uso (formula «arma»). Scritto, è tuo; vuoto = quello della sua rarità (D456)">
+          <input className="input num" inputMode="decimal" value={m.danno ?? ""} placeholder={dallaRarita(ogg, "arma", "dalla rarità, o l'arma di chi la usa")} onChange={(e) => set({ danno: e.target.value })} />
         </Campo>
         <Campo label="Peso (kg)" title="Dato mostrato; la regola del carico arriva dopo">
           <input className="input num" inputMode="decimal" value={m.peso} placeholder="non definito" onChange={(e) => set({ peso: e.target.value })} />
