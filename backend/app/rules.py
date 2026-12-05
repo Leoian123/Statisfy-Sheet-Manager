@@ -1286,34 +1286,48 @@ def fmt_it(x: float) -> str:
 # metà; dal livello 10 metà, dal 50 un quarto. I numeri sono regole (D408, app/regole.py `exp`): chi non le passa
 # legge quelle del quadro. Deciso: la rarità della creatura moltiplica l'EXP per grado³.
 _CHIAVI_EXP = ("pari_livello", "per_livello", "minimo", "massimo", "inermi_fattore", "scalino1_livello",
-               "scalino1_fattore", "scalino2_livello", "scalino2_fattore")
+               "scalino1_fattore", "scalino2_livello", "scalino2_fattore", "fuggiti_fattore")
 
 
-def exp_gain(pg_level: Any, c_level: Any, regole: dict | None = None, *, inerme: bool = False) -> dict:
-    r = {**{k: regola(f"exp_{k}") for k in _CHIAVI_EXP}, **(regole or {})}
+def _regole_exp(regole: dict | None) -> dict:
+    return {**{k: regola(f"exp_{k}") for k in _CHIAVI_EXP}, **(regole or {})}
+
+
+def fattore_scalino(pg_level: Any, regole: dict | None = None) -> float:
+    """Quanto vale un guadagno di EXP per un PG di quel livello (gli scalini, Progressione §2): 1, poi i due fattori."""
+    r = _regole_exp(regole)
+    pl = num(pg_level)
+    return (r["scalino2_fattore"] if pl >= r["scalino2_livello"] else r["scalino1_fattore"]
+            if pl >= r["scalino1_livello"] else 1)
+
+
+def exp_gain(pg_level: Any, c_level: Any, regole: dict | None = None, *, inerme: bool = False,
+             fuggito: bool = False) -> dict:
+    r = _regole_exp(regole)
     base = max(r["minimo"], min(r["massimo"], r["pari_livello"] + r["per_livello"] * (num(c_level) - num(pg_level))))
     if inerme:
         base *= r["inermi_fattore"]
-    pl = num(pg_level)
-    factor = (r["scalino2_fattore"] if pl >= r["scalino2_livello"] else r["scalino1_fattore"]
-              if pl >= r["scalino1_livello"] else 1)
+    if fuggito:  # D430: chi fugge dà una parte dell'EXP
+        base *= r["fuggiti_fattore"]
+    factor = fattore_scalino(pg_level, r)
     return {"base": clean(round(base, 6)), "factor": clean(factor), "pct": clean(round(base * factor, 6))}
 
 
 def exp_for(pg_level: Any, creatures: list[dict], regole: dict | None = None) -> dict:
     """EXP (in % del livello) che un PG di quel livello prende da un incontro intero. Una riga con `inerme` vero è un
-    bersaglio inerme o inattivo (la metà, D408)."""
+    bersaglio inerme o inattivo (la metà, D408); una con `fuggito` vero un nemico fuggito (D430)."""
     tot = 0.0
     parts = []
     for c in creatures:
         n = max(0, int(num(c.get("count"))))
         if not n:
             continue
-        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")))
+        g = exp_gain(pg_level, c.get("level"), regole, inerme=bool(c.get("inerme")), fuggito=bool(c.get("fuggito")))
         rm = rarity_info(c.get("rarity"))["creature_mult"]
         tot += g["pct"] * rm * n
         parts.append(f"{n}× {str(c.get('name') or 'creatura').strip()}: {fmt_it(g['base'])}%"
                      + (" (inerme)" if c.get("inerme") else "")
+                     + (" (fuggito)" if c.get("fuggito") else "")
                      + (f" × {fmt_it(g['factor'])}" if g["factor"] < 1 else "")
                      + (f" × {rm} ({rarity_info(c.get('rarity'))['name']})" if rm > 1 else ""))
     return {"pct": clean(round(tot, 6)), "parts": parts}
@@ -1322,11 +1336,23 @@ def exp_for(pg_level: Any, creatures: list[dict], regole: dict | None = None) ->
 EXP_PER_LIVELLO = 100  # Progressione §2: «Ogni livello vale 100%» (la scala dell'EXP, non un numero di regola)
 
 
-def gain_exp(level: int, exp_pct: Any, pct: Any) -> dict:
-    """Aggiunge EXP (in %): ogni 100% è un livello. {level, exp_pct, ups}"""
+def avanzo_al_livello(avanzo: Any, da_livello: Any, regole: dict | None = None) -> float:
+    """**L'avanzo di EXP ricontestualizzato al livello nuovo** (D431, l'autore 05/12): l'EXP oltre il 100% era
+    guadagnata con il fattore dello scalino del livello di prima; al livello dopo vale quanto varrebbe lo stesso
+    guadagno lì (avanzo / fattore di prima × fattore di dopo). Uguale finché i due livelli stanno nello stesso scalino."""
+    r = _regole_exp(regole)
+    prima, dopo = fattore_scalino(da_livello, r), fattore_scalino(num(da_livello) + 1, r)
+    return num(avanzo) / prima * dopo if prima else num(avanzo)
+
+
+def gain_exp(level: int, exp_pct: Any, pct: Any, regole: dict | None = None) -> dict:
+    """Aggiunge EXP (in %): ogni 100% è un livello. **L'avanzo resta** (D431), ricontestualizzato a ogni livello salito
+    (`avanzo_al_livello`). {level, exp_pct, ups}"""
     exp = num(exp_pct) + num(pct)
-    ups = int(exp // EXP_PER_LIVELLO) if exp >= EXP_PER_LIVELLO else 0
-    exp -= ups * EXP_PER_LIVELLO
+    ups = 0
+    while exp >= EXP_PER_LIVELLO:
+        exp = avanzo_al_livello(exp - EXP_PER_LIVELLO, level + ups, regole)
+        ups += 1
     return {"level": level + ups, "exp_pct": clean(round(exp, 2)), "ups": ups}
 
 

@@ -880,7 +880,7 @@ def uso_di(ab: dict) -> dict | None:
     valgono come al lancio. I valori non escono mai verso un client (`senza_valori`). D395: resta anche `lancio`,
     quanto dell'incantesimo va dopo il backlash (una canalizzazione ridotta resta ridotta)."""
     u = ab.get("_uso")
-    return {k: u[k] for k in ("grado", "efficacia", "sfere", "attivi", "valori", "lancio")
+    return {k: u[k] for k in ("grado", "efficacia", "sfere", "attivi", "valori", "lancio", "scarto_fattore")
             if u.get(k) is not None} if u else None
 
 
@@ -978,7 +978,8 @@ def modificatori_azione(s: dict | None, c: dict, attivi) -> list[dict]:
         if ab.get("modificatori") and vale_con(attivi, ab):
             out += ab["modificatori"]
     vivi = [m for m in modificatori_vivi(s, c)
-            if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH)]
+            if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH,
+                                           calcolo.TEMPO_LANCIO)]
     out += [m for m in calcolo.nel_contesto(vivi, attivi if attivi is not None else ()) if not m.get("tace")]
     return [{k: v for k, v in m.items() if k != "tace"} for m in out]
 
@@ -1232,6 +1233,11 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     eff_lv = num(ab.get("efficacia") or ab.get("grado") or 1) if ab else 1
     if b == "fissa":
         lo = hi = f.min
+        sf = ((ab or {}).get("_uso") or {}).get("scarto_fattore")
+        if sf is not None and num(sf) < 1:
+            # D436: con lo scarto anche il danno fisso si ferma, in proporzione grado / livello richiesto, minimo 1
+            lo = hi = max(1.0, num(f.min) * num(sf))
+            ctx.step(f"{label}: scarto, {fmt(f.min)} × {fmt_dec(num(sf), 3)} = {fmt(lo)}")
     elif b == "intervallo":
         lo, hi = f.min, f.max
     elif b == "dadi":
@@ -2790,6 +2796,18 @@ def _cast(ctx: Ctx, actor: dict, ab: dict, m: Mech, chosen: list[str], reaction:
         drain(ctx)
         reveal(ctx, actor, hidden)
         return
+    tl = tempo_di_lancio(ctx, actor, ab) if s.get("strutturato") else 1  # D433: fuori dagli scontri è informazione
+    if tl > 1 and not reaction and m.durata.tipo != "canalizzato":
+        # D433: un tempo di lancio sopra 1 turno è una canalizzazione. Chi lancia resta impegnato per quei turni (il
+        # turno del lancio è il primo), l'effetto arriva alla fine dell'ultimo; la interrompe ciò che interrompe ogni
+        # canalizzazione (l'effetto «interrompi», uno status che fa saltare il turno, il Master)
+        s.setdefault("in_attesa", []).append({
+            "id": new_id(s, "c"), "tipo": "canalizzazione", "lancio": True, "fonte": actor["id"], "abilita": kid(ab),
+            "nome": ab["nome"], "uso": uso_di(ab), "turni": tl - 1, "tempo_lancio": tl, "bersagli": list(chosen),
+            "interrompibile": True})
+        ctx.log(f"{actor['nome']} comincia a lanciare {ab['nome']}: {tl} turni.", "azione")
+        reveal(ctx, actor, hidden)
+        return
     if m.durata.tipo == "canalizzato":
         s.setdefault("in_attesa", []).append({
             "id": new_id(s, "c"), "tipo": "canalizzazione", "fonte": actor["id"], "abilita": kid(ab), "nome": ab["nome"],
@@ -2869,6 +2887,11 @@ def reaction_candidates(s: dict, actor: dict, targets: list[str], kind: str = ""
                     and can_use(s, c, ab, m, True, False) is None:
                 out.append({"id": c["id"], "nome": c["nome"], "abilita": kid(ab), "nome_abilita": ab["nome"],
                             "bersaglio": c["id"] in targets})
+        # D439: chi ha la capacità di improvvisare una reazione (un'abilità con il flag, che il nucleo segna sul
+        # combattente) può rispondere con un incantesimo dato al momento: lo applica il Master
+        if c.get("reazione_improvvisata") and c.get("vivo", True) and not has(c, "silenzio"):
+            out.append({"id": c["id"], "nome": c["nome"], "abilita": "", "nome_abilita": "Improvvisa",
+                        "improvvisata": True, "bersaglio": c["id"] in targets})
     return out
 
 
@@ -3100,6 +3123,16 @@ def start_turn(ctx: Ctx, c: dict):
             s["in_attesa"].remove(w)
             ctx.log(f"{w.get('nome') or w.get('abilita')} di {c['nome']} è stato interrotto.", "azione")
             continue
+        if w.get("lancio"):
+            # D433: il tempo di lancio. Chi lancia è impegnato anche in questo turno (niente azione principale);
+            # all'ultimo turno l'effetto arriva alla fine del turno (`end_turn_of`)
+            w["turni"] = int(w["turni"]) - 1
+            c.setdefault("azioni", {})["principale"] = 0
+            resta = max(0, int(w["turni"]))
+            ctx.log(f"{c['nome']} sta lanciando {w.get('nome') or w.get('abilita')}"
+                    + (f": l'effetto arriva alla fine di questo turno." if resta <= 0 else f" (ancora {resta + 1} turni)."),
+                    "azione")
+            continue
         w["turni"] = int(w["turni"]) - 1
         if w["turni"] > 0:
             continue
@@ -3127,8 +3160,60 @@ def start_turn(ctx: Ctx, c: dict):
     drain(ctx)
 
 
+def completa_lancio(ctx: Ctx, c: dict, w: dict) -> None:
+    """D433: l'incantesimo con un tempo di lancio arriva alla fine del suo ultimo turno, come una canalizzazione che
+    si completa: gli effetti con l'uso del lancio (grado, sfere, backlash già tirato)."""
+    ab = con_uso(ability(c, w["abilita"]), w.get("uso"))
+    if not ab:
+        return
+    ctx.log(f"{c['nome']} completa {ab['nome']}.", "azione")
+    with ctx.agisce(c, ab):
+        run_effects(ctx, c, mech_of(ab).effetti, w.get("bersagli") or [], {**ab, "_m": mech_of(ab)}, "can", True)
+        effetti_aggiunti(ctx, c, ab, w.get("bersagli") or [], True)  # D112: l'azione si compie adesso
+
+
+def lanci_in_corso(s: dict, c: dict) -> list[dict]:
+    """Gli incantesimi che `c` sta lanciando (D433): le canalizzazioni nate dal tempo di lancio, non interrotte."""
+    return [w for w in s.get("in_attesa") or [] if w.get("tipo") == "canalizzazione" and w.get("lancio")
+            and w.get("fonte") == c["id"] and not w.get("annullata")]
+
+
+def interrompi_lancio(state: dict, cid: str) -> list[str]:
+    """Il Master interrompe ciò che il combattente sta canalizzando o lanciando (D433: il canone non dice che cosa
+    interrompe un lancio oltre agli effetti e agli status che lo fanno; il Master può sempre). Ritorna i nomi."""
+    out = []
+    for w in state.get("in_attesa") or []:
+        if w.get("tipo") == "canalizzazione" and w.get("fonte") == cid and not w.get("annullata"):
+            w["annullata"] = True
+            out.append(w.get("nome") or w.get("abilita") or "")
+    return out
+
+
+def tempo_di_lancio(ctx: Ctx, actor: dict, ab: dict) -> int:
+    """**Il tempo di lancio di questo lancio** (D433), in turni: quello delle regole che il paradigma ha calcolato
+    (`_uso.tempo_lancio`) con i modificatori `tempo_lancio` di chi lancia che valgono in questa azione (una passiva
+    «lancio istantaneo», uno status). Senza un tempo (un'abilità che non è un incantesimo con un livello) è 1."""
+    base = (ab.get("_uso") or {}).get("tempo_lancio")
+    if base is None:
+        return 1
+    azione = ctx.azione.get(actor.get("id"))
+    mods = modificatori_azione(ctx.s, actor, azione.get("attivi") if azione else None)
+    esito = calcolo.tempo_di_lancio(base, mods)
+    if esito["turni"] != int(num(base)):
+        ctx.step(f"Tempo di lancio: {fmt(base)} → {esito['turni']} turni")
+    return esito["turni"]
+
+
 def end_turn_of(ctx: Ctx, c: dict):
     s = ctx.s
+    for w in list(s.get("in_attesa") or []):  # D433: il lancio arriva alla fine del suo ultimo turno
+        if w.get("tipo") == "canalizzazione" and w.get("lancio") and w.get("fonte") == c["id"] \
+                and int(w.get("turni") or 0) <= 0:
+            s["in_attesa"].remove(w)
+            if w.get("annullata"):
+                ctx.log(f"{w.get('nome') or w.get('abilita')} di {c['nome']} è stato interrotto.", "azione")
+            elif c.get("vivo", True):
+                completa_lancio(ctx, c, w)
     for ab, m in listeners(c):
         effs = [e for e in m.effetti if e.trigger.evento == "fine_turno"]
         if effs and vale(ctx, c, ab):
@@ -3240,6 +3325,7 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
                                                key=lambda x: (-x["iniziativa"], x["lato"] != "alleati", x["nome"]))]
     state["turno"] = 0
     state["round"] = 1
+    state["strutturato"] = True  # D433: i turni contano (il tempo di lancio è una canalizzazione)
     ctx.log("Inizia lo scontro. Ordine: " + ", ".join(
         f"{state['combattenti'][i]['nome']} {state['combattenti'][i]['iniziativa']}" for i in state["ordine"]) + ".",
             "round", riserva={"di": state["ordine"], "campo": "statistiche",

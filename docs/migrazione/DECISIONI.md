@@ -994,6 +994,10 @@ Risponde alla domanda 1 di «Dopo D61–D82». La domanda cade: le classi non ha
 
 ## D84 — Usando un nodo valgono anche le passive dei suoi antenati
 
+> **Rivista da D428 (05/12).** Il grado: un nodo non padroneggiato usa il grado dell'antenato padroneggiato più
+> alto (Vis a X + «Vis: Fisica quantica» al II → X, non II); si somma solo quando anche il nodo è al X. Le passive
+> degli antenati valgono come prima.
+
 Risponde alla domanda 2 (parte B) di «Dopo D61–D82». Precisa D64.
 
 > **Rivista da D112.** Non è più una regola a parte. Un'abilità passiva dice da sé quando vale, con la sua condizione
@@ -3479,6 +3483,10 @@ L'autore (04/12). Chiude il punto aperto di D394 e sostituisce la scelta tecnica
 
 ## D396 — La teoria al Grado X è un nodo dell'albero della sfera, con i suoi gradi
 
+> **Rivista da D428 e D429 (05/12).** La teoria non somma il suo grado a quello della sfera madre: lo prende in
+> prestito (sfera X + teoria I → X) e si somma solo quando arriva anch'essa al X (XX); sfera XX fusa + teoria IV → XX.
+> E il nodo concesso dalla specializzazione va via quando la specializzazione si toglie.
+
 L'autore (04/12). Precisa D392 e D32:
 
 - **La specializzazione di fine ciclo può concedere, in una richiesta sola, un nodo dell'albero dell'abilità che chiude il ciclo**: una skill che ne deriva (la teoria «Aqua: Flusso» sotto la conoscenza di Aqua), già del catalogo o creata lì, con i suoi gradi I–X. Nasce al grado I sotto l'istanza che chiude il ciclo ed è del personaggio: sale con i gradi che il Master concede (D66). È il ramo di quel ciclo (un ramo per ciclo).
@@ -3538,6 +3546,9 @@ L'autore (04/12):
 - *Come è fatto.* Scelte tecniche 5210–5212.
 
 ## D403 — Ciò che un PG ha visto lanciare è un dato
+
+> **Precisata da D440 (05/12).** Il visto nasconde le sfere che chi guarda non conosce, anche se il danno le
+> tradirebbe; chi è a terra non riceve visti.
 
 L'autore (04/12):
 
@@ -3719,7 +3730,7 @@ L'autore (05/12) — da prova al tavolo («Serata 5 dicembre», TRIZ T4; complet
 L'autore (05/12) — da prova al tavolo («Serata 5 dicembre», B1; applica Progressione §2, «Ogni livello vale 100%»):
 
 - **Un giocatore fa salire di livello il suo PG solo con l'EXP che basta** (100%). **Il Master sempre.**
-- Che cosa succede all'EXP in più quando il Master fa salire un PG resta come oggi (va a 0): è una domanda per l'autore.
+- Che cosa succede all'EXP in più quando il Master fa salire un PG resta come oggi (va a 0): è una domanda per l'autore. *Rivista da D431: l'avanzo resta, convertito al livello nuovo, e le risorse sono piene.*
 - *Come è fatto.* Scelta tecnica 5380.
 
 ## D425 — Il Master che porta la vita a 0 fa cadere il combattente
@@ -3750,6 +3761,134 @@ L'autore (04/12), applica D418 e D112 alla creazione (D426):
 - **Una rarità nuova** ha la chiave dal nome e l'ordine dopo l'ultima, se non li scrive il Master; i suoi numeri (armi, creature) restano da scrivere. La sua crescita è la regola di D420. **Una derivata nuova** ha la chiave dal nome.
 - Le voci che esistono già si leggono come prima.
 - *Come è fatto.* Scelte tecniche 5410–5419.
+
+## D428 — Il grado si eredita dagli antenati padroneggiati
+
+L'autore (05/12), corregge D396 e il test di D84; vale per ogni albero, abilità e sfere:
+
+- **Un nodo non padroneggiato prende in prestito il grado dell'antenato padroneggiato più alto**: Spada X + Iaido I → Iaido si usa al X.
+- **Si somma solo quando anche il nodo arriva al X**: Spada X + Iaido X → XX. Spada XX (fusa) + Iaido IV → XX.
+- **I rami fratelli non si sommano fra loro**: il prestito viene solo dalla catena degli antenati.
+- Ciò che vale davvero del X è la concessione unica o la passiva della specializzazione (D32), che il giocatore propone al Master.
+- Il grado ereditato entra anche nello scambio di D89: un ramo sotto un antenato padroneggiato progredisce come al grado che usa.
+- *Come è fatto (revisione 0103).* Scelte tecniche 5420–5422.
+
+## D429 — Il nodo concesso dalla specializzazione se ne va con lei
+
+L'autore (05/12): se la specializzazione (la particolarità del X) si toglie, il nodo che ha portato va via con i suoi rami.
+
+- Si tolgono solo le istanze personali dell'abilità della specializzazione nate sotto l'istanza che si chiudeva (o sotto un suo percorso), senza una concessione o una particolarità che le tenga.
+- *Come è fatto.* Scelta tecnica 5423.
+
+## D430 — Un nemico fuggito dà una parte dell'EXP
+
+L'autore (05/12): un nemico fuggito dà una parte dell'EXP; la parte è una regola (`exp_fuggiti_fattore`, partenza 0,5).
+
+- Chi fugge si conta fra i nemici dello scontro; il Master può dire a mano chi è fuggito. L'anteprima dell'EXP lo scrive «(fuggito)».
+- *Come è fatto (revisione 0103).* Scelte tecniche 5424–5425.
+
+## D431 — Salendo di livello si tiene l'avanzo e le risorse sono piene
+
+L'autore (05/12), rivede la riga dell'avanzo di D424:
+
+- **L'avanzo di EXP resta**, ricontestualizzato al livello nuovo: la parte in più si converte nella scala del livello successivo (la sua percentuale scalata per il fattore dello scalino). Più livelli in un colpo si salgono uno dopo l'altro.
+- **Le risorse si riempiono** al massimo nuovo (Vita, Mana, ogni risorsa).
+- *Come è fatto.* Scelta tecnica 5426.
+
+## D432 — Una regola cambiata a metà scontro vale subito
+
+L'autore (05/12): una regola cambiata vale subito per tutti, anche per chi è già in campo.
+
+- L'arma di un esemplare che la riga non scrive torna dalla regola a ogni lettura; il nucleo rilegge le regole a ogni gesto.
+- *Come è fatto.* Scelta tecnica 5427.
+
+## D433 — Il tempo di lancio in scontro è una canalizzazione
+
+L'autore (05/12): un incantesimo con un tempo di lancio di più turni, in scontro, impegna chi lancia per quei turni; l'effetto arriva alla fine; il lancio si può interrompere.
+
+- Il tempo di lancio è un dato del portatore (modificatore `tempo_lancio`, in turni; partenza 1 = istantaneo). Una passiva «lancio istantaneo» è una riga `imposta 1`.
+- Fuori dallo scontro un gesto si risolve subito.
+- *Come è fatto (revisione 0103).* Scelte tecniche 5428–5431.
+
+## D434 — Chi combatte prende EXP e bottino
+
+L'autore (05/12): un PG messo in campo anche se non è fra i presenti della sessione prende EXP e bottino.
+
+- I destinatari sono i presenti più chi ha combattuto.
+- *Come è fatto.* Scelta tecnica 5432.
+
+## D435 — Il Mana di PNG ed esemplari viene dal livello
+
+L'autore (05/12): il Mana di un PNG o di un esemplare si calcola dal livello con le derivate, salvo un valore scritto.
+
+- *Come è fatto.* Scelta tecnica 5433.
+
+## D436 — Lo scarto fa da tetto anche al danno fisso
+
+L'autore (05/12): sì, il danno fisso di chi lancia sotto il livello richiesto si riduce in proporzione (grado / livello richiesto), come gli altri numeri.
+
+- *Come è fatto.* Scelta tecnica 5434.
+
+## D437 — Il frazionamento del grado è una capacità concessa
+
+L'autore (05/12): scegliere il grado a cui lanciare, fino al proprio, è una capacità che una fonte concede (passiva, talento). Senza, si lancia al proprio grado.
+
+- *Come è fatto.* Scelte tecniche 5435–5436.
+
+## D438 — Il Master corregge il livello di un improvvisato
+
+L'autore (05/12): l'improvvisato lo applica il Master, che può correggerne il livello dopo il lancio; la correzione rifà scarto e backlash come la rettifica (D421).
+
+- *Come è fatto.* Scelta tecnica 5437.
+
+## D439 — Improvvisare una reazione è una concessione
+
+L'autore (05/12): di base non si improvvisa una reazione; si può con una concessione.
+
+- *Come è fatto.* Scelta tecnica 5438.
+
+## D440 — Il visto nasconde le sfere ignote e non arriva a chi è a terra
+
+L'autore (05/12): chi vede un incantesimo improvvisato non vede le sfere che non conosce, anche se il danno le tradirebbe; chi è a terra non riceve visti.
+
+- *Come è fatto.* Scelta tecnica 5439.
+
+## D441 — Un pet a 0 HP è a terra
+
+L'autore (05/12): un pet a 0 HP è a terra, non morto; una cura lo rialza come un PG.
+
+- *Come è fatto.* Scelta tecnica 5440.
+
+## D442 — La correzione rifà i bersagli; la ricarica dell'idea scorre col vissuto
+
+L'autore (05/12):
+
+- **La correzione del backlash** (D421) rifà da sola anche gli effetti sui bersagli: la vita tolta o data a ciascuno si riscala sul lancio corretto.
+- **La ricarica di un improvvisato** scorre con ogni tempo vissuto, non solo con l'orologio del mondo.
+- *Come è fatto.* Scelte tecniche 5441–5443.
+
+## D443 — Una concessione senza intensità vale 1
+
+L'autore (05/12): una protezione dal backlash (e ogni passiva) data senza intensità vale 1; il valore è una regola (`intensita_partenza`, partenza 1). Serve un editor delle fasce (lavoro aperto).
+
+- *Come è fatto (revisione 0103).* Scelta tecnica 5444.
+
+## D444 — Chi è al tavolo: «nessuno» è uno stato a sé
+
+L'autore (05/12):
+
+- **Un PG creato a sessione aperta entra fra i presenti.**
+- **«Nessuno al tavolo» è uno stato a sé**; «tutti» vale solo se la presenza non è mai stata dichiarata.
+- *Come è fatto (revisione 0103).* Scelte tecniche 5445–5446.
+
+## D445 — Le conferme del 5 dicembre
+
+L'autore (05/12), senza codice nuovo:
+
+- **«Cura Minore» è di Luxor.**
+- **Il Dardo arcano segue la regola del costo** (D418, D427): il costo non scritto è quello della regola.
+- L'ereditarietà di D428 è confermata così come è scritta.
+- Le risposte su equipaggiamento, grimorio, fusione, racconto, «dalla regola» ovunque, default, portatori e tempo asincrono non sono di questo blocco: si registrano nel rapporto e si fanno nei loro passi.
 
 ---
 
@@ -5865,7 +6004,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 4972. **«Pet in campo» è una derivata del codice** (`rules.DERIVED`, `pet_in_campo`, `base` 1), come il controllo: nessuna revisione. Contano i pet vivi in campo; uno morto in campo non occupa posto.
 4973. **Il Master «può sempre»** (D375): fuori dal turno del padrone chiama e ritira senza costo; nel turno del padrone paga l'azione bonus se c'è, altrimenti niente; oltre il limite con `oltre`. Il giocatore: solo i PG suoi, nel loro turno, con l'azione bonus.
 4974. **Il giocatore comanda i pet dei suoi PG** (`_mine`), e chi guarda con il padrone li vede interi (`_propri`, D354): sono suoi come le evocazioni. Lo scontro elenca i pet chiamabili (`pet` nella risposta, `pet_dei_pg`).
-4975. **La morte**: a 0 HP il pet è a terra come ogni combattente e, salvato, l'esemplare è morto (`viva` falso, come ogni creatura): resta legato (lo status di legame persiste alla morte, D344). Fuori dallo scontro il Master lo riporta in vita con la rettifica (`viva`), con 1 HP se ne aveva 0; il resto lo rettifica lui.
+4975. **La morte**: a 0 HP il pet è a terra come ogni combattente e, salvato, l'esemplare è morto (`viva` falso, come ogni creatura): resta legato (lo status di legame persiste alla morte, D344). Fuori dallo scontro il Master lo riporta in vita con la rettifica (`viva`), con 1 HP se ne aveva 0; il resto lo rettifica lui. *Rivista da D441 per il pet: a 0 HP è a terra, non morto; una cura lo rialza.*
 4976. **Nel campo di battaglia** un pet ritirato non ha il segnalino: si richiama dal comando «Pet» del padrone.
 4977. **I test** sono in `backend/tests/test_famigli_campo.py`.
 
@@ -6038,7 +6177,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5138. **Il seme** (revisione 0097, `semina`, riusata da `backlash.assicura_seed`): i valori dei flag (minore {1, 0}, moderato {0,5, 1}, maggiore {0, 2}, grave {0, 3}, catastrofico {0, 0, a terra}), solo dove sono vuoti; i malus come righe `aumenta` sulla derivata `precisione` (minore −5%, moderato −10%, maggiore −15%, grave −20%; catastrofico nessuna), solo sulle fasce senza righe. La cicatrice del grave è lo status stesso (senza durata).
 5139. **Il tipo `tetto`** in `calcolo.calcola`: dopo `aumenta`; con più tetti vale il più basso, gli altri vanno fra gli scartati («vale il tetto più basso»). Il risultato dice `tetto` e `prima_del_tetto`; il backlash mostra il tetto fra i fattori («Apoteosi (tetto 0)»). Il CHECK di `modificatore.tipo` lo ammette; la revisione 0097 cambia la riga di Apoteosi da imposta 0 a tetto 0.
 5140. **Il fattore dell'intensità** è una colonna nuova, `modificatore.fattore_intensita` (vuota = 1), solo sulle righe senza valore (CHECK): la riga vale fattore × intensità (`calcolo.per_intensita`, usata da `da_status` e da `modificatori._da_abilita`). La riga di «Protezione dal backlash» diventa senza valore con fattore −1. L'editor dei modificatori lo scrive nella casella del valore quando «dalla fonte» è spuntato.
-5141. **Una passiva data senza intensità** (nessuna concessione con intensità) vale 0 su una riga senza valore: la protezione serve concessa da una fonte con la sua intensità.
+5141. **Una passiva data senza intensità** (nessuna concessione con intensità) vale 0 su una riga senza valore: la protezione serve concessa da una fonte con la sua intensità. *Rivista da D443: vale la regola `intensita_partenza` (1); con 0 resta muta.*
 5142. **La correzione dello status** (`uso._allinea_fascia`, chiamata da `correggi_backlash` e `correggi_overcast`): la fascia voluta è quella dell'esito se avvenuto, nessuna altrimenti; se è diversa da quella messa, toglie l'istanza dello status messa da quest'uso (`origine_pg_abilita_id`, la più recente) e mette la nuova con la durata suggerita. `backlash.fascia_applicata` registra lo status messo. Il danno e la caduta non si rifanno né si restituiscono: li corregge il Master sui PV.
 5143. **Le reazioni** tirano `backlash_al_lancio` con la chiave `backlash:<reazione>` e passano da `lancio_dopo_backlash`: una reazione fallita non ha effetti.
 5144. **La discesa** della 0097: i tetti tornano imposta e le righe con un fattore tornano con valore = fattore (con un avviso); toglie la colonna e il CHECK. I valori dei flag restano (la colonna c'era già).
@@ -6048,7 +6187,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 ### D396–D400: la teoria come nodo, il Mago, il nucleo magico, la cura che rialza, le abilità degli esemplari (5150–5179)
 
 5150. **Il nodo concesso** (`pg_abilita.concedibile(…, ramo_di=)`): oltre a una passiva o un'attiva, una skill del catalogo con `deriva_da_id` = l'abilità del ciclo. Creata lì (`nuova_valida`, `nuova_abilita` con `ramo_di`) nasce skill con `deriva_da_id` e la categoria dell'abilità del ciclo; non porta modificatori, flag, condizione d'uso, comportamenti, aggiunte né eccezioni (sono di una passiva).
-5151. **Il nodo si consegna una volta**: `specializza` gli dà un'istanza personale al grado I sotto l'istanza che chiude il ciclo (`madre_id`), se il personaggio non lo conosce già. Non è tenuto in vita dalla specializzazione (non ha `particolarita_id`): togliere la specializzazione lascia il nodo, che è progresso (D89). `allinea_specializzazioni` salta le abilità che maturano progresso.
+5151. **Il nodo si consegna una volta**: `specializza` gli dà un'istanza personale al grado I sotto l'istanza che chiude il ciclo (`madre_id`), se il personaggio non lo conosce già. Non è tenuto in vita dalla specializzazione (non ha `particolarita_id`): togliere la specializzazione lascia il nodo, che è progresso (D89). `allinea_specializzazioni` salta le abilità che maturano progresso. *Rivista da D429: togliendo la specializzazione il nodo va via (5423).*
 5152. **Il nodo è il ramo del ciclo**: con un nodo la chiusura richiede un ramo libero (`rami_liberi`), come un ramo aperto a mano.
 5153. **Il grado nel paradigma** (`uso.paradigma`, `_antenati`): per un albero di sfera, gli antenati padroneggiati del nodo scelto (risalendo `parent_id`, attraverso il nodo fuso di D100) si aggiungono ai nodi combinati, e i gradi si sommano (la regola di D10 per la specializzazione padroneggiata). Gli alberi delle skill che non sono di una sfera restano come prima (D10: «il grado usato è quello del nodo scelto»): vedi la domanda aperta.
 5154. **L'interfaccia**: la scelta dell'abilità concessa (`ScegliAbilitaConcessa`, `concedibiliDaSpecializzazione`) propone anche i rami dell'abilità del ciclo; il modulo della nuova abilità ammette il tipo «Ramo (skill con i suoi gradi)».
@@ -6170,7 +6309,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5365. **L'attacco base e l'uso di un oggetto entrano nel registro degli usi** (Serata B2). È una riga di `uso_abilita` senza istanza, con la definizione `{gesto: "attacco"|"oggetto", nome, oggetto_istanza_id?}` e grado 0: nessuna migrazione, la CHECK dell'uso improvvisato vale già. Così il racconto la legge. Nessun nodo conta un uso. Le letture distinguono un gesto da un improvvisato (`uso.e_improvvisato`).
 5366. **Chi cade e poi esce resta sconfitto** (Serata B3). La chiusura (EXP, D408) e il racconto contano sconfitto chi non è in piedi, uscito o no; fuggito è solo chi esce in piedi. La nota sulla scheda del bersaglio di un gesto dice quanto ha ricevuto (Serata B4).
 5367. **I messaggi 422 si leggono in italiano** (Serata). `errors.testo` traduce ogni errore di pydantic. I testi dei validatori restano i loro, e per un valore fuori elenco dice quelli ammessi.
-5370. **D416: la ricarica dell'idea.** L'improvvisato riceve da `forge.mech_final` la ricarica `rules.spell_cd(L)`. La chiave d'uso è `idea:<sha1>` delle sfere ordinate e degli effetti (`uso.chiave_idea`). Il resto della ricarica si legge dal registro degli usi e dall'orologio di gioco (`uso.ricarica_improvvisata`), e il gesto e lo scontro lo mettono sul combattente. Approssimazione: un `tempo/avanza` che non muove l'orologio non accorcia questa ricarica.
+5370. **D416: la ricarica dell'idea.** L'improvvisato riceve da `forge.mech_final` la ricarica `rules.spell_cd(L)`. La chiave d'uso è `idea:<sha1>` delle sfere ordinate e degli effetti (`uso.chiave_idea`). Il resto della ricarica si legge dal registro degli usi e dall'orologio di gioco (`uso.ricarica_improvvisata`), e il gesto e lo scontro lo mettono sul combattente. Approssimazione: un `tempo/avanza` che non muove l'orologio non accorcia questa ricarica. *Rivista da D442: la ricarica scorre anche con il tempo vissuto (5443).*
 5371. **D417 (revisione 0102).** Il CHECK `livello_lancio` di `abilita` perde il tetto `<= 10`. Le richieste accettano un intero fino a un limite tecnico (10.000), e il controllo vero è `abilita._livello` sulla regola.
 5372. **D418: i due flag.** `abilita.costo_dalla_regola` e `ricarica_dalla_regola` (revisione 0102). Si scrivono creando un incantesimo o cambiandone la meccanica (`abilita.alle_regole`). Un valore segue la regola se è quello delle regole di oggi per il suo livello, oppure se la seguiva già ed è il valore che la scheda mostrava prima del cambio: l'editor rimanda ciò che ha letto, e cambiare il livello non trasforma il costo della regola in un costo del Master.
 5373. **D418: alla lettura** `abilita.definizioni` (e `mech_letta`, per un oggetto che lancia) ricalcola costo in Mana al lancio e ricarica in turni dove il flag è vero (`mech_alle_regole`). Il valore salvato resta quello scritto. La revisione 0102 e il seed di un DB nuovo (`classi.assicura_regole_magia`, la stessa funzione) mettono i flag confrontando la meccanica con le regole del DB: il Dardo arcano segue la regola.
@@ -6200,6 +6339,38 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5414. **`regola` nelle definizioni delle abilità**: {costo, ricarica} delle regole della magia per un incantesimo con un livello; None altrimenti. L'editor lo mostra accanto ai flag di D418 (pagina Abilità), il Bestiario mostra la scala (`testoScala`).
 5415. Nessuna revisione: lo schema e il seme non cambiano.
 5419. **I test** sono in `backend/tests/test_creazione_semplice.py` e `frontend/tests/d427.test.ts`.
+
+### Le risposte del 5 dicembre: D428–D445 (5420–5459)
+
+5420. **Il grado ereditato** (`app/pg_abilita.py`): `antenati_padroneggiati` risale la catena dei parent; `grado_ereditato` è il grado più alto fra gli antenati padroneggiati (i gradi fusi contano come la loro somma); `grado_agito_nodo` = il proprio grado se il nodo è padroneggiato e un antenato lo è (somma), altrimenti il massimo fra il proprio e l'ereditato. I fratelli non entrano.
+5421. **Il paradigma** (`app/uso.py`, `_nodo`) porta `grado_agito`; il grado di un albero è il massimo dei `grado_agito`. Il frontend (`ParadigmNode.grado_agito`) lo legge allo stesso modo.
+5422. **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
+5423. **`nodo_della_specializzazione(db, part)`**: le istanze personali dell'abilità della particolarità il cui parent è l'istanza che si chiudeva o un suo percorso, solo se l'abilità matura progresso e nessuna concessione o particolarità le tiene. `rimuovi_particolarita` le raccoglie prima, toglie la particolarità, poi `rimuovi(con_rami=True)` e `_fonte_finita`.
+5424. **La regola `exp_fuggiti_fattore`** (`app/regole.py`, sezione EXP): `rules.exp_gain(..., fuggito=True)` moltiplica per il fattore; `exp_for` scrive «(fuggito)».
+5425. **Chi è fuggito** (`app/ricompense.py`, `_fuggito`): un combattente con `fuggito` nello stato dello scontro; il Master può passare `fuggito` nella richiesta. `_contati` conta i fuggiti con il fattore.
+5426. **L'avanzo** (`rules.avanzo_al_livello`) = avanzo / f(L) × f(L+1), con f il fattore dello scalino (`rules.fattore_scalino`); `gain_exp` ripete finché l'EXP supera 100. Al level up (`ricompense.dai_exp`, `routers/characters.py`) `risorse.piene(c)` mette `attuale` a None = piena al massimo nuovo. I pet non passano di qui (domanda all'autore).
+5427. **L'arma della regola** (`app/portatore_motore.py`): `creature_da_righe` segna `arma_regola` = {livello, rarita, taglia} quando la riga non scrive il danno; `_arma_su` (in `rileggi`) la ricalcola con le regole di adesso (`arma_della_regola`).
+5428. **Il bersaglio `tempo_lancio`** del modificatore (`calcolo.TEMPO_LANCIO`, `modificatori.py`, `models.py`): nessuna colonna di bersaglio; i vincoli della tabella si riscrivono (revisione 0103).
+5429. **La canalizzazione del lancio** (`app/engine.py`, `_cast`): se lo scontro è `strutturato` (lo mettono `start` e `pull`), il gesto non è una reazione e `tempo_di_lancio` > 1, il motore mette in attesa {tipo: canalizzazione, lancio: True, turni: tl−1, tempo_lancio} e scrive «comincia a lanciare». A ogni `start_turn` i turni scendono e l'azione principale è spesa; `end_turn_of` risolve a 0 (`completa_lancio`). `lanci_in_corso` li elenca.
+5430. **Interrompere**: `POST /api/scontri/{sid}/combattenti/{cid}` con `interrompi: true` chiama `interrompi_lancio`; 409 se non c'è un lancio in corso. L'interruzione non applica «Concentrazione spezzata» (domanda all'autore).
+5431. Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
+5432. **I destinatari** (`ricompense.destinatari`) = presenti ∪ partecipanti allo scontro; `_bottino` accetta i partecipanti e rifiuta gli altri con «non è al tavolo in questa sessione né ha combattuto».
+5433. **Il Mana della scala** (`risorse.massimo_della_scala`): le statistiche implicite (valore di creazione + (L−1) × aumento automatico), la formula della derivata, × il moltiplicatore della rarità. `della_scala` lo dà a PNG ed esemplari; `dell_esemplare` lo aggiunge quando la riga manca o non ha né massimo né attuale.
+5434. **Il tetto sul danno fisso** (`engine.amount`, «fissa»): con un fattore di scarto < 1 il danno è `max(1, min × sf)`. `uso_di` tiene `scarto_fattore`.
+5435. **Il flag `frazionamento`** (`USO.FLAG_FRAZIONAMENTO`, catalogo): una fonte lo concede come le altre capacità; `_capacita_su` lo mette sul combattente.
+5436. **`grado_lancio`** su azione, anteprima, reazione e gesto: con il flag si lancia al grado scelto (fino al proprio; uno più alto si ignora); senza, un 422 dice «frazionarlo». Il frontend mostra la scelta del grado nel pannello dell'azione quando l'attore ha `frazionamento`.
+5437. **`PATCH /api/abilita/usi/{uid}` con `livello_lancio`** (solo improvvisati): `uso.correggi_livello` riscrive livello e pezzi (scarto = livello − grado, peso dalla regola), overcast, poi `backlash_ricalcola`, `_allinea_fascia`, `_allinea_esito`. Il costo in Mana non si riaggiusta (domanda all'autore).
+5438. **Il flag `reazione_improvvisata`**: con il flag il motore propone «Improvvisa» fra le reazioni.
+5439. **Il visto** (`app/improvvisati.py`): `_mech_vista` toglie i riferimenti alle sfere che l'osservatore non conosce (anche la chiave del tipo di danno); `registra_lancio` salta chi è a terra (non vivo o HP ≤ 0).
+5440. **Il pet a terra** (`portatore_motore._e_pet`): `salva` non segna morto un pet che cade.
+5441. **`bersagli_vita`**: `routers/scontri._registra` scrive nel registro del backlash, per ogni bersaglio, la vita prima del gesto e il delta ({portatore, nome, vita}).
+5442. **`_allinea_bersagli`**: la correzione riscala il delta di ciascun bersaglio sul rapporto fra lancio corretto e lancio di prima, attraverso il nucleo (`carica`/`salva`), e riscrive `bersagli_vita`: una seconda correzione parte dai numeri nuovi. `correzione.bersagli` lo dice; `da_fare` resta per ciò che non si rifà da solo (gli status).
+5443. **Il vissuto** (`uso.VISSUTO`, `passa_idee`): `tempo._ricariche` aggiunge a ogni improvvisato il tempo vissuto; `_passato` = max(orologio, vissuto) (domanda all'autore: somma o massimo).
+5444. **La regola `intensita_partenza`** (`modificatori._da_abilita`): una riga senza valore e senza intensità della concessione prende la regola e lo segna (`origine.intensita_dalla_regola`); con 0 resta muta.
+5445. **`sessione_tavolo.presenza_dichiarata`** (revisione 0103): `presenza` dà None se non dichiarata, altrimenti la lista (anche vuota). `PUT /api/calendario/sessioni/{numero}/presenti` con `pg_ids: null` torna a «tutti», con `[]` dice «nessuno».
+5446. **`sessioni.entra`**: la creazione di un PG con una sessione aperta e la presenza dichiarata lo aggiunge.
+5447. **La revisione 0103**: i vincoli di `modificatore`, la colonna e il suo seme, le due regole. Indietro: si perdono le righe `tempo_lancio` e la colonna.
+5459. **I test** sono in `backend/tests/test_risposte_05_12.py` e `frontend/tests/d433.test.ts`.
 
 ## Domande aperte
 

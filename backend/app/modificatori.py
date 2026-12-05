@@ -100,6 +100,7 @@ FLAG_MODIFICA = "stat_mod"  # lo status «Modifica»: bersaglio e valore sono de
 USI_RICARICA = calcolo.USI_RICARICA
 COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO
 RISCHIO_BACKLASH = calcolo.RISCHIO_BACKLASH  # D391
+TEMPO_LANCIO = calcolo.TEMPO_LANCIO  # D433
 
 
 class ModificatoreNonValido(ValueError):
@@ -122,7 +123,7 @@ class RigaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                            "intensita_status", "contributo", "rischio_backlash"]
+                            "intensita_status", "contributo", "rischio_backlash", "tempo_lancio"]
     statistica_id: int | None = None
     risorsa_id: int | None = None
     status_id: int | None = None
@@ -284,7 +285,7 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         if par == "divisore" and tipo == "imposta" and out["valore"] == 0:
             raise ModificatoreNonValido("Modificatore: un divisore non può essere 0.")
         out["parametro"] = par
-    elif b == RISCHIO_BACKLASH:  # D391: i punti di rischio di backlash di chi lancia; nessun bersaglio da indicare
+    elif b in (RISCHIO_BACKLASH, TEMPO_LANCIO):  # D391, D433: di chi lancia; nessun bersaglio da indicare
         pass
     elif b == INTENSITA_STATUS:  # D112: l'intensità di uno status nel momento in cui un'azione lo applica
         out["status_id"] = _id(g.get("status_id"), "lo status")
@@ -464,6 +465,8 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
         cosa = f"Costo dell'azione ({risorsa})" if risorsa else "Costo dell'azione"
     elif b == RISCHIO_BACKLASH:
         cosa = "Rischio di backlash"
+    elif b == TEMPO_LANCIO:
+        cosa = "Tempo di lancio (turni)"
     elif b == INTENSITA_STATUS:
         nome = (nomi.get("status") or {}).get(r.get("status_id")) or r.get("status")
         cosa = f"Intensità di «{nome}» applicato" if nome else "Intensità di uno status applicato"
@@ -609,6 +612,8 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     celate = status_istanze.fonti_nascoste(db, p) if any(f["fonte_tipo"] == "status" for f in da.values()) else set()
     senza_valore = {da[r[1].id]["concessione_id"] for r in righe if r[0].valore is None and r[1].id in da}
     intensita = concessioni.intensita_di(db, senza_valore, p) if senza_valore else {}
+    from . import regole  # import locale: D443, l'intensità di partenza
+    partenza = regole.valore(db, regole.INTENSITA_PARTENZA) if any(r[0].valore is None for r in righe) else 0.0
     out = []
     for m, istanza, nome, usando_id, usando_nome in righe:
         f = da.get(istanza.id)
@@ -622,6 +627,9 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
         riga = _riga_calcolo(m)
         if m.valore is None:  # l'intensità la dà chi concede l'abilità
             v = intensita.get(f["concessione_id"]) if f is not None else None
+            if v is None and partenza:  # D443: senza un'intensità detta vale la regola (seed 1)
+                v = partenza
+                origine["intensita_dalla_regola"] = True
             riga["valore"] = calcolo.per_intensita(riga, v) if v is not None else 0.0  # D395: × il fattore
             if v is None:
                 riga["senza_intensita"] = True  # tace sempre: lo scrive `del_portatore`, dopo la condizione d'uso

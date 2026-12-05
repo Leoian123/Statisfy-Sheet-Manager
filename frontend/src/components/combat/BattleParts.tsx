@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type Waiting } from "../../api/scontri";
+import { titoloAttesa } from "../../lib/lancio";
 import { durataStatus } from "../../api/status";
 import { conNome, propostaTesto, type SpecieProposta } from "../../lib/bestiario";
 import { Loading } from "../Status";
@@ -61,7 +62,8 @@ export function ReactionPrompt({ battle, w, busy, onReact }: ReactProps) {
   );
 }
 
-export function Pending({ battle }: { battle: Battle }) {
+/** `onInterrompi` (solo il Master): interrompe il lancio in corso di quel combattente (D433). */
+export function Pending({ battle, onInterrompi }: { battle: Battle; onInterrompi?: (cid: string) => void }) {
   const st = battle.state;
   const items = st.in_attesa.filter((w) => w.tipo !== "reazione");
   if (!items.length && !st.campo.length) return null;
@@ -71,8 +73,12 @@ export function Pending({ battle }: { battle: Battle }) {
       {st.campo.map((f, i) => <span key={`f${i}`} className="chip violet" title="Effetto di campo">{f.nome}{f.turni ? ` · ${f.turni}r` : ""}</span>)}
       {items.map((w) => (
         <span key={w.id} className={`chip ${w.tipo === "trappola" ? "warn" : "gold"}`}
-          title={w.tipo === "canalizzazione" ? "Canalizzazione: si può interrompere" : w.tipo === "bomba" ? "Esplode quando scade" : "Scatta quando un nemico agisce"}>
-          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.nome || w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
+          title={titoloAttesa(w)}>
+          {w.tipo === "canalizzazione" ? "◷" : w.tipo === "bomba" ? "✹" : "⌖"} {w.lancio ? "lancio: " : ""}{w.nome || w.abilita || w.tipo} · {who(w.fonte)}{w.turni ? ` · ${w.turni}t` : ""}
+          {w.lancio && w.fonte && onInterrompi && (
+            <button type="button" className="btn ghost xs" title="Interrompe il lancio: l'incantesimo non parte"
+              aria-label={`Interrompi il lancio di ${who(w.fonte)}`} onClick={() => onInterrompi(w.fonte!)}>✕</button>
+          )}
         </span>
       ))}
     </div>

@@ -85,7 +85,7 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
     toast("SISTEMA", [`Sessione ${res.session} aperta.`, "Le nuove interazioni con i PNG verranno registrate in questa sessione.",
                       "Al tavolo restano i PG della sessione di prima: cambiali qui sotto."], { gold: true });
   }
-  async function segna(ids: number[]) {
+  async function segna(ids: number[] | null) {
     const el = await run(() => calendarioApi.presenti(campaign.session, ids));
     if (el) setPresenti(el.find((s) => s.corrente)?.presenti ?? null);
   }
@@ -120,7 +120,11 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
             aria-pressed={alTavolo(c.id)} onClick={() => cambia(c.id)}>{c.name}</button>
         ))}
         {presenti == null ? <span className="xs muted">tutti (non segnato)</span>
-          : <button type="button" className="btn ghost xs" disabled={busy} onClick={() => segna([])}>Tutti</button>}
+          : <>
+            {!presenti.length && <span className="xs muted">nessuno al tavolo</span>}
+            <button type="button" className="btn ghost xs" disabled={busy} title="Torna a non dirlo: le azioni di gruppo toccano tutti"
+              onClick={() => segna(null)}>Tutti</button>
+          </>}
       </div>
     </Win>
   );

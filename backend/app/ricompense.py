@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import libreria_forgia as LF
-from . import oggetti, regole, rules, sessioni, statistiche, tempo
+from . import oggetti, regole, risorse, rules, sessioni, statistiche, tempo
 from . import status as ST
 from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
@@ -56,7 +56,7 @@ def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
     """Il PG riceve `pct` di EXP: ogni 100% è un livello (+1 automatico a ogni statistica per livello, come il level up
     della Forgia), con le righe nel registro della plancia. Ritorna {pct, prima, dopo, livello, saliti, riga}."""
     old = c.level
-    g = rules.gain_exp(c.level, c.exp_pct, pct)
+    g = rules.gain_exp(c.level, c.exp_pct, pct, regole.exp(db))
     c.exp_pct = g["exp_pct"]
     combat = copy.deepcopy(c.combat or {})
     rules.add_log(combat, f"{intestazione}: +{rules.fmt_it(pct)}% EXP.")
@@ -74,6 +74,7 @@ def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
             rules.add_log(combat, f"Nuovo talento disponibile (livello {', '.join(map(str, talents))}) — "
                                   "scelto dal Master in base allo stile di gioco.")
         riga += f" · LEVEL UP → Lv {c.level}"
+        risorse.piene(c)  # D431: si sale con le risorse piene al massimo nuovo
     c.combat = combat
     return {"pct": pct, "livello": c.level, "saliti": g["ups"], "riga": riga}
 
@@ -126,17 +127,26 @@ def nemici(db: Session, s: Scontro) -> list[dict]:
     return out
 
 
+def _fuggito(n: dict) -> bool:
+    """D430: un nemico uscito dallo scontro senza essere a terra è fuggito (dà una parte dell'EXP)."""
+    return n["uscito"] and not n["sconfitto"]
+
+
 def _contati(db: Session, s: Scontro, scelti: list[dict] | None) -> list[dict]:
-    """I nemici che danno EXP: senza scelta quelli sconfitti; con la scelta del Master [{cid, inerme}] quelli."""
+    """I nemici che danno EXP: senza scelta quelli sconfitti e quelli fuggiti (D430: una parte, regola
+    `exp_fuggiti_fattore`); con la scelta del Master [{cid, inerme, fuggito?}] quelli (fuggito, se non detto, come lo
+    dice lo scontro)."""
     tutti = {n["cid"]: n for n in nemici(db, s)}
     if scelti is None:
-        return [{**n, "inerme": False} for n in tutti.values() if n["sconfitto"]]
+        return [{**n, "inerme": False, "fuggito": _fuggito(n)} for n in tutti.values()
+                if n["sconfitto"] or _fuggito(n)]
     out = []
     for x in scelti:
         n = tutti.get(str(x.get("cid")))
         if n is None:
             raise RicompensaNonValida(f"«{x.get('cid')}» non è un nemico di questo scontro.")
-        out.append({**n, "inerme": bool(x.get("inerme"))})
+        fuggito = _fuggito(n) if x.get("fuggito") is None else bool(x.get("fuggito"))
+        out.append({**n, "inerme": bool(x.get("inerme")), "fuggito": fuggito})
     return out
 
 
@@ -146,13 +156,13 @@ def righe_exp(db: Session, pcs: Iterable[Character], contati: list[dict], modo: 
         raise RicompensaNonValida(f"Il modo dell'EXP è uno fra {', '.join(MODI)}.")
     pcs = list(pcs)
     reg = regole.exp(db)
-    righe = [{"name": n["nome"], "level": n["livello"], "rarity": n["rarita"], "count": 1, "inerme": n["inerme"]}
-             for n in contati]
+    righe = [{"name": n["nome"], "level": n["livello"], "rarity": n["rarita"], "count": 1, "inerme": n["inerme"],
+              "fuggito": n.get("fuggito", False)} for n in contati]
     full = {c.id: rules.exp_for(c.level, righe, reg) for c in pcs}
     share = rules.exp_share({k: v["pct"] for k, v in full.items()}, modo)
     out = []
     for c in pcs:
-        g = rules.gain_exp(c.level, c.exp_pct, share[c.id])
+        g = rules.gain_exp(c.level, c.exp_pct, share[c.id], reg)
         out.append({"pg_id": c.id, "nome": c.name, "livello": c.level, "exp_pct": rules.clean(rules.num(c.exp_pct)),
                     "piena": full[c.id]["pct"], "parti": full[c.id]["parts"], "pct": share[c.id],
                     "livello_dopo": g["level"], "exp_dopo": g["exp_pct"], "saliti": g["ups"]})
@@ -176,9 +186,13 @@ def _bottino_disponibile(db: Session, s: Scontro) -> list[dict]:
 
 
 def destinatari(db: Session, s: Scontro) -> list[Character]:
-    """A chi il Master dà il bottino (D406): i PG al tavolo; se la sessione non lo dice, quelli che hanno combattuto."""
+    """A chi il Master dà il bottino (D406): i PG al tavolo e (D434, l'autore 05/12) chi ha combattuto, anche se
+    assente; se la sessione non dice chi c'è, quelli che hanno combattuto."""
     al_tavolo = sessioni.presenti(db)
-    return al_tavolo if al_tavolo is not None else partecipanti(db, s)
+    if al_tavolo is None:
+        return partecipanti(db, s)
+    tutti = {c.id: c for c in [*al_tavolo, *partecipanti(db, s)]}
+    return [tutti[k] for k in sorted(tutti)]
 
 
 def gia_assegnate(db: Session, scontro_id: int) -> bool:
@@ -203,7 +217,8 @@ def anteprima(db: Session, s: Scontro, *, modo: str = "intera", scelti: list[dic
     return {"scontro_id": s.id, "nome": s.name, "attivo": bool(s.active), "gia_assegnate": gia_assegnate(db, s.id),
             "exp_gia_data": _exp_gia_data(db, s), "modo": modo,
             "nemici": [{**n, "contato": n["cid"] in ids_contati,
-                        "inerme": next((c["inerme"] for c in contati if c["cid"] == n["cid"]), False)}
+                        "inerme": next((c["inerme"] for c in contati if c["cid"] == n["cid"]), False),
+                        "fuggito": next((c["fuggito"] for c in contati if c["cid"] == n["cid"]), _fuggito(n))}
                        for n in nemici(db, s)],
             "exp": righe_exp(db, pcs, contati, modo),
             "bottino": _bottino_disponibile(db, s),
@@ -260,6 +275,8 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
     if not righe:
         return []
     al_tavolo = sessioni.presenza(db)
+    if al_tavolo is not None:  # D434: chi ha combattuto prende il bottino anche se non era al tavolo
+        al_tavolo = [*al_tavolo, *(c.id for c in partecipanti(db, s))]
     disponibili = {x["istanza_id"]: x for x in _bottino_disponibile(db, s)}
     out = []
     for x in righe:
@@ -267,7 +284,8 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
         if c is None:
             raise RicompensaNonValida(f"Personaggio {x.get('a')} non trovato.")
         if al_tavolo is not None and c.id not in al_tavolo:
-            raise RicompensaNonValida(f"{c.name} non è al tavolo in questa sessione: il bottino va ai presenti.")
+            raise RicompensaNonValida(f"{c.name} non è al tavolo in questa sessione né ha combattuto: il bottino va "
+                                      "ai presenti e a chi ha combattuto.")
         q = x.get("quantita")
         da = None
         try:

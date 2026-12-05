@@ -142,14 +142,14 @@ def puo_applicare(user: User) -> None:
 
 
 def prepara(db: Session, p, raw: Mapping, nodi: Iterable[int] | None, chiave: str,
-            cb: dict | None = None) -> tuple[dict, dict, dict]:
+            cb: dict | None = None, *, grado_lancio: int | None = None) -> tuple[dict, dict, dict]:
     """Ciò che serve per lanciare un improvvisato (D401): (la definizione canonica, il paradigma verificato, l'abilità
     come il motore la riceve con la chiave `chiave`). Gli errori di paradigma diventano `ImprovvisatoNonValido`.
     `cb` = il combattente di chi lancia: riceve la ricarica che resta all'idea (T1 del 05/12,
     `uso.ricarica_improvvisata`), così il motore la blocca come quella di ogni abilità."""
     d = valida(db, raw, p)
     try:
-        par = USO.paradigma_improvvisato(db, p, d, list(nodi or []))
+        par = USO.paradigma_improvvisato(db, p, d, list(nodi or []), grado_lancio)
         ab = USO.abilita_improvvisata(db, p, d, chiave, par)
     except USO.UsoNonValido as ex:
         raise ImprovvisatoNonValido(str(ex)) from None
@@ -223,11 +223,24 @@ def _sfere_riconosciute(db: Session, pg: Character, sfere: Iterable[int]) -> lis
     return out
 
 
-def _mech_vista(mech: Mapping, sfere: Iterable[int]) -> dict:
+def _senza_rif(x: Any, rif: set[str]) -> Any:
+    """La parte di meccanica senza i riferimenti in `rif`: una chiave che vale uno di loro si toglie, una lista li perde."""
+    if isinstance(x, Mapping):
+        return {k: _senza_rif(v, rif) for k, v in x.items() if not (isinstance(v, str) and v in rif)}
+    if isinstance(x, list):
+        return [_senza_rif(v, rif) for v in x if not (isinstance(v, str) and v in rif)]
+    return x
+
+
+def _mech_vista(mech: Mapping, sfere: Iterable[int], riconosciute: Iterable[int] = ()) -> dict:
+    """Ciò che della meccanica si vede: senza costi, ricarica, rischio, usi, fusione; senza le sfere fra le etichette.
+    **D440 (l'autore, 05/12, aggiorna D403)**: una sfera che il PG non riconosce resta nascosta anche dove la
+    meccanica la tradirebbe, come il tipo di danno di un effetto (la chiave si toglie)."""
     rif = {TD.rif_voce(s) for s in sfere}
+    ignote = rif - {TD.rif_voce(s) for s in riconosciute}
     m = {k: v for k, v in dict(mech or {}).items() if k not in _NON_VISTI}
     m["etichette"] = [t for t in m.get("etichette") or [] if t not in rif]
-    return m
+    return _senza_rif(m, ignote) if ignote else m
 
 
 def registra_lancio(db: Session, state: Mapping, attore: str, ab: Mapping, osservatori: Iterable[str], *,
@@ -257,17 +270,20 @@ def registra_lancio(db: Session, state: Mapping, attore: str, ab: Mapping, osser
     for cid in dict.fromkeys(osservatori):
         if cid == attore:
             continue
-        p = SI.portatore(db, ST.portatore_di(combattenti.get(cid) or {})) if ST.portatore_di(combattenti.get(cid) or {}) else None
+        oss = combattenti.get(cid) or {}
+        if not oss.get("vivo", True) or rules.num(oss.get("hp", 1)) <= 0:
+            continue  # D440: chi è a terra non riceve visti
+        p = SI.portatore(db, ST.portatore_di(oss)) if ST.portatore_di(oss) else None
         if not isinstance(p, Character) or (caster is not None and caster is p):
             continue
         if caster is not None and type(caster) in (Character, Npc, CreaturaIstanza) \
                 and visione.grado(db, p, caster) < visione.ESISTE:
             continue  # per lui chi lancia non esiste: non ha visto nulla
-        mech = _mech_vista(m, sfere)
+        riconosciute = _sfere_riconosciute(db, p, sfere)
+        mech = _mech_vista(m, sfere, riconosciute)
         v = IncantesimoVisto(pg_id=p.id, at=_ora(), scontro_id=scontro_id, uso_id=uso_id,
                              abilita_id=ab.get("abilita_id"), chi=chi, nome=str(ab.get("nome") or "")[:120],
-                             descrizione=AB.descrivi(tab, mech) or None, mech=mech,
-                             sfere=_sfere_riconosciute(db, p, sfere))
+                             descrizione=AB.descrivi(tab, mech) or None, mech=mech, sfere=riconosciute)
         db.add(v)
         out.append(v)
     db.flush()

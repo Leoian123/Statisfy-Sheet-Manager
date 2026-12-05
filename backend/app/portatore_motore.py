@@ -92,8 +92,15 @@ def _ha_abilita(p: Portatore) -> bool:
     return type(p) in PA.COLONNE_ISTANZA and p.id is not None
 
 
+def _e_pet(db: Session, e: CreaturaIstanza) -> bool:
+    """L'esemplare è il pet di un PG (D441: a 0 HP resta a terra, come il suo padrone)."""
+    from . import famigli  # import locale: famigli usa il nucleo
+    return famigli.padrone_id(db, e) is not None
+
+
 def morto(p: Portatore, ri: dict | None = None) -> bool:
-    """D399: chi è **morto**, non solo a terra: un esemplare non più vivo (un pet muore a 0 HP, scelta 4975); un PG o
+    """D399: chi è **morto**, non solo a terra: un esemplare non più vivo (un pet no: a 0 HP è a terra, D441, che
+    corregge la scelta 4975; muore se il Master lo segna); un PG o
     un PNG con la morte segnata dal Master (`death`) **e ancora a 0 HP**. `death` è l'esito dell'ultima morte, e chi
     muore rinasce subito (al checkpoint o sul posto, `routers/combat.death`): chi è tornato con della vita non è
     morto (prova «Regole» del 05/12, B1; scelta 5360). Una cura rialza chi è a terra, mai chi è morto.
@@ -175,6 +182,8 @@ def creature_da_righe(rows: list[dict], ref="x", k: int = 0, taken: set | None =
                              taglia=str(row.get("size") or "Normale"))
             if row.get("rarity"):
                 cb["rarita"] = str(row["rarity"])  # D408: la rarità della riga, per l'EXP della chiusura
+            if not rules.num(row.get("dmg")):  # D432: il danno viene dalle regole, e le segue se cambiano
+                cb["arma_regola"] = {"livello": lv, "rarita": row.get("rarity"), "taglia": row.get("size")}
             if esemplare is not None:
                 cb["creatura_id"] = esemplare(specie, name, int(lv), row.get("creatura_id"))
             out.append(cb)
@@ -226,6 +235,19 @@ def valori_cb(state: dict, cb: dict) -> tuple[dict, dict]:
             att[codici[codice]] = rules.num(cb.get(campo))
             top[codici[codice]] = rules.num(cb.get(f"{campo}_max"))
     return att, top
+
+
+FLAG_REAZIONE_IMPROVVISATA = "reazione_improvvisata"
+
+
+def _capacita_su(db: Session, p: Portatore, cb: dict) -> None:
+    """Le capacità concesse, segnate sul combattente (il motore e lo schermo non leggono il catalogo): D439 improvvisare
+    una reazione (flag `reazione_improvvisata`), D437 frazionare il grado di lancio (flag `frazionamento`)."""
+    for flag in (FLAG_REAZIONE_IMPROVVISATA, USO.FLAG_FRAZIONAMENTO):
+        if _ha_abilita(p) and PA.ha_flag(db, p, flag):
+            cb[flag] = True
+        else:
+            cb.pop(flag, None)
 
 
 def _ricariche_su(db: Session, p: Portatore, cb: dict) -> None:
@@ -286,11 +308,13 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
         cb["calcolo"] = calc
     cb["tetti"] = tetti
     cb["portatore"] = chiave_di(p)
+    cb["arma_regola"] = {"scala": bool(ri.get("scala"))}  # D432: l'arma senza oggetti viene dalle regole
     if pezzi.vivo_a_zero:
         cb["vivo"] = True
     _segna_morto(p, cb, ri)
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)
+    _capacita_su(db, p, cb)
     c = Caricato(p, cid, pezzi)
     c.foto = _foto(db, p, cb, ri)
     return cb, c
@@ -314,6 +338,33 @@ def caricati_di(db: Session, state: dict, pezzi: Pezzi = Pezzi()) -> list[Carica
     return out
 
 
+def arma_della_regola(p: Portatore, cb: dict) -> list | None:
+    """**L'arma che le regole danno a questo combattente adesso** (D432, l'autore 05/12: una regola cambiata a metà
+    scontro vale subito per tutti, anche per chi è già in campo). La sa chi l'ha avuta dalle regole (`arma_regola`):
+    una riga dell'incontro senza danno scritto (la scala della creatura: livello, rarità, taglia), oppure un portatore
+    senza un'arma (il danno della rarità del suo livello; della scala, per chi non ha statistiche). None: un'arma
+    scritta, che resta."""
+    spec = cb.get("arma_regola")
+    if not isinstance(spec, dict):
+        return None
+    if "livello" in spec:
+        return rules.arma_della_scala(rules.creature(spec.get("livello"), spec.get("rarita"), spec.get("taglia"))["dmg"])
+    if spec.get("scala"):
+        return list(rules.scala_del_livello(livello_di(p))["arma"])
+    base = rules.weapon_base_mid(rules.rarity_for_level(livello_di(p)))
+    return [base, base]
+
+
+def _arma_su(p: Portatore, cb: dict) -> None:
+    """D432: l'arma dalle regole di adesso e l'attacco base che la usa."""
+    arma = arma_della_regola(p, cb)
+    if arma is None or list(arma) == list(cb.get("arma") or []):
+        return
+    cb["arma"] = list(arma)
+    cb["abilita"] = [E.basic_attack(list(arma)) if a.get("base") and a.get("nome") == "Attacco" else a
+                     for a in cb.get("abilita") or []]
+
+
 def rileggi(db: Session, state: dict, c: Caricato) -> None:
     """**Le tabelle sono la verità** (D226): dentro uno stato già aperto, il combattente riceve ciò che è cambiato
     fuori (il Master, il tempo, la plancia): abilità, statistiche, massimi, risorse, status, ricariche, scudo speso,
@@ -335,6 +386,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
         # D401: un incantesimo improvvisato vive solo nello stato (una finestra di reazione, un effetto che dura)
         nuove += [a for a in cb.get("abilita") or [] if a.get("improvvisato")]
         cb["abilita"] = nuove
+    _arma_su(p, cb)
     stat_vals, calc, tetti = _valori(p, ri)
     if stat_vals:  # le statistiche di adesso (quelle della scala per chi non ne ha, D233, D238); l'arma resta
         cb["stat"] = {**(cb.get("stat") or {}), **stat_vals}
@@ -370,6 +422,7 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
     cb["posizione"] = posizione_di(p) if hasattr(p, "combat") else cb.get("posizione") or "Mischia"
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)
+    _capacita_su(db, p, cb)
     c.foto = _foto(db, p, cb, ri)
 
 
@@ -475,7 +528,9 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
             SI._scrivi_scatti_dei_tratti(db, c.portatore, cambiati)
         if cb.get("posizione") and cb["posizione"] != c.foto.get("posizione"):
             scrivi_posizione(c.portatore, cb["posizione"])
-        if isinstance(c.portatore, CreaturaIstanza) and cb.get("vivo", True) != c.foto.get("vivo"):
+        if isinstance(c.portatore, CreaturaIstanza) and cb.get("vivo", True) != c.foto.get("vivo") \
+                and not (not cb.get("vivo", True) and _e_pet(db, c.portatore)):
+            # D441 (l'autore, 05/12, corregge 4975): un pet a 0 HP è a terra come un PG, non morto; una cura lo rialza
             creature.segna(c.portatore, cb.get("vivo", True))
         if getattr(c.portatore, "death", None) and c.foto.get("vivo", True) and not cb.get("vivo", True):
             # B1 del 05/12: chi è rinato e cade di nuovo è a terra, non morto; l'esito della morte di prima finisce qui

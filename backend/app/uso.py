@@ -115,7 +115,7 @@ def _nodo(db: Session, r: PgAbilita, profondita: int = 0) -> dict:
     return {"id": r.id, "abilita_id": r.abilita_id, "nome": a.voce.nome, "parent_id": r.parent_id,
             "profondita": profondita, "grado": PA.grado_abilita(db, r), "grado_istanza": PA.grado_nodo(r),
             "istanze": istanze, "istanza_n": n, "x": PA.x_di(a), "concessa": r.concessione_id is not None,
-            "padroneggiato": PA.padroneggiato(db, r)}
+            "padroneggiato": PA.padroneggiato(db, r), "grado_agito": PA.grado_agito_nodo(db, r)}
 
 
 def _nodi_albero(db: Session, p: Portatore, radici: Iterable[PgAbilita]) -> list[dict]:
@@ -200,7 +200,8 @@ def _antenati(db: Session, nodo_id: int, per_id: Mapping[int, dict]) -> list[dic
     return out
 
 
-def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | None = None) -> dict:
+def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | None = None,
+              grado_lancio: int | None = None) -> dict:
     """**Il paradigma con cui l'istanza `r` viene usata** (D10), verificato. `nodi` = gli id dei nodi scelti dal
     giocatore; vuoto = quelli predefiniti. È l'unico punto che applica le regole di D10:
     - ogni nodo scelto è uno dei nodi validi dell'abilità (`alberi`: il nodo richiesto e i suoi discendenti, D64);
@@ -233,7 +234,8 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     return _paradigma(db, alberi(db, p, r), nodi, nome=a.voce.nome, sottotipo=a.sottotipo,
                       livello=a.livello_lancio if a.sottotipo == "incantesimo" else None, efficacia=a.efficacia,
                       grado=lambda: PA.grado_abilita(db, r), rischio=(a.mech or {}).get("rischio"),
-                      proprio=r.abilita_id, istanza_id=r.id)
+                      proprio=r.abilita_id, istanza_id=r.id,
+                      grado_lancio=frazionamento(db, p, grado_lancio, a.sottotipo == "incantesimo"))
 
 
 def alberi_sfere(db: Session, p: Portatore, sfere: Iterable[int]) -> list[dict]:
@@ -254,7 +256,8 @@ def alberi_sfere(db: Session, p: Portatore, sfere: Iterable[int]) -> list[dict]:
     return out
 
 
-def paradigma_improvvisato(db: Session, p: Portatore, d: Mapping, nodi: Iterable[int] | None = None) -> dict:
+def paradigma_improvvisato(db: Session, p: Portatore, d: Mapping, nodi: Iterable[int] | None = None,
+                           grado_lancio: int | None = None) -> dict:
     """**Il paradigma di un incantesimo improvvisato** (D401): le stesse regole di `paradigma` (D10, D30, D391, D395,
     D396) sulle sfere della definizione portata in linea (`d` = quella di app/improvvisati.py, già valida). Chi
     lancia lancia con il grado che ha in ogni sfera; una sfera che non conosce vale 0 (overcast). Il livello
@@ -262,11 +265,32 @@ def paradigma_improvvisato(db: Session, p: Portatore, d: Mapping, nodi: Iterable
     livello = int(d["livello_lancio"])
     return _paradigma(db, alberi_sfere(db, p, d["sfere"]), nodi, nome=d["nome"], sottotipo="incantesimo",
                       livello=livello, efficacia=None, grado=lambda: livello,
-                      rischio=(d.get("mech") or {}).get("rischio"), proprio=None, istanza_id=None)
+                      rischio=(d.get("mech") or {}).get("rischio"), proprio=None, istanza_id=None,
+                      grado_lancio=frazionamento(db, p, grado_lancio, True))
+
+
+FLAG_FRAZIONAMENTO = "frazionamento"  # D437: la capacità di scegliere il grado di lancio (una passiva che lo porta)
+
+
+def frazionamento(db: Session, p: Portatore | None, grado_lancio, incantesimo: bool) -> int | None:
+    """**Il grado di lancio scelto** (D437, Magic.txt «Creare è libero, applicare no»): di base il mago lancia con
+    il grado pieno che ha; chi possiede un'abilità con il flag `frazionamento` (una passiva concessa da un talento,
+    una specializzazione, uno status…) sceglie un grado fino al proprio. None = il grado pieno. Senza la capacità,
+    un grado scelto si rifiuta con il motivo."""
+    if grado_lancio is None:
+        return None
+    if isinstance(grado_lancio, bool) or not isinstance(grado_lancio, int) or grado_lancio < 1:
+        raise UsoNonValido("Il grado di lancio è un intero da 1 in su.")
+    if not incantesimo:
+        raise UsoNonValido("Il grado di lancio si sceglie solo per un incantesimo.")
+    if p is None or not PA.ha_flag(db, p, FLAG_FRAZIONAMENTO):
+        raise UsoNonValido("Scegliere il grado di lancio richiede la capacità di frazionarlo (un'abilità che la "
+                           "concede): di base il mago lancia con il grado pieno che ha.")
+    return int(grado_lancio)
 
 
 def _paradigma(db: Session, trees: list[dict], nodi, *, nome: str, sottotipo: str, livello, efficacia, grado,
-               rischio, proprio: int | None, istanza_id: int | None) -> dict:
+               rischio, proprio: int | None, istanza_id: int | None, grado_lancio: int | None = None) -> dict:
     """Il cuore di `paradigma` (D10, D30, D391, D395, D396), su alberi già letti: per un'abilità del catalogo
     (`proprio` = la sua definizione, `istanza_id` = l'istanza usata) e per un incantesimo improvvisato (nessuna
     definizione: D401). `grado` = la funzione che dà il grado di chi la esegue se non è una skill."""
@@ -292,19 +316,24 @@ def _paradigma(db: Session, trees: list[dict], nodi, *, nome: str, sottotipo: st
                 d = deboli[0]
                 raise UsoNonValido(f"Paradigma: «{d['nome']}» è al grado {d['grado']} e non è padroneggiato (serve il "
                                    f"grado {d['x']}): più nodi si combinano solo se ciascuno è padroneggiato.")
-        if t["sfera_id"] is not None:
-            # D396: lanciando con un nodo dell'albero della sfera (una teoria, D392) contano anche i gradi degli
-            # antenati padroneggiati: la sfera madre a X più i gradi della teoria. Un antenato già scelto conta una
-            # volta; uno non padroneggiato non aggiunge nulla (come per combinare i nodi, D10)
-            madri: dict[int, dict] = {}
-            for n in miei:
-                for m in _antenati(db, n, per_id):
-                    if m["padroneggiato"] and m["abilita_id"] not in abilita:
-                        madri.setdefault(m["abilita_id"], m)
-            abilita = {**madri, **abilita}
-        g = sum(d["grado"] for d in abilita.values())
+        # D428 (corregge D396; ogni albero, skill e sfere): ogni nodo scelto agisce con la somma dei nodi padroneggiati
+        # della sua catena, lui compreso solo se è a X (`pg_abilita.grado_agito_nodo`); un ramo sotto X prende in
+        # prestito il grado degli antenati. Più nodi scelti non sommano i rami fratelli: vale la catena più alta, e
+        # un antenato conta una volta (Spada X con Iaido X scelti insieme: XX)
+        madri: dict[int, dict] = {}
+        for n in miei:
+            for m in _antenati(db, n, per_id):
+                if m["padroneggiato"] and m["abilita_id"] not in abilita:
+                    madri.setdefault(m["abilita_id"], m)
+        g = max((per_id[n]["grado_agito"] for n in miei), default=0)
+        if grado_lancio is not None and t["sfera_id"] is not None and grado_lancio < g:
+            # D437: con il frazionamento il mago lancia al grado che sceglie, fino al proprio
+            note.append(f"Frazionamento: {t['sfera']} al grado {grado_lancio} (su {g}).")
+            g = grado_lancio
+        abilita = {**madri, **abilita}
         out_alberi.append({"sfera_id": t["sfera_id"], "sfera": t["sfera"], "nodi": miei,
-                           "nomi": [d["nome"] for d in abilita.values()], "grado": g})
+                           "nomi": [d["nome"] for d in abilita.values() if d["padroneggiato"] or d["id"] in miei],
+                           "grado": g})
         tutti += miei
         usate += list(abilita)
     if sottotipo == "skill":
@@ -349,8 +378,15 @@ def _paradigma(db: Session, trees: list[dict], nodi, *, nome: str, sottotipo: st
     sfere_gradi = [(t["sfera_id"], t["grado"]) for t in out_alberi if t["sfera_id"] is not None]
     backlash = {"pezzi": BL.pezzi(db, sfere_gradi, livello, regole_bl), "regole": regole_bl,
                 "rischio": rules.num(rischio)}
+    # D433: il tempo di lancio delle regole (⌈L/3⌉ turni, ×1,5 combinato: `rules.cast_turns`). Nello scontro un
+    # tempo sopra 1 turno è una canalizzazione (il motore, con i modificatori di chi lancia); fuori è un'informazione
+    tempo_lancio = rules.cast_turns(int(livello), len(gradi_sfere) > 1) if livello is not None else None
+    # D436: il tetto dello scarto vale anche sul danno fisso, in proporzione grado / livello richiesto
+    scarto = livello is not None and bool(gradi_sfere) and min(gradi_sfere) < livello
+    scarto_fattore = max(1, min(gradi_sfere)) / livello if scarto else None
     return {"nodi": list(dict.fromkeys(tutti)), "alberi": out_alberi, "grado": grado_usato,
             "efficacia": eff, "livello_lancio": livello, "overcast": overcast, "note": note,
+            "tempo_lancio": tempo_lancio, "scarto_fattore": scarto_fattore, "grado_lancio": grado_lancio,
             "livello_costo": livello_costo, "costo_fattore": costo_fattore,
             "sfere": {str(t["sfera_id"]): t["grado"] for t in out_alberi if t["sfera_id"] is not None},
             "attivi": attivi, "backlash": backlash}
@@ -366,7 +402,7 @@ def per_anteprima(par: Mapping) -> dict:
     """Ciò che del paradigma si mostra prima di confermare: i gradi per albero, il livello di lancio, l'overcast, il
     livello su cui si paga il Mana (D395)."""
     return {k: par.get(k) for k in ("alberi", "grado", "efficacia", "livello_lancio", "overcast", "note",
-                                    "livello_costo", "costo_fattore")}
+                                    "livello_costo", "costo_fattore", "tempo_lancio", "grado_lancio")}
 
 
 def per_azione(par: Mapping) -> dict:
@@ -377,6 +413,8 @@ def per_azione(par: Mapping) -> dict:
     return {"grado": par["grado"], "efficacia": par["efficacia"], "note": list(par["note"]),
             "sfere": dict(par.get("sfere") or {}), "attivi": list(par.get("attivi") or []),
             **({"costo_fattore": par["costo_fattore"]} if par.get("costo_fattore", 1) != 1 else {}),
+            **({"tempo_lancio": par["tempo_lancio"]} if par.get("tempo_lancio") is not None else {}),
+            **({"scarto_fattore": par["scarto_fattore"]} if par.get("scarto_fattore") is not None else {}),
             **({"backlash": dict(par["backlash"])} if par.get("backlash") else {})}
 
 
@@ -508,7 +546,8 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     di_azione: dict[int, list[dict]] = {}
     for m in fissi:
         origine = m.get("origine") or {}
-        if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH) \
+        if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH,
+                                       calcolo.TEMPO_LANCIO) \
                 and origine.get("tipo") == "abilita" \
                 and origine.get("istanza") is not None:
             di_azione.setdefault(origine["istanza"], []).append({k: v for k, v in m.items() if k != "tace"})
@@ -685,13 +724,48 @@ def ricarica_improvvisata(db: Session, p: Portatore, d: Mapping) -> tuple[str, i
                         .order_by(UsoAbilita.id.desc()).limit(200)):
         if not e_improvvisato(u) or chiave_idea(u.definizione or {}) != chiave:
             continue
-        resto = durata - max(0, adesso - int(u.ora_gioco))
+        resto = durata - _passato(u, adesso)
         if resto <= 0:
             return chiave, 0, False
         if MECH.cd_lunga(cd):
             return chiave, int(resto), True
         return chiave, -(-int(resto) // rules.TURNO_SECONDI), False
     return chiave, 0, False
+
+
+# D442 (l'autore, 05/12): la ricarica di un'idea improvvisata scorre con ogni tempo vissuto da chi l'ha lanciata,
+# anche quello che il Master fa passare per lui senza muovere l'orologio. L'uso tiene i secondi vissuti dopo il lancio
+VISSUTO = "vissuto_s"
+
+
+def _passato(u: UsoAbilita, adesso: int) -> int:
+    """Il tempo passato dal lancio per chi ha lanciato: il più lungo fra l'orologio del mondo e il tempo che ha vissuto
+    (D442). Il più lungo, non la somma: il Master che fa passare il tempo per tutti muove l'orologio e lo fa vivere."""
+    return max(0, adesso - int(u.ora_gioco or 0), int((u.definizione or {}).get(VISSUTO) or 0))
+
+
+def passa_idee(db: Session, p: Portatore, secondi: int) -> list[str]:
+    """**Il tempo vissuto scorre anche sulle ricariche delle idee improvvisate** (D442): ogni uso improvvisato del
+    portatore ancora in ricarica conta i secondi vissuti. La chiama la reazione delle ricariche (`tempo._ricariche`).
+    Ritorna i nomi delle idee tornate pronte."""
+    from . import tempo  # import locale: il tempo chiama questo modulo
+    if secondi <= 0 or p is None or getattr(p, "id", None) is None:
+        return []
+    col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
+    adesso = tempo.ora_di_gioco(db)
+    pronte = []
+    for u in db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None),
+                                                 UsoAbilita.ora_gioco.is_not(None))
+                        .order_by(UsoAbilita.id.desc()).limit(200)):
+        if not e_improvvisato(u):
+            continue
+        durata = MECH.cd_secondi(((u.definizione or {}).get("mech") or {}).get("cooldown"))
+        if durata <= 0 or _passato(u, adesso) >= durata:
+            continue
+        u.definizione = {**u.definizione, VISSUTO: int((u.definizione or {}).get(VISSUTO) or 0) + int(secondi)}
+        if _passato(u, adesso) >= durata:
+            pronte.append(str(u.definizione.get("nome") or "Improvvisato"))
+    return pronte
 
 
 def abilita_improvvisata(db: Session, p: Portatore, d: Mapping, chiave_motore: str, par: Mapping) -> dict:
@@ -867,6 +941,44 @@ def correggi_overcast(db: Session, u: UsoAbilita, overcast: bool) -> UsoAbilita:
     return u
 
 
+def correggi_livello(db: Session, u: UsoAbilita, livello: int) -> UsoAbilita:
+    """**Il Master corregge il livello richiesto di un incantesimo improvvisato dopo il lancio** (D438, l'autore 05/12:
+    l'improvvisato lo applica il Master). Si rifanno lo scarto e il backlash come nella rettifica dell'overcast: lo
+    scarto è il livello nuovo meno il grado più basso fra le sfere del paradigma (lo stesso conto di
+    `rules.backlash_fattori`, che sui pezzi registrati cambia solo lì: sfera pura e coppia non dipendono dal livello),
+    l'overcast segue lo scarto, la probabilità e la fascia si rileggono dallo **stesso tiro**; poi lo status della
+    fascia e l'esito (vita di chi ha lanciato, effetti sui bersagli: `_allinea_fascia`, `_allinea_esito`) seguono.
+    Il Mana speso al lancio resta (il costo lo corregge il Master sulla scheda)."""
+    if not e_improvvisato(u):
+        raise UsoNonValido("Il livello si corregge dopo il lancio solo per un incantesimo improvvisato.")
+    if isinstance(livello, bool) or not isinstance(livello, int) or livello < 1:
+        raise UsoNonValido("Il livello richiesto è un intero da 1 in su.")
+    d = dict(u.definizione or {})
+    d["livello_lancio"] = livello
+    u.definizione = d
+    u.livello_lancio = livello
+    if not u.backlash:
+        db.flush()
+        return u
+    prima = u.backlash
+    ing = dict(prima.get("ingressi") or {})
+    pezzi = dict(ing.get("pezzi") or {})
+    grado = pezzi.get("grado")
+    scarto = max(0, livello - int(rules.num(grado))) if grado is not None else 0
+    peso = rules.num((rules._pesi(ing.get("regole")) or {}).get("scarto"))
+    fattori = [f for f in pezzi.get("fattori") or [] if f.get("tipo") != "scarto"]
+    if scarto and peso:
+        fattori.insert(0, {"tipo": "scarto", "v": scarto * peso,
+                           "label": f"Scarto {scarto} (grado {int(rules.num(grado))}, richiesto {livello})"})
+    pezzi.update(richiesto=livello, scarto=scarto, fattori=fattori)
+    u.overcast = u.overcast_calcolato = scarto > 0
+    u.backlash = rules.backlash_ricalcola({**prima, "ingressi": {**ing, "pezzi": pezzi}}, scarto_conta=u.overcast)
+    _allinea_fascia(db, u, prima)
+    _allinea_esito(db, u, prima)
+    db.flush()
+    return u
+
+
 def correggi_backlash(db: Session, u: UsoAbilita, avvenuto: bool | None) -> UsoAbilita:
     """Il Master dice se il backlash di un uso è avvenuto (D391): vero, falso, o vuoto (non si sa). Ciò che il
     programma aveva deciso resta in `calcolato`. **D395** (supera la scelta 5115): lo status della fascia segue la
@@ -903,9 +1015,16 @@ def _allinea_esito(db: Session, u: UsoAbilita, prima: Mapping) -> None:
     lancio, da_fare}."""
     b = dict(u.backlash or {})
     era, ora = bool(prima.get("avvenuto")), bool(b.get("avvenuto"))
-    if era == ora:
-        return
     e = b.get("effetto") or {}
+    l_prima = rules.num((prima.get("effetto") or {}).get("lancio", 1)) if era else 1.0
+    l_ora = rules.num(e.get("lancio", 1)) if ora else 1.0
+    if era == ora and l_prima == l_ora:
+        return
+    if era == ora:  # D438: stesso esito, un'altra fascia (il livello corretto): cambiano solo i bersagli
+        b["correzione"] = {"vita": 0.0, "lancio": l_ora, "bersagli": _allinea_bersagli(db, b, l_prima, l_ora),
+                           "da_fare": _da_fare_bersagli(b, l_prima, l_ora)}
+        u.backlash = b
+        return
     gia = _danno_di_prima(prima)
     p = portatore_uso(db, u)
     cambio = 0.0
@@ -925,19 +1044,57 @@ def _allinea_esito(db: Session, u: UsoAbilita, prima: Mapping) -> None:
         if cambio:
             cb["hp"] = nuovo
             PM.salva(db, PM.stato(db, [cb]), [c])
-    lancio = rules.num(e.get("lancio", 1)) if ora else 1.0
-    if ora:
-        da_fare = ("Il backlash ora è avvenuto: gli effetti dell'incantesimo sui bersagli erano già stati applicati "
-                   "pieni" + ("; l'incantesimo sarebbe fallito" if lancio <= 0 else
-                              f"; sarebbero andati al {rules.fmt_n(round(lancio * 100))}%" if lancio < 1 else "")
-                   + ": correggili a mano se serve.")
-    else:
-        da_fare = ("Il backlash ora non è avvenuto: se l'incantesimo era fallito o ridotto, i suoi effetti sui "
-                   "bersagli non si rifanno da soli: applicali a mano se serve.") if rules.num(
-            (prima.get("effetto") or {}).get("lancio", 1)) < 1 else None
     b["danno_applicato"] = round(applicato, 6)
-    b["correzione"] = {"vita": round(cambio, 6), "lancio": lancio, "da_fare": da_fare}
+    b["correzione"] = {"vita": round(cambio, 6), "lancio": l_ora,
+                       "bersagli": _allinea_bersagli(db, b, l_prima, l_ora),
+                       "da_fare": _da_fare_bersagli(b, l_prima, l_ora)}
     u.backlash = b
+
+
+def _allinea_bersagli(db: Session, b: Mapping, l_prima: float, l_ora: float) -> list[dict]:
+    """**Gli effetti sui bersagli seguono la correzione** (D442, l'autore 05/12, estende D421): la vita che il lancio
+    ha cambiato a ogni bersaglio (`bersagli_vita`, scritta al lancio) si porta a ciò che il lancio di adesso avrebbe
+    fatto: cambio × (lancio di adesso / lancio di prima), fino al massimo e non sotto 0, passando dal nucleo del
+    portatore come ogni cambio di vita. Un lancio prima fallito (0) non ha cambiato nulla da riscalare: lo dice
+    `da_fare`. Ritorna [{nome, vita}] con il cambio fatto adesso."""
+    if l_prima <= 0 or l_prima == l_ora:
+        return []
+    from . import portatore_motore as PM  # import locale: il nucleo usa questo modulo
+    from . import status_istanze as SI
+    out, righe = [], []
+    for x in b.get("bersagli_vita") or []:
+        delta = rules.num(x.get("vita"))
+        p = SI.portatore(db, x.get("portatore") or {}) if x.get("portatore") else None
+        voluto = delta / l_prima * l_ora
+        righe.append({**x, "vita": round(voluto, 6)})  # ciò che il lancio ha cambiato, adesso
+        if not delta or p is None:
+            continue
+        cb, c = PM.carica(db, p, cid="solo", pezzi=PM.FUORI)
+        hp, massimo = rules.num(cb.get("hp")), rules.num(cb.get("hp_max"))
+        nuovo = max(0.0, hp + voluto - delta)
+        if massimo > 0:
+            nuovo = min(massimo, nuovo)
+        if nuovo != hp:
+            cb["hp"] = nuovo
+            PM.salva(db, PM.stato(db, [cb]), [c])
+        out.append({"nome": x.get("nome") or "", "vita": round(nuovo - hp, 6)})
+    if isinstance(b, dict) and righe:
+        b["bersagli_vita"] = righe
+    return out
+
+
+def _da_fare_bersagli(b: Mapping, l_prima: float, l_ora: float) -> str | None:
+    """Ciò che il programma non rifà da solo dopo una correzione (D442): un lancio prima fallito che ora riesce (gli
+    effetti non sono mai avvenuti) e gli status messi o non messi ai bersagli."""
+    if l_prima == l_ora:
+        return None
+    if l_prima <= 0 < l_ora:
+        return ("L'incantesimo prima era fallito e ora riesce: i suoi effetti sui bersagli non sono mai avvenuti, "
+                "applicali a mano se serve.")
+    if l_ora <= 0:
+        return ("L'incantesimo ora fallisce: la vita dei bersagli è tornata com'era; gli status che aveva messo "
+                "toglili a mano se serve.")
+    return None
 
 
 def _fascia_applicata(b: Mapping) -> int | None:
@@ -986,7 +1143,7 @@ def backlash_out(db: Session, b: Mapping | None) -> dict | None:
     adesso dal catalogo (lo status, per id)."""
     if not b:
         return None
-    out = {k: v for k, v in b.items() if k != "ingressi"}
+    out = {k: v for k, v in b.items() if k not in ("ingressi", "bersagli_vita")}  # D442: la vita dei bersagli è dato
     v = db.get(Voce, b.get("fascia")) if isinstance(b.get("fascia"), int) else None
     out["fascia_nome"] = v.nome if v is not None else None
     return out

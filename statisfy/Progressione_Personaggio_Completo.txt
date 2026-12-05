@@ -161,6 +161,8 @@ La maestria non si ferma al Grado X: evolve nella propria sofisticazione. Spada 
 
 Al Grado X di una sfera il giocatore non crea una sfera nuova: elabora la propria **teoria magica**, un'applicazione specifica della materia (Aqua X → Aqua: Flusso), con i suoi gradi. Al Grado X di un'abilità nasce allo stesso modo la sua specializzazione. Una teoria non avanza da sola: il giocatore la spiega e la sviluppa, e il Master concede gli avanzamenti (vedi `Magic.txt.txt`, "Oltre il Grado X"). Una sfera nuova nasce solo per astrazione ("Fine gioco: astrazione e apoteosi").
 
+**Il grado si eredita.** Un nodo dell'albero che non è ancora padroneggiato prende in prestito il grado dell'antenato padroneggiato più alto: Spada X con Iaido al Grado I combatte con Iaido al X. Il grado si somma solo quando anche il nodo arriva al X: Spada X e Iaido X fanno XX. Spada XX (fusa) con Iaido IV resta al XX. I rami fratelli non si sommano fra loro: il prestito viene solo dalla linea degli antenati. Vale per ogni albero, abilità e sfere. Ciò che una specializzazione dà davvero prima del suo X è la concessione unica o la passiva che il giocatore propone al Master; se la specializzazione si toglie, il nodo che ha portato se ne va con lei.
+
 Il grado Celestiale è una forma di potere che rasenta la conoscenza enciclopedica di una materia. È un concetto, non una meccanica con numeri. Chi lo raggiunge in una competenza è degno dell'ascensione (vedi `Ambientazione.txt`, "Natura degli dèi").
 
 ---

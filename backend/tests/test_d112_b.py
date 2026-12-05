@@ -511,7 +511,8 @@ def test_d100_two_paths_of_one_node_each_grant_their_passive(client, master):
 
 def test_d84_a_passive_using_vis_holds_casting_with_a_branch_of_vis(client, master):
     """«Vis» a X con una passiva «usando Vis», «Vis: Fisica quantica» al grado II → lanciando con il ramo la passiva
-    vale e il grado usato è X + II (D396: il ramo di una sfera somma la sfera padroneggiata)."""
+    vale e il grado usato è X (D428, corregge D396: il ramo non padroneggiato prende in prestito il grado della sfera
+    padroneggiata)."""
     vis = conoscenza(client, master, "Vis")
     v = dai(client, master, vis, grado=10)["id"]
     _, ramo = skill(client, master, "Vis: Fisica quantica", grado=2, deriva_da_id=vis)
@@ -522,7 +523,7 @@ def test_d84_a_passive_using_vis_holds_casting_with_a_branch_of_vis(client, mast
     with SessionLocal() as db:
         pg = db.get(Character, 1)
         par = USO.paradigma(db, pg, db.get(PgAbilita, d), [ramo])
-    assert par["alberi"][0]["grado"] == 12 and vis in par["attivi"] and "esclusi" not in par
+    assert par["alberi"][0]["grado"] == 10 and vis in par["attivi"] and "esclusi" not in par
     assert set(USO.per_azione(par)) == {"grado", "efficacia", "note", "sfere", "attivi", "backlash"}  # D391
     assert in_azione(d, "critico", [ramo]) == base + 4 == in_azione(d, "critico")   # con il ramo e con la radice
     _, altro = skill(client, master, "Spada")

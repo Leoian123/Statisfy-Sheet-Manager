@@ -121,6 +121,7 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         (regole.BACKLASH_PCT_PER_PUNTO, 10.0, 10.0), (regole.BACKLASH_MOLT_LIVELLO, 2.0, 2.0), (regole.BACKLASH_BASE, 0.0, 0.0),
         *((regole.PREFISSO_BACKLASH + f"fascia_{k}_max", v, v) for k, v in regole.BACKLASH_SOGLIE.items()),
         *((k, v, v) for k, v in regole.MAGIA_DIVISORE.items()),  # D398 (revisione 0098): il divisore magico
+        (regole.INTENSITA_PARTENZA, 1.0, 1.0),  # D443 (revisione 0103): l'intensità di una concessione che non la dice
         *((k, float(v), float(v)) for k, v in regole.EXP.items()),  # D408 (revisione 0100): l'EXP degli scontri
         *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_DEL_GIOCO.items())]  # D410 (revisione 0101)
     assert client.get("/api/regole", headers=p1).status_code == 403
@@ -273,8 +274,9 @@ def test_branches_of_a_blocked_mastered_skill_are_slowed_or_stopped(client, mast
     r = avanza(client, master, ramo, 10)
     assert (r["avanzamento"]["grado"], r["avanzamento"]["pct"], r["avanzamento"]["moltiplicatore"]) == (4, 5, 0.5)
     assert "vale 50%" in r["avvisi"][0] and "Polso rotto" in r["avvisi"][0]
-    # a qualsiasi profondità
-    assert avanza(client, master, foglia, 10)["avanzamento"]["pct"] == 5
+    # a qualsiasi profondità. D428: «Lampo» al II sotto Iaido IV (non padroneggiato) prende in prestito il III della
+    # Spada bloccata, e agisce come al III (il cambio di D89: 10 × 1,6 = 16), poi rallentato a 0,5 → 8%
+    assert avanza(client, master, foglia, 10)["avanzamento"]["pct"] == 8
     # sull'abilità stessa, a X, non c'è progresso da ridurre: resta a X con i suoi cicli
     assert (sua(client, master, spada)["grado"], sua(client, master, spada)["grado_abilita"]) == (10, 3)
     # con i rami bloccati (0): nessun avanzamento, e il Master viene avvisato

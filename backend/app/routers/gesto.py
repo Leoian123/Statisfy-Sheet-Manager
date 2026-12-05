@@ -57,6 +57,7 @@ class GestoIn(BaseModel):
     chi: EntitaIn
     abilita: str | None = Field(None, min_length=1, max_length=120)
     nodi: list[int] = Field(default_factory=list, max_length=USO.MAX_NODI)
+    grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437: con la capacità di frazionare il grado
     bersagli: list[EntitaIn] = Field(default_factory=list, max_length=G.MAX_BERSAGLI)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     modo: Literal["stima", "applica"] = "stima"
@@ -100,7 +101,7 @@ def gesto(data: GestoIn, user: User = Depends(current_user), db: Session = Depen
     if data.modo == "stima":
         if data.abilita is None and imp is None:
             return fai(G.stima_tutte, db, user, chi, bersagli, ipotesi)
-        g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, ipotesi, imp)
+        g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, ipotesi, imp, data.grado_lancio)
         return fai(G.stima, db, g, user.role == "master")
     if data.abilita is None and imp is None:
         raise HTTPException(422, "Scegli l'abilità da usare.")
@@ -109,7 +110,7 @@ def gesto(data: GestoIn, user: User = Depends(current_user), db: Session = Depen
             IMP.puo_applicare(user)  # D401: il livello richiesto lo giudica il Master
         except IMP.NonPermesso as ex:
             raise HTTPException(403, str(ex)) from None
-    g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, None, imp)
+    g = fai(G.prepara, db, user, chi, data.abilita, bersagli, data.nodi, None, imp, data.grado_lancio)
     out = fai(G.applica, db, user, g, data.tiri)
     db.commit()
     if isinstance(g.attore, Character):

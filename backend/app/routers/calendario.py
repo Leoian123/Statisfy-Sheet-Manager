@@ -264,7 +264,8 @@ def correggi_sessione(numero: int, data: SessioneIn, db: Session = Depends(get_d
 
 class PresentiIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    pg_ids: list[int] = Field(default_factory=list, max_length=200)
+    # D444: [] = nessuno al tavolo; null (o senza il campo) = la sessione non lo dice («tutti»)
+    pg_ids: list[int] | None = Field(None, max_length=200)
 
 
 @router.put("/sessioni/{numero}/presenti", dependencies=[Depends(require_master)])

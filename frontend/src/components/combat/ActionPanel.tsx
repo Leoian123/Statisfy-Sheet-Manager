@@ -5,6 +5,7 @@ import { errorText } from "../../api/client";
 import { isResourceCost } from "../../api/mech";
 import { battleApi, resourceValue, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
 import { durataCirca } from "../../lib/format";
+import { gradoScelto, puoFrazionare } from "../../lib/lancio";
 import { chiaveUso } from "../../lib/paradigma";
 import { fermaPerRicarica } from "../../lib/ricariche";
 import { ni } from "./CombatantCard";
@@ -78,8 +79,9 @@ interface Props {
   sel: string[];
   setSel: (ids: string[]) => void;
   busy: boolean;
-  /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito). */
-  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[]) => void;
+  /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito); `grado` = il grado di
+   *  lancio scelto da chi ha il frazionamento (D437), null = il proprio. */
+  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[], grado: number | null) => void;
   onStop: (abilita: string) => void;
 }
 
@@ -90,6 +92,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   const [kind, setKind] = useState(tabs[0]?.key ?? "attacco");
   const [abName, setAbName] = useState<string | null>(null);
   const [nodi, setNodi] = useState<number[]>([]);
+  const [gradoTxt, setGradoTxt] = useState("");
   const [forza, setForza] = useState(false);
   const [scelta, setMode] = useState<"server" | "tavolo">("server");
   // regola «Dadi del tavolo»: un giocatore dà i propri tiri solo se il Master lo permette
@@ -104,17 +107,18 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   const maxT = maxTargets(ab);
   const why = ab ? blocked(actor, ab, myTurn, forza) : null;
   const validSel = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
+  const grado = gradoScelto(actor, ab, gradoTxt);
 
   useEffect(() => { setAbName(null); setVals({}); setPv(null); }, [actor.id]);
   useEffect(() => { if (!tabs.some((t) => t.key === kind) && tabs[0]) setKind(tabs[0].key); }, [tabs, kind]);
 
   // Anteprima dal server (debounce), a ogni cambio di abilità, bersagli o stato dello scontro
-  const key = `${battle.id}:${battle.version}:${actor.id}:${abName}:${validSel.join(",")}:${nodi.join(",")}`;
+  const key = `${battle.id}:${battle.version}:${actor.id}:${abName}:${validSel.join(",")}:${nodi.join(",")}:${grado ?? ""}`;
   useEffect(() => {
     if (!ab) { setPv(null); setPvErr(null); return; }
     let alive = true;
     const t = window.setTimeout(() => {
-      battleApi.preview(battle.id, actor.id, ab.id, validSel, nodi)
+      battleApi.preview(battle.id, actor.id, ab.id, validSel, nodi, grado)
         .then((p) => { if (alive) { setPv(p); setPvErr(null); } })
         .catch((e) => { if (alive) { setPv(null); setPvErr(errorText(e)); } });
     }, 250);
@@ -124,6 +128,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
   function pick(a: CombatAbility) {
     setAbName(a.id);
     setNodi([]);
+    setGradoTxt("");
     setVals({});
     const p = targetPool(battle, actor, a);
     const m = maxTargets(a);
@@ -136,7 +141,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
     if (!ab) return;
     const tiri: Record<string, number> = {};
     if (mode === "tavolo") for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    onAct(ab.id, validSel, tiri, forza, nodi);
+    onAct(ab.id, validSel, tiri, forza, nodi, grado);
   }
 
   const names = (id: string) => battle.state.combattenti[id]?.nome ?? id;
@@ -220,6 +225,13 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
                 )}
           </div>
           <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
+          {puoFrazionare(actor, ab) && (
+            <label className="cb-pv-row" title="Frazionamento (D437): lancia a un grado più basso del tuo; vuoto = il tuo grado pieno">
+              <span className="label">Grado di lancio</span>
+              <input className="input num" type="number" inputMode="numeric" min={1} placeholder="il tuo" value={gradoTxt}
+                aria-label="Grado di lancio" onChange={(e) => setGradoTxt(e.target.value)} />
+            </label>
+          )}
           {pvErr && <p className="hint bad" role="alert">{pvErr}</p>}
           {pv && (
             <>

@@ -227,7 +227,7 @@ def test_a_cost_row_and_a_status_intensity_row_are_saved_and_read_back_with_name
     v = voc(client, master)
     assert {"v": "costo", "nome": "Costo dell'azione"} in v["bersagli"]
     assert {"v": "intensita_status", "nome": "Intensità di uno status applicato"} in v["bersagli"]
-    assert v["in_azione"] == {"bersagli": ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status", "contributo", "rischio_backlash"],
+    assert v["in_azione"] == {"bersagli": ["statistica", "potenza", "usi_ricarica", "costo", "intensita_status", "contributo", "rischio_backlash", "tempo_lancio"],
                               "derivate": ["precisione", "critico", "moltFis", "moltMag", "bonusFortuna"]}  # D113 §7.1, D117
     # le righe per il calcolo portano risorsa, status e condizione
     dai(client, master, aid)
@@ -314,7 +314,7 @@ def test_the_cost_and_status_intensity_selectors():
 
 def test_the_vocabulary_of_the_code_and_of_the_models_is_the_same():
     from app import models
-    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI) | {"contributo", "rischio_backlash"}  # D113: la 0037 aggiunge `contributo`; D391: la 0095 `rischio_backlash`
+    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI) | {"contributo", "rischio_backlash", "tempo_lancio"}  # D113: la 0037 aggiunge `contributo`; D391: la 0095 `rischio_backlash`; D433: la 0103 `tempo_lancio`
     assert set(calcolo.NOMI_BERSAGLI) == set(calcolo.BERSAGLI)
     assert set(MOD.RigaIn.model_fields["bersaglio_tipo"].annotation.__args__) == set(calcolo.BERSAGLI)
 

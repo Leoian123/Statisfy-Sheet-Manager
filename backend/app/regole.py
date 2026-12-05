@@ -28,8 +28,8 @@ Le regole:
 - **L'EXP (D408, Progressione §2)**: un nemico di pari livello dà `exp_pari_livello` (seed 2) per cento del livello, ogni
   livello di differenza aggiunge o toglie `exp_per_livello` (seed 1), fra `exp_minimo` (0) e `exp_massimo` (10); un
   bersaglio inerme o inattivo vale `exp_inermi_fattore` (0,5); dal livello `exp_scalino1_livello` (10) ogni guadagno
-  vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25). Li legge
-  `exp` e li usa `rules.exp_gain`.
+  vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25); un nemico
+  fuggito vale `exp_fuggiti_fattore` (0,5, D430). Li legge `exp` e li usa `rules.exp_gain`.
 - `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
   questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
 
@@ -51,6 +51,7 @@ PREFISSO_CRESCITA = "crescita_"
 PREFISSO_VISIONE = "visione_partenza_"
 STATO_GRAVE_SOTTO = "stato_grave_sotto"
 LEGAME_PARTENZA = "legame_partenza"  # D377
+INTENSITA_PARTENZA = "intensita_partenza"  # D443: l'intensità di una concessione che non la dice
 LEGAME_SOGLIA = "legame_soglia"
 GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
 # D391: il backlash. Le chiavi delle fasce sono quelle di rules.BACKLASH_FASCE (l'ultima non ha soglia)
@@ -67,7 +68,7 @@ MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "m
 # D408: i numeri dell'EXP (Progressione_Personaggio_Completo.txt, Sezione 2). Gli stessi della revisione 0100
 EXP = {"exp_pari_livello": 2.0, "exp_per_livello": 1.0, "exp_minimo": 0.0, "exp_massimo": 10.0,
        "exp_inermi_fattore": 0.5, "exp_scalino1_livello": 10.0, "exp_scalino1_fattore": 0.5,
-       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25}
+       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.5}
 _NOMI_EXP = {
     "exp_pari_livello": ("EXP: nemico di pari livello", "Quanta EXP (in % del livello) dà un nemico del proprio livello."),
     "exp_per_livello": ("EXP: per livello di differenza",
@@ -79,6 +80,8 @@ _NOMI_EXP = {
     "exp_scalino1_fattore": ("EXP: primo scalino, fattore", "Quanto vale ogni guadagno dal primo scalino."),
     "exp_scalino2_livello": ("EXP: secondo scalino, dal livello", "Da questo livello del PG ogni guadagno è ridotto di più."),
     "exp_scalino2_fattore": ("EXP: secondo scalino, fattore", "Quanto vale ogni guadagno dal secondo scalino."),
+    # D430 (l'autore, 05/12): chi fugge dà una parte dell'EXP
+    "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP."),
 }
 # D410 (TRIZ C2, revisione 0101): i numeri del gioco che erano ancora scritti nel codice. {chiave: (seed, min, max,
 # nome, descrizione)}; il seed è il valore di prima, così niente cambia finché il Master non li tocca.
@@ -260,6 +263,11 @@ REGOLE: dict[str, dict] = {
         "seed": MAGIA_DIVISORE["magia_divisore_minimo"], "min": 1.0, "max": 10000.0,
         "nome": "Moltiplicatore magico: divisore minimo",
         "descrizione": "Il divisore del moltiplicatore magico non scende mai sotto questo numero (D398)."},
+    INTENSITA_PARTENZA: {
+        "seed": 1.0, "min": 0.0, "max": 10000.0, "nome": "Intensità di una concessione che non la dice",
+        "descrizione": "Una riga senza valore di un'abilità passiva vale l'intensità con cui la fonte la concede; se "
+                       "la fonte non ne indica una vale questo numero (D443: una protezione dal backlash concessa "
+                       "senza intensità vale 1). Con 0 la riga tace finché la concessione non dice l'intensità."},
     **{k: {"seed": v, "min": 0.0, "max": 10000.0, "nome": _NOMI_EXP[k][0],
            "descrizione": _NOMI_EXP[k][1] + " (D408, Progressione §2)."} for k, v in EXP.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D410)."}

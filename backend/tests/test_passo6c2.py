@@ -286,7 +286,8 @@ def test_time_ticks_for_any_bearer_and_end_turn_on_the_sheet_is_time(client, mas
         ctx = next(c["id"] for c in risorse.contesti(db) if c["turno_scontro"])
         esito = tempo.avanza_tempo(db, [npc], 12, ctx)[0]
         assert [(t["nome"], t["scatti"], t["hp"]) for t in esito["durata_status"]["scatti"]] == [("Veleno", 2, -12)]
-        assert [r.attuale for r in risorse._righe(db, npc)] == [28] and SI.di(db, npc) == []
+        # D435: il PNG senza statistiche ha anche il Mana dal livello (pieno: mai toccato)
+        assert [r.attuale for r in risorse._righe(db, npc)] == [28, None] and SI.di(db, npc) == []
         db.rollback()
     # la «Fine turno» della plancia è un turno che passa: lo status scatta e scala (lo fa il giocatore stesso)
     dai(client, master, "Rigenerazione", valore=25, durata_s=12)

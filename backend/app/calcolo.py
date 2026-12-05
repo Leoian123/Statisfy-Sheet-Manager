@@ -64,14 +64,18 @@ PARAMETRI_CONTRIBUTO = ("fattore", "divisore")  # fattore: parte da 1; divisore:
 # D391: i punti di rischio di backlash di chi lancia (rules.backlash_esito), in punti, anche negativi. Nessuna colonna
 # di bersaglio: la riga vale per ogni lancio di chi la porta (con la condizione d'uso della passiva, se ne ha una)
 RISCHIO_BACKLASH = "rischio_backlash"
+# D433: il tempo di lancio di un incantesimo, in turni, di chi lancia (la base è la regola, `rules.cast_turns`). Nessuna
+# colonna di bersaglio: «lancio istantaneo» è una passiva con `imposta 1`
+TEMPO_LANCIO = "tempo_lancio"
 BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO,
-            RISCHIO_BACKLASH)
+            RISCHIO_BACKLASH, TEMPO_LANCIO)
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale",
              "tetto": "al massimo (tetto)"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
                  "potenza": "Potenza dei miracoli", USI_RICARICA: "Usi per ricarica di un'abilità",
                  COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato",
-                 CONTRIBUTO: "Contributo di una statistica", RISCHIO_BACKLASH: "Rischio di backlash"}
+                 CONTRIBUTO: "Contributo di una statistica", RISCHIO_BACKLASH: "Rischio di backlash",
+                 TEMPO_LANCIO: "Tempo di lancio (turni)"}
 USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
@@ -87,7 +91,8 @@ DERIVATE_DI_AZIONE = ("precisione", "critico", "moltFis", "moltMag", "bonusFortu
 # derivate (D113 §5). Il massimo di una risorsa e le altre derivate (difese, blocco, evasione, iniziativa…) nessuna
 # azione li legge: su un'abilità passiva con una condizione d'uso un modificatore così non avrebbe mai effetto, e
 # l'editor avvisa.
-BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO, RISCHIO_BACKLASH)
+BERSAGLI_LETTI_IN_AZIONE = ("statistica", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO, RISCHIO_BACKLASH,
+                            TEMPO_LANCIO)
 
 MOTIVO_IN_CORSO = "un effetto in corso prevale su uno permanente"
 MOTIVO_ULTIMO = "vince l'ultimo attivato"
@@ -295,6 +300,15 @@ def per_rischio_backlash(mods: Iterable[Mapping] | None) -> list[dict]:
     come il costo. `mods` sono quelli di chi agisce, già passati da `nel_contesto`; i punti li calcola
     `rules.backlash_esito`, con questa stessa funzione di calcolo."""
     return [m for m in mods or [] if m.get("bersaglio_tipo") == RISCHIO_BACKLASH]
+
+
+def tempo_di_lancio(base: Any, mods: Iterable[Mapping] | None) -> dict:
+    """**Il tempo di lancio di un incantesimo** (D433), in turni: la base delle regole (`rules.cast_turns`) con i
+    modificatori `tempo_lancio` di chi lancia (`mods` già passati da `nel_contesto`: una passiva «lancio istantaneo»
+    fa `imposta 1`), con il calcolo di sempre (D17). Ritorna l'esito di `calcola` più `turni`: per eccesso, mai sotto
+    0. Si legge solo durante un'azione, come il costo."""
+    esito = calcola(_num(base), [m for m in mods or [] if m.get("bersaglio_tipo") == TEMPO_LANCIO])
+    return {**esito, "turni": max(0, int(math.ceil(_num(esito["valore"]) - 1e-9)))}
 
 
 def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:

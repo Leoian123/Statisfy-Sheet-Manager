@@ -225,7 +225,8 @@ def test_d421_la_correzione_del_backlash_restituisce_o_toglie_la_vita(client, ma
                                        headers=master))["uso"]["backlash"]
     b = patch(True)
     tolta = prima - _hp(client, master)
-    assert tolta == b["danno_applicato"] and b["correzione"]["vita"] == -tolta and b["correzione"]["da_fare"]
+    # D442: gli effetti sui bersagli si rifanno da soli; resta da fare solo ciò che il programma non sa rifare
+    assert tolta == b["danno_applicato"] and b["correzione"]["vita"] == -tolta
     b = patch(False)
     assert _hp(client, master) == prima and b["correzione"]["vita"] == tolta and b["danno_applicato"] == 0
 

@@ -372,8 +372,10 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   (genere `sessione`), per tutti.
   D406 (revisione 0100): ogni sessione ha `presenti` (gli id dei PG al tavolo; null = non lo dice).
   `PUT /api/calendario/sessioni/{numero}/presenti` `{pg_ids}`, solo il Master → lo stesso elenco (404 per una sessione
-  che non c'è ancora o un PG che non esiste; la lista vuota toglie la dichiarazione). Le azioni di gruppo (riposo del
-  gruppo, scontro con `tutti`, bottino) toccano solo i presenti.
+  che non c'è ancora o un PG che non esiste). **D444** (revisione 0103): `pg_ids: []` dice «nessuno al tavolo» e
+  `presenti` torna `[]`; `pg_ids: null` (o assente) toglie la dichiarazione e `presenti` torna null («tutti»). Un PG
+  creato con una sessione dichiarata entra fra i presenti. Le azioni di gruppo (riposo del gruppo, scontro con
+  `tutti`, bottino) toccano solo i presenti.
 - **Il racconto della sessione** (D409, `app/racconto.py`): `GET /api/calendario/sessioni/{numero}/racconto?pg_id=`
   (tutti) → `{numero, corrente, ora_inizio, data, fine, data_fine, tempo_passato_s, adesso, presenti: [{id, nome}],
   gesti: [{id, ora_gioco, data, chi, abilita, bersagli: [nome], esito}], scontri: [{id, nome, esito (vittoria |
@@ -918,6 +920,12 @@ Solo Master (`/api/admin`, 403 altrimenti):
     nuovi; se l'incontro non era avviato, lo scontro lo avvia (nascono gli esemplari come con «Avvia»). In
     `/{id}/aggiungi` con `encounter_id` entrano solo quelli che non sono già nello scontro (nessuno → 422 «Niente da
     aggiungere»). «Annulla» dopo averli aggiunti li fa uscire dallo scontro senza cancellarli.
+  - **D437**: `anteprima`, `azione`, `reazione` (e il gesto fuori scontro) accettano `grado_lancio?` (intero ≥ 1): il
+    grado a cui lanciare un incantesimo, fino al proprio; serve il flag `frazionamento` (422 «…frazionarlo…» senza).
+    Il combattente ha `frazionamento` e `reazione_improvvisata` (D439: con il flag `reazione` accetta `improvvisato`).
+  - **D433**: un incantesimo con `tempo_lancio` > 1 turni in scontro non si risolve subito: `state.in_attesa` ha
+    `{tipo: "canalizzazione", lancio: true, turni, tempo_lancio, …}`; l'effetto arriva alla fine del turno in cui
+    `turni` arriva a 0. `POST /{id}/combattenti/{cid}` `{interrompi: true}` (Master) lo interrompe (409 se non c'è).
   - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma, avviso?}`
     (nessuna modifica). D422: un'abilità che oggi non si può pagare o è in ricarica si calcola come se si potesse, con
     `avviso` = il perché.
@@ -942,9 +950,10 @@ Solo Master (`/api/admin`, 403 altrimenti):
     `POST /{id}/ricompense` `{modo?, exp? (vero), nemici?: [{cid, inerme?}], pg_ids?, bottino?: [{a (pg_id),
     istanza_id | oggetto_id, quantita?}]}` → `{exp, bottino: [{pg_id, nome, oggetto_id, oggetto, quantita, da}],
     messaggi}`. A scontro chiuso (422 prima), una volta (409). Senza `nemici` contano i caduti; un inerme dà metà
-    (regole `exp_*`). L'EXP va ai PG che hanno combattuto (o a `pg_ids`); se lo scontro nasce da un incontro della
+    (regole `exp_*`); **D430**: un fuggito (`nemici: [{cid, fuggito?}]`, di base chi è uscito) dà la parte
+    `exp_fuggiti_fattore`. L'EXP va ai PG che hanno combattuto (o a `pg_ids`); se lo scontro nasce da un incontro della
     Forgia già chiuso non si dà, se è aperto si chiude. Il bottino: un oggetto nella borsa di un esemplare caduto
-    (`istanza_id`) o del catalogo (`oggetto_id`), a un PG al tavolo (422 se la sessione dice che non c'è). Ogni dono è
+    (`istanza_id`) o del catalogo (`oggetto_id`), a un PG al tavolo o che ha combattuto (D434; 422 altrimenti). Ogni dono è
     una riga di `ricompensa`; anche la chiusura di un incontro della Forgia scrive le sue.
   - D409: lo scontro ricorda `sessione`, `ora_inizio`, `ora_fine`; `GET /candidati` dà `presente` per ogni PG (D406).
   - Il giocatore agisce solo con i propri PG (e le loro evocazioni), nel proprio turno o in una finestra di
@@ -1007,8 +1016,10 @@ Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), 
   Da D395 togliere l'overcast o cambiare `backlash_avvenuto` mette, toglie o sostituisce anche lo status della fascia su chi
   ha lanciato, nella stessa chiamata (`uso.backlash.fascia_applicata`). **D421**: se cambia «è avvenuto» cambia anche la
   vita di chi ha lanciato (restituita fino al massimo, o tolta; con «a terra» a 0): `uso.backlash.danno_applicato` (la
-  vita tolta dal backlash) e `uso.backlash.correzione` `{vita (+ restituita, − tolta), lancio, da_fare}` (`da_fare`: gli
-  effetti sui bersagli non si rifanno da soli, il Master li corregge a mano).
+  vita tolta dal backlash) e `uso.backlash.correzione` `{vita (+ restituita, − tolta), lancio, bersagli, da_fare}`.
+  **D442**: la vita dei bersagli si rifà da sola (`bersagli`: [{portatore, nome, vita}]); `da_fare` resta per ciò che
+  non si rifà (gli status). **D438**: `{livello_lancio}` (solo un improvvisato) corregge il livello dopo il lancio e
+  rifà scarto, overcast e backlash come sopra.
 - **Scheda** (`Character.abilita[]`), campi nuovi: `padroneggiata`, `radice_id`, `complessivo` (solo sulle radici),
   `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi, tranne gli status, che restano per id (D356).
 - **Status** (`Character.status[]`): `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome

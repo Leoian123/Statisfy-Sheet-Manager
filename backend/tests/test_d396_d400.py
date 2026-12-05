@@ -84,8 +84,8 @@ def test_d396_lanciare_con_la_teoria_somma_il_grado_della_sfera_padroneggiata(cl
     teoria = next(a["id"] for a in conosciute(client, master) if a["nome"] == "Vis: Flusso")
     spell = dai(client, master, _spell_vis(client, master))["id"]
     vis_sfera = str(sfera(cat(client, master), "Vis"))
-    p = _paradigma(spell, [teoria])
-    assert p["sfere"] == {vis_sfera: 11} and not p["overcast"]
+    p = _paradigma(spell, [teoria])  # D428: la teoria al grado I prende in prestito il X della sfera (non si somma)
+    assert p["sfere"] == {vis_sfera: 10} and not p["overcast"]
     p = _paradigma(spell)
     assert p["sfere"] == {vis_sfera: 10} and not p["overcast"]
 
@@ -99,7 +99,8 @@ def test_d396_con_il_nodo_fuso_xx_la_teoria_vale_21(client, master):
     chiudi(client, master, v1, nuova={"nome": "Vis: Flusso", "tipo": "skill"})
     teoria = next(a["id"] for a in conosciute(client, master) if a["nome"] == "Vis: Flusso")
     spell = dai(client, master, _spell_vis(client, master))["id"]
-    assert _paradigma(spell, [teoria])["sfere"] == {str(sfera(cat(client, master), "Vis")): 21}
+    # D428: la teoria al grado I sotto il nodo XX prende in prestito il suo grado (Spada XX + Iaido IV → XX)
+    assert _paradigma(spell, [teoria])["sfere"] == {str(sfera(cat(client, master), "Vis")): 20}
 
 
 # ================================================================ D397

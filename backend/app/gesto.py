@@ -172,13 +172,14 @@ def uso_azione(db: Session, p: PM.Portatore, par: dict) -> dict:
     return uso
 
 
-def paradigma(db: Session, p: PM.Portatore | None, cb: dict, abilita: str | None, nodi: list[int]):
+def paradigma(db: Session, p: PM.Portatore | None, cb: dict, abilita: str | None, nodi: list[int],
+              grado_lancio: int | None = None):
     """L'istanza del catalogo che il combattente sta per usare e il paradigma verificato (D10): (istanza, paradigma).
     (None, None) se l'abilità non è un'istanza del catalogo (l'attacco base, l'uso di un oggetto): lì non c'è un
     albero, e indicare dei nodi è un errore. L'istanza deve essere di chi agisce."""
     iid = USO.istanza_di_chiave(abilita)
     if iid is None or p is None:
-        if nodi:
+        if nodi or grado_lancio is not None:
             raise GestoNonValido("Il paradigma si sceglie solo per le abilità del catalogo.")
         return None, None
     r = PA.istanza(db, iid)
@@ -186,7 +187,7 @@ def paradigma(db: Session, p: PM.Portatore | None, cb: dict, abilita: str | None
     if r is None or q is None or PA.chiave_di(q) != PM.chiave_di(p):
         raise GestoNonValido(f"{cb['nome']} non conosce questa abilità.")
     try:
-        par = USO.paradigma(db, p, r, nodi)
+        par = USO.paradigma(db, p, r, nodi, grado_lancio)
     except USO.UsoNonValido as ex:
         raise GestoNonValido(str(ex)) from None
     par["_uso"] = uso_azione(db, p, par)
@@ -254,7 +255,7 @@ def _pet_del_pg(db: Session, p, ab: dict) -> dict[int, CreaturaIstanza]:
 
 
 def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: list[dict], nodi: list[int] | None = None,
-            ipotesi: dict | None = None, improvvisato: dict | None = None) -> Gesto:
+            ipotesi: dict | None = None, improvvisato: dict | None = None, grado_lancio: int | None = None) -> Gesto:
     """Carica chi agisce e i bersagli nello stato del motore. `chi` e ogni bersaglio = {tipo, id} (pg, npc,
     creatura) oppure {tipo: "voce", nome, …}; un bersaglio uguale a chi agisce è «su di sé». `abilita` = la chiave
     dell'abilità nello stato (quella che `abilita_di` dà in `id`). `ipotesi` (solo per la stima): {grado, bonus_danni,
@@ -269,7 +270,8 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         if p is None:
             raise GestoNonValido("Improvvisa un incantesimo un personaggio, un PNG o un esemplare, non un'entità «a voce».")
         try:
-            d_imp, par_imp, ab_imp = IMP.prepara(db, p, improvvisato, nodi, USO.PREFISSO_IMPROVVISATO + "1", me)
+            d_imp, par_imp, ab_imp = IMP.prepara(db, p, improvvisato, nodi, USO.PREFISSO_IMPROVVISATO + "1", me,
+                                                     grado_lancio=grado_lancio)
         except IMP.ImprovvisatoNonValido as ex:
             raise GestoNonValido(str(ex)) from None
         me.setdefault("abilita", []).append(ab_imp)
@@ -293,7 +295,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         r, par = None, par_imp
         par["_uso"] = uso_azione(db, p, par)
     else:
-        r, par = paradigma(db, p, me, abilita, list(nodi or []))
+        r, par = paradigma(db, p, me, abilita, list(nodi or []), grado_lancio)
     combattenti, caricati, scelti = [me], [ca] if ca is not None else [], []
     visti = {(PM.tipo_di(p), p.id): ATTORE} if p is not None else {}
     pet = _pet_del_pg(db, p, ab)

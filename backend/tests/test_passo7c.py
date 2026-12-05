@@ -129,8 +129,8 @@ def test_paradigm_of_a_skill_default_and_combination(client, master):
         # senza scelta: la skill stessa
         p = USO.paradigma(db, pg, r)
         assert (p["nodi"], p["grado"], p["overcast"], p["note"]) == ([s], 10, False, [])
-        # un altro nodo dello stesso albero: il grado usato è il suo
-        assert USO.paradigma(db, pg, r, [c])["grado"] == 4
+        # un altro nodo dello stesso albero: D428, sotto Spada X lo Scherma IV prende in prestito il X
+        assert USO.paradigma(db, pg, r, [c])["grado"] == 10
         # due nodi padroneggiati si combinano e i gradi si sommano
         p = USO.paradigma(db, pg, r, [s, i])
         assert (p["nodi"], p["grado"]) == ([s, i], 20) and "Spada + Spada: Iaido" in p["note"][0]

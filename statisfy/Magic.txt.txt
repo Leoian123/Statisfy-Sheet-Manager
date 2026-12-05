@@ -474,7 +474,7 @@ Ogni sfera aggiunta o tolta cambia il carattere dell'incantesimo, non solo i num
 Alla creazione non c'è limite: qualunque effetto si può comporre, con qualunque sfera. Il limite sta nell'applicazione.
 
 - **Il livello richiesto** lo valuta il narratore dall'effetto descritto: è quanto pesa ciò che il mago vuole ottenere.
-- **Il mago lancia sempre con il grado che ha** in ciascuna sfera dell'incantesimo. Non sceglie un livello e, di base, non dosa né divide il proprio potere. Una concessione, un talento o un'abilità può dargli il frazionamento: per esempio un incantesimo ricorsivo con tre principi di Vis divide il grado di Vis in tre parti, e ognuna si confronta con la propria richiesta.
+- **Il mago lancia sempre con il grado che ha** in ciascuna sfera dell'incantesimo. Non sceglie un livello e, di base, non dosa né divide il proprio potere. Una concessione, un talento o un'abilità può dargli il frazionamento: chi lo ha sceglie il grado a cui lanciare, fino al proprio (per esempio un incantesimo ricorsivo con tre principi di Vis divide il grado di Vis in tre parti, e ognuna si confronta con la propria richiesta). Allo stesso modo, di base non si improvvisa un incantesimo come reazione: serve una concessione.
 - **Lo scarto** è la distanza fra il livello richiesto e il grado del mago in una sfera. Se c'è scarto, l'effetto si ferma al grado del mago (è irrisorio rispetto a ciò che voleva) e lo scarto diventa rischio di backlash.
 
 Esempio: un mago con Vis, Spatium e Ignis al Grado I compone una bomba termobarica, che richiede il livello 7. Nessuno glielo impedisce. Ma lo scarto è 6 in ogni sfera, e Spatium è una sfera pura: 8 punti di rischio, cioè l'80% di backlash. Quasi sempre il risultato è un backlash per un danno inutile.
@@ -498,7 +498,7 @@ Gli incantesimi vanno dal livello 1 al 10. Nel programma il livello richiesto si
 
 - **Livello richiesto (L)** = livello base + metamagie (+2 per ogni metamagia di sfera) + 1 per ogni sfera usata per vie traverse.
 - **Mana** = 10 × L × (L + 1), ×1,5 se l'incantesimo combina più sfere. **Il Mana si paga sul grado**: L qui è il più basso fra il livello richiesto e il grado minore del mago nelle sfere dell'incantesimo, minimo 1. Il livello richiesto decide ancora il backlash e il tetto dell'effetto. La bomba termobarica lanciata al Grado I costa 30 Mana, come un incantesimo combinato di livello 1, non 840.
-- **Tempo di lancio** = L/3 turni arrotondato per eccesso, +50% se combinato.
+- **Tempo di lancio** = L/3 turni arrotondato per eccesso, +50% se combinato. In scontro un incantesimo che chiede più di un turno è una **canalizzazione**: il mago è impegnato per quei turni (l'azione principale se ne va nel lancio) e l'effetto arriva alla fine; il lancio si può interrompere, e allora l'incantesimo non parte. Fuori dallo scontro il tempo passa e l'effetto arriva. Una passiva può accorciarlo, fino al lancio istantaneo.
 - **Ricarica** = L/2 turni arrotondato per eccesso, minimo 1.
 - **Danno o cura** = 15–30 × efficacia × moltiplicatore del danno magico. Più sfere non riducono il danno: il loro prezzo è nel costo e nel tempo (×1,5), nelle coppie difficili del backlash e nell'overcast su ogni sfera. L'efficacia è il livello base più linee di potere e sintonia del luogo. Il danno magico puro non sottrae la Difesa del bersaglio.
 - **Moltiplicatore del danno magico** = 1 + INT/100; il divisore 100 scende di 10 per ogni grado di nucleo magico o di talento affine, fino a un minimo di 10. Il **nucleo magico** è un'abilità con i suoi gradi, come le altre: un talento affine la concede o le aggiunge gradi. I tre numeri (100, 10, 10) sono regole che il Master cambia.
@@ -527,7 +527,7 @@ Chi arriva al Grado X di una sfera **non crea una sfera nuova**: elabora una **t
 
 Una teoria ha i suoi gradi, come ogni specializzazione, ma **non avanza da sola**. Il giocatore deve spiegare il concetto dentro la sfera (che cos'è il flusso, in Aqua), ricavarne incantesimi o teorie nuove e convincere il Master a concedergli gli avanzamenti. Per questo le sfere concettuali non si evolvono facilmente: **progettare il proprio percorso di studio è parte del gioco**.
 
-**Il grado di una teoria si somma a quello della sfera.** La teoria è un ramo della sfera da cui nasce: lanciando con lei, il grado è quello padroneggiato della sfera più i gradi della teoria. Una teoria appena nata (Grado I) sotto una sfera al Grado X vale 11: nessun overcast su un incantesimo di livello 10. Chi ha chiuso due cicli della sfera (XX) e ha la teoria al Grado I lancia a 21.
+**La teoria eredita il grado della sfera.** La teoria è un ramo della sfera da cui nasce: finché non è padroneggiata, lanciando con lei il mago usa il grado padroneggiato della sfera. Una teoria appena nata (Grado I) sotto una sfera al Grado X lancia al X; sotto una sfera fusa (XX) con la teoria al Grado IV lancia al XX. **Il grado si somma solo quando anche la teoria arriva al X**: sfera X e teoria X lanciano al XX. Ciò che la teoria dà davvero prima del X è la sua concessione unica, la passiva che il giocatore ha proposto al Master. Vale per ogni albero, non solo per la magia (vedi `Progressione_Personaggio_Completo.txt`, "Oltre il Grado X").
 
 ### ESEMPI DI COMPOSIZIONI
 

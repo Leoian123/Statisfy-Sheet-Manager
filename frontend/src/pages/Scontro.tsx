@@ -134,7 +134,7 @@ export function Scontro() {
           </details>
         )}
       </div>
-      <Pending battle={b} />
+      <Pending battle={b} onInterrompi={b.master ? (cid) => { void run(() => battleApi.adjust(b.id, b.version, cid, { interrompi: true })); } : undefined} />
 
       {windows.map((w) => (
         <ReactionPrompt key={w.id} battle={b} w={w} busy={busy} onReact={(f, a, ab) => run(() => battleApi.react(b.id, b.version, f, a, ab))} />
@@ -142,7 +142,7 @@ export function Scontro() {
 
       <div className={`b1-layout${showLog ? " with-log" : ""}`}>
         <BattleB1 battle={b} busy={busy} actor={actor} sel={sel} setSel={setSel} canEnd={canEnd}
-          onAct={(ab, tg, tiri, forza, nodi) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
+          onAct={(ab, tg, tiri, forza, nodi, grado) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onImprovvisa={(d, tg, tiri, forza) => actor ? run(() => battleApi.actImp(b.id, b.version, actor.id, d, tg, tiri, forza)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onEndTurn={() => run(() => battleApi.endTurn(b.id, b.version))}

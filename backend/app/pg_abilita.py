@@ -1023,6 +1023,44 @@ def padroneggiato(db: Session, r: PgAbilita) -> bool:
     return any(g.grado >= x for g in gruppo(db, r))
 
 
+def antenati_padroneggiati(db: Session, r: PgAbilita) -> list[PgAbilita]:
+    """**Gli antenati padroneggiati del nodo** nell'albero del personaggio (D428), dal più vicino: si risale
+    `parent_id` (il percorso da cui il ramo è nato) e di ogni riga vale il suo nodo (D100). Solo quelli al grado X:
+    un antenato non padroneggiato non presta nulla. Ogni nodo una volta sola."""
+    out: list[PgAbilita] = []
+    x = nodo_di(db, r)
+    visti = {x.id}
+    while x.parent_id is not None:
+        madre = istanza(db, x.parent_id)
+        if madre is None:
+            break
+        madre = nodo_di(db, madre)
+        if madre.id in visti:
+            break
+        visti.add(madre.id)
+        if padroneggiato(db, madre):
+            out.append(madre)
+        x = madre
+    return out
+
+
+def grado_ereditato(db: Session, r: PgAbilita) -> int:
+    """**Il grado che il nodo eredita** (D428): la somma dei gradi dei suoi antenati padroneggiati (`grado_abilita`:
+    un nodo fuso XX vale 20, D100). 0 se non ne ha."""
+    return sum(grado_abilita(db, m) for m in antenati_padroneggiati(db, r))
+
+
+def grado_agito_nodo(db: Session, r: PgAbilita) -> int:
+    """**Il grado con cui si agisce usando quel nodo** (D428, corregge D396; vale per ogni albero, skill e sfere): la
+    somma dei gradi dei nodi padroneggiati lungo la catena degli antenati, il nodo compreso solo quando è anch'esso
+    al grado X. Un nodo sotto X agisce con il grado che eredita (un prestito, D89) e il suo non si aggiunge; senza
+    antenati padroneggiati agisce con il suo. Spada X + Iaido I → X; Spada X + Iaido X → XX; Spada XX + Iaido IV →
+    XX. I rami fratelli non si sommano fra loro: ognuno ha la sua catena."""
+    proprio = grado_abilita(db, r)
+    ereditato = grado_ereditato(db, r)
+    return ereditato + proprio if padroneggiato(db, r) else max(proprio, ereditato)
+
+
 def radice_di(db: Session, r: PgAbilita) -> PgAbilita:
     """La radice dell'albero a cui il nodo appartiene (lui stesso, se non è un ramo): si risale `parent_id`, il
     percorso da cui ogni ramo è nato, e della riga a cui si arriva vale il suo nodo (D100)."""
@@ -1482,9 +1520,14 @@ def stato_progresso(db: Session, r: PgAbilita) -> dict:
     blocchi = _blocchi(db, portatore_di(db, r))
     blocco = blocchi.get(r.abilita_id)
     rami, da, su = _rami_bloccati(db, a, blocchi)
+    # D428: un ramo sotto X agisce con il grado che eredita dagli antenati padroneggiati (un prestito): il progresso
+    # si matura a quel grado, come in ogni prestito
+    ereditato = grado_ereditato(db, r)
 
     def agito(g: int) -> int:
         base = concesso if concesso > max(g, altri) else g
+        if g < x:
+            base = max(base, ereditato)
         return _agito(base, blocco)
     return {"x": x, "altri": altri, "concesso": concesso, "blocco": blocco, "rami": rami, "rami_da": da, "rami_su": su,
             "agito": agito}
@@ -1894,8 +1937,9 @@ def specializza(db: Session, r: PgAbilita, abilita_id: int, *, concessa_da: User
     seconda volta**, come per ogni altra fonte: la specializzazione nasce lo stesso e il ciclo si chiude.
     **Un nodo dell'albero (D396)**: se l'abilità concessa è una skill che deriva da quella del ciclo (la teoria magica
     di una sfera, D392), nasce **una volta**, come ramo del personaggio sotto l'istanza che chiude il ciclo, al grado I
-    (`dai`, come un'evoluzione accettata): ha i suoi gradi e resta sua anche se la specializzazione si toglie. Vale
-    come il ramo di quel ciclo (un ramo per ciclo, D2)."""
+    (`dai`, come un'evoluzione accettata): ha i suoi gradi e vale come il ramo di quel ciclo (un ramo per ciclo, D2).
+    D429 (l'autore, 05/12, corregge 5151): se la specializzazione si toglie, il nodo va via con lei
+    (`rimuovi_particolarita`)."""
     a = _puo_chiudere(db, r)
     chi = _concedente(concessa_da)
     data = concedibile(db, abilita_id, ramo_di=a)
@@ -2022,10 +2066,33 @@ def modifica_particolarita(db: Session, part: Particolarita, *, mech=_STESSO, co
     return part
 
 
+def nodo_della_specializzazione(db: Session, part: Particolarita) -> list[PgAbilita]:
+    """**Il nodo che la specializzazione ha fatto nascere** (D396, D429): un'abilità che matura progresso, concessa da
+    una specializzazione, è l'istanza personale di quell'abilità che sta sotto l'istanza che ha chiuso il ciclo (un
+    percorso della stessa voce, D100). Le istanze di quella abilità altrove nell'albero non sono sue."""
+    if part.tipo != "specializzazione" or part.abilita_id is None:
+        return []
+    a = db.get(Abilita, part.abilita_id)
+    if a is None or not matura_progresso(a):
+        return []
+    madre = istanza_di(db, part)
+    madri = {x.id for x in percorsi(db, madre)} | {madre.id}
+    return list(db.scalars(select(PgAbilita).where(PgAbilita.parent_id.in_(madri),
+                                                   PgAbilita.abilita_id == part.abilita_id,
+                                                   PgAbilita.concessione_id.is_(None),
+                                                   PgAbilita.particolarita_id.is_(None)).order_by(PgAbilita.id)))
+
+
 def rimuovi_particolarita(db: Session, part: Particolarita) -> None:
     """Toglie una particolarità. Grado e cicli chiusi dell'istanza restano come sono: li corregge il Master, se serve.
     Con una specializzazione se ne va l'istanza dell'abilità che lei teneva in vita (D112); se un'altra fonte la
-    concede ancora, rinasce da quella."""
+    concede ancora, rinasce da quella. **D429 (l'autore, 05/12)**: se la specializzazione aveva fatto nascere un nodo
+    dell'albero (`nodo_della_specializzazione`), il nodo va via con lei, con i suoi rami."""
     p = portatore_di(db, istanza_di(db, part))
-    if _togli_particolarita(db, part):
+    nodi = nodo_della_specializzazione(db, part)
+    tolta = _togli_particolarita(db, part)
+    for n in nodi:
+        if db.get(PgAbilita, n.id) is not None:
+            rimuovi(db, n, con_rami=True)
+    if tolta or nodi:
         _fonte_finita(db, p)

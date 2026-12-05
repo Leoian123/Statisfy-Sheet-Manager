@@ -11,6 +11,7 @@ import { battleApi, vitaPct, vitaTesto, type Battle, type BattlePreview, type Co
 import { blocked, costText, maxTargets, targetPool } from "./ActionPanel";
 import { ComponiImprovvisato } from "./ComponiImprovvisato";
 import { ParadigmPicker } from "./ParadigmPicker";
+import { gradoScelto, puoFrazionare } from "../../lib/lancio";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
 import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
@@ -33,8 +34,9 @@ interface Props {
   actor: Combatant | null;
   sel: string[];
   setSel: (ids: string[]) => void;
-  /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito). */
-  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[]) => Promise<unknown>;
+  /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito); `grado` = il grado di
+   *  lancio scelto da chi ha il frazionamento (D437), null = il proprio. */
+  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[], grado: number | null) => Promise<unknown>;
   onStop: (abilita: string) => void;
   /** D401: lancia un incantesimo dato al momento (lo applica il Master). */
   onImprovvisa: (d: Definizione, bersagli: string[], tiri: Record<string, number>, forza: boolean) => Promise<unknown>;
@@ -52,6 +54,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const [cmd, setCmd] = useState<Cmd | null>(null);
   const [abName, setAbName] = useState<string | null>(null);
   const [nodi, setNodi] = useState<number[]>([]);
+  const [gradoTxt, setGradoTxt] = useState("");
   const [focus, setFocus] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
@@ -71,17 +74,18 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const maxT = maxTargets(abT);
   const chosen = sel.filter((id) => pool.some((p) => p.id === id)).slice(0, maxT || 20);
   const why = actor && ab ? blocked(actor, ab, myTurn, forza) : null;
+  const grado = actor ? gradoScelto(actor, ab, gradoTxt) : null;
 
   // Nuovo turno o nuovo attore: si riparte dal menu dei comandi
-  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setVals({}); setPv(null); setTable(false); setImp(null); }, [actor?.id, st.round, st.turno]);
+  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setGradoTxt(""); setVals({}); setPv(null); setTable(false); setImp(null); }, [actor?.id, st.round, st.turno]);
 
   // Anteprima dal server a ogni cambio di abilità, bersagli o stato
-  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${abImp ? JSON.stringify(imp) : ""}`;
+  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${abImp ? JSON.stringify(imp) : ""}`;
   useEffect(() => {
     if (!actor || (!ab && !abImp)) { setPv(null); setPvErr(null); return; }
     let alive = true;
     const t = window.setTimeout(() => {
-      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
+      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
         .then((p) => { if (alive) { setPv(p); setPvErr(null); } })
         .catch((e) => { if (alive) { setPv(null); setPvErr(errorText(e)); } });
     }, 200);
@@ -100,6 +104,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     if (!actor) return;
     setAbName(a.id);
     setNodi([]);
+    setGradoTxt("");
     setVals({});
     const p = targetPool(battle, actor, a);
     const keep = sel.filter((id) => p.some((x) => x.id === id)).slice(0, maxTargets(a) || 20);
@@ -117,7 +122,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     if (!ab && !abImp) return;
     const tiri: Record<string, number> = {};
     if (table) for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi);
+    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi, grado);
     else if (imp) await onImprovvisa(imp, chosen, tiri, forza);
     setImp(null);
     setCmd(null);
@@ -289,6 +294,13 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
             </span>
           </div>
           <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
+          {actor && puoFrazionare(actor, ab) && (
+            <label className="row small" style={{ gap: 6 }} title="Frazionamento (D437): lancia a un grado più basso del tuo; vuoto = il tuo grado pieno">
+              <span className="label">Grado di lancio</span>
+              <input className="input num" type="number" inputMode="numeric" min={1} placeholder="il tuo" value={gradoTxt}
+                aria-label="Grado di lancio" onChange={(e) => setGradoTxt(e.target.value)} />
+            </label>
+          )}
           {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
           {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
           {why && <p className="hint warn">{why}</p>}

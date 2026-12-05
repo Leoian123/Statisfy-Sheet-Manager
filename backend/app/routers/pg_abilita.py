@@ -132,6 +132,8 @@ class OvercastIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     overcast: bool | None = None
     backlash_avvenuto: bool | None = None
+    # D438: il livello richiesto di un uso improvvisato, corretto dal Master dopo il lancio (rifà scarto e backlash)
+    livello_lancio: int | None = Field(None, ge=1, le=10000)
 
 
 def _portatore(db: Session, tipo: str, pid: int):
@@ -300,6 +302,11 @@ def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db))
     u = USO.uso(db, uid)
     if u is None:
         raise HTTPException(404, "Uso non trovato.")
+    if data.livello_lancio is not None:
+        try:
+            USO.correggi_livello(db, u, data.livello_lancio)
+        except USO.UsoNonValido as ex:
+            raise HTTPException(422, str(ex)) from None
     if "overcast" in data.model_fields_set and data.overcast is not None:
         USO.correggi_overcast(db, u, data.overcast)
     if "backlash_avvenuto" in data.model_fields_set:

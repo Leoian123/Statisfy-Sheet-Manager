@@ -80,6 +80,8 @@ def _ricariche(p: Character | Npc, _ri: dict, secondi: int, _contesto_id: int) -
     pronte = ricariche.passa(db, p, secondi) if isinstance(p, (Character, Npc)) else []
     # D166: anche la carica sull'istanza di un oggetto si ricarica come ogni ricarica (app/oggetti.py)
     pronte += oggetti.passa_cariche(db, p, secondi)
+    from . import uso  # import locale: D442, le idee improvvisate in ricarica
+    pronte += uso.passa_idee(db, p, secondi)
     return {"pronte": pronte}
 
 

@@ -642,6 +642,11 @@ def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
             if d["codice"] == "HP" and d["di_sistema"]:
                 out.append({**d, "attuale": None, "senza_riga": True,
                             "max": {"base": float(rules.scala_del_livello(e.livello)["hp"]), "termini": []}})
+            elif d["codice"] == "MP" and d["di_sistema"]:  # D435: il Mana dal livello con le derivate
+                out.append(_mana_della_scala(db, None, e.livello, e.creatura.rarita if e.creatura else None))
+            continue
+        if d["codice"] == "MP" and d["di_sistema"] and r.massimo is None and r.attuale is None:
+            out.append(_mana_della_scala(db, r, e.livello, e.creatura.rarita if e.creatura else None))
             continue
         mx = r.massimo if r.massimo is not None else r.attuale
         out.append({**d, "attuale": r.attuale,
@@ -649,16 +654,59 @@ def dell_esemplare(db: Session, e: CreaturaIstanza) -> list[dict]:
     return out
 
 
+def massimo_della_scala(db: Session, d: dict, livello, rarita: str | None = None) -> float:
+    """**Il massimo di una risorsa per chi non ha statistiche, dal livello con le derivate** (D435, l'autore 05/12:
+    il Mana di PNG ed esemplari). La formula della risorsa (`d["max"]`) letta con le statistiche che quel livello
+    darebbe a una scheda: il valore di partenza (`creazione_valore_base`) più l'aumento automatico di ogni livello
+    salito (`livello_aumento_automatico`), uguale per ogni statistica; il massimo di un'altra risorsa citata si legge
+    allo stesso modo. Poi × il moltiplicatore delle creature della rarità (quella del livello, se non è detta), come
+    la vita della scala."""
+    lv = max(1, int(rules.num(livello) or 1))
+    stat = rules.num(rules.regola("creazione_valore_base")) + (lv - 1) * rules.num(rules.regola("livello_aumento_automatico"))
+    defs = {x["id"]: x for x in definizioni(db)}
+
+    def valore(f: dict, giro: frozenset) -> float:
+        v = rules.num(f.get("base"))
+        for t in f.get("termini") or []:
+            div = rules.num(t.get("div")) or 1
+            if t.get("risorsa_id") is not None:
+                altra = defs.get(t["risorsa_id"])
+                if altra is not None and altra["id"] not in giro:
+                    v += valore(altra["max"], giro | {altra["id"]}) * rules.num(t.get("molt")) / div
+            elif t.get("stat_id") is not None:
+                v += stat * rules.num(t.get("molt")) / div
+        return v
+
+    mult = rules.rarity_info(rarita or rules.rarity_for_level(lv))["creature_mult"]
+    return float(rules.clean(round(valore(d["max"], frozenset({d["id"]})) * rules.num(mult), 2)))
+
+
+def _mana_della_scala(db: Session, riga, livello, rarita: str | None = None) -> dict | None:
+    """D435: il Mana di chi non ha statistiche, dal livello; salvo un massimo scritto sulla sua riga."""
+    mp = per_codice(db, "MP")
+    if mp is None:
+        return None
+    mx = riga.massimo if riga is not None and riga.massimo is not None else massimo_della_scala(db, mp, livello, rarita)
+    return {**mp, "attuale": riga.attuale if riga is not None else None, "max": {"base": float(mx), "termini": []},
+            **({} if riga is not None else {"senza_riga": True})}
+
+
 def della_scala(db: Session, p: Npc) -> list[dict]:
     """Le risorse di un PNG senza statistiche (D233): quelle che possiede come ogni PNG (`possedute`, D29), più la
     vita con il massimo della scala del suo livello (`rules.scala_del_livello`) e il valore della sua riga (mai
-    toccata: il massimo)."""
+    toccata: il massimo). **D435**: anche il Mana, dal livello con le derivate (`massimo_della_scala`), salvo un
+    massimo scritto sulla sua riga."""
     hp = per_codice(db, "HP")
-    altre = [r for r in possedute(p, []) if r["id"] != hp["id"]]
-    riga = next((r for r in _righe(db, p) if r.risorsa_id == hp["id"]), None)
+    mp = per_codice(db, "MP")
+    righe = {r.risorsa_id: r for r in _righe(db, p)}
+    altre = [r for r in possedute(p, []) if r["id"] not in (hp["id"], mp["id"] if mp else None)]
+    riga = righe.get(hp["id"])
     vita = {**hp, "attuale": riga.attuale if riga is not None else None,
             "max": {"base": float(rules.scala_del_livello(p.level)["hp"]), "termini": []}}
-    return [vita, *altre]
+    mana = _mana_della_scala(db, righe.get(mp["id"]) if mp else None, p.level)
+    if mana is not None:
+        mana.pop("senza_riga", None)
+    return [vita, *([mana] if mana is not None else []), *altre]
 
 
 def possedute(p: Character | Npc, stats: list[dict]) -> list[dict]:
@@ -680,6 +728,19 @@ def _tocca(p) -> None:
     (una volta sola per salvataggio). L'UPDATE controlla la versione letta: chi arriva secondo riceve 409."""
     if isinstance(p, (Character, Npc)) and inspect(p).persistent and not inspect(p).attrs.version.history.has_changes():
         p.version = (p.version or 0) + 1
+
+
+def piene(p: Character | Npc | CreaturaIstanza) -> None:
+    """**Le risorse piene al massimo di adesso** (D431, il level up): un valore mai toccato vale il massimo, così il
+    massimo nuovo (le statistiche salite) è già quello letto, senza calcolarlo qui."""
+    db = _sessione(p)
+    cambiato = False
+    for riga in _righe(db, p):
+        if riga.attuale is not None:
+            riga.attuale = None
+            cambiato = True
+    if cambiato:
+        _tocca(p)
 
 
 def scrivi(p: Character | Npc, valori: dict, ri: dict) -> bool:

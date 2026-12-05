@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import classi, modificatori, regni, regole, risorse, rules, serialize, statistiche
+from .. import classi, modificatori, regni, regole, risorse, rules, serialize, sessioni, statistiche
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
@@ -112,6 +112,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
     ri = rules_input(c)
     risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
+    sessioni.entra(db, c.id)  # D444: un PG creato a sessione aperta è al tavolo
     return save(db, c, user)
 
 
@@ -262,7 +263,8 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
 def level_up(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il level up. **Il Master sempre; il giocatore solo quando l'EXP lo permette** (prova «Serata» del 05/12, B1):
     ogni livello vale 100% (Progressione §2, `rules.EXP_PER_LIVELLO`), e l'EXP che arriva a 100% fa già salire da sé
-    (`ricompense.dai_exp`). Che cosa resta dell'EXP dopo la salita (oggi 0) è una domanda per l'autore."""
+    (`ricompense.dai_exp`). D431 (l'autore, 05/12): l'avanzo oltre il 100% resta, ricontestualizzato al livello nuovo;
+    le risorse tornano piene al massimo nuovo."""
     c = pg_visibile(db, user, char_id)
     old = c.level
     if old >= MAX_LEVEL:
@@ -271,7 +273,9 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
         raise HTTPException(403, f"Si sale di livello con l'EXP ({rules.fmt_n(rules.EXP_PER_LIVELLO)}%: "
                                  f"{c.name} ne ha {rules.fmt_it(rules.num(c.exp_pct))}%) o per decisione del Master.")
     c.level = old + 1
-    c.exp_pct = 0
+    c.exp_pct = rules.clean(round(rules.avanzo_al_livello(max(0.0, rules.num(c.exp_pct) - rules.EXP_PER_LIVELLO), old,
+                                                          regole.exp(db)), 2))
+    risorse.piene(c)
     stats = statistiche.righe(c)
     for r in stats:
         r["levelup"] = rules.clean(rules.num(r.get("levelup")) + rules.level_up()["auto_per_level"])

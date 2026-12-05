@@ -60,7 +60,8 @@ export interface PorzioneCorpo {
 export interface SessioneTavolo {
   id: number | null; numero: number; ora_inizio: number | null; data: DataLetta | null;
   fine: number | null; data_fine: DataLetta | null; corrente: boolean;
-  /** D406: i PG al tavolo (id); null = la sessione non lo dice (le azioni di gruppo toccano tutti) */
+  /** D406: i PG al tavolo (id); null = la sessione non lo dice (le azioni di gruppo toccano tutti); D444: [] =
+   *  «nessuno al tavolo», uno stato a sé */
   presenti: number[] | null;
 }
 /** D409: il racconto di una sessione. «qualcuno» = chi il PG che guarda non sa che esiste. */
@@ -127,8 +128,8 @@ export const calendarioApi = {
   sessioni: () => request<SessioneTavolo[]>("GET", "/calendario/sessioni"),
   correggiSessione: (numero: number, ora_inizio: number | null) =>
     request<SessioneTavolo[]>("PATCH", `/calendario/sessioni/${numero}`, { ora_inizio }),
-  /** D406: chi è al tavolo (solo il Master); la lista vuota toglie la dichiarazione */
-  presenti: (numero: number, pg_ids: number[]) =>
+  /** D406, D444: chi è al tavolo (solo il Master); null toglie la dichiarazione («tutti»), [] = «nessuno» */
+  presenti: (numero: number, pg_ids: number[] | null) =>
     request<SessioneTavolo[]>("PUT", `/calendario/sessioni/${numero}/presenti`, { pg_ids }),
   /** D409: il racconto della serata; `pg_id` = il PG con cui guardare */
   racconto: (numero: number, pg_id?: number | null) =>

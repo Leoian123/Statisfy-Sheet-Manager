@@ -24,7 +24,9 @@ export interface ActiveStatus {
 }
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
-export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean }
+export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean;
+  /** D433: interrompe il lancio in corso del combattente */
+  interrompi?: boolean }
 /** Un nodo dell'albero fra cui si sceglie il paradigma (D10): un'istanza del catalogo che il personaggio conosce. */
 export interface ParadigmNode {
   id: number; abilita_id: number; nome: string; parent_id: number | null; profondita: number;
@@ -34,6 +36,9 @@ export interface ParadigmNode {
   grado_istanza?: number; istanze?: number; istanza_n?: number;
   /** D81: il nodo è il livello concesso da una fonte, non un'istanza del personaggio */
   concessa?: boolean;
+  /** D428: il grado con cui il nodo agisce, ereditato dagli antenati padroneggiati (Spada X + Iaido I → X; si somma
+   *  solo quando anche il nodo è a X: XX). */
+  grado_agito?: number;
 }
 /** Un albero del paradigma: quello della skill, oppure quello della conoscenza di una sfera dell'incantesimo.
  *  `radice_id` null = il personaggio non ha studiato quella sfera (lancia lo stesso, con grado 0). */
@@ -132,6 +137,8 @@ export interface Combatant {
   mantenuti: { abilita: string; nome?: string; turni: number; bersagli: string[]; resta: number }[];
   azioni: { principale: number; bonus: number; reazione: number };
   abilita: CombatAbility[]; evocazione?: { fonte: string; turni: number };
+  /** D437: può scegliere il grado a cui lanciare (fino al proprio); D439: può improvvisare una reazione. Capacità concesse. */
+  frazionamento?: boolean; reazione_improvvisata?: boolean;
   /** D126: è uscito dallo scontro (fuga o uscita): non è più nell'ordine dei turni né insieme agli altri */
   uscito?: boolean;
   /** D348: un pet in campo, l'id del suo padrone nello stato (lo comanda il giocatore del padrone). */
@@ -146,6 +153,8 @@ export interface Waiting {
   id: string; tipo: "reazione" | "canalizzazione" | "bomba" | "trappola"; fonte?: string; attore?: string;
   /** `abilita` è la chiave dell'abilità, `nome` ciò che si mostra. */
   abilita: string; nome?: string; turni?: number; bersagli?: string[];
+  /** D433: una canalizzazione che è il tempo di lancio di un incantesimo: l'effetto arriva alla fine, si può interrompere */
+  lancio?: boolean; tempo_lancio?: number;
   candidati?: { id: string; nome: string; abilita: string; nome_abilita?: string; bersaglio: boolean }[];
 }
 export interface LogLine { r: number; t: string; k: string }
@@ -196,6 +205,9 @@ export interface BattleCandidates {
 export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string; creatura_id?: number | null }
 
 const enc = encodeURIComponent;
+/** D437: il grado di lancio va nel corpo solo se scelto (il server lo vuole solo da chi ha il frazionamento). */
+export const conGrado = (grado_lancio: number | null | undefined): { grado_lancio?: number } =>
+  grado_lancio != null ? { grado_lancio } : {};
 
 /** D408: una riga dell'EXP che la chiusura dà a un PG (ricalcolata sul suo livello). */
 export interface RigaExp {
@@ -240,11 +252,12 @@ export const battleApi = {
   start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),
   /** `abilita` = la chiave (`CombatAbility.id`); `nodi` = il paradigma scelto (vuoto = predefinito). */
-  preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = []) =>
-    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli, nodi }),
+  /** `grado_lancio` (D437): il grado a cui lanciare, per chi ha il frazionamento; null = il proprio. */
+  preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = [], grado_lancio: number | null = null) =>
+    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli, nodi, ...conGrado(grado_lancio) }),
   act: (id: number, version: number, attore: string, abilita: string, bersagli: string[],
-        tiri: Record<string, number> = {}, forza = false, nodi: number[] = []) =>
-    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza, nodi }),
+        tiri: Record<string, number> = {}, forza = false, nodi: number[] = [], grado_lancio: number | null = null) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio) }),
   /** D401: un incantesimo dato al momento, al posto di `abilita`. L'anteprima è di tutti; l'azione la fa il Master. */
   previewImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
     request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, improvvisato, bersagli }),

@@ -12,7 +12,9 @@ cominciata** (`SessioneTavolo`, revisione 0093). Il tempo del tavolo resta fuori
 - **Chi è al tavolo** (D406, revisione 0100): il Master dice quali PG sono presenti quando apre la sessione (senza
   dirlo restano quelli della sessione prima) e lo cambia durante (`imposta_presenti`). Le azioni di gruppo (il riposo
   del gruppo, il tempo che passa per «il gruppo», «tutti» in uno scontro) leggono i presenti (`presenti`). Una
-  sessione che non lo ha detto (nessuna riga) fa come prima: `presenti` è None.
+  sessione che non lo ha detto fa come prima: `presenti` è None. **D444 (l'autore, 05/12)**: «nessuno al tavolo» è uno
+  stato a sé (la presenza dichiarata e vuota, `SessioneTavolo.presenza_dichiarata`, revisione 0103): «tutti» vale solo
+  se la presenza non è mai stata dichiarata; un PG creato a sessione aperta entra fra i presenti (`entra`).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -94,8 +96,10 @@ def _riga(db: Session, numero: int) -> SessioneTavolo | None:
     return db.scalar(select(SessioneTavolo).where(SessioneTavolo.numero == numero))
 
 
-def _scrivi_presenti(db: Session, r: SessioneTavolo, ids: list[int]) -> None:
-    voluti = list(dict.fromkeys(int(i) for i in ids))
+def _scrivi_presenti(db: Session, r: SessioneTavolo, ids: list[int] | None) -> None:
+    """Scrive chi è al tavolo; None toglie la dichiarazione (la sessione non lo dice più), [] è «nessuno» (D444)."""
+    r.presenza_dichiarata = ids is not None
+    voluti = list(dict.fromkeys(int(i) for i in ids or []))
     for x in db.scalars(select(SessionePresenza).where(SessionePresenza.sessione_id == r.id)):
         if x.pg_id not in voluti:
             db.delete(x)
@@ -106,19 +110,31 @@ def _scrivi_presenti(db: Session, r: SessioneTavolo, ids: list[int]) -> None:
 
 def presenza(db: Session, numero: int | None = None) -> list[int] | None:
     """Gli id dei PG presenti nella sessione `numero` (None = quella in corso), in ordine di id; None se la sessione
-    non ha detto chi c'è."""
+    non ha detto chi c'è; [] se ha detto «nessuno» (D444)."""
     r = _riga(db, corrente(db) if numero is None else numero)
-    if r is None:
+    if r is None or not r.presenza_dichiarata:
         return None
-    ids = sorted(db.scalars(select(SessionePresenza.pg_id).where(SessionePresenza.sessione_id == r.id)))
-    return ids or None
+    return sorted(db.scalars(select(SessionePresenza.pg_id).where(SessionePresenza.sessione_id == r.id)))
 
 
-def imposta_presenti(db: Session, numero: int, ids: list[int]) -> list[int] | None:
-    """Il Master scrive chi è al tavolo in una sessione già cominciata (vuoto = la sessione non lo dice più)."""
+def entra(db: Session, pg_id: int) -> None:
+    """D444: un PG creato a sessione aperta entra fra i presenti, se la sessione dice chi c'è (se non lo dice, è già
+    fra «tutti»)."""
+    r = _riga(db, corrente(db))
+    if r is None or not r.presenza_dichiarata:
+        return
+    if db.scalar(select(SessionePresenza.id).where(SessionePresenza.sessione_id == r.id,
+                                                   SessionePresenza.pg_id == pg_id)) is None:
+        db.add(SessionePresenza(sessione_id=r.id, pg_id=pg_id))
+        db.flush()
+
+
+def imposta_presenti(db: Session, numero: int, ids: list[int] | None) -> list[int] | None:
+    """Il Master scrive chi è al tavolo in una sessione già cominciata: [] = nessuno (D444), None = la sessione non lo
+    dice più («tutti»)."""
     if not 1 <= numero <= corrente(db):
         raise SessioneNonTrovata(f"La sessione {numero} non c'è ancora (siamo alla {corrente(db)}).")
-    _controlla_pg(db, ids)
+    _controlla_pg(db, ids or [])
     r = _riga(db, numero)
     if r is None:
         r = SessioneTavolo(numero=numero, ora_inizio=None)

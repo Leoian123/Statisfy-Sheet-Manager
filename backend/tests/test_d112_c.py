@@ -181,13 +181,17 @@ def test_a_valueless_row_takes_the_intensity_from_the_grant(client, master, p1):
     [x] = [x for x in riga(c, "STR")["modificatori"]["applicati"] if x["nome"] == "Vigore"]
     assert (x["effetto"], x["concessa_da"], x["concessa_da_tipo"]) == ("+20", "Braccio di ferro", "titolo")
     togli_titolo(client, master, kid, tid)
-    # senza `valore` non dà nulla, e la spiegazione lo dice
+    # D443: senza `valore` vale la regola `intensita_partenza` (1)
     t2 = titolo(client, master, "Braccio stanco", concessioni=[{"oggetto_id": vigore, "vincolata": True}])["id"]
     dai_titolo(client, master, kid, t2)
+    assert scheda(client, p1, kid)["totals"]["STR"] == prima + 1
+    # con la regola a 0 non dà nulla, e la spiegazione lo dice
+    assert client.put("/api/regole/intensita_partenza", json={"valore": 0}, headers=master).status_code == 200
     c = scheda(client, p1, kid)
     assert c["totals"]["STR"] == prima
     [x] = [x for x in riga(c, "STR")["modificatori"]["scartati"] if x["nome"] == "Vigore"]
     assert "manca l'intensità" in x["motivo"] and x["concessa_da"] == "Braccio stanco"
+    assert client.put("/api/regole/intensita_partenza", json={"valore": 1}, headers=master).status_code == 200
     # un'intensità che non è un numero è rifiutata
     r = client.post("/api/titoli", json={"nome": "Storto", "concessioni": [
         {"oggetto_id": vigore, "vincolata": True, "parametri": {"valore": "tanto"}}]}, headers=master)

@@ -31,7 +31,10 @@ function abilitaScelte(albero: ParadigmTree, scelti: number[]): ParadigmNode[] {
 
 /** Il grado con cui si usa quell'albero: quello dell'abilità del nodo scelto, o la somma delle abilità combinate. */
 export function gradoDi(albero: ParadigmTree, scelti: number[]): number {
-  return abilitaScelte(albero, scelti).reduce((s, n) => s + n.grado, 0);
+  const scelte = abilitaScelte(albero, scelti);
+  // D428: il server dice il grado con cui agisce ogni nodo (ereditato dagli antenati); i rami fratelli non si sommano
+  if (scelte.length && scelte.every((n) => n.grado_agito != null)) return Math.max(...scelte.map((n) => n.grado_agito as number));
+  return scelte.reduce((s, n) => s + n.grado, 0);
 }
 
 /** Quel nodo si può aggiungere a quelli già scelti nel suo albero? Solo se lui e gli altri sono padroneggiati.

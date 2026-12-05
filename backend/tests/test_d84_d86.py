@@ -95,11 +95,11 @@ def test_d84_casting_with_the_specialization_applies_the_passive_of_vis_and_uses
     dardo = dai(client, master, dardo_arcano(client, master))["id"]
     p = stima(client, master, dardo, [ramo])
     assert p["danno"] == [15, 15]                                         # 10 + la passiva di Vis
-    # D396: il ramo di una sfera somma la sfera padroneggiata (X) ai suoi gradi (II)
-    assert [(a["nodi"], a["grado"]) for a in p["paradigma"]["alberi"]] == [([ramo], 12)]
+    # D428 (corregge D396): il ramo non padroneggiato prende in prestito il grado della sfera padroneggiata (X)
+    assert [(a["nodi"], a["grado"]) for a in p["paradigma"]["alberi"]] == [([ramo], 10)]
     with SessionLocal() as db:
         par = USO.paradigma(db, db.get(Character, 1), db.get(PgAbilita, dardo), [ramo])
-        assert par["sfere"] == {str(sfera(cat(client, master), "Vis")): 12} and vis in par["attivi"]
+        assert par["sfere"] == {str(sfera(cat(client, master), "Vis")): 10} and vis in par["attivi"]
     # l'uso si registra solo sul nodo scelto: l'antenato non riceve storico
     usa(client, master, dardo, [ramo])
     ab = {a["id"]: a for a in conosciute(client, master)}
@@ -129,9 +129,9 @@ def test_d84_the_whole_chain_of_ancestors_applies_but_not_siblings_nor_descendan
         assert set(USO.paradigma(db, pg, r)["attivi"]) == {d(dardo), vis}
         assert set(USO.paradigma(db, pg, r, [onde])["attivi"]) == {d(dardo), d(onde), d(fq), vis}
     # combinare due nodi a X resta un'altra cosa: aggiunge la somma dei gradi (e valgono le passive di entrambi);
-    # D396: più la sfera madre padroneggiata, una volta (X + X + X)
+    # D428 (corregge D396): i rami fratelli non si sommano fra loro; ognuno a X somma la madre a X (X + X = XX)
     p = stima(client, master, dardo, [fq, termo])
-    assert p["danno"] == [122, 122] and p["paradigma"]["alberi"][0]["grado"] == 30
+    assert p["danno"] == [122, 122] and p["paradigma"]["alberi"][0]["grado"] == 20
     # l'uso si registra solo sul nodo scelto: nessun antenato riceve storico
     usa(client, master, dardo, [onde])
     ab = {a["id"]: a for a in conosciute(client, master)}

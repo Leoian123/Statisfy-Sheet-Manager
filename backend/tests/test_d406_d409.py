@@ -77,8 +77,10 @@ def test_la_sessione_sa_chi_e_al_tavolo(client, master, p1):
     assert _sessione(client, master, 16)["presenti"] == [1, 2]
     _ok(client.post("/api/campaign/session", json={"presenti": [3]}, headers=master))
     assert _sessione(client, master, 17)["presenti"] == [3] and _sessione(client, master, 16)["presenti"] == [1, 2]
-    # la lista vuota toglie la dichiarazione
+    # D444: la lista vuota è «nessuno al tavolo», uno stato a sé; null toglie la dichiarazione («tutti»)
     _ok(client.put(f"{C}/sessioni/17/presenti", json={"pg_ids": []}, headers=master))
+    assert _sessione(client, master, 17)["presenti"] == []
+    _ok(client.put(f"{C}/sessioni/17/presenti", json={"pg_ids": None}, headers=master))
     assert _sessione(client, master, 17)["presenti"] is None
 
 
@@ -159,13 +161,15 @@ def test_lo_scontro_chiuso_da_exp_e_bottino_una_volta(client, master, p2):
     assert [(r["pg_id"], r["pct"]) for r in pv["exp"]] == [(aria, 3)]
     pelle = next(x for x in pv["bottino"] if x["nome"] == "Pelle di topo")
     assert {x["nome"] for x in pv["bottino"]} == {"Pelle di topo"}  # il lupo non è caduto: la sua borsa resta sua
-    # i presenti: Aria non è al tavolo → il bottino non le va
+    # i presenti: chi non è al tavolo e non ha combattuto non prende il bottino; D434: Aria non è al tavolo ma ha
+    # combattuto, e lo prende
     _ok(client.put(f"{C}/sessioni/15/presenti", json={"pg_ids": [1]}, headers=master))
     corpo = {"nemici": [{"cid": nem["Topo gigante"]}, {"cid": nem["Lupo di prateria"], "inerme": True}],
              "bottino": [{"a": aria, "istanza_id": pelle["istanza_id"]}, {"a": aria, "oggetto_id": _oggetto("Carne"),
                                                                           "quantita": 2}]}
-    assert "al tavolo" in _ok(client.post(f"{S}/{sid}/ricompense", json=corpo, headers=master), 422)["detail"]
-    _ok(client.put(f"{C}/sessioni/15/presenti", json={"pg_ids": [1, aria]}, headers=master))
+    altro = {**corpo, "bottino": [{"a": 2, "oggetto_id": _oggetto("Carne")}]}
+    assert "al tavolo" in _ok(client.post(f"{S}/{sid}/ricompense", json=altro, headers=master), 422)["detail"]
+    assert aria in [d["id"] for d in _ok(client.get(f"{S}/{sid}/ricompense", headers=master))["destinatari"]]
     out = _ok(client.post(f"{S}/{sid}/ricompense", json=corpo, headers=master))
     # topo 3% + lupo inerme (3 + 2 livelli = 5%, metà) 2,5% = 5,5%
     assert [(r["pg_id"], r["pct"]) for r in out["exp"]] == [(aria, 5.5)]

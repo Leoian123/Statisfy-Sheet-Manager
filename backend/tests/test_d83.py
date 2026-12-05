@@ -59,7 +59,8 @@ def test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability(client, mast
     d = next(a for a in cat["abilita"] if a["id"] == inc)
     assert (d["nome"], d["tipo"], d["flags"], d["descrizione"]) == ("Incantatore", "passiva", [FLAG], abilita.SEED_INCANTATORE["descrizione"])
     # D112: fra i flag di una passiva ci sono anche i comportamenti, che gli status danno concedendo la passiva
-    assert cat["flag"] == [{"v": f, "nome": catalogo.FLAGS[f]} for f in (FLAG, *catalogo.COMPORTAMENTI_ABILITA)]
+    assert cat["flag"] == [{"v": f, "nome": catalogo.FLAGS[f]}  # D437, D439: due capacità concesse
+                           for f in (FLAG, "frazionamento", "reazione_improvvisata", *catalogo.COMPORTAMENTI_ABILITA)]
     assert [a["nome"] for a in cat["abilita"] if FLAG in a["flags"]] == ["Incantatore"]
     # «Mago» la concede, non vincolata (D80: predefinito); nessuna classe ha flag
     m = next(k for k in client.get(K, headers=master).json()["classi"] if k["nome"] == "Mago")

@@ -1698,7 +1698,7 @@ class RollNodo(Base):
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta", "tetto")  # D395: `tetto`, applicato per ultimo
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                          "intensita_status", "contributo", "rischio_backlash")
+                          "intensita_status", "contributo", "rischio_backlash", "tempo_lancio")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
@@ -1725,6 +1725,9 @@ _BERSAGLIO_COERENTE = (
     "AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR "
     # D391: i punti di rischio di backlash di chi lancia (nessuna colonna di bersaglio)
     "(bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "AND parametro IS NULL AND abilita_id IS NULL) OR "
+    # D433: il tempo di lancio degli incantesimi di chi lancia, in turni (nessuna colonna di bersaglio)
+    "(bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL)")
 
 
@@ -3193,6 +3196,10 @@ class SessioneTavolo(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     numero: Mapped[int] = mapped_column(Integer, nullable=False, unique=True)
     ora_inizio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D444 (revisione 0103): la sessione ha detto chi è al tavolo. Vera e senza righe di presenza = «nessuno al
+    # tavolo»; falsa = non dichiarata («tutti»)
+    presenza_dichiarata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                                      server_default="0")
 
 
 class SessionePresenza(Base):

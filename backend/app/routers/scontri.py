@@ -45,6 +45,7 @@ from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
 from .. import visione
+from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
 from .. import uso as USO
@@ -117,6 +118,7 @@ class ActionIn(_ConAbilita):
     abilita: str = Field("", max_length=120)  # la chiave dell'abilità nello stato (`abilita[..].id`)
     improvvisato: dict[str, Any] | None = None  # D401
     nodi: list[int] = Nodi  # il paradigma (D10): i nodi con cui la esegue; vuoto = quelli predefiniti
+    grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437: con la capacità di frazionare il grado
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     forza: bool = False
@@ -128,6 +130,7 @@ class PreviewIn(_ConAbilita):
     abilita: str = Field("", max_length=120)
     improvvisato: dict[str, Any] | None = None  # D401
     nodi: list[int] = Nodi
+    grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437
     bersagli: list[str] = Field(default_factory=list, max_length=20)
 
 
@@ -137,7 +140,9 @@ class ReactIn(BaseModel):
     finestra: str = Id
     attore: str | None = Field(None, max_length=40)
     abilita: str | None = Field(None, max_length=120)
+    improvvisato: dict[str, Any] | None = None  # D439: con la capacità di improvvisare una reazione
     nodi: list[int] = Nodi
+    grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
 
@@ -162,6 +167,7 @@ class AdjustIn(VersionIn):
     remove_status: str | None = Field(None, max_length=80)
     rimuovi_istanza: int | None = None
     vivo: bool | None = None
+    interrompi: bool = False  # D433: il Master interrompe ciò che il combattente canalizza o sta lanciando
 
 
 def now() -> str:
@@ -289,6 +295,7 @@ def pull(db: Session, state: dict) -> list[PM.Caricato]:
     scudo speso, copie e cariche degli oggetti) per «Annulla» (D228). Ritorna i portatori caricati, per `push`."""
     state["codici_risorse"] = risorse.codici(db)
     state["catalogo_status"] = status.per_scontro(db)
+    state["strutturato"] = True  # D433: è uno scontro strutturato (anche uno aperto prima della 0103)
     cs = PM.caricati_di(db, state)
     for c in cs:
         PM.rileggi(db, state, c)
@@ -520,13 +527,14 @@ def _owns(state: dict, user: User, db: Session, cid: str):
         raise HTTPException(403, "Puoi agire solo con i tuoi personaggi.")
 
 
-def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, nodi: list[int]):
+def _paradigma(db: Session, state: dict, cid: str | None, abilita: str | None, nodi: list[int],
+               grado_lancio: int | None = None):
     """L'istanza del catalogo che il combattente sta per usare e il paradigma verificato (D10): (istanza, paradigma),
     come nel gesto unico (`gesto.paradigma`). (None, None) se l'abilità non è un'istanza del catalogo."""
     cb = (state.get("combattenti") or {}).get(str(cid or ""))
     p = SI.portatore(db, status.portatore_di(cb)) if cb is not None else None
     try:
-        return G.paradigma(db, p, cb or {"nome": ""}, abilita, nodi)
+        return G.paradigma(db, p, cb or {"nome": ""}, abilita, nodi, grado_lancio)
     except G.GestoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
 
@@ -587,8 +595,14 @@ def _esito(res: dict, vista: E.Vista | None = None) -> str:
     return " ".join(E.testi(res.get("eventi") or [], False, vista))
 
 
+def _vite(state: dict, ids) -> dict[str, float]:
+    """La vita dei combattenti indicati adesso (D442: prima del lancio, per sapere che cosa il lancio ha cambiato)."""
+    cs = state.get("combattenti") or {}
+    return {cid: rules.num(cs[cid].get("hp")) for cid in dict.fromkeys(ids or []) if cid in cs}
+
+
 def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str], res: dict, utente: int,
-              attore: str | None = None, improvvisato: dict | None = None):
+              attore: str | None = None, improvvisato: dict | None = None, vite_prima: dict | None = None):
     """Scrive l'uso nello storico (D2) e ne tiene l'id nello stato dello scontro: «Annulla» toglie gli usi che lo
     stato tornato indietro non conosce. Con il backlash che il motore ha tirato per il lancio di `attore` (D391).
     D401: un incantesimo improvvisato si registra con la sua definizione in linea, senza istanza."""
@@ -599,6 +613,13 @@ def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str],
         u = USO.registra_improvvisato(db, SI.portatore(db, status.portatore_di(cb)), improvvisato, par, **kw)
     else:
         u = USO.registra(db, r, par, **kw)
+    if u.backlash and vite_prima:
+        # D442: la vita che il lancio ha cambiato a ogni bersaglio; una correzione del backlash la riscala da sola
+        cs = state.get("combattenti") or {}
+        u.backlash = {**u.backlash, "bersagli_vita": [
+            {"portatore": status.portatore_di(cs[cid]), "nome": cs[cid].get("nome") or "",
+             "vita": round(rules.num(cs[cid].get("hp")) - hp, 6)}
+            for cid, hp in vite_prima.items() if cid in cs and status.portatore_di(cs[cid])]}
     state.setdefault("usi_abilita", []).append(u.id)
     return u
 
@@ -677,7 +698,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     return out(s, user, db)
 
 
-def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi: list[int], abilita: str):
+def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi: list[int], abilita: str,
+                  grado_lancio: int | None = None):
     """D401: l'incantesimo improvvisato entra nello stato come un'abilità di chi lancia, con una chiave nuova
     (`imp:<n>`): ci resta per ciò che dura (una finestra di reazione, un effetto mantenuto), ma non si offre come
     abilità da usare. Ritorna (la chiave, l'istanza (None), il paradigma, la definizione). Senza `raw` è l'abilità di
@@ -685,14 +707,15 @@ def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi:
     if raw is None:
         if abilita.startswith(USO.PREFISSO_IMPROVVISATO):
             raise HTTPException(422, "Un incantesimo improvvisato si usa una volta: improvvisalo di nuovo.")
-        r, par = _paradigma(db, state, attore, abilita, nodi)
+        r, par = _paradigma(db, state, attore, abilita, nodi, grado_lancio)
         return abilita, r, par, None
     cb = (state.get("combattenti") or {}).get(attore)
     p = SI.portatore(db, status.portatore_di(cb)) if cb is not None and status.portatore_di(cb) else None
     if p is None:
         raise HTTPException(422, "Improvvisa un incantesimo un personaggio, un PNG o un esemplare.")
     try:
-        d, par, ab = IMP.prepara(db, p, raw, nodi, E.new_id(state, USO.PREFISSO_IMPROVVISATO), cb)
+        d, par, ab = IMP.prepara(db, p, raw, nodi, E.new_id(state, USO.PREFISSO_IMPROVVISATO), cb,
+                                 grado_lancio=grado_lancio)
     except IMP.ImprovvisatoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
     cb.setdefault("abilita", []).append(ab)
@@ -706,7 +729,8 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     state = copy.deepcopy(s.state)
     _owns(state, user, db, data.attore)
     cs = pull(db, state)
-    abilita, _, par, _ = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita)
+    abilita, _, par, _ = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
+                                            data.grado_lancio)
     azione = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": user.role == "master",
               **({"uso": par["_uso"]} if par else {})}
     avviso = None
@@ -743,13 +767,15 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     _cariche(db, data.abilita)
-    abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita)
+    abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
+                                            data.grado_lancio)
+    vite = _vite(state, data.bersagli)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
     _azione_fatta(db, state, data.attore)
     u = None
     if par is not None:
-        u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore, d_imp)
+        u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore, d_imp, vite)
         if res.get("esito") == "reazione":  # l'abilità è stata pagata ma non ancora eseguita: l'esito arriva dopo
             res["finestra"]["uso_id"] = u.id
     # D403: chi è nello scontro vede lanciare l'incantesimo (ciò che la visione gli lascia vedere)
@@ -760,6 +786,19 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     _consuma(db, state, data.abilita)
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res), come=data.attore)
+
+
+FLAG_REAZIONE_IMPROVVISATA = "reazione_improvvisata"
+
+
+def _reazione_improvvisata(db: Session, state: dict, attore: str) -> None:
+    """**Improvvisare una reazione** (D439): di base no; lo può chi possiede un'abilità con il flag
+    `reazione_improvvisata` (una passiva concessa da un talento, una specializzazione, uno status…)."""
+    cb = (state.get("combattenti") or {}).get(attore) or {}
+    p = SI.portatore(db, status.portatore_di(cb)) if status.portatore_di(cb) else None
+    if p is None or not PA.ha_flag(db, p, FLAG_REAZIONE_IMPROVVISATA):
+        raise HTTPException(422, f"{cb.get('nome') or 'Chi reagisce'} non può improvvisare una reazione: serve "
+                                 "un'abilità che lo conceda.")
 
 
 def _azione_fatta(db: Session, state: dict, attore: str | None) -> None:
@@ -794,23 +833,37 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     elif user.role != "master" and w["attore"] not in mine and not any(c["id"] in mine for c in w["candidati"]):
         raise HTTPException(403, "Non puoi chiudere questa finestra.")
     regole.controlla_tiri(db, user.role, data.tiri)
+    if data.improvvisato is not None:
+        if not data.attore:
+            raise HTTPException(422, "Indica chi reagisce con l'incantesimo improvvisato.")
+        try:
+            IMP.puo_applicare(user)  # D401: il livello richiesto lo giudica il Master
+        except IMP.NonPermesso as ex:
+            raise HTTPException(403, str(ex)) from None
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     if data.attore:
         _cariche(db, data.abilita)
         if (data.abilita or "").startswith(USO.PREFISSO_IMPROVVISATO):
             raise HTTPException(422, "Un incantesimo improvvisato si usa una volta: improvvisalo di nuovo.")
-    r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi) if data.attore else (None, None)
-    react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
+    abilita, r, par, d_imp = data.abilita, None, None, None
+    if data.improvvisato is not None:
+        _reazione_improvvisata(db, state, data.attore)
+        abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, "",
+                                               data.grado_lancio)
+    elif data.attore:
+        r, par = _paradigma(db, state, data.attore, data.abilita, data.nodi, data.grado_lancio)
+    react = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
              **({"uso": par["_uso"]} if par else {})} if data.attore else None
+    vite = _vite(state, data.bersagli or [w["attore"]])
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
     u = None
     if par is not None:
-        u = _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id, data.attore)
+        u = _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id, data.attore, d_imp, vite)
     if data.attore:
         _azione_fatta(db, state, data.attore)
         # D403 (prova «Regole» del 05/12, B5): anche una reazione si vede lanciare, come un'azione
-        ab = E.ability(state["combattenti"][data.attore], data.abilita or "")
+        ab = E.ability(state["combattenti"][data.attore], abilita or "")
         if ab is not None:
             IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
                                 uso_id=u.id if u is not None else None, scontro_id=s.id)
@@ -895,6 +948,11 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             parts.append(f"rimosso {data.remove_status}")
             if all(x.get("nascosto") for x in via):
                 riservate.append(parts[-1])
+    if data.interrompi:
+        nomi = E.interrompi_lancio(state, cid)
+        if not nomi:
+            raise HTTPException(409, f"{c['nome']} non sta canalizzando né lanciando nulla.")
+        parts.append("interrotto " + ", ".join(n for n in nomi if n))
     caduta = None
     if data.vivo is None and data.hp is not None and rules.num(c.get("hp")) <= 0 and c.get("vivo", True):
         # prova «Regole» del 05/12, Q5: il Master scrive la vita (un dato), il motore ne ricava lo stato: chi arriva a
@@ -1191,6 +1249,8 @@ class NemicoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     cid: str = Id
     inerme: bool = False
+    fuggito: bool | None = Field(None, description="D430: fuggito (dà la parte `exp_fuggiti_fattore`); "
+                                 "vuoto = come dice lo scontro (uscito senza essere a terra)")
 
 
 class BottinoIn(BaseModel):
