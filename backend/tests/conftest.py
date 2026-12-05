@@ -442,6 +442,11 @@ PASSIVE_BACKLASH = ("Protezione dal backlash",)
 ABILITA_MAGO = ("Dardo arcano", "Nucleo magico")
 # D407 (revisione 0100): le abilità di partenza di Guerriero, Ladro e Chierico, il bestiario minimo e i suoi drop
 ABILITA_PARTENZA = ("Attacco Possente", "Colpo Furtivo", "Cura Minore")
+# D455, D456 (revisione 0105): l'attacco delle armi e le passive dei bonus della dotazione iniziale
+ABILITA_OGGETTI = ("Colpo d'arma", "Armatura di Cuoio Rinforzato", "Vesti Sacre", "Scudo di Legno",
+                   "Armatura di Cuoio Morbido", "Daga Affilata", "Bastone di Frassino")
+# D459 (revisione 0105): il kit comune che le quattro classi di partenza consegnano alla nascita, oltre alla dotazione
+KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria")
 BESTIARIO_SEED = ("Topo gigante", "Lupo di prateria", "Lupo capobranco", "Cinghiale", "Goblin esploratore",
                   "Custode d'ossa")
 OGGETTI_BESTIARIO = ("Pelle di topo", "Pelle di lupo", "Carne", "Zanna di cinghiale", "Mappa grezza")

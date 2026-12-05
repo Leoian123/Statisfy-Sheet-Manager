@@ -205,13 +205,15 @@ def test_an_item_definition_is_a_catalog_entry_that_can_be_a_source(client, mast
 def test_master_gives_stackable_items_into_one_instance(client, master):
     pid = pg_id(client, master, "Kelvin")
     c = moneta(client, master)["id"]
+    # D459 (revisione 0105): i PG d'esempio hanno già le corone del kit comune
+    prima = next(o for o in sezione(client, master)["oggetti"] if o["id"] == c)["copie"]
     a = dai(client, master, c, "pg", pid, 20)
     b = dai(client, master, c, "pg", pid, 5)
     assert a["ids"] == b["ids"]
     pila = next(x for x in istanze(client, master, "pg", pid) if x["oggetto_id"] == c)
     assert pila["quantita"] == 20 + 5 and pila["nome"] == "Corona" and pila["indossata"] == []
     # nel catalogo le copie nel mondo sono le quantità, non le pile
-    assert next(o for o in sezione(client, master)["oggetti"] if o["id"] == c)["copie"] == 25
+    assert next(o for o in sezione(client, master)["oggetti"] if o["id"] == c)["copie"] == prima + 25
     # la scheda mostra le istanze, per id
     sch = client.get(f"/api/characters/{pid}", headers=master).json()
     assert [x["id"] for x in sch["oggetti"]] == [x["id"] for x in istanze(client, master, "pg", pid)]
@@ -334,14 +336,15 @@ def test_sheet_has_no_written_inventory_or_coins(client, master):
 
 
 def test_new_character_starts_with_the_class_items_only(client, p2):
-    from conftest import id_classe, id_regno
+    from conftest import KIT_COMUNE, id_classe, id_regno
     body = {"name": "Brina", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
             "regno_id": id_regno("valeria")}
     r = client.post("/api/characters", json=body, headers=p2)
     assert r.status_code == 201, r.text
-    # D170 (pacchetto B): solo l'equipaggiamento iniziale della classe, che è una concessione di oggetti; niente monete
-    assert sorted(x["nome"] for x in r.json()["oggetti"]) == ["Armatura di Cuoio Rinforzato", "Scudo di Legno",
-                                                               "Spada di Ferro"]
+    # D170 (pacchetto B): solo l'equipaggiamento iniziale della classe, che è una concessione di oggetti; dalla
+    # revisione 0105 (D459) anche il kit comune, con le sue 20 corone
+    assert sorted(x["nome"] for x in r.json()["oggetti"]) == sorted(["Armatura di Cuoio Rinforzato", "Scudo di Legno",
+                                                                      "Spada di Ferro", *KIT_COMUNE])
 
 
 def test_preview_refuses_item_fields(client, master):

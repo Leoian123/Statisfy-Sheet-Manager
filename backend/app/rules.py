@@ -1413,6 +1413,25 @@ def weapon_base_mid(rarity: str) -> float:
     return a if b is None else (a + b) / 2
 
 
+def arma_della_rarita(rarita: Any) -> list[float] | None:
+    """D456: il danno base di un'arma di quella rarità, dal catalogo delle rarità (D413): [arma_base_min,
+    arma_base_max], con la massima uguale alla minima se la scala è aperta in alto. None se non è una rarità."""
+    k = rarita_chiave(rarita)
+    if k is None:
+        return None
+    a, b = rarity_info(k)["weapon_base"]
+    return [a, a if b is None else b]
+
+
+def valore_della_rarita(rarita: Any) -> float | int | None:
+    """D457: il valore, in corone, di un oggetto di quella rarità che non scrive il suo (`rarita.valore_oggetto`).
+    None se non è una rarità o se la rarità non lo dice."""
+    k = rarita_chiave(rarita)
+    r = next((x for x in scala_rarita() if x["chiave"] == k), None) if k else None
+    v = (r or {}).get("valore_oggetto")
+    return None if v is None else clean(num(v))
+
+
 def weapon_base_range(rarity: str) -> str:
     a, b = rarity_info(rarity)["weapon_base"]
     return f"{fmt_n(a)}+" if b is None else f"{fmt_n(a)}–{fmt_n(b)}"

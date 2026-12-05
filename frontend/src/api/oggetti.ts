@@ -27,6 +27,11 @@ export interface DefinizioneOggetto {
   slot_incantesimi?: number | null;
   /** D447: la rarità (chiave di una rarità del catalogo); null = non detta */
   rarita?: string | null; rarita_nome?: string | null;
+  /** D456: il danno base dell'arma scritto; null = dalla rarità */
+  danno_base?: number | null;
+  /** D456, D457: ciò che vale davvero (scritto, o dalla rarità) e i campi che vengono dalla rarità */
+  effettivi?: { valore: number | null; arma: number[] | null };
+  dalla_regola?: ("valore" | "arma")[];
   /** quante istanze ne esistono */
   copie: number; archiviata: boolean;
   /** pacchetto B: ciò che concede e le statistiche che dà, ognuna con «quando vale» (D164); l'uso (D166) */
@@ -64,7 +69,7 @@ export interface OggettoCorpo {
   nome?: string; descrizione?: string | null; categorie?: number[]; slot?: SlotKey[][];
   requisiti?: { statistica_id: number; valore: number }[]; livello_richiesto?: number | null; valore?: number | null;
   peso?: number | null; durabilita_max?: number | null; impilabile?: boolean; alias?: string[];
-  slot_incantesimi?: number | null; rarita?: string | null;
+  slot_incantesimi?: number | null; rarita?: string | null; danno_base?: number | null;
 }
 export type TipoPortatore = "pg" | "npc" | "creatura";
 export interface IstanzeDi { tipo: TipoPortatore; id: number; istanze: IstanzaOggetto[] }

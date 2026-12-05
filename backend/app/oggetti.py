@@ -377,7 +377,8 @@ def _rarita(v) -> str | None:
 def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=(), slot=(), requisiti=(),
          livello_richiesto: int | None = None, valore: float | None = None, peso: float | None = None,
          durabilita_max: int | None = None, impilabile: bool = False, alias=(), creata_da: int | None = None,
-         abbozzo: bool = False, slot_incantesimi: int | None = None, rarita: str | None = None) -> Oggetto:
+         abbozzo: bool = False, slot_incantesimi: int | None = None, rarita: str | None = None,
+         danno_base: float | None = None) -> Oggetto:
     """Nuova definizione di oggetto nel catalogo (D163). Bastano id e nome (D6): ogni altro campo vuoto = non definito.
     `abbozzo`: nata al volo da un nome scritto altrove, resta da completare finché non la si modifica."""
     alternative, req = _slot(slot), _requisiti(db, requisiti)
@@ -385,7 +386,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=()
              "valore": _numero(valore, "Valore"), "peso": _numero(peso, "Peso"),
              "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1),
              "slot_incantesimi": _numero(slot_incantesimi, "Slot per gli incantesimi", intero=True, minimo=1),
-             "rarita": _rarita(rarita)}
+             "rarita": _rarita(rarita), "danno_base": _numero(danno_base, "Danno base")}
     voce = _voce(catalogo.crea, db, TIPO_OGGETTO, nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     o = Oggetto(voce_id=voce.id, impilabile=bool(impilabile), voce=voce, **campi)
@@ -400,7 +401,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=()
 
 def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, categorie=_MANCA, slot=_MANCA,
              requisiti=_MANCA, livello_richiesto=_MANCA, valore=_MANCA, peso=_MANCA, durabilita_max=_MANCA,
-             impilabile=_MANCA, alias=_MANCA, slot_incantesimi=_MANCA, rarita=_MANCA) -> Oggetto:
+             impilabile=_MANCA, alias=_MANCA, slot_incantesimi=_MANCA, rarita=_MANCA, danno_base=_MANCA) -> Oggetto:
     """Cambia una definizione: le istanze la indicano per id e la seguono (D1, D6). Un'istanza indossata in
     un'alternativa di slot che non c'è più torna nella borsa."""
     o = _oggetto(db, oggetto_id)
@@ -449,6 +450,8 @@ def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, c
         o.slot_incantesimi = _numero(slot_incantesimi, "Slot per gli incantesimi", intero=True, minimo=1)
     if rarita is not _MANCA:  # D447
         o.rarita = _rarita(rarita)
+    if danno_base is not _MANCA:  # D456: vuoto = dalla rarità
+        o.danno_base = _numero(danno_base, "Danno base")
     catalogo.definisci(db, o.voce)
     db.flush()
     return o
@@ -511,6 +514,8 @@ def definizioni(db: Session, ids=None) -> list[dict]:
              "durabilita_max": o.durabilita_max, "impilabile": bool(o.impilabile),
              "slot_incantesimi": o.slot_incantesimi,  # D404
              "rarita": o.rarita, "rarita_nome": rules.rarita_nome(o.rarita) if o.rarita else None,  # D447
+             # D456, D457: il danno base scritto e, con la rarità, i valori che valgono davvero
+             "danno_base": _pulito(o.danno_base), **_derivati_out(o),
              # pacchetto B: ciò che dà (D113, D164) e il suo uso (D165, D166)
              "concessioni": conc.get(o.voce_id, []), "statistiche": stat.get(o.voce_id, []),
              "uso": _uso_out(o, usi),
@@ -521,6 +526,31 @@ def _pulito(v):
     if v is None:
         return None
     return int(v) if float(v).is_integer() else v
+
+
+def derivati(o: Oggetto) -> dict:
+    """**Scritto, oppure dalla rarità** (D456, D457; il meccanismo di D427, app/derivabili.py): {valori: {valore,
+    arma}, dalla_regola: [campi]}. `valore` = quello scritto, altrimenti il valore di partenza della rarità
+    (`rarita.valore_oggetto`); `arma` = [min, max] del danno base: [d, d] se scritto (`danno_base`), altrimenti
+    `arma_base_min`–`arma_base_max` della rarità. Senza rarità (o se la rarità non lo dice) resta vuoto, e non conta
+    come «dalla regola». La regola si legge adesso: cambiata la rarità o il catalogo delle rarità, cambiano anche loro."""
+    from . import derivabili  # import locale: il solo meccanismo, che non sa di quale voce si tratta
+    d = derivabili.completa({"valore": o.valore, "arma": None if o.danno_base is None else [o.danno_base] * 2},
+                            {"valore": lambda: rules.valore_della_rarita(o.rarita),
+                             "arma": lambda: rules.arma_della_rarita(o.rarita)})
+    d["dalla_regola"] = [k for k in d["dalla_regola"] if d["valori"][k] is not None]
+    return d
+
+
+def _derivati_out(o: Oggetto) -> dict:
+    """Per le definizioni: `effettivi` {valore, arma} (ciò che vale davvero) e `dalla_regola` (i campi che vengono
+    dalla rarità). `valore` e `danno_base` della definizione restano quelli scritti: l'editor rimanda ciò che ha
+    letto senza trasformare un valore della regola in uno del Master."""
+    d = derivati(o)
+    arma = d["valori"]["arma"]
+    return {"effettivi": {"valore": _pulito(d["valori"]["valore"]),
+                          "arma": None if arma is None else [_pulito(rules.num(x)) for x in arma]},
+            "dalla_regola": d["dalla_regola"]}
 
 
 def _uso_out(o: Oggetto, nomi: dict[int, Voce] | None = None) -> dict | None:
@@ -1187,11 +1217,31 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
                     **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
                     **({"potenza": potenza} if potenza is not None else {}),
+                    # D456: l'attacco di un'arma colpisce con il suo danno base (scritto, o dalla sua rarità); senza,
+                    # la formula «arma» legge l'arma di chi la usa
+                    **({"arma": arma} if (arma := _arma_dell_uso(o, salvata)) is not None else {}),
                     **({"statistiche": {str(i): (totali or {}).get(str(i), 0) for i in lette}} if lette else {}),
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})
     return out
+
+
+def _arma_dell_uso(o: Oggetto, mech: dict) -> list[float] | None:
+    """D456: il danno base [min, max] dell'arma, solo per un uso che è un attacco (D165: lo dice il tipo della
+    meccanica). None = non è un attacco, oppure l'oggetto non ha un danno base (né scritto né dalla rarità)."""
+    if (mech or {}).get("tipo") != CON_ATTACCO:
+        return None
+    arma = derivati(o)["valori"]["arma"]
+    return None if arma is None else [rules.num(x) for x in arma]
+
+
+def arma_pronta(usi: list[dict]) -> list[float] | None:
+    """D456: l'arma con cui il portatore colpisce, fra gli usi dei suoi oggetti (`usi_per_motore`): il danno base del
+    primo attacco che ne ha uno. È l'arma del combattente: la leggono anche le abilità con la formula «arma» (Attacco
+    Possente, Colpo Furtivo). None = nessuna arma pronta con un danno base."""
+    return next((list(u["arma"]) for u in usi if u.get("arma") and (u.get("mech") or {}).get("tipo") == CON_ATTACCO),
+                None)
 
 
 def armato(usi: list[dict]) -> bool:

@@ -187,7 +187,7 @@ def tipi():
         out.append({"tipo": nome, "obbligatori": obbligatori, "facoltativi": [k for k in campi if k not in obbligatori],
                     "per_nome": _riferimenti(schema)})
     out.append({"tipo": "rarita", "obbligatori": ["nome", "arma_base_min", "molt_creatura"],
-                "facoltativi": ["chiave", "ordine", "arma_base_max", "fino_al_livello"], "per_nome": []})
+                "facoltativi": ["chiave", "ordine", "arma_base_max", "fino_al_livello", "valore_oggetto"], "per_nome": []})
     out.append({"tipo": "derivata", "obbligatori": ["nome", "formato", "formula"],
                 "facoltativi": ["chiave", *[c for c in DV.COLONNE if c not in ("nome", "formato", "formula")]],
                 "per_nome": []})

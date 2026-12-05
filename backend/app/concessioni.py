@@ -22,7 +22,7 @@ Che cosa si può concedere, e come si realizza:
 |---|---|---|---|
 | un'**abilità** | il personaggio ne ha l'istanza (`pg_abilita`, segnata con `concessione_id`) finché la concessione vale: `allinea` la crea e la toglie. È il **livello concesso** (D81) | `pg_abilita.dai`, una volta, se non la conosce già di suo: un'istanza sua, senza `concessione_id` | `grado`: il livello concesso, o il grado di partenza |
 | uno **status** | lo ha addosso finché la concessione vale, **senza una riga** e senza durata: si legge da qui (`status_vincolati`) | `status_istanze.applica_con_regole`, una volta, origine `sistema`, con la durata scritta (vuota = perenne): le regole di ogni applicazione e tutte le passive del portatore (D202) | `stack`, `valore`; `durata_s` solo se non vincolata |
-| un **oggetto** (D170) | mai: un oggetto concesso è del portatore | `oggetti.dai`, una volta, nella borsa | `quantita` (vuota = 1) |
+| un **oggetto** (D170) | mai: un oggetto concesso è del portatore | `oggetti.dai`, una volta, nella borsa | `quantita` (vuota = 1); D458: `quantita_max` (una quantità a caso fra le due), `probabilita` (in %, vuota = 100: un drop raro) |
 
 **Le fonti con stati (D164).** Un oggetto si detiene posseduto o, in più, indossato: ogni sua concessione dice in
 quale stato vale (`vale_se`), e `_concesse` la conta solo se il portatore detiene la fonte così.
@@ -88,6 +88,7 @@ Nessuna funzione qui fa `commit`.
 from __future__ import annotations
 
 import math
+import random
 from typing import Any, Callable, Iterable, Mapping, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -116,7 +117,11 @@ GRADO_MAX = 99
 LIMITE_MAX = 999
 NOME_MAX = 120
 QUANTITA_MAX = 10 ** 6
-_PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "durata_s"), "oggetto": ("quantita",)}
+_PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "durata_s"),
+              "oggetto": ("quantita", "quantita_max", "probabilita")}  # D458: monete a caso, drop rari
+# D458: il caso delle consegne di oggetti (quantità fra due numeri, drop raro). Un oggetto solo del modulo, che una
+# prova può sostituire con un `random.Random` con il suo seme.
+CASO = random.Random()
 NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
 # D164: come si legge lo stato in cui una concessione vale, per una fonte che ne ha (un oggetto)
 NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto"}
@@ -473,6 +478,15 @@ def _parametri(tipo: str, vincolata: bool, grezzi: Any, a: Abilita | None) -> di
     elif tipo == "oggetto":  # D170: quante copie si consegnano; vuoto = 1
         if grezzi.get("quantita") is not None:
             out["quantita"] = _intero(grezzi["quantita"], "la quantità", 1, QUANTITA_MAX)
+        if grezzi.get("quantita_max") is not None:  # D458: una quantità a caso fra `quantita` (vuota = 1) e questa
+            out["quantita_max"] = _intero(grezzi["quantita_max"], "la quantità massima", 1, QUANTITA_MAX)
+            if out["quantita_max"] < out.get("quantita", 1):
+                raise ConcessioneNonValida("Concessione: la quantità massima è almeno la quantità.")
+        if grezzi.get("probabilita") is not None:  # D458: un drop raro, in %; vuota = sempre
+            v = grezzi["probabilita"]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 < v <= 100:
+                raise ConcessioneNonValida("Concessione: la probabilità è un numero maggiore di 0 e al più 100 (%).")
+            out["probabilita"] = float(v)
     else:
         if grezzi.get("stack") is not None:
             out["stack"] = _intero(grezzi["stack"], "gli stack", 1, SI.STACK_MAX)
@@ -573,7 +587,9 @@ def testo(r: Mapping) -> str:
     if par.get("durata_s"):
         extra.append(f"per {par['durata_s']} s")
     if r.get("oggetto_tipo") == "oggetto":
-        extra.append(f"× {par.get('quantita') or 1}")
+        extra.append(f"× {par.get('quantita') or 1}" + (f"–{par['quantita_max']}" if par.get("quantita_max") else ""))
+        if par.get("probabilita") is not None:
+            extra.append(f"probabilità {_n(par['probabilita'])}%")
     limite = r.get("limite_consegne")
     return f"{r.get('oggetto') or 'voce'} ({tipo})" + (" " + ", ".join(extra) if extra else "") \
         + (f" · {NOMI_STATO[r['vale_se']]}" if r.get("vale_se") in NOMI_STATO else "") \
@@ -1095,7 +1111,10 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
             return [f"«{o.nome}» ({fonte}) non è stata data a {p.name}: {e}"]
     if o.tipo == "oggetto":  # D170: le copie dell'oggetto, nella borsa, una volta; da lì sono del portatore
         from . import oggetti as OG  # import locale: gli oggetti usano questo modulo come fonte
-        q = int(par.get("quantita") or 1)
+        q = quantita_della_consegna(par)
+        if q == 0:  # D458: il drop raro non è uscito; la concessione è consegnata lo stesso (il tiro c'è stato)
+            CG.segna(db, p, c.id)
+            return []
         note: list[str] = []
         try:
             OG.dai(db, p, o.id, q, note=note)
@@ -1117,6 +1136,19 @@ def _consegna(db: Session, p: Portatore, c: Concessione, fonte: str, *, applicat
                 + " ".join(esito["registro"] or ["non si unisce a ciò che ha già addosso."])]
     CG.segna(db, p, c.id)
     return [f"{p.name} riceve lo status «{o.nome}» ({fonte})."]
+
+
+def quantita_della_consegna(par: Mapping | None, caso: random.Random | None = None) -> int:
+    """D458: quante copie di un oggetto si consegnano: `quantita` (vuota = 1), oppure un numero a caso fra
+    `quantita` e `quantita_max` (monete casuali); con `probabilita` (in %), 0 se il tiro non riesce (un drop raro)."""
+    par, caso = par or {}, caso or CASO
+    q = int(par.get("quantita") or 1)
+    if par.get("quantita_max"):
+        q = caso.randint(q, max(q, int(par["quantita_max"])))
+    p = par.get("probabilita")
+    if p is not None and caso.random() * 100 >= float(p):
+        return 0
+    return q
 
 
 def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | None = None,

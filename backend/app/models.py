@@ -1091,6 +1091,7 @@ class Oggetto(Base):
         CheckConstraint("impilabile = 0 OR uso_cariche IS NULL", name="impilabile_cariche"),
         # D404 (revisione 0099): gli slot per gli incantesimi di un grimorio
         CheckConstraint("slot_incantesimi IS NULL OR slot_incantesimi >= 1", name="slot_incantesimi"),
+        CheckConstraint("danno_base IS NULL OR danno_base >= 0", name="danno_base"),  # D456, revisione 0105
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -1115,6 +1116,9 @@ class Oggetto(Base):
     # D447 (revisione 0104): la rarità dell'oggetto, una rarità del catalogo per chiave (come titoli e talenti); vuota
     # = non detta. Il «Grimorio Basilare» è Epico: si dà a inizio gioco e poi si trova difficilmente
     rarita: Mapped[str | None] = mapped_column(String(20), ForeignKey("rarita.chiave"), nullable=True, default=None)
+    # D456 (revisione 0105): il danno base dell'arma («Base 20»), che l'attacco del suo uso legge (formula «arma»);
+    # vuoto = dalla rarità dell'oggetto (`rarita.arma_base_min`–`arma_base_max`), e senza rarità quello di chi la usa
+    danno_base: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1930,6 +1934,7 @@ class Rarita(Base):
         CheckConstraint("arma_base_max IS NULL OR arma_base_max >= arma_base_min", name="arma_base_max"),
         CheckConstraint("molt_creatura >= 0", name="molt_creatura"),
         CheckConstraint("fino_al_livello IS NULL OR fino_al_livello >= 0", name="fino_al_livello"),
+        CheckConstraint("valore_oggetto IS NULL OR valore_oggetto >= 0", name="valore_oggetto"),  # D457, rev. 0105
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1940,6 +1945,9 @@ class Rarita(Base):
     arma_base_max: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     molt_creatura: Mapped[float] = mapped_column(Float, nullable=False, default=1, server_default="1")
     fino_al_livello: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D457 (revisione 0105): il valore, in corone, di un oggetto di questa rarità che non scrive il suo; vuoto =
+    # nessuno (il canone non lo dice: nel seme è vuoto per ogni rarità)
+    valore_oggetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 # I formati con cui una derivata si mostra (D412): un verbo del telaio (il frontend li sa scrivere)

@@ -622,6 +622,17 @@ def assicura_mago(db: Session) -> dict:
     return ids
 
 
+def assicura_dotazione(db: Session) -> dict:
+    """D455–D459: l'attiva «Colpo d'arma» e il danno base delle armi delle classi, ciò che protezioni e armi danno
+    mentre sono indossate, il kit comune delle classi di partenza, le monete a caso e i drop rari delle creature della
+    Valle, su un DB che non li ha: lo stesso seme della revisione 0105. Nel seed dei DB nuovi viene per ultimo: i PG di
+    esempio, nati prima, non ricevono il kit, come in un DB migrato."""
+    db.flush()
+    ids = _revisione("0105_blocco3_oggetti.py").semina(db.connection())
+    memo.dimentica(db)
+    return ids
+
+
 def assicura_partenza(db: Session) -> dict:
     """D407: le abilità iniziali di Guerriero, Ladro e Chierico (concesse al grado I, non vincolate, come il Mago) e il
     bestiario della Valle con ciò che lascia, su un DB che non li ha: lo stesso seme della revisione 0100. Nel seed

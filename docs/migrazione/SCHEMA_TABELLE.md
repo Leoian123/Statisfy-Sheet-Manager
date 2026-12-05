@@ -1042,7 +1042,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `uso_ricarica_s` | FLOAT | sì |  |  |
 | `slot_incantesimi` | INTEGER | sì |  |  |
 | `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `danno_base` | FLOAT | sì |  |  |
 
+- CHECK `ck_oggetto_danno_base`: `danno_base IS NULL OR danno_base >= 0`
 - CHECK `ck_oggetto_durabilita_max`: `durabilita_max IS NULL OR durabilita_max >= 1`
 - CHECK `ck_oggetto_impilabile_cariche`: `impilabile = 0 OR uso_cariche IS NULL`
 - CHECK `ck_oggetto_livello_richiesto`: `livello_richiesto IS NULL OR livello_richiesto >= 1`
@@ -1409,12 +1411,14 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `arma_base_max` | FLOAT | sì |  |  |
 | `molt_creatura` | FLOAT | no | 1 |  |
 | `fino_al_livello` | INTEGER | sì |  |  |
+| `valore_oggetto` | FLOAT | sì |  |  |
 
 - CHECK `ck_rarita_arma_base_max`: `arma_base_max IS NULL OR arma_base_max >= arma_base_min`
 - CHECK `ck_rarita_arma_base_min`: `arma_base_min >= 0`
 - CHECK `ck_rarita_fino_al_livello`: `fino_al_livello IS NULL OR fino_al_livello >= 0`
 - CHECK `ck_rarita_molt_creatura`: `molt_creatura >= 0`
 - CHECK `ck_rarita_ordine`: `ordine >= 1`
+- CHECK `ck_rarita_valore_oggetto`: `valore_oggetto IS NULL OR valore_oggetto >= 0`
 - UNIQUE `uq_rarita_chiave`: `chiave`
 
 ## `razza`

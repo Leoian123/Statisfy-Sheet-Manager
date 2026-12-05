@@ -289,6 +289,9 @@ def seed(db: Session) -> None:
     for i in ISSUES:
         db.add(Issue(**i))
     classi.assicura_regole_magia(db)  # D418: costo e ricarica degli incantesimi dalla regola (revisione 0102)
+    # D455–D459 (revisione 0105): l'arma che colpisce, ciò che la dotazione dà, il kit comune, i drop. Per ultimo, come
+    # nei DB migrati: i PG di esempio non ricevono il kit, e gli id delle voci di prima non cambiano
+    classi.assicura_dotazione(db)
     db.commit()
 
 
