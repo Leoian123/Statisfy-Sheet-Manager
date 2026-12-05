@@ -1,7 +1,7 @@
 """Il tempo (D15): una sola operazione lo fa avanzare, `avanza_tempo`, e tutto ciò che dipende dal tempo reagisce a
 quella. Nessun timer, nessun processo in background, nessun uso dell'ora reale.
 
-- La durata è in secondi; il turno di scontro dura `rules.TURNO_SECONDI` (scritto solo lì).
+- La durata è in secondi; il turno di scontro dura `rules.turno_secondi()` (la regola `turno_secondi`, D461).
 - Il contesto dice cosa fanno i portatori in quel tempo: è una voce aperta del catalogo. Nessun contesto ha un
   trattamento speciale; quello del turno di scontro si trova dal flag `turno_scontro` (`risorse.contesto_turno`).
 - Le reazioni sono funzioni registrate in `REAZIONI`: `fn(portatore, dati_regole, secondi, contesto_id) -> esito`.
@@ -102,7 +102,7 @@ def _con_scatti(db: Session, p: Character | Npc, secondi: int, contesto_id: int)
     valori = dict(rules.resource_values(ri))
     partenza = dict(valori)
     regen: dict[str, dict] = {}
-    turno = rules.TURNO_SECONDI
+    turno = rules.turno_secondi()
     visto: tuple | None = None  # (momento, situazione, rigenerato fin lì, scatti fin lì) all'ultimo scatto
     t = giri = 0
     while t < secondi:

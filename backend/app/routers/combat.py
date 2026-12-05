@@ -73,13 +73,13 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
     ctx = risorse.contesto_turno(db)
     if ctx is not None:
         try:
-            esito = tempo.avanza_tempo(db, [c], rules.TURNO_SECONDI, ctx)[0]
+            esito = tempo.avanza_tempo(db, [c], rules.turno_secondi(), ctx)[0]
         except tempo.TempoNonValido as e:
             raise HTTPException(422, str(e)) from None
         pronte = (esito.get("ricariche") or {}).get("pronte") or []
     else:  # nessun contesto del turno: nulla si rigenera, ma il turno passa lo stesso per le ricariche
         esito = {}
-        pronte = ricariche.passa(db, c, rules.TURNO_SECONDI)
+        pronte = ricariche.passa(db, c, rules.turno_secondi())
     combat, _ = _state(c)
     regen = esito.get("rigenerazione") or {}
     ri = rules_input(c)

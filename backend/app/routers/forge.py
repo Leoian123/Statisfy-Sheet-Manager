@@ -374,7 +374,7 @@ def drop_profile(data: DropProfileIn):
     cs = forge.valid_creatures({"creatures": data.creatures})
     if not cs:
         raise HTTPException(422, "Servono creature valide (nome, livello 1–999, numero 1–99) per il profilo di drop.")
-    if data.kind is not None and data.kind not in [k["name"] for k in rules.DROP_KINDS]:
+    if data.kind is not None and data.kind not in [k["name"] for k in rules.drop_kinds()]:
         raise HTTPException(422, f"Tipo di profilo sconosciuto: {data.kind}.")
     return rules.make_drop_profile(cs, _rng(data.seed), data.kind)
 

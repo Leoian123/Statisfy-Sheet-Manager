@@ -12,7 +12,8 @@ Fuori da una richiesta (il seed, le migrazioni, una prova che chiama una funzion
 gli stessi valori che un database nuovo riceve (app/seme/catalogo.json e le regole di app/regole.py). Chi ha una
 sessione e vuole i valori veri fuori da una richiesta usa `con(db)`.
 
-Il quadro è {regole: {chiave: valore}, rarita: [righe in ordine], derivate: [righe in ordine]}: valori semplici, mai
+Il quadro è {regole: {chiave: valore}, rarita: [righe in ordine], derivate: [righe in ordine], tabelle: {chiave: righe}
+(D462)}: valori semplici, mai
 oggetti della sessione. Nessuno lo modifica.
 """
 from __future__ import annotations
@@ -47,7 +48,8 @@ def seme() -> dict:
     from . import regole  # import locale: regole legge i modelli
     return {"regole": {k: float(d["seed"]) for k, d in regole.REGOLE.items()},
             "rarita": _rarita_righe(file_del_seme()["rarita"]),
-            "derivate": _derivate_righe(file_del_seme()["derivate"])}
+            "derivate": _derivate_righe(file_del_seme()["derivate"]),
+            "tabelle": _tabelle_righe(file_del_seme().get("tabelle") or [])}
 
 
 def attuale() -> dict:
@@ -62,6 +64,21 @@ def regola(chiave: str) -> float:
     if chiave in r:
         return r[chiave]
     return seme()["regole"][chiave]
+
+
+def tabella(chiave: str) -> list[dict]:
+    """Le righe di una tabella di nomi (D462: gradi di potere, profili del bottino, zone, linee di potere, metamagie,
+    scala del favore) nel quadro di adesso; quelle del seme se il DB non la ha. Una copia: chi chiama la può
+    modificare."""
+    t = attuale().get("tabelle") or {}
+    righe = t.get(chiave)
+    if righe is None:
+        righe = seme()["tabelle"][chiave]
+    return [dict(r) for r in righe]
+
+
+def _tabelle_righe(righe: list[dict]) -> dict[str, list[dict]]:
+    return {t["chiave"]: [dict(r) for r in t["righe"]] for t in righe}
 
 
 def _rarita_righe(righe: list[dict]) -> list[dict]:
@@ -82,7 +99,7 @@ def carica(db) -> dict:
 def _leggi(db) -> dict:
     from sqlalchemy import inspect, select
 
-    from .models import Derivata, Rarita, Regola
+    from .models import Derivata, Rarita, Regola, TabellaNomi
     s = seme()
     tabelle = set(inspect(db.connection()).get_table_names())
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all()) if "regola" in tabelle else {}
@@ -96,7 +113,11 @@ def _leggi(db) -> dict:
         righe = [{c: getattr(r, c) for c in _COLONNE_DERIVATA}
                  for r in db.scalars(select(Derivata).order_by(Derivata.ordine, Derivata.id))]
         der = righe or der
-    return {"regole": regole_q, "rarita": rar, "derivate": der}
+    tab = s["tabelle"]
+    if "tabella_nomi" in tabelle:
+        scritte_t = _tabelle_righe([{"chiave": t.chiave, "righe": t.righe} for t in db.scalars(select(TabellaNomi))])
+        tab = {**tab, **scritte_t}
+    return {"regole": regole_q, "rarita": rar, "derivate": der, "tabelle": tab}
 
 
 _COLONNE_RARITA = ("id", "chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello")

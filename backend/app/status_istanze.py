@@ -427,7 +427,7 @@ def modifica(db: Session, r: StatusIstanza, *, durata_s=_STESSO, stack=_STESSO, 
     if visibile is not _STESSO:
         r.visibile_al_giocatore = bool(visibile)
     if scatto_s is not _STESSO:
-        r.scatto_s = max(0, int(scatto_s)) % rules.TURNO_SECONDI
+        r.scatto_s = max(0, int(scatto_s)) % rules.turno_secondi()
     if finche_origine is not _STESSO and finche_origine:
         if _chi_di(r) is None:
             raise IstanzaNonValida("«Finché l'origine lo mantiene»: questo status non ricorda chi l'ha causato.")
@@ -969,7 +969,7 @@ def _scrivi_scatti_dei_tratti(db: Session, p: Portatore, scatti: dict[int, int])
     col = getattr(TrattoScatto, COLONNA[type(p)])
     righe = {r.status_id: r for r in db.scalars(select(TrattoScatto).where(col == p.id))}
     for sid, s in scatti.items():
-        s = int(s or 0) % rules.TURNO_SECONDI
+        s = int(s or 0) % rules.turno_secondi()
         r = righe.get(sid)
         if s <= 0:
             if r is not None:
@@ -1179,8 +1179,8 @@ def _prossimo_scatto(st: dict) -> int | None:
         return None
     d = ST.durata_di(st)
     if d is None:
-        return rules.TURNO_SECONDI - int(st.get("scatto_s") or 0) % rules.TURNO_SECONDI
-    return d - rules.TURNO_SECONDI * (ST.turni_di(d) - 1)
+        return rules.turno_secondi() - int(st.get("scatto_s") or 0) % rules.turno_secondi()
+    return d - rules.turno_secondi() * (ST.turni_di(d) - 1)
 
 
 TICK = ("tick_danno", "tick_cura")
@@ -1312,7 +1312,7 @@ class Scorrere:
         cb = self.cb
         for st in [*cb["status"], *self.passive]:  # D198: una passiva non scade, scatta come uno status perenne
             if _a_scatti(st) and ST.durata_di(st) is None:
-                st["scatto_s"] = (int(st.get("scatto_s") or 0) + secondi) % rules.TURNO_SECONDI
+                st["scatto_s"] = (int(st.get("scatto_s") or 0) + secondi) % rules.turno_secondi()
         cb["status"], scaduti = ST.passa(cb["status"], secondi)
         self.scaduti += scaduti
         if scaduti:
@@ -1344,7 +1344,7 @@ class Scorrere:
         for x in self.passive:  # D198: i secondi dall'ultimo scatto della passiva, sulla sua istanza
             r = db.get(PgAbilita, x["pg_abilita_id"])
             if r is not None and int(r.scatto_s or 0) != int(x.get("scatto_s") or 0):
-                r.scatto_s = int(x.get("scatto_s") or 0) % rules.TURNO_SECONDI
+                r.scatto_s = int(x.get("scatto_s") or 0) % rules.turno_secondi()
         db.flush()
         scaduti = [{"id": st.get("istanza"), "status_id": st.get("status_id"), "nome": st["nome"],
                     "nascosto": bool(st.get("nascosto"))} for st in self.scaduti]

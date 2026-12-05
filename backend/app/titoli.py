@@ -378,7 +378,7 @@ def _contributo(parametro: str, valore: float) -> dict:
 
 
 SEED = {
-    "status": {"nome": "All In", "polarita": "buono", "stack_max": 1, "durata_suggerita_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI,
+    "status": {"nome": "All In", "polarita": "buono", "stack_max": 1, "durata_suggerita_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI_SEME,
                "flags": [],
                "descrizione": "Il contributo della Fortuna è integrale. Alla scadenza arriva la Sfortuna.",
                # D113: lo status agisce in proprio, le righe sono sue
@@ -409,7 +409,7 @@ def seed_mech_attiva(status_nome: str) -> dict:
     return {"v": 1, "tipo": AB.tipo_mech("attiva"), "tiro_colpire": False, "cooldown": dict(SEED_RICARICA_ALL_IN),
             "effetti": [{"trigger": {"evento": "al_lancio"}, "bersaglio": {"lato": "se", "forma": "singolo"},
                          "azione": {"op": "status_applica", "applicazione": {
-                             "status_id": status_nome, "durata_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI}}}]}
+                             "status_id": status_nome, "durata_s": SEED_TURNI_ALL_IN * rules.TURNO_SECONDI_SEME}}}]}
 
 
 def _fortuna(db: Session) -> int:

@@ -76,7 +76,6 @@ NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "ris
                  COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato",
                  CONTRIBUTO: "Contributo di una statistica", RISCHIO_BACKLASH: "Rischio di backlash",
                  TEMPO_LANCIO: "Tempo di lancio (turni)"}
-USI_PER_RICARICA = 1  # D86: gli usi disponibili per ricarica di ogni abilità, finché un modificatore non li cambia
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
 
@@ -312,12 +311,20 @@ def tempo_di_lancio(base: Any, mods: Iterable[Mapping] | None) -> dict:
 
 
 def usi_per_ricarica(mods: Iterable[Mapping] | None = None) -> dict:
-    """**Quante volte un'abilità si usa per ricarica** (D86): la base è 1 per ogni abilità, e la cambia
+    """**Quante volte un'abilità si usa per ricarica** (D86): la base è la regola `abilita_usi_per_ricarica` (1 nel seme, D461) per ogni abilità, e la cambia
     solo un modificatore che la dichiara (`mods` = quelli di `per_usi_ricarica`), con il calcolo di sempre (D17).
     Nessun caso speciale: senza modificatori vale 1. Ritorna l'esito di `calcola` più `usi`: il valore intero, per
     difetto, mai meno di 1 (un'abilità che esiste si usa almeno una volta per ricarica)."""
-    esito = calcola(USI_PER_RICARICA, mods)
-    return {**esito, "usi": max(USI_PER_RICARICA, int(math.floor(esito["valore"] + 1e-9)))}
+    base = usi_per_ricarica_base()
+    esito = calcola(base, mods)
+    return {**esito, "usi": max(base, int(math.floor(esito["valore"] + 1e-9)))}
+
+
+def usi_per_ricarica_base() -> int:
+    """Gli usi per ricarica di ogni abilità finché un modificatore non li cambia (D86): la regola
+    `abilita_usi_per_ricarica` (D461; 1 nel seme)."""
+    from .quadro import regola  # import locale: il calcolo resta puro, legge solo il quadro
+    return max(1, int(regola("abilita_usi_per_ricarica")))
 
 
 def usi_spesi(fatti: Any, per_ricarica: Any, in_ricarica: bool) -> int:

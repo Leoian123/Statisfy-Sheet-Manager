@@ -482,7 +482,7 @@ def _scrivi_ricariche(db: Session, state: dict, c: Caricato, cb: dict) -> None:
         aid = USO.abilita_di_chiave(ku)
         scesi = int(rules.num(t)) - int(rules.num(turni.get(ku)))
         if aid is not None and ku not in usate and scesi > 0:
-            ricariche.scala(db, p, aid, scesi * rules.TURNO_SECONDI)
+            ricariche.scala(db, p, aid, scesi * rules.turno_secondi())
 
 
 def _scrivi_risorse(db: Session, state: dict, c: Caricato, cb: dict) -> None:

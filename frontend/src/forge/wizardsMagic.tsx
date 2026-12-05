@@ -17,15 +17,11 @@ const DOMINI: Record<string, { signori: string; opposto: string }> = {
 
 const D = {
   costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo arcano; livello 10 = 1.100). Il Mana si paga sul grado (D395): al livello più basso fra il richiesto e il grado minore del paradigma nelle sfere dell'incantesimo, minimo 1; il costo scritto vale al livello richiesto e scala in proporzione.",
-  tempo: "Tempo di lancio ⌈L/3⌉ turni; combinazione +50%.",
-  ricarica: "Ricarica ⌈L/2⌉ turni (minimo 1).",
   // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui
   gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, il rischio della meccanica diviso la percentuale per punto, gli status e le passive con una riga sul rischio: un modificatore vale su tutto, «tetto 0» lo azzera, la protezione toglie un punto per intensità). Probabilità = punti × la percentuale per punto; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100 prima degli effetti: se avviene, chi lancia prende lo status della fascia e la fascia decide l'esito (D395, dati dello status): minore va a segno, moderato va ridotto, maggiore e oltre fallisce; danno a chi lancia = gravità × il moltiplicatore della fascia, il catastrofico manda a terra.",
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
   traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
-  metaSfera: "Metamagie di sfera: +2 livelli ciascuna.",
   gradoConsigliato: "Il livello di lancio è il livello richiesto: si lancia sempre con il grado pieno del paradigma. Se il grado in una sfera è sotto, lo scarto entra nel backlash (overcast); qui si stima con il grado che il PG ha oggi, al lancio vale quello del nodo scelto, e il Master può toglierlo dopo.",
-  sintonia: "Con più sfere la sintonia della zona si somma sfera per sfera, limite ±2.",
   efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
   miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
   costoMiracolo: "Costo suggerito = 12,5 × L × (L+1) Mana (livello 1 = 25). Un miracolo può anche non avere costo: metti 0.",
@@ -33,6 +29,20 @@ const D = {
   profilo: "Profilo di ogni dio: nature affini, tono, voti e tabù.",
   abuso: "Conseguenze dell'abuso: −1 o −2 favore, oppure Maledizione divina.",
 };
+/** D461 (scelta 5304 rivista): i testi che citano un numero di regola lo leggono dalle regole della campagna
+ *  (`magia_regole` della Forgia), così cambiano quando il Master le cambia. Senza (un backend di prima): i semi. */
+const fmtR = (n: number) => String(n).replace(".", ",");
+function R(m: WCtx["meta"]) {
+  const r = m.magia_regole ?? { lancio_divisore: 3, combinazione_tempo: 1.5, ricarica_divisore: 2, ricarica_minima: 1, zona_sintonia: 2 };
+  const pct = Math.round((r.combinazione_tempo - 1) * 100);
+  return {
+    tempo: `Tempo di lancio ⌈L/${fmtR(r.lancio_divisore)}⌉ turni; combinazione ${pct >= 0 ? "+" : "−"}${Math.abs(pct)}%.`,
+    ricarica: `Ricarica ⌈L/${fmtR(r.ricarica_divisore)}⌉ turni (minimo ${fmtR(r.ricarica_minima)}).`,
+    ricaricaDiv: fmtR(r.ricarica_divisore),
+    metaSfera: `Metamagie di sfera: +${m.sphere_meta_lv} livelli ciascuna.`,
+    sintonia: `Con più sfere la sintonia della zona si somma sfera per sfera, limite ±${fmtR(r.zona_sintonia)}.`,
+  };
+}
 const roman = (x: WCtx, n: number) => (n > 0 ? x.meta.roman[Math.min(10, n)] : "—");
 const toneCls = (t: string) => ({ good: "wz-ok", warn: "wz-warn", bad: "wz-bad" } as Record<string, string>)[t] ?? "";
 
@@ -171,7 +181,7 @@ const incantesimo: WizardDef = {
       return <>
         <LevelStepper label="Livello base (1–10)" />
         <Picks path="meta" label="Metamagia (Magic.txt, Metamagic enhancement)" multi opts={x.meta.metamagic.map((m) => ({ v: m.key, l: <>{m.name} <span className="wz-lv">+{m.lv}</span></>, title: `${m.en}: ${m.text}` }))} />
-        {keys.length > 0 && <Picks path="meta" label="Metamagia di sfera" multi after={<Decided why={D.metaSfera} />}
+        {keys.length > 0 && <Picks path="meta" label="Metamagia di sfera" multi after={<Decided why={R(x.meta).metaSfera} />}
           opts={keys.map((k) => ({ v: `sph:${k}`, l: <>{x.meta.sphere_meta[k]?.name} <span className="xs muted">{k}</span> <span className="wz-lv">+{x.meta.sphere_meta_lv}</span></>, title: `${k}: ${x.meta.sphere_meta[k]?.text}` }))} />}
         <div className="wz-grid2">
           <SelF path="env.zone" label="Sintonia della zona" opts={x.meta.zones.map((z) => ({ v: z.key, l: `${z.name}${z.plus ? ` · ${z.plus} +2${z.minus ? `, ${z.minus} −2` : ""}` : ""}` }))} />
@@ -182,7 +192,7 @@ const incantesimo: WizardDef = {
           <span className="wz-calc">= base <b>{L.base}</b> + metamagia <b>{L.meta}</b>{L.trav ? <> + traverso <b>{L.trav}</b></> : null}{L.cast > 10 ? " · massimo 10" : ""}</span>
           <div className="row wz-between"><span className="label">Livello di efficacia <Decided why={D.efficacia} /></span><span className="wz-big">{L.eff}</span></div>
           <span className="wz-calc">= base <b>{L.base}</b> + linea <b>{L.ley}</b> + sintonia <b>{L.zone >= 0 ? "+" : "−"}{Math.abs(L.zone)}</b>{L.zone_parts.length ? ` (${L.zone_parts.join(", ")})` : ""}</span>
-          {L.zone_parts.length > 1 && <Decided why={D.sintonia} />}
+          {L.zone_parts.length > 1 && <Decided why={R(x.meta).sintonia} />}
           {x.c.ley_surge > 0 && <span className="small wz-warn">Sbalzo selvaggio: +{x.c.ley_surge}% di probabilità (Magic.txt, Ley line proximity)</span>}
         </div>}
       </>;
@@ -197,10 +207,10 @@ const incantesimo: WizardDef = {
         <div className="wz-grid2">
           <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={1} why={D.costo}
             hint={L ? `Suggerito: ${ni(x.c.sugg?.cost)} MP (10 × ${L.cast} × ${L.cast + 1}${x.d.combo ? " × 1,5 combinazione" : ""}).${G ? ` ${x.c.char?.name ?? "Il PG"} paga ${ni(G.valore)} MP (sul grado: livello ${G.livello}).` : ""}${mp && cost ? ` ${Math.round(((G ? G.valore : cost) / mp) * 100)}% del Mana massimo di ${x.c.char.name} (${ni(mp)}).` : ""}` : undefined} />
-          <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={D.ricarica} hint={L ? `Suggerito: ${x.c.sugg?.cd} turni (⌈${L.cast} / 2⌉).` : undefined} />
+          <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={R(x.meta).ricarica} hint={L ? `Suggerito: ${x.c.sugg?.cd} turni (⌈${L.cast} / ${R(x.meta).ricaricaDiv}⌉).` : undefined} />
         </div>
         <p className="xs muted">Il costo lo decide il narratore e si può contrattare: il valore suggerito è un punto di partenza.</p>
-        <div className="wz-box"><span className="label">Tempo di lancio <Decided why={D.tempo} /></span>
+        <div className="wz-box"><span className="label">Tempo di lancio <Decided why={R(x.meta).tempo} /></span>
           <span className="wz-big">{x.c.turns ?? "—"} {x.c.turns === 1 ? "turno" : "turni"}</span></div>
         <BacklashFonti />
         {B && <div className="wz-box">
@@ -258,11 +268,11 @@ const incantesimo: WizardDef = {
         <PvRow label="Compatibilità" tip={pairs.map((p) => `${p.a} + ${p.b}: ${p.name}${p.disagree ? " (vale la più severa)" : ""}`)}>
           {w ? <span className={toneCls(w.tone)}>{w.name}</span> : DASH}</PvRow>
         <PvRow label="Livello di lancio" tip={L ? [`Base ${L.base} + metamagia ${L.meta}${L.trav ? ` + traverso ${L.trav}` : ""}`, (c.meta_names ?? []).length ? `Metamagia: ${c.meta_names.join(", ")}` : ""] : undefined}>
-          <span className={L && L.cast > 10 ? "wz-bad" : ""}>{L?.cast || "—"}</span></PvRow>
+          <span className={L && L.cast > x.meta.spell_max_level ? "wz-bad" : ""}>{L?.cast || "—"}</span></PvRow>
         <PvRow label="Efficacia" tip={L ? [`Base ${L.base} + linea di potere ${L.ley} + sintonia ${L.zone}`, D.efficacia] : undefined}>{L?.eff ?? "—"}</PvRow>
         <PvRow label="Costo Mana" tip={L ? [`Suggerito: 10 × ${L.cast} × ${L.cast + 1}${d.combo ? " × 1,5" : ""} = ${ni(c.sugg?.cost)} MP`, d.cost != null ? "Valore modificato a mano (contrattato)" : "", c.costo_grado ? `Si paga sul grado (livello ${c.costo_grado.livello}): ${ni(c.costo_grado.valore)} MP` : ""] : undefined}>
           {c.cost != null ? `${ni(c.costo_grado ? c.costo_grado.valore : c.cost)} MP` : "—"}</PvRow>
-        <PvRow label="Tempo di lancio" tip={D.tempo}>{c.turns ?? "—"} t</PvRow>
+        <PvRow label="Tempo di lancio" tip={R(x.meta).tempo}>{c.turns ?? "—"} t</PvRow>
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>
         <PvRow label="Backlash" tip={B ? [...(B.fattori as Draft[]).map((f) => `${f.v >= 0 ? "+" : "−"}${Math.abs(f.v)} ${f.label}`), `Punti ${nf(B.punti)}`, B.fascia_nome ? `Fascia: ${B.fascia_nome}` : ""] : undefined}>
           {B ? <span className={toneCls(backlashTone(B))}>{nf(B.probabilita)}% · gravità {nf(B.gravita)}</span> : "—"}</PvRow>
@@ -365,7 +375,7 @@ const miracolo: WizardDef = {
           <NumF path="potenzaB" label="Per ogni punto di Fede (b)" step={0.01} ph="es. 0,1" hint="Quanto aggiunge ogni punto di Fede." />
           <NumF path="potenzaC" label="Per grado (c)" step={0.01} min={0} ph="1" hint="Quanto il grado moltiplica la potenza: vuoto = 1 (grado X → ×10), 0 = il grado non conta." />
           <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={0} why={D.costoMiracolo} hint={`Suggerito: ${ni(x.c.sugg?.cost)} MP. 0 = nessun costo.`} />
-          <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={D.ricarica} />
+          <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={R(x.meta).ricarica} />
         </div>
         <div className="wz-box">
           <span className="label">Potenza = (1 + c × (grado − 1)) × (a + b × Fede)</span>

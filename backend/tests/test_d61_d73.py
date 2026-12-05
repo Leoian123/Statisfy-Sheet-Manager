@@ -460,7 +460,7 @@ def test_cura_is_a_miracle_of_luxor(client, master):
 # ================================================================ D73: ricariche lunghe, sul tempo di gioco
 
 def test_a_cooldown_can_last_days_months_or_years_of_game_time():
-    assert MECH.TURNO_SECONDI == rules.TURNO_SECONDI
+    assert MECH.turno_secondi() == rules.turno_secondi() == rules.TURNO_SECONDI_SEME  # D461: la regola, 6 nel seme
     assert set(MECH.CD_UNITS) == set(MECH.CD_SECONDI) == set(MECH.CD_UNO) == {"turni", "minuti", "ore", "giorni", "settimana", "mesi", "anni"}
     casi = {("turni", 3): 18, ("ore", 2): 7200, ("giorni", 1): 86400, ("settimana", 1): 604800, ("mesi", 6): 6 * 30 * 86400,
             ("anni", 100): 100 * 360 * 86400}  # D315: un anno di gioco ha 360 giorni
@@ -486,7 +486,7 @@ def test_engine_counts_a_long_cooldown_in_game_seconds():
     with pytest.raises(E.EngineError, match="manca ancora 1 giorno di tempo di gioco"):
         E.act(s, {"attore": "p1", "abilita": "ist:9", "bersagli": ["n1"], "forza": True})
     E.end_turn_of(E.Ctx(s, None, None), p1)                             # un turno è tempo di gioco che passa: 6 secondi
-    assert p1["ricarica_lunga"] == {"ist:9": 86400 - rules.TURNO_SECONDI}
+    assert p1["ricarica_lunga"] == {"ist:9": 86400 - rules.turno_secondi()}
     p1["ricarica_lunga"]["ist:9"] = 5
     E.end_turn_of(E.Ctx(s, None, None), p1)
     assert p1["ricarica_lunga"] == {"ist:9": 0}                         # finita: chi salva lo scontro la toglie
@@ -516,7 +516,7 @@ def test_all_in_recharges_in_one_day_of_game_time_and_costs_nothing(client, mast
     # «Nuovo scontro» svuota le ricariche a turni, non quelle lunghe; una fine turno toglie 6 secondi
     assert client.post("/api/characters/1/combat/reset", headers=p1).status_code == 200
     c = client.post("/api/characters/1/combat/end-turn", headers=p1).json()
-    assert [x["secondi"] for x in c["combat"]["cooldowns"] if x.get("lunga")] == [86400 - rules.TURNO_SECONDI]
+    assert [x["secondi"] for x in c["combat"]["cooldowns"] if x.get("lunga")] == [86400 - rules.turno_secondi()]
     # il tempo che il Master fa passare la consuma: non dipende da come lo si divide
     ctx = client.get("/api/tempo/contesti", headers=master).json()["contesti"][0]["id"]
     passa = lambda s: client.post("/api/tempo/avanza", json={"char_ids": [1], "secondi": s, "contesto_id": ctx}, headers=master)  # noqa: E731
@@ -575,7 +575,7 @@ def test_revision_constants_equal_the_app_seed(client, master):
     rev = revisione()
     seme = next(s for s in AB.SEED_MIRACOLI if s["nome"] == rev.SEED_CURA["nome"])
     assert {k: seme[k] for k in rev.SEED_CURA} == rev.SEED_CURA and seme["dio"] == rev.CHIAVE_DIO_CURA
-    assert (rev.TURNO_SECONDI, rev.POTENZA_C) == (rules.TURNO_SECONDI, rules.potenza_c())
+    assert (rev.TURNO_SECONDI, rev.POTENZA_C) == (rules.TURNO_SECONDI_SEME, rules.potenza_c())
     assert rev.RICARICA_ALL_IN == titoli.SEED_RICARICA_ALL_IN and rev.NOME_ALL_IN == titoli.SEED["attiva"]["nome"]
     with SessionLocal() as db:  # la meccanica che la revisione scrive è quella che il catalogo salva
         assert AB.mech_da_nomi(db, seme["mech"], "miracolo") == rev.mech_cura() == AB.per_nome(db, "miracolo", "Cura").mech

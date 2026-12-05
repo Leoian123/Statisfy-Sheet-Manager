@@ -585,7 +585,7 @@ def test_revision_on_an_empty_db(tmp_path):
         assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
     assert verifica(eng) == []
     eng.dispose()
-    assert abilita.X_PREDEFINITO == 10
+    assert abilita.x_predefinito() == 10
 
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.

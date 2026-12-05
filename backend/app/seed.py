@@ -5,7 +5,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import abilita, backlash, derivate, rarita, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -241,6 +241,7 @@ def seed(db: Session) -> None:
     regole.semina(db)          # i numeri delle regole che il Master può cambiare (D26, D88, D89)
     rarita.semina(db)          # D413: la scala delle rarità (revisione 0101)
     derivate.semina(db)        # D412: le derivate con la formula come dato (revisione 0101)
+    tabelle_nomi.semina(db)    # D462: le tabelle di nomi del gioco (revisione 0106)
     risorse.assicura_seed(db)  # contesti, HP/MP/SP e KI con le loro formule (passo 4)
     sfere.assicura_seed(db)    # le sfere della magia con compatibilità e metamagie (passo 5)
     dei.assicura_seed(db)      # gli dei (passo 5)

@@ -46,8 +46,9 @@ const MAX_KIDS = 6;
 const MAX_COND = 6;
 const MAX_SCAL = 4;
 const MAX_TAGS = 12;
-/** Un turno di scontro, in secondi (D15): la durata di un'applicazione si salva in secondi (D131). */
-const TURNO_S = 6;
+/** Un turno di scontro, in secondi (D15): la durata di un'applicazione si salva in secondi (D131). La durata è la regola
+ *  `turno_secondi` (D461), che il vocabolario porta; 6 è il valore di partenza, per un vocabolario di prima. */
+const turnoS = (v: MechVocabulary) => v.turno_secondi ?? 6;
 
 const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 const entries = (r: Record<string, string>) => Object.entries(r) as [string, string][];
@@ -433,10 +434,10 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
               opts={[["suggerita", "Suggerita"], ["turni", "Turni"], ["perenne", "Perenne"], ["origine", "Finché lo mantiene"]]}
               onPick={(v) => setAp((x) => {
                 delete x.durata_s; delete x.perenne; delete x.finche_origine;
-                if (v === "turni") x.durata_s = 3 * TURNO_S; else if (v === "perenne") x.perenne = true; else if (v === "origine") x.finche_origine = true;
+                if (v === "turni") x.durata_s = 3 * turnoS(k.vocab); else if (v === "perenne") x.perenne = true; else if (v === "origine") x.finche_origine = true;
               })} />
-            {durata === "turni" && <Num label="Turni" int min={1} max={99} value={ap.durata_s ? Math.ceil(ap.durata_s / TURNO_S) : undefined} ph="3"
-              onChange={(v) => setAp((x) => { if (v) x.durata_s = v * TURNO_S; else delete x.durata_s; })} />}
+            {durata === "turni" && <Num label="Turni" int min={1} max={99} value={ap.durata_s ? Math.ceil(ap.durata_s / turnoS(k.vocab)) : undefined} ph="3"
+              onChange={(v) => setAp((x) => { if (v) x.durata_s = v * turnoS(k.vocab); else delete x.durata_s; })} />}
             <Num label="Intensità" value={ap.valore} ph="0" title="Vuota = 0; con una formula vale la formula" onChange={(v) => setAp((x) => put(x, "valore", v))} />
             <Num label="Probabilità" unit="%" min={1} max={100} value={ap.probabilita} ph="100" onChange={(v) => setAp((x) => put(x, "probabilita", v))} />
           </>}

@@ -381,7 +381,7 @@ def test_generic_correction_of_any_owned_resource(client, master):
 # ---------------------------------------------------------------- tempo e rigenerazione
 
 def test_regen_is_computed_on_elapsed_time_exact_and_capped():
-    assert rules.TURNO_SECONDI == 6
+    assert rules.turno_secondi() == rules.TURNO_SECONDI_SEME == 6
     # D38: una regola «tanto ogni N secondi» è un ritmo, applicato al tempo trascorso, con i decimali
     assert [rules.clean(rules.regen_gain(16.83, 6, s)) for s in (5, 6, 11, 12, 60)] == [14.025, 16.83, 30.855, 33.66, 168.3]
     assert rules.clean(rules.regen_gain(18.6, 60, 59)) == 18.29 and rules.clean(rules.regen_gain(18.6, 60, 3600)) == 1116

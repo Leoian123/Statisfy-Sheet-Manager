@@ -413,7 +413,7 @@ def test_d442_la_ricarica_dell_idea_scorre_con_ogni_tempo_vissuto(client, master
         _, resto, _ = USO.ricarica_improvvisata(db, pg, d)
         assert resto > 0
         turno = risorse.contesto_turno(db)
-        tempo.avanza_tempo(db, [pg], resto * rules.TURNO_SECONDI, turno)  # l'orologio non si muove
+        tempo.avanza_tempo(db, [pg], resto * rules.turno_secondi(), turno)  # l'orologio non si muove
         assert USO.ricarica_improvvisata(db, pg, d)[1] == 0
         db.rollback()
 

@@ -111,7 +111,7 @@ DURATIONS = {"istantaneo": "Istantaneo", "turni": "Per N turni", "mantenuto": "M
 # Costi che non sono una risorsa. Ogni altro costo indica una risorsa del catalogo con il suo codice (MP, KI…):
 # quali esistono lo dice il catalogo, non un elenco qui (D9). La Fede non è un costo (D16).
 COSTI_SPECIALI = {"stack": "Stack di status", "cariche": "Cariche"}
-# Le statistiche di combattimento che il motore tiene su ogni combattente (engine.DEFAULT_STATS): vocabolario chiuso.
+# Le statistiche di combattimento che il motore tiene su ogni combattente (engine.default_stats, D461): vocabolario chiuso.
 # Ogni altra statistica indicata da una meccanica è una voce del catalogo, per id.
 STAT_COMBATTIMENTO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
 # Nelle meccaniche salvate nel catalogo (passo 7c) la risorsa è un riferimento, `voce:<id>`; il codice («MP») è ciò
@@ -125,10 +125,22 @@ CD_UNITS = {"turni": "turni", "minuti": "minuti", "ore": "ore", "giorni": "giorn
             "mesi": "mesi", "anni": "anni"}
 CD_UNO = {"turni": "turno", "minuti": "minuto", "ore": "ora", "giorni": "giorno", "settimana": "settimana",
           "mesi": "mese", "anni": "anno"}
-TURNO_SECONDI = 6  # la durata di un turno di scontro: la stessa di rules.TURNO_SECONDI (un test le confronta)
-CD_SECONDI = {"turni": TURNO_SECONDI, "minuti": 60, "ore": 3600, "giorni": 86400, "settimana": 7 * 86400,
+# I turni durano quanto dice la regola `turno_secondi` (D461): `None` qui, `secondi_di` la legge dal quadro.
+CD_SECONDI = {"turni": None, "minuti": 60, "ore": 3600, "giorni": 86400, "settimana": 7 * 86400,
               "mesi": 30 * 86400, "anni": 360 * 86400}
 CD_MAX = 9999
+
+
+def turno_secondi() -> int:
+    """La durata di un turno di scontro (la regola `turno_secondi`, D461): la stessa di `rules.turno_secondi`."""
+    from .quadro import regola  # import locale: il quadro legge le regole solo quando serve
+    return max(1, int(regola("turno_secondi")))
+
+
+def secondi_di(unita: str) -> int:
+    """Quanti secondi vale un'unità di ricarica (D73): i turni dalla regola, il resto dal calendario fisso."""
+    s = CD_SECONDI.get(unita)
+    return turno_secondi() if s is None else s
 KINDS = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "attacco": "Attacco",
          "passiva": "Passiva"}
 
@@ -235,7 +247,7 @@ def applicazione_comune(e: Any) -> Any:
     if az.pop("finche_origine", False):
         ap["finche_origine"] = True
     elif isinstance(turni, (int, float)) and turni > 0:
-        ap["durata_s"] = int(turni) * TURNO_SECONDI
+        ap["durata_s"] = int(turni) * turno_secondi()
     else:
         ap["perenne"] = True
     out = {**e, "azione": {**az, "applicazione": ap}}
@@ -533,8 +545,9 @@ def describe_formula(f: Formula | None) -> str:
 
 def _durata(secondi: int) -> str:
     """Una durata in secondi come la legge chi gioca: in turni se è un numero intero di turni, altrimenti in secondi."""
-    if secondi % TURNO_SECONDI == 0:
-        n = secondi // TURNO_SECONDI
+    t = turno_secondi()
+    if secondi % t == 0:
+        n = secondi // t
         return "1 turno" if n == 1 else f"{n} turni"
     return f"{secondi} secondi"
 
@@ -665,7 +678,7 @@ def _cd(cd) -> tuple[int, str]:
 def cd_secondi(cd: "Cooldown | dict | None") -> int:
     """Quanto dura una ricarica in secondi di tempo di gioco (D15, D73); 0 = nessuna ricarica."""
     valore, unita = _cd(cd)
-    return valore * CD_SECONDI.get(unita, TURNO_SECONDI)
+    return valore * secondi_di(unita)
 
 
 def cd_lunga(cd: "Cooldown | dict | None") -> bool:
@@ -816,7 +829,7 @@ def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | No
             "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": list(tipi_danno) if tipi_danno is not None else TD.scelte(None), "tests": TESTS,
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
             "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "cd_max": CD_MAX, "kinds": KINDS,
-            "max_effects": MAX_EFFECTS}
+            "max_effects": MAX_EFFECTS, "turno_secondi": turno_secondi()}
 
 
 def usa_potenza(m: "Mech | dict | None") -> bool:

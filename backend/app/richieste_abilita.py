@@ -1095,8 +1095,8 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             if fede is not None:  # al grado I, dove nasce; e al grado X, per vedere quanto cresce (D67)
                 righe.append([f"Con la Fede di {pg.name}", f"Fede {rules.fmt_dec(fede)} → "
                               f"{rules.fmt_dec(rules.potenza_miracolo(c.potenza_a, c.potenza_b, fede))} al grado I"
-                              + (f", {rules.fmt_dec(rules.potenza_miracolo(c.potenza_a, c.potenza_b, fede, c=pc, grado=c.x_ciclo or AB.X_PREDEFINITO))}"
-                                 f" al grado {c.x_ciclo or AB.X_PREDEFINITO}" if pc else "")])
+                              + (f", {rules.fmt_dec(rules.potenza_miracolo(c.potenza_a, c.potenza_b, fede, c=pc, grado=c.x_ciclo or AB.x_predefinito()))}"
+                                 f" al grado {c.x_ciclo or AB.x_predefinito()}" if pc else "")])
         righe.append(["Per", pg.name if pg else "solo il catalogo"])
         if c.forgia is not None:
             if c.forgia.voti:

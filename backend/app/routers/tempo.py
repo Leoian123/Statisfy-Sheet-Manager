@@ -119,7 +119,7 @@ def contesti(db: Session = Depends(get_db)):
     out = contesti_con_regole(db)
     r = risorse.contesto_riposo(db)
     chi = gruppi.proposti_portatori(db)
-    return {"contesti": out, "turno_secondi": rules.TURNO_SECONDI,
+    return {"contesti": out, "turno_secondi": rules.turno_secondi(),
             "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None,
             "portatori_proposti": [portatore_out(p) for p in chi],
             "proposti": [p.id for p in chi if isinstance(p, Character)]}

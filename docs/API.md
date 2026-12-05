@@ -523,6 +523,12 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
   `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` e `races` (i nomi dei due cataloghi, passo 11), `kingdoms`, `session`.
   `spheres`, `compat_notes`, `sphere_meta` e `gods` non sono più costanti: vengono dal catalogo (sfere e dei non archiviati,
   nell'ordine del catalogo), con la stessa forma di prima.
+  D461–D463 (revisione 0106): `drop_kinds`, `metamagic`, `zones`, `ley_lines`, `favor` vengono dalle
+  tabelle di nomi del catalogo (stessa forma); `magia_regole` = {lancio_divisore, combinazione_tempo, ricarica_divisore,
+  ricarica_minima, zona_sintonia}, i numeri delle regole che i testi d'aiuto della Forgia della magia citano;
+  `mech.turno_secondi` = la durata di un turno (la regola `turno_secondi`). `GET /api/rules` → `power_ranks` dalla
+  tabella `gradi_di_potere`. Le regole nuove (`turno_secondi`, `motore_*`, `abilita_x_predefinito`,
+  `abilita_usi_per_ricarica`) sono in `GET /api/regole` e si cambiano con `PUT /api/regole/{chiave}`.
 - `GET /api/forge/library[?kind=ForgeKind]` → `ForgeEntry[]` (ordine di creazione). Ogni voce esce **come si mostra**:
   con i nomi letti in quel momento dal catalogo (vedi `ForgeEntry` più sotto).
 - `POST /api/forge/preview` `{kind, draft}` → `{kind, steps: [str], first_bad: int, computed: {...}}`.
@@ -1463,17 +1469,20 @@ Regole in [REGOLE/import_export.md](migrazione/REGOLE/import_export.md), scelte 
   x_ciclo, alias: string[], dati?: {colonna: valore}, righe?: {tabella: riga[]}}], combinazioni_status: [{status_a_id,
   status_b_id, risultato_id}], regole: {chiave: numero}, rarita: [{chiave, nome, ordine, arma_base_min, arma_base_max,
   molt_creatura, fino_al_livello}], derivate: [{chiave, nome, formato, fonte, ordine, prima_delle_rigenerazioni,
-  solo_flag, parametri, tetto, formula, testo, coda_formula, coda_spiegazione, nota}]}` (le ultime due dalla revisione
-  0101, D412, D413: per chiave come le regole; la formula di una derivata è l'albero di `app/derivate.py`). Una colonna che indica una voce vale `{tipo, sottotipo?,
+  solo_flag, parametri, tetto, formula, testo, coda_formula, coda_spiegazione, nota}], tabelle: [{chiave, nome,
+  righe}]}` (rarità e derivate dalla revisione 0101, D412, D413; le tabelle di nomi dalla 0106, D462: per chiave come le
+  regole; la formula di una derivata è l'albero di `app/derivate.py`; le righe di una tabella hanno i campi del suo
+  schema, `app/tabelle_nomi.py`). Una colonna che indica una voce vale `{tipo, sottotipo?,
   nome, id}`; una formula `{base, fonte, termini: [{statistica_id, risorsa_max_id, moltiplicatore, divisore}]}`; dentro
   la meccanica `voce:<id>` e `status_id` valgono `{"$voce": rif, "$forma"?: "voce:" | "#voce:"}`. Niente organizzazioni
   (`regno`), PG, PNG, istanze, scontri, missioni.
 - `POST /api/catalogo/import` (multipart: `file`; `modo` = `aggiorna` (predefinito) | `salta`; `applica` = `false`
   (predefinito) | `true`) → `Rapporto`: `{applicato, modo, contatori: {crea, aggiorna, invariata, salta, errore,
-  abbozzi, non_trovate, regole, combinazioni, errori, rarita, derivate}, voci: [{tipo, sottotipo?, nome, esito, cambia: string[],
+  abbozzi, non_trovate, regole, combinazioni, errori, rarita, derivate, tabelle}, voci: [{tipo, sottotipo?, nome, esito, cambia: string[],
   errori: string[]}], abbozzi: [{tipo, sottotipo?, nome, da}], non_trovate: [...], regole: [{chiave, esito, da, a}],
-  rarita: [{chiave, esito}], derivate: [{chiave, esito}], errori: string[]}`. Le rarità e le derivate si creano o si
-  aggiornano per chiave, mai si tolgono; le rarità si scrivono prima delle voci, che le indicano. Una formula fuori
+  rarita: [{chiave, esito}], derivate: [{chiave, esito}], tabelle: [{chiave, esito}], errori: string[]}`. Le rarità,
+  le derivate e le tabelle di nomi (D462) si creano o si aggiornano per chiave, mai si tolgono; una tabella che il
+  programma non conosce, un campo che il suo schema non ha o che manca, un elenco vuoto: errore; le rarità si scrivono prima delle voci, che le indicano. Una formula fuori
   dalla grammatica, una rarità con una chiave non valida: errore. Senza `applica` è la prova a secco: non scrive nulla. Con `applica` scrive tutto in una
   transazione sola, solo se `errori` è vuoto (altrimenti `applicato: false` e nulla cambia). I nomi si risolvono in id
   per tipo, nome e alias (l'`id` del file non si usa); una voce indicata che non c'è nasce abbozzo; un campo assente

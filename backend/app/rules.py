@@ -62,8 +62,15 @@ def level_up() -> dict:
             "exp_per_level": EXP_PER_LIVELLO}
 
 
-# Durata di un turno di scontro, in secondi (D15): l'unico punto in cui è scritta.
-TURNO_SECONDI = 6
+# Durata di un turno di scontro, in secondi (D15): la regola `turno_secondi` (D461, revisione 0106). Il valore di
+# partenza serve solo ai dati del seme scritti in secondi (le durate suggerite degli status, «All In»): sono dati, e
+# restano quelli scritti anche se il Master cambia la regola.
+TURNO_SECONDI_SEME = 6
+
+
+def turno_secondi() -> int:
+    """Quanti secondi di tempo di gioco dura un turno di scontro (regola `turno_secondi`, D461; 6 nel seme)."""
+    return max(1, int(regola("turno_secondi")))
 
 GRADES = ["Assoluto Novizio", "Novizio", "Praticante", "Amatore", "Dilettante", "Specializzando",
           "Abile", "Esperto", "Professionista", "Maestro"]
@@ -142,11 +149,37 @@ def rarities() -> list[str]:
     return [r["name"] for r in rarity_scale()]
 
 
-POWER_RANKS = [
-    {"min": 1, "name": "Soldato Semplice"}, {"min": 100, "name": "Guerriero Scelto"},
-    {"min": 200, "name": "Guerriero Importante"}, {"min": 300, "name": "Eroe"},
-    {"min": 400, "name": "Leggenda"}, {"min": 500, "name": "Mito"}, {"min": 600, "name": "Divinità"},
-]
+# D462 (revisione 0106): le tabelle di nomi sono dati (app/tabelle_nomi.py), lette dal quadro della richiesta. Le
+# funzioni qui sotto le danno nella forma di prima: [{…}] in ordine, una copia.
+def power_ranks() -> list[dict]:
+    """I gradi di potere dal livello: [{min, name}] (tabella `gradi_di_potere`)."""
+    return quadro.tabella("gradi_di_potere")
+
+
+def drop_kinds() -> list[dict]:
+    """I profili del bottino: [{name, text, up, same, down}] (tabella `profili_bottino`)."""
+    return quadro.tabella("profili_bottino")
+
+
+def metamagic() -> list[dict]:
+    """Le metamagie: [{key, name, en, lv, text}] (tabella `metamagie`)."""
+    return quadro.tabella("metamagie")
+
+
+def magic_zones() -> list[dict]:
+    """Le zone magiche: [{key, name, plus?, minus?}] (tabella `zone_magiche`)."""
+    return quadro.tabella("zone_magiche")
+
+
+def ley_lines() -> list[dict]:
+    """Le linee di potere: [{v, name, surge}] (tabella `linee_di_potere`)."""
+    return quadro.tabella("linee_di_potere")
+
+
+def favor_scale() -> list[dict]:
+    """La scala del favore divino: [{v, name}] (tabella `scala_del_favore`)."""
+    return quadro.tabella("scala_del_favore")
+
 
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"]
 
@@ -1044,10 +1077,10 @@ def death_penalty(level: int, exp_pct: float, hubris: bool) -> dict:
 
 
 def power_rank(level: int) -> str:
-    for r in reversed(POWER_RANKS):
+    for r in reversed(power_ranks()):
         if level >= r["min"]:
             return r["name"]
-    return POWER_RANKS[0]["name"]
+    return power_ranks()[0]["name"]
 
 
 def rarity_key(r: str | None) -> str:
@@ -1099,7 +1132,7 @@ def rules_config() -> dict:
                       "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in rarity_scale()],
         "rarita": rarita_vocabolario(),
         "positions": list(POSITIONS),
-        "power_ranks": [dict(p) for p in POWER_RANKS],
+        "power_ranks": power_ranks(),
         "slots": [dict(s) for s in SLOTS],
     }
 
@@ -1456,13 +1489,8 @@ def top_rarity(creatures: list[dict]) -> str:
 
 
 # Bottino (deciso: lo decide il Master). Il wizard genera al momento un profilo di drop generico:
-# un tiro d100 per creatura (max 6). Proposta: i quattro tipi di profilo e le loro soglie.
-DROP_KINDS = [
-    {"name": "Avaro", "text": "Poco o niente: bestie senza tesoro.", "up": 2, "same": 15, "down": 35},
-    {"name": "Normale", "text": "Bottino da strada: qualcosa di utile, raramente di valore.", "up": 5, "same": 25, "down": 40},
-    {"name": "Generoso", "text": "Creature che custodiscono o accumulano.", "up": 10, "same": 35, "down": 35},
-    {"name": "Tesoro", "text": "Un covo, un forziere, un boss: il bottino è il punto.", "up": 20, "same": 45, "down": 25},
-]
+# un tiro d100 per creatura (max 6). I tipi di profilo e le loro soglie sono dati (D462: la tabella `profili_bottino`,
+# `drop_kinds()`).
 DROP_CATEGORIES = ["Arma", "Armatura", "Accessorio", "Consumabile", "Materiale raro", "Pergamena o libro"]
 
 
@@ -1476,7 +1504,8 @@ def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> di
     """Profilo di drop generato al momento: tabella d100 con soglie del tipo di profilo, rarità a partire dalla
     creatura più rara; monete = Corone numero × grado²/4 (±50%) più 0–19 Scellini; materiali per creatura."""
     top = top_rarity(creatures)
-    k = next((x for x in DROP_KINDS if x["name"] == kind), None) or rng.choice(DROP_KINDS)
+    profili = drop_kinds()
+    k = next((x for x in profili if x["name"] == kind), None) or rng.choice(profili)
     cats = rng.sample(DROP_CATEGORIES, 3)
     a = k["up"]
     b = a + k["same"]
@@ -1540,16 +1569,10 @@ SPELL_ORIGINS = [
 ]
 COMPAT_LEVELS = {"S": {"name": "Forte", "tone": "good", "rank": 0}, "N": {"name": "Neutra", "tone": "muted", "rank": 1},
                  "W": {"name": "Debole", "tone": "warn", "rank": 2}, "D": {"name": "Pericolosa", "tone": "bad", "rank": 3}}
-METAMAGIC = [
-    {"key": "extend", "name": "Estesa", "en": "Extend", "lv": 1, "text": "Durata doppia"},
-    {"key": "empower", "name": "Potenziata", "en": "Empower", "lv": 2, "text": "+50% agli effetti numerici"},
-    {"key": "maximize", "name": "Massimizzata", "en": "Maximize", "lv": 3, "text": "Danno o cura al massimo"},
-    {"key": "silent", "name": "Silenziosa", "en": "Silent", "lv": 1, "text": "Senza componenti verbali"},
-    {"key": "still", "name": "Immobile", "en": "Still", "lv": 1, "text": "Senza componenti gestuali"},
-    {"key": "subtle", "name": "Sottile", "en": "Subtle", "lv": 2, "text": "Difficile da individuare"},
-    {"key": "penetrating", "name": "Penetrante", "en": "Penetrating", "lv": 2, "text": "Ignora le resistenze"},
-    {"key": "persistent", "name": "Persistente", "en": "Persistent", "lv": 4, "text": "Continua senza concentrazione"},
-]
+# Le metamagie (D462: la tabella `metamagie`, `metamagic()`), le zone magiche (`magic_zones()`) e le linee di potere
+# (`ley_lines()`) sono dati (app/tabelle_nomi.py).
+
+
 def sphere_meta_lv() -> int:
     """Quanti livelli aggiunge una metamagia di sfera (deciso: +2; regola `magia_metamagia_sfera`, D410)."""
     return int(regola("magia_metamagia_sfera"))
@@ -1560,21 +1583,6 @@ def spell_max_level() -> int:
     return max(1, int(regola("magia_livello_massimo")))
 
 
-MAGIC_ZONES = [
-    {"key": "", "name": "Nessuna zona particolare"},
-    {"key": "vulcano", "name": "Vulcano / deserto", "plus": "Ignis", "minus": "Aqua"},
-    {"key": "oceano", "name": "Oceano / lago", "plus": "Aqua", "minus": "Ignis"},
-    {"key": "montagna", "name": "Montagna / caverna", "plus": "Terra", "minus": "Ventus"},
-    {"key": "alture", "name": "Alture ventose", "plus": "Ventus", "minus": "Terra"},
-    {"key": "biblioteca", "name": "Biblioteca / accademia", "plus": "Mens"},
-    {"key": "cimitero", "name": "Cimitero / campo di battaglia", "plus": "Anima"},
-    {"key": "forgia", "name": "Forgia / laboratorio", "plus": "Vis"},
-    {"key": "foresta", "name": "Giardino / foresta", "plus": "Vita"},
-    {"key": "portale", "name": "Portale / velo sottile", "plus": "Spatium"},
-    {"key": "anomalia", "name": "Anomalia temporale", "plus": "Tempus"},
-]
-LEY_LINES = [{"v": 0, "name": "Nessuna linea di potere", "surge": 0}, {"v": 1, "name": "Linea minore (+1)", "surge": 0},
-             {"v": 2, "name": "Linea maggiore (+2)", "surge": 10}, {"v": 3, "name": "Incrocio di linee (+3)", "surge": 25}]
 # D391: le fasce del backlash. Le soglie sono regole (app/regole.py, `backlash_fascia_<chiave>_max`), ogni fascia è uno
 # status del catalogo con il flag `backlash_<chiave>` (FLAG_FASCIA): i nomi, i testi e ciò che fa sono suoi
 BACKLASH_FASCE = ("minore", "moderato", "maggiore", "grave", "catastrofico")
@@ -1619,7 +1627,7 @@ def worst_pair(pairs: list[dict]) -> dict | None:
 def zone_mod(keys: list[str], zone: str) -> dict:
     """Sintonia della zona: +N per la sfera favorita, −N per quella sfavorita; con più sfere si somma, limite ±N
     (N = regola `magia_zona_sintonia`, 2 nel seme; D410)."""
-    z = next((x for x in MAGIC_ZONES if x["key"] == zone), None)
+    z = next((x for x in magic_zones() if x["key"] == zone), None)
     if not z or not z["key"]:
         return {"mod": 0, "parts": []}
     n = clean(regola("magia_zona_sintonia"))
@@ -1640,7 +1648,7 @@ def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "
     efficacia = base + linea di potere + sintonia (minimo 1)."""
     keys = [x.get("s") for x in spheres]
     base = int(level) if isinstance(level, (int, float)) and float(level).is_integer() else 0
-    meta_std = sum(m["lv"] for m in METAMAGIC if m["key"] in meta)
+    meta_std = sum(m["lv"] for m in metamagic() if m["key"] in meta)
     meta_sph = sum(1 for k in keys if f"sph:{k}" in meta) * sphere_meta_lv()
     trav = sum(1 for x in spheres if x.get("trav"))
     z = zone_mod(keys, zone)
@@ -1907,7 +1915,7 @@ def spell_meta_names(meta: list[str], sfere: list[dict] | None) -> list[str]:
             if m:
                 out.append(f"{m['name']} ({s})")
         else:
-            m = next((x for x in METAMAGIC if x["key"] == k), None)
+            m = next((x for x in metamagic() if x["key"] == k), None)
             if m:
                 out.append(m["name"])
     return out
@@ -1933,9 +1941,6 @@ MIRACLE_NATURES = [
     {"key": "purificazione", "name": "Purificazione", "text": "Scaccia maledizioni, veleni e corruzione"},
     {"key": "intercessione", "name": "Intercessione", "text": "Chiede al dio di intervenire di persona"},
 ]
-FAVOR_SCALE = [{"v": -3, "name": "Maledizione divina"}, {"v": -2, "name": "Rinnegato"}, {"v": -1, "name": "In disgrazia"},
-               {"v": 0, "name": "Neutrale"}, {"v": 1, "name": "Notato"}, {"v": 2, "name": "Favorito"},
-               {"v": 3, "name": "Prescelto"}, {"v": 4, "name": "Benedizione divina"}]
 MIRACLE_AGAINST = [
     {"key": "indebolito", "name": "Il prodigio si indebolisce", "text": "Effetto dimezzato; il Mana è speso per intero.", "from_text": True},
     {"key": "cessa", "name": "Il prodigio non avviene", "text": "Nessun effetto; il Mana è speso.", "from_text": True},
@@ -2002,13 +2007,19 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "title_acq": dict(TITLE_ACQ), "title_examples": dict(TITLE_EX), "title_effects": list(TITLE_EFFECTS),
         "trust": list(TRUST_LEVELS), "sizes": sizes(), "environments": list(ENVIRONMENTS),
         "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in difficulty_bands()],
-        "drop_kinds": copy.deepcopy(DROP_KINDS), "exp_modes": list(EXP_MODES),
+        "drop_kinds": drop_kinds(), "exp_modes": list(EXP_MODES),
         "spheres": copy.deepcopy(magia["spheres"]), "spell_roles": list(SPELL_ROLES),
         "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": dict(magia["compat_notes"]),
-        "metamagic": copy.deepcopy(METAMAGIC), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": sphere_meta_lv(),
-        "zones": copy.deepcopy(MAGIC_ZONES), "ley_lines": copy.deepcopy(LEY_LINES),
-        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": copy.deepcopy(FAVOR_SCALE),
+        "metamagic": metamagic(), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": sphere_meta_lv(),
+        "zones": magic_zones(), "ley_lines": ley_lines(),
+        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": favor_scale(),
         "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": spell_max_level(),
+        # D461: i numeri che i testi d'aiuto della Forgia della magia citano (scelta 5304 rivista)
+        "magia_regole": {"lancio_divisore": clean(regola("magia_lancio_divisore")),
+                         "combinazione_tempo": clean(regola("magia_combinazione_tempo")),
+                         "ricarica_divisore": clean(regola("magia_ricarica_divisore")),
+                         "ricarica_minima": clean(regola("magia_ricarica_minima")),
+                         "zona_sintonia": clean(regola("magia_zona_sintonia"))},
     }
 
 
@@ -2104,7 +2115,7 @@ def durata_circa(secondi: float) -> str:
         if s >= quanto:
             n = int(math.ceil(s / quanto))
             return f"{fmt_n(n)} {uno if n == 1 else tanti}"
-    n = int(math.ceil(s / TURNO_SECONDI))
+    n = int(math.ceil(s / turno_secondi()))
     return f"{fmt_n(n)} {'turno' if n == 1 else 'turni'}"
 
 
