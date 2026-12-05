@@ -29,12 +29,12 @@ from sqlalchemy.orm import Session
 
 from . import engine as E
 from . import improvvisati as IMP
-from . import classi, creature, incontri, modificatori, oggetti, regole, risorse, rules, serialize, status, visione
+from . import classi, creature, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
 from . import uso as USO
-from .models import Character, CreaturaIstanza, Npc, User
+from .models import Character, CreaturaIstanza, Npc, OggettoIstanza, User
 
 ENTITA = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}
 ATTORE = "io"  # l'id di chi agisce nello stato; i bersagli sono «bersaglio», «bersaglio2»…
@@ -265,6 +265,8 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         raise GestoNonValido(f"Al massimo {MAX_BERSAGLI} bersagli.")
     tab = status.per_scontro(db)
     p, me, ca = _attore(db, user, chi, tab)
+    if isinstance(p, Character):  # D468: PNG ed esemplari vivono fino al presente del PG che agisce
+        tempo.leggi_al(db, presenti.presente(db, p))
     d_imp = par_imp = None
     if improvvisato is not None:
         if p is None:
@@ -565,6 +567,13 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     esito = PM.salva(db, g.state, g.caricati, utente=user.id)
     note: list[str] = []
     iid = oggetti.istanza_di_chiave(g.azione["abilita"])
+    # D473: un PG che agisce su entità condivise già vissute più avanti da un altro è un contatto: solo un avviso per
+    # il Master, l'azione è già avvenuta (mai vietata)
+    contatti = []
+    if isinstance(g.attore, Character):
+        toccate = [x["portatore"] for x in g.bersagli if x["portatore"] is not None]
+        ogg = db.get(OggettoIstanza, iid) if iid is not None else None
+        contatti = presenti.tocca(db, g.attore, toccate + ([ogg] if ogg is not None else []))
     consumata = oggetti.consuma(db, iid, note=note) if iid is not None else False
     vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
     pubbliche = _righe_registro(res, False, g, vista)
@@ -606,4 +615,6 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
             "tiri_a_mano": res.get("tiri_a_mano") or [],
             "uso": USO.uso_out(db, registrato) if registrato is not None else None,
             "consumata": consumata, "note": note, "richieste": esito["richieste"],
-            "bersagli": [{"cid": x["cid"], **x["entita"]} for x in g.bersagli]}
+            "bersagli": [{"cid": x["cid"], **x["entita"]} for x in g.bersagli],
+            # D473: gli avvisi di contatto sono del Master; il giocatore non li vede
+            **({"contatti": [presenti.contatto_api(db, c) for c in contatti]} if master else {})}

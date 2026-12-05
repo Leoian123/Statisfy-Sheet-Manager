@@ -89,9 +89,21 @@ def _tipo_innesco(tipo: str) -> str:
     return "organizzazione" if tipo == "regno" else tipo
 
 
-def finestra(db: Session, da: int | None, a: int | None) -> Finestra:
+def adesso_del_lettore(db: Session, lettore: Any) -> int:
+    """D472: l'adesso di chi guarda. Un PG (o il Master che guarda come un PG) legge al presente del PG
+    (app/presenti.py); il Master all'orologio della campagna."""
     from . import tempo
-    adesso = tempo.ora_di_gioco(db)
+    from .models import Character
+    oss = getattr(lettore, "oss", None)
+    if isinstance(oss, Character):
+        from . import presenti
+        return presenti.presente(db, oss)
+    return tempo.ora_di_gioco(db)
+
+
+def finestra(db: Session, da: int | None, a: int | None, adesso: int | None = None) -> Finestra:
+    from . import tempo
+    adesso = tempo.ora_di_gioco(db) if adesso is None else int(adesso)
     da = adesso - PRIMA_S if da is None else int(da)
     a = adesso + DOPO_S if a is None else int(a)
     da = max(0, da)
@@ -116,7 +128,7 @@ def leggi(db: Session, lettore: Any, *, da: int | None = None, a: int | None = N
     letta nei calendari. `generi` e `entita` filtrano (una voce passa se tocca una delle entità)."""
     from . import calendari
     from . import eventi, inneschi, missioni, regni, reputazione, sessioni  # noqa: F401 (le fonti si registrano)
-    f = finestra(db, da, a)
+    f = finestra(db, da, a, adesso_del_lettore(db, lettore))  # D472: il presente di chi guarda
     for g in generi or []:
         if g not in GENERI:
             raise CalendarioNonValido(f"Genere sconosciuto: {g} (oggi: {', '.join(GENERI)}).")

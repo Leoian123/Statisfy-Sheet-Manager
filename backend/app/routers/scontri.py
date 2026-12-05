@@ -44,7 +44,7 @@ from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
-from .. import visione
+from .. import presenti, visione
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -431,16 +431,21 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     # D261: ogni round passato è tempo del tavolo (un turno, `rules.turno_secondi()`: 6 secondi nel seme, D461): l'orologio della campagna avanza
     round_passati = int(rules.num(state.get("round")) or 1) - int(rules.num((before or {}).get("round")) or 1)
     passati = 0
+    mossi: list[int] = []
     if before is not None and round_passati > 0:
         passati = round_passati * rules.turno_secondi()
         tempo.avanza_orologio(db, passati)
-        # D388: i combattenti hanno vissuto quei turni nello scontro: chi li legge dopo non li fa rivivere
-        tempo.ha_vissuto(db, [c.portatore for c in (caricati if caricati is not None else PM.caricati_di(db, state))])
+        # D388: i combattenti hanno vissuto quei turni nello scontro: chi li legge dopo non li fa rivivere. D469: il
+        # presente dei PG che combattono avanza dei round, e solo il loro
+        mossi = tempo.ha_vissuto(db, [c.portatore for c in (caricati if caricati is not None
+                                                            else PM.caricati_di(db, state))], passati)
     if before is not None:
         hist = list(s.history or [])
         voce = {"stato": before, "tabelle": tabelle} if tabelle is not None else {"stato": before}
         if passati:
             voce["orologio"] = passati  # D270: quanto tempo del mondo ha fatto passare l'azione, per «Annulla»
+            if mossi:
+                voce["presenti"] = mossi  # D469: i PG il cui presente si è mosso con lei
         hist.append(voce if tabelle is not None or passati else before)
         s.history = hist[-HISTORY_MAX:]
         flag_modified(s, "history")
@@ -773,6 +778,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
     _azione_fatta(db, state, data.attore)
+    _tocca(db, state, data.attore, data.bersagli)
     u = None
     if par is not None:
         u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore, d_imp, vite)
@@ -808,6 +814,23 @@ def _azione_fatta(db: Session, state: dict, attore: str | None) -> None:
     p = SI.portatore(db, status.portatore_di(cb)) if status.portatore_di(cb) else None
     if getattr(p, "death", None):
         p.death = None
+
+
+def _tocca(db: Session, state: dict, attore: str | None, bersagli: list | None) -> None:
+    """D473: un PG che agisce nello scontro tocca i bersagli; se un altro PG li ha già vissuti più avanti, il Master
+    riceve un avviso di contatto (app/presenti.py). L'azione non si vieta mai."""
+    cbs = state.get("combattenti") or {}
+    chi = SI.portatore(db, status.portatore_di(cbs.get(attore or "") or {})) if status.portatore_di(
+        cbs.get(attore or "") or {}) else None
+    if not isinstance(chi, Character):
+        return
+    toccati = []
+    for cid in bersagli or []:
+        cb = cbs.get(cid) or {}
+        q = SI.portatore(db, status.portatore_di(cb)) if status.portatore_di(cb) else None
+        if q is not None:
+            toccati.append(q)
+    presenti.tocca(db, chi, toccati)
 
 
 def _result(res: dict) -> dict:
@@ -1069,6 +1092,8 @@ def undo(sid: int, data: VersionIn, user: User = Depends(require_master), db: Se
     indietro = int(voce.get("orologio") or 0) if "stato" in voce else 0
     if indietro > 0:
         tempo.imposta_orologio(db, max(0, tempo.ora_di_gioco(db) - indietro))
+        # D469 (Q15): tornano indietro solo i presenti di chi era nello scontro
+        presenti.indietro(db, [int(i) for i in voce.get("presenti") or []], indietro)
     s.history = hist
     flag_modified(s, "history")
     s.state = tidy(state)

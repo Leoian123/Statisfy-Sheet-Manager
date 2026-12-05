@@ -746,6 +746,13 @@ Il servizio è `app/uso.py` (`paradigma`), l'unico che scrive le tre tabelle. Qu
 - **`scontri`**: `sessione INTEGER NULL`, `ora_inizio INTEGER NULL`, `ora_fine INTEGER NULL` (l'orologio della campagna all'avvio e alla chiusura).
 - **`scontri.state`** (JSON) ha da D450 la chiave `cadute`: `[{r, ev: a_terra|rialzato, chi, da}]` (al più 500), che legge solo il racconto della sessione. Nessuna colonna nuova.
 
+### 4.7d Il tempo asincrono, il primo passo (D468–D474, revisione `0108`)
+- **`tempo_vissuto`** (0092, il tempo pigro di PNG ed esemplari) **si estende ai PG**: `pg_id FK characters NULL ON DELETE CASCADE UNIQUE`, `in_conta BOOLEAN NOT NULL DEFAULT 1`. CHECK `portatore`: esattamente uno fra `npc_id`, `creatura_id`, `pg_id`. La riga di un PG è **il suo presente** (D468): l'ora dell'orologio fino a cui ha vissuto; nasce all'ora di adesso. `in_conta` (D470): il PG conta per la frontiera. Solo `app/presenti.py` (e `app/tempo.py` per PNG ed esemplari) la scrive.
+- **`tocco_tempo`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, su_pg_id FK characters NULL, su_npc_id FK npcs NULL, su_creatura_id FK creatura_istanza NULL, su_oggetto_id FK oggetto_istanza NULL, su_regno_id FK regno NULL, ora)`, tutte ON DELETE CASCADE; CHECK `entita`: esattamente una entità; `ora ≥ 0`. Che cosa un PG ha toccato e al più avanti di quale suo presente (D473).
+- **`contatto_tempo`** `(id AUTOINCREMENT, pg_id FK characters ON DELETE CASCADE, presente, altro_pg_id FK characters ON DELETE CASCADE, presente_altro, su_* come sopra, sessione NULL, at, scelta NULL, fascia NULL, status_istanza_id FK status_istanza NULL SET NULL, nota, decisa_at NULL, decisa_da FK users NULL SET NULL)`: un avviso di contatto (D473). CHECK `scelta` ∈ {canone, paradosso, backlash}; `fascia` c'è se e solo se la scelta è `backlash`.
+- **`evento_partecipante`** `(id AUTOINCREMENT, innesco_id FK innesco ON DELETE CASCADE, pg_id FK characters ON DELETE CASCADE)`, `UNIQUE(innesco_id, pg_id)`: chi partecipa a un evento (D474).
+- **Dati**: la regola `tempo_scarto_massimo_giorni` (D471, seme 0 = solo il Master ferma) e lo status «Fermo nel tempo» (flag `fermo_nel_tempo`, `non_dissolvibile`; neutro, perenne).
+
 ### 4.7b Le letture del grado (D10, D62, D100)
 Funzioni separate, senza scorciatoie:
 - `grado_nodo(istanza)`: il grado di quella sola istanza. Serve a chiudere il suo ciclo;

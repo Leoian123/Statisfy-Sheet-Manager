@@ -1,0 +1,14 @@
+/* I presenti dei PG sulla plancia del Master (D468–D474): l'asse con i cursori, le righe compatte. */
+.pr-righe { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 0 6px; }
+.pr-asse { position: relative; height: 26px; margin: 4px 12px 8px; border-bottom: 1px solid var(--line, var(--muted)); }
+.pr-mark { position: absolute; bottom: -4px; width: 2px; height: 30px; transform: translateX(-1px); }
+.pr-orologio { background: var(--gold); }
+.pr-frontiera { background: var(--warn); }
+.pr-cursore { position: absolute; bottom: 2px; transform: translateX(-50%); font-size: var(--fs-xs); line-height: 1;
+  padding: 2px 3px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--violet); }
+.pr-cursore.fermo { border-style: dashed; }
+.pr-cursore.fuori { opacity: .5; }
+.pr-lista { list-style: none; margin: 0; padding: 0; max-height: 220px; }
+.pr-riga { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.pr-nome { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-avvisi { margin-top: 6px; max-height: 240px; }

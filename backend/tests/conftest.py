@@ -424,8 +424,10 @@ STATUS_BACKLASH = ("Backlash minore", "Backlash moderato", "Backlash maggiore", 
                    "Fatica magica", "Turbamento emotivo", "Concentrazione spezzata", "Zona antimagia")
 # 2026-12-04 (revisione 0096): lo stato di chi ascende, che imposta 0 i punti di rischio di backlash
 STATUS_APOTEOSI = ("Apoteosi",)
-# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI
+# D471 (revisione 0108): lo status di chi è fermo nel tempo
+STATUS_TEMPO = ("Fermo nel tempo",)
+# gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096, 0108)
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)

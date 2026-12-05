@@ -3214,14 +3214,17 @@ class Porzione(Base):
 
 
 class TempoVissuto(Base):
-    """**Fino a che ora del mondo ha vissuto** un PNG o un esemplare di creatura (D205, D379, D388; revisione 0092): il
-    tempo pigro. Una riga per portatore (`npc_id` o `creatura_id`); `ora` = secondi dell'orologio della campagna. Chi
-    lo legge quando l'orologio è più avanti gli fa vivere il tempo che manca, come un riposo (`tempo.vivi`). Sta in
-    una tabella sua perché recuperare il tempo non è cambiare il PNG (la sua versione, il blocco ottimistico, resta
-    quella). Nasce con il portatore, all'ora di gioco di allora."""
+    """**Fino a che ora del mondo ha vissuto** un portatore (D205, D379, D388; revisione 0092): il tempo pigro di PNG
+    ed esemplari, e (D468, revisione 0108) **il presente di un PG**. Una riga per portatore (`npc_id`, `creatura_id`
+    o `pg_id`); `ora` = secondi dell'orologio della campagna. Un PNG o un esemplare che qualcuno legge a un presente
+    più avanti vive il tempo che manca, come un riposo (`tempo.vivi`). Un PG vive solo il tempo che il Master fa
+    passare per lui, uno scontro, un riposo (app/presenti.py). `in_conta` (solo di un PG, D470): conta per la
+    frontiera; il Master lo toglie e lo rimette. Sta in una tabella sua perché recuperare il tempo non è cambiare il
+    portatore (la sua versione, il blocco ottimistico, resta quella). Nasce con il portatore, all'ora di gioco di
+    allora."""
     __tablename__ = "tempo_vissuto"
     __table_args__ = (
-        CheckConstraint("(npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1", name="portatore"),
+        CheckConstraint("(npc_id IS NOT NULL) + (creatura_id IS NOT NULL) + (pg_id IS NOT NULL) = 1", name="portatore"),
         CheckConstraint("ora >= 0", name="ora"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -3229,8 +3232,97 @@ class TempoVissuto(Base):
     creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"), nullable=True,
                                                     unique=True)
     ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                              unique=True)
+    in_conta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+    pg: Mapped["Character | None"] = relationship(foreign_keys=[pg_id])
     npc: Mapped["Npc | None"] = relationship(foreign_keys=[npc_id])
     creatura: Mapped["CreaturaIstanza | None"] = relationship(foreign_keys=[creatura_id])
+
+
+# D473: l'entità condivisa che un PG tocca, per id: una colonna per tipo, esattamente una piena
+_UNA_ENTITA = ("(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + "
+               "(su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) = 1")
+_SCELTE_CONTATTO = ("canone", "paradosso", "backlash")
+
+
+class ToccoTempo(Base):
+    """**Che cosa ha toccato un PG, e a quale suo presente** (D473, revisione 0108): una riga per PG ed entità
+    condivisa (un altro PG, un PNG, un esemplare, la copia di un oggetto, un regno o un'organizzazione), con l'ora
+    più avanti a cui l'ha toccata. Il contatto è il confronto di queste righe con il presente di chi agisce (app/
+    presenti.py). Non è il registro delle osservazioni (il passo dopo): conta solo ciò su cui il PG ha agito."""
+    __tablename__ = "tocco_tempo"
+    __table_args__ = (
+        CheckConstraint(_UNA_ENTITA, name="entita"),
+        CheckConstraint("ora >= 0", name="ora"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    su_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    su_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    su_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
+                                                       nullable=True, default=None, index=True)
+    su_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"),
+                                                      nullable=True, default=None, index=True)
+    su_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    ora: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ContattoTempo(Base):
+    """**Un contatto** (D473, revisione 0108): il PG `pg_id`, al suo presente `presente`, ha agito su un'entità
+    condivisa che un altro PG (`altro_pg_id`) aveva già vissuto più avanti (`presente_altro`). È solo un avviso per il
+    Master: l'azione del giocatore è già avvenuta e non si vieta mai. La decisione del Master (`scelta`): `canone`
+    (la contraddizione si accetta), `paradosso` (resta come paradosso), `backlash` (un backlash di Tempus della
+    fascia `fascia`, una chiave delle fasce del backlash, D391: lo status della fascia addosso a chi ha agito,
+    `status_istanza_id`). Vuota = da decidere. Solo app/presenti.py la scrive."""
+    __tablename__ = "contatto_tempo"
+    __table_args__ = (
+        CheckConstraint(_UNA_ENTITA, name="entita"),
+        CheckConstraint("presente >= 0 AND presente_altro >= 0", name="presenti"),
+        CheckConstraint("scelta IS NULL OR " + _in("scelta", _SCELTE_CONTATTO), name="scelta"),
+        CheckConstraint("(scelta = 'backlash') = (fascia IS NOT NULL)", name="fascia"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    presente: Mapped[int] = mapped_column(Integer, nullable=False)
+    altro_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    presente_altro: Mapped[int] = mapped_column(Integer, nullable=False)
+    su_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None)
+    su_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None)
+    su_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="CASCADE"),
+                                                       nullable=True, default=None)
+    su_oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_istanza.id", ondelete="CASCADE"),
+                                                      nullable=True, default=None)
+    su_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                    default=None)
+    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    scelta: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
+    fascia: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    status_istanza_id: Mapped[int | None] = mapped_column(ForeignKey("status_istanza.id", ondelete="SET NULL"),
+                                                          nullable=True, default=None)
+    nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
+    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    decisa_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+
+
+class EventoPartecipante(Base):
+    """**Chi partecipa a un evento** (D474, revisione 0108): un PG per riga, per un innesco con l'azione «evento»
+    (D383; un campionato, una Guild War del mondo reale, D380). Quando il presente di un partecipante arriva all'inizio
+    dell'evento e un altro è ancora indietro, il Master riceve un avviso; durante l'evento chi non partecipa non conta
+    per la frontiera. Un evento senza righe non dichiara partecipanti: niente cambia. Solo app/presenti.py la
+    scrive."""
+    __tablename__ = "evento_partecipante"
+    __table_args__ = (UniqueConstraint("innesco_id", "pg_id"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    innesco_id: Mapped[int] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
 
 
 class SessioneTavolo(Base):

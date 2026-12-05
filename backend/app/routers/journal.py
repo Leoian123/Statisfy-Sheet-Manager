@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from .. import calendari, config, tempo
+from .. import calendari, config, presenti, tempo
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -374,7 +374,9 @@ def _create_entry(data: EntryIn, user: User, db: Session):
     now = _now()
     e = JournalEntry(author_id=user.id, char_id=char.id if char else None, title=title, body=_clean_text(data.body).strip(),
                      tags=data.tags, visibility=data.visibility, pinned=data.pinned, session=_session(db),
-                     ora_gioco=data.ora_gioco if data.ora_gioco is not None else tempo.ora_di_gioco(db),
+                     # D472: la pagina di un PG prende il suo presente
+                     ora_gioco=data.ora_gioco if data.ora_gioco is not None
+                     else (presenti.presente(db, char) if char else tempo.ora_di_gioco(db)),
                      attachments=_attachments(db, user, char, data.attachments, data.visibility),
                      created_at=now, updated_at=now)
     db.add(e)

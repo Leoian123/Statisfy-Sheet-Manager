@@ -122,6 +122,8 @@ STATO: frozenset[str] = frozenset({
     # il tavolo: scontri, tiri, diario, richieste, legami
     "issues", "scontri", "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami",
     "mappa_disposizioni", "mappa_persone",
+    # D468–D474 (revisione 0108): i tocchi, i contatti e i partecipanti degli eventi del tempo asincrono
+    "tocco_tempo", "contatto_tempo", "evento_partecipante",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

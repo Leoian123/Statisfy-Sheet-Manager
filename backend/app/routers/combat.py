@@ -73,7 +73,8 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
     ctx = risorse.contesto_turno(db)
     if ctx is not None:
         try:
-            esito = tempo.avanza_tempo(db, [c], rules.turno_secondi(), ctx)[0]
+            # D469: il turno della plancia sta nel round che conta l'orologio del tavolo: il presente non si muove
+            esito = tempo.avanza_tempo(db, [c], rules.turno_secondi(), ctx, muove_presente=False)[0]
         except tempo.TempoNonValido as e:
             raise HTTPException(422, str(e)) from None
         pronte = (esito.get("ricariche") or {}).get("pronte") or []

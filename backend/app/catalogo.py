@@ -102,6 +102,8 @@ FLAGS = {
     # D344 (revisione 0074): lo porta «Legame permanente». Lo legge app/famigli.py: chi lo ha addosso è un esemplare
     # legato al PG che lo ha applicato (un famiglio, una cavalcatura, un'evocazione)
     "legame_permanente": "Lega chi lo porta al PG che lo ha applicato: un famiglio, una cavalcatura (D344)",
+    # D471 (revisione 0108): lo porta «Fermo nel tempo». Lo legge app/presenti.py: chi lo ha addosso non vive tempo
+    "fermo_nel_tempo": "È fermo nel tempo: non vive tempo finché il Master non lo toglie (D471)",
     # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
     # incantesimi: «il personaggio possiede un'abilità con questo flag?»
     "incantatore": "Chi la possiede è un incantatore",

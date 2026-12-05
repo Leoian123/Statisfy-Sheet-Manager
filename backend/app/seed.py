@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -305,6 +305,10 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # D455–D459 (revisione 0105): l'arma che colpisce, ciò che la dotazione dà, il kit comune, i drop. Per ultimo, come
     # nei DB migrati: i PG di esempio non ricevono il kit, e gli id delle voci di prima non cambiano
     classi.assicura_dotazione(db)
+    # D471 (revisione 0108): lo status «Fermo nel tempo» e la regola dello scarto massimo. Per ultimo, come nei DB
+    # migrati: gli id delle voci di prima non cambiano. I presenti dei PG nascono all'ora della campagna (D468)
+    presenti.assicura_seed(db)
+    presenti.assicura_tutti(db)
     db.commit()
 
 

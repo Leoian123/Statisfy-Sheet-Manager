@@ -36,6 +36,13 @@ gruppo che il Master non ha scelto; chi il tempo l'ha già vissuto (scelto in «
 rivive. Un esemplare morto non vive. L'orologio che torna indietro non toglie il tempo vissuto: si riprende a vivere
 quando l'orologio lo supera di nuovo. I PG restano come prima: vivono il tempo che il Master fa passare per loro.
 
+**Il presente di ogni PG** (D468–D474, revisione 0108; app/presenti.py): l'orologio resta l'ora del mondo; ogni PG ha
+la sua riga di `TempoVissuto`, il suo presente. `avanza_tempo` muove il presente dei PG che vivono quel tempo (chi è
+fermo nel tempo non lo vive, D471), `ha_vissuto` quello dei PG di uno scontro; quando l'orologio si muove, chi non ha
+vissuto quel tempo resta dov'era. Quando il Master **regola** l'orologio (`imposta_orologio(segue=True)`, D269) i
+presenti che erano all'ora del mondo la seguono. PNG ed esemplari vivono fino al **presente di chi li legge**
+(`leggi_al`; senza un lettore, l'orologio): il gesto di un PG li legge al presente del PG.
+
 Chi la chiama: il Master fuori dagli scontri (routers/tempo.py) e la fine turno sulla scheda (routers/combat.py).
 Nello scontro i combattenti vivono nello stato del motore, che a fine turno applica le stesse due reazioni con le
 stesse regole (`engine.REAZIONI_TURNO`: la rigenerazione calcolata da `risorse.per_scontro`, le durate con
@@ -210,10 +217,14 @@ def avanza_orologio(db: Session, secondi: int) -> int:
     return _sposta(db, c, int(c.ora_gioco or 0) + secondi)
 
 
-def _sposta(db: Session, c: Campaign, ora: int) -> int:
+def _sposta(db: Session, c: Campaign, ora: int, segue: bool = False) -> int:
+    from . import presenti  # import locale: presenti legge l'orologio da qui
     prima = int(c.ora_gioco or 0)
+    presenti.assicura_tutti(db)  # D469: chi non vive questo tempo resta dov'era
     c.ora_gioco = ora
     db.flush()
+    if segue:  # D269, D468: una correzione dell'ora; i presenti all'ora del mondo la seguono
+        presenti.segui_orologio(db, prima, ora)
     for nome, fn in _reazioni_orologio():
         if nome in _CON_PRIMA:
             fn(db, ora, prima)
@@ -222,17 +233,19 @@ def _sposta(db: Session, c: Campaign, ora: int) -> int:
     return ora
 
 
-def imposta_orologio(db: Session, ora: int) -> int:
+def imposta_orologio(db: Session, ora: int, *, segue: bool = False) -> int:
     """**L'orologio della campagna va a `ora`** (D269: lo regola il Master; D270: «Annulla» di uno scontro lo riporta
     indietro), in avanti o indietro, e chi ne dipende reagisce come a ogni movimento: le reazioni dicono come stanno
     le cose a quell'ora (un finale la cui scadenza è passata è scaduto, uno la cui scadenza torna nel futuro è di nuovo
-    aperto: app/missioni.py). Non salva. Ritorna l'ora nuova."""
+    aperto: app/missioni.py). `segue` (D468): la regola il Master, e i presenti dei PG che erano all'ora del mondo la
+    seguono; «Annulla» no (riporta indietro da sé i presenti di chi era nello scontro). Non salva. Ritorna l'ora
+    nuova."""
     if isinstance(ora, bool) or not isinstance(ora, int) or ora < 0 or ora > ORA_MAX:
         raise TempoNonValido(f"L'ora della campagna è un numero intero di secondi fra 0 e {ORA_MAX}.")
     c = _campagna(db)
     if c is None:
         return 0
-    return _sposta(db, c, ora)
+    return _sposta(db, c, ora, segue)
 
 
 def calendario(db: Session, secondi: int) -> dict:
@@ -245,17 +258,26 @@ def calendario(db: Session, secondi: int) -> dict:
 
 
 def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza], secondi: int,
-                 contesto_id: int) -> list[dict]:
+                 contesto_id: int, *, muove_presente: bool = True) -> list[dict]:
     """Fa passare `secondi` per i portatori dati (PG, PNG ed esemplari di creature, D15, D29), che in quel tempo fanno ciò che dice il contesto. È l'unico punto in
     cui il tempo passa. Non salva: chi chiama conferma la transazione.
     Ritorna, per ogni portatore, {portatore, <nome reazione>: esito}. L'esito di `durata_status` è
     {scaduti, rimasti, scatti, a_terra}: `scatti` dice quali status hanno agito e di quanto hanno cambiato gli HP
-    (D48)."""
+    (D48).
+    **Il presente** (D469): i PG fra i portatori vivono questo tempo e il loro presente avanza di altrettanto; un PG
+    fermo nel tempo (D471) non lo vive (non è fra gli esiti). `muove_presente` falso: il
+    turno sulla plancia di un PG, dentro il round che l'orologio del tavolo conta (routers/combat.py)."""
     if isinstance(secondi, bool) or not isinstance(secondi, int) or secondi <= 0:
         raise TempoNonValido("La durata è un numero intero di secondi maggiore di zero.")
     ctx = db.get(Contesto, contesto_id) if contesto_id is not None else None
     if ctx is None:
         raise TempoNonValido("Contesto sconosciuto.")
+    from . import presenti  # import locale: presenti legge l'orologio da qui
+    pgs = [p for p in portatori if isinstance(p, Character)]
+    if muove_presente and pgs:
+        fe = presenti.fermi(db)
+        portatori = [p for p in portatori if not (isinstance(p, Character) and p.id in fe)]
+        pgs = [p for p in pgs if p.id not in fe]
     # D388: chi è rimasto indietro vive prima il tempo che gli manca (riposando), poi questo; e lo ha vissuto
     adesso = ora_di_gioco(db)
     for p in portatori:
@@ -266,6 +288,9 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
         if riga is not None:
             riga.ora = max(riga.ora, adesso) + secondi
             _visti(db)[_chiave(p)] = None  # da rileggere: l'orologio di chi chiama si muove dopo
+    if muove_presente and pgs:
+        presenti.avanza(db, pgs, secondi)
+        presenti.controlla_scarto(db)  # D471: oltre lo scarto massimo, il fermo arriva da sé
     return out
 
 
@@ -285,6 +310,7 @@ def _avanza(db: Session, portatori: list, secondi: int, contesto_id: int) -> lis
 
 _VISTI = "tempo.vissuti"
 _SCONTRO = "tempo.scontro"
+_LETTORE = "tempo.lettore"
 
 
 def _visti(db: Session) -> dict:
@@ -297,6 +323,22 @@ def _visti(db: Session) -> dict:
 def _dimentica(session: Session, _transazione) -> None:
     session.info.pop(_VISTI, None)
     session.info.pop(_SCONTRO, None)
+    session.info.pop(_LETTORE, None)
+
+
+def leggi_al(db: Session, ora: int | None) -> None:
+    """D468: chi legge PNG ed esemplari in questa transazione è a questo presente (il PG che agisce): vivono fino a
+    lì. None = l'orologio (il Master)."""
+    if ora is None:
+        db.info.pop(_LETTORE, None)
+    else:
+        db.info[_LETTORE] = int(ora)
+
+
+def adesso_di(db: Session) -> int:
+    """Il presente di chi legge (`leggi_al`), oppure l'orologio della campagna."""
+    ora = db.info.get(_LETTORE)
+    return int(ora) if ora is not None else ora_di_gioco(db)
 
 
 def _chiave(p) -> tuple[str, int]:
@@ -319,10 +361,11 @@ def vivi(db: Session, p) -> dict | None:
     """**Il tempo pigro** (vedi il modulo): se l'orologio è più avanti di dove il PNG o l'esemplare ha vissuto, gli fa
     vivere il tempo che manca nel contesto del riposo, e ora ha vissuto fino ad adesso. Un esemplare morto non vive
     (ha vissuto lo stesso: da morto). Senza contesto del riposo resta indietro finché il Master non ne indica uno.
-    Ritorna l'esito di `avanza_tempo` per lui, o None se non c'era niente da vivere. Non salva."""
+    Ritorna l'esito di `avanza_tempo` per lui, o None se non c'era niente da vivere. Non salva.
+    D468: vive fino al presente di chi lo legge (`adesso_di`)."""
     if not isinstance(p, (Npc, CreaturaIstanza)) or p.id is None:
         return None
-    ora = ora_di_gioco(db)
+    ora = adesso_di(db)
     visti = _visti(db)
     if visti.get(_chiave(p)) == ora:
         return None
@@ -350,23 +393,39 @@ def _combatte(db: Session, p) -> bool:
     return SI.in_scontro(db.info[_SCONTRO], p) is not None
 
 
-def ha_vissuto(db: Session, portatori: list) -> None:
+def ha_vissuto(db: Session, portatori: list, secondi: int = 0) -> list[int]:
     """D388: questi portatori hanno vissuto fino ad adesso in un altro modo (uno scontro: il motore ha fatto passare
-    i loro turni). Chi li legge dopo non fa rivivere quel tempo."""
+    i loro turni). Chi li legge dopo non fa rivivere quel tempo. D469: i PG fra loro hanno vissuto `secondi` (i round
+    dello scontro): il loro presente avanza di altrettanto, e solo il loro. Ritorna gli id dei PG il cui presente si è
+    mosso (per «Annulla», D270)."""
+    from . import presenti  # import locale: presenti legge l'orologio da qui
     ora = ora_di_gioco(db)
     for p in portatori:
         riga = _riga(db, p)
         if riga is not None:
             riga.ora = ora
             _visti(db)[_chiave(p)] = ora
+    pgs = [p for p in portatori if isinstance(p, Character)]
+    if secondi <= 0 or not pgs:
+        return []
+    mossi = [p.id for p in presenti.avanza(db, pgs, secondi)]
+    presenti.controlla_scarto(db)
+    return mossi
 
 
 @event.listens_for(Session, "before_flush")
 def _nasce(session: Session, _ctx, _istanze) -> None:
-    """Un PNG o un esemplare nuovo ha vissuto fino all'ora di gioco a cui nasce."""
-    nuovi = [o for o in session.new if isinstance(o, (Npc, CreaturaIstanza))]
+    """Un PNG o un esemplare nuovo ha vissuto fino all'ora di gioco a cui nasce. D468: un PG nuovo nasce con il suo
+    presente all'ora di adesso (senza una campagna ancora, la riga nasce quando serve: `presenti.riga`)."""
+    nuovi = [o for o in session.new if isinstance(o, (Npc, CreaturaIstanza, Character))]
     if not nuovi:
         return
     ora = ora_di_gioco(session)
+    campagna = None
     for o in nuovi:
+        if isinstance(o, Character):
+            campagna = _campagna(session) is not None if campagna is None else campagna
+            if campagna:
+                session.add(TempoVissuto(pg=o, ora=ora, in_conta=True))
+            continue
         session.add(TempoVissuto(npc=o, ora=ora) if isinstance(o, Npc) else TempoVissuto(creatura=o, ora=ora))

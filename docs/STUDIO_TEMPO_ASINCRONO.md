@@ -14,7 +14,10 @@ Si appoggia alla ricerca ([reports/Tempo asincrono fra giocatori.md](../reports/
 e le note in `research_notes/Tempo asincrono fra giocatori/`), alla prova della serata
 ([reports/Prove al tavolo/Serata.md](../reports/Prove%20al%20tavolo/Serata.md) §4), agli studi del
 [calendario](migrazione/STUDIO_CALENDARIO.md) e delle [routine](migrazione/STUDIO_ROUTINE.md), e al canone di Tempus
-e Spatium (`statisfy/Magic.txt.txt`). Nessun codice ancora.
+e Spatium (`statisfy/Magic.txt.txt`).
+
+**Stato (05/12)**: il primo passo (§5) è fatto, con le risposte dell'autore del 5 dicembre: D468–D474, revisione
+`0108`, codice in `app/presenti.py` e `/api/presenti`. Il resto dello studio resta un modello, ancora senza codice.
 
 ## 0. Il problema in parole semplici
 
@@ -213,6 +216,35 @@ Chiude le rotture 1, 2 e 5 della serata (inneschi, scontro che muove tutti, cale
 nel futuro per tutti) come contatto; la chiudono le istantanee. Sblocca R-2. Se tutti i presenti coincidono, il
 programma si comporta come oggi. Dopo, in ordine: il registro delle osservazioni, le istantanee, le differite proposte
 dal contatto, l'aggregazione, il recupero con le routine, il paradosso come backlash.
+
+### 5.1 Fatto (05/12, D468–D474, revisione `0108`)
+
+- **Un presente per ogni PG** (D468): la riga di `TempoVissuto` del PG, nata all'orologio; il gruppo non ha una riga,
+  il suo presente è quello comune dei membri. L'orologio resta l'ora del mondo, mosso dal Master.
+- **Vivere muove solo quel presente** (D469): `/api/tempo/avanza`, riposo, turno dell'incontro e round dello scontro
+  strutturato muovono i presenti di chi vive il tempo; «Annulla» riporta indietro solo chi combatteva.
+- **La frontiera calcolata** (D470): il presente più indietro fra chi conta; il Master toglie o rimette un PG dalla
+  conta. La plancia del Master mostra orologio, frontiera, presenti sullo stesso asse.
+- **Il fermo** (D471): lo status «Fermo nel tempo» (flag `fermo_nel_tempo`) ferma il presente; il Master lo dà e lo
+  toglie; oltre lo scarto massimo (`tempo_scarto_massimo_giorni`, 0 = mai) arriva da sé.
+- **Il PG legge il suo presente** (D472): inneschi, calendario, diario.
+- **Il contatto è un avviso** (D473): un PG agisce su ciò che un altro ha toccato più avanti; il Master decide canone,
+  paradosso o backlash di Tempus (una fascia del backlash, con il suo status).
+- **Gli eventi del mondo reale** (D474): partecipanti dichiarati; avviso se uno è già all'inizio e un altro no; chi non
+  partecipa non conta per la frontiera durante l'evento.
+- Se tutti i presenti coincidono, tutto va come prima.
+
+### 5.2 Che cosa viene dopo
+
+1. Il registro delle osservazioni (che cosa un PG ha visto, e a che ora): fissa la storia sotto la frontiera e fa
+   nascere i contatti anche dalle letture.
+2. Le istantanee: lo stato di un'entità a una data, letto dal presente di chi guarda.
+3. Le conseguenze differite proposte dal contatto.
+4. L'aggregazione alla frontiera.
+5. Il recupero di chi è indietro, scelto dal giocatore (con le routine, R-2).
+6. Gli annunci globali per presente.
+7. Tempus che sposta il proprio presente, e i portali (Spatium).
+8. Il paradosso come fattore del backlash.
 
 ## 6. Rischi
 

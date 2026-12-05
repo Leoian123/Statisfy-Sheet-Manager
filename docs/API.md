@@ -269,6 +269,40 @@ difetto (99,6 → «99», D54); le risposte portano sempre il valore esatto.
   campo in più → 422), e un valore in `tiri` fuori dall'intervallo della meccanica vale il suo estremo. Lo status
   nato così ha `veicolo: "abilita"`, il nome dell'abilità e il PG che l'ha usata.
 
+## I presenti dei PG (`/api/presenti`, solo master; D468–D474, revisione 0108)
+
+L'orologio resta l'ora del mondo; ogni PG ha un presente (fino a che ora ha vissuto). Le ore sono secondi
+dell'orologio; `calendario` la loro data nel calendario principale. Un giocatore: 403.
+
+- `GET /api/presenti` → `{orologio: {ora, calendario}, frontiera: {ora, calendario} | null, scarto_massimo_s,
+  presenti: [{id, nome, ora, calendario, scarto, in_conta, conta, fermo, escluso_da: {id, testo} | null,
+  gruppo: {id, nome} | null}], gruppi: [{id, nome, ora | null, membri: [id]}], eventi: [{id, testo, inizio, durata_s,
+  partecipanti: [id]}], avvisi_eventi: [{evento: {id, testo}, inizio, avanti: [{id, nome, ora, fermo}], indietro: […],
+  testo}], contatti: [contatto]}`. **La frontiera** (D470) è il presente più indietro fra chi conta (`conta`: `in_conta`
+  e non escluso da un evento con partecipanti a cui non partecipa, D474); `null` se nessuno conta. `scarto` = quanto il
+  PG è avanti alla frontiera. Il presente di un gruppo è quello comune dei suoi PG (`null` se divergono).
+  `avvisi_eventi` (D474): un partecipante è già all'inizio dell'evento e un altro no.
+- `PUT /api/presenti/{pg_id}/conta` `{in_conta: bool}` → il quadro. Toglie o rimette il PG dalla conta (D470). 404.
+- `PUT /api/presenti/{pg_id}/fermo` `{fermo: bool}` → il quadro. Vero: concede «Fermo nel tempo» (D471: chi lo porta
+  non vive tempo); falso: toglie ogni status che ferma. 404; 409 se il catalogo non ha lo status del flag
+  `fermo_nel_tempo`. Il fermo arriva anche da sé, oltre `tempo_scarto_massimo_giorni` (una regola; 0 = mai).
+- `GET /api/presenti/contatti?tutti=false` → `[contatto]`, i più recenti prima: da decidere, o anche i decisi. Un
+  contatto (D473): `{id, pg: {id, nome}, presente, altro: {id, nome}, presente_altro, scarto, entita: {tipo:
+  pg|npc|creatura|oggetto|regno, id, nome}, sessione, at, scelta, fascia, status_istanza_id, nota, decisa_at,
+  calendario: {presente, presente_altro}}`. Nasce quando un PG agisce (il gesto, un'azione nello scontro) su un'entità
+  che un altro PG ha già toccato più avanti, o su un PG con il presente più avanti. Solo un avviso: l'azione è già
+  avvenuta. La risposta del gesto porta `contatti` solo al Master.
+- `POST /api/presenti/contatti/{id}/decisione` `{scelta: canone|paradosso|backlash, fascia?: chiave di una fascia del
+  backlash (con backlash), nota?: string (≤ 500)}` → il contatto. `backlash`: lo status della fascia addosso a chi ha
+  agito (D391), per la sua durata suggerita. 404; 422 se già deciso o la fascia non c'è.
+- `GET /api/presenti/eventi/{innesco_id}/partecipanti` → `{innesco_id, pg_ids}`.
+- `PUT /api/presenti/eventi/{innesco_id}/partecipanti` `{pg_ids: int[] (max 200)}` → `{innesco_id, pg_ids}` (senza
+  doppioni, nell'ordine dato): chi partecipa all'evento, al posto di prima. 404 se l'innesco non c'è; 422 se non è un
+  evento o un PG non c'è.
+
+Leggono il presente di un PG (D472): i suoi inneschi (`scattato`, `secondi_rimasti`, la registrazione), il calendario
+letto da lui o dal Master come lui (`adesso`, `quando`), la data di una sua pagina del diario scritta senza data.
+
 ## Il tempo fuori dagli scontri (`/api/tempo`, solo master)
 Il tempo si misura in secondi e passa in un solo modo (D15): a fine turno negli scontri e sulla scheda, oppure quando il
 Master lo fa passare da qui, scegliendo chi, per quanto e facendo cosa. Le regole di rigenerazione stanno nei dati di ogni
@@ -315,6 +349,11 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   come prima.
   **D358**: `inneschi: [{id, azione, scatti, avviso}]` = gli inneschi scattati in questo passo (prima non lo erano, o
   meno volte), che aspettano il Master in `/api/inneschi`.
+  **D469 (revisione 0108)**: il presente di ogni PG scelto avanza di `secondi` (con o senza l'orologio); chi non è
+  scelto resta dov'era. Un PG fermo nel tempo (D471) non vive questo tempo: non è fra i `personaggi` ed è in
+  `fermi: [{tipo, id, nome}]`. Lo stesso per il riposo del gruppo e il «Turno successivo» di un incontro; i round dello
+  scontro strutturato muovono i presenti dei PG che combattono, e «Annulla» li riporta indietro (D270). La fine turno
+  sulla scheda non muove il presente.
 - `GET /api/tempo/orologio` → `{ora_gioco, calendario: {secondi, testo, date}}`: l'orologio della campagna (D261), in
   secondi di gioco; lo fanno avanzare anche il riposo del gruppo, il «Turno successivo» di un incontro e i round dello
   scontro strutturato, non la fine turno sulla scheda. Lo zero è l'apertura dell'MMO: la campagna parte dal giorno 100
@@ -415,6 +454,7 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   tempo vissuto: nessun portatore rigenera né scala. `scadenze` sono quelle che il cambio attraversa nelle
   partecipazioni aperte (avanti scadono, indietro si riaprono; un finale raggiunto o di una partecipazione chiusa resta
   com'è); `avviso` il testo per il Master, vuoto se nessuna. Con `anteprima` non cambia nulla. 422 fuori dai limiti.
+  D468 (revisione 0108): i presenti dei PG che erano all'ora del mondo la seguono; chi era avanti o indietro resta.
   422 «fai passare il tempo in più volte» se per un PG servirebbero più di 20.000 scatti calcolati uno per uno (una
   situazione che non cambia più, a zero HP o al massimo, si salta in un passo e non conta): non cambia nulla.
   Ogni regola è un ritmo, applicato al tempo trascorso (D38): `formula × secondi / ogni_secondi`, con i decimali (59 s con

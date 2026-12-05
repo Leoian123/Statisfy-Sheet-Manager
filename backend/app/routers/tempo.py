@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import gruppi, inneschi, risorse, rules, tempo
+from .. import gruppi, inneschi, presenti, risorse, rules, tempo
 from .. import status_istanze as SI
 from ..auth import require_master
 from ..db import get_db
@@ -165,7 +165,8 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     hp, nascosto}] per ogni status che ha cambiato gli HP, D48), se gli HP sono arrivati a zero (`a_terra`) e le
     abilità o le cariche tornate pronte (`pronte`, D39, D166), e le righe di registro che hanno scritto gli inneschi
     delle passive (`registro`, D214). `inneschi` = gli inneschi (D358) scattati in questo passo, che aspettano il
-    Master: [{id, azione, scatti, avviso}].
+    Master: [{id, azione, scatti, avviso}]. `fermi` = i PG scelti che non hanno vissuto il tempo perché fermi nel
+    tempo (D471): [{tipo, id, nome}]. Il presente di ogni PG che lo vive avanza di `secondi` (D469).
     La risposta è per il Master e nomina tutto; la riga nel registro del PG, che legge anche il giocatore, non nomina
     gli status nascosti (D53)."""
     if not any(c["id"] == data.contesto_id for c in risorse.contesti(db)):
@@ -173,6 +174,8 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     chi = portatori_di(db, data.chiavi())
     nome = next(c["nome"] for c in risorse.contesti(db) if c["id"] == data.contesto_id)
     prima = inneschi.conta_scatti(db)  # D358: quali inneschi scattano in questo passo
+    fe = presenti.fermi(db)  # D471: chi è fermo nel tempo non vive questo tempo
+    fermi = [portatore_out(p) for p in chi if isinstance(p, Character) and p.id in fe]
     try:
         esiti = tempo.avanza_tempo(db, chi, data.secondi, data.contesto_id)
         # D261: è il tempo del tavolo; D268: il Master può farlo passare solo per chi ha scelto
@@ -183,7 +186,7 @@ def avanza(data: AvanzaIn, db: Session = Depends(get_db)):
     scattati = inneschi.nuovi_scatti(db, prima)
     db.commit()
     return {"secondi": data.secondi, "contesto": {"id": data.contesto_id, "nome": nome}, "personaggi": out,
-            "ora_gioco": ora, "inneschi": scattati}
+            "ora_gioco": ora, "inneschi": scattati, "fermi": fermi}
 
 
 @router.get("/orologio")
@@ -218,7 +221,7 @@ def regola_orologio(data: OrologioIn, db: Session = Depends(get_db)):
     ora = prima
     if not data.anteprima:
         try:
-            ora = tempo.imposta_orologio(db, data.ora_gioco)
+            ora = tempo.imposta_orologio(db, data.ora_gioco, segue=True)  # D468: i presenti all'ora la seguono
         except tempo.TempoNonValido as e:
             raise HTTPException(422, str(e)) from None
         db.commit()

@@ -58,6 +58,7 @@ STATO_GRAVE_SOTTO = "stato_grave_sotto"
 LEGAME_PARTENZA = "legame_partenza"  # D377
 INTENSITA_PARTENZA = "intensita_partenza"  # D443: l'intensità di una concessione che non la dice
 FUSIONE_FONTI_BASE = "fusione_fonti_base"  # D446: quante fonti fonde chi non ha una capacità che ne conceda di più
+TEMPO_SCARTO_MASSIMO = "tempo_scarto_massimo_giorni"  # D471: oltre quanti giorni davanti alla frontiera un PG si ferma
 LEGAME_SOGLIA = "legame_soglia"
 GRADI_VISIONE = ("Nulla", "Esiste", "Minimo", "Esatto", "Intero")  # i nomi della scala di app/visione.py
 # D391: il backlash. Le chiavi delle fasce sono quelle di rules.BACKLASH_FASCE (l'ultima non ha soglia)
@@ -320,6 +321,11 @@ REGOLE: dict[str, dict] = {
        for k, (v, mn, mx, nome, descr) in NUMERI_DEL_GIOCO.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D461)."}
        for k, (v, mn, mx, nome, descr) in COSTANTI_COME_DATI.items()},
+    TEMPO_SCARTO_MASSIMO: {
+        "seed": 0.0, "min": 0.0, "max": 100000.0, "nome": "Tempo: scarto massimo dalla frontiera, in giorni",
+        "descrizione": "Un PG che vive più di questi giorni di gioco davanti alla frontiera (il presente più indietro "
+                       "fra chi conta) riceve da sé lo status «Fermo nel tempo» (D471). Con 0 lo ferma solo il "
+                       "Master."},
 }
 
 

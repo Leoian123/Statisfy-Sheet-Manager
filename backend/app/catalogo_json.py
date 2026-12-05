@@ -124,6 +124,7 @@ FUORI = frozenset((
     "sessione_tavolo", "routine", "routine_passo", "slot_grimorio", "incantesimo_visto",
     "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
     "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo
+    "tocco_tempo", "contatto_tempo", "evento_partecipante",  # D468–D474 (revisione 0108): stato del tempo asincrono
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")

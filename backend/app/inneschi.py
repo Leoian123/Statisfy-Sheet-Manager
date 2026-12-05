@@ -152,6 +152,17 @@ def _adesso(db: Session) -> int:
     return tempo.ora_di_gioco(db)
 
 
+def adesso_di(db: Session, i: Innesco, adesso: int | None = None) -> int:
+    """**L'adesso di un innesco** (D472): quello di un PG scatta al presente del PG (app/presenti.py); gli altri
+    all'adesso dato o all'orologio della campagna. Se tutti i presenti sono l'orologio, è lo stesso."""
+    if i.pg_id is not None:
+        from . import presenti  # import locale: presenti usa il tempo
+        p = presenti.presente_di_id(db, i.pg_id)
+        if p is not None:
+            return p
+    return _adesso(db) if adesso is None else adesso
+
+
 def _intero(v, cosa: str, *, minimo: int = 0) -> int:
     if isinstance(v, bool) or not isinstance(v, int) or v < minimo:
         raise InnescoNonValido(cosa)
@@ -353,8 +364,10 @@ def _archiviato(db: Session, i: Innesco) -> bool:
 
 def scattato(db: Session, i: Innesco, adesso: int) -> int:
     """Quante volte l'innesco è scattato e aspetta il Master (0 se è fermo, non avvisa o è di un'organizzazione
-    archiviata)."""
-    return scatti(i.prossima_ora, i.ogni_s, adesso) if i.attivo and i.avvisa and not _archiviato(db, i) else 0
+    archiviata). L'innesco di un PG legge il presente del PG (D472)."""
+    if not i.attivo or not i.avvisa or _archiviato(db, i):
+        return 0
+    return scatti(i.prossima_ora, i.ogni_s, adesso_di(db, i, adesso))
 
 
 def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
@@ -363,7 +376,7 @@ def api(db: Session, i: Innesco, adesso: int | None = None) -> dict:
     misura {id, nome}, percentuale, quantita, durata_s, pubblico, avvisa, dovuto}: ciò che un'azione non usa è
     vuoto."""
     from . import tempo  # import locale: il tempo usa molti moduli
-    adesso = _adesso(db) if adesso is None else adesso
+    adesso = adesso_di(db, i, adesso)  # D472: quello di un PG, al suo presente
     a = _azione(i.azione)
     n = scattato(db, i, adesso)
     pt, pid = proprietario(i)
@@ -423,7 +436,7 @@ def registra(db: Session, iid, *, nota: str = "") -> dict:
     """**Il Master registra un innesco scattato** (D302, D335, D358): l'azione fa il suo effetto una volta per scatto,
     la prossima ora va oltre adesso (un innesco che non ricorre finisce). {innesco, scatti, …l'esito dell'azione}."""
     i = innesco(db, iid)
-    adesso = _adesso(db)
+    adesso = adesso_di(db, i)  # D472: quello di un PG, al suo presente
     n = scattato(db, i, adesso)
     if n == 0:
         raise InnescoConflitto("L'innesco non è ancora scattato." if i.avvisa or not i.attivo

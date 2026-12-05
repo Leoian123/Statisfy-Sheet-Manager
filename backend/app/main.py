@@ -17,6 +17,7 @@ from .routers import (abilita, ability_use, catalogo, admin, auth, characters, c
                       status, table, tempo, tickets)
 from .routers import pg_abilita as rotte_pg_abilita
 from .routers import gesto as rotte_gesto
+from .routers import presenti as rotte_presenti
 from .routers import rettifiche as rotte_rettifiche
 from .routers import progresso as rotte_progresso
 from .routers import classi as rotte_classi
@@ -106,6 +107,7 @@ async def overflow_handler(request: Request, exc: OverflowError):
 for r in (auth.router, rules.router, characters.router, combat.router, master.router,
           forge.router, table.router, journal.router, tickets.router, admin.router, scontri.router, ability_use.router, png.router, segreti.router, legami_gestione.router, legami.router, tempo.router, status.router, abilita.router, catalogo.router):
     app.include_router(r)
+app.include_router(rotte_presenti.router)  # D468–D474: i presenti dei PG, la frontiera, i contatti
 app.include_router(rotte_catalogo_json.router)  # D355: import ed export JSON del catalogo
 app.include_router(rotte_voci.router)  # D426: una sola via per creare una voce del catalogo, con i nomi alla soglia
 app.include_router(rotte_pg_abilita.router)  # passo 7b: le abilità dei personaggi
