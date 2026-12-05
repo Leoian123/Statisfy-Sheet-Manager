@@ -828,7 +828,30 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     scendi(None, 0)
     # D53, D113 (scelta 2380 corretta): un'abilità avuta per uno status nascosto si vede, passiva o attiva, senza il
     # nome dello status (`fonti` lo sostituisce con FONTE_NASCOSTA): una regola per ogni tipo di abilità
+    _costo_pagato(db, p, out)
     return out
+
+
+def _costo_pagato(db: Session, p: Portatore, voci: list[dict]) -> None:
+    """D418 (TRIZ T2 delle prove al tavolo del 05/12): la scheda mostra **ciò che si paga davvero** lanciando un
+    incantesimo: il costo in Mana al lancio della meccanica (già con le regole di oggi, D418), pagato sul grado
+    (D395: il livello richiesto fermo al grado più basso fra le sfere, `rules.livello_del_costo`). `costo_pagato`
+    c'è solo sugli incantesimi con un livello e un costo in Mana; `livello_costo` dice su quale livello si paga."""
+    incantesimi = [v for v in voci if v["tipo"] == "incantesimo" and v.get("livello_lancio")]
+    if not incantesimi:
+        return
+    from . import uso as USO  # import locale: uso dipende da questo modulo
+    mana = AB._rif_mana(db)
+    gradi = USO.gradi_sfere(db, p)
+    for v in incantesimi:
+        k = AB._costo_mana(v.get("mech"), mana)
+        if k is None:
+            continue
+        livello = rules.livello_del_costo(v["livello_lancio"], [(gradi.get(c) or {}).get("grado", 0)
+                                                                 for c in v["sfere"] if c])
+        v["livello_costo"] = livello
+        v["costo_pagato"] = rules.costo_sul_grado(k.get("valore"),
+                                                  rules.fattore_del_costo(v["livello_lancio"], livello))
 
 
 def fede_di(db: Session, p: Portatore, mods: list[dict] | None = None) -> float:

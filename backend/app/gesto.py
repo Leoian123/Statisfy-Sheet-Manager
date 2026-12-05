@@ -19,6 +19,7 @@ lato dell'abilità; ciò che un'entità non ha (una plancia, una scheda) semplic
 """
 from __future__ import annotations
 
+import copy
 import math
 import random
 from dataclasses import dataclass, field
@@ -268,7 +269,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         if p is None:
             raise GestoNonValido("Improvvisa un incantesimo un personaggio, un PNG o un esemplare, non un'entità «a voce».")
         try:
-            d_imp, par_imp, ab_imp = IMP.prepara(db, p, improvvisato, nodi, USO.PREFISSO_IMPROVVISATO + "1")
+            d_imp, par_imp, ab_imp = IMP.prepara(db, p, improvvisato, nodi, USO.PREFISSO_IMPROVVISATO + "1", me)
         except IMP.ImprovvisatoNonValido as ex:
             raise GestoNonValido(str(ex)) from None
         me.setdefault("abilita", []).append(ab_imp)
@@ -388,15 +389,38 @@ def _costo(ab: dict, fattore=None) -> tuple[str, float]:
     return " + ".join(parts), tot
 
 
+def _senza_costi(state: dict, cid: str) -> dict:
+    """D422: una copia dello stato in cui chi agisce ha le risorse piene, nessuna ricarica e nessun uso contato: per
+    stimare un'abilità che oggi non potrebbe usare."""
+    s = copy.deepcopy(state)
+    c = s["combattenti"].get(cid) or {}
+    for campo in ("mp", "sp"):
+        c[campo] = max(rules.num(c.get(campo)), rules.num(c.get(f"{campo}_max")))
+    for e in (c.get("risorse") or {}).values():
+        if isinstance(e, dict) and e.get("max") is not None:
+            e["att"] = max(rules.num(e.get("att")), rules.num(e.get("max")))
+    c["cooldown"], c["ricarica_lunga"], c["usi"] = {}, {}, {}
+    return s
+
+
 def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     """**La stima del gesto** (nessuna tabella cambia): per ogni bersaglio il minimo e il massimo di ciò che riceve
     (`stima`: {danno|cura|scudo…: [min, max]}), poi, sul primo bersaglio, il tipo del valore, il valore atteso per
     lancio (media × probabilità di colpire, con i critici ×2), quanti lanci servono per abbatterlo, il costo e la resa
-    per punto di costo; i passi del calcolo e i tiri che l'azione chiede."""
+    per punto di costo; i passi del calcolo e i tiri che l'azione chiede.
+    **D422** (TRIZ T8 delle prove al tavolo del 05/12): la stima non rifiuta un'abilità che chi agisce oggi non può
+    pagare o che è in ricarica: la calcola come se potesse (risorse piene, nessuna ricarica, su una copia) e lo dice in
+    `avviso`. Per un incantesimo dice anche il backlash che rischia (`backlash`: probabilità, gravità, fascia e ciò
+    che fa, senza tiro)."""
+    avviso = None
     try:
         p = E.preview(g.state, g.azione)
     except E.EngineError as ex:
-        raise GestoNonValido(str(ex)) from None
+        try:
+            p = E.preview(_senza_costi(g.state, ATTORE), g.azione)
+        except E.EngineError:
+            raise GestoNonValido(str(ex)) from None
+        avviso = f"{ex} La stima vale come se potesse."
     cs = g.state["combattenti"]
     vista = None if master else vista_di(db, g)  # D354: ciò che vede chi agisce dei bersagli
     richieste = E.richieste(p["richieste"], vista)
@@ -430,6 +454,12 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
     if out["bersagli"]:
         primo = out["bersagli"][0]
         out.update({k: primo[k] for k in ("tipo_valore", "min", "max", "medio", "lanci", "per_costo") if k in primo})
+    if avviso:
+        out["avviso"] = avviso
+    if g.par and g.par.get("backlash"):  # D422: il backlash che rischia, senza tiro
+        b = USO.backlash_out(db, USO._backlash_senza_tiro_di(db, g.attore, g.par))
+        if b:
+            out["backlash"] = {**b, "testo_effetto": rules.testo_effetto_fascia(b.get("effetto"))}
     if g.ab.get("testo"):
         out["nota"] = "Solo testo: nessun numero da calcolare."
     elif "tipo_valore" not in out:
@@ -544,6 +574,12 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
         q = x["portatore"]
         if q is not None and q is not g.attore:
             PM.annota(q, f"{chi} usa {g.ab['nome']} su {PM.nome_di(q)}.")
+            # prova «Serata» del 05/12, B4: il bersaglio legge anche ciò che gli è successo (la cura, il danno), come
+            # lo vede lui (D354)
+            sue = [r for r in res.get("eventi") or [] if (r.get("v") or {}).get("di") == x["cid"]]
+            vq = visione.vista_scontro(db, g.state, q, {x["cid"]}) if isinstance(q, Character) and sue else None
+            for riga in E.testi(sue, False, vq):
+                PM.annota(q, riga[:200])
     if hasattr(g.attore, "death"):
         g.attore.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
     registrato = None
@@ -556,6 +592,8 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
         registrato = USO.registra_improvvisato(db, g.attore, g.improvvisato, g.par, bersagli=su,
                                                esito=" ".join(pubbliche), usata_da=user.id,
                                                backlash=E.backlash_di(res, ATTORE))
+    elif g.attore is not None:  # prova «Serata» del 05/12, B2: l'attacco base, l'uso di un oggetto
+        registrato = USO.registra_gesto(db, g.attore, g.ab, bersagli=su, esito=" ".join(pubbliche), usata_da=user.id)
     # D403: chi è raggiunto dall'incantesimo lo vede lanciare
     IMP.registra_lancio(db, g.state, ATTORE, g.ab, [x["cid"] for x in g.bersagli],
                         uso_id=registrato.id if registrato is not None else None)

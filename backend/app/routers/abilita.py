@@ -62,7 +62,7 @@ class AbilitaIn(BaseModel):
     categoria_id: int | None = None
     x_ciclo: int | None = Field(None, ge=1, le=99)
     alias: list[str] | None = Field(None, max_length=20)
-    livello_lancio: int | None = Field(None, ge=1, le=10)  # solo incantesimi; vuoto = non stimato (nessun overcast)
+    livello_lancio: int | None = Field(None, ge=1, le=10_000)  # il tetto è la regola (B2 del 05/12); solo incantesimi; vuoto = non stimato (nessun overcast)
     efficacia: int | None = Field(None, ge=1, le=999)  # vuota = vale il grado con cui l'abilità viene usata
     # solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
@@ -95,7 +95,7 @@ class AbilitaModifica(BaseModel):
     categoria_id: int | None = None
     x_ciclo: int | None = Field(None, ge=1, le=99)
     alias: list[str] | None = Field(None, max_length=20)
-    livello_lancio: int | None = Field(None, ge=1, le=10)
+    livello_lancio: int | None = Field(None, ge=1, le=10_000)
     efficacia: int | None = Field(None, ge=1, le=999)
     modificatori: list[MOD.RigaIn] | None = Field(None, max_length=MOD.MAX_RIGHE)
     flags: list[str] | None = Field(None, max_length=10)

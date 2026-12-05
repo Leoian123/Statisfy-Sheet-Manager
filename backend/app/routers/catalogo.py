@@ -786,11 +786,12 @@ def modifica_creatura(creatura_id: int, data: CreaturaModifica, user: User = Dep
 
 
 @router.put("/creature/crescita/{rarita}")
-def imposta_crescita(rarita: str, data: CrescitaIn, db: Session = Depends(get_db)):
-    """D345: il moltiplicatore della crescita per livello delle specie di quella rarità (una regola del Master)."""
-    if rarita not in regole.CRESCITA_SEED:
+def imposta_crescita(rarita: str, data: CrescitaIn, db: Session = Depends(get_db), user: User = Depends(require_master)):
+    """D345: il moltiplicatore della crescita per livello delle specie di quella rarità (una regola del Master). D420:
+    vale per ogni rarità del catalogo, anche una aggiunta dal Master; il cambio lascia la sua traccia (D419)."""
+    if not regole.esiste(db, regole.PREFISSO_CRESCITA + rarita):
         raise HTTPException(404, "Rarità non trovata.")
-    fai(ERRORI, regole.imposta, db, regole.PREFISSO_CRESCITA + rarita, data.valore)
+    fai(ERRORI, regole.imposta, db, regole.PREFISSO_CRESCITA + rarita, data.valore, user.id)
     db.commit()
     return _bestiario(db)
 

@@ -158,7 +158,8 @@ Le derivate Python `hp`, `mp`, `sp`, `ki`, `kiCombat`, `kiFuori`, `kiMeditazione
 | potenza_a, potenza_b | REAL NULL. Solo i miracoli: `a + b × Fede` (D16). Nessun valore predefinito; il Master li modifica dall'editor con effetto immediato. |
 | potenza_c | REAL NULL, ≥ 0 (CHECK). Solo i miracoli (D67): potenza = `(1 + c × (grado − 1)) × (a + b × Fede)`. NULL vale 1, ciò che l'editor propone; 0 = il grado non conta. Revisione `0022`. |
 | mech | JSON NULL, validato con `Mech`. NULL = meccanica non ancora definita. Al suo interno ogni entità è un riferimento (`fisico`, `voce:<id>`): tipi di danno, status e, dal passo 7c, la risorsa di un costo, le etichette che sono una sfera, le abilità citate (scelte tecniche 199, 239–241). Da D63 anche la sfera di cui una formula legge il grado (`formula.sfera`, `scaling[].sfera`: scelte 1122–1124). La ricarica (`cooldown`) ha un valore e un'unità: turni oppure tempo di gioco, fino agli anni (D73, scelta 1135). |
-| livello_lancio | INTEGER NULL, da 1 a 10. Solo gli incantesimi (CHECK). Serve all'overcast, calcolato al lancio. NULL = non stimato: nessun overcast (scelta tecnica 251). |
+| livello_lancio | INTEGER NULL, da 1 in su (dalla revisione `0102`, D417: il tetto è la regola `magia_livello_massimo`, non lo schema). Solo gli incantesimi (CHECK). Serve all'overcast, calcolato al lancio. NULL = non stimato: nessun overcast (scelta tecnica 251). |
+| costo_dalla_regola, ricarica_dalla_regola | BOOLEAN NOT NULL, default falso (revisione `0102`, D418). Vero = il costo in Mana al lancio (la ricarica in turni) della meccanica è quello delle regole della magia per il livello, e si ricalcola alla lettura; falso = è un valore del Master e resta suo. Si scrivono creando o cambiando la meccanica (scelte 5372–5373). |
 | efficacia | INTEGER NULL, ≥ 1. Il moltiplicatore delle formule «× efficacia». NULL = vale il grado con cui l'abilità viene usata (scelta tecnica 250). |
 | mech_versione | INTEGER |
 | sfera_id | FK sfera NULL. Valorizzato solo sulla skill "conoscenza della sfera" (D3). `UNIQUE` quando non NULL: una sola per sfera. |
@@ -351,6 +352,13 @@ Un unico meccanismo per "una fonte concede un'entità": titoli, talenti, classi,
 `(chiave PK, valore REAL > 0)`. I numeri delle regole che il Master può cambiare: una riga per regola. L'elenco delle chiavi è chiuso nel codice, con il valore di partenza e i limiti (`app/regole.py`, il solo modulo che la legge e la scrive). Oggi: `rapporto_gradi` = 1,6, il rapporto fra il peso di un grado e quello del grado prima (`peso(g) = rapporto ^ (g − 1)`, `app/progresso.py`). Scelta 1401. Dalla revisione `0074` (D345) anche `crescita_<rarità>`, una per gradino della scala: quanto la rarità della specie moltiplica la crescita per livello delle sue statistiche (partenza: comune 1, poi +0,25 per gradino, divino 2,75). Scelta 4322.
 
 **Dalla revisione `0101` (D410)** anche i numeri del gioco che erano ancora nel codice: 47 regole (`magia_…`, `miracolo_…`, `morte_…`, `creazione_…`, `livello_…`, `creatura_…`, `taglia_…`, `scala_…`, `difficolta_…`, `bottino_…`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max`), elencate in `regole.NUMERI_DEL_GIOCO` con il valore di prima. Le funzioni pure le leggono dal **quadro della richiesta** (`app/quadro.py`: regole, rarità e derivate lette una volta per richiesta; fuori da una richiesta, il seme). Scelte 5300–5304.
+
+### 3.7g `regola_cambio`: la traccia dei cambi di regola (D419, revisione `0102`)
+
+Una riga per ogni cambio del valore di una regola: `chiave`, `prima` (NULL = la riga non c'era), `dopo`, `utente_id`
+FK users ON DELETE SET NULL (NULL = il sistema), `at` (ISO), `sessione` e `ora_gioco` (di quel momento). La scrive solo
+`regole.imposta`; la leggono `GET /api/regole/storia` e il racconto della sessione per il Master. Non è catalogo.
+Scelta 5375.
 
 ### 3.7f `rarita` e `derivata`: la scala e le derivate come catalogo (D412, D413, revisione `0101`)
 - **`rarita`** `(id, chiave UNIQUE, nome, ordine ≥ 1, arma_base_min ≥ 0, arma_base_max ≥ 0, molt_creatura ≥ 0, fino_al_livello NULL ≥ 0)`: un gradino della scala. `ordine` non è unico. Le otto colonne `rarita` (`creatura`, `titolo`, `concessione`, `talento`, `pg_talento`, `classe`, `missione`, `missione_ricompensa`) hanno una foreign key verso `rarita.chiave`. Il solo modulo che la scrive è `app/rarita.py`. Scelte 5320–5324.

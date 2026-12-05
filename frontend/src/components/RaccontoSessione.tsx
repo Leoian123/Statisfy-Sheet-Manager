@@ -78,6 +78,7 @@ export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
             {r.gesti.map((g) => (
               <li key={g.id} className="small" title={[g.data?.testo, g.esito].filter(Boolean).join(" · ")}>
                 <b>{g.chi}</b> usa «{g.abilita}»{g.bersagli.length ? <> su {g.bersagli.join(", ")}</> : null}
+                {g.presente ? <span className="xs muted"> (visto al tavolo)</span> : null}
               </li>
             ))}
           </Sezione>
@@ -89,6 +90,16 @@ export function RaccontoSessione({ pgId }: { pgId?: number | null }) {
               </li>
             ))}
           </Sezione>
+
+          {r.regole && (
+            <Sezione titolo="Regole cambiate" vuota="Nessuna regola cambiata." n={r.regole.length}>
+              {r.regole.map((x) => (
+                <li key={x.id} className="small" title={`${x.utente ?? "il sistema"} · ${x.at}`}>
+                  <b>{x.nome}</b> {x.prima != null ? nf(x.prima) : "—"} → {nf(x.dopo)}
+                </li>
+              ))}
+            </Sezione>
+          )}
 
           <Sezione titolo="Diario" vuota="Nessuna pagina." n={r.diario.length}>
             {r.diario.map((d) => (

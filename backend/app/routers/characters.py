@@ -260,10 +260,16 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
 
 @router.post("/{char_id}/level-up")
 def level_up(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Il level up. **Il Master sempre; il giocatore solo quando l'EXP lo permette** (prova «Serata» del 05/12, B1):
+    ogni livello vale 100% (Progressione §2, `rules.EXP_PER_LIVELLO`), e l'EXP che arriva a 100% fa già salire da sé
+    (`ricompense.dai_exp`). Che cosa resta dell'EXP dopo la salita (oggi 0) è una domanda per l'autore."""
     c = pg_visibile(db, user, char_id)
     old = c.level
     if old >= MAX_LEVEL:
         raise HTTPException(422, f"Livello massimo raggiunto ({rules.fmt_n(MAX_LEVEL)}).")
+    if user.role != "master" and rules.num(c.exp_pct) < rules.EXP_PER_LIVELLO:
+        raise HTTPException(403, f"Si sale di livello con l'EXP ({rules.fmt_n(rules.EXP_PER_LIVELLO)}%: "
+                                 f"{c.name} ne ha {rules.fmt_it(rules.num(c.exp_pct))}%) o per decisione del Master.")
     c.level = old + 1
     c.exp_pct = 0
     stats = statistiche.righe(c)

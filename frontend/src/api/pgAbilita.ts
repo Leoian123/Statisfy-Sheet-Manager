@@ -66,6 +66,9 @@ export interface AbilitaConosciuta {
   padroneggiata: boolean; radice_id: number; complessivo: number | null;
   /** Le sfere e il dio della definizione, per id. */
   sfere_ids: number[]; dio_id: number | null; livello_lancio: number | null; efficacia: number | null;
+  /** D418: solo gli incantesimi con un costo in Mana: ciò che si paga davvero lanciandolo (D395: sul grado) e il
+   *  livello su cui si paga. */
+  costo_pagato?: number; livello_costo?: number | null;
   /** Solo i miracoli con i numeri definiti: la potenza `(1 + c × (grado − 1)) × (a + b × Fede)` con la Fede di
    *  questo personaggio e il grado dell'abilità (D16, D62, D67). */
   potenza?: { a: number; b: number; c: number; fede: number; grado: number; valore: number; /** se un modificatore la tocca: il calcolo */ modificatori?: Spiegazione };
@@ -137,6 +140,11 @@ export interface Insight {
 /** Un numero delle regole che il Master può cambiare (app/regole.py). `si_no`: vale 1 (sì) o 0 (no). `scala`: i nomi dei
  * gradi di una regola a scala (il valore è l'indice), altrimenti null. */
 export interface Regola { chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number; si_no: boolean; scala: string[] | null }
+/** D419: un cambio di regola (chi, quando, prima → dopo, in quale sessione). */
+export interface RegolaCambio {
+  id: number; chiave: string; nome: string; prima: number | null; dopo: number; utente_id: number | null;
+  utente: string | null; at: string; sessione: number; ora_gioco: number;
+}
 
 /** Un uso registrato dell'istanza (lo storico, D2): con quali nodi, con che grado, se era overcast. */
 export interface UsoAbilita {
@@ -152,6 +160,10 @@ export interface BacklashUso {
   punti: number; probabilita: number; gravita: number; fascia: number | null; fascia_nome: string | null;
   fattori: { tipo: string; label: string; v: number }[]; scarto: number; rischio: number;
   tiro: number | null; avvenuto: boolean | null; calcolato: boolean | null;
+  /** D421: la vita che il backlash ha tolto a chi ha lanciato. */
+  danno_applicato?: number;
+  /** D421: ciò che l'ultima correzione del Master ha cambiato (la vita) e ciò che resta da fare a mano. */
+  correzione?: { vita: number; lancio: number; da_fare: string | null };
 }
 export interface StoricoUsi { istanza_id: number; usi: UsoAbilita[]; complessivo: number; padroneggiata: boolean }
 
@@ -209,5 +221,9 @@ export const insightApi = {
    *  consegnata nasce al grado consegnato, 0%. Il giocatore per il suo PG, o il Master. */
   separa: (pg: number, id: number) => request<{ istanza_id: number }>("POST", `/characters/${pg}/insight/${id}/separa`),
   regole: () => request<{ regole: Regola[] }>("GET", "/regole"),
-  imposta: (chiave: string, valore: number) => request<{ regole: Regola[] }>("PUT", `/regole/${chiave}`, { valore }),
+  /** D419: ritorna solo la regola cambiata; il cambio lascia la sua traccia. */
+  imposta: (chiave: string, valore: number) => request<{ regola: Regola }>("PUT", `/regole/${chiave}`, { valore }),
+  /** D419: i cambi di regola, dal più recente (con `sessione`: solo quelli di quella sessione). */
+  storia: (sessione?: number) =>
+    request<{ cambi: RegolaCambio[] }>("GET", `/regole/storia${sessione != null ? `?sessione=${sessione}` : ""}`),
 };

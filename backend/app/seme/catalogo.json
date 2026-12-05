@@ -2177,7 +2177,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -2315,7 +2317,9 @@
     "livello_lancio": 1,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": true,
+    "ricarica_dalla_regola": true
    },
    "righe": {
     "incantesimo_sfera": [
@@ -2431,7 +2435,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -2549,7 +2555,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -2574,7 +2582,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    },
    "righe": {
     "voce_flag": [
@@ -2607,7 +2617,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    },
    "righe": {
     "modificatore": [
@@ -2648,7 +2660,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    },
    "righe": {
     "modificatore": [
@@ -2701,7 +2715,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -2734,7 +2750,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -2861,7 +2879,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3062,7 +3082,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3095,7 +3117,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3128,7 +3152,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3157,7 +3183,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    },
    "righe": {
     "voce_flag": [
@@ -3200,7 +3228,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3233,7 +3263,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3266,7 +3298,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3299,7 +3333,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3332,7 +3368,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {
@@ -3365,7 +3403,9 @@
     "livello_lancio": null,
     "efficacia": null,
     "vale_usando_id": null,
-    "variante_di_id": null
+    "variante_di_id": null,
+    "costo_dalla_regola": false,
+    "ricarica_dalla_regola": false
    }
   },
   {

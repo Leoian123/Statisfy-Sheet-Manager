@@ -288,6 +288,7 @@ def seed(db: Session) -> None:
     missioni.seed(db, {c.name: c for c in pcs.values()}, png[0] if png else None)
     for i in ISSUES:
         db.add(Issue(**i))
+    classi.assicura_regole_magia(db)  # D418: costo e ricarica degli incantesimi dalla regola (revisione 0102)
     db.commit()
 
 

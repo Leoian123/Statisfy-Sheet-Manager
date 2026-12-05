@@ -57,7 +57,9 @@ def level_up() -> dict:
     (regole `livello_*`)."""
     return {"auto_per_level": _intero(regola("livello_aumento_automatico")),
             "free_per_level": _intero(regola("livello_punti_liberi")),
-            "talent_every": max(1, int(regola("livello_talento_ogni")))}
+            "talent_every": max(1, int(regola("livello_talento_ogni"))),
+            # B1 della serata del 05/12: un giocatore sale di livello solo con l'EXP che basta (il Master sempre)
+            "exp_per_level": EXP_PER_LIVELLO}
 
 
 # Durata di un turno di scontro, in secondi (D15): l'unico punto in cui è scritta.
@@ -1248,6 +1250,12 @@ def creature(level: Any, rarity: str | None, size: str | None = "Normale") -> di
             "hp_formula": f"({_f(vb)} + {lv}×{_f(vp)}) × {r['creature_mult']} × {fmt_it(m)}"}
 
 
+def arma_della_scala(dmg: Any) -> list[float]:
+    """L'arma di chi non ha statistiche, dal danno della scala: [danno × `scala_arma_min`, danno × `scala_arma_max`]
+    (D410). La usano la scala del livello e le creature che entrano in uno scontro (B3 del 05/12)."""
+    return [js_round(num(dmg) * regola("scala_arma_min")), js_round(num(dmg) * regola("scala_arma_max"))]
+
+
 def scala_del_livello(level: Any) -> dict:
     """**I numeri di chi non ha statistiche (D233)**: quelli di una creatura della scala del suo livello, con la rarità
     del livello e taglia normale. Vita e danno come una riga dell'incontro (`creature`); precisione, evasione, critico
@@ -1255,7 +1263,7 @@ def scala_del_livello(level: Any) -> dict:
     lv = max(0, int(num(level)))
     c = creature(lv, rarity_for_level(lv), "Normale")
     r = regola
-    return {"hp": c["hp"], "arma": [js_round(c["dmg"] * r("scala_arma_min")), js_round(c["dmg"] * r("scala_arma_max"))],
+    return {"hp": c["hp"], "arma": arma_della_scala(c["dmg"]),
             "stat_vals": {"precisione": clean(r("scala_precisione")),
                           "evasione": min(clean(r("scala_evasione_massima")),
                                           clean(r("scala_evasione_base")) + lv / _div1(r("scala_evasione_divisore"))),
@@ -1311,11 +1319,14 @@ def exp_for(pg_level: Any, creatures: list[dict], regole: dict | None = None) ->
     return {"pct": clean(round(tot, 6)), "parts": parts}
 
 
+EXP_PER_LIVELLO = 100  # Progressione §2: «Ogni livello vale 100%» (la scala dell'EXP, non un numero di regola)
+
+
 def gain_exp(level: int, exp_pct: Any, pct: Any) -> dict:
     """Aggiunge EXP (in %): ogni 100% è un livello. {level, exp_pct, ups}"""
     exp = num(exp_pct) + num(pct)
-    ups = int(exp // 100) if exp >= 100 else 0
-    exp -= ups * 100
+    ups = int(exp // EXP_PER_LIVELLO) if exp >= EXP_PER_LIVELLO else 0
+    exp -= ups * EXP_PER_LIVELLO
     return {"level": level + ups, "exp_pct": clean(round(exp, 2)), "ups": ups}
 
 

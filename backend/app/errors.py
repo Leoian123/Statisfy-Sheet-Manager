@@ -1,4 +1,6 @@
 """Messaggi di validazione leggibili in italiano."""
+import re
+
 from fastapi import HTTPException
 from pydantic import ValidationError
 
@@ -23,7 +25,34 @@ _MSG = {
     "list_type": "deve essere una lista",
     "model_type": "deve essere un oggetto",
     "json_invalid": "JSON non valido",
+    "too_short": "servono almeno {min_length} elementi",
+    "too_long": "al massimo {max_length} elementi",
+    "less_than": "deve essere minore di {lt}",
+    "enum": "valore non ammesso",
 }
+
+
+def testo(e: dict) -> str:
+    """Il messaggio leggibile in italiano di un errore di validazione Pydantic (senza il campo). Un `ValueError`
+    scritto dal programma (i validatori, già in italiano) resta il suo testo."""
+    tipo = e.get("type", "")
+    tmpl = _MSG.get(tipo)
+    if tmpl:
+        try:
+            text = tmpl.format(**(e.get("ctx") or {}))
+        except (KeyError, IndexError):
+            text = tmpl
+        if tipo in ("literal_error", "enum") and (e.get("ctx") or {}).get("expected"):
+            text += f" (ammessi: {_ammessi(e['ctx']['expected'])})"
+        return text
+    if tipo in ("value_error", "assertion_error"):
+        return str(e.get("msg", "")).removeprefix("Value error, ").removeprefix("Assertion failed, ") or "valore non valido"
+    return "valore non valido"
+
+
+def _ammessi(expected: str) -> str:
+    """«'singolo', 'area' or 'tutti'» → «singolo, area, tutti»."""
+    return ", ".join(x.strip().strip("'\"") for x in re.split(r",| or ", str(expected)) if x.strip())
 
 
 def message(errors: list[dict]) -> str:
@@ -33,18 +62,7 @@ def message(errors: list[dict]) -> str:
     for e in errors[:3]:
         loc = [str(x) for x in e.get("loc", ()) if x not in ("body", "query", "path")]
         field = ".".join(loc) or "richiesta"
-        tmpl = _MSG.get(e.get("type", ""))
-        if tmpl:
-            try:
-                text = tmpl.format(**(e.get("ctx") or {}))
-            except (KeyError, IndexError):
-                text = tmpl
-            if e.get("type") == "literal_error" and e.get("ctx", {}).get("expected"):
-                text += f" (ammessi: {e['ctx']['expected']})"
-        elif e.get("type") == "value_error" and str(e.get("msg", "")).startswith("Value error, Meccanica"):
-            text = str(e["msg"]).removeprefix("Value error, ")  # messaggio già leggibile (mech.parse)
-        else:
-            text = "valore non valido"
+        text = testo(e)
         parts.append(f"{field}: {text}")
     return "Dati non validi — " + "; ".join(parts) + "."
 

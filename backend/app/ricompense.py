@@ -113,15 +113,15 @@ def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
 
 
 def nemici(db: Session, s: Scontro) -> list[dict]:
-    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (a terra, non uscito), uscito,
-    creatura_id}]."""
+    """I combattenti dall'altra parte: [{cid, nome, livello, rarita, sconfitto (a terra, anche se poi è uscito: chi
+    è a terra non fugge, prova «Serata» del 05/12, B3), uscito, creatura_id}]."""
     out = []
     for cb in _combattenti(s):
         if cb.get("lato") == "alleati" or cb.get("padrone"):
             continue
         lv, rar = _livello_rarita(db, cb)
         out.append({"cid": cb["id"], "nome": cb.get("nome") or cb["id"], "livello": lv, "rarita": rar,
-                    "sconfitto": not cb.get("vivo", True) and not cb.get("uscito"), "uscito": bool(cb.get("uscito")),
+                    "sconfitto": not cb.get("vivo", True), "uscito": bool(cb.get("uscito")),
                     "creatura_id": ST.portatore_di(cb).get("creatura_id")})
     return out
 

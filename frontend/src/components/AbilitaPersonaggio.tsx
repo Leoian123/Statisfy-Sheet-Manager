@@ -241,6 +241,13 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                           {a.barra_nascosta ? " Il giocatore vede solo il grado a cui agisce." : ""}</p>}
                     {eDaSpecializzazione(a) && <p className="small muted">Concessa {provenienza(a, lista)}: resta al personaggio finché ha quella specializzazione.</p>}
                     <p className="small"><span className="label">Meccanica</span> {a.mech ? a.mech_testo || "definita" : <span className="muted">non ancora definita</span>}</p>
+                    {a.costo_pagato != null && (
+                      <p className="small" title="D418: il costo in Mana che paga lanciandolo, sul suo grado (D395)">
+                        <span className="label">Paga</span> {a.costo_pagato} MP
+                        {a.livello_costo != null && a.livello_lancio != null && a.livello_costo < a.livello_lancio
+                          ? <span className="xs muted"> (come al livello {a.livello_costo}, non al {a.livello_lancio})</span> : null}
+                      </p>
+                    )}
                     {(a.modificatori ?? []).length > 0 && <p className="small"><span className="label">Ai numeri</span> {testoModificatori(a.modificatori)}</p>}
                     {testoQuandoVale(a) && <p className="small" title="La condizione d'uso è dell'abilità: è la stessa per chiunque la possieda, qualunque fonte la conceda. Si cambia in Mondo → Abilità"><span className="label">Quando vale</span> {testoQuandoVale(a)}.</p>}
                     {a.tipo === "miracolo" && (

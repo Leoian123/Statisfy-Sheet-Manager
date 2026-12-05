@@ -635,9 +635,10 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         name = name or e.name
         if not pg_ids:
             pg_ids = [int(x) for x in (e.data or {}).get("party") or [] if str(x).isdigit()]
+    manuali: list[dict] = []
     if data.creature:
-        combattenti += creature_combatants(righe_creature(db, data.creature), "manuale", len(combattenti),
-                                           esemplare=nasce)
+        manuali = creature_combatants(righe_creature(db, data.creature), "manuale", len(combattenti), esemplare=nasce)
+        combattenti += manuali
     chars = list(db.scalars(select(Character).where(Character.id.in_(pg_ids)))) if pg_ids else []
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
@@ -658,7 +659,9 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if not any(c["lato"] == "alleati" for c in combattenti):
         raise HTTPException(422, "Serve almeno un personaggio: i nemici si possono aggiungere dopo.")
     state = E.new_state(combattenti, risorse.codici(db), status.per_scontro(db))
-    rileggi_entrati(db, state, {c["id"] for c in dall_enc})
+    # D236: gli esemplari dell'incontro con le loro ferite; B4 del 05/12: chi nasce adesso entra con ciò che la sua
+    # specie gli dà (le abilità, D400), caricato dal nucleo come all'azione dopo
+    rileggi_entrati(db, state, {c["id"] for c in dall_enc} | {c["id"] for c in manuali})
     _engine(E.start, state, _rng(), data.tiri)
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
@@ -689,7 +692,7 @@ def _improvvisato(db: Session, state: dict, attore: str, raw: dict | None, nodi:
     if p is None:
         raise HTTPException(422, "Improvvisa un incantesimo un personaggio, un PNG o un esemplare.")
     try:
-        d, par, ab = IMP.prepara(db, p, raw, nodi, E.new_id(state, USO.PREFISSO_IMPROVVISATO))
+        d, par, ab = IMP.prepara(db, p, raw, nodi, E.new_id(state, USO.PREFISSO_IMPROVVISATO), cb)
     except IMP.ImprovvisatoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
     cb.setdefault("abilita", []).append(ab)
@@ -704,15 +707,21 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     _owns(state, user, db, data.attore)
     cs = pull(db, state)
     abilita, _, par, _ = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita)
-    p = _engine(E.preview, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
-                                   "forza": user.role == "master", **({"uso": par["_uso"]} if par else {})})
+    azione = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": user.role == "master",
+              **({"uso": par["_uso"]} if par else {})}
+    avviso = None
+    try:
+        p = E.preview(state, azione)
+    except E.EngineError as ex:  # D422: costo o ricarica non fermano l'anteprima; lo dice
+        p = _engine(E.preview, G._senza_costi(state, data.attore), azione)
+        avviso = f"{ex} L'anteprima vale come se potesse."
     # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima; chi agisce legge
     # ciò che vede (D354): la vita dei bersagli, i passi e le soglie che dicono i loro valori
     vista, _ = guarda(db, state, user, data.attore)
     p = {**p, "eventi": E.righe(p.get("eventi") or [], user.role == "master", vista), "passi": E.passi(p, vista),
          "richieste": E.richieste(p.get("richieste") or [], vista)}
     p.pop("passi_vista", None)
-    return {**p, "paradigma": USO.per_anteprima(par) if par else None}
+    return {**p, "paradigma": USO.per_anteprima(par) if par else None, **({"avviso": avviso} if avviso else {})}
 
 
 @router.post("/{sid}/azione")
@@ -737,6 +746,7 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     abilita, r, par, d_imp = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
                                  "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
+    _azione_fatta(db, state, data.attore)
     u = None
     if par is not None:
         u = _registra(db, s, state, r, par, data.bersagli, res, user.id, data.attore, d_imp)
@@ -750,6 +760,15 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
     _consuma(db, state, data.abilita)
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db, _result(res), come=data.attore)
+
+
+def _azione_fatta(db: Session, state: dict, attore: str | None) -> None:
+    """Chi ha agito: l'esito della sua ultima morte resta visibile solo fino all'azione successiva, come sulla plancia e
+    nel gesto (prova «Regole» del 05/12, B1)."""
+    cb = (state.get("combattenti") or {}).get(attore or "") or {}
+    p = SI.portatore(db, status.portatore_di(cb)) if status.portatore_di(cb) else None
+    if getattr(p, "death", None):
+        p.death = None
 
 
 def _result(res: dict) -> dict:
@@ -785,9 +804,16 @@ def reaction(sid: int, data: ReactIn, user: User = Depends(current_user), db: Se
     react = {"attore": data.attore, "abilita": data.abilita, "bersagli": data.bersagli,
              **({"uso": par["_uso"]} if par else {})} if data.attore else None
     res = _engine(E.react, state, data.finestra, react, _rng(), data.tiri)
+    u = None
     if par is not None:
-        _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id, data.attore)
+        u = _registra(db, s, state, r, par, data.bersagli or [w["attore"]], res, user.id, data.attore)
     if data.attore:
+        _azione_fatta(db, state, data.attore)
+        # D403 (prova «Regole» del 05/12, B5): anche una reazione si vede lanciare, come un'azione
+        ab = E.ability(state["combattenti"][data.attore], data.abilita or "")
+        if ab is not None:
+            IMP.registra_lancio(db, state, data.attore, ab, list(state.get("combattenti") or {}),
+                                uso_id=u.id if u is not None else None, scontro_id=s.id)
         _consuma(db, state, data.abilita)
     in_sospeso = USO.uso(db, w.get("uso_id"))  # l'uso che aveva aperto la finestra: ora ha il suo esito
     if in_sospeso is not None:
@@ -846,9 +872,14 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     riservate = []  # le parti che nominano uno status nascosto: il registro le mostra solo al Master (D53)
     for k in ("hp", "mp", "sp"):
         v = getattr(data, k)
-        if v is not None:
-            c[k] = min(rules.num(c.get(f"{k}_max")), v)
-            parts.append(f"{k.upper()} {rules.fmt_res(c[k])}")
+        if v is None:
+            continue
+        massimo = rules.num(c.get(f"{k}_max"))
+        if v > 0 and massimo <= 0:  # prova «Regole» del 05/12, B6: niente più valori tagliati in silenzio
+            raise HTTPException(422, f"{c['nome']} non ha {k.upper()}: il suo massimo è 0.")
+        c[k] = min(massimo, v)
+        parts.append(f"{k.upper()} {rules.fmt_res(c[k])}" + (
+            f" (chiesti {rules.fmt_res(v)}: il massimo è {rules.fmt_res(massimo)})" if v > massimo else ""))
     if data.rimuovi_istanza is not None:
         via = [x for x in c.get("status") or [] if x.get("istanza") == data.rimuovi_istanza]
         if not via:
@@ -864,6 +895,13 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
             parts.append(f"rimosso {data.remove_status}")
             if all(x.get("nascosto") for x in via):
                 riservate.append(parts[-1])
+    caduta = None
+    if data.vivo is None and data.hp is not None and rules.num(c.get("hp")) <= 0 and c.get("vivo", True):
+        # prova «Regole» del 05/12, Q5: il Master scrive la vita (un dato), il motore ne ricava lo stato: chi arriva a
+        # 0 HP cade per la stessa strada di un colpo (`engine.check_death`: un salvavita vale, chi mantiene smette)
+        caduta = E.Ctx(state, None, None)
+        E.check_death(caduta, c, c, 0.0, autore=False)
+        E.drain(caduta)
     if data.vivo is not None:
         if not data.vivo and c.get("vivo", True):  # D124: chi cade smette di mantenere ciò che manteneva
             c["mantenuti"] = []
@@ -935,7 +973,8 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
     _engine(E.add_combatants, state, new, _rng())
-    riletti = {c["id"] for c in dall_enc}
+    # D236: le ferite dell'esemplare di un incontro; B4 del 05/12: gli esemplari nati adesso con le abilità della specie
+    riletti = {c["id"] for c in new if c.get("creatura_id") is not None}
     nuovi = {c["id"] for c in new} - riletti
     for c in PM.caricati_di(db, state):  # chi entra: la foto dalle tabelle, per scrivere solo ciò che cambia
         if c.cid in nuovi:

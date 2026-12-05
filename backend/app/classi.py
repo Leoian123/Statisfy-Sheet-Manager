@@ -583,6 +583,15 @@ def assicura_grimorio(db: Session) -> dict:
     return ids
 
 
+def assicura_regole_magia(db: Session) -> dict:
+    """D418: i flag «costo e ricarica dalla regola» degli incantesimi, su un DB che non li ha: lo stesso seme della
+    revisione 0102. Nel seed dei DB nuovi viene per ultimo. Ritorna {costo, ricarica} (quanti seguono la regola)."""
+    db.flush()
+    n = _revisione("0102_prove_al_tavolo.py").semina(db.connection())
+    memo.dimentica(db)
+    return n
+
+
 def _revisione(nome: str):
     percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / nome
     spec = importlib.util.spec_from_file_location("statisfy_revisione_" + nome[:4], percorso)

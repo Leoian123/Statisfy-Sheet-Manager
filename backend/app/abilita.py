@@ -571,6 +571,82 @@ def mech_di_miracolo(m: dict | None, dominio_id: int | None) -> dict | None:
     return out
 
 
+# ---------------------------------------------------------------- D418: costo e ricarica dalla regola
+
+def _rif_mana(db: Session) -> str | None:
+    """Il riferimento del Mana nelle meccaniche salvate (`voce:<id>`), o None se il catalogo non ha la risorsa MP."""
+    mid = risorse.codici(db).get("MP")
+    return None if mid is None else TD.rif_voce(mid)
+
+
+def _costo_mana(m: Mapping | None, mana: str | None) -> dict | None:
+    """Il costo in Mana al lancio della meccanica (il primo), o None."""
+    if not m or mana is None:
+        return None
+    return next((k for k in m.get("costi") or [] if isinstance(k, dict) and k.get("per", "lancio") == "lancio"
+                 and k.get("risorsa") == mana), None)
+
+
+def _valori_regola(livello: int | None, n_sfere: int) -> tuple[int, int] | None:
+    """(costo in Mana, ricarica in turni) delle regole della magia per quel livello (D410), o None senza livello."""
+    if not livello:
+        return None
+    return rules.spell_cost(livello, n_sfere > 1), rules.spell_cd(livello)
+
+
+def _segue(m: Mapping | None, mana: str | None, regola: tuple[int, int] | None) -> tuple[bool, bool]:
+    """(il costo scritto è quello della regola, la ricarica scritta è quella della regola)."""
+    if not m or regola is None:
+        return False, False
+    k = _costo_mana(m, mana)
+    cd = m.get("cooldown") or {}
+    costo = k is not None and abs(rules.num(k.get("valore")) - regola[0]) < 1e-9
+    ricarica = cd.get("unita") == "turni" and int(rules.num(cd.get("valore"))) == regola[1]
+    return costo, ricarica
+
+
+def mech_alle_regole(m: dict | None, mana: str | None, livello: int | None, n_sfere: int, costo: bool,
+                     ricarica: bool) -> dict | None:
+    """D418: la meccanica di un incantesimo con il costo in Mana e la ricarica **delle regole di oggi** dove seguono la
+    regola (i flag); un valore del Master resta suo. Non modifica l'originale."""
+    regola = _valori_regola(livello, n_sfere)
+    if m is None or regola is None or not (costo or ricarica):
+        return m
+    out = copy.deepcopy(m)
+    k = _costo_mana(out, mana) if costo else None
+    if k is not None:
+        k["valore"] = float(regola[0])
+    if ricarica and (out.get("cooldown") or {}).get("unita") == "turni":
+        out["cooldown"]["valore"] = int(regola[1])
+    return out
+
+
+def mech_letta(db: Session, a: Abilita) -> dict | None:
+    """La meccanica di un'abilità come si usa oggi: per un incantesimo, costo e ricarica delle regole dove le seguono
+    (D418). Per chi legge la riga direttamente (un oggetto che lancia un incantesimo)."""
+    if a.sottotipo != "incantesimo":
+        return a.mech
+    return mech_alle_regole(a.mech, _rif_mana(db), a.livello_lancio, len(a.sfere), bool(a.costo_dalla_regola),
+                            bool(a.ricarica_dalla_regola))
+
+
+def alle_regole(db: Session, a: Abilita, n_sfere: int, prima: tuple[int, int] | None = None,
+                era: tuple[bool, bool] = (False, False)) -> None:
+    """D418: i flag «dalla regola» di un incantesimo, dopo che il Master ne ha scritto la meccanica (creandolo o
+    cambiandola). Un valore segue la regola se è quello delle regole di oggi per il suo livello; oppure se la seguiva
+    già ed è il valore che la scheda mostrava prima del cambio (`prima`, con i flag di prima `era`): l'editor rimanda
+    la meccanica che ha letto, e cambiare il livello non trasforma il costo della regola in un costo del Master.
+    «Il costo o la ricarica che scrivi tu restano i tuoi» (TRIZ T2 delle prove al tavolo del 05/12)."""
+    if a.sottotipo != "incantesimo" or not a.mech:
+        a.costo_dalla_regola = a.ricarica_dalla_regola = False
+        return
+    mana = _rif_mana(db)
+    ora = _segue(a.mech, mana, _valori_regola(a.livello_lancio, n_sfere))
+    gia = _segue(a.mech, mana, prima)
+    a.costo_dalla_regola = ora[0] or (era[0] and gia[0])
+    a.ricarica_dalla_regola = ora[1] or (era[1] and gia[1])
+
+
 def tipi_non_ammessi(m: dict | None, dominio_id: int | None, tipi: Mapping | None) -> list[str]:
     """I tipi di danno della meccanica che **non** sono ammessi in un miracolo del dio con quel dominio (D200):
     ammessi sono i tipi di sistema, le sfere, il dominio del dio e tutto il ramo che ne deriva
@@ -843,6 +919,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
     nomi_cat = {c.voce_id: c.voce.nome for c in db.scalars(select(CategoriaSkill))}
     rami: dict[int, int] = {}
     madri = genitori(db)  # D99: il primo genitore e gli altri
+    mana = _rif_mana(db)
     for a in tutte:
         for g in madri.get(a.voce_id, ()):
             rami[g] = rami.get(g, 0) + 1
@@ -856,6 +933,9 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
         if dio and dio.get("domain_id") is not None:
             tipi.append(TD.rif_voce(dio["domain_id"]))
         mech = mech_di_miracolo(a.mech, dio.get("domain_id")) if dio else a.mech
+        if a.sottotipo == "incantesimo":  # D418: costo e ricarica delle regole di oggi, dove le seguono
+            mech = mech_alle_regole(mech, mana, a.livello_lancio, len(a.sfere), a.costo_dalla_regola,
+                                    a.ricarica_dalla_regola)
         out.append({
             "id": a.voce_id, "nome": a.voce.nome, "tipo": a.sottotipo, "descrizione": a.voce.descrizione or "",
             "stato": a.voce.stato, "archiviata": a.voce.stato == "archiviata", "x_ciclo": a.voce.x_ciclo,
@@ -885,6 +965,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "rami": rami.get(a.voce_id, 0),
             "categoria_id": a.categoria_id, "categoria": nomi_cat.get(a.categoria_id) if a.categoria_id else None,
             "livello_lancio": a.livello_lancio, "efficacia": a.efficacia,
+            # D418: il costo in Mana e la ricarica seguono le regole della magia (vero) o sono del Master (falso)
+            "costo_dalla_regola": bool(a.costo_dalla_regola), "ricarica_dalla_regola": bool(a.ricarica_dalla_regola),
             "vale_usando_id": a.vale_usando_id,
             "vale_usando": ({"id": a.vale_usando_id, "nome": per_id[a.vale_usando_id].voce.nome}
                             if a.vale_usando_id in per_id else None),
@@ -1145,6 +1227,7 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     db.add(a)
     db.flush()
     _imposta_sfere(a, sfere_ids)
+    alle_regole(db, a, len(a.sfere))  # D418
     db.flush()
     _imposta_alias(db, voce, alias)
     if voluti:
@@ -1182,6 +1265,9 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
     tolto perde il suo dato."""
     a = _esiste(db, abilita_id)
     catalogo.definisci(db, a.voce)  # D6: un abbozzo curato dal Master diventa una voce definita
+    # D418: i valori della regola che la scheda mostrava prima del cambio, e se li seguiva
+    prima_regola = _valori_regola(a.livello_lancio, len(a.sfere))
+    era = (bool(a.costo_dalla_regola), bool(a.ricarica_dalla_regola))
     if flags is not _MANCA or dati is not _MANCA or aggiunte is not _MANCA or eccezioni is not _MANCA:
         nuovi = _flags(a.sottotipo, flags) if flags is not _MANCA else \
             [f for f in catalogo.flag_di(db, [a.voce_id]).get(a.voce_id, ()) if f in FLAG]
@@ -1238,6 +1324,8 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
         a.mech = mech_di_miracolo_da_salvare(a.mech, _dominio_di(db, a.dio_id), status.tipi_danno(db))
     if sfere_ids is not None:
         _imposta_sfere(a, sfere_ids)
+    if a.sottotipo == "incantesimo" and mech is not _MANCA:  # D418: il Master ha scritto la meccanica
+        alle_regole(db, a, len(a.sfere), prima_regola, era)
     db.flush()
     if alias is not _MANCA:
         _imposta_alias(db, a.voce, alias or ())

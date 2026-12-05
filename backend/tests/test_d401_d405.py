@@ -243,7 +243,14 @@ def _grimorio(client, master, pg_id=1) -> int:
 
 
 def _improvvisa(client, master, nome) -> int:
-    return _gesto(client, master, _def(cat(client, master), nome=nome), modo="applica")["uso"]["id"]
+    uid = _gesto(client, master, _def(cat(client, master), nome=nome), modo="applica")["uso"]["id"]
+    # D416: la stessa idea ha la ricarica di un incantesimo del suo livello; passa un minuto di gioco fra un lancio e
+    # l'altro
+    with SessionLocal() as db:
+        from app import tempo
+        tempo.avanza_orologio(db, 60)
+        db.commit()
+    return uid
 
 
 def test_d404_scrivere_in_uno_slot_libero_consolida_subito(client, master, p1):

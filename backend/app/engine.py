@@ -812,7 +812,10 @@ def chiave_uso(ab: dict) -> str:
     dell'abilità, non dell'istanza: tutte le istanze della stessa abilità hanno la stessa chiave, il riferimento alla
     definizione (`voce:<id>`). Ciò che non è un'istanza del catalogo (l'attacco base, un'evocazione) ha la sua
     chiave di sempre (`kid`). L'uso di un oggetto (`oggetto_istanza_id`, D166) esegue un'abilità del catalogo: conta
-    sulla stessa chiave di quell'abilità."""
+    sulla stessa chiave di quell'abilità. Un incantesimo improvvisato conta sulla sua idea (`chiave_idea`: sfere ed
+    effetti, prova «Regole» del 05/12, T1)."""
+    if ab.get("chiave_idea"):
+        return str(ab["chiave_idea"])
     if ab.get("abilita_id") is not None and (ab.get("istanza_id") is not None
                                              or ab.get("oggetto_istanza_id") is not None):
         return TD.rif_voce(ab["abilita_id"])
@@ -2663,7 +2666,7 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
     p = num(esito["probabilita"])
     if regole is None and p <= 0:
         return None
-    avvenuto, tiro, applicata = False, None, None
+    avvenuto, tiro, applicata, danno = False, None, None, 0.0
     if p > 0:
         key = f"backlash:{kid(ab)}"
         avvenuto = ctx.check(key, f"Backlash ({fmt(p)}%)", p, want=False)
@@ -2688,20 +2691,23 @@ def backlash_al_lancio(ctx: Ctx, actor: dict, ab: dict, m: Mech) -> dict | None:
             finally:
                 ctx.abilita = prima
             esito = {**esito, "fascia": sid}
-        backlash_danno(ctx, actor, esito.get("effetto"))
+        danno = backlash_danno(ctx, actor, esito.get("effetto"))
+    # D421: la vita che il backlash ha tolto davvero (il danno della fascia e l'«a terra»): la correzione del Master
+    # la restituisce o la toglie (app/uso.py `_allinea_esito`)
     rec = {"attore": actor.get("id"), "abilita": kid(ab),
            **backlash_registro(pezzi, regole, mods, m.rischio, esito, tiro=tiro, avvenuto=avvenuto),
-           "fascia_applicata": applicata}
+           "fascia_applicata": applicata, "danno_applicato": round(num(danno), 6)}
     ctx.backlash.append(rec)
     return rec
 
 
-def backlash_danno(ctx: Ctx, actor: dict, effetto: Mapping | None) -> None:
+def backlash_danno(ctx: Ctx, actor: dict, effetto: Mapping | None) -> float:
     """**Il danno della fascia a chi lancia** (D395): `danno_valore` (la gravità × il `danno` della fascia, un dato
     dello status) toglie vita direttamente, senza tipo, resistenze né scudi (è la magia di chi lancia che gli sfugge);
-    con `a_terra` chi lancia va a terra. La morte passa da `check_death`: un salvavita vale come sempre."""
+    con `a_terra` chi lancia va a terra. La morte passa da `check_death`: un salvavita vale come sempre. Ritorna la
+    vita tolta (D421)."""
     if not effetto or not actor.get("vivo", True):
-        return
+        return 0.0
     v = num(effetto.get("danno_valore"))
     if v > 0:
         actor["hp"] = num(actor.get("hp")) - v
@@ -2713,6 +2719,7 @@ def backlash_danno(ctx: Ctx, actor: dict, effetto: Mapping | None) -> None:
         ctx.log(f"Il backlash travolge {actor['nome']}.", "danno")
     if v > 0:
         check_death(ctx, actor, actor, v, autore=False)
+    return v
 
 
 def lancio_dopo_backlash(ctx: Ctx, actor: dict, ab: dict, rec: Mapping | None) -> dict | None:

@@ -1126,7 +1126,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         a = db.get(Abilita, o.uso_id)
         if a is None or not a.mech:
             continue
-        grezza = dict(a.mech)
+        grezza = dict(AB.mech_letta(db, a))  # D418: costo e ricarica delle regole di oggi
         # D174: il grado è quello scritto sull'oggetto (vuoto = 1); per un incantesimo è anche il grado in ognuna delle
         # sue sfere, qualunque sia quello di chi lo usa (anche senza la sfera). Le etichette comprendono le sfere,
         # per riferimento, come per l'incantesimo conosciuto (app/uso.py `per_motore`, D3)

@@ -188,7 +188,7 @@ def test_resources_bounds(client, master, p1):
     assert rettifica(client, master, kid, "HP", 10 ** 9)["character"]["resources"]["hp"] == mx["hp"]
 
 
-def test_death_at_low_level_and_repeated(client, p1):
+def test_death_at_low_level_and_repeated(client, master, p1):
     body = {"name": "Novizio", "classe_id": id_classe("Mago"), "regno_id": id_regno("qadesh"),
             "stats": {"STR": 10, "DEX": 10, "VIT": 15, "INT": 25}}
     c = client.post("/api/characters", headers=p1, json=body).json()
@@ -198,7 +198,7 @@ def test_death_at_low_level_and_repeated(client, p1):
         assert r.status_code == 200 and r.json()["level"] == 1 and r.json()["death"]["protected"]
         assert r.json()["resources"]["hp"] == 1
     for _ in range(3):
-        client.post(f"{url}/level-up", headers=p1)
+        client.post(f"{url}/level-up", headers=master)
     r = client.post(f"{url}/death", headers=p1, json={"hubris": True})
     assert r.json()["level"] == 1 and r.json()["exp_pct"] == 0  # 4 − 3 = 1, mai sotto 1
     assert client.post(f"{url}/death", headers=p1, json={"respawn": "altrove"}).status_code == 422

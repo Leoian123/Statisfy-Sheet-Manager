@@ -275,7 +275,7 @@ export interface RegnoPartenza { id: number; nome: string; opportunita: string }
 
 export interface RulesConfig {
   creation: { base: number; bonus_points: number; min: number; name_min: number; name_max: number };
-  level: { auto_per_level: number; free_per_level: number; talent_every: number };
+  level: { auto_per_level: number; free_per_level: number; talent_every: number; exp_per_level?: number };
   sources: { key: SourceKey; label: string; help: string }[];
   grades: string[];
   rarities: RarityDef[];

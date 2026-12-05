@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from . import abilita as AB
 from . import forge, rules, visione
+from .errors import testo
 from . import mech as MECH
 from . import pg_abilita as PA
 from . import richieste_abilita as RA
@@ -51,6 +52,9 @@ from .models import (Character, CreaturaIstanza, IncantesimoVisto, Npc, Oggetto,
 # rischio, gli usi, ciò che serve conoscere) no (D403)
 _NON_VISTI = ("costi", "cooldown", "rischio", "usi", "fusione")
 MAX_FONTI = 6
+# prova «Regole» del 05/12, B7: un visto può non avere sfere riconosciute; la definizione ne chiede almeno una
+SCEGLI_UNA_SFERA = ("Scegli almeno una sfera per l'incantesimo: una sfera che il personaggio non ha studiato vale "
+                    "grado 0 (overcast).")
 
 
 class ImprovvisatoNonValido(ValueError):
@@ -88,10 +92,12 @@ def valida(db: Session, raw: Mapping | None, p=None) -> dict:
         d = Definizione.model_validate(dict(raw or {}))
     except ValidationError as ex:
         e = ex.errors()[0]
-        raise ImprovvisatoNonValido(f"Improvvisato: {'.'.join(str(x) for x in e['loc'])}: {e['msg']}") from None
+        if tuple(e.get("loc") or ()) == ("sfere",) and e.get("type") == "too_short":
+            raise ImprovvisatoNonValido(SCEGLI_UNA_SFERA) from None  # prova «Regole» del 05/12, B7
+        raise ImprovvisatoNonValido(f"Improvvisato: {'.'.join(str(x) for x in e['loc'])}: {testo(e)}.") from None
     if d.livello_lancio > rules.spell_max_level():
-        raise ImprovvisatoNonValido(f"Improvvisato: livello_lancio: Input should be less than or equal to "
-                                    f"{rules.spell_max_level()}")
+        raise ImprovvisatoNonValido(f"Improvvisato: il livello richiesto va da 1 a {rules.spell_max_level()} "
+                                    "(la regola «Magia: livello di lancio massimo»).")
     if len(set(d.sfere)) != len(d.sfere):
         raise ImprovvisatoNonValido("Ogni sfera una sola volta.")
     for sid in d.sfere:
@@ -104,7 +110,11 @@ def valida(db: Session, raw: Mapping | None, p=None) -> dict:
     if not m.effetti:
         raise ImprovvisatoNonValido("Aggiungi almeno un effetto alla meccanica.")
     combo = len(d.sfere) > 1
-    finale = forge.mech_final({"mech": grezza}, "incantesimo", rules.spell_cost(d.livello_lancio, combo), "MP")
+    # T1 del 05/12: costo e ricarica dalle stesse regole di un incantesimo del catalogo del suo livello (la Forgia),
+    # se la meccanica non li scrive. Il tempo di lancio non lo applica nessun lancio, né del catalogo né improvvisato
+    # (domanda Q4 della prova)
+    finale = forge.mech_final({"mech": grezza}, "incantesimo", rules.spell_cost(d.livello_lancio, combo), "MP",
+                              rules.spell_cd(d.livello_lancio))
     try:
         mech = AB.mech_da_nomi(db, finale or grezza, "incantesimo")
     except AB.AbilitaNonValida as ex:
@@ -131,15 +141,22 @@ def puo_applicare(user: User) -> None:
                           "(tu ne vedi la stima).")
 
 
-def prepara(db: Session, p, raw: Mapping, nodi: Iterable[int] | None, chiave: str) -> tuple[dict, dict, dict]:
+def prepara(db: Session, p, raw: Mapping, nodi: Iterable[int] | None, chiave: str,
+            cb: dict | None = None) -> tuple[dict, dict, dict]:
     """Ciò che serve per lanciare un improvvisato (D401): (la definizione canonica, il paradigma verificato, l'abilità
-    come il motore la riceve con la chiave `chiave`). Gli errori di paradigma diventano `ImprovvisatoNonValido`."""
+    come il motore la riceve con la chiave `chiave`). Gli errori di paradigma diventano `ImprovvisatoNonValido`.
+    `cb` = il combattente di chi lancia: riceve la ricarica che resta all'idea (T1 del 05/12,
+    `uso.ricarica_improvvisata`), così il motore la blocca come quella di ogni abilità."""
     d = valida(db, raw, p)
     try:
         par = USO.paradigma_improvvisato(db, p, d, list(nodi or []))
         ab = USO.abilita_improvvisata(db, p, d, chiave, par)
     except USO.UsoNonValido as ex:
         raise ImprovvisatoNonValido(str(ex)) from None
+    if cb is not None:
+        ku, resto, lunga = USO.ricarica_improvvisata(db, p, d)
+        if resto > 0:
+            cb.setdefault("ricarica_lunga" if lunga else "cooldown", {})[ku] = resto
     return d, par, ab
 
 
@@ -189,7 +206,9 @@ def bozza(db: Session, p, fonti: Iterable[int] = (), visti: Iterable[int] = ()) 
     return {"nome": nome, "descrizione": "\n".join(x["descrizione"] for x in pezzi if x["descrizione"])[:4000],
             "sfere": sfere, "livello_lancio": max(livelli) if livelli else None,
             "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech, per_id=True), "mech_testo": AB.descrivi(tab, mech),
-            "fonti": fonti, "visti": visti, "livello_da_confermare": True}
+            "fonti": fonti, "visti": visti, "livello_da_confermare": True,
+            # prova «Regole» del 05/12, B7: da un visto senza sfere riconosciute la bozza non ne ha; lo dice
+            **({"avviso": SCEGLI_UNA_SFERA} if not sfere else {})}
 
 
 # ---------------------------------------------------------------- i visti (D403)
@@ -301,7 +320,7 @@ def proponi(db: Session, user: User, pg_id: int, raw: Mapping, motivazione: str 
 
 def _uso_improvvisato(db: Session, user: User, uso_id: int) -> tuple[UsoAbilita, Character]:
     u = USO.uso(db, uso_id)
-    if u is None or u.istanza_id is not None or not u.definizione:
+    if u is None or not u.definizione or not USO.e_improvvisato(u):
         raise ImprovvisatoNonValido("Non è un uso improvvisato.")
     pg = db.get(Character, u.pg_id) if u.pg_id is not None else None
     if pg is None:

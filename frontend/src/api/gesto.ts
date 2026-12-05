@@ -26,6 +26,10 @@ export interface Stima {
   costo: string; costo_valore: number; colpire: number | null; critico: number | null; nota?: string;
   tipo_valore?: "danno" | "cura" | "scudo"; min?: number; max?: number; medio?: number; lanci?: number | null; per_costo?: number | null;
   passi: string[]; eventi: string[]; richieste: Richiesta[]; paradigma: ParadigmCheck | null; bersagli: StimaBersaglio[];
+  /** D422: perché oggi non potrebbe usarla (costo, ricarica): la stima vale come se potesse. */
+  avviso?: string;
+  /** D422: il backlash che rischia un incantesimo, senza tiro. */
+  backlash?: { probabilita: number; gravita: number; fascia_nome?: string | null; testo_effetto: string };
 }
 /** Una riga del Simulatore: la stima di un'abilità; `nota` = perché non ha numeri. */
 export interface RigaSimulatore {

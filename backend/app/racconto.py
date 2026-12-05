@@ -8,11 +8,15 @@ tempo: le sessioni che cominciano alla stessa ora non si mescolano, e il seed di
 - **gli scontri** cominciati nella sessione, con l'esito: vittoria (nessun nemico in piedi), sconfitta (nessun alleato
   in piedi), in corso o chiuso; chi è caduto, chi è fuggito;
 - **le pagine del diario** della sessione;
-- **l'EXP e il bottino** dati (le righe di `ricompensa`, D408).
+- **l'EXP e il bottino** dati (le righe di `ricompensa`, D408);
+- **i cambi di regola** della sessione (D419), solo per il Master.
 
 **Per un giocatore la lettura passa dalla visione** (D354): vede i gesti e gli scontri in cui c'è un suo PG, le
 ricompense dei suoi PG, le pagine del diario che può leggere (le sue e quelle «gruppo»), e di chi il suo PG non sa
-che esiste non legge il nome («qualcuno»). Il Master vede tutto; con `come` guarda come quel PG.
+che esiste non legge il nome («qualcuno»). **D423**: se la sessione dice chi era al tavolo e un suo PG c'era, vede
+anche i gesti fatti in sua presenza (non quelli di un PG assente) e gli scontri della sessione, con i nomi e le
+abilità che la visione gli concede e senza l'esito dei gesti altrui. Il Master vede tutto; con `come` guarda come quel
+PG.
 
 Nessuna funzione qui scrive.
 """
@@ -21,7 +25,7 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import calendari, sessioni, tempo, visione
+from . import calendari, regole, sessioni, tempo, visione
 from . import pg_abilita as PA
 from . import status as ST
 from . import status_istanze as SI
@@ -29,6 +33,7 @@ from .models import (Character, CreaturaIstanza, JournalEntry, Npc, Oggetto, PgA
                      UsoAbilita, User, Voce)
 
 QUALCUNO = "qualcuno"
+UN_ABILITA = "un'abilità"
 MAX_GESTI = 500
 
 
@@ -55,6 +60,26 @@ class _Vista:
             self.miei = {c.id for c in mie}
         self.user = user
         self.lettore = visione.Lettore(db, oss) if oss is not None and not self.master else None
+        self.presenti: set[int] = set()  # D423: i PG al tavolo nella sessione, se uno dei miei c'era
+
+    def al_tavolo(self, db: Session, numero: int) -> None:
+        """D423: se la sessione dice chi era al tavolo (D406) e uno dei PG di chi legge c'era, chi legge vede anche
+        ciò che è successo in sua presenza."""
+        ids = sessioni.presenza(db, numero)
+        if ids is not None and self.miei & set(ids):
+            self.presenti = set(ids)
+
+    def assente(self, p) -> bool:
+        """Un PG che non era al tavolo (il suo gesto chi legge non l'ha visto)."""
+        return isinstance(p, Character) and p.id not in self.presenti
+
+    def abilita(self, p, nome: str) -> str:
+        """Il nome di un'abilità usata da `p`, se chi legge vede le abilità di `p` (D354, campo «abilita»)."""
+        if self.master or (isinstance(p, Character) and p.id in self.miei):
+            return nome
+        if self.lettore is None or p is None or self.lettore.grado(p, "abilita") < visione.ESISTE:
+            return UN_ABILITA
+        return nome
 
     def nome(self, p) -> str:
         if p is None:
@@ -92,13 +117,18 @@ def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
         chi = _portatore_uso(db, u)
         su = [SI.portatore(db, b) if not b.get("nome") else None for b in u.bersagli or []]
         coinvolti = {p.id for p in [chi, *su] if isinstance(p, Character)}
-        if not vista.master and not (coinvolti & vista.miei):
+        # D423: chi legge vede i gesti dei suoi PG e quelli fatti al tavolo mentre un suo PG c'era (di un PNG, di
+        # un esemplare o di un PG presente): il nome dell'abilità passa dalla visione, l'esito no
+        solo_presente = not vista.master and not (coinvolti & vista.miei)
+        if solo_presente and (not vista.presenti or chi is None or vista.assente(chi)):
             continue
+        nome = _nome_abilita(db, u)
         out.append({"id": u.id, "ora_gioco": u.ora_gioco, "data": _data(db, u.ora_gioco), "chi": vista.nome(chi),
-                    "abilita": _nome_abilita(db, u),
+                    "abilita": vista.abilita(chi, nome) if solo_presente else nome,
                     "bersagli": [vista.nome(p) if b.get("nome") is None else str(b["nome"])
                                  for p, b in zip(su, u.bersagli or [])],
-                    "esito": u.esito or ""})
+                    "esito": "" if solo_presente else (u.esito or ""),
+                    **({"presente": True} if solo_presente else {})})
     return out
 
 
@@ -121,7 +151,8 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
         cbs = list(((s.state or {}).get("combattenti") or {}).values())
         portatori = {c["id"]: SI.portatore(db, ST.portatore_di(c)) for c in cbs}
         pg = {p.id for p in portatori.values() if isinstance(p, Character)}
-        if not vista.master and not (pg & vista.miei):
+        # D423: anche uno scontro della sessione a cui un suo PG assisteva al tavolo (senza PG, o con un PG presente)
+        if not vista.master and not (pg & vista.miei) and not (vista.presenti and (not pg or pg & vista.presenti)):
             continue
 
         def nome(c: dict) -> str:
@@ -136,8 +167,9 @@ def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
                     else None,
                     "alleati": [{"nome": nome(c), "a_terra": not c.get("vivo", True), "uscito": bool(c.get("uscito"))}
                                 for c in alleati],
-                    "sconfitti": [nome(c) for c in nemici if not c.get("vivo", True) and not c.get("uscito")],
-                    "fuggiti": [nome(c) for c in nemici if c.get("uscito")],
+                    # B3 del 05/12: chi è a terra è sconfitto anche se poi è uscito; fugge solo chi esce in piedi
+                    "sconfitti": [nome(c) for c in nemici if not c.get("vivo", True)],
+                    "fuggiti": [nome(c) for c in nemici if c.get("uscito") and c.get("vivo", True)],
                     "in_piedi": [nome(c) for c in nemici if c.get("vivo", True) and not c.get("uscito")]})
     return out
 
@@ -175,6 +207,7 @@ def leggi(db: Session, numero: int, user: User, *, come: int | None = None) -> d
     if not 1 <= numero <= n:
         raise SessioneNonTrovata(f"La sessione {numero} non c'è ancora (siamo alla {n}).")
     vista = _Vista(db, user, come)
+    vista.al_tavolo(db, numero)
     f = sessioni.finestra(db, numero)
     fine = f[1] if f is not None and numero < n else None
     ids = sessioni.presenza(db, numero) or []
@@ -186,4 +219,6 @@ def leggi(db: Session, numero: int, user: User, *, come: int | None = None) -> d
             "tempo_passato_s": (f[1] - f[0] + (1 if numero < n else 0)) if f else None,
             "adesso": tempo.ora_di_gioco(db),
             "presenti": presenti, "gesti": _gesti(db, numero, vista), "scontri": _scontri(db, numero, vista),
-            "diario": _diario(db, numero, vista), "ricompense": _ricompense(db, numero, vista)}
+            "diario": _diario(db, numero, vista), "ricompense": _ricompense(db, numero, vista),
+            # D419: i cambi di regola della sessione, solo per il Master
+            **({"regole": regole.storia(db, numero)} if vista.master else {})}

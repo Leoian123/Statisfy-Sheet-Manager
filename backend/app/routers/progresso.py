@@ -48,17 +48,25 @@ def leggi_regole(db: Session = Depends(get_db)):
     return {"regole": regole.tutte(db)}
 
 
-@router.put("/api/regole/{chiave}", dependencies=[Depends(require_master)])
-def imposta_regola(chiave: str, data: RegolaIn, db: Session = Depends(get_db)):
-    """Cambia il valore di una regola. Vale da subito; ciò che è già stato dato non si ricalcola."""
-    if chiave not in regole.REGOLE:
+@router.get("/api/regole/storia", dependencies=[Depends(require_master)])
+def storia_regole(sessione: int | None = None, db: Session = Depends(get_db)):
+    """D419: i cambi di regola, dal più recente (con `sessione`: solo quelli di quella sessione):
+    {cambi: [{id, chiave, nome, prima, dopo, utente_id, utente, at, sessione, ora_gioco}]}."""
+    return {"cambi": regole.storia(db, sessione)}
+
+
+@router.put("/api/regole/{chiave}")
+def imposta_regola(chiave: str, data: RegolaIn, db: Session = Depends(get_db), user: User = Depends(require_master)):
+    """Cambia il valore di una regola. Vale da subito; ciò che è già stato dato non si ricalcola. Il cambio lascia la
+    sua traccia (D419). Ritorna solo la regola cambiata: {regola: {chiave, nome, …}} (D419: prima tutte)."""
+    if not regole.esiste(db, chiave):  # D420: anche la crescita di una rarità aggiunta al catalogo
         raise HTTPException(404, "Regola non trovata.")
     try:
-        regole.imposta(db, chiave, data.valore)
+        regole.imposta(db, chiave, data.valore, user.id)
     except regole.RegolaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
-    return {"regole": regole.tutte(db)}
+    return {"regola": regole.una(db, chiave)}
 
 
 @router.get("/api/insight", dependencies=[Depends(require_master)])

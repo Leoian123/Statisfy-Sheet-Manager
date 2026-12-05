@@ -3649,6 +3649,86 @@ L'autore (04/12), dal rapporto TRIZ (C5b, C6):
 - Per ora è un piano, senza codice: [PIANO_PRIMA_DELL_HOSTING.md](PIANO_PRIMA_DELL_HOSTING.md).
 - *Come è fatto.* Scelta tecnica 5340.
 
+## D416 — L'improvvisato ha i tempi di un incantesimo del suo livello
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», TRIZ T1):
+
+- **Un incantesimo improvvisato ha la ricarica delle regole del suo livello** (`magia_ricarica_*`, D410), come un incantesimo del catalogo dello stesso livello. Il tempo di lancio è lo stesso calcolo, ma oggi nessun lancio lo applica (domanda Q4 del rapporto).
+- La ricarica è **dell'idea** (sfere più effetti, l'identità di D405), non del nome: la stessa idea con un altro nome resta in ricarica; un'altra idea no.
+- *Come è fatto.* Scelta tecnica 5370.
+
+## D417 — Il livello di lancio non ha tetto nello schema
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», B2; applica D410):
+
+- **Il livello di lancio più alto è la regola `magia_livello_massimo`**, non un 10 scritto nello schema o nelle richieste. Il Master che porta la regola a 12 crea incantesimi di livello 12.
+- *Come è fatto (revisione 0102).* Scelta tecnica 5371.
+
+## D418 — Costo e ricarica seguono le regole, finché il Master non ne scrive uno
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», TRIZ T2: «il costo o la ricarica che scrivi tu restano i tuoi»):
+
+- **Il costo in Mana e la ricarica di un incantesimo del catalogo seguono le regole della magia** del suo livello: cambiata la regola, cambiano anche loro.
+- **Un valore scritto dal Master resta suo**: un costo o una ricarica diversi da quelli della regola non si ricalcolano.
+- **La scheda mostra ciò che si paga davvero**: il costo sul grado (D395).
+- *Come è fatto (revisione 0102).* Scelte tecniche 5372–5374.
+
+## D419 — Ogni cambio di regola lascia la sua traccia
+
+L'autore (05/12) — da prova al tavolo («Serata 5 dicembre», attrito sulle regole):
+
+- **Ogni cambio di regola si registra**: quale regola, il valore di prima e quello dopo, chi, quando, in quale sessione e a quale ora di gioco.
+- Il Master legge la traccia, e il racconto della sessione (D409) gliela mostra. Il giocatore no.
+- **Cambiare una regola ritorna solo quella regola**, non l'elenco intero.
+- *Come è fatto (revisione 0102).* Scelta tecnica 5375.
+
+## D420 — Una rarità nuova ha la sua regola di crescita
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», TRIZ T6; applica D345 e D413):
+
+- **La crescita delle specie di una rarità aggiunta al catalogo è una regola come le altre**: nasce come dato e il Master la cambia. Prima la rarità nuova dava «regola non trovata».
+- *Come è fatto.* Scelta tecnica 5376.
+
+## D421 — La correzione del backlash allinea anche l'esito
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», TRIZ T7; completa D395):
+
+- **Quando il Master corregge «il backlash è avvenuto», cambia anche la vita di chi ha lanciato**, non solo lo status della fascia. Non avvenuto: gli si restituisce la vita che il backlash gli aveva tolto. Avvenuto: la perde ora, e con «a terra» va a 0.
+- **Gli effetti sui bersagli non si rifanno da soli**: la correzione lo dice al Master, che li sistema a mano.
+- *Come è fatto.* Scelta tecnica 5377.
+
+## D422 — La stima non rifiuta, avvisa
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», TRIZ T8):
+
+- **La stima e l'anteprima calcolano anche un'abilità che chi agisce oggi non può pagare o che è in ricarica**: dicono il perché in un avviso. Applicarla resta impossibile.
+- **Per un incantesimo la stima dice il backlash che rischia**: probabilità, gravità, fascia e ciò che fa.
+- *Come è fatto.* Scelta tecnica 5378.
+
+## D423 — Il racconto di chi era al tavolo
+
+L'autore (05/12) — da prova al tavolo («Serata 5 dicembre», TRIZ T4; completa D409):
+
+- **Il giocatore legge anche ciò che è successo al tavolo mentre un suo PG c'era**: i gesti degli altri presenti, dei PNG e delle creature, e gli scontri della sessione.
+- Passa sempre dalla visione (D354): i nomi e le abilità li legge solo se il suo PG li vede, e l'esito dei gesti altrui non lo legge.
+- Se la sessione non dice chi era al tavolo, vale ciò che valeva prima.
+- *Come è fatto.* Scelta tecnica 5379.
+
+## D424 — Il giocatore sale di livello con l'EXP
+
+L'autore (05/12) — da prova al tavolo («Serata 5 dicembre», B1; applica Progressione §2, «Ogni livello vale 100%»):
+
+- **Un giocatore fa salire di livello il suo PG solo con l'EXP che basta** (100%). **Il Master sempre.**
+- Che cosa succede all'EXP in più quando il Master fa salire un PG resta come oggi (va a 0): è una domanda per l'autore.
+- *Come è fatto.* Scelta tecnica 5380.
+
+## D425 — Il Master che porta la vita a 0 fa cadere il combattente
+
+L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», Q5):
+
+- **Quando il Master porta a 0 la vita di un combattente, il combattente cade come quando lo abbatte un colpo**: passa dalla stessa via del motore (salvavita, morte, registro).
+- *Come è fatto.* Scelta tecnica 5381.
+
 ---
 
 ## Scelte tecniche
@@ -6057,6 +6137,31 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5345. **La revisione 0101** legge il seme dal file dell'app, in sola lettura. È idempotente: una rarità, una derivata o una regola che c'è già non si riscrive. Le otto tabelle si ricostruiscono con `_Ricostruita`, che tiene `sqlite_sequence`.
 5350. **La guardia del DB vero** (`config.proteggi_db_vero`). `python -m app.seed` (con o senza `--reset`), `seed.reset()`, `migrations.runner.svuota` e `azzera` si fermano prima di toccare qualsiasi cosa in due casi: se `STATISFY_DB_URL` non è impostato (andrebbero sul DB di default), o se l'URL è un file della cartella `backend` (il DB vero, le copie datate, i ripristini). Da terminale stampano un messaggio chiaro ed escono con il codice 2. Passano solo con il flag esplicito `--anche-il-db-vero`. L'avvio del server e `python -m migrations` non passano di qui: il primo semina solo un DB vuoto, le seconde fanno prima una copia datata. La guardia nasce da un incidente del 04/12 alle 23:59: un `python -m app.seed --reset` lanciato senza `STATISFY_DB_URL` ha svuotato e riseminato `backend/statisfy.db`.
 5351. **I test** sono in `backend/tests/test_d410_d415.py` e `backend/tests/test_guardia_db_vero.py`.
+
+### Le prove al tavolo del 5 dicembre: le correzioni e D416–D425 (5360–5399)
+
+5360. **«Morto» è l'esito della morte e 0 HP** (Regole B1). `portatore_motore.morto` guarda tutti e due: chi è stato riportato in vita (la vita sopra 0, l'esito di morte ancora scritto) combatte. Ogni azione o reazione nello scontro cancella l'esito di prima (`_azione_fatta`), e una caduta nuova lo sostituisce (`salva`).
+5361. **Le creature descritte a voce hanno i numeri della scala** (Regole B3, B4). `creature_da_righe` prende arma e statistiche dalle regole della scala (`rules.arma_della_scala`, `scala_del_livello`), non da numeri scritti lì. Gli esemplari che entrano in uno scontro (all'inizio, anche quelli scritti a mano, o aggiunti dopo) si rileggono dal nucleo: portano le abilità della loro specie.
+5362. **La reazione si vede lanciare** (Regole B5). Una reazione chiama `improvvisati.registra_lancio` come un'azione: chi la vede tiene il suo visto (D403).
+5363. **Gli MP a chi non ne ha** (Regole B6). Il Master che dà MP a un combattente con massimo 0 riceve un 422 chiaro. Sopra il massimo il valore si ferma al massimo, e il registro lo dice («chiesti N: il massimo è M»).
+5364. **La bozza senza sfere** (Regole B7). Imitare un visto di cui il PG non riconosce nessuna sfera dà una bozza con `avviso`: «scegli almeno una sfera». La validazione dà lo stesso messaggio in italiano.
+5365. **L'attacco base e l'uso di un oggetto entrano nel registro degli usi** (Serata B2). È una riga di `uso_abilita` senza istanza, con la definizione `{gesto: "attacco"|"oggetto", nome, oggetto_istanza_id?}` e grado 0: nessuna migrazione, la CHECK dell'uso improvvisato vale già. Così il racconto la legge. Nessun nodo conta un uso. Le letture distinguono un gesto da un improvvisato (`uso.e_improvvisato`).
+5366. **Chi cade e poi esce resta sconfitto** (Serata B3). La chiusura (EXP, D408) e il racconto contano sconfitto chi non è in piedi, uscito o no; fuggito è solo chi esce in piedi. La nota sulla scheda del bersaglio di un gesto dice quanto ha ricevuto (Serata B4).
+5367. **I messaggi 422 si leggono in italiano** (Serata). `errors.testo` traduce ogni errore di pydantic. I testi dei validatori restano i loro, e per un valore fuori elenco dice quelli ammessi.
+5370. **D416: la ricarica dell'idea.** L'improvvisato riceve da `forge.mech_final` la ricarica `rules.spell_cd(L)`. La chiave d'uso è `idea:<sha1>` delle sfere ordinate e degli effetti (`uso.chiave_idea`). Il resto della ricarica si legge dal registro degli usi e dall'orologio di gioco (`uso.ricarica_improvvisata`), e il gesto e lo scontro lo mettono sul combattente. Approssimazione: un `tempo/avanza` che non muove l'orologio non accorcia questa ricarica.
+5371. **D417 (revisione 0102).** Il CHECK `livello_lancio` di `abilita` perde il tetto `<= 10`. Le richieste accettano un intero fino a un limite tecnico (10.000), e il controllo vero è `abilita._livello` sulla regola.
+5372. **D418: i due flag.** `abilita.costo_dalla_regola` e `ricarica_dalla_regola` (revisione 0102). Si scrivono creando un incantesimo o cambiandone la meccanica (`abilita.alle_regole`). Un valore segue la regola se è quello delle regole di oggi per il suo livello, oppure se la seguiva già ed è il valore che la scheda mostrava prima del cambio: l'editor rimanda ciò che ha letto, e cambiare il livello non trasforma il costo della regola in un costo del Master.
+5373. **D418: alla lettura** `abilita.definizioni` (e `mech_letta`, per un oggetto che lancia) ricalcola costo in Mana al lancio e ricarica in turni dove il flag è vero (`mech_alle_regole`). Il valore salvato resta quello scritto. La revisione 0102 e il seed di un DB nuovo (`classi.assicura_regole_magia`, la stessa funzione) mettono i flag confrontando la meccanica con le regole del DB: il Dardo arcano segue la regola.
+5374. **D418: ciò che si paga.** La scheda (`pg_abilita.di`) dà `costo_pagato` e `livello_costo` agli incantesimi con un livello e un costo in Mana: il costo sul grado più basso fra le sfere (D395).
+5375. **D419: `regola_cambio`** (revisione 0102). `regole.imposta(…, utente_id)` scrive una riga quando il valore cambia; la sessione e l'ora di gioco sono quelle di adesso. `GET /api/regole/storia` (Master, filtro `sessione`) e la sezione `regole` del racconto per il Master la leggono. La rotta del Master, la crescita del bestiario e l'import JSON passano chi cambia. Il seme delle regole non lascia traccia. Non è catalogo (non viaggia nell'import).
+5376. **D420.** `crescita_<rarità>` di una rarità del catalogo che l'elenco del codice non ha si definisce al volo (`regole._definizione` con `db`): minimo 0,01, massimo 100. Il valore di partenza è 1 (`CRESCITA_NUOVA`): la specie cresce come scritta, finché il Master non dice altro. `tutte`, `tutte_crescite` e le due rotte la vedono.
+5377. **D421.** Il motore scrive nel registro del backlash `danno_applicato` (la vita tolta, «a terra» compreso). Alla correzione (`uso._allinea_esito`, anche quando cambia l'overcast) la vita di chi ha lanciato si restituisce fino al massimo, o si toglie, passando dal nucleo del portatore. Il registro tiene `correzione` {vita, lancio, da_fare}. Un uso registrato prima di D421 non dice la vita tolta: vale il danno della fascia, se era avvenuto (l'«a terra» non si sa).
+5378. **D422.** Se il motore rifiuta la stima o l'anteprima, si riprova su una copia dello stato in cui chi agisce ha risorse piene, nessuna ricarica e nessun uso contato (`gesto._senza_costi`). Se così passa, la risposta porta `avviso` con il motivo del rifiuto. Il backlash della stima è `uso._backlash_senza_tiro_di`, mostrato con `backlash_out` e `testo_effetto`.
+5379. **D423.** Il racconto (`_Vista.al_tavolo`) usa la presenza della sessione (D406). Mostra a un giocatore i gesti di chi non è un PG assente e gli scontri senza PG o con un PG presente. Il nome dell'abilità passa dal campo «abilita» della visione: con il seme (nulla) si legge «un'abilità». I gesti visti così hanno `presente: true` ed esito vuoto.
+5380. **D424.** `POST /characters/{id}/level-up`: un giocatore con meno di `rules.EXP_PER_LIVELLO` (100, la scala dell'EXP di Progressione §2, non un numero di regola) riceve 403. Le regole del level up (`GET /api/rules`) dicono `exp_per_level`, e la pagina Level up spegne il pulsante. L'EXP dopo il level up resta a 0 come prima (domanda Q1).
+5381. **D425.** `POST /scontri/{sid}/combattenti/{cid}` con `hp` ≤ 0 e senza `vivo` fa passare il combattente da `engine.check_death` e `drain`, come un colpo. Con `vivo` esplicito vale ciò che dice il Master.
+5382. **La risposta di `PUT /api/regole/{chiave}`** è `{regola}` (D419). Il frontend (pannello «Regole del tavolo») aggiorna solo quella riga.
+5390. **I test** sono in `backend/tests/test_prove_05_12.py`. Aggiornati: `test_api` e `test_corner_cases` (il level up del giocatore), `test_passo6c2`, `test_d88_d90` e `test_dadi_del_tavolo` (la risposta di PUT regole), `test_d401_d405` (la ricarica dell'idea fra un lancio e l'altro), `test_d406_d409` (il racconto di chi era al tavolo).
 
 ## Domande aperte
 

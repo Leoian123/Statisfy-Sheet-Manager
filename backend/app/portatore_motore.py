@@ -92,16 +92,22 @@ def _ha_abilita(p: Portatore) -> bool:
     return type(p) in PA.COLONNE_ISTANZA and p.id is not None
 
 
-def morto(p: Portatore) -> bool:
-    """D399: chi è **morto**, non solo a terra: un PG o un PNG con la morte segnata dal Master (`death`), un esemplare
-    non più vivo (un pet muore a 0 HP, scelta 4975). Una cura rialza chi è a terra, mai chi è morto."""
+def morto(p: Portatore, ri: dict | None = None) -> bool:
+    """D399: chi è **morto**, non solo a terra: un esemplare non più vivo (un pet muore a 0 HP, scelta 4975); un PG o
+    un PNG con la morte segnata dal Master (`death`) **e ancora a 0 HP**. `death` è l'esito dell'ultima morte, e chi
+    muore rinasce subito (al checkpoint o sul posto, `routers/combat.death`): chi è tornato con della vita non è
+    morto (prova «Regole» del 05/12, B1; scelta 5360). Una cura rialza chi è a terra, mai chi è morto.
+    `ri` = i dati del portatore per le regole, se chi chiama li ha già."""
     if isinstance(p, CreaturaIstanza):
         return not p.viva
-    return bool(getattr(p, "death", None))
+    if not getattr(p, "death", None):
+        return False
+    ri = ri if ri is not None else serialize.bearer_input(p)
+    return rules.num(rules.resource_values(ri).get("hp")) <= 0
 
 
-def _segna_morto(p: Portatore, cb: dict) -> None:
-    if morto(p):
+def _segna_morto(p: Portatore, cb: dict, ri: dict | None = None) -> None:
+    if morto(p, ri):
         cb["morto"] = True
     else:
         cb.pop("morto", None)
@@ -161,9 +167,10 @@ def creature_da_righe(rows: list[dict], ref="x", k: int = 0, taken: set | None =
             specie = name = str(row.get("name") or "Creatura").strip()[:60]
             if n > 1:
                 name += f" {chr(65 + i) if i < 26 else i + 1}"
-            cb = E.combatant(f"n{k}", name, "nemici", hp, arma=[rules.js_round(dmg * 0.8), rules.js_round(dmg * 1.2)],
-                             stat_vals={"precisione": 75, "evasione": min(40, 5 + lv / 10), "critico": 5,
-                                        "iniziativa": 10 + lv / 10},
+            # prova «Regole» del 05/12, B3: l'arma e le statistiche dalle regole della scala (D410), le stesse di chi
+            # non ha statistiche (`rules.scala_del_livello`), non numeri scritti qui
+            cb = E.combatant(f"n{k}", name, "nemici", hp, arma=rules.arma_della_scala(dmg),
+                             stat_vals=rules.scala_del_livello(lv)["stat_vals"],
                              rif=f"creatura:{ref}:{k}", tipo=str(row.get("type") or "creatura"),
                              taglia=str(row.get("size") or "Normale"))
             if row.get("rarity"):
@@ -281,7 +288,7 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
     cb["portatore"] = chiave_di(p)
     if pezzi.vivo_a_zero:
         cb["vivo"] = True
-    _segna_morto(p, cb)
+    _segna_morto(p, cb, ri)
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)
     c = Caricato(p, cid, pezzi)
@@ -357,9 +364,9 @@ def rileggi(db: Session, state: dict, c: Caricato) -> None:
             e["att"] = min(rules.num(e.get("max")), v)
     if c.pezzi.vivo_a_zero:
         cb["vivo"] = True
-    elif rules.num(cb.get("hp")) > 0 and not cb.get("vivo", True) and not getattr(p, "death", None):
-        cb["vivo"] = True  # rialzato fuori dallo scontro
-    _segna_morto(p, cb)
+    elif rules.num(cb.get("hp")) > 0 and not cb.get("vivo", True) and not morto(p, ri):
+        cb["vivo"] = True  # rialzato fuori dallo scontro (anche chi è rinato dopo la morte, B1 del 05/12)
+    _segna_morto(p, cb, ri)
     cb["posizione"] = posizione_di(p) if hasattr(p, "combat") else cb.get("posizione") or "Mischia"
     _status_su(db, p, cb, tab)
     _ricariche_su(db, p, cb)
@@ -470,6 +477,9 @@ def salva(db: Session, state: dict, caricati: list[Caricato], *, utente: int | N
             scrivi_posizione(c.portatore, cb["posizione"])
         if isinstance(c.portatore, CreaturaIstanza) and cb.get("vivo", True) != c.foto.get("vivo"):
             creature.segna(c.portatore, cb.get("vivo", True))
+        if getattr(c.portatore, "death", None) and c.foto.get("vivo", True) and not cb.get("vivo", True):
+            # B1 del 05/12: chi è rinato e cade di nuovo è a terra, non morto; l'esito della morte di prima finisce qui
+            c.portatore.death = None
     for c in caricati:  # D203: dopo che tutti sono sulle tabelle
         if SI.togli_per_immunita(db, c.portatore):
             SI.carica_su(db, c.portatore, state["combattenti"][c.cid], tab)

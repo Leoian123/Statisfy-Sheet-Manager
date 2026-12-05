@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { api, errorText } from "../api/client";
 import type { Character, PreviewResponse } from "../api/types";
 import { useAppData } from "../auth/AppData";
+import { useAuth } from "../auth/AuthContext";
 import { ErrorBox, InlineError, Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
@@ -35,6 +36,7 @@ function Diff({ diff, kind }: { diff: number; kind: Parameters<typeof fmtDiff>[1
 
 function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
   const { rules, refreshChars } = useAppData();
+  const { user } = useAuth();
   const toast = useToast();
   const { busy, error, run } = useBusy();
   const [pending, setPending] = useState<Record<string, number>>({});
@@ -93,6 +95,9 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
   const dec = (code: string) => setPending((p) => ((p[code] || 0) > 0 ? { ...p, [code]: p[code] - 1 } : p));
 
   const L = rules?.level;
+  // B1 della serata del 05/12: il giocatore sale solo con l'EXP che basta; il Master sempre
+  const expServe = L?.exp_per_level ?? 100;
+  const bloccato = user?.role !== "master" && Number(c.exp_pct ?? 0) < expServe;
   const mainDerived = MAIN_DERIVED.map((k) => c.derived.find((d) => d.key === k)).filter((d): d is NonNullable<typeof d> => !!d);
 
   return (
@@ -103,7 +108,9 @@ function LevelWin({ c, onChange }: { c: Character; onChange: (c: Character) => v
         <div className="kv"><span className="label">Punti liberi</span><span className="v">{n(free)}</span></div>
       </div>
       <div className="row">
-        <button type="button" className="btn primary" disabled={busy} onClick={levelUp}>Level up</button>
+        <button type="button" className="btn primary" disabled={busy || bloccato} onClick={levelUp}
+          title={bloccato ? `Serve il ${expServe}% di EXP: chiedi al Master` : undefined}>Level up</button>
+        {bloccato && <span className="xs muted">Serve il {expServe}% di EXP (ora {n(c.exp_pct)}%): il Master può farti salire.</span>}
         {L && <span className="xs muted">+{L.auto_per_level} a ogni statistica, +{L.free_per_level} punti liberi. Talento ogni {L.talent_every} livelli.</span>}
       </div>
       {talentAt === c.level && (

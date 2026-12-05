@@ -213,7 +213,8 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
 - `DELETE /api/characters/{id}` — solo master → 204
 
 ### Level up
-- `POST /api/characters/{id}/level-up` → `Character` — level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è multiplo di 5, `combat.log` riceve "Nuovo talento disponibile…".
+- `POST /api/characters/{id}/level-up` → `Character` — D424: un giocatore sale solo con l'EXP che basta (`exp_pct` ≥ 100,
+  `GET /api/rules` → `level.exp_per_level`), altrimenti 403; il Master sempre (l'EXP torna a 0). level+1; `levelup` +1 su ogni stat (base e avanzate); i punti liberi crescono di 10 (deriva da level). Se il nuovo livello è multiplo di 5, `combat.log` riceve "Nuovo talento disponibile…".
 - `POST /api/characters/{id}/distribute` `{alloc: {CODE: int>=0}}` → `Character` — aggiunge a `investiti`; 422 se somma > `free_points.left` o codice inesistente.
 
 ### Equipaggiamento
@@ -377,11 +378,15 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   (tutti) → `{numero, corrente, ora_inizio, data, fine, data_fine, tempo_passato_s, adesso, presenti: [{id, nome}],
   gesti: [{id, ora_gioco, data, chi, abilita, bersagli: [nome], esito}], scontri: [{id, nome, esito (vittoria |
   sconfitta | chiuso | in corso), round, ora_inizio, data_inizio, ora_fine, data_fine, durata_s, alleati: [{nome,
-  a_terra, uscito}], sconfitti, fuggiti, in_piedi}], diario: [{id, titolo, pg, ora_gioco, data, visibilita}],
+  a_terra, uscito}], sconfitti (chi è a terra, anche se poi è uscito), fuggiti (chi è uscito in piedi), in_piedi}],
+  diario: [{id, titolo, pg, ora_gioco, data, visibilita}],
   ricompense: [{id, pg_id, pg, exp_pct, oggetto_id, oggetto, quantita, scontro_id, scontro, incontro_id, ora_gioco}]}`.
   I gesti sono gli usi fuori dagli scontri. Il Master vede tutto (con `pg_id` come quel PG); il giocatore i gesti e
   gli scontri dei suoi PG, le loro ricompense, le pagine del diario sue e del gruppo, e «qualcuno» per chi il PG con
-  cui guarda (`pg_id`, altrimenti il primo) non conosce. 404 per una sessione che non c'è.
+  cui guarda (`pg_id`, altrimenti il primo) non conosce. **D423**: se la sessione dice chi era al tavolo e un suo PG
+  c'era, anche i gesti fatti in sua presenza (non di un PG assente: `presente: true`, `esito` vuoto, `abilita` =
+  «un'abilità» se la visione non gliela mostra) e gli scontri della sessione. **D419**: il Master riceve anche
+  `regole` (i cambi di regola della sessione, come `GET /api/regole/storia`). 404 per una sessione che non c'è.
 - `GET /api/calendario/porzioni/{id}/lettura` → `{porzione, adesso, voci, troncato, riepilogo: [{entita: {tipo, id,
   nome}|null, generi: {<genere>: {voci, cominciate, finite}}, misure: [{misura, verso, valore}]}]}`: le voci della
   porzione (con il suo filtro e la visione del suo PG) e, per entità, quante per genere (cominciate: l'ora nella
@@ -441,7 +446,8 @@ Il passo R-1: il modello, l'approvazione, quando si fa (`app/routine.py`). Una r
 Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
 - `POST /api/improvvisati/bozza` `{pg_id, fonti?: [id], visti?: [id]}` → `Definizione` con `livello_lancio` (il più alto
   delle fonti, o null), `livello_da_confermare: true`, `mech_testo`. **Fusione (D402)**: le fonti sono incantesimi del
-  PG; sfere unite, effetti accodati. **Imitare (D403)**: dai visti del PG, solo le sfere che riconosce.
+  PG; sfere unite, effetti accodati. **Imitare (D403)**: dai visti del PG, solo le sfere che riconosce. Se non ne
+  riconosce nessuna, la bozza ha `avviso` («scegli almeno una sfera», scelta 5364).
 - `GET /api/improvvisati/visti?pg_id=` → `{visti: [{id, at, pg_id, scontro_id, uso_id, abilita_id, chi: {tipo?, id?,
   nome}, nome, descrizione (il testo dell'effetto visto), sfere: [{id, nome}]}]}`, dal più recente (gli ultimi 100).
 - `GET /api/improvvisati/pg/{pg_id}` → `{usi: [Uso improvvisato] (gli ultimi 50), grimori: [{oggetto_istanza_id,
@@ -912,7 +918,9 @@ Solo Master (`/api/admin`, 403 altrimenti):
     nuovi; se l'incontro non era avviato, lo scontro lo avvia (nascono gli esemplari come con «Avvia»). In
     `/{id}/aggiungi` con `encounter_id` entrano solo quelli che non sono già nello scontro (nessuno → 422 «Niente da
     aggiungere»). «Annulla» dopo averli aggiunti li fa uscire dallo scontro senza cancellarli.
-  - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma}` (nessuna modifica).
+  - `POST /{id}/anteprima` `{attore, abilita, nodi?, bersagli}` → `{passi, richieste, stima, reazioni, paradigma, avviso?}`
+    (nessuna modifica). D422: un'abilità che oggi non si può pagare o è in ricarica si calcola come se si potesse, con
+    `avviso` = il perché.
   - `POST /{id}/azione` `{version, attore, abilita, nodi?, bersagli, tiri?, forza?}`: i tiri mancanti li fa il server;
     se un nemico può reagire la risposta ha `result.esito = "reazione"` e una finestra in `state.in_attesa`.
   - **Improvvisare (D401)**: `anteprima` e `azione` accettano `improvvisato: Definizione` al posto di `abilita`
@@ -923,7 +931,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
     un visto (D403).
   - `POST /{id}/reazione` `{version, finestra, attore?, abilita?, bersagli?}` (senza attore = nessuna reazione).
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
-    rimuovi_istanza, remove_status, vivo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
+    rimuovi_istanza, remove_status, vivo; hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
+    0 → 422 «non ha MP»; **D425**: `hp` ≤ 0 senza `vivo` fa cadere il combattente come un colpo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
     `rimuovi_istanza` = l'id (`istanza`) dello status da togliere, 404 se quel combattente non lo ha; `remove_status`
     (il testo mostrato) resta per ciò che non è salvato: etichette senza meccanica e status delle evocazioni.
   - D408 (revisione 0100), solo il Master: `GET /{id}/ricompense?modo=intera|divisa` → `{scontro_id, nome, attivo,
@@ -996,7 +1005,10 @@ Si usa solo un'abilità del catalogo che il personaggio conosce (`pg_abilita`), 
   `POST /api/abilita/istanze/{id}/usi` `{nodi?, esito?}` → 201: uso registrato a mano (un PNG, un'abilità giocata a voce).
   `PATCH /api/abilita/usi/{id}` `{overcast: bool}`: il Master toglie o rimette l'overcast dopo il lancio.
   Da D395 togliere l'overcast o cambiare `backlash_avvenuto` mette, toglie o sostituisce anche lo status della fascia su chi
-  ha lanciato, nella stessa chiamata (`uso.backlash.fascia_applicata`); il danno del backlash non si rifà.
+  ha lanciato, nella stessa chiamata (`uso.backlash.fascia_applicata`). **D421**: se cambia «è avvenuto» cambia anche la
+  vita di chi ha lanciato (restituita fino al massimo, o tolta; con «a terra» a 0): `uso.backlash.danno_applicato` (la
+  vita tolta dal backlash) e `uso.backlash.correzione` `{vita (+ restituita, − tolta), lancio, da_fare}` (`da_fare`: gli
+  effetti sui bersagli non si rifanno da soli, il Master li corregge a mano).
 - **Scheda** (`Character.abilita[]`), campi nuovi: `padroneggiata`, `radice_id`, `complessivo` (solo sulle radici),
   `sfere_ids`, `dio_id`, `livello_lancio`, `efficacia`. `mech` è salvata con i riferimenti; `mech_nomi` è la stessa con i nomi, tranne gli status, che restano per id (D356).
 - **Status** (`Character.status[]`): `origine_pg_abilita_id` = l'istanza che l'ha causato; `origine_abilita` = il nome
@@ -1645,7 +1657,7 @@ Dettagli in `docs/migrazione/archivio/D88_D90.md`.
   - `POST /api/characters/{id}/insight/{insight_id}/separa` (il giocatore per il suo PG, o il Master; D103) → 201 `{character, istanza_id}`. Solo per `verso: "percorso"`: al posto della salita il personaggio **tiene separate le istanze**. Quella che aveva torna a `grado_prima`, `pct_prima`; quella consegnata nasce come istanza distinta (`istanza_id`), a `grado_concesso` e allo 0%. Nessun insight: lo stato passa a `riappreso` e `nuova_istanza_id` è l'istanza nata. Se la scelta non viene fatta vale la salita (D91). Apre un avviso per il Master. 409 per `verso: "ricevuto"`.
   - 409 dalle ultime quattro se l'insight non è più applicato o se l'istanza è cambiata dopo.
   - Ogni insight apre un avviso (`kind: "avviso"`) per il Master.
-- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → lo stesso. Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Dalla revisione 0101 (D410) anche i numeri del gioco che erano nel codice: `magia_*`, `miracolo_*`, `morte_*`, `creazione_*`, `livello_*`, `creatura_*`, `taglia_*`, `scala_*`, `difficolta_*`, `bottino_tiri_max`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max` (l'elenco con limiti e descrizioni è in `app/regole.py`, `NUMERI_DEL_GIOCO`). Una regola cambiata vale dalla richiesta dopo: anche `GET /api/rules` (`creation`, `level`, `rarities`, `rarita`) la legge. Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
+- **Regole**: `GET /api/regole` (Master) → `{regole: [{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}]}`. `PUT /api/regole/{chiave}` `{valore}` → `{regola: {…}}`, **solo la regola cambiata** (D419). Ogni cambio lascia la sua traccia: `GET /api/regole/storia?sessione=` (Master) → `{cambi: [{id, chiave, nome, prima, dopo, utente_id, utente, at, sessione, ora_gioco}]}`, dal più recente; il racconto della sessione la dà al Master (`regole`). D420: anche `crescita_<rarità>` di una rarità aggiunta al catalogo (valore di partenza 1). Chiavi: `rapporto_gradi` (da 1 a 10, seed 1,6), `crescita_<rarita>` (D345), `dadi_del_tavolo` (D369, `si_no`: solo 1 o 0, seed 1) `visione_partenza_<campo>` (D371, a scala: `scala` = i nomi dei gradi Nulla…Intero, il valore è l'indice 0–4) e `stato_grave_sotto` (D371, da 1 a 99, seed 50: la vita a parole dice «Gravemente ferito» fino a questa percentuale). Dalla revisione 0101 (D410) anche i numeri del gioco che erano nel codice: `magia_*`, `miracolo_*`, `morte_*`, `creazione_*`, `livello_*`, `creatura_*`, `taglia_*`, `scala_*`, `difficolta_*`, `bottino_tiri_max`, `critico_moltiplicatore`, `colpire_minimo`/`_massimo`, `incantesimo_danno_min`/`_max` (l'elenco con limiti e descrizioni è in `app/regole.py`, `NUMERI_DEL_GIOCO`). Una regola cambiata vale dalla richiesta dopo: anche `GET /api/rules` (`creation`, `level`, `rarities`, `rarita`) la legge. Una regola `si_no` con un altro valore, o una a scala con un valore non intero → 422. Si cambiano dall'Area Master, finestra «Regole del tavolo» (le regole `si_no` e a scala).
 - **Concessioni** (titoli, talenti, classi, razze, status): ogni riga accetta e ritorna `limite_consegne` (da 1 a 999; assente o `null` = senza limite) e ritorna `avviso` (testo, o `null`).
 
 ## Fusione dei nodi padroneggiati e più genitori (D99, D100)
@@ -2029,13 +2041,17 @@ un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazio
 - `POST /api/gesto` `{chi: Bersaglio, abilita?: chiave, nodi?: [id], bersagli?: [Bersaglio], tiri?, modo: "stima"|"applica",
   ipotesi?: {grado?, bonus_danni?, risorse_piene?}}` con `Bersaglio = {tipo: "pg"|"npc"|"creatura", id, lato?:
   "alleato"|"nemico"}` oppure `{tipo: "voce", nome?, hp?, difesa?, evasione?, resistenza?, livello?, rarita?, taglia?,
-  lato?}` (con `livello` una creatura della scala; senza `hp` non muore e la sua vita non va nel registro). `lato` vuoto
-  = quello dell'abilità («qualsiasi» = nemico). Un bersaglio uguale a chi agisce è «su di sé»; senza bersagli l'abilità
+  lato?}` (con `livello` una creatura della scala: vita, difese e danno vengono dalla scala, e `hp` non serve; senza
+  `hp` né `livello` non muore e la sua vita non va nel registro). `lato` vuoto = quello dell'abilità («qualsiasi» =
+  nemico). Un giocatore può prendere di mira un PNG o un esemplare; non può ferire il PG di un altro giocatore. Un bersaglio uguale a chi agisce è «su di sé»; senza bersagli l'abilità
   va su chi agisce. Al massimo 20 bersagli. Un'entità «a voce» agisce solo per il Master.
   - **stima** con `abilita` → `{abilita: {id, nome, tipo, testo}, costo, costo_valore, colpire, critico, passi, eventi,
     richieste, paradigma, bersagli: [{cid, nome, stima: {danno|cura|scudo…: [min, max]}, tipo_valore?, min?, max?,
-    medio?, lanci?, per_costo?}], tipo_valore?, min?, max?, medio?, lanci?, per_costo?, nota?}` (i campi in fondo sono
-    del primo bersaglio). Nessuna tabella cambia.
+    medio?, lanci?, per_costo?}], tipo_valore?, min?, max?, medio?, lanci?, per_costo?, nota?, avviso?, backlash?}` (i
+    campi in fondo sono del primo bersaglio). Nessuna tabella cambia. **D422**: un'abilità che chi agisce oggi non può
+    pagare o che è in ricarica si stima come se potesse, con `avviso` = il perché (applicarla resta 422); per un
+    incantesimo `backlash` = il backlash che rischia, senza tiro (`probabilita`, `gravita`, `fascia`, `fascia_nome`,
+    `effetto`, `testo_effetto`).
   - **stima** senza `abilita` (il Simulatore) → `{chi: {tipo, id, nome}, risultati: [{id, abilita, tipo, testo, costo,
     costo_valore, colpire, critico, tipo_valore?, min?, max?, medio?, lanci?, per_costo?, passi, bersagli, nota?}]}`,
     dal valore atteso più alto. Ciò che si fa su di sé o su un alleato si stima su chi agisce.
@@ -2043,7 +2059,12 @@ un'unica lista di entità. Il Simulatore e «Usa abilità» sono questa operazio
     con le risorse piene (e quasi a zero HP per ciò che fa su di sé: si vede la cura intera).
   - **Improvvisare (D401)**: `improvvisato: Definizione` (come nello scontro) al posto di `abilita`. La stima è di
     tutti; applicarlo è del Master (403). L'uso registrato ha `improvvisato: true`, `istanza_id: null`, `definizione`,
-    `portatore`. I PG bersaglio che vedono chi lancia ricevono un visto (D403).
+    `portatore`. I PG bersaglio che vedono chi lancia ricevono un visto (D403). **D416**: l'improvvisato ha la ricarica
+    di un incantesimo del suo livello, legata all'idea (sfere ed effetti): la stessa idea, anche con un altro nome, è
+    in ricarica (422) finché non passa il tempo di gioco.
+  - **L'attacco base e l'uso di un oggetto** (Serata B2, scelta 5365) entrano nel registro degli usi: `uso` ha
+    `gesto: "attacco"|"oggetto"`, `istanza_id: null`, `definizione` `{gesto, nome, oggetto_istanza_id?}`. Il racconto
+    della sessione li legge. La nota sulla scheda del bersaglio dice quanto ha ricevuto.
   - **applica** (serve `abilita` o `improvvisato`) → `{esito, eventi, passi, tiri, tiri_a_mano, uso, consumata, note, richieste, bersagli, character?}`:
     il motore esegue, il nucleo riscrive ogni portatore (status, risorse, ricariche dagli usi contati, scudo speso,
     posizione), l'oggetto usato si consuma (D166), l'uso entra nello storico; `character` = la scheda di chi agisce, se

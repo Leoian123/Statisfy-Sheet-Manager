@@ -650,6 +650,50 @@ def registra(db: Session, r: PgAbilita, par: Mapping, *, scontro_id: int | None 
 PREFISSO_IMPROVVISATO = "imp:"  # la chiave nel motore di un incantesimo improvvisato (D401)
 
 
+PREFISSO_IDEA = "idea:"  # la chiave d'uso di un'idea improvvisata (prova «Regole» del 05/12, T1)
+
+
+def chiave_idea(d: Mapping) -> str:
+    """**La chiave d'uso di un incantesimo improvvisato** (prova «Regole» del 05/12, T1): la sua idea, cioè l'insieme
+    delle sfere e gli effetti (la stessa lettura di «stessa idea» di D405, `richieste_abilita.diversa`). Due
+    improvvisazioni della stessa idea condividono la ricarica, come due istanze della stessa abilità (D86); il nome e il
+    livello non contano."""
+    import hashlib
+    import json
+    m = d.get("mech") or {}
+    testo = json.dumps([sorted(int(x) for x in d.get("sfere") or []), m.get("effetti") or []], sort_keys=True,
+                       ensure_ascii=False)
+    return PREFISSO_IDEA + hashlib.sha1(testo.encode("utf-8")).hexdigest()[:16]
+
+
+def ricarica_improvvisata(db: Session, p: Portatore, d: Mapping) -> tuple[str, int, bool]:
+    """**La ricarica che resta a un'idea improvvisata** (T1 del 05/12), letta dallo storico (le tabelle sono la verità,
+    D226): l'ultimo uso improvvisato del portatore con la stessa idea (`chiave_idea`), e il tempo di gioco passato da
+    allora contro la ricarica della definizione (quella delle regole al suo livello, come un incantesimo del catalogo:
+    `improvvisati.valida`). Ritorna (la chiave, quanto resta, lunga): in turni per una ricarica a turni, in secondi per
+    una lunga (D73); 0 = pronta. «Annulla» toglie l'uso, e con lui la ricarica."""
+    from . import tempo  # import locale: il tempo legge le ricariche
+    chiave = chiave_idea(d)
+    cd = (d.get("mech") or {}).get("cooldown")
+    durata = MECH.cd_secondi(cd)
+    if durata <= 0 or p is None or getattr(p, "id", None) is None:
+        return chiave, 0, False
+    col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
+    adesso = tempo.ora_di_gioco(db)
+    for u in db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None),
+                                                 UsoAbilita.ora_gioco.is_not(None))
+                        .order_by(UsoAbilita.id.desc()).limit(200)):
+        if not e_improvvisato(u) or chiave_idea(u.definizione or {}) != chiave:
+            continue
+        resto = durata - max(0, adesso - int(u.ora_gioco))
+        if resto <= 0:
+            return chiave, 0, False
+        if MECH.cd_lunga(cd):
+            return chiave, int(resto), True
+        return chiave, -(-int(resto) // rules.TURNO_SECONDI), False
+    return chiave, 0, False
+
+
 def abilita_improvvisata(db: Session, p: Portatore, d: Mapping, chiave_motore: str, par: Mapping) -> dict:
     """**Un incantesimo improvvisato come il motore lo riceve** (D401): la stessa forma di una voce di `per_motore`,
     senza istanza né definizione (`istanza_id` e `abilita_id` vuoti: ricarica e usi si contano sulla sua chiave,
@@ -670,6 +714,7 @@ def abilita_improvvisata(db: Session, p: Portatore, d: Mapping, chiave_motore: s
     totali = PA.statistiche_di(db, p) if lette and p is not None else {}
     return {"id": chiave_motore, "nome": d["nome"], "istanza_id": None, "abilita_id": None,
             "tipo_abilita": "incantesimo", "fonte": "improvvisato", "improvvisato": True,
+            "chiave_idea": chiave_idea(d),  # T1 del 05/12: ricarica e usi si contano sull'idea (`engine.chiave_uso`)
             "grado": par["grado"], "efficacia": par["efficacia"], "livello_lancio": d["livello_lancio"],
             "mech": salvata, "descrizione": (d.get("descrizione") or MECH.describe(m))[:300],
             "citate": _citate(salvata, tab),
@@ -703,6 +748,33 @@ def registra_improvvisato(db: Session, p: Portatore, d: Mapping, par: Mapping, *
     for x in (db.get(PgAbilita, n) for n in nodi):
         if x is not None:
             PA.segna_uso(db, x, 1)
+    db.flush()
+    return u
+
+
+# Prova «Serata» del 05/12, B2: un gesto fuori dagli scontri senza un'abilità del catalogo (l'attacco base, l'uso di un
+# oggetto) lascia anche lui un uso, così il racconto e lo storico lo vedono. Non ha istanza: la sua definizione è
+# {gesto: "attacco" | "oggetto", nome, oggetto_istanza_id?} (non è un improvvisato: `e_improvvisato`)
+GESTO = "gesto"
+
+
+def e_improvvisato(u: UsoAbilita) -> bool:
+    """Un uso improvvisato (D401): senza istanza e non un gesto senza abilità (B2 del 05/12)."""
+    return u.istanza_id is None and not (u.definizione or {}).get(GESTO)
+
+
+def registra_gesto(db: Session, p: Portatore, ab: Mapping, *, bersagli: Iterable[Mapping] = (),
+                   esito: str | None = None, usata_da: int | None = None) -> UsoAbilita:
+    """**L'uso di un gesto senza abilità del catalogo** (prova «Serata» del 05/12, B2): l'attacco base o l'uso di un
+    oggetto, con chi agisce, i bersagli e l'esito, nella sessione e all'ora di gioco di adesso. Nessun nodo conta un
+    uso: non c'è un'abilità che cresce."""
+    oid = ab.get("oggetto_istanza_id")
+    d = {GESTO: "oggetto" if oid is not None else "attacco", "nome": str(ab.get("nome") or "Attacco")[:120],
+         **({"oggetto_istanza_id": oid} if oid is not None else {})}
+    u = UsoAbilita(istanza_id=None, **PA.chiave_di(p), definizione=d, bersagli=[dict(b) for b in bersagli][:40],
+                   insieme_a=[], esito=(str(esito)[:MAX_ESITO] or None) if esito else None, at=_ora(), grado=0,
+                   usata_da=usata_da, **_quando(db))
+    db.add(u)
     db.flush()
     return u
 
@@ -790,6 +862,7 @@ def correggi_overcast(db: Session, u: UsoAbilita, overcast: bool) -> UsoAbilita:
         prima = u.backlash
         u.backlash = rules.backlash_ricalcola(u.backlash, scarto_conta=u.overcast)
         _allinea_fascia(db, u, prima)
+        _allinea_esito(db, u, prima)  # D421: anche la vita di chi ha lanciato
     db.flush()
     return u
 
@@ -804,8 +877,67 @@ def correggi_backlash(db: Session, u: UsoAbilita, avvenuto: bool | None) -> UsoA
     prima = u.backlash
     u.backlash = {**u.backlash, "avvenuto": None if avvenuto is None else bool(avvenuto)}
     _allinea_fascia(db, u, prima)
+    _allinea_esito(db, u, prima)
     db.flush()
     return u
+
+
+def _danno_di_prima(b: Mapping) -> float:
+    """La vita che il backlash di quell'uso ha tolto a chi ha lanciato (D421). Un registro scritto prima di D421 non
+    lo dice: allora il danno della fascia, se il backlash era avvenuto (l'«a terra» non si sa: scelta tecnica 5367)."""
+    if "danno_applicato" in b:
+        return rules.num(b.get("danno_applicato"))
+    return rules.num((b.get("effetto") or {}).get("danno_valore")) if b.get("avvenuto") else 0.0
+
+
+def _allinea_esito(db: Session, u: UsoAbilita, prima: Mapping) -> None:
+    """**L'esito segue la correzione del Master, non solo lo status** (D421, TRIZ T7 delle prove al tavolo del 05/12,
+    dopo D395). Se «è avvenuto» cambia:
+    - **la vita di chi ha lanciato**: non avvenuto (o non si sa) → gli si restituisce la vita che il backlash gli
+      aveva tolto (fino al massimo); avvenuto → la perde ora (il danno della fascia; con «a terra» va a 0), passando
+      dal nucleo del portatore (carica → salva), come ogni cambio di vita;
+    - **il lancio**: il registro dice che cosa l'incantesimo avrebbe fatto (`lancio`: 1 pieno, fra 0 e 1 ridotto,
+      0 fallito) e `da_fare` dice al Master ciò che il programma non può rifare: gli effetti sui bersagli sono già
+      avvenuti (o non avvenuti) e non si ripetono da soli.
+    Scrive sul registro dell'uso `danno_applicato` e `correzione` {vita (il cambio, + restituita / − tolta),
+    lancio, da_fare}."""
+    b = dict(u.backlash or {})
+    era, ora = bool(prima.get("avvenuto")), bool(b.get("avvenuto"))
+    if era == ora:
+        return
+    e = b.get("effetto") or {}
+    gia = _danno_di_prima(prima)
+    p = portatore_uso(db, u)
+    cambio = 0.0
+    applicato = 0.0
+    if p is not None:
+        from . import portatore_motore as PM  # import locale: il nucleo usa questo modulo
+        cb, c = PM.carica(db, p, cid="solo", pezzi=PM.FUORI)
+        hp, massimo = rules.num(cb.get("hp")), rules.num(cb.get("hp_max"))
+        if ora:
+            nuovo = max(0.0, hp - rules.num(e.get("danno_valore")))
+            if e.get("a_terra"):
+                nuovo = 0.0
+            applicato = hp - nuovo
+        else:
+            nuovo = min(massimo, hp + gia) if massimo > 0 else hp + gia
+        cambio = nuovo - hp
+        if cambio:
+            cb["hp"] = nuovo
+            PM.salva(db, PM.stato(db, [cb]), [c])
+    lancio = rules.num(e.get("lancio", 1)) if ora else 1.0
+    if ora:
+        da_fare = ("Il backlash ora è avvenuto: gli effetti dell'incantesimo sui bersagli erano già stati applicati "
+                   "pieni" + ("; l'incantesimo sarebbe fallito" if lancio <= 0 else
+                              f"; sarebbero andati al {rules.fmt_n(round(lancio * 100))}%" if lancio < 1 else "")
+                   + ": correggili a mano se serve.")
+    else:
+        da_fare = ("Il backlash ora non è avvenuto: se l'incantesimo era fallito o ridotto, i suoi effetti sui "
+                   "bersagli non si rifanno da soli: applicali a mano se serve.") if rules.num(
+            (prima.get("effetto") or {}).get("lancio", 1)) < 1 else None
+    b["danno_applicato"] = round(applicato, 6)
+    b["correzione"] = {"vita": round(cambio, 6), "lancio": lancio, "da_fare": da_fare}
+    u.backlash = b
 
 
 def _fascia_applicata(b: Mapping) -> int | None:
@@ -887,7 +1019,10 @@ def _uso_out(db: Session, u: UsoAbilita, nomi: Mapping[int, str]) -> dict:
     nodi = list(db.scalars(select(UsoNodo.istanza_id).where(UsoNodo.uso_id == u.id).order_by(UsoNodo.istanza_id)))
     return {"id": u.id, "istanza_id": u.istanza_id, "scontro_id": u.scontro_id, "turno": u.turno,
             # D401: un uso improvvisato porta chi ha lanciato e la definizione in linea
-            **({"improvvisato": True, "definizione": u.definizione,
+            **({"improvvisato": True} if e_improvvisato(u) else {}),
+            # B2 del 05/12: l'attacco base o l'uso di un oggetto fuori dagli scontri
+            **({"gesto": u.definizione[GESTO]} if u.istanza_id is None and not e_improvvisato(u) else {}),
+            **({"definizione": u.definizione,
                 "portatore": {k: v for k, v in (("pg_id", u.pg_id), ("npc_id", u.npc_id),
                                                 ("creatura_id", u.creatura_id)) if v is not None}}
                if u.istanza_id is None else {}),
@@ -917,8 +1052,8 @@ def improvvisati_di(db: Session, p: Portatore, limite: int = 50) -> list[dict]:
     """Gli usi improvvisati del portatore (D401), dal più recente: ciò che si può consolidare (D404)."""
     col = getattr(UsoAbilita, PA.COLONNE_ISTANZA[type(p)])
     righe = list(db.scalars(select(UsoAbilita).where(col == p.id, UsoAbilita.istanza_id.is_(None))
-                            .order_by(UsoAbilita.id.desc()).limit(max(1, min(200, limite)))))
-    return [uso_out(db, u) for u in righe]
+                            .order_by(UsoAbilita.id.desc()).limit(max(1, min(200, limite)) * 2)))
+    return [uso_out(db, u) for u in righe if e_improvvisato(u)][:max(1, min(200, limite))]
 
 
 def storico(db: Session, r: PgAbilita, limite: int = 50) -> list[dict]:

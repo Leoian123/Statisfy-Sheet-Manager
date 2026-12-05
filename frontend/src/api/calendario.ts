@@ -68,7 +68,8 @@ export interface RaccontoSessione {
   numero: number; corrente: boolean; ora_inizio: number | null; data: DataLetta | null;
   fine: number | null; data_fine: DataLetta | null; tempo_passato_s: number | null; adesso: number;
   presenti: { id: number; nome: string }[];
-  gesti: { id: number; ora_gioco: number | null; data: DataLetta | null; chi: string; abilita: string; bersagli: string[]; esito: string }[];
+  /** `presente` (D423): un gesto altrui visto al tavolo; nome dell'abilità secondo la visione, nessun esito */
+  gesti: { id: number; ora_gioco: number | null; data: DataLetta | null; chi: string; abilita: string; bersagli: string[]; esito: string; presente?: boolean }[];
   scontri: {
     id: number; nome: string; esito: "vittoria" | "sconfitta" | "chiuso" | "in corso"; round: number | null;
     ora_inizio: number | null; data_inizio: DataLetta | null; ora_fine: number | null; data_fine: DataLetta | null;
@@ -80,6 +81,8 @@ export interface RaccontoSessione {
     id: number; pg_id: number; pg: string; exp_pct: number | null; oggetto_id: number | null; oggetto: string | null;
     quantita: number | null; scontro_id: number | null; scontro: string | null; incontro_id: number | null; ora_gioco: number | null;
   }[];
+  /** D419: i cambi di regola della sessione; c'è solo per il Master */
+  regole?: { id: number; chiave: string; nome: string; prima: number | null; dopo: number; utente: string | null; at: string; ora_gioco: number }[];
 }
 export interface Misura { misura: DeltaVoce["misura"]; verso: DeltaVoce["verso"]; valore: number }
 export interface ContoGenere { voci: number; cominciate: number; finite: number }

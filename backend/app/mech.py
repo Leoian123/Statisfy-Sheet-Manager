@@ -472,9 +472,10 @@ def parse(data: Any) -> tuple[Mech | None, list[str]]:
         m = Mech.model_validate(data)
     except ValidationError as ex:
         out = []
+        from .errors import testo  # import locale: i messaggi in italiano (prova «Serata» del 05/12, DOC2)
         for e in ex.errors()[:8]:
             loc = ".".join(str(x) for x in e["loc"])
-            out.append(f"{loc}: {e['msg']}")
+            out.append(f"{loc}: {testo(e)}")
         return None, out
     errs = mech_errors(m)
     return (None, errs) if errs else (m, [])

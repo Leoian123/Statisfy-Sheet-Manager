@@ -1222,7 +1222,8 @@ class Abilita(Base):
         CheckConstraint("deriva_da_id IS NULL OR deriva_da_id <> voce_id", name="deriva"),
         CheckConstraint("mech_versione >= 1", name="mech_versione"),
         # passo 7c: il livello di lancio è solo degli incantesimi (serve all'overcast, calcolato al lancio: D30)
-        CheckConstraint("livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1 AND livello_lancio <= 10)",
+        # D417 (revisione 0102): nessun tetto nel database; il livello massimo è la regola `magia_livello_massimo`
+        CheckConstraint("livello_lancio IS NULL OR (sottotipo = 'incantesimo' AND livello_lancio >= 1)",
                         name="livello_lancio"),
         CheckConstraint("efficacia IS NULL OR efficacia >= 1", name="efficacia"),
         # D112: la condizione d'uso è solo di un'abilità passiva, e non indica mai l'abilità stessa
@@ -1254,6 +1255,11 @@ class Abilita(Base):
     # un'altra meccanica: l'imitazione di un incantesimo visto); vuoto = nessuna
     variante_di_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
                                                        index=True)
+    # D418 (revisione 0102): il costo in Mana e la ricarica di un incantesimo seguono le regole della magia
+    # (`spell_cost`, `spell_cd` del suo livello) finché il Master non scrive un valore suo: vero = il valore nella
+    # meccanica è quello della regola e si ricalcola alla lettura; falso = è il valore del Master e resta suo
+    costo_dalla_regola: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    ricarica_dalla_regola: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id], primaryjoin="Abilita.voce_id == Voce.id")
     sfere: Mapped[list["IncantesimoSfera"]] = relationship(
         order_by="IncantesimoSfera.sfera_id", cascade="all, delete-orphan", lazy="selectin")
@@ -1978,6 +1984,24 @@ class Regola(Base):
     __table_args__ = (CheckConstraint("valore >= 0", name="valore"),)
     chiave: Mapped[str] = mapped_column(String(40), primary_key=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class RegolaCambio(Base):
+    """La traccia di un cambio di regola (D419, revisione 0102): quale regola, il valore di prima (vuoto = non c'era)
+    e quello dopo, chi l'ha cambiata (vuoto = il sistema, o un utente cancellato), quando (ora vera), in quale
+    sessione e a quale ora di gioco. Si scrive solo cambiando una regola (app/regole.py `imposta`); la legge il Master
+    (GET /api/regole/storia) e il racconto della sessione per il Master."""
+    __tablename__ = "regola_cambio"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chiave: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    prima: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    dopo: Mapped[float] = mapped_column(Float, nullable=False)
+    utente_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="")  # ISO, come admin_log
+    sessione: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    ora_gioco: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class PgTitolo(Base):

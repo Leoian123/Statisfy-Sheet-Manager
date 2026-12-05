@@ -202,6 +202,9 @@ class ContenutoMiracolo(_C):
     forgia: ForgiaMiracolo | None = None
 
 
+LIVELLO_TECNICO = 10_000  # solo un tetto tecnico: il livello di lancio lo limita la regola (D410)
+
+
 class SferaIncantesimo(_C):
     """Una sfera dell'incantesimo, per id, con il ruolo e il traverso scritti nel wizard (testi del wizard)."""
     sfera_id: int
@@ -215,7 +218,7 @@ class ForgiaIncantesimo(_C):
     un'entità del catalogo."""
     origine: str = Field("", max_length=40)
     combo: bool = False
-    livello: int = Field(1, ge=1, le=10)
+    livello: int = Field(1, ge=1, le=LIVELLO_TECNICO)  # il tetto vero è la regola (B2 del 05/12): `_livello_ammesso`
     metamagia: list[str] = Field(default_factory=list, max_length=20)
     ambiente: dict[str, Any] = Field(default_factory=dict)
     costo: int = Field(0, ge=0, le=10 ** 7)
@@ -233,13 +236,23 @@ class ContenutoIncantesimo(_C):
     nome: str = Field(min_length=2, max_length=120)
     descrizione: str = Field("", max_length=4000)
     sfere: list[SferaIncantesimo] = Field(min_length=1)  # quante si vuole, distinte (2026-12-04: nessun limite)
-    livello_lancio: int | None = Field(None, ge=1, le=10)
+    # il livello massimo è la regola `magia_livello_massimo` (D410), non un numero dello schema (prova «Regole» del
+    # 05/12, B2): `_livello_ammesso`
+    livello_lancio: int | None = Field(None, ge=1, le=LIVELLO_TECNICO)
     efficacia: int | None = Field(None, ge=1, le=999)
     mech: dict[str, Any] | None = None
     x_ciclo: int | None = Field(None, ge=1, le=99)
     pg_id: int | None = None
     forgia: ForgiaIncantesimo | None = None
     uso_id: int | None = None
+
+    @model_validator(mode="after")
+    def _livello_ammesso(self):
+        for v in (self.livello_lancio, self.forgia.livello if self.forgia is not None else None):
+            if v is not None and v > rules.spell_max_level():
+                raise ValueError(f"il livello di lancio va da 1 a {rules.spell_max_level()} (la regola «Magia: "
+                                 "livello di lancio massimo»)")
+        return self
 
 
 SCHEMI = {EVOLUZIONE: ContenutoEvoluzione, VARIANTE: ContenutoVariante, SPECIALIZZAZIONE: ContenutoSpecializzazione,

@@ -130,7 +130,7 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
     # con il rapporto a 2, lo stesso prestito vale di più: vale da subito, in un punto solo
     spada, _ = spada_concessa(client, master, grado=3)
     concessa = di(client, master, spada)["concessa"]["id"]
-    assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=master).json()["regole"][0]["valore"] == 2
+    assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=master).json()["regola"]["valore"] == 2  # D419
     r = avanza(client, master, concessa, 10)                        # I 0% agendo al III: 10 × 2² = 40%
     assert (r["avanzamento"]["grado"], r["avanzamento"]["pct"]) == (1, 40)
     assert r["avanzamento"]["passi"][0]["cambio"] == 4

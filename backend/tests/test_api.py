@@ -126,10 +126,13 @@ def test_patch_permissions(client, master, p1):
     assert r.status_code == 200 and r.json()["pvp"] == "Grigio"
 
 
-def test_level_up_and_distribute(client, p1):
+def test_level_up_and_distribute(client, master, p1):
     kid = kelvin_id(client, p1)
+    # prova «Serata» del 05/12, B1: il giocatore sale solo con l'EXP; il Master sempre
+    r = client.post(f"/api/characters/{kid}/level-up", headers=p1)
+    assert r.status_code == 403 and "EXP" in r.json()["detail"]
     for _ in range(3):
-        r = client.post(f"/api/characters/{kid}/level-up", headers=p1)
+        r = client.post(f"/api/characters/{kid}/level-up", headers=master)
     c = r.json()
     assert c["level"] == 80
     assert c["free_points"] == {"total": 790, "used": 760, "left": 30}

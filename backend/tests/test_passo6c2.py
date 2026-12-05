@@ -502,7 +502,6 @@ def test_hidden_status_acts_but_never_reaches_the_player_on_the_sheet(client, ma
             ("POST", "/api/characters/1/combat/reset", None),
             ("POST", "/api/characters/1/combat/end-turn", None),
             ("GET", "/api/characters/1/abilita", None),
-            ("POST", "/api/characters/1/level-up", None),
             ("GET", "/api/tickets", None)):
         r = client.request(metodo, url, headers=p1, json=corpo)
         assert r.status_code == 200, (url, r.text)

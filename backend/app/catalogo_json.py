@@ -118,6 +118,7 @@ FUORI = frozenset((
     "appartenenza", "reputazione", "reputazione_evento", "innesco", "regno_evento", "visione", "porzione", "tempo_vissuto",
     "sessione_tavolo", "routine", "routine_passo", "slot_grimorio", "incantesimo_visto",
     "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
+    "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")
@@ -863,7 +864,7 @@ class _Importa:
                 continue
             sp = self.db.begin_nested()
             try:
-                regole.imposta(self.db, chiave, v)
+                regole.imposta(self.db, chiave, v, self.master_id)  # D419: la traccia dice chi ha importato
                 self.db.flush()
                 sp.commit()
             except (regole.RegolaNonValida, IntegrityError, ValueError, TypeError) as ex:

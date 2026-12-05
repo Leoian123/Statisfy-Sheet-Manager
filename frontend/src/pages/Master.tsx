@@ -139,7 +139,8 @@ function RegoleWin() {
   const scala = (regole ?? []).filter((r) => r.scala);
   async function cambia(r: Regola, valore: number) {
     const res = await run(() => insightApi.imposta(r.chiave, valore));
-    if (res) setRegole(res.regole);
+    // D419: il server ritorna solo la regola cambiata
+    if (res) setRegole((rs) => (rs ?? []).map((x) => (x.chiave === res.regola.chiave ? res.regola : x)));
   }
   if (!regole && !error) return null;
   return (

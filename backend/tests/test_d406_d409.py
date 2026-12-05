@@ -229,7 +229,10 @@ def test_il_racconto_della_sessione(client, master, p1, p2):
     assert len(g2["gesti"]) == 1 and len(g2["scontri"]) == 1 and len(g2["ricompense"]) == 1
     assert {d["titolo"] for d in g2["diario"]} == {"Segreto", "Il granaio"}
     g1 = _ok(client.get(f"{C}/sessioni/15/racconto", headers=p1))
-    assert (g1["gesti"], g1["scontri"], g1["ricompense"]) == ([], [], [])
+    # D423: Kelvin era al tavolo: vede il gesto di Aria (senza esito, l'abilità secondo la visione) e lo scontro;
+    # le ricompense di Aria no
+    assert [(g["chi"], g["esito"], g.get("presente")) for g in g1["gesti"]] == [("Aria", "", True)]
+    assert len(g1["scontri"]) == 1 and g1["ricompense"] == [] and "regole" not in g1
     assert {d["titolo"] for d in g1["diario"]} == {"Il granaio"}
     _ok(client.get(f"{C}/sessioni/99/racconto", headers=p1), 404)
 

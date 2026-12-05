@@ -256,6 +256,12 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
               </span>
             ) : pvErr ? <span className="hint bad">{pvErr}</span> : <span className="small muted">{ready ? "Calcolo…" : "Scegli su chi."}</span>}
           </div>
+          {pv?.avviso && <p className="hint warn" role="status">{pv.avviso}</p>}
+          {pv?.backlash && pv.backlash.probabilita > 0 && (
+            <p className="xs muted" title={pv.backlash.testo_effetto}>
+              Backlash: {pv.backlash.probabilita}% · gravità {pv.backlash.gravita}{pv.backlash.fascia_nome ? ` (${pv.backlash.fascia_nome})` : ""}: {pv.backlash.testo_effetto}
+            </p>
+          )}
           {mine && pv && (
             <div className="ua-rolls">
               {pv.richieste.map((r) => (

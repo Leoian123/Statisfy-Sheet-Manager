@@ -43,7 +43,7 @@ from typing import Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import Regola
+from .models import Rarita, Regola, RegolaCambio
 
 RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
@@ -271,17 +271,50 @@ class RegolaNonValida(ValueError):
     pass
 
 
-def _definizione(chiave: str) -> dict:
+# D420 (TRIZ T6 delle prove al tavolo del 05/12): la crescita di una rarità che il Master aggiunge alla scala (D413)
+# nasce come dato, con il valore neutro: la specie cresce come scritto nel bestiario (scelta tecnica 5366)
+CRESCITA_NUOVA = 1.0
+
+
+def _rarita(db: Session) -> dict[str, str]:
+    """{chiave: nome} delle rarità del catalogo (D413), nell'ordine della scala."""
+    return dict(db.execute(select(Rarita.chiave, Rarita.nome).order_by(Rarita.ordine, Rarita.id)).all())
+
+
+def _crescita_def(chiave: str, nome: str) -> dict:
+    return {"seed": CRESCITA_SEED.get(chiave, CRESCITA_NUOVA), "min": 0.01, "max": 100.0,
+            "nome": f"Crescita delle specie: {nome}",
+            "descrizione": f"Quanto la rarità {nome} moltiplica la crescita per livello delle statistiche di una "
+                           "specie (D345). Con 1 la specie cresce come scritto nel bestiario."}
+
+
+def _definizione(chiave: str, db: Session | None = None) -> dict:
+    """La definizione di una regola. Con `db`, anche `crescita_<rarità>` di una rarità del catalogo che l'elenco non
+    ha (D420: una rarità nuova ha la sua regola di crescita, come dato)."""
     d = REGOLE.get(chiave)
+    if d is None and db is not None and chiave.startswith(PREFISSO_CRESCITA):
+        k = chiave.removeprefix(PREFISSO_CRESCITA)
+        nome = _rarita(db).get(k)
+        if nome is not None:
+            d = _crescita_def(k, nome)
     if d is None:
-        raise RegolaNonValida(f"«{chiave}» non è una regola del programma (oggi: {', '.join(REGOLE)}).")
+        raise RegolaNonValida(f"«{chiave}» non è una regola del programma.")
     return d
+
+
+def esiste(db: Session, chiave: str) -> bool:
+    """Se `chiave` è una regola: dell'elenco, o la crescita di una rarità del catalogo (D420)."""
+    try:
+        _definizione(chiave, db)
+    except RegolaNonValida:
+        return False
+    return True
 
 
 def valore(db: Session, chiave: str) -> float:
     """Il valore che vale adesso: quello scritto nella tabella; se la riga manca (un database appena creato, prima
     del seed), il valore di partenza."""
-    d = _definizione(chiave)
+    d = _definizione(chiave, db)
     v = db.scalar(select(Regola.valore).where(Regola.chiave == chiave))
     return float(v) if v is not None else float(d["seed"])
 
@@ -293,13 +326,15 @@ def rapporto_gradi(db: Session) -> float:
 
 def crescita(db: Session, rarita: str | None) -> float:
     """Il moltiplicatore della crescita di una specie di quella rarità (D345); 1 per una specie senza rarità."""
-    return valore(db, PREFISSO_CRESCITA + rarita) if rarita and PREFISSO_CRESCITA + rarita in REGOLE else 1.0
+    return valore(db, PREFISSO_CRESCITA + rarita) if rarita and esiste(db, PREFISSO_CRESCITA + rarita) else 1.0
 
 
 def tutte_crescite(db: Session) -> dict[str, float]:
-    """{chiave della rarità: moltiplicatore della crescita} per tutta la scala (D345)."""
+    """{chiave della rarità: moltiplicatore della crescita} per tutta la scala del catalogo (D345, D420), nell'ordine
+    della scala; senza catalogo delle rarità, le otto del seme."""
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all())
-    return {k: float(scritte.get(PREFISSO_CRESCITA + k, v)) for k, v in CRESCITA_SEED.items()}
+    scala = list(_rarita(db)) or list(CRESCITA_SEED)
+    return {k: float(scritte.get(PREFISSO_CRESCITA + k, CRESCITA_SEED.get(k, CRESCITA_NUOVA))) for k in scala}
 
 
 def dadi_del_tavolo(db: Session) -> bool:
@@ -317,10 +352,11 @@ def controlla_tiri(db: Session, ruolo: str, tiri: dict | None) -> None:
         raise TiriNonAmmessi("Il Master ha stabilito che i tiri li fa il server: lascia vuoti i dadi.")
 
 
-def imposta(db: Session, chiave: str, v) -> float:
+def imposta(db: Session, chiave: str, v, utente_id: int | None = None) -> float:
     """Il Master cambia il valore di una regola. Vale da subito per ogni calcolo; ciò che è già stato dato non si
-    ricalcola."""
-    d = _definizione(chiave)
+    ricalcola. Un valore diverso da quello di prima lascia la sua traccia (D419, `regola_cambio`): prima, dopo, chi
+    (`utente_id`; vuoto = il sistema), quando, in quale sessione e a quale ora di gioco."""
+    d = _definizione(chiave, db)
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not d["min"] <= v <= d["max"]:
         raise RegolaNonValida(f"{d['nome']}: un numero da {_n(d['min'])} a {_n(d['max'])}.")
     if d.get("si_no") and v not in (0, 1):
@@ -328,12 +364,46 @@ def imposta(db: Session, chiave: str, v) -> float:
     if d.get("scala") and v != int(v):
         raise RegolaNonValida(f"{d['nome']}: uno dei gradi della scala ({', '.join(d['scala'])}).")
     r = db.get(Regola, chiave)
+    prima = float(r.valore) if r is not None else None
     if r is None:
         db.add(Regola(chiave=chiave, valore=float(v)))
     else:
         r.valore = float(v)
+    if prima != float(v):
+        _traccia(db, chiave, prima, float(v), utente_id)
     db.flush()
     return float(v)
+
+
+def _traccia(db: Session, chiave: str, prima: float | None, dopo: float, utente_id: int | None) -> None:
+    """D419: la riga di `regola_cambio` di un cambio."""
+    from . import sessioni, tempo  # import locale: leggono la campagna, che dipende dalle regole
+    from .accounts import now_iso
+    db.add(RegolaCambio(chiave=chiave, prima=prima, dopo=dopo, utente_id=utente_id, at=now_iso(),
+                        sessione=sessioni.corrente(db), ora_gioco=tempo.ora_di_gioco(db)))
+
+
+def storia(db: Session, sessione: int | None = None) -> list[dict]:
+    """D419: i cambi di regola, dal più recente (con `sessione`: solo quelli di quella sessione):
+    [{id, chiave, nome, prima, dopo, utente_id, utente, at, sessione, ora_gioco}]. `nome` = il nome della regola
+    (la chiave, se la regola non c'è più); `utente` = il nome di chi l'ha cambiata (vuoto = il sistema)."""
+    from .models import User
+    q = select(RegolaCambio).order_by(RegolaCambio.id.desc())
+    if sessione is not None:
+        q = q.where(RegolaCambio.sessione == sessione)
+    righe = list(db.scalars(q))
+    nomi = dict(db.execute(select(User.id, User.display_name)
+                           .where(User.id.in_({r.utente_id for r in righe if r.utente_id}))).all())
+    out = []
+    for r in righe:
+        try:
+            nome = _definizione(r.chiave, db)["nome"]
+        except RegolaNonValida:
+            nome = r.chiave
+        out.append({"id": r.id, "chiave": r.chiave, "nome": nome, "prima": r.prima, "dopo": r.dopo,
+                    "utente_id": r.utente_id, "utente": nomi.get(r.utente_id), "at": r.at, "sessione": r.sessione,
+                    "ora_gioco": r.ora_gioco})
+    return out
 
 
 def semina(db: Session) -> int:
@@ -389,14 +459,26 @@ def visione_partenza(db: Session, campo: str) -> int:
     return int(valore(db, PREFISSO_VISIONE + (campo or "entita")))
 
 
+def _out(k: str, d: Mapping, scritte: Mapping) -> dict:
+    return {"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
+            "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"],
+            "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None}
+
+
 def tutte(db: Session) -> list[dict]:
-    """[{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}], nell'ordine dell'elenco. `scala`: i nomi
-    dei gradi per una regola a scala (il valore è l'indice), altrimenti null."""
+    """[{chiave, nome, descrizione, valore, seed, min, max, si_no, scala}], nell'ordine dell'elenco, poi la crescita
+    delle rarità che il Master ha aggiunto alla scala (D420). `scala`: i nomi dei gradi per una regola a scala (il
+    valore è l'indice), altrimenti null."""
     scritte = dict(db.execute(select(Regola.chiave, Regola.valore)).all())
-    return [{"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
-             "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"],
-             "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None}
-            for k, d in REGOLE.items()]
+    nuove = {PREFISSO_CRESCITA + k: _crescita_def(k, n) for k, n in _rarita(db).items()
+             if PREFISSO_CRESCITA + k not in REGOLE}
+    return [_out(k, d, scritte) for k, d in {**REGOLE, **nuove}.items()]
+
+
+def una(db: Session, chiave: str) -> dict:
+    """La regola `chiave` come in `tutte` (D419: ciò che `PUT /api/regole/{chiave}` ritorna)."""
+    scritte = dict(db.execute(select(Regola.chiave, Regola.valore).where(Regola.chiave == chiave)).all())
+    return _out(chiave, _definizione(chiave, db), scritte)
 
 
 def _n(x: float) -> str:

@@ -32,7 +32,7 @@ def test_seed_is_yes_and_the_rule_is_yes_or_no(client, master):
     assert _regola(client, master, 2).status_code == 422
     r = _regola(client, master, 0)
     assert r.status_code == 200, r.text  # 0 è ammesso dal vincolo della tabella (revisione 0079)
-    assert next(x for x in r.json()["regole"] if x["chiave"] == regole.DADI_DEL_TAVOLO)["valore"] == 0
+    assert r.json()["regola"]["chiave"] == regole.DADI_DEL_TAVOLO and r.json()["regola"]["valore"] == 0  # D419
 
 
 def test_player_rolls_when_allowed_and_they_are_marked(client, master):
