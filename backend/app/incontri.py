@@ -121,7 +121,13 @@ def per_lo_scontro(db: Session, e: ForgeEntry, creata_da: int | None, k: int = 0
         x = next(coda, None)
         return x.id if x is not None else None
     cbs = PM.creature_da_righe((e.data or {}).get("creatures") or [], e.id, k, taken, esemplare=riusa)
-    return [cb for cb in cbs if cb.get("creatura_id") in vivi and cb["creatura_id"] not in presenti]
+    out = [cb for cb in cbs if cb.get("creatura_id") in vivi and cb["creatura_id"] not in presenti]
+    from . import etichette  # import locale: D477, le etichette della specie dell'esemplare
+    for cb in out:
+        tag = etichette.del_portatore(db, db.get(CreaturaIstanza, cb["creatura_id"]))
+        if tag:
+            cb["etichette"] = tag
+    return out
 
 
 def turno_successivo(db: Session, e: ForgeEntry) -> tuple[int, list[dict]]:

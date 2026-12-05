@@ -92,7 +92,7 @@ export interface MechTemplate {
  *  `abbozzo` (D356): nato al volo dall'editor, da completare nel catalogo. */
 export interface StatusDef {
   id: number; nome: string; alias?: string[]; abbozzo?: boolean;
-  polarita: "buono" | "cattivo"; desc: string; mod?: Record<string, boolean>; stack_max?: number; soglia?: number;
+  polarita: "buono" | "cattivo" | "neutro"; desc: string; mod?: Record<string, boolean>; stack_max?: number; soglia?: number;
   diventa?: string; tipo?: string;
 }
 /** **D368: una voce che una meccanica indica**, nel vocabolario per id dell'editor (`vocab.voci`): il nome e gli altri

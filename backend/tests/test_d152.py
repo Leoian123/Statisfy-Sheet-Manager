@@ -80,6 +80,7 @@ def test_the_database_enforces_one_domain_per_god_and_a_real_parent():
         luce = dominio_di(db, "luxor")
         solaria = dei.per_chiave(db, "solaria").voce_id
     for cambia in (lambda db: setattr(db.get(Dio, solaria), "dominio_id", luce),  # due dei, un dominio
+                   lambda db: setattr(db.get(Dio, solaria), "dominio_id", None),  # un dio senza dominio
                    lambda db: setattr(db.get(Dominio, luce), "genitore_id", 10 ** 6)):  # un genitore che non c'è
         with SessionLocal() as db, pytest.raises(IntegrityError):
             cambia(db)

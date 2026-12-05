@@ -25,7 +25,7 @@ from migrations.runner import _config, prepara, verifica
 from test_d410_d415 import _file, _importa
 from test_engine import base_state
 from test_oggetti_a import CAT, istanze, nuovo
-from test_oggetti_b import comportamenti, indossa
+from test_oggetti_b import comportamenti, indossa, togli
 from test_passo8 import derivata
 from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo
@@ -68,7 +68,9 @@ def _voce(tipo, nome) -> int:
 def test_d456_l_arma_di_partenza_colpisce_con_il_suo_danno_base(client, master, p2):
     pid = _nuovo_pg(client, p2, "Gerda", "Guerriero")["id"]
     spada = _copia(client, master, pid, "Spada di Ferro")
-    assert spada["indossata"] == []  # D9 (domanda aperta): la dotazione nasce nella borsa, non si cambia qui
+    # D485 (rivede la risposta aperta di D9): la dotazione nasce indossata; qui la si toglie per vedere la borsa
+    assert spada["indossata"] == ["manoPrincipale"]
+    togli(client, p2, pid, spada["id"])
     cb = _cb(pid)
     # il sospetto verificato: nella borsa (come prima anche in mano) l'attacco è quello base, con l'arma della rarità
     # del livello (Comune: la media 22,5), non il «Base 20» della spada
@@ -129,19 +131,25 @@ def test_d455_la_dotazione_da_cio_che_promette_mentre_e_indossata(client, master
     for classe, oggetti in casi.items():
         pid = _nuovo_pg(client, p2, f"Prova{classe}", classe)["id"]
         for nome, chiave in oggetti:
+            # D485: la dotazione nasce indossata; il suo contributo è la differenza da quando la si toglie
+            copia_ = _copia(client, master, pid, nome)
+            assert copia_["indossata"], nome
             c = _scheda(client, p2, pid)
             tot = {r["code"]: r["total"] for r in c["stats"]}
-            prima = derivata(c, chiave)["value"]
-            indossa(client, p2, pid, _copia(client, master, pid, nome)["id"])
-            dopo = derivata(_scheda(client, p2, pid), chiave)["value"]
+            dopo = derivata(c, chiave)["value"]
+            togli(client, p2, pid, copia_["id"])
+            prima = derivata(_scheda(client, p2, pid), chiave)["value"]
+            indossa(client, p2, pid, copia_["id"])
             atteso = {"difesa": 5 * (1 + tot["VIT"] / 100), "difesaMag": 5 * (1 + tot["INT"] / 100),
                       "blocco": 20 + tot["STR"] / 40, "evasione": 10, "critico": 5}[chiave]
             assert abs((dopo - prima) - atteso) < 0.11, (nome, prima, dopo)
     pid = _nuovo_pg(client, p2, "ProvaMago", "Mago")["id"]
     mp = lambda: next(r["max"] for r in _scheda(client, p2, pid)["risorse"] if r["code"] == "mp")
-    prima = mp()
-    indossa(client, p2, pid, _copia(client, master, pid, "Bastone di Frassino")["id"])
-    assert abs(mp() - prima * 1.1) < 0.01
+    bastone = _copia(client, master, pid, "Bastone di Frassino")
+    assert bastone["indossata"]  # D485
+    con = mp()
+    togli(client, p2, pid, bastone["id"])
+    assert abs(con - mp() * 1.1) < 0.01
     with SessionLocal() as db:  # la passiva con il nome dell'oggetto, concessa mentre è indossato (D82, D164)
         bastone = db.scalar(select(Voce.id).where(Voce.tipo == "oggetto", Voce.nome == "Bastone di Frassino"))
         c = db.scalar(select(Concessione).where(Concessione.fonte_id == bastone))

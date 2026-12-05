@@ -744,15 +744,15 @@ class Dio(Base):
     """Divinità: voce del catalogo (nome, e come descrizione ciò su cui regna). I miracoli e il favore la raggiungono
     per id (D16). `chiave` è solo ciò che le bozze della Forgia salvano per indicarla («luxor»). `affini` = le nature
     di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi.
-    `dominio_id` è il suo dominio divino (D41), solo suo (D152: indice unico); vuoto finché il Master non lo scrive
-    (D466, rivede D158). La vecchia colonna di testo `dominio` resta com'era
+    `dominio_id` è il suo dominio divino (D41), obbligatorio e solo suo (D152: indice unico; D475 riporta D158: ogni
+    dio ha il suo dominio, revisione 0109). La vecchia colonna di testo `dominio` resta com'era
     al momento della revisione 0010, non più letta né aggiornata: il nome del dominio è quello della sua voce.
     Nessun flag «originario» (D155, revisione 0048): è originario il dio il cui dominio non ha genitore."""
     __tablename__ = "dio"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     chiave: Mapped[str] = mapped_column(String(40), unique=True)
     dominio: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    dominio_id: Mapped[int | None] = mapped_column(ForeignKey("dominio.voce_id"), nullable=True, index=True, unique=True)
+    dominio_id: Mapped[int] = mapped_column(ForeignKey("dominio.voce_id"), nullable=False, index=True, unique=True)
     epiteto: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     tono: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     voti: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
@@ -1729,7 +1729,7 @@ class RollNodo(Base):
 # Vocabolari chiusi del calcolo (app/calcolo.py): la funzione unica fa una cosa diversa per ciascun valore.
 _TIPI_MODIFICATORE = ("imposta", "somma", "aumenta", "tetto")  # D395: `tetto`, applicato per ultimo
 _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                          "intensita_status", "contributo", "rischio_backlash", "tempo_lancio")
+                          "intensita_status", "contributo", "rischio_backlash", "tempo_lancio", "rigenerazione")
 # Esattamente un bersaglio, coerente con `bersaglio_tipo`. La potenza non ha una colonna obbligatoria: senza
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
@@ -1759,6 +1759,9 @@ _BERSAGLIO_COERENTE = (
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
     # D433: il tempo di lancio degli incantesimi di chi lancia, in turni (nessuna colonna di bersaglio)
     "(bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "AND parametro IS NULL AND abilita_id IS NULL) OR "
+    # D476: la rigenerazione di una risorsa, a ogni scatto della sua regola (`risorsa_id` obbligatorio)
+    "(bersaglio_tipo = 'rigenerazione' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL)")
 
 
@@ -1805,6 +1808,19 @@ class Modificatore(Base):
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     # D395: solo per una riga senza valore: vale intensità × questo fattore (vuoto = 1; −1 = toglie l'intensità)
     fattore_intensita: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D477 (revisione 0109): la riga vale solo contro un bersaglio che porta questa etichetta (una voce `etichetta`,
+    # D368): «+10% contro i non-morti». Vuota = vale sempre (con le altre condizioni della riga)
+    contro_etichetta_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
+
+
+class VoceEtichetta(Base):
+    """**Le etichette che una voce del catalogo porta** (D477, revisione 0109): una specie, una razza, uno status
+    porta l'etichetta «Non-morto». Il bersaglio di un'azione porta le etichette della sua specie, della sua razza e
+    degli status che ha addosso; una riga di `modificatore` con `contro_etichetta_id` vale solo contro chi ne porta
+    una. Solo app/etichette.py la scrive."""
+    __tablename__ = "voce_etichetta"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), primary_key=True)
+    etichetta_id: Mapped[int] = mapped_column(ForeignKey("voce.id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
 # ---------- Titoli e concessioni (passo 9, SCHEMA.md §3.7, §3.7b, §4.5; D6, D9, D18, D21) ----------
@@ -3242,7 +3258,9 @@ class TempoVissuto(Base):
 
 # D473: l'entità condivisa che un PG tocca, per id: una colonna per tipo, esattamente una piena
 _UNA_ENTITA = ("(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + "
-               "(su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) = 1")
+               "(su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1")
+# D481: come il PG ha fissato l'entità: agendoci (`tocco`) o leggendola (`lettura`, un'osservazione)
+_MODI_TOCCO = ("tocco", "lettura")
 _SCELTE_CONTATTO = ("canone", "paradosso", "backlash")
 
 
@@ -3250,11 +3268,13 @@ class ToccoTempo(Base):
     """**Che cosa ha toccato un PG, e a quale suo presente** (D473, revisione 0108): una riga per PG ed entità
     condivisa (un altro PG, un PNG, un esemplare, la copia di un oggetto, un regno o un'organizzazione), con l'ora
     più avanti a cui l'ha toccata. Il contatto è il confronto di queste righe con il presente di chi agisce (app/
-    presenti.py). Non è il registro delle osservazioni (il passo dopo): conta solo ciò su cui il PG ha agito."""
+    presenti.py). D481 (revisione 0109): è anche il registro minimo delle osservazioni: un regno o un luogo che il
+    PG legge si fissa al suo presente come uno su cui agisce (`modo` = `lettura`)."""
     __tablename__ = "tocco_tempo"
     __table_args__ = (
         CheckConstraint(_UNA_ENTITA, name="entita"),
         CheckConstraint("ora >= 0", name="ora"),
+        CheckConstraint(_in("modo", _MODI_TOCCO), name="modo"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
@@ -3268,7 +3288,12 @@ class ToccoTempo(Base):
                                                       nullable=True, default=None, index=True)
     su_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
+    # D481 (revisione 0109): anche un luogo (un possedimento: la città, il quartiere)
+    su_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                           nullable=True, default=None, index=True)
     ora: Mapped[int] = mapped_column(Integer, nullable=False)
+    # D481: come l'ha fissata l'ultima volta: agendoci (`tocco`) o leggendola (`lettura`, un'osservazione)
+    modo: Mapped[str] = mapped_column(String(10), nullable=False, default="tocco", server_default="tocco")
 
 
 class ContattoTempo(Base):
@@ -3284,6 +3309,7 @@ class ContattoTempo(Base):
         CheckConstraint("presente >= 0 AND presente_altro >= 0", name="presenti"),
         CheckConstraint("scelta IS NULL OR " + _in("scelta", _SCELTE_CONTATTO), name="scelta"),
         CheckConstraint("(scelta = 'backlash') = (fascia IS NOT NULL)", name="fascia"),
+        CheckConstraint(_in("modo", _MODI_TOCCO), name="modo"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
@@ -3300,6 +3326,10 @@ class ContattoTempo(Base):
                                                       nullable=True, default=None)
     su_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
                                                     default=None)
+    su_possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                           nullable=True, default=None)  # D481
+    # D481: come chi ha agito ha incontrato l'entità: agendoci (`tocco`) o leggendola (`lettura`)
+    modo: Mapped[str] = mapped_column(String(10), nullable=False, default="tocco", server_default="tocco")
     sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     scelta: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)

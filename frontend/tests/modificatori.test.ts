@@ -191,3 +191,19 @@ test("D116: il tetto di critico e blocco lo cambia chiunque; l'editor avvisa, no
   assert.equal(rigaTetto({ predefinito: 75, valore: 75, tagliato: true, prima: 90, cambiato_da: [] }, f),
                "Tetto: 75% · il valore sarebbe 90%: ciò che eccede si perde");
 });
+
+test("D476, D477: la rigenerazione chiede la risorsa, e una riga può valere contro un'etichetta", () => {
+  const voc: VocabolarioMod = { ...VOC, etichette: [{ id: 295, nome: "Non-morto", archiviata: false }] };
+  const regen = conBersaglio(bozza(), "rigenerazione", voc);
+  assert.equal(regen.risorsa_id, 21);
+  assert.equal(regen.tipo, "somma");  // un numero di punti, non una percentuale
+  assert.equal(testoBozza({ ...regen, valore: "3" }, voc), "Regen HP +3");
+  assert.equal(erroreBozze([{ ...regen, risorsa_id: null }]), "Modificatore 1: scegli la risorsa.");
+  assert.deepEqual(righeDa([{ ...regen, valore: "3" }])[0], { bersaglio_tipo: "rigenerazione", risorsa_id: 21, tipo: "somma", valore: 3 });
+  const contro = bozza({ bersaglio_tipo: "derivata", statistica_id: null, derivata: "carico", tipo: "aumenta", valore: "10", contro_etichetta_id: 295 });
+  assert.equal(testoBozza(contro, voc), "Carico massimo +10% contro «Non-morto»");
+  assert.equal(righeDa([contro])[0].contro_etichetta_id, 295);
+  assert.equal(bozzaDa(riga({ contro_etichetta_id: 295 })).contro_etichetta_id, 295);
+  // la stessa riga, contro chiunque e contro i non-morti, non è un doppione
+  assert.equal(erroreBozze([contro, { ...contro, contro_etichetta_id: null }]), "");
+});

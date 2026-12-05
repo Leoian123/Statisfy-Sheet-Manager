@@ -211,7 +211,9 @@ def test_creation_choice_is_a_property_of_the_class(client, master, p2):
     r = client.post("/api/characters", json={**body, "classe_id": id_classe("Mago")}, headers=p2)
     # D397: e con la conoscenza di Vis e «Dardo arcano»
     assert r.status_code == 201 and passiva_incantatore() in [a["abilita_id"] for a in r.json()["abilita"]]
-    assert sorted(a["nome"] for a in r.json()["abilita"]) == ["Dardo arcano", "Incantatore", "Vis"]
+    # D485: e con le passive della dotazione, che nasce indossata (Bastone di Frassino, Vesti di Stoffa)
+    assert sorted(a["nome"] for a in r.json()["abilita"]) == ["Bastone di Frassino", "Dardo arcano", "Incantatore",
+                                                              "Vesti di Stoffa", "Vis"]
     assert mago(client, master, r.json()["id"]) is True
     # tolta la scelta, la classe non si propone più e non si può più scegliere; chi la ha la conserva
     r = client.patch(f"{K}/{druido}", json={"scelta_creazione": False}, headers=master)

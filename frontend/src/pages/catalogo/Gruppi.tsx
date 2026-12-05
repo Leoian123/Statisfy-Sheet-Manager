@@ -77,7 +77,7 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
       : gruppiApi.crea(nome.trim(), corpo)));
     if (!r) return;
     const righe = [gruppo ? `«${nome.trim()}» aggiornato.` : `«${nome.trim()}» creato.`,
-      ...(r.spostati ?? []).map((s) => `${s.nome} lascia «${s.da}».`)];
+      ...(r.spostati ?? []).map((s) => `${s.nome} lascia «${s.da}».`), ...(r.tempo ?? []).map((t) => t.testo)];
     toast("GRUPPO", righe, { gold: !gruppo });
     if (!gruppo && r.id != null) creato(r.id);
   }

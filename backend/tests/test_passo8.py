@@ -243,7 +243,7 @@ def test_status_editor_writes_rows_by_id(client, master, p1):
     assert [t["v"] for t in v["tipi"]] == ["imposta", "somma", "aumenta", "tetto"]
     assert [b["v"] for b in v["bersagli"]] == ["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica",
                                              "costo", "intensita_status", "contributo", "rischio_backlash",
-                                             "tempo_lancio"]  # D112, D113, D391, D433
+                                             "tempo_lancio", "rigenerazione"]  # D112, D113, D391, D433, D476
     assert {"chiave": "bonusFortuna", "nome": "Bonus Fortuna sui tiri", "parametri": [{"nome": "divisore", "predefinito": 100}]} in v["derivate"]
     assert [s["codice"] for s in v["statistiche"]][:4] == ["STR", "DEX", "VIT", "INT"] and {r["codice"] for r in v["risorse"]} >= {"HP", "MP", "SP"}
     s_str, hp = stat_id(client, master, "STR"), ris_id(client, master, "HP")

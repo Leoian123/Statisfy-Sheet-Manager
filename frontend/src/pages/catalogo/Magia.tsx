@@ -5,7 +5,7 @@
    Il dio è una fonte, come una classe (D137): la sua scheda scrive anche le statistiche che dà e ciò che concede (miracoli, abilità, status), vincolati o no; chi gli è devoto
    lo riceve. La devozione si assegna dalla scheda del personaggio o dall'archivio dei PNG.
    Dio e dominio si archiviano separati (D156): archiviando o ripristinando l'uno, l'editor propone di fare lo stesso
-   con l'altro, e decide il Master. Un dio senza dominio non ne ha finché il Master non lo scrive (D466); da quale deriva
+   con l'altro, e decide il Master. Il nome del dominio è obbligatorio per creare un dio (D158); da quale dominio deriva
    parte da quello che il server indica (D157). È originario il dio il cui dominio non deriva da nessuno (D155). */
 import { useEffect, useState } from "react";
 import { catalogoApi, type DioDef, type DominioDef, type Giudizio, type SezMagia, type SferaDef } from "../../api/catalogo";
@@ -211,6 +211,7 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
   const conc = [...m.gruppi.passive, ...m.gruppi.attive, ...m.gruppi.altro];
   const suo = dio ? dati.domini.find((d) => d.id === dio.dominio_id) ?? null : null;
   const guasto = !m.nome.trim() ? "Dai un nome al dio."
+    : !m.dominio.trim() ? "Dai un nome al suo dominio: senza dominio il dio non si salva."
     : erroreBozze(m.mods) || erroreStatistiche(m.stat, dati.statistiche_catalogo) || erroreConcessioni(conc, dati.concedibili);
 
   async function salva(e: React.FormEvent) {
@@ -226,9 +227,6 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
     const dominioCambiato = suo && (m.dominio.trim() !== suo.nome || genitore !== suo.genitore_id);
     const r = await fai(async () => {
       if (!dio) return catalogoApi.creaDio({ ...corpo, dominio: m.dominio.trim(), dominio_genitore_id: genitore });
-      if (!suo && m.dominio.trim()) {  // D466: il dio senza dominio lo riceve ora
-        return catalogoApi.modificaDio(dio.id, { ...corpo, dominio: m.dominio.trim(), dominio_genitore_id: genitore });
-      }
       if (suo && dominioCambiato) {
         await catalogoApi.modificaDominio(suo.id, { ...(m.dominio.trim() !== suo.nome ? { nome: m.dominio.trim() } : {}), genitore_id: genitore });
       }
@@ -251,8 +249,8 @@ function ModuloDio({ dati, dio, modello, busy, errore, fai, chiudi, creata, nuov
         <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: i miracoli già salvati lo ritrovano">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
-        <Campo label="Il suo dominio" title="Il tipo di danno dei miracoli che concede; vuoto = nessun dominio, finché non lo scrivi. Ogni dio ha il suo: si rinomina, non si toglie. Se lo rinomini, il nome di prima resta fra gli altri nomi">
-          <input className="input" value={m.dominio} maxLength={120} placeholder={dio ? "" : "es. Alba"}
+        <Campo label="Il suo dominio" title="Obbligatorio: il tipo di danno dei miracoli che concede. Ogni dio ha il suo: si rinomina, non si toglie. Se lo rinomini, il nome di prima resta fra gli altri nomi">
+          <input className="input" value={m.dominio} maxLength={120} required placeholder={dio ? "" : "es. Alba"}
                  onChange={(e) => set({ dominio: e.target.value })} />
         </Campo>
         <Campo label="Deriva da" title="Il danno del suo dominio è anche danno di questo: una resistenza a quello lo riduce">
@@ -368,7 +366,10 @@ function DominioRiga({ d, dati, busy, fai }: { d: DominioDef; dati: SezMagia; bu
         <option value="">non deriva</option>
         {domini.filter((x) => x.id !== d.id && (!x.archiviata || x.id === d.genitore_id)).map((x) => <option key={x.id} value={x.id}>da {x.nome}</option>)}
       </select>
-      <span className={`chip ab-chip ${d.dio ? "gold" : "muted"}`} title={d.dio ? `Il dominio di ${d.dio}` : "Senza dio"}>{d.dio || "—"}</span>
+      <span className={`chip ab-chip ${d.dio ? "gold" : "muted"}`}
+            title={d.dio ? `Il dominio di ${d.dio}` : d.risponde_a ? `Senza un dio suo: risponde a ${d.risponde_a.nome}, il dio del dominio padre (D475)` : "Senza dio"}>
+        {d.dio || (d.risponde_a ? `→ ${d.risponde_a.nome}` : "—")}
+      </span>
       <BottoneArchivio nome={d.nome} archiviata={d.archiviata} busy={busy} onClick={() => archiviaConProposta(dati, fai, "dominio", d.id, !d.archiviata)} />
     </li>
   );

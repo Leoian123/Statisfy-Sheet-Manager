@@ -1029,6 +1029,24 @@ def _slot_di(alts: dict[int, list[list[str]]], ist: OggettoIstanza) -> set[str]:
     return set(a[ist.alternativa - 1]) if ist.alternativa and ist.alternativa <= len(a) else set()
 
 
+def indossa_se_libero(db: Session, ist: OggettoIstanza, *, note: list[str] | None = None) -> bool:
+    """**Indossa l'istanza solo se un'alternativa dei suoi slot è tutta libera** (D485: la dotazione di partenza nasce
+    indossata, senza togliere di dosso nulla). Un oggetto senza slot, o già indossato, resta com'è. Ritorna se lo ha
+    indossato."""
+    if ist.alternativa is not None:
+        return False
+    p = portatore_di(db, ist)
+    tutte = list(db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id)))
+    alts = alternative_di(db, {i.oggetto_id for i in tutte})
+    proprie = alts.get(ist.oggetto_id, [])
+    occupati = set().union(*(_slot_di(alts, i) for i in tutte if i.id != ist.id and i.alternativa is not None))
+    libera = next((n for n, a in enumerate(proprie, 1) if not set(a) & occupati), None)
+    if libera is None:
+        return False
+    indossa(db, ist.id, libera, note=note)
+    return True
+
+
 def indossa(db: Session, istanza_id: int, alternativa: int | None = None, *,
             note: list[str] | None = None) -> list[OggettoIstanza]:
     """**Indossa un'istanza** in una delle alternative di slot della sua definizione (`alternativa`, da 1; vuota = la

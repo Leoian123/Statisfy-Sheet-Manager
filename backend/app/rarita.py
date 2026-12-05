@@ -114,9 +114,12 @@ def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
     """D426, D427, D466: una rarità nuova dal nome. Ciò che non si scrive viene dalla regola (app/derivabili.py): la
     chiave dal nome, l'ordine subito dopo l'ultima della scala, e i numeri che porta (danno base delle armi,
     moltiplicatore delle creature, valore degli oggetti) **copiati dalla rarità precedente** nell'ordine, che il
-    Master corregge quando vuole. La crescita delle sue specie è la regola di D420. Ritorna la riga, con
-    `dalla_regola`."""
-    from . import derivabili
+    Master corregge quando vuole. **D478** (rivede D420 e D466): anche la crescita delle sue specie (la regola
+    `crescita_<chiave>`) si copia dalla precedente, se non scritta in `dati["crescita"]`; senza precedente resta il
+    valore neutro di D420. Ritorna la riga, con `dalla_regola`."""
+    from . import derivabili, regole
+    dati = dict(dati)
+    crescita = dati.pop("crescita", None)
     ultimo = max((r for r in db.scalars(select(Rarita.ordine))), default=0)
     d = derivabili.completa({"chiave": chiave, "ordine": dati.get("ordine")},
                             {"chiave": lambda: chiave_da_nome(nome), "ordine": lambda: ultimo + 1})
@@ -134,6 +137,11 @@ def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
     copiati = [c for c in numeri["dalla_regola"] if prima is not None]
     valori = {c: v for c, v in numeri["valori"].items() if v is not None or c in dati}
     imposta(db, k, {**dati, **valori, "nome": nome, "ordine": d["valori"]["ordine"]})
+    if crescita is not None:
+        regole.imposta(db, regole.PREFISSO_CRESCITA + k, crescita)
+    elif prima is not None:  # D478: la crescita della precedente, come i numeri
+        regole.imposta(db, regole.PREFISSO_CRESCITA + k, regole.crescita(db, prima.chiave))
+        copiati = copiati + ["crescita"]
     riga = next(r for r in esporta(db) if r["chiave"] == k)
     return {**riga, "dalla_regola": d["dalla_regola"] + copiati,
             "copiata_da": prima.chiave if prima is not None and copiati else None}

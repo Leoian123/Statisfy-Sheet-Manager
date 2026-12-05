@@ -54,3 +54,10 @@ test("D356: lo status creato al volo entra fra quelli scelti, abbozzo, e il riep
   registraStatus(c);
   assert.equal(nomeStatus(statusNoti(), "voce:12"), "Fuoco sacro");
 });
+
+test("D479: lo status nato al volo è neutro, e i neutri hanno il loro gruppo", () => {
+  const c = aggiungiAbbozzo(cat(), 12, "Quiete", "neutro");
+  assert.equal(c["12"].polarita, "neutro");
+  assert.deepEqual(opzioniStatus(c).map((o) => [o.nome, o.gruppo]),
+    [["Veleno", "Negativi"], ["Quiete", "Neutri"], ["Benedetto", "Positivi"]]);
+});

@@ -96,6 +96,14 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
                     {voci(voc.risorse, b.risorsa_id).map((r) => <option key={r.id} value={r.id} title={r.nome}>{r.codice} max</option>)}
                   </select>
                 )}
+                {b.bersaglio_tipo === "rigenerazione" && (
+                  <select className="input md-quale" value={b.risorsa_id ?? ""} aria-label={`Modificatore ${i + 1}: risorsa che rigenera`} disabled={disabled}
+                          title="Quanto la risorsa rigenera a ogni tick, per ogni sua regola di rigenerazione (D476)"
+                          onChange={(e) => cambia(i, { risorsa_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">Scegli…</option>
+                    {voci(voc.risorse, b.risorsa_id).map((r) => <option key={r.id} value={r.id} title={r.nome}>Regen {r.codice}</option>)}
+                  </select>
+                )}
                 {b.bersaglio_tipo === "derivata" && <>
                   <select className="input md-quale" value={b.derivata} aria-label={`Modificatore ${i + 1}: valore derivato`} disabled={disabled}
                           onChange={(e) => cambia(i, { derivata: e.target.value, parametro: "" })}>
@@ -150,6 +158,14 @@ export function ModificatoriEditor({ righe, onChange, ereditati, disabled, id = 
                        title={b.istanza ? "Il fattore dell'intensità della fonte: vuoto = 1, −1 la toglie (D395)" : undefined}
                        placeholder={b.istanza ? "× 1" : b.tipo === "aumenta" ? "es. −10" : "numero"}
                        onChange={(e) => cambia(i, { valore: e.target.value })} />
+                {(voc.etichette?.length ?? 0) > 0 && (
+                  <select className="input md-contro" value={b.contro_etichetta_id ?? ""} aria-label={`Modificatore ${i + 1}: contro chi`} disabled={disabled}
+                          title="Vale solo contro un bersaglio che porta questa etichetta (la sua specie, la sua razza o uno status che ha addosso): «+10% contro i non-morti» (D477). Oggi agisce sul danno inflitto"
+                          onChange={(e) => cambia(i, { contro_etichetta_id: e.target.value ? Number(e.target.value) : null })}>
+                    <option value="">contro chiunque</option>
+                    {voci(voc.etichette ?? [], b.contro_etichetta_id).map((x) => <option key={x.id} value={x.id}>contro {x.nome}</option>)}
+                  </select>
+                )}
                 <label className="ab-check xs md-ist" title={DALLA_FONTE}>
                   <input type="checkbox" checked={b.istanza} disabled={disabled} onChange={(e) => cambia(i, { istanza: e.target.checked, valore: "" })} /> dalla fonte
                 </label>

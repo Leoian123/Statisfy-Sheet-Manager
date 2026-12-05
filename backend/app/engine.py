@@ -636,8 +636,35 @@ def modificatori_vivi(s: dict | None, c: dict) -> list[dict]:
 
 def vivi_con(s: dict | None, c: dict, attivi) -> list[dict]:
     """I modificatori vivi di `c` **che valgono con quelle definizioni in uso** (`attivi`; None = non sta agendo):
-    una riga con una condizione d'uso non vera non c'è (`calcolo.condizione_vera`, la regola di ogni passiva)."""
-    return [m for m in modificatori_vivi(s, c) if calcolo.condizione_vera(m.get("condizione"), attivi or ())]
+    una riga con una condizione d'uso non vera non c'è (`calcolo.condizione_vera`, la regola di ogni passiva). Una
+    riga contro un'etichetta (D477) non c'è: vale solo davanti a un bersaglio, e la legge `contro_di`."""
+    return [m for m in modificatori_vivi(s, c)
+            if not m.get("contro") and calcolo.condizione_vera(m.get("condizione"), attivi or ())]
+
+
+def etichette_portate(s: dict | None, c: dict) -> set:
+    """**Le etichette che il combattente porta adesso** (D477): quelle della sua specie o della sua razza (`etichette`,
+    scritte quando entra nello scontro) e quelle degli status che ha addosso, dal catalogo dello scontro
+    (`etichette_status`, con le ereditate)."""
+    per_status = (catalogo(s).get("etichette_status") or {}) if s else {}
+    out = set(c.get("etichette") or [])
+    for x in c.get("status") or []:
+        out |= set(per_status.get(str(x.get("status_id")), []))
+    return out
+
+
+def contro_di(ctx: "Ctx", src: dict, tgt: dict, key: str) -> list[dict]:
+    """**I modificatori di `src` su quel valore che valgono contro `tgt`** (D477: «+10% contro i non-morti»): le righe
+    con un'etichetta delle sue abilità passive che valgono adesso (`vale`, la condizione d'uso) e quelle degli status
+    che ha addosso, se `tgt` porta l'etichetta. Si applicano sopra il valore di chi agisce (`danno_di`)."""
+    tag = etichette_portate(ctx.s, tgt)
+    if not tag:
+        return []
+    righe = [m for ab in src.get("abilita") or [] if ab.get("contro") and vale(ctx, src, ab) for m in ab["contro"]]
+    attivi = (ctx.azione.get(src.get("id")) or {}).get("attivi")
+    righe += [m for m in modificatori_vivi(ctx.s, src)
+              if m.get("contro") and calcolo.condizione_vera(m.get("condizione"), attivi or ())]
+    return [m for m in calcolo.per_derivata(righe, key) if calcolo.contro_vera(m["contro"], tag)]
 
 
 def stat(c: dict, key: str, s: dict | None = None, valori: dict | None = None, in_piu: float = 0) -> float:
@@ -1289,6 +1316,14 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
         mult = num(f.coeff) * statistica_di(ab, f.stat)
     elif f.molt != "nessuno":
         mult = num(stat(src, f.molt, ctx.s, ctx.valori_di(src))) or 1
+    chiave_molt = ("moltMag" if b == "incantesimo" else "moltFis" if b == "arma" else
+                   f.molt if f.molt not in ("nessuno", "efficacia", GRADO_SFERA, STATISTICA) else None)
+    contro = contro_di(ctx, src, tgt, chiave_molt) if chiave_molt and tgt is not None else []
+    if contro:  # D477: il bonus contro un'etichetta del bersaglio, sopra il moltiplicatore di chi colpisce
+        prima = mult
+        mult = calcolo.calcola(mult, contro)["valore"]
+        ctx.step(f"{label}: contro {', '.join(m['contro']['nome'] for m in contro)}, "
+                 f"molt. {prima:.2f} → {mult:.2f}".replace(".", ","))
     sc = scale_pct(ctx, eff.scaling, src, tgt, ab)
     out = v * mult * (1 + sc / 100)
     ctx.step(f"{label}: {fmt(v)}" + (f" × {mult:.2f}".replace(".", ",") if mult != 1 else "")

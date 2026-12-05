@@ -34,7 +34,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import accesso
+from .. import accesso, presenti
 from .. import regni as RG
 from .. import rotte
 from ..accesso import pg_visibile
@@ -96,7 +96,14 @@ def pubblico_uno(rid: int, pg_id: int | None = None, user: User = Depends(curren
     r = _fai(RG.regno, db, rid)
     if RG.archiviato(r):
         raise HTTPException(404, "Regno non trovato.")
-    return RG.pubblico(db, r, _chi_guarda(db, user, pg_id))
+    chi = _chi_guarda(db, user, pg_id)
+    out = RG.pubblico(db, r, chi)
+    if chi is not None and user.role != "master":
+        # D481: il giocatore che guarda il regno con il suo PG lo legge al presente del PG (il registro minimo delle
+        # osservazioni): chi è indietro e legge ciò che un altro ha già cambiato più avanti è un contatto
+        presenti.osserva(db, chi, [r])
+        db.commit()
+    return out
 
 
 @pubblico.get("/pg/{char_id}")

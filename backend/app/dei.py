@@ -9,7 +9,8 @@ collegato per id (`dominio_id`); `domain` nelle definizioni è il nome della voc
 anche un tipo di danno, quello dei miracoli concessi dal suo dio: l'elenco dei tipi lo compone app/tipi_danno.py da
 `domini`. **D152**: i domini sono un albero, come le sfere: ognuno può derivare da un altro (`genitore_id`), e il
 danno di un dominio derivato è anche danno del genitore. Ogni dio ha il suo dominio e ogni dominio è di un dio solo
-(il database lo garantisce): un dominio nasce con il suo dio, e non si toglie. **D340**: avere un dio è un pezzo che
+(il database lo garantisce): un dominio nasce con il suo dio, e non si toglie. **D475**: un dominio figlio senza un
+dio suo risponde, per miracoli e devozione, al dio del dominio padre, risalendo l'albero (`risponde_a`). **D340**: avere un dio è un pezzo che
 a un dominio può mancare. Il Master crea un dominio senza dio dal catalogo (`crea_dominio`), come il Maleficium,
 l'origine dei malefici: è un tipo di danno come gli altri domini, e non si propone come dominio di partenza di un dio
 nuovo (`dominio_di_partenza`).
@@ -105,9 +106,13 @@ def domini(db: Session) -> list[dict]:
     scritto in una meccanica). `catena` = il dominio e quelli da cui deriva (D152): il danno del Sole è anche Luce."""
     tutti = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
     alias = catalogo.alias_di(db, [d.voce_id for d in tutti])
-    cat = catene({d.voce_id: d.genitore_id for d in tutti})
+    genitori = {d.voce_id: d.genitore_id for d in tutti}
+    cat = catene(genitori)
+    padroni = {did: gid for gid, did in db.execute(select(Dio.voce_id, Dio.dominio_id))}
+    risponde = risponde_a(genitori, padroni)  # D475: il dio del dominio, o del padre se non ne ha uno suo
     return [{"id": d.voce_id, "nome": d.voce.nome, "alias": alias.get(d.voce_id, []),
-             "archiviata": d.voce.stato == "archiviata", "genitore_id": d.genitore_id, "catena": cat[d.voce_id]}
+             "archiviata": d.voce.stato == "archiviata", "genitore_id": d.genitore_id, "catena": cat[d.voce_id],
+             "dio_id": padroni.get(d.voce_id), "risponde_a": risponde.get(d.voce_id)}
             for d in tutti]
 
 
@@ -120,6 +125,25 @@ def _radici(db: Session) -> dict[int, str]:
 
 def _padrone(db: Session, dominio_id: int) -> Dio | None:
     return db.scalar(select(Dio).where(Dio.dominio_id == dominio_id))
+
+
+def risponde_a(genitori: dict[int, int | None], padroni: dict[int, int]) -> dict[int, int | None]:
+    """**D475: a quale dio risponde ogni dominio**, per miracoli e devozione: al suo dio; un dominio figlio senza un
+    dio suo risponde al dio del dominio padre, risalendo l'albero (un figlio della Luce senza dio risponde a Luxor).
+    Nessun dio in tutta la catena (il Maleficium, D340): None. `genitori` = {dominio: genitore}, `padroni` =
+    {dominio: dio}. È il solo punto che risale dal dominio al dio."""
+    cat = catene(genitori)
+    return {i: next((padroni[x] for x in c if x in padroni), None) for i, c in cat.items()}
+
+
+def dio_del_dominio(db: Session, dominio_id) -> Dio | None:
+    """Il dio a cui il dominio risponde (D475, `risponde_a`); None se nessuno nella sua catena, o se non è un dominio."""
+    if isinstance(dominio_id, bool) or not isinstance(dominio_id, int):
+        return None
+    genitori = {d.voce_id: d.genitore_id for d in db.scalars(select(Dominio))}
+    padroni = {did: gid for gid, did in db.execute(select(Dio.voce_id, Dio.dominio_id))}
+    gid = risponde_a(genitori, padroni).get(dominio_id)
+    return db.get(Dio, gid) if gid is not None else None
 
 
 def _genitore_valido(db: Session, dominio_id: int | None, genitore_id) -> int | None:
@@ -233,9 +257,9 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_geni
          tono: str = "", ambito: str | None = None, voti: list[str] | None = None, affini: list[str] | None = None,
          creata_da: int | None = None) -> Dio:
     """Nuovo dio del catalogo (voce + dio). `ambito` è ciò su cui regna (la descrizione della voce); `affini` = le
-    nature di miracolo del suo dominio. **Il dio nasce con il suo dominio (D152)** se il Master lo scrive: `dominio` ne è
-    il nome (D466, rivede D158: vuoto = il dio non ha ancora un dominio, finché il Master non lo scrive con `modifica`;
-    nessun nome inventato), `dominio_genitore_id` il dominio da cui deriva (non
+    nature di miracolo del suo dominio. **Il dio nasce con il suo dominio (D152)**: `dominio` ne è il nome, obbligatorio
+    (D158, che D475 riporta dopo D466: senza, il dio non si salva; nessun nome di partenza), `dominio_genitore_id` il
+    dominio da cui deriva (non
     indicato = `dominio_di_partenza`, D157; `None` = da nessuno). Un dominio con quel nome che non è di nessun dio diventa il suo; uno che è già di un
     altro dio no: ogni dominio è di un dio solo."""
     chiave = str(chiave or "").strip()
@@ -245,12 +269,14 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_geni
         raise DioNonValido(f"Esiste già un dio con la chiave {chiave}.")
     voti, affini = _testi(voti or [], "Voti"), _testi(affini or [], "Nature affini")
     nome_dominio = str(dominio or "").strip()
+    if not nome_dominio:
+        raise DioNonValido("Dai un nome al suo dominio: senza dominio il dio non si salva (D158, D475).")
     try:
         voce = catalogo.crea(db, "dio", nome, descrizione=ambito, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise DioNonValido(f"{chiave}: {e}") from None
-    d = _suo_dominio(db, nome_dominio, dominio_genitore_id, creata_da) if nome_dominio else None
-    g = Dio(voce_id=voce.id, chiave=chiave, dominio_id=d.voce_id if d is not None else None,
+    d = _suo_dominio(db, nome_dominio, dominio_genitore_id, creata_da)
+    g = Dio(voce_id=voce.id, chiave=chiave, dominio_id=d.voce_id,
             epiteto=str(epiteto or "").strip(), tono=str(tono or "").strip(), voti=voti, affini=affini, voce=voce)
     db.add(g)
     db.flush()
@@ -343,19 +369,10 @@ def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epitet
     """Cambia un dio del catalogo. La chiave non cambia mai (è ciò che le bozze della Forgia salvano). Cambiando il
     nome, quello di prima resta fra gli altri nomi. Il dominio è suo e resta suo (D152, D141): non si toglie né si
     scambia con quello di un altro dio; si rinomina e si sposta nell'albero con `modifica_dominio`. `dominio_id`
-    uguale a quello che ha già non cambia nulla. D466: un dio che non ha ancora un dominio lo riceve qui, per nome
-    (`dominio`, come alla creazione, con `dominio_genitore_id`) o scegliendone uno che non è di nessun dio
-    (`dominio_id`)."""
+    uguale a quello che ha già non cambia nulla. D475: ogni dio ha già il suo dominio (D158), quindi `dominio` (un
+    nome) è rifiutato: si rinomina con i domini."""
     g = _esiste(db, dio_id)
-    if g.dominio_id is None and dominio not in (_MANCA, None) and str(dominio).strip():
-        g.dominio_id = _suo_dominio(db, str(dominio).strip(), dominio_genitore_id, creata_da).voce_id
-    elif g.dominio_id is None and dominio_id not in (_MANCA, None):
-        d = _dominio(db, dominio_id)
-        altro = _padrone(db, d.voce_id)
-        if altro is not None:
-            raise DioNonValido(f"«{d.voce.nome}» è già il dominio di {altro.voce.nome}: ogni dio ha il suo (D152).")
-        g.dominio_id = d.voce_id
-    elif dominio not in (_MANCA, None) and str(dominio).strip() and g.dominio_id is not None:
+    if dominio not in (_MANCA, None) and str(dominio).strip():
         raise DioNonValido("Il dio ha già il suo dominio: si rinomina nell'elenco dei domini (D152).")
     elif dominio_id is not _MANCA and dominio_id != g.dominio_id:
         raise DioNonValido("Il dominio di un dio è suo (D152): non si toglie né si scambia. Si rinomina e si sceglie "
@@ -390,16 +407,23 @@ def archivia(db: Session, dio_id: int, archiviata: bool = True) -> Dio:
 
 def domini_editor(db: Session) -> list[dict]:
     """I domini divini per l'editor, archiviati compresi: [{id, nome, descrizione, alias, archiviata, genitore_id,
-    genitore (nome), dio_id, dio (nome del suo dio; vuoti per un dominio di nessuno, scritto prima di D152)}]."""
+    genitore (nome), dio_id, dio (nome del suo dio; vuoti per un dominio di nessuno, scritto prima di D152),
+    risponde_a {id, nome} (D475: il dio a cui risponde per miracoli e devozione, il suo o quello del dominio padre;
+    None se nessuno nella catena)}]."""
     tutti = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
     alias = catalogo.alias_di(db, [d.voce_id for d in tutti])
     nomi = {d.voce_id: d.voce.nome for d in tutti}
-    suoi = {g.dominio_id: g for g in _tutti(db)}
+    dei_ = _tutti(db)
+    suoi = {g.dominio_id: g for g in dei_}
+    per_id_ = {g.voce_id: g for g in dei_}
+    risponde = risponde_a({d.voce_id: d.genitore_id for d in tutti}, {g.dominio_id: g.voce_id for g in dei_})
     return [{"id": d.voce_id, "nome": d.voce.nome, "descrizione": d.voce.descrizione or "",
              "alias": alias.get(d.voce_id, []), "archiviata": d.voce.stato == "archiviata",
              "genitore_id": d.genitore_id, "genitore": nomi.get(d.genitore_id, ""),
              "dio_id": suoi[d.voce_id].voce_id if d.voce_id in suoi else None,
-             "dio": suoi[d.voce_id].voce.nome if d.voce_id in suoi else ""} for d in tutti]
+             "dio": suoi[d.voce_id].voce.nome if d.voce_id in suoi else "",
+             "risponde_a": ({"id": risponde[d.voce_id], "nome": per_id_[risponde[d.voce_id]].voce.nome}
+                            if risponde.get(d.voce_id) is not None else None)} for d in tutti]
 
 
 def modifica_dominio(db: Session, dominio_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,

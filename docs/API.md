@@ -165,7 +165,7 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   `active_skills`, `talents`, `classe_vecchia`; `profile` non ha `razza`; `Npc` non ha `race_vecchia`. Titoli, talenti,
   abilità, classi e razza sono solo quelli del catalogo (`titoli`, `talenti`, `abilita`, `classi`, `razza`): finché il
   Master non li assegna, la scheda resta senza.
-- `POST /api/characters` — creazione guidata → `Character` (201)
+- `POST /api/characters` — creazione guidata → `Character` (201). D485: la dotazione della classe (gli oggetti che concede non vincolati) nasce indossata, ognuna nella prima alternativa di slot libera; il resto in borsa.
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `regno_id` = l'id di un
   regno non archiviato (`GET /api/regni/partenza`, D291): diventa il regno di partenza e la prima cittadinanza. `classe_id` = l'id di una
   classe del catalogo con `scelta_creazione` vero (passo 11; D83: una proprietà della classe, non un flag). Il PG nasce con quella classe in `classi` (livello 1),
@@ -288,10 +288,13 @@ dell'orologio; `calendario` la loro data nel calendario principale. Un giocatore
   `fermo_nel_tempo`. Il fermo arriva anche da sé, oltre `tempo_scarto_massimo_giorni` (una regola; 0 = mai).
 - `GET /api/presenti/contatti?tutti=false` → `[contatto]`, i più recenti prima: da decidere, o anche i decisi. Un
   contatto (D473): `{id, pg: {id, nome}, presente, altro: {id, nome}, presente_altro, scarto, entita: {tipo:
-  pg|npc|creatura|oggetto|regno, id, nome}, sessione, at, scelta, fascia, status_istanza_id, nota, decisa_at,
-  calendario: {presente, presente_altro}}`. Nasce quando un PG agisce (il gesto, un'azione nello scontro) su un'entità
-  che un altro PG ha già toccato più avanti, o su un PG con il presente più avanti. Solo un avviso: l'azione è già
-  avvenuta. La risposta del gesto porta `contatti` solo al Master.
+  pg|npc|creatura|oggetto|regno|luogo, id, nome}, modo: tocco|lettura, sessione, at, scelta, fascia, status_istanza_id,
+  nota, decisa_at, calendario: {presente, presente_altro}}`. Nasce quando un PG agisce (il gesto, un'azione nello
+  scontro) su un'entità che un altro PG ha già toccato più avanti, o su un PG con il presente più avanti. Solo un
+  avviso: l'azione è già avvenuta. La risposta del gesto porta `contatti` solo al Master. **D481 (revisione 0109)**:
+  nasce anche dal passaggio di mano di un possedimento (il `luogo`, e il regno che entra o esce) e da un insediamento
+  (il regno), dall'oggetto passato a un altro PG, e dalle letture (`modo: lettura`: il giocatore che guarda
+  `GET /api/regni/pubblici/{id}` con il suo PG); anche una lettura più avanti di un altro fa nascere un contatto.
 - `POST /api/presenti/contatti/{id}/decisione` `{scelta: canone|paradosso|backlash, fascia?: chiave di una fascia del
   backlash (con backlash), nota?: string (≤ 500)}` → il contatto. `backlash`: lo status della fascia addosso a chi ha
   agito (D391), per la sua durata suggerita. 404; 422 se già deciso o la fascia non c'è.
@@ -1439,7 +1442,9 @@ ce n'è.
 - **D152: i domini sono un albero, uno per dio.** Un dominio nasce solo con il suo dio (non c'è `POST
   /api/catalogo/domini`). `PATCH /api/catalogo/domini/{id}` `{nome?, descrizione?, alias?, genitore_id?}`:
   `genitore_id` = il dominio da cui deriva (`null` = da nessuno); se stesso o un suo discendente → 422. Nelle voci di
-  `domini`: `genitore` = il nome del genitore, `dio_id` e `dio` = il suo dio.
+  `domini`: `genitore` = il nome del genitore, `dio_id` e `dio` = il suo dio, `risponde_a` = `{id, nome} | null`
+  (D475: il dio a cui il dominio risponde per miracoli e devozione, il suo o quello del dominio padre risalendo
+  l'albero).
 - `POST /api/catalogo/dei` `{nome, dominio, dominio_genitore_id?, epiteto?, tono?, ambito?, voti?: [str], affini?: [key di nature],
   alias?, statistiche?, concessioni?, bonus?}` → 201 (`originario` → 422: il campo non c'è più, D155); `PATCH /api/catalogo/dei/{id}`. La `chiave` la
   sceglie il programma e non cambia. **D137**: `statistiche`, `concessioni` e `bonus` sono ciò che il dio dà, con la
@@ -1485,8 +1490,11 @@ Scelte tecniche 5400–5419. Le rotte di ogni tipo (qui sopra e nelle sezioni de
   danno `rarita` (la chiave) e `rarita_id`. Un incantesimo senza costo in Mana o ricarica li prende dalla regola anche
   da `POST /api/abilita` e da `PATCH /api/abilita/{id}` quando la meccanica li toglie («gratis» = 0 scritto). Una
   rarità chiede solo il nome (i numeri non scritti sono quelli della precedente: `dalla_regola`, `copiata_da`); uno
-  status senza polarità nasce `neutro`; un dio nasce anche senza `dominio` (`dominio_id` null), e
-  `PATCH /api/catalogo/dei/{id}` `{dominio?, dominio_genitore_id?}` glielo dà dopo.
+  status senza polarità nasce `neutro` (D479: anche quello nato al volo dall'editor delle meccaniche). ~~Un dio nasce
+  anche senza `dominio`~~: rivisto da **D475** (revisione 0109), il dio chiede di nuovo `dominio` (422 senza);
+  `PATCH /api/catalogo/dei/{id}` con `dominio` → 422 (il dominio si rinomina con i domini). **D478**: una rarità nuova
+  copia dalla precedente anche la crescita delle sue specie (`crescita` nel corpo la scrive; `dalla_regola` comprende
+  «crescita» se copiata).
 - **Un nome al posto di un id**, solo qui: nei campi `oggetto_id` (abilità, status, oggetti), `statistica_id`,
   `risorsa_id`, `risorsa_max_id`, `abilita_id`, `deriva_da_id`, `vale_usando_id`, `variante_di_id`, `status_id`,
   `aggiunge_status_id`, `diventa_id`, `sfera_id`, `sfere`, `dio_id`, `categoria_id` (categoria delle skill),
@@ -1501,11 +1509,12 @@ Scelte tecniche 5400–5419. Le rotte di ogni tipo (qui sopra e nelle sezioni de
   regola quando cambia). Un valore scritto, anche 0, resta del Master.
 - `rarita`: `{nome, arma_base_min, molt_creatura, arma_base_max?, fino_al_livello?, valore_oggetto?, chiave?, ordine?}`
   (`valore_oggetto`: D457, revisione 0105); senza chiave,
-  dal nome; senza ordine, dopo l'ultima. La risposta porta `dalla_regola` e `crescita` (D420). `derivata`:
+  dal nome; senza ordine, dopo l'ultima; `crescita?` (D478: senza, quella della precedente). La risposta porta
+  `dalla_regola` e `crescita` (D420). `derivata`:
   `{nome, formato, formula, chiave?, …}` (le colonne dell'import); senza chiave, dal nome. Una chiave che c'è già → 422.
 - `GET /api/catalogo/voci/tipi` → `{tipi: [{tipo, obbligatori, facoltativi, per_nome}]}`: per ogni tipo ciò che serve e
-  i campi che accettano un nome. `obbligatori` comprende ciò che il servizio chiede (la polarità di uno status, il
-  dominio di un dio).
+  i campi che accettano un nome. `obbligatori` comprende ciò che il servizio chiede (il dominio di un dio, D158,
+  D475).
 - Nelle letture, D427: le definizioni delle abilità portano `regola` = `{costo, ricarica}` delle regole della magia per
   il livello di un incantesimo (None senza livello); quelle del bestiario `scala` = `{livello, rarita, taglia, vita,
   danno, arma: [min, max], dalla_regola}`, i numeri che un esemplare riceve entrando in uno scontro senza numeri scritti
@@ -1574,7 +1583,10 @@ in corso; fra due dello stesso tipo l'ultimo attivato («un effetto in corso pre
   - `derivate`: `[{chiave, nome, parametri: [{nome, predefinito}]}]`.
   - `statistiche`, `risorse`: `[{id, codice, nome, archiviata}]`; `miracoli`: `[{id, nome, archiviata}]`;
     `abilita`: `[{id, nome, tipo, archiviata, antenati}]` (per `usi_ricarica`, D86); `status`: `[{id, nome, archiviata}]`
-    (per `intensita_status`, D112).
+    (per `intensita_status`, D112); `etichette`: `[{id, nome, archiviata}]` (D477, per `contro_etichetta_id`).
+  - D476, D477 (revisione 0109): `bersagli` comprende `rigenerazione` (con `risorsa_id`: «Regen MP +3»); ogni riga
+    accetta `contro_etichetta_id` (un'etichetta: vale solo contro un bersaglio che la porta; il testo aggiunge
+    «contro «Non-morto»»; in uscita anche `contro`, il nome). Un'etichetta che non c'è → 422.
   - `in_azione: {bersagli: [...], derivate: [...]}` (D112): i valori che un'azione legge per chi agisce. Serve
     all'avviso dell'editor: nulla è rifiutato. La chiave `specializzazione` non c'è più. Da D113 `bersagli` comprende
     `contributo` e `derivate` comprende `bonusFortuna`.
@@ -2116,7 +2128,9 @@ Revisione `0043`. Dettagli e scelte in `docs/migrazione/archivio/D124_D126.md`.
 - `POST /api/gruppi` `{nome, membri: [{tipo, id}]}` (201), `PATCH /api/gruppi/{id}` `{nome?, membri?}` (`membri` è
   l'elenco intero): rispondono come `GET`, più `id` e `spostati: [{nome, da}]` (chi era in un altro gruppo ed è passato
   a questo: un portatore sta in un gruppo solo). 404 per un membro che non esiste, 422 per un nome vuoto o più lungo di
-  80 caratteri.
+  80 caratteri. **D480**: anche `tempo: [{pg: {id, nome}, presente, presente_gruppo, testo}]`: un PG che entra
+  indietro rispetto al presente comune dei membri di prima lo raggiunge (vive il tempo che manca riposando,
+  l'orologio resta); uno avanti resta dov'è e l'avviso lo dice al Master.
 - **D359** `POST /api/gruppi/{id}/sciogli` → come `GET`: sciogliere un gruppo lo **archivia** (non c'è più
   `DELETE`). Esce da `GET /api/gruppi` (e un suo id dà 404), ma resta un'organizzazione archiviata con i membri di
   allora (`GET /api/organizzazioni/{id}`), le sue missioni e la sua storia. I membri non sono più «insieme» e possono
@@ -2300,7 +2314,8 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
     disponibili, spese, ricarica_s, ricarica_tot_s}. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
   - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG); `POST …/{istanza}/passa` `{pg_id,
     quantita?}` → `{character, note}`: l'istanza (o `quantita` copie della pila) passa a un altro PG, nella sua borsa
-    (lo stesso PG → 422, PG che non c'è → 404); `POST …/{istanza}/butta` `{quantita?}` → `{character, note}`: tutta
+    (lo stesso PG → 422, PG che non c'è → 404). D481: chi dà tocca chi riceve e la copia, chi riceve la copia
+    (`/api/presenti/contatti`); se nasce un contatto, una nota lo dice. `POST …/{istanza}/butta` `{quantita?}` → `{character, note}`: tutta
     l'istanza o una parte della pila esce dall'inventario. Un'istanza che non è del PG → 404.
   - I `requisiti_mancanti` di ogni copia si calcolano senza ciò che quell'oggetto dà finché lo si ha (D177).
 - Solo master, per ogni portatore: `POST /api/oggetti/istanze/{id}/indossa` `{alternativa?}` → `{tolte, a, note}`,
@@ -2539,7 +2554,8 @@ Per ogni utente:
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}` → `{id, nome, descrizione, opportunita, forma_governo,
   culto, culti, moneta, baratto, moneta_definita, popoli, seggi: {id, nome, occupante: {tipo, nome}|null}[], relazioni: Relazione[]}`: ciò che
   un giocatore sa (D308): le relazioni pubbliche in corso, senza dominio, possedimenti, mercato e storia. Un regno
-  archiviato è 404.
+  archiviato è 404. D481: il giocatore che guarda un regno con il suo PG lo legge al presente del PG (una lettura nel
+  registro dei tocchi).
 
 Solo il Master:
 - `GET /api/regni` → `Regno[]`; `POST /api/regni` `{nome, descrizione?, opportunita?, chiave?}` → `RegnoDettaglio` (201);
@@ -2769,6 +2785,9 @@ RigaDaCompletare = {tipo: string;        // voce.tipo («classe», «creatura»,
     (solo alla creazione) la fa nascere da completare (D6). Nome già usato: 422.
   - `PATCH /api/catalogo/etichette/{id}` `{nome?, descrizione?, alias?}` → `{id, etichette}`. Rinominata, il nome di
     prima diventa un altro nome; qualunque modifica la rende definita.
+  - D477 (revisione 0109): `GET /api/catalogo/etichette/portate/{voce_id}` → `{voce_id, etichette: [id]}`, le
+    etichette che una voce porta (una specie, una razza, uno status); `PUT` stesso percorso `{etichette_ids: [id]}` →
+    lo stesso, al posto di prima (un'etichetta che non c'è → 404).
   - `POST /api/catalogo/etichette/{id}/archivia` e `/ripristina`. Solo Master: un giocatore riceve 403; un id che
     non c'è: 404.
 - In una meccanica un'etichetta si indica **per id**: `voce:<id>` in `etichette` e in `rider[].etichetta`;

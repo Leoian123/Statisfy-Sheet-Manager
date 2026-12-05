@@ -306,6 +306,7 @@ def test_service_validates_and_database_enforces_the_shape(client):
                           lambda: dei.crea(db, "altro", "Altro", dominio="Vuoto", voti=["", "x"]),
                           lambda: dei.crea(db, "altro", "Altro", dominio="Vuoto", affini="castigo"),
                           lambda: dei.crea(db, "altro", "Altro", dominio="Vuoto", dominio_genitore_id=10 ** 6),
+                          lambda: dei.crea(db, "altro", "Altro"),  # D158: senza il nome del dominio
                           lambda: dei.crea(db, "altro", "Altro", dominio="Luce")):  # D152: Luce è di Luxor
             with pytest.raises(dei.DioNonValido):
                 sbagliato()

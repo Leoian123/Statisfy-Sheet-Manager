@@ -73,7 +73,9 @@ def test_d268_il_tempo_per_qualcuno_senza_muovere_il_mondo(client, master):
     r = _ok(client.post("/api/tempo/avanza", json={"char_ids": [KELVIN], "secondi": 500, "contesto_id": _ctx(
         client, master), "muove_orologio": False}, headers=master))
     assert r["ora_gioco"] == ora and _ora(client, master) == ora and r["personaggi"][0]["id"] == KELVIN
-    assert _stato_finale(client, master, m["id"], pid) == "aperto"  # il mondo non è andato avanti
+    # D482: la scadenza della missione di Kelvin si legge al suo presente: lui ha vissuto 500 secondi, è scaduta
+    # (prima di D482 restava aperta, perché il mondo non era andato avanti)
+    assert _stato_finale(client, master, m["id"], pid) == "scaduto"
     _ok(client.post("/api/forge/party/rest", json={"char_ids": [KELVIN], "secondi": 500, "muove_orologio": False},
                     headers=master))
     assert _ora(client, master) == ora
@@ -154,7 +156,9 @@ def test_d270_annulla_riporta_l_orologio_e_riapre_il_finale(client, master):
         s = _annulla(client, master, s)
         assert _ora(client, master) >= inizio + 100
     assert _ora(client, master) == inizio + 100
-    assert _stato_finale(client, master, m["id"], pid) == "scaduto"  # 100 secondi dopo è comunque scaduto
+    # D482: i 100 secondi erano di Eric; il presente di Kelvin torna all'inizio, e il suo finale si riapre (prima di
+    # D482 restava scaduto, perché l'orologio era andato oltre)
+    assert _stato_finale(client, master, m["id"], pid) == "aperto"
     # senza il tempo di fuori: l'annullamento riapre il finale scaduto in quel round
     m2 = crea(client, master, titolo="Il secondo ponte")
     finale(client, master, missione_id=m2["id"], titolo="Regge", scadenza_s=3)

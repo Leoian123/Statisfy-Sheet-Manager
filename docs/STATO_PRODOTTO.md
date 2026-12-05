@@ -1,7 +1,7 @@
 # Stato del prodotto — 5 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D474** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0108** (sul
+Decisioni dell'autore: **D1–D485** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0109** (sul
 ramo `Post_Migrazione_1`).
 
 ## In una riga
@@ -38,18 +38,19 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Le risposte del 5 dicembre** | il grado si eredita dagli antenati padroneggiati e si somma solo al X; il nodo della specializzazione va via con lei; un nemico fuggito dà metà dell'EXP (regola); salendo di livello l'avanzo resta e le risorse sono piene; una regola cambiata vale subito anche in campo; il tempo di lancio in scontro è una canalizzazione interrompibile; chi combatte prende EXP e bottino; il Mana di PNG ed esemplari dal livello; lo scarto ferma anche il danno fisso; il frazionamento del grado e la reazione improvvisata come capacità concesse; il Master corregge il livello di un improvvisato; il visto nasconde le sfere ignote e salta chi è a terra; il pet a 0 HP è a terra; la correzione del backlash rifà i bersagli; la ricarica dell'idea scorre col vissuto; un'intensità non detta vale 1 (regola); «nessuno al tavolo» è uno stato a sé (revisione 0103) | D428–D445 |
 | **Le risposte del 5 dicembre, blocco 2** | la fusione si compone parte per parte con le tendine, partendo dal valore più favorevole, fra due fonti di base (di più con la capacità «fusione_ampia»); il grimorio insegna a creare un incantesimo: il giocatore lo descrive a parole e il Master lo contestualizza in una richiesta, che accettata occupa uno slot (anche scrivere un improvvisato nel grimorio è una richiesta); il Grimorio Basilare è Epico e gli oggetti hanno una rarità; al X il giocatore propone la sua specializzazione a parole; l'editor delle fasce del backlash nell'area Master; il racconto dice cadute e rialzi, improvvisati e backlash, e il diario sta nella sessione della sua data (revisione 0104) | D446–D450 |
 | **Le risposte del 5 dicembre, blocco 3 — il motore** | la correzione del livello di un improvvisato ricalcola il Mana (restituito o tolto); il famiglio sale di livello con l'avanzo e le risorse piene; ogni passiva concessa senza intensità vale 1, anche nei comportamenti; confermati il Mana perso del lancio interrotto, le reazioni istantanee e la ricarica dell'idea sul più lungo fra orologio e vissuto | D451–D454 |
-| **Le risposte del 5 dicembre, blocco 3 — gli oggetti** | le armi delle classi colpiscono con il loro danno base («Colpo d'arma», mentre sono indossate: prima l'attacco usava l'arma della regola del livello); danno base e valore di un oggetto, se non scritti, vengono dalla sua rarità; la dotazione di partenza dà ciò che promette mentre è indossata (difesa, difesa magica, blocco, evasione, critico, Mana); il kit comune (20 corone, borsa, borraccia, 2 razioni, vestiti, 20 frecce) dalle quattro classi; monete a caso e drop rari come concessioni della specie (revisione 0105). Restano all'autore: «+3 Regen Mana», «+10% vs non-morti», il valore per rarità, le quantità provvisorie | D455–D460 |
+| **Le risposte del 5 dicembre, blocco 3 — gli oggetti** | le armi delle classi colpiscono con il loro danno base («Colpo d'arma», mentre sono indossate: prima l'attacco usava l'arma della regola del livello); danno base e valore di un oggetto, se non scritti, vengono dalla sua rarità; la dotazione di partenza dà ciò che promette mentre è indossata (difesa, difesa magica, blocco, evasione, critico, Mana); il kit comune (20 corone, borsa, borraccia, 2 razioni, vestiti, 20 frecce) dalle quattro classi; monete a caso e drop rari come concessioni della specie (revisione 0105). «+3 Regen Mana» e «+10% vs non-morti» arrivano con D476 e D477 | D455–D460 |
 | **Le risposte del 5 dicembre, blocco 3: le costanti come dati** | la durata del turno, i valori del motore per chi non li scrive, il grado X di partenza e gli usi per ricarica sono regole che il Master cambia; i gradi di potere, i profili del bottino, le zone magiche, le linee di potere, le metamagie e la scala del favore sono tabelle del catalogo che viaggiano nell'import JSON; i testi d'aiuto della Forgia della magia dicono i numeri delle regole (revisione 0106) | D461–D463 |
 | **Le risposte del 5 dicembre, blocco 3: il catalogo** | la rarità si indica per id (alla soglia anche chiave o nome); costo e ricarica di un incantesimo non scritti vengono dalla regola da ogni via (editor, modifica, Forgia, richieste, import), «gratis» è uno 0 scritto; predefiniti correggibili: la specie senza rarità ha quella tipica del suo livello, la rarità nuova copia i numeri della precedente, lo status senza polarità è neutro, il dio senza dominio non ne ha finché il Master non lo scrive; il seed di un DB nuovo legge il catalogo dal file del seme, con gli id del file (revisione 0107) | D464–D467 |
 | **Le risposte del 5 dicembre, blocco 4: il tempo asincrono, il primo passo** | un presente per ogni PG (l'orologio resta l'ora del mondo); vivere tempo muove solo il presente di chi lo vive, e «Annulla» riporta indietro solo chi combatteva; la frontiera calcolata (il presente più indietro fra chi conta, la conta si toglie e rimette); «Fermo nel tempo» dal Master o oltre lo scarto massimo; inneschi, calendario e diario di un PG leggono il suo presente; il contatto è un avviso al Master (canone, paradosso o backlash di Tempus); gli eventi del mondo reale con i partecipanti; la plancia del Master mostra presenti, frontiera, fermo e avvisi (revisione 0108) | D468–D474 |
+| **Le risposte del 5 dicembre, dopo i blocchi 3 e 4** | ogni dio ha di nuovo il suo dominio, e il dominio figlio senza dio risponde al dio del padre (Luxor); «+3 Regen Mana» (la rigenerazione come bersaglio, sulle Vesti di Stoffa) e «+10% contro i non-morti» (un bonus contro un'etichetta del bersaglio, sulla Mazza Benedetta; le etichette che specie, razze e status portano); la rarità nuova copia anche la crescita; lo status nato al volo è neutro; chi entra in un gruppo indietro lo raggiunge, chi è avanti resta con un avviso; i contatti anche da regni, luoghi, oggetti passati e letture; le scadenze delle missioni di un PG al suo presente; il fermo non ferma uno scontro aperto; la dotazione di partenza della classe nasce indossata (revisione 0109) | D475–D485 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).
 
 ## Qualità
 
-- **Test backend**: 1702 nella serie normale, serie intera in parallelo (`pytest -n auto`, circa 3 minuti; vedi [TEST.md](TEST.md)).
-- **Test frontend**: 329, controllo dei tipi (`npx tsc -b`) e build puliti.
+- **Test backend**: 1904 nella serie normale, serie intera in parallelo (`pytest -n auto`, circa 3 minuti; vedi [TEST.md](TEST.md)).
+- **Test frontend**: 332, controllo dei tipi (`npx tsc -b`) e build puliti.
 - **Revisioni del database**: ognuna provata avanti e indietro su una copia; lo schema coincide con i modelli.
 
 ## Dati veri
@@ -61,7 +62,8 @@ Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TAB
 ## Aperto
 
 **In pausa, con l'autore**
-- **Il tempo asincrono fra giocatori, dopo il primo passo** (D468–D474): il registro delle osservazioni, le
+- **Il tempo asincrono fra giocatori, dopo il primo passo** (D468–D474, D480–D484): il resto del registro delle
+  osservazioni (oggi le letture di un regno, D481), le
   istantanee, le differite, l'aggregazione, il recupero scelto dal giocatore, gli annunci per presente, Tempus e i
   portali, il paradosso nel backlash ([STUDIO_TEMPO_ASINCRONO.md](STUDIO_TEMPO_ASINCRONO.md) §5.2).
 

@@ -945,7 +945,19 @@ def passa_di_mano(db: Session, pid, titolare: dict | None, *, motivo: str = "") 
                              "possedimento": p.nome},
                        nota=_testo(motivo, NOTA_MAX, "Il motivo")))
     db.flush()
+    # D481: il PG che lo lascia e quello che lo prende toccano il luogo (e il regno che entra o esce)
+    regni_ = [x for t, x in ((da_tipo, da), scelta or (None, None)) if t == "regno"]
+    _tocchi_tempo(db, [(da_tipo, da), scelta or (None, None)], [p, *regni_])
     return p
+
+
+def _tocchi_tempo(db: Session, chi: list[tuple], entita: list) -> None:
+    """D481: ogni PG fra `chi` ([(tipo, entità)]) tocca `entita` al suo presente: un contatto se un altro PG le ha già
+    toccate più avanti (app/presenti.py, solo un avviso)."""
+    from . import presenti  # import locale: i presenti non servono al resto dei regni
+    for tipo, x in chi:
+        if tipo == "pg" and x is not None:
+            presenti.tocca(db, x, entita)
 
 
 def sposta(db: Session, pid, *, piano_id, x, y) -> Possedimento:
@@ -1379,6 +1391,8 @@ def insedia(db: Session, sid, occupante: dict | None, *, motivo: str = "",
                              "a": entita_api(db, *scelta) if scelta else None, "rinnovo": stesso},
                        nota=_testo(motivo, NOTA_MAX, "Il motivo")))
     db.flush()
+    # D481: chi lascia il seggio e chi lo prende toccano il regno
+    _tocchi_tempo(db, [(da_tipo, da), scelta or (None, None)], [db.get(Regno, s.regno_id)])
     return s, note
 
 

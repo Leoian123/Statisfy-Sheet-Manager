@@ -821,10 +821,15 @@ def resource_values(c: dict) -> dict[str, float | int]:
             for r in c.get("risorse") or []}
 
 
-def regen_per_tick(c: dict, g: dict, res_max: Callable[[int], float] | None = None) -> float:
+def regen_per_tick(c: dict, g: dict, res_max: Callable[[int], float] | None = None,
+                   risorsa_id: int | None = None) -> float:
     """Quanto rende una regola di rigenerazione a ogni scatto: la sua formula (il bonus scritto a mano degli oggetti
-    non c'è più, D161; un oggetto agisce con le abilità che concede, D164)."""
-    return formula_value(g["formula"], c, res_max or resource_max_fn(c))
+    non c'è più, D161; un oggetto agisce con le abilità che concede, D164), passata dalla funzione unica con i
+    modificatori della rigenerazione di quella risorsa (D476: «+3 Regen Mana» = 3 in più a ogni scatto, a turno o al
+    minuto come la regola del contesto)."""
+    base = formula_value(g["formula"], c, res_max or resource_max_fn(c))
+    mods = calcolo.per_rigenerazione(_mods(c), risorsa_id) if risorsa_id is not None else []
+    return calcolo.calcola(base, mods)["valore"] if mods else base
 
 
 def regen_gain(per_tick: float, ogni: float, secondi: float) -> float:
@@ -865,7 +870,8 @@ def regenerate(c: dict, secondi: float, contesto_id: int | None, values: dict[st
         if g is None:
             continue
         top = num(mx(r["id"]))
-        gain, value = regen_step(values.get(r["code"], top), top, regen_gain(regen_per_tick(c, g, mx), g["ogni"], secondi))
+        gain, value = regen_step(values.get(r["code"], top), top,
+                                 regen_gain(regen_per_tick(c, g, mx, r["id"]), g["ogni"], secondi))
         out[r["code"]] = {"gain": clean(gain), "value": clean(value), "label": r["codice"]}
     return out
 
@@ -886,11 +892,13 @@ def _resource_derived(c: dict) -> dict[str, list[dict]]:
         return k.parti(t["stat_id"], num(t.get("div")) or 1, num(t.get("molt")))["divisore"]
 
     def voce(key: str, label: str, fmt: str, f: dict, coda: str = "", note: str | None = None,
-             risorsa_id: int | None = None) -> dict:
-        # i modificatori di un massimo sono quelli della risorsa (per id); una rigenerazione non ne ha
+             risorsa_id: int | None = None, regen_di: int | None = None) -> dict:
+        # i modificatori di un massimo sono quelli della risorsa (per id); di una rigenerazione, quelli della
+        # rigenerazione della risorsa (D476)
         d = {"key": key, "label": label, "fmt": fmt, "src": f.get("fonte") or "Regole",
              "calc": lambda k, c2, f=f: formula_value(f, c2, mx, k),
-             "mods": lambda c2, rid=risorsa_id: calcolo.per_risorsa(_mods(c2), rid),
+             "mods": (lambda c2, rid=regen_di: calcolo.per_rigenerazione(_mods(c2), rid)) if regen_di is not None
+             else (lambda c2, rid=risorsa_id: calcolo.per_risorsa(_mods(c2), rid)),
              "formula": formula_text_of(f) + coda,
              "explain": lambda k, c2, f=f: formula_text_of(f, lambda t: val(k, t), lambda t: div_di(k, t)) + coda}
         if note:
@@ -901,7 +909,7 @@ def _resource_derived(c: dict) -> dict[str, list[dict]]:
         label = f"{r['codice']} max" if r["name"] == r["codice"] else f"{r['name']} ({r['codice']}) max"
         massimo = voce(r["code"], label, "int", r["max"], note=r.get("note"), risorsa_id=r["id"])
         regen = [voce(g["chiave"], g.get("etichetta") or f"Regen {r['codice']}", "permin" if g["ogni"] == 60 else "dec",
-                      g["formula"], f" {g['unita']}" if g.get("unita") else "")
+                      g["formula"], f" {g['unita']}" if g.get("unita") else "", regen_di=r["id"])
                  for g in r.get("regen") or [] if g.get("chiave")]
         if r.get("di_sistema"):
             out["risorse_sistema"].append(massimo)

@@ -544,8 +544,12 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     usi = [m for m in fissi if m.get("bersaglio_tipo") == calcolo.USI_RICARICA]  # D86
     # D112: costo e intensità di uno status, per istanza della passiva; D391: i punti di rischio di backlash
     di_azione: dict[int, list[dict]] = {}
+    di_contro: dict[int, list[dict]] = {}  # D477: le righe contro un'etichetta, per istanza della passiva
     for m in fissi:
         origine = m.get("origine") or {}
+        if m.get("contro") and origine.get("tipo") == "abilita" and origine.get("istanza") is not None:
+            di_contro.setdefault(origine["istanza"], []).append({k: v for k, v in m.items() if k != "tace"})
+            continue
         if m.get("bersaglio_tipo") in (calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.RISCHIO_BACKLASH,
                                        calcolo.TEMPO_LANCIO) \
                 and origine.get("tipo") == "abilita" \
@@ -588,6 +592,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                 **({"potenza": potenze[x["id"]]} if x["id"] in potenze else {}),
                 **usi_ricarica_per_motore(usi, x["abilita_id"], x["deriva_catena"]),
                 **({"modificatori": di_azione[x["id"]]} if x["tipo"] == "passiva" and x["id"] in di_azione else {}),
+                **({"contro": di_contro[x["id"]]} if x["tipo"] == "passiva" and x["id"] in di_contro else {}),
                 **({"comportamenti": {
                     "flags": comportamenti[x["id"]],
                     "valore": intensita.get((x.get("concessa_da") or {}).get("concessione_id"), partenza),
@@ -598,7 +603,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                    if x["tipo"] == "passiva" and x["abilita_id"] in su_status else {})}
         grezza = dict(x["mech"]) if x["mech"] else (
             dict(MECH_PASSIVA_VUOTA) if base.get("modificatori") or base.get("comportamenti") or base.get("aggiunte")
-            or base.get("eccezioni") else None)
+            or base.get("eccezioni") or base.get("contro") else None)
         if grezza is None or doppia:
             continue
         if x["tipo"] == "incantesimo":

@@ -9,7 +9,7 @@ import { request } from "./client";
 
 /** D395: `tetto` si applica per ultimo, il valore non lo supera. */
 export type TipoMod = "imposta" | "somma" | "aumenta" | "tetto";
-export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo" | "rischio_backlash";
+export type BersaglioMod = "statistica" | "derivata" | "risorsa_max" | "potenza" | "usi_ricarica" | "costo" | "intensita_status" | "contributo" | "rischio_backlash" | "rigenerazione";
 /** D113 §2: lo decide chi porta la riga. Uno status è un effetto in corso, un'abilità passiva un effetto permanente. */
 export type EffettoMod = "permanente" | "in_corso";
 /** D113 §5: i due parametri del contributo di una statistica. */
@@ -28,6 +28,8 @@ export interface Modificatore {
   tipo: TipoMod; valore: number | null;
   /** D395: solo senza valore, l'intensità vale × questo fattore (vuoto = 1; −1 = la toglie) */
   fattore_intensita?: number | null;
+  /** D477: la riga vale solo contro un bersaglio che porta questa etichetta («+10% contro i non-morti») */
+  contro_etichetta_id?: number | null; contro?: string | null;
   /** D113 §2: in corso se la riga la porta uno status, permanente se la porta un'abilità passiva */
   effetto?: EffettoMod;
   /** la riga da leggere: «STR −10%» */
@@ -40,7 +42,7 @@ export interface RigaMod {
   id?: number | null; bersaglio_tipo: BersaglioMod;
   statistica_id?: number | null; risorsa_id?: number | null; derivata?: string | null; parametro?: string | null;
   abilita_id?: number | null; status_id?: number | null; tipo: TipoMod; valore: number | null;
-  fattore_intensita?: number | null;
+  fattore_intensita?: number | null; contro_etichetta_id?: number | null;
 }
 export interface VoceVocabolario { id: number; codice: string; nome: string; archiviata: boolean }
 export interface DerivataVocabolario { chiave: string; nome: string; parametri: { nome: string; predefinito: number }[] }
@@ -60,6 +62,8 @@ export interface VocabolarioMod {
   /** Gli status fra cui scegliere per il bersaglio `intensita_status`. Se il server non li manda, l'editor li legge
    *  dal catalogo degli status. */
   status?: { id: number; nome: string; archiviata: boolean }[];
+  /** D477: le etichette contro cui una riga può valere */
+  etichette?: { id: number; nome: string; archiviata: boolean }[];
   /** D113 §5: i parametri del contributo di una statistica (fattore: di base 1; divisore: quello della formula) */
   contributo?: { parametri: { nome: ParametroContributo; predefinito: number | null }[] };
 }

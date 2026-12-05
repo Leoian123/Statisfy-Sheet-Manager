@@ -396,7 +396,8 @@ def _combatte(db: Session, p) -> bool:
 def ha_vissuto(db: Session, portatori: list, secondi: int = 0) -> list[int]:
     """D388: questi portatori hanno vissuto fino ad adesso in un altro modo (uno scontro: il motore ha fatto passare
     i loro turni). Chi li legge dopo non fa rivivere quel tempo. D469: i PG fra loro hanno vissuto `secondi` (i round
-    dello scontro): il loro presente avanza di altrettanto, e solo il loro. Ritorna gli id dei PG il cui presente si è
+    dello scontro): il loro presente avanza di altrettanto, e solo il loro, anche se uno è fermo nel tempo (D483).
+    Ritorna gli id dei PG il cui presente si è
     mosso (per «Annulla», D270)."""
     from . import presenti  # import locale: presenti legge l'orologio da qui
     ora = ora_di_gioco(db)
@@ -408,7 +409,8 @@ def ha_vissuto(db: Session, portatori: list, secondi: int = 0) -> list[int]:
     pgs = [p for p in portatori if isinstance(p, Character)]
     if secondi <= 0 or not pgs:
         return []
-    mossi = [p.id for p in presenti.avanza(db, pgs, secondi)]
+    # D483: il fermo non ferma uno scontro già aperto: chi combatte vive i round, fermo o no
+    mossi = [p.id for p in presenti.avanza(db, pgs, secondi, anche_fermi=True)]
     presenti.controlla_scarto(db)
     return mossi
 

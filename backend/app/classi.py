@@ -468,6 +468,27 @@ def dai(db: Session, c: Portatore, classe_id: int, *, livello: int | None = None
                         gia=f"{c.name} ha già la classe «{nome}».")
 
 
+def indossa_la_dotazione(db: Session, c: Portatore, classe_id: int) -> list[str]:
+    """**D485: la dotazione di partenza della classe nasce indossata**, non in borsa. Gli oggetti che la classe
+    consegna (le sue concessioni non vincolate di oggetti) e che il personaggio ha in borsa si indossano, ognuno nella
+    prima alternativa di slot tutta libera (`oggetti.indossa_se_libero`): così valgono subito i modificatori di quando
+    è indossato (D455). Ciò che non ha slot (il kit comune, le monete) resta in borsa; nulla si toglie di dosso.
+    Ritorna le note."""
+    from . import oggetti as OG  # import locale: gli oggetti usano le classi come fonte
+    from .models import OggettoIstanza
+    ids = [c["oggetto_id"] for c in concessioni.di_fonti(db, [classe_id]).get(classe_id, [])
+           if c["oggetto_tipo"] == "oggetto" and not c["vincolata"]]
+    note: list[str] = []
+    col = OG._colonna(c)
+    for oid in dict.fromkeys(ids):
+        for ist in db.scalars(select(OggettoIstanza).where(col == c.id, OggettoIstanza.oggetto_id == oid,
+                                                           OggettoIstanza.alternativa.is_(None))
+                              .order_by(OggettoIstanza.id)):
+            OG.indossa_se_libero(db, ist, note=note)
+    db.flush()
+    return note
+
+
 def imposta_livello(db: Session, c: Portatore, classe_id: int, livello: int) -> PgClasse:
     """Corregge il livello a cui il personaggio ha ottenuto quella classe."""
     r = possiede(db, c, classe_id)

@@ -18,10 +18,10 @@ from sqlalchemy import MetaData, Table, create_engine, inspect, pool, select
 from sqlalchemy.orm import Session
 
 from app import abilita as AB
-from app import catalogo_json, config, creature, dei, quadro, riferimenti, rules, seed, sfere, status
+from app import catalogo_json, config, creature, quadro, riferimenti, rules, seed, sfere, status
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Creatura, Dio, Rarita, Status, Titolo
+from app.models import Abilita, Creatura, Rarita, Status, Titolo
 from migrations.runner import _config, prepara, verifica
 
 V = "/api/catalogo/voci"
@@ -129,14 +129,6 @@ def test_uno_status_senza_polarita_e_neutro(client, master):
     # il catalogo lo dice
     assert {s["nome"]: s["polarita"] for s in _ok(client.get("/api/status", headers=master))["status"]}["Calma"] \
         == "neutro"
-
-
-def test_un_dio_senza_dominio_non_ne_ha_finche_non_si_scrive(client, master):
-    """D466 (rivede D158): il dio nasce dal solo nome, senza dominio; nessun nome si inventa."""
-    tipi = {t["tipo"]: t for t in _ok(client.get(f"{V}/tipi", headers=master))["tipi"]}
-    assert tipi["dio"]["obbligatori"] == ["nome"]
-    g = _crea(client, master, tipo="dio", nome="Il Muto")["voce"]
-    assert (g["dominio_id"], g["dominio"]) == (None, "")
 
 
 # ================================================================ D465: dalla regola, da ogni via
@@ -269,13 +261,12 @@ def test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db(client, tmp_pat
 # ================================================================ la revisione 0107
 
 def test_revisione_0107_avanti_e_indietro(client, master):
-    """Indietro: ogni id ridiventa la chiave nella colonna `rarita`, gli status neutri tornano «cattivo», un dio senza
-    dominio ne riceve uno con il suo nome. Avanti di nuovo: gli stessi id."""
+    """Indietro: ogni id ridiventa la chiave nella colonna `rarita`, gli status neutri tornano «cattivo». Avanti di nuovo:
+    gli stessi id. (Il dio senza dominio di D466 non c'è più: D475 ridà a ogni dio il suo, test_dopo_blocchi_3_4.py.)"""
     with SessionLocal() as db:
         quiete = status.crea(db, "Quiete")
-        muto = dei.crea(db, "muto", "Il Muto")
         db.commit()
-        qid, mid = quiete.voce_id, muto.voce_id
+        qid = quiete.voce_id
         prima = {c.voce_id: c.rarita_id for c in db.scalars(select(Creatura))}
         chiavi = {r.id: r.chiave for r in db.scalars(select(Rarita))}
     assert any(prima.values())
@@ -289,16 +280,12 @@ def test_revisione_0107_avanti_e_indietro(client, master):
             {k: chiavi.get(v) for k, v in prima.items()}
         st = Table("status", MetaData(), autoload_with=conn)
         assert conn.scalar(select(st.c.polarita).where(st.c.voce_id == qid)) == "cattivo"
-        d = Table("dio", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(d.c.dominio_id).where(d.c.voce_id == mid)) is not None
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0106"
     assert verifica(engine) == []
     with SessionLocal() as db:
         assert {c.voce_id: c.rarita_id for c in db.scalars(select(Creatura))} == prima
         assert db.get(Status, qid).polarita == "cattivo"  # il dato tornato indietro resta quello
-        assert db.get(Dio, mid).dominio_rif.voce.nome == "Il Muto"
-        assert dei.crea(db, "muto2", "Il Muto due").dominio_id is None
         assert status.crea(db, "Quiete nuova").polarita == "neutro"
         db.rollback()
 

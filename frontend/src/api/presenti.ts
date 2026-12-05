@@ -17,7 +17,9 @@ export interface PresentePg {
 export interface Contatto {
   id: number; pg: { id: number; nome: string }; presente: number;
   altro: { id: number; nome: string }; presente_altro: number; scarto: number;
-  entita: { tipo: "pg" | "npc" | "creatura" | "oggetto" | "regno" | null; id: number | null; nome: string };
+  entita: { tipo: "pg" | "npc" | "creatura" | "oggetto" | "regno" | "luogo" | null; id: number | null; nome: string };
+  /** D481: «lettura» se chi è indietro ha solo guardato */
+  modo?: "tocco" | "lettura";
   sessione: number | null; at: string;
   scelta: "canone" | "paradosso" | "backlash" | null; fascia: string | null; status_istanza_id: number | null;
   nota: string; decisa_at: string | null;

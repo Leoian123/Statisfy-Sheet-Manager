@@ -78,6 +78,7 @@ TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "statu
 # riscrive le sue righe di ogni tabella presente nel file.
 SATELLITI = {
     "voce_flag": "voce_id",
+    "voce_etichetta": "voce_id",  # D477 (revisione 0109): le etichette che una voce porta
     "risorsa_rigenerazione": "risorsa_id",
     "sfera_compatibilita": "sfera_id",
     "status_alla_scadenza": "status_id",

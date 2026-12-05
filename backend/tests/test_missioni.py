@@ -252,8 +252,9 @@ def test_d248_il_tempo_e_di_un_finale_sull_orologio_della_campagna(client, maste
 
 
 def test_d248_d261_la_scadenza_e_la_stessa_per_chiunque_faccia_passare_il_tempo(client, master):
-    """Prima del passo 1b la scadenza di Eric scalava solo con il tempo di Eric (o del suo gruppo); ora l'orologio è
-    della campagna (D261): il tempo che il Master fa passare per Kelvin, fuori dal gruppo, conta anche per Eric."""
+    """Prima del passo 1b la scadenza di Eric scalava solo con il tempo di Eric (o del suo gruppo); con D261 l'orologio
+    della campagna la muoveva per tutti. **D482** (rivede D261 per i PG): la scadenza di un PG si legge al suo presente:
+    il tempo che il Master fa passare per Kelvin, fuori dal gruppo, non conta per Eric; il suo sì."""
     m = crea(client, master, titolo="Solo Eric")
     finale(client, master, missione_id=m["id"], titolo="F", scadenza_s=100)
     pid = apri(client, master, m["id"], tid=ERIC)["partecipazione_id"]
@@ -263,9 +264,9 @@ def test_d248_d261_la_scadenza_e_la_stessa_per_chiunque_faccia_passare_il_tempo(
         gruppi.togli(db, db.get(Character, KELVIN))
         db.commit()
     passa(client, master, 30)
-    assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 70
+    assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 100
     passa(client, master, 30, (ERIC,))
-    assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 40
+    assert part(dettaglio(client, master, m["id"]), pid)["finali"][0]["secondi_rimasti"] == 70
 
 
 # ---------------------------------------------------------------- D249

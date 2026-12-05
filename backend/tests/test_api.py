@@ -83,10 +83,15 @@ def test_create_character(client, p2):
     from conftest import KIT_COMUNE
     assert sorted(x["nome"] for x in c["oggetti"]) == sorted(["Armatura di Cuoio Rinforzato", "Scudo di Legno", "Spada di Ferro",
                                                                *KIT_COMUNE])
-    assert all(x["indossata"] == [] for x in c["oggetti"]) and "corone" not in c and "inventory" not in c
+    # D485 (revisione 0109): la dotazione della classe nasce indossata, ognuna nella prima alternativa libera; il kit
+    # comune resta in borsa. Lo scudo indossato dà blocco e l'armatura difesa
+    indossati = {x["nome"]: x["indossata"] for x in c["oggetti"] if x["indossata"]}
+    assert indossati == {"Spada di Ferro": ["manoPrincipale"], "Armatura di Cuoio Rinforzato": ["torso"],
+                         "Scudo di Legno": ["manoSecondaria"]}
+    assert "corone" not in c and "inventory" not in c
     d = {x["key"]: x for x in c["derived"]}
-    assert d["blocco"]["value"] == 0
-    assert d["difesa"]["explain"] == "15/10"
+    assert d["blocco"]["value"] == 20.5
+    assert d["difesa"]["explain"].startswith("15/10 + ")
     assert c["combat"]["position"] == "Mischia"
     assert c["free_points"] == {"total": 0, "used": 0, "left": 0}
     assert c["owner_id"] == 3

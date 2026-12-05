@@ -101,6 +101,7 @@ USI_RICARICA = calcolo.USI_RICARICA
 COSTO, INTENSITA_STATUS, CONTRIBUTO = calcolo.COSTO, calcolo.INTENSITA_STATUS, calcolo.CONTRIBUTO
 RISCHIO_BACKLASH = calcolo.RISCHIO_BACKLASH  # D391
 TEMPO_LANCIO = calcolo.TEMPO_LANCIO  # D433
+RIGENERAZIONE = calcolo.RIGENERAZIONE  # D476
 
 
 class ModificatoreNonValido(ValueError):
@@ -123,7 +124,7 @@ class RigaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: int | None = None
     bersaglio_tipo: Literal["statistica", "derivata", "risorsa_max", "potenza", "usi_ricarica", "costo",
-                            "intensita_status", "contributo", "rischio_backlash", "tempo_lancio"]
+                            "intensita_status", "contributo", "rischio_backlash", "tempo_lancio", "rigenerazione"]
     statistica_id: int | None = None
     risorsa_id: int | None = None
     status_id: int | None = None
@@ -133,6 +134,7 @@ class RigaIn(BaseModel):
     tipo: Literal["imposta", "somma", "aumenta", "tetto"]
     valore: float | None = Field(None, ge=-VALORE_MAX, le=VALORE_MAX)
     fattore_intensita: float | None = Field(None, ge=-VALORE_MAX, le=VALORE_MAX)
+    contro_etichetta_id: int | None = None  # D477: vale solo contro un bersaglio con quell'etichetta
 
 
 def righe_di(dati: Iterable[RigaIn] | None) -> list[dict] | None:
@@ -166,7 +168,7 @@ def per_editor(db: Session) -> dict:
     risorse, i miracoli e le abilità che si usano (`abilita`: per gli usi per ricarica, D86) fra cui scegliere il
     bersaglio, per id (le voci archiviate ci sono, segnate). Ogni abilità porta `antenati`: le definizioni da cui
     deriva, per id (D64: serve a chi mostra quali abilità stanno sotto una condizione d'uso, D112)."""
-    from . import status  # import locale: la sola funzione che risale i genitori
+    from . import etichette, status  # import locali: la sola funzione che risale i genitori; le etichette (D477)
     madri = _madri(db)
     def voci(q) -> list[dict]:
         return [{"id": vid, "codice": codice, "nome": nome, "archiviata": stato == "archiviata"}
@@ -182,6 +184,9 @@ def per_editor(db: Session) -> dict:
                        for vid, nome, stato in db.execute(
                            select(Voce.id, Voce.nome, Voce.stato).join(Status, Status.voce_id == Voce.id)
                            .order_by(Voce.nome_norm, Voce.id))],
+            # D477: le etichette contro cui una riga può valere («+10% contro i non-morti»), per id
+            "etichette": [{"id": d["id"], "nome": d["nome"], "archiviata": d["archiviata"]}
+                          for d in etichette.definizioni(db)],
             "miracoli": [{"id": vid, "nome": nome, "archiviata": stato == "archiviata"}
                          for vid, nome, stato in db.execute(
                              select(Voce.id, Voce.nome, Voce.stato).join(Abilita, Abilita.voce_id == Voce.id)
@@ -227,7 +232,13 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         raise ModificatoreNonValido(f"Modificatore: il tipo è uno fra {', '.join(TIPI)}.")
     out = {"bersaglio_tipo": b, "abilita_id": None, "statistica_id": None, "risorsa_id": None, "status_id": None,
            "derivata": None, "parametro": None, "tipo": tipo,
-           "valore": _valore(g.get("valore"), vuoto=valore_istanza), "fattore_intensita": None}
+           "valore": _valore(g.get("valore"), vuoto=valore_istanza), "fattore_intensita": None,
+           "contro_etichetta_id": None}
+    if g.get("contro_etichetta_id") is not None:  # D477: «+10% contro i non-morti»
+        from . import etichette  # import locale: solo qui
+        if etichette.per_id(db, _id(g["contro_etichetta_id"], "l'etichetta")) is None:
+            raise ModificatoreNonValido("Modificatore: l'etichetta contro cui vale non è nel catalogo.")
+        out["contro_etichetta_id"] = g["contro_etichetta_id"]
     if g.get("fattore_intensita") is not None:  # D395: intensità × fattore, solo per una riga senza valore
         f = _valore(g["fattore_intensita"], vuoto=False)
         if out["valore"] is not None:
@@ -240,7 +251,7 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         out["statistica_id"] = _id(g.get("statistica_id"), "la statistica")
         if db.get(Statistica, out["statistica_id"]) is None:
             raise ModificatoreNonValido("Modificatore: la statistica indicata non è nel catalogo.")
-    elif b == "risorsa_max":
+    elif b in ("risorsa_max", RIGENERAZIONE):  # D476: anche la rigenerazione è di una risorsa
         out["risorsa_id"] = _id(g.get("risorsa_id"), "la risorsa")
         if db.get(Risorsa, out["risorsa_id"]) is None:
             raise ModificatoreNonValido("Modificatore: la risorsa indicata non è nel catalogo.")
@@ -305,7 +316,8 @@ def _madri(db: Session) -> Mapping:
     return AB.genitori(db)
 
 
-_BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "status_id", "derivata", "parametro")
+_BERSAGLIO = ("bersaglio_tipo", "abilita_id", "statistica_id", "risorsa_id", "status_id", "derivata", "parametro",
+              "contro_etichetta_id")  # D477: contro un'etichetta è un'altra riga
 _COLONNE = (*_BERSAGLIO, "tipo", "valore", "fattore_intensita")
 
 
@@ -431,8 +443,10 @@ def _nomi(db: Session, righe: Iterable[Modificatore]) -> dict:
     ris = {m.risorsa_id for m in righe if m.risorsa_id is not None}
     ab = {m.abilita_id for m in righe if m.abilita_id is not None}
     st = {m.status_id for m in righe if m.status_id is not None}
+    et = {m.contro_etichetta_id for m in righe if m.contro_etichetta_id is not None}  # D477
     voci = {m.voce_id for m in righe if m.voce_id is not None}
     return {
+        "etichetta": dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(et))).all()) if et else {},
         "tipo_voce": dict(db.execute(select(Voce.id, Voce.tipo).where(Voce.id.in_(voci))).all()) if voci else {},
         "status": dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(st))).all()) if st else {},
         "statistica": dict(db.execute(select(Statistica.voce_id, Statistica.codice).where(Statistica.voce_id.in_(stat))).all()) if stat else {},
@@ -453,6 +467,8 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
         cosa = str((nomi.get("statistica") or {}).get(r.get("statistica_id")) or r.get("statistica") or "statistica")
     elif b == "risorsa_max":
         cosa = f"{(nomi.get('risorsa') or {}).get(r.get('risorsa_id')) or r.get('risorsa') or 'risorsa'} max"
+    elif b == RIGENERAZIONE:  # D476
+        cosa = f"Regen {(nomi.get('risorsa') or {}).get(r.get('risorsa_id')) or r.get('risorsa') or 'risorsa'}"
     elif b == "derivata":
         cosa = (rules.derivate_vocabolario().get(r.get("derivata")) or {}).get("label") or str(r.get("derivata"))
         if r.get("parametro"):
@@ -481,7 +497,11 @@ def testo(r: Mapping, nomi: Mapping | None = None) -> str:
                    "aumenta": f"{meno or '+'}{quanto}%", "tetto": f"≤ {meno}{quanto}"}.get(r.get("tipo"), quanto)
     else:
         effetto = calcolo.testo_effetto(r)
-    return f"{cosa} {effetto}"
+    contro = ""
+    if r.get("contro_etichetta_id") is not None:  # D477
+        nome = (nomi.get("etichetta") or {}).get(r.get("contro_etichetta_id")) or r.get("contro") or "un'etichetta"
+        contro = f" contro «{nome}»"
+    return f"{cosa} {effetto}{contro}"
 
 
 def _out(m: Modificatore, nomi: Mapping) -> dict:
@@ -494,7 +514,9 @@ def _out(m: Modificatore, nomi: Mapping) -> dict:
          "status": nomi["status"].get(m.status_id), "derivata": m.derivata, "parametro": m.parametro,
          "abilita_id": m.abilita_id, "abilita": nomi["abilita"].get(m.abilita_id), "tipo": m.tipo,
          "effetto": effetto_di(tipo_voce), "valore": rules.clean(m.valore) if m.valore is not None else None,
-         "fattore_intensita": rules.clean(m.fattore_intensita) if m.fattore_intensita is not None else None}
+         "fattore_intensita": rules.clean(m.fattore_intensita) if m.fattore_intensita is not None else None,
+         "contro_etichetta_id": m.contro_etichetta_id,
+         "contro": (nomi.get("etichetta") or {}).get(m.contro_etichetta_id)}
     return {**r, "testo": testo(r, nomi)}
 
 
@@ -538,6 +560,8 @@ def testi(db: Session, righe: Any) -> list[str]:
             nomi["abilita"][v.id] = v.nome
         if isinstance(g.get("status_id"), int) and (v := db.get(Voce, g["status_id"])) is not None:
             nomi["status"][v.id] = v.nome
+        if isinstance(g.get("contro_etichetta_id"), int) and (v := db.get(Voce, g["contro_etichetta_id"])) is not None:
+            nomi["etichetta"] = {v.id: v.nome}
         out.append(testo(g, nomi))
     return out
 
@@ -550,12 +574,22 @@ def effetto_di(tipo_voce: str | None) -> str:
     return calcolo.IN_CORSO if tipo_voce == "status" else calcolo.PERMANENTE
 
 
-def _riga_calcolo(m: Modificatore) -> dict:
-    """Una riga per il calcolo, senza `effetto`: lo aggiunge chi la raccoglie, che sa chi la porta."""
-    return {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
-            "risorsa_id": m.risorsa_id, "status_id": m.status_id, "derivata": m.derivata, "parametro": m.parametro,
-            "abilita_id": m.abilita_id, "tipo": m.tipo, "valore": m.valore,
-            "fattore_intensita": m.fattore_intensita}
+def _riga_calcolo(m: Modificatore, etichette: Mapping | None = None) -> dict:
+    """Una riga per il calcolo, senza `effetto`: lo aggiunge chi la raccoglie, che sa chi la porta. D477: `contro` =
+    {etichetta_id, nome} se la riga vale solo contro un bersaglio con quell'etichetta (`etichette` = {id: nome})."""
+    r = {"id": m.id, "bersaglio_tipo": m.bersaglio_tipo, "statistica_id": m.statistica_id,
+         "risorsa_id": m.risorsa_id, "status_id": m.status_id, "derivata": m.derivata, "parametro": m.parametro,
+         "abilita_id": m.abilita_id, "tipo": m.tipo, "valore": m.valore,
+         "fattore_intensita": m.fattore_intensita}
+    if m.contro_etichetta_id is not None:
+        r["contro"] = {"etichetta_id": m.contro_etichetta_id,
+                       "nome": (etichette or {}).get(m.contro_etichetta_id) or f"etichetta {m.contro_etichetta_id}"}
+    return r
+
+
+def _nomi_etichette(db: Session, righe: Iterable[Modificatore]) -> dict[int, str]:
+    ids = {m.contro_etichetta_id for m in righe if m.contro_etichetta_id is not None}
+    return dict(db.execute(select(Voce.id, Voce.nome).where(Voce.id.in_(ids))).all()) if ids else {}
 
 
 def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int, list[dict]]:
@@ -570,8 +604,10 @@ def per_status(db: Session, status_ids: Iterable[int] | None = None) -> dict[int
     if not servono:
         return {}
     proprie: dict[int, list[dict]] = {}
-    for m in db.scalars(select(Modificatore).where(Modificatore.voce_id.in_(servono)).order_by(Modificatore.id)):
-        proprie.setdefault(m.voce_id, []).append(_riga_calcolo(m))
+    righe = list(db.scalars(select(Modificatore).where(Modificatore.voce_id.in_(servono)).order_by(Modificatore.id)))
+    et = _nomi_etichette(db, righe)
+    for m in righe:
+        proprie.setdefault(m.voce_id, []).append(_riga_calcolo(m, et))
     return {i: [r for a in reversed(c) for r in proprie.get(a, [])] for i, c in catene.items()}
 
 
@@ -614,6 +650,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
     intensita = concessioni.intensita_di(db, senza_valore, p) if senza_valore else {}
     from . import regole  # import locale: D443, l'intensità di partenza
     partenza = regole.valore(db, regole.INTENSITA_PARTENZA) if any(r[0].valore is None for r in righe) else 0.0
+    et = _nomi_etichette(db, [r[0] for r in righe])
     out = []
     for m, istanza, nome, usando_id, usando_nome in righe:
         f = da.get(istanza.id)
@@ -624,7 +661,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
                            vincolata=f["vincolata"])
             if f["fonte_tipo"] == "status" and f["fonte_id"] in celate:
                 origine["fonte_nascosta"] = True
-        riga = _riga_calcolo(m)
+        riga = _riga_calcolo(m, et)
         if m.valore is None:  # l'intensità la dà chi concede l'abilità
             v = intensita.get(f["concessione_id"]) if f is not None else None
             if v is None and partenza:  # D443: senza un'intensità detta vale la regola (seed 1)

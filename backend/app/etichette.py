@@ -164,3 +164,87 @@ def per_scontro(db: Session) -> dict[str, int]:
         for t in testi:
             out.setdefault(catalogo.norm(t), vid)
     return out
+
+
+# ---------------------------------------------------------------- le etichette portate (D477)
+
+def portate(db: Session, voce_ids: Iterable[int] | None = None) -> dict[int, list[int]]:
+    """{id della voce: [id delle etichette che porta]} (`voce_etichetta`), per id; `voce_ids` vuoto = tutte."""
+    from .models import VoceEtichetta
+    q = select(VoceEtichetta.voce_id, VoceEtichetta.etichetta_id).order_by(VoceEtichetta.voce_id,
+                                                                            VoceEtichetta.etichetta_id)
+    if voce_ids is not None:
+        ids = [i for i in voce_ids if i is not None]
+        if not ids:
+            return {}
+        q = q.where(VoceEtichetta.voce_id.in_(ids))
+    out: dict[int, list[int]] = {}
+    for vid, eid in db.execute(q):
+        out.setdefault(vid, []).append(eid)
+    return out
+
+
+def imposta_portate(db: Session, voce_id: int, etichette_ids: Iterable) -> list[int]:
+    """**Le etichette che una voce porta diventano queste** (D477): una specie, una razza, uno status (o ogni altra
+    voce del catalogo). Ogni etichetta per id; un'etichetta che non è nel catalogo è rifiutata. Ritorna gli id."""
+    from .models import VoceEtichetta
+    if db.get(Voce, voce_id) is None:
+        raise EtichettaNonValida("La voce non è nel catalogo.")
+    voluti: list[int] = []
+    for e in etichette_ids or []:
+        if per_id(db, e) is None:
+            raise EtichettaNonValida(f"Etichetta {e} non trovata.")
+        if e not in voluti:
+            voluti.append(e)
+    for r in list(db.scalars(select(VoceEtichetta).where(VoceEtichetta.voce_id == voce_id))):
+        if r.etichetta_id not in voluti:
+            db.delete(r)
+    gia = set(portate(db, [voce_id]).get(voce_id, []))
+    for e in voluti:
+        if e not in gia:
+            db.add(VoceEtichetta(voce_id=voce_id, etichetta_id=e))
+    db.flush()
+    return voluti
+
+
+def di_status_per_scontro(db: Session) -> dict[str, list[int]]:
+    """{id dello status (testo): [etichette]} con quelle ereditate dai genitori (D122: ogni linea): ciò che il
+    motore legge per sapere che etichette porta chi ha addosso uno status (D477)."""
+    from . import status as ST  # import locale: status usa questo modulo
+    tutti = ST.genitori(db)
+    proprie = portate(db, list(tutti))
+    out: dict[str, list[int]] = {}
+    for sid in tutti:
+        es = sorted({e for a in ST.catena_di(tutti, sid) for e in proprie.get(a, [])})
+        if es:
+            out[str(sid)] = es
+    return out
+
+
+def del_portatore(db: Session, p) -> list[int]:
+    """**Le etichette di un portatore** (D477), fuori dagli status: quelle della sua specie (un esemplare) e della sua
+    razza (un PG o un PNG). Gli status che ha addosso le aggiungono nello scontro, dal vivo
+    (`di_status_per_scontro`)."""
+    from .models import CreaturaIstanza
+    fonte = p.creatura_id if isinstance(p, CreaturaIstanza) else getattr(p, "razza_id", None)
+    return list(portate(db, [fonte]).get(fonte, [])) if fonte is not None else []
+
+
+def _revisione_0109():
+    import importlib.util
+    from pathlib import Path
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0109_dopo_blocchi_3_4.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0109", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def assicura_seed(db: Session) -> dict:
+    """L'etichetta «Non-morto» con le specie che la portano e ciò che «Vesti di Stoffa» e «Mazza Benedetta» danno
+    (D476, D477; revisione 0109) su un DB che non li ha. Ritorna gli id."""
+    from . import memo
+    db.flush()
+    ids = _revisione_0109().semina(db.connection())
+    memo.dimentica(db)
+    return ids

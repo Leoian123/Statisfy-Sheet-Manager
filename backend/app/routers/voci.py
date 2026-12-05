@@ -38,7 +38,7 @@ router = APIRouter(prefix="/api/catalogo/voci", tags=["catalogo"], dependencies=
 class _Tipo:
     """Un tipo di voce: il corpo della sua rotta di sempre, la rotta, la sezione della risposta dove sta la voce, il
     tipo di voce del catalogo (per i riferimenti) e i campi che la rotta riceve già scritti (il sottotipo). `chiede` =
-    ciò che il servizio vuole anche se il corpo lo dice facoltativo (oggi nessuno: D466). Ciò che le regole
+    ciò che il servizio vuole anche se il corpo lo dice facoltativo (il dominio di un dio: D158, D475). Ciò che le regole
     completano alla nascita lo completa il servizio del tipo, per ogni via (D465: costo e ricarica di un incantesimo
     in `abilita.crea`)."""
 
@@ -65,7 +65,7 @@ TIPI: dict[str, _Tipo] = {
     "statistica": _Tipo(R_catalogo.StatisticaIn, R_catalogo.crea_statistica, "statistiche", "statistica"),
     "risorsa": _Tipo(R_catalogo.RisorsaIn, R_catalogo.crea_risorsa, "risorse", "risorsa"),
     "sfera": _Tipo(R_catalogo.SferaIn, R_catalogo.crea_sfera, "sfere", "sfera"),
-    "dio": _Tipo(R_catalogo.DioIn, R_catalogo.crea_dio, "dei", "dio"),  # D466: il dominio quando il Master lo scrive
+    "dio": _Tipo(R_catalogo.DioIn, R_catalogo.crea_dio, "dei", "dio", chiede=("dominio",)),  # D158, D475
     "dominio": _Tipo(R_catalogo.DominioIn, R_catalogo.crea_dominio, "domini", "dominio"),
     "etichetta": _Tipo(R_catalogo.EtichettaIn, R_catalogo.crea_etichetta, "etichette", "etichetta"),
 }
@@ -111,7 +111,7 @@ def _crea_con_chiave(tipo: str, corpo: dict, db: Session) -> dict:
             voce["crescita"] = regole.crescita(db, voce["chiave"])  # D420: la regola della crescita delle sue specie
         else:
             voce = DV.crea(db, nome.strip(), corpo, chiave)
-    except (rarita.RaritaNonValida, DV.FormulaNonValida) as ex:
+    except (rarita.RaritaNonValida, DV.FormulaNonValida, regole.RegolaNonValida) as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
     return {"tipo": tipo, "id": voce["chiave"], "voce": voce, "note": []}

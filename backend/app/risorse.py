@@ -889,7 +889,7 @@ def pubbliche(db: Session, ri: dict) -> list[dict]:
         out.append({"id": r["id"], "code": r["code"], "codice": r["codice"], "name": r["name"], "colore": r["colore"],
                     "di_sistema": r["di_sistema"], "value": val[r["code"]], "max": mx(r["id"]),
                     "aspetto": r["aspetto"],
-                    "turno": rules.clean(rules.regen_gain(rules.regen_per_tick(ri, g, mx), g["ogni"], rules.turno_secondi())) if g else None})
+                    "turno": rules.clean(rules.regen_gain(rules.regen_per_tick(ri, g, mx, r["id"]), g["ogni"], rules.turno_secondi())) if g else None})
     return out
 
 
@@ -909,7 +909,7 @@ def per_scontro(db: Session, ri: dict) -> dict[str, dict]:
         e = {"id": r["id"], "codice": r["codice"], "nome": r["name"], "colore": r["colore"], "aspetto": r["aspetto"],
              "campo": r["code"] if r["di_sistema"] else None,
              **({"vista": r["vista"]} if r.get("vista", "risorse") != "risorse" else {}),
-             "regen": {"ogni": g["ogni"], "quanto": rules.clean(rules.regen_per_tick(ri, g, mx))} if g else None}
+             "regen": {"ogni": g["ogni"], "quanto": rules.clean(rules.regen_per_tick(ri, g, mx, r["id"]))} if g else None}
         if not r["di_sistema"]:
             e.update({"att": min(top, rules.num(val[r["code"]])), "max": top})
         out[str(r["id"])] = e

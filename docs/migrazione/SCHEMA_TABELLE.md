@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `npcs`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_requests`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
 
 ## `abilita`
 
@@ -328,6 +328,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `su_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `su_oggetto_id` | INTEGER | sì |  | → `oggetto_istanza.id` ON DELETE CASCADE |
 | `su_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `su_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `modo` | VARCHAR(10) | no | tocco |  |
 | `sessione` | INTEGER | sì |  |  |
 | `at` | VARCHAR(40) | no |  |  |
 | `scelta` | VARCHAR(10) | sì |  |  |
@@ -337,8 +339,9 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `decisa_at` | VARCHAR(40) | sì |  |  |
 | `decisa_da` | INTEGER | sì |  | → `users.id` ON DELETE SET NULL |
 
-- CHECK `ck_contatto_tempo_entita`: `(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) = 1`
+- CHECK `ck_contatto_tempo_entita`: `(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
 - CHECK `ck_contatto_tempo_fascia`: `(scelta = 'backlash') = (fascia IS NOT NULL)`
+- CHECK `ck_contatto_tempo_modo`: `modo IN ('tocco', 'lettura')`
 - CHECK `ck_contatto_tempo_presenti`: `presente >= 0 AND presente_altro >= 0`
 - CHECK `ck_contatto_tempo_scelta`: `scelta IS NULL OR scelta IN ('canone', 'paradosso', 'backlash')`
 - INDEX `ix_contatto_tempo_altro_pg_id`: `altro_pg_id`
@@ -434,7 +437,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `chiave` | VARCHAR(40) | no |  |  |
 | `dominio` | VARCHAR(40) | no |  |  |
-| `dominio_id` | INTEGER | sì |  | → `dominio.voce_id` |
+| `dominio_id` | INTEGER | no |  | → `dominio.voce_id` |
 | `epiteto` | VARCHAR(120) | no |  |  |
 | `tono` | TEXT | no |  |  |
 | `voti` | JSON | no |  |  |
@@ -1036,9 +1039,10 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `tipo` | VARCHAR(10) | no |  |  |
 | `valore` | FLOAT | sì |  |  |
 | `fattore_intensita` | FLOAT | sì |  |  |
+| `contro_etichetta_id` | INTEGER | sì |  | → `voce.id` |
 
-- CHECK `ck_modificatore_bersaglio`: `(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL AND parametro IN ('fattore', 'divisore') AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)`
-- CHECK `ck_modificatore_bersaglio_tipo`: `bersaglio_tipo IN ('statistica', 'derivata', 'risorsa_max', 'potenza', 'usi_ricarica', 'costo', 'intensita_status', 'contributo', 'rischio_backlash', 'tempo_lancio')`
+- CHECK `ck_modificatore_bersaglio`: `(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR (bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL AND parametro IN ('fattore', 'divisore') AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR (bersaglio_tipo = 'rigenerazione' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL)`
+- CHECK `ck_modificatore_bersaglio_tipo`: `bersaglio_tipo IN ('statistica', 'derivata', 'risorsa_max', 'potenza', 'usi_ricarica', 'costo', 'intensita_status', 'contributo', 'rischio_backlash', 'tempo_lancio', 'rigenerazione')`
 - CHECK `ck_modificatore_fattore_intensita`: `fattore_intensita IS NULL OR valore IS NULL`
 - CHECK `ck_modificatore_status_id`: `status_id IS NULL OR bersaglio_tipo = 'intensita_status'`
 - CHECK `ck_modificatore_tipo`: `tipo IN ('imposta', 'somma', 'aumenta', 'tetto')`
@@ -2311,15 +2315,19 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `su_creatura_id` | INTEGER | sì |  | → `creatura_istanza.id` ON DELETE CASCADE |
 | `su_oggetto_id` | INTEGER | sì |  | → `oggetto_istanza.id` ON DELETE CASCADE |
 | `su_regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `su_possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
 | `ora` | INTEGER | no |  |  |
+| `modo` | VARCHAR(10) | no | tocco |  |
 
-- CHECK `ck_tocco_tempo_entita`: `(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) = 1`
+- CHECK `ck_tocco_tempo_entita`: `(su_pg_id IS NOT NULL) + (su_npc_id IS NOT NULL) + (su_creatura_id IS NOT NULL) + (su_oggetto_id IS NOT NULL) + (su_regno_id IS NOT NULL) + (su_possedimento_id IS NOT NULL) = 1`
+- CHECK `ck_tocco_tempo_modo`: `modo IN ('tocco', 'lettura')`
 - CHECK `ck_tocco_tempo_ora`: `ora >= 0`
 - INDEX `ix_tocco_tempo_pg_id`: `pg_id`
 - INDEX `ix_tocco_tempo_su_creatura_id`: `su_creatura_id`
 - INDEX `ix_tocco_tempo_su_npc_id`: `su_npc_id`
 - INDEX `ix_tocco_tempo_su_oggetto_id`: `su_oggetto_id`
 - INDEX `ix_tocco_tempo_su_pg_id`: `su_pg_id`
+- INDEX `ix_tocco_tempo_su_possedimento_id`: `su_possedimento_id`
 - INDEX `ix_tocco_tempo_su_regno_id`: `su_regno_id`
 
 ## `tratto_scatto`
@@ -2523,6 +2531,15 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - UNIQUE `uq_voce_alias_testo_norm_voce_id`: `testo_norm`, `voce_id`
 - INDEX `ix_voce_alias_testo_norm`: `testo_norm`
 - INDEX `ix_voce_alias_voce_id`: `voce_id`
+
+## `voce_etichetta`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` ON DELETE CASCADE |
+| `etichetta_id` | INTEGER | no |  | PK → `voce.id` ON DELETE CASCADE |
+
+- INDEX `ix_voce_etichetta_etichetta_id`: `etichetta_id`
 
 ## `voce_flag`
 

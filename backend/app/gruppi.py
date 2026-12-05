@@ -204,11 +204,12 @@ def _tipo_party(db: Session) -> int:
     return tid
 
 
-def crea(db: Session, nome: str, chi: list | None = None) -> tuple[Regno, list[dict]]:
+def crea(db: Session, nome: str, chi: list | None = None, *, avvisi_tempo: list | None = None
+         ) -> tuple[Regno, list[dict]]:
     """Un gruppo nuovo (un'organizzazione del primo tipo che fa viaggiare insieme), con i suoi membri. Chi era in un
     altro gruppo dello stesso tipo esclusivo passa a questo. Ritorna (gruppo, spostati: [{nome, da}])."""
     g = _fai(OR.crea, db, _nome(nome), _tipo_party(db))
-    return g, imposta_membri(db, g, chi or [])
+    return g, imposta_membri(db, g, chi or [], avvisi_tempo=avvisi_tempo)
 
 
 def rinomina(db: Session, g: Regno, nome: str) -> Regno:
@@ -216,22 +217,25 @@ def rinomina(db: Session, g: Regno, nome: str) -> Regno:
     return g
 
 
-def imposta_membri(db: Session, g: Regno, chi: list) -> list[dict]:
+def imposta_membri(db: Session, g: Regno, chi: list, *, avvisi_tempo: list | None = None) -> list[dict]:
     """**I membri del gruppo diventano questi** (D125). Chi era in un altro gruppo dello stesso tipo esclusivo passa a
     questo; chi non c'è più esce. Chi esce smette di mantenere gli status che aveva portato e perde quelli che gli
     altri mantenevano su di lui (`status_istanze.controlla_mantenuti`); chi entra riceve ciò che le passive «sempre»
     dei compagni tengono sul gruppo, e porta le sue (`allinea`). Il Master compone: i requisiti d'ingresso non
-    fermano (D331, forzato). Ritorna [{nome, da}] di chi è passato da un altro gruppo."""
+    fermano (D331, forzato). D480: un PG che entra indietro rispetto al presente del gruppo lo raggiunge; uno avanti
+    resta dov'è, e l'avviso per il Master si aggiunge a `avvisi_tempo` (`presenti.allinea_al_gruppo`). Ritorna
+    [{nome, da}] di chi è passato da un altro gruppo."""
     voluti = {(SI.COLONNA[type(p)], p.id): p for p in chi}
     spostati = []
     usciti = []
+    restano: list = []
     for a in OR.righe(db, g):
         k = next((c, getattr(a, c)) for c in SI.MODELLO if getattr(a, c) is not None)
         if k not in voluti:
             usciti.append(OR.portatore_di(db, a))
             db.delete(a)
         else:
-            voluti.pop(k)
+            restano.append(voluti.pop(k))
     db.flush()
     esclusivo = OR.ha(db, g, OR.ESCLUSIVA)
     for p in voluti.values():
@@ -246,6 +250,10 @@ def imposta_membri(db: Session, g: Regno, chi: list) -> list[dict]:
     if voluti:
         allinea(db, g)
     _missioni_cambiate(db, usciti + list(voluti.values()))
+    from . import presenti  # import locale: i presenti leggono l'orologio
+    avvisi = presenti.allinea_al_gruppo(db, g.voce.nome, restano, list(voluti.values()))
+    if avvisi_tempo is not None:
+        avvisi_tempo.extend(avvisi)
     return spostati
 
 

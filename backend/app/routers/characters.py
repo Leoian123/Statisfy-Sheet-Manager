@@ -110,6 +110,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     # la classe scelta è la prima del suo elenco (`pg_classe`), ottenuta al livello 1: le sue dotazioni (le abilità
     # che la classe concede «una volta») arrivano adesso, i suoi tratti valgono da subito
     classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
+    classi.indossa_la_dotazione(db, c, classe.voce_id)  # D485: la dotazione di partenza nasce indossata
     ri = rules_input(c)
     risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
     sessioni.entra(db, c.id)  # D444: un PG creato a sessione aperta è al tavolo

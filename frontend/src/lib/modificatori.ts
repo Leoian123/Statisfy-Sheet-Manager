@@ -14,6 +14,8 @@ export interface Bozza {
   statistica_id: number | null; risorsa_id: number | null; derivata: string; parametro: string; abilita_id: number | null;
   /** solo per `intensita_status` (D112): lo status di cui cambia l'intensità */
   status_id: number | null;
+  /** D477: vale solo contro chi porta questa etichetta; vuoto = contro chiunque */
+  contro_etichetta_id: number | null;
   tipo: TipoMod; valore: string;
   /** il valore non è scritto: è l'intensità della fonte che concede l'abilità (lo status applicato, o il valore
    *  scritto nella concessione di un titolo). D395: allora `valore` è il fattore dell'intensità (vuoto = 1). */
@@ -31,7 +33,8 @@ export function numero(s: string): number | null {
 export function bozzaDa(m: Modificatore | RigaMod): Bozza {
   return {
     id: m.id ?? null, bersaglio_tipo: m.bersaglio_tipo, statistica_id: m.statistica_id ?? null, risorsa_id: m.risorsa_id ?? null,
-    derivata: m.derivata ?? "", parametro: m.parametro ?? "", abilita_id: m.abilita_id ?? null, status_id: m.status_id ?? null, tipo: m.tipo,
+    derivata: m.derivata ?? "", parametro: m.parametro ?? "", abilita_id: m.abilita_id ?? null, status_id: m.status_id ?? null,
+    contro_etichetta_id: m.contro_etichetta_id ?? null, tipo: m.tipo,
     valore: m.valore != null ? dec(m.valore).replace("−", "-") : m.fattore_intensita != null ? dec(m.fattore_intensita).replace("−", "-") : "",
     istanza: m.valore == null,
   };
@@ -40,7 +43,8 @@ export function bozzaDa(m: Modificatore | RigaMod): Bozza {
 /** Una riga nuova: la prima statistica del catalogo, in percentuale. Uguale per ogni abilità (D112). */
 export function bozzaVuota(voc: VocabolarioMod | null): Bozza {
   return { id: null, bersaglio_tipo: "statistica", statistica_id: voc?.statistiche.find((s) => !s.archiviata)?.id ?? null,
-           risorsa_id: null, derivata: "", parametro: "", abilita_id: null, status_id: null, tipo: "aumenta", valore: "", istanza: false };
+           risorsa_id: null, derivata: "", parametro: "", abilita_id: null, status_id: null, contro_etichetta_id: null, tipo: "aumenta",
+           valore: "", istanza: false };
 }
 
 /** I bersagli che indicano un'abilità: la potenza (un miracolo, o tutti) e gli usi per ricarica. */
@@ -54,7 +58,9 @@ export const AIUTO_CONTRIBUTO: Record<ParametroContributo, string> = {
   divisore: "Sostituisce il divisore che ogni formula dà a questa statistica («= 1»: il valore pieno). Un divisore non può essere 0",
 };
 /** I bersagli che partono da un bonus fisso e non da una percentuale: sono numeri di usi o di punti. */
-const DA_SOMMA: BersaglioMod[] = ["usi_ricarica", "costo"];
+const DA_SOMMA: BersaglioMod[] = ["usi_ricarica", "costo", "rigenerazione"];
+/** I bersagli che indicano una risorsa precisa: il massimo e la rigenerazione per tick (D476). */
+const CON_RISORSA: BersaglioMod[] = ["risorsa_max", "rigenerazione"];
 
 /** Cambiando il tipo di bersaglio si svuotano i riferimenti degli altri: una riga ha un solo bersaglio. Il costo
  *  dell'azione parte senza risorsa: vale per ogni costo (D112). */
@@ -62,7 +68,7 @@ export function conBersaglio(b: Bozza, tipo: BersaglioMod, voc: VocabolarioMod |
   const stesso = b.bersaglio_tipo === tipo;
   return { ...b, bersaglio_tipo: tipo,
            statistica_id: CON_STATISTICA.includes(tipo) ? b.statistica_id ?? voc?.statistiche.find((s) => !s.archiviata)?.id ?? null : null,
-           risorsa_id: tipo === "risorsa_max" ? (stesso ? b.risorsa_id : null) ?? voc?.risorse.find((r) => !r.archiviata)?.id ?? null
+           risorsa_id: CON_RISORSA.includes(tipo) ? (stesso ? b.risorsa_id : null) ?? voc?.risorse.find((r) => !r.archiviata)?.id ?? null
              : tipo === "costo" && stesso ? b.risorsa_id : null,
            derivata: tipo === "derivata" ? b.derivata || voc?.derivate[0]?.chiave || "" : "",
            parametro: tipo === "derivata" && stesso ? b.parametro : tipo === "contributo" ? (stesso && b.parametro) || "fattore" : "",
@@ -85,7 +91,7 @@ export function erroreBozze(righe: Bozza[]): string {
     const n = `Modificatore ${i + 1}`;
     if (CON_STATISTICA.includes(b.bersaglio_tipo) && b.statistica_id == null) return `${n}: scegli la statistica.`;
     if (b.bersaglio_tipo === "contributo" && !PARAMETRI_CONTRIBUTO.includes(b.parametro as ParametroContributo)) return `${n}: scegli fattore o divisore.`;
-    if (b.bersaglio_tipo === "risorsa_max" && b.risorsa_id == null) return `${n}: scegli la risorsa.`;
+    if (CON_RISORSA.includes(b.bersaglio_tipo) && b.risorsa_id == null) return `${n}: scegli la risorsa.`;
     if (b.bersaglio_tipo === "derivata" && !b.derivata) return `${n}: scegli il valore derivato.`;
     if (b.bersaglio_tipo === "usi_ricarica" && b.abilita_id == null) return `${n}: scegli l'abilità.`;
     if (b.bersaglio_tipo === "intensita_status" && b.status_id == null) return `${n}: scegli lo status.`;
@@ -99,7 +105,7 @@ export function erroreBozze(righe: Bozza[]): string {
       if (b.tipo === "imposta" && b.parametro === "divisore" && v === 0) return `${n}: un divisore non può essere 0.`;
       if (b.tipo === "imposta" && b.bersaglio_tipo === "usi_ricarica" && v < 1) return `${n}: gli usi per ricarica sono almeno 1.`;
     }
-    const chiave = [b.bersaglio_tipo, b.statistica_id, b.risorsa_id, b.derivata, b.parametro, b.abilita_id, b.status_id, b.tipo].join("|");
+    const chiave = [b.bersaglio_tipo, b.statistica_id, b.risorsa_id, b.derivata, b.parametro, b.abilita_id, b.status_id, b.contro_etichetta_id, b.tipo].join("|");
     if (viste.has(chiave)) return `${n}: è uguale a un altro per bersaglio e tipo. Tienine uno solo.`;
     viste.add(chiave);
   }
@@ -112,10 +118,11 @@ export function righeDa(righe: Bozza[]): RigaMod[] {
     ...(b.id != null ? { id: b.id } : {}), bersaglio_tipo: b.bersaglio_tipo,
     ...(b.bersaglio_tipo === "statistica" ? { statistica_id: b.statistica_id } : {}),
     ...(b.bersaglio_tipo === "contributo" ? { statistica_id: b.statistica_id, parametro: b.parametro } : {}),
-    ...(b.bersaglio_tipo === "risorsa_max" || b.bersaglio_tipo === "costo" ? { risorsa_id: b.risorsa_id } : {}),
+    ...(CON_RISORSA.includes(b.bersaglio_tipo) || b.bersaglio_tipo === "costo" ? { risorsa_id: b.risorsa_id } : {}),
     ...(b.bersaglio_tipo === "derivata" ? { derivata: b.derivata, parametro: b.parametro || null } : {}),
     ...(CON_ABILITA.includes(b.bersaglio_tipo) ? { abilita_id: b.abilita_id } : {}),
     ...(b.bersaglio_tipo === "intensita_status" ? { status_id: b.status_id } : {}),
+    ...(b.contro_etichetta_id != null ? { contro_etichetta_id: b.contro_etichetta_id } : {}),
     tipo: b.tipo, valore: b.istanza ? null : numero(b.valore),
     ...(b.istanza && numero(b.valore) != null && numero(b.valore) !== 1 ? { fattore_intensita: numero(b.valore) } : {}),
   }));
@@ -128,6 +135,7 @@ export function cosaBozza(b: Bozza, voc: VocabolarioMod | null): string {
     return `Contributo di ${voc?.statistiche.find((s) => s.id === b.statistica_id)?.codice ?? "una statistica"}${b.parametro ? `: ${b.parametro}` : ""}`;
   }
   if (b.bersaglio_tipo === "risorsa_max") return `${voc?.risorse.find((r) => r.id === b.risorsa_id)?.codice ?? "risorsa"} max`;
+  if (b.bersaglio_tipo === "rigenerazione") return `Regen ${voc?.risorse.find((r) => r.id === b.risorsa_id)?.codice ?? "risorsa"}`;
   if (b.bersaglio_tipo === "derivata") return (voc?.derivate.find((d) => d.chiave === b.derivata)?.nome ?? (b.derivata || "valore derivato")) + (b.parametro ? `: ${b.parametro}` : "");
   if (b.bersaglio_tipo === "usi_ricarica") {
     const nome = voc?.abilita?.find((a) => a.id === b.abilita_id)?.nome;
@@ -156,7 +164,10 @@ export function testoBozza(b: Bozza, voc: VocabolarioMod | null): string {
   const segno = meno ? "−" : "+";
   const effetto = b.tipo === "imposta" ? `= ${meno ? "−" : ""}${quanto}` : b.tipo === "tetto" ? `≤ ${meno ? "−" : ""}${quanto}`
     : b.tipo === "somma" ? `${segno}${quanto}` : `${segno}${quanto}%`;
-  return `${cosaBozza(b, voc)} ${effetto}`;
+  // D477: «contro «Non-morto»», come il testo del server
+  const contro = b.contro_etichetta_id != null
+    ? ` contro «${voc?.etichette?.find((e) => e.id === b.contro_etichetta_id)?.nome ?? `etichetta ${b.contro_etichetta_id}`}»` : "";
+  return `${cosaBozza(b, voc)} ${effetto}${contro}`;
 }
 
 /** D112: quel bersaglio è fra i valori che un'azione legge per chi agisce? Lo dice il server (`in_azione`); se non

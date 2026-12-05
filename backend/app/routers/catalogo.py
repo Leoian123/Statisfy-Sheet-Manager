@@ -183,6 +183,25 @@ def modifica_etichetta(etichetta_id: int, data: EtichettaModifica, db: Session =
     return _etichette(db, id=etichetta_id)
 
 
+class PortateIn(Corpo):
+    etichette_ids: list[int] = Field(default_factory=list)
+
+
+@router.get("/etichette/portate/{voce_id}")
+def etichette_portate(voce_id: int, db: Session = Depends(get_db)):
+    """D477: le etichette che una voce del catalogo porta (una specie, una razza, uno status): {voce_id, etichette:
+    [id]}. Un bonus «contro» un'etichetta vale contro chi la porta."""
+    return {"voce_id": voce_id, "etichette": etichette.portate(db, [voce_id]).get(voce_id, [])}
+
+
+@router.put("/etichette/portate/{voce_id}")
+def imposta_etichette_portate(voce_id: int, data: PortateIn, db: Session = Depends(get_db)):
+    """D477: le etichette che la voce porta diventano queste (per id; vuoto = nessuna)."""
+    ids = fai(ERRORI, etichette.imposta_portate, db, voce_id, data.etichette_ids)
+    db.commit()
+    return {"voce_id": voce_id, "etichette": ids}
+
+
 @router.post("/etichette/{etichetta_id}/archivia")
 def archivia_etichetta(etichetta_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, etichette.archivia, db, etichetta_id, True)
@@ -471,8 +490,7 @@ TRATTI = ("statistiche", "concessioni", "bonus", "modificatori")  # D137: ciò c
 
 
 class DioIn(Corpo):
-    """Il dio nasce con il suo dominio (D152): `dominio` = il suo nome (vuoto: nessun dominio finché il Master non lo
-    scrive, D466), `dominio_genitore_id`
+    """Il dio nasce con il suo dominio (D152): `dominio` = il suo nome, obbligatorio (D158, D475), `dominio_genitore_id`
     = il dominio da cui deriva, per id (non indicato: quello di Luxor, «Luce»; `null`: da nessuno). `ambito` = ciò su
     cui regna. `affini` = le nature di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di
     testi.
@@ -499,7 +517,7 @@ class DioIn(Corpo):
 class DioModifica(Corpo):
     nome: str | None = Field(None, min_length=1, max_length=120)
     dominio_id: int | None = None
-    # D466: un dio senza dominio lo riceve per nome (come alla creazione); uno che lo ha già lo rinomina con i domini
+    # D475: ogni dio ha il suo dominio; un nome qui è rifiutato (si rinomina con i domini)
     dominio: str | None = Field(None, max_length=120)
     dominio_genitore_id: int | None = None
     epiteto: str | None = Field(None, max_length=120)

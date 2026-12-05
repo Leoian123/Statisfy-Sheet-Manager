@@ -179,7 +179,13 @@ def test_d261_l_orologio_della_campagna_e_chi_lo_muove(client, master, p1):
     assert p["finali"][0]["calendario"]["testo"] == "11 Quarto mese 1844 · 01:00"
     passa(client, master, 2000, (ERIC,))
     p = part(dettaglio(client, master, m["id"]), pid)
-    assert p["finali"][0]["stato"] == "scaduto" and p["secondi_trascorsi"] == 3612
+    # D482: la scadenza della missione di Kelvin si legge al suo presente: il tempo di Eric non la fa scadere
+    assert p["finali"][0]["stato"] == "aperto" and p["secondi_trascorsi"] == 3612
+    ctx = _ok(client.get("/api/tempo/contesti", headers=master))["contesti"][0]["id"]
+    _ok(client.post("/api/tempo/avanza", json={"char_ids": [KELVIN], "secondi": 2000, "contesto_id": ctx,
+                                               "muove_orologio": False}, headers=master))
+    p = part(dettaglio(client, master, m["id"]), pid)
+    assert p["finali"][0]["stato"] == "scaduto"  # Kelvin ha vissuto fino a oltre la scadenza
     # il Master ridà tempo: la nuova scadenza parte da adesso
     fid = p["finali"][0]["id"]
     _ok(client.patch(f"{M}/finali/{fid}", json={"secondi_rimasti": 60}, headers=master))
@@ -398,7 +404,8 @@ def test_d267_condividere_solo_cio_che_si_conosce(client, master, p1, p2):
     assert [(x["testo"], x["conteggio"], x["spuntato"]) for x in pe["obiettivi"]] == [
         ("Trova il patto", 0, False), ("Chi l'ha firmato", 0, False)]
     assert [f["titolo"] for f in pe["finali"]] == ["Il patto rotto"]
-    assert pe["finali"][0]["scade_a"] == T0 + 500 and pe["finali"][0]["secondi_rimasti"] == 400  # la stessa scadenza
+    # la stessa scadenza; D482: i secondi che restano al presente di Eric, che non ha vissuto i 100 secondi di Kelvin
+    assert pe["finali"][0]["scade_a"] == T0 + 500 and pe["finali"][0]["secondi_rimasti"] == 500
     # il Master vede tutto: ciò che Kelvin non conosceva arriva come segreto non rivelato. Riscritto al passo 1c
     # (D274): un segreto resta un segreto, rivelato per Eric perché Kelvin lo conosceva (prima arrivava non segreto)
     pm = part(dettaglio(client, master, m["id"]), nata)

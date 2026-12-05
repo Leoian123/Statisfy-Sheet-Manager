@@ -321,7 +321,10 @@ def test_creation_delivers_the_class_starting_equipment(client, p2):
     assert sorted(x["nome"] for x in oggetti) == sorted(["Bastone di Frassino", "Grimorio Basilare", "Vesti di Stoffa",
                                                          *KIT_COMUNE])
     bastone = next(x for x in oggetti if x["nome"] == "Bastone di Frassino")
-    assert bastone["slot"] == [["manoPrincipale", "manoSecondaria"]] and bastone["indossata"] == []
+    # D485 (revisione 0109): la dotazione nasce indossata; il Grimorio non trova mani libere e resta in borsa
+    assert bastone["slot"] == [["manoPrincipale", "manoSecondaria"]] and bastone["indossata"] == ["manoPrincipale", "manoSecondaria"]
+    assert next(x for x in oggetti if x["nome"] == "Vesti di Stoffa")["indossata"] == ["torso"]
+    assert next(x for x in oggetti if x["nome"] == "Grimorio Basilare")["indossata"] == []
     with SessionLocal() as db:
         assert not hasattr(Classe, "equip_iniziale")
 

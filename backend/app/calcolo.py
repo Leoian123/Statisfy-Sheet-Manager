@@ -67,15 +67,18 @@ RISCHIO_BACKLASH = "rischio_backlash"
 # D433: il tempo di lancio di un incantesimo, in turni, di chi lancia (la base è la regola, `rules.cast_turns`). Nessuna
 # colonna di bersaglio: «lancio istantaneo» è una passiva con `imposta 1`
 TEMPO_LANCIO = "tempo_lancio"
+# D476: la rigenerazione di una risorsa (`risorsa_id`), a ogni scatto della sua regola: quanto rende per turno o per
+# minuto, come la regola di quel contesto (`rules.regen_per_tick`). «+3 Regen Mana» = `somma 3`
+RIGENERAZIONE = "rigenerazione"
 BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO,
-            RISCHIO_BACKLASH, TEMPO_LANCIO)
+            RISCHIO_BACKLASH, TEMPO_LANCIO, RIGENERAZIONE)
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale",
              "tetto": "al massimo (tetto)"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",
                  "potenza": "Potenza dei miracoli", USI_RICARICA: "Usi per ricarica di un'abilità",
                  COSTO: "Costo dell'azione", INTENSITA_STATUS: "Intensità di uno status applicato",
                  CONTRIBUTO: "Contributo di una statistica", RISCHIO_BACKLASH: "Rischio di backlash",
-                 TEMPO_LANCIO: "Tempo di lancio (turni)"}
+                 TEMPO_LANCIO: "Tempo di lancio (turni)", RIGENERAZIONE: "Rigenerazione di una risorsa"}
 # Le origini che nascono da uno status addosso al portatore: in uno scontro il motore le ricalcola dallo stato
 ORIGINI_STATUS = ("status", "istanza_status")
 
@@ -192,7 +195,19 @@ def condizione_vera(condizione: Mapping | None, in_uso: Iterable[int] | None) ->
     return condizione is None or condizione.get("abilita_id") in set(in_uso or ())
 
 
-def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = None) -> list[dict]:
+def motivo_contro(nome: Any) -> str:
+    """Perché una riga che vale contro un'etichetta adesso non vale (D477)."""
+    return f"vale solo contro un bersaglio «{nome}»"
+
+
+def contro_vera(contro: Mapping | None, etichette_bersaglio: Iterable[int] | None) -> bool:
+    """**La riga vale contro questo bersaglio (D477)?** `contro` = {etichetta_id, nome} oppure None; senza, sempre.
+    Con un'etichetta, solo se il bersaglio la porta (`etichette_bersaglio`: None = nessun bersaglio, la scheda)."""
+    return contro is None or (etichette_bersaglio is not None and contro.get("etichetta_id") in set(etichette_bersaglio))
+
+
+def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = None,
+                 etichette_bersaglio: Iterable[int] | None = None) -> list[dict]:
     """I modificatori di un portatore **per ciò che sta facendo** (D112). `in_uso` = le definizioni delle abilità in
     uso con tutti i loro antenati (l'abilità usata, i nodi scelti e le loro catene: `uso.paradigma`, `attivi`); vuoto
     = nessuna azione (la scheda). **È l'unico punto che decide se una riga vale.** Una riga la cui `condizione` d'uso
@@ -200,12 +215,16 @@ def nel_contesto(mods: Iterable[Mapping] | None, in_uso: Iterable[int] | None = 
     la mostra. Una riga senza condizione resta com'è. Si può richiamare su un elenco già passato di qui, con un
     altro contesto: ogni riga si rilegge da capo."""
     attivi = set(in_uso or ())
+    bersaglio = set(etichette_bersaglio) if etichette_bersaglio is not None else None
     out = []
     for m in mods or []:
-        condizione = m.get("condizione")
+        condizione, contro = m.get("condizione"), m.get("contro")
         if condizione is not None and not condizione_vera(condizione, attivi):
             out.append({**m, "tace": motivo_condizione(condizione.get("nome"))})
-        elif condizione is not None:
+        elif contro is not None and not contro_vera(contro, bersaglio):
+            # D477: contro un'etichetta vale solo davanti a chi la porta; sulla scheda, dove non c'è un bersaglio, tace
+            out.append({**m, "tace": motivo_contro(contro.get("nome"))})
+        elif condizione is not None or contro is not None:
             out.append({k: v for k, v in m.items() if k != "tace"})
         else:
             out.append(dict(m))
@@ -234,6 +253,11 @@ def per_contributo(mods: Iterable[Mapping] | None, stat_id: int | None, parametr
         return []
     return [m for m in mods or [] if m.get("bersaglio_tipo") == CONTRIBUTO and m.get("statistica_id") == stat_id
             and m.get("parametro") == parametro]
+
+
+def per_rigenerazione(mods: Iterable[Mapping] | None, risorsa_id: int | None) -> list[dict]:
+    """I modificatori della rigenerazione di quella risorsa (D476), a ogni scatto della sua regola."""
+    return [m for m in mods or [] if m.get("bersaglio_tipo") == RIGENERAZIONE and m.get("risorsa_id") == risorsa_id]
 
 
 def per_risorsa(mods: Iterable[Mapping] | None, risorsa_id: int | None) -> list[dict]:
@@ -390,7 +414,8 @@ def da_status(righe: Iterable[Mapping], *, nome: str, status_id: int | None, sta
                     "risorsa_id": r.get("risorsa_id"), "derivata": r.get("derivata"),
                     "parametro": r.get("parametro") or None, "abilita_id": r.get("abilita_id"), "istanza_id": None,
                     "ordine": list(ordine or ["", 0]),
-                    "origine": {"tipo": "status", "id": status_id, "nome": etichetta, "istanza": istanza}})
+                    "origine": {"tipo": "status", "id": status_id, "nome": etichetta, "istanza": istanza},
+                    **({"contro": dict(r["contro"])} if r.get("contro") else {})})  # D477
     return out
 
 

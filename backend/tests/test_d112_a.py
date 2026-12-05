@@ -314,7 +314,7 @@ def test_the_cost_and_status_intensity_selectors():
 
 def test_the_vocabulary_of_the_code_and_of_the_models_is_the_same():
     from app import models
-    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI) | {"contributo", "rischio_backlash", "tempo_lancio"}  # D113: la 0037 aggiunge `contributo`; D391: la 0095 `rischio_backlash`; D433: la 0103 `tempo_lancio`
+    assert set(calcolo.BERSAGLI) == set(models._BERSAGLI_MODIFICATORE) == set(revisione().BERSAGLI) | {"contributo", "rischio_backlash", "tempo_lancio", "rigenerazione"}  # D113: la 0037 aggiunge `contributo`; D391: la 0095 `rischio_backlash`; D433: la 0103 `tempo_lancio`; D476: la 0109 `rigenerazione`
     assert set(calcolo.NOMI_BERSAGLI) == set(calcolo.BERSAGLI)
     assert set(MOD.RigaIn.model_fields["bersaglio_tipo"].annotation.__args__) == set(calcolo.BERSAGLI)
 

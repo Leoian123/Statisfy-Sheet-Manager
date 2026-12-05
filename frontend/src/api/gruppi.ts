@@ -13,6 +13,8 @@ export interface Gruppi {
   portatori: Record<TipoPortatore, { id: number; nome: string }[]>;
   /** chi era in un altro gruppo ed è passato a questo (un portatore sta in un gruppo solo) */
   spostati?: { nome: string; da: string }[];
+  /** D480: chi è entrato a un presente diverso da quello del gruppo (avanti: resta dov'è e decide il Master) */
+  tempo?: { pg: { id: number; nome: string }; presente: number; presente_gruppo: number | null; testo: string }[];
   /** ciò che le passive «sempre» hanno portato sui compagni */
   arrivati?: { portatore: string; nome: string }[];
   id?: number;

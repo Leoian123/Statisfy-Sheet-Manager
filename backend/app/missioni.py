@@ -148,6 +148,17 @@ def _ora_gioco(db: Session) -> int:
     return tempo.ora_di_gioco(db)
 
 
+def _ora_della(db: Session, p: MissionePartecipazione | None, orologio: int | None = None) -> int:
+    """**L'ora a cui si leggono le scadenze di una partecipazione** (D482): il presente del PG che la tiene (D468);
+    per un'organizzazione (o un modello), l'orologio della campagna. `orologio` = l'ora della campagna già letta."""
+    if p is not None and p.pg_id is not None:
+        from . import presenti  # import locale: presenti legge l'orologio
+        ora = presenti.presente_di_id(db, p.pg_id)
+        if ora is not None:
+            return ora
+    return _ora_gioco(db) if orologio is None else orologio
+
+
 def _calendario(db: Session, secondi: int | None) -> dict | None:
     """Un'ora di gioco letta dai calendari (D261, D380: app/tempo.py, `calendario`)."""
     from . import tempo
@@ -766,7 +777,8 @@ def _stato_finale(f: MissioneFinale) -> str:
 
 
 def _secondi_rimasti(f: MissioneFinale, ora: int) -> int | None:
-    """Quanto manca alla scadenza, dall'orologio della campagna (D261); None senza scadenza o per un modello."""
+    """Quanto manca alla scadenza, dall'ora data (D261; il presente del PG che tiene la partecipazione, D482); None
+    senza scadenza o per un modello."""
     return inneschi.rimasti(f.scade_a, ora)  # il nucleo comune degli inneschi (D302)
 
 
@@ -776,6 +788,8 @@ def _finale_api(db: Session, f: MissioneFinale, missioni_note=None, ora: int | N
     if succ is not None and missioni_note is not None and succ.id not in missioni_note:
         succ = None  # il giocatore non sa nulla della missione successiva che non conosce
     ora = _ora_gioco(db) if ora is None else ora
+    if f.partecipazione_id is not None:  # D482: al presente del PG che la tiene
+        ora = _ora_della(db, db.get(MissionePartecipazione, f.partecipazione_id), ora)
     return {"id": f.id, "titolo": f.titolo, "descrizione": f.descrizione, "ordine": f.ordine,
             "fallimento": f.fallimento, "committente": _committente_api(db, f), "segreto": f.segreto,
             "rivelato": f.rivelato_at is not None, "scadenza_s": f.scadenza_s, "scade_a": f.scade_a,
@@ -1331,6 +1345,7 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
                                **{colonna: t.id})
     db.add(p)
     db.flush()
+    presente = _ora_della(db, p, adesso)  # D482: le scadenze partono dal presente del PG che la prende
     sorgente = {"missione_id": m.id} if da is None else {"partecipazione_id": da.id}
 
     def segreto(el) -> bool:  # D267: ciò che chi condivide non conosce arriva come un segreto non rivelato
@@ -1361,7 +1376,7 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
         copie[o.id] = c.id
         _copia_reputazioni(db, _reputazioni(db, obiettivo_id=o.id), obiettivo_id=c.id)
     for f in finali_di(db, **sorgente):
-        scade = (adesso + f.scadenza_s if f.scadenza_s is not None else None) if da is None else f.scade_a
+        scade = (presente + f.scadenza_s if f.scadenza_s is not None else None) if da is None else f.scade_a
         c = MissioneFinale(partecipazione_id=p.id, ordine=f.ordine, titolo=f.titolo, descrizione=f.descrizione,
                            fallimento=f.fallimento, committente_pg_id=f.committente_pg_id,
                            committente_npc_id=f.committente_npc_id, committente_mondo=f.committente_mondo,
@@ -1730,7 +1745,7 @@ def aggiungi_finale(db: Session, dati: FinaleIn) -> MissioneFinale:
     f = MissioneFinale(**prop, ordine=_prossimo(db, MissioneFinale, prop), titolo=_titolo(dati.titolo),
                        descrizione=_testo_pulito(dati.descrizione), fallimento=dati.fallimento, segreto=dati.segreto,
                        scadenza_s=dati.scadenza_s,
-                       scade_a=(_ora_gioco(db) + dati.scadenza_s
+                       scade_a=(_ora_della(db, db.get(MissionePartecipazione, prop["partecipazione_id"])) + dati.scadenza_s
                                 if "partecipazione_id" in prop and dati.scadenza_s is not None else None),
                        apre_missione_id=_apre(db, dati.apre_missione_id))
     _imposta_committente(db, f, dati.committente)
@@ -1749,7 +1764,8 @@ def modifica_finale(db: Session, f: MissioneFinale, dati: FinaleModifica) -> Mis
     rimasti = scade adesso."""
     _aperto(db, f)
     campi = dati.model_fields_set
-    adesso = _ora_gioco(db)
+    adesso = _ora_della(db, db.get(MissionePartecipazione, f.partecipazione_id)
+                        if f.partecipazione_id is not None else None)  # D482
     if "titolo" in campi and dati.titolo is not None:
         f.titolo = _titolo(dati.titolo)
     if "descrizione" in campi:
@@ -1832,41 +1848,61 @@ def _scadenze(db: Session, adesso: int, pars: list[MissionePartecipazione] | Non
     """**Le scadenze si leggono dall'orologio della campagna** (D248, D261): un finale aperto di una partecipazione
     aperta la cui ora di scadenza è arrivata è scaduto; si chiude solo lui (niente fallisce da solo). È la reazione
     all'orologio (`tempo.registra_orologio`): scatta ogni volta che l'orologio si muove, per tutti allo stesso modo;
-    si valuta anche quando il Master cambia una scadenza o apre una partecipazione (`pars`: solo quelle)."""
-    if pars is None:
-        q = (select(MissioneFinale).join(MissionePartecipazione,
-                                         MissionePartecipazione.id == MissioneFinale.partecipazione_id)
-             .where(MissionePartecipazione.stato == APERTA, MissioneFinale.scade_a.is_not(None),
-                    MissioneFinale.scade_a <= adesso, MissioneFinale.scaduto_at.is_(None),
-                    MissioneFinale.raggiunto_at.is_(None)))
-        fins = list(db.scalars(q))
-    else:
-        fins = [f for p in pars if p is not None and p.stato == APERTA for f in finali_di(db, partecipazione_id=p.id)
-                if f.scade_a is not None and f.scade_a <= adesso and not f.scaduto_at and not f.raggiunto_at]
+    si valuta anche quando il Master cambia una scadenza o apre una partecipazione (`pars`: solo quelle). **D482**:
+    la partecipazione di un PG si legge al presente del PG (`_ora_della`), non all'orologio: scatta anche quando il
+    presente del PG si muove (`presenti.avanza`, `indietro`)."""
     ora = _ora()
-    for f in fins:
-        f.scaduto_at = ora
+    for f, p in _aperti_con_scadenza(db, pars, scaduti=False):
+        if f.scade_a <= _ora_della(db, p, adesso):
+            f.scaduto_at = ora
     db.flush()
 
 
-def _riaperti(db: Session, adesso: int) -> list[MissioneFinale]:
-    """I finali scaduti di partecipazioni aperte la cui ora di scadenza è tornata nel futuro (l'orologio è andato
-    indietro: D269, D270). Un finale raggiunto o di una partecipazione chiusa non è fra loro."""
-    q = (select(MissioneFinale).join(MissionePartecipazione,
-                                     MissionePartecipazione.id == MissioneFinale.partecipazione_id)
+def _aperti_con_scadenza(db: Session, pars: list | None, *, scaduti: bool) -> list[tuple]:
+    """[(finale, partecipazione)] dei finali non raggiunti con una scadenza, nelle partecipazioni aperte (`pars`:
+    solo quelle), scaduti o no."""
+    q = (select(MissioneFinale, MissionePartecipazione)
+         .join(MissionePartecipazione, MissionePartecipazione.id == MissioneFinale.partecipazione_id)
          .where(MissionePartecipazione.stato == APERTA, MissioneFinale.scade_a.is_not(None),
-                MissioneFinale.scade_a > adesso, MissioneFinale.scaduto_at.is_not(None),
-                MissioneFinale.raggiunto_at.is_(None)))
-    return list(db.scalars(q))
+                MissioneFinale.raggiunto_at.is_(None),
+                MissioneFinale.scaduto_at.is_not(None) if scaduti else MissioneFinale.scaduto_at.is_(None)))
+    if pars is not None:
+        ids = [p.id for p in pars if p is not None]
+        if not ids:
+            return []
+        q = q.where(MissionePartecipazione.id.in_(ids))
+    return list(db.execute(q.order_by(MissioneFinale.id)).all())
+
+
+def _riaperti(db: Session, adesso: int, pars: list | None = None) -> list[MissioneFinale]:
+    """I finali scaduti di partecipazioni aperte la cui ora di scadenza è tornata nel futuro (l'orologio è andato
+    indietro: D269, D270; o il presente del PG che la tiene, D482). Un finale raggiunto o di una partecipazione
+    chiusa non è fra loro."""
+    return [f for f, p in _aperti_con_scadenza(db, pars, scaduti=True) if f.scade_a > _ora_della(db, p, adesso)]
 
 
 def _all_orologio(db: Session, adesso: int) -> None:
     """**La reazione all'orologio** (D248, D261, D269, D270): dice come stanno le scadenze a quell'ora, nei due versi.
     Avanti: un finale aperto la cui ora è passata scade. Indietro (il Master regola l'orologio, «Annulla» di uno
     scontro): un finale scaduto la cui ora torna nel futuro si riapre, con l'avviso da rivedere. Solo nelle
-    partecipazioni aperte: ciò che il Master ha chiuso resta chiuso (scelta 3898)."""
+    partecipazioni aperte: ciò che il Master ha chiuso resta chiuso (scelta 3898). D482: le partecipazioni di un PG
+    all'ora del suo presente."""
     _scadenze(db, adesso)
     for f in _riaperti(db, adesso):
+        f.scaduto_at, f.scadenza_vista = None, False
+    db.flush()
+
+
+def presenti_mossi(db: Session, pg_ids: list[int]) -> None:
+    """D482: il presente di questi PG si è mosso (vivere, «Annulla», raggiungere il gruppo): le scadenze delle loro
+    partecipazioni si rileggono al nuovo presente, nei due versi."""
+    pars = list(db.scalars(select(MissionePartecipazione).where(MissionePartecipazione.stato == APERTA,
+                                                                MissionePartecipazione.pg_id.in_(list(pg_ids)))))
+    if not pars:
+        return
+    adesso = _ora_gioco(db)
+    _scadenze(db, adesso, pars)
+    for f in _riaperti(db, adesso, pars):
         f.scaduto_at, f.scadenza_vista = None, False
     db.flush()
 
@@ -1875,7 +1911,8 @@ def scadenze_attraversate(db: Session, da: int, a: int) -> list[dict]:
     """**L'avviso del Master che regola l'orologio** (D269): le scadenze che passare dall'ora `da` all'ora `a`
     attraversa, nelle partecipazioni aperte. Avanti: i finali aperti la cui ora arriva (`scade`); indietro: i finali
     scaduti la cui ora torna nel futuro (`riapre`). [{effetto, missione_id, missione, partecipazione_id, titolare,
-    finale_id, finale, scade_a}]."""
+    finale_id, finale, scade_a}]. D482: la partecipazione di un PG solo se il suo presente è all'orologio (lo segue,
+    D468)."""
     if a == da:
         return []
     q = (select(MissioneFinale, MissionePartecipazione)
@@ -1888,6 +1925,8 @@ def scadenze_attraversate(db: Session, da: int, a: int) -> list[dict]:
         q, effetto = q.where(MissioneFinale.scaduto_at.is_not(None), MissioneFinale.scade_a > a), "riapre"
     out = []
     for f, p in db.execute(q.order_by(MissioneFinale.scade_a, MissioneFinale.id)).all():
+        if _ora_della(db, p, da) != da:  # D482: il presente del PG non è all'orologio, non segue la correzione
+            continue
         out.append({"effetto": effetto, "missione_id": p.missione_id, "missione": p.missione_titolo,
                     "partecipazione_id": p.id, "titolare": _titolare_api(db, p)["nome"], "finale_id": f.id,
                     "finale": f.titolo, "scade_a": f.scade_a, "calendario": _calendario(db, f.scade_a)})

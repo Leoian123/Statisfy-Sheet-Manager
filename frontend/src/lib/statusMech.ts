@@ -33,10 +33,15 @@ export function nomeStatus(cat: CatalogoStatus | null | undefined, v: string | n
   return (id != null && cat?.[String(id)]?.nome) || (v == null ? "" : String(v));
 }
 
+/** Il gruppo di uno status nei menu, per polarità (D466, D479: anche i neutri). */
+export function gruppoStatus(s: Pick<StatusDef, "polarita">): string {
+  return s.polarita === "buono" ? "Positivi" : s.polarita === "cattivo" ? "Negativi" : "Neutri";
+}
+
 /** Le opzioni del menu con ricerca: valore = l'id come testo, nome e altri nomi per cercare, raggruppati per polarità. Un
  *  abbozzo (D356) lo dice nel dettaglio. */
 export function opzioniStatus(cat: CatalogoStatus): Opzione[] {
-  const gruppo = (s: StatusDef) => (s.polarita === "buono" ? "Positivi" : "Negativi");
+  const gruppo = gruppoStatus;
   return Object.values(cat)
     .slice()
     .sort((a, b) => gruppo(a).localeCompare(gruppo(b), "it") || a.nome.localeCompare(b.nome, "it"))

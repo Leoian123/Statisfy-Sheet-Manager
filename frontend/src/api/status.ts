@@ -47,9 +47,9 @@ export function durataDi(s: Pick<StatusAddosso, "durata_s" | "finche_origine" | 
 
 export const statusApi = {
   catalogo: () => request<{ status: StatusDef[] }>("GET", "/status"),
-  /** D356: lo status nasce al volo dall'editor delle meccaniche, abbozzo, con nome e polarità (solo Master).
-   *  La risposta è il catalogo, con `id` = lo status nato. */
-  creaAbbozzo: (nome: string, polarita: "buono" | "cattivo") =>
+  /** D356: lo status nasce al volo dall'editor delle meccaniche, abbozzo, dal solo nome (solo Master). D479: neutro
+   *  se la polarità non si scrive; il Master la corregge nel catalogo. La risposta è il catalogo, con `id` = lo status nato. */
+  creaAbbozzo: (nome: string, polarita: StatusDef["polarita"] = "neutro") =>
     request<{ id: number; status: StatusDef[] }>("POST", "/status", { nome, polarita, abbozzo: true }),
   addosso: (tipo: TipoPortatore, id: number) => request<Addosso>("GET", `/status/portatori/${tipo}/${id}`),
   /** D362: le sole maledizioni addosso a un PG, un PNG o un esemplare, come la tab «Maledizioni» */

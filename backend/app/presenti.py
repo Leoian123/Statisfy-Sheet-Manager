@@ -18,6 +18,10 @@
   già toccato più avanti di T (o su un PG che ha già vissuto più avanti) lascia una riga in `contatto_tempo`. L'azione
   è già avvenuta: non si vieta mai. Il Master decide (`decidi`): accettarla nel canone, un paradosso, un backlash di
   Tempus della fascia che sceglie (lo status della fascia, D391).
+- **D481**: il contatto nasce anche dai regni e dai luoghi (i possedimenti) toccati, dall'oggetto passato di mano e
+  dalle letture (`osserva`: il PG guarda un'entità; il tocco resta nel registro con `modo` «lettura», il registro
+  minimo delle osservazioni). **D480**: un PG che entra in un gruppo a un presente diverso: chi è indietro raggiunge il
+  presente del gruppo; chi è avanti resta dov'è e il Master riceve un avviso (`allinea_al_gruppo`).
 - **Gli eventi con partecipanti** (D474): quando il presente di un partecipante arriva all'inizio dell'evento e un
   altro è ancora indietro, un avviso propone di fermare chi è avanti e di mettere in pari chi è indietro
   (`avvisi_eventi`, calcolati in lettura come gli avvisi degli inneschi).
@@ -33,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from . import memo, regole, rules
 from .models import (Character, ContattoTempo, CreaturaIstanza, EventoPartecipante, Innesco, Npc, OggettoIstanza,
-                     Regno, TempoVissuto, ToccoTempo)
+                     Possedimento, Regno, TempoVissuto, ToccoTempo)
 
 FLAG_FERMO = "fermo_nel_tempo"
 GIORNO = 86400
@@ -41,9 +45,10 @@ NOTA_MAX = 500
 SCELTE = ("canone", "paradosso", "backlash")
 # l'entità condivisa che un PG tocca, per tipo: la colonna di `tocco_tempo` e di `contatto_tempo`, e il nome nell'API
 COLONNA = {Character: "su_pg_id", Npc: "su_npc_id", CreaturaIstanza: "su_creatura_id",
-           OggettoIstanza: "su_oggetto_id", Regno: "su_regno_id"}
+           OggettoIstanza: "su_oggetto_id", Regno: "su_regno_id", Possedimento: "su_possedimento_id"}
 TIPO = {"su_pg_id": "pg", "su_npc_id": "npc", "su_creatura_id": "creatura", "su_oggetto_id": "oggetto",
-        "su_regno_id": "regno"}
+        "su_regno_id": "regno", "su_possedimento_id": "luogo"}  # D481: un luogo è un possedimento
+TOCCO, LETTURA = "tocco", "lettura"
 
 
 class PresenteNonValido(ValueError):
@@ -104,12 +109,13 @@ def fermi(db: Session) -> set[int]:
                                                             StatusIstanza.pg_id.is_not(None))))
 
 
-def avanza(db: Session, pgs: list[Character], secondi: int) -> list[Character]:
-    """D469: i PG vivono `secondi`: il loro presente avanza. Chi è fermo (D471) non vive tempo: resta dov'è. Ritorna i
-    PG il cui presente si è mosso."""
+def avanza(db: Session, pgs: list[Character], secondi: int, *, anche_fermi: bool = False) -> list[Character]:
+    """D469: i PG vivono `secondi`: il loro presente avanza. Chi è fermo (D471) non vive tempo: resta dov'è, tranne
+    nei round di uno scontro già aperto (`anche_fermi`, D483: il fermo non ferma uno scontro). Ritorna i PG il cui
+    presente si è mosso."""
     if not pgs:
         return []
-    fe = fermi(db)
+    fe = set() if anche_fermi else fermi(db)
     mossi = []
     for pg in pgs:
         if pg.id is None or pg.id in fe:
@@ -118,7 +124,15 @@ def avanza(db: Session, pgs: list[Character], secondi: int) -> list[Character]:
         r.ora = int(r.ora) + int(secondi)
         mossi.append(pg)
     db.flush()
+    _scadenze(db, [p.id for p in mossi])
     return mossi
+
+
+def _scadenze(db: Session, pg_ids: list[int]) -> None:
+    """D482: le scadenze delle missioni dei PG il cui presente si è mosso si rileggono al nuovo presente."""
+    if pg_ids:
+        from . import missioni  # import locale: le missioni leggono i presenti
+        missioni.presenti_mossi(db, pg_ids)
 
 
 def indietro(db: Session, pg_ids: list[int], secondi: int) -> None:
@@ -129,6 +143,60 @@ def indietro(db: Session, pg_ids: list[int], secondi: int) -> None:
             r = riga(db, pg)
             r.ora = max(0, int(r.ora) - int(secondi))
     db.flush()
+    _scadenze(db, list(pg_ids))
+
+
+def allinea_al_gruppo(db: Session, nome: str, restano: list, entrano: list) -> list[dict]:
+    """**D480: un PG entra in un gruppo a un presente diverso.** Il presente del gruppo è quello comune dei PG che ne
+    erano già membri. Chi entra ed è indietro lo raggiunge: vive il tempo che gli manca riposando (il contesto del
+    riposo, come il tempo pigro di D388), senza muovere l'orologio. Chi entra ed è avanti resta dov'è: decide il
+    Master, e riceve un avviso. Se i membri di prima divergono (o non ci sono PG), nessun presente comune: chi entra
+    resta al suo, con un avviso se i presenti differiscono. Ritorna gli avvisi [{pg {id, nome}, presente, presente_
+    gruppo, testo}] (vuoto: niente da dire)."""
+    from . import risorse, tempo  # import locali: tempo usa questo modulo
+    entrano = [p for p in entrano if isinstance(p, Character) and p.id is not None]
+    restano = [p for p in restano if isinstance(p, Character) and p.id is not None]
+    if not entrano or not restano:
+        return []
+    ore = {presente(db, p) for p in restano}
+    avvisi: list[dict] = []
+    if len(ore) > 1:
+        for pg in entrano:
+            avvisi.append({"pg": {"id": pg.id, "nome": pg.name}, "presente": presente(db, pg), "presente_gruppo": None,
+                           "testo": f"«{nome}»: i presenti dei membri non coincidono; {pg.name} entra e resta al suo "
+                                    "presente. Decide il Master."})
+        return avvisi
+    gruppo = ore.pop()
+    fe = fermi(db)
+    for pg in entrano:
+        t = presente(db, pg)
+        if t == gruppo:
+            continue
+        base = {"pg": {"id": pg.id, "nome": pg.name}, "presente": t, "presente_gruppo": gruppo}
+        if t > gruppo:
+            avvisi.append({**base, "testo": f"«{nome}»: {pg.name} è avanti rispetto al gruppo di "
+                                            f"{_durata(t - gruppo)}"
+                                            ". Resta dov'è: decide il Master (fermarlo, o portare avanti il gruppo)."})
+            continue
+        riposo = risorse.contesto_riposo(db)
+        if pg.id in fe or riposo is None:
+            perche = "è fermo nel tempo" if pg.id in fe else "manca il contesto del riposo"
+            avvisi.append({**base, "testo": f"«{nome}»: {pg.name} è indietro rispetto al gruppo di "
+                                            f"{_durata(gruppo - t)} ma {perche}: resta dov'è. Decide il Master."})
+            continue
+        tempo.avanza_tempo(db, [pg], gruppo - t, riposo["id"])
+    return avvisi
+
+
+def _durata(secondi: int) -> str:
+    """«2 giorni e 3 ore», per gli avvisi."""
+    g, resto = divmod(int(secondi), GIORNO)
+    h, resto = divmod(resto, 3600)
+    m = resto // 60
+    parti = [f"{g} giorn{'o' if g == 1 else 'i'}" if g else "", f"{h} or{'a' if h == 1 else 'e'}" if h else "",
+             f"{m} minut{'o' if m == 1 else 'i'}" if m and not g else ""]
+    parti = [x for x in parti if x]
+    return " e ".join(parti) if parti else f"{int(secondi)} secondi"
 
 
 def segui_orologio(db: Session, prima: int, ora: int) -> None:
@@ -310,51 +378,72 @@ def _colonna(ent) -> str | None:
     return next((c for m, c in COLONNA.items() if isinstance(ent, m)), None)
 
 
-def tocca(db: Session, pg: Character, entita: list) -> list[ContattoTempo]:
-    """**Il PG agisce sulle entità condivise** `entita` (PG, PNG, esemplari, copie di oggetti, regni): ogni entità che
-    un altro PG ha toccato più avanti del presente di chi agisce, o un PG che ha già vissuto più avanti, è un contatto
-    (un avviso per il Master, mai un divieto). Poi il PG le ha toccate al suo presente. Ritorna i contatti nuovi o
+def _id_entita(ent) -> int | None:
+    """L'id con cui `tocco_tempo` indica l'entità: il regno per la sua voce, le altre per il loro id."""
+    return ent.voce_id if isinstance(ent, Regno) else ent.id
+
+
+def tocca(db: Session, pg: Character, entita: list, *, modo: str = TOCCO) -> list[ContattoTempo]:
+    """**Il PG agisce sulle entità condivise** `entita` (PG, PNG, esemplari, copie di oggetti, regni, luoghi): ogni
+    entità che un altro PG ha toccato (o letto) più avanti del presente di chi agisce, o un PG che ha già vissuto più
+    avanti, è un contatto (un avviso per il Master, mai un divieto). Poi il PG le ha toccate al suo presente.
+    `modo` = «lettura» se il PG le guarda soltanto (D481, `osserva`): il contatto lo dice. Ritorna i contatti nuovi o
     aggiornati."""
     if pg is None or pg.id is None:
         return []
+    if modo not in (TOCCO, LETTURA):
+        raise PresenteNonValido(f"Modo «{modo}» sconosciuto.")
     t = presente(db, pg)
     out: list[ContattoTempo] = []
     visti = set()
     for ent in entita:
         col = _colonna(ent)
-        if col is None or ent.id is None or ent is pg or (col, ent.id) in visti:
+        eid = _id_entita(ent) if col is not None else None
+        if col is None or eid is None or ent is pg or (col, eid) in visti:
             continue
-        visti.add((col, ent.id))
+        visti.add((col, eid))
         altri: dict[int, int] = {}
         if isinstance(ent, Character):
             oltre = presente(db, ent)
             if oltre > t:
                 altri[ent.id] = oltre
-        for r in db.scalars(select(ToccoTempo).where(getattr(ToccoTempo, col) == ent.id,
+        for r in db.scalars(select(ToccoTempo).where(getattr(ToccoTempo, col) == eid,
                                                      ToccoTempo.pg_id != pg.id, ToccoTempo.ora > t)):
             altri[r.pg_id] = max(altri.get(r.pg_id, 0), int(r.ora))
         for altro, ora in altri.items():
-            out.append(_contatto(db, pg, t, altro, ora, col, ent.id))
-        mio = db.scalar(select(ToccoTempo).where(getattr(ToccoTempo, col) == ent.id, ToccoTempo.pg_id == pg.id))
+            out.append(_contatto(db, pg, t, altro, ora, col, eid, modo))
+        mio = db.scalar(select(ToccoTempo).where(getattr(ToccoTempo, col) == eid, ToccoTempo.pg_id == pg.id))
         if mio is None:
-            db.add(ToccoTempo(pg_id=pg.id, ora=t, **{col: ent.id}))
-        elif mio.ora < t:
-            mio.ora = t
+            db.add(ToccoTempo(pg_id=pg.id, ora=t, modo=modo, **{col: eid}))
+        else:
+            mio.ora = max(int(mio.ora), t)
+            if modo == TOCCO:  # toccata almeno una volta: non è più solo letta
+                mio.modo = TOCCO
     db.flush()
     return out
 
 
-def _contatto(db: Session, pg: Character, t: int, altro: int, ora: int, col: str, eid: int) -> ContattoTempo:
-    """Un avviso da decidere per la stessa coppia sulla stessa entità si aggiorna; altrimenti ne nasce uno."""
+def osserva(db: Session, pg: Character, entita: list) -> list[ContattoTempo]:
+    """D481: **il PG guarda** le entità (legge un regno, un luogo, la scheda di un altro): come `tocca`, in modo
+    «lettura». Chi guarda al suo presente ciò che un altro ha già cambiato più avanti vede il futuro: un avviso."""
+    return tocca(db, pg, entita, modo=LETTURA)
+
+
+def _contatto(db: Session, pg: Character, t: int, altro: int, ora: int, col: str, eid: int,
+              modo: str = TOCCO) -> ContattoTempo:
+    """Un avviso da decidere per la stessa coppia sulla stessa entità si aggiorna (una lettura diventa tocco se poi
+    il PG tocca); altrimenti ne nasce uno."""
     from . import sessioni
     c = db.scalar(select(ContattoTempo).where(ContattoTempo.pg_id == pg.id, ContattoTempo.altro_pg_id == altro,
                                               getattr(ContattoTempo, col) == eid, ContattoTempo.scelta.is_(None)))
     if c is None:
         c = ContattoTempo(pg_id=pg.id, altro_pg_id=altro, presente=t, presente_altro=ora, sessione=sessioni.corrente(db),
-                          at=_ora_reale(), **{col: eid})
+                          at=_ora_reale(), modo=modo, **{col: eid})
         db.add(c)
     else:
         c.presente, c.presente_altro, c.at = t, max(int(c.presente_altro), ora), _ora_reale()
+        if modo == TOCCO:
+            c.modo = TOCCO
     return c
 
 
@@ -385,11 +474,14 @@ def _nome_entita(db: Session, tipo: str | None, eid: int | None) -> str:
     if tipo == "regno":
         r = db.get(Regno, eid)
         return r.voce.nome if r is not None else ""
+    if tipo == "luogo":
+        p = db.get(Possedimento, eid)
+        return p.nome if p is not None else ""
     return ""
 
 
 def contatto_api(db: Session, c: ContattoTempo) -> dict:
-    """{id, pg {id, nome}, presente, altro {id, nome}, presente_altro, scarto, entita {tipo, id, nome}, sessione, at,
+    """{id, pg {id, nome}, presente, altro {id, nome}, presente_altro, scarto, entita {tipo (pg, npc, creatura, oggetto, regno, luogo), id, nome}, modo (tocco o lettura, D481), sessione, at,
     scelta, fascia, status_istanza_id, nota, decisa_at, calendario {presente, presente_altro}}."""
     from . import tempo
     tipo, eid = _entita_di(c)
@@ -397,7 +489,7 @@ def contatto_api(db: Session, c: ContattoTempo) -> dict:
     return {"id": c.id, "pg": {"id": c.pg_id, "nome": pg.name if pg else ""}, "presente": c.presente,
             "altro": {"id": c.altro_pg_id, "nome": altro.name if altro else ""}, "presente_altro": c.presente_altro,
             "scarto": c.presente_altro - c.presente,
-            "entita": {"tipo": tipo, "id": eid, "nome": _nome_entita(db, tipo, eid)},
+            "entita": {"tipo": tipo, "id": eid, "nome": _nome_entita(db, tipo, eid)}, "modo": c.modo,
             "sessione": c.sessione, "at": c.at, "scelta": c.scelta, "fascia": c.fascia,
             "status_istanza_id": c.status_istanza_id, "nota": c.nota, "decisa_at": c.decisa_at,
             "calendario": {"presente": tempo.calendario(db, c.presente)["testo"],

@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from . import engine as E
-from . import creature, oggetti, ricariche, risorse, rules, serialize, status
+from . import creature, etichette, oggetti, ricariche, risorse, rules, serialize, status
 from . import pg_abilita as PA
 from . import status_istanze as SI
 from . import uso as USO
@@ -309,6 +309,9 @@ def carica(db: Session, p: Portatore, *, cid: str, lato: str = "alleati", pezzi:
         cb["calcolo"] = calc
     cb["tetti"] = tetti
     cb["portatore"] = chiave_di(p)
+    tag = etichette.del_portatore(db, p)  # D477: le etichette della sua specie o della sua razza
+    if tag:
+        cb["etichette"] = tag
     cb["arma_regola"] = {"scala": bool(ri.get("scala"))}  # D432: l'arma senza oggetti viene dalle regole
     if pezzi.vivo_a_zero:
         cb["vivo"] = True

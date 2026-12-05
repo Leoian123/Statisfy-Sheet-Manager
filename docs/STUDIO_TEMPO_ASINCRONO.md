@@ -236,8 +236,16 @@ dal contatto, l'aggregazione, il recupero con le routine, il paradosso come back
 
 ### 5.2 Che cosa viene dopo
 
+Dopo il blocco 4 (D480–D484, revisione 0109) sono fatti: chi entra in un gruppo indietro lo raggiunge (chi è avanti
+resta, con un avviso al Master); i contatti nascono anche da regni e luoghi toccati, dall'oggetto passato e dalle
+letture; le scadenze delle missioni di un PG leggono il suo presente; il fermo non ferma uno scontro aperto. Confermati:
+la correzione dell'orologio muove solo chi era all'orologio, chi non partecipa a un evento ed è indietro conta per la
+frontiera, lo scarto massimo resta 0.
+
 1. Il registro delle osservazioni (che cosa un PG ha visto, e a che ora): fissa la storia sotto la frontiera e fa
-   nascere i contatti anche dalle letture.
+   nascere i contatti anche dalle letture. **In parte (D481)**: il registro minimo c'è (`tocco_tempo` con il modo
+   «lettura», un'ora per PG ed entità); oggi lo scrive la scheda pubblica di un regno. Le altre letture (la scheda di
+   un PNG, la visione, il forum) e la storia fissata sotto la frontiera restano da fare.
 2. Le istantanee: lo stato di un'entità a una data, letto dal presente di chi guarda.
 3. Le conseguenze differite proposte dal contatto.
 4. L'aggregazione alla frontiera.

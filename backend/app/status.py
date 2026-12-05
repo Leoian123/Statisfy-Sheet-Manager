@@ -692,6 +692,8 @@ def per_scontro(db: Session) -> dict:
     out = tabella(defs, regole(db), TD.tabella(sfere.definizioni(db), dei.domini(db), defs))
     # D368: le etichette del catalogo per nome, perché il motore riconosca quelle che scrive da sé con il nome
     out["etichette"] = etichette.per_scontro(db)
+    # D477: le etichette che porta chi ha addosso uno status (con le ereditate), per i bonus contro un'etichetta
+    out["etichette_status"] = etichette.di_status_per_scontro(db)
     return out
 
 

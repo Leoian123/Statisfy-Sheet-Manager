@@ -26,6 +26,8 @@ export function posizioni(ore: number[]): (o: number) => number {
 
 /** Chi parla di un contatto, in una riga: «Eric (alle …) su Fra' Teodoro, già vissuto da Kelvin fino a …». */
 export function testoContatto(c: { pg: { nome: string }; altro: { nome: string }; entita: { nome: string };
-  calendario: { presente: string; presente_altro: string } }): string {
-  return `${c.pg.nome} (${c.calendario.presente}) su ${c.entita.nome || "un'entità"}, già vissuto da ${c.altro.nome} fino a ${c.calendario.presente_altro}`;
+  calendario: { presente: string; presente_altro: string }; modo?: "tocco" | "lettura" }): string {
+  // D481: una lettura dice che ha solo guardato
+  const verbo = c.modo === "lettura" ? "guarda" : "su";
+  return `${c.pg.nome} (${c.calendario.presente}) ${verbo} ${c.entita.nome || "un'entità"}, già vissuto da ${c.altro.nome} fino a ${c.calendario.presente_altro}`;
 }

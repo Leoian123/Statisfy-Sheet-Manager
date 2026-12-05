@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import gesto as G
-from .. import oggetti
+from .. import oggetti, presenti
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -112,6 +112,12 @@ def passa(char_id: int, istanza_id: int, data: PassaIn, user: User = Depends(cur
     note: list[str] = []
     arrivata = _fai(oggetti.sposta, db, istanza_id, verso, data.quantita, note=note)
     nome = arrivata.oggetto.voce.nome
+    # D481: passare un oggetto tocca chi lo riceve e l'oggetto (al presente di chi dà); chi riceve tocca l'oggetto
+    # (al suo). Un altro PG che li ha già toccati più avanti: un contatto, solo un avviso per il Master
+    contatti = presenti.tocca(db, c, [verso, arrivata])
+    contatti += presenti.tocca(db, verso, [arrivata])
+    if contatti:
+        note.append("Il tempo: chi è coinvolto ha già vissuto più avanti; il Master lo vede fra i contatti (D481).")
     return {"character": save(db, c, user), "note": [f"«{nome}» passa a {verso.name}.", *note]}
 
 

@@ -80,6 +80,8 @@ export interface SferaDef extends Voce {
  *  solo (`dio_id`, `dio`). D340: avere un dio è un pezzo che può mancare (il Maleficium): `dio_id` e `dio` vuoti. */
 export interface DominioDef extends Voce {
   descrizione: string; genitore_id: number | null; genitore: string; dio_id: number | null; dio: string;
+  /** D475: il dio a cui il dominio risponde per miracoli e devozione: il suo, o quello del dominio padre */
+  risponde_a?: { id: number; nome: string } | null;
 }
 export interface DioDef extends Voce {
   chiave: string; dominio_id: number | null; dominio: string; epiteto: string; tono: string; ambito: string;
@@ -108,8 +110,8 @@ export interface SferaCorpo {
 }
 export interface DominioCorpo { nome?: string; descrizione?: string | null; alias?: string[]; genitore_id?: number | null }
 export interface DioCorpo {
-  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome (D466: vuoto = nessun dominio finché il
-   *  Master non lo scrive, anche con `modificaDio`), `dominio_genitore_id` = da quale dominio deriva (non indicato: `dominio_di_partenza`, D157; `null`: da
+  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome, obbligatorio (D158, D475: senza, il dio
+   *  non si salva), `dominio_genitore_id` = da quale dominio deriva (non indicato: `dominio_di_partenza`, D157; `null`: da
    *  nessuno). Poi il dominio si cambia con `modificaDominio`: non si toglie né si scambia. Niente «originario» (D155):
    *  lo dice l'albero dei domini. */
   nome?: string; dominio?: string; dominio_genitore_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];

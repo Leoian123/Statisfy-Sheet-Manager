@@ -24,3 +24,9 @@ test("un contatto in una riga", () => {
     calendario: { presente: "giorno 100", presente_altro: "giorno 101" } }),
   "Eric (giorno 100) su Fra' Teodoro, già vissuto da Kelvin fino a giorno 101");
 });
+
+test("D481: il contatto da una lettura dice che ha solo guardato", () => {
+  assert.equal(testoContatto({ pg: { nome: "Eric" }, altro: { nome: "Kelvin" }, entita: { nome: "Valeria" }, modo: "lettura",
+    calendario: { presente: "giorno 100", presente_altro: "giorno 101" } }),
+  "Eric (giorno 100) guarda Valeria, già vissuto da Kelvin fino a giorno 101");
+});

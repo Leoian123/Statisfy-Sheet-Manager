@@ -102,25 +102,29 @@ def crea(data: GruppoIn, db: Session = Depends(get_db)):
     except gruppi.GruppoNonValido as e:
         raise HTTPException(422, str(e)) from None
     db.commit()
-    return _elenco(db, id=g.voce_id, spostati=spostati)
+    return _elenco(db, id=g.voce_id, spostati=spostati, tempo=[])
 
 
 @router.patch("/{gid}", dependencies=[Depends(require_master)])
 def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
+    """Nome, membri, capogruppo. `spostati` = chi è passato da un altro gruppo; `tempo` = gli avvisi di D480 (chi
+    entra avanti rispetto al presente del gruppo resta dov'è e decide il Master; chi è indietro lo ha raggiunto):
+    [{pg {id, nome}, presente, presente_gruppo, testo}]."""
     g = _gruppo(db, gid)
     spostati: list[dict] = []
+    avvisi: list[dict] = []
     try:
         if data.nome is not None:
             gruppi.rinomina(db, g, data.nome)
         if data.membri is not None:
-            spostati = gruppi.imposta_membri(db, g, _membri(db, data.membri))
+            spostati = gruppi.imposta_membri(db, g, _membri(db, data.membri), avvisi_tempo=avvisi)
         if "capogruppo" in data.model_fields_set:
             capo = _membri(db, [data.capogruppo])[0] if data.capogruppo is not None else None
             gruppi.imposta_capogruppo(db, g, capo)
     except gruppi.GruppoNonValido as e:
         raise HTTPException(422, str(e)) from None
     db.commit()
-    return _elenco(db, id=g.voce_id, spostati=spostati)
+    return _elenco(db, id=g.voce_id, spostati=spostati, tempo=avvisi)
 
 
 @router.post("/{gid}/sciogli", dependencies=[Depends(require_master)])

@@ -11,7 +11,7 @@ import { catalogoApi } from "../../api/catalogo";
 import { errorText } from "../../api/client";
 import { statusApi } from "../../api/status";
 import { useAuth } from "../../auth/AuthContext";
-import { aggiungiAbbozzo, idStatus, registraStatus, rifStatus } from "../../lib/statusMech";
+import { aggiungiAbbozzo, gruppoStatus, idStatus, registraStatus, rifStatus } from "../../lib/statusMech";
 import { aggiungiVoce, chiaveDi, citabili, fuoriCatalogo, nomeVoce, opzioniVoci, registraVoci, rifVoce, unisci } from "../../lib/vociMech";
 import { SceltaRicerca, type Crea } from "../SceltaRicerca";
 import { effectLine } from "./summary";
@@ -250,49 +250,34 @@ function VociMulti({ label, cat, value, onChange, crea, max, tip, hash }: {
 
 /** **Uno status si sceglie dal catalogo, per id** (D1, D4): `VoceSel` con gli status, raggruppati per polarità; la
     meccanica riceve l'id (`onChange`). **D356**: il Master che scrive un nome che non c'è lo crea al volo («+ Crea lo
-    status»): scelta la polarità, nasce **abbozzo** e si completa poi in Mondo → Catalogo → Status. */
+    status»): nasce **abbozzo** e **neutro** (D479), e si completa poi (polarità compresa) in Mondo → Catalogo → Status. */
 function StatusSel({ value, onChange, k }: { value: string | number | undefined; onChange: (id: number) => void; k: K }) {
   const cat = k.vocab.status.status;
   const voci: CatalogoVoci = Object.fromEntries(Object.values(cat).map((s) => [String(s.id), {
-    nome: s.nome, alias: s.alias, abbozzo: s.abbozzo, desc: s.desc || undefined, gruppo: s.polarita === "buono" ? "Positivi" : "Negativi",
+    nome: s.nome, alias: s.alias, abbozzo: s.abbozzo, desc: s.desc || undefined, gruppo: gruppoStatus(s),
   }]));
-  const [attesa, setAttesa] = useState<{ nome: string; fine: (v: string | undefined) => void } | null>(null);
-  const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const sid = idStatus(value);
   const crea: Crea | undefined = k.master ? {
-    etichetta: (t) => `+ Crea lo status «${t}»`,
-    fai: (nome) => new Promise<string | undefined>((fine) => { setErrore(null); setAttesa({ nome, fine }); }),
+    etichetta: (t) => `+ Crea lo status «${t}» (neutro)`,
+    fai: async (nome) => {
+      setErrore(null);
+      try {
+        const r = await statusApi.creaAbbozzo(nome);
+        registraStatus(aggiungiAbbozzo(cat, r.id, nome, "neutro"));
+        return String(r.id);
+      } catch (e) {
+        setErrore(errorText(e));
+        return undefined;
+      }
+    },
   } : undefined;
-  const nasce = async (polarita: "buono" | "cattivo") => {
-    if (!attesa) return;
-    setBusy(true); setErrore(null);
-    try {
-      const r = await statusApi.creaAbbozzo(attesa.nome, polarita);
-      registraStatus(aggiungiAbbozzo(cat, r.id, attesa.nome, polarita));
-      attesa.fine(String(r.id));
-      setAttesa(null);
-    } catch (e) {
-      setErrore(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const lascia = () => { attesa?.fine(undefined); setAttesa(null); setErrore(null); };
   return (
     <VoceSel label="Status" cat={voci} value={sid != null && cat[String(sid)] ? String(sid) : value} crea={crea} ph="Cerca uno status…"
       onChange={(v) => { const n = idStatus(v); if (n != null) onChange(n); }}
-      tip={k.master ? "Scegli uno status del catalogo, oppure scrivi un nome nuovo per crearlo (abbozzo, da completare nel catalogo)"
+      tip={k.master ? "Scegli uno status del catalogo, oppure scrivi un nome nuovo per crearlo (abbozzo neutro, da completare nel catalogo)"
         : "Gli status si scelgono dal catalogo"}>
-      {attesa && (
-        <span className="mc-picks" role="group" aria-label={`Polarità del nuovo status ${attesa.nome}`}>
-          <span className="small">«{attesa.nome}» è</span>
-          <button type="button" className="pick mc-pick" disabled={busy} onClick={() => void nasce("buono")}>positivo</button>
-          <button type="button" className="pick mc-pick" disabled={busy} onClick={() => void nasce("cattivo")}>negativo</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={lascia}>Annulla</button>
-          {errore && <span className="hint bad" role="alert">{errore}</span>}
-        </span>
-      )}
+      {errore && <span className="hint bad" role="alert">{errore}</span>}
     </VoceSel>
   );
 }
