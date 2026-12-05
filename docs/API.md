@@ -56,10 +56,10 @@ Slot (16, vocabolario chiuso: D6, D9): `testa, collo, spalle, mantello, torso, p
 anello2, ninnolo1, ninnolo2, manoPrincipale, manoSecondaria`. Quali slot occupa un oggetto lo dice la sua definizione nel
 catalogo (`slot`: alternative di insiemi di slot, revisione 0049); i tipi di equipaggiamento di prima non ci sono più.
 
-- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe) `{stats: [StatRow...], magia?: {nucleo}}` → `{totals: {CODE: number},
+- `POST /api/rules/preview` (autenticata; `stats` ≤ 100 righe) `{stats: [StatRow...], magia?: {nucleo}, classe_id?}` → `{totals: {CODE: number},
   derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza. `magia.nucleo` = il grado
   del nucleo magico com'è sulla scheda (D398); i numeri del divisore sono le regole. Revisione 0049: `inventory`,
-  `item_bonus`, `equip` e `classe_id` (che aggiungeva l'equipaggiamento iniziale) non ci sono più → 422 (D118).
+  `item_bonus` ed `equip` non ci sono più → 422 (D118). **D486:** `classe_id` (una classe che si sceglie alla creazione; altrimenti 422) calcola il PG che nascerebbe con quella classe, con ciò che concede e la dotazione indossata (D485): gli stessi numeri del PG creato. Senza, la scheda nuda.
 
 ## Tipi
 
@@ -1666,13 +1666,14 @@ creatura non ha talenti.
 **Il catalogo delle classi** (Mondo → Catalogo → Classi; solo master).
 
 - `GET /api/classi` → `{classi: Classe[], rarita, concedibili, statistiche_catalogo}` (come per i titoli).
-  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, scelta_creazione: bool, alias[], stato, abbozzo, archiviata, equip_iniziale: Item[], statistiche: StatisticaFonte[], concessioni: Concessione[], ereditati: {concessioni, statistiche}, possessori: [{id, nome}]}`.
-  - `scelta_creazione` = si può scegliere creando un personaggio: una proprietà della classe, come la rarità. `ereditati` = le concessioni e le statistiche vincolate delle classi madri.
+  - `Classe = {id, nome, descrizione, parent_id, madre (nome), rarita (chiave|null), rarita_nome, scelta_creazione: bool, ruolo, atmosfera, adatto_a, colore, icona, alias[], stato, abbozzo, archiviata, statistiche: StatisticaFonte[], concessioni: Concessione[], ereditati: {concessioni, statistiche}, possessori: [{id, nome}]}`.
+  - `scelta_creazione` = si può scegliere creando un personaggio: una proprietà della classe, come la rarità.
+  - **D486: come si presenta a chi la sceglie**: `ruolo` (≤ 40), `atmosfera` (≤ 200), `adatto_a` (≤ 200), `colore` (`#rrggbb`), `icona` (una di `icone`, che il catalogo `GET /api/classi` dà); `""` o null = non scritto. 422: colore che non è `#rrggbb`, icona sconosciuta, testo troppo lungo. `ereditati` = le concessioni e le statistiche vincolate delle classi madri.
   - **D83: una classe non ha flag né modificatori.** Ciò che dà a chi la possiede sono le statistiche e le concessioni. Una classe di incantatori concede la passiva «Incantatore» (un'abilità con il flag `incantatore`).
-- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, scelta_creazione?, alias?, statistiche?, bonus?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, `flags` o `modificatori` non vuoti (D82, D83; lo stesso per razze, titoli e talenti).
+- `POST /api/classi` `{nome, descrizione?, parent_id?, rarita?, scelta_creazione?, ruolo?, atmosfera?, adatto_a?, colore?, icona?, alias?, statistiche?, bonus?, concessioni?}` → 201, il catalogo con `id`. 422: nome già usato (anche come altro nome), rarità che non è una chiave, madre che non c'è, `flags` o `modificatori` non vuoti (D82, D83; lo stesso per razze, titoli e talenti).
 - `PATCH /api/classi/{id}` → il catalogo con `id` e `note`. Cambiano solo i campi mandati. Una madre che è la classe stessa o una sua specializzazione → 422. Vale subito per chi la possiede, anche attraverso una specializzazione.
 - `POST /api/classi/{id}/archivia` · `POST /api/classi/{id}/ripristina`.
-- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, equip: Item[], concede: string[]}]` (`concede` = i testi delle statistiche e delle concessioni; le classi con `scelta_creazione` vero, non archiviate); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
+- Per ogni account: `GET /api/classi/creazione` → `[{id, nome, descrizione, ruolo, atmosfera, adatto_a, colore, icona, equip: string[], concede: string[]}]` (D486: `ruolo`… `icona` = come la classe si presenta; `equip` = i nomi degli oggetti che concede) (`concede` = i testi delle statistiche e delle concessioni; le classi con `scelta_creazione` vero, non archiviate); `GET /api/classi/scelte` → `[{id, nome, madre, alias}]`.
 
 **Le classi di un PG** (solo master). `ClassePosseduta = {id, classe_id, nome, descrizione, parent_id, madre, rarita, rarita_nome, archiviata, livello_ottenuta, acquisita_at, attuale, statistiche, concessioni}` (statistiche e concessioni con le vincolate ereditate, ognuna con `ereditata` e `vale`). L'ultima dell'elenco è l'attuale.
 

@@ -262,6 +262,11 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `parent_id` | INTEGER | sì |  | → `classe.voce_id` |
 | `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `scelta_creazione` | BOOLEAN | no | 0 |  |
+| `ruolo` | VARCHAR(40) | no |  |  |
+| `atmosfera` | VARCHAR(200) | no |  |  |
+| `adatto_a` | VARCHAR(200) | no |  |  |
+| `colore` | VARCHAR(7) | no |  |  |
+| `icona` | VARCHAR(20) | no |  |  |
 
 - CHECK `ck_classe_non_se_stessa`: `parent_id IS NULL OR parent_id <> voce_id`
 - INDEX `ix_classe_parent_id`: `parent_id`

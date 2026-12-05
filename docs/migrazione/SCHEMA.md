@@ -261,7 +261,7 @@ Passo 6c-3:
 
 ### 3.7 `talento`, `classe`, `razza`, `titolo`  (PK `voce_id`)
 - **`talento`** (D18): `rarita NULL`. Gli effetti restano testo descrittivo (`voce.descrizione`). Nel contratto, non ora: cosa concede a ogni rarità.
-- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`, `scelta_creazione BOOL NOT NULL` (predefinito falso; D83). Albero come skill e status; la specializzazione eredita le concessioni **vincolate** della madre (D80).
+- **`classe`** (D18): `parent_id FK classe NULL`, `rarita NULL`, `scelta_creazione BOOL NOT NULL` (predefinito falso; D83); **D486 (revisione 0110)**: `ruolo`, `atmosfera`, `adatto_a`, `colore` (`#rrggbb`) e `icona` (vocabolario chiuso `classi.ICONE`), testo NOT NULL con `''` = non scritto: come la classe si presenta a chi la sceglie, non che cosa dà. Albero come skill e status; la specializzazione eredita le concessioni **vincolate** della madre (D80).
 - **`razza`**: nessuna colonna oltre a `voce`.
 - **`titolo`**: `rarita`, `unico BOOL`.
 - Ciò che danno tutte e quattro sono **concessioni** (§3.7b) e, da D113 §3 (revisione `0038`), **statistiche**: un bonus fisso senza condizioni a una statistica è una riga di `fonte_statistica` (§3.7e), non più una passiva. **Nessuna ha modificatori suoi** (D82): un bonus è un'abilità passiva che porta il modificatore, concessa dalla fonte. **Nessuna ha flag di comportamento** (D83): «Incantatore» è un'abilità passiva che porta il flag `incantatore`, concessa dalla classe.

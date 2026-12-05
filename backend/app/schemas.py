@@ -32,12 +32,14 @@ class StatRowIn(BaseModel):
 
 
 class PreviewIn(BaseModel):
-    """L'anteprima dei numeri di una scheda (creazione guidata, level up). Dalla revisione 0049 non porta oggetti:
-    `inventory`, `item_bonus`, `equip` e `classe_id` (che aggiungeva l'equipaggiamento iniziale) rispondono 422 (D118);
-    ciò che gli oggetti danno arriva con il pacchetto B."""
+    """L'anteprima dei numeri di una scheda (creazione guidata, level up). Non porta oggetti: `inventory`,
+    `item_bonus` ed `equip` rispondono 422 (D118). **D486:** `classe_id` (una classe che si sceglie alla creazione)
+    calcola la scheda come nascerebbe con quella classe: ciò che la classe concede e la dotazione indossata (D485),
+    così l'anteprima coincide con il PG creato."""
     model_config = ConfigDict(extra="forbid")
     stats: list[StatRowIn] = Field(max_length=100)
     magia: dict[str, int] | None = None
+    classe_id: int | None = None
 
 
 class CreationStats(BaseModel):

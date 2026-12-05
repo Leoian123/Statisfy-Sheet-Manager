@@ -81,3 +81,6 @@
 /* D360: le righe di «Da completare» sono link all'editor della voce */
 a.ab-riga { text-decoration: none; }
 span.ab-riga { cursor: default; }
+
+/* D486: come una classe si presenta (editor delle classi) */
+.cl-aspetto { display: flex; gap: 12px; align-items: flex-start; }

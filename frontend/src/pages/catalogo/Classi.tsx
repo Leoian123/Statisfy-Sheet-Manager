@@ -9,6 +9,7 @@ import { ConcessioniPerTipo, StatisticheFonte } from "../../components/Statistic
 import { BonusEditor } from "../../components/BonusEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
+import { IconaClasse, ICONE_DISEGNATE } from "../../components/IconaClasse";
 import { elencoAlias } from "../../lib/catalogo";
 import { CREAZIONE, dettaglioClasse, ereditatiTesto, possibiliMadri } from "../../lib/classi";
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
@@ -73,6 +74,7 @@ function Modulo({ dati, classe, modello, busy, errore, fai, chiudi, creata, nuov
   const [m, setM] = useState(() => ({
     nome: classe?.nome ?? (modello ? nomeCopia(modello.nome, dati.classi.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", madre: src?.parent_id != null ? String(src.parent_id) : "",
     rarita: src?.rarita ?? "", creazione: src?.scelta_creazione ?? false, alias: (classe?.alias ?? []).join(", "),
+    ruolo: src?.ruolo ?? "", atmosfera: src?.atmosfera ?? "", adattoA: src?.adatto_a ?? "", colore: src?.colore ?? "", icona: src?.icona ?? "",
     mods: [] as Bozza[], bonusNome: "", bonusVinc: false, stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (classe ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
@@ -88,7 +90,8 @@ function Modulo({ dati, classe, modello, busy, errore, fai, chiudi, creata, nuov
     const poi = vuoleNuova(e);
     const corpo = {
       nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, parent_id: m.madre ? Number(m.madre) : null, rarita: m.rarita || null,
-      scelta_creazione: m.creazione, alias: elencoAlias(m.alias), bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
+      scelta_creazione: m.creazione, alias: elencoAlias(m.alias),
+      ruolo: m.ruolo.trim(), atmosfera: m.atmosfera.trim(), adatto_a: m.adattoA.trim(), colore: m.colore, icona: m.icona, bonus: bonusDa(righeDa(m.mods), m.bonusNome, m.bonusVinc), statistiche: righeStatDa(m.stat), concessioni: righeConcDa(conc),
     };
     const r = await fai(() => (classe ? classiApi.modifica(classe.id, corpo) : classiApi.crea(corpo)));
     if (!r) return;
@@ -127,6 +130,35 @@ function Modulo({ dati, classe, modello, busy, errore, fai, chiudi, creata, nuov
         <label className="ab-largo small" title="Chi crea un personaggio la trova fra le classi da cui partire. Riguarda solo come la classe si propone: ciò che dà a chi la possiede sta nelle statistiche che dà e in ciò che concede">
           <input type="checkbox" checked={m.creazione} disabled={busy} onChange={(e) => set({ creazione: e.target.checked })} /> {CREAZIONE}
         </label>
+        <fieldset className="ab-largo ab-gruppo" title="Come la classe si mostra a chi crea un personaggio: la carta, l'illustrazione e la riga «Adatto a». Non cambia ciò che dà">
+          <legend className="label">Come si presenta a chi la sceglie</legend>
+          <div className="cl-aspetto">
+            <IconaClasse icona={m.icona} nome={m.nome} colore={m.colore} size={40} />
+            <div className="stack" style={{ gap: 6, flex: 1 }}>
+              <Campo label="Ruolo" title="Due o tre parole: «Cura e supporto», «Prima linea»">
+                <input className="input" value={m.ruolo} maxLength={40} placeholder="Es. Cura e supporto" onChange={(e) => set({ ruolo: e.target.value })} />
+              </Campo>
+              <Campo label="Icona" title="Fra quelle che il programma disegna. Vuota = l'iniziale del nome">
+                <select className="input" value={m.icona} onChange={(e) => set({ icona: e.target.value })}>
+                  <option value="">— l'iniziale —</option>
+                  {(dati.icone ?? ICONE_DISEGNATE).map((i) => <option key={i} value={i}>{i}</option>)}
+                </select>
+              </Campo>
+              <Campo label="Colore" title="Il colore della carta e dell'illustrazione">
+                <span className="row" style={{ gap: 6 }}>
+                  <input type="color" value={m.colore || "#888888"} onChange={(e) => set({ colore: e.target.value })} aria-label="Colore" />
+                  {m.colore && <button type="button" className="btn ghost xs" onClick={() => set({ colore: "" })}>Nessuno</button>}
+                </span>
+              </Campo>
+            </div>
+          </div>
+          <Campo label="Frase d'atmosfera" largo title="Una frase sola: si legge sotto l'illustrazione della classe scelta">
+            <input className="input" value={m.atmosfera} maxLength={200} placeholder="Es. Più è forte la luce, più sono lunghe le ombre." onChange={(e) => set({ atmosfera: e.target.value })} />
+          </Campo>
+          <Campo label="Adatto a" largo title="Per chi è: risponde alla domanda «fa per me?»">
+            <input className="input" value={m.adattoA} maxLength={200} placeholder="Es. chi vuole restare in piedi e tenere in piedi gli altri" onChange={(e) => set({ adattoA: e.target.value })} />
+          </Campo>
+        </fieldset>
         <fieldset className="ab-largo ab-gruppo" title="Bonus fissi alle statistiche, senza condizioni: la statistica dal catalogo, il valore, vincolata o no. Tutto ciò che ha una condizione o cambia altro è un'abilità passiva concessa">
           <legend className="label">Statistiche che dà</legend>
           <StatisticheFonte righe={m.stat} onChange={(stat) => set({ stat })} cat={dati.statistiche_catalogo} fonte="la classe" disabled={busy} />

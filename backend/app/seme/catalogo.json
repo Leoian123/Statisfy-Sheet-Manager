@@ -6341,7 +6341,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": true
+    "scelta_creazione": true,
+    "ruolo": "Cura e supporto",
+    "atmosfera": "Più è forte la luce, più sono lunghe le ombre.",
+    "adatto_a": "chi vuole restare in piedi e tenere in piedi gli altri",
+    "colore": "#c99a2e",
+    "icona": "sole"
    },
    "righe": {
     "concessione": [
@@ -6488,7 +6493,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": false
+    "scelta_creazione": false,
+    "ruolo": "",
+    "atmosfera": "",
+    "adatto_a": "",
+    "colore": "",
+    "icona": ""
    }
   },
   {
@@ -6502,7 +6512,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": false
+    "scelta_creazione": false,
+    "ruolo": "",
+    "atmosfera": "",
+    "adatto_a": "",
+    "colore": "",
+    "icona": ""
    }
   },
   {
@@ -6516,7 +6531,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": true
+    "scelta_creazione": true,
+    "ruolo": "Prima linea",
+    "atmosfera": "Non indietreggia davanti alle sfide.",
+    "adatto_a": "chi vuole stare davanti e reggere l'urto per tutti",
+    "colore": "#9c3b32",
+    "icona": "scudo"
    },
    "righe": {
     "concessione": [
@@ -6663,7 +6683,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": true
+    "scelta_creazione": true,
+    "ruolo": "Danni furtivi",
+    "atmosfera": "Colpisce duro quando nessuno lo nota.",
+    "adatto_a": "chi preferisce l'agguato al duello",
+    "colore": "#3f5a46",
+    "icona": "pugnale"
    },
    "righe": {
     "concessione": [
@@ -6810,7 +6835,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": true
+    "scelta_creazione": true,
+    "ruolo": "Magia a distanza",
+    "atmosfera": "La magia è complessa, anche per un cupcake.",
+    "adatto_a": "chi vuole capire come funziona il mondo, prima di piegarlo",
+    "colore": "#3d5fa8",
+    "icona": "stella"
    },
    "righe": {
     "concessione": [
@@ -6985,7 +7015,12 @@
    "dati": {
     "parent_id": null,
     "rarita_id": null,
-    "scelta_creazione": false
+    "scelta_creazione": false,
+    "ruolo": "",
+    "atmosfera": "",
+    "adatto_a": "",
+    "colore": "",
+    "icona": ""
    }
   },
   {

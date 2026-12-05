@@ -1,7 +1,7 @@
 # Stato del prodotto — 5 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D485** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0109** (sul
+Decisioni dell'autore: **D1–D486** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0110** (sul
 ramo `Post_Migrazione_1`).
 
 ## In una riga
@@ -43,6 +43,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Le risposte del 5 dicembre, blocco 3: il catalogo** | la rarità si indica per id (alla soglia anche chiave o nome); costo e ricarica di un incantesimo non scritti vengono dalla regola da ogni via (editor, modifica, Forgia, richieste, import), «gratis» è uno 0 scritto; predefiniti correggibili: la specie senza rarità ha quella tipica del suo livello, la rarità nuova copia i numeri della precedente, lo status senza polarità è neutro, il dio senza dominio non ne ha finché il Master non lo scrive; il seed di un DB nuovo legge il catalogo dal file del seme, con gli id del file (revisione 0107) | D464–D467 |
 | **Le risposte del 5 dicembre, blocco 4: il tempo asincrono, il primo passo** | un presente per ogni PG (l'orologio resta l'ora del mondo); vivere tempo muove solo il presente di chi lo vive, e «Annulla» riporta indietro solo chi combatteva; la frontiera calcolata (il presente più indietro fra chi conta, la conta si toglie e rimette); «Fermo nel tempo» dal Master o oltre lo scarto massimo; inneschi, calendario e diario di un PG leggono il suo presente; il contatto è un avviso al Master (canone, paradosso o backlash di Tempus); gli eventi del mondo reale con i partecipanti; la plancia del Master mostra presenti, frontiera, fermo e avvisi (revisione 0108) | D468–D474 |
 | **Le risposte del 5 dicembre, dopo i blocchi 3 e 4** | ogni dio ha di nuovo il suo dominio, e il dominio figlio senza dio risponde al dio del padre (Luxor); «+3 Regen Mana» (la rigenerazione come bersaglio, sulle Vesti di Stoffa) e «+10% contro i non-morti» (un bonus contro un'etichetta del bersaglio, sulla Mazza Benedetta; le etichette che specie, razze e status portano); la rarità nuova copia anche la crescita; lo status nato al volo è neutro; chi entra in un gruppo indietro lo raggiunge, chi è avanti resta con un avviso; i contatti anche da regni, luoghi, oggetti passati e letture; le scadenze delle missioni di un PG al suo presente; il fermo non ferma uno scontro aperto; la dotazione di partenza della classe nasce indossata (revisione 0109) | D475–D485 |
+| **La scelta della classe, dalla partita di prova** | il passo 2 della creazione con le carte delle classi (colore, icona, ruolo) e, sotto, la classe scelta con l'illustrazione, la frase d'atmosfera, «Adatto a» e «Che cosa ricevi»; il Master scrive come ogni classe si presenta nell'editor delle classi; l'anteprima della creazione è il PG che nascerebbe (con la dotazione indossata); il regno di partenza non è più preselezionato (revisione 0110) | D486 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).

@@ -122,22 +122,25 @@ def test_ki_never_touched_is_at_max(client, master):
 
 
 def test_preview_gives_the_numbers_of_the_created_character(client, p1):
-    """Revisione 0049: un PG nasce senza oggetti (l'equipaggiamento iniziale diventa una concessione con il pacchetto
-    B, D170): l'anteprima senza oggetti dà le derivate del PG creato davvero, e `classe_id` non c'è più (D118)."""
+    """D486: con `classe_id` l'anteprima è il PG che nascerebbe (la classe data e la dotazione indossata, D485): le
+    derivate coincidono con quelle del PG creato davvero. Senza classe resta la scheda nuda (level up)."""
     stats = [{"code": c, "iniziale": 10, "creazione": v} for c, v in (("STR", 10), ("DEX", 5), ("VIT", 5), ("INT", 0))]
-    d = {x["key"]: x["value"] for x in client.post("/api/rules/preview", headers=p1, json={"stats": stats}).json()["derived"]}
-    assert d["blocco"] == 0  # senza scudo
-    assert d["difesa"] == rules.clean(15 / 10)  # VIT/10, la «Difesa equip» vale 0
-    # Stesse derivate del PG creato davvero
+    nuda = {x["key"]: x["value"] for x in client.post("/api/rules/preview", headers=p1, json={"stats": stats}).json()["derived"]}
+    assert nuda["blocco"] == 0  # senza scudo
+    assert nuda["difesa"] == rules.clean(15 / 10)  # VIT/10, nessuna armatura
+    guerriero = id_classe("Guerriero")
+    r = client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": guerriero})
+    assert r.status_code == 200, r.text
+    d = {x["key"]: x["value"] for x in r.json()["derived"]}
     h = login(client, "giocatore2")
-    body = {"name": "Prova", "classe_id": id_classe("Guerriero"), "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
+    body = {"name": "Prova", "classe_id": guerriero, "stats": {"STR": 20, "DEX": 15, "VIT": 15, "INT": 10},
             "regno_id": id_regno("valeria")}
     c = client.post("/api/characters", json=body, headers=h).json()
-    # D485 (revisione 0109): la dotazione della classe nasce indossata, e l'anteprima senza oggetti non la vede ancora:
-    # le derivate che non toccano l'equipaggiamento coincidono, difesa e blocco no (allineamento dell'anteprima aperto)
-    creato = {x["key"]: x["value"] for x in c["derived"]}
-    assert {k: v for k, v in creato.items() if k not in ("difesa", "blocco")} ==         {k: v for k, v in d.items() if k not in ("difesa", "blocco")}
-    assert creato["blocco"] > d["blocco"] and creato["difesa"] > d["difesa"]
+    assert {x["key"]: x["value"] for x in c["derived"]} == d
+    assert d["blocco"] > 0 and d["difesa"] > nuda["difesa"]
+    # l'anteprima non lascia nulla: niente PG in più, e la si può ripetere con gli stessi numeri
+    assert client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": guerriero}).json()["derived"] == r.json()["derived"]
+    assert not [x for x in client.get("/api/characters", headers=p1).json() if x["name"] == "Anteprima"]
     assert client.post("/api/rules/preview", headers=p1, json={"stats": stats, "classe_id": 999999}).status_code == 422
 
 

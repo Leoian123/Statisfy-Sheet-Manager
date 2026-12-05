@@ -45,6 +45,12 @@ class ClasseIn(BaseModel):
     parent_id: int | None = None
     rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     scelta_creazione: bool | None = None
+    # D486: come la classe si presenta a chi la sceglie (null o vuoto = non ancora scritto)
+    ruolo: str | None = Field(None, max_length=200)
+    atmosfera: str | None = Field(None, max_length=400)
+    adatto_a: str | None = Field(None, max_length=400)
+    colore: str | None = Field(None, max_length=20)
+    icona: str | None = Field(None, max_length=40)
     flags: list | None = None  # rifiutato se non è vuoto: una classe non porta flag di comportamento (D83)
     alias: list[str] | None = Field(None, max_length=20)
     bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)

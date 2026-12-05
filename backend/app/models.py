@@ -2174,13 +2174,21 @@ class Classe(ConRarita, Base):
     né flag di comportamento né modificatori (D82, D83). `scelta_creazione` = si può scegliere creando un
     personaggio: è una proprietà della definizione, come la rarità (dice come la classe si propone nel catalogo, non
     che cosa succede a chi la possiede). L'equipaggiamento iniziale è una concessione di oggetti come le altre
-    (D170, revisione 0050). Solo app/classi.py la legge e la scrive."""
+    (D170, revisione 0050). **D486 (revisione 0110): come la classe si presenta** a chi la sceglie: `ruolo` (due o tre
+    parole, «Cura e supporto»), `atmosfera` (una frase), `adatto_a` (per chi è), `colore` (#rrggbb) e `icona` (una
+    chiave del vocabolario delle icone, `classi.ICONE`); vuoti = non ancora scritti. Dicono come si mostra, non che
+    cosa dà. Solo app/classi.py la legge e la scrive."""
     __tablename__ = "classe"
     __table_args__ = (CheckConstraint("parent_id IS NULL OR parent_id <> voce_id", name="non_se_stessa"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.id"), nullable=True, default=None)  # D464
     scelta_creazione: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    ruolo: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")  # D486
+    atmosfera: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    adatto_a: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    colore: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
+    icona: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 

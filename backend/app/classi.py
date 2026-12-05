@@ -31,6 +31,7 @@ Nessuna funzione qui fa `commit`.
 from __future__ import annotations
 
 import copy
+import re
 import importlib.util
 from datetime import datetime, timezone
 from pathlib import Path
@@ -148,6 +149,31 @@ def _madre(db: Session, k: Classe | None, parent_id) -> int | None:
 
 # ---------------------------------------------------------------- il catalogo
 
+# D486: come una classe si presenta a chi la sceglie. Le icone sono un vocabolario chiuso perché il programma le
+# disegna (frontend: components/IconaClasse.tsx); il resto è testo libero del Master, vuoto = non ancora scritto.
+ICONE = ("scudo", "pugnale", "sole", "stella", "libro", "fiamma", "foglia", "teschio", "arco", "pugno")
+ASPETTO = {"ruolo": 40, "atmosfera": 200, "adatto_a": 200, "colore": 7, "icona": 20}
+_ETICHETTE = {"ruolo": "Ruolo", "atmosfera": "Frase d'atmosfera", "adatto_a": "Adatto a", "colore": "Colore",
+              "icona": "Icona"}
+_HEX = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _aspetto(campo: str, v) -> str:
+    """Valida un campo di come la classe si presenta (D486): None o vuoto = non ancora scritto."""
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        raise ClasseNonValida(f"«{_ETICHETTE[campo]}» è un testo.")
+    v = " ".join(v.split())
+    if len(v) > ASPETTO[campo]:
+        raise ClasseNonValida(f"«{_ETICHETTE[campo]}» è lungo al massimo {ASPETTO[campo]} caratteri.")
+    if campo == "colore" and v and not _HEX.fullmatch(v):
+        raise ClasseNonValida("Il colore si scrive #rrggbb (per esempio #c99a2e).")
+    if campo == "icona" and v and v not in ICONE:
+        raise ClasseNonValida(f"Icona sconosciuta: «{v}». Le icone sono: {', '.join(ICONE)}.")
+    return v.lower() if campo == "colore" else v
+
+
 def _creazione(v) -> bool:
     if not isinstance(v, bool):
         raise ClasseNonValida("«Si sceglie alla creazione» è sì oppure no.")
@@ -187,6 +213,7 @@ def definizioni(db: Session) -> list[dict]:
             "madre": per_id_[k.parent_id].voce.nome if k.parent_id in per_id_ else None,
             "rarita": k.rarita, "rarita_id": k.rarita_id, "rarita_nome": rules.rarita_nome(k.rarita),
             "scelta_creazione": bool(k.scelta_creazione), "alias": alias.get(k.voce_id, []),
+            **{c: getattr(k, c) or "" for c in ASPETTO},
             "stato": k.voce.stato, "abbozzo": k.voce.stato == "abbozzo", "archiviata": k.voce.stato == "archiviata",
             "statistiche": stat.get(k.voce_id, []),
             "concessioni": conc.get(k.voce_id, []),
@@ -217,13 +244,16 @@ def _tratti(db: Session, k: Classe, concessioni_, bonus, creata_da: int | None =
 def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: int | None = None,
          rarita: str | None = None, scelta_creazione: bool = False, alias: Iterable[str] = (),
          concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
-         creata_da: int | None = None, stato: str = "definita") -> Classe:
+         creata_da: int | None = None, stato: str = "definita", ruolo=None, atmosfera=None, adatto_a=None,
+         colore=None, icona=None) -> Classe:
     """Nuova classe del catalogo (voce + classe). Bastano id e nome (D6): il resto può arrivare dopo."""
     rarita, madre = _rarita(db, rarita), _madre(db, None, parent_id)
     scelta = _creazione(scelta_creazione)
+    aspetto = {c: _aspetto(c, v) for c, v in (("ruolo", ruolo), ("atmosfera", atmosfera), ("adatto_a", adatto_a),
+                                              ("colore", colore), ("icona", icona))}
     voce = _voce(catalogo.crea, db, "classe", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato=stato)
-    k = Classe(voce_id=voce.id, parent_id=madre, rarita_id=rarita, scelta_creazione=scelta, voce=voce)
+    k = Classe(voce_id=voce.id, parent_id=madre, rarita_id=rarita, scelta_creazione=scelta, voce=voce, **aspetto)
     db.add(k)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -242,7 +272,8 @@ def trova_o_crea(db: Session, nome: str, *, creata_da: int | None = None) -> tup
 
 def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, parent_id=_MANCA, rarita=_MANCA,
              scelta_creazione: Any = _MANCA, alias=_MANCA, concessioni: Any = _MANCA, bonus: Any = _MANCA,
-             statistiche: Any = _MANCA, creata_da: int | None = None) -> tuple[Classe, list[str]]:
+             statistiche: Any = _MANCA, creata_da: int | None = None, ruolo: Any = _MANCA, atmosfera: Any = _MANCA,
+             adatto_a: Any = _MANCA, colore: Any = _MANCA, icona: Any = _MANCA) -> tuple[Classe, list[str]]:
     """Cambia una classe: chi la possiede la indica per id e la segue subito (D6). Cambiano solo i campi indicati.
     Cambiare la madre sposta la classe (e le sue specializzazioni) sotto un'altra: i tratti ereditati cambiano per
     chi la possiede. Ritorna la classe e le note per il Master."""
@@ -255,6 +286,10 @@ def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, pa
         k.rarita_id = _rarita(db, rarita)
     if scelta_creazione is not _MANCA:
         k.scelta_creazione = _creazione(scelta_creazione)
+    for c, v in (("ruolo", ruolo), ("atmosfera", atmosfera), ("adatto_a", adatto_a), ("colore", colore),
+                 ("icona", icona)):
+        if v is not _MANCA:
+            setattr(k, c, _aspetto(c, v))
     spostata = False
     if parent_id is not _MANCA:
         madre = _madre(db, k, parent_id)
@@ -285,18 +320,20 @@ def archivia(db: Session, classe_id: int, archiviata: bool = True) -> Classe:
 
 def per_editor(db: Session) -> dict:
     """Ciò che serve all'editor delle classi oltre all'elenco: la scala delle rarità e ciò che si concede."""
-    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db),
+    return {"rarita": rules.rarita_vocabolario(), "concedibili": concessioni.per_editor(db), "icone": list(ICONE),
             "statistiche_catalogo": SF.per_editor(db)}
 
 
 def per_creazione(db: Session) -> list[dict]:
     """Le classi che si possono scegliere creando un personaggio (`scelta_creazione`, non archiviate), in ordine
-    alfabetico: [{id, nome, descrizione, equip [nomi degli oggetti che concede: l'equipaggiamento iniziale, D170],
-    concede [testi]}]. Le legge chiunque abbia un account."""
+    alfabetico: [{id, nome, descrizione, ruolo, atmosfera, adatto_a, colore, icona (D486: come si presenta),
+    equip [nomi degli oggetti che concede: l'equipaggiamento iniziale, D170], concede [testi]}]. Le legge chiunque
+    abbia un account."""
     out = []
     for d in definizioni(db):
         if d["scelta_creazione"] and not d["archiviata"]:
             out.append({"id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"],
+                        **{c: d[c] for c in ASPETTO},
                         "equip": [x["oggetto"] for x in d["concessioni"] if x["oggetto_tipo"] == "oggetto"],
                         "concede": [*(s["testo"] for s in d["statistiche"]), *(x["testo"] for x in d["concessioni"])]})
     return out
@@ -578,9 +615,24 @@ def _descrizione_seed(k: Mapping) -> str:
 # incantatori: **concede la passiva «Incantatore»** (`concede_incantatore`; D83), non vincolata come ogni concessione
 # che non dichiara altro (D80). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
 # 0026 (la passiva, la concessione e `scelta_creazione`) nei DB esistenti: contratto provato da un test.
+# D486: come le quattro classi di partenza si presentano a chi crea un personaggio (le scrive anche la revisione 0110
+# nei DB esistenti, se vuote)
+ASPETTO_SEED = {
+    "guerriero": {"ruolo": "Prima linea", "atmosfera": "Non indietreggia davanti alle sfide.",
+                  "adatto_a": "chi vuole stare davanti e reggere l'urto per tutti", "colore": "#9c3b32",
+                  "icona": "scudo"},
+    "ladro": {"ruolo": "Danni furtivi", "atmosfera": "Colpisce duro quando nessuno lo nota.",
+              "adatto_a": "chi preferisce l'agguato al duello", "colore": "#3f5a46", "icona": "pugnale"},
+    "chierico": {"ruolo": "Cura e supporto", "atmosfera": "Più è forte la luce, più sono lunghe le ombre.",
+                 "adatto_a": "chi vuole restare in piedi e tenere in piedi gli altri", "colore": "#c99a2e",
+                 "icona": "sole"},
+    "mago": {"ruolo": "Magia a distanza", "atmosfera": "La magia è complessa, anche per un cupcake.",
+             "adatto_a": "chi vuole capire come funziona il mondo, prima di piegarlo", "colore": "#3d5fa8",
+             "icona": "stella"},
+}
 SEED = [{"nome": k["name"], "descrizione": _descrizione_seed(k), "scelta_creazione": True,
          "concede_incantatore": k["id"] == "mago",
-         "equip_iniziale": copy.deepcopy(k["equip"])} for k in rules.CLASSES]
+         "equip_iniziale": copy.deepcopy(k["equip"]), "aspetto": ASPETTO_SEED[k["id"]]} for k in rules.CLASSES]
 
 
 def assicura_seed(db: Session) -> list[Classe]:
@@ -593,7 +645,7 @@ def assicura_seed(db: Session) -> list[Classe]:
             concede += [{"oggetto_id": oggetti.da_equip_di_prima(db, x)[0].voce_id, "vincolata": False}
                         for x in s["equip_iniziale"]]
             out.append(crea(db, s["nome"], descrizione=s["descrizione"], scelta_creazione=s["scelta_creazione"],
-                            concessioni=concede))
+                            concessioni=concede, **s["aspetto"]))
     return out
 
 

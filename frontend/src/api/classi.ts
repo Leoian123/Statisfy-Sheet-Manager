@@ -11,7 +11,9 @@ import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatist
 import type { Character, Npc } from "./types";
 
 export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
-export interface ClasseDef {
+/** D486: come una classe si presenta a chi la sceglie. Vuoti = non ancora scritti. `icona` = una chiave di `icone`. */
+export interface AspettoClasse { ruolo: string; atmosfera: string; adatto_a: string; colore: string; icona: string }
+export interface ClasseDef extends AspettoClasse {
   id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
   rarita: string | null; rarita_id?: number | null; rarita_nome: string;
   /** si può scegliere creando un personaggio: una proprietà della classe, come la rarità (D83) */
@@ -27,14 +29,17 @@ export interface ClasseDef {
 export interface SezClassi {
   id?: number; note?: string[];
   classi: ClasseDef[]; rarita: RaritaDef[]; concedibili: Concedibili; statistiche_catalogo: StatisticaScelta[];
+  /** D486: le icone fra cui scegliere */
+  icone?: string[];
 }
 export interface ClasseCorpo {
   nome?: string; descrizione?: string | null; parent_id?: number | null; rarita?: string | null; scelta_creazione?: boolean;
   alias?: string[]; concessioni?: RigaConcessione[]; bonus?: BonusCorpo[]; statistiche?: RigaStatistica[];
+  ruolo?: string | null; atmosfera?: string | null; adatto_a?: string | null; colore?: string | null; icona?: string | null;
 }
 /** Una classe che si può scegliere creando un personaggio. `equip` = i nomi degli oggetti che concede: il suo
  *  equipaggiamento iniziale, una concessione di oggetti come le altre (D170). */
-export interface ClasseCreazione { id: number; nome: string; descrizione: string; equip: string[]; concede: string[] }
+export interface ClasseCreazione extends AspettoClasse { id: number; nome: string; descrizione: string; equip: string[]; concede: string[] }
 export interface ClasseScelta { id: number; nome: string; madre: string | null; alias: string[] }
 /** Una classe acquisita dal personaggio (`Character.classi`): l'ultima è la classe attuale. */
 export interface ClassePosseduta {

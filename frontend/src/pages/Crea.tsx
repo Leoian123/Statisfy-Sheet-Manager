@@ -7,6 +7,7 @@ import { useAppData } from "../auth/AppData";
 import { Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
+import { IconaClasse } from "../components/IconaClasse";
 import { fmt } from "../lib/format";
 
 const STEPS = ["Nome", "Classe", "Statistiche", "Riepilogo"];
@@ -26,7 +27,7 @@ interface Wizard {
   /** l'id di una classe del catalogo che si sceglie alla creazione */
   classId: number | null;
   stats: Record<Code, number>;
-  /** D291: l'id del regno di partenza (null = il primo dell'elenco del server) */
+  /** D291: l'id del regno di partenza (null = non ancora scelto: nessun regno è preselezionato) */
   regno: number | null;
 }
 
@@ -72,7 +73,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
 
   const remaining = C.bonus_points - CODES.reduce((s, k) => s + (w.stats[k] - C.base), 0);
   const cls = classi?.find((x) => x.id === w.classId) ?? null;
-  const kingdom = regni?.find((k) => k.id === w.regno) ?? regni?.[0] ?? null;
+  const kingdom = regni?.find((k) => k.id === w.regno) ?? null;
 
   const nameCheck = useMemo(() => {
     const name = w.name.trim();
@@ -87,13 +88,13 @@ function Wizard({ rules }: { rules: RulesConfig }) {
     if (k === 1) return nameCheck.ok;
     if (k === 2) return !!cls;
     if (k === 3) return remaining === 0;
-    return valid(1) && valid(2) && valid(3);
+    return valid(1) && valid(2) && valid(3) && !!kingdom;
   };
   const canReach = (k: number) => { for (let j = 1; j < k; j++) if (!valid(j)) return false; return true; };
   const goStep = (k: number) => { if (k >= 1 && k <= 4 && (k === w.step || canReach(k))) { upd({ step: k }); setSubmitErr(null); } };
 
-  // Anteprima derivate dal server, con debounce. Con la classe conta anche l'equipaggiamento di partenza
-  // che verrà indossato (es. Difesa 5, Blocco 20), come per il PG creato.
+  // Anteprima derivate dal server, con debounce. D486: con la classe il server calcola il PG che nascerebbe (ciò che
+  // la classe concede e la dotazione indossata, D485), quindi l'anteprima coincide con il PG creato.
   const statsKey = CODES.map((k) => w.stats[k]).join(",");
   useEffect(() => {
     if (w.step < 3) return;
@@ -103,7 +104,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
         code, name: STAT_INFO[code].name, kind: "base", iniziale: C.base, creazione: w.stats[code] - C.base,
         investiti: 0, levelup: 0, altro: 0, titoli: 0, oggetti: 0, note: null, total: w.stats[code],
       }));
-      api.preview({ stats })
+      api.preview({ stats, ...(w.classId != null ? { classe_id: w.classId } : {}) })
         .then((r) => { setPreview(r.derived); setPreviewErr(null); })
         .catch((e) => setPreviewErr(errorText(e)))
         .finally(() => setStale(false));
@@ -147,7 +148,9 @@ function Wizard({ rules }: { rules: RulesConfig }) {
       <button type="button" className="btn ghost" disabled={w.step === 1} onClick={() => goStep(w.step - 1)}>← Indietro</button>
       {w.step === 4
         ? <button type="button" className="btn primary" disabled={!valid(4) || submitting} onClick={confirm}>{submitting ? "Registrazione…" : "[CONFERMA]"}</button>
-        : <button type="button" className="btn primary" disabled={!valid(w.step)} onClick={() => goStep(w.step + 1)}>Avanti →</button>}
+        : <button type="button" className="btn primary" disabled={!valid(w.step)} onClick={() => goStep(w.step + 1)}>
+            {w.step === 2 && cls ? `Gioco da ${cls.nome} →` : "Avanti →"}
+          </button>}
     </div>
   );
 
@@ -186,30 +189,36 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   } else if (w.step === 2) {
     body = (
       <Win title="Passo 2 · Classe">
-        <p className="small muted">La classe determina ciò che ricevi in partenza e l'equipaggiamento. Le statistiche si distribuiscono al passo successivo.</p>
+        <p className="small muted">Scegli la classe con cui parti. Le statistiche si distribuiscono al passo successivo.</p>
         {classiErr && <SysMsg tag="[ERRORE]">{classiErr}</SysMsg>}
         {!classi && !classiErr && <Loading text="Caricamento delle classi…" />}
         {classi && !classi.length && <p className="small muted">Il catalogo non ha classi che si possono scegliere alla creazione: le indica il Master in Mondo → Catalogo → Classi.</p>}
-        <div className="grid-2">
+        <div className="cr-carte">
           {(classi ?? []).map((c) => (
-            <button key={c.id} type="button" className="pick cr-pick" aria-pressed={c.id === w.classId} onClick={() => upd({ classId: c.id })}>
+            <button key={c.id} type="button" className="pick cr-carta" aria-pressed={c.id === w.classId}
+                    style={c.colore ? { ["--cl" as string]: c.colore } : undefined}
+                    title={c.atmosfera || c.descrizione || undefined} onClick={() => upd({ classId: c.id })}>
+              <IconaClasse icona={c.icona} nome={c.nome} colore={c.colore} size={30} />
               <h3>{c.nome}</h3>
-              {c.descrizione && <span className="small muted">{c.descrizione}</span>}
-              {c.concede.length > 0 && (
-                <div className="stack" style={{ gap: 2 }}>
-                  <span className="label">Concede</span>
-                  <ul className="small">{c.concede.map((t, i) => <li key={i}>{t}</li>)}</ul>
-                </div>
-              )}
-              {c.equip.length > 0 && (
-                <div className="stack" style={{ gap: 2 }}>
-                  <span className="label" title="Gli oggetti che la classe concede: arrivano nella borsa quando il personaggio nasce">Equipaggiamento</span>
-                  <ul className="small">{c.equip.map((e, i) => <li key={i}>{e}</li>)}</ul>
-                </div>
-              )}
+              {c.ruolo && <span className="cr-ruolo">{c.ruolo}</span>}
             </button>
           ))}
         </div>
+        {cls && (
+          <div className="cr-scelta" style={cls.colore ? { ["--cl" as string]: cls.colore } : undefined}>
+            <div className="cr-scena" aria-hidden="true"><IconaClasse icona={cls.icona} nome={cls.nome} colore={cls.colore} size={72} /></div>
+            {(cls.atmosfera || cls.descrizione) && <p className="cr-atm">{cls.atmosfera || cls.descrizione}</p>}
+            {cls.adatto_a && <p className="small"><span className="muted">Adatto a:</span> {cls.adatto_a}.</p>}
+            {cls.concede.length > 0 && (
+              <details className="cr-ricevi">
+                <summary>Che cosa ricevi da {cls.nome}</summary>
+                {cls.atmosfera && cls.descrizione && <p className="small muted">{cls.descrizione}</p>}
+                {cls.concede.length > 0 && <ul className="small">{cls.concede.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+                {cls.equip.length > 0 && <p className="xs muted">Ciò che si indossa nasce indossato, dove trova il posto libero; il resto va nella borsa.</p>}
+              </details>
+            )}
+          </div>
+        )}
         {foot}
       </Win>
     );
@@ -269,6 +278,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
     if (!valid(1)) issues.push({ step: 1, text: "Nome non valido" });
     if (!valid(2)) issues.push({ step: 2, text: "Classe non scelta" });
     if (!valid(3)) issues.push({ step: 3, text: "Punti bonus non distribuiti" });
+    if (!kingdom) issues.push({ step: 4, text: "Regno di partenza non scelto" });
     const line = (k: string, v: string) => <span><span className="cr-k">{k}:</span> {v}</span>;
     const res = pd.hp && pd.mp && pd.sp ? `HP ${fmt(pd.hp.value, pd.hp.fmt)} · MP ${fmt(pd.mp.value, pd.mp.fmt)} · SP ${fmt(pd.sp.value, pd.sp.fmt)}` : "…";
     body = (
@@ -280,15 +290,16 @@ function Wizard({ rules }: { rules: RulesConfig }) {
           {line("Statistiche", CODES.map((k) => `${k} ${w.stats[k]}`).join(" · "))}
           {line("Risorse", res)}
           {line("Dalla classe", cls ? (cls.concede.join(" · ") || cls.descrizione || "—") : "—")}
-          {line("Equipaggiamento", "Lo dà il Master dal catalogo degli oggetti")}
-          {line("Regno di partenza", kingdom?.nome ?? "—")}
+          {line("Dotazione", cls && cls.equip.length ? cls.equip.join(" · ") : "—")}
+          {line("Regno di partenza", kingdom?.nome ?? "da scegliere")}
         </div>
         <div className="field">
           <label className="label" htmlFor="cr-regno">Regno di partenza</label>
-          <select className="input" id="cr-regno" value={kingdom?.id ?? ""} onChange={(e) => upd({ regno: Number(e.target.value) })}>
+          <select className="input" id="cr-regno" value={kingdom?.id ?? ""} onChange={(e) => upd({ regno: e.target.value ? Number(e.target.value) : null })}>
+            <option value="" disabled>Scegli un regno…</option>
             {(regni ?? []).map((k) => <option key={k.id} value={k.id}>{k.nome}</option>)}
           </select>
-          <span className="hint">{kingdom ? kingdom.opportunita + " È un'indicazione: nessun bonus né malus." : ""}</span>
+          <span className="hint">{kingdom ? kingdom.opportunita + " È un'indicazione: nessun bonus né malus." : "Scegli da dove inizi: serve per confermare."}</span>
         </div>
         <SysMsg tag="[AVVISO]" lines={["Dopo la conferma nome e statistiche non sono modificabili."]} />
         {issues.length > 0 && (

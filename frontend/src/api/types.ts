@@ -289,6 +289,8 @@ export interface RulesConfig {
 export interface PreviewRequest {
   stats: StatRow[];
   magia?: Character["magia"];
+  /** D486: la scheda come nascerebbe con questa classe (ciò che concede e la dotazione indossata, D485) */
+  classe_id?: number;
 }
 export interface PreviewResponse {
   totals: Record<string, number>;

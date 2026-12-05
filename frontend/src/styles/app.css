@@ -152,8 +152,20 @@ table.t td { overflow-wrap: anywhere; }
   .cr-step .cr-sl { max-width: 100%; }
 }
 .cr-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.cr-pick h3 { font-size: var(--fs-lg); }
-.cr-pick ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+/* D486: la scelta della classe («A+»): carte 2×2 con colore, icona e ruolo; sotto, la classe scelta */
+.cr-carte { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cr-carta { --cl: var(--muted); position: relative; overflow: hidden; align-items: flex-start; gap: 4px; padding: 14px 10px 10px; }
+.cr-carta::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--cl); }
+.cr-carta h3 { font-size: var(--fs-lg); margin: 2px 0 0; }
+.cr-ruolo { --cl: inherit; display: inline-block; font-size: var(--fs-xs); font-weight: 600; padding: 1px 8px; border-radius: 99px;
+  background: var(--cl); color: #fff; }
+.cr-scelta { --cl: var(--gold); display: flex; flex-direction: column; gap: 6px; }
+.cr-scena { height: 120px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--cl) 35%, #fff) 0, var(--cl) 38%, var(--panel-2) 100%); }
+.cr-atm { margin: 0; text-align: center; font-style: italic; color: var(--muted); }
+.cr-scelta p { margin: 0; }
+.cr-ricevi summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); }
+.cr-ricevi ul { margin: 4px 0; padding-left: 18px; }
 .cr-counter { font-family: var(--font-mono); font-size: var(--fs-xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .cr-counter b { color: var(--gold); }
 .cr-counter.ok b { color: var(--good); }
