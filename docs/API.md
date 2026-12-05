@@ -1399,6 +1399,36 @@ nome, archiviata}], concedibili: Concedibili}`. `abbozzo` = nata da un nome scri
   crescita per livello di quella rarità (una regola, `crescita_<rarita>` in `/api/regole`); 404 per una rarità che
   non c'è.
 
+### Una sola via per creare una voce (D426, D427; solo master)
+Scelte tecniche 5400–5419. Le rotte di ogni tipo (qui sopra e nelle sezioni dei tipi) restano come sono.
+- `POST /api/catalogo/voci` `{tipo, nome, …}` → 201 `{tipo, id, voce, note}`. `tipo` fra `incantesimo`, `miracolo`,
+  `skill`, `passiva`, `attiva`, `oggetto`, `creatura`, `classe`, `razza`, `talento`, `titolo`, `status`, `statistica`,
+  `risorsa`, `sfera`, `dio`, `dominio`, `etichetta`, `rarita`, `derivata`. Gli altri campi sono quelli della rotta del
+  tipo (`POST /api/abilita` senza `tipo`, `POST /api/catalogo/creature`…), con le stesse regole e gli stessi 422.
+  `voce` = la voce creata come la dà l'elenco del suo tipo (per una rarità e una derivata, la riga, e `id` è la chiave).
+- **Un nome al posto di un id**, solo qui: nei campi `oggetto_id` (abilità, status, oggetti), `statistica_id`,
+  `risorsa_id`, `risorsa_max_id`, `abilita_id`, `deriva_da_id`, `vale_usando_id`, `variante_di_id`, `status_id`,
+  `aggiunge_status_id`, `diventa_id`, `sfera_id`, `sfere`, `dio_id`, `categoria_id` (categoria delle skill),
+  `categorie` (degli oggetti), `genitore_id`, `dominio_genitore_id`, `parent_id`/`genitori_ids` (il tipo stesso), a
+  ogni profondità (le concessioni, i requisiti, i modificatori dei bonus, l'uso). Nome o altro nome, maiuscole e
+  accenti non contano. Nessuna voce → 422 «non è nel catalogo» con le voci simili; più voci → 422 che le elenca con il
+  loro id. Si salva sempre l'id. La meccanica (`mech`) accetta i nomi come sempre.
+- `oggetto`: anche `statistiche`, `concessioni`, `bonus`, `uso` (come `PATCH /api/catalogo/oggetti/{id}/comportamenti`),
+  in una sola transazione.
+- `incantesimo` (D427): con `livello_lancio` e una meccanica senza costo in Mana al lancio o senza `cooldown`, costo e
+  ricarica vengono dalle regole della magia del livello (`costo_dalla_regola`/`ricarica_dalla_regola` veri: seguono la
+  regola quando cambia). Un valore scritto, anche 0, resta del Master.
+- `rarita`: `{nome, arma_base_min, molt_creatura, arma_base_max?, fino_al_livello?, chiave?, ordine?}`; senza chiave,
+  dal nome; senza ordine, dopo l'ultima. La risposta porta `dalla_regola` e `crescita` (D420). `derivata`:
+  `{nome, formato, formula, chiave?, …}` (le colonne dell'import); senza chiave, dal nome. Una chiave che c'è già → 422.
+- `GET /api/catalogo/voci/tipi` → `{tipi: [{tipo, obbligatori, facoltativi, per_nome}]}`: per ogni tipo ciò che serve e
+  i campi che accettano un nome. `obbligatori` comprende ciò che il servizio chiede (la polarità di uno status, il
+  dominio di un dio).
+- Nelle letture, D427: le definizioni delle abilità portano `regola` = `{costo, ricarica}` delle regole della magia per
+  il livello di un incantesimo (None senza livello); quelle del bestiario `scala` = `{livello, rarita, taglia, vita,
+  danno, arma: [min, max], dalla_regola}`, i numeri che un esemplare riceve entrando in uno scontro senza numeri scritti
+  (ciò che la specie non scrive vale livello 0, la prima rarità, taglia normale).
+
 ### Import ed export JSON del catalogo (D355; solo master)
 Regole in [REGOLE/import_export.md](migrazione/REGOLE/import_export.md), scelte tecniche 4500–4513.
 - `GET /api/catalogo/export` → il catalogo intero, allegato `catalogo-AAAA-MM-GG.json`:

@@ -1,7 +1,7 @@
 # Stato del prodotto — 5 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D425** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0102** (sul
+Decisioni dell'autore: **D1–D427** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0102** (sul
 ramo `Post_Migrazione_1`).
 
 ## In una riga
@@ -34,6 +34,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **La serata al tavolo** | chi è al tavolo in ogni sessione (le azioni di gruppo toccano solo i presenti); le abilità di partenza di Guerriero, Ladro e Chierico e il bestiario della Valle con ciò che lascia; lo scontro chiuso dà l'EXP (regola del canone, numeri come dati) e il bottino ai presenti; il racconto della sessione, filtrato dalla visione (revisione 0100) | D406–D409 |
 | **Le regole come dati** | i numeri del gioco che erano nel codice (magia, miracoli, morte, creazione, level up, creature, taglie, Forgia, motore) sono regole che il Master cambia; le derivate della scheda sono un catalogo con la formula come dato; le rarità sono un catalogo; il catalogo di partenza è un file JSON solo (`backend/app/seme/catalogo.json`); il frontend parla solo con il backend (via il mock); il piano per l'hosting (revisione unica, portatore unico) (revisione 0101) | D410–D415 |
 | **Le prove al tavolo del 5 dicembre** | le correzioni delle due prove (il PG tornato in vita, le creature dalla scala, la reazione che si vede, gli MP a chi non ne ha, l'attacco base nel racconto, il caduto che esce resta sconfitto, i 422 in italiano); il livello di lancio fino alla regola; l'improvvisato con la ricarica del suo livello; costo e ricarica dalla regola finché il Master non ne scrive uno, la scheda dice ciò che si paga; la traccia dei cambi di regola; la crescita di una rarità nuova; la correzione del backlash che restituisce la vita; la stima che avvisa invece di rifiutare; il racconto di chi era al tavolo; il level up del giocatore con l'EXP; la vita a 0 dal Master che fa cadere (revisione 0102) | D416–D425 |
+| **La creazione semplice delle voci** | una sola via per creare ogni voce del catalogo (`POST /api/catalogo/voci`): il tipo, il nome e le poche scelte che la definiscono; un nome al posto di un id solo alla soglia, con un 422 che elenca le voci se è ambiguo; l'oggetto con ciò che fa in un gesto; la risposta è la voce creata. Ciò che una regola sa calcolare non si scrive: l'incantesimo nuovo prende costo e ricarica dalle regole, la specie mostra i numeri della scala, la rarità e la derivata nuove hanno la chiave dal nome (nessuna revisione) | D426–D427 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).

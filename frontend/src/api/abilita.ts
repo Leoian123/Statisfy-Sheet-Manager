@@ -49,6 +49,10 @@ export interface AbilitaDef {
   categoria_id: number | null; categoria: string | null;
   /** Solo incantesimi: sotto questo grado nella sfera il lancio conta come overcast. null = non stimato. */
   livello_lancio: number | null;
+  /** D418: il costo in Mana e la ricarica seguono le regole della magia (vero) o sono scritti dal Master (falso) */
+  costo_dalla_regola?: boolean; ricarica_dalla_regola?: boolean;
+  /** D427: costo e ricarica delle regole della magia per il livello di lancio (solo incantesimi con un livello) */
+  regola?: { costo: number; ricarica: number } | null;
   /** Il moltiplicatore delle formule «× efficacia»; null = vale il grado con cui l'abilità viene usata. */
   efficacia: number | null;
   /** Solo una passiva (passo 9): ciò che cambia ai numeri di chi la conosce (effetti permanenti, D113). */

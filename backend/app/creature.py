@@ -171,7 +171,22 @@ def definizioni(db: Session) -> list[dict]:
              "livello_base": c.livello_base, "rarita": c.rarita, "rarita_nome": _nome_rarita(c.rarita),
              "cavalcabile": bool(c.cavalcabile), "taglia": c.taglia, "alias": alias.get(c.voce_id, []),
              "stato": c.voce.stato, "abbozzo": c.voce.stato == "abbozzo", "archiviata": c.voce.stato == "archiviata",
-             "esemplari": quanti.get(c.voce_id, 0)} for c in tutte]
+             "esemplari": quanti.get(c.voce_id, 0), "scala": scala(c)} for c in tutte]
+
+
+def scala(c: Creatura) -> dict:
+    """D427: i numeri che un esemplare della specie riceve dalle regole della scala quando entra in uno scontro senza
+    numeri scritti nella riga (app/portatore_motore.py, `creature_da_righe`): {livello, rarita, taglia, vita, danno,
+    arma: [min, max], dalla_regola: i campi che la specie non scrive e che valgono come oggi li legge lo scontro
+    (livello 0, la prima rarità della scala, taglia normale)}. Solo lettura: nulla si salva."""
+    from . import derivabili, rules  # import locale, come sopra
+    d = derivabili.completa({"livello": c.livello_base, "rarita": c.rarita, "taglia": c.taglia},
+                            {"livello": lambda: 0, "rarita": lambda: rules.rarity_scale()[0]["key"],
+                             "taglia": lambda: "Normale"})
+    v = d["valori"]
+    k = rules.creature(v["livello"], v["rarita"], v["taglia"])
+    return {**v, "vita": k["hp"], "danno": k["dmg"], "arma": rules.arma_della_scala(k["dmg"]),
+            "dalla_regola": d["dalla_regola"]}
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, livello_base: int | None = None,

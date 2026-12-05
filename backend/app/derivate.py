@@ -304,6 +304,23 @@ def imposta(db, chiave: str, dati: dict) -> str:
     return "aggiorna"
 
 
+def crea(db, nome: str, dati: dict, chiave: str | None = None) -> dict:
+    """D426, D427: una derivata nuova dal nome, dal formato e dalla formula. La chiave, se non scritta, viene dal nome
+    (app/derivabili.py). Rifiuta una chiave che c'è già: per cambiarla c'è l'import (D412). Ritorna la riga, con
+    `dalla_regola`. Solleva FormulaNonValida."""
+    from sqlalchemy import select
+
+    from . import derivabili
+    from .models import Derivata
+    from .rarita import chiave_da_nome
+    d = derivabili.completa({"chiave": chiave}, {"chiave": lambda: chiave_da_nome(nome, 40)})
+    k = d["valori"]["chiave"]
+    if db.scalar(select(Derivata).where(Derivata.chiave == k)) is not None:
+        raise FormulaNonValida(f"Esiste già una derivata con chiave «{k}».")
+    imposta(db, k, {**dati, "nome": nome})
+    return {**next(r for r in esporta(db) if r["chiave"] == k), "dalla_regola": d["dalla_regola"]}
+
+
 def esporta(db) -> list[dict]:
     from sqlalchemy import select
 

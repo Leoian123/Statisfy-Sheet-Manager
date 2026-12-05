@@ -1,7 +1,7 @@
 // Editor del catalogo: funzioni pure (filtri, testi delle righe, moduli ↔ richieste). Nessuna regola di gioco qui:
 // ciò che è valido lo decide il server. Ogni riferimento a una voce è il suo id.
 import type {
-  Applicazione, ContestoDef, CreaturaDef, DioDef, DominioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
+  Applicazione, ContestoDef, CreaturaDef, DioDef, ScalaSpecie, DominioDef, FormulaCorpo, FormulaDef, Giudizio, RisorsaDef, SferaDef, StatisticaDef, StatusCat,
   SezStatus, TermineCorpo,
 } from "../api/catalogo.ts";
 import type { Modificatore } from "../api/modificatori.ts";
@@ -245,8 +245,16 @@ export function dettaglioCreatura(c: CreaturaDef): string {
   return righe(
     `${c.nome}${archiviata(c)}`, c.descrizione, c.abbozzo && "Abbozzo: è nata da un nome scritto in un incontro.",
     `Livello di base: ${c.livello_base ?? "non definito"} · Rarità: ${c.rarita_nome || "non definita"}`, altriNomi(c),
-    `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`,
+    `${c.esemplari} ${c.esemplari === 1 ? "esemplare" : "esemplari"}`, c.scala && testoScala(c.scala),
   );
+}
+
+/** D427: i numeri della scala di una specie, come una riga di testo («Dalla scala: Vita 100 · Danno 22 (arma 18–26)»). */
+export function testoScala(s: ScalaSpecie): string {
+  const come = s.dalla_regola.length
+    ? ` · non scritti: ${s.dalla_regola.map((k) => ({ livello: `livello ${s.livello}`, rarita: `rarità ${s.rarita}`, taglia: s.taglia.toLowerCase() })[k]).join(", ")}`
+    : "";
+  return `Dalla scala: Vita ${s.vita} · Danno ${s.danno} (arma ${s.arma[0]}–${s.arma[1]})${come}`;
 }
 
 // ---------------------------------------------------------------- status

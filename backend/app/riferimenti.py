@@ -1,0 +1,99 @@
+"""**Un nome al posto di un id, solo alla soglia dell'API** (D426; scelte tecniche 5400–5419).
+
+Le voci si indicano per id e si salvano per id, sempre. Per comodità di chi scrive a mano (un Master, un domani un
+LLM che agisce solo scrivendo dati) la creazione unica delle voci (`POST /api/catalogo/voci`, routers/voci.py) accetta
+al posto di un id **il nome o un altro nome** della voce: questo modulo lo traduce in id **prima** che la richiesta
+arrivi al servizio che la scrive. Nessun nome arriva mai a una tabella.
+
+- Quale tipo di voce indica un campo lo dice `CAMPI` (un vocabolario del programma, come i campi delle richieste).
+- Un nome che indica una sola voce diventa il suo id. Nessuna voce: 422 con le voci simili. Più voci (lo stesso nome
+  in due tipi, o in due sottotipi delle abilità): 422 che le elenca con il loro id, perché il Master scelga.
+- Un intero resta com'è: è già un id, e lo controlla il servizio.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from . import catalogo
+from .models import Voce, VoceAlias
+
+
+class RiferimentoNonValido(ValueError):
+    pass
+
+
+# Il campo di una richiesta → i tipi di voce che può indicare. `None` = il tipo stesso della voce che si crea (il
+# genitore di una classe è una classe, quello di uno status uno status).
+_CONCEDIBILI = ("abilita", "status", "oggetto")  # ciò che una fonte concede (concessioni.per_editor)
+CAMPI: dict[str, tuple[str, ...] | None] = {
+    "oggetto_id": _CONCEDIBILI,
+    "statistica_id": ("statistica",),
+    "risorsa_id": ("risorsa",), "risorsa_max_id": ("risorsa",),
+    "abilita_id": ("abilita",), "deriva_da_id": ("abilita",), "vale_usando_id": ("abilita",),
+    "variante_di_id": ("abilita",),
+    "status_id": ("status",), "aggiunge_status_id": ("status",),
+    "sfera_id": ("sfera",), "sfere": ("sfera",),
+    "dio_id": ("dio",),
+    "categoria_id": ("categoria_skill",), "categorie": ("categoria_oggetto",),
+    "genitore_id": ("dominio",), "dominio_genitore_id": ("dominio",),
+    "parent_id": None, "genitori_ids": None, "diventa_id": ("status",),
+}
+
+
+def _testo(t: tuple[str, ...]) -> str:
+    return ", ".join(t)
+
+
+def _simili(db: Session, valore: str, tipi: tuple[str, ...]) -> list[Voce]:
+    """Fino a cinque voci di quei tipi che somigliano al testo: per il testo intero, poi per le sue parole."""
+    out: dict[int, Voce] = {}
+    for t in [valore, *sorted((p for p in valore.split() if len(p) >= 4), key=len, reverse=True)]:
+        for v in catalogo.cerca(db, t, limite=20):
+            if v.tipo in tipi:
+                out.setdefault(v.id, v)
+    return list(out.values())[:5]
+
+
+def risolvi(db: Session, valore: Any, tipi: tuple[str, ...], campo: str = "") -> Any:
+    """L'id della voce che `valore` indica fra i `tipi`. Un intero (o un valore che non è un testo) passa com'è."""
+    if not isinstance(valore, str):
+        return valore
+    n = catalogo.norm(valore)
+    if not n:
+        raise RiferimentoNonValido(f"{campo or 'Riferimento'}: un nome vuoto non indica nessuna voce.")
+    alias = select(VoceAlias.voce_id).where(VoceAlias.testo_norm == n)
+    trovate = list(db.scalars(select(Voce).where(Voce.tipo.in_(tipi), or_(Voce.nome_norm == n, Voce.id.in_(alias)))
+                              .order_by(Voce.id)))
+    attive = [v for v in trovate if v.stato != "archiviata"] or trovate
+    if len(attive) == 1:
+        return attive[0].id
+    dove = f"{campo}: " if campo else ""
+    if not attive:
+        simili = _simili(db, valore, tipi)
+        altro = (" Forse: " + "; ".join(f"«{v.nome}» (id {v.id})" for v in simili) + ".") if simili else ""
+        raise RiferimentoNonValido(f"{dove}«{valore}» non è nel catalogo ({_testo(tipi)}).{altro}")
+    elenco = "; ".join(f"«{v.nome}» ({v.tipo}{'/' + v.sottotipo if v.sottotipo else ''}, id {v.id})" for v in attive)
+    raise RiferimentoNonValido(f"{dove}«{valore}» indica più voci: {elenco}. Indica l'id.")
+
+
+def risolvi_corpo(db: Session, corpo: Any, tipo_proprio: str) -> Any:
+    """Una copia del corpo di una richiesta con ogni nome dei campi di `CAMPI` tradotto in id, a ogni profondità
+    (le concessioni, i requisiti, i modificatori di un bonus, l'uso di un oggetto). `tipo_proprio` = il tipo di voce
+    che si crea (per `parent_id`)."""
+    if isinstance(corpo, list):
+        return [risolvi_corpo(db, x, tipo_proprio) for x in corpo]
+    if not isinstance(corpo, dict):
+        return corpo
+    out: dict = {}
+    for k, v in corpo.items():
+        if k == "mech":  # la meccanica ha il suo traduttore dei nomi (abilita.mech_da_nomi)
+            out[k] = v
+        elif k in CAMPI:
+            tipi = CAMPI[k] or (tipo_proprio,)
+            out[k] = [risolvi(db, x, tipi, k) for x in v] if isinstance(v, list) else risolvi(db, v, tipi, k)
+        else:
+            out[k] = risolvi_corpo(db, v, tipo_proprio)
+    return out

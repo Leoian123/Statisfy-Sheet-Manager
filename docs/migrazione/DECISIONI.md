@@ -3729,6 +3729,28 @@ L'autore (05/12) — da prova al tavolo («Regole 5 dicembre», Q5):
 - **Quando il Master porta a 0 la vita di un combattente, il combattente cade come quando lo abbatte un colpo**: passa dalla stessa via del motore (salvavita, morte, registro).
 - *Come è fatto.* Scelta tecnica 5381.
 
+## D426 — Una voce nuova nasce con il nome e le poche scelte che la definiscono
+
+L'autore (04/12) — «con le nuove regole un giro di semplificazione della creazione delle entità di catalogo»:
+
+- **Una sola via per creare una voce del catalogo**, per ogni tipo (abilità e incantesimi, oggetti, creature, classi, razze, talenti, titoli, status, rarità, derivate, statistiche, risorse, sfere, dei, domini, etichette): il tipo, il nome e le poche scelte che la definiscono. Tutto il resto ha il suo valore di partenza.
+- **Le voci si indicano e si salvano per id.** Per comodità di chi scrive a mano, su questa via un nome (o un altro nome) può stare al posto di un id: diventa l'id prima di arrivare al catalogo. Un nome che non indica nulla, o che indica più voci, è un errore che le elenca. Nessun nome si salva.
+- **La risposta è la voce creata**, con i valori che vengono dalle regole già mostrati.
+- **Un oggetto nasce in un solo gesto** con ciò che fa (statistiche, concessioni, bonus, uso).
+- Le vie di prima (gli editor, la Forgia, le richieste, l'import) restano come sono.
+- *Come è fatto.* Scelte tecniche 5400–5409.
+
+## D427 — Ciò che una regola sa calcolare non si scrive
+
+L'autore (04/12), applica D418 e D112 alla creazione (D426):
+
+- **Un campo che una regola sa calcolare è facoltativo**: scritto, è del Master; non scritto, vale ciò che la regola calcola adesso.
+- **Un incantesimo nuovo** con un livello di lancio, senza costo in Mana o senza ricarica scritti, prende quelli delle regole della magia e li segue quando la regola cambia (D418). Un valore scritto, anche 0, resta del Master.
+- **Una specie mostra i numeri della scala** (vita, danno, arma) che i suoi esemplari ricevono entrando in uno scontro, e dice quali vengono da ciò che la specie non scrive.
+- **Una rarità nuova** ha la chiave dal nome e l'ordine dopo l'ultima, se non li scrive il Master; i suoi numeri (armi, creature) restano da scrivere. La sua crescita è la regola di D420. **Una derivata nuova** ha la chiave dal nome.
+- Le voci che esistono già si leggono come prima.
+- *Come è fatto.* Scelte tecniche 5410–5419.
+
 ---
 
 ## Scelte tecniche
@@ -6162,6 +6184,22 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5381. **D425.** `POST /scontri/{sid}/combattenti/{cid}` con `hp` ≤ 0 e senza `vivo` fa passare il combattente da `engine.check_death` e `drain`, come un colpo. Con `vivo` esplicito vale ciò che dice il Master.
 5382. **La risposta di `PUT /api/regole/{chiave}`** è `{regola}` (D419). Il frontend (pannello «Regole del tavolo») aggiorna solo quella riga.
 5390. **I test** sono in `backend/tests/test_prove_05_12.py`. Aggiornati: `test_api` e `test_corner_cases` (il level up del giocatore), `test_passo6c2`, `test_d88_d90` e `test_dadi_del_tavolo` (la risposta di PUT regole), `test_d401_d405` (la ricarica dell'idea fra un lancio e l'altro), `test_d406_d409` (il racconto di chi era al tavolo).
+
+### La creazione semplice delle voci del catalogo: D426–D427 (5400–5419)
+
+5400. **`POST /api/catalogo/voci`** (`app/routers/voci.py`, solo Master) = {tipo, nome, …}. `TIPI` è una tabella: per ogni tipo il corpo e la rotta di sempre (`AbilitaIn` e `abilita.crea`, `CreaturaIn` e `crea_creatura`…), la sezione della risposta dove sta la voce, il tipo di voce per i riferimenti. La rotta valida il corpo con il modello della rotta del tipo (`errors.validate`, i 422 in italiano) e chiama la stessa funzione: le regole, i controlli e la conferma sono quelli di sempre. Nessun codice per tipo oltre alla tabella, salvo l'oggetto (5403) e le due voci con una chiave (5412).
+5401. **I nomi alla soglia** (`app/riferimenti.py`). `CAMPI` dice quale tipo di voce indica un campo (`oggetto_id` = abilità, status o oggetto; `statistica_id`; `sfere`; `parent_id` = il tipo stesso…). `risolvi_corpo` percorre il corpo a ogni profondità (concessioni, requisiti, modificatori dei bonus, l'uso di un oggetto) e traduce un testo in id con il nome o un altro nome (`catalogo.norm`), preferendo le voci non archiviate. Un intero passa com'è. Nessuna voce: 422 con fino a cinque voci simili (per il testo e per le sue parole). Più voci (lo stesso nome in due tipi o in due sottotipi delle abilità): 422 che le elenca con tipo e id. La meccanica (`mech`) non passa di qui: ha il suo traduttore (`abilita.mech_da_nomi`).
+5402. **La risposta** è {tipo, id, voce, note}: la voce presa dalla sezione che la rotta del tipo rimanda (per id). Per una rarità e una derivata `id` è la chiave.
+5403. **L'oggetto in un gesto.** Con `statistiche`, `concessioni`, `bonus` o `uso` nel corpo, la definizione e `comportamenti` vanno nella stessa transazione: si conferma solo alla fine, e se ciò che fa non va (un'abilità d'uso che non c'è, una statistica a 0) non nasce nemmeno la definizione.
+5404. **`GET /api/catalogo/voci/tipi`** dice per ogni tipo i campi obbligatori, i facoltativi e quelli che accettano un nome, letti dagli schemi dei modelli. `chiede` aggiunge ciò che il servizio vuole anche se il modello lo dice facoltativo: la polarità di uno status, il dominio di un dio (D158).
+5405. Le rotte di sempre non cambiano: id soltanto, la sezione intera nella risposta. Il frontend le usa come prima.
+5410. **`app/derivabili.py`, scritto oppure dalla regola.** `completa(scritti, regole)` = {valori, dalla_regola}: per ogni campo il valore scritto, oppure (None o testo vuoto) quello della funzione della regola, chiamata solo allora. È il solo meccanismo: lo usano l'incantesimo (5411), la specie (5413), la rarità e la derivata (5412).
+5411. **L'incantesimo alla nascita** (`abilita.regole_alla_nascita`). Sulla via unica, prima di `abilita.crea`, un incantesimo con un livello di lancio e una meccanica che non porta un costo in Mana al lancio (risorsa «MP» o il suo riferimento; vuota vale «MP») o non porta `cooldown` riceve `spell_cost`/`spell_cd` del suo livello. `alle_regole` (D418) li riconosce come valori della regola e mette i flag: la lettura li ricalcola quando la regola cambia. Un costo o una ricarica scritti, anche 0, restano del Master. Senza meccanica non si completa nulla (una meccanica vuole almeno un effetto). Le altre vie di creazione non passano di qui (domanda all'autore: estenderlo anche a loro).
+5412. **Rarità e derivata** (`rarita.crea`, `derivate.crea`): la chiave dal nome (`rarita.chiave_da_nome`: minuscole senza accenti, cifre e _, 20 caratteri per una rarità e 40 per una derivata), l'ordine di una rarità dopo l'ultimo. Una chiave che c'è già è un 422: per cambiare una voce c'è l'import (D355). La risposta della rarità porta `crescita` (D420).
+5413. **La scala della specie** (`creature.scala`, nelle definizioni del bestiario): {livello, rarita, taglia, vita, danno, arma, dalla_regola}. I valori sono quelli che `portatore_motore.creature_da_righe` dà oggi a un esemplare senza numeri nella riga: livello 0, la prima rarità della scala e taglia «Normale» per ciò che la specie non scrive. Solo lettura.
+5414. **`regola` nelle definizioni delle abilità**: {costo, ricarica} delle regole della magia per un incantesimo con un livello; None altrimenti. L'editor lo mostra accanto ai flag di D418 (pagina Abilità), il Bestiario mostra la scala (`testoScala`).
+5415. Nessuna revisione: lo schema e il seme non cambiano.
+5419. **I test** sono in `backend/tests/test_creazione_semplice.py` e `frontend/tests/d427.test.ts`.
 
 ## Domande aperte
 

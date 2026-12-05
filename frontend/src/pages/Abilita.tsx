@@ -183,6 +183,12 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
                    onChange={(e) => set({ livello_lancio: e.target.value })} />
           </label>
         )}
+        {m.tipo === "incantesimo" && abilita?.regola && (
+          <p className="hint ab-largo" title="D418, D427: un costo o una ricarica uguali a quelli della regola la seguono quando cambia; un valore diverso resta tuo.">
+            Regole della magia per il livello {abilita.livello_lancio}: costo {abilita.regola.costo} MP, ricarica {abilita.regola.ricarica} turni ·
+            costo {abilita.costo_dalla_regola ? "dalla regola" : "scritto da te"}, ricarica {abilita.ricarica_dalla_regola ? "dalla regola" : "scritta da te"}.
+          </p>
+        )}
         {m.tipo !== "passiva" && (
           <label className="field" title="Il moltiplicatore delle formule «× efficacia» (per esempio 15–30 × efficacia). Vuoto = vale il grado con cui l'abilità viene usata.">
             <span className="label">Efficacia</span>

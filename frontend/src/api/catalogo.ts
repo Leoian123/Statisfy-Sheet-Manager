@@ -211,6 +211,13 @@ export interface CreaturaDef extends Voce {
   cavalcabile: boolean;
   /** D346: le abilità (e il resto) che la specie dà ai suoi esemplari, come per ogni fonte */
   concessioni: Concessione[];
+  /** D427: i numeri che un esemplare riceve dalla scala entrando in uno scontro; `dalla_regola` = ciò che la specie
+   *  non scrive e vale come lo legge lo scontro (livello 0, prima rarità, taglia normale) */
+  scala?: ScalaSpecie;
+}
+export interface ScalaSpecie {
+  livello: number; rarita: string; taglia: string; vita: number; danno: number; arma: [number, number];
+  dalla_regola: ("livello" | "rarita" | "taglia")[];
 }
 export interface StatisticaSpecie { statistica_id: number; codice: string; nome: string; base: number; crescita: number }
 /** Un livello della scala chiusa delle rarità (passo 9, D18): chiave stabile, nome mostrato, posizione. */

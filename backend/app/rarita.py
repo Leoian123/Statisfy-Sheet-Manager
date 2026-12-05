@@ -81,6 +81,34 @@ def imposta(db: Session, chiave: str, dati: dict) -> str:
     return "aggiorna"
 
 
+def chiave_da_nome(nome: str, lunghezza: int = 20) -> str:
+    """Una chiave stabile proposta dal nome («Mitico Antico» → «mitico_antico»): minuscole senza accenti, cifre e _.
+    La usano le voci del catalogo che hanno una chiave al posto di un id (rarità, derivate) quando il Master non la
+    scrive (D426)."""
+    from .catalogo import norm  # import locale: questo modulo non dipende dal catalogo per il resto
+    k = re.sub(r"[^a-z0-9]+", "_", norm(nome)).strip("_")
+    if not k or not k[0].isalpha():
+        k = "r_" + k
+    return k[:lunghezza].rstrip("_")
+
+
+def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
+    """D426, D427: una rarità nuova dal nome e dai numeri che porta. Ciò che non si scrive viene dalla regola
+    (app/derivabili.py): la chiave dal nome, l'ordine subito dopo l'ultima della scala. I numeri (danno base delle
+    armi, moltiplicatore delle creature) restano da scrivere: nessuna regola li deriva. La crescita delle sue specie è
+    la regola di D420. Ritorna la riga, con `dalla_regola`."""
+    from . import derivabili
+    ultimo = max((r for r in db.scalars(select(Rarita.ordine))), default=0)
+    d = derivabili.completa({"chiave": chiave, "ordine": dati.get("ordine")},
+                            {"chiave": lambda: chiave_da_nome(nome), "ordine": lambda: ultimo + 1})
+    k = d["valori"]["chiave"]
+    if db.scalar(select(Rarita).where(Rarita.chiave == k)) is not None:
+        raise RaritaNonValida(f"Esiste già una rarità con chiave «{k}».")
+    imposta(db, k, {**dati, "nome": nome, "ordine": d["valori"]["ordine"]})
+    riga = next(r for r in esporta(db) if r["chiave"] == k)
+    return {**riga, "dalla_regola": d["dalla_regola"]}
+
+
 def esporta(db: Session) -> list[dict]:
     return [{"chiave": r.chiave, **{k: getattr(r, k) for k in COLONNE}}
             for r in db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.chiave))]

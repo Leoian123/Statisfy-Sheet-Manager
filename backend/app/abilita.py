@@ -51,7 +51,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import calcolo, catalogo, creature, dei, etichette, mech as MECH, risorse, rules, sfere, statistiche, status
+from . import calcolo, catalogo, creature, dei, derivabili, etichette, mech as MECH, risorse, rules, sfere, statistiche, status
 from . import dati_comportamento as DC
 from . import passive_status as PS
 from . import tipi_danno as TD
@@ -621,6 +621,37 @@ def mech_alle_regole(m: dict | None, mana: str | None, livello: int | None, n_sf
     return out
 
 
+def _costo_mana_scritto(grezza: Mapping, mana: str | None) -> bool:
+    """La meccanica come arriva da una richiesta porta un costo in Mana al lancio? (`risorsa` vuota = «MP», come in
+    `Mech`; il riferimento `voce:<id>` vale come il codice)."""
+    return any(isinstance(k, Mapping) and k.get("per", "lancio") == "lancio" and k.get("risorsa", "MP") in ("MP", mana)
+               for k in grezza.get("costi") or [])
+
+
+def regole_alla_nascita(db: Session, tipo: str, grezza: Any, livello: int | None, n_sfere: int) -> tuple[Any, list[str]]:
+    """D427 (applica D418): un incantesimo **nuovo** con un livello di lancio, senza un costo in Mana al lancio o senza
+    una ricarica scritti, li prende dalle regole della magia (scritto, oppure dalla regola: app/derivabili.py). Così
+    `alle_regole` li riconosce come valori della regola e la lettura li ricalcola quando la regola cambia. Un valore
+    scritto, anche 0, resta del Master. Senza meccanica non c'è nulla da completare (una meccanica vuole almeno un
+    effetto): la lettura mostra comunque i valori della regola (`regola`). Ritorna (la meccanica
+    da salvare, i campi presi dalla regola). La chiama la creazione unica delle voci (routers/voci.py), prima di `crea`:
+    le abilità che esistono già e le altre vie di creazione (gli editor, la Forgia, le richieste, che scrivono costo e
+    ricarica) non passano di qui, e per loro nulla cambia."""
+    regola = _valori_regola(_livello(livello), n_sfere) if tipo == "incantesimo" else None
+    if regola is None or not isinstance(grezza, Mapping) or not grezza:
+        return grezza, []
+    m = dict(grezza)
+    mana = _rif_mana(db)
+    esito = derivabili.completa(
+        {"costo": True if _costo_mana_scritto(m, mana) or mana is None else None, "ricarica": m.get("cooldown")},
+        {"costo": lambda: regola[0], "ricarica": lambda: regola[1]})
+    if "costo" in esito["dalla_regola"]:
+        m["costi"] = [*(m.get("costi") or []), {"risorsa": "MP", "valore": regola[0], "per": "lancio"}]
+    if "ricarica" in esito["dalla_regola"]:
+        m["cooldown"] = {"valore": regola[1], "unita": "turni"}
+    return m, esito["dalla_regola"]
+
+
 def mech_letta(db: Session, a: Abilita) -> dict | None:
     """La meccanica di un'abilità come si usa oggi: per un incantesimo, costo e ricarica delle regole dove le seguono
     (D418). Per chi legge la riga direttamente (un oggetto che lancia un incantesimo)."""
@@ -967,6 +998,8 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "livello_lancio": a.livello_lancio, "efficacia": a.efficacia,
             # D418: il costo in Mana e la ricarica seguono le regole della magia (vero) o sono del Master (falso)
             "costo_dalla_regola": bool(a.costo_dalla_regola), "ricarica_dalla_regola": bool(a.ricarica_dalla_regola),
+            # D427: i valori delle regole della magia per il suo livello, da mostrare accanto a quelli scritti
+            "regola": _regola_out(a),
             "vale_usando_id": a.vale_usando_id,
             "vale_usando": ({"id": a.vale_usando_id, "nome": per_id[a.vale_usando_id].voce.nome}
                             if a.vale_usando_id in per_id else None),
@@ -975,6 +1008,12 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "variante_di": ({"id": a.variante_di_id, "nome": per_id[a.variante_di_id].voce.nome}
                             if a.variante_di_id in per_id else None)})
     return out
+
+
+def _regola_out(a: Abilita) -> dict | None:
+    """D427: {costo, ricarica} delle regole della magia per il livello di lancio di un incantesimo; None altrimenti."""
+    regola = _valori_regola(a.livello_lancio, len(a.sfere)) if a.sottotipo == "incantesimo" else None
+    return None if regola is None else {"costo": regola[0], "ricarica": regola[1]}
 
 
 def definizione(db: Session, abilita_id: int) -> dict | None:

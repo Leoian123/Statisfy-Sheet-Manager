@@ -9,7 +9,7 @@ import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scheda, nomeCopia
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { dettaglioCreatura, elencoAlias, numero } from "../../lib/catalogo";
+import { dettaglioCreatura, elencoAlias, numero, testoScala } from "../../lib/catalogo";
 import { erroreStatSpecie, righeStatSpecie, valoreAlLivello, type BozzaStatSpecie } from "../../lib/famigli";
 import { bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
 
@@ -103,6 +103,11 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
             {dati.rarita.map((r) => <option key={r.chiave} value={r.chiave}>{r.nome}</option>)}
           </select>
         </Campo>
+        {creatura?.scala && (
+          <p className="hint ab-largo" title="D427: vita e danno che un esemplare riceve dalle regole della scala quando entra in uno scontro senza numeri scritti nella riga. Cambiano con le regole.">
+            {testoScala(creatura.scala)}
+          </p>
+        )}
         <Campo label="Descrizione" largo>
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </Campo>
