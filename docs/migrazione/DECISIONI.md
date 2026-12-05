@@ -3803,7 +3803,7 @@ L'autore (05/12), rivede la riga dell'avanzo di D424:
 
 - **L'avanzo di EXP resta**, ricontestualizzato al livello nuovo: la parte in più si converte nella scala del livello successivo (la sua percentuale scalata per il fattore dello scalino). Più livelli in un colpo si salgono uno dopo l'altro.
 - **Le risorse si riempiono** al massimo nuovo (Vita, Mana, ogni risorsa).
-- *Come è fatto.* Scelta tecnica 5426.
+- *Come è fatto.* Scelta tecnica 5426. *Estesa da D452 ai famigli.*
 
 ## D432 — Una regola cambiata a metà scontro vale subito
 
@@ -3849,7 +3849,7 @@ L'autore (05/12): scegliere il grado a cui lanciare, fino al proprio, è una cap
 
 L'autore (05/12): l'improvvisato lo applica il Master, che può correggerne il livello dopo il lancio; la correzione rifà scarto e backlash come la rettifica (D421).
 
-- *Come è fatto.* Scelta tecnica 5437.
+- *Come è fatto.* Scelta tecnica 5437. *Completata da D451: anche il Mana si ricalcola.*
 
 ## D439 — Improvvisare una reazione è una concessione
 
@@ -3965,6 +3965,44 @@ L'autore (05/12), completa D409 e D423:
 - Per il giocatore passa dalla visione come il resto (D354, D423).
 - Riposi e cambi di regola: no (non scelti dall'autore; i cambi di regola restano solo per il Master, D419).
 - *Come è fatto.* Scelte tecniche 5490–5498.
+
+## D451 — Il livello corretto di un improvvisato ricalcola il Mana
+
+L'autore (05/12), dopo il blocco 1, completa D438:
+
+- **Quando il Master corregge il livello di un incantesimo improvvisato, il costo in Mana si ricalcola sul grado
+  corretto**: la differenza si restituisce a chi ha lanciato (livello più basso) o gli si toglie (più alto).
+- Il costo segue la regola se era quello della regola (D418); un costo che il Master ha scritto resta suo. Si paga
+  sempre sul grado (D395).
+- *Come è fatto.* Scelte tecniche 5500–5502.
+
+## D452 — Il famiglio sale di livello come un PG
+
+L'autore (05/12), dopo il blocco 1, estende D431 ai famigli:
+
+- **Un famiglio che sale di livello con l'EXP tiene l'avanzo**, ricontestualizzato al livello nuovo, **e ha le
+  risorse piene** al massimo nuovo.
+- *Come è fatto.* Scelta tecnica 5503.
+
+## D453 — L'intensità 1 vale per ogni passiva concessa senza un valore
+
+L'autore (05/12), dopo il blocco 1, completa D443:
+
+- **Ogni passiva concessa senza un'intensità vale la regola `intensita_partenza`** (partenza 1), da qualunque fonte:
+  le righe dei suoi modificatori (già D443), i suoi comportamenti (uno scudo, una resistenza, un furto di vita) e la
+  «Statistica modificata». Prima i comportamenti e la statistica modificata valevano 0.
+- *Come è fatto.* Scelta tecnica 5504.
+
+## D454 — Le conferme dopo il blocco 1
+
+L'autore (05/12), senza codice nuovo nel motore:
+
+- **Un lancio canalizzato interrotto fa perdere il Mana speso**, senza status (D433): il Mana si paga quando il lancio
+  comincia e non torna.
+- **Le reazioni restano istantanee**: il tempo di lancio non vale per loro.
+- **La ricarica di un'idea improvvisata conta il più lungo fra l'orologio del mondo e il tempo vissuto**, non la
+  somma (D442).
+- *Come è fatto.* Scelta tecnica 5505.
 
 ---
 
@@ -6424,25 +6462,25 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5423. **`nodo_della_specializzazione(db, part)`**: le istanze personali dell'abilità della particolarità il cui parent è l'istanza che si chiudeva o un suo percorso, solo se l'abilità matura progresso e nessuna concessione o particolarità le tiene. `rimuovi_particolarita` le raccoglie prima, toglie la particolarità, poi `rimuovi(con_rami=True)` e `_fonte_finita`.
 5424. **La regola `exp_fuggiti_fattore`** (`app/regole.py`, sezione EXP): `rules.exp_gain(..., fuggito=True)` moltiplica per il fattore; `exp_for` scrive «(fuggito)».
 5425. **Chi è fuggito** (`app/ricompense.py`, `_fuggito`): un combattente con `fuggito` nello stato dello scontro; il Master può passare `fuggito` nella richiesta. `_contati` conta i fuggiti con il fattore.
-5426. **L'avanzo** (`rules.avanzo_al_livello`) = avanzo / f(L) × f(L+1), con f il fattore dello scalino (`rules.fattore_scalino`); `gain_exp` ripete finché l'EXP supera 100. Al level up (`ricompense.dai_exp`, `routers/characters.py`) `risorse.piene(c)` mette `attuale` a None = piena al massimo nuovo. I pet non passano di qui (domanda all'autore).
+5426. **L'avanzo** (`rules.avanzo_al_livello`) = avanzo / f(L) × f(L+1), con f il fattore dello scalino (`rules.fattore_scalino`); `gain_exp` ripete finché l'EXP supera 100. Al level up (`ricompense.dai_exp`, `routers/characters.py`) `risorse.piene(c)` mette `attuale` a None = piena al massimo nuovo. I pet non passano di qui (domanda all'autore). *Rivista da D452: anche i famigli (5503).*
 5427. **L'arma della regola** (`app/portatore_motore.py`): `creature_da_righe` segna `arma_regola` = {livello, rarita, taglia} quando la riga non scrive il danno; `_arma_su` (in `rileggi`) la ricalcola con le regole di adesso (`arma_della_regola`).
 5428. **Il bersaglio `tempo_lancio`** del modificatore (`calcolo.TEMPO_LANCIO`, `modificatori.py`, `models.py`): nessuna colonna di bersaglio; i vincoli della tabella si riscrivono (revisione 0103).
 5429. **La canalizzazione del lancio** (`app/engine.py`, `_cast`): se lo scontro è `strutturato` (lo mettono `start` e `pull`), il gesto non è una reazione e `tempo_di_lancio` > 1, il motore mette in attesa {tipo: canalizzazione, lancio: True, turni: tl−1, tempo_lancio} e scrive «comincia a lanciare». A ogni `start_turn` i turni scendono e l'azione principale è spesa; `end_turn_of` risolve a 0 (`completa_lancio`). `lanci_in_corso` li elenca.
-5430. **Interrompere**: `POST /api/scontri/{sid}/combattenti/{cid}` con `interrompi: true` chiama `interrompi_lancio`; 409 se non c'è un lancio in corso. L'interruzione non applica «Concentrazione spezzata» (domanda all'autore).
+5430. **Interrompere**: `POST /api/scontri/{sid}/combattenti/{cid}` con `interrompi: true` chiama `interrompi_lancio`; 409 se non c'è un lancio in corso. L'interruzione non applica «Concentrazione spezzata» (domanda all'autore). *Rivista da D454: nessuno status, il Mana speso è perso (5505).*
 5431. Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
 5432. **I destinatari** (`ricompense.destinatari`) = presenti ∪ partecipanti allo scontro; `_bottino` accetta i partecipanti e rifiuta gli altri con «non è al tavolo in questa sessione né ha combattuto».
 5433. **Il Mana della scala** (`risorse.massimo_della_scala`): le statistiche implicite (valore di creazione + (L−1) × aumento automatico), la formula della derivata, × il moltiplicatore della rarità. `della_scala` lo dà a PNG ed esemplari; `dell_esemplare` lo aggiunge quando la riga manca o non ha né massimo né attuale.
 5434. **Il tetto sul danno fisso** (`engine.amount`, «fissa»): con un fattore di scarto < 1 il danno è `max(1, min × sf)`. `uso_di` tiene `scarto_fattore`.
 5435. **Il flag `frazionamento`** (`USO.FLAG_FRAZIONAMENTO`, catalogo): una fonte lo concede come le altre capacità; `_capacita_su` lo mette sul combattente.
 5436. **`grado_lancio`** su azione, anteprima, reazione e gesto: con il flag si lancia al grado scelto (fino al proprio; uno più alto si ignora); senza, un 422 dice «frazionarlo». Il frontend mostra la scelta del grado nel pannello dell'azione quando l'attore ha `frazionamento`.
-5437. **`PATCH /api/abilita/usi/{uid}` con `livello_lancio`** (solo improvvisati): `uso.correggi_livello` riscrive livello e pezzi (scarto = livello − grado, peso dalla regola), overcast, poi `backlash_ricalcola`, `_allinea_fascia`, `_allinea_esito`. Il costo in Mana non si riaggiusta (domanda all'autore).
+5437. **`PATCH /api/abilita/usi/{uid}` con `livello_lancio`** (solo improvvisati): `uso.correggi_livello` riscrive livello e pezzi (scarto = livello − grado, peso dalla regola), overcast, poi `backlash_ricalcola`, `_allinea_fascia`, `_allinea_esito`. Il costo in Mana non si riaggiusta (domanda all'autore). *Rivista da D451: si ricalcola (5500–5502).*
 5438. **Il flag `reazione_improvvisata`**: con il flag il motore propone «Improvvisa» fra le reazioni.
 5439. **Il visto** (`app/improvvisati.py`): `_mech_vista` toglie i riferimenti alle sfere che l'osservatore non conosce (anche la chiave del tipo di danno); `registra_lancio` salta chi è a terra (non vivo o HP ≤ 0).
 5440. **Il pet a terra** (`portatore_motore._e_pet`): `salva` non segna morto un pet che cade.
 5441. **`bersagli_vita`**: `routers/scontri._registra` scrive nel registro del backlash, per ogni bersaglio, la vita prima del gesto e il delta ({portatore, nome, vita}).
 5442. **`_allinea_bersagli`**: la correzione riscala il delta di ciascun bersaglio sul rapporto fra lancio corretto e lancio di prima, attraverso il nucleo (`carica`/`salva`), e riscrive `bersagli_vita`: una seconda correzione parte dai numeri nuovi. `correzione.bersagli` lo dice; `da_fare` resta per ciò che non si rifà da solo (gli status).
-5443. **Il vissuto** (`uso.VISSUTO`, `passa_idee`): `tempo._ricariche` aggiunge a ogni improvvisato il tempo vissuto; `_passato` = max(orologio, vissuto) (domanda all'autore: somma o massimo).
-5444. **La regola `intensita_partenza`** (`modificatori._da_abilita`): una riga senza valore e senza intensità della concessione prende la regola e lo segna (`origine.intensita_dalla_regola`); con 0 resta muta.
+5443. **Il vissuto** (`uso.VISSUTO`, `passa_idee`): `tempo._ricariche` aggiunge a ogni improvvisato il tempo vissuto; `_passato` = max(orologio, vissuto) (domanda all'autore: somma o massimo). *Confermata da D454: il massimo.*
+5444. **La regola `intensita_partenza`** (`modificatori._da_abilita`): una riga senza valore e senza intensità della concessione prende la regola e lo segna (`origine.intensita_dalla_regola`); con 0 resta muta. *Completata da D453: anche comportamenti e statistica modificata (5504).*
 5445. **`sessione_tavolo.presenza_dichiarata`** (revisione 0103): `presenza` dà None se non dichiarata, altrimenti la lista (anche vuota). `PUT /api/calendario/sessioni/{numero}/presenti` con `pg_ids: null` torna a «tutti», con `[]` dice «nessuno».
 5446. **`sessioni.entra`**: la creazione di un PG con una sessione aperta e la presenza dichiarata lo aggiunge.
 5447. **La revisione 0103**: i vincoli di `modificatore`, la colonna e il suo seme, le due regole. Indietro: si perdono le righe `tempo_lancio` e la colonna.
@@ -6544,6 +6582,30 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5495. I test di D450 sono in `backend/tests/test_blocco2_fasce_racconto.py`.
 5499. **La revisione 0104**: la colonna `oggetto.rarita`, il suo seme, la regola `fusione_fonti_base`. Indietro: si perde
   la rarità degli oggetti (il registro dice quanti); la regola resta. `app/seme/catalogo.json` rigenerato.
+
+### Le risposte del 5 dicembre, blocco 3 — il motore: D451–D454 (5500–5519)
+
+5500. **D451: `uso._allinea_mana`**, chiamata da `correggi_livello` quando il livello cambia. Per ogni costo al lancio
+  della meccanica dell'improvvisato (non stack né cariche): se il valore scritto è `rules.spell_cost(livello di prima,
+  combinato)` — come lo scrive `improvvisati.valida` (T1 del 05/12) — diventa quello del livello nuovo; altrimenti
+  resta (D418). Il grado è quello dei pezzi del backlash registrati (`_grado_del_costo`; senza, il grado dell'uso).
+5501. **Il pagato** prima e dopo è `costo_sul_grado(scritto, fattore_del_costo(L, livello_del_costo(L, [grado])))`
+  (D395). I modificatori del costo che valevano al lancio (una passiva che lo riduce, uno status) non si rileggono: la
+  differenza è fra le due formule. La differenza passa dal nucleo del portatore (`carica` → `engine.risorsa_di` →
+  `salva`), fino al massimo e non sotto 0, come la vita di D421.
+5502. **La traccia** sta nella definizione dell'uso, `mana_corretto` = [{risorsa, pagato_prima, pagato_ora, cambio}]
+  (cambio + = tolto, − = restituito): l'uso non ha una colonna per i costi, e la definizione è già ciò che il Master
+  corregge (livello, meccanica). Nessuna revisione.
+5503. **D452: `famigli.dai_exp`** usava già `rules.gain_exp` (l'avanzo di D431); ora, se l'esemplare sale, chiama
+  `risorse.piene(e)`, la stessa funzione del level up di un PG. La rettifica del Master (`PATCH`, livello scritto a
+  mano) resta una correzione: non riempie le risorse, come per un PG.
+5504. **D453**: `uso.per_motore` dà ai comportamenti di una passiva senza intensità la regola `intensita_partenza`
+  (prima 0); `modificatori._statistica_modificata` lo stesso (prima 0). Le righe dei modificatori l'avevano già (5444).
+  Una concessione con un'intensità scritta (anche 0) o lo status che concede con il suo valore restano come sono.
+5505. **D454**: nessun codice. Il Mana si paga in `engine.pay` prima di `_cast`; `interrompi_lancio` segna la
+  canalizzazione annullata e non restituisce nulla, senza status; `_cast` non canalizza una reazione (5431); `uso._passato`
+  è già il massimo (5443). Le prove lo fissano.
+5519. I test sono in `backend/tests/test_blocco3_motore.py`.
 
 ## Domande aperte
 

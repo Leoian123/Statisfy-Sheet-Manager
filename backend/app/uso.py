@@ -515,7 +515,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     - `comportamenti` (solo un'abilità passiva che ne ha, D112 pacchetto E): {flags, valore} = i suoi comportamenti
       (`catalogo.COMPORTAMENTI`: «Non subisce danni», «Salta il turno»…) e l'intensità con cui la fonte la concede
       (`concessioni.intensita_di`: `parametri.valore` della concessione, oppure l'intensità dell'istanza dello
-      status che la concede; 0 se non c'è). Il motore li legge da qui **qualunque sia la fonte** (un titolo, un
+      status che la concede; senza, la regola `intensita_partenza`, D443, D453). Il motore li legge da qui **qualunque sia la fonte** (un titolo, un
       talento, la classe, la razza, uno status, una specializzazione, il Master), con la condizione d'uso
       dell'abilità (D113: ciò che uno status fa da sé lo porta lo status, ciò che concede è un'abilità come le
       altre). Un'abilità passiva fatta solo di comportamenti arriva al motore lo stesso, con una meccanica vuota.
@@ -560,6 +560,10 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                                         dati.get(x["abilita_id"], {})) for x in passive}
     intensita = concessioni.intensita_di(db, {(x.get("concessa_da") or {}).get("concessione_id") for x in passive
                                               if comportamenti[x["id"]]}, p)
+    # D443, D453: una passiva concessa senza un'intensità vale la regola `intensita_partenza` (seme 1), anche per i
+    # suoi comportamenti (uno scudo, una resistenza), da qualunque fonte o conosciuta senza fonte
+    from . import regole  # import locale: regole non dipende da questo modulo, ma lo legge solo qui
+    partenza = regole.valore(db, regole.INTENSITA_PARTENZA) if any(comportamenti.values()) else 0.0
     out: list[dict] = []
     totali: dict[str, float] | None = None  # D193: letti una volta, solo se una formula cita una statistica
     for x in conosciute:
@@ -586,7 +590,7 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
                 **({"modificatori": di_azione[x["id"]]} if x["tipo"] == "passiva" and x["id"] in di_azione else {}),
                 **({"comportamenti": {
                     "flags": comportamenti[x["id"]],
-                    "valore": intensita.get((x.get("concessa_da") or {}).get("concessione_id"), 0.0),
+                    "valore": intensita.get((x.get("concessa_da") or {}).get("concessione_id"), partenza),
                     **({"dati": DC.per_motore({f: v for f, v in dati[x["abilita_id"]].items()
                                                if f in comportamenti[x["id"]]})} if dati.get(x["abilita_id"]) else {})}}
                    if comportamenti.get(x["id"]) else {}),
@@ -948,15 +952,19 @@ def correggi_livello(db: Session, u: UsoAbilita, livello: int) -> UsoAbilita:
     `rules.backlash_fattori`, che sui pezzi registrati cambia solo lì: sfera pura e coppia non dipendono dal livello),
     l'overcast segue lo scarto, la probabilità e la fascia si rileggono dallo **stesso tiro**; poi lo status della
     fascia e l'esito (vita di chi ha lanciato, effetti sui bersagli: `_allinea_fascia`, `_allinea_esito`) seguono.
-    Il Mana speso al lancio resta (il costo lo corregge il Master sulla scheda)."""
+    **D451**: anche il Mana si ricalcola sul livello corretto (`_allinea_mana`): la differenza si restituisce o si
+    toglie a chi ha lanciato."""
     if not e_improvvisato(u):
         raise UsoNonValido("Il livello si corregge dopo il lancio solo per un incantesimo improvvisato.")
     if isinstance(livello, bool) or not isinstance(livello, int) or livello < 1:
         raise UsoNonValido("Il livello richiesto è un intero da 1 in su.")
     d = dict(u.definizione or {})
+    era = d.get("livello_lancio") or u.livello_lancio
     d["livello_lancio"] = livello
     u.definizione = d
     u.livello_lancio = livello
+    if era is not None and int(rules.num(era)) != livello:
+        _allinea_mana(db, u, int(rules.num(era)), livello)
     if not u.backlash:
         db.flush()
         return u
@@ -977,6 +985,67 @@ def correggi_livello(db: Session, u: UsoAbilita, livello: int) -> UsoAbilita:
     _allinea_esito(db, u, prima)
     db.flush()
     return u
+
+
+def _grado_del_costo(u: UsoAbilita) -> int:
+    """Il grado più basso fra le sfere del lancio (D395), dai pezzi del backlash registrati; senza, il grado dell'uso."""
+    g = (((u.backlash or {}).get("ingressi") or {}).get("pezzi") or {}).get("grado")
+    return max(1, int(rules.num(g if g is not None else u.grado)))
+
+
+def _allinea_mana(db: Session, u: UsoAbilita, era: int, livello: int) -> None:
+    """**Il Mana segue il livello corretto** (D451, l'autore 05/12, completa D438). Per ogni costo al lancio della
+    meccanica dell'improvvisato (non stack né cariche):
+    - il costo scritto si ricalcola se era quello della regola al livello di prima (`rules.spell_cost`, ×1,5 combinato:
+      così lo scrive `improvvisati`, T1 del 05/12); un costo scritto diverso resta quello (D418);
+    - ciò che si paga è sul grado (D395: `livello_del_costo`, `fattore_del_costo`, `costo_sul_grado`), prima e dopo;
+    - la differenza si toglie a chi ha lanciato (o gli si restituisce, fino al massimo), passando dal nucleo del
+      portatore come la vita di D421.
+    I modificatori del costo che valevano al lancio (una passiva che lo riduce) non si rileggono: la differenza è
+    fra le formule (scelta tecnica 5501). Scrive nella definizione `mana_corretto` [{risorsa, pagato_prima,
+    pagato_ora, cambio}]: cambio + = tolto, − = restituito."""
+    d = dict(u.definizione or {})
+    mech = dict(d.get("mech") or {})
+    combo = len(d.get("sfere") or []) > 1
+    grado = _grado_del_costo(u)
+    righe, costi = [], []
+    for k in mech.get("costi") or []:
+        k = dict(k) if isinstance(k, Mapping) else k
+        if (isinstance(k, dict) and k.get("per", "lancio") == "lancio"
+                and k.get("risorsa") not in ("stack", "cariche") and k.get("valore") is not None):
+            scritto = rules.num(k["valore"])
+            nuovo = rules.spell_cost(livello, combo) if scritto == rules.spell_cost(era, combo) else scritto
+            prima = rules.costo_sul_grado(scritto, rules.fattore_del_costo(era, rules.livello_del_costo(era, [grado])))
+            ora = rules.costo_sul_grado(nuovo, rules.fattore_del_costo(livello,
+                                                                        rules.livello_del_costo(livello, [grado])))
+            k["valore"] = rules.clean(nuovo)
+            righe.append({"risorsa": k.get("risorsa"), "pagato_prima": rules.clean(prima),
+                          "pagato_ora": rules.clean(ora), "cambio": rules.clean(ora - prima)})
+        costi.append(k)
+    if not righe:
+        return
+    mech["costi"] = costi
+    d["mech"] = mech
+    p = portatore_uso(db, u)
+    if p is not None and any(r["cambio"] for r in righe):
+        from . import engine as E  # import locale: il motore usa questo modulo
+        from . import portatore_motore as PM
+        cb, c = PM.carica(db, p, cid="solo", pezzi=PM.FUORI)
+        st = PM.stato(db, [cb])
+        cb = st["combattenti"].get(cb["id"], cb)  # il combattente dello stato, quello che il nucleo salva
+        for r in righe:
+            dove = E.risorsa_di(st, cb, r["risorsa"]) if r["cambio"] else None
+            if dove is None:
+                continue
+            box, att, mx = dove
+            v = rules.num(box.get(att)) - r["cambio"]
+            massimo = box.get(mx)
+            if massimo is not None and rules.num(massimo) > 0:
+                v = min(rules.num(massimo), v)
+            box[att] = max(0.0, v)
+        PM.salva(db, st, [c])
+    d["mana_corretto"] = righe
+    u.definizione = d
 
 
 def correggi_backlash(db: Session, u: UsoAbilita, avvenuto: bool | None) -> UsoAbilita:

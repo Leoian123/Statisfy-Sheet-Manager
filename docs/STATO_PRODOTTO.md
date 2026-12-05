@@ -1,7 +1,7 @@
 # Stato del prodotto — 5 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D450** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0104** (sul
+Decisioni dell'autore: **D1–D454** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0104** (sul
 ramo `Post_Migrazione_1`).
 
 ## In una riga
@@ -37,6 +37,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **La creazione semplice delle voci** | una sola via per creare ogni voce del catalogo (`POST /api/catalogo/voci`): il tipo, il nome e le poche scelte che la definiscono; un nome al posto di un id solo alla soglia, con un 422 che elenca le voci se è ambiguo; l'oggetto con ciò che fa in un gesto; la risposta è la voce creata. Ciò che una regola sa calcolare non si scrive: l'incantesimo nuovo prende costo e ricarica dalle regole, la specie mostra i numeri della scala, la rarità e la derivata nuove hanno la chiave dal nome (nessuna revisione) | D426–D427 |
 | **Le risposte del 5 dicembre** | il grado si eredita dagli antenati padroneggiati e si somma solo al X; il nodo della specializzazione va via con lei; un nemico fuggito dà metà dell'EXP (regola); salendo di livello l'avanzo resta e le risorse sono piene; una regola cambiata vale subito anche in campo; il tempo di lancio in scontro è una canalizzazione interrompibile; chi combatte prende EXP e bottino; il Mana di PNG ed esemplari dal livello; lo scarto ferma anche il danno fisso; il frazionamento del grado e la reazione improvvisata come capacità concesse; il Master corregge il livello di un improvvisato; il visto nasconde le sfere ignote e salta chi è a terra; il pet a 0 HP è a terra; la correzione del backlash rifà i bersagli; la ricarica dell'idea scorre col vissuto; un'intensità non detta vale 1 (regola); «nessuno al tavolo» è uno stato a sé (revisione 0103) | D428–D445 |
 | **Le risposte del 5 dicembre, blocco 2** | la fusione si compone parte per parte con le tendine, partendo dal valore più favorevole, fra due fonti di base (di più con la capacità «fusione_ampia»); il grimorio insegna a creare un incantesimo: il giocatore lo descrive a parole e il Master lo contestualizza in una richiesta, che accettata occupa uno slot (anche scrivere un improvvisato nel grimorio è una richiesta); il Grimorio Basilare è Epico e gli oggetti hanno una rarità; al X il giocatore propone la sua specializzazione a parole; l'editor delle fasce del backlash nell'area Master; il racconto dice cadute e rialzi, improvvisati e backlash, e il diario sta nella sessione della sua data (revisione 0104) | D446–D450 |
+| **Le risposte del 5 dicembre, blocco 3 — il motore** | la correzione del livello di un improvvisato ricalcola il Mana (restituito o tolto); il famiglio sale di livello con l'avanzo e le risorse piene; ogni passiva concessa senza intensità vale 1, anche nei comportamenti; confermati il Mana perso del lancio interrotto, le reazioni istantanee e la ricarica dell'idea sul più lungo fra orologio e vissuto | D451–D454 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).

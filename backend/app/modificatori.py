@@ -643,7 +643,7 @@ def _da_abilita(db: Session, p: Portatore) -> list[dict]:
 def _statistica_modificata(db: Session, p: Portatore) -> list[dict]:
     """**«Statistica modificata» di un'abilità passiva** (flag `stat_mod`, D121): le statistiche sono il dato
     dell'abilità (`abilita_dato`, per id: una statistica del catalogo o una derivata), il numero è l'intensità con cui
-    la fonte la concede (`concessioni.intensita_di`; senza, 0), in percentuale come lo status «Modifica»
+    la fonte la concede (`concessioni.intensita_di`; senza, la regola `intensita_partenza`, D443, D453), in percentuale come lo status «Modifica»
     (`calcolo.da_modifica`). È un effetto permanente, con la condizione d'uso dell'abilità. Senza il dato non dà
     nulla (D121: al posto della scelta provvisoria 2413)."""
     col = COLONNA_ABILITA.get(type(p))
@@ -665,11 +665,15 @@ def _statistica_modificata(db: Session, p: Portatore) -> list[dict]:
     dati = DC.di(db, {r[0].abilita_id for r in righe})
     da = concessioni.provenienza(db, p, [r[0] for r in righe])
     intensita = concessioni.intensita_di(db, {f["concessione_id"] for f in da.values()}, p)
+    from . import regole  # import locale: D443, D453 — l'intensità di partenza vale anche qui
+    partenza = regole.valore(db, regole.INTENSITA_PARTENZA)
     out = []
     for istanza, nome, usando_id, usando_nome in righe:
         lista = (dati.get(istanza.abilita_id) or {}).get(FLAG_MODIFICA) or []
         f = da.get(istanza.id)
         v = intensita.get(f["concessione_id"]) if f is not None else None
+        if v is None:
+            v = partenza
         origine = {"tipo": "abilita", "id": istanza.abilita_id, "nome": nome, "voce_tipo": "abilita",
                    "istanza": istanza.id}
         if f is not None:
