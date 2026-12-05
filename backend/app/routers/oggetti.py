@@ -176,7 +176,7 @@ class OggettoIn(Corpo):
     durabilita_max: int | None = Field(None, ge=1, le=oggetti.NUMERO_MAX)
     impilabile: bool = False
     slot_incantesimi: int | None = Field(None, ge=1, le=99)  # D404: gli slot di un grimorio
-    rarita: str | None = Field(None, max_length=20)  # D447: una rarità del catalogo, per chiave
+    rarita: int | str | None = Field(None)  # D447, D464: l'id di una rarità, oppure la chiave o il nome
     danno_base: float | None = Numero  # D456: il danno base di un'arma; vuoto = dalla rarità
     alias: list[str] | None = Alias
     # studio sull'inserimento (piano A): creato al volo da un nome scritto altrove nasce abbozzo (D6), finché il Master
@@ -196,7 +196,7 @@ class OggettoModifica(Corpo):
     durabilita_max: int | None = Field(None, ge=1, le=oggetti.NUMERO_MAX)
     impilabile: bool | None = None
     slot_incantesimi: int | None = Field(None, ge=1, le=99)  # D404: gli slot di un grimorio
-    rarita: str | None = Field(None, max_length=20)  # D447: una rarità del catalogo, per chiave
+    rarita: int | str | None = Field(None)  # D447, D464: l'id di una rarità, oppure la chiave o il nome
     danno_base: float | None = Numero  # D456: il danno base di un'arma; vuoto = dalla rarità
     alias: list[str] | None = Alias
 

@@ -10,10 +10,10 @@ import logging
 
 import pytest
 from alembic import command
-from sqlalchemy import inspect, select
+from sqlalchemy import MetaData, Table, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, catalogo_json, config, derivate, quadro, rarita, regole, rules
+from app import catalogo, catalogo_json, config, riferimenti, derivate, quadro, rarita, regole, rules
 from app.db import SessionLocal, engine
 from app.models import Derivata, Rarita, Regola, Talento
 from migrations.runner import _config, prepara, verifica
@@ -109,7 +109,7 @@ def test_le_rarita_sono_un_catalogo_e_le_colonne_lo_indicano(client, master):
     with SessionLocal() as db:
         assert [r.chiave for r in db.scalars(select(Rarita).order_by(Rarita.ordine))] == list(rules.rarita_chiavi())
         v = catalogo.crea(db, "talento", "Talento arcano", stato="definita")
-        db.add(Talento(voce_id=v.id, rarita="arcano"))  # non c'è ancora
+        db.add(Talento(voce_id=v.id, rarita_id=9))  # non c'è ancora (D464: per id)
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
@@ -119,8 +119,10 @@ def test_le_rarita_sono_un_catalogo_e_le_colonne_lo_indicano(client, master):
     assert "arcano" in [r["chiave"] for r in _ok(client.get("/api/rules"))["rarita"]]
     with SessionLocal() as db:
         v = catalogo.crea(db, "talento", "Talento arcano", stato="definita")
-        db.add(Talento(voce_id=v.id, rarita="arcano"))
+        t = Talento(voce_id=v.id, rarita_id=riferimenti.rarita(db, "arcano"))
+        db.add(t)
         db.commit()
+        assert t.rarita == "arcano"  # D464: la chiave si legge dall'id
     # una rarità non valida si rifiuta
     with pytest.raises(rarita.RaritaNonValida):
         rarita.riga_valida("Non Valida!", {"nome": "x", "ordine": 1})
@@ -153,7 +155,7 @@ def test_revisione_0101_avanti_e_indietro(client, master, caplog):
         db.add(Rarita(chiave="arcano", nome="Arcano", ordine=9, arma_base_min=1, arma_base_max=2, molt_creatura=1))
         db.flush()
         v = catalogo.crea(db, "talento", "Talento arcano", stato="definita")
-        db.add(Talento(voce_id=v.id, rarita="arcano"))
+        db.add(Talento(voce_id=v.id, rarita_id=db.scalar(select(Rarita.id).where(Rarita.chiave == "arcano"))))
         db.commit()
         tid = v.id
     engine.dispose()
@@ -167,7 +169,8 @@ def test_revisione_0101_avanti_e_indietro(client, master, caplog):
         assert "ck_talento_rarita" in {c["name"] for c in inspect(conn).get_check_constraints("talento")}
         regole_dopo = {r[0] for r in conn.execute(select(Regola.chiave))}
         assert not set(regole.NUMERI_DEL_GIOCO) & regole_dopo
-        assert conn.execute(select(Talento.rarita).where(Talento.voce_id == tid)).scalar() is None
+        t = Table("talento", MetaData(), autoload_with=conn)  # alla 0100 la colonna è `rarita` (D464: la 0107)
+        assert conn.execute(select(t.c.rarita).where(t.c.voce_id == tid)).scalar() is None
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0100"
     assert verifica(engine) == []

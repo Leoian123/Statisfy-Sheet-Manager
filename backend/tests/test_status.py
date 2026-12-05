@@ -364,7 +364,9 @@ def test_service_validates_and_database_enforces_the_shape(client):
     with SessionLocal() as db:
         a, b, c = (status.id_di(db, n) for n in ("Gelo", "Bruciatura", "Stordito"))
         with pytest.raises(status.StatusNonValido, match="polarità"):
-            status.crea(db, "Unto")
+            status.crea(db, "Unto", polarita="strano")
+        assert status.crea(db, "Unto").polarita == "neutro"  # D466: senza polarità né genitore
+        db.rollback()
         with pytest.raises(status.StatusNonValido, match="Esiste già"):
             status.crea(db, "veleno", polarita="cattivo")
         with pytest.raises(status.StatusNonValido, match="non è un flag degli status"):
@@ -397,7 +399,7 @@ def test_service_validates_and_database_enforces_the_shape(client):
             db.commit()
     with SessionLocal() as db, pytest.raises(IntegrityError):
         v = catalogo.crea(db, "status", "Storto")
-        db.add(Status(voce_id=v.id, polarita="neutro"))
+        db.add(Status(voce_id=v.id, polarita="strano"))
         db.commit()
     with SessionLocal() as db, pytest.raises(IntegrityError):
         v = catalogo.crea(db, "status", "Storto")

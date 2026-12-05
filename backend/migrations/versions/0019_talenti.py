@@ -45,7 +45,7 @@ def righe_mancanti(conn) -> int:
     senza = conn.scalars(sa.select(voce.c.id).where(voce.c.tipo == TIPO, voce.c.id.not_in(sa.select(talento.c.voce_id)))
                          .order_by(voce.c.id)).all()
     for vid in senza:
-        conn.execute(talento.insert().values(voce_id=vid, rarita=None))
+        conn.execute(talento.insert().values(voce_id=vid))
     return len(senza)
 
 

@@ -98,7 +98,7 @@ def test_talent_catalog_crud_by_id(client, master, p1):
     # il nome è unico fra i talenti, anche attraverso un altro nome; una rarità è una chiave
     assert talento(client, master, "segugio", 422)["detail"]
     assert talento(client, master, "Fiuto", 422)["detail"]
-    assert "rarità" in talento(client, master, "Altro", 422, rarita="Non Comune")["detail"]
+    assert "rarità" in talento(client, master, "Altro", 422, rarita="Non Comunissima")["detail"]  # D464: «Non Comune» invece vale, alla soglia
     assert client.post(T, json={"nome": "Altro", "unico": True}, headers=master).status_code == 422  # campo dei titoli
     # un talento può chiamarsi come un titolo: sono entità diverse, ognuna con il suo id
     omonimo = talento(client, master, "Re dei Giochi")["id"]
@@ -122,12 +122,12 @@ def test_talent_catalog_crud_by_id(client, master, p1):
 def test_the_database_keeps_only_keys_as_talent_rarity(client):
     with SessionLocal() as db:
         v = catalogo.crea(db, "talento", "Talento strano", stato="definita")
-        db.add(Talento(voce_id=v.id, rarita="Leggendaria"))  # il nome mostrato non è una chiave
+        db.add(Talento(voce_id=v.id, rarita_id=999))  # D464: un id che non è una rarità
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
-    # D413: le chiavi sono quelle del catalogo delle rarità (foreign key verso `rarita.chiave`)
-    assert [fk.column.table.name for fk in Talento.__table__.c.rarita.foreign_keys] == ["rarita"]
+    # D413, D464: gli id sono quelli del catalogo delle rarità (foreign key verso `rarita.id`)
+    assert [(fk.column.table.name, fk.column.name) for fk in Talento.__table__.c.rarita_id.foreign_keys] == [("rarita", "id")]
 
 
 # ---------------------------------------------------------------- il talento posseduto
@@ -154,8 +154,8 @@ def test_give_change_rarity_and_remove(client, master, p1):
     assert r.status_code == 200 and r.json()["character"]["talenti"][0]["rarita"] == "epico"
     assert definizione(cat(client, master), tid)["rarita"] == "comune"
     assert definizione(cat(client, master), tid)["possessori"] == \
-        [{"tipo": "pg", "id": kid, "nome": "Kelvin", "rarita": "epico", "rarita_nome": "Epico"}]
-    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "Raro"}, headers=master).status_code == 422
+        [{"tipo": "pg", "id": kid, "nome": "Kelvin", "rarita": "epico", "rarita_id": 4, "rarita_nome": "Epico"}]
+    assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "Rarissimo"}, headers=master).status_code == 422
     assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "raro"}, headers=p1).status_code == 403
     # D76: la rarità della definizione è la minima. Il Master la cambia dopo, mai sotto e mai vuota
     client.patch(f"{T}/{tid}", json={"rarita": "raro"}, headers=master)
@@ -203,7 +203,7 @@ def test_the_database_guards_the_holder_and_the_pair(client, master):
         casi = [PgTalento(pg_id=1, talento_id=tid),                       # lo ha già: UNIQUE(pg_id, talento_id)
                 PgTalento(talento_id=tid),                                # nessun portatore
                 PgTalento(pg_id=2, npc_id=nid, talento_id=tid),           # due portatori
-                PgTalento(pg_id=2, talento_id=tid, rarita="Unico"),       # una rarità è una chiave
+                PgTalento(pg_id=2, talento_id=tid, rarita_id=999),        # una rarità è un id del catalogo
                 PgTalento(pg_id=2, talento_id=999999),                    # un talento che non esiste
                 PgTalento(pg_id=999999, talento_id=tid)]                  # un personaggio che non esiste
         for r in casi:
@@ -237,7 +237,7 @@ def test_an_npc_holds_talents_too_and_rows_go_with_the_holder(client, master):
         assert [f["voce_id"] for f in concessioni.detenute(db, png) if f["tipo"] == "talento"] == [tid]  # il PNG di esempio ha anche una razza (passo 11)
         nome = png.name
     assert definizione(cat(client, master), tid)["possessori"] == \
-        [{"tipo": "png", "id": png.id, "nome": nome, "rarita": "raro", "rarita_nome": "Raro"}]
+        [{"tipo": "png", "id": png.id, "nome": nome, "rarita": "raro", "rarita_id": 3, "rarita_nome": "Raro"}]
     # eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)
     dai(client, master, 2, tid)
     with SessionLocal() as db:
@@ -337,7 +337,7 @@ def test_trait_grants_follow_the_talent_and_an_endowment_stays(client, master):
     assert client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": s_dex, "vincolata": True}]}, headers=master).status_code == 422
     assert client.patch(f"{T}/{tid}", json={"concessioni": [{"oggetto_id": tid, "vincolata": True}]}, headers=master).status_code == 422
     with SessionLocal() as db:  # la rarità di una concessione resta nel contratto: sempre vuota
-        assert db.scalars(select(Concessione.rarita).where(Concessione.fonte_id == tid)).all() == [None, None]
+        assert db.scalars(select(Concessione.rarita_id).where(Concessione.fonte_id == tid)).all() == [None, None]
 
 
 def test_a_title_and_a_talent_granting_the_same_ability_hand_it_over(client, master):

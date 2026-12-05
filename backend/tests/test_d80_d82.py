@@ -178,7 +178,7 @@ def test_revision_0021_on_an_empty_db(tmp_path):
                                                                                            "ck_concessione_limite_consegne",  # D90, revisione 0024
                                                                                            "ck_concessione_vale_se",  # D164, revisione 0050
                                                                                            "ck_concessione_fonte"}  # D264, revisione 0061
-        assert any(fk["referred_table"] == "rarita" and fk["constrained_columns"] == ["rarita"]
+        assert any(fk["referred_table"] == "rarita" and fk["constrained_columns"] == ["rarita_id"]  # D464 (0107): per id
                    for fk in inspect(c).get_foreign_keys("concessione"))
         co, v = Table("concessione", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
         # «Re dei Giochi» nasce con la 0018 anche qui: le sue due abilità sono vincolate al titolo (D80)

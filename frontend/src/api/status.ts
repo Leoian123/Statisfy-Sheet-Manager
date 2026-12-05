@@ -7,7 +7,7 @@ import type { Maledizione, StatusAddosso } from "./types";
 export type { StatusAddosso };
 /** Definizione di uno status nel catalogo (ciò che serve per sceglierlo). */
 export interface StatusDef {
-  id: number; nome: string; descrizione: string | null; polarita: "buono" | "cattivo";
+  id: number; nome: string; descrizione: string | null; polarita: "buono" | "cattivo" | "neutro";
   durata_suggerita_s: number | null; stack_max: number | null; archiviata: boolean;
   /** D124: chi lo applica si vede proporre «finché l'origine lo mantiene» */
   durata_suggerita_origine?: boolean;

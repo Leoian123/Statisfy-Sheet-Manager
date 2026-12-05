@@ -74,11 +74,21 @@ def _trova_oggetto(conn, nome: str):
 def semina(conn) -> dict:
     """D447: «Grimorio Basilare» ha la rarità Epica, se non ne ha già una. È anche il seme dei DB nuovi
     (app/classi.py, `assicura_grimorio`). Ritorna {grimorio, rarita}."""
-    if not {"voce", "oggetto", "rarita"} <= _tabelle(conn) or "rarita" not in _colonne(conn, "oggetto"):
+    if not {"voce", "oggetto", "rarita"} <= _tabelle(conn):
+        return {"grimorio": None, "rarita": None}
+    per_id = "rarita_id" in _colonne(conn, "oggetto")  # dalla 0107 (D464) la colonna indica la rarità per id
+    if not per_id and "rarita" not in _colonne(conn, "oggetto"):
         return {"grimorio": None, "rarita": None}
     gid = _trova_oggetto(conn, GRIMORIO)
-    if gid is None or conn.scalar(sa.select(rarita.c.id).where(rarita.c.chiave == RARITA_GRIMORIO)) is None:
+    rid = conn.scalar(sa.select(rarita.c.id).where(rarita.c.chiave == RARITA_GRIMORIO))
+    if gid is None or rid is None:
         return {"grimorio": gid, "rarita": None}
+    if per_id:
+        o = sa.Table("oggetto", sa.MetaData(), sa.Column("voce_id", sa.Integer, primary_key=True),
+                     sa.Column("rarita_id", sa.Integer))
+        conn.execute(o.update().where(o.c.voce_id == gid, o.c.rarita_id.is_(None)).values(rarita_id=rid))
+        ora = conn.scalar(sa.select(o.c.rarita_id).where(o.c.voce_id == gid))
+        return {"grimorio": gid, "rarita": RARITA_GRIMORIO if ora == rid else None}
     conn.execute(oggetto.update().where(oggetto.c.voce_id == gid, oggetto.c.rarita.is_(None))
                  .values(rarita=RARITA_GRIMORIO))
     return {"grimorio": gid, "rarita": conn.scalar(sa.select(oggetto.c.rarita).where(oggetto.c.voce_id == gid))}
@@ -98,7 +108,7 @@ def regole(conn) -> int:
 def upgrade() -> None:
     conn = op.get_bind()
     tabelle = _tabelle(conn)
-    if "oggetto" in tabelle and "rarita" not in _colonne(conn, "oggetto"):
+    if "oggetto" in tabelle and not {"rarita", "rarita_id"} & _colonne(conn, "oggetto"):  # rarita_id: D464 (0107)
         with op.batch_alter_table("oggetto") as b:
             b.add_column(sa.Column("rarita", sa.String(length=20), nullable=True))
             b.create_foreign_key(b.f("fk_oggetto_rarita_rarita"), "rarita", ["rarita"], ["chiave"])

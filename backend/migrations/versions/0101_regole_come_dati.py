@@ -93,6 +93,10 @@ def _fk(conn, tabella: str) -> set[str]:
     return {f["name"] for f in sa.inspect(conn).get_foreign_keys(tabella)}
 
 
+def _colonne(conn, tabella: str) -> set[str]:
+    return {c["name"] for c in sa.inspect(conn).get_columns(tabella)}
+
+
 def _ck(conn, tabella: str) -> set[str]:
     return {c["name"] for c in sa.inspect(conn).get_check_constraints(tabella)}
 
@@ -209,8 +213,8 @@ def semina(conn, dati: dict | None = None) -> dict:
 def _a_foreign_key(conn) -> None:
     t = _tabelle(conn)
     for tab, (_, auto) in CON_RARITA.items():
-        if tab not in t or f"fk_{tab}_rarita_rarita" in _fk(conn, tab):
-            continue
+        if tab not in t or f"fk_{tab}_rarita_rarita" in _fk(conn, tab) or "rarita" not in _colonne(conn, tab):
+            continue  # D464 (0107): una tabella con `rarita_id` indica già la rarità per id
         with _Ricostruita(conn, tab, autoincrement=auto) as b:
             if f"ck_{tab}_rarita" in _ck(conn, tab):
                 b.drop_constraint(b.f(f"ck_{tab}_rarita"), type_="check")

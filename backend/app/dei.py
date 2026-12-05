@@ -233,8 +233,9 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_geni
          tono: str = "", ambito: str | None = None, voti: list[str] | None = None, affini: list[str] | None = None,
          creata_da: int | None = None) -> Dio:
     """Nuovo dio del catalogo (voce + dio). `ambito` è ciò su cui regna (la descrizione della voce); `affini` = le
-    nature di miracolo del suo dominio. **Il dio nasce con il suo dominio (D152)**: `dominio` ne è il nome, obbligatorio
-    (D158: senza, il dio non si salva; nessun nome di partenza), `dominio_genitore_id` il dominio da cui deriva (non
+    nature di miracolo del suo dominio. **Il dio nasce con il suo dominio (D152)** se il Master lo scrive: `dominio` ne è
+    il nome (D466, rivede D158: vuoto = il dio non ha ancora un dominio, finché il Master non lo scrive con `modifica`;
+    nessun nome inventato), `dominio_genitore_id` il dominio da cui deriva (non
     indicato = `dominio_di_partenza`, D157; `None` = da nessuno). Un dominio con quel nome che non è di nessun dio diventa il suo; uno che è già di un
     altro dio no: ogni dominio è di un dio solo."""
     chiave = str(chiave or "").strip()
@@ -244,30 +245,34 @@ def crea(db: Session, chiave: str, nome: str, *, dominio: str = "", dominio_geni
         raise DioNonValido(f"Esiste già un dio con la chiave {chiave}.")
     voti, affini = _testi(voti or [], "Voti"), _testi(affini or [], "Nature affini")
     nome_dominio = str(dominio or "").strip()
-    if not nome_dominio:
-        raise DioNonValido("Dai un nome al suo dominio: senza dominio il dio non si salva (D158).")
-    if dominio_genitore_id is _MANCA:
-        dominio_genitore_id = dominio_di_partenza(db)
-    genitore = _genitore_valido(db, None, dominio_genitore_id)
     try:
         voce = catalogo.crea(db, "dio", nome, descrizione=ambito, creata_da=creata_da, stato="definita")
     except catalogo.VoceNonValida as e:
         raise DioNonValido(f"{chiave}: {e}") from None
-    esistente = catalogo.trova(db, "dominio", nome_dominio)
-    d = db.get(Dominio, esistente.id) if esistente is not None else None
-    if d is not None:
-        altro = _padrone(db, d.voce_id)
-        if altro is not None:
-            raise DioNonValido(f"«{d.voce.nome}» è già il dominio di {altro.voce.nome}: ogni dio ha il suo (D152).")
-        d.genitore_id = genitore
-    else:
-        d = _nuovo_dominio(db, nome_dominio, genitore, creata_da=creata_da)
-    g = Dio(voce_id=voce.id, chiave=chiave, dominio_id=d.voce_id, epiteto=str(epiteto or "").strip(),
-            tono=str(tono or "").strip(), voti=voti, affini=affini, voce=voce)
+    d = _suo_dominio(db, nome_dominio, dominio_genitore_id, creata_da) if nome_dominio else None
+    g = Dio(voce_id=voce.id, chiave=chiave, dominio_id=d.voce_id if d is not None else None,
+            epiteto=str(epiteto or "").strip(), tono=str(tono or "").strip(), voti=voti, affini=affini, voce=voce)
     db.add(g)
     db.flush()
     db.refresh(g)
     return g
+
+
+def _suo_dominio(db: Session, nome_dominio: str, dominio_genitore_id, creata_da: int | None) -> Dominio:
+    """Il dominio che un dio prende con quel nome: uno che non è di nessun dio diventa il suo, altrimenti ne nasce uno
+    nuovo (`dominio_genitore_id`: non indicato = `dominio_di_partenza`, D157). Uno che è già di un altro dio no."""
+    if dominio_genitore_id is _MANCA:
+        dominio_genitore_id = dominio_di_partenza(db)
+    genitore = _genitore_valido(db, None, dominio_genitore_id)
+    esistente = catalogo.trova(db, "dominio", nome_dominio)
+    d = db.get(Dominio, esistente.id) if esistente is not None else None
+    if d is None:
+        return _nuovo_dominio(db, nome_dominio, genitore, creata_da=creata_da)
+    altro = _padrone(db, d.voce_id)
+    if altro is not None:
+        raise DioNonValido(f"«{d.voce.nome}» è già il dominio di {altro.voce.nome}: ogni dio ha il suo (D152).")
+    d.genitore_id = genitore
+    return d
 
 
 # ---------------------------------------------------------------- editor del catalogo (Mondo → Magia)
@@ -333,13 +338,26 @@ def per_editor(db: Session) -> list[dict]:
 
 
 def modifica(db: Session, dio_id: int, *, nome=_MANCA, dominio_id=_MANCA, epiteto=_MANCA, tono=_MANCA, ambito=_MANCA,
-             voti=_MANCA, affini=_MANCA, alias=_MANCA) -> Dio:
+             voti=_MANCA, affini=_MANCA, alias=_MANCA, dominio=_MANCA, dominio_genitore_id=_MANCA,
+             creata_da: int | None = None) -> Dio:
     """Cambia un dio del catalogo. La chiave non cambia mai (è ciò che le bozze della Forgia salvano). Cambiando il
     nome, quello di prima resta fra gli altri nomi. Il dominio è suo e resta suo (D152, D141): non si toglie né si
     scambia con quello di un altro dio; si rinomina e si sposta nell'albero con `modifica_dominio`. `dominio_id`
-    uguale a quello che ha già non cambia nulla."""
+    uguale a quello che ha già non cambia nulla. D466: un dio che non ha ancora un dominio lo riceve qui, per nome
+    (`dominio`, come alla creazione, con `dominio_genitore_id`) o scegliendone uno che non è di nessun dio
+    (`dominio_id`)."""
     g = _esiste(db, dio_id)
-    if dominio_id is not _MANCA and dominio_id != g.dominio_id:
+    if g.dominio_id is None and dominio not in (_MANCA, None) and str(dominio).strip():
+        g.dominio_id = _suo_dominio(db, str(dominio).strip(), dominio_genitore_id, creata_da).voce_id
+    elif g.dominio_id is None and dominio_id not in (_MANCA, None):
+        d = _dominio(db, dominio_id)
+        altro = _padrone(db, d.voce_id)
+        if altro is not None:
+            raise DioNonValido(f"«{d.voce.nome}» è già il dominio di {altro.voce.nome}: ogni dio ha il suo (D152).")
+        g.dominio_id = d.voce_id
+    elif dominio not in (_MANCA, None) and str(dominio).strip() and g.dominio_id is not None:
+        raise DioNonValido("Il dio ha già il suo dominio: si rinomina nell'elenco dei domini (D152).")
+    elif dominio_id is not _MANCA and dominio_id != g.dominio_id:
         raise DioNonValido("Il dominio di un dio è suo (D152): non si toglie né si scambia. Si rinomina e si sceglie "
                            "da quale dominio deriva, nell'elenco dei domini.")
     if alias is not _MANCA:

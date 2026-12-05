@@ -36,7 +36,7 @@ class TitoloIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     unico: bool = False
     alias: list[str] | None = Field(None, max_length=20)
     bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)

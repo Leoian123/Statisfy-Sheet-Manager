@@ -109,7 +109,7 @@ def test_class_catalog_crud_tree_and_rarity(client, master):
     bid = b["id"]
     # il nome è unico fra le classi, anche contro gli altri nomi; la rarità è una chiave; la madre esiste
     assert classe(client, master, "furioso", atteso=422)
-    assert "rarità" in client.post(K, json={"nome": "X", "rarita": "Non comune"}, headers=master).json()["detail"]
+    assert "rarità" in client.post(K, json={"nome": "X", "rarita": "Non comunissima"}, headers=master).json()["detail"]
     assert client.post(K, json={"nome": "X", "parent_id": 999999}, headers=master).status_code == 422
     for flags in (["fede"], ["incantatore"], ["scelta_creazione"]):  # D83: nessun flag su una classe
         r = client.post(K, json={"nome": "X", "flags": flags}, headers=master)
@@ -119,7 +119,7 @@ def test_class_catalog_crud_tree_and_rarity(client, master):
     assert r.status_code == 422 and "derivare da se stessa" in r.json()["detail"]
     assert client.patch(f"{K}/{bid}", json={"parent_id": bid}, headers=master).status_code == 422
     with SessionLocal() as db:  # … e comunque il database rifiuta la classe madre di se stessa e una rarità inventata
-        for campi in ({"parent_id": bid}, {"rarita": "Non comune"}):
+        for campi in ({"parent_id": bid}, {"rarita_id": 999}):
             k = db.get(Classe, bid)
             for c, v in campi.items():
                 setattr(k, c, v)

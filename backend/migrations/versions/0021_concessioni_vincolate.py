@@ -207,6 +207,8 @@ def passive_dai_modificatori(conn) -> list[tuple[str, str, str]]:
 
 def rarita_minima(conn) -> int:
     """Chi possiede un talento senza rarità, o sotto quella della definizione, sale a quella della definizione."""
+    if "rarita" not in {c["name"] for c in sa.inspect(conn).get_columns("pg_talento")}:
+        return 0  # dalla 0107 la rarità è `rarita_id` (D464): la regola la tiene app/talenti.py
     grado = {k: i for i, k in enumerate(RARITA)}
     alzati = 0
     righe = conn.execute(sa.select(pg_talento.c.id, pg_talento.c.rarita, talento.c.rarita)

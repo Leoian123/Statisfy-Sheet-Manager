@@ -95,11 +95,27 @@ def chiave_da_nome(nome: str, lunghezza: int = 20) -> str:
     return k[:lunghezza].rstrip("_")
 
 
+# D466: i numeri che una rarità nuova copia dalla precedente quando il Master non li scrive. Non `fino_al_livello`:
+# è il posto della rarità nella scala dei livelli delle armi, non un numero che porta (copiato, due rarità
+# avrebbero lo stesso ultimo livello e la nuova non sarebbe mai quella tipica di un livello)
+NUMERI_COPIATI = ("arma_base_min", "arma_base_max", "molt_creatura", "valore_oggetto")
+
+
+def precedente(db: Session, ordine: int | None) -> Rarita | None:
+    """La rarità che viene subito prima di `ordine` nella scala (a pari ordine, l'ultima scritta); con `ordine` vuoto,
+    l'ultima della scala. None se la scala è vuota o la nuova sta prima di tutte."""
+    q = select(Rarita).order_by(Rarita.ordine.desc(), Rarita.id.desc())
+    if ordine is not None:
+        q = q.where(Rarita.ordine < ordine)
+    return db.scalars(q.limit(1)).first()
+
+
 def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
-    """D426, D427: una rarità nuova dal nome e dai numeri che porta. Ciò che non si scrive viene dalla regola
-    (app/derivabili.py): la chiave dal nome, l'ordine subito dopo l'ultima della scala. I numeri (danno base delle
-    armi, moltiplicatore delle creature) restano da scrivere: nessuna regola li deriva. La crescita delle sue specie è
-    la regola di D420. Ritorna la riga, con `dalla_regola`."""
+    """D426, D427, D466: una rarità nuova dal nome. Ciò che non si scrive viene dalla regola (app/derivabili.py): la
+    chiave dal nome, l'ordine subito dopo l'ultima della scala, e i numeri che porta (danno base delle armi,
+    moltiplicatore delle creature, valore degli oggetti) **copiati dalla rarità precedente** nell'ordine, che il
+    Master corregge quando vuole. La crescita delle sue specie è la regola di D420. Ritorna la riga, con
+    `dalla_regola`."""
     from . import derivabili
     ultimo = max((r for r in db.scalars(select(Rarita.ordine))), default=0)
     d = derivabili.completa({"chiave": chiave, "ordine": dati.get("ordine")},
@@ -107,9 +123,20 @@ def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
     k = d["valori"]["chiave"]
     if db.scalar(select(Rarita).where(Rarita.chiave == k)) is not None:
         raise RaritaNonValida(f"Esiste già una rarità con chiave «{k}».")
-    imposta(db, k, {**dati, "nome": nome, "ordine": d["valori"]["ordine"]})
+    prima = precedente(db, d["valori"]["ordine"])
+    # `arma_base_max` vuoto ha un senso suo («da lì in su»): si copia solo se non è nel corpo. Il danno base è una
+    # coppia: scritto il minimo, il massimo non si copia (resterebbe sotto il minimo), resta aperto in alto
+    da_copiare = [c for c in NUMERI_COPIATI if c not in dati
+                  and not (c == "arma_base_max" and dati.get("arma_base_min") is not None)]
+    numeri = derivabili.completa({c: dati.get(c) for c in NUMERI_COPIATI},
+                                 {c: (lambda c=c: getattr(prima, c) if prima is not None else None)
+                                  for c in da_copiare})
+    copiati = [c for c in numeri["dalla_regola"] if prima is not None]
+    valori = {c: v for c, v in numeri["valori"].items() if v is not None or c in dati}
+    imposta(db, k, {**dati, **valori, "nome": nome, "ordine": d["valori"]["ordine"]})
     riga = next(r for r in esporta(db) if r["chiave"] == k)
-    return {**riga, "dalla_regola": d["dalla_regola"]}
+    return {**riga, "dalla_regola": d["dalla_regola"] + copiati,
+            "copiata_da": prima.chiave if prima is not None and copiati else None}
 
 
 def esporta(db: Session) -> list[dict]:

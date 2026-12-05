@@ -482,8 +482,9 @@ def test_status_editor_creates_derives_and_validates(client, master):
     # unicità (nomi e altri nomi dentro il tipo) e dati non validi
     assert "Esiste già" in chiedi(client, master, "POST", "/api/status", 422, nome="fatica", polarita="cattivo")["detail"]
     assert "Esiste già" in chiedi(client, master, "POST", "/api/status", 422, nome="Spossatezza", polarita="cattivo")["detail"]
-    assert "polarità" in chiedi(client, master, "POST", "/api/status", 422, nome="Senza polarità")["detail"]
-    chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="neutro")
+    # D466: senza polarità né genitore è neutro; un valore che non è una polarità no
+    assert chiedi(client, master, "POST", "/api/status", 201, nome="Senza polarità")["status"][-1]["polarita"] == "neutro"
+    chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="strano")
     assert "non è un flag" in chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="buono", flags=["fede"])["detail"]
     assert "categoria" in chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="buono", categoria="postura")["detail"]
     chiedi(client, master, "POST", "/api/status", 422, nome="X", polarita="buono", stack_max=0)

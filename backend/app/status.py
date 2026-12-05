@@ -777,7 +777,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, polarita: st
     `unibile`, `priorita` ed `eccezione_priorita` vuoti = non dichiarati (si ereditano)."""
     genitore = _esiste(db, parent_id, "Genitore") if parent_id is not None else None
     scadenza = _alla_scadenza(db, alla_scadenza)
-    polarita = polarita or (genitore.polarita if genitore else None)
+    polarita = polarita or (genitore.polarita if genitore else "neutro")  # D466: senza polarità né genitore
     if polarita not in POLARITA:
         raise StatusNonValido(f"La polarità di uno status è una fra: {', '.join(POLARITA)}.")
     flags = _flags(flags)

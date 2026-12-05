@@ -365,13 +365,14 @@ def _imposta_requisiti(db: Session, o: Oggetto, righe: list[tuple[int, float]]) 
     db.flush()
 
 
-def _rarita(v) -> str | None:
-    """D447: la rarità di un oggetto è una rarità del catalogo, per chiave; vuota = non detta."""
-    if v is None or (isinstance(v, str) and not v.strip()):
-        return None
-    if v not in rules.rarita_chiavi():
-        raise OggettoNonValido(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
-    return v
+def _rarita(db: Session, v) -> int | None:
+    """La rarità: l'**id** di una rarità del catalogo (D464); alla soglia anche la chiave o il nome
+    (`riferimenti.rarita`). Vuota = non ancora definita (D6)."""
+    from . import riferimenti  # import locale: il traduttore dei riferimenti dipende dal catalogo
+    try:
+        return riferimenti.rarita(db, v)
+    except riferimenti.RiferimentoNonValido as e:
+        raise OggettoNonValido(str(e)) from None
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=(), slot=(), requisiti=(),
@@ -386,7 +387,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=()
              "valore": _numero(valore, "Valore"), "peso": _numero(peso, "Peso"),
              "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1),
              "slot_incantesimi": _numero(slot_incantesimi, "Slot per gli incantesimi", intero=True, minimo=1),
-             "rarita": _rarita(rarita), "danno_base": _numero(danno_base, "Danno base")}
+             "rarita_id": _rarita(db, rarita), "danno_base": _numero(danno_base, "Danno base")}
     voce = _voce(catalogo.crea, db, TIPO_OGGETTO, nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
     o = Oggetto(voce_id=voce.id, impilabile=bool(impilabile), voce=voce, **campi)
@@ -449,7 +450,7 @@ def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, c
     if slot_incantesimi is not _MANCA:  # D404: gli slot già scritti restano; i liberi possono andare sotto zero
         o.slot_incantesimi = _numero(slot_incantesimi, "Slot per gli incantesimi", intero=True, minimo=1)
     if rarita is not _MANCA:  # D447
-        o.rarita = _rarita(rarita)
+        o.rarita_id = _rarita(db, rarita)
     if danno_base is not _MANCA:  # D456: vuoto = dalla rarità
         o.danno_base = _numero(danno_base, "Danno base")
     catalogo.definisci(db, o.voce)
@@ -513,7 +514,7 @@ def definizioni(db: Session, ids=None) -> list[dict]:
              "livello_richiesto": o.livello_richiesto, "valore": _pulito(o.valore), "peso": _pulito(o.peso),
              "durabilita_max": o.durabilita_max, "impilabile": bool(o.impilabile),
              "slot_incantesimi": o.slot_incantesimi,  # D404
-             "rarita": o.rarita, "rarita_nome": rules.rarita_nome(o.rarita) if o.rarita else None,  # D447
+             "rarita": o.rarita, "rarita_id": o.rarita_id, "rarita_nome": rules.rarita_nome(o.rarita) if o.rarita else None,  # D447
              # D456, D457: il danno base scritto e, con la rarità, i valori che valgono davvero
              "danno_base": _pulito(o.danno_base), **_derivati_out(o),
              # pacchetto B: ciò che dà (D113, D164) e il suo uso (D165, D166)

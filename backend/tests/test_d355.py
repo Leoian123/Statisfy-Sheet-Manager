@@ -156,7 +156,7 @@ def test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione(client, master):
     prima = _esporta(client, master)
     f = _file(
         {"tipo": "talento", "nome": "Buono"},
-        {"tipo": "talento", "nome": "Rarità sbagliata", "dati": {"rarita": 3}},
+        {"tipo": "talento", "nome": "Rarità sbagliata", "dati": {"rarita_id": "nessuna_rarita"}},  # D464: per chiave
         {"tipo": "titolo", "nome": "Colonna inventata", "dati": {"potere": 1}},
         {"tipo": "status", "nome": "Flag inventato", "righe": {"voce_flag": [{"flag": "vola"}]}},
         {"tipo": "regno", "nome": "Un regno"},
@@ -169,7 +169,7 @@ def test_un_errore_resta_nella_sua_voce_e_blocca_l_applicazione(client, master):
     assert esiti == [("Buono", "crea"), ("Rarità sbagliata", "errore"), ("Colonna inventata", "errore"),
                      ("Flag inventato", "errore"), ("Un regno", "errore"), ("Buono", "errore"), ("Figlio", "errore")]
     errori = {v["nome"] + str(i): v["errori"] for i, v in enumerate(r["voci"])}
-    assert "un testo" in errori["Rarità sbagliata1"][0]
+    assert "non è una rarità" in errori["Rarità sbagliata1"][0]
     assert "colonna sconosciuta" in errori["Colonna inventata2"][0]
     assert "Flag sconosciuto" in errori["Flag inventato3"][0]
     assert "non sono catalogo" in errori["Un regno4"][0]

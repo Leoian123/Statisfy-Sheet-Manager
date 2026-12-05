@@ -62,13 +62,14 @@ def _esiste(db: Session, titolo_id) -> Titolo:
     return t
 
 
-def _rarita(v) -> str | None:
-    """La rarità di un titolo: la **chiave** del vocabolario chiuso, oppure vuota = non ancora definita (D6)."""
-    if v is None or v == "":
-        return None
-    if v not in rules.rarita_chiavi():
-        raise TitoloNonValido(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
-    return v
+def _rarita(db: Session, v) -> int | None:
+    """La rarità: l'**id** di una rarità del catalogo (D464); alla soglia anche la chiave o il nome
+    (`riferimenti.rarita`). Vuota = non ancora definita (D6)."""
+    from . import riferimenti  # import locale: il traduttore dei riferimenti dipende dal catalogo
+    try:
+        return riferimenti.rarita(db, v)
+    except riferimenti.RiferimentoNonValido as e:
+        raise TitoloNonValido(str(e)) from None
 
 
 # ---------------------------------------------------------------- il catalogo
@@ -111,7 +112,7 @@ def definizioni(db: Session) -> list[dict]:
     conc = concessioni.di_fonti(db, ids)
     stat = SF.di_fonti(db, ids)
     chi = _possessori(db)
-    return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita,
+    return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita, "rarita_id": t.rarita_id,
              "rarita_nome": rules.rarita_nome(t.rarita), "unico": bool(t.unico), "alias": alias.get(t.voce_id, []),
              "stato": t.voce.stato, "archiviata": t.voce.stato == "archiviata",
              "statistiche": stat.get(t.voce_id, []),
@@ -150,10 +151,10 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str 
     possono arrivare dopo. `statistiche` = le statistiche che dà [{statistica_id, valore, vincolata}] (D113 §3);
     `concessioni` = le righe come le manda il loro editor; `bonus` = [{nome?, vincolata, modificatori}]: ognuno
     diventa una passiva concessa (D82). Un titolo non ha modificatori suoi."""
-    rarita = _rarita(rarita)
+    rarita = _rarita(db, rarita)
     voce = _voce(catalogo.crea, db, "titolo", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
-    t = Titolo(voce_id=voce.id, rarita=rarita, unico=bool(unico), voce=voce)
+    t = Titolo(voce_id=voce.id, rarita_id=rarita, unico=bool(unico), voce=voce)
     db.add(t)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -174,7 +175,7 @@ def modifica(db: Session, titolo_id: int, *, nome=_MANCA, descrizione=_MANCA, ra
     if descrizione is not _MANCA:
         catalogo.descrivi(db, t.voce, descrizione)
     if rarita is not _MANCA:
-        t.rarita = _rarita(rarita)
+        t.rarita_id = _rarita(db, rarita)
     if unico is not _MANCA and bool(unico) != bool(t.unico):
         righe = list(db.scalars(select(PgTitolo).where(PgTitolo.titolo_id == t.voce_id)))
         if unico and len(righe) > 1:
@@ -259,8 +260,8 @@ def di(db: Session, c: Portatore) -> list[dict]:
     for r in righe:
         t = db.get(Titolo, r.titolo_id)
         out.append({"id": r.id, "titolo_id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "",
-                    "rarita": t.rarita, "rarita_nome": rules.rarita_nome(t.rarita), "unico": bool(t.unico),
-                    "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
+                    "rarita": t.rarita, "rarita_id": t.rarita_id, "rarita_nome": rules.rarita_nome(t.rarita),
+                    "unico": bool(t.unico), "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
                     "statistiche": stat.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, [])})
     return out
 

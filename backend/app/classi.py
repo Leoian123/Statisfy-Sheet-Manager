@@ -100,12 +100,14 @@ def per_nome(db: Session, nome) -> Classe | None:
     return db.get(Classe, v.id) if v is not None else None
 
 
-def _rarita(v) -> str | None:
-    if v is None or v == "":
-        return None
-    if v not in rules.rarita_chiavi():
-        raise ClasseNonValida(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
-    return v
+def _rarita(db: Session, v) -> int | None:
+    """La rarità: l'**id** di una rarità del catalogo (D464); alla soglia anche la chiave o il nome
+    (`riferimenti.rarita`). Vuota = non ancora definita (D6)."""
+    from . import riferimenti  # import locale: il traduttore dei riferimenti dipende dal catalogo
+    try:
+        return riferimenti.rarita(db, v)
+    except riferimenti.RiferimentoNonValido as e:
+        raise ClasseNonValida(str(e)) from None
 
 
 # ---------------------------------------------------------------- l'albero
@@ -183,7 +185,7 @@ def definizioni(db: Session) -> list[dict]:
         out.append({
             "id": k.voce_id, "nome": k.voce.nome, "descrizione": k.voce.descrizione or "", "parent_id": k.parent_id,
             "madre": per_id_[k.parent_id].voce.nome if k.parent_id in per_id_ else None,
-            "rarita": k.rarita, "rarita_nome": rules.rarita_nome(k.rarita),
+            "rarita": k.rarita, "rarita_id": k.rarita_id, "rarita_nome": rules.rarita_nome(k.rarita),
             "scelta_creazione": bool(k.scelta_creazione), "alias": alias.get(k.voce_id, []),
             "stato": k.voce.stato, "abbozzo": k.voce.stato == "abbozzo", "archiviata": k.voce.stato == "archiviata",
             "statistiche": stat.get(k.voce_id, []),
@@ -217,11 +219,11 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, parent_id: i
          concessioni: Any = _MANCA, bonus: Any = _MANCA, statistiche: Any = _MANCA,
          creata_da: int | None = None, stato: str = "definita") -> Classe:
     """Nuova classe del catalogo (voce + classe). Bastano id e nome (D6): il resto può arrivare dopo."""
-    rarita, madre = _rarita(rarita), _madre(db, None, parent_id)
+    rarita, madre = _rarita(db, rarita), _madre(db, None, parent_id)
     scelta = _creazione(scelta_creazione)
     voce = _voce(catalogo.crea, db, "classe", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato=stato)
-    k = Classe(voce_id=voce.id, parent_id=madre, rarita=rarita, scelta_creazione=scelta, voce=voce)
+    k = Classe(voce_id=voce.id, parent_id=madre, rarita_id=rarita, scelta_creazione=scelta, voce=voce)
     db.add(k)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -250,7 +252,7 @@ def modifica(db: Session, classe_id: int, *, nome=_MANCA, descrizione=_MANCA, pa
     if descrizione is not _MANCA:
         catalogo.descrivi(db, k.voce, descrizione)
     if rarita is not _MANCA:
-        k.rarita = _rarita(rarita)
+        k.rarita_id = _rarita(db, rarita)
     if scelta_creazione is not _MANCA:
         k.scelta_creazione = _creazione(scelta_creazione)
     spostata = False
@@ -434,7 +436,7 @@ def di(db: Session, c: Portatore) -> list[dict]:
         cat = catene[r.classe_id]
         out.append({"id": r.id, "classe_id": k.voce_id, "nome": k.voce.nome, "descrizione": k.voce.descrizione or "",
                     "parent_id": k.parent_id, "madre": madre.voce.nome if madre is not None else None,
-                    "rarita": k.rarita, "rarita_nome": rules.rarita_nome(k.rarita),
+                    "rarita": k.rarita, "rarita_id": k.rarita_id, "rarita_nome": rules.rarita_nome(k.rarita),
                     "archiviata": k.voce.stato == "archiviata", "livello_ottenuta": r.livello_ottenuta,
                     "acquisita_at": r.acquisita_at, "attuale": r is righe[-1],
                     "statistiche": [{**x, "ereditata": a != k.voce_id, "vale": not x["vincolata"] or a in attuali}

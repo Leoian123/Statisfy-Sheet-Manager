@@ -108,12 +108,12 @@ def test_rarity_is_a_closed_ordered_vocabulary_with_stable_keys():
 def test_the_database_keeps_only_keys_as_creature_and_title_rarity(client):
     with SessionLocal() as db:
         v = catalogo.crea(db, "creatura", "Basilisco", stato="definita")
-        db.add(Creatura(voce_id=v.id, rarita="Raro"))  # il nome mostrato non è una chiave
+        db.add(Creatura(voce_id=v.id, rarita_id=999))  # D464: un id che non è una rarità
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
         v = catalogo.crea(db, "titolo", "Titolo strano", stato="definita")
-        db.add(Titolo(voce_id=v.id, rarita="Leggendaria"))
+        db.add(Titolo(voce_id=v.id, rarita_id=999))
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
@@ -151,7 +151,7 @@ def test_title_catalog_crud_by_id(client, master, p1):
     assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "modo": "tratto"}]},
                         headers=master).status_code == 422
     # rarità e concessioni si validano
-    assert "rarità" in titolo(client, master, "Altro", 422, rarita="Epico")["detail"]
+    assert "rarità" in titolo(client, master, "Altro", 422, rarita="Epicissimo")["detail"]  # D464: il nome «Epico» invece vale, alla soglia
     assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": s_str, "vincolata": True}]},
                         headers=master).status_code == 422  # una statistica non si concede
     assert client.patch(f"{T}/{t['id']}", json={"concessioni": [{"oggetto_id": spada, "vincolata": True, "parametri": {"durata_s": 5}}]},

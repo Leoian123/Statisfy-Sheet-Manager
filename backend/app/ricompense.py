@@ -107,7 +107,9 @@ def partecipanti(db: Session, s: Scontro) -> list[Character]:
 def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
     p = SI.portatore(db, ST.portatore_di(cb))
     if isinstance(p, CreaturaIstanza):
-        return p.livello, cb.get("rarita") or p.creatura.rarita or rules.rarita_chiavi()[0]
+        from .creature import rarita_della_specie  # D466: senza rarità, la tipica del livello
+        della_specie = rarita_della_specie(p.creatura, p.livello) if p.creatura else None
+        return p.livello, cb.get("rarita") or della_specie or rules.rarita_chiavi()[0]
     if isinstance(p, (Npc, Character)):
         return int(p.level or 1), cb.get("rarita") or rules.rarita_chiavi()[0]
     return 1, cb.get("rarita") or rules.rarita_chiavi()[0]

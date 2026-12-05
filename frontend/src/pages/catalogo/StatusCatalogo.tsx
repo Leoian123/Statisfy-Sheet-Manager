@@ -54,9 +54,10 @@ export function StatusCatalogo() {
               vuoto="Il catalogo è vuoto." altro={(s) => [s.descrizione]} mostra={(s) => !polarita || s.polarita === polarita}
               filtri={
                 <select className="input" value={polarita} aria-label="Polarità" onChange={(e) => setPolarita(e.target.value as Polarita | "")}>
-                  <option value="">Positivi e negativi</option>
+                  <option value="">Tutti</option>
                   <option value="buono">Positivi</option>
                   <option value="cattivo">Negativi</option>
+                  <option value="neutro">Neutri</option>
                 </select>
               }
               riga={(s) => ({
@@ -71,7 +72,7 @@ export function StatusCatalogo() {
                     <span className="chip violet ab-chip" title={`Cambia i numeri di chi lo porta: ${testoModificatori(numeriStatus(s))}`}>
                       ±{numeriStatus(s).length}</span>
                   )}
-                  <span className={`chip ab-chip ${s.polarita === "buono" ? "good" : "bad"}`}>{s.polarita === "buono" ? "positivo" : "negativo"}</span>
+                  <span className={`chip ab-chip ${s.polarita === "buono" ? "good" : s.polarita === "cattivo" ? "bad" : ""}`}>{s.polarita === "buono" ? "positivo" : s.polarita === "cattivo" ? "negativo" : "neutro"}</span>
                 </>,
                 dettaglio: dettaglioStatus(s, dati),
               })} />
@@ -105,7 +106,7 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
   const src = status ?? modello;
   const durata = durataParti(src?.propri.durata_suggerita_s ?? null, dati.turno_secondi);
   const [m, setM] = useState(() => ({
-    nome: status?.nome ?? (modello ? nomeCopia(modello.nome, dati.status.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", polarita: (src?.polarita ?? madre?.polarita ?? "cattivo") as Polarita,
+    nome: status?.nome ?? (modello ? nomeCopia(modello.nome, dati.status.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", polarita: (src?.polarita ?? madre?.polarita ?? "neutro") as Polarita,
     parent_id: src ? src.parent_id : derivaDa,
     // D122: i genitori in più e la regola di ramo come lo status la dichiara ("" = non dichiarata: si eredita)
     altri: (src?.genitori_ids ?? []).filter((g) => g !== src?.parent_id),
@@ -195,10 +196,11 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
         <Campo label="Nome" title="Se lo cambi, il nome di prima resta fra gli altri nomi: le abilità già scritte lo ritrovano">
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
         </Campo>
-        <Campo label="Polarità" title="Il motore la usa per dissolvi, ruba e cure: positivo = beneficio, negativo = dannoso">
+        <Campo label="Polarità" title="Il motore la usa per dissolvi, ruba e cure: positivo = beneficio, negativo = dannoso, neutro = nessuno dei due">
           <select className="input" value={m.polarita} onChange={(e) => set({ polarita: e.target.value as Polarita })}>
             <option value="cattivo">Negativo</option>
             <option value="buono">Positivo</option>
+            <option value="neutro">Neutro</option>
           </select>
         </Campo>
         <Campo label="Deriva da" title="Un derivato eredita i flag e i campi lasciati vuoti, e per il motore è anche il suo genitore: chi resiste a Veleno resiste a Veleno forte">

@@ -2042,6 +2042,8 @@ Punto 5. Precisa D152.
 
 ## D158 — Senza dominio non esiste il dio
 
+> **Rivista da D466** (05/12): il dio nasce dal solo nome; senza dominio finché il Master non lo scrive.
+
 Punto 6. Precisa D152.
 - Creando un dio, il nome del suo dominio è obbligatorio: senza, il dio non si salva. Nessun nome di partenza.
 
@@ -3654,6 +3656,8 @@ L'autore (04/12), dal rapporto TRIZ (C9):
 
 ## D414 — Il seme è un catalogo JSON
 
+> **Completata da D467** (05/12): il seed di un DB nuovo importa le voci dal file, con i loro id.
+
 L'autore (04/12), dal rapporto TRIZ (C4):
 
 - **Il catalogo di partenza di un DB nuovo è un file solo**, `backend/app/seme/catalogo.json`, nel formato dell'import JSON (D355): voci, combinazioni fra status, regole, rarità, derivate.
@@ -4106,6 +4110,63 @@ L'autore (05/12), applica D461 e D462 («ogni numero di regola è un dato, mai u
 - **I testi d'aiuto che citano un numero di regola lo leggono dalla regola**: la Forgia della magia dice il tempo di
   lancio, la ricarica, la metamagia di sfera e la sintonia con i numeri della campagna.
 - *Come è fatto.* Scelte tecniche 5563–5569.
+
+## D464 — La rarità si indica per id
+
+L'autore (05/12) — «rarità per id»; risponde alla domanda della scelta 5321 (D3, «entità, non stringhe»):
+
+- **Ogni rarità scritta su un pezzo è un riferimento per id** alla scala delle rarità: specie, titoli, concessioni,
+  talenti (anche quello posseduto), classi, missioni e loro ricompense, oggetti.
+- La chiave della rarità («epico») resta il suo nome stabile: le regole della crescita (`crescita_<chiave>`), il file
+  del catalogo e i testi la usano.
+- **Alla soglia** (le richieste dell'editor, la creazione unica, l'import) si può scrivere l'id, la chiave o il nome
+  della rarità; un valore che non indica nessuna rarità è rifiutato con l'elenco di quelle che ci sono. Le risposte
+  danno la chiave (`rarita`) e l'id (`rarita_id`).
+- I dati di prima si convertono: ogni chiave diventa l'id della sua rarità.
+- *Come è fatto (revisione 0107).* Scelte tecniche 5570–5575.
+
+## D465 — «Dalla regola» da ogni via
+
+L'autore (05/12) — «"dalla regola" ovunque (editor abilità, Forgia, richieste): non scritto = dalla regola, gratis = 0
+scritto»; estende D427 a tutte le vie (risponde alla domanda della scelta 5411):
+
+- **Un incantesimo con un livello di lancio che nasce senza un costo in Mana o senza una ricarica li prende dalla
+  regola** (D410), da qualunque via nasca: l'editor delle abilità, la creazione unica, la Forgia, le richieste dei
+  giocatori, l'import del catalogo. Presi dalla regola, la seguono quando cambia (D418).
+- **Quando il Master riscrive la meccanica e toglie il costo o la ricarica**, tornano dalla regola.
+- **«Gratis» è uno 0 scritto**: un costo o una ricarica scritti, anche 0, restano del Master.
+- Un meccanismo solo per tutte le vie.
+- *Come è fatto.* Scelte tecniche 5576–5579.
+
+## D466 — Predefiniti che il Master corregge
+
+L'autore (05/12) — «default sensati correggibili: specie senza rarità → rarità tipica del livello; rarità nuova →
+copia i numeri della precedente; status → neutro; dio → nessun dominio finché non scritto»:
+
+- **Una specie senza rarità ha la rarità tipica del suo livello** (la scala delle armi, D413), per le sue scale e per
+  il bottino; il Master gliene scrive una quando vuole. La riga della specie resta vuota: il predefinito si legge.
+- **Una rarità nuova copia i numeri della precedente** nella scala (danno base delle armi, moltiplicatore delle
+  creature, valore degli oggetti), quelli che il Master non scrive. Scritto il minimo del danno base, il massimo non si
+  copia: resta aperto in alto. Non si copia il livello fino a cui è la rarità tipica (è il suo posto nella scala).
+- **Uno status senza polarità né genitore è neutro**: né beneficio né danno. La polarità «neutro» si aggiunge a
+  «buono» e «cattivo». Con un genitore, la polarità è la sua (come prima).
+- **Un dio senza dominio non ne ha finché il Master non lo scrive** (rivede D158): il dio nasce dal solo nome, nessun
+  nome di dominio si inventa; il Master glielo scrive dopo, per nome o scegliendone uno di nessuno. Un dominio, una
+  volta suo, resta suo (D152).
+- *Come è fatto (revisione 0107).* Scelte tecniche 5580–5586.
+
+## D467 — Il seed legge il catalogo dal file del seme
+
+L'autore (05/12) — «seme letto dal JSON (import che conserva gli id)»; rivede D414 (risponde alla domanda della scelta
+5332):
+
+- **Il catalogo di un DB nuovo viene da `app/seme/catalogo.json`**, importato con gli id che le voci hanno nel file:
+  le prove e i dati di esempio che nominano un id lo ritrovano.
+- I passi del seed che non sono catalogo restano quelli di prima: utenti, PG e PNG di esempio, gruppo, campagna,
+  missioni, il mondo dei regni.
+- Il file si rigenera dai passi del codice (`python -m scripts.seme_json`), e un test controlla che le due vie diano lo
+  stesso DB.
+- *Come è fatto.* Scelte tecniche 5587–5595.
 
 ---
 
@@ -6502,13 +6563,13 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5313. **Il tetto** (D69) è una colonna: la derivata con un tetto lo dichiara anche come parametro `tetto`, che un modificatore cambia come prima.
 5314. **Una derivata** si crea o si cambia con l'import JSON (sezione `derivate`, per chiave): l'import non la toglie mai. Una derivata nuova compare in tutte le schede.
 5320. **La tabella `rarita`**: chiave unica (`[a-z][a-z0-9_]*`, al più 20), nome, ordine (non unico: due rarità possono stare allo stesso gradino), `arma_base_min`/`arma_base_max`, `molt_creatura`, `fino_al_livello` (vuoto = oltre l'ultimo).
-5321. **Le otto colonne `rarita`** (`creatura`, `titolo`, `concessione`, `talento`, `pg_talento`, `classe`, `missione`, `missione_ricompensa`) **sono foreign key verso `rarita.chiave`**, non verso l'id. La chiave era già stabile, unica e in tutte le righe, e l'API la usa: passare a un id intero avrebbe cambiato le risposte e una dozzina di rotte. Resta una domanda per l'autore (D3: «entità, non stringhe»).
+5321. *Rivista da D464 (scelte 5570–5575): le colonne sono `rarita_id`, per id.* **Le otto colonne `rarita`** (`creatura`, `titolo`, `concessione`, `talento`, `pg_talento`, `classe`, `missione`, `missione_ricompensa`) **sono foreign key verso `rarita.chiave`**, non verso l'id. La chiave era già stabile, unica e in tutte le righe, e l'API la usa: passare a un id intero avrebbe cambiato le risposte e una dozzina di rotte. Resta una domanda per l'autore (D3: «entità, non stringhe»).
 5322. **La crescita delle specie per rarità** resta una regola (`crescita_<chiave>`, D345). Una rarità nuova senza la sua regola cresce come scritto nel bestiario.
 5323. **I nomi di prima** («Non Comune» con la C maiuscola nei testi che li usavano) vengono da `rules._NOMI_DI_PRIMA`. Il nome nuovo si legge dal catalogo.
 5324. **La discesa** della 0101 rimette i CHECK delle otto chiavi di prima. Una rarità aggiunta diventa vuota, o «comune» dove la colonna è obbligatoria (`missione`), con un avviso nel log.
 5330. **Il file del seme** (`app/seme/catalogo.json`) ha le sezioni dell'import JSON. `regole`, `rarita` e `derivate` sono la fonte: il seed e la 0101 le leggono, e il quadro fuori da una richiesta le usa. Le regole del file devono coincidere con i semi di `regole.REGOLE`, perché nome, minimo e massimo stanno nel codice; un test lo controlla.
 5331. **Le voci e le combinazioni fra status del file sono uno specchio del seed del codice**: `python -m scripts.seme_json` le riscrive da un DB nuovo in una cartella temporanea (non apre mai un DB che c'è già). Un test (`catalogo_json.uguali`) fallisce se il file e il seed di oggi divergono.
-5332. **Il seed non importa ancora le voci dal file.** L'import crea le voci in un ordine suo (per tipo), quindi gli id cambierebbero, e le prove e i dati di esempio nominano gli id. In più il seed alterna voci del catalogo e dati di esempio (le abilità di partenza dopo i PG, le monete dopo la campagna). Rovesciare la fonte vuol dire o un import che conserva gli id, o prove senza id fissi. Domanda per l'autore.
+5332. *Rivista da D467 (scelte 5587–5592): il seed importa le voci dal file, con i loro id.* **Il seed non importa ancora le voci dal file.** L'import crea le voci in un ordine suo (per tipo), quindi gli id cambierebbero, e le prove e i dati di esempio nominano gli id. In più il seed alterna voci del catalogo e dati di esempio (le abilità di partenza dopo i PG, le monete dopo la campagna). Rovesciare la fonte vuol dire o un import che conserva gli id, o prove senza id fissi. Domanda per l'autore.
 5333. **L'import e l'export JSON** (D355) portano anche `rarita` e `derivate`, per chiave come le regole: le rarità per prime, perché le voci le indicano. Il formato resta alla versione 1, perché le sezioni nuove sono facoltative.
 5334. **Il file intero si importa su un DB seminato senza cambiare nulla**: un test lo controlla.
 5340. **Il piano per l'hosting** (D415) è in `docs/migrazione/PIANO_PRIMA_DELL_HOSTING.md`: la revisione base unica e la tabella `portatore`. Nessun codice.
@@ -6547,10 +6608,10 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5401. **I nomi alla soglia** (`app/riferimenti.py`). `CAMPI` dice quale tipo di voce indica un campo (`oggetto_id` = abilità, status o oggetto; `statistica_id`; `sfere`; `parent_id` = il tipo stesso…). `risolvi_corpo` percorre il corpo a ogni profondità (concessioni, requisiti, modificatori dei bonus, l'uso di un oggetto) e traduce un testo in id con il nome o un altro nome (`catalogo.norm`), preferendo le voci non archiviate. Un intero passa com'è. Nessuna voce: 422 con fino a cinque voci simili (per il testo e per le sue parole). Più voci (lo stesso nome in due tipi o in due sottotipi delle abilità): 422 che le elenca con tipo e id. La meccanica (`mech`) non passa di qui: ha il suo traduttore (`abilita.mech_da_nomi`).
 5402. **La risposta** è {tipo, id, voce, note}: la voce presa dalla sezione che la rotta del tipo rimanda (per id). Per una rarità e una derivata `id` è la chiave.
 5403. **L'oggetto in un gesto.** Con `statistiche`, `concessioni`, `bonus` o `uso` nel corpo, la definizione e `comportamenti` vanno nella stessa transazione: si conferma solo alla fine, e se ciò che fa non va (un'abilità d'uso che non c'è, una statistica a 0) non nasce nemmeno la definizione.
-5404. **`GET /api/catalogo/voci/tipi`** dice per ogni tipo i campi obbligatori, i facoltativi e quelli che accettano un nome, letti dagli schemi dei modelli. `chiede` aggiunge ciò che il servizio vuole anche se il modello lo dice facoltativo: la polarità di uno status, il dominio di un dio (D158).
+5404. *Rivista da D466: `chiede` è vuoto (lo status nasce neutro, il dio senza dominio).* **`GET /api/catalogo/voci/tipi`** dice per ogni tipo i campi obbligatori, i facoltativi e quelli che accettano un nome, letti dagli schemi dei modelli. `chiede` aggiunge ciò che il servizio vuole anche se il modello lo dice facoltativo: la polarità di uno status, il dominio di un dio (D158).
 5405. Le rotte di sempre non cambiano: id soltanto, la sezione intera nella risposta. Il frontend le usa come prima.
 5410. **`app/derivabili.py`, scritto oppure dalla regola.** `completa(scritti, regole)` = {valori, dalla_regola}: per ogni campo il valore scritto, oppure (None o testo vuoto) quello della funzione della regola, chiamata solo allora. È il solo meccanismo: lo usano l'incantesimo (5411), la specie (5413), la rarità e la derivata (5412).
-5411. **L'incantesimo alla nascita** (`abilita.regole_alla_nascita`). Sulla via unica, prima di `abilita.crea`, un incantesimo con un livello di lancio e una meccanica che non porta un costo in Mana al lancio (risorsa «MP» o il suo riferimento; vuota vale «MP») o non porta `cooldown` riceve `spell_cost`/`spell_cd` del suo livello. `alle_regole` (D418) li riconosce come valori della regola e mette i flag: la lettura li ricalcola quando la regola cambia. Un costo o una ricarica scritti, anche 0, restano del Master. Senza meccanica non si completa nulla (una meccanica vuole almeno un effetto). Le altre vie di creazione non passano di qui (domanda all'autore: estenderlo anche a loro).
+5411. *Rivista da D465 (scelte 5576–5578): vale da ogni via.* **L'incantesimo alla nascita** (`abilita.regole_alla_nascita`). Sulla via unica, prima di `abilita.crea`, un incantesimo con un livello di lancio e una meccanica che non porta un costo in Mana al lancio (risorsa «MP» o il suo riferimento; vuota vale «MP») o non porta `cooldown` riceve `spell_cost`/`spell_cd` del suo livello. `alle_regole` (D418) li riconosce come valori della regola e mette i flag: la lettura li ricalcola quando la regola cambia. Un costo o una ricarica scritti, anche 0, restano del Master. Senza meccanica non si completa nulla (una meccanica vuole almeno un effetto). Le altre vie di creazione non passano di qui (domanda all'autore: estenderlo anche a loro).
 5412. **Rarità e derivata** (`rarita.crea`, `derivate.crea`): la chiave dal nome (`rarita.chiave_da_nome`: minuscole senza accenti, cifre e _, 20 caratteri per una rarità e 40 per una derivata), l'ordine di una rarità dopo l'ultimo. Una chiave che c'è già è un 422: per cambiare una voce c'è l'import (D355). La risposta della rarità porta `crescita` (D420).
 5413. **La scala della specie** (`creature.scala`, nelle definizioni del bestiario): {livello, rarita, taglia, vita, danno, arma, dalla_regola}. I valori sono quelli che `portatore_motore.creature_da_righe` dà oggi a un esemplare senza numeri nella riga: livello 0, la prima rarità della scala e taglia «Normale» per ciò che la specie non scrive. Solo lettura.
 5414. **`regola` nelle definizioni delle abilità**: {costo, ricarica} delle regole della magia per un incantesimo con un livello; None altrimenti. L'editor lo mostra accanto ai flag di D418 (pagina Abilità), il Bestiario mostra la scala (`testoScala`).
@@ -6826,6 +6887,89 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5569. I test sono in `backend/tests/test_blocco3_costanti.py`. Aggiornati per i nomi nuovi: `test_d61_d73`, `test_d88_d90` (l'elenco delle regole cresce),
   `test_d84_d86`, `test_d96_d98`, `test_d99_d100`, `test_passo6c1`, `test_passo7b`, `test_passo7c`, `test_passo9`,
   `test_risorse`, `test_risposte_05_12`, `test_rules`.
+
+### Le risposte del 5 dicembre, blocco 3 — il catalogo: D464–D467 (5570–5599)
+
+5570. **Le nove colonne** `creatura.rarita`, `titolo.rarita`, `concessione.rarita`, `talento.rarita`,
+  `pg_talento.rarita`, `classe.rarita`, `missione.rarita`, `missione_ricompensa.rarita`, `oggetto.rarita` diventano
+  `rarita_id`, foreign key verso `rarita.id` (`fk_<tabella>_rarita_id_rarita`); `missione.rarita_id` resta
+  obbligatoria. Rivede la scelta 5321.
+5571. **Il modello** ha il mixin `ConRarita` con la proprietà di sola lettura `rarita` (la chiave, letta dalla sessione
+  della riga o, senza sessione, dal quadro): chi leggeva `x.rarita` continua a leggere la chiave. Si scrive solo
+  `rarita_id`: le query per colonna usano `X.rarita_id`.
+5572. **La soglia** è `riferimenti.rarita(db, valore, campo)`: un intero è l'id; un testo è la chiave esatta, oppure il
+  nome (forma di confronto di `catalogo.norm`, anche la chiave con «_» al posto degli spazi). Vuoto = nessuna rarità.
+  Errore: «Nome (chiave, id N)» di ogni rarità. `riferimenti.risolvi_corpo` la applica ai campi `rarita` e
+  `rarita_id` (`CAMPI_RARITA`), e `GET /api/catalogo/voci/tipi` li elenca fra quelli che accettano un nome. I corpi
+  delle rotte (`rarita: int | str | None`) accettano l'id o il testo; ogni servizio (`classi`, `titoli`, `oggetti`,
+  `creature`, `talenti`, `missioni`) passa da lì.
+5573. **Le risposte** danno `rarita` (la chiave, come prima) e `rarita_id`. I tipi del frontend hanno `rarita_id?`.
+5574. **Il file del catalogo** scrive la chiave nel campo `rarita_id` (l'export legge la chiave dall'id); l'import
+  accetta la chiave, il nome o l'id, e un file di prima con il campo `rarita` (lo legge come `rarita_id`).
+5575. **La revisione 0107** (dopo la 0106): per ogni tabella aggiunge `rarita_id`, la riempie dalle chiavi (una chiave
+  fuori dal catalogo ferma la revisione: la foreign key di prima lo impediva), ricostruisce la tabella senza `rarita`
+  tenendo il contatore AUTOINCREMENT. Indietro: l'id ridiventa la chiave, nessun dato si perde. Le revisioni di prima
+  che il seed riusa (0018, 0019, 0020, 0021, 0067, 0074, 0100, 0101, 0104) non nominano più la colonna o guardano
+  quella che trovano. Idempotente.
+5576. **Un meccanismo solo** (D465): `abilita.regole_alla_nascita` (D427) la chiama `abilita.crea` su ogni
+  incantesimo, prima di convertire la meccanica; così la usano l'editor (`POST /api/abilita`), la creazione unica, la
+  Forgia e le richieste (che creano con `abilita.crea`), le varianti. La creazione unica non la chiama più a parte
+  (`routers/voci._incantesimo_alla_nascita` tolta). La richiesta dal grimorio (D447) la chiama ancora prima di
+  controllare la bozza: la seconda volta non aggiunge nulla.
+5577. **La modifica** (`abilita.modifica`): se il Master riscrive la meccanica di un incantesimo, `regole_alla_nascita`
+  gira sulla meccanica scritta con il livello e le sfere di dopo; ciò che ha tolto torna dalla regola, poi
+  `alle_regole` (D418) mette i flag come prima. La meccanica che l'editor rimanda (con il costo letto) resta com'è.
+5578. **L'import JSON**: dopo aver scritto un'abilità con `dati.mech`, `_Importa.incantesimo_alle_regole` fa lo stesso
+  su un incantesimo con livello (le sfere contate dalle righe di `incantesimo_sfera` del file) e mette
+  `costo_dalla_regola`/`ricarica_dalla_regola` sui valori presi. Il file del seme non cambia (i suoi incantesimi hanno
+  costo e ricarica scritti).
+5579. Le prove che lanciano più volte di fila un incantesimo creato senza ricarica la scrivono 0
+  (`test_backlash`, `test_d401_d405`).
+5580. **La specie** (`creature.rarita_della_specie(c, livello)`): la sua rarità, altrimenti `rules.rarity_for_level` del
+  livello della riga (di un esemplare, di una riga di bottino) o del `livello_base`; vuota senza livello. La usano la
+  scala della specie (`creature.scala`, `per_riga`) e il bottino (`ricompense._livello_rarita`).
+5581. **La rarità nuova** (`rarita.crea`): `precedente(db, ordine)` è quella subito prima nell'ordine; i numeri di
+  `NUMERI_COPIATI` (`arma_base_min`, `arma_base_max`, `molt_creatura`, `valore_oggetto`) non scritti si copiano con
+  `derivabili.completa`, e la risposta li dice in `dalla_regola` con `copiata_da`. `arma_base_max` non si copia se il
+  minimo è scritto. Senza rarità precedente, i numeri restano quelli del modello. La crescita non si copia (resta la
+  regola di D420). `GET /voci/tipi`: la rarità chiede solo il nome.
+5582. **La polarità «neutro»**: `_POLARITA_STATUS` = buono, cattivo, neutro; il predefinito della colonna è «neutro».
+  `status.crea` la usa senza polarità né genitore; il corpo `StatusIn` la accetta; la creazione unica non la chiede
+  più. Il motore non cambia: dissolvi, ruba e le cure guardano «buono» o «cattivo», e uno status neutro non è nessuno
+  dei due. `mech.Azione.polarita` (le etichette scritte prima degli editor) resta com'era.
+5583. **I vincoli** `ck_status_polarita` e `ck_status_istanza_polarita` della 0107 accettano «neutro». Indietro: le
+  righe neutre tornano «cattivo», con un avviso nel log.
+5584. **Il frontend**: la polarità «Neutro» nell'editor degli status (il predefinito di uno status nuovo senza genitore)
+  e nel filtro.
+5585. **Il dio senza dominio**: `dio.dominio_id` può essere vuoto (0107). `dei.crea` senza nome di dominio non ne crea
+  nessuno; `dei.modifica` (e `PATCH /dei/{id}`, campi nuovi `dominio` e `dominio_genitore_id`) dà un dominio al dio
+  che non lo ha, per nome (`_suo_dominio`, la stessa via della creazione) o con `dominio_id` di un dominio di nessuno;
+  a un dio che lo ha già, `dominio` è rifiutato (si rinomina con i domini). I miracoli di un dio senza dominio
+  ammettono i tipi di danno di sistema e le sfere (`tipi_danno.ammessi_miracolo` con dominio vuoto). Indietro: un dio
+  senza dominio ne riceve uno radice con il suo nome (o «Dominio di <nome>»), con un avviso nel log. L'editor (Magia)
+  non chiede più il nome del dominio.
+5586. I test sono in `backend/tests/test_blocco3_catalogo.py`. Aggiornati: `test_creazione_semplice`, `test_editor_catalogo`,
+  `test_status`, `test_status_istanze`, `test_d152`, `test_d153_d158`, `test_sfere_dei`, `test_d355`, `test_d80_d82`,
+  `test_d410_d415`, `test_missioni_3`, `test_passo9`, `test_passo10`, `test_passo11`.
+5587. **Il seed** (`app.seed.seed`): dopo utenti e sezioni del file (regole, rarità, derivate, tabelle di nomi, che i
+  passi di prima leggono già da lì), `catalogo_json.importa(…, con_id=True)` porta voci e combinazioni del file. Poi i
+  passi di sempre: ogni `assicura_*` trova il catalogo e aggiunge solo ciò che non è catalogo. Rivede la scelta 5332.
+5588. **`con_id`**: le voci che nascono prendono l'id del file (`_Importa.nasce(vid=…)`); solo per il seed. Le voci che le
+  revisioni hanno già seminato si abbinano per nome, come sempre, e hanno lo stesso id.
+5589. **`seed(db, dal_codice=True)`**: il catalogo lo scrivono i passi del codice, come prima. Lo usano
+  `scripts/seme_json` (che rigenera il file) e il test che confronta le due vie.
+5590. **Il confronto** (`test_il_seed_dal_file_e_quello_del_codice_danno_lo_stesso_db`): stesso catalogo esportato,
+  stessi id delle voci, stesse righe in ogni tabella (senza gli id surrogati e gli istanti). Cambiano solo gli id dei
+  regni (nascono dopo il catalogo, non sono nel file) e ciò che li indica, la versione delle schede di esempio e il
+  sale delle password.
+5591. **L'import, più idempotente**: una riga satellite abbinata aggiorna la sua formula al suo posto (prima ne creava
+  una nuova a ogni import e la vecchia restava orfana); una voce nata nello stesso import non sale di versione
+  quando se ne scrivono i campi; un miracolo nasce con il suo dio se il dio c'è già (`ck_abilita_dio`, su un DB
+  creato dai modelli); gli dei nascono prima delle altre voci.
+5592. **I passi di prima, rifatti idempotenti sul catalogo che trovano**: la 0067 (`semina_mondo`: i modificatori delle
+  forme di governo, i tipi di possedimento, i flag delle leggi di successione non si scrivono due volte) e i titoli di
+  esempio (`_titoli_di_esempio`: il titolo «Nome (PG)» si cerca prima di crearlo).
+5593. Riviste: le scelte 5321, 5332, 5404, 5411.
 
 ## Domande aperte
 

@@ -5,6 +5,7 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import catalogo_json, quadro
 from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
@@ -212,7 +213,8 @@ def _titoli_di_esempio(db: Session, c: Character, scritti: list[dict]) -> None:
         tit = titoli.per_nome(db, nome)
         if tit is not None and {(r["statistica_id"], r["valore"])
                                 for r in statistiche_fonte.di_fonte(db, tit.voce_id)} != voluti:
-            nome, tit = f"{nome} ({c.name})", None  # stesso nome, bonus diversi su due schede di esempio
+            nome = f"{nome} ({c.name})"  # stesso nome, bonus diversi su due schede di esempio
+            tit = titoli.per_nome(db, nome)  # D467: dal file del seme c'è già
         if tit is None:
             tit = titoli.crea(db, nome, rarita=rules.rarita_chiave(t.get("rarity")), statistiche=righe)
         titoli.dai(db, c, tit.voce_id)
@@ -229,7 +231,12 @@ def _png_di_esempio(db: Session, n: dict) -> Npc:
     return png
 
 
-def seed(db: Session) -> None:
+def seed(db: Session, *, dal_codice: bool = False) -> None:
+    """I dati di partenza di un DB nuovo. D467: il catalogo viene dal file del seme (`app/seme/catalogo.json`, D414),
+    importato con gli id che le voci hanno nel file; poi i passi di sempre, che lo trovano già (ogni `assicura_*` non
+    riscrive ciò che c'è) e aggiungono ciò che non è catalogo: utenti, PG, PNG, gruppo, campagna, missioni, regni.
+    `dal_codice` = il catalogo lo scrivono i passi del codice, come prima di D467: solo per `scripts/seme_json`, che
+    rigenera il file, e per il test che controlla che le due vie diano lo stesso DB."""
     users = {}
     for username, display, role in USERS:
         u = User(username=username, password_hash=hash_password(username), display_name=display, role=role)
@@ -237,11 +244,16 @@ def seed(db: Session) -> None:
         users[username] = u
     db.flush()
     master = users["master"]
-    statistiche.assicura_sistema(db)
     regole.semina(db)          # i numeri delle regole che il Master può cambiare (D26, D88, D89)
     rarita.semina(db)          # D413: la scala delle rarità (revisione 0101)
     derivate.semina(db)        # D412: le derivate con la formula come dato (revisione 0101)
     tabelle_nomi.semina(db)    # D462: le tabelle di nomi del gioco (revisione 0106)
+    if not dal_codice:  # D467: dopo le sezioni che i passi qui sopra leggono dallo stesso file (nessun cambio da registrare)
+        # creata_da vuoto, come le voci che nascono dai passi del codice
+        esito = catalogo_json.importa(db, quadro.file_del_seme(), applica=True, con_id=True)
+        if not esito.get("applicato"):
+            raise RuntimeError(f"Il file del seme non si importa: {esito.get('errori')}")
+    statistiche.assicura_sistema(db)
     risorse.assicura_seed(db)  # contesti, HP/MP/SP e KI con le loro formule (passo 4)
     sfere.assicura_seed(db)    # le sfere della magia con compatibilità e metamagie (passo 5)
     dei.assicura_seed(db)      # gli dei (passo 5)

@@ -255,7 +255,7 @@ def _specie(conn, nome: str, ora: str, conti: dict) -> int:
         conti["specie_nuove"] += 1
         log.info("Revisione 0074: la specie «%s» nasce come abbozzo nel bestiario.", nome)
     if conn.scalar(sa.select(creatura.c.voce_id).where(creatura.c.voce_id == vid)) is None:
-        conn.execute(creatura.insert().values(voce_id=vid, livello_base=None, rarita=None))
+        conn.execute(creatura.insert().values(voce_id=vid, livello_base=None))  # rarità vuota (D464: senza nominare la colonna)
     return vid
 
 

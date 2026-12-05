@@ -214,7 +214,8 @@ def test_d403_chi_non_esiste_per_il_pg_non_si_vede(client, master, p1):
     from test_passo7b import npc_id
     c = cat(client, master)
     nid = npc_id()
-    lancia = crea(client, master, tipo="incantesimo", nome="Ombra lesta", sfere=[sfera(c, "Vis")], mech=VIS_DANNO,
+    lancia = crea(client, master, tipo="incantesimo", nome="Ombra lesta", sfere=[sfera(c, "Vis")],
+                  mech={**VIS_DANNO, "cooldown": {"valore": 0, "unita": "turni"}},  # D465: si lancia due volte
                   livello_lancio=1)["id"]
     iid = dai(client, master, lancia, tipo="npc", pid=nid)["id"]
     _rivela(1, nid, visione.NULLA)

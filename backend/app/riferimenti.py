@@ -43,6 +43,10 @@ CAMPI: dict[str, tuple[str, ...] | None] = {
 }
 
 
+# I campi che indicano una rarità (D464): non una voce, una riga di `rarita`, per id (o chiave o nome alla soglia)
+CAMPI_RARITA = ("rarita", "rarita_id")
+
+
 def _testo(t: tuple[str, ...]) -> str:
     return ", ".join(t)
 
@@ -91,9 +95,35 @@ def risolvi_corpo(db: Session, corpo: Any, tipo_proprio: str) -> Any:
     for k, v in corpo.items():
         if k == "mech":  # la meccanica ha il suo traduttore dei nomi (abilita.mech_da_nomi)
             out[k] = v
+        elif k in CAMPI_RARITA and tipo_proprio != "rarita":  # D464: la rarità per id
+            out[k] = rarita(db, v, k)
         elif k in CAMPI:
             tipi = CAMPI[k] or (tipo_proprio,)
             out[k] = [risolvi(db, x, tipi, k) for x in v] if isinstance(v, list) else risolvi(db, v, tipi, k)
         else:
             out[k] = risolvi_corpo(db, v, tipo_proprio)
     return out
+
+
+def rarita(db: Session, valore: Any, campo: str = "rarita") -> int | None:
+    """**L'id di una rarità** (D3, D464): le colonne `rarita_id` la indicano per id. Alla soglia vale anche la chiave
+    («non_comune») o il nome («Non comune», senza maiuscole né accenti), come per le voci (D426). Vuoto = None. Una
+    rarità che non c'è è un errore che elenca la scala."""
+    from .models import Rarita  # import locale: come gli altri riferimenti, solo dentro la funzione
+    if valore is None or (isinstance(valore, str) and not valore.strip()):
+        return None
+    if isinstance(valore, bool):
+        raise RiferimentoNonValido(f"{campo}: una rarità è un id, una chiave o un nome.")
+    scala = list(db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.id)))
+    if isinstance(valore, int):
+        trovate = [r for r in scala if r.id == valore]
+    elif isinstance(valore, str):
+        n = catalogo.norm(valore)
+        trovate = [r for r in scala if r.chiave == valore.strip()] or \
+            [r for r in scala if n in (catalogo.norm(r.nome), catalogo.norm(r.chiave.replace("_", " ")))]
+    else:
+        raise RiferimentoNonValido(f"{campo}: una rarità è un id, una chiave o un nome.")
+    if len(trovate) == 1:
+        return trovate[0].id
+    elenco = ", ".join(f"{r.nome} ({r.chiave}, id {r.id})" for r in scala)
+    raise RiferimentoNonValido(f"{campo}: «{valore}» non è una rarità. Valgono: {elenco}.")

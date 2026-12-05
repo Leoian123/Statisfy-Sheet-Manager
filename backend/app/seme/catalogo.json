@@ -6174,7 +6174,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": true
    },
    "righe": {
@@ -6187,7 +6187,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6199,7 +6199,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6213,7 +6213,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6228,7 +6228,7 @@
       "parametri": {
        "grado": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6242,7 +6242,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6254,7 +6254,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6268,7 +6268,7 @@
       "parametri": {
        "quantita": 2
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6280,7 +6280,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6292,7 +6292,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6304,7 +6304,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -6321,7 +6321,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": false
    }
   },
@@ -6335,7 +6335,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": false
    }
   },
@@ -6349,7 +6349,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": true
    },
    "righe": {
@@ -6362,7 +6362,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6377,7 +6377,7 @@
       "parametri": {
        "grado": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6389,7 +6389,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6401,7 +6401,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6415,7 +6415,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6429,7 +6429,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6443,7 +6443,7 @@
       "parametri": {
        "quantita": 2
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6455,7 +6455,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6467,7 +6467,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6479,7 +6479,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -6496,7 +6496,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": true
    },
    "righe": {
@@ -6509,7 +6509,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6521,7 +6521,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6533,7 +6533,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6548,7 +6548,7 @@
       "parametri": {
        "grado": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6562,7 +6562,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6574,7 +6574,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6588,7 +6588,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6600,7 +6600,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6614,7 +6614,7 @@
       "parametri": {
        "quantita": 2
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6626,7 +6626,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -6643,7 +6643,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": true
    },
    "righe": {
@@ -6656,7 +6656,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6668,7 +6668,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6680,7 +6680,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6694,7 +6694,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6709,7 +6709,7 @@
       "parametri": {
        "grado": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6723,7 +6723,7 @@
       "parametri": {
        "quantita": 20
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6735,7 +6735,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6748,7 +6748,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6762,7 +6762,7 @@
       "parametri": {
        "quantita": 2
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6774,7 +6774,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6786,7 +6786,7 @@
       },
       "vincolata": false,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -6801,7 +6801,7 @@
       "parametri": {
        "grado": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -6818,7 +6818,7 @@
    "alias": [],
    "dati": {
     "parent_id": null,
-    "rarita": null,
+    "rarita_id": null,
     "scelta_creazione": false
    }
   },
@@ -6926,7 +6926,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -7003,7 +7003,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -7090,7 +7090,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7127,7 +7127,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": false
    }
   },
@@ -7140,7 +7140,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": false
    }
   },
@@ -7153,7 +7153,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7200,7 +7200,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -7247,7 +7247,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "unico",
+    "rarita_id": "unico",
     "unico": false
    },
    "righe": {
@@ -7294,7 +7294,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -7307,7 +7307,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -7320,7 +7320,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": false
    }
   },
@@ -7333,7 +7333,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -7420,7 +7420,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7447,7 +7447,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -7474,7 +7474,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "unico",
+    "rarita_id": "unico",
     "unico": false
    },
    "righe": {
@@ -7521,7 +7521,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7558,7 +7558,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -7571,7 +7571,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "unico",
+    "rarita_id": "unico",
     "unico": false
    },
    "righe": {
@@ -7628,7 +7628,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7655,7 +7655,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -7668,7 +7668,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -7681,7 +7681,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -7738,7 +7738,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7765,7 +7765,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7792,7 +7792,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -7819,7 +7819,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -7846,7 +7846,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -7893,7 +7893,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -7970,7 +7970,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -8017,7 +8017,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -8104,7 +8104,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -8131,7 +8131,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -8208,7 +8208,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -8255,7 +8255,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -8302,7 +8302,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "raro",
+    "rarita_id": "raro",
     "unico": false
    },
    "righe": {
@@ -8339,7 +8339,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    },
    "righe": {
@@ -8353,7 +8353,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8366,7 +8366,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -8394,7 +8394,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -8407,7 +8407,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -8420,7 +8420,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -8457,7 +8457,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -8470,7 +8470,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "unico",
+    "rarita_id": "unico",
     "unico": false
    },
    "righe": {
@@ -8507,7 +8507,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": null,
+    "rarita_id": null,
     "unico": true
    }
   },
@@ -8520,7 +8520,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "leggendario",
+    "rarita_id": "leggendario",
     "unico": false
    },
    "righe": {
@@ -8597,7 +8597,7 @@
    "x_ciclo": null,
    "alias": [],
    "dati": {
-    "rarita": "epico",
+    "rarita_id": "epico",
     "unico": false
    },
    "righe": {
@@ -8625,7 +8625,7 @@
    "alias": [],
    "dati": {
     "livello_base": 5,
-    "rarita": "comune",
+    "rarita_id": "comune",
     "cavalcabile": false,
     "taglia": "Robusta"
    },
@@ -8641,7 +8641,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8655,7 +8655,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -8672,7 +8672,7 @@
    "alias": [],
    "dati": {
     "livello_base": 10,
-    "rarita": "comune",
+    "rarita_id": "comune",
     "cavalcabile": false,
     "taglia": "Normale"
    }
@@ -8687,7 +8687,7 @@
    "alias": [],
    "dati": {
     "livello_base": 4,
-    "rarita": "comune",
+    "rarita_id": "comune",
     "cavalcabile": false,
     "taglia": "Fragile"
    },
@@ -8704,7 +8704,7 @@
        "quantita": 2,
        "quantita_max": 6
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8719,7 +8719,7 @@
        "quantita": 1,
        "quantita_max": 5
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8733,7 +8733,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -8750,7 +8750,7 @@
    "alias": [],
    "dati": {
     "livello_base": 5,
-    "rarita": "comune",
+    "rarita_id": "comune",
     "cavalcabile": false,
     "taglia": "Robusta"
    },
@@ -8766,7 +8766,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8780,7 +8780,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -8797,7 +8797,7 @@
    "alias": [],
    "dati": {
     "livello_base": 3,
-    "rarita": "comune",
+    "rarita_id": "comune",
     "cavalcabile": false,
     "taglia": "Normale"
    },
@@ -8813,7 +8813,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8827,7 +8827,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -8844,7 +8844,7 @@
    "alias": [],
    "dati": {
     "livello_base": 1,
-    "rarita": "comune",
+    "rarita_id": "comune",
     "cavalcabile": false,
     "taglia": "Fragile"
    },
@@ -8861,7 +8861,7 @@
        "quantita": 1,
        "probabilita": 10.0
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      },
@@ -8875,7 +8875,7 @@
       "parametri": {
        "quantita": 1
       },
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": null
      }
@@ -10497,7 +10497,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10511,7 +10511,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": "indossato"
      }
@@ -10554,7 +10554,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10568,7 +10568,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": "indossato"
      }
@@ -10611,7 +10611,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10652,7 +10652,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": 18.0
    },
    "righe": {
@@ -10666,7 +10666,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": "indossato"
      }
@@ -10723,7 +10723,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10759,7 +10759,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10795,7 +10795,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10831,7 +10831,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10872,7 +10872,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": 15.0
    },
    "righe": {
@@ -10886,7 +10886,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": "indossato"
      }
@@ -10943,7 +10943,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -10979,7 +10979,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11015,7 +11015,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": 2,
-    "rarita": "epico",
+    "rarita_id": "epico",
     "danno_base": null
    },
    "righe": {
@@ -11051,7 +11051,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11087,7 +11087,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11128,7 +11128,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": 20.0
    },
    "righe": {
@@ -11184,7 +11184,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11220,7 +11220,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11256,7 +11256,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11292,7 +11292,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11328,7 +11328,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11364,7 +11364,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11378,7 +11378,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": "indossato"
      }
@@ -11421,7 +11421,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11463,7 +11463,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11504,7 +11504,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": 20.0
    },
    "righe": {
@@ -11560,7 +11560,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11596,7 +11596,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11638,7 +11638,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11652,7 +11652,7 @@
       },
       "vincolata": true,
       "parametri": null,
-      "rarita": null,
+      "rarita_id": null,
       "limite_consegne": null,
       "vale_se": "indossato"
      }
@@ -11695,7 +11695,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {
@@ -11731,7 +11731,7 @@
     "uso_cariche": null,
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
-    "rarita": null,
+    "rarita_id": null,
     "danno_base": null
    },
    "righe": {

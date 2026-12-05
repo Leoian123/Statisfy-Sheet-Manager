@@ -13,7 +13,7 @@ import type { Character, Npc } from "./types";
 export interface Possessore { id: number; nome: string; tipo?: "pg" | "png" }
 export interface ClasseDef {
   id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
-  rarita: string | null; rarita_nome: string;
+  rarita: string | null; rarita_id?: number | null; rarita_nome: string;
   /** si può scegliere creando un personaggio: una proprietà della classe, come la rarità (D83) */
   scelta_creazione: boolean; alias: string[];
   stato: string; abbozzo: boolean; archiviata: boolean;
@@ -39,7 +39,7 @@ export interface ClasseScelta { id: number; nome: string; madre: string | null; 
 /** Una classe acquisita dal personaggio (`Character.classi`): l'ultima è la classe attuale. */
 export interface ClassePosseduta {
   id: number; classe_id: number; nome: string; descrizione: string; parent_id: number | null; madre: string | null;
-  rarita: string | null; rarita_nome: string; archiviata: boolean; livello_ottenuta: number; acquisita_at: string;
+  rarita: string | null; rarita_id?: number | null; rarita_nome: string; archiviata: boolean; livello_ottenuta: number; acquisita_at: string;
   attuale: boolean; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 

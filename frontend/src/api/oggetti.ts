@@ -26,7 +26,7 @@ export interface DefinizioneOggetto {
   /** D404: quanti incantesimi si scrivono in ogni copia (un grimorio); null = nessuno */
   slot_incantesimi?: number | null;
   /** D447: la rarità (chiave di una rarità del catalogo); null = non detta */
-  rarita?: string | null; rarita_nome?: string | null;
+  rarita?: string | null; rarita_id?: number | null; rarita_nome?: string | null;
   /** D456: il danno base dell'arma scritto; null = dalla rarità */
   danno_base?: number | null;
   /** D456, D457: ciò che vale davvero (scritto, o dalla rarità) e i campi che vengono dalla rarità */

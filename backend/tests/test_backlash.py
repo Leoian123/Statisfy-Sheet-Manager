@@ -23,6 +23,8 @@ from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo
 from conftest import sfere_seed
 
+SENZA_RICARICA = {"valore": 0, "unita": "turni"}  # D465: «nessuna ricarica» è uno 0 scritto
+
 
 def _revisione():
     percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0095_backlash.py"
@@ -42,8 +44,9 @@ def _seme() -> dict:
 def _dardo(client, master, livello=5, grado_vis=2) -> int:
     """Kelvin conosce un incantesimo di Vis con quel livello richiesto e la conoscenza di Vis a quel grado."""
     c = cat(client, master)
-    did = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")],
-               livello_lancio=livello)["id"]
+    # D465: senza ricarica scritta prenderebbe quella della regola; qui si lancia più volte di fila
+    did = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech={**DARDO, "cooldown": SENZA_RICARICA},
+               sfere=[sfera(c, "Vis")], livello_lancio=livello)["id"]
     iid = dai(client, master, did, grado=1)["id"]
     dai(client, master, conoscenza(client, master, "Vis"), grado=grado_vis)
     return iid
@@ -353,8 +356,8 @@ def _squarcio(client, master) -> int:
     """Un incantesimo ad alto rischio: Tempus (pura, pericolosa con Ignis), livello richiesto 8 senza conoscenza
     delle sfere (scarto 8) e il 20% di rischio nella meccanica."""
     c = cat(client, master)
-    did = crea(client, master, tipo="incantesimo", nome="Squarcio", mech={**DARDO, "rischio": 20},
-               sfere=[sfera(c, "Tempus"), sfera(c, "Ignis")], livello_lancio=8)["id"]
+    did = crea(client, master, tipo="incantesimo", nome="Squarcio",
+               mech={**DARDO, "rischio": 20, "cooldown": SENZA_RICARICA}, sfere=[sfera(c, "Tempus"), sfera(c, "Ignis")], livello_lancio=8)["id"]
     return dai(client, master, did, grado=1)["id"]
 
 

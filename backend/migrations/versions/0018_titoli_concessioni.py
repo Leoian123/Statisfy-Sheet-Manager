@@ -178,7 +178,7 @@ def re_dei_giochi(conn) -> int | None:
         conn.execute(abilita.insert().values(voce_id=aid, sottotipo="attiva", mech=mech_attiva(sid), mech_versione=1))
     tid, _ = _voce(conn, "titolo", "", SEED_TITOLO["nome"], SEED_TITOLO["descrizione"])
     if conn.scalar(sa.select(titolo.c.voce_id).where(titolo.c.voce_id == tid)) is None:
-        conn.execute(titolo.insert().values(voce_id=tid, rarita=None, unico=SEED_TITOLO["unico"]))
+        conn.execute(titolo.insert().values(voce_id=tid, unico=SEED_TITOLO["unico"]))
         for oid in (pid, aid):
             gia = conn.scalar(sa.select(sa.func.count()).select_from(concessione).where(
                 concessione.c.fonte_id == tid, concessione.c.oggetto_id == oid))
@@ -267,9 +267,10 @@ def upgrade() -> None:
                                         ['voce_id'])
             batch_op.create_index(batch_op.f('ix_forge_entries_titolo_id'), ['titolo_id'], unique=False)
 
-    # la rarità delle creature: dal nome alla chiave
+    # la rarità delle creature: dal nome alla chiave (dalla 0107 la colonna è `rarita_id`, D464: nulla da fare)
+    per_chiave = "rarita" in {c["name"] for c in sa.inspect(conn).get_columns("creatura")}
     cambiate = 0
-    for vid, r in conn.execute(sa.select(creatura.c.voce_id, creatura.c.rarita).where(creatura.c.rarita.is_not(None))).all():
+    for vid, r in [] if not per_chiave else conn.execute(sa.select(creatura.c.voce_id, creatura.c.rarita).where(creatura.c.rarita.is_not(None))).all():
         k = PER_TESTO.get(_rarita_norm(r)) if str(r).strip() else None
         if k != r:
             if k is None:
@@ -279,7 +280,7 @@ def upgrade() -> None:
     if cambiate:
         log.info("Bestiario: %s rarità passate alla chiave stabile.", cambiate)
     nomi_ck = {c["name"] for c in sa.inspect(conn).get_check_constraints('creatura')}
-    if 'ck_creatura_rarita' not in nomi_ck:
+    if 'ck_creatura_rarita' not in nomi_ck and per_chiave:
         with op.batch_alter_table('creatura', schema=None, copy_from=_riflessa(conn, 'creatura'),
                                   recreate='always') as batch_op:
             batch_op.create_check_constraint(batch_op.f('ck_creatura_rarita'), 'rarita IS NULL OR ' + _in('rarita', RARITA))

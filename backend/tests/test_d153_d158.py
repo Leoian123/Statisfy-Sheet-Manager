@@ -7,7 +7,8 @@
 - D155: il flag «originario» dei dei non c'è più: lo dice l'albero dei domini; la revisione 0048 avanti e indietro;
 - D156: dio e dominio si archiviano separati;
 - D157: un dio nuovo deriva da «Luce» se c'è e non è archiviata, altrimenti da un'altra radice non archiviata;
-- D158: senza il nome del dominio il dio non si salva."""
+- D158: senza il nome del dominio il dio non si salva. Rivista da D466: si salva senza dominio, finché il Master non
+  lo scrive."""
 import logging
 
 import pytest
@@ -173,12 +174,24 @@ def test_a_new_god_derives_from_light_or_else_from_another_root(client, master):
 
 # ================================================================ D158
 
-def test_without_the_name_of_its_domain_a_god_is_not_saved(client, master):
-    prima = len(chiedi(client, master, "GET", f"{C}/magia", 200)["dei"])
-    for corpo in ({}, {"dominio": ""}, {"dominio": "   "}, {"dominio": None}):
-        r = chiedi(client, master, "POST", f"{C}/dei", 422, nome="Senza", **corpo)
-        assert "nome al suo dominio" in r["detail"]
+def test_without_the_name_of_its_domain_a_god_has_none_until_written(client, master):
+    """D466 (rivede D158): senza il nome del dominio il dio si salva senza dominio; nessun nome si inventa. Il Master
+    glielo scrive poi, per nome o scegliendone uno di nessuno."""
+    domini_prima = len(chiedi(client, master, "GET", f"{C}/magia", 200)["domini"])
+    for i, corpo in enumerate(({}, {"dominio": ""}, {"dominio": "   "}, {"dominio": None})):
+        m = chiedi(client, master, "POST", f"{C}/dei", 201, nome=f"Senza {i}", **corpo)
+        g = una(m["dei"], nome=f"Senza {i}")
+        assert (g["dominio_id"], g["dominio"]) == (None, "")
     m = chiedi(client, master, "GET", f"{C}/magia", 200)
-    assert len(m["dei"]) == prima and not any(d["nome"].startswith("Dominio di") for d in m["domini"])
-    with SessionLocal() as db, pytest.raises(dei.DioNonValido, match="nome al suo dominio"):
-        dei.crea(db, "senza", "Senza")
+    assert len(m["domini"]) == domini_prima
+    gid = una(m["dei"], nome="Senza 0")["id"]
+    m = chiedi(client, master, "PATCH", f"{C}/dei/{gid}", 200, dominio="Silenzio")
+    assert una(m["dei"], id=gid)["dominio"] == "Silenzio"
+    assert "ha già il suo dominio" in chiedi(client, master, "PATCH", f"{C}/dei/{gid}", 422, dominio="Altro")["detail"]
+    libero = una(chiedi(client, master, "POST", f"{C}/domini", 201, nome="Eco")["domini"], nome="Eco")["id"]
+    gid1 = una(m["dei"], nome="Senza 1")["id"]
+    m = chiedi(client, master, "PATCH", f"{C}/dei/{gid1}", 200, dominio_id=libero)
+    assert una(m["dei"], id=gid1)["dominio"] == "Eco"
+    with SessionLocal() as db:
+        assert dei.crea(db, "senza", "Senza").dominio_id is None
+        db.rollback()

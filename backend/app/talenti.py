@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, concessioni, possesso, rules
 from . import statistiche_fonte as SF
-from .models import Character, Npc, PgTalento, Roll, RollTalento, Talento, Voce
+from .models import Character, Npc, PgTalento, Rarita, Roll, RollTalento, Talento, Voce
 
 Portatore = Character | Npc
 COLONNA = {Character: "pg_id", Npc: "npc_id"}
@@ -59,27 +59,35 @@ def _esiste(db: Session, talento_id) -> Talento:
     return t
 
 
-def _rarita(v) -> str | None:
-    """Una rarità: la **chiave** del vocabolario chiuso, oppure vuota = non ancora definita (D6)."""
-    if v is None or v == "":
-        return None
-    if v not in rules.rarita_chiavi():
-        raise TalentoNonValido(f"«{v}» non è una rarità. Valgono: {', '.join(rules.rarita_chiavi())}.")
-    return v
+def _rarita(db: Session, v) -> int | None:
+    """Una rarità: l'**id** di una rarità del catalogo (D464); alla soglia anche la chiave o il nome
+    (`riferimenti.rarita`). Vuota = non ancora definita (D6)."""
+    from . import riferimenti  # import locale: il traduttore dei riferimenti dipende dal catalogo
+    try:
+        return riferimenti.rarita(db, v)
+    except riferimenti.RiferimentoNonValido as e:
+        raise TalentoNonValido(str(e)) from None
 
 
-def _rarita_posseduta(t: Talento, rarita: Any) -> str:
+def _chiave(db: Session, rid: int | None) -> str | None:
+    """La chiave della rarità `rid` (per la scala delle funzioni pure, `rules.rarita_grado`)."""
+    r = db.get(Rarita, rid) if rid is not None else None
+    return r.chiave if r is not None else None
+
+
+def _rarita_posseduta(db: Session, t: Talento, rarita: Any) -> int:
     """**La rarità a cui un portatore possiede il talento (D76).** Quella della definizione è la **minima**: si riceve
     lì, il Master può darlo più in alto e cambiarla dopo, mai sotto. Non indicata (o vuota) = quella della
     definizione; se la definizione non ne ha una (una voce abbozzata) va indicata."""
-    r = None if rarita is _MANCA else _rarita(rarita)
+    r = None if rarita is _MANCA else _rarita(db, rarita)
     if r is None:
-        if t.rarita is None:
+        if t.rarita_id is None:
             raise TalentoNonValido(f"«{t.voce.nome}» non ha ancora una rarità: indica a quale rarità lo possiede.")
-        return t.rarita
-    if t.rarita is not None and rules.rarita_grado(r) < rules.rarita_grado(t.rarita):
+        return t.rarita_id
+    k = _chiave(db, r)
+    if t.rarita is not None and rules.rarita_grado(k) < rules.rarita_grado(t.rarita):
         raise TalentoNonValido(f"«{t.voce.nome}» esiste dalla rarità {rules.rarita_nome(t.rarita)} in su: non si "
-                               f"possiede a {rules.rarita_nome(r)}.")
+                               f"possiede a {rules.rarita_nome(k)}.")
     return r
 
 
@@ -97,14 +105,15 @@ def _possessori(db: Session, ids: Iterable[int] | None = None) -> dict[int, list
     out: dict[int, list[dict]] = {}
     righe = []
     for modello, col, tipo in ((Character, PgTalento.pg_id, "pg"), (Npc, PgTalento.npc_id, "png")):
-        q = select(PgTalento.talento_id, modello.id, modello.name, PgTalento.rarita, PgTalento.acquisito_at, PgTalento.id) \
+        q = select(PgTalento.talento_id, modello.id, modello.name, PgTalento.rarita_id, PgTalento.acquisito_at, PgTalento.id) \
             .join(modello, modello.id == col)
         if ids is not None:
             q = q.where(PgTalento.talento_id.in_(list(ids)))
         righe += [(quando, rid, tid, tipo, pid, nome, rar) for tid, pid, nome, rar, quando, rid in db.execute(q)]
     for _, _, tid, tipo, pid, nome, rar in sorted(righe, key=lambda r: (r[0], r[1])):
-        out.setdefault(tid, []).append({"tipo": tipo, "id": pid, "nome": nome, "rarita": rar,
-                                        "rarita_nome": rules.rarita_nome(rar)})
+        k = _chiave(db, rar)
+        out.setdefault(tid, []).append({"tipo": tipo, "id": pid, "nome": nome, "rarita": k, "rarita_id": rar,
+                                        "rarita_nome": rules.rarita_nome(k)})
     return out
 
 
@@ -118,7 +127,7 @@ def definizioni(db: Session) -> list[dict]:
     conc = concessioni.di_fonti(db, ids)
     stat = SF.di_fonti(db, ids)
     chi = _possessori(db)
-    return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita,
+    return [{"id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "", "rarita": t.rarita, "rarita_id": t.rarita_id,
              "rarita_nome": rules.rarita_nome(t.rarita), "alias": alias.get(t.voce_id, []),
              "stato": t.voce.stato, "archiviata": t.voce.stato == "archiviata",
              "statistiche": stat.get(t.voce_id, []),
@@ -155,10 +164,10 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, rarita: str 
          creata_da: int | None = None, abbozzo: bool = False) -> Talento:
     """Nuovo talento del catalogo (voce + talento): nasce definito, oppure abbozzo se nasce al volo (`abbozzo`, D6). Bastano id e nome (D6): descrizione, rarità,
     bonus e concessioni possono arrivare dopo."""
-    rarita = _rarita(rarita)
+    rarita = _rarita(db, rarita)
     voce = _voce(catalogo.crea, db, "talento", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="abbozzo" if abbozzo else "definita")
-    t = Talento(voce_id=voce.id, rarita=rarita, voce=voce)
+    t = Talento(voce_id=voce.id, rarita_id=rarita, voce=voce)
     db.add(t)
     db.flush()
     _voce(catalogo.imposta_alias, db, voce, alias or ())
@@ -179,7 +188,7 @@ def modifica(db: Session, talento_id: int, *, nome=_MANCA, descrizione=_MANCA, r
         catalogo.descrivi(db, t.voce, descrizione)
     note: list[str] = []
     if rarita is not _MANCA:
-        t.rarita = _rarita(rarita)
+        t.rarita_id = _rarita(db, rarita)
         note += _alza_possessori(db, t)
     if alias is not _MANCA:
         _voce(catalogo.imposta_alias, db, t.voce, alias or ())
@@ -197,7 +206,7 @@ def _alza_possessori(db: Session, t: Talento) -> list[str]:
     alzati = 0
     for r in db.scalars(select(PgTalento).where(PgTalento.talento_id == t.voce_id)):
         if r.rarita is None or rules.rarita_grado(r.rarita) < rules.rarita_grado(t.rarita):
-            r.rarita = t.rarita
+            r.rarita_id = t.rarita_id
             alzati += 1
     db.flush()
     if not alzati:
@@ -244,7 +253,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     for r in righe:
         t = db.get(Talento, r.talento_id)
         out.append({"id": r.id, "talento_id": t.voce_id, "nome": t.voce.nome, "descrizione": t.voce.descrizione or "",
-                    "rarita": r.rarita, "rarita_nome": rules.rarita_nome(r.rarita),
+                    "rarita": r.rarita, "rarita_id": r.rarita_id, "rarita_nome": rules.rarita_nome(r.rarita),
                     "archiviato": t.voce.stato == "archiviata", "acquisito_at": r.acquisito_at,
                     "statistiche": stat.get(t.voce_id, []), "concessioni": conc.get(t.voce_id, [])})
     return out
@@ -260,7 +269,7 @@ def dai(db: Session, p: Portatore, talento_id: int, *, rarita: Any = _MANCA,
     col = _colonna(p)
     nome = t.voce.nome
     return possesso.dai(db, p, t.voce, gia_posseduta=lambda: possiede(db, p, t.voce_id),
-                        nuova_riga=lambda: PgTalento(talento_id=t.voce_id, rarita=_rarita_posseduta(t, rarita),
+                        nuova_riga=lambda: PgTalento(talento_id=t.voce_id, rarita_id=_rarita_posseduta(db, t, rarita),
                                                      acquisito_at=_ora(), **{col.key: p.id}),
                         errore=TalentoNonValido, applicata_da=applicata_da,
                         archiviata=f"«{nome}» è archiviato: riportalo nel catalogo prima di darlo a qualcuno.",
@@ -273,9 +282,9 @@ def cambia_rarita(db: Session, p: Portatore, talento_id: int, rarita) -> PgTalen
     r = possiede(db, p, talento_id)
     if r is None:
         raise TalentoNonValido(f"{p.name} non ha questo talento.")
-    if _rarita(rarita) is None:
+    if _rarita(db, rarita) is None:
         raise TalentoNonValido("Indica la rarità a cui possiede il talento.")
-    r.rarita = _rarita_posseduta(_esiste(db, talento_id), rarita)
+    r.rarita_id = _rarita_posseduta(db, _esiste(db, talento_id), rarita)
     db.flush()
     return r
 

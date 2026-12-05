@@ -47,7 +47,8 @@ def seme() -> dict:
     seme."""
     from . import regole  # import locale: regole legge i modelli
     return {"regole": {k: float(d["seed"]) for k, d in regole.REGOLE.items()},
-            "rarita": _rarita_righe(file_del_seme()["rarita"]),
+            # D464: le rarità del seme hanno l'id che il seed dà loro, nell'ordine del file (1, 2, …)
+            "rarita": _rarita_righe([{"id": i + 1, **r} for i, r in enumerate(file_del_seme()["rarita"])]),
             "derivate": _derivate_righe(file_del_seme()["derivate"]),
             "tabelle": _tabelle_righe(file_del_seme().get("tabelle") or [])}
 

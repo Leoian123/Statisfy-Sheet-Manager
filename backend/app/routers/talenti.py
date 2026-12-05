@@ -38,7 +38,7 @@ class TalentoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     alias: list[str] | None = Field(None, max_length=20)
     bonus: list[CONC.BonusIn] | None = Field(None, max_length=CONC.MAX_BONUS)
     modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
@@ -59,12 +59,12 @@ class DaiIn(BaseModel):
     """`rarita` = quella a cui il personaggio lo possiede. Se il campo manca vale quella della definizione."""
     model_config = ConfigDict(extra="forbid")
     talento_id: int
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
 
 
 class RaritaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
 
 
 def _catalogo(db: Session, **extra) -> dict:

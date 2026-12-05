@@ -108,8 +108,8 @@ export interface SferaCorpo {
 }
 export interface DominioCorpo { nome?: string; descrizione?: string | null; alias?: string[]; genitore_id?: number | null }
 export interface DioCorpo {
-  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome, obbligatorio (D158: senza, il dio non
-   *  si salva), `dominio_genitore_id` = da quale dominio deriva (non indicato: `dominio_di_partenza`, D157; `null`: da
+  /** D152: il dio nasce con il suo dominio. Alla creazione: `dominio` = il nome (D466: vuoto = nessun dominio finché il
+   *  Master non lo scrive, anche con `modificaDio`), `dominio_genitore_id` = da quale dominio deriva (non indicato: `dominio_di_partenza`, D157; `null`: da
    *  nessuno). Poi il dominio si cambia con `modificaDominio`: non si toglie né si scambia. Niente «originario» (D155):
    *  lo dice l'albero dei domini. */
   nome?: string; dominio?: string; dominio_genitore_id?: number | null; epiteto?: string; tono?: string; ambito?: string | null; voti?: string[];
@@ -119,7 +119,7 @@ export interface DioCorpo {
 }
 
 // ---------------------------------------------------------------- status
-export type Polarita = "buono" | "cattivo";
+export type Polarita = "buono" | "cattivo" | "neutro"; // D466: neutro = né beneficio né danno (il predefinito)
 /** D113 §6: quando un'istanza scade per durata, chi la portava riceve questo status per questi secondi. */
 /** **L'applicazione di uno status** (D4, D131): la stessa forma in ogni veicolo. La durata ha tre tipi: `durata_s`
  *  in secondi, `perenne`, `finche_origine` (D124); nessuno = la durata suggerita dello status che arriva. Vuoti: uno
@@ -201,7 +201,7 @@ export interface StatusCorpo {
 // ---------------------------------------------------------------- bestiario
 export interface CreaturaDef extends Voce {
   /** `rarita` = la chiave della scala chiusa (passo 9); `rarita_nome` = come si mostra */
-  descrizione: string; livello_base: number | null; rarita: string | null; rarita_nome: string; stato: string;
+  descrizione: string; livello_base: number | null; rarita: string | null; rarita_id?: number | null; rarita_nome: string; stato: string;
   /** nata da un nome scritto in un incontro, non ancora curata */
   abbozzo: boolean;
   esemplari: number;

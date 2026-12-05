@@ -1,7 +1,7 @@
 # Stato del prodotto — 5 dicembre 2026
 
 Ramo: **`main`**, allineato con `origin/main` (GitHub). La migrazione alle entità è unita in `main` dal 3 dicembre.
-Decisioni dell'autore: **D1–D463** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0106** (sul
+Decisioni dell'autore: **D1–D467** in [DECISIONI.md](migrazione/DECISIONI.md). Revisione del database: **0107** (sul
 ramo `Post_Migrazione_1`).
 
 ## In una riga
@@ -40,6 +40,7 @@ L'integrazione con un modello linguistico è solo un contratto: il programma fun
 | **Le risposte del 5 dicembre, blocco 3 — il motore** | la correzione del livello di un improvvisato ricalcola il Mana (restituito o tolto); il famiglio sale di livello con l'avanzo e le risorse piene; ogni passiva concessa senza intensità vale 1, anche nei comportamenti; confermati il Mana perso del lancio interrotto, le reazioni istantanee e la ricarica dell'idea sul più lungo fra orologio e vissuto | D451–D454 |
 | **Le risposte del 5 dicembre, blocco 3 — gli oggetti** | le armi delle classi colpiscono con il loro danno base («Colpo d'arma», mentre sono indossate: prima l'attacco usava l'arma della regola del livello); danno base e valore di un oggetto, se non scritti, vengono dalla sua rarità; la dotazione di partenza dà ciò che promette mentre è indossata (difesa, difesa magica, blocco, evasione, critico, Mana); il kit comune (20 corone, borsa, borraccia, 2 razioni, vestiti, 20 frecce) dalle quattro classi; monete a caso e drop rari come concessioni della specie (revisione 0105). Restano all'autore: «+3 Regen Mana», «+10% vs non-morti», il valore per rarità, le quantità provvisorie | D455–D460 |
 | **Le risposte del 5 dicembre, blocco 3: le costanti come dati** | la durata del turno, i valori del motore per chi non li scrive, il grado X di partenza e gli usi per ricarica sono regole che il Master cambia; i gradi di potere, i profili del bottino, le zone magiche, le linee di potere, le metamagie e la scala del favore sono tabelle del catalogo che viaggiano nell'import JSON; i testi d'aiuto della Forgia della magia dicono i numeri delle regole (revisione 0106) | D461–D463 |
+| **Le risposte del 5 dicembre, blocco 3: il catalogo** | la rarità si indica per id (alla soglia anche chiave o nome); costo e ricarica di un incantesimo non scritti vengono dalla regola da ogni via (editor, modifica, Forgia, richieste, import), «gratis» è uno 0 scritto; predefiniti correggibili: la specie senza rarità ha quella tipica del suo livello, la rarità nuova copia i numeri della precedente, lo status senza polarità è neutro, il dio senza dominio non ne ha finché il Master non lo scrive; il seed di un DB nuovo legge il catalogo dal file del seme, con gli id del file (revisione 0107) | D464–D467 |
 
 Le regole così come valgono oggi, ognuna con il test che la verifica: [REGOLE/](migrazione/REGOLE/).
 Il contratto delle rotte: [API.md](API.md). Lo schema delle tabelle: [SCHEMA_TABELLE.md](migrazione/SCHEMA_TABELLE.md).

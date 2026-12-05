@@ -9,9 +9,9 @@ import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatist
 import type { Character } from "./types";
 
 /** Chi possiede un talento: un PG o un PNG, con la rarità a cui lo possiede. */
-export interface PossessoreTalento { tipo: "pg" | "png"; id: number; nome: string; rarita: string | null; rarita_nome: string }
+export interface PossessoreTalento { tipo: "pg" | "png"; id: number; nome: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string }
 export interface TalentoDef {
-  id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
+  id: number; nome: string; descrizione: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string;
   alias: string[]; stato: string; archiviata: boolean;
   statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: PossessoreTalento[];
 }
@@ -28,7 +28,7 @@ export interface TalentoCorpo {
 /** Un talento che il personaggio possiede, come lo mostra la scheda (`Character.talenti`). `rarita` è quella a cui lo
  *  possiede, non quella della definizione. */
 export interface TalentoPosseduto {
-  id: number; talento_id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
+  id: number; talento_id: number; nome: string; descrizione: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string;
   archiviato: boolean; acquisito_at: string; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 /** Che cosa risponde una rotta dei talenti di un personaggio: ciò che possiede adesso, le note e, per un PG, la sua

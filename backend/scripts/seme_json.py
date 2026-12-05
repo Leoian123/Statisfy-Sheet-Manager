@@ -45,7 +45,7 @@ def main() -> int:
         from migrations.runner import prepara
         prepara(os.environ["STATISFY_DB_URL"], copia=False)
         with SessionLocal() as db:
-            seed(db)
+            seed(db, dal_codice=True)  # D467: il seed dal file legge proprio questo file
             esportato = catalogo_json.esporta(db)
         engine.dispose()
         attuale = quadro.file_del_seme()

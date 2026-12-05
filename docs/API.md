@@ -1440,6 +1440,13 @@ Scelte tecniche 5400–5419. Le rotte di ogni tipo (qui sopra e nelle sezioni de
   `risorsa`, `sfera`, `dio`, `dominio`, `etichetta`, `rarita`, `derivata`. Gli altri campi sono quelli della rotta del
   tipo (`POST /api/abilita` senza `tipo`, `POST /api/catalogo/creature`…), con le stesse regole e gli stessi 422.
   `voce` = la voce creata come la dà l'elenco del suo tipo (per una rarità e una derivata, la riga, e `id` è la chiave).
+- **D464–D466 (05/12)**: la rarità (`rarita` o `rarita_id`, di specie, titoli, talenti, classi, oggetti, missioni e
+  concessioni, anche nelle rotte di ogni tipo) si scrive con l'id, la chiave o il nome; si salva l'id, e le risposte
+  danno `rarita` (la chiave) e `rarita_id`. Un incantesimo senza costo in Mana o ricarica li prende dalla regola anche
+  da `POST /api/abilita` e da `PATCH /api/abilita/{id}` quando la meccanica li toglie («gratis» = 0 scritto). Una
+  rarità chiede solo il nome (i numeri non scritti sono quelli della precedente: `dalla_regola`, `copiata_da`); uno
+  status senza polarità nasce `neutro`; un dio nasce anche senza `dominio` (`dominio_id` null), e
+  `PATCH /api/catalogo/dei/{id}` `{dominio?, dominio_genitore_id?}` glielo dà dopo.
 - **Un nome al posto di un id**, solo qui: nei campi `oggetto_id` (abilità, status, oggetti), `statistica_id`,
   `risorsa_id`, `risorsa_max_id`, `abilita_id`, `deriva_da_id`, `vale_usando_id`, `variante_di_id`, `status_id`,
   `aggiunge_status_id`, `diventa_id`, `sfera_id`, `sfere`, `dio_id`, `categoria_id` (categoria delle skill),

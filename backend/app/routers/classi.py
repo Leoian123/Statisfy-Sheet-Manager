@@ -43,7 +43,7 @@ class ClasseIn(BaseModel):
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
     parent_id: int | None = None
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     scelta_creazione: bool | None = None
     flags: list | None = None  # rifiutato se non è vuoto: una classe non porta flag di comportamento (D83)
     alias: list[str] | None = Field(None, max_length=20)

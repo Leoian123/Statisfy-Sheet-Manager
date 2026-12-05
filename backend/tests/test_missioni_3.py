@@ -127,10 +127,10 @@ def test_revisione_0064_avanti_e_indietro(client, master, caplog):
     assert "senza rarità prendono «comune»" in caplog.text and "Da stimare, di prima" in caplog.text
     assert verifica(engine) == []
     with SessionLocal() as db:
-        assert db.scalar(select(Missione.rarita).where(Missione.titolo == "Da stimare, di prima")) == "comune"
+        assert db.scalar(select(Missione).where(Missione.titolo == "Da stimare, di prima")).rarita == "comune"
         assert db.get(Missione, m["id"]).rarita == "mitico"
-    with engine.begin() as conn:
-        col = next(c for c in inspect(conn).get_columns("missione") if c["name"] == "rarita")
+    with engine.begin() as conn:  # alla testa la colonna è `rarita_id` (D464, revisione 0107)
+        col = next(c for c in inspect(conn).get_columns("missione") if c["name"] == "rarita_id")
         assert not col["nullable"]
     # rieseguita non fa nulla; il nuovo id non riusa quelli di prima (AUTOINCREMENT tenuto). Riscritto con la 0065:
     # rieseguita parte dalla testa, qualunque sia (prima diceva «0064», che era la testa)

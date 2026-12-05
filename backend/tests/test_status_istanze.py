@@ -181,7 +181,7 @@ def test_exactly_one_bearer_is_enforced_by_the_database(client):
             db.add(StatusIstanza(status_id=veleno, **portatori))
             db.commit()
     with SessionLocal() as db:  # durata, stack e polarità hanno i loro vincoli
-        for campi in ({"durata_s": 0}, {"stack": 0}, {"polarita": "neutro"}):
+        for campi in ({"durata_s": 0}, {"stack": 0}, {"polarita": "strano"}):
             db.add(StatusIstanza(status_id=veleno, pg_id=1, **campi))
             with pytest.raises(IntegrityError):
                 db.commit()

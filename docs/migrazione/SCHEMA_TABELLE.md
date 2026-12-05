@@ -260,7 +260,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `parent_id` | INTEGER | sì |  | → `classe.voce_id` |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `scelta_creazione` | BOOLEAN | no | 0 |  |
 
 - CHECK `ck_classe_non_se_stessa`: `parent_id IS NULL OR parent_id <> voce_id`
@@ -278,7 +278,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `oggetto_id` | INTEGER | no |  | → `voce.id` |
 | `vincolata` | BOOLEAN | no | 0 |  |
 | `parametri` | JSON | sì |  |  |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `limite_consegne` | INTEGER | sì |  |  |
 | `vale_se` | VARCHAR(20) | sì |  |  |
 
@@ -326,7 +326,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `livello_base` | INTEGER | sì |  |  |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `cavalcabile` | BOOLEAN | no | 0 |  |
 | `taglia` | VARCHAR(20) | sì |  |  |
 
@@ -404,7 +404,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
 | `chiave` | VARCHAR(40) | no |  |  |
 | `dominio` | VARCHAR(40) | no |  |  |
-| `dominio_id` | INTEGER | no |  | → `dominio.voce_id` |
+| `dominio_id` | INTEGER | sì |  | → `dominio.voce_id` |
 | `epiteto` | VARCHAR(120) | no |  |  |
 | `tono` | TEXT | no |  |  |
 | `voti` | JSON | no |  |  |
@@ -727,7 +727,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `titolo` | VARCHAR(120) | no |  |  |
-| `rarita` | VARCHAR(20) | no |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | no |  | → `rarita.id` |
 | `livello_consigliato` | INTEGER | sì |  |  |
 | `descrizione` | TEXT | sì |  |  |
 | `origine_pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE SET NULL |
@@ -949,7 +949,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `ordine` | INTEGER | no | 0 |  |
 | `testo` | VARCHAR(200) | no |  |  |
 | `voce_id` | INTEGER | sì |  | → `voce.id` |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `quantita` | INTEGER | sì |  |  |
 | `per_ciascuno` | BOOLEAN | no | 1 |  |
 | `durata_s` | INTEGER | sì |  |  |
@@ -1041,7 +1041,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `uso_cariche` | INTEGER | sì |  |  |
 | `uso_ricarica_s` | FLOAT | sì |  |  |
 | `slot_incantesimi` | INTEGER | sì |  |  |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `danno_base` | FLOAT | sì |  |  |
 
 - CHECK `ck_oggetto_danno_base`: `danno_base IS NULL OR danno_base >= 0`
@@ -1275,7 +1275,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `pg_id` | INTEGER | sì |  | → `characters.id` ON DELETE CASCADE |
 | `npc_id` | INTEGER | sì |  | → `npcs.id` ON DELETE CASCADE |
 | `talento_id` | INTEGER | no |  | → `talento.voce_id` |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `acquisito_at` | VARCHAR(40) | no |  |  |
 
 - CHECK `ck_pg_talento_portatore`: `(pg_id IS NULL) <> (npc_id IS NULL)`
@@ -2035,7 +2035,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `unibile` | BOOLEAN | sì |  |  |
 | `priorita` | INTEGER | sì |  |  |
 | `eccezione_priorita` | INTEGER | sì |  |  |
-| `polarita` | VARCHAR(8) | no | cattivo |  |
+| `polarita` | VARCHAR(8) | no | neutro |  |
 | `durata_suggerita_s` | INTEGER | sì |  |  |
 | `durata_suggerita_origine` | BOOLEAN | sì |  |  |
 | `stack_max` | INTEGER | sì |  |  |
@@ -2049,7 +2049,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_status_diventa_soglia`: `diventa_id IS NULL OR soglia IS NOT NULL`
 - CHECK `ck_status_durata`: `durata_suggerita_s IS NULL OR durata_suggerita_s >= 1`
 - CHECK `ck_status_genitore`: `parent_id IS NULL OR parent_id <> voce_id`
-- CHECK `ck_status_polarita`: `polarita IN ('buono', 'cattivo')`
+- CHECK `ck_status_polarita`: `polarita IN ('buono', 'cattivo', 'neutro')`
 - CHECK `ck_status_soglia`: `soglia IS NULL OR soglia >= 1`
 - CHECK `ck_status_stack_max`: `stack_max IS NULL OR stack_max >= 1`
 - CHECK `ck_status_tipo_danno`: `tipo_danno_sistema IS NULL OR tipo_danno_voce_id IS NULL`
@@ -2138,7 +2138,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_status_istanza_blocco_rami`: `blocco_rami IS NULL OR (blocco_abilita_id IS NOT NULL AND blocco_rami >= 0 AND blocco_rami <= 1)`
 - CHECK `ck_status_istanza_durata`: `durata_s IS NULL OR durata_s >= 1`
 - CHECK `ck_status_istanza_finche_origine`: `finche_origine = 0 OR durata_s IS NULL`
-- CHECK `ck_status_istanza_polarita`: `polarita IS NULL OR polarita IN ('buono', 'cattivo')`
+- CHECK `ck_status_istanza_polarita`: `polarita IS NULL OR polarita IN ('buono', 'cattivo', 'neutro')`
 - CHECK `ck_status_istanza_portatore`: `(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1`
 - CHECK `ck_status_istanza_stack`: `stack >= 1`
 - CHECK `ck_status_istanza_veicolo`: `veicolo IS NULL OR veicolo IN ('mano', 'abilita', 'sistema')`
@@ -2177,7 +2177,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 
 ## `tempo_vissuto`
 
@@ -2252,7 +2252,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
 |---|---|---|---|---|
 | `voce_id` | INTEGER | no |  | PK → `voce.id` |
-| `rarita` | VARCHAR(20) | sì |  | → `rarita.chiave` |
+| `rarita_id` | INTEGER | sì |  | → `rarita.id` |
 | `unico` | BOOLEAN | no | 0 |  |
 
 ## `tratto_scatto`

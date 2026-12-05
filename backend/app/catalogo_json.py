@@ -272,6 +272,10 @@ class _Esporta:
             return self.formule.get(v)
         if _e_voce(dest):
             return self.ix.rif(v)
+        if dest == "rarita":  # D464: nel DB per id, nel file per chiave (come la sezione `rarita`)
+            if getattr(self, "_rarita", None) is None:
+                self._rarita = _chiavi_rarita(self.db)
+            return self._rarita.get(v, v)
         if isinstance(col.type, JSON):
             return self.json(v)
         return v
@@ -389,10 +393,10 @@ def _messaggio(ex: Exception) -> str:
 
 
 class _Importa:
-    def __init__(self, db: Session, dati: Any, modo: str, master_id: int | None):
+    def __init__(self, db: Session, dati: Any, modo: str, master_id: int | None, con_id: bool = False):
         if modo not in MODI:
             raise FileNonValido(f"Modo sconosciuto: {modo}. Valgono: {', '.join(MODI)}.")
-        self.db, self.modo, self.master_id = db, modo, master_id
+        self.db, self.modo, self.master_id, self.con_id = db, modo, master_id, con_id
         self.file = self._controlla(dati)
         self.ix = _Indice(db)
         self.esp = _Esporta(db)
@@ -406,6 +410,7 @@ class _Importa:
         self.combinazioni = {"nuove": 0, "gia": 0}
         self.errori: list[str] = []
         self.statistiche_nuove: list[int] = []
+        self.nate: set[int] = set()  # le voci nate in questo import: scriverne i campi non è una nuova versione
         self.voce_in_corso = ""
         self.guaste: set[tuple[str, str, str]] = set()
 
@@ -472,6 +477,12 @@ class _Importa:
             return self.formula(x, formula_di)
         if _e_voce(dest):
             return self.risolvi(x, dest)
+        if dest == "rarita":  # D464: la chiave del file diventa l'id della rarità di questo DB
+            from . import riferimenti
+            try:
+                return riferimenti.rarita(self.db, x, col.name)
+            except riferimenti.RiferimentoNonValido as ex:
+                raise _Errore(str(ex)) from None
         if isinstance(col.type, JSON):
             return self.json(x)
         return _scalare(col, x)
@@ -509,23 +520,30 @@ class _Importa:
                 self.db.execute(insert(ft).values(formula_id=esistente, **self.riga(ft, term, salta=("formula_id",))))
         return esistente
 
-    def riga(self, t: Table, r: dict, *, salta: tuple[str, ...] = (), esistente: dict | None = None) -> dict:
-        """I valori di una riga del file per la tabella `t`, convertiti. Colonne sconosciute: errore."""
+    def riga(self, t: Table, r: dict, *, salta: tuple[str, ...] = (), esistente: dict | None = None,
+             formule: bool = True) -> dict:
+        """I valori di una riga del file per la tabella `t`, convertiti. Colonne sconosciute: errore. `formule` falso:
+        le colonne che indicano una formula restano fuori (le scrive chi sa quale riga aggiornare)."""
         cols = {c.name: c for c in _colonne(t, salta=salta)}
+        if "rarita" in r and "rarita" not in cols and "rarita_id" in cols:  # D464: il nome di prima della 0107
+            r = {("rarita_id" if k == "rarita" else k): v for k, v in r.items()}
         fuori = sorted(k for k in r if k not in cols)
         if fuori:
             raise _Errore(f"{t.name}: colonna sconosciuta ({', '.join(fuori)}).")
         out = {}
         for nome, x in r.items():
             col = cols[nome]
+            if not formule and _fk(col) == "formula":
+                continue
             formula_di = esistente.get(nome) if esistente is not None and _fk(col) == "formula" else None
             out[nome] = self.valore(col, x, formula_di=formula_di)
         return out
 
     # ------------------------------------------------ nascita di una voce
 
-    def nasce(self, tipo: str, sott: str, nome: str, *, stato: str, dati: dict) -> int:
-        """Voce nuova con la sua tabella di tipo, i soli campi obbligatori (gli altri li scrive `scrivi`)."""
+    def nasce(self, tipo: str, sott: str, nome: str, *, stato: str, dati: dict, vid: int | None = None) -> int:
+        """Voce nuova con la sua tabella di tipo, i soli campi obbligatori (gli altri li scrive `scrivi`). `vid` = l'id
+        che la voce ha nel file, quando l'import lo tiene (il seed di un DB nuovo, D467)."""
         try:
             catalogo._tipo(tipo, sott)
             nome = catalogo._nome(nome)
@@ -533,14 +551,23 @@ class _Importa:
             raise _Errore(str(ex)) from None
         ora = _ora()
         vid = self.db.execute(insert(_t("voce")).values(
+            **({"id": vid} if vid is not None else {}),
             tipo=tipo, sottotipo=sott, nome=nome, nome_norm=catalogo.norm(nome), stato=stato, creata_da=self.master_id,
             created_at=ora, updated_at=ora, version=1)).inserted_primary_key[0]
         self.ix.aggiungi(vid, tipo, sott, nome)
+        self.nate.add(vid)
         if tipo in TIPATE:
             t = _t(tipo)
             valori: dict[str, Any] = {"voce_id": vid}
             if tipo == "abilita":
                 valori["sottotipo"] = sott
+                # il dio di un miracolo nasce con lui (il vincolo `ck_abilita_dio`), se c'è già: su un DB vuoto
+                # nessuna revisione ha seminato «Cura» prima dell'import (il seed dal file del seme, D467)
+                rif = dati.get("dio_id") if sott == "miracolo" else None
+                nome_dio = rif.get("nome") if isinstance(rif, dict) else None
+                trovati = self.ix.trova("dio", "", nome_dio) if isinstance(nome_dio, str) else []
+                if len(trovati) == 1:
+                    valori["dio_id"] = trovati[0]
             for c in t.columns:
                 if c.name in valori or c.nullable or c.default is not None or c.server_default is not None:
                     continue
@@ -601,8 +628,8 @@ class _Importa:
         if campi:
             prima = self.db.execute(select(*(v.c[k] for k in campi)).where(v.c.id == vid)).one()
             if tuple(prima) != tuple(campi.values()):
-                self.db.execute(update(v).where(v.c.id == vid).values(**campi, updated_at=_ora(),
-                                                                      version=v.c.version + 1))
+                versione = v.c.version if vid in self.nate else v.c.version + 1
+                self.db.execute(update(v).where(v.c.id == vid).values(**campi, updated_at=_ora(), version=versione))
         if "alias" in d:
             self.alias(vid, d["alias"])
         dati = d.get("dati")
@@ -633,6 +660,31 @@ class _Importa:
                 if not isinstance(lista, list) or not all(isinstance(r, dict) for r in lista):
                     raise _Errore(f"{tabella}: un elenco di righe.")
                 self.satelliti(vid, tipo, tabella, lista)
+        if tipo == "abilita" and isinstance(dati, dict) and dati.get("mech"):
+            self.incantesimo_alle_regole(vid)
+
+    def incantesimo_alle_regole(self, vid: int) -> None:
+        """D465 (D427 ovunque): un incantesimo del file senza costo in Mana o ricarica scritti li prende dalla regola,
+        come nato dall'editor (`abilita.regole_alla_nascita`, lo stesso meccanismo); presi dalla regola, la seguono
+        (`costo_dalla_regola`, `ricarica_dalla_regola`). Scritti, anche 0, restano quelli del file."""
+        from . import abilita as AB  # import locale: abilita non serve al resto dell'import
+        t, s = _t("abilita"), _t("incantesimo_sfera")
+        r = self.db.execute(select(t.c.sottotipo, t.c.mech, t.c.livello_lancio).where(t.c.voce_id == vid)).one()
+        if r.sottotipo != "incantesimo" or not r.livello_lancio:
+            return
+        n = self.db.scalar(select(func.count()).select_from(s).where(s.c.abilita_id == vid)) or 0
+        try:
+            completa, presi = AB.regole_alla_nascita(self.db, "incantesimo", r.mech, r.livello_lancio, n)
+            if not presi:
+                return
+            valori: dict[str, Any] = {"mech": AB.mech_da_nomi(self.db, completa, "incantesimo")}
+        except AB.AbilitaNonValida as ex:
+            raise _Errore(str(ex)) from None
+        if "costo" in presi:
+            valori["costo_dalla_regola"] = True
+        if "ricarica" in presi:
+            valori["ricarica_dalla_regola"] = True
+        self.db.execute(update(t).where(t.c.voce_id == vid).values(**valori))
 
     def alias(self, vid: int, alias: Any) -> None:
         if not isinstance(alias, list) or not all(isinstance(a, str) for a in alias):
@@ -662,12 +714,13 @@ class _Importa:
         owner = SATELLITI[tabella]
         if tabella == "voce_flag" and lista and tipo in catalogo.TIPI_SENZA_FLAG:
             raise _Errore(catalogo.SENZA_FLAG)
-        nuove = []
+        nuove, grezze = [], {}
         for r in lista:
-            valori = self.riga(t, r, salta=(owner,))
+            valori = self.riga(t, r, salta=(owner,), formule=False)
             if tabella == "voce_flag" and valori.get("flag") not in catalogo.FLAGS:
                 raise _Errore(f"Flag sconosciuto: {valori.get('flag')}.")
             nuove.append({**valori, owner: vid})
+            grezze[id(nuove[-1])] = r
         q = select(t).where(t.c[owner] == vid)
         filtro = _sat_righe_ok(t)
         if filtro is not None:
@@ -695,7 +748,14 @@ class _Importa:
         for r in restano:
             self._non_in_uso(t, r, "togliere")
             self.db.execute(delete(t).where(and_(*(t.c[c] == r[c] for c in pk))))
+        formule = [c for c in _colonne(t, salta=(owner,)) if _fk(c) == "formula"]
         for vecchia, n in abbinate:
+            # D467: la formula di una riga abbinata si aggiorna al suo posto, non ne nasce un'altra (prima ogni import
+            # riscriveva la riga con una formula nuova, e quella di prima restava orfana)
+            for c in formule:
+                if c.name in grezze[id(n)]:
+                    n[c.name] = self.valore(c, grezze[id(n)][c.name],
+                                            formula_di=vecchia.get(c.name) if vecchia is not None else None)
             if vecchia is None:
                 self.db.execute(insert(t).values(**n))
                 continue
@@ -761,7 +821,8 @@ class _Importa:
         for d, riga, _ in nuove:
             vid = self._in_savepoint(d, riga, lambda d=d: self.nasce(
                 d["tipo"], d.get("sottotipo") or "", d["nome"], stato=d.get("stato") or "definita",
-                dati=d.get("dati") if isinstance(d.get("dati"), dict) else {}))
+                dati=d.get("dati") if isinstance(d.get("dati"), dict) else {},
+                vid=d["id"] if self.con_id and isinstance(d.get("id"), int) else None))
             if vid is not None:
                 ids[id(d)] = vid
                 riga["esito"] = "crea"
@@ -923,6 +984,12 @@ class _Importa:
         }
 
 
+def _chiavi_rarita(db: Session) -> dict[int, str]:
+    """{id: chiave} delle rarità (D464), per scrivere nel file la chiave di una colonna `rarita_id`."""
+    r = _t("rarita")
+    return dict(db.execute(select(r.c.id, r.c.chiave)).all())
+
+
 def _scalare(col, x: Any) -> Any:
     """Un valore semplice del file, controllato sul tipo della colonna."""
     tipo = col.type
@@ -961,7 +1028,7 @@ def _chiave(t: Table, owner: str) -> tuple[str, ...] | None:
 
 
 def _ordine_nascita(tipo: str) -> int:
-    return {"dominio": 0, "statistica": 1, "risorsa": 2}.get(tipo, 5)
+    return {"dominio": 0, "statistica": 1, "risorsa": 2, "dio": 3}.get(tipo, 5)  # D467: gli dei prima dei miracoli
 
 
 def _differenze(prima: dict | None, dopo: dict | None) -> list[str]:
@@ -983,10 +1050,11 @@ def _differenze(prima: dict | None, dopo: dict | None) -> list[str]:
 
 
 def importa(db: Session, dati: Any, *, modo: str = "aggiorna", applica: bool = False,
-            master_id: int | None = None) -> dict:
+            master_id: int | None = None, con_id: bool = False) -> dict:
     """Prova a secco (`applica` falso: nulla resta scritto) o applicazione in una transazione sola. Con un errore
-    anche in una sola voce l'applicazione non scrive nulla: il rapporto dice dove correggere il file."""
-    imp = _Importa(db, dati, modo, master_id)
+    anche in una sola voce l'applicazione non scrive nulla: il rapporto dice dove correggere il file. `con_id` (D467,
+    solo per il seed di un DB nuovo): le voci che nascono prendono l'id che hanno nel file."""
+    imp = _Importa(db, dati, modo, master_id, con_id)
     try:
         # Il driver di SQLite apre la transazione solo alla prima scrittura: un SAVEPOINT arrivato prima ne aprirebbe
         # una sua, e il suo RELEASE la confermerebbe (la prova a secco scriverebbe). Una scrittura che non tocca nulla

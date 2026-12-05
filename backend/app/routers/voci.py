@@ -19,7 +19,6 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import derivate as DV
-from .. import abilita as AB
 from .. import errors, rarita, regole, riferimenti
 from ..auth import require_master
 from ..db import get_db
@@ -38,30 +37,19 @@ router = APIRouter(prefix="/api/catalogo/voci", tags=["catalogo"], dependencies=
 
 class _Tipo:
     """Un tipo di voce: il corpo della sua rotta di sempre, la rotta, la sezione della risposta dove sta la voce, il
-    tipo di voce del catalogo (per i riferimenti), ciò che le regole completano alla nascita (`nascita`, D427: il
-    corpo con i valori che una regola deriva e che il Master non ha scritto) e i campi che la rotta riceve già
-    scritti (il sottotipo). `chiede` = ciò che il servizio vuole anche se il corpo lo dice facoltativo (la polarità di
-    uno status senza genitore: nessuna regola la deriva)."""
+    tipo di voce del catalogo (per i riferimenti) e i campi che la rotta riceve già scritti (il sottotipo). `chiede` =
+    ciò che il servizio vuole anche se il corpo lo dice facoltativo (oggi nessuno: D466). Ciò che le regole
+    completano alla nascita lo completa il servizio del tipo, per ogni via (D465: costo e ricarica di un incantesimo
+    in `abilita.crea`)."""
 
     def __init__(self, modello: type[BaseModel], rotta: Callable, sezione: str, voce: str,
-                 nascita: Callable[[Session, dict], dict] | None = None, chiede: tuple[str, ...] = (), **fissi: Any):
-        self.modello, self.rotta, self.sezione, self.voce, self.nascita, self.chiede, self.fissi =             modello, rotta, sezione, voce, nascita, chiede, fissi
-
-
-def _incantesimo_alla_nascita(db: Session, corpo: dict) -> dict:
-    """D427: costo in Mana e ricarica dalle regole della magia, se il Master non li scrive (app/abilita.py)."""
-    sfere = corpo.get("sfere")
-    n = len(set(sfere)) if isinstance(sfere, list) and all(isinstance(x, int) for x in sfere) else 0
-    try:
-        mech, _ = AB.regole_alla_nascita(db, "incantesimo", corpo.get("mech"), corpo.get("livello_lancio"), n)
-    except AB.AbilitaNonValida as ex:
-        raise HTTPException(422, str(ex)) from None
-    return {**corpo, "mech": mech} if mech is not None else corpo
+                 chiede: tuple[str, ...] = (), **fissi: Any):
+        self.modello, self.rotta, self.sezione, self.voce, self.chiede, self.fissi = \
+            modello, rotta, sezione, voce, chiede, fissi
 
 
 def _abilita(sottotipo: str) -> _Tipo:
-    nascita = _incantesimo_alla_nascita if sottotipo == "incantesimo" else None
-    return _Tipo(R_abilita.AbilitaIn, R_abilita.crea, "abilita", "abilita", nascita, tipo=sottotipo)
+    return _Tipo(R_abilita.AbilitaIn, R_abilita.crea, "abilita", "abilita", tipo=sottotipo)
 
 
 # Il vocabolario dei tipi che si creano da qui: ogni riga rimanda alla rotta che il tipo ha già.
@@ -73,11 +61,11 @@ TIPI: dict[str, _Tipo] = {
     "razza": _Tipo(R_razze.RazzaIn, R_razze.crea, "razze", "razza"),
     "talento": _Tipo(R_talenti.TalentoIn, R_talenti.crea, "talenti", "talento"),
     "titolo": _Tipo(R_titoli.TitoloIn, R_titoli.crea, "titoli", "titolo"),
-    "status": _Tipo(R_status.StatusIn, R_status.crea, "status", "status", chiede=("polarita",)),
+    "status": _Tipo(R_status.StatusIn, R_status.crea, "status", "status"),  # D466: senza polarità è neutro
     "statistica": _Tipo(R_catalogo.StatisticaIn, R_catalogo.crea_statistica, "statistiche", "statistica"),
     "risorsa": _Tipo(R_catalogo.RisorsaIn, R_catalogo.crea_risorsa, "risorse", "risorsa"),
     "sfera": _Tipo(R_catalogo.SferaIn, R_catalogo.crea_sfera, "sfere", "sfera"),
-    "dio": _Tipo(R_catalogo.DioIn, R_catalogo.crea_dio, "dei", "dio", chiede=("dominio",)),  # D158
+    "dio": _Tipo(R_catalogo.DioIn, R_catalogo.crea_dio, "dei", "dio"),  # D466: il dominio quando il Master lo scrive
     "dominio": _Tipo(R_catalogo.DominioIn, R_catalogo.crea_dominio, "domini", "dominio"),
     "etichetta": _Tipo(R_catalogo.EtichettaIn, R_catalogo.crea_etichetta, "etichette", "etichetta"),
 }
@@ -144,8 +132,6 @@ def crea(corpo: dict[str, Any] = Body(...), user: User = Depends(require_master)
         corpo = riferimenti.risolvi_corpo(db, corpo, t.voce)
     except riferimenti.RiferimentoNonValido as ex:
         raise HTTPException(422, str(ex)) from None
-    if t.nascita is not None:
-        corpo = t.nascita(db, corpo)
     if tipo == "oggetto":
         risposta = _crea_oggetto(corpo, user, db)
     else:
@@ -161,7 +147,7 @@ def _riferimenti(schema: dict) -> list[str]:
     def giu(x: Any) -> None:
         if isinstance(x, dict):
             for k, v in (x.get("properties") or {}).items():
-                if k in riferimenti.CAMPI and k not in trovati:
+                if (k in riferimenti.CAMPI or k in riferimenti.CAMPI_RARITA) and k not in trovati:
                     trovati.append(k)
             for v in x.values():
                 giu(v)
@@ -186,8 +172,9 @@ def tipi():
         obbligatori = [k for k in t.modello.model_json_schema().get("required", []) if k not in t.fissi] + list(t.chiede)
         out.append({"tipo": nome, "obbligatori": obbligatori, "facoltativi": [k for k in campi if k not in obbligatori],
                     "per_nome": _riferimenti(schema)})
-    out.append({"tipo": "rarita", "obbligatori": ["nome", "arma_base_min", "molt_creatura"],
-                "facoltativi": ["chiave", "ordine", "arma_base_max", "fino_al_livello", "valore_oggetto"], "per_nome": []})
+    out.append({"tipo": "rarita", "obbligatori": ["nome"],  # D466: i numeri non scritti sono quelli della precedente
+                "facoltativi": ["chiave", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",
+                                "valore_oggetto"], "per_nome": []})
     out.append({"tipo": "derivata", "obbligatori": ["nome", "formato", "formula"],
                 "facoltativi": ["chiave", *[c for c in DV.COLONNE if c not in ("nome", "formato", "formula")]],
                 "per_nome": []})

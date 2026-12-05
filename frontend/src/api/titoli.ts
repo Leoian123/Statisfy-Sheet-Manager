@@ -46,7 +46,7 @@ export interface StatisticaScelta { id: number; codice: string; nome: string; ar
 export interface BonusCorpo { nome?: string; vincolata: boolean; modificatori: RigaMod[]; vale_se?: ValeSe }
 
 export interface TitoloDef {
-  id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string; unico: boolean;
+  id: number; nome: string; descrizione: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string; unico: boolean;
   alias: string[]; stato: string; archiviata: boolean;
   /** D282: anche un PNG (`tipo` «png»); un titolo unico resta unico fra PG e PNG */
   statistiche: StatisticaFonte[]; concessioni: Concessione[]; possessori: { id: number; nome: string; tipo?: "pg" | "png" }[];
@@ -69,7 +69,7 @@ export interface TitoloCorpo {
 }
 /** Un titolo che il personaggio possiede, come lo mostra la scheda (`Character.titoli`). */
 export interface TitoloPosseduto {
-  id: number; titolo_id: number; nome: string; descrizione: string; rarita: string | null; rarita_nome: string;
+  id: number; titolo_id: number; nome: string; descrizione: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string;
   unico: boolean; archiviato: boolean; acquisito_at: string; statistiche?: StatisticaFonte[]; concessioni: Concessione[];
 }
 export interface EsitoTitolo { character: Character; note: string[] }

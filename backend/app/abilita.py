@@ -640,9 +640,10 @@ def regole_alla_nascita(db: Session, tipo: str, grezza: Any, livello: int | None
     `alle_regole` li riconosce come valori della regola e la lettura li ricalcola quando la regola cambia. Un valore
     scritto, anche 0, resta del Master. Senza meccanica non c'è nulla da completare (una meccanica vuole almeno un
     effetto): la lettura mostra comunque i valori della regola (`regola`). Ritorna (la meccanica
-    da salvare, i campi presi dalla regola). La chiama la creazione unica delle voci (routers/voci.py), prima di `crea`:
-    le abilità che esistono già e le altre vie di creazione (gli editor, la Forgia, le richieste, che scrivono costo e
-    ricarica) non passano di qui, e per loro nulla cambia."""
+    da salvare, i campi presi dalla regola). D465: è **l'unico meccanismo**, per ogni via di creazione: la chiamano
+    `crea` (l'editor, la creazione unica delle voci, la Forgia, le richieste, le passive e le varianti) e `modifica`
+    quando il Master riscrive la meccanica (un costo o una ricarica tolti tornano dalla regola), e l'import JSON di un
+    incantesimo (app/catalogo_json.py). «Gratis» è uno 0 scritto."""
     regola = _valori_regola(_livello(livello), n_sfere) if tipo == "incantesimo" else None
     if regola is None or not isinstance(grezza, Mapping) or not grezza:
         return grezza, []
@@ -1248,6 +1249,9 @@ def crea(db: Session, tipo: str, nome: str, *, descrizione: str | None = None, m
     sfere_ids = _lista_sfere(sfere)
     voluti = _flags(tipo, flags)
     righe_dati, righe_agg, righe_ecc = _passiva_status(db, tipo, voluti, dati, aggiunte, eccezioni)
+    # D465 (D427 ovunque): un incantesimo senza costo in Mana o ricarica scritti li prende dalla regola, da qualunque
+    # via nasca (l'editor, la creazione unica, la Forgia, le richieste); scritti, anche 0, restano del Master
+    mech, _ = regole_alla_nascita(db, tipo, mech, livello_lancio, len(set(sfere_ids)))
     salvata = mech_da_nomi(db, mech, tipo)
     try:
         voce = catalogo.crea(db, "abilita", nome, sottotipo=tipo, descrizione=str(descrizione or "").strip() or None,
@@ -1370,6 +1374,9 @@ def modifica(db: Session, abilita_id: int, *, nome=_MANCA, descrizione=_MANCA, m
     if sfere_ids is not None:
         _imposta_sfere(a, sfere_ids)
     if a.sottotipo == "incantesimo" and mech is not _MANCA:  # D418: il Master ha scritto la meccanica
+        completa, presi = regole_alla_nascita(db, a.sottotipo, mech, a.livello_lancio, len(a.sfere))  # D465
+        if presi:  # ciò che ha tolto (costo o ricarica) torna dalla regola: «gratis» è uno 0 scritto
+            a.mech = mech_da_nomi(db, completa, a.sottotipo)
         alle_regole(db, a, len(a.sfere), prima_regola, era)
     db.flush()
     if alias is not _MANCA:

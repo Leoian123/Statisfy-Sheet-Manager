@@ -165,7 +165,7 @@ def dati_iniziali(conn) -> tuple[int, int]:
     for s in SEED_CLASSI:
         vid = _voce(conn, "classe", s["nome"], s["descrizione"])
         if conn.scalar(sa.select(classe.c.voce_id).where(classe.c.voce_id == vid)) is None:
-            conn.execute(classe.insert().values(voce_id=vid, parent_id=None, rarita=None, equip_iniziale=s["equip_iniziale"]))
+            conn.execute(classe.insert().values(voce_id=vid, parent_id=None, equip_iniziale=s["equip_iniziale"]))
             for f in s["flags"]:
                 if conn.scalar(sa.select(sa.func.count()).select_from(voce_flag)
                                .where(voce_flag.c.voce_id == vid, voce_flag.c.flag == f)) == 0:

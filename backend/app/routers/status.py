@@ -71,7 +71,7 @@ class StatusIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
-    polarita: Literal["buono", "cattivo"] | None = None
+    polarita: Literal["buono", "cattivo", "neutro"] | None = None  # vuoto = del genitore, senza: neutro (D466)
     parent_id: int | None = None
     # D122: i genitori in più (oltre `parent_id`) e la regola di ramo
     genitori_ids: list[int] | None = Field(None, max_length=10)

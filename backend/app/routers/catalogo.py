@@ -471,7 +471,8 @@ TRATTI = ("statistiche", "concessioni", "bonus", "modificatori")  # D137: ciò c
 
 
 class DioIn(Corpo):
-    """Il dio nasce con il suo dominio (D152): `dominio` = il suo nome (vuoto: «Dominio di <nome>»), `dominio_genitore_id`
+    """Il dio nasce con il suo dominio (D152): `dominio` = il suo nome (vuoto: nessun dominio finché il Master non lo
+    scrive, D466), `dominio_genitore_id`
     = il dominio da cui deriva, per id (non indicato: quello di Luxor, «Luce»; `null`: da nessuno). `ambito` = ciò su
     cui regna. `affini` = le nature di miracolo del suo dominio (chiavi di `nature` nella risposta). `voti` = elenco di
     testi.
@@ -498,6 +499,9 @@ class DioIn(Corpo):
 class DioModifica(Corpo):
     nome: str | None = Field(None, min_length=1, max_length=120)
     dominio_id: int | None = None
+    # D466: un dio senza dominio lo riceve per nome (come alla creazione); uno che lo ha già lo rinomina con i domini
+    dominio: str | None = Field(None, max_length=120)
+    dominio_genitore_id: int | None = None
     epiteto: str | None = Field(None, max_length=120)
     tono: str | None = Testo
     ambito: str | None = Testo
@@ -663,7 +667,9 @@ def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_us
     nome, quello di prima resta fra gli altri nomi. Ciò che il dio dà (`statistiche`, `concessioni`, `bonus`, D137)
     vale subito per tutti i suoi devoti (D135): le note dicono che cosa è stato consegnato."""
     tratti = _tratti_dio(data)
-    fai(ERRORI, dei.modifica, db, dio_id, **_non_vuoti(_campi(data, senza=TRATTI), "dominio_id"))
+    if (data.dominio or "").strip():
+        fai(ERRORI, status.nome_tipo_danno_libero, db, [data.dominio])
+    fai(ERRORI, dei.modifica, db, dio_id, creata_da=user.id, **_non_vuoti(_campi(data, senza=TRATTI), "dominio_id"))
     note = fai(ERRORI, devozione.tratti, db, dio_id, creata_da=user.id, **tratti)
     db.commit()
     return _magia(db, id=dio_id, note=note)
@@ -700,7 +706,7 @@ class CreaturaIn(Corpo):
     nome: str = Nome
     descrizione: str | None = Testo
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     taglia: str | None = Field(None, max_length=20)  # D407: Fragile, Normale, Robusta; vuota = non definita
     alias: list[str] | None = Alias
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)
@@ -714,7 +720,7 @@ class CreaturaModifica(Corpo):
     nome: str | None = Field(None, min_length=1, max_length=120)
     descrizione: str | None = Testo
     livello_base: int | None = Field(None, ge=0, le=creature.LIVELLO_MAX)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     taglia: str | None = Field(None, max_length=20)
     alias: list[str] | None = Alias
     statistiche: list[StatisticaSpecieIn] | None = Field(None, max_length=famigli.STATISTICHE_MAX)

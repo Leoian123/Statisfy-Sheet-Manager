@@ -330,7 +330,16 @@ def _bestiario(conn) -> dict[str, int]:
             out[nome] = gia
             continue
         sid = _nuova_voce(conn, "creatura", "", nome, descrizione)
-        conn.execute(creatura.insert().values(voce_id=sid, livello_base=livello, rarita="comune", taglia=taglia))
+        # la rarità per chiave fino alla 0106, per id dalla 0107 (D464): il seed dei DB nuovi riusa questo seme
+        if "rarita_id" in _colonne(conn, "creatura"):
+            r = sa.Table("rarita", sa.MetaData(), sa.Column("id", sa.Integer), sa.Column("chiave", sa.String))
+            rar = {"rarita_id": conn.scalar(sa.select(r.c.id).where(r.c.chiave == "comune"))}
+            tab = sa.Table("creatura", sa.MetaData(), sa.Column("voce_id", sa.Integer, primary_key=True),
+                           sa.Column("livello_base", sa.Integer), sa.Column("rarita_id", sa.Integer),
+                           sa.Column("taglia", sa.String))
+        else:
+            rar, tab = {"rarita": "comune"}, creatura
+        conn.execute(tab.insert().values(voce_id=sid, livello_base=livello, taglia=taglia, **rar))
         for o in lascia:
             _concedi(conn, sid, oggetti[o], {"quantita": 1})
         out[nome] = sid

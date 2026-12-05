@@ -630,7 +630,7 @@ def _moneta(conn, nome: str, valore, descr: str | None, ora: str) -> int:
 def _titolo(conn, nome: str, unico: bool, ora: str) -> int:
     vid = _voce(conn, "titolo", nome, None, ora)
     if conn.scalar(sa.select(titolo.c.voce_id).where(titolo.c.voce_id == vid)) is None:
-        conn.execute(titolo.insert().values(voce_id=vid, rarita=None, unico=unico))
+        conn.execute(titolo.insert().values(voce_id=vid, unico=unico))  # rarità vuota (D464: senza nominare la colonna)
     return vid
 
 
@@ -656,13 +656,16 @@ def semina_mondo(conn, tipo_regno: int | None = None) -> dict[str, int]:
     forme = {}
     for nome, descr, mods in MONDO["forme"]:
         forme[nome] = _voce(conn, "forma_governo", nome, descr, ora)
-        for misura, tipo, valore in mods:
-            conn.execute(mod_t.insert().values(fonte_id=forme[nome], misura_id=misure[misura], tipo=tipo,
-                                               valore=float(valore)))
+        for misura, tipo, valore in mods:  # D467: il seed dal file del seme ha già il catalogo (si riusa)
+            if conn.scalar(sa.select(mod_t.c.id).where(mod_t.c.fonte_id == forme[nome], mod_t.c.misura_id == misure[misura],
+                                                       mod_t.c.tipo == tipo)) is None:
+                conn.execute(mod_t.insert().values(fonte_id=forme[nome], misura_id=misure[misura], tipo=tipo,
+                                                   valore=float(valore)))
     tipi = {}
     for nome, descr, portata, _da, _soglia in MONDO["tipi_possedimento"]:
         tipi[nome] = _voce(conn, "tipo_possedimento", nome, descr, ora)
-        conn.execute(tipo_poss_t.insert().values(voce_id=tipi[nome], portata=portata))
+        if conn.scalar(sa.select(tipo_poss_t.c.voce_id).where(tipo_poss_t.c.voce_id == tipi[nome])) is None:
+            conn.execute(tipo_poss_t.insert().values(voce_id=tipi[nome], portata=portata))
     for nome, _descr, _portata, da, soglia in MONDO["tipi_possedimento"]:
         if da is not None:
             conn.execute(sa.update(tipo_poss_t).where(tipo_poss_t.c.voce_id == tipi[nome])
@@ -672,7 +675,9 @@ def semina_mondo(conn, tipo_regno: int | None = None) -> dict[str, int]:
     for nome, descr, flags in MONDO["leggi"]:
         leggi[nome] = _voce(conn, "legge_successione", nome, descr, ora)
         for f in flags:
-            conn.execute(voce_flag.insert().values(voce_id=leggi[nome], flag=f, valore=None))
+            if conn.scalar(sa.select(voce_flag.c.voce_id).where(voce_flag.c.voce_id == leggi[nome],
+                                                                voce_flag.c.flag == f)) is None:
+                conn.execute(voce_flag.insert().values(voce_id=leggi[nome], flag=f, valore=None))
     monete = {nome: _moneta(conn, nome, valore, descr, ora) for nome, valore, descr in MONDO["monete"]}
     regni = {}
     colonne_regno = _colonne(conn, "regno")

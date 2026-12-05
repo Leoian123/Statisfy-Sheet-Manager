@@ -19,7 +19,7 @@ export interface EntitaM {
 }
 export interface Ricompensa {
   id: number; testo: string; voce: { id: number; nome: string; tipo: string } | null;
-  rarita: string | null; rarita_nome: string; quantita: number | null; per_ciascuno: boolean;
+  rarita: string | null; rarita_id?: number | null; rarita_nome: string; quantita: number | null; per_ciascuno: boolean;
   /** D272: per uno status; vuota = la durata suggerita dal catalogo */
   durata_s: number | null;
   /** D342: la voce si toglie a chi incassa invece di darla (uno status e i suoi derivati: una maledizione) */
@@ -93,7 +93,7 @@ export interface RigaConoscenza {
 }
 export interface Missione {
   /** D275: la rarità è necessaria */
-  id: number; titolo: string; rarita: string; rarita_nome: string; livello_consigliato: number | null;
+  id: number; titolo: string; rarita: string; rarita_id?: number; rarita_nome: string; livello_consigliato: number | null;
   descrizione: string | null; origine: EntitaM; max_chiusure: number | null; max_per_titolare: number | null;
   pubblica: boolean; creata_at: string; chiusure: number; allegati: (EntitaM & { nota: string })[];
   obiettivi: Obiettivo[]; finali: Finale[]; partecipazioni: Partecipazione[];
@@ -109,7 +109,7 @@ export interface Offerta {
   partecipazione_id: number; nata_id: number | null; con_progresso: boolean;
   /** D278: per un gruppo la decide il capogruppo (null = qualunque membro, o un'offerta a un PG) */
   decide?: EntitaM | null;
-  missione: { id: number; titolo: string; rarita: string | null; rarita_nome: string; descrizione: string | null } | null;
+  missione: { id: number; titolo: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string; descrizione: string | null } | null;
   da: EntitaM; a: EntitaM;
 }
 export interface Elenco {

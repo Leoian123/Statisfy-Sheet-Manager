@@ -47,7 +47,7 @@ def test_la_via_unica_e_del_master_e_dice_i_suoi_tipi(client, master, p1):
     assert {"incantesimo", "oggetto", "creatura", "classe", "razza", "talento", "titolo", "status", "rarita",
             "derivata", "statistica", "sfera", "dio"} <= set(tipi)
     assert tipi["creatura"]["obbligatori"] == ["nome"] and "sfere" in tipi["incantesimo"]["per_nome"]
-    assert tipi["status"]["obbligatori"] == ["nome", "polarita"] and tipi["dio"]["obbligatori"] == ["nome", "dominio"]
+    assert tipi["status"]["obbligatori"] == ["nome"] and tipi["dio"]["obbligatori"] == ["nome"]
     assert {"oggetto_id", "statistica_id"} <= set(tipi["classe"]["per_nome"])
     assert "uso" in tipi["oggetto"]["facoltativi"] and "abilita_id" in tipi["oggetto"]["per_nome"]
     r = client.post(V, json={"tipo": "drago", "nome": "X"}, headers=master)
@@ -58,9 +58,8 @@ def test_ogni_tipo_nasce_dal_solo_nome(client, master):
     """D426: il nome basta (D6); la risposta è la voce creata, non la sezione del catalogo."""
     for tipo in ("skill", "passiva", "attiva", "oggetto", "creatura", "classe", "razza", "talento", "titolo", "status",
                  "dio", "dominio", "etichetta"):
-        # ciò che il servizio chiede e nessuna regola deriva (la polarità di uno status, il dominio di un dio, D158)
-        extra = {"status": {"polarita": "cattivo"}, "dio": {"dominio": "Dominio di prova"}}.get(tipo, {})
-        out = _crea(client, master, tipo=tipo, nome=f"Prova {tipo}", **extra)
+        # D466: anche lo status (neutro) e il dio (senza dominio) nascono dal solo nome
+        out = _crea(client, master, tipo=tipo, nome=f"Prova {tipo}")
         assert out["tipo"] == tipo and out["voce"]["id"] == out["id"] and out["voce"]["nome"] == f"Prova {tipo}", tipo
     out = _crea(client, master, tipo="statistica", nome="Tempra", codice="TMP")
     assert out["voce"]["codice"] == "TMP"
@@ -188,11 +187,19 @@ def test_rarita_minima_chiave_e_ordine_dalla_regola(client, master):
     out = _crea(client, master, tipo="rarita", nome="Primordiale Antica", arma_base_min=600, molt_creatura=1000)
     v = out["voce"]
     assert out["id"] == v["chiave"] == "primordiale_antica" and v["ordine"] == 9
-    assert v["dalla_regola"] == ["chiave", "ordine"] and v["crescita"] == 1
+    # D466: ciò che non si scrive viene dalla rarità precedente (il valore degli oggetti); scritto il minimo del
+    # danno base, il massimo resta aperto
+    assert v["dalla_regola"] == ["chiave", "ordine", "valore_oggetto"] and v["crescita"] == 1
+    assert v["arma_base_max"] is None
     r = client.post(V, json={"tipo": "rarita", "nome": "primordiale antica", "arma_base_min": 1, "molt_creatura": 1},
                     headers=master)
     assert r.status_code == 422 and "Esiste già" in r.json()["detail"]
-    assert client.post(V, json={"tipo": "rarita", "nome": "Senza numeri"}, headers=master).status_code == 422
+    # D466: senza numeri copia quelli della rarità precedente (qui la Primordiale Antica appena nata)
+    copia = _crea(client, master, tipo="rarita", nome="Senza numeri")["voce"]
+    assert (copia["ordine"], copia["arma_base_min"], copia["molt_creatura"], copia["copiata_da"]) \
+        == (10, 600, 1000, "primordiale_antica")
+    assert copia["dalla_regola"] == ["chiave", "ordine", "arma_base_min", "arma_base_max", "molt_creatura",
+                                     "valore_oggetto"]
     with SessionLocal() as db:
         assert db.scalar(select(Rarita).where(Rarita.chiave == "primordiale_antica")).molt_creatura == 1000
     # si usa subito: una specie di quella rarità

@@ -189,7 +189,7 @@ class RicompensaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     testo: str = Field("", max_length=RICOMPENSA_MAX)
     voce_id: int | None = None
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     quantita: int | None = Field(None, ge=1, le=QUANTITA_MAX)
     per_ciascuno: bool = True
     # D272: per una voce che dura (uno status), quanto dura; vuota = la durata suggerita dalla voce del catalogo
@@ -203,7 +203,7 @@ class MissioneIn(BaseModel):
     che cosa manca con parole sue."""
     model_config = ConfigDict(extra="forbid")
     titolo: str = Field(min_length=1, max_length=TITOLO_MAX)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     livello_consigliato: int | None = Field(None, ge=1, le=LIVELLO_MAX)
     descrizione: str | None = Field(None, max_length=DESCRIZIONE_MAX)
     origine: OrigineIn | None = None  # vuota = il Mondo
@@ -217,7 +217,7 @@ class MissioneModifica(BaseModel):
     """Cambiano solo i campi indicati; `allegati` è l'elenco intero."""
     model_config = ConfigDict(extra="forbid")
     titolo: str | None = Field(None, min_length=1, max_length=TITOLO_MAX)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     livello_consigliato: int | None = Field(None, ge=1, le=LIVELLO_MAX)
     descrizione: str | None = Field(None, max_length=DESCRIZIONE_MAX)
     origine: OrigineIn | None = None
@@ -749,7 +749,7 @@ def _committente_api(db: Session, f: MissioneFinale) -> dict:
 def _ricompensa_api(db: Session, r: MissioneRicompensa) -> dict:
     v = db.get(Voce, r.voce_id) if r.voce_id is not None else None
     return {"id": r.id, "testo": r.testo, "voce": ({"id": v.id, "nome": v.nome, "tipo": v.tipo} if v else None),
-            "rarita": r.rarita, "rarita_nome": rules.rarita_nome(r.rarita), "quantita": r.quantita,
+            "rarita": r.rarita, "rarita_id": r.rarita_id, "rarita_nome": rules.rarita_nome(r.rarita), "quantita": r.quantita,
             "per_ciascuno": r.per_ciascuno, "durata_s": r.durata_s, "toglie": bool(r.toglie)}
 
 
@@ -916,7 +916,7 @@ def _allegato_api(db: Session, a: MissioneAllegato) -> dict:
 
 
 def _base_api(db: Session, m: Missione) -> dict:
-    return {"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_nome": rules.rarita_nome(m.rarita),
+    return {"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_id": m.rarita_id, "rarita_nome": rules.rarita_nome(m.rarita),
             "livello_consigliato": m.livello_consigliato, "descrizione": m.descrizione,
             "origine": _origine_api(db, m), "max_chiusure": m.max_chiusure, "max_per_titolare": m.max_per_titolare,
             "pubblica": m.pubblica, "creata_at": m.creata_at, "chiusure": _chiusure_riuscite(db, m),
@@ -995,21 +995,22 @@ def dettaglio(db: Session, user: User, mid: int, pgs: list[Character] | None = N
 
 # ---------------------------------------------------------------- scrittura (solo il Master, D246)
 
-def _rarita(v: str | None) -> str | None:
-    if v is None or v == "":
-        return None
-    k = rules.rarita_chiave(v)
-    if k is None:
-        raise MissioneNonValida(f"Rarità sconosciuta: {v}.")
-    return k
+def _rarita(db: Session, v) -> int | None:
+    """La rarità: l'**id** di una rarità del catalogo (D464); alla soglia anche la chiave o il nome
+    (`riferimenti.rarita`). Vuota = None."""
+    from . import riferimenti  # import locale: il traduttore dei riferimenti dipende dal catalogo
+    try:
+        return riferimenti.rarita(db, v)
+    except riferimenti.RiferimentoNonValido as e:
+        raise MissioneNonValida(str(e)) from None
 
 
 RARITA_NECESSARIA = "La rarità della missione è necessaria: scegline una delle 8 (D275)."
 
 
-def _rarita_missione(v: str | None) -> str:
+def _rarita_missione(db: Session, v) -> int:
     """D275: una missione nasce con la sua rarità; non esiste una missione «da stimare»."""
-    k = _rarita(v)
+    k = _rarita(db, v)
     if k is None:
         raise MissioneNonValida(RARITA_NECESSARIA)
     return k
@@ -1063,7 +1064,7 @@ def imposta_allegati(db: Session, m: Missione, righe: list[AllegatoIn]) -> None:
 
 
 def crea(db: Session, dati: MissioneIn) -> Missione:
-    m = Missione(titolo=_titolo(dati.titolo), rarita=_rarita_missione(dati.rarita), livello_consigliato=dati.livello_consigliato,
+    m = Missione(titolo=_titolo(dati.titolo), rarita_id=_rarita_missione(db, dati.rarita), livello_consigliato=dati.livello_consigliato,
                  descrizione=_testo_pulito(dati.descrizione), max_chiusure=dati.max_chiusure,
                  max_per_titolare=dati.max_per_titolare, pubblica=dati.pubblica, creata_at=_ora())
     _imposta_origine(db, m, dati.origine)
@@ -1078,7 +1079,7 @@ def modifica(db: Session, m: Missione, dati: MissioneModifica) -> Missione:
     if "titolo" in campi and dati.titolo is not None:
         m.titolo = _titolo(dati.titolo)
     if "rarita" in campi:
-        m.rarita = _rarita_missione(dati.rarita)
+        m.rarita_id = _rarita_missione(db, dati.rarita)
     if "livello_consigliato" in campi:
         m.livello_consigliato = dati.livello_consigliato
     if "descrizione" in campi:
@@ -1253,7 +1254,7 @@ def _consegna_reputazione(db: Session, p: MissionePartecipazione, f: MissioneFin
 
 def _copia_ricompense(db: Session, da: list[MissioneRicompensa], **verso) -> None:
     for r in da:
-        db.add(MissioneRicompensa(ordine=r.ordine, testo=r.testo, voce_id=r.voce_id, rarita=r.rarita,
+        db.add(MissioneRicompensa(ordine=r.ordine, testo=r.testo, voce_id=r.voce_id, rarita_id=r.rarita_id,
                                   quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s,
                                   toglie=bool(r.toglie), **verso))
 
@@ -1416,7 +1417,7 @@ def _salva_ricompense(db: Session, righe: list[RicompensaIn], **verso) -> None:
         motivo = RC.durata_da_chiedere(db, v) if v is not None and r.durata_s is None and not r.toglie else ""
         if motivo:  # D284: ciò che il tipo di voce dice (uno status «finché l'origine lo mantiene»), mai un caso qui
             raise MissioneNonValida(f"«{v.nome}»: {motivo} Come ricompensa indica per quanto dura (D284).")
-        db.add(MissioneRicompensa(ordine=i, testo=testo, voce_id=r.voce_id, rarita=_rarita(r.rarita),
+        db.add(MissioneRicompensa(ordine=i, testo=testo, voce_id=r.voce_id, rarita_id=_rarita(db, r.rarita),
                                   quantita=r.quantita, per_ciascuno=r.per_ciascuno, durata_s=r.durata_s,
                                   toglie=r.toglie, **verso))
     db.flush()
@@ -2238,7 +2239,7 @@ def _offerta_api(db: Session, o: MissioneOfferta) -> dict:
             # D278: per un gruppo la decide il capogruppo (null = qualunque membro)
             "decide": _entita(db, "pg", capo.id) if capo is not None else None,
             "partecipazione_id": o.partecipazione_id, "nata_id": o.nata_id, "con_progresso": o.con_progresso,
-            "missione": ({"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_nome": rules.rarita_nome(m.rarita),
+            "missione": ({"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_id": m.rarita_id, "rarita_nome": rules.rarita_nome(m.rarita),
                           "descrizione": m.descrizione} if m is not None else None),
             "da": _entita(db, "pg", o.da_pg_id),
             "a": _entita(db, *_a_chi(db, o))}
@@ -2509,7 +2510,7 @@ class ContenutoMissione(BaseModel):
     pg_id: int
     titolo: str = Field(min_length=1, max_length=TITOLO_MAX)
     descrizione: str = Field("", max_length=DESCRIZIONE_MAX)
-    rarita: str | None = Field(None, max_length=20)
+    rarita: int | str | None = Field(None)  # D464: l'id, oppure la chiave o il nome
     livello_consigliato: int | None = Field(None, ge=1, le=LIVELLO_MAX)
 
 
@@ -2526,7 +2527,7 @@ def proponi(db: Session, user: User, contenuto: dict, motivazione: str = "") -> 
     pg = db.get(Character, c.pg_id)
     if pg is None or not accesso.vede(user, pg):
         raise NonPermesso()
-    _rarita_missione(c.rarita)
+    _rarita_missione(db, c.rarita)
     titolo = _titolo(c.titolo)
     testo = (f"{pg.name} si prende un incarico: «{titolo}»."
              + (f"\n{c.descrizione.strip()}" if c.descrizione.strip() else "")
@@ -2543,7 +2544,7 @@ def _esegui_proposta(db: Session, _tk: Ticket, c: ContenutoMissione) -> dict:
     pg = db.get(Character, c.pg_id)
     if pg is None:
         raise decisioni.DecisioneNonValida("Il personaggio non c'è più.")
-    if not (c.rarita or "").strip():  # D275
+    if c.rarita is None or (isinstance(c.rarita, str) and not c.rarita.strip()):  # D275
         raise decisioni.DecisioneNonValida("La missione proposta non ha una rarità: sceglila con «Accetta con modifiche» "
                                            "prima di accettarla (D275).")
     try:
