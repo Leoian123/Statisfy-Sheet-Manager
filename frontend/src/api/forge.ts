@@ -62,6 +62,9 @@ export interface ForgeMeta {
   favor: { v: number; name: string }[];
   against: { key: string; name: string; text: string; from_text?: boolean }[];
   spell_max_level: number;
+  /** D461: i numeri delle regole della magia che i testi d'aiuto della Forgia citano */
+  magia_regole?: { lancio_divisore: number; combinazione_tempo: number; ricarica_divisore: number; ricarica_minima: number;
+                   zona_sintonia: number };
   kinds: { key: ForgeKind; label: string }[];
   steps: Record<ForgeKind, string[]>;
   rarities: ForgeRarity[];

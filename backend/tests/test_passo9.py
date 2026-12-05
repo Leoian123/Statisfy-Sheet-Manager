@@ -419,14 +419,14 @@ def test_a_status_with_the_warning_flag_warns_the_master_when_it_expires(client,
     all_in = status_id("All In")
     with SessionLocal() as db:
         assert [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == all_in))] == []
-        assert db.get(Status, all_in).durata_suggerita_s == 10 * rules.TURNO_SECONDI
+        assert db.get(Status, all_in).durata_suggerita_s == 10 * rules.turno_secondi()
     r = client.post(S, json={"nome": "Presagio", "polarita": "cattivo", "flags": ["avvisa_scadenza"],
-                             "durata_suggerita_s": 10 * rules.TURNO_SECONDI}, headers=master)
+                             "durata_suggerita_s": 10 * rules.turno_secondi()}, headers=master)
     assert r.status_code == 201, r.text
     presagio = r.json()["id"]
     applica(client, master, did, presagio, perenne=False)  # la durata suggerita: 10 turni
     with SessionLocal() as db:
-        esito = SI.passa_tempo(db, db.get(Character, did), 10 * rules.TURNO_SECONDI)
+        esito = SI.passa_tempo(db, db.get(Character, did), 10 * rules.turno_secondi())
         db.commit()
         assert [x["nome"] for x in esito["scaduti"]] == ["Presagio"]
         [tk] = db.scalars(select(Ticket).where(Ticket.kind == "avviso")).all()
@@ -445,7 +445,7 @@ def test_a_status_with_the_warning_flag_warns_the_master_when_it_expires(client,
 def test_a_status_with_the_warning_flag_expiring_in_a_fight_warns_the_master(client, master):
     r = client.post(S, json={"nome": "Presagio", "polarita": "cattivo", "flags": ["avvisa_scadenza"]}, headers=master)
     assert r.status_code == 201, r.text
-    applica(client, master, 1, r.json()["id"], perenne=False, durata_s=rules.TURNO_SECONDI)  # un turno
+    applica(client, master, 1, r.json()["id"], perenne=False, durata_s=rules.turno_secondi())  # un turno
     sc = start(client, master, pg_ids=(1,))
     assert sc["state"]["ordine"][sc["state"]["turno"]] == "p1"
     r = client.post(f"/api/scontri/{sc['id']}/fine-turno", json={"version": sc["version"]}, headers=master)
@@ -509,7 +509,7 @@ def test_revision_constants_equal_the_app_seed():
     quelle di `titoli.SEED`. Turni e ricarica non cambiano."""
     rev, s = revisione(), titoli.SEED
     r39 = ScriptDirectory.from_config(_config()).get_revision("0039").module
-    assert rev.TURNO_SECONDI == rules.TURNO_SECONDI and rev.TURNI_ALL_IN == titoli.SEED_TURNI_ALL_IN == r39.TURNI_ALL_IN
+    assert rev.TURNO_SECONDI == rules.TURNO_SECONDI_SEME and rev.TURNI_ALL_IN == titoli.SEED_TURNI_ALL_IN == r39.TURNI_ALL_IN
     st = rev.SEED_STATUS
     assert {k: st[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s")} == \
         {k: s["status"][k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s")}

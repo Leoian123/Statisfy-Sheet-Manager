@@ -476,7 +476,7 @@ def test_revision_0027_constants_equal_the_app(client):
     rev = revisione()
     from app import models
     assert (rev.revision, rev.down_revision) == ("0027", "0026")
-    assert rev.X_PREDEFINITO == AB.X_PREDEFINITO and rev.CON_CICLI == PA.CON_SPECIALIZZAZIONI
+    assert rev.X_PREDEFINITO == AB.x_predefinito() and rev.CON_CICLI == PA.CON_SPECIALIZZAZIONI
     assert rev.CK_FUSO_IN in {str(c.sqltext) for c in models.PgAbilita.__table__.constraints if hasattr(c, "sqltext")}
     assert {rev.FK_PG, rev.FK_NPC} <= {c.name for c in models.PgAbilita.__table__.constraints}
 

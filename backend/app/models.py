@@ -1950,6 +1950,21 @@ class Rarita(Base):
     valore_oggetto: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
+class TabellaNomi(Base):
+    """**Una tabella di nomi del gioco** (D462, revisione 0106): un elenco con nome che prima era scritto nel codice
+    (scelta 5304): i gradi di potere, i profili del bottino, le zone magiche, le linee di potere, le metamagie, la
+    scala del favore. `chiave` è stabile (il programma la legge, l'import la indica), `nome` è ciò che si mostra,
+    `righe` l'elenco in ordine (JSON), con i campi che il programma legge per quella chiave (app/tabelle_nomi.py
+    `SCHEMI`, che le controlla). Solo app/tabelle_nomi.py la scrive; le funzioni pure la leggono dal quadro della
+    richiesta (app/quadro.py)."""
+    __tablename__ = "tabella_nomi"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chiave: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    nome: Mapped[str] = mapped_column(String(120), nullable=False)
+    righe: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+
+
 # I formati con cui una derivata si mostra (D412): un verbo del telaio (il frontend li sa scrivere)
 _FORMATI_DERIVATA = ("kg", "pct", "mult", "int", "int1", "dec", "permin")
 

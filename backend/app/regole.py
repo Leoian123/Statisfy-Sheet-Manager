@@ -33,6 +33,10 @@ Le regole:
 - `fusione_fonti_base` (seed 2, D446): quante fonti fonde un personaggio senza la capacità «fusione_ampia».
 - `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
   questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
+- **Le costanti diventate dati (D461, revisione 0106)**: `turno_secondi` (6), i valori del motore per chi non li
+  scrive (`motore_precisione` 75, `motore_evasione` 10, `motore_critico` 5, `motore_blocco`, `motore_difesa`,
+  `motore_difesa_magica` 0, `motore_molt_fisico`, `motore_molt_magico` 1, `motore_iniziativa` 10, `motore_arma_min` e
+  `motore_arma_max` 10), `abilita_x_predefinito` (10, D11) e `abilita_usi_per_ricarica` (1, D86).
 
 Nessuna funzione qui fa `commit`.
 """
@@ -177,6 +181,42 @@ NUMERI_DEL_GIOCO: dict[str, tuple] = {
     "incantesimo_danno_max": (30.0, 0.0, 1e6, "Scontro: danno massimo di un incantesimo per livello",
                               "…a questo × efficacia"),
 }
+# D461 (revisione 0106): le costanti che D410 aveva lasciato nel codice (scelta 5304) diventano regole: la durata del
+# turno, i valori del motore per chi non li scrive (le statistiche di combattimento e l'arma), il grado X di una voce
+# che non lo dice (D11) e gli usi per ricarica (D86). {chiave: (seed, min, max, nome, descrizione)}; il seed è il
+# valore di prima, così niente cambia finché il Master non li tocca.
+COSTANTI_COME_DATI: dict[str, tuple] = {
+    "turno_secondi": (6.0, 1.0, 86400.0, "Tempo: durata di un turno di scontro",
+                      "Quanti secondi di tempo di gioco dura un turno di scontro (D15): le durate e le ricariche in "
+                      "turni, la rigenerazione di un turno, l'orologio che avanza con i round"),
+    "motore_precisione": (75.0, 0.0, 10000.0, "Scontro: precisione di chi non la scrive",
+                          "La precisione di un combattente che non ha una statistica che la dica"),
+    "motore_evasione": (10.0, 0.0, 10000.0, "Scontro: evasione di chi non la scrive",
+                        "L'evasione di un combattente che non ha una statistica che la dica"),
+    "motore_critico": (5.0, 0.0, 100.0, "Scontro: critico di chi non lo scrive",
+                       "La probabilità di critico di un combattente che non ha una statistica che la dica"),
+    "motore_blocco": (0.0, 0.0, 100.0, "Scontro: blocco di chi non lo scrive",
+                      "La probabilità di blocco di un combattente che non ha una statistica che la dica"),
+    "motore_difesa": (0.0, 0.0, 1e6, "Scontro: difesa di chi non la scrive",
+                      "La difesa di un combattente che non ha una statistica che la dica"),
+    "motore_difesa_magica": (0.0, 0.0, 1e6, "Scontro: difesa magica di chi non la scrive",
+                             "La difesa magica di un combattente che non ha una statistica che la dica"),
+    "motore_molt_fisico": (1.0, 0.0, 10000.0, "Scontro: moltiplicatore fisico di chi non lo scrive",
+                           "Il moltiplicatore del danno fisico di un combattente che non ha una statistica che lo dica"),
+    "motore_molt_magico": (1.0, 0.0, 10000.0, "Scontro: moltiplicatore magico di chi non lo scrive",
+                           "Il moltiplicatore del danno magico di un combattente che non ha una statistica che lo dica"),
+    "motore_iniziativa": (10.0, 0.0, 10000.0, "Scontro: iniziativa di chi non la scrive",
+                          "L'iniziativa di un combattente che non ha una statistica che la dica"),
+    "motore_arma_min": (10.0, 0.0, 1e6, "Scontro: arma di chi non ne ha, minimo",
+                        "Il danno minimo dell'attacco base di un combattente senza un'arma scritta"),
+    "motore_arma_max": (10.0, 0.0, 1e6, "Scontro: arma di chi non ne ha, massimo",
+                        "Il danno massimo dell'attacco base di un combattente senza un'arma scritta"),
+    "abilita_x_predefinito": (10.0, 1.0, 1000.0, "Abilità: grado X di partenza",
+                              "Il grado X (la fine del ciclo) di una voce che non ne indica uno (D11)"),
+    "abilita_usi_per_ricarica": (1.0, 1.0, 1000.0, "Abilità: usi per ricarica",
+                                 "Quante volte si usa un'abilità prima che vada in ricarica, finché un modificatore "
+                                 "non lo cambia (D86)"),
+}
 _NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
               "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
@@ -278,6 +318,8 @@ REGOLE: dict[str, dict] = {
            "descrizione": _NOMI_EXP[k][1] + " (D408, Progressione §2)."} for k, v in EXP.items()},
     **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D410)."}
        for k, (v, mn, mx, nome, descr) in NUMERI_DEL_GIOCO.items()},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D461)."}
+       for k, (v, mn, mx, nome, descr) in COSTANTI_COME_DATI.items()},
 }
 
 

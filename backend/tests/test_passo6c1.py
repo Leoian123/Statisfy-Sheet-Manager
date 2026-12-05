@@ -295,7 +295,7 @@ def test_cooldowns_do_not_depend_on_how_time_is_split_and_end_turn_counts_once(c
     assert insieme == a_pezzi == [("C", 40)]  # 40 s: ancora 7 turni
     with SessionLocal() as db:  # la fine turno è il tempo di un turno: ogni ricarica scala di uno, una volta sola
         k = nuove(db)
-        assert RIC.passa(db, k, rules.TURNO_SECONDI) == ["B"]
+        assert RIC.passa(db, k, rules.turno_secondi()) == ["B"]
         assert [(r["name"], r["turns"]) for r in RIC.di(db, k)] == [("A", 2), ("C", 9)]
         db.rollback()
     assert [n for n, _ in tempo.REAZIONI] == ["rigenerazione", "durata_status", "ricariche"]

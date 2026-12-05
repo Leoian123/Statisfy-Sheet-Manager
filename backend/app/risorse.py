@@ -301,7 +301,7 @@ def imposta_aspetto(db: Session, risorsa: Risorsa, aspetto: str) -> None:
 
 
 def imposta_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int, *, base: float = 0,
-                          termini: list[dict] | None = None, ogni_secondi: int = rules.TURNO_SECONDI,
+                          termini: list[dict] | None = None, ogni_secondi: int | None = None,
                           chiave: str | None = None, etichetta: str | None = None, unita: str = "",
                           fonte: str | None = None) -> RisorsaRigenerazione:
     """Regola di rigenerazione della risorsa in un contesto (una sola per contesto): la crea o la sostituisce.
@@ -309,6 +309,8 @@ def imposta_rigenerazione(db: Session, risorsa: Risorsa, contesto_id: int, *, ba
     `ogni_secondi`», applicato al tempo trascorso (D38). Può essere negativa: la risorsa si disperde (D43)."""
     if db.get(Contesto, contesto_id) is None:
         raise RisorsaNonValida(f"Contesto sconosciuto (id {contesto_id}).")
+    if ogni_secondi is None:  # D461: un turno, la regola `turno_secondi`
+        ogni_secondi = rules.turno_secondi()
     if not isinstance(ogni_secondi, int) or isinstance(ogni_secondi, bool) or ogni_secondi <= 0:
         raise RisorsaNonValida("«Ogni quanti secondi» è un intero maggiore di zero.")
     g = next((x for x in risorsa.rigenerazioni if x.contesto_id == contesto_id), None)
@@ -549,7 +551,7 @@ def assicura_seed(db: Session) -> None:
         for i, ogni, (b, lista_r), chiave, etichetta, unita in s["regen"]:
             if i < len(ctx):
                 imposta_rigenerazione(db, r, ctx[i], base=b, termini=termini(lista_r, r.voce_id),
-                                      ogni_secondi=ogni or rules.TURNO_SECONDI, chiave=chiave, etichetta=etichetta,
+                                      ogni_secondi=ogni or rules.turno_secondi(), chiave=chiave, etichetta=etichetta,
                                       unita=unita)
 
 
@@ -887,7 +889,7 @@ def pubbliche(db: Session, ri: dict) -> list[dict]:
         out.append({"id": r["id"], "code": r["code"], "codice": r["codice"], "name": r["name"], "colore": r["colore"],
                     "di_sistema": r["di_sistema"], "value": val[r["code"]], "max": mx(r["id"]),
                     "aspetto": r["aspetto"],
-                    "turno": rules.clean(rules.regen_gain(rules.regen_per_tick(ri, g, mx), g["ogni"], rules.TURNO_SECONDI)) if g else None})
+                    "turno": rules.clean(rules.regen_gain(rules.regen_per_tick(ri, g, mx), g["ogni"], rules.turno_secondi())) if g else None})
     return out
 
 

@@ -428,11 +428,11 @@ def _salva(db: Session, s: Scontro, state: dict, before: dict | None, utente: in
     tabelle presa da `pull` (D228)."""
     tabelle = state.get("_tabelle")
     push(db, state, utente, caricati, scontro_id=s.id)
-    # D261: ogni round passato è tempo del tavolo (6 secondi, `rules.TURNO_SECONDI`): l'orologio della campagna avanza
+    # D261: ogni round passato è tempo del tavolo (un turno, `rules.turno_secondi()`: 6 secondi nel seme, D461): l'orologio della campagna avanza
     round_passati = int(rules.num(state.get("round")) or 1) - int(rules.num((before or {}).get("round")) or 1)
     passati = 0
     if before is not None and round_passati > 0:
-        passati = round_passati * rules.TURNO_SECONDI
+        passati = round_passati * rules.turno_secondi()
         tempo.avanza_orologio(db, passati)
         # D388: i combattenti hanno vissuto quei turni nello scontro: chi li legge dopo non li fa rivivere
         tempo.ha_vissuto(db, [c.portatore for c in (caricati if caricati is not None else PM.caricati_di(db, state))])
@@ -473,7 +473,7 @@ def _esegui_combinazione(db: Session, tk, c: status.ContenutoCombinazione) -> di
         if definizione is None:
             raise decisioni.DecisioneNonValida("Il risultato non è uno status del catalogo.")
         if durata is None:  # la durata suggerita dello status, altrimenti un turno come la trasformazione a soglia
-            durata = definizione["durata_suggerita_s"] or rules.TURNO_SECONDI
+            durata = definizione["durata_suggerita_s"] or rules.turno_secondi()
     else:
         durata = 0
     chi = c.portatore()
@@ -571,12 +571,12 @@ def _turni_finiti(prima: dict, dopo: dict) -> list[str]:
 
 def _cariche_a_fine_turno(db: Session, state: dict, chi: list[str]) -> None:
     """D166 con D73: la carica sull'istanza di un oggetto si ricarica come ogni ricarica, anche dentro uno scontro: a
-    ogni fine turno del portatore passano 6 secondi (`rules.TURNO_SECONDI`), come per le sue ricariche lunghe."""
+    ogni fine turno del portatore passa un turno (`rules.turno_secondi()`, D461), come per le sue ricariche lunghe."""
     for cid in chi:
         cb = (state.get("combattenti") or {}).get(cid)
         p = SI.portatore(db, status.portatore_di(cb)) if cb is not None and status.portatore_di(cb) else None
         if p is not None:
-            oggetti.passa_cariche(db, p, rules.TURNO_SECONDI)
+            oggetti.passa_cariche(db, p, rules.turno_secondi())
 
 
 def _bersagli(state: dict, ids: list[str]) -> list[dict]:

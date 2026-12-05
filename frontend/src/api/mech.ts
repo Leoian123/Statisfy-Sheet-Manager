@@ -114,6 +114,8 @@ export interface MechVocabulary {
   damage_types: string[]; tests: Record<string, string>; scales: Record<string, string>; timings: Record<MechTiming, string>;
   actions: Record<MechActionSlot, string>; durations: Record<MechDuration, string>; resources: Record<string, string>;
   cd_units: Record<string, string>; cd_max?: number; kinds: Record<MechKind, string>; max_effects: number;
+  /** D461: la durata di un turno di scontro, in secondi (la regola `turno_secondi`). */
+  turno_secondi?: number;
   status: { status: Record<string, StatusDef>; modifiers: Record<string, string> };
   /** D368: ogni altra voce, per id */
   voci: VociMech;

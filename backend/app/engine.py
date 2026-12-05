@@ -100,7 +100,7 @@ from . import tipi_danno as TD
 from . import applicazione as AP
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
-from .rules import TURNO_SECONDI, durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step
+from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
 from .rules import regola, tetti as rules_tetti
 
 def con_tetto() -> frozenset[str]:
@@ -756,7 +756,7 @@ def scadenze(c: dict, secondi: int) -> list[dict]:
     return scaduti
 
 
-# Reazioni al tempo che passa a fine turno (TURNO_SECONDI), nell'ordine in cui si applicano: ognuna riceve il
+# Reazioni al tempo che passa a fine turno (`turno_secondi()`, D461), nell'ordine in cui si applicano: ognuna riceve il
 # combattente e i secondi, e ritorna gli status che ha fatto terminare.
 REAZIONI_TURNO = [rigenera, scadenze]
 
@@ -1260,7 +1260,7 @@ def amount(ctx: Ctx, key: str, eff, src: dict, tgt: dict, ab: dict | None, label
     elif b == "arma":
         # D456: l'attacco di un'arma colpisce con la sua arma (il danno base dell'oggetto); ogni altra abilità con
         # l'arma di chi agisce (quella pronta, oppure la regola del suo livello)
-        lo, hi = ((ab or {}).get("arma") or src.get("arma") or [10, 10])[:2]
+        lo, hi = ((ab or {}).get("arma") or src.get("arma") or arma_predefinita())[:2]
     elif b == "pct_hp":
         who = src if f.di == "se" else tgt
         base = {"max": num(who.get("hp_max")), "attuale": num(who.get("hp")),
@@ -1667,7 +1667,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         durata_s = 0
     if finche_origine:
         turni, durata_s = 0, 0
-    secondi = max(0, int(durata_s if durata_s is not None else turni * TURNO_SECONDI))
+    secondi = max(0, int(durata_s if durata_s is not None else turni * turno_secondi()))
     if durata_s is not None:
         turni = ST.turni_di(secondi)
     tab = catalogo(ctx.s)
@@ -1820,7 +1820,7 @@ def proponi_combinazione(ctx: Ctx, tgt: dict, st: dict):
 
 
 def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultato_id: int | None,
-            durata_s: int = TURNO_SECONDI, valore: float = 0) -> dict:
+            durata_s: int | None = None, valore: float = 0) -> dict:
     """Esegue una combinazione accettata (D12) con le operazioni di base: toglie i due status e applica il risultato
     per `durata_s` secondi (0 = finché non viene rimosso). **Risultato vuoto (D122)**: i due status si tolgono e
     basta. Se il combattente non li ha più entrambi non cambia nulla e lo dice."""
@@ -1841,7 +1841,8 @@ def combina(state: dict, cid: str, presente_id: int, in_arrivo_id: int, risultat
         ctx.log_status(via, f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si annullano.", None)
         return {"esito": "ok"}
     ctx.log_status(via, f"{c['nome']}: {' + '.join(dict.fromkeys(x['nome'] for x in via))} si combinano.", None)
-    add_status(ctx, c, c, risultato_id, durata_s=durata_s, valore=valore, nascosto=nascosti(*via))
+    add_status(ctx, c, c, risultato_id, durata_s=turno_secondi() if durata_s is None else durata_s, valore=valore,
+               nascosto=nascosti(*via))
     return {"esito": "ok"}
 
 
@@ -2285,8 +2286,8 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             "id": cid, "nome": evocato, "specie_id": TD.voce_di(a.nome), "rif": f"evocazione:{cid}",
             "lato": src["lato"], "hp": a.hp, "hp_max": a.hp,
             "mp": 0, "mp_max": 0, "sp": 0, "sp_max": 0, "vivo": True, "tipo": "evocazione", "taglia": "Normale",
-            "stat": {"precisione": stat(src, "precisione", ctx.s), "evasione": 10, "critico": 5, "blocco": 0, "difesa": 0,
-                     "difesaMag": 0, "moltFis": 1, "moltMag": 1, "iniziativa": stat(src, "iniziativa", ctx.s)},
+            "stat": {**default_stats(), "precisione": stat(src, "precisione", ctx.s),  # D461: il resto dalle regole
+                     "iniziativa": stat(src, "iniziativa", ctx.s)},
             "arma": list(dmg), "posizione": src.get("posizione", "Mischia"), "status": [], "cooldown": {},
             "usi": {}, "contatori": {}, "storico": [], "mantenuti": [],
             "azioni": {"principale": 0, "bonus": 0, "reazione": 0},
@@ -2540,7 +2541,7 @@ def new_id(s: dict, prefix: str) -> str:
 
 
 def basic_attack(arma: list, tipo: str = "fisico", nome: str = "Attacco") -> dict:
-    lo, hi = (arma + [arma[0]])[:2] if arma else (10, 10)
+    lo, hi = (arma + [arma[0]])[:2] if arma else arma_predefinita()
     m = {"tipo": "attacco", "azione": "principale", "etichette": ["Arma"],
          "effetti": [{"azione": {"op": "danno"}, "formula": {"base": "intervallo", "min": lo, "max": hi,
                                                             "molt": "moltFis", "tipo": tipo}}]}
@@ -3238,7 +3239,7 @@ def end_turn_of(ctx: Ctx, c: dict):
             run_effects(ctx, c, effs, [], {**ab, "_m": m}, f"fine.{kid(ab)}", False, only_event=None)
     gone: list[dict] = []
     for reazione in REAZIONI_TURNO:  # a fine turno passa il tempo di un turno, per chiunque sia il combattente
-        gone += reazione(c, TURNO_SECONDI)
+        gone += reazione(c, turno_secondi())
     if gone:
         ctx.log_nomi(gone, f"Terminati su {c['nome']}: ", ".")
         # chi salva lo scontro decide se una scadenza avvisa il Master (flag della definizione: status_istanze)
@@ -3252,7 +3253,7 @@ def end_turn_of(ctx: Ctx, c: dict):
             _ricarica_finita(c, k)
     for k in list((c.get("ricarica_lunga") or {}).keys()):  # D73: un turno è tempo di gioco che passa
         # a zero la chiave resta: chi salva lo scontro toglie la ricarica dal personaggio e poi la chiave
-        c["ricarica_lunga"][k] = max(0.0, num(c["ricarica_lunga"][k]) - TURNO_SECONDI)
+        c["ricarica_lunga"][k] = max(0.0, num(c["ricarica_lunga"][k]) - turno_secondi())
         if c["ricarica_lunga"][k] <= 0:
             _ricarica_finita(c, k)
     for mt in list(c.get("mantenuti") or []):
@@ -3356,8 +3357,24 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
     return {"esito": "ok", "tiri": rolls}
 
 
-DEFAULT_STATS = {"precisione": 75, "evasione": 10, "critico": 5, "blocco": 0, "difesa": 0, "difesaMag": 0,
-                 "moltFis": 1, "moltMag": 1, "iniziativa": 10}
+# D461 (revisione 0106): i valori di un combattente che non li scrive sono regole (`motore_<statistica>`): le chiavi
+# sono il vocabolario del motore (mech.STAT_COMBATTIMENTO), i numeri sono dati
+_REGOLA_STAT = {"precisione": "motore_precisione", "evasione": "motore_evasione", "critico": "motore_critico",
+                "blocco": "motore_blocco", "difesa": "motore_difesa", "difesaMag": "motore_difesa_magica",
+                "moltFis": "motore_molt_fisico", "moltMag": "motore_molt_magico", "iniziativa": "motore_iniziativa"}
+
+
+def default_stats() -> dict:
+    """Le statistiche di combattimento di chi non le scrive (D461): {statistica: valore della sua regola}."""
+    from .rules import clean
+    return {k: clean(regola(r)) for k, r in _REGOLA_STAT.items()}
+
+
+def arma_predefinita() -> list:
+    """L'arma di chi non ne ha una scritta (D461): [regola `motore_arma_min`, regola `motore_arma_max`]."""
+    from .rules import clean
+    return [clean(regola("motore_arma_min")), clean(regola("motore_arma_max"))]
+
 
 
 def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: float = 0,
@@ -3371,12 +3388,12 @@ def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: f
     e a fine turno non rigenera nulla (creature ed evocazioni di oggi)."""
     a = list(abilita or [])
     if attacco_base and not any(x.get("nome", "").lower() == "attacco" for x in a):
-        a.insert(0, basic_attack(list(arma or [10, 10])))
+        a.insert(0, basic_attack(list(arma or arma_predefinita())))
     c = {"id": cid, "nome": nome, "rif": rif or cid, "lato": lato, "vivo": True, "tipo": tipo, "taglia": taglia,
          "hp": hp if hp_cur is None else min(hp, hp_cur), "hp_max": hp,
          "mp": mp if mp_cur is None else min(mp, mp_cur), "mp_max": mp,
          "sp": sp if sp_cur is None else min(sp, sp_cur), "sp_max": sp,
-         "stat": {**DEFAULT_STATS, **(stat_vals or {})}, "arma": list(arma or [10, 10]), "posizione": posizione,
+         "stat": {**default_stats(), **(stat_vals or {})}, "arma": list(arma or arma_predefinita()), "posizione": posizione,
          "resistenze": dict(resistenze or {}), "status": [], "cooldown": {}, "usi": {}, "contatori": {},
          "storico": [], "mantenuti": [], "azioni": {"principale": 1, "bonus": 1, "reazione": 1}, "abilita": a}
     if risorse:

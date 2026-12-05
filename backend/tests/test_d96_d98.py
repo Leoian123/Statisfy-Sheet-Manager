@@ -335,7 +335,7 @@ def test_d97_in_a_fight_cooldown_and_uses_stay_with_the_fighter_who_loses_the_ab
     tolte, p1["abilita"] = p1["abilita"], []                              # la fonte se ne va: le abilità spariscono
     E.end_turn_of(E.Ctx(s, None, None), p1)                               # il tempo passa lo stesso
     assert p1["cooldown"] == {"voce:40": 1} and p1["usi_ricarica"] == {"voce:40": 1, "voce:42": 1}
-    assert p1["ricarica_lunga"] == {"voce:42": GIORNO - rules.TURNO_SECONDI}
+    assert p1["ricarica_lunga"] == {"voce:42": GIORNO - rules.turno_secondi()}
     p1["abilita"] = tolte                                                 # la fonte torna: tutto è dov'era
     assert _pubblica(s) == (2, 1) and _pubblica(s, "ist:7") == (2, 1)
     _agisci(s)

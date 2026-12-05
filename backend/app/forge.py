@@ -909,7 +909,7 @@ def spell_compute(d: dict, ctx: dict) -> dict:
         "char": {**char_brief(c), "mp": c["derived"].get("mp", 0), "molt_mag": c["derived"].get("moltMag", 1),
                  "mage": bool(c.get("incantatore"))} if c else None,
         "name_taken": name_taken(ctx, "spells", d.get("name")),
-        "ley_surge": next((x["surge"] for x in R.LEY_LINES if x["v"] == A["V"]["L"]["ley"]), 0),
+        "ley_surge": next((x["surge"] for x in R.ley_lines() if x["v"] == A["V"]["L"]["ley"]), 0),
     }
 
 

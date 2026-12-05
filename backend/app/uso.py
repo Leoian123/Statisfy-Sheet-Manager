@@ -733,7 +733,7 @@ def ricarica_improvvisata(db: Session, p: Portatore, d: Mapping) -> tuple[str, i
             return chiave, 0, False
         if MECH.cd_lunga(cd):
             return chiave, int(resto), True
-        return chiave, -(-int(resto) // rules.TURNO_SECONDI), False
+        return chiave, -(-int(resto) // rules.turno_secondi()), False
     return chiave, 0, False
 
 

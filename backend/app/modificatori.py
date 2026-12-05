@@ -266,7 +266,7 @@ def _riga(db: Session, g: Any, *, valore_istanza: bool) -> dict:
         a = db.get(Abilita, _id(g.get("abilita_id"), "l'abilità"))
         if a is None:  # D113 §13.1: anche una passiva ha usi per ricarica (scudo, salvavita)
             raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono quelli di un'abilità del catalogo.")
-        if tipo == "imposta" and out["valore"] is not None and out["valore"] < calcolo.USI_PER_RICARICA:
+        if tipo == "imposta" and out["valore"] is not None and out["valore"] < 1:
             raise ModificatoreNonValido("Modificatore: gli usi per ricarica sono almeno 1.")
         out["abilita_id"] = a.voce_id
     elif b == COSTO:  # D112: il costo dell'azione in corso; senza risorsa vale per ogni costo

@@ -25,10 +25,12 @@ regole del Master. Mai PG, PNG, istanze, scontri, missioni: un test controlla ch
      "regole": {chiave: numero},
      "rarita": [{"chiave", "nome", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",
                  "valore_oggetto"?}],
-     "derivate": [{"chiave", "nome", "formato", "formula", "parametri", "tetto", …}]}
+     "derivate": [{"chiave", "nome", "formato", "formula", "parametri", "tetto", …}],
+     "tabelle": [{"chiave", "nome", "righe": [{…}]}]}
 
-La scala delle rarità (D413) e le derivate (D412) viaggiano per chiave, come le regole: l'import le crea o le
-aggiorna (le rarità per prime, perché le voci le indicano), mai le toglie.
+La scala delle rarità (D413), le derivate (D412) e le tabelle di nomi (D462: gradi di potere, profili del bottino,
+zone magiche, linee di potere, metamagie, scala del favore) viaggiano per chiave, come le regole: l'import le crea o
+le aggiorna (le rarità per prime, perché le voci le indicano), mai le toglie.
 
 Le colonne hanno i nomi del DB; una colonna che indica una voce vale un riferimento, una formula vale la formula
 intera (`{"base", "fonte", "termini": [...]}`). Dentro i campi JSON (la meccanica di un'abilità) un `voce:<id>` e
@@ -52,6 +54,7 @@ from sqlalchemy.orm import Session
 from . import catalogo, mech, modificatori, regole
 from . import derivate as DV
 from . import rarita as RA
+from . import tabelle_nomi as TN
 from .db import Base
 from .models import _STATI_VOCE, _TIPI_VOCE
 
@@ -101,7 +104,8 @@ SATELLITI = {
 }
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.
-ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola", "rarita", "derivata")
+ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazione", "regola", "rarita", "derivata",
+         "tabella_nomi")
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
 FUORI = frozenset((
@@ -352,13 +356,13 @@ def esporta(db: Session) -> dict:
     e = _Esporta(db)
     return {"formato": FORMATO, "versione": VERSIONE, "esportato_at": _ora(), "voci": e.voci(),
             "combinazioni_status": e.combinazioni(), "regole": e.regole(), "rarita": RA.esporta(db),
-            "derivate": DV.esporta(db)}
+            "derivate": DV.esporta(db), "tabelle": TN.esporta(db)}
 
 
 def uguali(a: dict, b: dict) -> bool:
     """Due export dicono lo stesso catalogo (salvo gli id e la data)."""
     return all(_senza_id(a.get(k)) == _senza_id(b.get(k))
-               for k in ("voci", "combinazioni_status", "regole", "rarita", "derivate"))
+               for k in ("voci", "combinazioni_status", "regole", "rarita", "derivate", "tabelle"))
 
 
 # ---------------------------------------------------------------- import
@@ -398,6 +402,7 @@ class _Importa:
         self.regole_out: list[dict] = []
         self.rarita_out: list[dict] = []
         self.derivate_out: list[dict] = []
+        self.tabelle_out: list[dict] = []
         self.combinazioni = {"nuove": 0, "gia": 0}
         self.errori: list[str] = []
         self.statistiche_nuove: list[int] = []
@@ -415,7 +420,7 @@ class _Importa:
         if dati.get("versione") != VERSIONE:
             raise FileNonValido(f"Versione del formato non supportata: {dati.get('versione')!r} (questa è la {VERSIONE}).")
         for k, tipo in (("voci", list), ("combinazioni_status", list), ("regole", dict), ("rarita", list),
-                        ("derivate", list)):
+                        ("derivate", list), ("tabelle", list)):
             if k in dati and not isinstance(dati[k], tipo):
                 raise FileNonValido(f"«{k}» deve essere {'un elenco' if tipo is list else 'un oggetto'}.")
         if len(dati.get("voci") or []) > VOCI_MAX:
@@ -782,6 +787,8 @@ class _Importa:
         self._regole()
         self.voce_in_corso = "derivate"
         self._per_chiave("derivate", DV.imposta, (DV.FormulaNonValida,), self.derivate_out, "Derivata")
+        self.voce_in_corso = "tabelle di nomi"
+        self._per_chiave("tabelle", TN.imposta, (TN.TabellaNonValida,), self.tabelle_out, "Tabella di nomi")
         for sid in self.statistiche_nuove:
             if sid in self.ix.per_id:
                 modificatori.copri_statistica(self.db, sid)
@@ -877,11 +884,11 @@ class _Importa:
                                     ("invariata" if prima == dopo else "aggiorna"), "da": prima, "a": dopo})
 
     def _per_chiave(self, sezione: str, imposta: Callable, errori: tuple, out: list[dict], nome: str) -> None:
-        """Le righe di una sezione per chiave (rarità, derivate): ognuna in un savepoint."""
+        """Le righe di una sezione per chiave (rarità, derivate, tabelle di nomi): ognuna in un savepoint."""
         for x in self.file.get(sezione) or []:
             chiave = x.get("chiave") if isinstance(x, dict) else None
             if isinstance(x, dict) and self.modo == "salta":
-                esiste = (RA.esporta if sezione == "rarita" else DV.esporta)(self.db)
+                esiste = {"rarita": RA.esporta, "derivate": DV.esporta, "tabelle": TN.esporta}[sezione](self.db)
                 if any(r["chiave"] == chiave for r in esiste):
                     out.append({"chiave": chiave, "esito": "salta"})
                     continue
@@ -908,9 +915,11 @@ class _Importa:
                           "regole": sum(1 for r in self.regole_out if r["esito"] in ("crea", "aggiorna")),
                           "combinazioni": self.combinazioni["nuove"], "errori": len(errori),
                           "rarita": sum(1 for r in self.rarita_out if r["esito"] in ("crea", "aggiorna")),
-                          "derivate": sum(1 for r in self.derivate_out if r["esito"] in ("crea", "aggiorna"))},
+                          "derivate": sum(1 for r in self.derivate_out if r["esito"] in ("crea", "aggiorna")),
+                          "tabelle": sum(1 for r in self.tabelle_out if r["esito"] in ("crea", "aggiorna"))},
             "voci": self.voci_out, "abbozzi": self.abbozzi, "non_trovate": self.non_trovate,
-            "regole": self.regole_out, "rarita": self.rarita_out, "derivate": self.derivate_out, "errori": errori,
+            "regole": self.regole_out, "rarita": self.rarita_out, "derivate": self.derivate_out,
+            "tabelle": self.tabelle_out, "errori": errori,
         }
 
 

@@ -50,7 +50,6 @@ from . import catalogo, decisioni, dei, etichette, memo, sfere
 from . import modificatori as MOD
 from . import tipi_danno as TD
 from . import rules
-from .rules import TURNO_SECONDI
 from .models import (_POLARITA_STATUS, Status, StatusAllaScadenza, StatusCombinazione, StatusGenitore, Ticket, User,
                      VoceAlias)
 
@@ -177,7 +176,7 @@ SEED_AGGIUNTE = {"Invisibile": {"flags": ["invisibilita"]}, "Forma": {"unibile":
                  "Spine": {"tipo": "fisico"}}
 # D47: durate suggerite di partenza, in secondi (un turno di scontro = 6 s). Chi non compare non ne ha: resta finché
 # non viene rimosso (Forma, Salvavita, Neutrale). Valori provvisori (D26).
-_T = TURNO_SECONDI
+_T = rules.TURNO_SECONDI_SEME  # i dati del seme sono in secondi: un turno di partenza (D461)
 SEED_DURATE = {
     "Veleno": 3 * _T, "Bruciatura": 3 * _T, "Sanguinamento": 3 * _T, "Rigenerazione": 3 * _T,
     "Gelo": 3 * _T, "Congelato": 1 * _T,
@@ -372,9 +371,9 @@ def _ramo(genitori: Mapping, dichiarati: Mapping) -> dict:
 # ---------------------------------------------------------------- durate (D15) e portatori
 
 def turni_di(durata_s) -> int:
-    """Come si mostra una durata in combattimento: turni = secondi / 6, per eccesso (8 secondi sono ancora due fine
+    """Come si mostra una durata in combattimento: turni = secondi / la durata del turno (D461), per eccesso (8 secondi sono ancora due fine
     turno). 0 = perenne, finché non viene rimosso."""
-    return 0 if not durata_s else max(1, -(-int(durata_s) // TURNO_SECONDI))
+    return 0 if not durata_s else max(1, -(-int(durata_s) // rules.turno_secondi()))
 
 
 def durata_di(st: Mapping) -> int | None:
@@ -382,7 +381,7 @@ def durata_di(st: Mapping) -> int | None:
     passo 6b ha solo i turni."""
     if "durata_s" in st:
         return int(st["durata_s"]) if st["durata_s"] else None
-    return int(st.get("turni") or 0) * TURNO_SECONDI or None
+    return int(st.get("turni") or 0) * rules.turno_secondi() or None
 
 
 def imposta_durata(st: dict, durata_s) -> None:

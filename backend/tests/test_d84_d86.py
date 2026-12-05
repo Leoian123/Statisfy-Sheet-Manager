@@ -201,7 +201,7 @@ def test_d84_a_number_of_the_sheet_is_not_a_specialization(client, master):
 # ================================================================ D86: la ricarica è dell'abilità
 
 def test_the_number_of_uses_per_cooldown_is_one_without_a_modifier_and_follows_d17():
-    assert calcolo.USI_PER_RICARICA == 1 and calcolo.usi_per_ricarica()["usi"] == 1 == calcolo.usi_per_ricarica([])["usi"]
+    assert calcolo.usi_per_ricarica_base() == 1 and calcolo.usi_per_ricarica()["usi"] == 1 == calcolo.usi_per_ricarica([])["usi"]
 
     def m(tipo, valore, effetto="permanente", ordine=0, abilita_id=7):
         return {"tipo": tipo, "valore": valore, "effetto": effetto, "ordine": ["", ordine], "bersaglio_tipo": "usi_ricarica",
@@ -431,7 +431,7 @@ def test_d86_the_cooldown_stays_with_the_character_when_the_ability_goes_and_com
     assert [x for x in scheda(client, master)["combat"]["cooldowns"] if x.get("abilita_id") == dardo] == []
     fine_turno(client, master)
     d3 = dai(client, master, dardo)["id"]
-    assert lista(client, master)[d3]["ricarica_secondi"] == 86400 - rules.TURNO_SECONDI
+    assert lista(client, master)[d3]["ricarica_secondi"] == 86400 - rules.turno_secondi()
     assert "manca ancora" in usa(client, master, d3, atteso=422)["detail"]
 
 

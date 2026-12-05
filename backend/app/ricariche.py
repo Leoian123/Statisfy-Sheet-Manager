@@ -58,7 +58,6 @@ from . import pg_abilita as PA
 from .models import PassivaSpesa, Ricarica
 
 Portatore = PA.Portatore
-TURNO = MECH.TURNO_SECONDI
 
 
 def _righe(db: Session, p: Portatore) -> list[Ricarica]:
@@ -112,7 +111,7 @@ def _nome(db: Session, abilita_id: int) -> str:
 
 def turni(secondi: float) -> int:
     """I turni di scontro che mancano, per eccesso: ciò che la plancia mostra per una ricarica a turni."""
-    return int(math.ceil(float(secondi) / TURNO))
+    return int(math.ceil(float(secondi) / MECH.turno_secondi()))
 
 
 def imposta(db: Session, p: Portatore, abilita_id: int, secondi: float, *, lunga: bool = False, usi: int = 0) -> None:

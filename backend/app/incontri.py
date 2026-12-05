@@ -125,7 +125,7 @@ def per_lo_scontro(db: Session, e: ForgeEntry, creata_da: int | None, k: int = 0
 
 
 def turno_successivo(db: Session, e: ForgeEntry) -> tuple[int, list[dict]]:
-    """«Turno successivo» (D237): passano 6 secondi (`rules.TURNO_SECONDI`) nel contesto del turno di scontro, con
+    """«Turno successivo» (D237): passa un turno (`rules.turno_secondi()`, la regola di D461: 6 secondi nel seme) nel contesto del turno di scontro, con
     `tempo.avanza_tempo`, per i PG del gruppo dell'incontro e i suoi esemplari vivi: status a turni, danni e cure a
     turno, ricariche. Gli inneschi di inizio e fine turno non scattano: non è uno scontro (D221). Se è aperto uno
     scontro da questo incontro, i turni li conta lo scontro. Ritorna (il nuovo turno, gli esiti del tempo)."""
@@ -141,8 +141,8 @@ def turno_successivo(db: Session, e: ForgeEntry) -> tuple[int, list[dict]]:
     pg = [c for c in (db.get(Character, int(i)) for i in (e.data or {}).get("party") or [] if str(i).isdigit())
           if c is not None]
     chi = pg + [x for x in esemplari(db, e) if x.viva]
-    esiti = tempo.avanza_tempo(db, chi, rules.TURNO_SECONDI, ctx) if chi else []
-    tempo.avanza_orologio(db, rules.TURNO_SECONDI)  # D261: un turno dell'incontro è tempo del tavolo
+    esiti = tempo.avanza_tempo(db, chi, rules.turno_secondi(), ctx) if chi else []
+    tempo.avanza_orologio(db, rules.turno_secondi())  # D261: un turno dell'incontro è tempo del tavolo
     live = _live(e)
     live["turn"] = int(live.get("turn") or 1) + 1
     LF.imposta_live(db, e, live)

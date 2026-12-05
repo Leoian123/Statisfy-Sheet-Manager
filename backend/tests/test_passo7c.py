@@ -485,7 +485,7 @@ def test_summon_and_stat_change_reach_the_engine_by_id(client, master):
 
 def test_combat_statistics_are_the_engine_closed_vocabulary():
     from app import mech as MECH
-    assert set(MECH.STAT_COMBATTIMENTO) == set(E.DEFAULT_STATS)
+    assert set(MECH.STAT_COMBATTIMENTO) == set(E.default_stats())
 
 
 def test_specialization_is_a_passive_of_its_node_in_battle(client, master):

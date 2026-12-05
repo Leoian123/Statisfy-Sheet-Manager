@@ -146,7 +146,7 @@ def _catalogo(db: Session, **extra) -> dict:
                                               for r in conc.get(a, [])]}
                    for d in defs],
         "concedibili": CONC.per_editor(db),
-        "turno_secondi": rules.TURNO_SECONDI,
+        "turno_secondi": rules.turno_secondi(),
         "combinazioni": [{**r, "a_nome": nome.get(r["a"]), "b_nome": nome.get(r["b"]),
                           "risultato_nome": nome.get(r["risultato"])} for r in status.regole(db)],
         # ciò che serve all'editor del catalogo: i flag fra cui scegliere (`modificatore` vero = è un
@@ -340,7 +340,7 @@ def _portatore(db: Session, tipo: str, pid: int):
 def _addosso(db: Session, p) -> dict:
     # queste rotte sono solo del Master: riceve anche gli status nascosti al giocatore (D53)
     return {"portatore": {**SI.chiave_di(p), "nome": SI.nome_di(p)}, "status": SI.di(db, p, nascosti=True),
-            "turno_secondi": rules.TURNO_SECONDI}
+            "turno_secondi": rules.turno_secondi()}
 
 
 def _annota(p, righe: list[str]) -> None:

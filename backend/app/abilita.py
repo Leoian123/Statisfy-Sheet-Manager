@@ -61,7 +61,13 @@ TIPI = _TIPI_ABILITA
 NOMI_TIPI = {"incantesimo": "Incantesimo", "miracolo": "Miracolo", "skill": "Skill", "passiva": "Passiva (di un titolo)",
              "attiva": "Attiva (di un titolo)"}
 MECH_VERSIONE = 1  # la versione dello schema `Mech` con cui si salva oggi (app/mech.py, campo `v`)
-X_PREDEFINITO = 10  # il grado X di una voce che non ne indica uno (D11)
+
+
+def x_predefinito() -> int:
+    """Il grado X di una voce che non ne indica uno (D11): la regola `abilita_x_predefinito` (D461; 10 nel seme)."""
+    return max(1, int(rules.regola("abilita_x_predefinito")))
+
+
 # D83: i flag di comportamento che un'abilità può portare, e il solo tipo che li porta. Un flag dice che cosa è chi
 # **possiede** l'abilità: per questo sta su una passiva, che vale sempre. Chi lo chiede: app/pg_abilita.py, `ha_flag`.
 FLAG = catalogo.FLAG_PER_TIPO["abilita"]

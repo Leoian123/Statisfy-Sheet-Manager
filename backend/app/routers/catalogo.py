@@ -284,7 +284,7 @@ def _risorse(db: Session, **extra) -> dict:
             "personaggi": [{"id": c.id, "nome": c.name,
                             "risorse": sorted(r["id"] for r in risorse.possedute(c, statistiche.righe(c))
                                               if r["id"] in extra_ids)} for c in chars],
-            "aspetti": list(risorse.ASPETTI), "turno_secondi": rules.TURNO_SECONDI}
+            "aspetti": list(risorse.ASPETTI), "turno_secondi": rules.turno_secondi()}
 
 
 def _risorsa(db: Session, risorsa_id: int):

@@ -439,7 +439,7 @@ def istanza_di(db: Session, part: Particolarita) -> PgAbilita:
 
 def x_di(a: Abilita) -> int:
     """Il grado X che chiude un ciclo di quell'abilità: quello della definizione, 10 se non ne indica uno (D11)."""
-    return a.voce.x_ciclo or AB.X_PREDEFINITO
+    return a.voce.x_ciclo or AB.x_predefinito()
 
 
 def definizione(db: Session, abilita_id) -> Abilita | None:
@@ -695,7 +695,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     stessa: dict[int, list[PgAbilita]] = {}  # D62: le istanze di ogni abilità, dalla più vecchia
     for r in righe:
         stessa.setdefault(r.abilita_id, []).append(r)
-    x_def = {i: d["x_ciclo"] or AB.X_PREDEFINITO for i, d in defs.items()}
+    x_def = {i: d["x_ciclo"] or AB.x_predefinito() for i, d in defs.items()}
     # D89: tre letture distinte. Il grado delle sole istanze sue; quello che avrebbe con il livello concesso (D81,
     # D88: mai più basso del suo); quello a cui agisce, che solo un blocco può abbassare
     proprio = {i: _grado_proprio(rs, x_def[i]) for i, rs in stessa.items()}

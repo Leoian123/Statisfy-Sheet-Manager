@@ -1,8 +1,10 @@
 {
  "formato": "statisfy-catalogo",
  "versione": 1,
- "nota": "Il catalogo di partenza di un DB nuovo (D414): voci, combinazioni fra status, regole, rarità e derivate, nel formato dell'import JSON (D355). Regole, rarità e derivate sono la fonte del seed e della revisione 0101; voci e combinazioni fra status le riscrive `python -m scripts.seme_json` dal seed del codice, e un test controlla che coincidano.",
+ "nota": "Il catalogo di partenza di un DB nuovo (D414): voci, combinazioni fra status, regole, rarità, derivate e tabelle di nomi, nel formato dell'import JSON (D355). Regole, rarità, derivate e tabelle di nomi sono la fonte del seed e delle revisioni 0101 e 0106; voci e combinazioni fra status le riscrive `python -m scripts.seme_json` dal seed del codice, e un test controlla che coincidano.",
  "regole": {
+  "abilita_usi_per_ricarica": 1.0,
+  "abilita_x_predefinito": 10.0,
   "backlash_base": 0.0,
   "backlash_fascia_grave_max": 25.0,
   "backlash_fascia_maggiore_max": 20.0,
@@ -75,6 +77,17 @@
   "morte_livelli_persi": 1.5,
   "morte_livelli_persi_tracotanza": 3.0,
   "morte_livello_protetto": 2.0,
+  "motore_arma_max": 10.0,
+  "motore_arma_min": 10.0,
+  "motore_blocco": 0.0,
+  "motore_critico": 5.0,
+  "motore_difesa": 0.0,
+  "motore_difesa_magica": 0.0,
+  "motore_evasione": 10.0,
+  "motore_iniziativa": 10.0,
+  "motore_molt_fisico": 1.0,
+  "motore_molt_magico": 1.0,
+  "motore_precisione": 75.0,
   "rapporto_gradi": 1.6,
   "scala_arma_max": 1.2,
   "scala_arma_min": 0.8,
@@ -89,6 +102,7 @@
   "taglia_fragile": 0.5,
   "taglia_normale": 1.0,
   "taglia_robusta": 1.5,
+  "turno_secondi": 6.0,
   "visione_partenza_abilita": 0.0,
   "visione_partenza_difese": 0.0,
   "visione_partenza_entita": 2.0,
@@ -772,6 +786,266 @@
    "coda_formula": "",
    "coda_spiegazione": "",
    "nota": "Quanto si nasconde: chi lo percepisce con una lettura più bassa vede un grado in meno (D371)."
+  }
+ ],
+ "tabelle": [
+  {
+   "chiave": "gradi_di_potere",
+   "nome": "Gradi di potere",
+   "righe": [
+    {
+     "min": 1,
+     "name": "Soldato Semplice"
+    },
+    {
+     "min": 100,
+     "name": "Guerriero Scelto"
+    },
+    {
+     "min": 200,
+     "name": "Guerriero Importante"
+    },
+    {
+     "min": 300,
+     "name": "Eroe"
+    },
+    {
+     "min": 400,
+     "name": "Leggenda"
+    },
+    {
+     "min": 500,
+     "name": "Mito"
+    },
+    {
+     "min": 600,
+     "name": "Divinità"
+    }
+   ]
+  },
+  {
+   "chiave": "linee_di_potere",
+   "nome": "Linee di potere",
+   "righe": [
+    {
+     "v": 0,
+     "name": "Nessuna linea di potere",
+     "surge": 0
+    },
+    {
+     "v": 1,
+     "name": "Linea minore (+1)",
+     "surge": 0
+    },
+    {
+     "v": 2,
+     "name": "Linea maggiore (+2)",
+     "surge": 10
+    },
+    {
+     "v": 3,
+     "name": "Incrocio di linee (+3)",
+     "surge": 25
+    }
+   ]
+  },
+  {
+   "chiave": "metamagie",
+   "nome": "Metamagie",
+   "righe": [
+    {
+     "key": "extend",
+     "name": "Estesa",
+     "en": "Extend",
+     "lv": 1,
+     "text": "Durata doppia"
+    },
+    {
+     "key": "empower",
+     "name": "Potenziata",
+     "en": "Empower",
+     "lv": 2,
+     "text": "+50% agli effetti numerici"
+    },
+    {
+     "key": "maximize",
+     "name": "Massimizzata",
+     "en": "Maximize",
+     "lv": 3,
+     "text": "Danno o cura al massimo"
+    },
+    {
+     "key": "silent",
+     "name": "Silenziosa",
+     "en": "Silent",
+     "lv": 1,
+     "text": "Senza componenti verbali"
+    },
+    {
+     "key": "still",
+     "name": "Immobile",
+     "en": "Still",
+     "lv": 1,
+     "text": "Senza componenti gestuali"
+    },
+    {
+     "key": "subtle",
+     "name": "Sottile",
+     "en": "Subtle",
+     "lv": 2,
+     "text": "Difficile da individuare"
+    },
+    {
+     "key": "penetrating",
+     "name": "Penetrante",
+     "en": "Penetrating",
+     "lv": 2,
+     "text": "Ignora le resistenze"
+    },
+    {
+     "key": "persistent",
+     "name": "Persistente",
+     "en": "Persistent",
+     "lv": 4,
+     "text": "Continua senza concentrazione"
+    }
+   ]
+  },
+  {
+   "chiave": "profili_bottino",
+   "nome": "Profili del bottino",
+   "righe": [
+    {
+     "name": "Avaro",
+     "text": "Poco o niente: bestie senza tesoro.",
+     "up": 2,
+     "same": 15,
+     "down": 35
+    },
+    {
+     "name": "Normale",
+     "text": "Bottino da strada: qualcosa di utile, raramente di valore.",
+     "up": 5,
+     "same": 25,
+     "down": 40
+    },
+    {
+     "name": "Generoso",
+     "text": "Creature che custodiscono o accumulano.",
+     "up": 10,
+     "same": 35,
+     "down": 35
+    },
+    {
+     "name": "Tesoro",
+     "text": "Un covo, un forziere, un boss: il bottino è il punto.",
+     "up": 20,
+     "same": 45,
+     "down": 25
+    }
+   ]
+  },
+  {
+   "chiave": "scala_del_favore",
+   "nome": "Scala del favore",
+   "righe": [
+    {
+     "v": -3,
+     "name": "Maledizione divina"
+    },
+    {
+     "v": -2,
+     "name": "Rinnegato"
+    },
+    {
+     "v": -1,
+     "name": "In disgrazia"
+    },
+    {
+     "v": 0,
+     "name": "Neutrale"
+    },
+    {
+     "v": 1,
+     "name": "Notato"
+    },
+    {
+     "v": 2,
+     "name": "Favorito"
+    },
+    {
+     "v": 3,
+     "name": "Prescelto"
+    },
+    {
+     "v": 4,
+     "name": "Benedizione divina"
+    }
+   ]
+  },
+  {
+   "chiave": "zone_magiche",
+   "nome": "Zone magiche",
+   "righe": [
+    {
+     "key": "",
+     "name": "Nessuna zona particolare"
+    },
+    {
+     "key": "vulcano",
+     "name": "Vulcano / deserto",
+     "plus": "Ignis",
+     "minus": "Aqua"
+    },
+    {
+     "key": "oceano",
+     "name": "Oceano / lago",
+     "plus": "Aqua",
+     "minus": "Ignis"
+    },
+    {
+     "key": "montagna",
+     "name": "Montagna / caverna",
+     "plus": "Terra",
+     "minus": "Ventus"
+    },
+    {
+     "key": "alture",
+     "name": "Alture ventose",
+     "plus": "Ventus",
+     "minus": "Terra"
+    },
+    {
+     "key": "biblioteca",
+     "name": "Biblioteca / accademia",
+     "plus": "Mens"
+    },
+    {
+     "key": "cimitero",
+     "name": "Cimitero / campo di battaglia",
+     "plus": "Anima"
+    },
+    {
+     "key": "forgia",
+     "name": "Forgia / laboratorio",
+     "plus": "Vis"
+    },
+    {
+     "key": "foresta",
+     "name": "Giardino / foresta",
+     "plus": "Vita"
+    },
+    {
+     "key": "portale",
+     "name": "Portale / velo sottile",
+     "plus": "Spatium"
+    },
+    {
+     "key": "anomalia",
+     "name": "Anomalia temporale",
+     "plus": "Tempus"
+    }
+   ]
   }
  ],
  "voci": [
