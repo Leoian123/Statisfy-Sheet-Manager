@@ -757,6 +757,24 @@ Il frontend aggiorna tiri e richieste ogni 5 s solo con la pagina visibile (poll
 - `Roll` aggiunge `soglia: int|null`, `rettifiche: [{id, mod, soglia, motivo, at}]`, `totale_finale`, `soglia_finale`,
   `esito: {riuscito, margine}|null` (null senza soglia o senza dichiarazione). `RollRequest` aggiunge `soglia`, `call`, `roll_esito`.
 
+## Offerte (`/api/offerte`, D500, revisione 0118)
+
+Chi offre (un PG o un PNG) dà e chiede oggetti per definizione e quantità e, il Master, una missione da prendere. Per un PNG decide il
+Master. Rotte in `backend/app/routers/offerte.py`, regole in `app/offerte.py`.
+- `POST /api/offerte` `{da: {tipo: "pg"|"npc", id}, a: {tipo, id}, voci: [{lato: "dai"|"chiedi", oggetto_id, quantita ≥1, dal_catalogo?}] (≤20),
+  missione_id?, nota? ≤300}` → 201 `Offerta`. Il giocatore offre solo a nome dei suoi PG (403), ai PNG nella mappa dei legami del suo PG
+  (404 altrimenti), senza `dal_catalogo` né missione. Offrire ciò che non si ha → 422.
+- `GET /api/offerte[?pg_id=&stato=&limit=50]` → `Offerta[]` dalla più recente (il giocatore: quelle fatte o ricevute dai suoi PG).
+- `POST /api/offerte/{id}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta & {note}`. Accetta e rifiuta chi decide per il destinatario,
+  ritira chi decide per chi offre (403 altrimenti); un'offerta non aperta → 422. Accettando passa tutto o niente (422 se manca qualcosa).
+- `GET /api/offerte/destinatari[?pg_id=]` → `{pg, npc, valute}`.
+
+```
+Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, oggetto_id, nome, quantita, dal_catalogo, valore}],
+           missione: {id, titolo}|null, nota, stato: "aperta"|"accettata"|"rifiutata"|"ritirata", creata_at, decisa_at,
+           partecipazione_id, puoi: {decidere, ritirare}}
+```
+
 ## Diario dell'avventuriero (`/api/journal`, ogni utente)
 
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.

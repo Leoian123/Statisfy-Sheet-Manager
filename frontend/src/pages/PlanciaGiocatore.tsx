@@ -32,6 +32,7 @@ import { useBusy, useCharacter } from "../lib/useCharacter";
 import { usePolling } from "../lib/usePolling";
 import { BattleBanner } from "../components/combat/BattleBanner";
 import { MissioniPlancia } from "../components/missioni/Giocatore";
+import { Offerte } from "../components/offerte/Offerte";
 import { Prossimamente } from "../components/calendario/Prossimamente";
 import "../styles/tavolo.css";
 import "../styles/gioco.css";
@@ -313,6 +314,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
           </div>
           {/* le missioni in corso con gli obiettivi fatti, in sola lettura (passo 3): il resto è nella scheda */}
           <MissioniPlancia pgId={c.id} />
+          {/* D500: offrire e ricevere oggetti, monete e missioni */}
+          <Win title="Offerte" className="pg-sec sec-tiro"><Offerte pg={c} onCambio={reload} /></Win>
           {/* D379: il calendario di ciò che il PG sa, le prossime voci (passo 4) */}
           <Prossimamente master={user?.role === "master"} pgId={c.id} />
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>

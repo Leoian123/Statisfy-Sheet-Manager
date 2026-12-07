@@ -3609,3 +3609,62 @@ class RollRettifica(Base):
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     motivo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+# D500: un'offerta fra due parti (revisione 0118)
+_LATI_OFFERTA = ("dai", "chiedi")
+
+
+class Offerta(Base):
+    """**Un'offerta fra due parti** (D500, revisione 0118): chi offre (`da_*`: un PG o un PNG) propone a qualcuno
+    (`a_*`: un PG o un PNG) ciò che dà e ciò che chiede in cambio (`offerta_voce`), e facoltativamente una missione da
+    prendere (`missione_id`, per un PG). Il destinatario la accetta (tutto passa insieme, tutto o niente; nasce la
+    partecipazione `partecipazione_id`) o la rifiuta; chi la fa la ritira. Per un PNG decide il Master. La condivisione
+    di una partecipazione fra giocatori resta `missione_offerta` (D267). Solo app/offerte.py la scrive."""
+    __tablename__ = "offerta"
+    __table_args__ = (
+        CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
+        CheckConstraint("(da_pg_id IS NOT NULL) + (da_npc_id IS NOT NULL) = 1", name="da"),
+        CheckConstraint("(a_pg_id IS NOT NULL) + (a_npc_id IS NOT NULL) = 1", name="a"),
+        CheckConstraint("da_pg_id IS NULL OR a_pg_id IS NULL OR da_pg_id <> a_pg_id", name="altro_pg"),
+        CheckConstraint("da_npc_id IS NULL OR a_npc_id IS NULL OR da_npc_id <> a_npc_id", name="altro_npc"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    a_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                default=None, index=True)
+    a_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    partecipazione_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
+                                                          nullable=True, default=None)
+
+
+class OffertaVoce(Base):
+    """**Una voce di un'offerta** (D500, revisione 0118): un oggetto per definizione e quantità, che chi offre dà
+    (`lato` «dai») o chiede in cambio («chiedi»). All'accettazione si prendono le copie di quella definizione dalla
+    borsa di chi la dà; `dal_catalogo` (solo per un PNG, scritto dal Master) = nasce dal catalogo, come «Dai».
+    Solo app/offerte.py la scrive."""
+    __tablename__ = "offerta_voce"
+    __table_args__ = (
+        CheckConstraint(_in("lato", _LATI_OFFERTA), name="lato"),
+        CheckConstraint("quantita >= 1", name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    offerta_id: Mapped[int] = mapped_column(ForeignKey("offerta.id", ondelete="CASCADE"), index=True)
+    lato: Mapped[str] = mapped_column(String(6), nullable=False)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    dal_catalogo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")

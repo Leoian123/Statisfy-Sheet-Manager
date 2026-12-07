@@ -7775,3 +7775,33 @@ mente, il Kit da Scasso e la Furtività della scheda non si allegavano al tiro. 
   richiesta la dichiarazione è già quella chiesta. Oggetti e valori della scheda fra gli allegati partono da 0 (il
   valore di adesso è scritto accanto: Furtività 59 non è un bonus sul d100).
 - Test: `test_tiro_esito.py`, `tests/calcoloTiro.test.ts`.
+
+## D500 — L'offerta come pezzo
+
+Dal tavolo simulato del 7 dicembre: comprare il pane da Marta, dare corone a Elena e a Piero, accettare il lavoro di
+Piero passavano a voce; il giocatore toglieva le monete dalla scheda a mano e Alfred creava ciò che il PNG dava.
+Scelte dell'8/12:
+
+- **Un pezzo unico a due lati.** Chi offre scrive ciò che dà e ciò che chiede in cambio (oggetti per definizione e
+  quantità: le monete sono oggetti, D161) e, il Master, una missione da prendere. Il destinatario accetta e tutto passa
+  insieme, tutto o niente; oppure rifiuta, e chi offre la ritira. Copre compravendita, regalo (niente in cambio) e la
+  missione offerta da un PNG.
+- **La condivisione fra giocatori resta com'è** (`missione_offerta`, D267, D274).
+- **Per un PNG decide il Master**: le offerte a un PNG arrivano a lui; il Master offre a nome di un PNG.
+- **Un PNG dà dalla sua borsa, o dal catalogo se lo dice il Master** (come «Dai»): niente inventari da riempire prima
+  di giocare.
+
+**Fatto l'8/12 nel worktree `offerta` (da unire a fine partita, dopo `tiro-matematica`).**
+
+- Revisione 0118: `offerta` (da un PG o un PNG, a un PG o un PNG, la missione, la nota, lo stato, l'autore, la
+  partecipazione nata) e `offerta_voce` (lato «dai» o «chiedi», oggetto, quantità, `dal_catalogo`). Tabelle dello stato.
+- `app/offerte.py`: chi decide (il giocatore del PG, il Master per un PNG e per tutto); all'accettazione si prendono
+  le copie di quella definizione dalla borsa di chi dà, prima quelle non indossate; se ne manca una non passa niente.
+  Offrire ciò che non si ha è rifiutato subito; dal catalogo dà solo un PNG, e solo il Master offre missioni.
+- Il giocatore offre ai PG e ai PNG nella mappa dei legami del suo PG (gli stessi di cui vede il gettone), e chiede
+  in cambio fra le valute della campagna (D327): il catalogo degli oggetti resta del Master.
+- `POST /api/offerte`, `GET /api/offerte`, `POST /api/offerte/{id}`, `GET /api/offerte/destinatari`.
+- Interfaccia (`components/offerte/Offerte.tsx`): «Offerte» nella plancia del giocatore e in quella del Master, con
+  il valore in corone di ciò che si dà e si chiede quando l'oggetto lo dice. Ciò che arriva al giocatore lo dicono
+  anche le novità (D497), che leggono la scheda.
+- Test: `test_offerte.py`.

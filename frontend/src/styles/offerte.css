@@ -1,0 +1,13 @@
+/* D500: l'offerta fra due parti */
+.off-root { display: flex; flex-direction: column; gap: 8px; }
+.off-form { border: 1px solid var(--line, rgba(0,0,0,.1)); border-radius: 8px; padding: 10px; }
+.off-parti { display: flex; gap: 8px; flex-wrap: wrap; }
+.off-parti .field { flex: 1 1 12em; }
+.off-lato { display: flex; flex-direction: column; gap: 4px; }
+.off-voce { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.off-voce-n { flex: 1 1 10em; }
+.off-voce .input[type="number"] { width: 5.5em; }
+.off-riga { border-top: 1px solid var(--line, rgba(0,0,0,.08)); padding: 6px 0; display: flex; flex-direction: column; gap: 2px; }
+.off-riga.is-ritirata, .off-riga.is-rifiutata { opacity: .7; }
+.off-chi { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.off-azioni { gap: 6px; padding-top: 2px; }
