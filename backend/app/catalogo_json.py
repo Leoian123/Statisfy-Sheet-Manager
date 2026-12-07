@@ -110,7 +110,7 @@ ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazion
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
 FUORI = frozenset((
-    "users", "admin_log", "revoked_tokens", "campaigns", "characters", "npcs", "issues", "forge_entries", "scontri",
+    "users", "admin_log", "revoked_tokens", "invito", "campaigns", "characters", "npcs", "issues", "forge_entries", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
     "mappa_persone", "legami_impostazioni", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
@@ -126,6 +126,7 @@ FUORI = frozenset((
     "sessione_presenza", "ricompensa",  # D406, D408 (revisione 0100)
     "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo
     "tocco_tempo", "contatto_tempo", "evento_partecipante",  # D468–D474 (revisione 0108): stato del tempo asincrono
+    "avviso_combinazione",  # D490 (revisione 0113): indica un regno, che è un'istanza (D329) come gli altri pezzi dei regni
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")

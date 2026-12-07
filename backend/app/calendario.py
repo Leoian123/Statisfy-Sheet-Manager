@@ -135,6 +135,10 @@ def leggi(db: Session, lettore: Any, *, da: int | None = None, a: int | None = N
     voci: list[dict] = []
     for nome, fn in FONTI:
         voci += fn(db, f, lettore)
+    if not getattr(lettore, "master", False):
+        # D489: i regni nascosti che chi guarda non conosce sono «????» (entità, testi, ciò che una voce cambia),
+        # prima del filtro per entità: non si cerca un regno che non si conosce
+        voci = regni.maschera(voci, lettore.regni_ignoti())
     if generi:
         voci = [v for v in voci if v["genere"] in generi]
     if entita:

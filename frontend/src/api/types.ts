@@ -269,9 +269,16 @@ export interface CharacterSummary {
 export interface RarityDef { name: string; key: string; chiave?: string; grade: number; weapon_base: [number, number | null]; creature_mult: number }
 export interface SlotDef { key: SlotKey; label: string; side: "left" | "right" | "bottom" }
 /** Un regno come lo mostra la scheda (D291, D298): per id, con il nome di adesso. */
-export interface RegnoBreve { id: number; nome: string; archiviato: boolean }
-/** Un regno fra cui si sceglie alla creazione (`GET /api/regni/partenza`, D291), con le sue opportunità. */
-export interface RegnoPartenza { id: number; nome: string; opportunita: string }
+/** D489: un regno nascosto che il PG non conosce arriva come `{id: null, nome: "????", nascosto: true}`. */
+export interface RegnoBreve { id: number | null; nome: string; archiviato: boolean; nascosto?: boolean }
+/** La carta di un regno (D489), gemella dell'aspetto delle classi (D486): vuoti = non ancora scritti. */
+export interface CartaRegno { stile: string; atmosfera: string; adatto_a: string; colore: string; icona: string }
+/** Un regno della creazione (`GET /api/regni/partenza`, D291, D489), con le opportunità, l'accesso e la carta. Al
+ *  giocatore un regno nascosto arriva come un posto «????»: `id` e `nome` null, testi e carta vuoti. */
+export interface RegnoPartenza extends CartaRegno {
+  id: number | null; nome: string | null; descrizione: string; opportunita: string;
+  accesso: "aperto" | "consigliato" | "chiuso" | "nascosto"; motivo: string;
+}
 
 export interface RulesConfig {
   creation: { base: number; bonus_points: number; min: number; name_min: number; name_max: number };

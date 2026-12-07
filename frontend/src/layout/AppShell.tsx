@@ -173,7 +173,8 @@ export function AppShell() {
     : s.dot ? <span className="sh-dot" aria-label="in corso" /> : null);
   const link = (s: NavSection, cls: string) => (
     <NavLink key={s.key} to={s.to} className={() => `${cls}${sec?.key === s.key ? " on" : ""}`}
-      aria-current={sec?.key === s.key ? "page" : undefined}>
+      aria-current={sec?.key === s.key ? "page" : undefined}
+      aria-label={s.badge ? `${s.label}, ${s.badge} da guardare` : s.dot ? `${s.label}, in corso` : s.label}>
       <NavIcon name={s.icon} /><span className="sh-lt">{s.label}</span>{badge(s)}
     </NavLink>
   );

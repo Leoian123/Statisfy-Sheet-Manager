@@ -52,3 +52,8 @@
 .rg-avvisi.scroll-y { --scroll-max: 200px; }
 .rg-plancia .rg-avvisi.scroll-y { --scroll-max: 220px; }
 @media (max-width: 560px) { .rg-avvisi > li { flex-wrap: wrap; } .rg-riga-t { max-width: 100%; } }
+
+/* D489, D490: la carta del regno nella scheda, la vista «Alla creazione» e il modulo di un avviso */
+.rg-carta-aspetto { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.rg-creazione { align-items: start; }
+.rg-avviso-mod { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; min-width: 0; }

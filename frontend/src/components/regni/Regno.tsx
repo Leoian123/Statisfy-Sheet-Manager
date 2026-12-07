@@ -1,4 +1,4 @@
-/* La scheda di un regno per il Master (D289–D326): identità, governo e moneta (D290, D311, D323), popoli e culti con la
+/* La scheda di un regno per il Master (D289–D326): identità, l'accesso alla creazione e la carta (D489), governo e moneta (D290, D311, D323), popoli e culti con la
    quota (D289, D314), mercato e cambi (D299, D325), seggi e successione (D297, D300, D301), relazioni con la storia
    (D296), i possedimenti e i vassallaggi del regno, gli inneschi (D302), il dominio (D292) e la storia. Cambiare un
    regno è cambiare un pezzo: ogni blocco ha la sua rotta. */
@@ -15,6 +15,8 @@ import { Inneschi } from "./Inneschi";
 import { DominioVista } from "./Possedimenti";
 import { Seggi } from "./Seggi";
 import { RivelaA } from "../visione/RivelaA";
+import { IconaClasse, ICONE_DISEGNATE } from "../IconaClasse";
+import { ACCESSI, type AccessoRegno } from "../../lib/regniPartenza";
 
 export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati: Dati; onCambiato: () => void; chiudi: () => void }) {
   const [r, setR] = useState<RegnoDettaglio | null>(null);
@@ -41,6 +43,15 @@ export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati
     <>
       <Win title={`Regno · ${r.nome}`} right={<>{r.archiviato && <span className="chip muted">archiviato</span>}<Chiudi chiudi={chiudi} /></>}>
         <Identita key={`i${r.id}`} r={r} busy={busy} onSalva={(b, fatto) => aggiorna(() => regniApi.modifica(r.id, b), fatto)} />
+      </Win>
+
+      <Win title="Alla creazione" className="mi-sez" right={<>
+        {/* D489: un regno nascosto resta «????» per chi non ne conosce l'esistenza; qui il Master lo rivela (o lo nega) */}
+        {r.accesso === "nascosto" && <RivelaA dato={{ tipo: "regno", id: r.id, nome: r.nome }} className="btn ghost rg-mini" />}
+        <span className={`chip ${r.accesso === "consigliato" ? "gold" : r.accesso === "aperto" ? "muted" : "warn"}`}
+             title="Se chi crea un personaggio può partire da qui (D489)">{ACCESSI.find((a) => a.valore === r.accesso)?.etichetta ?? r.accesso}</span></>}>
+        <AllaCreazione key={`a${r.id}-${r.accesso}-${r.motivo}-${r.stile}-${r.atmosfera}-${r.adatto_a}-${r.colore}-${r.icona}`} r={r} busy={busy}
+          onSalva={(b) => aggiorna(() => regniApi.modifica(r.id, b), "Accesso e carta salvati.")} />
       </Win>
 
       <Win title="Governo e moneta" className="mi-sez">
@@ -142,6 +153,60 @@ function Identita({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSa
         {r.alias.length > 0 && <span className="xs muted" title="Altri nomi del catalogo">anche: {r.alias.join(", ")}</span>}
         <span className="spacer" />
         <button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Salva</button>
+      </div>
+    </form>
+  );
+}
+
+/* ---------------- l'accesso alla creazione e la carta (D489) ---------------- */
+function AllaCreazione({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSalva: (b: Corpo) => Promise<boolean> }) {
+  const [m, setM] = useState({ accesso: r.accesso, motivo: r.motivo, stile: r.stile, atmosfera: r.atmosfera, adatto_a: r.adatto_a,
+    colore: r.colore, icona: r.icona });
+  const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  return (
+    <form className="mi-def" onSubmit={(e) => { e.preventDefault(); onSalva({ ...m }); }}>
+      <Campo label="Accesso" title="Se chi crea un personaggio può partire da questo regno">
+        <select className="input" value={m.accesso} onChange={(e) => set({ accesso: e.target.value as AccessoRegno })}>
+          {ACCESSI.map((a) => <option key={a.valore} value={a.valore} title={a.aiuto}>{a.etichetta}</option>)}
+        </select>
+      </Campo>
+      <Campo label="Motivo" title="Si legge sulla carta di un regno chiuso: «solo ghiaccio». Non serve agli altri stati">
+        <input className="input" value={m.motivo} maxLength={200} disabled={m.accesso !== "chiuso"} placeholder={m.accesso === "chiuso" ? "Es. solo ghiaccio" : "solo per un regno chiuso"}
+          onChange={(e) => set({ motivo: e.target.value })} />
+      </Campo>
+      <fieldset className="ab-largo ab-gruppo" title="Come il regno si mostra a chi crea un personaggio, come le carte delle classi. Un regno nascosto non mostra la carta. Vuoti = non ancora scritti">
+        <legend className="label">La carta del regno</legend>
+        <div className="rg-carta-aspetto">
+          <IconaClasse icona={m.icona} nome={r.nome} colore={m.colore} size={40} />
+          <div className="stack" style={{ gap: 6, flex: 1 }}>
+            <Campo label="Stile di gioco" title="Due o tre parole: «Intrighi e commercio», «Sopravvivenza»">
+              <input className="input" value={m.stile} maxLength={40} placeholder="Es. Intrighi e commercio" onChange={(e) => set({ stile: e.target.value })} />
+            </Campo>
+            <Campo label="Icona" title="Fra quelle che il programma disegna (le stesse delle classi). Vuota = l'iniziale del nome">
+              <select className="input" value={m.icona} onChange={(e) => set({ icona: e.target.value })}>
+                <option value="">— l'iniziale —</option>
+                {ICONE_DISEGNATE.map((i) => <option key={i} value={i}>{i}</option>)}
+              </select>
+            </Campo>
+            <Campo label="Colore" title="Il colore della carta">
+              <span className="row" style={{ gap: 6 }}>
+                <input type="color" value={m.colore || "#888888"} onChange={(e) => set({ colore: e.target.value })} aria-label="Colore" />
+                {m.colore && <button type="button" className="btn ghost xs" onClick={() => set({ colore: "" })}>Nessuno</button>}
+              </span>
+            </Campo>
+          </div>
+        </div>
+        <Campo label="Frase d'atmosfera" largo title="Una frase sola: si legge sotto la carta del regno scelto">
+          <input className="input" value={m.atmosfera} maxLength={200} onChange={(e) => set({ atmosfera: e.target.value })} />
+        </Campo>
+        <Campo label="Adatto a" largo title="Per chi è: risponde alla domanda «fa per me?»">
+          <input className="input" value={m.adatto_a} maxLength={200} onChange={(e) => set({ adatto_a: e.target.value })} />
+        </Campo>
+      </fieldset>
+      <div className="row ab-largo">
+        <span className="hint">Gli avvisi per le combinazioni (una classe in questo regno) stanno in «Avvisi alla creazione».</span>
+        <span className="spacer" />
+        <button className="btn primary" type="submit" disabled={busy}>Salva</button>
       </div>
     </form>
   );

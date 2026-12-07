@@ -43,6 +43,8 @@ form.ad-panel { border: 1px solid var(--violet); border-radius: var(--radius); b
 .ad-cred dt { color: var(--muted); font-size: var(--fs-xs); }
 .ad-cred dd { margin: 0; }
 .ad-pw { font-size: 1.15em; font-weight: 700; letter-spacing: 0.06em; color: var(--fg); user-select: all; }
+/* Il link d'invito (D487): lungo, va a capo dove serve, senza scorrimento orizzontale */
+.ad-link { margin: 0; font-size: var(--fs-sm); letter-spacing: 0; }
 
 /* Assegnazione dei personaggi */
 .ad-chars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

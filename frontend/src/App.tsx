@@ -7,6 +7,7 @@ import { Loading, SysMsg } from "./components/Status";
 import { Win } from "./components/Win";
 import { AppShell, useCurrentCharId } from "./layout/AppShell";
 import { Login } from "./pages/Login";
+import { Invito, InvitoGiaDentro } from "./pages/Invito";
 import { Scheda } from "./pages/Scheda";
 import { Crea } from "./pages/Crea";
 import { LevelUp } from "./pages/LevelUp";
@@ -49,6 +50,7 @@ function Gate() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/invito/:token" element={<Invito />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -73,6 +75,7 @@ function Gate() {
           <Route path="/richieste" element={<Richieste />} />
           <Route path="/richieste/incanto" element={<Incanto />} />
           <Route path="/account" element={<Account />} />
+          <Route path="/invito/:token" element={<InvitoGiaDentro />} />
           <Route path="/master" element={<MasterOnly><Master /></MasterOnly>} />
           <Route path="/master/forgia" element={<MasterOnly><Forgia /></MasterOnly>} />
           <Route path="/master/simulatore" element={<MasterOnly><Simulatore /></MasterOnly>} />

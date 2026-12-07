@@ -10,14 +10,19 @@ un'organizzazione ne ereditano le visioni finché ne fanno parte (D371). Il Mast
 
 **Il dato**: un portatore (PG, PNG, esemplare) e un suo campo (`CAMPI`; `""` = il portatore in sé), oppure
 un'istanza di status (campo sempre `""`), oppure un dato del **narrativo** (D373, revisione 0083): un legame, un
-segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni. Il narrativo è sì/no (nulla o
+segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni, un regno (D489). Il narrativo è sì/no (nulla o
 esatto, campo sempre `""`): il Master lo rivela o lo nega con una riga; chi ne è parte e il grado di partenza li dice
 il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py), chi conosce una missione per la
 regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
 né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
 (il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
 possedimento. Un PG ne è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
-nascosto finché il Master non lo rivela.
+nascosto finché il Master non lo rivela. **Il regno in sé** (D489, revisione 0114) è narrativo anche lui: un regno non
+nascosto parte esatto (lo sanno tutti); uno nascosto parte nulla, e lo conosce chi ne è parte (`regni.parte_del_regno`:
+il cittadino, il membro, chi ha un possedimento nelle sue terre o ne è vassallo, chi siede in un suo seggio;
+l'organizzazione stessa), chi l'ha saputo da un altro e chi l'ha avuto rivelato dal Master (anche tramite una sua
+organizzazione). Una riga del Master a nulla lo nega anche a chi ne è parte. `Lettore.regni_ignoti` dà i nascosti
+che chi guarda non conosce: le uscite per il giocatore li mostrano come «????» (`regni.maschera`).
 
 **Le fonti**, il grado che vale è il più alto fra tutte, tranne la prima che vince su tutto:
 1. **il Master rivela** (riga `master`): vince su ogni altra fonte, anche se abbassa. La riga del PG vince su quelle
@@ -83,9 +88,11 @@ DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (C
         "innesco": (Innesco, "di_innesco_id"), "seggio": (Seggio, "di_seggio_id"),
         "vassallaggio": (Vassallaggio, "di_vassallaggio_id"), "evento_regno": (RegnoEvento, "di_evento_id"),
         "evento_reputazione": (ReputazioneEvento, "di_reputazione_evento_id"),
-        "posizione": (PossedimentoPosizione, "di_posizione_id")}
+        "posizione": (PossedimentoPosizione, "di_posizione_id"),
+        # D489 (revisione 0114): il regno in sé, sì/no; conta per i regni nascosti
+        "regno": (Regno, "di_regno_id")}
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
-NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO)
+NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -374,6 +381,16 @@ class Lettore:
         """Un dato sì/no (il narrativo, D373): chi guarda lo conosce?"""
         return self.grado(dat) >= ESATTO
 
+    def regni_ignoti(self) -> dict[int, str]:
+        """D489: {id: nome} dei regni nascosti che chi guarda non conosce (il Master: nessuno; senza osservatore:
+        tutti i nascosti). Ciò che le uscite per il giocatore mostrano come «????» (app/regni.py, `maschera`)."""
+        def calcola() -> dict[int, str]:
+            if self.master:
+                return {}
+            righe = self.db.scalars(select(Regno).where(Regno.accesso == "nascosto"))
+            return {r.voce_id: OR.nome_org(self.db, r.voce_id) for r in righe if not self.conosce(r)}
+        return self._memo("regni_ignoti", calcola)
+
 
 def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
     """Chi è parte di un dato del narrativo e il suo grado di partenza (D373): lo dice il modulo di quel dato. Senza
@@ -392,6 +409,18 @@ def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
         out.append(_Fonte("partenza", ESATTO, "Una relazione pubblica: la sanno tutti (D308)."))
     elif isinstance(dat, Innesco) and dat.pubblico:
         out.append(_Fonte("partenza", ESATTO, "Un evento pubblico: lo sanno tutti (D383)."))
+    elif isinstance(dat, Regno):
+        # D489: un regno non nascosto lo sanno tutti; di uno nascosto chi ne è parte (cittadino, membro, un
+        # possedimento nelle sue terre, un seggio), l'organizzazione stessa
+        if dat.accesso != "nascosto":
+            out.append(_Fonte("partenza", ESATTO, "Un regno non nascosto: lo sanno tutti (D489)."))
+        elif isinstance(oss, Regno) and oss.voce_id == dat.voce_id:
+            out.append(_Fonte("parte", ESATTO, "È l'organizzazione stessa."))
+        elif isinstance(oss, Character):
+            from . import regni  # import locale: i regni leggono la visione
+            perche = regni.parte_del_regno(db, oss, dat)
+            if perche:
+                out.append(_Fonte("parte", ESATTO, f"{perche} (D489)."))
     elif isinstance(dat, TEMPO) and isinstance(oss, Character):
         from . import regni, reputazione  # import locali: leggono la visione
         perche = (reputazione.parte_di(db, oss, dat) if isinstance(dat, ReputazioneEvento)
@@ -411,7 +440,7 @@ def _controlla(dat, campo: str) -> None:
     if type(dat) not in _COL_DATO:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
                                "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
-                               "vassallaggio, un evento della storia o della reputazione, una posizione.")
+                               "vassallaggio, un evento della storia o della reputazione, una posizione, un regno.")
     if campo not in CAMPI:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
@@ -542,7 +571,7 @@ def elenco(db: Session, oss=None, dat=None) -> list[Visione]:
 def scelte(db: Session) -> dict:
     """Per l'interfaccia del Master (D354 passo 5): chi può guardare e che cosa si può rivelare, con i nomi.
     {osservatori: [{tipo, id, nome}], dati: [{tipo, id, nome}]}. Le istanze di status non ci sono: si rivelano dal
-    portatore (scontro, plancia)."""
+    portatore (scontro, plancia). Dei regni, solo i nascosti (D489)."""
     from .models import MissionePartecipazione
     oss: list[dict] = []
     for c in db.scalars(select(Character).order_by(Character.name, Character.id)).unique():
@@ -566,4 +595,6 @@ def scelte(db: Session) -> dict:
             d = chiave_api(db, x, dato_=True)
             d["nome"] = f"{mis.titolo}: {d['nome']}" if mis is not None else d["nome"]
             dati.append(d)
+    # D489: i regni nascosti (degli altri regni lo sanno tutti: una riga non cambierebbe ciò che si vede)
+    dati += [chiave_api(db, r, dato_=True) for r in OR.tutte(db, archiviate=False) if r.accesso == "nascosto"]
     return {"osservatori": oss, "dati": dati}

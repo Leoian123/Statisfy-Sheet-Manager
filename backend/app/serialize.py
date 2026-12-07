@@ -171,12 +171,14 @@ def character_out(c: Character, master: bool = False) -> dict:
         "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
     }
-    return out
+    # D489: i regni nascosti che il PG non conosce restano «????» anche sulla sua scheda (il Master vede tutto)
+    return out if master else regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
 
 
-def summary_out(c: Character) -> dict:
+def summary_out(c: Character, master: bool = False) -> dict:
+    """Il PG in un elenco. D489: i regni nascosti che il PG non conosce sono «????» (il Master vede tutto)."""
     ri = rules_input(c)
-    return {
+    out = {
         "id": c.id, "owner_id": c.owner_id, "owner_name": c.owner.display_name if c.owner else "",
         "name": c.name, "classe": classi.nome_attuale(object_session(c), c),
         "level": c.level, "exp_pct": num_out(c.exp_pct),
@@ -184,6 +186,7 @@ def summary_out(c: Character) -> dict:
         "power_rank": rules.power_rank(c.level),
         "hp": resources_of(ri).get("hp", 0), "hp_max": maxes_of(ri)["hp"],
     }
+    return out if master else regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
 
 
 def npc_out(n: Npc) -> dict:

@@ -6,7 +6,7 @@ import type { RegnoBreve } from "./types";
 
 export interface Breve { id: number; nome: string }
 /** Chi siede, chi tiene, chi amministra: di un PNG solo il nome (il server non manda l'id). */
-export interface ChiPubblico { tipo: "pg" | "npc" | "regno" | "seggio"; id?: number; nome: string }
+export interface ChiPubblico { tipo: "pg" | "npc" | "regno" | "seggio"; id?: number | null; nome: string; nascosto?: boolean }
 export interface Quota { nome: string; quota: number }
 
 export interface RelazionePubblica {
@@ -14,9 +14,11 @@ export interface RelazionePubblica {
   dall_ora: number; all_ora: number | null; in_corso: boolean;
 }
 
-/** Ciò che un giocatore sa di un regno (D308): identità, governo, culti, moneta, popoli, chi siede, relazioni pubbliche. */
+/** Ciò che un giocatore sa di un regno (D308): identità, governo, culti, moneta, popoli, chi siede, relazioni pubbliche.
+ *  D489: un regno nascosto che il PG non conosce è un posto «????» in fondo all'elenco (`id` null, `nascosto`, tutto
+ *  vuoto); dove un altro regno lo nomina, `{id: null, nome: "????", nascosto: true}`. */
 export interface RegnoPubblico {
-  id: number; nome: string; descrizione: string; opportunita: string;
+  id: number | null; nome: string; nascosto?: boolean; descrizione: string; opportunita: string;
   forma_governo: Breve | null; culto: Breve | null;
   culti: (Quota & { dio_id: number })[];
   /** D311, D323: la moneta, il baratto o (non definita) la moneta di conto della campagna */

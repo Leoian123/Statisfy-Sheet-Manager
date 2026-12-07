@@ -5,7 +5,9 @@ Protezioni:
 - il Master non cambia il proprio ruolo né disattiva o elimina se stesso (lo fa un altro Master): niente chiusure fuori;
 - cambio di ruolo, disattivazione e password provvisoria disconnettono l'account ovunque;
 - si elimina solo un account mai usato (niente PG, tiri, pagine di diario o richieste); gli altri si disattivano,
-  così la loro storia resta leggibile e nessun nuovo account eredita dati con lo stesso id."""
+  così la loro storia resta leggibile e nessun nuovo account eredita dati con lo stesso id.
+- Inviti (D487): il Master genera un link che un giocatore nuovo usa una volta sola per crearsi l'account
+  (app/inviti.py); qui si creano, si elencano e si ritirano. Il segreto si vede solo nella risposta che lo crea."""
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -14,11 +16,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, object_session
 
 from ..accesso import per_id
-from .. import accounts, classi
+from .. import accounts, classi, inviti
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
-from ..models import AdminLog, Character, JournalEntry, Particolarita, Roll, StatusCombinazione, Ticket, User, Voce
+from ..models import AdminLog, Character, Invito, JournalEntry, Particolarita, Roll, StatusCombinazione, Ticket, User, Voce
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -43,6 +45,12 @@ class UserPatch(BaseModel):
     active: bool | None = None
 
 
+class InvitoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    giorni: int = Field(inviti.GIORNI_PREDEFINITI, ge=inviti.GIORNI_MIN, le=inviti.GIORNI_MAX)
+    nome_suggerito: str = Field("", max_length=100)
+
+
 class OwnerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     owner_id: int
@@ -59,14 +67,21 @@ def _user(db: Session, user_id: int) -> User:
     return u
 
 
-def _out(u: User, me: User, chars: list[Character]) -> dict:
+_CERCA = object()
+
+
+def _out(u: User, me: User, chars: list[Character], invito=_CERCA) -> dict:
     nomi_classe = classi.nomi_attuali(object_session(chars[0])) if chars else {}
+    if invito is _CERCA:
+        invito = inviti.del_account(object_session(u), u.id)
     return {
         "id": u.id, "username": u.username, "display_name": u.display_name, "role": u.role, "active": bool(u.active),
         "must_change_password": bool(u.must_change_password), "created_at": u.created_at or "",
         "last_login_at": u.last_login_at or "", "is_self": u.id == me.id,
         "characters": [{"id": c.id, "name": c.name, "classe": nomi_classe.get(c.id, ""),
                         "level": c.level} for c in chars],
+        # D487: l'invito da cui l'account è nato (null se l'ha creato il Master o la riga di comando)
+        "invito": {"id": invito.id, "creato_at": invito.creato_at} if invito else None,
     }
 
 
@@ -86,7 +101,8 @@ def list_users(me: User = Depends(require_master), db: Session = Depends(get_db)
     by_owner: dict[int, list[Character]] = {}
     for c in db.scalars(select(Character).order_by(Character.name)):
         by_owner.setdefault(c.owner_id, []).append(c)
-    return [_out(u, me, by_owner.get(u.id, [])) for u in users]
+    da_invito = {i.account_id: i for i in db.scalars(select(Invito).where(Invito.account_id.is_not(None)))}
+    return [_out(u, me, by_owner.get(u.id, []), da_invito.get(u.id)) for u in users]
 
 
 @router.post("/users", status_code=201)
@@ -191,6 +207,40 @@ def delete_user(user_id: int, me: User = Depends(require_master), db: Session = 
         db.execute(update(Ticket).where(Ticket.recipient_id == u.id).values(recipient_id=None, version=Ticket.version + 1))
         db.delete(u)
         db.commit()
+
+
+@router.get("/inviti")
+def list_inviti(tutti: bool = False, _: User = Depends(require_master), db: Session = Depends(get_db)):
+    """Gli inviti ancora aperti (con `tutti`, anche usati, ritirati e scaduti), i più recenti prima. Mai il segreto."""
+    utenti = {u.id: u for u in db.scalars(select(User))}
+    righe = [inviti.per_master(db, i, utenti) for i in db.scalars(select(Invito).order_by(Invito.id.desc()))]
+    return righe if tutti else [r for r in righe if r["stato"] == "aperto"]
+
+
+@router.post("/inviti", status_code=201)
+def create_invito(data: InvitoIn, me: User = Depends(require_master), db: Session = Depends(get_db)):
+    """Un link d'invito per un giocatore nuovo. Il segreto (e il percorso del link) si danno solo qui, una volta."""
+    try:
+        i, segreto = inviti.crea(db, me, data.giorni, _line(data.nome_suggerito))
+    except AccountError as e:
+        db.rollback()
+        raise HTTPException(422, str(e))
+    db.commit()
+    return {"invito": inviti.per_master(db, i), "segreto": segreto, "percorso": inviti.PERCORSO + segreto}
+
+
+@router.post("/inviti/{invito_id}/ritira")
+def withdraw_invito(invito_id: int, me: User = Depends(require_master), db: Session = Depends(get_db)):
+    with accounts.LOCK:  # come l'uso: un invito non si ritira mentre qualcuno lo sta usando
+        try:
+            i = inviti.ritira(db, me, invito_id)
+        except AccountError as e:
+            db.rollback()
+            raise HTTPException(409, str(e))
+        if i is None:
+            raise HTTPException(404, "Invito non trovato.")
+        db.commit()
+    return inviti.per_master(db, i)
 
 
 @router.patch("/characters/{char_id}/owner")

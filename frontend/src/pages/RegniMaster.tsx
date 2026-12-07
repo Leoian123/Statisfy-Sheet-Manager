@@ -1,7 +1,7 @@
 /* Campagna → Regni (solo Master, D289–D326): il passo 2 dei regni. In alto gli avvisi (successioni, inneschi scattati,
    relazioni da vedere); sotto cinque viste: i regni con i loro pezzi, seggi, relazioni, inneschi, dominio e storia;
    i possedimenti per titolare con il dominio; i vassallaggi con il contratto; i pezzi del catalogo con la moneta di
-   conto; la storia di tutti. Solo client delle rotte `/api/regni`: le regole sono del server.
+   conto; la storia di tutti; «Alla creazione» (D489, D490): da quali regni si parte e gli avvisi per le combinazioni. Solo client delle rotte `/api/regni`: le regole sono del server.
    `?vista=` sceglie la vista; `?r=<id>` apre un regno; `?tit=regno:3&p=<id>` un titolare e un suo possedimento. */
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { errorText } from "../api/client";
 import { regniApi, type Evento } from "../api/regni";
 import { Elenco as ElencoVoci } from "../components/catalogo/Comuni";
 import { AvvisiRegni } from "../components/regni/Avvisi";
+import { AllaCreazioneVista } from "../components/regni/AvvisiCombinazione";
 import { PezziVista } from "../components/regni/Catalogo";
 import { Storia, useDati } from "../components/regni/Comuni";
 import { PossedimentiVista } from "../components/regni/Possedimenti";
@@ -23,8 +24,8 @@ import "../styles/regniMaster.css";
 import { useGuardaCome } from "../lib/guardaCome";
 import { Regni } from "./Regni";
 
-type Vista = "regni" | "possedimenti" | "vassallaggi" | "pezzi" | "storia";
-const VISTE: Vista[] = ["regni", "possedimenti", "vassallaggi", "pezzi", "storia"];
+type Vista = "regni" | "creazione" | "possedimenti" | "vassallaggi" | "pezzi" | "storia";
+const VISTE: Vista[] = ["regni", "creazione", "possedimenti", "vassallaggi", "pezzi", "storia"];
 
 /** D354 passo 5: il Master che «guarda come» un PG vede i regni come li vede lui (la pagina del giocatore). */
 export function RegniMaster() {
@@ -61,6 +62,7 @@ function RegniEditor() {
       <Tabs<Vista> label="Sezione dei regni" active={vista} onChange={(k) => vai({ vista: k === "regni" ? null : k })}
         tabs={[
           { key: "regni", label: "Regni", count: attivi },
+          { key: "creazione", label: "Alla creazione" },
           { key: "possedimenti", label: "Possedimenti" },
           { key: "vassallaggi", label: "Vassallaggi" },
           { key: "pezzi", label: "Pezzi e moneta" },
@@ -77,7 +79,10 @@ function RegniEditor() {
                   const siede = x.seggi.find((s) => s.occupante)?.occupante?.nome;
                   return {
                     sotto: [x.forma_governo?.nome ?? "senza governo", x.baratto ? "baratto" : x.moneta?.nome, siede].filter(Boolean).join(" · "),
-                    chips: x.relazioni.some((y) => !y.vista) ? <span className="chip warn" title="Una relazione da vedere">nuova</span> : undefined,
+                    chips: <>
+                      {x.accesso !== "aperto" && <span className={`chip ${x.accesso === "consigliato" ? "gold" : "warn"}`} title={x.accesso === "chiuso" && x.motivo ? `Alla creazione: chiuso (${x.motivo})` : "Alla creazione (D489)"}>{x.accesso}</span>}
+                      {x.relazioni.some((y) => !y.vista) && <span className="chip warn" title="Una relazione da vedere">nuova</span>}
+                    </>,
                     dettaglio: [x.descrizione, x.opportunita ? `Opportunità: ${x.opportunita}` : "",
                       x.popoli.length ? `Popoli: ${x.popoli.map((y) => `${y.nome} ${y.quota}`).join(", ")}` : "",
                       x.culto ? `Culto maggioritario: ${x.culto.nome}` : "",
@@ -102,6 +107,7 @@ function RegniEditor() {
             </div>
           </div>
         )}
+        {vista === "creazione" && <AllaCreazioneVista dati={dati} onApri={(id) => vai({ r: id })} />}
         {vista === "possedimenti" && (
           <PossedimentiVista dati={dati} tit={tit} pid={p} onPezzi={ricarica} onTit={(k) => vai({ vista, tit: k })} onApri={(x) => vai({ vista, tit, p: x })} />
         )}

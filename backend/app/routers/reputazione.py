@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from .. import regni as RG
 from .. import reputazione as RP
 from ..accesso import pg_visibile
 from ..auth import current_user, require_master
@@ -109,8 +110,10 @@ def modifica_scala(sid: int, data: ScalaModifica, db: Session = Depends(get_db))
 
 @router.get("/pg/{char_id}")
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """D336: le reputazioni del PG, con la fascia e il numero, per il suo giocatore e per il Master."""
-    return RP.per_scheda(db, pg_visibile(db, user, char_id))
+    """D336: le reputazioni del PG, con la fascia e il numero, per il suo giocatore e per il Master. D489: verso un
+    regno nascosto che il PG non conosce il bersaglio è «????» (il Master vede tutto)."""
+    pg = pg_visibile(db, user, char_id)
+    return RG.maschera(RP.per_scheda(db, pg), RG.ignoti_a(db, [pg], master=user.role == "master"))
 
 
 @router.post("/pg/{char_id}", dependencies=master)

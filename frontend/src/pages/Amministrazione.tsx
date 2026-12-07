@@ -1,9 +1,9 @@
-/* Amministrazione (solo Master): account e ruoli, password provvisorie, assegnazione dei personaggi, registro.
+/* Amministrazione (solo Master): account e ruoli, password provvisorie, inviti (D487), assegnazione dei personaggi, registro.
    Righe compatte con i dettagli al passaggio del mouse; un account si gestisce aprendo la sua riga.
    Il server applica comunque tutte le regole (ultimo Master, sé stessi, account usati): qui servono solo ad avvisare prima. */
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { adminApi, type AdminLogEntry, type AdminUser } from "../api/admin";
+import { adminApi, type AdminLogEntry, type AdminUser, type Invito } from "../api/admin";
 import { errorText } from "../api/client";
 import type { Role } from "../api/types";
 import { useAppData } from "../auth/AppData";
@@ -13,6 +13,7 @@ import { Win } from "../components/Win";
 import {
   ACTION_LABELS, blockReason, counts, lastSeen, matches, passwordError, userState, usernameError,
 } from "../lib/admin";
+import { GIORNI_MAX, GIORNI_MIN, GIORNI_PREDEFINITI, giorniValidi, linkInvito, scadenza } from "../lib/invito";
 import "../styles/admin.css";
 
 const ROLE_LABEL: Record<Role, string> = { master: "Master", player: "Giocatore" };
@@ -100,6 +101,7 @@ export function Amministrazione() {
             </ul>
           </div>
         </Win>
+        <Inviti onDone={after} />
       </div>
       <div className="ad-side">
         <Assignments users={users} onDone={after} />
@@ -127,7 +129,8 @@ function UserRow({ u, open, onToggle }: { u: AdminUser; open: boolean; onToggle:
   const st = userState(u);
   const pgs = u.characters.map((c) => `${c.name} (Lv ${c.level})`).join(", ");
   const tip = [`@${u.username}`, `Ultimo accesso: ${fullDate(u.last_login_at)}`, `Creato: ${fullDate(u.created_at)}`,
-    pgs ? `Personaggi: ${pgs}` : "Nessun personaggio"].join("\n");
+    pgs ? `Personaggi: ${pgs}` : "Nessun personaggio",
+    ...(u.invito ? [`Entrato con l'invito #${u.invito.id} (creato ${fullDate(u.invito.creato_at)})`] : [])].join("\n");
   return (
     <button type="button" className={`ad-row${u.active ? "" : " is-off"}`} aria-expanded={open} title={tip} onClick={onToggle}>
       <span className="ad-row-main">
@@ -390,5 +393,132 @@ function Assignments({ users, onDone }: { users: AdminUser[]; onDone: (msg: stri
       ) : <p className="muted small">Nessun personaggio nella campagna.</p>}
       <InlineError message={err} />
     </Win>
+  );
+}
+
+/* Inviti (D487): il Master genera un link che un giocatore nuovo usa una volta sola per crearsi l'account.
+   Il link intero si vede solo appena creato; nell'elenco restano gli inviti aperti, con «Ritira». */
+function Inviti({ onDone }: { onDone: (msg?: string) => void }) {
+  const [list, setList] = useState<Invito[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [link, setLink] = useState<{ url: string; invito: Invito } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    try { setList(await adminApi.inviti()); } catch (e) { setErr(errorText(e)); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function ritira(i: Invito) {
+    if (!window.confirm(`Ritirare l'invito #${i.id}? Il link smetterà di funzionare.`)) return;
+    setBusy(i.id);
+    setErr(null);
+    try {
+      await adminApi.ritiraInvito(i.id);
+      if (link?.invito.id === i.id) setLink(null);
+      await load();
+      onDone(`Invito #${i.id} ritirato.`);
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Win title="Inviti" right={
+      <button type="button" className="btn primary ad-new" aria-expanded={creating} onClick={() => { setCreating((x) => !x); setLink(null); }}>
+        {creating ? "Chiudi" : "✉ Invita un giocatore"}
+      </button>}>
+      <div className="stack">
+        {creating && (
+          <NewInvito onCreated={(url, invito) => {
+            setCreating(false);
+            setLink({ url, invito });
+            load();
+            onDone(`Invito #${invito.id} creato.`);
+          }} />
+        )}
+        {link && <LinkCard url={link.url} invito={link.invito} onClose={() => setLink(null)} />}
+        {err && <InlineError message={err} />}
+        {list === null ? <Loading /> : list.length ? (
+          <ul className="ad-chars" aria-label="Inviti aperti">
+            {list.map((i) => (
+              <li key={i.id} className="ad-char" title={`Invito #${i.id}\nCreato: ${fullDate(i.creato_at)}${i.creato_da ? ` da ${i.creato_da.display_name}` : ""}\nScade: ${fullDate(i.scade_at)}`}>
+                <span className="ad-char-main">
+                  <span className="ad-char-name">{i.nome_suggerito || `Invito #${i.id}`}</span>
+                  <span className="muted xs">{scadenza(i.scade_at)}</span>
+                </span>
+                <button type="button" className="btn danger ghost" disabled={busy === i.id} onClick={() => ritira(i)}>Ritira</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted small">Nessun invito aperto.</p>}
+      </div>
+    </Win>
+  );
+}
+
+function NewInvito({ onCreated }: { onCreated: (url: string, invito: Invito) => void }) {
+  const [giorni, setGiorni] = useState(String(GIORNI_PREDEFINITI));
+  const [nome, setNome] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const g = giorniValidi(giorni);
+    if (g === null) { setErr(`La scadenza va da ${GIORNI_MIN} a ${GIORNI_MAX} giorni.`); return; }
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await adminApi.invita({ giorni: g, nome_suggerito: nome.trim() });
+      onCreated(linkInvito(window.location.origin, res.percorso), res.invito);
+    } catch (ex) {
+      setErr(errorText(ex));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="ad-panel stack" onSubmit={submit} noValidate aria-label="Nuovo invito">
+      <div className="ad-grid">
+        <div className="field">
+          <label className="label" htmlFor="ni-nome">Nome mostrato suggerito (facoltativo)</label>
+          <input className="input" id="ni-nome" maxLength={100} placeholder="es. Luca" value={nome} autoFocus
+            onChange={(e) => setNome(e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="ni-giorni">Scade dopo (giorni)</label>
+          <input className="input" id="ni-giorni" type="number" min={GIORNI_MIN} max={GIORNI_MAX} step={1} value={giorni}
+            onChange={(e) => setGiorni(e.target.value)} />
+        </div>
+      </div>
+      <span className="hint">Il link vale una volta sola: chi lo apre sceglie nome utente e password, e l'account nasce giocatore.</span>
+      {err && <p className="hint bad" role="alert">{err}</p>}
+      <div className="row"><button type="submit" className="btn primary" disabled={busy}>{busy ? "Creazione…" : "Crea il link"}</button></div>
+    </form>
+  );
+}
+
+function LinkCard({ url, invito, onClose }: { url: string; invito: Invito; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch { /* appunti non disponibili: si copia a mano */ }
+  }
+  return (
+    <div className="ad-temp" role="status">
+      <span className="label">Link d'invito{invito.nome_suggerito ? ` per ${invito.nome_suggerito}` : ""}</span>
+      <p className="ad-mono ad-pw ad-link">{url}</p>
+      <p className="hint">Mostrato una sola volta: mandalo in privato. Vale per un solo account e {scadenza(invito.scade_at)} ({fullDate(invito.scade_at)}).</p>
+      <div className="row">
+        <button type="button" className="btn" onClick={copy}>{copied ? "Copiato ✓" : "Copia il link"}</button>
+        <button type="button" className="btn ghost" onClick={onClose}>Fatto</button>
+      </div>
+    </div>
   );
 }

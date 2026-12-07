@@ -9,7 +9,7 @@ import { EditToggle } from "../components/edit/fields";
 import { HeaderEditor, ListSectionEditor, PROFILE_FIELDS, ProfileEditor, ResourcesEditor, StatsEditor, type ListKey } from "../components/edit/sections";
 import { AbilitaPersonaggio } from "../components/AbilitaPersonaggio";
 import { Bar } from "../components/Bar";
-import { DerivedLegend, DerivedRow } from "../components/DerivedRow";
+import { CosaConta, DerivedLegend, DerivedRow } from "../components/DerivedRow";
 import { Inventory } from "../components/Inventory";
 import { BottoneDaiOggetto } from "../components/oggetti/GestioneOggetti";
 import { TalentiPersonaggio } from "../components/TalentiPersonaggio";
@@ -70,8 +70,11 @@ function SchedaView({ c, onChange, onReload }: { c: Character; onChange: (c: Cha
         </div>
         <div className="stack" style={{ gap: 20 }}>
           <Win title="Statistiche derivate">
-            <div className="dgrid">{c.derived.map((x) => <DerivedRow key={x.key} d={x} />)}</div>
-            <DerivedLegend list={c.derived} />
+            <div style={{ position: "relative" }}>
+              <div className="dgrid">{c.derived.map((x) => <DerivedRow key={x.key} d={x} />)}</div>
+              <DerivedLegend list={c.derived} />
+              {c.oggetti.some((o) => o.indossata.length > 0) && <CosaConta oggetti={c.oggetti} derivate={c.derived} />}
+            </div>
           </Win>
         </div>
       </div>
@@ -199,7 +202,10 @@ function Details({ c, onChange, onReload }: { c: Character; onChange: (c: Charac
   // ?tab=missioni (dalla plancia, passo 3 delle missioni) apre direttamente quella tab
   const [cerca] = useSearchParams();
   const daUrl = cerca.get("tab");
-  const [tab, setTab] = useState<TabKey>(() => (TAB_KEYS.includes(daUrl as TabKey) ? daUrl as TabKey : hasProfile(c) ? "profilo" : "titoli"));
+  // senza linguetta nell'indirizzo: il profilo se è scritto, altrimenti ciò che il PG può fare e ciò che porta
+  // (un PG appena nato ha abilità e dotazione, non titoli: partita di prova del 5 dicembre)
+  const [tab, setTab] = useState<TabKey>(() => (TAB_KEYS.includes(daUrl as TabKey) ? daUrl as TabKey
+    : hasProfile(c) ? "profilo" : c.abilita.length ? "abilita" : c.oggetti.length ? "inventario" : "titoli"));
   const master = useIsMaster();
   const [edit, setEdit] = useState(false);
   // le missioni che il PG conosce (D250): anche per il conto sulla tab e le offerte da decidere (D267)

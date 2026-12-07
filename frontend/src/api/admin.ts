@@ -16,12 +16,32 @@ export interface AdminUser {
   last_login_at: string;
   is_self: boolean;
   characters: AdminChar[];
+  /** D487: l'invito da cui l'account è nato (null se l'ha creato il Master) */
+  invito: { id: number; creato_at: string } | null;
 }
 export interface NewUser { username: string; display_name?: string; role: Role; password?: string }
 export interface UserPatch { username?: string; display_name?: string; role?: Role; active?: boolean }
 /** La password provvisoria arriva una sola volta: il server conserva solo l'hash. */
 export interface WithTemp { user: AdminUser; temporary_password?: string }
 export interface AdminLogEntry { id: number; at: string; actor: string; action: string; target: string; detail: string }
+export type StatoInvito = "aperto" | "usato" | "ritirato" | "scaduto";
+export interface InvitoAccount { id: number; username: string; display_name: string }
+/** Un invito come lo vede il Master: mai il segreto. Date ISO; "" = non ancora. */
+export interface Invito {
+  id: number;
+  stato: StatoInvito;
+  nome_suggerito: string;
+  creato_da: InvitoAccount | null;
+  creato_at: string;
+  scade_at: string;
+  usato_at: string;
+  ritirato_at: string;
+  /** l'account nato dall'invito */
+  account: InvitoAccount | null;
+}
+export interface NuovoInvito { giorni?: number; nome_suggerito?: string }
+/** Il segreto e il percorso del link arrivano una sola volta: il server conserva solo l'impronta. */
+export interface InvitoCreato { invito: Invito; segreto: string; percorso: string }
 export interface Assigned { id: number; name: string; owner_id: number; owner_name: string }
 
 const enc = encodeURIComponent;
@@ -35,5 +55,8 @@ export const adminApi = {
   remove: (id: number) => request<void>("DELETE", `/admin/users/${enc(id)}`),
   assign: (charId: number, ownerId: number) =>
     request<Assigned>("PATCH", `/admin/characters/${enc(charId)}/owner`, { owner_id: ownerId }),
+  inviti: (tutti = false) => request<Invito[]>("GET", `/admin/inviti${tutti ? "?tutti=true" : ""}`),
+  invita: (i: NuovoInvito) => request<InvitoCreato>("POST", "/admin/inviti", i),
+  ritiraInvito: (id: number) => request<Invito>("POST", `/admin/inviti/${enc(id)}/ritira`),
   log: (limit = 50) => request<AdminLogEntry[]>("GET", `/admin/log?limit=${enc(limit)}`),
 };

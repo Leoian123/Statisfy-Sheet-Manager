@@ -1,6 +1,7 @@
 """La visione (D354, D371, D373): chi vede che cosa, con che grado, perché. Il dato è un portatore, uno status o, dal
 passo 4, un dato del narrativo (legame, segreto, missione, obiettivo, finale, relazione fra regni) e, da D382, un fatto
-nel tempo (innesco, seggio, vassallaggio, evento della storia dei regni o della reputazione, posizione). Solo il Master
+nel tempo (innesco, seggio, vassallaggio, evento della storia dei regni o della reputazione, posizione) e, da D489
+(revisione 0114), un regno in sé (`regno`: conoscere l'esistenza di un regno nascosto). Solo il Master
 (passo 1 di D354; l'interfaccia arriva con il passo 5). Il lettore è app/visione.py.
 
 - `GET /api/visione?tipo=pg&id=1`: le visioni scritte (di un osservatore, se si indica: solo le sue righe, non quelle
@@ -25,8 +26,9 @@ from ..db import get_db
 router = APIRouter(prefix="/api/visione", tags=["visione"], dependencies=[Depends(require_master)])
 TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
 # D373: anche il narrativo (sì/no, campo vuoto, grado 0 o 3); D382: i fatti nel tempo che il calendario mostra
+# D489 (revisione 0114): il regno in sé, sì/no (conoscere un regno nascosto)
 TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "missione", "obiettivo", "finale", "relazione",
-                   "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione"]
+                   "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno"]
 
 
 class Chi(BaseModel):

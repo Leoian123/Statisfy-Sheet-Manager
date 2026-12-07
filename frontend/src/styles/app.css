@@ -70,6 +70,10 @@ table.t td { overflow-wrap: anywhere; }
 .src-titoli { background: var(--gold); }
 .src-oggetti { background: var(--r-unico); }
 .legend { gap: 14px; padding-top: 4px; }
+/* «Che cosa conta» (partita di prova, 7 dicembre): il pannello sopra le derivate, aperto solo dal pulsante */
+.cosa-conta { position: absolute; inset: 0; z-index: 5; overflow: auto; padding: 12px 14px; background: var(--panel-2);
+  border: 1px solid var(--line-strong); border-radius: var(--radius); display: flex; flex-direction: column; gap: 8px; }
+.cosa-conta ul { margin: 0; padding-left: 18px; }
 
 /* Statistiche */
 .sgroup { font-family: var(--font-display); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.1em;
@@ -166,6 +170,16 @@ table.t td { overflow-wrap: anywhere; }
 .cr-scelta p { margin: 0; }
 .cr-ricevi summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); }
 .cr-ricevi ul { margin: 4px 0; padding-left: 18px; }
+/* D489: le carte dei regni di partenza (consigliati in evidenza, chiusi e «????» non si scelgono); D490: gli avvisi */
+.cr-regni { --scroll-max: min(46vh, 380px); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.cr-regno { padding: 10px 8px 8px; gap: 3px; }
+.cr-regno h3 { font-size: var(--fs-md, 1rem); margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-regno-t { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.cr-regno.consigliato { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+.cr-regno:disabled { opacity: 0.5; cursor: not-allowed; }
+.cr-regno-scelto { margin-top: 6px; }
+.cr-avvisi { border-color: var(--warn, var(--gold)); }
+.cr-avvisi .tag { color: var(--warn, var(--gold)); }
 .cr-counter { font-family: var(--font-mono); font-size: var(--fs-xl); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .cr-counter b { color: var(--gold); }
 .cr-counter.ok b { color: var(--good); }

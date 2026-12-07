@@ -19,8 +19,8 @@ import { impostaGuardaCome, useGuardaCome } from "../lib/guardaCome";
 import { n } from "../lib/format";
 import { testoOrologio } from "../lib/missioni";
 import {
-  contaVassalli, dettaglioPossedimento, filtraRegni, idDaQuery, testoChi, testoMoneta, testoPosizione, testoQuote,
-  testoRelazione, vassalliPiatti,
+  chiaveRegno, contaVassalli, dettaglioPossedimento, filtraRegni, idApribile, idDaQuery, regnoIgnoto, testoChi, testoMoneta,
+  testoPosizione, testoQuote, testoRelazione, vassalliPiatti,
 } from "../lib/regni";
 import "../styles/regni.css";
 
@@ -59,8 +59,8 @@ export function Regni() {
   }, [pgId]);
 
   // senza una scelta, il regno di cui il PG è cittadino
-  const regnoId = scelto ?? pg?.cittadinanza?.id ?? null;
-  const regno = regni?.find((r) => r.id === regnoId) ?? null;
+  const regnoId = scelto ?? idApribile(pg?.cittadinanza);
+  const regno = regnoId == null ? null : regni?.find((r) => r.id === regnoId) ?? null;
   const visibili = useMemo(() => filtraRegni(regni ?? [], q), [regni, q]);
 
   const scegliPg = (id: number) => {
@@ -108,8 +108,14 @@ export function Regni() {
             {regniErr && <div className="row"><button type="button" className="btn" onClick={caricaRegni}>Riprova</button></div>}
             {regni == null ? <Loading /> : visibili.length === 0 ? <p className="small muted">Nessun regno.</p> : (
               <ul className="rg-list rg-regni scroll-y">
-                {visibili.map((r) => (
-                  <li key={r.id}>
+                {visibili.map((r, i) => (
+                  <li key={chiaveRegno(r, i)}>
+                    {/* D489: un regno nascosto che il PG non conosce: un posto «????», senza nulla da aprire */}
+                    {regnoIgnoto(r) ? (
+                      <span className="rg-row muted" title="Un regno di cui il tuo personaggio non conosce l'esistenza">
+                        <span className="rg-name">{r.nome}</span>
+                      </span>
+                    ) : (
                     <button type="button" className={`rg-row rg-btn${r.id === regnoId ? " on" : ""}`} aria-pressed={r.id === regnoId}
                       onClick={() => setScelto(r.id)}
                       title={[r.nome, r.forma_governo ? `Governo: ${r.forma_governo.nome}` : null, `Moneta: ${testoMoneta(r)}`,
@@ -118,6 +124,7 @@ export function Regni() {
                       {r.id === pg?.cittadinanza?.id && <span className="chip gold xs">tuo</span>}
                       <span className="xs muted rg-sub">{r.forma_governo?.nome ?? ""}</span>
                     </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -138,12 +145,14 @@ export function Regni() {
 
 function PgTesta({ pg, onRegno }: { pg: PgRegni; onRegno: (id: number) => void }) {
   const c = pg.cittadinanza;
+  const cid = idApribile(c);
   return (
     <div className="rg-kvs">
       <div className="kv">
         <span className="label">Cittadino di</span>
-        {c ? (
-          <button type="button" className="rg-link v" onClick={() => onRegno(c.id)} title={c.archiviato ? "Il regno non c'è più (archiviato)" : `Apri ${c.nome}`}>
+        {c && cid == null ? <span className="v" title="Un regno di cui il tuo personaggio non conosce l'esistenza">{c.nome}</span>
+          : c && cid != null ? (
+          <button type="button" className="rg-link v" onClick={() => onRegno(cid)} title={c.archiviato ? "Il regno non c'è più (archiviato)" : `Apri ${c.nome}`}>
             {c.nome}{c.archiviato ? " (archiviato)" : ""}
           </button>
         ) : <span className="v muted" title="Il Master può dargli una cittadinanza">Nessun regno</span>}
@@ -277,9 +286,10 @@ function RegnoDettaglio({ r, onRegno }: { r: RegnoPubblico; onRegno: (id: number
         <ul className="rg-list">
           {r.relazioni.map((x) => {
             const altro = x.regno?.id === r.id ? x.altro : x.regno;
+            const aid = idApribile(altro);
             return (
               <li key={x.id} className="rg-row" title={`${testoRelazione(x, r.id)}\nDal ${testoOrologio(x.dall_ora)}`}>
-                {altro ? <button type="button" className="rg-link rg-name" onClick={() => onRegno(altro.id)}>{testoRelazione(x, r.id)}</button>
+                {aid != null ? <button type="button" className="rg-link rg-name" onClick={() => onRegno(aid)}>{testoRelazione(x, r.id)}</button>
                   : <span className="rg-name">{testoRelazione(x, r.id)}</span>}
               </li>
             );

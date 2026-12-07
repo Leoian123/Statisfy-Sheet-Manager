@@ -25,6 +25,14 @@ stanno in `routers/regni.py` (`/api/regni`). Un nucleo senza schermate: le scher
   il Master registra. Sono gli inneschi unici di app/inneschi.py (tabella `innesco`, rotta `/api/inneschi`): qui il
   tipo di azione «dovuto» (il contratto), la storia che una registrazione scrive e la vista che li filtra.
 - **La cittadinanza** (D298) e il regno di partenza (D291) di un PG sono regni per id (`characters`).
+- **D489 (revisione 0113): l'accesso alla creazione e la carta del regno.** `accesso` (`ACCESSI`) dice se chi crea
+  un PG può partire dal regno: aperto, consigliato (in evidenza), chiuso (si vede con il `motivo`), nascosto (un posto
+  «????» senza nome né carta). La carta (`CARTA`: stile, atmosfera, adatto a, colore, icona) è il gemello dell'aspetto
+  delle classi (D486). `di_partenza` dà a un giocatore i regni come li vede alla creazione; `sceglibile_alla_creazione`
+  è il controllo di `POST /api/characters`. Risposte del 7 dicembre (revisione 0114): un regno nascosto resta «????»
+  anche fuori dalla creazione per chi non ne conosce l'esistenza; conoscerlo è la visione (il regno è un suo dato
+  narrativo; `parte_del_regno` dice chi ne è parte). `ignoti_a` dà i nascosti che i PG non conoscono, `maschera` li
+  toglie da una risposta per il giocatore.
 - **D329–D332 (revisione 0070): il regno è un'organizzazione** (app/organizzazioni.py) il cui tipo dà la
   cittadinanza. I pezzi di questo modulo (seggi, possedimenti, relazioni, inneschi, storia, dominio) valgono per ogni
   organizzazione: `regno(db, id)` le accetta tutte. Solo gli **elenchi** dei regni (`tutti`, la partenza, i pubblici,
@@ -45,6 +53,7 @@ from . import catalogo, inneschi, memo, tempo, titoli
 from . import organizzazioni as OR
 from .accesso import per_id
 from .png import archivio
+from .models import ACCESSI_REGNO as ACCESSI
 from .models import (CategoriaOggetto, Character, Dio, Innesco, Missione, MisuraModificatore, Npc,
                      Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
                      RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore,
@@ -69,6 +78,13 @@ TITOLARI = {"pg": Character, "npc": Npc, "regno": Regno}  # chi tiene un possedi
 AMMINISTRATORI = {"pg": Character, "npc": Npc, "seggio": Seggio}  # D307
 OCCUPANTI = {"pg": Character, "npc": Npc}  # chi siede in un seggio (D297)
 NOME_MAX, TESTO_MAX, NOTA_MAX = 120, 4000, 500
+# D489: l'accesso alla creazione (ACCESSI, dai modelli) e la carta del regno, gemella dell'aspetto delle classi (D486):
+# {campo: lunghezza massima}. `motivo` è il perché di un regno chiuso
+CARTA = {"stile": 40, "atmosfera": 200, "adatto_a": 200, "colore": 7, "icona": 20}
+MOTIVO_MAX = 200
+SCEGLIBILI = ("aperto", "consigliato")
+_ETICHETTE_CARTA = {"stile": "Stile di gioco", "atmosfera": "Frase d'atmosfera", "adatto_a": "Adatto a",
+                    "colore": "Colore", "icona": "Icona", "motivo": "Motivo"}
 # D322: le facoltà di un seggio (codice → che cosa permette a chi vi siede). Un elenco chiuso perché a ogni codice
 # corrisponde un comportamento del programma (scelta 10); quali seggi le hanno è un dato del seggio, che sceglie il Master
 ESTENDE_MISSIONI = "estende_missioni"
@@ -352,6 +368,46 @@ def imposta_modificatori(db: Session, fonte_id: int, righe: list[dict]) -> None:
 
 # ---------------------------------------------------------------- il regno
 
+def _carta(campo: str, v) -> str:
+    """Valida un campo della carta del regno o il motivo (D489), come `classi._aspetto` (D486): None o vuoto = non
+    ancora scritto, spazi ridotti, lunghezza massima, colore #rrggbb, icona del vocabolario delle classi."""
+    from .classi import ICONE  # import locale: le classi non servono al resto dei regni
+    if v is None:
+        return ""
+    if not isinstance(v, str):
+        raise RegnoNonValido(f"«{_ETICHETTE_CARTA[campo]}» è un testo.")
+    v = " ".join(v.split())
+    massimo = MOTIVO_MAX if campo == "motivo" else CARTA[campo]
+    if len(v) > massimo:
+        raise RegnoNonValido(f"«{_ETICHETTE_CARTA[campo]}» è lungo al massimo {massimo} caratteri.")
+    if campo == "colore" and v and not (len(v) == 7 and v[0] == "#"
+                                        and all(ch in "0123456789abcdefABCDEF" for ch in v[1:])):
+        raise RegnoNonValido("Il colore si scrive #rrggbb (per esempio #3d5fa8).")
+    if campo == "icona" and v and v not in ICONE:
+        raise RegnoNonValido(f"Icona sconosciuta: «{v}». Le icone sono: {', '.join(ICONE)}.")
+    return v.lower() if campo == "colore" else v
+
+
+def _accesso(v) -> str:
+    if v not in ACCESSI:
+        raise RegnoNonValido(f"L'accesso alla creazione è uno fra: {', '.join(ACCESSI)}.")
+    return v
+
+
+def _imposta_carta(r: Regno, campi: dict) -> None:
+    """L'accesso, il motivo e la carta (D489): solo i campi indicati."""
+    if "accesso" in campi:
+        r.accesso = _accesso(campi["accesso"])
+    for c in ("motivo", *CARTA):
+        if c in campi:
+            setattr(r, c, _carta(c, campi[c]))
+
+
+def carta_api(r: Regno) -> dict:
+    """L'accesso alla creazione, il motivo e la carta del regno (D489)."""
+    return {"accesso": r.accesso or "aperto", "motivo": r.motivo or "", **{c: getattr(r, c) or "" for c in CARTA}}
+
+
 def tipo_regno(db: Session) -> int:
     """Il tipo di un regno nuovo creato con le rotte dei regni: il primo tipo che dà la cittadinanza (scelta 4203)."""
     tid = OR.primo_tipo_con(db, OR.CITTADINANZA)
@@ -361,13 +417,18 @@ def tipo_regno(db: Session) -> int:
 
 
 def crea(db: Session, nome: str, *, descrizione: str | None = None, opportunita: str = "", chiave: str | None = None,
-         creata_da: int | None = None) -> Regno:
-    """Un regno nuovo (D289): una voce del catalogo, senza pezzi (si compongono dopo), del tipo dei regni (D329)."""
+         creata_da: int | None = None, **carta) -> Regno:
+    """Un regno nuovo (D289): una voce del catalogo, senza pezzi (si compongono dopo), del tipo dei regni (D329).
+    `carta`: l'accesso alla creazione, il motivo e i campi della carta (D489), facoltativi."""
+    estranei = set(carta) - {"accesso", "motivo", *CARTA}
+    if estranei:
+        raise RegnoNonValido(f"Campo sconosciuto: {', '.join(sorted(estranei))}.")
     v = _voce_catalogo(catalogo.crea, db, "regno", nome,
                        descrizione=_testo(descrizione, TESTO_MAX, "La descrizione") or None, creata_da=creata_da,
                        stato="definita")
     r = Regno(voce_id=v.id, voce=v, tipo_id=tipo_regno(db), opportunita=_testo(opportunita, TESTO_MAX, "Le opportunità"),
               chiave=_chiave(db, chiave, None))
+    _imposta_carta(r, {k: v for k, v in carta.items() if v is not None})
     db.add(r)
     db.flush()
     return r
@@ -386,7 +447,8 @@ def _chiave(db: Session, chiave, r: Regno | None) -> str | None:
 
 
 def modifica(db: Session, rid, **campi) -> Regno:
-    """Cambia un regno: identità (`nome`, `descrizione`, `opportunita`, `chiave`, `archiviato`, D304) e pezzi
+    """Cambia un regno: identità (`nome`, `descrizione`, `opportunita`, `chiave`, `archiviato`, D304), l'accesso alla
+    creazione, il motivo e la carta (D489: null o vuoto = non scritto; l'accesso non è mai vuoto) e pezzi
     (`forma_governo_id`, `moneta_id`: vuoti = nessuno; `baratto`, D311: una moneta e il baratto si escludono, e
     scegliere l'uno toglie l'altro; né l'una né l'altro = non definita, la moneta di conto, D323). I culti hanno la loro
     rotta (`imposta_culti`, D314)."""
@@ -399,6 +461,7 @@ def modifica(db: Session, rid, **campi) -> Regno:
         r.opportunita = _testo(campi["opportunita"], TESTO_MAX, "Le opportunità")
     if "chiave" in campi:
         r.chiave = _chiave(db, campi["chiave"], r)
+    _imposta_carta(r, campi)
     if "forma_governo_id" in campi:
         v = _pezzo(db, campi["forma_governo_id"], "forma_governo", nuovo=True)
         r.forma_governo_id = v.id if v else None
@@ -617,6 +680,7 @@ def regno_api(db: Session, r: Regno) -> dict:
     return {
         "id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "", "opportunita": r.opportunita,
         "chiave": r.chiave, "archiviato": archiviato(r), "alias": catalogo.alias_di(db, [rid]).get(rid, []),
+        **carta_api(r),
         "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti), "culti": culti,
         **moneta_api(db, r),
         "capitale": {"id": cap.id, "nome": cap.nome} if cap else None,
@@ -654,9 +718,40 @@ def elenco(db: Session) -> list[dict]:
     return [regno_api(db, r) for r in tutti(db)]
 
 
-def di_partenza(db: Session) -> list[dict]:
-    """D291: i regni fra cui si sceglie alla creazione (non archiviati), con le loro opportunità. Nessun bonus."""
-    return [{"id": r.voce_id, "nome": r.voce.nome, "opportunita": r.opportunita} for r in tutti(db, archiviati=False)]
+_NASCOSTO = {"id": None, "nome": None, "descrizione": "", "opportunita": "", "accesso": "nascosto", "motivo": "",
+             **{c: "" for c in CARTA}}
+
+
+def di_partenza(db: Session, *, master: bool = False) -> list[dict]:
+    """D291, D489: i regni della creazione (non archiviati), con le opportunità, l'accesso e la carta. Nessun bonus.
+    Al giocatore un regno nascosto arriva come un posto «????»: senza id, nome, testi né carta (`_NASCOSTO`), in fondo
+    all'elenco perché nemmeno la posizione nell'ordine alfabetico dica il nome. Il Master vede tutto."""
+    aperti, nascosti = [], []
+    for r in tutti(db, archiviati=False):
+        if r.accesso == "nascosto" and not master:
+            nascosti.append(dict(_NASCOSTO))
+            continue
+        aperti.append({"id": r.voce_id, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
+                       "opportunita": r.opportunita, **carta_api(r)})
+    return aperti + nascosti
+
+
+def sceglibile_alla_creazione(db: Session, rid) -> int:
+    """D489: il regno di partenza di un PG che nasce: un regno (`regno_sceglibile`) aperto o consigliato. Chiuso: il
+    motivo scritto dal Master; nascosto: la stessa risposta di un regno che non c'è (il nome non si rivela)."""
+    if rid is None:
+        raise RegnoNonValido("Scegli il regno di partenza.")
+    try:
+        vid = regno_sceglibile(db, rid, "Regno di partenza")
+    except RegnoNonValido:
+        raise RegnoNonValido("Regno inesistente.") from None
+    r = regno(db, vid)
+    if r.accesso == "nascosto":
+        raise RegnoNonValido("Regno inesistente.")
+    if r.accesso not in SCEGLIBILI:
+        motivo = f": {r.motivo.rstrip('.')}." if r.motivo else "."
+        raise RegnoNonValido(f"Non si può partire da {r.voce.nome}, chiuso dal Master{motivo}")
+    return vid
 
 
 def nomi(db: Session) -> list[str]:
@@ -664,20 +759,28 @@ def nomi(db: Session) -> list[str]:
     return [r.voce.nome for r in tutti(db, archiviati=False)]
 
 
-def pubblico(db: Session, r: Regno, pg: Character | None = None, lettore=None) -> dict:
+def pubblico(db: Session, r: Regno, pg: Character | None = None, lettore=None, *,
+             ignoti: dict[int, str] | None = None) -> dict:
     """**Ciò che un giocatore sa di un regno** (D308): identità, forma di governo, culto, moneta, popoli, chi siede, le
     relazioni in corso che il PG con cui guarda conosce (D373, la visione: le pubbliche e quelle che il Master gli ha
     rivelato; senza PG le pubbliche). Le statistiche del dominio, i possedimenti, il mercato e la storia sono del
-    Master."""
+    Master. D489: un regno nascosto che chi guarda non conosce è il posto «????» (`PUBBLICO_IGNOTO`); un regno
+    nascosto nominato da un regno che vede (una relazione, un seggio) è «????» (`maschera`). `ignoti`: i regni
+    nascosti che chi guarda non conosce, se già letti (il Master che non guarda con un PG: `{}`)."""
     from . import visione as V  # import locale: la visione legge i regni
     lettore = lettore or V.Lettore(db, pg)
     rid = r.voce_id
+    ignoti = lettore.regni_ignoti() if ignoti is None else ignoti
+    if rid in ignoti:
+        return dict(PUBBLICO_IGNOTO)
     culti = _culti(db, rid)
-    return {"id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "", "opportunita": r.opportunita,
-            "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti),
-            "culti": culti, **moneta_api(db, r), "popoli": _popoli(db, rid),
-            "seggi": [{"id": s.id, "nome": s.nome, "occupante": _occupante_pubblico(db, s)} for s in seggi_di(db, rid)],
-            "relazioni": _relazioni(db, rid, lettore=lettore, storia=False)}
+    return maschera({"id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
+                     "opportunita": r.opportunita,
+                     "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti),
+                     "culti": culti, **moneta_api(db, r), "popoli": _popoli(db, rid),
+                     "seggi": [{"id": s.id, "nome": s.nome, "occupante": _occupante_pubblico(db, s)}
+                               for s in seggi_di(db, rid)],
+                     "relazioni": _relazioni(db, rid, lettore=lettore, storia=False)}, ignoti)
 
 
 def _occupante_pubblico(db: Session, s: Seggio) -> dict | None:
@@ -685,10 +788,109 @@ def _occupante_pubblico(db: Session, s: Seggio) -> dict | None:
     return {"tipo": tipo, "nome": _nome_entita(db, tipo, x)} if x is not None else None
 
 
-def pubblici(db: Session, pg: Character | None = None) -> list[dict]:
+def pubblici(db: Session, pg: Character | None = None, *, master: bool = False) -> list[dict]:
+    """I regni come li sa chi guarda (D308). D489: i nascosti che non conosce sono posti «????» in fondo all'elenco,
+    come alla creazione: nemmeno la posizione nell'ordine alfabetico dice il nome. `master` (il Master che non guarda
+    con un PG): tutti, con il loro nome."""
     from . import visione as V
     lettore = V.Lettore(db, pg)
-    return [pubblico(db, r, lettore=lettore) for r in tutti(db, archiviati=False)]
+    ignoti = {} if master and pg is None else lettore.regni_ignoti()
+    noti = [pubblico(db, r, lettore=lettore, ignoti=ignoti) for r in tutti(db, archiviati=False)
+            if r.voce_id not in ignoti]
+    return noti + [dict(PUBBLICO_IGNOTO) for r in tutti(db, archiviati=False) if r.voce_id in ignoti]
+
+
+# ---------------------------------------------------------------- i regni nascosti per chi non li conosce (D489)
+
+SEGNAPOSTO = "????"
+# il posto di un regno nascosto in `pubblici`: niente id, nome, testi né dati
+PUBBLICO_IGNOTO = {"id": None, "nome": SEGNAPOSTO, "nascosto": True, "descrizione": "", "opportunita": "",
+                   "forma_governo": None, "culto": None, "culti": [], "moneta": None, "baratto": False,
+                   "moneta_definita": False, "popoli": [], "seggi": [], "relazioni": []}
+
+
+def ignoti_a(db: Session, pgs, *, master: bool = False) -> dict[int, str]:
+    """{id: nome} dei regni nascosti che nessuno dei PG `pgs` conosce (D489); il Master che non guarda con un PG:
+    nessuno. Senza PG: tutti i nascosti."""
+    from . import visione as V  # import locale: la visione legge i regni
+    if master or db.scalar(select(Regno.voce_id).where(Regno.accesso == "nascosto").limit(1)) is None:
+        return {}
+    pgs = [p for p in pgs or [] if p is not None]
+    if not pgs:
+        return V.Lettore(db, None).regni_ignoti()
+    out: dict[int, str] | None = None
+    for p in pgs:
+        suoi = V.Lettore(db, p).regni_ignoti()
+        out = dict(suoi) if out is None else {k: v for k, v in out.items() if k in suoi}
+    return out or {}
+
+
+def maschera(x: Any, ignoti: dict[int, str]) -> Any:
+    """**D489: un'uscita per il giocatore senza i regni nascosti che non conosce.** Percorre la risposta: un oggetto
+    che indica uno di quei regni (il suo id e il suo nome, come `regno_breve`, `entita_api` o un bersaglio) diventa
+    `{…, id: null, nome: "????", nascosto: true}` (gli altri campi restano, vuotati se ne parlano); in ogni testo il
+    nome diventa «????». Il Master non ha ignoti: la risposta resta com'è."""
+    if not ignoti:
+        return x
+    import re
+    nomi = sorted({n for n in ignoti.values() if n}, key=len, reverse=True)
+    trova = re.compile("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in nomi)) if nomi else None
+
+    def testo(t: str) -> str:
+        return trova.sub(SEGNAPOSTO, t) if trova is not None else t
+
+    def giro(v: Any) -> Any:
+        if isinstance(v, dict):
+            vid = v.get("id")
+            if isinstance(vid, int) and not isinstance(vid, bool) and vid in ignoti and v.get("nome") == ignoti[vid]:
+                return {**{k: giro(w) for k, w in v.items() if k not in ("id", "nome")},
+                        "id": None, "nome": SEGNAPOSTO, "nascosto": True}
+            return {k: giro(w) for k, w in v.items()}
+        if isinstance(v, list):
+            return [giro(w) for w in v]
+        if isinstance(v, tuple):
+            return tuple(giro(w) for w in v)
+        if isinstance(v, str):
+            return testo(v)
+        return v
+    return giro(x)
+
+
+def parte_del_regno(db: Session, pg: Character, r: Regno) -> str:
+    """**D489: il PG è parte del regno?** Il perché (per `visione.spiega`), "" se no: ne è cittadino, ne è partito
+    (il suo regno di partenza), ne è membro, ha un
+    possedimento nelle sue terre (un suo possedimento sta dentro uno del regno) o ne è vassallo (anche lungo la
+    catena: i suoi possedimenti sono nel dominio del regno, D292), siede in un suo seggio."""
+    rid = r.voce_id
+    if pg.cittadinanza_id == rid:
+        return "Ne è cittadino"
+    if pg.regno_di_partenza_id == rid:  # risposta dell'autore del 07/12: partirne basta a conoscerlo
+        return "Ne è partito"
+    if OR.riga_di(db, r, pg) is not None:
+        return "Ne è membro"
+    if db.scalar(select(Seggio.id).where(Seggio.regno_id == rid, Seggio.pg_id == pg.id).limit(1)) is not None:
+        return "Siede in un suo seggio"
+    for p in db.scalars(select(Possedimento).where(Possedimento.pg_id == pg.id)):
+        visti: set[int] = set()
+        c = db.get(Possedimento, p.contenitore_id) if p.contenitore_id else None
+        while c is not None and c.id not in visti:
+            if c.regno_id == rid:
+                return "Ha un possedimento nelle sue terre"
+            visti.add(c.id)
+            c = db.get(Possedimento, c.contenitore_id) if c.contenitore_id else None
+    tipo, eid, visti_v = "pg", pg.id, set()
+    while (tipo, eid) not in visti_v:
+        visti_v.add((tipo, eid))
+        v = _signore_attuale(db, tipo, eid)
+        if v is None:
+            break
+        tipo, x = _lato(db, v, "signore")
+        if x is None:
+            break
+        eid = _id_di(tipo, x)
+        if tipo == "regno" and eid == rid:
+            return "Ne è vassallo"
+    return ""
 
 
 # ---------------------------------------------------------------- relazioni (D296)
@@ -1653,12 +1855,12 @@ def _missioni_del_regno(db: Session, c: Character) -> list[dict]:
     return list(out.values())
 
 
-def del_pg(db: Session, c: Character) -> dict:
+def del_pg(db: Session, c: Character, *, master: bool = False) -> dict:
     """**Il PG e i regni, per il suo giocatore** (passo 2): la cittadinanza e il regno di partenza (D291, D298), i suoi
     possedimenti con la posizione (D293, D295), il suo dominio (D292: le statistiche dei suoi possedimenti e di quelli
     dei suoi vassalli, le province; dei vassalli solo chi sono e quanti possedimenti tengono), il suo signore se è
     vassallo, le missioni del suo regno che conosce (D310). Di un PNG il nome soltanto; dei regni ciò che dà già
-    `pubblico` (D308)."""
+    `pubblico` (D308). D489: i regni nascosti che il PG non conosce sono «????» (`maschera`; `master`: tutto)."""
     propri = list(db.scalars(select(Possedimento).where(Possedimento.pg_id == c.id)
                              .order_by(Possedimento.nome, Possedimento.id)))
     possedimenti_ = []
@@ -1667,7 +1869,7 @@ def del_pg(db: Session, c: Character) -> dict:
         possedimenti_.append(p)
     d = dominio(db, "pg", c.id)
     sv = _signore_attuale(db, "pg", c.id)
-    return {"pg": {"id": c.id, "nome": c.name},
+    return maschera({"pg": {"id": c.id, "nome": c.name},
             "cittadinanza": regno_breve(db, c.cittadinanza_id),
             "regno_di_partenza": regno_breve(db, c.regno_di_partenza_id),
             "possedimenti": possedimenti_,
@@ -1675,7 +1877,7 @@ def del_pg(db: Session, c: Character) -> dict:
                                         for s in d["statistiche"]],
                         "province": d["province"], "vassalli": [_vassallo_pg(v) for v in d["vassalli"]]},
             "signore": _chi_pubblico(entita_api(db, *_lato(db, sv, "signore"))) if sv is not None else None,
-            "missioni": _missioni_del_regno(db, c)}
+            "missioni": _missioni_del_regno(db, c)}, ignoti_a(db, [c], master=master))
 
 
 

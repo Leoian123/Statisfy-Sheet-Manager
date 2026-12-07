@@ -1,4 +1,6 @@
-import type { Derived } from "../api/types";
+import { useEffect, useState } from "react";
+import type { Derived, IstanzaOggetto } from "../api/types";
+import { cosaConta } from "../lib/cosaConta";
 import { fmt } from "../lib/format";
 import { contributiCambiati, eModificato, righeSpiegazione, rigaTetto } from "../lib/modificatori";
 import { TipRow } from "./TipRow";
@@ -59,5 +61,47 @@ export function DerivedLegend({ list }: { list: Derived[] }) {
       {list.some((x) => x.disputed) && <span><span className="dot warn" /> formula da decidere</span>}
       <span>Passa sopra un valore per vedere il calcolo</span>
     </div>
+  );
+}
+
+/** Il pulsante «Che cosa conta» e il suo pannello sopra le derivate: per ogni oggetto indossato, i valori che cambia.
+ *  Chiuso finché non si preme (risposta dell'autore del 7 dicembre). */
+export function CosaConta({ oggetti, derivate }: { oggetti: IstanzaOggetto[]; derivate: Derived[] }) {
+  const [aperto, setAperto] = useState(false);
+  const righe = cosaConta(oggetti, derivate);
+  useEffect(() => {
+    if (!aperto) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setAperto(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [aperto]);
+  return (
+    <>
+      <button type="button" className="btn ghost tv-mini" aria-expanded={aperto} aria-controls="cosa-conta"
+              onClick={() => setAperto((x) => !x)}>Che cosa conta</button>
+      {aperto && (
+        <div className="cosa-conta" id="cosa-conta" role="dialog" aria-label="Che cosa conta di ciò che indossi">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span className="label">Che cosa conta di ciò che indossi</span>
+            <button type="button" className="btn ghost tv-mini" onClick={() => setAperto(false)} aria-label="Chiudi">✕</button>
+          </div>
+          {righe.length === 0
+            ? <p className="small muted">Non indossa nulla.</p>
+            : <ul className="small">
+                {righe.map((r) => (
+                  <li key={r.oggetto}>
+                    <b>{r.oggetto}</b>
+                    {r.valori.length
+                      ? <ul>{r.valori.map((v) => <li key={v} className="mono">{v}</li>)}</ul>
+                      : r.usa ? <span className="muted"> — non cambia i valori della scheda: conta quando lo usi (fra le abilità)</span>
+                      : <span className="warn-t"> — non entra in nessun valore della scheda</span>}
+                  </li>
+                ))}
+              </ul>}
+          <p className="xs muted">I bonus fissi degli oggetti sono nel totale «Bonus oggetti» di ogni valore; gli usi
+            (come il colpo di un'arma) sono fra le abilità.</p>
+        </div>
+      )}
+    </>
   );
 }

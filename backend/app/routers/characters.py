@@ -50,7 +50,7 @@ def save(db: Session, c: Character, user: User | None = None) -> dict:
 
 @router.get("")
 def list_characters(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return [summary_out(c) for c in pg_visibili(db, user)]
+    return [summary_out(c, master=user.role == "master") for c in pg_visibili(db, user)]
 
 
 @router.get("/{char_id}")
@@ -80,11 +80,12 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     if classe is None:
         raise HTTPException(422, "Classe inesistente.")
     # D291: il regno di partenza è un regno del catalogo, per id (un'indicazione: nessun bonus); è anche la prima
-    # cittadinanza (D298), che poi può cambiare
+    # cittadinanza (D298), che poi può cambiare. D489: un regno chiuso o nascosto dal Master non si sceglie (un regno
+    # nascosto risponde come uno che non c'è)
     try:
-        regno_id = regni.regno_sceglibile(db, data.regno_id, "Regno di partenza")
-    except regni.RegnoNonValido:
-        raise HTTPException(422, "Regno inesistente.") from None
+        regno_id = regni.sceglibile_alla_creazione(db, data.regno_id)
+    except regni.RegnoNonValido as e:
+        raise HTTPException(422, str(e)) from None
     owner_id = user.id
     if data.owner_id is not None and data.owner_id != user.id:
         if user.role != "master":

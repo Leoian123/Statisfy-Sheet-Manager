@@ -174,8 +174,11 @@ def crea(data: OrgIn, db: Session = Depends(get_db)):
 
 @router.get("/pg/{char_id}")
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo, rango, descrizione, capo e membri."""
-    return OR.del_pg(db, pg_visibile(db, user, char_id))
+    """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo, rango, descrizione, capo e membri.
+    D489: un regno nascosto che il PG non conosce (il Master gliel'ha negato) è «????»; il Master vede tutto."""
+    from .. import regni as RG  # import locale: i regni importano le organizzazioni
+    pg = pg_visibile(db, user, char_id)
+    return RG.maschera(OR.del_pg(db, pg), RG.ignoti_a(db, [pg], master=user.role == "master"))
 
 
 @router.get("/{oid}", dependencies=master)

@@ -110,6 +110,131 @@
       "env": {
         "STATISFY_API": "http://127.0.0.1:8071"
       }
+    },
+    {
+      "name": "partita-backend",
+      "runtimeExecutable": "backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8091"
+      ],
+      "port": 8091,
+      "env": {
+        "STATISFY_DB_URL": "sqlite:///C:/Users/giuse/AppData/Local/Temp/claude/s/136042930210/scratchpad/partita/partita.db",
+        "STATISFY_SECRET_FILE": "C:/Users/giuse/AppData/Local/Temp/claude/s/136042930210/scratchpad/partita/secret_key"
+      }
+    },
+    {
+      "name": "partita-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5179"
+      ],
+      "port": 5179,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8091"
+      }
+    },
+    {
+      "name": "mockup-prova",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5181",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/giuse/AppData/Local/Temp/claude/s/649726230601/scratchpad"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "verifica-backend",
+      "runtimeExecutable": "backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8093"
+      ],
+      "port": 8093,
+      "env": {
+        "STATISFY_DB_URL": "sqlite:///C:/Users/giuse/AppData/Local/Temp/claude/s/649726230601/scratchpad/verifica/v2.db",
+        "STATISFY_SECRET_FILE": "C:/Users/giuse/AppData/Local/Temp/claude/s/649726230601/scratchpad/verifica/secret_key"
+      }
+    },
+    {
+      "name": "verifica-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5183"
+      ],
+      "port": 5183,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8093"
+      }
+    },
+    {
+      "name": "tavolo-backend",
+      "runtimeExecutable": "backend/.venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--app-dir",
+        "backend",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8097"
+      ],
+      "port": 8097,
+      "env": {
+        "STATISFY_DB_URL": "sqlite:///C:/Users/giuse/AppData/Local/statisfy-tavolo/tavolo.db",
+        "STATISFY_SECRET_FILE": "C:/Users/giuse/AppData/Local/statisfy-tavolo/secret_key"
+      }
+    },
+    {
+      "name": "tavolo-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5187"
+      ],
+      "port": 5187,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8097"
+      }
     }
   ]
 }

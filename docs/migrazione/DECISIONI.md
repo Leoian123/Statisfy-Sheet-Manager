@@ -4362,6 +4362,91 @@ richiesta), e i campi nuovi nella classe invece dei testi fissi nel programma:
 - **Il regno di partenza non è preselezionato**: si sceglie, e senza non si conferma (dalla stessa prova).
 - *Come è fatto.* Scelte tecniche 5700–5706.
 
+## D487 — Si entra con un link d'invito
+
+L'autore (07/12), dalla partita di prova («mi dai tu un account o lo creo io?»):
+
+- **Per ora un giocatore nuovo entra con un link d'invito** che il Master genera: chi lo apre sceglie il suo nome
+  utente e la sua password, e l'account nasce giocatore. Il Master può ancora creare un account a mano.
+- **Il modulo di registrazione aperto verrà dopo** (non adesso).
+- *Come è fatto (revisione 0111).* Scelte tecniche 5720–5732.
+
+## D488 — Il profilo personale avrà un suo ramo di sviluppo
+
+L'autore (07/12): l'aspetto scritto dal giocatore sì, «ma non solo». La sezione personale della scheda va ripensata
+per intero, in un ramo di sviluppo suo, **«Profilo personale»**:
+
+- il giocatore scrive la descrizione del suo PG e può mettere un'**immagine come prestavolto** e una **galleria**;
+- una sezione propria che raccoglie il **diario**, la **descrizione**, gli **alberi delle abilità visti come grafi**
+  (per capire dove va la build);
+- una sezione **equipaggiamento** non rapida ma da organizzare, sul modello delle comunità di gioco di ruolo dei
+  forum italiani (play by forum).
+- Non si fa adesso: è un pezzo aperto, da studiare.
+
+## D489 — Ogni regno: il Master decide se ci si può entrare, e una carta che racconta lo stile di gioco
+
+L'autore (07/12), dalla mappa dei regni narrata alla prova:
+
+- **Il Master decide per ogni regno se è possibile accedervi** alla creazione, con gli stati del tavolo: consigliato,
+  aperto, visibile ma chiuso («solo ghiaccio»), nascosto («????»).
+- **Ogni regno ha una carta** che dà un'idea dello stile di gioco (come le classi di D486).
+- **Idea per il futuro**: una versione roguelike in cui la seconda o la terza run sbloccano cose in più (per esempio
+  regni). Non si fa adesso.
+- Il modello (campi, valori) è proposto all'autore prima di scriverlo.
+- *Modello approvato dall'autore (07/12).* Ogni regno ha uno **stato d'accesso** alla creazione, che scrive il
+  Master: `aperto` (si sceglie; il predefinito), `consigliato` (aperto e messo in evidenza), `chiuso` (visibile ma
+  non sceglibile, con il **motivo** scritto dal Master, per esempio «solo ghiaccio») e `nascosto` (non sceglibile:
+  sulla mappa resta un posto «????», senza nome né carta, come al tavolo). La **carta del regno** ha gli stessi
+  campi d'aspetto delle classi (D486): colore, icona, stile di gioco (due o tre parole), una frase d'atmosfera,
+  «Adatto a». Vuoti = non ancora scritti. Lo stato che dipende dalla run (roguelike) resta un'idea: non si fa ora.
+- *Risposte dell'autore (07/12), dopo la revisione 0113.* I valori di partenza degli stati **li scrive il Master**:
+  il seme lascia ogni regno aperto e la carta vuota. **Nemmeno il Master** crea un PG in un regno chiuso o nascosto:
+  prima lo apre, oppure cambia il regno del PG dopo. **Un regno nascosto resta «????» per chi non ne conosce
+  l'esistenza, anche fuori dalla creazione**; chi la conosce lo vede. Conoscerlo è la visione (D354, D373): il regno
+  nascosto è un dato narrativo sì/no; lo conosce il PG che ne è parte (cittadino, possedimento, seggio) e quello a cui
+  il Master l'ha rivelato o che l'ha saputo da un altro; il Master lo vede sempre.
+- *Come è fatto (revisione 0113).* Scelte tecniche 5740–5749.
+- *Come è fatto (revisione 0114).* Scelte tecniche 5760–5773 (partire da un regno nascosto basta a conoscerlo: 5773).
+
+## D490 — Il Master scrive avvisi per le combinazioni poco adatte
+
+L'autore (07/12), dall'avviso su Valheim per un Chierico:
+
+- **Il Master può scrivere avvisi** per le combinazioni non ottimali per il gioco (per esempio una classe in un
+  regno), che chi crea il PG legge prima di confermare. Un avviso non vieta.
+- **Regola generale, per l'automazione**: tutto ciò che può fare il Master deve avere anche il contratto (le rotte
+  delle API) per il modello linguistico che verrà inserito in futuro (D14).
+- Il modello è proposto all'autore prima di scriverlo.
+- *Modello approvato dall'autore (07/12).* Un **avviso** lega una combinazione di voci per id (per ora: una classe e
+  un regno; ciascuna delle due può mancare, «qualunque») a un **testo** scritto dal Master. Nella creazione guidata
+  gli avvisi che valgono per le scelte fatte compaiono prima della conferma; il giocatore può proseguire lo stesso.
+  Il Master crea, modifica e toglie gli avvisi con le loro rotte (contratto per il modello linguistico).
+- *Come è fatto (revisione 0113).* Scelte tecniche 5750–5758.
+
+## D491 — Il primo dio del Chierico si guadagna
+
+L'autore (07/12): **il Chierico non nasce con una riga di reputazione verso un dio**: sta a lui guadagnarsi il suo
+primo dio. Il miracolo di partenza resta valido perché **Luxor concede il beneficio del dubbio**: è l'opzione
+predefinita.
+
+## D492 — La Cura Minore cura chiunque
+
+L'autore (07/12): la Cura Minore cura **chi la lancia, un alleato o un nemico**. Nel seme il bersaglio è «qualsiasi»
+e la descrizione lo dice. Nei database che esistono già la revisione 0112 porta bersaglio e descrizione ai valori
+nuovi, solo se sono ancora quelli della 0100 (ciò che il Master ha già cambiato non si tocca).
+
+## D493 — La scheda si apre su ciò che il PG può fare
+
+L'autore (07/12): senza chat e senza un livello di gioco il programma è ancora un gestionale da affiancare al tavolo;
+dopo la creazione **va bene aprire la scheda sulle abilità**. Senza un profilo scritto la scheda si apre su Abilità,
+poi su Inventario se non ne ha, poi su Titoli.
+
+## D494 — «Che cosa conta», dietro un pulsante
+
+L'autore (07/12), dalla proposta di Steve: **un pulsante «Che cosa conta»** sotto le statistiche derivate apre un
+pannello sopra di esse: per ogni oggetto indossato, i valori della scheda che cambia; un oggetto che non entra in
+nessun valore lo dice. Chiuso finché non si preme.
+
 ---
 
 ## Scelte tecniche
@@ -7380,6 +7465,183 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
   gruppo «Come si presenta a chi la sceglie» con l'anteprima dell'icona.
 5706. I test sono in `backend/tests/test_d486.py` e in `test_ki.py` (l'anteprima coincide con il PG creato e non
   lascia nulla).
+
+### Si entra con un link d'invito: D487 (5720–5739)
+
+5720. **La tabella `invito`** (revisione 0111): l'impronta del segreto, il nome mostrato suggerito, chi l'ha creato e
+  quando, la scadenza, quando è stato usato e quale account ne è nato (`account_id`), quando è stato ritirato. Un
+  invito usato non si ritira (`ck_invito_stato`). Le chiavi verso gli account sono `SET NULL`: eliminare il Master che
+  l'ha creato, o l'account nato, non cancella il ricordo dell'invito (che resta usato). L'indietro toglie la tabella;
+  gli account nati da un invito restano.
+5721. **Il segreto** è casuale (`secrets.token_urlsafe(32)`, ~256 bit) e si conserva solo la sua impronta SHA-256, con
+  un indice unico. Non bcrypt come le password: un segreto così lungo non si indovina, e l'impronta si cerca
+  direttamente. Il segreto e il percorso del link (`/invito/{segreto}`) si danno solo nella risposta che crea l'invito;
+  l'indirizzo del sito lo aggiunge il frontend (`lib/invito.linkInvito`), perché il server non lo sa con certezza.
+  Un segreto più lungo di 100 caratteri non si calcola nemmeno.
+5722. **Lo stato** di un invito si legge, non si scrive: usato, ritirato, scaduto (scadenza ≤ adesso, in UTC) o aperto
+  (`inviti.stato`). Sconosciuto, usato, ritirato o scaduto danno a chi apre il link la stessa risposta: 404 «Invito non
+  valido o scaduto.».
+5723. **La scadenza**: 7 giorni di partenza, da 1 a 30 interi (fuori: 422). Il nome suggerito è facoltativo, ripulito
+  come il nome visibile (spazi ridotti).
+5724. **Le rotte pubbliche** stanno con l'auth: `GET /api/auth/invito/{segreto}` (l'invito vale? il nome suggerito e la
+  scadenza, per mostrare il modulo) e `POST /api/auth/invito/{segreto}` (l'account nasce). Quelle del Master stanno con
+  l'amministrazione: `POST /api/admin/inviti`, `GET /api/admin/inviti?tutti=`, `POST /api/admin/inviti/{id}/ritira`.
+  Ritirare è una rotta `POST` e non un `DELETE`: la riga resta, con la data del ritiro.
+5725. **L'account che nasce** passa da `accounts.create` (le stesse regole di nome utente e password di
+  `POST /admin/users` e del cambio password, nessuna copia): ruolo giocatore, `must_change_password` falso, l'ultimo
+  accesso adesso. Il nome mostrato: quello scelto, se no il suggerito, se no il nome utente. Riceve il token come al
+  login. Un errore di validazione (422) non consuma l'invito.
+5726. **Una volta sola**: l'uso controlla e chiude l'invito sotto `accounts.LOCK` (un solo processo, come il controllo
+  dell'ultimo Master); anche il ritiro lo prende, così un invito non si ritira mentre lo si sta usando.
+5727. **Il limite dei tentativi** è quello del login (`login_limiter`), con la chiave `(IP, «#invito»)` («#» non può
+  stare in un nome utente): contano solo i link non validi, su entrambe le rotte pubbliche; oltre il limite 429 con
+  `Retry-After`, anche per un link giusto. I tentativi contano anche nel tetto per IP del login.
+5728. **Il registro**: `invita` e `ritira` (chi agisce è il Master, il bersaglio «invito #id», nel dettaglio la
+  scadenza e il nome suggerito), `iscrive` (chi agisce è l'account appena nato, nel dettaglio l'invito e il Master che
+  l'ha creato). Mai il segreto, la sua impronta o la password.
+5729. Il Master vede da quale invito è nato un account: `invito` {id, creato_at} in `GET /api/admin/users` (null per
+  gli account creati a mano), e `account` in ogni invito dell'elenco con `tutti=true`.
+5730. **Il frontend**: la pagina `/invito/:token` (`pages/Invito.tsx`) sta fuori dalla parte protetta, come `/login`,
+  nello stesso stile; chiede la password due volte (`lib/invito.erroreModuloInvito`, con le regole di `lib/admin`).
+  Entrato, porta a `/crea`. Chi è già entrato e apre un link vede un messaggio (l'invito non si usa). In
+  «Amministrazione» il riquadro «Inviti»: «✉ Invita un giocatore» (nome suggerito, giorni), il link da copiare
+  mostrato una volta, gli inviti aperti con «Ritira»; al passaggio del mouse su un account, l'invito da cui è nato.
+5731. I test sono in `backend/tests/test_inviti.py` (con la revisione 0111 avanti e indietro) e in
+  `frontend/tests/invito.test.ts`.
+5732. `invito` non è catalogo: sta in `catalogo_json.FUORI` (D355), come gli account; `SCHEMA_TABELLE.md` è rigenerato.
+
+### L'accesso ai regni, la carta del regno e gli avvisi per le combinazioni: D489, D490 (5740–5759)
+
+5740. **`regno` ha sette colonne nuove** (revisione 0113): `accesso` (12, `aperto` di partenza; vincolo
+  `ck_regno_accesso` sui quattro valori di `models.ACCESSI_REGNO`), `motivo` (200) e la carta, gemella dell'aspetto
+  delle classi (5700): `stile` (40, il gemello di `ruolo`), `atmosfera` (200), `adatto_a` (200), `colore` (7) e `icona`
+  (20), testo non nullo con `""` di partenza. Per aggiungere il vincolo la revisione ricostruisce `regno` (come la
+  0107 con la polarità, `_Ricostruita`); l'indietro la ricostruisce senza colonne né vincolo.
+5741. **Nessun valore inventato**: tutti i regni che ci sono restano aperti e senza carta, nel seme e nei DB che
+  esistono. Il registro della partita di prova del 5 dicembre dice che al tavolo Valeria, Qadesh, Mysteria e Valheim
+  erano nel filtro (consigliati) e Frostland «solo ghiaccio» (chiuso), ma è la mappa del Master in quella prova e non
+  un dato scritto dall'autore: lo scrive il Master dall'editor. I regni non sono catalogo (D329, 4501): niente da
+  aggiungere al file del seme né all'export.
+5742. `regni._carta(campo, valore)` valida carta e motivo in un punto solo, come `classi._aspetto` (5701): null o vuoto
+  = non scritto, spazi ridotti, lunghezza massima, colore `#rrggbb` scritto minuscolo, icona del vocabolario delle
+  classi (`classi.ICONE`, lo stesso che il frontend disegna in `IconaClasse`). L'accesso non è mai vuoto (null = 422).
+  `crea` e `modifica` li accettano come gli altri campi; `regno_api` li dà (`carta_api`).
+5743. **Il motivo resta scritto** anche se il regno torna aperto: non si legge finché il regno non è chiuso, e
+  richiudendolo il Master lo ritrova.
+5744. **`GET /api/regni/partenza`** (`regni.di_partenza`) dà a ogni regno descrizione, opportunità, accesso, motivo e
+  carta. Al giocatore un regno nascosto arriva come un posto «????» tutto vuoto (`_NASCOSTO`: niente id, nome, testi né
+  carta), **in fondo all'elenco**: nemmeno la posizione nell'ordine alfabetico dice il nome. Il Master riceve tutto.
+5745. **La creazione rifiuta** (`regni.sceglibile_alla_creazione`, chiamata da `POST /api/characters`): un regno chiuso
+  è un 422 con il motivo («Non si può partire da Frostland, chiuso dal Master: solo ghiaccio.»), uno nascosto lo
+  stesso 422 di un regno che non c'è («Regno inesistente.»), così la risposta non conferma che esista. La regola vale
+  anche per il Master che crea un PG: apre il regno, o cambia il regno di partenza del PG dopo con `PATCH`, che resta
+  libero (`regno_sceglibile`).
+5746. **Non si nasconde altrove**: `GET /api/regni/pubblici` (ciò che un giocatore sa di un regno, D308) mostra ancora
+  i regni nascosti con il loro nome; D489 parla della creazione. È un punto aperto (vedi il resoconto).
+5747. **Il frontend, la creazione** (`pages/Crea.tsx`, passo 4): le carte dei regni (`.cr-regni`, la stessa `.cr-carta`
+  delle classi) al posto del menu, nell'ordine di `lib/regniPartenza.ordinaPartenza` (consigliati, aperti, chiusi,
+  «????»); i consigliati con il bordo dorato e «Consigliato»; chiusi e «????» disabilitati, con il perché nel
+  suggerimento e, per il chiuso, sotto il nome. Sotto, il regno scelto: la frase, «Adatto a» e le opportunità. Una
+  scelta salvata che il Master ha poi chiuso si perde (`sceltaValida`). Le carte scorrono dentro il loro riquadro.
+5748. **Il frontend, il Master**: nella scheda del regno il riquadro «Alla creazione» (accesso, motivo attivo solo per
+  un regno chiuso, la carta con l'anteprima dell'icona); nell'elenco dei regni un'etichetta quando l'accesso non è
+  «aperto».
+5749. I test sono in `backend/tests/test_d489_d490.py` (con la revisione 0113 avanti e indietro) e in
+  `frontend/tests/regni_partenza.test.ts`; `SCHEMA_TABELLE.md` è rigenerato.
+5750. **La tabella `avviso_combinazione`** (revisione 0113): `classe_id` e `regno_id` facoltativi, almeno uno
+  (`ck_avviso_combinazione_combinazione`), e `testo` (al più 1000 caratteri, controllato dal servizio). Più avvisi per
+  la stessa combinazione sono ammessi (nessun vincolo unico): il Master può scriverne due.
+5751. **Le chiavi sono CASCADE** verso `classe.voce_id` e `regno.voce_id`: eliminata la voce, l'avviso sparisce. Non
+  `SET NULL` come la cittadinanza di un PG: un avviso il cui regno diventasse «qualunque» direbbe una cosa che il
+  Master non ha scritto. Le classi e i regni di solito si archiviano: l'avviso resta, con «archiviato» nell'elenco, e
+  non conta per chi non può più sceglierli.
+5752. **Il regno di un avviso** è un'organizzazione che dà la cittadinanza (come gli elenchi dei regni, D298, D329);
+  la classe una qualsiasi del catalogo, anche una che non si sceglie alla creazione (l'editor lo dice).
+5753. **Quando vale** (`avvisi_combinazione.per_creazione`): ogni voce indicata dall'avviso coincide con quella
+  scelta; una voce non indicata vale per qualunque scelta; una voce non ancora scelta non coincide con nessuna. Per
+  ora la classe coincide solo con sé stessa (non con le sue specializzazioni).
+5754. **Le rotte** (`routers/avvisi_combinazione.py`): `GET /api/avvisi-combinazione/creazione` per ogni utente;
+  `GET|POST /api/avvisi-combinazione`, `PATCH|DELETE /api/avvisi-combinazione/{id}` del Master, il contratto per il
+  modello linguistico (D490). Un prefisso proprio e non `/api/regni/avvisi`, che sono gli avvisi di sistema dei regni
+  (successioni, inneschi); per lo stesso motivo il modulo non è `app/avvisi.py`. Togliere è un `DELETE` vero: un
+  avviso non ha storia da conservare.
+5755. **Alla creazione** un id che non c'è non coincide con nulla (nessun 404), e al giocatore un regno nascosto vale
+  come non scelto: la risposta non dice se un regno nascosto esiste né che cosa il Master ne scrive.
+5756. **Non va nel registro** (`/admin/log`): il registro raccoglie le operazioni sugli account e sugli inviti; le
+  modifiche al catalogo e ai regni non ci vanno, e gli avvisi le seguono.
+5757. **Il frontend**: nei regni del Master la vista «Alla creazione» (`components/regni/AvvisiCombinazione.tsx`): a
+  sinistra da dove si parte (ogni regno con il suo accesso; il nome apre la scheda), a destra gli avvisi con «+
+  Avviso», «Modifica» e «Togli» in riga (`lib/regniPartenza.combinazione`, `erroreAvviso`). Sta con i regni e non
+  nel catalogo delle classi perché indica un regno, che non è catalogo, e perché è la stessa decisione del Master
+  sull'accesso alla creazione; non in «Amministrazione», che è degli account. Nella creazione, al passo 4, gli avvisi
+  che valgono per la classe e il regno scelti compaiono in un riquadro «[AVVISO DEL MASTER]» prima della conferma,
+  che resta attiva.
+5758. `avviso_combinazione` non è catalogo: sta in `catalogo_json.FUORI` (D355), come i pezzi dei regni, perché indica
+  un regno (un'istanza, D329).
+
+### Il regno nascosto nella visione: D489, risposte del 7 dicembre (5760–5779)
+
+5760. **Il regno è un dato della visione** (revisione 0114): `visione.di_regno_id` (FK CASCADE verso `regno.voce_id`,
+  con il suo indice), il CHECK `dato` ne conta diciassette; il tipo di dato delle rotte è `regno`. È narrativo
+  (`visione.NARRATIVO`): sì/no, campo vuoto, grado 0 o 3, nessun percepire né celare. La revisione ricostruisce
+  `visione` tenendo il contatore degli id (`_Ricostruita` della 0107); l'indietro toglie le righe sui regni (con un
+  avviso nel log), la colonna e torna al CHECK della 0087.
+5761. **La partenza** (`visione._narrativo`): un regno aperto, consigliato o chiuso è esatto per chiunque («lo sanno
+  tutti»); uno nascosto è nulla. Una riga del Master a nulla su un regno non nascosto resta scritta ma non cambia
+  nessuna uscita (si maschera solo ciò che è nascosto): conta se il regno diventa nascosto.
+5762. **Esserne parte** (`regni.parte_del_regno`, esatto): cittadino (D298); membro dell'organizzazione (D329: i
+  partecipanti di `organizzazioni.partecipanti` sono membri e cittadini); un suo possedimento sta dentro (lungo i
+  contenitori) un possedimento del regno; ne è vassallo, anche lungo la catena (i suoi possedimenti sono nel dominio
+  del regno, D292: il «possedimento» della risposta letto come dominio); siede in un suo seggio. Un'organizzazione
+  che guarda sé stessa ne è parte. Il regno di partenza **non** fa parte dell'elenco dell'autore e non basta: è un
+  punto aperto (5772).
+5763. **Le fonti come gli altri narrativi**: la riga del Master vince su tutto (anche nulla su chi ne è parte); la riga
+  del PG vince su quelle delle sue organizzazioni, fra queste la più alta (D371); `altri` (saperlo da un altro, con
+  chi l'ha detto) alza soltanto.
+5764. **Chi non conosce che cosa** è una lettura sola: `visione.Lettore.regni_ignoti()` ({id: nome} dei regni nascosti
+  che chi guarda non conosce; il Master nessuno; senza osservatore tutti). `regni.ignoti_a(db, pgs, master=)` la
+  chiede per uno o più PG (con più PG, i regni che nessuno di loro conosce) e risponde subito `{}` se nessun regno è
+  nascosto.
+5765. **La maschera** (`regni.maschera(risposta, ignoti)`) percorre una risposta già fatta: un oggetto con l'id **e** il
+  nome di un regno ignoto (`regno_breve`, `entita_api`, il bersaglio di una reputazione, un'entità del calendario)
+  diventa `{…, id: null, nome: "????", nascosto: true}`; in ogni testo il nome intero (non dentro un'altra parola)
+  diventa «????» (anche il nome di una città che si chiama come il regno: lo direbbe). Con `ignoti` vuoto restituisce
+  la risposta stessa. Un solo punto per tutte le uscite, invece di un filtro in ogni modulo.
+5766. **Le uscite** mascherate per il giocatore (e per il Master che guarda con un PG): `GET /api/regni/pubblici`
+  (i nascosti ignoti sono posti «????» in fondo, `regni.PUBBLICO_IGNOTO`, come alla creazione), `…/pubblici/{id}`
+  (404 come un regno che non c'è, e niente lettura nel registro dei tocchi, D481), `GET /api/regni/pg/{id}`, la
+  scheda e l'elenco dei PG (`serialize.character_out`, `summary_out`, con `master`), `GET /api/reputazione/pg/{id}`,
+  `GET /api/organizzazioni/pg/{id}`, `GET /api/calendario` (in `calendario.leggi`, prima del filtro per entità: le
+  porzioni ne passano), `GET /api/missioni` e `GET /api/missioni/{id}` (la maschera del PG con cui si guarda). Il
+  Master senza PG riceve tutto.
+5767. **Il segnaposto nelle uscite nuove ha `nome: "????"`**, non `null`: ogni schermata che scrive il nome mostra
+  «????» senza codice in più. `GET /api/regni/partenza` resta com'era nella 0113 (5744, `nome: null`): il suo
+  frontend lo gestisce già. Il dettaglio del Master (`GET /api/regni/{id}`) e le altre rotte del Master non cambiano.
+5768. **Fuori dalla maschera**: le rotte del Master (Forgia, presenti, inneschi, plancia), la creazione (`/partenza`,
+  `sceglibile_alla_creazione`, gli avvisi delle combinazioni: già senza nome, 5745, 5755), i destinatari delle
+  missioni (i regni in un cui seggio siede un PG del giocatore: ne è parte). Il racconto della serata e il diario sono
+  testi scritti dalle persone: non si toccano.
+5769. **La scelta 5746 è superata**: `GET /api/regni/pubblici` ora nasconde i regni nascosti a chi non li conosce.
+5770. **Le rotte** sono quelle della visione che esistono (`PUT|DELETE /api/visione`, `POST /api/visione/spiega`,
+  `GET /api/visione/scelte`), con il tipo `regno`: il contratto per il modello linguistico (D490). In `scelte` ci sono
+  solo i regni nascosti (degli altri una riga non cambierebbe nulla di ciò che si vede).
+5771. **Il frontend**: il Master rivela o nega un regno nascosto dal pulsante «Rivela a…» nel riquadro «Alla
+  creazione» della scheda del regno (`components/regni/Regno.tsx`), accanto all'accesso che lo nasconde, e dalla
+  pagina «Visione» (dato «Regno nascosto»). Il giocatore (`pages/Regni.tsx`) vede i posti «????» nell'elenco, non
+  cliccabili, e i «????» nelle relazioni e nella cittadinanza, senza link (`lib/regni.regnoIgnoto`, `idApribile`,
+  `chiaveRegno`; test in `frontend/tests/regno_nascosto.test.ts`). I test del backend sono in
+  `backend/tests/test_d489_regno_nascosto.py` (con la revisione 0114 avanti e indietro); `SCHEMA_TABELLE.md` è
+  rigenerato.
+5772. **Punti aperti** (da chiedere all'autore, non inventati): (a) il PG il cui **regno di partenza** è nascosto (il
+  Master l'ha cambiato dopo, 5745) e che non ne è parte non lo conosce: la sua scheda dice «Partito da ????»; (b) una
+  **reputazione** verso un regno nascosto non dà la conoscenza: il bersaglio è «????»; (c) un **titolo** o un testo
+  che contengono il nome lo perdono («Re di ????») per chi non lo conosce; (d) una riga del Master che nega un regno
+  **non nascosto** non ha effetto (5761); (e) `/partenza` non mostra a chi ha già un PG che lo conosce il nome di un
+  regno nascosto (non si sceglie comunque).
+5773. **(a) di 5772 ha risposta** (l'autore, 07/12: «Sì, basta»): **partire da un regno nascosto basta a conoscerlo**.
+  `regni.parte_del_regno` dà «Ne è partito» per il PG il cui `regno_di_partenza_id` è il regno, subito dopo la
+  cittadinanza; supera la frase di 5762 sul regno di partenza. Senza revisione. Test:
+  `test_d489_regno_nascosto.py::test_chi_ne_e_partito_lo_conosce`. Restano aperti (b)–(e).
 
 ## Domande aperte
 

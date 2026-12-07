@@ -52,7 +52,7 @@ export function HeaderEditor(p: Props) {
   useEffect(() => { api.regniPartenza().then(setRegni).catch(() => setRegni([])); }, []);
   const attuale = p.c.cittadinanza;
   const kingdoms = [{ value: "", label: "— nessuna" },
-    ...regni.map((k) => ({ value: String(k.id), label: k.nome })),
+    ...regni.filter((k) => k.id != null).map((k) => ({ value: String(k.id), label: k.nome ?? "" })),
     ...(attuale && !regni.some((k) => k.id === attuale.id) ? [{ value: String(attuale.id), label: `${attuale.nome} (archiviato)` }] : [])];
   return (
     <SectionForm<HeadDraft> {...p} what="Finestra di stato"

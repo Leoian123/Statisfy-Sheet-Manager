@@ -8,6 +8,9 @@ import { Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { IconaClasse } from "../components/IconaClasse";
+import { ricevi } from "../lib/classi";
+import { avvisiApi } from "../api/avvisiCombinazione";
+import { motivoNonSceglibile, nomeCarta, ordinaPartenza, sceglibile, sceltaValida, type AvvisoCombinazione } from "../lib/regniPartenza";
 import { fmt } from "../lib/format";
 
 const STEPS = ["Nome", "Classe", "Statistiche", "Riepilogo"];
@@ -19,7 +22,7 @@ const STAT_INFO: Record<Code, { name: string; desc: string }> = {
   VIT: { name: "Vitalità", desc: "Vita, rigenerazione, resistenze" },
   INT: { name: "Intelligenza", desc: "Mana, bonus EXP, danno magico" },
 };
-const PREVIEW_KEYS = ["hp", "mp", "sp", "carico", "evasione", "precisione", "difesa", "critico", "blocco"];
+const PREVIEW_KEYS = ["hp", "mp", "sp", "carico", "evasione", "precisione", "difesa", "critico", "blocco", "bonusExp"];
 
 interface Wizard {
   step: number;
@@ -67,13 +70,26 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   useEffect(() => {
     api.regniPartenza().then(setRegni).catch((e) => setClassiErr(errorText(e)));
   }, []);
+  // D489: un regno scelto prima che il Master lo chiudesse o lo nascondesse non vale più
+  useEffect(() => {
+    const id = sceltaValida(regni, w.regno);
+    if (id !== w.regno) setW((x) => ({ ...x, regno: id }));
+  }, [regni]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { saved = w; }, [w]);
   const upd = (p: Partial<Wizard>) => setW((x) => ({ ...x, ...p }));
 
   const remaining = C.bonus_points - CODES.reduce((s, k) => s + (w.stats[k] - C.base), 0);
   const cls = classi?.find((x) => x.id === w.classId) ?? null;
-  const kingdom = regni?.find((k) => k.id === w.regno) ?? null;
+  const kingdom = regni?.find((k) => k.id != null && k.id === w.regno && sceglibile(k)) ?? null;
+  // D490: gli avvisi del Master per la classe e il regno scelti, letti prima della conferma (non vietano)
+  const [avvisi, setAvvisi] = useState<AvvisoCombinazione[]>([]);
+  useEffect(() => {
+    if (w.step !== 4 || (w.classId == null && w.regno == null)) { setAvvisi([]); return; }
+    let vivo = true;
+    avvisiApi.perCreazione(w.classId, kingdom?.id ?? null).then((x) => { if (vivo) setAvvisi(x); }).catch(() => { if (vivo) setAvvisi([]); });
+    return () => { vivo = false; };
+  }, [w.step, w.classId, kingdom?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nameCheck = useMemo(() => {
     const name = w.name.trim();
@@ -128,7 +144,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   }
 
   async function confirm() {
-    if (!valid(4) || !cls || !kingdom) return;
+    if (!valid(4) || !cls || !kingdom || kingdom.id == null) return;
     setSubmitting(true);
     setSubmitErr(null);
     try {
@@ -213,7 +229,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
               <details className="cr-ricevi">
                 <summary>Che cosa ricevi da {cls.nome}</summary>
                 {cls.atmosfera && cls.descrizione && <p className="small muted">{cls.descrizione}</p>}
-                {cls.concede.length > 0 && <ul className="small">{cls.concede.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+                {cls.concede.length > 0 && <ul className="small">{cls.concede.map((x, i) => <li key={i}>{ricevi(x, cls.nome)}</li>)}</ul>}
                 {cls.equip.length > 0 && <p className="xs muted">Ciò che si indossa nasce indossato, dove trova il posto libero; il resto va nella borsa.</p>}
               </details>
             )}
@@ -289,18 +305,48 @@ function Wizard({ rules }: { rules: RulesConfig }) {
           {line("Classe", cls ? cls.nome : "—")}
           {line("Statistiche", CODES.map((k) => `${k} ${w.stats[k]}`).join(" · "))}
           {line("Risorse", res)}
-          {line("Dalla classe", cls ? (cls.concede.join(" · ") || cls.descrizione || "—") : "—")}
+          {line("Dalla classe", cls ? (cls.concede.map((x) => ricevi(x, cls.nome)).join(" · ") || cls.descrizione || "—") : "—")}
           {line("Dotazione", cls && cls.equip.length ? cls.equip.join(" · ") : "—")}
           {line("Regno di partenza", kingdom?.nome ?? "da scegliere")}
         </div>
-        <div className="field">
-          <label className="label" htmlFor="cr-regno">Regno di partenza</label>
-          <select className="input" id="cr-regno" value={kingdom?.id ?? ""} onChange={(e) => upd({ regno: e.target.value ? Number(e.target.value) : null })}>
-            <option value="" disabled>Scegli un regno…</option>
-            {(regni ?? []).map((k) => <option key={k.id} value={k.id}>{k.nome}</option>)}
-          </select>
-          <span className="hint">{kingdom ? kingdom.opportunita + " È un'indicazione: nessun bonus né malus." : "Scegli da dove inizi: serve per confermare."}</span>
+        <div className="field" role="group" aria-labelledby="cr-regno-l">
+          <span className="label" id="cr-regno-l">Regno di partenza</span>
+          {!regni && !classiErr && <Loading text="Caricamento dei regni…" />}
+          <div className="cr-carte cr-regni scroll-y">
+            {ordinaPartenza(regni ?? []).map((k, i) => {
+              const no = motivoNonSceglibile(k);
+              return (
+                <button key={k.id ?? `nascosto-${i}`} type="button" className={`pick cr-carta cr-regno${k.accesso === "consigliato" ? " consigliato" : ""}`}
+                        aria-pressed={k.id != null && k.id === kingdom?.id} disabled={no != null}
+                        style={k.colore ? { ["--cl" as string]: k.colore } : undefined}
+                        title={no ?? ([k.atmosfera || k.descrizione, k.opportunita].filter(Boolean).join("\n") || undefined)}
+                        onClick={() => upd({ regno: k.id })}>
+                  <span className="cr-regno-t">
+                    <IconaClasse icona={k.id == null ? "" : k.icona} nome={k.nome ?? "?"} colore={k.colore} size={22} />
+                    <h3>{nomeCarta(k)}</h3>
+                  </span>
+                  {k.accesso === "consigliato" && <span className="chip gold">Consigliato</span>}
+                  {k.accesso === "chiuso" && <span className="xs muted">{no}</span>}
+                  {k.stile && k.accesso !== "chiuso" && <span className="cr-ruolo">{k.stile}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {kingdom ? (
+            <div className="cr-scelta cr-regno-scelto" style={kingdom.colore ? { ["--cl" as string]: kingdom.colore } : undefined}>
+              {(kingdom.atmosfera || kingdom.descrizione) && <p className="cr-atm">{kingdom.atmosfera || kingdom.descrizione}</p>}
+              {kingdom.adatto_a && <p className="small"><span className="muted">Adatto a:</span> {kingdom.adatto_a}.</p>}
+              <span className="hint">{kingdom.opportunita ? kingdom.opportunita + " " : ""}È un'indicazione: nessun bonus né malus.</span>
+            </div>
+          ) : <span className="hint">Scegli da dove inizi: serve per confermare.</span>}
         </div>
+        {avvisi.length > 0 && (
+          <div className="sysmsg cr-avvisi" role="note">
+            <span className="tag">[AVVISO DEL MASTER]</span>
+            {avvisi.map((a) => <span key={a.id}>{a.testo}</span>)}
+            <span className="xs muted">Puoi confermare lo stesso: è un consiglio, non un divieto.</span>
+          </div>
+        )}
         <SysMsg tag="[AVVISO]" lines={["Dopo la conferma nome e statistiche non sono modificabili."]} />
         {issues.length > 0 && (
           <div className="stack" style={{ gap: 4 }}>

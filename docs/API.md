@@ -167,7 +167,10 @@ CharacterSummary = { id; owner_id; owner_name; name; classe; level; exp_pct; reg
   Master non li assegna, la scheda resta senza.
 - `POST /api/characters` — creazione guidata → `Character` (201). D485: la dotazione della classe (gli oggetti che concede non vincolati) nasce indossata, ognuna nella prima alternativa di slot libera; il resto in borsa.
   `{name, classe_id, stats: {STR, DEX, VIT, INT}, regno_id}` — valori finali (base 10 ± punti). `regno_id` = l'id di un
-  regno non archiviato (`GET /api/regni/partenza`, D291): diventa il regno di partenza e la prima cittadinanza. `classe_id` = l'id di una
+  regno non archiviato (`GET /api/regni/partenza`, D291): diventa il regno di partenza e la prima cittadinanza. D489:
+  il regno è aperto o consigliato; un regno chiuso è un 422 con il motivo del Master («Non si può partire da
+  Frostland, chiuso dal Master: solo ghiaccio.»), uno nascosto lo stesso 422 di un regno che non c'è («Regno
+  inesistente.»). Vale anche per il Master, che apre il regno o cambia il regno del PG dopo. `classe_id` = l'id di una
   classe del catalogo con `scelta_creazione` vero (passo 11; D83: una proprietà della classe, non un flag). Il PG nasce con quella classe in `classi` (livello 1),
   il suo `equip_iniziale` e ciò che la classe concede in dotazione.
   Passo 11, in `Character` e nel riepilogo: `classe` = il nome della classe attuale letto dal catalogo ("" se non ne ha);
@@ -906,9 +909,18 @@ kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso com
 - `POST /api/auth/password` `{current_password, new_password}` → `{token, user}`: chiude le altre sessioni e dà un token
   nuovo a questa. Password 8–72 byte, diversa dal nome utente e dall'attuale; tentativi sbagliati contano nel limite del login.
 - `PATCH /api/auth/me` `{display_name}` → `User` (il nome utente lo cambia solo il Master).
+- **Entrare con un link d'invito** (D487, revisione 0111; rotte pubbliche, senza token). Il link è `/invito/{segreto}`.
+  - `GET /api/auth/invito/{segreto}` → `{nome_suggerito, scade_at}`: l'invito è ancora aperto.
+  - `POST /api/auth/invito/{segreto}` `{username, password, display_name?}` → 201 `{token, user}`: l'account nasce
+    giocatore, senza obbligo di cambiare la password, ed entra subito; l'invito si chiude. Nome utente e password con
+    le regole di `POST /admin/users` e `POST /api/auth/password` (422 con il messaggio; un 422 non consuma l'invito).
+    `display_name` vuoto = il nome suggerito, poi il nome utente.
+  - Invito sconosciuto, già usato, ritirato o scaduto: sempre 404 «Invito non valido o scaduto.». I tentativi a vuoto
+    contano nel limite del login per IP (poi 429 con `Retry-After`, anche per un link giusto).
 
 Solo Master (`/api/admin`, 403 altrimenti):
-- `GET /admin/users` → `AdminUser[]` = `User` + `{active, created_at, last_login_at, is_self, characters: [{id, name, classe, level}]}`.
+- `GET /admin/users` → `AdminUser[]` = `User` + `{active, created_at, last_login_at, is_self, characters: [{id, name, classe, level}],
+  invito}`; `invito` = `{id, creato_at}` dell'invito da cui l'account è nato, `null` se l'ha creato il Master.
 - `POST /admin/users` `{username, display_name?, role, password?}` → 201 `{user, temporary_password?}`. Nome utente 3–30 tra
   lettere, cifre, `. _ -`, unico senza distinguere maiuscole. Senza `password` il server ne genera una provvisoria, restituita
   una sola volta; in ogni caso al primo accesso va cambiata.
@@ -919,8 +931,17 @@ Solo Master (`/api/admin`, 403 altrimenti):
   si disattiva). Un nuovo account che riceve lo stesso id non eredita i token del vecchio.
 - `PATCH /admin/characters/{id}/owner` `{owner_id}` → `{id, name, owner_id, owner_name}`: il PG passa a un altro account attivo
   (409 se disattivato); il vecchio giocatore non lo vede più.
+- `POST /admin/inviti` `{giorni?: 1..30 (7), nome_suggerito?}` → 201 `{invito, segreto, percorso}`: il segreto e il
+  percorso del link (`/invito/{segreto}`) si danno solo qui, una volta; il server conserva solo l'impronta (SHA-256).
+- `GET /admin/inviti?tutti=` → `Invito[]`, i più recenti prima: gli aperti (con `tutti=true` anche usati, ritirati,
+  scaduti). `Invito = {id, stato: "aperto"|"usato"|"ritirato"|"scaduto", nome_suggerito, creato_da, creato_at, scade_at,
+  usato_at, ritirato_at, account}`, con `creato_da` e `account` (l'account nato dall'invito) `{id, username,
+  display_name}` o `null`; le date vuote sono `""`. Mai il segreto.
+- `POST /admin/inviti/{id}/ritira` → `Invito`: il link smette di valere (anche uno scaduto si ritira). 404 se non
+  esiste, 409 se è già usato o ritirato.
 - `GET /admin/log?limit=1..200` → `[{id, at, actor, action, target, detail}]`: registro delle operazioni (ultime 1.000,
-  mai password).
+  mai password né segreti). Gli inviti: `invita` e `ritira` (target `invito #id`, chi è il Master), `iscrive` (chi
+  agisce è l'account nato, con l'invito e il Master che l'ha creato nel dettaglio).
 
 ## Meccanica delle abilità e scontri (`/api/scontri`)
 
@@ -2506,7 +2527,7 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
 - **Il capogruppo** (D251): `PATCH /api/gruppi/{id}` `{capogruppo: {tipo, id} | null}` (uno dei membri, 422 altrimenti);
   ogni gruppo in `GET /api/gruppi` porta `capogruppo: {tipo, id, nome} | null`.
 
-## Regni (`/api/regni`, D289–D326, revisioni 0067, 0068 e 0069)
+## Regni (`/api/regni`, D289–D326, revisioni 0067, 0068 e 0069; D489, revisione 0113)
 
 Tutto passa da `app/regni.py`. Scrive solo il Master (403 al giocatore); il giocatore legge `partenza` e `pubblici`
 (D291, D308). Errori: 404 se l'elemento non c'è, 409 per un conflitto (un vassallo che ha già un signore, una
@@ -2523,7 +2544,10 @@ Seggio = {id; regno_id; nome; descrizione; ordine; titolo: Breve|null; legge: {i
           mandato_s|null /* null = a vita */; occupante: Entita|null; insediato_ora|null; scade_ora|null;
           secondi_rimasti|null; calendario|null; elettori: {tipo: "seggio"|"gruppo", id, nome}[];
           facolta: string[] /* D322: codici, oggi "estende_missioni" */}
-Regno = {id; nome; descrizione; opportunita; chiave|null; archiviato; alias: string[]; forma_governo: Breve|null;
+Accesso = "aperto"|"consigliato"|"chiuso"|"nascosto"   // D489: l'accesso alla creazione ("aperto" il predefinito)
+Carta = {stile; atmosfera; adatto_a; colore /* #rrggbb o "" */; icona /* il vocabolario delle classi, o "" */}
+Regno = {id; nome; descrizione; opportunita; chiave|null; archiviato; alias: string[]; accesso: Accesso; motivo;
+         ...Carta; forma_governo: Breve|null;
          culto: Breve|null /* D314: il maggioritario (quota più alta; null se nessuno o alla pari) */;
          culti: {dio_id, nome, quota}[]; moneta: Breve|null /* D311, D323: la sua, la moneta di conto se non
          definita, null se baratto */; baratto: bool; moneta_definita: bool; capitale: Breve|null;
@@ -2551,17 +2575,29 @@ Successione = {seggio_id; seggio; legge: Breve|null; elettori: {tipo, id, nome, 
 ```
 
 Per ogni utente:
-- `GET /api/regni/partenza` → `{id, nome, opportunita}[]`: i regni non archiviati fra cui si sceglie alla creazione (D291).
+- `GET /api/regni/partenza` → `{id, nome, descrizione, opportunita, accesso, motivo, ...Carta}[]`: i regni non
+  archiviati della creazione (D291, D489). Si scelgono quelli aperti e consigliati; un regno chiuso si vede con il
+  `motivo`. Al giocatore un regno nascosto arriva come un posto «????»: `{id: null, nome: null, accesso: "nascosto"}`
+  con testi e carta vuoti, in fondo all'elenco. Il Master riceve tutti i regni per intero.
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}` → `{id, nome, descrizione, opportunita, forma_governo,
   culto, culti, moneta, baratto, moneta_definita, popoli, seggi: {id, nome, occupante: {tipo, nome}|null}[], relazioni: Relazione[]}`: ciò che
   un giocatore sa (D308): le relazioni pubbliche in corso, senza dominio, possedimenti, mercato e storia. Un regno
   archiviato è 404. D481: il giocatore che guarda un regno con il suo PG lo legge al presente del PG (una lettura nel
-  registro dei tocchi).
+  registro dei tocchi). D489 (revisione 0114): un regno nascosto che il PG con cui si guarda non conosce (vedi «Il
+  regno nascosto nella visione») è nell'elenco un posto «????» in fondo (`{id: null, nome: "????", nascosto: true}`,
+  tutto il resto vuoto) e il suo dettaglio un 404 come un regno che non c'è; dove un regno visibile lo nomina (una
+  relazione) è `{id: null, nome: "????", nascosto: true, archiviato: false}`. Il Master senza `pg_id` vede tutto.
+- `GET /api/regni/pg/{char_id}`: anche qui i regni nascosti che il PG non conosce (cittadinanza negata dal Master,
+  partenza, signore, il nome in un testo) sono «????»; il Master vede tutto.
 
 Solo il Master:
-- `GET /api/regni` → `Regno[]`; `POST /api/regni` `{nome, descrizione?, opportunita?, chiave?}` → `RegnoDettaglio` (201);
+- `GET /api/regni` → `Regno[]`; `POST /api/regni` `{nome, descrizione?, opportunita?, chiave?, accesso?, motivo?,
+  stile?, atmosfera?, adatto_a?, colore?, icona?}` → `RegnoDettaglio` (201);
   `GET /api/regni/{id}` → `RegnoDettaglio`; `PATCH /api/regni/{id}` `{nome?, descrizione?, opportunita?, chiave?,
-  forma_governo_id?, moneta_id?, baratto?, archiviato?}` → `RegnoDettaglio` (D311: una moneta toglie il baratto,
+  forma_governo_id?, moneta_id?, baratto?, archiviato?, accesso?, motivo?, stile?, atmosfera?, adatto_a?, colore?,
+  icona?}` → `RegnoDettaglio` (D489: null o vuoto = non scritto, spazi ridotti; `accesso` fuori dai quattro, o null,
+  è un 422; il colore `#rrggbb`, scritto minuscolo; l'icona fuori dal vocabolario delle classi è un 422;
+  stile ≤ 40, motivo, atmosfera e adatto a ≤ 200 caratteri. D311: una moneta toglie il baratto,
   il baratto toglie la moneta, tutte e due insieme sono un 422; né l'una né l'altro = non definita, la moneta di
   conto, D323; `moneta_id` deve essere una valuta, un oggetto di Valori o di una sua sotto categoria: se no 422, D325;
   `culto_id` non c'è più: 422).
@@ -2597,6 +2633,37 @@ Solo il Master:
 - Gli inneschi di un regno (azione `avviso`) e il contratto di un vassallaggio (azione `dovuto`) si creano, cambiano,
   tolgono e registrano con `/api/inneschi` (D358, sotto); `/api/regni/inneschi` non c'è più.
 - `GET /api/regni/avvisi` → `Avviso[]`; `GET /api/regni/storia?regno_id=&possedimento_id=&seggio_id=` → `Evento[]`.
+
+## Avvisi per le combinazioni (`/api/avvisi-combinazione`, D490, revisione 0113)
+
+Tutto passa da `app/avvisi_combinazione.py`. Un avviso lega una classe e un regno per id (ciascuno dei due può
+mancare, «qualunque», non entrambi) a un testo del Master che chi crea un PG legge prima di confermare: non vieta
+nulla. Le rotte del Master sono anche il contratto per il modello linguistico che verrà (D14, D490). Errori: 404 se
+l'avviso, la classe o il regno non c'è, 422 per dati non validi, 403 al giocatore sulle rotte del Master.
+
+```ts
+AvvisoCombinazione = {id; classe: {id, nome, archiviato}|null /* qualunque */; regno: {id, nome, archiviato}|null;
+                      testo}
+```
+
+Per ogni utente:
+- `GET /api/avvisi-combinazione/creazione?classe_id=&regno_id=` → `AvvisoCombinazione[]` (per id): gli avvisi le cui
+  voci indicate coincidono tutte con quelle scelte; una voce non indicata nella richiesta (non ancora scelta) non
+  coincide con nessuna. Un id che non c'è non coincide con nulla (nessun errore); al giocatore un regno nascosto
+  (D489) vale come non scelto.
+
+Solo il Master:
+- `GET /api/avvisi-combinazione?classe_id=&regno_id=` → `{avvisi: AvvisoCombinazione[], classi: {id, nome,
+  scelta_creazione}[], regni: {id, nome, accesso}[]}`: gli avvisi (filtrabili per la voce che indicano) e le classi e
+  i regni non archiviati fra cui sceglierne le voci.
+- `POST /api/avvisi-combinazione` `{classe_id?, regno_id?, testo (1–1000)}` → `AvvisoCombinazione` (201; senza
+  nessuno dei due id 422).
+- `PATCH /api/avvisi-combinazione/{id}` `{classe_id?, regno_id?, testo?}` (i campi inviati; un id null = qualunque,
+  ma non entrambi) → `AvvisoCombinazione`.
+- `DELETE /api/avvisi-combinazione/{id}` → 204.
+
+Eliminata la classe o il regno, i suoi avvisi spariscono (CASCADE); archiviati, restano e non contano per chi non può
+più sceglierli.
 
 ## Inneschi (`/api/inneschi`, D302, D335, D358, revisione 0075)
 
@@ -2868,6 +2935,28 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 - **Regni**: `GET /api/regni/pubblici` e `GET /api/regni/pubblici/{id}` accettano `?pg_id=` (un PG di chi chiede; il
   Master: ognuno; altrimenti 404). Le relazioni sono quelle che quel PG conosce: pubbliche o rivelate, non negate.
   Senza `pg_id` il giocatore guarda con il suo primo PG, il Master vede solo le pubbliche.
+
+### Il regno nascosto nella visione (D489, revisione 0114)
+
+- **`PUT /api/visione`**: il `dato` può essere anche `regno` (`{tipo: "regno", id}`: il regno in sé, l'id della sua
+  voce): narrativo, sì/no, `campo` vuoto, grado 0 o 3 (altrimenti 422); `fonte` `master` (rivela o nega: vince su
+  tutto, anche su chi ne è parte) o `altri` (con `da`). Un'organizzazione come osservatore vale per i suoi membri.
+  `DELETE /api/visione/{id}` toglie la riga. È il contratto per il modello linguistico (D490): rivelare un regno
+  nascosto a un PG è `PUT /api/visione {osservatore: {tipo: "pg", id}, dato: {tipo: "regno", id}, grado: 3}`,
+  negarlo lo stesso con `grado: 0`.
+- **`GET /api/visione/scelte`**: fra i `dati` i regni nascosti (`tipo: "regno"`); degli altri lo sanno tutti.
+- **`POST /api/visione/spiega`**: di un regno non nascosto la fonte è `partenza` (esatto, lo sanno tutti); di uno
+  nascosto `parte` (esatto) per il PG che ne è cittadino, ne è partito (il suo regno di partenza), membro, ha un possedimento dentro uno del regno, ne è
+  vassallo (anche lungo la catena) o siede in un suo seggio, e per l'organizzazione stessa; altrimenti `partenza`
+  nulla, o `master`, o `altri`.
+- **Le uscite per il giocatore** (e per il Master che guarda con un PG): un regno nascosto che chi guarda non conosce
+  è `{…, id: null, nome: "????", nascosto: true}` dove un oggetto lo indicava (id e nome), e «????» dentro i testi.
+  Valgono `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}` (404), `GET /api/regni/pg/{id}`,
+  `GET /api/characters` e `GET /api/characters/{id}` (cittadinanza, partenza, reputazione, ogni testo),
+  `GET /api/reputazione/pg/{id}`, `GET /api/organizzazioni/pg/{id}`, `GET /api/calendario` (entità, testi e ciò che
+  una voce cambia; prima del filtro `entita`, che quindi non trova un regno sconosciuto), `GET /api/missioni` e
+  `GET /api/missioni/{id}`. `GET /api/regni/partenza` resta come in D489 (il posto «????» con `nome: null`). Un regno
+  aperto, consigliato o chiuso non cambia: lo sanno tutti.
 
 ### I fatti nel tempo nella visione (D382, revisione 0087)
 

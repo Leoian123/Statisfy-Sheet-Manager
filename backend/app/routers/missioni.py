@@ -43,6 +43,7 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CN
 from .. import decisioni, tempo
 from .. import missioni as MS
+from .. import regni as RG
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -75,15 +76,26 @@ def elenco(pg_id: int | None = None, user: User = Depends(current_user), db: Ses
             pgs = [MS.pg_di(db, user, pg_id)]
         except ERRORI as e:
             raise _errore(e) from None
-        return {"missioni": MS.elenco(db, user, pgs), "offerte": MS.offerte(db, user, pgs),
-                "storico": MS.storico_per_giocatore(db, user, pgs), "ora_gioco": tempo.ora_di_gioco(db)}
+        return _maschera(db, user, pgs, {
+            "missioni": MS.elenco(db, user, pgs), "offerte": MS.offerte(db, user, pgs),
+            "storico": MS.storico_per_giocatore(db, user, pgs), "ora_gioco": tempo.ora_di_gioco(db)})
     out = {"missioni": MS.elenco(db, user), "offerte": MS.offerte(db, user), "ora_gioco": tempo.ora_di_gioco(db)}
     if user.role == "master":
         out["avvisi"] = MS.avvisi(db)
         out["storico"] = MS.storico(db)
     else:  # scelta 3906: il giocatore rilegge le sue chiuse senza missione, con ciò che conosceva
         out["storico"] = MS.storico_per_giocatore(db, user)
-    return out
+    return _maschera(db, user, None, out)
+
+
+def _maschera(db: Session, user: User, pgs: list | None, out):
+    """D489: per il giocatore (e per il Master che guarda con un PG) i regni nascosti che il PG con cui guarda non
+    conosce sono «????» (ricompense di reputazione, requisiti, titolari). Il Master senza PG vede tutto."""
+    if pgs is None:
+        if user.role == "master":
+            return out
+        pgs = MS.pg_che_guarda(db, user)
+    return RG.maschera(out, RG.ignoti_a(db, pgs))
 
 
 @router.get("/avvisi", dependencies=master)
@@ -117,7 +129,8 @@ def dettaglio(mid: int, pg_id: int | None = None, user: User = Depends(current_u
     """La missione; con `pg_id` ciò che ne conosce quel PG (D371: si guarda con un PG; senza, il primo di chi
     chiede)."""
     try:
-        return MS.dettaglio(db, user, mid, [MS.pg_di(db, user, pg_id)] if pg_id is not None else None)
+        pgs = [MS.pg_di(db, user, pg_id)] if pg_id is not None else None
+        return _maschera(db, user, pgs, MS.dettaglio(db, user, mid, pgs))
     except ERRORI as e:
         raise _errore(e) from None
 

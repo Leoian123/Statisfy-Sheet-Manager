@@ -3,6 +3,8 @@
 // fra le rotte del catalogo degli oggetti (`/api/catalogo/moneta-di-conto`). Tutto per id; le regole le applica solo
 // il server. Le viste del giocatore (`/regni/pubblici`) hanno il loro client, non questo.
 import { request } from "./client";
+import type { CartaRegno } from "./types";
+import type { AccessoRegno } from "../lib/regniPartenza";
 
 const enc = encodeURIComponent;
 const R = "/regni";
@@ -72,8 +74,10 @@ export interface Evento {
   id: number; ora: number; creato_at: string; genere: string; regno_id: number | null; possedimento_id: number | null;
   seggio_id: number | null; innesco_id: number | null; da: string; a: string; dati: Record<string, unknown> | null; nota: string;
 }
-export interface Regno {
+export interface Regno extends CartaRegno {
   id: number; nome: string; descrizione: string; opportunita: string; chiave: string | null; archiviato: boolean; alias: string[];
+  /** D489: l'accesso alla creazione e il motivo di un regno chiuso */
+  accesso: AccessoRegno; motivo: string;
   forma_governo: Breve | null; culto: Breve | null; culti: { dio_id: number; nome: string; quota: number }[];
   /** D311, D323: la moneta (o quella di conto se non definita), il baratto */
   moneta: Breve | null; baratto: boolean; moneta_definita: boolean;
@@ -105,6 +109,9 @@ export interface MonetaDiConto {
 export interface RegnoCorpo {
   nome?: string; descrizione?: string | null; opportunita?: string; chiave?: string | null; forma_governo_id?: number | null;
   moneta_id?: number | null; baratto?: boolean; archiviato?: boolean;
+  /** D489: l'accesso alla creazione, il motivo e la carta (null o vuoto = non scritto; l'accesso non è mai vuoto) */
+  accesso?: AccessoRegno; motivo?: string | null; stile?: string | null; atmosfera?: string | null; adatto_a?: string | null;
+  colore?: string | null; icona?: string | null;
 }
 export interface PezzoCorpo {
   nome?: string; descrizione?: string | null; archiviato?: boolean; emerge_da_id?: number | null; emerge_soglia?: number | null;
@@ -125,7 +132,7 @@ export const regniApi = {
   // regni e pezzi (D289, D299, D311, D314)
   elenco: () => request<Regno[]>("GET", R),
   dettaglio: (id: number) => request<RegnoDettaglio>("GET", `${R}/${enc(id)}`),
-  crea: (b: { nome: string; descrizione?: string | null; opportunita?: string; chiave?: string | null }) => request<RegnoDettaglio>("POST", R, b),
+  crea: (b: { nome: string; descrizione?: string | null; opportunita?: string; chiave?: string | null } & Omit<RegnoCorpo, "nome" | "descrizione" | "opportunita" | "chiave" | "forma_governo_id" | "moneta_id" | "baratto" | "archiviato">) => request<RegnoDettaglio>("POST", R, b),
   modifica: (id: number, b: RegnoCorpo) => request<RegnoDettaglio>("PATCH", `${R}/${enc(id)}`, b),
   popoli: (id: number, righe: { razza_id: number; quota: number }[]) => request<RegnoDettaglio>("PUT", `${R}/${enc(id)}/popoli`, righe),
   culti: (id: number, righe: { dio_id: number; quota: number }[]) => request<RegnoDettaglio>("PUT", `${R}/${enc(id)}/culti`, righe),

@@ -1,16 +1,19 @@
 """I regni (D289–D308): tutte le rotte passano da app/regni.py, l'unico che legge e scrive le tabelle dei regni.
 
 Per tutti (D291, D308):
-- `GET /api/regni/partenza`: i regni fra cui si sceglie alla creazione, con le loro opportunità;
+- `GET /api/regni/partenza`: i regni fra cui si sceglie alla creazione, con le loro opportunità, l'accesso e la carta
+  (D489: al giocatore un regno nascosto arriva come un posto «????» senza id, nome né carta; il Master vede tutto);
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}`: ciò che un giocatore sa di un regno (identità, governo,
   chi siede, relazioni in corso che conosce). `?pg_id=` = il PG con cui guarda (D371, D373: le relazioni pubbliche e
   quelle che il Master gli ha rivelato; il giocatore senza PG indicato guarda con il suo primo PG). Il resto è del
-  Master;
+  Master. D489: un regno nascosto che chi guarda non conosce è un posto «????» in fondo all'elenco, il suo dettaglio
+  un 404, e dove un altro regno lo nomina è «????» (il Master senza `pg_id` vede tutto);
 - `GET /api/regni/pg/{char_id}`: il PG e i regni per il suo giocatore (cittadinanza, possedimenti, dominio, signore,
   missioni del suo regno che conosce; scelta 4120). Il giocatore solo i suoi PG, il Master ognuno.
 
 Del Master (scrive solo lui):
-- `GET /api/regni`, `POST /api/regni`, `GET|PATCH /api/regni/{id}`: i regni (identità e pezzi; archiviare, D304);
+- `GET /api/regni`, `POST /api/regni`, `GET|PATCH /api/regni/{id}`: i regni (identità e pezzi; archiviare, D304;
+  l'accesso alla creazione, il motivo e la carta, D489);
   `PUT /api/regni/{id}/popoli`, `PUT /api/regni/{id}/culti` (D314), `PUT /api/regni/{id}/mercato` (voci e cambi,
   D299);
 - `GET /api/regni/pezzi`, `POST /api/regni/pezzi`, `PATCH /api/regni/pezzi/{id}`: i pezzi del catalogo (forme di
@@ -72,8 +75,8 @@ def _campi(body: dict, modello: type[BaseModel]) -> dict:
 # ---------------------------------------------------------------- per tutti (D291, D308)
 
 @pubblico.get("/partenza")
-def partenza(_: User = Depends(current_user), db: Session = Depends(get_db)):
-    return RG.di_partenza(db)
+def partenza(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return RG.di_partenza(db, master=user.role == "master")
 
 
 def _chi_guarda(db: Session, user: User, pg_id: int | None):
@@ -88,7 +91,8 @@ def _chi_guarda(db: Session, user: User, pg_id: int | None):
 
 @pubblico.get("/pubblici")
 def pubblici(pg_id: int | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    return RG.pubblici(db, _chi_guarda(db, user, pg_id))
+    chi = _chi_guarda(db, user, pg_id)
+    return RG.pubblici(db, chi, master=user.role == "master" and chi is None)
 
 
 @pubblico.get("/pubblici/{rid}")
@@ -97,7 +101,11 @@ def pubblico_uno(rid: int, pg_id: int | None = None, user: User = Depends(curren
     if RG.archiviato(r):
         raise HTTPException(404, "Regno non trovato.")
     chi = _chi_guarda(db, user, pg_id)
-    out = RG.pubblico(db, r, chi)
+    ignoti = RG.ignoti_a(db, [chi], master=user.role == "master" and chi is None)
+    if rid in ignoti:
+        # D489: un regno nascosto che chi guarda non conosce è come un regno che non c'è
+        raise HTTPException(404, "Regno non trovato.")
+    out = RG.pubblico(db, r, chi, ignoti=ignoti)
     if chi is not None and user.role != "master":
         # D481: il giocatore che guarda il regno con il suo PG lo legge al presente del PG (il registro minimo delle
         # osservazioni): chi è indietro e legge ciò che un altro ha già cambiato più avanti è un contatto
@@ -110,7 +118,7 @@ def pubblico_uno(rid: int, pg_id: int | None = None, user: User = Depends(curren
 def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il PG e i regni (passo 2, scelta 4120): cittadinanza, possedimenti con la posizione, dominio, signore, missioni
     del suo regno che conosce. Il giocatore solo per i suoi PG, il Master per ognuno (`accesso.pg_visibile`: 404)."""
-    return RG.del_pg(db, pg_visibile(db, user, char_id))
+    return RG.del_pg(db, pg_visibile(db, user, char_id), master=user.role == "master")
 
 
 # ---------------------------------------------------------------- avvisi, storia, pezzi, dominio (prima di /{rid})
@@ -419,6 +427,14 @@ class RegnoIn(BaseModel):
     descrizione: str | None = Field(None, max_length=RG.TESTO_MAX)
     opportunita: str = Field("", max_length=RG.TESTO_MAX)
     chiave: str | None = Field(None, max_length=40)
+    # D489: l'accesso alla creazione, il motivo di un regno chiuso e la carta (vuoti = non ancora scritti)
+    accesso: Literal["aperto", "consigliato", "chiuso", "nascosto"] = "aperto"
+    motivo: str | None = Field(None, max_length=RG.MOTIVO_MAX)
+    stile: str | None = Field(None, max_length=RG.CARTA["stile"])
+    atmosfera: str | None = Field(None, max_length=RG.CARTA["atmosfera"])
+    adatto_a: str | None = Field(None, max_length=RG.CARTA["adatto_a"])
+    colore: str | None = Field(None, max_length=RG.CARTA["colore"])
+    icona: str | None = Field(None, max_length=RG.CARTA["icona"])
 
 
 class RegnoModifica(BaseModel):
@@ -431,6 +447,13 @@ class RegnoModifica(BaseModel):
     moneta_id: int | None = None
     baratto: bool | None = None  # D311
     archiviato: bool | None = None
+    accesso: Literal["aperto", "consigliato", "chiuso", "nascosto"] | None = None  # D489
+    motivo: str | None = Field(None, max_length=RG.MOTIVO_MAX)
+    stile: str | None = Field(None, max_length=RG.CARTA["stile"])
+    atmosfera: str | None = Field(None, max_length=RG.CARTA["atmosfera"])
+    adatto_a: str | None = Field(None, max_length=RG.CARTA["adatto_a"])
+    colore: str | None = Field(None, max_length=RG.CARTA["colore"])
+    icona: str | None = Field(None, max_length=RG.CARTA["icona"])
 
 
 class PopoloIn(BaseModel):
@@ -474,7 +497,7 @@ def elenco(db: Session = Depends(get_db)):
 @router.post("", status_code=201)
 def crea(data: RegnoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = _fai(RG.crea, db, data.nome, descrizione=data.descrizione, opportunita=data.opportunita, chiave=data.chiave,
-             creata_da=user.id)
+             creata_da=user.id, **data.model_dump(include={"accesso", "motivo", *RG.CARTA}))
     db.commit()
     return RG.dettaglio(db, r.voce_id)
 

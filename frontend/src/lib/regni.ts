@@ -60,10 +60,21 @@ export function vassalliPiatti(v: VassalloPg[], livello = 0): [VassalloPg, numbe
 }
 
 /** «Alleanza con Mysteria», visto dal regno `rid`. */
-export function testoRelazione(x: RelazionePubblica, rid: number): string {
+export function testoRelazione(x: RelazionePubblica, rid: number | null): string {
   const altro = x.regno?.id === rid ? x.altro : x.regno;
   return `${x.tipo?.nome ?? "Relazione"} con ${altro?.nome ?? "—"}`;
 }
+
+/** D489: un regno nascosto che il PG non conosce: il server lo manda come «????» senza id; non si apre. */
+export const regnoIgnoto = (r: { id?: number | null; nascosto?: boolean } | null | undefined): boolean =>
+  !!r && (r.nascosto === true || r.id == null);
+
+/** L'id di un regno che si può aprire (null per un «????»). */
+export const idApribile = (r: { id?: number | null; nascosto?: boolean } | null | undefined): number | null =>
+  r && !regnoIgnoto(r) && typeof r.id === "number" ? r.id : null;
+
+/** La chiave di una riga dell'elenco dei regni: l'id, o la posizione per i posti «????» (che non hanno id). */
+export const chiaveRegno = (r: { id?: number | null }, i: number): string => (r.id != null ? `r${r.id}` : `ignoto-${i}`);
 
 /** Un id positivo dalla query («?pg=3»), o null. */
 export function idDaQuery(v: string | null): number | null {

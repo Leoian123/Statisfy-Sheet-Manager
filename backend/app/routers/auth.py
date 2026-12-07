@@ -9,7 +9,7 @@ from sqlalchemy import delete
 
 from ..auth import (burn_password_check, create_token, current_user, login_limiter, token_claims, user_out,
                     verify_password)
-from .. import accounts
+from .. import accounts, inviti
 from ..db import get_db
 from ..models import RevokedToken, User
 from ..schemas import LoginIn
@@ -106,3 +106,52 @@ def update_profile(data: ProfileIn, user: User = Depends(current_user), db: Sess
     user.display_name = name[:100]
     db.commit()
     return user_out(user)
+
+
+# ---------- Entrare con un link d'invito (D487): rotte pubbliche, senza token ----------
+_INVITO = "#invito"  # la chiave del limite dei tentativi: «#» non può stare in un nome utente
+
+
+class InvitoUsoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=256)
+    display_name: str = Field("", max_length=100)
+
+
+def _invito_o_errore(db: Session, segreto: str, ip: str):
+    """L'invito aperto, oppure 404 «Invito non valido o scaduto» (uguale per sconosciuto, usato, ritirato, scaduto).
+    I tentativi a vuoto contano nel limite del login, per IP: chi prova link a caso si ferma come chi prova password."""
+    wait = login_limiter.retry_after(ip, _INVITO)
+    if wait:
+        raise HTTPException(429, f"Troppi tentativi falliti: riprova tra {(wait + 59) // 60} minuti.",
+                            headers={"Retry-After": str(wait)})
+    try:
+        return inviti.aperto(db, segreto)
+    except inviti.InvitoNonValido as e:
+        login_limiter.failed(ip, _INVITO)
+        raise HTTPException(404, str(e))
+
+
+@router.get("/invito/{segreto}")
+def invito_info(segreto: str, request: Request, db: Session = Depends(get_db)):
+    """Prima di mostrare il modulo: l'invito vale? Dà il nome mostrato suggerito e la scadenza."""
+    i = _invito_o_errore(db, segreto, request.client.host if request.client else "?")
+    return {"nome_suggerito": i.nome_suggerito, "scade_at": i.scade_at}
+
+
+@router.post("/invito/{segreto}", status_code=201)
+def invito_usa(segreto: str, data: InvitoUsoIn, request: Request, db: Session = Depends(get_db)):
+    """Chi ha il link sceglie nome utente, password e nome mostrato: l'account nasce giocatore ed entra subito."""
+    from .journal import _clean_text
+    ip = request.client.host if request.client else "?"
+    nome = " ".join(_clean_text(data.display_name).split())[:100]
+    with accounts.LOCK:
+        _invito_o_errore(db, segreto, ip)
+        try:
+            user = inviti.usa(db, segreto, data.username, data.password, nome)
+        except accounts.AccountError as e:
+            db.rollback()
+            raise HTTPException(422, str(e))
+        db.commit()
+    return {"token": create_token(user), "user": user_out(user)}

@@ -255,7 +255,8 @@ export function dettaglioConosciuta(a: AbilitaConosciuta, lista: AbilitaConosciu
   righe.push(a.mech ? `Meccanica: ${a.mech_testo || "definita"}` : "Meccanica non ancora definita");
   if (a.modificatori?.length) righe.push(`Ai numeri: ${testoModificatori(a.modificatori)}`);
   if (testoQuandoVale(a)) righe.push(testoQuandoVale(a));
-  if (a.tipo === "miracolo") righe.push(a.potenza ? `Potenza: ${testoPotenza(a)}` : "Potenza non ancora definita");
+  // la potenza non scritta è un buco del catalogo, che il Master vede nel catalogo: sulla scheda non si dice
+  if (a.tipo === "miracolo" && a.potenza) righe.push(`Potenza: ${testoPotenza(a)}`);
   for (const p of [...a.varianti, ...a.specializzazioni]) righe.push(rigaParticolarita(p, lista));
   if (a.usi) righe.push(`Usata ${a.usi} ${a.usi === 1 ? "volta" : "volte"}`);
   return righe.join("\n");

@@ -67,10 +67,10 @@ export function Inventory({ c, onChange, master, onReload }: {
         {req && <span className="chip warn" title={`Requisiti non raggiunti: ${req}. Non vietano nulla: giudica il Master.`}>requisiti</span>}
         {x.quantita > 1 && <span className="small muted">×{x.quantita}</span>}
         {x.indossata.length > 0
-          ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} title="Torna nella borsa">Togli</button>
+          ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => togli(x)} aria-label={`Togli ${x.nome}`} title="Torna nella borsa">Togli</button>
           : alt.length === 1
             ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => indossa(x, 1)}
-                      title={avvisoTolte(x, 1, oggetti, slotDefs)}>Indossa</button>
+                      aria-label={`Indossa ${x.nome}`} title={avvisoTolte(x, 1, oggetti, slotDefs)}>Indossa</button>
             : alt.length > 1 && (
               <select className="input tv-mini" value="" disabled={!pronto} aria-label={`Indossa ${x.nome}: dove`}
                       title="Scegli dove indossarlo: occupa tutti gli slot dell'alternativa"

@@ -102,6 +102,28 @@ class RevokedToken(Base):
     exp: Mapped[int] = mapped_column(Integer, index=True)  # secondi epoch
 
 
+class Invito(Base):
+    """**Un link d'invito** (D487, revisione 0111): il Master lo genera, il giocatore che lo apre sceglie nome utente
+    e password e l'account nasce giocatore. Si usa una volta sola e scade. Del segreto si conserva solo l'impronta
+    (SHA-256): il link intero si mostra una volta sola, a chi lo crea (app/inviti.py). Date ISO in UTC."""
+    __tablename__ = "invito"
+    __table_args__ = (
+        CheckConstraint("usato_at IS NULL OR ritirato_at IS NULL", name="stato"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    segreto_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    nome_suggerito: Mapped[str] = mapped_column(String(100), nullable=False, default="", server_default="")
+    creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    scade_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    usato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    # L'account nato dall'invito (resta NULL se poi viene eliminato: l'invito resta usato)
+    account_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+
+
 class Campaign(Base):
     __tablename__ = "campaigns"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2578,6 +2600,7 @@ class MissioneReport(Base):
 # Solo app/regni.py legge e scrive queste tabelle.
 
 _VERSI_MERCATO = ("produce", "cerca")  # D299
+ACCESSI_REGNO = ("aperto", "consigliato", "chiuso", "nascosto")  # D489: l'accesso alla creazione
 _TIPI_MODIFICATORE_MISURA = ("somma", "aumenta")  # come `modificatore.tipo`, senza «imposta»
 # La storia dei regni (D296, D301): un possedimento passa di mano, qualcuno siede in un seggio, il Master registra un
 # innesco scattato (il dovuto di un vassallo, una ricorrenza). Gli spostamenti hanno la loro tabella (la mappa, D295)
@@ -2598,8 +2621,16 @@ class Regno(Base):
     della tabella resta quello di sempre perché ogni pezzo la indica già (`regno_id` in possedimenti, seggi, relazioni,
     inneschi, storia, missioni). Ciò che un tipo non ha è un pezzo che manca (un party senza moneta né seggi). I membri
     e i ranghi stanno in `appartenenza` e `rango`; `max_membri` ed `esclusiva` sono i limiti dell'organizzazione stessa
-    (D331), oltre a quelli del suo tipo."""
+    (D331), oltre a quelli del suo tipo.
+
+    **D489 (revisione 0113): l'accesso alla creazione e la carta.** `accesso` dice se chi crea un PG può partire dal
+    regno: `aperto` (il predefinito), `consigliato` (aperto e in evidenza), `chiuso` (si vede con il `motivo` scritto
+    dal Master, non si sceglie), `nascosto` (un posto «????» senza nome né carta, non si sceglie). Il vocabolario è
+    `ACCESSI_REGNO` (vincolo `ck_regno_accesso`). La carta è il gemello
+    dell'aspetto delle classi (D486): `stile` (due o tre parole), `atmosfera`, `adatto_a`, `colore` (#rrggbb),
+    `icona` (lo stesso vocabolario delle classi); vuoti = non ancora scritti."""
     __tablename__ = "regno"
+    __table_args__ = (CheckConstraint(_in("accesso", ACCESSI_REGNO), name="accesso"),)
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     tipo_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), nullable=False, index=True)
     max_membri: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
@@ -2610,7 +2641,31 @@ class Regno(Base):
     moneta_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                   index=True)
     baratto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    accesso: Mapped[str] = mapped_column(String(12), nullable=False, default="aperto", server_default="aperto")  # D489
+    motivo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    stile: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    atmosfera: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    adatto_a: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    colore: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
+    icona: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
+
+
+class AvvisoCombinazione(Base):
+    """**Un avviso per una combinazione poco adatta** (D490, revisione 0113): il Master lega una classe e un regno
+    (per id; ciascuno dei due può mancare = qualunque, ma non entrambi) a un testo che chi crea un PG legge prima di
+    confermare. Un avviso non vieta. Eliminata la classe o il regno, l'avviso sparisce con lui (CASCADE: un avviso
+    che diventasse «qualunque» direbbe una cosa che il Master non ha scritto). Solo app/avvisi_combinazione.py la
+    legge e la scrive."""
+    __tablename__ = "avviso_combinazione"
+    __table_args__ = (CheckConstraint("classe_id IS NOT NULL OR regno_id IS NOT NULL", name="combinazione"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    classe_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    testo: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class RegnoPopolo(Base):
@@ -3132,7 +3187,8 @@ class Visione(Base):
     D371). Il dato è esattamente uno fra un PG, un PNG, un esemplare, un'istanza di status e, dal narrativo (D373,
     revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni
     e, dai fatti nel tempo (D382, revisione 0087), un innesco, un seggio (il mandato), un vassallaggio, un evento della
-    storia dei regni, un evento della reputazione, una posizione di un possedimento. `campo` vuoto = l'entità
+    storia dei regni, un evento della reputazione, una posizione di un possedimento e, da D489 (revisione 0114), un
+    regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti). `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -3144,7 +3200,8 @@ class Visione(Base):
                         "+ (di_missione_id IS NOT NULL) + (di_obiettivo_id IS NOT NULL) + (di_finale_id IS NOT NULL) "
                         "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
-                        "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
+                        "+ (di_regno_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
@@ -3193,6 +3250,9 @@ class Visione(Base):
         ForeignKey("reputazione_evento.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     di_posizione_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento_posizione.id", ondelete="CASCADE"),
                                                         nullable=True, default=None, index=True)
+    # D489 (revisione 0114): il regno in sé (sì/no), per i regni nascosti
+    di_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
     fonte: Mapped[str] = mapped_column(String(10), nullable=False)

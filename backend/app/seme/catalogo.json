@@ -2833,7 +2833,7 @@
    "sottotipo": "miracolo",
    "nome": "Cura Minore",
    "id": 269,
-   "descrizione": "Il dio chiude le ferite minori di un alleato: 40–60 HP.",
+   "descrizione": "Il dio chiude le ferite minori di chiunque: chi la lancia, un alleato o un nemico. 40–60 HP.",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],
@@ -2888,7 +2888,7 @@
         "soglia": 0.0
        },
        "bersaglio": {
-        "lato": "alleato",
+        "lato": "qualsiasi",
         "forma": "singolo",
         "n": 1,
         "raggio": 0.0,

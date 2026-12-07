@@ -142,3 +142,9 @@ export function testoRisultatoVoce(r: unknown): string {
     : `voce «${x.nome}»${x.tipo ? ` (${nomeTipo({ tipo: x.tipo, nome_tipo: x.nome_tipo }).toLowerCase()})` : ""}`;
   return [`${x.creata ? "Nasce nel catalogo la" : "Vale la"} ${cosa}${x.pg ? `: ${x.pg} la riceve` : ""}.`, ...(x.note ?? [])].join(" ");
 }
+
+/** Una riga di ciò che la classe concede, nella lingua di chi crea il PG: la dicitura del catalogo «· una volta, e
+ *  resta» è il caso normale e non si dice, «× 1» nemmeno; «finché ha la fonte» diventa «finché sei <classe>». */
+export function ricevi(x: string, classe: string): string {
+  return x.replace(/ · una volta, e resta$/, "").replace(/ · finché ha la fonte$/, ` · finché sei ${classe}`).replace(/ × 1(?= ·|$)/, "");
+}
