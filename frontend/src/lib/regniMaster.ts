@@ -72,6 +72,7 @@ export function testoEvento(e: Pick<Evento, "genere" | "da" | "a" | "dati" | "no
     return e.a ? `${seggio}: siede ${e.a}${e.da ? ` (prima ${e.da})` : ""}${nota}` : `${seggio} resta vuoto${e.da ? ` (prima ${e.da})` : ""}${nota}`;
   }
   if (e.genere === "registrazione") {
+    if (d.in_blocco && typeof d.testo === "string") return `${d.testo}${nota}`;  // D495
     const n = typeof d.scatti === "number" && d.scatti > 1 ? ` (${d.scatti} volte)` : "";
     const testo = typeof d.testo === "string" && d.testo ? d.testo : "innesco";
     const dov = d.dovuto && typeof d.dovuto === "object" ? (d.dovuto as { totale?: number; misura?: string }) : null;

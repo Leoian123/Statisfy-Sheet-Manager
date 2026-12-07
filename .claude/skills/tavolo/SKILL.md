@@ -34,10 +34,13 @@ telefono; predefinito novizio); `modello` = sonnet, haiku, opus (predefinito: qu
 
 1. **Database.** Con `seme` o `copia`: se `tavolo-backend` è acceso (`preview_list`), fermalo; poi
    `backend/.venv/Scripts/python.exe .claude/skills/tavolo/scripts/prepara.py --modo <seme|copia>`.
-2. **Server.** `preview_start` con `tavolo-backend`, poi `tavolo-frontend`.
-3. **Le due schede.** Scheda del Master: apri `http://localhost:5187/`, entra come `tavolo_master` con la password di
-   `credenziali.json` (valore di prova creato dallo script; non scriverla in chat). Scheda di Steve: `tabs_create`, poi
-   `navigate` su `http://localhost:5187/`; con il profilo `telefono`, `resize_window` preset `mobile` su quella scheda.
+2. **Server.** `preview_start` con `tavolo-backend`, `tavolo-frontend` (5187, Steve) e `tavolo-frontend-master`
+   (5188, Master). Due porte = due origini: l'accesso sta in `localStorage`, e con una sola origine le due schede
+   condividerebbero lo stesso utente.
+3. **Le due schede.** Scheda del Master: `http://localhost:5188/login`, entra come `tavolo_master` con la password di
+   `credenziali.json` (valore di prova creato dallo script; non scriverla in chat). Scheda di Steve: quella di
+   `http://localhost:5187/`, che deve mostrare la pagina d'accesso (se è entrata, esci dal menu utente). Chiudi le altre
+   schede del tavolo. Con il profilo `telefono`, `resize_window` preset `mobile` sulla scheda di Steve.
    Annota i due `tabId`.
 4. **La cartella della partita**: `reports/Tavolo/<AAAA-MM-GG> <titolo>/` con `registro.md` (intestazione dal
    modello in `riferimenti/registro.md`) e `alfred.md` vuoto.

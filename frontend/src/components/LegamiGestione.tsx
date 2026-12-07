@@ -9,6 +9,7 @@ import { TONO_VAR } from "../lib/legami";
 import { useBusy } from "../lib/useCharacter";
 import { InlineError, Loading } from "./Status";
 import { Win } from "./Win";
+import { useToast } from "./Toast";
 import "../styles/gestione-legami.css";
 
 const TONI: [Tono, string][] = [["positivo", "Positivo"], ["neutro", "Neutro"], ["teso", "Teso"], ["negativo", "Ostile"]];
@@ -92,6 +93,7 @@ function TipoRiga({ t, tutti, primo, ultimo, busy, fai }: {
   fai: (fn: () => Promise<Impostazioni>) => Promise<Impostazioni | undefined>;
 }) {
   const [label, setLabel] = useState(t.label);
+  const toast = useToast();
   const [elimina, setElimina] = useState(false);
   const altri = tutti.filter((x) => x.key !== t.key);
   const [dove, setDove] = useState(altri.find((x) => !x.nascosto && x.tono === t.tono)?.key ?? altri[0]?.key ?? "");
@@ -101,7 +103,7 @@ function TipoRiga({ t, tutti, primo, ultimo, busy, fai }: {
   function rinomina() {
     const v = label.trim();
     if (!v || v === t.label) { setLabel(t.label); return; }
-    fai(() => gestioneApi.modificaTipo(t.key, { label: v })).then((r) => { if (!r) setLabel(t.label); });
+    fai(() => gestioneApi.modificaTipo(t.key, { label: v })).then((r) => { if (!r) setLabel(t.label); else toast("LEGAMI", [`Tipo «${t.label}» → «${v}».`]); });
   }
 
   const uso = `${legami(t.usati)}${t.segreti ? ` · ${t.segreti} segreti` : ""}`;

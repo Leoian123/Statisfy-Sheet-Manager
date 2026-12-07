@@ -479,8 +479,15 @@ def modifica(db: Session, rid, **campi) -> Regno:
         r.baratto = bool(campi["baratto"])
         if r.baratto:
             r.moneta_id = None
-    if "archiviato" in campi:
-        _voce_catalogo(catalogo.imposta_stato, db, r.voce, bool(campi["archiviato"]))
+    if campi.get("archiviato") is not None:
+        # un regno è un'organizzazione: archiviarlo passa dalle sue regole (D304, D359), che riallineano l'esclusiva
+        # dei membri e gli status mantenuti, come dalla scheda dell'organizzazione e dal cambio in blocco
+        try:
+            OR.modifica(db, r.voce_id, archiviata=bool(campi["archiviato"]))
+        except OR.Conflitto as ex:
+            raise Conflitto(str(ex)) from None
+        except OR.OrganizzazioneNonValida as ex:
+            raise RegnoNonValido(str(ex)) from None
     db.flush()
     return r
 
@@ -1124,6 +1131,69 @@ def modifica_possedimento(db: Session, pid, **campi) -> Possedimento:
     return p
 
 
+
+# ---------------------------------------------------------------- cambi in blocco (D495)
+
+IN_BLOCCO_MAX = 200
+CAMPI_IN_BLOCCO = {"regni": ("accesso", "motivo", "archiviato"),
+                   "possedimenti": ("tipo_id", "contenitore_id", "amministratore")}
+
+
+def _valore_leggibile(db: Session, campo: str, v) -> str:
+    if v is None or v == "":
+        return "nessuno"
+    if campo == "accesso":
+        return str(v).capitalize()
+    if campo == "archiviato":
+        return "archiviati" if v else "riportati fra i regni"
+    if campo in ("tipo_id", "contenitore_id"):
+        x = per_id(db, Voce, v) if campo == "tipo_id" else per_id(db, Possedimento, v)
+        return x.nome if x else str(v)
+    if campo == "amministratore":
+        return _nome_entita(db, v["tipo"], _entita(db, v["tipo"], v["id"]))
+    return str(v)
+
+
+_ETICHETTE_CAMPO = {"accesso": "accesso", "motivo": "motivo", "archiviato": "", "tipo_id": "tipo",
+                    "contenitore_id": "dentro", "amministratore": "amministratore"}
+
+
+def in_blocco(db: Session, cosa: str, ids: list[int], campi: dict, *, nota: str = "") -> dict:
+    """**Un cambio su più righe insieme** (D495): gli stessi campi a ogni regno (`cosa` = "regni") o possedimento
+    ("possedimenti"), con le regole della modifica di uno solo. **Tutto o niente**: se una riga è rifiutata non
+    cambia nessuna, e il rifiuto dice quale. **Un evento solo** nella storia, con le righe e i campi.
+    {cambiati, evento_id}."""
+    ammessi = CAMPI_IN_BLOCCO[cosa]
+    ids = list(dict.fromkeys(ids))
+    if not ids:
+        raise RegnoNonValido("Scegli almeno una riga.")
+    if len(ids) > IN_BLOCCO_MAX:
+        raise RegnoNonValido(f"Al più {IN_BLOCCO_MAX} righe per volta.")
+    if not campi:
+        raise RegnoNonValido("Scegli che cosa cambiare.")
+    fuori = sorted(set(campi) - set(ammessi))
+    if fuori:
+        raise RegnoNonValido(f"In blocco si cambiano solo: {', '.join(ammessi)} (non {', '.join(fuori)}).")
+    applica, nome_di = ((modifica, lambda x: x.voce.nome) if cosa == "regni"
+                        else (modifica_possedimento, lambda x: x.nome))
+    nomi: list[str] = []
+    sp = db.begin_nested()
+    for i in ids:
+        try:
+            nomi.append(nome_di(applica(db, i, **campi)))
+        except RegnoNonValido as ex:
+            sp.rollback()
+            raise type(ex)(f"Nessuna riga è cambiata. Riga {len(nomi) + 1} di {len(ids)}: {ex}") from None
+    sp.commit()
+    parti = [f"{_ETICHETTE_CAMPO[c]} {_valore_leggibile(db, c, v)}".strip() for c, v in campi.items()]
+    testo = f"{len(ids)} {cosa if len(ids) > 1 else cosa[:-1] + 'o'}: {', '.join(parti)}"
+    e = RegnoEvento(ora=_adesso(db), creato_at=_ora(), genere="registrazione",
+                    dati={"testo": testo, "in_blocco": {"cosa": cosa, "ids": ids, "nomi": nomi, "campi": campi}},
+                    nota=_testo(nota, NOTA_MAX, "La nota"))
+    db.add(e)
+    db.flush()
+    return {"cambiati": len(ids), "evento_id": e.id, "testo": testo}
+
 def passa_di_mano(db: Session, pid, titolare: dict | None, *, motivo: str = "") -> Possedimento:
     """**Un passaggio di mano** (D293, D296, D304): il titolare diventa quello indicato (vuoto = nessuno: terra di
     nessuno), adesso sull'orologio, con la storia (chi lo teneva, chi lo tiene, il motivo: una conquista, un'eredità).
@@ -1374,6 +1444,14 @@ def _province(db: Session, propri: list[Possedimento]) -> dict:
 
 def seggi_di(db: Session, rid: int) -> list[Seggio]:
     return list(db.scalars(select(Seggio).where(Seggio.regno_id == rid).order_by(Seggio.ordine, Seggio.id)))
+
+
+def seggi_di_tutte(db: Session) -> list[dict]:
+    """I seggi di **ogni** organizzazione (regni, associazioni, casati, party), per i menu che scelgono un seggio: chi
+    amministra un possedimento (D307), chi elegge. Dal tavolo simulato del 07/12: il seggio del consiglio di un
+    villaggio non si poteva scegliere come amministratore perché i menu leggevano solo i seggi dei regni."""
+    return [{"id": s.id, "nome": s.nome, "regno_id": s.regno_id, "organizzazione": nome_regno(db, s.regno_id)}
+            for s in db.scalars(select(Seggio).order_by(Seggio.regno_id, Seggio.ordine, Seggio.id))]
 
 
 def seggio(db: Session, sid) -> Seggio:

@@ -70,6 +70,8 @@ export interface Dominio {
     emerse: { tipo_id: number; tipo: string; quante: number; da_tipo: string; conta: number; soglia: number }[];
   };
 }
+export interface InBloccoEsito { cambiati: number; evento_id: number; testo: string }
+
 export interface Evento {
   id: number; ora: number; creato_at: string; genere: string; regno_id: number | null; possedimento_id: number | null;
   seggio_id: number | null; innesco_id: number | null; da: string; a: string; dati: Record<string, unknown> | null; nota: string;
@@ -134,6 +136,9 @@ export const regniApi = {
   dettaglio: (id: number) => request<RegnoDettaglio>("GET", `${R}/${enc(id)}`),
   crea: (b: { nome: string; descrizione?: string | null; opportunita?: string; chiave?: string | null } & Omit<RegnoCorpo, "nome" | "descrizione" | "opportunita" | "chiave" | "forma_governo_id" | "moneta_id" | "baratto" | "archiviato">) => request<RegnoDettaglio>("POST", R, b),
   modifica: (id: number, b: RegnoCorpo) => request<RegnoDettaglio>("PATCH", `${R}/${enc(id)}`, b),
+  /** D495: gli stessi campi a più regni; tutto o niente, un evento nella storia. */
+  inBlocco: (ids: number[], campi: Record<string, unknown>) => request<InBloccoEsito>("PATCH", `${R}/in-blocco`, { ids, campi }),
+  possedimentiInBlocco: (ids: number[], campi: Record<string, unknown>) => request<InBloccoEsito>("PATCH", `${R}/possedimenti/in-blocco`, { ids, campi }),
   popoli: (id: number, righe: { razza_id: number; quota: number }[]) => request<RegnoDettaglio>("PUT", `${R}/${enc(id)}/popoli`, righe),
   culti: (id: number, righe: { dio_id: number; quota: number }[]) => request<RegnoDettaglio>("PUT", `${R}/${enc(id)}/culti`, righe),
   mercato: (id: number, b: {
@@ -141,6 +146,8 @@ export const regniApi = {
     cambi?: { moneta_id: number; in_moneta_id: number; tasso: number }[];
   }) => request<RegnoDettaglio>("PUT", `${R}/${enc(id)}/mercato`, b),
   pezzi: () => request<Pezzi>("GET", `${R}/pezzi`),
+  /** I seggi di ogni organizzazione (regni, associazioni, casati, party), per i menu che scelgono un seggio. */
+  seggiDiTutte: () => request<{ id: number; nome: string; regno_id: number; organizzazione: string }[]>("GET", `${R}/seggi`),
   creaPezzo: (tipo: TipoPezzo, nome: string, descrizione?: string | null) => request<Pezzo>("POST", `${R}/pezzi`, { tipo, nome, descrizione: descrizione ?? null }),
   modificaPezzo: (id: number, b: PezzoCorpo) => request<Pezzo>("PATCH", `${R}/pezzi/${enc(id)}`, b),
 

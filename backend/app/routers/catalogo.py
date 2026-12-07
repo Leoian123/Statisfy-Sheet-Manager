@@ -30,6 +30,7 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, User
 from ..rotte import fai
+from .. import in_blocco as IB
 
 router = APIRouter(prefix="/api/catalogo", tags=["catalogo"], dependencies=[Depends(require_master)])
 
@@ -832,3 +833,21 @@ def ripristina_creatura(creatura_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, creature.archivia, db, creatura_id, False)
     db.commit()
     return _bestiario(db, id=creatura_id)
+
+
+# ---------------------------------------------------------------- D495: più voci insieme
+
+class VociInBlocco(BaseModel):
+    """Le voci scelte (per id della voce, di qualunque tipo) e `campi = {archiviata: sì/no}`."""
+    model_config = ConfigDict(extra="forbid")
+    ids: list[int] = Field(..., min_length=1, max_length=IB.MAX)
+    campi: dict
+
+
+@router.patch("/in-blocco")
+def voci_in_blocco(data: VociInBlocco, db: Session = Depends(get_db)):
+    """D495: archivia (o riporta nel catalogo) più voci insieme, con le regole di ogni tipo; tutto o niente.
+    → {cambiati, nomi, testo}."""
+    out = fai(IB.InBloccoNonValido, IB.voci, db, data.ids, data.campi)
+    db.commit()
+    return out

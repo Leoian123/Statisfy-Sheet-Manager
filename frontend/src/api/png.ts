@@ -146,10 +146,14 @@ export const pngApi = {
       ...(genere ? { genere } : {}), ...opts,
     });
   },
-  comparse: (luogo: Partial<Strati>, quante: number, salva = false, seme?: number) =>
+  /** `ruoli`: i ruoli fra cui pescare (vuoto = quelli soliti di una scena: cittadini, contadini, guardie…). */
+  comparse: (luogo: Partial<Strati>, quante: number, salva = false, seme?: number, ruoli?: string[]) =>
     request<{ comparse: Comparsa[]; seme: number; avvisi: string[]; npc?: Npc[] }>("POST", "/png/comparse",
-      { ...strati({ regno: luogo.regno, insediamento: luogo.insediamento, zona: luogo.zona }), quante, salva, ...(seme ? { seme } : {}) }),
+      { ...strati({ regno: luogo.regno, insediamento: luogo.insediamento, zona: luogo.zona }), quante, salva, ...(seme ? { seme } : {}),
+        ...(ruoli?.length ? { ruoli } : {}) }),
   schede: () => request<Npc[]>("GET", "/png/schede"),
+  /** D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. */
+  inBlocco: (ids: number[], campi: { luogo?: string; fiducia?: string }) => request<{ cambiati: number; nomi: string[]; testo: string }>("PATCH", "/png/schede/in-blocco", { ids, campi }),
   ritocca: (id: number, campi: Record<string, unknown>, extra: { nome?: string; livello?: number } = {}) =>
     request<{ npc: Npc; errori: Nota[]; avvisi: Nota[] }>("PATCH", `/png/schede/${id}`, { campi, ...extra }),
   combattimento: (id: number) => request<Combattimento>("GET", `/png/schede/${id}/combattimento`),

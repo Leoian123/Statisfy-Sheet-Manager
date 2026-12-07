@@ -57,3 +57,8 @@
 .rg-carta-aspetto { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
 .rg-creazione { align-items: start; }
 .rg-avviso-mod { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; min-width: 0; }
+
+/* D495: l'accesso di un regno si cambia nella riga di «Alla creazione» */
+.rg-accesso { width: auto; min-width: 0; padding: 2px 6px; font-size: var(--fs-xs); }
+.rg-accesso.gold { border-color: var(--gold); }
+.rg-accesso.warn { border-color: var(--warn); }

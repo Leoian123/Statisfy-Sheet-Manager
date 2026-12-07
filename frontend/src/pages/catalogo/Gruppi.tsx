@@ -26,7 +26,7 @@ export function Gruppi() {
   const apri = (v: number | "nuova") => { setError(null); setScelta(v); };
   return (
     <div className="ab-pagina">
-      <Elenco titolo={TITOLO} voci={voci} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo gruppo"
+      <Elenco titolo={TITOLO} voci={voci} scelta={scelta} onScegli={apri} onNuova={() => apri("nuova")} nuova="Nuovo gruppo" blocco={false}
               vuoto="Nessun gruppo: crea quello di chi viaggia insieme."
               altro={(g) => g.membri.map((m) => m.nome)}
               riga={(g) => ({

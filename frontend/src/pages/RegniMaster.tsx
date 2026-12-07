@@ -107,7 +107,7 @@ function RegniEditor() {
             </div>
           </div>
         )}
-        {vista === "creazione" && <AllaCreazioneVista dati={dati} onApri={(id) => vai({ r: id })} />}
+        {vista === "creazione" && <AllaCreazioneVista dati={dati} onApri={(id) => vai({ r: id })} onCambiato={ricarica} />}
         {vista === "possedimenti" && (
           <PossedimentiVista dati={dati} tit={tit} pid={p} onPezzi={ricarica} onTit={(k) => vai({ vista, tit: k })} onApri={(x) => vai({ vista, tit, p: x })} />
         )}

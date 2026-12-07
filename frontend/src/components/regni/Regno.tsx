@@ -17,6 +17,7 @@ import { Seggi } from "./Seggi";
 import { RivelaA } from "../visione/RivelaA";
 import { IconaClasse, ICONE_DISEGNATE } from "../IconaClasse";
 import { ACCESSI, type AccessoRegno } from "../../lib/regniPartenza";
+import BarraSalva, { diverso } from "../BarraSalva";
 
 export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati: Dati; onCambiato: () => void; chiudi: () => void }) {
   const [r, setR] = useState<RegnoDettaglio | null>(null);
@@ -130,6 +131,7 @@ function Identita({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSa
   const [chiave, setChiave] = useState(r.chiave ?? "");
   const [descrizione, setDescrizione] = useState(r.descrizione);
   const [opportunita, setOpportunita] = useState(r.opportunita);
+  const sporco = diverso([nome, chiave, descrizione, opportunita], [r.nome, r.chiave ?? "", r.descrizione, r.opportunita]);
   return (
     <form className="mi-def" onSubmit={(e) => {
       e.preventDefault();
@@ -143,7 +145,7 @@ function Identita({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSa
       <Campo label="Opportunità" largo title="Ciò che il giocatore legge scegliendo il regno di partenza. Nessun bonus">
         <textarea className="input" rows={2} value={opportunita} onChange={(e) => setOpportunita(e.target.value)} />
       </Campo>
-      <div className="row ab-largo">
+      <BarraSalva sporco={sporco} className="ab-largo">
         <button type="button" className={`btn ${r.archiviato ? "" : "danger"}`} disabled={busy}
           title={r.archiviato ? "Torna fra i regni" : "Un regno che sparisce non si cancella; la storia resta, i suoi possedimenti diventano terra di nessuno"}
           onClick={() => {
@@ -153,7 +155,7 @@ function Identita({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSa
         {r.alias.length > 0 && <span className="xs muted" title="Altri nomi del catalogo">anche: {r.alias.join(", ")}</span>}
         <span className="spacer" />
         <button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Salva</button>
-      </div>
+      </BarraSalva>
     </form>
   );
 }
@@ -163,6 +165,7 @@ function AllaCreazione({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean;
   const [m, setM] = useState({ accesso: r.accesso, motivo: r.motivo, stile: r.stile, atmosfera: r.atmosfera, adatto_a: r.adatto_a,
     colore: r.colore, icona: r.icona });
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const sporco = diverso(m, { accesso: r.accesso, motivo: r.motivo, stile: r.stile, atmosfera: r.atmosfera, adatto_a: r.adatto_a, colore: r.colore, icona: r.icona });
   return (
     <form className="mi-def" onSubmit={(e) => { e.preventDefault(); onSalva({ ...m }); }}>
       <Campo label="Accesso" title="Se chi crea un personaggio può partire da questo regno">
@@ -203,11 +206,11 @@ function AllaCreazione({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean;
           <input className="input" value={m.adatto_a} maxLength={200} onChange={(e) => set({ adatto_a: e.target.value })} />
         </Campo>
       </fieldset>
-      <div className="row ab-largo">
+      <BarraSalva sporco={sporco} className="ab-largo">
         <span className="hint">Gli avvisi per le combinazioni (una classe in questo regno) stanno in «Avvisi alla creazione».</span>
         <span className="spacer" />
         <button className="btn primary" type="submit" disabled={busy}>Salva</button>
-      </div>
+      </BarraSalva>
     </form>
   );
 }

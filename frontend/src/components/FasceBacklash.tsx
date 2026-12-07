@@ -8,11 +8,13 @@ import { sogliaFuoriOrdine } from "../lib/fasce";
 import { useBusy } from "../lib/useCharacter";
 import { InlineError } from "./Status";
 import { Win } from "./Win";
+import { useToast } from "./Toast";
 
 export function FasceBacklashWin() {
   const [fasce, setFasce] = useState<FasciaBacklash[] | null>(null);
   const [bozza, setBozza] = useState<FasciaBacklash[] | null>(null);
   const { busy, error, run } = useBusy();
+  const toast = useToast();
   useEffect(() => {
     let alive = true;
     run(() => backlashApi.fasce()).then((r) => { if (alive && r) { setFasce(r.fasce); setBozza(r.fasce); } });
@@ -29,7 +31,7 @@ export function FasceBacklashWin() {
     const res = await run(() => backlashApi.imposta(diverse.map((b) => ({
       chiave: b.chiave, ...(b.soglia != null ? { soglia: b.soglia } : {}), ...(b.status_id != null ? { effetto: b.effetto } : {}),
     }))));
-    if (res) { setFasce(res.fasce); setBozza(res.fasce); }
+    if (res) { setFasce(res.fasce); setBozza(res.fasce); toast("BACKLASH", [`${diverse.length === 1 ? "Fascia salvata" : `${diverse.length} fasce salvate`}.`]); }
   }
   const num = (v: string) => (v.trim() === "" ? NaN : Number(v));
 

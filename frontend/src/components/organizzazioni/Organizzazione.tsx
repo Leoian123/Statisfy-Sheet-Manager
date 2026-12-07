@@ -6,11 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { organizzazioniApi, type Membro, type Organizzazione, type Rango, type TipoMembro } from "../../api/organizzazioni";
-import { regniApi } from "../../api/regni";
+import { regniApi, type Seggio } from "../../api/regni";
+import { chiConTipo } from "../../lib/regniMaster";
 import {
   NOMI_FLAG, erroreMassimo, intero, membroConTipo, ordinaMembri, testoFlag, testoPosti,
 } from "../../lib/organizzazioniMaster";
 import { Riga, SceltaId, type Opz } from "../regni/Comuni";
+import BarraSalva, { diverso } from "../BarraSalva";
+import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { RigheInBlocco } from "../RigheInBlocco";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
@@ -69,11 +72,11 @@ export function NuovaOrganizzazione({ dati, tipoIniziale, onCreata, chiudi, onTi
 /* ---------------- scheda ---------------- */
 export function SchedaOrganizzazione({ id, dati, onCambiata, chiudi }: { id: number; dati: DatiOrg; onCambiata: () => void; chiudi: () => void }) {
   const [org, setOrg] = useState<Organizzazione | null>(null);
-  const [seggi, setSeggi] = useState<Opz[]>([]);
+  const [seggi, setSeggi] = useState<Seggio[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const carica = useCallback(() => {
     organizzazioniApi.dettaglio(id).then((o) => { setOrg(o); setErr(null); }).catch((e) => setErr(errorText(e)));
-    regniApi.dettaglio(id).then((r) => setSeggi(r.seggi.map((s) => ({ id: s.id, nome: s.nome })))).catch(() => setSeggi([]));
+    regniApi.dettaglio(id).then((r) => setSeggi(r.seggi)).catch(() => setSeggi([]));
   }, [id]);
   useEffect(carica, [carica]);
   const aggiornata = (o: Organizzazione) => { setOrg(o); onCambiata(); };
@@ -108,6 +111,8 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
   const [max, setMax] = useState(org.max_membri != null ? String(org.max_membri) : "");
   const [esclusiva, setEsclusiva] = useState(org.esclusiva);
   const errMax = erroreMassimo(max);
+  const sporco = diverso([nome, tipo, descrizione, max, esclusiva],
+    [org.nome, org.tipo.id, org.descrizione ?? "", org.max_membri != null ? String(org.max_membri) : "", org.esclusiva]);
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (!nome.trim() || tipo == null || errMax) return;
@@ -135,12 +140,12 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
           <input type="checkbox" checked={esclusiva} disabled={busy} onChange={(e) => setEsclusiva(e.target.checked)} /> esclusiva</label>
         <span className="xs muted rg-taglia" title={tipoOrg?.flag.map((f) => NOMI_FLAG[f].spiega).join("\n")}>Tipo: {testoFlag(tipoOrg?.flag ?? org.tipo.flag)}</span>
       </div>
-      <div className="row mi-largo">
+      <BarraSalva sporco={sporco} className="mi-largo">
         <button type="button" className="btn ghost" disabled={busy} onClick={archivia}>{org.archiviata ? "Riattiva" : "Archivia"}</button>
         <InlineError message={errMax || errore} />
         <span className="spacer" />
         <button type="submit" className="btn primary" disabled={busy || !nome.trim() || !!errMax}>Salva</button>
-      </div>
+      </BarraSalva>
     </form>
   );
 }
@@ -154,6 +159,14 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
   const [rango, setRango] = useState<number | null>(null);
   const [forza, setForza] = useState(false);
   const dentro = new Set(org.membri.map((m) => `${m.tipo}:${m.id}`));
+  const sc = useScelta<string>();
+  /** D495: lo stesso rango a più membri; tutto o niente, un evento nella storia dell'organizzazione. */
+  async function inBlocco(chiavi: string[], campi: Record<string, unknown>) {
+    const membri = chiavi.map((k) => { const [t, n] = k.split(":"); return { tipo: t as TipoMembro, id: Number(n) }; });
+    const o = await run(() => organizzazioniApi.membriInBlocco(org.id, membri, (campi.rango_id as number | null) ?? null));
+    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${o.in_blocco.testo}.`]); }
+    return !!o;
+  }
   const ranghiOpz = [...org.ranghi].sort((a, b) => b.ordine - a.ordine).map((r) => ({ id: r.id, nome: `${r.nome}${r.max_membri ? ` (${r.membri}/${r.max_membri})` : ""}` }));
   async function entra(e: React.FormEvent) {
     e.preventDefault();
@@ -164,21 +177,22 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
   }
   async function cambiaRango(m: Membro, rid: number | null) {
     const o = await run(() => organizzazioniApi.rango(org.id, { tipo: m.tipo, id: m.id, rango_id: rid }));
-    if (o) onFatto(o);
+    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome}: ${o.ranghi.find((x) => x.id === rid)?.nome ?? "senza rango"}.`]); }
   }
   async function esce(m: Membro) {
     if (!window.confirm(`${m.nome} esce da «${org.nome}»?`)) return;
     const o = await run(() => organizzazioniApi.esce(org.id, { tipo: m.tipo, id: m.id }));
-    if (o) onFatto(o);
+    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome} è uscito da «${org.nome}».`]); }
   }
   const membri = ordinaMembri(org.membri, org.ranghi);
   const opz: [TipoMembro, Opz[]][] = [["pg", dati.pg], ["npc", dati.npc], ["creatura", dati.creature]];
   return (
     <div className="mi-blocco">
+      {membri.length > 1 && <CasellaTutti s={sc} ids={membri.map((m) => `${m.tipo}:${m.id}`)} />}
       {membri.length === 0 ? <p className="small muted">Nessun membro.</p> : (
         <ul className="rg-righe rg-lunga scroll-y">
           {membri.map((m) => (
-            <Riga key={`${m.tipo}:${m.id}`} titolo={membroConTipo(m)}
+            <Riga key={`${m.tipo}:${m.id}`} titolo={<><Casella s={sc} id={`${m.tipo}:${m.id}`} nome={m.nome} />{membroConTipo(m)}</>}
               dettaglio={[membroConTipo(m), m.rango ? `Rango: ${m.rango.nome}` : "Senza rango",
                 org.capo && org.capo.tipo === m.tipo && org.capo.id === m.id ? "È il capo" : "",
                 m.entrato_at ? `Entrato il ${new Date(m.entrato_at).toLocaleString("it-IT")}` : ""].filter(Boolean).join("\n")}
@@ -189,6 +203,8 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
           ))}
         </ul>
       )}
+      <BarraBlocco s={sc} busy={busy} onApplica={inBlocco} campi={[{ chiave: "rango_id", etichetta: "rango", valori: [
+        { valore: "0", etichetta: "senza rango", corpo: null }, ...ranghiOpz.map((r) => ({ valore: String(r.id), etichetta: r.nome, corpo: r.id }))] }]} />
       <form className="rg-riga-mod og-entra" onSubmit={entra}>
         <select className="input" aria-label="Chi entra" value={chi} disabled={busy} onChange={(e) => { setChi(e.target.value); setErrore(null); }}>
           <option value="" disabled>Chi entra…</option>
@@ -209,17 +225,28 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
 }
 
 /* ---------------- ranghi ---------------- */
-function Ranghi({ org, seggi, onFatto, onSeggio }: { org: Organizzazione; seggi: Opz[]; onFatto: (o: Organizzazione) => void; onSeggio: () => void }) {
-  const { busy, run, errore } = useAzioneOrg();
+function Ranghi({ org, seggi: tuttiISeggi, onFatto, onSeggio }: { org: Organizzazione; seggi: Seggio[]; onFatto: (o: Organizzazione) => void; onSeggio: () => void }) {
+  const { busy, run, errore, toast } = useAzioneOrg();
+  const seggi: Opz[] = tuttiISeggi.map((s) => ({ id: s.id, nome: s.nome }));
   const [aperto, setAperto] = useState<number | "nuovo" | "blocco" | null>(null);
   const [nuovoSeggio, setNuovoSeggio] = useState("");
   const ranghi = [...org.ranghi].sort((a, b) => b.ordine - a.ordine || a.nome.localeCompare(b.nome, "it"));
-  const fai = async (fn: () => Promise<Organizzazione>) => { const o = await run(fn); if (o) { onFatto(o); setAperto(null); } };
+  // D495 (D): ogni creazione e modifica dice che cosa è successo
+  const fai = async (fn: () => Promise<Organizzazione>, fatto: string) => {
+    const o = await run(fn);
+    if (o) { onFatto(o); setAperto(null); toast("ORGANIZZAZIONI", [fatto]); }
+  };
   async function creaSeggio(e: React.FormEvent) {
     e.preventDefault();
     if (!nuovoSeggio.trim()) return;
-    const s = await run(() => regniApi.creaSeggio(org.id, { nome: nuovoSeggio.trim() }));
-    if (s) { setNuovoSeggio(""); onSeggio(); }
+    const nome = nuovoSeggio.trim();
+    const s = await run(() => regniApi.creaSeggio(org.id, { nome }));
+    if (s) { setNuovoSeggio(""); onSeggio(); toast("ORGANIZZAZIONI", [`Seggio «${nome}» creato: si lega a un rango con «Modifica».`]); }
+  }
+  async function togliSeggio(s: Seggio) {
+    if (!window.confirm(`Togliere il seggio «${s.nome}»? Chi siede perde il suo titolo; il rango che lo dava resta, senza seggio.`)) return;
+    const x = await run(() => regniApi.eliminaSeggio(s.id));
+    if (x) { onSeggio(); toast("ORGANIZZAZIONI", [`Seggio «${s.nome}» tolto.`, ...x.note]); }
   }
   return (
     <div className="mi-blocco">
@@ -235,16 +262,16 @@ function Ranghi({ org, seggi, onFatto, onSeggio }: { org: Organizzazione; seggi:
                   chips={<>{r.capo && <span className="chip gold">capo</span>}{r.seggio && <span className="chip violet" title={`Seggio «${r.seggio.nome}»`}>seggio</span>}</>}>
                   <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === r.id} onClick={() => setAperto(aperto === r.id ? null : r.id)}>Modifica</button>
                   <button type="button" className="btn ghost icon" aria-label={`Elimina il rango ${r.nome}`} title="Elimina" disabled={busy}
-                    onClick={() => { if (window.confirm(`Eliminare il rango «${r.nome}»? Chi lo ha resta senza rango.`)) fai(() => organizzazioniApi.eliminaRango(r.id)); }}>✕</button>
+                    onClick={() => { if (window.confirm(`Eliminare il rango «${r.nome}»? Chi lo ha resta senza rango.`)) fai(() => organizzazioniApi.eliminaRango(r.id), `Rango «${r.nome}» eliminato.`); }}>✕</button>
                 </Riga>
               </ul>
-              {aperto === r.id && <RangoForm r={r} seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.modificaRango(r.id, b))} />}
+              {aperto === r.id && <RangoForm r={r} seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.modificaRango(r.id, b), `Rango «${b.nome ?? r.nome}» salvato.`)} />}
             </li>
           ))}
         </ul>
       )}
       {aperto === "nuovo"
-        ? <RangoForm seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.creaRango(org.id, { ...b, nome: b.nome ?? "" }))} />
+        ? <RangoForm seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.creaRango(org.id, { ...b, nome: b.nome ?? "" }), `Rango «${b.nome}» creato.`)} />
         : aperto === "blocco"
           // D (studio sull'inserimento): i ranghi uno per riga, dal più alto al più basso; sotto quelli che ci sono già
           ? <RigheInBlocco label="Ranghi, uno per riga" busy={busy} cosa="ranghi" nomeQuanti="posti" maxLen={80} placeholder={"Gran Maestro ×1\nMaestro ×10\nApprendista"}
@@ -267,6 +294,19 @@ function Ranghi({ org, seggi, onFatto, onSeggio }: { org: Organizzazione; seggi:
               <button type="button" className="btn ghost rg-mini" disabled={busy} title="Più ranghi insieme: uno per riga, dal più alto al più basso" onClick={() => setAperto("blocco")}>Più righe</button>
             </div>}
       <InlineError message={errore} />
+      <span className="label" title="I seggi dell'organizzazione: un rango che è un seggio insedia chi lo riceve">Seggi</span>
+      {tuttiISeggi.length === 0 ? <p className="small muted">Nessun seggio.</p> : (
+        <ul className="rg-righe">
+          {tuttiISeggi.map((s) => (
+            <Riga key={s.id} titolo={s.nome} sotto={s.occupante ? `siede ${chiConTipo(s.occupante)}` : "vuoto"}
+              dettaglio={[s.nome, s.occupante ? `Siede ${chiConTipo(s.occupante)}` : "Nessuno siede",
+                ...org.ranghi.filter((r) => r.seggio?.id === s.id).map((r) => `Lo dà il rango «${r.nome}»`)].join("\n")}
+              chips={org.ranghi.some((r) => r.seggio?.id === s.id) ? undefined : <span className="chip muted" title="Nessun rango lo dà: si lega con «Modifica» su un rango">senza rango</span>}>
+              <button type="button" className="btn ghost icon" aria-label={`Togli il seggio ${s.nome}`} title="Togli" disabled={busy} onClick={() => togliSeggio(s)}>✕</button>
+            </Riga>
+          ))}
+        </ul>
+      )}
       <form className="rg-riga-mod" onSubmit={creaSeggio} title="Un seggio dell'organizzazione, da legare a un rango. Successione, mandato ed elettori di un regno si danno in Campagna → Regni">
         <input className="input" aria-label="Nuovo seggio" placeholder="Nuovo seggio (es. Gran Maestro)" maxLength={120} value={nuovoSeggio} disabled={busy} onChange={(e) => setNuovoSeggio(e.target.value)} />
         <button type="submit" className="btn ghost rg-mini" disabled={busy || !nuovoSeggio.trim()}>+ Seggio</button>

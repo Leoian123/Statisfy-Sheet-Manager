@@ -239,6 +239,8 @@ export interface CreaturaCorpo {
 
 const C = "/catalogo";
 export const catalogoApi = {
+  /** D495: archivia (o riporta) più voci insieme, con le regole di ogni tipo; tutto o niente. */
+  inBlocco: (ids: number[], campi: { archiviata: boolean }) => request<{ cambiati: number; nomi: string[]; testo: string }>("PATCH", `${C}/in-blocco`, { ids, campi }),
   /** D360: l'elenco unico «Da completare»: gli abbozzi di ogni tipo e le descrizioni che aspettano i loro pezzi */
   daCompletare: () => request<{ righe: RigaDaCompletare[] }>("GET", `${C}/da-completare`),
   statistiche: () => request<SezStatistiche>("GET", `${C}/statistiche`),

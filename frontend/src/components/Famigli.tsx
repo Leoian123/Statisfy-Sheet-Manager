@@ -20,6 +20,7 @@ import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplar
 import { MaledizioniPortatore } from "./Maledizioni";
 import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
+import { useToast } from "./Toast";
 
 interface Props { c: Character; master: boolean; onReload: () => void }
 
@@ -183,6 +184,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
 function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
   pg: number; e: Esemplare; busy: boolean; fai: (op: () => Promise<unknown>) => Promise<boolean>; chiudi: () => void; onReload: () => void;
 }) {
+  const toast = useToast();
   const [m, setM] = useState({ nome: e.nome_proprio ?? "", livello: String(e.livello), exp: String(e.exp_pct), dai: "",
     legame: e.legame ? String(e.legame.valore) : "" });
   const [cat, setCat] = useState<AbilitaDef[] | null>(null);
@@ -216,10 +218,10 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
       <div className="row">
         <button type="button" className="btn primary" disabled={busy || !!guasto} title={guasto || "Rettifica del Master"}
           onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { nome: m.nome.trim() || null, livello: liv, exp_pct: exp,
-            ...(e.legame && leg !== e.legame.valore ? { legame: leg } : {}) }))}>Correggi</button>
+            ...(e.legame && leg !== e.legame.valore ? { legame: leg } : {}) })).then((ok) => ok && toast("FAMIGLI", [`${m.nome.trim() || e.nome_proprio || "Il famiglio"}: corretto.`]))}>Correggi</button>
         <input className="input num" style={{ width: 80 }} aria-label="Esperienza da dare (%)" inputMode="decimal" placeholder="+EXP %" value={m.dai} onChange={(x) => setM({ ...m, dai: x.target.value })} />
         <button type="button" className="btn ghost" disabled={busy || !(dai > 0)} title="Ogni 100% è un livello"
-          onClick={() => fai(() => famigliApi.exp(pg, e.id, dai)).then((ok) => ok && setM((x) => ({ ...x, dai: "" })))}>Dai EXP</button>
+          onClick={() => fai(() => famigliApi.exp(pg, e.id, dai)).then((ok) => { if (ok) { setM((x) => ({ ...x, dai: "" })); toast("FAMIGLI", [`+${dai}% EXP.`]); } })}>Dai EXP</button>
         {!e.viva && <button type="button" className="btn ghost" disabled={busy} title="Torna in vita, con 1 HP se ne aveva 0"
           onClick={() => fai(() => famigliApi.rettifica(pg, e.id, { viva: true }))}>Riporta in vita</button>}
         <span className="spacer" />

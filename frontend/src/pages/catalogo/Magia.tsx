@@ -341,18 +341,19 @@ function Domini({ dati, busy, fai, errore }: { dati: SezMagia; busy: boolean; fa
 
 function DominioRiga({ d, dati, busy, fai }: { d: DominioDef; dati: SezMagia; busy: boolean; fai: Fai<SezMagia> }) {
   const domini = dati.domini;
+  const toast = useToast();
   const [nome, setNome] = useState(d.nome);
   const [alias, setAlias] = useState(d.alias.join(", "));
   useEffect(() => { setNome(d.nome); setAlias(d.alias.join(", ")); }, [d.nome, d.alias.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   function rinomina() {
     const v = nome.trim();
     if (!v || v === d.nome) { setNome(d.nome); return; }
-    fai(() => catalogoApi.modificaDominio(d.id, { nome: v })).then((r) => { if (!r) setNome(d.nome); });
+    fai(() => catalogoApi.modificaDominio(d.id, { nome: v })).then((r) => { if (!r) setNome(d.nome); else toast("CATALOGO", [`Dominio «${d.nome}» → «${v}».`]); });
   }
   function salvaAlias() {
     const nuovi = elencoAlias(alias);
     if (nuovi.join("|") === d.alias.join("|")) { setAlias(d.alias.join(", ")); return; }
-    fai(() => catalogoApi.modificaDominio(d.id, { alias: nuovi })).then((r) => { if (!r) setAlias(d.alias.join(", ")); });
+    fai(() => catalogoApi.modificaDominio(d.id, { alias: nuovi })).then((r) => { if (!r) setAlias(d.alias.join(", ")); else toast("CATALOGO", [`«${d.nome}»: altri nomi salvati.`]); });
   }
   return (
     <li className={`ab-cat-r ct-dominio${d.archiviata ? " archiviata" : ""}`} title={d.descrizione || undefined}>

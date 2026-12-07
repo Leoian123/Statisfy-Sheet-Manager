@@ -32,6 +32,8 @@ from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Regno, User
+from .. import in_blocco as IB
+from ..rotte import errore
 
 router = APIRouter(prefix="/api/organizzazioni", tags=["organizzazioni"])
 master = [Depends(require_master)]
@@ -230,6 +232,35 @@ def rango_del_membro(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     _fai(db, OR.imposta_rango, db, r, p, data.rango_id)
     db.commit()
     return OR.per_api(db, r)
+
+
+class Portatore(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tipo: Literal["pg", "npc", "creatura"]
+    id: int
+
+
+class MembriInBlocco(BaseModel):
+    """D495: i membri scelti e il rango che ricevono tutti (null = nessuno)."""
+    model_config = ConfigDict(extra="forbid")
+    membri: list[Portatore] = Field(..., min_length=1, max_length=IB.MAX)
+    rango_id: int | None = None
+
+
+@router.patch("/{oid}/membri/in-blocco", dependencies=master)
+def membri_in_blocco(oid: int, data: MembriInBlocco, db: Session = Depends(get_db)):
+    """D495: lo stesso rango a più membri; tutto o niente, un evento solo nella storia dell'organizzazione.
+    → l'organizzazione, con `in_blocco = {cambiati, nomi, testo, evento_id}`."""
+    from .. import regni as RG
+    r = _org(db, oid)
+    try:
+        esito = IB.membri(db, oid, [m.model_dump() for m in data.membri], data.rango_id,
+                          ora=RG._adesso(db), creato_at=RG._ora())
+    except IB.InBloccoNonValido as ex:
+        db.rollback()
+        raise errore(ex) from None
+    db.commit()
+    return {**OR.per_api(db, r), "in_blocco": esito}
 
 
 @router.post("/{oid}/membri/esce", dependencies=master)

@@ -32,7 +32,7 @@ export function Calendari() {
   const aperto = typeof scelta === "number" ? voci.find((c) => c.id === scelta) ?? null : null;
   return (
     <div className="ab-pagina">
-      <Elenco titolo={TITOLO} voci={voci} scelta={scelta} onScegli={sc.apri} onNuova={() => sc.apri("nuova")} nuova="Nuovo calendario"
+      <Elenco titolo={TITOLO} voci={voci} scelta={scelta} onScegli={sc.apri} onNuova={() => sc.apri("nuova")} nuova="Nuovo calendario" blocco={false}
               vuoto="Nessun calendario: le date si leggono come giorni dall'apertura dell'MMO."
               altro={(c) => [c.descrizione]}
               riga={(c) => ({

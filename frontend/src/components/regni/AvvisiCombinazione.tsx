@@ -1,23 +1,26 @@
 /* Campagna → Regni → «Alla creazione» (solo Master, D489, D490): da quali regni si parte (l'accesso di ognuno, che si
-   cambia nella scheda del regno) e gli avvisi per le combinazioni poco adatte (una classe, un regno o entrambi, e il
+   cambia nella riga e si salva subito, D495; il motivo e la carta nella scheda del regno) e gli avvisi per le combinazioni poco adatte (una classe, un regno o entrambi, e il
    testo che chi crea un PG legge prima di confermare; un avviso non vieta). Solo client di `/api/avvisi-combinazione`:
    le stesse rotte sono il contratto per il modello linguistico che verrà (D490). */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { avvisiApi, type AvvisiMaster, type AvvisoMaster } from "../../api/avvisiCombinazione";
-import { ACCESSI, combinazione, erroreAvviso, ordinaPartenza } from "../../lib/regniPartenza";
+import { regniApi } from "../../api/regni";
+import { ACCESSI, combinazione, erroreAvviso, ordinaPartenza, type AccessoRegno } from "../../lib/regniPartenza";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Riga, useAzione, type Dati } from "./Comuni";
+import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 
 type Modulo = { classe: string; regno: string; testo: string };
 const VUOTO: Modulo = { classe: "", regno: "", testo: "" };
 
-export function AllaCreazioneVista({ dati, onApri }: { dati: Dati; onApri: (regnoId: number) => void }) {
+export function AllaCreazioneVista({ dati, onApri, onCambiato }: { dati: Dati; onApri: (regnoId: number) => void; onCambiato: () => void }) {
   const [x, setX] = useState<AvvisiMaster | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [aperto, setAperto] = useState<number | "nuovo" | null>(null);
   const { busy, run, toast } = useAzione();
+  const s = useScelta();
   const ricarica = () => avvisiApi.elenco().then((v) => { setX(v); setErr(null); }).catch((e) => setErr(errorText(e)));
   useEffect(() => { ricarica(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -27,6 +30,18 @@ export function AllaCreazioneVista({ dati, onApri }: { dati: Dati; onApri: (regn
     const fatto = await run(() => (a ? avvisiApi.modifica(a.id, corpo) : avvisiApi.crea(corpo)));
     if (fatto) { toast("REGNI", [a ? "Avviso salvato." : "Avviso scritto."]); setAperto(null); ricarica(); }
   };
+  /** D495: l'accesso si cambia nella riga e si salva subito, senza conferma. */
+  const cambiaAccesso = async (id: number, nome: string, accesso: AccessoRegno) => {
+    if (await run(() => regniApi.modifica(id, { accesso }))) {
+      toast("REGNI", [`«${nome}»: ${ACCESSI.find((y) => y.valore === accesso)?.etichetta ?? accesso}.`]);
+      onCambiato();
+    }
+  };
+  const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
+    const esito = await run(() => regniApi.inBlocco(ids, campi));
+    if (esito) { toast("REGNI", [`${esito.testo}.`]); onCambiato(); }
+    return !!esito;
+  };
   const togli = async (a: AvvisoMaster) => {
     if (!window.confirm(`Togliere l'avviso «${combinazione(a)}»?`)) return;
     if (await run(() => avvisiApi.togli(a.id).then(() => true))) { toast("REGNI", ["Avviso tolto."]); ricarica(); }
@@ -34,19 +49,29 @@ export function AllaCreazioneVista({ dati, onApri }: { dati: Dati; onApri: (regn
 
   return (
     <div className="grid-2 rg-creazione">
-      <Win title="Da dove si parte" right={<span className="chip muted" title="L'accesso si cambia nella scheda del regno, «Alla creazione»">{regni.filter((r) => r.accesso === "aperto" || r.accesso === "consigliato").length} sceglibili</span>}>
+      <Win title="Da dove si parte" right={<span className="chip muted" title="L'accesso si cambia qui, nella riga, e si salva subito; motivo e carta nella scheda del regno">{regni.filter((r) => r.accesso === "aperto" || r.accesso === "consigliato").length} sceglibili</span>}>
+        <CasellaTutti s={s} ids={regni.map((r) => r.id)} />
         <ul className="rg-righe scroll-y">
           {regni.map((r) => {
             const a = ACCESSI.find((y) => y.valore === r.accesso);
             return (
-              <Riga key={r.id} titolo={<button type="button" className="cr-linkbtn" onClick={() => onApri(r.id)}>{r.nome}</button>}
+              <Riga key={r.id} titolo={<><Casella s={s} id={r.id} nome={r.nome} /><button type="button" className="cr-linkbtn" onClick={() => onApri(r.id)}>{r.nome}</button></>}
                 sotto={r.accesso === "chiuso" ? (r.motivo || "senza motivo scritto") : r.stile || undefined}
                 dettaglio={[`${a?.etichetta ?? r.accesso}: ${a?.aiuto ?? ""}`, r.motivo ? `Motivo: ${r.motivo}` : "", r.stile ? `Stile: ${r.stile}` : "",
                   r.atmosfera, r.adatto_a ? `Adatto a: ${r.adatto_a}` : ""].filter(Boolean).join("\n")}
-                chips={<span className={`chip ${r.accesso === "consigliato" ? "gold" : r.accesso === "aperto" ? "muted" : "warn"}`}>{a?.etichetta ?? r.accesso}</span>} />
+                chips={
+                  <select className={`input rg-accesso ${r.accesso === "consigliato" ? "gold" : r.accesso === "aperto" ? "" : "warn"}`} value={r.accesso} disabled={busy}
+                    aria-label={`Accesso di ${r.nome}`} title={a?.aiuto}
+                    onChange={(e) => cambiaAccesso(r.id, r.nome, e.target.value as AccessoRegno)}>
+                    {ACCESSI.map((y) => <option key={y.valore} value={y.valore} title={y.aiuto}>{y.etichetta}</option>)}
+                  </select>} />
             );
           })}
         </ul>
+        <BarraBlocco s={s} busy={busy} onApplica={inBlocco} campi={[
+          { chiave: "accesso", etichetta: "accesso", valori: ACCESSI.map((y) => ({ valore: y.valore, etichetta: y.etichetta, corpo: y.valore })) },
+          { chiave: "archiviato", etichetta: "archivio", valori: [{ valore: "si", etichetta: "Archiviati", corpo: true }] },
+        ]} />
         <p className="hint">Consigliato: in evidenza. Chiuso: si vede con il motivo. Nascosto: un posto «????». Nessuno dei due si sceglie.</p>
       </Win>
       <Win title="Avvisi per le combinazioni" right={aperto !== "nuovo" && <button type="button" className="btn rg-mini" onClick={() => setAperto("nuovo")}>+ Avviso</button>}>

@@ -2623,6 +2623,22 @@ Solo il Master:
 - `GET /api/regni/dominio?tipo=pg|npc|regno&id=` → `Dominio` (D292).
 - `GET /api/regni/vassallaggi` → `Vassallaggio[]`; `POST /api/regni/vassallaggi` `{vassallo: Chi, signore: Chi, nota?}`
   (201; 409 se il vassallo ha già un signore, 422 se la catena torna su se stessa); `POST …/{vid}/rompi`; `DELETE …/{vid}`.
+- `PATCH /api/regni/in-blocco` e `PATCH /api/regni/possedimenti/in-blocco` (D495), corpo `{ids: [int] (1–200), campi,
+  nota?}`: gli stessi campi a più righe, con le regole della modifica di una sola. Campi ammessi: per i regni `accesso`,
+  `motivo`, `archiviato`; per i possedimenti `tipo_id`, `contenitore_id`, `amministratore`. **Tutto o niente**: una riga
+  rifiutata non ne cambia nessuna (la risposta dice «Nessuna riga è cambiata. Riga n di N: …», con il codice del
+  rifiuto). Nella storia **un evento solo** (`genere: registrazione`, `dati.in_blocco = {cosa, ids, nomi, campi}`).
+  → `{cambiati, evento_id, testo}` («3 regni: accesso Nascosto»). Solo il Master.
+- Lo stesso per gli altri elenchi del Master (D495, `app/in_blocco.py`; tutto o niente, «Nessuna riga è cambiata.
+  Riga n di N: …»): `PATCH /api/catalogo/in-blocco` `{ids (id delle voci, di qualunque tipo), campi: {archiviata:
+  bool}}` → `{cambiati, nomi, testo}`, con le regole di ogni tipo (le statistiche e le risorse di sistema e il calendario
+  principale non si archiviano); `PATCH /api/png/schede/in-blocco` `{ids, campi: {luogo?, fiducia?}}` (il luogo si
+  scrive nella scheda, come salvandola) → `{cambiati, nomi, testo}`; `PATCH /api/organizzazioni/{oid}/membri/in-blocco`
+  `{membri: [{tipo, id}], rango_id}` → l'organizzazione con `in_blocco = {cambiati, nomi, testo, evento_id}` e un
+  evento nella sua storia. Il catalogo e l'archivio dei PNG non hanno una storia: nessun evento.
+- `GET /api/regni/seggi` → `[{id, nome, regno_id, organizzazione}]`: i seggi di **ogni** organizzazione (regni,
+  associazioni, casati, party), per i menu che scelgono un seggio (l'amministratore di un possedimento, gli elettori).
+  Dal tavolo simulato del 07/12: il seggio del consiglio di un villaggio non compariva fra gli amministratori.
 - `POST /api/regni/{id}/seggi` `{nome, descrizione?, titolo_id?, legge_id?, mandato_s?, ordine?, facolta?}` →
   `Seggio` (201; `facolta`: codici del vocabolario, D322, una facoltà sconosciuta è un 422; vuoto = nessuna);
   `PATCH /api/regni/seggi/{sid}` (anche `facolta`, l'elenco intero) → `{seggio, note}` (cambiando il titolo, chi

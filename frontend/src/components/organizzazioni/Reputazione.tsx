@@ -37,7 +37,7 @@ export function ReputazioneVista({ dati, pg, onPg }: { dati: DatiOrg; pg: number
 
 /* ---------------- le righe di un PG ---------------- */
 function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: Bersagli; pg: number | null; onPg: (id: number | null) => void }) {
-  const { busy, run, errore } = useAzioneOrg();
+  const { busy, run, errore, toast } = useAzioneOrg();
   const [righe, setRighe] = useState<RigaReputazione[] | null>(null);
   const [storia, setStoria] = useState<EventoReputazione[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -59,7 +59,7 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
     if (pg == null || !b || errRett) return;
     const n = intero(numero) as number;
     const x = await run(() => reputazioneApi.rettifica(pg, { bersaglio: b, ...(modo === "delta" ? { delta: n } : { valore: n }), motivo: motivo.trim() }));
-    if (x) { setNumero(""); setMotivo(""); carica(); }
+    if (x) { setNumero(""); setMotivo(""); carica(); toast("REPUTAZIONE", [`Rettifica registrata: ${modo === "delta" ? `${n > 0 ? "+" : ""}${n}` : `ora ${n}`}${motivo.trim() ? ` (${motivo.trim()})` : ""}.`]); }
   }
   async function togli(r: RigaReputazione) {
     if (pg == null) return;
@@ -267,7 +267,7 @@ function Scale({ dati }: { dati: DatiOrg }) {
 }
 
 function ScalaForm({ s, dati, onFatto, onAnnulla }: { s?: Scala; dati: DatiOrg; onFatto: () => void; onAnnulla: () => void }) {
-  const { busy, run, errore } = useAzioneOrg();
+  const { busy, run, errore, toast } = useAzioneOrg();
   const [nome, setNome] = useState(s?.nome ?? "");
   const [bersaglio, setBersaglio] = useState<BersaglioScala>(s?.bersaglio ?? "organizzazione");
   const [tipoOrg, setTipoOrg] = useState<number | null>(s?.tipo_organizzazione?.id ?? null);
@@ -281,7 +281,7 @@ function ScalaForm({ s, dati, onFatto, onAnnulla }: { s?: Scala; dati: DatiOrg; 
     const p = intero(portata) as number;
     const r = await run(() => (s ? reputazioneApi.modificaScala(s.id, { portata: p, fasce: fasceDa(fasce) })
       : reputazioneApi.creaScala({ nome: nome.trim(), bersaglio, tipo_organizzazione_id: bersaglio === "organizzazione" ? tipoOrg : null, portata: p, fasce: fasceDa(fasce) })));
-    if (r) onFatto();
+    if (r) { onFatto(); toast("REPUTAZIONE", [s ? `Scala «${s.nome}» salvata.` : `Scala «${nome.trim()}» creata.`]); }
   }
   const anteprima = err ? [] : fasceDa(fasce);
   const p = intero(portata) ?? 0;

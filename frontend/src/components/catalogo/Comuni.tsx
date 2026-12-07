@@ -10,6 +10,12 @@ import { voceDaRicerca } from "../../lib/daCompletare";
 import { useBusy } from "../../lib/useCharacter";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
+import { useToast } from "../Toast";
+import { catalogoApi } from "../../api/catalogo";
+import { BarraBlocco, Casella, CasellaTutti, useScelta as useSceltaRighe } from "../SceltaMultipla";
+
+/** D495: dopo un cambio in blocco ogni sezione aperta si ricarica (le voci archiviate possono essere di più tipi). */
+const CAMBIO_IN_BLOCCO = "catalogo-in-blocco";
 
 export type Fai<T> = (fn: () => Promise<T>) => Promise<T | undefined>;
 /** `abbozzo` = nata da un nome scritto al volo e non ancora curata (D6): c'è solo nei tipi che lo dicono. */
@@ -114,8 +120,10 @@ export function useSezione<T>(carica: () => Promise<T>) {
   const { busy, error, setError, run } = useBusy();
   useEffect(() => {
     let vivo = true;
-    carica().then((r) => { if (vivo) setDati(r); }).catch((e) => { if (vivo) setErrore(errorText(e)); });
-    return () => { vivo = false; };
+    const leggi = () => carica().then((r) => { if (vivo) setDati(r); }).catch((e) => { if (vivo) setErrore(errorText(e)); });
+    leggi();
+    window.addEventListener(CAMBIO_IN_BLOCCO, leggi);
+    return () => { vivo = false; window.removeEventListener(CAMBIO_IN_BLOCCO, leggi); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const fai: Fai<T> = async (fn) => {
     const r = await run(fn);
@@ -135,7 +143,7 @@ export function Attesa({ titolo, errore, pronto }: { titolo: string; errore: str
 export const altezza = (v: string) => ({ "--scroll-max": v }) as CSSProperties;
 
 /** Elenco compatto delle voci: ricerca, archiviate, una riga per voce con il dettaglio nel titolo. */
-export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova, nuova, riga, altro, vuoto, filtri, mostra, max = "min(64vh, 620px)", chipAbbozzo }: {
+export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova, nuova, riga, altro, vuoto, filtri, mostra, max = "min(64vh, 620px)", chipAbbozzo, blocco = true }: {
   titolo: string; voci: V[]; scelta: number | "nuova" | null; onScegli: (id: number) => void; onNuova: () => void; nuova: string;
   /** La riga di una voce: testo secondario, etichette a destra, dettaglio al passaggio. */
   riga: (v: V) => { prima?: ReactNode; sotto: string; chips?: ReactNode; dettaglio: string };
@@ -147,7 +155,24 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
   max?: string;
   /** C: la riga dice «abbozzo» da sé (le pagine che non lo scrivono già nelle loro etichette) */
   chipAbbozzo?: boolean;
+  /** D495: le caselle per archiviare più voci insieme (no dove l'archivio ha la sua via, come i calendari) */
+  blocco?: boolean;
 }) {
+  const s = useSceltaRighe();
+  const toast = useToast();
+  const [occupato, setOccupato] = useState(false);
+  const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
+    setOccupato(true);
+    try {
+      const r = await catalogoApi.inBlocco(ids, { archiviata: !!campi.archiviata });
+      toast("CATALOGO", [`${r.testo}.`]);
+      window.dispatchEvent(new Event(CAMBIO_IN_BLOCCO));
+      return true;
+    } catch (e) {
+      toast("CATALOGO", [errorText(e)], { bad: true });
+      return false;
+    } finally { setOccupato(false); }
+  };
   const [testo, setTesto] = useState("");
   const [archiviate, setArchiviate] = useState(false);
   const [daCompletare, setDaCompletare] = useState(false);
@@ -172,6 +197,7 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
         <label className="ab-check small" title="Le voci archiviate non si propongono più; chi le usa le conserva">
           <input type="checkbox" checked={archiviate} onChange={(e) => setArchiviate(e.target.checked)} /> archiviate
         </label>
+        {blocco && visibili.length > 0 && <CasellaTutti s={s} ids={visibili.map((v) => v.id)} />}
       </div>
       {visibili.length === 0
         ? <p className="small muted">{voci.length ? "Nessuna voce corrisponde al filtro." : vuoto}</p>
@@ -180,7 +206,8 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
             {visibili.map((v) => {
               const r = riga(v);
               return (
-                <li key={v.id}>
+                <li key={v.id} className={blocco ? "sm-li" : undefined}>
+                  {blocco && <Casella s={s} id={v.id} nome={v.nome} />}
                   <button type="button" className={`ab-riga${v.id === scelta ? " attiva" : ""}${v.archiviata ? " archiviata" : ""}`}
                           title={r.dettaglio} aria-pressed={v.id === scelta} onClick={() => onScegli(v.id)}>
                     {r.prima}
@@ -194,6 +221,8 @@ export function Elenco<V extends Voce>({ titolo, voci, scelta, onScegli, onNuova
             })}
           </ul>
         )}
+      {blocco && <BarraBlocco s={s} busy={occupato} onApplica={inBlocco} campi={[{ chiave: "archiviata", etichetta: "archivio", valori: [
+        { valore: "si", etichetta: "Archiviate", corpo: true }, { valore: "no", etichetta: "Riportate nel catalogo", corpo: false }] }]} />}
       <p className="hint">{visibili.length} su {totale} · passa sopra a una riga per il dettaglio, clicca per modificarla.</p>
     </Win>
   );

@@ -286,16 +286,17 @@ function ContestoRiga({ c, turno, busy, fai }: { c: ContestoDef; turno: number; 
   const ore = (s: number | null) => (s == null ? "" : String(Math.round((s / 3600) * 100) / 100).replace(".", ","));
   const [nome, setNome] = useState(c.nome);
   const [durata, setDurata] = useState(ore(c.riposo_secondi));
+  const toast = useToast();
   useEffect(() => { setNome(c.nome); setDurata(ore(c.riposo_secondi)); }, [c.nome, c.riposo_secondi]);
   function rinomina() {
     const v = nome.trim();
     if (!v || v === c.nome) { setNome(c.nome); return; }
-    fai(() => catalogoApi.modificaContesto(c.id, { nome: v })).then((r) => { if (!r) setNome(c.nome); });
+    fai(() => catalogoApi.modificaContesto(c.id, { nome: v })).then((r) => { if (!r) setNome(c.nome); else toast("CATALOGO", [`Contesto «${c.nome}» → «${v}».`]); });
   }
   function salvaDurata() {
     const n = numero(durata), s = n == null ? null : Math.round(n * 3600);
     if (s == null || !Number.isFinite(s) || s <= 0 || s === c.riposo_secondi) { setDurata(ore(c.riposo_secondi)); return; }
-    fai(() => catalogoApi.modificaContesto(c.id, { riposo_secondi: s })).then((r) => { if (!r) setDurata(ore(c.riposo_secondi)); });
+    fai(() => catalogoApi.modificaContesto(c.id, { riposo_secondi: s })).then((r) => { if (!r) setDurata(ore(c.riposo_secondi)); else toast("CATALOGO", [`«${c.nome}»: riposo di ${ore(s)} ore.`]); });
   }
   return (
     <li className={`ab-cat-r ct-contesto${c.archiviata ? " archiviata" : ""}`} title={[sottoContesto(c, turno), c.descrizione, c.alias.length ? `Altri nomi: ${c.alias.join(", ")}` : ""].filter(Boolean).join("\n")}>

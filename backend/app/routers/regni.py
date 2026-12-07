@@ -23,7 +23,7 @@ Del Master (scrive solo lui):
   D293, D304), `POST …/posizione` (D295);
 - `GET|POST /api/regni/vassallaggi`, `POST /api/regni/vassallaggi/{vid}/rompi`, `DELETE …` (D293, D306);
 - `GET /api/regni/dominio?tipo=&id=`: il dominio di un titolare (D292);
-- `POST /api/regni/{id}/seggi`, `PATCH|DELETE /api/regni/seggi/{sid}`, `PUT …/elettori`, `GET …/successione`,
+- `GET /api/regni/seggi` (i seggi di ogni organizzazione, per i menu), `POST /api/regni/{id}/seggi`, `PATCH|DELETE /api/regni/seggi/{sid}`, `PUT …/elettori`, `GET …/successione`,
   `POST …/insedia` (D297, D300, D301); le facoltà del seggio (`facolta`, D322) si scrivono con il seggio;
 - gli inneschi (D302, D306) sono gli inneschi unici (D358): `/api/inneschi` (routers/inneschi.py); il dettaglio
   di un regno e il contratto di un vassallaggio li mostrano filtrati;
@@ -249,6 +249,27 @@ def possedimento(pid: int, db: Session = Depends(get_db)):
     return RG.possedimento_api(db, _fai(RG.possedimento, db, pid), storia_=True)
 
 
+class InBlocco(BaseModel):
+    """D495: le righe scelte e i campi da dare a tutte."""
+    model_config = ConfigDict(extra="forbid")
+    ids: list[int] = Field(..., min_length=1, max_length=RG.IN_BLOCCO_MAX)
+    campi: dict
+    nota: str = Field("", max_length=RG.NOTA_MAX)
+
+
+def _in_blocco(db: Session, cosa: str, body: dict, modello: type[BaseModel]) -> dict:
+    data = validate(InBlocco, body)
+    out = _fai(RG.in_blocco, db, cosa, data.ids, _campi(data.campi, modello), nota=data.nota)
+    db.commit()
+    return out
+
+
+@router.patch("/possedimenti/in-blocco")
+def possedimenti_in_blocco(body: dict = Body(...), db: Session = Depends(get_db)):
+    """D495: gli stessi campi (tipo, contenitore, amministratore) a più possedimenti; tutto o niente, un evento."""
+    return _in_blocco(db, "possedimenti", body, PossedimentoModifica)
+
+
 @router.patch("/possedimenti/{pid}")
 def modifica_possedimento(pid: int, body: dict = Body(...), db: Session = Depends(get_db)):
     campi = _campi(body, PossedimentoModifica)
@@ -385,6 +406,12 @@ class InsediaIn(BaseModel):
     motivo: str = Field("", max_length=RG.NOTA_MAX)
 
 
+@router.get("/seggi")
+def seggi_di_tutte(db: Session = Depends(get_db)):
+    """I seggi di ogni organizzazione, non solo dei regni, per i menu (amministratore di un possedimento, elettori)."""
+    return RG.seggi_di_tutte(db)
+
+
 @router.patch("/seggi/{sid}")
 def modifica_seggio(sid: int, body: dict = Body(...), user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
@@ -505,6 +532,12 @@ def crea(data: RegnoIn, user: User = Depends(current_user), db: Session = Depend
 @router.get("/{rid}")
 def dettaglio(rid: int, db: Session = Depends(get_db)):
     return _fai(RG.dettaglio, db, rid)
+
+
+@router.patch("/in-blocco")
+def regni_in_blocco(body: dict = Body(...), db: Session = Depends(get_db)):
+    """D495: gli stessi campi (accesso, motivo, archiviato) a più regni; tutto o niente, un evento nella storia."""
+    return _in_blocco(db, "regni", body, RegnoModifica)
 
 
 @router.patch("/{rid}")

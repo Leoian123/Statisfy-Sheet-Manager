@@ -16,6 +16,8 @@ export interface Dati {
   regni: Regno[]; pezzi: Pezzi; pg: Opz[]; npc: Opz[]; gruppi: Opz[]; voci: VoceEditor[]; missioni: { id: number; titolo: string }[];
   /** D327: le sole valute (Valori e sotto) per i menu di moneta, cambi e moneta di conto. */
   valute: Opz[];
+  /** I seggi di ogni organizzazione, non solo dei regni: «Presidente del consiglio (Consiglio di Alba Chiara)». */
+  seggi: Opz[];
 }
 
 /** Tutto ciò che serve ai menu delle schermate dei regni. `ricarica` dopo una modifica rilegge solo regni e pezzi
@@ -25,13 +27,14 @@ export function useDati() {
   const [errore, setErrore] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
-    Promise.all([regniApi.elenco(), regniApi.pezzi(), gruppiApi.elenco(), missioniApi.voci(), missioniApi.elenco(), regniApi.monetaDiConto()])
-      .then(([regni, pezzi, g, v, m, c]) => {
+    Promise.all([regniApi.elenco(), regniApi.pezzi(), gruppiApi.elenco(), missioniApi.voci(), missioniApi.elenco(), regniApi.monetaDiConto(),
+      regniApi.seggiDiTutte()])
+      .then(([regni, pezzi, g, v, m, c, s]) => {
         if (!vivo) return;
         setDati({
           regni, pezzi, pg: g.portatori.pg ?? [], npc: g.portatori.npc ?? [], gruppi: g.gruppi.map((x) => ({ id: x.id, nome: x.nome })),
           voci: v.voci, missioni: m.missioni.map((x) => ({ id: x.id, titolo: x.titolo })),
-          valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })),
+          valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })), seggi: opzSeggi(s),
         });
         setErrore(null);
       })
@@ -40,8 +43,8 @@ export function useDati() {
   }, []);
   const ricarica = useCallback(async () => {
     try {
-      const [regni, pezzi, c] = await Promise.all([regniApi.elenco(), regniApi.pezzi(), regniApi.monetaDiConto()]);
-      setDati((d) => d && { ...d, regni, pezzi, valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })) });
+      const [regni, pezzi, c, s] = await Promise.all([regniApi.elenco(), regniApi.pezzi(), regniApi.monetaDiConto(), regniApi.seggiDiTutte()]);
+      setDati((d) => d && { ...d, regni, pezzi, valute: c.valute.map((x) => ({ id: x.id, nome: x.nome })), seggi: opzSeggi(s) });
     } catch (e) { setErrore(errorText(e)); }
   }, []);
   return { dati, errore, ricarica };
@@ -52,8 +55,11 @@ export const vociDi = (d: Dati, tipo: string): Opz[] => d.voci.filter((v) => v.t
 /** I pezzi non archiviati di un tipo, più quello già scelto anche se archiviato. */
 export const pezziDi = (d: Dati, tipo: keyof Omit<Pezzi, "facolta">, scelto?: number | null): Opz[] =>
   d.pezzi[tipo].filter((p) => !p.archiviato || p.id === scelto).map((p) => ({ id: p.id, nome: p.archiviato ? `${p.nome} (archiviato)` : p.nome }));
-/** Tutti i seggi di tutti i regni: «Re (Valeria)». */
-export const tuttiSeggi = (d: Dati): Opz[] => d.regni.flatMap((r) => r.seggi.map((s) => ({ id: s.id, nome: `${s.nome} (${r.nome})` })));
+const opzSeggi = (s: { id: number; nome: string; organizzazione: string }[]): Opz[] =>
+  s.map((x) => ({ id: x.id, nome: `${x.nome} (${x.organizzazione})` }));
+/** Tutti i seggi di ogni organizzazione, non solo dei regni: «Re (Valeria)», «Presidente del consiglio (Consiglio di
+ *  Alba Chiara)». */
+export const tuttiSeggi = (d: Dati): Opz[] => d.seggi;
 
 /** Un'azione sui regni: il pulsante si ferma, l'errore del server arriva come messaggio leggibile. */
 export function useAzione() {

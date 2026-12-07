@@ -235,6 +235,23 @@
       "env": {
         "STATISFY_API": "http://127.0.0.1:8097"
       }
+    },
+    {
+      "name": "tavolo-frontend-master",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5188"
+      ],
+      "port": 5188,
+      "env": {
+        "STATISFY_API": "http://127.0.0.1:8097"
+      }
     }
   ]
 }

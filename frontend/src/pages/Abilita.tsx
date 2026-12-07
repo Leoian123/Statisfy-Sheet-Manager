@@ -357,6 +357,7 @@ function Categorie({ cat, busy, fai, errore }: { cat: Catalogo; busy: boolean; f
 }
 
 function CategoriaRiga({ c, busy, fai }: { c: CategoriaSkill; busy: boolean; fai: Fai }) {
+  const toast = useToast();
   const [nome, setNome] = useState(c.nome);
   const [alias, setAlias] = useState(c.alias.join(", "));
   useEffect(() => { setNome(c.nome); setAlias(c.alias.join(", ")); }, [c.nome, c.alias.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -364,12 +365,12 @@ function CategoriaRiga({ c, busy, fai }: { c: CategoriaSkill; busy: boolean; fai
   function rinomina() {
     const v = nome.trim();
     if (!v || v === c.nome) { setNome(c.nome); return; }
-    fai(() => abilitaApi.modificaCategoria(c.id, { nome: v })).then((r) => { if (!r) setNome(c.nome); });
+    fai(() => abilitaApi.modificaCategoria(c.id, { nome: v })).then((r) => { if (!r) setNome(c.nome); else toast("ABILITÀ", [`Categoria «${c.nome}» → «${v}».`]); });
   }
   function salvaAlias() {
     const nuovi = elencoAlias(alias);
     if (nuovi.join("|") === c.alias.join("|")) { setAlias(c.alias.join(", ")); return; }
-    fai(() => abilitaApi.modificaCategoria(c.id, { alias: nuovi })).then((r) => { if (!r) setAlias(c.alias.join(", ")); });
+    fai(() => abilitaApi.modificaCategoria(c.id, { alias: nuovi })).then((r) => { if (!r) setAlias(c.alias.join(", ")); else toast("ABILITÀ", [`«${c.nome}»: altri nomi salvati.`]); });
   }
   const invio = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } };
 

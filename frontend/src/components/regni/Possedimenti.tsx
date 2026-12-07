@@ -9,6 +9,8 @@ import { chiConTipo, numero, quando, testoModificatore } from "../../lib/regniMa
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Campo, altezza } from "../catalogo/Comuni";
+import BarraSalva, { diverso } from "../BarraSalva";
+import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
 
 export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
@@ -30,6 +32,13 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
   }, [tit, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const visibili = useMemo(() => (tutti ?? []).filter((p) => !tit || chiaveChi(p.titolare) === tit), [tutti, tit]);
   const ricarica = () => setNonce((x) => x + 1);
+  const s = useScelta();
+  const { busy, run, toast } = useAzione();
+  const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
+    const esito = await run(() => regniApi.possedimentiInBlocco(ids, campi));
+    if (esito) { toast("REGNI", [`${esito.testo}.`]); ricarica(); }
+    return !!esito;
+  };
 
   return (
     <div className="ab-pagina mi-pagina">
@@ -39,10 +48,12 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
             <SceltaChi dati={dati} tipi={["regno", "pg", "npc"]} value={tit} onChange={onTit} vuota="Tutti i titolari" label="Titolare" />
           </div>
           <InlineError message={err} />
+          {visibili.length > 0 && <CasellaTutti s={s} ids={visibili.map((p) => p.id)} />}
           {!tutti ? (!err && <Loading />) : visibili.length === 0 ? <p className="small muted">{tit ? "Questo titolare non tiene possedimenti." : "Nessun possedimento."}</p> : (
             <ul className="ab-righe scroll-y" style={altezza("min(56vh, 540px)")}>
               {visibili.map((p) => (
-                <li key={p.id}>
+                <li key={p.id} className="sm-li">
+                  <Casella s={s} id={p.id} nome={p.nome} />
                   <button type="button" className={`ab-riga${p.id === pid ? " attiva" : ""}`} aria-pressed={p.id === pid} onClick={() => onApri(p.id)}
                     title={[p.descrizione, `Tipo: ${p.tipo.nome}`, `Titolare: ${chiConTipo(p.titolare, "nessuno (terra di nessuno)")}`,
                       p.amministratore ? `Amministra: ${chiConTipo(p.amministratore)}` : "", p.contenitore ? `Dentro: ${p.contenitore.nome}` : "",
@@ -57,6 +68,11 @@ export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
               ))}
             </ul>
           )}
+          <BarraBlocco s={s} busy={busy} onApplica={inBlocco} campi={[
+            { chiave: "tipo_id", etichetta: "tipo", valori: pezziDi(dati, "tipo_possedimento", null).map((o) => ({ valore: String(o.id), etichetta: o.nome, corpo: o.id })) },
+            { chiave: "contenitore_id", etichetta: "dentro", valori: [{ valore: "0", etichetta: "Nessun contenitore", corpo: null },
+              ...(tutti ?? []).map((x) => ({ valore: String(x.id), etichetta: x.nome, corpo: x.id }))] },
+          ]} />
           <p className="hint">{visibili.length} possedimenti · passa sopra a una riga per il dettaglio.</p>
         </Win>
         {titolare && (
@@ -145,6 +161,9 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
   const errM = misure.findIndex((m) => m.id == null || numero(m.valore) == null || numero(m.valore) === undefined);
   const errore = !nome.trim() ? "Dai un nome." : tipo == null ? "Scegli il tipo." : pt === undefined || (pt != null && pt < 0) ? "La portata è un numero non negativo, o vuota."
     : errM >= 0 ? `Misura ${errM + 1}: scegli la misura e scrivi un numero.` : new Set(misure.map((m) => m.id)).size < misure.length ? "Una misura compare due volte." : "";
+  const sporco = diverso([nome, tipo, descrizione, contenitore, amm, capitale, portata, misure],
+    [p.nome, p.tipo.id, p.descrizione, p.contenitore?.id ?? null, chiaveChi(p.amministratore), p.capitale,
+      p.portata_propria != null ? String(p.portata_propria) : "", p.misure.map((m) => ({ id: m.misura_id, valore: String(m.valore) }))]);
   const cm = (i: number, x: Partial<RigaMisura>) => setMisure((xs) => xs.map((m, j) => (j === i ? { ...m, ...x } : m)));
   function salva() {
     const mis: Record<number, number | null> = {};
@@ -182,11 +201,11 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
         ))}
         <div><button type="button" className="btn ghost rg-mini" onClick={() => setMisure((xs) => [...xs, { id: null, valore: "" }])}>+ Numero</button></div>
       </div>
-      <div className="row ab-largo">
+      <BarraSalva sporco={sporco} className="ab-largo">
         <span className="spacer" />
         {errore && <span className="hint bad" role="alert">{errore}</span>}
         <button className="btn primary" type="submit" disabled={busy || !!errore}>Salva</button>
-      </div>
+      </BarraSalva>
     </form>
   );
 }

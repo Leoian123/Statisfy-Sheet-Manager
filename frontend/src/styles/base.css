@@ -321,3 +321,19 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
     animation: sx-sfuma linear both; animation-timeline: scroll(self inline);
   }
 }
+
+/* Il «Salva» sempre visibile (components/BarraSalva.tsx, D495) */
+.barra-salva {
+  position: sticky; bottom: 0; z-index: 3; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 -4px 12px #0003;
+}
+.barra-salva.sporca { border-color: var(--warn); }
+.hint.warn { color: var(--warn); }
+@media (max-width: 760px) { .barra-salva { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); } .barra-salva .btn { min-height: 44px; } }
+
+/* Scegliere più righe (components/SceltaMultipla.tsx, D495) */
+.sm-tutti { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.sm-casella { flex: none; margin: 0 6px 0 0; cursor: pointer; }
+.input.sm-sel { width: auto; min-width: 0; max-width: 100%; }
+.sm-barra { margin-top: 8px; }
+.sm-li { display: flex; align-items: center; } .sm-li > .ab-riga { flex: 1; min-width: 0; }

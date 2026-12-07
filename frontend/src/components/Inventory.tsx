@@ -41,7 +41,7 @@ export function Inventory({ c, onChange, master, onReload }: {
       onChange(r.character);
       const righe = [...(r.eventi ?? []), ...(r.note ?? [])];
       setLog(righe);
-      if (righe.length) toast("OGGETTI", [titolo, ...righe]);
+      toast("OGGETTI", [titolo, ...righe]);  // D495 (D): il segno c'è sempre, non solo con eventi o note
     } catch (e) {
       toast("OGGETTI", [errorText(e)], { bad: true });
     } finally {

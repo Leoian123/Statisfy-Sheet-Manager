@@ -21,6 +21,7 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { ATT_LABEL, ATT_TONE, affinitaLabel, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import { RivelaA } from "../components/visione/RivelaA";
+import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
 
 type Tab = "nuovo" | "comparse" | "archivio" | "preset" | "controlla";
 const TABS: Tab[] = ["nuovo", "comparse", "archivio", "preset", "controlla"];
@@ -171,7 +172,7 @@ function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: Catalogo; bozza: Bozz
 }
 
 /* ================= Comparse ================= */
-interface ComparseStato { righe: Comparsa[] | null; seme: number | null; salvate: boolean; zona?: string; regno?: string; insediamento?: string; quante?: number }
+interface ComparseStato { righe: Comparsa[] | null; seme: number | null; salvate: boolean; zona?: string; regno?: string; insediamento?: string; quante?: number; ruoli?: string[] }
 
 function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: ComparseStato; setStato: (s: ComparseStato) => void; onApri: (b: Bozza) => void }) {
   const toast = useToast();
@@ -180,12 +181,13 @@ function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: Comp
   const luogo: Strati = { ruolo: "cittadino", eta: "adulto", razza: "umano", zona: zonaN, regno: stato.regno ?? "valeria", insediamento: stato.insediamento ?? "villaggio", ritocchi: [] };
   const zona = cat.zone.find((z) => z.nome === zonaN);
   const quante = stato.quante ?? 6;
+  const ruoli = stato.ruoli ?? [];
   const set = (p: Partial<ComparseStato>) => setStato({ ...stato, ...p });
   async function genera(salva = false) {
     setBusy(true);
     try {
       const r = await pngApi.comparse(zona ? { zona: zonaN } : { regno: luogo.regno, insediamento: luogo.insediamento }, quante, salva,
-                                      salva ? stato.seme ?? undefined : undefined);
+                                      salva ? stato.seme ?? undefined : undefined, ruoli);
       set({ righe: r.comparse, seme: r.seme, salvate: salva });
       if (salva) toast("PNG", [`${r.npc?.length ?? 0} comparse salvate nell'archivio.`], { gold: true });
     } catch (e) {
@@ -211,7 +213,21 @@ function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: Comp
             {cat.insediamenti.map((r) => <option key={r} value={r}>{r === "citta" ? "Città" : maiuscola(r)}</option>)}</select></label>
         <label className="png-f"><span className="label">Quante</span>
           <input className="input num" type="number" min={1} max={30} value={quante} onChange={(e) => set({ quante: Math.max(1, Math.min(30, Number(e.target.value) || 1)) })} /></label>
+        <label className="png-f"><span className="label">Ruoli</span>
+          <select className="input" value="" title="Le comparse pescano il ruolo fra quelli scelti; nessuno = i soliti di una scena (cittadini, contadini, guardie, viaggiatori…)"
+            onChange={(e) => { if (e.target.value) set({ ruoli: [...ruoli, e.target.value], righe: null, salvate: false }); }}>
+            <option value="">{ruoli.length ? "Aggiungi un ruolo…" : "I soliti di una scena"}</option>
+            {cat.ruoli.filter((r) => !ruoli.includes(r.nome)).map((r) => <option key={r.nome} value={r.nome} title={r.descrizione ?? undefined}>{parola(r.nome)}</option>)}
+          </select></label>
       </div>
+      {ruoli.length > 0 && (
+        <div className="row png-ruoli-scelti">
+          {ruoli.map((r) => (
+            <button key={r} type="button" className="chip" title="Togli questo ruolo" aria-label={`Togli ${parola(r)}`} onClick={() => set({ ruoli: ruoli.filter((x) => x !== r), righe: null, salvate: false })}>
+              {parola(r)} ✕</button>
+          ))}
+        </div>
+      )}
       <div className="row">
         <button type="button" className="btn primary" disabled={busy} onClick={() => genera(false)}>{stato.righe ? "Altre comparse" : "Genera"}</button>
         {stato.righe && <button type="button" className="btn" disabled={busy || stato.salvate} onClick={() => genera(true)}>
@@ -260,8 +276,19 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
   const [causa, setCausa] = useState<string | null>(null);
   const [campi, setCampi] = useState<Record<string, string>>({});
   const [ultimi, setUltimi] = useState<string[]>([]);
+  const sc = useScelta();
 
   useEffect(() => { pngApi.schede().then(setNpcs).catch((e) => setErr(errorText(e))); }, []);
+  /** D495: luogo e fiducia a più PNG insieme; tutto o niente. */
+  const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
+    let ok = false;
+    await fai(() => pngApi.inBlocco(ids, campi), async (r) => {
+      ok = true;
+      toast("PNG", [`${r.testo}.`]);
+      setNpcs(await pngApi.schede());
+    });
+    return ok;
+  };
   const lista = useMemo(() => (npcs ?? []).filter((n) => {
     const st = statoDi(n);
     if (cerca.trim() && !`${n.name} ${n.role} ${n.place}`.toLowerCase().includes(cerca.trim().toLowerCase())) return false;
@@ -304,11 +331,12 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
             <option value="completa">Complete</option><option value="vivi">Vivi</option><option value="morti">Morti</option>
           </select>
         </div>
+        {lista.length > 0 && <CasellaTutti s={sc} ids={lista.map((x) => x.id)} />}
         <ul className="png-lista scroll-y">
           {lista.map((x) => {
             const m = statoDi(x) && !statoDi(x)!.vivo;
             return (
-              <li key={x.id}><button type="button" className={`png-li${x.id === n?.id ? " on" : ""}${m ? " morto" : ""}`} onClick={() => onApri(x.id)}
+              <li key={x.id} className="sm-li"><Casella s={sc} id={x.id} nome={x.name} /><button type="button" className={`png-li${x.id === n?.id ? " on" : ""}${m ? " morto" : ""}`} onClick={() => onApri(x.id)}
                 title={`${x.name} · Lv ${x.level} · ${parola(x.role)} · ${x.place}`}>
                 <Avatar nome={x.name} scheda={x.scheda} size={32} />
                 <span className="png-li-t"><b>{x.name}</b><span className="xs muted">{[`Lv ${x.level}`, parola(x.role)].filter(Boolean).join(" · ")}</span></span>
@@ -318,6 +346,11 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
           })}
           {!lista.length && <li className="small muted">Nessun PNG.</li>}
         </ul>
+        <BarraBlocco s={sc} busy={busy} onApplica={inBlocco} campi={[
+          { chiave: "luogo", etichetta: "luogo", testo: { segnaposto: "Alba Chiara, Il Gallo Storto" },
+            valori: [...new Set((npcs ?? []).map((x) => x.place).filter(Boolean))].sort().map((p) => ({ valore: p, etichetta: p, corpo: p })) },
+          { chiave: "fiducia", etichetta: "fiducia", valori: ["Scarso", "Neutrale", "Buono", "Eccellente"].map((f) => ({ valore: f, etichetta: f, corpo: f })) },
+        ]} />
       </Win>
       {n && s ? (
         <div className="png-arch-r">

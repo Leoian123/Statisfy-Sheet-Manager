@@ -4447,6 +4447,31 @@ L'autore (07/12), dalla proposta di Steve: **un pulsante «Che cosa conta»** so
 pannello sopra di esse: per ogni oggetto indossato, i valori della scheda che cambia; un oggetto che non entra in
 nessun valore lo dice. Chiuso finché non si preme.
 
+## D495 — Modificare più cose insieme
+
+L'autore (07/12), dalla proposta 2 del tavolo simulato (`reports/Tavolo/2026-12-07 Prima serata/proposta-2-modificare-insieme.md`):
+
+- **Un cambio su più righe è tutto o niente**: se una riga è rifiutata, non cambia nessuna.
+- **La modifica nella riga di un elenco si salva subito**, senza conferma.
+- **Nella storia un cambio su più righe lascia un evento solo** («7 regni nascosti»), non uno per riga.
+- **Prima la modifica nella riga e il «Salva» sempre visibile**; la scelta di più righe insieme viene dopo.
+
+Fatto il 07/12: l'accesso nella riga di «Alla creazione»; `components/BarraSalva.tsx` nelle schede del regno, del
+possedimento e dell'organizzazione; la scelta di più righe (`components/SceltaMultipla.tsx`) negli elenchi dei regni
+(«Alla creazione»: accesso, archivio) e dei possedimenti (tipo, contenitore), con `PATCH /api/regni/in-blocco` e
+`/api/regni/possedimenti/in-blocco`. L'evento in blocco usa il genere `registrazione` con `dati.in_blocco`: nessuna
+revisione del DB. Poi (07/12) gli altri elenchi della proposta, in `app/in_blocco.py`: le voci del catalogo
+(archiviare o riportare, da ogni pagina del catalogo tranne calendari e gruppi, che hanno la loro via), i PNG
+dell'archivio (luogo, fiducia), i membri di un'organizzazione (rango). Ogni riga passa dalla funzione che la cambia
+da sola, con i suoi rifiuti. **Un evento solo dove c'è una storia**: i membri nella storia dell'organizzazione; il
+catalogo e l'archivio dei PNG non ne hanno una, e il cambio in blocco non ne crea.
+Il pezzo D della proposta (07/12): ogni creazione e modifica del Master dice che cosa è successo. Corretti i punti
+senza segno trovati schermata per schermata (seggi e ranghi delle organizzazioni, che ora elencano anche i seggi;
+rinomine nella riga del catalogo; reputazione; backlash; famigli; oggetti).
+Archiviare un'organizzazione passa sempre dalle sue regole (esclusiva dei membri, status mantenuti, D304, D359):
+dalla sua scheda, dal cambio in blocco del catalogo e dalla scheda del regno (`regni.modifica`), che prima cambiava
+solo lo stato della voce.
+
 ---
 
 ## Scelte tecniche

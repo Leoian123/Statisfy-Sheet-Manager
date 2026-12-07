@@ -26,6 +26,8 @@ from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
 from .. import modificatori, razze, regni, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
+from .. import in_blocco as IB
+from ..rotte import fai
 
 router = APIRouter(prefix="/api/png", tags=["png"], dependencies=[Depends(require_master)])
 
@@ -227,6 +229,21 @@ def schede(luogo: str | None = None, db: Session = Depends(get_db)):
     q = select(Npc).where(Npc.scheda.is_not(None)).order_by(Npc.id)
     out = [npc_out(n) for n in db.scalars(q)]
     return [x for x in out if not luogo or (x["place"] or "").startswith(luogo)]
+
+
+class PngInBlocco(BaseModel):
+    """D495: i PNG scelti e i campi da dare a tutti (`luogo`, `fiducia`)."""
+    model_config = ConfigDict(extra="forbid")
+    ids: list[int] = Field(..., min_length=1, max_length=IB.MAX)
+    campi: dict
+
+
+@router.patch("/schede/in-blocco")
+def png_in_blocco(data: PngInBlocco, db: Session = Depends(get_db)):
+    """D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. → {cambiati, nomi, testo}."""
+    out = fai(IB.InBloccoNonValido, IB.png, db, data.ids, data.campi)
+    db.commit()
+    return out
 
 
 @router.patch("/schede/{npc_id}")
