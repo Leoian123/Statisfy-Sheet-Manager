@@ -7744,3 +7744,20 @@ reputazione cambiata arrivavano a Steve senza un avviso; confrontava la scheda a
   giocatore lo conosce già: dopo ogni sua scrittura riuscita il confronto si rinnova senza novità («assorbi»). Ciò che
   il Master cambiasse proprio in quell'attimo resta nella scheda ma non diventa una novità.
 - Test: `test_novita.py`.
+
+## D498 — La scheda dell'oggetto
+
+L'autore (07/12), dalla panoramica dei turni 0–141 del tavolo simulato: lettere, mappa, carte e biglietto avevano già
+il loro testo nella descrizione del catalogo, ma il giocatore lo vedeva solo nel tooltip (che un agente e chi gioca dal
+telefono non vedono), e così il valore.
+
+- **Una scheda che si apre toccando il nome dell'oggetto**, variante «finestra di sistema» (A, dai mockup del 7
+  dicembre): rarità, categorie, dove sta, ciò che dà e l'uso, la descrizione, i requisiti mancanti, slot, peso,
+  valore, durabilità.
+- **«Leggi» per ogni oggetto con una descrizione** (variante C, la pergamena): nessun campo «documento» e nessun
+  comportamento dalla categoria, che classifica soltanto (D159, D119). Una lettera e una daga si leggono allo stesso
+  modo.
+- Nessuna revisione: la copia di un oggetto porta in più `categorie_nomi`, `rarita`, `rarita_id`, `rarita_nome`.
+
+**Fatto il 07/12, nel worktree `scheda-oggetto` (da unire a fine partita del tavolo).** `SchedaOggetto.tsx`,
+nell'inventario del PG e nell'elenco delle copie di un portatore del Master.

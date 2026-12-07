@@ -91,6 +91,12 @@ export interface IstanzaOggetto {
   /** in corone: contratto, il programma non lo legge (D161) */
   valore: number | null;
   categorie: number[];
+  /** le categorie con il nome, per la scheda dell'oggetto */
+  categorie_nomi?: { id: number; nome: string }[];
+  /** la rarità della definizione: chiave, id e nome mostrato (vuoti = senza rarità) */
+  rarita?: string | null;
+  rarita_id?: number | null;
+  rarita_nome?: string;
   archiviato: boolean;
   /** le alternative di slot della definizione (vuoto = non si indossa) */
   slot?: SlotKey[][];

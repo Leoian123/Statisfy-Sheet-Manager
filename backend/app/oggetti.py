@@ -787,7 +787,8 @@ def togli(db: Session, istanza_id: int, quantita: int | None = None, *, note: li
 def di(db: Session, p: Portatore) -> list[dict]:
     """Le istanze di un portatore, in ordine di arrivo: [{id, oggetto_id, nome, descrizione, quantita, durabilita,
     durabilita_max, alternativa, indossata: [slot] (vuota = nella borsa), slot: le alternative della definizione,
-    impilabile, peso, valore, categorie: [id], archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
+    impilabile, peso, valore, categorie: [id], categorie_nomi: [{id, nome}] (per la scheda dell'oggetto),
+    rarita, rarita_id, rarita_nome, archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
     richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; non vietano nulla), concede
     (i testi di ciò che dà, D113), uso ({abilita_id, nome, consuma, vale_se, usabile: lo stato lo permette adesso}
     oppure vuoto)}]. Nome e dati si leggono adesso dalla definizione (D1): l'istanza non ne copia nulla."""
@@ -800,6 +801,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     conc, stat = concessioni.di_fonti(db, ids), SF.di_fonti(db, ids)
     usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({r.oggetto.uso_id for r in righe
                                                                        if r.oggetto.uso_id})))} if righe else {}
+    nomi_cat = {v.id: v.nome for v in db.scalars(select(Voce).where(Voce.id.in_({c for cs in cat.values() for c in cs})))}         if cat else {}
     out = []
     for r in righe:
         o = r.oggetto
@@ -814,7 +816,10 @@ def di(db: Session, p: Portatore) -> list[dict]:
                     "indossata": alts[r.alternativa - 1] if r.alternativa and r.alternativa <= len(alts) else [],
                     "slot": alts,
                     "impilabile": bool(o.impilabile), "peso": _pulito(o.peso), "valore": _pulito(o.valore),
-                    "categorie": sorted(cat.get(o.voce_id, [])), "archiviato": o.voce.stato == "archiviata",
+                    "categorie": sorted(cat.get(o.voce_id, [])),
+                    "categorie_nomi": [{"id": c, "nome": nomi_cat.get(c, "?")} for c in sorted(cat.get(o.voce_id, []))],
+                    "rarita": o.rarita, "rarita_id": o.rarita_id, "rarita_nome": rules.rarita_nome(o.rarita) if o.rarita else "",
+                    "archiviato": o.voce.stato == "archiviata",
                     "requisiti_mancanti": mancanti.get(o.voce_id, []),
                     "concede": [*(s["testo"] for s in stat.get(o.voce_id, [])),
                                 *(c["testo"] for c in conc.get(o.voce_id, []))],

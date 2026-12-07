@@ -6,6 +6,7 @@
    D180: il giocatore passa ad altri PG e butta le copie del suo PG con <AzioniGiocatore> (rotte della scheda). */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { SchedaOggetto } from "./SchedaOggetto";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { oggettiApi, type DefinizioneOggetto, type IstanzeDi, type SezOggetti, type TipoPortatore } from "../../api/oggetti";
@@ -419,8 +420,11 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
     onCambio?.();
   };
   const peso = (lista ?? []).reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
+  const [scheda, setScheda] = useState<number | null>(null);
+  const inScheda = scheda != null ? (lista ?? []).find((x) => x.id === scheda) ?? null : null;
   return (
     <div className="stack">
+      {inScheda && <SchedaOggetto x={inScheda} chiudi={() => setScheda(null)} />}
       <div className="row">
         <span className="small muted">{lista ? `${lista.length} ${lista.length === 1 ? "copia" : "copie"}${peso ? ` · ${(Math.round(peso * 100) / 100).toLocaleString("it-IT")} kg` : ""}` : ""}</span>
         <span className="spacer" />
@@ -432,7 +436,8 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
           <ul className="ogg-righe scroll-y" style={{ "--scroll-max": max } as React.CSSProperties} aria-label={`Oggetti di ${chi.nome ?? "questo portatore"}`}>
             {lista.map((x) => (
               <li key={x.id} className="ogg-riga" title={dettaglioIstanza(x)}>
-                <span className="ogg-nome">{x.nome}{x.indossata.length > 0 && <span className="chip ab-chip" title={x.indossata.join(", ")}> indossato</span>}</span>
+                <span className="ogg-nome"><button type="button" className="ogg-nome-b" onClick={() => setScheda(x.id)}
+                  aria-label={`Apri la scheda di ${x.nome}`}>{x.nome}</button>{x.indossata.length > 0 && <span className="chip ab-chip" title={x.indossata.join(", ")}> indossato</span>}</span>
                 <span className="ogg-q small muted num">{x.quantita > 1 ? `×${x.quantita.toLocaleString("it-IT")}` : ""}</span>
                 <AzioniIstanza istanza={x} da={chi} onFatto={dopo} />
               </li>
