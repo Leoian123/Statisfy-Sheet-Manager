@@ -59,7 +59,10 @@ export function Inventory({ c, onChange, master, onReload }: {
     toast("OGGETTI", [`${x.nome}: fatto.`, ...r.note]);
   };
 
-  function Azioni({ x }: { x: IstanzaOggetto }) {
+  // `azioni` e `riga` sono funzioni chiamate, non componenti: un componente dichiarato qui dentro sarebbe nuovo a ogni
+  // disegno e React lo rimonterebbe, chiudendo la finestra «Butta» o «Passa» aperta al primo aggiornamento della
+  // scheda (il polling della plancia ogni 5 s: tavolo del 7 dicembre, turni 126, 127, 138)
+  function azioni(x: IstanzaOggetto) {
     const alt = x.slot ?? [];
     const req = requisitiMancantiTesto(x);
     return (
@@ -95,12 +98,12 @@ export function Inventory({ c, onChange, master, onReload }: {
     );
   }
 
-  function Riga({ x }: { x: IstanzaOggetto }) {
+  function riga(x: IstanzaOggetto) {
     return (
       <span className="row" title={dettaglioIstanza(x, slotDefs) || undefined} style={{ justifyContent: "space-between", width: "100%", gap: 6 }}>
         <span>{x.nome}</span>
         <span className="row" style={{ gap: 4 }}>
-          <Azioni x={x} />
+          {azioni(x)}
           {master && <AzioniIstanza istanza={x} da={{ tipo: "pg", id: c.id, nome: c.name }} onFatto={() => onReload?.()} />}
           {!master && onChange && <AzioniGiocatore pg={{ id: c.id, nome: c.name }} istanza={x} disabled={busy} onFatto={dopoGiocatore(x)} />}
         </span>
@@ -122,7 +125,7 @@ export function Inventory({ c, onChange, master, onReload }: {
                   return (
                     <li key={s.key} className="row" style={{ justifyContent: "space-between", padding: "2px 0", gap: 6 }}>
                       <span className="xs muted" style={{ minWidth: 90 }}>{s.label}</span>
-                      {x ? <Riga x={x} /> : <span className="xs muted">—</span>}
+                      {x ? riga(x) : <span className="xs muted">—</span>}
                     </li>
                   );
                 })}
@@ -137,7 +140,7 @@ export function Inventory({ c, onChange, master, onReload }: {
           ? <p className="small muted">{oggetti.length ? "Tutto ciò che porta è indossato." : "Nessun oggetto. Gli oggetti li dà il Master dal catalogo (Mondo → Catalogo → Oggetti)."}</p>
           : (
             <ul className="scroll-y inv-lista" style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 360 }}>
-              {borsa.map((x) => <li key={x.id} style={{ padding: "3px 0" }}><Riga x={x} /></li>)}
+              {borsa.map((x) => <li key={x.id} style={{ padding: "3px 0" }}>{riga(x)}</li>)}
             </ul>
           )}
       </fieldset>

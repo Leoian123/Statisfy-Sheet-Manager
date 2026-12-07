@@ -25,6 +25,7 @@ import { InlineError, Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import { rarityKey } from "../lib/format";
+import { usePolling } from "../lib/usePolling";
 import {
   KIND_ICON, KIND_ONE, KINDS, LIMITS, NEEDS_CHAR, addTags, filterCandidates, fmtWhen, fromSnapshots, groupBySession, isLong,
   mergePage, missioneDaQuery, pickKey, prefillFromQuery, pruneForChar, samePicks, toRefs, togglePick, type Picked,
@@ -88,6 +89,20 @@ export function Diario() {
       .catch((e) => { if (alive) { setErr(errorText(e)); setItems((x) => x ?? []); } });
     return () => { alive = false; };
   }, [query, nonce]);
+
+  // Rilettura silenziosa della prima pagina: una pagina scritta dal Master (o la chiusura di uno scontro) compare
+  // senza ricaricare (tavolo del 7 dicembre). Solo finché si guarda la prima pagina, così «Mostra altre» non salta.
+  const vista = useRef(items);
+  vista.current = items;
+  const rileggi = useCallback(async () => {
+    if ((vista.current?.length ?? 0) > PAGE) return;
+    const r = await journalApi.list({ ...query, limit: PAGE, offset: 0 });
+    if ((vista.current?.length ?? 0) > PAGE) return;
+    setItems((x) => (x && JSON.stringify(x) === JSON.stringify(r.items) ? x : r.items));
+    setTotal(r.total);
+    setAllTags((t) => (JSON.stringify(t) === JSON.stringify(r.tags) ? t : r.tags));
+  }, [query]);
+  usePolling(rileggi, 15000, [rileggi]);
 
   async function loadMore() {
     if (!items) return;

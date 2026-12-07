@@ -48,7 +48,8 @@ function Empty({ text = "Nessun elemento." }: { text?: string }) {
 
 export function Scheda() {
   const id = Number(useParams().id);
-  const { char, setChar, error, reload } = useCharacter(id);
+  // la scheda si rilegge da sola: HP, EXP, livello e oggetti cambiati dal Master arrivano senza ricaricare
+  const { char, setChar, error, reload } = useCharacter(id, 8000);
   if (error && !char) return <ErrorBox title="Scheda personaggio" message={error} action={<button className="btn" type="button" onClick={reload}>Riprova</button>} />;
   if (!char) return <Loading text="Caricamento scheda…" />;
   return <SchedaView c={char} onChange={setChar} onReload={reload} />;

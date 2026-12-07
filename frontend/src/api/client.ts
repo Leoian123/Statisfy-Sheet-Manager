@@ -47,7 +47,48 @@ function detailMessage(status: number, body: unknown): string {
   return `Richiesta non riuscita (errore ${status}).`;
 }
 
+/*
+ * Azione «in corso» (tavolo del 7 dicembre: clic che sembravano persi e azioni partite due volte).
+ * Ogni scrittura (non GET) ancora in volo dopo un attimo accende `data-in-corso` sulla pagina: una barra in alto,
+ * il cursore d'attesa e i pulsanti fermi finché il server non risponde (styles/base.css). Le scritture brevi non
+ * accendono niente, le letture (polling compreso) mai.
+ */
+let scrittureInVolo = 0;
+let accendi: number | undefined;
+function segnaInCorso(delta: 1 | -1): void {
+  if (typeof document === "undefined") return;
+  scrittureInVolo = Math.max(0, scrittureInVolo + delta);
+  const radice = document.documentElement;
+  if (scrittureInVolo > 0) {
+    if (accendi === undefined && !radice.dataset.inCorso) accendi = window.setTimeout(() => { accendi = undefined; if (scrittureInVolo > 0) radice.dataset.inCorso = "1"; }, 200);
+  } else {
+    window.clearTimeout(accendi);
+    accendi = undefined;
+    delete radice.dataset.inCorso;
+  }
+}
+
+// Mentre una scrittura è in volo un secondo clic su un pulsante non parte: fermato qui, prima di ogni gestore
+// (un `pointer-events: none` lascerebbe passare il clic alla riga sotto il pulsante).
+if (typeof document !== "undefined") {
+  document.addEventListener("click", (e) => {
+    if (!document.documentElement.dataset.inCorso) return;
+    const t = e.target as Element | null;
+    if (t?.closest?.("button, [role='button'], input[type='submit']")) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const scrive = method.toUpperCase() !== "GET";
+  if (scrive) segnaInCorso(1);
+  try {
+    return await eseguiRichiesta<T>(method, path, body);
+  } finally {
+    if (scrive) segnaInCorso(-1);
+  }
+}
+
+async function eseguiRichiesta<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = getToken();
   let status: number;
   let data: unknown = null;
