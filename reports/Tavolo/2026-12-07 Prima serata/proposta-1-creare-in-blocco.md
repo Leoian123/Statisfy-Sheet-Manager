@@ -27,14 +27,15 @@ in `alfred.md`), il quadro è questo:
 Quindi i rilievi «nascosto» sono due **difetti di accessibilità** (fascia 1), con poco lavoro ciascuno: i seggi delle
 organizzazioni nel menu dell'amministratore e i ruoli nella scheda delle comparse.
 
-**Corretti il 07/12** (non ancora committati):
+**Corretti il 07/12** (commit `cd44875`):
 - `GET /api/regni/seggi` dà i seggi di ogni organizzazione; i menu dei regni (`tuttiSeggi`) li leggono da lì. Provato
   sul tavolo: Alba Chiara ha come amministratore «Presidente del consiglio (Consiglio di Alba Chiara)». Test:
   `backend/tests/test_tavolo_seggi_organizzazioni.py`.
 - La scheda «Comparse» ha il campo **Ruoli**: le comparse pescano il ruolo fra quelli scelti (vuoto = i soliti).
   Provato: con contadino e guardia escono solo contadini e guardie.
-- Restano gli altri attriti del seggio (nessun riscontro quando nasce, l'occupante non visibile, nessun pulsante per
-  toglierlo) e i nomi già decisi nelle comparse (pezzo B).
+- Anche gli altri attriti del seggio sono corretti (con il pezzo D della proposta 2): quando nasce lo dice, e la
+  scheda dell'organizzazione elenca i seggi con chi siede, il rango che li dà e «✕» per toglierli.
+- Restano i nomi già decisi nelle comparse (pezzo B).
 
 ## I pezzi che mancano davvero
 
@@ -89,7 +90,36 @@ Stima, non misura:
 
 Ordine di grandezza: da ~400 azioni a meno di 100.
 
-## Domande per te
+## Le risposte (D496, 07/12)
+
+1. **Membri senza nome:** decide il Master. Con i legami in mente, un segnaposto come nodo del legame, convertito in
+   PNG prima di presentarlo; con un nome e un'idea della parentela, il nome come segnaposto.
+2. **Razza mista:** una razza a sé, senza ereditarietà per ora (il pezzo D non si costruisce).
+3. **Luogo del PNG:** possedimento per id, facoltativo.
+4. **Elenco di PNG:** il paragrafo raccontato, con un passaggio intermedio: niente LLM nel programma per ora, ma
+   strumenti strutturati che l'assistente (subagent) usa adesso e un LLM userà domani.
+5. **Parentele:** un tipo di legame.
+
+## Fatto il 07/12 (non ancora committato)
+
+- **C, il luogo come entità.** Un PNG sta in un possedimento per id, se il Master vuole (revisione 0115). Nella scheda
+  dell'archivio c'è «Vive a»; in blocco si sceglie «vive a» per più PNG; la scheda del possedimento elenca «Ci
+  vivono». Provato sul tavolo: Alborn nella Fucina di Alborn, poi di nuovo senza possedimento.
+- **E, legami con organizzazioni e possedimenti.** La mappa ha due nodi nuovi, organizzazione (regni compresi) e
+  possedimento: «Tolliver ↔ Ostri, ostile» e «la torre fuori dai registri del Barone» ora si scrivono. Il giocatore li
+  vede solo se il Master gli mostra un legame; un regno nascosto che non conosce resta «????».
+- **A, membri senza nome.** Come hai risposto, il segnaposto: una persona scritta dal Master nella mappa, che diventa
+  PNG quando serve. C'era già; ora può anche essere creata in blocco.
+- **B, molti PNG.** PNG › «In blocco»: si incolla una richiesta con PNG (nome, ruolo, età, razza, luogo, livello,
+  possedimento), segnaposto, legami e membri; «Prova» controlla tutto senza salvare, «Crea» salva tutto o niente. Il
+  «Vocabolario» dice i valori ammessi e le chiavi di chi c'è già. La richiesta la scrive l'assistente dal paragrafo
+  raccontato; domani la scriverà un modello nel programma, con la stessa forma.
+- **Correzioni di B.** «Nuovo» ora parte pulito (resta solo il luogo). Il livello proposto **non** l'ho cambiato: segue
+  già ruolo e luogo, ma dai preset, che dicono fabbro di villaggio 30–65 (Bram Ferraguto, Lv 61). È un dato di gioco:
+  se lo vuoi più basso si riscrive la fascia nel preset. Il «carraio» non è un ruolo e usciva come cittadino.
+- **D, razza mista:** non costruita, come hai deciso.
+
+## Domande per te (risposte sopra)
 
 Sono scelte di modello: le decidi tu.
 

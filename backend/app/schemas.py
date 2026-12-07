@@ -243,6 +243,7 @@ class NpcPatch(BaseModel):
     debts: str | None = None
     last: str | None = None
     secret: str | None = None
+    possedimento_id: int | None = None  # D496: dove sta; null esplicito = in nessun possedimento
 
 
 class InteractionIn(BaseModel):

@@ -199,7 +199,10 @@ class Npc(Base):
     name: Mapped[str] = mapped_column(String(100))
     level: Mapped[int] = mapped_column(Integer, default=1)
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
-    place: Mapped[str] = mapped_column(String(200), default="")
+    place: Mapped[str] = mapped_column(String(200), default="")  # la zona del generatore (testo)
+    # D496 (revisione 0115): dove sta, per id; facoltativo (un viandante non ne ha)
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
+                                                        nullable=True, default=None, index=True)
     role: Mapped[str] = mapped_column(String(200), default="")
     trust: Mapped[str] = mapped_column(String(20), default="Neutrale")
     knows: Mapped[str] = mapped_column(Text, default="")

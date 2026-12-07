@@ -46,6 +46,8 @@ export interface Possedimento {
   misure: { misura_id: number; nome: string; valore: number }[]; posizione: Posizione | null;
   /** solo nel dettaglio */
   posizioni?: Posizione[]; storia?: Evento[]; contiene?: Breve[];
+  /** D496: i PNG che ci vivono */
+  abitanti?: { id: number; nome: string; ruolo: string }[];
 }
 export interface Dovuto {
   misura_id: number; misura: string; per_volta: number; scatti: number; totale: number; dominio_del_vassallo: number | null;

@@ -16,9 +16,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..accesso import per_id
-from ..auth import require_master
+from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Npc
+from ..models import Npc, User
 from ..png import archivio
 from ..png import controlla as K
 from ..png import dati as D
@@ -26,6 +26,7 @@ from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
 from .. import modificatori, razze, regni, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
+from . import crea_in_blocco as CB
 from .. import in_blocco as IB
 from ..rotte import fai
 
@@ -93,6 +94,7 @@ class SchedaPatch(BaseModel):
     nome: str | None = Field(None, min_length=1, max_length=100)
     livello: int | None = Field(None, ge=1, le=999)
     campi: dict[str, Any] = Field(default_factory=dict)
+    possedimento_id: int | None = None  # D496: dove sta; null esplicito = in nessun possedimento
 
 
 def _errore(x: Exception) -> HTTPException:
@@ -238,6 +240,95 @@ class PngInBlocco(BaseModel):
     campi: dict
 
 
+Rif = Annotated[str, Field(min_length=1, max_length=30)]
+Chiave = Annotated[str, Field(min_length=2, max_length=31)]   # «png:12» o «@madre»
+
+
+class PngDaCreare(Strati):
+    """Un PNG dal generatore (gli strati), con ciò che è già deciso: nome, livello, genere, campi della scheda."""
+    rif: Rif
+    nome: str | None = Field(None, max_length=100)
+    livello: int | None = Field(None, ge=1, le=999)
+    genere: Literal["m", "f"] | None = None
+    seme: int | None = Field(None, ge=1, le=2**31)
+    campi: dict[str, Annotated[str, Field(max_length=500)]] = Field(default_factory=dict, max_length=20)
+    possedimento_id: int | None = None
+
+
+class PersonaDaCreare(BaseModel):
+    """Un segnaposto nella mappa del Master: un nome e una nota, senza scheda (diventa PNG dalla mappa)."""
+    model_config = ConfigDict(extra="forbid")
+    rif: Rif
+    nome: str = Field(min_length=1, max_length=60)
+    nota: str = Field("", max_length=300)
+
+
+class LegameDaCreare(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    da: Chiave
+    a: Chiave
+    tipo: str = Field(max_length=40)
+    nota: str = Field("", max_length=300)
+    reciproco: bool = False
+    visibile_a: list[int] = Field(default_factory=list, max_length=50)
+
+
+class MembroDaCreare(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    chi: Chiave
+    organizzazione_id: int
+    rango_id: int | None = None
+
+
+class CreaInBloccoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    png: list[PngDaCreare] = Field(default_factory=list, max_length=CB.MAX_RIGHE)
+    persone: list[PersonaDaCreare] = Field(default_factory=list, max_length=CB.MAX_RIGHE)
+    legami: list[LegameDaCreare] = Field(default_factory=list, max_length=CB.MAX_RIGHE)
+    membri: list[MembroDaCreare] = Field(default_factory=list, max_length=CB.MAX_RIGHE)
+    partita: str | None = Field(None, max_length=40, pattern=r"^[\w-]+$")
+    prova: bool = False
+
+
+@router.get("/in-blocco/vocabolario")
+def vocabolario(db: Session = Depends(get_db)):
+    """D496: in una chiamata i valori che `POST /api/png/in-blocco` accetta, per chi scrive la richiesta (un assistente):
+    gli strati del generatore, i tipi di legame, le organizzazioni con i ranghi, i possedimenti, i PG e i nodi già
+    nella mappa del Master (PNG e persone), ognuno con la sua chiave."""
+    from .legami import Ctx, tipi_out
+    from .. import organizzazioni as OR
+    cat = _cat(db)
+    ctx = Ctx(db)
+    return {
+        "ruoli": sorted(cat.ruoli), "eta": sorted(cat.eta), "razze": sorted(cat.razze),
+        "regni": sorted((cat.regni.dati or {})), "insediamenti": list(D.INSEDIAMENTI),
+        "zone": [{"zona": k, "nome": (v or {}).get("nome")} for k, v in (cat.zone.dati or {}).items()],
+        "tipi_legame": [{"tipo": t["key"], "nome": t["label"]} for t in tipi_out(ctx.tipi) if not t["nascosto"]],
+        "organizzazioni": [{"organizzazione_id": r.voce_id, "key": f"org:{r.voce_id}", "nome": r.voce.nome,
+                            "ranghi": [{"rango_id": g["id"], "nome": g["nome"]} for g in OR.per_api(db, r).get("ranghi", [])]}
+                           for r in OR.tutte(db, archiviate=False)],
+        "possedimenti": [{"possedimento_id": p.id, "key": f"pos:{p.id}", "nome": p.nome} for p in ctx.pos.values()],
+        "pg": [{"key": f"pg:{c.id}", "nome": c.name} for c in ctx.pg.values()],
+        "png": [{"key": f"png:{n.id}", "nome": n.name, "ruolo": n.role} for n in ctx.png.values()],
+        "persone": [{"key": f"per:{x.id}", "nome": x.nome} for x in ctx.per.values() if x.char_id is None],
+    }
+
+
+@router.post("/in-blocco")
+def crea_in_blocco(data: CreaInBloccoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D496: PNG, persone segnaposto, legami e membri in una richiesta; tutto o niente (`app/crea_in_blocco.py`)."""
+    from .legami import _SCRIVI   # le scritture della mappa una alla volta, come le rotte dei legami
+    with _SCRIVI:
+        try:
+            out = CB.crea(db, data.model_dump() | {"autore_id": user.id}, cat=_cat(db), usati=_usati(db),
+                          partita=_partita(db, data.partita))
+        except CB.CreaNonValido as ex:
+            db.rollback()
+            raise HTTPException(422, str(ex)) from None
+        db.commit()
+    return out
+
+
 @router.patch("/schede/in-blocco")
 def png_in_blocco(data: PngInBlocco, db: Session = Depends(get_db)):
     """D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. → {cambiati, nomi, testo}."""
@@ -272,6 +363,11 @@ def ritocca(npc_id: int, data: SchedaPatch, db: Session = Depends(get_db)):
         s["livello"] = data.livello
         s.setdefault("origine", {})["livello"] = "scritto a mano"
     _salva(db, s, n)
+    if "possedimento_id" in data.model_fields_set:
+        try:
+            archivio.colloca(db, n, data.possedimento_id)
+        except archivio.LuogoNonValido as ex:
+            raise HTTPException(404, str(ex)) from None
     db.commit()
     avvisi = K.controlla_schede([scheda_di(n)], _cat(db)).vista()
     return {"npc": npc_out(n), **avvisi}

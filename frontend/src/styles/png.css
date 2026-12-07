@@ -153,3 +153,10 @@
 .png-cmp details[open] summary { white-space: normal; }
 .png-cmp details > span { display: block; white-space: normal; padding-top: 2px; }
 .png-morte .input { flex: 1 1 220px; }
+.png-vive { max-width: 320px; margin: 4px 0; }
+/* D496: crea in blocco */
+.png-blocco-t { width: 100%; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; resize: vertical; }
+.png-blocco-l { margin: 0; padding-left: 18px; }
+.png-voc { max-height: 360px; margin: 0; }
+.png-voc dt { font-weight: 600; margin-top: 6px; }
+.png-voc dd { margin: 0; overflow-wrap: anywhere; }

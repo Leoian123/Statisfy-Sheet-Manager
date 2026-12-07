@@ -548,7 +548,18 @@ Preset YAML in `backend/png/` (vedi `backend/png/LEGGIMI.md`), codice in `backen
 - Immagini del ritratto: al più 6, data URL `image/jpeg|png|webp` già ridotte dal browser (lato lungo 512 px), al più 300 kB ciascuna
 - `POST /api/png/comparse` `{regno?, insediamento?, zona?, quante: 1-30, ruoli?, seme?, salva?}` → `{comparse: {nome, ruolo, razza, eta, livello, tratto, difetto, atteggiamento, voce, provenienza}[], seme, avvisi, npc?}`
 - `GET /api/png/schede?luogo=valeria/alba-chiara` → `Npc[]` con scheda
-- `PATCH /api/png/schede/{id}` `{nome?, livello?, campi: {vuole|teme|difetto|forestieri|prezzo|vita|contraddizione|voce|tratti|sa|dicerie|puo_dare|conta|perche_qui|motivo|corporatura|addestramento|profilo|mestiere|ricchezza|genere|eta|ritratto: …}}` → `{npc, errori, avvisi}`; 422 per altri campi (Vita, danno…)
+- `POST /api/png/in-blocco` (D496, `app/routers/crea_in_blocco.py`) `{png: [{rif, ruolo, eta?, razza?, regno?+insediamento? |
+  zona?, ritocchi?, nome?, livello?, genere?, seme?, campi?, possedimento_id?}], persone: [{rif, nome, nota?}],
+  legami: [{da, a, tipo, nota?, reciproco?, visibile_a?: [pg_id]}], membri: [{chi, organizzazione_id, rango_id?}],
+  partita?, prova?}`: PNG dal generatore, persone segnaposto del Master, legami del Master e membri in una richiesta.
+  `da`, `a`, `chi`: `@rif` della richiesta o la chiave di chi c'è già (`pg:`, `png:`, `per:`, `org:`, `pos:`). Al più
+  60 righe per sezione. **Tutto o niente** (422 «Niente è stato creato. Legame 3 di 4: …»); con `prova` controlla e
+  non salva. → `{png: [{rif, key, id, nome, livello, ruolo, razza, possedimento, avvisi}], persone: [{rif, key, id,
+  nome}], legami: [{id, da, a, tipo, da_nome, a_nome}], membri: [{chi, nome, organizzazione, organizzazione_id}],
+  testo, prova}`. Solo il Master.
+- `GET /api/png/in-blocco/vocabolario` → `{ruoli, eta, razze, regni, insediamenti, zone, tipi_legame, organizzazioni
+  (con i ranghi), possedimenti, pg, png, persone}`: i valori che la richiesta accetta, con le chiavi (D496).
+- `PATCH /api/png/schede/{id}` `{nome?, livello?, possedimento_id? (D496: null lo toglie; 404 se non c'è), campi: {vuole|teme|difetto|forestieri|prezzo|vita|contraddizione|voce|tratti|sa|dicerie|puo_dare|conta|perche_qui|motivo|corporatura|addestramento|profilo|mestiere|ricchezza|genere|eta|ritratto: …}}` → `{npc, errori, avvisi}`; 422 per altri campi (Vita, danno…)
 - `GET /api/png/schede/{id}/combattimento` → `{combatte, vita?, danno?, formula_vita?, formula_danno?, modello, livello, taglia, rarita, addestramento, abilita, rango, nota?}` (calcolato, non salvato); 409 per i PNG senza scheda dai preset
 - `POST /api/png/schede/{id}/promuovi` → comparsa → scheda → completa (aggiunge campi, non riscrive)
 - `POST /api/png/schede/{id}/aggiorna` `{partita?, giorno?, affinita?, eccezione?, prima_impressione?, motivo?, memoria?: string[], legami?: string[], morto?: causa}` → `{npc, avvisi}` (Taratura §4: +1 per interazione e per giorno, perdite doppie; avvisa e obbedisce)
@@ -754,7 +765,8 @@ Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Sol
 
 ## Mappa dei legami (`/api/legami`, ogni utente)
 
-Frecce con un tipo e una nota fra PG (`pg:<id>`), PNG (`png:<id>`) e persone scritte a mano (`per:<id>`), alla «relationship
+Frecce con un tipo e una nota fra PG (`pg:<id>`), PNG (`png:<id>`), persone scritte a mano (`per:<id>`), organizzazioni e
+regni (`org:<id>`, D496) e possedimenti (`pos:<id>`, D496), alla «relationship
 map» di Vampire. Tipi: famiglia, amore, amicizia, alleanza, mentore (positivi; «da» è il mentore di «a») · conoscenza, lavoro (neutri) · debito, rivalita (tesi) ·
 ostilita, paura (negativi). Pagina: Diario → Legami (giocatore), Mondo → Legami (Master).
 - Ogni giocatore compone la mappa del suo PG (`char_id`); il Master scrive legami suoi (`char_id` null) e vede tutto.
@@ -2632,7 +2644,7 @@ Solo il Master:
 - Lo stesso per gli altri elenchi del Master (D495, `app/in_blocco.py`; tutto o niente, «Nessuna riga è cambiata.
   Riga n di N: …»): `PATCH /api/catalogo/in-blocco` `{ids (id delle voci, di qualunque tipo), campi: {archiviata:
   bool}}` → `{cambiati, nomi, testo}`, con le regole di ogni tipo (le statistiche e le risorse di sistema e il calendario
-  principale non si archiviano); `PATCH /api/png/schede/in-blocco` `{ids, campi: {luogo?, fiducia?}}` (il luogo si
+  principale non si archiviano); `PATCH /api/png/schede/in-blocco` `{ids, campi: {luogo?, fiducia?, possedimento_id?}}` (il luogo si
   scrive nella scheda, come salvandola) → `{cambiati, nomi, testo}`; `PATCH /api/organizzazioni/{oid}/membri/in-blocco`
   `{membri: [{tipo, id}], rango_id}` → l'organizzazione con `in_blocco = {cambiati, nomi, testo, evento_id}` e un
   evento nella sua storia. Il catalogo e l'archivio dei PNG non hanno una storia: nessun evento.

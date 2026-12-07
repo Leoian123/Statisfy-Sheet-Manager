@@ -22,9 +22,11 @@ import { Win } from "../components/Win";
 import { ATT_LABEL, ATT_TONE, affinitaLabel, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import { RivelaA } from "../components/visione/RivelaA";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
+import { regniApi } from "../api/regni";
+import { InBlocco } from "../components/png/InBlocco";
 
-type Tab = "nuovo" | "comparse" | "archivio" | "preset" | "controlla";
-const TABS: Tab[] = ["nuovo", "comparse", "archivio", "preset", "controlla"];
+type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
+const TABS: Tab[] = ["nuovo", "comparse", "in-blocco", "archivio", "preset", "controlla"];
 
 /** Stato che resta per la sessione del browser (cambio di pagina, ricarica), mai sul server. */
 function useSessione<T>(chiave: string, iniziale: () => T): [T, (v: T) => void] {
@@ -48,7 +50,7 @@ export function Png() {
   if (err) return <Win title="PNG"><p className="hint bad">{err}</p></Win>;
   if (!cat) return <Loading text="Leggo i preset dei PNG…" />;
   const tabs = [
-    { key: "nuovo" as const, label: "Nuovo" }, { key: "comparse" as const, label: "Comparse" },
+    { key: "nuovo" as const, label: "Nuovo" }, { key: "comparse" as const, label: "Comparse" }, { key: "in-blocco" as const, label: "In blocco" },
     { key: "archivio" as const, label: "Archivio" }, { key: "preset" as const, label: "Preset" }, { key: "controlla" as const, label: "Controlla" },
   ];
   return (
@@ -60,6 +62,7 @@ export function Png() {
           setBozza(b);
           vai("nuovo");
         }} />}
+        {tab === "in-blocco" && <InBlocco onCreati={() => undefined} />}
         {tab === "archivio" && <Archivio apri={apri} onApri={(id) => vai("archivio", id)} />}
         {tab === "preset" && <Preset cat={cat} />}
         {tab === "controlla" && <Controlla />}
@@ -117,7 +120,8 @@ function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: Catalogo; bozza: Bozz
     try {
       const r = await pngApi.nuovo(bozza, { salva: true, ritratto });
       toast("PNG", [`«${r.scheda.nome}» è nell'archivio.`, ...r.avvisi.slice(0, 2)], { gold: true });
-      setBozza(bozzaNuova({ ruolo: bozza.ruolo, eta: bozza.eta, razza: bozza.razza, zona: bozza.zona, regno: bozza.regno, insediamento: bozza.insediamento }));
+      // D496: il PNG dopo parte pulito (ruolo, età, razza di base); resta solo il luogo, dove si sta popolando
+      setBozza(bozzaNuova({ zona: bozza.zona, regno: bozza.regno, insediamento: bozza.insediamento }));
       setRitratto({ descrizione: "", immagini: [] });
       setDescToccata(false);
       setCambiata(null);
@@ -278,7 +282,10 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
   const [ultimi, setUltimi] = useState<string[]>([]);
   const sc = useScelta();
 
+  const [posti, setPosti] = useState<{ id: number; nome: string }[]>([]);
   useEffect(() => { pngApi.schede().then(setNpcs).catch((e) => setErr(errorText(e))); }, []);
+  // D496: il luogo per id è un possedimento; senza possedimenti (o senza diritto) il menu resta vuoto
+  useEffect(() => { regniApi.possedimenti().then((l) => setPosti(l.map((x) => ({ id: x.id, nome: x.nome })).sort((a, b) => a.nome.localeCompare(b.nome)))).catch(() => setPosti([])); }, []);
   /** D495: luogo e fiducia a più PNG insieme; tutto o niente. */
   const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
     let ok = false;
@@ -349,6 +356,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
         <BarraBlocco s={sc} busy={busy} onApplica={inBlocco} campi={[
           { chiave: "luogo", etichetta: "luogo", testo: { segnaposto: "Alba Chiara, Il Gallo Storto" },
             valori: [...new Set((npcs ?? []).map((x) => x.place).filter(Boolean))].sort().map((p) => ({ valore: p, etichetta: p, corpo: p })) },
+          ...(posti.length ? [{ chiave: "possedimento_id", etichetta: "vive a", valori: [{ valore: "nessuno", etichetta: "— nessun possedimento", corpo: null }, ...posti.map((x) => ({ valore: String(x.id), etichetta: x.nome, corpo: x.id }))] }] : []),
           { chiave: "fiducia", etichetta: "fiducia", valori: ["Scarso", "Neutrale", "Buono", "Eccellente"].map((f) => ({ valore: f, etichetta: f, corpo: f })) },
         ]} />
       </Win>
@@ -366,6 +374,21 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                 })}>Copia riga di zona</button>
               <RivelaA dato={{ tipo: "npc", id: n.id, nome: n.name }} className="btn" />
             </div>
+            {posti.length > 0 && (
+              <label className="png-f png-vive"><span className="label" title="Il possedimento dove vive (D496): lo trovi anche nella sua scheda, fra «Ci vivono»">Vive a</span>
+                <select className="input" disabled={busy} value={n.possedimento?.id ?? ""} aria-label={`Dove vive ${n.name}`}
+                  onChange={(e) => {
+                    const v = e.target.value ? Number(e.target.value) : null;
+                    void fai(() => pngApi.ritocca(n.id, {}, { possedimento_id: v }), (r) => {
+                      sostituisci(r.npc);
+                      toast("PNG", [v == null ? `${n.name}: in nessun possedimento.` : `${n.name} vive a ${r.npc.possedimento?.nome ?? "?"}.`]);
+                    });
+                  }}>
+                  <option value="">— nessun possedimento</option>
+                  {posti.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                </select>
+              </label>
+            )}
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {n.dettaglio === "comparsa"
               ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {String((s as unknown as { tratto?: string }).tratto ?? "")}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>

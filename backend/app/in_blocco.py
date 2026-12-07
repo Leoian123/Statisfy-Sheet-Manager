@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import calendari, catalogo, risorse, statistiche
 from .accesso import per_id
-from .models import Calendario, Npc, RegnoEvento, Voce
+from .models import Calendario, Npc, Possedimento, RegnoEvento, Voce
 
 MAX = 200
 FIDUCIA = ("Scarso", "Neutrale", "Buono", "Eccellente")
@@ -97,9 +97,11 @@ def png(db: Session, ids: list[int], campi: dict) -> dict:
     from .png import archivio  # import locale: l'archivio dei PNG tira dentro il generatore
     from .serialize import scheda_di
     ids = _righe(ids)
-    fuori = sorted(set(campi) - {"luogo", "fiducia"})
+    fuori = sorted(set(campi) - {"luogo", "fiducia", "possedimento_id"})
     if fuori or not campi:
-        raise InBloccoNonValido(f"I PNG in blocco cambiano solo luogo e fiducia{f' (non {', '.join(fuori)})' if fuori else ''}.")
+        raise InBloccoNonValido(f"I PNG in blocco cambiano solo luogo, possedimento e fiducia{f' (non {', '.join(fuori)})' if fuori else ''}.")
+    if "possedimento_id" in campi and campi["possedimento_id"] is not None and not isinstance(campi["possedimento_id"], int):
+        raise InBloccoNonValido("Il possedimento si indica per id.")
     luogo = None
     if "luogo" in campi:
         luogo = " ".join(str(campi["luogo"] or "").split())
@@ -118,11 +120,15 @@ def png(db: Session, ids: list[int], campi: dict) -> dict:
             n.place = luogo
         if "fiducia" in campi:
             n.trust = campi["fiducia"]
+        if "possedimento_id" in campi:
+            archivio.colloca(db, n, campi["possedimento_id"])
         db.flush()
         return n.name
     nomi = esegui(db, ids, applica)
+    pid = campi.get("possedimento_id")
+    posto = (db.get(Possedimento, pid).nome if pid is not None else "nessuno") if "possedimento_id" in campi else None
     parti = ([f"luogo {luogo or 'nessuno'}"] if luogo is not None else []) + (
-        [f"fiducia {campi['fiducia']}"] if "fiducia" in campi else [])
+        [f"vive a {posto}"] if posto is not None else []) + ([f"fiducia {campi['fiducia']}"] if "fiducia" in campi else [])
     return {"cambiati": len(ids), "nomi": nomi, "testo": f"{_quante(len(ids), 'PNG', 'PNG')}: {', '.join(parti)}"}
 
 

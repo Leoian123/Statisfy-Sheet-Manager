@@ -5,7 +5,8 @@ import { request } from "./client";
 export type Tono = "positivo" | "neutro" | "teso" | "negativo";
 /** D370: un legame lo vedono l'autore e il Master («nessuno») o, in più, i PG a cui il Master l'ha rivelato («alcuni»). */
 export type Visibilita = "nessuno" | "alcuni";
-export type TipoNodo = "pg" | "png" | "persona";
+/** D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame. */
+export type TipoNodo = "pg" | "png" | "persona" | "org" | "pos";
 
 /** `nascosto`: il Master l'ha tolto dalla scelta per i legami nuovi (quelli esistenti lo tengono). */
 export interface TipoLegame { key: string; label: string; tono: Tono; nascosto?: boolean }

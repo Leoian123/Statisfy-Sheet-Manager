@@ -7671,3 +7671,47 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 ## Domande aperte
 
 Nessuna. Le domande sulle regole del gioco nate durante la migrazione sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), tutte con risposta (l'ultima sezione, «Dopo D113–D122», ha risposta in D123–D132). I punti da guardare sono in [DA_RIVEDERE.md](DA_RIVEDERE.md).
+
+## D496 — Creare in blocco ciò che si racconta insieme
+
+L'autore (07/12), dalla proposta 1 del tavolo simulato (`reports/Tavolo/2026-12-07 Prima serata/proposta-1-creare-in-blocco.md`):
+
+- **Membri senza nome: decide il Master, caso per caso.** Se ha già in mente i legami, usa un **segnaposto** come nodo
+  del legame e lo converte in PNG prima di presentarlo; se ha già un nome e un'idea della parentela, il segnaposto è
+  il nome. Il pezzo: una persona segnaposto (nome facoltativo) che è nodo di legame e membro, e si converte in PNG.
+- **Razza mista: una razza a sé** («Mezzelfo»), **senza nessuna ereditarietà** dalle razze d'origine, per ora. Nessun
+  pezzo nuovo: si crea nel catalogo.
+- **Luogo del PNG: un possedimento per id, facoltativo** (un viandante non ne ha).
+- **Molti PNG: dal paragrafo raccontato.** Per ora senza LLM nel programma: un **passaggio intermedio**. Il Master lo
+  usa con un assistente (subagent) in mezzo; il programma offre **strumenti strutturati** (un elenco di PNG con nomi,
+  ruoli, legami e segnaposto in una richiesta sola) che il subagent usa adesso e un LLM userà domani. Si preferiscono
+  quelli.
+- **Parentele: un tipo di legame** («figlio di», «moglie di»), anche fra segnaposto; il casato resta l'organizzazione.
+
+**Fatto il 07/12 (non ancora committato).**
+
+- **Luogo del PNG (risposta 3).** `npcs.possedimento_id` (revisione 0115, chiave verso `possedimento`, ON DELETE SET
+  NULL: togliere il possedimento lascia il PNG senza luogo); `Npc.place` resta la zona scritta del generatore.
+  `archivio.colloca`; il PNG lo dice in `npc_out.possedimento {id, nome}`, il possedimento in `abitanti`. Si sceglie
+  nella scheda dell'archivio («Vive a»), in blocco («vive a», D495), da `PATCH /api/png/schede/{id}` e
+  `PATCH /api/npcs/{id}` (`possedimento_id`, null lo toglie). Nella scheda del possedimento: «Ci vivono».
+- **Organizzazioni e possedimenti nella mappa dei legami** (pezzo E della proposta). Due capi nuovi, `org:<id>`
+  (regni compresi) e `pos:<id>`, con le regole dei PNG: il Master li sceglie tutti (le organizzazioni archiviate no),
+  il giocatore solo quelli che conosce da un legame che vede. Un regno nascosto che il PG non conosce è «????» (D489).
+  Togliere un possedimento toglie i suoi legami.
+- **Segnaposto (risposta 1).** C'era già: una persona scritta dal Master (`per:`) è un nodo della mappa senza scheda e
+  diventa PNG dalla mappa («Crea il PNG», con i suoi legami). Le parentele (risposta 5) sono tipi di legame: «famiglia»
+  è fra i tipi di base, e il Master ne crea altri («figlio di») nella gestione dei legami. Nessun pezzo nuovo.
+- **Lo strumento strutturato (risposta 4).** `POST /api/png/in-blocco` (`app/routers/crea_in_blocco.py`): PNG dal generatore
+  (gli strati, con nome, livello, genere, campi e possedimento già decisi), persone segnaposto, legami (anche verso
+  organizzazioni e possedimenti; visibili a nessuno salvo `visibile_a`) e membri delle organizzazioni, in una
+  richiesta. Riferimenti interni `rif`/`@rif`, chi c'è già per chiave. Tutto o niente («Niente è stato creato. Legame 3
+  di 4: …»); `prova` controlla e annulla. `GET /api/png/in-blocco/vocabolario`: i valori accettati in una chiamata.
+  Nell'interfaccia: PNG › «In blocco» (incolla, «Prova», «Crea», «Vocabolario»), perché l'assistente del tavolo lavora
+  solo dall'interfaccia. Un LLM nel programma userà la stessa richiesta.
+- **«Nuovo» parte pulito:** dopo il salvataggio ruolo, età e razza tornano quelli di base; resta il luogo.
+- **Il livello proposto non è cambiato:** viene già da ruolo e luogo, cioè dai preset (`png/preset/ruoli/fabbro.yaml`:
+  villaggio 30–65, con Bram Ferraguto Lv 61 come fonte). Il fabbro a Lv 34 del tavolo è dentro la sua fascia; il
+  «carraio» non è un ruolo e usciva come cittadino. Se le fasce sono troppo alte è un dato da riscrivere nei preset.
+- Test: `test_in_blocco.py` (luogo), `test_legami.py` (org/pos, «????», legami tolti col possedimento),
+  `test_crea_in_blocco.py` (famiglia in una richiesta, prova, tutto o niente, vocabolario).

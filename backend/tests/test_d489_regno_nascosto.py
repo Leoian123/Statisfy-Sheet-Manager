@@ -261,8 +261,8 @@ def test_revisione_0114_avanti_e_indietro(client, master, caplog):
     with engine.begin() as conn:
         assert "di_regno_id" in {c["name"] for c in inspect(conn).get_columns("visione")}
         assert "ix_visione_di_regno_id" in {i["name"] for i in inspect(conn).get_indexes("visione")}
-    # una seconda volta avanti non fa nulla (idempotente)
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0114"
+    # una seconda volta avanti non fa nulla (idempotente): si parte dall'ultima revisione
+    assert prepara(config.DATABASE_URL, copia=False)["da"] >= "0114"
     # la riga di prima non c'è più: Kelvin non lo conosce
     with SessionLocal() as db:
         assert db.scalar(select(Visione).where(Visione.di_regno_id.is_not(None))) is None

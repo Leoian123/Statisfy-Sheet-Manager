@@ -85,9 +85,15 @@ def create_npc(data: NpcCreate, user: User = Depends(current_user), db: Session 
 @router.patch("/npcs/{npc_id}")
 def patch_npc(npc_id: int, data: NpcPatch, db: Session = Depends(get_db)):
     n = _npc(db, npc_id)
-    for k, v in data.model_dump(exclude_unset=True).items():
+    for k, v in data.model_dump(exclude_unset=True, exclude={"possedimento_id"}).items():
         if v is not None:
             setattr(n, k, v)
+    if "possedimento_id" in data.model_fields_set:  # D496
+        from ..png import archivio
+        try:
+            archivio.colloca(db, n, data.possedimento_id)
+        except archivio.LuogoNonValido as ex:
+            raise HTTPException(404, str(ex)) from None
     db.commit()
     return npc_out(n)
 

@@ -35,6 +35,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import accesso, presenti
@@ -294,7 +295,10 @@ def posizione(pid: int, data: PosizioneIn, db: Session = Depends(get_db)):
 
 @router.delete("/possedimenti/{pid}", status_code=204)
 def elimina_possedimento(pid: int, db: Session = Depends(get_db)):
+    from .legami import togli_legami  # D496: i legami che hanno il possedimento per capo se ne vanno con lui
+    from ..models import Legame
     _fai(RG.elimina_possedimento, db, pid)
+    togli_legami(db, or_(Legame.da == f"pos:{pid}", Legame.a == f"pos:{pid}"))
     db.commit()
 
 

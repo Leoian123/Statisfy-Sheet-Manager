@@ -1024,6 +1024,9 @@ def possedimento_api(db: Session, p: Possedimento, *, storia_: bool = False, mis
         d["storia"] = storia(db, possedimento_id=p.id)
         d["contiene"] = [{"id": x.id, "nome": x.nome} for x in db.scalars(
             select(Possedimento).where(Possedimento.contenitore_id == p.id).order_by(Possedimento.nome))]
+        # D496: chi ci vive (i PNG che stanno in questo possedimento, per id)
+        d["abitanti"] = [{"id": n.id, "nome": n.name, "ruolo": n.role} for n in db.scalars(
+            select(Npc).where(Npc.possedimento_id == p.id).order_by(Npc.name, Npc.id))]
     return d
 
 
@@ -1254,8 +1257,9 @@ def sposta(db: Session, pid, *, piano_id, x, y) -> Possedimento:
 
 def elimina_possedimento(db: Session, pid) -> None:
     """Toglie un possedimento (scritto per sbaglio): ciò che conteneva resta senza contenitore, la storia resta con il
-    nome (`regno_evento.dati`)."""
-    db.delete(possedimento(db, pid))
+    nome (`regno_evento.dati`). D496: i legami che lo hanno per capo li toglie la rotta (`routers/regni.py`)."""
+    p = possedimento(db, pid)
+    db.delete(p)
     db.flush()
 
 

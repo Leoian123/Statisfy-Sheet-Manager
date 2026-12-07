@@ -32,6 +32,9 @@ Master nel resoconto.
   forzarlo in un campo di testo senza dirlo: è il **componente emergente mancante**, il dato più prezioso. Descrivi
   che cosa sarebbe servito (quali pezzi, non quale caso).
 - Non usare scorciatoie (API a mano, URL scritti, JavaScript): se l'interfaccia non ci arriva, è il resoconto che lo dice.
+- Quando un ordine racconta molte cose insieme (una famiglia, un villaggio, una banda), usa Mondo › PNG › «In blocco»:
+  apri il «Vocabolario», scrivi la richiesta (PNG, persone segnaposto, legami, membri), premi «Prova», correggi ciò che
+  è rifiutato, poi «Crea». Chi non ha ancora un nome o una scheda è una persona segnaposto. Conta i passi anche qui.
 
 ## Il resoconto (italiano, sempre in questo formato)
 

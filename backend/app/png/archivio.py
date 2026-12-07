@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import memo, razze
-from ..models import Campaign, Npc
+from ..models import Campaign, Npc, Possedimento
 
 
 def partita(db: Session) -> str:
@@ -52,6 +52,19 @@ def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
     n.dettaglio = s.get("dettaglio") or "scheda"
     n.scheda = resto
     flag_modified(n, "scheda")
+    return n
+
+
+class LuogoNonValido(ValueError):
+    pass
+
+
+def colloca(db: Session, n: Npc, possedimento_id: int | None) -> Npc:
+    """D496: il PNG sta in un possedimento (per id), o in nessuno (None: un viandante)."""
+    if possedimento_id is not None and db.get(Possedimento, possedimento_id) is None:
+        raise LuogoNonValido("Possedimento non trovato.")
+    n.possedimento_id = possedimento_id
+    db.flush()
     return n
 
 

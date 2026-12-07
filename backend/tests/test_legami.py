@@ -350,3 +350,39 @@ def test_mentore(client, master, mondo):
     r = _post(client, master, da=f"pg:{mondo['a']}", a=f"pg:{mondo['b']}", tipo="mentore")
     assert r.status_code == 201 and r.json()["tipo"] == "mentore"
     assert {"key": "mentore", "label": "Mentore di", "tono": "positivo", "nascosto": False} in client.get("/api/legami", headers=master).json()["tipi"]
+
+
+def test_organizzazioni_e_possedimenti_nella_mappa(client, master, p1, p2, mondo):
+    """D496: un legame può avere per capo un'organizzazione (regni compresi) o un possedimento. Il giocatore li sceglie
+    solo se li conosce da un legame che vede; un regno nascosto che non conosce resta «????»."""
+    a, n1 = mondo["a"], mondo["n1"]
+    regni = {r["nome"]: r for r in client.get("/api/regni", headers=master).json()}
+    ab = regni["Abyssos"]["id"]
+    pos = client.get("/api/regni/possedimenti", headers=master).json()[0]
+    m = client.get("/api/legami", headers=master).json()
+    scelte = {s["key"]: s for s in m["scelte"]}
+    assert scelte[f"org:{ab}"]["tipo"] == "org" and scelte[f"org:{ab}"]["nome"] == "Abyssos"
+    assert scelte[f"pos:{pos['id']}"]["tipo"] == "pos" and scelte[f"pos:{pos['id']}"]["nome"] == pos["nome"]
+    # il giocatore non li conosce: non li sceglie, e non li usa
+    v = client.get(f"/api/legami?char_id={a}", headers=p1).json()
+    assert not [s for s in v["scelte"] if s["tipo"] in ("org", "pos")]
+    assert _post(client, p1, char_id=a, da=f"pg:{a}", a=f"org:{ab}").status_code == 422
+    # il Master lega un PNG al regno e il PG al possedimento, e glieli mostra
+    assert _post(client, master, da=f"png:{n1}", a=f"org:{ab}", visibilita="alcuni", visibile_a=[a]).status_code == 201
+    r = _post(client, master, da=f"pg:{a}", a=f"pos:{pos['id']}", tipo="debito", visibilita="alcuni", visibile_a=[a])
+    assert r.status_code == 201, r.text
+    v = client.get(f"/api/legami?char_id={a}", headers=p1).json()
+    nodi = {x["key"]: x for x in v["nodi"]}
+    assert nodi[f"org:{ab}"]["nome"] == "Abyssos" and nodi[f"pos:{pos['id']}"]["nome"] == pos["nome"]
+    assert {s["key"] for s in v["scelte"]} >= {f"org:{ab}", f"pos:{pos['id']}"}
+    assert _post(client, p1, char_id=a, da=f"pg:{a}", a=f"org:{ab}", tipo="ostilita").status_code == 201
+    # nascosto: per chi non ne è parte né lo ha visto è «????»
+    assert client.patch("/api/regni/in-blocco", json={"ids": [ab], "campi": {"accesso": "nascosto"}}, headers=master).status_code == 200
+    v = client.get(f"/api/legami?char_id={a}", headers=p1).json()
+    nodo = next(x for x in v["nodi"] if x["key"] == f"org:{ab}")
+    assert nodo["nome"] == "????" and nodo["sotto"] == "" and "Abyssos" not in str(v)
+    assert next(x for x in client.get("/api/legami", headers=master).json()["nodi"] if x["key"] == f"org:{ab}")["nome"] == "Abyssos"
+    # togliere il possedimento toglie i suoi legami
+    assert client.delete(f"/api/regni/possedimenti/{pos['id']}", headers=master).status_code in (200, 204)
+    m = client.get("/api/legami", headers=master).json()
+    assert not [l for l in m["legami"] if f"pos:{pos['id']}" in (l["da"], l["a"])]

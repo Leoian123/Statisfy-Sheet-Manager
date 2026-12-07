@@ -132,6 +132,11 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
           <ul className="rg-righe scroll-y">{(p.contiene ?? []).map((x) => <Riga key={x.id} titolo={x.nome} dettaglio={x.nome} />)}</ul>
         </Win>
       )}
+      {(p.abitanti ?? []).length > 0 && (
+        <Win title="Ci vivono" className="mi-sez" right={<span className="chip muted" title="I PNG che hanno qui il loro luogo (si sceglie nell'archivio dei PNG)">{(p.abitanti ?? []).length}</span>}>
+          <ul className="rg-righe scroll-y">{(p.abitanti ?? []).map((x) => <Riga key={x.id} titolo={x.nome} sotto={x.ruolo} dettaglio={`${x.nome} · ${x.ruolo}`} />)}</ul>
+        </Win>
+      )}
       <Win title="Storia" className="mi-sez"><Storia eventi={p.storia ?? []} vuoto="Nessun passaggio di mano." /></Win>
       <div className="row">
         <span className="spacer" />

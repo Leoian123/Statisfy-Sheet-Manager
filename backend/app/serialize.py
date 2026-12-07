@@ -189,6 +189,14 @@ def summary_out(c: Character, master: bool = False) -> dict:
     return out if master else regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
 
 
+def _possedimento_breve(n: Npc) -> dict | None:
+    if n.possedimento_id is None:
+        return None
+    from .models import Possedimento
+    p = object_session(n).get(Possedimento, n.possedimento_id)
+    return {"id": p.id, "nome": p.nome} if p else None
+
+
 def npc_out(n: Npc) -> dict:
     """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
     scritto prima del catalogo non c'è più)."""
@@ -196,6 +204,8 @@ def npc_out(n: Npc) -> dict:
     return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
                                         "knows", "debts", "last", "secret")} | {
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
+        # D496: dove sta, per id (facoltativo)
+        "possedimento": _possedimento_breve(n),
         "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n),
         "devozioni": devozione.di(object_session(n), n),  # D137: gli dei di cui è devoto
         # D282: titoli e classi, come per un PG (la classe attuale è l'ultima)

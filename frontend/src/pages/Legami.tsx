@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, errorText } from "../api/client";
-import { legamiApi, segretiApi, type Legame, type LegameIn, type Mappa, type Nodo, type Posizioni, type Visibilita } from "../api/legami";
+import { legamiApi, segretiApi, type Legame, type LegameIn, type Mappa, type Nodo, type Posizioni, type TipoNodo, type Visibilita } from "../api/legami";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
 import { Loading } from "../components/Status";
@@ -28,6 +28,8 @@ import {
 import { useGuardaCome } from "../lib/guardaCome";
 import { RivelaA } from "../components/visione/RivelaA";
 import "../styles/legami.css";
+
+const ETICHETTA: Record<TipoNodo, string> = { pg: "PG", png: "PNG", persona: "Persona", org: "Organizzazione", pos: "Possedimento" };
 
 const NUOVA = "__nuova";
 
@@ -520,7 +522,7 @@ function Trova({ m, onVai }: { m: Mappa; onVai: (k: string) => void }) {
           {ris.length ? ris.map((n, k) => (
             <li key={n.key} role="option" aria-selected={k === i}>
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => scegli(n.key)}>
-                <b>{n.nome}</b> <span className="muted small">{n.tipo === "pg" ? "PG" : n.tipo === "png" ? "PNG" : "persona"}</span>
+                <b>{n.nome}</b> <span className="muted small">{ETICHETTA[n.tipo].toLowerCase()}</span>
               </button>
             </li>
           )) : <li className="muted small lg-trova-vuoto">Nessuno con questo nome.</li>}
@@ -623,7 +625,7 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
       <div className="lg-scheda">
         {gettone && <img className="lg-gettone-big" src={gettone} alt={`Gettone di ${n.nome}`} />}
         <div className="lg-chips">
-          <span className={`chip ${n.tipo === "pg" ? "violet" : n.tipo === "png" ? "gold" : "muted"}`}>{n.tipo === "pg" ? "PG" : n.tipo === "png" ? "PNG" : "Persona"}</span>
+          <span className={`chip ${n.tipo === "pg" ? "violet" : n.tipo === "png" ? "gold" : n.tipo === "org" ? "good" : n.tipo === "pos" ? "warn" : "muted"}`}>{ETICHETTA[n.tipo]}</span>
           {n.mio && <span className="chip good">Il tuo personaggio</span>}
           {n.morto && <span className="chip bad">Morto</span>}
           {n.scritta_da && <span className="chip muted">scritta da {n.scritta_da}</span>}
@@ -648,7 +650,7 @@ function SchedaNodo({ m, n, isMaster, puoScrivere, nomi, onChiudi, onLegame, onN
         {isMaster && n.tipo === "png" && !!n.alias?.length && <AliasPng n={n} onCambio={onCambio} />}
         <div className="lg-azioni">
           {puoScrivere && <button type="button" className="btn primary" onClick={() => onNuovo(n.key)}>+ Legame con {corto(n.nome, 18)}</button>}
-          {puoScrivere && n.tipo !== "pg" && <button type="button" className="btn" onClick={annota}>Annota nel diario</button>}
+          {puoScrivere && (n.tipo === "png" || n.tipo === "persona") && <button type="button" className="btn" onClick={annota}>Annota nel diario</button>}
         </div>
         <div>
           <span className="label">Legami ({suoi.length})</span>
@@ -767,7 +769,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
   const nomi = nomiDi(m.nodi);
   for (const s of m.scelte) nomi[s.key] ??= s.nome;
   const gruppi = useMemo(() => {
-    const g: Record<string, { key: string; nome: string; sotto: string }[]> = { pg: [], png: [], persona: [] };
+    const g: Record<string, { key: string; nome: string; sotto: string }[]> = { pg: [], png: [], persona: [], org: [], pos: [] };
     for (const s of m.scelte) g[s.tipo].push(s);
     // un capo già nel legame ma non più tra le scelte resta selezionabile
     for (const k of [l?.da, l?.a]) if (k && !m.scelte.some((s) => s.key === k)) {
@@ -855,6 +857,8 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
       {gruppi.pg.length > 0 && <optgroup label="Personaggi">{gruppi.pg.map((s) => <option key={s.key} value={s.key}>{s.nome}{s.key === `pg:${m.pg}` ? " (tu)" : ""}</option>)}</optgroup>}
       {gruppi.png.length > 0 && <optgroup label="PNG">{gruppi.png.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
       {gruppi.persona.length > 0 && <optgroup label="Persone scritte a mano">{gruppi.persona.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
+      {gruppi.org.length > 0 && <optgroup label="Organizzazioni e regni">{gruppi.org.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
+      {gruppi.pos.length > 0 && <optgroup label="Possedimenti">{gruppi.pos.map((s) => <option key={s.key} value={s.key}>{s.nome}</option>)}</optgroup>}
       <option value={NUOVA}>{etichettaNuova}</option>
     </select>
   );

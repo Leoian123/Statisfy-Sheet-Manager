@@ -132,3 +132,28 @@ def test_archiviare_dalla_scheda_del_regno_passa_dalle_regole_dell_organizzazion
     _ok(client.post("/api/gruppi", json={"nome": "Nuovi dalla scheda", "membri": [{"tipo": "pg", "id": 2}]}, headers=master), 201)
     # e tornando: l'esclusiva si riscrive, Eric è già in un altro party (409)
     assert client.patch(f"{R}/{g['id']}", json={"archiviato": False}, headers=master).status_code == 409
+
+
+def test_il_luogo_del_png_e_un_possedimento(client, master, p1):
+    """D496: il luogo per id è un possedimento, facoltativo; la sua scheda dice chi ci vive."""
+    ps = _ok(client.get(f"{R}/possedimenti", headers=master))[:2]
+    c = _ok(client.post("/api/png/comparse", headers=master, json={"zona": "alba-chiara", "quante": 2, "salva": True}))
+    a, b = [n["id"] for n in c["npc"]]
+    # uno solo, dalla scheda dell'archivio
+    out = _ok(client.patch(f"/api/png/schede/{a}", json={"possedimento_id": ps[0]["id"]}, headers=master))
+    assert out["npc"]["possedimento"] == {"id": ps[0]["id"], "nome": ps[0]["nome"]}
+    assert client.patch(f"/api/png/schede/{a}", json={"possedimento_id": 999999}, headers=master).status_code == 404
+    # in blocco, con un evento solo per i PNG (nessuna storia) e tutto o niente
+    out = _ok(client.patch("/api/png/schede/in-blocco", json={"ids": [a, b], "campi": {"possedimento_id": ps[1]["id"]}}, headers=master))
+    assert out["testo"] == f"2 PNG: vive a {ps[1]['nome']}"
+    r = client.patch("/api/png/schede/in-blocco", json={"ids": [a, b], "campi": {"possedimento_id": 999999}}, headers=master)
+    assert r.status_code == 404 and "Nessuna riga è cambiata" in r.text
+    abitanti = _ok(client.get(f"{R}/possedimenti/{ps[1]['id']}", headers=master))["abitanti"]
+    assert {x["id"] for x in abitanti} >= {a, b}
+    # dall'editor del Master, e null lo toglie
+    _ok(client.patch(f"/api/npcs/{a}", json={"possedimento_id": None}, headers=master))
+    schede = {n["id"]: n for n in _ok(client.get("/api/png/schede", headers=master))}
+    assert schede[a]["possedimento"] is None and schede[b]["possedimento"]["id"] == ps[1]["id"]
+    assert a not in {x["id"] for x in _ok(client.get(f"{R}/possedimenti/{ps[1]['id']}", headers=master))["abitanti"]}
+    # un possedimento eliminato lascia il PNG senza luogo, non lo cancella (ON DELETE SET NULL): coperto dalla migrazione 0115
+    assert client.patch(f"/api/png/schede/{a}", json={"possedimento_id": ps[0]["id"]}, headers=p1).status_code == 403

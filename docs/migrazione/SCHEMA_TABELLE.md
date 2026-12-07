@@ -1093,6 +1093,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `level` | INTEGER | no | 1 |  |
 | `razza_id` | INTEGER | sì |  | → `razza.voce_id` |
 | `place` | VARCHAR(200) | no | '' |  |
+| `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE SET NULL |
 | `role` | VARCHAR(200) | no | '' |  |
 | `trust` | VARCHAR(20) | no | 'Neutrale' |  |
 | `knows` | TEXT | no | '' |  |
@@ -1104,6 +1105,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `scheda` | JSON | sì |  |  |
 | `version` | INTEGER | no | 1 |  |
 
+- INDEX `ix_npcs_possedimento_id`: `possedimento_id`
 - INDEX `ix_npcs_razza_id`: `razza_id`
 
 ## `oggetto`

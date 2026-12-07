@@ -334,6 +334,8 @@ export interface Npc {
   /** La razza del catalogo (passo 11). */
   razza?: { id: number; nome: string } | null;
   place: string;
+  /** D496: il possedimento dove vive, per id (facoltativo; `place` resta la zona scritta del generatore). */
+  possedimento?: { id: number; nome: string } | null;
   role: string;
   trust: Trust;
   knows: string;

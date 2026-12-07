@@ -152,9 +152,12 @@ export const pngApi = {
       { ...strati({ regno: luogo.regno, insediamento: luogo.insediamento, zona: luogo.zona }), quante, salva, ...(seme ? { seme } : {}),
         ...(ruoli?.length ? { ruoli } : {}) }),
   schede: () => request<Npc[]>("GET", "/png/schede"),
+  /** D496: PNG, persone segnaposto, legami e membri in una richiesta; tutto o niente; `prova` non salva. */
+  creaInBlocco: (corpo: Record<string, unknown>) => request<CreaInBloccoEsito>("POST", "/png/in-blocco", corpo),
+  vocabolario: () => request<Vocabolario>("GET", "/png/in-blocco/vocabolario"),
   /** D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. */
-  inBlocco: (ids: number[], campi: { luogo?: string; fiducia?: string }) => request<{ cambiati: number; nomi: string[]; testo: string }>("PATCH", "/png/schede/in-blocco", { ids, campi }),
-  ritocca: (id: number, campi: Record<string, unknown>, extra: { nome?: string; livello?: number } = {}) =>
+  inBlocco: (ids: number[], campi: { luogo?: string; fiducia?: string; possedimento_id?: number | null }) => request<{ cambiati: number; nomi: string[]; testo: string }>("PATCH", "/png/schede/in-blocco", { ids, campi }),
+  ritocca: (id: number, campi: Record<string, unknown>, extra: { nome?: string; livello?: number; possedimento_id?: number | null } = {}) =>
     request<{ npc: Npc; errori: Nota[]; avvisi: Nota[] }>("PATCH", `/png/schede/${id}`, { campi, ...extra }),
   combattimento: (id: number) => request<Combattimento>("GET", `/png/schede/${id}/combattimento`),
   promuovi: (id: number) => request<{ npc: Npc; avvisi: string[] }>("POST", `/png/schede/${id}/promuovi`),
@@ -164,3 +167,21 @@ export const pngApi = {
   riga: (id: number) => request<{ celle: string[]; markdown: string }>("GET", `/png/schede/${id}/riga`),
   controlla: () => request<Controllo>("GET", "/png/controlla"),
 };
+
+/** D496: l'esito di `POST /api/png/in-blocco`. */
+export interface CreaInBloccoEsito {
+  png: { rif: string; key: string; id: number; nome: string; livello: number; ruolo: string; razza: string;
+         possedimento: { id: number; nome: string } | null; avvisi: string[] }[];
+  persone: { rif: string; key: string; id: number; nome: string }[];
+  legami: { id: number; da: string; a: string; tipo: string; da_nome: string; a_nome: string }[];
+  membri: { chi: string; nome: string; organizzazione: string; organizzazione_id: number }[];
+  testo: string; prova: boolean;
+}
+export interface Vocabolario {
+  ruoli: string[]; eta: string[]; razze: string[]; regni: string[]; insediamenti: string[];
+  zone: { zona: string; nome?: string | null }[];
+  tipi_legame: { tipo: string; nome: string }[];
+  organizzazioni: { organizzazione_id: number; key: string; nome: string; ranghi: { rango_id: number; nome: string }[] }[];
+  possedimenti: { possedimento_id: number; key: string; nome: string }[];
+  pg: { key: string; nome: string }[]; png: { key: string; nome: string; ruolo: string }[]; persone: { key: string; nome: string }[];
+}

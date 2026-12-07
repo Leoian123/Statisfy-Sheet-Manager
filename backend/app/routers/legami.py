@@ -29,10 +29,11 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from .. import accesso, classi
+from .. import regni as RG
 from .. import visione as V
 from ..auth import current_user
 from ..db import get_db
-from ..models import (Character, Legame, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
+from ..models import (Character, Legame, Possedimento, Regno, Voce, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
                       Visione)
 from .journal import _clean_text
 
@@ -77,7 +78,7 @@ def in_fila(f):
     return g
 
 
-_KEY = re.compile(r"^(pg|png|per):([1-9][0-9]{0,9})$", re.ASCII)   # solo cifre ASCII: «per:1٠» non è «per:10»
+_KEY = re.compile(r"^(pg|png|per|org|pos):([1-9][0-9]{0,9})$", re.ASCII)   # solo cifre ASCII: «per:1٠» non è «per:10»
 _VISTA = re.compile(r"^(master|come:[1-9][0-9]{0,9}|pg:[1-9][0-9]{0,9})$", re.ASCII)
 
 
@@ -232,6 +233,10 @@ class Ctx:
         self.classi = classi.nomi_attuali(db)  # la classe attuale di ogni PG, letta dal catalogo (passo 11)
         self.png = {n.id: n for n in db.scalars(select(Npc))}
         self.per = {p.id: p for p in db.scalars(select(MappaPersona))}
+        # D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame
+        self.org = {r.voce_id: r for r in db.scalars(select(Regno)).unique()}
+        self.pos = {p.id: p for p in db.scalars(select(Possedimento))}
+        self._ignoti: dict[int, dict[int, str]] = {}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
         self.imp = impostazioni(db)
@@ -242,6 +247,18 @@ class Ctx:
         if viewer not in self._lettori:
             self._lettori[viewer] = V.Lettore(self.db, self.pg.get(viewer) or self.db.get(Character, viewer))
         return self._lettori[viewer]
+
+    def ignoti(self, viewer: int | None) -> dict[int, str]:
+        """D489: i regni nascosti che il PG che guarda non conosce (al Master nessuno): nella mappa sono «????»."""
+        if viewer is None:
+            return {}
+        if viewer not in self._ignoti:
+            self._ignoti[viewer] = RG.ignoti_a(self.db, [self.pg.get(viewer) or self.db.get(Character, viewer)])
+        return self._ignoti[viewer]
+
+    def tipo_nome(self, voce_id: int | None) -> str:
+        v = self.db.get(Voce, voce_id) if voce_id else None
+        return v.nome if v else ""
 
     def rivelati(self, dat) -> list[int]:
         """I PG a cui il Master l'ha rivelato (una riga sua, D373): per le rotte del Master."""
@@ -269,7 +286,7 @@ class Ctx:
         if not m:
             return False
         t, i = m.group(1), int(m.group(2))
-        return i in {"pg": self.pg, "png": self.png, "per": self.per}[t]
+        return i in {"pg": self.pg, "png": self.png, "per": self.per, "org": self.org, "pos": self.pos}[t]
 
     def canon(self, key: str, viewer: int | None) -> str:
         """Persona collegata a un PNG → quel PNG, ma solo per il Master. Il giocatore continua a vedere la sua
@@ -300,13 +317,13 @@ def visibili(ctx: Ctx, viewer: int | None) -> list[Legame]:
     return tutti if viewer is None else [l for l in tutti if _vede(ctx, l, viewer)]
 
 
-def png_noti(ctx: Ctx, viewer: int) -> set[int]:
-    """PNG che il PG conosce: compaiono in un legame che vede."""
+def png_noti(ctx: Ctx, viewer: int, tipo: str = "png") -> set[int]:
+    """PNG (o organizzazioni, possedimenti: `tipo`) che il PG conosce: compaiono in un legame che vede."""
     out = set()
     for l in visibili(ctx, viewer):
         for k in (l.da, l.a):
-            if k.startswith("png:"):
-                out.add(int(k[4:]))
+            if k.startswith(f"{tipo}:"):
+                out.add(int(k.split(":")[1]))
     return out
 
 
@@ -333,6 +350,18 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
             out["alias"] = [{"id": p.id, "nome": p.nome, "scritta_da": ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"}
                             for p in ctx.per.values() if p.npc_id == i]
         return out
+    if t == "org":
+        r = ctx.org[i]
+        ignoto = i in ctx.ignoti(viewer)
+        archiviata = r.voce.stato == "archiviata"
+        sotto = "" if ignoto else " · ".join(
+            x for x in (ctx.tipo_nome(r.tipo_id), "archiviata" if archiviata and viewer is None else "") if x)
+        return {"key": key, "tipo": "org", "id": i, "nome": RG.SEGNAPOSTO if ignoto else r.voce.nome, "sotto": sotto,
+                "mio": False, "morto": archiviata and viewer is None}
+    if t == "pos":
+        p = ctx.pos[i]
+        return {"key": key, "tipo": "pos", "id": i, "nome": p.nome, "sotto": ctx.tipo_nome(p.tipo_id), "mio": False,
+                "morto": False}
     p = ctx.per[i]
     chi = ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"
     out = {"key": key, "tipo": "persona", "id": i, "nome": p.nome, "sotto": p.nota[:120], "mio": False, "morto": False,
@@ -400,11 +429,13 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
     nodi = [nodo(ctx, k, viewer) for k in keys]
     if viewer is None:
         scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in ctx.png] + \
-                 [f"per:{p.id}" for p in ctx.per.values() if p.npc_id not in ctx.png]
+                 [f"per:{p.id}" for p in ctx.per.values() if p.npc_id not in ctx.png] + \
+                 [f"org:{i}" for i, r in ctx.org.items() if r.voce.stato != "archiviata"] + [f"pos:{i}" for i in ctx.pos]
     else:
         noti = png_noti(ctx, viewer)
         scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in sorted(noti)] + \
-                 [f"per:{p.id}" for p in ctx.per.values() if p.char_id == viewer]
+                 [f"per:{p.id}" for p in ctx.per.values() if p.char_id == viewer] + \
+                 [f"org:{i}" for i in sorted(png_noti(ctx, viewer, "org"))] + [f"pos:{i}" for i in sorted(png_noti(ctx, viewer, "pos"))]
     scelte_out = []
     for k in scelte:
         n = nodo(ctx, k, viewer)
@@ -454,7 +485,8 @@ def controlla_capi(ctx: Ctx, autore: int | None, da: str, a: str) -> tuple[str, 
         if ok and autore is not None:
             # al giocatore lo stesso messaggio per «non c'è» e «non lo conosci»: niente indovinelli sugli id
             t, i = k.split(":")
-            ok = t == "pg" or (t == "png" and int(i) in noti) or (t == "per" and ctx.per[int(i)].char_id == autore)
+            ok = t == "pg" or (t == "png" and int(i) in noti) or (t == "per" and ctx.per[int(i)].char_id == autore) or \
+                (t in ("org", "pos") and int(i) in png_noti(ctx, autore, t))
         if not ok:
             raise HTTPException(422, "Non trovo una delle due persone nella tua mappa: ricarica la pagina. "
                                      "Chi non conosci ancora lo aggiungi come «persona nuova».")
