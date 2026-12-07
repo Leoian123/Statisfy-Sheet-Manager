@@ -119,3 +119,7 @@
   .b1-ci, .b1-si, .b1-actions .btn, .b1-top .btn, .b1-tok { min-height: 44px; }
   .b1-actions .btn.primary { flex: 1; }
 }
+
+/* Layout stabile (D501): la riga di conferma tiene lo spazio di due righe, così il danno e la probabilità di colpire,
+   che arrivano dopo, non spingono giù i pulsanti */
+.b1-confirm .b1-line { min-height: 3em; }

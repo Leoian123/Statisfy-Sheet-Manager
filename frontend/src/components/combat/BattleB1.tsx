@@ -83,6 +83,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${abImp ? JSON.stringify(imp) : ""}`;
   useEffect(() => {
     if (!actor || (!ab && !abImp)) { setPv(null); setPvErr(null); return; }
+    setPvErr(null);  // l'errore della scelta di prima (es. «Scegli un bersaglio valido.») non resta sulla nuova
     let alive = true;
     const t = window.setTimeout(() => {
       (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
@@ -301,9 +302,6 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                 aria-label="Grado di lancio" onChange={(e) => setGradoTxt(e.target.value)} />
             </label>
           )}
-          {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
-          {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
-          {why && <p className="hint warn">{why}</p>}
           {table && pv && (
             <div className="b1-rolls">
               {pv.richieste.filter((r) => !r.key.startsWith("ini:")).map((r) => (
@@ -315,16 +313,20 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
               ))}
             </div>
           )}
-          {pv && pv.passi.length > 0 && (
-            <details className="cb-steps"><summary className="xs">Come è calcolato</summary>
-              <ul className="xs mono">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul>
-            </details>
-          )}
           <div className="b1-actions">
             <button type="button" className="btn ghost" onClick={() => { setAbName(null); setSel([]); }}>Indietro</button>
             <button type="button" className="btn ghost" aria-pressed={table} onClick={() => setTable((t) => !t)}>{table ? "Tira il server" : "Tiro io i dadi"}</button>
             <button type="button" className="btn primary" disabled={busy || !!why || (maxT > 0 && !chosen.length && pool.length > 1)} onClick={confirm}>Conferma</button>
           </div>
+          {/* Layout stabile (D501): ciò che arriva con l'anteprima del server sta sotto i pulsanti, non li spinge giù */}
+          {pv?.paradigma?.overcast && <p className="hint warn">Overcast: il grado nella sfera è sotto il livello di lancio {pv.paradigma.livello_lancio}. Si lancia lo stesso; il Master può toglierlo dopo.</p>}
+          {pvErr && chosen.length > 0 && <p className="hint bad" role="alert">{pvErr}</p>}
+          {why && <p className="hint warn">{why}</p>}
+          {pv && pv.passi.length > 0 && (
+            <details className="cb-steps"><summary className="xs">Come è calcolato</summary>
+              <ul className="xs mono">{pv.passi.slice(0, 30).map((p, i) => <li key={i}>{p}</li>)}</ul>
+            </details>
+          )}
         </div>
       )}
     </div>

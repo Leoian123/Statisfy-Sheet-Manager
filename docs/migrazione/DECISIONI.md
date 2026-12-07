@@ -7805,3 +7805,23 @@ Scelte dell'8/12:
   il valore in corone di ciò che si dà e si chiede quando l'oggetto lo dice. Ciò che arriva al giocatore lo dicono
   anche le novità (D497), che leggono la scheda.
 - Test: `test_offerte.py`.
+
+## D501 — Il layout stabile
+
+Dal tavolo simulato del 7 dicembre (Supervisor, rilievi 12, 14, N25; registro T9, T14, T21, T38): dove la pagina si
+spostava da sola il clic andava a vuoto o sulla riga sbagliata. Nessuna scelta di regola: ciò che arriva dopo non
+sposta ciò che si sta per cliccare.
+
+**Fatto l'8/12 nel worktree `layout-stabile` (da unire a fine partita, dopo `offerta`).**
+
+- **Creazione del PG.** L'etichetta «+N creazione» ha il suo spazio sempre riservato; la formula di ogni derivata
+  nell'anteprima c'è anche prima che arrivi il valore; il piede con «Avanti» e «[CONFERMA]» resta in fondo alla vista,
+  sopra la barra del telefono.
+- **Conferma dello scontro.** Ciò che arriva con l'anteprima del server (come è calcolato, overcast, errori) sta sotto
+  i pulsanti; la riga di conferma tiene lo spazio di due righe per danno e probabilità di colpire. L'errore della
+  scelta di prima («Scegli un bersaglio valido.») si toglie appena cambia la scelta.
+- **Posizione.** Un pulsante che apre l'elenco nella pagina (`components/PosizionePicker.tsx`) e scrive solo quando se
+  ne sceglie una: il menu a tendina del browser non mostrava la lista nel riquadro del tavolo e con le frecce scriveva
+  una posizione a ogni tasto.
+- **Richiesta del Master.** «Rispondi con un tiro» porta subito al pulsante, senza scorrimento animato; la richiesta a
+  cui si è risposto resta al suo posto come «Risposta inviata» finché il giocatore non la chiude.

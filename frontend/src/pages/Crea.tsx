@@ -178,7 +178,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
           <div className="kv" key={k}>
             <span className="label">{d?.label ?? k}</span>
             <span className="v">{d ? fmt(d.value, d.fmt) : "…"}</span>
-            {d && <span className="xs muted mono">{d.formula}{d.bonus ? ` · oggetti +${fmt(d.bonus, d.fmt)}` : ""}</span>}
+            <span className="xs muted mono">{d ? `${d.formula}${d.bonus ? ` · oggetti +${fmt(d.bonus, d.fmt)}` : ""}` : " "}</span>
           </div>
         );
       })}
@@ -267,7 +267,9 @@ function Wizard({ rules }: { rules: RulesConfig }) {
                       <button type="button" className="btn icon" aria-label={`Aumenta ${code}`} disabled={remaining <= 0} onClick={() => setStat(code, 1)}>+</button>
                     </div>
                     <div className="cr-chips">
-                      {delta !== 0 && <span className={`chip ${delta > 0 ? "good" : "muted"}`}>{delta > 0 ? "+" : "−"}{Math.abs(delta)} creazione</span>}
+                      {/* lo spazio dell'etichetta è sempre riservato: comparendo non sposta la pagina sotto il dito */}
+                      <span className={`chip ${delta > 0 ? "good" : "muted"}`} style={delta === 0 ? { visibility: "hidden" } : undefined} aria-hidden={delta === 0 || undefined}>
+                        {delta >= 0 ? "+" : "−"}{Math.abs(delta)} creazione</span>
                       {v < C.base && <span className="chip warn">Sotto la base: penalità</span>}
                     </div>
                   </div>

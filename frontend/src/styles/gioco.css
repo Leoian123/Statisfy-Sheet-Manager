@@ -18,7 +18,16 @@
 .pg-hud-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pg-hud-top .chip { flex: none; }
 .pg-hud-pos { flex: 0 1 160px; min-width: 92px; }
-.pg-hud-pos select { padding: 3px 6px; font-size: var(--fs-xs); height: 28px; }
+.pg-hud-pos .pos-pick-b { padding: 3px 6px; font-size: var(--fs-xs); height: 28px; width: 100%; text-align: left; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* D501: l'elenco delle posizioni si apre sopra la pagina, non la sposta */
+.pos-pick { position: relative; }
+.pos-pick-l { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 170px; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 4px; }
+.pos-pick-l button { text-align: left; background: transparent; border: 0; padding: 8px 10px; min-height: 36px; cursor: pointer;
+  font-size: var(--fs-sm); color: inherit; border-radius: calc(var(--radius) - 2px); }
+.pos-pick-l button:hover, .pos-pick-l button:focus-visible { background: var(--gold-soft); }
+.pos-pick-l button.on { font-weight: 700; color: var(--gold); }
 .pg-hud-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; }
 .pg-hud-bars.has-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pg-res { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }  /* D225: niente più −/+ ai lati */
@@ -120,3 +129,5 @@ button.pg-disclose:hover .pg-caret { color: var(--fg); }
 
 /* Scorciatoie da tastiera: un chip con i tasti nel tooltip */
 .pg-keys { cursor: help; user-select: none; }
+/* D501: la richiesta a cui si è risposto resta, smorzata, finché non si chiude */
+.pg-req.is-fatta { opacity: .75; }

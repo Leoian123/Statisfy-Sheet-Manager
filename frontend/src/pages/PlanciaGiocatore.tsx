@@ -89,6 +89,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   const [last, setLast] = useState<Roll | null>(null);
   const [rolls, setRolls] = useState<Roll[] | null>(null);
   const [reqs, setReqs] = useState<RollRequest[]>([]);
+  const reqsRef = useRef<RollRequest[]>([]);
+  const [risposte, setRisposte] = useState<RollRequest[]>([]);
   const [rolling, setRolling] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pollErr, setPollErr] = useState<string | null>(null);
@@ -131,8 +133,16 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
         const nuove = mine.filter((x) => !seenReqs.current!.has(x.id));
         if (nuove.length) toast("RICHIESTA DEL MASTER", nuove.map((x) => `Tiro d100: ${x.what}${x.note ? ` — ${x.note}` : ""}`), { gold: true });
       }
+      // D501: una richiesta appena risolta resta al suo posto come «risposta inviata» finché il giocatore non la chiude,
+      // così il riquadro non sparisce sotto il dito e la plancia non risale mentre clicca
+      const prima = seenReqs.current;
+      setRisposte((r) => {
+        const via = reqsRef.current.filter((x) => prima?.has(x.id) && !mine.some((m) => m.id === x.id) && !r.some((y) => y.id === x.id));
+        return via.length ? [...r, ...via].slice(-3) : r;
+      });
       seenReqs.current = new Set(mine.map((x) => x.id));
       setRolls(rs);
+      reqsRef.current = mine;
       setReqs(mine);
       setPollErr(null);
       setRequestId((rid) => (rid != null && !mine.some((x) => x.id === rid) ? null : rid));
@@ -234,7 +244,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
     if (phone && tab !== "tiro") setTab("tiro");
     requestAnimationFrame(() => {
       rollBtn.current?.focus({ preventScroll: true });
-      rollBtn.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      rollBtn.current?.scrollIntoView({ block: "center" });  // D501: subito, non animato: un clic durante lo scorrimento andava a vuoto
     });
   }
 
@@ -261,6 +271,15 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
           <span>Tiro d100: <b>{x.what}</b>{x.soglia != null ? <span> · soglia <b className="num">{x.soglia}</b>{x.call ? ` ${x.call === "sopra" ? "↑ Sopra" : "↓ Sotto"}` : ""}</span> : null}{x.note ? <span className="muted"> — {x.note}</span> : null}</span>
           <span><button type="button" className="btn primary tv-mini" aria-pressed={requestId === x.id} onClick={() => answer(x)}>
             {requestId === x.id ? "In risposta ✓" : "Rispondi con un tiro"}</button></span>
+        </div>
+      ))}
+
+      {risposte.map((x) => (
+        <div key={x.id} className="sysmsg tv-req pg-req is-fatta">
+          <span className="tag">[RISPOSTA INVIATA]</span>
+          <span>Tiro d100: <b>{x.what}</b>{x.soglia != null ? <span className="muted"> · soglia {x.soglia}</span> : null}</span>
+          <span><button type="button" className="btn ghost tv-mini" aria-label={`Chiudi: ${x.what}`}
+            onClick={() => setRisposte((r) => r.filter((y) => y.id !== x.id))}>Chiudi</button></span>
         </div>
       ))}
 
