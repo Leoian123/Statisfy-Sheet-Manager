@@ -2662,6 +2662,20 @@ Solo il Master:
   tolgono e registrano con `/api/inneschi` (D358, sotto); `/api/regni/inneschi` non c'è più.
 - `GET /api/regni/avvisi` → `Avviso[]`; `GET /api/regni/storia?regno_id=&possedimento_id=&seggio_id=` → `Evento[]`.
 
+## Novità per il giocatore (`/api/novita`, D497, revisione 0116)
+
+Ciò che è cambiato in un suo PG dall'ultima volta che il giocatore ha guardato: la differenza fra l'istantanea di ciò
+che ha visto (scheda e missioni come le riceve lui) e ciò che vede adesso. Nessun gesto scrive una novità.
+
+- `GET /api/novita?pg_id=&assorbi=` → `{novita: Novita[], non_lette, nuove: number[]}`: confronta, scrive le novità e
+  rinnova l'istantanea; le ultime 50, dalla più recente; `nuove` = gli id scritti da questa lettura. La prima volta fa
+  solo l'istantanea. `assorbi=true` rinnova senza scrivere (dopo un gesto del giocatore). Un PG di chi chiede (il
+  Master: ognuno, con la sua istantanea), altrimenti 404.
+- `POST /api/novita/lette` `{pg_id, fino_a?}` → `{non_lette}`: segna lette (fino a quell'id).
+- `Novita` = `{id, pg_id, sezione, ref, testo, letta, at}`: `sezione` fra `livello`, `exp`, `cittadinanza`, `oggetti`,
+  `status`, `abilita`, `titoli`, `talenti`, `classi`, `devozioni`, `maledizioni`, `famigli`, `reputazione`, `missioni`,
+  `partecipazioni`; `ref` = l'id della voce nella sezione (`=` per un valore solo); `testo` con i nomi di allora.
+
 ## Avvisi per le combinazioni (`/api/avvisi-combinazione`, D490, revisione 0113)
 
 Tutto passa da `app/avvisi_combinazione.py`. Un avviso lega una classe e un regno per id (ciascuno dei due può

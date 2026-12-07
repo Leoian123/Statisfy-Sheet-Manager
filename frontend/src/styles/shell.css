@@ -116,3 +116,22 @@
   .sh-bl .sh-badge, .sh-bl .sh-dot { position: absolute; top: 6px; left: calc(50% + 6px); margin: 0; }
   .sh-bl .sh-badge { height: 16px; min-width: 16px; padding: 0 4px; font-size: 0.625rem; }
 }
+
+/* ---------- Novità per il giocatore (D497, components/Novita.tsx) ---------- */
+.sh-nov { position: relative; margin-left: auto; }
+.sh-pick + .sh-nov { margin-left: 0; }
+.sh-nov-b { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; }
+.sh-nov-b .sh-badge { margin-left: 0; }
+.sh-nov-p {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; width: min(380px, 86vw);
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); display: flex; flex-direction: column;
+}
+.sh-nov-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.sh-nov-l { list-style: none; margin: 0; padding: 4px 0; --scroll-max: min(60vh, 420px); }
+.sh-nov-l li { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px; font-size: var(--fs-sm); }
+.sh-nov-l li + li { border-top: 1px solid var(--line); }
+.sh-nov-l li.nuova { box-shadow: inset 3px 0 0 var(--gold); }
+.sh-nov-l li.nuova > span:first-child { font-weight: 600; }
+.sh-nov-vuoto { margin: 0; padding: 10px 12px; }
+@media (max-width: 760px) { .sh-nov-b { padding: 5px 8px; } }

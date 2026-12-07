@@ -7715,3 +7715,32 @@ L'autore (07/12), dalla proposta 1 del tavolo simulato (`reports/Tavolo/2026-12-
   «carraio» non è un ruolo e usciva come cittadino. Se le fasce sono troppo alte è un dato da riscrivere nei preset.
 - Test: `test_in_blocco.py` (luogo), `test_legami.py` (org/pos, «????», legami tolti col possedimento),
   `test_crea_in_blocco.py` (famiglia in una richiesta, prova, tutto o niente, vocabolario).
+
+## D497 — Le novità per il giocatore
+
+L'autore (07/12), dalla panoramica dei turni 0–141 del tavolo simulato (oggetti ricevuti, livello, missioni chiuse e
+reputazione cambiata arrivavano a Steve senza un avviso; confrontava la scheda a memoria):
+
+- **Le novità nascono da una differenza nel server**, non dai gesti: il server ricorda ciò che il giocatore ha già
+  visto di ogni suo PG e lo confronta con ciò che vede adesso. Nessun gesto scrive una novità, così vale per i gesti di
+  domani e per un Master che agisce scrivendo dati.
+- **Il giocatore le vede con un avviso a comparsa e un elenco «Novità»** con il contatore nell'intestazione, che
+  resta finché non le segna lette.
+
+**Fatto il 07/12 (non ancora committato).**
+
+- Revisione 0116: `novita_vista` (per giocatore e PG, l'istantanea di ciò che ha visto) e `novita` (sezione, `ref` =
+  id della voce, testo con i nomi di allora, letta). Tabelle dello stato, non catalogo.
+- `app/novita.py`: l'istantanea è fatta dalle stesse risposte che il giocatore riceve (scheda e missioni del PG), così
+  la visione resta quella delle rotte (status nascosti, regni «????»). Le sezioni dicono solo da dove si legge una voce
+  e come si chiama: livello, EXP, cittadinanza, oggetti (con la quantità), status, abilità, titoli, talenti, classi,
+  devozioni, maledizioni, compagni, reputazione (valore e fascia), missioni conosciute e partecipazioni (lo stato).
+  La prima lettura fa solo l'istantanea; una sezione che l'istantanea non aveva non produce novità. Si tengono le
+  ultime 200 per giocatore e PG. Due letture insieme non scrivono due volte (l'istantanea si rinnova solo se nessuno
+  l'ha già rinnovata).
+- `GET /api/novita?pg_id=&assorbi=`, `POST /api/novita/lette`. Il Master ha la sua istantanea: le sue letture non
+  consumano quelle del giocatore.
+- Interfaccia (`components/Novita.tsx`): solo per i giocatori, letta ogni 10 s per ogni loro PG. Un gesto del
+  giocatore lo conosce già: dopo ogni sua scrittura riuscita il confronto si rinnova senza novità («assorbi»). Ciò che
+  il Master cambiasse proprio in quell'attimo resta nella scheda ma non diventa una novità.
+- Test: `test_novita.py`.

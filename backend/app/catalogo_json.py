@@ -127,6 +127,7 @@ FUORI = frozenset((
     "regola_cambio",  # D419 (revisione 0102): la traccia dei cambi di regola, non catalogo
     "tocco_tempo", "contatto_tempo", "evento_partecipante",  # D468–D474 (revisione 0108): stato del tempo asincrono
     "avviso_combinazione",  # D490 (revisione 0113): indica un regno, che è un'istanza (D329) come gli altri pezzi dei regni
+    "novita_vista", "novita",  # D497 (revisione 0116): ciò che il giocatore ha visto e le sue novità, stato del tavolo
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")

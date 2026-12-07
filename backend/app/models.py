@@ -3545,3 +3545,34 @@ class RoutinePasso(Base):
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                    index=True)
     durata_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class NovitaVista(Base):
+    """**Ciò che il giocatore ha già visto di un suo PG** (D497, revisione 0116; tavolo simulato del 7 dicembre: oggetti
+    ricevuti, livello, missioni chiuse e reputazione cambiata arrivavano senza un avviso). L'istantanea è la scheda e le
+    missioni come il giocatore le vede (le stesse rotte, quindi la stessa visione), ridotte a sezioni di voci per id:
+    `{sezione: {ref: [nome, valore]}}`. Le novità sono la differenza fra questa e la scheda di adesso (app/novita.py).
+    `at` cambia a ogni confronto: due confronti insieme non scrivono due volte le stesse novità."""
+    __tablename__ = "novita_vista"
+    __table_args__ = (UniqueConstraint("user_id", "pg_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    istantanea: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class Novita(Base):
+    """**Una novità per il giocatore** (D497, revisione 0116): una voce di una sezione della scheda (per id, `ref`) che
+    è comparsa, sparita o cambiata dall'ultima volta che il giocatore ha guardato; `testo` la dice con i nomi di
+    allora. Resta finché non è letta (`letta`); se ne tengono le ultime 200 per giocatore e PG."""
+    __tablename__ = "novita"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    sezione: Mapped[str] = mapped_column(String(20), nullable=False)
+    ref: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    testo: Mapped[str] = mapped_column(String(300), nullable=False)
+    letta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")

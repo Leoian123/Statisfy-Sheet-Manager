@@ -9,6 +9,7 @@ import "../styles/shell.css";
 import { TICKETS_CHANGED, ticketsApi } from "../api/tickets";
 import { usePolling } from "../lib/usePolling";
 import { impostaGuardaCome, useGuardaCome } from "../lib/guardaCome";
+import { NovitaGiocatore } from "../components/Novita";
 
 const LAST_KEY = "statisfy-last-char";
 
@@ -210,6 +211,7 @@ export function AppShell() {
                 </select>
               </label>
             )}
+            <NovitaGiocatore />
             <span className="sh-mobile-prof">{profile(true)}</span>
           </div>
           {nomeCome && (

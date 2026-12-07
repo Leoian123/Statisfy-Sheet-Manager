@@ -1,0 +1,54 @@
+"""Le novità per il giocatore (D497): tutte le rotte passano da app/novita.py.
+
+- `GET /api/novita?pg_id=&assorbi=`: confronta ciò che il giocatore vede adesso del suo PG con ciò che aveva già visto,
+  scrive le novità e risponde `{novita: [{id, pg_id, sezione, ref, testo, letta, at}], non_lette, nuove}` (le ultime 50,
+  dalla più recente; `nuove` = gli id scritti da questo confronto, per l'avviso a comparsa). La prima volta fa solo
+  l'istantanea. Con `assorbi=true` rinnova l'istantanea senza scrivere novità: dopo un gesto del giocatore, che lo
+  conosce già. È una lettura che può scrivere: il confronto avviene quando il giocatore guarda.
+- `POST /api/novita/lette` {pg_id, fino_a?}: segna lette le novità del PG (fino a quell'id). `{non_lette}`.
+
+Un PG di chi chiede (il Master: ognuno; ha la sua istantanea), altrimenti 404. L'istantanea è la scheda e le missioni come le vede il
+giocatore (le stesse funzioni delle rotte), anche quando chiede il Master.
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy.orm import Session
+
+from .. import novita as NV
+from ..accesso import pg_visibile
+from ..auth import current_user
+from ..db import get_db
+from ..models import User
+from ..serialize import character_out
+
+router = APIRouter(prefix="/api/novita", tags=["novita"])
+
+
+def _adesso(db: Session, user: User, pg_id: int) -> dict:
+    from .missioni import elenco as missioni_del_pg  # import locale: le rotte delle missioni sono un altro modulo
+    c = pg_visibile(db, user, pg_id)
+    return NV.istantanea(character_out(c, master=False), missioni_del_pg(pg_id=c.id, user=user, db=db))
+
+
+@router.get("")
+def leggi(pg_id: int, assorbi: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    nuove = NV.confronta(db, user.id, pg_id, _adesso(db, user, pg_id), assorbi=assorbi)
+    db.commit()
+    return {"novita": [NV.out(n) for n in NV.elenco(db, user.id, pg_id)], "non_lette": NV.non_lette(db, user.id, pg_id),
+            "nuove": [n.id for n in nuove]}
+
+
+class LetteIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pg_id: int
+    fino_a: int | None = None
+
+
+@router.post("/lette")
+def lette(data: LetteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    pg_visibile(db, user, data.pg_id)
+    NV.segna_lette(db, user.id, data.pg_id, data.fino_a)
+    db.commit()
+    return {"non_lette": NV.non_lette(db, user.id, data.pg_id)}

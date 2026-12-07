@@ -1,0 +1,209 @@
+"""**Le novità per il giocatore** (D497; tavolo simulato del 7 dicembre: oggetti ricevuti, livello, missioni chiuse e
+reputazione cambiata arrivavano senza un avviso, e Steve doveva confrontare la scheda a memoria).
+
+Un pezzo solo, che non conosce i gesti: le novità sono la **differenza** fra ciò che il giocatore ha già visto di un
+suo PG e ciò che vede adesso. Nessun gesto del Master scrive una novità, così vale per ogni gesto di oggi e di domani
+e per un Master che agisce scrivendo dati (anche un modello linguistico).
+
+- **L'istantanea** (`istantanea`) è fatta dalle stesse risposte che il giocatore riceve (la scheda di
+  `GET /api/characters/{id}` e le missioni di `GET /api/missioni?pg_id=`): la visione è già applicata lì (status
+  nascosti, regni «????»), qui non si decide niente su chi vede che cosa. Si riduce a **sezioni** di voci per id:
+  `{sezione: {ref: [nome, valore]}}`; una voce scalare (il livello) ha la sola chiave `"="`.
+- **La differenza** (`differenza`) dice per ogni voce se è comparsa, sparita o ha cambiato valore, con i nomi di
+  allora. Le sezioni (`SEZIONI`) dicono solo da dove si legge una voce e come si chiama: nessun caso particolare.
+- **Il confronto** (`confronta`) scrive le novità e rinnova l'istantanea; la prima volta fa solo l'istantanea.
+  `assorbi` rinnova senza scrivere: lo usa il giocatore dopo un suo gesto, che conosce già.
+
+Nessuna funzione qui fa `commit`.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from .models import Novita, NovitaVista
+
+TENUTE = 200  # le novità che restano per giocatore e PG (le più vecchie, lette o no, se ne vanno)
+
+
+@dataclass(frozen=True)
+class Sezione:
+    chiave: str
+    voci: Callable[[dict, dict], dict[str, list]]  # (scheda, missioni) -> {ref: [nome, valore]}
+    nuova: str      # «Ricevuto», «Nuovo status»…
+    tolta: str      # «Non hai più», «Status finito»…
+    cambiata: str   # prefisso del cambio di valore («Oggetto», «Reputazione con»…)
+    formato: Callable[[Any], str] = lambda v: str(v)
+
+
+def _elenco(chiave: str, valore: Callable[[dict], Any] = lambda x: None, nome: str = "nome"):
+    def voci(scheda: dict, _m: dict) -> dict[str, list]:
+        out = {}
+        for x in scheda.get(chiave) or []:
+            if isinstance(x, dict) and x.get("id") is not None:
+                out[str(x["id"])] = [str(x.get(nome) or x.get("name") or "?"), valore(x)]
+        return out
+    return voci
+
+
+def _scalare(leggi: Callable[[dict], Any]):
+    def voci(scheda: dict, _m: dict) -> dict[str, list]:
+        v = leggi(scheda)
+        return {} if v is None else {"=": ["", v]}
+    return voci
+
+
+def _reputazione(scheda: dict, _m: dict) -> dict[str, list]:
+    out = {}
+    for r in scheda.get("reputation") or []:
+        b = r.get("bersaglio") or {}
+        ref = f"{b.get('tipo')}:{b.get('id')}" if b.get("id") is not None else str(r.get("id"))
+        fascia = r.get("fascia") or r.get("label") or ""
+        out[ref] = [str(b.get("nome") or r.get("target") or "?"), f"{r.get('valore', r.get('value'))}" + (f" ({fascia})" if fascia else "")]
+    return out
+
+
+def _esemplari(scheda: dict, _m: dict) -> dict[str, list]:
+    fam = scheda.get("famigli") or {}
+    return {str(e["id"]): [str(e.get("nome") or "?"), None] for e in fam.get("esemplari") or [] if e.get("id") is not None}
+
+
+def _missioni(_s: dict, m: dict) -> dict[str, list]:
+    return {str(x["id"]): [str(x.get("titolo") or "?"), None] for x in m.get("missioni") or [] if x.get("id") is not None}
+
+
+def _partecipazioni(_s: dict, m: dict) -> dict[str, list]:
+    out = {}
+    for x in m.get("missioni") or []:
+        for p in x.get("partecipazioni") or []:
+            if p.get("id") is not None:
+                out[str(p["id"])] = [str(x.get("titolo") or "?"), p.get("stato")]
+    return out
+
+
+def _quantita(v: Any) -> str:
+    return f"×{v}"
+
+
+SEZIONI: tuple[Sezione, ...] = (
+    Sezione("livello", _scalare(lambda s: s.get("level")), "Livello", "Livello", "Livello"),
+    Sezione("exp", _scalare(lambda s: s.get("exp_pct")), "EXP", "EXP", "EXP", lambda v: f"{v}%"),
+    Sezione("cittadinanza", _scalare(lambda s: (s.get("cittadinanza") or {}).get("nome")), "Cittadinanza",
+            "Cittadinanza tolta", "Cittadinanza"),
+    Sezione("oggetti", _elenco("oggetti", lambda x: x.get("quantita")), "Ricevuto", "Non hai più", "Oggetto", _quantita),
+    Sezione("status", _elenco("status"), "Nuovo status", "Status finito", "Status"),
+    Sezione("abilita", _elenco("abilita"), "Nuova abilità", "Abilità persa", "Abilità"),
+    Sezione("titoli", _elenco("titoli"), "Nuovo titolo", "Titolo perso", "Titolo"),
+    Sezione("talenti", _elenco("talenti"), "Nuovo talento", "Talento perso", "Talento"),
+    Sezione("classi", _elenco("classi"), "Nuova classe", "Classe persa", "Classe"),
+    Sezione("devozioni", _elenco("devozioni"), "Nuova devozione", "Devozione persa", "Devozione"),
+    Sezione("maledizioni", _elenco("maledizioni"), "Nuova maledizione", "Maledizione finita", "Maledizione"),
+    Sezione("famigli", _esemplari, "Nuovo compagno", "Compagno perso", "Compagno"),
+    Sezione("reputazione", _reputazione, "Reputazione con", "Reputazione tolta con", "Reputazione con"),
+    Sezione("missioni", _missioni, "Nuova missione", "Missione non più nota", "Missione"),
+    Sezione("partecipazioni", _partecipazioni, "Missione presa", "Missione lasciata", "Missione",
+            lambda v: str(v).replace("_", " ")),
+)
+PER_CHIAVE = {s.chiave: s for s in SEZIONI}
+
+
+def istantanea(scheda: dict, missioni: dict) -> dict[str, dict[str, list]]:
+    """Ciò che il giocatore vede, a sezioni di voci per id (vedi il modulo)."""
+    return {s.chiave: s.voci(scheda, missioni or {}) for s in SEZIONI}
+
+
+def _testo_valore(s: Sezione, v: Any) -> str:
+    return "" if v is None else s.formato(v)
+
+
+def differenza(prima: dict, dopo: dict) -> list[dict]:
+    """Le voci comparse, sparite o cambiate da `prima` a `dopo`: `[{sezione, ref, testo}]`, nell'ordine delle
+    sezioni. Una sezione che `prima` non aveva (un'istantanea scritta prima che la sezione esistesse) non dice niente:
+    altrimenti ogni sua voce sembrerebbe nuova."""
+    out: list[dict] = []
+    for s in SEZIONI:
+        if s.chiave not in prima:
+            continue
+        a, b = prima.get(s.chiave) or {}, dopo.get(s.chiave) or {}
+        for ref, (nome, v) in b.items():
+            if ref not in a:
+                if ref == "=":
+                    out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.nuova}: {_testo_valore(s, v)}"})
+                else:
+                    coda = f" {_testo_valore(s, v)}" if v is not None and s.chiave != "partecipazioni" else ""
+                    out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.nuova}: «{nome}»{coda}"})
+            elif a[ref][1] != v:
+                prima_v, dopo_v = _testo_valore(s, a[ref][1]) or "—", _testo_valore(s, v) or "—"
+                chi = "" if ref == "=" else f" «{nome}»"
+                out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.cambiata}{chi}: {prima_v} → {dopo_v}"})
+        for ref, (nome, _v) in a.items():
+            if ref not in b:
+                testo = s.tolta if ref == "=" else f"{s.tolta}: «{nome}»"
+                out.append({"sezione": s.chiave, "ref": ref, "testo": testo})
+    return out
+
+
+def _ora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def confronta(db: Session, user_id: int, pg_id: int, adesso: dict, *, assorbi: bool = False) -> list[Novita]:
+    """Confronta `adesso` (un'`istantanea`) con ciò che il giocatore ha visto del PG: scrive le novità (salvo
+    `assorbi`) e rinnova l'istantanea. La prima volta non ci sono novità. Se un altro confronto ha già rinnovato
+    l'istantanea nel frattempo (`at` cambiato), questo non scrive niente: le stesse novità non si scrivono due volte."""
+    ora = _ora()
+    vista = db.scalar(select(NovitaVista).where(NovitaVista.user_id == user_id, NovitaVista.pg_id == pg_id))
+    if vista is None:
+        db.add(NovitaVista(user_id=user_id, pg_id=pg_id, istantanea=adesso, at=ora))
+        db.flush()
+        return []
+    prima, prima_at = vista.istantanea or {}, vista.at
+    if prima == adesso:
+        return []
+    rinnovata = db.execute(update(NovitaVista).where(NovitaVista.id == vista.id, NovitaVista.at == prima_at)
+                           .values(istantanea=adesso, at=ora if ora != prima_at else ora + "~"))
+    db.expire(vista)
+    if rinnovata.rowcount != 1 or assorbi:
+        return []
+    nuove = [Novita(user_id=user_id, pg_id=pg_id, sezione=d["sezione"], ref=d["ref"][:40], testo=d["testo"][:300], at=ora)
+             for d in differenza(prima, adesso)]
+    db.add_all(nuove)
+    db.flush()
+    _sfoltisci(db, user_id, pg_id)
+    return nuove
+
+
+def _sfoltisci(db: Session, user_id: int, pg_id: int) -> None:
+    ids = db.scalars(select(Novita.id).where(Novita.user_id == user_id, Novita.pg_id == pg_id)
+                     .order_by(Novita.id.desc()).offset(TENUTE)).all()
+    if ids:
+        db.execute(delete(Novita).where(Novita.id.in_(ids)))
+
+
+def elenco(db: Session, user_id: int, pg_id: int, limite: int = 50) -> list[Novita]:
+    """Le novità del PG per il giocatore, dalla più recente."""
+    return list(db.scalars(select(Novita).where(Novita.user_id == user_id, Novita.pg_id == pg_id)
+                           .order_by(Novita.id.desc()).limit(limite)))
+
+
+def non_lette(db: Session, user_id: int, pg_id: int) -> int:
+    from sqlalchemy import func
+    return db.scalar(select(func.count(Novita.id)).where(Novita.user_id == user_id, Novita.pg_id == pg_id,
+                                                         Novita.letta.is_(False))) or 0
+
+
+def segna_lette(db: Session, user_id: int, pg_id: int, fino_a: int | None = None) -> int:
+    """Segna lette le novità del PG (fino all'id `fino_a`, se dato: quelle arrivate dopo restano nuove)."""
+    q = update(Novita).where(Novita.user_id == user_id, Novita.pg_id == pg_id, Novita.letta.is_(False))
+    if fino_a is not None:
+        q = q.where(Novita.id <= fino_a)
+    return db.execute(q.values(letta=True)).rowcount or 0
+
+
+def out(n: Novita) -> dict:
+    return {"id": n.id, "pg_id": n.pg_id, "sezione": n.sezione, "ref": n.ref, "testo": n.testo, "letta": n.letta,
+            "at": n.at}

@@ -54,6 +54,8 @@ function detailMessage(status: number, body: unknown): string {
  * accendono niente, le letture (polling compreso) mai.
  */
 let scrittureInVolo = 0;
+/** Evento della finestra dopo ogni scrittura riuscita da questa pagina (`detail.path`). */
+export const SCRITTURA = "statisfy-scrittura";
 let accendi: number | undefined;
 function segnaInCorso(delta: 1 | -1): void {
   if (typeof document === "undefined") return;
@@ -82,7 +84,10 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   const scrive = method.toUpperCase() !== "GET";
   if (scrive) segnaInCorso(1);
   try {
-    return await eseguiRichiesta<T>(method, path, body);
+    const out = await eseguiRichiesta<T>(method, path, body);
+    // D497: chi ascolta sa che da questa pagina è partito un gesto andato a buon fine (le novità lo assorbono)
+    if (scrive && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SCRITTURA, { detail: { path } }));
+    return out;
   } finally {
     if (scrive) segnaInCorso(-1);
   }
