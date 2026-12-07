@@ -182,7 +182,9 @@ export const api = {
     return request<Roll[]>("GET", `/table/rolls${qs ? `?${qs}` : ""}`);
   },
   rollRequests: (status?: RollRequestStatus) => request<RollRequest[]>("GET", `/table/requests${status ? `?status=${enc(status)}` : ""}`),
-  createRollRequest: (charId: number, what: string, note: string) =>
-    request<RollRequest>("POST", "/table/requests", { char_id: charId, what, note }),
+  createRollRequest: (charId: number, what: string, note: string, soglia: number | null = null, call: RollCall | null = null) =>
+    request<RollRequest>("POST", "/table/requests", { char_id: charId, what, note, ...(soglia != null ? { soglia } : {}), ...(call ? { call } : {}) }),
+  rettificaRoll: (rollId: number, body: { mod: number; soglia?: number | null; motivo: string }) =>
+    request<Roll>("POST", `/table/rolls/${enc(rollId)}/rettifiche`, body),
   cancelRollRequest: (id: number) => request<void>("DELETE", `/table/requests/${enc(id)}`),
 };

@@ -365,12 +365,17 @@ export interface Issue {
 /* ---------- Tavolo: tiri d100 e richieste del Master (/api/table) ---------- */
 /** «Abilità» = un'abilità del catalogo che il PG conosce, allegata con l'id della sua istanza (un nodo, D10).
  *  «Skill» e «Skill attiva» restano solo nei tiri fatti prima del catalogo: non si allegano più. */
-export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Skill" | "Skill attiva";
+export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Oggetto" | "Derivata" | "Skill" | "Skill attiva";
 /** Allegato a un tiro: modificatore intero tra −999 e 999. Un'abilità si indica con `istanza_id` (il nome lo mette
  *  il server quando mostra il tiro, con il grado del nodo); un titolo con `titolo_id`, un titolo del catalogo che il PG
  *  possiede (passo 9); un talento con `talento_id`, allo stesso modo (passo 10). Solo il Bonus Fortuna, che è un
- *  valore derivato e non un'entità, si indica con `name`. */
-export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number; talento_id?: number }
+ *  valore derivato e non un'entità, si indica con `name`. D499: un oggetto con `istanza_id` (la copia posseduta), un valore
+ *  derivato della scheda con `key`. */
+export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number; talento_id?: number; oggetto_id?: number; key?: string }
+/** D499: l'esito calcolato con una soglia: riuscito se il totale è ≥ soglia (sopra) o ≤ soglia (sotto). */
+export interface RollEsito { riuscito: boolean; margine: number }
+/** D499: la rettifica del Master su un tiro: un bonus o malus e/o una soglia nuova, con il motivo. */
+export interface RollRettifica { id: number; mod: number; soglia: number | null; motivo: string; at: string }
 /** Dichiarazione prima del tiro: "sopra" (critico 91–99, supercritico 100) o "sotto" (critico 2–9, supercritico 1). */
 export type RollCall = "sopra" | "sotto";
 /** Critico calcolato dal server sul naturale e sulla dichiarazione; null = nessun critico. */
@@ -395,6 +400,12 @@ export interface Roll {
   secret: boolean;
   request_id: number | null;
   created_at: string;
+  /** D499: la soglia chiesta dal Master (null = tiro libero, decide il Master) */
+  soglia: number | null;
+  rettifiche: RollRettifica[];
+  totale_finale: number;
+  soglia_finale: number | null;
+  esito: RollEsito | null;
 }
 export type RollRequestStatus = "aperta" | "risolta";
 export interface RollRequest {
@@ -408,6 +419,9 @@ export interface RollRequest {
   roll_total: number | null;
   roll_natural: number | null;
   roll_crit: RollCrit;
+  soglia: number | null;
+  call: RollCall | null;
+  roll_esito: RollEsito | null;
   created_at: string;
 }
 export interface CharRollRequest { call: RollCall; reason?: string; mods?: RollMod[]; request_id?: number | null }

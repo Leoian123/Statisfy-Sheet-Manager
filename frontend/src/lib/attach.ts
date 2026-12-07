@@ -12,6 +12,8 @@ export interface AttachItem {
   titolo_id?: number;
   /** Solo per un talento: il talento del catalogo che il PG possiede (passo 10). È questo che va al server. */
   talento_id?: number;
+  /** D499: per un valore derivato della scheda, la sua chiave. È questa che va al server. */
+  derivata?: string;
 }
 export interface AttachGroup { label: string; items: AttachItem[] }
 export type Attached = Record<string, AttachItem>;
@@ -28,7 +30,7 @@ const TIPO: Record<string, string> = { incantesimo: "Incantesimo", miracolo: "Mi
  *  un nodo: un ramo sta sotto la sua skill); i titoli e i talenti del catalogo che possiede (per id) 0; il Bonus
  *  Fortuna della scheda, arrotondato, come voce a parte per chi lo ha. Nessuna voce è riconosciuta dal nome. Skill,
  *  titoli e talenti scritti sulla scheda prima del catalogo non si allegano (D59). */
-export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" | "talenti">): AttachGroup[] {
+export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" | "talenti"> & Partial<Pick<Character, "oggetti">>): AttachGroup[] {
   const luckD = c.derived.find((d) => d.key === "bonusFortuna");
   const luck = luckD ? Number(luckD.value) : null;
   const groups: AttachGroup[] = [];
@@ -49,11 +51,24 @@ export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" 
     sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),
     mod: 0, text: t.descrizione || bonusDi(t.concessioni).map((m) => m.testo).join(", ") || "Nessun effetto descritto" }));
   if (ta.length) groups.push({ label: "Talenti", items: ta });
+  // D499: le copie che porta (per id), con il bonus 0 come titoli e talenti: lo propone il giocatore
+  const og: AttachItem[] = (c.oggetti || []).map((o) => ({ key: "og:" + o.id, kind: "Oggetto", istanza_id: o.id, name: o.nome,
+    sub: o.indossata.length ? "indossato" : "nella borsa", mod: 0, text: o.descrizione || "Oggetto posseduto" }));
+  if (og.length) groups.push({ label: "Oggetti", items: og });
+  const st: AttachItem[] = [];
   if (luck != null) {
     // il valore è quello che la scheda calcola adesso (con ciò che lo modifica: un titolo, uno status)
-    groups.push({ label: "Statistiche", items: [{ key: "der:fortuna", kind: "Fortuna", name: "Bonus Fortuna sui tiri", sub: `ora +${nf(luck)}`,
-      mod: Math.round(luck), text: "Il Bonus Fortuna della scheda" }] });
+    st.push({ key: "der:fortuna", kind: "Fortuna", name: "Bonus Fortuna sui tiri", sub: `ora +${nf(luck)}`,
+      mod: Math.round(luck), text: "Il Bonus Fortuna della scheda" });
   }
+  // D499: gli altri valori derivati della scheda (Furtività, Lettura…), per chiave. Il bonus parte da 0 come per
+  // titoli e oggetti: il valore di adesso (Furtività 59) non è un bonus sul d100, lo propone il giocatore
+  for (const d of c.derived) {
+    if (d.key === "bonusFortuna" || !Number.isFinite(Number(d.value))) continue;
+    st.push({ key: "dv:" + d.key, kind: "Derivata", derivata: d.key, name: d.label, sub: `ora ${nf(Number(d.value))}`,
+      mod: 0, text: `${d.label} della scheda` });
+  }
+  if (st.length) groups.push({ label: "Statistiche", items: st });
   return groups;
 }
 
@@ -73,7 +88,8 @@ export function fromRoll(r: Pick<Roll, "mods" | "reason" | "call">, groups: Atta
   const attached: Attached = {};
   const missing: string[] = [];
   for (const m of r.mods || []) {
-    const it = m.kind === "Abilità" ? all.find((x) => x.kind === m.kind && x.istanza_id === m.istanza_id)
+    const it = m.kind === "Abilità" || m.kind === "Oggetto" ? all.find((x) => x.kind === m.kind && x.istanza_id === m.istanza_id)
+      : m.kind === "Derivata" ? all.find((x) => x.kind === m.kind && m.key != null && x.derivata === m.key)
       : m.kind === "Titolo" ? all.find((x) => x.kind === m.kind && m.titolo_id != null && x.titolo_id === m.titolo_id)
       : m.kind === "Talento" ? all.find((x) => x.kind === m.kind && m.talento_id != null && x.talento_id === m.talento_id)
       : all.find((x) => x.kind === m.kind && x.name === m.name);

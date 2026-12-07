@@ -301,6 +301,9 @@ class Roll(Base):
     secret: Mapped[bool] = mapped_column(Boolean, default=False)
     request_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     created_at: Mapped[str] = mapped_column(String(40), default="")
+    # D499 (revisione 0117): la soglia del tiro, copiata dalla richiesta a cui risponde; vuota = tiro libero (decide il
+    # Master). L'esito si calcola (app/esito_tiro.py), con le rettifiche del Master (`roll_rettifica`)
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class RollRequest(Base):
@@ -313,6 +316,9 @@ class RollRequest(Base):
     status: Mapped[str] = mapped_column(String(10), default="aperta")
     roll_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     created_at: Mapped[str] = mapped_column(String(40), default="")
+    # D499 (revisione 0117): la soglia che il Master chiede e la dichiarazione attesa (sopra/sotto); vuote = non dette
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    call: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
 
 
 class JournalEntry(Base):
@@ -3575,4 +3581,31 @@ class Novita(Base):
     ref: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     testo: Mapped[str] = mapped_column(String(300), nullable=False)
     letta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+class RollOggetto(Base):
+    """**Un oggetto allegato a un tiro** (D499, revisione 0117): la copia che il PG possedeva (`istanza_id`, senza
+    chiave: la copia può sparire) della definizione `oggetto_id`, con il bonus (`mod`) e la nota. Il nome si legge dal
+    catalogo, come per titoli e talenti (`roll_titolo`). Solo app/esito_tiro.py la scrive."""
+    __tablename__ = "roll_oggetto"
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), primary_key=True)
+    istanza_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+
+
+class RollRettifica(Base):
+    """**La rettifica del Master su un tiro** (D499, revisione 0117): un bonus o un malus (`mod`) e/o una soglia nuova
+    (`soglia`), con il motivo. Il tiro non si riscrive: il giocatore vede il calcolo di allora, le rettifiche e l'esito
+    che ne viene. Solo app/esito_tiro.py la scrive."""
+    __tablename__ = "roll_rettifica"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), index=True)
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    motivo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")

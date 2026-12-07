@@ -747,6 +747,16 @@ RollRequest = {id, char_id, char_name, what, note, status: "aperta"|"risolta", r
 ```
 Il frontend aggiorna tiri e richieste ogni 5 s solo con la pagina visibile (polling leggero), così Master e giocatori si vedono a vicenda.
 
+**D499 (revisione 0117): soglia, esito, rettifiche, oggetti e valori della scheda.**
+- `POST /api/table/requests` accetta anche `soglia?: int` e `call?: "sopra"|"sotto"`; il tiro di risposta copia la soglia, e se la
+  richiesta ha `call` il tiro deve dichiarare lo stesso (422).
+- `Mod.kind` accetta anche `"Oggetto"` (con `istanza_id` = una copia che il PG possiede, salvata in `roll_oggetto`; nella risposta
+  `name` e `oggetto_id` dal catalogo) e `"Derivata"` (con `key` = un valore derivato della scheda; nella risposta `name` = l'etichetta).
+- `POST /api/table/rolls/{id}/rettifiche` `{mod?: int, soglia?: int, motivo: str 2–200}` → 201 `Roll` (solo master; 422 se né `mod`
+  né `soglia`).
+- `Roll` aggiunge `soglia: int|null`, `rettifiche: [{id, mod, soglia, motivo, at}]`, `totale_finale`, `soglia_finale`,
+  `esito: {riuscito, margine}|null` (null senza soglia o senza dichiarazione). `RollRequest` aggiunge `soglia`, `call`, `roll_esito`.
+
 ## Diario dell'avventuriero (`/api/journal`, ogni utente)
 
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.

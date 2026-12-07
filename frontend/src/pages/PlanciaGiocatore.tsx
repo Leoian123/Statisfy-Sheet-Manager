@@ -168,7 +168,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
     // un'abilità va al server con l'id dell'istanza (un nodo, D10), un titolo e un talento con il loro id: il nome serve solo a mostrarli qui
     const mods: RollMod[] = list.map((a) => ({ kind: a.kind, name: a.name, mod: clampMod(a.mod), text: a.text.slice(0, 300),
       ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}), ...(a.titolo_id != null ? { titolo_id: a.titolo_id } : {}),
-      ...(a.talento_id != null ? { talento_id: a.talento_id } : {}) }));
+      ...(a.talento_id != null ? { talento_id: a.talento_id } : {}), ...(a.derivata != null ? { key: a.derivata } : {}) }));
     try {
       const r = await api.rollForChar(c.id, { call, reason: reason.trim().slice(0, 120), mods, request_id: requestId });
       setLast(null);
@@ -228,6 +228,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   }
   function answer(x: RollRequest) {
     setRequestId(x.id);
+    if (x.call) setCall(x.call);  // D499: la dichiarazione chiesta dal Master
     setReason(x.what);
     if (phone && tab !== "tiro") setTab("tiro");
     requestAnimationFrame(() => {
@@ -256,7 +257,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
       {reqs.map((x) => (
         <div key={x.id} className="sysmsg gold tv-req pg-req">
           <span className="tag">[RICHIESTA DEL MASTER]</span>
-          <span>Tiro d100: <b>{x.what}</b>{x.note ? <span className="muted"> — {x.note}</span> : null}</span>
+          <span>Tiro d100: <b>{x.what}</b>{x.soglia != null ? <span> · soglia <b className="num">{x.soglia}</b>{x.call ? ` ${x.call === "sopra" ? "↑ Sopra" : "↓ Sotto"}` : ""}</span> : null}{x.note ? <span className="muted"> — {x.note}</span> : null}</span>
           <span><button type="button" className="btn primary tv-mini" aria-pressed={requestId === x.id} onClick={() => answer(x)}>
             {requestId === x.id ? "In risposta ✓" : "Rispondi con un tiro"}</button></span>
         </div>
@@ -358,7 +359,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
                   </div>
                 )) : <p className="small muted">Nessun risultato.</p>}
               </div>
-              <p className="footnote">Valori suggeriti: abilità +2 per Grado; titoli e talenti 0 (scrivi tu l'effetto sul tiro); Bonus Fortuna = il valore della scheda. Sono una proposta: cambiali sugli allegati.</p>
+              <p className="footnote">Valori suggeriti: abilità +2 per Grado; titoli, talenti, oggetti e valori della scheda 0 (scrivi tu l'effetto sul tiro); Bonus Fortuna = il valore della scheda. Sono una proposta: cambiali sugli allegati.</p>
             </> : <p className="small muted">Nessuna skill, titolo o talento da allegare.</p>}
           </Win>
         </div>

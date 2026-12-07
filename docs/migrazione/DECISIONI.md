@@ -7744,3 +7744,34 @@ reputazione cambiata arrivavano a Steve senza un avviso; confrontava la scheda a
   giocatore lo conosce già: dopo ogni sua scrittura riuscita il confronto si rinnova senza novità («assorbi»). Ciò che
   il Master cambiasse proprio in quell'attimo resta nella scheda ma non diventa una novità.
 - Test: `test_novita.py`.
+
+## D499 — Il tiro che mostra la sua matematica
+
+Dal tavolo simulato del 7 dicembre: la soglia stava nella nota della richiesta, l'esito lo calcolava il giocatore a
+mente, il Kit da Scasso e la Furtività della scheda non si allegavano al tiro. Scelte del 7/12:
+
+- **La soglia sta sulla richiesta e l'esito si calcola.** Il Master scrive, se vuole, la soglia e la dichiarazione
+  attesa. Il tiro di risposta copia la soglia: con «sopra» riesce se il totale è ≥ soglia, con «sotto» se è ≤ soglia;
+  il margine è la distanza. Senza soglia il tiro è libero e decide il Master.
+- **La rettifica del Master è visibile sul tiro.** Un bonus o un malus e/o una soglia nuova, con il motivo. Il
+  calcolo di allora resta; il giocatore vede la rettifica e l'esito che ne viene.
+- **Si allegano anche gli oggetti posseduti e i valori derivati della scheda**, con il valore proposto dal giocatore
+  come oggi.
+- **Il calcolo in una riga**: «d100 68 + Kit da Scasso 2 = 70 → soglia 45: riuscito di 25». Decine e unità restano
+  nell'animazione; la fascia del critico compare solo se il naturale ci cade.
+
+**Fatto l'8/12 nel worktree `tiro-matematica` (da unire a fine partita).**
+
+- Revisione 0117: `roll_requests.soglia` e `call`, `rolls.soglia`; `roll_oggetto` (la copia per id, la definizione
+  con chiave verso `oggetto`, bonus e nota) e `roll_rettifica` (bonus, soglia, motivo, autore). Tabelle dello stato.
+- `app/esito_tiro.py`: l'esito, gli oggetti allegati (solo copie del PG, una volta sola), le rettifiche, il totale e
+  la soglia finali. Un valore derivato si allega per chiave (`kind: "Derivata"`, `key`), validata sulle derivate della
+  scheda, e sta fra le voci del tiro come la Fortuna. Se la richiesta chiede una dichiarazione, il tiro di risposta
+  deve usarla (422).
+- `POST /api/table/rolls/{id}/rettifiche` (solo Master). `Roll` porta `soglia`, `rettifiche`, `totale_finale`,
+  `soglia_finale`, `esito`; `RollRequest` porta `soglia`, `call`, `roll_esito`.
+- Interfaccia: soglia e dichiarazione in «Chiedi un tiro»; «Rettifica» sulla richiesta risolta; la riga del calcolo
+  sotto il risultato e nel dettaglio (`lib/calcoloTiro.ts`); il chip dell'esito nel registro; rispondendo a una
+  richiesta la dichiarazione è già quella chiesta. Oggetti e valori della scheda fra gli allegati partono da 0 (il
+  valore di adesso è scritto accanto: Furtività 59 non è un bonus sul d100).
+- Test: `test_tiro_esito.py`, `tests/calcoloTiro.test.ts`.
