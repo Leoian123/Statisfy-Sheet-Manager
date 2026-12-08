@@ -1,0 +1,29 @@
+/* La scheda di un oggetto (components/oggetti/SchedaOggetto.tsx): variante A, finestra di sistema; «Leggi» = C. */
+.mc-dlg.so-dlg { width: min(460px, calc(100vw - 16px)); }
+.so-testa { gap: 10px; }
+.so-testa .btn { margin-left: auto; }
+.so-tag { font-family: var(--font-display); font-size: var(--fs-xs); letter-spacing: 0.12em; color: var(--gold); }
+.so-corpo { display: flex; flex-direction: column; gap: 10px; }
+.so-nome { font-size: var(--fs-lg); color: var(--gold); }
+.so-q { font-size: var(--fs-md); color: var(--muted); font-weight: 400; }
+.so-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.so-sez {
+  margin: 4px 0 4px; font-family: var(--font-display); font-size: var(--fs-xs); font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold);
+}
+.so-lista { margin: 0; padding-left: 18px; font-size: var(--fs-sm); display: flex; flex-direction: column; gap: 2px; }
+.so-descr { margin: 0; font-family: Georgia, "Times New Roman", serif; font-style: italic; line-height: 1.6; white-space: pre-wrap; }
+.so-req { margin: 0; font-size: var(--fs-sm); color: var(--warn); }
+.so-piede { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); }
+.so-riga { display: flex; justify-content: space-between; gap: 12px; }
+.so-riga > span:last-child { text-align: right; }
+.so-k { color: var(--muted); }
+.so-pergamena {
+  background: #efe4c8; color: #3a2c12; border: 1px solid #c9b88f; border-radius: 6px; padding: 16px 18px;
+  font-family: Georgia, "Times New Roman", serif; font-size: 1rem; line-height: 1.75; white-space: pre-wrap;
+}
+.ogg-nome-b {
+  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px;
+}
+.ogg-nome-b:hover, .ogg-nome-b:focus-visible { color: var(--gold); text-decoration-color: var(--gold); }
