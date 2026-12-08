@@ -5291,6 +5291,30 @@
   },
   {
    "tipo": "status",
+   "nome": "Fuggito",
+   "id": 414,
+   "descrizione": "Una persona fuggita (D508): «Si trova a» dice dove, se si sa. Gli effetti sono quelli che lo status dichiara: aggiungili nel catalogo.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": true,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "neutro",
+    "durata_suggerita_s": null,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   }
+  },
+  {
+   "tipo": "status",
    "nome": "Furto di vita",
    "id": 56,
    "descrizione": "Cura del valore% del danno inflitto.",
@@ -5379,6 +5403,54 @@
       "valore": null
      }
     ]
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "In arresto",
+   "id": 413,
+   "descrizione": "Una persona in arresto (D508): il luogo è «Si trova a» del PNG. Gli effetti sono quelli che lo status dichiara: aggiungili nel catalogo.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": true,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "neutro",
+    "durata_suggerita_s": null,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "In custodia",
+   "id": 412,
+   "descrizione": "Una persona tenuta in custodia (D508): il luogo è «Si trova a» del PNG. Gli effetti sono quelli che lo status dichiara: aggiungili nel catalogo.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": true,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "neutro",
+    "durata_suggerita_s": null,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": false,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
    }
   },
   {

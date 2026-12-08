@@ -264,7 +264,7 @@ def test_contexts_editor_and_the_two_roles(client, master):
     sez = _sez(client, master)
     combat, riposo = una(sez["contesti"], turno_scontro=True), una(sez["contesti"], riposo=True)
     assert (combat["nome"], riposo["nome"], riposo["riposo_secondi"]) == ("Combattimento", "Riposo", 8 * 3600)
-    sez = chiedi(client, master, "POST", f"{C}/contesti", 201, nome="Viaggio", descrizione="In marcia.", alias=["Marcia"])
+    sez = chiedi(client, master, "POST", f"{C}/contesti", 201, nome="Pellegrinaggio", descrizione="In marcia.", alias=["Marcia"])
     viaggio = sez["id"]
     v = una(sez["contesti"], id=viaggio)
     assert (v["alias"], v["turno_scontro"], v["riposo"], v["riposo_secondi"], v["regole"], v["archiviata"]) == (["Marcia"], False, False, None, 0, False)
