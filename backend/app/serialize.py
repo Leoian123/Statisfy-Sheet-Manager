@@ -172,8 +172,13 @@ def character_out(c: Character, master: bool = False) -> dict:
         "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
     }
-    # D489: i regni nascosti che il PG non conosce restano «????» anche sulla sua scheda (il Master vede tutto)
-    return out if master else regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
+    # D489: i regni nascosti che il PG non conosce restano «????» anche sulla sua scheda (il Master vede tutto);
+    # D511: i PNG che la scheda nomina (chi ha dato uno status, la reputazione…) con i nomi che il PG conosce
+    if master:
+        return out
+    from . import png_nomi  # import locale: i nomi leggono la visione
+    out = regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
+    return png_nomi.Nomi(object_session(c), c).maschera(out, testi=png_nomi.citati(out))
 
 
 def summary_out(c: Character, master: bool = False) -> dict:

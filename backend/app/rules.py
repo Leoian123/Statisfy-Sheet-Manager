@@ -2233,18 +2233,30 @@ def fmt_delta(x: float) -> str:
     return segno + ("<1" if 0 < abs(x) < 0.5 else fmt_n(abs(x)))
 
 
+# D511: l'ora del mondo di una riga del registro appena scritta, che il salvataggio sostituisce con il presente del PG
+# (app/presenti.py, `_ora_del_mondo_nel_registro`): qui non c'è il database
+ORA_GIOCO_DA_SCRIVERE = "adesso"
+
+
 def add_log(combat: dict, text: str, limit: int = 20) -> None:
     """Aggiunge una riga al registro del combattimento. `log_at` è parallelo a `log` (ora ISO UTC di ogni riga, "" per
     le righe di prima che non l'avevano): si riallinea dalla fine, così resta corretto anche dopo che `log` è stato
-    svuotato (nuovo scontro, morte) senza toccare `log_at`."""
+    svuotato (nuovo scontro, morte) senza toccare `log_at`. D511: `log_gioco`, parallelo allo stesso modo, è l'ora
+    del mondo di ogni riga (None per le righe di prima): la riga nuova la riceve al salvataggio
+    (`ORA_GIOCO_DA_SCRIVERE`)."""
     log = list(combat.get("log") or [])
     at = [str(x) for x in (combat.get("log_at") or [])]
     at = at[-len(log):] if log else []
     at = [""] * (len(log) - len(at)) + at
+    gioco = list(combat.get("log_gioco") or [])
+    gioco = gioco[-len(log):] if log else []
+    gioco = [None] * (len(log) - len(gioco)) + gioco
     log.append(f"T{combat.get('turn', 1)} · {text}")
     at.append(datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    gioco.append(ORA_GIOCO_DA_SCRIVERE)
     combat["log"] = log[-limit:]
     combat["log_at"] = at[-limit:]
+    combat["log_gioco"] = gioco[-limit:]
 
 
 def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None,

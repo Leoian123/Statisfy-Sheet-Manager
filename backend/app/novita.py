@@ -8,7 +8,9 @@ e per un Master che agisce scrivendo dati (anche un modello linguistico).
 - **L'istantanea** (`istantanea`) è fatta dalle stesse risposte che il giocatore riceve (la scheda di
   `GET /api/characters/{id}` e le missioni di `GET /api/missioni?pg_id=`): la visione è già applicata lì (status
   nascosti, regni «????»), qui non si decide niente su chi vede che cosa. Si riduce a **sezioni** di voci per id:
-  `{sezione: {ref: [nome, valore]}}`; una voce scalare (il livello) ha la sola chiave `"="`.
+  `{sezione: {ref: [nome, valore]}}`; una voce scalare (il livello) ha la sola chiave `"="`. D511: una voce che fa
+  qualcosa finché c'è (uno status, una maledizione) ha in più ciò che fa (`[nome, valore, [righe]]`): quando
+  sparisce, la novità dice che cosa torna («Status finito: «Indebolito» — non più: DEX −5»).
 - **La differenza** (`differenza`) dice per ogni voce se è comparsa, sparita o ha cambiato valore, con i nomi di
   allora. Le sezioni (`SEZIONI`) dicono solo da dove si legge una voce e come si chiama: nessun caso particolare.
 - **Il confronto** (`confronta`) scrive le novità e rinnova l'istantanea; la prima volta fa solo l'istantanea.
@@ -43,14 +45,37 @@ class Sezione:
     solo_cambi: bool = False
 
 
-def _elenco(chiave: str, valore: Callable[[dict], Any] = lambda x: None, nome: str = "nome"):
+def _elenco(chiave: str, valore: Callable[[dict], Any] = lambda x: None, nome: str = "nome",
+            finisce: Callable[[dict], list[str]] | None = None):
+    """Le voci di un elenco della scheda per id: [nome, valore], più (D511, `finisce`) ciò che finisce con la voce
+    quando sparisce («DEX −5», «Salta il turno»): la novità «Status finito» dice che cosa torna. Non è un valore:
+    se cambia non fa una novità."""
     def voci(scheda: dict, _m: dict) -> dict[str, list]:
         out = {}
         for x in scheda.get(chiave) or []:
             if isinstance(x, dict) and x.get("id") is not None:
-                out[str(x["id"])] = [str(x.get(nome) or x.get("name") or "?"), valore(x)]
+                out[str(x["id"])] = [str(x.get(nome) or x.get("name") or "?"), valore(x)] + ([finisce(x)] if finisce else [])
         return out
     return voci
+
+
+def cosa_fa(x: dict) -> list[str]:
+    """**D511: che cosa fa uno status addosso, in righe da leggere**, dalla riga della scheda (`status_istanze.di`,
+    `maledizioni.di`): i suoi effetti in numeri (D503, «DEX −5»), i comportamenti con il testo del catalogo («Salta il
+    turno»; «valore» diventa l'intensità dell'istanza, se ne ha una), l'abilità che limita e ciò che concede. Quando lo
+    status finisce, è ciò che torna come prima."""
+    from . import catalogo  # import locale: il vocabolario dei flag
+    out = [str(t) for t in x.get("effetti") or [] if t]
+    v = x.get("valore")
+    for f in x.get("flags") or []:
+        t = catalogo.FLAGS.get(f) if f in catalogo.COMPORTAMENTI else None
+        if t:
+            out.append(t.replace("valore", f"{v:g}".replace(".", ",")) if isinstance(v, (int, float)) and v else t)
+    b = x.get("blocco") or {}
+    if b.get("abilita"):
+        out.append(f"«{b['abilita']}» limitata")
+    out += [str(t) for t in x.get("concede") or [] if t]
+    return list(dict.fromkeys(out))
 
 
 def _scalare(leggi: Callable[[dict], Any]):
@@ -110,13 +135,14 @@ SEZIONI: tuple[Sezione, ...] = (
     Sezione("cittadinanza", _scalare(lambda s: (s.get("cittadinanza") or {}).get("nome")), "Cittadinanza",
             "Cittadinanza tolta", "Cittadinanza"),
     Sezione("oggetti", _elenco("oggetti", lambda x: x.get("quantita")), "Ricevuto", "Non hai più", "Oggetto", _quantita),
-    Sezione("status", _elenco("status"), "Nuovo status", "Status finito", "Status"),
+    Sezione("status", _elenco("status", finisce=cosa_fa), "Nuovo status", "Status finito", "Status"),
     Sezione("abilita", _elenco("abilita"), "Nuova abilità", "Abilità persa", "Abilità"),
     Sezione("titoli", _elenco("titoli"), "Nuovo titolo", "Titolo perso", "Titolo"),
     Sezione("talenti", _elenco("talenti"), "Nuovo talento", "Talento perso", "Talento"),
     Sezione("classi", _elenco("classi"), "Nuova classe", "Classe persa", "Classe"),
     Sezione("devozioni", _elenco("devozioni"), "Nuova devozione", "Devozione persa", "Devozione"),
-    Sezione("maledizioni", _elenco("maledizioni"), "Nuova maledizione", "Maledizione finita", "Maledizione"),
+    Sezione("maledizioni", _elenco("maledizioni", finisce=cosa_fa), "Nuova maledizione", "Maledizione finita",
+            "Maledizione"),
     Sezione("famigli", _esemplari, "Nuovo compagno", "Compagno perso", "Compagno"),
     Sezione("reputazione", _reputazione, "Reputazione con", "Reputazione tolta con", "Reputazione con"),
     Sezione("missioni", _missioni, "Nuova missione", "Missione non più nota", "Missione"),
@@ -148,7 +174,7 @@ def differenza(prima: dict, dopo: dict) -> list[dict]:
         if s.chiave not in prima:
             continue
         a, b = prima.get(s.chiave) or {}, dopo.get(s.chiave) or {}
-        for ref, (nome, v) in b.items():
+        for ref, (nome, v, *_) in b.items():
             if ref not in a:
                 if s.solo_cambi:
                     continue
@@ -161,9 +187,13 @@ def differenza(prima: dict, dopo: dict) -> list[dict]:
                 prima_v, dopo_v = _testo_valore(s, a[ref][1]) or "—", _testo_valore(s, v) or "—"
                 chi = "" if ref == "=" else f" «{nome}»"
                 out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.cambiata}{chi}: {prima_v} → {dopo_v}"})
-        for ref, (nome, _v) in a.items():
+        for ref, (nome, _v, *fine) in a.items():
             if ref not in b and not s.solo_cambi:
                 testo = s.tolta if ref == "=" else f"{s.tolta}: «{nome}»"
+                # D511: che cosa torna (ciò che la voce faceva, com'era nell'istantanea); un'istantanea di prima non
+                # lo ha: la novità resta com'era
+                if fine and fine[0]:
+                    testo += f" — non più: {', '.join(fine[0])}"
                 out.append({"sezione": s.chiave, "ref": ref, "testo": testo})
     return out
 

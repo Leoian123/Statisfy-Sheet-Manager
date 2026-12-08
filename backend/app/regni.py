@@ -781,18 +781,24 @@ def pubblico(db: Session, r: Regno, pg: Character | None = None, lettore=None, *
     if rid in ignoti:
         return dict(PUBBLICO_IGNOTO)
     culti = _culti(db, rid)
+    # D511: chi siede in un seggio, se è un PNG, con i nomi che conosce il PG con cui si guarda (app/png_nomi.py)
+    from . import png_nomi
+    nomi = png_nomi.Nomi(db, lettore.oss) if getattr(lettore, "oss", None) is not None else None
     return maschera({"id": rid, "nome": r.voce.nome, "descrizione": r.voce.descrizione or "",
                      "opportunita": r.opportunita,
                      "forma_governo": _voce_breve(db, r.forma_governo_id), "culto": culto_maggioritario(culti),
                      "culti": culti, **moneta_api(db, r), "popoli": _popoli(db, rid),
-                     "seggi": [{"id": s.id, "nome": s.nome, "occupante": _occupante_pubblico(db, s)}
+                     "seggi": [{"id": s.id, "nome": s.nome, "occupante": _occupante_pubblico(db, s, nomi)}
                                for s in seggi_di(db, rid)],
                      "relazioni": _relazioni(db, rid, lettore=lettore, storia=False)}, ignoti)
 
 
-def _occupante_pubblico(db: Session, s: Seggio) -> dict | None:
+def _occupante_pubblico(db: Session, s: Seggio, nomi=None) -> dict | None:
+    """Chi siede, come lo sa il giocatore: di un PNG il nome (D511: quello che conosce, con `nomi`), non l'id."""
     tipo, x = occupante_di(db, s)
-    return {"tipo": tipo, "nome": _nome_entita(db, tipo, x)} if x is not None else None
+    if x is None:
+        return None
+    return {"tipo": tipo, "nome": nomi(x) if tipo == "npc" and nomi is not None else _nome_entita(db, tipo, x)}
 
 
 def pubblici(db: Session, pg: Character | None = None, *, master: bool = False) -> list[dict]:
@@ -1900,18 +1906,21 @@ def regno_sceglibile(db: Session, rid, cosa: str) -> int | None:
 
 # ---------------------------------------------------------------- il PG e i suoi regni, per il giocatore (scelta 4120)
 
-def _chi_pubblico(e: dict | None) -> dict | None:
+def _chi_pubblico(e: dict | None, nomi=None) -> dict | None:
     """Un titolare, un amministratore o un signore come lo sa il giocatore: di un PNG il nome, non l'id (come chi siede
-    in un seggio in `pubblico`); di un PG, un regno o un seggio anche l'id."""
+    in un seggio in `pubblico`; D511: il nome che il PG conosce, con `nomi`); di un PG, un regno o un seggio anche
+    l'id."""
     if e is None:
         return None
-    return {"tipo": e["tipo"], "nome": e["nome"]} if e["tipo"] == "npc" else e
+    if e["tipo"] != "npc":
+        return e
+    return {"tipo": e["tipo"], "nome": nomi.per_id(e["id"]) if nomi is not None else e["nome"]}
 
 
-def _vassallo_pg(v: dict) -> dict:
+def _vassallo_pg(v: dict, nomi=None) -> dict:
     """Un vassallo nel dominio di un PG: chi è, quanti possedimenti tiene e i suoi vassalli; non le sue statistiche."""
-    return {"vassallaggio_id": v["vassallaggio_id"], "titolare": _chi_pubblico(v["titolare"]),
-            "possedimenti": len(v["possedimenti"]), "vassalli": [_vassallo_pg(x) for x in v["vassalli"]]}
+    return {"vassallaggio_id": v["vassallaggio_id"], "titolare": _chi_pubblico(v["titolare"], nomi),
+            "possedimenti": len(v["possedimenti"]), "vassalli": [_vassallo_pg(x, nomi) for x in v["vassalli"]]}
 
 
 def _missioni_del_regno(db: Session, c: Character) -> list[dict]:
@@ -1945,9 +1954,11 @@ def del_pg(db: Session, c: Character, *, master: bool = False) -> dict:
     `pubblico` (D308). D489: i regni nascosti che il PG non conosce sono «????» (`maschera`; `master`: tutto)."""
     propri = list(db.scalars(select(Possedimento).where(Possedimento.pg_id == c.id)
                              .order_by(Possedimento.nome, Possedimento.id)))
+    from . import png_nomi  # D511: i PNG con i nomi che il PG conosce (il Master: quello di sempre)
+    nomi = None if master else png_nomi.Nomi(db, c)
     possedimenti_ = []
     for p in _possedimenti_api(db, propri):
-        p["amministratore"] = _chi_pubblico(p["amministratore"])
+        p["amministratore"] = _chi_pubblico(p["amministratore"], nomi)
         possedimenti_.append(p)
     d = dominio(db, "pg", c.id)
     sv = _signore_attuale(db, "pg", c.id)
@@ -1957,8 +1968,8 @@ def del_pg(db: Session, c: Character, *, master: bool = False) -> dict:
             "possedimenti": possedimenti_,
             "dominio": {"statistiche": [{k: s[k] for k in ("misura_id", "nome", "base", "valore")}
                                         for s in d["statistiche"]],
-                        "province": d["province"], "vassalli": [_vassallo_pg(v) for v in d["vassalli"]]},
-            "signore": _chi_pubblico(entita_api(db, *_lato(db, sv, "signore"))) if sv is not None else None,
+                        "province": d["province"], "vassalli": [_vassallo_pg(v, nomi) for v in d["vassalli"]]},
+            "signore": _chi_pubblico(entita_api(db, *_lato(db, sv, "signore")), nomi) if sv is not None else None,
             "missioni": _missioni_del_regno(db, c)}, ignoti_a(db, [c], master=master))
 
 

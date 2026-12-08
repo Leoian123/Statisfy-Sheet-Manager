@@ -9,12 +9,16 @@
   rivelato per ultimo davanti, gli altri che il PG conosce fra parentesi, «Merrow (Merren)». Il nome di partenza non
   ha una data: va in fondo. Nessun nome noto: «????» (come un regno nascosto, D489). Il Master li vede tutti: il nome
   del PNG davanti, gli alias fra parentesi.
+- **D511: ovunque il giocatore legge un PNG** (scontro, gesto, racconto, scheda e novità, regni): `Nomi.maschera`
+  con `testi` cambia il nome anche nei testi già scritti (le righe del registro), a parole intere.
 
 Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
+from typing import Iterable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -79,15 +83,39 @@ def nome_master(db: Session, n: Npc) -> str:
     return f"{n.name} ({', '.join(altri)})" if altri else n.name
 
 
+def citati(x) -> list[int]:
+    """D511: gli id dei PNG che un'uscita indica come oggetti {tipo: npc|png, id, nome}, per `Nomi.maschera(x,
+    testi=citati(x))`: anche i testi accanto che li nominano (il «target» di una reputazione) prendono il nome noto."""
+    out: list[int] = []
+    if isinstance(x, (list, tuple)):
+        for v in x:
+            out += citati(v)
+    elif isinstance(x, dict):
+        if x.get("tipo") in ("npc", "png") and isinstance(x.get("id"), int) and "nome" in x:
+            out.append(x["id"])
+        for v in x.values():
+            out += citati(v)
+    return list(dict.fromkeys(out))
+
+
 class Nomi:
     """**Il nome di un PNG come lo vede chi guarda** (D508). Uno per richiesta: legge gli alias e la visione una volta.
     `oss` = il PG che guarda (None con `master`); `master` = il Master, che vede tutti i nomi."""
 
     def __init__(self, db: Session, oss: Character | None = None, *, master: bool = False):
-        from . import visione as V  # import locale: la visione legge i portatori
         self.db = db
-        self.lettore = V.Lettore(db, oss, master) if (oss is not None or master) else None
+        self._chi = (oss, master) if (oss is not None or master) else None
+        self._lettore = None
         self._alias: dict[int, list[PngAlias]] | None = None
+
+    @property
+    def lettore(self):
+        """La visione di chi guarda, letta la prima volta che serve (D511: una scheda che non nomina PNG non la
+        legge)."""
+        if self._lettore is None and self._chi is not None:
+            from . import visione as V  # import locale: la visione legge i portatori
+            self._lettore = V.Lettore(self.db, *self._chi)
+        return self._lettore
 
     def _alias_di(self, npc_id: int) -> list[PngAlias]:
         if self._alias is None:
@@ -133,16 +161,40 @@ class Nomi:
     def per_id(self, npc_id: int | None) -> str:
         return self(self.db.get(Npc, npc_id)) if npc_id is not None else ""
 
-    def maschera(self, x):
-        """Un'uscita per chi guarda con il nome di ogni PNG che vi compare: ogni oggetto {tipo: npc|png, id, nome}
-        riceve il nome che chi guarda conosce (come `regni.maschera` per i regni nascosti). Il Master: tutti i nomi."""
-        if isinstance(x, list):
-            return [self.maschera(v) for v in x]
-        if not isinstance(x, dict):
-            return x
-        out = {k: self.maschera(v) for k, v in x.items()}
-        if out.get("tipo") in ("npc", "png") and isinstance(out.get("id"), int) and "nome" in out:
-            n = self.db.get(Npc, out["id"])
+    def sostituzioni(self, npcs: Iterable) -> dict[str, str]:
+        """D511: {nome del PNG: il nome che chi guarda conosce} dei PNG `npcs` (Npc o id) che chi guarda conosce con un
+        altro nome. Un nome che due di loro portano e che chi guarda conosce in modi diversi resta com'è: un testo che
+        lo scrive non dice di quale dei due parla."""
+        per_nome: dict[str, set[str]] = {}
+        for x in npcs or ():
+            n = x if isinstance(x, Npc) else self.db.get(Npc, x) if isinstance(x, int) else None
             if n is not None:
-                out["nome"] = self(n)
-        return out
+                per_nome.setdefault(n.name, set()).add(self(n))
+        return {k: next(iter(v)) for k, v in per_nome.items() if len(v) == 1 and next(iter(v)) != k}
+
+    def maschera(self, x, testi: Iterable = ()):
+        """Un'uscita per chi guarda con il nome di ogni PNG che vi compare: ogni oggetto {tipo: npc|png, id, nome}
+        riceve il nome che chi guarda conosce (come `regni.maschera` per i regni nascosti). Il Master: tutti i nomi.
+        D511: `testi` = i PNG (Npc o id) di cui l'uscita scrive il nome anche dentro i testi (le righe del registro
+        di uno scontro, un combattente che ha solo il nome): in ogni testo il loro nome diventa quello noto
+        (`sostituzioni`, a parole intere, come `regni.maschera`)."""
+        mappa = self.sostituzioni(testi) if testi else {}
+        trova = (re.compile("|".join(rf"(?<!\w){re.escape(k)}(?!\w)" for k in sorted(mappa, key=len, reverse=True)))
+                 if mappa else None)
+
+        def giro(v):
+            if isinstance(v, list):
+                return [giro(w) for w in v]
+            if isinstance(v, tuple):
+                return tuple(giro(w) for w in v)
+            if isinstance(v, str):
+                return trova.sub(lambda m: mappa[m.group(0)], v) if trova is not None else v
+            if not isinstance(v, dict):
+                return v
+            png = v.get("tipo") in ("npc", "png") and isinstance(v.get("id"), int) and "nome" in v
+            out = {k: (w if png and k == "nome" else giro(w)) for k, w in v.items()}
+            if png:
+                n = self.db.get(Npc, v["id"])
+                out["nome"] = self(n) if n is not None else giro(v["nome"])
+            return out
+        return giro(x)

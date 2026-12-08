@@ -113,7 +113,11 @@ def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depen
     """D336: le reputazioni del PG, con la fascia e il numero, per il suo giocatore e per il Master. D489: verso un
     regno nascosto che il PG non conosce il bersaglio è «????» (il Master vede tutto)."""
     pg = pg_visibile(db, user, char_id)
-    return RG.maschera(RP.per_scheda(db, pg), RG.ignoti_a(db, [pg], master=user.role == "master"))
+    out = RG.maschera(RP.per_scheda(db, pg), RG.ignoti_a(db, [pg], master=user.role == "master"))
+    if user.role == "master":
+        return out
+    from .. import png_nomi  # D511: un PNG con il nome che il PG conosce, anche nel «target»
+    return png_nomi.Nomi(db, pg).maschera(out, testi=png_nomi.citati(out))
 
 
 @router.post("/pg/{char_id}", dependencies=master)

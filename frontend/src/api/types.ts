@@ -169,6 +169,8 @@ export interface Combat {
   log: string[];
   /** Ora ISO di ogni riga di `log` (parallelo dalla fine; "" = riga senza ora). */
   log_at?: string[];
+  /** D511: l'ora del mondo di ogni riga di `log` (parallelo dalla fine; null = riga di prima, senza). */
+  log_gioco?: (number | string | null)[];
 }
 
 export interface Death {
