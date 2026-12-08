@@ -10,6 +10,7 @@ import { motivoNonDare } from "../lib/titoli";
 import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
+import { conferma } from "../lib/conferma";
 
 const AIUTO = "Come per un PG: ciò che concede in modo vincolato vale finché lo possiede; il resto gli viene consegnato una volta, e resta suo.";
 
@@ -47,12 +48,12 @@ export function TitoliClassiPng({ npc, onChange }: { npc: Npc; onChange: (n: Npc
     setTitoli(null);  // i possessori cambiano: il catalogo si rilegge alla prossima apertura
   }
   async function togliTitolo(t: TitoloPosseduto) {
-    if (!window.confirm(`Togliere «${t.nome}» a ${npc.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
+    if (!await conferma(`Togliere «${t.nome}» a ${npc.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => titoliApi.togliPng(npc.id, t.titolo_id));
     if (r) { onChange(r.npc); setTitoli(null); toast("TITOLO", [`«${t.nome}» tolto a ${npc.name}.`, ...r.note]); }
   }
   async function togliClasse(k: ClassePosseduta) {
-    if (!window.confirm(`Togliere la classe «${k.nome}» a ${npc.name}? L'attuale torna la precedente; ciò che gli ha consegnato resta.`)) return;
+    if (!await conferma(`Togliere la classe «${k.nome}» a ${npc.name}? L'attuale torna la precedente; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => classiApi.togliPng(npc.id, k.classe_id));
     if (r) { onChange(r.npc); toast("CLASSE", [`«${k.nome}» tolta a ${npc.name}.`, ...r.note]); }
   }

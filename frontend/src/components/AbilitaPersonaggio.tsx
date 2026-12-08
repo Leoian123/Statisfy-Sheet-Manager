@@ -44,6 +44,7 @@ import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import "../styles/abilita.css";
 import "../styles/pg-abilita.css";
+import { conferma } from "../lib/conferma";
 
 interface Props {
   tipo: TipoPortatore;
@@ -133,28 +134,28 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   }
   /** D88: al posto dell'insight, riapprendere l'abilità da zero (il giocatore per il suo PG, o il Master). */
   async function riapprendiInvece(i: Insight) {
-    if (!window.confirm(`Riapprendere «${i.abilita}» da zero al posto dell'insight?\nL'insight si toglie (l'abilità torna al grado ${romano(i.grado_prima)}) `
+    if (!await conferma(`Riapprendere «${i.abilita}» da zero al posto dell'insight?\nL'insight si toglie (l'abilità torna al grado ${romano(i.grado_prima)}) `
       + "e nasce una nuova istanza al grado I, accanto a quella che hai.")) return;
     if (await run(() => insightApi.riapprendi(id, i.id))) onNumeri?.();
   }
   /** D103: al posto della salita, tenere separate le due istanze (il giocatore per il suo PG, o il Master). */
   async function separaInvece(i: Insight) {
-    if (!window.confirm(testoSepara(i))) return;
+    if (!await conferma(testoSepara(i))) return;
     if (await run(() => insightApi.separa(id, i.id))) onNumeri?.();
   }
   async function annullaInsight(i: Insight) {
-    if (!window.confirm(`Annullare l'insight su «${i.abilita}»? L'abilità torna al grado ${romano(i.grado_prima)}, com'era.`)) return;
+    if (!await conferma(`Annullare l'insight su «${i.abilita}»? L'abilità torna al grado ${romano(i.grado_prima)}, com'era.`)) return;
     if (await run(() => insightApi.annulla(i.id))) onNumeri?.();
   }
   async function togli(a: AbilitaConosciuta) {
     const rami = discendenti(lista, a.id);
     const cosa = rami ? `Togliere «${a.nome}» a ${nome}, con ${rami === 1 ? "il suo ramo" : `i suoi ${rami} rami`}?` : `Togliere «${a.nome}» a ${nome}?`;
-    if (!window.confirm(`${cosa}\nSi perdono grado, cicli, varianti e specializzazioni. La definizione resta nel catalogo.`)) return;
+    if (!await conferma(`${cosa}\nSi perdono grado, cicli, varianti e specializzazioni. La definizione resta nel catalogo.`)) return;
     if (await fai(() => pgAbilitaApi.rimuovi(a.id, rami > 0))) { setAperta(null); setEdit(null); onNumeri?.(); }
   }
   /** D62: una nuova istanza della stessa abilità, al grado I. Il Master per chiunque, il giocatore per il suo PG. */
   async function riapprendi(a: AbilitaConosciuta) {
-    if (!window.confirm(`Tornare ai fondamentali di «${a.nome}»?\nNasce una nuova istanza al grado I, accanto a questa, che resta com'è (grado ${romano(a.grado)}). `
+    if (!await conferma(`Tornare ai fondamentali di «${a.nome}»?\nNasce una nuova istanza al grado I, accanto a questa, che resta com'è (grado ${romano(a.grado)}). `
       + "Ramo e specializzazione nasceranno alla chiusura della nuova, dal suo storico d'uso. Nessun limite e nessuna penalità.")) return;
     if (master) {
       const r = await fai(() => pgAbilitaApi.riapprendi(a.id));
@@ -166,7 +167,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   }
   const TITOLO_RIAPPRENDI = "Torna ai fondamentali: nasce una nuova istanza di questa abilità, al grado I. Questa resta com'è. La nuova non dà nulla finché non arriva al grado X: lì si fonde con il nodo padroneggiato (X + X = XX).";
   async function togliParticolarita(p: Particolarita) {
-    if (!window.confirm(p.tipo === "specializzazione"
+    if (!await conferma(p.tipo === "specializzazione"
       ? `Togliere questa specializzazione?\n${nome} perde l'abilità che concede. Grado e cicli chiusi restano come sono; l'abilità resta nel catalogo.`
       : "Togliere questa variante? Grado e cicli chiusi restano come sono.")) return;
     if (await fai(() => pgAbilitaApi.rimuoviParticolarita(p.id)) && p.tipo === "specializzazione") onNumeri?.();

@@ -47,7 +47,7 @@ export function StatusCatalogo() {
     setError(null); setDerivaDa(genitore); setCopiaDa(copia); setScelta(v);
     if (v === "nuova") setGiro((g) => g + 1);
   };
-  const apri = (v: number | "nuova", genitore: number | null = null, copia: number | null = null) => { if (lasciare()) vai(v, genitore, copia); };
+  const apri = async (v: number | "nuova", genitore: number | null = null, copia: number | null = null) => { if (await lasciare()) vai(v, genitore, copia); };
   return (
     <div className="ab-pagina">
       <Elenco titolo={TITOLO} voci={dati.status} scelta={scelta} onScegli={(id) => apri(id)} onNuova={() => apri("nuova")} nuova="Nuovo status"
@@ -80,7 +80,7 @@ export function StatusCatalogo() {
         {scelta === "nuova" || aperto
           ? <Modulo key={aperto ? `s${aperto.id}-${aperto.archiviata}` : `nuovo-${derivaDa}-${giro}`} dati={dati} status={aperto} derivaDa={derivaDa}
                     modello={aperto ? null : modello} busy={busy} errore={error} fai={fai}
-                    chiudi={() => { if (lasciare()) setScelta(null); }} creato={(id) => vai(id)} deriva={(id) => apri("nuova", id)}
+                    chiudi={async () => { if (await lasciare()) setScelta(null); }} creato={(id) => vai(id)} deriva={(id) => apri("nuova", id)}
                     nuova={() => vai("nuova")} duplica={(id) => apri("nuova", null, id)} />
           : (
             <Win title="Scheda dello status">

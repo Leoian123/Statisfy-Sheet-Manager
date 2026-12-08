@@ -8,6 +8,7 @@ import { SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import "../styles/admin.css";
+import { conferma } from "../lib/conferma";
 
 export function Account() {
   const { user, setCurrentUser, logout } = useAuth();
@@ -35,7 +36,7 @@ export function Account() {
   }
 
   async function logoutAll() {
-    if (!window.confirm("Uscire da tutti i dispositivi? Dovrai accedere di nuovo anche qui.")) return;
+    if (!await conferma("Uscire da tutti i dispositivi? Dovrai accedere di nuovo anche qui.")) return;
     try {
       await api.logoutAll();
     } catch { /* il token è già stato invalidato o il server non risponde: si esce comunque */ }

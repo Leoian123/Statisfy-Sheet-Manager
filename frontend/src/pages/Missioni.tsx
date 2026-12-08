@@ -27,6 +27,7 @@ import { useAppData } from "../auth/AppData";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
 import { useGuardaCome } from "../lib/guardaCome";
 import { RivelaA } from "../components/visione/RivelaA";
+import { conferma } from "../lib/conferma";
 
 /** D354 passo 5: il Master che «guarda come» un PG vede le missioni come le vede lui (la stessa tab della scheda). */
 function MissioniCome({ pgId }: { pgId: number }) {
@@ -109,7 +110,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
   const aggiorna = async (fn: () => Promise<Missione>) => { const r = await run(fn); if (r) onMissione(r); return !!r; };
 
   async function elimina() {
-    if (!window.confirm(`Eliminare «${m.titolo}»? Le partecipazioni aperte se ne vanno (con ciò che concedevano); quelle chiuse restano come storia.`)) return;
+    if (!await conferma(`Eliminare «${m.titolo}»? Le partecipazioni aperte se ne vanno (con ciò che concedevano); quelle chiuse restano come storia.`)) return;
     const ok = await run(async () => { await missioniApi.elimina(m.id); return true; });
     if (ok) { toast("MISSIONI", [`«${m.titolo}» eliminata.`]); onEliminata(); }
   }
@@ -128,7 +129,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
           {m.obiettivi.map((o) => (
             <ObiettivoRiga key={o.id} o={o} modifica={false} pieno busy={busy}
               onPatch={(b) => aggiorna(() => missioniApi.modificaObiettivo(o.id, b))}
-              onTogli={() => { if (window.confirm(`Togliere «${o.testo}» dal modello?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); }} />
+              onTogli={async () => { if (await conferma(`Togliere «${o.testo}» dal modello?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); }} />
           ))}
           <NuovoObiettivo busy={busy} onAggiungi={(b) => aggiorna(() => missioniApi.obiettivo({ missione_id: m.id, ...b }))} />
         </div>
@@ -140,7 +141,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
               <FinaleRiga f={{ ...f, stato: "aperto", pronto: false }} obiettivi={m.obiettivi}>
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={finale === f.id} onClick={() => setFinale(finale === f.id ? null : f.id)}>Modifica</button>
                 <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli il finale ${f.titolo}`} title="Togli"
-                  onClick={() => { if (window.confirm(`Togliere il finale «${f.titolo}» dal modello?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>
+                  onClick={async () => { if (await conferma(`Togliere il finale «${f.titolo}» dal modello?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>
               </FinaleRiga>
               {finale === f.id && <FinaleForm mondo={mondo} missioni={altre} obiettivi={m.obiettivi} finale={f} proprietario={{ missione_id: m.id }}
                 onSalvato={(x) => { onMissione(x); setFinale(null); }} onAnnulla={() => setFinale(null)} />}

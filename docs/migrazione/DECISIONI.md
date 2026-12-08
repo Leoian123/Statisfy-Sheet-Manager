@@ -8352,3 +8352,26 @@ come concessioni di fonti nuove (organizzazione, rango, possedimento, contesto),
 sono catalogo e si costruiscono nel seme; le schede già nate non si convertono, D59), la stima nel tempo della
 sessione (6,5–9 ore in tre blocchi) e dodici domande per l'autore (§7: cinque di regola, sette di modello), ognuna con
 la raccomandazione. Nessuna scelta presa: si aspettano le risposte.
+
+## D513 — Le conferme nella pagina, ovunque
+
+D503 aveva portato dentro la pagina solo le conferme dello scontro; fuori restavano 55 `window.confirm` (difetto, nessuna
+domanda all'utente).
+
+- **Un pezzo solo.** `conferma(testo)` (`lib/conferma.ts`) apre la domanda e risolve vero con «Sì», falso con «No» o
+  Esc; la mostra `components/Conferme.tsx`, montato una volta in `App`, in basso al centro (`.conferma`,
+  `role="alertdialog"`). Il fuoco va su «No» e, chiusa la domanda, torna dove era. Una domanda nuova chiude quella
+  aperta con «No». Ogni chiamata è `await conferma(...)` al posto di `window.confirm(...)`, con il testo di prima
+  (gli a capo restano); i gestori che la chiamano diventano `async`.
+- **Le bozze.** `puoiLasciare` (`lib/bozze.ts`) accetta una conferma che risponde dopo e restituisce una promessa;
+  `lasciare()` del catalogo si attende (Comuni, Magia, Oggetti, Status).
+- Test: `tests/conferma.test.ts` (Sì, No, Esc, domanda che sostituisce, e nessun `confirm(` nativo in `src`);
+  `tests/scelta.test.ts` attende `puoiLasciare`.
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *Una barra comune in basso al centro*, non la domanda al posto del bottone come in D503 («Sì, esce» / «No» dentro
+  la plancia). Così ogni file cambia di una riga e i rami paralleli si uniscono facilmente. Alternativa: un bottone a
+  due tempi (`<BottoneConferma>`) al posto di ciascun bottone. Costo: le ~55 chiamate riscritte una per una.
+- *I bottoni dicono «Sì» e «No»* per tutte le domande. Alternativa: un secondo argomento con il verbo («Sì, elimina»).
+  Costo: `conferma(testo, si?)` e le chiamate che lo vogliono.
+- *Una domanda nuova annulla quella aperta*. Alternativa: metterle in coda. Costo: `lib/conferma.ts`.

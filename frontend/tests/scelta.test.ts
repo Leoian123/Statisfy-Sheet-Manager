@@ -91,13 +91,13 @@ test("senza localStorage, o se rifiuta, l'editor va avanti senza bozza", () => {
   assert.equal(uguali({ a: 1 }, { a: 2 }), false);
 });
 
-test("cambiare voce con modifiche non salvate chiede conferma", () => {
-  assert.equal(puoiLasciare(() => false), true, "nessuna modifica: si va");
+test("cambiare voce con modifiche non salvate chiede conferma", async () => {
+  assert.equal(await puoiLasciare(() => false), true, "nessuna modifica: si va");
   segnaModifiche("titoli:7", true);
-  assert.equal(puoiLasciare(() => false), false);
-  assert.equal(puoiLasciare(() => true), true);
-  assert.equal(puoiLasciare(() => false), true, "dopo la conferma non si chiede di nuovo");
+  assert.equal(await puoiLasciare(() => false), false);
+  assert.equal(await puoiLasciare(() => true), true);
+  assert.equal(await puoiLasciare(() => false), true, "dopo la conferma non si chiede di nuovo");
   segnaModifiche("a", true);
   segnaModifiche("a", false);
-  assert.equal(puoiLasciare(() => false), true);
+  assert.equal(await puoiLasciare(() => false), true);
 });

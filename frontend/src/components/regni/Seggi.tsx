@@ -8,6 +8,7 @@ import { chiConTipo, quando, testoDurata } from "../../lib/regniMaster";
 import { Win } from "../Win";
 import { Campo } from "../catalogo/Comuni";
 import { DurataLunga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, tuttiSeggi, useAzione, vociDi, type Dati } from "./Comuni";
+import { conferma } from "../../lib/conferma";
 
 type Poi = <T>(fn: () => Promise<T>, fatto?: string) => Promise<T | undefined>;
 
@@ -64,7 +65,7 @@ function SeggioDentro({ s, r, dati, poi, busy }: { s: Seggio; r: RegnoDettaglio;
             <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setModifica(true)}>Modifica il seggio</button>
             <span className="spacer" />
             <button type="button" className="btn danger rg-mini" disabled={busy} onClick={async () => {
-              if (!window.confirm(`Eliminare il seggio «${s.nome}»? Chi siede perde il suo titolo.`)) return;
+              if (!await conferma(`Eliminare il seggio «${s.nome}»? Chi siede perde il suo titolo.`)) return;
               const x = await poi(() => regniApi.eliminaSeggio(s.id));
               if (x) note(x.note, `Seggio «${s.nome}» eliminato.`);
             }}>Elimina</button>
@@ -111,7 +112,7 @@ function PropostaSuccessione({ s, dati, busy, onInsedia }: {
             onClick={async () => { if (await onInsedia(chiDa(chi), motivo.trim())) { setChi(""); setMotivo(""); setProp(null); } }}>
             {chi && chi === chiaveChi(s.occupante) ? "Rinnova il mandato" : "Insedia"}</button>
           {s.occupante && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Chi siede lo lascia e perde il titolo"
-            onClick={async () => { if (window.confirm(`Lasciare vuoto «${s.nome}»?`) && await onInsedia(null, motivo.trim())) { setMotivo(""); setProp(null); } }}>Lascia vuoto</button>}
+            onClick={async () => { if (await conferma(`Lasciare vuoto «${s.nome}»?`) && await onInsedia(null, motivo.trim())) { setMotivo(""); setProp(null); } }}>Lascia vuoto</button>}
         </div>
       </div>
     </div>

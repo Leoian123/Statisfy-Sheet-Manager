@@ -19,6 +19,7 @@ import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError, Loading } from "../Status";
 import { useToast } from "../Toast";
 import "../../styles/calendario.css";
+import { conferma } from "../../lib/conferma";
 
 const GIORNO = 86400;
 const GENERI = Object.keys(NOMI_GENERE) as GenereVoce[];
@@ -38,7 +39,7 @@ export function Porzioni() {
 
   const fatto = (p: Porzione | null) => { setModulo(null); if (p) setScelta(p.id); setNonce((n) => n + 1); };
   async function elimina(p: Porzione) {
-    if (!window.confirm(`Eliminare la porzione «${p.nome}»? Le voci restano: si toglie solo la porzione.`)) return;
+    if (!await conferma(`Eliminare la porzione «${p.nome}»? Le voci restano: si toglie solo la porzione.`)) return;
     try { await calendarioApi.eliminaPorzione(p.id); toast("CALENDARIO", [`Porzione «${p.nome}» eliminata.`]); setScelta(null); setNonce((n) => n + 1); }
     catch (e) { setErr(errorText(e)); }
   }

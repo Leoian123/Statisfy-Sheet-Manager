@@ -9,6 +9,7 @@ import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { contatori, nomeFile, righe, testoApplica } from "../../lib/importExport";
+import { conferma } from "../../lib/conferma";
 
 export function ImportExport() {
   const toast = useToast();
@@ -57,7 +58,7 @@ export function ImportExport() {
 
   async function applica() {
     if (!file || !rapporto) return;
-    if (!window.confirm(`${testoApplica(rapporto)} nel catalogo? Le voci si scrivono tutte insieme.`)) return;
+    if (!await conferma(`${testoApplica(rapporto)} nel catalogo? Le voci si scrivono tutte insieme.`)) return;
     setBusy(true);
     setErrore(null);
     try {

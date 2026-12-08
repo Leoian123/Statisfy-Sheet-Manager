@@ -13,6 +13,7 @@ import BarraSalva, { diverso } from "../BarraSalva";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
 import { Distanze } from "./Distanze";
+import { conferma } from "../../lib/conferma";
 
 export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
   dati: Dati; tit: string; pid: number | "nuovo" | null; onTit: (k: string) => void; onApri: (p: number | "nuovo" | null) => void;
@@ -144,7 +145,7 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
         <span className="spacer" />
         <button type="button" className="btn danger" disabled={busy} title="Per un errore: un possedimento conquistato passa di mano, non si elimina"
           onClick={async () => {
-            if (!window.confirm(`Eliminare «${p.nome}»? Per una conquista usa il passaggio di mano.`)) return;
+            if (!await conferma(`Eliminare «${p.nome}»? Per una conquista usa il passaggio di mano.`)) return;
             const ok = await run(async () => { await regniApi.eliminaPossedimento(p.id); return true; });
             if (ok) { toast("REGNI", [`«${p.nome}» eliminato.`]); onEliminato(); }
           }}>Elimina il possedimento</button>

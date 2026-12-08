@@ -10,6 +10,7 @@ import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Campo, altezza } from "../catalogo/Comuni";
 import { SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
+import { conferma } from "../../lib/conferma";
 
 const TIPI: { k: TipoPezzo; nome: string; title: string }[] = [
   { k: "forma_governo", nome: "Forme di governo", title: "Bonus e malus al dominio del regno" },
@@ -191,7 +192,7 @@ function MonetaDiContoBox({ dati, onCambiato }: { dati: Dati; onCambiato: () => 
   async function cambia() {
     if (scelta == null || !m) return;
     const nome = dati.voci.find((v) => v.id === scelta)?.nome ?? "la nuova moneta";
-    if (!window.confirm(`Fare di ${nome} la moneta di conto? I valori degli oggetti e i cambi dei regni si riscalano: il valore relativo di ogni cosa resta lo stesso.`)) return;
+    if (!await conferma(`Fare di ${nome} la moneta di conto? I valori degli oggetti e i cambi dei regni si riscalano: il valore relativo di ogni cosa resta lo stesso.`)) return;
     const x = await run(() => regniApi.impostaMonetaDiConto(scelta));
     if (x) { setM(x); onCambiato(); toast("REGNI", [`La moneta di conto è ${x.moneta?.nome ?? nome}.`, ...x.note]); }
   }

@@ -19,6 +19,7 @@ import {
 import { InlineError, Loading } from "../Status";
 import { ConcessioniEvento, EventoGiocatore, EventoMaster, type Scelta } from "./Eventi";
 import "../../styles/calendario.css";
+import { conferma } from "../../lib/conferma";
 
 const MODI: [Modo, string][] = [["mese", "Mese"], ["settimana", "Settimana"], ["agenda", "Agenda"]];
 const GENERI = Object.keys(NOMI_GENERE) as GenereVoce[];
@@ -113,7 +114,7 @@ export function VistaCalendario({ master, pgIniziale }: { master: boolean; pgIni
   const scegli = (g: Giorno) => { setCursore(g); };
 
   async function elimina(i: Innesco) {
-    if (!window.confirm(`Eliminare l'evento «${i.testo}»?`)) return;
+    if (!await conferma(`Eliminare l'evento «${i.testo}»?`)) return;
     try {
       if (master) await inneschiApi.elimina(i.id); else await calendarioApi.eliminaEvento(i.id);
       fatto();

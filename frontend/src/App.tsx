@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AppDataProvider, useAppData } from "./auth/AppData";
 import { ToastProvider } from "./components/Toast";
+import { Conferme } from "./components/Conferme";
 import { Loading, SysMsg } from "./components/Status";
 import { Win } from "./components/Win";
 import { AppShell, useCurrentCharId } from "./layout/AppShell";
@@ -39,6 +40,7 @@ export function App() {
     <AuthProvider>
       <ToastProvider>
         <Gate />
+        <Conferme />
       </ToastProvider>
     </AuthProvider>
   );

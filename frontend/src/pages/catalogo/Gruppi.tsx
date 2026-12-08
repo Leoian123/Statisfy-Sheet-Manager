@@ -10,6 +10,7 @@ import { Attesa, Campo, Elenco, Scelte, Scheda, useSezione, type Fai } from "../
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
+import { conferma } from "../../lib/conferma";
 
 const TITOLO = "Gruppi";
 const TIPI: { tipo: TipoPortatore; legenda: string }[] = [
@@ -89,7 +90,7 @@ function Modulo({ dati, gruppo, busy, errore, fai, chiudi, creato }: {
   }
 
   async function sciogli() {
-    if (!gruppo || !window.confirm(`Sciogliere «${gruppo.nome}»? Non viaggeranno più insieme. Il gruppo si archivia: la sua storia e i membri di allora restano, e si riporta fra gli attivi da Mondo → Organizzazioni.`)) return;
+    if (!gruppo || !await conferma(`Sciogliere «${gruppo.nome}»? Non viaggeranno più insieme. Il gruppo si archivia: la sua storia e i membri di allora restano, e si riporta fra gli attivi da Mondo → Organizzazioni.`)) return;
     const r = await fai(() => gruppiApi.sciogli(gruppo.id));
     if (r) { toast("GRUPPO", [`«${gruppo.nome}» sciolto e archiviato.`]); chiudi(); }
   }

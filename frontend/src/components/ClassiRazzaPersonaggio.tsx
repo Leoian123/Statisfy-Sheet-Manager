@@ -14,6 +14,7 @@ import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
+import { conferma as chiediConferma } from "../lib/conferma";
 
 type Aperto = { cosa: "classe" | "razza" | "proponi"; scelte: Scelta[]; tipo: TipoVoce } | null;
 
@@ -62,7 +63,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
            ...(r.creata ? [`«${nome}» è nata adesso nel catalogo, come abbozzo: completala in Mondo → Catalogo.`] : []), ...r.note], { gold: true });
   }
   async function togliClasse(k: ClassePosseduta) {
-    if (!window.confirm(`Togliere la classe «${k.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
+    if (!await chiediConferma(`Togliere la classe «${k.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => classiApi.togli(c.id, k.classe_id));
     if (!r) return;
     onChange(r.character);
@@ -77,7 +78,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
     if (r) onChange(r.character);
   }
   async function togliRazza() {
-    if (!c.razza || !window.confirm(`Togliere a ${c.name} la razza «${c.razza.nome}»? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
+    if (!c.razza || !await chiediConferma(`Togliere a ${c.name} la razza «${c.razza.nome}»? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const r = await run(() => razzeApi.delPg(c.id, null));
     if (!r) return;
     onChange(r.character);

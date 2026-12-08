@@ -13,6 +13,7 @@ import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
+import { conferma as chiediConferma } from "../lib/conferma";
 
 const AIUTO = "Ciò che il dio concede in modo vincolato vale finché il personaggio gli è devoto; il resto gli viene consegnato una volta, e resta suo.";
 
@@ -45,7 +46,7 @@ function Devozioni({ nome, devozioni, master, dai, togli }: {
     toast("DEVOZIONE", [`${nome} è devoto di «${dio?.nome ?? ""}».`, ...note], { gold: true });
   }
   async function via(d: Devozione) {
-    if (!window.confirm(`Togliere a ${nome} la devozione a «${d.nome}»? Smette di valere ciò che il dio concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
+    if (!await chiediConferma(`Togliere a ${nome} la devozione a «${d.nome}»? Smette di valere ciò che il dio concede in modo vincolato; ciò che gli ha consegnato resta.`)) return;
     const note = await run(() => togli(d.dio_id));
     if (note) toast("DEVOZIONE", [`${nome} non è più devoto di «${d.nome}».`, ...note]);
   }
