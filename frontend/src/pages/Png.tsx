@@ -25,6 +25,7 @@ import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/Sce
 import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
 import { AliasPng, StatusPng } from "../components/png/PersonePng";
+import { conferma } from "../lib/conferma";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
 const TABS: Tab[] = ["nuovo", "comparse", "in-blocco", "archivio", "preset", "controlla"];
@@ -58,8 +59,8 @@ export function Png() {
     <div className="png-page">
       <Tabs tabs={tabs} active={tab} onChange={(t) => vai(t)} label="Sezione PNG">
         {tab === "nuovo" && <Nuovo cat={cat} bozza={bozza} setBozza={setBozza} onSalvato={(id) => vai("archivio", id)} />}
-        {tab === "comparse" && <Comparse cat={cat} stato={comparse} setStato={setComparse} onApri={(b) => {
-          if (haScritto(bozza) && !window.confirm("Nella scheda Nuovo c'è un PNG con campi scritti a mano. Lo sostituisco con questa comparsa?")) return;
+        {tab === "comparse" && <Comparse cat={cat} stato={comparse} setStato={setComparse} onApri={async (b) => {
+          if (haScritto(bozza) && !await conferma("Nella scheda Nuovo c'è un PNG con campi scritti a mano. Lo sostituisco con questa comparsa?")) return;
           setBozza(b);
           vai("nuovo");
         }} />}

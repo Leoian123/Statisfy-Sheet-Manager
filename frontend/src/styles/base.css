@@ -269,6 +269,12 @@ textarea.input::-webkit-scrollbar-button { display: none; height: 0; }
   position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: max(20px, env(safe-area-inset-right, 0px));
   z-index: 20; max-width: min(420px, calc(100vw - 32px));
 }
+/* D513: la conferma nella pagina (components/Conferme.tsx), sopra il toast, al centro in basso. */
+.conferma {
+  position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+  z-index: 30; width: max-content; max-width: min(480px, calc(100vw - 32px));
+}
+.conferma > .sysmsg { background: var(--panel-2); border-color: var(--gold); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
 
 @keyframes sys-in { from { transform: translateY(6px); opacity: 0.4; } to { transform: none; opacity: 1; } }
 .anim-in { animation: sys-in .25s ease-out; }

@@ -15,6 +15,7 @@ import { PG_WIZARDS } from "../forge/wizardsPg";
 import { WORLD_WIZARDS } from "../forge/wizardsWorld";
 import { oggetto } from "../forge/wizardOggetto";
 import "../styles/forge.css";
+import { conferma } from "../lib/conferma";
 
 // Il wizard Oggetto (oggetti, pacchetto C) crea una definizione del catalogo degli oggetti (Mondo → Catalogo → Oggetti).
 export const WIZARDS: WizardDef[] = [...PG_WIZARDS, ...WORLD_WIZARDS, oggetto, ...MAGIC_WIZARDS];
@@ -101,8 +102,8 @@ export function Forgia() {
           extra={editId != null ? <p className="small muted">Stai modificando «{editing?.name ?? "voce della libreria"}»: «Salva le modifiche» riscrive questa voce, non ne crea una nuova.</p> : undefined}
           cancelTitle={editId != null ? "Scarta le modifiche e torna alla Forgia: la voce resta com'era" : undefined}
           setState={(s) => setDrafts((ds) => ({ ...ds, [key]: { ...s, dirty: true } }))}
-          onCancel={() => {
-            if (drafts[key]?.dirty && !window.confirm(editId != null ? `Scarto le modifiche a «${editing?.name ?? w.title}»? La voce resta com'era.`
+          onCancel={async () => {
+            if (drafts[key]?.dirty && !await conferma(editId != null ? `Scarto le modifiche a «${editing?.name ?? w.title}»? La voce resta com'era.`
               : `Scarto la bozza di «${w.title}»? Quello che hai scritto si perde.`)) return;
             setDrafts((ds) => { const n = { ...ds }; delete n[key]; return n; });
             setActive(null);
@@ -161,7 +162,7 @@ function Library({ meta, lib, setLib, kind, setKind, onChars, onEdit }: {
   const tabs = [{ key: "all" as const, label: "Tutto", count: lib.length }, ...meta.kinds.map((k) => ({ key: k.key, label: k.label, count: lib.filter((e) => e.kind === k.key).length }))];
 
   async function remove(e: ForgeEntry) {
-    if (!window.confirm(`Togliere «${e.name}» dalla libreria? Le assegnazioni già fatte ai PG restano.`)) return;
+    if (!await conferma(`Togliere «${e.name}» dalla libreria? Le assegnazioni già fatte ai PG restano.`)) return;
     setErr(null);
     try {
       await forgeApi.remove(e.id);

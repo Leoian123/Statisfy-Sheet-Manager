@@ -18,6 +18,7 @@ import { DurataLunga, Riga, SceltaId } from "../regni/Comuni";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { SceltaBersaglio, bersagliDa, useAzioneOrg, type Bersagli, type DatiOrg } from "./Comuni";
+import { conferma } from "../../lib/conferma";
 
 export function ReputazioneVista({ dati, pg, onPg }: { dati: DatiOrg; pg: number | null; onPg: (id: number | null) => void }) {
   const bersagli = bersagliDa(dati);
@@ -150,7 +151,7 @@ function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: B
   useEffect(carica, [carica]);
   const scattati = x?.inneschi.filter((i) => i.scattato > 0).length ?? 0;
   async function registra(i: Innesco) {
-    if (!window.confirm(`Registrare «${i.testo || "l'innesco"}»: ${PG_DI(i)} ${conSegno(DELTA_DI(i) * i.scattato)} verso ${i.bersaglio?.nome ?? "?"}?`)) return;
+    if (!await conferma(`Registrare «${i.testo || "l'innesco"}»: ${PG_DI(i)} ${conSegno(DELTA_DI(i) * i.scattato)} verso ${i.bersaglio?.nome ?? "?"}?`)) return;
     const r = await run(() => inneschiApi.registra(i.id));
     if (r) {
       carica(); onRegistrato();

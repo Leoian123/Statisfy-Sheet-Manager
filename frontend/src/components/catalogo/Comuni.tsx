@@ -13,6 +13,7 @@ import { Win } from "../Win";
 import { useToast } from "../Toast";
 import { catalogoApi } from "../../api/catalogo";
 import { BarraBlocco, Casella, CasellaTutti, useScelta as useSceltaRighe } from "../SceltaMultipla";
+import { conferma } from "../../lib/conferma";
 
 /** D495: dopo un cambio in blocco ogni sezione aperta si ricarica (le voci archiviate possono essere di più tipi). */
 const CAMBIO_IN_BLOCCO = "catalogo-in-blocco";
@@ -24,7 +25,7 @@ interface Voce { id: number; nome: string; alias: string[]; archiviata: boolean;
 const eAbbozzo = (v: Voce) => !!v.abbozzo || v.stato === "abbozzo";
 
 /** Prima di cambiare voce o chiudere la scheda: se il modulo ha modifiche non salvate, chiede (piano E). */
-export const lasciare = () => puoiLasciare((t) => window.confirm(t));
+export const lasciare = () => puoiLasciare(conferma);
 
 /** Quale voce è aperta, con i passaggi del piano B: «Salva e nuova» apre un modulo nuovo vuoto, «Duplica» un modulo
  *  nuovo con i pezzi di una voce. `chiaveNuova` cambia a ogni modulo nuovo, così il modulo riparte da capo. */
@@ -40,14 +41,14 @@ export function useScelta(setError: (e: string | null) => void) {
   return {
     scelta, modello, chiaveNuova: `nuova-${giro}`,
     /** dall'elenco, da «Nuova», dalla ✕: chiede se ci sono modifiche non salvate */
-    apri: (v: number | "nuova") => { if (lasciare()) vai(v); },
-    chiudi: () => { if (lasciare()) vai(null); },
+    apri: async (v: number | "nuova") => { if (await lasciare()) vai(v); },
+    chiudi: async () => { if (await lasciare()) vai(null); },
     /** dopo un salvataggio riuscito: niente da chiedere */
     creato: (id: number) => vai(id),
     /** torna a nessuna voce aperta, senza chiedere (chi chiama ha già chiesto) */
     azzera: () => vai(null),
     nuova: () => vai("nuova"),
-    duplica: (id: number) => { if (lasciare()) vai("nuova", id); },
+    duplica: async (id: number) => { if (await lasciare()) vai("nuova", id); },
   };
 }
 

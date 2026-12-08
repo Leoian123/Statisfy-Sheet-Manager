@@ -18,6 +18,7 @@ import { RigheInBlocco } from "../RigheInBlocco";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { RequisitiEditor, useAzioneOrg, type DatiOrg } from "./Comuni";
+import { conferma } from "../../lib/conferma";
 
 const chiudiBtn = (chiudi: () => void) => (
   <button className="btn ghost icon" type="button" aria-label="Chiudi" title="Chiudi" onClick={chiudi}>✕</button>
@@ -128,7 +129,7 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", ["Salvata."]); }
   }
   async function archivia() {
-    if (!org.archiviata && !window.confirm(`Archiviare «${org.nome}»? Non si propone più; membri e storia restano.`)) return;
+    if (!org.archiviata && !await conferma(`Archiviare «${org.nome}»? Non si propone più; membri e storia restano.`)) return;
     const o = await run(() => organizzazioniApi.modifica(org.id, { archiviata: !org.archiviata }));
     if (o) onFatto(o);
   }
@@ -192,7 +193,7 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome}: ${o.ranghi.find((x) => x.id === rid)?.nome ?? "senza rango"}.`]); }
   }
   async function esce(m: Membro) {
-    if (!window.confirm(`${m.nome} esce da «${org.nome}»?`)) return;
+    if (!await conferma(`${m.nome} esce da «${org.nome}»?`)) return;
     const o = await run(() => organizzazioniApi.esce(org.id, { tipo: m.tipo, id: m.id }));
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome} è uscito da «${org.nome}».`]); }
   }
@@ -256,7 +257,7 @@ function Ranghi({ org, seggi: tuttiISeggi, onFatto, onSeggio }: { org: Organizza
     if (s) { setNuovoSeggio(""); onSeggio(); toast("ORGANIZZAZIONI", [`Seggio «${nome}» creato: si lega a un rango con «Modifica».`]); }
   }
   async function togliSeggio(s: Seggio) {
-    if (!window.confirm(`Togliere il seggio «${s.nome}»? Chi siede perde il suo titolo; il rango che lo dava resta, senza seggio.`)) return;
+    if (!await conferma(`Togliere il seggio «${s.nome}»? Chi siede perde il suo titolo; il rango che lo dava resta, senza seggio.`)) return;
     const x = await run(() => regniApi.eliminaSeggio(s.id));
     if (x) { onSeggio(); toast("ORGANIZZAZIONI", [`Seggio «${s.nome}» tolto.`, ...x.note]); }
   }
@@ -274,7 +275,7 @@ function Ranghi({ org, seggi: tuttiISeggi, onFatto, onSeggio }: { org: Organizza
                   chips={<>{r.capo && <span className="chip gold">capo</span>}{r.guida && <span className="chip gold" title="Guida l'organizzazione (D508)">guida</span>}{r.seggio && <span className="chip violet" title={`Seggio «${r.seggio.nome}»`}>seggio</span>}</>}>
                   <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === r.id} onClick={() => setAperto(aperto === r.id ? null : r.id)}>Modifica</button>
                   <button type="button" className="btn ghost icon" aria-label={`Elimina il rango ${r.nome}`} title="Elimina" disabled={busy}
-                    onClick={() => { if (window.confirm(`Eliminare il rango «${r.nome}»? Chi lo ha resta senza rango.`)) fai(() => organizzazioniApi.eliminaRango(r.id), `Rango «${r.nome}» eliminato.`); }}>✕</button>
+                    onClick={async () => { if (await conferma(`Eliminare il rango «${r.nome}»? Chi lo ha resta senza rango.`)) fai(() => organizzazioniApi.eliminaRango(r.id), `Rango «${r.nome}» eliminato.`); }}>✕</button>
                 </Riga>
               </ul>
               {aperto === r.id && <RangoForm r={r} seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.modificaRango(r.id, b), `Rango «${b.nome ?? r.nome}» salvato.`)} />}

@@ -33,7 +33,7 @@ export function CategorieOggetti() {
   const aperta = typeof scelta === "number" ? dati.categorie.find((c) => c.id === scelta) ?? null : null;
   const nuova = scelta != null && typeof scelta === "object" ? scelta : null;
   const vai = (v: SceltaCat) => { setError(null); setScelta(v); if (v != null && typeof v === "object") setGiro((g) => g + 1); };
-  const apri = (v: SceltaCat) => { if (lasciare()) vai(v); };
+  const apri = async (v: SceltaCat) => { if (await lasciare()) vai(v); };
   return (
     <div className="ab-pagina">
       <AlberoCategorie categorie={dati.categorie} scelta={typeof scelta === "number" ? scelta : null} onScegli={apri}

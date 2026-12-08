@@ -18,6 +18,7 @@ import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError, SysMsg } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
+import { conferma } from "../lib/conferma";
 
 /* Nel menu «Dai talento»: la rarità a cui lo possiede parte da quella della definizione */
 const DELLA_DEFINIZIONE = "=";
@@ -88,7 +89,7 @@ export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
     if (r) onEsito(r);
   }
   async function togli(t: TalentoPosseduto) {
-    if (!window.confirm(`Togliere «${t.nome}» a ${nome}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta, bonus compresi.`)) return;
+    if (!await conferma(`Togliere «${t.nome}» a ${nome}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta, bonus compresi.`)) return;
     const r = await run(() => talentiApi.togli(tipo, id, t.talento_id));
     if (!r) return;
     onEsito(r);

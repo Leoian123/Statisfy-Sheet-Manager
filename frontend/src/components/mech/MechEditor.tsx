@@ -15,6 +15,7 @@ import { aggiungiAbbozzo, gruppoStatus, idStatus, registraStatus, rifStatus } fr
 import { aggiungiVoce, chiaveDi, citabili, fuoriCatalogo, nomeVoce, opzioniVoci, registraVoci, rifVoce, unisci } from "../../lib/vociMech";
 import { SceltaRicerca, type Crea } from "../SceltaRicerca";
 import { effectLine } from "./summary";
+import { conferma } from "../../lib/conferma";
 
 /** Che abilità si sta descrivendo: decide il `tipo` dei modelli e la formula di partenza. */
 export type MechKindHint = "incantesimo" | "miracolo" | "skill" | "passiva";
@@ -659,14 +660,14 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
   registraVoci(voci);                   // e delle altre voci (D368)
   const edit = (fn: (m: Mech) => void) => { if (!m) return; const n = clone(m); fn(n); onChange(n); };
 
-  const pick = (t: MechTemplate) => {
-    if (m && m.effetti?.length && !window.confirm(`Sostituire la meccanica attuale con il modello «${t.nome}»?`)) return;
+  const pick = async (t: MechTemplate) => {
+    if (m && m.effetti?.length && !await conferma(`Sostituire la meccanica attuale con il modello «${t.nome}»?`)) return;
     onChange(fromTemplate(t, kindHint, stripTemplateCosts));
     if (kindHint === "miracolo" && t.miracolo) onPotenza?.(t.miracolo.potenza_a, t.miracolo.potenza_b);
     setGallery(false);
   };
-  const scratch = () => {
-    if (m && m.effetti?.length && !window.confirm("Ricominciare da zero? La meccanica attuale si perde.")) return;
+  const scratch = async () => {
+    if (m && m.effetti?.length && !await conferma("Ricominciare da zero? La meccanica attuale si perde.")) return;
     onChange(blankMech(kindHint));
     setGallery(false);
   };
@@ -690,8 +691,8 @@ export function MechEditor({ value, onChange, vocab, kindHint, lockKind, stripTe
       {!aggiunta && <div className="mc-bar">
         <button type="button" className="btn" aria-expanded={gallery} onClick={() => setGallery(!gallery)}>Parti da un modello</button>
         <button type="button" className="btn" onClick={scratch}>{m ? "Ricomincia da zero" : "Da zero"}</button>
-        {m && !required && <button type="button" className="btn ghost" onClick={() => {
-          if (window.confirm("Togliere la meccanica? L'abilità resta solo testo.")) onChange(null);
+        {m && !required && <button type="button" className="btn ghost" onClick={async () => {
+          if (await conferma("Togliere la meccanica? L'abilità resta solo testo.")) onChange(null);
         }}>Togli la meccanica</button>}
       </div>}
       {!aggiunta && gallery && <Gallery templates={vocab.templates} onPick={pick} onClose={() => setGallery(false)} />}

@@ -8,6 +8,7 @@ import { orologioApi } from "../../api/missioni";
 import { DataGioco, erroreData } from "../DataGioco";
 import { numero, quando, testoDurata } from "../../lib/regniMaster";
 import { DurataLunga, Riga, SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
+import { conferma } from "../../lib/conferma";
 
 /** Di chi sono (D358: gli inneschi unici, filtrati per chi li possiede): un'organizzazione o un vassallaggio. */
 type Di = Proprietario & { tipo: "organizzazione" | "vassallaggio" };
@@ -52,7 +53,7 @@ export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco
                   <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === i.id} onClick={() => setAperto(aperto === i.id ? null : i.id)}>Modifica</button>
                   <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => fai(() => inneschiApi.modifica(i.id, { attivo: !i.attivo }))}>{i.attivo ? "Ferma" : "Riattiva"}</button>
                   <button type="button" className="btn ghost icon" aria-label="Elimina l'innesco" title="Elimina" disabled={busy}
-                    onClick={() => { if (window.confirm("Eliminare l'innesco?")) fai(() => inneschiApi.elimina(i.id), "Innesco eliminato."); }}>✕</button>
+                    onClick={async () => { if (await conferma("Eliminare l'innesco?")) fai(() => inneschiApi.elimina(i.id), "Innesco eliminato."); }}>✕</button>
                 </Riga>
               </ul>
               {aperto === i.id && <InnescoForm i={i} dati={dati} contratto={contratto} busy={busy} onAnnulla={() => setAperto(null)}

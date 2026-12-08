@@ -24,6 +24,7 @@ import { RigheInBlocco } from "../RigheInBlocco";
 import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
+import { conferma } from "../../lib/conferma";
 
 /* ---------------- i dati intorno: chi c'è, le voci del catalogo ---------------- */
 export interface Opz { id: number; nome: string }
@@ -662,7 +663,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
         {p.obiettivi.map((o) => (
           <ObiettivoRiga key={o.id} o={o} modifica={aperta} pieno={pieno && aperta} busy={busy}
             onPatch={(b) => aggiorna(() => missioniApi.modificaObiettivo(o.id, b))}
-            onTogli={pieno && aperta ? () => { if (window.confirm(`Togliere l'obiettivo «${o.testo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); } : undefined} />
+            onTogli={pieno && aperta ? async () => { if (await conferma(`Togliere l'obiettivo «${o.testo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); } : undefined} />
         ))}
         {aperta && <NuovoObiettivo busy={busy} onAggiungi={(b) => aggiorna(() => missioniApi.obiettivo({ partecipazione_id: p.id, ...b }))} />}
       </div>
@@ -681,7 +682,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
               {pieno && aperta && <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={finaleAperto === f.id}
                 title="Committente (lo eredita qualcuno), tempo che resta, condizioni, ricompense" onClick={() => setFinaleAperto(finaleAperto === f.id ? null : f.id)}>Modifica</button>}
               {pieno && aperta && <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli il finale ${f.titolo}`} title="Togli"
-                onClick={() => { if (window.confirm(`Togliere il finale «${f.titolo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>}
+                onClick={async () => { if (await conferma(`Togliere il finale «${f.titolo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>}
             </FinaleRiga>
             {pieno && mondo && finaleAperto === f.id && (
               <FinaleForm mondo={mondo} missioni={missioni} obiettivi={p.obiettivi} finale={f} proprietario={{ partecipazione_id: p.id }}
@@ -709,7 +710,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
           <span className="xs muted">Aperta da {durataBreve(p.secondi_trascorsi)} di gioco</span><span className="spacer" />
           <button type="button" className="btn danger tv-mini" disabled={busy} title="Toglie la partecipazione con i suoi obiettivi e finali: serve a correggere un'apertura sbagliata"
             onClick={async () => {
-              if (!window.confirm(`Annullare la partecipazione di ${nomeEntita(p.titolare)} a «${m.titolo}»? Se ne vanno i suoi obiettivi, i suoi finali e ciò che concedeva.`)) return;
+              if (!await conferma(`Annullare la partecipazione di ${nomeEntita(p.titolare)} a «${m.titolo}»? Se ne vanno i suoi obiettivi, i suoi finali e ciò che concedeva.`)) return;
               const r = await run(() => missioniApi.annulla(p.id));
               if (r) { toast("MISSIONI", [`Partecipazione di ${nomeEntita(p.titolare)} annullata.`]); if ("id" in r) onMissione(r as Missione); }
             }}>Annulla la partecipazione</button>

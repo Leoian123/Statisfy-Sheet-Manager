@@ -23,6 +23,7 @@ import { dettaglioDio, dettaglioSfera, elencoAlias, giudizioDi, originario, prop
 import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa } from "../../lib/statisticheFonte";
 import { bonusDa, bozzaConcDa, erroreConcessioni, righeConcDa, senzaId } from "../../lib/titoli";
+import { conferma } from "../../lib/conferma";
 
 type Vista = "sfere" | "dei";
 
@@ -40,7 +41,7 @@ export function Magia() {
   const dioModello = vista === "dei" && sc.modello != null ? dati.dei.find((g) => g.id === sc.modello) ?? null : null;
   const attive = dati.sfere.filter((s) => !s.archiviata).length, attivi = dati.dei.filter((g) => !g.archiviata).length;
   return (
-    <Tabs label="Magia" active={vista} onChange={(v) => { if (!lasciare()) return; setVista(v); sc.azzera(); }}
+    <Tabs label="Magia" active={vista} onChange={async (v) => { if (!await lasciare()) return; setVista(v); sc.azzera(); }}
           tabs={[{ key: "sfere", label: "Sfere", count: attive }, { key: "dei", label: "Dei e domini", count: attivi }]}>
       <div className="ab-pagina">
         {vista === "sfere"
@@ -312,7 +313,7 @@ function genitoreDi(dati: SezMagia, dio: DioDef | null): string {
 /** D156: archivia (o ripristina) il dio o il dominio, poi propone di fare lo stesso con l'altro; decide il Master. */
 async function archiviaConProposta(dati: SezMagia, fai: Fai<SezMagia>, cosa: "dio" | "dominio", id: number, archivia: boolean) {
   const proposta = propostaArchivio(cosa, id, archivia, dati.dei, dati.domini);
-  const anche = !!proposta && window.confirm(proposta.testo);
+  const anche = !!proposta && await conferma(proposta.testo);
   const r = await fai(() => (cosa === "dio" ? catalogoApi.archiviaDio(id, archivia) : catalogoApi.archiviaDominio(id, archivia)));
   if (r && anche && proposta) {
     await fai(() => (cosa === "dio" ? catalogoApi.archiviaDominio(proposta.id, archivia) : catalogoApi.archiviaDio(proposta.id, archivia)));

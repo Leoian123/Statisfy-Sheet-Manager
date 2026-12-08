@@ -12,6 +12,7 @@ import { statusApi, type StatusDef, type TipoPortatore } from "../api/status";
 import type { Character, Maledizione } from "../api/types";
 import { maledizioniDelCatalogo, primaRiga, tipMaledizione } from "../lib/maledizioni";
 import { InlineError } from "./Status";
+import { conferma } from "../lib/conferma";
 
 interface Props {
   chi: { tipo: TipoPortatore; id: number };
@@ -85,7 +86,7 @@ export function MaledizioniPortatore({ chi, lista: data, master, onReload }: Pro
             {(m.effetti.length > 0 || m.concede.length > 0) && <span className="chip good" title={tipMaledizione(m, master)}>effetti</span>}
             {master && m.id != null && (() => { const id = m.id; return (
               <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${m.nome}`}
-                title="Togli la maledizione (il Master può sempre)" onClick={() => { if (window.confirm(`Togliere la maledizione «${m.nome}»?`)) fai(() => statusApi.rimuovi(id)); }}>✕</button>
+                title="Togli la maledizione (il Master può sempre)" onClick={async () => { if (await conferma(`Togliere la maledizione «${m.nome}»?`)) fai(() => statusApi.rimuovi(id)); }}>✕</button>
             ); })()}
           </li>
         ))}</ul>
