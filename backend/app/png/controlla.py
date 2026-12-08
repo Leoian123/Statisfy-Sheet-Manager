@@ -44,6 +44,8 @@ SEZIONI = {"Taratura": "claude/Taratura_PNG_e_Giocatori.txt", "Sistema_PNG": "Si
            "Status Sociale": "Sistema_Status_Sociale.txt", "Progressione": "Progressione_Personaggio_Completo.txt",
            "Sistema_Narrativo": "Sistema_Narrativo_Completo.txt"}
 OP_ELENCO = {"solo", "togli", "aggiungi"}
+# I PNG già scritti che i preset devono saper produrre (D515, P-8: stavano in backend/png/, accanto ai file YAML)
+PROVE = Path(__file__).resolve().parent / "prove.yaml"
 
 
 def _sezioni(rel: str) -> int | None:
@@ -198,26 +200,19 @@ def _nota(e: Esito, dove: str, c: str) -> None:
                 e.errore(dove, f"{a} §{m[1]}: la sezione non esiste ({rel} ne ha {n})")
 
 
-def _commenti(e: Esito, f) -> None:
-    if isinstance(f, D.Preset):
-        for dove, c in f.note():
-            _nota(e, dove, c)
-        return
-    for riga, c in sorted(getattr(f, "commenti", {}).items()):
-        if riga not in f.intestazioni:
-            _nota(e, f"{f.rel}:{riga}", c)
+def _commenti(e: Esito, f: D.Preset) -> None:
+    for dove, c in f.note():
+        _nota(e, dove, c)
 
 
 def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
     """I preset (D515): chiavi e valori di ognuno, FONTE e PROPOSTA, nulla scritto a mano che sia derivato, fasce,
     eredità, regole, regni e zone; poi ogni ruolo composto con ogni età e ogni razza."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     e = Esito()
     for x in cat.errori_lettura:
         e.errore(x.split(":")[0], x)
     reg = cat.regole.dati or {}
-    if isinstance(cat.regole, D.File):
-        _commenti(e, cat.regole)
     for p in cat.preset:
         _commenti(e, p)
         _derivati(e, p, p.dati)
@@ -300,7 +295,7 @@ def _luogo_di(s: dict, cat: D.Catalogo | None = None) -> dict:
 
 
 def controlla_schede(schede: list[dict], cat: D.Catalogo | None = None) -> Esito:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     e = Esito()
     visti: dict[tuple, str] = {}
     for s in schede:
@@ -313,10 +308,20 @@ def controlla_schede(schede: list[dict], cat: D.Catalogo | None = None) -> Esito
     return e
 
 
+class _Dove:
+    """Dove sta ciò che si controlla, per una scheda: il suo nome."""
+
+    def __init__(self, rel: str):
+        self.rel = rel
+
+    def dove(self, *p) -> str:
+        return self.rel
+
+
 def _scheda(e: Esito, s: dict, cat: D.Catalogo, visti: dict) -> None:
     nome = s.get("nome", "?")
     dove = f"scheda {s.get('id') or nome}"
-    f = D.File(rel=dove, dati=s)
+    f = _Dove(dove)
     _derivati(e, f, {k: v for k, v in s.items() if k not in ("stato", "stato_iniziale")})
     p = s.get("provenienza") or {}
     ritocchi = " ".join(p.get("ritocchi") or []).lower()
@@ -350,8 +355,8 @@ def _scheda(e: Esito, s: dict, cat: D.Catalogo, visti: dict) -> None:
 # Prove sui PNG già scritti
 # ---------------------------------------------------------------------------------------------------------------
 def prove(cat: D.Catalogo | None = None) -> list[dict]:
-    cat = cat or D.catalogo()
-    p = D.RADICE / "prove.yaml"
+    cat = D.serve(cat)
+    p = PROVE
     if not p.exists():
         return []
     out = []
@@ -417,7 +422,7 @@ def _esito(pr: dict, esito: str, dettagli: list[str], note: list[str] | None = N
 
 
 def controlla(schede: list[dict] | None = None, cat: D.Catalogo | None = None) -> dict:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     p = controlla_preset(cat)
     s = controlla_schede(schede or [], cat)
     pr = prove(cat)

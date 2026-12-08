@@ -92,9 +92,9 @@ Anche Deniel (110 invece di 109) ed Eric (Saggezza 129) hanno punti in più. Il 
 - Una domanda sul regolamento risolta può diventare una **questione delle regole decisa** (Area Master) con la risposta come decisione.
 - Al massimo 20 richieste in attesa per giocatore e 100 messaggi per richiesta.
 
-## PNG (`backend/png/`, 23/11/2026) — tutte PROPOSTE, da confermare
-L'elenco completo, riga per riga, lo stampa `python -m app.png controlla` (da `backend/`): ogni commento `PROPOSTA` dei
-preset è un avviso. Le più importanti:
+## PNG (preset del catalogo, 23/11/2026; da D515 voci del catalogo e regole `png_…`) — tutte PROPOSTE, da confermare
+L'elenco completo, riga per riga, lo mostra Mondo → PNG → Controlla: ogni fonte `PROPOSTA` dei preset è un avviso
+(i file YAML citati qui sotto sono diventati preset e regole, D515). Le più importanti:
 1. **Modello dei numeri** (`regole.yaml`, `modello_numeri_png: creatura`): Vita e danno dei PNG con le formule delle
    creature di Combat.txt, rarità Comune. Corporatura = taglia. Addestramento: nessuno (non combatte), improvvisato
    (danno ×0,5), addestrato (×1), veterano (×1 e 1-2 abilità). L'alternativa `personaggio` (statistiche da PG secondo

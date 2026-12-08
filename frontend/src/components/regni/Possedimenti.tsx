@@ -110,9 +110,9 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
   const [err, setErr] = useState<string | null>(null);
   const { busy, run, toast } = useAzione();
   useEffect(() => { regniApi.possedimento(pid).then(setP).catch((e) => setErr(errorText(e))); }, [pid]);
-  const aggiorna = async (fn: () => Promise<Possedimento>, fatto: string) => {
+  const aggiorna = async (fn: () => Promise<Possedimento & { note?: string[] }>, fatto: string) => {
     const x = await run(fn);
-    if (x) { setP(x); onCambiato(); toast("REGNI", [fatto]); }
+    if (x) { setP(x); onCambiato(); toast("REGNI", [fatto, ...(x.note ?? [])], { gold: !!x.note?.length }); }
     return !!x;
   };
   const chiudiBtn = <button type="button" className="btn ghost icon" aria-label="Chiudi la scheda" title="Chiudi" onClick={chiudi}>✕</button>;

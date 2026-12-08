@@ -8,7 +8,7 @@ che cosa, calendario. Che cosa c'è oggi e che cosa è aperto: [docs/STATO_PRODO
 |---|---|
 | `backend/` | API FastAPI + SQLite (SQLAlchemy, revisioni Alembic in `backend/migrations/`). Un modulo per sistema in `backend/app/`; le formule pure in `backend/app/rules.py`, il motore in `backend/app/engine.py` |
 | `frontend/` | App React + Vite + TypeScript |
-| `backend/png/` | Preset dei PNG (YAML da ritoccare a mano): vedi `backend/png/LEGGIMI.md` |
+| `backend/app/png/` | Il motore dei PNG; i preset sono voci del catalogo (Mondo → Catalogo → Preset): vedi `backend/app/png/LEGGIMI.md` |
 | `docs/STATO_PRODOTTO.md` | Stato del prodotto: che cosa c'è, qualità, dati veri, che cosa è aperto |
 | `docs/API.md` | Contratto API fra frontend e backend |
 | `docs/migrazione/DECISIONI.md` | Le decisioni dell'autore (D1–…) e le scelte tecniche |
@@ -67,4 +67,4 @@ Sono solo per lo sviluppo locale.
 - Ricreare un database di prova con i dati di esempio: `STATISFY_DB_URL=sqlite:///C:/percorso/prova.db backend/.venv/Scripts/python -m app.seed --reset` (da `backend/`). Senza `STATISFY_DB_URL`, o su un file `.db` della cartella `backend`, il comando si ferma; sul DB vero serve il flag esplicito `--anche-il-db-vero` (scelta 5350)
 - Riscrivere il catalogo di partenza (`backend/app/seme/catalogo.json`) dopo una modifica al seed: `.venv/Scripts/python -m scripts.seme_json` (da `backend/`)
 - Mockup (archivio di riferimento visivo, le regole vere sono solo nel backend): `python mockup/serve.py`
-- Controllo dei preset dei PNG e prove sui PNG già scritti: `backend/.venv/Scripts/python -m app.png controlla` (da `backend/`)
+- Controllo dei preset dei PNG e prove sui PNG già scritti: Mondo → PNG → Controlla (i test le girano sul database di prova)

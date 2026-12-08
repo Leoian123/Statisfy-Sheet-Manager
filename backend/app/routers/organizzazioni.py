@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from .. import gruppi, memo
+from .. import fonti_mondo, gruppi, memo
 from .. import organizzazioni as OR
 from .. import status_istanze as SI
 from ..accesso import pg_visibile
@@ -229,7 +229,7 @@ def entra(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     _fai(db, OR.entra, db, r, p, rango_id=data.rango_id, forza=data.forza)
     _dopo(db, r, p)
     db.commit()
-    return OR.per_api(db, r)
+    return {**OR.per_api(db, r), "note": fonti_mondo.note_raccolte(db)}  # D515: ciò che è stato consegnato
 
 
 @router.patch("/{oid}/membri", dependencies=master)
@@ -238,7 +238,7 @@ def rango_del_membro(oid: int, data: MembroIn, db: Session = Depends(get_db)):
     p = _fai(db, OR.risolvi_portatore, db, data.model_dump())
     _fai(db, OR.imposta_rango, db, r, p, data.rango_id)
     db.commit()
-    return OR.per_api(db, r)
+    return {**OR.per_api(db, r), "note": fonti_mondo.note_raccolte(db)}
 
 
 class Portatore(BaseModel):
@@ -278,7 +278,7 @@ def esce(oid: int, data: MembroIn, db: Session = Depends(get_db)):
         raise HTTPException(404, f"{SI.nome_di(p)} non è in «{r.voce.nome}».")
     _dopo(db, r, p)
     db.commit()
-    return OR.per_api(db, r)
+    return {**OR.per_api(db, r), "note": fonti_mondo.note_raccolte(db)}
 
 
 # ---------------------------------------------------------------- i ranghi

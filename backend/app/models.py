@@ -2784,8 +2784,8 @@ class Regno(Base):
     moneta (un oggetto) e il baratto (D311: `baratto` vero è una scelta del regno; nessuna moneta e nessun baratto =
     moneta non definita, che vale la corona di Valeria). Popoli, culti (`regno_culto`, D314: il maggioritario emerge
     dalla quota più alta), mercato, cambi, relazioni, seggi e possedimenti stanno nelle loro tabelle. `opportunita` (D291) = il testo che il giocatore legge alla creazione.
-    `chiave` = la chiave stabile con cui i file del generatore dei PNG (`backend/png/preset/luoghi/regni.yaml`)
-    indicano il regno per ciò che è solo loro (nomi, fasce…), come `dio.chiave` per le bozze della Forgia.
+    `chiave` = la chiave stabile con cui il motore dei PNG indica il regno (D289; i preset lo indicano per id,
+    `preset_ambito.regno_id`, D515), come `dio.chiave` per le bozze della Forgia.
 
     **D329–D332 (revisione 0070): la tabella è l'organizzazione.** Regni, party, associazioni e casati sono la stessa
     entità con un **tipo** (`tipo_id`, una voce `tipo_organizzazione` con i suoi flag: app/organizzazioni.py); il nome

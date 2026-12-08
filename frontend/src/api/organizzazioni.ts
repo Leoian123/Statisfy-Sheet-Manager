@@ -4,6 +4,9 @@
 // possedimenti, relazioni) restano nelle rotte `/api/regni`. Le viste del giocatore hanno il loro client.
 import { request } from "./client";
 
+/** D515: le consegne delle fonti del mondo che il cambio ha portato («Marta riceve «Trattare»»). */
+export type Consegne = { note: string[] };
+
 const enc = encodeURIComponent;
 const O = "/organizzazioni";
 
@@ -66,12 +69,12 @@ export const organizzazioniApi = {
   modificaTipo: (id: number, b: TipoCorpo) => request<TipoOrg>("PATCH", `${O}/tipi/${enc(id)}`, b),
   requisitiTipo: (id: number, righe: RequisitoIn[]) => request<Requisito[]>("PUT", `${O}/tipi/${enc(id)}/requisiti`, righe),
   // i membri (D330, D331)
-  entra: (id: number, b: MembroCorpo) => request<Organizzazione>("POST", `${O}/${enc(id)}/membri`, b),
+  entra: (id: number, b: MembroCorpo) => request<Organizzazione & Consegne>("POST", `${O}/${enc(id)}/membri`, b),
   /** D495: lo stesso rango a più membri; tutto o niente, un evento nella storia. */
   membriInBlocco: (id: number, membri: { tipo: TipoMembro; id: number }[], rango_id: number | null) =>
     request<Organizzazione & { in_blocco: { cambiati: number; nomi: string[]; testo: string } }>("PATCH", `${O}/${enc(id)}/membri/in-blocco`, { membri, rango_id }),
-  rango: (id: number, b: MembroCorpo) => request<Organizzazione>("PATCH", `${O}/${enc(id)}/membri`, b),
-  esce: (id: number, b: { tipo: TipoMembro; id: number }) => request<Organizzazione>("POST", `${O}/${enc(id)}/membri/esce`, b),
+  rango: (id: number, b: MembroCorpo) => request<Organizzazione & Consegne>("PATCH", `${O}/${enc(id)}/membri`, b),
+  esce: (id: number, b: { tipo: TipoMembro; id: number }) => request<Organizzazione & Consegne>("POST", `${O}/${enc(id)}/membri/esce`, b),
   // i ranghi (D330)
   creaRango: (id: number, b: RangoCorpo & { nome: string }) => request<Organizzazione>("POST", `${O}/${enc(id)}/ranghi`, b),
   modificaRango: (rid: number, b: RangoCorpo) => request<Organizzazione>("PATCH", `${O}/ranghi/${enc(rid)}`, b),

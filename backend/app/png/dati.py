@@ -7,33 +7,28 @@ regno, un tipo di possedimento, un possedimento, un altro preset). Fra due prese
 più specifico (`componi.applicabili`). L'«aspetto» (Ruolo, Età, Razza…) è un'etichetta, un dato: serve a nominare lo
 strato e a elencare i preset da scegliere, mai a decidere un caso.
 
-Due fonti danno gli stessi preset, nella forma del file di partenza `app/seme/preset.json` (i riferimenti per nome):
-- **il database** (`app/preset.py`, `per_motore`): è quella che usano le rotte;
-- **i file YAML** di `backend/png/` (`catalogo()`, costruiti da `da_yaml`), finché ci sono (P-8): ogni valore sa da
-  quale riga viene e quale commento ha accanto (FONTE o PROPOSTA).
+I preset vengono dal **database** (`app/preset.py`, `per_motore`, l'adattatore) nella forma del file di partenza
+`app/seme/preset.json` (i riferimenti per nome, con gli id accanto). Si scrivono in Catalogo › Preset (`app/preset.py`)
+o con l'import JSON del catalogo; i file YAML di prima non ci sono più (D515, P-8). FONTE e PROPOSTA di ogni valore
+stanno nel campo `fonti` del preset, per percorso («rose.vuole», «livello»).
 
-Le **chiavi** con cui le rotte e le schede di oggi indicano un preset («fabbro», «alba-chiara») si ricavano dal nome in
-un punto solo (`chiave`, `slug`), come la creazione al volo di D6: il motore le tratta come segni opachi. Nessun valore
+Le rotte e lo schermo indicano i preset per id (P-6); dentro il motore un preset ha ancora una **chiave** ricavata dal
+nome in un punto solo (`chiave`, `slug`), un segno opaco con cui le schede già nate dicono la loro provenienza. Nessun valore
 derivato vive qui: Vita, danno, scala di potere e punti di level up si leggono da `app.rules`.
 """
 from __future__ import annotations
 
-import os
 import re
 import unicodedata
 from copy import deepcopy
-from dataclasses import dataclass, field, replace
-from functools import lru_cache
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
-import yaml
-
-RADICE = Path(os.environ.get("STATISFY_PNG_DIR") or Path(__file__).resolve().parents[2] / "png")
 DOCUMENTI = Path(__file__).resolve().parents[3] / "statisfy"
 
 # ---------------------------------------------------------------------------------------------------------------
-# Schema: le chiavi ammesse per ogni genere di file. Una chiave fuori schema è un errore (di solito un refuso).
+# Schema: le chiavi ammesse in un preset. Una chiave fuori schema è un errore (di solito un refuso).
 # ---------------------------------------------------------------------------------------------------------------
 ROSE = ["vuole", "teme", "difetto", "forestieri", "prezzo", "vita", "tratti", "intercalare"]
 ELENCHI = ["dove", "sa", "dicerie", "puo_dare", "no_tipici", "malizia", "segni", "limiti", "usanze", "capacita",
@@ -52,30 +47,6 @@ GRADI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 STRATO = {"rose", *ELENCHI, *TESTI, "corporatura", "addestramento", "profilo", "mestiere", "ricchezza", "conta",
           "atteggiamento", "canone"}
-SCHEMA = {
-    "ruoli": STRATO | {"eredita", "livello", "varianti_razza"},
-    "variante": STRATO | {"richiede_motivo"},
-    "eta": STRATO | {"anni", "livello"},
-    "razze": STRATO | {"nome_nei_documenti", "dove_vive", "longevita", "fase_della_vita", "numeri",
-                       "conta_per_i_suoi", "nomi", "tacciono"},
-    "regole": {"modello_numeri_png", "rarita_png", "corporatura", "addestramento", "profilo", "arma_modello_personaggio",
-               "longevita", "gente_comune_max", "livello", "primo_contatto", "tetto_atteggiamento", "scena",
-               "affinita", "conta", "difetti", "motivi_no", "malizia", "ricchezza", "valute", "ranghi_mestiere",
-               "dettaglio", "promozione", "anni_massimi"},
-    "insediamenti": {"abitanti", "voci", "esempio"},
-    # D289 (revisione 0067): nome, capitale, moneta, culto e popoli sono l'identità del regno e stanno nel database
-    # (app/regni.py, `per_generatore`); il file tiene solo ciò che è del generatore, con la chiave del regno
-    "regni": {"conta", "fascia_gente_comune", "fasce_ruoli", "nomi"},
-    "zone": {"nome", "fonte", "regno", "insediamento", "forestieri", "affinita_iniziale", "luoghi", "usanze", "prezzi",
-             "nomi_usati"},
-}
-OBBLIGATORI = {
-    "ruoli": ["descrizione", "livello"],
-    "eta": ["descrizione", "anni", "livello"],
-    "razze": ["dove_vive", "longevita", "tacciono"],
-}
-# D515: le chiavi del campo `dati` di un preset del catalogo. Una sola lista per tutti i preset (risposta 6: nessun
-# tipo): lo strato (sopra) e i campi che il motore legge da qualunque preset si applichi.
 CAMPI_PRESET = STRATO | {
     "anni", "livello", "livello_da_anni", "livello_tetto", "longevita", "fase_della_vita", "nomi", "tacciono",
     "dove_vive", "nome_nei_documenti", "conta_per_i_suoi", "conta_nel_regno", "abitanti", "voci", "esempio",
@@ -93,135 +64,6 @@ ARMA_MODELLO_PERSONAGGIO = "Comune"
 DERIVATI = {"Vita", "Mana", "Stamina", "danno", "Danno", "hp", "mp", "sp", "HP", "MP", "SP", "difesa"}
 
 
-@dataclass
-class File:
-    """Un file YAML letto: dati, riga di ogni chiave e commento di ogni riga."""
-    rel: str
-    dati: Any
-    righe: dict[tuple, int] = field(default_factory=dict)
-    commenti: dict[int, str] = field(default_factory=dict)
-    intestazioni: set[int] = field(default_factory=set)   # righe fatte solo di commento (spiegazioni, non note)
-
-    def riga(self, *percorso) -> int | None:
-        p = tuple(percorso)
-        while p:
-            if p in self.righe:
-                return self.righe[p]
-            p = p[:-1]
-        return None
-
-    def dove(self, *percorso) -> str:
-        r = self.riga(*percorso)
-        return f"{self.rel}:{r}" if r else self.rel
-
-    def nota(self, *percorso) -> str:
-        """FONTE o PROPOSTA scritta accanto alla chiave (o sulla chiave che la contiene)."""
-        p = tuple(percorso)
-        while p:
-            r = self.righe.get(p)
-            if r and self.commenti.get(r):
-                return self.commenti[r]
-            p = p[:-1]
-        return ""
-
-
-def _commento(riga: str) -> str:
-    """Testo dopo il primo # che non sta fra virgolette doppie ed è preceduto da uno spazio (o a inizio riga)."""
-    dentro = False
-    for i, ch in enumerate(riga):
-        if ch == '"':
-            dentro = not dentro
-        elif ch == "#" and not dentro and (i == 0 or riga[i - 1] in " \t"):
-            return riga[i + 1:].strip()
-    return ""
-
-
-def _righe(nodo, percorso: tuple, out: dict) -> None:
-    if isinstance(nodo, yaml.MappingNode):
-        for k, v in nodo.value:
-            p = percorso + (k.value,)
-            out[p] = k.start_mark.line + 1
-            _righe(v, p, out)
-    elif isinstance(nodo, yaml.SequenceNode):
-        for i, v in enumerate(nodo.value):
-            p = percorso + (i,)
-            out[p] = v.start_mark.line + 1
-            _righe(v, p, out)
-
-
-def leggi(percorso: Path) -> File:
-    testo = percorso.read_text(encoding="utf-8")
-    rel = percorso.relative_to(RADICE).as_posix()
-    f = File(rel=rel, dati=yaml.safe_load(testo) or {})
-    nodo = yaml.compose(testo)
-    if nodo is not None:
-        _righe(nodo, (), f.righe)
-    righe = testo.splitlines()
-    f.commenti = {i + 1: c for i, r in enumerate(righe) if (c := _commento(r))}
-    f.intestazioni = {i + 1 for i, r in enumerate(righe) if r.lstrip().startswith("#")}
-    return f
-
-
-# ---------------------------------------------------------------------------------------------------------------
-# I file YAML così come sono (letti finché ci sono, P-8): la materia prima di `da_yaml`
-# ---------------------------------------------------------------------------------------------------------------
-@dataclass
-class Cartelle:
-    regole: File
-    eta: dict[str, File]
-    ruoli: dict[str, File]
-    razze: dict[str, File]
-    insediamenti: File
-    regni: File
-    zone: File
-    errori_lettura: list[str]
-
-
-def _cartella(nome: str, errori: list[str]) -> dict[str, File]:
-    out = {}
-    for p in sorted((RADICE / "preset" / nome).glob("*.yaml")):
-        try:
-            out[p.stem] = leggi(p)
-        except yaml.YAMLError as e:
-            errori.append(f"{p.relative_to(RADICE).as_posix()}: YAML non valido — {e}")
-    return out
-
-
-def _uno(rel: str, errori: list[str]) -> File:
-    p = RADICE / rel
-    try:
-        return leggi(p)
-    except FileNotFoundError:
-        errori.append(f"{rel}: file mancante")
-    except yaml.YAMLError as e:
-        errori.append(f"{rel}: YAML non valido — {e}")
-    return File(rel=rel, dati={})
-
-
-def _firma() -> tuple:
-    """Data di modifica di tutti i file: se uno cambia, il catalogo si rilegge (ritocchi a caldo)."""
-    return tuple(sorted((str(p), p.stat().st_mtime_ns) for p in RADICE.rglob("*.yaml")))
-
-
-@lru_cache(maxsize=4)
-def _carica(firma: tuple) -> Cartelle:
-    errori: list[str] = []
-    return Cartelle(
-        regole=_uno("regole.yaml", errori),
-        eta=_cartella("eta", errori), ruoli=_cartella("ruoli", errori), razze=_cartella("razze", errori),
-        insediamenti=_uno("preset/luoghi/insediamenti.yaml", errori),
-        regni=_uno("preset/luoghi/regni.yaml", errori),
-        zone=_uno("preset/luoghi/zone.yaml", errori),
-        errori_lettura=errori,
-    )
-
-
-def leggi_file() -> Cartelle:
-    """I file YAML di `backend/png/` come sono."""
-    return _carica(_firma())
-
-
-# l'identità di un regno: viene dal database, mai dai file (D289)
 IDENTITA_REGNO = ("id", "nome", "capitale", "moneta", "culto", "popoli")
 # Gli elenchi di Taratura (risposta 11): {chiave delle regole di prima: (elenco del preset, etichetta degli spunti)}
 TARATURA = {"difetti": ("difetto", "Difetto (Taratura §2)"),
@@ -267,8 +109,7 @@ class Preset:
         self.gruppi: dict[str, list[dict]] = {}   # i pezzi da pescare per gruppo (il «Veterano», risposta 4)
         self.abilita: list[dict] = []             # i pezzi che sono abilità, fuori dal mestiere: {id, nome, grado}
         self.chiave: str = chiave(self.nome)
-        self._origine = rec.get("_origine")
-        self.rel = (self._origine[0].rel if self._origine else f"preset «{self.nome}»")
+        self.rel = f"preset «{self.nome}»"
         self.dati = self._strato(rec)
 
     def _strato(self, rec: dict) -> dict:
@@ -310,17 +151,12 @@ class Preset:
             return f"razza {razze[0] if razze else self.chiave}"
         return f"{self.aspetto.lower()} {self.chiave}" if self.aspetto else self.nome.lower()
 
-    def _mappa(self, p: tuple) -> tuple:
-        return self._origine[1](tuple(p)) if self._origine else tuple(p)
-
     def dove(self, *p) -> str:
-        if self._origine:
-            return self._origine[0].dove(*self._mappa(p))
+        """Da dove viene un valore: il preset («preset «Fabbro»»)."""
         return self.rel
 
     def nota(self, *p) -> str:
-        if self._origine:
-            return self._origine[0].nota(*self._mappa(p))
+        """FONTE o PROPOSTA scritta per il percorso (o per quello che lo contiene), dal campo `fonti`."""
         q = list(map(str, p))
         while q:
             n = self.fonti.get(".".join(q))
@@ -498,10 +334,9 @@ def da_preset(preset: list[dict], regole: Any, *, mondo: dict | None = None, err
                     spunti=dict(spunti or {}), razze_id=razze_id, dal_database=dal_database)
 
 
-def catalogo(mondo: dict | None = None) -> Catalogo:
-    """I preset dai file YAML (finché ci sono, P-8), con lo stesso modello del database; con `mondo`
-    (app/regni.per_generatore) i regni sono quelli del database (D289). Le rotte leggono il database
-    (`app/preset.py`, `per_motore`)."""
-    from . import da_yaml
-    f = leggi_file()
-    return da_preset(da_yaml.costruisci(f)["preset"], f.regole, mondo=mondo, errori=f.errori_lettura)
+def serve(cat: Catalogo | None) -> Catalogo:
+    """Il catalogo del motore, che chi chiama deve dare (dal database, `app/preset.per_motore`): i file YAML di una
+    volta non ci sono più (P-8)."""
+    if cat is None:
+        raise ValueError("Serve il catalogo dei preset (app/preset.per_motore).")
+    return cat

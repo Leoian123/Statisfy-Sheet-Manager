@@ -38,9 +38,10 @@ def _msg(ex: Exception) -> str:
 
 
 def strati_per_id(db: Session, r: dict[str, Any], cat) -> dict[str, str]:
-    """**Gli strati di un PNG indicati per id** (D515, P-4) come le chiavi del generatore: `ruolo_id` ed `eta_id` sono
-    preset, `razza_id` una razza, `regno_id` un regno; `possedimento_id` dà il regno, il tipo di luogo e la zona che
-    la riga non scrive. Un id che non indica niente è un rifiuto."""
+    """**Gli strati di un PNG indicati per id** (D515, P-4, P-6) come le chiavi del generatore: `ruolo_id` ed `eta_id`
+    sono preset, `razza_id` una razza, `regno_id` un regno, `insediamento_id` un tipo di possedimento;
+    `possedimento_id` (o `zona_id`, che non colloca il PNG) dà il regno, il tipo di luogo e la zona che la riga non
+    scrive. Un id che non indica niente è un rifiuto. Le rotte di Mondo › PNG (`/api/png/componi`, `nuovo`, `comparse`) lo usano allo stesso modo."""
     from ..models import Possedimento, Voce
     from ..png import dati as D
     out: dict[str, str] = {}
@@ -60,10 +61,17 @@ def strati_per_id(db: Session, r: dict[str, Any], cat) -> dict[str, str]:
         if r["regno_id"] not in regni:
             raise CreaNonValido(f"regno_id {r['regno_id']}: il regno non ha una chiave dei preset.")
         out["regno"] = regni[r["regno_id"]]
-    if r.get("possedimento_id") is not None:
-        p = db.get(Possedimento, r["possedimento_id"])
+    if r.get("insediamento_id") is not None:
+        k = next((k for p in cat.preset for (g, k), (_, i) in zip(p.ambiti, p.ambiti_id)
+                  if g == "insediamento" and i == r["insediamento_id"]), None)
+        if k is None:
+            raise CreaNonValido(f"insediamento_id {r['insediamento_id']}: nessun preset per questo tipo di luogo.")
+        out["insediamento"] = k
+    campo = "possedimento_id" if r.get("possedimento_id") is not None else "zona_id"
+    if r.get(campo) is not None:
+        p = db.get(Possedimento, r[campo])
         if p is None:
-            raise CreaNonValido(f"possedimento_id {r['possedimento_id']}: non trovato.")
+            raise CreaNonValido(f"{campo} {r[campo]}: non trovato.")
         zona = D.slug(p.nome)
         if not (r.get("zona") or r.get("regno") or "regno" in out):
             if zona in (cat.zone.dati or {}):
@@ -72,7 +80,7 @@ def strati_per_id(db: Session, r: dict[str, Any], cat) -> dict[str, str]:
                 out["regno"] = regni[p.regno_id]
         v = db.get(Voce, p.tipo_id)
         tipo = D.chiave(v.nome) if v is not None else None
-        if not r.get("insediamento") and tipo in cat.tipi_luogo and "zona" not in out:
+        if not (r.get("insediamento") or "insediamento" in out) and tipo in cat.tipi_luogo and "zona" not in out:
             out["insediamento"] = tipo
     return out
 

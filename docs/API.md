@@ -563,16 +563,24 @@ Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
 - `GET /api/issues` → `{id, title, text, sev: "bad"|"warn", resolved: bool, decision: str|null}[]`; `PATCH /api/issues/{id}` `{resolved?, decision?}`
 
 ## Sezione PNG (`/api/png`, solo master)
-Preset YAML in `backend/png/` (vedi `backend/png/LEGGIMI.md`), codice in `backend/app/png/`. Le schede sono righe di
+Preset come voci del catalogo (D515: `/api/preset`, Mondo → Catalogo → Preset; vedi `backend/app/png/LEGGIMI.md`),
+motore in `backend/app/png/` che li legge dal database. Niente file YAML né `python -m app.png` (blocco 3, P-8). Le
+rotte lavorano **per id** (P-6); le chiavi di prima valgono ancora e un id vince sulla chiave. Le schede sono righe di
 `npcs`: nome e livello nelle colonne, il resto in `scheda`. Vita e danno non si salvano mai.
-- `GET /api/png/catalogo` → `{ruoli, eta, razze: {nome, descrizione, eredita}[], regni: {nome /* la chiave */, titolo, regno_id}[], insediamenti, zone, modello_numeri}`.
-  D289 (revisione 0067): `regno` nelle rotte del generatore è la chiave del regno (`regno.chiave`); l'identità
-  (nome, capitale, moneta, culto, popoli) arriva dal database, il file `regni.yaml` tiene solo conta, fasce e nomi.
-- `POST /api/png/componi` `{ruolo, eta?, razza?, regno?, insediamento?, zona?, ritocchi?: string[]}` → `{strati, campi: {campo: {valore, da, dove, nota}}, elenchi, atteggiamento: {frequenze, storia}, canone, motivo_richiesto, avvisi, errori}` (422 se uno strato non esiste)
-- `GET /api/png/confronta/{ruolo}?regno&insediamento` → varianti di razza: solo ciò che cambia rispetto all'umano
+- `GET /api/png/catalogo` → `{ruoli, eta, razze: {id, chiave, preset_id, nome, descrizione, eredita_id}[], regni:
+  {id /* l'organizzazione */, chiave, nome}[], insediamenti: {id /* il tipo di possedimento */, chiave, nome}[], zone:
+  {id /* il possedimento */, chiave, nome, regno, insediamento}[], modello_numeri}`. Di una razza `id` è la razza del
+  catalogo, di un ruolo e di un'età il preset. D289: l'identità dei regni arriva dal database.
+- Gli strati per id: `{ruolo_id, eta_id?, razza_id?, regno_id?, insediamento_id?, zona_id?, ritocchi?}` (oppure le
+  chiavi `ruolo`, `eta`, `razza`, `regno`, `insediamento`, `zona`). `zona_id` è il possedimento di una zona scritta:
+  porta regno e tipo di luogo ma non colloca il PNG (per collocarlo c'è `possedimento_id`). 422 senza ruolo.
+- `POST /api/png/componi` `{…strati}` → `{strati, campi: {campo: {valore, da, dove, nota}}, elenchi, atteggiamento: {frequenze, storia}, canone, motivo_richiesto, avvisi, errori}` (422 se uno strato non esiste)
+- `GET /api/png/confronta/{ruolo_id}?regno_id&insediamento_id` → varianti di razza: solo ciò che cambia rispetto
+  all'umano (nell'editor dei preset, scheda «Varianti di razza»)
 - `POST /api/png/nuovo` `{…strati, seme?, nome?, livello?, genere?, campi?: {vuole…contraddizione, voce, perche_qui}, ritratto?: {descrizione, immagini}, salva?: bool, partita?}` → `{scheda, avvisi, errori, composizione, combattimento, seme, npc?}`; 422 con il testo degli errori se la composizione chiede un motivo. I campi scritti a mano vincono su quelli pescati; con `salva` crea il PNG come scheda (bozza) con lo stato della partita. È lo stesso percorso del wizard PNG della Forgia (`kind: "npcs"`, bozza con gli stessi campi più `storia` e `knows`/`debts`), che salva una scheda completa
 - Immagini del ritratto: al più 6, data URL `image/jpeg|png|webp` già ridotte dal browser (lato lungo 512 px), al più 300 kB ciascuna
-- `POST /api/png/comparse` `{regno?, insediamento?, zona?, quante: 1-30, ruoli?, seme?, salva?}` → `{comparse: {nome, ruolo, razza, eta, livello, tratto, difetto, atteggiamento, voce, provenienza}[], seme, avvisi, npc?}`
+- `POST /api/png/comparse` `{regno_id?, insediamento_id?, zona_id? (o le chiavi), quante: 1-30, ruoli_id?: [id] (o
+  `ruoli`), seme?, salva?}` → `{comparse: {nome, ruolo, razza, eta, livello, tratto, difetto, atteggiamento, voce, provenienza}[], seme, avvisi, npc?}`
 - `GET /api/png/schede?luogo=valeria/alba-chiara` → `Npc[]` con scheda
 - `POST /api/png/in-blocco` (D496, `app/routers/crea_in_blocco.py`) `{png: [{rif, ruolo, eta?, razza?, regno?+insediamento? |
   zona?, ritocchi?, nome?, livello?, genere?, seme?, campi?, possedimento_id?}], persone: [{rif, nome, nota?}],
@@ -1924,6 +1932,30 @@ personaggio (salvo `limite_consegne`). Le concessioni arrivano e si allineano qu
 - `GET /api/fonti/rami/vocabolario` → `{skill: [{deriva_da_id, nome, categoria_id, x, rami}], categorie:
   [{categoria_id, nome}], tipi_fonte: [{tipo, nome, stati, vincolata_proposta}], fonti: [{tipo, id, nome, concede}],
   regole}`.
+- **Le consegne arrivano a schermo** (blocco 3): `POST /api/organizzazioni/{oid}/membri`, `PATCH …/membri`,
+  `POST …/membri/esce`, `PATCH /api/png/schede/{id}` (con `possedimento_id`), `PUT /api/png/schede/{id}/si-trova` e
+  `PATCH /api/regni/possedimenti/{pid}` (il tipo) rendono anche `note: string[]`, le consegne che il cambio ha portato
+  («Marta riceve «Trattare»»; vuoto se nessuna). Le raccoglie `fonti_mondo.cambio`, le legge `fonti_mondo.note_raccolte`.
+
+## I preset dei PNG (`/api/preset`, D515 blocco 3, P-6; solo master)
+
+L'editor di Mondo → Catalogo → Preset. Un preset è una voce del catalogo (tipo `preset`); tutto per id.
+
+- `GET /api/preset` → `{preset: Preset[], etichette, spunti: [{id, nome, etichette: [id]}], pezzi (abilità, oggetti,
+  status fra cui scegliere, `{id, nome, tipo}`), ambiti: [{id | regno_id | possedimento_id, nome, tipo}], telaio: {rose, elenchi, testi, scale,
+  statistiche, atteggiamenti, gradi, campi, conta, mestiere}}`. `Preset = {id, nome, alias, descrizione, archiviata,
+  stato, aspetto_id, aspetto, eredita_id, eredita, base, dati, fonti: {campo: "FONTE …"|"PROPOSTA …"}, pezzi: [{voce_id,
+  nome, tipo, elenco, modo: "aggiungi"|"solo"|"togli", gruppo, peso, probabilita, grado_min, grado_max, quantita_min,
+  quantita_max}], ambiti: [{voce_id?, regno_id?, possedimento_id?, nome}], nati}`.
+- `POST /api/preset` `{nome, descrizione?, aspetto_id?, eredita_id?, base?, dati?, fonti?, pezzi?, ambiti?}` → 201
+  `{id, note, …come GET}`; `PATCH /api/preset/{id}` (solo i campi presenti; `pezzi` e `ambiti` si mandano interi) →
+  `{id, note, …}`. `dati`: i campi dello strato (fasce, scale, testi, `nomi`, `gruppi: {nome: righe da pescare (0–50)
+  | null}`, …); un campo sconosciuto → 422 con il suggerimento, un valore derivato (Vita, danno, Mana) → 422. Un pezzo
+  `{nome}` senza `voce_id` crea al volo lo spunto (D6). `eredita` che fa un giro → 422. Il salvataggio passa dal
+  controllo del motore: un errore del preset → 422, i suoi avvisi in `note`. Pezzi: spunto, abilità, oggetto, status (al
+  più 400); ambiti: razza, tipo di possedimento, preset, organizzazione, possedimento (al più 10).
+- `POST /api/preset/{id}/archivia` e `/ripristina` → `{id, …come GET}`. Un preset archiviato non si applica a chi nasce;
+  nulla si cancella. 404 «Preset non trovato.».
 
 ## Istanza personale delle abilità concesse e status come fonte (D81)
 
@@ -3240,7 +3272,7 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 ## Le persone dopo il tavolo (D508, revisione 0125; solo Master salvo dove detto)
 
 - **Dove si trova** (separato da «Vive a», `possedimento_id`): `PUT /api/png/schede/{id}/si-trova` `{possedimento_id:
-  int | null}` → `{npc}`. PNG o possedimento che non c'è → 404. `Npc.si_trova = {id, nome} | null`.
+  int | null}` → `{npc, note}` (D515: le consegne del luogo). PNG o possedimento che non c'è → 404. `Npc.si_trova = {id, nome} | null`.
 - **La sorte** è uno status del catalogo: «In custodia», «In arresto», «Fuggito» (neutri, perenni, senza flag), dati e
   tolti a un PNG con le rotte di sempre (`POST /api/status/portatori/npc/{id}`, `DELETE /api/status/istanze/{id}`).
 - **Gli altri nomi:** `POST /api/png/schede/{id}/alias` `{nome}` → 201 `{npc, alias: {id, nome}}` (nome uguale al

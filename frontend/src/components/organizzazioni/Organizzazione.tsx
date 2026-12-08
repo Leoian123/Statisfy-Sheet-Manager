@@ -191,16 +191,16 @@ function Membri({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; on
     const [t, n] = chi.split(":");
     if (!t || !n) return;
     const o = await run(() => organizzazioniApi.entra(org.id, { tipo: t as TipoMembro, id: Number(n), rango_id: rango, forza }));
-    if (o) { onFatto(o); setChi(""); setForza(false); toast("ORGANIZZAZIONI", ["Entrato."]); }
+    if (o) { onFatto(o); setChi(""); setForza(false); toast("ORGANIZZAZIONI", ["Entrato.", ...o.note], { gold: o.note.length > 0 }); }
   }
   async function cambiaRango(m: Membro, rid: number | null) {
     const o = await run(() => organizzazioniApi.rango(org.id, { tipo: m.tipo, id: m.id, rango_id: rid }));
-    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome}: ${o.ranghi.find((x) => x.id === rid)?.nome ?? "senza rango"}.`]); }
+    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome}: ${o.ranghi.find((x) => x.id === rid)?.nome ?? "senza rango"}.`, ...o.note], { gold: o.note.length > 0 }); }
   }
   async function esce(m: Membro) {
     if (!await conferma(`${m.nome} esce da «${org.nome}»?`)) return;
     const o = await run(() => organizzazioniApi.esce(org.id, { tipo: m.tipo, id: m.id }));
-    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome} è uscito da «${org.nome}».`]); }
+    if (o) { onFatto(o); toast("ORGANIZZAZIONI", [`${m.nome} è uscito da «${org.nome}».`, ...o.note]); }
   }
   const membri = ordinaMembri(org.membri, org.ranghi);
   const opz: [TipoMembro, Opz[]][] = [["pg", dati.pg], ["npc", dati.npc], ["creatura", dati.creature]];

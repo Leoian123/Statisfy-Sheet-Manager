@@ -316,7 +316,7 @@ def applicabili(cat: D.Catalogo, scelti: list[D.Preset], contesto: dict[str, set
 
 def componi(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi: list | dict | None = None,
             cat: D.Catalogo | None = None) -> Composizione:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     rf = cat.ruoli.get(ruolo)
     if rf is None:
         raise ErroreStrato(f"ruolo «{ruolo}» sconosciuto (ci sono: {', '.join(cat.ruoli)})")

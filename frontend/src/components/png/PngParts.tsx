@@ -2,10 +2,10 @@
    Ogni valore composto porta lo strato che l'ha deciso; file, riga e FONTE/PROPOSTA stanno nel tooltip. */
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { errorText } from "../../api/client";
-import { pngApi, type Campo, type Catalogo, type Combattimento, type Composizione, type Immagine, type Ritratto, type Scheda, type Strati } from "../../api/png";
+import { pngApi, type Campo, type Catalogo, type Combattimento, type Composizione, type Immagine, type Ritratto, type Scheda, type Strati, type StratoScelta } from "../../api/png";
 import {
   ATT_LABEL, ATT_TONE, ATTEGGIAMENTI, RITRATTO_LATO, RITRATTO_MAX, RITRATTO_QUALITA, SETTE, SETTE_HELP, SETTE_LABEL, aggiungiImmagine,
-  iniziali, maiuscola, misureRidotte, nomeStrato, parola, principale, ritrattoPrincipale, togliImmagine, tipoNota, tonoStrato,
+  conStrato, idStrato, iniziali, maiuscola, misureRidotte, nomeStrato, parola, principale, ritrattoPrincipale, togliImmagine, tipoNota, tonoStrato,
 } from "../../lib/png";
 import { TipRow } from "../TipRow";
 import "../../styles/png.css";
@@ -60,24 +60,28 @@ export function RigaCampo({ label, campo, children }: { label: string; campo: Ca
 /* ---------------- strati ---------------- */
 interface StratiProps { value: Strati; onChange: (s: Strati) => void; cat: Catalogo; idp?: string }
 
-/** Ruolo, età, razza, luogo (zona, oppure regno e insediamento) e ritocchi liberi. */
+/** Ruolo, età, razza, luogo (zona, oppure regno e insediamento) e ritocchi liberi. D515 (P-6): ogni scelta è per id
+ *  (`conStrato`); la chiave accanto resta per chi legge solo quella (la Forgia). */
 export function StratiForm({ value, onChange, cat, idp }: StratiProps) {
   const auto = useId();
   const id = idp ?? auto;
   const [riga, setRiga] = useState("");
-  const set = (k: keyof Strati, v: string) => onChange({ ...value, [k]: v });
-  const zona = cat.zone.find((z) => z.nome === value.zona);
+  const scegli = (k: "ruolo" | "eta" | "razza" | "regno" | "insediamento" | "zona", v: string) => onChange(conStrato(value, cat, k, v ? Number(v) : null));
+  const zonaId = value.zona_id != null || value.zona ? idStrato(cat.zone, value.zona_id, value.zona) : null;
+  const zona = cat.zone.find((z) => z.id === zonaId);
   function aggiungi() {
     const t = riga.trim();
     if (!t || value.ritocchi.includes(t) || value.ritocchi.length >= 20) return;
     onChange({ ...value, ritocchi: [...value.ritocchi, t.slice(0, 120)] });
     setRiga("");
   }
-  const sel = (k: "ruolo" | "eta" | "razza", label: string, opts: { nome: string; descrizione: string | null }[]) => (
+  const sel = (k: "ruolo" | "eta" | "razza" | "regno" | "insediamento", label: string, opts: StratoScelta[], disabled = false, valore?: number | null) => (
     <label className="png-f">
       <span className="label">{label}</span>
-      <select className="input" id={`${id}-${k}`} value={value[k]} onChange={(e) => set(k, e.target.value)}>
-        {opts.map((o) => <option key={o.nome} value={o.nome} title={o.descrizione ?? undefined}>{maiuscola(parola(o.nome))}</option>)}
+      <select className="input" id={`${id}-${k}`} disabled={disabled}
+              value={String(valore !== undefined ? valore ?? "" : idStrato(opts, value[`${k}_id`], value[k]) ?? "")}
+              onChange={(e) => scegli(k, e.target.value)}>
+        {opts.map((o) => <option key={o.chiave} value={o.id ?? ""} title={o.descrizione ?? undefined}>{o.nome}</option>)}
       </select>
     </label>
   );
@@ -89,26 +93,13 @@ export function StratiForm({ value, onChange, cat, idp }: StratiProps) {
         {sel("razza", "Razza", cat.razze)}
         <label className="png-f">
           <span className="label">Zona</span>
-          <select className="input" value={value.zona ?? ""} onChange={(e) => {
-            const z = cat.zone.find((x) => x.nome === e.target.value);
-            onChange({ ...value, zona: e.target.value, regno: z ? "" : value.regno || "valeria", insediamento: z ? "" : value.insediamento || "villaggio" });
-          }}>
-            {cat.zone.map((z) => <option key={z.nome} value={z.nome}>{z.titolo ?? z.nome}</option>)}
+          <select className="input" value={zonaId ?? ""} onChange={(e) => scegli("zona", e.target.value)}>
+            {cat.zone.map((z) => <option key={z.chiave} value={z.id ?? ""}>{z.nome}</option>)}
             <option value="">Nessuna: scelgo regno e taglia</option>
           </select>
         </label>
-        <label className="png-f">
-          <span className="label">Regno</span>
-          <select className="input" disabled={!!zona} value={zona ? zona.regno : value.regno ?? ""} onChange={(e) => set("regno", e.target.value)}>
-            {cat.regni.map((r) => <option key={r.nome} value={r.nome}>{r.titolo ?? r.nome}</option>)}
-          </select>
-        </label>
-        <label className="png-f">
-          <span className="label">Insediamento</span>
-          <select className="input" disabled={!!zona} value={zona ? zona.insediamento : value.insediamento ?? ""} onChange={(e) => set("insediamento", e.target.value)}>
-            {cat.insediamenti.map((r) => <option key={r} value={r}>{r === "citta" ? "Città" : maiuscola(r)}</option>)}
-          </select>
-        </label>
+        {sel("regno", "Regno", cat.regni, !!zona, zona ? idStrato(cat.regni, null, zona.regno) : undefined)}
+        {sel("insediamento", "Insediamento", cat.insediamenti, !!zona, zona ? idStrato(cat.insediamenti, null, zona.insediamento) : undefined)}
       </div>
       <div className="png-f">
         <label className="label" htmlFor={`${id}-rit`}>Ritocchi</label>

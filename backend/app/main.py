@@ -32,6 +32,7 @@ from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import catalogo_json as rotte_catalogo_json
 from .routers import voci as rotte_voci
 from .routers import fonti as rotte_fonti
+from .routers import preset as rotte_preset
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
 from .routers import organizzazioni as rotte_organizzazioni
@@ -134,6 +135,7 @@ app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali 
 app.include_router(rotte_rettifiche.router)  # D225: la rettifica del Master
 app.include_router(rotte_missioni.router)  # D244–D255: le missioni
 app.include_router(rotte_fonti.router)  # D515: le concessioni di ogni fonte per tipo e id, e i rami proposti
+app.include_router(rotte_preset.router)  # D515 (P-6): i preset dei PNG nel catalogo
 app.include_router(rotte_regni.pubblico)  # D291, D308: ciò che ogni utente sa dei regni (prima delle rotte del Master)
 app.include_router(rotte_regni.router)  # D289–D308: i regni
 app.include_router(rotte_avvisi_combinazione.pubblico)  # D490: gli avvisi che valgono creando un PG

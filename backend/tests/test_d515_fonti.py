@@ -154,6 +154,27 @@ def test_senza_fonti_del_mondo_che_concedono_nulla_si_legge(client):
         db.rollback()
 
 
+def test_le_rotte_dei_cambi_restituiscono_le_consegne(client, master):
+    """Blocco 3: entrare, cambiare rango, «Vive a», «Si trova a» e il tipo del possedimento rendono `note`."""
+    casa = citta(client, master, "Approdo")["id"]
+    with SessionLocal() as db:
+        trattare, vicoli = _skill(db, "Trattare"), _skill(db, "Vicoli")
+        g = _gilda(db)
+        CN.imposta(db, g.voce_id, [{"oggetto_id": trattare}])
+        CN.imposta(db, CN.fonte_per(db, "possedimento", casa), [{"oggetto_id": vicoli, "vale_se": "si_trova"}])
+        n = _png(db, "Marta")
+        db.commit()
+        gid, nid = g.voce_id, n.id
+    r = _ok(client.post(f"/api/organizzazioni/{gid}/membri", json={"tipo": "npc", "id": nid}, headers=master))
+    assert any("Trattare" in x for x in r["note"])
+    r = _ok(client.post(f"/api/organizzazioni/{gid}/membri/esce", json={"tipo": "npc", "id": nid}, headers=master))
+    assert r["note"] == []
+    r = _ok(client.put(f"/api/png/schede/{nid}/si-trova", json={"possedimento_id": casa}, headers=master))
+    assert any("Vicoli" in x for x in r["note"])
+    r = _ok(client.put(f"/api/png/schede/{nid}/si-trova", json={"possedimento_id": None}, headers=master))
+    assert r["note"] == []
+
+
 # ---------------------------------------------------------------- la rotta di ogni fonte
 
 def test_le_concessioni_si_scrivono_per_tipo_e_id(client, master):

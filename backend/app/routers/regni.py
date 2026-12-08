@@ -276,7 +276,8 @@ def modifica_possedimento(pid: int, body: dict = Body(...), db: Session = Depend
     campi = _campi(body, PossedimentoModifica)
     p = _fai(RG.modifica_possedimento, db, pid, **campi)
     db.commit()
-    return RG.possedimento_api(db, p, storia_=True)
+    from .. import fonti_mondo  # D515: ciò che il tipo nuovo consegna a chi ci vive
+    return {**RG.possedimento_api(db, p, storia_=True), "note": fonti_mondo.note_raccolte(db)}
 
 
 @router.post("/possedimenti/{pid}/passaggio")

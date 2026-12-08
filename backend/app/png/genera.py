@@ -126,7 +126,7 @@ def nuovo(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi=None, seme: in
           usati: set[str] | None = None, evita: dict | None = None, cat: D.Catalogo | None = None) -> dict:
     """Compone, pesca, compila una scheda semplificata. Non salva niente: lo fa chi chiama.
     `evita` = {"difetto": {...}, "intercalare": {...}} per non ripetere voce e difetto nella stessa scena."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     c = componi(ruolo, eta, razza, luogo, ritocchi, cat)
     if c.errori:
         return {"scheda": None, "errori": c.errori, "avvisi": c.avvisi, "composizione": vista(c)}
@@ -298,7 +298,7 @@ def comparse(luogo: dict, quante: int, ruoli: list[str] | None = None, seme: int
              usati: set[str] | None = None, cat: D.Catalogo | None = None) -> dict:
     """Righe per riempire una scena: atteggiamenti dalle frequenze di Taratura §3 (al più un ben disposto se sono
     tre o più), voce e difetto che non si ripetono."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     seme = seme if seme is not None else random.SystemRandom().randrange(1, 2**31)
     rng = random.Random(seme)
     scena = cat.regole.dati.get("scena") or {}
@@ -349,7 +349,7 @@ def stat_automatica(livello: int) -> int:
 
 
 def profilo_numerico(s: dict, cat: D.Catalogo | None = None) -> dict:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     molt = cat.regole.dati.get("profilo") or {}
     base = stat_automatica(s["livello"])
     return {k: R.clean(round(base * float(molt.get((s.get("profilo") or {}).get(k, "media"), 1)), 1))
@@ -357,7 +357,7 @@ def profilo_numerico(s: dict, cat: D.Catalogo | None = None) -> dict:
 
 
 def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     reg = cat.regole.dati
     if s.get("dettaglio") == "comparsa" and "addestramento" not in s:
         return {"combatte": None, "nota": "una comparsa non ha i numeri: promuovila a scheda"}
@@ -405,7 +405,7 @@ def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
 # ---------------------------------------------------------------------------------------------------------------
 def promuovi(s: dict, usati: set[str] | None = None, cat: D.Catalogo | None = None) -> dict:
     """Comparsa → scheda semplificata → scheda completa. Aggiunge campi, non riscrive quelli che ci sono."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     d = s.get("dettaglio") or "scheda"
     if d == "comparsa":
         p = s["provenienza"]
@@ -448,7 +448,7 @@ def promuovi(s: dict, usati: set[str] | None = None, cat: D.Catalogo | None = No
 def aggiorna(s: dict, partita: str, evento: dict, cat: D.Catalogo | None = None) -> dict:
     """Dopo una sessione: affinità, memoria, legami, vivo o morto. Rispetta Taratura §4 (al massimo +1 per
     interazione e per giorno, perdite doppie, prima impressione tripla) e avvisa se un'eccezione li supera."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     a = cat.regole.dati.get("affinita") or {}
     lo, hi = (a.get("scala") or [-10, 10])
     n = deepcopy(s)
@@ -517,7 +517,7 @@ def da_bozza(d: dict, usati: set[str] | None = None, cat: D.Catalogo | None = No
     della Forgia e per la pagina Mondo → PNG: pesca con il seme, poi i campi scritti a mano vincono su quelli pescati.
     Bozza: {ruolo, eta, razza, regno?, insediamento?, zona?, ritocchi[], seme, nome?, livello?, genere?,
             campi: {vuole…perche_qui}, completa?: bool, storia: {origine, eventi, relazioni, obiettivo_lungo, ganci, segreto}}"""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     d = {k: (v if not isinstance(v, (list, dict)) or k in ("ritocchi", "campi", "storia") else None) for k, v in d.items()}
     luogo = {k: str(d[k])[:80] for k in ("regno", "insediamento", "zona") if d.get(k)}
     grezzi = d.get("ritocchi") if isinstance(d.get("ritocchi"), list) else []   # una stringa non va spezzata in lettere
@@ -583,7 +583,7 @@ def riga_zona(s: dict) -> dict:
 
 def confronta(ruolo: str, luogo: dict | None = None, cat: D.Catalogo | None = None) -> dict:
     """Le varianti di razza di un ruolo: solo i campi che cambiano rispetto all'umano (adulto)."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     luogo = luogo or {"regno": "valeria", "insediamento": "villaggio"}
     base = componi(ruolo, "adulto", "umano", luogo, None, cat)
     righe = {}

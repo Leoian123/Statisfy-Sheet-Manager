@@ -24,6 +24,8 @@ import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { MechEditor } from "./mech/MechEditor";
 import { MechField, loadVocab } from "./mech/MechField";
 import { InlineError } from "./Status";
+import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti";
+import { erroreRamo, righeRamo } from "../lib/fonti";
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 
@@ -38,6 +40,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const voce = tipo === "voce_catalogo";
   // D254: la missione che un giocatore propone per un suo PG; il Master la accetta (anche ritoccata) e poi la struttura
   const missione = tipo === "missione";
+  // D515 (blocco 3): un ramo d'abilità proposto per una fonte si legge e si ritocca come un modulo, con i nomi accanto agli id
+  const ramo = tipo === "ramo";
+  const [vocRami, setVocRami] = useState<VocabolarioRami | null>(null);
+  const [moduloR, setModuloR] = useState<ContenutoRamo | null>(null);
   const [moduloM, setModuloM] = useState<ModuloMissione | null>(null);
   const rarita = useAppData().rules?.rarita ?? [];
   const [ctxVoce, setCtxVoce] = useState<ContestoVoce | null>(null);
@@ -63,8 +69,10 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     setCtx(null); setCtxVoce(null); setCtxErr(null); setModifica(false); setModulo(null); setModuloVoce(null); setErrore(null);
     if (abilita) richiesteAbilitaApi.contesto(t.id).then((c) => { if (vivo) setCtx(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
     if (voce) richiesteCatalogoApi.contesto(t.id).then((c) => { if (vivo) setCtxVoce(c); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    if (ramo && master) fontiApi.vocabolarioRami().then((v) => { if (vivo) setVocRami(v); }).catch((e) => { if (vivo) setCtxErr(errorText(e)); });
+    setModuloR(null);
     return () => { vivo = false; };
-  }, [t.id, t.version, abilita, voce]);
+  }, [t.id, t.version, abilita, voce, ramo, master]);
 
   useEffect(() => {
     if (!spec || !master) return;
@@ -86,6 +94,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     if (abilita) setModulo(moduloDa(tipo, t.contenuto ?? {}, ctx && spec ? { ...ctx, nodo_abilita_id: ctx.nodo_abilita_id ?? nodoId } : ctx));
     else if (voce) setModuloVoce(moduloVoceDa((t.contenuto ?? {}) as unknown as ContenutoVoce));
     else if (missione) setModuloM(moduloMissioneDa(t.contenuto));
+    else if (ramo) setModuloR(structuredClone((t.contenuto ?? {}) as unknown as ContenutoRamo));
     else setGrezzo(JSON.stringify(t.contenuto ?? {}, null, 2));
     setModifica(true);
   }
@@ -112,6 +121,11 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         if (!moduloM.rarita) { setErrore("Scegli la rarità della missione: senza non nasce."); return; }
         if (lv != null && !(Number.isInteger(lv) && lv >= 1)) { setErrore("Il livello consigliato è un intero da 1 in su, oppure vuoto."); return; }
         contenuto = { ...(t.contenuto ?? {}), titolo: moduloM.titolo.trim(), descrizione: moduloM.descrizione.trim(), rarita: moduloM.rarita, livello_consigliato: lv };
+      } else if (ramo) {
+        if (!moduloR) return;
+        const manca = erroreRamo(moduloR);
+        if (manca) { setErrore(manca); return; }
+        contenuto = { ...moduloR, nome: moduloR.nome.trim(), descrizione: moduloR.descrizione.trim() } as unknown as Record<string, unknown>;
       } else {
         try { contenuto = JSON.parse(grezzo) as Record<string, unknown>; } catch { setErrore("Il contenuto non è scritto bene: controlla virgole e parentesi."); return; }
       }
@@ -153,7 +167,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
         {ctx?.mech_testo && !ctx.mech_nelle_righe && <span className="small"><span className="muted">Meccanica</span> {ctx.mech_testo}</span>}
         {ctxVoce?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {missione && righeMissione(t, rarita).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
-        {!abilita && !voce && !missione && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
+        {ramo && righeRamo((t.contenuto ?? {}) as unknown as ContenutoRamo, vocRami).map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
+        {!abilita && !voce && !missione && !ramo && <pre className="rq-json small">{JSON.stringify(t.contenuto ?? {}, null, 2)}</pre>}
       </div>
       {ctx?.confronto && (
         <div className="sysmsg" role="group" aria-label="Confronto con l'incantesimo che c'è già">
@@ -230,7 +245,8 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
               <span className="hint">Accettata, nasce la missione con origine il personaggio e una partecipazione aperta per lui. Obiettivi e finali li dai poi in Campagna → Missioni.</span>
             </div>
           )}
-          {modifica && !abilita && !voce && !missione && (
+          {modifica && ramo && moduloR && <ModuloRamo m={moduloR} set={setModuloR} voc={vocRami} />}
+          {modifica && !abilita && !voce && !missione && !ramo && (
             <div className="field">
               <label className="label" htmlFor="rq-dec-json">Contenuto finale</label>
               <textarea className="input rq-json" id="rq-dec-json" rows={8} spellCheck={false} value={grezzo} onChange={(e) => setGrezzo(e.target.value)} />
@@ -457,6 +473,57 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
           <textarea className="input" id="rq-dec-dio-nota" rows={2} maxLength={2000} value={m.contesto_dio} onChange={(e) => set({ contesto_dio: e.target.value })} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** D515 (blocco 3): il ramo proposto, da ritoccare prima di accettarlo. La fonte resta quella della proposta. */
+function ModuloRamo({ m, set, voc }: { m: ContenutoRamo; set: (m: ContenutoRamo) => void; voc: VocabolarioRami | null }) {
+  const tipo = voc?.tipi_fonte.find((x) => x.tipo === m.fonte.tipo);
+  const k = m.concessione;
+  const conc = (p: Partial<ContenutoRamo["concessione"]>) => set({ ...m, concessione: { ...k, ...p } });
+  const intero = (v: string) => (v.trim() === "" ? null : Number(v));
+  return (
+    <div className="stack rq-dec-mod">
+      <div className="rq-dec-grid">
+        <div className="field"><label className="label" htmlFor="rq-ramo-madre">Skill madre</label>
+          <select className="input" id="rq-ramo-madre" value={m.deriva_da_id} onChange={(e) => set({ ...m, deriva_da_id: Number(e.target.value) })}>
+            {!voc?.skill.some((x) => x.deriva_da_id === m.deriva_da_id) && <option value={m.deriva_da_id}>abilità {m.deriva_da_id}</option>}
+            {voc?.skill.map((x) => <option key={x.deriva_da_id} value={x.deriva_da_id} title={x.rami.length ? `Rami: ${x.rami.join(", ")}` : undefined}>{x.nome}</option>)}
+          </select></div>
+        <div className="field"><label className="label" htmlFor="rq-ramo-cat">Categoria</label>
+          <select className="input" id="rq-ramo-cat" value={m.categoria_id ?? ""} onChange={(e) => set({ ...m, categoria_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">quella della madre</option>
+            {voc?.categorie.map((x) => <option key={x.categoria_id} value={x.categoria_id}>{x.nome}</option>)}
+          </select></div>
+      </div>
+      <div className="field"><label className="label" htmlFor="rq-ramo-nome">Nome del ramo</label>
+        <input className="input" id="rq-ramo-nome" maxLength={120} value={m.nome} onChange={(e) => set({ ...m, nome: e.target.value })} /></div>
+      <div className="field"><label className="label" htmlFor="rq-ramo-desc">Descrizione</label>
+        <textarea className="input" id="rq-ramo-desc" rows={3} maxLength={4000} value={m.descrizione} placeholder="Vuota = il ramo nasce come abbozzo"
+                  onChange={(e) => set({ ...m, descrizione: e.target.value })} /></div>
+      <span className="small"><span className="muted">Fonte</span> {tipo?.nome ?? m.fonte.tipo} · {voc?.fonti.find((f) => f.tipo === m.fonte.tipo && f.id === m.fonte.id)?.nome ?? `id ${m.fonte.id}`}</span>
+      <div className="rq-dec-grid">
+        <div className="field"><label className="label" htmlFor="rq-ramo-vinc" title="Vincolata: vale finché si detiene la fonte. Altrimenti si consegna una volta e resta">Durata</label>
+          <select className="input" id="rq-ramo-vinc" value={k.vincolata == null ? "" : k.vincolata ? "si" : "no"}
+                  onChange={(e) => conc({ vincolata: e.target.value === "" ? null : e.target.value === "si" })}>
+            <option value="">come propone il tipo di fonte{tipo ? ` (${tipo.vincolata_proposta ? "finché ha la fonte" : "una volta, e resta"})` : ""}</option>
+            <option value="si">finché ha la fonte</option>
+            <option value="no">una volta, e resta</option>
+          </select></div>
+        <div className="field"><label className="label" htmlFor="rq-ramo-grado">Grado di partenza</label>
+          <input className="input num" id="rq-ramo-grado" inputMode="numeric" placeholder="I" value={k.grado ?? ""} onChange={(e) => conc({ grado: intero(e.target.value) })} /></div>
+        {tipo && tipo.stati.length > 0 && (
+          <div className="field"><label className="label" htmlFor="rq-ramo-stato">Quando vale</label>
+            <select className="input" id="rq-ramo-stato" value={k.vale_se ?? ""} onChange={(e) => conc({ vale_se: (e.target.value || null) as ContenutoRamo["concessione"]["vale_se"] })}>
+              <option value="">{tipo.stati[0].nome}</option>
+              {tipo.stati.slice(1).map((x) => <option key={x.vale_se} value={x.vale_se}>{x.nome}</option>)}
+            </select></div>
+        )}
+        <div className="field"><label className="label" htmlFor="rq-ramo-lim" title="Quante volte al massimo si consegna a un personaggio; vuoto = una">Consegne al massimo</label>
+          <input className="input num" id="rq-ramo-lim" inputMode="numeric" value={k.limite_consegne ?? ""} onChange={(e) => conc({ limite_consegne: intero(e.target.value) })} /></div>
+      </div>
+      <span className="hint">Accettata, il ramo nasce nel catalogo (deriva dalla madre) e la fonte comincia a concederlo a chi la detiene e ha la madre.</span>
     </div>
   );
 }

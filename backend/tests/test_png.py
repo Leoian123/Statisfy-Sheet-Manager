@@ -1,6 +1,4 @@
 """Sezione PNG: preset componibili, schede, comparse, controlli e prove sui PNG già scritti."""
-import shutil
-
 import pytest
 
 from app import rules as R
@@ -14,12 +12,11 @@ ALBA = {"zona": "alba-chiara"}
 
 @pytest.fixture
 def mondo(client):
-    """D289 (revisione 0067): l'identità dei regni (popoli, moneta, capitale) sta nel database; i preset del generatore
-    la leggono da lì (`regni.per_generatore`). Le prove che dipendono dai popoli la ricevono così."""
-    from app import regni
+    """Il catalogo del motore dal database (D515, P-8: i file YAML non ci sono più), con l'identità dei regni (D289)."""
+    from app import preset
     from app.db import SessionLocal
     with SessionLocal() as db:
-        return D.catalogo(regni.per_generatore(db))
+        return preset.per_motore(db)
 
 
 # ---------- preset e controlli ----------
@@ -32,17 +29,23 @@ def test_preset_senza_errori_e_prove_ok(mondo):
     assert any(a["genere"] == "null" for a in r["avvisi"])
 
 
-def test_controllo_trova_refusi_e_derivati(tmp_path, monkeypatch):
-    copia = tmp_path / "png"
-    shutil.copytree(D.RADICE, copia)
-    f = copia / "preset" / "ruoli" / "fabbro.yaml"
-    f.write_text(f.read_text(encoding="utf-8").replace("corporatura: robusta", "corporatra: robusta")
-                 + "Vita: 300\nno_tipici: {aggiungi: [non gli va]}\n", encoding="utf-8")
-    g = copia / "preset" / "ruoli" / "guardia.yaml"
-    g.write_text(g.read_text(encoding="utf-8").replace("villaggio: [20, 45]               # FONTE Zona_Alba_Chiara, «Tipi di PNG generici» e «Legge in vigore»",
-                                                       "villaggio: [20, 145]"), encoding="utf-8")
-    monkeypatch.setattr(D, "RADICE", copia)
-    testi = [x["testo"] for x in K.controlla_preset(D.catalogo()).errori]
+def test_controllo_trova_refusi_e_derivati(client):
+    """D515 (P-8): i preset si ritoccano nel catalogo, non più nei file; il controllo legge il preset come lo scrive
+    l'editor. Qui un Fabbro con un refuso, un valore derivato e un motivo per dire no che Taratura non ha, e una fascia
+    della guardia oltre il 99 senza FONTE."""
+    from app import preset, regni
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        letto, mondo = preset._letto(db), regni.per_generatore(db)
+    rec = {p["nome"]: p for p in letto["preset"]}
+    f = rec["Fabbro"]["dati"]
+    f["corporatra"] = f.pop("corporatura")
+    f["Vita"] = 300
+    rec["Fabbro"]["pezzi"].append({"elenco": "no_tipici", "modo": "aggiungi", "spunto": "non gli va", "tipo": "spunto"})
+    rec["Guardia (villaggio)"]["dati"]["livello"] = [20, 145]
+    rec["Guardia (villaggio)"]["fonti"] = {}
+    cat = D.da_preset(letto["preset"], D.Regole(D.regole_dal_catalogo(letto["numeri"], letto["elenchi"])), mondo=mondo)
+    testi = [x["testo"] for x in K.controlla_preset(cat).errori]
     assert any("corporatra" in t and "forse «corporatura»" in t for t in testi)
     assert any("«Vita» è un valore derivato" in t for t in testi)
     assert any("non gli va" in t and "Taratura §5" in t for t in testi)
@@ -50,32 +53,32 @@ def test_controllo_trova_refusi_e_derivati(tmp_path, monkeypatch):
 
 
 # ---------- composizione ----------
-def test_componi_dice_da_dove_viene_ogni_valore():
-    c = componi("fabbro", "adulto", "nano", {"regno": "frostland", "insediamento": "citta"})
+def test_componi_dice_da_dove_viene_ogni_valore(mondo):
+    c = componi("fabbro", "adulto", "nano", {"regno": "frostland", "insediamento": "citta"}, cat=mondo)
     assert c.campi["corporatura"]["valore"] == "robusta" and c.campi["corporatura"]["da"] == "ruolo fabbro"
     assert c.campi["profilo.VIT"]["da"] == "razza nano"
     assert c.campi["mestiere.grado"]["valore"] == ["VII", "X"] and "variante nano" in c.campi["mestiere.grado"]["da"]
     assert c.campi["livello"]["valore"] == [40, 99]
-    assert c.campi["livello"]["dove"].startswith("preset/ruoli/fabbro.yaml:")
+    assert c.campi["livello"]["dove"] == "preset «Fabbro (città)»"
     assert "PROPOSTA" in c.campi["livello"]["nota"]
     assert any("longevità" in a for a in c.avvisi)
     assert sum(c.atteggiamento["frequenze"].values()) == 100
 
 
-def test_bambino_segue_gli_anni_e_non_ha_mestiere():
-    c = componi("cittadino", "bambino", "umano", {"regno": "valeria", "insediamento": "citta"})
+def test_bambino_segue_gli_anni_e_non_ha_mestiere(mondo):
+    c = componi("cittadino", "bambino", "umano", {"regno": "valeria", "insediamento": "citta"}, cat=mondo)
     # fascia di città 15-45 e fascia degli anni 3-12 non si toccano: vince la più bassa
     assert c.campi["livello"]["valore"] == [3, 12]
     assert c.valore("mestiere.nome") is None and c.valore("addestramento") == "nessuno"
     # una variante di razza non ridà un mestiere a un bambino
-    c = componi("cittadino", "bambino", "elementale_minore", {"regno": "qadesh", "insediamento": "citta"})
+    c = componi("cittadino", "bambino", "elementale_minore", {"regno": "qadesh", "insediamento": "citta"}, cat=mondo)
     assert c.valore("mestiere.nome") is None
 
 
-def test_goblin_dentro_le_mura_chiede_un_motivo():
-    c = componi("cittadino", "adulto", "goblin", ALBA)
+def test_goblin_dentro_le_mura_chiede_un_motivo(mondo):
+    c = componi("cittadino", "adulto", "goblin", ALBA, cat=mondo)
     assert c.errori and "motivo" in c.errori[0]
-    c = componi("cittadino", "adulto", "goblin", ALBA, ["porta i conti di Tek al mercante"])
+    c = componi("cittadino", "adulto", "goblin", ALBA, ["porta i conti di Tek al mercante"], cat=mondo)
     assert not c.errori
 
 
@@ -85,11 +88,11 @@ def test_razza_rara_avvisa(mondo):
     assert any("rara nel luogo" in a for a in c.avvisi)
 
 
-def test_ritocchi():
+def test_ritocchi(mondo):
     r = leggi_ritocchi(["ex soldato", "livello 61", "anni 40", "STR alta", "grado VII", "corporatura robusta"])
     assert r["motivi"] == ["ex soldato"] and r["livello"] == [61, 61] and r["anni"] == 40
     assert r["profilo"] == {"STR": "alta"} and r["grado"] == "VII" and r["corporatura"] == "robusta"
-    c = componi("guardia", "adulto", "umano", ALBA, ["livello 72", "capo delle guardie"])
+    c = componi("guardia", "adulto", "umano", ALBA, ["livello 72", "capo delle guardie"], cat=mondo)
     assert c.valore("livello") == [72, 72] and any("fuori dalla fascia" in a for a in c.avvisi)
 
 
@@ -99,9 +102,9 @@ def test_frequenze_con_tetto():
 
 
 # ---------- nuovo, comparse, numeri ----------
-def test_nuovo_e_riproducibile_e_rispetta_le_regole():
-    a = G.nuovo("fabbro", "adulto", "umano", ALBA, ["ex soldato della Corona"], seme=11)
-    b = G.nuovo("fabbro", "adulto", "umano", ALBA, ["ex soldato della Corona"], seme=11)
+def test_nuovo_e_riproducibile_e_rispetta_le_regole(mondo):
+    a = G.nuovo("fabbro", "adulto", "umano", ALBA, ["ex soldato della Corona"], seme=11, cat=mondo)
+    b = G.nuovo("fabbro", "adulto", "umano", ALBA, ["ex soldato della Corona"], seme=11, cat=mondo)
     assert a["scheda"] == b["scheda"]
     s = a["scheda"]
     assert 30 <= s["livello"] <= 65 and s["provenienza"]["seme"] == 11
@@ -109,78 +112,78 @@ def test_nuovo_e_riproducibile_e_rispetta_le_regole():
     assert not any(k in s for k in ("Vita", "danno", "hp"))
     assert s["nome"].split()[0] not in {"Bram", "Marta", "Elena", "Nessa"}
     for seme in range(1, 40):   # senza motivo: due terzi bassi e mai sopra gli anni
-        x = G.nuovo("cittadino", "adulto", "umano", ALBA, seme=seme)["scheda"]
+        x = G.nuovo("cittadino", "adulto", "umano", ALBA, seme=seme, cat=mondo)["scheda"]
         assert 3 <= x["livello"] <= 24 and x["livello"] <= x["eta"]["apparente"]
 
 
-def test_ogni_eta_ha_un_difetto():
+def test_ogni_eta_ha_un_difetto(mondo):
     for eta in ("bambino", "ragazzo", "adulto", "anziano"):
-        s = G.nuovo("cittadino", eta, "umano", ALBA, seme=21)["scheda"]
+        s = G.nuovo("cittadino", eta, "umano", ALBA, seme=21, cat=mondo)["scheda"]
         assert s["difetto"] and s["vuole"] and s["teme"]
 
 
 def test_nuovo_bambino_e_elfo(mondo):
-    s = G.nuovo("cittadino", "bambino", "umano", ALBA, seme=3)["scheda"]
+    s = G.nuovo("cittadino", "bambino", "umano", ALBA, seme=3, cat=mondo)["scheda"]
     assert s["mestiere"] is None and s["livello"] <= s["eta"]["apparente"]
-    assert G.combattimento(s)["combatte"] is False
+    assert G.combattimento(s, cat=mondo)["combatte"] is False
     out = G.nuovo("cittadino", "anziano", "elfo", ALBA, seme=5, cat=mondo)  # D289: i popoli dal database
     s = out["scheda"]
     assert s["eta"]["vera"] == s["eta"]["apparente"] * 5 and "perche_qui" in s["da_ritoccare"]
     assert s["nome"] == "[nome da scegliere]"
 
 
-def test_comparse_varie():
-    out = G.comparse(ALBA, 8, seme=42)
+def test_comparse_varie(mondo):
+    out = G.comparse(ALBA, 8, seme=42, cat=mondo)
     righe = out["comparse"]
     assert len(righe) == 8
     assert sum(r["atteggiamento"] == "ben_disposto" for r in righe) <= 1
     assert len({r["nome"] for r in righe}) == 8
 
 
-def test_combattimento_usa_le_formule_di_combat():
-    s = G.nuovo("fabbro", "adulto", "umano", ALBA, ["livello 61", "ex soldato"], seme=1)["scheda"]
-    b = G.combattimento(s)
+def test_combattimento_usa_le_formule_di_combat(mondo):
+    s = G.nuovo("fabbro", "adulto", "umano", ALBA, ["livello 61", "ex soldato"], seme=1, cat=mondo)["scheda"]
+    b = G.combattimento(s, cat=mondo)
     k = R.creature(61, "Comune", "Robusta")
     assert b["vita"] == k["hp"] == (40 + 61 * 20) * 1.5
     assert b["danno"] == k["dmg"] * 0.5   # improvvisato
-    s2 = G.nuovo("cittadino", "adulto", "umano", ALBA, seme=1)["scheda"]
-    assert G.combattimento(s2)["combatte"] is False
+    s2 = G.nuovo("cittadino", "adulto", "umano", ALBA, seme=1, cat=mondo)["scheda"]
+    assert G.combattimento(s2, cat=mondo)["combatte"] is False
 
 
-def test_promuovi_e_aggiorna():
-    c = G.comparse(ALBA, 1, ["contadino"], seme=9)["comparse"][0]
-    s = G.promuovi(c)["scheda"]
+def test_promuovi_e_aggiorna(mondo):
+    c = G.comparse(ALBA, 1, ["contadino"], seme=9, cat=mondo)["comparse"][0]
+    s = G.promuovi(c, cat=mondo)["scheda"]
     assert s["dettaglio"] == "scheda" and s["nome"] == c["nome"] and s["livello"] == c["livello"]
-    s = G.promuovi(s)["scheda"]
+    s = G.promuovi(s, cat=mondo)["scheda"]
     assert s["dettaglio"] == "completa" and "background" in s["completa"]
-    out = G.aggiorna(s, "1", {"giorno": 1, "affinita": 1, "motivo": "aiuto col carro"})
-    out = G.aggiorna(out["scheda"], "1", {"giorno": 1, "affinita": 1, "motivo": "ancora"})
+    out = G.aggiorna(s, "1", {"giorno": 1, "affinita": 1, "motivo": "aiuto col carro"}, cat=mondo)
+    out = G.aggiorna(out["scheda"], "1", {"giorno": 1, "affinita": 1, "motivo": "ancora"}, cat=mondo)
     assert any("stesso giorno" in a for a in out["avvisi"])
-    out = G.aggiorna(out["scheda"], "1", {"giorno": 2, "affinita": -1, "motivo": "furto"})
+    out = G.aggiorna(out["scheda"], "1", {"giorno": 2, "affinita": -1, "motivo": "furto"}, cat=mondo)
     st = out["scheda"]["stato"]["1"]
     assert st["affinita"] == -1 + 1 + 1 - 2   # la perdita vale doppio
-    out = G.aggiorna(out["scheda"], "1", {"giorno": 3, "morto": "lupi"})
+    out = G.aggiorna(out["scheda"], "1", {"giorno": 3, "morto": "lupi"}, cat=mondo)
     assert out["scheda"]["stato"]["1"]["vivo"] is False and out["scheda"]["nome"]
 
 
-def test_riga_di_zona():
-    s = G.nuovo("fabbro", "adulto", "umano", ALBA, ["ex soldato"], seme=2)["scheda"]
+def test_riga_di_zona(mondo):
+    s = G.nuovo("fabbro", "adulto", "umano", ALBA, ["ex soldato"], seme=2, cat=mondo)["scheda"]
     r = G.riga_zona(s)
     assert r["markdown"].startswith(f"| {s['nome']} | {s['livello']} | fabbro |")
 
 
-def test_da_bozza_scritto_a_mano_vince():
+def test_da_bozza_scritto_a_mano_vince(mondo):
     d = {"ruolo": "fabbro", "zona": "alba-chiara", "ritocchi": ["ex soldato"], "seme": 8, "nome": "Gilda Fornari",
          "livello": 50, "campi": {"vuole": "finire la grata del mulino", "contraddizione": "burbera, ma canta"}}
-    out = G.da_bozza(d)
+    out = G.da_bozza(d, cat=mondo)
     s = out["scheda"]
     assert s["nome"] == "Gilda Fornari" and s["livello"] == 50 and s["id"] == "alba-chiara/gilda-fornari"
     assert s["vuole"] == "finire la grata del mulino" and s["origine"]["vuole"] == "scritto a mano"
     assert "vuole" not in s["da_ritoccare"] and "contraddizione" not in s["da_ritoccare"]
     assert out["combattimento"]["vita"] == (40 + 50 * 20) * 1.5
     # stesso seme, stessa pescata per ciò che non è scritto a mano
-    assert G.da_bozza({**d, "campi": {}})["scheda"]["teme"] == s["teme"]
-    c = G.da_bozza({**d, "completa": True, "storia": {"origine": "nata a Lumengarde"}})["scheda"]
+    assert G.da_bozza({**d, "campi": {}}, cat=mondo)["scheda"]["teme"] == s["teme"]
+    c = G.da_bozza({**d, "completa": True, "storia": {"origine": "nata a Lumengarde"}}, cat=mondo)["scheda"]
     assert c["dettaglio"] == "completa" and c["completa"]["background"]["origine"] == "nata a Lumengarde"
 
 
@@ -221,7 +224,7 @@ def test_api_solo_master(client, p1):
 
 def test_api_flusso(client, master):
     cat = client.get("/api/png/catalogo", headers=master).json()
-    assert {"fabbro", "cittadino"} <= {r["nome"] for r in cat["ruoli"]}
+    assert {"fabbro", "cittadino"} <= {r["chiave"] for r in cat["ruoli"]} and all(r["id"] for r in cat["ruoli"])
     v = client.post("/api/png/componi", headers=master, json={"ruolo": "fabbro", "zona": "alba-chiara"}).json()
     assert v["campi"]["livello"]["valore"] == [30, 65]
     assert client.post("/api/png/componi", headers=master, json={"ruolo": "fabro"}).status_code == 422

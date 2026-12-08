@@ -27,7 +27,7 @@ function PngStrati() {
   return <>
     <StratiForm cat={cat} idp="wz-png" value={x.d as Strati} onChange={(v) => x.upd((d) => { Object.assign(d, v); })} />
     {comp && <ComposizioneView c={comp} />}
-    <Ref>Ogni valore porta lo strato che l'ha deciso: passaci sopra per il file, la riga e FONTE o PROPOSTA. I preset si ritoccano in <span className="mono">backend/png/</span>.</Ref>
+    <Ref>Ogni valore porta lo strato che l'ha deciso: passaci sopra per il file, la riga e FONTE o PROPOSTA. I preset si ritoccano in Mondo → Catalogo → Preset.</Ref>
   </>;
 }
 

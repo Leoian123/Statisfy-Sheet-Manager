@@ -257,6 +257,16 @@ def cambio(db: Session, *portatori: Any, applicata_da: int | None = None) -> Ite
     yield note
     for p, pr in zip(chi, prima):
         note += CN.dopo_il_cambio(db, p, pr, applicata_da=applicata_da)
+    db.info.setdefault(_NOTE, []).extend(note)
+
+
+_NOTE = "fonti_mondo.note"
+
+
+def note_raccolte(db: Session) -> list[str]:
+    """Le note delle consegne dei cambi di questa richiesta («Marta riceve «Trattare»»), una volta sola: la rotta le
+    restituisce come `note` e lo schermo le mostra come le altre consegne. Si svuotano leggendole."""
+    return db.info.pop(_NOTE, [])
 
 
 def abitanti(db: Session, possedimento_id: int) -> list:

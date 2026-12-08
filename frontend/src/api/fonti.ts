@@ -23,12 +23,20 @@ export interface ContenutoRamo {
   concessione: { vincolata: boolean | null; grado: number | null; vale_se: ValeSe | null; limite_consegne: number | null };
 }
 export interface RichiestaRamo { ticket_id: number | null; titolo: string; testo: string; contenuto: ContenutoRamo }
+/** `GET /fonti/rami/vocabolario`: le skill madri, le categorie, i tipi di fonte (stati, proposta) e le fonti, per id. */
+export interface VocabolarioRami {
+  skill: { deriva_da_id: number; nome: string; categoria_id: number | null; x: number; rami: string[] }[];
+  categorie: { categoria_id: number; nome: string }[];
+  tipi_fonte: { tipo: TipoFonte; nome: string; stati: { vale_se: ValeSe; nome: string }[]; vincolata_proposta: boolean }[];
+  fonti: { tipo: TipoFonte; id: number; nome: string; concede: string[] }[];
+}
 
 export const fontiApi = {
   leggi: (f: FonteRif) => request<ConcessioniFonte>("GET", `${F}/${enc(f.tipo)}/${enc(f.id)}/concessioni`),
   scrivi: (f: FonteRif, b: { concessioni?: RigaConcessione[]; bonus?: BonusCorpo[] }) =>
     request<ConcessioniFonte>("PUT", `${F}/${enc(f.tipo)}/${enc(f.id)}/concessioni`, b),
   bozzaRamo: (fonte: FonteRif, deriva_da_id: number) => request<ContenutoRamo>("POST", `${F}/rami/bozza`, { fonte, deriva_da_id }),
+  vocabolarioRami: () => request<VocabolarioRami>("GET", `${F}/rami/vocabolario`),
   proponiRami: (rami: ContenutoRamo[], prova = false) =>
     request<{ prova: boolean; richieste: RichiestaRamo[] }>("POST", `${F}/rami`, { rami, prova }),
 };

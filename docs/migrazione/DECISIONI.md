@@ -8480,9 +8480,9 @@ selettore dei PNG.
 
 ## D515 — I preset dei PNG come voci del catalogo
 
-Lo studio di D514 ([STUDIO_PRESET_PNG.md](STUDIO_PRESET_PNG.md)), §5 cambiata dalle risposte della §8. Due blocchi:
+Lo studio di D514 ([STUDIO_PRESET_PNG.md](STUDIO_PRESET_PNG.md)), §5 cambiata dalle risposte della §8. Tre blocchi:
 il blocco 1 fa P-1…P-4, il blocco 2 P-5 (le fonti delle concessioni) e P-7 (il ramo su richiesta e il contratto per un
-LLM).
+LLM), il blocco 3 P-6 (l'editor e lo schermo per id) e P-8 (via i file YAML).
 
 ### Blocco 1 (P-1…P-4)
 
@@ -8638,3 +8638,61 @@ risalgono ancora dalle rotte dei membri e del luogo.
   esteso alle abilità. Costo: `richieste_catalogo`.
 - *Il ramo arriva a chi detiene la fonte solo se ha la skill madre* (la regola dell'albero, D62): gli altri ricevono
   una nota. Alternativa: dare con il ramo anche la madre. Costo: `_esegui`.
+
+### Blocco 3 (P-6, P-8)
+
+Nessuna revisione: l'ultima resta la 0127. Il seme e `SCHEMA_TABELLE.md` non cambiano.
+
+- **P-6. L'editor dei preset** (Mondo › Catalogo › Preset, `pages/catalogo/Preset.tsx`; rotte `/api/preset`,
+  `app/routers/preset.py`; scrive solo `app/preset.py`: `crea`, `modifica`, `archivia`, `definizioni`, `per_editor`).
+  Elenco a sinistra, scheda con le schede (`Tabs`): l'aspetto (un'etichetta), `eredita`, la base, Fasce e scale, Nomi,
+  Spunti (per rosa, per id; uno spunto nuovo si scrive per nome e nasce salvando), Pezzi (abilità con la fascia di grado,
+  oggetti, status; quantità, peso, probabilità, modo, gruppo; i gruppi con le righe da pescare), Ambito (razza, tipo di
+  possedimento, preset, organizzazione, possedimento; più righe), Fonti (FONTE o PROPOSTA per campo, al passaggio su
+  ogni campo che ne ha una), Altro (i campi senza una scheda loro, in JSON: nulla si perde), Varianti di razza (il
+  confronto, solo per un ruolo). Salvare passa dal controllo del motore (`controlla_preset` su tutto il catalogo
+  ricomposto): un errore che nomina il preset ferma (422), i suoi avvisi tornano come note. Un campo sconosciuto ha
+  il suggerimento, un valore derivato (Vita, danno, Mana) è rifiutato, un `eredita` che fa un giro pure.
+- **Le rotte e lo schermo per id.** `GET /api/png/catalogo` dà `id` (il preset; di una razza la razza del catalogo; di
+  un regno l'organizzazione; di un tipo di luogo il tipo di possedimento; di una zona il possedimento), `nome` e la
+  `chiave`. `componi`, `nuovo`, `comparse` e `in-blocco` accettano `ruolo_id`, `eta_id`, `razza_id`, `regno_id`,
+  `insediamento_id`, `zona_id`, `ruoli_id` (`_per_id` → `crea_in_blocco.strati_per_id`); `confronta/{ruolo_id}`. Lo
+  schermo (Nuovo PNG, Comparse, in-blocco) sceglie per id. Mondo › PNG › Preset è un elenco di rimandi all'editor.
+  La Forgia resta uguale (lavora con le chiavi, che restano accanto agli id).
+- **P-8. Via i file.** Tolti `backend/png/preset/**`, `backend/png/regole.yaml`, `app/png/da_yaml.py`,
+  `app/png/__main__.py` (`python -m app.png`), `scripts/preset_da_yaml.py`, `dati.catalogo` e la lettura dei file;
+  il motore vuole il catalogo dal database (`dati.serve`). `prove.yaml` e `LEGGIMI.md` stanno in `app/png/`; le prove
+  girano su Mondo › PNG › Controlla e nei test sul database di prova. `app/seme/preset.json` resta: è il seme.
+- **Il ramo in Richieste.** La richiesta `ramo` si legge come un modulo (skill madre, ramo, descrizione, categoria,
+  fonte, concessione; `righeRamo`) invece del JSON; «Accetta con modifiche» apre `ModuloRamo` (madre, categoria, nome,
+  descrizione, durata, grado, stato del luogo, limite), «Rifiuta» come ogni richiesta.
+- **Le consegne a schermo.** `fonti_mondo.cambio` raccoglie le note in `db.info` e `note_raccolte` le rende una volta:
+  entrare, uscire, cambiare rango, «Vive a», «Si trova a» e il tipo del possedimento rendono `note`, e lo schermo le
+  mostra nel toast dell'azione, come le altre consegne.
+- Test: `test_d515_editor.py`, `test_d515_fonti.py` (le note), `test_png.py` e `test_d515_preset.py` sul database;
+  `frontend/tests/preset.test.ts`.
+
+**Da confermare:**
+- *Le chiavi restano accanto agli id* nel motore, nelle schede già nate e nella Forgia: un id vince sulla chiave, e la
+  chiave è solo un segno opaco. Alternativa: tutto per id anche dentro il motore e la Forgia. Costo: `dati`,
+  `componi`, le schede salvate, il wizard PNG.
+- *`zona_id` porta regno e tipo di luogo ma non colloca il PNG* (collocarlo resta `possedimento_id`). Alternativa: una
+  zona colloca. Costo: una riga in `strati_per_id`.
+- *L'ambito offre razza, tipo di possedimento, preset, organizzazione, possedimento*, e i pezzi spunto, abilità,
+  oggetto, status (le tuple di D515 blocco 1). Alternativa: ogni tipo del catalogo. Costo: `TIPI_AMBITO`, `TIPI_PEZZO`.
+- *Un errore del motore ferma il salvataggio* (solo quelli che nominano il preset; gli avvisi passano come note).
+  Alternativa: salvare e avvisare, come i ritocchi. Costo: `_controlla`.
+- *Gli spunti nuovi nascono salvando* (`catalogo.crea`, «definita»), come le razze scritte al volo (D6). Alternativa:
+  crearli prima nel catalogo. Costo: `_pezzi`.
+- *Il confronto delle varianti di razza sta nell'editor* (scheda di un ruolo), non più in Mondo › PNG. Alternativa:
+  lasciarlo anche lì. Costo: un componente.
+- *FONTE e PROPOSTA hanno una scheda loro* oltre al passaggio sui campi; *«Altro» è JSON* per i campi senza scheda.
+  Alternativa: un campo per ogni chiave del telaio. Costo: lo schermo.
+- *`prove.yaml` resta un file*, in `app/png/` accanto al motore: sono prove del codice, non dati del mondo.
+  Alternativa: prove nel database. Costo: una tabella e un editor.
+- *Il vocabolario dei rami si carica solo per il Master* nella richiesta `ramo` (il giocatore non apre i rami).
+- *Le note delle consegne passano da `db.info`*, una volta per richiesta (precedente: `decisioni.CHI_AGISCE`, la
+  memoria di `memo`), invece di cambiare ciò che rendono `entra`, `esce`, `colloca`, `trova_a`. Alternativa: ogni
+  funzione rende anche le note. Costo: i chiamanti di quelle funzioni.
+
+**Lasciato dopo.** La prova nel browser (la fa l'utente).

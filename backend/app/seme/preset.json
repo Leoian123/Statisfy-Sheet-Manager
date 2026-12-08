@@ -1,5 +1,5 @@
 {
- "nota": "I preset dei PNG di partenza (D515), costruiti una volta dai file YAML di backend/png/ (python -m scripts.preset_da_yaml). I riferimenti sono per nome, come nell'import JSON del catalogo; un regno si indica con la sua chiave (D289), un possedimento con il nome. Li scrivono nel database la revisione 0126 e il seed dell'app (app/preset.py).",
+ "nota": "I preset dei PNG di partenza (D515), costruiti una volta dai file YAML di allora (tolti con P-8); da qui si ritoccano a mano, in Catalogo › Preset o con l'import JSON del catalogo. I riferimenti sono per nome, come nell'import JSON del catalogo; un regno si indica con la sua chiave (D289), un possedimento con il nome. Li scrivono nel database la revisione 0126 e il seed dell'app (app/preset.py).",
  "etichette": [
   {
    "nome": "Ruolo",

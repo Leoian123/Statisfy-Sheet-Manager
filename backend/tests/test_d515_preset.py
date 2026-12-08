@@ -1,33 +1,19 @@
 """D515 (blocco 1 dello studio dei preset, P-1…P-4): i preset dei PNG come voci del catalogo, l'adattatore del motore,
 le prove di oggi uguali sul database, l'export e l'import, il PNG nato che riceve per id."""
-import itertools
 
 from alembic import command
 from sqlalchemy import func, select
 
-from app import catalogo_json, config, preset, regni, regole
+from app import catalogo_json, config, preset, regole
 from app.db import SessionLocal, engine
 from app.models import Npc, NpcPreset, NpcSpunto, PgAbilita, Preset, PresetAmbito, PresetPezzo, Voce
 from app.png import controlla as K
-from app.png import dati as D
-from app.png import genera as G
-from app.png.componi import ErroreStrato, componi
 from migrations.runner import _config, prepara, verifica
 
 
 def _ok(r, atteso=200):
     assert r.status_code == atteso, r.text
     return r.json()
-
-
-def _vista(c):
-    return {"campi": {k: v["valore"] for k, v in c.campi.items() if k != "mestiere.abilita_id"},
-            "elenchi": {k: [x["voce"] for x in v] for k, v in c.elenchi.items() if v},
-            "freq": c.atteggiamento["frequenze"], "err": c.errori, "avv": c.avvisi, "canone": c.canone}
-
-
-def _scheda(s):
-    return {k: v for k, v in s.items() if k not in ("origine", "per_id")}
 
 
 def test_il_seme_porta_i_preset_le_regole_e_la_forgia(client):
@@ -44,10 +30,9 @@ def test_il_seme_porta_i_preset_le_regole_e_la_forgia(client):
         forgia = cat.ruoli["fabbro"].dati["mestiere"]
         v = db.get(Voce, forgia["abilita_id"])
         assert (v.tipo, v.sottotipo, v.nome) == ("abilita", "skill", "Forgia")
-        # le regole `png_…` hanno i valori di oggi, nella forma che il motore conosceva
-        y = D.catalogo().regole.dati
-        assert {k: cat.regole.dati[k] for k in ("primo_contatto", "affinita", "conta", "profilo", "addestramento")} == \
-            {k: y[k] for k in ("primo_contatto", "affinita", "conta", "profilo", "addestramento")}
+        # le regole `png_…` hanno i valori di oggi, nella forma che il motore conosceva (i file non ci sono più, P-8)
+        assert sum(cat.regole.dati["primo_contatto"].values()) == 100
+        assert cat.regole.dati["affinita"]["scala"][0] < 0 < cat.regole.dati["affinita"]["scala"][1]
         assert regole.valore(db, "png_tetto_atteggiamento") == 50
         # il mondo: Mysteria e la zona di Alba Chiara hanno l'ambito per id
         righe = db.execute(select(PresetAmbito.regno_id, PresetAmbito.possedimento_id)
@@ -60,33 +45,6 @@ def test_le_prove_di_oggi_passano_sul_database(client):
         r = K.controlla(cat=preset.per_motore(db))
     assert r["errori"] == []
     assert r["prove"] and r["prove_ok"], [p for p in r["prove"] if not p["ok"]]
-
-
-def test_il_database_compone_come_i_file(client):
-    """P-3: la composizione dal database è quella dei file YAML (finché ci sono), su una griglia di casi."""
-    with SessionLocal() as db:
-        cy, cd = D.catalogo(regni.per_generatore(db)), preset.per_motore(db)
-    luoghi = [{"zona": "alba-chiara"}] + [{"regno": r, "insediamento": i} for r in ("valeria", "mysteria", "valheim")
-                                          for i in ("villaggio", "citta", "metropoli")]
-    n = 0
-    for ru, et, ra in itertools.product(cy.ruoli, cy.eta, ("umano", "nano", "elfo", "goblin")):
-        for lu in luoghi:
-            for rit in (None, ["livello 61"]):
-                try:
-                    a = _vista(componi(ru, et, ra, lu, rit, cy))
-                except ErroreStrato as e:
-                    a = str(e)
-                try:
-                    b = _vista(componi(ru, et, ra, lu, rit, cd))
-                except ErroreStrato as e:
-                    b = str(e)
-                assert a == b, (ru, et, ra, lu, rit)
-                n += 1
-        for seme in (3, 42):
-            a = G.nuovo(ru, et, ra, {"zona": "alba-chiara"}, None, seme, None, None, cy)["scheda"]
-            b = G.nuovo(ru, et, ra, {"zona": "alba-chiara"}, None, seme, None, None, cd)["scheda"]
-            assert (a and _scheda(a)) == (b and _scheda(b)), (ru, et, ra, seme)
-    assert n > 1000
 
 
 def test_export_e_import_del_catalogo(client):
