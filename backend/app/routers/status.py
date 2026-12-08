@@ -371,6 +371,14 @@ def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_
     """Dà uno status del catalogo al portatore (D4). Se una regola di combinazione corrisponde, lo status si applica
     comunque e nasce una richiesta `combinazione_status` (D12): `richieste` ne elenca gli id."""
     p = _portatore(db, tipo, pid)
+    esito = applica_a(db, p, data, user.id)
+    db.commit()
+    return {**_addosso(db, p), "registro": esito["registro"], "richieste": esito["richieste"]}
+
+
+def applica_a(db: Session, p, data: ApplicaIn, utente: int | None) -> dict:
+    """Il cuore di «dare uno status» (D4), senza salvare: la rotta qui sopra e la plancia dello scontro (D502) passano
+    di qui, con le stesse regole. Ritorna {registro, registro_pubblico, richieste}; un errore è un 422."""
     if data.perenne and data.durata_s is not None:
         raise HTTPException(422, "Indica la durata oppure «perenne», non entrambi.")
     durata = data.durata_s
@@ -380,15 +388,14 @@ def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_
     if data.blocco is not None:  # D89: il limite di un'abilità, un'istanza a sé
         try:
             r = SI.blocca(db, p, data.status, data.blocco.abilita_id, data.blocco.grado, rami=data.blocco.rami,
-                          durata_s=durata, applicata_da=user.id, visibile=data.visibile)
+                          durata_s=durata, applicata_da=utente, visibile=data.visibile)
         except SI.IstanzaNonValida as ex:
             raise HTTPException(422, str(ex)) from None
         riga = next(x for x in SI.di(db, p, nascosti=True) if x["id"] == r.id)
         testo = f"{riga['nome']}: «{riga['blocco']['abilita']}» limitata al grado {riga['blocco']['grado']}."
         if data.visibile:
             _annota(p, [f"Master: {testo}"])
-        db.commit()
-        return {**_addosso(db, p), "registro": [testo], "richieste": []}
+        return {"registro": [testo], "registro_pubblico": [testo] if data.visibile else [], "richieste": []}
     origine = None
     if data.origine is not None:  # D124: «finché l'origine lo mantiene»
         if data.durata_s is not None or data.perenne or data.blocco is not None:
@@ -398,13 +405,13 @@ def applica(tipo: Tipo, pid: int, data: ApplicaIn, user: User = Depends(current_
         durata = None
     try:
         esito = SI.applica_con_regole(db, p, data.status, durata_s=durata, stack=data.stack, valore=data.valore,
-                                      chiave=data.chiave, applicata_da=user.id, visibile=data.visibile,
+                                      chiave=data.chiave, applicata_da=utente, visibile=data.visibile,
                                       origine=origine)
     except SI.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     _annota(p, [f"Master: {r}" for r in esito["registro_pubblico"]])
-    db.commit()
-    return {**_addosso(db, p), "registro": esito["registro"], "richieste": esito["richieste"]}
+    return {"registro": esito["registro"], "registro_pubblico": esito["registro_pubblico"],
+            "richieste": esito["richieste"]}
 
 
 def _istanza(db: Session, iid: int):

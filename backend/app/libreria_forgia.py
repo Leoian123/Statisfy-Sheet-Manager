@@ -333,6 +333,31 @@ def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None =
     return e
 
 
+MODIFICABILI = ("encounters",)  # D502: i tipi di voce che si riscrivono dal wizard (gli altri vivono in un catalogo)
+STORIA = ("events", "assignments")  # D502: ciò che una voce riscritta tiene: è la sua storia, non ciò che il wizard scrive
+
+
+def aggiorna(db: Session, e: ForgeEntry, dati_voce: Mapping, messaggio: str = "") -> None:
+    """D502: riscrive una voce della libreria con ciò che il wizard ha ricostruito (già valido: `forge.build`).
+    L'id resta, e restano la sessione, la data di creazione e la storia (`STORIA`); nome, riepilogo e dati sono quelli
+    nuovi. Solo per i tipi in `MODIFICABILI`: le altre voci indicano una definizione di un catalogo, che si modifica
+    dal suo editor. Chi decide se la voce si può ancora riscrivere (un incontro avviato no) è la rotta."""
+    if e.kind not in MODIFICABILI:
+        raise VoceNonValida("Questa voce si modifica dal suo catalogo, non dalla Forgia.")
+    vecchi = e.data or {}
+    d = dict(dati_voce)
+    for k in STORIA:
+        if vecchi.get(k):
+            d[k] = vecchi[k]
+    e.name = str(dati_voce.get("name") or "")[:100]
+    e.summary = str(dati_voce.get("summary") or "")
+    e.data = d
+    flag_modified(e, "data")
+    if messaggio:
+        evento(db, e, messaggio)
+    db.flush()
+
+
 def evento(db: Session, e: ForgeEntry, testo: str) -> None:
     """Una riga nel registro della voce (le ultime 50)."""
     d = dict(e.data or {})

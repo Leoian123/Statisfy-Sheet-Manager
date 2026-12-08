@@ -47,6 +47,8 @@ export interface WizardDef {
   steps: StepDef[];
   preview: (x: WCtx) => ReactNode;
   saveLabel?: (x: WCtx) => string;
+  /** D502: la voce salvata della libreria come bozza del wizard, per «Apri / Modifica» (senza, la voce non si riapre). */
+  fromEntry?: (e: ForgeEntry) => Draft;
   /** Titolo e introduzione quando il wizard compone una richiesta al Master. */
   playerHeading?: string;
   playerIntro?: ReactNode;
@@ -299,9 +301,11 @@ interface WizardProps {
   /** Sotto il wizard (es. note per il Master). */
   footer?: ReactNode;
   cancelTitle?: string;
+  /** D502: la voce della libreria che il wizard sta modificando: il salvataggio la riscrive invece di crearne una nuova. */
+  entryId?: number;
 }
 
-export function Wizard({ def, meta, state, setState, onCancel, onSaved, mode = "forge", api, submitLabel, extra, footer, cancelTitle }: WizardProps) {
+export function Wizard({ def, meta, state, setState, onCancel, onSaved, mode = "forge", api, submitLabel, extra, footer, cancelTitle, entryId }: WizardProps) {
   const toast = useToast();
   const [pv, setPv] = useState<ForgePreview | null>(null);
   const [pvError, setPvError] = useState<string | null>(null);
@@ -355,7 +359,7 @@ export function Wizard({ def, meta, state, setState, onCancel, onSaved, mode = "
         if (r) toast(r.tag, r.messages, { gold: true });
         onSaved(null);
       } else {
-        const r = await forgeApi.save(def.kind, d);
+        const r = entryId != null ? await forgeApi.update(entryId, def.kind, d) : await forgeApi.save(def.kind, d);
         toast("FORGIA", r.messages, { gold: true });
         onSaved(r.entry);
       }
@@ -386,13 +390,13 @@ export function Wizard({ def, meta, state, setState, onCancel, onSaved, mode = "
                 <button type="button" className="btn ghost" title={cancelTitle ?? "Scarta la bozza e torna alla Forgia"} onClick={onCancel}>Annulla</button>
                 <div className="wz-foot-r">
                   <span className={`hint wz-reason ${reason ? "bad" : "good"}`} id={`wz-${def.id}-reason`} role="status">
-                    {!pv ? "Verifica in corso…" : reason || (last ? (api?.ready ?? "Pronto: salva per aggiungerlo alla libreria.") : "Passo completo.")}
+                    {!pv ? "Verifica in corso…" : reason || (last ? (api?.ready ?? (entryId != null ? "Pronto: salva per riscrivere la voce della libreria." : "Pronto: salva per aggiungerlo alla libreria.")) : "Passo completo.")}
                   </span>
                   <div className="row">
                     <button type="button" className="btn" disabled={step === 0} onClick={() => go(step - 1)}>Indietro</button>
                     {last
                       ? <button type="button" className="btn primary" disabled={blocked || saving} aria-describedby={`wz-${def.id}-reason`} onClick={save}>
-                          {saving ? "Salvataggio…" : submitLabel ? submitLabel(x) : def.saveLabel ? def.saveLabel(x) : "Salva nella libreria"}
+                          {saving ? "Salvataggio…" : submitLabel ? submitLabel(x) : entryId != null ? "Salva le modifiche" : def.saveLabel ? def.saveLabel(x) : "Salva nella libreria"}
                         </button>
                       : <button type="button" className="btn primary" disabled={blocked} aria-describedby={`wz-${def.id}-reason`} onClick={() => go(step + 1)}>Avanti</button>}
                   </div>

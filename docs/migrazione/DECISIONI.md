@@ -7825,3 +7825,31 @@ sposta ciò che si sta per cliccare.
   una posizione a ogni tasto.
 - **Richiesta del Master.** «Rispondi con un tiro» porta subito al pulsante, senza scorrimento animato; la richiesta a
   cui si è risposto resta al suo posto come «Risposta inviata» finché il giocatore non la chiude.
+
+## D502 — Il lato del Master
+
+Dal tavolo simulato del 7 dicembre (Supervisor, il lato del Master): per uno status in battaglia, il tempo, la
+reputazione e l'EXP il Master usciva dallo scontro o dalla plancia; un'EXP scritta come valore assoluto portò un PG al
+livello 59 per sbaglio; gli incontri salvati non si riaprivano e il wizard sceglieva tutti i PG del DB; la stima del
+pericolo ignorava chi colpisce chi. Risposte dell'utente dell'8/12: tutti e quattro i pezzi; per la stima le
+precisioni ed evasioni vere della scheda; l'EXP oltre il 100% fa salire di livello come alla chiusura.
+
+**Fatto l'8/12 nel worktree `lato-master` (da unire a fine partita, dopo `layout-stabile`).**
+
+- **Status dal segnalino.** Nel «Correggi» del combattente «Metti uno status…» (durata in turni, perenne, stack,
+  intensità, nascosto): la stessa applicazione di `/api/status` (`applica_a`), lo scontro si rilegge e il registro lo
+  dice. Chi non ha un portatore salvato (evocazioni, bersagli «a voce») non lo riceve da qui.
+- **Tempo e reputazione dalla plancia.** «Il tempo passa» è anche nella Plancia del Master; il pannello dei PNG ha il
+  collegamento a organizzazioni e reputazione.
+- **Dai EXP.** Nella finestra di stato in modifica: quanta EXP (% di livello), il motivo, l'anteprima «Lv 77 · 0% →
+  Lv 79 · 50% (+2 livelli)» e «Conferma»; applica come la chiusura dello scontro. Il campo assoluto resta come
+  «EXP % (correzione)».
+- **La libreria degli incontri.** «Apri / Modifica» riapre l'incontro nel wizard e «Salva le modifiche» lo riscrive;
+  non si riscrive un incontro già avviato o chiuso (i suoi esemplari combattono già). Il wizard parte senza PG, con
+  «Tutto il gruppo» e «Nessuno». Le altre voci della libreria (skill, classi, oggetti…) si modificano dal loro
+  catalogo: allargare la modifica a loro è una scelta ancora da fare.
+- **La stima del pericolo.** Il danno di ogni lato pesa la probabilità di colpire l'altro, con la soglia del motore
+  (precisione − evasione fra `colpire_minimo` e `colpire_massimo`), media sui bersagli: per i PG precisione ed
+  evasione derivate della scheda, per le creature i valori della scala al loro livello. Fasce invariate; senza
+  precisione/evasione un PG conta come prima.
+- Test: `test_d502_status_scontro.py`, `test_d502_dai_exp.py`, `test_d502_libreria.py`, `test_d502_stima.py`.

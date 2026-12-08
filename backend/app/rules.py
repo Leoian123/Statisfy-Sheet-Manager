@@ -1407,7 +1407,8 @@ def exp_share(full_by_pc: dict, mode: str) -> dict:
 
 
 # Difficoltà (deciso: la decide il Master; il wizard mostra una stima di riferimento, proposta):
-# (ΣVita creature × ΣDanno creature) / (ΣVita gruppo × ΣDanno gruppo). Le soglie sono regole (D410,
+# (ΣVita creature × Danno atteso creature) / (ΣVita gruppo × Danno atteso gruppo), il danno pesato sulla probabilità
+# di colpire l'altra parte (D502, `difficulty`). Le soglie sono regole (D410,
 # `difficolta_<fascia>_max`); i nomi e i toni delle fasce sono del programma.
 _FASCE_DIFFICOLTA = [("banale", "Banale", "muted"), ("facile", "Facile", "good"), ("equilibrato", "Equilibrato", "violet"),
                      ("difficile", "Difficile", "warn"), ("mortale", "Mortale", "bad"), (None, "Impossibile", "bad")]
@@ -1487,23 +1488,67 @@ def pg_power(ri: dict, level: int) -> dict:
     molt = max(num(d.get("moltFis")), num(d.get("moltMag")))
     att = num(d.get("attacchi")) or 1
     return {"hp": num(d.get("hp")), "dmg": base * molt * att, "base": base, "molt": molt, "att": att,
-            "weapon": f"stima {rarity_for_level(level)}"}
+            "weapon": f"stima {rarity_for_level(level)}",
+            # D502: precisione ed evasione come la scheda le calcola adesso; None se la scheda non le ha
+            "precisione": None if d.get("precisione") is None else num(d["precisione"]),
+            "evasione": None if d.get("evasione") is None else num(d["evasione"])}
+
+
+def soglia_colpire(precisione: Any, evasione: Any) -> float:
+    """La soglia del tiro per colpire sul d100 (D410): precisione − evasione, entro le regole `colpire_minimo` e
+    `colpire_massimo`. Si colpisce con un tiro ≤ soglia. È la stessa del motore (engine.run_effects), che poi somma
+    il Bonus Fortuna di chi agisce, senza tetto (D117)."""
+    return max(regola("colpire_minimo"), min(regola("colpire_massimo"), num(precisione) - num(evasione)))
+
+
+def probabilita_colpire(precisione: Any, evasione: Any) -> float:
+    """D502: la probabilità (0–1) di colpire con quella precisione chi ha quell'evasione: la soglia del motore
+    (`soglia_colpire`) su un d100, che il tiro tiene fra 0 e 100 (engine.Ctx.check)."""
+    return max(0.0, min(100.0, soglia_colpire(precisione, evasione))) / 100
 
 
 def difficulty(creatures: list[dict], powers: list[dict]) -> dict:
-    c_hp = c_dmg = p_hp = p_dmg = 0.0
+    """La stima della difficoltà (proposta; D502): (ΣVita creature × Danno atteso creature) / (ΣVita gruppo × Danno
+    atteso gruppo), con le fasce di `difficulty_bands` (invariate).
+    **Danno atteso** di una parte = Σ sugli attaccanti di danno × probabilità media di colpire la parte avversaria
+    (`probabilita_colpire`), dove la media è sugli avversari: per le creature sui PG del gruppo (uno a testa), per i
+    PG su ogni esemplare delle creature (una riga con `count` 3 conta tre volte). La media semplice dice «un
+    bersaglio a caso»: il motore non sceglie il bersaglio per evasione.
+    Precisione ed evasione: dei PG quelle della scheda adesso (`pg_power`, chiavi `precisione`/`evasione`); delle
+    creature quelle della scala del loro livello (`scala_del_livello`), le stesse con cui una creatura entra in uno
+    scontro (portatore_motore.creature_combatants): la rarità e la taglia non le cambiano.
+    Non contano il Bonus Fortuna né gli status vivi (la stima è prima dello scontro).
+    **Un PG senza precisione o evasione** (una potenza senza quelle chiavi) torna a com'era prima di D502: i suoi
+    attacchi colpiscono con probabilità 1 e le creature colpiscono lui con probabilità 1.
+    `colpire` = la probabilità media di colpire di ogni parte, pesata sul danno (danno atteso / danno)."""
+    unita: list[tuple[float, float, float, float]] = []  # (vita, danno, precisione, evasione) di ogni esemplare
     for c in creatures:
         n = max(0, int(num(c.get("count"))))
         k = creature(c.get("level"), c.get("rarity"), c.get("size"))
-        c_hp += k["hp"] * n
-        c_dmg += k["dmg"] * n
-    for p in powers:
-        p_hp += p["hp"]
-        p_dmg += p["dmg"]
-    ratio = (c_hp * c_dmg) / (p_hp * p_dmg) if p_hp * p_dmg > 0 else math.inf
+        sv = scala_del_livello(c.get("level"))["stat_vals"]
+        unita += [(k["hp"], k["dmg"], sv["precisione"], sv["evasione"])] * n
+    c_hp = sum(u[0] for u in unita)
+    c_dmg = sum(u[1] for u in unita)
+    p_hp = sum(num(p["hp"]) for p in powers)
+    p_dmg = sum(num(p["dmg"]) for p in powers)
+
+    def _contro_pg(prec: float, p: dict) -> float:
+        return 1.0 if p.get("precisione") is None or p.get("evasione") is None else probabilita_colpire(prec, p["evasione"])
+
+    def _del_pg(p: dict) -> float:
+        if p.get("precisione") is None or p.get("evasione") is None or not unita:
+            return 1.0
+        return sum(probabilita_colpire(p["precisione"], u[3]) for u in unita) / len(unita)
+
+    c_att = sum(u[1] * sum(_contro_pg(u[2], p) for p in powers) / len(powers) for u in unita) if powers else c_dmg
+    p_att = sum(num(p["dmg"]) * _del_pg(p) for p in powers)
+    ratio = (c_hp * c_att) / (p_hp * p_att) if p_hp * p_att > 0 else math.inf
     bande = difficulty_bands()
     band = next(b for b in bande if ratio < b[0]) if ratio != math.inf else bande[-1]
     return {"c_hp": clean(c_hp), "c_dmg": clean(c_dmg), "p_hp": clean(p_hp), "p_dmg": clean(round(p_dmg, 4)),
+            "c_att": clean(round(c_att, 4)), "p_att": clean(round(p_att, 4)),
+            "colpire": {"gruppo": clean(round(p_att / p_dmg, 4)) if p_dmg else None,
+                        "creature": clean(round(c_att / c_dmg, 4)) if c_dmg else None},
             "ratio": None if ratio == math.inf else clean(round(ratio, 4)), "label": band[1], "tone": band[2]}
 
 

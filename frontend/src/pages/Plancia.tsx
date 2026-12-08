@@ -34,6 +34,7 @@ import { AvvisiRegni } from "../components/regni/Avvisi";
 import { Prossimamente } from "../components/calendario/Prossimamente";
 import { Presenti } from "../components/presenti/Presenti";
 import { Offerte } from "../components/offerte/Offerte";
+import { TempoWin } from "../components/TempoWin";
 import "../styles/forge.css";
 import "../styles/plancia.css";
 import "../styles/tavolo.css";
@@ -141,6 +142,8 @@ export function Plancia() {
           </section>
           <EncounterPanel board={board} active={active} onChanged={refresh} />
           <NpcPanel board={board} onChanged={refresh} />
+          {/* D502: il tempo che passa, dalla plancia, senza andare in «Campagna» */}
+          <div className="pl-sec" data-sec="altro"><TempoWin /></div>
           {/* oggetti, pacchetto C (D168): dare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
           <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-ogg">
             <header className="win-h" id="pl-ogg">Oggetti</header>
@@ -536,7 +539,10 @@ function NpcPanel({ board, onChanged }: { board: Board; onChanged: () => void })
   }
   return (
     <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-n">
-      <header className="win-h" id="pl-n">PNG<span className="spacer" /><Link className="small" to="/master">Archivio</Link></header>
+      <header className="win-h" id="pl-n">PNG<span className="spacer" />
+        {/* D502: la reputazione presso le organizzazioni, a un clic dalla plancia */}
+        <Link className="small" to="/master/organizzazioni" title="Organizzazioni e reputazione dei PG">Reputazione</Link>
+        <Link className="small" to="/master">Archivio</Link></header>
       <div className="win-b pl-list">
         {board.npcs.map((n) => (
           <div key={n.id} className="pl-npc">

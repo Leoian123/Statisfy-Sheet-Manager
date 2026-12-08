@@ -53,6 +53,7 @@ from ..accesso import ids_suoi
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, CreaturaIstanza, Npc, Scontro, User
+from . import status as R_STATUS
 from .characters import tidy
 
 router = APIRouter(prefix="/api/scontri", tags=["scontri"])
@@ -1000,6 +1001,50 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
                 state["registro"].append({**riga, "t": f"Master: {c['nome']} — {', '.join(pubbliche)}.", "per": "giocatori"})
         else:
             state.setdefault("registro", []).append(riga)
+    _commit(db, s, state, before, user.id, cs)
+    return out(s, user, db)
+
+
+class StatusScontroIn(R_STATUS.ApplicaIn):
+    """D502: lo status che il Master mette a un combattente dalla plancia dello scontro. I campi sono quelli di
+    «dare uno status» (`routers/status.ApplicaIn`), più la versione dello scontro."""
+    version: int
+
+
+@router.post("/{sid}/combattenti/{cid}/status")
+def metti_status(sid: int, cid: str, data: StatusScontroIn, user: User = Depends(require_master),
+                 db: Session = Depends(get_db)):
+    """D502: il Master mette uno status a un combattente dal suo segnalino. Passa dalla stessa funzione di
+    `/api/status` (stesse regole: stack, soglie, combinazioni), poi rilegge lo scontro, ne avanza la versione e
+    scrive una riga nel registro. Chi non è un portatore salvato (un'evocazione, un bersaglio «a voce») non può."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    c = s.state["combattenti"].get(cid)
+    if c is None:
+        raise HTTPException(404, "Combattente non trovato.")
+    p = SI.portatore(db, status.portatore_di(c))
+    if p is None:
+        raise HTTPException(422, f"{c['nome']} non è un portatore salvato (un'evocazione o un bersaglio «a voce»): "
+                                 "non può ricevere uno status da qui.")
+    before = copy.deepcopy(s.state)
+    state = copy.deepcopy(s.state)
+    esito = R_STATUS.applica_a(db, p, R_STATUS.ApplicaIn(**data.model_dump(exclude={"version"}, exclude_unset=True)),
+                               user.id)
+    db.flush()
+    cs = pull(db, state)  # le tabelle sono la verità (D226): lo status nuovo entra nello stato da qui
+    righe = esito["registro"] or [f"{c['nome']} riceve uno status."]
+    pubbliche = [r for r in righe if r in esito["registro_pubblico"]]
+    rnd = state.get("round", 1)
+    if len(pubbliche) == len(righe):
+        state.setdefault("registro", []).append({"r": rnd, "k": "master", "t": f"Master: {' '.join(righe)}"})
+    else:  # ciò che nomina uno status nascosto lo legge solo il Master (D53)
+        state.setdefault("registro", []).append({"r": rnd, "k": "master", "t": f"Master: {' '.join(righe)}",
+                                                 "per": "master"})
+        if pubbliche:
+            state["registro"].append({"r": rnd, "k": "master", "t": f"Master: {' '.join(pubbliche)}",
+                                      "per": "giocatori"})
     _commit(db, s, state, before, user.id, cs)
     return out(s, user, db)
 

@@ -211,6 +211,8 @@ def meta(db: Session = Depends(get_db)):
         "stat_codes": codes,
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
                         "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
+        # D502: i PG del gruppo (o quelli al tavolo, D406), per «Tutto il gruppo» del wizard Incontro; mai tutti i PG
+        "gruppo": [p.id for p in gruppi.proposti_portatori(db) if isinstance(p, Character)],
         "library_skills": [{"name": x.get("name"), "type": x.get("type"), "mode": x.get("mode")} for x in lib["skills"]],
         "known_titles": forge.known_titles(ctx_like),
         "classes": classi.nomi(db),  # dal catalogo (passo 11): non più l'elenco del programma
@@ -352,6 +354,38 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
                     titolo_id=titolo.voce_id if titolo is not None else None,
                     classe_id=classe.voce_id if classe is not None else None,
                     razza_id=razza.voce_id if razza is not None else None, assegnata_a=c, npc_id=npc_id, messaggi=messages)
+    except LF.VoceNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    db.refresh(e)
+    return {"entry": entry_out(db, e), "messages": messages}
+
+
+@router.put("/entries/{entry_id}")
+def update_entry(entry_id: int, data: DraftIn, db: Session = Depends(get_db)):
+    """D502: «Apri / Modifica» della libreria. Riscrive la voce con la bozza del wizard, validata e costruita come in
+    `POST /entries` (`forge.build`); l'id resta, e resta la storia della voce (eventi e assegnazioni). Si riscrivono
+    gli incontri (`libreria_forgia.MODIFICABILI`): le altre voci indicano una definizione di un catalogo, che si
+    modifica dal suo editor. Un incontro chiuso, in corso o già avviato una volta (ha i suoi esemplari, con le loro
+    ferite) non si riscrive: le sue righe di creature sono già al tavolo, e riscriverle le staccherebbe da ciò che
+    combatte. Il tipo non cambia."""
+    e = _entry(db, entry_id)
+    if data.kind != e.kind:
+        raise HTTPException(422, "Il tipo della voce non cambia: crea una voce nuova.")
+    if e.kind not in LF.MODIFICABILI:
+        raise HTTPException(422, "Questa voce si modifica dal suo catalogo (Mondo → Catalogo), non dalla Forgia.")
+    if e.closed:
+        raise HTTPException(409, "Incontro già chiuso: non si modifica più.")
+    if incontri.in_corso(e) or _live(e) or incontri.esemplari(db, e):
+        raise HTTPException(409, "L'incontro è già stato avviato: le sue creature sono al tavolo e non si riscrive. "
+                                 "Crea un incontro nuovo.")
+    entry, err = forge.build(data.kind, data.draft, _ctx(db))
+    if entry is None:
+        raise HTTPException(422, err)
+    messages = [f"{forge.KIND_ONE[data.kind]}: «{entry['name']}» "
+                f"{'modificata' if data.kind in forge.KIND_FEMININE else 'modificato'} nella libreria."]
+    try:
+        LF.aggiorna(db, e, entry, messages[0])
     except LF.VoceNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()

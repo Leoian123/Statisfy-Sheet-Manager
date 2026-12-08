@@ -775,6 +775,27 @@ Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, ogge
            partecipazione_id, puoi: {decidere, ritirare}}
 ```
 
+## Il lato del Master (D502)
+
+- `POST /api/scontri/{id}/combattenti/{cid}/status` (solo Master) `{version, status, durata_s?, perenne?, stack?,
+  valore?, chiave?, visibile?, blocco?, origine?}` → lo scontro. Mette uno status al portatore del combattente (PG, PNG
+  o esemplare di creatura) con le stesse regole di `POST /api/status/portatori/{tipo}/{pid}` (`applica_a`); lo stato
+  si rilegge, la versione avanza, il registro lo dice (la riga di uno status nascosto è solo del Master). 409 scontro
+  chiuso o versione vecchia, 404 combattente, 422 status sconosciuto o combattente senza portatore salvato
+  (un'evocazione, un bersaglio «a voce»).
+- `GET /api/characters/{id}/exp?quanta=N` (solo Master) → `{quanta, livello_prima, exp_pct_prima, livello_dopo,
+  exp_pct_dopo, livelli_guadagnati}`: anteprima con `rules.gain_exp`, non scrive. `POST /api/characters/{id}/exp`
+  `{quanta: int 1–100000 (% di livello), motivo?: str ≤200}` → gli stessi campi più `riga` e `scheda`: applica come la
+  chiusura dello scontro (`ricompense.dai_exp`, level up, risorse piene, riga `Ricompensa` e registro). 422 per
+  quantità ≤ 0: il campo assoluto «EXP % (correzione)» resta per le correzioni.
+- `PUT /api/forge/entries/{id}` `{kind, draft}` (solo Master) → `{entry}`: riscrive un incontro della libreria con la
+  bozza validata come `POST /entries`; id, sessione, data e storia restano. 422 bozza non valida, tipo diverso o voce
+  che non è un incontro (le altre si modificano dal loro catalogo); 409 incontro avviato, sospeso, chiuso o con
+  esemplari. `GET /api/forge/meta` ha `gruppo`: gli id dei PG del gruppo o al tavolo, per «Tutto il gruppo».
+- La stima della difficoltà dell'incontro (`difficulty` nell'anteprima) pesa il danno di ogni lato con la probabilità
+  di colpire l'altro (`rules.soglia_colpire`, la stessa del motore): ha `c_att`, `p_att` e `colpire: {gruppo,
+  creature}`; ogni PG in `powers` ha `precisione` ed `evasione`.
+
 ## Diario dell'avventuriero (`/api/journal`, ogni utente)
 
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.

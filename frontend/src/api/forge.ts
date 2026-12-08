@@ -74,6 +74,8 @@ export interface ForgeMeta {
   grades: string[];
   stat_codes: string[];
   characters: ForgeChar[];
+  /** D502: gli id dei PG del gruppo (o di quelli al tavolo, D406), per «Tutto il gruppo» del wizard Incontro */
+  gruppo?: number[];
   library_skills: { name: string; type: string; mode: string }[];
   known_titles: { name: string; rarity: string }[];
   classes: string[];
@@ -172,6 +174,8 @@ export const forgeApi = {
   library: () => request<ForgeEntry[]>("GET", "/forge/library"),
   preview: (kind: ForgeKind, draft: Draft) => request<ForgePreview>("POST", "/forge/preview", { kind, draft }),
   save: (kind: ForgeKind, draft: Draft) => request<{ entry: ForgeEntry; messages: string[] }>("POST", "/forge/entries", { kind, draft }),
+  /** D502: «Apri / Modifica» della libreria: riscrive la voce (stessa validazione del salvataggio), l'id resta */
+  update: (id: number, kind: ForgeKind, draft: Draft) => request<{ entry: ForgeEntry; messages: string[] }>("PUT", `/forge/entries/${enc(id)}`, { kind, draft }),
   remove: (id: number) => request<void>("DELETE", `/forge/entries/${enc(id)}`),
   dropProfile: (creatures: Draft[]) => request<DropProfile>("POST", "/forge/drop-profile", { creatures }),
   dropRoll: (profile: DropProfile) => request<{ rolls: { d100: number; what: string; rarity: string }[]; text: string }>("POST", "/forge/drop-roll", { profile }),

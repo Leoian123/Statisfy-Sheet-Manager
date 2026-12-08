@@ -1,6 +1,7 @@
 // Moduli di modifica della scheda per il Master. Ogni modulo salva solo il proprio campo con PATCH /characters/{id}.
 import { useEffect, useState, type ReactNode } from "react";
-import { api } from "../../api/client";
+import { api, errorText } from "../../api/client";
+import { expApi, type AnteprimaExp } from "../../api/exp";
 import type { Character, Profile, Pvp, RegnoPartenza, ResourceKey, Resources, RulesConfig } from "../../api/types";
 import { useAppData } from "../../auth/AppData";
 import { n } from "../../lib/format";
@@ -54,8 +55,9 @@ export function HeaderEditor(p: Props) {
   const kingdoms = [{ value: "", label: "— nessuna" },
     ...regni.filter((k) => k.id != null).map((k) => ({ value: String(k.id), label: k.nome ?? "" })),
     ...(attuale && !regni.some((k) => k.id === attuale.id) ? [{ value: String(attuale.id), label: `${attuale.nome} (archiviato)` }] : [])];
-  return (
-    <SectionForm<HeadDraft> {...p} what="Finestra di stato"
+  return (<>
+    {/* D502: la bozza riparte dalla scheda nuova dopo «Dai EXP» (livello ed EXP cambiati), così «Salva» non li riscrive */}
+    <SectionForm<HeadDraft> key={`${p.c.level}:${p.c.exp_pct}`} {...p} what="Finestra di stato"
       init={(c) => ({ level: c.level, exp_pct: c.exp_pct, cittadinanza: c.cittadinanza ? String(c.cittadinanza.id) : "",
         pvp: c.pvp })}
       toPatch={({ cittadinanza, ...d }) => {
@@ -67,7 +69,8 @@ export function HeaderEditor(p: Props) {
         <div className="ed-grid">
           <NumField label="Livello" value={d.level} int min={1} onChange={(v) => set({ ...d, level: v })}
             hint="Cambia solo il livello: la colonna Level up delle statistiche si modifica a parte" />
-          <NumField label="EXP %" value={d.exp_pct} min={0} max={100} onChange={(v) => set({ ...d, exp_pct: v })} />
+          <NumField label="EXP % (correzione)" value={d.exp_pct} min={0} max={100} onChange={(v) => set({ ...d, exp_pct: v })}
+            hint="Scrive l'EXP così com'è, senza level up: per dare EXP usa «Dai EXP» qui sotto" />
           <SelectField label="Cittadinanza" value={d.cittadinanza} options={kingdoms} onChange={(v) => set({ ...d, cittadinanza: v })}
             hint={p.c.regno_di_partenza ? `Regno di partenza: ${p.c.regno_di_partenza.nome}` : undefined} />
           <SelectField label="PvP" value={d.pvp} options={["Bianco", "Grigio", "Rosso"].map((x) => ({ value: x, label: x }))}
@@ -75,6 +78,67 @@ export function HeaderEditor(p: Props) {
         </div>
       )}
     </SectionForm>
+    <DaiExp c={p.c} onChange={p.onChange} />
+  </>);
+}
+
+const livelli = (k: number) => `+${k} ${k === 1 ? "livello" : "livelli"}`;
+const numero = (s: string) => Number(s.trim().replace(",", "."));
+
+/** D502: «Dai EXP» del Master. L'EXP in aggiunta (in % del livello) con l'anteprima del server e la conferma, come alla
+ *  chiusura di uno scontro: oltre il 100% il PG sale di livello. */
+function DaiExp({ c, onChange }: { c: Character; onChange: (c: Character) => void }) {
+  const [quanta, setQuanta] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [prev, setPrev] = useState<AnteprimaExp | null>(null);
+  const [errPrev, setErrPrev] = useState<string | null>(null);
+  const { busy, error, run } = useBusy();
+  const toast = useToast();
+  const q = numero(quanta);
+  const valida = quanta.trim() !== "" && Number.isFinite(q) && q > 0;
+
+  useEffect(() => {  // l'anteprima, dopo una pausa nella digitazione; una risposta vecchia non sovrascrive la nuova
+    setPrev(null);
+    setErrPrev(null);
+    if (!valida) return;
+    let vivo = true;
+    const t = setTimeout(() => {
+      expApi.anteprima(c.id, q).then((a) => { if (vivo) setPrev(a); })
+        .catch((e) => { if (vivo) setErrPrev(errorText(e)); });
+    }, 250);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [c.id, c.level, c.exp_pct, q, valida]);
+
+  async function conferma() {
+    const res = await run(() => expApi.dai(c.id, q, motivo.trim() || undefined));
+    if (res) {
+      onChange(res.scheda);
+      toast("SISTEMA", [res.riga]);
+      setQuanta("");
+      setMotivo("");
+    }
+  }
+
+  return (
+    <div className="ed-form" style={{ marginTop: 12 }}>
+      <div className="ed-grid">
+        <TextField label="Dai EXP %" value={quanta} onChange={setQuanta} placeholder="es. 35"
+          hint="EXP in aggiunta, in % del livello (100 = un livello): oltre il 100% sale di livello, come alla chiusura di uno scontro" />
+        <TextField label="Motivo (facoltativo)" value={motivo} onChange={(v) => setMotivo(v.slice(0, 200))} />
+      </div>
+      <div className="row">
+        <span className="xs muted num" aria-live="polite">
+          {errPrev ? <span className="bad">{errPrev}</span>
+            : prev ? `Lv ${n(prev.livello_prima)} · ${n(prev.exp_pct_prima)}% → Lv ${n(prev.livello_dopo)} · ${n(prev.exp_pct_dopo)}%`
+              + (prev.livelli_guadagnati ? ` (${livelli(prev.livelli_guadagnati)})` : "")
+            : quanta.trim() && !valida ? "Una quantità maggiore di 0." : "Scrivi quanta EXP dare per vedere l'anteprima."}
+        </span>
+        <span className="spacer" />
+        <button type="button" className="btn primary" onClick={conferma} disabled={busy || !valida || !prev}>
+          {busy ? "In corso…" : "Conferma"}</button>
+      </div>
+      {error && <p className="hint bad" role="alert">{error}</p>}
+    </div>
   );
 }
 

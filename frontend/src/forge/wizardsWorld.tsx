@@ -119,7 +119,7 @@ const png: WizardDef = {
 /* =====================================================================
    6. INCONTRO
    ===================================================================== */
-const PROP_DIFF = "difficoltà = (Vita totale creature × Danno totale creature) / (Vita totale gruppo × Danno totale gruppo). Danno di un PG = Base arma equipaggiata (o media della rarità tipica per il suo livello) × max(molt. fisico, molt. magico) × attacchi per turno. Soglie: <0,1 Banale, <0,3 Facile, <0,7 Equilibrato, <1,5 Difficile, <4 Mortale, oltre Impossibile.";
+const PROP_DIFF = "difficoltà = (Vita totale creature × Danno atteso creature) / (Vita totale gruppo × Danno atteso gruppo). Danno atteso = danno × probabilità media di colpire l'altra parte: precisione − evasione, entro i limiti minimo e massimo per colpire; dei PG la precisione e l'evasione della scheda, delle creature quelle della scala del loro livello (D502). Danno di un PG = Base arma equipaggiata (o media della rarità tipica per il suo livello) × max(molt. fisico, molt. magico) × attacchi per turno. Soglie: <0,1 Banale, <0,3 Facile, <0,7 Equilibrato, <1,5 Difficile, <4 Mortale, oltre Impossibile.";
 const DEC_DIFF = "la difficoltà la decide il Master al momento; la stima calcolata è solo un riferimento.";
 const DEC_EXP = "la rarità moltiplica l'EXP per grado³, come la forza della creatura (Non Comune ×8, Raro ×27 … Divino ×512). Quando chiudi l'incontro scegli se ogni PG prende l'EXP intera o se va divisa nel gruppo.";
 const DEC_LOOT = "il bottino lo decide il Master; il profilo di drop è un suggerimento generato al momento.";
@@ -177,16 +177,43 @@ function CreaturaF({ i }: { i: number }) {
   );
 }
 
+/** D502: le scelte rapide dei PG dell'incontro. «Tutto il gruppo» = i PG del gruppo (o quelli al tavolo, D406);
+    «Nessuno» toglie tutti. Si sceglie sempre: nessun PG è scelto da solo. */
+function PartyQuick() {
+  const x = useW();
+  const gruppo = x.meta.characters.filter((c) => (x.meta.gruppo ?? []).includes(c.id)).map((c) => c.id);
+  const scelti = (x.d.party ?? []) as number[];
+  return <span className="row wz-quick">
+    <button type="button" className="btn ghost" disabled={!gruppo.length}
+      title={gruppo.length ? "Sceglie i PG del gruppo (o quelli al tavolo, se la sessione lo dice)" : "Nessun gruppo ha PG: scegli i PG uno per uno"}
+      onClick={() => x.set("party", gruppo)}>Tutto il gruppo</button>
+    <button type="button" className="btn ghost" disabled={!scelti.length} onClick={() => x.set("party", [])}>Nessuno</button>
+  </span>;
+}
+
 const incontro: WizardDef = {
   id: "incontro", kind: "encounters", group: "Mondo", title: "Incontro",
   desc: "Scontro con creature dalle formule del Combat: difficoltà stimata, EXP × grado³ della rarità, profilo di drop.",
   heading: "Nuovo incontro",
   intro: "Le creature seguono il Combat: Danno base = (10 + livello×6) × rarità; Vita = (40 + livello×20) × rarità × taglia. La rarità vale grado³ (Raro ×27), anche per l'EXP.",
+  // D502: un incontro nuovo parte senza PG scelti (mai tutti i PG del DB): «Tutto il gruppo» li sceglie in un clic.
+  // Il livello di partenza è la media del gruppo, se c'è, altrimenti 1.
   fresh: (meta) => {
-    const party = meta.characters.map((c) => c.id);
-    const level = meta.characters.length ? Math.round(meta.characters.reduce((s, c) => s + c.level, 0) / meta.characters.length) : 1;
-    return { name: "", place: "", env: "Foresta", conditions: "", party, level,
+    const gruppo = meta.characters.filter((c) => (meta.gruppo ?? []).includes(c.id));
+    const level = gruppo.length ? Math.round(gruppo.reduce((s, c) => s + c.level, 0) / gruppo.length) : 1;
+    return { name: "", place: "", env: "Foresta", conditions: "", party: [], level,
       creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], hooks: "", lootNote: "", masterDiff: "", drop: null };
+  },
+  // D502: «Apri / Modifica» della libreria: la voce salvata torna bozza (ciò che il server ha calcolato si ricalcola)
+  fromEntry: (e) => {
+    const v = e.data as Draft;
+    const diff = (v.difficulty ?? {}) as { label?: string; byMaster?: boolean };
+    const loot = (v.loot ?? {}) as { profile?: DropProfile | null; note?: string };
+    return { name: v.name ?? e.name, place: v.place ?? "", env: v.env || "Foresta", conditions: v.conditions ?? "",
+      party: Array.isArray(v.party) ? v.party : [], level: v.level ?? 1,
+      creatures: ((v.creatures ?? []) as Draft[]).map((c) => ({ name: c.name, level: c.level, count: c.count, rarity: c.rarity, size: c.size,
+        ...(c.creatura_id != null ? { creatura_id: c.creatura_id } : {}) })),
+      hooks: v.hooks ?? "", lootNote: loot.note ?? "", masterDiff: diff.byMaster ? diff.label ?? "" : "", drop: loot.profile ?? null };
   },
   steps: [
     { render: (x) => <>
@@ -198,7 +225,7 @@ const incontro: WizardDef = {
       <TextF path="conditions" label="Condizioni ambientali" area rows={2} ph="es. Nebbia fitta: −20% precisione a distanza; acqua alle ginocchia" />
     </> },
     { render: (x) => <>
-      <Picks path="party" label="PG che partecipano" multi req opts={x.meta.characters.map((c) => ({ v: c.id, l: c.name, sub: `Lv ${c.level} · ${c.classe}` }))} />
+      <Picks path="party" label="PG che partecipano" multi req after={<PartyQuick />} opts={x.meta.characters.map((c) => ({ v: c.id, l: c.name, sub: `Lv ${c.level} · ${c.classe}` }))} />
       <div className="wz-grid2">
         <NumF path="level" label="Livello del gruppo" req min={1} max={999} />
         <GroupF label="Media">

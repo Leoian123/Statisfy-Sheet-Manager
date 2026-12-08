@@ -101,7 +101,7 @@ from . import applicazione as AP
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
-from .rules import regola, tetti as rules_tetti
+from .rules import regola, soglia_colpire, tetti as rules_tetti
 
 def con_tetto() -> frozenset[str]:
     """Le derivate che hanno un tetto (D69; critico e blocco nel seme): dal catalogo delle derivate (D412)."""
@@ -2244,8 +2244,8 @@ def _run_effects(ctx: Ctx, src: dict, effs, chosen: list[str], ab: dict | None, 
                 continue
             if roll_hit and is_hostile(ctx.s, eff, src, tgt):
                 if tgt["id"] not in ctx.hit:
-                    soglia = max(regola("colpire_minimo"), min(regola("colpire_massimo"),  # D410
-                                 stat(src, "precisione", ctx.s, ctx.valori_di(src)) - stat(tgt, "evasione", ctx.s)))
+                    soglia = soglia_colpire(stat(src, "precisione", ctx.s, ctx.valori_di(src)),  # D410, D502
+                                            stat(tgt, "evasione", ctx.s))
                     fortuna = bonus_fortuna(ctx, src)  # D117: con il segno, dopo i limiti 5–95 e senza tetto
                     if fortuna:
                         soglia += fortuna

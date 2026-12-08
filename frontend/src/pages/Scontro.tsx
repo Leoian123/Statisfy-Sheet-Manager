@@ -157,6 +157,7 @@ export function Scontro() {
                 showRes={b.master || c.lato === "alleati"} master={b.master}
                 onAdjust={(patch) => run(() => battleApi.adjust(b.id, b.version, c.id, patch))}
                 onLeave={b.master ? () => run(() => battleApi.esce(b.id, b.version, c.id)) : undefined}
+                onStatus={b.master ? (body) => run(() => battleApi.mettiStatus(b.id, b.version, c.id, body)) : undefined}
                 mantiene={mantenuteDa(b, c.id)}
                 onSmetti={b.master || b.mine.includes(c.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, c.id, k)) : undefined} />
               <div className="row">

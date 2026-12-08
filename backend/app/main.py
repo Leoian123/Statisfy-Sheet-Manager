@@ -46,6 +46,7 @@ from .routers import calendari as rotte_calendari
 from .routers import calendario as rotte_calendario
 from .routers import routine as rotte_routine
 from .routers import improvvisati as rotte_improvvisati
+from .routers import exp_master as rotte_exp_master
 from .seed import seed_if_empty
 
 
@@ -140,6 +141,7 @@ app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'or
 app.include_router(rotte_calendario.router)  # D382: la lettura unica di ciò che è datato
 app.include_router(rotte_routine.router)  # D381, D390: le routine (modello, approvazione, quando si fa)
 app.include_router(rotte_improvvisati.router)  # D401–D405: improvvisare, fondere, imitare, consolidare
+app.include_router(rotte_exp_master.router)  # D502: «Dai EXP» del Master, con l'anteprima e la conferma
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

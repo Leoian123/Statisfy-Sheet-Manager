@@ -1,7 +1,8 @@
 /* Scheda compatta di un combattente: vita (con scudo), risorse, status (dettagli al passaggio del mouse),
    ciò che mantiene, posizione. Selezionabile come bersaglio; il Master può correggerne i valori. */
 import { useState } from "react";
-import { combatantResources, vitaPct, vitaTesto, type ActiveStatus, type AdjustPatch, type Combatant } from "../../api/scontri";
+import { combatantResources, vitaPct, vitaTesto, type ActiveStatus, type AdjustPatch, type Combatant, type StatusScontro } from "../../api/scontri";
+import { statusApi, type StatusDef } from "../../api/status";
 import { nRes } from "../../lib/format";
 import { chiaveUso, nomeDiUso } from "../../lib/paradigma";
 import { quantiUsi, usiInRicarica } from "../../lib/ricariche";
@@ -49,9 +50,11 @@ interface Props {
   /** D124: le abilità con cui mantiene degli status ({chiave, nome}) e come smettere (chi lo controlla) */
   mantiene?: { chiave: string; nome: string }[];
   onSmetti?: (chiave: string) => void;
+  /** D502: il Master gli mette uno status del catalogo */
+  onStatus?: (body: StatusScontro) => unknown;
 }
 
-export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust, onLeave, mantiene, onSmetti }: Props) {
+export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust, onLeave, mantiene, onSmetti, onStatus }: Props) {
   const [edit, setEdit] = useState(false);
   const [hp, setHp] = useState("");
   const sh = shieldOf(c);
@@ -126,8 +129,76 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           {c.status.map((s, i) => (
             <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>
           ))}
+          {onStatus && !c.evocazione && <MettiStatus c={c} onStatus={onStatus} />}
         </div>
       )}
+    </div>
+  );
+}
+
+const TURNO_S = 6;  // i secondi di un turno nel seme (D461), come in StatusAddosso
+
+/** D502: «Metti uno status» nel pannello «Correggi». Lo status si sceglie dal catalogo; turni vuoti = la durata
+    suggerita dallo status. Le regole (stack, soglie, combinazioni) le applica il server, come da /status. */
+function MettiStatus({ c, onStatus }: { c: Combatant; onStatus: (body: StatusScontro) => unknown }) {
+  const [catalogo, setCatalogo] = useState<StatusDef[] | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [scelto, setScelto] = useState("");
+  const [turni, setTurni] = useState("");
+  const [perenne, setPerenne] = useState(false);
+  const [stack, setStack] = useState("1");
+  const [valore, setValore] = useState("");
+  const [nascosto, setNascosto] = useState(false);
+  const id = `st-${c.id}`;
+
+  async function apri() {
+    if (catalogo) return;
+    try {
+      const r = await statusApi.catalogo();
+      setCatalogo(r.status.filter((s) => !s.archiviata).sort((a, b) => a.nome.localeCompare(b.nome, "it")));
+    } catch { setErrore("Il catalogo degli status non si legge: riprova."); }
+  }
+
+  const def = catalogo?.find((s) => String(s.id) === scelto);
+  const t = Number(turni), st = Math.floor(Number(stack)), v = Number(valore);
+  const valido = !!def && (perenne || turni === "" || (Number.isFinite(t) && t > 0)) && st >= 1;
+
+  function applica() {
+    if (!def || !valido) return;
+    onStatus({
+      status: def.id,
+      ...(perenne ? { perenne: true } : turni !== "" ? { durata_s: Math.round(t * TURNO_S) } : {}),
+      ...(st > 1 ? { stack: st } : {}),
+      ...(valore !== "" && Number.isFinite(v) ? { valore: v } : {}),
+      ...(nascosto ? { visibile: false } : {}),
+    });
+    setScelto(""); setTurni(""); setPerenne(false); setStack("1"); setValore(""); setNascosto(false);
+  }
+
+  return (
+    <div className="cb-adj" role="group" aria-label={`Metti uno status a ${c.nome}`} style={{ width: "100%" }}>
+      <label className="cb-sr" htmlFor={`${id}-s`}>Status da mettere</label>
+      <select id={`${id}-s`} className="input" value={scelto} onFocus={() => void apri()} onMouseDown={() => void apri()}
+        onChange={(e) => setScelto(e.target.value)} title={def?.descrizione ?? "Metti uno status del catalogo"}>
+        <option value="">Metti uno status…</option>
+        {(catalogo ?? []).map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+      </select>
+      {def && <>
+        <label className="cb-sr" htmlFor={`${id}-t`}>Durata in turni</label>
+        <input id={`${id}-t`} className="input num" type="number" min={1} inputMode="numeric" disabled={perenne}
+          placeholder={def.durata_suggerita_s ? `${Math.ceil(def.durata_suggerita_s / TURNO_S)} t` : "turni"}
+          title="Durata in turni: vuota = quella suggerita dallo status" value={turni} onChange={(e) => setTurni(e.target.value)} />
+        <label className="xs" title="Resta finché non viene rimosso"><input type="checkbox" checked={perenne} onChange={(e) => setPerenne(e.target.checked)} /> perenne</label>
+        <label className="cb-sr" htmlFor={`${id}-k`}>Stack</label>
+        <input id={`${id}-k`} className="input num" type="number" min={1} max={def.stack_max ?? 99} inputMode="numeric"
+          title="Stack" value={stack} onChange={(e) => setStack(e.target.value)} />
+        <label className="cb-sr" htmlFor={`${id}-v`}>Intensità</label>
+        <input id={`${id}-v`} className="input num" type="number" inputMode="decimal" placeholder="intensità"
+          title="Intensità (facoltativa): il danno o la cura a turno, la percentuale, lo scudo" value={valore} onChange={(e) => setValore(e.target.value)} />
+        <label className="xs" title="Il giocatore non lo vede: agisce comunque (D53)"><input type="checkbox" checked={nascosto} onChange={(e) => setNascosto(e.target.checked)} /> nascosto</label>
+        <button type="button" className="btn" disabled={!valido} onClick={applica}>Applica</button>
+      </>}
+      {errore && <span className="xs bad" role="alert">{errore}</span>}
     </div>
   );
 }

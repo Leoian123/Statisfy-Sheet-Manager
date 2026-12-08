@@ -24,6 +24,8 @@ export interface ActiveStatus {
 }
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
+/** D502: lo status che il Master mette dal segnalino: vuota la durata = quella suggerita dallo status. */
+export interface StatusScontro { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
 export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean;
   /** D433: interrompe il lancio in corso del combattente */
   interrompi?: boolean }
@@ -283,6 +285,9 @@ export const battleApi = {
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
   adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),
+  /** D502: il Master mette uno status a un combattente (PG, PNG, esemplare), con le regole di /status */
+  mettiStatus: (id: number, version: number, cid: string, body: StatusScontro) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/status`, { version, ...body }),
   /** Il Master aggiunge creature (a mano o da un incontro) o PG a uno scontro in corso. */
   add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[] }) =>
     request<Battle>("POST", `/scontri/${enc(id)}/aggiungi`, { version, ...body }),
