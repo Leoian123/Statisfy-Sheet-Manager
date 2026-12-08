@@ -4,7 +4,7 @@ Generato da `backend/scripts/schema_md.py` a partire da `app/models.py`. **Non m
 revisione che cambia lo schema si rigenera (`.venv\Scripts\python -m scripts.schema_md` da `backend/`).
 Le spiegazioni sono in [SCHEMA.md](SCHEMA.md).
 
-Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
+Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_status`, `appartenenza`, `avviso_combinazione`, `calendario`, `calendario_era`, `calendario_giorno`, `calendario_luna`, `calendario_mese`, `campaigns`, `categoria_oggetto`, `categoria_oggetto_genitore`, `categoria_skill`, `characters`, `classe`, `concessione`, `consegna`, `contatto_tempo`, `contesto`, `creatura`, `creatura_istanza`, `derivata`, `devozione`, `dio`, `distanza`, `dominio`, `dono_statistica`, `eccezione_status`, `evento_partecipante`, `fascia_reputazione`, `fascia_vita`, `fonte_statistica`, `forge_entries`, `formula`, `formula_termine`, `incantesimo_sfera`, `incantesimo_visto`, `innesco`, `insight`, `invito`, `issues`, `journal_entries`, `legami`, `legami_impostazioni`, `mappa_disposizioni`, `mappa_persone`, `mezzo_viaggio`, `missione`, `missione_allegato`, `missione_condizione`, `missione_finale`, `missione_membro`, `missione_obiettivo`, `missione_offerta`, `missione_offerta_png`, `missione_partecipazione`, `missione_report`, `missione_reputazione`, `missione_ricompensa`, `misura_modificatore`, `modificatore`, `novita`, `novita_vista`, `npc_preset`, `npc_spunto`, `npcs`, `offerta`, `offerta_voce`, `oggetto`, `oggetto_categoria`, `oggetto_istanza`, `oggetto_parte`, `oggetto_requisito`, `oggetto_slot`, `particolarita`, `passiva_spesa`, `pg_abilita`, `pg_classe`, `pg_risorsa`, `pg_statistica`, `pg_talento`, `pg_titolo`, `png_alias`, `porzione`, `possedimento`, `possedimento_misura`, `possedimento_posizione`, `preset`, `preset_ambito`, `preset_pezzo`, `rango`, `rarita`, `razza`, `regno`, `regno_cambio`, `regno_culto`, `regno_evento`, `regno_mercato`, `regno_popolo`, `regno_relazione`, `regola`, `regola_cambio`, `reputazione`, `reputazione_evento`, `requisito_ingresso`, `revoked_tokens`, `ricarica`, `ricompensa`, `rientro`, `risorsa`, `risorsa_rigenerazione`, `roll_nodo`, `roll_oggetto`, `roll_requests`, `roll_rettifica`, `roll_talento`, `roll_titolo`, `rolls`, `routine`, `routine_passo`, `scala_reputazione`, `scontri`, `seggio`, `seggio_elettore`, `segreti_legami`, `sessione_presenza`, `sessione_tavolo`, `sfera`, `sfera_compatibilita`, `slot_grimorio`, `specie_statistica`, `statistica`, `status`, `status_alla_scadenza`, `status_combinazione`, `status_genitore`, `status_istanza`, `status_istanza_aggiunta`, `tabella_nomi`, `talento`, `tempo_vissuto`, `tickets`, `tipo_possedimento`, `titolo`, `tocco_tempo`, `tratto_scatto`, `users`, `uso_abilita`, `uso_nodo`, `vassallaggio`, `visione`, `voce`, `voce_alias`, `voce_etichetta`, `voce_flag`.
 
 ## `abilita`
 
@@ -1192,6 +1192,26 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - INDEX `ix_novita_vista_pg_id`: `pg_id`
 - INDEX `ix_novita_vista_user_id`: `user_id`
 
+## `npc_preset`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `npc_id` | INTEGER | no |  | PK → `npcs.id` ON DELETE CASCADE |
+| `preset_id` | INTEGER | no |  | PK → `preset.voce_id` ON DELETE CASCADE |
+| `ordine` | INTEGER | no | 0 |  |
+
+- INDEX `ix_npc_preset_preset_id`: `preset_id`
+
+## `npc_spunto`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `npc_id` | INTEGER | no |  | PK → `npcs.id` ON DELETE CASCADE |
+| `elenco` | VARCHAR(20) | no |  | PK |
+| `spunto_id` | INTEGER | no |  | PK → `voce.id` |
+
+- INDEX `ix_npc_spunto_spunto_id`: `spunto_id`
+
 ## `npcs`
 
 | Colonna | Tipo | Vuota | Predefinito | Chiave |
@@ -1651,6 +1671,65 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 - CHECK `ck_possedimento_posizione_fine`: `a_ora IS NULL OR a_ora >= da_ora`
 - INDEX `ix_possedimento_posizione_piano_id`: `piano_id`
 - INDEX `ix_possedimento_posizione_possedimento_id`: `possedimento_id`
+
+## `preset`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `voce_id` | INTEGER | no |  | PK → `voce.id` |
+| `eredita_id` | INTEGER | sì |  | → `preset.voce_id` ON DELETE SET NULL |
+| `aspetto_id` | INTEGER | sì |  | → `voce.id` |
+| `dati` | JSON | no |  |  |
+| `fonti` | JSON | no |  |  |
+
+- INDEX `ix_preset_aspetto_id`: `aspetto_id`
+- INDEX `ix_preset_eredita_id`: `eredita_id`
+
+## `preset_ambito`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `preset_id` | INTEGER | no |  | → `preset.voce_id` ON DELETE CASCADE |
+| `voce_id` | INTEGER | sì |  | → `voce.id` |
+| `regno_id` | INTEGER | sì |  | → `regno.voce_id` ON DELETE CASCADE |
+| `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+
+- CHECK `ck_preset_ambito_ambito`: `(voce_id IS NOT NULL) + (regno_id IS NOT NULL) + (possedimento_id IS NOT NULL) = 1`
+- UNIQUE `uq_preset_ambito_preset_id_possedimento_id`: `preset_id`, `possedimento_id`
+- UNIQUE `uq_preset_ambito_preset_id_regno_id`: `preset_id`, `regno_id`
+- UNIQUE `uq_preset_ambito_preset_id_voce_id`: `preset_id`, `voce_id`
+- INDEX `ix_preset_ambito_possedimento_id`: `possedimento_id`
+- INDEX `ix_preset_ambito_preset_id`: `preset_id`
+- INDEX `ix_preset_ambito_regno_id`: `regno_id`
+- INDEX `ix_preset_ambito_voce_id`: `voce_id`
+
+## `preset_pezzo`
+
+| Colonna | Tipo | Vuota | Predefinito | Chiave |
+|---|---|---|---|---|
+| `id` | INTEGER | no |  | PK |
+| `preset_id` | INTEGER | no |  | → `preset.voce_id` ON DELETE CASCADE |
+| `voce_id` | INTEGER | no |  | → `voce.id` |
+| `elenco` | VARCHAR(20) | sì |  |  |
+| `modo` | VARCHAR(10) | no | aggiungi |  |
+| `ordine` | INTEGER | no | 0 |  |
+| `gruppo` | VARCHAR(40) | sì |  |  |
+| `peso` | FLOAT | sì |  |  |
+| `probabilita` | INTEGER | sì |  |  |
+| `grado_min` | INTEGER | sì |  |  |
+| `grado_max` | INTEGER | sì |  |  |
+| `quantita_min` | INTEGER | sì |  |  |
+| `quantita_max` | INTEGER | sì |  |  |
+
+- CHECK `ck_preset_pezzo_grado`: `(grado_min IS NULL OR (grado_min >= 1 AND grado_min <= 10)) AND (grado_max IS NULL OR (grado_max >= 1 AND grado_max <= 10))`
+- CHECK `ck_preset_pezzo_modo`: `modo IN ('aggiungi', 'solo', 'togli')`
+- CHECK `ck_preset_pezzo_peso`: `peso IS NULL OR peso >= 0`
+- CHECK `ck_preset_pezzo_probabilita`: `probabilita IS NULL OR (probabilita >= 0 AND probabilita <= 100)`
+- CHECK `ck_preset_pezzo_quantita`: `(quantita_min IS NULL OR quantita_min >= 0) AND (quantita_max IS NULL OR quantita_max >= 0)`
+- UNIQUE `uq_preset_pezzo_preset_id_elenco_gruppo_modo_voce_id`: `preset_id`, `elenco`, `gruppo`, `modo`, `voce_id`
+- INDEX `ix_preset_pezzo_preset_id`: `preset_id`
+- INDEX `ix_preset_pezzo_voce_id`: `voce_id`
 
 ## `rango`
 
@@ -2810,7 +2889,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `version` | INTEGER | no | 1 |  |
 
 - CHECK `ck_voce_stato`: `stato IN ('abbozzo', 'definita', 'archiviata')`
-- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario')`
+- CHECK `ck_voce_tipo`: `tipo IN ('statistica', 'risorsa', 'contesto', 'sfera', 'dio', 'abilita', 'status', 'talento', 'classe', 'razza', 'titolo', 'creatura', 'dominio', 'categoria_skill', 'categoria_oggetto', 'oggetto', 'regno', 'forma_governo', 'tipo_possedimento', 'tipo_relazione', 'legge_successione', 'misura', 'piano', 'tipo_organizzazione', 'scala_reputazione', 'etichetta', 'calendario', 'preset', 'spunto')`
 - UNIQUE `uq_voce_id_sottotipo`: `id`, `sottotipo`
 - UNIQUE `uq_voce_tipo_sottotipo_nome_norm`: `tipo`, `sottotipo`, `nome_norm`
 

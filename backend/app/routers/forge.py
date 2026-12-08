@@ -19,7 +19,7 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from .. import png_nomi
+from .. import png_nomi, preset
 from ..serialize import bearer_input, maxes_of, npc_input, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
 
@@ -165,6 +165,8 @@ def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
     `categorie_skill` = la categoria del catalogo di ogni tipo di skill del wizard, per id."""
     return {"chars": [_char_ctx(c) for c in _chars(db)], "library": LF.per_contesto(db),
             "npc_names": sorted(archivio.nomi_usati(db)),
+            # D515: il wizard PNG compone dai preset del catalogo (letti solo se serve)
+            "png_catalogo": lambda: preset.per_motore(db),
             "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
             "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
             "titoli_catalogo": _titoli_catalogo(db),

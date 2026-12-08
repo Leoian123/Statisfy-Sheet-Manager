@@ -27,7 +27,7 @@ def vivo(db: Session, n: Npc) -> bool:
 
 
 def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
-    resto = {k: v for k, v in s.items() if k not in ("nome", "livello", "dettaglio", "db_id")}
+    resto = {k: v for k, v in s.items() if k not in ("nome", "livello", "dettaglio", "db_id", "per_id")}
     if n is None and resto.get("id"):
         # l'id stabile («alba-chiara/bram-ferraguto») non si ripete: due omonimi diventano …-2, …-3
         usati = {(x or {}).get("id") for x in db.scalars(select(Npc.scheda).where(Npc.scheda.is_not(None)))}
@@ -40,19 +40,28 @@ def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
         db.add(n)
     else:
         n.name, n.level = s["nome"][:100], int(s.get("livello") or 1)
-    # passo 11: la razza del PNG è una voce del catalogo. La chiave del preset (`s["razza"]`, il nome di un file che
-    # il Master scrive a mano) diventa una razza in un punto solo, `razze.per_preset`; nella scheda resta la chiave,
-    # che è lo strato del preset da cui il PNG è stato composto. Il testo `npcs.race` non c'è più (D107).
     db.flush()
-    r = razze.per_preset(db, s.get("razza"))
-    if r is not None and n.razza_id != r.voce_id and r.voce.stato != "archiviata":
-        razze.assegna(db, n, r.voce_id)
+    razza_e_pezzi(db, n, s.get("razza"), s.get("per_id"))
     n.role = str(s.get("ruolo") or "")[:200]
     n.place = str(s.get("luogo") or (s.get("provenienza") or {}).get("luogo") or "")[:200]
     n.dettaglio = s.get("dettaglio") or "scheda"
     n.scheda = resto
     flag_modified(n, "scheda")
     return n
+
+
+def razza_e_pezzi(db: Session, n: Npc, razza: str | None, per_id: dict | None) -> list[str]:
+    """La razza del PNG e ciò che riceve dai preset da cui è nato. **Per id** (D515, P-4) quando la scheda viene dal
+    catalogo del database (`per_id`: la razza, i preset, gli spunti pescati, le abilità; app/preset.py, `al_png`).
+    Una scheda di prima ha solo la chiave della razza (passo 11): diventa una razza in un punto solo,
+    `razze.per_preset`. Nella scheda resta la chiave, lo strato da cui il PNG è stato composto (D107). Ritorna gli
+    avvisi."""
+    from .. import preset
+    rid = (per_id or {}).get("razza_id")
+    r = razze.per_id(db, rid) if rid is not None else razze.per_preset(db, razza)
+    if r is not None and n.razza_id != r.voce_id and r.voce.stato != "archiviata":
+        razze.assegna(db, n, r.voce_id)
+    return preset.al_png(db, n, per_id)
 
 
 class LuogoNonValido(ValueError):

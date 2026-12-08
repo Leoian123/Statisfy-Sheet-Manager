@@ -18,7 +18,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D368 (revisione 0078): l'etichetta di una meccanica («Proiettile», «Arma»), per id
               "etichetta",
               # D380 (revisione 0086): un calendario, una lettura dell'orologio della campagna
-              "calendario")
+              "calendario",
+              # D515 (revisione 0126): un preset dei PNG e uno spunto narrativo che i preset pescano per id
+              "preset", "spunto")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -3862,3 +3864,105 @@ class OffertaVoce(Base):
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
     quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     dal_catalogo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+
+
+# ---------- I preset dei PNG (D515, revisione 0126; studio dei preset, docs/migrazione/STUDIO_PRESET_PNG.md) ----------
+
+_MODI_PEZZO = ("aggiungi", "solo", "togli")
+
+
+class Preset(Base):
+    """**Un preset dei PNG** (D515): una voce del catalogo che compone per id pezzi che esistono già e che si applica
+    a un PNG perché il Master la sceglie o perché il PNG sta nel suo ambito (`preset_ambito`). Un tipo solo (risposta 6):
+    `aspetto_id` è un'etichetta facoltativa (Ruolo, Età, Razza, Regno…), un dato e non un tipo. `eredita_id`: il
+    preset da cui prende tutto (un livello). `dati`: lo strato (scale, testi, atteggiamento, mestiere come testo) e i
+    campi che il motore legge (anni, fascia di livello, longevità, stile dei nomi `nomi`…), nella forma di
+    `app/png/dati.CAMPI_PRESET`. `fonti`: FONTE o PROPOSTA per percorso («rose.vuole», «livello»). Le rose e gli
+    elenchi sono `preset_pezzo`. Solo app/preset.py la scrive."""
+    __tablename__ = "preset"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    eredita_id: Mapped[int | None] = mapped_column(ForeignKey("preset.voce_id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    aspetto_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    dati: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    fonti: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    voce: Mapped[Voce] = relationship(foreign_keys=[voce_id], lazy="joined")
+
+
+class PresetPezzo(Base):
+    """**Un pezzo di un preset** (D515): una voce del catalogo che il preset porta a chi ne nasce, per id. Uno
+    **spunto** in un elenco (`elenco`: una rosa come «vuole» o un elenco come «sa»; `modo`: aggiungi, solo, togli, come
+    nei file di prima), un'**abilità** (il mestiere, `elenco` «mestiere», con la fascia di grado da 1 a 10), un oggetto
+    (`quantita_min/max`) o uno status. Le righe di uno stesso `gruppo` sono una tabella di generazione: se ne pescano
+    tante quante dice `dati.gruppi` del preset, con i pesi (`peso`); `probabilita` (0–100): la riga c'è solo con
+    quella probabilità. `ordine`: l'ordine dell'elenco. Solo app/preset.py la scrive."""
+    __tablename__ = "preset_pezzo"
+    __table_args__ = (
+        UniqueConstraint("preset_id", "elenco", "gruppo", "modo", "voce_id"),
+        CheckConstraint(_in("modo", _MODI_PEZZO), name="modo"),
+        CheckConstraint("(grado_min IS NULL OR (grado_min >= 1 AND grado_min <= 10)) AND "
+                        "(grado_max IS NULL OR (grado_max >= 1 AND grado_max <= 10))", name="grado"),
+        CheckConstraint("probabilita IS NULL OR (probabilita >= 0 AND probabilita <= 100)", name="probabilita"),
+        CheckConstraint("peso IS NULL OR peso >= 0", name="peso"),
+        CheckConstraint("(quantita_min IS NULL OR quantita_min >= 0) AND (quantita_max IS NULL OR quantita_max >= 0)",
+                        name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    preset_id: Mapped[int] = mapped_column(ForeignKey("preset.voce_id", ondelete="CASCADE"), index=True)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    elenco: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    modo: Mapped[str] = mapped_column(String(10), nullable=False, default="aggiungi", server_default="aggiungi")
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    gruppo: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    peso: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    probabilita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    grado_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    grado_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    quantita_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    quantita_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class PresetAmbito(Base):
+    """**Dove un preset si applica** (D515, studio §2.4): esattamente uno fra una voce del catalogo (una razza, un tipo
+    di possedimento, un altro preset, un contesto, una specie…), un'organizzazione (`regno_id`) e un possedimento. Un
+    preset con più righe si applica quando **tutte** valgono; fra due preset vince quello con più righe. Le righe che
+    indicano un'organizzazione o un possedimento sono dati del mondo (come la concessione di una missione): non
+    viaggiano nell'export del catalogo. Domani una colonna in più per un pezzo della mappa. Solo app/preset.py la
+    scrive."""
+    __tablename__ = "preset_ambito"
+    __table_args__ = (
+        CheckConstraint("(voce_id IS NOT NULL) + (regno_id IS NOT NULL) + (possedimento_id IS NOT NULL) = 1",
+                        name="ambito"),
+        UniqueConstraint("preset_id", "voce_id"),
+        UniqueConstraint("preset_id", "regno_id"),
+        UniqueConstraint("preset_id", "possedimento_id"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    preset_id: Mapped[int] = mapped_column(ForeignKey("preset.voce_id", ondelete="CASCADE"), index=True)
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+
+
+class NpcPreset(Base):
+    """**Da quali preset è nato un PNG** (D515), per id e in ordine di applicazione. Stato del portatore. Solo
+    app/preset.py la scrive."""
+    __tablename__ = "npc_preset"
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), primary_key=True)
+    preset_id: Mapped[int] = mapped_column(ForeignKey("preset.voce_id", ondelete="CASCADE"), primary_key=True,
+                                           index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class NpcSpunto(Base):
+    """**Gli spunti pescati per un PNG** (D515, risposta 11): il difetto, il tratto, ciò che vuole e teme…, per id,
+    con l'elenco da cui vengono. Il testo della scheda resta quello che il Master riscrive. Solo app/preset.py la
+    scrive."""
+    __tablename__ = "npc_spunto"
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), primary_key=True)
+    elenco: Mapped[str] = mapped_column(String(20), primary_key=True)
+    spunto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True, index=True)

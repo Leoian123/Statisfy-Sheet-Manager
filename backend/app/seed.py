@@ -320,6 +320,9 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # D508 (revisione 0125): gli status «In custodia», «In arresto», «Fuggito». Per ultimo, come nei DB migrati
     from . import persone
     persone.assicura_seed(db)
+    # D515 (revisione 0126): i preset dei PNG, gli spunti, «Metropoli», «Forgia». Per ultimo, come nei DB migrati
+    from . import preset
+    preset.assicura_seed(db)
     db.commit()
 
 

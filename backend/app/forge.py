@@ -640,7 +640,8 @@ def _npc(d: dict, ctx: dict) -> dict:
     cache = ctx.setdefault("_png", {})
     if key not in cache:
         try:
-            cache[key] = PNG.da_bozza({**d, "completa": True}, set(ctx.get("npc_names") or []))
+            cat = ctx["png_catalogo"]() if callable(ctx.get("png_catalogo")) else None
+            cache[key] = PNG.da_bozza({**d, "completa": True}, set(ctx.get("npc_names") or []), cat=cat)
         except PNG.ErroreStrato as e:   # strato sconosciuto: il messaggio dice quali ci sono
             cache[key] = {"scheda": None, "errori": [str(e)], "avvisi": []}
         except (ValueError, TypeError, KeyError, OverflowError):

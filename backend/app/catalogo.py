@@ -24,6 +24,7 @@ STATI = _STATI_VOCE
 
 # Flag: ognuno corrisponde a un comportamento scritto nel motore; si aggiungono qui insieme al codice che li usa.
 FLAGS = {
+    "preset_base": "Preset dei PNG di base: vale per ogni PNG, prima di ogni altro (D515, app/png/componi.py).",
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "autorita": "Statistica dell'Autorità: fa crescere il controllo dei pet (D364).",

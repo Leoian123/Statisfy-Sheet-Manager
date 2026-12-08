@@ -126,7 +126,8 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         *((k, float(v), float(v)) for k, v in regole.EXP.items()),  # D408 (revisione 0100): l'EXP degli scontri
         *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_DEL_GIOCO.items()),  # D410 (revisione 0101)
         *((k, float(v[0]), float(v[0])) for k, v in regole.COSTANTI_COME_DATI.items()),  # D461 (revisione 0106)
-        (regole.TEMPO_SCARTO_MASSIMO, 0.0, 0.0)]  # D471 (revisione 0108): lo scarto massimo dalla frontiera
+        (regole.TEMPO_SCARTO_MASSIMO, 0.0, 0.0),  # D471 (revisione 0108): lo scarto massimo dalla frontiera
+        *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_PNG.items())]  # D515 (revisione 0126): i PNG
     assert client.get("/api/regole", headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 0.5}, headers=master).status_code == 422

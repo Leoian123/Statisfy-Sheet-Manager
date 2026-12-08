@@ -24,7 +24,7 @@ from ..png import controlla as K
 from ..png import dati as D
 from ..png import genera as G
 from ..png.componi import ErroreStrato, componi, vista
-from .. import modificatori, razze, regni, risorse, rules, statistiche
+from .. import modificatori, preset, risorse, rules, statistiche
 from ..serialize import npc_out, scheda_di
 from . import crea_in_blocco as CB
 from .. import in_blocco as IB
@@ -106,8 +106,8 @@ def _partita(db: Session, partita: str | None) -> str:
 
 
 def _cat(db: Session) -> D.Catalogo:
-    """I preset con l'identità dei regni letta dal database (D289: una fonte sola; app/regni.per_generatore)."""
-    return D.catalogo(regni.per_generatore(db))
+    """I preset dal catalogo del database (D515, app/preset.py), con l'identità dei regni (D289)."""
+    return preset.per_motore(db)
 
 
 def _usati(db: Session) -> set[str]:
@@ -151,14 +151,18 @@ def _immagini(r: Any) -> dict:
 @router.get("/catalogo")
 def catalogo(db: Session = Depends(get_db)):
     cat = _cat(db)
-    def voci(d):
-        return [{"nome": k, "descrizione": (f.dati or {}).get("descrizione"), "eredita": (f.dati or {}).get("eredita")}
+    def voci(d):  # D515: `id` = il preset (per una razza, la razza del catalogo)
+        def eredita(f):
+            e = cat.per_pid.get(f.eredita) if f.eredita is not None else None
+            return e.chiave if e is not None else None
+        return [{"nome": k, "id": cat.razze_id.get(k) if d is cat.razze else f.id,
+                 "descrizione": f.descrizione or (f.dati or {}).get("descrizione"), "eredita": eredita(f)}
                 for k, f in d.items()]
     return {"ruoli": voci(cat.ruoli), "eta": voci(cat.eta), "razze": voci(cat.razze),
             # D289: i regni del database con una chiave (`regno_id` = il regno, per id); la chiave resta ciò che i preset usano
             "regni": [{"nome": k, "titolo": (v or {}).get("nome"), "regno_id": (v or {}).get("id")}
                       for k, v in (cat.regni.dati or {}).items()],
-            "insediamenti": list(D.INSEDIAMENTI),
+            "insediamenti": list(cat.tipi_luogo),
             "zone": [{"nome": k, "titolo": (v or {}).get("nome"), "regno": (v or {}).get("regno"),
                       "insediamento": (v or {}).get("insediamento")} for k, v in (cat.zone.dati or {}).items()],
             "modello_numeri": (cat.regole.dati or {}).get("modello_numeri_png")}
@@ -214,12 +218,10 @@ def comparse(data: ComparseIn, db: Session = Depends(get_db)):
         for r in out["comparse"]:
             n = Npc(name=r["nome"][:100], level=r["livello"], role=r["ruolo"],
                     place=r["provenienza"]["luogo"], history=[], dettaglio="comparsa",
-                    scheda={k: v for k, v in r.items() if k not in ("nome", "livello", "dettaglio")})
+                    scheda={k: v for k, v in r.items() if k not in ("nome", "livello", "dettaglio", "per_id")})
             db.add(n)
             db.flush()
-            razza = razze.per_preset(db, r["razza"])  # la chiave del preset diventa la razza del catalogo (passo 11)
-            if razza is not None and razza.voce.stato != "archiviata":
-                razze.assegna(db, n, razza.voce_id)
+            archivio.razza_e_pezzi(db, n, r.get("razza"), r.get("per_id"))  # per id (D515, P-4)
             out["npc"].append(n)
         db.commit()
         out["npc"] = [npc_out(n) for n in out["npc"]]
@@ -245,8 +247,15 @@ Chiave = Annotated[str, Field(min_length=2, max_length=31)]   # «png:12» o «@
 
 
 class PngDaCreare(Strati):
-    """Un PNG dal generatore (gli strati), con ciò che è già deciso: nome, livello, genere, campi della scheda."""
+    """Un PNG dal generatore (gli strati), con ciò che è già deciso: nome, livello, genere, campi della scheda. Gli
+    strati si indicano anche **per id** (D515, P-4): `ruolo_id` ed `eta_id` (un preset), `razza_id`, `regno_id`;
+    `possedimento_id` dà regno, insediamento e zona che non sono scritti. Un id vince sulla chiave."""
     rif: Rif
+    ruolo: str | None = Field(None, max_length=60)
+    ruolo_id: int | None = None
+    eta_id: int | None = None
+    razza_id: int | None = None
+    regno_id: int | None = None
     nome: str | None = Field(None, max_length=100)
     livello: int | None = Field(None, ge=1, le=999)
     genere: Literal["m", "f"] | None = None
@@ -293,7 +302,7 @@ class CreaInBloccoIn(BaseModel):
 @router.get("/in-blocco/vocabolario")
 def vocabolario(db: Session = Depends(get_db)):
     """D496: in una chiamata i valori che `POST /api/png/in-blocco` accetta, per chi scrive la richiesta (un assistente):
-    gli strati del generatore, i tipi di legame, le organizzazioni con i ranghi, i possedimenti, i PG e i nodi già
+    gli strati del generatore (anche per id, D515), i tipi di legame, le organizzazioni con i ranghi, i possedimenti, i PG e i nodi già
     nella mappa del Master (PNG e persone), ognuno con la sua chiave."""
     from .legami import Ctx, tipi_out
     from .. import organizzazioni as OR
@@ -301,8 +310,14 @@ def vocabolario(db: Session = Depends(get_db)):
     ctx = Ctx(db)
     return {
         "ruoli": sorted(cat.ruoli), "eta": sorted(cat.eta), "razze": sorted(cat.razze),
-        "regni": sorted((cat.regni.dati or {})), "insediamenti": list(D.INSEDIAMENTI),
+        "regni": sorted((cat.regni.dati or {})), "insediamenti": list(cat.tipi_luogo),
         "zone": [{"zona": k, "nome": (v or {}).get("nome")} for k, v in (cat.zone.dati or {}).items()],
+        # D515 (P-4): gli stessi strati per id (`ruolo_id`, `eta_id`, `razza_id`, `regno_id` di una riga)
+        "strati_id": {"ruoli": [{"chiave": k, "ruolo_id": p.id} for k, p in sorted(cat.ruoli.items())],
+                      "eta": [{"chiave": k, "eta_id": p.id} for k, p in sorted(cat.eta.items())],
+                      "razze": [{"chiave": k, "razza_id": cat.razze_id.get(k)} for k in sorted(cat.razze)],
+                      "regni": [{"chiave": k, "regno_id": (v or {}).get("id")}
+                                for k, v in sorted((cat.regni.dati or {}).items())]},
         "tipi_legame": [{"tipo": t["key"], "nome": t["label"]} for t in tipi_out(ctx.tipi) if not t["nascosto"]],
         "organizzazioni": [{"organizzazione_id": r.voce_id, "key": f"org:{r.voce_id}", "nome": r.voce.nome,
                             "ranghi": [{"rango_id": g["id"], "nome": g["nome"]} for g in OR.per_api(db, r).get("ranghi", [])]}
@@ -348,7 +363,7 @@ def ritocca(npc_id: int, data: SchedaPatch, db: Session = Depends(get_db)):
     if n.dettaglio == "comparsa" and set(data.campi) - {"ritratto"}:
         raise HTTPException(409, "Una comparsa è una riga: promuovila a scheda prima di riscriverne i campi.")
     s = scheda_di(n)
-    campi = _valida_campi(data.campi, s)
+    campi = _valida_campi(data.campi, s, _cat(db))
     s.update(campi)
     for k in [k for k in campi if k != "ritratto"]:
         if k in (s.get("da_ritoccare") or []):
@@ -377,10 +392,10 @@ TESTI_SCHEDA = {"vuole", "teme", "difetto", "forestieri", "prezzo", "vita", "con
 LISTE_SCHEDA = {"tratti", "sa", "dicerie", "puo_dare"}
 
 
-def _valida_campi(campi: dict[str, Any], s: dict) -> dict:
+def _valida_campi(campi: dict[str, Any], s: dict, cat: D.Catalogo) -> dict:
     """Ogni campo scritto a mano con il suo tipo: testi brevi, elenchi di testi, valori delle scale. Un tipo sbagliato
     salvato romperebbe la scheda in tutte le schermate che la mostrano."""
-    reg = D.catalogo().regole.dati or {}
+    reg = cat.regole.dati or {}
     out: dict[str, Any] = {}
     for k, v in campi.items():
         if k in TESTI_SCHEDA:

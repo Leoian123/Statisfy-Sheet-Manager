@@ -188,6 +188,9 @@ export interface CreaInBloccoEsito {
 export interface Vocabolario {
   ruoli: string[]; eta: string[]; razze: string[]; regni: string[]; insediamenti: string[];
   zone: { zona: string; nome?: string | null }[];
+  /** D515: gli stessi strati per id. */
+  strati_id?: { ruoli: { chiave: string; ruolo_id: number }[]; eta: { chiave: string; eta_id: number }[];
+                razze: { chiave: string; razza_id: number | null }[]; regni: { chiave: string; regno_id: number | null }[] };
   tipi_legame: { tipo: string; nome: string }[];
   organizzazioni: { organizzazione_id: number; key: string; nome: string; ranghi: { rango_id: number; nome: string }[] }[];
   possedimenti: { possedimento_id: number; key: string; nome: string }[];

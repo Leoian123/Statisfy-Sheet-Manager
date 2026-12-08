@@ -8477,3 +8477,82 @@ selettore dei PNG.
   righe in numeri. Costo: `novita.cosa_fa`.
 - *L'ora del mondo di una riga è il presente del PG al salvataggio* (non all'istante della riga, che `add_log` non
   sa). Alternativa: passare il database ad `add_log`. Costo: ogni chiamante (una decina), senza migrazione.
+
+## D515 — I preset dei PNG come voci del catalogo
+
+Lo studio di D514 ([STUDIO_PRESET_PNG.md](STUDIO_PRESET_PNG.md)), §5 cambiata dalle risposte della §8. Due blocchi:
+il blocco 1 fa P-1…P-4, il blocco 2 P-5 (le fonti delle concessioni) e P-7 (il ramo su richiesta e il contratto per un
+LLM).
+
+### Blocco 1 (P-1…P-4)
+
+- **P-1. Le entità** (revisione 0126). `voce.tipo` ammette `preset` e `spunto`. Tabelle `preset` (`eredita_id`,
+  `aspetto_id` = un'etichetta del catalogo, `dati`, `fonti`), `preset_pezzo` (una voce per id: spunto in un elenco con
+  `modo` aggiungi/solo/togli, abilità con fascia di grado, oggetto con quantità, status; `gruppo`, `peso`,
+  `probabilita`, `ordine`), `preset_ambito` (esattamente una fra voce, organizzazione, possedimento; più righe valgono
+  insieme), `npc_preset`, `npc_spunto`. Le rose, i tratti, le motivazioni e gli elenchi di Taratura sono **spunti**
+  del catalogo, per id (risposta 11); gli elenchi di Taratura sono spunti con un'etichetta («Difetto (Taratura §2)»,
+  «Motivo per dire no (Taratura §5)», «Malizia ordinaria (Taratura §6)»). `app/preset.py` è il solo modulo che le
+  scrive (più l'import del catalogo). Export e import JSON: `preset` è un tipo con tabella, `preset_pezzo` e
+  `preset_ambito` righe della voce; le righe d'ambito che indicano un'organizzazione o un possedimento sono dati del
+  mondo e non viaggiano (`_chiave` ora salta un vincolo fatto solo di colonne che non viaggiano). `npc_preset` e
+  `npc_spunto` sono stato (`memo.STATO`, `FUORI`).
+- **P-2. Il seme.** `app/png/da_yaml.py` (puro) costruisce i preset dai file YAML; `scripts/preset_da_yaml.py` li ha
+  scritti una volta in `app/seme/preset.json` (57 preset, 318 spunti), che la revisione 0126 (DB con utenti) e il
+  seed dell'app (`preset.assicura_seed`, per ultimo) scrivono nel database; il seme del catalogo li porta con i loro
+  id. Dentro: «Taratura» con i difetti di base (flag `preset_base`); un preset per ruolo, età, razza, regno, tipo di
+  luogo e zona; le fasce di livello per tipo di luogo, le varianti di razza dei ruoli e il canone di Mysteria come
+  preset con un ambito di più righe; la skill «Forgia» (categoria Artigianato, «Craft», risposta 3) come pezzo del
+  «Fabbro» con il grado VI–IX; «Veterano» con il gruppo «Abilità» vuoto (risposta 4); il tipo di possedimento
+  «Metropoli». Le 38 regole `png_…` (`regole.NUMERI_PNG`) hanno i valori di oggi (risposta 5); `nomi` è un campo del
+  preset (risposta 12). I file YAML restano fino a P-8.
+- **P-3. Il motore legge il database.** Un modello solo (`dati.Preset`, `dati.Catalogo`), nutrito dai file
+  (`dati.catalogo`, finché ci sono) o dal database (`preset.per_motore`, l'adattatore, ricordato come definizione del
+  catalogo). La composizione è per ambito e specificità (`componi.applicabili`): prima i preset di base, poi la
+  catena di chi è scelto, poi i preset il cui ambito vale, dal meno specifico (meno righe) al più specifico. Le regole
+  `png_…` tornano nella forma di `regole.yaml` (`dati.regole_dal_catalogo`). Le rotte dei PNG, il wizard della Forgia
+  e `in-blocco` compongono dal database. Le prove di `prove.yaml` passano sul database; su 18 312 composizioni (ogni
+  ruolo × età × razza × luogo, tre ritocchi) e le schede pescate, database e file danno lo stesso risultato.
+- **P-4. Il PNG nato riceve per id.** `genera.nuovo` scrive `scheda.per_id` (i preset applicati, la razza, gli spunti
+  pescati, l'abilità del mestiere con il grado pescato); il salvataggio (`archivio.razza_e_pezzi`) dà la razza per id
+  (una scheda di prima passa ancora da `razze.per_preset`), scrive `npc_preset` e `npc_spunto` e dà la skill
+  (`pg_abilita.dai`); così anche le comparse salvate e il wizard della Forgia. `POST /api/png/in-blocco` accetta
+  `ruolo_id`, `eta_id`, `razza_id`, `regno_id` (`ruolo` diventa facoltativo) e ricava regno, tipo di luogo e zona da
+  `possedimento_id`; il vocabolario ha `strati_id`. `GET /api/png/catalogo` dà l'id di ogni voce.
+- Test: `test_d515_preset.py`.
+
+**Lasciato al blocco 2 e dopo.** P-5 (le fonti delle concessioni, le abilità di contesto per PG e PNG per una strada,
+risposte 1, 2, 8), P-7 (il ramo su richiesta del Master e il contratto per un LLM, risposta 9); poi P-6 (le rotte e lo
+schermo per id, l'editor dei preset) e P-8 (via i file YAML, `dati.catalogo`, `da_yaml`, il comando `python -m
+app.png`). Le chiavi delle rotte («fabbro», «nano», «citta») sono ancora ricavate dai nomi in un punto solo
+(`dati.chiave`).
+
+**Da confermare:**
+- *L'aspetto è un'etichetta del catalogo* (`aspetto_id`), un dato e non un tipo (risposta 6). Alternativa: una colonna
+  di testo. Costo: una revisione.
+- *Gli spunti sono un tipo di voce `spunto`, condivisi per nome* (lo stesso testo in due preset è una voce sola);
+  l'elenco e il modo stanno sul pezzo. Alternativa: uno spunto per preset. Costo: il seme.
+- *Fasce di livello per tipo di luogo, varianti di razza e canoni di regno sono preset con un ambito di più righe*
+  («Fabbro (città)»: il preset «Fabbro» e il tipo «Città»). Le righe valgono tutte insieme; vince chi ne ha di più, poi
+  chi dipende da un preset più profondo nella catena, poi chi è nato dopo. Un ambito «preset» vale anche per chi ne
+  eredita: il canone di Mysteria per il «Cittadino» (metropoli 25–120) vale ora anche per contadino, guardia… che
+  ereditano dal cittadino (prima davano «fascia non scritta»). Alternativa: l'ambito «preset» vale solo per il preset
+  scelto. Costo: una riga in `componi._vale`.
+- *Le righe d'ambito di un regno o di un possedimento sono dati del mondo*: non viaggiano nell'export; il file di
+  partenza indica il regno con la sua chiave (D289) e il possedimento con il nome. Alternativa: farle viaggiare per
+  nome. Costo: l'import.
+- *«Metropoli» nasce come tipo di possedimento* (il canone di Mysteria la nomina). Alternativa: il canone sulla «Città».
+- *Solo «Forgia» diventa una skill*; gli altri mestieri (Agricoltura, Armi, Commercio…) restano testo nello strato
+  finché l'autore non li vuole skill. Alternativa: una skill per mestiere. Costo: il seme.
+- *Le abilità del «Veterano» (1–2) restano regole* (`png_veterano_abilita_min/max`), da pescare dal gruppo vuoto.
+- *Le affinità sotto zero sono regole scritte come distanza da zero* («parte da −1» = 1), perché una regola non è mai
+  negativa. Alternativa: permettere regole negative. Costo: il CHECK di `regola`.
+- *Non sono regole* i numeri che nessun codice legge (le fasce della ricchezza, i ranghi del mestiere, «adulto sopra
+  gli anni», le valute: queste allo studio della moneta) e le parole chiuse (modello, rarità, taglie, arma: costanti
+  in `dati.py`). Alternativa: regole anche loro. Costo: `NUMERI_PNG`.
+- *L'adattatore rimette i dati nella forma dei file* (rose e elenchi per testo, con gli id accanto) invece di far
+  lavorare il motore sugli id. Alternativa: il motore per id fino in fondo. Costo: P-6.
+- *Il PNG riceve per id solo ciò che è pescato* (il difetto, il tratto, ciò che vuole, teme…, l'intercalare), non gli
+  elenchi interi (sa, dicerie, malizia), che restano testo nella scheda. Alternativa: tutti i pezzi. Costo: `al_png`.
+- *Le abilità dei pezzi si danno al PNG come sue* (`pg_abilita.dai`), non concesse dal preset: le concessioni sono
+  P-5. Alternativa: aspettare P-5. Costo: nessuno, P-5 le sposterà.

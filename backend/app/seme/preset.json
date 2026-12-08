@@ -1,0 +1,5237 @@
+{
+ "nota": "I preset dei PNG di partenza (D515), costruiti una volta dai file YAML di backend/png/ (python -m scripts.preset_da_yaml). I riferimenti sono per nome, come nell'import JSON del catalogo; un regno si indica con la sua chiave (D289), un possedimento con il nome. Li scrivono nel database la revisione 0126 e il seed dell'app (app/preset.py).",
+ "etichette": [
+  {
+   "nome": "Ruolo",
+   "descrizione": "Aspetto di un preset dei PNG: il mestiere o il posto che la persona ha (D515)."
+  },
+  {
+   "nome": "Età",
+   "descrizione": "Aspetto di un preset dei PNG: la fase della vita (D515)."
+  },
+  {
+   "nome": "Razza",
+   "descrizione": "Aspetto di un preset dei PNG: ciò che porta la razza (D515)."
+  },
+  {
+   "nome": "Regno",
+   "descrizione": "Aspetto di un preset dei PNG: ciò che porta il regno (D515)."
+  },
+  {
+   "nome": "Insediamento",
+   "descrizione": "Aspetto di un preset dei PNG: ciò che porta la taglia del luogo (D515)."
+  },
+  {
+   "nome": "Zona",
+   "descrizione": "Aspetto di un preset dei PNG: il canone di una zona scritta (D515)."
+  },
+  {
+   "nome": "Addestramento",
+   "descrizione": "Aspetto di un preset dei PNG: come combatte (D515)."
+  },
+  {
+   "nome": "Difetto (Taratura §2)",
+   "descrizione": "Spunto narrativo di Taratura §2 (D515)."
+  },
+  {
+   "nome": "Motivo per dire no (Taratura §5)",
+   "descrizione": "Spunto narrativo di Taratura §5 (D515)."
+  },
+  {
+   "nome": "Malizia ordinaria (Taratura §6)",
+   "descrizione": "Spunto narrativo di Taratura §6 (D515)."
+  }
+ ],
+ "skill": [
+  {
+   "nome": "Forgia",
+   "categoria": "Artigianato",
+   "descrizione": "Lavorare il metallo alla forgia: riparare, affilare, forgiare armi e attrezzi (statistica artigianale, Progressione §1)."
+  }
+ ],
+ "tipi_possedimento": [
+  {
+   "nome": "Metropoli",
+   "descrizione": "Una città grandissima (Status Sociale §3, «Metropoli (500k)»)."
+  }
+ ],
+ "spunti": [
+  {
+   "nome": "avaro",
+   "etichette": [
+    "Difetto (Taratura §2)"
+   ]
+  },
+  {
+   "nome": "vanitoso",
+   "etichette": [
+    "Difetto (Taratura §2)"
+   ]
+  },
+  {
+   "nome": "pettegolo",
+   "etichette": [
+    "Difetto (Taratura §2)"
+   ]
+  },
+  {
+   "nome": "codardo",
+   "etichette": [
+    "Difetto (Taratura §2)"
+   ]
+  },
+  {
+   "nome": "rancoroso",
+   "etichette": [
+    "Difetto (Taratura §2)"
+   ]
+  },
+  {
+   "nome": "bugiardo",
+   "etichette": [
+    "Difetto (Taratura §2)"
+   ]
+  },
+  {
+   "nome": "non si fida",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "ha paura di chi comanda",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "la situazione gli conviene",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "gli hai fatto perdere qualcosa",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "teme che tu prenda il merito",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "vuole essere pagato",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "legato a un rivale",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "orgoglio",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "nasconde qualcosa",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "giornata storta",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "crede a una voce falsa",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "ha già promesso ad altri",
+   "etichette": [
+    "Motivo per dire no (Taratura §5)"
+   ]
+  },
+  {
+   "nome": "sovrapprezzo al forestiero",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "mezza verità",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "prendersi il merito",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "pettegolezzo storto",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "promessa non mantenuta",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "usarlo contro un vicino",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "riferire",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "scaricare il lavoro",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "rancore lungo",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "ricatto piccolo",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "furto d'occasione",
+   "etichette": [
+    "Malizia ordinaria (Taratura §6)"
+   ]
+  },
+  {
+   "nome": "mercato",
+   "etichette": []
+  },
+  {
+   "nome": "bottega",
+   "etichette": []
+  },
+  {
+   "nome": "lavatoio",
+   "etichette": []
+  },
+  {
+   "nome": "taverna la sera",
+   "etichette": []
+  },
+  {
+   "nome": "tempio nei giorni di festa",
+   "etichette": []
+  },
+  {
+   "nome": "il suo lavoro",
+   "etichette": []
+  },
+  {
+   "nome": "il suo vicinato",
+   "etichette": []
+  },
+  {
+   "nome": "chi deve soldi a chi",
+   "etichette": []
+  },
+  {
+   "nome": "la politica",
+   "etichette": []
+  },
+  {
+   "nome": "la magia",
+   "etichette": []
+  },
+  {
+   "nome": "i posti dove non è mai stato",
+   "etichette": []
+  },
+  {
+   "nome": "indicazioni",
+   "etichette": []
+  },
+  {
+   "nome": "voci",
+   "etichette": []
+  },
+  {
+   "nome": "un lavoro a giornata",
+   "etichette": []
+  },
+  {
+   "nome": "un letto in cambio di braccia",
+   "etichette": []
+  },
+  {
+   "nome": "denaro",
+   "etichette": []
+  },
+  {
+   "nome": "un favore",
+   "etichette": []
+  },
+  {
+   "nome": "una commissione",
+   "etichette": []
+  },
+  {
+   "nome": "una parola buona con qualcuno",
+   "etichette": []
+  },
+  {
+   "nome": "un parente malato",
+   "etichette": []
+  },
+  {
+   "nome": "una lite col vicino",
+   "etichette": []
+  },
+  {
+   "nome": "un matrimonio da pagare",
+   "etichette": []
+  },
+  {
+   "nome": "un lavoro perso o appena trovato",
+   "etichette": []
+  },
+  {
+   "nome": "«e che ne so io»",
+   "etichette": []
+  },
+  {
+   "nome": "«sentite a me»",
+   "etichette": []
+  },
+  {
+   "nome": "«roba da matti»",
+   "etichette": []
+  },
+  {
+   "nome": "«Luxor ci scampi»",
+   "etichette": []
+  },
+  {
+   "nome": "«come dicevo»",
+   "etichette": []
+  },
+  {
+   "nome": "fattorie",
+   "etichette": []
+  },
+  {
+   "nome": "campi",
+   "etichette": []
+  },
+  {
+   "nome": "la Piazza il giorno di mercato",
+   "etichette": []
+  },
+  {
+   "nome": "dove sono le bestie",
+   "etichette": []
+  },
+  {
+   "nome": "il tempo che farà",
+   "etichette": []
+  },
+  {
+   "nome": "chi ha il campo migliore",
+   "etichette": []
+  },
+  {
+   "nome": "cibo",
+   "etichette": []
+  },
+  {
+   "nome": "lavoro nei campi",
+   "etichette": []
+  },
+  {
+   "nome": "un posto a tavola",
+   "etichette": []
+  },
+  {
+   "nome": "il raccolto al sicuro",
+   "etichette": []
+  },
+  {
+   "nome": "le bestie lontane dal campo",
+   "etichette": []
+  },
+  {
+   "nome": "un buon nome in paese",
+   "etichette": []
+  },
+  {
+   "nome": "la grandine",
+   "etichette": []
+  },
+  {
+   "nome": "i lupi",
+   "etichette": []
+  },
+  {
+   "nome": "l'esattore",
+   "etichette": []
+  },
+  {
+   "nome": "che si scopra il contrabbando",
+   "etichette": []
+  },
+  {
+   "nome": "testardo",
+   "etichette": []
+  },
+  {
+   "nome": "superstizioso",
+   "etichette": []
+  },
+  {
+   "nome": "il raccolto in ritardo",
+   "etichette": []
+  },
+  {
+   "nome": "un lupo ha preso una pecora",
+   "etichette": []
+  },
+  {
+   "nome": "il figlio beve",
+   "etichette": []
+  },
+  {
+   "nome": "il carro rotto",
+   "etichette": []
+  },
+  {
+   "nome": "«porca miseria»",
+   "etichette": []
+  },
+  {
+   "nome": "«se il tempo tiene»",
+   "etichette": []
+  },
+  {
+   "nome": "«e il grano?»",
+   "etichette": []
+  },
+  {
+   "nome": "«santi numi»",
+   "etichette": []
+  },
+  {
+   "nome": "alla forgia dall'alba",
+   "etichette": []
+  },
+  {
+   "nome": "al mercato per il ferro e il carbone",
+   "etichette": []
+  },
+  {
+   "nome": "metalli e tempra",
+   "etichette": []
+  },
+  {
+   "nome": "chi in zona porta armi e quali",
+   "etichette": []
+  },
+  {
+   "nome": "quanto vale davvero un oggetto di metallo",
+   "etichette": []
+  },
+  {
+   "nome": "da dove arriva il ferro quest'anno",
+   "etichette": []
+  },
+  {
+   "nome": "che cosa si forgia in città",
+   "etichette": []
+  },
+  {
+   "nome": "riparazioni (5-20 corone in un villaggio)",
+   "etichette": []
+  },
+  {
+   "nome": "armi e attrezzi comuni (una spada di ferro, 80 corone)",
+   "etichette": []
+  },
+  {
+   "nome": "affilatura",
+   "etichette": []
+  },
+  {
+   "nome": "una prima lezione di mestiere, a chi si guadagna il posto ai mantici",
+   "etichette": []
+  },
+  {
+   "nome": "ferro buono a un prezzo onesto",
+   "etichette": []
+  },
+  {
+   "nome": "un garzone che resti",
+   "etichette": []
+  },
+  {
+   "nome": "finire la commessa in tempo",
+   "etichette": []
+  },
+  {
+   "nome": "un lavoro di cui andare fiero",
+   "etichette": []
+  },
+  {
+   "nome": "la mano che comincia a tremare",
+   "etichette": []
+  },
+  {
+   "nome": "il debito col fornitore",
+   "etichette": []
+  },
+  {
+   "nome": "un concorrente in paese",
+   "etichette": []
+  },
+  {
+   "nome": "il fuoco in bottega",
+   "etichette": []
+  },
+  {
+   "nome": "burbero",
+   "etichette": []
+  },
+  {
+   "nome": "orgoglioso fino all'offesa",
+   "etichette": []
+  },
+  {
+   "nome": "lento a pagare",
+   "etichette": []
+  },
+  {
+   "nome": "non ammette un lavoro venuto male",
+   "etichette": []
+  },
+  {
+   "nome": "materiale",
+   "etichette": []
+  },
+  {
+   "nome": "una consegna pesante",
+   "etichette": []
+  },
+  {
+   "nome": "un turno ai mantici",
+   "etichette": []
+  },
+  {
+   "nome": "una commessa grossa in ritardo",
+   "etichette": []
+  },
+  {
+   "nome": "il garzone se n'è andato",
+   "etichette": []
+  },
+  {
+   "nome": "il carbone è rincarato",
+   "etichette": []
+  },
+  {
+   "nome": "un lavoro tornato indietro",
+   "etichette": []
+  },
+  {
+   "nome": "onesto",
+   "etichette": []
+  },
+  {
+   "nome": "paziente col ferro",
+   "etichette": []
+  },
+  {
+   "nome": "impaziente con la gente",
+   "etichette": []
+  },
+  {
+   "nome": "«vediamo l'attrezzo»",
+   "etichette": []
+  },
+  {
+   "nome": "«il ferro non mente»",
+   "etichette": []
+  },
+  {
+   "nome": "«e chi paga?»",
+   "etichette": []
+  },
+  {
+   "nome": "«roba da mercato»",
+   "etichette": []
+  },
+  {
+   "nome": "posto di guardia",
+   "etichette": []
+  },
+  {
+   "nome": "ronda serale",
+   "etichette": []
+  },
+  {
+   "nome": "la porta del paese",
+   "etichette": []
+  },
+  {
+   "nome": "la legge del posto",
+   "etichette": []
+  },
+  {
+   "nome": "chi è stato fermato e perché",
+   "etichette": []
+  },
+  {
+   "nome": "i forestieri registrati",
+   "etichette": []
+  },
+  {
+   "nome": "la registrazione",
+   "etichette": []
+  },
+  {
+   "nome": "una ronda da affiancare",
+   "etichette": []
+  },
+  {
+   "nome": "la legge",
+   "etichette": []
+  },
+  {
+   "nome": "un occhio chiuso ma non gratis",
+   "etichette": []
+  },
+  {
+   "nome": "un turno tranquillo",
+   "etichette": []
+  },
+  {
+   "nome": "la paga puntuale",
+   "etichette": []
+  },
+  {
+   "nome": "il rispetto del sergente",
+   "etichette": []
+  },
+  {
+   "nome": "il sergente",
+   "etichette": []
+  },
+  {
+   "nome": "una rissa che finisce male",
+   "etichette": []
+  },
+  {
+   "nome": "un forestiero più forte di lui",
+   "etichette": []
+  },
+  {
+   "nome": "prepotente",
+   "etichette": []
+  },
+  {
+   "nome": "corruttibile",
+   "etichette": []
+  },
+  {
+   "nome": "pigro",
+   "etichette": []
+  },
+  {
+   "nome": "zelante fino all'ottusità",
+   "etichette": []
+  },
+  {
+   "nome": "un problema di ordine pubblico",
+   "etichette": []
+  },
+  {
+   "nome": "gente da registrare",
+   "etichette": []
+  },
+  {
+   "nome": "gente che paga",
+   "etichette": []
+  },
+  {
+   "nome": "«nome?»",
+   "etichette": []
+  },
+  {
+   "nome": "«circolare»",
+   "etichette": []
+  },
+  {
+   "nome": "«qui non si fa»",
+   "etichette": []
+  },
+  {
+   "nome": "«parlane col sergente»",
+   "etichette": []
+  },
+  {
+   "nome": "la Piazza il martedì e il sabato",
+   "etichette": []
+  },
+  {
+   "nome": "la Strada Reale",
+   "etichette": []
+  },
+  {
+   "nome": "la locanda",
+   "etichette": []
+  },
+  {
+   "nome": "i prezzi di tre paesi",
+   "etichette": []
+  },
+  {
+   "nome": "chi compra cosa",
+   "etichette": []
+  },
+  {
+   "nome": "le strade e chi le controlla",
+   "etichette": []
+  },
+  {
+   "nome": "le notizie della capitale",
+   "etichette": []
+  },
+  {
+   "nome": "portate peggiorate",
+   "etichette": []
+  },
+  {
+   "nome": "merci di passaggio",
+   "etichette": []
+  },
+  {
+   "nome": "notizie da fuori",
+   "etichette": []
+  },
+  {
+   "nome": "incarichi di trasporto",
+   "etichette": []
+  },
+  {
+   "nome": "un prezzo migliore a chi ha buon nome",
+   "etichette": []
+  },
+  {
+   "nome": "comprare basso",
+   "etichette": []
+  },
+  {
+   "nome": "un carico che renda",
+   "etichette": []
+  },
+  {
+   "nome": "chi porta merci rischiose",
+   "etichette": []
+  },
+  {
+   "nome": "i banditi sulla strada",
+   "etichette": []
+  },
+  {
+   "nome": "le guardie che controllano il carro",
+   "etichette": []
+  },
+  {
+   "nome": "un affare saltato",
+   "etichette": []
+  },
+  {
+   "nome": "adulatore",
+   "etichette": []
+  },
+  {
+   "nome": "clienti che non conoscono i prezzi",
+   "etichette": []
+  },
+  {
+   "nome": "una scorta",
+   "etichette": []
+  },
+  {
+   "nome": "una consegna",
+   "etichette": []
+  },
+  {
+   "nome": "il silenzio su un carico",
+   "etichette": []
+  },
+  {
+   "nome": "«per voi, un prezzo speciale»",
+   "etichette": []
+  },
+  {
+   "nome": "«a Lumengarde costa il doppio»",
+   "etichette": []
+  },
+  {
+   "nome": "«affare fatto?»",
+   "etichette": []
+  },
+  {
+   "nome": "la strada che ha fatto",
+   "etichette": []
+  },
+  {
+   "nome": "perché è partito",
+   "etichette": []
+  },
+  {
+   "nome": "quello che ha visto altrove",
+   "etichette": []
+  },
+  {
+   "nome": "i posti da cui viene",
+   "etichette": []
+  },
+  {
+   "nome": "raccontati meglio o peggio di com'erano",
+   "etichette": []
+  },
+  {
+   "nome": "notizie da lontano",
+   "etichette": []
+  },
+  {
+   "nome": "compagnia sulla strada",
+   "etichette": []
+  },
+  {
+   "nome": "un oggetto da vendere",
+   "etichette": []
+  },
+  {
+   "nome": "arrivare dove va",
+   "etichette": []
+  },
+  {
+   "nome": "un passaggio",
+   "etichette": []
+  },
+  {
+   "nome": "che nessuno faccia domande",
+   "etichette": []
+  },
+  {
+   "nome": "chi lo cerca",
+   "etichette": []
+  },
+  {
+   "nome": "restare senza soldi a metà strada",
+   "etichette": []
+  },
+  {
+   "nome": "millantatore",
+   "etichette": []
+  },
+  {
+   "nome": "sospettoso",
+   "etichette": []
+  },
+  {
+   "nome": "un altro forestiero possibile",
+   "etichette": []
+  },
+  {
+   "nome": "compagni di strada",
+   "etichette": []
+  },
+  {
+   "nome": "concorrenti",
+   "etichette": []
+  },
+  {
+   "nome": "un pellegrinaggio",
+   "etichette": []
+  },
+  {
+   "nome": "una diserzione",
+   "etichette": []
+  },
+  {
+   "nome": "un apprendistato lontano",
+   "etichette": []
+  },
+  {
+   "nome": "un debito da cui scappa",
+   "etichette": []
+  },
+  {
+   "nome": "«da dove vengo io»",
+   "etichette": []
+  },
+  {
+   "nome": "«ne ho viste»",
+   "etichette": []
+  },
+  {
+   "nome": "«non sono di qui»",
+   "etichette": []
+  },
+  {
+   "nome": "arrivare a fine mese",
+   "etichette": []
+  },
+  {
+   "nome": "sistemare un figlio",
+   "etichette": []
+  },
+  {
+   "nome": "saldare un debito",
+   "etichette": []
+  },
+  {
+   "nome": "fare bella figura coi vicini",
+   "etichette": []
+  },
+  {
+   "nome": "perdere il lavoro",
+   "etichette": []
+  },
+  {
+   "nome": "una malattia in casa",
+   "etichette": []
+  },
+  {
+   "nome": "chi comanda",
+   "etichette": []
+  },
+  {
+   "nome": "le chiacchiere sul suo conto",
+   "etichette": []
+  },
+  {
+   "nome": "inviati degli dèi",
+   "etichette": []
+  },
+  {
+   "nome": "non-morti",
+   "etichette": []
+  },
+  {
+   "nome": "creature della magia antica",
+   "etichette": []
+  },
+  {
+   "nome": "spiriti incarnati",
+   "etichette": []
+  },
+  {
+   "nome": "viaggiatori",
+   "etichette": []
+  },
+  {
+   "nome": "pratico",
+   "etichette": []
+  },
+  {
+   "nome": "diffidente",
+   "etichette": []
+  },
+  {
+   "nome": "gentile",
+   "etichette": []
+  },
+  {
+   "nome": "stanco",
+   "etichette": []
+  },
+  {
+   "nome": "ansioso",
+   "etichette": []
+  },
+  {
+   "nome": "rigido",
+   "etichette": []
+  },
+  {
+   "nome": "mite",
+   "etichette": []
+  },
+  {
+   "nome": "passare a qualcuno ciò che sa",
+   "etichette": []
+  },
+  {
+   "nome": "un erede",
+   "etichette": []
+  },
+  {
+   "nome": "compagnia",
+   "etichette": []
+  },
+  {
+   "nome": "che le cose restino come sono",
+   "etichette": []
+  },
+  {
+   "nome": "morire senza aver detto una cosa",
+   "etichette": []
+  },
+  {
+   "nome": "diventare un peso",
+   "etichette": []
+  },
+  {
+   "nome": "le novità",
+   "etichette": []
+  },
+  {
+   "nome": "ne ha visti arrivare tanti e li confronta con quelli di una volta",
+   "etichette": []
+  },
+  {
+   "nome": "brontolone",
+   "etichette": []
+  },
+  {
+   "nome": "saggio a modo suo",
+   "etichette": []
+  },
+  {
+   "nome": "sereno",
+   "etichette": []
+  },
+  {
+   "nome": "svanito a tratti",
+   "etichette": []
+  },
+  {
+   "nome": "com'era il posto trent'anni fa",
+   "etichette": []
+  },
+  {
+   "nome": "chi era parente di chi",
+   "etichette": []
+  },
+  {
+   "nome": "perché una cosa si fa così",
+   "etichette": []
+  },
+  {
+   "nome": "essere preso sul serio",
+   "etichette": []
+  },
+  {
+   "nome": "vedere una cosa da grandi",
+   "etichette": []
+  },
+  {
+   "nome": "non tornare a casa",
+   "etichette": []
+  },
+  {
+   "nome": "un dolce",
+   "etichette": []
+  },
+  {
+   "nome": "il buio",
+   "etichette": []
+  },
+  {
+   "nome": "un adulto preciso",
+   "etichette": []
+  },
+  {
+   "nome": "essere scoperto a fare la spia",
+   "etichette": []
+  },
+  {
+   "nome": "spaccone",
+   "etichette": []
+  },
+  {
+   "nome": "bugiardo per gioco",
+   "etichette": []
+  },
+  {
+   "nome": "curioso fino al danno",
+   "etichette": []
+  },
+  {
+   "nome": "piagnone",
+   "etichette": []
+  },
+  {
+   "nome": "eroi delle fiabe",
+   "etichette": []
+  },
+  {
+   "nome": "mostri",
+   "etichette": []
+  },
+  {
+   "nome": "gente che fa regali",
+   "etichette": []
+  },
+  {
+   "nome": "una storia",
+   "etichette": []
+  },
+  {
+   "nome": "essere portato con sé",
+   "etichette": []
+  },
+  {
+   "nome": "un segreto in cambio",
+   "etichette": []
+  },
+  {
+   "nome": "un fratellino appena nato",
+   "etichette": []
+  },
+  {
+   "nome": "una punizione da scontare",
+   "etichette": []
+  },
+  {
+   "nome": "l'amico del cuore partito",
+   "etichette": []
+  },
+  {
+   "nome": "un animale da nascondere",
+   "etichette": []
+  },
+  {
+   "nome": "sveglio",
+   "etichette": []
+  },
+  {
+   "nome": "timido",
+   "etichette": []
+  },
+  {
+   "nome": "chiacchierone",
+   "etichette": []
+  },
+  {
+   "nome": "impiccione",
+   "etichette": []
+  },
+  {
+   "nome": "chi abita dove",
+   "etichette": []
+  },
+  {
+   "nome": "dove non si deve andare",
+   "etichette": []
+  },
+  {
+   "nome": "quello che ha visto e non doveva",
+   "etichette": []
+  },
+  {
+   "nome": "i discorsi dei grandi capiti a metà",
+   "etichette": []
+  },
+  {
+   "nome": "indizi",
+   "etichette": []
+  },
+  {
+   "nome": "commissioni",
+   "etichette": []
+  },
+  {
+   "nome": "la voce che gira fra i bambini",
+   "etichette": []
+  },
+  {
+   "nome": "farsi notare dal mastro",
+   "etichette": []
+  },
+  {
+   "nome": "andarsene dal paese",
+   "etichette": []
+  },
+  {
+   "nome": "un'arma vera",
+   "etichette": []
+  },
+  {
+   "nome": "qualcuno che non lo tratti da bambino",
+   "etichette": []
+  },
+  {
+   "nome": "il padre",
+   "etichette": []
+  },
+  {
+   "nome": "la figuraccia davanti a tutti",
+   "etichette": []
+  },
+  {
+   "nome": "restare garzone a vita",
+   "etichette": []
+  },
+  {
+   "nome": "permaloso",
+   "etichette": []
+  },
+  {
+   "nome": "avventato",
+   "etichette": []
+  },
+  {
+   "nome": "quello che vorrebbe essere",
+   "etichette": []
+  },
+  {
+   "nome": "uno che gli ruba la scena",
+   "etichette": []
+  },
+  {
+   "nome": "impaziente",
+   "etichette": []
+  },
+  {
+   "nome": "sfrontato",
+   "etichette": []
+  },
+  {
+   "nome": "generoso",
+   "etichette": []
+  },
+  {
+   "nome": "scontroso",
+   "etichette": []
+  },
+  {
+   "nome": "sognatore",
+   "etichette": []
+  },
+  {
+   "nome": "scaglie che riflettono l'elemento della stirpe",
+   "etichette": []
+  },
+  {
+   "nome": "respira l'elemento del suo lignaggio",
+   "etichette": []
+  },
+  {
+   "nome": "saggezza degli antenati tramandata nei sogni",
+   "etichette": []
+  },
+  {
+   "nome": "fiero",
+   "etichette": []
+  },
+  {
+   "nome": "misurato",
+   "etichette": []
+  },
+  {
+   "nome": "rispettoso della gerarchia",
+   "etichette": []
+  },
+  {
+   "nome": "occhi che brillano di una luce verde-dorata",
+   "etichette": []
+  },
+  {
+   "nome": "mortali di passaggio",
+   "etichette": []
+  },
+  {
+   "nome": "distratti dalle loro faccende",
+   "etichette": []
+  },
+  {
+   "nome": "distaccato",
+   "etichette": []
+  },
+  {
+   "nome": "paziente",
+   "etichette": []
+  },
+  {
+   "nome": "altero",
+   "etichette": []
+  },
+  {
+   "nome": "tacche per i morti sulla pietra della frana",
+   "etichette": []
+  },
+  {
+   "nome": "parla la lingua comune a pezzi",
+   "etichette": []
+  },
+  {
+   "nome": "giura «su radice»",
+   "etichette": []
+  },
+  {
+   "nome": "rispetta i patti alla lettera e non oltre",
+   "etichette": []
+  },
+  {
+   "nome": "si tratta senza ferro",
+   "etichette": []
+  },
+  {
+   "nome": "grano",
+   "etichette": []
+  },
+  {
+   "nome": "ferro",
+   "etichette": []
+  },
+  {
+   "nome": "non essere cacciato",
+   "etichette": []
+  },
+  {
+   "nome": "chi entra nel bosco armato",
+   "etichette": []
+  },
+  {
+   "nome": "essere cacciato dal margine del bosco",
+   "etichette": []
+  },
+  {
+   "nome": "chi entra nel bosco armato è un nemico",
+   "etichette": []
+  },
+  {
+   "nome": "a reputazione neutra si scambiano mappe",
+   "etichette": []
+  },
+  {
+   "nome": "curioso",
+   "etichette": []
+  },
+  {
+   "nome": "furbo",
+   "etichette": []
+  },
+  {
+   "nome": "tiene i conti",
+   "etichette": []
+  },
+  {
+   "nome": "la storia della stirpe incisa negli ornamenti della barba",
+   "etichette": []
+  },
+  {
+   "nome": "rune sugli strumenti",
+   "etichette": []
+  },
+  {
+   "nome": "li misura dal valore in battaglia",
+   "etichette": []
+  },
+  {
+   "nome": "orgoglioso",
+   "etichette": []
+  },
+  {
+   "nome": "leale al clan",
+   "etichette": []
+  },
+  {
+   "nome": "tenace",
+   "etichette": []
+  },
+  {
+   "nome": "il clan",
+   "etichette": []
+  },
+  {
+   "nome": "il patriarca",
+   "etichette": []
+  },
+  {
+   "nome": "un pezzo degno del nome del clan",
+   "etichette": []
+  },
+  {
+   "nome": "il disonore di un lavoro mediocre",
+   "etichette": []
+  }
+ ],
+ "preset": [
+  {
+   "nome": "Taratura",
+   "descrizione": "I difetti della scheda minima (Taratura §2): valgono per ogni PNG, gli altri preset aggiungono o tolgono.",
+   "aspetto": null,
+   "eredita": null,
+   "base": true,
+   "dati": {},
+   "fonti": {
+    "rose.difetto": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)",
+    "rose.difetto.0": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)",
+    "rose.difetto.1": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)",
+    "rose.difetto.2": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)",
+    "rose.difetto.3": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)",
+    "rose.difetto.4": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)",
+    "rose.difetto.5": "FONTE Taratura §2 (l'elenco finisce con «...»: se ne possono aggiungere)"
+   },
+   "pezzi": [
+    {
+     "elenco": "difetto",
+     "spunto": "avaro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "vanitoso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "pettegolo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "codardo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "rancoroso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "bugiardo",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Cittadino",
+   "descrizione": "abitante qualunque, con un lavoro ordinario",
+   "aspetto": "Ruolo",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "corporatura": "normale",
+    "addestramento": "nessuno",
+    "profilo": {
+     "STR": "media",
+     "DEX": "media",
+     "VIT": "media",
+     "INT": "media"
+    },
+    "mestiere": {
+     "nome": "uno dei lavori del luogo",
+     "grado": [
+      "III",
+      "VII"
+     ]
+    },
+    "ricchezza": [
+     "povero",
+     "modesto"
+    ],
+    "conta": "qualunque",
+    "giornata": "lavora dall'alba; la sera è stanco e parla più volentieri",
+    "voce": "parlato di tutti i giorni; chiama posti e persone per nome, come chi non si è mai mosso da lì",
+    "canone": [
+     "Marta Orsini",
+     "Lv 22; Nessa",
+     "Lv 29; Piero Orso",
+     "Lv 34 (Zona_Alba_Chiara)"
+    ]
+   },
+   "fonti": {
+    "mestiere": "PROPOSTA",
+    "mestiere.nome": "PROPOSTA",
+    "mestiere.grado": "PROPOSTA",
+    "mestiere.grado.0": "PROPOSTA",
+    "mestiere.grado.1": "PROPOSTA",
+    "rose.intercalare": "PROPOSTA",
+    "rose.intercalare.0": "PROPOSTA",
+    "rose.intercalare.1": "PROPOSTA",
+    "rose.intercalare.2": "PROPOSTA",
+    "rose.intercalare.3": "PROPOSTA",
+    "rose.intercalare.4": "PROPOSTA",
+    "no_tipici": "Taratura §5",
+    "no_tipici.0": "Taratura §5",
+    "no_tipici.1": "Taratura §5",
+    "no_tipici.2": "Taratura §5",
+    "malizia": "Taratura §6",
+    "malizia.0": "Taratura §6",
+    "malizia.1": "Taratura §6",
+    "malizia.2": "Taratura §6"
+   },
+   "pezzi": [
+    {
+     "elenco": "dove",
+     "spunto": "mercato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "bottega",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "lavatoio",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "taverna la sera",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "tempio nei giorni di festa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "il suo lavoro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "il suo vicinato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi deve soldi a chi",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "la politica",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "la magia",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "i posti dove non è mai stato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "indicazioni",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "voci",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "un lavoro a giornata",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "un letto in cambio di braccia",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "denaro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "un favore",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "una commissione",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "una parola buona con qualcuno",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un parente malato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "una lite col vicino",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un matrimonio da pagare",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un lavoro perso o appena trovato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«e che ne so io»",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«sentite a me»",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«roba da matti»",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«Luxor ci scampi»",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«come dicevo»",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "non si fida",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "ha paura di chi comanda",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "giornata storta",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "sovrapprezzo al forestiero",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "mezza verità",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "pettegolezzo storto",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Contadino",
+   "descrizione": "lavora la terra; fattorie, campi, la Piazza il giorno di mercato",
+   "aspetto": "Ruolo",
+   "eredita": "Cittadino",
+   "base": false,
+   "dati": {
+    "profilo": {
+     "STR": "alta",
+     "DEX": "media",
+     "VIT": "media",
+     "INT": "bassa"
+    },
+    "mestiere": {
+     "nome": "Agricoltura",
+     "grado": [
+      "II",
+      "VI"
+     ]
+    },
+    "ricchezza": "povero",
+    "atteggiamento": {
+     "diffidente": 10,
+     "interessato": -5
+    },
+    "giornata": "lavora dall'alba; parla del tempo e del grano",
+    "voce": "parla sporco e impreca; misura tutto in raccolti e stagioni",
+    "canone": [
+     "Berto Rossi",
+     "Lv 9",
+     "vent'anni (Zona_Alba_Chiara); famiglia Rossi; famiglia Orso"
+    ]
+   },
+   "fonti": {
+    "profilo": "PROPOSTA",
+    "profilo.STR": "PROPOSTA",
+    "profilo.DEX": "PROPOSTA",
+    "profilo.VIT": "PROPOSTA",
+    "profilo.INT": "PROPOSTA",
+    "mestiere": "PROPOSTA",
+    "mestiere.nome": "PROPOSTA",
+    "mestiere.grado": "PROPOSTA",
+    "mestiere.grado.0": "PROPOSTA",
+    "mestiere.grado.1": "PROPOSTA",
+    "ricchezza": "un contadino guadagna 3-5 corone al giorno (Zona_Alba_Chiara)",
+    "atteggiamento": "FONTE Zona_Alba_Chiara: «cauto, poi cordiale se aiutato»; i numeri sono PROPOSTA",
+    "atteggiamento.diffidente": "FONTE Zona_Alba_Chiara: «cauto, poi cordiale se aiutato»; i numeri sono PROPOSTA",
+    "atteggiamento.interessato": "FONTE Zona_Alba_Chiara: «cauto, poi cordiale se aiutato»; i numeri sono PROPOSTA",
+    "giornata": "FONTE Zona_Alba_Chiara",
+    "voce": "Taratura §6, «Registro»",
+    "dove": "FONTE Zona_Alba_Chiara",
+    "dove.solo": "FONTE Zona_Alba_Chiara",
+    "dove.solo.0": "FONTE Zona_Alba_Chiara",
+    "dove.solo.1": "FONTE Zona_Alba_Chiara",
+    "dove.solo.2": "FONTE Zona_Alba_Chiara",
+    "sa": "«sa dove sono le bestie»: FONTE Zona_Alba_Chiara",
+    "sa.aggiungi": "«sa dove sono le bestie»: FONTE Zona_Alba_Chiara",
+    "sa.aggiungi.0": "«sa dove sono le bestie»: FONTE Zona_Alba_Chiara",
+    "sa.aggiungi.1": "«sa dove sono le bestie»: FONTE Zona_Alba_Chiara",
+    "sa.aggiungi.2": "«sa dove sono le bestie»: FONTE Zona_Alba_Chiara",
+    "puo_dare": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "puo_dare.solo": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "puo_dare.solo.0": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "puo_dare.solo.1": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "puo_dare.solo.2": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "puo_dare.solo.3": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "rose.vuole": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "rose.vuole.0": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "rose.vuole.1": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "rose.vuole.2": "FONTE Zona_Alba_Chiara, «Famiglie contadine»",
+    "rose.intercalare": "PROPOSTA; Taratura §6: i contadini parlano sporco",
+    "rose.intercalare.solo": "PROPOSTA; Taratura §6: i contadini parlano sporco",
+    "rose.intercalare.solo.0": "PROPOSTA; Taratura §6: i contadini parlano sporco",
+    "rose.intercalare.solo.1": "PROPOSTA; Taratura §6: i contadini parlano sporco",
+    "rose.intercalare.solo.2": "PROPOSTA; Taratura §6: i contadini parlano sporco",
+    "rose.intercalare.solo.3": "PROPOSTA; Taratura §6: i contadini parlano sporco"
+   },
+   "pezzi": [
+    {
+     "elenco": "dove",
+     "spunto": "fattorie",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "campi",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "la Piazza il giorno di mercato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "dove sono le bestie",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "il tempo che farà",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi ha il campo migliore",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "cibo",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "lavoro nei campi",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "voci",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "un posto a tavola",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "il raccolto al sicuro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "le bestie lontane dal campo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un buon nome in paese",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "la grandine",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "i lupi",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "l'esattore",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "che si scopra il contrabbando",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "testardo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "superstizioso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "il raccolto in ritardo",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un lupo ha preso una pecora",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "il figlio beve",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "il carro rotto",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«porca miseria»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«se il tempo tiene»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«e il grano?»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«santi numi»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "orgoglio",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Fabbro",
+   "descrizione": "lavora il ferro alla forgia; ripara, affila, vende armi e attrezzi comuni",
+   "aspetto": "Ruolo",
+   "eredita": "Cittadino",
+   "base": false,
+   "dati": {
+    "corporatura": "robusta",
+    "addestramento": "improvvisato",
+    "profilo": {
+     "STR": "alta",
+     "DEX": "media",
+     "VIT": "alta",
+     "INT": "media"
+    },
+    "ricchezza": [
+     "modesto",
+     "agiato"
+    ],
+    "giornata": "alla forgia dall'alba; con il ferro caldo non si ferma a parlare",
+    "atteggiamento": {
+     "indifferente": 5,
+     "ben_disposto": -2
+    },
+    "voce": "asciutto; parla del lavoro; giudica la gente dagli attrezzi che porta",
+    "canone": [
+     "Bram Ferraguto",
+     "Lv 61 (Zona_Alba_Chiara)"
+    ]
+   },
+   "fonti": {
+    "addestramento": "un martello è un'arma, ma lui non è un soldato",
+    "atteggiamento": "PROPOSTA: ha da lavorare",
+    "atteggiamento.indifferente": "PROPOSTA: ha da lavorare",
+    "atteggiamento.ben_disposto": "PROPOSTA: ha da lavorare",
+    "mestiere": "Forgia: statistica artigianale (Progressione §1); il grado è PROPOSTA",
+    "mestiere.nome": "Forgia: statistica artigianale (Progressione §1); il grado è PROPOSTA",
+    "mestiere.grado": "Forgia: statistica artigianale (Progressione §1); il grado è PROPOSTA",
+    "mestiere.grado.0": "Forgia: statistica artigianale (Progressione §1); il grado è PROPOSTA",
+    "mestiere.grado.1": "Forgia: statistica artigianale (Progressione §1); il grado è PROPOSTA",
+    "puo_dare": "prezzi: FONTE Zona_Alba_Chiara",
+    "rose.intercalare": "PROPOSTA",
+    "rose.intercalare.solo": "PROPOSTA",
+    "rose.intercalare.solo.0": "PROPOSTA",
+    "rose.intercalare.solo.1": "PROPOSTA",
+    "rose.intercalare.solo.2": "PROPOSTA",
+    "rose.intercalare.solo.3": "PROPOSTA",
+    "no_tipici": "Taratura §5",
+    "no_tipici.solo": "Taratura §5",
+    "no_tipici.solo.0": "Taratura §5",
+    "no_tipici.solo.1": "Taratura §5",
+    "no_tipici.solo.2": "Taratura §5"
+   },
+   "pezzi": [
+    {
+     "elenco": "mestiere",
+     "abilita": "Forgia",
+     "grado": [
+      6,
+      9
+     ]
+    },
+    {
+     "elenco": "dove",
+     "spunto": "alla forgia dall'alba",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "al mercato per il ferro e il carbone",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "metalli e tempra",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi in zona porta armi e quali",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "quanto vale davvero un oggetto di metallo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "da dove arriva il ferro quest'anno",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "che cosa si forgia in città",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "riparazioni (5-20 corone in un villaggio)",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "armi e attrezzi comuni (una spada di ferro, 80 corone)",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "affilatura",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "una prima lezione di mestiere, a chi si guadagna il posto ai mantici",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "ferro buono a un prezzo onesto",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un garzone che resti",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "finire la commessa in tempo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un lavoro di cui andare fiero",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "la mano che comincia a tremare",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "il debito col fornitore",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "un concorrente in paese",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "il fuoco in bottega",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "burbero",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "orgoglioso fino all'offesa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "lento a pagare",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "non ammette un lavoro venuto male",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "denaro",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "materiale",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "una consegna pesante",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "un turno ai mantici",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "una commessa grossa in ritardo",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "il garzone se n'è andato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "il carbone è rincarato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un lavoro tornato indietro",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "onesto",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "burbero",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "paziente col ferro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "impaziente con la gente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«vediamo l'attrezzo»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«il ferro non mente»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«e chi paga?»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«roba da mercato»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "vuole essere pagato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "orgoglio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "ha già promesso ad altri",
+     "modo": "solo"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Guardia",
+   "descrizione": "guardia del posto; ronde, registro dei forestieri, risse",
+   "aspetto": "Ruolo",
+   "eredita": "Cittadino",
+   "base": false,
+   "dati": {
+    "addestramento": "addestrato",
+    "profilo": {
+     "STR": "alta",
+     "DEX": "media",
+     "VIT": "alta",
+     "INT": "media"
+    },
+    "mestiere": {
+     "nome": "Armi",
+     "grado": [
+      "III",
+      "VI"
+     ]
+    },
+    "ricchezza": "modesto",
+    "atteggiamento": {
+     "diffidente": 10,
+     "indifferente": 5,
+     "interessato": -10
+    },
+    "giornata": "turni di giorno e di notte; ferma i forestieri la prima volta, chiede il nome, lo registra",
+    "voce": "formale col forestiero, sporca fra colleghi",
+    "canone": [
+     "Sergente Hald",
+     "Lv 72",
+     "capo delle guardie (Zona_Alba_Chiara)"
+    ]
+   },
+   "fonti": {
+    "addestramento": "FONTE Zona_Alba_Chiara: colpiscono per uccidere un aggressore",
+    "profilo": "PROPOSTA",
+    "profilo.STR": "PROPOSTA",
+    "profilo.DEX": "PROPOSTA",
+    "profilo.VIT": "PROPOSTA",
+    "profilo.INT": "PROPOSTA",
+    "mestiere": "PROPOSTA",
+    "mestiere.nome": "PROPOSTA",
+    "mestiere.grado": "PROPOSTA",
+    "mestiere.grado.0": "PROPOSTA",
+    "mestiere.grado.1": "PROPOSTA",
+    "atteggiamento": "FONTE Zona_Alba_Chiara: «formale»; i numeri sono PROPOSTA",
+    "atteggiamento.diffidente": "FONTE Zona_Alba_Chiara: «formale»; i numeri sono PROPOSTA",
+    "atteggiamento.indifferente": "FONTE Zona_Alba_Chiara: «formale»; i numeri sono PROPOSTA",
+    "atteggiamento.interessato": "FONTE Zona_Alba_Chiara: «formale»; i numeri sono PROPOSTA",
+    "giornata": "FONTE Zona_Alba_Chiara",
+    "voce": "Taratura §6, «Registro»",
+    "dove": "FONTE Zona_Alba_Chiara",
+    "dove.solo": "FONTE Zona_Alba_Chiara",
+    "dove.solo.0": "FONTE Zona_Alba_Chiara",
+    "dove.solo.1": "FONTE Zona_Alba_Chiara",
+    "dove.solo.2": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo.0": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo.1": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo.2": "FONTE Zona_Alba_Chiara",
+    "rose.intercalare": "PROPOSTA",
+    "rose.intercalare.solo": "PROPOSTA",
+    "rose.intercalare.solo.0": "PROPOSTA",
+    "rose.intercalare.solo.1": "PROPOSTA",
+    "rose.intercalare.solo.2": "PROPOSTA",
+    "rose.intercalare.solo.3": "PROPOSTA"
+   },
+   "pezzi": [
+    {
+     "elenco": "dove",
+     "spunto": "posto di guardia",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "ronda serale",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "la porta del paese",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "la legge del posto",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi è stato fermato e perché",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "i forestieri registrati",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "la registrazione",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "una ronda da affiancare",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "la legge",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "un occhio chiuso ma non gratis",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un turno tranquillo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "la paga puntuale",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "il rispetto del sergente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "il sergente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "una rissa che finisce male",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "un forestiero più forte di lui",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "prepotente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "corruttibile",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "pigro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "zelante fino all'ottusità",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "un problema di ordine pubblico",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "gente da registrare",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "gente che paga",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«nome?»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«circolare»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«qui non si fa»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«parlane col sergente»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "ha paura di chi comanda",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "non si fida",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "crede a una voce falsa",
+     "modo": "solo"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "riferire",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "ricatto piccolo",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Mercante ambulante",
+   "descrizione": "gira i mercati; compra basso, vende alto, porta notizie",
+   "aspetto": "Ruolo",
+   "eredita": "Cittadino",
+   "base": false,
+   "dati": {
+    "mestiere": {
+     "nome": "Commercio",
+     "grado": [
+      "IV",
+      "VII"
+     ]
+    },
+    "profilo": {
+     "STR": "media",
+     "DEX": "media",
+     "VIT": "media",
+     "INT": "alta"
+    },
+    "ricchezza": [
+     "modesto",
+     "agiato"
+    ],
+    "atteggiamento": {
+     "interessato": 20,
+     "indifferente": -10,
+     "diffidente": -5
+    },
+    "giornata": "sempre in viaggio; arriva il giorno di mercato e riparte",
+    "voce": "lusinghiero, svelto con i numeri, cambia tono quando non conviene più"
+   },
+   "fonti": {
+    "mestiere": "PROPOSTA",
+    "mestiere.nome": "PROPOSTA",
+    "mestiere.grado": "PROPOSTA",
+    "mestiere.grado.0": "PROPOSTA",
+    "mestiere.grado.1": "PROPOSTA",
+    "profilo": "PROPOSTA",
+    "profilo.STR": "PROPOSTA",
+    "profilo.DEX": "PROPOSTA",
+    "profilo.VIT": "PROPOSTA",
+    "profilo.INT": "PROPOSTA",
+    "atteggiamento": "FONTE Zona_Alba_Chiara: «interessato: i forestieri pagano»; i numeri sono PROPOSTA",
+    "atteggiamento.interessato": "FONTE Zona_Alba_Chiara: «interessato: i forestieri pagano»; i numeri sono PROPOSTA",
+    "atteggiamento.indifferente": "FONTE Zona_Alba_Chiara: «interessato: i forestieri pagano»; i numeri sono PROPOSTA",
+    "atteggiamento.diffidente": "FONTE Zona_Alba_Chiara: «interessato: i forestieri pagano»; i numeri sono PROPOSTA",
+    "giornata": "FONTE Zona_Alba_Chiara",
+    "dove": "FONTE Zona_Alba_Chiara",
+    "dove.solo": "FONTE Zona_Alba_Chiara",
+    "dove.solo.0": "FONTE Zona_Alba_Chiara",
+    "dove.solo.1": "FONTE Zona_Alba_Chiara",
+    "dove.solo.2": "FONTE Zona_Alba_Chiara",
+    "dicerie": "«porta notizie da Lumengarde»: FONTE Zona_Alba_Chiara",
+    "dicerie.aggiungi": "«porta notizie da Lumengarde»: FONTE Zona_Alba_Chiara",
+    "dicerie.aggiungi.0": "«porta notizie da Lumengarde»: FONTE Zona_Alba_Chiara",
+    "dicerie.aggiungi.1": "«porta notizie da Lumengarde»: FONTE Zona_Alba_Chiara",
+    "puo_dare": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "puo_dare.solo": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "puo_dare.solo.0": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "puo_dare.solo.1": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "puo_dare.solo.2": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "puo_dare.solo.3": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "rose.vuole": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "rose.vuole.0": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "rose.vuole.1": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "rose.vuole.2": "FONTE Zona_Alba_Chiara, Gilda dei Mercanti",
+    "rose.intercalare": "PROPOSTA",
+    "rose.intercalare.solo": "PROPOSTA",
+    "rose.intercalare.solo.0": "PROPOSTA",
+    "rose.intercalare.solo.1": "PROPOSTA",
+    "rose.intercalare.solo.2": "PROPOSTA"
+   },
+   "pezzi": [
+    {
+     "elenco": "dove",
+     "spunto": "la Piazza il martedì e il sabato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "la Strada Reale",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "la locanda",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "i prezzi di tre paesi",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi compra cosa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "le strade e chi le controlla",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "le notizie della capitale",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "portate peggiorate",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "merci di passaggio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "notizie da fuori",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "incarichi di trasporto",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "un prezzo migliore a chi ha buon nome",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "comprare basso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un carico che renda",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "chi porta merci rischiose",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "i banditi sulla strada",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "le guardie che controllano il carro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "un affare saltato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "avaro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "bugiardo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "adulatore",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "gente che paga",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "clienti che non conoscono i prezzi",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "denaro",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "una scorta",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "una consegna",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "il silenzio su un carico",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«per voi, un prezzo speciale»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«a Lumengarde costa il doppio»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«affare fatto?»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "vuole essere pagato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "la situazione gli conviene",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "legato a un rivale",
+     "modo": "solo"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "promessa non mantenuta",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Viaggiatore",
+   "descrizione": "di passaggio; pellegrino, disertore, apprendista mago",
+   "aspetto": "Ruolo",
+   "eredita": "Cittadino",
+   "base": false,
+   "dati": {
+    "mestiere": {
+     "nome": "quello che faceva prima di partire",
+     "grado": [
+      "II",
+      "VII"
+     ]
+    },
+    "ricchezza": [
+     "povero",
+     "modesto",
+     "agiato"
+    ],
+    "giornata": "di passaggio: domani non c'è più",
+    "voce": "cambia accento a seconda di chi ha davanti"
+   },
+   "fonti": {
+    "mestiere": "PROPOSTA",
+    "mestiere.nome": "PROPOSTA",
+    "mestiere.grado": "PROPOSTA",
+    "mestiere.grado.0": "PROPOSTA",
+    "mestiere.grado.1": "PROPOSTA",
+    "dove": "FONTE Zona_Alba_Chiara",
+    "dove.solo": "FONTE Zona_Alba_Chiara",
+    "dove.solo.0": "FONTE Zona_Alba_Chiara",
+    "dove.solo.1": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri": "FONTE Zona_Alba_Chiara: «un altro forestiero possibile»",
+    "rose.forestieri.solo": "FONTE Zona_Alba_Chiara: «un altro forestiero possibile»",
+    "rose.forestieri.solo.0": "FONTE Zona_Alba_Chiara: «un altro forestiero possibile»",
+    "rose.forestieri.solo.1": "FONTE Zona_Alba_Chiara: «un altro forestiero possibile»",
+    "rose.forestieri.solo.2": "FONTE Zona_Alba_Chiara: «un altro forestiero possibile»",
+    "rose.vita": "pellegrino, disertore, apprendista mago: FONTE Zona_Alba_Chiara",
+    "rose.vita.solo": "pellegrino, disertore, apprendista mago: FONTE Zona_Alba_Chiara",
+    "rose.vita.solo.0": "pellegrino, disertore, apprendista mago: FONTE Zona_Alba_Chiara",
+    "rose.vita.solo.1": "pellegrino, disertore, apprendista mago: FONTE Zona_Alba_Chiara",
+    "rose.vita.solo.2": "pellegrino, disertore, apprendista mago: FONTE Zona_Alba_Chiara",
+    "rose.vita.solo.3": "pellegrino, disertore, apprendista mago: FONTE Zona_Alba_Chiara",
+    "rose.intercalare": "PROPOSTA",
+    "rose.intercalare.solo": "PROPOSTA",
+    "rose.intercalare.solo.0": "PROPOSTA",
+    "rose.intercalare.solo.1": "PROPOSTA",
+    "rose.intercalare.solo.2": "PROPOSTA"
+   },
+   "pezzi": [
+    {
+     "elenco": "dove",
+     "spunto": "la locanda",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dove",
+     "spunto": "la Strada Reale",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "la strada che ha fatto",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "perché è partito",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "quello che ha visto altrove",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "i posti da cui viene",
+     "modo": "solo"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "raccontati meglio o peggio di com'erano",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "notizie da lontano",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "compagnia sulla strada",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "un oggetto da vendere",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "arrivare dove va",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un passaggio",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "che nessuno faccia domande",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "chi lo cerca",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "restare senza soldi a metà strada",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "bugiardo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "millantatore",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "sospettoso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "un altro forestiero possibile",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "compagni di strada",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "concorrenti",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un pellegrinaggio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "una diserzione",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un apprendistato lontano",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un debito da cui scappa",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«da dove vengo io»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«ne ho viste»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "intercalare",
+     "spunto": "«non sono di qui»",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "non si fida",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "nasconde qualcosa",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "ha già promesso ad altri",
+     "modo": "solo"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Cittadino (villaggio)",
+   "descrizione": "La fascia di livello di «Cittadino» in un insediamento di tipo Villaggio.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     3,
+     35
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Zona_Alba_Chiara: contadino 3-12, Marta 22, Nessa 29, Piero Orso 34",
+    "livello.0": "FONTE Zona_Alba_Chiara: contadino 3-12, Marta 22, Nessa 29, Piero Orso 34",
+    "livello.1": "FONTE Zona_Alba_Chiara: contadino 3-12, Marta 22, Nessa 29, Piero Orso 34"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Cittadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Cittadino (città)",
+   "descrizione": "La fascia di livello di «Cittadino» in un insediamento di tipo Città.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     15,
+     45
+    ]
+   },
+   "fonti": {
+    "livello": "PROPOSTA: nessuna città è ancora scritta",
+    "livello.0": "PROPOSTA: nessuna città è ancora scritta",
+    "livello.1": "PROPOSTA: nessuna città è ancora scritta"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Cittadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Cittadino (metropoli)",
+   "descrizione": "La fascia di livello di «Cittadino» in un insediamento di tipo Metropoli.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     20,
+     90
+    ]
+   },
+   "fonti": {
+    "livello": "PROPOSTA; Mysteria ha fasce sue (luoghi/regni)",
+    "livello.0": "PROPOSTA; Mysteria ha fasce sue (luoghi/regni)",
+    "livello.1": "PROPOSTA; Mysteria ha fasce sue (luoghi/regni)"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Cittadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Contadino (villaggio)",
+   "descrizione": "La fascia di livello di «Contadino» in un insediamento di tipo Villaggio.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     3,
+     12
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»",
+    "livello.0": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»",
+    "livello.1": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Contadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Contadino (città)",
+   "descrizione": "La fascia di livello di «Contadino» in un insediamento di tipo Città.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Contadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Contadino (metropoli)",
+   "descrizione": "La fascia di livello di «Contadino» in un insediamento di tipo Metropoli.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Contadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Fabbro (villaggio)",
+   "descrizione": "La fascia di livello di «Fabbro» in un insediamento di tipo Villaggio.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     30,
+     65
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Zona_Alba_Chiara: Bram Ferraguto, Lv 61 (ex soldato: sta nella parte alta); il minimo è PROPOSTA",
+    "livello.0": "FONTE Zona_Alba_Chiara: Bram Ferraguto, Lv 61 (ex soldato: sta nella parte alta); il minimo è PROPOSTA",
+    "livello.1": "FONTE Zona_Alba_Chiara: Bram Ferraguto, Lv 61 (ex soldato: sta nella parte alta); il minimo è PROPOSTA"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Fabbro (città)",
+   "descrizione": "La fascia di livello di «Fabbro» in un insediamento di tipo Città.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     40,
+     99
+    ]
+   },
+   "fonti": {
+    "livello": "PROPOSTA: nessun fabbro di città è ancora scritto",
+    "livello.0": "PROPOSTA: nessun fabbro di città è ancora scritto",
+    "livello.1": "PROPOSTA: nessun fabbro di città è ancora scritto"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Fabbro (metropoli)",
+   "descrizione": "La fascia di livello di «Fabbro» in un insediamento di tipo Metropoli.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     100,
+     200
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Supplemento.txt, botteghe di maestri di Mysteria (livello 100-200): fuori da Mysteria è PROPOSTA",
+    "livello.0": "FONTE Supplemento.txt, botteghe di maestri di Mysteria (livello 100-200): fuori da Mysteria è PROPOSTA",
+    "livello.1": "FONTE Supplemento.txt, botteghe di maestri di Mysteria (livello 100-200): fuori da Mysteria è PROPOSTA"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Guardia (villaggio)",
+   "descrizione": "La fascia di livello di «Guardia» in un insediamento di tipo Villaggio.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     20,
+     45
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici» e «Legge in vigore»",
+    "livello.0": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici» e «Legge in vigore»",
+    "livello.1": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici» e «Legge in vigore»"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Guardia"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Guardia (città)",
+   "descrizione": "La fascia di livello di «Guardia» in un insediamento di tipo Città.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Guardia"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Guardia (metropoli)",
+   "descrizione": "La fascia di livello di «Guardia» in un insediamento di tipo Metropoli.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Guardia"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Mercante ambulante (villaggio)",
+   "descrizione": "La fascia di livello di «Mercante ambulante» in un insediamento di tipo Villaggio.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     15,
+     30
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»",
+    "livello.0": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»",
+    "livello.1": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Mercante ambulante"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Mercante ambulante (città)",
+   "descrizione": "La fascia di livello di «Mercante ambulante» in un insediamento di tipo Città.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Mercante ambulante"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Mercante ambulante (metropoli)",
+   "descrizione": "La fascia di livello di «Mercante ambulante» in un insediamento di tipo Metropoli.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Mercante ambulante"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Viaggiatore (villaggio)",
+   "descrizione": "La fascia di livello di «Viaggiatore» in un insediamento di tipo Villaggio.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     10,
+     60
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»",
+    "livello.0": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»",
+    "livello.1": "FONTE Zona_Alba_Chiara, «Tipi di PNG generici»"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Viaggiatore"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Viaggiatore (città)",
+   "descrizione": "La fascia di livello di «Viaggiatore» in un insediamento di tipo Città.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Viaggiatore"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Viaggiatore (metropoli)",
+   "descrizione": "La fascia di livello di «Viaggiatore» in un insediamento di tipo Metropoli.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Viaggiatore"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Adulto",
+   "descrizione": "dai diciotto ai cinquantanove anni; il mestiere pieno",
+   "aspetto": "Età",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "anni": [
+     18,
+     59
+    ],
+    "mestiere": {}
+   },
+   "fonti": {
+    "anni": "PROPOSTA",
+    "anni.0": "PROPOSTA",
+    "anni.1": "PROPOSTA",
+    "mestiere": "pieno: come lo dà il ruolo",
+    "rose.forestieri": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.0": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.1": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.2": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.3": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.4": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.5": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.forestieri.6": "FONTE Sistema_PNG §3 e Zona_Alba_Chiara",
+    "rose.tratti": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.0": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.1": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.2": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.3": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.4": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.5": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.6": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara",
+    "rose.tratti.7": "FONTE i «tratti chiave» dei PNG di Zona_Alba_Chiara"
+   },
+   "pezzi": [
+    {
+     "elenco": "vuole",
+     "spunto": "arrivare a fine mese",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "sistemare un figlio",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "saldare un debito",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "fare bella figura coi vicini",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "perdere il lavoro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "una malattia in casa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "chi comanda",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "le chiacchiere sul suo conto",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "inviati degli dèi",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "non-morti",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "creature della magia antica",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "spiriti incarnati",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "viaggiatori",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "un problema di ordine pubblico",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "gente che paga",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "pratico",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "diffidente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "gentile",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "stanco",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "onesto",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "ansioso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "rigido",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "mite",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Anziano",
+   "descrizione": "dai sessant'anni; ha visto arrivare tanti forestieri",
+   "aspetto": "Età",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "anni": [
+     60,
+     null
+    ],
+    "corporatura": {
+     "sposta": -1
+    },
+    "voce": "racconta per giri lunghi, confronta tutto con «una volta»",
+    "canone": [
+     "Elena la Saggia",
+     "Lv 45 (Sistema_PNG §4 e Zona_Alba_Chiara)",
+     "Duilio (Zona_Alba_Chiara)",
+     "la Vedova Rossi (Zona_Alba_Chiara)"
+    ]
+   },
+   "fonti": {
+    "anni": "PROPOSTA",
+    "anni.0": "PROPOSTA",
+    "anni.1": "PROPOSTA",
+    "corporatura": "PROPOSTA: un gradino sotto il ruolo",
+    "corporatura.sposta": "PROPOSTA: un gradino sotto il ruolo",
+    "rose.tratti": "«brontolone»: Duilio",
+    "rose.tratti.0": "«brontolone»: Duilio",
+    "rose.tratti.1": "«brontolone»: Duilio",
+    "rose.tratti.2": "«brontolone»: Duilio",
+    "rose.tratti.3": "«brontolone»: Duilio",
+    "rose.tratti.4": "«brontolone»: Duilio"
+   },
+   "pezzi": [
+    {
+     "elenco": "vuole",
+     "spunto": "passare a qualcuno ciò che sa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un erede",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "compagnia",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "che le cose restino come sono",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "morire senza aver detto una cosa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "diventare un peso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "le novità",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "ne ha visti arrivare tanti e li confronta con quelli di una volta",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "brontolone",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "saggio a modo suo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "sospettoso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "sereno",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "svanito a tratti",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "com'era il posto trent'anni fa",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi era parente di chi",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "perché una cosa si fa così",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Bambino",
+   "descrizione": "dai cinque ai dodici anni; aiuta in famiglia, gioca, osserva",
+   "aspetto": "Età",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "anni": [
+     5,
+     12
+    ],
+    "corporatura": "fragile",
+    "addestramento": "nessuno",
+    "mestiere": "nessuno",
+    "profilo": {
+     "STR": "bassa",
+     "DEX": "media",
+     "VIT": "bassa",
+     "INT": "media"
+    },
+    "ricchezza": "povero",
+    "conta": "nuovo arrivato",
+    "voce": "parla a raffica, mescola quello che ha visto con quello che ha sentito",
+    "canone": [
+     "Lia Orso (Zona_Alba_Chiara)"
+    ],
+    "livello_da_anni": [
+     0.5,
+     1
+    ]
+   },
+   "fonti": {
+    "anni": "PROPOSTA: anni umani; le altre razze scalano con `longevita` (regole)",
+    "anni.0": "PROPOSTA: anni umani; le altre razze scalano con `longevita` (regole)",
+    "anni.1": "PROPOSTA: anni umani; le altre razze scalano con `longevita` (regole)",
+    "corporatura": "PROPOSTA",
+    "addestramento": "non è un bersaglio",
+    "mestiere": "al più aiuta in famiglia: eredita `sa` dal ruolo, non `puo_dare`",
+    "profilo": "PROPOSTA",
+    "profilo.STR": "PROPOSTA",
+    "profilo.DEX": "PROPOSTA",
+    "profilo.VIT": "PROPOSTA",
+    "profilo.INT": "PROPOSTA",
+    "conta": "PROPOSTA: nel gruppo pesa poco (Status Sociale §3)",
+    "livello_da_anni": "PROPOSTA: fra metà degli anni e gli anni che ha (Lia Orso, Lv 11)",
+    "livello_da_anni.0": "PROPOSTA: fra metà degli anni e gli anni che ha (Lia Orso, Lv 11)",
+    "livello_da_anni.1": "PROPOSTA: fra metà degli anni e gli anni che ha (Lia Orso, Lv 11)",
+    "rose.vuole": "PROPOSTA tutte: spunti, si riscrivono sulla persona",
+    "rose.teme": "PROPOSTA tutte: spunti, si riscrivono sulla persona",
+    "rose.difetto": "PROPOSTA tutte: spunti, si riscrivono sulla persona",
+    "rose.forestieri": "«eroi delle fiabe»: Lia Orso",
+    "rose.forestieri.solo": "«eroi delle fiabe»: Lia Orso",
+    "rose.forestieri.solo.0": "«eroi delle fiabe»: Lia Orso",
+    "rose.forestieri.solo.1": "«eroi delle fiabe»: Lia Orso",
+    "rose.forestieri.solo.2": "«eroi delle fiabe»: Lia Orso",
+    "rose.prezzo": "PROPOSTA tutte: spunti, si riscrivono sulla persona",
+    "rose.vita": "PROPOSTA tutte: spunti, si riscrivono sulla persona",
+    "rose.tratti": "PROPOSTA tutte: spunti, si riscrivono sulla persona",
+    "no_tipici": "Taratura §5",
+    "no_tipici.solo": "Taratura §5",
+    "no_tipici.solo.0": "Taratura §5",
+    "no_tipici.solo.1": "Taratura §5",
+    "malizia": "Taratura §6: lo racconta a casa",
+    "malizia.solo": "Taratura §6: lo racconta a casa",
+    "malizia.solo.0": "Taratura §6: lo racconta a casa",
+    "malizia.solo.1": "Taratura §6: lo racconta a casa"
+   },
+   "pezzi": [
+    {
+     "elenco": "vuole",
+     "spunto": "essere preso sul serio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "vedere una cosa da grandi",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "non tornare a casa",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un dolce",
+     "modo": "solo"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "il buio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "un adulto preciso",
+     "modo": "solo"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "essere scoperto a fare la spia",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "spaccone",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "bugiardo per gioco",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "curioso fino al danno",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "piagnone",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "eroi delle fiabe",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "mostri",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "gente che fa regali",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "una storia",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "un dolce",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "essere portato con sé",
+     "modo": "solo"
+    },
+    {
+     "elenco": "prezzo",
+     "spunto": "un segreto in cambio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un fratellino appena nato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "una punizione da scontare",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "l'amico del cuore partito",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vita",
+     "spunto": "un animale da nascondere",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "sveglio",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "testardo",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "timido",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "chiacchierone",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "impiccione",
+     "modo": "solo"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "chi abita dove",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "dove non si deve andare",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "sa",
+     "spunto": "quello che ha visto e non doveva",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "dicerie",
+     "spunto": "i discorsi dei grandi capiti a metà",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "indizi",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "commissioni",
+     "modo": "solo"
+    },
+    {
+     "elenco": "puo_dare",
+     "spunto": "la voce che gira fra i bambini",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "ha paura di chi comanda",
+     "modo": "solo"
+    },
+    {
+     "elenco": "no_tipici",
+     "spunto": "nasconde qualcosa",
+     "modo": "solo"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "riferire",
+     "modo": "solo"
+    },
+    {
+     "elenco": "malizia",
+     "spunto": "pettegolezzo storto",
+     "modo": "solo"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Ragazzo",
+   "descrizione": "dai tredici ai diciassette anni; impara un mestiere sotto qualcuno",
+   "aspetto": "Età",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "anni": [
+     13,
+     17
+    ],
+    "corporatura": "normale",
+    "addestramento": {
+     "sposta": -1
+    },
+    "mestiere": {
+     "grado": [
+      "I",
+      "III"
+     ]
+    },
+    "ricchezza": "povero",
+    "conta": "nuovo arrivato",
+    "voce": "parla sporco come i grandi che ammira, sfotte, minaccia per scherzo",
+    "canone": [
+     "il figlio dei Fabbri",
+     "quindici anni",
+     "già salito alle Rovine (Zona_Alba_Chiara)"
+    ],
+    "livello_da_anni": [
+     0.5,
+     1
+    ]
+   },
+   "fonti": {
+    "anni": "PROPOSTA",
+    "anni.0": "PROPOSTA",
+    "anni.1": "PROPOSTA",
+    "addestramento": "PROPOSTA: un gradino sotto il ruolo",
+    "addestramento.sposta": "PROPOSTA: un gradino sotto il ruolo",
+    "mestiere": "apprendista; il Grado I arriva dopo un lavoro completo sotto una guida (Progressione §3)",
+    "mestiere.grado": "apprendista; il Grado I arriva dopo un lavoro completo sotto una guida (Progressione §3)",
+    "mestiere.grado.0": "apprendista; il Grado I arriva dopo un lavoro completo sotto una guida (Progressione §3)",
+    "mestiere.grado.1": "apprendista; il Grado I arriva dopo un lavoro completo sotto una guida (Progressione §3)",
+    "ricchezza": "PROPOSTA",
+    "conta": "PROPOSTA",
+    "voce": "Note_di_stile §3, regola 1",
+    "livello_da_anni": "PROPOSTA: come per i bambini, segue gli anni",
+    "livello_da_anni.0": "PROPOSTA: come per i bambini, segue gli anni",
+    "livello_da_anni.1": "PROPOSTA: come per i bambini, segue gli anni",
+    "rose.tratti": "PROPOSTA",
+    "rose.tratti.solo": "PROPOSTA",
+    "rose.tratti.solo.0": "PROPOSTA",
+    "rose.tratti.solo.1": "PROPOSTA",
+    "rose.tratti.solo.2": "PROPOSTA",
+    "rose.tratti.solo.3": "PROPOSTA",
+    "rose.tratti.solo.4": "PROPOSTA"
+   },
+   "pezzi": [
+    {
+     "elenco": "vuole",
+     "spunto": "farsi notare dal mastro",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "andarsene dal paese",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "un'arma vera",
+     "modo": "solo"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "qualcuno che non lo tratti da bambino",
+     "modo": "solo"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "il padre",
+     "modo": "solo"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "la figuraccia davanti a tutti",
+     "modo": "solo"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "restare garzone a vita",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "permaloso",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "spaccone",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "rancoroso",
+     "modo": "solo"
+    },
+    {
+     "elenco": "difetto",
+     "spunto": "avventato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "quello che vorrebbe essere",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "uno che gli ruba la scena",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "impaziente",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "sfrontato",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "generoso",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "scontroso",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "sognatore",
+     "modo": "solo"
+    }
+   ],
+   "ambiti": []
+  },
+  {
+   "nome": "Valeria",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Valeria».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": [
+     "onore",
+     "commercio"
+    ],
+    "livello_tetto": null,
+    "nomi": {
+     "stile": "nome di battesimo antico; cognome da mestiere, animale o colore (Ferraguto, Orsini, Orso, Rossi, dei Fabbri)",
+     "m": [
+      "Gualtiero",
+      "Ottone",
+      "Lapo",
+      "Cecco",
+      "Brunello",
+      "Folco",
+      "Rinaldo",
+      "Ugo",
+      "Martino",
+      "Corrado",
+      "Ilario",
+      "Tancredi",
+      "Guido",
+      "Bernardo"
+     ],
+     "f": [
+      "Agnese",
+      "Bice",
+      "Clelia",
+      "Dora",
+      "Fiora",
+      "Gemma",
+      "Ida",
+      "Mira",
+      "Ornella",
+      "Tilde",
+      "Vanna",
+      "Zita",
+      "Teodora",
+      "Sabina"
+     ],
+     "cognomi": [
+      "Lupacchi",
+      "Mulinari",
+      "Carradori",
+      "Pecorari",
+      "Dal Pozzo",
+      "Spigatti",
+      "Fornari",
+      "Bottai",
+      "Tessitori",
+      "Vacchetti",
+      "Grigi",
+      "Volpini",
+      "Cardoni",
+      "Bianchi"
+     ]
+    }
+   },
+   "fonti": {
+    "conta_nel_regno": "FONTE Status Sociale §3",
+    "conta_nel_regno.0": "FONTE Status Sociale §3",
+    "conta_nel_regno.1": "FONTE Status Sociale §3",
+    "nomi": "PROPOSTA, nello stile dei PNG di Zona_Alba_Chiara"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "valeria"
+    }
+   ]
+  },
+  {
+   "nome": "Frostland",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Frostland».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": [
+     "forza",
+     "clan"
+    ],
+    "livello_tetto": null,
+    "nomi": null
+   },
+   "fonti": {
+    "conta_nel_regno": "FONTE Status Sociale §3",
+    "conta_nel_regno.0": "FONTE Status Sociale §3",
+    "conta_nel_regno.1": "FONTE Status Sociale §3"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "frostland"
+    }
+   ]
+  },
+  {
+   "nome": "Qadesh",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Qadesh».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": [
+     "potere magico",
+     "sole"
+    ],
+    "livello_tetto": null,
+    "nomi": null
+   },
+   "fonti": {
+    "conta_nel_regno": "FONTE Status Sociale §3",
+    "conta_nel_regno.0": "FONTE Status Sociale §3",
+    "conta_nel_regno.1": "FONTE Status Sociale §3"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "qadesh"
+    }
+   ]
+  },
+  {
+   "nome": "Eldermoor",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Eldermoor».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": [
+     "natura",
+     "saggezza"
+    ],
+    "livello_tetto": null,
+    "nomi": null
+   },
+   "fonti": {
+    "conta_nel_regno": "FONTE Status Sociale §3",
+    "conta_nel_regno.0": "FONTE Status Sociale §3",
+    "conta_nel_regno.1": "FONTE Status Sociale §3"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "eldermoor"
+    }
+   ]
+  },
+  {
+   "nome": "Mysteria",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Mysteria».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": [
+     "potere",
+     "segreti"
+    ],
+    "livello_tetto": [
+     25,
+     150
+    ],
+    "nomi": null
+   },
+   "fonti": {
+    "conta_nel_regno": "FONTE Supplemento.txt, «Caratterizzazione»",
+    "conta_nel_regno.0": "FONTE Supplemento.txt, «Caratterizzazione»",
+    "conta_nel_regno.1": "FONTE Supplemento.txt, «Caratterizzazione»",
+    "livello_tetto": "FONTE Supplemento.txt: Lower Mysteria 25-120, Middle 50-150",
+    "livello_tetto.0": "FONTE Supplemento.txt: Lower Mysteria 25-120, Middle 50-150",
+    "livello_tetto.1": "FONTE Supplemento.txt: Lower Mysteria 25-120, Middle 50-150"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "mysteria"
+    }
+   ]
+  },
+  {
+   "nome": "Mysteria · fabbro (metropoli)",
+   "descrizione": "Il canone locale di «Mysteria»: vince sulla fascia del ruolo.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     100,
+     200
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Supplemento.txt, Quartiere Artigiano",
+    "livello.0": "FONTE Supplemento.txt, Quartiere Artigiano",
+    "livello.1": "FONTE Supplemento.txt, Quartiere Artigiano"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "mysteria"
+    },
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Mysteria · cittadino (metropoli)",
+   "descrizione": "Il canone locale di «Mysteria»: vince sulla fascia del ruolo.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "livello": [
+     25,
+     120
+    ]
+   },
+   "fonti": {
+    "livello": "FONTE Supplemento.txt, Lower Mysteria",
+    "livello.0": "FONTE Supplemento.txt, Lower Mysteria",
+    "livello.1": "FONTE Supplemento.txt, Lower Mysteria"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "mysteria"
+    },
+    {
+     "tipo": "preset",
+     "nome": "Cittadino"
+    },
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Valheim",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Valheim».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": null,
+    "livello_tetto": null,
+    "nomi": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "valheim"
+    }
+   ]
+  },
+  {
+   "nome": "Abyssos",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Abyssos».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": null,
+    "livello_tetto": null,
+    "nomi": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "abyssos"
+    }
+   ]
+  },
+  {
+   "nome": "Impero celeste",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Impero celeste».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": null,
+    "livello_tetto": [
+     1,
+     50
+    ],
+    "nomi": null
+   },
+   "fonti": {
+    "livello_tetto": "FONTE Supplemento Impero Celeste: «Popolazione comune: livello 1-50»",
+    "livello_tetto.0": "FONTE Supplemento Impero Celeste: «Popolazione comune: livello 1-50»",
+    "livello_tetto.1": "FONTE Supplemento Impero Celeste: «Popolazione comune: livello 1-50»"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "impero_celeste"
+    }
+   ]
+  },
+  {
+   "nome": "Raijin",
+   "descrizione": "Ciò che il generatore dei PNG sa del regno «Raijin».",
+   "aspetto": "Regno",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "conta_nel_regno": null,
+    "livello_tetto": null,
+    "nomi": null
+   },
+   "fonti": {},
+   "pezzi": [],
+   "ambiti": [
+    {
+     "regno": "raijin"
+    }
+   ]
+  },
+  {
+   "nome": "Villaggio",
+   "descrizione": "Ciò che la taglia del luogo dice della sua gente.",
+   "aspetto": "Insediamento",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "abitanti": 2000,
+    "voci": "tutti sanno tutto entro sera",
+    "esempio": "Alba Chiara"
+   },
+   "fonti": {
+    "abitanti": "FONTE Status Sociale §3 («Villaggio (2k)») e Zona_Alba_Chiara",
+    "voci": "FONTE Zona_Alba_Chiara"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Villaggio"
+    }
+   ]
+  },
+  {
+   "nome": "Città",
+   "descrizione": "Ciò che la taglia del luogo dice della sua gente.",
+   "aspetto": "Insediamento",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "abitanti": 50000,
+    "voci": null,
+    "esempio": null
+   },
+   "fonti": {
+    "abitanti": "FONTE Status Sociale §3 («Città (50k)»)",
+    "esempio": "nessuna città è ancora scritta in una scheda di zona"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Città"
+    }
+   ]
+  },
+  {
+   "nome": "Metropoli",
+   "descrizione": "Ciò che la taglia del luogo dice della sua gente.",
+   "aspetto": "Insediamento",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "abitanti": 500000,
+    "voci": null,
+    "esempio": "Lumengarde"
+   },
+   "fonti": {
+    "abitanti": "FONTE Status Sociale §3 («Metropoli (500k)») e Ambientazione.txt (Lumengarde)"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "tipo_possedimento",
+     "nome": "Metropoli"
+    }
+   ]
+  },
+  {
+   "nome": "Alba Chiara",
+   "descrizione": "Il canone di Alba Chiara: vince sui preset per ciò che nomina.",
+   "aspetto": "Zona",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "nome": "Alba Chiara",
+    "fonte": "Zona_Alba_Chiara.txt",
+    "regno": "valeria",
+    "insediamento": "villaggio",
+    "forestieri": "hanno visto comparire forestieri decine di volte",
+    "affinita_iniziale": "normale",
+    "luoghi": [
+     "Piazza dell'Alba",
+     "Tempio di Luxor",
+     "Locanda del Grano Dorato",
+     "Fucina di Bram",
+     "Bottega di Nessa",
+     "Posto di guardia",
+     "Mulino sul ruscello",
+     "via del lavatoio",
+     "fattorie",
+     "Bosco dei Noccioli"
+    ],
+    "usanze_del_luogo": [
+     {
+      "la notte si conta a orecchio": "ora dei pipistrelli, ora dei gufi, ora del gallo"
+     },
+     "si chiamano i posti come gli abitanti («alla Piazza», «da Bram», «su al mulino»)"
+    ],
+    "prezzi": {
+     "pasto": 1,
+     "notte alla locanda": 2,
+     "pozione minore": 15,
+     "spada di ferro": 80,
+     "riparazione": [
+      5,
+      20
+     ],
+     "paga di un contadino al giorno": [
+      3,
+      5
+     ]
+    },
+    "nomi_usati": [
+     "Elena",
+     "Oreste",
+     "Tobia",
+     "Marta Orsini",
+     "Bram Ferraguto",
+     "Nessa",
+     "Hald",
+     "Alderico",
+     "Piero Orso",
+     "Lia Orso",
+     "Duilio",
+     "Berto Rossi",
+     "Nina Rossi",
+     "Anselmo",
+     "Tek",
+     "Barone"
+    ]
+   },
+   "fonti": {
+    "forestieri": "FONTE Zona_Alba_Chiara, «L'arrivo»",
+    "affinita_iniziale": "FONTE Zona_Alba_Chiara: un forestiero parte da -1",
+    "luoghi": "FONTE Zona_Alba_Chiara",
+    "luoghi.0": "FONTE Zona_Alba_Chiara",
+    "luoghi.1": "FONTE Zona_Alba_Chiara",
+    "luoghi.2": "FONTE Zona_Alba_Chiara",
+    "luoghi.3": "FONTE Zona_Alba_Chiara",
+    "luoghi.4": "FONTE Zona_Alba_Chiara",
+    "luoghi.5": "FONTE Zona_Alba_Chiara",
+    "luoghi.6": "FONTE Zona_Alba_Chiara",
+    "luoghi.7": "FONTE Zona_Alba_Chiara",
+    "luoghi.8": "FONTE Zona_Alba_Chiara",
+    "luoghi.9": "FONTE Zona_Alba_Chiara",
+    "usanze_del_luogo.0": "FONTE Zona_Alba_Chiara",
+    "usanze_del_luogo.0.la notte si conta a orecchio": "FONTE Zona_Alba_Chiara",
+    "usanze_del_luogo.1": "FONTE Zona_Alba_Chiara",
+    "prezzi": "FONTE Zona_Alba_Chiara, «Economia locale»",
+    "nomi_usati": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.0": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.1": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.2": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.3": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.4": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.5": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.6": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.7": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.8": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.9": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.10": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.11": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.12": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.13": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.14": "FONTE Zona_Alba_Chiara",
+    "nomi_usati.15": "FONTE Zona_Alba_Chiara"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "possedimento": "Alba Chiara"
+    }
+   ]
+  },
+  {
+   "nome": "Dragonide",
+   "descrizione": "discendenti degli antichi draghi, con scaglie del colore del loro elemento",
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "nome_nei_documenti": "Dragonborn",
+    "dove_vive": [
+     "società tribali nelle regioni vulcaniche"
+    ],
+    "longevita": null,
+    "numeri": {
+     "profilo": {
+      "INT": {
+       "sposta": 1
+      }
+     }
+    },
+    "conta_per_i_suoi": "il potere magico decide la gerarchia",
+    "nomi": null,
+    "tacciono": [
+     "dove si trovano le regioni vulcaniche e a quale regno appartengono",
+     "come vive lontano dai vulcani",
+     "quanti anni vive",
+     "come guarda i forestieri",
+     "stile dei nomi"
+    ]
+   },
+   "fonti": {
+    "dove_vive.0": "FONTE Ambientazione.txt",
+    "numeri.profilo": "PROPOSTA: fra i suoi comanda chi ha più potere magico",
+    "numeri.profilo.INT": "PROPOSTA: fra i suoi comanda chi ha più potere magico",
+    "numeri.profilo.INT.sposta": "PROPOSTA: fra i suoi comanda chi ha più potere magico",
+    "conta_per_i_suoi": "FONTE Ambientazione.txt",
+    "segni": "FONTE Ambientazione.txt",
+    "segni.0": "FONTE Ambientazione.txt",
+    "capacita": "FONTE Ambientazione.txt",
+    "capacita.0": "FONTE Ambientazione.txt",
+    "capacita.1": "FONTE Ambientazione.txt",
+    "rose.tratti": "PROPOSTA",
+    "rose.tratti.0": "PROPOSTA",
+    "rose.tratti.1": "PROPOSTA",
+    "rose.tratti.2": "PROPOSTA"
+   },
+   "pezzi": [
+    {
+     "elenco": "segni",
+     "spunto": "scaglie che riflettono l'elemento della stirpe",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "capacita",
+     "spunto": "respira l'elemento del suo lignaggio",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "capacita",
+     "spunto": "saggezza degli antenati tramandata nei sogni",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "fiero",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "misurato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "rispettoso della gerarchia",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Dragonide"
+    }
+   ]
+  },
+  {
+   "nome": "Elementale minore",
+   "descrizione": null,
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "dove_vive": [
+     "Qadesh, quindici su cento"
+    ],
+    "longevita": null,
+    "fase_della_vita": true,
+    "numeri": {},
+    "conta_per_i_suoi": null,
+    "nomi": null,
+    "tacciono": [
+     "di che cosa sono fatti, quali elementi esistono fra loro",
+     "corpo, età, famiglia, quanto vivono",
+     "se sono trattati come gente o come creature",
+     "limiti e capacità",
+     "se esistono fuori da Qadesh",
+     "stile dei nomi"
+    ]
+   },
+   "fonti": {
+    "dove_vive.0": "FONTE Ambientazione.txt",
+    "fase_della_vita": "PROPOSTA: si sceglie la fase della vita, non gli anni"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Elementale minore"
+    }
+   ]
+  },
+  {
+   "nome": "Elfo",
+   "descrizione": "esseri longevi dalla bellezza eterea, custodi della magia naturale",
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "dove_vive": [
+     "Eldermoor, sei su dieci"
+    ],
+    "longevita": "lunghissima",
+    "fase_della_vita": true,
+    "numeri": {
+     "profilo": {
+      "INT": {
+       "sposta": 1
+      }
+     }
+    },
+    "conta_per_i_suoi": "saggezza e natura",
+    "nomi": null,
+    "tacciono": [
+     "quanti anni vive un elfo",
+     "come vive un elfo fuori da Eldermoor",
+     "stile dei nomi"
+    ]
+   },
+   "fonti": {
+    "dove_vive.0": "FONTE Ambientazione.txt",
+    "longevita": "«esseri longevi»: FONTE Ambientazione.txt; quanto, è PROPOSTA (fattore in regole.yaml)",
+    "fase_della_vita": "PROPOSTA: il livello segue la fase della vita, non gli anni di calendario",
+    "numeri.profilo": "PROPOSTA",
+    "numeri.profilo.INT": "PROPOSTA",
+    "numeri.profilo.INT.sposta": "PROPOSTA",
+    "conta_per_i_suoi": "FONTE Ambientazione.txt e Status Sociale §3 (Eldermoor)",
+    "nomi": "nessun elfo con un nome è ancora scritto",
+    "segni": "FONTE Ambientazione.txt",
+    "segni.0": "FONTE Ambientazione.txt",
+    "rose.forestieri": "«distacco dalle preoccupazioni degli esseri mortali»: FONTE Ambientazione.txt",
+    "rose.forestieri.aggiungi": "«distacco dalle preoccupazioni degli esseri mortali»: FONTE Ambientazione.txt",
+    "rose.forestieri.aggiungi.0": "«distacco dalle preoccupazioni degli esseri mortali»: FONTE Ambientazione.txt",
+    "rose.forestieri.aggiungi.1": "«distacco dalle preoccupazioni degli esseri mortali»: FONTE Ambientazione.txt",
+    "rose.tratti": "PROPOSTA, dal testo di Ambientazione.txt",
+    "rose.tratti.0": "PROPOSTA, dal testo di Ambientazione.txt",
+    "rose.tratti.1": "PROPOSTA, dal testo di Ambientazione.txt",
+    "rose.tratti.2": "PROPOSTA, dal testo di Ambientazione.txt"
+   },
+   "pezzi": [
+    {
+     "elenco": "segni",
+     "spunto": "occhi che brillano di una luce verde-dorata",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "mortali di passaggio",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "distratti dalle loro faccende",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "distaccato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "paziente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "altero",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Elfo"
+    }
+   ]
+  },
+  {
+   "nome": "Goblin",
+   "descrizione": "i goblin di Silverleaf; esploratori al margine del bosco",
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "dove_vive": [
+     "il margine di Silverleaf, fuori dalle mura"
+    ],
+    "longevita": null,
+    "corporatura": "fragile",
+    "numeri": {
+     "profilo": {
+      "DEX": {
+       "sposta": 1
+      }
+     }
+    },
+    "conta_per_i_suoi": "sopravvivere",
+    "atteggiamento": {
+     "diffidente": 15,
+     "ben_disposto": -5
+    },
+    "nomi": {
+     "stile": "una sillaba secca, o un soprannome descrittivo come «la goblin con un occhio solo»",
+     "m": [
+      "Rak",
+      "Nob",
+      "Skit",
+      "Grat",
+      "Pell",
+      "Zub",
+      "Mok"
+     ],
+     "f": [
+      "Ska",
+      "Vip",
+      "Nett",
+      "Grib",
+      "Lusk",
+      "Fipp"
+     ],
+     "usati": [
+      "Tek"
+     ]
+    },
+    "tacciono": [
+     "la vita di un goblin dentro una città",
+     "quanti anni vive",
+     "come sono organizzati fuori da Silverleaf"
+    ]
+   },
+   "fonti": {
+    "dove_vive.0": "FONTE Zona_Alba_Chiara",
+    "corporatura": "Combat.txt: il goblin esploratore è Fragile; per tutti i goblin è PROPOSTA",
+    "numeri.profilo": "PROPOSTA: arcieri, fionde (Zona_Alba_Chiara)",
+    "numeri.profilo.DEX": "PROPOSTA: arcieri, fionde (Zona_Alba_Chiara)",
+    "numeri.profilo.DEX.sposta": "PROPOSTA: arcieri, fionde (Zona_Alba_Chiara)",
+    "conta_per_i_suoi": "FONTE Taratura §9",
+    "atteggiamento": "PROPOSTA: «diffidente verso ogni umano» (Zona_Alba_Chiara)",
+    "atteggiamento.diffidente": "PROPOSTA: «diffidente verso ogni umano» (Zona_Alba_Chiara)",
+    "atteggiamento.ben_disposto": "PROPOSTA: «diffidente verso ogni umano» (Zona_Alba_Chiara)",
+    "nomi": "PROPOSTA: nello stile di Tek",
+    "segni": "FONTE Zona_Alba_Chiara, «Usanze»",
+    "segni.0": "FONTE Zona_Alba_Chiara, «Usanze»",
+    "limiti": "FONTE Zona_Alba_Chiara (Tek)",
+    "limiti.0": "FONTE Zona_Alba_Chiara (Tek)",
+    "usanze": "FONTE Zona_Alba_Chiara e Taratura §9",
+    "usanze.0": "FONTE Zona_Alba_Chiara e Taratura §9",
+    "usanze.1": "FONTE Zona_Alba_Chiara e Taratura §9",
+    "usanze.2": "FONTE Zona_Alba_Chiara e Taratura §9",
+    "rose.vuole": "FONTE Zona_Alba_Chiara, «Goblin di Silverleaf»",
+    "rose.vuole.0": "FONTE Zona_Alba_Chiara, «Goblin di Silverleaf»",
+    "rose.vuole.1": "FONTE Zona_Alba_Chiara, «Goblin di Silverleaf»",
+    "rose.vuole.2": "FONTE Zona_Alba_Chiara, «Goblin di Silverleaf»",
+    "rose.teme": "FONTE Zona_Alba_Chiara",
+    "rose.teme.0": "FONTE Zona_Alba_Chiara",
+    "rose.teme.1": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo.0": "FONTE Zona_Alba_Chiara",
+    "rose.forestieri.solo.1": "FONTE Zona_Alba_Chiara",
+    "rose.tratti": "FONTE Zona_Alba_Chiara (Tek, la goblin con un occhio solo)",
+    "rose.tratti.0": "FONTE Zona_Alba_Chiara (Tek, la goblin con un occhio solo)",
+    "rose.tratti.1": "FONTE Zona_Alba_Chiara (Tek, la goblin con un occhio solo)",
+    "rose.tratti.2": "FONTE Zona_Alba_Chiara (Tek, la goblin con un occhio solo)",
+    "rose.tratti.3": "FONTE Zona_Alba_Chiara (Tek, la goblin con un occhio solo)"
+   },
+   "pezzi": [
+    {
+     "elenco": "segni",
+     "spunto": "tacche per i morti sulla pietra della frana",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "limiti",
+     "spunto": "parla la lingua comune a pezzi",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "usanze",
+     "spunto": "giura «su radice»",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "usanze",
+     "spunto": "rispetta i patti alla lettera e non oltre",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "usanze",
+     "spunto": "si tratta senza ferro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "grano",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "ferro",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "vuole",
+     "spunto": "non essere cacciato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "chi entra nel bosco armato",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "essere cacciato dal margine del bosco",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "chi entra nel bosco armato è un nemico",
+     "modo": "solo"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "a reputazione neutra si scambiano mappe",
+     "modo": "solo"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "curioso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "furbo",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "diffidente",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "tiene i conti",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Goblin"
+    }
+   ]
+  },
+  {
+   "nome": "Halfling",
+   "descrizione": null,
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "dove_vive": [
+     "Eldermoor, uno su dieci"
+    ],
+    "longevita": null,
+    "numeri": {},
+    "conta_per_i_suoi": null,
+    "nomi": null,
+    "tacciono": [
+     "aspetto, corpo e taglia",
+     "quanti anni vive",
+     "che cosa conta per loro",
+     "come guardano i forestieri",
+     "stile dei nomi",
+     "se vivono fuori da Eldermoor"
+    ]
+   },
+   "fonti": {
+    "dove_vive.0": "FONTE Ambientazione.txt"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Halfling"
+    }
+   ]
+  },
+  {
+   "nome": "Nano",
+   "descrizione": "maestri artigiani dalla resistenza leggendaria, in clan patriarcali",
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "dove_vive": [
+     "Frostland, uno su quattro",
+     "le montagne"
+    ],
+    "longevita": null,
+    "numeri": {
+     "profilo": {
+      "VIT": {
+       "sposta": 1
+      }
+     }
+    },
+    "conta_per_i_suoi": "onore del clan e abilità nella forgia",
+    "note": "alleati tradizionali degli umani",
+    "nomi": null,
+    "tacciono": [
+     "quanti anni vive un nano",
+     "stile dei nomi",
+     "come vivono i nani fuori da Frostland e dalle montagne"
+    ]
+   },
+   "fonti": {
+    "dove_vive.0": "FONTE Ambientazione.txt",
+    "dove_vive.1": "FONTE Ambientazione.txt",
+    "longevita": "i documenti non lo dicono: si usa quella umana e il controllo avvisa",
+    "numeri.profilo": "«resistenza leggendaria»: FONTE Ambientazione.txt; il gradino è PROPOSTA",
+    "numeri.profilo.VIT": "«resistenza leggendaria»: FONTE Ambientazione.txt; il gradino è PROPOSTA",
+    "numeri.profilo.VIT.sposta": "«resistenza leggendaria»: FONTE Ambientazione.txt; il gradino è PROPOSTA",
+    "conta_per_i_suoi": "FONTE Ambientazione.txt",
+    "note": "FONTE Ambientazione.txt",
+    "nomi": "nessun nano con un nome è ancora scritto",
+    "segni": "FONTE Ambientazione.txt",
+    "segni.0": "FONTE Ambientazione.txt",
+    "segni.1": "FONTE Ambientazione.txt",
+    "rose.forestieri": "FONTE Ambientazione.txt",
+    "rose.forestieri.aggiungi": "FONTE Ambientazione.txt",
+    "rose.forestieri.aggiungi.0": "FONTE Ambientazione.txt",
+    "rose.tratti": "PROPOSTA",
+    "rose.tratti.0": "PROPOSTA",
+    "rose.tratti.1": "PROPOSTA",
+    "rose.tratti.2": "PROPOSTA",
+    "legami_tipici": "FONTE Ambientazione.txt: clan patriarcali",
+    "legami_tipici.0": "FONTE Ambientazione.txt: clan patriarcali",
+    "legami_tipici.1": "FONTE Ambientazione.txt: clan patriarcali"
+   },
+   "pezzi": [
+    {
+     "elenco": "segni",
+     "spunto": "la storia della stirpe incisa negli ornamenti della barba",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "segni",
+     "spunto": "rune sugli strumenti",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "li misura dal valore in battaglia",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "orgoglioso",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "leale al clan",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "tratti",
+     "spunto": "tenace",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "legami_tipici",
+     "spunto": "il clan",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "legami_tipici",
+     "spunto": "il patriarca",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Nano"
+    }
+   ]
+  },
+  {
+   "nome": "Umano",
+   "descrizione": "la maggior parte della gente di Valeria, di Frostland e di Qadesh",
+   "aspetto": "Razza",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "dove_vive": [
+     "ovunque; quasi tutti a Valeria, gli umani nordici a Frostland, gli umani del deserto a Qadesh, un terzo di Eldermoor"
+    ],
+    "longevita": "umana",
+    "numeri": {},
+    "conta_per_i_suoi": "lo dice il regno",
+    "nomi": "dal regno",
+    "tacciono": []
+   },
+   "fonti": {
+    "dove_vive": "le proporzioni stanno in luoghi/regni.yaml",
+    "dove_vive.0": "FONTE Ambientazione.txt",
+    "numeri": "nessuno spostamento",
+    "nomi": "gli stili dei nomi umani stanno in luoghi/regni.yaml"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "razza",
+     "nome": "Umano"
+    }
+   ]
+  },
+  {
+   "nome": "Cittadino · variante elementale minore",
+   "descrizione": "«Cittadino» quando è elementale minore.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "mestiere": {
+     "nome": "legato al suo elemento"
+    }
+   },
+   "fonti": {
+    "mestiere": "PROPOSTA: i documenti dicono solo che vivono a Qadesh",
+    "mestiere.nome": "PROPOSTA: i documenti dicono solo che vivono a Qadesh"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Cittadino"
+    },
+    {
+     "tipo": "razza",
+     "nome": "Elementale minore"
+    }
+   ]
+  },
+  {
+   "nome": "Cittadino · variante goblin",
+   "descrizione": "«Cittadino» quando è goblin.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "richiede_motivo": "i goblin vivono fuori dalle mura, al margine di Silverleaf; dentro solo con un motivo"
+   },
+   "fonti": {
+    "richiede_motivo": "FONTE Zona_Alba_Chiara"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Cittadino"
+    },
+    {
+     "tipo": "razza",
+     "nome": "Goblin"
+    }
+   ]
+  },
+  {
+   "nome": "Fabbro · variante nano",
+   "descrizione": "«Fabbro» quando è nano.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "mestiere": {
+     "grado": {
+      "sposta": 1
+     }
+    }
+   },
+   "fonti": {
+    "mestiere": "PROPOSTA",
+    "mestiere.grado": "PROPOSTA",
+    "mestiere.grado.sposta": "PROPOSTA",
+    "rose.vuole": "Ambientazione.txt, «Nani delle montagne»",
+    "rose.teme": "Ambientazione.txt, «Nani delle montagne»",
+    "rose.forestieri": "FONTE Ambientazione.txt",
+    "rose.forestieri.0": "FONTE Ambientazione.txt"
+   },
+   "pezzi": [
+    {
+     "elenco": "vuole",
+     "spunto": "un pezzo degno del nome del clan",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "teme",
+     "spunto": "il disonore di un lavoro mediocre",
+     "modo": "aggiungi"
+    },
+    {
+     "elenco": "forestieri",
+     "spunto": "li misura dal valore in battaglia",
+     "modo": "aggiungi"
+    }
+   ],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "razza",
+     "nome": "Nano"
+    }
+   ]
+  },
+  {
+   "nome": "Fabbro · variante elementale minore",
+   "descrizione": "«Fabbro» quando è elementale minore.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "compito": "tiene vivo il fuoco; lavora alla fiamma, non alla tempra"
+   },
+   "fonti": {
+    "compito": "PROPOSTA, solo se è di fuoco"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "razza",
+     "nome": "Elementale minore"
+    }
+   ]
+  },
+  {
+   "nome": "Fabbro · variante dragonide",
+   "descrizione": "«Fabbro» quando è dragonide.",
+   "aspetto": null,
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "compito": "se la stirpe è di fuoco, usa il soffio alla forgia"
+   },
+   "fonti": {
+    "compito": "PROPOSTA: i documenti dicono solo che ognuno soffia l'elemento della sua stirpe"
+   },
+   "pezzi": [],
+   "ambiti": [
+    {
+     "tipo": "preset",
+     "nome": "Fabbro"
+    },
+    {
+     "tipo": "razza",
+     "nome": "Dragonide"
+    }
+   ]
+  },
+  {
+   "nome": "Veterano",
+   "descrizione": "Chi ha combattuto davvero. Le sue abilità di combattimento si pescano dal gruppo «Abilità», vuoto finché l'autore non lo riempie (risposta 4 dello studio dei preset).",
+   "aspetto": "Addestramento",
+   "eredita": null,
+   "base": false,
+   "dati": {
+    "addestramento": "veterano",
+    "gruppi": {
+     "Abilità": null
+    }
+   },
+   "fonti": {
+    "addestramento": "PROPOSTA",
+    "gruppi": "PROPOSTA"
+   },
+   "pezzi": [],
+   "ambiti": []
+  }
+ ]
+}

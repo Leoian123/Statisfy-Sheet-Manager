@@ -37,6 +37,46 @@ def _msg(ex: Exception) -> str:
     return str(ex.detail) if isinstance(ex, HTTPException) else str(ex)
 
 
+def strati_per_id(db: Session, r: dict[str, Any], cat) -> dict[str, str]:
+    """**Gli strati di un PNG indicati per id** (D515, P-4) come le chiavi del generatore: `ruolo_id` ed `eta_id` sono
+    preset, `razza_id` una razza, `regno_id` un regno; `possedimento_id` dà il regno, il tipo di luogo e la zona che
+    la riga non scrive. Un id che non indica niente è un rifiuto."""
+    from ..models import Possedimento, Voce
+    from ..png import dati as D
+    out: dict[str, str] = {}
+    for campo, chiave, elenco in (("ruolo_id", "ruolo", cat.ruoli), ("eta_id", "eta", cat.eta)):
+        if r.get(campo) is not None:
+            k = next((k for k, p in elenco.items() if p.id == r[campo]), None)
+            if k is None:
+                raise CreaNonValido(f"{campo} {r[campo]}: non è un preset di questo aspetto.")
+            out[chiave] = k
+    if r.get("razza_id") is not None:
+        k = next((k for k, i in cat.razze_id.items() if i == r["razza_id"] and k in cat.razze), None)
+        if k is None:
+            raise CreaNonValido(f"razza_id {r['razza_id']}: nessun preset per questa razza.")
+        out["razza"] = k
+    regni = {(v or {}).get("id"): k for k, v in (cat.regni.dati or {}).items()}
+    if r.get("regno_id") is not None:
+        if r["regno_id"] not in regni:
+            raise CreaNonValido(f"regno_id {r['regno_id']}: il regno non ha una chiave dei preset.")
+        out["regno"] = regni[r["regno_id"]]
+    if r.get("possedimento_id") is not None:
+        p = db.get(Possedimento, r["possedimento_id"])
+        if p is None:
+            raise CreaNonValido(f"possedimento_id {r['possedimento_id']}: non trovato.")
+        zona = D.slug(p.nome)
+        if not (r.get("zona") or r.get("regno") or "regno" in out):
+            if zona in (cat.zone.dati or {}):
+                out["zona"] = zona
+            elif p.regno_id in regni:
+                out["regno"] = regni[p.regno_id]
+        v = db.get(Voce, p.tipo_id)
+        tipo = D.chiave(v.nome) if v is not None else None
+        if not r.get("insediamento") and tipo in cat.tipi_luogo and "zona" not in out:
+            out["insediamento"] = tipo
+    return out
+
+
 def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: str) -> dict:
     """Crea tutto o niente. `data`: {png: [...], persone: [...], legami: [...], membri: [...], prova?: bool}.
     → {png, persone, legami, membri, testo, prova}."""
@@ -78,6 +118,9 @@ def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: st
     try:
         # 1. i PNG, dal generatore
         for n_riga, r in enumerate(png_in, 1):
+            r = {**r, **strati_per_id(db, r, cat)}
+            if not r.get("ruolo"):
+                raise CreaNonValido("scrivi il ruolo (`ruolo` o `ruolo_id`).")
             bozza = {k: r.get(k) for k in ("ruolo", "eta", "razza", "regno", "insediamento", "zona", "ritocchi", "seme",
                                             "nome", "livello", "genere", "campi") if r.get(k) is not None}
             bozza.setdefault("eta", "adulto")

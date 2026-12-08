@@ -130,6 +130,8 @@ STATO: frozenset[str] = frozenset({
     # (la scelta prudente); `calendario_luna` è catalogo, come i mesi
     # D508 (revisione 0125): gli altri nomi di un PNG
     "png_alias",
+    # D515 (revisione 0126): da quali preset è nato un PNG e quali spunti ha pescato
+    "npc_preset", "npc_spunto",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

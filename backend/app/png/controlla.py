@@ -85,8 +85,9 @@ class Esito:
 # ---------------------------------------------------------------------------------------------------------------
 # Preset
 # ---------------------------------------------------------------------------------------------------------------
-def _strato(e: Esito, cat: D.Catalogo, f: D.File, base: tuple, d: dict, genere: str) -> None:
-    ammesse = D.SCHEMA[genere]
+def _strato(e: Esito, cat: D.Catalogo, f, base: tuple, d: dict) -> None:
+    """Le chiavi di un preset (D515: una sola lista per tutti, `dati.CAMPI_PRESET`) e i valori dello strato."""
+    ammesse = D.CAMPI_PRESET
     regole = cat.regole.dati or {}
     for k, v in (d or {}).items():
         p = base + (k,)
@@ -105,7 +106,7 @@ def _strato(e: Esito, cat: D.Catalogo, f: D.File, base: tuple, d: dict, genere: 
                 elif not (x in D.SCALE["profilo"] or (isinstance(x, dict) and set(x) <= {"sposta"})):
                     e.errore(f.dove(*p, s), f"profilo {s}: «{x}» (bassa, media, alta)")
         if k == "numeri" and isinstance(v, dict):
-            _strato(e, cat, f, p, v, "variante")
+            _strato(e, cat, f, p, v)
         if k == "mestiere" and isinstance(v, dict):
             g = v.get("grado")
             if isinstance(g, list) and not all(str(x) in D.GRADI for x in g):
@@ -132,20 +133,9 @@ def _strato(e: Esito, cat: D.Catalogo, f: D.File, base: tuple, d: dict, genere: 
                 for x in _voci(v):
                     if x not in ammessi:
                         e.errore(f.dove(*p), f"{k}: «{x}» non è una voce di {ref[1]}{_suggerisci(x, ammessi)}")
-        if k == "varianti_razza" and isinstance(v, dict):
-            for razza, var in v.items():
-                if razza not in cat.razze:
-                    e.errore(f.dove(*p, razza), f"variante per la razza «{razza}», che non esiste{_suggerisci(razza, cat.razze)}")
-                _strato(e, cat, f, p + (razza,), var or {}, "variante")
-        if k == "eredita":
-            b = cat.ruoli.get(v)
-            if b is None:
-                e.errore(f.dove(*p), f"eredita da «{v}», che non esiste{_suggerisci(v, cat.ruoli)}")
-            elif (b.dati or {}).get("eredita"):
-                e.errore(f.dove(*p), f"«{v}» eredita a sua volta: un preset si deve capire leggendo al massimo due file")
 
 
-def _elenco(e: Esito, f: D.File, p: tuple, v, rosa: bool) -> None:
+def _elenco(e: Esito, f, p: tuple, v, rosa: bool) -> None:
     if isinstance(v, dict):
         for op in v:
             if op not in OP_ELENCO:
@@ -159,7 +149,7 @@ def _elenco(e: Esito, f: D.File, p: tuple, v, rosa: bool) -> None:
             e.avviso(f.dove(*p), f"{len(v)} voci: una rosa si legge in un colpo d'occhio con quattro-otto voci")
 
 
-def _derivati(e: Esito, f: D.File, d: Any, p: tuple = ()) -> None:
+def _derivati(e: Esito, f, d: Any, p: tuple = ()) -> None:
     if isinstance(d, dict):
         for k, v in d.items():
             if k in D.DERIVATI:
@@ -170,7 +160,7 @@ def _derivati(e: Esito, f: D.File, d: Any, p: tuple = ()) -> None:
             _derivati(e, f, v, p + (i,))
 
 
-def _null(e: Esito, f: D.File, d: Any, p: tuple = ()) -> None:
+def _null(e: Esito, f, d: Any, p: tuple = ()) -> None:
     if isinstance(d, dict):
         for k, v in d.items():
             if v is None:
@@ -179,76 +169,71 @@ def _null(e: Esito, f: D.File, d: Any, p: tuple = ()) -> None:
                 _null(e, f, v, p + (k,))
 
 
-def _fasce(e: Esito, cat: D.Catalogo, f: D.File, fasce: dict, p: tuple) -> None:
+def _fasce(e: Esito, cat: D.Catalogo, f, fascia, p: tuple) -> None:
     tetto = int((cat.regole.dati or {}).get("gente_comune_max") or 99)
-    for ins, fa in (fasce or {}).items():
-        if ins not in D.INSEDIAMENTI:
-            e.errore(f.dove(*p, ins), f"insediamento «{ins}» sconosciuto{_suggerisci(ins, D.INSEDIAMENTI)}")
-            continue
-        if fa is None:
-            continue
-        if not (isinstance(fa, list) and len(fa) == 2 and all(isinstance(x, int) for x in fa) and fa[0] <= fa[1]):
-            e.errore(f.dove(*p, ins), f"fascia {fa}: serve [minimo, massimo]")
-            continue
-        if fa[1] > tetto and "FONTE" not in f.nota(*p, ins):
-            e.errore(f.dove(*p, ins), f"fascia {fa[0]}-{fa[1]} oltre il {tetto} senza una FONTE accanto")
+    if fascia is None or isinstance(fascia, (str, dict)):
+        return
+    if not (isinstance(fascia, list) and len(fascia) == 2 and all(isinstance(x, int) for x in fascia)
+            and fascia[0] <= fascia[1]):
+        e.errore(f.dove(*p), f"fascia {fascia}: serve [minimo, massimo]")
+        return
+    if fascia[1] > tetto and "FONTE" not in f.nota(*p):
+        e.errore(f.dove(*p), f"fascia {fascia[0]}-{fascia[1]} oltre il {tetto} senza una FONTE accanto")
 
 
-def _commenti(e: Esito, f: D.File) -> None:
-    for riga, c in sorted(f.commenti.items()):
-        if riga in f.intestazioni:
-            continue
-        dove = f"{f.rel}:{riga}"
-        if "PROPOSTA" in c:
-            e.avviso(dove, c, "proposta")
-        if "FONTE" in c:
-            dopo = c[c.index("FONTE"):]
-            if not any(a in dopo for a in ALIAS_DOCUMENTI):
-                e.errore(dove, f"FONTE senza un documento riconoscibile: «{c}»")
-        for a, rel in ALIAS_DOCUMENTI.items():
-            if a in c and D.DOCUMENTI.exists() and not (D.DOCUMENTI / rel).exists():
-                e.errore(dove, f"il documento «{rel}» non esiste")
-        for a, rel in SEZIONI.items():
-            for m in re.finditer(re.escape(a) + r"[^§\n]{0,12}§\s*(\d+)", c):
-                n = _sezioni(rel)
-                if n and int(m[1]) > n:
-                    e.errore(dove, f"{a} §{m[1]}: la sezione non esiste ({rel} ne ha {n})")
+def _nota(e: Esito, dove: str, c: str) -> None:
+    if "PROPOSTA" in c:
+        e.avviso(dove, c, "proposta")
+    if "FONTE" in c:
+        dopo = c[c.index("FONTE"):]
+        if not any(a in dopo for a in ALIAS_DOCUMENTI):
+            e.errore(dove, f"FONTE senza un documento riconoscibile: «{c}»")
+    for a, rel in ALIAS_DOCUMENTI.items():
+        if a in c and D.DOCUMENTI.exists() and not (D.DOCUMENTI / rel).exists():
+            e.errore(dove, f"il documento «{rel}» non esiste")
+    for a, rel in SEZIONI.items():
+        for m in re.finditer(re.escape(a) + r"[^§\n]{0,12}§\s*(\d+)", c):
+            n = _sezioni(rel)
+            if n and int(m[1]) > n:
+                e.errore(dove, f"{a} §{m[1]}: la sezione non esiste ({rel} ne ha {n})")
 
 
-def _yaml_regni() -> list[str]:
-    """Le chiavi dei regni scritte nel file del generatore (senza il mondo)."""
-    return list((D.catalogo().regni.dati or {}).keys())
+def _commenti(e: Esito, f) -> None:
+    if isinstance(f, D.Preset):
+        for dove, c in f.note():
+            _nota(e, dove, c)
+        return
+    for riga, c in sorted(getattr(f, "commenti", {}).items()):
+        if riga not in f.intestazioni:
+            _nota(e, f"{f.rel}:{riga}", c)
 
 
 def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
+    """I preset (D515): chiavi e valori di ognuno, FONTE e PROPOSTA, nulla scritto a mano che sia derivato, fasce,
+    eredità, regole, regni e zone; poi ogni ruolo composto con ogni età e ogni razza."""
     cat = cat or D.catalogo()
     e = Esito()
     for x in cat.errori_lettura:
         e.errore(x.split(":")[0], x)
     reg = cat.regole.dati or {}
-    for genere, nome, f in cat.tutti():
-        _commenti(e, f)
-        if genere != "regole":   # regole.yaml tiene parametri (moltiplicatori), non valori
-            _derivati(e, f, f.dati)
-        _null(e, f, f.dati)
-        if genere in ("eta", "ruoli", "razze"):
-            _strato(e, cat, f, (), f.dati, genere)
-            for k in D.OBBLIGATORI.get(genere, []):
-                if k not in (f.dati or {}):
-                    e.errore(f.rel, f"manca il campo obbligatorio «{k}»")
-        elif genere in ("regole",):
-            for k in (f.dati or {}):
-                if k not in D.SCHEMA["regole"]:
-                    e.errore(f.dove(k), f"chiave «{k}» fuori schema{_suggerisci(k, D.SCHEMA['regole'])}")
-        else:
-            for voce, d in (f.dati or {}).items():
-                for k in (d or {}):
-                    if genere == "regni" and cat.mondo is not None and k in D.IDENTITA_REGNO:
-                        continue  # D289: l'identità arriva dal database
-                    if k not in D.SCHEMA[genere]:
-                        e.errore(f.dove(voce, k), f"chiave «{k}» fuori schema{_suggerisci(k, D.SCHEMA[genere])}")
-        if genere == "ruoli":
-            _fasce(e, cat, f, (f.dati or {}).get("livello"), ("livello",))
+    if isinstance(cat.regole, D.File):
+        _commenti(e, cat.regole)
+    for p in cat.preset:
+        _commenti(e, p)
+        _derivati(e, p, p.dati)
+        _null(e, p, p.dati)
+        _strato(e, cat, p, (), p.dati)
+        _fasce(e, cat, p, p.dati.get("livello"), ("livello",))
+        if p.eredita is not None:
+            b = cat.per_pid.get(p.eredita)
+            if b is None:
+                e.errore(p.rel, f"«{p.nome}» eredita da un preset che non esiste ({p.eredita})")
+            elif b.eredita is not None:
+                e.errore(p.rel, f"«{p.nome}» eredita da «{b.nome}», che eredita a sua volta: un preset si deve capire "
+                                f"leggendone al massimo due")
+        for g, k in p.ambiti:
+            if g == "preset" and k not in cat.per_pid:
+                e.errore(p.rel, f"«{p.nome}»: l'ambito indica un preset che non esiste ({k})")
     # regole
     pc = reg.get("primo_contatto") or {}
     if sum(float(v) for v in pc.values()) != 100:
@@ -256,33 +241,30 @@ def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
     for a in pc:
         if a not in D.ATTEGGIAMENTI:
             e.errore(cat.regole.dove("primo_contatto", a), f"atteggiamento «{a}» sconosciuto{_suggerisci(a, D.ATTEGGIAMENTI)}")
-    # regni e zone
-    # D289 (revisione 0067): la moneta di un regno è un oggetto del catalogo (nel database), non più una chiave di
-    # regole.valute; i popoli arrivano dal database con la chiave del preset della razza
+    # regni e zone. D289 (revisione 0067): l'identità dei regni (moneta, popoli) è nel database
+    regni_preset = [k for p in cat.preset for g, k in p.ambiti if g == "regno" and len(p.ambiti) == 1]
     if cat.mondo is not None:
-        for r in _yaml_regni():
+        for r in regni_preset:
             if r not in cat.mondo:
-                e.avviso(f"{cat.regni.rel}", f"regno «{r}» nel file ma non nel mondo (nessun regno con questa chiave)")
+                e.avviso("regni", f"regno «{r}» in un preset ma non nel mondo (nessun regno con questa chiave)")
     for r, d in (cat.regni.dati or {}).items():
-        d = d or {}
-        for razza in (d.get("popoli") or {}):
+        for razza in ((d or {}).get("popoli") or {}):
             if razza not in cat.razze:
-                e.errore(cat.regni.dove(r, "popoli", razza), f"razza «{razza}» senza file in preset/razze")
-        for ruolo, fasce in (d.get("fasce_ruoli") or {}).items():
-            if ruolo not in cat.ruoli:
-                e.errore(cat.regni.dove(r, "fasce_ruoli", ruolo), f"ruolo «{ruolo}» sconosciuto")
-            _fasce(e, cat, cat.regni, fasce, (r, "fasce_ruoli", ruolo))
+                e.errore(cat.regni.dove(r, "popoli", razza), f"razza «{razza}» senza un preset")
     for z, d in (cat.zone.dati or {}).items():
         d = d or {}
         if d.get("regno") not in (cat.regni.dati or {}):
             e.errore(cat.zone.dove(z, "regno"), f"regno «{d.get('regno')}» sconosciuto")
-        if d.get("insediamento") not in D.INSEDIAMENTI:
+        if d.get("insediamento") not in cat.tipi_luogo:
             e.errore(cat.zone.dove(z, "insediamento"), f"insediamento «{d.get('insediamento')}» sconosciuto")
     # ogni ruolo porta agganci: almeno una cosa da dare e un motivo per dire no (criterio 5); tetto degli atteggiamenti
+    luogo = {"regno": "valeria", "insediamento": "villaggio"} if "valeria" in (cat.regni.dati or {}) else None
     for ruolo, f in cat.ruoli.items():
+        if luogo is None:
+            break
         for eta in cat.eta:
             try:
-                c = componi(ruolo, eta, "umano", {"regno": "valeria", "insediamento": "villaggio"}, None, cat)
+                c = componi(ruolo, eta, "umano", luogo, None, cat)
             except ErroreStrato:
                 continue
             for r in ("vuole", "teme", "difetto", "forestieri", "prezzo", "vita"):
@@ -290,7 +272,7 @@ def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
                     e.errore(f.rel, f"{ruolo} · {eta}: la rosa «{r}» composta è vuota")
         for razza in cat.razze:
             try:
-                c = componi(ruolo, "adulto", razza, {"regno": "valeria", "insediamento": "villaggio"}, None, cat)
+                c = componi(ruolo, "adulto", razza, luogo, None, cat)
             except ErroreStrato as x:
                 e.errore(f.rel, str(x))
                 break
@@ -308,11 +290,11 @@ def controlla_preset(cat: D.Catalogo | None = None) -> Esito:
 # ---------------------------------------------------------------------------------------------------------------
 # Schede
 # ---------------------------------------------------------------------------------------------------------------
-def _luogo_di(s: dict) -> dict:
+def _luogo_di(s: dict, cat: D.Catalogo | None = None) -> dict:
     p = s.get("provenienza") or {}
     regno, _, resto = (p.get("luogo") or s.get("luogo") or "").partition("/")
     out = {"regno": regno, "insediamento": p.get("insediamento")}
-    if resto and resto not in D.INSEDIAMENTI:
+    if resto and resto not in (D.INSEDIAMENTI if cat is None else cat.tipi_luogo):
         out["zona"] = resto
     return out
 
@@ -347,7 +329,7 @@ def _scheda(e: Esito, s: dict, cat: D.Catalogo, visti: dict) -> None:
     fascia = None
     if p.get("ruolo") and p.get("eta") and p.get("razza"):
         try:
-            c = componi(p["ruolo"], p["eta"], p["razza"], _luogo_di(s), None, cat)
+            c = componi(p["ruolo"], p["eta"], p["razza"], _luogo_di(s, cat), None, cat)
             fascia = c.valore("livello")
             if c.valore("livello_da_anni") and (s.get("eta") or {}).get("apparente"):
                 a = int(s["eta"]["apparente"])
