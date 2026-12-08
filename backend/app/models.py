@@ -649,6 +649,25 @@ class CalendarioEra(Base):
     all_anno: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+class CalendarioLuna(Base):
+    """**Una luna di un calendario** (D510; revisione 0124), facoltativa: il Master scrive quanto dura il ciclo, in
+    giorni del calendario (`ciclo_giorni`, anche con i decimali), e la fase all'apertura dell'MMO, cioè all'ora zero
+    dell'orologio (`fase_zero`, la frazione del ciclo da 0 a 1: 0 la luna nuova, 0,5 la piena). `fasi` = i nomi delle
+    fasi in ordine dalla luna nuova (vuoto: quelli di partenza, app/calendari.py `FASI_LUNA`). È un dato da leggere:
+    nessun altro pezzo ne dipende (la mappa futura potrà incapsularlo, D510)."""
+    __tablename__ = "calendario_luna"
+    __table_args__ = (UniqueConstraint("calendario_id", "nome"),
+                      CheckConstraint("ciclo_giorni > 0", name="ciclo"),
+                      CheckConstraint("fase_zero >= 0 AND fase_zero < 1", name="fase_zero"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendario_id: Mapped[int] = mapped_column(ForeignKey("calendario.voce_id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(40), nullable=False)
+    ciclo_giorni: Mapped[float] = mapped_column(Float, nullable=False)
+    fase_zero: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    fasi: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+
+
 class Formula(Base):
     """Formula come dato (D9, D28): `base + Σ riferimento × moltiplicatore / divisore`. Mai una stringa da interpretare.
     `fonte` = da dove viene la regola, mostrato sulla scheda accanto al valore."""
@@ -2949,6 +2968,33 @@ class PossedimentoPosizione(Base):
     y: Mapped[float] = mapped_column(Float, nullable=False)
     da_ora: Mapped[int] = mapped_column(Integer, nullable=False)
     a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class MezzoViaggio(Base):
+    """**Un mezzo di viaggio** (D510; revisione 0124): a piedi, a cavallo, in nave… Un dato del mondo scritto dal
+    Master; le distanze lo indicano per id. Nessuna velocità: le regole non ne hanno."""
+    __tablename__ = "mezzo_viaggio"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
+
+
+class Distanza(Base):
+    """**Una distanza fra due possedimenti** (D510; revisione 0124), facoltativa: da `da_id` ad `a_id` con il mezzo
+    `mezzo_id` servono `ore` ore. Una riga sola vale anche al ritorno, finché il Master non scrive la riga del ritorno
+    (app/viaggi.py). Un dato da leggere e da proporre: nessun altro pezzo ne dipende (la mappa futura potrà
+    incapsularlo)."""
+    __tablename__ = "distanza"
+    __table_args__ = (UniqueConstraint("da_id", "a_id", "mezzo_id"),
+                      CheckConstraint("da_id <> a_id", name="luoghi"),
+                      CheckConstraint("ore > 0", name="ore"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    da_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    a_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    mezzo_id: Mapped[int] = mapped_column(ForeignKey("mezzo_viaggio.id", ondelete="CASCADE"), index=True)
+    ore: Mapped[float] = mapped_column(Float, nullable=False)
+    nota: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
 class Vassallaggio(Base):

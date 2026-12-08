@@ -569,6 +569,23 @@ def assicura_riposo(db: Session) -> None:
                               ogni_secondi=s["ogni"], fonte=s["fonte"])
 
 
+def assicura_attivita(db: Session) -> dict:
+    """**Le attività «Veglia» e «Viaggio» e i mezzi di viaggio di partenza** (D510), se mancano: ciò che la revisione
+    0124 scrive nei DB esistenti, con la stessa funzione (`semina_attivita`). Di partenza le due attività rigenerano
+    come «Fuori combattimento»; il Master le cambia."""
+    import importlib.util
+    from pathlib import Path
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0124_luna_distanze_attivita.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0124", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    db.flush()
+    fatte = modulo.semina_attivita(db.connection())
+    memo.dimentica(db)
+    db.expire_all()
+    return fatte
+
+
 # ---------------------------------------------------------------- portatori
 
 def _sessione(p) -> Session:

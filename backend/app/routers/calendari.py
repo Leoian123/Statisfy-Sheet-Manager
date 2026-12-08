@@ -11,6 +11,10 @@ Il Master:
 - `PATCH /api/calendari/{id}` con gli stessi campi, ognuno facoltativo, più `archiviato`. Una riga di mesi,
   settimana o ere con il suo `id` resta la stessa riga (l'id è il riferimento); senza id nasce, quelle che mancano si
   tolgono. Le date sull'orologio non cambiano: cambia come si leggono.
+- D510: `lune` [{id?, nome, ciclo_giorni, fase_zero, fasi?}] con gli stessi campi: le lune del calendario, facoltative.
+
+Ogni utente (D510): `GET /api/calendari/luna?ora=` = la fase di ogni luna all'ora indicata (di partenza l'orologio
+della campagna) e l'ora della prossima luna nuova e della prossima piena, per scrivere la data di un evento.
 """
 from __future__ import annotations
 
@@ -64,6 +68,16 @@ class EraIn(BaseModel):
     all_anno: int | None = Field(None, ge=0, le=CAL.MAX_ANNO)
 
 
+class LunaIn(BaseModel):
+    """D510: una luna. `fase_zero` = la frazione del ciclo all'ora zero dell'orologio (0 nuova, 0,5 piena)."""
+    model_config = ConfigDict(extra="forbid")
+    id: int | None = None
+    nome: str = Field(min_length=1, max_length=40)
+    ciclo_giorni: float = Field(gt=0, le=CAL.MAX_CICLO)
+    fase_zero: float = Field(0, ge=0, lt=1)
+    fasi: list[str] | None = Field(None, min_length=2, max_length=CAL.MAX_FASI)
+
+
 class CalendarioModifica(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str | None = Field(None, min_length=1, max_length=120)
@@ -76,6 +90,7 @@ class CalendarioModifica(BaseModel):
     settimana: list[GiornoIn] | None = Field(None, max_length=CAL.MAX_SETTIMANA)
     settimana_apertura: int | None = Field(None, ge=0, le=CAL.MAX_SETTIMANA - 1)
     ere: list[EraIn] | None = Field(None, max_length=200)
+    lune: list[LunaIn] | None = Field(None, max_length=CAL.MAX_LUNE)
 
 
 class CalendarioIn(CalendarioModifica):
@@ -99,6 +114,15 @@ def elenco(archiviati: bool = False, user: User = Depends(current_user), db: Ses
     if archiviati and user.role != "master":
         raise HTTPException(403, "Solo il Master vede i calendari archiviati.")
     return [{**d, "apertura": CAL.data(d, 0)} for d in CAL.definizioni(db, archiviati=archiviati)]
+
+
+@router.get("/luna")
+def luna(ora: int | None = None, _user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D510: le lune di ogni calendario all'ora `ora` (vuota: l'orologio della campagna adesso)."""
+    from .. import tempo
+    adesso = tempo.ora_di_gioco(db)
+    quando = adesso if ora is None else max(0, int(ora))
+    return {"ora": quando, "lune": CAL.lune(db, quando)}
 
 
 @router.post("", status_code=201, dependencies=master)

@@ -45,6 +45,7 @@ from .routers import inneschi as rotte_inneschi
 from .routers import visione as rotte_visione
 from .routers import calendari as rotte_calendari
 from .routers import calendario as rotte_calendario
+from .routers import viaggi as rotte_viaggi
 from .routers import routine as rotte_routine
 from .routers import improvvisati as rotte_improvvisati
 from .routers import exp_master as rotte_exp_master
@@ -141,6 +142,7 @@ app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tu
 app.include_router(rotte_visione.router)  # D354, D371: la visione (chi vede che cosa)
 app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'orologio della campagna
 app.include_router(rotte_calendario.router)  # D382: la lettura unica di ciò che è datato
+app.include_router(rotte_viaggi.router)  # D510: mezzi di viaggio e distanze fra possedimenti
 app.include_router(rotte_routine.router)  # D381, D390: le routine (modello, approvazione, quando si fa)
 app.include_router(rotte_improvvisati.router)  # D401–D405: improvvisare, fondere, imitare, consolidare
 app.include_router(rotte_exp_master.router)  # D502: «Dai EXP» del Master, con l'anteprima e la conferma

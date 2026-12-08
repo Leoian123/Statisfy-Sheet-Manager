@@ -8213,3 +8213,58 @@ missione nuova. «Facoltativo» sull'obiettivo non è richiesto.
   Alternativa: un avviso «offerta rifiutata» in `avvisi`. Costo: `avvisi` in `app/missioni.py` e un campo «vista».
 - *`missione_offerta_png` non è in `memo.STATO`*, come le altre tabelle `missione_*` (la scelta prudente:
   scriverla rinnova la memoria del catalogo). Costo: una riga in `app/memo.py`.
+
+## D510 — Il tempo, la luna e le strade
+
+Dal tavolo simulato del 7 dicembre (Supervisor al turno 150, N43: «Il tempo passa» ripropone tutti i 7 PG a ogni
+apertura, non ci sono veglia e viaggio; domanda 11: velocità, distanze e veglia sono dati o restano narrati?).
+Risposte dell'utente dell'8/12: «Il tempo passa» parte con i presenti al tavolo, e i chip dicono se sono accesi; fasi
+della luna nel calendario (durata del ciclo in giorni e fase al giorno zero), distanze fra possedimenti in ore per
+mezzo di trasporto (le regole non hanno velocità), veglia e viaggio come attività con i loro moltiplicatori. **Vincolo
+dell'utente:** luna, distanze e viaggio saranno anche contratti della mappa futura (punto aperto grande): restano dati
+semplici, facoltativi e sostituibili, senza controlli che li leghino a un modello di mappa e senza valori derivati da
+cui dipendano altri pezzi.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0124).**
+
+- **Chi è al tavolo.** `GET /api/tempo/contesti` propone i PG al tavolo (`proposti_al_tavolo`): i presenti della
+  sessione in corso (D406), oppure, se la sessione non lo dice, i PG del gruppo che contano nel tempo (D470: nella
+  conta, non esclusi da un evento, non fermi); senza un gruppo con PG, tutti quelli che contano. PNG ed esemplari del
+  gruppo restano come in D125. `proposti_origine` dice da dove viene la scelta; la finestra ha «Al tavolo» per
+  tornarci, e gli altri PG si aggiungono dai chip (✓/○ di D504).
+- **La luna** (`calendario_luna`, satellite del calendario come mesi ed ere): nome, ciclo in giorni del calendario
+  (anche con i decimali), fase all'ora zero dell'orologio come frazione del ciclo (0 nuova, 0,5 piena), nomi delle fasi
+  facoltativi (di partenza otto: `calendari.FASI_LUNA`). Il calendario dice la fase di una data (`fase`) e l'ora della
+  prossima nuova o piena (`prossima`); `GET /api/calendari/luna`. Si scrive in Catalogo › Calendari. Nella maschera di
+  un evento «Luna…» sposta «Quando» alla prossima luna nuova o piena: **l'evento conserva una data normale**, non un
+  legame con la luna. Nessuna luna di partenza.
+- **Le strade** (`mezzo_viaggio`, `distanza`; `app/viaggi.py`, `/api/viaggi`): i mezzi sono dati del mondo (seme «A
+  piedi», «A cavallo»; il Master ne crea altri anche dalla scheda), una distanza è da un possedimento a un altro con un
+  mezzo, in ore. Si leggono e si scrivono nella scheda del possedimento («Distanze»). «Il tempo passa» ha «Ore di un
+  viaggio…»: da, a, con → le ore vanno in «Quanto» (solo una proposta). Nessuna velocità, nessun controllo di
+  coerenza (percorsi, triangoli), nessun pezzo che dipenda dalle distanze.
+- **Veglia e Viaggio** sono contesti del catalogo come il Riposo, con le regole di rigenerazione nei dati delle
+  risorse: il Master le cambia da Mondo › Risorse. La revisione 0124 (e il seed dei DB nuovi, con la stessa funzione
+  `semina_attivita`) copia in ognuna le regole di «Fuori combattimento» di quel DB, con formule proprie.
+- Classificazione: `calendario_luna` è catalogo (satellite in `catalogo_json`); `mezzo_viaggio` e `distanza` sono
+  fuori dal catalogo, dati del mondo come i possedimenti (in `memo` contano come catalogo, la scelta prudente).
+  `SCHEMA_TABELLE.md` e il file del seme rigenerati.
+- Test: `test_d510_tempo_luna_strade.py`; aggiornati `test_risorse.py` e `test_passo6c3.py` (i contesti di partenza
+  ora sono sei).
+
+**Da confermare:**
+- *Moltiplicatori di Veglia e Viaggio* (numeri di regola): di partenza uguali a «Fuori combattimento», il precedente
+  più vicino (svegli, fuori dagli scontri). Nessun numero nuovo. Alternativa: Viaggio con una rigenerazione più bassa
+  (la fatica), Veglia con un costo. Costo: dati soltanto, dal Master in Mondo › Risorse; nessun codice né migrazione.
+- *Andata e ritorno:* una riga vale anche al ritorno finché il Master non scrive la riga del ritorno. Alternativa:
+  righe sempre simmetriche, oppure sempre orientate (il ritorno va scritto). Costo: `ore_fra` in `app/viaggi.py`,
+  senza migrazione.
+- *«Ore di un viaggio» sempre disponibile* in «Il tempo passa», non solo con l'attività Viaggio: riconoscere il Viaggio
+  chiederebbe un flag nuovo del contesto (mai per nome). Alternativa: un flag `viaggio` e la proposta solo lì. Costo:
+  `catalogo.FLAG_PER_TIPO`, l'editor dei contesti e la finestra; senza migrazione.
+- *Chi è al tavolo senza sessione:* i PG del gruppo che contano. Alternativa: tutti quelli che contano, anche fuori dal
+  gruppo. Costo: `proposti_al_tavolo` in `routers/tempo.py`.
+- *La luna:* il giorno zero è l'ora zero dell'orologio (l'apertura dell'MMO); la fase si scrive come frazione; più lune
+  per calendario (al più 10). Alternativa: la fase all'apertura scelta fra i nomi delle fasi. Costo: solo l'interfaccia.
+- *I mezzi* sono una tabella semplice (id, nome), non una voce del catalogo: non viaggiano nell'export del catalogo.
+  Alternativa: un tipo di voce `mezzo`. Costo: una migrazione (il vincolo dei tipi di voce) e `catalogo_json`.

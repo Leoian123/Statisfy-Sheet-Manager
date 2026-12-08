@@ -1348,6 +1348,60 @@
       "chiave": null,
       "etichetta": null,
       "unita": ""
+     },
+     {
+      "contesto_id": {
+       "tipo": "contesto",
+       "nome": "Veglia",
+       "id": 410
+      },
+      "formula_id": {
+       "base": 0.0,
+       "fonte": "Come «Fuori combattimento» (D510)",
+       "termini": [
+        {
+         "statistica_id": {
+          "tipo": "statistica",
+          "nome": "Vitalità",
+          "id": 3
+         },
+         "risorsa_max_id": null,
+         "moltiplicatore": 1.0,
+         "divisore": 15.0
+        }
+       ]
+      },
+      "ogni_secondi": 60,
+      "chiave": null,
+      "etichetta": null,
+      "unita": "al minuto"
+     },
+     {
+      "contesto_id": {
+       "tipo": "contesto",
+       "nome": "Viaggio",
+       "id": 411
+      },
+      "formula_id": {
+       "base": 0.0,
+       "fonte": "Come «Fuori combattimento» (D510)",
+       "termini": [
+        {
+         "statistica_id": {
+          "tipo": "statistica",
+          "nome": "Vitalità",
+          "id": 3
+         },
+         "risorsa_max_id": null,
+         "moltiplicatore": 1.0,
+         "divisore": 15.0
+        }
+       ]
+      },
+      "ogni_secondi": 60,
+      "chiave": null,
+      "etichetta": null,
+      "unita": "al minuto"
      }
     ],
     "voce_flag": [
@@ -1659,6 +1713,60 @@
       "chiave": null,
       "etichetta": null,
       "unita": ""
+     },
+     {
+      "contesto_id": {
+       "tipo": "contesto",
+       "nome": "Veglia",
+       "id": 410
+      },
+      "formula_id": {
+       "base": 0.0,
+       "fonte": "Come «Fuori combattimento» (D510)",
+       "termini": [
+        {
+         "statistica_id": {
+          "tipo": "statistica",
+          "nome": "Vitalità",
+          "id": 3
+         },
+         "risorsa_max_id": null,
+         "moltiplicatore": 1.0,
+         "divisore": 10.0
+        }
+       ]
+      },
+      "ogni_secondi": 60,
+      "chiave": null,
+      "etichetta": null,
+      "unita": "HP/min"
+     },
+     {
+      "contesto_id": {
+       "tipo": "contesto",
+       "nome": "Viaggio",
+       "id": 411
+      },
+      "formula_id": {
+       "base": 0.0,
+       "fonte": "Come «Fuori combattimento» (D510)",
+       "termini": [
+        {
+         "statistica_id": {
+          "tipo": "statistica",
+          "nome": "Vitalità",
+          "id": 3
+         },
+         "risorsa_max_id": null,
+         "moltiplicatore": 1.0,
+         "divisore": 10.0
+        }
+       ]
+      },
+      "ogni_secondi": 60,
+      "chiave": null,
+      "etichetta": null,
+      "unita": "HP/min"
      }
     ]
    }
@@ -1718,6 +1826,24 @@
      }
     ]
    }
+  },
+  {
+   "tipo": "contesto",
+   "nome": "Veglia",
+   "id": 410,
+   "descrizione": "Svegli fuori dagli scontri: di guardia, di veglia. Di partenza rigenera come «Fuori combattimento» (D510): le regole le cambia il Master.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": []
+  },
+  {
+   "tipo": "contesto",
+   "nome": "Viaggio",
+   "id": 411,
+   "descrizione": "In cammino da un luogo all'altro. Di partenza rigenera come «Fuori combattimento» (D510): le regole le cambia il Master.",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": []
   },
   {
    "tipo": "sfera",

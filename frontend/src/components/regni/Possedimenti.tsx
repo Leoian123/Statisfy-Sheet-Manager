@@ -12,6 +12,7 @@ import { Campo, altezza } from "../catalogo/Comuni";
 import BarraSalva, { diverso } from "../BarraSalva";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
+import { Distanze } from "./Distanze";
 
 export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
   dati: Dati; tit: string; pid: number | "nuovo" | null; onTit: (k: string) => void; onApri: (p: number | "nuovo" | null) => void;
@@ -137,6 +138,7 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
           <ul className="rg-righe scroll-y">{(p.abitanti ?? []).map((x) => <Riga key={x.id} titolo={x.nome} sotto={x.ruolo} dettaglio={`${x.nome} · ${x.ruolo}`} />)}</ul>
         </Win>
       )}
+      <Distanze p={p} tutti={tutti} />
       <Win title="Storia" className="mi-sez"><Storia eventi={p.storia ?? []} vuoto="Nessun passaggio di mano." /></Win>
       <div className="row">
         <span className="spacer" />

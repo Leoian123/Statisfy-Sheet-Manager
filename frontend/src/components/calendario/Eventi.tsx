@@ -4,6 +4,7 @@
    decisione). Le regole (chi può, che cosa nasce) le applica il server: qui solo i campi. */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
+import { calendariApi, type LunaAllOra } from "../../api/calendari";
 import { calendarioApi } from "../../api/calendario";
 import { inneschiApi, type Innesco, type Proprietario } from "../../api/inneschi";
 import { missioniApi } from "../../api/missioni";
@@ -27,7 +28,8 @@ function CampiEvento({ v, set, busy }: { v: Campi; set: (c: Partial<Campi>) => v
         <input className="input" value={v.testo} maxLength={500} disabled={busy} placeholder="La fiera d'autunno, il compleanno…"
           onChange={(e) => set({ testo: e.target.value })} /></label>
       <div className="cl-campo"><span className="small muted">Quando</span>
-        <DataGioco ora={v.ora ?? 0} disabled={busy} onChange={(s) => set({ ora: s })} /></div>
+        <DataGioco ora={v.ora ?? 0} disabled={busy} onChange={(s) => set({ ora: s })} />
+        <LunaAiuto ora={v.ora ?? 0} disabled={busy} onOra={(s) => set({ ora: s })} /></div>
       <div className="cl-riga">
         <div className="cl-campo"><span className="small muted" title="Vuota: un istante">Dura</span>
           <DurataLunga label="Durata" valore={v.durata ?? null} disabled={busy} placeholder="—" onChange={(s) => set({ durata: s })} /></div>
@@ -35,6 +37,39 @@ function CampiEvento({ v, set, busy }: { v: Campi; set: (c: Partial<Campi>) => v
           <DurataLunga label="Ricorrenza" valore={v.ogni ?? null} disabled={busy} placeholder="una volta" onChange={(s) => set({ ogni: s })} /></div>
       </div>
     </>
+  );
+}
+
+/** D510: la luna alla data scelta, e la data della prossima luna nuova o piena con un clic. La data resta una data
+ *  come le altre: l'evento non è legato alla luna. Si apre a richiesta; senza lune nei calendari lo dice. */
+function LunaAiuto({ ora, disabled, onOra }: { ora: number; disabled: boolean; onOra: (s: number) => void }) {
+  const [aperto, setAperto] = useState(false);
+  const [lune, setLune] = useState<LunaAllOra[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aperto) return;
+    let vivo = true;
+    calendariApi.luna(ora).then((r) => { if (vivo) { setLune(r.lune); setErr(null); } }).catch((e) => { if (vivo) setErr(errorText(e)); });
+    return () => { vivo = false; };
+  }, [aperto, ora]);
+  if (!aperto) {
+    return <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => setAperto(true)}
+      title="La fase della luna a questa data, e la prossima luna nuova o piena (D510)">Luna…</button>;
+  }
+  return (
+    <div className="stack" style={{ gap: 2 }}>
+      {err && <InlineError message={err} />}
+      {lune && !lune.length && <span className="xs muted">Nessun calendario ha una luna: la scrivi in Catalogo › Calendari.</span>}
+      {(lune ?? []).map((l) => (
+        <div key={l.luna_id} className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <span className="xs" title={`${l.calendario} · ciclo di ${l.ciclo_giorni} giorni`}>{l.nome}: {l.fase.nome}</span>
+          <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => onOra(l.prossima_nuova)}
+            title="Sposta «Quando» alla prossima luna nuova dopo questa data">prossima nuova</button>
+          <button type="button" className="btn ghost tv-mini" disabled={disabled} onClick={() => onOra(l.prossima_piena)}
+            title="Sposta «Quando» alla prossima luna piena dopo questa data">prossima piena</button>
+        </div>
+      ))}
+    </div>
   );
 }
 

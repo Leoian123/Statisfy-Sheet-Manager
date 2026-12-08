@@ -103,6 +103,7 @@ SATELLITI = {
     "calendario_mese": "calendario_id",
     "calendario_giorno": "calendario_id",
     "calendario_era": "calendario_id",
+    "calendario_luna": "calendario_id",  # D510 (revisione 0124): le lune di un calendario
 }
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.
@@ -130,6 +131,7 @@ FUORI = frozenset((
     "avviso_combinazione",  # D490 (revisione 0113): indica un regno, che è un'istanza (D329) come gli altri pezzi dei regni
     "novita_vista", "novita",  # D497 (revisione 0116): ciò che il giocatore ha visto e le sue novità, stato del tavolo
     "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
+    "mezzo_viaggio", "distanza",  # D510 (revisione 0124): le strade fra i possedimenti, dati del mondo come loro
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")

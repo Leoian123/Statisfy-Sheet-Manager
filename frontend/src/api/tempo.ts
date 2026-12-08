@@ -40,7 +40,9 @@ export const tempoApi = {
   /** `portatori_proposti` = chi la scelta propone (D125: i membri del gruppo, anche PNG e creature), modificabili;
    *  `proposti` = i soli PG fra loro */
   contesti: () => request<{ contesti: Contesto[]; turno_secondi: number; riposo?: { contesto_id: number; nome: string; secondi: number } | null;
-    proposti?: number[]; portatori_proposti?: PortatoreTempo[] }>("GET", "/tempo/contesti"),
+    proposti?: number[]; portatori_proposti?: PortatoreTempo[];
+    /** D510: da dove vengono i proposti: la sessione dice chi è al tavolo, oppure chi conta nel tempo (D470) */
+    proposti_origine?: "sessione" | "conta" }>("GET", "/tempo/contesti"),
   /** `altri` = PNG ed esemplari di creature per cui passa lo stesso tempo (D15, D29) */
   /** `muoveOrologio` (D268): falso = il tempo passa solo per i portatori scelti, l'orologio della campagna resta */
   avanza: (charIds: number[], secondi: number, contestoId: number, altri: { tipo: TipoPortatore; id: number }[] = [], muoveOrologio = true) =>

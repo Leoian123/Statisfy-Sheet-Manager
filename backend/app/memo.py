@@ -126,6 +126,8 @@ STATO: frozenset[str] = frozenset({
     "tocco_tempo", "contatto_tempo", "evento_partecipante",
     # D497 (revisione 0116): ciò che il giocatore ha già visto dei suoi PG e le novità
     "novita_vista", "novita",
+    # D510 (revisione 0124): `mezzo_viaggio` e `distanza` restano fuori, come `possedimento`: contano come catalogo
+    # (la scelta prudente); `calendario_luna` è catalogo, come i mesi
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

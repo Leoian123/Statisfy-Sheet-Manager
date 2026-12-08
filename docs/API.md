@@ -330,7 +330,11 @@ passaggi), perenne o «finché l'origine lo mantiene» senza togliere nulla. Lo 
 scaduto** (veicolo, abilità, chi l'ha usata; D55), che lo mantiene se la durata è «finché l'origine lo mantiene».
 Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scadenza: …» (senza i nomi nascosti).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, riposo: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
-  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null, portatori_proposti: [{tipo, id, nome}], proposti: int[]}`.
+  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null, portatori_proposti: [{tipo, id, nome}], proposti: int[],
+  proposti_origine: "sessione" | "conta"}`. D510: i PG proposti sono quelli al tavolo: i presenti della sessione in
+  corso (D406, `sessione`), oppure, se la sessione non lo dice, i PG del gruppo che contano nel tempo (D470: nella
+  conta, non esclusi da un evento, non fermi; senza un gruppo con PG, tutti quelli che contano: `conta`). Le attività
+  di partenza comprendono anche «Veglia» e «Viaggio» (D510).
   `portatori_proposti` = chi la scelta propone (D125: tutti i membri del primo gruppo che ne ha, PG, PNG ed esemplari
   di creature: D15, D29); `proposti` = gli id dei soli PG fra loro. I contesti sono voci aperte del catalogo (oggi
   Combattimento, Fuori combattimento, Meditazione, Riposo); `turno_scontro` segna quello usato a fine turno, `riposo`
@@ -385,6 +389,24 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   principale all'altro; il principale non si archivia né smette di esserlo da sé. 422 per nomi doppi (mesi, giorni,
   ere, calendari), ere sovrapposte, un'apertura che non c'è. Cambiare un calendario non sposta l'orologio né le
   scadenze: cambia come si leggono.
+  **D510 (revisione 0124): le lune**, facoltative. Ogni calendario ha anche `lune: [{id, nome, ciclo_giorni,
+  fase_zero, fasi: string[]|null}]`, e `POST`/`PATCH` accettano `lune?: [{id?, nome (≤40), ciclo_giorni (>0, ≤100.000,
+  anche con i decimali, in giorni del calendario), fase_zero (0 ≤ x < 1: la frazione del ciclo all'ora zero
+  dell'orologio, 0 nuova, 0,5 piena; di partenza 0), fasi?: 2–30 nomi dalla luna nuova (vuote: quelle di partenza)}]`
+  (al più 10; come le ere: con `id` la stessa riga, `[]` le toglie). `GET /api/calendari/luna?ora=` (chiunque; di
+  partenza l'orologio adesso) → `{ora, lune: [{calendario_id, calendario, luna_id, nome, ciclo_giorni, fasi, fase:
+  {indice, nome, frazione}, prossima_nuova, prossima_piena}]}`: le due prossime sono ore dell'orologio dopo `ora` (mai
+  `ora` stessa). Servono a scrivere una data: un evento non è legato alla luna.
+- **Le strade** (D510, revisione 0124; `app/viaggi.py`, solo il Master, 403 altrimenti): `GET /api/viaggi/mezzi` →
+  `[{id, nome, distanze}]` (seme: «A piedi», «A cavallo»); `POST /api/viaggi/mezzi` `{nome}` (201; 422 per un nome
+  doppio); `PATCH /api/viaggi/mezzi/{id}` `{nome}`; `DELETE /api/viaggi/mezzi/{id}` (204; 409 se una distanza lo usa).
+  `GET /api/viaggi/distanze?possedimento_id=` → `[{id, da: {id, nome}, a, mezzo: {id, nome}, ore, nota, ritorno,
+  ritorno_scritto}]` (tutte, o quelle che toccano il possedimento); `PUT /api/viaggi/distanze` `{da_id, a_id, mezzo_id,
+  ore (>0, ≤8.784), nota?}` scrive o riscrive la riga in quel verso (422 per partenza = arrivo); `DELETE
+  /api/viaggi/distanze/{id}` (204). Una riga vale anche al ritorno finché non c'è la riga del ritorno. `GET
+  /api/viaggi/proposta?da_id=&a_id=&mezzo_id=` → `{da, a, mezzo, ore|null, secondi|null, diretta|null}`: le ore che
+  «Il tempo passa» propone (vuote se la distanza non è scritta; `diretta` falso = dalla riga del ritorno). Eliminare un
+  possedimento toglie le sue distanze.
 - **Il calendario** (D382; `app/calendario.py`, la lettura unica di ciò che è datato): `GET /api/calendario`
   `?da=&a=` (secondi dell'orologio; di partenza un mese prima e tre dopo l'adesso; al massimo 50 anni di gioco, 422
   oltre o all'indietro), `&pg_id=`, `&genere=` e `&entita=tipo:id` (ripetibili) → `{adesso: <data>, da, a, pg: {id,

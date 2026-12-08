@@ -11,21 +11,32 @@ le tengono identiche (scelta dell'autore del 04/12). Nessun altro punto calcola 
 
 Una definizione: {id, nome, descrizione, principale, rapporto: {num, den}, inizio: {anno, giorno, secondi} (il giorno
 dell'anno da 0), settimana_scarto, mesi: [{id, nome, giorni}], settimana: [{id, nome}], ere: [{id, nome, dall_anno,
-all_anno}]}, mesi e settimana nel loro ordine.
+all_anno}], lune: [{id, nome, ciclo_giorni, fase_zero, fasi}]}, mesi e settimana nel loro ordine.
+
+**La luna** (D510) è facoltativa e si legge qui (`fase`, `prossima`, `lune`), solo sul server: la data di un evento
+«alla prossima luna nuova» si calcola una volta e resta una data come le altre. Nessun pezzo dipende dalla luna: è
+un dato aperto, che la mappa futura potrà incapsulare.
 
 Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
 
+import math
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo, memo
-from .models import Calendario, CalendarioEra, CalendarioGiorno, CalendarioMese, Voce
+from .models import Calendario, CalendarioEra, CalendarioGiorno, CalendarioLuna, CalendarioMese, Voce
 
 TIPO = "calendario"
 GIORNO_S = 86400
 MAX_MESI, MAX_GIORNI_MESE, MAX_SETTIMANA, MAX_RAPPORTO, MAX_ANNO = 100, 1000, 30, 1000, 100_000
+# D510: le lune di un calendario. I nomi delle fasi di partenza, in ordine dalla luna nuova; il Master ne scrive altri
+FASI_LUNA = ("Luna nuova", "Luna crescente", "Primo quarto", "Gibbosa crescente", "Luna piena", "Gibbosa calante",
+             "Ultimo quarto", "Luna calante")
+MAX_LUNE, MAX_FASI, MAX_CICLO = 10, 30, 100_000
+NUOVA, PIENA = 0.0, 0.5  # le frazioni del ciclo della luna nuova e della piena
 
 
 class CalendarioNonValido(ValueError):
@@ -104,6 +115,55 @@ def secondi(d: dict, anno: int, mese: int, giorno: int, ora: int = 0, minuto: in
     return -(-(delta * int(r["den"])) // int(r["num"]))
 
 
+# ---------------------------------------------------------------- la luna (D510)
+
+def fasi_di(luna: dict) -> list[str]:
+    """I nomi delle fasi di una luna, dalla luna nuova: i suoi o quelli di partenza."""
+    return list(luna.get("fasi") or FASI_LUNA)
+
+
+def _frazione(d: dict, luna: dict, ora: int) -> float:
+    """A che punto del ciclo è la luna all'ora `ora` dell'orologio: da 0 (nuova) a 1 escluso; 0,5 è la piena. Il ciclo
+    si conta in giorni del calendario `d` (il suo rapporto con il tempo di gioco) dall'ora zero dell'orologio."""
+    r = d["rapporto"]
+    giorni = max(0, int(ora)) * int(r["num"]) / int(r["den"]) / GIORNO_S
+    return (float(luna["fase_zero"]) + giorni / float(luna["ciclo_giorni"])) % 1.0
+
+
+def fase(d: dict, luna: dict, ora: int) -> dict:
+    """**La fase della luna** all'ora `ora`: {indice, nome, frazione}. Ogni fase è centrata sul suo punto del ciclo
+    (con otto fasi la piena va da 7/16 a 9/16)."""
+    f = _frazione(d, luna, ora)
+    nomi = fasi_di(luna)
+    i = int(f * len(nomi) + 0.5) % len(nomi)
+    return {"indice": i, "nome": nomi[i], "frazione": round(f, 4)}
+
+
+def prossima(d: dict, luna: dict, ora: int, punto: float) -> int:
+    """**L'ora dell'orologio della prossima volta** che la luna arriva al punto `punto` del ciclo (NUOVA, PIENA), dopo
+    `ora` (mai `ora` stessa): il primo secondo di gioco in cui ci è arrivata. Un evento «alla prossima luna nuova» si
+    scrive con questa data, come ogni altra data: la luna non è un vincolo dell'evento."""
+    ora = max(0, int(ora))
+    r = d["rapporto"]
+    manca = (float(punto) - _frazione(d, luna, ora)) % 1.0
+    if manca <= 1e-12:
+        manca = 1.0
+    secondi_cal = manca * float(luna["ciclo_giorni"]) * GIORNO_S
+    return ora + max(1, math.ceil(secondi_cal * int(r["den"]) / int(r["num"]) - 1e-6))
+
+
+def lune(db: Session, ora: int) -> list[dict]:
+    """**Le lune di ogni calendario all'ora `ora`** (D510): [{calendario_id, calendario, luna_id, nome, fase,
+    fasi, prossima_nuova, prossima_piena}], il principale per primo. Vuoto se nessun calendario ha una luna."""
+    out = []
+    for d in definizioni(db):
+        for x in d.get("lune") or []:
+            out.append({"calendario_id": d["id"], "calendario": d["nome"], "luna_id": x["id"], "nome": x["nome"],
+                        "ciclo_giorni": x["ciclo_giorni"], "fasi": fasi_di(x), "fase": fase(d, x, ora),
+                        "prossima_nuova": prossima(d, x, ora, NUOVA), "prossima_piena": prossima(d, x, ora, PIENA)})
+    return out
+
+
 # ---------------------------------------------------------------- le definizioni
 
 def _definizione(db: Session, c: Calendario) -> dict:
@@ -120,7 +180,15 @@ def _definizione(db: Session, c: Calendario) -> dict:
             "settimana_scarto": c.settimana_scarto,
             "mesi": [{"id": m.id, "nome": m.nome, "giorni": m.giorni} for m in mesi],
             "settimana": [{"id": g.id, "nome": g.nome} for g in sett],
-            "ere": [{"id": e.id, "nome": e.nome, "dall_anno": e.dall_anno, "all_anno": e.all_anno} for e in ere]}
+            "ere": [{"id": e.id, "nome": e.nome, "dall_anno": e.dall_anno, "all_anno": e.all_anno} for e in ere],
+            "lune": [_luna_def(x) for x in db.scalars(select(CalendarioLuna)
+                                                       .where(CalendarioLuna.calendario_id == c.voce_id)
+                                                       .order_by(CalendarioLuna.id))]}
+
+
+def _luna_def(x: CalendarioLuna) -> dict:
+    return {"id": x.id, "nome": x.nome, "ciclo_giorni": x.ciclo_giorni, "fase_zero": x.fase_zero,
+            "fasi": list(x.fasi) if x.fasi else None}
 
 
 def definizioni(db: Session, *, archiviati: bool = False) -> list[dict]:
@@ -207,6 +275,32 @@ def _ere_valide(righe) -> list[dict]:
     return out
 
 
+def _lune_valide(righe) -> list[dict]:
+    """D510: le lune di un calendario, anche nessuna. Il ciclo in giorni (anche con i decimali), la fase all'ora zero
+    come frazione del ciclo (0 nuova, 0,5 piena), i nomi delle fasi (vuoto: quelli di partenza)."""
+    if not isinstance(righe, list) or len(righe) > MAX_LUNE:
+        raise CalendarioNonValido(f"Un calendario ha al più {MAX_LUNE} lune (anche nessuna).")
+    out = []
+    for x in righe:
+        nome = _nome_riga(x.get("nome"), "Una luna", 40)
+        ciclo = x.get("ciclo_giorni")
+        if isinstance(ciclo, bool) or not isinstance(ciclo, (int, float)) or not 0 < ciclo <= MAX_CICLO:
+            raise CalendarioNonValido(f"«{nome}»: il ciclo è un numero di giorni maggiore di zero (al più {MAX_CICLO}).")
+        f0 = x.get("fase_zero", 0)
+        if isinstance(f0, bool) or not isinstance(f0, (int, float)) or not 0 <= f0 < 1:
+            raise CalendarioNonValido(f"«{nome}»: la fase all'apertura è una frazione del ciclo da 0 a 1 escluso.")
+        fasi = x.get("fasi")
+        if fasi is not None:
+            if not isinstance(fasi, list) or not 2 <= len(fasi) <= MAX_FASI:
+                raise CalendarioNonValido(f"«{nome}»: le fasi sono da 2 a {MAX_FASI} nomi (o nessuno: quelle di partenza).")
+            fasi = [_nome_riga(n, "Una fase della luna", 40) for n in fasi]
+            _unici(fasi, "fasi della luna")
+        out.append({"id": x.get("id"), "nome": nome, "ciclo_giorni": float(ciclo), "fase_zero": float(f0),
+                    "fasi": fasi or None})
+    _unici([x["nome"] for x in out], "lune")
+    return out
+
+
 def _sostituisci(db: Session, modello, cid: int, righe: list[dict], campi: tuple[str, ...], *,
                  ordinate: bool) -> None:
     """Le righe figlie del calendario diventano `righe`: quelle con un id del calendario si aggiornano (l'id resta, è
@@ -275,6 +369,8 @@ def _scrivi(db: Session, c: Calendario, dati: dict, nuovo: bool) -> Calendario:
         d["settimana"] = _settimana_valida(dati["settimana"])
     if "ere" in dati:
         d["ere"] = _ere_valide(dati["ere"])
+    if "lune" in dati:
+        d["lune"] = _lune_valide(dati["lune"])
     if "rapporto" in dati or nuovo:
         r = dati.get("rapporto") or {}
         if not isinstance(r, dict):
@@ -303,6 +399,9 @@ def _scrivi(db: Session, c: Calendario, dati: dict, nuovo: bool) -> Calendario:
         _sostituisci(db, CalendarioGiorno, c.voce_id, d["settimana"], ("nome",), ordinate=True)
     if "ere" in dati:
         _sostituisci(db, CalendarioEra, c.voce_id, d["ere"], ("nome", "dall_anno", "all_anno"), ordinate=False)
+    if "lune" in dati:
+        _sostituisci(db, CalendarioLuna, c.voce_id, d["lune"], ("nome", "ciclo_giorni", "fase_zero", "fasi"),
+                     ordinate=False)
     c.settimana_scarto = _scarto(d, idx)
     db.flush()
     return c

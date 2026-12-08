@@ -59,20 +59,23 @@ export function Calendari() {
 interface Mese { id?: number; nome: string; giorni: string }
 interface Giorno { id?: number; nome: string }
 interface Era { id?: number; nome: string; dall: string; all: string }
+/** D510: una luna; `fasi` = i nomi separati da virgole (vuoto: quelli di partenza) */
+interface LunaM { id?: number; nome: string; ciclo: string; zero: string; fasi: string }
 interface Mod {
   nome: string; descrizione: string; num: string; den: string; principale: boolean;
   anno: string; mese: number; giorno: string; ora: string;
-  mesi: Mese[]; settimana: Giorno[]; apertura: number; ere: Era[];
+  mesi: Mese[]; settimana: Giorno[]; apertura: number; ere: Era[]; lune: LunaM[];
 }
 
 const due = (n: number) => String(n).padStart(2, "0");
 const intero = (s: string): number | null => (/^\s*-?\d+\s*$/.test(s) ? Number(s) : null);
+const decimale = (s: string): number | null => (/^\s*\d+(?:[.,]\d+)?\s*$/.test(s) ? Number(s.trim().replace(",", ".")) : null);
 const HHMM = /^(\d{1,2})(?:[:.](\d{1,2}))?$/;
 
 function iniziale(c: CalendarioApi | null): Mod {
   if (!c) {
     return { nome: "", descrizione: "", num: "1", den: "1", principale: false, anno: "1", mese: 0, giorno: "1", ora: "00:00",
-             mesi: [{ nome: "", giorni: "30" }], settimana: [], apertura: 0, ere: [] };
+             mesi: [{ nome: "", giorni: "30" }], settimana: [], apertura: 0, ere: [], lune: [] };
   }
   const a = c.apertura;
   return {
@@ -82,6 +85,7 @@ function iniziale(c: CalendarioApi | null): Mod {
     settimana: c.settimana.map((g) => ({ id: g.id, nome: g.nome })),
     apertura: Math.max(0, c.settimana.findIndex((g) => g.id === a.settimana?.id)),
     ere: c.ere.map((e) => ({ id: e.id, nome: e.nome, dall: String(e.dall_anno), all: e.all_anno == null ? "" : String(e.all_anno) })),
+    lune: (c.lune ?? []).map((l) => ({ id: l.id, nome: l.nome, ciclo: String(l.ciclo_giorni), zero: String(l.fase_zero), fasi: (l.fasi ?? []).join(", ") })),
   };
 }
 
@@ -106,6 +110,16 @@ function corpo(m: Mod): CalendarioIn | string {
     if (da == null || (e.all.trim() && a == null)) return `«${e.nome.trim()}»: gli anni sono interi (la fine vuota = ancora in corso).`;
     ere.push({ ...(e.id ? { id: e.id } : {}), nome: e.nome.trim(), dall_anno: da, all_anno: a });
   }
+  const lune = [];
+  for (const l of m.lune ?? []) {
+    const ciclo = decimale(l.ciclo), zero = l.zero.trim() ? decimale(l.zero) : 0;
+    const fasi = l.fasi.split(",").map((x) => x.trim()).filter(Boolean);
+    if (!l.nome.trim()) return "Ogni luna ha un nome.";
+    if (ciclo == null || ciclo <= 0) return `«${l.nome.trim()}»: il ciclo è un numero di giorni maggiore di zero.`;
+    if (zero == null || zero < 0 || zero >= 1) return `«${l.nome.trim()}»: la fase all'apertura è una frazione del ciclo da 0 a 1 escluso (0 nuova, 0,5 piena).`;
+    if (fasi.length === 1) return `«${l.nome.trim()}»: le fasi sono almeno due nomi (o nessuno: quelle di partenza).`;
+    lune.push({ ...(l.id ? { id: l.id } : {}), nome: l.nome.trim(), ciclo_giorni: ciclo, fase_zero: zero, fasi: fasi.length ? fasi : null });
+  }
   const anno = intero(m.anno), giorno = intero(m.giorno), h = HHMM.exec(m.ora.trim());
   if (anno == null || giorno == null || !h) return "La data dell'apertura: anno e giorno interi, l'ora come 08:30.";
   if (m.mese >= mesi.length || giorno < 1 || giorno > mesi[m.mese].giorni) return "Quel giorno non c'è nel mese dell'apertura.";
@@ -113,7 +127,7 @@ function corpo(m: Mod): CalendarioIn | string {
     nome: m.nome.trim(), descrizione: m.descrizione.trim() || null, rapporto: { num, den },
     inizio: { anno, mese: m.mese, giorno, ora: Number(h[1]), minuto: Number(h[2] ?? 0) },
     mesi, settimana: m.settimana.map((g) => ({ ...(g.id ? { id: g.id } : {}), nome: g.nome.trim() })),
-    settimana_apertura: m.settimana.length ? Math.min(m.apertura, m.settimana.length - 1) : null, ere,
+    settimana_apertura: m.settimana.length ? Math.min(m.apertura, m.settimana.length - 1) : null, ere, lune,
   };
 }
 
@@ -224,6 +238,16 @@ function Modulo({ cal, adesso, busy, errore, fai, chiudi, creato }: {
                  <input className="input cal-nome" aria-label="Nome dell'era" value={x.nome} maxLength={80} onChange={(e) => cambia({ nome: e.target.value })} />
                  <input className="input num" aria-label="Dall'anno" placeholder="dal" inputMode="numeric" value={x.dall} onChange={(e) => cambia({ dall: e.target.value })} />
                  <input className="input num" aria-label="All'anno" placeholder="al" inputMode="numeric" value={x.all} onChange={(e) => cambia({ all: e.target.value })} />
+               </>} />
+
+        <Righe titolo="Lune" title="Facoltative (D510): il ciclo in giorni di questo calendario e la fase all'apertura dell'MMO, come frazione del ciclo (0 nuova, 0,5 piena). Le fasi: i nomi dalla luna nuova, separati da virgole; vuote, quelle di partenza. Il calendario dice la fase di una data e la prossima luna nuova o piena"
+               righe={m.lune ?? []} nuova={{ nome: "Luna", ciclo: "29.5", zero: "0", fasi: "" }}
+               onChange={(lune) => set({ lune })}
+               riga={(x, cambia) => <>
+                 <input className="input cal-nome" aria-label="Nome della luna" value={x.nome} maxLength={40} onChange={(e) => cambia({ nome: e.target.value })} />
+                 <input className="input num" aria-label="Ciclo in giorni" title="Giorni del ciclo (anche con i decimali)" placeholder="giorni" inputMode="decimal" value={x.ciclo} onChange={(e) => cambia({ ciclo: e.target.value })} />
+                 <input className="input num" aria-label="Fase all'apertura" title="La fase all'apertura dell'MMO: frazione del ciclo (0 nuova, 0,25 primo quarto, 0,5 piena)" placeholder="0" inputMode="decimal" value={x.zero} onChange={(e) => cambia({ zero: e.target.value })} />
+                 <input className="input" aria-label="Nomi delle fasi" title="I nomi delle fasi dalla luna nuova, separati da virgole (vuoto: quelli di partenza)" placeholder="fasi di partenza" value={x.fasi} onChange={(e) => cambia({ fasi: e.target.value })} />
                </>} />
 
         {prova && (

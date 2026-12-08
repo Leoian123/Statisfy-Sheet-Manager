@@ -118,11 +118,29 @@ def contesti(db: Session = Depends(get_db)):
     loro (come prima)."""
     out = contesti_con_regole(db)
     r = risorse.contesto_riposo(db)
-    chi = gruppi.proposti_portatori(db)
+    chi, origine = proposti_al_tavolo(db)
     return {"contesti": out, "turno_secondi": rules.turno_secondi(),
             "riposo": {"contesto_id": r["id"], "nome": r["nome"], "secondi": r["secondi"]} if r else None,
             "portatori_proposti": [portatore_out(p) for p in chi],
-            "proposti": [p.id for p in chi if isinstance(p, Character)]}
+            "proposti": [p.id for p in chi if isinstance(p, Character)], "proposti_origine": origine}
+
+
+def proposti_al_tavolo(db: Session) -> tuple[list, str]:
+    """**Chi «Il tempo passa» propone** (D510: «parte con i presenti al tavolo»), con da dove viene la scelta:
+    - `sessione`: la sessione in corso dice chi è al tavolo (D406): i PG presenti, più PNG ed esemplari del gruppo
+      (`gruppi.proposti_portatori`);
+    - `conta`: la sessione non lo dice; i PG sono quelli del gruppo che contano nel tempo (D470: nella conta, fuori
+      da un evento a cui non partecipano, non fermi), oppure, senza un gruppo con PG, tutti quelli che contano.
+    Il Master aggiunge e toglie gli altri dalla finestra."""
+    from .. import sessioni  # import locale, come in app/gruppi.py
+    chi = gruppi.proposti_portatori(db)
+    if sessioni.presenti(db) is not None:
+        return chi, "sessione"
+    elenco = presenti.presenti(db)
+    contano = {x["pg"].id for x in elenco if x["conta"] and not x["fermo"]}
+    if any(isinstance(p, Character) for p in chi):
+        return [p for p in chi if not isinstance(p, Character) or p.id in contano], "conta"
+    return [x["pg"] for x in elenco if x["pg"].id in contano] + chi, "conta"
 
 
 def racconta(e: dict, intestazione: str, coda: list[str] | None = None, sempre: bool = False) -> dict:

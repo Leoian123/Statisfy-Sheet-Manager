@@ -11,6 +11,7 @@ import { n, nDelta, nRes } from "../lib/format";
 import { testoOrologio } from "../lib/missioni";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
+import { ViaggioProposta } from "./ViaggioProposta";
 import { Win } from "./Win";
 
 const UNITA: { key: string; label: string; secondi: number }[] = [
@@ -53,6 +54,9 @@ export function TempoWin() {
   const [orologio, setOrologio] = useState(true);
   // D504: l'ora del mondo da cui si parte, sempre in vista (null finché non arriva)
   const [ora, setOra] = useState<number | null>(null);
+  // D510: chi è al tavolo (dalla sessione, o chi conta nel tempo): la scelta di partenza, da riprendere con «Al tavolo»
+  const [proposti, setProposti] = useState<number[]>([]);
+  const [origine, setOrigine] = useState<"sessione" | "conta" | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -62,7 +66,8 @@ export function TempoWin() {
         setContesti(r.contesti); setTurno(r.turno_secondi);
         // di partenza il primo contesto che non è quello del turno di scontro: qui il tempo passa fuori dagli scontri
         setCtx((r.contesti.find((c) => !c.turno_scontro) ?? r.contesti[0])?.id ?? null);
-        // D125: si propongono i PG del gruppo; il Master li cambia
+        // D125, D510: si propongono i PG al tavolo; il Master aggiunge e toglie gli altri
+        setProposti(r.proposti ?? []); setOrigine(r.proposti_origine ?? null);
         if (r.proposti?.length) setChi((prev) => (prev.size ? prev : new Set(r.proposti)));
         const fuori = (r.portatori_proposti ?? []).filter((p) => p.tipo !== "pg");
         setAltri(fuori); setAltriScelti(new Set(fuori.map((p) => `${p.tipo}:${p.id}`)));
@@ -77,6 +82,9 @@ export function TempoWin() {
   const secondi = Math.round(Number(quanto) * (UNITA.find((u) => u.key === unita)?.secondi ?? 1));
   const valido = Number.isFinite(secondi) && secondi > 0 && chi.size + altriScelti.size > 0 && ctx != null;
   const tutti = list.length > 0 && chi.size === list.length;
+  const alTavolo = proposti.length === chi.size && proposti.every((id) => chi.has(id));
+  const perche = origine === "sessione" ? "i PG presenti nella sessione in corso"
+    : "i PG del gruppo che contano nel tempo (la sessione non dice chi è al tavolo)";
 
   function toggle(id: number) {
     setChi((prev) => { const s = new Set(prev); if (s.has(id)) s.delete(id); else s.add(id); return s; });
@@ -112,6 +120,10 @@ export function TempoWin() {
             <button type="button" className="btn ghost tv-mini" onClick={() => setChi(tutti ? new Set() : new Set(list.map((c) => c.id)))}>
               {tutti ? "Nessuno" : "Tutti"}
             </button>
+            {proposti.length > 0 && (
+              <button type="button" className="btn ghost tv-mini" disabled={alTavolo} onClick={() => setChi(new Set(proposti))}
+                title={`Di nuovo la scelta di partenza: ${perche} (D510)`}>Al tavolo</button>
+            )}
             {list.map((c) => (
               <label key={c.id} className={`chip ${chi.has(c.id) ? "violet" : "muted"} ms-tempo-pg`} title={`${c.name} · Lv ${n(c.level)} · HP ${nRes(c.hp)} / ${n(c.hp_max)} · ${chi.has(c.id) ? "il tempo passa per lui (clic: togli)" : "escluso (clic: includi)"}`}>
                 <input type="checkbox" className="sr-only" aria-label={c.name} checked={chi.has(c.id)} onChange={() => toggle(c.id)} />
@@ -154,6 +166,7 @@ export function TempoWin() {
             <button type="button" className="btn primary" disabled={busy || !valido} onClick={avanza}
               title={chi.size ? undefined : "Scegli almeno un personaggio"}>{busy ? "Passa…" : "Fai passare il tempo"}</button>
           </div>
+          <ViaggioProposta disabled={busy} onOre={(h) => { setQuanto(String(h)); setUnita("h"); }} />
           {scelto && (
             <p className="footnote" title={regole(scelto, turno)}>
               {scelto.rigenerazioni.length
