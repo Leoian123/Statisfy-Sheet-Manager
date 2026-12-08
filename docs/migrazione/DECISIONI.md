@@ -7871,6 +7871,63 @@ precisioni ed evasioni vere della scheda; l'EXP oltre il 100% fa salire di livel
   precisione/evasione un PG conta come prima.
 - Test: `test_d502_status_scontro.py`, `test_d502_dai_exp.py`, `test_d502_libreria.py`, `test_d502_stima.py`.
 
+## D506 — Lo scontro dopo il tavolo: stordire, la vista dei nemici, gli oggetti, il bilanciamento
+
+Dal tavolo simulato del 7 dicembre (Supervisor: lo scontro): non c'era un colpo non letale, chi fuggiva dava EXP, il
+giocatore non sapeva quanto colpiva né come stava il nemico, gli oggetti si usavano come abilità pagando il Mana e
+il loro effetto era la formula di chi li usava; i numeri del bilanciamento erano sparsi. Risposte dell'utente dell'8/12
+(«Risposte dell'8 dicembre» e «Dettagli decisi l'8 dicembre» in `reports/Tavolo/2026-12-07 Prima serata/
+punti-aperti.md`): tutti e sei i pezzi.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0121).**
+
+- **«Per stordire».** Ogni azione (armi e magie) ha la spunta «Per stordire» (`stordire` in azione e anteprima). Il
+  colpo che porterebbe il bersaglio a 0 lo lascia a 0 Vita, vivo, con lo status di base «Privo di sensi» (flag nuovo
+  `privo_di_sensi`, con `salta_turno` e `termina_con_scontro`: finisce con lo scontro, D51, o quando il Master lo
+  toglie). Un pezzo, non un'eccezione: lo status è una voce del catalogo che il motore trova per flag
+  (`engine.stordisce`, prima di `check_death`); se il catalogo non lo ha, il colpo abbatte come sempre.
+- **Catturato, arreso, fuggito.** Alla chiusura chi è ancora privo di sensi parte «catturato» (`esito` in
+  `ricompense.nemici`); il Master lo cambia nella finestra di chiusura (abbattuto, catturato, si è arreso, fuggito).
+  Catturato e arreso valgono come abbattuto (EXP piena, la borsa nel bottino); fuggito vale `exp_fuggiti_fattore`,
+  che ha seme 0 (D430 diceva 0,5: la revisione lo porta a 0 solo se era ancora il seme).
+- **La vista dei nemici.** La probabilità di colpire è sempre accanto al danno (`colpire` nell'anteprima, per
+  bersaglio, `rules.soglia_colpire`). La Vita di chi non si vede in cifre è una barra a occhio (`vita_pct`, il mezzo
+  della fascia) e la parola della fascia. Le fasce sono dati del Master (tabella `fascia_vita`, `GET/PUT
+  /api/fasce-vita`): una fascia vale sopra la sua soglia, quella a 100 a vita piena, a 0 si è «A terra»; si scrivono
+  tutte insieme e il server rifiuta soglie ripetute o senza 0 e 100. Il seme sono le tre di D371 (Illeso,
+  Ferito sopra il 50, Gravemente ferito), con la soglia della vecchia regola `stato_grave_sotto`, che sparisce. Le
+  cifre restano della visione (D354): la rivelazione del Master o un'abilità come Analisi.
+- **Il comando «Oggetti».** Nello scontro gli usi degli oggetti stanno sotto «Oggetti» (non più fra le abilità):
+  costano l'azione dell'abilità dell'uso e, se consuma, la copia; non il Mana, a meno che l'Uso lo dica («paga i
+  costi dell'abilità», colonna `uso_costo`). Il bersaglio è quello dell'abilità, anche un alleato.
+- **L'effetto fisso.** L'Uso ha un «numero fisso» (`uso_valore`): prende il posto delle formule degli effetti con un
+  numero (danno, cura, scudo, risorsa, status), anche nei figli, con lo stesso tipo di danno; vuoto = le formule su
+  chi lo usa. Si scrive nella scheda dell'oggetto, accanto a grado e cariche.
+- **La scheda «Bilanciamento».** Nelle regole del Master: l'esponente della rarità (`esponente_rarita`, seme 3, i
+  numeri di oggi), colpire minimo e massimo, critico, danni degli incantesimi, creature, taglie ed EXP (`gruppo`
+  nelle regole) e le fasce della Vita. Cambiare l'esponente riscrive `molt_creatura` di tutta la scala (grado ^
+  esponente): un punto solo.
+- Revisione 0121: lo status, la tabella `fascia_vita` (stato del gioco fuori dal catalogo JSON), le due colonne
+  dell'oggetto, la regola dei fuggiti; all'indietro tutto torna, con `stato_grave_sotto` dalla fascia di mezzo.
+- Test: `test_d506_scontro.py`.
+
+**Da confermare**
+
+- **Le parole delle fasce.** Ho tenuto quelle di D371 («Gravemente ferito», non «Grave» delle risposte): si cambiano
+  nella scheda, senza codice.
+- **La barra a occhio.** Il giocatore vede il mezzo della fascia, non la frazione vera (che direbbe le cifre).
+  Alternativa: la barra piena fino alla soglia di sopra. Cambiarla è una riga (`engine.vita_a_occhio`).
+- **L'azione degli oggetti.** L'uso costa l'azione della sua abilità (di solito la principale; una pozione «rapida»
+  scritta come azione bonus costa la bonus). Alternativa: sempre l'azione principale, ignorando l'abilità. Reversibile.
+- **Gli oggetti di prima non pagano più il Mana.** La revisione li crea con «paga i costi» spento, come dice la
+  risposta; chi deve pagare va spuntato a mano.
+- **L'esponente riscrive tutta la scala.** Un moltiplicatore scritto a mano su una rarità si perde cambiando
+  l'esponente. Alternativa: l'esponente vale solo per le rarità che hanno ancora il valore di prima.
+- **Il numero fisso vale per tutti gli effetti** dell'abilità dell'uso (un'abilità che cura e danneggia userebbe lo
+  stesso numero). Alternativa: un numero per effetto, più dati da scrivere.
+- **Stordire non vale su sé stessi** e non distingue armi e magie (tutte le azioni con bersaglio); un'evocazione o un
+  bersaglio senza portatore resta privo di sensi solo nello scontro.
+
 ## D505 — La sessione che resta aperta e il link di rientro
 
 Dal tavolo simulato del 7 dicembre (registro, turni 158 e 162): il token durava 12 ore e il Master e il giocatore sono

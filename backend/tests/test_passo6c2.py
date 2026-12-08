@@ -309,7 +309,7 @@ def test_control_statuses_stay_and_bond_and_taunt_end_with_the_fight(client, mas
         status.crea(db, "Provocato a morte", parent_id=status.id_di(db, "Provocato"))
         assert status.ha_flag(db, status.id_di(db, "Provocato a morte"), "termina_con_scontro")
         assert [d["nome"] for d in status.definizioni(db) if "termina_con_scontro" in d["flags"]] == [
-            "Provocato", "Legame", "Provocato a morte"]
+            "Provocato", "Legame", "Privo di sensi", "Provocato a morte"]  # D506: privo di sensi fino alla fine
         db.commit()
     dai(client, master, "Provocato a morte", durata_s=600)        # dati dal Master prima dello scontro
     dai(client, master, "Sonno", i=2, durata_s=600)

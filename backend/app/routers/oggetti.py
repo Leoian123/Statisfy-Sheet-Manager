@@ -238,6 +238,9 @@ class UsoIn(Corpo):
     vale_se: Literal[oggetti.STATI] | None = None  # type: ignore[valid-type]
     cariche: int | None = Field(None, ge=1, le=oggetti.CARICHE_MAX)
     ricarica_s: float | None = Field(None, ge=1, le=oggetti.RICARICA_MAX_S, allow_inf_nan=False)
+    # D506: il numero fisso dell'effetto («cura 80») al posto delle formule dell'abilità; vuoto = le formule
+    valore: float | None = Field(None, ge=0, le=oggetti.VALORE_USO_MAX, allow_inf_nan=False)
+    costo: bool = False  # D506: usarlo paga i costi dell'abilità; no = l'azione e la copia
 
 
 class ComportamentiIn(Corpo):

@@ -123,6 +123,7 @@ class ActionIn(_ConAbilita):
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     forza: bool = False
+    stordire: bool = False  # D506: l'attacco «per stordire» (armi e magie): chi arriva a 0 resta privo di sensi
 
 
 class PreviewIn(_ConAbilita):
@@ -133,6 +134,7 @@ class PreviewIn(_ConAbilita):
     nodi: list[int] = Nodi
     grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437
     bersagli: list[str] = Field(default_factory=list, max_length=20)
+    stordire: bool = False  # D506
 
 
 class ReactIn(BaseModel):
@@ -776,7 +778,7 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     abilita, _, par, _ = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
                                             data.grado_lancio)
     azione = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": user.role == "master",
-              **({"uso": par["_uso"]} if par else {})}
+              "stordire": data.stordire, **({"uso": par["_uso"]} if par else {})}
     avviso = None
     try:
         p = E.preview(state, azione)
@@ -815,7 +817,8 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
                                             data.grado_lancio)
     vite = _vite(state, data.bersagli)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
-                                 "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
+                                 "forza": data.forza, "stordire": data.stordire,  # D506
+                                 **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
     _azione_fatta(db, state, data.attore)
     _tocca(db, state, data.attore, data.bersagli)
     u = None
@@ -1362,6 +1365,8 @@ class NemicoIn(BaseModel):
     inerme: bool = False
     fuggito: bool | None = Field(None, description="D430: fuggito (dà la parte `exp_fuggiti_fattore`); "
                                  "vuoto = come dice lo scontro (uscito senza essere a terra)")
+    # D506: abbattuto, catturato, arreso (come abbattuto) o fuggito; vuoto = come dice lo scontro (o `fuggito`)
+    esito: Literal["abbattuto", "catturato", "arreso", "fuggito"] | None = None
 
 
 class BottinoIn(BaseModel):

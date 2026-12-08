@@ -152,7 +152,7 @@ export function Scontro() {
 
       <div className={`b1-layout${showLog ? " with-log" : ""}`}>
         <BattleB1 battle={b} busy={busy} actor={actor} sel={sel} setSel={setSel} canEnd={canEnd}
-          onAct={(ab, tg, tiri, forza, nodi, grado) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
+          onAct={(ab, tg, tiri, forza, nodi, grado, stordire) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onImprovvisa={(d, tg, tiri, forza) => actor ? run(() => battleApi.actImp(b.id, b.version, actor.id, d, tg, tiri, forza)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onEndTurn={() => run(() => battleApi.endTurn(b.id, b.version))}

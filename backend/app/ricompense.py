@@ -14,6 +14,12 @@ sessione e l'ora di gioco): la lettura della sessione la racconta (app/racconto.
 della Forgia ancora aperto chiude anche l'incontro, così l'EXP non si dà due volte; se l'incontro è già chiuso (l'EXP
 l'ha data la Forgia) lo scontro dà solo il bottino.
 
+**D506** (tavolo simulato del 7 dicembre, risposte dell'8 dicembre): **catturato o arreso vale come abbattuto, chi
+fugge non dà EXP** (la regola `exp_fuggiti_fattore` ha il seme 0). Ogni nemico ha un **esito** (`ESITI`): abbattuto
+(a terra), catturato (chi chiude lo scontro privo di sensi, colpito «per stordire»: parte già così), arreso, fuggito
+(uscito in piedi), oppure nessuno (ancora in piedi). Il Master lo cambia alla chiusura. Il bottino viene dalle borse
+degli abbattuti e dei catturati o arresi.
+
 Nessuna funzione qui fa `commit`.
 """
 from __future__ import annotations
@@ -32,6 +38,9 @@ from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
 
 MODI = tuple(rules.EXP_MODES)  # «intera», «divisa»
+# D506: come finisce un nemico. I primi tre valgono come abbattuto; «fuggito» vale la regola `exp_fuggiti_fattore`
+ESITI = ("abbattuto", "catturato", "arreso", "fuggito")
+VINTI = frozenset(("abbattuto", "catturato", "arreso"))
 
 
 class RicompensaNonValida(ValueError):
@@ -123,10 +132,25 @@ def nemici(db: Session, s: Scontro) -> list[dict]:
         if cb.get("lato") == "alleati" or cb.get("padrone"):
             continue
         lv, rar = _livello_rarita(db, cb)
-        out.append({"cid": cb["id"], "nome": cb.get("nome") or cb["id"], "livello": lv, "rarita": rar,
-                    "sconfitto": not cb.get("vivo", True), "uscito": bool(cb.get("uscito")),
-                    "creatura_id": ST.portatore_di(cb).get("creatura_id")})
+        n = {"cid": cb["id"], "nome": cb.get("nome") or cb["id"], "livello": lv, "rarita": rar,
+             "sconfitto": not cb.get("vivo", True), "uscito": bool(cb.get("uscito")),
+             "privo_di_sensi": bool(cb.get("privo_di_sensi")) and cb.get("vivo", True),
+             "creatura_id": ST.portatore_di(cb).get("creatura_id")}
+        n["esito"] = esito_di(n)
+        out.append(n)
     return out
+
+
+def esito_di(n: dict) -> str | None:
+    """D506: come lo scontro dice che è finito un nemico: abbattuto (a terra), catturato (privo di sensi alla
+    chiusura), fuggito (uscito in piedi), altrimenti nessuno (ancora in piedi)."""
+    if n["sconfitto"]:
+        return "abbattuto"
+    if n.get("privo_di_sensi"):
+        return "catturato"
+    if n["uscito"]:
+        return "fuggito"
+    return None
 
 
 def _fuggito(n: dict) -> bool:
@@ -135,20 +159,27 @@ def _fuggito(n: dict) -> bool:
 
 
 def _contati(db: Session, s: Scontro, scelti: list[dict] | None) -> list[dict]:
-    """I nemici che danno EXP: senza scelta quelli sconfitti e quelli fuggiti (D430: una parte, regola
-    `exp_fuggiti_fattore`); con la scelta del Master [{cid, inerme, fuggito?}] quelli (fuggito, se non detto, come lo
-    dice lo scontro)."""
+    """I nemici che danno EXP: senza scelta quelli con un esito (D506: abbattuti, catturati, fuggiti; i fuggiti con la
+    regola `exp_fuggiti_fattore`, 0 nel seme); con la scelta del Master [{cid, inerme, esito?, fuggito?}] quelli, con
+    l'esito scritto (D506) o, se non detto, con «fuggito» (D430) o come lo dice lo scontro."""
     tutti = {n["cid"]: n for n in nemici(db, s)}
     if scelti is None:
-        return [{**n, "inerme": False, "fuggito": _fuggito(n)} for n in tutti.values()
-                if n["sconfitto"] or _fuggito(n)]
+        return [{**n, "inerme": False, "fuggito": n["esito"] == "fuggito"} for n in tutti.values()
+                if n["esito"] is not None]
     out = []
     for x in scelti:
         n = tutti.get(str(x.get("cid")))
         if n is None:
             raise RicompensaNonValida(f"«{x.get('cid')}» non è un nemico di questo scontro.")
-        fuggito = _fuggito(n) if x.get("fuggito") is None else bool(x.get("fuggito"))
-        out.append({**n, "inerme": bool(x.get("inerme")), "fuggito": fuggito})
+        esito = x.get("esito")
+        if esito is not None and esito not in ESITI:
+            raise RicompensaNonValida(f"L'esito di un nemico è uno fra {', '.join(ESITI)}.")
+        if esito is None:
+            if x.get("fuggito") is not None:
+                esito = "fuggito" if x.get("fuggito") else (n["esito"] if n["esito"] in VINTI else "abbattuto")
+            else:
+                esito = n["esito"] or "abbattuto"
+        out.append({**n, "inerme": bool(x.get("inerme")), "esito": esito, "fuggito": esito == "fuggito"})
     return out
 
 
@@ -178,7 +209,9 @@ def _bottino_disponibile(db: Session, s: Scontro) -> list[dict]:
     creatura_id}}]."""
     out = []
     for n in nemici(db, s):
-        e = db.get(CreaturaIstanza, n["creatura_id"]) if n["sconfitto"] and n["creatura_id"] else None
+        # D506: anche chi è catturato (privo di sensi alla chiusura) lascia la sua borsa
+        vinto = n["sconfitto"] or n["esito"] == "catturato"
+        e = db.get(CreaturaIstanza, n["creatura_id"]) if vinto and n["creatura_id"] else None
         if e is None:
             continue
         for x in oggetti.di(db, e):
@@ -220,7 +253,8 @@ def anteprima(db: Session, s: Scontro, *, modo: str = "intera", scelti: list[dic
             "exp_gia_data": _exp_gia_data(db, s), "modo": modo,
             "nemici": [{**n, "contato": n["cid"] in ids_contati,
                         "inerme": next((c["inerme"] for c in contati if c["cid"] == n["cid"]), False),
-                        "fuggito": next((c["fuggito"] for c in contati if c["cid"] == n["cid"]), _fuggito(n))}
+                        "fuggito": next((c["fuggito"] for c in contati if c["cid"] == n["cid"]), _fuggito(n)),
+                        "esito": next((c["esito"] for c in contati if c["cid"] == n["cid"]), n["esito"])}
                        for n in nemici(db, s)],
             "exp": righe_exp(db, pcs, contati, modo),
             "bottino": _bottino_disponibile(db, s),

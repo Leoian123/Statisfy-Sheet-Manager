@@ -83,10 +83,12 @@ MODIFICATORI = (
 # D391: `backlash_<fascia>` = lo status che il motore applica a chi lancia quando il backlash avviene, per fascia.
 # `fermo_nel_tempo` (D471, revisione 0108): chi lo porta non vive tempo (app/presenti.py); lo status di base del flag
 # è quello che il Master concede con un clic e che arriva da sé oltre lo scarto massimo.
+# `privo_di_sensi` (D506, revisione 0121): lo status di base del flag è quello che il motore applica a chi, colpito
+# «per stordire», arriva a 0 (engine.stordisce): resta vivo a 0 HP; alla chiusura parte «catturato».
 FLAG_FASCE_BACKLASH = tuple(rules.FLAG_FASCIA + k for k in rules.BACKLASH_FASCE)
 FLAG_INTERNI = ("invisibilita", "valore_negativo", "termina_con_scontro", "persiste_alla_morte", "malus_morte",
                 "bonus_morte", "rimosso_dal_riposo", "avvisa_scadenza", "non_dissolvibile", "maledizione",
-                "legame_permanente", "fermo_nel_tempo", *FLAG_FASCE_BACKLASH)
+                "legame_permanente", "fermo_nel_tempo", "privo_di_sensi", *FLAG_FASCE_BACKLASH)
 FLAG_STATUS = MODIFICATORI + FLAG_INTERNI
 # I comportamenti (D112, D113): flag che dicono che cosa succede a chi porta lo status (o a chi possiede un'abilità
 # passiva che ne porta uno). L'editor degli status li mostra a parte dagli altri flag (`flags[].modificatore`).
@@ -97,7 +99,7 @@ COMPORTAMENTI = catalogo.COMPORTAMENTI
 # `malus_morte` e `bonus_morte` (D50): i due status che la morte di un PG applica dopo la pulizia.
 # D391: le fasce del backlash (`FLAG_FASCE_BACKLASH`): lo status di base del flag è quello che il lancio applica.
 FLAG_DI_BASE = ("scudo", "salvavita", "legame", "riflesso", "rivelato", "stat_mod", "malus_morte", "bonus_morte",
-                "fermo_nel_tempo", *FLAG_FASCE_BACKLASH)
+                "fermo_nel_tempo", "privo_di_sensi", *FLAG_FASCE_BACKLASH)
 
 # Valori di partenza del catalogo, per i DB di sviluppo e di test ricreati da zero: gli stessi che la revisione 0008
 # scrive nei DB esistenti. È l'elenco che fino al passo 5 stava in status_catalog.py (STATUS), copiato com'era: qui è

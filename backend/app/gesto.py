@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from . import engine as E
 from . import improvvisati as IMP
-from . import classi, creature, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
+from . import classi, creature, fasce_vita, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
@@ -106,6 +106,7 @@ def _ridotta(voce: dict, lettore: visione.Lettore, p: PM.Portatore, soglia: floa
     if g["vita"] < visione.ESATTO:
         if g["vita"] >= visione.MINIMO:
             out["stato_vita"] = E.stato_vita(voce["hp"], voce["hp_max"], soglia)
+            out["vita_pct"] = E.vita_a_occhio(voce["hp"], voce["hp_max"], soglia)  # D506
         out["hp"] = out["hp_max"] = None
     return out
 
@@ -146,7 +147,7 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
     else:
         oss = guarda if master else osservatore(db, user, come)
         padrone = oss.owner_id if master else user.id
-        lettore, soglia = visione.Lettore(db, oss), regole.stato_grave_sotto(db)
+        lettore, soglia = visione.Lettore(db, oss), fasce_vita.per_motore(db)  # D506
         suoi = [v for p, v in tutte if isinstance(p, Character) and p.owner_id == padrone]
         voci = [v if isinstance(p, Character) and p.owner_id == padrone else _ridotta(v, lettore, p, soglia)
                 for p, v in tutte]

@@ -110,7 +110,7 @@ ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazion
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
 FUORI = frozenset((
-    "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "characters", "npcs", "issues", "forge_entries", "scontri",
+    "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "characters", "npcs", "issues", "forge_entries", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
     "mappa_persone", "legami_impostazioni", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",

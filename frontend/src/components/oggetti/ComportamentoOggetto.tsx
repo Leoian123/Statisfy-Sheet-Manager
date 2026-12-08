@@ -52,21 +52,26 @@ function Editor({ dati, ogg, busy, fai }: {
     ricarica: o.uso?.ricarica_s != null ? String(o.uso.ricarica_s / 3600).replace(".", ",") : "",
     // D166: vuoto = indossato se l'oggetto si indossa, altrimenti posseduto
     quando: (o.uso?.vale_se ?? (o.slot.length ? "indossato" : "posseduto")) as ValeSe,
+    // D506: il numero fisso al posto delle formule («cura 80») e se l'uso paga i costi dell'abilità
+    valore: o.uso?.valore != null ? String(o.uso.valore).replace(".", ",") : "", costo: !!o.uso?.costo,
   });
   const [m, setM] = useState(() => daOgg(ogg));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const grado = gradoUso(m.grado);
   const car = caricheUso(m.cariche, m.ricarica);
+  const valore = m.valore.trim() === "" ? null : Number(m.valore.replace(",", "."));
+  const valoreOk = valore === null || (Number.isFinite(valore) && valore >= 0 && valore <= 1e9);
   const guasto = erroreStatistiche(m.stat, statCat) || erroreConcessioni(m.conc, cat)
     || (m.uso && grado === undefined ? `Uso: il grado è un intero da 1 a ${GRADO_USO_MAX}, oppure vuoto (1).` : null)
-    || (m.uso && typeof car === "string" ? car : null);
+    || (m.uso && typeof car === "string" ? car : null)
+    || (m.uso && !valoreOk ? "Uso: il numero fisso è un numero da 0 in su, oppure vuoto (le formule dell'abilità)." : null);
 
   async function salva() {
     if (guasto) return;
     const r = await fai(() => oggettiApi.comportamenti(ogg.id, {
       statistiche: righeStatDa(m.stat), concessioni: righeConcDa(m.conc),
       uso: m.uso ? { abilita_id: Number(m.uso), grado: grado ?? null, consuma: m.consuma, vale_se: m.quando,
-                     ...(typeof car === "object" ? car : {}) } : null,
+                     ...(typeof car === "object" ? car : {}), valore, costo: m.costo } : null,
     }));
     if (!r) return;
     const salvato = r.oggetti.find((o) => o.id === ogg.id);
@@ -111,6 +116,14 @@ function Editor({ dati, ogg, busy, fai }: {
               <input className="input md-val" inputMode="numeric" value={m.cariche} placeholder="—" disabled={busy} aria-label="Uso: cariche di ogni copia"
                      title="La carica sull'istanza: quante cariche ha ogni copia; senza cariche non si usa finché non tornano. Un oggetto con le cariche non si impila: ogni copia ha le sue. Vuoto = nessuna"
                      style={{ width: 72 }} onChange={(e) => set({ cariche: e.target.value })} />cariche
+            </label>
+            <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>numero fisso
+              <input className="input md-val" inputMode="decimal" value={m.valore} placeholder="—" disabled={busy} aria-label="Uso: numero fisso"
+                     title="D506: un numero al posto delle formule dell'abilità («cura 80»): danno, cura, scudo o risorsa valgono questo, senza le statistiche di chi lo usa. Vuoto = le formule"
+                     style={{ width: 72 }} onChange={(e) => set({ valore: e.target.value })} />
+            </label>
+            <label className="ab-check small" title="D506: senza, l'uso costa solo l'azione del turno (e la copia, se consuma), non il Mana né altro; con, paga i costi dell'abilità">
+              <input type="checkbox" checked={m.costo} disabled={busy} onChange={(e) => set({ costo: e.target.checked })} /> paga i costi dell'abilità
             </label>
             {m.cariche.trim() && (
               <label className="small muted" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>tornano in

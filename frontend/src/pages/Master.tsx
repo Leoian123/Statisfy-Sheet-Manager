@@ -7,12 +7,14 @@ import { insightApi, type Regola } from "../api/pgAbilita";
 import type { Campaign, Issue, Npc, Trust } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
+import { Bilanciamento } from "../components/Bilanciamento";
 import { SceltaVoce } from "../components/ClassiRazzaPersonaggio";
 import { DevozioniPng } from "../components/Devozioni";
 import { FasceBacklashWin } from "../components/FasceBacklash";
 import { TitoliClassiPng } from "../components/TitoliClassiPng";
 import { LegamiWin } from "../components/LegamiGestione";
 import { RaccontoSessione } from "../components/RaccontoSessione";
+import { Tabs } from "../components/Tabs";
 import { TempoWin } from "../components/TempoWin";
 import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -132,9 +134,11 @@ function CampaignWin({ campaign, setCampaign, npcCount }: { campaign: Campaign; 
   );
 }
 
-/** Le regole sì/no e a scala del Master (app/regole.py): una riga per regola, la spiegazione al passaggio. */
+/** Le regole sì/no e a scala del Master (app/regole.py): una riga per regola, la spiegazione al passaggio. D506: la
+ *  scheda «Bilanciamento» con i numeri che bilanciano il gioco e le fasce della vita. */
 function RegoleWin() {
   const [regole, setRegole] = useState<Regola[] | null>(null);
+  const [scheda, setScheda] = useState<"tavolo" | "bilanciamento">("tavolo");
   const { busy, error, run } = useBusy();
   useEffect(() => {
     let alive = true;
@@ -143,6 +147,7 @@ function RegoleWin() {
   }, [run]);
   const si_no = (regole ?? []).filter((r) => r.si_no);
   const scala = (regole ?? []).filter((r) => r.scala);
+  const bilanciamento = (regole ?? []).filter((r) => r.gruppo === "bilanciamento");
   async function cambia(r: Regola, valore: number) {
     const res = await run(() => insightApi.imposta(r.chiave, valore));
     // D419: il server ritorna solo la regola cambiata
@@ -152,6 +157,9 @@ function RegoleWin() {
   return (
     <Win title="Regole del tavolo">
       <InlineError message={error} />
+      <Tabs label="Regole" active={scheda} onChange={setScheda}
+        tabs={[{ key: "tavolo", label: "Tavolo" }, { key: "bilanciamento", label: "Bilanciamento", count: bilanciamento.length }]}>
+      {scheda === "bilanciamento" ? <Bilanciamento regole={bilanciamento} busy={busy} onCambia={cambia} /> : (
       <div className="stack" style={{ gap: 6 }}>
         {si_no.map((r) => (
           <label key={r.chiave} className="ab-check small" title={r.descrizione}>
@@ -167,6 +175,8 @@ function RegoleWin() {
           </label>
         ))}
       </div>
+      )}
+      </Tabs>
     </Win>
   );
 }

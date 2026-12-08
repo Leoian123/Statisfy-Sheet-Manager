@@ -426,8 +426,10 @@ STATUS_BACKLASH = ("Backlash minore", "Backlash moderato", "Backlash maggiore", 
 STATUS_APOTEOSI = ("Apoteosi",)
 # D471 (revisione 0108): lo status di chi è fermo nel tempo
 STATUS_TEMPO = ("Fermo nel tempo",)
+# D506 (revisione 0121): chi è colpito «per stordire» resta a 0 Vita, privo di sensi
+STATUS_D506 = ("Privo di sensi",)
 # gli status che il seed aggiunge dopo il catalogo di partenza del motore (D341, D344, D391, 0096, 0108)
-STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO
+STATUS_AGGIUNTI = STATUS_MALEDIZIONI + STATUS_FAMIGLI + STATUS_BACKLASH + STATUS_APOTEOSI + STATUS_TEMPO + STATUS_D506
 ABILITA_PASSO9 = ("Re dei Giochi", "All In")
 # Il miracolo di partenza (D16, D61): «Cura», di Luxor. Lo crea il seed, e la revisione 0022 nei DB esistenti
 MIRACOLI_SEED = ("Cura",)

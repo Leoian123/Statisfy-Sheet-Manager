@@ -1,9 +1,11 @@
 /* D408: la chiusura di uno scontro con l'EXP e il bottino. Si apre per il Master appena lo scontro è chiuso: l'EXP
    per i nemici contati (di partenza i caduti; il Master toglie o aggiunge e segna gli inermi, che danno metà), intera o
-   divisa, e il bottino nelle borse dei nemici caduti, dato ai PG al tavolo (D406). Una volta sola. */
+   divisa, e il bottino nelle borse dei nemici caduti, dato ai PG al tavolo (D406). Una volta sola.
+   D506: ogni nemico ha il suo esito (abbattuto, catturato — chi è privo di sensi alla chiusura —, si è arreso,
+   fuggito), che il Master cambia: catturato e arreso valgono come abbattuto, fuggito non dà EXP. */
 import { useEffect, useRef, useState } from "react";
 import { errorText } from "../../api/client";
-import { ricompenseApi, type AnteprimaRicompense } from "../../api/scontri";
+import { ESITI_NEMICO, ricompenseApi, type AnteprimaRicompense, type EsitoNemico } from "../../api/scontri";
 import { InlineError, Loading } from "../Status";
 import "../../styles/forge.css";
 
@@ -15,6 +17,7 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
   const [pv, setPv] = useState<AnteprimaRicompense | null>(null);
   const [contati, setContati] = useState<Record<string, boolean>>({});
   const [inermi, setInermi] = useState<Record<string, boolean>>({});
+  const [esiti, setEsiti] = useState<Record<string, EsitoNemico | "">>({});
   const [a, setA] = useState<Record<number, number | "">>({});  // istanza_id → PG (vuoto: resta dov'è)
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,11 +32,12 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
       if (!alive) return;
       setPv(r);
       setContati((c) => (Object.keys(c).length ? c : Object.fromEntries(r.nemici.map((n) => [n.cid, n.contato]))));
+      setEsiti((c) => (Object.keys(c).length ? c : Object.fromEntries(r.nemici.map((n) => [n.cid, n.esito ?? ""]))));
     }).catch((e) => { if (alive) setErr(errorText(e)); });
     return () => { alive = false; };
   }, [sid, modo]);
 
-  const cambiati = !!pv && pv.nemici.some((n) => !!contati[n.cid] !== n.contato || !!inermi[n.cid]);
+  const cambiati = !!pv && pv.nemici.some((n) => !!contati[n.cid] !== n.contato || !!inermi[n.cid] || (esiti[n.cid] || null) !== (n.esito ?? null));
 
   async function conferma() {
     if (!pv) return;
@@ -42,7 +46,7 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
     try {
       const r = await ricompenseApi.assegna(sid, {
         modo, exp: !pv.exp_gia_data,
-        nemici: pv.nemici.filter((n) => contati[n.cid]).map((n) => ({ cid: n.cid, inerme: !!inermi[n.cid] })),
+        nemici: pv.nemici.filter((n) => contati[n.cid]).map((n) => ({ cid: n.cid, inerme: !!inermi[n.cid], ...(esiti[n.cid] ? { esito: esiti[n.cid] as EsitoNemico } : {}) })),
         bottino: pv.bottino.filter((x) => a[x.istanza_id]).map((x) => ({ a: Number(a[x.istanza_id]), istanza_id: x.istanza_id })),
       });
       ref.current?.close();
@@ -78,8 +82,18 @@ export function ChiusuraScontro({ sid, onDone }: { sid: number; onDone: (messagg
                       title={n.sconfitto ? "Caduto" : n.uscito ? "Fuggito" : "Ancora in piedi"}>
                       <label className="ab-check"><input type="checkbox" checked={!!contati[n.cid]}
                         onChange={(e) => setContati({ ...contati, [n.cid]: e.target.checked })} /> {n.nome}</label>
-                      <span className="xs muted">Lv {n.livello} · {n.rarita}{n.sconfitto ? "" : n.uscito ? " · fuggito" : " · in piedi"}</span>
+                      <span className="xs muted">Lv {n.livello} · {n.rarita}</span>
                       <span className="spacer" />
+                      <select className="input xs" style={{ width: "auto", padding: "2px 6px" }} aria-label={`Come è finito ${n.nome}`}
+                        title="Catturato e arreso valgono come abbattuto; fuggito non dà EXP" value={esiti[n.cid] ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value as EsitoNemico | "";
+                          setEsiti({ ...esiti, [n.cid]: v });
+                          if (v) setContati({ ...contati, [n.cid]: true });
+                        }}>
+                        <option value="">in piedi</option>
+                        {ESITI_NEMICO.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}
+                      </select>
                       <label className="ab-check xs" title="Un bersaglio inerme o inattivo dà metà EXP">
                         <input type="checkbox" checked={!!inermi[n.cid]} disabled={!contati[n.cid]}
                           onChange={(e) => setInermi({ ...inermi, [n.cid]: e.target.checked })} /> inerme</label>

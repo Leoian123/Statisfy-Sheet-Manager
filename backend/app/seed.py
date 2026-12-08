@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -312,6 +312,8 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # D476, D477 (revisione 0109): l'etichetta «Non-morto» e ciò che «Vesti di Stoffa» e «Mazza Benedetta» danno. Per
     # ultimo, come nei DB migrati
     etichette.assicura_seed(db)
+    # D506 (revisione 0121): lo status «Privo di sensi» e le fasce della vita. Per ultimo, come nei DB migrati
+    fasce_vita.assicura_seed(db)
     db.commit()
 
 

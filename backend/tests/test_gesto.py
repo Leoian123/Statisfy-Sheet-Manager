@@ -201,7 +201,8 @@ def test_d243_a_player_sees_name_and_level_band_of_an_adversary(client, master):
              if e["tipo"] == "creatura" and e["id"] == eid)
     # D371: in più la vita a parole (illeso) e i gradi con cui la vede (`vista`)
     assert b == {"tipo": "creatura", "id": eid, "nome": b["nome"], "livello": None, "fascia": [60, 119], "sotto": "",
-                 "hp": None, "hp_max": None, "stato_vita": "Illeso", "vista": {"entita": 2, "livello": 2, "vita": 2}}
+                 "hp": None, "hp_max": None, "stato_vita": "Illeso", "vita_pct": 100,  # D506: la barra a occhio
+                 "vista": {"entita": 2, "livello": 2, "vita": 2}}
     m = next(e for e in client.get("/api/gesto/entita", headers=master).json()["bersagli"]
              if e["tipo"] == "creatura" and e["id"] == eid)
     assert m["livello"] == 80 and m["hp"] > 0

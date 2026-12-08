@@ -29,10 +29,15 @@ Le regole:
   livello di differenza aggiunge o toglie `exp_per_livello` (seed 1), fra `exp_minimo` (0) e `exp_massimo` (10); un
   bersaglio inerme o inattivo vale `exp_inermi_fattore` (0,5); dal livello `exp_scalino1_livello` (10) ogni guadagno
   vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25); un nemico
-  fuggito vale `exp_fuggiti_fattore` (0,5, D430). Li legge `exp` e li usa `rules.exp_gain`.
+  fuggito vale `exp_fuggiti_fattore` (D506: 0, chi fugge non dà EXP; era 0,5 con D430). Li legge `exp` e li usa
+  `rules.exp_gain`.
 - `fusione_fonti_base` (seed 2, D446): quante fonti fonde un personaggio senza la capacità «fusione_ampia».
-- `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
-  questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
+- La vita vista a parole (D371) non è più la regola `stato_grave_sotto`: sono le fasce del Master (D506, revisione
+  0121, app/fasce_vita.py).
+- `esponente_rarita` (seed 3, D506): il moltiplicatore delle creature di ogni rarità è grado ^ esponente. Cambiarlo
+  riscrive `molt_creatura` di tutta la scala (app/rarita.py, `applica_esponente`): un punto solo.
+- **Il bilanciamento** (D506): le regole di `BILANCIAMENTO` stanno nella scheda «Bilanciamento» delle regole del
+  Master (`gruppo`), con le fasce della vita.
 - **Le costanti diventate dati (D461, revisione 0106)**: `turno_secondi` (6), i valori del motore per chi non li
   scrive (`motore_precisione` 75, `motore_evasione` 10, `motore_critico` 5, `motore_blocco`, `motore_difesa`,
   `motore_difesa_magica` 0, `motore_molt_fisico`, `motore_molt_magico` 1, `motore_iniziativa` 10, `motore_arma_min` e
@@ -54,7 +59,7 @@ RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
 PREFISSO_CRESCITA = "crescita_"
 PREFISSO_VISIONE = "visione_partenza_"
-STATO_GRAVE_SOTTO = "stato_grave_sotto"
+ESPONENTE_RARITA = "esponente_rarita"  # D506
 LEGAME_PARTENZA = "legame_partenza"  # D377
 INTENSITA_PARTENZA = "intensita_partenza"  # D443: l'intensità di una concessione che non la dice
 FUSIONE_FONTI_BASE = "fusione_fonti_base"  # D446: quante fonti fonde chi non ha una capacità che ne conceda di più
@@ -75,7 +80,7 @@ MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "m
 # D408: i numeri dell'EXP (Progressione_Personaggio_Completo.txt, Sezione 2). Gli stessi della revisione 0100
 EXP = {"exp_pari_livello": 2.0, "exp_per_livello": 1.0, "exp_minimo": 0.0, "exp_massimo": 10.0,
        "exp_inermi_fattore": 0.5, "exp_scalino1_livello": 10.0, "exp_scalino1_fattore": 0.5,
-       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.5}
+       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.0}
 _NOMI_EXP = {
     "exp_pari_livello": ("EXP: nemico di pari livello", "Quanta EXP (in % del livello) dà un nemico del proprio livello."),
     "exp_per_livello": ("EXP: per livello di differenza",
@@ -87,8 +92,10 @@ _NOMI_EXP = {
     "exp_scalino1_fattore": ("EXP: primo scalino, fattore", "Quanto vale ogni guadagno dal primo scalino."),
     "exp_scalino2_livello": ("EXP: secondo scalino, dal livello", "Da questo livello del PG ogni guadagno è ridotto di più."),
     "exp_scalino2_fattore": ("EXP: secondo scalino, fattore", "Quanto vale ogni guadagno dal secondo scalino."),
-    # D430 (l'autore, 05/12): chi fugge dà una parte dell'EXP
-    "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP."),
+    # D430 (l'autore, 05/12): chi fugge dà una parte dell'EXP; D506 (8/12): chi fugge non dà EXP, il seme è 0
+    "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP "
+                                                   "(D506: 0, chi fugge non dà EXP; catturato o arreso vale come "
+                                                   "abbattuto)."),
 }
 # D410 (TRIZ C2, revisione 0101): i numeri del gioco che erano ancora scritti nel codice. {chiave: (seed, min, max,
 # nome, descrizione)}; il seed è il valore di prima, così niente cambia finché il Master non li tocca.
@@ -265,10 +272,11 @@ REGOLE: dict[str, dict] = {
     LEGAME_SOGLIA: {
         "seed": 80.0, "min": 0.0, "max": 100.0, "nome": "Legame: soglia oltre il controllo",
         "descrizione": "Un pet con il legame sopra questa soglia non conta nel controllo del padrone (D353, D375)."},
-    STATO_GRAVE_SOTTO: {
-        "seed": 50.0, "min": 1.0, "max": 99.0, "nome": "Vita a parole: gravemente ferito sotto il",
-        "descrizione": "Chi non vede esatta la vita di qualcuno la legge a parole: «Gravemente ferito» fino a questa "
-                       "percentuale del massimo, «Ferito» sopra, «Illeso» al massimo, «A terra» a zero (D371)."},
+    ESPONENTE_RARITA: {
+        "seed": 3.0, "min": 0.0, "max": 10.0, "nome": "Rarità: esponente delle creature",
+        "descrizione": "Il moltiplicatore delle creature di una rarità è il suo grado nella scala elevato a questo "
+                       "numero (3: Comune ×1, Non comune ×8, Raro ×27…). Moltiplica vita, danno ed EXP delle "
+                       "creature. Cambiarlo riscrive il moltiplicatore di tutta la scala (D506)."},
     **{f"{PREFISSO_BACKLASH}peso_{k}": {
         "seed": v, "min": 0.0, "max": 100.0, "nome": f"Backlash: peso del fattore «{_NOMI_PESI[k]}»",
         "descrizione": f"Quanti punti di rischio di backlash dà {_NOMI_PESI[k]} (D391). Con 0 il fattore non conta."}
@@ -434,6 +442,9 @@ def imposta(db: Session, chiave: str, v, utente_id: int | None = None) -> float:
     if prima != float(v):
         _traccia(db, chiave, prima, float(v), utente_id)
     db.flush()
+    if chiave == ESPONENTE_RARITA and prima != float(v):  # D506: un punto solo per tutta la scala
+        from . import rarita  # import locale: rarita legge il quadro, che dipende dalle regole
+        rarita.applica_esponente(db, float(v))
     return float(v)
 
 
@@ -511,20 +522,23 @@ def exp(db: Session) -> dict[str, float]:
     return {k.removeprefix("exp_"): float(scritte.get(k, v)) for k, v in EXP.items()}
 
 
-def stato_grave_sotto(db: Session) -> float:
-    """La percentuale della vita fino a cui la vita a parole dice «Gravemente ferito» (D371)."""
-    return valore(db, STATO_GRAVE_SOTTO)
-
-
 def visione_partenza(db: Session, campo: str) -> int:
     """Il grado di partenza della visione su un campo di un altro portatore (`""` = il portatore in sé; D371)."""
     return int(valore(db, PREFISSO_VISIONE + (campo or "entita")))
 
 
+# D506: le regole della scheda «Bilanciamento»: la rarità delle creature, i numeri del combattimento e dell'EXP
+BILANCIAMENTO = frozenset((
+    ESPONENTE_RARITA, "colpire_minimo", "colpire_massimo", "critico_moltiplicatore", "incantesimo_danno_min",
+    "incantesimo_danno_max", "creatura_danno_base", "creatura_danno_per_livello", "creatura_vita_base",
+    "creatura_vita_per_livello", "taglia_fragile", "taglia_normale", "taglia_robusta", *EXP))
+
+
 def _out(k: str, d: Mapping, scritte: Mapping) -> dict:
     return {"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
             "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"],
-            "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None}
+            "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None,
+            "gruppo": "bilanciamento" if k in BILANCIAMENTO else None}
 
 
 def tutte(db: Session) -> list[dict]:

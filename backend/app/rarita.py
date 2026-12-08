@@ -150,3 +150,17 @@ def crea(db: Session, nome: str, dati: dict, chiave: str | None = None) -> dict:
 def esporta(db: Session) -> list[dict]:
     return [{"chiave": r.chiave, **{k: getattr(r, k) for k in COLONNE}}
             for r in db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.chiave))]
+
+
+def applica_esponente(db: Session, esponente: float) -> int:
+    """**D506: l'esponente della rarità** (regola `esponente_rarita`, seme 3): il moltiplicatore delle creature di ogni
+    rarità diventa grado ^ esponente, con il grado = la posizione nella scala (1 la più comune). È il punto solo da cui
+    il Master cambia vita, danno ed EXP delle creature di tutta la scala. Ritorna quante rarità ha cambiato."""
+    n = 0
+    for i, r in enumerate(db.scalars(select(Rarita).order_by(Rarita.ordine, Rarita.id)), start=1):
+        molt = float(i) ** esponente
+        if r.molt_creatura != molt:
+            r.molt_creatura = molt
+            n += 1
+    db.flush()
+    return n

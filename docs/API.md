@@ -803,6 +803,37 @@ Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, ogge
   di colpire l'altro (`rules.soglia_colpire`, la stessa del motore): ha `c_att`, `p_att` e `colpire: {gruppo,
   creature}`; ogni PG in `powers` ha `precisione` ed `evasione`.
 
+## Lo scontro dopo il tavolo (D506, revisione 0121)
+
+- `POST /api/scontri/{id}/azione` e `POST /api/scontri/{id}/anteprima` accettano `stordire: bool` (falso di serie):
+  il colpo che porterebbe un bersaglio a 0 Vita lo lascia a 0, vivo, con lo status di base «Privo di sensi» (flag
+  `privo_di_sensi`, `salta_turno`, `termina_con_scontro`), fino alla fine dello scontro o finché il Master lo toglie.
+  Vale per ogni abilità (armi e incantesimi), non su sé stessi; se lo status non si può mettere il colpo abbatte come
+  sempre. Nella finestra di reazione la scelta resta per il colpo che riparte.
+- L'anteprima ha `colpire: {cid: soglia}`: per bersaglio la probabilità di colpirlo (la soglia del d100,
+  `rules.soglia_colpire`), per tutti, sempre accanto al danno.
+- Chi non vede i numeri della vita di un combattente (visione, D354) ha, oltre a `stato_vita`, `vita_pct`: la barra a
+  occhio, il mezzo della fascia (100 a vita piena, 0 a terra). Anche nei bersagli di `GET /api/gesto/entita`. I
+  numeri si vedono solo con la rivelazione del Master o con un'abilità di visione.
+- **`GET /api/fasce-vita`** (solo Master) → `{fasce: [{id, nome, soglia}]}` dalla più alta. Una fascia vale sopra la
+  sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra». Seme: Illeso 100, Ferito 50
+  (la vecchia regola `stato_grave_sotto`, che non c'è più), Gravemente ferito 0.
+- **`PUT /api/fasce-vita`** (solo Master) `{fasce: [{nome 1–60, soglia 0–100}]}` (da 2 a 12) → come il GET. Le riscrive
+  tutte; 422 con il motivo se una soglia si ripete o mancano lo 0 o il 100.
+- Ogni abilità di un combattente ha `oggetto: bool`: è l'uso di un oggetto (si fa dal comando «Oggetti»).
+- `PATCH /api/catalogo/oggetti/{id}/comportamenti`: `uso` accetta `valore: float 0–1e9 | null` (il numero fisso al posto
+  delle formule di danno, cura, scudo, risorsa e status dell'abilità: «cura 80»; vuoto = le formule) e `costo: bool`
+  (falso di serie: l'uso costa l'azione e la copia se consuma, non il Mana; vero = paga i costi dell'abilità). Le
+  letture dell'uso hanno `valore` e `costo`. 422 per un numero negativo.
+- `GET /api/scontri/{id}/ricompense`: ogni nemico ha `privo_di_sensi` ed `esito` (`abbattuto`, `catturato` = privo di
+  sensi alla chiusura, `fuggito`, null = ancora in piedi); chi ha un esito conta di serie. `POST` accetta
+  `nemici: [{cid, inerme?, esito?}]` con `esito` fra `abbattuto`, `catturato`, `arreso`, `fuggito` (422 altrimenti):
+  catturato e arreso valgono come abbattuto, fuggito vale `exp_fuggiti_fattore` (seme 0: niente EXP). Il bottino
+  comprende le borse dei catturati.
+- `GET /api/regole`: ogni regola ha `gruppo` (`"bilanciamento"` per i numeri della scheda «Bilanciamento», altrimenti
+  null). La regola nuova `esponente_rarita` (seme 3): `PUT /api/regole/esponente_rarita` riscrive `molt_creatura` di
+  tutta la scala delle rarità (grado ^ esponente).
+
 ## Diario dell'avventuriero (`/api/journal`, ogni utente)
 
 Visibilità `privato` (solo l'autore, nemmeno il Master) o `gruppo` (tutti). Solo l'autore modifica; il Master elimina le pagine del gruppo.

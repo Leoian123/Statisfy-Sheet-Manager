@@ -41,7 +41,8 @@
   "difficolta_equilibrato_max": 0.7,
   "difficolta_facile_max": 0.3,
   "difficolta_mortale_max": 4.0,
-  "exp_fuggiti_fattore": 0.5,
+  "esponente_rarita": 3.0,
+  "exp_fuggiti_fattore": 0.0,
   "exp_inermi_fattore": 0.5,
   "exp_massimo": 10.0,
   "exp_minimo": 0.0,
@@ -98,7 +99,6 @@
   "scala_iniziativa_base": 10.0,
   "scala_iniziativa_divisore": 10.0,
   "scala_precisione": 75.0,
-  "stato_grave_sotto": 50.0,
   "taglia_fragile": 0.5,
   "taglia_normale": 1.0,
   "taglia_robusta": 1.5,
@@ -1053,7 +1053,7 @@
   {
    "tipo": "statistica",
    "nome": "Autorità",
-   "id": 367,
+   "id": 368,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -1074,7 +1074,7 @@
   {
    "tipo": "statistica",
    "nome": "Carisma",
-   "id": 372,
+   "id": 373,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -1100,7 +1100,7 @@
   {
    "tipo": "statistica",
    "nome": "Finesse",
-   "id": 366,
+   "id": 367,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -1173,7 +1173,7 @@
   {
    "tipo": "statistica",
    "nome": "Saggezza",
-   "id": 373,
+   "id": 374,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -1186,7 +1186,7 @@
   {
    "tipo": "statistica",
    "nome": "Shadow",
-   "id": 392,
+   "id": 393,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -4575,7 +4575,7 @@
   {
    "tipo": "status",
    "nome": "Braccio degli antichi",
-   "id": 408,
+   "id": 409,
    "descrizione": "Il braccio destro è posseduto da uno spirito antico.\nBonus: +20% FOR nelle prove con il braccio posseduto\nMalus: −2 livelli di skill nei lavori di precisione",
    "stato": "definita",
    "x_ciclo": null,
@@ -4804,7 +4804,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Autorità",
-       "id": 367
+       "id": 368
       },
       "risorsa_id": null,
       "status_id": null,
@@ -4821,7 +4821,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "risorsa_id": null,
       "status_id": null,
@@ -4855,7 +4855,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Finesse",
-       "id": 366
+       "id": 367
       },
       "risorsa_id": null,
       "status_id": null,
@@ -4940,7 +4940,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Saggezza",
-       "id": 373
+       "id": 374
       },
       "risorsa_id": null,
       "status_id": null,
@@ -4957,7 +4957,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "risorsa_id": null,
       "status_id": null,
@@ -5670,6 +5670,46 @@
     "voce_flag": [
      {
       "flag": "danno_bonus",
+      "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "status",
+   "nome": "Privo di sensi",
+   "id": 298,
+   "descrizione": "Colpito «per stordire» e arrivato a 0 (D506): resta a terra, vivo, e salta il turno. Finisce con lo scontro o quando il Master lo toglie. Alla chiusura chi è privo di sensi parte «catturato».",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "parent_id": null,
+    "unibile": true,
+    "priorita": null,
+    "eccezione_priorita": null,
+    "polarita": "cattivo",
+    "durata_suggerita_s": null,
+    "durata_suggerita_origine": null,
+    "stack_max": null,
+    "soglia": null,
+    "diventa_id": null,
+    "dispellabile": true,
+    "tipo_danno_sistema": null,
+    "tipo_danno_voce_id": null
+   },
+   "righe": {
+    "voce_flag": [
+     {
+      "flag": "privo_di_sensi",
+      "valore": null
+     },
+     {
+      "flag": "salta_turno",
+      "valore": null
+     },
+     {
+      "flag": "termina_con_scontro",
       "valore": null
      }
     ]
@@ -6485,7 +6525,7 @@
   {
    "tipo": "classe",
    "nome": "Domatore",
-   "id": 371,
+   "id": 372,
    "descrizione": null,
    "stato": "abbozzo",
    "x_ciclo": null,
@@ -6504,7 +6544,7 @@
   {
    "tipo": "classe",
    "nome": "Faro della Civiltà",
-   "id": 391,
+   "id": 392,
    "descrizione": null,
    "stato": "abbozzo",
    "x_ciclo": null,
@@ -7007,7 +7047,7 @@
   {
    "tipo": "classe",
    "nome": "Monaco",
-   "id": 404,
+   "id": 405,
    "descrizione": null,
    "stato": "abbozzo",
    "x_ciclo": null,
@@ -7121,7 +7161,7 @@
   {
    "tipo": "titolo",
    "nome": "Amici dei Draghi",
-   "id": 384,
+   "id": 385,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7136,7 +7176,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7176,7 +7216,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Saggezza",
-       "id": 373
+       "id": 374
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7198,7 +7238,7 @@
   {
    "tipo": "titolo",
    "nome": "Amici dei Draghi (Corax)",
-   "id": 400,
+   "id": 401,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7213,7 +7253,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7263,7 +7303,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7285,7 +7325,7 @@
   {
    "tipo": "titolo",
    "nome": "Amico delle scaglie Blu",
-   "id": 380,
+   "id": 381,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7322,7 +7362,7 @@
   {
    "tipo": "titolo",
    "nome": "Arcialchimista di Valheim",
-   "id": 357,
+   "id": 358,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7335,7 +7375,7 @@
   {
    "tipo": "titolo",
    "nome": "Arcimago di Traysimos",
-   "id": 365,
+   "id": 366,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7348,7 +7388,7 @@
   {
    "tipo": "titolo",
    "nome": "Artigiano Talentuoso",
-   "id": 368,
+   "id": 369,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7373,7 +7413,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Finesse",
-       "id": 366
+       "id": 367
       },
       "valore": 10.0,
       "vincolata": true,
@@ -7395,7 +7435,7 @@
   {
    "tipo": "titolo",
    "nome": "Cacciatore di Maghi",
-   "id": 382,
+   "id": 383,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7442,7 +7482,7 @@
   {
    "tipo": "titolo",
    "nome": "Cacciatori degli Abissi",
-   "id": 388,
+   "id": 389,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7489,7 +7529,7 @@
   {
    "tipo": "titolo",
    "nome": "Capo dei clan delle Frostland",
-   "id": 345,
+   "id": 346,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7502,7 +7542,7 @@
   {
    "tipo": "titolo",
    "nome": "Capo della gilda di Boudicca",
-   "id": 351,
+   "id": 352,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7515,7 +7555,7 @@
   {
    "tipo": "titolo",
    "nome": "Capofamiglia di Mysteria",
-   "id": 349,
+   "id": 350,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7528,7 +7568,7 @@
   {
    "tipo": "titolo",
    "nome": "Come Russel",
-   "id": 401,
+   "id": 402,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7543,7 +7583,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 30.0,
       "vincolata": true,
@@ -7593,7 +7633,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "valore": 30.0,
       "vincolata": true,
@@ -7615,7 +7655,7 @@
   {
    "tipo": "titolo",
    "nome": "Confessore della Madre",
-   "id": 402,
+   "id": 403,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7630,7 +7670,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7642,7 +7682,7 @@
   {
    "tipo": "titolo",
    "nome": "Domatore delle Epoche",
-   "id": 370,
+   "id": 371,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7657,7 +7697,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Autorità",
-       "id": 367
+       "id": 368
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7669,7 +7709,7 @@
   {
    "tipo": "titolo",
    "nome": "EROE DELL'ECLISSI",
-   "id": 376,
+   "id": 377,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7684,7 +7724,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 30.0,
       "vincolata": true,
@@ -7716,7 +7756,7 @@
   {
    "tipo": "titolo",
    "nome": "Fratello d'Armi del Passo dell'Aquila",
-   "id": 375,
+   "id": 376,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7753,7 +7793,7 @@
   {
    "tipo": "titolo",
    "nome": "Gran druido di Eldermoor",
-   "id": 355,
+   "id": 356,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7766,7 +7806,7 @@
   {
    "tipo": "titolo",
    "nome": "Il Primo Agente dei Nocturn",
-   "id": 396,
+   "id": 397,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7781,7 +7821,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 20.0,
       "vincolata": true,
@@ -7801,7 +7841,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "valore": 30.0,
       "vincolata": true,
@@ -7823,7 +7863,7 @@
   {
    "tipo": "titolo",
    "nome": "Il Primo Passo verso l'Artigiano",
-   "id": 369,
+   "id": 370,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7838,7 +7878,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Finesse",
-       "id": 366
+       "id": 367
       },
       "valore": 50.0,
       "vincolata": true,
@@ -7850,7 +7890,7 @@
   {
    "tipo": "titolo",
    "nome": "Imperatore Celeste",
-   "id": 363,
+   "id": 364,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7863,7 +7903,7 @@
   {
    "tipo": "titolo",
    "nome": "Imperatrice di Qadesh",
-   "id": 347,
+   "id": 348,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7876,7 +7916,7 @@
   {
    "tipo": "titolo",
    "nome": "La Santa del Mattatoio",
-   "id": 393,
+   "id": 394,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7911,7 +7951,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "valore": 10.0,
       "vincolata": true,
@@ -7933,7 +7973,7 @@
   {
    "tipo": "titolo",
    "nome": "Maestro dell'accademia Magica di Valeria",
-   "id": 385,
+   "id": 386,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7960,7 +8000,7 @@
   {
    "tipo": "titolo",
    "nome": "Mano destra e Mano sinistra del dottore",
-   "id": 389,
+   "id": 390,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -7987,7 +8027,7 @@
   {
    "tipo": "titolo",
    "nome": "Mano DX e Mano Sx del Doc",
-   "id": 397,
+   "id": 398,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8014,7 +8054,7 @@
   {
    "tipo": "titolo",
    "nome": "Pioniere di Karak'Ktur",
-   "id": 386,
+   "id": 387,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8041,7 +8081,7 @@
   {
    "tipo": "titolo",
    "nome": "Pionoere di Abyssos",
-   "id": 381,
+   "id": 382,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8056,7 +8096,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 15.0,
       "vincolata": true,
@@ -8088,7 +8128,7 @@
   {
    "tipo": "titolo",
    "nome": "Portatore di Calamità",
-   "id": 383,
+   "id": 384,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8103,7 +8143,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 50.0,
       "vincolata": true,
@@ -8143,7 +8183,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Saggezza",
-       "id": 373
+       "id": 374
       },
       "valore": 50.0,
       "vincolata": true,
@@ -8165,7 +8205,7 @@
   {
    "tipo": "titolo",
    "nome": "Portatore di Eclissi",
-   "id": 378,
+   "id": 379,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8180,7 +8220,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 10.0,
       "vincolata": true,
@@ -8212,7 +8252,7 @@
   {
    "tipo": "titolo",
    "nome": "Portatori di Calamità",
-   "id": 399,
+   "id": 400,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8227,7 +8267,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 50.0,
       "vincolata": true,
@@ -8277,7 +8317,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Shadow",
-       "id": 392
+       "id": 393
       },
       "valore": 50.0,
       "vincolata": true,
@@ -8299,7 +8339,7 @@
   {
    "tipo": "titolo",
    "nome": "Prima Maestra",
-   "id": 394,
+   "id": 395,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8326,7 +8366,7 @@
   {
    "tipo": "titolo",
    "nome": "Primo Erudito",
-   "id": 377,
+   "id": 378,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8341,7 +8381,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 50.0,
       "vincolata": true,
@@ -8381,7 +8421,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Saggezza",
-       "id": 373
+       "id": 374
       },
       "valore": 50.0,
       "vincolata": true,
@@ -8403,7 +8443,7 @@
   {
    "tipo": "titolo",
    "nome": "Primo Maestro della Sfera del Flusso",
-   "id": 379,
+   "id": 380,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8450,7 +8490,7 @@
   {
    "tipo": "titolo",
    "nome": "Primo Monaco",
-   "id": 395,
+   "id": 396,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8497,7 +8537,7 @@
   {
    "tipo": "titolo",
    "nome": "Questo Matrimonio non s'ha da fare",
-   "id": 374,
+   "id": 375,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8589,7 +8629,7 @@
   {
    "tipo": "titolo",
    "nome": "Re dei pirati",
-   "id": 353,
+   "id": 354,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8602,7 +8642,7 @@
   {
    "tipo": "titolo",
    "nome": "Re di Valeria",
-   "id": 343,
+   "id": 344,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8615,7 +8655,7 @@
   {
    "tipo": "titolo",
    "nome": "Sangue di Oni",
-   "id": 403,
+   "id": 404,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8652,7 +8692,7 @@
   {
    "tipo": "titolo",
    "nome": "Shogun di Raijin",
-   "id": 361,
+   "id": 362,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8665,7 +8705,7 @@
   {
    "tipo": "titolo",
    "nome": "Signore dei Nani",
-   "id": 390,
+   "id": 391,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8680,7 +8720,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 30.0,
       "vincolata": true,
@@ -8702,7 +8742,7 @@
   {
    "tipo": "titolo",
    "nome": "Sovrano di Abyssos",
-   "id": 359,
+   "id": 360,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8715,7 +8755,7 @@
   {
    "tipo": "titolo",
    "nome": "Uccisore del Corvo",
-   "id": 387,
+   "id": 388,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -8730,7 +8770,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Carisma",
-       "id": 372
+       "id": 373
       },
       "valore": 30.0,
       "vincolata": true,
@@ -8770,7 +8810,7 @@
       "statistica_id": {
        "tipo": "statistica",
        "nome": "Saggezza",
-       "id": 373
+       "id": 374
       },
       "valore": 30.0,
       "vincolata": true,
@@ -8792,7 +8832,7 @@
   {
    "tipo": "titolo",
    "nome": "Underdog",
-   "id": 398,
+   "id": 399,
    "descrizione": null,
    "stato": "definita",
    "x_ciclo": null,
@@ -10710,7 +10750,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -10767,7 +10809,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -10805,7 +10849,7 @@
   {
    "tipo": "oggetto",
    "nome": "Aurum",
-   "id": 339,
+   "id": 340,
    "descrizione": "La moneta di Valheim: vale un po' più di una corona (D299).",
    "stato": "definita",
    "x_ciclo": null,
@@ -10824,7 +10868,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -10865,7 +10911,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": 18.0
+    "danno_base": 18.0,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -10936,7 +10984,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -10972,7 +11022,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11008,7 +11060,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11044,7 +11098,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11085,7 +11141,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": 15.0
+    "danno_base": 15.0,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -11156,7 +11214,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11192,7 +11252,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11228,7 +11290,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": 2,
     "rarita_id": "epico",
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11264,7 +11328,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11300,7 +11366,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11341,7 +11409,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": 20.0
+    "danno_base": 20.0,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -11412,7 +11482,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11448,7 +11520,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11465,7 +11539,7 @@
   {
    "tipo": "oggetto",
    "nome": "Perla di corrente",
-   "id": 340,
+   "id": 341,
    "descrizione": "La moneta di Abyssos.",
    "stato": "definita",
    "x_ciclo": null,
@@ -11484,7 +11558,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11520,7 +11596,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11556,7 +11634,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11592,7 +11672,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -11649,7 +11731,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11672,7 +11756,7 @@
   {
    "tipo": "oggetto",
    "nome": "Solare",
-   "id": 338,
+   "id": 339,
    "descrizione": "La moneta di Qadesh: vale una corona (D299).",
    "stato": "definita",
    "x_ciclo": null,
@@ -11691,7 +11775,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11732,7 +11818,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": 20.0
+    "danno_base": 20.0,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11769,7 +11857,7 @@
   {
    "tipo": "oggetto",
    "nome": "Tael",
-   "id": 341,
+   "id": 342,
    "descrizione": "La moneta dell'Impero Celeste: il valore cambia da regione a regione.",
    "stato": "definita",
    "x_ciclo": null,
@@ -11788,7 +11876,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11824,7 +11914,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -11881,7 +11973,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "concessione": [
@@ -11938,7 +12032,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11974,7 +12070,9 @@
     "uso_ricarica_s": null,
     "slot_incantesimi": null,
     "rarita_id": null,
-    "danno_base": null
+    "danno_base": null,
+    "uso_valore": null,
+    "uso_costo": false
    },
    "righe": {
     "oggetto_categoria": [
@@ -11991,7 +12089,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Accademia",
-   "id": 315,
+   "id": 316,
    "descrizione": "Maestri della magia governano un'istituzione del sapere.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12002,7 +12100,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Ricchezza",
-       "id": 304
+       "id": 305
       },
       "tipo": "aumenta",
       "valore": 5.0
@@ -12013,7 +12111,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Confederazione",
-   "id": 311,
+   "id": 312,
    "descrizione": "Clan e comunità alleate, ognuna con i suoi capi.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12024,7 +12122,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Forza militare",
-       "id": 305
+       "id": 306
       },
       "tipo": "aumenta",
       "valore": 10.0
@@ -12035,7 +12133,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Consiglio",
-   "id": 309,
+   "id": 310,
    "descrizione": "Un consiglio di pari (famiglie, torri, anziani) governa insieme.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12046,7 +12144,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Ricchezza",
-       "id": 304
+       "id": 305
       },
       "tipo": "aumenta",
       "valore": 10.0
@@ -12057,7 +12155,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Corte Imperiale",
-   "id": 308,
+   "id": 309,
    "descrizione": "Un sovrano su molti popoli e province, con una corte e i suoi governatori.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12068,7 +12166,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Forza militare",
-       "id": 305
+       "id": 306
       },
       "tipo": "aumenta",
       "valore": 15.0
@@ -12079,7 +12177,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Corte Regia",
-   "id": 307,
+   "id": 308,
    "descrizione": "Un re o una regina e la sua corte; i nobili tengono le terre come vassalli.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12090,7 +12188,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Produzione",
-       "id": 303
+       "id": 304
       },
       "tipo": "aumenta",
       "valore": 10.0
@@ -12101,7 +12199,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Federazione piratesca",
-   "id": 313,
+   "id": 314,
    "descrizione": "Capitani di navi che si uniscono e si separano, ed eleggono un re dei pirati.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12112,7 +12210,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Forza militare",
-       "id": 305
+       "id": 306
       },
       "tipo": "aumenta",
       "valore": 10.0
@@ -12121,7 +12219,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Produzione",
-       "id": 303
+       "id": 304
       },
       "tipo": "aumenta",
       "valore": -10.0
@@ -12132,7 +12230,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Gilda mercantile",
-   "id": 312,
+   "id": 313,
    "descrizione": "Una gilda di mercanti governa la città.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12143,7 +12241,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Ricchezza",
-       "id": 304
+       "id": 305
       },
       "tipo": "aumenta",
       "valore": 20.0
@@ -12154,7 +12252,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Shogunato",
-   "id": 314,
+   "id": 315,
    "descrizione": "Uno shogun governa con i suoi signori della guerra.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12165,7 +12263,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Forza militare",
-       "id": 305
+       "id": 306
       },
       "tipo": "aumenta",
       "valore": 15.0
@@ -12176,7 +12274,7 @@
   {
    "tipo": "forma_governo",
    "nome": "Tirannide",
-   "id": 310,
+   "id": 311,
    "descrizione": "Uno solo governa con la forza.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12187,7 +12285,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Forza militare",
-       "id": 305
+       "id": 306
       },
       "tipo": "aumenta",
       "valore": 20.0
@@ -12196,7 +12294,7 @@
       "misura_id": {
        "tipo": "misura",
        "nome": "Produzione",
-       "id": 303
+       "id": 304
       },
       "tipo": "aumenta",
       "valore": -10.0
@@ -12207,7 +12305,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Castello",
-   "id": 318,
+   "id": 319,
    "descrizione": "Una fortezza e le terre attorno.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12221,7 +12319,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Città",
-   "id": 316,
+   "id": 317,
    "descrizione": "Una città, con le sue mura e il suo mercato.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12235,7 +12333,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Miniera",
-   "id": 319,
+   "id": 320,
    "descrizione": "Una miniera.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12249,7 +12347,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Nave",
-   "id": 322,
+   "id": 323,
    "descrizione": "Una nave, che si sposta.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12263,7 +12361,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Orda",
-   "id": 323,
+   "id": 324,
    "descrizione": "Un'orda in marcia.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12277,7 +12375,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Porto",
-   "id": 320,
+   "id": 321,
    "descrizione": "Un porto.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12291,7 +12389,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Provincia",
-   "id": 326,
+   "id": 327,
    "descrizione": "Una provincia: con un nome, o emersa da cinque città tenute dallo stesso titolare.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12300,7 +12398,7 @@
     "emerge_da_id": {
      "tipo": "tipo_possedimento",
      "nome": "Città",
-     "id": 316
+     "id": 317
     },
     "emerge_soglia": 5,
     "portata": 50.0
@@ -12309,7 +12407,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Quartiere",
-   "id": 325,
+   "id": 326,
    "descrizione": "Un quartiere di una città.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12323,7 +12421,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Regione",
-   "id": 327,
+   "id": 328,
    "descrizione": "Una regione: terre ampie, con o senza un governo.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12337,7 +12435,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Torre",
-   "id": 324,
+   "id": 325,
    "descrizione": "Una torre (le torri di Valheim).",
    "stato": "definita",
    "x_ciclo": null,
@@ -12351,7 +12449,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Villaggio",
-   "id": 317,
+   "id": 318,
    "descrizione": "Un villaggio o un paese.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12365,7 +12463,7 @@
   {
    "tipo": "tipo_possedimento",
    "nome": "Zona di interesse",
-   "id": 321,
+   "id": 322,
    "descrizione": "Un luogo che conta: un passo, un santuario, una rovina.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12379,7 +12477,7 @@
   {
    "tipo": "tipo_relazione",
    "nome": "Alleanza",
-   "id": 328,
+   "id": 329,
    "descrizione": "Due regni alleati.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12388,7 +12486,7 @@
   {
    "tipo": "tipo_relazione",
    "nome": "Alleanza temporanea",
-   "id": 329,
+   "id": 330,
    "descrizione": "Un'alleanza di convenienza, finché serve.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12397,7 +12495,7 @@
   {
    "tipo": "tipo_relazione",
    "nome": "Guerra",
-   "id": 330,
+   "id": 331,
    "descrizione": "Due regni in guerra.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12406,7 +12504,7 @@
   {
    "tipo": "tipo_relazione",
    "nome": "Inimicizia",
-   "id": 333,
+   "id": 334,
    "descrizione": "Nemici naturali, anche senza una guerra aperta.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12415,7 +12513,7 @@
   {
    "tipo": "tipo_relazione",
    "nome": "Neutralità",
-   "id": 331,
+   "id": 332,
    "descrizione": "Un regno neutrale verso l'altro.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12424,7 +12522,7 @@
   {
    "tipo": "tipo_relazione",
    "nome": "Occupazione",
-   "id": 332,
+   "id": 333,
    "descrizione": "Un regno occupa terre dell'altro.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12433,7 +12531,7 @@
   {
    "tipo": "legge_successione",
    "nome": "Acclamazione dei capitani",
-   "id": 337,
+   "id": 338,
    "descrizione": "I capitani acclamano uno di loro.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12450,7 +12548,7 @@
   {
    "tipo": "legge_successione",
    "nome": "Elezione",
-   "id": 335,
+   "id": 336,
    "descrizione": "Gli elettori scelgono chi siede; chi sedeva può essere scelto di nuovo.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12467,7 +12565,7 @@
   {
    "tipo": "legge_successione",
    "nome": "Elezione della torre",
-   "id": 336,
+   "id": 337,
    "descrizione": "I membri della torre eleggono fra loro il loro arcialchimista; chi sedeva può essere rieletto.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12488,7 +12586,7 @@
   {
    "tipo": "legge_successione",
    "nome": "Successione ereditaria",
-   "id": 334,
+   "id": 335,
    "descrizione": "Siede l'erede di chi sedeva, secondo il suo casato.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12497,7 +12595,7 @@
   {
    "tipo": "misura",
    "nome": "Abitanti",
-   "id": 302,
+   "id": 303,
    "descrizione": "Quante persone vivono nel possedimento.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12506,7 +12604,7 @@
   {
    "tipo": "misura",
    "nome": "Forza militare",
-   "id": 305,
+   "id": 306,
    "descrizione": "Quanti armati può schierare.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12532,7 +12630,7 @@
   {
    "tipo": "misura",
    "nome": "Produzione",
-   "id": 303,
+   "id": 304,
    "descrizione": "Quanto produce in un anno, in corone di valore.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12541,7 +12639,7 @@
   {
    "tipo": "misura",
    "nome": "Produzione giornaliera",
-   "id": 306,
+   "id": 307,
    "descrizione": "Quanti elementi produce in un giorno per chi lo tiene (le torri di Valheim, D309).",
    "stato": "definita",
    "x_ciclo": null,
@@ -12550,7 +12648,7 @@
   {
    "tipo": "misura",
    "nome": "Ricchezza",
-   "id": 304,
+   "id": 305,
    "descrizione": "Il tesoro accumulato, in corone.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12559,7 +12657,7 @@
   {
    "tipo": "piano",
    "nome": "Cieli",
-   "id": 301,
+   "id": 302,
    "descrizione": "Il cielo, dove vola l'Accademia di Traysimos.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12568,7 +12666,7 @@
   {
    "tipo": "piano",
    "nome": "Continente occidentale",
-   "id": 298,
+   "id": 299,
    "descrizione": "Il continente dei regni di Valeria, Qadesh, Frostland, Mysteria, Eldermoor e dei Liberi Confini.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12577,7 +12675,7 @@
   {
    "tipo": "piano",
    "nome": "Continente orientale",
-   "id": 299,
+   "id": 300,
    "descrizione": "Il continente dell'Impero Celeste.",
    "stato": "definita",
    "x_ciclo": null,
@@ -12586,7 +12684,7 @@
   {
    "tipo": "piano",
    "nome": "Profondità marine",
-   "id": 300,
+   "id": 301,
    "descrizione": "Il fondo del mare, dove sta Abyssos.",
    "stato": "definita",
    "x_ciclo": null,

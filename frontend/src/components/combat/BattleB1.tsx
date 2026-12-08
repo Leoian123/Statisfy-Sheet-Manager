@@ -18,12 +18,15 @@ import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
 import { ni, shieldOf, statusTip } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
-type Cmd = "attacca" | "magia" | "abilita" | "mantieni" | "pet" | "improvvisa";
-const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", mantieni: "Mantenuti", pet: "Pet", improvvisa: "Improvvisa" };
+type Cmd = "attacca" | "magia" | "abilita" | "oggetti" | "mantieni" | "pet" | "improvvisa";
+const CMD_LABEL: Record<Cmd, string> = { attacca: "Attacca", magia: "Magia", abilita: "Abilità", oggetti: "Oggetti", mantieni: "Mantenuti", pet: "Pet", improvvisa: "Improvvisa" };
+// D506: l'uso di un oggetto sta solo sotto «Oggetti» (costa l'azione e la copia, non il Mana)
 const ofCmd = (a: CombatAbility, c: Cmd) =>
-  c === "attacca" ? a.base || a.tipo === "attacco"
-    : c === "magia" ? a.tipo === "incantesimo" || a.tipo === "miracolo"
-      : c === "abilita" ? a.tipo === "skill" : false;
+  c === "oggetti" ? !!a.oggetto
+    : a.oggetto ? false
+      : c === "attacca" ? a.base || a.tipo === "attacco"
+        : c === "magia" ? a.tipo === "incantesimo" || a.tipo === "miracolo"
+          : c === "abilita" ? a.tipo === "skill" : false;
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
 const initials = (s: string) => s.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
 
@@ -35,8 +38,10 @@ interface Props {
   sel: string[];
   setSel: (ids: string[]) => void;
   /** `abilita` = la chiave dell'abilità; `nodi` = il paradigma scelto (vuoto = predefinito); `grado` = il grado di
-   *  lancio scelto da chi ha il frazionamento (D437), null = il proprio. */
-  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[], grado: number | null) => Promise<unknown>;
+   *  lancio scelto da chi ha il frazionamento (D437), null = il proprio. `stordire` (D506): il colpo che porterebbe a
+   *  0 lascia il bersaglio a 0, privo di sensi. */
+  onAct: (abilita: string, bersagli: string[], tiri: Record<string, number>, forza: boolean, nodi: number[], grado: number | null,
+          stordire: boolean) => Promise<unknown>;
   onStop: (abilita: string) => void;
   /** D401: lancia un incantesimo dato al momento (lo applica il Master). */
   onImprovvisa: (d: Definizione, bersagli: string[], tiri: Record<string, number>, forza: boolean) => Promise<unknown>;
@@ -58,6 +63,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const [focus, setFocus] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
+  const [stordire, setStordire] = useState(false);
   // D503: l'anteprima e il suo errore valgono per la scelta da cui sono nati (`per`): quelli di un'altra abilità
   // o di altri bersagli non si mostrano mai (l'overcast di Silenzio sotto la daga, «Scegli un bersaglio valido»
   // con il bersaglio già scelto)
@@ -79,10 +85,10 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const grado = actor ? gradoScelto(actor, ab, gradoTxt) : null;
 
   // Nuovo turno o nuovo attore: si riparte dal menu dei comandi
-  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setGradoTxt(""); setVals({}); setPvTag({ per: "", pv: null, err: null }); setTable(false); setImp(null); }, [actor?.id, st.round, st.turno]);
+  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setGradoTxt(""); setVals({}); setPvTag({ per: "", pv: null, err: null }); setTable(false); setImp(null); setStordire(false); }, [actor?.id, st.round, st.turno]);
 
   // Anteprima dal server a ogni cambio di abilità, bersagli o stato
-  const scelta = `${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${abImp ? JSON.stringify(imp) : ""}`;
+  const scelta = `${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${stordire ? "s" : ""}:${abImp ? JSON.stringify(imp) : ""}`;
   const key = `${battle.version}:${scelta}`;
   const pv = pvTag.per === scelta ? pvTag.pv : null;
   const pvErr = pvTag.per === scelta ? pvTag.err : null;
@@ -91,7 +97,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     let alive = true;
     const per = scelta;
     const t = window.setTimeout(() => {
-      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
+      (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado, stordire) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
         .then((p) => { if (alive) setPvTag({ per, pv: p, err: null }); })
         .catch((e) => { if (alive) setPvTag({ per, pv: null, err: errorText(e) }); });
     }, 200);
@@ -128,11 +134,12 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     if (!ab && !abImp) return;
     const tiri: Record<string, number> = {};
     if (table) for (const [k, v] of Object.entries(vals)) if (v.trim() !== "" && Number.isFinite(Number(v))) tiri[k] = Number(v);
-    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi, grado);
+    if (ab) await onAct(ab.id, chosen, tiri, forza, nodi, grado, stordire);
     else if (imp) await onImprovvisa(imp, chosen, tiri, forza);
     setImp(null);
     setCmd(null);
     setAbName(null);
+    setStordire(false);
   }
 
   // chi è uscito dallo scontro non è più in campo (D503, N41): il suo gettone si toglie; un pet ritirato si richiama
@@ -160,13 +167,16 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   };
 
   const list = cmd ? usable.filter((a) => ofCmd(a, cmd)) : [];
-  const cmds: Cmd[] = ["attacca", "magia", "abilita"];
+  const cmds: Cmd[] = ["attacca", "magia", "abilita", "oggetti"];
   if (actor?.mantenuti.length) cmds.push("mantieni");
   const pets = actor ? battle.pet?.[actor.id] : undefined;
   if (pets) cmds.push("pet");
   if (pgImp != null) cmds.push("improvvisa");
   const bonus = (actor?.azioni.bonus ?? 0) > 0;
-  const hit = pv?.richieste.find((r) => r.key.startsWith("colpo:"))?.soglia;
+  // D506: la probabilità di colpire, per bersaglio, sempre accanto al danno
+  const colpire = pv?.colpire ? Object.entries(pv.colpire) : [];
+  const hit = colpire.length > 1 ? null : colpire.length === 1 ? colpire[0][1] : pv?.richieste.find((r) => r.key.startsWith("colpo:"))?.soglia;
+  const hitMolti = colpire.length > 1 ? colpire.map(([cid, p]) => `${st.combattenti[cid]?.nome ?? cid} ${p}%`).join(", ") : "";
   const est = pv ? Object.entries(pv.stima).map(([cid, s]) => {
     const parts = Object.entries(s).map(([k, [lo, hi]]) => `${lo === hi ? ni(lo) : `${ni(lo)}–${ni(hi)}`} ${k}`);
     return `${st.combattenti[cid]?.nome ?? cid}: ${parts.join(", ")}`;
@@ -298,6 +308,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
               {" · "}{ab.nome}
               {est.length > 0 && <> · <b>{est.join(" · ")}</b></>}
               {hit != null && <> · {hit}% di colpire</>}
+              {hitMolti && <> · di colpire: {hitMolti}</>}
             </span>
           </div>
           <ParadigmPicker alberi={ab.paradigma} scelti={nodi} onChange={setNodi} livello={ab.livello_lancio} />
@@ -318,6 +329,13 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
                 </label>
               ))}
             </div>
+          )}
+          {ab.bersaglio?.lato !== "se" && !ab.oggetto && (
+            <label className="row small" style={{ gap: 6 }}
+              title="D506: il colpo che lo porterebbe a 0 Vita lo lascia a 0, «Privo di sensi» fino alla fine dello scontro (o finché il Master lo toglie); alla chiusura parte «catturato»">
+              <input type="checkbox" checked={stordire} onChange={(e) => setStordire(e.target.checked)} />
+              <span>Per stordire</span>
+            </label>
           )}
           <div className="b1-actions">
             <button type="button" className="btn ghost" onClick={() => { setAbName(null); setSel([]); }}>Indietro</button>

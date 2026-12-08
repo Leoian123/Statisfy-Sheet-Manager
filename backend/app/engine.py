@@ -197,6 +197,9 @@ class Ctx:
         self.valori: dict[str, dict] = {}
         # D391: i backlash calcolati in questa risoluzione, uno per lancio: [{attore, abilita, …registro}]
         self.backlash: list[dict] = []
+        # D506: l'id di chi colpisce «per stordire» in questa azione: un suo colpo che porterebbe a 0 lascia il
+        # bersaglio a 0, vivo, con lo status di base del flag `privo_di_sensi` (vuoto = nessuno)
+        self.stordire = ""
 
     def valori_di(self, c: dict) -> dict | None:
         """Le statistiche di combattimento di `c` per l'azione in corso (D112); None = quelle di sempre."""
@@ -1628,6 +1631,35 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
     return gain
 
 
+FLAG_PRIVO = "privo_di_sensi"  # D506: lo status di base di chi è colpito «per stordire» e arriva a 0
+
+
+def stordisce(ctx: Ctx, src: dict, tgt: dict, autore: bool) -> bool:
+    """**Per stordire** (D506): il colpo di chi ha dichiarato l'attacco «per stordire» (`ctx.stordire`) porta il
+    bersaglio a 0 ma non lo uccide: resta a 0 HP, vivo, con lo status di base del flag `privo_di_sensi` («Privo di
+    sensi», che fa saltare il turno e finisce con lo scontro o quando il Master lo toglie). Vale per armi e magie,
+    senza numeri nuovi. Se lo status non si applica (il catalogo non lo ha, il bersaglio ne è immune) il colpo
+    abbatte come sempre. Ritorna se ha stordito."""
+    if not ctx.stordire or not autore or src is tgt or src.get("id") != ctx.stordire:
+        return False
+    sid = (catalogo(ctx.s).get("base") or {}).get(FLAG_PRIVO)
+    if sid is None:
+        return False
+    tgt["hp"] = 0.0
+    st = add_status(ctx, src, tgt, sid, durata_s=0)
+    if st is None:
+        return False
+    ctx.log(f"{tgt['nome']} è a terra, privo di sensi.", "morte")
+    remember(ctx.s, tgt, "stordito", da=src["id"])
+    return True
+
+
+def privo_di_sensi(s: dict, c: dict) -> bool:
+    """D506: il combattente porta lo status di base del flag `privo_di_sensi` (o uno che ne deriva)."""
+    sid = (catalogo(s).get("base") or {}).get(FLAG_PRIVO)
+    return sid is not None and bool(portati(s, c, sid))
+
+
 def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float, autore: bool = True):
     """`autore` falso = non si sa chi ha causato il danno (D220): `src` non conta come chi uccide."""
     if num(tgt.get("hp")) > 0 or not tgt.get("vivo", True):
@@ -1638,6 +1670,8 @@ def check_death(ctx: Ctx, src: dict, tgt: dict, dealt: float, autore: bool = Tru
         tgt["status"] = [x for x in tgt.get("status") or [] if x is not sv[0]]
         spendi(ctx, tgt, sv[0], "salvavita")  # quello di una passiva: salvare è un uso (§13.1)
         ctx.log_status(sv[:1], f"{sv[0]['nome']}: {tgt['nome']} resta a 1 HP.", f"{tgt['nome']} resta a 1 HP.", "colpo")
+        return
+    if stordisce(ctx, src, tgt, autore):
         return
     tgt["vivo"] = False
     ctx.log(f"{tgt['nome']} è a terra.", "morte")
@@ -2967,12 +3001,14 @@ def act(state: dict, azione: dict, rng: random.Random | None = None, tiri: dict 
     if err:
         raise EngineError(err)
     start = len(state.get("registro") or [])
+    if azione.get("stordire"):  # D506
+        ctx.stordire = actor["id"]
     pay(ctx, actor, ab, m, False, force)
     if reactions and mode == "real":
         cands = reaction_candidates(state, actor, chosen, m.tipo)
         if cands:
             w = {"id": new_id(state, "r"), "tipo": "reazione", "attore": actor["id"], "abilita": kid(ab),
-                 "nome": ab["nome"], "uso": ab.get("_uso"),
+                 "nome": ab["nome"], "uso": ab.get("_uso"), "stordire": bool(azione.get("stordire")),
                  "bersagli": chosen, "candidati": cands, "tiri": dict(tiri or {})}
             state.setdefault("in_attesa", []).append(w)
             ctx.log(f"{actor['nome']} sta per usare {ab['nome']}: finestra di reazione.", "avviso")
@@ -3025,6 +3061,7 @@ def react(state: dict, finestra_id: str, reazione: dict | None, rng: random.Rand
         chosen = list(w["bersagli"])
         if w.get("reindirizza"):
             chosen = [w["reindirizza"]]
+        ctx.stordire = actor["id"] if w.get("stordire") else ""  # D506
         cast(ctx, actor, ab, mech_of(ab), chosen, False, True)
     ctx.segna_a_mano()
     return {"esito": "ok", "eventi": state["registro"][start:], "passi": ctx.steps, "passi_vista": ctx.steps_vista, "richieste": ctx.requests,
@@ -3044,8 +3081,11 @@ def preview(state: dict, azione: dict) -> dict:
     for cid in set(lo["totali"]) | set(hi["totali"]):
         a, b = lo["totali"].get(cid, {}), hi["totali"].get(cid, {})
         stima[cid] = {k: [rnd(a.get(k, 0)), rnd(b.get(k, 0))] for k in set(a) | set(b)}
+    # D506: la probabilità di colpire ogni bersaglio (la soglia del motore sul d100), che il giocatore vede sempre
+    colpire = {r["key"].removeprefix("colpo:"): r["soglia"] for r in hi["richieste"]
+               if str(r.get("key") or "").startswith("colpo:") and r.get("soglia") is not None}
     return {"passi": hi["passi"], "passi_vista": hi["passi_vista"], "richieste": hi["richieste"], "stima": stima, "eventi": hi["eventi"],
-            "reazioni": reactors}
+            "reazioni": reactors, "colpire": colpire}
 
 
 def toggle_off(state: dict, attore: str, abilita: str) -> dict:
@@ -3454,15 +3494,46 @@ STAT_DIFESE = ("evasione", "blocco", "difesa", "difesaMag")  # le statistiche di
 STATI_VITA = ("Illeso", "Ferito", "Gravemente ferito", "A terra")
 
 
-def stato_vita(hp: float, hp_max: float, soglia_grave: float = 50.0) -> str:
-    """**La vita a parole** (D371): Illeso al massimo, A terra a zero, Gravemente ferito fino a `soglia_grave` per
-    cento del massimo (regola `stato_grave_sotto`, app/regole.py), Ferito sopra."""
-    hp, hp_max = num(hp), num(hp_max)
-    if hp <= 0:
-        return STATI_VITA[3]
+def fasce_di(fasce) -> list[tuple[float, str]]:
+    """D506: le fasce della vita [(soglia, nome)] dalla più alta. `fasce` = le fasce del Master ([[soglia, nome]],
+    app/fasce_vita.py) oppure, come prima di D506, la sola soglia di «Gravemente ferito» (D371)."""
+    if isinstance(fasce, (int, float)):
+        return [(100.0, STATI_VITA[0]), (float(fasce), STATI_VITA[1]), (0.0, STATI_VITA[2])]
+    return sorted(((num(s), str(n)) for s, n in fasce), key=lambda x: -x[0])
+
+
+def _fascia(hp: float, hp_max: float, fasce) -> int | None:
+    """L'indice della fascia di chi ha `hp` su `hp_max` (None = a terra): sopra la soglia; a vita piena la prima."""
+    fs = fasce_di(fasce)
+    if hp <= 0 or not fs:
+        return None
     if hp_max <= 0 or hp >= hp_max:
-        return STATI_VITA[0]
-    return STATI_VITA[1] if hp > hp_max * soglia_grave / 100 else STATI_VITA[2]
+        return 0
+    pct = hp / hp_max * 100
+    return next((i for i, (s, _) in enumerate(fs) if s < 100 and pct > s), len(fs) - 1)
+
+
+def stato_vita(hp: float, hp_max: float, soglia_grave=50.0) -> str:
+    """**La vita a parole** (D371, D506): la fascia del Master in cui cade la vita (vale sopra la sua soglia; quella a
+    100 a vita piena), «A terra» a zero. `soglia_grave` = le fasce (app/fasce_vita.py) o, come prima, la soglia di
+    «Gravemente ferito»."""
+    hp, hp_max = num(hp), num(hp_max)
+    i = _fascia(hp, hp_max, soglia_grave)
+    return STATI_VITA[3] if i is None else fasce_di(soglia_grave)[i][1]
+
+
+def vita_a_occhio(hp: float, hp_max: float, fasce=50.0) -> int:
+    """**La barra di chi vede la vita a parole** (D506): piena a vita piena, vuota a terra, altrimenti a metà della sua
+    fascia. Non dice più della parola."""
+    hp, hp_max = num(hp), num(hp_max)
+    i = _fascia(hp, hp_max, fasce)
+    if i is None:
+        return 0
+    fs = fasce_di(fasce)
+    if i == 0 and fs[0][0] >= 100:
+        return 100
+    alto = fs[i - 1][0] if i > 0 else 100.0
+    return rnd((fs[i][0] + alto) / 2)
 
 
 class Vista:
@@ -3473,7 +3544,7 @@ class Vista:
     vede tutto (il Master, o chi legge di sé)."""
 
     def __init__(self, gradi: dict | None = None, partenza: dict | None = None, istanze: dict | None = None,
-                 soglia_grave: float = 50.0):
+                 soglia_grave=50.0):  # D506: le fasce della vita (o, come prima, la soglia di «Gravemente ferito»)
         self.gradi = dict(gradi or {})
         self.partenza = dict(partenza or {})
         self.istanze = dict(istanze or {})
@@ -3553,6 +3624,7 @@ def riduci(c: dict, vista: Vista) -> None:
     if g["vita"] < ESATTO:
         if g["vita"] >= MINIMO:
             c["stato_vita"] = stato_vita(c.get("hp", 0), c.get("hp_max", 0), vista.soglia_grave)
+            c["vita_pct"] = vita_a_occhio(c.get("hp", 0), c.get("hp_max", 0), vista.soglia_grave)  # D506
         c["hp"] = c["hp_max"] = None
     if g["risorse"] < ESATTO:
         for k in ("mp", "mp_max", "sp", "sp_max"):
@@ -3599,6 +3671,10 @@ def fine_scontro(state: dict, insieme=None) -> None:
     ctx = Ctx(state, None, None)
     tab = catalogo(state)
     for c in state["combattenti"].values():
+        # D506: chi chiude lo scontro privo di sensi lo resta scritto sul combattente (lo status finisce qui): la
+        # chiusura con l'EXP lo propone «catturato»
+        if privo_di_sensi(state, c) and c.get("vivo", True):
+            c["privo_di_sensi"] = True
         via = remove_status(c, lambda x: "termina_con_scontro" in (ST.definizione(tab, x.get("status_id")).get("flags") or ()))
         if via:
             ctx.log_nomi(via, f"Finiscono con lo scontro su {c['nome']}: ", ".")
@@ -3662,6 +3738,8 @@ def public(state: dict, master: bool = False, vista: Vista | None = None) -> dic
                         "costi": costi, "cd": m.cooldown.model_dump(),
                         "bersaglio": first, "descrizione": ab.get("descrizione", ""), "base": bool(ab.get("base")),
                         "testo": bool(ab.get("testo")),
+                        # D506: l'uso di un oggetto (il comando «Oggetti» dello scontro)
+                        "oggetto": ab.get("oggetto_istanza_id") is not None,
                         **({"paradigma": ab["paradigma"], "livello_lancio": ab.get("livello_lancio")}
                            if ab.get("paradigma") else {})})
         c["abilita"] = out

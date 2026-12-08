@@ -1170,6 +1170,8 @@ class Oggetto(ConRarita, Base):
         # D404 (revisione 0099): gli slot per gli incantesimi di un grimorio
         CheckConstraint("slot_incantesimi IS NULL OR slot_incantesimi >= 1", name="slot_incantesimi"),
         CheckConstraint("danno_base IS NULL OR danno_base >= 0", name="danno_base"),  # D456, revisione 0105
+        # D506 (revisione 0121): il numero fisso dell'effetto dell'uso, solo con l'uso
+        CheckConstraint("uso_valore IS NULL OR (uso_id IS NOT NULL AND uso_valore >= 0)", name="uso_valore"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -1197,6 +1199,12 @@ class Oggetto(ConRarita, Base):
     # D456 (revisione 0105): il danno base dell'arma («Base 20»), che l'attacco del suo uso legge (formula «arma»);
     # vuoto = dalla rarità dell'oggetto (`rarita.arma_base_min`–`arma_base_max`), e senza rarità quello di chi la usa
     danno_base: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D506 (revisione 0121): **l'effetto dell'oggetto**. `uso_valore` = il numero fisso che prende il posto delle
+    # formule degli effetti dell'abilità dell'uso (danno, cura, scudo, risorse, intensità di uno status: «cura 80»);
+    # vuoto = le formule dell'abilità, su chi lo usa. `uso_costo` = usarlo paga i costi dell'abilità; no (il seme) =
+    # costa solo l'azione del turno e, se consuma, la copia
+    uso_valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    uso_costo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -2107,6 +2115,18 @@ class Regola(Base):
     __table_args__ = (CheckConstraint("valore >= 0", name="valore"),)
     chiave: Mapped[str] = mapped_column(String(40), primary_key=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class FasciaVita(Base):
+    """**Una fascia della vita a parole** (D506, revisione 0121): come legge la vita di un altro chi non la vede in
+    cifre (D371). `soglia` in % del massimo: la fascia vale sopra la sua soglia; quella a 100 vale a vita piena, quella
+    a 0 fino a 1 HP (a 0 HP si è a terra). Le soglie non si ripetono, e ci sono sempre 0 e 100 (app/fasce_vita.py, il
+    solo che la scrive)."""
+    __tablename__ = "fascia_vita"
+    __table_args__ = (CheckConstraint("soglia >= 0 AND soglia <= 100", name="soglia"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(60), nullable=False)
+    soglia: Mapped[float] = mapped_column(Float, nullable=False, unique=True)
 
 
 class RegolaCambio(Base):

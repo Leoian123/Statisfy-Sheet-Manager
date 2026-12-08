@@ -115,6 +115,9 @@ export interface UsoOggetto {
   /** D166: la carica sull'istanza (quante ne ha ogni copia; vuoto = nessuna) e in quanti secondi di tempo di gioco
    *  tornano (vuoto = non tornano con il tempo) */
   cariche?: number | null; ricarica_s?: number | null;
+  /** D506: il numero fisso al posto delle formule dell'abilità («cura 80»; vuoto = le formule) e se l'uso paga i
+   *  costi dell'abilità (no = solo l'azione e la copia, niente Mana) */
+  valore?: number | null; costo?: boolean;
   /** solo sulla copia di un portatore: le sue cariche (disponibili, spese, quanto manca) */
   cariche_istanza?: { max: number; disponibili: number; spese: number; ricarica_s: number | null; ricarica_tot_s: number | null } | null;
 }

@@ -139,7 +139,11 @@ export interface Insight {
 }
 /** Un numero delle regole che il Master può cambiare (app/regole.py). `si_no`: vale 1 (sì) o 0 (no). `scala`: i nomi dei
  * gradi di una regola a scala (il valore è l'indice), altrimenti null. */
-export interface Regola { chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number; si_no: boolean; scala: string[] | null }
+export interface Regola {
+  chiave: string; nome: string; descrizione: string; valore: number; seed: number; min: number; max: number; si_no: boolean; scala: string[] | null;
+  /** D506: le regole della scheda «Bilanciamento» (rarità delle creature, combattimento, EXP). */
+  gruppo?: "bilanciamento" | null;
+}
 /** D419: un cambio di regola (chi, quando, prima → dopo, in quale sessione). */
 export interface RegolaCambio {
   id: number; chiave: string; nome: string; prima: number | null; dopo: number; utente_id: number | null;

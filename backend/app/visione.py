@@ -54,7 +54,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import famigli, gruppi, regole
+from . import famigli, fasce_vita, gruppi, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
@@ -494,7 +494,7 @@ def vista_scontro(db: Session, state: dict, oss, propri=()) -> "E.Vista":
             gradi[cid] = {k: lettore.grado(p, k) for k in campi}
     istanze = {r.di_status_id: lettore.grado(db.get(StatusIstanza, r.di_status_id))
                for r in lettore._righe if r.di_status_id is not None and db.get(StatusIstanza, r.di_status_id)}
-    return E.Vista(gradi, {k: regole.visione_partenza(db, k) for k in campi}, istanze, regole.stato_grave_sotto(db))
+    return E.Vista(gradi, {k: regole.visione_partenza(db, k) for k in campi}, istanze, fasce_vita.per_motore(db))  # D506
 
 
 # ---------------------------------------------------------------- scrittura (il Master)
