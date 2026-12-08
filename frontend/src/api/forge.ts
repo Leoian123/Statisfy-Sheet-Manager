@@ -23,6 +23,8 @@ export interface Opt { v: string; l: string; sub?: string }
 /** `key` = la forma per i colori; `chiave` = la chiave della scala, quella che si salva (D68: le creature di un incontro). */
 export interface ForgeRarity { name: string; key: string; chiave: string; grade: number; creature_mult: number; weapon_base: [number, number | null] }
 export interface ForgeChar { id: number; name: string; level: number; classe: string; exp_pct: number }
+/** D512: un PNG dell'archivio che il wizard Incontro può far combattere (D508). */
+export interface ForgePng { id: number; nome: string; alias: string[]; level: number }
 export interface Sphere { key: string; it: string; field: string; pure?: boolean }
 /** `domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»). */
 export interface God { key: string; name: string; domain: string; domain_root: string; epithet: string; sphere: string; tone: string; affine: string[]; vows: string[] }
@@ -76,6 +78,8 @@ export interface ForgeMeta {
   characters: ForgeChar[];
   /** D502: gli id dei PG del gruppo (o di quelli al tavolo, D406), per «Tutto il gruppo» del wizard Incontro */
   gruppo?: number[];
+  /** D512: i PNG dell'archivio per il wizard Incontro; `nome` come lo vede il Master («Merren (Merrow)»), `alias` per la ricerca */
+  png?: ForgePng[];
   library_skills: { name: string; type: string; mode: string }[];
   known_titles: { name: string; rarity: string }[];
   classes: string[];

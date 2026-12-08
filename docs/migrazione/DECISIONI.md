@@ -8375,3 +8375,38 @@ domanda all'utente).
 - *I bottoni dicono «Sì» e «No»* per tutte le domande. Alternativa: un secondo argomento con il verbo («Sì, elimina»).
   Costo: `conferma(testo, si?)` e le chiamate che lo vogliono.
 - *Una domanda nuova annulla quella aperta*. Alternativa: metterle in coda. Costo: `lib/conferma.ts`.
+
+## D512 — I PNG dell'archivio nel wizard Incontro
+
+D508 aveva dato all'incontro della Forgia il campo `png: [{id, lato}]` e lasciato aperto il selettore nel wizard
+(«il campo `png` c'è, l'interfaccia no»). Fatto l'8/12 sul ramo `np-wizard`, senza migrazioni.
+
+- **Il selettore.** Al passo «Creature» del wizard Incontro, sotto le creature, «PNG dell'archivio»: una
+  `SceltaRicerca` che cerca per nome e per altri nomi; ogni PNG scelto è una riga con il nome come lo vede il Master
+  («Marta la Locandiera (la Rossa)», `png_nomi.Nomi` con `master`), la Vita che la stima gli conta, la parte
+  (nemici, di partenza, o alleati) e «✕». Al più 20, come all'avvio al volo. Le funzioni pure sono in
+  `frontend/src/lib/pngIncontro.ts`. Con almeno un PNG la riga di creature si può togliere (un incontro di soli PNG,
+  come D508 già ammetteva). «Apri / Modifica» riporta i PNG nella bozza.
+- **La meta:** `GET /api/forge/meta` → `png: [{id, nome, alias, level}]`.
+- **La difficoltà li conta.** `rules.potenza_png(ri, livello)`: la potenza di un PNG nella forma di `pg_power`, con i
+  numeri con cui entra in scontro (`portatore_motore.carica`): Vita massima della scheda; precisione ed evasione della
+  scheda, o della scala del livello se non ha statistiche (D233); danno = l'arma della scala (media) se non ha
+  statistiche, altrimenti la stima della rarità del livello, × max(molt. fisico, molt. magico) × attacchi.
+  `rules.difficulty(creature, potenze, nemici)`: gli alleati stanno fra le potenze del gruppo, i nemici contano come
+  esemplari delle creature. Il contesto dei wizard ha `png_potenza` (per id, letto solo per i PNG della bozza, con
+  `npc_input`: l'anteprima non fa vivere il tempo pigro). Un id che non è di un PNG ferma il passo 3.
+- Anteprima: la sezione «PNG dell'archivio» (parte e Vita; al passaggio del mouse livello, danno, precisione ed
+  evasione), «+ N PNG» accanto al gruppo per gli alleati, i PNG nel tooltip della difficoltà.
+- Test: `backend/tests/test_d512_wizard_png.py`, `frontend/tests/d512.test.ts`.
+
+**Da confermare:**
+- *L'EXP stimata non conta i PNG nemici* (solo le creature, come `rules.exp_for`). Alternativa: un PNG nemico dà EXP
+  come una creatura del suo livello, di rarità quella del livello. Costo: `encounter_compute`/`encounter_build`, e la
+  chiusura dello scontro dovrebbe fare lo stesso.
+- *Le armi indossate dal PNG non entrano nella stima* (come per i PG, `pg_power`). Alternativa: l'arma pronta
+  (`oggetti.arma_pronta`) come nello scontro. Costo: leggere le abilità e gli oggetti del PNG nell'anteprima.
+- *La stima legge il PNG senza far vivere il tempo pigro* (`npc_input`, non `bearer_input`): le risorse sono quelle
+  scritte adesso. Alternativa: `bearer_input`, che può scrivere nel DB durante un'anteprima.
+- *Parte di partenza «nemici»* (come `SceltaPng` dell'avvio al volo). Alternativa: «alleati».
+- *Tutti i PNG dell'archivio sono proposti*, anche chi ha uno status della sorte (D508: «In custodia»…), perché quegli
+  status non hanno flag. Alternativa: nasconderli, che vorrebbe un flag (vedi D508).

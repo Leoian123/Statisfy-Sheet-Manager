@@ -1494,6 +1494,27 @@ def pg_power(ri: dict, level: int) -> dict:
             "evasione": None if d.get("evasione") is None else num(d["evasione"])}
 
 
+def potenza_png(ri: dict, level: int) -> dict:
+    """D512: la potenza di un PNG dell'archivio per la stima della difficoltà, nella forma di `pg_power`, con i numeri
+    con cui entra in uno scontro (`portatore_motore.carica`): Vita = il massimo della sua scheda; precisione ed
+    evasione della scheda, o della scala del livello se non ha statistiche (`scala`, D233); danno = l'arma della
+    scala (media) se non ha statistiche, altrimenti la stima della rarità del livello, × max(molt. fisico, molt.
+    magico) × attacchi per turno. Le armi indossate non contano, come per i PG (`pg_power`)."""
+    stat_vals = dict(valori_scheda(ri)[0])
+    if ri.get("scala"):
+        scala = scala_del_livello(level)
+        stat_vals.update(scala["stat_vals"])
+        a, b = scala["arma"]
+        base, arma = (a + b) / 2, f"scala del livello {level}"
+    else:
+        base, arma = weapon_base_mid(rarity_for_level(level)), f"stima {rarity_for_level(level)}"
+    d = {x["key"]: x["value"] for x in derived(ri)}
+    molt = max(num(stat_vals.get("moltFis")), num(stat_vals.get("moltMag"))) or 1
+    att = num(d.get("attacchi")) or 1
+    return {"hp": num(resource_maxes(ri).get("hp")), "dmg": base * molt * att, "base": base, "molt": molt, "att": att,
+            "weapon": arma, "precisione": num(stat_vals.get("precisione")), "evasione": num(stat_vals.get("evasione"))}
+
+
 def soglia_colpire(precisione: Any, evasione: Any) -> float:
     """La soglia del tiro per colpire sul d100 (D410): precisione − evasione, entro le regole `colpire_minimo` e
     `colpire_massimo`. Si colpisce con un tiro ≤ soglia. È la stessa del motore (engine.run_effects), che poi somma
@@ -1507,7 +1528,7 @@ def probabilita_colpire(precisione: Any, evasione: Any) -> float:
     return max(0.0, min(100.0, soglia_colpire(precisione, evasione))) / 100
 
 
-def difficulty(creatures: list[dict], powers: list[dict]) -> dict:
+def difficulty(creatures: list[dict], powers: list[dict], nemici: list[dict] | None = None) -> dict:
     """La stima della difficoltà (proposta; D502): (ΣVita creature × Danno atteso creature) / (ΣVita gruppo × Danno
     atteso gruppo), con le fasce di `difficulty_bands` (invariate).
     **Danno atteso** di una parte = Σ sugli attaccanti di danno × probabilità media di colpire la parte avversaria
@@ -1520,13 +1541,17 @@ def difficulty(creatures: list[dict], powers: list[dict]) -> dict:
     Non contano il Bonus Fortuna né gli status vivi (la stima è prima dello scontro).
     **Un PG senza precisione o evasione** (una potenza senza quelle chiavi) torna a com'era prima di D502: i suoi
     attacchi colpiscono con probabilità 1 e le creature colpiscono lui con probabilità 1.
-    `colpire` = la probabilità media di colpire di ogni parte, pesata sul danno (danno atteso / danno)."""
+    `colpire` = la probabilità media di colpire di ogni parte, pesata sul danno (danno atteso / danno).
+    **I PNG dell'archivio** (D512): chi sta con il gruppo è una potenza fra `powers`; chi sta coi nemici è in `nemici`
+    (potenze nella forma di `potenza_png`) e conta come un esemplare delle creature, con la sua Vita, il suo danno, la
+    sua precisione e la sua evasione."""
     unita: list[tuple[float, float, float, float]] = []  # (vita, danno, precisione, evasione) di ogni esemplare
     for c in creatures:
         n = max(0, int(num(c.get("count"))))
         k = creature(c.get("level"), c.get("rarity"), c.get("size"))
         sv = scala_del_livello(c.get("level"))["stat_vals"]
         unita += [(k["hp"], k["dmg"], sv["precisione"], sv["evasione"])] * n
+    unita += [(num(p["hp"]), num(p["dmg"]), num(p.get("precisione")), num(p.get("evasione"))) for p in nemici or []]
     c_hp = sum(u[0] for u in unita)
     c_dmg = sum(u[1] for u in unita)
     p_hp = sum(num(p["hp"]) for p in powers)
