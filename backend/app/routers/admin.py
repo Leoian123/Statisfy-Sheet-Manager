@@ -7,7 +7,9 @@ Protezioni:
 - si elimina solo un account mai usato (niente PG, tiri, pagine di diario o richieste); gli altri si disattivano,
   così la loro storia resta leggibile e nessun nuovo account eredita dati con lo stesso id.
 - Inviti (D487): il Master genera un link che un giocatore nuovo usa una volta sola per crearsi l'account
-  (app/inviti.py); qui si creano, si elencano e si ritirano. Il segreto si vede solo nella risposta che lo crea."""
+  (app/inviti.py); qui si creano, si elencano e si ritirano. Il segreto si vede solo nella risposta che lo crea.
+- Link di rientro (D505): per chi non riesce più a entrare il Master genera un link per il suo account (24 ore, una
+  volta sola, app/rientri.py); chi lo apre sceglie una password nuova. Nessuna password si detta."""
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -16,7 +18,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, object_session
 
 from ..accesso import per_id
-from .. import accounts, classi, inviti
+from .. import accounts, classi, inviti, rientri
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
@@ -82,6 +84,8 @@ def _out(u: User, me: User, chars: list[Character], invito=_CERCA) -> dict:
                         "level": c.level} for c in chars],
         # D487: l'invito da cui l'account è nato (null se l'ha creato il Master o la riga di comando)
         "invito": {"id": invito.id, "creato_at": invito.creato_at} if invito else None,
+        # D505: il link di rientro ancora aperto (null se non c'è): mai il segreto
+        "rientro": rientri.per_master(rientri.aperto_di(object_session(u), u.id)),
     }
 
 
@@ -175,6 +179,23 @@ def reset_password(user_id: int, me: User = Depends(require_master), db: Session
     accounts.log(db, me, "password", u.username, "password provvisoria, sessioni chiuse")
     db.commit()
     return {"user": _out(u, me, _chars_of(db, u.id)), "temporary_password": temp}
+
+
+@router.post("/users/{user_id}/rientro", status_code=201)
+def create_rientro(user_id: int, me: User = Depends(require_master), db: Session = Depends(get_db)):
+    """Un link di rientro per l'account (D505): vale 24 ore, una volta sola; chi lo apre sceglie una password nuova
+    ed entra. Il segreto (e il percorso del link) si danno solo qui, una volta. Un link nuovo ritira quello aperto."""
+    with accounts.LOCK:
+        u = _user(db, user_id)
+        if u.id == me.id:
+            raise HTTPException(409, "La tua password la cambi da «Il mio account».")
+        try:
+            r, segreto = rientri.crea(db, me, u)
+        except AccountError as e:
+            raise HTTPException(409, str(e))
+        db.commit()
+    return {"user": _out(u, me, _chars_of(db, u.id)), "rientro": rientri.per_master(r), "segreto": segreto,
+            "percorso": rientri.PERCORSO + segreto}
 
 
 @router.post("/users/{user_id}/logout-all", status_code=204)

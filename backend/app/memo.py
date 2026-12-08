@@ -112,7 +112,7 @@ def _istruzione(stato) -> Any:
 
 STATO: frozenset[str] = frozenset({
     # chi gioca, chi entra, l'orologio della campagna
-    "users", "admin_log", "revoked_tokens", "campaigns",
+    "users", "admin_log", "revoked_tokens", "campaigns", "rientro",
     # i portatori e ciò che hanno addosso, conoscono, usano, ricevono
     "characters", "npcs", "creatura_istanza", "pg_statistica", "pg_risorsa", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",

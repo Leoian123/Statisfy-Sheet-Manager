@@ -77,7 +77,11 @@ def proteggi_db_vero(azione: str, url: str | None = None, *, anche_il_db_vero: b
     raise DBVeroProtetto(
         f"Fermato prima di {azione}: {motivo}. Punta STATISFY_DB_URL su un DB di prova "
         f"(es. sqlite:///C:/percorso/prova.db); per agire davvero sul DB vero aggiungi {FLAG_DB_VERO}.")
-TOKEN_HOURS = 12
+# D505: la sessione resta aperta finché si usa. Un token vale SESSIONE_GIORNI dall'ultimo rinnovo
+# (POST /api/auth/rinnova, chiamato dal client mentre l'utente è attivo): dopo 7 giorni senza uso si rientra.
+SESSIONE_GIORNI = 7
+# D505: il link di rientro che il Master genera per un account esistente vale un giorno, una volta sola
+RIENTRO_ORE = 24
 BCRYPT_ROUNDS = int(os.environ.get("STATISFY_BCRYPT_ROUNDS", "12"))
 # Ambiente: "production" spegne /docs e /openapi.json e aggiunge HSTS; altrimenti sviluppo
 ENV = os.environ.get("STATISFY_ENV", "development").strip().lower()

@@ -8,6 +8,7 @@ import { Win } from "./components/Win";
 import { AppShell, useCurrentCharId } from "./layout/AppShell";
 import { Login } from "./pages/Login";
 import { Invito, InvitoGiaDentro } from "./pages/Invito";
+import { Rientro } from "./pages/Rientro";
 import { Scheda } from "./pages/Scheda";
 import { Crea } from "./pages/Crea";
 import { LevelUp } from "./pages/LevelUp";
@@ -51,6 +52,7 @@ function Gate() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/invito/:token" element={<Invito />} />
+        <Route path="/rientro/:token" element={<Rientro />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -60,6 +62,7 @@ function Gate() {
     <AppDataProvider key={user.id}>
       <Routes>
         <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/rientro/:token" element={<Rientro />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="/personaggi/:id" element={<Scheda />} />

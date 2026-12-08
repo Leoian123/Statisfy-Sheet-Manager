@@ -124,6 +124,12 @@ async function eseguiRichiesta<T>(method: string, path: string, body?: unknown):
   return data as T;
 }
 
+/** D505: rinnova la sessione (7 giorni da adesso). Fuori da `request`: non accende la barra «in corso» e non conta
+ *  come gesto del giocatore per le novità. Un 401 chiude la sessione come ogni altra richiesta. */
+export function rinnovaSessione(): Promise<LoginResponse> {
+  return eseguiRichiesta<LoginResponse>("POST", "/auth/rinnova");
+}
+
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) return e.message;
   if (e instanceof Error) return e.message;
@@ -174,6 +180,8 @@ export const api = {
   rollForChar: (id: number, req: CharRollRequest) => request<Roll>("POST", `/table/characters/${enc(id)}/rolls`, req),
   masterRoll: (reason: string, secret: boolean, call: RollCall | null = null) =>
     request<Roll>("POST", "/table/rolls", { reason, secret, ...(call ? { call } : {}) }),
+  /** D504: il nome della campagna, per l'intestazione */
+  campagna: () => request<{ nome: string }>("GET", "/table/campagna"),
   rolls: (opts: { charId?: number; limit?: number } = {}) => {
     const q = new URLSearchParams();
     if (opts.charId != null) q.set("char_id", String(opts.charId));

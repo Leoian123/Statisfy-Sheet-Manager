@@ -7870,3 +7870,51 @@ precisioni ed evasioni vere della scheda; l'EXP oltre il 100% fa salire di livel
   evasione derivate della scheda, per le creature i valori della scala al loro livello. Fasce invariate; senza
   precisione/evasione un PG conta come prima.
 - Test: `test_d502_status_scontro.py`, `test_d502_dai_exp.py`, `test_d502_libreria.py`, `test_d502_stima.py`.
+
+## D505 — La sessione che resta aperta e il link di rientro
+
+Dal tavolo simulato del 7 dicembre (registro, turni 158 e 162): il token durava 12 ore e il Master e il giocatore sono
+tornati al login a metà battaglia, senza avviso. Per rientrare non c'era «Password dimenticata»: il Master ha usato
+«Password provvisoria» e l'ha dovuta dettare, e il giocatore (Steve) non scrive password ricevute in chat. Risposte
+dell'utente dell'8/12: la sessione si rinnova da sola finché l'utente è attivo e scade dopo **7 giorni senza uso**, con
+un avviso **10 minuti prima** se la pagina è aperta; per chi è chiuso fuori il Master genera un **link di rientro**
+come l'invito di D487, **una volta sola, valido 24 ore**, che chiede una password nuova. Nessuna password si detta.
+
+**Fatto l'8/12 nel worktree `statisfy-notte` (ramo `dopo-tavolo`).**
+
+- **La sessione che scorre.** Un token vale 7 giorni (`config.SESSIONE_GIORNI`, al posto di `TOKEN_HOURS = 12`) e
+  porta `sid`, la sessione del dispositivo. `POST /api/auth/rinnova` dà a un token valido un token nuovo della stessa
+  sessione, 7 giorni da adesso: il limite lo tiene il server (un token scaduto non si rinnova). La revoca resta com'era:
+  `token_version` (cambio password, password provvisoria, «Disconnetti ovunque», ruolo, disattivazione) e la lista dei
+  revocati, dove «Esci» ora mette anche la sessione, così cadono pure i token rinnovati prima.
+- **Il client.** `SessioneAperta` dentro `AuthProvider` (auth/AuthContext.tsx, regole in lib/sessione.ts): ogni gesto
+  dell'utente (clic, tasti, tocchi, rotella, ritorno sulla scheda) segna l'attività; se il token ha più di un'ora e c'è
+  stato un gesto dopo, si rinnova. Il rinnovo non accende la barra «in corso» e non conta come gesto per le novità
+  (D497). Un rinnovo in un'altra scheda dello stesso utente non ricarica più la pagina.
+- **L'avviso.** Negli ultimi 10 minuti di un token che non si è rinnovato compare, in basso, «La sessione scade tra N
+  minuti» con «Resta dentro», che rinnova se si può (se il token è già scaduto si torna al login, come prima).
+- **Il link di rientro** (revisione 0119, tabella `rientro`, app/rientri.py). In Amministrazione › Account, accanto a
+  «Password provvisoria», «Link di rientro»: conferma nella pagina, poi il link da copiare, mostrato una volta sola. Il
+  link vale 24 ore (`config.RIENTRO_ORE`) e una volta; del segreto si conserva l'impronta SHA-256, come per l'invito.
+  Chi lo apre (pagina `/rientro/:token`) vede il suo nome utente, sceglie la password nuova con le regole di sempre ed
+  entra; le altre sessioni dell'account si chiudono. Sconosciuto, usato, ritirato, scaduto o account disattivato: la
+  stessa risposta, e i tentativi a vuoto contano nel limite del login. Nel registro: `rientro` e `rientra`.
+- Test: `test_d505_sessione.py` (backend), `d505_sessione.test.ts` (frontend).
+
+**Da confermare** (scelte non coperte dalle risposte; nessuna tocca le regole del gioco):
+- *Che cosa è attività:* solo i gesti dell'utente, al più un rinnovo all'ora (`RINNOVO_DOPO_S` in lib/sessione.ts); il
+  polling delle pagine (scheda ogni 8 s, diario ogni 15 s) non conta, altrimenti l'avviso non comparirebbe mai a pagina
+  aperta. Alternativa: ogni richiesta conta (il server rinnova da solo con un'intestazione). Costo: lib/sessione.ts e
+  AuthContext, senza migrazione.
+- *Il token di prima resta valido fino alla sua scadenza* dopo un rinnovo, perché le richieste già partite dalle altre
+  schede non cadano. Alternativa: revocarlo al rinnovo. Costo: una riga in `rinnova` (routers/auth.py), senza migrazione.
+- *Il rinnovo aggiorna «Ultimo accesso»* (`last_login_at`), altrimenti con la sessione che scorre resterebbe al primo
+  login. Alternativa: un campo «ultima attività» a parte. Costo: una migrazione additiva.
+- *Un link nuovo ritira quello ancora aperto* dello stesso account (precedente: nessuno; il più prudente). Alternativa:
+  più link aperti insieme. Costo: `rientri.crea`.
+- *Creare il link non chiude le sessioni*: le chiude usarlo (la password attuale vale finché il link non si usa).
+  Alternativa: chiuderle subito, come la password provvisoria. Costo: una riga in `rientri.crea`.
+- *Niente link per sé stessi né per un account disattivato* (precedente: la password provvisoria, che non vale su sé
+  stessi). Costo per cambiare: `create_rientro` in routers/admin.py.
+- *7 giorni e 24 ore stanno in `config.py`*, non nelle regole del Master: sono sicurezza, non gioco (precedente:
+  `TOKEN_HOURS`). Alternativa: due regole in `/api/regole`. Costo: regole.py e due letture, senza migrazione.

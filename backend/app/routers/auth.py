@@ -7,9 +7,9 @@ import time
 
 from sqlalchemy import delete
 
-from ..auth import (burn_password_check, create_token, current_user, login_limiter, token_claims, user_out,
-                    verify_password)
-from .. import accounts, inviti
+from ..auth import (burn_password_check, create_token, current_user, login_limiter, sessione_di, token_claims,
+                    user_out, verify_password)
+from .. import accounts, inviti, rientri
 from ..db import get_db
 from ..models import RevokedToken, User
 from ..schemas import LoginIn
@@ -46,13 +46,26 @@ def me(user: User = Depends(current_user)):
 
 @router.post("/logout", status_code=204)
 def logout(user: User = Depends(current_user), claims: dict = Depends(token_claims), db: Session = Depends(get_db)):
-    """Esci: questo token smette di valere subito (gli altri dispositivi restano connessi)."""
+    """Esci: questo token e la sua sessione smettono di valere subito, compresi i token che la sessione ha avuto prima
+    dei rinnovi (D505); gli altri dispositivi restano connessi."""
     now = int(time.time())
     db.execute(delete(RevokedToken).where(RevokedToken.exp < now))
-    jti, exp = claims.get("jti"), int(claims.get("exp") or now)
-    if jti and db.get(RevokedToken, str(jti)) is None:
-        db.add(RevokedToken(jti=str(jti), exp=exp))
+    exp = int(claims.get("exp") or now)
+    for x in {str(v) for v in (claims.get("jti"), sessione_di(claims)) if v}:
+        if db.get(RevokedToken, x) is None:
+            db.add(RevokedToken(jti=x, exp=exp))  # i token di prima della sessione scadono prima di questo
     db.commit()
+
+
+@router.post("/rinnova")
+def rinnova(user: User = Depends(current_user), claims: dict = Depends(token_claims), db: Session = Depends(get_db)):
+    """La sessione resta aperta finché si usa (D505): un token valido ne riceve uno nuovo, della stessa sessione, che
+    vale 7 giorni da adesso. Il client lo chiede mentre l'utente è attivo; chi non lo usa per 7 giorni rientra dal
+    login. Il token di prima vale fino alla sua scadenza (le richieste già partite non cadono); la revoca (tv, «Esci»)
+    vale per tutti e due."""
+    user.last_login_at = accounts.now_iso()
+    db.commit()
+    return {"token": create_token(user, sessione_di(claims)), "user": user_out(user)}
 
 
 @router.post("/logout-all", status_code=204)
@@ -150,6 +163,52 @@ def invito_usa(segreto: str, data: InvitoUsoIn, request: Request, db: Session = 
         _invito_o_errore(db, segreto, ip)
         try:
             user = inviti.usa(db, segreto, data.username, data.password, nome)
+        except accounts.AccountError as e:
+            db.rollback()
+            raise HTTPException(422, str(e))
+        db.commit()
+    return {"token": create_token(user), "user": user_out(user)}
+
+
+# ---------- Rientrare con un link di rientro (D505): rotte pubbliche, senza token ----------
+_RIENTRO = "#rientro"  # la chiave del limite dei tentativi, come «#invito»
+
+
+class RientroUsoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str = Field(max_length=256)
+
+
+def _rientro_o_errore(db: Session, segreto: str, ip: str):
+    """Il link aperto, oppure 404 «Link di rientro non valido o scaduto» (uguale per sconosciuto, usato, ritirato,
+    scaduto, account disattivato). I tentativi a vuoto contano nel limite del login, per IP."""
+    wait = login_limiter.retry_after(ip, _RIENTRO)
+    if wait:
+        raise HTTPException(429, f"Troppi tentativi falliti: riprova tra {(wait + 59) // 60} minuti.",
+                            headers={"Retry-After": str(wait)})
+    try:
+        return rientri.aperto(db, segreto)
+    except rientri.RientroNonValido as e:
+        login_limiter.failed(ip, _RIENTRO)
+        raise HTTPException(404, str(e))
+
+
+@router.get("/rientro/{segreto}")
+def rientro_info(segreto: str, request: Request, db: Session = Depends(get_db)):
+    """Prima del modulo: il link vale? Dà il nome utente (per accedere le volte dopo), il nome mostrato e la scadenza."""
+    r = _rientro_o_errore(db, segreto, request.client.host if request.client else "?")
+    u = db.get(User, r.account_id)
+    return {"username": u.username, "display_name": u.display_name, "scade_at": r.scade_at}
+
+
+@router.post("/rientro/{segreto}")
+def rientro_usa(segreto: str, data: RientroUsoIn, request: Request, db: Session = Depends(get_db)):
+    """Chi ha il link sceglie una password nuova ed entra; le altre sessioni dell'account si chiudono (D505)."""
+    ip = request.client.host if request.client else "?"
+    with accounts.LOCK:
+        _rientro_o_errore(db, segreto, ip)
+        try:
+            user = rientri.usa(db, segreto, data.password)
         except accounts.AccountError as e:
             db.rollback()
             raise HTTPException(422, str(e))

@@ -124,6 +124,26 @@ class Invito(Base):
     ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
 
 
+class Rientro(Base):
+    """**Un link di rientro** (D505, revisione 0119): per chi non riesce più a entrare il Master genera un link per
+    un account esistente; chi lo apre sceglie una password nuova ed entra, e le altre sessioni dell'account si
+    chiudono. Nessuna password si detta. Si usa una volta sola e scade (24 ore); un link nuovo per lo stesso account
+    ritira quello ancora aperto. Del segreto si conserva solo l'impronta SHA-256 (app/rientri.py). Date ISO in UTC."""
+    __tablename__ = "rientro"
+    __table_args__ = (
+        CheckConstraint("usato_at IS NULL OR ritirato_at IS NULL", name="stato"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    segreto_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    scade_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    usato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+
+
 class Campaign(Base):
     __tablename__ = "campaigns"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -304,6 +324,9 @@ class Roll(Base):
     # D499 (revisione 0117): la soglia del tiro, copiata dalla richiesta a cui risponde; vuota = tiro libero (decide il
     # Master). L'esito si calcola (app/esito_tiro.py), con le rettifiche del Master (`roll_rettifica`)
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D504 (revisione 0120): l'ora del mondo del tiro (il presente del PG, l'orologio per il Master); vuota per quelli
+    # di prima: il registro mostra allora l'ora vera
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class RollRequest(Base):
@@ -3582,6 +3605,8 @@ class Novita(Base):
     testo: Mapped[str] = mapped_column(String(300), nullable=False)
     letta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    # D504 (revisione 0120): l'ora del mondo (il presente del PG) a cui è arrivata; vuota per quelle di prima
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class RollOggetto(Base):

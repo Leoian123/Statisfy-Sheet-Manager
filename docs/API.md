@@ -970,6 +970,21 @@ kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso com
 - `POST /api/auth/password` `{current_password, new_password}` → `{token, user}`: chiude le altre sessioni e dà un token
   nuovo a questa. Password 8–72 byte, diversa dal nome utente e dall'attuale; tentativi sbagliati contano nel limite del login.
 - `PATCH /api/auth/me` `{display_name}` → `User` (il nome utente lo cambia solo il Master).
+- **La sessione che resta aperta** (D505). Un token vale 7 giorni (`config.SESSIONE_GIORNI`) da quando è emesso; porta
+  `sid`, la sessione del dispositivo, che resta la stessa ai rinnovi.
+  - `POST /api/auth/rinnova` → `{token, user}`: un token valido ne riceve uno nuovo della stessa sessione, 7 giorni da
+    adesso (anche con la password provvisoria). Un token scaduto o revocato: 401. Il token di prima vale fino alla sua
+    scadenza. Il client lo chiede al più una volta all'ora, e solo dopo un gesto dell'utente (il polling non conta);
+    10 minuti prima della scadenza mostra «Resta dentro».
+  - `POST /api/auth/logout` revoca il token e la sua sessione (anche i token rinnovati della stessa sessione).
+- **Rientrare con un link di rientro** (D505, revisione 0119; rotte pubbliche, senza token). Il link è
+  `/rientro/{segreto}`; lo genera il Master per un account esistente.
+  - `GET /api/auth/rientro/{segreto}` → `{username, display_name, scade_at}`: il link è ancora aperto.
+  - `POST /api/auth/rientro/{segreto}` `{password}` → `{token, user}`: la password nuova (regole di
+    `POST /api/auth/password`; 422 con il messaggio, un 422 non consuma il link) vale subito, le altre sessioni
+    dell'account si chiudono, il link si chiude e chi l'ha aperto entra.
+  - Link sconosciuto, già usato, ritirato, scaduto o per un account disattivato: sempre 404 «Link di rientro non valido
+    o scaduto.». I tentativi a vuoto contano nel limite del login per IP (poi 429).
 - **Entrare con un link d'invito** (D487, revisione 0111; rotte pubbliche, senza token). Il link è `/invito/{segreto}`.
   - `GET /api/auth/invito/{segreto}` → `{nome_suggerito, scade_at}`: l'invito è ancora aperto.
   - `POST /api/auth/invito/{segreto}` `{username, password, display_name?}` → 201 `{token, user}`: l'account nasce
@@ -981,13 +996,18 @@ kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso com
 
 Solo Master (`/api/admin`, 403 altrimenti):
 - `GET /admin/users` → `AdminUser[]` = `User` + `{active, created_at, last_login_at, is_self, characters: [{id, name, classe, level}],
-  invito}`; `invito` = `{id, creato_at}` dell'invito da cui l'account è nato, `null` se l'ha creato il Master.
+  invito, rientro}`; `invito` = `{id, creato_at}` dell'invito da cui l'account è nato, `null` se l'ha creato il Master;
+  `rientro` = `{id, creato_at, scade_at}` del link di rientro ancora aperto (D505), `null` se non c'è.
 - `POST /admin/users` `{username, display_name?, role, password?}` → 201 `{user, temporary_password?}`. Nome utente 3–30 tra
   lettere, cifre, `. _ -`, unico senza distinguere maiuscole. Senza `password` il server ne genera una provvisoria, restituita
   una sola volta; in ogni caso al primo accesso va cambiata.
 - `PATCH /admin/users/{id}` `{username?, display_name?, role?, active?}`. Cambio di ruolo e disattivazione chiudono le sessioni
   dell'account. 409 se si toglierebbe l'ultimo Master attivo o se il Master cambia ruolo o disattiva se stesso.
 - `POST /admin/users/{id}/reset-password` → `{user, temporary_password}` (non su se stessi); `POST /admin/users/{id}/logout-all` → 204.
+- `POST /admin/users/{id}/rientro` → 201 `{user, rientro, segreto, percorso}` (D505): un link di rientro che vale 24 ore
+  (`config.RIENTRO_ORE`) e una volta sola; il segreto e il percorso (`/rientro/{segreto}`) si danno solo qui, il server
+  conserva l'impronta (SHA-256). Un link nuovo ritira quello ancora aperto dello stesso account. Creare il link non
+  chiude le sessioni (le chiude usarlo). 409 su se stessi o su un account disattivato, 404 se l'account non esiste.
 - `DELETE /admin/users/{id}` → 204 solo per account senza personaggi, tiri, pagine di diario e richieste (409 altrimenti:
   si disattiva). Un nuovo account che riceve lo stesso id non eredita i token del vecchio.
 - `PATCH /admin/characters/{id}/owner` `{owner_id}` → `{id, name, owner_id, owner_name}`: il PG passa a un altro account attivo
@@ -1002,7 +1022,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
   esiste, 409 se è già usato o ritirato.
 - `GET /admin/log?limit=1..200` → `[{id, at, actor, action, target, detail}]`: registro delle operazioni (ultime 1.000,
   mai password né segreti). Gli inviti: `invita` e `ritira` (target `invito #id`, chi è il Master), `iscrive` (chi
-  agisce è l'account nato, con l'invito e il Master che l'ha creato nel dettaglio).
+  agisce è l'account nato, con l'invito e il Master che l'ha creato nel dettaglio). I link di rientro (D505): `rientro` (chi è
+  il Master, target il nome utente) e `rientra` (chi agisce è l'account che ha usato il link).
 
 ## Meccanica delle abilità e scontri (`/api/scontri`)
 
