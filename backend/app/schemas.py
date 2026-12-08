@@ -40,6 +40,8 @@ class PreviewIn(BaseModel):
     stats: list[StatRowIn] = Field(max_length=100)
     magia: dict[str, int] | None = None
     classe_id: int | None = None
+    # D504: con `pg_id` l'anteprima è la scheda intera del PG (oggetti, status, titoli) con i punti investiti mandati
+    pg_id: int | None = None
 
 
 class CreationStats(BaseModel):

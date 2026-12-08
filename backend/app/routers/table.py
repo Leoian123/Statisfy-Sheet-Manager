@@ -15,7 +15,9 @@ scheda, non un'entità.
 D499: un **oggetto** posseduto si allega con l'id della copia (`kind: "Oggetto"`, `istanza_id`), salvato in
 `roll_oggetto`; un **valore derivato** della scheda (Furtività, Lettura…) con la sua chiave (`kind: "Derivata"`,
 `key`), salvato nelle voci del tiro come la Fortuna. La richiesta porta la soglia e la dichiarazione; il tiro mostra
-l'esito calcolato e le rettifiche del Master (app/esito_tiro.py)."""
+l'esito calcolato e le rettifiche del Master (app/esito_tiro.py).
+D504: ogni tiro ricorda l'ora del mondo (`ora_gioco`: il presente del PG, l'orologio per il Master); `GET
+/api/table/campagna` dà a ogni utente il nome della campagna per l'intestazione."""
 import secrets
 from datetime import datetime, timezone
 from typing import Literal
@@ -26,7 +28,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .. import esito_tiro as ESI
-from .. import rules
+from .. import presenti, rules, tempo
 from .. import talenti as TAL
 from .. import titoli as TIT
 from .. import uso as USO
@@ -144,7 +146,7 @@ def roll_out(r: Roll, names: dict[int, str], users: dict[int, str], nodi: dict[i
             "author_name": users.get(r.author_id, ""), "reason": r.reason, "tens": r.tens, "units": r.units,
             "natural": r.natural, "mods": allegati + list(r.mods or []), "total": r.total, "call": r.call,
             "crit": r.crit, "secret": bool(r.secret),
-            "request_id": r.request_id, "created_at": r.created_at,
+            "request_id": r.request_id, "created_at": r.created_at, "ora_gioco": r.ora_gioco,
             "soglia": r.soglia, "rettifiche": rettifiche, **ESI.finale(r, rettifiche)}
 
 
@@ -230,7 +232,8 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
              mods=mods, total=natural + sum(m["mod"] for m in mods) + sum(n["mod"] for n in nodi)
              + sum(t["mod"] for t in tit) + sum(t["mod"] for t in tal) + sum(o["mod"] for o in ogg), call=data.call,
              crit=crit_of(natural, data.call), secret=False,
-             request_id=req.id if req else None, created_at=_now(), soglia=req.soglia if req else None)
+             request_id=req.id if req else None, created_at=_now(), soglia=req.soglia if req else None,
+             ora_gioco=presenti.presente(db, c))  # D504: l'ora del mondo del tiro, il presente del PG
     db.add(r)
     db.flush()
     try:
@@ -265,11 +268,20 @@ def master_roll(data: MasterRollIn, user: User = Depends(require_master), db: Se
     tens, units, natural = d100()
     r = Roll(char_id=None, author_id=user.id, reason=data.reason.strip(), tens=tens, units=units, natural=natural,
              mods=[], total=natural, call=data.call, crit=crit_of(natural, data.call), secret=data.secret,
-             created_at=_now())
+             created_at=_now(), ora_gioco=tempo.ora_di_gioco(db))  # D504: l'orologio del mondo
     db.add(r)
     db.commit()
     db.refresh(r)
     return roll_out(r, {}, {user.id: user.display_name})
+
+
+@router.get("/campagna")
+def campagna(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D504: il nome della campagna per l'intestazione dell'app, a ogni utente (al tavolo del 7 dicembre il nome del
+    mondo non compariva da nessuna parte). `nome` vuoto senza campagna."""
+    from ..models import Campaign
+    c = db.scalar(select(Campaign).order_by(Campaign.id))
+    return {"nome": c.name if c is not None else ""}
 
 
 @router.get("/rolls")

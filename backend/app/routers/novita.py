@@ -1,7 +1,7 @@
 """Le novità per il giocatore (D497): tutte le rotte passano da app/novita.py.
 
 - `GET /api/novita?pg_id=&assorbi=`: confronta ciò che il giocatore vede adesso del suo PG con ciò che aveva già visto,
-  scrive le novità e risponde `{novita: [{id, pg_id, sezione, ref, testo, letta, at}], non_lette, nuove}` (le ultime 50,
+  scrive le novità e risponde `{novita: [{id, pg_id, sezione, ref, testo, letta, at, ora_gioco}], non_lette, nuove}` (le ultime 50,
   dalla più recente; `nuove` = gli id scritti da questo confronto, per l'avviso a comparsa). La prima volta fa solo
   l'istantanea. Con `assorbi=true` rinnova l'istantanea senza scrivere novità: dopo un gesto del giocatore, che lo
   conosce già. È una lettura che può scrivere: il confronto avviene quando il giocatore guarda.
@@ -28,13 +28,20 @@ router = APIRouter(prefix="/api/novita", tags=["novita"])
 
 def _adesso(db: Session, user: User, pg_id: int) -> dict:
     from .missioni import elenco as missioni_del_pg  # import locale: le rotte delle missioni sono un altro modulo
+    from .. import organizzazioni as OR
+    from .. import regni as RG
     c = pg_visibile(db, user, pg_id)
-    return NV.istantanea(character_out(c, master=False), missioni_del_pg(pg_id=c.id, user=user, db=db))
+    scheda = character_out(c, master=False)
+    # D504: anche le organizzazioni del PG, come le legge il giocatore (GET /api/organizzazioni/pg/{id})
+    scheda["organizzazioni"] = RG.maschera(OR.del_pg(db, c), RG.ignoti_a(db, [c]))
+    return NV.istantanea(scheda, missioni_del_pg(pg_id=c.id, user=user, db=db))
 
 
 @router.get("")
 def leggi(pg_id: int, assorbi: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    nuove = NV.confronta(db, user.id, pg_id, _adesso(db, user, pg_id), assorbi=assorbi)
+    from .. import presenti  # D504: l'ora del mondo della novità è il presente del PG (D468)
+    adesso = _adesso(db, user, pg_id)
+    nuove = NV.confronta(db, user.id, pg_id, adesso, assorbi=assorbi, ora_gioco=presenti.presente_di_id(db, pg_id))
     db.commit()
     return {"novita": [NV.out(n) for n in NV.elenco(db, user.id, pg_id)], "non_lette": NV.non_lette(db, user.id, pg_id),
             "nuove": [n.id for n in nuove]}

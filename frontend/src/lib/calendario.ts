@@ -103,3 +103,38 @@ export const righeDate = (ora: number): string[] => caricati.map((c) => {
   const x = data(c, ora);
   return `${c.nome}: ${x.testo}${x.era ? ` (${x.era.nome})` : ""}`;
 });
+
+/** D504: un'ora dell'orologio in breve, senza anno né giorno della settimana: «25 Quarto mese · 12:02» (senza
+ *  calendari «Giorno 100 · 12:02»). Per le righe strette: novità e registri. */
+export const testoBreve = (ora: number): string => {
+  const p = principale();
+  if (!p) return senzaCalendari(ora);
+  const x = data(p, ora);
+  return `${x.giorno} ${x.mese.nome} · ${due(x.ora)}:${due(x.minuto)}`;
+};
+
+/** L'ora vera (ISO) scritta per il passaggio del mouse: «08/12/26, 10:15». Vuota se non si legge. */
+export const testoOraVera = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
+};
+
+/** **D504: l'ora mostrata da novità e registri** (risposta dell'8 dicembre): l'ora del mondo, e l'ora vera al passaggio
+ *  del mouse. Una riga di prima, senza ora del mondo, mostra l'ora vera (`vera` dice come scriverla). */
+export function oraMostrata(oraGioco: number | null | undefined, iso: string,
+  vera: (iso: string) => string = testoOraVera, soloOra = false): { testo: string; title: string } {
+  const reale = testoOraVera(iso);
+  const dettaglio = reale ? `Ora vera: ${reale}` : "";
+  if (oraGioco == null) return { testo: vera(iso), title: dettaglio };
+  if (!soloOra) return { testo: testoBreve(oraGioco), title: dettaglio };
+  // una colonna stretta: solo l'ora del mondo; la data del mondo e l'ora vera al passaggio
+  return { testo: oraDelMondo(oraGioco), title: [testoBreve(oraGioco), dettaglio].filter(Boolean).join(" · ") };
+}
+
+/** «12:02»: l'ora del giorno nel calendario principale (senza calendari, del giorno dall'apertura). */
+export const oraDelMondo = (ora: number): string => {
+  const p = principale();
+  if (!p) { const r = Math.max(0, Math.trunc(ora)) % GIORNO_S; return `${due(div(r, 3600))}:${due(div(r % 3600, 60))}`; }
+  const x = data(p, ora);
+  return `${due(x.ora)}:${due(x.minuto)}`;
+};

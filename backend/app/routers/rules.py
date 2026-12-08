@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import classi, regole, risorse, rules, statistiche
+from ..accesso import pg_visibile
 from ..auth import current_user
 from ..models import Character, User
 from ..db import get_db
@@ -20,6 +21,8 @@ def get_rules():
 def preview(data: PreviewIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if data.classe_id is not None:
         return _alla_nascita(db, data, user)
+    if data.pg_id is not None:
+        return _sulla_scheda(db, data, user)
     # Le righe arrivano dal client con il solo codice: id e flag (Fortuna, Fede) si prendono dal catalogo
     # D398: `magia` = {nucleo}, il grado del nucleo magico come la scheda lo mostra; i numeri del divisore sono regole
     c = {"stats": statistiche.annota(db, [r.model_dump() for r in data.stats]), "magia": data.magia or {},
@@ -52,3 +55,18 @@ def _alla_nascita(db: Session, data: PreviewIn, user: User) -> dict:
     finally:
         sp.rollback()
         db.expunge_all()
+
+
+def _sulla_scheda(db: Session, data: PreviewIn, user: User) -> dict:
+    """**D504: l'anteprima del level up è la scheda intera del PG.** Si leggono i numeri del PG come la scheda (gli
+    oggetti, gli status, i titoli, tutto ciò che lo modifica) e si cambiano solo i punti investiti che arrivano, per
+    codice; il resto delle righe mandate non conta. Prima l'anteprima leggeva solo le righe del client e perdeva i
+    bonus degli oggetti (l'Evasione dall'11% all'1,2% senza il Cuoio Morbido)."""
+    from ..serialize import rules_input  # import locale: serialize usa i router dei personaggi
+    c = pg_visibile(db, user, data.pg_id)
+    investiti = {r.code: r.investiti for r in data.stats}
+    ri = rules_input(c)
+    for r in ri["stats"]:
+        if r.get("code") in investiti:
+            r["investiti"] = investiti[r["code"]]
+    return {"totals": rules.totals(ri["stats"]), "derived": rules.derived(ri)}

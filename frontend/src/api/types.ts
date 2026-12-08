@@ -304,6 +304,8 @@ export interface PreviewRequest {
   magia?: Character["magia"];
   /** D486: la scheda come nascerebbe con questa classe (ciò che concede e la dotazione indossata, D485) */
   classe_id?: number;
+  /** D504: la scheda intera del PG (oggetti, status, titoli) con i punti investiti mandati */
+  pg_id?: number;
 }
 export interface PreviewResponse {
   totals: Record<string, number>;
@@ -406,6 +408,8 @@ export interface Roll {
   secret: boolean;
   request_id: number | null;
   created_at: string;
+  /** D504: l'ora del mondo del tiro (il presente del PG); null per i tiri di prima */
+  ora_gioco?: number | null;
   /** D499: la soglia chiesta dal Master (null = tiro libero, decide il Master) */
   soglia: number | null;
   rettifiche: RollRettifica[];

@@ -114,7 +114,7 @@ function ProfileMenu(props: {
 
 export function AppShell() {
   const { user, logout } = useAuth();
-  const { chars, error, reload } = useAppData();
+  const { chars, error, reload, campagna } = useAppData();
   const location = useLocation();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
@@ -154,7 +154,9 @@ export function AppShell() {
   }, []);
 
   useEffect(() => { if (currentId) writeLast(currentId); }, [currentId]);
-  useEffect(() => { mainRef.current?.focus({ preventScroll: true }); }, [location.pathname]);
+  // D504: una pagina nuova (e la stessa riaperta) parte dall'alto: al tavolo del 7 dicembre la scheda si riapriva già
+  // scorsa fino alle Abilità, sotto Vita e Mana
+  useEffect(() => { mainRef.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }, [location.pathname]);
 
   function pickTheme(t: Theme) {
     document.documentElement.dataset.theme = t;
@@ -183,7 +185,7 @@ export function AppShell() {
   return (
     <div className="sh">
       <nav className="sh-rail" aria-label="Sezioni">
-        <span className="sh-logo"><b>STATISFY</b></span>
+        <span className="sh-logo"><b>STATISFY</b>{campagna && <small className="sh-mondo" title="La campagna">{campagna}</small>}</span>
         {list.map((s) => link(s, "sh-link"))}
         <span className="sh-grow" />
         {profile()}
@@ -192,7 +194,7 @@ export function AppShell() {
       <div className="sh-body">
         <header className="sh-head" ref={headRef}>
           <div className="sh-head-r">
-            <h2 className="sh-title">{title}</h2>
+            <h2 className="sh-title" title={campagna ? `Campagna: ${campagna}` : undefined}>{title}</h2>
             {sec?.charPicker && chars && chars.length > 0 && (
               <label className="sh-pick small">
                 <span className="sh-sr">Personaggio</span>

@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
 import { tempoApi, type Contesto, type PortatoreTempo, type TempoEsito } from "../api/tempo";
+import { orologioApi } from "../api/missioni";
 import { useAppData } from "../auth/AppData";
 import { n, nDelta, nRes } from "../lib/format";
 import { testoOrologio } from "../lib/missioni";
@@ -50,6 +51,8 @@ export function TempoWin() {
   const [esito, setEsito] = useState<TempoEsito | null>(null);
   // D268: di partenza si muove anche l'orologio della campagna; tolto, il tempo passa solo per chi è scelto
   const [orologio, setOrologio] = useState(true);
+  // D504: l'ora del mondo da cui si parte, sempre in vista (null finché non arriva)
+  const [ora, setOra] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -65,6 +68,7 @@ export function TempoWin() {
         setAltri(fuori); setAltriScelti(new Set(fuori.map((p) => `${p.tipo}:${p.id}`)));
       })
       .catch((e) => { if (alive) setLoadErr(errorText(e)); });
+    orologioApi.leggi().then((o) => { if (alive) setOra(o.ora_gioco); }).catch(() => { /* resta senza */ });
     return () => { alive = false; };
   }, []);
 
@@ -85,6 +89,7 @@ export function TempoWin() {
       const out = await tempoApi.avanza([...chi], secondi, ctx,
         altri.filter((p) => altriScelti.has(`${p.tipo}:${p.id}`)).map((p) => ({ tipo: p.tipo, id: p.id })), orologio);
       setEsito(out);
+      if (out.ora_gioco != null) setOra(out.ora_gioco);
       const mossi = out.personaggi.filter((p) => Object.keys(p.recuperato).length).length;
       const a_terra = out.personaggi.filter((p) => p.a_terra).map((p) => p.name);
       toast("SISTEMA", [`Il tempo passa per ${n(out.personaggi.length)} ${out.personaggi.length === 1 ? "portatore" : "portatori"} (${out.contesto.nome}).`,
@@ -97,7 +102,10 @@ export function TempoWin() {
   }
 
   return (
-    <Win title="Il tempo passa" right={<span className="chip muted" title="Negli scontri il tempo passa da solo, a ogni fine turno">fuori dagli scontri</span>}>
+    <Win title="Il tempo passa" right={<>
+      {ora != null && <span className="xs muted" title="L'orologio del mondo adesso: da qui parte il tempo che passa (D504)">Adesso: {testoOrologio(ora)}</span>}
+      <span className="chip muted" title="Negli scontri il tempo passa da solo, a ogni fine turno">fuori dagli scontri</span>
+    </>}>
       {loadErr ? <InlineError message={loadErr} /> : !contesti ? <p className="small muted">Caricamento…</p> : (
         <div className="stack" style={{ gap: 10 }}>
           <div className="ms-tempo-chi" role="group" aria-label="Per chi passa il tempo">
@@ -105,8 +113,10 @@ export function TempoWin() {
               {tutti ? "Nessuno" : "Tutti"}
             </button>
             {list.map((c) => (
-              <label key={c.id} className={`chip ${chi.has(c.id) ? "violet" : "muted"} ms-tempo-pg`} title={`${c.name} · Lv ${n(c.level)} · HP ${nRes(c.hp)} / ${n(c.hp_max)}`}>
-                <input type="checkbox" className="sr-only" aria-label={c.name} checked={chi.has(c.id)} onChange={() => toggle(c.id)} />{c.name}
+              <label key={c.id} className={`chip ${chi.has(c.id) ? "violet" : "muted"} ms-tempo-pg`} title={`${c.name} · Lv ${n(c.level)} · HP ${nRes(c.hp)} / ${n(c.hp_max)} · ${chi.has(c.id) ? "il tempo passa per lui (clic: togli)" : "escluso (clic: includi)"}`}>
+                <input type="checkbox" className="sr-only" aria-label={c.name} checked={chi.has(c.id)} onChange={() => toggle(c.id)} />
+                {/* D504: acceso o spento si legge, non solo dal colore */}
+                <span aria-hidden="true">{chi.has(c.id) ? "✓ " : "○ "}</span>{c.name}
               </label>
             ))}
             {altri.map((p) => {
@@ -114,7 +124,8 @@ export function TempoWin() {
               return (
                 <label key={k} className={`chip ${altriScelti.has(k) ? "violet" : "muted"} ms-tempo-pg`} title={`${p.tipo === "npc" ? "PNG" : "Creatura"} del gruppo`}>
                   <input type="checkbox" className="sr-only" aria-label={p.nome} checked={altriScelti.has(k)}
-                    onChange={() => setAltriScelti((s) => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x; })} />{p.nome}
+                    onChange={() => setAltriScelti((s) => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x; })} />
+                  <span aria-hidden="true">{altriScelti.has(k) ? "✓ " : "○ "}</span>{p.nome}
                 </label>
               );
             })}

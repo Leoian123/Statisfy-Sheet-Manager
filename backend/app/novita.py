@@ -38,6 +38,9 @@ class Sezione:
     tolta: str      # «Non hai più», «Status finito»…
     cambiata: str   # prefisso del cambio di valore («Oggetto», «Reputazione con»…)
     formato: Callable[[Any], str] = lambda v: str(v)
+    # D504: una sezione che dice solo i cambi di valore (gli obiettivi «1 di 3 → 2 di 3»): la voce che compare o sparisce
+    # la dice già un'altra sezione (la missione presa)
+    solo_cambi: bool = False
 
 
 def _elenco(chiave: str, valore: Callable[[dict], Any] = lambda x: None, nome: str = "nome"):
@@ -85,6 +88,18 @@ def _partecipazioni(_s: dict, m: dict) -> dict[str, list]:
     return out
 
 
+def _obiettivi(_s: dict, m: dict) -> dict[str, list]:
+    """D504: gli obiettivi di ogni partecipazione, «x di y» (quelli che il giocatore vede)."""
+    out = {}
+    for x in m.get("missioni") or []:
+        for p in x.get("partecipazioni") or []:
+            ob = p.get("obiettivi") or []
+            if p.get("id") is not None and ob:
+                fatti = sum(1 for o in ob if o.get("spuntato"))
+                out[str(p["id"])] = [str(x.get("titolo") or "?"), f"{fatti} di {len(ob)}"]
+    return out
+
+
 def _quantita(v: Any) -> str:
     return f"×{v}"
 
@@ -107,6 +122,10 @@ SEZIONI: tuple[Sezione, ...] = (
     Sezione("missioni", _missioni, "Nuova missione", "Missione non più nota", "Missione"),
     Sezione("partecipazioni", _partecipazioni, "Missione presa", "Missione lasciata", "Missione",
             lambda v: str(v).replace("_", " ")),
+    # D504: gli obiettivi spuntati e le organizzazioni (con il rango) arrivano anche loro
+    Sezione("obiettivi", _obiettivi, "", "", "Obiettivi di", solo_cambi=True),
+    Sezione("organizzazioni", _elenco("organizzazioni", lambda x: (x.get("rango") or {}).get("nome")),
+            "Ora sei membro di", "Non sei più membro di", "Rango in"),
 )
 PER_CHIAVE = {s.chiave: s for s in SEZIONI}
 
@@ -131,6 +150,8 @@ def differenza(prima: dict, dopo: dict) -> list[dict]:
         a, b = prima.get(s.chiave) or {}, dopo.get(s.chiave) or {}
         for ref, (nome, v) in b.items():
             if ref not in a:
+                if s.solo_cambi:
+                    continue
                 if ref == "=":
                     out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.nuova}: {_testo_valore(s, v)}"})
                 else:
@@ -141,7 +162,7 @@ def differenza(prima: dict, dopo: dict) -> list[dict]:
                 chi = "" if ref == "=" else f" «{nome}»"
                 out.append({"sezione": s.chiave, "ref": ref, "testo": f"{s.cambiata}{chi}: {prima_v} → {dopo_v}"})
         for ref, (nome, _v) in a.items():
-            if ref not in b:
+            if ref not in b and not s.solo_cambi:
                 testo = s.tolta if ref == "=" else f"{s.tolta}: «{nome}»"
                 out.append({"sezione": s.chiave, "ref": ref, "testo": testo})
     return out
@@ -151,10 +172,35 @@ def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def confronta(db: Session, user_id: int, pg_id: int, adesso: dict, *, assorbi: bool = False) -> list[Novita]:
+def origini_exp(db: Session, pg_id: int, dopo_at: str) -> list[str]:
+    """D504: da dove viene l'EXP arrivata dopo `dopo_at` (ora vera), come la dicono le righe di ricompensa
+    (app/ricompense.py): «+11% dallo scontro «Il ponte»», «+20% dal Master». Ciò che nessuna riga racconta (un numero
+    corretto a mano) non si inventa: resta solo il cambio."""
+    from . import libreria_forgia  # l'unico modulo che legge le voci della Forgia (gli incontri)
+    from .models import Ricompensa, Scontro
+    righe = db.scalars(select(Ricompensa).where(Ricompensa.pg_id == pg_id, Ricompensa.exp_pct.is_not(None),
+                                                Ricompensa.at >= dopo_at).order_by(Ricompensa.id))
+    somme: dict[str, float] = {}
+    for r in righe:
+        if r.scontro_id is not None:
+            s = db.get(Scontro, r.scontro_id)
+            da = f"dallo scontro «{s.name}»" if s is not None and s.name else "da uno scontro"
+        elif r.incontro_id is not None:
+            e = libreria_forgia.voce(db, r.incontro_id)
+            da = f"dall'incontro «{e.name}»" if e is not None and e.name else "da un incontro"
+        else:
+            da = "dal Master"
+        somme[da] = somme.get(da, 0.0) + float(r.exp_pct or 0)
+    return [f"+{round(v, 2):g}% {da}".replace(".", ",") for da, v in somme.items()]
+
+
+def confronta(db: Session, user_id: int, pg_id: int, adesso: dict, *, assorbi: bool = False,
+              ora_gioco: int | None = None) -> list[Novita]:
     """Confronta `adesso` (un'`istantanea`) con ciò che il giocatore ha visto del PG: scrive le novità (salvo
     `assorbi`) e rinnova l'istantanea. La prima volta non ci sono novità. Se un altro confronto ha già rinnovato
-    l'istantanea nel frattempo (`at` cambiato), questo non scrive niente: le stesse novità non si scrivono due volte."""
+    l'istantanea nel frattempo (`at` cambiato), questo non scrive niente: le stesse novità non si scrivono due volte.
+    D504: `ora_gioco` = l'ora del mondo (il presente del PG) a cui il giocatore le vede arrivare; il cambio
+    dell'EXP dice da dove viene (`origini_exp`)."""
     ora = _ora()
     vista = db.scalar(select(NovitaVista).where(NovitaVista.user_id == user_id, NovitaVista.pg_id == pg_id))
     if vista is None:
@@ -169,8 +215,15 @@ def confronta(db: Session, user_id: int, pg_id: int, adesso: dict, *, assorbi: b
     db.expire(vista)
     if rinnovata.rowcount != 1 or assorbi:
         return []
-    nuove = [Novita(user_id=user_id, pg_id=pg_id, sezione=d["sezione"], ref=d["ref"][:40], testo=d["testo"][:300], at=ora)
-             for d in differenza(prima, adesso)]
+    diff = differenza(prima, adesso)
+    if any(d["sezione"] == "exp" for d in diff):
+        origini = origini_exp(db, pg_id, (prima_at or "").rstrip("~"))
+        for d in diff:
+            if d["sezione"] == "exp" and origini:
+                d["testo"] += f" ({', '.join(origini)})"
+    nuove = [Novita(user_id=user_id, pg_id=pg_id, sezione=d["sezione"], ref=d["ref"][:40], testo=d["testo"][:300], at=ora,
+                    ora_gioco=ora_gioco)
+             for d in diff]
     db.add_all(nuove)
     db.flush()
     _sfoltisci(db, user_id, pg_id)
@@ -205,5 +258,7 @@ def segna_lette(db: Session, user_id: int, pg_id: int, fino_a: int | None = None
 
 
 def out(n: Novita) -> dict:
+    """D504: `ora_gioco` = l'ora del mondo a cui è arrivata (null per quelle di prima della revisione 0120); `at` l'ora
+    vera."""
     return {"id": n.id, "pg_id": n.pg_id, "sezione": n.sezione, "ref": n.ref, "testo": n.testo, "letta": n.letta,
-            "at": n.at}
+            "at": n.at, "ora_gioco": n.ora_gioco}

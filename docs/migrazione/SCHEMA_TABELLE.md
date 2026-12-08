@@ -1096,6 +1096,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `testo` | VARCHAR(300) | no |  |  |
 | `letta` | BOOLEAN | no | 0 |  |
 | `at` | VARCHAR(40) | no |  |  |
+| `ora_gioco` | INTEGER | sì |  |  |
 
 - INDEX `ix_novita_pg_id`: `pg_id`
 - INDEX `ix_novita_user_id`: `user_id`
@@ -2009,6 +2010,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `request_id` | INTEGER | sì |  |  |
 | `created_at` | VARCHAR(40) | no | '' |  |
 | `soglia` | INTEGER | sì |  |  |
+| `ora_gioco` | INTEGER | sì |  |  |
 
 - INDEX `ix_rolls_char_id`: `char_id`
 

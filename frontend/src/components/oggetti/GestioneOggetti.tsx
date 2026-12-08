@@ -247,7 +247,7 @@ export function SpostaIstanza({ istanza, da, chiudi, onFatto }: { istanza: Istan
 /** Togliere una copia o una quantità della pila: a zero la copia sparisce (scelta 3026). Non è un uso. */
 export function TogliIstanza({ istanza, da, chiudi, onFatto }: { istanza: IstanzaOggetto; da: PortatoreRif; chiudi: () => void; onFatto?: DopoGesto }) {
   const toast = useToast();
-  const [q, setQ] = useState(String(istanza.quantita));
+  const [q, setQ] = useState("1");  // D504: si parte da una copia, non da tutta la pila
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const n = istanza.quantita > 1 ? quantita(q, istanza.quantita) : 1;
@@ -328,8 +328,11 @@ function PassaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome
     </>}>
       <p className="small muted ogg-testo">Da {pg.nome}{istanza.quantita > 1 ? ` (ne ha ${istanza.quantita})` : ""} a un altro PG: arriva nella sua borsa{istanza.indossata.length ? ", e adesso è indossato: te lo togli" : ""}. Ciò che l'oggetto dava segue chi lo ha.</p>
       <div className="ogg-campi">
-        {errScelte ? <InlineError message={errScelte} /> : !scelte ? <Loading /> : (
-          <div className="field">
+        {errScelte ? <InlineError message={errScelte} /> : !scelte ? <Loading /> : !scelte.length ? (
+          // D504: «A chi» elenca solo i PG che il tuo PG conosce (il gruppo, i legami, ciò che il Master ha rivelato)
+          <p className="small muted">{pg.nome} non conosce ancora nessun altro PG: i compagni di gruppo e chi compare nei suoi legami.</p>
+        ) : (
+          <div className="field" title="Solo i PG che conosci: i compagni di gruppo, chi compare nei tuoi legami, chi il Master ti ha fatto conoscere">
             <label className="label" htmlFor="ogg-pa-chi">A chi</label>
             <select id="ogg-pa-chi" className="input" value={chi} onChange={(e) => setChi(e.target.value)}>
               <option value="">Scegli…</option>
@@ -346,7 +349,7 @@ function PassaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome
 
 /** D180: il giocatore butta una copia del suo PG (o una parte della pila): esce dall'inventario. */
 function ButtaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome: string }; istanza: IstanzaOggetto; chiudi: () => void; onFatto: DopoGestoPg }) {
-  const [q, setQ] = useState(String(istanza.quantita));
+  const [q, setQ] = useState("1");  // D504: si parte da una copia, non da tutta la pila
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const n = istanza.quantita > 1 ? quantita(q, istanza.quantita) : 1;

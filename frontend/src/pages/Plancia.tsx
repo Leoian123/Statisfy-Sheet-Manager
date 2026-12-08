@@ -511,8 +511,11 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
           <p className="small muted">Nessun incontro in corso. Avvia uno degli incontri preparati nella Forgia.</p>
           {board.encounters.map((e) => (
             <div key={e.id} className="pl-li"><div className="pl-li-t"><b>{e.name}</b><span className="xs muted">{e.summary}</span></div>
-              <button type="button" className="btn" disabled={busy} onClick={() => live(e.id, "start")}>Avvia</button>
-              <button type="button" className="btn primary" disabled={busy} title="Plancia di scontro: turni, abilità con anteprima del calcolo, reazioni" onClick={() => fight(e.id)}>Scontro</button></div>
+              {/* D504: due modi di giocare lo stesso incontro, detti al passaggio (ordine 103 del 7 dicembre) */}
+              <button type="button" className="btn" disabled={busy} onClick={() => live(e.id, "start")}
+                title="Avvia l'incontro qui, senza plancia di scontro: le creature entrano in gioco con la loro vita, tu fai passare i turni («Turno successivo»), dai i colpi con il gesto o la rettifica, tiri il bottino e lo chiudi con l'EXP. Per una scena veloce o narrata">Avvia</button>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => fight(e.id)}
+                title="Apre la plancia di scontro con queste creature: iniziativa, turni di ogni combattente, abilità con l'anteprima del calcolo, reazioni. Per un combattimento giocato colpo per colpo">Scontro</button></div>
           ))}
           <Link className="btn" to="/master/forgia?w=incontro">Prepara un incontro</Link>
         </>}

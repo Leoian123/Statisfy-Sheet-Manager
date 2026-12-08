@@ -7972,3 +7972,63 @@ I testi di `status.effetti_testi` sono pronti per dirlo.
   nell'ordine, segnato «uscito». Costo: una riga in `TurnStrip`.
 - *Il testo di «Passa»* («passa e chiude il turno») e il tipo di riga `turno` (non va nel toast). Costo: una riga in
   `end_turn`.
+
+## D504 — I difetti del tavolo, fuori dallo scontro
+
+Dal tavolo simulato del 7 dicembre (Supervisor al turno 150, registro 151–165; `punti-aperti.md`, «Difetti da
+correggere»): due ore diverse nelle schermate del Master, l'anteprima del level up senza gli oggetti (N31), la
+scadenza di un finale raggiunto in «Prossimamente» (N33), «A chi» di «Passa» con PG mai incontrati (N29), le Novità
+che coprono la scheda e non dicono da dove viene l'EXP, le quantità che partono dal massimo (N14), la pagina bianca
+(N42), piccoli difetti della scheda e della Plancia. Risposta dell'utente dell'8/12: «Novità e registri mostrano l'ora
+del mondo; l'ora vera compare al passaggio del mouse».
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0120).**
+
+- **Le due ore.** Non era un errore di conversione: la plancia del PG legge al **presente del PG** (D472), il Tavolo
+  all'**orologio del mondo** (D468); Vesper aveva vissuto un'ora più del mondo. Ora `GET /api/calendario` dà al Master
+  anche `orologio`, e «Prossimamente» sulla plancia di un PG dice «Presente di Vesper: … · orologio del mondo: …»
+  quando differiscono.
+- **L'anteprima del level up** (`POST /api/rules/preview` con `pg_id`) legge la scheda intera del PG, oggetti, status
+  e titoli compresi, e cambia solo i punti investiti.
+- **«Prossimamente»** lascia fuori le scadenze dei finali già raggiunti o scaduti (`inVista`, lib/vistaCalendario).
+- **«A chi»** elenca al giocatore solo i PG che il suo PG conosce (`pg_conosciuti`): compagni di gruppo
+  (`gruppi.stesso_gruppo`), PG nei legami che vede (la sua mappa, D373), PG rivelati dalla visione (una riga esatta o
+  più sul PG). Il grado di partenza (il nome, a tutti) non basta. Il Master vede tutti. `passa` non lo vieta.
+- **Novità.** «Segna lette» chiude il riquadro. Il cambio dell'EXP dice da dove viene, dalle righe di ricompensa
+  (`origini_exp`: scontro, incontro, Master); ciò che nessuna riga racconta resta solo il cambio. Due sezioni nuove:
+  `obiettivi` («Obiettivi di «Il pane del re»: 0 di 3 → 1 di 3», solo i cambi: `solo_cambi`) e `organizzazioni`
+  («Ora sei membro di: «La Guardia del Giglio» Lama», il rango come valore), dalla stessa lettura del giocatore.
+- **L'ora mostrata.** `novita.ora_gioco` e `rolls.ora_gioco` (revisione 0120, facoltative, nessuna conversione):
+  l'ora del mondo (il presente del PG; per i tiri del Master l'orologio). Novità: «25 Quarto mese · 12:02»; Registro
+  della plancia: «12:02» del mondo nella colonna stretta, data del mondo e ora vera al passaggio; le righe di prima
+  mostrano l'ora vera. Diario: una pagina con la data di gioco mostra quella, l'ora vera al passaggio.
+- **Quantità.** «Butta» del giocatore e «Togli» del Master partono da 1.
+- **Il confine d'errore** (`ConfineErrore`, in main.tsx): un errore di disegno mostra il messaggio, «Ricarica» e
+  «Torna all'inizio».
+- **Piccoli.** Le organizzazioni della finestra di stato vanno a capo; ogni pagina si apre dall'alto (AppShell, al
+  cambio di percorso); nella borsa i più nuovi in cima; il pannello «Usa» si apre sotto la riga dell'oggetto; in «Il
+  tempo passa» i chip dicono ✓/○ e la finestra mostra l'ora del mondo di partenza; il nome della campagna
+  (`Campaign.name`, `GET /api/table/campagna`) sta sotto il logo e nel tooltip del titolo; «Avvia» e «Scontro»
+  sulla riga dell'incontro hanno un tooltip che dice la differenza (incontro senza plancia contro plancia di scontro).
+- Test: `test_d504_difetti.py`, `frontend/tests/d504.test.ts`.
+
+**Lasciato.** Il nome del mondo («Aethermoor») non è un dato: esiste solo dentro il nome del calendario principale
+(«Calendario di Aethermoor»). Si mostra il nome della campagna, che è un dato. Le righe di combattimento del registro
+(`combat.log_at`) restano con l'ora vera: sono del motore (l'altro pezzo della notte). «Il tempo passa parte con i
+presenti al tavolo» (risposta dell'8/12) non è di questo pezzo. «Status finito» non dice ancora che cosa torna (vedi
+D503).
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *Le due ore:* si mostrano entrambe invece di forzare un'ora sola, perché il presente del PG è il disegno di D472.
+  Alternativa: la plancia del PG vista dal Master legge l'orologio. Costo: `routers/calendario.py`, senza migrazione.
+- *Chi un PG conosce:* gruppo, legami visibili, visione esatta. Alternativa: anche chi ha condiviso uno scontro o una
+  sessione al tavolo; oppure vietare anche `passa` verso chi non conosce. Costo: `pg_conosciuti` in
+  `routers/oggetti_pg.py`, senza migrazione.
+- *L'ora del mondo delle novità è il presente del PG* (non l'orologio). Alternativa: l'orologio. Costo: una riga in
+  `routers/novita.py`.
+- *La borsa dal più nuovo*, per id della copia. Alternativa: per nome con i nuovi segnati. Costo: una riga in
+  `Inventory.tsx`.
+- *Ogni pagina si apre dall'alto* al cambio di percorso (anche tornando indietro). Alternativa: solo la scheda.
+  Costo: una riga in `AppShell.tsx`.
+- *Il nome della campagna come nome mostrato*, non un campo «mondo» nuovo. Alternativa: un campo `mondo` della
+  campagna. Costo: una migrazione additiva e la stessa rotta.

@@ -60,6 +60,9 @@ catalogo (`slot`: alternative di insiemi di slot, revisione 0049); i tipi di equ
   derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza. `magia.nucleo` = il grado
   del nucleo magico com'è sulla scheda (D398); i numeri del divisore sono le regole. Revisione 0049: `inventory`,
   `item_bonus` ed `equip` non ci sono più → 422 (D118). **D486:** `classe_id` (una classe che si sceglie alla creazione; altrimenti 422) calcola il PG che nascerebbe con quella classe, con ciò che concede e la dotazione indossata (D485): gli stessi numeri del PG creato. Senza, la scheda nuda.
+  **D504:** `pg_id` (un PG di chi chiede; il Master: ognuno; altrimenti 404) calcola sulla scheda intera del PG (oggetti,
+  status, titoli: tutto ciò che lo modifica) con i soli punti `investiti` delle righe mandate, per codice: è l'anteprima
+  del level up.
 
 ## Tipi
 
@@ -385,11 +388,12 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
 - **Il calendario** (D382; `app/calendario.py`, la lettura unica di ciò che è datato): `GET /api/calendario`
   `?da=&a=` (secondi dell'orologio; di partenza un mese prima e tre dopo l'adesso; al massimo 50 anni di gioco, 422
   oltre o all'indietro), `&pg_id=`, `&genere=` e `&entita=tipo:id` (ripetibili) → `{adesso: <data>, da, a, pg: {id,
-  nome}|null, troncato, voci: [{chiave, ora, fine|null, genere, dato: {tipo, id}, testo, entita: [{tipo, id, nome}],
+  nome}|null, orologio?: <data>, troncato, voci: [{chiave, ora, fine|null, genere, dato: {tipo, id}, testo, entita: [{tipo, id, nome}],
   stato, quando: passato|in_corso|futuro, data, data_fine|null}]}` in ordine di ora. `genere`: missione (dall'apertura
   alla chiusura di una partecipazione), scadenza (di un finale), innesco (ogni volta che scatta nella finestra, le
   ricorrenze comprese), mandato (la fine), vassallaggio, relazione, storia (dei regni), reputazione, posizione. `dato`
-  è ciò che il Master rivela nella visione. Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
+  è ciò che il Master rivela nella visione. D504: `orologio` (solo al Master) è l'ora del mondo; con `pg_id` `adesso` è
+  il presente di quel PG (D472). Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
   suo PG (`pg_id`, altrimenti il primo; un PG non suo: 404) e vede ciò che quel PG sa. Oltre 3000 voci `troncato`.
   `evento` (D383): ogni volta di un evento; con una durata `fine` è la fine, e compare anche se è cominciato prima
   della finestra. Un evento pubblico lo sanno tutti. Il testo di un evento del mondo è il solo testo (degli altri
@@ -735,6 +739,9 @@ col tiro; il client non lo invia.
   (né i tiri del Master); master: tutti, segreti compresi.
 - `POST /api/table/requests` `{char_id, what: str 2–80, note?: str ≤200}` → 201 `RollRequest` (solo master; 404 PG inesistente).
 - `GET /api/table/requests[?status=aperta|risolta&limit=50]` → `RollRequest[]` dalla più recente. Player: quelle dei suoi PG; master: tutte.
+- D504: `GET /api/table/campagna` → `{nome}` (ogni utente autenticato): il nome della campagna per l'intestazione.
+  Ogni `Roll` porta `ora_gioco` (revisione 0120): l'ora del mondo del tiro (il presente del PG; l'orologio per il
+  Master), null per i tiri di prima.
 - `DELETE /api/table/requests/{id}` → 204 (solo master): annulla la richiesta (la elimina; l'eventuale tiro di risposta resta nel registro).
 
 ```
@@ -2422,7 +2429,8 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
     se l'uso consuma, una copia in meno (a zero l'istanza sparisce). Senza uso, o «mentre indossato» e non indossata, o
     senza cariche → 422 (anche in scontro, prima dell'azione). La copia mostra `uso.cariche_istanza` = {max,
     disponibili, spese, ricarica_s, ricarica_tot_s}. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
-  - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG); `POST …/{istanza}/passa` `{pg_id,
+  - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG; D504: al giocatore solo quelli che il suo
+    PG conosce, cioè compagni di gruppo, PG nei legami che vede, PG rivelati dalla visione; il Master li vede tutti); `POST …/{istanza}/passa` `{pg_id,
     quantita?}` → `{character, note}`: l'istanza (o `quantita` copie della pila) passa a un altro PG, nella sua borsa
     (lo stesso PG → 422, PG che non c'è → 404). D481: chi dà tocca chi riceve e la copia, chi riceve la copia
     (`/api/presenti/contatti`); se nasce un contatto, una nota lo dice. `POST …/{istanza}/butta` `{quantita?}` → `{character, note}`: tutta
@@ -2748,9 +2756,13 @@ che ha visto (scheda e missioni come le riceve lui) e ciò che vede adesso. Ness
   solo l'istantanea. `assorbi=true` rinnova senza scrivere (dopo un gesto del giocatore). Un PG di chi chiede (il
   Master: ognuno, con la sua istantanea), altrimenti 404.
 - `POST /api/novita/lette` `{pg_id, fino_a?}` → `{non_lette}`: segna lette (fino a quell'id).
-- `Novita` = `{id, pg_id, sezione, ref, testo, letta, at}`: `sezione` fra `livello`, `exp`, `cittadinanza`, `oggetti`,
+- `Novita` = `{id, pg_id, sezione, ref, testo, letta, at, ora_gioco}`: `sezione` fra `livello`, `exp`, `cittadinanza`, `oggetti`,
   `status`, `abilita`, `titoli`, `talenti`, `classi`, `devozioni`, `maledizioni`, `famigli`, `reputazione`, `missioni`,
-  `partecipazioni`; `ref` = l'id della voce nella sezione (`=` per un valore solo); `testo` con i nomi di allora.
+  `partecipazioni`, `obiettivi` (D504: «x di y» per partecipazione, solo i cambi), `organizzazioni` (D504: le
+  organizzazioni del PG con il rango); `ref` = l'id della voce nella sezione (`=` per un valore solo); `testo` con i
+  nomi di allora; il cambio dell'EXP dice da dove viene, dalle righe di ricompensa («(+11% dallo scontro «X», +20% dal
+  Master)»). `at` = l'ora vera; `ora_gioco` (D504, revisione 0120) = l'ora del mondo, il presente del PG (null per
+  quelle di prima).
 
 ## Avvisi per le combinazioni (`/api/avvisi-combinazione`, D490, revisione 0113)
 
