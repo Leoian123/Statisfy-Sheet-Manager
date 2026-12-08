@@ -1106,6 +1106,12 @@ Solo Master (`/api/admin`, 403 altrimenti):
     registra senza istanza, con la definizione. Dopo ogni incantesimo i PG combattenti che vedono chi lancia ricevono
     un visto (D403).
   - `POST /{id}/reazione` `{version, finestra, attore?, abilita?, bersagli?}` (senza attore = nessuna reazione).
+  - **D503**: `GET /api/scontri/attivo` rilegge risorse e status dei portatori dalle tabelle (come `pull` prima di
+    un'azione) senza scrivere e senza avanzare `version`. Ogni status dello stato porta `durata` («60 min», «3
+    turni», assente per «finché l'origine lo mantiene») ed `effetti` (i modificatori del catalogo: «DEX −5»), anche
+    sulle righe di `GET /api/status/portatori/…` e nello `status` della scheda; ogni combattente porta
+    `iniziativa_dado` (il d20 del tiro; `iniziativa` è il totale). `POST /fine-turno` scrive nel registro
+    «‹nome› passa e chiude il turno.».
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
     rimuovi_istanza, remove_status, vivo; hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
     0 → 422 «non ha MP»; **D425**: `hp` ≤ 0 senza `vivo` fa cadere il combattente come un colpo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).

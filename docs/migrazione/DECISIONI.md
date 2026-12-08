@@ -7918,3 +7918,57 @@ come l'invito di D487, **una volta sola, valido 24 ore**, che chiede una passwor
   stessi). Costo per cambiare: `create_rientro` in routers/admin.py.
 - *7 giorni e 24 ore stanno in `config.py`*, non nelle regole del Master: sono sicurezza, non gioco (precedente:
   `TOKEN_HOURS`). Alternativa: due regole in `/api/regole`. Costo: regole.py e due letture, senza migrazione.
+
+## D503 — I difetti del tavolo, scontro
+
+Dal tavolo simulato del 7 dicembre (registro turni 108–165; Supervisor al punto 150, N27 e N41; `punti-aperti.md`,
+«Difetti da correggere», punti 1–6, 12 e 15): lo scontro mostrava risorse e status vecchi fra due azioni, la stessa
+durata si leggeva «600 turni» nel registro e «60 min» sulla plancia, l'effetto del Torpore (DEX −5) non si leggeva da
+nessuna parte, «Overcast» compariva sotto un colpo di daga, chi usciva restava disegnato, «Gioca» diceva «Turno 2»
+senza uno scontro, «Passa» non lasciava riga, le conferme del Master usavano la finestra del browser, «Vesper 25»
+dell'ordine sembrava l'Iniziativa 12,4 della scheda. Sono difetti: nessuna domanda all'utente.
+
+- **La vista rilegge le tabelle (N27).** `GET /api/scontri/attivo` passa da `stato_fresco` (routers/scontri.py): una
+  copia dello stato riletta con `pull`, come la vedrebbe il nucleo all'azione dopo (D226). Lo scontro salvato non
+  cambia e la **versione resta quella**: il blocco ottimistico conta le scritture, non le letture. La transazione della
+  lettura si annulla. Pozione, Mana speso dalla scheda, status dati dalla plancia del PG si vedono al giro di polling.
+- **Una sola unità per la durata.** `status.durata_leggibile` fa sul server ciò che `durataStatus` fa nel client: turni
+  sotto i 2 minuti, poi minuti, ore, giorni. Il registro dice «Torpore (60 min)» (engine, `add_status`); ogni status
+  dello scontro porta `durata` già scritta e il chip la mostra al posto di «600t».
+- **Che cosa fa lo status.** `status.effetti_testi`: le righe dei modificatori del catalogo, ereditati compresi
+  («DEX −5»); una riga che vale l'intensità si legge con l'intensità dell'istanza. Arrivano come `effetti` sulle righe
+  degli status della scheda (`status_istanze.di`) e su quelli dello scontro. In «Status addosso» gli effetti stanno in
+  testa al testo e nel tooltip; un clic sul testo lo mostra intero, a capo. Nello scontro il chip si apre al clic con
+  durata ed effetto (anche sul telefono).
+- **L'anteprima vale per la scelta da cui nasce.** In BattleB1 anteprima ed errore portano la scelta (attore, abilità,
+  bersagli, paradigma, grado): quelli di un'altra scelta non si mostrano. Così l'overcast di Silenzio non resta sotto
+  «Daga Affilata: Colpo d'arma» (il server non calcola paradigma per un'arma: era l'anteprima di prima), e «Scegli un
+  bersaglio valido» non resta con il bersaglio scelto (D501 lo toglieva al cambio, ora non può più riapparire per
+  un'anteprima arrivata tardi).
+- **Chi esce non è più in campo.** Il gettone di chi è uscito (non solo il pet ritirato) si toglie dal campo e
+  dall'ordine dei turni (N41).
+- **«Gioca» e il turno.** Il riepilogo della sezione Combattimento dice «Scontro · round N» solo se il PG è in uno
+  scontro in corso (lo sa `BattleBanner`, che già lo leggeva); il contatore della plancia resta accanto a «Fine turno».
+- **«Passa» nel registro.** `POST /fine-turno` scrive «Vesper passa e chiude il turno.» prima del turno dopo.
+- **Conferme nella pagina.** «Esce dallo scontro» e «Chiudi scontro» chiedono conferma dentro la plancia. Fuori dallo
+  scontro i `window.confirm` restano (circa 55, in AbilitaPersonaggio, regni, organizzazioni, missioni, calendario,
+  Amministrazione, Forgia…): da sostituire con un componente comune, in un passo a parte.
+- **Il tiro d'iniziativa.** Il motore ricorda il d20 (`iniziativa_dado`, nascosto con le statistiche a chi non le
+  vede). Il tooltip dell'ordine e della carta dice «Tiro d'iniziativa 25 = Iniziativa della scheda (circa 12) + d20 13:
+  decide l'ordine dei turni»; la carta scrive «tiro ini 25».
+- Test: `test_d503_scontro.py`; aggiornati `test_status.py` (la `durata` nello status pubblico) e
+  `test_status_istanze.py` («1 turno», non più «1 turni»).
+
+**Lasciato** — «Status finito» nelle Novità non dice che cosa torna: è di `novita.py` (l'altro pezzo della notte).
+I testi di `status.effetti_testi` sono pronti per dirlo.
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *Le soglie dell'unità* (turni sotto i 2 minuti, minuti sotto le 2 ore, ore sotto i 2 giorni) sono quelle del client
+  (`durataStatus`, precedente). Alternativa: regole del Master in `/api/regole`. Costo: `status.durata_leggibile` e
+  `api/status.ts`, senza migrazione.
+- *La lettura rilegge a ogni polling* (3 s nella plancia di scontro). Alternativa: rileggere solo se le tabelle sono
+  cambiate (un contatore di scritture per portatore). Costo: `stato_fresco` e una migrazione additiva.
+- *Chi è uscito sparisce anche dall'ordine dei turni* (resta nel «Fai agire» del Master). Alternativa: lasciarlo
+  nell'ordine, segnato «uscito». Costo: una riga in `TurnStrip`.
+- *Il testo di «Passa»* («passa e chiude il turno») e il tipo di riga `turno` (non va nel toast). Costo: una riga in
+  `end_turn`.

@@ -284,7 +284,7 @@ def test_same_rules_as_in_a_fight_when_the_master_applies(client, master):
     assert addosso(client, master, 2) == [("Gelo", 2, 60, 10, 0)]
     out = dai(client, master, "Gelo", i=2, durata_s=60)
     assert addosso(client, master, 2) == [("Congelato", 1, 6, 1, 0)]
-    assert out["registro"][1:] == ["Eric: 3 stack di Gelo → Congelato.", "Eric: Congelato (1 turni)."]
+    assert out["registro"][1:] == ["Eric: 3 stack di Gelo → Congelato.", "Eric: Congelato (1 turno)."]
     assert scheda(client, master, 2)["status"][0]["origine_voce_id"] == sid("Gelo")
     # chi è rivelato non diventa invisibile: lo dice il registro e non si applica nulla
     dai(client, master, "Rivelato", i=2, perenne=True)

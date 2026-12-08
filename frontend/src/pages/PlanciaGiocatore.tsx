@@ -82,6 +82,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   const [attached, setAttachedRaw] = useState<Attached>(saved?.attached ?? {});
   const [reason, setReasonRaw] = useState(saved?.reason ?? "");
   const [tab, setTabRaw] = useState<Tab>(saved?.tab ?? "tiro");
+  const [roundScontro, setRoundScontro] = useState<number | null>(null);  // D503: il round, se il PG è in uno scontro
   const [call, setCallRaw] = useState<RollCall | null>(() => { const v = load(CALL_KEY); return v === "sopra" || v === "sotto" ? v : null; });
   const [callMissing, setCallMissing] = useState(false);
   const [q, setQ] = useState("");
@@ -253,7 +254,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
 
   return (
     <div className="pg-root" data-tab={tab}>
-      <BattleBanner charId={c.id} />
+      <BattleBanner charId={c.id} onRound={setRoundScontro} />
       <PlayerHud c={c} busy={busy} error={actErr} positions={positions} onPosition={onPosition}
         master={user?.role === "master"} onRettifica={setChar} />
 
@@ -328,7 +329,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
 
         <div className="stack pg-side">
           <div className="pg-sec sec-combattimento pg-combat-wrap">
-            <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars}
+            <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars} roundScontro={roundScontro}
               open={open || phone} onToggle={phone ? undefined : toggleOpen} />
           </div>
           {/* le missioni in corso con gli obiettivi fatti, in sola lettura (passo 3): il resto è nella scheda */}

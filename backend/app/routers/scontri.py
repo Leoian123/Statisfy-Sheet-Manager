@@ -354,23 +354,26 @@ def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
 
 
 def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: str | None = None,
-        guarda_pg: int | None = None) -> dict:
+        guarda_pg: int | None = None, state: dict | None = None) -> dict:
     """Lo scontro per chi legge. Solo il Master riceve gli status nascosti e le righe di registro che li nominano
     (D53); un giocatore riceve ciò che vede il PG con cui guarda (D354, `guarda`): `come` = quel combattente.
     Il Master con `guarda_pg` (D354 passo 5, «guarda come»): i dati come li vede quel PG (anche fuori dallo scontro:
-    la partenza), i comandi restano i suoi (`guarda_come` nella risposta)."""
+    la partenza), i comandi restano i suoi (`guarda_come` nella risposta). `state` = lo stato da mostrare, se non è
+    quello salvato (D503: la lettura riletta dalle tabelle, `stato_fresco`)."""
+    state = state if state is not None else (s.state or {})
     master = user.role == "master"
-    vista, chi = guarda(db, s.state or {}, user, come)
+    vista, chi = guarda(db, state, user, come)
     come_pg = db.get(Character, guarda_pg) if master and guarda_pg is not None else None
     if come_pg is not None:
-        cs = (s.state or {}).get("combattenti") or {}
+        cs = state.get("combattenti") or {}
         cid = next((k for k, c in cs.items() if c.get("rif") == f"pg:{come_pg.id}"), None)
-        vista = visione.vista_scontro(db, s.state or {}, come_pg, set(_propri(s.state or {}, cid)) if cid else set())
+        vista = visione.vista_scontro(db, state, come_pg, set(_propri(state, cid)) if cid else set())
         master = False
-    st = E.public(s.state or {}, master=master, vista=vista)
+    st = E.public(state, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
-    mine = _mine(s.state or {}, user, db)
+    _effetti_degli_status(db, st)
+    mine = _mine(state, user, db)
     if result is not None:
         result = {**result, "eventi": E.righe(result.get("eventi") or [], master, vista),
                   "passi": E.passi(result, vista)}
@@ -379,8 +382,37 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
             "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
-            "pet": pet_dei_pg(db, s.state or {}, mine),
+            "pet": pet_dei_pg(db, state, mine),
             **({"result": result} if result is not None else {})}
+
+
+def _effetti_degli_status(db: Session, st: dict) -> None:
+    """D503: ogni status che chi legge vede porta ciò che fa, in numeri (`effetti`: «DEX −5»), dai modificatori
+    del catalogo, con l'intensità dell'istanza; e la durata come la dice la plancia (`durata`: «60 min»)."""
+    defs = None
+    for c in (st.get("combattenti") or {}).values():
+        for x in c.get("status") or []:
+            if defs is None:
+                defs = status.definizioni_per_id(db)
+            sid = x.get("status_id")
+            e = status.effetti_testi(defs.get(sid), x.get("valore")) if sid is not None else []
+            if e:
+                x["effetti"] = e
+            if not x.get("finche_origine"):
+                x["durata"] = status.durata_leggibile(status.durata_di(x))
+
+
+def stato_fresco(db: Session, s: Scontro) -> dict:
+    """**La vista rilegge le tabelle** (D503, N27; D226): fra due azioni il giocatore beve una pozione, spende Mana
+    dalla scheda, il Master gli dà uno status dalla plancia. Chi legge lo scontro vede ciò che le tabelle dicono
+    adesso, come lo vedrebbe il nucleo all'azione dopo (`pull`), su una copia dello stato: lo scontro salvato non
+    cambia e la sua versione resta quella (il blocco ottimistico conta le scritture dello scontro, non le letture).
+    Chi chiama annulla la transazione dopo aver letto: `pull` non scrive, ma la lettura non lascia nulla."""
+    state = copy.deepcopy(s.state or {})
+    if s.active and state.get("combattenti"):
+        pull(db, state)
+        state.pop("_tabelle", None)
+    return state
 
 
 PREFISSO_PET = "f"  # l'id nello stato di un pet chiamato in campo: f<id dell'esemplare>
@@ -635,9 +667,15 @@ def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str],
 @router.get("/attivo")
 def active(come: str | None = Come, guarda_pg: int | None = None, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
-    """`guarda_pg` (solo il Master, D354 passo 5): lo scontro come lo vede quel PG."""
+    """`guarda_pg` (solo il Master, D354 passo 5): lo scontro come lo vede quel PG. D503: con le risorse e gli status
+    che i portatori hanno adesso (`stato_fresco`), senza avanzare la versione."""
     s = _active(db)
-    return {"scontro": out(s, user, db, come=come, guarda_pg=guarda_pg) if s else None}
+    if s is None:
+        return {"scontro": None}
+    try:
+        return {"scontro": out(s, user, db, come=come, guarda_pg=guarda_pg, state=stato_fresco(db, s))}
+    finally:
+        db.rollback()  # una lettura: nulla di ciò che il nucleo ha toccato rileggendo resta in sessione
 
 
 @router.post("")
@@ -929,6 +967,9 @@ def end_turn(sid: int, data: VersionIn, come: str | None = Come, user: User = De
         raise HTTPException(409, "C'è una reazione in sospeso: risolvila prima.")
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
+    if cur is not None:  # D503: «Passa» lascia la sua riga nel registro (ord. 104 bis)
+        state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "turno",
+                                                 "t": f"{cur['nome']} passa e chiude il turno."})
     res = _engine(E.next_turn, state, _rng())
     _cariche_a_fine_turno(db, state, _turni_finiti(before, state))
     _commit(db, s, state, before, user.id, cs)

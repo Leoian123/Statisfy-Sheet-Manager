@@ -378,6 +378,42 @@ def turni_di(durata_s) -> int:
     return 0 if not durata_s else max(1, -(-int(durata_s) // rules.turno_secondi()))
 
 
+def durata_leggibile(durata_s) -> str:
+    """**Una sola unità per chi legge** (D503): una durata di status come la dice la plancia (`durataStatus` del
+    client): in turni finché sono pochi (sotto i 2 minuti), poi in minuti, ore, giorni. «600 turni» diventa «60 min».
+    Vuota = perenne."""
+    s = int(durata_s or 0)
+    if s <= 0:
+        return "finché non viene rimosso"
+    if s < 120:
+        n = turni_di(s)
+        return f"{n} {'turno' if n == 1 else 'turni'}"
+    if s < 7200:
+        return f"{round(s / 60)} min"
+    if s < 172800:
+        return f"{rules.fmt_dec(round(s / 360) / 10, 1)} ore"
+    return f"{rules.fmt_dec(round(s / 8640) / 10, 1)} giorni"
+
+
+def effetti_testi(defn: Mapping | None, valore=0) -> list[str]:
+    """**Che cosa fa lo status, in numeri** (D503): le righe dei suoi modificatori, ereditati compresi
+    («DEX −5», «Furtività +15»), come si leggono sulla scheda. Una riga che vale l'intensità dell'istanza
+    (senza valore nel catalogo) si legge con il `valore` di chi lo porta, se ne ha uno."""
+    from . import calcolo  # import locale, come altrove: calcolo è un modulo di base
+    out = []
+    for r in [*((defn or {}).get("modificatori_ereditati") or []), *((defn or {}).get("modificatori") or [])]:
+        if r.get("valore") is None and rules.num(valore):
+            out.append(MOD.testo({**r, "valore": rules.clean(calcolo.fattore_intensita(r) * rules.num(valore))}))
+        else:
+            out.append(r.get("testo") or MOD.testo(r))
+    return list(dict.fromkeys(t for t in out if t))
+
+
+def definizioni_per_id(db: Session) -> dict[int, dict]:
+    """Le definizioni del catalogo per id (lette una volta per sessione: `definizioni`)."""
+    return {d["id"]: d for d in definizioni(db)}
+
+
 def durata_di(st: Mapping) -> int | None:
     """I secondi che restano a un'istanza nello stato di uno scontro; None = perenne. Un'istanza scritta prima del
     passo 6b ha solo i turni."""

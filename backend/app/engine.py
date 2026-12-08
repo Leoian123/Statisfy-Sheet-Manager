@@ -1790,7 +1790,7 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
                                f"lascia il posto a {nome}.", None)
         tgt["status"].append(st)
     ctx.log_status([st], f"{tgt['nome']}: {nome}" + (f" ×{st['stack']}" if st["stack"] > 1 else "")
-                   + (f" ({turni} turni)" if turni else "") + ".", None)
+                   + (f" ({ST.durata_leggibile(secondi)})" if turni else "") + ".", None)  # D503: l'unità della plancia
     remember(ctx.s, tgt, "status", nome=nome)
     soglia = d.get("soglia")
     if soglia and st["stack"] >= soglia:
@@ -3368,6 +3368,7 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
     for c in state["combattenti"].values():
         d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
         c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
+        c["iniziativa_dado"] = d  # D503: il d20 del tiro, perché l'ordine non si legga come l'Iniziativa della scheda
         rolls[c["id"]] = d
         c.setdefault("status", [])
         for ab in c.get("abilita") or []:  # passive «sempre»: statistiche e status permanenti
@@ -3566,6 +3567,7 @@ def riduci(c: dict, vista: Vista) -> None:
         st = {k: v for k, v in st.items() if k in STAT_DIFESE}
         c["arma"] = None
         c["iniziativa"] = None
+        c.pop("iniziativa_dado", None)
     if g["difese"] < ESATTO:
         st = {k: v for k, v in st.items() if k not in STAT_DIFESE}
         c["resistenze"] = {}
@@ -3706,6 +3708,7 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
             raise EngineError(f"Combattente già presente: {c['nome']}.")
         d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
         c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
+        c["iniziativa_dado"] = d  # D503: il d20 del tiro, perché l'ordine non si legga come l'Iniziativa della scheda
         state["combattenti"][c["id"]] = c
     _passive_di_chi_entra(ctx, new)
     order = [x for x in state.get("ordine") or [] if x in state["combattenti"]] + [c["id"] for c in new]

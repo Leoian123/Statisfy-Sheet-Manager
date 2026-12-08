@@ -25,11 +25,13 @@ interface Props {
   open: boolean;
   /** Assente = sezione sempre aperta (telefono: ci si arriva dal selettore di sezione). */
   onToggle?: () => void;
+  /** D503: il round dello scontro in corso in cui il PG combatte; null = nessuno scontro (il riepilogo non dice un turno) */
+  roundScontro?: number | null;
 }
 
 type DeathMsg = { death: Death; from: { level: number; exp: number }; to: { level: number; exp: number }; respawn: string };
 
-export function CombatPanel({ c, busy, apply, onDied, open, onToggle }: Props) {
+export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScontro = null }: Props) {
   const { user } = useAuth();
   const [deathOpen, setDeathOpen] = useState(false);
   const [hubris, setHubris] = useState(false);
@@ -51,8 +53,10 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle }: Props) {
     onDied();
   }
 
+  // D503: il riepilogo dice un turno solo durante uno scontro (il suo round); il contatore della plancia resta accanto
+  // a «Fine turno», dentro la sezione
   const summary = [
-    `Turno ${n(c.combat.turn)}`,
+    roundScontro != null ? `Scontro · round ${n(roundScontro)}` : "",
     c.status?.length ? `${n(c.status.length)} status` : "",
     cds.length ? `${n(cds.length)} in ricarica` : "",
   ].filter(Boolean).join(" · ");

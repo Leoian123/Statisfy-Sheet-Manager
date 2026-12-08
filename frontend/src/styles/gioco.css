@@ -82,6 +82,9 @@ button.pg-disclose:hover .pg-caret { color: var(--fg); }
 .pg-st-list.scroll-y { --scroll-max: 200px; }
 .pg-st-list li { flex-wrap: wrap; }
 .pg-st-list .pg-list-txt { flex: 1 1 0; }
+/* D503: al clic la riga dello status si legge intera, a capo */
+.pg-st-list .pg-list-txt { cursor: pointer; }
+.pg-st-list .pg-list-txt.is-open { white-space: normal; overflow-wrap: anywhere; }
 .pg-st-form { flex: 1 1 100%; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .pg-st-form .pg-st-chi { grid-column: 1 / -1; }
 /* «Visibile al giocatore»: su tutta la riga, con il colore dell'accento (non è un'azione distruttiva) */

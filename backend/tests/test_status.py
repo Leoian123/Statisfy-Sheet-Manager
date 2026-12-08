@@ -490,7 +490,8 @@ def test_public_state_hides_the_catalog_and_instances_carry_the_id(client, maste
         "nome": "Veleno", "polarita": "cattivo", "stack": 1, "turni": 3, "valore": 5, "stat": "Veleno", "fonte": "p1",
         "mod": {"tick_danno": True}, "dispellabile": True, "negativo": False, "status_id": sid("Veleno"),
         # D55: lo status ricorda l'abilità da cui nasce, per id (l'istanza e la sua definizione), mai per nome
-        "durata_s": 18, "abilita": {"istanza": usata["istanza_id"], "voce": usata["abilita_id"]}}]
+        "durata_s": 18, "abilita": {"istanza": usata["istanza_id"], "voce": usata["abilita_id"]},
+        "durata": "3 turni"}]  # D503: la durata come la legge la plancia
 
 
 # ---------------------------------------------------------------- D4: niente status liberi

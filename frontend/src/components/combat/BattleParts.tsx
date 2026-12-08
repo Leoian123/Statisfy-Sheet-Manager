@@ -6,7 +6,7 @@ import { titoloAttesa } from "../../lib/lancio";
 import { durataStatus } from "../../api/status";
 import { conNome, propostaTesto, type SpecieProposta } from "../../lib/bestiario";
 import { Loading } from "../Status";
-import { ni } from "./CombatantCard";
+import { ni, tiroIniziativa } from "./CombatantCard";
 
 export function TurnStrip({ battle }: { battle: Battle }) {
   const st = battle.state;
@@ -15,10 +15,10 @@ export function TurnStrip({ battle }: { battle: Battle }) {
     <ol className="cb-turns" aria-label="Ordine di iniziativa">
       {st.ordine.map((id) => {
         const c = st.combattenti[id];
-        if (!c) return null;
+        if (!c || (c.uscito && id !== cur)) return null;  // D503: chi è uscito non è più nell'ordine che si legge
         return (
           <li key={id} className={`cb-turn ${c.lato}${id === cur ? " cur" : ""}${c.vivo ? "" : " down"}`}
-            aria-current={id === cur ? "step" : undefined} title={`${c.nome} · iniziativa ${c.iniziativa ?? "—"}`}>
+            aria-current={id === cur ? "step" : undefined} title={`${c.nome} · ${tiroIniziativa(c)}`}>
             {c.nome}<small>{c.iniziativa ?? ""}</small>
           </li>
         );

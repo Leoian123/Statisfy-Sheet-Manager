@@ -50,6 +50,10 @@
 .cb-st small { margin-left: 4px; opacity: 0.75; font-family: var(--font-mono); }
 /* status nascosto al giocatore: lo riceve solo il Master */
 .cb-st-hidden { border-style: dashed; }
+/* D503: il chip dello status si apre al clic e mostra ciò che fa, a capo (niente testo troncato) */
+button.cb-st { font-family: inherit; cursor: pointer; }
+.cb-st-wrap { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; }
+.cb-st-det { white-space: normal; overflow-wrap: anywhere; color: var(--muted); }
 .cb-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .cb-mini { padding: 0 6px; font-size: var(--fs-xs); margin-left: auto; }
 .cb-adj { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 4px; border-top: 1px dashed var(--line); }

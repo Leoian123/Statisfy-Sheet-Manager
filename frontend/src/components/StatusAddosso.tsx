@@ -42,9 +42,13 @@ function suggerita(s: number | null | undefined, origine = false): Durata {
   return { quanto: String(Math.ceil(s / 6)), unita: "t" };
 }
 
+/** D503: ciò che lo status fa, in numeri («DEX −5»), dai modificatori del catalogo (il server lo manda con la riga). */
+const effetti = (s: Riga) => (s as Riga & { effetti?: string[] }).effetti ?? [];
+
 function tip(s: Riga): string {
   return [
     `${s.nome}${s.stack > 1 ? ` ×${n(s.stack)}` : ""}${s.descrizione ? ` — ${s.descrizione}` : ""}`,
+    effetti(s).length ? `Effetto: ${effetti(s).join(", ")}` : "",
     s.visibile === false ? "Nascosto al giocatore: agisce, ma lui non lo vede" : "",
     s.tratto ? `Lo ha finché possiede «${s.tratto.fonte}»: perdendolo, lo perde` :
     s.finche_origine ? `Dura finché ${s.origine?.nome ?? "l'origine"} lo mantiene: il tempo non lo fa scadere; finisce se muore, perde l'abilità, smette di mantenerlo o non è più insieme a chi lo porta` :
@@ -98,6 +102,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   const bloccoGrado = Math.floor(Number(blocco.grado)), bloccoRami = Number(blocco.rami.replace(",", "."));
   const bloccoValido = !blocco.abilita || (bloccoGrado >= 1 && bloccoRami >= 0 && bloccoRami <= 1);
   const [edit, setEdit] = useState<number | null>(null);
+  const [aperto, setAperto] = useState<number | null>(null);  // D503: la riga di cui si legge il testo intero
   const [nuova, setNuova] = useState<Durata>({ quanto: "3", unita: "t" });
   const [stack, setStack] = useState("1");
   // D124: chi mantiene lo status, "tipo:id"; vuoto = il personaggio stesso
@@ -180,7 +185,10 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
             {s.visibile === false && <span className="chip muted" title="Il giocatore non lo vede. Lo status agisce comunque.">nascosto</span>}
             {s.blocco && <span className="chip warn" title={tip(s)}>{s.blocco.abilita} → {romano(s.blocco.grado)}</span>}
             {s.tratto && <span className="chip gold" title={`Lo ha finché possiede «${s.tratto.fonte}»: non si modifica e non si toglie da qui, si perde con ciò che lo concede`}>da {s.tratto.fonte}</span>}
-            <span className="small pg-list-txt">{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
+            <span className={`small pg-list-txt${aperto === (s.id ?? s.status_id) ? " is-open" : ""}`} role="button" tabIndex={0}
+              aria-expanded={aperto === (s.id ?? s.status_id)} title="Clic: il testo intero"
+              onClick={() => setAperto((x) => (x === (s.id ?? s.status_id) ? null : s.id ?? s.status_id))}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAperto((x) => (x === (s.id ?? s.status_id) ? null : s.id ?? s.status_id)); } }}>{effetti(s).length ? <b>{effetti(s).join(", ")} · </b> : null}{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
             <span className="lu-turns">{durataDi(s)}</span>
             {master && s.id != null && (() => { const id = s.id; return (
               <>

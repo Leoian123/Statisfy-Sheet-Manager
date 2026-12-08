@@ -47,7 +47,8 @@ export function Scontro() {
   const [showLog, setShowLog] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [actorPick, setActorPick] = useState<string | null>(null);
-  const [chiuso, setChiuso] = useState<number | null>(null);  // D408: lo scontro appena chiuso, per l'EXP e il bottino
+  const [chiuso, setChiuso] = useState<number | null>(null);
+  const [chiudi, setChiudi] = useState(false);  // D503: «Chiudi scontro» chiede conferma nella pagina  // D408: lo scontro appena chiuso, per l'EXP e il bottino
   const mutations = useRef(0);
   // D354: con quale dei suoi PG guarda il giocatore (l'ultimo che ha agito o ha il turno); il server lo usa per la vista
   const come = useRef<string | null>(null);
@@ -128,8 +129,17 @@ export function Scontro() {
               </label>
               <AddCombatants battle={b} busy={busy} onAdd={(body) => run(() => battleApi.add(b.id, b.version, body))} />
               <button type="button" className="btn ghost" disabled={busy || !b.can_undo} onClick={() => run(() => battleApi.undo(b.id, b.version))}>Annulla ultima azione</button>
-              <button type="button" className="btn danger" disabled={busy}
-                onClick={() => { if (window.confirm("Chiudere lo scontro? Le risorse dei PG restano come sono ora.")) run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Chiudi scontro</button>
+              {/* D503: la conferma sta nella pagina, non nella finestra del browser */}
+              {chiudi ? (
+                <div className="stack" role="group" aria-label="Conferma la chiusura dello scontro" style={{ gap: 4 }}>
+                  <span className="small">Chiudere lo scontro? Le risorse dei PG restano come sono ora.</span>
+                  <div className="row">
+                    <button type="button" className="btn danger" disabled={busy}
+                      onClick={() => { setChiudi(false); run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Sì, chiudi</button>
+                    <button type="button" className="btn ghost" onClick={() => setChiudi(false)}>No</button>
+                  </div>
+                </div>
+              ) : <button type="button" className="btn danger" disabled={busy} onClick={() => setChiudi(true)}>Chiudi scontro</button>}
             </div>
           </details>
         )}

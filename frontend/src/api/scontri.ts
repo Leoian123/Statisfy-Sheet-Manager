@@ -21,6 +21,10 @@ export interface ActiveStatus {
   /** D124: dura «finché l'origine lo mantiene». `cb` = il combattente che lo mantiene (se è nello scontro), `chi` = il
    *  portatore salvato ({pg_id: 3}), `chiave` = l'abilità con cui lo mantiene (la sua chiave nello scontro). */
   finche_origine?: { cb?: string; chi?: Record<string, number>; chiave?: string };
+  /** D503: ciò che fa, in numeri, dai modificatori del catalogo («DEX −5») */
+  effetti?: string[];
+  /** D503: la durata che resta come la dice la plancia («60 min», «3 turni») */
+  durata?: string;
 }
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
@@ -130,6 +134,8 @@ export interface Combatant {
   /** Le risorse che possiede, per id del catalogo (i PG; creature ed evocazioni di oggi non ne hanno). */
   risorse?: Record<string, CombatantResource>;
   stat: Record<string, number>; posizione: string; iniziativa?: number | null;
+  /** D503: il d20 del tiro d'iniziativa (il totale è `iniziativa`); assente per chi non l'ha tirato (un pet) */
+  iniziativa_dado?: number | null;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
   /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave d'uso dell'abilità: i secondi che mancano. */
   ricarica_lunga?: Record<string, number>;

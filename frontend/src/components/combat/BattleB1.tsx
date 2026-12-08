@@ -15,7 +15,7 @@ import { gradoScelto, puoFrazionare } from "../../lib/lancio";
 import { nRes } from "../../lib/format";
 import { chiaveUso } from "../../lib/paradigma";
 import { quantiUsi, testoUsi, usiInRicarica } from "../../lib/ricariche";
-import { ni, shieldOf, statusText } from "./CombatantCard";
+import { ni, shieldOf, statusTip } from "./CombatantCard";
 import "../../styles/battle-b1.css";
 
 type Cmd = "attacca" | "magia" | "abilita" | "mantieni" | "pet" | "improvvisa";
@@ -58,8 +58,10 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const [focus, setFocus] = useState<string | null>(null);
   const [table, setTable] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
-  const [pv, setPv] = useState<BattlePreview | null>(null);
-  const [pvErr, setPvErr] = useState<string | null>(null);
+  // D503: l'anteprima e il suo errore valgono per la scelta da cui sono nati (`per`): quelli di un'altra abilità
+  // o di altri bersagli non si mostrano mai (l'overcast di Silenzio sotto la daga, «Scegli un bersaglio valido»
+  // con il bersaglio già scelto)
+  const [pvTag, setPvTag] = useState<{ per: string; pv: BattlePreview | null; err: string | null }>({ per: "", pv: null, err: null });
   const [imp, setImp] = useState<Definizione | null>(null);
 
   const myTurn = !!actor && actor.id === curId;
@@ -77,18 +79,21 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
   const grado = actor ? gradoScelto(actor, ab, gradoTxt) : null;
 
   // Nuovo turno o nuovo attore: si riparte dal menu dei comandi
-  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setGradoTxt(""); setVals({}); setPv(null); setTable(false); setImp(null); }, [actor?.id, st.round, st.turno]);
+  useEffect(() => { setCmd(null); setAbName(null); setNodi([]); setGradoTxt(""); setVals({}); setPvTag({ per: "", pv: null, err: null }); setTable(false); setImp(null); }, [actor?.id, st.round, st.turno]);
 
   // Anteprima dal server a ogni cambio di abilità, bersagli o stato
-  const key = `${battle.version}:${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${abImp ? JSON.stringify(imp) : ""}`;
+  const scelta = `${actor?.id}:${abName}:${chosen.join(",")}:${nodi.join(",")}:${grado ?? ""}:${abImp ? JSON.stringify(imp) : ""}`;
+  const key = `${battle.version}:${scelta}`;
+  const pv = pvTag.per === scelta ? pvTag.pv : null;
+  const pvErr = pvTag.per === scelta ? pvTag.err : null;
   useEffect(() => {
-    if (!actor || (!ab && !abImp)) { setPv(null); setPvErr(null); return; }
-    setPvErr(null);  // l'errore della scelta di prima (es. «Scegli un bersaglio valido.») non resta sulla nuova
+    if (!actor || (!ab && !abImp)) { setPvTag({ per: "", pv: null, err: null }); return; }
     let alive = true;
+    const per = scelta;
     const t = window.setTimeout(() => {
       (ab ? battleApi.preview(battle.id, actor.id, ab.id, chosen, nodi, grado) : battleApi.previewImp(battle.id, actor.id, imp!, chosen))
-        .then((p) => { if (alive) { setPv(p); setPvErr(null); } })
-        .catch((e) => { if (alive) { setPv(null); setPvErr(errorText(e)); } });
+        .then((p) => { if (alive) setPvTag({ per, pv: p, err: null }); })
+        .catch((e) => { if (alive) setPvTag({ per, pv: null, err: errorText(e) }); });
     }, 200);
     return () => { alive = false; window.clearTimeout(t); };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -130,8 +135,9 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
     setAbName(null);
   }
 
-  // un pet ritirato non è in campo: si richiama dal comando «Pet» (D375)
-  const inCampo = Object.values(st.combattenti).filter((c) => !(c.padrone && c.uscito));
+  // chi è uscito dallo scontro non è più in campo (D503, N41): il suo gettone si toglie; un pet ritirato si richiama
+  // dal comando «Pet» (D375)
+  const inCampo = Object.values(st.combattenti).filter((c) => !c.uscito);
   const foes = inCampo.filter((c) => c.lato === "nemici");
   const party = inCampo.filter((c) => c.lato === "alleati");
   const targeting = !!abT && maxT > 0;
@@ -142,7 +148,7 @@ export function BattleB1({ battle, busy, actor, sel, setSel, onAct, onStop, onIm
       targeting && !can ? "dim" : "", can && !on ? "can" : "", c.vivo ? "" : "down", focus === c.id ? "focus" : ""].filter(Boolean).join(" ");
     return (
       <button key={c.id} type="button" className={cls} onClick={() => clickToken(c)} aria-pressed={on || focus === c.id}
-        title={`${c.nome} · ${vitaTesto(c, nRes)}${c.status.length ? ` · ${c.status.map(statusText).join(", ")}` : ""}`}>
+        title={`${c.nome} · ${vitaTesto(c, nRes)}${c.status.length ? `\n${c.status.map((x) => statusTip(x).split("\n").join(" · ")).join("\n")}` : ""}`}>
         {c.id === curId && <span className="b1-arrow" aria-hidden="true">▶</span>}
         <span className="b1-sp">{initials(c.nome)}</span>
         <span className="b1-tn">{c.nome}</span>

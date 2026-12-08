@@ -2,7 +2,7 @@
    ciò che mantiene, posizione. Selezionabile come bersaglio; il Master può correggerne i valori. */
 import { useState } from "react";
 import { combatantResources, vitaPct, vitaTesto, type ActiveStatus, type AdjustPatch, type Combatant, type StatusScontro } from "../../api/scontri";
-import { statusApi, type StatusDef } from "../../api/status";
+import { durataStatus, statusApi, type StatusDef } from "../../api/status";
 import { nRes } from "../../lib/format";
 import { chiaveUso, nomeDiUso } from "../../lib/paradigma";
 import { quantiUsi, usiInRicarica } from "../../lib/ricariche";
@@ -16,6 +16,15 @@ export function shieldOf(c: Combatant): number {
   return c.status.filter((s) => s.mod?.scudo).reduce((t, s) => t + (Number(s.valore) || 0), 0);
 }
 
+/** D503: il numero dell'ordine è il tiro d'iniziativa (Iniziativa della scheda + d20), non l'Iniziativa della scheda. */
+export function tiroIniziativa(c: Combatant): string {
+  if (c.iniziativa == null) return "Tiro d'iniziativa";
+  const d = c.iniziativa_dado;
+  return d != null
+    ? `Tiro d'iniziativa ${c.iniziativa} = Iniziativa della scheda (circa ${ni(c.iniziativa - d)}) + d20 ${d}: decide l'ordine dei turni`
+    : `Tiro d'iniziativa ${c.iniziativa}: decide l'ordine dei turni`;
+}
+
 export function statusText(s: ActiveStatus): string {
   const parts = [s.nome];
   if (s.stack > 1) parts.push(`×${s.stack}`);
@@ -24,14 +33,31 @@ export function statusText(s: ActiveStatus): string {
   return parts.join(" ");
 }
 
+/** D503: la durata di uno status come la dice la plancia (il server la manda già scritta: «60 min», «3 turni»). */
+export function durataChip(s: ActiveStatus): string {
+  if (s.finche_origine) return "finché chi lo applica lo mantiene";
+  return s.durata ?? (s.durata_s != null ? durataStatus(s.durata_s) : s.turni ? `${s.turni} ${s.turni === 1 ? "turno" : "turni"}` : "finché non viene rimosso");
+}
+
+/** Il dettaglio di uno status: durata, ciò che fa in numeri (D503), scudo, se è nascosto. */
+export function statusTip(s: ActiveStatus): string {
+  return [`${s.nome} · ${durataChip(s)}`,
+    (s.effetti ?? []).length ? `Effetto: ${s.effetti!.join(", ")}` : "",
+    s.mod?.scudo ? `Assorbe ${ni(s.valore)}` : "",
+    s.nascosto ? "Nascosto al giocatore" : ""].filter(Boolean).join("\n");
+}
+
+/** D503: il chip si apre al clic (anche sul telefono, dove il passaggio del mouse non c'è) e mostra il dettaglio. */
 function StatusChip({ s }: { s: ActiveStatus }) {
-  const tip = `${s.nome}${s.finche_origine ? " · finché chi lo applica lo mantiene"
-    : s.turni ? ` · ${s.turni} ${s.turni === 1 ? "turno" : "turni"}` : " · finché non viene rimosso"}`
-    + (s.mod?.scudo ? ` · assorbe ${ni(s.valore)}` : "")
-    + (s.nascosto ? " · nascosto al giocatore" : "");
+  const [aperto, setAperto] = useState(false);
+  const corta = !s.finche_origine && (s.durata ?? (s.turni ? `${s.turni}t` : ""));
   return (
-    <span className={`chip cb-st ${s.polarita === "buono" ? "good" : "bad"}${s.nascosto ? " cb-st-hidden" : ""}`} title={tip}>
-      {statusText(s)}{s.nascosto ? <small aria-label="nascosto al giocatore">◌</small> : null}{s.turni ? <small>{s.turni}t</small> : null}
+    <span className="cb-st-wrap">
+      <button type="button" className={`chip cb-st ${s.polarita === "buono" ? "good" : "bad"}${s.nascosto ? " cb-st-hidden" : ""}`}
+        title={statusTip(s)} aria-expanded={aperto} onClick={() => setAperto((a) => !a)}>
+        {statusText(s)}{s.nascosto ? <small aria-label="nascosto al giocatore">◌</small> : null}{corta ? <small>{corta}</small> : null}
+      </button>
+      {aperto && <span className="xs cb-st-det" role="note">{statusTip(s).split("\n").join(" · ")}</span>}
     </span>
   );
 }
@@ -57,6 +83,7 @@ interface Props {
 export function CombatantCard({ c, current, selected, selectable, onToggle, showRes, master, onAdjust, onLeave, mantiene, onSmetti, onStatus }: Props) {
   const [edit, setEdit] = useState(false);
   const [hp, setHp] = useState("");
+  const [esce, setEsce] = useState(false);
   const sh = shieldOf(c);
   const ally = c.lato === "alleati";
   return (
@@ -104,7 +131,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
       )}
       <div className="cb-meta xs muted">
         <span>{c.posizione}</span>
-        {c.iniziativa != null && <span title="Iniziativa">ini {c.iniziativa}</span>}
+        {c.iniziativa != null && <span title={tiroIniziativa(c)}>tiro ini {c.iniziativa}</span>}
         {Object.entries(c.cooldown).map(([k, v]) => {
           // D97: la ricarica di un'abilità che il combattente non ha più resta e scorre, ma non si mostra
           const a = c.abilita.find((x) => chiaveUso(x) === k && x.tipo !== "passiva");
@@ -123,9 +150,16 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
             value={hp} onChange={(e) => setHp(e.target.value)} />
           <button type="button" className="btn" disabled={hp === ""} onClick={() => { onAdjust({ hp: Math.max(0, Number(hp)) }); setHp(""); }}>Imposta HP</button>
           <button type="button" className="btn" onClick={() => onAdjust({ vivo: !c.vivo })}>{c.vivo ? "A terra" : "Rialza"}</button>
-          {onLeave && !c.uscito && <button type="button" className="btn"
+          {onLeave && !c.uscito && (esce ? (
+            // D503: la conferma sta nella pagina, non nella finestra del browser
+            <span className="row" role="group" aria-label={`Conferma: ${c.nome} esce dallo scontro`}>
+              <span className="small">{c.nome} esce dallo scontro?</span>
+              <button type="button" className="btn danger" onClick={() => { setEsce(false); onLeave(); }}>Sì, esce</button>
+              <button type="button" className="btn ghost" onClick={() => setEsce(false)}>No</button>
+            </span>
+          ) : <button type="button" className="btn"
             title="Fuga o uscita: non è più insieme agli altri combattenti; ciò che manteneva su di loro finisce, e perde ciò che loro mantenevano su di lui"
-            onClick={() => { if (window.confirm(`${c.nome} esce dallo scontro?`)) onLeave(); }}>Esce dallo scontro</button>}
+            onClick={() => setEsce(true)}>Esce dallo scontro</button>)}
           {c.status.map((s, i) => (
             <button key={`${s.nome}-r${i}`} type="button" className="btn ghost" onClick={() => onAdjust(s.istanza != null ? { rimuovi_istanza: s.istanza } : { remove_status: s.nome })}>Togli {s.nome}</button>
           ))}
