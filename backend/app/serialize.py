@@ -2,7 +2,7 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
 from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
@@ -165,7 +165,8 @@ def character_out(c: Character, master: bool = False) -> dict:
         "maledizioni": maledizioni.di(object_session(c), c, nascosti=master),
         "reputation": reputazione.per_scheda(object_session(c), c),
         # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
-        "oggetti": oggetti.di(object_session(c), c),
+        # D507: con il testo che il PG legge adesso; al Master anche le parti con le condizioni
+        "oggetti": oggetto_parti.leggi(object_session(c), c, oggetti.di(object_session(c), c), master=master),
         "combat": combat, "death": c.death,
         "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
         "free_points": rules.free_points(c.level, ri["stats"]),

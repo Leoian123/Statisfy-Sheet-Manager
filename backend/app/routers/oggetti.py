@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
-from .. import oggetti, rules, statistiche
+from .. import oggetti, oggetto_parti, rules, statistiche
 from .. import statistiche_fonte as SF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -314,7 +314,7 @@ def _portatore(db: Session, p: PortatoreIn):
 
 def _istanze(db: Session, chi) -> dict:
     return {"tipo": next(k for k, m in oggetti.TIPI_PORTATORE.items() if isinstance(chi, m)), "id": chi.id,
-            "istanze": oggetti.di(db, chi)}
+            "istanze": oggetto_parti.leggi(db, chi, oggetti.di(db, chi), master=True)}  # D507
 
 
 @router.get("/api/oggetti/{tipo}/{portatore_id}")

@@ -106,6 +106,9 @@ export interface IstanzaOggetto {
   concede?: string[];
   /** D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso */
   uso?: UsoIstanza | null;
+  /** D507: solo al Master, le parti del testo con la condizione e se il portatore le legge (`descrizione` è il testo
+   *  che il portatore legge adesso) */
+  parti?: import("./oggettoParti").ParteLetta[];
 }
 export interface RequisitoMancante { statistica_id: number | null; codice: string; richiesto: number; attuale: number }
 export interface UsoOggetto {

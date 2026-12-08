@@ -8089,3 +8089,63 @@ D503).
   Costo: una riga in `AppShell.tsx`.
 - *Il nome della campagna come nome mostrato*, non un campo «mondo» nuovo. Alternativa: un campo `mondo` della
   campagna. Costo: una migrazione additiva e la stessa rotta.
+
+## D507 — Il testo dell'oggetto a parti
+
+Dal tavolo simulato del 7 dicembre (N45, B6): un oggetto aveva una sola descrizione, visibile a tutti («un oggetto ha
+una sola descrizione», ord. 96); una lettera cifrata, più analisi dello stesso oggetto e una nota segreta passavano a
+voce. «Difesa 5» dell'Armatura di Cuoio Rinforzato era solo testo, e faceva sembrare l'armatura migliore di ciò che è.
+Risposte dell'8/12:
+
+- **Testo a parti.** Una parte si legge a una condizione: un'abilità posseduta a un grado minimo, oppure una
+  rivelazione del Master. Ogni parte dice se sostituisce il testo di prima o si aggiunge. Esempio: un messaggio
+  cifrato si legge di nuovo dopo aver preso la skill, e il testo cambia; lo stesso per più analisi di uno stesso
+  oggetto.
+- **Niente «Difesa».** La parola sparisce dai testi del seme; i bonus veri li riscrive il Master. I DB esistenti
+  tengono i loro testi.
+
+**Fatto l'8/12** (revisione 0122):
+
+- `oggetto_parte` (catalogo, satellite dell'oggetto nell'export JSON): `oggetto_id`, `ordine`, `testo`, `modo`
+  (`aggiunge` | `sostituisce`), `abilita_id` per id e `grado_min` (vuoto = 1, solo con l'abilità). La descrizione
+  della voce resta il testo che tutti leggono.
+- **La rivelazione è la visione** (precedente: «Rivela a…» di PNG, missioni, regni nascosti; D354, D373, D489): la
+  parte è un dato narrativo sì/no (`visione.di_parte_id`, tipo `parte`). L'abilità è la fonte «esserne parte»
+  (`oggetto_parti.per_abilita`: il grado con cui il portatore ha l'abilità, sua o concessa, come
+  `pg_abilita.grado_con_flag`); la riga del Master vince su tutto, anche a «non lo sa».
+- `app/oggetto_parti.py`: `componi` (la descrizione, poi le parti lette in ordine: «aggiunge» con una riga vuota,
+  «sostituisce» tutto il testo fin lì; le non lette si saltano), `leggi` (le copie di un portatore con il testo che
+  legge adesso; al Master anche `parti` con condizione, `letta` e perché), `imposta` (l'editor: tiene gli id e quindi
+  le rivelazioni).
+- Rotte `GET|PUT /api/catalogo/oggetti/{id}/parti` (solo Master). La scheda del PG e le copie dei portatori
+  rispondono con `descrizione` = ciò che il portatore legge.
+- Interfaccia: «Parti del testo» nella scheda dell'oggetto del catalogo (testo, si aggiunge / sostituisce,
+  l'abilità e il grado minimo, l'ordine, «Rivela a…»); nella scheda della copia (D498) il Master vede «Ciò che legge
+  adesso» e ogni parte con ✓/○ e «Rivela a…»; il giocatore e «Leggi» mostrano solo ciò che il PG legge.
+- **«Difesa N» fuori dal seme.** Oggetti toccati: **Armatura di Cuoio Rinforzato** («Difesa 5») e **Vesti Sacre**
+  («Difesa magica 5»): ora senza descrizione, in `app/seme/catalogo.json` e nell'equipaggiamento di
+  `rules.CLASSES`; le revisioni vecchie che un DB nuovo attraversa li scrivono ancora, e il seed li toglie
+  (`oggetto_parti.togli_difesa_dal_seme`, solo se il testo è ancora quello). I DB esistenti non si toccano: lì gli
+  stessi due oggetti hanno ancora «Difesa 5» e «Difesa magica 5», se il Master non li ha cambiati.
+- Test: `test_d507_testo_a_parti.py`.
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *La rivelazione è del PG, non della copia* (la visione guarda sempre un osservatore): il PG che l'ha letta la sa
+  anche se la copia passa a un altro, e chi riceve la copia non la legge. Alternativa: la rivelazione sulla copia
+  (chi la tiene la legge). Costo: una tabella delle rivelazioni per copia (o la copia come dato della visione), una
+  migrazione additiva, `oggetto_parti.leggi`.
+- *Chi legge è il portatore della copia*: un PNG o un esemplare con l'abilità legge anche lui. Alternativa: solo i
+  PG. Costo: una riga in `oggetto_parti.per_abilita`.
+- *Una riga del Master a «non lo sa» nega la parte anche a chi ha l'abilità* (come in tutta la visione).
+  Alternativa: l'abilità vale sempre. Costo: `visione._narrativo` / `oggetto_parti.leggi`, senza migrazione.
+- *«Sostituisce» sostituisce tutto il testo letto fin lì*, descrizione compresa (non solo la parte subito prima).
+  Alternativa: solo la parte precedente. Costo: `oggetto_parti.componi`.
+- *Il grado dell'abilità* è quello con cui il portatore la ha adesso (sua o concessa da una fonte, con i blocchi).
+  Alternativa: solo il grado proprio. Costo: `oggetto_parti.grado_di`.
+- *«Vesti Sacre» («Difesa magica 5») conta come «Difesa N»*. Alternativa: lasciarle il testo. Costo: due righe del
+  seme.
+- *Il seme toglie il testo* invece di lasciare la descrizione con un'altra frase: i due oggetti restano senza
+  descrizione finché il Master non scrive i bonus.
+
+**Lasciato.** Una parte che diventa leggibile non è ancora una «Novità» del giocatore (D497 guarda le quantità degli
+oggetti, non i testi): si aggiunge con una sezione delle novità sui testi, se serve.

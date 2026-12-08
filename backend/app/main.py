@@ -38,6 +38,7 @@ from .routers import reputazione as rotte_reputazione
 from .routers import famigli as rotte_famigli
 from .routers import oggetti as rotte_oggetti
 from .routers import oggetti_pg as rotte_oggetti_pg
+from .routers import oggetto_parti as rotte_oggetto_parti
 from .routers import missioni as rotte_missioni
 from .routers import regni as rotte_regni
 from .routers import inneschi as rotte_inneschi
@@ -126,6 +127,7 @@ app.include_router(rotte_reputazione.router)  # D333–D336: la reputazione per 
 app.include_router(rotte_famigli.router)  # D344–D350: i famigli, esemplari legati a un PG
 app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
 app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
+app.include_router(rotte_oggetto_parti.router)  # D507: il testo dell'oggetto a parti
 app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato
 app.include_router(rotte_rettifiche.router)  # D225: la rettifica del Master
 app.include_router(rotte_missioni.router)  # D244–D255: le missioni

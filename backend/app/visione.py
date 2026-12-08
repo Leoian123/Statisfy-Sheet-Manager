@@ -16,7 +16,9 @@ il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py)
 regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
 né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
 (il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
-possedimento. Un PG ne è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
+possedimento. **Una parte del testo di un oggetto** (D507, revisione 0122) è narrativo anche lei: la legge chi ha
+l'abilità della parte al grado minimo (`oggetto_parti.per_abilita`) e chi l'ha avuta rivelata dal Master. Un PG ne
+è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
 nascosto finché il Master non lo rivela. **Il regno in sé** (D489, revisione 0114) è narrativo anche lui: un regno non
 nascosto parte esatto (lo sanno tutti); uno nascosto parte nulla, e lo conosce chi ne è parte (`regni.parte_del_regno`:
 il cittadino, il membro, chi ha un possedimento nelle sue terre o ne è vassallo, chi siede in un suo seggio;
@@ -59,7 +61,7 @@ from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
 from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
-                     MissioneFinale, MissioneObiettivo, Npc, PossedimentoPosizione, Regno, RegnoEvento,
+                     MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PossedimentoPosizione, Regno, RegnoEvento,
                      RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
                      Voce)
 
@@ -90,9 +92,12 @@ DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (C
         "evento_reputazione": (ReputazioneEvento, "di_reputazione_evento_id"),
         "posizione": (PossedimentoPosizione, "di_posizione_id"),
         # D489 (revisione 0114): il regno in sé, sì/no; conta per i regni nascosti
-        "regno": (Regno, "di_regno_id")}
+        "regno": (Regno, "di_regno_id"),
+        # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
+        "parte": (OggettoParte, "di_parte_id")}
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
-NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno)
+NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
+             OggettoParte)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -152,6 +157,9 @@ def _nome(db: Session, x) -> str:
         return x.titolo
     if isinstance(x, (MissioneObiettivo, MissioneFinale)):
         return x.testo if isinstance(x, MissioneObiettivo) else x.titolo
+    if isinstance(x, OggettoParte):
+        from . import oggetto_parti  # import locale: le parti leggono la visione
+        return oggetto_parti.nome_di(db, x)
     if isinstance(x, RegnoRelazione):
         return f"relazione fra {OR.nome_org(db, x.regno_id)} e {OR.nome_org(db, x.altro_id)}"
     if isinstance(x, TEMPO):
@@ -421,6 +429,12 @@ def _narrativo(lettore: Lettore, dat) -> list[_Fonte]:
             perche = regni.parte_del_regno(db, oss, dat)
             if perche:
                 out.append(_Fonte("parte", ESATTO, f"{perche} (D489)."))
+    elif isinstance(dat, OggettoParte):
+        # D507: chi ha l'abilità della parte al grado minimo la legge
+        from . import oggetto_parti  # import locale: le parti leggono la visione
+        perche = oggetto_parti.per_abilita(db, oss, dat)
+        if perche:
+            out.append(_Fonte("parte", ESATTO, f"{perche} (D507)."))
     elif isinstance(dat, TEMPO) and isinstance(oss, Character):
         from . import regni, reputazione  # import locali: leggono la visione
         perche = (reputazione.parte_di(db, oss, dat) if isinstance(dat, ReputazioneEvento)
@@ -440,7 +454,8 @@ def _controlla(dat, campo: str) -> None:
     if type(dat) not in _COL_DATO:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
                                "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
-                               "vassallaggio, un evento della storia o della reputazione, una posizione, un regno.")
+                               "vassallaggio, un evento della storia o della reputazione, una posizione, un regno, una parte del "
+                               "testo di un oggetto.")
     if campo not in CAMPI:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
@@ -597,4 +612,7 @@ def scelte(db: Session) -> dict:
             dati.append(d)
     # D489: i regni nascosti (degli altri regni lo sanno tutti: una riga non cambierebbe ciò che si vede)
     dati += [chiave_api(db, r, dato_=True) for r in OR.tutte(db, archiviate=False) if r.accesso == "nascosto"]
+    # D507: le parti del testo degli oggetti
+    dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(OggettoParte).order_by(
+        OggettoParte.oggetto_id, OggettoParte.ordine, OggettoParte.id))]
     return {"osservatori": oss, "dati": dati}

@@ -4,18 +4,44 @@
  * ciò che dà, l'uso, i requisiti mancanti, la descrizione, slot, peso, valore e durabilità.
  * «Leggi» apre la descrizione sulla pergamena (variante C): vale per ogni oggetto che ha una descrizione, una lettera
  * come una daga, senza un campo «documento» (scelta del 7 dicembre: la categoria classifica soltanto, D159, D119).
+ * D507: la descrizione è il testo che il portatore legge adesso (le parti del testo che legge, dal server). Il Master
+ * vede in più tutte le parti, con la condizione, se il portatore le legge e «Rivela a…» per ognuna.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { IstanzaOggetto, SlotDef } from "../../api/types";
 import { rarityKey } from "../../lib/format";
+import { NOMI_MODO, type ParteLetta } from "../../api/oggettoParti";
 import { requisitiMancantiTesto, slotTesto } from "../../lib/oggetti";
+import { RivelaA } from "../visione/RivelaA";
 import "../../styles/scheda-oggetto.css";
 
 const nf = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString("it-IT");
 
 function Riga({ k, children }: { k: string; children: ReactNode }) {
   return <div className="so-riga"><span className="so-k">{k}</span><span>{children}</span></div>;
+}
+
+/** D507, solo il Master: le parti del testo, ognuna con la condizione, se il portatore la legge e «Rivela a…». */
+function PartiDelTesto({ parti, oggetto }: { parti: ParteLetta[]; oggetto: string }) {
+  return (
+    <section>
+      <h4 className="so-sez" title="Si leggono in ordine: una parte letta si aggiunge al testo di prima o lo sostituisce">Parti del testo</h4>
+      <ul className="so-lista so-parti">
+        {parti.map((p) => (
+          <li key={p.id}>
+            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              <span className={`chip${p.letta ? " good" : ""}`} title={p.perche || undefined}>{p.letta ? "✓ la legge" : "○ non la legge"}</span>
+              <span className="xs muted">{p.ordine}. {NOMI_MODO[p.modo]} · {p.condizione}</span>
+              <span className="spacer" />
+              <RivelaA dato={{ tipo: "parte", id: p.id, nome: `«${oggetto}», parte ${p.ordine}` }} />
+            </div>
+            <p className="so-descr">{p.testo}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
@@ -66,10 +92,13 @@ export function SchedaOggetto({ x, slot = [], chiudi, azioni }: {
             )}
             {testo && (
               <section>
-                <h4 className="so-sez">Descrizione</h4>
+                <h4 className="so-sez" title={x.parti ? "Il testo che il portatore legge adesso (D507)" : undefined}>
+                  {x.parti ? "Ciò che legge adesso" : "Descrizione"}
+                </h4>
                 <p className="so-descr">{testo}</p>
               </section>
             )}
+            {x.parti && x.parti.length > 0 && <PartiDelTesto parti={x.parti} oggetto={x.nome} />}
             {req && (
               <section>
                 <h4 className="so-sez">Requisiti</h4>

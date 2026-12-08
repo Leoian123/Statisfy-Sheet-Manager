@@ -27,3 +27,5 @@
   text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px;
 }
 .ogg-nome-b:hover, .ogg-nome-b:focus-visible { color: var(--gold); text-decoration-color: var(--gold); }
+/* D507: le parti del testo (solo il Master), una per riga con la condizione e «Rivela a…» */
+.so-parti { list-style: none; padding-left: 0; gap: 8px; }

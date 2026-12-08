@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -267,6 +267,7 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # concedono il loro equipaggiamento iniziale come oggetti del catalogo (D170, revisione 0050)
     oggetti.assicura_seed(db)
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
+    oggetto_parti.togli_difesa_dal_seme(db)  # D507: «Difesa N» non è più nei testi degli oggetti del seme
     classi.assicura_mago(db)   # D397, D398: «Dardo arcano», ciò che il Mago concede, «Nucleo magico» (revisione 0098)
     classi.assicura_grimorio(db)  # D404: i 2 slot del «Grimorio Basilare» (revisione 0099)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)

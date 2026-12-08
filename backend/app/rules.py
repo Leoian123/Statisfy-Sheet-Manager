@@ -192,7 +192,7 @@ CLASSES = [
      "equip": [{"name": "Spada di Ferro", "type": "Arma", "equip_type": "unaMano", "weapon_base": 20, "req": {"STR": 15},
                 "weight": 3, "stats_text": "Una mano · Base 20"},
                {"name": "Armatura di Cuoio Rinforzato", "type": "Armatura", "equip_type": "corazza",
-                "bonus": {"difesa": 5}, "weight": 5, "stats_text": "Difesa 5"},
+                "bonus": {"difesa": 5}, "weight": 5, "stats_text": ""},
                {"name": "Scudo di Legno", "type": "Scudo", "equip_type": "scudo", "bonus": {"blocco": 20},
                 "weight": 4, "stats_text": "Blocco 20%"}]},
     {"id": "mago", "name": "Mago", "skill": "Dardo arcano", "skill_text": "Colpisce sempre",
@@ -216,7 +216,7 @@ CLASSES = [
      "equip": [{"name": "Mazza Benedetta", "type": "Arma", "equip_type": "unaMano", "weapon_base": 20,
                 "req": {"STR": 12}, "weight": 3, "stats_text": "Una mano · Base 20 · +10% vs non-morti"},
                {"name": "Vesti Sacre", "type": "Armatura", "equip_type": "corazza", "bonus": {"difesaMagica": 5},
-                "weight": 2, "stats_text": "Difesa magica 5"},
+                "weight": 2, "stats_text": ""},
                {"name": "Simbolo Sacro", "type": "Accessorio", "equip_type": "tenuto", "weight": 0.5,
                 "stats_text": "Tenuto in mano secondaria · Focus divino"}]},
 ]

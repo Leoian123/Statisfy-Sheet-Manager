@@ -1242,6 +1242,35 @@ class OggettoRequisito(Base):
     valore: Mapped[float] = mapped_column(Float, nullable=False)
 
 
+_MODI_PARTE = ("aggiunge", "sostituisce")
+
+
+class OggettoParte(Base):
+    """**Una parte del testo di un oggetto** (D507, revisione 0122): la descrizione della voce è il testo che tutti
+    leggono; una parte si legge solo a una condizione, e allora **si aggiunge** al testo letto fin lì oppure **lo
+    sostituisce** (`modo`). Le parti si leggono in ordine (`ordine`, poi `id`). È del catalogo: tutte le copie della
+    definizione hanno le stesse parti.
+    Le due condizioni (D507): **un'abilità a un grado minimo** (`abilita_id`, `grado_min`; vuoto = 1) di chi legge,
+    oppure **una rivelazione del Master** a un PG, che è una riga della visione sul dato `parte` (app/visione.py,
+    come «Rivela a…» per i PNG). Senza abilità la parte si legge solo per rivelazione. Una riga del Master a «non lo
+    sa» la nega anche a chi ha l'abilità (la visione: il Master vince su tutto). Solo app/oggetto_parti.py la scrive."""
+    __tablename__ = "oggetto_parte"
+    __table_args__ = (
+        CheckConstraint("ordine >= 1", name="ordine"),
+        CheckConstraint(_in("modo", _MODI_PARTE), name="modo"),
+        CheckConstraint("grado_min IS NULL OR (abilita_id IS NOT NULL AND grado_min >= 1)", name="grado_min"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    testo: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    modo: Mapped[str] = mapped_column(String(12), nullable=False, default="aggiunge", server_default="aggiunge")
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
+                                                   index=True)
+    grado_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
 class OggettoIstanza(Base):
     """**La copia di un oggetto** che un portatore ha (D163): esattamente uno fra PG, PNG ed esemplare di creatura,
     come `status_istanza` e `gruppo_membro`. Indica la definizione per id e non ne copia nulla.
@@ -3240,7 +3269,8 @@ class Visione(Base):
     revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni
     e, dai fatti nel tempo (D382, revisione 0087), un innesco, un seggio (il mandato), un vassallaggio, un evento della
     storia dei regni, un evento della reputazione, una posizione di un possedimento e, da D489 (revisione 0114), un
-    regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti). `campo` vuoto = l'entità
+    regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti) e, da D507 (revisione 0122), una parte del
+    testo di un oggetto (`di_parte_id`). `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -3253,7 +3283,7 @@ class Visione(Base):
                         "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
                         "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
-                        "+ (di_regno_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
@@ -3304,6 +3334,9 @@ class Visione(Base):
                                                         nullable=True, default=None, index=True)
     # D489 (revisione 0114): il regno in sé (sì/no), per i regni nascosti
     di_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    # D507 (revisione 0122): una parte del testo di un oggetto (sì/no): il Master la rivela a un PG
+    di_parte_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_parte.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)

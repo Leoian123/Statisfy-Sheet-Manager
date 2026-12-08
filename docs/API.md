@@ -3137,3 +3137,23 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 - **`GET /api/scontri/attivo?guarda_pg=`** (solo il Master): lo scontro come lo vede quel PG; `guarda_come: {id, nome}`
   nella risposta, `master` resta vero. Il giocatore che lo passa non ottiene nulla di diverso.
 - **`GET /api/gesto/entita?come=`** per il Master: i bersagli come li vede quel PG; chi agisce resta chiunque.
+
+## Il testo dell'oggetto a parti (D507, revisione 0122; solo Master)
+
+- `GET /api/catalogo/oggetti/{id}/parti` → `{oggetto_id, descrizione, parti: [{id, ordine, testo, modo, abilita_id,
+  abilita_nome, grado_min, condizione}]}`. `modo` = `aggiunge` (si aggiunge al testo letto fin lì) o `sostituisce`
+  (lo sostituisce). `abilita_id` vuoto = la parte si legge solo per rivelazione; `grado_min` vuoto = 1. Oggetto che
+  non c'è → 404.
+- `PUT /api/catalogo/oggetti/{id}/parti` `{parti: [{id?, testo, modo = "aggiunge", abilita_id?, grado_min?}]}` (al
+  più 50; testo 1–4000 caratteri; `grado_min` 1–99 e solo con un'abilità) → come il GET. Scrive tutte le parti
+  nell'ordine dell'elenco: una riga con `id` cambia quella parte e ne tiene le rivelazioni, una senza ne crea una,
+  una parte assente si toglie con le sue rivelazioni. Abilità che non c'è, `id` che non è di quest'oggetto, testo
+  vuoto, modo sconosciuto → 422.
+- **Rivelare una parte** è una riga della visione: `PUT /api/visione` con `dato: {tipo: "parte", id}` (narrativo:
+  grado 0 o 3, senza campo). Chi ha l'abilità della parte al grado minimo la legge già (fonte «parte»); una riga del
+  Master a 0 la nega anche a lui. La rivelazione è dell'osservatore (il PG), non della copia. `GET /api/visione/scelte`
+  elenca anche le parti («Lettera», parte 2).
+- **Le copie** (`oggetti` della scheda del PG, `GET /api/oggetti/{tipo}/{id}` e le risposte che le ripetono):
+  `descrizione` = il testo che il portatore legge adesso (la descrizione della voce, poi in ordine ogni parte letta,
+  che si aggiunge con una riga vuota o sostituisce il testo fin lì). Solo al Master: `parti: [{…come sopra, letta:
+  bool, perche}]`, tutte, con se il portatore la legge e perché. Il giocatore non riceve `parti`.
