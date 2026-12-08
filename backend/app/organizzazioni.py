@@ -436,7 +436,14 @@ def _posto_nel_rango(db: Session, x: Rango | None, a: Appartenenza | None) -> No
 
 def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool = False) -> Appartenenza:
     """**Il portatore entra nell'organizzazione** (D330), con un rango o senza. Controlla l'esclusiva e i numeri
-    (sempre) e i requisiti (D331, salvo `forza`: il Master forza l'ingresso). Chi c'è già cambia solo rango."""
+    (sempre) e i requisiti (D331, salvo `forza`: il Master forza l'ingresso). Chi c'è già cambia solo rango.
+    D515: ciò che l'organizzazione e il rango concedono arriva (app/fonti_mondo.py)."""
+    from . import fonti_mondo  # import locale: le fonti del mondo leggono le organizzazioni
+    with fonti_mondo.cambio(db, p):
+        return _entra(db, r, p, rango_id=rango_id, forza=forza)
+
+
+def _entra(db: Session, r: Regno, p, *, rango_id: int | None, forza: bool) -> Appartenenza:
     a = riga_di(db, r, p)
     if a is not None:
         imposta_rango(db, r, p, rango_id)
@@ -463,7 +470,14 @@ def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool 
 
 
 def imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenenza:
-    """Il rango del membro diventa `rango_id` (None = nessuno), entro i numeri del rango (D331)."""
+    """Il rango del membro diventa `rango_id` (None = nessuno), entro i numeri del rango (D331). D515: ciò che il
+    rango di prima concedeva in modo vincolato smette di valere, quello del nuovo arriva."""
+    from . import fonti_mondo
+    with fonti_mondo.cambio(db, p):
+        return _imposta_rango(db, r, p, rango_id)
+
+
+def _imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenenza:
     a = riga_di(db, r, p)
     if a is None:
         raise OrganizzazioneNonValida(f"{SI.nome_di(p)} non è in «{r.voce.nome}».")
@@ -490,12 +504,15 @@ def _al_seggio(db: Session, x: Rango | None, p) -> None:
 
 
 def esce(db: Session, r: Regno, p) -> bool:
-    """Il portatore esce dall'organizzazione. Vero se c'era."""
+    """Il portatore esce dall'organizzazione. Vero se c'era. D515: le vincolate dell'organizzazione e del rango
+    smettono di valere; ciò che gli era stato consegnato resta."""
+    from . import fonti_mondo
     a = riga_di(db, r, p)
     if a is None:
         return False
-    db.delete(a)
-    db.flush()
+    with fonti_mondo.cambio(db, p):
+        db.delete(a)
+        db.flush()
     return True
 
 

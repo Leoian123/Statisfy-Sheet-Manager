@@ -13,6 +13,7 @@ import BarraSalva, { diverso } from "../BarraSalva";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
 import { Distanze } from "./Distanze";
+import { ConcessioniFonte } from "../ConcessioniFonte";
 import { conferma } from "../../lib/conferma";
 
 export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
@@ -140,6 +141,9 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
         </Win>
       )}
       <Distanze p={p} tutti={tutti} />
+      <Win title="Concessioni" className="mi-sez" right={<span className="chip muted" title="D515: a chi ci vive o a chi ci si trova (lo dice ogni concessione); anche il tipo di possedimento concede, nel catalogo dei regni">luogo</span>}>
+        <ConcessioniFonte fonte={{ tipo: "possedimento", id: p.id }} titolo="Ciò che dà a chi ci vive o ci si trova" />
+      </Win>
       <Win title="Storia" className="mi-sez"><Storia eventi={p.storia ?? []} vuoto="Nessun passaggio di mano." /></Win>
       <div className="row">
         <span className="spacer" />

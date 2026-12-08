@@ -68,8 +68,12 @@ def trova_a(db: Session, n: Npc, possedimento_id: int | None) -> Npc:
     """D508: il PNG si trova adesso in un possedimento (per id), o in nessuno noto (None)."""
     if possedimento_id is not None and db.get(Possedimento, possedimento_id) is None:
         raise PromozioneNonValida("Possedimento non trovato.")
-    n.si_trova_id = possedimento_id
-    db.flush()
+    if n.si_trova_id == possedimento_id:
+        return n
+    from . import fonti_mondo  # D515: ciò che il luogo concede a chi ci si trova
+    with fonti_mondo.cambio(db, n):
+        n.si_trova_id = possedimento_id
+        db.flush()
     return n
 
 

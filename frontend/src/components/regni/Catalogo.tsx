@@ -2,6 +2,7 @@
    possedimento con emergenza, soglia e portata (D294, D295), tipi di relazione (D296), leggi di successione con i loro
    flag (D300), misure, piani. Più la moneta di conto della campagna (D323–D326) e il vocabolario delle facoltà dei
    seggi (D322, un elenco chiuso del programma). */
+import { ConcessioniFonte } from "../ConcessioniFonte";
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { regniApi, type MonetaDiConto, type Pezzo, type TipoPezzo } from "../../api/regni";
@@ -170,6 +171,8 @@ function PezzoForm({ p, tipo, dati, busy, onSalva }: { p: Pezzo; tipo: TipoPezzo
           <div><button type="button" className="btn ghost rg-mini" onClick={() => setMods((xs) => [...xs, { misura: null, tipo: "somma", valore: "" }])}>+ Modificatore</button></div>
         </div>
       )}
+      {/* D515: ciò che il tipo dà a chi vive o si trova in un possedimento di quel tipo */}
+      {tp && <div className="ab-largo"><ConcessioniFonte fonte={{ tipo: "tipo_possedimento", id: p.id }} titolo="Ciò che dà a chi ci vive o ci si trova" /></div>}
       <div className="row ab-largo">
         <button type="button" className={`btn ${p.archiviato ? "" : "danger"}`} disabled={busy} title={p.archiviato ? "Torna a proporsi" : "Non si propone più; chi lo usa lo conserva"}
           onClick={() => onSalva({ archiviato: !p.archiviato }, p.archiviato ? `«${p.nome}» riportato nel catalogo.` : `«${p.nome}» archiviato.`)}>

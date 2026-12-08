@@ -309,6 +309,8 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `missione_id` | INTEGER | sì |  | → `missione.id` ON DELETE CASCADE |
 | `partecipazione_id` | INTEGER | sì |  | → `missione_partecipazione.id` ON DELETE CASCADE |
 | `innesco_id` | INTEGER | sì |  | → `innesco.id` ON DELETE CASCADE |
+| `possedimento_id` | INTEGER | sì |  | → `possedimento.id` ON DELETE CASCADE |
+| `rango_id` | INTEGER | sì |  | → `rango.id` ON DELETE CASCADE |
 | `oggetto_id` | INTEGER | no |  | → `voce.id` |
 | `vincolata` | BOOLEAN | no | 0 |  |
 | `parametri` | JSON | sì |  |  |
@@ -316,15 +318,17 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 | `limite_consegne` | INTEGER | sì |  |  |
 | `vale_se` | VARCHAR(20) | sì |  |  |
 
-- CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) + (innesco_id IS NOT NULL) = 1`
+- CHECK `ck_concessione_fonte`: `(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) + (innesco_id IS NOT NULL) + (possedimento_id IS NOT NULL) + (rango_id IS NOT NULL) = 1`
 - CHECK `ck_concessione_limite_consegne`: `limite_consegne IS NULL OR limite_consegne >= 1`
 - CHECK `ck_concessione_non_se_stessa`: `fonte_id <> oggetto_id`
-- CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto')`
+- CHECK `ck_concessione_vale_se`: `vale_se IS NULL OR vale_se IN ('indossato', 'posseduto', 'vive', 'si_trova')`
 - INDEX `ix_concessione_fonte_id`: `fonte_id`
 - INDEX `ix_concessione_innesco_id`: `innesco_id`
 - INDEX `ix_concessione_missione_id`: `missione_id`
 - INDEX `ix_concessione_oggetto_id`: `oggetto_id`
 - INDEX `ix_concessione_partecipazione_id`: `partecipazione_id`
+- INDEX `ix_concessione_possedimento_id`: `possedimento_id`
+- INDEX `ix_concessione_rango_id`: `rango_id`
 
 ## `consegna`
 
@@ -2644,7 +2648,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 
 - CHECK `ck_tickets_autore_tipo`: `autore_tipo IS NULL OR autore_tipo IN ('giocatore', 'master', 'sistema', 'modello')`
 - CHECK `ck_tickets_decisione_kind`: `(decisione_tipo IS NULL) = (kind <> 'decisione')`
-- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo', 'missione', 'evento', 'routine')`
+- CHECK `ck_tickets_decisione_tipo`: `decisione_tipo IS NULL OR decisione_tipo IN ('combinazione_status', 'evoluzione', 'variante', 'specializzazione', 'voce_catalogo', 'miracolo', 'class_up', 'incantesimo', 'missione', 'evento', 'routine', 'ramo')`
 - INDEX `ix_tickets_archived_at`: `archived_at`
 - INDEX `ix_tickets_author_id`: `author_id`
 - INDEX `ix_tickets_decisione_tipo`: `decisione_tipo`

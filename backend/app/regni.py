@@ -1125,7 +1125,12 @@ def modifica_possedimento(db: Session, pid, **campi) -> Possedimento:
     if "descrizione" in campi:
         p.descrizione = _testo(campi["descrizione"], TESTO_MAX, "La descrizione")
     if "tipo_id" in campi:
-        p.tipo_id = _tipo_possedimento(db, campi["tipo_id"]).voce_id
+        nuovo = _tipo_possedimento(db, campi["tipo_id"]).voce_id
+        if nuovo != p.tipo_id:
+            from . import fonti_mondo  # D515: chi ci vive o ci si trova riceve ciò che il tipo nuovo concede
+            with fonti_mondo.cambio(db, *fonti_mondo.abitanti(db, p.id)):
+                p.tipo_id = nuovo
+                db.flush()
     if "contenitore_id" in campi:
         p.contenitore_id = _contenitore(db, p, campi["contenitore_id"])
     if "amministratore" in campi:

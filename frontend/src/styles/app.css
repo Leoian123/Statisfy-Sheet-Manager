@@ -369,3 +369,9 @@ table.t td { overflow-wrap: anywhere; }
 .tmod.scartato { color: var(--muted); text-decoration: line-through; }
 .dot.mod { background: var(--violet, #a78bfa); }
 .mod-t { color: var(--violet, #a78bfa); }
+
+/* D515: le concessioni di una fonte del mondo (organizzazione, rango, possedimento, tipo, contesto) e «Proponi un ramo» */
+.cf-fonte > summary { cursor: pointer; padding: 2px 0; }
+.cf-fonte[open] > summary { margin-bottom: 6px; }
+.cf-ramo { border-top: 1px dashed var(--line, #444); padding-top: 6px; }
+.cf-ramo .cf-madre { flex: 1 1 auto; min-width: 12rem; }

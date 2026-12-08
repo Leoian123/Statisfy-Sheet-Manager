@@ -2,6 +2,7 @@
    ogni contesto, una regola di rigenerazione: «formula ogni tot». Senza regola in un contesto, lì non si rigenera;
    una regola negativa la fa disperdere. Statistiche, risorse e contesti si scelgono dall'elenco, mai scritti.
    I contesti (combattimento, fuori, meditazione, riposo…) si curano nella stessa pagina. */
+import { ConcessioniFonte } from "../../components/ConcessioniFonte";
 import { useEffect, useState } from "react";
 import { catalogoApi, type Aspetto, type ContestoDef, type RigenerazioneDef, type RisorsaDef, type SezRisorse } from "../../api/catalogo";
 import {
@@ -262,6 +263,8 @@ function Possessori({ dati, risorsa, busy, fai }: { dati: SezRisorse; risorsa: R
 
 function Contesti({ dati, busy, fai, errore }: { dati: SezRisorse; busy: boolean; fai: Fai<SezRisorse>; errore: string | null }) {
   const [nome, setNome] = useState("");
+  // D515: ciò che un contesto concede a chi è in quell'attività mentre il tempo passa
+  const [concede, setConcede] = useState<number | null>(null);
   async function aggiungi(e: React.FormEvent) {
     e.preventDefault();
     if (!nome.trim()) return;
@@ -278,6 +281,13 @@ function Contesti({ dati, busy, fai, errore }: { dati: SezRisorse; busy: boolean
         <button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Aggiungi</button>
       </form>
       <InlineError message={errore} />
+      <div className="row" title="Ciò che riceve chi è in questa attività mentre il tempo passa (Viaggio, Veglia…): vincolata vale solo finché dura">
+        <select className="input" value={concede ?? ""} aria-label="Contesto di cui vedere le concessioni" onChange={(e) => setConcede(e.target.value ? Number(e.target.value) : null)}>
+          <option value="">Concessioni di un contesto…</option>
+          {dati.contesti.filter((c) => !c.archiviata).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+        </select>
+      </div>
+      {concede != null && <ConcessioniFonte key={concede} fonte={{ tipo: "contesto", id: concede }} titolo="Ciò che dà a chi è in questa attività" />}
     </Win>
   );
 }

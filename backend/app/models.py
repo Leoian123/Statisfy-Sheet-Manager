@@ -25,9 +25,10 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up", "incantesimo", "missione", "evento", "routine")  # D6, D13 (revisione 0053): anche
+                   "class_up", "incantesimo", "missione", "evento", "routine", "ramo")  # D6, D13 (revisione 0053): anche
 # la proposta di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088):
-# l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare
+# l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare;
+# D515 (P-7, revisione 0127): il ramo d'abilità che il Master (o un assistente) propone per una fonte
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
@@ -51,6 +52,9 @@ _SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cint
 # portatore ne possiede una (anche nella borsa). È lo stato in cui una fonte si «detiene»: oggi lo dichiarano solo gli
 # oggetti (app/oggetti.py lo registra in app/concessioni.py); per ogni altra fonte la colonna resta vuota.
 _VALE_SE = ("indossato", "posseduto")
+# D515 (P-5, revisione 0127): un luogo come fonte si detiene vivendoci (`npcs.possedimento_id`) o trovandocisi
+# (`npcs.si_trova_id`, D508); lo dice la concessione, come per un oggetto. Solo `concessione` li ammette.
+_VALE_SE_CONCESSIONE = _VALE_SE + ("vive", "si_trova")
 
 
 # D407 (revisione 0100): le taglie di una creatura (rules.sizes())
@@ -1990,16 +1994,19 @@ class Concessione(ConRarita, Base):
     **La fonte fuori dal catalogo (D264, revisione 0061)**: chi concede è esattamente uno fra una voce del catalogo
     (`fonte_id`), una missione (`missione_id`, D253: finché una sua partecipazione è aperta) e una sola partecipazione
     di una missione (`partecipazione_id`, D273, revisione 0063: finché è aperta, solo per i suoi titolari) e un
-    evento (`innesco_id`, D385, revisione 0089: mentre dura, a chi dice il suo proprietario). Domani un dungeon avrà
+    evento (`innesco_id`, D385, revisione 0089: mentre dura, a chi dice il suo proprietario), un possedimento
+    (`possedimento_id`) e un rango (`rango_id`) (D515, revisione 0127: le fonti del mondo, app/fonti_mondo.py; le
+    organizzazioni, i tipi di possedimento e i contesti sono voci e stanno in `fonte_id`). Domani un dungeon avrà
     la sua colonna nello stesso vincolo.
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
         CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) "
-                        "+ (innesco_id IS NOT NULL) = 1", name="fonte"),
+                        "+ (innesco_id IS NOT NULL) + (possedimento_id IS NOT NULL) + (rango_id IS NOT NULL) = 1",
+                        name="fonte"),
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
-        CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE), name="vale_se"),
+        CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE_CONCESSIONE), name="vale_se"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2010,6 +2017,12 @@ class Concessione(ConRarita, Base):
         ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), nullable=True,
                                                    default=None, index=True)
+    # D515 (P-5, revisione 0127): un possedimento (chi ci vive o ci si trova, `vale_se`) e un rango di
+    # un'organizzazione (chi lo tiene) concedono come ogni fonte
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    rango_id: Mapped[int | None] = mapped_column(ForeignKey("rango.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)

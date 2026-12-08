@@ -8556,3 +8556,85 @@ app.png`). Le chiavi delle rotte («fabbro», «nano», «citta») sono ancora r
   elenchi interi (sa, dicerie, malizia), che restano testo nella scheda. Alternativa: tutti i pezzi. Costo: `al_png`.
 - *Le abilità dei pezzi si danno al PNG come sue* (`pg_abilita.dai`), non concesse dal preset: le concessioni sono
   P-5. Alternativa: aspettare P-5. Costo: nessuno, P-5 le sposterà.
+
+### Blocco 2 (P-5, P-7)
+
+Revisione 0127 (dalla 0126).
+
+- **P-5. Le fonti del mondo** (`app/fonti_mondo.py`, risposte 1, 2, 8). Un'organizzazione (voce `regno`), un tipo di
+  possedimento e un contesto sono voci e concedono da `concessione.fonte_id`; un possedimento e un rango sono righe
+  del mondo e concedono dalle colonne nuove `concessione.possedimento_id` e `concessione.rango_id` (come la missione,
+  D264; il CHECK `fonte` ne conta sei). Ognuna si registra con `registra_fonte`, che dice solo **chi la detiene**:
+  - i membri (`appartenenza`) per l'organizzazione;
+  - chi tiene il rango;
+  - chi ci vive (`npcs.possedimento_id`) o ci si trova (`npcs.si_trova_id`) per il possedimento e il suo tipo. Lo dice
+    la concessione con `vale_se` (`vive`, `si_trova`; il CHECK ora li ammette), come lo stato di un oggetto (D164);
+  - chi è nell'attività mentre il tempo passa in quel contesto (`tempo.avanza_tempo` → `fonti_mondo.in_attivita`),
+    calcolato in lettura: il contesto è detenuto solo per quel tempo, le vincolate valgono e poi tornano a ciò che vale
+    fuori.
+- **Una via per ogni fonte** (risposta 8). La fonte si indica in modo generico: tipo + id (`concessioni.fonte_per`,
+  la rotta `GET/PUT /api/fonti/{tipo}/{id}/concessioni` per ogni tipo registrato con `editor`). Un cambio di ciò che
+  il portatore detiene passa da `concessioni.istantanea` + `dopo_il_cambio`: le fonti e gli stati nuovi consegnano le
+  loro non vincolate (`acquisita` ora accetta anche una fonte fuori dal catalogo), poi `allinea`. Nessun tipo ha codice
+  lì. I punti che cambiano ciò che si detiene lo avvolgono con `fonti_mondo.cambio`: entrare, uscire e cambiare rango
+  (`organizzazioni.entra`, `esce`, `imposta_rango`), «Vive a» (`archivio.colloca`), «Si trova a» (`persone.trova_a`),
+  il tipo di un possedimento (`regni.modifica_possedimento`). Se nessuna fonte del mondo concede nulla non si legge
+  niente in più (`qualcuna`).
+- **La durata la dice la concessione** (risposta 1): la proposta dell'editor è «resta» per organizzazione e luogo,
+  «vincolata» per rango e attività (`vincolata_proposta`). Le non vincolate di queste fonti si consegnano una volta
+  per personaggio (`una_consegna`, D173), salvo un limite scritto.
+- **PG e PNG per una strada sola** (risposta 2): chi detiene la fonte la riceve, PG, PNG o esemplare. Il generatore
+  mostra ciò che il contesto dà al PNG che nasce: `POST /api/png/in-blocco` ha `dal_contesto` per ogni PNG (con la
+  prova è la proposta; `fonti_mondo.del_portatore`).
+- **Il mestiere resta una dotazione pescata** (`pg_abilita.dai`, blocco 1): vedi «Da confermare».
+- **P-7. Il ramo su richiesta** (`app/rami.py`, risposta 9). «Proponi un ramo» (`POST /api/fonti/rami/bozza`) scrive
+  l'abbozzo senza toccare nulla: il nome «Skill: fonte», la categoria della madre, la concessione come la propone la
+  fonte. `POST /api/fonti/rami` apre una richiesta di decisione nuova, `ramo` (il CHECK di `tickets` la ammette), per
+  ciascun ramo; accettarla è l'unica via per cui la skill nasce (deriva dalla madre, D20; un abbozzo se non ha
+  descrizione) e la fonte comincia a concederla, con le concessioni di prima intatte.
+- **Il contratto per un LLM** (D496): la stessa rotta, per più rami, tutto o niente («Ramo 2 di 3: …»), con `prova`
+  e `autore: "modello"`; `GET /api/fonti/rami/vocabolario` dà skill, categorie, tipi di fonte con stati e proposta,
+  e le fonti per id con ciò che concedono. Nessun LLM nel programma.
+- **Interfaccia.** `ConcessioniFonte` (chiuso finché non si apre, riusa `ConcessioniEditor` con gli stati del luogo):
+  nella scheda dell'organizzazione («Concessioni») e in «Modifica» di ogni rango; nella scheda del possedimento; nel
+  catalogo dei regni per un tipo di possedimento; in Mondo › Risorse › Contesti (si sceglie il contesto). Sotto,
+  «Proponi un ramo»: la skill madre, l'abbozzo da ritoccare, «Apri la richiesta». Le richieste `ramo` si leggono e si
+  accettano da Richieste (il contenuto in JSON, come gli altri tipi senza modulo).
+- Classificazione: le colonne nuove puntano fuori dal catalogo (`catalogo_json` le salta da sé); nessuna tabella
+  nuova. `SCHEMA_TABELLE.md` rigenerato; il seme non cambia.
+- Test: `test_d515_fonti.py`; `test_decisioni.py` e `test_d80_d82.py` contano il tipo e le fonti nuove;
+  `frontend/tests/d515.test.ts`.
+
+**Lasciato al blocco dopo.** P-6 (l'editor dei preset, le rotte e lo schermo per id), P-8 (via i file YAML). Un
+modulo dedicato per la richiesta `ramo` in Richieste. Le note di ciò che arriva (es. «Marta riceve «Trattare»») non
+risalgono ancora dalle rotte dei membri e del luogo.
+
+**Da confermare:**
+- *Possedimento e rango hanno una colonna ciascuno* in `concessione` (precedente D264, con la foreign key che porta
+  via le concessioni quando la riga sparisce); il «generico» è nell'API e nel motore (tipo + id, `fonte_per`).
+  Alternativa: due colonne generiche `fonte_tipo` + `fonte_ref` senza foreign key. Costo: una revisione e la pulizia
+  a mano quando un possedimento o un rango sparisce.
+- *Il luogo si detiene in due stati, `vive` e `si_trova`* (D164), e la concessione sceglie: vuoto = «vive».
+  Alternativa: un campo proprio della concessione. Costo: una colonna.
+- *L'organizzazione la detiene chi ne è membro* (`appartenenza`), non il PG che ne è solo cittadino
+  (`cittadinanza_id`). Alternativa: i partecipanti di D298 (membri e cittadini). Costo: `_org_detenute` e il cambio
+  della cittadinanza dentro `fonti_mondo.cambio`.
+- *Il contenitore non conta*: chi vive nel quartiere non vive nella città che lo contiene. Alternativa: la catena dei
+  contenitori. Costo: `_luoghi`.
+- *L'attività è quella del tempo che passa* (`avanza_tempo`, anche il turno di scontro): fuori da lì nessuno è in
+  un'attività, e un'abilità vincolata di un contesto ha la sua istanza solo per quel tempo. Alternativa: un'attività
+  in corso scritta sul portatore. Costo: una colonna, una revisione, lo schermo.
+- *Una consegna per personaggio* per le non vincolate delle fonti del mondo: rientrare nella gilda non consegna di
+  nuovo. Alternativa: a ogni ingresso, come uno status (D90). Costo: `una_consegna` in `registra_fonte`.
+- *Il PG non ha un luogo*: ha membri e ranghi, non «Vive a» né «Si trova a». Alternativa: le due colonne anche sul PG.
+  Costo: una revisione, `_luoghi`, lo schermo.
+- *Il mestiere resta una dotazione pescata dal preset* (`pg_abilita.dai`, precedente D508 e §2.3 dello studio): il
+  grado si pesca nella fascia (VI–IX) del pezzo, che una concessione (grado fisso) non sa dire. Alternativa: il preset
+  come fonte registrata (`npc_preset` = chi lo detiene) e i pezzi d'abilità come sue concessioni. Costo:
+  `registra_fonte("preset")` e spostare le abilità dei pezzi.
+- *La rotta per tipo e id vale solo per i tipi con `editor`* (le cinque fonti del mondo): titoli, classi, oggetti,
+  missioni… hanno il loro editor con le loro regole. Alternativa: per ogni fonte. Costo: un flag.
+- *Un tipo di richiesta nuovo, `ramo`* (precedente: ogni richiesta ha il suo tipo, D13). Alternativa: `voce_catalogo`
+  esteso alle abilità. Costo: `richieste_catalogo`.
+- *Il ramo arriva a chi detiene la fonte solo se ha la skill madre* (la regola dell'albero, D62): gli altri ricevono
+  una nota. Alternativa: dare con il ramo anche la madre. Costo: `_esegui`.

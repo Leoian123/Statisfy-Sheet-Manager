@@ -582,7 +582,9 @@ Preset YAML in `backend/png/` (vedi `backend/png/LEGGIMI.md`), codice in `backen
   60 righe per sezione. **Tutto o niente** (422 «Niente è stato creato. Legame 3 di 4: …»); con `prova` controlla e
   non salva. → `{png: [{rif, key, id, nome, livello, ruolo, razza, possedimento, avvisi}], persone: [{rif, key, id,
   nome}], legami: [{id, da, a, tipo, da_nome, a_nome}], membri: [{chi, nome, organizzazione, organizzazione_id}],
-  testo, prova}`. Solo il Master.
+  testo, prova}`. Solo il Master. D515 (P-5): ogni PNG ha anche `dal_contesto: [{fonte, fonte_tipo, concessione_id,
+  oggetto_id, oggetto, testo, vincolata}]`, ciò che gli danno le fonti del suo contesto (il luogo, il tipo del luogo,
+  le organizzazioni, i ranghi): con `prova` è la proposta, vista prima di salvare.
 - `GET /api/png/in-blocco/vocabolario` → `{ruoli, eta, razze, regni, insediamenti, zone, tipi_legame, organizzazioni
   (con i ranghi), possedimenti, pg, png, persone}`: i valori che la richiesta accetta, con le chiavi (D496).
 - `PATCH /api/png/schede/{id}` `{nome?, livello?, possedimento_id? (D496: null lo toglie; 404 se non c'è), campi: {vuole|teme|difetto|forestieri|prezzo|vita|contraddizione|voce|tratti|sa|dicerie|puo_dare|conta|perche_qui|motivo|corporatura|addestramento|profilo|mestiere|ricchezza|genere|eta|ritratto: …}}` → `{npc, errori, avvisi}`; 422 per altri campi (Vita, danno…)
@@ -1891,6 +1893,37 @@ Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/archivio/
 - **Spiegazione di un numero** (`modificatori.applicati[]`, `scartati[]`): una passiva concessa porta `concessa_da` (nome della fonte), `concessa_da_id`, `concessa_da_tipo`, `vincolata`; `origine` è `"abilita"`. Da D113 `"voce"` torna per le righe di `statistiche` di una fonte.
 - **Tetto (D69, D116)**: `GET /api/catalogo/modificatori` elenca il parametro `tetto` per `critico` e `blocco`. Una riga `{bersaglio_tipo: "derivata", derivata: "critico"|"blocco", parametro: "tetto", tipo, valore}` è accettata da qualunque fonte (D116: niente più «lo cambia solo un talento»). `imposta` a 0 o meno → 422.
 - **Scontro**: un combattente PG porta `tetti: {critico, blocco}`; il motore non li supera.
+
+## Le fonti del mondo e i rami proposti (`/api/fonti`, D515 blocco 2, revisione 0127; solo master)
+
+Un'organizzazione (`regno`), un rango (`rango`), un possedimento (`possedimento`), un tipo di possedimento
+(`tipo_possedimento`) e un contesto (`contesto`, l'attività di D510) concedono come ogni fonte
+(`app/fonti_mondo.py`). La fonte si indica in modo generico: il tipo e l'id. Chi la detiene: i membri, chi tiene il
+rango, chi vive (`vale_se: "vive"`) o si trova (`"si_trova"`) nel luogo o in un luogo di quel tipo (oggi i PNG), chi
+è nell'attività mentre il tempo passa (`POST /api/tempo/avanza`, lo scontro). Di partenza un rango e un contesto
+propongono `vincolata`, gli altri no: lo dice ogni concessione. Le non vincolate si consegnano una volta per
+personaggio (salvo `limite_consegne`). Le concessioni arrivano e si allineano quando cambiano membri, rango, «Vive a»,
+«Si trova a», il tipo del possedimento, e mentre il tempo passa in un contesto.
+
+- `GET /api/fonti/tipi` → `{tipi: [{tipo, nome}]}`.
+- `GET /api/fonti/{tipo}/{id}/concessioni` → `{fonte: {tipo, id, nome, tipo_nome}, stati: [{vale_se, nome}],
+  vincolata_proposta, concessioni: Concessione[], concedibili, note: []}`; 404 se il tipo non si scrive da qui o l'id
+  non è di quel tipo.
+- `PUT /api/fonti/{tipo}/{id}/concessioni` `{concessioni?: Riga[], bonus?: Bonus[]}` → come `GET`, con `note`. Le
+  righe come in «Concessioni vincolate» (più `vale_se` per un luogo); 422 con il motivo.
+- `POST /api/fonti/rami/bozza` `{fonte: {tipo, id}, deriva_da_id}` → `ContenutoRamo` (non scrive nulla): «Proponi un
+  ramo», il nome proposto («Forgia: Frostland») e la concessione come la propone la fonte.
+- `POST /api/fonti/rami` `{rami: ContenutoRamo[] (1–20), prova?: bool, autore?: "master"|"modello"}` → `{prova,
+  richieste: [{ticket_id, titolo, testo, contenuto}]}`. `ContenutoRamo` = `{nome, descrizione?, deriva_da_id (una
+  skill), categoria_id?, fonte: {tipo, id}, concessione?: {vincolata?, grado?, vale_se?, limite_consegne?}}`. **Tutto o
+  niente** (422 «Ramo 2 di 3: …»: nessuna richiesta nasce); con `prova` si controlla e si mostra, poi si annulla
+  (`ticket_id` vuoto). Ogni ramo apre una richiesta di decisione `ramo` (D13): accettata (anche modificata) con
+  `POST /api/tickets/{id}/decisione`, nasce la skill (deriva da `deriva_da_id`; un abbozzo se non ha descrizione) e la
+  fonte la concede (→ `risultato: {abilita_id, nome, deriva_da_id, fonte, concessione_id, note}`). È il contratto con
+  cui un assistente, o domani un LLM, propone i rami (D496): nessun LLM nel programma.
+- `GET /api/fonti/rami/vocabolario` → `{skill: [{deriva_da_id, nome, categoria_id, x, rami}], categorie:
+  [{categoria_id, nome}], tipi_fonte: [{tipo, nome, stati, vincolata_proposta}], fonti: [{tipo, id, nome, concede}],
+  regole}`.
 
 ## Istanza personale delle abilità concesse e status come fonte (D81)
 

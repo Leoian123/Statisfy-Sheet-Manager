@@ -195,6 +195,13 @@ def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: st
             OR.Conflitto, OR.OrganizzazioneNonValida, archivio.LuogoNonValido) as ex:
         sp.rollback()
         raise CreaNonValido(f"Niente è stato creato. {sezione} {n_riga} di {tot}: {_msg(ex)}") from None
+    # D515 (risposta 2): ciò che le fonti del contesto (il luogo, il suo tipo, le organizzazioni, i ranghi) danno a
+    # ogni PNG nato qui; con la prova è la proposta, che il Master vede prima di salvare
+    from .. import fonti_mondo
+    from ..models import Npc
+    for x in out["png"]:
+        n = db.get(Npc, x["id"])
+        x["dal_contesto"] = fonti_mondo.del_portatore(db, n) if n is not None else []
     parti = [f"{len(v)} {k}" for k, v in (("PNG", out["png"]), ("persone", out["persone"]), ("legami", out["legami"]),
                                           ("membri", out["membri"])) if v]
     if data.get("prova"):

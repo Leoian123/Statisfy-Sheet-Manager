@@ -2,6 +2,7 @@
    archiviazione), ranghi (capo, seggio, massimo), membri PG, PNG ed esemplari (entrata con forzatura, cambio di rango,
    uscita), requisiti d'ingresso. Le regole le applica il server: i suoi rifiuti (esclusiva, numeri, requisiti)
    arrivano come messaggio. I pezzi del regno (seggi con successione, possedimenti, relazioni) restano in Regni. */
+import { ConcessioniFonte } from "../ConcessioniFonte";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
@@ -99,6 +100,10 @@ export function SchedaOrganizzazione({ id, dati, onCambiata, chiudi }: { id: num
       </Win>
       <Win title="Requisiti d'ingresso">
         <Requisiti org={org} dati={dati} onFatto={aggiornata} />
+      </Win>
+      <Win title="Concessioni">
+        {/* D515: ciò che l'organizzazione dà ai membri; ogni rango ha le sue, in «Modifica» del rango */}
+        <ConcessioniFonte fonte={{ tipo: "regno", id: org.id }} titolo="Ciò che dà ai membri" />
       </Win>
     </div>
   );
@@ -279,6 +284,7 @@ function Ranghi({ org, seggi: tuttiISeggi, onFatto, onSeggio }: { org: Organizza
                 </Riga>
               </ul>
               {aperto === r.id && <RangoForm r={r} seggi={seggi} busy={busy} onAnnulla={() => setAperto(null)} onSalva={(b) => fai(() => organizzazioniApi.modificaRango(r.id, b), `Rango «${b.nome ?? r.nome}» salvato.`)} />}
+              {aperto === r.id && <ConcessioniFonte fonte={{ tipo: "rango", id: r.id }} titolo="Ciò che dà a chi tiene il rango" />}
             </li>
           ))}
         </ul>

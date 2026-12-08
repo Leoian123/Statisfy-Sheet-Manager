@@ -69,11 +69,16 @@ class LuogoNonValido(ValueError):
 
 
 def colloca(db: Session, n: Npc, possedimento_id: int | None) -> Npc:
-    """D496: il PNG sta in un possedimento (per id), o in nessuno (None: un viandante)."""
+    """D496: il PNG sta in un possedimento (per id), o in nessuno (None: un viandante). D515: ciò che il luogo e il
+    suo tipo concedono a chi ci vive arriva, quello del luogo di prima smette di valere se era vincolato."""
+    from .. import fonti_mondo
     if possedimento_id is not None and db.get(Possedimento, possedimento_id) is None:
         raise LuogoNonValido("Possedimento non trovato.")
-    n.possedimento_id = possedimento_id
-    db.flush()
+    if n.possedimento_id == possedimento_id:
+        return n
+    with fonti_mondo.cambio(db, n):
+        n.possedimento_id = possedimento_id
+        db.flush()
     return n
 
 

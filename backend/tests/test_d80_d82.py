@@ -153,6 +153,7 @@ def revisione():
 
 
 def test_revision_0021_has_no_app_imports_and_no_textual_sql():
+    from app import fonti_mondo
     testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0021_concessioni_vincolate.py").read_text(encoding="utf-8")
     assert "from app" not in testo and "import app" not in testo
     assert "text(" not in testo and "exec_driver_sql" not in testo
@@ -163,7 +164,7 @@ def test_revision_0021_has_no_app_imports_and_no_textual_sql():
     # oggetti pacchetto B (D164): anche l'oggetto è una fonte, senza modificatori suoi
     # D264 (0061): anche la missione è una fonte, fuori dal catalogo; D273 (0063): anche una sola partecipazione
     assert set(rev.FONTI) == set(MOD.SENZA_MODIFICATORI) - {"dio", "oggetto"} \
-        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto", "missione", "partecipazione", "creatura"}
+        == set(concessioni._fonti_registrate()) - {"status", "dio", "oggetto", "missione", "partecipazione", "creatura"}         - set(fonti_mondo.TIPI)  # D515: le fonti del mondo nascono dopo, con la 0127
 
 
 def test_revision_0021_on_an_empty_db(tmp_path):
