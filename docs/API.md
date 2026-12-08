@@ -3236,3 +3236,14 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   Ranghi: `guida: bool` in `POST /api/organizzazioni/{id}/ranghi` e `PATCH /api/organizzazioni/ranghi/{rid}` (più ranghi
   possono guidare; è separato dal capo). Il dettaglio e `GET /api/organizzazioni/pg/{id}` hanno `sede`, `regno` (un
   regno nascosto è «????») e `guida: [{id, nome, membri: [{tipo, id, nome}]}]`; ogni rango ha `guida`.
+
+## Il wizard Incontro con i PNG dell'archivio (D512; solo Master)
+
+- `GET /api/forge/meta` ha `png: [{id, nome, alias: [str], level}]`: i PNG dell'archivio, `nome` come lo vede il Master
+  («Merren (Merrow)», `png_nomi`), `alias` per la ricerca.
+- `POST /api/forge/preview` con `kind: "encounters"`: la bozza ha `png: [{id, lato}]` come la voce salvata (D508);
+  `computed.png` = un elemento per PNG con `{id, lato, name, level, hp, dmg, base, molt, att, weapon, precisione,
+  evasione}` (`rules.potenza_png`), oppure `{id, lato, manca: true}` se l'id non è di un PNG (il passo 3 lo ferma, e
+  `POST /api/forge/entries` risponde 422). `computed.difficulty` conta i PNG: gli alleati con il gruppo, i nemici con
+  le creature; c'è anche con i soli PNG nemici. L'EXP stimata conta solo le creature. Il `summary` della voce dice
+  «· N PNG» dopo le creature.
