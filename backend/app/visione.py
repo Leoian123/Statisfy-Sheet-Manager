@@ -16,7 +16,8 @@ il modulo di quel dato (`_narrativo`): l'autore di un legame (routers/legami.py)
 regola di partenza (app/missioni.py, `pubblica` compresa), una relazione `pubblica` (app/regni.py). Niente percepire
 né celare sul narrativo. **I fatti nel tempo** (D382, revisione 0087) sono narrativo anche loro: un innesco, un seggio
 (il suo mandato), un vassallaggio, un evento della storia dei regni, un evento della reputazione, una posizione di un
-possedimento. **Una parte del testo di un oggetto** (D507, revisione 0122) è narrativo anche lei: la legge chi ha
+possedimento. **Una parte del testo di un oggetto** (D507, revisione 0122) è narrativo anche lei, e così **un altro nome di un PNG** (D508,
+revisione 0125: parte nascosto, lo sa chi l'ha avuto rivelato o l'ha saputo da un altro; app/png_nomi.py): la legge chi ha
 l'abilità della parte al grado minimo (`oggetto_parti.per_abilita`) e chi l'ha avuta rivelata dal Master. Un PG ne
 è parte (esatto) se è suo o lo tocca (`regni.parte_di`, `reputazione.parte_di`); il resto parte
 nascosto finché il Master non lo rivela. **Il regno in sé** (D489, revisione 0114) è narrativo anche lui: un regno non
@@ -61,7 +62,7 @@ from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
 from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
-                     MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PossedimentoPosizione, Regno, RegnoEvento,
+                     MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PngAlias, PossedimentoPosizione, Regno, RegnoEvento,
                      RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
                      Voce)
 
@@ -94,10 +95,12 @@ DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (C
         # D489 (revisione 0114): il regno in sé, sì/no; conta per i regni nascosti
         "regno": (Regno, "di_regno_id"),
         # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
-        "parte": (OggettoParte, "di_parte_id")}
+        "parte": (OggettoParte, "di_parte_id"),
+        # D508 (revisione 0125): un altro nome di un PNG, sì/no
+        "alias": (PngAlias, "di_alias_id")}
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
-             OggettoParte)
+             OggettoParte, PngAlias)
 _COL_OSS = {m: c for m, c in OSSERVATORI.values()}
 _COL_DATO = {m: c for m, c in DATI.values()}
 _TIPO_OSS = {m: t for t, (m, _) in OSSERVATORI.items()}
@@ -157,6 +160,9 @@ def _nome(db: Session, x) -> str:
         return x.titolo
     if isinstance(x, (MissioneObiettivo, MissioneFinale)):
         return x.testo if isinstance(x, MissioneObiettivo) else x.titolo
+    if isinstance(x, PngAlias):  # D508: «Merrow, altro nome di Merren»
+        n = db.get(Npc, x.npc_id)
+        return f"{x.nome}, altro nome di {n.name if n else 'un PNG'}"
     if isinstance(x, OggettoParte):
         from . import oggetto_parti  # import locale: le parti leggono la visione
         return oggetto_parti.nome_di(db, x)
@@ -455,7 +461,7 @@ def _controlla(dat, campo: str) -> None:
         raise VisioneNonValida("Il dato è un PG, un PNG, un esemplare, un'istanza di status, un legame, un segreto, una "
                                "missione, un obiettivo, un finale, una relazione fra regni, un innesco, un seggio, un "
                                "vassallaggio, un evento della storia o della reputazione, una posizione, un regno, una parte del "
-                               "testo di un oggetto.")
+                               "testo di un oggetto, un altro nome di un PNG.")
     if campo not in CAMPI:
         raise VisioneNonValida(f"Campo sconosciuto: «{campo}» (oggi: {', '.join(c for c in CAMPI if c)}).")
     if isinstance(dat, StatusIstanza) and campo:
@@ -612,6 +618,8 @@ def scelte(db: Session) -> dict:
             dati.append(d)
     # D489: i regni nascosti (degli altri regni lo sanno tutti: una riga non cambierebbe ciò che si vede)
     dati += [chiave_api(db, r, dato_=True) for r in OR.tutte(db, archiviate=False) if r.accesso == "nascosto"]
+    # D508: gli altri nomi dei PNG
+    dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(PngAlias).order_by(PngAlias.npc_id, PngAlias.id))]
     # D507: le parti del testo degli oggetti
     dati += [chiave_api(db, x, dato_=True) for x in db.scalars(select(OggettoParte).order_by(
         OggettoParte.oggetto_id, OggettoParte.ordine, OggettoParte.id))]

@@ -317,6 +317,9 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     fasce_vita.assicura_seed(db)
     # D510 (revisione 0124): le attività «Veglia» e «Viaggio» e i mezzi di viaggio. Per ultimo, come nei DB migrati
     risorse.assicura_attivita(db)
+    # D508 (revisione 0125): gli status «In custodia», «In arresto», «Fuggito». Per ultimo, come nei DB migrati
+    from . import persone
+    persone.assicura_seed(db)
     db.commit()
 
 

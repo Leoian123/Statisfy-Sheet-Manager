@@ -487,3 +487,86 @@ def riga(npc_id: int, db: Session = Depends(get_db)):
 def controlla(db: Session = Depends(get_db)):
     schede = [scheda_di(n) for n in db.scalars(select(Npc).where(Npc.scheda.is_not(None)))]
     return K.controlla(schede, _cat(db))
+
+
+# ---------------------------------------------------------------- D508: dove si trova, gli altri nomi, da esemplare
+
+def _png(db: Session, npc_id: int) -> Npc:
+    """Un PNG qualunque, anche scritto a mano o promosso da un esemplare (senza scheda dai preset)."""
+    n = per_id(db, Npc, npc_id)
+    if n is None:
+        raise HTTPException(404, "PNG non trovato.")
+    return n
+
+
+class SiTrovaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    possedimento_id: int | None = None  # null = in nessun luogo noto
+
+
+@router.put("/schede/{npc_id}/si-trova")
+def si_trova(npc_id: int, data: SiTrovaIn, db: Session = Depends(get_db)):
+    """D508: dove il PNG si trova adesso (in custodia, in arresto, fuggito…), un possedimento per id; separato da
+    «Vive a» (D496). Vale per ogni PNG, anche senza scheda della sezione PNG."""
+    from .. import persone
+    n = _png(db, npc_id)
+    try:
+        persone.trova_a(db, n, data.possedimento_id)
+    except persone.PromozioneNonValida as ex:
+        raise HTTPException(404, str(ex)) from None
+    db.commit()
+    return {"npc": npc_out(n)}
+
+
+class AliasIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/schede/{npc_id}/alias", status_code=201)
+def nuovo_alias(npc_id: int, data: AliasIn, db: Session = Depends(get_db)):
+    """D508: un altro nome del PNG, nascosto a tutti finché il Master non lo rivela («Rivela a…», dato `alias`)."""
+    from .. import png_nomi
+    n = _png(db, npc_id)
+    try:
+        a = png_nomi.aggiungi(db, n, data.nome)
+    except png_nomi.NomeNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return {"npc": npc_out(n), "alias": png_nomi.alias_api(a)}
+
+
+@router.delete("/alias/{alias_id}")
+def togli_alias(alias_id: int, db: Session = Depends(get_db)):
+    """D508: toglie un altro nome del PNG, con chi lo conosceva."""
+    from .. import png_nomi
+    try:
+        n = png_nomi.togli(db, alias_id)
+    except png_nomi.NomeNonValido as ex:
+        raise HTTPException(404, str(ex)) from None
+    db.commit()
+    return {"npc": npc_out(n)}
+
+
+class DaEsemplareIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str | None = Field(None, max_length=100)
+
+
+@router.post("/da-esemplare/{esemplare_id}", status_code=201)
+def da_esemplare(esemplare_id: int, data: DaEsemplareIn | None = None, db: Session = Depends(get_db)):
+    """D508: l'esemplare di una creatura diventa un PNG con tutto ciò che ha (app/persone.py). Fuori da uno scontro;
+    dentro uno scontro in corso passa dalla plancia (`/api/scontri/{id}/combattenti/{cid}/diventa-png`)."""
+    from .. import creature, incontri, persone
+    e = creature.esemplare(db, esemplare_id)
+    if e is None:
+        raise HTTPException(404, "Esemplare non trovato.")
+    s = incontri.scontro_attivo(db)
+    if s is not None and any(c.get("creatura_id") == e.id for c in (s.state or {}).get("combattenti", {}).values()):
+        raise HTTPException(409, "L'esemplare è nello scontro in corso: fallo diventare PNG dalla plancia dello scontro.")
+    try:
+        n, note = persone.promuovi(db, e, nome=(data.nome if data else None))
+    except persone.PromozioneNonValida as ex:
+        raise HTTPException(409, str(ex)) from None
+    db.commit()
+    return {"npc": npc_out(n), "note": note}

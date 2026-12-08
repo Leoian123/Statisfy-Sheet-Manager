@@ -3203,3 +3203,36 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
   `descrizione` = il testo che il portatore legge adesso (la descrizione della voce, poi in ordine ogni parte letta,
   che si aggiunge con una riga vuota o sostituisce il testo fin lì). Solo al Master: `parti: [{…come sopra, letta:
   bool, perche}]`, tutte, con se il portatore la legge e perché. Il giocatore non riceve `parti`.
+
+## Le persone dopo il tavolo (D508, revisione 0125; solo Master salvo dove detto)
+
+- **Dove si trova** (separato da «Vive a», `possedimento_id`): `PUT /api/png/schede/{id}/si-trova` `{possedimento_id:
+  int | null}` → `{npc}`. PNG o possedimento che non c'è → 404. `Npc.si_trova = {id, nome} | null`.
+- **La sorte** è uno status del catalogo: «In custodia», «In arresto», «Fuggito» (neutri, perenni, senza flag), dati e
+  tolti a un PNG con le rotte di sempre (`POST /api/status/portatori/npc/{id}`, `DELETE /api/status/istanze/{id}`).
+- **Gli altri nomi:** `POST /api/png/schede/{id}/alias` `{nome}` → 201 `{npc, alias: {id, nome}}` (nome uguale al
+  principale o già presente → 422); `DELETE /api/png/alias/{alias_id}` → `{npc}`. `Npc.alias = [{id, nome}]` (Master).
+  Un nome parte nascosto ai giocatori e si rivela con la visione: `PUT /api/visione` con `dato: {tipo: "alias", id}`
+  (narrativo, grado 0 o 3, senza campo); `GET /api/visione/scelte` elenca gli alias («Merrow, altro nome di Merren»).
+  Il nome principale si conosce come prima (grado ≥ esiste, di partenza tutti). **Il nome mostrato al giocatore** è
+  quello rivelato per ultimo, gli altri noti fra parentesi («Merrow (Merren)»), «????» se non ne conosce nessuno; il
+  Master vede il principale e poi tutti gli altri. Vale (`app/png_nomi.py`, `Nomi.maschera`) per i nodi PNG della mappa
+  dei legami, i membri e i capi in `GET /api/organizzazioni/pg/{id}`, il datore e i PNG nelle missioni del giocatore,
+  i destinatari e le offerte in `/api/offerte`.
+- **Il PNG in scontro dall'incontro:** l'incontro della Forgia ha `png: [{id, lato: "alleati" | "nemici"}]` (anche
+  senza creature). `POST /api/scontri` con `encounter_id` fa entrare quei PNG (in più a quelli di `png` del corpo, che
+  vincono sul lato), `POST /api/scontri/{sid}/aggiungi` anche. Il PNG combatte con la sua scheda: Vita, risorse e status
+  restano dopo lo scontro e lo riportano nel successivo. `GET /api/scontri/candidati` ha già `npcs`.
+- **L'esemplare diventa PNG:** `POST /api/scontri/{sid}/combattenti/{cid}/diventa-png` `{version, nome?}` → lo
+  scontro come gli altri comandi, più `{npc_id, note}`. Il combattente resta con lo stesso id e dalla stessa parte, ora
+  `npc:ID`; la storia dell'«Annulla» riparte da qui. Non un esemplare → 422; scontro chiuso o già promosso → 409.
+  Fuori dallo scontro: `POST /api/png/da-esemplare/{esemplare_id}` `{nome?}` → 201 `{npc, note}` (409 se l'esemplare
+  è in uno scontro in corso o è già stato promosso). Porta nome, livello, statistiche della specie, abilità (proprie e
+  della specie, ora sue), Vita e risorse, status, oggetti e ciò che punta all'esemplare; la specie diventa la razza se
+  una razza ha quel nome, altrimenti resta scritta (`Npc.specie = {id, nome}`). L'esemplare resta come guscio (non
+  vivo, fuori dagli scontri, «Promosso a PNG (D508):» nella descrizione) ed esce dall'incontro.
+- **Le organizzazioni:** `PATCH /api/organizzazioni/{id}` accetta `sede_id` (un possedimento; null = nessuna) e
+  `nel_regno_id` (un'organizzazione il cui tipo dà la cittadinanza; al più una; non se stessa, non un ciclo → 422).
+  Ranghi: `guida: bool` in `POST /api/organizzazioni/{id}/ranghi` e `PATCH /api/organizzazioni/ranghi/{rid}` (più ranghi
+  possono guidare; è separato dal capo). Il dettaglio e `GET /api/organizzazioni/pg/{id}` hanno `sede`, `regno` (un
+  regno nascosto è «????») e `guida: [{id, nome, membri: [{tipo, id, nome}]}]`; ogni rango ha `guida`.

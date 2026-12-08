@@ -215,7 +215,11 @@ export interface BattleCandidates {
   /** D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità */
   bestiario: SpecieProposta[];
   rarita: { chiave: string; nome: string; grado: number }[];
+  /** D508: i PNG dell'archivio, che entrano per id con la loro scheda */
+  npcs?: { id: number; name: string; level: number }[];
 }
+/** D508: un PNG dell'archivio che entra nello scontro, dalla parte indicata. */
+export interface PngScontro { id: number; lato: "alleati" | "nemici" }
 /** `creatura_id` = la specie del Bestiario; `rarity` = la chiave della rarità. Livello e rarità valgono per questi esemplari. */
 export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string; creatura_id?: number | null }
 
@@ -273,7 +277,7 @@ export const battleApi = {
     return request<{ scontro: Battle | null }>("GET", `/scontri/attivo${q ? `?${q}` : ""}`);
   },
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
-  start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
+  start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; png?: PngScontro[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),
   /** `abilita` = la chiave (`CombatAbility.id`); `nodi` = il paradigma scelto (vuoto = predefinito). */
   /** `grado_lancio` (D437): il grado a cui lanciare, per chi ha il frazionamento; null = il proprio. */
@@ -315,8 +319,12 @@ export const battleApi = {
   mettiStatus: (id: number, version: number, cid: string, body: StatusScontro) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/status`, { version, ...body }),
   /** Il Master aggiunge creature (a mano o da un incontro) o PG a uno scontro in corso. */
-  add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[] }) =>
+  add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[]; png?: PngScontro[] }) =>
     request<Battle>("POST", `/scontri/${enc(id)}/aggiungi`, { version, ...body }),
+  /** D508: il Master fa di un esemplare un PNG dell'archivio, con tutto ciò che ha; l'esemplare esce dall'incontro. */
+  diventaPng: (id: number, version: number, cid: string, nome?: string) =>
+    request<Battle & { npc_id: number; note: string[] }>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/diventa-png`,
+      { version, ...(nome ? { nome } : {}) }),
   undo: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/annulla`, { version }),
   close: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/chiudi`, { version }),
 };

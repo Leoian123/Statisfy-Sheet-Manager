@@ -1,7 +1,7 @@
 /* Parti della plancia di scontro: ordine dei turni, finestra di reazione, effetti in attesa, registro, avvio. */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
-import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type Waiting } from "../../api/scontri";
+import { battleApi, type Battle, type BattleCandidates, type ManualCreature, type PngScontro, type Waiting } from "../../api/scontri";
 import { titoloAttesa } from "../../lib/lancio";
 import { durataStatus } from "../../api/status";
 import { conNome, propostaTesto, type SpecieProposta } from "../../lib/bestiario";
@@ -123,6 +123,7 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
   const [enc, setEnc] = useState<string>("");
   const [pcs, setPcs] = useState<number[]>([]);
   const [cr, setCr] = useState<ManualCreature[]>([{ ...EMPTY_CREATURE }]);
+  const [png, setPng] = useState<PngScontro[]>([]);
 
   useEffect(() => { battleApi.candidates().then(setCand).catch((e) => setErr(errorText(e))); }, []);
   if (!cand) return err ? <p className="hint bad">{err}</p> : <Loading />;
@@ -132,7 +133,7 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
     setErr(null);
     try { onStarted(await battleApi.start(body)); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
-  const quickOk = pcs.length > 0 && cr.some((c) => c.name.trim());
+  const quickOk = pcs.length > 0 && (cr.some((c) => c.name.trim()) || png.length > 0);
   const conStatus = cand.characters.filter((c) => (c.status ?? []).length > 0);
   const elenco = (c: BattleCandidates["characters"][number]) => (c.status ?? []).map((s) =>
     `${s.nome}${s.stack > 1 ? ` ×${s.stack}` : ""} (${s.durata_s == null ? "perenne" : durataStatus(s.durata_s)}${s.visibile ? "" : ", nascosto"})`).join(", ");
@@ -202,14 +203,51 @@ export function StartBattle({ onStarted }: { onStarted: (b: Battle) => void }) {
               <span className="xs muted" title={TIP_BESTIARIO}>numero · livello · rarità{cand.bestiario.length > 0 && " · il Bestiario li propone"}</span>
             </div>
           </fieldset>
+          {(cand.npcs ?? []).length > 0 && <SceltaPng npcs={cand.npcs ?? []} value={png} onChange={setPng} />}
           <button type="button" className="btn primary" disabled={busy || !quickOk}
-            onClick={() => go({ pg_ids: pcs, creature: cr.filter((c) => c.name.trim()).map((c) => ({ ...c, name: c.name.trim() })) })}>
+            onClick={() => go({ pg_ids: pcs, creature: cr.filter((c) => c.name.trim()).map((c) => ({ ...c, name: c.name.trim() })),
+                                ...(png.length ? { png } : {}) })}>
             Avvia lo scontro
           </button>
         </div>
       </section>
       {err && <p className="hint bad" role="alert">{err}</p>}
     </div>
+  );
+}
+
+/** D508: i PNG dell'archivio che entrano nello scontro con la loro scheda, ognuno dalla sua parte. */
+function SceltaPng({ npcs, value, onChange }: {
+  npcs: NonNullable<BattleCandidates["npcs"]>; value: PngScontro[]; onChange: (v: PngScontro[]) => void;
+}) {
+  const [scelto, setScelto] = useState("");
+  const liberi = npcs.filter((n) => !value.some((x) => x.id === n.id));
+  const nome = (id: number) => npcs.find((n) => n.id === id)?.name ?? `PNG ${id}`;
+  return (
+    <fieldset className="cb-fs">
+      <legend className="label" title="Combatte con la sua scheda: Vita, risorse e status restano dopo lo scontro (D508)">PNG dell'archivio</legend>
+      {value.map((x) => (
+        <div key={x.id} className="row">
+          <span style={{ flex: 1 }}>{nome(x.id)}</span>
+          <select className="input" aria-label={`Parte di ${nome(x.id)}`} value={x.lato}
+            onChange={(e) => onChange(value.map((y) => (y.id === x.id ? { ...y, lato: e.target.value as PngScontro["lato"] } : y)))}>
+            <option value="nemici">nemici</option>
+            <option value="alleati">alleati</option>
+          </select>
+          <button type="button" className="btn ghost" aria-label={`Togli ${nome(x.id)}`} onClick={() => onChange(value.filter((y) => y.id !== x.id))}>×</button>
+        </div>
+      ))}
+      {liberi.length > 0 && value.length < 20 && (
+        <div className="row">
+          <select className="input" aria-label="PNG" value={scelto} style={{ flex: 1 }} onChange={(e) => setScelto(e.target.value)}>
+            <option value="">Un PNG dell'archivio…</option>
+            {liberi.map((n) => <option key={n.id} value={n.id}>{n.name} · Lv {n.level}</option>)}
+          </select>
+          <button type="button" className="btn ghost" disabled={!scelto}
+            onClick={() => { onChange([...value, { id: Number(scelto), lato: "nemici" }]); setScelto(""); }}>+ PNG</button>
+        </div>
+      )}
+    </fieldset>
   );
 }
 
@@ -222,17 +260,20 @@ export { ni };
 /** Master: aggiunge nemici (a mano o da un incontro della Forgia) o PG a uno scontro in corso. */
 export function AddCombatants({ battle, busy, onAdd }: {
   battle: Battle; busy: boolean;
-  onAdd: (body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[] }) => Promise<unknown>;
+  onAdd: (body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[]; png?: PngScontro[] }) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [cand, setCand] = useState<BattleCandidates | null>(null);
   const [c, setC] = useState<ManualCreature>({ ...EMPTY_CREATURE });
   const [enc, setEnc] = useState("");
   const [pc, setPc] = useState("");
+  const [pn, setPn] = useState("");
+  const [lato, setLato] = useState<PngScontro["lato"]>("nemici");
   useEffect(() => { if (open && !cand) battleApi.candidates().then(setCand).catch(() => setCand({ encounters: [], characters: [], bestiario: [], rarita: [] })); }, [open, cand]);
   const bestiario = cand?.bestiario ?? [];
   const inBattle = new Set(Object.values(battle.state.combattenti).map((x) => x.rif));
   const freePcs = (cand?.characters ?? []).filter((x) => !inBattle.has(`pg:${x.id}`));
+  const freePng = (cand?.npcs ?? []).filter((x) => !inBattle.has(`npc:${x.id}`));
   return (
     <details className="cb-add" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary>+ Aggiungi nemici o personaggi</summary>
@@ -269,6 +310,19 @@ export function AddCombatants({ battle, busy, onAdd }: {
             {freePcs.map((x) => <option key={x.id} value={x.id}>{x.name} · Lv {x.level}</option>)}
           </select>
           <button type="button" className="btn" disabled={busy || !pc} onClick={() => onAdd({ pg_ids: [Number(pc)] }).then(() => setPc(""))}>Aggiungi</button>
+        </div>
+      )}
+      {freePng.length > 0 && (
+        <div className="row">
+          <select className="input" aria-label="PNG dell'archivio" value={pn} style={{ flex: 1 }} onChange={(e) => setPn(e.target.value)}>
+            <option value="">PNG dell'archivio…</option>
+            {freePng.map((x) => <option key={x.id} value={x.id}>{x.name} · Lv {x.level}</option>)}
+          </select>
+          <select className="input" aria-label="Parte del PNG" value={lato} onChange={(e) => setLato(e.target.value as PngScontro["lato"])}>
+            <option value="nemici">nemici</option>
+            <option value="alleati">alleati</option>
+          </select>
+          <button type="button" className="btn" disabled={busy || !pn} onClick={() => onAdd({ png: [{ id: Number(pn), lato }] }).then(() => setPn(""))}>Aggiungi</button>
         </div>
       )}
     </details>

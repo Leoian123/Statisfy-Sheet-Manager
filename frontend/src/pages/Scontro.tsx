@@ -38,6 +38,21 @@ function datoDi(c: Combatant): { tipo: "pg" | "npc" | "creatura"; id: number } |
   return m ? { tipo: m[1] as "pg" | "npc", id: Number(m[2]) } : null;
 }
 
+/** D508: il Master fa di un esemplare un PNG dell'archivio (nome, livello, statistiche e abilità, ferite, status). */
+function DiventaPng({ nome, onConferma }: { nome: string; onConferma: (nome?: string) => unknown }) {
+  const [aperto, setAperto] = useState(false);
+  const [n, setN] = useState(nome);
+  if (!aperto) return <button type="button" className="btn ghost" title="Diventa un PNG dell'archivio con tutto ciò che ha; l'esemplare esce dall'incontro. «Annulla» non torna indietro oltre questo punto."
+    onClick={() => { setN(nome); setAperto(true); }}>Diventa PNG</button>;
+  return (
+    <span className="row">
+      <input className="input" aria-label="Nome del PNG" maxLength={100} value={n} onChange={(e) => setN(e.target.value)} />
+      <button type="button" className="btn primary" disabled={!n.trim()} onClick={() => { setAperto(false); onConferma(n.trim() !== nome ? n.trim() : undefined); }}>Conferma</button>
+      <button type="button" className="btn ghost" onClick={() => setAperto(false)}>No</button>
+    </span>
+  );
+}
+
 export function Scontro() {
   const toast = useToast();
   const { refreshChars } = useAppData();
@@ -172,6 +187,9 @@ export function Scontro() {
                 onSmetti={b.master || b.mine.includes(c.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, c.id, k)) : undefined} />
               <div className="row">
                 {b.master && datoDi(c) && <RivelaA dato={{ ...datoDi(c)!, nome: c.nome }} className="btn ghost" />}
+                {b.master && c.creatura_id != null && !c.evocazione && (
+                  <DiventaPng nome={c.nome} onConferma={(nome) => run(() => battleApi.diventaPng(b.id, b.version, c.id, nome))} />
+                )}
                 <button type="button" className="btn ghost" onClick={close}>Chiudi</button>
               </div>
             </div>

@@ -73,6 +73,8 @@ class OrgModifica(BaseModel):
     max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
     esclusiva: bool | None = None
     archiviata: bool | None = None
+    sede_id: int | None = None  # D508: un possedimento; null = nessuna sede
+    nel_regno_id: int | None = None  # D508: il regno a cui appartiene (al più uno); null = nessuno
 
 
 class MembroIn(BaseModel):
@@ -90,6 +92,7 @@ class RangoIn(BaseModel):
     max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
     capo: bool = False
     seggio_id: int | None = None
+    guida: bool = False  # D508: il rango guida l'organizzazione (possono essere più d'uno)
 
 
 class RangoModifica(BaseModel):
@@ -99,6 +102,7 @@ class RangoModifica(BaseModel):
     max_membri: int | None = Field(None, ge=1, le=OR.MEMBRI_MAX)
     capo: bool | None = None
     seggio_id: int | None = None
+    guida: bool | None = None  # D508
 
 
 class RequisitoIn(BaseModel):
@@ -179,8 +183,11 @@ def del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depen
     """Le organizzazioni del PG per il suo giocatore (e il Master): nome, tipo, rango, descrizione, capo e membri.
     D489: un regno nascosto che il PG non conosce (il Master gliel'ha negato) è «????»; il Master vede tutto."""
     from .. import regni as RG  # import locale: i regni importano le organizzazioni
+    from .. import png_nomi  # D508: i PNG con i nomi che il PG conosce
     pg = pg_visibile(db, user, char_id)
-    return RG.maschera(OR.del_pg(db, pg), RG.ignoti_a(db, [pg], master=user.role == "master"))
+    master = user.role == "master"
+    out = RG.maschera(OR.del_pg(db, pg), RG.ignoti_a(db, [pg], master=master))
+    return out if master else png_nomi.Nomi(db, pg).maschera(out)
 
 
 @router.get("/{oid}", dependencies=master)
@@ -279,7 +286,7 @@ def esce(oid: int, data: MembroIn, db: Session = Depends(get_db)):
 @router.post("/{oid}/ranghi", status_code=201, dependencies=master)
 def crea_rango(oid: int, data: RangoIn, db: Session = Depends(get_db)):
     _fai(db, OR.crea_rango, db, oid, data.nome, ordine=data.ordine, max_membri=data.max_membri, capo=data.capo,
-         seggio_id=data.seggio_id)
+         seggio_id=data.seggio_id, guida=data.guida)
     db.commit()
     return OR.per_api(db, _org(db, oid))
 

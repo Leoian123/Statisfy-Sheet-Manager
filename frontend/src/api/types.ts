@@ -350,6 +350,12 @@ export interface Npc {
   place: string;
   /** D496: il possedimento dove vive, per id (facoltativo; `place` resta la zona scritta del generatore). */
   possedimento?: { id: number; nome: string } | null;
+  /** D508: dove si trova adesso (in custodia, in arresto…), per id e separato da dove vive. */
+  si_trova?: { id: number; nome: string } | null;
+  /** D508: la specie da cui viene, se è stato un esemplare (resta scritta anche senza una razza con quel nome). */
+  specie?: { id: number; nome: string } | null;
+  /** D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»). */
+  alias?: { id: number; nome: string }[];
   role: string;
   trust: Trust;
   knows: string;

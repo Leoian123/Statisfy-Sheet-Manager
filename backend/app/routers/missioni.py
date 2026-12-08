@@ -99,7 +99,10 @@ def _maschera(db: Session, user: User, pgs: list | None, out):
         if user.role == "master":
             return out
         pgs = MS.pg_che_guarda(db, user)
-    return RG.maschera(out, RG.ignoti_a(db, pgs))
+    out = RG.maschera(out, RG.ignoti_a(db, pgs))
+    # D508: il datore, il committente e ogni PNG con i nomi che il PG che guarda conosce
+    from .. import png_nomi
+    return png_nomi.Nomi(db, pgs[0]).maschera(out) if pgs else out
 
 
 @router.get("/avvisi", dependencies=master)

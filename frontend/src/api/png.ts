@@ -159,6 +159,14 @@ export const pngApi = {
   inBlocco: (ids: number[], campi: { luogo?: string; fiducia?: string; possedimento_id?: number | null }) => request<{ cambiati: number; nomi: string[]; testo: string }>("PATCH", "/png/schede/in-blocco", { ids, campi }),
   ritocca: (id: number, campi: Record<string, unknown>, extra: { nome?: string; livello?: number; possedimento_id?: number | null } = {}) =>
     request<{ npc: Npc; errori: Nota[]; avvisi: Nota[] }>("PATCH", `/png/schede/${id}`, { campi, ...extra }),
+  /** D508: dove si trova adesso (un possedimento, o null), separato da «Vive a». */
+  siTrova: (id: number, possedimento_id: number | null) => request<{ npc: Npc }>("PUT", `/png/schede/${id}/si-trova`, { possedimento_id }),
+  /** D508: un altro nome; parte nascosto ai giocatori e si rivela con «Rivela a…». */
+  aggiungiAlias: (id: number, nome: string) => request<{ npc: Npc; alias: { id: number; nome: string } }>("POST", `/png/schede/${id}/alias`, { nome }),
+  togliAlias: (aliasId: number) => request<{ npc: Npc }>("DELETE", `/png/alias/${aliasId}`),
+  /** D508: un esemplare diventa un PNG dell'archivio, con tutto ciò che ha. */
+  daEsemplare: (esemplareId: number, nome?: string) =>
+    request<{ npc: Npc; note: string[] }>("POST", `/png/da-esemplare/${esemplareId}`, nome ? { nome } : {}),
   combattimento: (id: number) => request<Combattimento>("GET", `/png/schede/${id}/combattimento`),
   promuovi: (id: number) => request<{ npc: Npc; avvisi: string[] }>("POST", `/png/schede/${id}/promuovi`),
   aggiorna: (id: number, ev: { giorno?: number; affinita?: number; motivo?: string; memoria?: string[]; legami?: string[]; morto?: string;

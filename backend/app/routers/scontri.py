@@ -91,6 +91,12 @@ class PngIn(BaseModel):
     lato: Literal["alleati", "nemici"] = "nemici"
 
 
+def _png_dell_incontro(e) -> list["PngIn"]:
+    """D508: i PNG dell'archivio che l'incontro della Forgia fa entrare ({id, lato}, `forge.png_incontro`)."""
+    from ..forge import png_incontro
+    return [PngIn(**x) for x in png_incontro(e.data or {})]
+
+
 class StartIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field("", max_length=120)
@@ -702,6 +708,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         name = name or e.name
         if not pg_ids:
             pg_ids = [int(x) for x in (e.data or {}).get("party") or [] if str(x).isdigit()]
+    # D508: i PNG dell'archivio scritti nell'incontro, con la loro scheda (dopo quelli indicati qui, che vincono)
+    png_in = list(data.png) + (_png_dell_incontro(e) if data.encounter_id is not None else [])
     manuali: list[dict] = []
     if data.creature:
         manuali = creature_combatants(righe_creature(db, data.creature), "manuale", len(combattenti), esemplare=nasce)
@@ -710,7 +718,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
     png = []
-    for x in {x.id: x for x in data.png}.values():
+    for x in {x.id: x for x in reversed(png_in)}.values():
         n = db.get(Npc, x.id)
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
@@ -1093,6 +1101,45 @@ def metti_status(sid: int, cid: str, data: StatusScontroIn, user: User = Depends
     return out(s, user, db)
 
 
+class DiventaPngIn(VersionIn):
+    nome: str | None = Field(None, max_length=100)  # D508: vuoto = il nome dell'esemplare
+
+
+@router.post("/{sid}/combattenti/{cid}/diventa-png")
+def diventa_png(sid: int, cid: str, data: DiventaPngIn, user: User = Depends(require_master),
+                db: Session = Depends(get_db)):
+    """**D508: l'esemplare diventa un PNG**, dal suo segnalino. Porta tutto ciò che ha (app/persone.py: nome, livello,
+    statistiche e abilità della specie, ferite, status, oggetti); da qui in poi nello scontro c'è il PNG, con lo stesso
+    segnalino, dalla stessa parte. «Annulla» non attraversa la promozione: la storia dello scontro riparte da qui."""
+    from .. import persone
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    state = copy.deepcopy(s.state)
+    c = state["combattenti"].get(cid)
+    if c is None:
+        raise HTTPException(404, "Combattente non trovato.")
+    e = creature.esemplare(db, c.get("creatura_id"))
+    if e is None or status.portatore_di(c) != {"creatura_id": e.id}:
+        raise HTTPException(422, f"{c['nome']} non è l'esemplare di una creatura: solo un esemplare diventa PNG.")
+    pull(db, state)  # le tabelle sono la verità (D226): ciò che ha adesso
+    try:
+        n, note = persone.promuovi(db, e, nome=data.nome)
+    except persone.PromozioneNonValida as ex:
+        raise HTTPException(409, str(ex)) from None
+    nuovo, _ = PM.carica(db, n, cid=cid, lato=c.get("lato") or "nemici")
+    cb = {k: v for k, v in c.items() if k != "creatura_id"}
+    cb.update(nuovo)
+    state["combattenti"][cid] = cb
+    state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master",
+                                             "t": f"Master: {c['nome']} è ora un PNG ({n.name})."})
+    cs = pull(db, state)
+    s.history = []
+    _commit(db, s, state, None, user.id, cs)
+    return {**out(s, user, db), "npc_id": n.id, "note": note}
+
+
 class AddIn(VersionIn):
     creature: list[CreatureIn] = Field(default_factory=list, max_length=12)
     encounter_id: int | None = None
@@ -1122,6 +1169,7 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         dall_enc = dall_incontro(db, e, user, 0, taken, dentro)
         new += dall_enc
         taken |= {c["id"] for c in dall_enc}
+        data.png = list(data.png) + [x for x in _png_dell_incontro(e) if x.id not in {y.id for y in data.png}]  # D508
     if rows:
         new += creature_combatants(rows, "manuale", 0, taken, esemplare=esemplari(db, user, s.id)[0])
     for cid in dict.fromkeys(data.pg_ids):

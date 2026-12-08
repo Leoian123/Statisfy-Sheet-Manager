@@ -714,14 +714,15 @@ def della_scala(db: Session, p: Npc) -> list[dict]:
     """Le risorse di un PNG senza statistiche (D233): quelle che possiede come ogni PNG (`possedute`, D29), più la
     vita con il massimo della scala del suo livello (`rules.scala_del_livello`) e il valore della sua riga (mai
     toccata: il massimo). **D435**: anche il Mana, dal livello con le derivate (`massimo_della_scala`), salvo un
-    massimo scritto sulla sua riga."""
+    massimo scritto sulla sua riga. **D508**: lo stesso per la vita: un PNG promosso da un esemplare tiene il massimo
+    che lo scontro aveva scritto sulla riga dell'esemplare (la rarità della specie)."""
     hp = per_codice(db, "HP")
     mp = per_codice(db, "MP")
     righe = {r.risorsa_id: r for r in _righe(db, p)}
     altre = [r for r in possedute(p, []) if r["id"] not in (hp["id"], mp["id"] if mp else None)]
     riga = righe.get(hp["id"])
-    vita = {**hp, "attuale": riga.attuale if riga is not None else None,
-            "max": {"base": float(rules.scala_del_livello(p.level)["hp"]), "termini": []}}
+    mx = riga.massimo if riga is not None and riga.massimo is not None else rules.scala_del_livello(p.level)["hp"]
+    vita = {**hp, "attuale": riga.attuale if riga is not None else None, "max": {"base": float(mx), "termini": []}}
     mana = _mana_della_scala(db, righe.get(mp["id"]) if mp else None, p.level)
     if mana is not None:
         mana.pop("senza_riga", None)

@@ -29,6 +29,8 @@ export interface OrgBreve { id: number; nome: string; tipo: TipoBreve; archiviat
 export interface Rango {
   id: number; nome: string; ordine: number; max_membri: number | null; capo: boolean;
   seggio: { id: number; nome: string } | null; membri: number;
+  /** D508: il rango guida l'organizzazione (possono essere più d'uno, separato dal capo) */
+  guida?: boolean;
 }
 export interface Membro {
   tipo: TipoMembro; id: number; nome: string; rango: { id: number; nome: string } | null; entrato_at: string | null;
@@ -37,13 +39,19 @@ export interface Organizzazione {
   id: number; nome: string; descrizione: string | null; archiviata: boolean; tipo: TipoBreve; esclusiva: boolean;
   max_membri: number | null; membri: Membro[]; ranghi: Rango[]; requisiti: Requisito[];
   capo: { tipo: TipoMembro; id: number; nome: string } | null;
+  /** D508: la sede (un possedimento), il regno a cui appartiene (al più uno), i ranghi che guidano con chi li tiene */
+  sede?: { id: number; nome: string } | null;
+  regno?: { id: number; nome: string } | null;
+  guida?: { id: number; nome: string; membri: { tipo: TipoMembro; id: number; nome: string }[] }[];
 }
 
 export interface TipoCorpo { nome?: string; descrizione?: string | null; flag?: FlagTipo[]; archiviato?: boolean }
 export interface OrgCorpo {
   nome?: string; tipo_id?: number; descrizione?: string | null; max_membri?: number | null; esclusiva?: boolean; archiviata?: boolean;
+  /** D508 */
+  sede_id?: number | null; nel_regno_id?: number | null;
 }
-export interface RangoCorpo { nome?: string; ordine?: number; max_membri?: number | null; capo?: boolean; seggio_id?: number | null }
+export interface RangoCorpo { nome?: string; ordine?: number; max_membri?: number | null; capo?: boolean; seggio_id?: number | null; guida?: boolean }
 export interface MembroCorpo { tipo: TipoMembro; id: number; rango_id?: number | null; forza?: boolean }
 
 export const organizzazioniApi = {

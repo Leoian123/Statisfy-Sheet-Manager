@@ -8268,3 +8268,72 @@ cui dipendano altri pezzi.
   per calendario (al più 10). Alternativa: la fase all'apertura scelta fra i nomi delle fasi. Costo: solo l'interfaccia.
 - *I mezzi* sono una tabella semplice (id, nome), non una voce del catalogo: non viaggiano nell'export del catalogo.
   Alternativa: un tipo di voce `mezzo`. Costo: una migrazione (il vincolo dei tipi di voce) e `catalogo_json`.
+
+## D508 — Le persone dopo il tavolo
+
+Dal tavolo simulato del 7 dicembre (punti aperti, «Persone e mondo»): la persona catturata non aveva uno stato né un
+luogo diverso da casa sua, Merren si faceva chiamare Merrow, il PNG dell'archivio non entrava in un incontro e
+l'esemplare che il gruppo risparmia non poteva diventare qualcuno; le organizzazioni non avevano sede, regno né chi le
+guida. Risposte dell'utente dell'8/12: «In custodia», «In arresto» e «Fuggito» sono status del catalogo dati al PNG,
+con gli effetti che lo status dichiara; il luogo è un possedimento, in «Si trova a», separato da «Vive a». Un PNG ha
+più nomi e ognuno ha chi lo conosce (visione, «Rivela a…»); il giocatore vede «Merrow (Merren)», il nome rivelato per
+ultimo davanti e gli altri che conosce fra parentesi. Il PNG dell'archivio entra in un incontro e combatte con la sua
+scheda, come un portatore: Vita, risorse e status restano su di lui e si riusa. L'esemplare si promuove a PNG con
+tutto (nome, livello, statistiche e abilità, ferite e status), la specie diventa razza se esiste come razza, e lascia
+l'incontro. Le organizzazioni hanno uno o più ranghi di guida, al più un regno facoltativo, una sede facoltativa che è
+un possedimento. Fuori: il ripensamento dei preset dei PNG (uno studio a sé).
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0125).**
+
+- **La sorte.** I tre status sono voci del catalogo (neutri, non dispellabili, perenni, senza flag e senza effetti):
+  li scrive la revisione 0125 nei DB con utenti e `persone.assicura_seed` nel seed dei DB nuovi (precedente 0124). Si
+  danno e si tolgono con le rotte di sempre; nell'archivio PNG il riquadro «Status».
+- **Si trova a** (`npcs.si_trova_id`, un possedimento per id, facoltativo; `PUT /api/png/schede/{id}/si-trova`),
+  accanto a «Vive a» nell'archivio.
+- **Gli altri nomi** (`png_alias`; `visione.di_alias_id`, dato «alias», narrativo). Il nome principale si conosce come
+  prima (grado ≥ esiste); un alias parte nascosto e si conosce a grado ≥ esatto. Una funzione sola fa il nome per il
+  giocatore (`app/png_nomi.py`, `Nomi`): i nomi noti ordinati per la data della riga di visione che li dà, dal più
+  recente; «????» se non ne conosce nessuno; il Master vede il principale e poi tutti. È applicata ai nodi PNG dei
+  legami, ai membri e ai capi delle organizzazioni del PG, al datore e ai PNG delle missioni, ai destinatari e alle
+  offerte. Nell'archivio PNG «Altri nomi», ognuno con «Rivela a…».
+- **Il PNG in scontro.** L'incontro della Forgia ha `png: [{id, lato}]` (anche senza creature); l'avvio e «Aggiungi»
+  li fanno entrare come `npc:ID` (D224, `portatore_motore`). Le ferite restano: per un PNG senza statistiche, il massimo
+  della Vita scritto dallo scontro vale finché c'è (`risorse.della_scala`; `ck_pg_risorsa_massimo` ora ammette anche le
+  righe dei PNG). Nell'interfaccia: «PNG dell'archivio» all'avvio al volo e in «Aggiungi».
+- **L'esemplare diventa PNG** (`app/persone.py`, `promuovi`; dalla plancia «Diventa PNG» o
+  `POST /api/png/da-esemplare/{id}`). Crea il PNG «completa» con nome, livello e statistiche della specie; ogni riga
+  che punta all'esemplare e ha la gemella per il PNG (abilità, risorse, status, oggetti, visione, tempo vissuto…) si
+  ripunta, trovata dallo schema e non da un elenco; le abilità date dalla specie diventano sue. La specie diventa la
+  razza se una razza ha quel nome (`razze.per_nome`), altrimenti resta scritta in `npcs.specie_id`. Nello scontro il
+  segnalino resta, ora del PNG.
+- **Le organizzazioni:** `regno.sede_id` (un possedimento), `regno.nel_regno_id` (un'organizzazione con la
+  cittadinanza, non se stessa, senza cicli), `rango.guida`. Nella scheda del Master «Sede», «Nel regno» e «guida» sui
+  ranghi; il giocatore li vede fra i dettagli delle sue organizzazioni (un regno nascosto resta «????»).
+- Classificazione: `png_alias` è stato del tavolo (`catalogo_json` FUORI, `memo` STATO). `SCHEMA_TABELLE.md`
+  rigenerato; la revisione scende e risale.
+- Test: `test_d508_persone.py`; `conftest.STATUS_D508` fra gli status aggiunti dal seed.
+
+**Non coperto dal nome per il giocatore** (escono ancora con il nome principale): i nomi dei combattenti nello
+scontro, l'entità del gesto, il diario, le novità, il journal e le pagine dei regni del giocatore (titolari,
+seggi). La Forgia non ha ancora un selettore dei PNG nel wizard dell'incontro: il campo `png` c'è, l'interfaccia no.
+
+**Da confermare:**
+- *Gli status della sorte senza effetti né flag* (niente «non entra in scontro»: il motore non ha un flag così).
+  Alternativa: un flag nuovo che li tiene fuori dagli scontri o dai movimenti. Costo: `catalogo.FLAG_PER_TIPO`, il
+  motore, una migrazione per i dati.
+- *Chi conosce il nome principale:* tutti, di partenza (grado ≥ esiste, come prima); gli alias partono nascosti.
+  Alternativa: anche il principale nascosto finché non si rivela. Costo: `png_nomi.Nomi.noti`, senza migrazione.
+- *L'ordine dei nomi:* la data della riga di visione che lo dà (al secondo; a pari data l'ordine degli alias).
+  Alternativa: un contatore esplicito della rivelazione. Costo: una colonna e una migrazione.
+- *Il Master vede «Merren (Merrow)»* (il principale davanti). Alternativa: tutti in elenco. Costo: `nome_master`.
+- *L'esemplare promosso resta come guscio* (non vivo, fuori dagli scontri, una nota nella descrizione), perché
+  l'incontro abbina gli esemplari per posizione. Alternativa: cancellarlo. Costo: `persone.promuovi` e
+  `incontri.per_lo_scontro`, senza migrazione.
+- *«Annulla» non attraversa la promozione* (la storia dello scontro riparte). Alternativa: annullare anche la
+  promozione. Costo: una promozione reversibile in `persone`, grande.
+- *La rarità della specie non passa al PNG*, e la specie resta in `npcs.specie_id` anche se diventa razza.
+  Alternativa: un campo rarità del PNG. Costo: una colonna e una migrazione.
+- *Le ferite di un PNG senza statistiche:* vale il massimo della Vita che lo scontro scrive. Alternativa: sempre la
+  scala. Costo: `risorse.della_scala`, senza migrazione (il CHECK resta largo).
+- *`guida` è separata da `capo`* (il capo resta uno solo). Alternativa: guida = capo. Costo: `organizzazioni` e una
+  migrazione che toglie la colonna.

@@ -30,7 +30,8 @@ TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
 # D489 (revisione 0114): il regno in sé, sì/no (conoscere un regno nascosto)
 TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "missione", "obiettivo", "finale", "relazione",
                    "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno",
-                   "parte"]  # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
+                   "parte",  # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
+                   "alias"]  # D508 (revisione 0125): un altro nome di un PNG, sì/no
 
 
 class Chi(BaseModel):

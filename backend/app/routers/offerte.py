@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import offerte as OF
-from .. import oggetti
+from .. import oggetti, png_nomi
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -56,8 +56,19 @@ def destinatari(pg_id: int | None = Query(None), user: User = Depends(current_us
         vis = _png_visibili(db, user, c.id) if user.role != "master" else None
         npcs = [n for n in db.scalars(select(Npc).order_by(Npc.name)) if vis is None or n.id in vis]
     # chi chiede in cambio sceglie fra le valute della campagna (D327); il Master anche dal catalogo
-    return {"pg": [{"id": x.id, "nome": x.name} for x in pgs], "npc": [{"id": n.id, "nome": n.name} for n in npcs],
+    nome = (lambda n: n.name) if user.role == "master" and pg_id is None else png_nomi.Nomi(db, c)  # D508
+    return {"pg": [{"id": x.id, "nome": x.name} for x in pgs], "npc": [{"id": n.id, "nome": nome(n)} for n in npcs],
             "valute": oggetti.valute(db)}
+
+
+def _per_giocatore(db: Session, user: User, o, pg_id: int | None = None) -> dict:
+    """D508: l'offerta con i nomi dei PNG che il PG del giocatore conosce (il suo PG fra le due parti, o `pg_id`)."""
+    x = OF.out(db, user, o)
+    if user.role == "master":
+        return x
+    pg = db.get(Character, pg_id) if pg_id is not None else next(
+        (p for p in (OF.da_di(db, o), OF.a_di(db, o)) if isinstance(p, Character) and p.owner_id == user.id), None)
+    return png_nomi.Nomi(db, pg).maschera(x) if pg is not None else x
 
 
 @router.post("", status_code=201)
@@ -74,7 +85,7 @@ def crea(data: OF.OffertaIn, user: User = Depends(current_user), db: Session = D
         db.rollback()
         raise _errore(e) from None
     db.commit()
-    return OF.out(db, user, o)
+    return _per_giocatore(db, user, o)
 
 
 @router.get("")
@@ -82,7 +93,7 @@ def elenco(pg_id: int | None = Query(None), stato: Literal["aperta", "accettata"
            limit: int = Query(50, ge=1, le=200), user: User = Depends(current_user), db: Session = Depends(get_db)):
     if pg_id is not None:
         pg_visibile(db, user, pg_id)
-    return [OF.out(db, user, o) for o in OF.elenco(db, user, pg_id, stato, limit)]
+    return [_per_giocatore(db, user, o, pg_id) for o in OF.elenco(db, user, pg_id, stato, limit)]
 
 
 class DecisioneIn(BaseModel):
@@ -104,4 +115,4 @@ def decidi(oid: int, data: DecisioneIn, user: User = Depends(current_user), db: 
         db.rollback()
         raise _errore(e) from None
     db.commit()
-    return {**OF.out(db, user, o), "note": note}
+    return {**_per_giocatore(db, user, o), "note": note}

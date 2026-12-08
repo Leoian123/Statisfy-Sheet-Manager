@@ -128,6 +128,8 @@ STATO: frozenset[str] = frozenset({
     "novita_vista", "novita",
     # D510 (revisione 0124): `mezzo_viaggio` e `distanza` restano fuori, come `possedimento`: contano come catalogo
     # (la scelta prudente); `calendario_luna` è catalogo, come i mesi
+    # D508 (revisione 0125): gli altri nomi di un PNG
+    "png_alias",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

@@ -223,6 +223,14 @@ class Npc(Base):
     # D496 (revisione 0115): dove sta, per id; facoltativo (un viandante non ne ha)
     possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
                                                         nullable=True, default=None, index=True)
+    # D508 (revisione 0125): dove si trova adesso (in custodia, in arresto…), per id e facoltativo; separato da dove
+    # vive (`possedimento_id`, D496)
+    si_trova_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
+                                                    nullable=True, default=None, index=True)
+    # D508 (revisione 0125): la specie da cui viene un PNG promosso da un esemplare (resta scritta anche quando
+    # nessuna razza ha il suo nome)
+    specie_id: Mapped[int | None] = mapped_column(ForeignKey("creatura.voce_id"), nullable=True, default=None,
+                                                  index=True)
     role: Mapped[str] = mapped_column(String(200), default="")
     trust: Mapped[str] = mapped_column(String(20), default="Neutrale")
     knows: Mapped[str] = mapped_column(Text, default="")
@@ -744,7 +752,9 @@ class PgRisorsa(Base):
         UniqueConstraint("npc_id", "risorsa_id"),
         UniqueConstraint("creatura_id", "risorsa_id"),
         CheckConstraint(_UN_PORTATORE, name="portatore"),
-        CheckConstraint("massimo IS NULL OR (creatura_id IS NOT NULL AND massimo >= 0)", name="massimo"),
+        # D508 (revisione 0125): anche un PNG (promosso da un esemplare, senza statistiche) tiene il massimo scritto
+        CheckConstraint("massimo IS NULL OR ((creatura_id IS NOT NULL OR npc_id IS NOT NULL) AND massimo >= 0)",
+                        name="massimo"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
@@ -1288,6 +1298,19 @@ class OggettoParte(Base):
     abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
                                                    index=True)
     grado_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class PngAlias(Base):
+    """**Un altro nome di un PNG** (D508, revisione 0125): «Merrow» per chi conosce Merren con quel nome. Il nome del
+    PNG (`npcs.name`) è quello che il Master usa; ogni alias è un dato del narrativo della visione (`di_alias_id`):
+    lo conosce chi l'ha avuto rivelato dal Master («Rivela a…») o l'ha saputo da un altro. Tolto il PNG, i suoi alias
+    se ne vanno con lui. Solo app/png_nomi.py la scrive."""
+    __tablename__ = "png_alias"
+    __table_args__ = (UniqueConstraint("npc_id", "nome"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 class OggettoIstanza(Base):
@@ -2781,6 +2804,12 @@ class Regno(Base):
     adatto_a: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     colore: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
     icona: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    # D508 (revisione 0125): la sede (un possedimento) e il regno a cui l'organizzazione appartiene (al più uno), per
+    # id e facoltativi
+    sede_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
+                                                nullable=True, default=None, index=True)
+    nel_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
 
 
@@ -3100,6 +3129,8 @@ class Rango(Base):
     capo: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
     seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
+    # D508 (revisione 0125): un rango che guida l'organizzazione; possono essere più d'uno (il capo resta uno, D251)
+    guida: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class Appartenenza(Base):
@@ -3349,7 +3380,7 @@ class Visione(Base):
     e, dai fatti nel tempo (D382, revisione 0087), un innesco, un seggio (il mandato), un vassallaggio, un evento della
     storia dei regni, un evento della reputazione, una posizione di un possedimento e, da D489 (revisione 0114), un
     regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti) e, da D507 (revisione 0122), una parte del
-    testo di un oggetto (`di_parte_id`). `campo` vuoto = l'entità
+    testo di un oggetto (`di_parte_id`) e, da D508 (revisione 0125), un altro nome di un PNG (`di_alias_id`). `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -3362,7 +3393,7 @@ class Visione(Base):
                         "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
                         "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
-                        "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
@@ -3416,6 +3447,9 @@ class Visione(Base):
                                                     default=None, index=True)
     # D507 (revisione 0122): una parte del testo di un oggetto (sì/no): il Master la rivela a un PG
     di_parte_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_parte.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    # D508 (revisione 0125): un altro nome di un PNG (sì/no): chi lo conosce
+    di_alias_id: Mapped[int | None] = mapped_column(ForeignKey("png_alias.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)

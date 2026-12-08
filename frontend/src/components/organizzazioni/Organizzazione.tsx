@@ -110,13 +110,21 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
   const [descrizione, setDescrizione] = useState(org.descrizione ?? "");
   const [max, setMax] = useState(org.max_membri != null ? String(org.max_membri) : "");
   const [esclusiva, setEsclusiva] = useState(org.esclusiva);
+  const [sede, setSede] = useState<number | null>(org.sede?.id ?? null);
+  const [nelRegno, setNelRegno] = useState<number | null>(org.regno?.id ?? null);
+  const [posti, setPosti] = useState<Opz[]>([]);
+  useEffect(() => { regniApi.possedimenti().then((l) => setPosti(l.map((x) => ({ id: x.id, nome: x.nome })).sort((a, b) => a.nome.localeCompare(b.nome)))).catch(() => setPosti([])); }, []);
+  // D508: un regno è un'organizzazione il cui tipo dà la cittadinanza; non se stessa
+  const regni = regniDi(dati).filter((o) => o.id !== org.id);
+  if (org.regno && !regni.some((o) => o.id === org.regno!.id)) regni.push({ id: org.regno.id, nome: org.regno.nome });
   const errMax = erroreMassimo(max);
-  const sporco = diverso([nome, tipo, descrizione, max, esclusiva],
-    [org.nome, org.tipo.id, org.descrizione ?? "", org.max_membri != null ? String(org.max_membri) : "", org.esclusiva]);
+  const sporco = diverso([nome, tipo, descrizione, max, esclusiva, sede, nelRegno],
+    [org.nome, org.tipo.id, org.descrizione ?? "", org.max_membri != null ? String(org.max_membri) : "", org.esclusiva, org.sede?.id ?? null, org.regno?.id ?? null]);
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (!nome.trim() || tipo == null || errMax) return;
-    const o = await run(() => organizzazioniApi.modifica(org.id, { nome: nome.trim(), tipo_id: tipo, descrizione: descrizione.trim() || null, max_membri: intero(max) ?? null, esclusiva }));
+    const o = await run(() => organizzazioniApi.modifica(org.id, { nome: nome.trim(), tipo_id: tipo, descrizione: descrizione.trim() || null, max_membri: intero(max) ?? null, esclusiva,
+      sede_id: sede, nel_regno_id: nelRegno }));
     if (o) { onFatto(o); toast("ORGANIZZAZIONI", ["Salvata."]); }
   }
   async function archivia() {
@@ -133,6 +141,10 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
         <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato || t.id === org.tipo.id).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy} /></label>
       <label className="field"><span className="label" title="Vuoto = nessun limite. Forzare l'ingresso non lo supera">Massimo dei membri</span>
         <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
+      <label className="field"><span className="label" title="Il possedimento dove ha sede (D508); facoltativa">Sede</span>
+        <SceltaId opzioni={posti} value={sede} onChange={setSede} vuota="Nessuna" label="Sede" disabled={busy} /></label>
+      <label className="field"><span className="label" title="Il regno a cui appartiene (D508): al più uno, facoltativo">Nel regno</span>
+        <SceltaId opzioni={regni} value={nelRegno} onChange={setNelRegno} vuota="Nessuno" label="Nel regno" disabled={busy} /></label>
       <label className="field mi-largo"><span className="label">Descrizione</span>
         <textarea className="input" rows={2} maxLength={4000} value={descrizione} disabled={busy} onChange={(e) => setDescrizione(e.target.value)} /></label>
       <div className="row mi-largo mi-checks">
@@ -258,8 +270,8 @@ function Ranghi({ org, seggi: tuttiISeggi, onFatto, onSeggio }: { org: Organizza
               <ul className="rg-righe">
                 <Riga titolo={r.nome} sotto={`ordine ${r.ordine} · ${testoPosti(r.membri, r.max_membri)} membri`}
                   dettaglio={[r.nome, `Ordine ${r.ordine} (più alto = più in su)`, r.max_membri ? `Al più ${r.max_membri}` : "Senza limite di numero",
-                    r.capo ? "È il capo: uno solo, tenuto da uno solo" : "", r.seggio ? `È il seggio «${r.seggio.nome}»: darlo insedia` : ""].filter(Boolean).join("\n")}
-                  chips={<>{r.capo && <span className="chip gold">capo</span>}{r.seggio && <span className="chip violet" title={`Seggio «${r.seggio.nome}»`}>seggio</span>}</>}>
+                    r.capo ? "È il capo: uno solo, tenuto da uno solo" : "", r.guida ? "Guida l'organizzazione" : "", r.seggio ? `È il seggio «${r.seggio.nome}»: darlo insedia` : ""].filter(Boolean).join("\n")}
+                  chips={<>{r.capo && <span className="chip gold">capo</span>}{r.guida && <span className="chip gold" title="Guida l'organizzazione (D508)">guida</span>}{r.seggio && <span className="chip violet" title={`Seggio «${r.seggio.nome}»`}>seggio</span>}</>}>
                   <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === r.id} onClick={() => setAperto(aperto === r.id ? null : r.id)}>Modifica</button>
                   <button type="button" className="btn ghost icon" aria-label={`Elimina il rango ${r.nome}`} title="Elimina" disabled={busy}
                     onClick={() => { if (window.confirm(`Eliminare il rango «${r.nome}»? Chi lo ha resta senza rango.`)) fai(() => organizzazioniApi.eliminaRango(r.id), `Rango «${r.nome}» eliminato.`); }}>✕</button>
@@ -316,19 +328,20 @@ function Ranghi({ org, seggi: tuttiISeggi, onFatto, onSeggio }: { org: Organizza
 }
 
 function RangoForm({ r, seggi, busy, onSalva, onAnnulla }: {
-  r?: Rango; seggi: Opz[]; busy: boolean; onSalva: (b: { nome?: string; ordine: number; max_membri: number | null; capo: boolean; seggio_id: number | null }) => void; onAnnulla: () => void;
+  r?: Rango; seggi: Opz[]; busy: boolean; onSalva: (b: { nome?: string; ordine: number; max_membri: number | null; capo: boolean; seggio_id: number | null; guida: boolean }) => void; onAnnulla: () => void;
 }) {
   const [nome, setNome] = useState(r?.nome ?? "");
   const [ordine, setOrdine] = useState(String(r?.ordine ?? 0));
   const [max, setMax] = useState(r?.max_membri != null ? String(r.max_membri) : "");
   const [capo, setCapo] = useState(r?.capo ?? false);
   const [seggio, setSeggio] = useState<number | null>(r?.seggio?.id ?? null);
+  const [guida, setGuida] = useState(r?.guida ?? false);
   const ord = intero(ordine);
   const errore = !nome.trim() ? "Dai un nome al rango."
     : ord == null || ord < -1000 || ord > 1000 ? "L'ordine è un intero da −1000 a 1000."
     : erroreMassimo(max);
   return (
-    <form className="mi-form" onSubmit={(e) => { e.preventDefault(); if (!errore) onSalva({ nome: nome.trim(), ordine: ord as number, max_membri: intero(max) ?? null, capo, seggio_id: seggio }); }}>
+    <form className="mi-form" onSubmit={(e) => { e.preventDefault(); if (!errore) onSalva({ nome: nome.trim(), ordine: ord as number, max_membri: intero(max) ?? null, capo, seggio_id: seggio, guida }); }}>
       <label className="field"><span className="label">Nome</span>
         <input className="input" maxLength={80} value={nome} disabled={busy} autoFocus={!r} onChange={(e) => setNome(e.target.value)} placeholder="Maestro…" /></label>
       <label className="field"><span className="label" title="Più alto = più in su nell'elenco">Ordine</span>
@@ -339,6 +352,8 @@ function RangoForm({ r, seggi, busy, onSalva, onAnnulla }: {
         <SceltaId opzioni={seggi} value={seggio} onChange={setSeggio} vuota="Nessuno" label="Seggio" disabled={busy} /></label>
       <label className="small mi-check mi-largo" title="Il capo: uno solo per organizzazione, tenuto da uno solo. Il capogruppo del party">
         <input type="checkbox" checked={capo} disabled={busy} onChange={(e) => setCapo(e.target.checked)} /> è il capo</label>
+      <label className="small mi-check mi-largo" title="Guida l'organizzazione (D508): possono essere più ranghi, separato dal capo">
+        <input type="checkbox" checked={guida} disabled={busy} onChange={(e) => setGuida(e.target.checked)} /> guida</label>
       <div className="row mi-largo">
         <button type="button" className="btn ghost" onClick={onAnnulla}>Annulla</button>
         <span className="spacer" />

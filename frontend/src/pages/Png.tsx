@@ -24,6 +24,7 @@ import { RivelaA } from "../components/visione/RivelaA";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
 import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
+import { AliasPng, StatusPng } from "../components/png/PersonePng";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
 const TABS: Tab[] = ["nuovo", "comparse", "in-blocco", "archivio", "preset", "controlla"];
@@ -389,6 +390,23 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                 </select>
               </label>
             )}
+            {posti.length > 0 && (
+              <label className="png-f png-vive"><span className="label" title="Dove si trova adesso (D508): in custodia, in arresto, di passaggio… Non cambia dove vive">Si trova a</span>
+                <select className="input" disabled={busy} value={n.si_trova?.id ?? ""} aria-label={`Dove si trova ${n.name}`}
+                  onChange={(e) => {
+                    const v = e.target.value ? Number(e.target.value) : null;
+                    void fai(() => pngApi.siTrova(n.id, v), (r) => {
+                      sostituisci(r.npc);
+                      toast("PNG", [v == null ? `${n.name}: dove vive.` : `${n.name} si trova a ${r.npc.si_trova?.nome ?? "?"}.`]);
+                    });
+                  }}>
+                  <option value="">— dove vive</option>
+                  {posti.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                </select>
+              </label>
+            )}
+            {n.specie && <p className="xs muted">Era un esemplare: {n.specie.nome}.</p>}
+            <AliasPng n={n} busy={busy} onCambio={sostituisci} fai={fai} />
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {n.dettaglio === "comparsa"
               ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {String((s as unknown as { tratto?: string }).tratto ?? "")}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>
@@ -409,6 +427,9 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
               <MaledizioniPortatore key={n.id} chi={{ tipo: "npc", id: n.id }} master />
             </Win>
           )}
+          <Win title="Status">
+            <StatusPng key={n.id} id={n.id} />
+          </Win>
           <Win title="Oggetti">
             <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
           </Win>
