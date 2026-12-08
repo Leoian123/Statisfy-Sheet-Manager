@@ -8353,6 +8353,16 @@ sono catalogo e si costruiscono nel seme; le schede già nate non si convertono,
 sessione (6,5–9 ore in tre blocchi) e dodici domande per l'autore (§7: cinque di regola, sette di modello), ognuna con
 la raccomandazione. Nessuna scelta presa: si aspettano le risposte.
 
+**Le risposte dell'8 dicembre** sono nella §8 dello studio:
+- le dieci raccomandazioni accettate;
+- un contratto per un LLM accanto a «Proponi un ramo»;
+- le rose narrative come voci del catalogo per id, non come testo;
+- due scelte prese con il TRIZ su richiesta dell'autore, da confermare:
+  - un solo tipo di preset con ambito e un'etichetta «aspetto»;
+  - una fonte generica (tipo + id) per le concessioni, accesa a passi.
+
+Il codice non è ancora cominciato.
+
 ## D513 — Le conferme nella pagina, ovunque
 
 D503 aveva portato dentro la pagina solo le conferme dello scontro; fuori restavano 55 `window.confirm` (difetto, nessuna

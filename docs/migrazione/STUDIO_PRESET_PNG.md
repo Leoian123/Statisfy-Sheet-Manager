@@ -331,3 +331,49 @@ toccano lo schema o la strada unica delle concessioni.
     regno), o una tabella di nomi per razza?
     *Raccomandazione:* un campo `nomi` del preset: il preset della razza o del regno lo porta, e chi vince lo dice la
     specificità come per il resto.
+
+## 8. Le risposte dell'8 dicembre
+
+### Regole del gioco
+1. **Durata delle abilità di contesto.** Lo dice la fonte, cioè ogni concessione. Di partenza restano quelle di luogo e
+   di organizzazione; durano solo finché si sta lì quelle di attività e di rango.
+2. **Anche i PG.** Sì: PG e PNG ricevono le abilità di contesto per una strada sola.
+3. **Il mestiere.** Diventa una skill della categoria «Craft», con il suo grado.
+4. **Il veterano.** Le sue abilità si pescano da un gruppo del preset «Veterano» scelto dall'autore. Finché il gruppo è
+   vuoto il PNG non ne riceve.
+5. **I numeri PROPOSTA.** Diventano regole del catalogo con i valori di oggi, modificabili dal Master. Nessun numero nuovo.
+
+### Modello
+6. **Un tipo o più tipi: l'autore ha chiesto che cosa propone il TRIZ.**
+   - **Il precedente** è D119 («descrivi, non enumerare») con D112: la varietà sta nei dati, non nei tipi del codice.
+   - **Il risultato ideale** è che esistano preset di ruolo, di età e di luogo senza che il sistema li distingua.
+   - **La contraddizione** è che si vogliono preset specifici, ma un modello solo. Si risolve separando per condizione:
+     l'**ambito** dice dove il preset vale, e un'etichetta facoltativa «aspetto» (ruolo, età, luogo…) è un dato del
+     catalogo, non un tipo.
+   - **Lo scelgo perché è il più facile da annullare:** se un giorno servissero tipi separati, l'etichetta li separa
+     senza una migrazione.
+   - **Esito: un tipo solo, con ambito ed etichetta.** Da confermare.
+7. **I file YAML.** Si tolgono dopo la migrazione. Il formato di scambio diventa l'import/export JSON del catalogo.
+8. **Le fonti delle concessioni: l'autore ha detto «applica il TRIZ».**
+   - **Il precedente** è che razza e classe concedono già abilità attraverso `allinea`, e D112/D113: ogni variazione è
+     concessa da una fonte.
+   - **Il risultato ideale** è che qualunque entità possa concedere, senza codice per ogni nuovo tipo di fonte.
+   - **La forma:** la concessione indica la sua fonte come entità generica (tipo + id), e `allinea` la tratta in un
+     modo solo.
+   - **L'ordine,** scelto perché è il più facile da annullare:
+     1. organizzazione e rango;
+     2. possedimento;
+     3. contesto, calcolato in lettura.
+   - **Esito: una fonte generica, accesa a passi.** Da confermare.
+9. **Gli abbozzi delle abilità che mancano.** Il generatore li propone solo su richiesta del Master («Proponi un ramo»).
+   In più serve un **contratto per un LLM**, con la stessa forma di `POST /api/png/in-blocco` (D496): una richiesta
+   strutturata, con la prova e il vocabolario, con cui un assistente o un LLM futuro propone il ramo e il Master lo
+   accetta. Si costruisce il contratto, non l'LLM: l'LLM arriva solo quando l'autore lo dice.
+10. **L'archivio dei PNG.** Si azzera all'hosting come i PG (D59). I PNG nati dai preset di oggi non si convertono.
+11. **Le rose narrative.** Niente testo libero. L'autore: «se una cosa non è raggiungibile non la voglio». Tratti,
+    aspetto, motivazioni ed elenchi di Taratura diventano voci del catalogo, condivise e raggiungibili per id: il preset
+    le pesca per id, e il PNG nato le tiene per id.
+12. **Lo stile dei nomi.** È un campo `nomi` del preset. Fra due preset vince il più specifico.
+
+**Che cosa cambia nella stima.** Le risposte 8, 9 e 11 aggiungono la fonte generica, il contratto per l'LLM e le rose
+come voci del catalogo, cioè circa 2–3 ore. La stima diventa di 8,5–12 ore di sessione.
