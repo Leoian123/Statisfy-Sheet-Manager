@@ -2628,6 +2628,30 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   (come la vede chi la prende; D280): si apre la partecipazione del PG, o del suo gruppo, a una missione che il PG
   conosce. 404 se il PG non è suo o non conosce la missione; 422 se `per_gruppo` e il PG non è in un gruppo; 409 se per
   il gruppo decide il capogruppo (D278, lo nomina), se il titolare ne ha già una aperta o per i limiti della missione.
+- **D509 (revisione 0123), le missioni dopo il tavolo.**
+  - `POST /api/missioni/finali` e `PATCH /api/missioni/finali/{fid}` accettano `exp_pct?` (0–100000, % di un livello;
+    0 o null = nessuna); il `Finale` ha `exp_pct` (copiato nella partecipazione all'apertura).
+  - `POST /api/missioni/partecipazioni/{pid}/chiudi` accetta anche `exp_pct?` (vuoto = quello del finale, 0 = nessuna
+    EXP), `obiettivi_aperti?: [{obiettivo_id, esito: "non_fatto"|"fatto"|"nuova"}]` (chi non è detto resta non fatto;
+    «fatto» si spunta prima di guardare le condizioni del finale) e `apri_nuova? (vero)`. L'EXP arriva intera a ogni
+    PG che incassa (`ricompense.dai_exp`: level up, risorse piene, la riga del registro; una riga `ricompensa` con
+    `partecipazione_id`). Gli obiettivi «nuova» vanno in **una** missione nuova («… (seguito)», stessa rarità, livello e
+    origine), aperta subito per lo stesso titolare con `apri_nuova`. La risposta ha in più `exp: [{pg, pct, livello,
+    saliti, riga}]` e `nuova: {id, titolo, partecipazione_id} | null`; il resoconto `exp` e `obiettivi_aperti: [{id,
+    testo, esito, missione_id?}]`. 422 per un obiettivo deciso due volte, già fatto o di un'altra partecipazione; 409 se
+    una condizione del finale resta aperta.
+  - `GET /api/missioni` e `GET /api/missioni?pg_id=` hanno `offerte_png: OffertaPng[]` (le aperte: il giocatore quelle
+    ai suoi PG, il Master tutte); `Missione` per il Master ha `offerte_png` (tutte, anche rifiutate e ritirate, dalla più
+    nuova). `OffertaPng` = `{id, stato, nota, creata_at, decisa_at, ora, calendario, partecipazione_id, missione: {id,
+    titolo, rarita, rarita_id, rarita_nome, descrizione, livello_consigliato}, da: EntitaM (il PNG, «assente» se non c'è
+    più), a: EntitaM (il PG)}`. Finché è aperta il PG conosce la missione.
+  - `POST /api/missioni/{id}/offerte-png` (Master) `{a_pg_id, da_npc_id, nota? ≤300}` → 201 `Missione &
+    {offerta_png_id}`. 422 se il PG o il PNG non esistono; 409 se c'è già un'offerta aperta per quel PG o se il PG l'ha
+    già in corso. Dopo un rifiuto o un ritiro si offre di nuovo (una riga nuova).
+  - `POST /api/missioni/offerte-png/{oid}` `{esito: "accetta"|"rifiuta"|"ritira", per_gruppo? (falso)}` →
+    `OffertaPng`. Accetta o rifiuta il giocatore del PG (o il Master); ritira solo il Master (404 agli altri). «Accetta» è
+    `POST /api/missioni/{id}/prendi` (D280: per il gruppo decide il capogruppo, i limiti della missione, 409) e
+    l'offerta ricorda `partecipazione_id`; 409 se è già decisa.
 - `GET /api/missioni/offerte` → `{offerte: Offerta[]}` (il Master tutte, il giocatore quelle dei suoi PG e quelle fatte
   al gruppo di un suo PG).
 - `POST /api/missioni/offerte/{oid}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta`: accetta o rifiuta il giocatore

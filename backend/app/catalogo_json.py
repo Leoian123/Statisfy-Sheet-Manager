@@ -129,6 +129,7 @@ FUORI = frozenset((
     "tocco_tempo", "contatto_tempo", "evento_partecipante",  # D468–D474 (revisione 0108): stato del tempo asincrono
     "avviso_combinazione",  # D490 (revisione 0113): indica un regno, che è un'istanza (D329) come gli altri pezzi dei regni
     "novita_vista", "novita",  # D497 (revisione 0116): ciò che il giocatore ha visto e le sue novità, stato del tavolo
+    "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")

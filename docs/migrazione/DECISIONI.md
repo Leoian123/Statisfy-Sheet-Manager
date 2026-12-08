@@ -8149,3 +8149,67 @@ Risposte dell'8/12:
 
 **Lasciato.** Una parte che diventa leggibile non è ancora una «Novità» del giocatore (D497 guarda le quantità degli
 oggetti, non i testi): si aggiunge con una sezione delle novità sui testi, se serve.
+
+## D509 — Le missioni dopo il tavolo
+
+Dal tavolo simulato del 7 dicembre (Supervisor al turno 150, N30 e N38; registro, turni 153 e 160): l'EXP della
+missione era solo testo e Alfred la scriveva a mano (una volta nel campo sbagliato, N39); la missione affidata da Piero
+passava da «Rivela a…» e «Me la prendo», ma Steve la cercava fra le «Offerte» con «Accetta / Rifiuta», e la casella
+«per il mio gruppo» non si capiva; alla chiusura gli obiettivi aperti restavano senza un destino; il datore mancava
+nella riga di «Gioca». Risposte dell'utente dell'8/12: l'EXP è un dato del finale, in % di livello, data da sola alla
+chiusura con il level up, **intera a ogni partecipante**; la missione offerta da un PNG è **uno stato della missione**,
+«offerta a», con il PNG che la offre: rifiutarla la toglie dalle Offerte del giocatore, il Master vede il rifiuto e può
+offrirla di nuovo; alla chiusura il Master segna gli obiettivi aperti non fatti o fatti, oppure li sposta in una
+missione nuova. «Facoltativo» sull'obiettivo non è richiesto.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0123).**
+
+- **L'EXP del finale.** `missione_finale.exp_pct` (facoltativa, % di un livello: 15 = 15 punti della barra), nel
+  modulo del finale («EXP a ciascuno») e copiata nella partecipazione all'apertura. Alla chiusura con quel finale
+  arriva da sola, intera a ogni PG che incassa (chi incassa come per le ricompense, D251; per un regno chi la chiude,
+  D310), per la stessa via della chiusura di uno scontro e di «Dai EXP» (D502): `ricompense.dai_exp` (level up, risorse
+  piene, D431, la riga nel registro della plancia) e una riga `ricompensa` con `partecipazione_id` (colonna nuova),
+  così le novità dicono «+15% dalla missione «Il pane del re»» (`novita.origini_exp`, D504) e la lettura della sessione
+  la vede. Alla chiusura il Master parte dall'EXP del finale e la cambia (0 = nessuna), come le ricompense vere (D252).
+  Il resoconto ha `exp`.
+- **La missione offerta da un PNG.** Tabella `missione_offerta_png` (stato del tavolo, come le altre `missione_*`):
+  la missione, il PG, il PNG per id con il nome di allora, una nota, lo stato (aperta, accettata, rifiutata,
+  ritirata), l'ora del mondo, la partecipazione nata. Il Master la offre dall'editor («Offerta da un PNG», con la
+  storia delle offerte e «Offri di nuovo» dopo un rifiuto). Finché è aperta il PG conosce la missione (`_Lettore`), e
+  il giocatore la trova fra le «Offerte» con chi la offre, la nota, «Accetta» e «Rifiuta»; «Conosciute» non la
+  ripete. «Accetta» è «Me la prendo» (D280): per il PG o per il suo gruppo, con i limiti della missione e il
+  capogruppo che decide per il gruppo (D278). Non è l'offerta a due lati di D500 né la condivisione fra giocatori
+  (D267). `POST /api/missioni/{id}/offerte-png`, `POST /api/missioni/offerte-png/{oid}`.
+- **«Me la prendo» detto in chiaro** (T153): al posto della casella «per il mio gruppo», «Chi la fa?» con «Solo
+  Vesper» e «Tutto il mio gruppo: la missione è del gruppo, la fanno e la vedono tutti i membri». Vale anche per
+  «Accetta».
+- **Gli obiettivi aperti alla chiusura.** Nella finestra «Chiudi» ogni obiettivo ancora aperto ha la sua scelta:
+  «Non fatto» (resta così nella storia, di partenza), «Fatto» (si spunta prima di guardare le condizioni del finale),
+  «In una missione nuova». Gli spostati vanno in una missione nuova creata con `crea` («… (seguito)», stessa rarità,
+  livello e origine) come obiettivi del modello, con conteggio, segreto e reputazione; con «apri subito» (di partenza)
+  si apre per lo stesso titolare come la missione successiva (D259). Il resoconto ha `obiettivi_aperti`. Una
+  condizione del finale mandata altrove lascia il finale non pronto (409).
+- **Il datore nella riga** (N38): la riga di una missione in corso, in «Gioca» e nella scheda, dice «da Piero» (i
+  committenti dei finali che il PG vede, altrimenti l'origine se è una persona).
+- Test: `test_d509_missioni.py`, `frontend/tests/d509.test.ts`; `test_missioni_3.py` aggiornato (`offerte_png`
+  nell'elenco del PG).
+
+**Da confermare** (nessuna tocca i numeri delle regole):
+- *Gli obiettivi spostati vanno in una sola missione nuova*, non una per obiettivo («li sposta in una missione
+  nuova»). Alternativa: una missione per obiettivo. Costo: `_missione_nuova` in `app/missioni.py`, senza migrazione.
+- *La missione nuova si apre subito per lo stesso titolare* (una casella, di partenza accesa). Alternativa: solo la
+  definizione, aperta dal Master. Costo: il valore di partenza di `apri_nuova` (`ChiusuraIn`) e della casella in
+  `Chiusura` (`components/missioni/Pezzi.tsx`).
+- *Titolo, rarità, livello e origine della missione nuova* copiati dalla chiusa, il titolo con «(seguito)»; nessun
+  finale (l'avviso «nessun finale aperto» lo ricorda). Alternativa: chiederli nella finestra. Costo: `ChiusuraIn` e la
+  finestra, senza migrazione.
+- *L'EXP scelta alla chiusura vince su quella del finale* (come le ricompense vere, D252). Alternativa: l'EXP del
+  finale sempre, senza campo alla chiusura. Costo: un campo in `ChiusuraIn` e nella finestra.
+- *L'offerta aperta fa conoscere la missione* anche sopra una riga «non conosce» del Master: offrirla è un atto del
+  Master più nuovo. Alternativa: la riga vince. Costo: l'ordine di due controlli in `_Lettore.conosce_missione`.
+- *Dopo un rifiuto la missione non resta conosciuta* (se il PG non la conosceva per un'altra via). Alternativa:
+  resta fra le «Conosciute». Costo: scrivere una riga di visione al rifiuto, senza migrazione.
+- *Il Master vede il rifiuto nell'editor della missione* (la storia delle offerte), non come avviso del promemoria.
+  Alternativa: un avviso «offerta rifiutata» in `avvisi`. Costo: `avvisi` in `app/missioni.py` e un campo «vista».
+- *`missione_offerta_png` non è in `memo.STATO`*, come le altre tabelle `missione_*` (la scelta prudente:
+  scriverla rinnova la memoria del catalogo). Costo: una riga in `app/memo.py`.

@@ -218,6 +218,7 @@ def _ricompense(db: Session, numero: int, vista: _Vista) -> list[dict]:
         out.append({"id": r.id, "pg_id": r.pg_id, "pg": c.name if c else "?", "exp_pct": r.exp_pct,
                     "oggetto_id": r.oggetto_id, "oggetto": o.voce.nome if o else None, "quantita": r.quantita,
                     "scontro_id": r.scontro_id, "scontro": s.name if s else None, "incontro_id": r.incontro_id,
+                    "partecipazione_id": r.partecipazione_id,  # D509: l'EXP di una missione chiusa
                     "ora_gioco": r.ora_gioco})
     return out
 

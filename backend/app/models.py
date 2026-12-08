@@ -2554,6 +2554,7 @@ class MissioneFinale(Base):
         CheckConstraint("(committente_pg_id IS NOT NULL) + (committente_npc_id IS NOT NULL) + committente_mondo <= 1",
                         name="committente"),
         CheckConstraint("scadenza_s IS NULL OR scadenza_s >= 1", name="scadenza_s"),
+        CheckConstraint("exp_pct IS NULL OR exp_pct >= 0", name="exp_pct"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2580,6 +2581,9 @@ class MissioneFinale(Base):
     raggiunto_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     apre_missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
                                                          default=None, index=True)
+    # D509 (revisione 0123): l'EXP che il finale dà, intera, a ogni PG che incassa, in % di un livello (15 = 15 punti
+    # della barra); vuota = nessuna. Alla chiusura arriva da sola, con il level up (`ricompense.dai_exp`)
+    exp_pct: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class MissioneCondizione(Base):
@@ -2653,6 +2657,35 @@ class MissioneOfferta(Base):
     decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     nata_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
                                                 nullable=True, default=None, index=True)
+
+
+
+class MissioneOffertaPng(Base):
+    """**Una missione offerta a un PG da parte di un PNG** (D509, revisione 0123): uno stato della missione, «offerta
+    a». Il Master la offre al PG `a_pg_id` a nome del PNG `da_npc_id` (con il nome di allora, `da_nome`), con una nota.
+    Il giocatore la vede fra le «Offerte» con chi la offre: «Accetta» la prende come «Me la prendo» (D280, con i suoi
+    limiti: nasce `partecipazione_id`), «Rifiuta» la toglie dalle sue Offerte e il Master vede il rifiuto; il Master
+    la ritira o la offre di nuovo (una riga nuova: le vecchie restano come storia). Finché è aperta il PG conosce la
+    missione. Non è l'offerta a due lati di D500 (`offerta`) né la condivisione fra giocatori (`missione_offerta`).
+    `ora` = l'ora del mondo dell'offerta. Solo app/missioni.py la scrive."""
+    __tablename__ = "missione_offerta_png"
+    __table_args__ = (
+        CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    missione_id: Mapped[int] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), index=True)
+    a_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    da_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
+    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None)
 
 
 class MissioneReport(Base):
@@ -3557,6 +3590,9 @@ class Ricompensa(Base):
                                                    default=None, index=True)
     incontro_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"), nullable=True,
                                                     default=None, index=True)
+    # D509 (revisione 0123): la partecipazione chiusa da cui viene l'EXP (le novità dicono «dalla missione …»)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     exp_pct: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                    index=True)

@@ -85,6 +85,28 @@ export function testoRicompensa(r: Pick<Ricompensa, "testo" | "voce" | "rarita_n
     r.per_ciascuno ? "per ciascuno" : "una sola", r.durata_s ? `dura ${durataBreve(r.durata_s)}` : ""].filter(Boolean).join(" · ");
 }
 
+/** D509: l'EXP di un finale, «+15% EXP a ciascuno»; vuoto senza. */
+export function testoExp(pct: number | null | undefined): string {
+  return pct ? `+${String(pct).replace(".", ",")}% EXP a ciascuno` : "";
+}
+
+/** D509: il campo dell'EXP in % di un livello: vuoto = nessuna (null), un numero da 0 in su (la virgola vale come
+ *  punto), altrimenti undefined (non valido). */
+export function expDa(testo: string): number | null | undefined {
+  const t = testo.trim().replace(",", ".");
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 && n <= 100000 ? n : undefined;
+}
+
+/** N38, D509: chi ha dato la missione, per la riga: i committenti dei finali che si vedono, altrimenti l'origine se
+ *  è una persona (un PNG o un PG). Vuoto se è il Mondo o nessuno. */
+export function datore(m: Pick<Missione, "origine">, finali: Pick<Finale, "committente">[]): string {
+  const c = committenti(finali);
+  if (c) return c;
+  return m.origine.tipo === "npc" || m.origine.tipo === "pg" ? nomeEntita(m.origine) : "";
+}
+
 /** Una riga di reputazione nel riquadro «Che cosa è arrivato» (scelta 4281). `cambiata` falso: non è cambiata, e
  *  `note` dice perché. */
 export interface RigaReputazioneChiusura {
@@ -215,14 +237,16 @@ export interface VistaPg {
   inCorso: RigaPg[]; giudica: RigaPg[]; conosciute: Missione[];
   storia: { m: Missione | null; p: Partecipazione }[];
 }
-export function vistaPg(e: Pick<Elenco, "missioni" | "storico">, pgId: number): VistaPg {
+export function vistaPg(e: Pick<Elenco, "missioni" | "storico" | "offerte_png">, pgId: number): VistaPg {
   const v: VistaPg = { inCorso: [], giudica: [], conosciute: [], storia: [] };
+  // D509: una missione offerta da un PNG sta fra le Offerte, non fra le «Conosciute»
+  const offerte = new Set((e.offerte_png ?? []).filter((o) => o.a.id === pgId && o.stato === "aperta").map((o) => o.missione.id));
   for (const m of e.missioni) {
     for (const p of m.partecipazioni) {
       if (p.stato === "chiusa") v.storia.push({ m, p });
       else (ruoloDi(p, pgId) === "committente" ? v.giudica : v.inCorso).push({ m, p });
     }
-    if (m.partecipazioni.length === 0) v.conosciute.push(m);
+    if (m.partecipazioni.length === 0 && !offerte.has(m.id)) v.conosciute.push(m);
   }
   for (const p of e.storico ?? []) v.storia.push({ m: null, p });
   v.storia.sort((a, b) => (b.p.chiusa_ora ?? 0) - (a.p.chiusa_ora ?? 0) || b.p.id - a.p.id);

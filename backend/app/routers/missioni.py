@@ -24,6 +24,8 @@ una missione con una richiesta (D254) e condivide una missione a cui ha accesso 
   le offerte fra giocatori (D267; a un gruppo decide il capogruppo, D278);
 - `POST /api/missioni/partecipazioni/{pid}/report`: il titolare riferisce al PG committente (D279);
 - `POST /api/missioni/{id}/prendi`: il giocatore prende da sé una missione che conosce (D280);
+- `POST /api/missioni/{id}/offerte-png` (Master), `POST /api/missioni/offerte-png/{oid}`: la missione offerta a un PG
+  da parte di un PNG (D509), accettata («Me la prendo»), rifiutata o ritirata;
 - `POST /api/missioni/obiettivi`, `PATCH|DELETE /api/missioni/obiettivi/{oid}`: obiettivi del modello o di una
   partecipazione (spuntare, rivelare, contare);
 - `POST /api/missioni/finali`, `PATCH|DELETE /api/missioni/finali/{fid}`: finali, con condizioni, committente,
@@ -78,8 +80,10 @@ def elenco(pg_id: int | None = None, user: User = Depends(current_user), db: Ses
             raise _errore(e) from None
         return _maschera(db, user, pgs, {
             "missioni": MS.elenco(db, user, pgs), "offerte": MS.offerte(db, user, pgs),
+            "offerte_png": MS.offerte_png(db, user, pgs),
             "storico": MS.storico_per_giocatore(db, user, pgs), "ora_gioco": tempo.ora_di_gioco(db)})
-    out = {"missioni": MS.elenco(db, user), "offerte": MS.offerte(db, user), "ora_gioco": tempo.ora_di_gioco(db)}
+    out = {"missioni": MS.elenco(db, user), "offerte": MS.offerte(db, user),
+           "offerte_png": MS.offerte_png(db, user), "ora_gioco": tempo.ora_di_gioco(db)}
     if user.role == "master":
         out["avvisi"] = MS.avvisi(db)
         out["storico"] = MS.storico(db)
@@ -302,6 +306,43 @@ def prendi(mid: int, data: MS.PresaIn, user: User = Depends(current_user), db: S
         raise _errore(e) from None
     db.commit()
     return {**MS.dettaglio(db, user, mid), "partecipazione_id": p.id}
+
+
+@router.post("/{mid}/offerte-png", status_code=201, dependencies=master)
+def offri_da_png(mid: int, data: MS.OffertaPngIn, db: Session = Depends(get_db)):
+    """D509: il Master offre la missione a un PG da parte di un PNG (lo stato «offerta a»). Il PG la conosce finché è
+    aperta e la trova fra le Offerte. Ritorna la missione per il Master, con `offerta_png_id`."""
+    try:
+        o = MS.offri_da_png(db, MS.missione(db, mid), data)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return _missione_out(db, mid, offerta_png_id=o.id)
+
+
+class DecisioneOffertaPngIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    esito: Literal["accetta", "rifiuta", "ritira"]
+    per_gruppo: bool = False  # «accetta»: per il gruppo del PG, come «Me la prendo» (D278, D280)
+
+
+@router.post("/offerte-png/{oid}")
+def decidi_offerta_png(oid: int, data: DecisioneOffertaPngIn, user: User = Depends(current_user),
+                       db: Session = Depends(get_db)):
+    """D509: il giocatore del PG accetta (la prende come «Me la prendo», D280, con i suoi limiti) o rifiuta (esce
+    dalle sue Offerte, il Master vede il rifiuto); il Master ritira. Ritorna l'offerta."""
+    try:
+        o = MS._offerta_png(db, oid)
+        if data.esito == "accetta":
+            MS.accetta_offerta_png(db, user, o, data.per_gruppo)
+        elif data.esito == "rifiuta":
+            MS.rifiuta_offerta_png(db, user, o)
+        else:
+            MS.ritira_offerta_png(db, user, o)
+    except ERRORI as e:
+        raise _errore(e) from None
+    db.commit()
+    return MS._offerta_png_api(db, o)
 
 
 class DecisioneOffertaIn(BaseModel):

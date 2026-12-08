@@ -89,9 +89,11 @@ def dai_exp(db: Session, c: Character, pct: float, intestazione: str) -> dict:
 
 
 def registra_exp(db: Session, c: Character, pct: float, *, scontro_id: int | None = None,
-                 incontro_id: int | None = None, utente: int | None = None) -> Ricompensa:
-    r = Ricompensa(pg_id=c.id, scontro_id=scontro_id, incontro_id=incontro_id, exp_pct=float(pct),
-                   assegnata_da=utente, **_quando(db))
+                 incontro_id: int | None = None, partecipazione_id: int | None = None,
+                 utente: int | None = None) -> Ricompensa:
+    """La riga di ricompensa dell'EXP; `partecipazione_id` (D509) = viene dalla chiusura di una missione."""
+    r = Ricompensa(pg_id=c.id, scontro_id=scontro_id, incontro_id=incontro_id, partecipazione_id=partecipazione_id,
+                   exp_pct=float(pct), assegnata_da=utente, **_quando(db))
     db.add(r)
     return r
 

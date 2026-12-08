@@ -177,7 +177,7 @@ def origini_exp(db: Session, pg_id: int, dopo_at: str) -> list[str]:
     (app/ricompense.py): «+11% dallo scontro «Il ponte»», «+20% dal Master». Ciò che nessuna riga racconta (un numero
     corretto a mano) non si inventa: resta solo il cambio."""
     from . import libreria_forgia  # l'unico modulo che legge le voci della Forgia (gli incontri)
-    from .models import Ricompensa, Scontro
+    from .models import MissionePartecipazione, Ricompensa, Scontro
     righe = db.scalars(select(Ricompensa).where(Ricompensa.pg_id == pg_id, Ricompensa.exp_pct.is_not(None),
                                                 Ricompensa.at >= dopo_at).order_by(Ricompensa.id))
     somme: dict[str, float] = {}
@@ -188,6 +188,9 @@ def origini_exp(db: Session, pg_id: int, dopo_at: str) -> list[str]:
         elif r.incontro_id is not None:
             e = libreria_forgia.voce(db, r.incontro_id)
             da = f"dall'incontro «{e.name}»" if e is not None and e.name else "da un incontro"
+        elif r.partecipazione_id is not None:  # D509: l'EXP del finale di una missione
+            p = db.get(MissionePartecipazione, r.partecipazione_id)
+            da = f"dalla missione «{p.missione_titolo}»" if p is not None and p.missione_titolo else "da una missione"
         else:
             da = "dal Master"
         somme[da] = somme.get(da, 0.0) + float(r.exp_pct or 0)
