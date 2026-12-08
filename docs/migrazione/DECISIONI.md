@@ -8337,3 +8337,18 @@ seggi). La Forgia non ha ancora un selettore dei PNG nel wizard dell'incontro: i
   scala. Costo: `risorse.della_scala`, senza migrazione (il CHECK resta largo).
 - *`guida` è separata da `capo`* (il capo resta uno solo). Alternativa: guida = capo. Costo: `organizzazioni` e una
   migrazione che toglie la colonna.
+
+## D514 — Studio: i preset dei PNG sul modello a entità e le abilità di contesto
+
+L'autore (08/12): «Il sistema di preset è stato pensato pre migrazione, andrebbe ripensato ora con un entity model al
+fine di rendere anche generabile delle skill di contesto…». Vincolo: viaggio, luna e distanze restano contratti della
+mappa, non vincolanti (D510).
+
+**Solo uno studio: nessun codice è cambiato.** Lo studio è [STUDIO_PRESET_PNG.md](STUDIO_PRESET_PNG.md): lo stato
+attuale (i preset YAML di `backend/png/`, chi li usa, nove punti ancora per nome), il preset come voce del catalogo
+che compone per id abilità, oggetti, status e tabelle di generazione e che si applica per **ambito** (razza, regno,
+tipo di possedimento, possedimento, contesto; domani i pezzi della mappa, come colonne in più), le abilità di contesto
+come concessioni di fonti nuove (organizzazione, rango, possedimento, contesto), il percorso di migrazione (i preset
+sono catalogo e si costruiscono nel seme; le schede già nate non si convertono, D59), la stima nel tempo della
+sessione (6,5–9 ore in tre blocchi) e dodici domande per l'autore (§7: cinque di regola, sette di modello), ognuna con
+la raccomandazione. Nessuna scelta presa: si aspettano le risposte.
