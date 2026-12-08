@@ -44,7 +44,7 @@ from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
-from .. import presenti, visione
+from .. import png_nomi, presenti, visione
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -361,6 +361,27 @@ def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
     return visione.vista_scontro(db, state, pg, set(_propri(state, cid))) if pg is not None else None
 
 
+def png_in_campo(state: dict) -> list[int]:
+    """Gli id dei PNG dell'archivio che combattono nello scontro (`npc:ID`, D508)."""
+    out = []
+    for c in (state.get("combattenti") or {}).values():
+        rif = str(c.get("rif") or "")
+        if rif.startswith("npc:") and rif[4:].isdigit():
+            out.append(int(rif[4:]))
+    return out
+
+
+def nomi_noti(db: Session, state: dict, pg: Character | None, *xs):
+    """**D511: lo scontro con i nomi dei PNG che il PG con cui si guarda conosce** (app/png_nomi.py, D508): i
+    combattenti e ogni riga che li nomina («Merrow (Merren)», «????» se non ne conosce nessuno). Senza PG (uno
+    spettatore) il nome di sempre. Ritorna gli `xs` mascherati."""
+    if pg is None:
+        return xs if len(xs) != 1 else xs[0]
+    nomi, npcs = png_nomi.Nomi(db, pg), png_in_campo(state)
+    out = tuple(nomi.maschera(x, testi=npcs) if x is not None else None for x in xs)
+    return out if len(out) != 1 else out[0]
+
+
 def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: str | None = None,
         guarda_pg: int | None = None, state: dict | None = None) -> dict:
     """Lo scontro per chi legge. Solo il Master riceve gli status nascosti e le righe di registro che li nominano
@@ -386,6 +407,9 @@ def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: s
         result = {**result, "eventi": E.righe(result.get("eventi") or [], master, vista),
                   "passi": E.passi(result, vista)}
         result.pop("passi_vista", None)
+    if not master:  # D511: i PNG con i nomi che conosce il PG con cui si guarda
+        oss = come_pg if come_pg is not None else _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None
+        st, result = nomi_noti(db, state, oss, st, result)
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
             "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
@@ -795,10 +819,12 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
         avviso = f"{ex} L'anteprima vale come se potesse."
     # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima; chi agisce legge
     # ciò che vede (D354): la vita dei bersagli, i passi e le soglie che dicono i loro valori
-    vista, _ = guarda(db, state, user, data.attore)
+    vista, chi = guarda(db, state, user, data.attore)
     p = {**p, "eventi": E.righe(p.get("eventi") or [], user.role == "master", vista), "passi": E.passi(p, vista),
          "richieste": E.richieste(p.get("richieste") or [], vista)}
     p.pop("passi_vista", None)
+    if user.role != "master":  # D511: i PNG con i nomi che conosce chi agisce
+        p = nomi_noti(db, state, _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None, p)
     return {**p, "paradigma": USO.per_anteprima(par) if par else None, **({"avviso": avviso} if avviso else {})}
 
 

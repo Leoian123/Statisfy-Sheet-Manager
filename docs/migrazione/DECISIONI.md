@@ -8337,3 +8337,60 @@ seggi). La Forgia non ha ancora un selettore dei PNG nel wizard dell'incontro: i
   scala. Costo: `risorse.della_scala`, senza migrazione (il CHECK resta largo).
 - *`guida` è separata da `capo`* (il capo resta uno solo). Alternativa: guida = capo. Costo: `organizzazioni` e una
   migrazione che toglie la colonna.
+
+## D511 — Il nome noto ovunque, «Status finito» che parla, le ore del Registro
+
+Dai punti aperti della notte dell'8 dicembre (`notte-8-dicembre.md`, «Non ancora fatto»): il nome di un PNG che il
+giocatore conosce (D508) non arrivava nello scontro, nel gesto, nel diario, nelle novità e nelle pagine dei regni;
+«Status finito» non diceva che cosa torna (D503, D504); le righe dello scontro nel Registro mostravano l'ora vera
+(D504: ora del mondo, ora vera al passaggio del mouse).
+
+**Fatto l'8/12 nel worktree `np-nome`. Nessuna revisione** (la 0126 non serve: `log_gioco` sta nel JSON `combat`).
+
+- **Un pezzo solo per il nome noto** (`app/png_nomi.py`, `Nomi`): `maschera(x, testi=…)` ora sa anche i testi. Gli
+  oggetti {tipo: npc|png, id, nome} prendono il nome noto per id, come prima; con `testi` (i PNG che l'uscita
+  nomina) in ogni testo il nome di sempre diventa quello noto (`sostituzioni`, a parole intere, come
+  `regni.maschera` per i regni nascosti). `citati(x)` trova i PNG che un'uscita indica per id. La visione del PG si
+  legge solo quando serve (`Nomi.lettore` pigro): una scheda senza PNG non la legge. Il Master vede il nome di sempre.
+- **Lo scontro** (`routers/scontri.py`, `nomi_noti`): la lettura del giocatore (e del Master con «guarda come»),
+  l'azione e l'anteprima: i combattenti PNG (`npc:ID`) e ogni riga del registro, del risultato e dei passi.
+- **Il gesto** (`gesto.nomi_noti`): la lista delle entità (i bersagli PNG), la stima, l'applicazione e le righe
+  scritte nel registro della plancia di chi agisce e di ogni PG bersaglio, ciascuno con i nomi che conosce lui.
+- **Il diario**: il racconto della sessione (`racconto._Vista.nome` e l'esito dei gesti). Gli allegati «persona» del
+  diario passavano già dalla mappa dei legami (D508).
+- **Le novità**: la scheda del giocatore (`serialize.character_out`) nomina i PNG con il nome noto (la reputazione
+  verso un PNG, `bersaglio` e `target`; chi ha dato uno status), e così le novità che ne nascono; anche le
+  organizzazioni della lettura delle novità (`routers/novita._adesso`) e `GET /api/reputazione/pg/{id}`.
+- **Le pagine dei regni del giocatore** (`regni.pubblico`, `regni.del_pg`): chi siede in un seggio, l'amministratore
+  dei suoi possedimenti, il titolare dei vassalli, il signore.
+- **«Status finito» dice che cosa torna** (`novita.cosa_fa`): una voce di «status» e «maledizioni» ricorda nella
+  istantanea ciò che fa (`[nome, valore, [righe]]`): gli effetti in numeri (D503, «DEX −5»), i comportamenti con il
+  testo del catalogo (`catalogo.FLAGS`, «Salta il turno»; «valore» diventa l'intensità), l'abilità limitata e ciò che
+  concede. Quando sparisce: «Status finito: «Indebolito» — non più: DEX −5, Salta il turno». Non è un valore: se
+  cambia non fa una novità. Un'istantanea di prima non lo ha: la novità resta com'era.
+- **Le ore del Registro.** `rules.add_log` tiene `combat.log_gioco`, parallelo a `log` dalla fine come `log_at`; la
+  riga nuova ha un segnaposto (`ORA_GIOCO_DA_SCRIVERE`) che il salvataggio sostituisce con il presente del PG
+  (`presenti._ora_del_mondo_nel_registro`, un `before_flush` come D263: chiunque scriva una riga la riceve). La riga
+  dello scontro nel Registro mostra l'ora del mondo e, al passaggio, la data del mondo e l'ora vera
+  (`oraMostrata`, come i tiri); le righe di prima mostrano l'ora vera.
+- Test: `test_d511_nomi_e_novita.py`, `frontend/tests/d511.test.ts`.
+
+**Lasciato.** Le righe che lo scontro scrive nel registro della plancia di un PG al salvataggio, e i testi già
+salvati (le note del registro, gli allegati del diario, le novità già scritte), restano con il nome di allora. Il
+journal (le pagine del diario) non ha nomi di PNG fuori dagli allegati. Il wizard dell'incontro non ha ancora il
+selettore dei PNG.
+
+**Da confermare:**
+- *I nomi nei testi si cambiano per nome* (a parole intere, solo per i PNG che l'uscita nomina), come
+  `regni.maschera`: un testo già scritto non ha gli id. Un nome che due PNG dello stesso testo portano e che il PG
+  conosce in modi diversi resta com'è. Alternativa: righe di registro con i riferimenti per id (`{npc:ID}`) risolte
+  alla lettura. Costo: il motore (`engine`, `Ctx.log`) e le letture; senza migrazione.
+- *Il Master vede il nome di sempre* nelle stesse uscite (non «Merren (Merrow)»), come le rotte di D508 che lo
+  lasciano «com'è». Alternativa: `Nomi(master=True)`. Costo: una riga per uscita.
+- *Le righe del registro della plancia prendono il nome noto quando si scrivono* (la riga è una fotografia, come
+  l'allegato del diario). Alternativa: rimascherarle alla lettura con i PNG dello scontro. Costo: `character_out`.
+- *«Status finito» dice «non più: …»* con gli effetti com'erano, invece di invertirli («DEX +5 torna»): un effetto in
+  percentuale o un comportamento non si inverte a parole. Alternativa: «torna: …» con il segno invertito per le
+  righe in numeri. Costo: `novita.cosa_fa`.
+- *L'ora del mondo di una riga è il presente del PG al salvataggio* (non all'istante della riga, che `add_log` non
+  sa). Alternativa: passare il database ad `add_log`. Costo: ogni chiamante (una decina), senza migrazione.

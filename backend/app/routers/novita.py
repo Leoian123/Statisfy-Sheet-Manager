@@ -33,7 +33,9 @@ def _adesso(db: Session, user: User, pg_id: int) -> dict:
     c = pg_visibile(db, user, pg_id)
     scheda = character_out(c, master=False)
     # D504: anche le organizzazioni del PG, come le legge il giocatore (GET /api/organizzazioni/pg/{id})
-    scheda["organizzazioni"] = RG.maschera(OR.del_pg(db, c), RG.ignoti_a(db, [c]))
+    # D511: con i PNG che il PG conosce, come la rotta (app/png_nomi.py); la scheda li ha già (`character_out`)
+    from .. import png_nomi
+    scheda["organizzazioni"] = png_nomi.Nomi(db, c).maschera(RG.maschera(OR.del_pg(db, c), RG.ignoti_a(db, [c])))
     return NV.istantanea(scheda, missioni_del_pg(pg_id=c.id, user=user, db=db))
 
 

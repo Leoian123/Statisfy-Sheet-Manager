@@ -30,7 +30,7 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import calendari, regole, sessioni, tempo, visione
+from . import calendari, png_nomi, regole, sessioni, tempo, visione
 from . import pg_abilita as PA
 from . import uso as USO
 from . import status as ST
@@ -66,6 +66,8 @@ class _Vista:
             self.miei = {c.id for c in mie}
         self.user = user
         self.lettore = visione.Lettore(db, oss) if oss is not None and not self.master else None
+        # D511: i PNG con i nomi che il PG con cui guarda conosce (app/png_nomi.py, D508)
+        self.nomi = png_nomi.Nomi(db, oss) if self.lettore is not None else None
         self.presenti: set[int] = set()  # D423: i PG al tavolo nella sessione, se uno dei miei c'era
 
     def al_tavolo(self, db: Session, numero: int) -> None:
@@ -94,7 +96,14 @@ class _Vista:
             return SI.nome_di(p)
         if self.lettore is None or self.lettore.grado(p, "") < visione.ESISTE:
             return QUALCUNO
+        if isinstance(p, Npc) and self.nomi is not None:
+            return self.nomi(p)
         return SI.nome_di(p)
+
+    def testo(self, t: str, *ps) -> str:
+        """D511: un testo scritto allora (l'esito di un gesto) con i PNG `ps` come li conosce chi legge."""
+        npcs = [p.id for p in ps if isinstance(p, Npc)]
+        return self.nomi.maschera(t, testi=npcs) if self.nomi is not None and npcs and t else t
 
 
 def _portatore_uso(db: Session, u: UsoAbilita):
@@ -133,7 +142,7 @@ def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
                     "abilita": vista.abilita(chi, nome) if solo_presente else nome,
                     "bersagli": [vista.nome(p) if b.get("nome") is None else str(b["nome"])
                                  for p, b in zip(su, u.bersagli or [])],
-                    "esito": "" if solo_presente else (u.esito or ""),
+                    "esito": "" if solo_presente else vista.testo(u.esito or "", chi, *su),
                     **({"presente": True} if solo_presente else {})})
     return out
 
