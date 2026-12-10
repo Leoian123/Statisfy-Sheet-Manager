@@ -32,7 +32,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Un incantesimo appartiene a una o più sfere, per id; etichette e tipi di danno si derivano dalle sfere. Il grado richiesto in una sfera resta vuoto («non stimato») e «può comprendere questo incantesimo?» risponde sempre sì (D3, D10). — test: `test_passo7a.py::test_spell_mechanics_are_saved_by_reference`, `test_passo7c.py::test_forge_no_longer_blocks_or_forces_on_missing_spheres`
 - Un miracolo è strutturalmente un incantesimo: punta al suo dio per id, e lo concede il dio. Solo il miracolo ha la potenza, che dipende da Fede e grado (D16, D67). Vedi miracoli. — test: `test_passo7a.py::test_a_miracle_always_has_its_god_and_only_it_has_power`
 - La Fede non è un costo né un requisito; il costo di un miracolo si imposta alla creazione (una risorsa qualsiasi o nessuna) (D16). — test: `test_passo7d.py::test_forge_miracle_has_no_requirements_and_saves_a_and_b`
-- Crescono per gradi e cicli solo skill (comprese le conoscenze di sfera), incantesimi e miracoli; abilità passive e attive non hanno grado né percentuale (D2, D87). — test: nessuno
+- Crescono per gradi e cicli solo skill (comprese le conoscenze di sfera), incantesimi e miracoli; abilità passive e attive non hanno grado né percentuale (D2, D87). — test: `test_regole_abilita.py::test_only_skills_spells_and_miracles_grow_passive_and_active_do_not`; per «né grado né percentuale» `test_regole_abilita.py::test_a_passive_or_active_ability_has_no_grade_nor_percentage` (fallimento atteso: vedi «Da fare nel programma»)
 
 ### Albero e genitori
 
@@ -53,7 +53,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ### Ciclo e padronanza
 
-- Un'istanza sale fino a X; arrivare a X chiude un ciclo. I cicli si ripetono senza numero massimo (D2). — test: nessuno per l'assenza di un massimo
+- Un'istanza sale fino a X; arrivare a X chiude un ciclo. I cicli si ripetono senza numero massimo (D2). — test: `test_regole_abilita.py::test_cycles_repeat_without_a_maximum`
 - Un nodo è padroneggiato quando è a grado X. È l'unica condizione che le regole usano per combinare nodi e chiudere un ciclo (D10). — test: `test_passo7c.py::test_mastery_is_literal_current_grade_at_x`
 - Chiuso il ciclo, il nodo resta a X, padroneggiato per sempre: un ciclo non riporta mai indietro il grado (D62). — test: `test_d61_d73.py::test_closing_a_cycle_keeps_the_instance_at_x_and_each_instance_has_its_own_passive`
 - Un livello concesso da una fonte non chiude cicli e non porta specializzazioni né varianti: nascono solo sull'istanza personale (D89). Vedi scambio di progresso. — test: `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`
@@ -121,7 +121,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 - **Descrivere, non enumerare.** I pezzi sono: abilità passiva, abilità attiva, status, condizione, innesco, modificatore, durata, concessione, formula. Ogni contenuto è una loro combinazione; nessun comportamento dipende dal nome, dal tipo o dalla categoria di un'abilità (D119). — test: `test_d83.py::test_the_question_is_about_abilities_never_classes_or_names`, `test_passo7c.py::test_engine_keys_abilities_by_id_not_by_name`
 - Se e quanto a lungo un'abilità continua ad agire dopo l'uso lo scrive la sua meccanica: durata, ricarica, usi. Lo decide chi la crea (D119). — test: `test_d113_d.py::test_a_shield_with_a_3_turn_cooldown_comes_back_after_its_cooldown`, `test_d113_d.py::test_a_shield_without_a_cooldown_is_whole_again_at_the_next_hit`
-- Lo stesso concetto si può descrivere in più modi validi (uno status di un turno, uno status con la sua durata e una passiva, una skill il cui grado alza il blocco); il sistema non sceglie (D119). — test: nessuno
+- Lo stesso concetto si può descrivere in più modi validi (uno status di un turno, uno status con la sua durata e una passiva, una skill il cui grado alza il blocco); il sistema non sceglie (D119). — test: nessuno (criterio)
 - Uno status che la meccanica applica è un'applicazione nella forma comune di ogni veicolo: status per id, durata, stack, intensità, probabilità (D4, D131). Vedi status. — test: `test_d4_d41_d131.py::test_the_application_of_an_ability_is_the_shape_of_every_application`
 - Un'abilità passiva può rendere immuni a degli status, indicati per id nel suo dato (D4, D41, D121). Vedi status. — test: `test_d4_d41_d131.py::test_immunity_is_a_passive_behaviour_with_a_list_of_statuses_as_its_datum`
 - La meccanica fa riferimento a sfere, status, abilità e statistiche per id (D1, D2). — test: `test_passo7c.py::test_stored_mechanics_hold_only_references`, `test_passo7c.py::test_summon_and_stat_change_reach_the_engine_by_id`
@@ -168,11 +168,16 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Da fare nel programma
 
-- Niente, per ora.
+- Abilità passive e attive accettano ancora un grado e una percentuale: il Master le dà a un grado e ne corregge grado e percentuale (D2, D87 dicono che non ne hanno). Il test è segnato come fallimento atteso: `test_regole_abilita.py::test_a_passive_or_active_ability_has_no_grade_nor_percentage`.
 
 ## Regole senza test
 
-- Abilità passive e attive non hanno grado né percentuale; crescono solo skill, incantesimi e miracoli (D2, D87).
-- I cicli si ripetono senza numero massimo (D2).
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Solo contratto, nessun test possibile
+
+- Sintesi di due rami: proposta solo con due rami a X, decisa dal Master, grado di partenza uguale alla somma dei due rami (D99). Nel programma c'è solo lo schema dei più genitori, che è provato.
+
+### Criterio, nessun test diretto
+
 - Lo stesso concetto si descrive in più modi, e il sistema non ne impone uno (D119).
-- Sintesi di due rami: proposta solo con due rami a X, decisa dal Master, grado di partenza uguale alla somma dei due rami (D99) — solo lo schema dei più genitori è provato.

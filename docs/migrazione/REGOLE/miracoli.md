@@ -66,7 +66,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Un miracolo che usa la base `potenza` non si salva senza `a` e `b`: nessun numero si inventa (D16). — test: `test_passo7d.py::test_power_base_only_in_miracles_and_needs_both_numbers`, `test_passo7d.py::test_forge_miracle_has_no_requirements_and_saves_a_and_b`
 - Nessun moltiplicatore generico di chi invoca: un miracolo non usa il moltiplicatore magico o fisico né le basi «incantesimo» e «arma» (D27). — test: `test_passo7d.py::test_power_base_only_in_miracles_and_needs_both_numbers`, `test_passo7d.py::test_engine_uses_power_and_nothing_else`, `test_forge.py::test_spell_and_miracle_assignment`
 - La Fede scala solo ciò che usa la base `potenza`: durate e conteggi («Azione extra» +1) restano numeri fissi (D27). — test: `test_passo7d.py::test_counts_do_not_scale_and_the_old_multiplier_is_gone`
-- I modificatori del bersaglio (resistenze, difese) si applicano come per ogni altro effetto (D27). Vedi modificatori. — test: nessuno specifico per i miracoli
+- I modificatori del bersaglio (resistenze, difese) si applicano come per ogni altro effetto (D27). Vedi modificatori. — test: `test_regole_miracoli.py::test_target_resistances_apply_to_a_miracle_as_to_any_other_effect`
 - Un modello della Forgia convertito in miracolo non cambia effetto: il valore principale `V` diventa `a = V`, `b = V / 100`, effetto al 100%; ogni altro valore `Vi` diventa la percentuale `Vi / V`; durate e conteggi restano fissi (D27). — test: `test_passo7d.py::test_template_conversion_keeps_the_effect`
 
 ### Modificatori e favore del dio
@@ -82,7 +82,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il costo di un miracolo si imposta alla creazione: una risorsa qualsiasi del catalogo, o nessuna (D16). — test: `test_passo7d.py::test_forge_miracle_has_no_requirements_and_saves_a_and_b`
 - La Fede non è fra le risorse né fra i costi: un costo in Fede viene rifiutato (D16). — test: `test_risorse.py::test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost`
 - I modelli dei miracoli della Forgia non hanno un costo predefinito (D16). — test: `test_risorse.py::test_mech_costs_refer_to_catalog_resources_and_fede_is_not_a_cost`
-- Costo, ricarica e usi sono proprietà dell'abilità, come per ogni abilità (D16, D73, D86). Vedi abilità.
+- Costo, ricarica e usi sono proprietà dell'abilità, come per ogni abilità (D16, D73, D86). Vedi abilità. — test: `test_regole_miracoli.py::test_cost_cooldown_and_uses_are_properties_of_a_miracle_too`
 
 ## Come un personaggio riceve un miracolo
 
@@ -91,7 +91,7 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 - Il wizard dei miracoli della Forgia resta aperto ai giocatori, ma produce una richiesta, non una definizione (D16). — test: `test_passo7d.py::test_player_forge_wizard_sends_a_miracle_request`
 - Finché la richiesta non è accettata il miracolo non esiste: né nel catalogo né sul personaggio (D16). — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
 - Il decisore accetta, rifiuta o accetta modificato: è il dio a confezionare il miracolo, e può cambiarne dio, nome e numeri (D16). Il terzo esito vale per ogni richiesta: vedi richieste. — test: `test_passo7d.py::test_miracle_request_exists_only_when_accepted_even_modified`
-- Il sistema non valuta se una via narrativa è legittima: giudica il decisore (D16). — test: nessuno
+- Il sistema non valuta se una via narrativa è legittima: giudica il decisore (D16). — test: nessuno (regola di lavoro)
 - Un miracolo arriva anche come ogni abilità: il Master lo dà a mano, o una fonte lo concede a un grado (D80, D81, D137). Vedi fonti e concessioni. — test: `test_passo7d.py::test_sheet_shows_the_power_with_the_bearer_faith`, `test_d137.py::test_a_bound_grant_of_a_god_comes_with_devotion_and_goes_with_it` (il dio concede «Cura» al grado 2)
 - Un dio può concedere il miracolo di un altro dio: il miracolo resta del suo dio, e da lui viene il suo tipo di danno (D16, D145). Vedi fonti e concessioni, «Dei e devozione». — test: `test_d145_d151.py::test_a_god_can_grant_the_miracle_of_another_god`
 
@@ -117,6 +117,8 @@ Fuori da questo file: che cos'è un'abilità, istanza, gradi, cicli, specializza
 
 ## Regole senza test
 
-- I modificatori del bersaglio (resistenze, difese) si applicano agli effetti di un miracolo come a ogni altro (D27): nessun test specifico per i miracoli.
-- Il sistema non valuta se una via narrativa per un miracolo è legittima (D16).
-- Costo, ricarica e usi come proprietà dell'abilità (D16, D73, D86): provati in abilità, non sui miracoli.
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Regola di lavoro
+
+- Il sistema non valuta se una via narrativa per un miracolo è legittima: giudica il decisore (D16).

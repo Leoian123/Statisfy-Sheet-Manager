@@ -45,7 +45,7 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 - Il blocco è agire a un grado più basso del proprio: è uno status applicato dal Master, con la sua durata, che imposta il grado usabile di un'abilità. Non è una concessione: una concessione non abbassa mai un'abilità (D88, D89). Vedi status. — test: `test_d88_d90.py::test_block_sword_viii_at_iii_and_sword_v_20_at_iii`
 - Finché il blocco vale il personaggio usa l'abilità a quel grado; la scheda mostra quel grado e la barra personale non si vede. Finito il blocco l'abilità torna al suo grado (D89). — test: `test_d88_d90.py::test_block_sword_viii_at_iii_and_sword_v_20_at_iii`
 - L'istanza personale non si tocca: tiene grado, percentuale e cicli (D89). — test: `test_d88_d90.py::test_block_sword_viii_at_iii_and_sword_v_20_at_iii`
-- Le specializzazioni dell'abilità bloccata restano, con ciò che concedono (D89, D112). — test: nessuno
+- Le specializzazioni dell'abilità bloccata restano, con ciò che concedono (D89, D112). — test: `test_regole_scambio.py::test_the_specializations_of_a_blocked_ability_stay_with_what_they_grant`
 - Il progresso dato durante il blocco si matura al grado bloccato: chi è costretto ad agire da novizio apprende da novizio (D89). Esempi: Spada VIII 0% bloccata al III, dato 10% → VIII, 0,95%; Spada V 20% bloccata al III, dato 50% → V, 39,5%; per 1% reale al grado VIII agendo al III servono 10,5 punti. — test: `test_d88_d90.py::test_block_sword_viii_at_iii_and_sword_v_20_at_iii`, `test_d88_d90.py::test_the_weight_of_a_grade_and_the_exchange_are_one_function`
 - **Blocco di un'abilità a X.** Sull'abilità stessa non c'è progresso da ridurre; l'effetto può estendersi ai rami che ne discendono, a qualsiasi profondità. Lo decide il Master quando applica il blocco, con un moltiplicatore del progresso dei rami salvato sull'istanza dello status: 1 = nessun effetto, 0 = rami bloccati. Nessuna formula automatica (D89). — test: `test_d88_d90.py::test_branches_of_a_blocked_mastered_skill_are_slowed_or_stopped`
 - Esempio: Spada X bloccata al III, rami a 0,5; su «Spada: Iaido» al grado IV, dato 10% → vale 5%. Con i rami a 0 l'avanzamento non produce nulla e il Master viene avvisato (D89). — test: `test_d88_d90.py::test_branches_of_a_blocked_mastered_skill_are_slowed_or_stopped`
@@ -103,7 +103,7 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 ## Nessuna ricompensa va sprecata
 
 - Un giocatore non è mai penalizzato, né perde qualcosa, perché il programma non sa come applicare ciò che ha ricevuto: quando una concessione non può valere alla lettera se ne converte il valore in qualcosa di utile (insight, salita, nuovo percorso, eccesso che passa) (D88, D91, D92, D93). — test: `test_d91_d95.py::test_whoever_had_the_ability_never_ends_below_or_level_with_who_did_not`, `test_d91_d95.py::test_progress_beyond_x_flows_to_a_new_instance`
-- Se emerge un altro caso in cui una ricompensa andrebbe persa o peggiorerebbe il personaggio, non si scarta e non si applica comunque: si segnala all'autore (D88). — test: nessuno
+- Se emerge un altro caso in cui una ricompensa andrebbe persa o peggiorerebbe il personaggio, non si scarta e non si applica comunque: si segnala all'autore (D88). — test: nessuno (regola di lavoro)
 
 ## Notizie al Master
 
@@ -119,5 +119,8 @@ Nessuna voce.
 
 ## Regole senza test
 
-- Le specializzazioni di un'abilità bloccata restano, con ciò che concedono (D89, D112).
-- Un nuovo caso in cui una ricompensa andrebbe persa si segnala all'autore (D88): è una regola di lavoro, non del programma.
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Regola di lavoro
+
+- Un nuovo caso in cui una ricompensa andrebbe persa si segnala all'autore (D88).

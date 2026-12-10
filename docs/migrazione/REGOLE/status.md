@@ -14,7 +14,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 - I nomi si confrontano ignorando maiuscole, accenti e spazi doppi: «veleno» è il Veleno del catalogo (D44). — test: `test_status.py::test_names_become_ids_in_one_place`
 - Nel motore circolano solo id; il nome serve solo a mostrare (D4). — test: `test_status.py::test_names_become_ids_in_one_place`
 - Nessun comportamento dipende dal nome di uno status o di una famiglia: il motore legge flag e righe (D4, D119, D122). — test: `test_status.py::test_engine_reads_flags_and_category_never_names`
-- Uno status non è un'etichetta come `#Vis` o `#Proiettile`: un'etichetta è una voce del catalogo (una sfera, un dio o un'etichetta, D368) che descrive un'abilità; uno status è una condizione su un portatore (D4). — test: nessuno
+- Uno status non è un'etichetta come `#Vis` o `#Proiettile`: un'etichetta è una voce del catalogo (una sfera, un dio o un'etichetta, D368) che descrive un'abilità; uno status è una condizione su un portatore (D4). — test: `test_regole_status.py::test_a_status_is_not_a_label`
 - Uno status è un effetto in corso, con una durata, che agisce finché dura (D113). Vedi tempo e durate.
 
 ### Definizione e istanza
@@ -72,7 +72,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 ### Status come fonte
 
 - Uno status può anche concedere abilità, una o più («Campione degli Dei» concede «Smite»), per la sua durata, con le regole di ogni concessione: vincolata o no, limite di consegne, progresso maturato (D81, D113). Vedi fonti e concessioni. — test: `test_d81.py::test_a_status_grants_an_ability_for_its_duration`, `test_d113_a.py::test_a_status_grants_an_active_and_a_passive_with_the_rules_of_every_grant`
-- Criterio: ciò che accade da solo a chi porta lo status è un effetto dello status; ciò che il personaggio possiede o usa è un'abilità concessa (D113). — test: nessuno
+- Criterio: ciò che accade da solo a chi porta lo status è un effetto dello status; ciò che il personaggio possiede o usa è un'abilità concessa (D113). — test: nessuno (criterio)
 - Ogni volta che uno status arriva su un portatore che non lo aveva consegna di nuovo ciò che concede «una volta», salvo un limite di consegne dichiarato sulla singola concessione; l'editor avvisa per uno status senza limite (D90). — test: `test_d88_d90.py::test_snake_bite_delivers_poison_again_at_every_new_application`, `test_d88_d90.py::test_trance_delivers_once_and_then_neither_delivery_nor_insight`, `test_d88_d90.py::test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuses`
 - Il **blocco** è uno status applicato dal Master che limita un'abilità a un grado più basso, con un moltiplicatore per il progresso dei rami (D89). Vedi scambio di progresso. — test: `test_d88_d90.py::test_block_sword_viii_at_iii_and_sword_v_20_at_iii`, `test_d88_d90.py::test_branches_of_a_blocked_mastered_skill_are_slowed_or_stopped`
 
@@ -89,7 +89,7 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 - «Veleno forte» deriva da «Veleno». Eredita flag, righe e concessioni del genitore e i campi lasciati vuoti; può aggiungere o rafforzare, e salva solo le differenze (D4). — test: `test_status.py::test_derived_status_inherits_through_the_whole_chain`, `test_passo8.py::test_a_derived_status_inherits_the_modifiers_of_its_parent`, `test_d81.py::test_status_grants_follow_the_definition_the_parent_and_the_chain`
 - Per il motore un derivato è anche il suo genitore; la catena si risale in un'unica funzione. Cure, rimozioni e immunità seguono la derivazione, senza eccezioni (D4). — test: `test_status.py::test_derived_status_inherits_through_the_whole_chain`, `test_d4_d41_d131.py::test_immunity_to_the_derivative_does_not_cover_the_parent`
-- Creare un derivato è l'unico modo di avere una variante di uno status: non si altera l'applicazione dentro l'incantesimo (D4). — test: nessuno
+- Creare un derivato è l'unico modo di avere una variante di uno status: non si altera l'applicazione dentro l'incantesimo (D4). — test: `test_regole_status.py::test_a_variant_of_a_status_is_only_a_derivative`
 - Uno status può avere più genitori, e li eredita tutti senza contare due volte un antenato comune (D122). — test: `test_d120_d122.py::test_multiple_parents_inherit_flags_and_rows_and_never_loop`
 
 ## Immunità
@@ -140,12 +140,12 @@ Fuori da questo file: durate e tempo (secondi, perenne, «finché l'origine lo m
 
 - **Danno e cura a turno** (Veleno, Bruciatura, Sanguinamento, Rigenerazione) agiscono per il tempo trascorso, anche fuori dagli scontri, fino alla scadenza: 3 turni rimasti = 3 scatti. Il risultato non dipende da come si divide il tempo (D39, D48). — test: `test_passo6c2.py::test_poison_acts_once_for_every_turn_that_passes_until_it_expires`, `test_passo6c2.py::test_result_does_not_depend_on_how_time_is_split`
 - Il danno a turno ha il suo tipo e le resistenze vi si applicano; il danno puro è una scelta esplicita, mai il valore predefinito. Un danno a turno senza tipo non agisce (D127). — test: `test_d127_d130.py::test_a_burning_aura_is_reduced_by_fire_resistance_and_a_pure_one_is_not`, `test_d127_d130.py::test_a_tick_without_type_does_not_act_and_the_master_reads_why`
-- Il danno inflitto da uno status è danno vero: togliere lo status non lo restituisce. Se uno status deve restituire qualcosa quando finisce, lo scrive la sua meccanica (D70). — test: nessuno
+- Il danno inflitto da uno status è danno vero: togliere lo status non lo restituisce. Se uno status deve restituire qualcosa quando finisce, lo scrive la sua meccanica (D70). — test: `test_regole_status.py::test_the_damage_of_a_status_is_not_given_back_when_it_is_removed`
 - Uno status che abbassa un massimo porta giù il valore; quando il massimo risale, il valore resta (D70). Vedi modificatori. — test: `test_passo8.py::test_a_value_is_never_read_above_a_lowered_maximum`
 - **Riflesso**: chi crea lo status sceglie il tipo del danno riflesso, obbligatorio; le resistenze di chi colpisce si applicano a quel tipo («Spine» è fisico) (D128). — test: `test_d127_d130.py::test_reflected_damage_has_its_type_and_the_attackers_resistances_apply`, `test_d127_d130.py::test_the_seed_spine_is_physical_and_shields_absorb_reflected_damage`
 - **Legame** e **Provocazione** descrivono una relazione nel tempo fra due creature: sono status, e il «chi» sta sull'istanza (chi l'ha applicato). Un'abilità passiva può applicarli, non contenerli: l'editor rifiuta una passiva con quel comportamento (D123). — test: `test_d123.py::test_a_passive_with_provocation_or_bond_behaviour_is_refused_and_points_to_the_status`
 - «Guardiano» è una passiva con l'innesco «quando vieni colpito» che applica «Provocazione» a chi ha colpito: il provocato deve bersagliare il guardiano (D123). — test: `test_d123.py::test_guardian_provokes_who_hit_him_and_the_provoked_must_hit_the_guardian`, `test_engine.py::test_taunt_forces_target`
-- Un legame permanente (famiglio ed evocatore) è uno status applicato quando la relazione nasce (D123). — test: nessuno
+- Un legame permanente (famiglio ed evocatore) è uno status applicato quando la relazione nasce (D123). — test: `test_d344_d350.py::test_d344_un_famiglio_e_un_esemplare_legato_al_pg`, `test_regole_status.py::test_the_permanent_bond_of_a_familiar_is_a_status_applied_when_the_relation_is_born`
 - La quota di danno che passa al legato conserva il tipo del colpo e le sue resistenze vi si applicano; si calcola dopo le resistenze del bersaglio; un colpo puro dà una quota pura (D129). — test: `test_d127_d130.py::test_the_bond_share_keeps_the_fire_type_and_the_linked_resistance_applies`, `test_d127_d130.py::test_a_linked_creature_immune_to_fire_takes_nothing`, `test_d127_d130.py::test_a_pure_hit_gives_a_pure_share`
 - Il danno arrivato tramite un legame non passa di nuovo per un altro legame; la quota è danno subìto, non un colpo, e non fa scattare «quando vieni colpito» (D129). — test: `test_d127_d130.py::test_mutual_bonds_pass_the_damage_once_and_terminate`, `test_d127_d130.py::test_the_bond_share_keeps_the_fire_type_and_the_linked_resistance_applies`
 - **Scudo**: assorbe danni fino al suo valore, poi il danno passa ai PV (D52). — test: `test_engine.py::test_shield_absorbs_then_hp`, `test_passo6c2.py::test_a_hit_goes_through_shield_statuses_and_a_correction_does_not`
@@ -179,8 +179,8 @@ Nessuna voce.
 
 ## Regole senza test
 
-- Uno status non è un'etichetta di sfera (D4).
-- Ciò che accade da solo è effetto dello status, ciò che si possiede o si usa è un'abilità concessa (D113): criterio, nessun test diretto.
-- Una variante di uno status si ottiene solo con un derivato (D4).
-- Il danno inflitto da uno status non si restituisce togliendo lo status (D70).
-- Un legame permanente fra famiglio ed evocatore è uno status applicato quando la relazione nasce (D123).
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Criterio, nessun test diretto
+
+- Ciò che accade da solo è effetto dello status, ciò che si possiede o si usa è un'abilità concessa (D113).
