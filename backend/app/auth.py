@@ -92,11 +92,20 @@ class LoginLimiter:
 login_limiter = LoginLimiter(config.LOGIN_MAX_FAILS, config.LOGIN_WINDOW_S)
 
 
-def create_token(user: User) -> str:
+def create_token(user: User, sid: str | None = None) -> str:
+    """Un token che vale `config.SESSIONE_GIORNI` da adesso (D505). `sid` è la sessione (un dispositivo): resta la
+    stessa a ogni rinnovo, così «Esci» chiude anche i token emessi prima su quel dispositivo; senza, ne nasce una."""
     now = datetime.now(timezone.utc)
-    payload = {"sub": str(user.id), "role": user.role, "iat": now, "exp": now + timedelta(hours=config.TOKEN_HOURS),
-               "jti": secrets.token_urlsafe(16), "tv": user.token_version or 0}
+    payload = {"sub": str(user.id), "role": user.role, "iat": now,
+               "exp": now + timedelta(days=config.SESSIONE_GIORNI), "jti": secrets.token_urlsafe(16),
+               "sid": sid or secrets.token_urlsafe(16), "tv": user.token_version or 0}
     return jwt.encode(payload, config.SECRET, algorithm="HS256")
+
+
+def sessione_di(claims: dict) -> str | None:
+    """La sessione del token: `sid`, o il `jti` per i token emessi prima di D505."""
+    sid = claims.get("sid") or claims.get("jti")
+    return str(sid) if sid else None
 
 
 def user_out(u: User) -> dict:
@@ -105,7 +114,8 @@ def user_out(u: User) -> dict:
 
 
 # Con una password provvisoria si può solo leggere il proprio profilo, cambiarla o uscire
-_ALLOWED_BEFORE_CHANGE = {"/api/auth/me", "/api/auth/password", "/api/auth/logout", "/api/auth/logout-all"}
+_ALLOWED_BEFORE_CHANGE = {"/api/auth/me", "/api/auth/password", "/api/auth/logout", "/api/auth/logout-all",
+                          "/api/auth/rinnova"}
 
 
 def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -120,9 +130,10 @@ def current_user(request: Request, cred: HTTPAuthorizationCredentials | None = D
     user = db.get(User, uid)
     if user is None:
         raise HTTPException(401, "Utente non trovato.", headers={"WWW-Authenticate": "Bearer"})
-    # Revoca: «Esci» (jti nella lista) o «Esci da tutti i dispositivi»/cambio password (token_version cambiata)
-    jti = payload.get("jti")
-    if payload.get("tv", 0) != (user.token_version or 0) or (jti and db.get(RevokedToken, str(jti)) is not None):
+    # Revoca: «Esci» (jti o sessione nella lista) o «Esci da tutti i dispositivi»/cambio password/link di rientro
+    # (token_version cambiata). La scadenza la controlla jwt.decode: 7 giorni dall'ultimo rinnovo (D505).
+    revocati = {str(x) for x in (payload.get("jti"), payload.get("sid")) if x}
+    if payload.get("tv", 0) != (user.token_version or 0) or any(db.get(RevokedToken, x) is not None for x in revocati):
         raise HTTPException(401, "Sessione chiusa: accedi di nuovo.", headers={"WWW-Authenticate": "Bearer"})
     if not user.active:
         raise HTTPException(401, "Account disattivato: chiedi al Master.", headers={"WWW-Authenticate": "Bearer"})

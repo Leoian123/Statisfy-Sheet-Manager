@@ -112,11 +112,11 @@ def _istruzione(stato) -> Any:
 
 STATO: frozenset[str] = frozenset({
     # chi gioca, chi entra, l'orologio della campagna
-    "users", "admin_log", "revoked_tokens", "campaigns",
+    "users", "admin_log", "revoked_tokens", "campaigns", "rientro",
     # i portatori e ciò che hanno addosso, conoscono, usano, ricevono
     "characters", "npcs", "creatura_istanza", "pg_statistica", "pg_risorsa", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
-    "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "insight", "pg_titolo", "roll_titolo", "pg_talento",
+    "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "insight", "pg_titolo", "roll_titolo", "roll_oggetto", "roll_rettifica", "offerta", "offerta_voce", "pg_talento",
     "devozione", "roll_talento", "pg_classe", "dono_statistica", "consegna", "appartenenza", "reputazione",
     "reputazione_evento", "visione",
     # il tavolo: scontri, tiri, diario, richieste, legami
@@ -126,6 +126,12 @@ STATO: frozenset[str] = frozenset({
     "tocco_tempo", "contatto_tempo", "evento_partecipante",
     # D497 (revisione 0116): ciò che il giocatore ha già visto dei suoi PG e le novità
     "novita_vista", "novita",
+    # D510 (revisione 0124): `mezzo_viaggio` e `distanza` restano fuori, come `possedimento`: contano come catalogo
+    # (la scelta prudente); `calendario_luna` è catalogo, come i mesi
+    # D508 (revisione 0125): gli altri nomi di un PNG
+    "png_alias",
+    # D515 (revisione 0126): da quali preset è nato un PNG e quali spunti ha pescato
+    "npc_preset", "npc_spunto",
 })
 """Le tabelle dello **stato**: righe dei portatori e del tavolo, mai definizioni del catalogo. Scriverle non tocca la
 memoria del catalogo. Una tabella che non è qui conta come catalogo (la scelta prudente)."""

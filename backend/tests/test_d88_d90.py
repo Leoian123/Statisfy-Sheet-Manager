@@ -115,7 +115,7 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         # D371 (revisione 0081): i gradi di partenza della visione, uno per campo
         *((regole.PREFISSO_VISIONE + k, float(v), float(v)) for k, v in regole.VISIONE_SEED.items()),
         (regole.LEGAME_PARTENZA, 50.0, 50.0), (regole.LEGAME_SOGLIA, 80.0, 80.0),  # D377 (revisione 0085)
-        (regole.STATO_GRAVE_SOTTO, 50.0, 50.0),  # D371: la vita a parole
+        (regole.ESPONENTE_RARITA, 3.0, 3.0),  # D506 (revisione 0121): la vita a parole sono le fasce, qui l'esponente
         # D391 (revisione 0095): il backlash
         *((regole.PREFISSO_BACKLASH + "peso_" + k, v, v) for k, v in regole.BACKLASH_PESI.items()),
         (regole.BACKLASH_PCT_PER_PUNTO, 10.0, 10.0), (regole.BACKLASH_MOLT_LIVELLO, 2.0, 2.0), (regole.BACKLASH_BASE, 0.0, 0.0),
@@ -126,7 +126,8 @@ def test_the_ratio_is_a_datum_the_master_changes(client, master, p1):
         *((k, float(v), float(v)) for k, v in regole.EXP.items()),  # D408 (revisione 0100): l'EXP degli scontri
         *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_DEL_GIOCO.items()),  # D410 (revisione 0101)
         *((k, float(v[0]), float(v[0])) for k, v in regole.COSTANTI_COME_DATI.items()),  # D461 (revisione 0106)
-        (regole.TEMPO_SCARTO_MASSIMO, 0.0, 0.0)]  # D471 (revisione 0108): lo scarto massimo dalla frontiera
+        (regole.TEMPO_SCARTO_MASSIMO, 0.0, 0.0),  # D471 (revisione 0108): lo scarto massimo dalla frontiera
+        *((k, float(v[0]), float(v[0])) for k, v in regole.NUMERI_PNG.items())]  # D515 (revisione 0126): i PNG
     assert client.get("/api/regole", headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=p1).status_code == 403
     assert client.put("/api/regole/rapporto_gradi", json={"valore": 0.5}, headers=master).status_code == 422

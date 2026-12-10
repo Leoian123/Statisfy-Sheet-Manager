@@ -414,7 +414,9 @@ def controlla_0012(db):
     rip = risorse.contesto_riposo(db)
     rev = revisione()
     assert (rip["nome"], rip["secondi"]) == (rev.RIPOSO, rev.RIPOSO_SECONDI) == ("Riposo", 28800)
-    assert [c["nome"] for c in risorse.contesti(db)] == ["Combattimento", "Fuori combattimento", "Meditazione", "Riposo"]
+    nomi = [c["nome"] for c in risorse.contesti(db)]
+    # D510 (revisione 0124): dopo, «Veglia» e «Viaggio»
+    assert nomi[:4] == ["Combattimento", "Fuori combattimento", "Meditazione", "Riposo"] and set(nomi[4:]) <= {"Veglia", "Viaggio"}
     assert risorse.contesto_turno(db) != rip["id"]
     for d in risorse.definizioni(db):
         g = [g for g in d["regen"] if g["contesto_id"] == rip["id"]]

@@ -23,6 +23,8 @@ export interface Opt { v: string; l: string; sub?: string }
 /** `key` = la forma per i colori; `chiave` = la chiave della scala, quella che si salva (D68: le creature di un incontro). */
 export interface ForgeRarity { name: string; key: string; chiave: string; grade: number; creature_mult: number; weapon_base: [number, number | null] }
 export interface ForgeChar { id: number; name: string; level: number; classe: string; exp_pct: number }
+/** D512: un PNG dell'archivio che il wizard Incontro può far combattere (D508). */
+export interface ForgePng { id: number; nome: string; alias: string[]; level: number }
 export interface Sphere { key: string; it: string; field: string; pure?: boolean }
 /** `domain_root` = il dominio da cui il suo deriva per primo (D152: «Luce» per Solaria, che ha «Sole»). */
 export interface God { key: string; name: string; domain: string; domain_root: string; epithet: string; sphere: string; tone: string; affine: string[]; vows: string[] }
@@ -74,6 +76,10 @@ export interface ForgeMeta {
   grades: string[];
   stat_codes: string[];
   characters: ForgeChar[];
+  /** D502: gli id dei PG del gruppo (o di quelli al tavolo, D406), per «Tutto il gruppo» del wizard Incontro */
+  gruppo?: number[];
+  /** D512: i PNG dell'archivio per il wizard Incontro; `nome` come lo vede il Master («Merren (Merrow)»), `alias` per la ricerca */
+  png?: ForgePng[];
   library_skills: { name: string; type: string; mode: string }[];
   known_titles: { name: string; rarity: string }[];
   classes: string[];
@@ -172,6 +178,8 @@ export const forgeApi = {
   library: () => request<ForgeEntry[]>("GET", "/forge/library"),
   preview: (kind: ForgeKind, draft: Draft) => request<ForgePreview>("POST", "/forge/preview", { kind, draft }),
   save: (kind: ForgeKind, draft: Draft) => request<{ entry: ForgeEntry; messages: string[] }>("POST", "/forge/entries", { kind, draft }),
+  /** D502: «Apri / Modifica» della libreria: riscrive la voce (stessa validazione del salvataggio), l'id resta */
+  update: (id: number, kind: ForgeKind, draft: Draft) => request<{ entry: ForgeEntry; messages: string[] }>("PUT", `/forge/entries/${enc(id)}`, { kind, draft }),
   remove: (id: number) => request<void>("DELETE", `/forge/entries/${enc(id)}`),
   dropProfile: (creatures: Draft[]) => request<DropProfile>("POST", "/forge/drop-profile", { creatures }),
   dropRoll: (profile: DropProfile) => request<{ rolls: { d100: number; what: string; rarity: string }[]; text: string }>("POST", "/forge/drop-roll", { profile }),

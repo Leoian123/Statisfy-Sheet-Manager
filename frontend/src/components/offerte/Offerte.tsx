@@ -1,0 +1,205 @@
+/*
+ * L'offerta come pezzo (D500; tavolo simulato del 7 dicembre: il pane di Marta, le corone a Elena e il lavoro di
+ * Piero passavano a voce). Chi offre scrive ciò che dà e ciò che chiede in cambio; il destinatario accetta e tutto
+ * passa insieme, tutto o niente. Per un PNG decide il Master.
+ *
+ * - Giocatore (`pg`): offre a nome del suo PG gli oggetti che ha, chiede valute; vede le offerte fatte e ricevute.
+ * - Master: offre a nome di un PNG o di un PG, dal catalogo e con una missione; decide per i PNG.
+ */
+import { useCallback, useMemo, useState } from "react";
+import { errorText } from "../../api/client";
+import { missioniApi } from "../../api/missioni";
+import { offerteApi, type Destinatari, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
+import { oggettiApi } from "../../api/oggetti";
+import type { Character } from "../../api/types";
+import { usePolling } from "../../lib/usePolling";
+import { InlineError } from "../Status";
+import { useToast } from "../Toast";
+import "../../styles/offerte.css";
+
+type Scelta = { id: number; nome: string; max?: number };
+const nf = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
+const daChiave = (k: string): Parte | null => {
+  const [t, i] = k.split(":");
+  return (t === "pg" || t === "npc") && Number(i) ? { tipo: t, id: Number(i) } : null;
+};
+
+/** «2 × Corona» … con il valore in corone, se l'oggetto lo dice */
+function vociTesto(vv: VoceOfferta[]): string {
+  return vv.map((v) => `${v.quantita} × ${v.nome}${v.dal_catalogo ? " (dal catalogo)" : ""}`).join(", ");
+}
+function valoreDi(vv: VoceOfferta[]): number | null {
+  if (!vv.length || vv.some((v) => v.valore == null)) return null;
+  return vv.reduce((s, v) => s + (v.valore ?? 0) * v.quantita, 0);
+}
+
+function RigaOfferta({ o, onDecidi }: { o: Offerta; onDecidi: (o: Offerta, e: "accetta" | "rifiuta" | "ritira") => void }) {
+  const dai = o.voci.filter((v) => v.lato === "dai"), chiedi = o.voci.filter((v) => v.lato === "chiedi");
+  const vd = valoreDi(dai), vc = valoreDi(chiedi);
+  return (
+    <div className={`off-riga is-${o.stato}`}>
+      <div className="off-chi small"><b>{o.da.nome}</b> → <b>{o.a.nome}</b>
+        {o.stato !== "aperta" && <span className={`chip ${o.stato === "accettata" ? "good" : "muted"}`}>{o.stato}</span>}</div>
+      {dai.length > 0 && <div className="small">Dà: {vociTesto(dai)}{vd != null && <span className="xs muted"> · vale {nf(vd)}</span>}</div>}
+      {o.missione && <div className="small">Missione: <b>{o.missione.titolo}</b></div>}
+      {chiedi.length > 0 && <div className="small">Chiede: {vociTesto(chiedi)}{vc != null && <span className="xs muted"> · vale {nf(vc)}</span>}</div>}
+      {o.nota && <div className="xs muted">«{o.nota}»</div>}
+      {(o.puoi.decidere || o.puoi.ritirare) && (
+        <div className="row off-azioni">
+          {o.puoi.decidere && <>
+            <button type="button" className="btn primary tv-mini" onClick={() => onDecidi(o, "accetta")}>Accetta</button>
+            <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "rifiuta")}>Rifiuta</button></>}
+          {o.puoi.ritirare && <button type="button" className="btn ghost tv-mini" onClick={() => onDecidi(o, "ritira")}>Ritira</button>}
+        </div>)}
+    </div>
+  );
+}
+
+function Righe({ titolo, lato, righe, scelte, setRighe, catalogo }: {
+  titolo: string; lato: Lato; righe: VoceOfferta[]; scelte: Scelta[]; setRighe: (r: VoceOfferta[]) => void; catalogo?: boolean;
+}) {
+  const libere = scelte.filter((s) => !righe.some((r) => r.oggetto_id === s.id));
+  return (
+    <div className="off-lato">
+      <span className="label">{titolo}</span>
+      {righe.map((r, i) => {
+        const s = scelte.find((x) => x.id === r.oggetto_id);
+        return (
+          <div key={r.oggetto_id} className="off-voce">
+            <span className="small off-voce-n">{s?.nome ?? r.nome}</span>
+            <input className="input" type="number" min={1} max={s?.max} aria-label={`Quantità di ${s?.nome ?? ""}`} value={r.quantita}
+              onChange={(e) => setRighe(righe.map((x, j) => (j === i ? { ...x, quantita: Math.max(1, Math.min(s?.max ?? 99999, Math.trunc(Number(e.target.value) || 1))) } : x)))} />
+            {s?.max != null && <span className="xs muted">su {s.max}</span>}
+            {catalogo && <label className="xs row"><input type="checkbox" checked={!!r.dal_catalogo}
+              onChange={(e) => setRighe(righe.map((x, j) => (j === i ? { ...x, dal_catalogo: e.target.checked } : x)))} /> dal catalogo</label>}
+            <button type="button" className="btn ghost icon" aria-label={`Togli ${s?.nome ?? ""}`} onClick={() => setRighe(righe.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        );
+      })}
+      {libere.length > 0 && (
+        <select className="input" value="" aria-label={`Aggiungi a «${titolo}»`}
+          onChange={(e) => { const id = Number(e.target.value); if (id) setRighe([...righe, { lato, oggetto_id: id, quantita: 1, dal_catalogo: !!catalogo }]); }}>
+          <option value="">+ aggiungi…</option>
+          {libere.map((s) => <option key={s.id} value={s.id}>{s.nome}{s.max != null ? ` (${s.max})` : ""}</option>)}
+        </select>)}
+    </div>
+  );
+}
+
+export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boolean; onCambio?: () => void }) {
+  const toast = useToast();
+  const [elenco, setElenco] = useState<Offerta[] | null>(null);
+  const [dest, setDest] = useState<Destinatari | null>(null);
+  const [catalogo, setCatalogo] = useState<Scelta[]>([]);
+  const [missioni, setMissioni] = useState<Scelta[]>([]);
+  const [aperta, setAperta] = useState(false);
+  const [da, setDa] = useState("");
+  const [a, setA] = useState("");
+  const [dai, setDai] = useState<VoceOfferta[]>([]);
+  const [chiedi, setChiedi] = useState<VoceOfferta[]>([]);
+  const [missione, setMissione] = useState("");
+  const [nota, setNota] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [tutte, setTutte] = useState(false);
+
+  const leggi = useCallback(async () => {
+    try { setElenco(await offerteApi.elenco(pg?.id)); } catch (e) { setErr(errorText(e)); }
+  }, [pg?.id]);
+  usePolling(leggi, 10000, [leggi]);
+
+  async function apri() {
+    setAperta((x) => !x);
+    if (dest) return;
+    try {
+      setDest(await offerteApi.destinatari(master ? null : pg?.id));
+      if (master) {
+        const [s, m] = await Promise.all([oggettiApi.sezione(), missioniApi.elenco()]);
+        setCatalogo(s.oggetti.filter((o) => o.stato !== "archiviata").map((o) => ({ id: o.id, nome: o.nome })));
+        setMissioni(m.missioni.map((x) => ({ id: x.id, nome: x.titolo })));
+      }
+    } catch (e) { setErr(errorText(e)); }
+  }
+
+  // ciò che il giocatore può dare: le sue copie, per definizione, con la quantità che ha
+  const mie = useMemo<Scelta[]>(() => {
+    const m = new Map<number, Scelta>();
+    for (const o of pg?.oggetti ?? []) {
+      const s = m.get(o.oggetto_id);
+      m.set(o.oggetto_id, { id: o.oggetto_id, nome: o.nome, max: (s?.max ?? 0) + o.quantita });
+    }
+    return [...m.values()].sort((x, y) => x.nome.localeCompare(y.nome));
+  }, [pg?.oggetti]);
+  const daParte: Parte | null = master ? daChiave(da) : pg ? { tipo: "pg", id: pg.id } : null;
+  const aParte = daChiave(a);
+  const sceltaDai = master ? catalogo : mie;
+  const sceltaChiedi = master ? catalogo : (dest?.valute ?? []).map((v) => ({ id: v.id, nome: v.nome }));
+
+  async function invia(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (!daParte || !aParte) { setErr("Scegli chi offre e a chi."); return; }
+    if (!dai.length && !chiedi.length && !missione) { setErr("Scrivi che cosa dai, che cosa chiedi o quale missione offri."); return; }
+    try {
+      const o = await offerteApi.crea({ da: daParte, a: aParte, nota: nota.trim(),
+        voci: [...dai, ...chiedi].map((v) => ({ lato: v.lato, oggetto_id: v.oggetto_id, quantita: v.quantita,
+          dal_catalogo: v.lato === "dai" && daParte.tipo === "npc" && !!v.dal_catalogo })),
+        ...(missione ? { missione_id: Number(missione) } : {}) });
+      toast("OFFERTA", [`${o.da.nome} → ${o.a.nome}: inviata.`, o.a.tipo === "npc" ? "Per un PNG decide il Master." : "La vede sulla sua plancia."], { gold: true });
+      setDai([]); setChiedi([]); setMissione(""); setNota(""); setAperta(false);
+      leggi();
+    } catch (er) { setErr(errorText(er)); }
+  }
+
+  async function decidi(o: Offerta, esito: "accetta" | "rifiuta" | "ritira") {
+    setErr(null);
+    try {
+      const r = await offerteApi.decidi(o.id, esito);
+      toast("OFFERTA", [`${o.da.nome} → ${o.a.nome}: ${r.stato}.`, ...r.note.slice(0, 4)], { gold: esito === "accetta" });
+      leggi();
+      if (esito === "accetta") onCambio?.();
+    } catch (er) { setErr(errorText(er)); }
+  }
+
+  const aperte = (elenco ?? []).filter((o) => o.stato === "aperta");
+  const chiuse = (elenco ?? []).filter((o) => o.stato !== "aperta");
+  const parti = (dest ? [...dest.pg.map((x) => ({ k: `pg:${x.id}`, n: x.nome, g: "Personaggi" })),
+    ...dest.npc.map((x) => ({ k: `npc:${x.id}`, n: x.nome, g: "PNG" }))] : []);
+  const opzioni = (escludi: string) => (["Personaggi", "PNG"] as const).map((g) => (
+    <optgroup key={g} label={g}>{parti.filter((p) => p.g === g && p.k !== escludi).map((p) => <option key={p.k} value={p.k}>{p.n}</option>)}</optgroup>));
+
+  return (
+    <div className="off-root">
+      <div className="row">
+        <button type="button" className="btn tv-mini" aria-expanded={aperta} onClick={apri}>{aperta ? "Chiudi" : "Nuova offerta"}</button>
+        {aperte.length > 0 && <span className="chip warn">{aperte.length} apert{aperte.length === 1 ? "a" : "e"}</span>}
+      </div>
+      {aperta && (
+        <form className="stack off-form" onSubmit={invia}>
+          <div className="off-parti">
+            {master && <div className="field"><label className="label" htmlFor="off-da">Chi offre</label>
+              <select className="input" id="off-da" value={da} onChange={(e) => { setDa(e.target.value); setDai([]); }}>
+                <option value="">scegli…</option>{opzioni(a)}</select></div>}
+            <div className="field"><label className="label" htmlFor="off-a">A chi</label>
+              <select className="input" id="off-a" value={a} onChange={(e) => setA(e.target.value)}>
+                <option value="">scegli…</option>{opzioni(master ? da : pg ? `pg:${pg.id}` : "")}</select></div>
+          </div>
+          <Righe titolo="Dà" lato="dai" righe={dai} scelte={sceltaDai} setRighe={setDai} catalogo={master && daParte?.tipo === "npc"} />
+          <Righe titolo={master ? "Chiede in cambio" : "Chiede in cambio (valute)"} lato="chiedi" righe={chiedi} scelte={sceltaChiedi} setRighe={setChiedi} />
+          {master && aParte?.tipo === "pg" && (
+            <div className="field"><label className="label" htmlFor="off-m">Missione da prendere (facoltativa)</label>
+              <select className="input" id="off-m" value={missione} onChange={(e) => setMissione(e.target.value)}>
+                <option value="">nessuna</option>{missioni.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></div>)}
+          <div className="field"><label className="label" htmlFor="off-nota">Nota (facoltativa)</label>
+            <input className="input" id="off-nota" maxLength={300} value={nota} placeholder="es. Pane caldo, appena sfornato" onChange={(e) => setNota(e.target.value)} /></div>
+          <div className="row"><button type="submit" className="btn primary tv-mini">Invia l'offerta</button>
+            <span className="xs muted">Accettando, tutto passa insieme; se manca qualcosa non passa niente.</span></div>
+        </form>)}
+      <InlineError message={err} />
+      {elenco != null && !elenco.length && <p className="small muted">Nessuna offerta.</p>}
+      {aperte.map((o) => <RigaOfferta key={o.id} o={o} onDecidi={decidi} />)}
+      {chiuse.length > 0 && (
+        <button type="button" className="tv-link xs" onClick={() => setTutte((x) => !x)}>{tutte ? "Nascondi le chiuse" : `Le chiuse (${chiuse.length})`}</button>)}
+      {tutte && chiuse.slice(0, 20).map((o) => <RigaOfferta key={o.id} o={o} onDecidi={decidi} />)}
+    </div>
+  );
+}

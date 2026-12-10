@@ -341,8 +341,9 @@ function EntryCard({ e, isMaster, chars, tagsSuggest, bind, onTag, onChanged, on
       <p className="xs muted dj-meta">
         <span>{e.mine ? "Tu" : e.author_name}</span>
         {e.char_name && <> · <span className="dj-char">{e.char_name}</span></>}
-        {when && <> · <time dateTime={e.created_at} title={edited ? `Modificata il ${edited}` : undefined}>{when}{edited ? " ✎" : ""}</time></>}
-        {e.data_gioco && <> · <span className="dj-gioco" title="La data di gioco della pagina">🗓 {e.data_gioco.testo}</span></>}
+        {/* D504: con una data di gioco si mostra quella; l'ora vera al passaggio del mouse */}
+        {when && !e.data_gioco && <> · <time dateTime={e.created_at} title={edited ? `Modificata il ${edited}` : undefined}>{when}{edited ? " ✎" : ""}</time></>}
+        {e.data_gioco && <> · <span className="dj-gioco" title={`La data di gioco della pagina · ora vera: ${when}${edited ? ` (modificata il ${edited})` : ""}`}>🗓 {e.data_gioco.testo}{edited ? " ✎" : ""}</span></>}
       </p>
       {e.body && (
         <>

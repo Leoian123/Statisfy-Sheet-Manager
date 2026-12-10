@@ -1081,6 +1081,754 @@ reputazione cambiata arrivavano a Steve senza un avviso; confrontava la scheda a
 
 ---
 
+## D498-T — La scheda dell'oggetto (parte tecnica)
+
+Parte tecnica di **D498** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+- Nessuna revisione: la copia di un oggetto porta in più `categorie_nomi`, `rarita`, `rarita_id`, `rarita_nome`.
+**Fatto il 07/12, nel worktree `scheda-oggetto` (da unire a fine partita del tavolo).** `SchedaOggetto.tsx`,
+nell'inventario del PG e nell'elenco delle copie di un portatore del Master.
+
+---
+
+## D499-T — Il tiro che mostra la sua matematica (parte tecnica)
+
+Parte tecnica di **D499** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12 nel worktree `tiro-matematica` (da unire a fine partita).**
+
+- Revisione 0117: `roll_requests.soglia` e `call`, `rolls.soglia`; `roll_oggetto` (la copia per id, la definizione
+  con chiave verso `oggetto`, bonus e nota) e `roll_rettifica` (bonus, soglia, motivo, autore). Tabelle dello stato.
+- `app/esito_tiro.py`: l'esito, gli oggetti allegati (solo copie del PG, una volta sola), le rettifiche, il totale e
+  la soglia finali. Un valore derivato si allega per chiave (`kind: "Derivata"`, `key`), validata sulle derivate della
+  scheda, e sta fra le voci del tiro come la Fortuna. Se la richiesta chiede una dichiarazione, il tiro di risposta
+  deve usarla (422).
+- `POST /api/table/rolls/{id}/rettifiche` (solo Master). `Roll` porta `soglia`, `rettifiche`, `totale_finale`,
+  `soglia_finale`, `esito`; `RollRequest` porta `soglia`, `call`, `roll_esito`.
+- Interfaccia: soglia e dichiarazione in «Chiedi un tiro»; «Rettifica» sulla richiesta risolta; la riga del calcolo
+  sotto il risultato e nel dettaglio (`lib/calcoloTiro.ts`); il chip dell'esito nel registro; rispondendo a una
+  richiesta la dichiarazione è già quella chiesta. Oggetti e valori della scheda fra gli allegati partono da 0 (il
+  valore di adesso è scritto accanto: Furtività 59 non è un bonus sul d100).
+- Test: `test_tiro_esito.py`, `tests/calcoloTiro.test.ts`.
+
+---
+
+## D500-T — L'offerta come pezzo (parte tecnica)
+
+Parte tecnica di **D500** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12 nel worktree `offerta` (da unire a fine partita, dopo `tiro-matematica`).**
+
+- Revisione 0118: `offerta` (da un PG o un PNG, a un PG o un PNG, la missione, la nota, lo stato, l'autore, la
+  partecipazione nata) e `offerta_voce` (lato «dai» o «chiedi», oggetto, quantità, `dal_catalogo`). Tabelle dello stato.
+- `app/offerte.py`: chi decide (il giocatore del PG, il Master per un PNG e per tutto); all'accettazione si prendono
+  le copie di quella definizione dalla borsa di chi dà, prima quelle non indossate; se ne manca una non passa niente.
+  Offrire ciò che non si ha è rifiutato subito; dal catalogo dà solo un PNG, e solo il Master offre missioni.
+- Il giocatore offre ai PG e ai PNG nella mappa dei legami del suo PG (gli stessi di cui vede il gettone), e chiede
+  in cambio fra le valute della campagna (D327): il catalogo degli oggetti resta del Master.
+- `POST /api/offerte`, `GET /api/offerte`, `POST /api/offerte/{id}`, `GET /api/offerte/destinatari`.
+- Interfaccia (`components/offerte/Offerte.tsx`): «Offerte» nella plancia del giocatore e in quella del Master, con
+  il valore in corone di ciò che si dà e si chiede quando l'oggetto lo dice. Ciò che arriva al giocatore lo dicono
+  anche le novità (D497), che leggono la scheda.
+- Test: `test_offerte.py`.
+
+---
+
+## D501 — Il layout stabile
+
+Dal tavolo simulato del 7 dicembre (Supervisor, rilievi 12, 14, N25; registro T9, T14, T21, T38): dove la pagina si
+spostava da sola il clic andava a vuoto o sulla riga sbagliata. Nessuna scelta di regola: ciò che arriva dopo non
+sposta ciò che si sta per cliccare.
+
+**Fatto l'8/12 nel worktree `layout-stabile` (da unire a fine partita, dopo `offerta`).**
+
+- **Creazione del PG.** L'etichetta «+N creazione» ha il suo spazio sempre riservato; la formula di ogni derivata
+  nell'anteprima c'è anche prima che arrivi il valore; il piede con «Avanti» e «[CONFERMA]» resta in fondo alla vista,
+  sopra la barra del telefono.
+- **Conferma dello scontro.** Ciò che arriva con l'anteprima del server (come è calcolato, overcast, errori) sta sotto
+  i pulsanti; la riga di conferma tiene lo spazio di due righe per danno e probabilità di colpire. L'errore della
+  scelta di prima («Scegli un bersaglio valido.») si toglie appena cambia la scelta.
+- **Posizione.** Un pulsante che apre l'elenco nella pagina (`components/PosizionePicker.tsx`) e scrive solo quando se
+  ne sceglie una: il menu a tendina del browser non mostrava la lista nel riquadro del tavolo e con le frecce scriveva
+  una posizione a ogni tasto.
+- **Richiesta del Master.** «Rispondi con un tiro» porta subito al pulsante, senza scorrimento animato; la richiesta a
+  cui si è risposto resta al suo posto come «Risposta inviata» finché il giocatore non la chiude.
+
+---
+
+## D502-T — Il lato del Master (parte tecnica)
+
+Parte tecnica di **D502** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12 nel worktree `lato-master` (da unire a fine partita, dopo `layout-stabile`).**
+
+- **Status dal segnalino.** Nel «Correggi» del combattente «Metti uno status…» (durata in turni, perenne, stack,
+  intensità, nascosto): la stessa applicazione di `/api/status` (`applica_a`), lo scontro si rilegge e il registro lo
+  dice. Chi non ha un portatore salvato (evocazioni, bersagli «a voce») non lo riceve da qui.
+- **Tempo e reputazione dalla plancia.** «Il tempo passa» è anche nella Plancia del Master; il pannello dei PNG ha il
+  collegamento a organizzazioni e reputazione.
+- **Dai EXP.** Nella finestra di stato in modifica: quanta EXP (% di livello), il motivo, l'anteprima «Lv 77 · 0% →
+  Lv 79 · 50% (+2 livelli)» e «Conferma»; applica come la chiusura dello scontro. Il campo assoluto resta come
+  «EXP % (correzione)».
+- **La libreria degli incontri.** «Apri / Modifica» riapre l'incontro nel wizard e «Salva le modifiche» lo riscrive;
+  non si riscrive un incontro già avviato o chiuso (i suoi esemplari combattono già). Il wizard parte senza PG, con
+  «Tutto il gruppo» e «Nessuno». Le altre voci della libreria (skill, classi, oggetti…) si modificano dal loro
+  catalogo: allargare la modifica a loro è una scelta ancora da fare.
+- **La stima del pericolo.** Il danno di ogni lato pesa la probabilità di colpire l'altro, con la soglia del motore
+  (precisione − evasione fra `colpire_minimo` e `colpire_massimo`), media sui bersagli: per i PG precisione ed
+  evasione derivate della scheda, per le creature i valori della scala al loro livello. Fasce invariate; senza
+  precisione/evasione un PG conta come prima.
+- Test: `test_d502_status_scontro.py`, `test_d502_dai_exp.py`, `test_d502_libreria.py`, `test_d502_stima.py`.
+
+---
+
+## D503 — I difetti del tavolo, scontro
+
+Dal tavolo simulato del 7 dicembre (registro turni 108–165; Supervisor al punto 150, N27 e N41; `punti-aperti.md`,
+«Difetti da correggere», punti 1–6, 12 e 15): lo scontro mostrava risorse e status vecchi fra due azioni, la stessa
+durata si leggeva «600 turni» nel registro e «60 min» sulla plancia, l'effetto del Torpore (DEX −5) non si leggeva da
+nessuna parte, «Overcast» compariva sotto un colpo di daga, chi usciva restava disegnato, «Gioca» diceva «Turno 2»
+senza uno scontro, «Passa» non lasciava riga, le conferme del Master usavano la finestra del browser, «Vesper 25»
+dell'ordine sembrava l'Iniziativa 12,4 della scheda. Sono difetti: nessuna domanda all'utente.
+
+- **La vista rilegge le tabelle (N27).** `GET /api/scontri/attivo` passa da `stato_fresco` (routers/scontri.py): una
+  copia dello stato riletta con `pull`, come la vedrebbe il nucleo all'azione dopo (D226). Lo scontro salvato non
+  cambia e la **versione resta quella**: il blocco ottimistico conta le scritture, non le letture. La transazione della
+  lettura si annulla. Pozione, Mana speso dalla scheda, status dati dalla plancia del PG si vedono al giro di polling.
+- **Una sola unità per la durata.** `status.durata_leggibile` fa sul server ciò che `durataStatus` fa nel client: turni
+  sotto i 2 minuti, poi minuti, ore, giorni. Il registro dice «Torpore (60 min)» (engine, `add_status`); ogni status
+  dello scontro porta `durata` già scritta e il chip la mostra al posto di «600t».
+- **Che cosa fa lo status.** `status.effetti_testi`: le righe dei modificatori del catalogo, ereditati compresi
+  («DEX −5»); una riga che vale l'intensità si legge con l'intensità dell'istanza. Arrivano come `effetti` sulle righe
+  degli status della scheda (`status_istanze.di`) e su quelli dello scontro. In «Status addosso» gli effetti stanno in
+  testa al testo e nel tooltip; un clic sul testo lo mostra intero, a capo. Nello scontro il chip si apre al clic con
+  durata ed effetto (anche sul telefono).
+- **L'anteprima vale per la scelta da cui nasce.** In BattleB1 anteprima ed errore portano la scelta (attore, abilità,
+  bersagli, paradigma, grado): quelli di un'altra scelta non si mostrano. Così l'overcast di Silenzio non resta sotto
+  «Daga Affilata: Colpo d'arma» (il server non calcola paradigma per un'arma: era l'anteprima di prima), e «Scegli un
+  bersaglio valido» non resta con il bersaglio scelto (D501 lo toglieva al cambio, ora non può più riapparire per
+  un'anteprima arrivata tardi).
+- **Chi esce non è più in campo.** Il gettone di chi è uscito (non solo il pet ritirato) si toglie dal campo e
+  dall'ordine dei turni (N41).
+- **«Gioca» e il turno.** Il riepilogo della sezione Combattimento dice «Scontro · round N» solo se il PG è in uno
+  scontro in corso (lo sa `BattleBanner`, che già lo leggeva); il contatore della plancia resta accanto a «Fine turno».
+- **«Passa» nel registro.** `POST /fine-turno` scrive «Vesper passa e chiude il turno.» prima del turno dopo.
+- **Conferme nella pagina.** «Esce dallo scontro» e «Chiudi scontro» chiedono conferma dentro la plancia. Fuori dallo
+  scontro i `window.confirm` restano (circa 55, in AbilitaPersonaggio, regni, organizzazioni, missioni, calendario,
+  Amministrazione, Forgia…): da sostituire con un componente comune, in un passo a parte.
+- **Il tiro d'iniziativa.** Il motore ricorda il d20 (`iniziativa_dado`, nascosto con le statistiche a chi non le
+  vede). Il tooltip dell'ordine e della carta dice «Tiro d'iniziativa 25 = Iniziativa della scheda (circa 12) + d20 13:
+  decide l'ordine dei turni»; la carta scrive «tiro ini 25».
+- Test: `test_d503_scontro.py`; aggiornati `test_status.py` (la `durata` nello status pubblico) e
+  `test_status_istanze.py` («1 turno», non più «1 turni»).
+
+**Lasciato** — «Status finito» nelle Novità non dice che cosa torna: è di `novita.py` (l'altro pezzo della notte).
+I testi di `status.effetti_testi` sono pronti per dirlo.
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *Le soglie dell'unità* (turni sotto i 2 minuti, minuti sotto le 2 ore, ore sotto i 2 giorni) sono quelle del client
+  (`durataStatus`, precedente). Alternativa: regole del Master in `/api/regole`. Costo: `status.durata_leggibile` e
+  `api/status.ts`, senza migrazione.
+- *La lettura rilegge a ogni polling* (3 s nella plancia di scontro). Alternativa: rileggere solo se le tabelle sono
+  cambiate (un contatore di scritture per portatore). Costo: `stato_fresco` e una migrazione additiva.
+- *Chi è uscito sparisce anche dall'ordine dei turni* (resta nel «Fai agire» del Master). Alternativa: lasciarlo
+  nell'ordine, segnato «uscito». Costo: una riga in `TurnStrip`.
+- *Il testo di «Passa»* («passa e chiude il turno») e il tipo di riga `turno` (non va nel toast). Costo: una riga in
+  `end_turn`.
+
+---
+
+## D504 — I difetti del tavolo, fuori dallo scontro
+
+Dal tavolo simulato del 7 dicembre (Supervisor al turno 150, registro 151–165; `punti-aperti.md`, «Difetti da
+correggere»): due ore diverse nelle schermate del Master, l'anteprima del level up senza gli oggetti (N31), la
+scadenza di un finale raggiunto in «Prossimamente» (N33), «A chi» di «Passa» con PG mai incontrati (N29), le Novità
+che coprono la scheda e non dicono da dove viene l'EXP, le quantità che partono dal massimo (N14), la pagina bianca
+(N42), piccoli difetti della scheda e della Plancia. Risposta dell'utente dell'8/12: «Novità e registri mostrano l'ora
+del mondo; l'ora vera compare al passaggio del mouse».
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0120).**
+
+- **Le due ore.** Non era un errore di conversione: la plancia del PG legge al **presente del PG** (D472), il Tavolo
+  all'**orologio del mondo** (D468); Vesper aveva vissuto un'ora più del mondo. Ora `GET /api/calendario` dà al Master
+  anche `orologio`, e «Prossimamente» sulla plancia di un PG dice «Presente di Vesper: … · orologio del mondo: …»
+  quando differiscono.
+- **L'anteprima del level up** (`POST /api/rules/preview` con `pg_id`) legge la scheda intera del PG, oggetti, status
+  e titoli compresi, e cambia solo i punti investiti.
+- **«Prossimamente»** lascia fuori le scadenze dei finali già raggiunti o scaduti (`inVista`, lib/vistaCalendario).
+- **«A chi»** elenca al giocatore solo i PG che il suo PG conosce (`pg_conosciuti`): compagni di gruppo
+  (`gruppi.stesso_gruppo`), PG nei legami che vede (la sua mappa, D373), PG rivelati dalla visione (una riga esatta o
+  più sul PG). Il grado di partenza (il nome, a tutti) non basta. Il Master vede tutti. `passa` non lo vieta.
+- **Novità.** «Segna lette» chiude il riquadro. Il cambio dell'EXP dice da dove viene, dalle righe di ricompensa
+  (`origini_exp`: scontro, incontro, Master); ciò che nessuna riga racconta resta solo il cambio. Due sezioni nuove:
+  `obiettivi` («Obiettivi di «Il pane del re»: 0 di 3 → 1 di 3», solo i cambi: `solo_cambi`) e `organizzazioni`
+  («Ora sei membro di: «La Guardia del Giglio» Lama», il rango come valore), dalla stessa lettura del giocatore.
+- **L'ora mostrata.** `novita.ora_gioco` e `rolls.ora_gioco` (revisione 0120, facoltative, nessuna conversione):
+  l'ora del mondo (il presente del PG; per i tiri del Master l'orologio). Novità: «25 Quarto mese · 12:02»; Registro
+  della plancia: «12:02» del mondo nella colonna stretta, data del mondo e ora vera al passaggio; le righe di prima
+  mostrano l'ora vera. Diario: una pagina con la data di gioco mostra quella, l'ora vera al passaggio.
+- **Quantità.** «Butta» del giocatore e «Togli» del Master partono da 1.
+- **Il confine d'errore** (`ConfineErrore`, in main.tsx): un errore di disegno mostra il messaggio, «Ricarica» e
+  «Torna all'inizio».
+- **Piccoli.** Le organizzazioni della finestra di stato vanno a capo; ogni pagina si apre dall'alto (AppShell, al
+  cambio di percorso); nella borsa i più nuovi in cima; il pannello «Usa» si apre sotto la riga dell'oggetto; in «Il
+  tempo passa» i chip dicono ✓/○ e la finestra mostra l'ora del mondo di partenza; il nome della campagna
+  (`Campaign.name`, `GET /api/table/campagna`) sta sotto il logo e nel tooltip del titolo; «Avvia» e «Scontro»
+  sulla riga dell'incontro hanno un tooltip che dice la differenza (incontro senza plancia contro plancia di scontro).
+- Test: `test_d504_difetti.py`, `frontend/tests/d504.test.ts`.
+
+**Lasciato.** Il nome del mondo («Aethermoor») non è un dato: esiste solo dentro il nome del calendario principale
+(«Calendario di Aethermoor»). Si mostra il nome della campagna, che è un dato. Le righe di combattimento del registro
+(`combat.log_at`) restano con l'ora vera: sono del motore (l'altro pezzo della notte). «Il tempo passa parte con i
+presenti al tavolo» (risposta dell'8/12) non è di questo pezzo. «Status finito» non dice ancora che cosa torna (vedi
+D503).
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *Le due ore:* si mostrano entrambe invece di forzare un'ora sola, perché il presente del PG è il disegno di D472.
+  Alternativa: la plancia del PG vista dal Master legge l'orologio. Costo: `routers/calendario.py`, senza migrazione.
+- *Chi un PG conosce:* gruppo, legami visibili, visione esatta. Alternativa: anche chi ha condiviso uno scontro o una
+  sessione al tavolo; oppure vietare anche `passa` verso chi non conosce. Costo: `pg_conosciuti` in
+  `routers/oggetti_pg.py`, senza migrazione.
+- *L'ora del mondo delle novità è il presente del PG* (non l'orologio). Alternativa: l'orologio. Costo: una riga in
+  `routers/novita.py`.
+- *La borsa dal più nuovo*, per id della copia. Alternativa: per nome con i nuovi segnati. Costo: una riga in
+  `Inventory.tsx`.
+- *Ogni pagina si apre dall'alto* al cambio di percorso (anche tornando indietro). Alternativa: solo la scheda.
+  Costo: una riga in `AppShell.tsx`.
+- *Il nome della campagna come nome mostrato*, non un campo «mondo» nuovo. Alternativa: un campo `mondo` della
+  campagna. Costo: una migrazione additiva e la stessa rotta.
+
+---
+
+## D505 — La sessione che resta aperta e il link di rientro
+
+Dal tavolo simulato del 7 dicembre (registro, turni 158 e 162): il token durava 12 ore e il Master e il giocatore sono
+tornati al login a metà battaglia, senza avviso. Per rientrare non c'era «Password dimenticata»: il Master ha usato
+«Password provvisoria» e l'ha dovuta dettare, e il giocatore (Steve) non scrive password ricevute in chat. Risposte
+dell'utente dell'8/12: la sessione si rinnova da sola finché l'utente è attivo e scade dopo **7 giorni senza uso**, con
+un avviso **10 minuti prima** se la pagina è aperta; per chi è chiuso fuori il Master genera un **link di rientro**
+come l'invito di D487, **una volta sola, valido 24 ore**, che chiede una password nuova. Nessuna password si detta.
+
+**Fatto l'8/12 nel worktree `statisfy-notte` (ramo `dopo-tavolo`).**
+
+- **La sessione che scorre.** Un token vale 7 giorni (`config.SESSIONE_GIORNI`, al posto di `TOKEN_HOURS = 12`) e
+  porta `sid`, la sessione del dispositivo. `POST /api/auth/rinnova` dà a un token valido un token nuovo della stessa
+  sessione, 7 giorni da adesso: il limite lo tiene il server (un token scaduto non si rinnova). La revoca resta com'era:
+  `token_version` (cambio password, password provvisoria, «Disconnetti ovunque», ruolo, disattivazione) e la lista dei
+  revocati, dove «Esci» ora mette anche la sessione, così cadono pure i token rinnovati prima.
+- **Il client.** `SessioneAperta` dentro `AuthProvider` (auth/AuthContext.tsx, regole in lib/sessione.ts): ogni gesto
+  dell'utente (clic, tasti, tocchi, rotella, ritorno sulla scheda) segna l'attività; se il token ha più di un'ora e c'è
+  stato un gesto dopo, si rinnova. Il rinnovo non accende la barra «in corso» e non conta come gesto per le novità
+  (D497). Un rinnovo in un'altra scheda dello stesso utente non ricarica più la pagina.
+- **L'avviso.** Negli ultimi 10 minuti di un token che non si è rinnovato compare, in basso, «La sessione scade tra N
+  minuti» con «Resta dentro», che rinnova se si può (se il token è già scaduto si torna al login, come prima).
+- **Il link di rientro** (revisione 0119, tabella `rientro`, app/rientri.py). In Amministrazione › Account, accanto a
+  «Password provvisoria», «Link di rientro»: conferma nella pagina, poi il link da copiare, mostrato una volta sola. Il
+  link vale 24 ore (`config.RIENTRO_ORE`) e una volta; del segreto si conserva l'impronta SHA-256, come per l'invito.
+  Chi lo apre (pagina `/rientro/:token`) vede il suo nome utente, sceglie la password nuova con le regole di sempre ed
+  entra; le altre sessioni dell'account si chiudono. Sconosciuto, usato, ritirato, scaduto o account disattivato: la
+  stessa risposta, e i tentativi a vuoto contano nel limite del login. Nel registro: `rientro` e `rientra`.
+- Test: `test_d505_sessione.py` (backend), `d505_sessione.test.ts` (frontend).
+
+**Da confermare** (scelte non coperte dalle risposte; nessuna tocca le regole del gioco):
+- *Che cosa è attività:* solo i gesti dell'utente, al più un rinnovo all'ora (`RINNOVO_DOPO_S` in lib/sessione.ts); il
+  polling delle pagine (scheda ogni 8 s, diario ogni 15 s) non conta, altrimenti l'avviso non comparirebbe mai a pagina
+  aperta. Alternativa: ogni richiesta conta (il server rinnova da solo con un'intestazione). Costo: lib/sessione.ts e
+  AuthContext, senza migrazione.
+- *Il token di prima resta valido fino alla sua scadenza* dopo un rinnovo, perché le richieste già partite dalle altre
+  schede non cadano. Alternativa: revocarlo al rinnovo. Costo: una riga in `rinnova` (routers/auth.py), senza migrazione.
+- *Il rinnovo aggiorna «Ultimo accesso»* (`last_login_at`), altrimenti con la sessione che scorre resterebbe al primo
+  login. Alternativa: un campo «ultima attività» a parte. Costo: una migrazione additiva.
+- *Un link nuovo ritira quello ancora aperto* dello stesso account (precedente: nessuno; il più prudente). Alternativa:
+  più link aperti insieme. Costo: `rientri.crea`.
+- *Creare il link non chiude le sessioni*: le chiude usarlo (la password attuale vale finché il link non si usa).
+  Alternativa: chiuderle subito, come la password provvisoria. Costo: una riga in `rientri.crea`.
+- *Niente link per sé stessi né per un account disattivato* (precedente: la password provvisoria, che non vale su sé
+  stessi). Costo per cambiare: `create_rientro` in routers/admin.py.
+- *7 giorni e 24 ore stanno in `config.py`*, non nelle regole del Master: sono sicurezza, non gioco (precedente:
+  `TOKEN_HOURS`). Alternativa: due regole in `/api/regole`. Costo: regole.py e due letture, senza migrazione.
+
+---
+
+## D506-T — Lo scontro dopo il tavolo: stordire, la vista dei nemici, gli oggetti, il bilanciamento (parte tecnica)
+
+Parte tecnica di **D506** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+- Revisione 0121: lo status, la tabella `fascia_vita` (stato del gioco fuori dal catalogo JSON), le due colonne
+  dell'oggetto, la regola dei fuggiti; all'indietro tutto torna, con `stato_grave_sotto` dalla fascia di mezzo.
+- Test: `test_d506_scontro.py`.
+
+---
+
+## D507-T — Il testo dell'oggetto a parti (parte tecnica)
+
+Parte tecnica di **D507** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12** (revisione 0122):
+
+- `oggetto_parte` (catalogo, satellite dell'oggetto nell'export JSON): `oggetto_id`, `ordine`, `testo`, `modo`
+  (`aggiunge` | `sostituisce`), `abilita_id` per id e `grado_min` (vuoto = 1, solo con l'abilità). La descrizione
+  della voce resta il testo che tutti leggono.
+- **La rivelazione è la visione** (precedente: «Rivela a…» di PNG, missioni, regni nascosti; D354, D373, D489): la
+  parte è un dato narrativo sì/no (`visione.di_parte_id`, tipo `parte`). L'abilità è la fonte «esserne parte»
+  (`oggetto_parti.per_abilita`: il grado con cui il portatore ha l'abilità, sua o concessa, come
+  `pg_abilita.grado_con_flag`); la riga del Master vince su tutto, anche a «non lo sa».
+- `app/oggetto_parti.py`: `componi` (la descrizione, poi le parti lette in ordine: «aggiunge» con una riga vuota,
+  «sostituisce» tutto il testo fin lì; le non lette si saltano), `leggi` (le copie di un portatore con il testo che
+  legge adesso; al Master anche `parti` con condizione, `letta` e perché), `imposta` (l'editor: tiene gli id e quindi
+  le rivelazioni).
+- Rotte `GET|PUT /api/catalogo/oggetti/{id}/parti` (solo Master). La scheda del PG e le copie dei portatori
+  rispondono con `descrizione` = ciò che il portatore legge.
+- Interfaccia: «Parti del testo» nella scheda dell'oggetto del catalogo (testo, si aggiunge / sostituisce,
+  l'abilità e il grado minimo, l'ordine, «Rivela a…»); nella scheda della copia (D498) il Master vede «Ciò che legge
+  adesso» e ogni parte con ✓/○ e «Rivela a…»; il giocatore e «Leggi» mostrano solo ciò che il PG legge.
+- **«Difesa N» fuori dal seme.** Oggetti toccati: **Armatura di Cuoio Rinforzato** («Difesa 5») e **Vesti Sacre**
+  («Difesa magica 5»): ora senza descrizione, in `app/seme/catalogo.json` e nell'equipaggiamento di
+  `rules.CLASSES`; le revisioni vecchie che un DB nuovo attraversa li scrivono ancora, e il seed li toglie
+  (`oggetto_parti.togli_difesa_dal_seme`, solo se il testo è ancora quello). I DB esistenti non si toccano: lì gli
+  stessi due oggetti hanno ancora «Difesa 5» e «Difesa magica 5», se il Master non li ha cambiati.
+- Test: `test_d507_testo_a_parti.py`.
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *La rivelazione è del PG, non della copia* (la visione guarda sempre un osservatore): il PG che l'ha letta la sa
+  anche se la copia passa a un altro, e chi riceve la copia non la legge. Alternativa: la rivelazione sulla copia
+  (chi la tiene la legge). Costo: una tabella delle rivelazioni per copia (o la copia come dato della visione), una
+  migrazione additiva, `oggetto_parti.leggi`.
+- *Chi legge è il portatore della copia*: un PNG o un esemplare con l'abilità legge anche lui. Alternativa: solo i
+  PG. Costo: una riga in `oggetto_parti.per_abilita`.
+- *Una riga del Master a «non lo sa» nega la parte anche a chi ha l'abilità* (come in tutta la visione).
+  Alternativa: l'abilità vale sempre. Costo: `visione._narrativo` / `oggetto_parti.leggi`, senza migrazione.
+- *«Sostituisce» sostituisce tutto il testo letto fin lì*, descrizione compresa (non solo la parte subito prima).
+  Alternativa: solo la parte precedente. Costo: `oggetto_parti.componi`.
+- *Il grado dell'abilità* è quello con cui il portatore la ha adesso (sua o concessa da una fonte, con i blocchi).
+  Alternativa: solo il grado proprio. Costo: `oggetto_parti.grado_di`.
+- *«Vesti Sacre» («Difesa magica 5») conta come «Difesa N»*. Alternativa: lasciarle il testo. Costo: due righe del
+  seme.
+- *Il seme toglie il testo* invece di lasciare la descrizione con un'altra frase: i due oggetti restano senza
+  descrizione finché il Master non scrive i bonus.
+
+**Lasciato.** Una parte che diventa leggibile non è ancora una «Novità» del giocatore (D497 guarda le quantità degli
+oggetti, non i testi): si aggiunge con una sezione delle novità sui testi, se serve.
+
+---
+
+## D508-T — Le persone dopo il tavolo (parte tecnica)
+
+Parte tecnica di **D508** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0125).**
+
+- **La sorte.** I tre status sono voci del catalogo (neutri, non dispellabili, perenni, senza flag e senza effetti):
+  li scrive la revisione 0125 nei DB con utenti e `persone.assicura_seed` nel seed dei DB nuovi (precedente 0124). Si
+  danno e si tolgono con le rotte di sempre; nell'archivio PNG il riquadro «Status».
+- **Si trova a** (`npcs.si_trova_id`, un possedimento per id, facoltativo; `PUT /api/png/schede/{id}/si-trova`),
+  accanto a «Vive a» nell'archivio.
+- **Gli altri nomi** (`png_alias`; `visione.di_alias_id`, dato «alias», narrativo). Il nome principale si conosce come
+  prima (grado ≥ esiste); un alias parte nascosto e si conosce a grado ≥ esatto. Una funzione sola fa il nome per il
+  giocatore (`app/png_nomi.py`, `Nomi`): i nomi noti ordinati per la data della riga di visione che li dà, dal più
+  recente; «????» se non ne conosce nessuno; il Master vede il principale e poi tutti. È applicata ai nodi PNG dei
+  legami, ai membri e ai capi delle organizzazioni del PG, al datore e ai PNG delle missioni, ai destinatari e alle
+  offerte. Nell'archivio PNG «Altri nomi», ognuno con «Rivela a…».
+- **Il PNG in scontro.** L'incontro della Forgia ha `png: [{id, lato}]` (anche senza creature); l'avvio e «Aggiungi»
+  li fanno entrare come `npc:ID` (D224, `portatore_motore`). Le ferite restano: per un PNG senza statistiche, il massimo
+  della Vita scritto dallo scontro vale finché c'è (`risorse.della_scala`; `ck_pg_risorsa_massimo` ora ammette anche le
+  righe dei PNG). Nell'interfaccia: «PNG dell'archivio» all'avvio al volo e in «Aggiungi».
+- **L'esemplare diventa PNG** (`app/persone.py`, `promuovi`; dalla plancia «Diventa PNG» o
+  `POST /api/png/da-esemplare/{id}`). Crea il PNG «completa» con nome, livello e statistiche della specie; ogni riga
+  che punta all'esemplare e ha la gemella per il PNG (abilità, risorse, status, oggetti, visione, tempo vissuto…) si
+  ripunta, trovata dallo schema e non da un elenco; le abilità date dalla specie diventano sue. La specie diventa la
+  razza se una razza ha quel nome (`razze.per_nome`), altrimenti resta scritta in `npcs.specie_id`. Nello scontro il
+  segnalino resta, ora del PNG.
+- **Le organizzazioni:** `regno.sede_id` (un possedimento), `regno.nel_regno_id` (un'organizzazione con la
+  cittadinanza, non se stessa, senza cicli), `rango.guida`. Nella scheda del Master «Sede», «Nel regno» e «guida» sui
+  ranghi; il giocatore li vede fra i dettagli delle sue organizzazioni (un regno nascosto resta «????»).
+- Classificazione: `png_alias` è stato del tavolo (`catalogo_json` FUORI, `memo` STATO). `SCHEMA_TABELLE.md`
+  rigenerato; la revisione scende e risale.
+- Test: `test_d508_persone.py`; `conftest.STATUS_D508` fra gli status aggiunti dal seed.
+
+**Non coperto dal nome per il giocatore** (escono ancora con il nome principale): i nomi dei combattenti nello
+scontro, l'entità del gesto, il diario, le novità, il journal e le pagine dei regni del giocatore (titolari,
+seggi). La Forgia non ha ancora un selettore dei PNG nel wizard dell'incontro: il campo `png` c'è, l'interfaccia no.
+- *L'ordine dei nomi:* la data della riga di visione che lo dà (al secondo; a pari data l'ordine degli alias).
+  Alternativa: un contatore esplicito della rivelazione. Costo: una colonna e una migrazione.
+- *Il Master vede «Merren (Merrow)»* (il principale davanti). Alternativa: tutti in elenco. Costo: `nome_master`.
+- *«Annulla» non attraversa la promozione* (la storia dello scontro riparte). Alternativa: annullare anche la
+  promozione. Costo: una promozione reversibile in `persone`, grande.
+
+---
+
+## D509-T — Le missioni dopo il tavolo (parte tecnica)
+
+Parte tecnica di **D509** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0123).**
+
+- **L'EXP del finale.** `missione_finale.exp_pct` (facoltativa, % di un livello: 15 = 15 punti della barra), nel
+  modulo del finale («EXP a ciascuno») e copiata nella partecipazione all'apertura. Alla chiusura con quel finale
+  arriva da sola, intera a ogni PG che incassa (chi incassa come per le ricompense, D251; per un regno chi la chiude,
+  D310), per la stessa via della chiusura di uno scontro e di «Dai EXP» (D502): `ricompense.dai_exp` (level up, risorse
+  piene, D431, la riga nel registro della plancia) e una riga `ricompensa` con `partecipazione_id` (colonna nuova),
+  così le novità dicono «+15% dalla missione «Il pane del re»» (`novita.origini_exp`, D504) e la lettura della sessione
+  la vede. Alla chiusura il Master parte dall'EXP del finale e la cambia (0 = nessuna), come le ricompense vere (D252).
+  Il resoconto ha `exp`.
+- **La missione offerta da un PNG.** Tabella `missione_offerta_png` (stato del tavolo, come le altre `missione_*`):
+  la missione, il PG, il PNG per id con il nome di allora, una nota, lo stato (aperta, accettata, rifiutata,
+  ritirata), l'ora del mondo, la partecipazione nata. Il Master la offre dall'editor («Offerta da un PNG», con la
+  storia delle offerte e «Offri di nuovo» dopo un rifiuto). Finché è aperta il PG conosce la missione (`_Lettore`), e
+  il giocatore la trova fra le «Offerte» con chi la offre, la nota, «Accetta» e «Rifiuta»; «Conosciute» non la
+  ripete. «Accetta» è «Me la prendo» (D280): per il PG o per il suo gruppo, con i limiti della missione e il
+  capogruppo che decide per il gruppo (D278). Non è l'offerta a due lati di D500 né la condivisione fra giocatori
+  (D267). `POST /api/missioni/{id}/offerte-png`, `POST /api/missioni/offerte-png/{oid}`.
+- **«Me la prendo» detto in chiaro** (T153): al posto della casella «per il mio gruppo», «Chi la fa?» con «Solo
+  Vesper» e «Tutto il mio gruppo: la missione è del gruppo, la fanno e la vedono tutti i membri». Vale anche per
+  «Accetta».
+- **Gli obiettivi aperti alla chiusura.** Nella finestra «Chiudi» ogni obiettivo ancora aperto ha la sua scelta:
+  «Non fatto» (resta così nella storia, di partenza), «Fatto» (si spunta prima di guardare le condizioni del finale),
+  «In una missione nuova». Gli spostati vanno in una missione nuova creata con `crea` («… (seguito)», stessa rarità,
+  livello e origine) come obiettivi del modello, con conteggio, segreto e reputazione; con «apri subito» (di partenza)
+  si apre per lo stesso titolare come la missione successiva (D259). Il resoconto ha `obiettivi_aperti`. Una
+  condizione del finale mandata altrove lascia il finale non pronto (409).
+- **Il datore nella riga** (N38): la riga di una missione in corso, in «Gioca» e nella scheda, dice «da Piero» (i
+  committenti dei finali che il PG vede, altrimenti l'origine se è una persona).
+- Test: `test_d509_missioni.py`, `frontend/tests/d509.test.ts`; `test_missioni_3.py` aggiornato (`offerte_png`
+  nell'elenco del PG).
+
+- *`missione_offerta_png` non è in `memo.STATO`*, come le altre tabelle `missione_*` (la scelta prudente:
+  scriverla rinnova la memoria del catalogo). Costo: una riga in `app/memo.py`.
+
+---
+
+## D510-T — Il tempo, la luna e le strade (parte tecnica)
+
+Parte tecnica di **D510** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0124).**
+
+- **Chi è al tavolo.** `GET /api/tempo/contesti` propone i PG al tavolo (`proposti_al_tavolo`): i presenti della
+  sessione in corso (D406), oppure, se la sessione non lo dice, i PG del gruppo che contano nel tempo (D470: nella
+  conta, non esclusi da un evento, non fermi); senza un gruppo con PG, tutti quelli che contano. PNG ed esemplari del
+  gruppo restano come in D125. `proposti_origine` dice da dove viene la scelta; la finestra ha «Al tavolo» per
+  tornarci, e gli altri PG si aggiungono dai chip (✓/○ di D504).
+- **La luna** (`calendario_luna`, satellite del calendario come mesi ed ere): nome, ciclo in giorni del calendario
+  (anche con i decimali), fase all'ora zero dell'orologio come frazione del ciclo (0 nuova, 0,5 piena), nomi delle fasi
+  facoltativi (di partenza otto: `calendari.FASI_LUNA`). Il calendario dice la fase di una data (`fase`) e l'ora della
+  prossima nuova o piena (`prossima`); `GET /api/calendari/luna`. Si scrive in Catalogo › Calendari. Nella maschera di
+  un evento «Luna…» sposta «Quando» alla prossima luna nuova o piena: **l'evento conserva una data normale**, non un
+  legame con la luna. Nessuna luna di partenza.
+- **Le strade** (`mezzo_viaggio`, `distanza`; `app/viaggi.py`, `/api/viaggi`): i mezzi sono dati del mondo (seme «A
+  piedi», «A cavallo»; il Master ne crea altri anche dalla scheda), una distanza è da un possedimento a un altro con un
+  mezzo, in ore. Si leggono e si scrivono nella scheda del possedimento («Distanze»). «Il tempo passa» ha «Ore di un
+  viaggio…»: da, a, con → le ore vanno in «Quanto» (solo una proposta). Nessuna velocità, nessun controllo di
+  coerenza (percorsi, triangoli), nessun pezzo che dipenda dalle distanze.
+- **Veglia e Viaggio** sono contesti del catalogo come il Riposo, con le regole di rigenerazione nei dati delle
+  risorse: il Master le cambia da Mondo › Risorse. La revisione 0124 (e il seed dei DB nuovi, con la stessa funzione
+  `semina_attivita`) copia in ognuna le regole di «Fuori combattimento» di quel DB, con formule proprie.
+- Classificazione: `calendario_luna` è catalogo (satellite in `catalogo_json`); `mezzo_viaggio` e `distanza` sono
+  fuori dal catalogo, dati del mondo come i possedimenti (in `memo` contano come catalogo, la scelta prudente).
+  `SCHEMA_TABELLE.md` e il file del seme rigenerati.
+- Test: `test_d510_tempo_luna_strade.py`; aggiornati `test_risorse.py` e `test_passo6c3.py` (i contesti di partenza
+  ora sono sei).
+- *«Ore di un viaggio» sempre disponibile* in «Il tempo passa», non solo con l'attività Viaggio: riconoscere il Viaggio
+  chiederebbe un flag nuovo del contesto (mai per nome). Alternativa: un flag `viaggio` e la proposta solo lì. Costo:
+  `catalogo.FLAG_PER_TIPO`, l'editor dei contesti e la finestra; senza migrazione.
+- *La luna:* il giorno zero è l'ora zero dell'orologio (l'apertura dell'MMO); la fase si scrive come frazione; più lune
+  per calendario (al più 10). Alternativa: la fase all'apertura scelta fra i nomi delle fasi. Costo: solo l'interfaccia.
+- *I mezzi* sono una tabella semplice (id, nome), non una voce del catalogo: non viaggiano nell'export del catalogo.
+  Alternativa: un tipo di voce `mezzo`. Costo: una migrazione (il vincolo dei tipi di voce) e `catalogo_json`.
+
+---
+
+## D511 — Il nome noto ovunque, «Status finito» che parla, le ore del Registro
+
+Dai punti aperti della notte dell'8 dicembre (`notte-8-dicembre.md`, «Non ancora fatto»): il nome di un PNG che il
+giocatore conosce (D508) non arrivava nello scontro, nel gesto, nel diario, nelle novità e nelle pagine dei regni;
+«Status finito» non diceva che cosa torna (D503, D504); le righe dello scontro nel Registro mostravano l'ora vera
+(D504: ora del mondo, ora vera al passaggio del mouse).
+
+**Fatto l'8/12 nel worktree `np-nome`. Nessuna revisione** (la 0126 non serve: `log_gioco` sta nel JSON `combat`).
+
+- **Un pezzo solo per il nome noto** (`app/png_nomi.py`, `Nomi`): `maschera(x, testi=…)` ora sa anche i testi. Gli
+  oggetti {tipo: npc|png, id, nome} prendono il nome noto per id, come prima; con `testi` (i PNG che l'uscita
+  nomina) in ogni testo il nome di sempre diventa quello noto (`sostituzioni`, a parole intere, come
+  `regni.maschera` per i regni nascosti). `citati(x)` trova i PNG che un'uscita indica per id. La visione del PG si
+  legge solo quando serve (`Nomi.lettore` pigro): una scheda senza PNG non la legge. Il Master vede il nome di sempre.
+- **Lo scontro** (`routers/scontri.py`, `nomi_noti`): la lettura del giocatore (e del Master con «guarda come»),
+  l'azione e l'anteprima: i combattenti PNG (`npc:ID`) e ogni riga del registro, del risultato e dei passi.
+- **Il gesto** (`gesto.nomi_noti`): la lista delle entità (i bersagli PNG), la stima, l'applicazione e le righe
+  scritte nel registro della plancia di chi agisce e di ogni PG bersaglio, ciascuno con i nomi che conosce lui.
+- **Il diario**: il racconto della sessione (`racconto._Vista.nome` e l'esito dei gesti). Gli allegati «persona» del
+  diario passavano già dalla mappa dei legami (D508).
+- **Le novità**: la scheda del giocatore (`serialize.character_out`) nomina i PNG con il nome noto (la reputazione
+  verso un PNG, `bersaglio` e `target`; chi ha dato uno status), e così le novità che ne nascono; anche le
+  organizzazioni della lettura delle novità (`routers/novita._adesso`) e `GET /api/reputazione/pg/{id}`.
+- **Le pagine dei regni del giocatore** (`regni.pubblico`, `regni.del_pg`): chi siede in un seggio, l'amministratore
+  dei suoi possedimenti, il titolare dei vassalli, il signore.
+- **«Status finito» dice che cosa torna** (`novita.cosa_fa`): una voce di «status» e «maledizioni» ricorda nella
+  istantanea ciò che fa (`[nome, valore, [righe]]`): gli effetti in numeri (D503, «DEX −5»), i comportamenti con il
+  testo del catalogo (`catalogo.FLAGS`, «Salta il turno»; «valore» diventa l'intensità), l'abilità limitata e ciò che
+  concede. Quando sparisce: «Status finito: «Indebolito» — non più: DEX −5, Salta il turno». Non è un valore: se
+  cambia non fa una novità. Un'istantanea di prima non lo ha: la novità resta com'era.
+- **Le ore del Registro.** `rules.add_log` tiene `combat.log_gioco`, parallelo a `log` dalla fine come `log_at`; la
+  riga nuova ha un segnaposto (`ORA_GIOCO_DA_SCRIVERE`) che il salvataggio sostituisce con il presente del PG
+  (`presenti._ora_del_mondo_nel_registro`, un `before_flush` come D263: chiunque scriva una riga la riceve). La riga
+  dello scontro nel Registro mostra l'ora del mondo e, al passaggio, la data del mondo e l'ora vera
+  (`oraMostrata`, come i tiri); le righe di prima mostrano l'ora vera.
+- Test: `test_d511_nomi_e_novita.py`, `frontend/tests/d511.test.ts`.
+
+**Lasciato.** Le righe che lo scontro scrive nel registro della plancia di un PG al salvataggio, e i testi già
+salvati (le note del registro, gli allegati del diario, le novità già scritte), restano con il nome di allora. Il
+journal (le pagine del diario) non ha nomi di PNG fuori dagli allegati. Il wizard dell'incontro non ha ancora il
+selettore dei PNG.
+
+**Da confermare:**
+- *I nomi nei testi si cambiano per nome* (a parole intere, solo per i PNG che l'uscita nomina), come
+  `regni.maschera`: un testo già scritto non ha gli id. Un nome che due PNG dello stesso testo portano e che il PG
+  conosce in modi diversi resta com'è. Alternativa: righe di registro con i riferimenti per id (`{npc:ID}`) risolte
+  alla lettura. Costo: il motore (`engine`, `Ctx.log`) e le letture; senza migrazione.
+- *Il Master vede il nome di sempre* nelle stesse uscite (non «Merren (Merrow)»), come le rotte di D508 che lo
+  lasciano «com'è». Alternativa: `Nomi(master=True)`. Costo: una riga per uscita.
+- *Le righe del registro della plancia prendono il nome noto quando si scrivono* (la riga è una fotografia, come
+  l'allegato del diario). Alternativa: rimascherarle alla lettura con i PNG dello scontro. Costo: `character_out`.
+- *«Status finito» dice «non più: …»* con gli effetti com'erano, invece di invertirli («DEX +5 torna»): un effetto in
+  percentuale o un comportamento non si inverte a parole. Alternativa: «torna: …» con il segno invertito per le
+  righe in numeri. Costo: `novita.cosa_fa`.
+- *L'ora del mondo di una riga è il presente del PG al salvataggio* (non all'istante della riga, che `add_log` non
+  sa). Alternativa: passare il database ad `add_log`. Costo: ogni chiamante (una decina), senza migrazione.
+
+---
+
+## D512 — I PNG dell'archivio nel wizard Incontro
+
+D508 aveva dato all'incontro della Forgia il campo `png: [{id, lato}]` e lasciato aperto il selettore nel wizard
+(«il campo `png` c'è, l'interfaccia no»). Fatto l'8/12 sul ramo `np-wizard`, senza migrazioni.
+
+- **Il selettore.** Al passo «Creature» del wizard Incontro, sotto le creature, «PNG dell'archivio»: una
+  `SceltaRicerca` che cerca per nome e per altri nomi; ogni PNG scelto è una riga con il nome come lo vede il Master
+  («Marta la Locandiera (la Rossa)», `png_nomi.Nomi` con `master`), la Vita che la stima gli conta, la parte
+  (nemici, di partenza, o alleati) e «✕». Al più 20, come all'avvio al volo. Le funzioni pure sono in
+  `frontend/src/lib/pngIncontro.ts`. Con almeno un PNG la riga di creature si può togliere (un incontro di soli PNG,
+  come D508 già ammetteva). «Apri / Modifica» riporta i PNG nella bozza.
+- **La meta:** `GET /api/forge/meta` → `png: [{id, nome, alias, level}]`.
+- **La difficoltà li conta.** `rules.potenza_png(ri, livello)`: la potenza di un PNG nella forma di `pg_power`, con i
+  numeri con cui entra in scontro (`portatore_motore.carica`): Vita massima della scheda; precisione ed evasione della
+  scheda, o della scala del livello se non ha statistiche (D233); danno = l'arma della scala (media) se non ha
+  statistiche, altrimenti la stima della rarità del livello, × max(molt. fisico, molt. magico) × attacchi.
+  `rules.difficulty(creature, potenze, nemici)`: gli alleati stanno fra le potenze del gruppo, i nemici contano come
+  esemplari delle creature. Il contesto dei wizard ha `png_potenza` (per id, letto solo per i PNG della bozza, con
+  `npc_input`: l'anteprima non fa vivere il tempo pigro). Un id che non è di un PNG ferma il passo 3.
+- Anteprima: la sezione «PNG dell'archivio» (parte e Vita; al passaggio del mouse livello, danno, precisione ed
+  evasione), «+ N PNG» accanto al gruppo per gli alleati, i PNG nel tooltip della difficoltà.
+- Test: `backend/tests/test_d512_wizard_png.py`, `frontend/tests/d512.test.ts`.
+
+**Da confermare:**
+- *L'EXP stimata non conta i PNG nemici* (solo le creature, come `rules.exp_for`). Alternativa: un PNG nemico dà EXP
+  come una creatura del suo livello, di rarità quella del livello. Costo: `encounter_compute`/`encounter_build`, e la
+  chiusura dello scontro dovrebbe fare lo stesso.
+- *Le armi indossate dal PNG non entrano nella stima* (come per i PG, `pg_power`). Alternativa: l'arma pronta
+  (`oggetti.arma_pronta`) come nello scontro. Costo: leggere le abilità e gli oggetti del PNG nell'anteprima.
+- *La stima legge il PNG senza far vivere il tempo pigro* (`npc_input`, non `bearer_input`): le risorse sono quelle
+  scritte adesso. Alternativa: `bearer_input`, che può scrivere nel DB durante un'anteprima.
+- *Parte di partenza «nemici»* (come `SceltaPng` dell'avvio al volo). Alternativa: «alleati».
+- *Tutti i PNG dell'archivio sono proposti*, anche chi ha uno status della sorte (D508: «In custodia»…), perché quegli
+  status non hanno flag. Alternativa: nasconderli, che vorrebbe un flag (vedi D508).
+
+---
+
+## D513 — Le conferme nella pagina, ovunque
+
+D503 aveva portato dentro la pagina solo le conferme dello scontro; fuori restavano 55 `window.confirm` (difetto, nessuna
+domanda all'utente).
+
+- **Un pezzo solo.** `conferma(testo)` (`lib/conferma.ts`) apre la domanda e risolve vero con «Sì», falso con «No» o
+  Esc; la mostra `components/Conferme.tsx`, montato una volta in `App`, in basso al centro (`.conferma`,
+  `role="alertdialog"`). Il fuoco va su «No» e, chiusa la domanda, torna dove era. Una domanda nuova chiude quella
+  aperta con «No». Ogni chiamata è `await conferma(...)` al posto di `window.confirm(...)`, con il testo di prima
+  (gli a capo restano); i gestori che la chiamano diventano `async`.
+- **Le bozze.** `puoiLasciare` (`lib/bozze.ts`) accetta una conferma che risponde dopo e restituisce una promessa;
+  `lasciare()` del catalogo si attende (Comuni, Magia, Oggetti, Status).
+- Test: `tests/conferma.test.ts` (Sì, No, Esc, domanda che sostituisce, e nessun `confirm(` nativo in `src`);
+  `tests/scelta.test.ts` attende `puoiLasciare`.
+
+**Da confermare** (nessuna tocca le regole del gioco):
+- *Una barra comune in basso al centro*, non la domanda al posto del bottone come in D503 («Sì, esce» / «No» dentro
+  la plancia). Così ogni file cambia di una riga e i rami paralleli si uniscono facilmente. Alternativa: un bottone a
+  due tempi (`<BottoneConferma>`) al posto di ciascun bottone. Costo: le ~55 chiamate riscritte una per una.
+- *I bottoni dicono «Sì» e «No»* per tutte le domande. Alternativa: un secondo argomento con il verbo («Sì, elimina»).
+  Costo: `conferma(testo, si?)` e le chiamate che lo vogliono.
+- *Una domanda nuova annulla quella aperta*. Alternativa: metterle in coda. Costo: `lib/conferma.ts`.
+
+---
+
+## D515-T — I preset dei PNG come voci del catalogo (parte tecnica)
+
+Parte tecnica di **D515** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)), divisa nel riordino del 10/12/2026 senza cambiare il testo.
+
+### Blocco 1 (P-1…P-4)
+
+- **P-1. Le entità** (revisione 0126). `voce.tipo` ammette `preset` e `spunto`. Tabelle `preset` (`eredita_id`,
+  `aspetto_id` = un'etichetta del catalogo, `dati`, `fonti`), `preset_pezzo` (una voce per id: spunto in un elenco con
+  `modo` aggiungi/solo/togli, abilità con fascia di grado, oggetto con quantità, status; `gruppo`, `peso`,
+  `probabilita`, `ordine`), `preset_ambito` (esattamente una fra voce, organizzazione, possedimento; più righe valgono
+  insieme), `npc_preset`, `npc_spunto`. Le rose, i tratti, le motivazioni e gli elenchi di Taratura sono **spunti**
+  del catalogo, per id (risposta 11); gli elenchi di Taratura sono spunti con un'etichetta («Difetto (Taratura §2)»,
+  «Motivo per dire no (Taratura §5)», «Malizia ordinaria (Taratura §6)»). `app/preset.py` è il solo modulo che le
+  scrive (più l'import del catalogo). Export e import JSON: `preset` è un tipo con tabella, `preset_pezzo` e
+  `preset_ambito` righe della voce; le righe d'ambito che indicano un'organizzazione o un possedimento sono dati del
+  mondo e non viaggiano (`_chiave` ora salta un vincolo fatto solo di colonne che non viaggiano). `npc_preset` e
+  `npc_spunto` sono stato (`memo.STATO`, `FUORI`).
+- **P-2. Il seme.** `app/png/da_yaml.py` (puro) costruisce i preset dai file YAML; `scripts/preset_da_yaml.py` li ha
+  scritti una volta in `app/seme/preset.json` (57 preset, 318 spunti), che la revisione 0126 (DB con utenti) e il
+  seed dell'app (`preset.assicura_seed`, per ultimo) scrivono nel database; il seme del catalogo li porta con i loro
+  id. Dentro: «Taratura» con i difetti di base (flag `preset_base`); un preset per ruolo, età, razza, regno, tipo di
+  luogo e zona; le fasce di livello per tipo di luogo, le varianti di razza dei ruoli e il canone di Mysteria come
+  preset con un ambito di più righe; la skill «Forgia» (categoria Artigianato, «Craft», risposta 3) come pezzo del
+  «Fabbro» con il grado VI–IX; «Veterano» con il gruppo «Abilità» vuoto (risposta 4); il tipo di possedimento
+  «Metropoli». Le 38 regole `png_…` (`regole.NUMERI_PNG`) hanno i valori di oggi (risposta 5); `nomi` è un campo del
+  preset (risposta 12). I file YAML restano fino a P-8.
+- **P-3. Il motore legge il database.** Un modello solo (`dati.Preset`, `dati.Catalogo`), nutrito dai file
+  (`dati.catalogo`, finché ci sono) o dal database (`preset.per_motore`, l'adattatore, ricordato come definizione del
+  catalogo). La composizione è per ambito e specificità (`componi.applicabili`): prima i preset di base, poi la
+  catena di chi è scelto, poi i preset il cui ambito vale, dal meno specifico (meno righe) al più specifico. Le regole
+  `png_…` tornano nella forma di `regole.yaml` (`dati.regole_dal_catalogo`). Le rotte dei PNG, il wizard della Forgia
+  e `in-blocco` compongono dal database. Le prove di `prove.yaml` passano sul database; su 18 312 composizioni (ogni
+  ruolo × età × razza × luogo, tre ritocchi) e le schede pescate, database e file danno lo stesso risultato.
+- **P-4. Il PNG nato riceve per id.** `genera.nuovo` scrive `scheda.per_id` (i preset applicati, la razza, gli spunti
+  pescati, l'abilità del mestiere con il grado pescato); il salvataggio (`archivio.razza_e_pezzi`) dà la razza per id
+  (una scheda di prima passa ancora da `razze.per_preset`), scrive `npc_preset` e `npc_spunto` e dà la skill
+  (`pg_abilita.dai`); così anche le comparse salvate e il wizard della Forgia. `POST /api/png/in-blocco` accetta
+  `ruolo_id`, `eta_id`, `razza_id`, `regno_id` (`ruolo` diventa facoltativo) e ricava regno, tipo di luogo e zona da
+  `possedimento_id`; il vocabolario ha `strati_id`. `GET /api/png/catalogo` dà l'id di ogni voce.
+- Test: `test_d515_preset.py`.
+
+**Lasciato al blocco 2 e dopo.** P-5 (le fonti delle concessioni, le abilità di contesto per PG e PNG per una strada,
+risposte 1, 2, 8), P-7 (il ramo su richiesta del Master e il contratto per un LLM, risposta 9); poi P-6 (le rotte e lo
+schermo per id, l'editor dei preset) e P-8 (via i file YAML, `dati.catalogo`, `da_yaml`, il comando `python -m
+app.png`). Le chiavi delle rotte («fabbro», «nano», «citta») sono ancora ricavate dai nomi in un punto solo
+(`dati.chiave`).
+
+**Da confermare:**
+- *L'aspetto è un'etichetta del catalogo* (`aspetto_id`), un dato e non un tipo (risposta 6). Alternativa: una colonna
+  di testo. Costo: una revisione.
+- *Gli spunti sono un tipo di voce `spunto`, condivisi per nome* (lo stesso testo in due preset è una voce sola);
+  l'elenco e il modo stanno sul pezzo. Alternativa: uno spunto per preset. Costo: il seme.
+- *Fasce di livello per tipo di luogo, varianti di razza e canoni di regno sono preset con un ambito di più righe*
+  («Fabbro (città)»: il preset «Fabbro» e il tipo «Città»). Le righe valgono tutte insieme; vince chi ne ha di più, poi
+  chi dipende da un preset più profondo nella catena, poi chi è nato dopo. Un ambito «preset» vale anche per chi ne
+  eredita: il canone di Mysteria per il «Cittadino» (metropoli 25–120) vale ora anche per contadino, guardia… che
+  ereditano dal cittadino (prima davano «fascia non scritta»). Alternativa: l'ambito «preset» vale solo per il preset
+  scelto. Costo: una riga in `componi._vale`.
+- *Le righe d'ambito di un regno o di un possedimento sono dati del mondo*: non viaggiano nell'export; il file di
+  partenza indica il regno con la sua chiave (D289) e il possedimento con il nome. Alternativa: farle viaggiare per
+  nome. Costo: l'import.
+- *«Metropoli» nasce come tipo di possedimento* (il canone di Mysteria la nomina). Alternativa: il canone sulla «Città».
+- *Solo «Forgia» diventa una skill*; gli altri mestieri (Agricoltura, Armi, Commercio…) restano testo nello strato
+  finché l'autore non li vuole skill. Alternativa: una skill per mestiere. Costo: il seme.
+- *Le abilità del «Veterano» (1–2) restano regole* (`png_veterano_abilita_min/max`), da pescare dal gruppo vuoto.
+- *Le affinità sotto zero sono regole scritte come distanza da zero* («parte da −1» = 1), perché una regola non è mai
+  negativa. Alternativa: permettere regole negative. Costo: il CHECK di `regola`.
+- *Non sono regole* i numeri che nessun codice legge (le fasce della ricchezza, i ranghi del mestiere, «adulto sopra
+  gli anni», le valute: queste allo studio della moneta) e le parole chiuse (modello, rarità, taglie, arma: costanti
+  in `dati.py`). Alternativa: regole anche loro. Costo: `NUMERI_PNG`.
+- *L'adattatore rimette i dati nella forma dei file* (rose e elenchi per testo, con gli id accanto) invece di far
+  lavorare il motore sugli id. Alternativa: il motore per id fino in fondo. Costo: P-6.
+- *Il PNG riceve per id solo ciò che è pescato* (il difetto, il tratto, ciò che vuole, teme…, l'intercalare), non gli
+  elenchi interi (sa, dicerie, malizia), che restano testo nella scheda. Alternativa: tutti i pezzi. Costo: `al_png`.
+- *Le abilità dei pezzi si danno al PNG come sue* (`pg_abilita.dai`), non concesse dal preset: le concessioni sono
+  P-5. Alternativa: aspettare P-5. Costo: nessuno, P-5 le sposterà.
+
+Revisione 0127 (dalla 0126).
+- **P-7. Il ramo su richiesta** (`app/rami.py`, risposta 9). «Proponi un ramo» (`POST /api/fonti/rami/bozza`) scrive
+  l'abbozzo senza toccare nulla: il nome «Skill: fonte», la categoria della madre, la concessione come la propone la
+  fonte. `POST /api/fonti/rami` apre una richiesta di decisione nuova, `ramo` (il CHECK di `tickets` la ammette), per
+  ciascun ramo; accettarla è l'unica via per cui la skill nasce (deriva dalla madre, D20; un abbozzo se non ha
+  descrizione) e la fonte comincia a concederla, con le concessioni di prima intatte.
+- **Il contratto per un LLM** (D496): la stessa rotta, per più rami, tutto o niente («Ramo 2 di 3: …»), con `prova`
+  e `autore: "modello"`; `GET /api/fonti/rami/vocabolario` dà skill, categorie, tipi di fonte con stati e proposta,
+  e le fonti per id con ciò che concedono. Nessun LLM nel programma.
+- **Interfaccia.** `ConcessioniFonte` (chiuso finché non si apre, riusa `ConcessioniEditor` con gli stati del luogo):
+  nella scheda dell'organizzazione («Concessioni») e in «Modifica» di ogni rango; nella scheda del possedimento; nel
+  catalogo dei regni per un tipo di possedimento; in Mondo › Risorse › Contesti (si sceglie il contesto). Sotto,
+  «Proponi un ramo»: la skill madre, l'abbozzo da ritoccare, «Apri la richiesta». Le richieste `ramo` si leggono e si
+  accettano da Richieste (il contenuto in JSON, come gli altri tipi senza modulo).
+- Classificazione: le colonne nuove puntano fuori dal catalogo (`catalogo_json` le salta da sé); nessuna tabella
+  nuova. `SCHEMA_TABELLE.md` rigenerato; il seme non cambia.
+- Test: `test_d515_fonti.py`; `test_decisioni.py` e `test_d80_d82.py` contano il tipo e le fonti nuove;
+  `frontend/tests/d515.test.ts`.
+
+**Lasciato al blocco dopo.** P-6 (l'editor dei preset, le rotte e lo schermo per id), P-8 (via i file YAML). Un
+modulo dedicato per la richiesta `ramo` in Richieste. Le note di ciò che arriva (es. «Marta riceve «Trattare»») non
+risalgono ancora dalle rotte dei membri e del luogo.
+
+- *Possedimento e rango hanno una colonna ciascuno* in `concessione` (precedente D264, con la foreign key che porta
+  via le concessioni quando la riga sparisce); il «generico» è nell'API e nel motore (tipo + id, `fonte_per`).
+  Alternativa: due colonne generiche `fonte_tipo` + `fonte_ref` senza foreign key. Costo: una revisione e la pulizia
+  a mano quando un possedimento o un rango sparisce.
+- *Il luogo si detiene in due stati, `vive` e `si_trova`* (D164), e la concessione sceglie: vuoto = «vive».
+  Alternativa: un campo proprio della concessione. Costo: una colonna.
+- *La rotta per tipo e id vale solo per i tipi con `editor`* (le cinque fonti del mondo): titoli, classi, oggetti,
+  missioni… hanno il loro editor con le loro regole. Alternativa: per ogni fonte. Costo: un flag.
+- *Un tipo di richiesta nuovo, `ramo`* (precedente: ogni richiesta ha il suo tipo, D13). Alternativa: `voce_catalogo`
+  esteso alle abilità. Costo: `richieste_catalogo`.
+### Blocco 3 (P-6, P-8)
+
+Nessuna revisione: l'ultima resta la 0127. Il seme e `SCHEMA_TABELLE.md` non cambiano.
+
+- **P-6. L'editor dei preset** (Mondo › Catalogo › Preset, `pages/catalogo/Preset.tsx`; rotte `/api/preset`,
+  `app/routers/preset.py`; scrive solo `app/preset.py`: `crea`, `modifica`, `archivia`, `definizioni`, `per_editor`).
+  Elenco a sinistra, scheda con le schede (`Tabs`): l'aspetto (un'etichetta), `eredita`, la base, Fasce e scale, Nomi,
+  Spunti (per rosa, per id; uno spunto nuovo si scrive per nome e nasce salvando), Pezzi (abilità con la fascia di grado,
+  oggetti, status; quantità, peso, probabilità, modo, gruppo; i gruppi con le righe da pescare), Ambito (razza, tipo di
+  possedimento, preset, organizzazione, possedimento; più righe), Fonti (FONTE o PROPOSTA per campo, al passaggio su
+  ogni campo che ne ha una), Altro (i campi senza una scheda loro, in JSON: nulla si perde), Varianti di razza (il
+  confronto, solo per un ruolo). Salvare passa dal controllo del motore (`controlla_preset` su tutto il catalogo
+  ricomposto): un errore che nomina il preset ferma (422), i suoi avvisi tornano come note. Un campo sconosciuto ha
+  il suggerimento, un valore derivato (Vita, danno, Mana) è rifiutato, un `eredita` che fa un giro pure.
+- **Le rotte e lo schermo per id.** `GET /api/png/catalogo` dà `id` (il preset; di una razza la razza del catalogo; di
+  un regno l'organizzazione; di un tipo di luogo il tipo di possedimento; di una zona il possedimento), `nome` e la
+  `chiave`. `componi`, `nuovo`, `comparse` e `in-blocco` accettano `ruolo_id`, `eta_id`, `razza_id`, `regno_id`,
+  `insediamento_id`, `zona_id`, `ruoli_id` (`_per_id` → `crea_in_blocco.strati_per_id`); `confronta/{ruolo_id}`. Lo
+  schermo (Nuovo PNG, Comparse, in-blocco) sceglie per id. Mondo › PNG › Preset è un elenco di rimandi all'editor.
+  La Forgia resta uguale (lavora con le chiavi, che restano accanto agli id).
+- **P-8. Via i file.** Tolti `backend/png/preset/**`, `backend/png/regole.yaml`, `app/png/da_yaml.py`,
+  `app/png/__main__.py` (`python -m app.png`), `scripts/preset_da_yaml.py`, `dati.catalogo` e la lettura dei file;
+  il motore vuole il catalogo dal database (`dati.serve`). `prove.yaml` e `LEGGIMI.md` stanno in `app/png/`; le prove
+  girano su Mondo › PNG › Controlla e nei test sul database di prova. `app/seme/preset.json` resta: è il seme.
+- **Il ramo in Richieste.** La richiesta `ramo` si legge come un modulo (skill madre, ramo, descrizione, categoria,
+  fonte, concessione; `righeRamo`) invece del JSON; «Accetta con modifiche» apre `ModuloRamo` (madre, categoria, nome,
+  descrizione, durata, grado, stato del luogo, limite), «Rifiuta» come ogni richiesta.
+- **Le consegne a schermo.** `fonti_mondo.cambio` raccoglie le note in `db.info` e `note_raccolte` le rende una volta:
+  entrare, uscire, cambiare rango, «Vive a», «Si trova a» e il tipo del possedimento rendono `note`, e lo schermo le
+  mostra nel toast dell'azione, come le altre consegne.
+- Test: `test_d515_editor.py`, `test_d515_fonti.py` (le note), `test_png.py` e `test_d515_preset.py` sul database;
+  `frontend/tests/preset.test.ts`.
+
+**Da confermare:**
+- *Le chiavi restano accanto agli id* nel motore, nelle schede già nate e nella Forgia: un id vince sulla chiave, e la
+  chiave è solo un segno opaco. Alternativa: tutto per id anche dentro il motore e la Forgia. Costo: `dati`,
+  `componi`, le schede salvate, il wizard PNG.
+- *`zona_id` porta regno e tipo di luogo ma non colloca il PNG* (collocarlo resta `possedimento_id`). Alternativa: una
+  zona colloca. Costo: una riga in `strati_per_id`.
+- *L'ambito offre razza, tipo di possedimento, preset, organizzazione, possedimento*, e i pezzi spunto, abilità,
+  oggetto, status (le tuple di D515 blocco 1). Alternativa: ogni tipo del catalogo. Costo: `TIPI_AMBITO`, `TIPI_PEZZO`.
+- *Un errore del motore ferma il salvataggio* (solo quelli che nominano il preset; gli avvisi passano come note).
+  Alternativa: salvare e avvisare, come i ritocchi. Costo: `_controlla`.
+- *Gli spunti nuovi nascono salvando* (`catalogo.crea`, «definita»), come le razze scritte al volo (D6). Alternativa:
+  crearli prima nel catalogo. Costo: `_pezzi`.
+- *Il confronto delle varianti di razza sta nell'editor* (scheda di un ruolo), non più in Mondo › PNG. Alternativa:
+  lasciarlo anche lì. Costo: un componente.
+- *FONTE e PROPOSTA hanno una scheda loro* oltre al passaggio sui campi; *«Altro» è JSON* per i campi senza scheda.
+  Alternativa: un campo per ogni chiave del telaio. Costo: lo schermo.
+- *`prove.yaml` resta un file*, in `app/png/` accanto al motore: sono prove del codice, non dati del mondo.
+  Alternativa: prove nel database. Costo: una tabella e un editor.
+- *Il vocabolario dei rami si carica solo per il Master* nella richiesta `ramo` (il giocatore non apre i rami).
+- *Le note delle consegne passano da `db.info`*, una volta per richiesta (precedente: `decisioni.CHI_AGISCE`, la
+  memoria di `memo`), invece di cambiare ciò che rendono `entra`, `esce`, `colloca`, `trova_a`. Alternativa: ogni
+  funzione rende anche le note. Costo: i chiamanti di quelle funzioni.
+
+**Lasciato dopo.** La prova nel browser (la fa l'utente).
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
@@ -1138,6 +1886,33 @@ Solo le domande del secondo tipo riguardano il sistema. La domanda 13 (quando si
 - «+3 Regen Mana», «+10% vs non-morti», «Focus divino»: manca un pezzo, o restano testo (D455). Le Vesti di Stoffa
   dicono «+3 Regen Mana», le regole di partenza (`rules.CLASSES`) «Difesa magica 2»: quale vale?
 - *Elenco completo.* Scelte tecniche 5540–5549.
+
+---
+
+### D514 — Studio: i preset dei PNG sul modello a entità e le abilità di contesto
+
+L'autore (08/12): «Il sistema di preset è stato pensato pre migrazione, andrebbe ripensato ora con un entity model al
+fine di rendere anche generabile delle skill di contesto…». Vincolo: viaggio, luna e distanze restano contratti della
+mappa, non vincolanti (D510).
+
+**Solo uno studio: nessun codice è cambiato.** Lo studio è [STUDIO_PRESET_PNG.md](STUDIO_PRESET_PNG.md): lo stato
+attuale (i preset YAML di `backend/png/`, chi li usa, nove punti ancora per nome), il preset come voce del catalogo
+che compone per id abilità, oggetti, status e tabelle di generazione e che si applica per **ambito** (razza, regno,
+tipo di possedimento, possedimento, contesto; domani i pezzi della mappa, come colonne in più), le abilità di contesto
+come concessioni di fonti nuove (organizzazione, rango, possedimento, contesto), il percorso di migrazione (i preset
+sono catalogo e si costruiscono nel seme; le schede già nate non si convertono, D59), la stima nel tempo della
+sessione (6,5–9 ore in tre blocchi) e dodici domande per l'autore (§7: cinque di regola, sette di modello), ognuna con
+la raccomandazione. Nessuna scelta presa: si aspettano le risposte.
+
+**Le risposte dell'8 dicembre** sono nella §8 dello studio:
+- le dieci raccomandazioni accettate;
+- un contratto per un LLM accanto a «Proponi un ramo»;
+- le rose narrative come voci del catalogo per id, non come testo;
+- due scelte prese con il TRIZ su richiesta dell'autore, da confermare:
+  - un solo tipo di preset con ambito e un'etichetta «aspetto»;
+  - una fonte generica (tipo + id) per le concessioni, accesa a passi.
+
+Il codice non è ancora cominciato.
 
 ---
 

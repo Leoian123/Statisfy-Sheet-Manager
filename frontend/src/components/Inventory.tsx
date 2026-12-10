@@ -12,6 +12,7 @@ import type { Character, IstanzaOggetto, SlotDef } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { alternativaLibera, dettaglioIstanza, requisitiMancantiTesto, slotOccupati, slotTesto, tolteIndossando } from "../lib/oggetti";
 import { AzioniGiocatore, AzioniIstanza } from "./oggetti/GestioneOggetti";
+import { SchedaOggetto } from "./oggetti/SchedaOggetto";
 import { useToast } from "./Toast";
 
 const nf = (v: number) => (Math.round((Number(v) || 0) * 100) / 100).toLocaleString("it-IT");
@@ -27,11 +28,16 @@ export function Inventory({ c, onChange, master, onReload }: {
   const slotDefs = rules?.slots ?? [];
   const oggetti = c.oggetti ?? [];
   const occ = slotOccupati(oggetti);
-  const borsa = oggetti.filter((x) => x.indossata.length === 0);
+  // D504: nella borsa i più nuovi in cima (la copia arrivata per ultima ha l'id più alto): al tavolo del 7 dicembre
+  // gli oggetti ricevuti finivano in fondo a una lista che scorre
+  const borsa = oggetti.filter((x) => x.indossata.length === 0).sort((a, b) => b.id - a.id);
   const peso = oggetti.reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
   const [busy, setBusy] = useState(false);
   const [uso, setUso] = useState<IstanzaOggetto | null>(null);
   const [log, setLog] = useState<string[]>([]);
+  // la scheda dell'oggetto aperta (per id: dopo un aggiornamento mostra la copia di adesso)
+  const [scheda, setScheda] = useState<number | null>(null);
+  const inScheda = scheda != null ? oggetti.find((o) => o.id === scheda) ?? null : null;
 
   async function fai(fn: () => Promise<{ character: Character; note?: string[]; eventi?: string[] }>, titolo: string) {
     if (!onChange) return;
@@ -101,7 +107,8 @@ export function Inventory({ c, onChange, master, onReload }: {
   function riga(x: IstanzaOggetto) {
     return (
       <span className="row" title={dettaglioIstanza(x, slotDefs) || undefined} style={{ justifyContent: "space-between", width: "100%", gap: 6 }}>
-        <span>{x.nome}</span>
+        <button type="button" className="ogg-nome-b" onClick={() => setScheda(x.id)}
+                aria-label={`Apri la scheda di ${x.nome}`}>{x.nome}</button>
         <span className="row" style={{ gap: 4 }}>
           {azioni(x)}
           {master && <AzioniIstanza istanza={x} da={{ tipo: "pg", id: c.id, nome: c.name }} onFatto={() => onReload?.()} />}
@@ -111,8 +118,15 @@ export function Inventory({ c, onChange, master, onReload }: {
     );
   }
 
+  // D504: il pannello «Usa» si apre sotto la riga dell'oggetto, non in fondo alla lista
+  const pannelloUso = (x: IstanzaOggetto) => (
+    <UsaOggetto c={c} x={x} chars={chars ?? []} busy={busy} chiudi={() => setUso(null)}
+                usa={(bersaglio) => fai(() => oggettiApi.usa(c.id, x.id, { bersaglio }), `${x.nome}: usato.`).then(() => setUso(null))} />
+  );
+
   return (
     <div className="stack">
+      {inScheda && <SchedaOggetto x={inScheda} slot={slotDefs} chiudi={() => setScheda(null)} />}
       <p className="small muted">{oggetti.length} {oggetti.length === 1 ? "oggetto" : "oggetti"}{peso ? ` · ${nf(peso)} kg` : ""}</p>
       {slotDefs.length > 0 && (
         <fieldset className="ab-gruppo" title="Il manichino: dove sono indossati gli oggetti. Uno slot, un'istanza">
@@ -132,6 +146,7 @@ export function Inventory({ c, onChange, master, onReload }: {
               </ul>
             ))}
           </div>
+          {uso && uso.indossata.length > 0 && pannelloUso(uso)}
         </fieldset>
       )}
       <fieldset className="ab-gruppo">
@@ -140,14 +155,11 @@ export function Inventory({ c, onChange, master, onReload }: {
           ? <p className="small muted">{oggetti.length ? "Tutto ciò che porta è indossato." : "Nessun oggetto. Gli oggetti li dà il Master dal catalogo (Mondo → Catalogo → Oggetti)."}</p>
           : (
             <ul className="scroll-y inv-lista" style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 360 }}>
-              {borsa.map((x) => <li key={x.id} style={{ padding: "3px 0" }}>{riga(x)}</li>)}
+              {borsa.map((x) => <li key={x.id} style={{ padding: "3px 0" }}>{riga(x)}{uso?.id === x.id && pannelloUso(uso)}</li>)}
             </ul>
           )}
       </fieldset>
-      {uso && (
-        <UsaOggetto c={c} x={uso} chars={chars ?? []} busy={busy} chiudi={() => setUso(null)}
-                    usa={(bersaglio) => fai(() => oggettiApi.usa(c.id, uso.id, { bersaglio }), `${uso.nome}: usato.`).then(() => setUso(null))} />
-      )}
+      {uso && slotDefs.length === 0 && uso.indossata.length > 0 && pannelloUso(uso)}
       {log.length > 0 && (
         <ul className="small scroll-y" style={{ maxHeight: 120, margin: 0, paddingLeft: 16 }} aria-label="Ultimo esito">
           {log.map((r, i) => <li key={i}>{r}</li>)}

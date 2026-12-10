@@ -171,7 +171,7 @@ export const regniApi = {
   possedimento: (pid: number) => request<Possedimento>("GET", `${R}/possedimenti/${enc(pid)}`),
   creaPossedimento: (b: PossedimentoCorpo & { nome: string; tipo_id: number; titolare?: Chi | null; posizione?: PosizioneIn | null }) =>
     request<Possedimento>("POST", `${R}/possedimenti`, b),
-  modificaPossedimento: (pid: number, b: PossedimentoCorpo) => request<Possedimento>("PATCH", `${R}/possedimenti/${enc(pid)}`, b),
+  modificaPossedimento: (pid: number, b: PossedimentoCorpo) => request<Possedimento & { note?: string[] }>("PATCH", `${R}/possedimenti/${enc(pid)}`, b),
   passaggio: (pid: number, titolare: Chi | null, motivo: string) => request<Possedimento>("POST", `${R}/possedimenti/${enc(pid)}/passaggio`, { titolare, motivo }),
   posizione: (pid: number, b: PosizioneIn) => request<Possedimento>("POST", `${R}/possedimenti/${enc(pid)}/posizione`, b),
   eliminaPossedimento: (pid: number) => request<void>("DELETE", `${R}/possedimenti/${enc(pid)}`),

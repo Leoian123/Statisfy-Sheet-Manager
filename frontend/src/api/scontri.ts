@@ -21,9 +21,15 @@ export interface ActiveStatus {
   /** D124: dura «finché l'origine lo mantiene». `cb` = il combattente che lo mantiene (se è nello scontro), `chi` = il
    *  portatore salvato ({pg_id: 3}), `chiave` = l'abilità con cui lo mantiene (la sua chiave nello scontro). */
   finche_origine?: { cb?: string; chi?: Record<string, number>; chiave?: string };
+  /** D503: ciò che fa, in numeri, dai modificatori del catalogo («DEX −5») */
+  effetti?: string[];
+  /** D503: la durata che resta come la dice la plancia («60 min», «3 turni») */
+  durata?: string;
 }
 /** Correzione del Master su un combattente. Uno status salvato si toglie con l'id dell'istanza; il testo mostrato
  *  serve solo per etichette ed evocazioni. */
+/** D502: lo status che il Master mette dal segnalino: vuota la durata = quella suggerita dallo status. */
+export interface StatusScontro { status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean }
 export interface AdjustPatch { hp?: number; mp?: number; sp?: number; remove_status?: string; rimuovi_istanza?: number; vivo?: boolean;
   /** D433: interrompe il lancio in corso del combattente */
   interrompi?: boolean }
@@ -66,6 +72,8 @@ export interface CombatAbility {
   descrizione: string; base: boolean;
   /** Senza meccanica: si paga il costo e l'effetto (testo) lo applica il Master */
   testo?: boolean;
+  /** D506: l'uso di un oggetto (si fa dal comando «Oggetti»: costa l'azione e la copia, non il Mana). */
+  oggetto?: boolean;
 }
 /** Una risorsa posseduta da un combattente. Per le tre di sistema il valore sta nei campi `hp`/`mp`/`sp` del
  *  combattente (`campo`); per le altre qui, in `att` e `max`. `regen` = quanto recupera a fine turno. */
@@ -95,12 +103,13 @@ export function combatantResources(c: Combatant): ResourceGauge[] {
   }));
 }
 
-/** D371: quanto è piena, a occhio, la barra della vita di chi si vede solo a parole. */
+/** D371: quanto è piena, a occhio, la barra della vita di chi si vede solo a parole (se il server non dà `vita_pct`). */
 const PCT_A_PAROLE: Record<string, number> = { Illeso: 100, Ferito: 70, "Gravemente ferito": 25, "A terra": 0 };
 
-/** La vita in percentuale per la barra: esatta se chi guarda la vede, altrimenti dallo stato a parole (D354). */
+/** La vita in percentuale per la barra: esatta se chi guarda la vede, altrimenti a occhio dalla fascia (D354, D506). */
 export function vitaPct(c: Combatant): number {
   if (c.hp != null && c.hp_max != null) return c.hp_max > 0 ? Math.max(0, Math.min(100, (c.hp / c.hp_max) * 100)) : 0;
+  if (c.vita_pct != null) return c.vita_pct;
   return PCT_A_PAROLE[c.stato_vita ?? ""] ?? 0;
 }
 
@@ -123,11 +132,15 @@ export interface Combatant {
   hp: number | null; hp_max: number | null; mp: number | null; mp_max: number | null; sp: number | null; sp_max: number | null;
   /** D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
   stato_vita?: string;
+  /** D506: la barra a occhio (il mezzo della fascia della vita, dati del Master) per chi non vede i numeri. */
+  vita_pct?: number;
   /** D354: i gradi (0 nulla … 4 intero) con cui chi guarda vede ogni campo; assente = vede tutto (il Master). */
   vista?: Record<string, number>;
   /** Le risorse che possiede, per id del catalogo (i PG; creature ed evocazioni di oggi non ne hanno). */
   risorse?: Record<string, CombatantResource>;
   stat: Record<string, number>; posizione: string; iniziativa?: number | null;
+  /** D503: il d20 del tiro d'iniziativa (il totale è `iniziativa`); assente per chi non l'ha tirato (un pet) */
+  iniziativa_dado?: number | null;
   status: ActiveStatus[]; cooldown: Record<string, number>; usi: Record<string, number>;
   /** D73: le ricariche in tempo di gioco (ore, giorni, mesi, anni), per chiave d'uso dell'abilità: i secondi che mancano. */
   ricarica_lunga?: Record<string, number>;
@@ -187,6 +200,8 @@ export interface BattlePreview {
   paradigma?: ParadigmCheck | null;
   passi: string[]; richieste: RollRequestSpec[]; stima: Record<string, Record<string, [number, number]>>;
   eventi: LogLine[]; reazioni: { id: string; nome: string; abilita: string; nome_abilita?: string; bersaglio: boolean }[];
+  /** D506: per bersaglio, la probabilità di colpirlo (la soglia del d100 del motore), sempre accanto al danno. */
+  colpire?: Record<string, number>;
 }
 export interface BattleCandidates {
   encounters: { id: number; name: string; summary: string; party: number[]; creatures: number }[];
@@ -200,7 +215,11 @@ export interface BattleCandidates {
   /** D68: ciò che ogni specie del Bestiario propone a una riga di creature, e la scala delle rarità */
   bestiario: SpecieProposta[];
   rarita: { chiave: string; nome: string; grado: number }[];
+  /** D508: i PNG dell'archivio, che entrano per id con la loro scheda */
+  npcs?: { id: number; name: string; level: number }[];
 }
+/** D508: un PNG dell'archivio che entra nello scontro, dalla parte indicata. */
+export interface PngScontro { id: number; lato: "alleati" | "nemici" }
 /** `creatura_id` = la specie del Bestiario; `rarity` = la chiave della rarità. Livello e rarità valgono per questi esemplari. */
 export interface ManualCreature { name: string; count: number; level: number; rarity: string; size?: string; creatura_id?: number | null }
 
@@ -217,7 +236,16 @@ export interface RigaExp {
 export interface NemicoChiusura {
   cid: string; nome: string; livello: number; rarita: string; sconfitto: boolean; uscito: boolean;
   creatura_id: number | null; contato: boolean; inerme: boolean;
+  /** D506: privo di sensi alla chiusura (parte «catturato») */
+  privo_di_sensi?: boolean;
+  /** D506: come è finito; il Master lo cambia. Catturato e arreso valgono come abbattuto, fuggito 0 EXP. */
+  esito?: EsitoNemico | null;
 }
+/** D506: come è finito un nemico nello scontro. */
+export type EsitoNemico = "abbattuto" | "catturato" | "arreso" | "fuggito";
+export const ESITI_NEMICO: { v: EsitoNemico; t: string }[] = [
+  { v: "abbattuto", t: "Abbattuto" }, { v: "catturato", t: "Catturato" }, { v: "arreso", t: "Si è arreso" }, { v: "fuggito", t: "Fuggito" },
+];
 export interface BottinoDisponibile {
   istanza_id: number; oggetto_id: number; nome: string; quantita: number; da: { cid: string; nome: string; creatura_id: number };
 }
@@ -229,7 +257,7 @@ export interface AnteprimaRicompense {
 }
 export interface RigaBottino { a: number; istanza_id?: number; oggetto_id?: number; quantita?: number | null }
 export interface CorpoRicompense {
-  modo: "intera" | "divisa"; exp: boolean; nemici?: { cid: string; inerme: boolean }[]; pg_ids?: number[]; bottino: RigaBottino[];
+  modo: "intera" | "divisa"; exp: boolean; nemici?: { cid: string; inerme: boolean; esito?: EsitoNemico }[]; pg_ids?: number[]; bottino: RigaBottino[];
 }
 export interface EsitoRicompense {
   exp: RigaExp[]; bottino: { pg_id: number; nome: string; oggetto_id: number; oggetto: string; quantita: number }[]; messaggi: string[];
@@ -249,15 +277,19 @@ export const battleApi = {
     return request<{ scontro: Battle | null }>("GET", `/scontri/attivo${q ? `?${q}` : ""}`);
   },
   candidates: () => request<BattleCandidates>("GET", "/scontri/candidati"),
-  start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; tutti?: boolean }) =>
+  start: (body: { name?: string; encounter_id?: number | null; pg_ids?: number[]; creature?: ManualCreature[]; png?: PngScontro[]; tutti?: boolean }) =>
     request<Battle>("POST", "/scontri", body),
   /** `abilita` = la chiave (`CombatAbility.id`); `nodi` = il paradigma scelto (vuoto = predefinito). */
   /** `grado_lancio` (D437): il grado a cui lanciare, per chi ha il frazionamento; null = il proprio. */
-  preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = [], grado_lancio: number | null = null) =>
-    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, abilita, bersagli, nodi, ...conGrado(grado_lancio) }),
+  /** `stordire` (D506): il colpo che porterebbe a 0 lascia il bersaglio a 0, privo di sensi. */
+  preview: (id: number, attore: string, abilita: string, bersagli: string[], nodi: number[] = [], grado_lancio: number | null = null,
+            stordire = false) =>
+    request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`,
+      { attore, abilita, bersagli, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}) }),
   act: (id: number, version: number, attore: string, abilita: string, bersagli: string[],
-        tiri: Record<string, number> = {}, forza = false, nodi: number[] = [], grado_lancio: number | null = null) =>
-    request<Battle>("POST", `/scontri/${enc(id)}/azione`, { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio) }),
+        tiri: Record<string, number> = {}, forza = false, nodi: number[] = [], grado_lancio: number | null = null, stordire = false) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/azione`,
+      { version, attore, abilita, bersagli, tiri, forza, nodi, ...conGrado(grado_lancio), ...(stordire ? { stordire } : {}) }),
   /** D401: un incantesimo dato al momento, al posto di `abilita`. L'anteprima è di tutti; l'azione la fa il Master. */
   previewImp: (id: number, attore: string, improvvisato: Definizione, bersagli: string[]) =>
     request<BattlePreview>("POST", `/scontri/${enc(id)}/anteprima`, { attore, improvvisato, bersagli }),
@@ -283,9 +315,16 @@ export const battleApi = {
   endTurn: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/fine-turno`, { version }),
   adjust: (id: number, version: number, cid: string, patch: AdjustPatch) =>
     request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}`, { version, ...patch }),
+  /** D502: il Master mette uno status a un combattente (PG, PNG, esemplare), con le regole di /status */
+  mettiStatus: (id: number, version: number, cid: string, body: StatusScontro) =>
+    request<Battle>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/status`, { version, ...body }),
   /** Il Master aggiunge creature (a mano o da un incontro) o PG a uno scontro in corso. */
-  add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[] }) =>
+  add: (id: number, version: number, body: { creature?: ManualCreature[]; encounter_id?: number | null; pg_ids?: number[]; png?: PngScontro[] }) =>
     request<Battle>("POST", `/scontri/${enc(id)}/aggiungi`, { version, ...body }),
+  /** D508: il Master fa di un esemplare un PNG dell'archivio, con tutto ciò che ha; l'esemplare esce dall'incontro. */
+  diventaPng: (id: number, version: number, cid: string, nome?: string) =>
+    request<Battle & { npc_id: number; note: string[] }>("POST", `/scontri/${enc(id)}/combattenti/${enc(cid)}/diventa-png`,
+      { version, ...(nome ? { nome } : {}) }),
   undo: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/annulla`, { version }),
   close: (id: number, version: number) => request<Battle>("POST", `/scontri/${enc(id)}/chiudi`, { version }),
 };

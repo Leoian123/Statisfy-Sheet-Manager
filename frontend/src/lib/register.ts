@@ -1,5 +1,6 @@
 /* Registro unico della Plancia di gioco: unisce tiri d100 e righe del combattimento, dal più recente.
-   Le righe del combattimento hanno l'ora in `combat.log_at` (parallelo a `log` dalla fine); quelle vecchie senza ora
+   Le righe del combattimento hanno l'ora in `combat.log_at` (parallelo a `log` dalla fine) e l'ora del mondo in
+   `combat.log_gioco` (D511, parallelo allo stesso modo); quelle vecchie senza ora
    vanno in fondo, nell'ordine in cui sono state scritte. Solo funzioni pure: testate in tests/register.test.ts. */
 import type { Roll } from "../api/types";
 
@@ -7,19 +8,24 @@ export type RegisterFilter = "tutto" | "tiri" | "combattimento";
 
 export type RegisterEntry =
   | { kind: "roll"; key: string; at: number; r: Roll }
-  | { kind: "combat"; key: string; at: number; text: string; iso: string; seq: number };
+  | { kind: "combat"; key: string; at: number; text: string; iso: string; seq: number; oraGioco: number | null };
 
-interface CombatLog { log?: string[]; log_at?: string[] }
+interface CombatLog { log?: string[]; log_at?: string[]; log_gioco?: (number | string | null)[] }
 
-/** Righe del combattimento con l'ora (log_at è parallelo a log dalla fine). */
+/** Righe del combattimento con l'ora (log_at è parallelo a log dalla fine) e, D511, l'ora del mondo (log_gioco,
+ *  parallelo allo stesso modo; null per le righe di prima, che mostrano l'ora vera). */
 export function combatEntries(combat: CombatLog): RegisterEntry[] {
   const log = combat.log ?? [];
   const at = combat.log_at ?? [];
+  const gioco = combat.log_gioco ?? [];
   const off = log.length - at.length;
+  const offG = log.length - gioco.length;
   return log.map((text, i) => {
     const iso = i - off >= 0 ? at[i - off] || "" : "";
     const t = iso ? Date.parse(iso) : NaN;
-    return { kind: "combat" as const, key: `c${i}-${text}`, at: Number.isFinite(t) ? t : -Infinity, text, iso, seq: i };
+    const g = i - offG >= 0 ? gioco[i - offG] : null;
+    return { kind: "combat" as const, key: `c${i}-${text}`, at: Number.isFinite(t) ? t : -Infinity, text, iso, seq: i,
+      oraGioco: typeof g === "number" ? g : null };
   });
 }
 

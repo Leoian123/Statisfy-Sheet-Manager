@@ -16,7 +16,7 @@ export interface BozzaConc {
 }
 
 /** D164: come si dice in italiano quando vale ciò che un oggetto dà. */
-export const NOMI_STATO: Record<ValeSe, string> = { indossato: "mentre è indossato", posseduto: "mentre è posseduto" };
+export const NOMI_STATO: Record<ValeSe, string> = { indossato: "mentre è indossato", posseduto: "mentre è posseduto", vive: "a chi ci vive", si_trova: "a chi ci si trova" };
 /** D164: «posseduto» vale anche dalla borsa: l'editor lo segnala. */
 export const AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo.";
 

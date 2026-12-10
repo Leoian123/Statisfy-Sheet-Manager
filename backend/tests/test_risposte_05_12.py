@@ -95,7 +95,8 @@ def test_d429_togliendo_la_specializzazione_il_nodo_va_via(client, master):
 
 def test_d430_un_nemico_fuggito_da_una_parte_dell_exp(client, master, p2):
     reg = {k.removeprefix("exp_"): float(x) for k, x in regole.EXP.items()}
-    assert rules.exp_gain(1, 1, reg, fuggito=True)["pct"] == 1                       # metà di 2%
+    assert rules.exp_gain(1, 1, reg, fuggito=True)["pct"] == 0                       # D506: chi fugge non dà EXP
+    assert rules.exp_gain(1, 1, {**reg, "fuggiti_fattore": 0.5}, fuggito=True)["pct"] == 1  # D430: metà di 2%
     assert rules.exp_gain(1, 1, {**reg, "fuggiti_fattore": 0.25}, fuggito=True)["pct"] == 0.5
     aria = _aria(client, p2)
     sc = _scontro(client, master, [aria], {"creatura_id": _specie(client, master, "Topo gigante")},
@@ -109,7 +110,7 @@ def test_d430_un_nemico_fuggito_da_una_parte_dell_exp(client, master, p2):
     assert {n["nome"]: (n["contato"], n["fuggito"]) for n in pv["nemici"]} == {
         "Topo gigante": (True, False), "Lupo di prateria": (True, True)}
     lv = {n["nome"]: n["livello"] for n in pv["nemici"]}
-    atteso = rules.exp_gain(1, lv["Topo gigante"])["pct"] + rules.exp_gain(1, lv["Lupo di prateria"])["pct"] * 0.5
+    atteso = rules.exp_gain(1, lv["Topo gigante"])["pct"] + rules.exp_gain(1, lv["Lupo di prateria"])["pct"] * reg["fuggiti_fattore"]
     assert [r["pct"] for r in pv["exp"]] == [atteso] and any("(fuggito)" in x for x in pv["exp"][0]["parti"])
     # il Master dice a mano chi è fuggito: il lupo conta intero
     r = _ok(client.post(f"{S}/{sc['id']}/ricompense", headers=master, json={"nemici": [
@@ -478,7 +479,8 @@ def test_revisione_0103_avanti_e_indietro(client, master, caplog):
     assert verifica(engine) == []
     with SessionLocal() as db:
         assert sessioni.presenza(db) == [1]  # la presenza scritta prima resta dichiarata
-        assert regole.valore(db, "exp_fuggiti_fattore") == 0.5
+        # D506 (revisione 0121, rieseguita da `prepara`): chi fugge non dà EXP
+        assert regole.valore(db, "exp_fuggiti_fattore") == 0.0
 
 
 def test_le_decisioni_sono_scritte(client):

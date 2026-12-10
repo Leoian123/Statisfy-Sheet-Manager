@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import concessioni as CONC
-from .. import oggetti, rules, statistiche
+from .. import oggetti, oggetto_parti, rules, statistiche
 from .. import statistiche_fonte as SF
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -238,6 +238,9 @@ class UsoIn(Corpo):
     vale_se: Literal[oggetti.STATI] | None = None  # type: ignore[valid-type]
     cariche: int | None = Field(None, ge=1, le=oggetti.CARICHE_MAX)
     ricarica_s: float | None = Field(None, ge=1, le=oggetti.RICARICA_MAX_S, allow_inf_nan=False)
+    # D506: il numero fisso dell'effetto («cura 80») al posto delle formule dell'abilità; vuoto = le formule
+    valore: float | None = Field(None, ge=0, le=oggetti.VALORE_USO_MAX, allow_inf_nan=False)
+    costo: bool = False  # D506: usarlo paga i costi dell'abilità; no = l'azione e la copia
 
 
 class ComportamentiIn(Corpo):
@@ -311,7 +314,7 @@ def _portatore(db: Session, p: PortatoreIn):
 
 def _istanze(db: Session, chi) -> dict:
     return {"tipo": next(k for k, m in oggetti.TIPI_PORTATORE.items() if isinstance(chi, m)), "id": chi.id,
-            "istanze": oggetti.di(db, chi)}
+            "istanze": oggetto_parti.leggi(db, chi, oggetti.di(db, chi), master=True)}  # D507
 
 
 @router.get("/api/oggetti/{tipo}/{portatore_id}")

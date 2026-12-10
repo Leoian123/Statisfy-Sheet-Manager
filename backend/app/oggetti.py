@@ -75,6 +75,7 @@ PREFISSO_USO = "ogg:"  # la chiave nel motore dell'uso di un'istanza: "ogg:<id d
 TIPI_USO = ("attiva", "skill", "incantesimo", "miracolo")
 GRADO_USO_MAX = 99  # come il grado di una concessione (app/concessioni.py)
 CARICHE_MAX = 10 ** 6  # quante cariche al più ha una copia (D166)
+VALORE_USO_MAX = 1e9  # D506: il numero fisso dell'effetto di un oggetto
 RICARICA_MAX_S = 1000 * 365 * 86400  # una ricarica di mille anni di gioco è già molto (D73: senza un tetto di regola)
 CON_ATTACCO = "attacco"  # il tipo di meccanica di un attacco: un oggetto indossato con un uso così è un'arma (D165)
 
@@ -560,7 +561,7 @@ def _uso_out(o: Oggetto, nomi: dict[int, Voce] | None = None) -> dict | None:
     v = (nomi or {}).get(o.uso_id)
     return {"abilita_id": o.uso_id, "nome": v.nome if v is not None else "", "consuma": bool(o.uso_consuma),
             "vale_se": o.uso_vale_se, "grado": o.uso_grado, "cariche": o.uso_cariche,
-            "ricarica_s": _pulito(o.uso_ricarica_s)}
+            "ricarica_s": _pulito(o.uso_ricarica_s), "valore": _pulito(o.uso_valore), "costo": bool(o.uso_costo)}
 
 
 # ---------------------------------------------------------------- la carica sull'istanza (D166, D73, D96)
@@ -787,7 +788,8 @@ def togli(db: Session, istanza_id: int, quantita: int | None = None, *, note: li
 def di(db: Session, p: Portatore) -> list[dict]:
     """Le istanze di un portatore, in ordine di arrivo: [{id, oggetto_id, nome, descrizione, quantita, durabilita,
     durabilita_max, alternativa, indossata: [slot] (vuota = nella borsa), slot: le alternative della definizione,
-    impilabile, peso, valore, categorie: [id], archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
+    impilabile, peso, valore, categorie: [id], categorie_nomi: [{id, nome}] (per la scheda dell'oggetto),
+    rarita, rarita_id, rarita_nome, archiviato, requisiti_mancanti (D10, D30: [{statistica_id, codice,
     richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; non vietano nulla), concede
     (i testi di ciò che dà, D113), uso ({abilita_id, nome, consuma, vale_se, usabile: lo stato lo permette adesso}
     oppure vuoto)}]. Nome e dati si leggono adesso dalla definizione (D1): l'istanza non ne copia nulla."""
@@ -800,6 +802,7 @@ def di(db: Session, p: Portatore) -> list[dict]:
     conc, stat = concessioni.di_fonti(db, ids), SF.di_fonti(db, ids)
     usi = {v.id: v for v in db.scalars(select(Voce).where(Voce.id.in_({r.oggetto.uso_id for r in righe
                                                                        if r.oggetto.uso_id})))} if righe else {}
+    nomi_cat = {v.id: v.nome for v in db.scalars(select(Voce).where(Voce.id.in_({c for cs in cat.values() for c in cs})))}         if cat else {}
     out = []
     for r in righe:
         o = r.oggetto
@@ -814,7 +817,10 @@ def di(db: Session, p: Portatore) -> list[dict]:
                     "indossata": alts[r.alternativa - 1] if r.alternativa and r.alternativa <= len(alts) else [],
                     "slot": alts,
                     "impilabile": bool(o.impilabile), "peso": _pulito(o.peso), "valore": _pulito(o.valore),
-                    "categorie": sorted(cat.get(o.voce_id, [])), "archiviato": o.voce.stato == "archiviata",
+                    "categorie": sorted(cat.get(o.voce_id, [])),
+                    "categorie_nomi": [{"id": c, "nome": nomi_cat.get(c, "?")} for c in sorted(cat.get(o.voce_id, []))],
+                    "rarita": o.rarita, "rarita_id": o.rarita_id, "rarita_nome": rules.rarita_nome(o.rarita) if o.rarita else "",
+                    "archiviato": o.voce.stato == "archiviata",
                     "requisiti_mancanti": mancanti.get(o.voce_id, []),
                     "concede": [*(s["testo"] for s in stat.get(o.voce_id, [])),
                                 *(c["testo"] for c in conc.get(o.voce_id, []))],
@@ -960,10 +966,13 @@ def _imposta_uso(db: Session, o: Oggetto, uso, note: list[str] | None = None) ->
     usa non contano (D174); `consuma` = usarlo toglie una copia; `vale_se` = si usa mentre è indossato o mentre è
     posseduto (vuoto: indossato se l'oggetto si indossa, altrimenti posseduto); `cariche` = la carica sull'istanza
     (D166: quante cariche ha ogni copia; vuoto = nessuna), `ricarica_s` = in quanti secondi di tempo di gioco tornano
-    tutte, come ogni ricarica (D73, D96; vuoto = non tornano con il tempo)."""
+    tutte, come ogni ricarica (D73, D96; vuoto = non tornano con il tempo).
+    **D506**: `valore` = il numero fisso dell'effetto dell'oggetto («cura 80»): prende il posto delle formule degli
+    effetti dell'abilità (danno, cura, scudo, risorse, intensità di uno status); vuoto = le formule, su chi lo usa.
+    `costo` = usarlo paga i costi dell'abilità (Mana, Stamina…); no (il seme) = costa l'azione e, se consuma, la copia."""
     if uso is None:
         o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = None, False, None, None
-        o.uso_cariche, o.uso_ricarica_s = None, None
+        o.uso_cariche, o.uso_ricarica_s, o.uso_valore, o.uso_costo = None, None, None, False
         return
     if not isinstance(uso, dict):
         raise OggettoNonValido("Uso: {abilita_id, grado, consuma, vale_se}, oppure vuoto.")
@@ -993,8 +1002,17 @@ def _imposta_uso(db: Session, o: Oggetto, uso, note: list[str] | None = None) ->
             raise OggettoNonValido("Uso: si ricarica solo un uso con le cariche (D166).")
         if isinstance(ricarica, bool) or not isinstance(ricarica, (int, float)) or not 1 <= ricarica <= RICARICA_MAX_S:
             raise OggettoNonValido("Uso: la ricarica delle cariche è un numero di secondi di tempo di gioco, almeno 1.")
+    valore = uso.get("valore")
+    if valore is not None and (isinstance(valore, bool) or not isinstance(valore, (int, float))
+                               or not math.isfinite(valore) or not 0 <= valore <= VALORE_USO_MAX):
+        raise OggettoNonValido(f"Uso: il numero fisso dell'effetto va da 0 a {VALORE_USO_MAX}, oppure vuoto (le "
+                               "formule dell'abilità).")
+    costo = uso.get("costo", False)
+    if not isinstance(costo, bool):
+        raise OggettoNonValido("Uso: «paga i costi dell'abilità» è sì o no.")
     o.uso_id, o.uso_consuma, o.uso_vale_se, o.uso_grado = a.voce_id, consuma, vale_se, grado
     o.uso_cariche, o.uso_ricarica_s = cariche, float(ricarica) if ricarica is not None else None
+    o.uso_valore, o.uso_costo = float(valore) if valore is not None else None, costo
     if cariche is not None:
         _dividi_pile(db, o, note)
 
@@ -1210,6 +1228,10 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                 potenza = {"a": pt["a"], "b": pt["b"], "c": pt["c"], "fede": fede,
                            "mods": [x for x in PA._mods_potenza(fissi, a.voce_id, AB.catena(db, a.voce_id))
                                     if not x.get("tace")]}
+        if not o.uso_costo:  # D506: l'oggetto costa l'azione e la copia, non i costi dell'abilità
+            grezza["costi"] = []
+        if o.uso_valore is not None:  # D506: l'effetto dell'oggetto, con il suo numero fisso
+            grezza["effetti"] = effetti_fissi(grezza.get("effetti") or [], float(o.uso_valore))
         m, errori = MECH.parse(grezza)
         if m is None or errori:
             continue
@@ -1243,6 +1265,33 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     "descrizione": (a.voce.descrizione or o.voce.descrizione or "")[:300],
                     "citate": USO._citate(salvata, tab),
                     "mostra": {"etichette": list(nomi.get("etichette") or []), "costi": list(nomi.get("costi") or [])}})
+    return out
+
+
+# D506: gli effetti che hanno un numero (le stesse cose delle abilità: danno, cura, scudo, risorse, status)
+OP_CON_NUMERO = frozenset(("danno", "danno_e_cura", "cura", "scudo", "risorsa", "status_applica"))
+
+
+def effetti_fissi(effetti: list, valore: float) -> list:
+    """**L'effetto fisso di un oggetto** (D506): gli effetti dell'abilità dell'uso con `valore` al posto della formula
+    (base «fissa», stesso tipo di danno e penetrazione, senza scaling), anche negli effetti figli. Gli effetti senza
+    numero (sposta, dissolvi…) restano com'erano."""
+    out = []
+    for e in effetti:
+        if not isinstance(e, dict):
+            out.append(e)
+            continue
+        e = dict(e)
+        op = (e.get("azione") or {}).get("op")
+        if op in OP_CON_NUMERO:
+            f = dict(e.get("formula") or {})
+            e["formula"] = {**({"tipo": f["tipo"]} if f.get("tipo") else {}),
+                            **({"penetrazione": f["penetrazione"]} if f.get("penetrazione") else {}),
+                            "base": "fissa", "min": valore, "max": valore}
+            e["scaling"] = []
+        if e.get("figli"):
+            e["figli"] = effetti_fissi(e["figli"], valore)
+        out.append(e)
     return out
 
 

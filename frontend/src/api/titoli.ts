@@ -11,8 +11,9 @@ import type { RaritaDef } from "./catalogo";
 
 /** `grado` per un'abilità; `stack`, `valore` e (solo se non è vincolata) `durata_s` per uno status. */
 export interface ParametriConcessione { grado?: number; stack?: number; valore?: number; durata_s?: number; quantita?: number }
-/** D164: quando vale ciò che dà una fonte che ha stati (un oggetto); null per le altre fonti. */
-export type ValeSe = "indossato" | "posseduto";
+/** D164: quando vale ciò che dà una fonte che ha stati (un oggetto); null per le altre fonti. D515: un luogo
+ *  (possedimento o tipo di possedimento) vale per chi ci vive o per chi ci si trova. */
+export type ValeSe = "indossato" | "posseduto" | "vive" | "si_trova";
 /** Una concessione con i nomi letti dal catalogo. `testo` = la riga da leggere. `modificatori` = ciò che la passiva
  *  concessa cambia ai numeri (vuoto per tutto il resto): è lì che si legge un bonus della fonte. Sulla scheda di un
  *  personaggio una classe dice anche se la concessione viene da una classe madre (`ereditata`) e se vale adesso (`vale`). */

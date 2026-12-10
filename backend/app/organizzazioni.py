@@ -14,6 +14,9 @@ app/missioni.py.
 - **I membri** (D330, D332): PG, PNG ed esemplari di creature, ognuno con un **rango** (un pezzo dell'organizzazione;
   vuoto = membro senza rango). Si sta in più organizzazioni. Il **capo** (D251: il capogruppo) è il rango segnato
   `capo`, tenuto da uno solo.
+- **Sede, regno e guida** (D508, revisione 0125): una sede facoltativa (un possedimento), al più un regno a cui
+  l'organizzazione appartiene (un'altra organizzazione il cui tipo dà la cittadinanza; non sé stessa, né un giro),
+  uno o più ranghi che la guidano (`guida`, diverso dal capo di D251, che resta uno). Tutto per id.
 - **I limiti** (D331): l'esclusiva (del tipo o dell'organizzazione), i requisiti d'ingresso (cittadinanza, razza,
   livello minimo, titolo, classe; dell'organizzazione o del suo tipo), il numero di membri (dell'organizzazione e di
   ogni rango). Il Master può forzare i requisiti (`forza`); l'esclusiva e i numeri no (si sposta prima il membro).
@@ -29,7 +32,7 @@ from sqlalchemy.orm import Session
 from . import catalogo, memo
 from .accesso import per_id
 from . import status_istanze as SI
-from .models import (Appartenenza, Character, CreaturaIstanza, Npc, PgClasse, PgTitolo, Rango, Regno,
+from .models import (Appartenenza, Character, CreaturaIstanza, Npc, PgClasse, PgTitolo, Possedimento, Rango, Regno,
                      RequisitoIngresso, Seggio, Voce, _GENERI_REQUISITO)
 
 TIPO = "tipo_organizzazione"
@@ -216,6 +219,25 @@ def crea(db: Session, nome: str, tipo_id: int, *, descrizione: str | None = None
     return r
 
 
+def _regno_di_appartenenza(db: Session, r: Regno, rid) -> int | None:
+    """D508: il regno a cui l'organizzazione appartiene: un'organizzazione il cui tipo dà la cittadinanza, non sé
+    stessa e senza giri (il regno non appartiene, risalendo, all'organizzazione)."""
+    if rid is None:
+        return None
+    x = per_id(db, Regno, rid)
+    if x is None:
+        raise OrganizzazioneNonValida("Regno non trovato.")
+    if not ha(db, x, CITTADINANZA):
+        raise OrganizzazioneNonValida(f"«{x.voce.nome}» non è un regno (il suo tipo non dà la cittadinanza).")
+    visti, y = {r.voce_id}, x
+    while y is not None:
+        if y.voce_id in visti:
+            raise OrganizzazioneNonValida(f"«{r.voce.nome}» non può appartenere a «{x.voce.nome}»: sarebbe un giro.")
+        visti.add(y.voce_id)
+        y = db.get(Regno, y.nel_regno_id) if y.nel_regno_id else None
+    return x.voce_id
+
+
 def _max(n) -> int | None:
     if n is None:
         return None
@@ -249,6 +271,13 @@ def modifica(db: Session, oid, **campi) -> Regno:
         if r.esclusiva:
             for a in righe(db, r):
                 _controlla_esclusiva(db, r, portatore_di(db, a))
+    if "sede_id" in campi:  # D508
+        sid = campi["sede_id"]
+        if sid is not None and per_id(db, Possedimento, sid) is None:
+            raise OrganizzazioneNonValida("Possedimento non trovato.")
+        r.sede_id = sid
+    if "nel_regno_id" in campi:  # D508
+        r.nel_regno_id = _regno_di_appartenenza(db, r, campi["nel_regno_id"])
     if "tipo_id" in campi and campi["tipo_id"] is not None and campi["tipo_id"] != r.tipo_id:
         vecchio = r.tipo_id
         r.tipo_id = _tipo(db, campi["tipo_id"]).id
@@ -407,7 +436,14 @@ def _posto_nel_rango(db: Session, x: Rango | None, a: Appartenenza | None) -> No
 
 def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool = False) -> Appartenenza:
     """**Il portatore entra nell'organizzazione** (D330), con un rango o senza. Controlla l'esclusiva e i numeri
-    (sempre) e i requisiti (D331, salvo `forza`: il Master forza l'ingresso). Chi c'è già cambia solo rango."""
+    (sempre) e i requisiti (D331, salvo `forza`: il Master forza l'ingresso). Chi c'è già cambia solo rango.
+    D515: ciò che l'organizzazione e il rango concedono arriva (app/fonti_mondo.py)."""
+    from . import fonti_mondo  # import locale: le fonti del mondo leggono le organizzazioni
+    with fonti_mondo.cambio(db, p):
+        return _entra(db, r, p, rango_id=rango_id, forza=forza)
+
+
+def _entra(db: Session, r: Regno, p, *, rango_id: int | None, forza: bool) -> Appartenenza:
     a = riga_di(db, r, p)
     if a is not None:
         imposta_rango(db, r, p, rango_id)
@@ -434,7 +470,14 @@ def entra(db: Session, r: Regno, p, *, rango_id: int | None = None, forza: bool 
 
 
 def imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenenza:
-    """Il rango del membro diventa `rango_id` (None = nessuno), entro i numeri del rango (D331)."""
+    """Il rango del membro diventa `rango_id` (None = nessuno), entro i numeri del rango (D331). D515: ciò che il
+    rango di prima concedeva in modo vincolato smette di valere, quello del nuovo arriva."""
+    from . import fonti_mondo
+    with fonti_mondo.cambio(db, p):
+        return _imposta_rango(db, r, p, rango_id)
+
+
+def _imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenenza:
     a = riga_di(db, r, p)
     if a is None:
         raise OrganizzazioneNonValida(f"{SI.nome_di(p)} non è in «{r.voce.nome}».")
@@ -461,12 +504,15 @@ def _al_seggio(db: Session, x: Rango | None, p) -> None:
 
 
 def esce(db: Session, r: Regno, p) -> bool:
-    """Il portatore esce dall'organizzazione. Vero se c'era."""
+    """Il portatore esce dall'organizzazione. Vero se c'era. D515: le vincolate dell'organizzazione e del rango
+    smettono di valere; ciò che gli era stato consegnato resta."""
+    from . import fonti_mondo
     a = riga_di(db, r, p)
     if a is None:
         return False
-    db.delete(a)
-    db.flush()
+    with fonti_mondo.cambio(db, p):
+        db.delete(a)
+        db.flush()
     return True
 
 
@@ -486,7 +532,7 @@ def _seggio_di(db: Session, r: Regno, sid) -> int | None:
 
 
 def crea_rango(db: Session, oid, nome: str, *, ordine: int = 0, max_membri: int | None = None, capo: bool = False,
-               seggio_id: int | None = None) -> Rango:
+               seggio_id: int | None = None, guida: bool = False) -> Rango:
     r = org(db, oid)
     n = _nome(nome, RANGO_MAX, "Il nome del rango")
     if db.scalar(select(Rango.id).where(Rango.regno_id == r.voce_id, Rango.nome == n)) is not None:
@@ -494,7 +540,7 @@ def crea_rango(db: Session, oid, nome: str, *, ordine: int = 0, max_membri: int 
     if capo and rango_capo(db, r) is not None:
         raise Conflitto(f"«{r.voce.nome}» ha già un rango di capo: «{rango_capo(db, r).nome}».")
     x = Rango(regno_id=r.voce_id, nome=n, ordine=int(ordine or 0), capo=True if capo else None,
-              max_membri=1 if capo else _max(max_membri), seggio_id=_seggio_di(db, r, seggio_id))
+              max_membri=1 if capo else _max(max_membri), seggio_id=_seggio_di(db, r, seggio_id), guida=bool(guida))
     db.add(x)
     db.flush()
     return x
@@ -529,6 +575,8 @@ def modifica_rango(db: Session, rid, **campi) -> Rango:
         x.max_membri = m
     if "seggio_id" in campi:
         x.seggio_id = _seggio_di(db, r, campi["seggio_id"])
+    if campi.get("guida") is not None:  # D508
+        x.guida = bool(campi["guida"])
     db.flush()
     return x
 
@@ -544,6 +592,7 @@ def elimina_rango(db: Session, rid) -> None:
 
 def rango_api(db: Session, x: Rango) -> dict:
     return {"id": x.id, "nome": x.nome, "ordine": x.ordine, "max_membri": x.max_membri, "capo": bool(x.capo),
+            "guida": bool(x.guida),
             "seggio": {"id": x.seggio_id, "nome": db.get(Seggio, x.seggio_id).nome} if x.seggio_id else None,
             "membri": _conta_rango(db, x.id)}
 
@@ -629,7 +678,21 @@ def per_api(db: Session, r: Regno) -> dict:
             "membri": [m for m in (membro_api(db, a) for a in righe(db, r)) if m is not None],
             "ranghi": [rango_api(db, x) for x in ranghi(db, r)],
             "requisiti": requisiti_api(db, regno_id=r.voce_id),
-            "capo": chiave_api(c) if c is not None else None}
+            "capo": chiave_api(c) if c is not None else None, **pezzi_api(db, r)}
+
+
+def pezzi_api(db: Session, r: Regno) -> dict:
+    """D508: la sede, il regno a cui appartiene, i ranghi che guidano con chi li tiene."""
+    sede = db.get(Possedimento, r.sede_id) if r.sede_id else None
+    regno = db.get(Regno, r.nel_regno_id) if r.nel_regno_id else None
+    guida = []
+    for x in ranghi(db, r):
+        if x.guida:
+            chi = [m for m in (membro_api(db, a) for a in db.scalars(
+                select(Appartenenza).where(Appartenenza.rango_id == x.id).order_by(Appartenenza.id))) if m is not None]
+            guida.append({"id": x.id, "nome": x.nome, "membri": [{k: m[k] for k in ("tipo", "id", "nome")} for m in chi]})
+    return {"sede": {"id": sede.id, "nome": sede.nome} if sede else None,
+            "regno": {"id": regno.voce_id, "nome": regno.voce.nome} if regno else None, "guida": guida}
 
 
 def breve(db: Session, r: Regno) -> dict:
@@ -657,7 +720,7 @@ def del_pg(db: Session, c: Character) -> list[dict]:
                        .where(Appartenenza.regno_id == r.voce_id, Rango.capo.is_(True)))
         out.append({**breve(db, r), "rango": {"id": x.id, "nome": x.nome} if x else None,
                     "descrizione": r.voce.descrizione or "",
-                    "capo": membro_api(db, ac) if ac is not None else None,
+                    "capo": membro_api(db, ac) if ac is not None else None, **pezzi_api(db, r),
                     "membri": None if ha(db, r, CITTADINANZA) else _membri_per_rango(db, r, a)})
     return out
 

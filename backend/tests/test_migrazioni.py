@@ -148,7 +148,7 @@ def test_create_and_find_by_name_or_alias(client):
         catalogo.aggiungi_alias(db, umano, "Orchessa")
         db.commit()
         assert catalogo.trova(db, "razza", "ORCHESSA").id == umano.id
-        assert [v.id for v in catalogo.cerca(db, "orc")] == [umano.id]
+        assert [v.id for v in catalogo.cerca(db, "orc", "razza")] == [umano.id]  # D515: anche lo spunto «porca miseria»
         with pytest.raises(catalogo.VoceNonValida, match="Esiste già"):
             catalogo.crea(db, "razza", "orchi")  # già un alias
         elfo = catalogo.crea(db, "razza", "Troll")

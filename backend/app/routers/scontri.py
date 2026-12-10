@@ -44,7 +44,7 @@ from .. import engine as E
 from .. import gesto as G
 from .. import improvvisati as IMP
 from .. import classi, creature, decisioni, famigli, gruppi, incontri, libreria_forgia, oggetti, regole, risorse, rules, sessioni, status, tempo
-from .. import presenti, visione
+from .. import png_nomi, presenti, visione
 from .. import pg_abilita as PA
 from .. import portatore_motore as PM
 from .. import status_istanze as SI
@@ -53,6 +53,7 @@ from ..accesso import ids_suoi
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Character, CreaturaIstanza, Npc, Scontro, User
+from . import status as R_STATUS
 from .characters import tidy
 
 router = APIRouter(prefix="/api/scontri", tags=["scontri"])
@@ -90,6 +91,12 @@ class PngIn(BaseModel):
     lato: Literal["alleati", "nemici"] = "nemici"
 
 
+def _png_dell_incontro(e) -> list["PngIn"]:
+    """D508: i PNG dell'archivio che l'incontro della Forgia fa entrare ({id, lato}, `forge.png_incontro`)."""
+    from ..forge import png_incontro
+    return [PngIn(**x) for x in png_incontro(e.data or {})]
+
+
 class StartIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field("", max_length=120)
@@ -122,6 +129,7 @@ class ActionIn(_ConAbilita):
     bersagli: list[str] = Field(default_factory=list, max_length=20)
     tiri: dict[str, float] = Field(default_factory=dict, max_length=200)
     forza: bool = False
+    stordire: bool = False  # D506: l'attacco «per stordire» (armi e magie): chi arriva a 0 resta privo di sensi
 
 
 class PreviewIn(_ConAbilita):
@@ -132,6 +140,7 @@ class PreviewIn(_ConAbilita):
     nodi: list[int] = Nodi
     grado_lancio: int | None = Field(None, ge=1, le=10000)  # D437
     bersagli: list[str] = Field(default_factory=list, max_length=20)
+    stordire: bool = False  # D506
 
 
 class ReactIn(BaseModel):
@@ -352,34 +361,90 @@ def vista_di(db: Session, state: dict, cid: str | None) -> E.Vista | None:
     return visione.vista_scontro(db, state, pg, set(_propri(state, cid))) if pg is not None else None
 
 
+def png_in_campo(state: dict) -> list[int]:
+    """Gli id dei PNG dell'archivio che combattono nello scontro (`npc:ID`, D508)."""
+    out = []
+    for c in (state.get("combattenti") or {}).values():
+        rif = str(c.get("rif") or "")
+        if rif.startswith("npc:") and rif[4:].isdigit():
+            out.append(int(rif[4:]))
+    return out
+
+
+def nomi_noti(db: Session, state: dict, pg: Character | None, *xs):
+    """**D511: lo scontro con i nomi dei PNG che il PG con cui si guarda conosce** (app/png_nomi.py, D508): i
+    combattenti e ogni riga che li nomina («Merrow (Merren)», «????» se non ne conosce nessuno). Senza PG (uno
+    spettatore) il nome di sempre. Ritorna gli `xs` mascherati."""
+    if pg is None:
+        return xs if len(xs) != 1 else xs[0]
+    nomi, npcs = png_nomi.Nomi(db, pg), png_in_campo(state)
+    out = tuple(nomi.maschera(x, testi=npcs) if x is not None else None for x in xs)
+    return out if len(out) != 1 else out[0]
+
+
 def out(s: Scontro, user: User, db: Session, result: dict | None = None, come: str | None = None,
-        guarda_pg: int | None = None) -> dict:
+        guarda_pg: int | None = None, state: dict | None = None) -> dict:
     """Lo scontro per chi legge. Solo il Master riceve gli status nascosti e le righe di registro che li nominano
     (D53); un giocatore riceve ciò che vede il PG con cui guarda (D354, `guarda`): `come` = quel combattente.
     Il Master con `guarda_pg` (D354 passo 5, «guarda come»): i dati come li vede quel PG (anche fuori dallo scontro:
-    la partenza), i comandi restano i suoi (`guarda_come` nella risposta)."""
+    la partenza), i comandi restano i suoi (`guarda_come` nella risposta). `state` = lo stato da mostrare, se non è
+    quello salvato (D503: la lettura riletta dalle tabelle, `stato_fresco`)."""
+    state = state if state is not None else (s.state or {})
     master = user.role == "master"
-    vista, chi = guarda(db, s.state or {}, user, come)
+    vista, chi = guarda(db, state, user, come)
     come_pg = db.get(Character, guarda_pg) if master and guarda_pg is not None else None
     if come_pg is not None:
-        cs = (s.state or {}).get("combattenti") or {}
+        cs = state.get("combattenti") or {}
         cid = next((k for k, c in cs.items() if c.get("rif") == f"pg:{come_pg.id}"), None)
-        vista = visione.vista_scontro(db, s.state or {}, come_pg, set(_propri(s.state or {}, cid)) if cid else set())
+        vista = visione.vista_scontro(db, state, come_pg, set(_propri(state, cid)) if cid else set())
         master = False
-    st = E.public(s.state or {}, master=master, vista=vista)
+    st = E.public(state, master=master, vista=vista)
     st.pop("seq", None)
     st.pop("usi_abilita", None)
-    mine = _mine(s.state or {}, user, db)
+    _effetti_degli_status(db, st)
+    mine = _mine(state, user, db)
     if result is not None:
         result = {**result, "eventi": E.righe(result.get("eventi") or [], master, vista),
                   "passi": E.passi(result, vista)}
         result.pop("passi_vista", None)
+    if not master:  # D511: i PNG con i nomi che conosce il PG con cui si guarda
+        oss = come_pg if come_pg is not None else _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None
+        st, result = nomi_noti(db, state, oss, st, result)
     return {"id": s.id, "name": s.name, "version": s.version, "active": s.active, "encounter_id": s.encounter_id,
             "state": st, "mine": mine, "come": chi, "master": user.role == "master", "can_undo": bool(s.history),
             "guarda_come": {"id": come_pg.id, "nome": come_pg.name} if come_pg is not None else None,
             "tiri_a_mano": user.role == "master" or regole.dadi_del_tavolo(db),
-            "pet": pet_dei_pg(db, s.state or {}, mine),
+            "pet": pet_dei_pg(db, state, mine),
             **({"result": result} if result is not None else {})}
+
+
+def _effetti_degli_status(db: Session, st: dict) -> None:
+    """D503: ogni status che chi legge vede porta ciò che fa, in numeri (`effetti`: «DEX −5»), dai modificatori
+    del catalogo, con l'intensità dell'istanza; e la durata come la dice la plancia (`durata`: «60 min»)."""
+    defs = None
+    for c in (st.get("combattenti") or {}).values():
+        for x in c.get("status") or []:
+            if defs is None:
+                defs = status.definizioni_per_id(db)
+            sid = x.get("status_id")
+            e = status.effetti_testi(defs.get(sid), x.get("valore")) if sid is not None else []
+            if e:
+                x["effetti"] = e
+            if not x.get("finche_origine"):
+                x["durata"] = status.durata_leggibile(status.durata_di(x))
+
+
+def stato_fresco(db: Session, s: Scontro) -> dict:
+    """**La vista rilegge le tabelle** (D503, N27; D226): fra due azioni il giocatore beve una pozione, spende Mana
+    dalla scheda, il Master gli dà uno status dalla plancia. Chi legge lo scontro vede ciò che le tabelle dicono
+    adesso, come lo vedrebbe il nucleo all'azione dopo (`pull`), su una copia dello stato: lo scontro salvato non
+    cambia e la sua versione resta quella (il blocco ottimistico conta le scritture dello scontro, non le letture).
+    Chi chiama annulla la transazione dopo aver letto: `pull` non scrive, ma la lettura non lascia nulla."""
+    state = copy.deepcopy(s.state or {})
+    if s.active and state.get("combattenti"):
+        pull(db, state)
+        state.pop("_tabelle", None)
+    return state
 
 
 PREFISSO_PET = "f"  # l'id nello stato di un pet chiamato in campo: f<id dell'esemplare>
@@ -634,9 +699,15 @@ def _registra(db: Session, s: Scontro, state: dict, r, par, bersagli: list[str],
 @router.get("/attivo")
 def active(come: str | None = Come, guarda_pg: int | None = None, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
-    """`guarda_pg` (solo il Master, D354 passo 5): lo scontro come lo vede quel PG."""
+    """`guarda_pg` (solo il Master, D354 passo 5): lo scontro come lo vede quel PG. D503: con le risorse e gli status
+    che i portatori hanno adesso (`stato_fresco`), senza avanzare la versione."""
     s = _active(db)
-    return {"scontro": out(s, user, db, come=come, guarda_pg=guarda_pg) if s else None}
+    if s is None:
+        return {"scontro": None}
+    try:
+        return {"scontro": out(s, user, db, come=come, guarda_pg=guarda_pg, state=stato_fresco(db, s))}
+    finally:
+        db.rollback()  # una lettura: nulla di ciò che il nucleo ha toccato rileggendo resta in sessione
 
 
 @router.post("")
@@ -661,6 +732,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
         name = name or e.name
         if not pg_ids:
             pg_ids = [int(x) for x in (e.data or {}).get("party") or [] if str(x).isdigit()]
+    # D508: i PNG dell'archivio scritti nell'incontro, con la loro scheda (dopo quelli indicati qui, che vincono)
+    png_in = list(data.png) + (_png_dell_incontro(e) if data.encounter_id is not None else [])
     manuali: list[dict] = []
     if data.creature:
         manuali = creature_combatants(righe_creature(db, data.creature), "manuale", len(combattenti), esemplare=nasce)
@@ -669,7 +742,7 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     if len(chars) != len(pg_ids):
         raise HTTPException(404, "Personaggio non trovato.")
     png = []
-    for x in {x.id: x for x in data.png}.values():
+    for x in {x.id: x for x in reversed(png_in)}.values():
         n = db.get(Npc, x.id)
         if n is None:
             raise HTTPException(404, "PNG non trovato.")
@@ -737,7 +810,7 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
     abilita, _, par, _ = _improvvisato(db, state, data.attore, data.improvvisato, data.nodi, data.abilita,
                                             data.grado_lancio)
     azione = {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli, "forza": user.role == "master",
-              **({"uso": par["_uso"]} if par else {})}
+              "stordire": data.stordire, **({"uso": par["_uso"]} if par else {})}
     avviso = None
     try:
         p = E.preview(state, azione)
@@ -746,10 +819,12 @@ def preview(sid: int, data: PreviewIn, user: User = Depends(current_user), db: S
         avviso = f"{ex} L'anteprima vale come se potesse."
     # le righe che nominano uno status nascosto le legge solo il Master (D53), anche in anteprima; chi agisce legge
     # ciò che vede (D354): la vita dei bersagli, i passi e le soglie che dicono i loro valori
-    vista, _ = guarda(db, state, user, data.attore)
+    vista, chi = guarda(db, state, user, data.attore)
     p = {**p, "eventi": E.righe(p.get("eventi") or [], user.role == "master", vista), "passi": E.passi(p, vista),
          "richieste": E.richieste(p.get("richieste") or [], vista)}
     p.pop("passi_vista", None)
+    if user.role != "master":  # D511: i PNG con i nomi che conosce chi agisce
+        p = nomi_noti(db, state, _pg_di(db, (state.get("combattenti") or {}).get(chi)) if chi else None, p)
     return {**p, "paradigma": USO.per_anteprima(par) if par else None, **({"avviso": avviso} if avviso else {})}
 
 
@@ -776,7 +851,8 @@ def action(sid: int, data: ActionIn, user: User = Depends(current_user), db: Ses
                                             data.grado_lancio)
     vite = _vite(state, data.bersagli)
     res = _engine(E.act, state, {"attore": data.attore, "abilita": abilita, "bersagli": data.bersagli,
-                                 "forza": data.forza, **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
+                                 "forza": data.forza, "stordire": data.stordire,  # D506
+                                 **({"uso": par["_uso"]} if par else {})}, _rng(), data.tiri)
     _azione_fatta(db, state, data.attore)
     _tocca(db, state, data.attore, data.bersagli)
     u = None
@@ -928,6 +1004,9 @@ def end_turn(sid: int, data: VersionIn, come: str | None = Come, user: User = De
         raise HTTPException(409, "C'è una reazione in sospeso: risolvila prima.")
     before = copy.deepcopy(s.state)
     cs = pull(db, state)
+    if cur is not None:  # D503: «Passa» lascia la sua riga nel registro (ord. 104 bis)
+        state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "turno",
+                                                 "t": f"{cur['nome']} passa e chiude il turno."})
     res = _engine(E.next_turn, state, _rng())
     _cariche_a_fine_turno(db, state, _turni_finiti(before, state))
     _commit(db, s, state, before, user.id, cs)
@@ -1004,6 +1083,89 @@ def adjust(sid: int, cid: str, data: AdjustIn, user: User = Depends(require_mast
     return out(s, user, db)
 
 
+class StatusScontroIn(R_STATUS.ApplicaIn):
+    """D502: lo status che il Master mette a un combattente dalla plancia dello scontro. I campi sono quelli di
+    «dare uno status» (`routers/status.ApplicaIn`), più la versione dello scontro."""
+    version: int
+
+
+@router.post("/{sid}/combattenti/{cid}/status")
+def metti_status(sid: int, cid: str, data: StatusScontroIn, user: User = Depends(require_master),
+                 db: Session = Depends(get_db)):
+    """D502: il Master mette uno status a un combattente dal suo segnalino. Passa dalla stessa funzione di
+    `/api/status` (stesse regole: stack, soglie, combinazioni), poi rilegge lo scontro, ne avanza la versione e
+    scrive una riga nel registro. Chi non è un portatore salvato (un'evocazione, un bersaglio «a voce») non può."""
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    c = s.state["combattenti"].get(cid)
+    if c is None:
+        raise HTTPException(404, "Combattente non trovato.")
+    p = SI.portatore(db, status.portatore_di(c))
+    if p is None:
+        raise HTTPException(422, f"{c['nome']} non è un portatore salvato (un'evocazione o un bersaglio «a voce»): "
+                                 "non può ricevere uno status da qui.")
+    before = copy.deepcopy(s.state)
+    state = copy.deepcopy(s.state)
+    esito = R_STATUS.applica_a(db, p, R_STATUS.ApplicaIn(**data.model_dump(exclude={"version"}, exclude_unset=True)),
+                               user.id)
+    db.flush()
+    cs = pull(db, state)  # le tabelle sono la verità (D226): lo status nuovo entra nello stato da qui
+    righe = esito["registro"] or [f"{c['nome']} riceve uno status."]
+    pubbliche = [r for r in righe if r in esito["registro_pubblico"]]
+    rnd = state.get("round", 1)
+    if len(pubbliche) == len(righe):
+        state.setdefault("registro", []).append({"r": rnd, "k": "master", "t": f"Master: {' '.join(righe)}"})
+    else:  # ciò che nomina uno status nascosto lo legge solo il Master (D53)
+        state.setdefault("registro", []).append({"r": rnd, "k": "master", "t": f"Master: {' '.join(righe)}",
+                                                 "per": "master"})
+        if pubbliche:
+            state["registro"].append({"r": rnd, "k": "master", "t": f"Master: {' '.join(pubbliche)}",
+                                      "per": "giocatori"})
+    _commit(db, s, state, before, user.id, cs)
+    return out(s, user, db)
+
+
+class DiventaPngIn(VersionIn):
+    nome: str | None = Field(None, max_length=100)  # D508: vuoto = il nome dell'esemplare
+
+
+@router.post("/{sid}/combattenti/{cid}/diventa-png")
+def diventa_png(sid: int, cid: str, data: DiventaPngIn, user: User = Depends(require_master),
+                db: Session = Depends(get_db)):
+    """**D508: l'esemplare diventa un PNG**, dal suo segnalino. Porta tutto ciò che ha (app/persone.py: nome, livello,
+    statistiche e abilità della specie, ferite, status, oggetti); da qui in poi nello scontro c'è il PNG, con lo stesso
+    segnalino, dalla stessa parte. «Annulla» non attraversa la promozione: la storia dello scontro riparte da qui."""
+    from .. import persone
+    s = _get(db, sid)
+    if not s.active:
+        raise HTTPException(409, "Lo scontro è chiuso.")
+    _check_version(s, data.version)
+    state = copy.deepcopy(s.state)
+    c = state["combattenti"].get(cid)
+    if c is None:
+        raise HTTPException(404, "Combattente non trovato.")
+    e = creature.esemplare(db, c.get("creatura_id"))
+    if e is None or status.portatore_di(c) != {"creatura_id": e.id}:
+        raise HTTPException(422, f"{c['nome']} non è l'esemplare di una creatura: solo un esemplare diventa PNG.")
+    pull(db, state)  # le tabelle sono la verità (D226): ciò che ha adesso
+    try:
+        n, note = persone.promuovi(db, e, nome=data.nome)
+    except persone.PromozioneNonValida as ex:
+        raise HTTPException(409, str(ex)) from None
+    nuovo, _ = PM.carica(db, n, cid=cid, lato=c.get("lato") or "nemici")
+    cb = {k: v for k, v in c.items() if k != "creatura_id"}
+    cb.update(nuovo)
+    state["combattenti"][cid] = cb
+    state.setdefault("registro", []).append({"r": state.get("round", 1), "k": "master",
+                                             "t": f"Master: {c['nome']} è ora un PNG ({n.name})."})
+    cs = pull(db, state)
+    s.history = []
+    _commit(db, s, state, None, user.id, cs)
+    return {**out(s, user, db), "npc_id": n.id, "note": note}
+
+
 class AddIn(VersionIn):
     creature: list[CreatureIn] = Field(default_factory=list, max_length=12)
     encounter_id: int | None = None
@@ -1033,6 +1195,7 @@ def add(sid: int, data: AddIn, user: User = Depends(require_master), db: Session
         dall_enc = dall_incontro(db, e, user, 0, taken, dentro)
         new += dall_enc
         taken |= {c["id"] for c in dall_enc}
+        data.png = list(data.png) + [x for x in _png_dell_incontro(e) if x.id not in {y.id for y in data.png}]  # D508
     if rows:
         new += creature_combatants(rows, "manuale", 0, taken, esemplare=esemplari(db, user, s.id)[0])
     for cid in dict.fromkeys(data.pg_ids):
@@ -1276,6 +1439,8 @@ class NemicoIn(BaseModel):
     inerme: bool = False
     fuggito: bool | None = Field(None, description="D430: fuggito (dà la parte `exp_fuggiti_fattore`); "
                                  "vuoto = come dice lo scontro (uscito senza essere a terra)")
+    # D506: abbattuto, catturato, arreso (come abbattuto) o fuggito; vuoto = come dice lo scontro (o `fuggito`)
+    esito: Literal["abbattuto", "catturato", "arreso", "fuggito"] | None = None
 
 
 class BottinoIn(BaseModel):

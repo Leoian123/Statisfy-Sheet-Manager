@@ -15,6 +15,7 @@ import { PG_WIZARDS } from "../forge/wizardsPg";
 import { WORLD_WIZARDS } from "../forge/wizardsWorld";
 import { oggetto } from "../forge/wizardOggetto";
 import "../styles/forge.css";
+import { conferma } from "../lib/conferma";
 
 // Il wizard Oggetto (oggetti, pacchetto C) crea una definizione del catalogo degli oggetti (Mondo → Catalogo → Oggetti).
 export const WIZARDS: WizardDef[] = [...PG_WIZARDS, ...WORLD_WIZARDS, oggetto, ...MAGIC_WIZARDS];
@@ -67,7 +68,18 @@ export function Forgia() {
   if (error) return <ErrorBox title="Forgia del Master" message={error} action={<button type="button" className="btn" onClick={() => setNonce((x) => x + 1)}>Riprova</button>} />;
   if (!meta || !lib) return <Loading text="Accensione della Forgia…" />;
 
-  const w = active ? WIZARDS.find((x) => x.id === active) : null;
+  // D502: `active` è l'id del wizard, o «wizard:voce» quando si modifica una voce della libreria (la bozza è sua)
+  const [wid, eid] = (active ?? "").split(":");
+  const editId = eid ? Number(eid) : undefined;
+  const w = active ? WIZARDS.find((x) => x.id === wid) : null;
+  function edit(e: ForgeEntry) {
+    const def = WIZARDS.find((x) => x.kind === e.kind && x.fromEntry);
+    if (!def?.fromEntry) return;
+    const key = `${def.id}:${e.id}`;
+    if (!drafts[key]) setDrafts((ds) => ({ ...ds, [key]: { d: def.fromEntry!(e), step: 0 } }));
+    setActive(key);
+    window.scrollTo({ top: 0 });
+  }
   function open(id: string) {
     const def = WIZARDS.find((x) => x.id === id)!;
     if (!drafts[id]) setDrafts((ds) => ({ ...ds, [id]: { d: def.fresh(meta!), step: 0 } }));
@@ -79,21 +91,26 @@ export function Forgia() {
     requestAnimationFrame(() => topRef.current?.querySelector<HTMLButtonElement>(`[data-open="${w?.id}"]`)?.focus());
   }
 
-  if (w) {
-    const state = drafts[w.id] ?? { d: w.fresh(meta), step: 0 };
+  if (w && active) {
+    const key = active;
+    const editing = editId != null ? lib.find((e) => e.id === editId) : undefined;
+    const state = drafts[key] ?? { d: w.fresh(meta), step: 0 };
     return (
       <div className="stack fg-root">
         <button type="button" className="btn ghost fg-back" onClick={back}>← Torna alla Forgia</button>
-        <Wizard key={w.id} def={w} meta={meta} state={state}
-          setState={(s) => setDrafts((ds) => ({ ...ds, [w.id]: { ...s, dirty: true } }))}
-          onCancel={() => {
-            if (drafts[w.id]?.dirty && !window.confirm(`Scarto la bozza di «${w.title}»? Quello che hai scritto si perde.`)) return;
-            setDrafts((ds) => { const n = { ...ds }; delete n[w.id]; return n; });
+        <Wizard key={key} def={w} meta={meta} state={state} entryId={editId}
+          extra={editId != null ? <p className="small muted">Stai modificando «{editing?.name ?? "voce della libreria"}»: «Salva le modifiche» riscrive questa voce, non ne crea una nuova.</p> : undefined}
+          cancelTitle={editId != null ? "Scarta le modifiche e torna alla Forgia: la voce resta com'era" : undefined}
+          setState={(s) => setDrafts((ds) => ({ ...ds, [key]: { ...s, dirty: true } }))}
+          onCancel={async () => {
+            if (drafts[key]?.dirty && !await conferma(editId != null ? `Scarto le modifiche a «${editing?.name ?? w.title}»? La voce resta com'era.`
+              : `Scarto la bozza di «${w.title}»? Quello che hai scritto si perde.`)) return;
+            setDrafts((ds) => { const n = { ...ds }; delete n[key]; return n; });
             setActive(null);
           }}
           onSaved={(e) => {
             if (!e) return;
-            setDrafts((ds) => { const n = { ...ds }; delete n[w.id]; return n; });
+            setDrafts((ds) => { const n = { ...ds }; delete n[key]; return n; });
             setLibKind(e.kind);
             setActive(null);
             reload().catch((err) => setError(errorText(err)));
@@ -127,13 +144,14 @@ export function Forgia() {
           ))}
         </div>
       </Win>
-      <Library meta={meta} lib={lib} setLib={setLib} kind={libKind} setKind={setLibKind} onChars={refreshChars} />
+      <Library meta={meta} lib={lib} setLib={setLib} kind={libKind} setKind={setLibKind} onChars={refreshChars} onEdit={edit} />
     </div>
   );
 }
 
-function Library({ meta, lib, setLib, kind, setKind, onChars }: {
+function Library({ meta, lib, setLib, kind, setKind, onChars, onEdit }: {
   meta: ForgeMeta; lib: ForgeEntry[]; setLib: (l: ForgeEntry[]) => void; kind: ForgeKind | "all"; setKind: (k: ForgeKind | "all") => void; onChars: () => void;
+  onEdit: (e: ForgeEntry) => void;
 }) {
   const toast = useToast();
   const [closing, setClosing] = useState<ForgeEntry | null>(null);
@@ -144,7 +162,7 @@ function Library({ meta, lib, setLib, kind, setKind, onChars }: {
   const tabs = [{ key: "all" as const, label: "Tutto", count: lib.length }, ...meta.kinds.map((k) => ({ key: k.key, label: k.label, count: lib.filter((e) => e.kind === k.key).length }))];
 
   async function remove(e: ForgeEntry) {
-    if (!window.confirm(`Togliere «${e.name}» dalla libreria? Le assegnazioni già fatte ai PG restano.`)) return;
+    if (!await conferma(`Togliere «${e.name}» dalla libreria? Le assegnazioni già fatte ai PG restano.`)) return;
     setErr(null);
     try {
       await forgeApi.remove(e.id);
@@ -172,6 +190,13 @@ function Library({ meta, lib, setLib, kind, setKind, onChars }: {
                 </div>
                 <p className="small muted fg-lib-sum">{e.summary}</p>
                 <div className="fg-lib-act">
+                  {WIZARDS.some((x) => x.kind === e.kind && x.fromEntry) && (() => {
+                    // D502: si riapre nel wizard finché non è stato avviato al tavolo; poi si crea un incontro nuovo
+                    const fermo = e.closed ? "Incontro chiuso: non si modifica più."
+                      : e.kind === "encounters" && Object.keys((e.data.live ?? {}) as object).length ? "Incontro già avviato: le sue creature sono al tavolo, non si modifica." : "";
+                    return <button type="button" className="btn ghost" disabled={!!fermo} title={fermo || "Riapre la voce nel suo wizard: «Salva le modifiche» la riscrive"}
+                      onClick={() => onEdit(e)}>Apri / Modifica</button>;
+                  })()}
                   {e.kind === "encounters" && (e.closed
                     ? <span className="chip good" tabIndex={0} title={e.closed.text}>Chiuso · EXP {e.closed.mode}</span>
                     : <button type="button" className="btn" onClick={() => setClosing(e)}>Chiudi incontro</button>)}

@@ -1,4 +1,5 @@
-/* Amministrazione (solo Master): account e ruoli, password provvisorie, inviti (D487), assegnazione dei personaggi, registro.
+/* Amministrazione (solo Master): account e ruoli, password provvisorie, link di rientro (D505), inviti (D487),
+   assegnazione dei personaggi, registro.
    Righe compatte con i dettagli al passaggio del mouse; un account si gestisce aprendo la sua riga.
    Il server applica comunque tutte le regole (ultimo Master, sé stessi, account usati): qui servono solo ad avvisare prima. */
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -15,6 +16,7 @@ import {
 } from "../lib/admin";
 import { GIORNI_MAX, GIORNI_MIN, GIORNI_PREDEFINITI, giorniValidi, linkInvito, scadenza } from "../lib/invito";
 import "../styles/admin.css";
+import { conferma } from "../lib/conferma";
 
 const ROLE_LABEL: Record<Role, string> = { master: "Master", player: "Giocatore" };
 const fullDate = (iso: string) => (iso && Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleString("it-IT") : "—");
@@ -243,6 +245,28 @@ function TempCard({ t, onClose }: { t: Temp; onClose: () => void }) {
   );
 }
 
+/** D505: il link di rientro appena creato, mostrato una volta sola. */
+function RientroCard({ name, url, scadeAt, onClose }: { name: string; url: string; scadeAt: string; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch { /* appunti non disponibili: si copia a mano */ }
+  }
+  return (
+    <div className="ad-temp" role="status">
+      <span className="label">Link di rientro per {name}</span>
+      <p className="ad-mono ad-pw ad-link">{url}</p>
+      <p className="hint">Mostrato una sola volta: mandalo in privato. Vale una volta sola e {scadenza(scadeAt)} ({fullDate(scadeAt)}).</p>
+      <div className="row">
+        <button type="button" className="btn" onClick={copy}>{copied ? "Copiato ✓" : "Copia il link"}</button>
+        <button type="button" className="btn ghost" onClick={onClose}>Fatto</button>
+      </div>
+    </div>
+  );
+}
+
 function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
   u: AdminUser; users: AdminUser[]; onDone: (msg: string) => void; onTemp: (pw: string) => void; onRemoved: () => void;
 }) {
@@ -251,12 +275,16 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
   const [role, setRole] = useState<Role>(u.role);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // D505: il link di rientro chiede conferma nella pagina, poi si mostra una volta sola
+  const [chiediRientro, setChiediRientro] = useState(false);
+  const [rientro, setRientro] = useState<{ url: string; scade_at: string } | null>(null);
   useEffect(() => { setName(u.display_name); setUsername(u.username); setRole(u.role); }, [u]);
 
   const demoteWhy = blockReason(users, u, "demote");
   const offWhy = u.active ? blockReason(users, u, "deactivate") : null;
   const delWhy = blockReason(users, u, "delete");
   const resetWhy = blockReason(users, u, "reset");
+  const rientroWhy = resetWhy ?? (u.active ? null : "Account disattivato: riattivalo prima.");
   const uErr = username !== u.username ? usernameError(username, users, u.id) : null;
   const dirty = name.trim() !== u.display_name || username.trim() !== u.username || role !== u.role;
 
@@ -266,11 +294,11 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
     try { await fn(); } catch (ex) { setErr(errorText(ex)); } finally { setBusy(false); }
   }
 
-  function save(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
     if (uErr) { setErr(uErr); return; }
     if (!name.trim()) { setErr("Il nome visibile non può essere vuoto."); return; }
-    if (role !== u.role && !window.confirm(role === "master"
+    if (role !== u.role && !await conferma(role === "master"
       ? `Rendere ${u.display_name} Master? Vedrà tutte le schede, le richieste e questa pagina.`
       : `Togliere il ruolo di Master a ${u.display_name}?`)) return;
     run(async () => {
@@ -313,13 +341,44 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
           )) : <span className="muted">nessuno</span>}
         </span>
         <span className="muted xs">Ultimo accesso {fullDate(u.last_login_at)} · creato {fullDate(u.created_at)}</span>
+        {u.rientro && !rientro && (
+          <span className="muted xs" title={fullDate(u.rientro.scade_at)}>Link di rientro aperto: {scadenza(u.rientro.scade_at)}</span>
+        )}
       </div>
+
+      {chiediRientro && (
+        <div className="ad-temp" role="group" aria-label="Conferma del link di rientro">
+          <span className="label">Link di rientro per {u.display_name}</span>
+          <p className="hint">
+            Vale 24 ore e una volta sola: chi lo apre sceglie una password nuova ed entra, e i suoi altri dispositivi escono.
+            {u.rientro ? " Il link ancora aperto smette di valere." : ""} La password attuale vale finché il link non si usa.
+          </p>
+          <div className="row">
+            <button type="button" className="btn primary" disabled={busy}
+              onClick={() => run(async () => {
+                const res = await adminApi.rientro(u.id);
+                setChiediRientro(false);
+                setRientro({ url: linkInvito(window.location.origin, res.percorso), scade_at: res.rientro.scade_at });
+                onDone(`Link di rientro per «${u.username}» creato.`);
+              })}>
+              Genera il link
+            </button>
+            <button type="button" className="btn ghost" disabled={busy} onClick={() => setChiediRientro(false)}>Annulla</button>
+          </div>
+        </div>
+      )}
+      {rientro && <RientroCard name={u.display_name} url={rientro.url} scadeAt={rientro.scade_at} onClose={() => setRientro(null)} />}
 
       <div className="ad-acts">
         <button type="button" className="btn" disabled={busy || !!resetWhy} title={resetWhy ?? "Genera una password provvisoria e chiude le sue sessioni"}
-          onClick={() => window.confirm(`Generare una password provvisoria per ${u.display_name}? Quella attuale smette di funzionare.`)
+          onClick={async () => await conferma(`Generare una password provvisoria per ${u.display_name}? Quella attuale smette di funzionare.`)
             && run(async () => { onTemp((await adminApi.resetPassword(u.id)).temporary_password ?? ""); })}>
           Password provvisoria
+        </button>
+        <button type="button" className="btn" disabled={busy || !!rientroWhy || chiediRientro} aria-expanded={chiediRientro}
+          title={rientroWhy ?? "Un link per scegliere una password nuova: vale 24 ore, una volta sola"}
+          onClick={() => { setRientro(null); setChiediRientro(true); }}>
+          Link di rientro
         </button>
         <button type="button" className="btn" disabled={busy} title="Chiude le sessioni aperte su tutti i suoi dispositivi"
           onClick={() => run(async () => { await adminApi.logoutAll(u.id); onDone(`«${u.username}» disconnesso da tutti i dispositivi.`); })}>
@@ -327,7 +386,7 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
         </button>
         {u.active ? (
           <button type="button" className="btn danger" disabled={busy || !!offWhy} title={offWhy ?? "Non potrà più accedere; i suoi dati restano"}
-            onClick={() => window.confirm(`Disattivare ${u.display_name}? Non potrà più accedere; personaggi, diario e richieste restano.`)
+            onClick={async () => await conferma(`Disattivare ${u.display_name}? Non potrà più accedere; personaggi, diario e richieste restano.`)
               && run(async () => { await adminApi.patch(u.id, { active: false }); onDone(`«${u.username}» disattivato.`); })}>
             Disattiva
           </button>
@@ -339,7 +398,7 @@ function UserEditor({ u, users, onDone, onTemp, onRemoved }: {
         )}
         <button type="button" className="btn danger ghost" disabled={busy || !!delWhy}
           title={delWhy ?? "Solo per account mai usati (senza tiri, diario o richieste)"}
-          onClick={() => window.confirm(`Eliminare definitivamente l'account «${u.username}»? Non si può annullare.`)
+          onClick={async () => await conferma(`Eliminare definitivamente l'account «${u.username}»? Non si può annullare.`)
             && run(async () => { await adminApi.remove(u.id); onRemoved(); })}>
           Elimina
         </button>
@@ -359,7 +418,7 @@ function Assignments({ users, onDone }: { users: AdminUser[]; onDone: (msg: stri
   async function assign(charId: number, charName: string, from: AdminUser, toId: number) {
     const to = users.find((u) => u.id === toId);
     if (!to || to.id === from.id) return;
-    if (!window.confirm(`Assegnare ${charName} a ${to.display_name}? ${from.display_name} non lo vedrà più.`)) return;
+    if (!await conferma(`Assegnare ${charName} a ${to.display_name}? ${from.display_name} non lo vedrà più.`)) return;
     setBusy(charId);
     setErr(null);
     try {
@@ -411,7 +470,7 @@ function Inviti({ onDone }: { onDone: (msg?: string) => void }) {
   useEffect(() => { load(); }, [load]);
 
   async function ritira(i: Invito) {
-    if (!window.confirm(`Ritirare l'invito #${i.id}? Il link smetterà di funzionare.`)) return;
+    if (!await conferma(`Ritirare l'invito #${i.id}? Il link smetterà di funzionare.`)) return;
     setBusy(i.id);
     setErr(null);
     try {

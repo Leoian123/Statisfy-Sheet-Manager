@@ -13,6 +13,7 @@ import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
+import { conferma } from "../lib/conferma";
 
 export function TitoliPersonaggio({ c, master, onChange }: { c: Character; master: boolean; onChange: (c: Character) => void }) {
   const toast = useToast();
@@ -42,7 +43,7 @@ export function TitoliPersonaggio({ c, master, onChange }: { c: Character; maste
     toast("TITOLO", [`${c.name} riceve il titolo «${t?.nome ?? ""}».`, ...r.note], { gold: true });
   }
   async function togli(t: TitoloPosseduto) {
-    if (!window.confirm(`Togliere «${t.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta, bonus compresi.`)) return;
+    if (!await conferma(`Togliere «${t.nome}» a ${c.name}? Smette di valere ciò che concede in modo vincolato; ciò che gli ha consegnato resta, bonus compresi.`)) return;
     const r = await run(() => titoliApi.togli(c.id, t.titolo_id));
     if (!r) return;
     onChange(r.character);

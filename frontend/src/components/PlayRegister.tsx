@@ -1,5 +1,6 @@
 /* Registro unico della Plancia di gioco: tiri d100 e righe del combattimento, dal più recente, con filtro
-   Tutto / Tiri / Combattimento (ricordato nel browser). Le righe del combattimento hanno l'ora in `combat.log_at`;
+   Tutto / Tiri / Combattimento (ricordato nel browser). Le righe del combattimento hanno l'ora in `combat.log_at` e
+   l'ora del mondo in `combat.log_gioco` (D511: si mostra quella, l'ora vera al passaggio);
    quelle vecchie senza ora vanno in fondo (logica in lib/register.ts). */
 import { useState, type ReactNode } from "react";
 import type { Character, Roll } from "../api/types";
@@ -7,6 +8,7 @@ import { CallTag, RollWhat, signed } from "./RollViews";
 import { TipRow } from "./TipRow";
 import { faceLabel } from "./DiceTray";
 import { registerEntries, splitTurn, type RegisterFilter } from "../lib/register";
+import { oraMostrata } from "../lib/calendario";
 
 type Filter = RegisterFilter;
 const FILTER_KEY = "statisfy-register-filter";
@@ -60,7 +62,8 @@ export function PlayRegister({ c, rolls, error, loading }: { c: Character; rolls
                       <span className="tline tsum"><span>Totale</span><span className="mono">{nf(r.total)}</span></span>
                       <span className="muted">{when(r.created_at)}{r.author_name && r.by === "giocatore" ? ` · tirato da ${r.author_name}` : ""}</span>
                     </>}>
-                      <span className="xs muted num">{time(r.created_at)}</span>
+                      {/* D504: l'ora del mondo del tiro; l'ora vera al passaggio (e nel dettaglio) */}
+                      <span className="xs muted num" title={oraMostrata(r.ora_gioco, r.created_at, time, true).title}>{oraMostrata(r.ora_gioco, r.created_at, time, true).testo}</span>
                       <RollWhat r={r} />
                       <CallTag call={r.call} compact />
                       <span className="num dt-log-nat">{r.natural}</span>
@@ -69,12 +72,15 @@ export function PlayRegister({ c, rolls, error, loading }: { c: Character; rolls
                   );
                 }
                 const m = splitTurn(e.text);
+                // D511: come i tiri, l'ora del mondo; l'ora vera al passaggio (e nel dettaglio)
+                const ora = e.iso ? oraMostrata(e.oraGioco, e.iso, time, true) : null;
                 return (
                   <TipRow key={e.key} className={`dt-log-row pg-row-cb${up}`} tip={<>
                     <span>{e.text}</span>
-                    <span className="muted">{e.iso ? when(e.iso) : "Ora non registrata (riga di prima del registro unico)"}</span>
+                    <span className="muted">{!e.iso ? "Ora non registrata (riga di prima del registro unico)"
+                      : e.oraGioco != null && ora ? ora.title : when(e.iso)}</span>
                   </>}>
-                    <span className="xs muted num">{e.iso ? time(e.iso) : "—"}</span>
+                    <span className="xs muted num" title={ora?.title}>{ora ? ora.testo : "—"}</span>
                     <span className="pg-cb-txt small">{m.text}</span>
                     <span className="chip violet num pg-cb-turn" title="Turno">T{m.turn ?? "?"}</span>
                   </TipRow>

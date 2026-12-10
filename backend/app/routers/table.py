@@ -11,7 +11,13 @@ catalogo non si allegano più.
 Passo 10 (D18, D59): lo stesso per un **talento** (`kind: "Talento"`, `talento_id`), salvato in `roll_talento`
 (app/talenti.py). I talenti scritti sulla scheda prima del catalogo non si allegano più, e nessun talento è
 riconosciuto dal nome. Il Bonus Fortuna resta una voce a parte (`kind: "Fortuna"`): è un valore derivato della
-scheda, non un'entità."""
+scheda, non un'entità.
+D499: un **oggetto** posseduto si allega con l'id della copia (`kind: "Oggetto"`, `istanza_id`), salvato in
+`roll_oggetto`; un **valore derivato** della scheda (Furtività, Lettura…) con la sua chiave (`kind: "Derivata"`,
+`key`), salvato nelle voci del tiro come la Fortuna. La richiesta porta la soglia e la dichiarazione; il tiro mostra
+l'esito calcolato e le rettifiche del Master (app/esito_tiro.py).
+D504: ogni tiro ricorda l'ora del mondo (`ora_gioco`: il presente del PG, l'orologio per il Master); `GET
+/api/table/campagna` dà a ogni utente il nome della campagna per l'intestazione."""
 import secrets
 from datetime import datetime, timezone
 from typing import Literal
@@ -21,7 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from .. import rules
+from .. import esito_tiro as ESI
+from .. import presenti, rules, tempo
 from .. import talenti as TAL
 from .. import titoli as TIT
 from .. import uso as USO
@@ -33,11 +40,13 @@ from ..serialize import rules_input
 
 router = APIRouter(prefix="/api/table", tags=["table"])
 
-ModKind = Literal["Abilità", "Titolo", "Talento", "Fortuna"]
+ModKind = Literal["Abilità", "Titolo", "Talento", "Fortuna", "Oggetto", "Derivata"]
 ABILITA = "Abilità"
 TITOLO = "Titolo"
 TALENTO = "Talento"
 FORTUNA = "Fortuna"
+OGGETTO = "Oggetto"
+DERIVATA = "Derivata"
 Call = Literal["sopra", "sotto"]
 FORTUNA_NAME = "Bonus Fortuna sui tiri"
 MAX_MODS = 30
@@ -47,7 +56,8 @@ class ModIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: ModKind
     name: str = Field("", max_length=100)  # solo per «Fortuna»: la voce del Bonus Fortuna. Per il resto non serve
-    istanza_id: int | None = None  # «Abilità»: l'istanza del catalogo che il PG conosce (il nodo, D10)
+    istanza_id: int | None = None  # «Abilità»: l'istanza del catalogo che il PG conosce (il nodo, D10); «Oggetto»: la copia posseduta
+    key: str | None = Field(None, max_length=60)  # «Derivata»: la chiave del valore derivato della scheda (D499)
     titolo_id: int | None = None  # «Titolo»: un titolo del catalogo che il PG possiede (passo 9)
     talento_id: int | None = None  # «Talento»: un talento del catalogo che il PG possiede (passo 10)
     mod: int = Field(ge=-999, le=999)
@@ -74,6 +84,15 @@ class RequestIn(BaseModel):
     char_id: int
     what: str = Field(min_length=2, max_length=80)
     note: str = Field("", max_length=200)
+    soglia: int | None = Field(None, ge=-999, le=9999)  # D499: vuota = decide il Master
+    call: Call | None = None  # D499: la dichiarazione attesa; se c'è, il tiro di risposta deve usarla
+
+
+class RettificaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mod: int = Field(0, ge=-999, le=999)
+    soglia: int | None = Field(None, ge=-999, le=9999)
+    motivo: str = Field(min_length=2, max_length=200)
 
 
 def _now() -> str:
@@ -106,7 +125,8 @@ def _names(db: Session) -> dict[int, str]:
 
 
 def roll_out(r: Roll, names: dict[int, str], users: dict[int, str], nodi: dict[int, list[dict]] | None = None,
-             tit: dict[int, list[dict]] | None = None, tal: dict[int, list[dict]] | None = None) -> dict:
+             tit: dict[int, list[dict]] | None = None, tal: dict[int, list[dict]] | None = None,
+             ogg: dict[int, list[dict]] | None = None, rett: dict[int, list[dict]] | None = None) -> dict:
     """`nodi` = i nodi allegati ai tiri (`uso.allegati`): diventano voci di `mods` di tipo «Abilità», con il nome e
     il grado letti adesso. `tit` = i titoli allegati (`titoli.allegati`) e `tal` = i talenti allegati
     (`talenti.allegati`): voci di tipo «Titolo» e «Talento» con il nome letto adesso. Le altre voci di `mods` sono
@@ -117,21 +137,28 @@ def roll_out(r: Roll, names: dict[int, str], users: dict[int, str], nodi: dict[i
                  for t in (tit or {}).get(r.id, [])]
     allegati += [{"kind": TALENTO, "talento_id": t["talento_id"], "name": t["nome"], "mod": t["mod"], "text": t["testo"]}
                  for t in (tal or {}).get(r.id, [])]
+    allegati += [{"kind": OGGETTO, "istanza_id": o["istanza_id"], "oggetto_id": o["oggetto_id"], "name": o["nome"],
+                  "mod": o["mod"], "text": o["testo"]} for o in (ogg or {}).get(r.id, [])]
+    rettifiche = (rett or {}).get(r.id, [])
     return {"id": r.id, "char_id": r.char_id,
             "char_name": "Master" if r.char_id is None else names.get(r.char_id, "PG eliminato"),
             "by": "master" if r.char_id is None else "giocatore", "author_id": r.author_id,
             "author_name": users.get(r.author_id, ""), "reason": r.reason, "tens": r.tens, "units": r.units,
             "natural": r.natural, "mods": allegati + list(r.mods or []), "total": r.total, "call": r.call,
             "crit": r.crit, "secret": bool(r.secret),
-            "request_id": r.request_id, "created_at": r.created_at}
+            "request_id": r.request_id, "created_at": r.created_at, "ora_gioco": r.ora_gioco,
+            "soglia": r.soglia, "rettifiche": rettifiche, **ESI.finale(r, rettifiche)}
 
 
-def request_out(q: RollRequest, names: dict[int, str], rolls: dict[int, Roll]) -> dict:
+def request_out(q: RollRequest, names: dict[int, str], rolls: dict[int, Roll],
+                rett: dict[int, list[dict]] | None = None) -> dict:
     roll = rolls.get(q.roll_id) if q.roll_id else None
     return {"id": q.id, "char_id": q.char_id, "char_name": names.get(q.char_id, "PG eliminato"), "what": q.what,
             "note": q.note, "status": q.status, "roll_id": q.roll_id,
             "roll_total": roll.total if roll else None, "roll_natural": roll.natural if roll else None,
             "roll_crit": roll.crit if roll else None,
+            "soglia": q.soglia, "call": q.call,
+            "roll_esito": ESI.finale(roll, (rett or {}).get(roll.id, []))["esito"] if roll else None,
             "created_at": q.created_at}
 
 
@@ -145,11 +172,28 @@ def _ha_fortuna(c: Character) -> bool:
     return any(d["key"] == "bonusFortuna" for d in rules.derived(rules_input(c)))
 
 
-def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict], list[dict], list[dict]]:
-    """(le voci da salvare con il tiro, i nodi, i titoli e i talenti da allegare): le abilità sono nodi, verificati
-    da `uso.allega`; titoli e talenti sono quelli posseduti, verificati da `titoli.allega` e `talenti.allega`."""
-    out, nodi, tit, tal = [], [], [], []
+def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict], list[dict], list[dict], list[dict]]:
+    """(le voci da salvare con il tiro, i nodi, i titoli, i talenti e gli oggetti da allegare): le abilità sono nodi,
+    verificati da `uso.allega`; titoli e talenti sono quelli posseduti, verificati da `titoli.allega` e
+    `talenti.allega`; gli oggetti sono copie possedute (`esito_tiro.allega_oggetti`); le derivate sono quelle della
+    scheda (D499)."""
+    out, nodi, tit, tal, ogg = [], [], [], [], []
+    derivate: dict[str, str] | None = None
     for m in mods:
+        if m.kind == OGGETTO:
+            if m.istanza_id is None:
+                raise HTTPException(422, "Un oggetto si allega con l'id della copia che il PG possiede.")
+            ogg.append({"istanza_id": m.istanza_id, "mod": m.mod, "testo": m.text.strip()})
+            continue
+        if m.kind == DERIVATA:
+            if derivate is None:
+                derivate = {d["key"]: d["label"] for d in rules.derived(rules_input(c))}
+            if not m.key or m.key not in derivate:
+                raise HTTPException(422, f"«{m.key or ''}» non è fra i valori derivati della scheda di {c.name}.")
+            if any(x["kind"] == DERIVATA and x["key"] == m.key for x in out):
+                raise HTTPException(422, f"«{derivate[m.key]}» è allegato due volte.")
+            out.append({"kind": DERIVATA, "key": m.key, "name": derivate[m.key], "mod": m.mod, "text": m.text.strip()})
+            continue
         if m.kind == ABILITA:
             if m.istanza_id is None:
                 raise HTTPException(422, "Un'abilità si allega con l'id dell'istanza che il PG conosce.")
@@ -168,7 +212,7 @@ def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict]
         if m.name != FORTUNA_NAME or not _ha_fortuna(c):
             raise HTTPException(422, f"«{m.name}» non è tra le voci di tipo {m.kind} nella scheda di {c.name}.")
         out.append({"kind": FORTUNA, "name": FORTUNA_NAME, "mod": m.mod, "text": m.text.strip()})
-    return out, nodi, tit, tal
+    return out, nodi, tit, tal, ogg
 
 
 @router.post("/characters/{char_id}/rolls", status_code=201)
@@ -177,23 +221,27 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
     calcola `crit`. Il giocatore tira solo per i propri PG, il Master per tutti.
     Se `request_id` è una richiesta aperta di quel PG, diventa `risolta` (altrimenti viene ignorata)."""
     c = pg_visibile(db, user, char_id)
-    mods, nodi, tit, tal = _check_mods(c, data.mods)
-    tens, units, natural = d100()
+    mods, nodi, tit, tal, ogg = _check_mods(c, data.mods)
     req = db.get(RollRequest, data.request_id) if data.request_id is not None else None
     if req is not None and (req.char_id != c.id or req.status != "aperta"):
         req = None
+    if req is not None and req.call and req.call != data.call:
+        raise HTTPException(422, f"Il Master ha chiesto un tiro «{req.call}».")
+    tens, units, natural = d100()
     r = Roll(char_id=c.id, author_id=user.id, reason=data.reason.strip(), tens=tens, units=units, natural=natural,
              mods=mods, total=natural + sum(m["mod"] for m in mods) + sum(n["mod"] for n in nodi)
-             + sum(t["mod"] for t in tit) + sum(t["mod"] for t in tal), call=data.call,
+             + sum(t["mod"] for t in tit) + sum(t["mod"] for t in tal) + sum(o["mod"] for o in ogg), call=data.call,
              crit=crit_of(natural, data.call), secret=False,
-             request_id=req.id if req else None, created_at=_now())
+             request_id=req.id if req else None, created_at=_now(), soglia=req.soglia if req else None,
+             ora_gioco=presenti.presente(db, c))  # D504: l'ora del mondo del tiro, il presente del PG
     db.add(r)
     db.flush()
     try:
         USO.allega(db, r, c, nodi)  # i nodi del tiro (D10): stesso albero solo se ciascuno è padroneggiato
         TIT.allega(db, r, c, tit)   # i titoli del tiro: solo titoli che possiede adesso (passo 9)
         TAL.allega(db, r, c, tal)   # i talenti del tiro: solo talenti che possiede adesso (passo 10)
-    except (USO.UsoNonValido, TIT.TitoloNonValido, TAL.TalentoNonValido) as ex:
+        ESI.allega_oggetti(db, r, c, ogg)  # gli oggetti del tiro: solo copie che possiede adesso (D499)
+    except (USO.UsoNonValido, TIT.TitoloNonValido, TAL.TalentoNonValido, ESI.OggettoNonValido) as ex:
         db.rollback()
         raise HTTPException(422, str(ex)) from None
     if req is not None:
@@ -202,10 +250,16 @@ def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(curr
                           .values(status="risolta", roll_id=r.id).execution_options(synchronize_session=False))
         if done.rowcount != 1:
             r.request_id = None  # già risolta da un'altra sessione: il tiro resta, non collegato
+            r.soglia = None
     db.commit()
     db.refresh(r)
-    return roll_out(r, {c.id: c.name}, {user.id: user.display_name}, USO.allegati(db, [r.id]), TIT.allegati(db, [r.id]),
-                    TAL.allegati(db, [r.id]))
+    return _uno(db, r, {c.id: c.name}, {user.id: user.display_name})
+
+
+def _uno(db: Session, r: Roll, names: dict[int, str], users: dict[int, str]) -> dict:
+    ids = [r.id]
+    return roll_out(r, names, users, USO.allegati(db, ids), TIT.allegati(db, ids), TAL.allegati(db, ids),
+                    ESI.oggetti_allegati(db, ids), ESI.rettifiche(db, ids))
 
 
 @router.post("/rolls", status_code=201)
@@ -214,11 +268,20 @@ def master_roll(data: MasterRollIn, user: User = Depends(require_master), db: Se
     tens, units, natural = d100()
     r = Roll(char_id=None, author_id=user.id, reason=data.reason.strip(), tens=tens, units=units, natural=natural,
              mods=[], total=natural, call=data.call, crit=crit_of(natural, data.call), secret=data.secret,
-             created_at=_now())
+             created_at=_now(), ora_gioco=tempo.ora_di_gioco(db))  # D504: l'orologio del mondo
     db.add(r)
     db.commit()
     db.refresh(r)
     return roll_out(r, {}, {user.id: user.display_name})
+
+
+@router.get("/campagna")
+def campagna(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D504: il nome della campagna per l'intestazione dell'app, a ogni utente (al tavolo del 7 dicembre il nome del
+    mondo non compariva da nessuna parte). `nome` vuoto senza campagna."""
+    from ..models import Campaign
+    c = db.scalar(select(Campaign).order_by(Campaign.id))
+    return {"nome": c.name if c is not None else ""}
 
 
 @router.get("/rolls")
@@ -235,7 +298,24 @@ def list_rolls(char_id: int | None = None, limit: int = Query(50, ge=1, le=200),
     nodi = USO.allegati(db, [r.id for r in tiri])
     tit = TIT.allegati(db, [r.id for r in tiri])
     tal = TAL.allegati(db, [r.id for r in tiri])
-    return [roll_out(r, names, users, nodi, tit, tal) for r in tiri]
+    ogg = ESI.oggetti_allegati(db, [r.id for r in tiri])
+    rett = ESI.rettifiche(db, [r.id for r in tiri])
+    return [roll_out(r, names, users, nodi, tit, tal, ogg, rett) for r in tiri]
+
+
+@router.post("/rolls/{roll_id}/rettifiche", status_code=201)
+def rettifica_roll(roll_id: int, data: RettificaIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
+    """La rettifica del Master su un tiro (D499): un bonus o un malus e/o una soglia nuova, con il motivo. Il calcolo
+    di allora resta; il tiro mostra le rettifiche e l'esito che ne viene."""
+    r = db.get(Roll, roll_id)
+    if r is None:
+        raise HTTPException(404, "Tiro non trovato.")
+    if data.mod == 0 and data.soglia is None:
+        raise HTTPException(422, "Una rettifica cambia il totale, la soglia o entrambi.")
+    ESI.rettifica(db, r, user.id, data.mod, data.soglia, data.motivo.strip())
+    db.commit()
+    db.refresh(r)
+    return _uno(db, r, _names(db), _users(db))
 
 
 @router.post("/requests", status_code=201)
@@ -244,7 +324,8 @@ def create_request(data: RequestIn, user: User = Depends(require_master), db: Se
     c = db.get(Character, data.char_id)
     if c is None:
         raise HTTPException(404, "Personaggio non trovato.")
-    q = RollRequest(char_id=c.id, what=data.what.strip(), note=data.note.strip(), status="aperta", created_at=_now())
+    q = RollRequest(char_id=c.id, what=data.what.strip(), note=data.note.strip(), status="aperta", created_at=_now(),
+                    soglia=data.soglia, call=data.call)
     db.add(q)
     db.commit()
     db.refresh(q)
@@ -263,8 +344,8 @@ def list_requests(status: Literal["aperta", "risolta"] | None = None, limit: int
     reqs = list(db.scalars(q))
     ids = [x.roll_id for x in reqs if x.roll_id]
     rolls = {r.id: r for r in db.scalars(select(Roll).where(Roll.id.in_(ids)))} if ids else {}
-    names = _names(db)
-    return [request_out(x, names, rolls) for x in reqs]
+    names, rett = _names(db), ESI.rettifiche(db, ids)
+    return [request_out(x, names, rolls, rett) for x in reqs]
 
 
 @router.delete("/requests/{request_id}", status_code=204)

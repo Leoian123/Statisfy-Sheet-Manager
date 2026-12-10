@@ -23,6 +23,7 @@ from .routers import progresso as rotte_progresso
 from .routers import classi as rotte_classi
 from .routers import avvisi_combinazione as rotte_avvisi_combinazione
 from .routers import novita as rotte_novita
+from .routers import offerte as rotte_offerte
 from .routers import razze as rotte_razze
 from .routers import richieste_abilita as rotte_richieste_abilita
 from .routers import talenti as rotte_talenti
@@ -30,6 +31,8 @@ from .routers import devozione as rotte_devozione
 from .routers import richieste_catalogo as rotte_richieste_catalogo
 from .routers import catalogo_json as rotte_catalogo_json
 from .routers import voci as rotte_voci
+from .routers import fonti as rotte_fonti
+from .routers import preset as rotte_preset
 from .routers import titoli as rotte_titoli
 from .routers import gruppi as rotte_gruppi
 from .routers import organizzazioni as rotte_organizzazioni
@@ -37,14 +40,17 @@ from .routers import reputazione as rotte_reputazione
 from .routers import famigli as rotte_famigli
 from .routers import oggetti as rotte_oggetti
 from .routers import oggetti_pg as rotte_oggetti_pg
+from .routers import oggetto_parti as rotte_oggetto_parti
 from .routers import missioni as rotte_missioni
 from .routers import regni as rotte_regni
 from .routers import inneschi as rotte_inneschi
 from .routers import visione as rotte_visione
 from .routers import calendari as rotte_calendari
 from .routers import calendario as rotte_calendario
+from .routers import viaggi as rotte_viaggi
 from .routers import routine as rotte_routine
 from .routers import improvvisati as rotte_improvvisati
+from .routers import exp_master as rotte_exp_master
 from .seed import seed_if_empty
 
 
@@ -124,20 +130,26 @@ app.include_router(rotte_reputazione.router)  # D333–D336: la reputazione per 
 app.include_router(rotte_famigli.router)  # D344–D350: i famigli, esemplari legati a un PG
 app.include_router(rotte_oggetti.router)  # D159–D168: gli oggetti (pacchetto A)
 app.include_router(rotte_oggetti_pg.router)  # D163–D166: indossare, togliere e usare gli oggetti di un PG (pacchetto B)
+app.include_router(rotte_oggetto_parti.router)  # D507: il testo dell'oggetto a parti
 app.include_router(rotte_gesto.router)  # D224: chi usa quale abilità su quali bersagli, stimato o applicato
 app.include_router(rotte_rettifiche.router)  # D225: la rettifica del Master
 app.include_router(rotte_missioni.router)  # D244–D255: le missioni
+app.include_router(rotte_fonti.router)  # D515: le concessioni di ogni fonte per tipo e id, e i rami proposti
+app.include_router(rotte_preset.router)  # D515 (P-6): i preset dei PNG nel catalogo
 app.include_router(rotte_regni.pubblico)  # D291, D308: ciò che ogni utente sa dei regni (prima delle rotte del Master)
 app.include_router(rotte_regni.router)  # D289–D308: i regni
 app.include_router(rotte_avvisi_combinazione.pubblico)  # D490: gli avvisi che valgono creando un PG
 app.include_router(rotte_avvisi_combinazione.router)  # D490: gli avvisi per le combinazioni poco adatte (Master)
 app.include_router(rotte_novita.router)  # D497: le novità per il giocatore (differenza da ciò che ha già visto)
+app.include_router(rotte_offerte.router)  # D500: l'offerta fra due parti (oggetti, monete, missione)
 app.include_router(rotte_inneschi.router)  # D358: gli inneschi, uno solo per tutti i sistemi
 app.include_router(rotte_visione.router)  # D354, D371: la visione (chi vede che cosa)
 app.include_router(rotte_calendari.router)  # D380: i calendari, letture dell'orologio della campagna
 app.include_router(rotte_calendario.router)  # D382: la lettura unica di ciò che è datato
+app.include_router(rotte_viaggi.router)  # D510: mezzi di viaggio e distanze fra possedimenti
 app.include_router(rotte_routine.router)  # D381, D390: le routine (modello, approvazione, quando si fa)
 app.include_router(rotte_improvvisati.router)  # D401–D405: improvvisare, fondere, imitare, consolidare
+app.include_router(rotte_exp_master.router)  # D502: «Dai EXP» del Master, con l'anteprima e la conferma
 # passo 11: il catalogo delle classi e delle razze, le classi e la razza dei personaggi, la richiesta `voce_catalogo`.
 # Prima le rotte per tutti (`/creazione`, `/scelte`), poi quelle del Master
 for r in (rotte_classi.pubblico, rotte_classi.router, rotte_razze.pubblico, rotte_razze.router, rotte_richieste_catalogo.router):

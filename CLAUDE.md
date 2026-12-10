@@ -24,10 +24,10 @@ nomi dei flag). Cambia solo con il codice e ha **una fonte sola**.
 - Giusto (grammatica): `mech.EVENTS` è definito una volta (`backend/app/mech.py:31`) e validato lì; chi ne ha bisogno lo
   importa.
 - Sbagliato (grammatica): le posizioni stanno in due elenchi diversi, `rules.POSITIONS` (5) e `engine.POSITIONS` (3),
-  e il motore tratta come «Mischia» una posizione che non conosce (`backend/app/engine.py:2348`).
+  e il motore tratta come «Mischia» una posizione che non conosce (`backend/app/engine.py:2382`).
 - Giusto (contenuto): le statistiche derivate sono voci del catalogo con la formula come dato (D412).
 - Sbagliato (contenuto): il turno vale 6 secondi fissi nel frontend (`frontend/src/components/StatusAddosso.tsx:23`),
-  mentre `turno_secondi` è una regola che il Master può cambiare (`backend/app/regole.py:190`).
+  mentre `turno_secondi` è una regola che il Master può cambiare (`backend/app/regole.py:279`).
 
 **Vocabolari del motore e vocabolari del mondo.** Un vocabolario del motore è chiuso: il motore ha un ramo di codice
 per ogni valore, quindi sta in Python, in un punto solo, e il frontend lo riceve dal server invece di ricopiarlo. Un

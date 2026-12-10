@@ -16,6 +16,8 @@ interface AppData {
   ricaricaCalendari: () => Promise<void>;
   /** cresce a ogni nuova versione dei calendari: chi scrive date può dipenderne */
   versioneCalendari: number;
+  /** D504: il nome della campagna, per l'intestazione (vuoto finché non arriva) */
+  campagna: string;
 }
 
 const Ctx = createContext<AppData | null>(null);
@@ -26,11 +28,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [versioneCalendari, setVersioneCalendari] = useState(0);
+  const [campagna, setCampagna] = useState("");
 
   useEffect(() => {
     let alive = true;
     setError(null);
     // i calendari non fermano l'app: senza, le date si leggono come prima («Giorno N»)
+    // D504: il nome della campagna non ferma l'app
+    api.campagna().then((r) => { if (alive) setCampagna(r.nome); }).catch(() => { /* resta vuoto */ });
     Promise.all([api.rules(), api.characters(), calendariApi.elenco().catch(() => [])])
       .then(([r, c, cal]) => {
         if (alive) { impostaCalendari(cal); setVersioneCalendari((v) => v + 1); setRules(r); setChars(c); }
@@ -47,8 +52,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try { impostaCalendari(await calendariApi.elenco()); setVersioneCalendari((v) => v + 1); } catch { /* restano */ }
   }, []);
 
-  const value = useMemo(() => ({ rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari }),
-    [rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari]);
+  const value = useMemo(() => ({ rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari, campagna }),
+    [rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari, campagna]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

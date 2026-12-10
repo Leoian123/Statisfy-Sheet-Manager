@@ -60,6 +60,9 @@ catalogo (`slot`: alternative di insiemi di slot, revisione 0049); i tipi di equ
   derived: [Derived...]}`. Serve all'anteprima live (creazione, level up). Nessuna persistenza. `magia.nucleo` = il grado
   del nucleo magico com'è sulla scheda (D398); i numeri del divisore sono le regole. Revisione 0049: `inventory`,
   `item_bonus` ed `equip` non ci sono più → 422 (D118). **D486:** `classe_id` (una classe che si sceglie alla creazione; altrimenti 422) calcola il PG che nascerebbe con quella classe, con ciò che concede e la dotazione indossata (D485): gli stessi numeri del PG creato. Senza, la scheda nuda.
+  **D504:** `pg_id` (un PG di chi chiede; il Master: ognuno; altrimenti 404) calcola sulla scheda intera del PG (oggetti,
+  status, titoli: tutto ciò che lo modifica) con i soli punti `investiti` delle righe mandate, per codice: è l'anteprima
+  del level up.
 
 ## Tipi
 
@@ -327,7 +330,11 @@ passaggi), perenne o «finché l'origine lo mantiene» senza togliere nulla. Lo 
 scaduto** (veicolo, abilità, chi l'ha usata; D55), che lo mantiene se la durata è «finché l'origine lo mantiene».
 Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scadenza: …» (senza i nomi nascosti).
 - `GET /api/tempo/contesti` → `{contesti: [{id, nome, turno_scontro: bool, riposo: bool, rigenerazioni: [{risorsa, ogni_secondi, formula}]}],
-  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null, portatori_proposti: [{tipo, id, nome}], proposti: int[]}`.
+  turno_secondi: 6, riposo: {contesto_id, nome, secondi} | null, portatori_proposti: [{tipo, id, nome}], proposti: int[],
+  proposti_origine: "sessione" | "conta"}`. D510: i PG proposti sono quelli al tavolo: i presenti della sessione in
+  corso (D406, `sessione`), oppure, se la sessione non lo dice, i PG del gruppo che contano nel tempo (D470: nella
+  conta, non esclusi da un evento, non fermi; senza un gruppo con PG, tutti quelli che contano: `conta`). Le attività
+  di partenza comprendono anche «Veglia» e «Viaggio» (D510).
   `portatori_proposti` = chi la scelta propone (D125: tutti i membri del primo gruppo che ne ha, PG, PNG ed esemplari
   di creature: D15, D29); `proposti` = gli id dei soli PG fra loro. I contesti sono voci aperte del catalogo (oggi
   Combattimento, Fuori combattimento, Meditazione, Riposo); `turno_scontro` segna quello usato a fine turno, `riposo`
@@ -382,14 +389,33 @@ Nessuna chiave nuova nella risposta: la riga del registro aggiunge «alla scaden
   principale all'altro; il principale non si archivia né smette di esserlo da sé. 422 per nomi doppi (mesi, giorni,
   ere, calendari), ere sovrapposte, un'apertura che non c'è. Cambiare un calendario non sposta l'orologio né le
   scadenze: cambia come si leggono.
+  **D510 (revisione 0124): le lune**, facoltative. Ogni calendario ha anche `lune: [{id, nome, ciclo_giorni,
+  fase_zero, fasi: string[]|null}]`, e `POST`/`PATCH` accettano `lune?: [{id?, nome (≤40), ciclo_giorni (>0, ≤100.000,
+  anche con i decimali, in giorni del calendario), fase_zero (0 ≤ x < 1: la frazione del ciclo all'ora zero
+  dell'orologio, 0 nuova, 0,5 piena; di partenza 0), fasi?: 2–30 nomi dalla luna nuova (vuote: quelle di partenza)}]`
+  (al più 10; come le ere: con `id` la stessa riga, `[]` le toglie). `GET /api/calendari/luna?ora=` (chiunque; di
+  partenza l'orologio adesso) → `{ora, lune: [{calendario_id, calendario, luna_id, nome, ciclo_giorni, fasi, fase:
+  {indice, nome, frazione}, prossima_nuova, prossima_piena}]}`: le due prossime sono ore dell'orologio dopo `ora` (mai
+  `ora` stessa). Servono a scrivere una data: un evento non è legato alla luna.
+- **Le strade** (D510, revisione 0124; `app/viaggi.py`, solo il Master, 403 altrimenti): `GET /api/viaggi/mezzi` →
+  `[{id, nome, distanze}]` (seme: «A piedi», «A cavallo»); `POST /api/viaggi/mezzi` `{nome}` (201; 422 per un nome
+  doppio); `PATCH /api/viaggi/mezzi/{id}` `{nome}`; `DELETE /api/viaggi/mezzi/{id}` (204; 409 se una distanza lo usa).
+  `GET /api/viaggi/distanze?possedimento_id=` → `[{id, da: {id, nome}, a, mezzo: {id, nome}, ore, nota, ritorno,
+  ritorno_scritto}]` (tutte, o quelle che toccano il possedimento); `PUT /api/viaggi/distanze` `{da_id, a_id, mezzo_id,
+  ore (>0, ≤8.784), nota?}` scrive o riscrive la riga in quel verso (422 per partenza = arrivo); `DELETE
+  /api/viaggi/distanze/{id}` (204). Una riga vale anche al ritorno finché non c'è la riga del ritorno. `GET
+  /api/viaggi/proposta?da_id=&a_id=&mezzo_id=` → `{da, a, mezzo, ore|null, secondi|null, diretta|null}`: le ore che
+  «Il tempo passa» propone (vuote se la distanza non è scritta; `diretta` falso = dalla riga del ritorno). Eliminare un
+  possedimento toglie le sue distanze.
 - **Il calendario** (D382; `app/calendario.py`, la lettura unica di ciò che è datato): `GET /api/calendario`
   `?da=&a=` (secondi dell'orologio; di partenza un mese prima e tre dopo l'adesso; al massimo 50 anni di gioco, 422
   oltre o all'indietro), `&pg_id=`, `&genere=` e `&entita=tipo:id` (ripetibili) → `{adesso: <data>, da, a, pg: {id,
-  nome}|null, troncato, voci: [{chiave, ora, fine|null, genere, dato: {tipo, id}, testo, entita: [{tipo, id, nome}],
+  nome}|null, orologio?: <data>, troncato, voci: [{chiave, ora, fine|null, genere, dato: {tipo, id}, testo, entita: [{tipo, id, nome}],
   stato, quando: passato|in_corso|futuro, data, data_fine|null}]}` in ordine di ora. `genere`: missione (dall'apertura
   alla chiusura di una partecipazione), scadenza (di un finale), innesco (ogni volta che scatta nella finestra, le
   ricorrenze comprese), mandato (la fine), vassallaggio, relazione, storia (dei regni), reputazione, posizione. `dato`
-  è ciò che il Master rivela nella visione. Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
+  è ciò che il Master rivela nella visione. D504: `orologio` (solo al Master) è l'ora del mondo; con `pg_id` `adesso` è
+  il presente di quel PG (D472). Il Master vede tutto, o come un PG con `pg_id`; il giocatore guarda con un
   suo PG (`pg_id`, altrimenti il primo; un PG non suo: 404) e vede ciò che quel PG sa. Oltre 3000 voci `troncato`.
   `evento` (D383): ogni volta di un evento; con una durata `fine` è la fine, e compare anche se è cominciato prima
   della finestra. Un evento pubblico lo sanno tutti. Il testo di un evento del mondo è il solo testo (degli altri
@@ -537,16 +563,24 @@ Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
 - `GET /api/issues` → `{id, title, text, sev: "bad"|"warn", resolved: bool, decision: str|null}[]`; `PATCH /api/issues/{id}` `{resolved?, decision?}`
 
 ## Sezione PNG (`/api/png`, solo master)
-Preset YAML in `backend/png/` (vedi `backend/png/LEGGIMI.md`), codice in `backend/app/png/`. Le schede sono righe di
+Preset come voci del catalogo (D515: `/api/preset`, Mondo → Catalogo → Preset; vedi `backend/app/png/LEGGIMI.md`),
+motore in `backend/app/png/` che li legge dal database. Niente file YAML né `python -m app.png` (blocco 3, P-8). Le
+rotte lavorano **per id** (P-6); le chiavi di prima valgono ancora e un id vince sulla chiave. Le schede sono righe di
 `npcs`: nome e livello nelle colonne, il resto in `scheda`. Vita e danno non si salvano mai.
-- `GET /api/png/catalogo` → `{ruoli, eta, razze: {nome, descrizione, eredita}[], regni: {nome /* la chiave */, titolo, regno_id}[], insediamenti, zone, modello_numeri}`.
-  D289 (revisione 0067): `regno` nelle rotte del generatore è la chiave del regno (`regno.chiave`); l'identità
-  (nome, capitale, moneta, culto, popoli) arriva dal database, il file `regni.yaml` tiene solo conta, fasce e nomi.
-- `POST /api/png/componi` `{ruolo, eta?, razza?, regno?, insediamento?, zona?, ritocchi?: string[]}` → `{strati, campi: {campo: {valore, da, dove, nota}}, elenchi, atteggiamento: {frequenze, storia}, canone, motivo_richiesto, avvisi, errori}` (422 se uno strato non esiste)
-- `GET /api/png/confronta/{ruolo}?regno&insediamento` → varianti di razza: solo ciò che cambia rispetto all'umano
+- `GET /api/png/catalogo` → `{ruoli, eta, razze: {id, chiave, preset_id, nome, descrizione, eredita_id}[], regni:
+  {id /* l'organizzazione */, chiave, nome}[], insediamenti: {id /* il tipo di possedimento */, chiave, nome}[], zone:
+  {id /* il possedimento */, chiave, nome, regno, insediamento}[], modello_numeri}`. Di una razza `id` è la razza del
+  catalogo, di un ruolo e di un'età il preset. D289: l'identità dei regni arriva dal database.
+- Gli strati per id: `{ruolo_id, eta_id?, razza_id?, regno_id?, insediamento_id?, zona_id?, ritocchi?}` (oppure le
+  chiavi `ruolo`, `eta`, `razza`, `regno`, `insediamento`, `zona`). `zona_id` è il possedimento di una zona scritta:
+  porta regno e tipo di luogo ma non colloca il PNG (per collocarlo c'è `possedimento_id`). 422 senza ruolo.
+- `POST /api/png/componi` `{…strati}` → `{strati, campi: {campo: {valore, da, dove, nota}}, elenchi, atteggiamento: {frequenze, storia}, canone, motivo_richiesto, avvisi, errori}` (422 se uno strato non esiste)
+- `GET /api/png/confronta/{ruolo_id}?regno_id&insediamento_id` → varianti di razza: solo ciò che cambia rispetto
+  all'umano (nell'editor dei preset, scheda «Varianti di razza»)
 - `POST /api/png/nuovo` `{…strati, seme?, nome?, livello?, genere?, campi?: {vuole…contraddizione, voce, perche_qui}, ritratto?: {descrizione, immagini}, salva?: bool, partita?}` → `{scheda, avvisi, errori, composizione, combattimento, seme, npc?}`; 422 con il testo degli errori se la composizione chiede un motivo. I campi scritti a mano vincono su quelli pescati; con `salva` crea il PNG come scheda (bozza) con lo stato della partita. È lo stesso percorso del wizard PNG della Forgia (`kind: "npcs"`, bozza con gli stessi campi più `storia` e `knows`/`debts`), che salva una scheda completa
 - Immagini del ritratto: al più 6, data URL `image/jpeg|png|webp` già ridotte dal browser (lato lungo 512 px), al più 300 kB ciascuna
-- `POST /api/png/comparse` `{regno?, insediamento?, zona?, quante: 1-30, ruoli?, seme?, salva?}` → `{comparse: {nome, ruolo, razza, eta, livello, tratto, difetto, atteggiamento, voce, provenienza}[], seme, avvisi, npc?}`
+- `POST /api/png/comparse` `{regno_id?, insediamento_id?, zona_id? (o le chiavi), quante: 1-30, ruoli_id?: [id] (o
+  `ruoli`), seme?, salva?}` → `{comparse: {nome, ruolo, razza, eta, livello, tratto, difetto, atteggiamento, voce, provenienza}[], seme, avvisi, npc?}`
 - `GET /api/png/schede?luogo=valeria/alba-chiara` → `Npc[]` con scheda
 - `POST /api/png/in-blocco` (D496, `app/routers/crea_in_blocco.py`) `{png: [{rif, ruolo, eta?, razza?, regno?+insediamento? |
   zona?, ritocchi?, nome?, livello?, genere?, seme?, campi?, possedimento_id?}], persone: [{rif, nome, nota?}],
@@ -556,7 +590,9 @@ Preset YAML in `backend/png/` (vedi `backend/png/LEGGIMI.md`), codice in `backen
   60 righe per sezione. **Tutto o niente** (422 «Niente è stato creato. Legame 3 di 4: …»); con `prova` controlla e
   non salva. → `{png: [{rif, key, id, nome, livello, ruolo, razza, possedimento, avvisi}], persone: [{rif, key, id,
   nome}], legami: [{id, da, a, tipo, da_nome, a_nome}], membri: [{chi, nome, organizzazione, organizzazione_id}],
-  testo, prova}`. Solo il Master.
+  testo, prova}`. Solo il Master. D515 (P-5): ogni PNG ha anche `dal_contesto: [{fonte, fonte_tipo, concessione_id,
+  oggetto_id, oggetto, testo, vincolata}]`, ciò che gli danno le fonti del suo contesto (il luogo, il tipo del luogo,
+  le organizzazioni, i ranghi): con `prova` è la proposta, vista prima di salvare.
 - `GET /api/png/in-blocco/vocabolario` → `{ruoli, eta, razze, regni, insediamenti, zone, tipi_legame, organizzazioni
   (con i ranghi), possedimenti, pg, png, persone}`: i valori che la richiesta accetta, con le chiavi (D496).
 - `PATCH /api/png/schede/{id}` `{nome?, livello?, possedimento_id? (D496: null lo toglie; 404 se non c'è), campi: {vuole|teme|difetto|forestieri|prezzo|vita|contraddizione|voce|tratti|sa|dicerie|puo_dare|conta|perche_qui|motivo|corporatura|addestramento|profilo|mestiere|ricchezza|genere|eta|ritratto: …}}` → `{npc, errori, avvisi}`; 422 per altri campi (Vita, danno…)
@@ -735,6 +771,9 @@ col tiro; il client non lo invia.
   (né i tiri del Master); master: tutti, segreti compresi.
 - `POST /api/table/requests` `{char_id, what: str 2–80, note?: str ≤200}` → 201 `RollRequest` (solo master; 404 PG inesistente).
 - `GET /api/table/requests[?status=aperta|risolta&limit=50]` → `RollRequest[]` dalla più recente. Player: quelle dei suoi PG; master: tutte.
+- D504: `GET /api/table/campagna` → `{nome}` (ogni utente autenticato): il nome della campagna per l'intestazione.
+  Ogni `Roll` porta `ora_gioco` (revisione 0120): l'ora del mondo del tiro (il presente del PG; l'orologio per il
+  Master), null per i tiri di prima.
 - `DELETE /api/table/requests/{id}` → 204 (solo master): annulla la richiesta (la elimina; l'eventuale tiro di risposta resta nel registro).
 
 ```
@@ -746,6 +785,86 @@ RollRequest = {id, char_id, char_name, what, note, status: "aperta"|"risolta", r
                roll_total: int|null, roll_natural: int|null, roll_crit: "critico"|"supercritico"|null, created_at: ISO}
 ```
 Il frontend aggiorna tiri e richieste ogni 5 s solo con la pagina visibile (polling leggero), così Master e giocatori si vedono a vicenda.
+
+**D499 (revisione 0117): soglia, esito, rettifiche, oggetti e valori della scheda.**
+- `POST /api/table/requests` accetta anche `soglia?: int` e `call?: "sopra"|"sotto"`; il tiro di risposta copia la soglia, e se la
+  richiesta ha `call` il tiro deve dichiarare lo stesso (422).
+- `Mod.kind` accetta anche `"Oggetto"` (con `istanza_id` = una copia che il PG possiede, salvata in `roll_oggetto`; nella risposta
+  `name` e `oggetto_id` dal catalogo) e `"Derivata"` (con `key` = un valore derivato della scheda; nella risposta `name` = l'etichetta).
+- `POST /api/table/rolls/{id}/rettifiche` `{mod?: int, soglia?: int, motivo: str 2–200}` → 201 `Roll` (solo master; 422 se né `mod`
+  né `soglia`).
+- `Roll` aggiunge `soglia: int|null`, `rettifiche: [{id, mod, soglia, motivo, at}]`, `totale_finale`, `soglia_finale`,
+  `esito: {riuscito, margine}|null` (null senza soglia o senza dichiarazione). `RollRequest` aggiunge `soglia`, `call`, `roll_esito`.
+
+## Offerte (`/api/offerte`, D500, revisione 0118)
+
+Chi offre (un PG o un PNG) dà e chiede oggetti per definizione e quantità e, il Master, una missione da prendere. Per un PNG decide il
+Master. Rotte in `backend/app/routers/offerte.py`, regole in `app/offerte.py`.
+- `POST /api/offerte` `{da: {tipo: "pg"|"npc", id}, a: {tipo, id}, voci: [{lato: "dai"|"chiedi", oggetto_id, quantita ≥1, dal_catalogo?}] (≤20),
+  missione_id?, nota? ≤300}` → 201 `Offerta`. Il giocatore offre solo a nome dei suoi PG (403), ai PNG nella mappa dei legami del suo PG
+  (404 altrimenti), senza `dal_catalogo` né missione. Offrire ciò che non si ha → 422.
+- `GET /api/offerte[?pg_id=&stato=&limit=50]` → `Offerta[]` dalla più recente (il giocatore: quelle fatte o ricevute dai suoi PG).
+- `POST /api/offerte/{id}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta & {note}`. Accetta e rifiuta chi decide per il destinatario,
+  ritira chi decide per chi offre (403 altrimenti); un'offerta non aperta → 422. Accettando passa tutto o niente (422 se manca qualcosa).
+- `GET /api/offerte/destinatari[?pg_id=]` → `{pg, npc, valute}`.
+
+```
+Offerta = {id, da: {tipo, id, nome}, a: {tipo, id, nome}, voci: [{id, lato, oggetto_id, nome, quantita, dal_catalogo, valore}],
+           missione: {id, titolo}|null, nota, stato: "aperta"|"accettata"|"rifiutata"|"ritirata", creata_at, decisa_at,
+           partecipazione_id, puoi: {decidere, ritirare}}
+```
+
+## Il lato del Master (D502)
+
+- `POST /api/scontri/{id}/combattenti/{cid}/status` (solo Master) `{version, status, durata_s?, perenne?, stack?,
+  valore?, chiave?, visibile?, blocco?, origine?}` → lo scontro. Mette uno status al portatore del combattente (PG, PNG
+  o esemplare di creatura) con le stesse regole di `POST /api/status/portatori/{tipo}/{pid}` (`applica_a`); lo stato
+  si rilegge, la versione avanza, il registro lo dice (la riga di uno status nascosto è solo del Master). 409 scontro
+  chiuso o versione vecchia, 404 combattente, 422 status sconosciuto o combattente senza portatore salvato
+  (un'evocazione, un bersaglio «a voce»).
+- `GET /api/characters/{id}/exp?quanta=N` (solo Master) → `{quanta, livello_prima, exp_pct_prima, livello_dopo,
+  exp_pct_dopo, livelli_guadagnati}`: anteprima con `rules.gain_exp`, non scrive. `POST /api/characters/{id}/exp`
+  `{quanta: int 1–100000 (% di livello), motivo?: str ≤200}` → gli stessi campi più `riga` e `scheda`: applica come la
+  chiusura dello scontro (`ricompense.dai_exp`, level up, risorse piene, riga `Ricompensa` e registro). 422 per
+  quantità ≤ 0: il campo assoluto «EXP % (correzione)» resta per le correzioni.
+- `PUT /api/forge/entries/{id}` `{kind, draft}` (solo Master) → `{entry}`: riscrive un incontro della libreria con la
+  bozza validata come `POST /entries`; id, sessione, data e storia restano. 422 bozza non valida, tipo diverso o voce
+  che non è un incontro (le altre si modificano dal loro catalogo); 409 incontro avviato, sospeso, chiuso o con
+  esemplari. `GET /api/forge/meta` ha `gruppo`: gli id dei PG del gruppo o al tavolo, per «Tutto il gruppo».
+- La stima della difficoltà dell'incontro (`difficulty` nell'anteprima) pesa il danno di ogni lato con la probabilità
+  di colpire l'altro (`rules.soglia_colpire`, la stessa del motore): ha `c_att`, `p_att` e `colpire: {gruppo,
+  creature}`; ogni PG in `powers` ha `precisione` ed `evasione`.
+
+## Lo scontro dopo il tavolo (D506, revisione 0121)
+
+- `POST /api/scontri/{id}/azione` e `POST /api/scontri/{id}/anteprima` accettano `stordire: bool` (falso di serie):
+  il colpo che porterebbe un bersaglio a 0 Vita lo lascia a 0, vivo, con lo status di base «Privo di sensi» (flag
+  `privo_di_sensi`, `salta_turno`, `termina_con_scontro`), fino alla fine dello scontro o finché il Master lo toglie.
+  Vale per ogni abilità (armi e incantesimi), non su sé stessi; se lo status non si può mettere il colpo abbatte come
+  sempre. Nella finestra di reazione la scelta resta per il colpo che riparte.
+- L'anteprima ha `colpire: {cid: soglia}`: per bersaglio la probabilità di colpirlo (la soglia del d100,
+  `rules.soglia_colpire`), per tutti, sempre accanto al danno.
+- Chi non vede i numeri della vita di un combattente (visione, D354) ha, oltre a `stato_vita`, `vita_pct`: la barra a
+  occhio, il mezzo della fascia (100 a vita piena, 0 a terra). Anche nei bersagli di `GET /api/gesto/entita`. I
+  numeri si vedono solo con la rivelazione del Master o con un'abilità di visione.
+- **`GET /api/fasce-vita`** (solo Master) → `{fasce: [{id, nome, soglia}]}` dalla più alta. Una fascia vale sopra la
+  sua soglia (% della vita massima); quella a 100 a vita piena; a 0 HP si è «A terra». Seme: Illeso 100, Ferito 50
+  (la vecchia regola `stato_grave_sotto`, che non c'è più), Gravemente ferito 0.
+- **`PUT /api/fasce-vita`** (solo Master) `{fasce: [{nome 1–60, soglia 0–100}]}` (da 2 a 12) → come il GET. Le riscrive
+  tutte; 422 con il motivo se una soglia si ripete o mancano lo 0 o il 100.
+- Ogni abilità di un combattente ha `oggetto: bool`: è l'uso di un oggetto (si fa dal comando «Oggetti»).
+- `PATCH /api/catalogo/oggetti/{id}/comportamenti`: `uso` accetta `valore: float 0–1e9 | null` (il numero fisso al posto
+  delle formule di danno, cura, scudo, risorsa e status dell'abilità: «cura 80»; vuoto = le formule) e `costo: bool`
+  (falso di serie: l'uso costa l'azione e la copia se consuma, non il Mana; vero = paga i costi dell'abilità). Le
+  letture dell'uso hanno `valore` e `costo`. 422 per un numero negativo.
+- `GET /api/scontri/{id}/ricompense`: ogni nemico ha `privo_di_sensi` ed `esito` (`abbattuto`, `catturato` = privo di
+  sensi alla chiusura, `fuggito`, null = ancora in piedi); chi ha un esito conta di serie. `POST` accetta
+  `nemici: [{cid, inerme?, esito?}]` con `esito` fra `abbattuto`, `catturato`, `arreso`, `fuggito` (422 altrimenti):
+  catturato e arreso valgono come abbattuto, fuggito vale `exp_fuggiti_fattore` (seme 0: niente EXP). Il bottino
+  comprende le borse dei catturati.
+- `GET /api/regole`: ogni regola ha `gruppo` (`"bilanciamento"` per i numeri della scheda «Bilanciamento», altrimenti
+  null). La regola nuova `esponente_rarita` (seme 3): `PUT /api/regole/esponente_rarita` riscrive `molt_creatura` di
+  tutta la scala delle rarità (grado ^ esponente).
 
 ## Diario dell'avventuriero (`/api/journal`, ogni utente)
 
@@ -921,6 +1040,21 @@ kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso com
 - `POST /api/auth/password` `{current_password, new_password}` → `{token, user}`: chiude le altre sessioni e dà un token
   nuovo a questa. Password 8–72 byte, diversa dal nome utente e dall'attuale; tentativi sbagliati contano nel limite del login.
 - `PATCH /api/auth/me` `{display_name}` → `User` (il nome utente lo cambia solo il Master).
+- **La sessione che resta aperta** (D505). Un token vale 7 giorni (`config.SESSIONE_GIORNI`) da quando è emesso; porta
+  `sid`, la sessione del dispositivo, che resta la stessa ai rinnovi.
+  - `POST /api/auth/rinnova` → `{token, user}`: un token valido ne riceve uno nuovo della stessa sessione, 7 giorni da
+    adesso (anche con la password provvisoria). Un token scaduto o revocato: 401. Il token di prima vale fino alla sua
+    scadenza. Il client lo chiede al più una volta all'ora, e solo dopo un gesto dell'utente (il polling non conta);
+    10 minuti prima della scadenza mostra «Resta dentro».
+  - `POST /api/auth/logout` revoca il token e la sua sessione (anche i token rinnovati della stessa sessione).
+- **Rientrare con un link di rientro** (D505, revisione 0119; rotte pubbliche, senza token). Il link è
+  `/rientro/{segreto}`; lo genera il Master per un account esistente.
+  - `GET /api/auth/rientro/{segreto}` → `{username, display_name, scade_at}`: il link è ancora aperto.
+  - `POST /api/auth/rientro/{segreto}` `{password}` → `{token, user}`: la password nuova (regole di
+    `POST /api/auth/password`; 422 con il messaggio, un 422 non consuma il link) vale subito, le altre sessioni
+    dell'account si chiudono, il link si chiude e chi l'ha aperto entra.
+  - Link sconosciuto, già usato, ritirato, scaduto o per un account disattivato: sempre 404 «Link di rientro non valido
+    o scaduto.». I tentativi a vuoto contano nel limite del login per IP (poi 429).
 - **Entrare con un link d'invito** (D487, revisione 0111; rotte pubbliche, senza token). Il link è `/invito/{segreto}`.
   - `GET /api/auth/invito/{segreto}` → `{nome_suggerito, scade_at}`: l'invito è ancora aperto.
   - `POST /api/auth/invito/{segreto}` `{username, password, display_name?}` → 201 `{token, user}`: l'account nasce
@@ -932,13 +1066,18 @@ kind `incanto` scritte prima restano da leggere (la revisione 0053 ha chiuso com
 
 Solo Master (`/api/admin`, 403 altrimenti):
 - `GET /admin/users` → `AdminUser[]` = `User` + `{active, created_at, last_login_at, is_self, characters: [{id, name, classe, level}],
-  invito}`; `invito` = `{id, creato_at}` dell'invito da cui l'account è nato, `null` se l'ha creato il Master.
+  invito, rientro}`; `invito` = `{id, creato_at}` dell'invito da cui l'account è nato, `null` se l'ha creato il Master;
+  `rientro` = `{id, creato_at, scade_at}` del link di rientro ancora aperto (D505), `null` se non c'è.
 - `POST /admin/users` `{username, display_name?, role, password?}` → 201 `{user, temporary_password?}`. Nome utente 3–30 tra
   lettere, cifre, `. _ -`, unico senza distinguere maiuscole. Senza `password` il server ne genera una provvisoria, restituita
   una sola volta; in ogni caso al primo accesso va cambiata.
 - `PATCH /admin/users/{id}` `{username?, display_name?, role?, active?}`. Cambio di ruolo e disattivazione chiudono le sessioni
   dell'account. 409 se si toglierebbe l'ultimo Master attivo o se il Master cambia ruolo o disattiva se stesso.
 - `POST /admin/users/{id}/reset-password` → `{user, temporary_password}` (non su se stessi); `POST /admin/users/{id}/logout-all` → 204.
+- `POST /admin/users/{id}/rientro` → 201 `{user, rientro, segreto, percorso}` (D505): un link di rientro che vale 24 ore
+  (`config.RIENTRO_ORE`) e una volta sola; il segreto e il percorso (`/rientro/{segreto}`) si danno solo qui, il server
+  conserva l'impronta (SHA-256). Un link nuovo ritira quello ancora aperto dello stesso account. Creare il link non
+  chiude le sessioni (le chiude usarlo). 409 su se stessi o su un account disattivato, 404 se l'account non esiste.
 - `DELETE /admin/users/{id}` → 204 solo per account senza personaggi, tiri, pagine di diario e richieste (409 altrimenti:
   si disattiva). Un nuovo account che riceve lo stesso id non eredita i token del vecchio.
 - `PATCH /admin/characters/{id}/owner` `{owner_id}` → `{id, name, owner_id, owner_name}`: il PG passa a un altro account attivo
@@ -953,7 +1092,8 @@ Solo Master (`/api/admin`, 403 altrimenti):
   esiste, 409 se è già usato o ritirato.
 - `GET /admin/log?limit=1..200` → `[{id, at, actor, action, target, detail}]`: registro delle operazioni (ultime 1.000,
   mai password né segreti). Gli inviti: `invita` e `ritira` (target `invito #id`, chi è il Master), `iscrive` (chi
-  agisce è l'account nato, con l'invito e il Master che l'ha creato nel dettaglio).
+  agisce è l'account nato, con l'invito e il Master che l'ha creato nel dettaglio). I link di rientro (D505): `rientro` (chi è
+  il Master, target il nome utente) e `rientra` (chi agisce è l'account che ha usato il link).
 
 ## Meccanica delle abilità e scontri (`/api/scontri`)
 
@@ -1036,6 +1176,12 @@ Solo Master (`/api/admin`, 403 altrimenti):
     registra senza istanza, con la definizione. Dopo ogni incantesimo i PG combattenti che vedono chi lancia ricevono
     un visto (D403).
   - `POST /{id}/reazione` `{version, finestra, attore?, abilita?, bersagli?}` (senza attore = nessuna reazione).
+  - **D503**: `GET /api/scontri/attivo` rilegge risorse e status dei portatori dalle tabelle (come `pull` prima di
+    un'azione) senza scrivere e senza avanzare `version`. Ogni status dello stato porta `durata` («60 min», «3
+    turni», assente per «finché l'origine lo mantiene») ed `effetti` (i modificatori del catalogo: «DEX −5»), anche
+    sulle righe di `GET /api/status/portatori/…` e nello `status` della scheda; ogni combattente porta
+    `iniziativa_dado` (il d20 del tiro; `iniziativa` è il totale). `POST /fine-turno` scrive nel registro
+    «‹nome› passa e chiude il turno.».
   - `POST /{id}/mantenuto/stop`, `POST /{id}/fine-turno`, `POST /{id}/combattenti/{cid}` (Master: hp/mp/sp,
     rimuovi_istanza, remove_status, vivo; hp, mp e sp si fermano al massimo e il registro lo dice; MP a chi ha massimo
     0 → 422 «non ha MP»; **D425**: `hp` ≤ 0 senza `vivo` fa cadere il combattente come un colpo), `POST /{id}/annulla` (Master, ultimi 10 stati), `POST /{id}/chiudi` (Master).
@@ -1756,6 +1902,61 @@ Vale per titoli, talenti, classi e razze. Dettagli in `docs/migrazione/archivio/
 - **Tetto (D69, D116)**: `GET /api/catalogo/modificatori` elenca il parametro `tetto` per `critico` e `blocco`. Una riga `{bersaglio_tipo: "derivata", derivata: "critico"|"blocco", parametro: "tetto", tipo, valore}` è accettata da qualunque fonte (D116: niente più «lo cambia solo un talento»). `imposta` a 0 o meno → 422.
 - **Scontro**: un combattente PG porta `tetti: {critico, blocco}`; il motore non li supera.
 
+## Le fonti del mondo e i rami proposti (`/api/fonti`, D515 blocco 2, revisione 0127; solo master)
+
+Un'organizzazione (`regno`), un rango (`rango`), un possedimento (`possedimento`), un tipo di possedimento
+(`tipo_possedimento`) e un contesto (`contesto`, l'attività di D510) concedono come ogni fonte
+(`app/fonti_mondo.py`). La fonte si indica in modo generico: il tipo e l'id. Chi la detiene: i membri, chi tiene il
+rango, chi vive (`vale_se: "vive"`) o si trova (`"si_trova"`) nel luogo o in un luogo di quel tipo (oggi i PNG), chi
+è nell'attività mentre il tempo passa (`POST /api/tempo/avanza`, lo scontro). Di partenza un rango e un contesto
+propongono `vincolata`, gli altri no: lo dice ogni concessione. Le non vincolate si consegnano una volta per
+personaggio (salvo `limite_consegne`). Le concessioni arrivano e si allineano quando cambiano membri, rango, «Vive a»,
+«Si trova a», il tipo del possedimento, e mentre il tempo passa in un contesto.
+
+- `GET /api/fonti/tipi` → `{tipi: [{tipo, nome}]}`.
+- `GET /api/fonti/{tipo}/{id}/concessioni` → `{fonte: {tipo, id, nome, tipo_nome}, stati: [{vale_se, nome}],
+  vincolata_proposta, concessioni: Concessione[], concedibili, note: []}`; 404 se il tipo non si scrive da qui o l'id
+  non è di quel tipo.
+- `PUT /api/fonti/{tipo}/{id}/concessioni` `{concessioni?: Riga[], bonus?: Bonus[]}` → come `GET`, con `note`. Le
+  righe come in «Concessioni vincolate» (più `vale_se` per un luogo); 422 con il motivo.
+- `POST /api/fonti/rami/bozza` `{fonte: {tipo, id}, deriva_da_id}` → `ContenutoRamo` (non scrive nulla): «Proponi un
+  ramo», il nome proposto («Forgia: Frostland») e la concessione come la propone la fonte.
+- `POST /api/fonti/rami` `{rami: ContenutoRamo[] (1–20), prova?: bool, autore?: "master"|"modello"}` → `{prova,
+  richieste: [{ticket_id, titolo, testo, contenuto}]}`. `ContenutoRamo` = `{nome, descrizione?, deriva_da_id (una
+  skill), categoria_id?, fonte: {tipo, id}, concessione?: {vincolata?, grado?, vale_se?, limite_consegne?}}`. **Tutto o
+  niente** (422 «Ramo 2 di 3: …»: nessuna richiesta nasce); con `prova` si controlla e si mostra, poi si annulla
+  (`ticket_id` vuoto). Ogni ramo apre una richiesta di decisione `ramo` (D13): accettata (anche modificata) con
+  `POST /api/tickets/{id}/decisione`, nasce la skill (deriva da `deriva_da_id`; un abbozzo se non ha descrizione) e la
+  fonte la concede (→ `risultato: {abilita_id, nome, deriva_da_id, fonte, concessione_id, note}`). È il contratto con
+  cui un assistente, o domani un LLM, propone i rami (D496): nessun LLM nel programma.
+- `GET /api/fonti/rami/vocabolario` → `{skill: [{deriva_da_id, nome, categoria_id, x, rami}], categorie:
+  [{categoria_id, nome}], tipi_fonte: [{tipo, nome, stati, vincolata_proposta}], fonti: [{tipo, id, nome, concede}],
+  regole}`.
+- **Le consegne arrivano a schermo** (blocco 3): `POST /api/organizzazioni/{oid}/membri`, `PATCH …/membri`,
+  `POST …/membri/esce`, `PATCH /api/png/schede/{id}` (con `possedimento_id`), `PUT /api/png/schede/{id}/si-trova` e
+  `PATCH /api/regni/possedimenti/{pid}` (il tipo) rendono anche `note: string[]`, le consegne che il cambio ha portato
+  («Marta riceve «Trattare»»; vuoto se nessuna). Le raccoglie `fonti_mondo.cambio`, le legge `fonti_mondo.note_raccolte`.
+
+## I preset dei PNG (`/api/preset`, D515 blocco 3, P-6; solo master)
+
+L'editor di Mondo → Catalogo → Preset. Un preset è una voce del catalogo (tipo `preset`); tutto per id.
+
+- `GET /api/preset` → `{preset: Preset[], etichette, spunti: [{id, nome, etichette: [id]}], pezzi (abilità, oggetti,
+  status fra cui scegliere, `{id, nome, tipo}`), ambiti: [{id | regno_id | possedimento_id, nome, tipo}], telaio: {rose, elenchi, testi, scale,
+  statistiche, atteggiamenti, gradi, campi, conta, mestiere}}`. `Preset = {id, nome, alias, descrizione, archiviata,
+  stato, aspetto_id, aspetto, eredita_id, eredita, base, dati, fonti: {campo: "FONTE …"|"PROPOSTA …"}, pezzi: [{voce_id,
+  nome, tipo, elenco, modo: "aggiungi"|"solo"|"togli", gruppo, peso, probabilita, grado_min, grado_max, quantita_min,
+  quantita_max}], ambiti: [{voce_id?, regno_id?, possedimento_id?, nome}], nati}`.
+- `POST /api/preset` `{nome, descrizione?, aspetto_id?, eredita_id?, base?, dati?, fonti?, pezzi?, ambiti?}` → 201
+  `{id, note, …come GET}`; `PATCH /api/preset/{id}` (solo i campi presenti; `pezzi` e `ambiti` si mandano interi) →
+  `{id, note, …}`. `dati`: i campi dello strato (fasce, scale, testi, `nomi`, `gruppi: {nome: righe da pescare (0–50)
+  | null}`, …); un campo sconosciuto → 422 con il suggerimento, un valore derivato (Vita, danno, Mana) → 422. Un pezzo
+  `{nome}` senza `voce_id` crea al volo lo spunto (D6). `eredita` che fa un giro → 422. Il salvataggio passa dal
+  controllo del motore: un errore del preset → 422, i suoi avvisi in `note`. Pezzi: spunto, abilità, oggetto, status (al
+  più 400); ambiti: razza, tipo di possedimento, preset, organizzazione, possedimento (al più 10).
+- `POST /api/preset/{id}/archivia` e `/ripristina` → `{id, …come GET}`. Un preset archiviato non si applica a chi nasce;
+  nulla si cancella. 404 «Preset non trovato.».
+
 ## Istanza personale delle abilità concesse e status come fonte (D81)
 
 Dettagli in `docs/migrazione/archivio/D81.md`.
@@ -2346,7 +2547,8 @@ D163–D166, D170, D140; scelte 3100–3199 in [OGGETTI_B.md](migrazione/archivi
     se l'uso consuma, una copia in meno (a zero l'istanza sparisce). Senza uso, o «mentre indossato» e non indossata, o
     senza cariche → 422 (anche in scontro, prima dell'azione). La copia mostra `uso.cariche_istanza` = {max,
     disponibili, spese, ricarica_s, ricarica_tot_s}. `POST …/{istanza}/usa/anteprima` → `{stima, passi, richieste, colpire}`.
-  - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG); `POST …/{istanza}/passa` `{pg_id,
+  - D180: `GET …/oggetti/destinatari` → `{pg: [{id, nome}]}` (gli altri PG; D504: al giocatore solo quelli che il suo
+    PG conosce, cioè compagni di gruppo, PG nei legami che vede, PG rivelati dalla visione; il Master li vede tutti); `POST …/{istanza}/passa` `{pg_id,
     quantita?}` → `{character, note}`: l'istanza (o `quantita` copie della pila) passa a un altro PG, nella sua borsa
     (lo stesso PG → 422, PG che non c'è → 404). D481: chi dà tocca chi riceve e la copia, chi riceve la copia
     (`/api/presenti/contatti`); se nasce un contatto, una nota lo dice. `POST …/{istanza}/butta` `{quantita?}` → `{character, note}`: tutta
@@ -2513,6 +2715,30 @@ Offerta = {id; stato: "aperta"|"accettata"|"rifiutata"|"ritirata"; creata_at; de
   (come la vede chi la prende; D280): si apre la partecipazione del PG, o del suo gruppo, a una missione che il PG
   conosce. 404 se il PG non è suo o non conosce la missione; 422 se `per_gruppo` e il PG non è in un gruppo; 409 se per
   il gruppo decide il capogruppo (D278, lo nomina), se il titolare ne ha già una aperta o per i limiti della missione.
+- **D509 (revisione 0123), le missioni dopo il tavolo.**
+  - `POST /api/missioni/finali` e `PATCH /api/missioni/finali/{fid}` accettano `exp_pct?` (0–100000, % di un livello;
+    0 o null = nessuna); il `Finale` ha `exp_pct` (copiato nella partecipazione all'apertura).
+  - `POST /api/missioni/partecipazioni/{pid}/chiudi` accetta anche `exp_pct?` (vuoto = quello del finale, 0 = nessuna
+    EXP), `obiettivi_aperti?: [{obiettivo_id, esito: "non_fatto"|"fatto"|"nuova"}]` (chi non è detto resta non fatto;
+    «fatto» si spunta prima di guardare le condizioni del finale) e `apri_nuova? (vero)`. L'EXP arriva intera a ogni
+    PG che incassa (`ricompense.dai_exp`: level up, risorse piene, la riga del registro; una riga `ricompensa` con
+    `partecipazione_id`). Gli obiettivi «nuova» vanno in **una** missione nuova («… (seguito)», stessa rarità, livello e
+    origine), aperta subito per lo stesso titolare con `apri_nuova`. La risposta ha in più `exp: [{pg, pct, livello,
+    saliti, riga}]` e `nuova: {id, titolo, partecipazione_id} | null`; il resoconto `exp` e `obiettivi_aperti: [{id,
+    testo, esito, missione_id?}]`. 422 per un obiettivo deciso due volte, già fatto o di un'altra partecipazione; 409 se
+    una condizione del finale resta aperta.
+  - `GET /api/missioni` e `GET /api/missioni?pg_id=` hanno `offerte_png: OffertaPng[]` (le aperte: il giocatore quelle
+    ai suoi PG, il Master tutte); `Missione` per il Master ha `offerte_png` (tutte, anche rifiutate e ritirate, dalla più
+    nuova). `OffertaPng` = `{id, stato, nota, creata_at, decisa_at, ora, calendario, partecipazione_id, missione: {id,
+    titolo, rarita, rarita_id, rarita_nome, descrizione, livello_consigliato}, da: EntitaM (il PNG, «assente» se non c'è
+    più), a: EntitaM (il PG)}`. Finché è aperta il PG conosce la missione.
+  - `POST /api/missioni/{id}/offerte-png` (Master) `{a_pg_id, da_npc_id, nota? ≤300}` → 201 `Missione &
+    {offerta_png_id}`. 422 se il PG o il PNG non esistono; 409 se c'è già un'offerta aperta per quel PG o se il PG l'ha
+    già in corso. Dopo un rifiuto o un ritiro si offre di nuovo (una riga nuova).
+  - `POST /api/missioni/offerte-png/{oid}` `{esito: "accetta"|"rifiuta"|"ritira", per_gruppo? (falso)}` →
+    `OffertaPng`. Accetta o rifiuta il giocatore del PG (o il Master); ritira solo il Master (404 agli altri). «Accetta» è
+    `POST /api/missioni/{id}/prendi` (D280: per il gruppo decide il capogruppo, i limiti della missione, 409) e
+    l'offerta ricorda `partecipazione_id`; 409 se è già decisa.
 - `GET /api/missioni/offerte` → `{offerte: Offerta[]}` (il Master tutte, il giocatore quelle dei suoi PG e quelle fatte
   al gruppo di un suo PG).
 - `POST /api/missioni/offerte/{oid}` `{esito: "accetta"|"rifiuta"|"ritira"}` → `Offerta`: accetta o rifiuta il giocatore
@@ -2672,9 +2898,13 @@ che ha visto (scheda e missioni come le riceve lui) e ciò che vede adesso. Ness
   solo l'istantanea. `assorbi=true` rinnova senza scrivere (dopo un gesto del giocatore). Un PG di chi chiede (il
   Master: ognuno, con la sua istantanea), altrimenti 404.
 - `POST /api/novita/lette` `{pg_id, fino_a?}` → `{non_lette}`: segna lette (fino a quell'id).
-- `Novita` = `{id, pg_id, sezione, ref, testo, letta, at}`: `sezione` fra `livello`, `exp`, `cittadinanza`, `oggetti`,
+- `Novita` = `{id, pg_id, sezione, ref, testo, letta, at, ora_gioco}`: `sezione` fra `livello`, `exp`, `cittadinanza`, `oggetti`,
   `status`, `abilita`, `titoli`, `talenti`, `classi`, `devozioni`, `maledizioni`, `famigli`, `reputazione`, `missioni`,
-  `partecipazioni`; `ref` = l'id della voce nella sezione (`=` per un valore solo); `testo` con i nomi di allora.
+  `partecipazioni`, `obiettivi` (D504: «x di y» per partecipazione, solo i cambi), `organizzazioni` (D504: le
+  organizzazioni del PG con il rango); `ref` = l'id della voce nella sezione (`=` per un valore solo); `testo` con i
+  nomi di allora; il cambio dell'EXP dice da dove viene, dalle righe di ricompensa («(+11% dallo scontro «X», +20% dal
+  Master)»). `at` = l'ora vera; `ora_gioco` (D504, revisione 0120) = l'ora del mondo, il presente del PG (null per
+  quelle di prima).
 
 ## Avvisi per le combinazioni (`/api/avvisi-combinazione`, D490, revisione 0113)
 
@@ -3018,3 +3248,67 @@ uscita del server le usa ancora (lo scontro e il gesto dal passo 2). Gradi: 0 `n
 - **`GET /api/scontri/attivo?guarda_pg=`** (solo il Master): lo scontro come lo vede quel PG; `guarda_come: {id, nome}`
   nella risposta, `master` resta vero. Il giocatore che lo passa non ottiene nulla di diverso.
 - **`GET /api/gesto/entita?come=`** per il Master: i bersagli come li vede quel PG; chi agisce resta chiunque.
+
+## Il testo dell'oggetto a parti (D507, revisione 0122; solo Master)
+
+- `GET /api/catalogo/oggetti/{id}/parti` → `{oggetto_id, descrizione, parti: [{id, ordine, testo, modo, abilita_id,
+  abilita_nome, grado_min, condizione}]}`. `modo` = `aggiunge` (si aggiunge al testo letto fin lì) o `sostituisce`
+  (lo sostituisce). `abilita_id` vuoto = la parte si legge solo per rivelazione; `grado_min` vuoto = 1. Oggetto che
+  non c'è → 404.
+- `PUT /api/catalogo/oggetti/{id}/parti` `{parti: [{id?, testo, modo = "aggiunge", abilita_id?, grado_min?}]}` (al
+  più 50; testo 1–4000 caratteri; `grado_min` 1–99 e solo con un'abilità) → come il GET. Scrive tutte le parti
+  nell'ordine dell'elenco: una riga con `id` cambia quella parte e ne tiene le rivelazioni, una senza ne crea una,
+  una parte assente si toglie con le sue rivelazioni. Abilità che non c'è, `id` che non è di quest'oggetto, testo
+  vuoto, modo sconosciuto → 422.
+- **Rivelare una parte** è una riga della visione: `PUT /api/visione` con `dato: {tipo: "parte", id}` (narrativo:
+  grado 0 o 3, senza campo). Chi ha l'abilità della parte al grado minimo la legge già (fonte «parte»); una riga del
+  Master a 0 la nega anche a lui. La rivelazione è dell'osservatore (il PG), non della copia. `GET /api/visione/scelte`
+  elenca anche le parti («Lettera», parte 2).
+- **Le copie** (`oggetti` della scheda del PG, `GET /api/oggetti/{tipo}/{id}` e le risposte che le ripetono):
+  `descrizione` = il testo che il portatore legge adesso (la descrizione della voce, poi in ordine ogni parte letta,
+  che si aggiunge con una riga vuota o sostituisce il testo fin lì). Solo al Master: `parti: [{…come sopra, letta:
+  bool, perche}]`, tutte, con se il portatore la legge e perché. Il giocatore non riceve `parti`.
+
+## Le persone dopo il tavolo (D508, revisione 0125; solo Master salvo dove detto)
+
+- **Dove si trova** (separato da «Vive a», `possedimento_id`): `PUT /api/png/schede/{id}/si-trova` `{possedimento_id:
+  int | null}` → `{npc, note}` (D515: le consegne del luogo). PNG o possedimento che non c'è → 404. `Npc.si_trova = {id, nome} | null`.
+- **La sorte** è uno status del catalogo: «In custodia», «In arresto», «Fuggito» (neutri, perenni, senza flag), dati e
+  tolti a un PNG con le rotte di sempre (`POST /api/status/portatori/npc/{id}`, `DELETE /api/status/istanze/{id}`).
+- **Gli altri nomi:** `POST /api/png/schede/{id}/alias` `{nome}` → 201 `{npc, alias: {id, nome}}` (nome uguale al
+  principale o già presente → 422); `DELETE /api/png/alias/{alias_id}` → `{npc}`. `Npc.alias = [{id, nome}]` (Master).
+  Un nome parte nascosto ai giocatori e si rivela con la visione: `PUT /api/visione` con `dato: {tipo: "alias", id}`
+  (narrativo, grado 0 o 3, senza campo); `GET /api/visione/scelte` elenca gli alias («Merrow, altro nome di Merren»).
+  Il nome principale si conosce come prima (grado ≥ esiste, di partenza tutti). **Il nome mostrato al giocatore** è
+  quello rivelato per ultimo, gli altri noti fra parentesi («Merrow (Merren)»), «????» se non ne conosce nessuno; il
+  Master vede il principale e poi tutti gli altri. Vale (`app/png_nomi.py`, `Nomi.maschera`) per i nodi PNG della mappa
+  dei legami, i membri e i capi in `GET /api/organizzazioni/pg/{id}`, il datore e i PNG nelle missioni del giocatore,
+  i destinatari e le offerte in `/api/offerte`.
+- **Il PNG in scontro dall'incontro:** l'incontro della Forgia ha `png: [{id, lato: "alleati" | "nemici"}]` (anche
+  senza creature). `POST /api/scontri` con `encounter_id` fa entrare quei PNG (in più a quelli di `png` del corpo, che
+  vincono sul lato), `POST /api/scontri/{sid}/aggiungi` anche. Il PNG combatte con la sua scheda: Vita, risorse e status
+  restano dopo lo scontro e lo riportano nel successivo. `GET /api/scontri/candidati` ha già `npcs`.
+- **L'esemplare diventa PNG:** `POST /api/scontri/{sid}/combattenti/{cid}/diventa-png` `{version, nome?}` → lo
+  scontro come gli altri comandi, più `{npc_id, note}`. Il combattente resta con lo stesso id e dalla stessa parte, ora
+  `npc:ID`; la storia dell'«Annulla» riparte da qui. Non un esemplare → 422; scontro chiuso o già promosso → 409.
+  Fuori dallo scontro: `POST /api/png/da-esemplare/{esemplare_id}` `{nome?}` → 201 `{npc, note}` (409 se l'esemplare
+  è in uno scontro in corso o è già stato promosso). Porta nome, livello, statistiche della specie, abilità (proprie e
+  della specie, ora sue), Vita e risorse, status, oggetti e ciò che punta all'esemplare; la specie diventa la razza se
+  una razza ha quel nome, altrimenti resta scritta (`Npc.specie = {id, nome}`). L'esemplare resta come guscio (non
+  vivo, fuori dagli scontri, «Promosso a PNG (D508):» nella descrizione) ed esce dall'incontro.
+- **Le organizzazioni:** `PATCH /api/organizzazioni/{id}` accetta `sede_id` (un possedimento; null = nessuna) e
+  `nel_regno_id` (un'organizzazione il cui tipo dà la cittadinanza; al più una; non se stessa, non un ciclo → 422).
+  Ranghi: `guida: bool` in `POST /api/organizzazioni/{id}/ranghi` e `PATCH /api/organizzazioni/ranghi/{rid}` (più ranghi
+  possono guidare; è separato dal capo). Il dettaglio e `GET /api/organizzazioni/pg/{id}` hanno `sede`, `regno` (un
+  regno nascosto è «????») e `guida: [{id, nome, membri: [{tipo, id, nome}]}]`; ogni rango ha `guida`.
+
+## Il wizard Incontro con i PNG dell'archivio (D512; solo Master)
+
+- `GET /api/forge/meta` ha `png: [{id, nome, alias: [str], level}]`: i PNG dell'archivio, `nome` come lo vede il Master
+  («Merren (Merrow)», `png_nomi`), `alias` per la ricerca.
+- `POST /api/forge/preview` con `kind: "encounters"`: la bozza ha `png: [{id, lato}]` come la voce salvata (D508);
+  `computed.png` = un elemento per PNG con `{id, lato, name, level, hp, dmg, base, molt, att, weapon, precisione,
+  evasione}` (`rules.potenza_png`), oppure `{id, lato, manca: true}` se l'id non è di un PNG (il passo 3 lo ferma, e
+  `POST /api/forge/entries` risponde 422). `computed.difficulty` conta i PNG: gli alleati con il gruppo, i nemici con
+  le creature; c'è anche con i soli PNG nemici. L'EXP stimata conta solo le creature. Il `summary` della voce dice
+  «· N PNG» dopo le creature.

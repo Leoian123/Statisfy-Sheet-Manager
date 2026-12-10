@@ -7,7 +7,7 @@ import type { Draft, ForgeMeta, ForgePreview } from "./forge";
 export type PlayerTicketKind = "funzione" | "contenuto" | "regola";
 /** "decisione": richiesta di decisione (passo 2, D13): si chiude solo con l'esito, accettata, modificata o rifiutata. */
 export type TicketKind = PlayerTicketKind | "incanto" | "evoluzione" | "comunicazione" | "decisione";
-export type DecisioneTipo = "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento";
+export type DecisioneTipo = "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo";
 export type EsitoDecisione = "accettata" | "accettata_modificata" | "rifiutata";
 export type TicketStatus = "aperta" | "in_esame" | "risolta" | "respinta" | "ritirata";
 export const KIND_LABELS: Record<TicketKind, string> = {
@@ -17,7 +17,8 @@ export const KIND_LABELS: Record<TicketKind, string> = {
 export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
   combinazione_status: "Combinazione di status", evoluzione: "Evoluzione di una skill", variante: "Variante",
   specializzazione: "Specializzazione di fine ciclo", voce_catalogo: "Voce del catalogo", miracolo: "Miracolo", class_up: "Cambio di classe",
-  incantesimo: "Incantesimo", missione: "Missione proposta", evento: "Evento proposto",
+  incantesimo: "Incantesimo", missione: "Missione proposta", evento: "Evento proposto", routine: "Routine",
+  ramo: "Ramo d'abilità",
 };
 /** L'etichetta del tipo di una richiesta: per una decisione, il suo tipo. */
 export const kindLabel = (t: Pick<Ticket, "kind" | "decisione_tipo">): string =>

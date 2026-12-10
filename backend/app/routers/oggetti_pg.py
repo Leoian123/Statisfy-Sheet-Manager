@@ -91,12 +91,32 @@ def togli(char_id: int, istanza_id: int, user: User = Depends(current_user), db:
     return {"character": save(db, c, user), "note": note}
 
 
+def pg_conosciuti(db: Session, c: Character) -> set[int]:
+    """**D504: i PG che il PG conosce**, letti dalla visione: i compagni dei suoi gruppi (`gruppi.stesso_gruppo`,
+    D371), i PG che compaiono in un legame che vede (la sua mappa, D373) e quelli che il Master o un altro gli hanno
+    fatto conoscere (una riga della visione sul PG, esatta o più). Il grado di partenza (il nome, a tutti) non basta:
+    al tavolo del 7 dicembre «A chi» elencava giocatori mai incontrati."""
+    from . import legami as L  # import locale: i legami usano i router dei personaggi
+    from .. import gruppi
+    from .. import visione as V
+    from ..models import Visione
+    altri = list(db.scalars(select(Character).where(Character.id != c.id).order_by(Character.id)))
+    noti = {x.id for x in altri if gruppi.stesso_gruppo(db, c, x)}
+    noti |= L.png_noti(L.Ctx(db), c.id, "pg")
+    noti |= set(db.scalars(select(Visione.di_pg_id).where(
+        Visione.pg_id == c.id, Visione.di_pg_id.is_not(None), Visione.campo == "", Visione.grado >= V.ESATTO)))
+    noti.discard(c.id)
+    return noti
+
+
 @router.get("/destinatari")
 def destinatari(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    """D180: i PG a cui il personaggio può passare un oggetto (tutti gli altri), per id e nome."""
+    """D180: i PG a cui il personaggio può passare un oggetto, per id e nome. D504: al giocatore solo quelli che il
+    suo PG conosce (`pg_conosciuti`); il Master li vede tutti."""
     c = pg_visibile(db, user, char_id)
-    return {"pg": [{"id": x.id, "nome": x.name}
-                   for x in db.scalars(select(Character).where(Character.id != c.id).order_by(Character.id))]}
+    tutti = db.scalars(select(Character).where(Character.id != c.id).order_by(Character.id))
+    noti = None if user.role == "master" else pg_conosciuti(db, c)
+    return {"pg": [{"id": x.id, "nome": x.name} for x in tutti if noti is None or x.id in noti]}
 
 
 @router.post("/{istanza_id}/passa")

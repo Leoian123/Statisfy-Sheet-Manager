@@ -411,7 +411,7 @@ def test_master_advances_time_out_of_combat(client, master):
     kelvin, corax = cid(client, master, "Kelvin"), cid(client, master, "Corax")
     r = client.get("/api/tempo/contesti", headers=master).json()
     ctx = {c["nome"]: c for c in r["contesti"]}
-    assert r["turno_secondi"] == 6 and list(ctx) == ["Combattimento", "Fuori combattimento", "Meditazione", "Riposo"]
+    assert r["turno_secondi"] == 6 and list(ctx) == ["Combattimento", "Fuori combattimento", "Meditazione", "Riposo", "Veglia", "Viaggio"]  # D510
     assert ctx["Combattimento"]["turno_scontro"] is True and ctx["Meditazione"]["turno_scontro"] is False
     assert ctx["Meditazione"]["rigenerazioni"] == [{"risorsa": "KI", "ogni_secondi": 60, "formula": "VIT / 5"}]
     for i in (kelvin, corax):

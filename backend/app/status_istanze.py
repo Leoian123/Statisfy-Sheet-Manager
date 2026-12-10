@@ -506,6 +506,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
     righe = [r for r in _righe(db, p) if nascosti or r.visibile_al_giocatore]
     tipi = ST.tipi_danno(db) if any(r.tipo_danno_voce_id is not None for r in righe) else None
     flags = {d["id"]: d["flags"] for d in ST.definizioni(db)} if righe else {}
+    defs = ST.definizioni_per_id(db)  # lette una volta per sessione (memo)
     for r in righe:
         d = db.get(Status, r.status_id)
         out.append({"id": r.id, "status_id": r.status_id, "nome": r.etichetta or d.voce.nome,
@@ -519,6 +520,8 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "origine_voce_id": r.origine_voce_id,
                     "applicata_at": r.applicata_at, "visibile": bool(r.visibile_al_giocatore),
                     "flags": list(flags.get(r.status_id, ())),
+                    # D503: ciò che fa, in numeri («DEX −5»), dai modificatori del catalogo e dall'intensità
+                    "effetti": ST.effetti_testi(defs.get(r.status_id), r.valore),
                     "veicolo": r.veicolo, "origine_pg_abilita_id": r.origine_pg_abilita_id,
                     "origine_abilita": _nome_abilita(db, r),
                     "usata_da_pg_id": r.usata_da_pg_id,
@@ -544,6 +547,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                     "valore": rules.clean(t["valore"]), "chiave": "", "statistica_id": None, "tipo_danno": None,
                     "origine_voce_id": t["fonte_id"], "applicata_at": t.get("acquisito_at") or "", "visibile": True,
                     "flags": list(flags.get(t["status_id"], ())), "veicolo": "sistema", "origine_pg_abilita_id": None,
+                    "effetti": ST.effetti_testi(defs.get(t["status_id"]), t["valore"]),
                     "origine_abilita": None, "usata_da_pg_id": None, "usata_da": None, "blocco": None,
                     "aggiunte": [], "eccezione": None, "finche_origine": False, "origine": None,
                     "tratto": {k: t[k] for k in ("concessione_id", "fonte_id", "fonte", "fonte_tipo")}})

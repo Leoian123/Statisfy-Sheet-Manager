@@ -39,7 +39,8 @@ export function OrganizzazioniCompatte({ pgId }: { pgId: number }) {
   return (
     <div className="kv og-kv" title={tip}>
       <span className="label">Organizzazioni</span>
-      <Link className="v og-ell" to={`/regni?pg=${pgId}`}>
+      {/* D504: il nome va a capo, non si tronca («La Guardia del Gig…» al tavolo del 7 dicembre) */}
+      <Link className="v og-a-capo" to={`/regni?pg=${pgId}`}>
         {errore ? "—" : !dati ? "…" : lista.length ? testo : "—"}
       </Link>
       {altre > 0 && <span className="xs muted">+{altre} altre</span>}
@@ -54,6 +55,13 @@ function DettagliOrganizzazione({ o }: { o: OrganizzazionePg }) {
     <div className="og-det">
       {o.descrizione?.trim() ? <p className="small og-desc">{o.descrizione}</p> : null}
       {o.capo ? <span className="small og-ell" title={testoMembro(o.capo)}><span className="muted">Capo:</span> {testoMembro(o.capo)}</span> : null}
+      {/* D508: la sede, il regno a cui appartiene, i ranghi che la guidano */}
+      {o.sede ? <span className="small og-ell"><span className="muted">Sede:</span> {o.sede.nome}</span> : null}
+      {o.regno ? <span className="small og-ell"><span className="muted">Nel regno:</span> {o.regno.nome}</span> : null}
+      {(o.guida ?? []).map((g) => {
+        const chi = g.membri.map((m) => m.nome).join(", ") || "nessuno";
+        return <span key={g.id} className="small og-ell" title={`${g.nome}: ${chi}`}><span className="muted">Guida ({g.nome}):</span> {chi}</span>;
+      })}
       {o.membri == null ? (o.tipo?.flag ?? []).includes("cittadinanza") ? <span className="xs muted">I cittadini e i membri del regno non si elencano qui.</span> : null
         : o.membri.length === 0 ? <span className="xs muted">Nessun altro membro.</span> : <>
           <span className="label">Altri membri <span className="mono xs muted">{o.membri.length}</span></span>

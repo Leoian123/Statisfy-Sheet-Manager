@@ -92,7 +92,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
                                  vincolata: vincolataDopoScelta(b, v, !!vincolataProposta) })} />
                 {stati && stati.length > 0 && (
                   <select className="input md-val" value={b.vale_se ?? stati[0]} disabled={disabled} aria-label={`Concessione ${i + 1}: quando vale`}
-                          title="Quando vale: mentre l'oggetto è indossato, oppure mentre è posseduto (anche nella borsa)"
+                          title={stati.includes("vive") ? "Quando vale: a chi ci vive, oppure a chi ci si trova adesso" : "Quando vale: mentre l'oggetto è indossato, oppure mentre è posseduto (anche nella borsa)"}
                           onChange={(e) => cambia(i, { vale_se: e.target.value as ValeSe })}>
                     {stati.map((s) => <option key={s} value={s}>{NOMI_STATO[s] ?? s}</option>)}
                   </select>

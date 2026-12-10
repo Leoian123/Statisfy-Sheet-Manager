@@ -124,7 +124,9 @@ _PARAMETRI = {"abilita": ("grado", "valore"), "status": ("stack", "valore", "dur
 CASO = random.Random()
 NOMI_VINCOLO = {True: "finché ha la fonte", False: "una volta, e resta"}
 # D164: come si legge lo stato in cui una concessione vale, per una fonte che ne ha (un oggetto)
-NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto"}
+NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto",
+              # D515 (P-5): un luogo si detiene vivendoci o trovandocisi (app/fonti_mondo.py)
+              "vive": "a chi ci vive", "si_trova": "a chi ci si trova"}
 # D164: «posseduto» è una scelta esplicita, e l'editor avvisa che vale anche dalla borsa
 AVVISO_POSSEDUTO = "Vale mentre è posseduto: anche se l'oggetto resta nella borsa, senza indossarlo."
 # Nessuna fonte di concessioni ha modificatori propri (D82). Uno status sì: agisce anche in proprio (D113).
@@ -189,6 +191,7 @@ class _Fonte(NamedTuple):
     colonna: str = "fonte_id"                         # D264: dove una concessione indica una fonte di questo tipo
     nome: Callable[[Session, int], str] | None = None  # D264: il nome di una fonte fuori dal catalogo
     solo_vincolate: bool = False                      # D264, D124: concede solo finché la fonte lo mantiene
+    editor: bool = False                              # D515: le sue concessioni si scrivono dalla rotta di ogni fonte
 
 
 # {tipo di fonte: _Fonte}. Ogni fonte è {voce_id, tipo, nome, acquisito_at}; una fonte con stati porta in più `stati`,
@@ -261,6 +264,13 @@ def esterne_che_concedono(db: Session, tipo: str) -> set[int]:
                             lambda: set(db.scalars(select(col).distinct().where(col.is_not(None)))))
 
 
+def voci_che_concedono(db: Session, tipo: str) -> frozenset[int]:
+    """Gli id delle voci di quel tipo che concedono qualcosa (D515): chi le detiene chiede di calcolare solo queste,
+    come `esterne_che_concedono` per le fonti fuori dal catalogo."""
+    return memo.di_catalogo(db, ("concessioni.voci_che_concedono", tipo), lambda: frozenset(db.scalars(
+        select(Concessione.fonte_id).join(Voce, Voce.id == Concessione.fonte_id).where(Voce.tipo == tipo).distinct())))
+
+
 def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
     """La fonte fuori dal catalogo di quel tipo e con quell'id (D264), per `imposta` e `aggiungi_bonus`."""
     f = _fonti_registrate().get(tipo)
@@ -269,12 +279,42 @@ def fonte_esterna(db: Session, tipo: str, eid: int) -> FonteEsterna:
     return FonteEsterna(tipo, eid, f.nome(db, eid) if f.nome is not None else f"{tipo} {eid}", f.colonna)
 
 
+def fonte_per(db: Session, tipo: str, fid: int, *, solo_editor: bool = True) -> Voce | FonteEsterna:
+    """**Una fonte indicata in modo generico** (D515, risposta 8): il tipo registrato e l'id. Una voce del catalogo è
+    la voce con quell'id e di quel tipo; una fonte fuori dal catalogo è la riga della sua tabella (quella a cui punta
+    la sua colonna di `concessione`). `solo_editor`: solo i tipi che lo dichiarano (`registra_fonte(editor=True)`):
+    gli altri hanno il loro editor, con le loro regole."""
+    f = _fonti_registrate().get(tipo)
+    if f is None or (solo_editor and not f.editor):
+        raise ConcessioneNonValida(f"«{tipo}» non è un tipo di fonte che si scrive da qui.")
+    if f.colonna == "fonte_id":
+        v = db.get(Voce, fid)
+        if v is None or v.tipo != tipo:
+            raise ConcessioneNonValida(f"Non c'è una fonte di tipo «{tipo}» con id {fid}.")
+        return v
+    dest = next(iter(Concessione.__table__.c[f.colonna].foreign_keys)).column.table
+    if db.execute(select(dest.c.id).where(dest.c.id == fid)).first() is None:
+        raise ConcessioneNonValida(f"Non c'è una fonte di tipo «{tipo}» con id {fid}.")
+    return fonte_esterna(db, tipo, fid)
+
+
+def tipi_con_editor() -> list[str]:
+    """I tipi di fonte le cui concessioni si scrivono dalla rotta di ogni fonte (D515)."""
+    return [t for t, f in _fonti_registrate().items() if f.editor]
+
+
+def di_fonte(db: Session, fonte: Voce | FonteEsterna) -> list[dict]:
+    """Le concessioni di una fonte qualunque, come `di_fonti` le dà per una voce (D515)."""
+    return di_esterna(db, fonte) if isinstance(fonte, FonteEsterna) else di_fonti(db, [fonte.id]).get(fonte.id, [])
+
+
 def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], detentori: Callable[[Session, int], list],
                    *, vincolanti: Callable[[Session, Any], list[dict]] | None = None,
                    vincolati: Callable[[Session, int], list] | None = None, stati: tuple[str, ...] = (),
                    detentori_in: Callable[[Session, int, str], list] | None = None,
                    vincolata_proposta: bool = False, una_consegna: bool = False, colonna: str = "fonte_id",
-                   nome: Callable[[Session, int], str] | None = None, solo_vincolate: bool = False) -> None:
+                   nome: Callable[[Session, int], str] | None = None, solo_vincolate: bool = False,
+                   editor: bool = False) -> None:
     """`detenute` / `detentori`: chi **ha ricevuto** la fonte (a loro si consegnano le concessioni non vincolate).
     `vincolanti` / `vincolati`: per chi le concessioni **vincolate** valgono adesso. Sono la stessa cosa per titoli,
     talenti e razza; per le classi no (D80): si detengono tutte le classi acquisite, ma vincolano solo l'attuale e
@@ -291,13 +331,15 @@ def registra_fonte(tipo: str, detenute: Callable[[Session, Any], list[dict]], de
     **Fuori dal catalogo (D264)**: `colonna` = la colonna di `concessione` che indica una fonte di questo tipo (una
     colonna con la sua foreign key, nel vincolo `fonte`); `nome(db, id)` = come si chiama; `solo_vincolate` = le sue
     concessioni valgono solo finché la fonte le mantiene (D124) e non si consegnano. `detentori` e `vincolati`
-    ricevono allora l'id nella sua tabella, e le fonti detenute sono {voce_id: None, esterna: (colonna, id), …}."""
+    ricevono allora l'id nella sua tabella, e le fonti detenute sono {voce_id: None, esterna: (colonna, id), …}.
+    **La rotta di ogni fonte (D515)**: con `editor` le concessioni del tipo si leggono e si scrivono da
+    `/api/fonti/{tipo}/{id}/concessioni` (`fonte_per`), senza un editor scritto per lui."""
     _FONTI[tipo] = _Fonte(detenute, detentori, vincolanti or detenute, vincolati or detentori, tuple(stati),
-                          detentori_in, vincolata_proposta, una_consegna, colonna, nome, solo_vincolate)
+                          detentori_in, vincolata_proposta, una_consegna, colonna, nome, solo_vincolate, editor)
 
 
 def _fonti_registrate() -> dict[str, _Fonte]:
-    from . import classi, devozione, eventi, famigli, missioni, oggetti, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
+    from . import classi, devozione, eventi, famigli, fonti_mondo, missioni, oggetti, razze, talenti, titoli  # noqa: F401  import locale: caricandosi si registrano come fonti
     return _FONTI
 
 
@@ -324,8 +366,9 @@ def limite_di(db: Session, c: Concessione) -> int | None:
     che consegna una volta sola (un oggetto), altrimenti nessuno."""
     if c.limite_consegne is not None:
         return c.limite_consegne
-    if c.fonte_id is None:  # D264: una fonte fuori dal catalogo non consegna (solo vincolate)
-        return None
+    if c.fonte_id is None:  # D264: una fonte fuori dal catalogo; D515: un possedimento, un rango consegnano
+        t = _tipo_di_colonna(_chiave_riga(c)[0])
+        return 1 if t is not None and t[1].una_consegna else None
     v = db.get(Voce, c.fonte_id)
     return 1 if v is not None and una_consegna(v.tipo) else None
 
@@ -1151,15 +1194,31 @@ def quantita_della_consegna(par: Mapping | None, caso: random.Random | None = No
     return q
 
 
-def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | None = None,
+def acquisita(db: Session, p: Portatore, fonte_id: int | FonteEsterna, *, applicata_da: int | None = None,
               stato: str | None = None) -> list[str]:
     """Il portatore ha appena ricevuto la fonte: gli si **consegnano** le sue concessioni non vincolate (solo le sue:
     una specializzazione non consegna quelle della madre, D80) e le vincolate che adesso valgono si allineano. Se
     una vincolata che vale per lui per la prima volta concede un'abilità che ha già di suo a un grado non inferiore,
     riceve un insight, una volta sola (`allinea`, D88 e D95). Ritorna ciò che è successo, da leggere.
     `stato` (D164): per una fonte con stati, lo stato in cui il portatore l'ha appena ricevuta (un oggetto arrivato
-    nella borsa: `posseduto`; indossato: `indossato`): si consegnano solo le righe che valgono in quello stato."""
+    nella borsa: `posseduto`; indossato: `indossato`): si consegnano solo le righe che valgono in quello stato.
+    D515: `fonte_id` può essere una fonte fuori dal catalogo (`FonteEsterna`: un possedimento, un rango)."""
+    note = _consegne(db, p, fonte_id, applicata_da=applicata_da, stato=stato)
+    return note + allinea(db, p)
+
+
+def _consegne(db: Session, p: Portatore, fonte_id: int | FonteEsterna, *, applicata_da: int | None = None,
+              stato: str | None = None) -> list[str]:
+    """Le consegne di `acquisita`, senza allineare: le concessioni non vincolate della fonte che valgono in quello
+    stato (e, per una voce, le sue statistiche non vincolate)."""
     note: list[str] = []
+    if isinstance(fonte_id, FonteEsterna):
+        q = select(Concessione).where(getattr(Concessione, fonte_id.colonna) == fonte_id.id,
+                                      Concessione.vincolata.is_(False))
+        q = q.where(Concessione.vale_se.is_(None) if stato is None else Concessione.vale_se == stato)
+        for c in db.scalars(q.order_by(Concessione.id)):
+            note += _consegna(db, p, c, fonte_id.nome, applicata_da=applicata_da)
+        return note
     voci = _nomi(db, {fonte_id})
     fonte = voci[fonte_id].nome if fonte_id in voci else "la fonte"
     q = select(Concessione).where(Concessione.fonte_id == fonte_id, Concessione.vincolata.is_(False))
@@ -1168,6 +1227,34 @@ def acquisita(db: Session, p: Portatore, fonte_id: int, *, applicata_da: int | N
         note += _consegna(db, p, c, fonte, applicata_da=applicata_da)
     # D113 §3: le statistiche non vincolate della fonte diventano doni, e restano
     note += SF.consegna(db, p, fonte_id, stato=stato)
+    return note
+
+
+def istantanea(db: Session, p: Portatore) -> dict[tuple[str, int], tuple[str, ...]]:
+    """**Le fonti che il portatore detiene adesso** (D515), {(colonna, id): stati}, da confrontare dopo un cambio con
+    `dopo_il_cambio`. Letta adesso, senza la memoria della sessione."""
+    return {_chiave(f): tuple(f.get("stati") or ()) for f in
+            (v for t in _fonti_registrate().values() for v in t.detenute(db, p))}
+
+
+def dopo_il_cambio(db: Session, p: Portatore, prima: Mapping[tuple[str, int], tuple[str, ...]], *,
+                   applicata_da: int | None = None) -> list[str]:
+    """**Una via sola per ogni fonte** (D515, risposta 8): il portatore ha cambiato ciò che detiene (è entrato in
+    un'organizzazione, ha un rango nuovo, vive o si trova altrove, comincia un'attività). Le fonti (e gli stati) che
+    prima non aveva gli consegnano le loro concessioni non vincolate, come `acquisita`; poi `allinea` porta le
+    vincolate a ciò che vale adesso (anche per le fonti perse). `prima` = `istantanea` di prima del cambio. Nessuna
+    fonte chiede codice qui: lo stesso confronto vale per ogni tipo registrato."""
+    memo.dimentica(db)
+    note: list[str] = []
+    per_chiave = {_chiave(f): f for t in _fonti_registrate().values() for f in t.detenute(db, p)}
+    for k, f in per_chiave.items():
+        vecchi = prima.get(k)
+        stati = tuple(f.get("stati") or ())
+        if vecchi is not None and not stati:
+            continue
+        fonte = f["voce_id"] if f.get("voce_id") is not None else fonte_esterna(db, f["tipo"], k[1])
+        for s in ([s for s in stati if s not in (vecchi or ())] if stati else [None]):
+            note += _consegne(db, p, fonte, applicata_da=applicata_da, stato=s)
     return note + allinea(db, p)
 
 

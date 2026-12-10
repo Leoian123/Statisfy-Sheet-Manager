@@ -8,13 +8,13 @@ import { api, errorText } from "../../api/client";
 import { gruppiApi, type Gruppo } from "../../api/gruppi";
 import {
   missioniApi, type Committente, type Finale, type FinaleCorpo, type Incassano, type Missione, type Obiettivo,
-  type Partecipazione, type EsitoChiusura, type Report, type VoceEditor,
+  type Partecipazione, type EsitoAperto, type EsitoChiusura, type Report, type VoceEditor,
 } from "../../api/missioni";
 import type { Concedibili } from "../../api/titoli";
 import { useAppData } from "../../auth/AppData";
 import {
   CHIP_STATO, bozzaRicompensa, chiave, daChiave, durataBreve, erroreDurata, erroreRicompensa, fatti, nomeEntita, partyCambiato,
-  ricompensaDa, ricompenseProposte, righeReputazioneChiusura, secondiDi, statoVisto, testoConteggio, testoOrologio, testoRicompensa, testoScadenza,
+  ricompensaDa, ricompenseProposte, righeReputazioneChiusura, secondiDi, expDa, statoVisto, testoConteggio, testoExp, testoOrologio, testoRicompensa, testoScadenza,
   unitaDi, type BozzaRicompensa,
 } from "../../lib/missioni";
 import { bozzaRepMissione, erroreRepMissione, repMissioneDa, testoRepMissione, type BozzaRepMissione } from "../../lib/organizzazioniMaster";
@@ -24,6 +24,7 @@ import { RigheInBlocco } from "../RigheInBlocco";
 import { SceltaRicerca } from "../SceltaRicerca";
 import { InlineError } from "../Status";
 import { useToast } from "../Toast";
+import { conferma } from "../../lib/conferma";
 
 /* ---------------- i dati intorno: chi c'è, le voci del catalogo ---------------- */
 export interface Opz { id: number; nome: string }
@@ -311,6 +312,7 @@ export function FinaleRiga({ f, obiettivi, children }: { f: Finale; obiettivi: O
     `Committente: ${nomeEntita(f.committente)}${f.committente.vivo ? "" : " — morto o non c'è più"}`,
     cond.length ? `Condizioni: ${cond.map((o) => `${o.spuntato ? "✓" : "·"} ${o.testo}`).join("; ")}` : "Nessuna condizione: si chiude quando vuoi.",
     f.ricompense.length ? `Ricompense probabili: ${f.ricompense.map(testoRicompensa).join("; ")}` : "",
+    f.exp_pct ? `EXP: ${testoExp(f.exp_pct)}, da sola alla chiusura` : "",
     f.reputazione?.length ? `Reputazione: ${f.reputazione.map(testoRepMissione).join("; ")}` : "",
     f.apre_missione ? `Apre la missione successiva «${f.apre_missione.titolo}» (la confermi tu)` : "",
     f.scade_a != null ? `Scadenza: ${testoOrologio(f.scade_a)}` : "",
@@ -324,6 +326,7 @@ export function FinaleRiga({ f, obiettivi, children }: { f: Finale; obiettivi: O
       {!f.committente.vivo && <span className="chip bad">committente</span>}
       {scad && <span className={`xs ${st === "scaduto" ? "pl-bad" : "muted"}`}>{scad}</span>}
       {cond.length > 0 && st !== "raggiunto" && <span className="mono xs muted">{fatti(cond)}</span>}
+      {!!f.exp_pct && <span className="mono xs muted" title="L'EXP che dà a ogni PG che incassa, alla chiusura">+{String(f.exp_pct).replace(".", ",")}% EXP</span>}
       {children}
     </div>
   );
@@ -353,12 +356,15 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
   const [ric, setRic] = useState<BozzaRicompensa[]>(() => (finale ? ricompenseProposte(finale.ricompense).map(bozzaRicompensa) : []));
   const [apre, setApre] = useState<string>(finale?.apre_missione ? String(finale.apre_missione.id) : "");
   const [rep, setRep] = useState<BozzaRepMissione[]>(() => (finale?.reputazione ?? []).map((x) => bozzaRepMissione(x)));
+  const [exp, setExp] = useState(finale?.exp_pct ? String(finale.exp_pct).replace(".", ",") : "");
   const [err, setErr] = useState<string | null>(null);
 
   async function salva(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
     if (!titolo.trim()) { setErr("Dai un titolo al finale."); return; }
+    const expPct = expDa(exp);
+    if (expPct === undefined) { setErr("L'EXP è una percentuale di livello, da 0 in su (15 = 15% della barra)."); return; }
     if (scad === undefined) { setErr("La scadenza non è valida."); return; }
     const r = ricompenseDaBozze(ric, mondo.voci);
     if (r.errore) { setErr(r.errore); return; }
@@ -369,6 +375,7 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
       titolo: titolo.trim(), descrizione: descrizione.trim() || null, fallimento,
       committente: { tipo: c.tipo as Committente["tipo"], ...(c.id != null ? { id: c.id } : {}) },
       condizioni: cond, ricompense: r.righe, apre_missione_id: apre ? Number(apre) : null, reputazione: repMissioneDa(rep),
+      exp_pct: expPct,
     };
     if (!finale) {
       Object.assign(corpo, proprietario, { segreto, scadenza_s: scad });
@@ -416,6 +423,8 @@ export function FinaleForm({ mondo, missioni, obiettivi, finale, proprietario, o
           ))}</div>
         ) : <span className="small muted">Nessun obiettivo: il finale è sempre pronto.</span>}
       </fieldset>
+      <label className="field"><span className="label" title="D509: alla chiusura con questo finale arriva da sola, intera a ogni PG che incassa, con il level up. In % di un livello: 15 = 15% della barra. Vuoto = nessuna">EXP a ciascuno (% di livello)</span>
+        <input className="input num" inputMode="decimal" value={exp} placeholder="—" disabled={busy} onChange={(e) => setExp(e.target.value)} /></label>
       <fieldset className="mi-largo mi-fs">
         <legend className="label" title="Un indizio, non una promessa: quella vera la scegli alla chiusura">Ricompense probabili</legend>
         <RicompenseEditor righe={ric} onChange={setRic} voci={mondo.voci} disabled={busy} />
@@ -536,6 +545,13 @@ export function Chiusura({ m, p, f, mondo, onFine, onChiusa }: {
   const [incassano, setIncassano] = useState<Incassano | "">(p.incassano ?? "");
   const [err, setErr] = useState<string | null>(null);
   const [esito, setEsito] = useState<EsitoChiusura | null>(null);
+  // D509: l'EXP vera (parte da quella del finale) e il destino degli obiettivi rimasti aperti
+  const [exp, setExp] = useState(f.exp_pct ? String(f.exp_pct).replace(".", ",") : "");
+  const aperti = p.obiettivi.filter((o) => !o.spuntato);
+  const [destino, setDestino] = useState<Record<number, EsitoAperto>>({});
+  const [apriNuova, setApriNuova] = useState(true);
+  const esitoDi = (id: number): EsitoAperto => destino[id] ?? "non_fatto";
+  const spostati = aperti.filter((o) => esitoDi(o.id) === "nuova").length;
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
 
   const gruppo = p.titolare.tipo === "gruppo" ? mondo.gruppi.find((g) => g.id === p.titolare.id) ?? null : null;
@@ -548,7 +564,12 @@ export function Chiusura({ m, p, f, mondo, onFine, onChiusa }: {
     const r = ricompenseDaBozze(ric, mondo.voci);
     if (r.errore) { setErr(r.errore); return; }
     if (gruppo && cambiato && !incassano) { setErr("Il party è cambiato dall'apertura: scegli chi incassa."); return; }
-    const out = await run(() => missioniApi.chiudi(p.id, { finale_id: f.id, ricompense: r.righe, ...(gruppo && incassano ? { incassano } : {}) }));
+    const expPct = expDa(exp);
+    if (expPct === undefined) { setErr("L'EXP è una percentuale di livello, da 0 in su (15 = 15% della barra)."); return; }
+    const out = await run(() => missioniApi.chiudi(p.id, {
+      finale_id: f.id, ricompense: r.righe, ...(gruppo && incassano ? { incassano } : {}), exp_pct: expPct ?? 0,
+      obiettivi_aperti: aperti.map((o) => ({ obiettivo_id: o.id, esito: esitoDi(o.id) })), apri_nuova: apriNuova,
+    }));
     if (out) { setEsito(out); onChiusa?.(out); }
   }
   const fine = (x: Missione | null) => { ref.current?.close(); onFine(x); };
@@ -564,6 +585,24 @@ export function Chiusura({ m, p, f, mondo, onFine, onChiusa }: {
             <legend className="label" title="Partono dalle probabili: le cambi come il giocatore ha giocato. Quelle con una voce del catalogo arrivano davvero">Ricompense vere</legend>
             <RicompenseEditor righe={ric} onChange={setRic} voci={mondo.voci} disabled={busy} vere />
           </fieldset>
+          <label className="field"><span className="label" title="D509: intera a ogni PG che incassa, con il level up se supera il 100%. Parte da quella del finale; vuoto = nessuna">EXP a ciascuno (% di livello)</span>
+            <input className="input num" inputMode="decimal" value={exp} placeholder="nessuna" disabled={busy} onChange={(e) => setExp(e.target.value)} /></label>
+          {aperti.length > 0 && (
+            <fieldset className="mi-fs">
+              <legend className="label" title="D509: che cosa succede a ogni obiettivo ancora aperto. «Fatto» si spunta prima di chiudere">Obiettivi ancora aperti</legend>
+              {aperti.map((o) => (
+                <label key={o.id} className="field mi-inline"><span className="small">{o.testo}</span>
+                  <select className="input" value={esitoDi(o.id)} disabled={busy} aria-label={`Che cosa succede a «${o.testo}»`}
+                    onChange={(e) => setDestino({ ...destino, [o.id]: e.target.value as EsitoAperto })}>
+                    <option value="non_fatto">Non fatto (resta così nella storia)</option>
+                    <option value="fatto">Fatto</option>
+                    <option value="nuova">In una missione nuova</option>
+                  </select></label>
+              ))}
+              {spostati > 0 && <label className="small mi-check" title="La missione nuova (con gli obiettivi spostati) si apre subito per lo stesso titolare; altrimenti la apri tu dall'editor">
+                <input type="checkbox" checked={apriNuova} disabled={busy} onChange={(e) => setApriNuova(e.target.checked)} /> apri subito la missione nuova per {nomeEntita(p.titolare)}</label>}
+            </fieldset>
+          )}
           {gruppo && (
             <label className="field"><span className="label" title="Se il party è cambiato durante la missione, scegli tu">Chi incassa{cambiato ? " (il party è cambiato)" : ""}</span>
               <select className="input" value={incassano} disabled={busy} onChange={(e) => setIncassano(e.target.value as Incassano | "")}>
@@ -624,7 +663,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
         {p.obiettivi.map((o) => (
           <ObiettivoRiga key={o.id} o={o} modifica={aperta} pieno={pieno && aperta} busy={busy}
             onPatch={(b) => aggiorna(() => missioniApi.modificaObiettivo(o.id, b))}
-            onTogli={pieno && aperta ? () => { if (window.confirm(`Togliere l'obiettivo «${o.testo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); } : undefined} />
+            onTogli={pieno && aperta ? async () => { if (await conferma(`Togliere l'obiettivo «${o.testo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); } : undefined} />
         ))}
         {aperta && <NuovoObiettivo busy={busy} onAggiungi={(b) => aggiorna(() => missioniApi.obiettivo({ partecipazione_id: p.id, ...b }))} />}
       </div>
@@ -643,7 +682,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
               {pieno && aperta && <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={finaleAperto === f.id}
                 title="Committente (lo eredita qualcuno), tempo che resta, condizioni, ricompense" onClick={() => setFinaleAperto(finaleAperto === f.id ? null : f.id)}>Modifica</button>}
               {pieno && aperta && <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli il finale ${f.titolo}`} title="Togli"
-                onClick={() => { if (window.confirm(`Togliere il finale «${f.titolo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>}
+                onClick={async () => { if (await conferma(`Togliere il finale «${f.titolo}» da questa partecipazione?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>}
             </FinaleRiga>
             {pieno && mondo && finaleAperto === f.id && (
               <FinaleForm mondo={mondo} missioni={missioni} obiettivi={p.obiettivi} finale={f} proprietario={{ partecipazione_id: p.id }}
@@ -671,7 +710,7 @@ export function PartecipazioneVista({ m, p, mondo, pieno, onMissione, onChiusa, 
           <span className="xs muted">Aperta da {durataBreve(p.secondi_trascorsi)} di gioco</span><span className="spacer" />
           <button type="button" className="btn danger tv-mini" disabled={busy} title="Toglie la partecipazione con i suoi obiettivi e finali: serve a correggere un'apertura sbagliata"
             onClick={async () => {
-              if (!window.confirm(`Annullare la partecipazione di ${nomeEntita(p.titolare)} a «${m.titolo}»? Se ne vanno i suoi obiettivi, i suoi finali e ciò che concedeva.`)) return;
+              if (!await conferma(`Annullare la partecipazione di ${nomeEntita(p.titolare)} a «${m.titolo}»? Se ne vanno i suoi obiettivi, i suoi finali e ciò che concedeva.`)) return;
               const r = await run(() => missioniApi.annulla(p.id));
               if (r) { toast("MISSIONI", [`Partecipazione di ${nomeEntita(p.titolare)} annullata.`]); if ("id" in r) onMissione(r as Missione); }
             }}>Annulla la partecipazione</button>

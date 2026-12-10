@@ -19,7 +19,8 @@ from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Abilita, Campaign, Character, ForgeEntry, Npc, User  # ForgeEntry: solo come tipo
 from ..png import archivio
-from ..serialize import bearer_input, maxes_of, npc_out, resources_of, rules_input
+from .. import png_nomi, preset
+from ..serialize import bearer_input, maxes_of, npc_input, npc_out, resources_of, rules_input
 from . import tempo as rotte_tempo
 
 router = APIRouter(prefix="/api/forge", tags=["forge"], dependencies=[Depends(require_master)])
@@ -142,17 +143,38 @@ def oggetti_ctx(db: Session) -> dict:
             "quantita_max": oggetti.QUANTITA_MAX, "copie_max": oggetti.COPIE_MAX}
 
 
+def _png_potenza(db: Session):
+    """D512: per id, un PNG dell'archivio come lo conta la stima dell'incontro (`rules.potenza_png`), con il nome che
+    vede il Master (`png_nomi`: «Merren (Merrow)»); None se non c'è. Si legge solo il PNG che la bozza indica, e
+    senza scrivere (`npc_input`, non `bearer_input`: l'anteprima non fa vivere il tempo pigro)."""
+    nomi: list[png_nomi.Nomi] = []
+
+    def potenza(i: int) -> dict | None:
+        n = per_id(db, Npc, i)
+        if n is None:
+            return None
+        if not nomi:
+            nomi.append(png_nomi.Nomi(db, master=True))
+        lv = int(n.level or 0)
+        return {"name": nomi[0](n), "level": lv, **rules.potenza_png(npc_input(n), lv)}
+    return potenza
+
+
 def _ctx(db: Session, *, nomi_catalogo: bool = True) -> dict:
     """Il contesto dei wizard (app/forge.py). `library` = le voci come si mostrano (con i nomi letti ora dal catalogo);
     `categorie_skill` = la categoria del catalogo di ogni tipo di skill del wizard, per id."""
     return {"chars": [_char_ctx(c) for c in _chars(db)], "library": LF.per_contesto(db),
             "npc_names": sorted(archivio.nomi_usati(db)),
+            # D515: il wizard PNG compone dai preset del catalogo (letti solo se serve)
+            "png_catalogo": lambda: preset.per_motore(db),
             "stat_catalog": statistiche.mappa(db), "risorse": risorse.definizioni(db),
             "categorie_skill": LF.categorie_del_wizard(db, rules.SKILL_TYPES),
             "titoli_catalogo": _titoli_catalogo(db),
             # D68: una riga di creature di un incontro è completata dal Bestiario (specie per id, livello e rarità
             # proposti); un id che non è di una specie si ignora e conta il nome
             "riga_creatura": lambda riga: creature.riga_incontro(db, riga, rigida=False),
+            # D512: i PNG dell'archivio dell'incontro, per la stima della difficoltà
+            "png_potenza": _png_potenza(db),
             # passo 11: le classi fra cui il wizard sceglie la classe di provenienza, e i nomi già presi nei due
             # cataloghi (due classi, o due razze, non hanno lo stesso nome)
             "classi_catalogo": classi.nomi(db), "classi_presi": classi.nomi_presi(db), "razze_presi": razze.nomi_presi(db),
@@ -211,6 +233,11 @@ def meta(db: Session = Depends(get_db)):
         "stat_codes": codes,
         "characters": [{"id": c.id, "name": c.name, "level": c.level, "classe": nomi_classe.get(c.id, ""),
                         "exp_pct": rules.clean(rules.num(c.exp_pct))} for c in chars],
+        # D502: i PG del gruppo (o quelli al tavolo, D406), per «Tutto il gruppo» del wizard Incontro; mai tutti i PG
+        "gruppo": [p.id for p in gruppi.proposti_portatori(db) if isinstance(p, Character)],
+        # D512: i PNG dell'archivio fra cui il wizard Incontro sceglie, per id; `nome` come lo vede il Master
+        # («Merren (Merrow)», png_nomi), `alias` per la ricerca
+        "png": _png_meta(db),
         "library_skills": [{"name": x.get("name"), "type": x.get("type"), "mode": x.get("mode")} for x in lib["skills"]],
         "known_titles": forge.known_titles(ctx_like),
         "classes": classi.nomi(db),  # dal catalogo (passo 11): non più l'elenco del programma
@@ -233,6 +260,15 @@ def meta(db: Session = Depends(get_db)):
                  "voci": abilita.voci_editor(db),
                  "status": status.per_forgia(db), "templates": _modelli_per_id(tab, mech_templates.templates(flag_di))},
     }
+
+
+def _png_meta(db: Session) -> list[dict]:
+    nomi = png_nomi.Nomi(db, master=True)
+    out = []
+    for n in db.scalars(select(Npc).order_by(Npc.id)):
+        tutti = nomi.noti(n)
+        out.append({"id": n.id, "nome": nomi(n), "alias": tutti[1:], "level": int(n.level or 0)})
+    return out
 
 
 def _modelli_per_id(tab, modelli: list[dict]) -> list[dict]:
@@ -352,6 +388,38 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
                     titolo_id=titolo.voce_id if titolo is not None else None,
                     classe_id=classe.voce_id if classe is not None else None,
                     razza_id=razza.voce_id if razza is not None else None, assegnata_a=c, npc_id=npc_id, messaggi=messages)
+    except LF.VoceNonValida as ex:
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    db.refresh(e)
+    return {"entry": entry_out(db, e), "messages": messages}
+
+
+@router.put("/entries/{entry_id}")
+def update_entry(entry_id: int, data: DraftIn, db: Session = Depends(get_db)):
+    """D502: «Apri / Modifica» della libreria. Riscrive la voce con la bozza del wizard, validata e costruita come in
+    `POST /entries` (`forge.build`); l'id resta, e resta la storia della voce (eventi e assegnazioni). Si riscrivono
+    gli incontri (`libreria_forgia.MODIFICABILI`): le altre voci indicano una definizione di un catalogo, che si
+    modifica dal suo editor. Un incontro chiuso, in corso o già avviato una volta (ha i suoi esemplari, con le loro
+    ferite) non si riscrive: le sue righe di creature sono già al tavolo, e riscriverle le staccherebbe da ciò che
+    combatte. Il tipo non cambia."""
+    e = _entry(db, entry_id)
+    if data.kind != e.kind:
+        raise HTTPException(422, "Il tipo della voce non cambia: crea una voce nuova.")
+    if e.kind not in LF.MODIFICABILI:
+        raise HTTPException(422, "Questa voce si modifica dal suo catalogo (Mondo → Catalogo), non dalla Forgia.")
+    if e.closed:
+        raise HTTPException(409, "Incontro già chiuso: non si modifica più.")
+    if incontri.in_corso(e) or _live(e) or incontri.esemplari(db, e):
+        raise HTTPException(409, "L'incontro è già stato avviato: le sue creature sono al tavolo e non si riscrive. "
+                                 "Crea un incontro nuovo.")
+    entry, err = forge.build(data.kind, data.draft, _ctx(db))
+    if entry is None:
+        raise HTTPException(422, err)
+    messages = [f"{forge.KIND_ONE[data.kind]}: «{entry['name']}» "
+                f"{'modificata' if data.kind in forge.KIND_FEMININE else 'modificato'} nella libreria."]
+    try:
+        LF.aggiorna(db, e, entry, messages[0])
     except LF.VoceNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()

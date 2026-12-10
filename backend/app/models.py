@@ -18,14 +18,17 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D368 (revisione 0078): l'etichetta di una meccanica («Proiettile», «Arma»), per id
               "etichetta",
               # D380 (revisione 0086): un calendario, una lettura dell'orologio della campagna
-              "calendario")
+              "calendario",
+              # D515 (revisione 0126): un preset dei PNG e uno spunto narrativo che i preset pescano per id
+              "preset", "spunto")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
-                   "class_up", "incantesimo", "missione", "evento", "routine")  # D6, D13 (revisione 0053): anche
+                   "class_up", "incantesimo", "missione", "evento", "routine", "ramo")  # D6, D13 (revisione 0053): anche
 # la proposta di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088):
-# l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare
+# l'evento del mondo che un giocatore propone; D381, D390 (revisione 0094): il modello di una routine da approvare;
+# D515 (P-7, revisione 0127): il ramo d'abilità che il Master (o un assistente) propone per una fonte
 _AUTORI_DECISIONE = ("giocatore", "master", "sistema", "modello")
 # Giudizio di compatibilità fra due sfere: Forte, Neutra, Debole, Pericolosa. Il backlash legge D e W (rules.COMPAT_LEVELS).
 _GIUDIZI_SFERA = ("S", "N", "W", "D")
@@ -49,6 +52,9 @@ _SLOT = ("testa", "collo", "spalle", "mantello", "torso", "polsi", "mani", "cint
 # portatore ne possiede una (anche nella borsa). È lo stato in cui una fonte si «detiene»: oggi lo dichiarano solo gli
 # oggetti (app/oggetti.py lo registra in app/concessioni.py); per ogni altra fonte la colonna resta vuota.
 _VALE_SE = ("indossato", "posseduto")
+# D515 (P-5, revisione 0127): un luogo come fonte si detiene vivendoci (`npcs.possedimento_id`) o trovandocisi
+# (`npcs.si_trova_id`, D508); lo dice la concessione, come per un oggetto. Solo `concessione` li ammette.
+_VALE_SE_CONCESSIONE = _VALE_SE + ("vive", "si_trova")
 
 
 # D407 (revisione 0100): le taglie di una creatura (rules.sizes())
@@ -121,6 +127,26 @@ class Invito(Base):
     # L'account nato dall'invito (resta NULL se poi viene eliminato: l'invito resta usato)
     account_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, index=True)
+    ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+
+
+class Rientro(Base):
+    """**Un link di rientro** (D505, revisione 0119): per chi non riesce più a entrare il Master genera un link per
+    un account esistente; chi lo apre sceglie una password nuova ed entra, e le altre sessioni dell'account si
+    chiudono. Nessuna password si detta. Si usa una volta sola e scade (24 ore); un link nuovo per lo stesso account
+    ritira quello ancora aperto. Del segreto si conserva solo l'impronta SHA-256 (app/rientri.py). Date ISO in UTC."""
+    __tablename__ = "rientro"
+    __table_args__ = (
+        CheckConstraint("usato_at IS NULL OR ritirato_at IS NULL", name="stato"),
+        {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    segreto_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    scade_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    usato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
 
 
@@ -203,6 +229,14 @@ class Npc(Base):
     # D496 (revisione 0115): dove sta, per id; facoltativo (un viandante non ne ha)
     possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
                                                         nullable=True, default=None, index=True)
+    # D508 (revisione 0125): dove si trova adesso (in custodia, in arresto…), per id e facoltativo; separato da dove
+    # vive (`possedimento_id`, D496)
+    si_trova_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
+                                                    nullable=True, default=None, index=True)
+    # D508 (revisione 0125): la specie da cui viene un PNG promosso da un esemplare (resta scritta anche quando
+    # nessuna razza ha il suo nome)
+    specie_id: Mapped[int | None] = mapped_column(ForeignKey("creatura.voce_id"), nullable=True, default=None,
+                                                  index=True)
     role: Mapped[str] = mapped_column(String(200), default="")
     trust: Mapped[str] = mapped_column(String(20), default="Neutrale")
     knows: Mapped[str] = mapped_column(Text, default="")
@@ -301,6 +335,12 @@ class Roll(Base):
     secret: Mapped[bool] = mapped_column(Boolean, default=False)
     request_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     created_at: Mapped[str] = mapped_column(String(40), default="")
+    # D499 (revisione 0117): la soglia del tiro, copiata dalla richiesta a cui risponde; vuota = tiro libero (decide il
+    # Master). L'esito si calcola (app/esito_tiro.py), con le rettifiche del Master (`roll_rettifica`)
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D504 (revisione 0120): l'ora del mondo del tiro (il presente del PG, l'orologio per il Master); vuota per quelli
+    # di prima: il registro mostra allora l'ora vera
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class RollRequest(Base):
@@ -313,6 +353,9 @@ class RollRequest(Base):
     status: Mapped[str] = mapped_column(String(10), default="aperta")
     roll_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     created_at: Mapped[str] = mapped_column(String(40), default="")
+    # D499 (revisione 0117): la soglia che il Master chiede e la dichiarazione attesa (sopra/sotto); vuote = non dette
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    call: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
 
 
 class JournalEntry(Base):
@@ -620,6 +663,25 @@ class CalendarioEra(Base):
     all_anno: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+class CalendarioLuna(Base):
+    """**Una luna di un calendario** (D510; revisione 0124), facoltativa: il Master scrive quanto dura il ciclo, in
+    giorni del calendario (`ciclo_giorni`, anche con i decimali), e la fase all'apertura dell'MMO, cioè all'ora zero
+    dell'orologio (`fase_zero`, la frazione del ciclo da 0 a 1: 0 la luna nuova, 0,5 la piena). `fasi` = i nomi delle
+    fasi in ordine dalla luna nuova (vuoto: quelli di partenza, app/calendari.py `FASI_LUNA`). È un dato da leggere:
+    nessun altro pezzo ne dipende (la mappa futura potrà incapsularlo, D510)."""
+    __tablename__ = "calendario_luna"
+    __table_args__ = (UniqueConstraint("calendario_id", "nome"),
+                      CheckConstraint("ciclo_giorni > 0", name="ciclo"),
+                      CheckConstraint("fase_zero >= 0 AND fase_zero < 1", name="fase_zero"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    calendario_id: Mapped[int] = mapped_column(ForeignKey("calendario.voce_id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(40), nullable=False)
+    ciclo_giorni: Mapped[float] = mapped_column(Float, nullable=False)
+    fase_zero: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    fasi: Mapped[list | None] = mapped_column(JSON, nullable=True, default=None)
+
+
 class Formula(Base):
     """Formula come dato (D9, D28): `base + Σ riferimento × moltiplicatore / divisore`. Mai una stringa da interpretare.
     `fonte` = da dove viene la regola, mostrato sulla scheda accanto al valore."""
@@ -696,7 +758,9 @@ class PgRisorsa(Base):
         UniqueConstraint("npc_id", "risorsa_id"),
         UniqueConstraint("creatura_id", "risorsa_id"),
         CheckConstraint(_UN_PORTATORE, name="portatore"),
-        CheckConstraint("massimo IS NULL OR (creatura_id IS NOT NULL AND massimo >= 0)", name="massimo"),
+        # D508 (revisione 0125): anche un PNG (promosso da un esemplare, senza statistiche) tiene il massimo scritto
+        CheckConstraint("massimo IS NULL OR ((creatura_id IS NOT NULL OR npc_id IS NOT NULL) AND massimo >= 0)",
+                        name="massimo"),
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
@@ -1141,6 +1205,8 @@ class Oggetto(ConRarita, Base):
         # D404 (revisione 0099): gli slot per gli incantesimi di un grimorio
         CheckConstraint("slot_incantesimi IS NULL OR slot_incantesimi >= 1", name="slot_incantesimi"),
         CheckConstraint("danno_base IS NULL OR danno_base >= 0", name="danno_base"),  # D456, revisione 0105
+        # D506 (revisione 0121): il numero fisso dell'effetto dell'uso, solo con l'uso
+        CheckConstraint("uso_valore IS NULL OR (uso_id IS NOT NULL AND uso_valore >= 0)", name="uso_valore"),
     )
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -1168,6 +1234,12 @@ class Oggetto(ConRarita, Base):
     # D456 (revisione 0105): il danno base dell'arma («Base 20»), che l'attacco del suo uso legge (formula «arma»);
     # vuoto = dalla rarità dell'oggetto (`rarita.arma_base_min`–`arma_base_max`), e senza rarità quello di chi la usa
     danno_base: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    # D506 (revisione 0121): **l'effetto dell'oggetto**. `uso_valore` = il numero fisso che prende il posto delle
+    # formule degli effetti dell'abilità dell'uso (danno, cura, scudo, risorse, intensità di uno status: «cura 80»);
+    # vuoto = le formule dell'abilità, su chi lo usa. `uso_costo` = usarlo paga i costi dell'abilità; no (il seme) =
+    # costa solo l'azione del turno e, se consuma, la copia
+    uso_valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    uso_costo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     voce: Mapped[Voce] = relationship(lazy="joined")
 
 
@@ -1203,6 +1275,48 @@ class OggettoRequisito(Base):
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), primary_key=True)
     statistica_id: Mapped[int] = mapped_column(ForeignKey("statistica.voce_id"), primary_key=True, index=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+_MODI_PARTE = ("aggiunge", "sostituisce")
+
+
+class OggettoParte(Base):
+    """**Una parte del testo di un oggetto** (D507, revisione 0122): la descrizione della voce è il testo che tutti
+    leggono; una parte si legge solo a una condizione, e allora **si aggiunge** al testo letto fin lì oppure **lo
+    sostituisce** (`modo`). Le parti si leggono in ordine (`ordine`, poi `id`). È del catalogo: tutte le copie della
+    definizione hanno le stesse parti.
+    Le due condizioni (D507): **un'abilità a un grado minimo** (`abilita_id`, `grado_min`; vuoto = 1) di chi legge,
+    oppure **una rivelazione del Master** a un PG, che è una riga della visione sul dato `parte` (app/visione.py,
+    come «Rivela a…» per i PNG). Senza abilità la parte si legge solo per rivelazione. Una riga del Master a «non lo
+    sa» la nega anche a chi ha l'abilità (la visione: il Master vince su tutto). Solo app/oggetto_parti.py la scrive."""
+    __tablename__ = "oggetto_parte"
+    __table_args__ = (
+        CheckConstraint("ordine >= 1", name="ordine"),
+        CheckConstraint(_in("modo", _MODI_PARTE), name="modo"),
+        CheckConstraint("grado_min IS NULL OR (abilita_id IS NOT NULL AND grado_min >= 1)", name="grado_min"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id", ondelete="CASCADE"), index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    testo: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    modo: Mapped[str] = mapped_column(String(12), nullable=False, default="aggiunge", server_default="aggiunge")
+    abilita_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None,
+                                                   index=True)
+    grado_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class PngAlias(Base):
+    """**Un altro nome di un PNG** (D508, revisione 0125): «Merrow» per chi conosce Merren con quel nome. Il nome del
+    PNG (`npcs.name`) è quello che il Master usa; ogni alias è un dato del narrativo della visione (`di_alias_id`):
+    lo conosce chi l'ha avuto rivelato dal Master («Rivela a…») o l'ha saputo da un altro. Tolto il PNG, i suoi alias
+    se ne vanno con lui. Solo app/png_nomi.py la scrive."""
+    __tablename__ = "png_alias"
+    __table_args__ = (UniqueConstraint("npc_id", "nome"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), index=True)
+    nome: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 class OggettoIstanza(Base):
@@ -1880,16 +1994,19 @@ class Concessione(ConRarita, Base):
     **La fonte fuori dal catalogo (D264, revisione 0061)**: chi concede è esattamente uno fra una voce del catalogo
     (`fonte_id`), una missione (`missione_id`, D253: finché una sua partecipazione è aperta) e una sola partecipazione
     di una missione (`partecipazione_id`, D273, revisione 0063: finché è aperta, solo per i suoi titolari) e un
-    evento (`innesco_id`, D385, revisione 0089: mentre dura, a chi dice il suo proprietario). Domani un dungeon avrà
+    evento (`innesco_id`, D385, revisione 0089: mentre dura, a chi dice il suo proprietario), un possedimento
+    (`possedimento_id`) e un rango (`rango_id`) (D515, revisione 0127: le fonti del mondo, app/fonti_mondo.py; le
+    organizzazioni, i tipi di possedimento e i contesti sono voci e stanno in `fonte_id`). Domani un dungeon avrà
     la sua colonna nello stesso vincolo.
     Solo app/concessioni.py la legge e la scrive."""
     __tablename__ = "concessione"
     __table_args__ = (
         CheckConstraint("(fonte_id IS NOT NULL) + (missione_id IS NOT NULL) + (partecipazione_id IS NOT NULL) "
-                        "+ (innesco_id IS NOT NULL) = 1", name="fonte"),
+                        "+ (innesco_id IS NOT NULL) + (possedimento_id IS NOT NULL) + (rango_id IS NOT NULL) = 1",
+                        name="fonte"),
         CheckConstraint("fonte_id <> oggetto_id", name="non_se_stessa"),
         CheckConstraint("limite_consegne IS NULL OR limite_consegne >= 1", name="limite_consegne"),
-        CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE), name="vale_se"),
+        CheckConstraint("vale_se IS NULL OR " + _in("vale_se", _VALE_SE_CONCESSIONE), name="vale_se"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -1900,6 +2017,12 @@ class Concessione(ConRarita, Base):
         ForeignKey("missione_partecipazione.id", ondelete="CASCADE"), nullable=True, default=None, index=True)
     innesco_id: Mapped[int | None] = mapped_column(ForeignKey("innesco.id", ondelete="CASCADE"), nullable=True,
                                                    default=None, index=True)
+    # D515 (P-5, revisione 0127): un possedimento (chi ci vive o ci si trova, `vale_se`) e un rango di
+    # un'organizzazione (chi lo tiene) concedono come ogni fonte
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+    rango_id: Mapped[int | None] = mapped_column(ForeignKey("rango.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
     oggetto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
     vincolata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     parametri: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
@@ -2078,6 +2201,18 @@ class Regola(Base):
     __table_args__ = (CheckConstraint("valore >= 0", name="valore"),)
     chiave: Mapped[str] = mapped_column(String(40), primary_key=True)
     valore: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class FasciaVita(Base):
+    """**Una fascia della vita a parole** (D506, revisione 0121): come legge la vita di un altro chi non la vede in
+    cifre (D371). `soglia` in % del massimo: la fascia vale sopra la sua soglia; quella a 100 vale a vita piena, quella
+    a 0 fino a 1 HP (a 0 HP si è a terra). Le soglie non si ripetono, e ci sono sempre 0 e 100 (app/fasce_vita.py, il
+    solo che la scrive)."""
+    __tablename__ = "fascia_vita"
+    __table_args__ = (CheckConstraint("soglia >= 0 AND soglia <= 100", name="soglia"), {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(60), nullable=False)
+    soglia: Mapped[float] = mapped_column(Float, nullable=False, unique=True)
 
 
 class RegolaCambio(Base):
@@ -2476,6 +2611,7 @@ class MissioneFinale(Base):
         CheckConstraint("(committente_pg_id IS NOT NULL) + (committente_npc_id IS NOT NULL) + committente_mondo <= 1",
                         name="committente"),
         CheckConstraint("scadenza_s IS NULL OR scadenza_s >= 1", name="scadenza_s"),
+        CheckConstraint("exp_pct IS NULL OR exp_pct >= 0", name="exp_pct"),
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2502,6 +2638,9 @@ class MissioneFinale(Base):
     raggiunto_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     apre_missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
                                                          default=None, index=True)
+    # D509 (revisione 0123): l'EXP che il finale dà, intera, a ogni PG che incassa, in % di un livello (15 = 15 punti
+    # della barra); vuota = nessuna. Alla chiusura arriva da sola, con il level up (`ricompense.dai_exp`)
+    exp_pct: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
 
 
 class MissioneCondizione(Base):
@@ -2577,6 +2716,35 @@ class MissioneOfferta(Base):
                                                 nullable=True, default=None, index=True)
 
 
+
+class MissioneOffertaPng(Base):
+    """**Una missione offerta a un PG da parte di un PNG** (D509, revisione 0123): uno stato della missione, «offerta
+    a». Il Master la offre al PG `a_pg_id` a nome del PNG `da_npc_id` (con il nome di allora, `da_nome`), con una nota.
+    Il giocatore la vede fra le «Offerte» con chi la offre: «Accetta» la prende come «Me la prendo» (D280, con i suoi
+    limiti: nasce `partecipazione_id`), «Rifiuta» la toglie dalle sue Offerte e il Master vede il rifiuto; il Master
+    la ritira o la offre di nuovo (una riga nuova: le vecchie restano come storia). Finché è aperta il PG conosce la
+    missione. Non è l'offerta a due lati di D500 (`offerta`) né la condivisione fra giocatori (`missione_offerta`).
+    `ora` = l'ora del mondo dell'offerta. Solo app/missioni.py la scrive."""
+    __tablename__ = "missione_offerta_png"
+    __table_args__ = (
+        CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    missione_id: Mapped[int] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), index=True)
+    a_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
+    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None, index=True)
+    da_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
+    nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
+    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None)
+
+
 class MissioneReport(Base):
     """**Un report al committente** (D279, revisione 0065): il giocatore di `da_pg_id`, che tiene la partecipazione,
     riferisce al PG committente `a_pg_id` di un suo finale come sta andando. Il committente non vede le spunte dal
@@ -2616,8 +2784,8 @@ class Regno(Base):
     moneta (un oggetto) e il baratto (D311: `baratto` vero è una scelta del regno; nessuna moneta e nessun baratto =
     moneta non definita, che vale la corona di Valeria). Popoli, culti (`regno_culto`, D314: il maggioritario emerge
     dalla quota più alta), mercato, cambi, relazioni, seggi e possedimenti stanno nelle loro tabelle. `opportunita` (D291) = il testo che il giocatore legge alla creazione.
-    `chiave` = la chiave stabile con cui i file del generatore dei PNG (`backend/png/preset/luoghi/regni.yaml`)
-    indicano il regno per ciò che è solo loro (nomi, fasce…), come `dio.chiave` per le bozze della Forgia.
+    `chiave` = la chiave stabile con cui il motore dei PNG indica il regno (D289; i preset lo indicano per id,
+    `preset_ambito.regno_id`, D515), come `dio.chiave` per le bozze della Forgia.
 
     **D329–D332 (revisione 0070): la tabella è l'organizzazione.** Regni, party, associazioni e casati sono la stessa
     entità con un **tipo** (`tipo_id`, una voce `tipo_organizzazione` con i suoi flag: app/organizzazioni.py); il nome
@@ -2651,6 +2819,12 @@ class Regno(Base):
     adatto_a: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     colore: Mapped[str] = mapped_column(String(7), nullable=False, default="", server_default="")
     icona: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    # D508 (revisione 0125): la sede (un possedimento) e il regno a cui l'organizzazione appartiene (al più uno), per
+    # id e facoltativi
+    sede_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True),
+                                                nullable=True, default=None, index=True)
+    nel_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)
     voce: Mapped[Voce] = relationship(lazy="joined", foreign_keys=[voce_id])
 
 
@@ -2840,6 +3014,33 @@ class PossedimentoPosizione(Base):
     a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
+class MezzoViaggio(Base):
+    """**Un mezzo di viaggio** (D510; revisione 0124): a piedi, a cavallo, in nave… Un dato del mondo scritto dal
+    Master; le distanze lo indicano per id. Nessuna velocità: le regole non ne hanno."""
+    __tablename__ = "mezzo_viaggio"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nome: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
+
+
+class Distanza(Base):
+    """**Una distanza fra due possedimenti** (D510; revisione 0124), facoltativa: da `da_id` ad `a_id` con il mezzo
+    `mezzo_id` servono `ore` ore. Una riga sola vale anche al ritorno, finché il Master non scrive la riga del ritorno
+    (app/viaggi.py). Un dato da leggere e da proporre: nessun altro pezzo ne dipende (la mappa futura potrà
+    incapsularlo)."""
+    __tablename__ = "distanza"
+    __table_args__ = (UniqueConstraint("da_id", "a_id", "mezzo_id"),
+                      CheckConstraint("da_id <> a_id", name="luoghi"),
+                      CheckConstraint("ore > 0", name="ore"),
+                      {"sqlite_autoincrement": True})
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    da_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    a_id: Mapped[int] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"), index=True)
+    mezzo_id: Mapped[int] = mapped_column(ForeignKey("mezzo_viaggio.id", ondelete="CASCADE"), index=True)
+    ore: Mapped[float] = mapped_column(Float, nullable=False)
+    nota: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+
+
 class Vassallaggio(Base):
     """**Un vassallaggio** (D293, D306): il vassallo (un PG, un PNG o un regno) e il suo signore (uno dei tre), con
     l'inizio e, quando si rompe, la fine sull'orologio. Il contratto (che cosa deve dare, quanto, ogni quanto) sono i
@@ -2943,6 +3144,8 @@ class Rango(Base):
     capo: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
     seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
+    # D508 (revisione 0125): un rango che guida l'organizzazione; possono essere più d'uno (il capo resta uno, D251)
+    guida: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
 class Appartenenza(Base):
@@ -3191,7 +3394,8 @@ class Visione(Base):
     revisione 0083), un legame, un segreto di un legame, una missione, un obiettivo, un finale, una relazione fra regni
     e, dai fatti nel tempo (D382, revisione 0087), un innesco, un seggio (il mandato), un vassallaggio, un evento della
     storia dei regni, un evento della reputazione, una posizione di un possedimento e, da D489 (revisione 0114), un
-    regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti). `campo` vuoto = l'entità
+    regno in sé (`di_regno_id`: conoscerne l'esistenza, per i nascosti) e, da D507 (revisione 0122), una parte del
+    testo di un oggetto (`di_parte_id`) e, da D508 (revisione 0125), un altro nome di un PNG (`di_alias_id`). `campo` vuoto = l'entità
     in sé (nome, presenza). `chiave` (scritta da app/visione.py) rende unica la terna osservatore-dato-campo per
     fonte: SQLite non confronta i NULL nei vincoli di unicità."""
     __tablename__ = "visione"
@@ -3204,7 +3408,7 @@ class Visione(Base):
                         "+ (di_relazione_id IS NOT NULL) + (di_innesco_id IS NOT NULL) + (di_seggio_id IS NOT NULL) "
                         "+ (di_vassallaggio_id IS NOT NULL) + (di_evento_id IS NOT NULL) "
                         "+ (di_reputazione_evento_id IS NOT NULL) + (di_posizione_id IS NOT NULL) "
-                        "+ (di_regno_id IS NOT NULL) = 1", name="dato"),
+                        "+ (di_regno_id IS NOT NULL) + (di_parte_id IS NOT NULL) + (di_alias_id IS NOT NULL) = 1", name="dato"),
         CheckConstraint(_in("campo", _CAMPI_VISIONE), name="campo"),
         CheckConstraint(_in("fonte", _FONTI_VISIONE), name="fonte"),
         CheckConstraint("grado >= 0 AND grado <= 4", name="grado"),
@@ -3255,6 +3459,12 @@ class Visione(Base):
                                                         nullable=True, default=None, index=True)
     # D489 (revisione 0114): il regno in sé (sì/no), per i regni nascosti
     di_regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    # D507 (revisione 0122): una parte del testo di un oggetto (sì/no): il Master la rivela a un PG
+    di_parte_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto_parte.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    # D508 (revisione 0125): un altro nome di un PNG (sì/no): chi lo conosce
+    di_alias_id: Mapped[int | None] = mapped_column(ForeignKey("png_alias.id", ondelete="CASCADE"), nullable=True,
                                                     default=None, index=True)
     campo: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -3475,6 +3685,9 @@ class Ricompensa(Base):
                                                    default=None, index=True)
     incontro_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"), nullable=True,
                                                     default=None, index=True)
+    # D509 (revisione 0123): la partecipazione chiusa da cui viene l'EXP (le novità dicono «dalla missione …»)
+    partecipazione_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     exp_pct: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     oggetto_id: Mapped[int | None] = mapped_column(ForeignKey("oggetto.voce_id"), nullable=True, default=None,
                                                    index=True)
@@ -3576,3 +3789,193 @@ class Novita(Base):
     testo: Mapped[str] = mapped_column(String(300), nullable=False)
     letta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    # D504 (revisione 0120): l'ora del mondo (il presente del PG) a cui è arrivata; vuota per quelle di prima
+    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class RollOggetto(Base):
+    """**Un oggetto allegato a un tiro** (D499, revisione 0117): la copia che il PG possedeva (`istanza_id`, senza
+    chiave: la copia può sparire) della definizione `oggetto_id`, con il bonus (`mod`) e la nota. Il nome si legge dal
+    catalogo, come per titoli e talenti (`roll_titolo`). Solo app/esito_tiro.py la scrive."""
+    __tablename__ = "roll_oggetto"
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), primary_key=True)
+    istanza_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+
+
+class RollRettifica(Base):
+    """**La rettifica del Master su un tiro** (D499, revisione 0117): un bonus o un malus (`mod`) e/o una soglia nuova
+    (`soglia`), con il motivo. Il tiro non si riscrive: il giocatore vede il calcolo di allora, le rettifiche e l'esito
+    che ne viene. Solo app/esito_tiro.py la scrive."""
+    __tablename__ = "roll_rettifica"
+    __table_args__ = ({"sqlite_autoincrement": True},)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    roll_id: Mapped[int] = mapped_column(ForeignKey("rolls.id", ondelete="CASCADE"), index=True)
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
+    mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    motivo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
+
+# D500: un'offerta fra due parti (revisione 0118)
+_LATI_OFFERTA = ("dai", "chiedi")
+
+
+class Offerta(Base):
+    """**Un'offerta fra due parti** (D500, revisione 0118): chi offre (`da_*`: un PG o un PNG) propone a qualcuno
+    (`a_*`: un PG o un PNG) ciò che dà e ciò che chiede in cambio (`offerta_voce`), e facoltativamente una missione da
+    prendere (`missione_id`, per un PG). Il destinatario la accetta (tutto passa insieme, tutto o niente; nasce la
+    partecipazione `partecipazione_id`) o la rifiuta; chi la fa la ritira. Per un PNG decide il Master. La condivisione
+    di una partecipazione fra giocatori resta `missione_offerta` (D267). Solo app/offerte.py la scrive."""
+    __tablename__ = "offerta"
+    __table_args__ = (
+        CheckConstraint(_in("stato", _STATI_OFFERTA), name="stato"),
+        CheckConstraint("(da_pg_id IS NOT NULL) + (da_npc_id IS NOT NULL) = 1", name="da"),
+        CheckConstraint("(a_pg_id IS NOT NULL) + (a_npc_id IS NOT NULL) = 1", name="a"),
+        CheckConstraint("da_pg_id IS NULL OR a_pg_id IS NULL OR da_pg_id <> a_pg_id", name="altro_pg"),
+        CheckConstraint("da_npc_id IS NULL OR a_npc_id IS NULL OR da_npc_id <> a_npc_id", name="altro_npc"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    da_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    da_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                  default=None, index=True)
+    a_pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                default=None, index=True)
+    a_npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="CASCADE"), nullable=True,
+                                                    default=None, index=True)
+    nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    partecipazione_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
+                                                          nullable=True, default=None)
+
+
+class OffertaVoce(Base):
+    """**Una voce di un'offerta** (D500, revisione 0118): un oggetto per definizione e quantità, che chi offre dà
+    (`lato` «dai») o chiede in cambio («chiedi»). All'accettazione si prendono le copie di quella definizione dalla
+    borsa di chi la dà; `dal_catalogo` (solo per un PNG, scritto dal Master) = nasce dal catalogo, come «Dai».
+    Solo app/offerte.py la scrive."""
+    __tablename__ = "offerta_voce"
+    __table_args__ = (
+        CheckConstraint(_in("lato", _LATI_OFFERTA), name="lato"),
+        CheckConstraint("quantita >= 1", name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    offerta_id: Mapped[int] = mapped_column(ForeignKey("offerta.id", ondelete="CASCADE"), index=True)
+    lato: Mapped[str] = mapped_column(String(6), nullable=False)
+    oggetto_id: Mapped[int] = mapped_column(ForeignKey("oggetto.voce_id"), index=True)
+    quantita: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    dal_catalogo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+
+
+# ---------- I preset dei PNG (D515, revisione 0126; studio dei preset, docs/migrazione/STUDIO_PRESET_PNG.md) ----------
+
+_MODI_PEZZO = ("aggiungi", "solo", "togli")
+
+
+class Preset(Base):
+    """**Un preset dei PNG** (D515): una voce del catalogo che compone per id pezzi che esistono già e che si applica
+    a un PNG perché il Master la sceglie o perché il PNG sta nel suo ambito (`preset_ambito`). Un tipo solo (risposta 6):
+    `aspetto_id` è un'etichetta facoltativa (Ruolo, Età, Razza, Regno…), un dato e non un tipo. `eredita_id`: il
+    preset da cui prende tutto (un livello). `dati`: lo strato (scale, testi, atteggiamento, mestiere come testo) e i
+    campi che il motore legge (anni, fascia di livello, longevità, stile dei nomi `nomi`…), nella forma di
+    `app/png/dati.CAMPI_PRESET`. `fonti`: FONTE o PROPOSTA per percorso («rose.vuole», «livello»). Le rose e gli
+    elenchi sono `preset_pezzo`. Solo app/preset.py la scrive."""
+    __tablename__ = "preset"
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    eredita_id: Mapped[int | None] = mapped_column(ForeignKey("preset.voce_id", ondelete="SET NULL"), nullable=True,
+                                                   default=None, index=True)
+    aspetto_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    dati: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    fonti: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    voce: Mapped[Voce] = relationship(foreign_keys=[voce_id], lazy="joined")
+
+
+class PresetPezzo(Base):
+    """**Un pezzo di un preset** (D515): una voce del catalogo che il preset porta a chi ne nasce, per id. Uno
+    **spunto** in un elenco (`elenco`: una rosa come «vuole» o un elenco come «sa»; `modo`: aggiungi, solo, togli, come
+    nei file di prima), un'**abilità** (il mestiere, `elenco` «mestiere», con la fascia di grado da 1 a 10), un oggetto
+    (`quantita_min/max`) o uno status. Le righe di uno stesso `gruppo` sono una tabella di generazione: se ne pescano
+    tante quante dice `dati.gruppi` del preset, con i pesi (`peso`); `probabilita` (0–100): la riga c'è solo con
+    quella probabilità. `ordine`: l'ordine dell'elenco. Solo app/preset.py la scrive."""
+    __tablename__ = "preset_pezzo"
+    __table_args__ = (
+        UniqueConstraint("preset_id", "elenco", "gruppo", "modo", "voce_id"),
+        CheckConstraint(_in("modo", _MODI_PEZZO), name="modo"),
+        CheckConstraint("(grado_min IS NULL OR (grado_min >= 1 AND grado_min <= 10)) AND "
+                        "(grado_max IS NULL OR (grado_max >= 1 AND grado_max <= 10))", name="grado"),
+        CheckConstraint("probabilita IS NULL OR (probabilita >= 0 AND probabilita <= 100)", name="probabilita"),
+        CheckConstraint("peso IS NULL OR peso >= 0", name="peso"),
+        CheckConstraint("(quantita_min IS NULL OR quantita_min >= 0) AND (quantita_max IS NULL OR quantita_max >= 0)",
+                        name="quantita"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    preset_id: Mapped[int] = mapped_column(ForeignKey("preset.voce_id", ondelete="CASCADE"), index=True)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
+    elenco: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
+    modo: Mapped[str] = mapped_column(String(10), nullable=False, default="aggiungi", server_default="aggiungi")
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    gruppo: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    peso: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
+    probabilita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    grado_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    grado_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    quantita_min: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    quantita_max: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+
+
+class PresetAmbito(Base):
+    """**Dove un preset si applica** (D515, studio §2.4): esattamente uno fra una voce del catalogo (una razza, un tipo
+    di possedimento, un altro preset, un contesto, una specie…), un'organizzazione (`regno_id`) e un possedimento. Un
+    preset con più righe si applica quando **tutte** valgono; fra due preset vince quello con più righe. Le righe che
+    indicano un'organizzazione o un possedimento sono dati del mondo (come la concessione di una missione): non
+    viaggiano nell'export del catalogo. Domani una colonna in più per un pezzo della mappa. Solo app/preset.py la
+    scrive."""
+    __tablename__ = "preset_ambito"
+    __table_args__ = (
+        CheckConstraint("(voce_id IS NOT NULL) + (regno_id IS NOT NULL) + (possedimento_id IS NOT NULL) = 1",
+                        name="ambito"),
+        UniqueConstraint("preset_id", "voce_id"),
+        UniqueConstraint("preset_id", "regno_id"),
+        UniqueConstraint("preset_id", "possedimento_id"),
+        {"sqlite_autoincrement": True},
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    preset_id: Mapped[int] = mapped_column(ForeignKey("preset.voce_id", ondelete="CASCADE"), index=True)
+    voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None, index=True)
+    regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="CASCADE"), nullable=True,
+                                                 default=None, index=True)
+    possedimento_id: Mapped[int | None] = mapped_column(ForeignKey("possedimento.id", ondelete="CASCADE"),
+                                                        nullable=True, default=None, index=True)
+
+
+class NpcPreset(Base):
+    """**Da quali preset è nato un PNG** (D515), per id e in ordine di applicazione. Stato del portatore. Solo
+    app/preset.py la scrive."""
+    __tablename__ = "npc_preset"
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), primary_key=True)
+    preset_id: Mapped[int] = mapped_column(ForeignKey("preset.voce_id", ondelete="CASCADE"), primary_key=True,
+                                           index=True)
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class NpcSpunto(Base):
+    """**Gli spunti pescati per un PNG** (D515, risposta 11): il difetto, il tratto, ciò che vuole e teme…, per id,
+    con l'elenco da cui vengono. Il testo della scheda resta quello che il Master riscrive. Solo app/preset.py la
+    scrive."""
+    __tablename__ = "npc_spunto"
+    npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), primary_key=True)
+    elenco: Mapped[str] = mapped_column(String(20), primary_key=True)
+    spunto_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True, index=True)

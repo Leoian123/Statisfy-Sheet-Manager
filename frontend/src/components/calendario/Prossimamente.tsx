@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { calendarioApi, type Calendario as Lettura } from "../../api/calendario";
 import { usePolling } from "../../lib/usePolling";
-import { NOMI_GENERE, fraQuanto } from "../../lib/vistaCalendario";
+import { NOMI_GENERE, fraQuanto, inVista } from "../../lib/vistaCalendario";
 import { InlineError, Loading } from "../Status";
 import { dettaglio } from "./Vista";
 import "../../styles/calendario.css";
@@ -22,7 +22,7 @@ export function Prossimamente({ master, pgId }: { master: boolean; pgId?: number
   usePolling(carica, 30000, [carica]);
 
   const adesso = l?.adesso.secondi ?? 0;
-  const prossime = (l?.voci ?? []).filter((v) => v.quando !== "passato").slice(0, QUANTE);
+  const prossime = inVista(l?.voci ?? [], QUANTE);  // D504: senza le scadenze già raggiunte o scadute
   const pagina = master ? `/master/calendario${pgId != null ? `?pg=${pgId}` : ""}` : `/calendario${pgId != null ? `?pg=${pgId}` : ""}`;
   return (
     <section className="win pl-sec cl-prossime" data-sec="altro" aria-labelledby="cl-pr">
@@ -31,7 +31,13 @@ export function Prossimamente({ master, pgId }: { master: boolean; pgId?: number
         <InlineError message={err} />
         {l == null ? (err ? null : <Loading />) : (
           <>
-            <p className="xs muted" title="L'adesso, sull'orologio della campagna">{l.adesso.testo}</p>
+            {l.pg && l.orologio ? (
+              // D504: il Master che guarda un PG legge al suo presente (D472): si dice di chi è, e l'ora del mondo
+              <p className="xs muted" title="Il presente del PG può stare avanti o indietro rispetto all'orologio del mondo (D468)">
+                Presente di {l.pg.nome}: {l.adesso.testo}
+                {l.orologio.secondi !== l.adesso.secondi && <> · orologio del mondo: {l.orologio.testo}</>}
+              </p>
+            ) : <p className="xs muted" title="L'adesso, sull'orologio della campagna">{l.adesso.testo}</p>}
             {prossime.length ? (
               <ul className="cl-pr-lista">
                 {prossime.map((v) => (

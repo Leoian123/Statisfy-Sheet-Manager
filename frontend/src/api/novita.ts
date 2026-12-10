@@ -10,7 +10,10 @@ export interface Novita {
   ref: string;
   testo: string;
   letta: boolean;
+  /** l'ora vera */
   at: string;
+  /** D504: l'ora del mondo a cui è arrivata (il presente del PG); null per quelle di prima */
+  ora_gioco?: number | null;
 }
 
 export interface NovitaRisposta {

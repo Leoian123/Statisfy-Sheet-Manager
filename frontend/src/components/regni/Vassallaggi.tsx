@@ -9,6 +9,7 @@ import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { SceltaChi, chiDa, useAzione, type Dati } from "./Comuni";
 import { Inneschi } from "./Inneschi";
+import { conferma } from "../../lib/conferma";
 
 export function VassallaggiVista({ dati, onCambiato }: { dati: Dati; onCambiato: () => void }) {
   const [righe, setRighe] = useState<Vassallaggio[] | null>(null);
@@ -49,10 +50,10 @@ export function VassallaggiVista({ dati, onCambiato }: { dati: Dati; onCambiato:
                         : <p className="small muted">Rotto: il contratto non ricorre più{v.contratto.length ? ` (${v.contratto.length} clausole ferme)` : ""}.</p>}
                       <div className="row">
                         {v.in_corso && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Finisce adesso; resta come storia, il contratto si ferma"
-                          onClick={() => { if (window.confirm("Rompere il vassallaggio adesso?")) fai(() => regniApi.rompiVassallaggio(v.id), "Vassallaggio rotto."); }}>Rompi</button>}
+                          onClick={async () => { if (await conferma("Rompere il vassallaggio adesso?")) fai(() => regniApi.rompiVassallaggio(v.id), "Vassallaggio rotto."); }}>Rompi</button>}
                         <span className="spacer" />
                         <button type="button" className="btn danger rg-mini" disabled={busy} title="Per un errore: anche dalla storia"
-                          onClick={() => { if (window.confirm("Eliminare il vassallaggio, anche dalla storia? Per una rottura usa «Rompi».")) fai(() => regniApi.eliminaVassallaggio(v.id), "Vassallaggio eliminato."); }}>Elimina</button>
+                          onClick={async () => { if (await conferma("Eliminare il vassallaggio, anche dalla storia? Per una rottura usa «Rompi».")) fai(() => regniApi.eliminaVassallaggio(v.id), "Vassallaggio eliminato."); }}>Elimina</button>
                       </div>
                     </div>
                   )}

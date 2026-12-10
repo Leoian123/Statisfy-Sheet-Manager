@@ -1,13 +1,12 @@
 ---
 paths:
-  - "backend/png/**"
   - "backend/app/png/**"
+  - "backend/app/preset.py"
 ---
 
 # Generatore dei PNG
 
-- I preset (`backend/png/*.yaml`) sono nati prima del modello a entità. Vanno ripensati su quel modello, in modo che
-  generino anche le abilità di contesto (un capitano della guardia ha l'autodifesa a un livello adatto, o la
-  diplomazia). È uno **studio a sé** (deciso dall'utente l'8/12/2026): non correggere le fasce di livello a pezzi.
-- Razze, regni e luoghi che il generatore produce devono diventare riferimenti per id alle voci del catalogo e ai
-  possedimenti; finché lo studio non è fatto, non aggiungere altri riferimenti per nome.
+- I preset dei PNG sono voci del catalogo (tipi `preset` e `spunto`, D515): niente file YAML. `app/preset.py` è il
+  solo modulo che li scrive (più l'import del catalogo); il motore li legge da `preset.per_motore`.
+- Il PNG nato riceve per id (razza, preset, spunti, abilità del mestiere): non aggiungere riferimenti per nome.
+- I numeri del generatore sono le regole `png_…` (`regole.NUMERI_PNG`): si cambiano come dati, non nel codice.

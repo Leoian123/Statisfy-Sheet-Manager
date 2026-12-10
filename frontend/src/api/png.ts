@@ -6,7 +6,10 @@ import type { Npc } from "./types";
 export type Atteggiamento = "ostile" | "diffidente" | "indifferente" | "interessato" | "ben_disposto";
 export type Dettaglio = "comparsa" | "scheda" | "completa";
 
-/** Strati di un PNG: ruolo → età → razza → luogo → ritocchi. */
+/** Strati di un PNG: ruolo → età → razza → luogo → ritocchi. D515 (P-6): ogni strato si indica **per id**
+ *  (`ruolo_id`, `eta_id`: un preset; `razza_id`; `regno_id`: l'organizzazione; `insediamento_id`: il tipo di
+ *  possedimento; `zona_id`: il possedimento di una zona scritta); la chiave accanto (`ruolo`, `zona`…) è il segno con
+ *  cui il motore e la Forgia lo leggono ancora. Il server fa vincere l'id. */
 export interface Strati {
   ruolo: string;
   eta: string;
@@ -14,6 +17,12 @@ export interface Strati {
   regno?: string;
   insediamento?: string;
   zona?: string;
+  ruolo_id?: number | null;
+  eta_id?: number | null;
+  razza_id?: number | null;
+  regno_id?: number | null;
+  insediamento_id?: number | null;
+  zona_id?: number | null;
   ritocchi: string[];
 }
 
@@ -92,13 +101,16 @@ export interface Comparsa {
   tratto: string; difetto: string; atteggiamento: Atteggiamento; voce: string; provenienza: Scheda["provenienza"];
 }
 
+/** Uno strato fra cui scegliere, per id (D515, P-6): `chiave` = il segno del motore, `nome` = come si legge. */
+export interface StratoScelta { id: number | null; chiave: string; nome: string; descrizione?: string | null; eredita_id?: number | null; preset_id?: number | null }
+
 export interface Catalogo {
-  ruoli: { nome: string; descrizione: string | null; eredita: string | null }[];
-  eta: { nome: string; descrizione: string | null }[];
-  razze: { nome: string; descrizione: string | null }[];
-  regni: { nome: string; titolo: string | null }[];
-  insediamenti: string[];
-  zone: { nome: string; titolo: string | null; regno: string; insediamento: string }[];
+  ruoli: StratoScelta[];
+  eta: StratoScelta[];
+  razze: StratoScelta[];
+  regni: StratoScelta[];
+  insediamenti: StratoScelta[];
+  zone: (StratoScelta & { regno: string; insediamento: string })[];
   modello_numeri: string;
 }
 
@@ -136,8 +148,10 @@ export const pngApi = {
   catalogo: () => request<Catalogo>("GET", "/png/catalogo"),
   componi: (s: Strati) => request<Composizione>("POST", "/png/componi", strati({
     ruolo: s.ruolo, eta: s.eta, razza: s.razza, regno: s.regno, insediamento: s.insediamento, zona: s.zona, ritocchi: s.ritocchi,
+    ruolo_id: s.ruolo_id, eta_id: s.eta_id, razza_id: s.razza_id, regno_id: s.regno_id, insediamento_id: s.insediamento_id, zona_id: s.zona_id,
   })),
-  confronta: (ruolo: string) => request<Confronto>("GET", `/png/confronta/${encodeURIComponent(ruolo)}`),
+  /** Le varianti di razza di un ruolo (un preset, per id). */
+  confronta: (ruoloId: number) => request<Confronto>("GET", `/png/confronta/${ruoloId}`),
   nuovo: (b: Bozza, opts: { salva?: boolean; ritratto?: Ritratto } = {}) => {
     const { livello, genere, nome, ...resto } = b;
     return request<NuovoOut>("POST", "/png/nuovo", {
@@ -146,11 +160,11 @@ export const pngApi = {
       ...(genere ? { genere } : {}), ...opts,
     });
   },
-  /** `ruoli`: i ruoli fra cui pescare (vuoto = quelli soliti di una scena: cittadini, contadini, guardie…). */
-  comparse: (luogo: Partial<Strati>, quante: number, salva = false, seme?: number, ruoli?: string[]) =>
+  /** `ruoliId`: i ruoli fra cui pescare, per id (vuoto = quelli soliti di una scena: cittadini, contadini, guardie…). */
+  comparse: (luogo: Partial<Strati>, quante: number, salva = false, seme?: number, ruoliId?: number[]) =>
     request<{ comparse: Comparsa[]; seme: number; avvisi: string[]; npc?: Npc[] }>("POST", "/png/comparse",
-      { ...strati({ regno: luogo.regno, insediamento: luogo.insediamento, zona: luogo.zona }), quante, salva, ...(seme ? { seme } : {}),
-        ...(ruoli?.length ? { ruoli } : {}) }),
+      { ...strati({ zona_id: luogo.zona_id, regno_id: luogo.regno_id, insediamento_id: luogo.insediamento_id }), quante, salva, ...(seme ? { seme } : {}),
+        ...(ruoliId?.length ? { ruoli_id: ruoliId } : {}) }),
   schede: () => request<Npc[]>("GET", "/png/schede"),
   /** D496: PNG, persone segnaposto, legami e membri in una richiesta; tutto o niente; `prova` non salva. */
   creaInBlocco: (corpo: Record<string, unknown>) => request<CreaInBloccoEsito>("POST", "/png/in-blocco", corpo),
@@ -158,7 +172,15 @@ export const pngApi = {
   /** D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. */
   inBlocco: (ids: number[], campi: { luogo?: string; fiducia?: string; possedimento_id?: number | null }) => request<{ cambiati: number; nomi: string[]; testo: string }>("PATCH", "/png/schede/in-blocco", { ids, campi }),
   ritocca: (id: number, campi: Record<string, unknown>, extra: { nome?: string; livello?: number; possedimento_id?: number | null } = {}) =>
-    request<{ npc: Npc; errori: Nota[]; avvisi: Nota[] }>("PATCH", `/png/schede/${id}`, { campi, ...extra }),
+    request<{ npc: Npc; errori: Nota[]; avvisi: Nota[]; note: string[] }>("PATCH", `/png/schede/${id}`, { campi, ...extra }),
+  /** D508: dove si trova adesso (un possedimento, o null), separato da «Vive a». */
+  siTrova: (id: number, possedimento_id: number | null) => request<{ npc: Npc; note: string[] }>("PUT", `/png/schede/${id}/si-trova`, { possedimento_id }),
+  /** D508: un altro nome; parte nascosto ai giocatori e si rivela con «Rivela a…». */
+  aggiungiAlias: (id: number, nome: string) => request<{ npc: Npc; alias: { id: number; nome: string } }>("POST", `/png/schede/${id}/alias`, { nome }),
+  togliAlias: (aliasId: number) => request<{ npc: Npc }>("DELETE", `/png/alias/${aliasId}`),
+  /** D508: un esemplare diventa un PNG dell'archivio, con tutto ciò che ha. */
+  daEsemplare: (esemplareId: number, nome?: string) =>
+    request<{ npc: Npc; note: string[] }>("POST", `/png/da-esemplare/${esemplareId}`, nome ? { nome } : {}),
   combattimento: (id: number) => request<Combattimento>("GET", `/png/schede/${id}/combattimento`),
   promuovi: (id: number) => request<{ npc: Npc; avvisi: string[] }>("POST", `/png/schede/${id}/promuovi`),
   aggiorna: (id: number, ev: { giorno?: number; affinita?: number; motivo?: string; memoria?: string[]; legami?: string[]; morto?: string;
@@ -180,6 +202,9 @@ export interface CreaInBloccoEsito {
 export interface Vocabolario {
   ruoli: string[]; eta: string[]; razze: string[]; regni: string[]; insediamenti: string[];
   zone: { zona: string; nome?: string | null }[];
+  /** D515: gli stessi strati per id. */
+  strati_id?: { ruoli: { chiave: string; ruolo_id: number }[]; eta: { chiave: string; eta_id: number }[];
+                razze: { chiave: string; razza_id: number | null }[]; regni: { chiave: string; regno_id: number | null }[] };
   tipi_legame: { tipo: string; nome: string }[];
   organizzazioni: { organizzazione_id: number; key: string; nome: string; ranghi: { rango_id: number; nome: string }[] }[];
   possedimenti: { possedimento_id: number; key: string; nome: string }[];

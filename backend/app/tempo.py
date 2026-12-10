@@ -282,7 +282,9 @@ def avanza_tempo(db: Session, portatori: list[Character | Npc | CreaturaIstanza]
     adesso = ora_di_gioco(db)
     for p in portatori:
         vivi(db, p)
-    out = _avanza(db, portatori, secondi, contesto_id)
+    from . import fonti_mondo  # D515: chi vive questo tempo è nell'attività, e il contesto concede (se lo dice)
+    with fonti_mondo.in_attivita(db, portatori, contesto_id):
+        out = _avanza(db, portatori, secondi, contesto_id)
     for p in portatori:
         riga = _riga(db, p)
         if riga is not None:

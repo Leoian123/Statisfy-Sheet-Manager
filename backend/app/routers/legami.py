@@ -237,6 +237,7 @@ class Ctx:
         self.org = {r.voce_id: r for r in db.scalars(select(Regno)).unique()}
         self.pos = {p.id: p for p in db.scalars(select(Possedimento))}
         self._ignoti: dict[int, dict[int, str]] = {}
+        self._nomi: dict = {}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
         self.imp = impostazioni(db)
@@ -247,6 +248,16 @@ class Ctx:
         if viewer not in self._lettori:
             self._lettori[viewer] = V.Lettore(self.db, self.pg.get(viewer) or self.db.get(Character, viewer))
         return self._lettori[viewer]
+
+    def nome_png(self, n: Npc, viewer: int | None) -> str:
+        """D508: il nome del PNG come lo vede chi guarda (app/png_nomi.py): il Master tutti i nomi, il PG quelli che
+        conosce, «Merrow (Merren)»."""
+        from .. import png_nomi
+        k = ("nomi", viewer)
+        if k not in self._nomi:
+            self._nomi[k] = (png_nomi.Nomi(self.db, master=True) if viewer is None
+                             else png_nomi.Nomi(self.db, self.pg.get(viewer) or self.db.get(Character, viewer)))
+        return self._nomi[k](n)
 
     def ignoti(self, viewer: int | None) -> dict[int, str]:
         """D489: i regni nascosti che il PG che guarda non conosce (al Master nessuno): nella mappa sono «????»."""
@@ -344,7 +355,7 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
         # la morte di un PNG la sa il Master: ai giocatori non la dice la mappa
         morto = viewer is None and isinstance(vivo, dict) and any(isinstance(s, dict) and s.get("vivo") is False for s in vivo.values())
         g = gettone(n)
-        out = {"key": key, "tipo": "png", "id": i, "nome": n.name, "sotto": sotto, "mio": False, "morto": morto,
+        out = {"key": key, "tipo": "png", "id": i, "nome": ctx.nome_png(n, viewer), "sotto": sotto, "mio": False, "morto": morto,
                "gettone": g[0] if g else None}
         if viewer is None:
             out["alias"] = [{"id": p.id, "nome": p.nome, "scritta_da": ctx.pg[p.char_id].name if p.char_id in ctx.pg else "Master"}

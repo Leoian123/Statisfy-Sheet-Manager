@@ -29,10 +29,15 @@ Le regole:
   livello di differenza aggiunge o toglie `exp_per_livello` (seed 1), fra `exp_minimo` (0) e `exp_massimo` (10); un
   bersaglio inerme o inattivo vale `exp_inermi_fattore` (0,5); dal livello `exp_scalino1_livello` (10) ogni guadagno
   vale `exp_scalino1_fattore` (0,5), dal livello `exp_scalino2_livello` (50) `exp_scalino2_fattore` (0,25); un nemico
-  fuggito vale `exp_fuggiti_fattore` (0,5, D430). Li legge `exp` e li usa `rules.exp_gain`.
+  fuggito vale `exp_fuggiti_fattore` (D506: 0, chi fugge non dà EXP; era 0,5 con D430). Li legge `exp` e li usa
+  `rules.exp_gain`.
 - `fusione_fonti_base` (seed 2, D446): quante fonti fonde un personaggio senza la capacità «fusione_ampia».
-- `stato_grave_sotto` (seed 50, D371): la vita vista a parole (chi non la vede esatta) dice «Gravemente ferito» fino a
-  questa percentuale del massimo, «Ferito» sopra; «Illeso» al massimo, «A terra» a zero (`engine.stato_vita`).
+- La vita vista a parole (D371) non è più la regola `stato_grave_sotto`: sono le fasce del Master (D506, revisione
+  0121, app/fasce_vita.py).
+- `esponente_rarita` (seed 3, D506): il moltiplicatore delle creature di ogni rarità è grado ^ esponente. Cambiarlo
+  riscrive `molt_creatura` di tutta la scala (app/rarita.py, `applica_esponente`): un punto solo.
+- **Il bilanciamento** (D506): le regole di `BILANCIAMENTO` stanno nella scheda «Bilanciamento» delle regole del
+  Master (`gruppo`), con le fasce della vita.
 - **Le costanti diventate dati (D461, revisione 0106)**: `turno_secondi` (6), i valori del motore per chi non li
   scrive (`motore_precisione` 75, `motore_evasione` 10, `motore_critico` 5, `motore_blocco`, `motore_difesa`,
   `motore_difesa_magica` 0, `motore_molt_fisico`, `motore_molt_magico` 1, `motore_iniziativa` 10, `motore_arma_min` e
@@ -54,7 +59,7 @@ RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
 PREFISSO_CRESCITA = "crescita_"
 PREFISSO_VISIONE = "visione_partenza_"
-STATO_GRAVE_SOTTO = "stato_grave_sotto"
+ESPONENTE_RARITA = "esponente_rarita"  # D506
 LEGAME_PARTENZA = "legame_partenza"  # D377
 INTENSITA_PARTENZA = "intensita_partenza"  # D443: l'intensità di una concessione che non la dice
 FUSIONE_FONTI_BASE = "fusione_fonti_base"  # D446: quante fonti fonde chi non ha una capacità che ne conceda di più
@@ -75,7 +80,7 @@ MAGIA_DIVISORE = {"magia_divisore_base": 100.0, "magia_divisore_passo": 10.0, "m
 # D408: i numeri dell'EXP (Progressione_Personaggio_Completo.txt, Sezione 2). Gli stessi della revisione 0100
 EXP = {"exp_pari_livello": 2.0, "exp_per_livello": 1.0, "exp_minimo": 0.0, "exp_massimo": 10.0,
        "exp_inermi_fattore": 0.5, "exp_scalino1_livello": 10.0, "exp_scalino1_fattore": 0.5,
-       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.5}
+       "exp_scalino2_livello": 50.0, "exp_scalino2_fattore": 0.25, "exp_fuggiti_fattore": 0.0}
 _NOMI_EXP = {
     "exp_pari_livello": ("EXP: nemico di pari livello", "Quanta EXP (in % del livello) dà un nemico del proprio livello."),
     "exp_per_livello": ("EXP: per livello di differenza",
@@ -87,8 +92,92 @@ _NOMI_EXP = {
     "exp_scalino1_fattore": ("EXP: primo scalino, fattore", "Quanto vale ogni guadagno dal primo scalino."),
     "exp_scalino2_livello": ("EXP: secondo scalino, dal livello", "Da questo livello del PG ogni guadagno è ridotto di più."),
     "exp_scalino2_fattore": ("EXP: secondo scalino, fattore", "Quanto vale ogni guadagno dal secondo scalino."),
-    # D430 (l'autore, 05/12): chi fugge dà una parte dell'EXP
-    "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP."),
+    # D430 (l'autore, 05/12): chi fugge dà una parte dell'EXP; D506 (8/12): chi fugge non dà EXP, il seme è 0
+    "exp_fuggiti_fattore": ("EXP: nemici fuggiti", "Un nemico che fugge dallo scontro vale questa parte dell'EXP "
+                                                   "(D506: 0, chi fugge non dà EXP; catturato o arreso vale come "
+                                                   "abbattuto)."),
+}
+# D515 (studio dei preset dei PNG, risposta 5): i numeri del generatore dei PNG che erano in backend/png/regole.yaml
+# (FONTE o PROPOSTA), con il valore di oggi. {chiave: (seed, min, max, nome, descrizione, sì/no)}. Le affinità sotto
+# zero si scrivono come distanza da zero (una regola non è mai negativa): «parte da −1» è 1. Le legge app/preset.py
+# (`regole_png`), che le rimette nella forma che il motore dei PNG conosce.
+NUMERI_PNG: dict[str, tuple] = {
+    "png_modello_personaggio": (0.0, 0.0, 1.0, "PNG: numeri dal modello «personaggio»",
+                                "Sì: Vita e danno di un PNG vengono dalle statistiche, come un personaggio di pari "
+                                "livello. No: da creatura Comune del suo livello (Combat, «Rarità dell'incontro»)", True),
+    "png_nessuno_combatte": (0.0, 0.0, 1.0, "PNG: combatte anche senza addestramento",
+                             "No: chi non ha addestramento scappa, grida, si arrende (Sistema_PNG §3)", True),
+    "png_danno_improvvisato": (0.5, 0.0, 100.0, "PNG: danno con addestramento improvvisato",
+                               "Quanto si moltiplica il danno di un PNG che combatte con ciò che ha (un forcone)", False),
+    "png_danno_addestrato": (1.0, 0.0, 100.0, "PNG: danno con addestramento",
+                             "Quanto si moltiplica il danno di un PNG addestrato", False),
+    "png_danno_veterano": (1.0, 0.0, 100.0, "PNG: danno del veterano",
+                           "Quanto si moltiplica il danno di un PNG veterano", False),
+    "png_veterano_abilita_min": (1.0, 0.0, 100.0, "PNG: abilità del veterano, almeno",
+                                 "Quante abilità di combattimento ha almeno un veterano (dal gruppo «Abilità» del "
+                                 "preset «Veterano»)", False),
+    "png_veterano_abilita_max": (2.0, 0.0, 100.0, "PNG: abilità del veterano, al più",
+                                 "Quante abilità di combattimento ha al più un veterano", False),
+    "png_profilo_bassa": (0.6, 0.0, 100.0, "PNG: statistica bassa",
+                          "Quanto si moltiplica una statistica «bassa» del profilo rispetto al valore automatico di "
+                          "un personaggio di pari livello", False),
+    "png_profilo_media": (1.0, 0.0, 100.0, "PNG: statistica media",
+                          "Quanto si moltiplica una statistica «media» del profilo", False),
+    "png_profilo_alta": (1.5, 0.0, 100.0, "PNG: statistica alta",
+                         "Quanto si moltiplica una statistica «alta» del profilo", False),
+    "png_longevita_umana": (1.0, 0.01, 1000.0, "PNG: longevità umana",
+                            "Anni veri = anni apparenti × questo numero, per una razza di longevità umana", False),
+    "png_longevita_lunga": (2.0, 0.01, 1000.0, "PNG: longevità lunga",
+                            "Anni veri = anni apparenti × questo numero, per una razza longeva", False),
+    "png_longevita_lunghissima": (5.0, 0.01, 1000.0, "PNG: longevità lunghissima",
+                                  "Anni veri = anni apparenti × questo numero, per una razza longevissima", False),
+    "png_anni_massimi": (90.0, 1.0, 10000.0, "PNG: anni apparenti al più",
+                         "Il tetto degli anni apparenti di un anziano, per pescarne l'età", False),
+    "png_gente_comune_max": (99.0, 1.0, 10000.0, "PNG: livello massimo della gente comune",
+                             "Oltre questo livello un PNG non è gente comune (Sistema_PNG §2: 1–99)", False),
+    "png_terzo_alto_vuole_motivo": (1.0, 0.0, 1.0, "PNG: il terzo alto della fascia vuole un motivo",
+                                    "Sì: un livello nel terzo alto della fascia del ruolo chiede un motivo scritto",
+                                    True),
+    **{f"png_primo_contatto_{k}": (v, 0.0, 100.0, f"PNG: primo contatto {k.replace('_', ' ')}",
+                                   f"Su cento PNG al primo contatto, quanti sono {k.replace('_', ' ')} (Taratura §3)",
+                                   False)
+       for k, v in (("ostile", 10.0), ("diffidente", 30.0), ("indifferente", 35.0), ("interessato", 20.0),
+                    ("ben_disposto", 5.0))},
+    "png_tetto_atteggiamento": (50.0, 0.0, 100.0, "PNG: tetto di un atteggiamento",
+                                "Nessun ruolo porta la frequenza di un atteggiamento oltre questa percentuale", False),
+    "png_scena_ben_disposti_max": (1.0, 0.0, 100.0, "PNG: ben disposti in una scena affollata",
+                                   "Quanti PNG ben disposti al più in una scena affollata (Taratura §3)", False),
+    "png_scena_da_quanti_png": (3.0, 1.0, 100.0, "PNG: da quanti PNG una scena è affollata",
+                                "Da quanti PNG in scena vale il tetto dei ben disposti (Taratura §3)", False),
+    "png_affinita_scala": (10.0, 1.0, 1000.0, "PNG: scala dell'affinità",
+                           "L'affinità di un PNG va da meno questo numero a più questo numero (Status Sociale §3)",
+                           False),
+    "png_affinita_iniziale_normale": (1.0, 0.0, 1000.0, "PNG: affinità iniziale, sotto zero",
+                                      "Un PNG parte da meno questo numero di affinità verso un forestiero (Taratura "
+                                      "§4)", False),
+    "png_affinita_iniziale_malvisti": (2.0, 0.0, 1000.0, "PNG: affinità iniziale dove i forestieri sono malvisti",
+                                       "Dove i forestieri sono malvisti un PNG parte da meno questo numero (Taratura "
+                                       "§4)", False),
+    "png_affinita_max_interazione": (1.0, 0.0, 1000.0, "PNG: affinità al più per interazione",
+                                     "Quanta affinità guadagna al più un'interazione (Taratura §4)", False),
+    "png_affinita_max_giorno": (1.0, 0.0, 1000.0, "PNG: affinità al più per giorno",
+                                "Quanta affinità guadagna al più un PNG in un giorno di gioco (Taratura §4)", False),
+    "png_affinita_eccezione_min": (2.0, 0.0, 1000.0, "PNG: eccezione dell'affinità, almeno",
+                                   "Una vita salvata o un debito enorme estinto vale almeno tanto, una volta sola "
+                                   "(Taratura §4)", False),
+    "png_affinita_eccezione_max": (3.0, 0.0, 1000.0, "PNG: eccezione dell'affinità, al più",
+                                   "Una vita salvata o un debito enorme estinto vale al più tanto (Taratura §4)",
+                                   False),
+    "png_affinita_perdita": (2.0, 0.0, 1000.0, "PNG: quanto vale una perdita d'affinità",
+                             "Una perdita d'affinità si moltiplica per questo numero, ed è immediata (Taratura §4)",
+                             False),
+    "png_affinita_prima_impressione": (3.0, 0.0, 1000.0, "PNG: quanto vale la prima impressione",
+                                       "La prima impressione si moltiplica per questo numero (Taratura §4)", False),
+    **{f"png_conta_{k.replace(' ', '_')}": (v, 0.0, 1000.0, f"PNG: quanto conta {k}",
+                                            f"Il peso di un PNG «{k}» nel suo gruppo (Status Sociale §3, "
+                                            "«Propagazione»)", False)
+       for k, v in (("capo", 3.0), ("rispettato", 2.0), ("qualunque", 1.0), ("nuovo arrivato", 0.5),
+                    ("caduto in disgrazia", 0.25))},
 }
 # D410 (TRIZ C2, revisione 0101): i numeri del gioco che erano ancora scritti nel codice. {chiave: (seed, min, max,
 # nome, descrizione)}; il seed è il valore di prima, così niente cambia finché il Master non li tocca.
@@ -265,10 +354,11 @@ REGOLE: dict[str, dict] = {
     LEGAME_SOGLIA: {
         "seed": 80.0, "min": 0.0, "max": 100.0, "nome": "Legame: soglia oltre il controllo",
         "descrizione": "Un pet con il legame sopra questa soglia non conta nel controllo del padrone (D353, D375)."},
-    STATO_GRAVE_SOTTO: {
-        "seed": 50.0, "min": 1.0, "max": 99.0, "nome": "Vita a parole: gravemente ferito sotto il",
-        "descrizione": "Chi non vede esatta la vita di qualcuno la legge a parole: «Gravemente ferito» fino a questa "
-                       "percentuale del massimo, «Ferito» sopra, «Illeso» al massimo, «A terra» a zero (D371)."},
+    ESPONENTE_RARITA: {
+        "seed": 3.0, "min": 0.0, "max": 10.0, "nome": "Rarità: esponente delle creature",
+        "descrizione": "Il moltiplicatore delle creature di una rarità è il suo grado nella scala elevato a questo "
+                       "numero (3: Comune ×1, Non comune ×8, Raro ×27…). Moltiplica vita, danno ed EXP delle "
+                       "creature. Cambiarlo riscrive il moltiplicatore di tutta la scala (D506)."},
     **{f"{PREFISSO_BACKLASH}peso_{k}": {
         "seed": v, "min": 0.0, "max": 100.0, "nome": f"Backlash: peso del fattore «{_NOMI_PESI[k]}»",
         "descrizione": f"Quanti punti di rischio di backlash dà {_NOMI_PESI[k]} (D391). Con 0 il fattore non conta."}
@@ -326,6 +416,9 @@ REGOLE: dict[str, dict] = {
         "descrizione": "Un PG che vive più di questi giorni di gioco davanti alla frontiera (il presente più indietro "
                        "fra chi conta) riceve da sé lo status «Fermo nel tempo» (D471). Con 0 lo ferma solo il "
                        "Master."},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D515).",
+           **({"si_no": True} if si_no else {})}
+       for k, (v, mn, mx, nome, descr, si_no) in NUMERI_PNG.items()},
 }
 
 
@@ -434,6 +527,9 @@ def imposta(db: Session, chiave: str, v, utente_id: int | None = None) -> float:
     if prima != float(v):
         _traccia(db, chiave, prima, float(v), utente_id)
     db.flush()
+    if chiave == ESPONENTE_RARITA and prima != float(v):  # D506: un punto solo per tutta la scala
+        from . import rarita  # import locale: rarita legge il quadro, che dipende dalle regole
+        rarita.applica_esponente(db, float(v))
     return float(v)
 
 
@@ -477,6 +573,12 @@ def semina(db: Session) -> int:
     return len(nuove)
 
 
+def png(db: Session) -> dict[str, float]:
+    """I numeri del generatore dei PNG (D515, `NUMERI_PNG`) che valgono adesso: quelli scritti, il seme per gli altri."""
+    scritte = dict(db.execute(select(Regola.chiave, Regola.valore).where(Regola.chiave.in_(NUMERI_PNG))).all())
+    return {k: float(scritte.get(k, v[0])) for k, v in NUMERI_PNG.items()}
+
+
 def backlash(db: Session) -> dict:
     """I numeri del backlash (D391) come li riceve `rules.backlash_fattori` / `rules.backlash_esito`: {pesi {scarto,
     sfera_pura, coppia_pericolosa, coppia_debole}, pct_per_punto, molt_livello, base (`richiesto` o `grado`), fasce
@@ -511,20 +613,23 @@ def exp(db: Session) -> dict[str, float]:
     return {k.removeprefix("exp_"): float(scritte.get(k, v)) for k, v in EXP.items()}
 
 
-def stato_grave_sotto(db: Session) -> float:
-    """La percentuale della vita fino a cui la vita a parole dice «Gravemente ferito» (D371)."""
-    return valore(db, STATO_GRAVE_SOTTO)
-
-
 def visione_partenza(db: Session, campo: str) -> int:
     """Il grado di partenza della visione su un campo di un altro portatore (`""` = il portatore in sé; D371)."""
     return int(valore(db, PREFISSO_VISIONE + (campo or "entita")))
 
 
+# D506: le regole della scheda «Bilanciamento»: la rarità delle creature, i numeri del combattimento e dell'EXP
+BILANCIAMENTO = frozenset((
+    ESPONENTE_RARITA, "colpire_minimo", "colpire_massimo", "critico_moltiplicatore", "incantesimo_danno_min",
+    "incantesimo_danno_max", "creatura_danno_base", "creatura_danno_per_livello", "creatura_vita_base",
+    "creatura_vita_per_livello", "taglia_fragile", "taglia_normale", "taglia_robusta", *EXP))
+
+
 def _out(k: str, d: Mapping, scritte: Mapping) -> dict:
     return {"chiave": k, "nome": d["nome"], "descrizione": d["descrizione"],
             "valore": float(scritte.get(k, d["seed"])), "seed": d["seed"], "min": d["min"], "max": d["max"],
-            "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None}
+            "si_no": bool(d.get("si_no")), "scala": list(d["scala"]) if d.get("scala") else None,
+            "gruppo": "bilanciamento" if k in BILANCIAMENTO else None}
 
 
 def tutte(db: Session) -> list[dict]:

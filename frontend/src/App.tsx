@@ -3,11 +3,13 @@ import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AppDataProvider, useAppData } from "./auth/AppData";
 import { ToastProvider } from "./components/Toast";
+import { Conferme } from "./components/Conferme";
 import { Loading, SysMsg } from "./components/Status";
 import { Win } from "./components/Win";
 import { AppShell, useCurrentCharId } from "./layout/AppShell";
 import { Login } from "./pages/Login";
 import { Invito, InvitoGiaDentro } from "./pages/Invito";
+import { Rientro } from "./pages/Rientro";
 import { Scheda } from "./pages/Scheda";
 import { Crea } from "./pages/Crea";
 import { LevelUp } from "./pages/LevelUp";
@@ -38,6 +40,7 @@ export function App() {
     <AuthProvider>
       <ToastProvider>
         <Gate />
+        <Conferme />
       </ToastProvider>
     </AuthProvider>
   );
@@ -51,6 +54,7 @@ function Gate() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/invito/:token" element={<Invito />} />
+        <Route path="/rientro/:token" element={<Rientro />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -60,6 +64,7 @@ function Gate() {
     <AppDataProvider key={user.id}>
       <Routes>
         <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/rientro/:token" element={<Rientro />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="/personaggi/:id" element={<Scheda />} />

@@ -60,9 +60,9 @@ export function segnaModifiche(chiave: string, sporco: boolean): void {
 export const ciSonoModifiche = () => sporchi.size > 0;
 
 /** Prima di cambiare voce: vero se si può andare (nessuna modifica, oppure chi usa conferma). La bozza resta. */
-export function puoiLasciare(conferma: (testo: string) => boolean): boolean {
+export async function puoiLasciare(conferma: (testo: string) => boolean | Promise<boolean>): Promise<boolean> {
   if (!ciSonoModifiche()) return true;
-  const ok = conferma("Ci sono modifiche non salvate. Lasciarle? Restano come bozza in questo browser: riaprendo la voce si ripropongono.");
+  const ok = await conferma("Ci sono modifiche non salvate. Lasciarle? Restano come bozza in questo browser: riaprendo la voce si ripropongono.");
   if (ok) sporchi.clear();
   return ok;
 }

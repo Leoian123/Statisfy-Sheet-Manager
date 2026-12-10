@@ -11,6 +11,7 @@ import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { Riga, useAzione, type Dati } from "./Comuni";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
+import { conferma } from "../../lib/conferma";
 
 type Modulo = { classe: string; regno: string; testo: string };
 const VUOTO: Modulo = { classe: "", regno: "", testo: "" };
@@ -43,7 +44,7 @@ export function AllaCreazioneVista({ dati, onApri, onCambiato }: { dati: Dati; o
     return !!esito;
   };
   const togli = async (a: AvvisoMaster) => {
-    if (!window.confirm(`Togliere l'avviso «${combinazione(a)}»?`)) return;
+    if (!await conferma(`Togliere l'avviso «${combinazione(a)}»?`)) return;
     if (await run(() => avvisiApi.togli(a.id).then(() => true))) { toast("REGNI", ["Avviso tolto."]); ricarica(); }
   };
 

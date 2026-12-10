@@ -14,7 +14,8 @@ import { ErrorBox, InlineError, Loading } from "../components/Status";
 import { TipRow } from "../components/TipRow";
 import { useToast } from "../components/Toast";
 import { DiceTray, useDiceSound, useFastRoll, type DiceTrayHandle, type ThrowOpts } from "../components/DiceTray";
-import { CritChip, RollLog, RollResult } from "../components/RollViews";
+import { CritChip, EsitoChip, RollLog, RollResult } from "../components/RollViews";
+import { esitoTesto } from "../lib/calcoloTiro";
 import { CallPicker } from "../components/CallPicker";
 import { usePolling } from "../lib/usePolling";
 import { quickAsks } from "../lib/asks";
@@ -32,6 +33,8 @@ import { Promemoria } from "../components/missioni/Promemoria";
 import { AvvisiRegni } from "../components/regni/Avvisi";
 import { Prossimamente } from "../components/calendario/Prossimamente";
 import { Presenti } from "../components/presenti/Presenti";
+import { Offerte } from "../components/offerte/Offerte";
+import { TempoWin } from "../components/TempoWin";
 import "../styles/forge.css";
 import "../styles/plancia.css";
 import "../styles/tavolo.css";
@@ -125,6 +128,11 @@ export function Plancia() {
           {/* D468–D474: i presenti dei PG, la frontiera, il fermo e i contatti */}
           <Presenti />
           <AskPanel board={board} reqs={reqs} ask={askPc} onChanged={refreshTable} />
+          {/* D500: le offerte a nome di un PNG (vendere, dare, una missione) e le decisioni per i PNG */}
+          <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-off">
+            <header className="win-h" id="pl-off">Offerte</header>
+            <div className="win-b"><Offerte master onCambio={refreshChars} /></div>
+          </section>
           <section className="win pl-sec" data-sec="tiri" aria-labelledby="pl-rl">
             <header className="win-h" id="pl-rl">Registro dei tiri<span className="spacer" /><span className="chip muted">{rolls?.length ?? 0}</span></header>
             <div className="win-b scroll-y">
@@ -134,6 +142,8 @@ export function Plancia() {
           </section>
           <EncounterPanel board={board} active={active} onChanged={refresh} />
           <NpcPanel board={board} onChanged={refresh} />
+          {/* D502: il tempo che passa, dalla plancia, senza andare in «Campagna» */}
+          <div className="pl-sec" data-sec="altro"><TempoWin /></div>
           {/* oggetti, pacchetto C (D168): dare, spostare, togliere le copie di un PG, di un PNG o di una creatura */}
           <section className="win pl-sec" data-sec="assegna" aria-labelledby="pl-ogg">
             <header className="win-h" id="pl-ogg">Oggetti</header>
@@ -501,8 +511,11 @@ function EncounterPanel({ board, active, onChanged }: { board: Board; active: Bo
           <p className="small muted">Nessun incontro in corso. Avvia uno degli incontri preparati nella Forgia.</p>
           {board.encounters.map((e) => (
             <div key={e.id} className="pl-li"><div className="pl-li-t"><b>{e.name}</b><span className="xs muted">{e.summary}</span></div>
-              <button type="button" className="btn" disabled={busy} onClick={() => live(e.id, "start")}>Avvia</button>
-              <button type="button" className="btn primary" disabled={busy} title="Plancia di scontro: turni, abilità con anteprima del calcolo, reazioni" onClick={() => fight(e.id)}>Scontro</button></div>
+              {/* D504: due modi di giocare lo stesso incontro, detti al passaggio (ordine 103 del 7 dicembre) */}
+              <button type="button" className="btn" disabled={busy} onClick={() => live(e.id, "start")}
+                title="Avvia l'incontro qui, senza plancia di scontro: le creature entrano in gioco con la loro vita, tu fai passare i turni («Turno successivo»), dai i colpi con il gesto o la rettifica, tiri il bottino e lo chiudi con l'EXP. Per una scena veloce o narrata">Avvia</button>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => fight(e.id)}
+                title="Apre la plancia di scontro con queste creature: iniziativa, turni di ogni combattente, abilità con l'anteprima del calcolo, reazioni. Per un combattimento giocato colpo per colpo">Scontro</button></div>
           ))}
           <Link className="btn" to="/master/forgia?w=incontro">Prepara un incontro</Link>
         </>}
@@ -529,7 +542,10 @@ function NpcPanel({ board, onChanged }: { board: Board; onChanged: () => void })
   }
   return (
     <section className="win pl-sec" data-sec="altro" aria-labelledby="pl-n">
-      <header className="win-h" id="pl-n">PNG<span className="spacer" /><Link className="small" to="/master">Archivio</Link></header>
+      <header className="win-h" id="pl-n">PNG<span className="spacer" />
+        {/* D502: la reputazione presso le organizzazioni, a un clic dalla plancia */}
+        <Link className="small" to="/master/organizzazioni" title="Organizzazioni e reputazione dei PG">Reputazione</Link>
+        <Link className="small" to="/master">Archivio</Link></header>
       <div className="win-b pl-list">
         {board.npcs.map((n) => (
           <div key={n.id} className="pl-npc">
@@ -615,6 +631,10 @@ function AskPanel({ board, reqs, ask, onChanged }: { board: Board; reqs: RollReq
   const [pc, setPc] = useState<number | "all" | null>(null);
   const [what, setWhat] = useState("");
   const [note, setNote] = useState("");
+  // D499: la soglia e la dichiarazione attesa; vuote = decide il Master
+  const [soglia, setSoglia] = useState("");
+  const [askCall, setAskCall] = useState<RollCall | null>(null);
+  const [rett, setRett] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const whatRef = useRef<HTMLInputElement>(null);
@@ -637,14 +657,16 @@ function AskPanel({ board, reqs, ask, onChanged }: { board: Board; reqs: RollReq
     const w = what.trim();
     if (w.length < 2) { setMsg("Scrivi cosa deve tirare."); whatRef.current?.focus(); return; }
     if (!targets.length) return;
+    const s = soglia.trim() === "" ? null : Math.trunc(Number(soglia));
+    if (s != null && !Number.isFinite(s)) { setMsg("La soglia è un numero."); return; }
     setBusy(true); setMsg("");
     // Una richiesta per PG: se una fallisce le altre restano inviate, e il messaggio lo dice
-    const out = await Promise.allSettled(targets.map((id) => api.createRollRequest(id, w, note.trim())));
+    const out = await Promise.allSettled(targets.map((id) => api.createRollRequest(id, w, note.trim(), s, askCall)));
     const ok = out.flatMap((x) => (x.status === "fulfilled" ? [x.value.char_name] : []));
     const bad = out.find((x): x is PromiseRejectedResult => x.status === "rejected");
     if (ok.length) {
       toast("SISTEMA", [`Richiesta inviata a ${ok.join(", ")}: ${w}.`, "La vede sulla sua plancia."], { gold: true });
-      setWhat(""); setNote("");
+      setWhat(""); setNote(""); setSoglia(""); setAskCall(null);
       onChanged();
     }
     if (bad) setMsg((ok.length ? `Inviata a ${ok.length} su ${targets.length}. ` : "") + errorText(bad.reason));
@@ -678,22 +700,66 @@ function AskPanel({ board, reqs, ask, onChanged }: { board: Board; reqs: RollReq
           </div>
           <div className="field"><label className="label" htmlFor="pl-ask-note">Nota per il giocatore (facoltativa)</label>
             <input className="input" id="pl-ask-note" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <div className="tv-ask-soglia">
+            <div className="field"><label className="label" htmlFor="pl-ask-soglia">Soglia (facoltativa)</label>
+              <input className="input" id="pl-ask-soglia" inputMode="numeric" placeholder="decidi tu" value={soglia}
+                onChange={(e) => setSoglia(e.target.value.replace(/[^\d-]/g, "").slice(0, 5))} /></div>
+            <CallPicker id="pl-ask-call" value={askCall} onChange={setAskCall} allowNone disabled={busy} />
+          </div>
+          <p className="xs muted">Con soglia e dichiarazione l'esito si calcola: sopra riesce con un totale ≥ soglia, sotto con ≤ soglia.</p>
           <div className="row"><button type="submit" className="btn" disabled={busy || !targets.length}>{charId === "all" ? `Invia a tutti (${targets.length})` : "Invia richiesta"}</button><span className="xs muted" aria-live="polite">{msg}</span></div>
         </form>
         {reqs.length > 0 && (
           <div className="tv-reqs">
             {reqs.slice(0, 12).map((q) => (
-              <div key={q.id} className="tv-req-row" title={`${q.char_name} · ${q.what}${q.note ? `\n${q.note}` : ""}${q.roll_total != null ? `\nd100 ${q.roll_natural} → ${nf(q.roll_total)}${q.roll_crit ? ` · ${q.roll_crit}` : ""}` : ""}`}>
-                <span className="tv-req-t"><b>{q.char_name}</b> · {q.what}</span>
+              <div key={q.id}>
+              <div className="tv-req-row" title={`${q.char_name} · ${q.what}${q.note ? `\n${q.note}` : ""}${q.soglia != null ? `\nsoglia ${q.soglia}${q.call ? ` (${q.call})` : ""}` : ""}${q.roll_total != null ? `\nd100 ${q.roll_natural} → ${nf(q.roll_total)}${q.roll_crit ? ` · ${q.roll_crit}` : ""}${q.roll_esito ? ` · ${esitoTesto(q.roll_esito)}` : ""}` : ""}`}>
+                <span className="tv-req-t"><b>{q.char_name}</b> · {q.what}{q.soglia != null && <span className="xs muted"> · soglia {q.soglia}{q.call ? ` ${q.call === "sopra" ? "↑" : "↓"}` : ""}</span>}</span>
                 {q.status === "risolta"
-                  ? <><CritChip crit={q.roll_crit} /><span className="chip good">{q.roll_total != null ? nf(q.roll_total) : "risolta"}</span></>
+                  ? <><CritChip crit={q.roll_crit} /><EsitoChip esito={q.roll_esito} /><span className="chip good">{q.roll_total != null ? nf(q.roll_total) : "risolta"}</span>
+                    {q.roll_id != null && <button type="button" className="btn ghost tv-mini" aria-expanded={rett === q.id}
+                      title="Rettifica il tiro: un bonus o un malus, una soglia nuova, con il motivo" onClick={() => setRett(rett === q.id ? null : q.id)}>Rettifica</button>}</>
                   : <><span className="chip warn">in attesa</span>
                     <button type="button" className="btn ghost icon" aria-label={`Annulla la richiesta a ${q.char_name}: ${q.what}`} title="Annulla richiesta" onClick={() => cancel(q)}>✕</button></>}
+              </div>
+              {rett === q.id && q.roll_id != null && <RettificaTiro rollId={q.roll_id} chi={q.char_name} onDone={() => { setRett(null); onChanged(); }} />}
               </div>
             ))}
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** D499: la rettifica del Master su un tiro già fatto: un bonus o un malus e/o una soglia nuova, con il motivo.
+ *  Il calcolo di allora resta; il giocatore vede la rettifica e l'esito che ne viene. */
+function RettificaTiro({ rollId, chi, onDone }: { rollId: number; chi: string; onDone: () => void }) {
+  const toast = useToast();
+  const [mod, setMod] = useState("");
+  const [soglia, setSoglia] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const num = (v: string) => (v.trim() === "" ? null : Math.trunc(Number(v)));
+  async function salva(e: React.FormEvent) {
+    e.preventDefault();
+    const m = num(mod) ?? 0, s = num(soglia);
+    if (!m && s == null) { setErr("Scrivi un bonus, un malus o una soglia nuova."); return; }
+    if (motivo.trim().length < 2) { setErr("Scrivi il motivo: il giocatore lo legge."); return; }
+    try {
+      const r = await api.rettificaRoll(rollId, { mod: m, ...(s != null ? { soglia: s } : {}), motivo: motivo.trim() });
+      toast("TIRO", [`Rettifica sul tiro di ${chi}: ${r.esito ? esitoTesto(r.esito) : `totale ${r.totale_finale}`}.`]);
+      onDone();
+    } catch (er) { setErr(errorText(er)); }
+  }
+  const clean = (v: string) => v.replace(/[^\d-]/g, "").slice(0, 5);
+  return (
+    <form className="tv-rett" onSubmit={salva} aria-label={`Rettifica il tiro di ${chi}`}>
+      <input className="input" inputMode="numeric" aria-label="Bonus o malus" placeholder="±" value={mod} onChange={(e) => setMod(clean(e.target.value))} />
+      <input className="input" inputMode="numeric" aria-label="Soglia nuova" placeholder="soglia" value={soglia} onChange={(e) => setSoglia(clean(e.target.value))} />
+      <input className="input tv-rett-why" maxLength={200} aria-label="Motivo" placeholder="Motivo, es. la serratura è nanica" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      <button type="submit" className="btn tv-mini">Applica</button>
+      <InlineError message={err} />
+    </form>
   );
 }

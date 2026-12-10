@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from . import engine as E
 from . import improvvisati as IMP
-from . import classi, creature, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
+from . import classi, creature, fasce_vita, incontri, modificatori, oggetti, presenti, regole, risorse, rules, serialize, status, tempo, visione
 from . import pg_abilita as PA
 from . import portatore_motore as PM
 from . import tipi_danno as TD
@@ -106,6 +106,7 @@ def _ridotta(voce: dict, lettore: visione.Lettore, p: PM.Portatore, soglia: floa
     if g["vita"] < visione.ESATTO:
         if g["vita"] >= visione.MINIMO:
             out["stato_vita"] = E.stato_vita(voce["hp"], voce["hp_max"], soglia)
+            out["vita_pct"] = E.vita_a_occhio(voce["hp"], voce["hp_max"], soglia)  # D506
         out["hp"] = out["hp_max"] = None
     return out
 
@@ -146,11 +147,14 @@ def entita(db: Session, user: User, come: dict | None = None) -> dict:
     else:
         oss = guarda if master else osservatore(db, user, come)
         padrone = oss.owner_id if master else user.id
-        lettore, soglia = visione.Lettore(db, oss), regole.stato_grave_sotto(db)
+        lettore, soglia = visione.Lettore(db, oss), fasce_vita.per_motore(db)  # D506
         suoi = [v for p, v in tutte if isinstance(p, Character) and p.owner_id == padrone]
         voci = [v if isinstance(p, Character) and p.owner_id == padrone else _ridotta(v, lettore, p, soglia)
                 for p, v in tutte]
         voci = [v for v in voci if v is not None]
+        if oss is not None:  # D511: i PNG con i nomi che il PG conosce (app/png_nomi.py)
+            from . import png_nomi
+            voci = png_nomi.Nomi(db, oss).maschera(voci)
         chi = [v for _, v in tutte] if master else suoi
     return {"chi": chi, "bersagli": voci, "rarita": list(rules.rarities()),
             "taglie": [s["v"] for s in rules.sizes()], "tiri_a_mano": master or regole.dadi_del_tavolo(db)}
@@ -468,7 +472,7 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
         out["nota"] = "Solo testo: nessun numero da calcolare."
     elif "tipo_valore" not in out:
         out["nota"] = "Nessun numero: effetto di status o di controllo."
-    return out
+    return out if master else nomi_noti(db, g, g.attore, out)
 
 
 def quanti_bersagli(ab: dict) -> int | None:
@@ -542,6 +546,17 @@ def vista_di(db: Session, g: Gesto) -> E.Vista | None:
     return visione.vista_scontro(db, g.state, g.attore, {ATTORE})
 
 
+def nomi_noti(db: Session, g: Gesto, pg, x):
+    """**D511: ciò che il gesto dice a un PG, con i nomi dei PNG che il PG conosce** (app/png_nomi.py, D508): chi
+    agisce e i bersagli che sono PNG dell'archivio, nei campi e nelle righe. Chi non è un PG (il Master che fa
+    agire un PNG) legge com'è."""
+    if not isinstance(pg, Character):
+        return x
+    from . import png_nomi
+    npcs = [p.id for p in [g.attore, *(b["portatore"] for b in g.bersagli)] if isinstance(p, Npc)]
+    return png_nomi.Nomi(db, pg).maschera(x, testi=npcs) if npcs else x
+
+
 def _righe_registro(res: dict, master: bool, g: Gesto, vista: E.Vista | None = None) -> list[str]:
     return E.testi(res.get("eventi") or [], master, vista)
 
@@ -578,18 +593,18 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
     vista = vista_di(db, g)  # D354: la plancia e lo storico di un PG li legge il suo giocatore
     pubbliche = _righe_registro(res, False, g, vista)
     if g.attore is not None:
-        for riga in pubbliche:  # il registro della plancia lo legge il giocatore: niente status nascosti (D53)
+        # il registro della plancia lo legge il giocatore: niente status nascosti (D53), i PNG come li conosce (D511)
+        for riga in nomi_noti(db, g, g.attore, pubbliche):
             PM.annota(g.attore, riga[:200])
     chi = g.state["combattenti"][ATTORE]["nome"]
     for x in g.bersagli:
         q = x["portatore"]
         if q is not None and q is not g.attore:
-            PM.annota(q, f"{chi} usa {g.ab['nome']} su {PM.nome_di(q)}.")
             # prova «Serata» del 05/12, B4: il bersaglio legge anche ciò che gli è successo (la cura, il danno), come
-            # lo vede lui (D354)
+            # lo vede lui (D354), con i PNG che conosce (D511)
             sue = [r for r in res.get("eventi") or [] if (r.get("v") or {}).get("di") == x["cid"]]
             vq = visione.vista_scontro(db, g.state, q, {x["cid"]}) if isinstance(q, Character) and sue else None
-            for riga in E.testi(sue, False, vq):
+            for riga in nomi_noti(db, g, q, [f"{chi} usa {g.ab['nome']} su {PM.nome_di(q)}.", *E.testi(sue, False, vq)]):
                 PM.annota(q, riga[:200])
     if hasattr(g.attore, "death"):
         g.attore.death = None  # l'esito della morte resta visibile solo fino all'azione successiva
@@ -610,11 +625,12 @@ def applica(db: Session, user: User, g: Gesto, tiri: dict | None = None) -> dict
                         uso_id=registrato.id if registrato is not None else None)
     db.flush()
     master = user.role == "master"
-    return {"esito": res.get("esito"), "eventi": _righe_registro(res, master, g, None if master else vista),
-            "passi": E.passi(res, None if master else vista), "tiri": res.get("tiri_usati") or {},
-            "tiri_a_mano": res.get("tiri_a_mano") or [],
-            "uso": USO.uso_out(db, registrato) if registrato is not None else None,
-            "consumata": consumata, "note": note, "richieste": esito["richieste"],
-            "bersagli": [{"cid": x["cid"], **x["entita"]} for x in g.bersagli],
-            # D473: gli avvisi di contatto sono del Master; il giocatore non li vede
-            **({"contatti": [presenti.contatto_api(db, c) for c in contatti]} if master else {})}
+    out = {"esito": res.get("esito"), "eventi": _righe_registro(res, master, g, None if master else vista),
+           "passi": E.passi(res, None if master else vista), "tiri": res.get("tiri_usati") or {},
+           "tiri_a_mano": res.get("tiri_a_mano") or [],
+           "uso": USO.uso_out(db, registrato) if registrato is not None else None,
+           "consumata": consumata, "note": note, "richieste": esito["richieste"],
+           "bersagli": [{"cid": x["cid"], **x["entita"]} for x in g.bersagli],
+           # D473: gli avvisi di contatto sono del Master; il giocatore non li vede
+           **({"contatti": [presenti.contatto_api(db, c) for c in contatti]} if master else {})}
+    return out if master else nomi_noti(db, g, g.attore, out)  # D511

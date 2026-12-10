@@ -30,6 +30,8 @@ export interface VoceCalendario {
 export interface Calendario {
   adesso: DataLetta; da: number; a: number; voci: VoceCalendario[]; troncato: boolean;
   pg: { id: number; nome: string } | null;
+  /** D504: solo al Master, l'ora del mondo (con `pg_id`, `adesso` è il presente del PG, D472) */
+  orologio?: DataLetta;
 }
 
 /** D383: un evento personale di un PG (scritto dal giocatore) */

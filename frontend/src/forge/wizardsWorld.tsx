@@ -4,6 +4,9 @@ import { errorText } from "../api/client";
 import { forgeApi, type DropProfile, type Draft } from "../api/forge";
 import type { Combattimento, Composizione, Scheda, Strati } from "../api/png";
 import { Avvisi, ComposizioneView, StratiForm, useCatalogo } from "../components/png/PngParts";
+import { SceltaRicerca } from "../components/SceltaRicerca";
+import type { PngScontro } from "../api/scontri";
+import { PNG_MAX, aggiungiPng, latoPng, nomePng, opzioniPng, pngDaVoce, togliPng } from "../lib/pngIncontro";
 import { chiaveRarita, conNome, propostaTesto, type RigaCreatura } from "../lib/bestiario";
 import { SETTE, SETTE_HELP, SETTE_LABEL, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import {
@@ -24,7 +27,7 @@ function PngStrati() {
   return <>
     <StratiForm cat={cat} idp="wz-png" value={x.d as Strati} onChange={(v) => x.upd((d) => { Object.assign(d, v); })} />
     {comp && <ComposizioneView c={comp} />}
-    <Ref>Ogni valore porta lo strato che l'ha deciso: passaci sopra per il file, la riga e FONTE o PROPOSTA. I preset si ritoccano in <span className="mono">backend/png/</span>.</Ref>
+    <Ref>Ogni valore porta lo strato che l'ha deciso: passaci sopra per il file, la riga e FONTE o PROPOSTA. I preset si ritoccano in Mondo → Catalogo → Preset.</Ref>
   </>;
 }
 
@@ -119,7 +122,7 @@ const png: WizardDef = {
 /* =====================================================================
    6. INCONTRO
    ===================================================================== */
-const PROP_DIFF = "difficoltà = (Vita totale creature × Danno totale creature) / (Vita totale gruppo × Danno totale gruppo). Danno di un PG = Base arma equipaggiata (o media della rarità tipica per il suo livello) × max(molt. fisico, molt. magico) × attacchi per turno. Soglie: <0,1 Banale, <0,3 Facile, <0,7 Equilibrato, <1,5 Difficile, <4 Mortale, oltre Impossibile.";
+const PROP_DIFF = "difficoltà = (Vita totale creature × Danno atteso creature) / (Vita totale gruppo × Danno atteso gruppo). I PNG dell'archivio contano con la loro scheda: con il gruppo se alleati, con le creature se nemici (D512). Danno atteso = danno × probabilità media di colpire l'altra parte: precisione − evasione, entro i limiti minimo e massimo per colpire; dei PG la precisione e l'evasione della scheda, delle creature quelle della scala del loro livello (D502). Danno di un PG = Base arma equipaggiata (o media della rarità tipica per il suo livello) × max(molt. fisico, molt. magico) × attacchi per turno. Soglie: <0,1 Banale, <0,3 Facile, <0,7 Equilibrato, <1,5 Difficile, <4 Mortale, oltre Impossibile.";
 const DEC_DIFF = "la difficoltà la decide il Master al momento; la stima calcolata è solo un riferimento.";
 const DEC_EXP = "la rarità moltiplica l'EXP per grado³, come la forza della creatura (Non Comune ×8, Raro ×27 … Divino ×512). Quando chiudi l'incontro scegli se ogni PG prende l'EXP intera o se va divisa nel gruppo.";
 const DEC_LOOT = "il bottino lo decide il Master; il profilo di drop è un suggerimento generato al momento.";
@@ -177,16 +180,75 @@ function CreaturaF({ i }: { i: number }) {
   );
 }
 
+/** D502: le scelte rapide dei PG dell'incontro. «Tutto il gruppo» = i PG del gruppo (o quelli al tavolo, D406);
+    «Nessuno» toglie tutti. Si sceglie sempre: nessun PG è scelto da solo. */
+function PartyQuick() {
+  const x = useW();
+  const gruppo = x.meta.characters.filter((c) => (x.meta.gruppo ?? []).includes(c.id)).map((c) => c.id);
+  const scelti = (x.d.party ?? []) as number[];
+  return <span className="row wz-quick">
+    <button type="button" className="btn ghost" disabled={!gruppo.length}
+      title={gruppo.length ? "Sceglie i PG del gruppo (o quelli al tavolo, se la sessione lo dice)" : "Nessun gruppo ha PG: scegli i PG uno per uno"}
+      onClick={() => x.set("party", gruppo)}>Tutto il gruppo</button>
+    <button type="button" className="btn ghost" disabled={!scelti.length} onClick={() => x.set("party", [])}>Nessuno</button>
+  </span>;
+}
+
+/** D512: i PNG dell'archivio che entrano nell'incontro (D508), cercati per nome e altri nomi; ognuno ha la sua parte.
+    Combattono con la loro scheda: la stima della difficoltà li conta con il gruppo (alleati) o con le creature (nemici). */
+function PngIncontroF() {
+  const x = useW();
+  const archivio = x.meta.png ?? [];
+  const scelti = (x.d.png ?? []) as PngScontro[];
+  const conti = new Map(((x.c.png ?? []) as Draft[]).map((p) => [p.id as number, p]));
+  if (!archivio.length && !scelti.length) return null;
+  return (
+    <GroupF label={<span title="Combatte con la sua scheda: Vita, risorse e status restano dopo lo scontro (D508)">PNG dell'archivio</span>}>
+      {scelti.map((p) => {
+        const k = conti.get(p.id);
+        const nome = nomePng(archivio, p.id);
+        return <div key={p.id} className="row">
+          <span style={{ flex: 1 }} title={k?.hp != null ? `Lv ${k.level} · Vita ${ni(k.hp)} · danno ${ni(k.dmg)} (${k.weapon})` : undefined}>{nome}</span>
+          {k?.hp != null && <span className="chip muted" title={`Lv ${k.level} · precisione ${nf(k.precisione)}, evasione ${nf(k.evasione)}`}>Vita {ni(k.hp)}</span>}
+          <select className="input sm-sel" aria-label={`Parte di ${nome}`} value={p.lato}
+            onChange={(e) => x.set("png", latoPng(scelti, p.id, e.target.value as PngScontro["lato"]))}>
+            <option value="nemici">nemici</option>
+            <option value="alleati">alleati</option>
+          </select>
+          <button type="button" className="btn icon ghost" aria-label={`Togli ${nome}`} onClick={() => x.set("png", togliPng(scelti, p.id))}>✕</button>
+        </div>;
+      })}
+      {scelti.length < PNG_MAX && opzioniPng(archivio, scelti).length > 0 && (
+        <SceltaRicerca opzioni={opzioniPng(archivio, scelti)} value="" label="Aggiungi un PNG dell'archivio" placeholder="Cerca un PNG per nome o altro nome…"
+          onChange={(v) => x.set("png", aggiungiPng(scelti, v))} />
+      )}
+    </GroupF>
+  );
+}
+
 const incontro: WizardDef = {
   id: "incontro", kind: "encounters", group: "Mondo", title: "Incontro",
   desc: "Scontro con creature dalle formule del Combat: difficoltà stimata, EXP × grado³ della rarità, profilo di drop.",
   heading: "Nuovo incontro",
   intro: "Le creature seguono il Combat: Danno base = (10 + livello×6) × rarità; Vita = (40 + livello×20) × rarità × taglia. La rarità vale grado³ (Raro ×27), anche per l'EXP.",
+  // D502: un incontro nuovo parte senza PG scelti (mai tutti i PG del DB): «Tutto il gruppo» li sceglie in un clic.
+  // Il livello di partenza è la media del gruppo, se c'è, altrimenti 1.
   fresh: (meta) => {
-    const party = meta.characters.map((c) => c.id);
-    const level = meta.characters.length ? Math.round(meta.characters.reduce((s, c) => s + c.level, 0) / meta.characters.length) : 1;
-    return { name: "", place: "", env: "Foresta", conditions: "", party, level,
-      creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], hooks: "", lootNote: "", masterDiff: "", drop: null };
+    const gruppo = meta.characters.filter((c) => (meta.gruppo ?? []).includes(c.id));
+    const level = gruppo.length ? Math.round(gruppo.reduce((s, c) => s + c.level, 0) / gruppo.length) : 1;
+    return { name: "", place: "", env: "Foresta", conditions: "", party: [], level,
+      creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], png: [], hooks: "", lootNote: "", masterDiff: "", drop: null };
+  },
+  // D502: «Apri / Modifica» della libreria: la voce salvata torna bozza (ciò che il server ha calcolato si ricalcola)
+  fromEntry: (e) => {
+    const v = e.data as Draft;
+    const diff = (v.difficulty ?? {}) as { label?: string; byMaster?: boolean };
+    const loot = (v.loot ?? {}) as { profile?: DropProfile | null; note?: string };
+    return { name: v.name ?? e.name, place: v.place ?? "", env: v.env || "Foresta", conditions: v.conditions ?? "",
+      party: Array.isArray(v.party) ? v.party : [], level: v.level ?? 1,
+      creatures: ((v.creatures ?? []) as Draft[]).map((c) => ({ name: c.name, level: c.level, count: c.count, rarity: c.rarity, size: c.size,
+        ...(c.creatura_id != null ? { creatura_id: c.creatura_id } : {}) })), png: pngDaVoce(v.png),
+      hooks: v.hooks ?? "", lootNote: loot.note ?? "", masterDiff: diff.byMaster ? diff.label ?? "" : "", drop: loot.profile ?? null };
   },
   steps: [
     { render: (x) => <>
@@ -198,7 +260,7 @@ const incontro: WizardDef = {
       <TextF path="conditions" label="Condizioni ambientali" area rows={2} ph="es. Nebbia fitta: −20% precisione a distanza; acqua alle ginocchia" />
     </> },
     { render: (x) => <>
-      <Picks path="party" label="PG che partecipano" multi req opts={x.meta.characters.map((c) => ({ v: c.id, l: c.name, sub: `Lv ${c.level} · ${c.classe}` }))} />
+      <Picks path="party" label="PG che partecipano" multi req after={<PartyQuick />} opts={x.meta.characters.map((c) => ({ v: c.id, l: c.name, sub: `Lv ${c.level} · ${c.classe}` }))} />
       <div className="wz-grid2">
         <NumF path="level" label="Livello del gruppo" req min={1} max={999} />
         <GroupF label="Media">
@@ -210,7 +272,7 @@ const incontro: WizardDef = {
     </> },
     { render: (x) => <>
       <datalist id={`wz-${x.id}-specie`}>{x.meta.bestiario.map((s) => <option key={s.id} value={s.nome}>{propostaTesto(s)}</option>)}</datalist>
-      <Lines what="la creatura" items={x.d.creatures as Draft[]} minItems={1} onRemove={(i) => x.upd((d) => { d.creatures.splice(i, 1); d.drop = null; })} render={(_, i) => {
+      <Lines what="la creatura" items={x.d.creatures as Draft[]} minItems={(x.d.png ?? []).length ? 0 : 1} onRemove={(i) => x.upd((d) => { d.creatures.splice(i, 1); d.drop = null; })} render={(_, i) => {
         const k = (x.c.creatures ?? [])[i];
         return <>
           <CreaturaF i={i} />
@@ -228,6 +290,7 @@ const incontro: WizardDef = {
       }} />
       <div className="row"><button type="button" className="btn" disabled={x.d.creatures.length >= 12}
         onClick={() => x.upd((d) => { d.creatures.push({ name: "", level: Number(d.level) || 1, rarity: "comune", size: "Normale", count: 1 }); })}>＋ Aggiungi creatura</button></div>
+      <PngIncontroF />
       {x.meta.bestiario.length > 0 && <Ref>Scrivendo il nome puoi scegliere una specie del Bestiario: livello di base e rarità arrivano già scritti, li puoi cambiare e valgono per queste creature.</Ref>}
       <Ref>Goblin, lupi e bestie ordinarie sono Comuni; i draghi Leggendari. La taglia cambia solo la Vita: Fragile ×0,5, Normale ×1, Robusta ×1,5.</Ref>
     </> },
@@ -246,22 +309,34 @@ const incontro: WizardDef = {
     const exp = c.exp as { pct: number; parts: string[] } | undefined;
     const byPc = (c.exp_by_pc ?? []) as Draft[];
     const powers = (c.powers ?? []) as Draft[];
+    const pngs = (c.png ?? []) as Draft[];
     const pf = d.drop as DropProfile | null;
     const rarNome = (v: string) => meta.rarities.find((r) => r.chiave === chiaveRarita(v, meta.rarities.map((r2) => ({ chiave: r2.chiave, nome: r2.name }))))?.name ?? v;
     return (
       <PvWin tag="INCONTRO" head={<NameOr s={d.name} ph="Incontro senza nome" />}>
         <PvRow label="Luogo">{filled(d.place) ? <>{d.place.trim()} <span className="muted">· {d.env}</span></> : DASH}</PvRow>
-        <PvRow label="Gruppo" tip={((c.party ?? []) as Draft[]).map((p) => `${p.name} · Lv ${p.level}`)}>{(c.party ?? []).length} PG · lv <span className="num">{d.level}</span></PvRow>
+        <PvRow label="Gruppo" tip={((c.party ?? []) as Draft[]).map((p) => `${p.name} · Lv ${p.level}`)}>{(c.party ?? []).length} PG · lv <span className="num">{d.level}</span>
+          {pngs.some((p) => p.lato === "alleati" && !p.manca) && <span className="xs muted"> + {pngs.filter((p) => p.lato === "alleati" && !p.manca).length} PNG</span>}</PvRow>
         <PvSec label="Creature" />
         {cs.length ? cs.map(({ cr, k }, i) => (
           <PvRow key={i} label={`${cr.count}× ${String(cr.name).trim()}`} tip={[`Lv ${cr.level} · ${rarNome(String(cr.rarity ?? ""))} · ${cr.size}`, `Vita = ${k.hp_formula} = ${ni(k.hp)}`, `Danno base = ${k.dmg_formula} = ${ni(k.dmg)}`]}>
             <span className="num">{ni(k.hp)}</span> <span className="xs muted">Vita</span> · <span className="num">{ni(k.dmg)}</span> <span className="xs muted">danno</span>
           </PvRow>)) : <PvRow label="Creature">{DASH}</PvRow>}
+        {pngs.length > 0 && <>
+          <PvSec label="PNG dell'archivio" />
+          {pngs.map((p) => <PvRow key={p.id} label={p.manca ? `PNG ${p.id}` : String(p.name)}
+            tip={p.manca ? "Non è più nell'archivio: toglilo." : [`Lv ${p.level} · con la sua scheda`, `Vita ${ni(p.hp)}`,
+              `Danno ${ni(p.dmg)} (${p.weapon}: ${ni(p.base)} × ${nf(p.molt)} × ${nf(p.att)})`, `Precisione ${nf(p.precisione)} · evasione ${nf(p.evasione)}`,
+              p.lato === "alleati" ? "Nella stima conta con il gruppo." : "Nella stima conta con le creature."]}>
+            {p.manca ? <span className="chip bad">non c'è più</span> : <>{p.lato} · <span className="num">{ni(p.hp)}</span> <span className="xs muted">Vita</span></>}
+          </PvRow>)}
+        </>}
         <PvSec label="Valutazione" extra={<Decided why={DEC_DIFF} />} />
         {d.masterDiff && <PvRow label="Difficoltà"><span className={`chip ${c.master_tone ?? "muted"}`}>{d.masterDiff}</span> <span className="xs muted">decisa dal Master</span></PvRow>}
         <PvRow label={d.masterDiff ? "Stima" : "Difficoltà (stima)"} tip={diff ? [
           `Creature: Vita ${ni(diff.c_hp)} × Danno ${ni(diff.c_dmg)}`, `Gruppo: Vita ${ni(diff.p_hp)} × Danno ${ni(diff.p_dmg)}`, `Rapporto: ${diff.ratio == null ? "∞" : nf(diff.ratio)}`,
-          ...powers.map((p) => `${p.name}: Vita ${ni(p.hp)}, danno ${ni(p.dmg)} (${p.weapon}: ${ni(p.base)} × ${nf(p.molt)} × ${nf(p.att)})`)] : undefined}>
+          ...powers.map((p) => `${p.name}: Vita ${ni(p.hp)}, danno ${ni(p.dmg)} (${p.weapon}: ${ni(p.base)} × ${nf(p.molt)} × ${nf(p.att)})`),
+          ...pngs.filter((p) => !p.manca).map((p) => `${p.name} (PNG, ${p.lato}): Vita ${ni(p.hp)}, danno ${ni(p.dmg)}`)] : undefined}>
           {diff ? <><span className={`chip ${diff.tone}`}>{diff.label}</span> <Proposal why={PROP_DIFF} /></> : DASH}
         </PvRow>
         <PvRow label="EXP intera per PG" tip={exp && cs.length ? [`PG di livello ${d.level}: ${nf(exp.pct)}%`, ...exp.parts, "",

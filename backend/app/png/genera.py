@@ -39,15 +39,22 @@ def _pesa(rng: random.Random, frequenze: dict, escludi: set[str] = frozenset()) 
     return voci[-1][0]
 
 
-def nome_per(cat: D.Catalogo, razza: str, regno: str, genere: str, rng: random.Random, usati: set[str]) -> str | None:
-    """Nome nello stile della razza (se ne ha uno) o del regno. None se i documenti non danno uno stile."""
-    zn = (cat.razze[razza].dati or {}).get("nomi")
-    if isinstance(zn, dict):
-        stile = zn
-    elif zn == "dal regno":
-        stile = ((cat.regni.dati or {}).get(regno) or {}).get("nomi")
-    else:
-        stile = None
+def stile_dei_nomi(c: Composizione) -> dict | None:
+    """Lo stile dei nomi (risposta 12): il campo `nomi` del preset più specifico che lo scrive. «dal regno» (o un altro
+    testo) passa la parola a chi viene prima; vuoto vuol dire che i documenti non danno uno stile."""
+    for p in reversed(c.applicati):
+        if "nomi" not in (p.dati or {}):
+            continue
+        v = p.dati["nomi"]
+        if isinstance(v, dict):
+            return v
+        if v is None:
+            return None
+    return None
+
+
+def nome_per(stile: dict | None, genere: str, rng: random.Random, usati: set[str]) -> str | None:
+    """Nome nello stile dato. None se i documenti non danno uno stile."""
     if not isinstance(stile, dict):
         return None
     usati_l = {u.lower().strip() for u in usati if u and u.strip()} | {u.split()[0].lower() for u in usati if u and u.split()}
@@ -119,7 +126,7 @@ def nuovo(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi=None, seme: in
           usati: set[str] | None = None, evita: dict | None = None, cat: D.Catalogo | None = None) -> dict:
     """Compone, pesca, compila una scheda semplificata. Non salva niente: lo fa chi chiama.
     `evita` = {"difetto": {...}, "intercalare": {...}} per non ripetere voce e difetto nella stessa scena."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     c = componi(ruolo, eta, razza, luogo, ritocchi, cat)
     if c.errori:
         return {"scheda": None, "errori": c.errori, "avvisi": c.avvisi, "composizione": vista(c)}
@@ -137,7 +144,7 @@ def nuovo(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi=None, seme: in
         origine["livello"] = "ritocco"
 
     usati = set(usati or set()) | usati_della_zona(cat, c.strati.get("zona"))
-    nome = r.get("nome") or nome_per(cat, razza, c.strati["regno"], genere, rng, usati)
+    nome = r.get("nome") or nome_per(stile_dei_nomi(c), genere, rng, usati)
     origine["nome"] = "ritocco" if r.get("nome") else f"stile dei nomi ({'razza ' + razza if razza != 'umano' else 'regno ' + c.strati['regno']})"
     avvisi = list(c.avvisi)
     if not nome:
@@ -227,7 +234,25 @@ def nuovo(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi=None, seme: in
                                        + ": in che cosa questa persona fa il contrario?") if tratti else None
     scheda["ritratto"]["descrizione"] = descrizione_ritratto(scheda, c)
     avvisi += controlla_livello(scheda, c.valore("livello") if "livello" not in r else None, cat)
+    if cat.dal_database:
+        scheda["per_id"] = per_id(c, razza, {**{k: pescate[k] for k in CAMPI_ROSA},
+                                             "tratti": t["voce"] if t else None,
+                                             "intercalare": inter["voce"] if inter else None}, mestiere)
     return {"scheda": scheda, "errori": [], "avvisi": avvisi, "composizione": vista(c), "seme": seme}
+
+
+def per_id(c: Composizione, razza: str, pescati: dict[str, str | None], mestiere: dict | None) -> dict:
+    """**Ciò che il PNG nato riceve per id** (D515, P-4): i preset applicati in ordine, la razza, gli spunti pescati
+    ([elenco, id]) e l'abilità del mestiere con il grado pescato. Solo dal catalogo del database (gli id ci sono);
+    lo scrive app/preset.py (`al_png`) quando il PNG si salva."""
+    cat = c.cat
+    spunti = [[k, cat.spunti[D.chiave(v)]] for k, v in pescati.items() if v and D.chiave(v) in cat.spunti]
+    abilita = []
+    aid = c.valore("mestiere.abilita_id")
+    if aid is not None and mestiere and mestiere.get("grado") in D.GRADI:
+        abilita.append({"id": aid, "grado": D.GRADI.index(mestiere["grado"]) + 1})
+    return {"preset": [p.id for p in c.applicati if p.id is not None], "razza_id": cat.razze_id.get(razza),
+            "spunti": spunti, "abilita": abilita}
 
 
 def descrizione_ritratto(s: dict, c: Composizione | None = None) -> str:
@@ -273,7 +298,7 @@ def comparse(luogo: dict, quante: int, ruoli: list[str] | None = None, seme: int
              usati: set[str] | None = None, cat: D.Catalogo | None = None) -> dict:
     """Righe per riempire una scena: atteggiamenti dalle frequenze di Taratura §3 (al più un ben disposto se sono
     tre o più), voce e difetto che non si ripetono."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     seme = seme if seme is not None else random.SystemRandom().randrange(1, 2**31)
     rng = random.Random(seme)
     scena = cat.regole.dati.get("scena") or {}
@@ -310,7 +335,7 @@ def comparse(luogo: dict, quante: int, ruoli: list[str] | None = None, seme: int
                       "ruolo": ruolo, "razza": razza, "eta": eta, "livello": s["livello"],
                       "tratto": s["tratti"][1] if len(s["tratti"]) > 1 else s["difetto"],
                       "difetto": s["difetto"], "atteggiamento": att, "voce": s["voce"],
-                      "provenienza": s["provenienza"]})
+                      "provenienza": s["provenienza"], **({"per_id": s["per_id"]} if "per_id" in s else {})})
     return {"comparse": righe, "seme": seme, "avvisi": avvisi}
 
 
@@ -324,7 +349,7 @@ def stat_automatica(livello: int) -> int:
 
 
 def profilo_numerico(s: dict, cat: D.Catalogo | None = None) -> dict:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     molt = cat.regole.dati.get("profilo") or {}
     base = stat_automatica(s["livello"])
     return {k: R.clean(round(base * float(molt.get((s.get("profilo") or {}).get(k, "media"), 1)), 1))
@@ -332,7 +357,7 @@ def profilo_numerico(s: dict, cat: D.Catalogo | None = None) -> dict:
 
 
 def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     reg = cat.regole.dati
     if s.get("dettaglio") == "comparsa" and "addestramento" not in s:
         return {"combatte": None, "nota": "una comparsa non ha i numeri: promuovila a scheda"}
@@ -380,13 +405,13 @@ def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
 # ---------------------------------------------------------------------------------------------------------------
 def promuovi(s: dict, usati: set[str] | None = None, cat: D.Catalogo | None = None) -> dict:
     """Comparsa → scheda semplificata → scheda completa. Aggiunge campi, non riscrive quelli che ci sono."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     d = s.get("dettaglio") or "scheda"
     if d == "comparsa":
         p = s["provenienza"]
         regno, resto = p["luogo"].split("/", 1)
         luogo = {"regno": regno, "insediamento": p.get("insediamento")}
-        if resto not in D.INSEDIAMENTI:
+        if resto not in cat.tipi_luogo:
             luogo["zona"] = resto
         rit = list(p.get("ritocchi") or []) + [f"livello {s['livello']}", f"nome {s['nome']}", f"genere {s['genere']}"]
         out = nuovo(p["ruolo"], s.get("eta") or "adulto", p["razza"], luogo, rit, p.get("seme"), usati, None, cat)
@@ -423,7 +448,7 @@ def promuovi(s: dict, usati: set[str] | None = None, cat: D.Catalogo | None = No
 def aggiorna(s: dict, partita: str, evento: dict, cat: D.Catalogo | None = None) -> dict:
     """Dopo una sessione: affinità, memoria, legami, vivo o morto. Rispetta Taratura §4 (al massimo +1 per
     interazione e per giorno, perdite doppie, prima impressione tripla) e avvisa se un'eccezione li supera."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     a = cat.regole.dati.get("affinita") or {}
     lo, hi = (a.get("scala") or [-10, 10])
     n = deepcopy(s)
@@ -492,7 +517,7 @@ def da_bozza(d: dict, usati: set[str] | None = None, cat: D.Catalogo | None = No
     della Forgia e per la pagina Mondo → PNG: pesca con il seme, poi i campi scritti a mano vincono su quelli pescati.
     Bozza: {ruolo, eta, razza, regno?, insediamento?, zona?, ritocchi[], seme, nome?, livello?, genere?,
             campi: {vuole…perche_qui}, completa?: bool, storia: {origine, eventi, relazioni, obiettivo_lungo, ganci, segreto}}"""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     d = {k: (v if not isinstance(v, (list, dict)) or k in ("ritocchi", "campi", "storia") else None) for k, v in d.items()}
     luogo = {k: str(d[k])[:80] for k in ("regno", "insediamento", "zona") if d.get(k)}
     grezzi = d.get("ritocchi") if isinstance(d.get("ritocchi"), list) else []   # una stringa non va spezzata in lettere
@@ -558,7 +583,7 @@ def riga_zona(s: dict) -> dict:
 
 def confronta(ruolo: str, luogo: dict | None = None, cat: D.Catalogo | None = None) -> dict:
     """Le varianti di razza di un ruolo: solo i campi che cambiano rispetto all'umano (adulto)."""
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     luogo = luogo or {"regno": "valeria", "insediamento": "villaggio"}
     base = componi(ruolo, "adulto", "umano", luogo, None, cat)
     righe = {}

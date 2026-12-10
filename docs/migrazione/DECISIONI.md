@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D498**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D516**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -511,3 +511,21 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D495 | Modificare più cose insieme | [tecniche](DECISIONI_TECNICHE.md) |
 | D496 | Creare in blocco ciò che si racconta insieme | [game design](DECISIONI_GAME_DESIGN.md) + D496-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D497 | Le novità per il giocatore | [tecniche](DECISIONI_TECNICHE.md) |
+| D498 | La scheda dell'oggetto | [game design](DECISIONI_GAME_DESIGN.md) + D498-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D499 | Il tiro che mostra la sua matematica | [game design](DECISIONI_GAME_DESIGN.md) + D499-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D500 | L'offerta come pezzo | [game design](DECISIONI_GAME_DESIGN.md) + D500-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D501 | Il layout stabile | [tecniche](DECISIONI_TECNICHE.md) |
+| D502 | Il lato del Master | [game design](DECISIONI_GAME_DESIGN.md) + D502-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D503 | I difetti del tavolo, scontro | [tecniche](DECISIONI_TECNICHE.md) |
+| D504 | I difetti del tavolo, fuori dallo scontro | [tecniche](DECISIONI_TECNICHE.md) |
+| D505 | La sessione che resta aperta e il link di rientro | [tecniche](DECISIONI_TECNICHE.md) |
+| D506 | Lo scontro dopo il tavolo: stordire, la vista dei nemici, gli oggetti, il bilanciamento | [game design](DECISIONI_GAME_DESIGN.md) + D506-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D507 | Il testo dell'oggetto a parti | [game design](DECISIONI_GAME_DESIGN.md) + D507-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D508 | Le persone dopo il tavolo | [game design](DECISIONI_GAME_DESIGN.md) + D508-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D509 | Le missioni dopo il tavolo | [game design](DECISIONI_GAME_DESIGN.md) + D509-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D510 | Il tempo, la luna e le strade | [game design](DECISIONI_GAME_DESIGN.md) + D510-T ([tecniche](DECISIONI_TECNICHE.md)) |
+| D511 | Il nome noto ovunque, «Status finito» che parla, le ore del Registro | [tecniche](DECISIONI_TECNICHE.md) |
+| D512 | I PNG dell'archivio nel wizard Incontro | [tecniche](DECISIONI_TECNICHE.md) |
+| D513 | Le conferme nella pagina, ovunque | [tecniche](DECISIONI_TECNICHE.md) |
+| D514 | Studio: i preset dei PNG sul modello a entità e le abilità di contesto | [tecniche, Processo](DECISIONI_TECNICHE.md) |
+| D515 | I preset dei PNG come voci del catalogo | [game design](DECISIONI_GAME_DESIGN.md) + D515-T ([tecniche](DECISIONI_TECNICHE.md)) |

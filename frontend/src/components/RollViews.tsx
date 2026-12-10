@@ -1,7 +1,8 @@
 /* Risultato di un tiro d100 e righe compatte del registro, con il dettaglio al passaggio del mouse (TipRow).
    Critici (regola del Master): prima del tiro si dichiara sopra o sotto; il server calcola `crit` sul naturale. */
 import { Link } from "react-router-dom";
-import type { Roll, RollCall, RollCrit, RollMod } from "../api/types";
+import type { Roll, RollCall, RollCrit, RollEsito, RollMod } from "../api/types";
+import { esitoTesto, rigaCalcolo } from "../lib/calcoloTiro";
 import { faceLabel } from "./DiceTray";
 import { TipRow } from "./TipRow";
 
@@ -22,6 +23,13 @@ export function CritChip({ crit: c }: { crit: RollCrit }) {
   return c === "supercritico"
     ? <span className="chip crit-chip is-super">✦ Supercritico</span>
     : <span className="chip crit-chip">Critico</span>;
+}
+
+/** D499: chip dell'esito calcolato con la soglia («Riuscito di 25»). Niente senza soglia: decide il Master. */
+export function EsitoChip({ esito }: { esito: RollEsito | null | undefined }) {
+  if (!esito) return null;
+  const t = esitoTesto(esito);
+  return <span className={`chip ${esito.riuscito ? "good" : "bad"} esito-chip`}>{t[0].toUpperCase() + t.slice(1)}</span>;
 }
 
 /** Dichiarazione del tiro: "↑ Sopra" / "↓ Sotto" (compatta: solo la freccia, con il testo per gli screen reader). */
@@ -49,6 +57,12 @@ function Detail({ r, who }: { r: Roll; who?: boolean }) {
     {r.crit && <span className="tline"><span>Esito sul naturale</span><span className="crit-t">{r.crit === "supercritico" ? "Supercritico" : "Critico"}</span></span>}
     <ModLines mods={r.mods} />
     <span className="tline tsum"><span>Totale</span><span className="mono">{nf(r.total)}</span></span>
+    {(r.rettifiche ?? []).map((x) => (
+      <span key={x.id} className="tline"><span>Rettifica del Master<span className="muted"> — {x.motivo}{x.soglia != null ? ` · soglia ${nf(x.soglia)}` : ""}</span></span>
+        <span className="mono">{x.mod ? signed(x.mod) : ""}</span></span>
+    ))}
+    {r.soglia_finale != null && <span className="tline"><span>Soglia</span><span className="mono">{nf(r.soglia_finale)}</span></span>}
+    <span className="calc-line small">{rigaCalcolo(r)}</span>
     <span className="muted">{new Date(r.created_at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
   </>;
 }
@@ -64,8 +78,10 @@ export function RollResult({ r, empty }: { r: Roll | null; empty: string }) {
         <span className="dt-res-tot"><span className="label">Totale</span><b className="num">{nf(r.total)}</b></span>
         <CallTag call={r.call} />
         <CritChip crit={r.crit} />
+        <EsitoChip esito={r.esito} />
         {r.secret && <span className="chip muted">segreto</span>}
       </div>
+      <span className="small mono calc-line">{rigaCalcolo(r)}</span>
       <span className="small dt-res-why">{r.reason || "Tiro libero"}{r.mods.length ? ` · ${r.mods.map((m) => m.name).join(", ")}` : ""}</span>
     </TipRow>
     {r.char_id != null && (
@@ -86,7 +102,7 @@ export function RollLog({ rolls, showWho, empty }: { rolls: Roll[]; showWho?: bo
           <RollWhat r={r} />
           <CallTag call={r.call} compact />
           <span className="num dt-log-nat">{r.natural}</span>
-          <b className="num dt-log-tot">{nf(r.total)}</b>
+          <b className="num dt-log-tot" title={r.rettifiche?.length ? `Dopo le rettifiche del Master (era ${nf(r.total)})` : undefined}>{nf(r.totale_finale ?? r.total)}</b>
         </TipRow>
       ))}
     </div>
@@ -99,6 +115,7 @@ export function RollWhat({ r }: { r: Roll }) {
     <span className="dt-log-what small">
       <span className="dt-log-txt">{r.reason || "Tiro libero"}{r.mods.length > 0 && <span className="xs muted"> · {r.mods.length} allegat{r.mods.length === 1 ? "o" : "i"}</span>}</span>
       <CritChip crit={r.crit} />
+      <EsitoChip esito={r.esito} />
     </span>
   );
 }

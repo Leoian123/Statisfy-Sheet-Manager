@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from . import memo, regole, rules
@@ -62,6 +62,26 @@ def _ora_reale() -> str:
 def _orologio(db: Session) -> int:
     from . import tempo  # import locale: tempo usa questo modulo
     return tempo.ora_di_gioco(db)
+
+
+# ---------------------------------------------------------------- l'ora del mondo nel registro della plancia (D511)
+
+@event.listens_for(Session, "before_flush")
+def _ora_del_mondo_nel_registro(session: Session, _ctx, _instances) -> None:
+    """**Punto unico di D511** (come D263 in app/missioni.py): le righe nuove del registro della plancia di un PG
+    (`rules.add_log`, che non ha il database) ricevono al salvataggio l'ora del mondo, il presente del PG (D468; un PG
+    senza la sua riga: l'orologio), come i tiri (D504). Chiunque scriva una riga, una rotta o il motore, la riceve."""
+    pgs = [o for o in (*session.new, *session.dirty) if isinstance(o, Character)
+           and rules.ORA_GIOCO_DA_SCRIVERE in ((o.combat or {}).get("log_gioco") or [])]
+    if not pgs:
+        return
+    with session.no_autoflush:
+        for c in pgs:
+            r = session.scalar(select(TempoVissuto).where(TempoVissuto.pg_id == c.id)) if c.id is not None else None
+            ora = int(r.ora) if r is not None else _orologio(session)
+            combat = dict(c.combat)
+            combat["log_gioco"] = [ora if x == rules.ORA_GIOCO_DA_SCRIVERE else x for x in combat["log_gioco"]]
+            c.combat = combat
 
 
 # ---------------------------------------------------------------- il presente di un PG (D468)

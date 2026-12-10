@@ -32,6 +32,7 @@ import { useBusy, useCharacter } from "../lib/useCharacter";
 import { usePolling } from "../lib/usePolling";
 import { BattleBanner } from "../components/combat/BattleBanner";
 import { MissioniPlancia } from "../components/missioni/Giocatore";
+import { Offerte } from "../components/offerte/Offerte";
 import { Prossimamente } from "../components/calendario/Prossimamente";
 import "../styles/tavolo.css";
 import "../styles/gioco.css";
@@ -81,6 +82,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   const [attached, setAttachedRaw] = useState<Attached>(saved?.attached ?? {});
   const [reason, setReasonRaw] = useState(saved?.reason ?? "");
   const [tab, setTabRaw] = useState<Tab>(saved?.tab ?? "tiro");
+  const [roundScontro, setRoundScontro] = useState<number | null>(null);  // D503: il round, se il PG è in uno scontro
   const [call, setCallRaw] = useState<RollCall | null>(() => { const v = load(CALL_KEY); return v === "sopra" || v === "sotto" ? v : null; });
   const [callMissing, setCallMissing] = useState(false);
   const [q, setQ] = useState("");
@@ -88,6 +90,8 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   const [last, setLast] = useState<Roll | null>(null);
   const [rolls, setRolls] = useState<Roll[] | null>(null);
   const [reqs, setReqs] = useState<RollRequest[]>([]);
+  const reqsRef = useRef<RollRequest[]>([]);
+  const [risposte, setRisposte] = useState<RollRequest[]>([]);
   const [rolling, setRolling] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pollErr, setPollErr] = useState<string | null>(null);
@@ -130,8 +134,16 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
         const nuove = mine.filter((x) => !seenReqs.current!.has(x.id));
         if (nuove.length) toast("RICHIESTA DEL MASTER", nuove.map((x) => `Tiro d100: ${x.what}${x.note ? ` — ${x.note}` : ""}`), { gold: true });
       }
+      // D501: una richiesta appena risolta resta al suo posto come «risposta inviata» finché il giocatore non la chiude,
+      // così il riquadro non sparisce sotto il dito e la plancia non risale mentre clicca
+      const prima = seenReqs.current;
+      setRisposte((r) => {
+        const via = reqsRef.current.filter((x) => prima?.has(x.id) && !mine.some((m) => m.id === x.id) && !r.some((y) => y.id === x.id));
+        return via.length ? [...r, ...via].slice(-3) : r;
+      });
       seenReqs.current = new Set(mine.map((x) => x.id));
       setRolls(rs);
+      reqsRef.current = mine;
       setReqs(mine);
       setPollErr(null);
       setRequestId((rid) => (rid != null && !mine.some((x) => x.id === rid) ? null : rid));
@@ -168,7 +180,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
     // un'abilità va al server con l'id dell'istanza (un nodo, D10), un titolo e un talento con il loro id: il nome serve solo a mostrarli qui
     const mods: RollMod[] = list.map((a) => ({ kind: a.kind, name: a.name, mod: clampMod(a.mod), text: a.text.slice(0, 300),
       ...(a.istanza_id != null ? { istanza_id: a.istanza_id } : {}), ...(a.titolo_id != null ? { titolo_id: a.titolo_id } : {}),
-      ...(a.talento_id != null ? { talento_id: a.talento_id } : {}) }));
+      ...(a.talento_id != null ? { talento_id: a.talento_id } : {}), ...(a.derivata != null ? { key: a.derivata } : {}) }));
     try {
       const r = await api.rollForChar(c.id, { call, reason: reason.trim().slice(0, 120), mods, request_id: requestId });
       setLast(null);
@@ -228,11 +240,12 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   }
   function answer(x: RollRequest) {
     setRequestId(x.id);
+    if (x.call) setCall(x.call);  // D499: la dichiarazione chiesta dal Master
     setReason(x.what);
     if (phone && tab !== "tiro") setTab("tiro");
     requestAnimationFrame(() => {
       rollBtn.current?.focus({ preventScroll: true });
-      rollBtn.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      rollBtn.current?.scrollIntoView({ block: "center" });  // D501: subito, non animato: un clic durante lo scorrimento andava a vuoto
     });
   }
 
@@ -241,7 +254,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
 
   return (
     <div className="pg-root" data-tab={tab}>
-      <BattleBanner charId={c.id} />
+      <BattleBanner charId={c.id} onRound={setRoundScontro} />
       <PlayerHud c={c} busy={busy} error={actErr} positions={positions} onPosition={onPosition}
         master={user?.role === "master"} onRettifica={setChar} />
 
@@ -256,9 +269,18 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
       {reqs.map((x) => (
         <div key={x.id} className="sysmsg gold tv-req pg-req">
           <span className="tag">[RICHIESTA DEL MASTER]</span>
-          <span>Tiro d100: <b>{x.what}</b>{x.note ? <span className="muted"> — {x.note}</span> : null}</span>
+          <span>Tiro d100: <b>{x.what}</b>{x.soglia != null ? <span> · soglia <b className="num">{x.soglia}</b>{x.call ? ` ${x.call === "sopra" ? "↑ Sopra" : "↓ Sotto"}` : ""}</span> : null}{x.note ? <span className="muted"> — {x.note}</span> : null}</span>
           <span><button type="button" className="btn primary tv-mini" aria-pressed={requestId === x.id} onClick={() => answer(x)}>
             {requestId === x.id ? "In risposta ✓" : "Rispondi con un tiro"}</button></span>
+        </div>
+      ))}
+
+      {risposte.map((x) => (
+        <div key={x.id} className="sysmsg tv-req pg-req is-fatta">
+          <span className="tag">[RISPOSTA INVIATA]</span>
+          <span>Tiro d100: <b>{x.what}</b>{x.soglia != null ? <span className="muted"> · soglia {x.soglia}</span> : null}</span>
+          <span><button type="button" className="btn ghost tv-mini" aria-label={`Chiudi: ${x.what}`}
+            onClick={() => setRisposte((r) => r.filter((y) => y.id !== x.id))}>Chiudi</button></span>
         </div>
       ))}
 
@@ -307,11 +329,13 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
 
         <div className="stack pg-side">
           <div className="pg-sec sec-combattimento pg-combat-wrap">
-            <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars}
+            <CombatPanel c={c} busy={busy} apply={apply} onDied={refreshChars} roundScontro={roundScontro}
               open={open || phone} onToggle={phone ? undefined : toggleOpen} />
           </div>
           {/* le missioni in corso con gli obiettivi fatti, in sola lettura (passo 3): il resto è nella scheda */}
           <MissioniPlancia pgId={c.id} />
+          {/* D500: offrire e ricevere oggetti, monete e missioni */}
+          <Win title="Offerte" className="pg-sec sec-tiro"><Offerte pg={c} onCambio={reload} /></Win>
           {/* D379: il calendario di ciò che il PG sa, le prossime voci (passo 4) */}
           <Prossimamente master={user?.role === "master"} pgId={c.id} />
           <Win title="Abilità" className="pg-sec sec-combattimento" right={<span className="chip muted num">{c.abilita.length}</span>}>
@@ -358,7 +382,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
                   </div>
                 )) : <p className="small muted">Nessun risultato.</p>}
               </div>
-              <p className="footnote">Valori suggeriti: abilità +2 per Grado; titoli e talenti 0 (scrivi tu l'effetto sul tiro); Bonus Fortuna = il valore della scheda. Sono una proposta: cambiali sugli allegati.</p>
+              <p className="footnote">Valori suggeriti: abilità +2 per Grado; titoli, talenti, oggetti e valori della scheda 0 (scrivi tu l'effetto sul tiro); Bonus Fortuna = il valore della scheda. Sono una proposta: cambiali sugli allegati.</p>
             </> : <p className="small muted">Nessuna skill, titolo o talento da allegare.</p>}
           </Win>
         </div>

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, gruppi, maledizioni, missioni, modificatori, oggetti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -267,6 +267,7 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # concedono il loro equipaggiamento iniziale come oggetti del catalogo (D170, revisione 0050)
     oggetti.assicura_seed(db)
     classi.assicura_seed(db)   # le quattro classi che si scelgono alla creazione (passo 11, D6)
+    oggetto_parti.togli_difesa_dal_seme(db)  # D507: «Difesa N» non è più nei testi degli oggetti del seme
     classi.assicura_mago(db)   # D397, D398: «Dardo arcano», ciò che il Mago concede, «Nucleo magico» (revisione 0098)
     classi.assicura_grimorio(db)  # D404: i 2 slot del «Grimorio Basilare» (revisione 0099)
     razze.assicura_seed(db)    # le razze che il programma già nominava (passo 11, D6)
@@ -312,6 +313,16 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # D476, D477 (revisione 0109): l'etichetta «Non-morto» e ciò che «Vesti di Stoffa» e «Mazza Benedetta» danno. Per
     # ultimo, come nei DB migrati
     etichette.assicura_seed(db)
+    # D506 (revisione 0121): lo status «Privo di sensi» e le fasce della vita. Per ultimo, come nei DB migrati
+    fasce_vita.assicura_seed(db)
+    # D510 (revisione 0124): le attività «Veglia» e «Viaggio» e i mezzi di viaggio. Per ultimo, come nei DB migrati
+    risorse.assicura_attivita(db)
+    # D508 (revisione 0125): gli status «In custodia», «In arresto», «Fuggito». Per ultimo, come nei DB migrati
+    from . import persone
+    persone.assicura_seed(db)
+    # D515 (revisione 0126): i preset dei PNG, gli spunti, «Metropoli», «Forgia». Per ultimo, come nei DB migrati
+    from . import preset
+    preset.assicura_seed(db)
     db.commit()
 
 

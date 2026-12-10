@@ -24,6 +24,7 @@ STATI = _STATI_VOCE
 
 # Flag: ognuno corrisponde a un comportamento scritto nel motore; si aggiungono qui insieme al codice che li usa.
 FLAGS = {
+    "preset_base": "Preset dei PNG di base: vale per ogni PNG, prima di ogni altro (D515, app/png/componi.py).",
     "fede": "Statistica della Fede: determina la potenza dei miracoli (D16).",
     "fortuna": "Statistica della Fortuna: Evasione e Bonus Fortuna (D9).",
     "autorita": "Statistica dell'Autorità: fa crescere il controllo dei pet (D364).",
@@ -104,6 +105,8 @@ FLAGS = {
     "legame_permanente": "Lega chi lo porta al PG che lo ha applicato: un famiglio, una cavalcatura (D344)",
     # D471 (revisione 0108): lo porta «Fermo nel tempo». Lo legge app/presenti.py: chi lo ha addosso non vive tempo
     "fermo_nel_tempo": "È fermo nel tempo: non vive tempo finché il Master non lo toglie (D471)",
+    # D506 (revisione 0121): lo porta «Privo di sensi». Lo legge il motore (engine.stordisce) e la chiusura dello scontro
+    "privo_di_sensi": "È privo di sensi: colpito «per stordire» è arrivato a 0, vivo; alla chiusura parte catturato (D506)",
     # D83: sta su un'abilità passiva, mai su una classe. Lo legge app/pg_abilita.py (`ha_flag`) per la Forgia degli
     # incantesimi: «il personaggio possiede un'abilità con questo flag?»
     "incantatore": "Chi la possiede è un incantatore",

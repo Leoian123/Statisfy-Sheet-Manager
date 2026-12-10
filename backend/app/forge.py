@@ -640,7 +640,8 @@ def _npc(d: dict, ctx: dict) -> dict:
     cache = ctx.setdefault("_png", {})
     if key not in cache:
         try:
-            cache[key] = PNG.da_bozza({**d, "completa": True}, set(ctx.get("npc_names") or []))
+            cat = ctx["png_catalogo"]() if callable(ctx.get("png_catalogo")) else None
+            cache[key] = PNG.da_bozza({**d, "completa": True}, set(ctx.get("npc_names") or []), cat=cat)
         except PNG.ErroreStrato as e:   # strato sconosciuto: il messaggio dice quali ci sono
             cache[key] = {"scheda": None, "errori": [str(e)], "avvisi": []}
         except (ValueError, TypeError, KeyError, OverflowError):
@@ -706,6 +707,38 @@ def valid_creatures(d: dict, ctx: dict | None = None) -> list[dict]:
     return out
 
 
+def png_incontro(d: dict) -> list[dict]:
+    """D508: i PNG dell'archivio che entrano nell'incontro, per id, ognuno dalla sua parte ({id, lato}). Combattono con
+    la loro scheda, come un PG (il nucleo, `portatore_motore`): l'incontro non ne copia nulla."""
+    out, visti = [], set()
+    for x in lst(d.get("png")):
+        x = dct(x)
+        i = as_int(x.get("id"), 1, 10 ** 9)
+        if i is None or i in visti:
+            continue
+        visti.add(i)
+        out.append({"id": i, "lato": "alleati" if x.get("lato") == "alleati" else "nemici"})
+    return out
+
+
+def _png_scelti(d: dict, ctx: dict) -> list[dict]:
+    """D512: i PNG dell'incontro con ciò che la stima ne conta (`ctx["png_potenza"]`, per id: nome, livello, potenza
+    come `rules.potenza_png`); `manca` = l'id non è di un PNG dell'archivio. Senza il lettore nel contesto: solo
+    {id, lato}."""
+    leggi = ctx.get("png_potenza")
+    out = []
+    for x in png_incontro(d):
+        p = leggi(x["id"]) if leggi else None
+        out.append({**x, **p} if p else {**x, **({"manca": True} if leggi else {})})
+    return out
+
+
+def _png_in_stima(pngs: list[dict]) -> tuple[list[dict], list[dict]]:
+    """(alleati, nemici) fra i PNG che la stima conta (D512): con la potenza letta."""
+    conta = [p for p in pngs if "hp" in p]
+    return [p for p in conta if p["lato"] == "alleati"], [p for p in conta if p["lato"] == "nemici"]
+
+
 def _party(d: dict, ctx: dict) -> list[dict]:
     ids = {as_int(x, 1, 10 ** 9) for x in lst(d.get("party"))}
     return [c for c in ctx.get("chars") or [] if c["id"] in ids]
@@ -722,8 +755,8 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
           else "" if as_int(d.get("level"), 1, 999) else "il livello del gruppo va da 1 a 999.")
     s2 = ""
     cs = _creatures(d, ctx)
-    if not cs:
-        s2 = "aggiungi almeno una creatura."
+    if not cs and not png_incontro(d):
+        s2 = "aggiungi almeno una creatura o un PNG."
     for i, c in enumerate(cs):
         if not filled(c.get("name")):
             s2 = f"la creatura {i + 1} non ha un nome."
@@ -735,6 +768,8 @@ def encounter_check(d: dict, ctx: dict) -> list[str]:
             s2 = f"rarità della creatura {i + 1} non valida."
         if s2:
             break
+    if not s2 and any(p.get("manca") for p in _png_scelti(d, ctx)):
+        s2 = "un PNG scelto non è più nell'archivio: toglilo."
     s3 = "" if d.get("masterDiff") in (None, "", *R.DIFFICULTY_LABELS) else "difficoltà del Master non valida."
     return [s0, s1, s2, s3]
 
@@ -746,11 +781,15 @@ def encounter_compute(d: dict, ctx: dict) -> dict:
     rows = [{**R.creature(c.get("level"), c.get("rarity"), c.get("size")), "i": i}
             for i, c in enumerate(_creatures(d, ctx))]
     powers = [{"id": p["id"], "name": p["name"], "level": p["level"], **R.pg_power(p["ri"], p["level"])} for p in pcs]
-    diff = R.difficulty(cs, powers) if cs and pcs else None
+    pngs = _png_scelti(d, ctx)
+    alleati, nemici = _png_in_stima(pngs)
+    diff = R.difficulty(cs, powers + alleati, nemici) if (cs or nemici) and pcs else None
     top = R.top_rarity(cs)
     return {
         "creatures": rows, "valid": len(cs), "avg_level": avg_level(pcs), "party": [char_brief(p) for p in pcs],
         "difficulty": diff, "powers": [{**p, "dmg": R.clean(round(p["dmg"], 2))} for p in powers],
+        # D512: i PNG dell'archivio, con ciò che la stima ne conta (alleati col gruppo, nemici con le creature)
+        "png": [{**p, "dmg": R.clean(round(p["dmg"], 2))} if "dmg" in p else p for p in pngs],
         "exp": R.exp_for(lv, cs, ctx.get("regole_exp")), "exp_by_pc": [{"id": p["id"], "name": p["name"], "level": p["level"], "pct": R.exp_for(p["level"], cs, ctx.get("regole_exp"))["pct"]} for p in pcs],
         "top_rarity": top, "weapon_base_range": R.weapon_base_range(top),
         "master_tone": R.difficulty_tone(d.get("masterDiff")) if d.get("masterDiff") else None,
@@ -762,7 +801,8 @@ def encounter_build(d: dict, ctx: dict) -> dict:
           for c in valid_creatures(d, ctx)]
     pcs = _party(d, ctx)
     powers = [R.pg_power(p["ri"], p["level"]) for p in pcs]
-    diff = R.difficulty(cs, powers)
+    alleati, nemici = _png_in_stima(_png_scelti(d, ctx))
+    diff = R.difficulty(cs, powers + alleati, nemici)
     lv = as_int(d.get("level"), 1, 999) or 1
     exp = R.exp_for(lv, cs, ctx.get("regole_exp"))
     top = R.top_rarity(cs)
@@ -771,12 +811,13 @@ def encounter_build(d: dict, ctx: dict) -> dict:
     n_cr = sum(c['count'] for c in cs)
     return {
         "name": txt(d.get("name")), "place": txt(d.get("place")), "env": d.get("env") or "", "conditions": txt(d.get("conditions")),
-        "party": [p["id"] for p in pcs], "level": lv, "creatures": cs,
+        "party": [p["id"] for p in pcs], "level": lv, "creatures": cs, "png": png_incontro(d),
         "difficulty": {"label": label, "estimate": diff["label"], "ratio": diff["ratio"], "byMaster": bool(d.get("masterDiff"))},
         "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], cs, ctx.get("regole_exp"))["pct"] for p in pcs},
         "loot": {"rarity": top, "weaponBase": list(R.rarity_info(top)["weapon_base"]), "profile": profile, "note": txt(d.get("lootNote"))},
         "hooks": txt(d.get("hooks")),
-        "summary": f"{txt(d.get('place'))} · {n_cr} {'creatura' if n_cr == 1 else 'creature'} · {label}{'' if d.get('masterDiff') else ' (stima)'}"
+        "summary": f"{txt(d.get('place'))} · {n_cr} {'creatura' if n_cr == 1 else 'creature'}"
+                   f"{f' · {len(png_incontro(d))} PNG' if png_incontro(d) else ''} · {label}{'' if d.get('masterDiff') else ' (stima)'}"
                    f" · EXP {R.fmt_it(exp['pct'])}% a lv {lv}",
     }
 

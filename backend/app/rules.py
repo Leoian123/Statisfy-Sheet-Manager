@@ -192,7 +192,7 @@ CLASSES = [
      "equip": [{"name": "Spada di Ferro", "type": "Arma", "equip_type": "unaMano", "weapon_base": 20, "req": {"STR": 15},
                 "weight": 3, "stats_text": "Una mano · Base 20"},
                {"name": "Armatura di Cuoio Rinforzato", "type": "Armatura", "equip_type": "corazza",
-                "bonus": {"difesa": 5}, "weight": 5, "stats_text": "Difesa 5"},
+                "bonus": {"difesa": 5}, "weight": 5, "stats_text": ""},
                {"name": "Scudo di Legno", "type": "Scudo", "equip_type": "scudo", "bonus": {"blocco": 20},
                 "weight": 4, "stats_text": "Blocco 20%"}]},
     {"id": "mago", "name": "Mago", "skill": "Dardo arcano", "skill_text": "Colpisce sempre",
@@ -216,7 +216,7 @@ CLASSES = [
      "equip": [{"name": "Mazza Benedetta", "type": "Arma", "equip_type": "unaMano", "weapon_base": 20,
                 "req": {"STR": 12}, "weight": 3, "stats_text": "Una mano · Base 20 · +10% vs non-morti"},
                {"name": "Vesti Sacre", "type": "Armatura", "equip_type": "corazza", "bonus": {"difesaMagica": 5},
-                "weight": 2, "stats_text": "Difesa magica 5"},
+                "weight": 2, "stats_text": ""},
                {"name": "Simbolo Sacro", "type": "Accessorio", "equip_type": "tenuto", "weight": 0.5,
                 "stats_text": "Tenuto in mano secondaria · Focus divino"}]},
 ]
@@ -1407,7 +1407,8 @@ def exp_share(full_by_pc: dict, mode: str) -> dict:
 
 
 # Difficoltà (deciso: la decide il Master; il wizard mostra una stima di riferimento, proposta):
-# (ΣVita creature × ΣDanno creature) / (ΣVita gruppo × ΣDanno gruppo). Le soglie sono regole (D410,
+# (ΣVita creature × Danno atteso creature) / (ΣVita gruppo × Danno atteso gruppo), il danno pesato sulla probabilità
+# di colpire l'altra parte (D502, `difficulty`). Le soglie sono regole (D410,
 # `difficolta_<fascia>_max`); i nomi e i toni delle fasce sono del programma.
 _FASCE_DIFFICOLTA = [("banale", "Banale", "muted"), ("facile", "Facile", "good"), ("equilibrato", "Equilibrato", "violet"),
                      ("difficile", "Difficile", "warn"), ("mortale", "Mortale", "bad"), (None, "Impossibile", "bad")]
@@ -1487,23 +1488,92 @@ def pg_power(ri: dict, level: int) -> dict:
     molt = max(num(d.get("moltFis")), num(d.get("moltMag")))
     att = num(d.get("attacchi")) or 1
     return {"hp": num(d.get("hp")), "dmg": base * molt * att, "base": base, "molt": molt, "att": att,
-            "weapon": f"stima {rarity_for_level(level)}"}
+            "weapon": f"stima {rarity_for_level(level)}",
+            # D502: precisione ed evasione come la scheda le calcola adesso; None se la scheda non le ha
+            "precisione": None if d.get("precisione") is None else num(d["precisione"]),
+            "evasione": None if d.get("evasione") is None else num(d["evasione"])}
 
 
-def difficulty(creatures: list[dict], powers: list[dict]) -> dict:
-    c_hp = c_dmg = p_hp = p_dmg = 0.0
+def potenza_png(ri: dict, level: int) -> dict:
+    """D512: la potenza di un PNG dell'archivio per la stima della difficoltà, nella forma di `pg_power`, con i numeri
+    con cui entra in uno scontro (`portatore_motore.carica`): Vita = il massimo della sua scheda; precisione ed
+    evasione della scheda, o della scala del livello se non ha statistiche (`scala`, D233); danno = l'arma della
+    scala (media) se non ha statistiche, altrimenti la stima della rarità del livello, × max(molt. fisico, molt.
+    magico) × attacchi per turno. Le armi indossate non contano, come per i PG (`pg_power`)."""
+    stat_vals = dict(valori_scheda(ri)[0])
+    if ri.get("scala"):
+        scala = scala_del_livello(level)
+        stat_vals.update(scala["stat_vals"])
+        a, b = scala["arma"]
+        base, arma = (a + b) / 2, f"scala del livello {level}"
+    else:
+        base, arma = weapon_base_mid(rarity_for_level(level)), f"stima {rarity_for_level(level)}"
+    d = {x["key"]: x["value"] for x in derived(ri)}
+    molt = max(num(stat_vals.get("moltFis")), num(stat_vals.get("moltMag"))) or 1
+    att = num(d.get("attacchi")) or 1
+    return {"hp": num(resource_maxes(ri).get("hp")), "dmg": base * molt * att, "base": base, "molt": molt, "att": att,
+            "weapon": arma, "precisione": num(stat_vals.get("precisione")), "evasione": num(stat_vals.get("evasione"))}
+
+
+def soglia_colpire(precisione: Any, evasione: Any) -> float:
+    """La soglia del tiro per colpire sul d100 (D410): precisione − evasione, entro le regole `colpire_minimo` e
+    `colpire_massimo`. Si colpisce con un tiro ≤ soglia. È la stessa del motore (engine.run_effects), che poi somma
+    il Bonus Fortuna di chi agisce, senza tetto (D117)."""
+    return max(regola("colpire_minimo"), min(regola("colpire_massimo"), num(precisione) - num(evasione)))
+
+
+def probabilita_colpire(precisione: Any, evasione: Any) -> float:
+    """D502: la probabilità (0–1) di colpire con quella precisione chi ha quell'evasione: la soglia del motore
+    (`soglia_colpire`) su un d100, che il tiro tiene fra 0 e 100 (engine.Ctx.check)."""
+    return max(0.0, min(100.0, soglia_colpire(precisione, evasione))) / 100
+
+
+def difficulty(creatures: list[dict], powers: list[dict], nemici: list[dict] | None = None) -> dict:
+    """La stima della difficoltà (proposta; D502): (ΣVita creature × Danno atteso creature) / (ΣVita gruppo × Danno
+    atteso gruppo), con le fasce di `difficulty_bands` (invariate).
+    **Danno atteso** di una parte = Σ sugli attaccanti di danno × probabilità media di colpire la parte avversaria
+    (`probabilita_colpire`), dove la media è sugli avversari: per le creature sui PG del gruppo (uno a testa), per i
+    PG su ogni esemplare delle creature (una riga con `count` 3 conta tre volte). La media semplice dice «un
+    bersaglio a caso»: il motore non sceglie il bersaglio per evasione.
+    Precisione ed evasione: dei PG quelle della scheda adesso (`pg_power`, chiavi `precisione`/`evasione`); delle
+    creature quelle della scala del loro livello (`scala_del_livello`), le stesse con cui una creatura entra in uno
+    scontro (portatore_motore.creature_combatants): la rarità e la taglia non le cambiano.
+    Non contano il Bonus Fortuna né gli status vivi (la stima è prima dello scontro).
+    **Un PG senza precisione o evasione** (una potenza senza quelle chiavi) torna a com'era prima di D502: i suoi
+    attacchi colpiscono con probabilità 1 e le creature colpiscono lui con probabilità 1.
+    `colpire` = la probabilità media di colpire di ogni parte, pesata sul danno (danno atteso / danno).
+    **I PNG dell'archivio** (D512): chi sta con il gruppo è una potenza fra `powers`; chi sta coi nemici è in `nemici`
+    (potenze nella forma di `potenza_png`) e conta come un esemplare delle creature, con la sua Vita, il suo danno, la
+    sua precisione e la sua evasione."""
+    unita: list[tuple[float, float, float, float]] = []  # (vita, danno, precisione, evasione) di ogni esemplare
     for c in creatures:
         n = max(0, int(num(c.get("count"))))
         k = creature(c.get("level"), c.get("rarity"), c.get("size"))
-        c_hp += k["hp"] * n
-        c_dmg += k["dmg"] * n
-    for p in powers:
-        p_hp += p["hp"]
-        p_dmg += p["dmg"]
-    ratio = (c_hp * c_dmg) / (p_hp * p_dmg) if p_hp * p_dmg > 0 else math.inf
+        sv = scala_del_livello(c.get("level"))["stat_vals"]
+        unita += [(k["hp"], k["dmg"], sv["precisione"], sv["evasione"])] * n
+    unita += [(num(p["hp"]), num(p["dmg"]), num(p.get("precisione")), num(p.get("evasione"))) for p in nemici or []]
+    c_hp = sum(u[0] for u in unita)
+    c_dmg = sum(u[1] for u in unita)
+    p_hp = sum(num(p["hp"]) for p in powers)
+    p_dmg = sum(num(p["dmg"]) for p in powers)
+
+    def _contro_pg(prec: float, p: dict) -> float:
+        return 1.0 if p.get("precisione") is None or p.get("evasione") is None else probabilita_colpire(prec, p["evasione"])
+
+    def _del_pg(p: dict) -> float:
+        if p.get("precisione") is None or p.get("evasione") is None or not unita:
+            return 1.0
+        return sum(probabilita_colpire(p["precisione"], u[3]) for u in unita) / len(unita)
+
+    c_att = sum(u[1] * sum(_contro_pg(u[2], p) for p in powers) / len(powers) for u in unita) if powers else c_dmg
+    p_att = sum(num(p["dmg"]) * _del_pg(p) for p in powers)
+    ratio = (c_hp * c_att) / (p_hp * p_att) if p_hp * p_att > 0 else math.inf
     bande = difficulty_bands()
     band = next(b for b in bande if ratio < b[0]) if ratio != math.inf else bande[-1]
     return {"c_hp": clean(c_hp), "c_dmg": clean(c_dmg), "p_hp": clean(p_hp), "p_dmg": clean(round(p_dmg, 4)),
+            "c_att": clean(round(c_att, 4)), "p_att": clean(round(p_att, 4)),
+            "colpire": {"gruppo": clean(round(p_att / p_dmg, 4)) if p_dmg else None,
+                        "creature": clean(round(c_att / c_dmg, 4)) if c_dmg else None},
             "ratio": None if ratio == math.inf else clean(round(ratio, 4)), "label": band[1], "tone": band[2]}
 
 
@@ -2163,18 +2233,30 @@ def fmt_delta(x: float) -> str:
     return segno + ("<1" if 0 < abs(x) < 0.5 else fmt_n(abs(x)))
 
 
+# D511: l'ora del mondo di una riga del registro appena scritta, che il salvataggio sostituisce con il presente del PG
+# (app/presenti.py, `_ora_del_mondo_nel_registro`): qui non c'è il database
+ORA_GIOCO_DA_SCRIVERE = "adesso"
+
+
 def add_log(combat: dict, text: str, limit: int = 20) -> None:
     """Aggiunge una riga al registro del combattimento. `log_at` è parallelo a `log` (ora ISO UTC di ogni riga, "" per
     le righe di prima che non l'avevano): si riallinea dalla fine, così resta corretto anche dopo che `log` è stato
-    svuotato (nuovo scontro, morte) senza toccare `log_at`."""
+    svuotato (nuovo scontro, morte) senza toccare `log_at`. D511: `log_gioco`, parallelo allo stesso modo, è l'ora
+    del mondo di ogni riga (None per le righe di prima): la riga nuova la riceve al salvataggio
+    (`ORA_GIOCO_DA_SCRIVERE`)."""
     log = list(combat.get("log") or [])
     at = [str(x) for x in (combat.get("log_at") or [])]
     at = at[-len(log):] if log else []
     at = [""] * (len(log) - len(at)) + at
+    gioco = list(combat.get("log_gioco") or [])
+    gioco = gioco[-len(log):] if log else []
+    gioco = [None] * (len(log) - len(gioco)) + gioco
     log.append(f"T{combat.get('turn', 1)} · {text}")
     at.append(datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    gioco.append(ORA_GIOCO_DA_SCRIVERE)
     combat["log"] = log[-limit:]
     combat["log_at"] = at[-limit:]
+    combat["log_gioco"] = gioco[-limit:]
 
 
 def end_turn(resources: dict, combat: dict, maxes: dict, regen: dict | None = None,

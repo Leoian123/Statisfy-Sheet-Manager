@@ -65,7 +65,7 @@ def test_3927_le_missioni_di_un_pg(client, master, p1, p2):
     tutto = _ok(client.get(M, headers=p1))
     solo = _ok(client.get(M, params={"pg_id": KELVIN}, headers=p1))
     assert [m["id"] for m in solo["missioni"]] == [m["id"] for m in tutto["missioni"]]  # giocatore1 ha solo Kelvin
-    assert set(solo) == {"missioni", "offerte", "storico", "ora_gioco"}
+    assert set(solo) == {"missioni", "offerte", "offerte_png", "storico", "ora_gioco"}  # D509: offerte_png
     # il PG di un altro: per lui non esiste
     assert client.get(M, params={"pg_id": ERIC}, headers=p1).status_code == 404
     assert client.get(M, params={"pg_id": 9999}, headers=master).status_code == 404

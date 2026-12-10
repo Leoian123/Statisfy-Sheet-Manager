@@ -212,3 +212,12 @@ export function nomeGiorno(c: Calendario, g: Giorno): string {
   const pos = nellaSettimana(c, g);
   return pos != null ? c.settimana[pos].nome : "";
 }
+
+/** D504: gli stati di una voce che la chiudono già. Una scadenza di un finale raggiunto (o già scaduto) non è più
+ *  «in vista», anche se la sua ora viene dopo l'adesso. */
+const CHIUSE = new Set(["raggiunto", "scaduto"]);
+
+/** **Le voci di «Prossimamente»** (D504): quelle non ancora passate e non chiuse dalla loro fonte, al più `quante`. */
+export function inVista(voci: VoceCalendario[], quante: number): VoceCalendario[] {
+  return voci.filter((v) => v.quando !== "passato" && !(v.genere === "scadenza" && CHIUSE.has(v.stato))).slice(0, quante);
+}

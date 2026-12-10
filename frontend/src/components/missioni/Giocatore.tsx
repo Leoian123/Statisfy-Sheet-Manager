@@ -6,13 +6,13 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { missioniApi, type Destinatari, type Elenco, type Finale, type Missione, type Obiettivo, type Offerta, type Partecipazione } from "../../api/missioni";
+import { missioniApi, type Destinatari, type Elenco, type Finale, type Missione, type Obiettivo, type Offerta, type OffertaPng, type Partecipazione } from "../../api/missioni";
 import type { Ticket } from "../../api/tickets";
 import { useAppData } from "../../auth/AppData";
 import { useAuth } from "../../auth/AuthContext";
 import {
-  CHIP_STATO, committenti, committentiPg, daChiave, chiave, decideIo, durataBreve, erroreProposta, fatti, nomeEntita, offerteDi,
-  prossimaScadenza, statoVisto, testoConteggio, testoOfferta, testoOrologio, testoRicompensa, testoScadenza, vistaPg, type RigaPg,
+  CHIP_STATO, committenti, committentiPg, daChiave, chiave, datore, decideIo, durataBreve, erroreProposta, fatti, nomeEntita, offerteDi,
+  prossimaScadenza, statoVisto, testoConteggio, testoExp, testoOfferta, testoOrologio, testoRicompensa, testoScadenza, vistaPg, type RigaPg,
 } from "../../lib/missioni";
 import { usePolling } from "../../lib/usePolling";
 import { RarityChip } from "../RarityChip";
@@ -61,6 +61,7 @@ function FinalePg({ f, obiettivi }: { f: Finale; obiettivi: Obiettivo[] }) {
     f.committente.tipo !== "nessuno" ? `Committente: ${nomeEntita(f.committente)}` : "",
     cond.length ? `Condizioni: ${cond.map((o) => `${o.spuntato ? "✓" : "·"} ${o.testo}`).join("; ")}` : "",
     f.ricompense.length ? `Ricompense probabili: ${f.ricompense.map(testoRicompensa).join("; ")}` : "",
+    f.exp_pct ? `EXP: ${testoExp(f.exp_pct)}, alla chiusura` : "",
     f.scade_a != null ? `Scadenza: ${testoOrologio(f.scade_a)}` : "",
     f.apre_missione ? `Apre «${f.apre_missione.titolo}»` : ""].filter(Boolean).join("\n");
   return (
@@ -69,19 +70,21 @@ function FinalePg({ f, obiettivi }: { f: Finale; obiettivi: Obiettivo[] }) {
       <span className="mi-fi-t small">{f.titolo}{f.fallimento && <span className="muted"> · fallimento</span>}</span>
       {scad && <span className={`xs ${st === "scaduto" ? "pl-bad" : "muted"}`}>{scad}</span>}
       {cond.length > 0 && st !== "raggiunto" && <span className="mono xs muted" title="Condizioni fatte">{fatti(cond)}</span>}
-      {f.ricompense.length > 0 && <span className="xs muted mi-largo">↳ {f.ricompense.map(testoRicompensa).join(" · ")}</span>}
+      {(f.ricompense.length > 0 || !!f.exp_pct) && <span className="xs muted mi-largo">↳ {[testoExp(f.exp_pct), ...f.ricompense.map(testoRicompensa)].filter(Boolean).join(" · ")}</span>}
     </div>
   );
 }
 
 /** La riga chiusa di una partecipazione: titolo, rarità, titolare, obiettivi fatti, la scadenza più vicina. */
-function TestaPg({ m, p, ruolo }: { m: Pick<Missione, "titolo" | "rarita_nome">; p: Partecipazione; ruolo?: string }) {
+function TestaPg({ m, p, ruolo }: { m: Pick<Missione, "titolo" | "rarita_nome" | "origine">; p: Partecipazione; ruolo?: string }) {
   const scad = prossimaScadenza(p.finali);
+  const da = datore(m, p.finali);  // N38: chi l'ha data, anche nella riga di «Gioca»
   return (
     <>
       <span className="mi-riga-t">{m.titolo}</span>
       <RarityChip rarity={m.rarita_nome} />
       <span className="xs muted mi-riga-chi" title={ruolo === "committente" ? "La fa: tu la giudichi da committente" : "Chi la fa"}>{nomeEntita(p.titolare)}</span>
+      {da && ruolo !== "committente" && <span className="xs muted" title="Chi ti ha dato la missione (il committente)">da {da}</span>}
       {p.obiettivi.length > 0 && <span className="mono xs muted" title="Obiettivi fatti">{fatti(p.obiettivi)}</span>}
       {scad != null && <span className={`chip ${scad <= 86400 ? "warn" : "muted"}`} title="La scadenza più vicina di un finale aperto, sull'orologio della campagna">fra {durataBreve(scad)}</span>}
     </>
@@ -360,27 +363,64 @@ function Righe<T>({ righe, chiave: k, testa, dentro, aperta, setAperta }: {
 }
 
 /** D280: prendersi una missione che si conosce (una taglia affissa), per il PG o per il suo gruppo (la prende il
- *  capogruppo, D278). I limiti li controlla il server. */
-function Prendi({ m, pgId, onFatto, onAnnulla }: { m: Missione; pgId: number; onFatto: () => void; onAnnulla: () => void }) {
+ *  capogruppo, D278). I limiti li controlla il server. D509: la stessa scelta per accettare una missione offerta da
+ *  un PNG (`fai`), detta in chiaro (T153: «per il mio gruppo» non si capiva). */
+function Prendi({ titolo, nome, etichetta = "Me la prendo", fai, onFatto, onAnnulla }: {
+  titolo: string; nome: string; etichetta?: string; fai: (perGruppo: boolean) => Promise<unknown>; onFatto: () => void; onAnnulla: () => void;
+}) {
   const toast = useToast();
   const { busy, run } = useAzione();
   const [gruppo, setGruppo] = useState(false);
   async function vai(e: FormEvent) {
     e.preventDefault();
-    const r = await run(() => missioniApi.prendi(m.id, { pg_id: pgId, per_gruppo: gruppo }));
-    if (r) { toast("MISSIONI", [`«${m.titolo}» è in corso${gruppo ? " per il tuo gruppo" : ""}.`, "La trovi fra le aperte; il Master la vede nel suo promemoria."], { gold: true }); onFatto(); }
+    const r = await run(() => fai(gruppo));
+    if (r) { toast("MISSIONI", [`«${titolo}» è in corso${gruppo ? " per il tuo gruppo" : ` per ${nome}`}.`, "La trovi fra le aperte; il Master la vede nel suo promemoria."], { gold: true }); onFatto(); }
   }
   return (
-    <form className="mi-veloce" onSubmit={vai} aria-label={`Prendi «${m.titolo}»`}>
-      <label className="small mi-check" title="La partecipazione è del gruppo: per il gruppo la prende il capogruppo (o chiunque, se non ne ha uno)">
-        <input type="checkbox" checked={gruppo} disabled={busy} onChange={(e) => setGruppo(e.target.checked)} /> per il mio gruppo</label>
+    <form className="mi-veloce" onSubmit={vai} aria-label={`Prendi «${titolo}»`}>
+      <fieldset className="mi-largo mi-fs" disabled={busy}>
+        <legend className="small">Chi la fa?</legend>
+        <label className="small mi-check"><input type="radio" name="mi-chi" checked={!gruppo} onChange={() => setGruppo(false)} /> Solo {nome}</label>
+        <label className="small mi-check" title="Se il gruppo ha un capogruppo, per il gruppo la prende lui"><input type="radio" name="mi-chi" checked={gruppo} onChange={() => setGruppo(true)} />
+          {" "}Tutto il mio gruppo: la missione è del gruppo, la fanno e la vedono tutti i membri</label>
+      </fieldset>
       <span className="row mi-largo">
         <span className="xs muted">Entro i limiti della missione (quante volte si chiude, quante volte la stessa persona).</span>
         <span className="spacer" />
         <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={onAnnulla}>Annulla</button>
-        <button type="submit" className="btn primary tv-mini" disabled={busy}>Me la prendo</button>
+        <button type="submit" className="btn primary tv-mini" disabled={busy}>{etichetta}</button>
       </span>
     </form>
+  );
+}
+
+/** D509: le missioni offerte da un PNG: chi la offre, la nota, «Accetta» (come «Me la prendo», per sé o per il gruppo)
+ *  e «Rifiuta» (esce dalle Offerte; il Master vede il rifiuto). */
+function OffertePng({ offerte, nome, onFatto }: { offerte: OffertaPng[]; nome: string; onFatto: () => void }) {
+  const toast = useToast();
+  const { busy, run } = useAzione();
+  const [accetto, setAccetto] = useState<number | null>(null);
+  async function rifiuta(o: OffertaPng) {
+    const r = await run(() => missioniApi.decidiOffertaPng(o.id, "rifiuta"));
+    if (r) { toast("MISSIONI", [`Hai rifiutato «${o.missione.titolo}».`, `${nomeEntita(o.da)} lo saprà dal Master.`]); onFatto(); }
+  }
+  return (
+    <div className="mi-avvisi" role="status" aria-label="Missioni offerte da un PNG">
+      {offerte.map((o) => (
+        <div key={o.id} className="mi-avv mi-offerta" title={[o.missione.descrizione, o.missione.livello_consigliato ? `Livello consigliato ${o.missione.livello_consigliato}` : ""].filter(Boolean).join("\n") || undefined}>
+          <RarityChip rarity={o.missione.rarita_nome} />
+          <span className="small"><b>{nomeEntita(o.da)}</b> ti offre «{o.missione.titolo}»{o.nota ? <span className="muted">: {o.nota}</span> : null}</span>
+          {accetto !== o.id && <span className="mi-avv-act">
+            <button type="button" className="btn primary tv-mini" disabled={busy} onClick={() => setAccetto(o.id)}
+              title="La prendi: si apre la tua partecipazione, entro i limiti della missione">Accetta</button>
+            <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => rifiuta(o)}>Rifiuta</button>
+          </span>}
+          {accetto === o.id && <Prendi titolo={o.missione.titolo} nome={nome} etichetta="Accetta"
+            fai={(g) => missioniApi.decidiOffertaPng(o.id, "accetta", g)} onAnnulla={() => setAccetto(null)}
+            onFatto={() => { setAccetto(null); onFatto(); }} />}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -396,6 +436,7 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
   if (!dati) return err ? <InlineError message={err} /> : <Loading />;
   const v = vistaPg(dati, pgId);
   const off = offerteDi(dati.offerte, pgId);
+  const offPng = (dati.offerte_png ?? []).filter((o) => o.a.id === pgId && o.stato === "aperta");
   const diario = (m: { id: number; titolo: string }) => `/diario?char=${pgId}&missione=${m.id}&titolo=${encodeURIComponent(m.titolo)}`;
   const chiudi = (k: string) => setAperta({ k });
   const azioni = ({ m, p }: RigaPg) => {
@@ -420,7 +461,7 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
       </>
     );
   };
-  const nOfferte = off.arrivo.length + off.fatte.length;
+  const nOfferte = off.arrivo.length + off.fatte.length + offPng.length;
   return (
     <div className="stack mi-pg">
       <InlineError message={err} />
@@ -428,8 +469,11 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
         <p className="small muted">{master ? `${nome} non conosce nessuna missione.` : `${nome} non conosce nessuna missione. Se ti prendi un incarico, proponilo al Master.`}</p>
       )}
       <Sezione titolo="Offerte" n={nOfferte} vuota="Nessuna offerta da decidere."
-        aiuto="Le missioni che altri giocatori offrono a te o al tuo gruppo (Accetta, Rifiuta) e quelle che hai offerto tu (Ritira)">
-        <Offerte arrivo={off.arrivo} fatte={off.fatte} pgId={pgId} onFatto={() => void carica()} />
+        aiuto="Le missioni che un PNG ti offre, quelle che altri giocatori offrono a te o al tuo gruppo (Accetta, Rifiuta) e quelle che hai offerto tu (Ritira)">
+        {offPng.length > 0 && (master
+          ? <p className="small muted">{offPng.map((o) => `${nomeEntita(o.da)} offre «${o.missione.titolo}»: aspetta la risposta.`).join(" ")}</p>
+          : <OffertePng offerte={offPng} nome={nome} onFatto={() => void carica()} />)}
+        {(off.arrivo.length > 0 || off.fatte.length > 0 || !offPng.length) && <Offerte arrivo={off.arrivo} fatte={off.fatte} pgId={pgId} onFatto={() => void carica()} />}
       </Sezione>
       <Sezione titolo="Aperte" n={v.inCorso.length} vuota="Nessuna missione in corso." aiuto="Le missioni che fa (lui o il suo gruppo): obiettivi e finali che conosce">
         <Righe righe={v.inCorso} chiave={({ p }) => `p${p.id}`} aperta={aperta} setAperta={setAperta}
@@ -458,7 +502,8 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
                     title="La prendi tu: si apre la tua partecipazione, entro i limiti della missione"
                     onClick={() => setAperta({ k: `m${m.id}`, prendi: !aperta?.prendi })}>Me la prendo</button>
                   <Link className="btn ghost tv-mini" to={diario(m)}>Annota nel diario</Link></div>}
-                {aperta?.k === `m${m.id}` && aperta.prendi && <Prendi m={m} pgId={pgId} onAnnulla={() => chiudi(`m${m.id}`)}
+                {aperta?.k === `m${m.id}` && aperta.prendi && <Prendi titolo={m.titolo} nome={nome}
+                  fai={(g) => missioniApi.prendi(m.id, { pg_id: pgId, per_gruppo: g })} onAnnulla={() => chiudi(`m${m.id}`)}
                   onFatto={() => { setAperta(null); void carica(); }} />}
               </div>
             )} />
@@ -499,12 +544,13 @@ export function MissioniPlancia({ pgId }: { pgId: number }) {
   const { dati, err } = useMissioniPg(pgId);
   const [aperta, setAperta] = useState<number | null>(null);
   const v = dati ? vistaPg(dati, pgId) : null;
-  const arrivo = dati ? offerteDi(dati.offerte, pgId).arrivo.length : 0;
+  const arrivo = dati ? offerteDi(dati.offerte, pgId).arrivo.length
+    + (dati.offerte_png ?? []).filter((o) => o.a.id === pgId && o.stato === "aperta").length : 0;
   const scheda = `/personaggi/${pgId}?tab=missioni`;
   if (dati && !v?.inCorso.length && !arrivo) return null;  // niente da ricordare: la finestra non occupa posto
   return (
     <Win title="Missioni" className="pg-sec sec-tiro mi-plancia" right={<>
-      {arrivo > 0 && <Link className="chip gold" to={scheda} title="Offerte di condivisione da decidere">{arrivo} {arrivo === 1 ? "offerta" : "offerte"}</Link>}
+      {arrivo > 0 && <Link className="chip gold" to={scheda} title="Missioni offerte da decidere (da un PNG o da un altro giocatore)">{arrivo} {arrivo === 1 ? "offerta" : "offerte"}</Link>}
       <Link className="xs" to={scheda} title="Tutte le missioni nella scheda">Scheda</Link>
     </>}>
       {!dati || !v ? (err ? <InlineError message={err} /> : <Loading />) : (

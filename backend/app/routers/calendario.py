@@ -3,7 +3,8 @@
 - `GET /api/calendario?da=&a=&pg_id=&genere=&entita=`: le voci della finestra [da, a] (secondi dell'orologio; di
   partenza un mese prima e tre dopo l'adesso), ognuna con la sua data nei calendari. Il Master vede tutto; con `pg_id`
   vede come quel PG. Il giocatore guarda con un suo PG (`pg_id`, altrimenti il primo): ciò che il PG sa (la visione,
-  D382). `genere` (ripetibile) e `entita` (ripetibile, «tipo:id», es. `pg:3`, `regno:12`) filtrano.
+  D382). `genere` (ripetibile) e `entita` (ripetibile, «tipo:id», es. `pg:3`, `regno:12`) filtrano. Al Master arriva
+  anche `orologio`, l'ora del mondo (D504): `adesso` con `pg_id` è il presente di quel PG (D472).
 - Gli eventi personali (D383, app/eventi.py): `GET /api/calendario/eventi` (quelli dei PG di chi chiede),
   `POST /api/calendario/eventi` {pg_id, testo, prossima_ora | tra_s, ogni_s, durata_s},
   `PATCH /api/calendario/eventi/{id}` (i campi inviati: testo, prossima_ora, ogni_s, durata_s),
@@ -78,6 +79,11 @@ def leggi(da: int | None = None, a: int | None = None, pg_id: int | None = None,
     except CAL.CalendarioNonValido as e:
         raise HTTPException(422, str(e)) from None
     out["pg"] = {"id": pg.id, "nome": pg.name} if pg is not None else None
+    if user.role == "master":
+        # D504: il Master che guarda come un PG legge al presente del PG (D472); accanto c'è sempre l'orologio del
+        # mondo, così la plancia del PG e il Tavolo non sembrano dare due ore diverse senza dire quale
+        from .. import calendari, tempo
+        out["orologio"] = calendari.leggi(db, tempo.ora_di_gioco(db))
     return out
 
 

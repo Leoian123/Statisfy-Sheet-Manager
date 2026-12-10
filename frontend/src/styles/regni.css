@@ -51,6 +51,8 @@
 .og-membro .chip { flex: none; }
 .og-kv { min-width: 0; }
 .og-ell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* D504: le organizzazioni della finestra di stato vanno a capo invece di troncarsi */
+.og-a-capo { display: block; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .og-rep { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .og-rep.scroll-y { --scroll-max: min(55vh, 460px); }
 .og-gruppo { gap: 4px; min-width: 0; }

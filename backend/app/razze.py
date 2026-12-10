@@ -205,8 +205,8 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
 
 
 def per_preset(db: Session, chiave) -> Razza | None:
-    """La razza del catalogo che corrisponde alla chiave di un preset dei PNG (`backend/png/preset/razze/<chiave>.yaml`).
-    I preset sono file che il Master scrive a mano: la chiave è un nome arrivato da fuori, e diventa una razza qui
+    """La razza del catalogo che corrisponde alla chiave con cui una scheda di PNG di prima indica la sua razza
+    (D515: i PNG nuovi la ricevono per id): la chiave è un nome arrivato da fuori, e diventa una razza qui
     (stessa ricerca di `per_nome`, con «_» letto come spazio). Se non c'è nasce come abbozzo (D6)."""
     nome = str(chiave or "").replace("_", " ").strip()
     if not nome:
@@ -273,7 +273,7 @@ concessioni.registra_fonte("razza", _possedute, _chi_possiede)
 # ---------------------------------------------------------------- valori di partenza
 
 # Le razze che il programma già nominava sono i dati iniziali del catalogo (D6): `rules.RACES_KNOWN` e i preset dei
-# PNG (`backend/png/preset/razze`). Gli altri nomi sono quelli che D6 indica come la stessa razza. Nessun tratto:
+# PNG di allora (i file YAML, tolti con D515). Gli altri nomi sono quelli che D6 indica come la stessa razza. Nessun tratto:
 # i modificatori e ciò che una razza concede li decide il Master. Gli stessi valori li scrive la revisione 0020 nei
 # DB esistenti (contratto provato da un test).
 SEED = [

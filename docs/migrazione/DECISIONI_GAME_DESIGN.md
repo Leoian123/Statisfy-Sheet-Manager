@@ -4712,3 +4712,300 @@ L'autore (07/12), dalla proposta 1 del tavolo simulato (`reports/Tavolo/2026-12-
   ruoli, legami e segnaposto in una richiesta sola) che il subagent usa adesso e un LLM userà domani. Si preferiscono
   quelli.
 - **Parentele: un tipo di legame** («figlio di», «moglie di»), anche fra segnaposto; il casato resta l'organizzazione.
+
+---
+
+## D498 — La scheda dell'oggetto
+
+> Divisa nel riordino del 10/12/2026: **D498-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+L'autore (07/12), dalla panoramica dei turni 0–141 del tavolo simulato: lettere, mappa, carte e biglietto avevano già
+il loro testo nella descrizione del catalogo, ma il giocatore lo vedeva solo nel tooltip (che un agente e chi gioca dal
+telefono non vedono), e così il valore.
+
+- **Una scheda che si apre toccando il nome dell'oggetto**, variante «finestra di sistema» (A, dai mockup del 7
+  dicembre): rarità, categorie, dove sta, ciò che dà e l'uso, la descrizione, i requisiti mancanti, slot, peso,
+  valore, durabilità.
+- **«Leggi» per ogni oggetto con una descrizione** (variante C, la pergamena): nessun campo «documento» e nessun
+  comportamento dalla categoria, che classifica soltanto (D159, D119). Una lettera e una daga si leggono allo stesso
+  modo.
+
+---
+
+## D499 — Il tiro che mostra la sua matematica
+
+> Divisa nel riordino del 10/12/2026: **D499-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre: la soglia stava nella nota della richiesta, l'esito lo calcolava il giocatore a
+mente, il Kit da Scasso e la Furtività della scheda non si allegavano al tiro. Scelte del 7/12:
+
+- **La soglia sta sulla richiesta e l'esito si calcola.** Il Master scrive, se vuole, la soglia e la dichiarazione
+  attesa. Il tiro di risposta copia la soglia: con «sopra» riesce se il totale è ≥ soglia, con «sotto» se è ≤ soglia;
+  il margine è la distanza. Senza soglia il tiro è libero e decide il Master.
+- **La rettifica del Master è visibile sul tiro.** Un bonus o un malus e/o una soglia nuova, con il motivo. Il
+  calcolo di allora resta; il giocatore vede la rettifica e l'esito che ne viene.
+- **Si allegano anche gli oggetti posseduti e i valori derivati della scheda**, con il valore proposto dal giocatore
+  come oggi.
+- **Il calcolo in una riga**: «d100 68 + Kit da Scasso 2 = 70 → soglia 45: riuscito di 25». Decine e unità restano
+  nell'animazione; la fascia del critico compare solo se il naturale ci cade.
+
+---
+
+## D500 — L'offerta come pezzo
+
+> Divisa nel riordino del 10/12/2026: **D500-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre: comprare il pane da Marta, dare corone a Elena e a Piero, accettare il lavoro di
+Piero passavano a voce; il giocatore toglieva le monete dalla scheda a mano e Alfred creava ciò che il PNG dava.
+Scelte dell'8/12:
+
+- **Un pezzo unico a due lati.** Chi offre scrive ciò che dà e ciò che chiede in cambio (oggetti per definizione e
+  quantità: le monete sono oggetti, D161) e, il Master, una missione da prendere. Il destinatario accetta e tutto passa
+  insieme, tutto o niente; oppure rifiuta, e chi offre la ritira. Copre compravendita, regalo (niente in cambio) e la
+  missione offerta da un PNG.
+- **La condivisione fra giocatori resta com'è** (`missione_offerta`, D267, D274).
+- **Per un PNG decide il Master**: le offerte a un PNG arrivano a lui; il Master offre a nome di un PNG.
+- **Un PNG dà dalla sua borsa, o dal catalogo se lo dice il Master** (come «Dai»): niente inventari da riempire prima
+  di giocare.
+
+---
+
+## D502 — Il lato del Master
+
+> Divisa nel riordino del 10/12/2026: **D502-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre (Supervisor, il lato del Master): per uno status in battaglia, il tempo, la
+reputazione e l'EXP il Master usciva dallo scontro o dalla plancia; un'EXP scritta come valore assoluto portò un PG al
+livello 59 per sbaglio; gli incontri salvati non si riaprivano e il wizard sceglieva tutti i PG del DB; la stima del
+pericolo ignorava chi colpisce chi. Risposte dell'utente dell'8/12: tutti e quattro i pezzi; per la stima le
+precisioni ed evasioni vere della scheda; l'EXP oltre il 100% fa salire di livello come alla chiusura.
+
+---
+
+## D506 — Lo scontro dopo il tavolo: stordire, la vista dei nemici, gli oggetti, il bilanciamento
+
+> Divisa nel riordino del 10/12/2026: **D506-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre (Supervisor: lo scontro): non c'era un colpo non letale, chi fuggiva dava EXP, il
+giocatore non sapeva quanto colpiva né come stava il nemico, gli oggetti si usavano come abilità pagando il Mana e
+il loro effetto era la formula di chi li usava; i numeri del bilanciamento erano sparsi. Risposte dell'utente dell'8/12
+(«Risposte dell'8 dicembre» e «Dettagli decisi l'8 dicembre» in `reports/Tavolo/2026-12-07 Prima serata/
+punti-aperti.md`): tutti e sei i pezzi.
+
+**Fatto l'8/12 nel worktree `dopo-tavolo` (revisione 0121).**
+
+- **«Per stordire».** Ogni azione (armi e magie) ha la spunta «Per stordire» (`stordire` in azione e anteprima). Il
+  colpo che porterebbe il bersaglio a 0 lo lascia a 0 Vita, vivo, con lo status di base «Privo di sensi» (flag nuovo
+  `privo_di_sensi`, con `salta_turno` e `termina_con_scontro`: finisce con lo scontro, D51, o quando il Master lo
+  toglie). Un pezzo, non un'eccezione: lo status è una voce del catalogo che il motore trova per flag
+  (`engine.stordisce`, prima di `check_death`); se il catalogo non lo ha, il colpo abbatte come sempre.
+- **Catturato, arreso, fuggito.** Alla chiusura chi è ancora privo di sensi parte «catturato» (`esito` in
+  `ricompense.nemici`); il Master lo cambia nella finestra di chiusura (abbattuto, catturato, si è arreso, fuggito).
+  Catturato e arreso valgono come abbattuto (EXP piena, la borsa nel bottino); fuggito vale `exp_fuggiti_fattore`,
+  che ha seme 0 (D430 diceva 0,5: la revisione lo porta a 0 solo se era ancora il seme).
+- **La vista dei nemici.** La probabilità di colpire è sempre accanto al danno (`colpire` nell'anteprima, per
+  bersaglio, `rules.soglia_colpire`). La Vita di chi non si vede in cifre è una barra a occhio (`vita_pct`, il mezzo
+  della fascia) e la parola della fascia. Le fasce sono dati del Master (tabella `fascia_vita`, `GET/PUT
+  /api/fasce-vita`): una fascia vale sopra la sua soglia, quella a 100 a vita piena, a 0 si è «A terra»; si scrivono
+  tutte insieme e il server rifiuta soglie ripetute o senza 0 e 100. Il seme sono le tre di D371 (Illeso,
+  Ferito sopra il 50, Gravemente ferito), con la soglia della vecchia regola `stato_grave_sotto`, che sparisce. Le
+  cifre restano della visione (D354): la rivelazione del Master o un'abilità come Analisi.
+- **Il comando «Oggetti».** Nello scontro gli usi degli oggetti stanno sotto «Oggetti» (non più fra le abilità):
+  costano l'azione dell'abilità dell'uso e, se consuma, la copia; non il Mana, a meno che l'Uso lo dica («paga i
+  costi dell'abilità», colonna `uso_costo`). Il bersaglio è quello dell'abilità, anche un alleato.
+- **L'effetto fisso.** L'Uso ha un «numero fisso» (`uso_valore`): prende il posto delle formule degli effetti con un
+  numero (danno, cura, scudo, risorsa, status), anche nei figli, con lo stesso tipo di danno; vuoto = le formule su
+  chi lo usa. Si scrive nella scheda dell'oggetto, accanto a grado e cariche.
+- **La scheda «Bilanciamento».** Nelle regole del Master: l'esponente della rarità (`esponente_rarita`, seme 3, i
+  numeri di oggi), colpire minimo e massimo, critico, danni degli incantesimi, creature, taglie ed EXP (`gruppo`
+  nelle regole) e le fasce della Vita. Cambiare l'esponente riscrive `molt_creatura` di tutta la scala (grado ^
+  esponente): un punto solo.
+
+**Da confermare**
+
+- **Le parole delle fasce.** Ho tenuto quelle di D371 («Gravemente ferito», non «Grave» delle risposte): si cambiano
+  nella scheda, senza codice.
+- **La barra a occhio.** Il giocatore vede il mezzo della fascia, non la frazione vera (che direbbe le cifre).
+  Alternativa: la barra piena fino alla soglia di sopra. Cambiarla è una riga (`engine.vita_a_occhio`).
+- **L'azione degli oggetti.** L'uso costa l'azione della sua abilità (di solito la principale; una pozione «rapida»
+  scritta come azione bonus costa la bonus). Alternativa: sempre l'azione principale, ignorando l'abilità. Reversibile.
+- **Gli oggetti di prima non pagano più il Mana.** La revisione li crea con «paga i costi» spento, come dice la
+  risposta; chi deve pagare va spuntato a mano.
+- **L'esponente riscrive tutta la scala.** Un moltiplicatore scritto a mano su una rarità si perde cambiando
+  l'esponente. Alternativa: l'esponente vale solo per le rarità che hanno ancora il valore di prima.
+- **Il numero fisso vale per tutti gli effetti** dell'abilità dell'uso (un'abilità che cura e danneggia userebbe lo
+  stesso numero). Alternativa: un numero per effetto, più dati da scrivere.
+- **Stordire non vale su sé stessi** e non distingue armi e magie (tutte le azioni con bersaglio); un'evocazione o un
+  bersaglio senza portatore resta privo di sensi solo nello scontro.
+
+---
+
+## D507 — Il testo dell'oggetto a parti
+
+> Divisa nel riordino del 10/12/2026: **D507-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre (N45, B6): un oggetto aveva una sola descrizione, visibile a tutti («un oggetto ha
+una sola descrizione», ord. 96); una lettera cifrata, più analisi dello stesso oggetto e una nota segreta passavano a
+voce. «Difesa 5» dell'Armatura di Cuoio Rinforzato era solo testo, e faceva sembrare l'armatura migliore di ciò che è.
+Risposte dell'8/12:
+
+- **Testo a parti.** Una parte si legge a una condizione: un'abilità posseduta a un grado minimo, oppure una
+  rivelazione del Master. Ogni parte dice se sostituisce il testo di prima o si aggiunge. Esempio: un messaggio
+  cifrato si legge di nuovo dopo aver preso la skill, e il testo cambia; lo stesso per più analisi di uno stesso
+  oggetto.
+- **Niente «Difesa».** La parola sparisce dai testi del seme; i bonus veri li riscrive il Master. I DB esistenti
+  tengono i loro testi.
+
+---
+
+## D508 — Le persone dopo il tavolo
+
+> Divisa nel riordino del 10/12/2026: **D508-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre (punti aperti, «Persone e mondo»): la persona catturata non aveva uno stato né un
+luogo diverso da casa sua, Merren si faceva chiamare Merrow, il PNG dell'archivio non entrava in un incontro e
+l'esemplare che il gruppo risparmia non poteva diventare qualcuno; le organizzazioni non avevano sede, regno né chi le
+guida. Risposte dell'utente dell'8/12: «In custodia», «In arresto» e «Fuggito» sono status del catalogo dati al PNG,
+con gli effetti che lo status dichiara; il luogo è un possedimento, in «Si trova a», separato da «Vive a». Un PNG ha
+più nomi e ognuno ha chi lo conosce (visione, «Rivela a…»); il giocatore vede «Merrow (Merren)», il nome rivelato per
+ultimo davanti e gli altri che conosce fra parentesi. Il PNG dell'archivio entra in un incontro e combatte con la sua
+scheda, come un portatore: Vita, risorse e status restano su di lui e si riusa. L'esemplare si promuove a PNG con
+tutto (nome, livello, statistiche e abilità, ferite e status), la specie diventa razza se esiste come razza, e lascia
+l'incontro. Le organizzazioni hanno uno o più ranghi di guida, al più un regno facoltativo, una sede facoltativa che è
+un possedimento. Fuori: il ripensamento dei preset dei PNG (uno studio a sé).
+
+
+**Da confermare:**
+- *Gli status della sorte senza effetti né flag* (niente «non entra in scontro»: il motore non ha un flag così).
+  Alternativa: un flag nuovo che li tiene fuori dagli scontri o dai movimenti. Costo: `catalogo.FLAG_PER_TIPO`, il
+  motore, una migrazione per i dati.
+- *Chi conosce il nome principale:* tutti, di partenza (grado ≥ esiste, come prima); gli alias partono nascosti.
+  Alternativa: anche il principale nascosto finché non si rivela. Costo: `png_nomi.Nomi.noti`, senza migrazione.
+- *L'esemplare promosso resta come guscio* (non vivo, fuori dagli scontri, una nota nella descrizione), perché
+  l'incontro abbina gli esemplari per posizione. Alternativa: cancellarlo. Costo: `persone.promuovi` e
+  `incontri.per_lo_scontro`, senza migrazione.
+- *La rarità della specie non passa al PNG*, e la specie resta in `npcs.specie_id` anche se diventa razza.
+  Alternativa: un campo rarità del PNG. Costo: una colonna e una migrazione.
+- *Le ferite di un PNG senza statistiche:* vale il massimo della Vita che lo scontro scrive. Alternativa: sempre la
+  scala. Costo: `risorse.della_scala`, senza migrazione (il CHECK resta largo).
+- *`guida` è separata da `capo`* (il capo resta uno solo). Alternativa: guida = capo. Costo: `organizzazioni` e una
+  migrazione che toglie la colonna.
+
+---
+
+## D509 — Le missioni dopo il tavolo
+
+> Divisa nel riordino del 10/12/2026: **D509-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre (Supervisor al turno 150, N30 e N38; registro, turni 153 e 160): l'EXP della
+missione era solo testo e Alfred la scriveva a mano (una volta nel campo sbagliato, N39); la missione affidata da Piero
+passava da «Rivela a…» e «Me la prendo», ma Steve la cercava fra le «Offerte» con «Accetta / Rifiuta», e la casella
+«per il mio gruppo» non si capiva; alla chiusura gli obiettivi aperti restavano senza un destino; il datore mancava
+nella riga di «Gioca». Risposte dell'utente dell'8/12: l'EXP è un dato del finale, in % di livello, data da sola alla
+chiusura con il level up, **intera a ogni partecipante**; la missione offerta da un PNG è **uno stato della missione**,
+«offerta a», con il PNG che la offre: rifiutarla la toglie dalle Offerte del giocatore, il Master vede il rifiuto e può
+offrirla di nuovo; alla chiusura il Master segna gli obiettivi aperti non fatti o fatti, oppure li sposta in una
+missione nuova. «Facoltativo» sull'obiettivo non è richiesto.
+
+**Da confermare** (nessuna tocca i numeri delle regole):
+- *Gli obiettivi spostati vanno in una sola missione nuova*, non una per obiettivo («li sposta in una missione
+  nuova»). Alternativa: una missione per obiettivo. Costo: `_missione_nuova` in `app/missioni.py`, senza migrazione.
+- *La missione nuova si apre subito per lo stesso titolare* (una casella, di partenza accesa). Alternativa: solo la
+  definizione, aperta dal Master. Costo: il valore di partenza di `apri_nuova` (`ChiusuraIn`) e della casella in
+  `Chiusura` (`components/missioni/Pezzi.tsx`).
+- *Titolo, rarità, livello e origine della missione nuova* copiati dalla chiusa, il titolo con «(seguito)»; nessun
+  finale (l'avviso «nessun finale aperto» lo ricorda). Alternativa: chiederli nella finestra. Costo: `ChiusuraIn` e la
+  finestra, senza migrazione.
+- *L'EXP scelta alla chiusura vince su quella del finale* (come le ricompense vere, D252). Alternativa: l'EXP del
+  finale sempre, senza campo alla chiusura. Costo: un campo in `ChiusuraIn` e nella finestra.
+- *L'offerta aperta fa conoscere la missione* anche sopra una riga «non conosce» del Master: offrirla è un atto del
+  Master più nuovo. Alternativa: la riga vince. Costo: l'ordine di due controlli in `_Lettore.conosce_missione`.
+- *Dopo un rifiuto la missione non resta conosciuta* (se il PG non la conosceva per un'altra via). Alternativa:
+  resta fra le «Conosciute». Costo: scrivere una riga di visione al rifiuto, senza migrazione.
+- *Il Master vede il rifiuto nell'editor della missione* (la storia delle offerte), non come avviso del promemoria.
+  Alternativa: un avviso «offerta rifiutata» in `avvisi`. Costo: `avvisi` in `app/missioni.py` e un campo «vista».
+
+---
+
+## D510 — Il tempo, la luna e le strade
+
+> Divisa nel riordino del 10/12/2026: **D510-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Dal tavolo simulato del 7 dicembre (Supervisor al turno 150, N43: «Il tempo passa» ripropone tutti i 7 PG a ogni
+apertura, non ci sono veglia e viaggio; domanda 11: velocità, distanze e veglia sono dati o restano narrati?).
+Risposte dell'utente dell'8/12: «Il tempo passa» parte con i presenti al tavolo, e i chip dicono se sono accesi; fasi
+della luna nel calendario (durata del ciclo in giorni e fase al giorno zero), distanze fra possedimenti in ore per
+mezzo di trasporto (le regole non hanno velocità), veglia e viaggio come attività con i loro moltiplicatori. **Vincolo
+dell'utente:** luna, distanze e viaggio saranno anche contratti della mappa futura (punto aperto grande): restano dati
+semplici, facoltativi e sostituibili, senza controlli che li leghino a un modello di mappa e senza valori derivati da
+cui dipendano altri pezzi.
+
+
+**Da confermare:**
+- *Moltiplicatori di Veglia e Viaggio* (numeri di regola): di partenza uguali a «Fuori combattimento», il precedente
+  più vicino (svegli, fuori dagli scontri). Nessun numero nuovo. Alternativa: Viaggio con una rigenerazione più bassa
+  (la fatica), Veglia con un costo. Costo: dati soltanto, dal Master in Mondo › Risorse; nessun codice né migrazione.
+- *Andata e ritorno:* una riga vale anche al ritorno finché il Master non scrive la riga del ritorno. Alternativa:
+  righe sempre simmetriche, oppure sempre orientate (il ritorno va scritto). Costo: `ore_fra` in `app/viaggi.py`,
+  senza migrazione.
+- *Chi è al tavolo senza sessione:* i PG del gruppo che contano. Alternativa: tutti quelli che contano, anche fuori dal
+  gruppo. Costo: `proposti_al_tavolo` in `routers/tempo.py`.
+
+---
+
+## D515 — I preset dei PNG come voci del catalogo
+
+> Divisa nel riordino del 10/12/2026: **D515-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+Lo studio di D514 ([STUDIO_PRESET_PNG.md](STUDIO_PRESET_PNG.md)), §5 cambiata dalle risposte della §8. Tre blocchi:
+il blocco 1 fa P-1…P-4, il blocco 2 P-5 (le fonti delle concessioni) e P-7 (il ramo su richiesta e il contratto per un
+LLM), il blocco 3 P-6 (l'editor e lo schermo per id) e P-8 (via i file YAML).
+
+### Blocco 2 (P-5, P-7)
+
+
+- **P-5. Le fonti del mondo** (`app/fonti_mondo.py`, risposte 1, 2, 8). Un'organizzazione (voce `regno`), un tipo di
+  possedimento e un contesto sono voci e concedono da `concessione.fonte_id`; un possedimento e un rango sono righe
+  del mondo e concedono dalle colonne nuove `concessione.possedimento_id` e `concessione.rango_id` (come la missione,
+  D264; il CHECK `fonte` ne conta sei). Ognuna si registra con `registra_fonte`, che dice solo **chi la detiene**:
+  - i membri (`appartenenza`) per l'organizzazione;
+  - chi tiene il rango;
+  - chi ci vive (`npcs.possedimento_id`) o ci si trova (`npcs.si_trova_id`) per il possedimento e il suo tipo. Lo dice
+    la concessione con `vale_se` (`vive`, `si_trova`; il CHECK ora li ammette), come lo stato di un oggetto (D164);
+  - chi è nell'attività mentre il tempo passa in quel contesto (`tempo.avanza_tempo` → `fonti_mondo.in_attivita`),
+    calcolato in lettura: il contesto è detenuto solo per quel tempo, le vincolate valgono e poi tornano a ciò che vale
+    fuori.
+- **Una via per ogni fonte** (risposta 8). La fonte si indica in modo generico: tipo + id (`concessioni.fonte_per`,
+  la rotta `GET/PUT /api/fonti/{tipo}/{id}/concessioni` per ogni tipo registrato con `editor`). Un cambio di ciò che
+  il portatore detiene passa da `concessioni.istantanea` + `dopo_il_cambio`: le fonti e gli stati nuovi consegnano le
+  loro non vincolate (`acquisita` ora accetta anche una fonte fuori dal catalogo), poi `allinea`. Nessun tipo ha codice
+  lì. I punti che cambiano ciò che si detiene lo avvolgono con `fonti_mondo.cambio`: entrare, uscire e cambiare rango
+  (`organizzazioni.entra`, `esce`, `imposta_rango`), «Vive a» (`archivio.colloca`), «Si trova a» (`persone.trova_a`),
+  il tipo di un possedimento (`regni.modifica_possedimento`). Se nessuna fonte del mondo concede nulla non si legge
+  niente in più (`qualcuna`).
+- **La durata la dice la concessione** (risposta 1): la proposta dell'editor è «resta» per organizzazione e luogo,
+  «vincolata» per rango e attività (`vincolata_proposta`). Le non vincolate di queste fonti si consegnano una volta
+  per personaggio (`una_consegna`, D173), salvo un limite scritto.
+- **PG e PNG per una strada sola** (risposta 2): chi detiene la fonte la riceve, PG, PNG o esemplare. Il generatore
+  mostra ciò che il contesto dà al PNG che nasce: `POST /api/png/in-blocco` ha `dal_contesto` per ogni PNG (con la
+  prova è la proposta; `fonti_mondo.del_portatore`).
+- **Il mestiere resta una dotazione pescata** (`pg_abilita.dai`, blocco 1): vedi «Da confermare».
+**Da confermare:**
+- *L'organizzazione la detiene chi ne è membro* (`appartenenza`), non il PG che ne è solo cittadino
+  (`cittadinanza_id`). Alternativa: i partecipanti di D298 (membri e cittadini). Costo: `_org_detenute` e il cambio
+  della cittadinanza dentro `fonti_mondo.cambio`.
+- *Il contenitore non conta*: chi vive nel quartiere non vive nella città che lo contiene. Alternativa: la catena dei
+  contenitori. Costo: `_luoghi`.
+- *L'attività è quella del tempo che passa* (`avanza_tempo`, anche il turno di scontro): fuori da lì nessuno è in
+  un'attività, e un'abilità vincolata di un contesto ha la sua istanza solo per quel tempo. Alternativa: un'attività
+  in corso scritta sul portatore. Costo: una colonna, una revisione, lo schermo.
+- *Una consegna per personaggio* per le non vincolate delle fonti del mondo: rientrare nella gilda non consegna di
+  nuovo. Alternativa: a ogni ingresso, come uno status (D90). Costo: `una_consegna` in `registra_fonte`.
+- *Il PG non ha un luogo*: ha membri e ranghi, non «Vive a» né «Si trova a». Alternativa: le due colonne anche sul PG.
+  Costo: una revisione, `_luoghi`, lo schermo.
+- *Il mestiere resta una dotazione pescata dal preset* (`pg_abilita.dai`, precedente D508 e §2.3 dello studio): il
+  grado si pesca nella fascia (VI–IX) del pezzo, che una concessione (grado fisso) non sa dire. Alternativa: il preset
+  come fonte registrata (`npc_preset` = chi lo detiene) e i pezzi d'abilità come sue concessioni. Costo:
+  `registra_fonte("preset")` e spostare le abilità dei pezzi.
+- *Il ramo arriva a chi detiene la fonte solo se ha la skill madre* (la regola dell'albero, D62): gli altri ricevono
+  una nota. Alternativa: dare con il ramo anche la madre. Costo: `_esegui`.

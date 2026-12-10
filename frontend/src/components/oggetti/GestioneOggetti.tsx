@@ -6,6 +6,7 @@
    D180: il giocatore passa ad altri PG e butta le copie del suo PG con <AzioniGiocatore> (rotte della scheda). */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { SchedaOggetto } from "./SchedaOggetto";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { oggettiApi, type DefinizioneOggetto, type IstanzeDi, type SezOggetti, type TipoPortatore } from "../../api/oggetti";
@@ -246,7 +247,7 @@ export function SpostaIstanza({ istanza, da, chiudi, onFatto }: { istanza: Istan
 /** Togliere una copia o una quantità della pila: a zero la copia sparisce (scelta 3026). Non è un uso. */
 export function TogliIstanza({ istanza, da, chiudi, onFatto }: { istanza: IstanzaOggetto; da: PortatoreRif; chiudi: () => void; onFatto?: DopoGesto }) {
   const toast = useToast();
-  const [q, setQ] = useState(String(istanza.quantita));
+  const [q, setQ] = useState("1");  // D504: si parte da una copia, non da tutta la pila
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const n = istanza.quantita > 1 ? quantita(q, istanza.quantita) : 1;
@@ -327,8 +328,11 @@ function PassaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome
     </>}>
       <p className="small muted ogg-testo">Da {pg.nome}{istanza.quantita > 1 ? ` (ne ha ${istanza.quantita})` : ""} a un altro PG: arriva nella sua borsa{istanza.indossata.length ? ", e adesso è indossato: te lo togli" : ""}. Ciò che l'oggetto dava segue chi lo ha.</p>
       <div className="ogg-campi">
-        {errScelte ? <InlineError message={errScelte} /> : !scelte ? <Loading /> : (
-          <div className="field">
+        {errScelte ? <InlineError message={errScelte} /> : !scelte ? <Loading /> : !scelte.length ? (
+          // D504: «A chi» elenca solo i PG che il tuo PG conosce (il gruppo, i legami, ciò che il Master ha rivelato)
+          <p className="small muted">{pg.nome} non conosce ancora nessun altro PG: i compagni di gruppo e chi compare nei suoi legami.</p>
+        ) : (
+          <div className="field" title="Solo i PG che conosci: i compagni di gruppo, chi compare nei tuoi legami, chi il Master ti ha fatto conoscere">
             <label className="label" htmlFor="ogg-pa-chi">A chi</label>
             <select id="ogg-pa-chi" className="input" value={chi} onChange={(e) => setChi(e.target.value)}>
               <option value="">Scegli…</option>
@@ -345,7 +349,7 @@ function PassaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome
 
 /** D180: il giocatore butta una copia del suo PG (o una parte della pila): esce dall'inventario. */
 function ButtaIstanza({ pg, istanza, chiudi, onFatto }: { pg: { id: number; nome: string }; istanza: IstanzaOggetto; chiudi: () => void; onFatto: DopoGestoPg }) {
-  const [q, setQ] = useState(String(istanza.quantita));
+  const [q, setQ] = useState("1");  // D504: si parte da una copia, non da tutta la pila
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const n = istanza.quantita > 1 ? quantita(q, istanza.quantita) : 1;
@@ -419,8 +423,11 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
     onCambio?.();
   };
   const peso = (lista ?? []).reduce((s, x) => s + (x.peso ?? 0) * x.quantita, 0);
+  const [scheda, setScheda] = useState<number | null>(null);
+  const inScheda = scheda != null ? (lista ?? []).find((x) => x.id === scheda) ?? null : null;
   return (
     <div className="stack">
+      {inScheda && <SchedaOggetto x={inScheda} chiudi={() => setScheda(null)} />}
       <div className="row">
         <span className="small muted">{lista ? `${lista.length} ${lista.length === 1 ? "copia" : "copie"}${peso ? ` · ${(Math.round(peso * 100) / 100).toLocaleString("it-IT")} kg` : ""}` : ""}</span>
         <span className="spacer" />
@@ -432,7 +439,8 @@ export function OggettiPortatore({ chi, onCambio, max = "min(50vh, 360px)" }: { 
           <ul className="ogg-righe scroll-y" style={{ "--scroll-max": max } as React.CSSProperties} aria-label={`Oggetti di ${chi.nome ?? "questo portatore"}`}>
             {lista.map((x) => (
               <li key={x.id} className="ogg-riga" title={dettaglioIstanza(x)}>
-                <span className="ogg-nome">{x.nome}{x.indossata.length > 0 && <span className="chip ab-chip" title={x.indossata.join(", ")}> indossato</span>}</span>
+                <span className="ogg-nome"><button type="button" className="ogg-nome-b" onClick={() => setScheda(x.id)}
+                  aria-label={`Apri la scheda di ${x.nome}`}>{x.nome}</button>{x.indossata.length > 0 && <span className="chip ab-chip" title={x.indossata.join(", ")}> indossato</span>}</span>
                 <span className="ogg-q small muted num">{x.quantita > 1 ? `×${x.quantita.toLocaleString("it-IT")}` : ""}</span>
                 <AzioniIstanza istanza={x} da={chi} onFatto={dopo} />
               </li>

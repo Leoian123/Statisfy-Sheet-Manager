@@ -72,7 +72,7 @@ TIPI_FUORI = ("regno",)
 # tipo di organizzazione.
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
-          "scala_reputazione", "calendario")
+          "scala_reputazione", "calendario", "preset")
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -88,6 +88,7 @@ SATELLITI = {
     "oggetto_categoria": "oggetto_id",
     "oggetto_slot": "oggetto_id",
     "oggetto_requisito": "oggetto_id",
+    "oggetto_parte": "oggetto_id",  # D507 (revisione 0122): le parti del testo di un oggetto
     "incantesimo_sfera": "abilita_id",
     "abilita_genitore": "abilita_id",
     "abilita_dato": "abilita_id",
@@ -102,6 +103,11 @@ SATELLITI = {
     "calendario_mese": "calendario_id",
     "calendario_giorno": "calendario_id",
     "calendario_era": "calendario_id",
+    "calendario_luna": "calendario_id",  # D510 (revisione 0124): le lune di un calendario
+    # D515 (revisione 0126): ciò che un preset dei PNG porta e dove si applica (le righe che indicano
+    # un'organizzazione o un possedimento sono dati del mondo: non viaggiano)
+    "preset_pezzo": "preset_id",
+    "preset_ambito": "preset_id",
 }
 # Il resto del catalogo: le voci, gli alias, le formule (dentro chi le usa), le combinazioni fra status (una sezione
 # a sé: l'ordine dei due status dipende dagli id, D12) e le regole del Master.
@@ -110,11 +116,11 @@ ALTRE = ("voce", "voce_alias", "formula", "formula_termine", "status_combinazion
 CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 # Tutto ciò che non è catalogo: lo stato dei portatori e del tavolo, le organizzazioni, le missioni, la Forgia.
 FUORI = frozenset((
-    "users", "admin_log", "revoked_tokens", "invito", "campaigns", "characters", "npcs", "issues", "forge_entries", "scontri",
+    "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "characters", "npcs", "issues", "forge_entries", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
     "mappa_persone", "legami_impostazioni", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
-    "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "consegna", "insight", "pg_titolo", "roll_titolo",
+    "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "consegna", "insight", "pg_titolo", "roll_titolo", "roll_oggetto", "roll_rettifica", "offerta", "offerta_voce",
     "pg_talento", "devozione", "roll_talento", "pg_classe", "dono_statistica",
     "missione", "missione_allegato", "missione_partecipazione", "missione_membro", "missione_obiettivo",
     "missione_finale", "missione_condizione", "missione_ricompensa", "missione_offerta",
@@ -128,6 +134,10 @@ FUORI = frozenset((
     "tocco_tempo", "contatto_tempo", "evento_partecipante",  # D468–D474 (revisione 0108): stato del tempo asincrono
     "avviso_combinazione",  # D490 (revisione 0113): indica un regno, che è un'istanza (D329) come gli altri pezzi dei regni
     "novita_vista", "novita",  # D497 (revisione 0116): ciò che il giocatore ha visto e le sue novità, stato del tavolo
+    "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
+    "mezzo_viaggio", "distanza",  # D510 (revisione 0124): le strade fra i possedimenti, dati del mondo come loro
+    "png_alias",  # D508 (revisione 0125): gli altri nomi di un PNG, stato del portatore come il suo nome
+    "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")
@@ -1021,11 +1031,14 @@ def _scalare(col, x: Any) -> Any:
 def _chiave(t: Table, owner: str) -> tuple[str, ...] | None:
     """Come si riconosce una riga della stessa voce: il vincolo di unicità che comprende la voce, o la chiave
     primaria composta; None = per posizione."""
-    for uq in t.constraints:
+    # D515: un vincolo le cui altre colonne puntano tutte fuori dal catalogo (un regno, un possedimento) non riconosce
+    # nessuna riga del file, dove sono vuote; nell'ordine dei nomi, perché i vincoli di una tabella sono un insieme
+    for uq in sorted(t.constraints, key=lambda x: str(x.name or "")):
         if uq.__class__.__name__ == "UniqueConstraint":
             nomi = [c.name for c in uq.columns]
-            if owner in nomi:
-                return tuple(n for n in nomi if n != owner)
+            altre = tuple(n for n in nomi if n != owner)
+            if owner in nomi and not (altre and all(_fuori_catalogo(t.c[n]) for n in altre)):
+                return altre
     if not _surrogata(t):
         return tuple(c.name for c in t.primary_key.columns if c.name != owner)
     return None

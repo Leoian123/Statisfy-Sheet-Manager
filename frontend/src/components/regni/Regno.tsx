@@ -18,6 +18,7 @@ import { RivelaA } from "../visione/RivelaA";
 import { IconaClasse, ICONE_DISEGNATE } from "../IconaClasse";
 import { ACCESSI, type AccessoRegno } from "../../lib/regniPartenza";
 import BarraSalva, { diverso } from "../BarraSalva";
+import { conferma } from "../../lib/conferma";
 
 export function SchedaRegno({ id, dati, onCambiato, chiudi }: { id: number; dati: Dati; onCambiato: () => void; chiudi: () => void }) {
   const [r, setR] = useState<RegnoDettaglio | null>(null);
@@ -148,8 +149,8 @@ function Identita({ r, busy, onSalva }: { r: RegnoDettaglio; busy: boolean; onSa
       <BarraSalva sporco={sporco} className="ab-largo">
         <button type="button" className={`btn ${r.archiviato ? "" : "danger"}`} disabled={busy}
           title={r.archiviato ? "Torna fra i regni" : "Un regno che sparisce non si cancella; la storia resta, i suoi possedimenti diventano terra di nessuno"}
-          onClick={() => {
-            if (!r.archiviato && !window.confirm(`Archiviare «${r.nome}»? I suoi possedimenti diventano terra di nessuno; la storia resta.`)) return;
+          onClick={async () => {
+            if (!r.archiviato && !await conferma(`Archiviare «${r.nome}»? I suoi possedimenti diventano terra di nessuno; la storia resta.`)) return;
             onSalva({ archiviato: !r.archiviato }, r.archiviato ? `«${r.nome}» è tornato fra i regni.` : `«${r.nome}» archiviato.`);
           }}>{r.archiviato ? "Riporta fra i regni" : "Archivia"}</button>
         {r.alias.length > 0 && <span className="xs muted" title="Altri nomi del catalogo">anche: {r.alias.join(", ")}</span>}
@@ -358,9 +359,9 @@ function RelazioneRiga({ x, busy, poi }: { x: Relazione; busy: boolean; poi: <T>
         onClick={() => poi(() => regniApi.modificaRelazione(x.id, { pubblica: !x.pubblica }))}>{x.pubblica ? "Segreta" : "Pubblica"}</button>
       <RivelaA dato={{ tipo: "relazione", id: x.id, nome: titolo }} className="btn ghost rg-mini" />
       {x.in_corso && <button type="button" className="btn ghost rg-mini" disabled={busy} title="Finisce adesso sull'orologio; resta come storia"
-        onClick={() => { if (window.confirm(`Finire «${titolo}» adesso?`)) poi(() => regniApi.fineRelazione(x.id), "Relazione finita: resta nella storia."); }}>Fine</button>}
+        onClick={async () => { if (await conferma(`Finire «${titolo}» adesso?`)) poi(() => regniApi.fineRelazione(x.id), "Relazione finita: resta nella storia."); }}>Fine</button>}
       <button type="button" className="btn ghost icon" aria-label="Elimina la relazione" title="Elimina (anche dalla storia: per un errore)" disabled={busy}
-        onClick={() => { if (window.confirm(`Eliminare «${titolo}» anche dalla storia? Per una relazione che finisce usa «Fine».`)) poi(() => regniApi.eliminaRelazione(x.id), "Relazione eliminata."); }}>✕</button>
+        onClick={async () => { if (await conferma(`Eliminare «${titolo}» anche dalla storia? Per una relazione che finisce usa «Fine».`)) poi(() => regniApi.eliminaRelazione(x.id), "Relazione eliminata."); }}>✕</button>
     </Riga>
   );
 }

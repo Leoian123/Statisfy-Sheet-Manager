@@ -13,12 +13,14 @@ import { SCRITTURA } from "../api/client";
 import { novitaApi, type Novita, type NovitaRisposta } from "../api/novita";
 import { useAppData } from "../auth/AppData";
 import { useAuth } from "../auth/AuthContext";
+import { oraMostrata } from "../lib/calendario";
 import { usePolling } from "../lib/usePolling";
 import { useToast } from "./Toast";
 
 const OGNI_MS = 10000;
 const IN_AVVISO = 4;  // righe nell'avviso a comparsa; il resto è nell'elenco
 
+/** L'ora vera in breve, per le novità di prima della revisione 0120 (senza l'ora del mondo). */
 function quando(at: string): string {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "";
@@ -94,6 +96,7 @@ export function NovitaGiocatore() {
         setDati((d) => ({ ...d, [c.id]: { ...r, non_lette: 0, novita: r.novita.map((n) => (n.id <= finoA ? { ...n, letta: true } : n)) } }));
       } catch { /* resta da leggere */ }
     }
+    setAperto(false);  // D504: lette, il riquadro si chiude e lascia vedere la scheda
   }
 
   return (
@@ -113,12 +116,16 @@ export function NovitaGiocatore() {
             ? <p className="small muted sh-nov-vuoto">Niente di nuovo: qui compare ciò che il Master cambia nei tuoi personaggi.</p>
             : (
               <ul className="sh-nov-l scroll-y">
-                {tutte.map((n) => (
-                  <li key={n.id} className={n.letta ? "" : "nuova"}>
-                    <span>{n.testo}</span>
-                    <span className="xs muted">{piuPg ? `${nomeDi(n.pg_id)} · ` : ""}{quando(n.at)}</span>
-                  </li>
-                ))}
+                {tutte.map((n) => {
+                  // D504: l'ora del mondo, l'ora vera al passaggio del mouse
+                  const o = oraMostrata(n.ora_gioco, n.at, quando);
+                  return (
+                    <li key={n.id} className={n.letta ? "" : "nuova"}>
+                      <span>{n.testo}</span>
+                      <span className="xs muted" title={o.title}>{piuPg ? `${nomeDi(n.pg_id)} · ` : ""}{o.testo}</span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
         </div>

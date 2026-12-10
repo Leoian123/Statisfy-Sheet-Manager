@@ -3,6 +3,7 @@
    stanno nei tooltip.
    D225: le risorse non si cambiano a mano dalla plancia. Un colpo si dà con un'abilità («Usa abilità», D224); un
    numero deciso al tavolo è una rettifica del Master (`Rettifica`, solo per lui). */
+import { PosizionePicker } from "./PosizionePicker";
 import type { Character } from "../api/types";
 import { n, nRes } from "../lib/format";
 import { barColor, resourcesFor } from "../lib/resources";
@@ -37,13 +38,9 @@ export function PlayerHud({ c, busy, error, positions, onPosition, master = fals
         </span>
         <span className="chip violet num" title="Turno di combattimento">T{n(c.combat.turn)}</span>
         {shield > 0 && <span className="chip good pg-hud-shield" title={`${shields.map((s) => s.nome).join(", ")}: assorbe ancora ${nRes(shield)} danni`}>⛨ {nRes(shield)}</span>}
-        <label className="pg-hud-pos">
-          <span className="sr-only">Posizione</span>
-          <select className="input" value={c.combat.position} disabled={busy} title="Posizione" onChange={(e) => onPosition(e.target.value)}>
-            {!positions.includes(c.combat.position) && <option value={c.combat.position}>{c.combat.position}</option>}
-            {positions.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>
+        <div className="pg-hud-pos">
+          <PosizionePicker value={c.combat.position} positions={positions} disabled={busy} onChange={onPosition} />
+        </div>
         {master && <Rettifica portatore={{ tipo: "pg", id: c.id }} risorse={res.map((x) => ({ id: x.id, nome: x.short, cur: r[x.key] ?? x.max, max: x.max }))}
           onDone={(out) => out.character && onRettifica?.(out.character)} />}
       </div>

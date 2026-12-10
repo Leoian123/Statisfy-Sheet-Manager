@@ -107,7 +107,8 @@ from . import visione as V
 from .png import archivio
 from .models import (Character, CreaturaIstanza, Missione, MissioneAllegato, MissioneReputazione,
                      MissioneCondizione, MissioneFinale, MissioneMembro, MissioneObiettivo,
-                     MissioneOfferta, MissionePartecipazione, MissioneReport, MissioneRicompensa, Npc, Regno,
+                     MissioneOfferta, MissioneOffertaPng, MissionePartecipazione, MissioneReport,
+                     MissioneRicompensa, Npc, Regno,
                      Ticket, User, Visione, Voce)
 
 TITOLO_MAX = 120
@@ -120,6 +121,7 @@ LIMITE_MAX = 999
 LIVELLO_MAX = 10000
 QUANTITA_MAX = 10 ** 6
 SCADENZA_MAX = 100 * 365 * 24 * 3600  # cento anni di gioco, in secondi
+EXP_MAX = 100_000  # D509: come «Dai EXP» (D502), un tetto contro i refusi, non una regola del gioco
 TIPO_DECISIONE = "missione"
 APERTA, CHIUSA = "aperta", "chiusa"
 TIPO_FONTE = "missione"  # D264: il tipo di fonte di concessioni fuori dal catalogo (app/concessioni.py)
@@ -305,6 +307,8 @@ class FinaleIn(BaseModel):
     condizioni: list[int] = Field(default_factory=list, max_length=RIGHE_MAX)
     ricompense: list[RicompensaIn] = Field(default_factory=list, max_length=RIGHE_MAX)
     reputazione: list[ReputazioneIn] = Field(default_factory=list, max_length=RIGHE_MAX)
+    # D509: l'EXP del finale, in % di un livello, intera a ogni PG che incassa; vuota o 0 = nessuna
+    exp_pct: float | None = Field(None, ge=0, le=EXP_MAX, allow_inf_nan=False)
 
 
 class FinaleModifica(BaseModel):
@@ -325,16 +329,31 @@ class FinaleModifica(BaseModel):
     ricompense: list[RicompensaIn] | None = Field(None, max_length=RIGHE_MAX)
     reputazione: list[ReputazioneIn] | None = Field(None, max_length=RIGHE_MAX)
     ordine: int | None = Field(None, ge=0, le=RIGHE_MAX * 10)
+    exp_pct: float | None = Field(None, ge=0, le=EXP_MAX, allow_inf_nan=False)  # D509
+
+
+class ObiettivoApertoIn(BaseModel):
+    """D509: alla chiusura, che cosa succede a un obiettivo rimasto aperto: resta non fatto nella storia
+    (`non_fatto`, come prima), è fatto (`fatto`: si spunta prima di guardare le condizioni del finale), o va in una
+    missione nuova (`nuova`)."""
+    model_config = ConfigDict(extra="forbid")
+    obiettivo_id: int
+    esito: Literal["non_fatto", "fatto", "nuova"]
 
 
 class ChiusuraIn(BaseModel):
     """La chiusura con un finale (D247, D251, D252): chi incassa (solo per un gruppo il cui party è cambiato) e le
-    ricompense vere scelte dal Master."""
+    ricompense vere scelte dal Master. D509: `exp_pct` = l'EXP vera, intera a ogni PG che incassa (vuota = quella del
+    finale; 0 = nessuna); `obiettivi_aperti` = il destino degli obiettivi rimasti aperti (chi non è detto resta non
+    fatto); `apri_nuova` = la missione nuova degli obiettivi spostati si apre subito per lo stesso titolare."""
     model_config = ConfigDict(extra="forbid")
     finale_id: int
     incassano: Literal["apertura", "chiusura"] | None = None
     chiude_pg_id: int | None = None  # D310: per una missione di un regno, il PG che la chiude (e incassa)
     ricompense: list[RicompensaIn] = Field(default_factory=list, max_length=RIGHE_MAX)
+    exp_pct: float | None = Field(None, ge=0, le=EXP_MAX, allow_inf_nan=False)
+    obiettivi_aperti: list[ObiettivoApertoIn] = Field(default_factory=list, max_length=RIGHE_MAX)
+    apri_nuova: bool = True
 
 
 class ConoscenzaIn(BaseModel):
@@ -400,6 +419,14 @@ class PresaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pg_id: int
     per_gruppo: bool = False
+
+
+class OffertaPngIn(BaseModel):
+    """D509: il Master offre la missione al PG `a_pg_id` da parte del PNG `da_npc_id`, con una nota."""
+    model_config = ConfigDict(extra="forbid")
+    a_pg_id: int
+    da_npc_id: int
+    nota: str = Field("", max_length=TESTO_MAX)
 
 
 # ---------------------------------------------------------------- lettura
@@ -594,6 +621,12 @@ class _Lettore:
                 self.org.setdefault(pg.id, set()).add(pg.cittadinanza_id)
         # D373: le righe del Master stanno nella visione; un lettore per PG, letto una volta
         self.vis = {pg.id: V.Lettore(db, pg) for pg in pgs}
+        # D509: le missioni offerte da un PNG ancora da decidere: chi la riceve la conosce. {pg_id: {missioni}}
+        self.offerte_png: dict[int, set[int]] = {}
+        if ids:
+            for mid, pid in db.execute(select(MissioneOffertaPng.missione_id, MissioneOffertaPng.a_pg_id).where(
+                    MissioneOffertaPng.a_pg_id.in_(ids), MissioneOffertaPng.stato == "aperta")).all():
+                self.offerte_png.setdefault(pid, set()).add(mid)
         # D274: il PG committente di un finale ha accesso a ciò che giudica: la missione (un finale del modello o di
         # una partecipazione) e la partecipazione di cui è committente. {pg_id: {missioni}}, {pg_id: {partecipazioni}}
         self.committente_m: dict[int, set[int]] = {}
@@ -632,6 +665,8 @@ class _Lettore:
         return p.pg_id == pg.id or (p.regno_id is not None and p.regno_id in self.org.get(pg.id, ()))
 
     def conosce_missione(self, pg: Character, m: Missione) -> bool:
+        if m.id in self.offerte_png.get(pg.id, ()):  # D509: un'offerta aperta la fa conoscere
+            return True
         r = self.riga("missione_id", m.id, pg)
         if r is not None:
             return r
@@ -799,6 +834,7 @@ def _finale_api(db: Session, f: MissioneFinale, missioni_note=None, ora: int | N
             "pronto": _stato_finale(f) == "aperto" and all(o.spuntato_at for o in cond),
             "ricompense": [_ricompensa_api(db, r) for r in _ricompense(db, finale_id=f.id)],
             "reputazione": [_reputazione_api(db, r) for r in _reputazioni(db, finale_id=f.id)],
+            "exp_pct": f.exp_pct,  # D509
             "apre_missione": {"id": succ.id, "titolo": succ.titolo} if succ is not None else None}
 
 
@@ -954,7 +990,11 @@ def per_master(db: Session, m: Missione) -> dict:
                             "gruppo": _entita(db, "gruppo", r.regno_id) if r.regno_id is not None else None,
                             "missione_id": r.di_missione_id, "obiettivo_id": r.di_obiettivo_id,
                             "finale_id": r.di_finale_id, "conosce": r.grado >= V.ESATTO} for r in righe],
-            "concessioni": CN.di_esterna(db, _fonte(db, m))}
+            "concessioni": CN.di_esterna(db, _fonte(db, m)),
+            # D509: le offerte da un PNG, anche rifiutate e ritirate (la storia, dalla più nuova)
+            "offerte_png": [_offerta_png_api(db, o) for o in db.scalars(
+                select(MissioneOffertaPng).where(MissioneOffertaPng.missione_id == m.id)
+                .order_by(MissioneOffertaPng.id.desc()))]}
 
 
 def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[int] | None = None) -> dict | None:
@@ -1382,7 +1422,7 @@ def apri(db: Session, m: Missione, t: TitolareIn, incassano: str | None = None, 
                            committente_npc_id=f.committente_npc_id, committente_mondo=f.committente_mondo,
                            committente_nome=f.committente_nome, segreto=segreto(f), rivelato_at=rivelato(f),
                            scadenza_s=f.scadenza_s,
-                           scade_a=scade, apre_missione_id=f.apre_missione_id)
+                           scade_a=scade, apre_missione_id=f.apre_missione_id, exp_pct=f.exp_pct)
         db.add(c)
         db.flush()
         for o in _condizioni(db, f):
@@ -1537,6 +1577,10 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
         raise MissioneNonValida("Il finale non è di questa partecipazione.")
     if f.scaduto_at:
         raise MissioneInConflitto(f"Il finale «{f.titolo}» è scaduto (D248): non si raggiunge più.")
+    aperti = _esiti_aperti(db, p, dati.obiettivi_aperti)
+    for o, esito in aperti:  # D509: «fatto» si spunta prima di guardare le condizioni del finale
+        if esito == "fatto":
+            modifica_obiettivo(db, o, ObiettivoModifica(spuntato=True))
     mancanti = [o.testo for o in _condizioni(db, f) if o.spuntato_at is None]
     if mancanti:
         raise MissioneInConflitto(f"Il finale «{f.titolo}» chiede ancora: " + "; ".join(f"«{t}»" for t in mancanti)
@@ -1585,17 +1629,99 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
     db.flush()
     consegne = _consegna_ricompense(db, p, chi_incassa)
     reputazione = _consegna_reputazione(db, p, f, m, chi_incassa)
-    p.resoconto = {**p.resoconto, "consegne": consegne, **({"reputazione": reputazione} if reputazione else {})}
+    exp = _consegna_exp(db, p, f, m, chi_incassa, dati.exp_pct)
+    p.resoconto = {**p.resoconto, "consegne": consegne, **({"reputazione": reputazione} if reputazione else {}),
+                   **({"exp": exp} if exp else {})}
     db.flush()
     _riallinea(db, chi, m.id, p.id)
-    note: list[str] = [n for c in consegne + reputazione for n in c["note"]]
+    nuova = _missione_nuova(db, p, m, [o for o, e in aperti if e == "nuova"], dati.apri_nuova)
+    if aperti:
+        p.resoconto = {**p.resoconto, "obiettivi_aperti": [
+            {"id": o.id, "testo": o.testo, "esito": e, **({"missione_id": nuova["id"]} if e == "nuova" else {})}
+            for o, e in aperti]}
+        db.flush()
+    note: list[str] = [n for c in consegne + reputazione for n in c["note"]] + [x["riga"] for x in exp]
+    if nuova is not None:
+        note.append(f"Gli obiettivi rimasti aperti sono nella missione nuova «{nuova['titolo']}»"
+                    + (f", aperta per {_nome_titolare(titolare(db, p))}." if nuova["partecipazione_id"] else
+                       ": aprila tu."))
     successiva = None
     if f.apre_missione_id is not None:
         nuova = db.get(Missione, f.apre_missione_id)
         successiva = {"id": nuova.id, "titolo": nuova.titolo}
         note.append(f"È pronta la missione successiva «{nuova.titolo}»: aprila tu (D259), anche dopo averla "
                     "ritoccata.")
-    return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva}
+    return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva, "exp": exp,
+            "nuova": nuova}
+
+
+def _esiti_aperti(db: Session, p: MissionePartecipazione, righe: list[ObiettivoApertoIn]
+                  ) -> list[tuple[MissioneObiettivo, str]]:
+    """D509: il destino di ogni obiettivo rimasto aperto alla chiusura. Chi non è detto resta non fatto (come prima
+    di D509); un obiettivo già fatto o di un'altra partecipazione è rifiutato."""
+    scelti = {r.obiettivo_id: r.esito for r in righe}
+    if len(scelti) != len(righe):
+        raise MissioneNonValida("Ogni obiettivo aperto si decide una volta sola (D509).")
+    out = []
+    for o in obiettivi_di(db, partecipazione_id=p.id):
+        if o.id in scelti:
+            if o.spuntato_at is not None:
+                raise MissioneNonValida(f"L'obiettivo «{o.testo}» è già fatto: non è fra quelli aperti (D509).")
+            out.append((o, scelti.pop(o.id)))
+        elif o.spuntato_at is None:
+            out.append((o, "non_fatto"))
+    if scelti:
+        raise MissioneNonValida("Un obiettivo scelto non è di questa partecipazione (D509).")
+    return out
+
+
+def _consegna_exp(db: Session, p: MissionePartecipazione, f: MissioneFinale, m: Missione, incassano: list[dict],
+                  pct: float | None) -> list[dict]:
+    """D509: l'EXP del finale (o quella scelta alla chiusura) arriva **intera** a ogni PG che incassa, per la stessa
+    via della chiusura di uno scontro e di «Dai EXP» (D502): `ricompense.dai_exp` (level up, risorse piene, D431, la
+    riga nel registro della plancia) e la riga di ricompensa con la partecipazione (le novità: «dalla missione …»)."""
+    from . import ricompense  # import locale: le ricompense conoscono il tempo e la sessione
+    quanta = f.exp_pct if pct is None else pct
+    if not quanta or quanta <= 0:
+        return []
+    out = []
+    for x in incassano:
+        c = db.get(Character, x["id"]) if x["tipo"] == "pg" and x["id"] is not None else None
+        if c is None:
+            continue
+        fatto = ricompense.dai_exp(db, c, quanta, f"Missione «{m.titolo}» chiusa con «{f.titolo}»")
+        ricompense.registra_exp(db, c, quanta, partecipazione_id=p.id, utente=decisioni.master_che_agisce(db))
+        out.append({"pg": {"tipo": "pg", "id": c.id, "nome": c.name}, "pct": quanta, "livello": fatto["livello"],
+                    "saliti": fatto["saliti"], "riga": fatto["riga"]})
+    db.flush()
+    return out
+
+
+def _missione_nuova(db: Session, p: MissionePartecipazione, m: Missione, obs: list[MissioneObiettivo],
+                    apri_subito: bool) -> dict | None:
+    """D509: gli obiettivi rimasti aperti che il Master sposta vanno in **una** missione nuova (`crea`, con la rarità,
+    il livello e l'origine di quella chiusa), come obiettivi del modello, con il loro conteggio, segreto e
+    reputazione. Con `apri_subito` si apre per lo stesso titolare (`apri`), come la missione successiva (D259);
+    altrimenti la apre il Master. Nella partecipazione chiusa restano non fatti (la storia)."""
+    if not obs:
+        return None
+    origine = (OrigineIn(tipo="npc", id=m.origine_npc_id) if m.origine_npc_id is not None
+               else OrigineIn(tipo="pg", id=m.origine_pg_id) if m.origine_pg_id is not None else None)
+    nuova = crea(db, MissioneIn(titolo=f"{m.titolo}"[:TITOLO_MAX - 10] + " (seguito)", rarita=m.rarita_id,
+                                livello_consigliato=m.livello_consigliato, origine=origine,
+                                descrizione=f"Gli obiettivi rimasti aperti di «{m.titolo}»."))
+    for i, o in enumerate(obs, 1):
+        c = MissioneObiettivo(missione_id=nuova.id, ordine=i, testo=o.testo, conteggio_totale=o.conteggio_totale,
+                              conteggio=o.conteggio, segreto=o.segreto and o.rivelato_at is None, creato_at=_ora())
+        db.add(c)
+        db.flush()
+        _copia_reputazioni(db, _reputazioni(db, obiettivo_id=o.id), obiettivo_id=c.id)
+    q = None
+    tipo, tid = chi_tiene(db, p)
+    if apri_subito and tipo is not None:
+        q = apri(db, nuova, TitolareIn(tipo=tipo, id=tid), p.incassano if _incassano_i_membri(db, p) else None)
+    db.flush()
+    return {"id": nuova.id, "titolo": nuova.titolo, "partecipazione_id": q.id if q is not None else None}
 
 
 def _successiva_pendente(db: Session, p: MissionePartecipazione) -> Missione | None:
@@ -1747,7 +1873,7 @@ def aggiungi_finale(db: Session, dati: FinaleIn) -> MissioneFinale:
                        scadenza_s=dati.scadenza_s,
                        scade_a=(_ora_della(db, db.get(MissionePartecipazione, prop["partecipazione_id"])) + dati.scadenza_s
                                 if "partecipazione_id" in prop and dati.scadenza_s is not None else None),
-                       apre_missione_id=_apre(db, dati.apre_missione_id))
+                       apre_missione_id=_apre(db, dati.apre_missione_id), exp_pct=dati.exp_pct or None)
     _imposta_committente(db, f, dati.committente)
     db.add(f)
     db.flush()
@@ -1803,6 +1929,8 @@ def modifica_finale(db: Session, f: MissioneFinale, dati: FinaleModifica) -> Mis
         _salva_ricompense(db, dati.ricompense, finale_id=f.id)
     if "reputazione" in campi and dati.reputazione is not None:
         _imposta_reputazioni(db, dati.reputazione, finale_id=f.id)
+    if "exp_pct" in campi:  # D509: vuota o 0 = nessuna EXP
+        f.exp_pct = dati.exp_pct or None
     db.flush()
     if f.partecipazione_id is not None:
         _scadenze(db, adesso, [db.get(MissionePartecipazione, f.partecipazione_id)])
@@ -2536,6 +2664,99 @@ def prendi(db: Session, user: User, m: Missione, dati: PresaIn) -> MissioneParte
                                                          MissionePartecipazione.stato == APERTA)) is not None:
         raise MissioneInConflitto(f"{nome} ha già «{m.titolo}» in corso.")
     return apri(db, m, t)
+
+
+# ---------------------------------------------------------------- la missione offerta da un PNG (D509)
+
+def _offerta_png(db: Session, oid: int) -> MissioneOffertaPng:
+    o = accesso.per_id(db, MissioneOffertaPng, oid)
+    if o is None:
+        raise MissioneNonTrovata("Offerta non trovata.")
+    return o
+
+
+def _offerta_png_api(db: Session, o: MissioneOffertaPng) -> dict:
+    m = db.get(Missione, o.missione_id)
+    da = (_entita(db, "npc", o.da_npc_id) if o.da_npc_id is not None
+          else {"tipo": "assente", "id": None, "nome": o.da_nome, "presente": False})
+    return {"id": o.id, "stato": o.stato, "nota": o.nota, "creata_at": o.creata_at, "decisa_at": o.decisa_at,
+            "ora": o.ora, "calendario": _calendario(db, o.ora), "partecipazione_id": o.partecipazione_id,
+            "missione": {"id": m.id, "titolo": m.titolo, "rarita": m.rarita, "rarita_id": m.rarita_id,
+                         "rarita_nome": rules.rarita_nome(m.rarita), "descrizione": m.descrizione,
+                         "livello_consigliato": m.livello_consigliato},
+            "da": da, "a": _entita(db, "pg", o.a_pg_id)}
+
+
+def offerte_png(db: Session, user: User, pgs: list[Character] | None = None) -> list[dict]:
+    """D509: le missioni offerte da un PNG ancora da decidere: al giocatore quelle ai suoi PG (o a `pgs`); il Master
+    senza `pgs` le vede tutte (anche nella scheda di ogni missione, con la storia dei rifiuti)."""
+    q = select(MissioneOffertaPng).where(MissioneOffertaPng.stato == "aperta").order_by(MissioneOffertaPng.id)
+    if user.role != "master" or pgs is not None:
+        pgs = pg_dell_utente(db, user) if pgs is None else pgs
+        q = q.where(MissioneOffertaPng.a_pg_id.in_([pg.id for pg in pgs] or [-1]))
+    return [_offerta_png_api(db, o) for o in db.scalars(q)]
+
+
+def offri_da_png(db: Session, m: Missione, dati: OffertaPngIn) -> MissioneOffertaPng:
+    """**Il Master offre la missione a un PG da parte di un PNG** (D509): uno stato della missione, «offerta a». Il
+    PG la conosce finché l'offerta è aperta e la trova fra le Offerte con chi gliela offre. Un'offerta aperta per lo
+    stesso PG basta; dopo un rifiuto (o un ritiro) il Master la offre di nuovo con una riga nuova."""
+    pg = accesso.per_id(db, Character, dati.a_pg_id)
+    if pg is None:
+        raise MissioneNonValida(f"Personaggio non trovato: {dati.a_pg_id}.")
+    npc = accesso.per_id(db, Npc, dati.da_npc_id)
+    if npc is None:
+        raise MissioneNonValida(f"PNG non trovato: {dati.da_npc_id}.")
+    if db.scalar(select(MissioneOffertaPng.id).where(MissioneOffertaPng.missione_id == m.id,
+                                                    MissioneOffertaPng.a_pg_id == pg.id,
+                                                    MissioneOffertaPng.stato == "aperta")) is not None:
+        raise MissioneInConflitto(f"«{m.titolo}» è già offerta a {pg.name}: aspetta la risposta o ritirala.")
+    if db.scalar(select(MissionePartecipazione.id).where(MissionePartecipazione.missione_id == m.id,
+                                                         MissionePartecipazione.pg_id == pg.id,
+                                                         MissionePartecipazione.stato == APERTA)) is not None:
+        raise MissioneInConflitto(f"{pg.name} ha già «{m.titolo}» in corso.")
+    o = MissioneOffertaPng(missione_id=m.id, a_pg_id=pg.id, da_npc_id=npc.id, da_nome=npc.name[:TITOLO_MAX],
+                           nota=" ".join(dati.nota.split()), creata_at=_ora(), ora=_ora_gioco(db))
+    db.add(o)
+    db.flush()
+    return o
+
+
+def _decide_offerta_png(db: Session, user: User, o: MissioneOffertaPng) -> Character:
+    pg = db.get(Character, o.a_pg_id)
+    if pg is None or not accesso.vede(user, pg) or (user.role != "master" and pg.owner_id != user.id):
+        raise MissioneNonTrovata("Offerta non trovata.")
+    if o.stato != "aperta":
+        raise MissioneInConflitto(f"L'offerta è già {o.stato}.")
+    return pg
+
+
+def accetta_offerta_png(db: Session, user: User, o: MissioneOffertaPng, per_gruppo: bool = False
+                        ) -> MissionePartecipazione:
+    """D509: il giocatore accetta: la prende come «Me la prendo» (D280), per il suo PG o per il suo gruppo, con gli
+    stessi limiti; l'offerta ricorda la partecipazione nata."""
+    pg = _decide_offerta_png(db, user, o)
+    p = prendi(db, user, missione(db, o.missione_id), PresaIn(pg_id=pg.id, per_gruppo=per_gruppo))
+    o.stato, o.decisa_at, o.partecipazione_id = "accettata", _ora(), p.id
+    db.flush()
+    return p
+
+
+def rifiuta_offerta_png(db: Session, user: User, o: MissioneOffertaPng) -> None:
+    """D509: il giocatore rifiuta: l'offerta esce dalle sue Offerte e il Master vede il rifiuto."""
+    _decide_offerta_png(db, user, o)
+    o.stato, o.decisa_at = "rifiutata", _ora()
+    db.flush()
+
+
+def ritira_offerta_png(db: Session, user: User, o: MissioneOffertaPng) -> None:
+    """D509: il Master ritira un'offerta ancora aperta."""
+    if user.role != "master":
+        raise MissioneNonTrovata("Offerta non trovata.")
+    if o.stato != "aperta":
+        raise MissioneInConflitto(f"L'offerta è già {o.stato}.")
+    o.stato, o.decisa_at = "ritirata", _ora()
+    db.flush()
 
 
 # ---------------------------------------------------------------- la proposta del giocatore (D254)

@@ -1,4 +1,5 @@
-"""Composizione dei preset: ruolo → età → razza (e varianti del ruolo) → luogo → ritocchi.
+"""Composizione dei preset (D515): la base e i preset scelti (ruolo, età), poi quelli che si applicano per **ambito**
+(razza, regno, insediamento, zona, varianti), dal meno al più specifico; i ritocchi su tutto.
 
 Il risultato non è una persona: è lo stampo composto, con accanto a ogni valore lo strato che l'ha deciso
 («da»), il file e la riga («dove») e il commento FONTE/PROPOSTA («nota»). `genera.py` pesca da qui.
@@ -15,7 +16,6 @@ from copy import deepcopy
 from typing import Any
 
 from . import dati as D
-from .dati import File
 
 ORDINE = ["ruolo", "eta", "razza", "luogo", "ritocchi"]
 SCALARI = ["corporatura", "addestramento", "ricchezza"]
@@ -116,6 +116,7 @@ class Composizione:
         self.errori: list[str] = []
         self.motivo_richiesto: list[str] = []
         self.canone: list[str] = []
+        self.applicati: list[D.Preset] = []   # D515: i preset che si applicano, nell'ordine
 
     # -- campi singoli --
     def metti(self, campo: str, valore, origine: dict, forza: bool = False) -> None:
@@ -129,7 +130,7 @@ class Composizione:
         return c["valore"] if c else default
 
     # -- applicazione di uno strato --
-    def applica(self, etichetta: str, f: File, base: tuple, d: dict) -> None:
+    def applica(self, etichetta: str, f, base: tuple, d: dict) -> None:
         if not isinstance(d, dict):
             return
         for k, v in d.items():
@@ -181,18 +182,21 @@ class Composizione:
             if v == "nessuno" and etichetta.startswith("età"):
                 self.bloccati.add(campo)
 
-    def _mestiere(self, v, f: File, p: tuple, etichetta: str) -> None:
+    def _mestiere(self, v, f, p: tuple, etichetta: str) -> None:
         o = _o(etichetta, f, *p)
         if v == "nessuno" or v is None:
             self.metti("mestiere.nome", None, o)
             self.metti("mestiere.grado", None, o)
+            self.metti("mestiere.abilita_id", None, o)
             if etichetta.startswith("età"):
-                self.bloccati |= {"mestiere.nome", "mestiere.grado"}
+                self.bloccati |= {"mestiere.nome", "mestiere.grado", "mestiere.abilita_id"}
             return
         if not isinstance(v, dict):
             return
         if "nome" in v:
             self.metti("mestiere.nome", v["nome"], _o(etichetta, f, *p, "nome"))
+            # D515: il mestiere che è una skill del catalogo (risposta 3) porta il suo id; un testo no
+            self.metti("mestiere.abilita_id", v.get("abilita_id"), _o(etichetta, f, *p, "nome"))
         g = v.get("grado")
         if isinstance(g, dict) and "sposta" in g:
             att = self.valore("mestiere.grado")
@@ -203,7 +207,7 @@ class Composizione:
         elif isinstance(g, list):
             self.metti("mestiere.grado", [str(x) for x in g], _o(etichetta, f, *p, "grado"))
 
-    def _lista(self, k: str, v, f: File, p: tuple, etichetta: str) -> None:
+    def _lista(self, k: str, v, f, p: tuple, etichetta: str) -> None:
         if k not in self.elenchi:
             return
         voci = self.elenchi[k]
@@ -228,7 +232,7 @@ class Composizione:
                 voci.append(nuova(v, None))
 
 
-def _o(etichetta: str, f: File, *p) -> dict:
+def _o(etichetta: str, f, *p) -> dict:
     return {"da": etichetta, "dove": f.dove(*p), "nota": f.nota(*p)}
 
 
@@ -268,58 +272,88 @@ def risolvi_luogo(cat: D.Catalogo, luogo: dict) -> dict:
     return {"regno": regno, "insediamento": ins, "zona": zona}
 
 
+def _vale(a: tuple[str, str], contesto: dict[str, set], attivi: set) -> bool:
+    g, k = a
+    if g == "preset":
+        return k in attivi
+    return k in contesto.get(g, set())
+
+
+def applicabili(cat: D.Catalogo, scelti: list[D.Preset], contesto: dict[str, set]) -> list[D.Preset]:
+    """**I preset che si applicano** (D515, studio §2.4), nell'ordine in cui si applicano:
+    1. quelli di base (`preset_base`: valgono per tutti), poi quelli scelti con ciò da cui ereditano, dal più generico;
+    2. ogni preset il cui **ambito** è tutto soddisfatto: ogni riga indica una razza, un regno, un tipo di
+       possedimento, un possedimento del contesto, oppure un preset che si applica (anche per eredità);
+    3. fra questi, **il più specifico vince**: si applica dopo chi ha meno righe d'ambito; a pari righe, dopo chi
+       dipende da un preset più specifico della catena (la variante del ruolo dopo quella del ruolo da cui eredita),
+       poi chi è nato dopo nel catalogo.
+    Nessun caso nel codice: che cosa sia «ruolo», «razza» o «luogo» lo dicono i dati (D119)."""
+    attivi: list[D.Preset] = [p for p in cat.preset if p.base]
+    for p in scelti:
+        for x in cat.catena(p):
+            if x not in attivi:
+                attivi.append(x)
+    ids = {p.pid for p in attivi}
+    profondita = {p.pid: i for i, p in enumerate(attivi)}
+    aggiunti: list[D.Preset] = []
+    cambiato = True
+    while cambiato:
+        cambiato = False
+        for p in cat.preset:
+            if p.pid in ids or not p.ambiti:
+                continue
+            if all(_vale(a, contesto, ids) for a in p.ambiti):
+                aggiunti.append(p)
+                ids.add(p.pid)
+                profondita.setdefault(p.pid, len(profondita))
+                cambiato = True
+
+    def chiave(p: D.Preset):
+        dip = [profondita.get(k, -1) for g, k in p.ambiti if g == "preset"]
+        return (len(p.ambiti), max(dip, default=-1), p.ordine)
+    return attivi + sorted(aggiunti, key=chiave)
+
+
 def componi(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi: list | dict | None = None,
             cat: D.Catalogo | None = None) -> Composizione:
-    cat = cat or D.catalogo()
+    cat = D.serve(cat)
     rf = cat.ruoli.get(ruolo)
     if rf is None:
         raise ErroreStrato(f"ruolo «{ruolo}» sconosciuto (ci sono: {', '.join(cat.ruoli)})")
     ef = cat.eta.get(eta)
     if ef is None:
         raise ErroreStrato(f"età «{eta}» sconosciuta (ci sono: {', '.join(cat.eta)})")
-    zf = cat.razze.get(razza)
-    if zf is None:
+    if razza not in cat.razze:
         raise ErroreStrato(f"razza «{razza}» sconosciuta (ci sono: {', '.join(cat.razze)})")
     lu = risolvi_luogo(cat, luogo)
     regni = cat.regni.dati or {}
     if lu["regno"] not in regni:
         raise ErroreStrato(f"regno «{lu['regno']}» sconosciuto (ci sono: {', '.join(regni)})" if lu["regno"]
                            else f"scegli il regno (ci sono: {', '.join(regni)})")
-    if lu["insediamento"] not in D.INSEDIAMENTI:
-        raise ErroreStrato(f"insediamento «{lu['insediamento']}» sconosciuto (villaggio, citta, metropoli)" if lu["insediamento"]
-                           else "scegli l'insediamento (villaggio, citta, metropoli)")
+    tipi = cat.tipi_luogo or list(D.INSEDIAMENTI)
+    if lu["insediamento"] not in tipi:
+        raise ErroreStrato(f"insediamento «{lu['insediamento']}» sconosciuto ({', '.join(tipi)})" if lu["insediamento"]
+                           else f"scegli l'insediamento ({', '.join(tipi)})")
     rit = leggi_ritocchi(ritocchi)
     strati = {"ruolo": ruolo, "eta": eta, "razza": razza, **lu, "ritocchi": rit["righe"]}
     c = Composizione(cat, strati, rit)
 
-    # 0. base comune: i difetti della scheda minima (Taratura §2) valgono per tutti, gli strati aggiungono o tolgono
-    c._lista("difetto", (cat.regole.dati or {}).get("difetti") or [], cat.regole, ("difetti",), "regole")
+    contesto = {"razza": {razza}, "regno": {lu["regno"]}, "insediamento": {lu["insediamento"]},
+                "zona": {lu["zona"]} if lu["zona"] else set()}
+    if rf.eredita is not None and rf.eredita not in cat.per_pid:
+        c.errori.append(f"{rf.rel}: eredita da un preset che non esiste")
+    c.applicati = applicabili(cat, [rf, ef], contesto)
+    c.strati["preset"] = [p.id for p in c.applicati if p.id is not None]
 
-    # 1. ruolo (con l'eventuale ruolo da cui eredita: un livello solo)
-    base_nome = (rf.dati or {}).get("eredita")
-    bf = cat.ruoli.get(base_nome) if base_nome else None
-    if base_nome and bf is None:
-        c.errori.append(f"{rf.rel}: eredita da «{base_nome}», che non esiste")
-    if bf is not None:
-        c.applica(f"ruolo {base_nome}", bf, (), _senza(bf.dati, "livello", "varianti_razza", "eredita"))
-    c.applica(f"ruolo {ruolo}", rf, (), _senza(rf.dati, "livello", "varianti_razza", "eredita"))
+    # gli strati, nell'ordine: base, ruolo (e da chi eredita), età, poi i preset dell'ambito dal meno specifico
+    for p in c.applicati:
+        c.applica(p.etichetta, p, (), p.dati)
 
-    # 2. età
-    c.applica(f"età {eta}", ef, (), _senza(ef.dati, "livello", "anni"))
-
-    # 3. razza: il file generico, poi le varianti del ruolo (vincono per i campi che nominano)
-    c.applica(f"razza {razza}", zf, (), _senza(zf.dati, "dove_vive", "nomi", "tacciono", "longevita",
-                                                 "fase_della_vita", "nome_nei_documenti", "conta_per_i_suoi"))
-    for f, n in ((bf, base_nome), (rf, ruolo)):
-        var = ((f.dati or {}).get("varianti_razza") or {}).get(razza) if f is not None else None
-        if var:
-            c.applica(f"{n} · variante {razza}", f, ("varianti_razza", razza), var)
-
-    # 4. luogo
-    _livello_e_anni(c, cat, rf, bf, ef, zf, lu)
+    # livello, anni, luogo: i campi dei preset che si applicano (il più specifico vince)
+    _livello_e_anni(c, cat, lu)
     _luogo(c, cat, lu, razza)
 
-    # 5. ritocchi: vincono su tutto, il controllo avvisa e obbedisce
+    # i ritocchi: vincono su tutto, il controllo avvisa e obbedisce
     _ritocchi(c, eta)
 
     # pesi dell'atteggiamento: normalizzati a 100, con il tetto
@@ -332,89 +366,98 @@ def componi(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi: list | dict
     return c
 
 
-def _senza(d: dict | None, *chiavi) -> dict:
-    return {k: v for k, v in (d or {}).items() if k not in chiavi}
+def _ultimo(c: Composizione, campo: str) -> D.Preset | None:
+    """Il preset più specifico fra quelli applicati che scrive il campo (anche vuoto)."""
+    for p in reversed(c.applicati):
+        if campo in (p.dati or {}):
+            return p
+    return None
 
 
-def _livello_e_anni(c: Composizione, cat: D.Catalogo, rf: File, bf: File | None, ef: File, zf: File, lu: dict) -> None:
+def _livello_e_anni(c: Composizione, cat: D.Catalogo, lu: dict) -> None:
     ins = lu["insediamento"]
-    # fascia del ruolo per la taglia dell'insediamento (il ruolo specifico vince su quello da cui eredita)
-    fascia, o = None, None
-    for f, n in ((bf, (bf.rel if bf else "")), (rf, rf.rel)):
-        if f is None:
-            continue
-        liv = (f.dati or {}).get("livello") or {}
-        if ins in liv:
-            fascia = liv[ins]
-            o = _o(f"ruolo {f.rel.rsplit('/', 1)[-1][:-5]} ({ins})", f, "livello", ins)
+    # la fascia di livello: la scrive il preset più specifico (il ruolo nell'insediamento, il canone del regno)
+    p = next((x for x in reversed(c.applicati) if "livello" in x.dati and not isinstance(x.dati["livello"], (str, dict))),
+             None)
+    fascia = p.dati["livello"] if p is not None else None
     if fascia is None:
         c.errori.append(f"la fascia di livello del ruolo «{c.strati['ruolo']}» per «{ins}» non è scritta: "
                         f"serve un ritocco «livello N» o una zona che la scriva")
-        o = o or {"da": "ruolo", "dove": rf.rel, "nota": ""}
-    c.metti("livello", fascia, o or {})
-
-    # canone del regno per quel ruolo (Mysteria): vince sul preset
-    reg = (cat.regni.dati or {}).get(lu["regno"]) or {}
-    fr = ((reg.get("fasce_ruoli") or {}).get(c.strati["ruolo"]) or {}).get(ins)
-    if fr is not None:
-        c.metti("livello", fr, _o(f"regno {lu['regno']}", cat.regni, lu["regno"], "fasce_ruoli", c.strati["ruolo"], ins))
-    fgc = reg.get("fascia_gente_comune")
-    if fgc and c.valore("livello"):
-        nuova, chi = interseca(c.valore("livello"), fgc)
-        if nuova != c.valore("livello"):
-            c.metti("livello", nuova, _o(f"regno {lu['regno']} (gente comune)", cat.regni, lu["regno"], "fascia_gente_comune"))
+    o = _o(p.etichetta, p, "livello") if p is not None else {"da": "ruolo", "dove": cat.ruoli[c.strati["ruolo"]].rel,
+                                                               "nota": ""}
+    c.metti("livello", fascia, o)
+    # il tetto della gente comune di un luogo (Mysteria, l'Impero Celeste): intersezione
+    for t in c.applicati:
+        fgc = t.dati.get("livello_tetto")
+        if fgc and c.valore("livello"):
+            nuova, chi = interseca(c.valore("livello"), fgc)
+            if nuova != c.valore("livello"):
+                c.metti("livello", nuova, _o(f"{t.etichetta} (gente comune)", t, "livello_tetto"))
 
     # anni dell'età; longevità della razza
-    anni = list((ef.dati or {}).get("anni") or [18, 59])
+    pa = _ultimo(c, "anni")
+    anni = list((pa.dati.get("anni") if pa else None) or [18, 59])
     if anni[1] is None:
         anni[1] = int(cat.regole.dati.get("anni_massimi") or 90)
-    c.metti("anni", anni, _o(f"età {c.strati['eta']}", ef, "anni"))
-    lon = (zf.dati or {}).get("longevita")
+    c.metti("anni", anni, _o(pa.etichetta, pa, "anni") if pa else {"da": "regole", "dove": "", "nota": ""})
+    pl = _ultimo(c, "longevita")
+    lon = pl.dati.get("longevita") if pl else None
     fattori = cat.regole.dati.get("longevita") or {}
+    o = _o(pl.etichetta, pl, "longevita") if pl else {"da": f"razza {c.strati['razza']}", "dove": "", "nota": ""}
     if lon is None:
         c.avvisi.append(f"razza {c.strati['razza']}: la longevità non è scritta; uso quella umana")
-        c.metti("longevita", None, _o(f"razza {c.strati['razza']}", zf, "longevita"))
+        c.metti("longevita", None, o)
     else:
-        c.metti("longevita", {"tipo": lon, "fattore": fattori.get(lon, 1)}, _o(f"razza {c.strati['razza']}", zf, "longevita"))
-    if (zf.dati or {}).get("fase_della_vita"):
-        c.metti("fase_della_vita", True, _o(f"razza {c.strati['razza']}", zf, "fase_della_vita"))
+        c.metti("longevita", {"tipo": lon, "fattore": fattori.get(lon, 1)}, o)
+    pf = next((x for x in reversed(c.applicati) if x.dati.get("fase_della_vita")), None)
+    if pf is not None:
+        c.metti("fase_della_vita", True, _o(pf.etichetta, pf, "fase_della_vita"))
 
     # livello che segue gli anni (bambini, ragazzi): intersezione con la fascia del ruolo, se vuota la più bassa
-    regola = ((ef.dati or {}).get("livello") or {})
-    if isinstance(regola, dict) and "da_anni" in regola:
-        da_anni = fascia_da_anni(anni, regola["da_anni"])
-        c.metti("livello_da_anni", regola["da_anni"], _o(f"età {c.strati['eta']}", ef, "livello", "da_anni"))
+    pd = _ultimo(c, "livello_da_anni")
+    regola = pd.dati.get("livello_da_anni") if pd else None
+    if regola:
+        da_anni = fascia_da_anni(anni, regola)
+        c.metti("livello_da_anni", regola, _o(pd.etichetta, pd, "livello_da_anni"))
         nuova, chi = interseca(c.valore("livello"), da_anni)
         if chi != "a":
-            c.metti("livello", nuova, _o(f"età {c.strati['eta']} (segue gli anni)", ef, "livello", "da_anni"))
+            c.metti("livello", nuova, _o(f"{pd.etichetta} (segue gli anni)", pd, "livello_da_anni"))
 
 
 def _luogo(c: Composizione, cat: D.Catalogo, lu: dict, razza: str) -> None:
     reg = (cat.regni.dati or {}).get(lu["regno"]) or {}
+    pr = next((x for x in reversed(c.applicati) if ("regno", lu["regno"]) in x.ambiti), None)
+    def o_regno(campo: str) -> dict:
+        return _o(pr.etichetta, pr, campo) if pr is not None else {"da": f"regno {lu['regno']}", "dove": "regni",
+                                                                    "nota": ""}
     popoli = reg.get("popoli")
     if popoli is None:
         c.avvisi.append(f"regno {lu['regno']}: le proporzioni dei popoli non sono scritte; non so se «{razza}» è rara")
     else:
         quota = popoli.get(razza)
         if quota is None or quota < 10:
-            c.metti("rara_nel_luogo", True, _o(f"regno {lu['regno']}", cat.regni, lu["regno"], "popoli"))
+            c.metti("rara_nel_luogo", True, o_regno("popoli"))
             if not c.ritocchi["motivi"]:
                 c.avvisi.append(f"razza rara nel luogo: {razza} a {reg.get('nome') or lu['regno']} "
                                 f"({'non elencata' if quota is None else f'{quota} su cento'}); scrivi perché è lì nel campo «Perché è qui»")
-    c.metti("moneta", reg.get("moneta"), _o(f"regno {lu['regno']}", cat.regni, lu["regno"], "moneta"))
-    c.metti("conta_nel_regno", reg.get("conta"), _o(f"regno {lu['regno']}", cat.regni, lu["regno"], "conta"))
-    ins = (cat.insediamenti.dati or {}).get(lu["insediamento"]) or {}
-    c.metti("voci_girano", ins.get("voci"), _o(f"insediamento {lu['insediamento']}", cat.insediamenti, lu["insediamento"], "voci"))
+    c.metti("moneta", reg.get("moneta"), o_regno("moneta"))
+    pc = _ultimo(c, "conta_nel_regno")
+    c.metti("conta_nel_regno", pc.dati.get("conta_nel_regno") if pc else None,
+            _o(pc.etichetta, pc, "conta_nel_regno") if pc else o_regno("conta_nel_regno"))
+    pv = _ultimo(c, "voci")
+    c.metti("voci_girano", pv.dati.get("voci") if pv else None,
+            _o(pv.etichetta, pv, "voci") if pv else {"da": f"insediamento {lu['insediamento']}", "dove": "", "nota": ""})
     aff = (cat.regole.dati.get("affinita") or {}).get("iniziale") or {}
-    tipo = "normale"
+    pz = _ultimo(c, "affinita_iniziale")
+    if pz is not None:
+        tipo = pz.dati.get("affinita_iniziale") or "normale"
+        c.metti("affinita_iniziale", aff.get(tipo, -1), _o(pz.etichetta, pz, "affinita_iniziale"))
+    else:
+        c.metti("affinita_iniziale", aff.get("normale", -1), _o("regole", cat.regole, "affinita", "iniziale", "normale"))
     if lu.get("zona"):
         z = (cat.zone.dati or {}).get(lu["zona"]) or {}
-        tipo = z.get("affinita_iniziale") or "normale"
-        c.metti("affinita_iniziale", aff.get(tipo, -1), _o(f"zona {lu['zona']}", cat.zone, lu["zona"], "affinita_iniziale"))
         if z.get("regno") and z["regno"] != lu["regno"]:
             c.avvisi.append(f"la zona {lu['zona']} è in {z['regno']}, non in {lu['regno']}")
-    else:
-        c.metti("affinita_iniziale", aff.get(tipo, -1), _o("regole", cat.regole, "affinita", "iniziale", tipo))
 
 
 def _ritocchi(c: Composizione, eta: str) -> None:

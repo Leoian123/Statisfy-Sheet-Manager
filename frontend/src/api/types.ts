@@ -91,6 +91,12 @@ export interface IstanzaOggetto {
   /** in corone: contratto, il programma non lo legge (D161) */
   valore: number | null;
   categorie: number[];
+  /** le categorie con il nome, per la scheda dell'oggetto */
+  categorie_nomi?: { id: number; nome: string }[];
+  /** la rarità della definizione: chiave, id e nome mostrato (vuoti = senza rarità) */
+  rarita?: string | null;
+  rarita_id?: number | null;
+  rarita_nome?: string;
   archiviato: boolean;
   /** le alternative di slot della definizione (vuoto = non si indossa) */
   slot?: SlotKey[][];
@@ -100,6 +106,9 @@ export interface IstanzaOggetto {
   concede?: string[];
   /** D166: l'uso dell'oggetto; `usabile` = lo stato lo permette adesso */
   uso?: UsoIstanza | null;
+  /** D507: solo al Master, le parti del testo con la condizione e se il portatore le legge (`descrizione` è il testo
+   *  che il portatore legge adesso) */
+  parti?: import("./oggettoParti").ParteLetta[];
 }
 export interface RequisitoMancante { statistica_id: number | null; codice: string; richiesto: number; attuale: number }
 export interface UsoOggetto {
@@ -109,6 +118,9 @@ export interface UsoOggetto {
   /** D166: la carica sull'istanza (quante ne ha ogni copia; vuoto = nessuna) e in quanti secondi di tempo di gioco
    *  tornano (vuoto = non tornano con il tempo) */
   cariche?: number | null; ricarica_s?: number | null;
+  /** D506: il numero fisso al posto delle formule dell'abilità («cura 80»; vuoto = le formule) e se l'uso paga i
+   *  costi dell'abilità (no = solo l'azione e la copia, niente Mana) */
+  valore?: number | null; costo?: boolean;
   /** solo sulla copia di un portatore: le sue cariche (disponibili, spese, quanto manca) */
   cariche_istanza?: { max: number; disponibili: number; spese: number; ricarica_s: number | null; ricarica_tot_s: number | null } | null;
 }
@@ -157,6 +169,8 @@ export interface Combat {
   log: string[];
   /** Ora ISO di ogni riga di `log` (parallelo dalla fine; "" = riga senza ora). */
   log_at?: string[];
+  /** D511: l'ora del mondo di ogni riga di `log` (parallelo dalla fine; null = riga di prima, senza). */
+  log_gioco?: (number | string | null)[];
 }
 
 export interface Death {
@@ -298,6 +312,8 @@ export interface PreviewRequest {
   magia?: Character["magia"];
   /** D486: la scheda come nascerebbe con questa classe (ciò che concede e la dotazione indossata, D485) */
   classe_id?: number;
+  /** D504: la scheda intera del PG (oggetti, status, titoli) con i punti investiti mandati */
+  pg_id?: number;
 }
 export interface PreviewResponse {
   totals: Record<string, number>;
@@ -336,6 +352,12 @@ export interface Npc {
   place: string;
   /** D496: il possedimento dove vive, per id (facoltativo; `place` resta la zona scritta del generatore). */
   possedimento?: { id: number; nome: string } | null;
+  /** D508: dove si trova adesso (in custodia, in arresto…), per id e separato da dove vive. */
+  si_trova?: { id: number; nome: string } | null;
+  /** D508: la specie da cui viene, se è stato un esemplare (resta scritta anche senza una razza con quel nome). */
+  specie?: { id: number; nome: string } | null;
+  /** D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»). */
+  alias?: { id: number; nome: string }[];
   role: string;
   trust: Trust;
   knows: string;
@@ -365,12 +387,17 @@ export interface Issue {
 /* ---------- Tavolo: tiri d100 e richieste del Master (/api/table) ---------- */
 /** «Abilità» = un'abilità del catalogo che il PG conosce, allegata con l'id della sua istanza (un nodo, D10).
  *  «Skill» e «Skill attiva» restano solo nei tiri fatti prima del catalogo: non si allegano più. */
-export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Skill" | "Skill attiva";
+export type RollModKind = "Abilità" | "Titolo" | "Talento" | "Fortuna" | "Oggetto" | "Derivata" | "Skill" | "Skill attiva";
 /** Allegato a un tiro: modificatore intero tra −999 e 999. Un'abilità si indica con `istanza_id` (il nome lo mette
  *  il server quando mostra il tiro, con il grado del nodo); un titolo con `titolo_id`, un titolo del catalogo che il PG
  *  possiede (passo 9); un talento con `talento_id`, allo stesso modo (passo 10). Solo il Bonus Fortuna, che è un
- *  valore derivato e non un'entità, si indica con `name`. */
-export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number; talento_id?: number }
+ *  valore derivato e non un'entità, si indica con `name`. D499: un oggetto con `istanza_id` (la copia posseduta), un valore
+ *  derivato della scheda con `key`. */
+export interface RollMod { kind: RollModKind; name: string; mod: number; text: string; istanza_id?: number; grado?: number; titolo_id?: number; talento_id?: number; oggetto_id?: number; key?: string }
+/** D499: l'esito calcolato con una soglia: riuscito se il totale è ≥ soglia (sopra) o ≤ soglia (sotto). */
+export interface RollEsito { riuscito: boolean; margine: number }
+/** D499: la rettifica del Master su un tiro: un bonus o malus e/o una soglia nuova, con il motivo. */
+export interface RollRettifica { id: number; mod: number; soglia: number | null; motivo: string; at: string }
 /** Dichiarazione prima del tiro: "sopra" (critico 91–99, supercritico 100) o "sotto" (critico 2–9, supercritico 1). */
 export type RollCall = "sopra" | "sotto";
 /** Critico calcolato dal server sul naturale e sulla dichiarazione; null = nessun critico. */
@@ -395,6 +422,14 @@ export interface Roll {
   secret: boolean;
   request_id: number | null;
   created_at: string;
+  /** D504: l'ora del mondo del tiro (il presente del PG); null per i tiri di prima */
+  ora_gioco?: number | null;
+  /** D499: la soglia chiesta dal Master (null = tiro libero, decide il Master) */
+  soglia: number | null;
+  rettifiche: RollRettifica[];
+  totale_finale: number;
+  soglia_finale: number | null;
+  esito: RollEsito | null;
 }
 export type RollRequestStatus = "aperta" | "risolta";
 export interface RollRequest {
@@ -408,6 +443,9 @@ export interface RollRequest {
   roll_total: number | null;
   roll_natural: number | null;
   roll_crit: RollCrit;
+  soglia: number | null;
+  call: RollCall | null;
+  roll_esito: RollEsito | null;
   created_at: string;
 }
 export interface CharRollRequest { call: RollCall; reason?: string; mods?: RollMod[]; request_id?: number | null }

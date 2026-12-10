@@ -7,11 +7,15 @@ import "./styles/og.css";
 import "./styles/inventory.css";
 import "./styles/mech.css";
 import { App } from "./App";
+import { ConfineErrore } from "./components/ConfineErrore";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <App />
-    </BrowserRouter>
+    {/* D504: un errore di disegno mostra un messaggio e «Ricarica», non una pagina bianca */}
+    <ConfineErrore>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <App />
+      </BrowserRouter>
+    </ConfineErrore>
   </StrictMode>,
 );

@@ -21,6 +21,7 @@ import { MaledizioniPortatore } from "./Maledizioni";
 import { SceltaRicerca } from "./SceltaRicerca";
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
+import { conferma } from "../lib/conferma";
 
 interface Props { c: Character; master: boolean; onReload: () => void }
 
@@ -67,9 +68,9 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
     } catch (x) { setError(errorText(x)); setAffida(null); }
   }
 
-  function reclama(e: Esemplare) {
+  async function reclama(e: Esemplare) {
     const oltre = master && pieno;
-    if (oltre && !window.confirm(`${c.name} ha già tutti i pet che il controllo permette: reclamare ${e.nome} oltre il limite?`)) return;
+    if (oltre && !await conferma(`${c.name} ha già tutti i pet che il controllo permette: reclamare ${e.nome} oltre il limite?`)) return;
     void fai(() => famigliApi.reclama(c.id, e.id, oltre));
   }
 
@@ -117,7 +118,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
               onClick={() => setAperto(aperto === e.id ? null : e.id)}>✎</button>}
             {master && <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Sciogli ${e.nome}`}
               title="Scioglie il legame: l'esemplare resta nel mondo, ma non è più del personaggio"
-              onClick={() => window.confirm(`Sciogliere il legame con ${e.nome}?`) && fai(() => famigliApi.sciogli(c.id, e.id))}>✕</button>}
+              onClick={async () => await conferma(`Sciogliere il legame con ${e.nome}?`) && fai(() => famigliApi.sciogli(c.id, e.id))}>✕</button>}
           </li>
         ))}</ul>
       ) : <div className="sc-empty muted small">Nessun pet.</div>}

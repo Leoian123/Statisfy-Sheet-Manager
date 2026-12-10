@@ -37,6 +37,54 @@ def _msg(ex: Exception) -> str:
     return str(ex.detail) if isinstance(ex, HTTPException) else str(ex)
 
 
+def strati_per_id(db: Session, r: dict[str, Any], cat) -> dict[str, str]:
+    """**Gli strati di un PNG indicati per id** (D515, P-4, P-6) come le chiavi del generatore: `ruolo_id` ed `eta_id`
+    sono preset, `razza_id` una razza, `regno_id` un regno, `insediamento_id` un tipo di possedimento;
+    `possedimento_id` (o `zona_id`, che non colloca il PNG) dà il regno, il tipo di luogo e la zona che la riga non
+    scrive. Un id che non indica niente è un rifiuto. Le rotte di Mondo › PNG (`/api/png/componi`, `nuovo`, `comparse`) lo usano allo stesso modo."""
+    from ..models import Possedimento, Voce
+    from ..png import dati as D
+    out: dict[str, str] = {}
+    for campo, chiave, elenco in (("ruolo_id", "ruolo", cat.ruoli), ("eta_id", "eta", cat.eta)):
+        if r.get(campo) is not None:
+            k = next((k for k, p in elenco.items() if p.id == r[campo]), None)
+            if k is None:
+                raise CreaNonValido(f"{campo} {r[campo]}: non è un preset di questo aspetto.")
+            out[chiave] = k
+    if r.get("razza_id") is not None:
+        k = next((k for k, i in cat.razze_id.items() if i == r["razza_id"] and k in cat.razze), None)
+        if k is None:
+            raise CreaNonValido(f"razza_id {r['razza_id']}: nessun preset per questa razza.")
+        out["razza"] = k
+    regni = {(v or {}).get("id"): k for k, v in (cat.regni.dati or {}).items()}
+    if r.get("regno_id") is not None:
+        if r["regno_id"] not in regni:
+            raise CreaNonValido(f"regno_id {r['regno_id']}: il regno non ha una chiave dei preset.")
+        out["regno"] = regni[r["regno_id"]]
+    if r.get("insediamento_id") is not None:
+        k = next((k for p in cat.preset for (g, k), (_, i) in zip(p.ambiti, p.ambiti_id)
+                  if g == "insediamento" and i == r["insediamento_id"]), None)
+        if k is None:
+            raise CreaNonValido(f"insediamento_id {r['insediamento_id']}: nessun preset per questo tipo di luogo.")
+        out["insediamento"] = k
+    campo = "possedimento_id" if r.get("possedimento_id") is not None else "zona_id"
+    if r.get(campo) is not None:
+        p = db.get(Possedimento, r[campo])
+        if p is None:
+            raise CreaNonValido(f"{campo} {r[campo]}: non trovato.")
+        zona = D.slug(p.nome)
+        if not (r.get("zona") or r.get("regno") or "regno" in out):
+            if zona in (cat.zone.dati or {}):
+                out["zona"] = zona
+            elif p.regno_id in regni:
+                out["regno"] = regni[p.regno_id]
+        v = db.get(Voce, p.tipo_id)
+        tipo = D.chiave(v.nome) if v is not None else None
+        if not (r.get("insediamento") or "insediamento" in out) and tipo in cat.tipi_luogo and "zona" not in out:
+            out["insediamento"] = tipo
+    return out
+
+
 def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: str) -> dict:
     """Crea tutto o niente. `data`: {png: [...], persone: [...], legami: [...], membri: [...], prova?: bool}.
     → {png, persone, legami, membri, testo, prova}."""
@@ -78,6 +126,9 @@ def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: st
     try:
         # 1. i PNG, dal generatore
         for n_riga, r in enumerate(png_in, 1):
+            r = {**r, **strati_per_id(db, r, cat)}
+            if not r.get("ruolo"):
+                raise CreaNonValido("scrivi il ruolo (`ruolo` o `ruolo_id`).")
             bozza = {k: r.get(k) for k in ("ruolo", "eta", "razza", "regno", "insediamento", "zona", "ritocchi", "seme",
                                             "nome", "livello", "genere", "campi") if r.get(k) is not None}
             bozza.setdefault("eta", "adulto")
@@ -152,6 +203,13 @@ def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: st
             OR.Conflitto, OR.OrganizzazioneNonValida, archivio.LuogoNonValido) as ex:
         sp.rollback()
         raise CreaNonValido(f"Niente è stato creato. {sezione} {n_riga} di {tot}: {_msg(ex)}") from None
+    # D515 (risposta 2): ciò che le fonti del contesto (il luogo, il suo tipo, le organizzazioni, i ranghi) danno a
+    # ogni PNG nato qui; con la prova è la proposta, che il Master vede prima di salvare
+    from .. import fonti_mondo
+    from ..models import Npc
+    for x in out["png"]:
+        n = db.get(Npc, x["id"])
+        x["dal_contesto"] = fonti_mondo.del_portatore(db, n) if n is not None else []
     parti = [f"{len(v)} {k}" for k, v in (("PNG", out["png"]), ("persone", out["persone"]), ("legami", out["legami"]),
                                           ("membri", out["membri"])) if v]
     if data.get("prova"):

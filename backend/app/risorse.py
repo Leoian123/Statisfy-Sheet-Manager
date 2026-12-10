@@ -569,6 +569,23 @@ def assicura_riposo(db: Session) -> None:
                               ogni_secondi=s["ogni"], fonte=s["fonte"])
 
 
+def assicura_attivita(db: Session) -> dict:
+    """**Le attività «Veglia» e «Viaggio» e i mezzi di viaggio di partenza** (D510), se mancano: ciò che la revisione
+    0124 scrive nei DB esistenti, con la stessa funzione (`semina_attivita`). Di partenza le due attività rigenerano
+    come «Fuori combattimento»; il Master le cambia."""
+    import importlib.util
+    from pathlib import Path
+    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0124_luna_distanze_attivita.py"
+    spec = importlib.util.spec_from_file_location("statisfy_revisione_0124", percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    db.flush()
+    fatte = modulo.semina_attivita(db.connection())
+    memo.dimentica(db)
+    db.expire_all()
+    return fatte
+
+
 # ---------------------------------------------------------------- portatori
 
 def _sessione(p) -> Session:
@@ -697,14 +714,15 @@ def della_scala(db: Session, p: Npc) -> list[dict]:
     """Le risorse di un PNG senza statistiche (D233): quelle che possiede come ogni PNG (`possedute`, D29), più la
     vita con il massimo della scala del suo livello (`rules.scala_del_livello`) e il valore della sua riga (mai
     toccata: il massimo). **D435**: anche il Mana, dal livello con le derivate (`massimo_della_scala`), salvo un
-    massimo scritto sulla sua riga."""
+    massimo scritto sulla sua riga. **D508**: lo stesso per la vita: un PNG promosso da un esemplare tiene il massimo
+    che lo scontro aveva scritto sulla riga dell'esemplare (la rarità della specie)."""
     hp = per_codice(db, "HP")
     mp = per_codice(db, "MP")
     righe = {r.risorsa_id: r for r in _righe(db, p)}
     altre = [r for r in possedute(p, []) if r["id"] not in (hp["id"], mp["id"] if mp else None)]
     riga = righe.get(hp["id"])
-    vita = {**hp, "attuale": riga.attuale if riga is not None else None,
-            "max": {"base": float(rules.scala_del_livello(p.level)["hp"]), "termini": []}}
+    mx = riga.massimo if riga is not None and riga.massimo is not None else rules.scala_del_livello(p.level)["hp"]
+    vita = {**hp, "attuale": riga.attuale if riga is not None else None, "max": {"base": float(mx), "termini": []}}
     mana = _mana_della_scala(db, righe.get(mp["id"]) if mp else None, p.level)
     if mana is not None:
         mana.pop("senza_riga", None)

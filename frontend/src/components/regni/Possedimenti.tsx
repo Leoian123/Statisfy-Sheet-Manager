@@ -12,6 +12,9 @@ import { Campo, altezza } from "../catalogo/Comuni";
 import BarraSalva, { diverso } from "../BarraSalva";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { Riga, SceltaChi, SceltaId, Storia, chiDa, chiaveChi, pezziDi, useAzione, type Dati } from "./Comuni";
+import { Distanze } from "./Distanze";
+import { ConcessioniFonte } from "../ConcessioniFonte";
+import { conferma } from "../../lib/conferma";
 
 export function PossedimentiVista({ dati, tit, pid, onTit, onApri, onPezzi }: {
   dati: Dati; tit: string; pid: number | "nuovo" | null; onTit: (k: string) => void; onApri: (p: number | "nuovo" | null) => void;
@@ -107,9 +110,9 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
   const [err, setErr] = useState<string | null>(null);
   const { busy, run, toast } = useAzione();
   useEffect(() => { regniApi.possedimento(pid).then(setP).catch((e) => setErr(errorText(e))); }, [pid]);
-  const aggiorna = async (fn: () => Promise<Possedimento>, fatto: string) => {
+  const aggiorna = async (fn: () => Promise<Possedimento & { note?: string[] }>, fatto: string) => {
     const x = await run(fn);
-    if (x) { setP(x); onCambiato(); toast("REGNI", [fatto]); }
+    if (x) { setP(x); onCambiato(); toast("REGNI", [fatto, ...(x.note ?? [])], { gold: !!x.note?.length }); }
     return !!x;
   };
   const chiudiBtn = <button type="button" className="btn ghost icon" aria-label="Chiudi la scheda" title="Chiudi" onClick={chiudi}>✕</button>;
@@ -137,12 +140,16 @@ function SchedaPossedimento({ pid, dati, tutti, onCambiato, onEliminato, chiudi 
           <ul className="rg-righe scroll-y">{(p.abitanti ?? []).map((x) => <Riga key={x.id} titolo={x.nome} sotto={x.ruolo} dettaglio={`${x.nome} · ${x.ruolo}`} />)}</ul>
         </Win>
       )}
+      <Distanze p={p} tutti={tutti} />
+      <Win title="Concessioni" className="mi-sez" right={<span className="chip muted" title="D515: a chi ci vive o a chi ci si trova (lo dice ogni concessione); anche il tipo di possedimento concede, nel catalogo dei regni">luogo</span>}>
+        <ConcessioniFonte fonte={{ tipo: "possedimento", id: p.id }} titolo="Ciò che dà a chi ci vive o ci si trova" />
+      </Win>
       <Win title="Storia" className="mi-sez"><Storia eventi={p.storia ?? []} vuoto="Nessun passaggio di mano." /></Win>
       <div className="row">
         <span className="spacer" />
         <button type="button" className="btn danger" disabled={busy} title="Per un errore: un possedimento conquistato passa di mano, non si elimina"
           onClick={async () => {
-            if (!window.confirm(`Eliminare «${p.nome}»? Per una conquista usa il passaggio di mano.`)) return;
+            if (!await conferma(`Eliminare «${p.nome}»? Per una conquista usa il passaggio di mano.`)) return;
             const ok = await run(async () => { await regniApi.eliminaPossedimento(p.id); return true; });
             if (ok) { toast("REGNI", [`«${p.nome}» eliminato.`]); onEliminato(); }
           }}>Elimina il possedimento</button>

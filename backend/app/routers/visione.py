@@ -1,7 +1,8 @@
 """La visione (D354, D371, D373): chi vede che cosa, con che grado, perché. Il dato è un portatore, uno status o, dal
 passo 4, un dato del narrativo (legame, segreto, missione, obiettivo, finale, relazione fra regni) e, da D382, un fatto
 nel tempo (innesco, seggio, vassallaggio, evento della storia dei regni o della reputazione, posizione) e, da D489
-(revisione 0114), un regno in sé (`regno`: conoscere l'esistenza di un regno nascosto). Solo il Master
+(revisione 0114), un regno in sé (`regno`: conoscere l'esistenza di un regno nascosto) e, da D507 (revisione 0122),
+una parte del testo di un oggetto (`parte`). Solo il Master
 (passo 1 di D354; l'interfaccia arriva con il passo 5). Il lettore è app/visione.py.
 
 - `GET /api/visione?tipo=pg&id=1`: le visioni scritte (di un osservatore, se si indica: solo le sue righe, non quelle
@@ -28,7 +29,9 @@ TipoOss = Literal["pg", "npc", "creatura", "organizzazione"]
 # D373: anche il narrativo (sì/no, campo vuoto, grado 0 o 3); D382: i fatti nel tempo che il calendario mostra
 # D489 (revisione 0114): il regno in sé, sì/no (conoscere un regno nascosto)
 TipoDato = Literal["pg", "npc", "creatura", "status", "legame", "segreto", "missione", "obiettivo", "finale", "relazione",
-                   "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno"]
+                   "innesco", "seggio", "vassallaggio", "evento_regno", "evento_reputazione", "posizione", "regno",
+                   "parte",  # D507 (revisione 0122): una parte del testo di un oggetto, sì/no
+                   "alias"]  # D508 (revisione 0125): un altro nome di un PNG, sì/no
 
 
 class Chi(BaseModel):

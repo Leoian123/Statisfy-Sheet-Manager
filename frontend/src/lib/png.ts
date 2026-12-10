@@ -1,5 +1,5 @@
 // Sezione PNG: funzioni pure per l'interfaccia (etichette, strati, immagini). Le regole stanno nel backend (app/png).
-import type { Atteggiamento, Bozza, Immagine, Scheda, Strati } from "../api/png";
+import type { Atteggiamento, Bozza, Catalogo, Immagine, Scheda, Strati, StratoScelta } from "../api/png";
 
 export const ATTEGGIAMENTI: Atteggiamento[] = ["ostile", "diffidente", "indifferente", "interessato", "ben_disposto"];
 export const ATT_LABEL: Record<Atteggiamento, string> = {
@@ -51,6 +51,34 @@ export function tipoNota(nota: string): "proposta" | "fonte" | null {
 export function bozzaNuova(s: Partial<Strati> = {}, seme = nuovoSeme()): Bozza {
   return { ruolo: "cittadino", eta: "adulto", razza: "umano", zona: "alba-chiara", regno: "", insediamento: "", ritocchi: [],
            ...s, seme, nome: "", livello: "", genere: "", campi: {} };
+}
+
+/** D515 (P-6): l'id dello strato scelto. L'id scritto, se è fra le scelte; altrimenti quello della chiave (una bozza di
+ *  prima, una comparsa aperta come scheda, la Forgia): le chiavi restano il segno con cui il motore legge. */
+export function idStrato(lista: StratoScelta[], id: number | null | undefined, chiave: string | undefined): number | null {
+  if (id != null && lista.some((x) => x.id === id)) return id;
+  return lista.find((x) => x.chiave === chiave)?.id ?? null;
+}
+
+type CampoStrato = "ruolo" | "eta" | "razza" | "regno" | "insediamento" | "zona";
+const LISTA: Record<CampoStrato, keyof Omit<Catalogo, "modello_numeri">> = {
+  ruolo: "ruoli", eta: "eta", razza: "razze", regno: "regni", insediamento: "insediamenti", zona: "zone",
+};
+
+/** Lo strato `campo` scelto per id: scrive l'id e la chiave accanto (la legge chi conosce solo le chiavi, la Forgia).
+ *  La zona porta regno e tipo di luogo: sceglierla li toglie; scegliere regno o tipo toglie la zona. Vuoto = nessuno. */
+export function conStrato(s: Strati, cat: Catalogo, campo: CampoStrato, id: number | null): Strati {
+  const x = id == null ? undefined : (cat[LISTA[campo]] as StratoScelta[]).find((o) => o.id === id);
+  const out: Strati = { ...s, [campo]: x?.chiave ?? "", [`${campo}_id`]: x?.id ?? null };
+  if (campo === "zona" && x) Object.assign(out, { regno: "", regno_id: null, insediamento: "", insediamento_id: null });
+  if (campo === "zona" && !x) {
+    // nessuna zona: regno e tipo di luogo tornano scelte, con quelli che c'erano (o i primi)
+    const r = idStrato(cat.regni, s.regno_id, s.regno || "valeria") ?? cat.regni[0]?.id ?? null;
+    const t = idStrato(cat.insediamenti, s.insediamento_id, s.insediamento || "villaggio") ?? cat.insediamenti[0]?.id ?? null;
+    return conStrato(conStrato(out, cat, "regno", r), cat, "insediamento", t);
+  }
+  if ((campo === "regno" || campo === "insediamento") && x) Object.assign(out, { zona: "", zona_id: null });
+  return out;
 }
 
 export function nuovoSeme(rnd: () => number = Math.random): number {

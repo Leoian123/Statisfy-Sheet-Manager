@@ -84,3 +84,18 @@ span.ab-riga { cursor: default; }
 
 /* D486: come una classe si presenta (editor delle classi) */
 .cl-aspetto { display: flex; gap: 12px; align-items: flex-start; }
+
+/* D515 (P-6): l'editor dei preset dei PNG */
+.ps-griglia { display: grid; gap: 10px 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+.ps-largo { grid-column: 1 / -1; }
+.ps-riga { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ps-riga > span:first-child { flex: 0 0 auto; min-width: 7.5em; }
+.ps-riga > .input { min-width: 0; flex: 1 1 auto; padding: 4px 6px; }
+.ps-riga > .input.num { flex: 0 1 72px; width: 72px; }
+.ps-att { display: grid; gap: 4px; }
+.ps-cerca { flex: 1 1 auto; min-width: 0; }
+.ps-elenchi { display: flex; flex-direction: column; gap: 8px; }
+.ps-elenco > header { margin-bottom: 4px; }
+.ps-spunto { display: inline-flex; align-items: center; gap: 4px; }
+.ps-spunto > button { background: none; border: 0; padding: 0 2px; color: inherit; cursor: pointer; font: inherit; }
+.ps-modo { font-weight: 700; min-width: 1em; }

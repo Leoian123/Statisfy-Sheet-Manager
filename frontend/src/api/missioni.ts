@@ -46,6 +46,8 @@ export interface Finale {
   condizioni: number[]; pronto: boolean; ricompense: Ricompensa[]; apre_missione: { id: number; titolo: string } | null;
   /** D335: la reputazione che dà quando è raggiunto */
   reputazione?: RepMissione[];
+  /** D509: l'EXP che dà, intera a ogni PG che incassa, in % di un livello; null = nessuna */
+  exp_pct?: number | null;
 }
 export interface Membro { tipo: "pg" | "npc" | "creatura" | "assente"; id: number | null; nome: string }
 export interface Consegna {
@@ -66,7 +68,15 @@ export interface Resoconto {
   segreti: { obiettivi: number[]; finali: number[] }; segreti_rivelati: { obiettivi: number[]; finali: number[] };
   finali_scaduti: number[]; secondi_impiegati: number; incassano: { tipo: string; id: number | null; nome: string }[];
   capogruppo: { tipo: string; id: number; nome: string } | null; consegne?: Consegna[]; reputazione?: CambioReputazione[];
+  /** D509: l'EXP data a ogni PG che incassa */
+  exp?: ExpData[];
+  /** D509: che cosa è successo agli obiettivi rimasti aperti */
+  obiettivi_aperti?: { id: number; testo: string; esito: EsitoAperto; missione_id?: number }[];
 }
+/** D509: alla chiusura, il destino di un obiettivo rimasto aperto. */
+export type EsitoAperto = "non_fatto" | "fatto" | "nuova";
+/** D509: l'EXP data a un PG alla chiusura (`riga` = la riga del registro della plancia). */
+export interface ExpData { pg: { tipo: string; id: number; nome: string }; pct: number; livello: number; saliti: number; riga: string }
 export type Incassano = "apertura" | "chiusura";
 /** D279: un report del titolare al PG committente: la fotografia degli obiettivi che chi lo manda conosceva, e una nota. */
 export interface ObiettivoRiferito { id: number; testo: string; spuntato: boolean; conteggio: number; conteggio_totale: number | null; segreto: boolean }
@@ -98,6 +108,15 @@ export interface Missione {
   pubblica: boolean; creata_at: string; chiusure: number; allegati: (EntitaM & { nota: string })[];
   obiettivi: Obiettivo[]; finali: Finale[]; partecipazioni: Partecipazione[];
   conoscenza?: RigaConoscenza[]; concessioni?: Concessione[];
+  /** D509, solo il Master: le offerte da un PNG di questa missione, anche rifiutate e ritirate (dalla più nuova) */
+  offerte_png?: OffertaPng[];
+}
+/** D509: la missione offerta a un PG da parte di un PNG («offerta a»), da accettare o rifiutare. */
+export interface OffertaPng {
+  id: number; stato: "aperta" | "accettata" | "rifiutata" | "ritirata"; nota: string; creata_at: string; decisa_at: string | null;
+  ora: number | null; calendario: { secondi: number } | null; partecipazione_id: number | null;
+  missione: { id: number; titolo: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string; descrizione: string | null; livello_consigliato: number | null };
+  da: EntitaM; a: EntitaM;
 }
 export type TipoAvviso = "finale_scaduto" | "nessun_finale_aperto" | "committente_morto" | "missione_successiva";
 export interface Avviso {
@@ -114,6 +133,8 @@ export interface Offerta {
 }
 export interface Elenco {
   missioni: Missione[]; offerte: Offerta[]; avvisi?: Avviso[]; storico?: Partecipazione[]; ora_gioco?: number;
+  /** D509: le missioni offerte da un PNG ancora da decidere */
+  offerte_png?: OffertaPng[];
 }
 /** A chi si offre una missione (D267, D274): i PG degli altri giocatori e i gruppi, solo i nomi (scelta 3928). */
 export interface Destinatari { pg: { id: number; nome: string; giocatore: string }[]; gruppi: { id: number; nome: string }[] }
@@ -149,6 +170,8 @@ export interface FinaleCorpo {
   missione_id?: number; partecipazione_id?: number; titolo?: string; descrizione?: string | null; fallimento?: boolean;
   committente?: Committente | null; segreto?: boolean; scadenza_s?: number | null; apre_missione_id?: number | null;
   condizioni?: number[]; ricompense?: RicompensaIn[]; reputazione?: RepMissioneIn[];
+  /** D509: l'EXP del finale in % di un livello; null o 0 = nessuna */
+  exp_pct?: number | null;
   // solo nella modifica
   rivelato?: boolean; secondi_rimasti?: number | null; scadenza_vista?: boolean; ordine?: number;
 }
@@ -161,6 +184,17 @@ export interface EsitoChiusura extends Missione {
   note: string[]; consegne: Consegna[]; successiva: { id: number; titolo: string } | null;
   /** scelta 4281: i cambi di reputazione, gli stessi del resoconto (facoltativo: una risposta di prima non li ha) */
   reputazione?: CambioReputazione[];
+  /** D509: l'EXP data e la missione nuova degli obiettivi spostati */
+  exp?: ExpData[];
+  nuova?: { id: number; titolo: string; partecipazione_id: number | null } | null;
+}
+/** D509: la chiusura come si manda. */
+export interface ChiusuraCorpo {
+  finale_id: number; incassano?: Incassano | null; ricompense: RicompensaIn[];
+  /** vuota = l'EXP del finale; 0 = nessuna */
+  exp_pct?: number | null;
+  obiettivi_aperti?: { obiettivo_id: number; esito: EsitoAperto }[];
+  apri_nuova?: boolean;
 }
 
 export const missioniApi = {
@@ -180,7 +214,7 @@ export const missioniApi = {
     request<Missione & { partecipazione_id: number }>("POST", `${M}/${enc(id)}/partecipazioni`, { titolare, ...(incassano ? { incassano } : {}) }),
   incassano: (pid: number, incassano: Incassano | null) => request<Missione>("PATCH", `${M}/partecipazioni/${enc(pid)}`, { incassano }),
   annulla: (pid: number) => request<Missione | Record<string, never>>("DELETE", `${M}/partecipazioni/${enc(pid)}`),
-  chiudi: (pid: number, b: { finale_id: number; incassano?: Incassano | null; ricompense: RicompensaIn[] }) =>
+  chiudi: (pid: number, b: ChiusuraCorpo) =>
     request<EsitoChiusura>("POST", `${M}/partecipazioni/${enc(pid)}/chiudi`, b),
   successiva: (pid: number, apri: boolean, incassano?: Incassano | null) =>
     request<Missione & { partecipazione_id: number | null }>("POST", `${M}/partecipazioni/${enc(pid)}/successiva`, { apri, ...(incassano ? { incassano } : {}) }),
@@ -202,6 +236,12 @@ export const missioniApi = {
   /** D280: il giocatore prende da sé una missione che conosce, per il suo PG o per il suo gruppo */
   prendi: (mid: number, b: { pg_id: number; per_gruppo?: boolean }) =>
     request<Missione & { partecipazione_id: number }>("POST", `${M}/${enc(mid)}/prendi`, b),
+  /** D509: il Master offre la missione a un PG da parte di un PNG */
+  offriDaPng: (mid: number, b: { a_pg_id: number; da_npc_id: number; nota?: string }) =>
+    request<Missione & { offerta_png_id: number }>("POST", `${M}/${enc(mid)}/offerte-png`, b),
+  /** D509: il giocatore accetta (come «Me la prendo») o rifiuta; il Master ritira */
+  decidiOffertaPng: (oid: number, esito: "accetta" | "rifiuta" | "ritira", per_gruppo = false) =>
+    request<OffertaPng>("POST", `${M}/offerte-png/${enc(oid)}`, { esito, per_gruppo }),
 };
 
 /** Una scadenza che il cambio dell'ora attraversa (D269). */

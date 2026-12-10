@@ -2,8 +2,8 @@
 from sqlalchemy.orm import object_session
 
 from . import insight as insight_personaggi
-from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
-from .models import Character, CreaturaIstanza, Npc, Issue, Campaign
+from . import calcolo, classi, devozione, famigli, maledizioni, modificatori, oggetti, oggetto_parti, pg_abilita, razze, regni, regole, reputazione, ricariche, risorse, rules, statistiche, status_istanze, talenti, titoli
+from .models import Character, Creatura, CreaturaIstanza, Npc, Issue, Campaign
 from .schemas import PROFILE_KEYS
 
 NUCLEO_MAGICO = "nucleo_magico"  # D398: il flag della skill «Nucleo magico» (app/catalogo.py)
@@ -165,14 +165,20 @@ def character_out(c: Character, master: bool = False) -> dict:
         "maledizioni": maledizioni.di(object_session(c), c, nascosti=master),
         "reputation": reputazione.per_scheda(object_session(c), c),
         # D163 (revisione 0049): le copie degli oggetti che porta, ciascuna con la sua definizione per id
-        "oggetti": oggetti.di(object_session(c), c),
+        # D507: con il testo che il PG legge adesso; al Master anche le parti con le condizioni
+        "oggetti": oggetto_parti.leggi(object_session(c), c, oggetti.di(object_session(c), c), master=master),
         "combat": combat, "death": c.death,
         "derived": derived_out(ri, master), "totals": rules.totals(ri["stats"]),
         "free_points": rules.free_points(c.level, ri["stats"]),
         "power_rank": rules.power_rank(c.level), "next_talent_level": rules.next_talent_level(c.level),
     }
-    # D489: i regni nascosti che il PG non conosce restano «????» anche sulla sua scheda (il Master vede tutto)
-    return out if master else regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
+    # D489: i regni nascosti che il PG non conosce restano «????» anche sulla sua scheda (il Master vede tutto);
+    # D511: i PNG che la scheda nomina (chi ha dato uno status, la reputazione…) con i nomi che il PG conosce
+    if master:
+        return out
+    from . import png_nomi  # import locale: i nomi leggono la visione
+    out = regni.maschera(out, regni.ignoti_a(object_session(c), [c]))
+    return png_nomi.Nomi(object_session(c), c).maschera(out, testi=png_nomi.citati(out))
 
 
 def summary_out(c: Character, master: bool = False) -> dict:
@@ -197,6 +203,15 @@ def _possedimento_breve(n: Npc) -> dict | None:
     return {"id": p.id, "nome": p.nome} if p else None
 
 
+def _persona(n: Npc) -> dict:
+    from . import persone, png_nomi  # import locali: leggono i portatori
+    db = object_session(n)
+    sp = db.get(Creatura, n.specie_id) if n.specie_id is not None else None
+    return {"si_trova": persone.si_trova_breve(db, n),
+            "specie": {"id": sp.voce_id, "nome": sp.voce.nome} if sp is not None else None,
+            "alias": [png_nomi.alias_api(a) for a in png_nomi.di(db, n)]}
+
+
 def npc_out(n: Npc) -> dict:
     """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
     scritto prima del catalogo non c'è più)."""
@@ -206,6 +221,8 @@ def npc_out(n: Npc) -> dict:
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
         # D496: dove sta, per id (facoltativo)
         "possedimento": _possedimento_breve(n),
+        # D508: dove si trova adesso (in custodia, in arresto…), la specie da cui viene, gli altri nomi (il Master)
+        **_persona(n),
         "history": n.history or [], "dettaglio": n.dettaglio or "completa", "scheda": scheda_di(n),
         "devozioni": devozione.di(object_session(n), n),  # D137: gli dei di cui è devoto
         # D282: titoli e classi, come per un PG (la classe attuale è l'ultima)

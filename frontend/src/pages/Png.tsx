@@ -1,29 +1,31 @@
-/* Mondo → PNG (solo Master). Preset a strati in backend/png/, motore in backend/app/png/: qui si compone, si pesca,
+/* Mondo → PNG (solo Master). Preset a strati come voci del catalogo (Catalogo › Preset), motore in backend/app/png/: qui si compone, si pesca,
    si riscrive a mano e si salva. Lo stesso motore e gli stessi pezzi servono il wizard PNG della Forgia.
    Vita e danno non si salvano mai: «Calcola combattimento» li chiede al server.
    Pensata per una partita in corso: la bozza sopravvive al cambio di pagina, i campi dell'archivio si salvano da soli
    quando si esce dal campo, niente finestre del browser. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { errorText } from "../api/client";
 import {
-  pngApi, type Bozza, type Catalogo, type Combattimento, type Comparsa, type Confronto, type Controllo, type NuovoOut, type Ritratto, type Strati,
+  pngApi, type Bozza, type Catalogo, type Combattimento, type Comparsa, type Controllo, type NuovoOut, type Ritratto, type Strati,
 } from "../api/png";
 import type { Npc } from "../api/types";
 import { AbilitaPng } from "../components/AbilitaPersonaggio";
 import { TalentiPng } from "../components/TalentiPersonaggio";
 import { MaledizioniPortatore } from "../components/Maledizioni";
 import { OggettiPortatore } from "../components/oggetti/GestioneOggetti";
-import { Avatar, AttBar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
+import { Avatar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
-import { ATT_LABEL, ATT_TONE, affinitaLabel, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
+import { ATT_LABEL, ATT_TONE, affinitaLabel, bozzaNuova, conStrato, idStrato, nuovoSeme, parola } from "../lib/png";
 import { RivelaA } from "../components/visione/RivelaA";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
 import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
+import { AliasPng, StatusPng } from "../components/png/PersonePng";
+import { conferma } from "../lib/conferma";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
 const TABS: Tab[] = ["nuovo", "comparse", "in-blocco", "archivio", "preset", "controlla"];
@@ -57,8 +59,8 @@ export function Png() {
     <div className="png-page">
       <Tabs tabs={tabs} active={tab} onChange={(t) => vai(t)} label="Sezione PNG">
         {tab === "nuovo" && <Nuovo cat={cat} bozza={bozza} setBozza={setBozza} onSalvato={(id) => vai("archivio", id)} />}
-        {tab === "comparse" && <Comparse cat={cat} stato={comparse} setStato={setComparse} onApri={(b) => {
-          if (haScritto(bozza) && !window.confirm("Nella scheda Nuovo c'è un PNG con campi scritti a mano. Lo sostituisco con questa comparsa?")) return;
+        {tab === "comparse" && <Comparse cat={cat} stato={comparse} setStato={setComparse} onApri={async (b) => {
+          if (haScritto(bozza) && !await conferma("Nella scheda Nuovo c'è un PNG con campi scritti a mano. Lo sostituisco con questa comparsa?")) return;
           setBozza(b);
           vai("nuovo");
         }} />}
@@ -121,7 +123,8 @@ function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: Catalogo; bozza: Bozz
       const r = await pngApi.nuovo(bozza, { salva: true, ritratto });
       toast("PNG", [`«${r.scheda.nome}» è nell'archivio.`, ...r.avvisi.slice(0, 2)], { gold: true });
       // D496: il PNG dopo parte pulito (ruolo, età, razza di base); resta solo il luogo, dove si sta popolando
-      setBozza(bozzaNuova({ zona: bozza.zona, regno: bozza.regno, insediamento: bozza.insediamento }));
+      setBozza(bozzaNuova({ zona: bozza.zona, regno: bozza.regno, insediamento: bozza.insediamento,
+                            zona_id: bozza.zona_id, regno_id: bozza.regno_id, insediamento_id: bozza.insediamento_id }));
       setRitratto({ descrizione: "", immagini: [] });
       setDescToccata(false);
       setCambiata(null);
@@ -176,21 +179,31 @@ function Nuovo({ cat, bozza, setBozza, onSalvato }: { cat: Catalogo; bozza: Bozz
 }
 
 /* ================= Comparse ================= */
-interface ComparseStato { righe: Comparsa[] | null; seme: number | null; salvate: boolean; zona?: string; regno?: string; insediamento?: string; quante?: number; ruoli?: string[] }
+interface ComparseStato {
+  righe: Comparsa[] | null; seme: number | null; salvate: boolean; quante?: number;
+  /** D515 (P-6): il luogo e i ruoli per id; le chiavi accanto vengono da sessioni di prima e si leggono ancora */
+  luogo?: Strati; ruoli_id?: number[];
+  zona?: string; regno?: string; insediamento?: string;
+}
 
 function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: ComparseStato; setStato: (s: ComparseStato) => void; onApri: (b: Bozza) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const zonaN = stato.zona ?? cat.zone[0]?.nome ?? "";
-  const luogo: Strati = { ruolo: "cittadino", eta: "adulto", razza: "umano", zona: zonaN, regno: stato.regno ?? "valeria", insediamento: stato.insediamento ?? "villaggio", ritocchi: [] };
-  const zona = cat.zone.find((z) => z.nome === zonaN);
+  const base: Strati = stato.luogo ?? { ruolo: "", eta: "", razza: "", zona: stato.zona ?? cat.zone[0]?.chiave ?? "", regno: stato.regno ?? "valeria",
+                                        insediamento: stato.insediamento ?? "villaggio", ritocchi: [] };
+  const zonaId = base.zona_id != null || base.zona ? idStrato(cat.zone, base.zona_id, base.zona) : null;
+  const zona = cat.zone.find((z) => z.id === zonaId);
+  const regnoId = zona ? idStrato(cat.regni, null, zona.regno) : idStrato(cat.regni, base.regno_id, base.regno);
+  const tipoId = zona ? idStrato(cat.insediamenti, null, zona.insediamento) : idStrato(cat.insediamenti, base.insediamento_id, base.insediamento);
   const quante = stato.quante ?? 6;
-  const ruoli = stato.ruoli ?? [];
+  const ruoli = (stato.ruoli_id ?? []).filter((i) => cat.ruoli.some((r) => r.id === i));
   const set = (p: Partial<ComparseStato>) => setStato({ ...stato, ...p });
+  const luogo = (k: "zona" | "regno" | "insediamento", v: string) => set({ luogo: conStrato(base, cat, k, v ? Number(v) : null), righe: null, salvate: false });
+  const nomeRuolo = (i: number) => cat.ruoli.find((r) => r.id === i)?.nome ?? String(i);
   async function genera(salva = false) {
     setBusy(true);
     try {
-      const r = await pngApi.comparse(zona ? { zona: zonaN } : { regno: luogo.regno, insediamento: luogo.insediamento }, quante, salva,
+      const r = await pngApi.comparse(zona ? { zona_id: zona.id } : { regno_id: regnoId, insediamento_id: tipoId }, quante, salva,
                                       salva ? stato.seme ?? undefined : undefined, ruoli);
       set({ righe: r.comparse, seme: r.seme, salvate: salva });
       if (salva) toast("PNG", [`${r.npc?.length ?? 0} comparse salvate nell'archivio.`], { gold: true });
@@ -205,30 +218,30 @@ function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: Comp
       <p className="small muted">Righe per riempire una scena: al più un ben disposto se sono tre o più, difetto e voce che non si ripetono (Taratura §3).</p>
       <div className="png-grid">
         <label className="png-f"><span className="label">Zona</span>
-          <select className="input" value={zonaN} onChange={(e) => set({ zona: e.target.value })}>
-            {cat.zone.map((z) => <option key={z.nome} value={z.nome}>{z.titolo ?? z.nome}</option>)}
+          <select className="input" value={zonaId ?? ""} onChange={(e) => luogo("zona", e.target.value)}>
+            {cat.zone.map((z) => <option key={z.chiave} value={z.id ?? ""}>{z.nome}</option>)}
             <option value="">Nessuna</option>
           </select></label>
         <label className="png-f"><span className="label">Regno</span>
-          <select className="input" disabled={!!zona} value={zona?.regno ?? luogo.regno} onChange={(e) => set({ regno: e.target.value })}>
-            {cat.regni.map((r) => <option key={r.nome} value={r.nome}>{r.titolo ?? r.nome}</option>)}</select></label>
+          <select className="input" disabled={!!zona} value={regnoId ?? ""} onChange={(e) => luogo("regno", e.target.value)}>
+            {cat.regni.map((r) => <option key={r.chiave} value={r.id ?? ""}>{r.nome}</option>)}</select></label>
         <label className="png-f"><span className="label">Insediamento</span>
-          <select className="input" disabled={!!zona} value={zona?.insediamento ?? luogo.insediamento} onChange={(e) => set({ insediamento: e.target.value })}>
-            {cat.insediamenti.map((r) => <option key={r} value={r}>{r === "citta" ? "Città" : maiuscola(r)}</option>)}</select></label>
+          <select className="input" disabled={!!zona} value={tipoId ?? ""} onChange={(e) => luogo("insediamento", e.target.value)}>
+            {cat.insediamenti.map((r) => <option key={r.chiave} value={r.id ?? ""}>{r.nome}</option>)}</select></label>
         <label className="png-f"><span className="label">Quante</span>
           <input className="input num" type="number" min={1} max={30} value={quante} onChange={(e) => set({ quante: Math.max(1, Math.min(30, Number(e.target.value) || 1)) })} /></label>
         <label className="png-f"><span className="label">Ruoli</span>
           <select className="input" value="" title="Le comparse pescano il ruolo fra quelli scelti; nessuno = i soliti di una scena (cittadini, contadini, guardie, viaggiatori…)"
-            onChange={(e) => { if (e.target.value) set({ ruoli: [...ruoli, e.target.value], righe: null, salvate: false }); }}>
+            onChange={(e) => { if (e.target.value) set({ ruoli_id: [...ruoli, Number(e.target.value)], righe: null, salvate: false }); }}>
             <option value="">{ruoli.length ? "Aggiungi un ruolo…" : "I soliti di una scena"}</option>
-            {cat.ruoli.filter((r) => !ruoli.includes(r.nome)).map((r) => <option key={r.nome} value={r.nome} title={r.descrizione ?? undefined}>{parola(r.nome)}</option>)}
+            {cat.ruoli.filter((r) => r.id != null && !ruoli.includes(r.id)).map((r) => <option key={r.chiave} value={r.id ?? ""} title={r.descrizione ?? undefined}>{r.nome}</option>)}
           </select></label>
       </div>
       {ruoli.length > 0 && (
         <div className="row png-ruoli-scelti">
           {ruoli.map((r) => (
-            <button key={r} type="button" className="chip" title="Togli questo ruolo" aria-label={`Togli ${parola(r)}`} onClick={() => set({ ruoli: ruoli.filter((x) => x !== r), righe: null, salvate: false })}>
-              {parola(r)} ✕</button>
+            <button key={r} type="button" className="chip" title="Togli questo ruolo" aria-label={`Togli ${nomeRuolo(r)}`} onClick={() => set({ ruoli_id: ruoli.filter((x) => x !== r), righe: null, salvate: false })}>
+              {nomeRuolo(r)} ✕</button>
           ))}
         </div>
       )}
@@ -250,7 +263,7 @@ function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: Comp
               <button type="button" className="btn xs" title="Apre la comparsa nella scheda Nuovo: stessi strati, seme, nome e livello"
                 onClick={() => {
                   const [regno, resto] = c.provenienza.luogo.split("/");
-                  const zonaC = cat.zone.some((z) => z.nome === resto) ? resto : "";
+                  const zonaC = cat.zone.some((z) => z.chiave === resto) ? resto : "";
                   onApri({ ...bozzaNuova({ ruolo: c.ruolo, eta: c.eta, razza: c.razza, zona: zonaC, regno: zonaC ? "" : regno, insediamento: zonaC ? "" : resto,
                                            ritocchi: [...c.provenienza.ritocchi] }, c.provenienza.seme),
                            nome: c.nome, livello: c.livello, genere: c.genere });
@@ -381,7 +394,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                     const v = e.target.value ? Number(e.target.value) : null;
                     void fai(() => pngApi.ritocca(n.id, {}, { possedimento_id: v }), (r) => {
                       sostituisci(r.npc);
-                      toast("PNG", [v == null ? `${n.name}: in nessun possedimento.` : `${n.name} vive a ${r.npc.possedimento?.nome ?? "?"}.`]);
+                      toast("PNG", [v == null ? `${n.name}: in nessun possedimento.` : `${n.name} vive a ${r.npc.possedimento?.nome ?? "?"}.`, ...r.note], { gold: r.note.length > 0 });
                     });
                   }}>
                   <option value="">— nessun possedimento</option>
@@ -389,6 +402,23 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                 </select>
               </label>
             )}
+            {posti.length > 0 && (
+              <label className="png-f png-vive"><span className="label" title="Dove si trova adesso (D508): in custodia, in arresto, di passaggio… Non cambia dove vive">Si trova a</span>
+                <select className="input" disabled={busy} value={n.si_trova?.id ?? ""} aria-label={`Dove si trova ${n.name}`}
+                  onChange={(e) => {
+                    const v = e.target.value ? Number(e.target.value) : null;
+                    void fai(() => pngApi.siTrova(n.id, v), (r) => {
+                      sostituisci(r.npc);
+                      toast("PNG", [v == null ? `${n.name}: dove vive.` : `${n.name} si trova a ${r.npc.si_trova?.nome ?? "?"}.`, ...r.note], { gold: r.note.length > 0 });
+                    });
+                  }}>
+                  <option value="">— dove vive</option>
+                  {posti.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                </select>
+              </label>
+            )}
+            {n.specie && <p className="xs muted">Era un esemplare: {n.specie.nome}.</p>}
+            <AliasPng n={n} busy={busy} onCambio={sostituisci} fai={fai} />
             {ultimi.length > 0 && <ul className="png-avvisi png-ultimi" role="status">{ultimi.map((a) => <li key={a} className="warn-t">{a}</li>)}</ul>}
             {n.dettaglio === "comparsa"
               ? <p className="small muted">Una comparsa è una riga: {parola(n.role)}, Lv {n.level}, {String((s as unknown as { tratto?: string }).tratto ?? "")}. Promuovila a scheda quando il forestiero ci torna o le chiede qualcosa che conta.</p>
@@ -409,6 +439,9 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
               <MaledizioniPortatore key={n.id} chi={{ tipo: "npc", id: n.id }} master />
             </Win>
           )}
+          <Win title="Status">
+            <StatusPng key={n.id} id={n.id} />
+          </Win>
           <Win title="Oggetti">
             <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
           </Win>
@@ -456,46 +489,19 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
 
 /* ================= Preset ================= */
 function Preset({ cat }: { cat: Catalogo }) {
-  const [ruolo, setRuolo] = useState(cat.ruoli.find((r) => r.nome === "fabbro")?.nome ?? cat.ruoli[0]?.nome ?? "");
-  const [conf, setConf] = useState<Confronto | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { setConf(null); pngApi.confronta(ruolo).then(setConf).catch((e) => setErr(errorText(e))); }, [ruolo]);
+  // D515 (P-6): i preset sono voci del catalogo e si scrivono in Catalogo › Preset; qui solo il collegamento
+  const voce = (id: number | null) => `/master/catalogo/preset${id != null ? `?voce=${id}` : ""}`;
   return (
     <div className="png-preset">
-      <Win title="Ruoli">
-        <p className="small muted">I preset sono file YAML in <span className="mono">backend/png/</span>: si ritoccano con un editor (vedi LEGGIMI.md), giocando non cambiano mai. Modello dei numeri: <b>{cat.modello_numeri}</b>.</p>
+      <Win title="Preset" right={<Link className="btn primary" to={voce(null)}>Apri Catalogo › Preset</Link>}>
+        <p className="small muted">I preset sono voci del catalogo: si scrivono in <b>Catalogo › Preset</b> (fasce, scale, nomi, spunti, pezzi per id, ambito, FONTE e PROPOSTA). Le varianti di razza di un ruolo sono nella sua scheda. Modello dei numeri: <b>{cat.modello_numeri}</b>.</p>
         <ul className="png-ruoli">
           {cat.ruoli.map((r) => (
-            <li key={r.nome}><button type="button" className={`png-li${r.nome === ruolo ? " on" : ""}`} onClick={() => setRuolo(r.nome)}>
-              <span className="png-li-t"><b>{maiuscola(parola(r.nome))}</b><span className="xs muted">{r.descrizione}{r.eredita ? ` · eredita da ${r.eredita}` : ""}</span></span>
-            </button></li>
+            <li key={r.chiave}><Link className="png-li" to={voce(r.id)} title={`Apre «${r.nome}» nell'editor dei preset`}>
+              <span className="png-li-t"><b>{r.nome}</b><span className="xs muted">{r.descrizione}{r.eredita_id != null ? ` · eredita da ${cat.ruoli.find((x) => x.id === r.eredita_id)?.nome ?? "un altro preset"}` : ""}</span></span>
+            </Link></li>
           ))}
         </ul>
-      </Win>
-      <Win title={`${maiuscola(parola(ruolo))}: varianti di razza`}>
-        <p className="small muted">Solo ciò che cambia rispetto all'umano adulto di un villaggio di Valeria.</p>
-        {err && <p className="hint bad">{err}</p>}
-        {!conf ? <Loading text="Confronto…" /> : (
-          <div className="png-conf scroll-y">
-            {Object.entries(conf.varianti).map(([razza, v]) => (
-              <section key={razza} className="png-conf-c">
-                <header><b>{maiuscola(parola(razza))}</b>{v.errori.length > 0 && <span className="chip bad">serve un motivo</span>}</header>
-                {v.errori.map((e) => <p key={e} className="xs bad-t">{e}</p>)}
-                <ul>
-                  {Object.entries(v.cambia).map(([k, d]) => (
-                    <li key={k} className="xs"><span className="muted">{parola(k)}: </span>
-                      {"aggiunte" in d
-                        ? <>{(d.aggiunte as { voce: string }[]).map((x) => <span key={x.voce} className="good-t">+ {x.voce} </span>)}{(d.tolte as string[]).map((x) => <s key={x} className="muted">{x} </s>)}</>
-                        : k === "atteggiamento" ? <AttBar f={d[razza] as Record<string, number>} />
-                        : <><s className="muted">{JSON.stringify(d.umano)}</s> → <span className="good-t">{JSON.stringify(d[razza])}</span> <span className="muted">({String(d.da)})</span></>}
-                    </li>
-                  ))}
-                  {!Object.keys(v.cambia).length && <li className="xs muted">Nessuna differenza: vale il preset del ruolo.</li>}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
       </Win>
     </div>
   );

@@ -27,6 +27,7 @@ import { useAppData } from "../auth/AppData";
 import { MissioniPg, useMissioniPg } from "../components/missioni/Giocatore";
 import { useGuardaCome } from "../lib/guardaCome";
 import { RivelaA } from "../components/visione/RivelaA";
+import { conferma } from "../lib/conferma";
 
 /** D354 passo 5: il Master che «guarda come» un PG vede le missioni come le vede lui (la stessa tab della scheda). */
 function MissioniCome({ pgId }: { pgId: number }) {
@@ -109,7 +110,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
   const aggiorna = async (fn: () => Promise<Missione>) => { const r = await run(fn); if (r) onMissione(r); return !!r; };
 
   async function elimina() {
-    if (!window.confirm(`Eliminare «${m.titolo}»? Le partecipazioni aperte se ne vanno (con ciò che concedevano); quelle chiuse restano come storia.`)) return;
+    if (!await conferma(`Eliminare «${m.titolo}»? Le partecipazioni aperte se ne vanno (con ciò che concedevano); quelle chiuse restano come storia.`)) return;
     const ok = await run(async () => { await missioniApi.elimina(m.id); return true; });
     if (ok) { toast("MISSIONI", [`«${m.titolo}» eliminata.`]); onEliminata(); }
   }
@@ -128,7 +129,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
           {m.obiettivi.map((o) => (
             <ObiettivoRiga key={o.id} o={o} modifica={false} pieno busy={busy}
               onPatch={(b) => aggiorna(() => missioniApi.modificaObiettivo(o.id, b))}
-              onTogli={() => { if (window.confirm(`Togliere «${o.testo}» dal modello?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); }} />
+              onTogli={async () => { if (await conferma(`Togliere «${o.testo}» dal modello?`)) aggiorna(() => missioniApi.eliminaObiettivo(o.id)); }} />
           ))}
           <NuovoObiettivo busy={busy} onAggiungi={(b) => aggiorna(() => missioniApi.obiettivo({ missione_id: m.id, ...b }))} />
         </div>
@@ -140,7 +141,7 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
               <FinaleRiga f={{ ...f, stato: "aperto", pronto: false }} obiettivi={m.obiettivi}>
                 <button type="button" className="btn ghost tv-mini" disabled={busy} aria-expanded={finale === f.id} onClick={() => setFinale(finale === f.id ? null : f.id)}>Modifica</button>
                 <button type="button" className="btn ghost icon" disabled={busy} aria-label={`Togli il finale ${f.titolo}`} title="Togli"
-                  onClick={() => { if (window.confirm(`Togliere il finale «${f.titolo}» dal modello?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>
+                  onClick={async () => { if (await conferma(`Togliere il finale «${f.titolo}» dal modello?`)) aggiorna(() => missioniApi.eliminaFinale(f.id)); }}>✕</button>
               </FinaleRiga>
               {finale === f.id && <FinaleForm mondo={mondo} missioni={altre} obiettivi={m.obiettivi} finale={f} proprietario={{ missione_id: m.id }}
                 onSalvato={(x) => { onMissione(x); setFinale(null); }} onAnnulla={() => setFinale(null)} />}
@@ -159,6 +160,8 @@ function SchedaMissione({ m, mondo, missioni, pAperta, onMissione, onEliminata, 
         <ConcessioniBox key={`c${m.id}`} righe={m.concessioni ?? []} cat={mondo.concedibili} fonte="la missione"
           onSalva={(r) => run(() => missioniApi.concessioni(m.id, { concessioni: r }))} onFatto={onMissione} />
       </Win>
+
+      <OffriDaPng m={m} mondo={mondo} onMissione={onMissione} />
 
       <Conoscenza m={m} mondo={mondo} onMissione={onMissione} />
 
@@ -421,6 +424,65 @@ function Conoscenza({ m, mondo, onMissione }: { m: Missione; mondo: Mondo; onMis
           <option value="si">conosce</option><option value="no">non conosce</option>
         </select>
         <button type="submit" className="btn tv-mini" disabled={busy || !chi}>Aggiungi</button>
+      </form>
+    </Win>
+  );
+}
+
+/* ---------------- offerta da un PNG (D509) ---------------- */
+const STATO_OFFERTA: Record<string, string> = { aperta: "gold", accettata: "good", rifiutata: "bad", ritirata: "muted" };
+
+/** D509: il Master offre la missione a un PG da parte di un PNG. Il giocatore la trova fra le «Offerte» con chi la
+ *  offre, e la accetta (come «Me la prendo») o la rifiuta; qui si vede com'è andata, e si offre di nuovo. */
+function OffriDaPng({ m, mondo, onMissione }: { m: Missione; mondo: Mondo; onMissione: (m: Missione) => void }) {
+  const toast = useToast();
+  const { busy, run } = useAzione();
+  const [pg, setPg] = useState("");
+  const [npc, setNpc] = useState("");
+  const [nota, setNota] = useState("");
+  const righe = m.offerte_png ?? [];
+  async function offri(e: React.FormEvent) {
+    e.preventDefault();
+    if (!pg || !npc) return;
+    const r = await run(() => missioniApi.offriDaPng(m.id, { a_pg_id: Number(pg), da_npc_id: Number(npc), nota: nota.trim() }));
+    if (r) {
+      toast("MISSIONI", [`«${m.titolo}» offerta a ${mondo.pg.find((x) => x.id === Number(pg))?.nome ?? "il PG"}.`, "La trova fra le sue Offerte: la accetta o la rifiuta."], { gold: true });
+      setNota(""); onMissione(r);
+    }
+  }
+  async function ritira(id: number) {
+    const r = await run(() => missioniApi.decidiOffertaPng(id, "ritira"));
+    if (r) { const x = await run(() => missioniApi.dettaglio(m.id)); if (x) onMissione(x); }
+  }
+  return (
+    <Win title="Offerta da un PNG" className="mi-sez" right={<span className="chip muted" title="Finché l'offerta è aperta il PG conosce la missione">fra le Offerte del PG</span>}>
+      {righe.length === 0 ? <p className="small muted">Nessuna offerta: la missione arriva al PG da parte di un PNG, con «Accetta» e «Rifiuta».</p> : (
+        <ul className="mi-con scroll-y">
+          {righe.map((o) => (
+            <li key={o.id} title={[o.nota, o.decisa_at ? `Decisa il ${new Date(o.decisa_at).toLocaleString("it-IT")}` : ""].filter(Boolean).join("\n") || undefined}>
+              <span className={`chip ${STATO_OFFERTA[o.stato] ?? "muted"}`}>{o.stato}</span>
+              <span className="small"><b>{nomeEntita(o.da)}</b> → {nomeEntita(o.a)}{o.ora != null ? <span className="xs muted"> · {testoOrologio(o.ora)}</span> : null}</span>
+              {o.stato === "aperta" && <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={() => ritira(o.id)}>Ritira</button>}
+              {(o.stato === "rifiutata" || o.stato === "ritirata") && o.a.id != null && o.da.id != null && !righe.some((x) => x.stato === "aperta" && x.a.id === o.a.id) &&
+                <button type="button" className="btn ghost tv-mini" disabled={busy} onClick={async () => {
+                  const r = await run(() => missioniApi.offriDaPng(m.id, { a_pg_id: o.a.id as number, da_npc_id: o.da.id as number, nota: o.nota }));
+                  if (r) onMissione(r);
+                }}>Offri di nuovo</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="mi-con-n" onSubmit={offri}>
+        <select className="input" aria-label="A quale PG" value={pg} disabled={busy} onChange={(e) => setPg(e.target.value)}>
+          <option value="">A quale PG…</option>
+          {mondo.pg.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        </select>
+        <select className="input" aria-label="Da parte di quale PNG" value={npc} disabled={busy} onChange={(e) => setNpc(e.target.value)}>
+          <option value="">Da parte di…</option>
+          {mondo.npc.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        </select>
+        <input className="input" maxLength={300} value={nota} disabled={busy} placeholder="Che cosa dice (facoltativo)" aria-label="Nota dell'offerta" onChange={(e) => setNota(e.target.value)} />
+        <button type="submit" className="btn tv-mini" disabled={busy || !pg || !npc}>Offri</button>
       </form>
     </Win>
   );

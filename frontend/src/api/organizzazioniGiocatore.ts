@@ -17,6 +17,9 @@ export interface MembroOrganizzazione { tipo: "pg" | "npc" | "creatura"; id: num
 export interface OrganizzazionePg {
   id: number; nome: string; tipo: TipoOrganizzazione; archiviata: boolean; rango: Breve | null;
   descrizione?: string; capo?: MembroOrganizzazione | null; membri?: MembroOrganizzazione[] | null;
+  /** D508: la sede, il regno a cui appartiene, i ranghi che la guidano con chi li tiene */
+  sede?: Breve | null; regno?: (Breve & { nascosto?: boolean }) | null;
+  guida?: { id: number; nome: string; membri: { tipo: "pg" | "npc" | "creatura"; id: number; nome: string }[] }[];
 }
 
 export type TipoBersaglio = "npc" | "dio" | "organizzazione";

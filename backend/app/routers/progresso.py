@@ -5,6 +5,8 @@
   ridotto in un blocco.
 - **`/api/backlash/fasce`** (solo Master, D449): l'editor delle fasce del backlash — ciò che fa ogni fascia (il
   valore del flag sul suo status: lancio, danno, a terra) e le soglie (le regole `backlash_fascia_<k>_max`).
+- **`/api/fasce-vita`** (solo Master, D506): le fasce della vita a parole (nome e soglia), nella scheda
+  «Bilanciamento» delle regole; si riscrivono tutte insieme, senza sovrapporsi.
 - **`/api/insight`** (solo Master): gli insight che il programma ha applicato da solo (app/insight.py). Il Master
   ne cambia i punti o li annulla.
 - **`/api/characters/{id}/insight/{insight_id}/riapprendi`** (il giocatore per il suo PG, o il Master): al posto
@@ -23,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import backlash as BL
+from .. import fasce_vita as FV
 from .. import insight as INS
 from .. import regole
 from ..accesso import pg_visibile
@@ -99,6 +102,37 @@ def imposta_fasce(data: FasceIn, db: Session = Depends(get_db), user: User = Dep
     try:
         out = BL.imposta_fasce(db, [f.model_dump(exclude_unset=True) for f in data.fasce], user.id)
     except BL.FasciaNonValida as ex:
+        db.rollback()
+        raise HTTPException(422, str(ex)) from None
+    db.commit()
+    return {"fasce": out}
+
+
+class FasciaVitaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    nome: str = Field(min_length=1, max_length=FV.NOME_MAX)
+    soglia: float = Field(ge=0, le=100, allow_inf_nan=False)
+
+
+class FasceVitaIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fasce: list[FasciaVitaIn] = Field(min_length=2, max_length=FV.FASCE_MAX)
+
+
+@router.get("/api/fasce-vita", dependencies=[Depends(require_master)])
+def leggi_fasce_vita(db: Session = Depends(get_db)):
+    """D506: {fasce: [{id, nome, soglia}]} dalla più alta. Una fascia vale sopra la sua soglia (in % della vita
+    massima); quella a 100 a vita piena; a 0 HP si è a terra."""
+    return {"fasce": FV.tutte(db)}
+
+
+@router.put("/api/fasce-vita", dependencies=[Depends(require_master)])
+def imposta_fasce_vita(data: FasceVitaIn, db: Session = Depends(get_db)):
+    """D506: il Master riscrive le fasce, tutte insieme. Le soglie non si ripetono e ci sono 0 e 100 (422 con il
+    motivo). Ritorna {fasce} come la lettura."""
+    try:
+        out = FV.imposta(db, [f.model_dump() for f in data.fasce])
+    except FV.FasceNonValide as ex:
         db.rollback()
         raise HTTPException(422, str(ex)) from None
     db.commit()

@@ -38,6 +38,21 @@ function datoDi(c: Combatant): { tipo: "pg" | "npc" | "creatura"; id: number } |
   return m ? { tipo: m[1] as "pg" | "npc", id: Number(m[2]) } : null;
 }
 
+/** D508: il Master fa di un esemplare un PNG dell'archivio (nome, livello, statistiche e abilità, ferite, status). */
+function DiventaPng({ nome, onConferma }: { nome: string; onConferma: (nome?: string) => unknown }) {
+  const [aperto, setAperto] = useState(false);
+  const [n, setN] = useState(nome);
+  if (!aperto) return <button type="button" className="btn ghost" title="Diventa un PNG dell'archivio con tutto ciò che ha; l'esemplare esce dall'incontro. «Annulla» non torna indietro oltre questo punto."
+    onClick={() => { setN(nome); setAperto(true); }}>Diventa PNG</button>;
+  return (
+    <span className="row">
+      <input className="input" aria-label="Nome del PNG" maxLength={100} value={n} onChange={(e) => setN(e.target.value)} />
+      <button type="button" className="btn primary" disabled={!n.trim()} onClick={() => { setAperto(false); onConferma(n.trim() !== nome ? n.trim() : undefined); }}>Conferma</button>
+      <button type="button" className="btn ghost" onClick={() => setAperto(false)}>No</button>
+    </span>
+  );
+}
+
 export function Scontro() {
   const toast = useToast();
   const { refreshChars } = useAppData();
@@ -47,7 +62,8 @@ export function Scontro() {
   const [showLog, setShowLog] = useState(false);
   const [sel, setSel] = useState<string[]>([]);
   const [actorPick, setActorPick] = useState<string | null>(null);
-  const [chiuso, setChiuso] = useState<number | null>(null);  // D408: lo scontro appena chiuso, per l'EXP e il bottino
+  const [chiuso, setChiuso] = useState<number | null>(null);
+  const [chiudi, setChiudi] = useState(false);  // D503: «Chiudi scontro» chiede conferma nella pagina  // D408: lo scontro appena chiuso, per l'EXP e il bottino
   const mutations = useRef(0);
   // D354: con quale dei suoi PG guarda il giocatore (l'ultimo che ha agito o ha il turno); il server lo usa per la vista
   const come = useRef<string | null>(null);
@@ -128,8 +144,17 @@ export function Scontro() {
               </label>
               <AddCombatants battle={b} busy={busy} onAdd={(body) => run(() => battleApi.add(b.id, b.version, body))} />
               <button type="button" className="btn ghost" disabled={busy || !b.can_undo} onClick={() => run(() => battleApi.undo(b.id, b.version))}>Annulla ultima azione</button>
-              <button type="button" className="btn danger" disabled={busy}
-                onClick={() => { if (window.confirm("Chiudere lo scontro? Le risorse dei PG restano come sono ora.")) run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Chiudi scontro</button>
+              {/* D503: la conferma sta nella pagina, non nella finestra del browser */}
+              {chiudi ? (
+                <div className="stack" role="group" aria-label="Conferma la chiusura dello scontro" style={{ gap: 4 }}>
+                  <span className="small">Chiudere lo scontro? Le risorse dei PG restano come sono ora.</span>
+                  <div className="row">
+                    <button type="button" className="btn danger" disabled={busy}
+                      onClick={() => { setChiudi(false); run(() => battleApi.close(b.id, b.version)).then((r) => { if (r) setChiuso(r.id); }); }}>Sì, chiudi</button>
+                    <button type="button" className="btn ghost" onClick={() => setChiudi(false)}>No</button>
+                  </div>
+                </div>
+              ) : <button type="button" className="btn danger" disabled={busy} onClick={() => setChiudi(true)}>Chiudi scontro</button>}
             </div>
           </details>
         )}
@@ -142,7 +167,7 @@ export function Scontro() {
 
       <div className={`b1-layout${showLog ? " with-log" : ""}`}>
         <BattleB1 battle={b} busy={busy} actor={actor} sel={sel} setSel={setSel} canEnd={canEnd}
-          onAct={(ab, tg, tiri, forza, nodi, grado) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
+          onAct={(ab, tg, tiri, forza, nodi, grado, stordire) => actor ? run(() => battleApi.act(b.id, b.version, actor.id, ab, tg, tiri, forza, nodi, grado, stordire)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onStop={(ab) => { if (actor) run(() => battleApi.stopMaintained(b.id, b.version, actor.id, ab)); }}
           onImprovvisa={(d, tg, tiri, forza) => actor ? run(() => battleApi.actImp(b.id, b.version, actor.id, d, tg, tiri, forza)).then((r) => { if (r) setSel([]); }) : Promise.resolve()}
           onEndTurn={() => run(() => battleApi.endTurn(b.id, b.version))}
@@ -157,10 +182,14 @@ export function Scontro() {
                 showRes={b.master || c.lato === "alleati"} master={b.master}
                 onAdjust={(patch) => run(() => battleApi.adjust(b.id, b.version, c.id, patch))}
                 onLeave={b.master ? () => run(() => battleApi.esce(b.id, b.version, c.id)) : undefined}
+                onStatus={b.master ? (body) => run(() => battleApi.mettiStatus(b.id, b.version, c.id, body)) : undefined}
                 mantiene={mantenuteDa(b, c.id)}
                 onSmetti={b.master || b.mine.includes(c.id) ? (k) => run(() => battleApi.smetti(b.id, b.version, c.id, k)) : undefined} />
               <div className="row">
                 {b.master && datoDi(c) && <RivelaA dato={{ ...datoDi(c)!, nome: c.nome }} className="btn ghost" />}
+                {b.master && c.creatura_id != null && !c.evocazione && (
+                  <DiventaPng nome={c.nome} onConferma={(nome) => run(() => battleApi.diventaPng(b.id, b.version, c.id, nome))} />
+                )}
                 <button type="button" className="btn ghost" onClick={close}>Chiudi</button>
               </div>
             </div>

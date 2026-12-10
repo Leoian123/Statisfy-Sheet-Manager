@@ -148,3 +148,12 @@
 .tv-picker.scroll-y { --scroll-max: min(42vh, 420px); }
 
 .dt-log.scroll-y { --scroll-max: min(55vh, 560px); }
+
+/* ---------- D499: la matematica del tiro ---------- */
+.calc-line { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.esito-chip { font-weight: 600; }
+.tv-ask-soglia { display: flex; gap: var(--s-2, 8px); align-items: flex-end; flex-wrap: wrap; }
+.tv-ask-soglia .input { width: 7em; }
+.tv-rett { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 4px 0 8px; }
+.tv-rett .input { width: 6em; }
+.tv-rett .tv-rett-why { flex: 1 1 12em; width: auto; }
