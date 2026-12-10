@@ -34,11 +34,15 @@ export function contatori(r: Rapporto): { chiave: string; testo: string; n: numb
     { chiave: "non_trovate", testo: "non trovate", n: c.non_trovate },
     { chiave: "regole", testo: "regole cambiate", n: c.regole },
     { chiave: "combinazioni", testo: "combinazioni nuove", n: c.combinazioni },
+    { chiave: "solo_nel_db", testo: "solo nel DB", n: c.solo_nel_db ?? 0 },
   ].filter((x) => x.n > 0);
   return [...out, { chiave: "errori", testo: c.errori === 1 ? "errore" : "errori", n: c.errori, grave: c.errori > 0 }];
 }
 
-export interface RigaAnteprima { chiave: string; esito: Esito | "abbozzo"; etichetta: string; testo: string; tip: string }
+export interface RigaAnteprima { chiave: string; esito: Esito | "abbozzo" | "solo"; etichetta: string; testo: string; tip: string }
+
+/** B5: come si chiama nell'anteprima una sezione del file che viaggia per chiave. */
+const SEZIONI: Record<string, string> = { rarita: "Rarità", derivate: "Derivata", tabelle: "Tabella di nomi" };
 
 const nomeVoce = (v: { tipo: string | null; sottotipo?: string; nome: string | null }) => `${nomeTipo(v.tipo, v.sottotipo)} · ${v.nome ?? "?"}`;
 
@@ -58,8 +62,13 @@ export function righe(r: Rapporto, tutte = false): RigaAnteprima[] {
   const non = r.non_trovate.map((a, i) => ({
     chiave: `n${i}`, esito: "errore" as const, etichetta: "Non trovata", testo: nomeVoce(a), tip: tipMancante(a, false),
   }));
+  const solo = Object.entries(r.solo_nel_db ?? {}).flatMap(([sez, xs]) => xs.map((x, i) => ({
+    chiave: `s-${sez}-${i}`, esito: "solo" as const, etichetta: "Solo nel DB",
+    testo: `${SEZIONI[sez] ?? sez} · ${x.nome || x.chiave}`,
+    tip: "Nel file non c'è: l'import non la toglie. Se non serve più, toglila a mano.",
+  })));
   const err = out.filter((x) => x.esito === "errore");
-  return [...err, ...non, ...out.filter((x) => x.esito !== "errore"), ...abb];
+  return [...err, ...non, ...out.filter((x) => x.esito !== "errore"), ...abb, ...solo];
 }
 
 export function tipVoce(v: RigaVoce): string {

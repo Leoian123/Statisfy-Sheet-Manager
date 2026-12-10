@@ -26,6 +26,20 @@ def vivo(db: Session, n: Npc) -> bool:
     return not (isinstance(st, dict) and st.get("vivo", True) is False)
 
 
+class PngNonValido(ValueError):
+    pass
+
+
+def _testo(s: dict, chiave: str, colonna: str, etichetta: str, valore=None) -> str:
+    """B4 (mappa A001): un testo che non entra nella sua colonna è un errore, non si tronca in silenzio. Il limite è
+    quello della colonna, in un punto solo (`models.Npc`)."""
+    t = str((s.get(chiave) if valore is None else valore) or "")
+    massimo = Npc.__table__.c[colonna].type.length
+    if len(t) > massimo:
+        raise PngNonValido(f"{etichetta} del PNG: al più {massimo} caratteri (sono {len(t)}).")
+    return t
+
+
 def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
     resto = {k: v for k, v in s.items() if k not in ("nome", "livello", "dettaglio", "db_id", "per_id")}
     if n is None and resto.get("id"):
@@ -36,14 +50,14 @@ def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
             resto["id"] = f"{base}-{k}"
             k += 1
     if n is None:
-        n = Npc(name=s["nome"][:100], level=int(s.get("livello") or 1), history=[])
+        n = Npc(name=_testo(s, "nome", "name", "Il nome"), level=int(s.get("livello") or 1), history=[])
         db.add(n)
     else:
-        n.name, n.level = s["nome"][:100], int(s.get("livello") or 1)
+        n.name, n.level = _testo(s, "nome", "name", "Il nome"), int(s.get("livello") or 1)
     db.flush()
     razza_e_pezzi(db, n, s.get("razza"), s.get("per_id"))
-    n.role = str(s.get("ruolo") or "")[:200]
-    n.place = str(s.get("luogo") or (s.get("provenienza") or {}).get("luogo") or "")[:200]
+    n.role = _testo(s, "ruolo", "role", "Il ruolo")
+    n.place = _testo(s, "luogo", "place", "Il luogo", s.get("luogo") or (s.get("provenienza") or {}).get("luogo"))
     n.dettaglio = s.get("dettaglio") or "scheda"
     n.scheda = resto
     flag_modified(n, "scheda")

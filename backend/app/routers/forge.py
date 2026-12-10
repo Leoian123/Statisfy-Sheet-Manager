@@ -376,7 +376,10 @@ def salva_voce(db: Session, data: DraftIn, user: User, *, riusa: bool = False) -
     npc_id = None
     if data.kind == "npcs":
         n = entry["npc"]
-        npc = archivio.salva(db, {k: v for k, v in n.items() if k not in ("knows", "debts", "secret")})
+        try:
+            npc = archivio.salva(db, {k: v for k, v in n.items() if k not in ("knows", "debts", "secret")})
+        except archivio.PngNonValido as ex:
+            raise HTTPException(422, str(ex)) from None
         npc.knows, npc.debts, npc.secret = n["knows"], n["debts"], n["secret"]
         npc.last = f"Sessione {LF.sessione(db)} — creato nella Forgia del Master."
         db.flush()

@@ -369,8 +369,16 @@ def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
         return {"combatte": False,
                 "nota": "non combatte: scappa, grida, si arrende. La morte è definitiva e non rischia senza motivo "
                         "(Sistema_PNG §3)."}
-    c_key = s.get("corporatura") if isinstance(s.get("corporatura"), str) else "normale"
-    taglia = (reg.get("corporatura") or {}).get(c_key, "Normale")
+    # B4 (mappa A001): la corporatura si legge senza badare alle maiuscole (la scheda può dire «Robusta», come il
+    # database); una che il generatore non conosce vale «normale» ma lo dice, invece di passare in silenzio
+    avvisi: list[str] = []
+    c_key = s.get("corporatura").strip().lower() if isinstance(s.get("corporatura"), str) else "normale"
+    taglie = reg.get("corporatura") or {}
+    if c_key not in taglie:
+        avvisi.append(f"corporatura «{s.get('corporatura')}» sconosciuta (si può: {', '.join(taglie)}): "
+                      f"vale «normale»")
+        c_key = "normale"
+    taglia = taglie[c_key]
     rarita = reg.get("rarita_png") or "Comune"
     lv = int(s["livello"])
     fattore = float(add.get("danno", 1))
@@ -397,6 +405,8 @@ def combattimento(s: dict, cat: D.Catalogo | None = None, massimi=None) -> dict:
     out.update({"combatte": True, "modello": modello, "livello": lv, "taglia": taglia, "rarita": rarita,
                 "addestramento": s.get("addestramento"), "abilita": add.get("abilita"),
                 "rango": R.power_rank(lv)})
+    if avvisi:
+        out["avvisi"] = avvisi
     return out
 
 

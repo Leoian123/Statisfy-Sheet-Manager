@@ -25,6 +25,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
+from ..models import _TAGLIE
+
 DOCUMENTI = Path(__file__).resolve().parents[3] / "statisfy"
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -35,7 +37,7 @@ ELENCHI = ["dove", "sa", "dicerie", "puo_dare", "no_tipici", "malizia", "segni",
            "legami_tipici"]
 TESTI = ["descrizione", "giornata", "voce", "compito", "note"]
 SCALE = {
-    "corporatura": ["fragile", "normale", "robusta"],
+    "corporatura": [t.lower() for t in _TAGLIE],  # le taglie del database (B4)
     "addestramento": ["nessuno", "improvvisato", "addestrato", "veterano"],
     "profilo": ["bassa", "media", "alta"],
     "ricchezza": ["povero", "modesto", "agiato", "ricco"],
@@ -57,7 +59,7 @@ CAMPI_PRESET = STRATO | {
 # del modello «personaggio», i nomi delle longevità e del peso nel gruppo.
 MODELLI_NUMERI = ("creatura", "personaggio")
 RARITA_PNG = "Comune"
-TAGLIE = {"fragile": "Fragile", "normale": "Normale", "robusta": "Robusta"}
+TAGLIE = {t.lower(): t for t in _TAGLIE}  # le chiavi del generatore sono le taglie del database in minuscolo (B4)
 CONTA = ("capo", "rispettato", "qualunque", "nuovo arrivato", "caduto in disgrazia")
 ARMA_MODELLO_PERSONAGGIO = "Comune"
 # Chiavi che sarebbero valori derivati: non si scrivono mai a mano (si calcolano da app.rules).

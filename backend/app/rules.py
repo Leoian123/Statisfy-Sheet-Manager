@@ -1259,7 +1259,7 @@ RACES_KNOWN = ["Umano", "Umana", "Elfo", "Nano", "Dragonborn", "Drow", "Svirfneb
 # Creature (Combat, "Creature" e "Taglia"): Danno = (base + L×passo) × rarità; Vita = (base + L×passo) × rarità ×
 # taglia. I numeri sono regole (D410: `creatura_*`, `taglia_*`); le taglie sono il vocabolario chiuso del database
 # (models._TAGLIE, revisione 0100).
-TAGLIE = ("Fragile", "Normale", "Robusta")
+from .models import _TAGLIE as TAGLIE  # noqa: E402  (una fonte sola: il CHECK del database, B4)
 
 
 def sizes() -> list[dict]:

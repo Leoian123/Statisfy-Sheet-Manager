@@ -1869,6 +1869,35 @@ meccaniche per id, i nomi solo per mostrare).
 
 ---
 
+## D518 — I dati che si perdevano: B4 e B5 della mappa delle strutture dati
+
+L'utente (10/12) ha chiesto di correggere B4 e B5 della mappa A001
+([A001_mappa_strutture_dati.md](../artefatti/A001_mappa_strutture_dati.md), «Che cosa perde dati oggi»). Viene da
+D1 e D355 (riferimenti per tipo e nome nel file del catalogo), D412, D413 e D462 (l'import non toglie rarità, derivate
+e tabelle) e D515 (le parole chiuse del generatore dei PNG).
+
+- **B4 — il generatore dei PNG.**
+  - `png/archivio.salva` troncava a 100 caratteri il nome e a 200 il ruolo e il luogo. Ora un testo più lungo della
+    sua colonna è un errore (`PngNonValido`, 422 nella Forgia); il limite si legge dalla colonna di `models.Npc`.
+  - Una corporatura che il generatore non conosceva diventava «Normale» in silenzio, anche «Robusta» scritta come nel
+    database. Ora si legge senza badare alle maiuscole, e una sconosciuta vale «normale» con un avviso nel blocco di
+    combattimento (`avvisi`).
+  - Le taglie erano scritte tre volte: `models._TAGLIE`, `rules.TAGLIE`, `png/dati.TAGLIE` e `SCALE["corporatura"]`.
+    Ora la fonte è una, il CHECK del database (`models._TAGLIE`); le altre la importano o ne derivano le chiavi in
+    minuscolo.
+  - Test: `test_b4_png_dati_persi.py`.
+- **B5 — l'import e l'export del catalogo.**
+  - Una formula derivata può indicare una statistica per id (`{"stat": 12}`, app/derivate.py). L'export la scriveva
+    cruda, con l'id del database di partenza. Ora la scrive come riferimento (`{"$voce": {tipo, nome, id}}`) e
+    l'import la risolve per tipo e nome, come ogni altro riferimento. Nei campi JSON del seme non c'erano altri id
+    sotto chiavi diverse da `voce:<id>` e `status_id` (controllato sul file del seme).
+  - L'import continua a non togliere rarità, derivate e tabelle (D412, D413, D462). Scelta dell'utente (10/12,
+    «Segnalarle»): il rapporto le elenca in `solo_nel_db`, per sezione, solo per le sezioni che il file porta;
+    l'anteprima le mostra come «Solo nel DB» con il loro contatore. Il Master le toglie a mano se non servono più.
+  - Test: `test_b5_import_export.py`, `frontend/tests/import_export.test.ts`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

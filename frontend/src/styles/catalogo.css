@@ -76,6 +76,7 @@
 .ie-crea .ie-esito { color: var(--good); }
 .ie-aggiorna .ie-esito { color: var(--gold); }
 .ie-abbozzo .ie-esito { color: var(--violet); }
+.ie-solo .ie-esito { color: var(--warn); }
 .ie-azioni { display: flex; justify-content: flex-end; }
 
 /* D360: le righe di «Da completare» sono link all'editor della voce */

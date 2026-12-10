@@ -294,6 +294,18 @@ class _Esporta:
             return self.json(v)
         return v
 
+    def derivate(self) -> list[dict]:
+        """B5 (mappa A001): le derivate, con le statistiche che la formula indica per id (`{"stat": 12}`) come
+        riferimento (`{"$voce": rif}`): l'id del database di partenza non vale in un altro."""
+        def rif(x: Any) -> Any:
+            if isinstance(x, dict):
+                return {k: ({"$voce": self.ix.rif(v)} if k == "stat" and isinstance(v, int) and not isinstance(v, bool)
+                            and v in self.ix.per_id else rif(v)) for k, v in x.items()}
+            if isinstance(x, list):
+                return [rif(v) for v in x]
+            return x
+        return [{k: (rif(v) if k in ("formula", "tetto") else v) for k, v in d.items()} for d in DV.esporta(self.db)]
+
     def json(self, x: Any, chiave: str | None = None) -> Any:
         if isinstance(x, dict):
             return {k: self.json(v, k) for k, v in x.items()}
@@ -374,7 +386,7 @@ def esporta(db: Session) -> dict:
     e = _Esporta(db)
     return {"formato": FORMATO, "versione": VERSIONE, "esportato_at": _ora(), "voci": e.voci(),
             "combinazioni_status": e.combinazioni(), "regole": e.regole(), "rarita": RA.esporta(db),
-            "derivate": DV.esporta(db), "tabelle": TN.esporta(db)}
+            "derivate": e.derivate(), "tabelle": TN.esporta(db)}
 
 
 def uguali(a: dict, b: dict) -> bool:
@@ -419,6 +431,9 @@ class _Importa:
         self.non_trovate: list[dict] = []
         self.regole_out: list[dict] = []
         self.rarita_out: list[dict] = []
+        # B5 (mappa A001, scelta dell'utente 10/12): ciò che il DB ha e il file no, per sezione. L'import non lo toglie
+        # (D412, D413, D462): lo dice, e il Master lo toglie a mano se non serve più
+        self.solo_nel_db: dict[str, list[dict]] = {}
         self.derivate_out: list[dict] = []
         self.tabelle_out: list[dict] = []
         self.combinazioni = {"nuove": 0, "gia": 0}
@@ -971,13 +986,22 @@ class _Importa:
             try:
                 if not isinstance(x, dict):
                     raise ValueError("ogni riga è un oggetto con la sua chiave.")
-                esito = imposta(self.db, chiave, {k: v for k, v in x.items() if k != "chiave"})
+                dati = {k: v for k, v in x.items() if k != "chiave"}
+                if sezione == "derivate":  # B5: le statistiche indicate per riferimento tornano id di questo database
+                    dati = {k: (self.json(v) if k in ("formula", "tetto") else v) for k, v in dati.items()}
+                esito = imposta(self.db, chiave, dati)
                 sp.commit()
             except (*errori, IntegrityError, ValueError, TypeError) as ex:
                 sp.rollback()
                 self.errori.append(f"{nome} «{chiave}»: {_messaggio(ex)}")
                 continue
             out.append({"chiave": chiave, "esito": "invariata" if esito == "uguale" else esito})
+        if isinstance(self.file.get(sezione), list):  # solo se il file porta la sezione: altrimenti non dice nulla
+            nel_file = {x.get("chiave") for x in self.file[sezione] if isinstance(x, dict)}
+            esistono = {"rarita": RA.esporta, "derivate": DV.esporta, "tabelle": TN.esporta}[sezione](self.db)
+            solo = [{"chiave": e["chiave"], "nome": e.get("nome")} for e in esistono if e["chiave"] not in nel_file]
+            if solo:
+                self.solo_nel_db[sezione] = solo
 
     def rapporto(self, applicato: bool) -> dict:
         conta = {k: 0 for k in ("crea", "aggiorna", "invariata", "salta", "errore")}
@@ -991,10 +1015,11 @@ class _Importa:
                           "combinazioni": self.combinazioni["nuove"], "errori": len(errori),
                           "rarita": sum(1 for r in self.rarita_out if r["esito"] in ("crea", "aggiorna")),
                           "derivate": sum(1 for r in self.derivate_out if r["esito"] in ("crea", "aggiorna")),
-                          "tabelle": sum(1 for r in self.tabelle_out if r["esito"] in ("crea", "aggiorna"))},
+                          "tabelle": sum(1 for r in self.tabelle_out if r["esito"] in ("crea", "aggiorna")),
+                          "solo_nel_db": sum(len(v) for v in self.solo_nel_db.values())},
             "voci": self.voci_out, "abbozzi": self.abbozzi, "non_trovate": self.non_trovate,
             "regole": self.regole_out, "rarita": self.rarita_out, "derivate": self.derivate_out,
-            "tabelle": self.tabelle_out, "errori": errori,
+            "tabelle": self.tabelle_out, "solo_nel_db": self.solo_nel_db, "errori": errori,
         }
 
 

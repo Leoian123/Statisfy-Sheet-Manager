@@ -14,15 +14,19 @@ export interface RigaVoce {
 }
 export interface Mancante { tipo: string; sottotipo?: string; nome: string; da: string }
 export interface RigaRegola { chiave: string; esito: "crea" | "aggiorna" | "invariata" | "salta"; da: number | null; a: number }
+/** B5: una rarità, una derivata o una tabella di nomi che il DB ha e il file no (l'import non la toglie). */
+export interface SoloNelDb { chiave: string; nome?: string | null }
 export interface Rapporto {
   applicato: boolean; modo: Modo;
-  contatori: Record<Esito, number> & { abbozzi: number; non_trovate: number; regole: number; combinazioni: number; errori: number };
+  contatori: Record<Esito, number> & { abbozzi: number; non_trovate: number; regole: number; combinazioni: number; errori: number; solo_nel_db?: number };
   voci: RigaVoce[];
   /** le voci indicate che non c'erano: nascono abbozzi (D6) */
   abbozzi: Mancante[];
   /** quelle che non possono nascere (un'organizzazione) */
   non_trovate: Mancante[];
   regole: RigaRegola[];
+  /** B5: per sezione del file («rarita», «derivate», «tabelle»), ciò che c'è solo nel DB; solo le sezioni che il file porta */
+  solo_nel_db?: Record<string, SoloNelDb[]>;
   errori: string[];
 }
 

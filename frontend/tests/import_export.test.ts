@@ -52,3 +52,16 @@ test("D355: il file dell'export si chiama con la data; i tipi hanno il loro nome
   assert.equal(nomeTipo("creatura"), "Specie");
   assert.equal(nomeTipo("ignoto"), "ignoto");
 });
+
+test("B5: le rarità, derivate e tabelle che ci sono solo nel DB si vedono in fondo, con il loro contatore", () => {
+  const r = rapporto({
+    contatori: { ...rapporto().contatori, solo_nel_db: 2 },
+    solo_nel_db: { rarita: [{ chiave: "mitica", nome: "Mitica" }], tabelle: [{ chiave: "zone_magiche", nome: null }] },
+  });
+  const rs = righe(r);
+  assert.deepEqual(rs.slice(-2).map((x) => [x.esito, x.etichetta, x.testo]), [
+    ["solo", "Solo nel DB", "Rarità · Mitica"], ["solo", "Solo nel DB", "Tabella di nomi · zone_magiche"],
+  ]);
+  assert.ok(contatori(r).some((c) => c.chiave === "solo_nel_db" && c.n === 2));
+  assert.ok(!contatori(rapporto()).some((c) => c.chiave === "solo_nel_db"));
+});
