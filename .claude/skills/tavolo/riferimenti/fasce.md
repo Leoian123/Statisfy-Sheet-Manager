@@ -20,7 +20,8 @@
 ## Le cinque fasce
 
 1. **UI e UX** — come appare e si usa: gerarchia visiva, etichette, dove stanno i comandi, testo troppo lungo,
-   dettagli che dovrebbero stare al passaggio del mouse, stati vuoti, mobile. Nasce soprattutto da A↔S `costoso`,
+   stati vuoti, mobile. Il metro dell'interfaccia voluta è la sezione «Interfaccia compatta» di
+   `.claude/rules/frontend.md`: un rilievo che la contraddice si cita da lì. Nasce soprattutto da A↔S `costoso`,
    `nascosto`, `diverso` e dalle confusioni di Steve.
 2. **Profondità e fruibilità del dato** — il dato c'è ma non si raggiunge, non si collega, non spiega da dove viene
    (perché un numero vale così, che cosa lo modifica), non si filtra; informazioni che servivano per decidere e non
