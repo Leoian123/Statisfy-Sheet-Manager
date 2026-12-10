@@ -4822,6 +4822,7 @@ punti-aperti.md`): tutti e sei i pezzi.
   esponente): un punto solo.
 
 **Da confermare**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 
 - **Le parole delle fasce.** Ho tenuto quelle di D371 («Gravemente ferito», non «Grave» delle risposte): si cambiano
   nella scheda, senza codice.
@@ -4876,6 +4877,7 @@ un possedimento. Fuori: il ripensamento dei preset dei PNG (uno studio a sé).
 
 
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Gli status della sorte senza effetti né flag* (niente «non entra in scontro»: il motore non ha un flag così).
   Alternativa: un flag nuovo che li tiene fuori dagli scontri o dai movimenti. Costo: `catalogo.FLAG_PER_TIPO`, il
   motore, una migrazione per i dati.
@@ -4908,6 +4910,7 @@ offrirla di nuovo; alla chiusura il Master segna gli obiettivi aperti non fatti 
 missione nuova. «Facoltativo» sull'obiettivo non è richiesto.
 
 **Da confermare** (nessuna tocca i numeri delle regole):
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Gli obiettivi spostati vanno in una sola missione nuova*, non una per obiettivo («li sposta in una missione
   nuova»). Alternativa: una missione per obiettivo. Costo: `_missione_nuova` in `app/missioni.py`, senza migrazione.
 - *La missione nuova si apre subito per lo stesso titolare* (una casella, di partenza accesa). Alternativa: solo la
@@ -4942,6 +4945,7 @@ cui dipendano altri pezzi.
 
 
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Moltiplicatori di Veglia e Viaggio* (numeri di regola): di partenza uguali a «Fuori combattimento», il precedente
   più vicino (svegli, fuori dagli scontri). Nessun numero nuovo. Alternativa: Viaggio con una rigenerazione più bassa
   (la fatica), Veglia con un costo. Costo: dati soltanto, dal Master in Mondo › Risorse; nessun codice né migrazione.
@@ -4991,6 +4995,7 @@ LLM), il blocco 3 P-6 (l'editor e lo schermo per id) e P-8 (via i file YAML).
   prova è la proposta; `fonti_mondo.del_portatore`).
 - **Il mestiere resta una dotazione pescata** (`pg_abilita.dai`, blocco 1): vedi «Da confermare».
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *L'organizzazione la detiene chi ne è membro* (`appartenenza`), non il PG che ne è solo cittadino
   (`cittadinanza_id`). Alternativa: i partecipanti di D298 (membri e cittadini). Costo: `_org_detenute` e il cambio
   della cittadinanza dentro `fonti_mondo.cambio`.
@@ -5058,3 +5063,22 @@ L'autore (10/12), sul tema T1 della mappa A001 ([A001](../artefatti/A001_mappa_s
 - I legami della mappa collegano portatori, regni e organizzazioni, luoghi e persone scritte a mano, ognuno indicato
   per quello che è.
 - Ciò che il tavolo ha già scritto si tiene: i dati si convertono, non si ricreano.
+
+---
+
+## D525 — Le conferme del 10 dicembre
+
+L'autore (10/12) chiude i blocchi «Da confermare» rimasti nelle decisioni.
+
+- **Le scelte tecniche «Da confermare» sono confermate tutte**, come sono scritte; quelle che D523 cambia già (le
+  chiavi accanto agli id) le chiude il lavoro sui riferimenti per id.
+- **Un PNG nemico sconfitto dà EXP come una creatura del suo livello**, di rarità quella del livello: nella stima
+  dello scontro e alla sua chiusura.
+- **Chi vive in un luogo vive anche in ogni luogo che lo contiene** e ne riceve le concessioni (il quartiere e la
+  città).
+- **Le concessioni di un'organizzazione le ricevono i suoi membri**, non chi è solo cittadino (conferma).
+- **Le parti lette di un oggetto le conosce chi le ha lette**, non chi tiene l'oggetto (conferma).
+- **Una missione rifiutata resta conosciuta**, ma ferma a com'era al rifiuto: chi l'ha rifiutata non ne vede i
+  progressi successivi.
+- **Stordire non vale su sé stessi** (conferma).
+- **In viaggio e in veglia la rigenerazione di partenza è quella fuori combattimento**; il Master la cambia (conferma).

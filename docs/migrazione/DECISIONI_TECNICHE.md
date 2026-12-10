@@ -1226,6 +1226,7 @@ dell'ordine sembrava l'Iniziativa 12,4 della scheda. Sono difetti: nessuna doman
 I testi di `status.effetti_testi` sono pronti per dirlo.
 
 **Da confermare** (nessuna tocca le regole del gioco):
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Le soglie dell'unità* (turni sotto i 2 minuti, minuti sotto le 2 ore, ore sotto i 2 giorni) sono quelle del client
   (`durataStatus`, precedente). Alternativa: regole del Master in `/api/regole`. Costo: `status.durata_leggibile` e
   `api/status.ts`, senza migrazione.
@@ -1284,6 +1285,7 @@ presenti al tavolo» (risposta dell'8/12) non è di questo pezzo. «Status finit
 D503).
 
 **Da confermare** (nessuna tocca le regole del gioco):
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Le due ore:* si mostrano entrambe invece di forzare un'ora sola, perché il presente del PG è il disegno di D472.
   Alternativa: la plancia del PG vista dal Master legge l'orologio. Costo: `routers/calendario.py`, senza migrazione.
 - *Chi un PG conosce:* gruppo, legami visibili, visione esatta. Alternativa: anche chi ha condiviso uno scontro o una
@@ -1331,6 +1333,7 @@ come l'invito di D487, **una volta sola, valido 24 ore**, che chiede una passwor
 - Test: `test_d505_sessione.py` (backend), `d505_sessione.test.ts` (frontend).
 
 **Da confermare** (scelte non coperte dalle risposte; nessuna tocca le regole del gioco):
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Che cosa è attività:* solo i gesti dell'utente, al più un rinnovo all'ora (`RINNOVO_DOPO_S` in lib/sessione.ts); il
   polling delle pagine (scheda ogni 8 s, diario ogni 15 s) non conta, altrimenti l'avviso non comparirebbe mai a pagina
   aperta. Alternativa: ogni richiesta conta (il server rinnova da solo con un'intestazione). Costo: lib/sessione.ts e
@@ -1390,6 +1393,7 @@ Parte tecnica di **D507** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md))
 - Test: `test_d507_testo_a_parti.py`.
 
 **Da confermare** (nessuna tocca le regole del gioco):
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *La rivelazione è del PG, non della copia* (la visione guarda sempre un osservatore): il PG che l'ha letta la sa
   anche se la copia passa a un altro, e chi riceve la copia non la legge. Alternativa: la rivelazione sulla copia
   (chi la tiene la legge). Costo: una tabella delle rivelazioni per copia (o la copia come dato della visione), una
@@ -1581,6 +1585,7 @@ journal (le pagine del diario) non ha nomi di PNG fuori dagli allegati. Il wizar
 selettore dei PNG.
 
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *I nomi nei testi si cambiano per nome* (a parole intere, solo per i PNG che l'uscita nomina), come
   `regni.maschera`: un testo già scritto non ha gli id. Un nome che due PNG dello stesso testo portano e che il PG
   conosce in modi diversi resta com'è. Alternativa: righe di registro con i riferimenti per id (`{npc:ID}`) risolte
@@ -1621,6 +1626,7 @@ D508 aveva dato all'incontro della Forgia il campo `png: [{id, lato}]` e lasciat
 - Test: `backend/tests/test_d512_wizard_png.py`, `frontend/tests/d512.test.ts`.
 
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *L'EXP stimata non conta i PNG nemici* (solo le creature, come `rules.exp_for`). Alternativa: un PNG nemico dà EXP
   come una creatura del suo livello, di rarità quella del livello. Costo: `encounter_compute`/`encounter_build`, e la
   chiusura dello scontro dovrebbe fare lo stesso.
@@ -1650,6 +1656,7 @@ domanda all'utente).
   `tests/scelta.test.ts` attende `puoiLasciare`.
 
 **Da confermare** (nessuna tocca le regole del gioco):
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Una barra comune in basso al centro*, non la domanda al posto del bottone come in D503 («Sì, esce» / «No» dentro
   la plancia). Così ogni file cambia di una riga e i rami paralleli si uniscono facilmente. Alternativa: un bottone a
   due tempi (`<BottoneConferma>`) al posto di ciascun bottone. Costo: le ~55 chiamate riscritte una per una.
@@ -1707,6 +1714,7 @@ app.png`). Le chiavi delle rotte («fabbro», «nano», «citta») sono ancora r
 (`dati.chiave`).
 
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *L'aspetto è un'etichetta del catalogo* (`aspetto_id`), un dato e non un tipo (risposta 6). Alternativa: una colonna
   di testo. Costo: una revisione.
 - *Gli spunti sono un tipo di voce `spunto`, condivisi per nome* (lo stesso testo in due preset è una voce sola);
@@ -1803,6 +1811,7 @@ Nessuna revisione: l'ultima resta la 0127. Il seme e `SCHEMA_TABELLE.md` non cam
   `frontend/tests/preset.test.ts`.
 
 **Da confermare:**
+> Confermate da D525 (10/12), salvo dove D525 o D523 dicono altro.
 - *Le chiavi restano accanto agli id* nel motore, nelle schede già nate e nella Forgia: un id vince sulla chiave, e la
   chiave è solo un segno opaco. Alternativa: tutto per id anche dentro il motore e la Forgia. Costo: `dati`,
   `componi`, le schede salvate, il wizard PNG.
