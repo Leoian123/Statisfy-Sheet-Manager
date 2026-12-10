@@ -154,6 +154,9 @@ class Campaign(Base):
     __tablename__ = "campaigns"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200))
+    # D516 (revisione 0128): il nome del mondo in cui la campagna si gioca («Aethermoor»), un dato del Master; vuoto =
+    # non definito. Lo scrive solo routers/table.py (`PATCH /api/table/campagna`)
+    mondo: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
     session: Mapped[int] = mapped_column(Integer, default=1)
     master_name: Mapped[str] = mapped_column(String(100))
     # D244, D59 (revisione 0060): niente `open_quests`. Le missioni sono entità (`missione`, app/missioni.py)

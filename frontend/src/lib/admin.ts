@@ -79,5 +79,5 @@ export function matches(u: AdminUser, q: string): boolean {
 export const ACTION_LABELS: Record<string, string> = {
   crea: "Creato", modifica: "Modificato", password: "Password", disconnetti: "Disconnesso", elimina: "Eliminato", assegna: "Assegnato PG",
   invita: "Invito creato", ritira: "Invito ritirato", iscrive: "Entrato con invito",
-  rientro: "Link di rientro", rientra: "Rientrato con il link",
+  rientro: "Link di rientro", rientra: "Rientrato con il link", mondo: "Nome del mondo",
 };

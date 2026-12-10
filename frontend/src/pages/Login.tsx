@@ -42,7 +42,7 @@ export function Login() {
         </div>
         <Win title="Accesso al System" gold>
           <form className="stack" style={{ gap: 14 }} onSubmit={submit} noValidate>
-            <div className="sysmsg"><span className="tag">[SISTEMA]</span><span>Identificati per accedere ai registri di Aethermoor.</span></div>
+            <div className="sysmsg"><span className="tag">[SISTEMA]</span><span>Identificati per accedere ai registri del System.</span></div>
             <div className="field">
               <label className="label" htmlFor="lg-user">Nome utente</label>
               <input className="input" id="lg-user" autoComplete="username" autoCapitalize="off" spellCheck={false}

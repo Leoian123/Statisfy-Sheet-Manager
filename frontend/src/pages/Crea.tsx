@@ -52,7 +52,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   const C = rules.creation;
   const navigate = useNavigate();
   const toast = useToast();
-  const { refreshChars } = useAppData();
+  const { refreshChars, mondo } = useAppData();
   const [w, setW] = useState<Wizard>(() => saved ?? fresh(rules));
   const [preview, setPreview] = useState<Derived[] | null>(null);
   const [previewErr, setPreviewErr] = useState<string | null>(null);
@@ -151,7 +151,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
       const c = await api.createCharacter({ name: w.name.trim(), classe_id: cls.id, stats: { ...w.stats }, regno_id: kingdom.id });
       saved = null;
       await refreshChars();
-      toast("SISTEMA", [`Benvenuto in Aethermoor, ${c.name}.`], { gold: true });
+      toast("SISTEMA", [mondo ? `Benvenuto in ${mondo}, ${c.name}.` : `Benvenuto, ${c.name}.`], { gold: true });  // D516
       navigate(`/personaggi/${c.id}`);
     } catch (e) {
       setSubmitErr(errorText(e));
@@ -189,7 +189,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   if (w.step === 1) {
     body = (
       <Win title="Passo 1 · Nome dell'Immortale">
-        <SysMsg lines={["Connessione neurale stabilita.", "Inserisci il nome con cui gli abitanti di Aethermoor ti conosceranno."]} />
+        <SysMsg lines={["Connessione neurale stabilita.", `Inserisci il nome con cui gli abitanti ${mondo ? `di ${mondo}` : "del mondo"} ti conosceranno.`]} />
         <div className="field">
           <label className="label" htmlFor="cr-name">Nome del personaggio</label>
           <input className="input" id="cr-name" type="text" autoComplete="off" spellCheck={false} autoCapitalize="off" autoFocus
@@ -368,7 +368,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
     <div className="stack anim-in" style={{ gap: 16 }}>
       <div className="stack" style={{ gap: 4 }}>
         <h1>Creazione guidata</h1>
-        <p className="muted small">Il System registra un nuovo Immortale. Quattro passaggi, poi il tuo nome sarà inciso nei registri di Aethermoor.</p>
+        <p className="muted small">Il System registra un nuovo Immortale. Quattro passaggi, poi il tuo nome sarà inciso nei registri {mondo ? `di ${mondo}` : "del System"}.</p>
       </div>
       <ol className="cr-steps" aria-label="Passaggi della creazione">
         {STEPS.map((label, i) => {

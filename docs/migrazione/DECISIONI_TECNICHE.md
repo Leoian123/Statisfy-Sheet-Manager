@@ -1829,6 +1829,25 @@ Nessuna revisione: l'ultima resta la 0127. Il seme e `SCHEMA_TABELLE.md` non cam
 
 ---
 
+## D516-T — Il nome del mondo è un dato della campagna (parte tecnica)
+
+Parte tecnica di **D516** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md)).
+
+- `campaigns.mondo` (revisione 0128, facoltativa, fino a 120 caratteri). La revisione scrive «Aethermoor» nelle
+  campagne esistenti dove è vuoto, come il seed (`seed.MONDO_DI_PARTENZA`; D407: il seme e la migrazione sono lo
+  stesso).
+- `GET /api/table/campagna` dà anche `mondo` (`null` = non definito). `PATCH /api/table/campagna` (solo Master) lo
+  scrive; il testo vuoto lo toglie; il cambio lascia una riga nel registro dell'amministrazione (azione `mondo`).
+- Interfaccia: sotto il logo il mondo, altrimenti la campagna, con tutti e due nel tooltip (`AppShell`); in
+  Amministrazione il riquadro «Campagna» con il campo «Nome del mondo»; il benvenuto e i testi della creazione guidata
+  lo leggono da `useAppData().mondo`. La pagina d'accesso e l'invito vengono prima dell'accesso e non lo conoscono:
+  dicono «i registri del System». Il riquadro «Mondo» della Forgia dice «nel mondo».
+- Resta testo: l'introduzione del wizard delle razze (`forge/wizardsPg.tsx`), che è ambientazione scritta, e i
+  commenti del codice sui calendari.
+- Test: `test_d516_mondo.py`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

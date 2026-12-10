@@ -21,7 +21,7 @@ import { conferma } from "../lib/conferma";
 export const WIZARDS: WizardDef[] = [...PG_WIZARDS, ...WORLD_WIZARDS, oggetto, ...MAGIC_WIZARDS];
 const GROUPS = [
   { key: "Personaggi", text: "Ciò che i giocatori possono diventare e ottenere." },
-  { key: "Mondo", text: "Chi e cosa incontrano ad Aethermoor." },
+  { key: "Mondo", text: "Chi e cosa incontrano nel mondo." },
   { key: "Magia", text: "Incantesimi dei maghi e miracoli dei chierici." },
 ] as const;
 

@@ -4,6 +4,9 @@ import type {
   CharRollRequest, Npc, PreviewRequest, PreviewResponse, Roll, RollCall, RollRequest, RollRequestStatus, RulesConfig, User,
 } from "./types";
 
+/** D504, D516: la campagna come la manda `GET /api/table/campagna` */
+export interface Campagna { nome: string; mondo: string | null }
+
 export const TOKEN_KEY = "statisfy-token";
 
 export class ApiError extends Error {
@@ -180,8 +183,10 @@ export const api = {
   rollForChar: (id: number, req: CharRollRequest) => request<Roll>("POST", `/table/characters/${enc(id)}/rolls`, req),
   masterRoll: (reason: string, secret: boolean, call: RollCall | null = null) =>
     request<Roll>("POST", "/table/rolls", { reason, secret, ...(call ? { call } : {}) }),
-  /** D504: il nome della campagna, per l'intestazione */
-  campagna: () => request<{ nome: string }>("GET", "/table/campagna"),
+  /** D504: il nome della campagna, per l'intestazione; D516: il nome del mondo (`null` = non definito) */
+  campagna: () => request<Campagna>("GET", "/table/campagna"),
+  /** D516: solo il Master; vuoto toglie il nome del mondo */
+  modificaCampagna: (mondo: string | null) => request<Campagna>("PATCH", "/table/campagna", { mondo }),
   rolls: (opts: { charId?: number; limit?: number } = {}) => {
     const q = new URLSearchParams();
     if (opts.charId != null) q.set("char_id", String(opts.charId));

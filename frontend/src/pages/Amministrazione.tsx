@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { adminApi, type AdminLogEntry, type AdminUser, type Invito } from "../api/admin";
-import { errorText } from "../api/client";
+import { api, errorText } from "../api/client";
 import type { Role } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { InlineError, Loading } from "../components/Status";
@@ -106,6 +106,7 @@ export function Amministrazione() {
         <Inviti onDone={after} />
       </div>
       <div className="ad-side">
+        <CampagnaMondo onDone={after} />
         <Assignments users={users} onDone={after} />
         <Win title="Registro">
           {log.length ? (
@@ -579,5 +580,49 @@ function LinkCard({ url, invito, onClose }: { url: string; invito: Invito; onClo
         <button type="button" className="btn ghost" onClick={onClose}>Fatto</button>
       </div>
     </div>
+  );
+}
+
+/** D516: il nome del mondo della campagna («Aethermoor»), un dato del Master. Vuoto = non definito. */
+function CampagnaMondo({ onDone }: { onDone: () => void }) {
+  const toast = useToast();
+  const { mondo, campagna, ricaricaCampagna } = useAppData();
+  const [testo, setTesto] = useState(mondo);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setTesto(mondo); }, [mondo]);
+  const cambiato = testo.trim() !== mondo;
+
+  async function salva(e: FormEvent) {
+    e.preventDefault();
+    if (!cambiato) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await api.modificaCampagna(testo.trim() || null);
+      await ricaricaCampagna();
+      toast("Campagna", [r.mondo ? `Il mondo si chiama «${r.mondo}».` : "Il nome del mondo è tolto."]);
+      onDone();
+    } catch (x) {
+      setErr(errorText(x));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Win title="Campagna">
+      <form className="stack" onSubmit={salva}>
+        <p className="muted small">{campagna || "—"}</p>
+        <label className="field">
+          <span className="small">Nome del mondo</span>
+          <input className="input" value={testo} maxLength={120} placeholder="Non definito"
+            title="Si legge sotto il logo e nel benvenuto di un PG nuovo. Vuoto: non definito."
+            onChange={(e) => setTesto(e.target.value)} />
+        </label>
+        {err && <InlineError message={err} />}
+        <div className="row"><button type="submit" className="btn primary" disabled={busy || !cambiato}>{busy ? "Salvo…" : "Salva"}</button></div>
+      </form>
+    </Win>
   );
 }

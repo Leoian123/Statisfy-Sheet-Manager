@@ -279,9 +279,35 @@ def master_roll(data: MasterRollIn, user: User = Depends(require_master), db: Se
 def campagna(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D504: il nome della campagna per l'intestazione dell'app, a ogni utente (al tavolo del 7 dicembre il nome del
     mondo non compariva da nessuna parte). `nome` vuoto senza campagna."""
+    return _campagna_out(db)
+
+
+def _campagna_out(db: Session) -> dict:
+    """`mondo` (D516): il nome del mondo, `None` se il Master non l'ha definito."""
     from ..models import Campaign
     c = db.scalar(select(Campaign).order_by(Campaign.id))
-    return {"nome": c.name if c is not None else ""}
+    return {"nome": c.name if c is not None else "", "mondo": c.mondo if c is not None else None}
+
+
+class CampagnaIn(BaseModel):
+    mondo: str | None = Field(default=None, max_length=120)
+
+
+@router.patch("/campagna")
+def modifica_campagna(data: CampagnaIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
+    """D516: il Master scrive il nome del mondo; vuoto lo toglie (non definito). Resta un segno nel registro
+    dell'amministrazione."""
+    from .. import accounts
+    from ..models import Campaign
+    c = db.scalar(select(Campaign).order_by(Campaign.id))
+    if c is None:
+        raise HTTPException(404, "Nessuna campagna.")
+    mondo = (data.mondo or "").strip() or None
+    if mondo != c.mondo:
+        accounts.log(db, user, "mondo", c.name, f"{c.mondo or '—'} → {mondo or '—'}")
+        c.mondo = mondo
+    db.commit()
+    return _campagna_out(db)
 
 
 @router.get("/rolls")

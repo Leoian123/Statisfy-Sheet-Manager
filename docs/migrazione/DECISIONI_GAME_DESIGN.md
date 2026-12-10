@@ -5009,3 +5009,17 @@ LLM), il blocco 3 P-6 (l'editor e lo schermo per id) e P-8 (via i file YAML).
   `registra_fonte("preset")` e spostare le abilità dei pezzi.
 - *Il ramo arriva a chi detiene la fonte solo se ha la skill madre* (la regola dell'albero, D62): gli altri ricevono
   una nota. Alternativa: dare con il ramo anche la madre. Costo: `_esegui`.
+
+---
+
+## D516 — Il nome del mondo è un dato della campagna
+
+> Parte tecnica: **D516-T** in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
+
+L'utente (10/12), dai difetti del tavolo simulato del 7 dicembre (D504, «Lasciato»: «Aethermoor» non era un dato, esisteva
+solo dentro il nome del calendario principale):
+
+- La campagna ha il **nome del mondo** in cui si gioca. Lo scrive e lo cambia il Master; vuoto significa «non definito»
+  (D6), e allora i testi non nominano un mondo.
+- Ogni utente lo legge con il nome della campagna. Il benvenuto di un PG nuovo e la creazione guidata lo usano.
+- Il valore di partenza della campagna di esempio è «Aethermoor», seme provvisorio (D26).

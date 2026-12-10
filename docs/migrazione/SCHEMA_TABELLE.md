@@ -231,6 +231,7 @@ Tabelle: `abilita`, `abilita_dato`, `abilita_genitore`, `admin_log`, `aggiunta_s
 |---|---|---|---|---|
 | `id` | INTEGER | no |  | PK |
 | `name` | VARCHAR(200) | no |  |  |
+| `mondo` | VARCHAR(120) | sì |  |  |
 | `session` | INTEGER | no | 1 |  |
 | `master_name` | VARCHAR(100) | no |  |  |
 | `ora_gioco` | INTEGER | no | 0 |  |

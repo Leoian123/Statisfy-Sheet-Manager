@@ -114,7 +114,9 @@ function ProfileMenu(props: {
 
 export function AppShell() {
   const { user, logout } = useAuth();
-  const { chars, error, reload, campagna } = useAppData();
+  const { chars, error, reload, campagna, mondo } = useAppData();
+  // D516: sotto il logo il mondo (se il Master l'ha scritto), altrimenti la campagna; il tooltip dice tutti e due
+  const dove = [mondo && `Mondo: ${mondo}`, campagna && `Campagna: ${campagna}`].filter(Boolean).join(" · ");
   const location = useLocation();
   const navigate = useNavigate();
   const mainRef = useRef<HTMLElement>(null);
@@ -185,7 +187,7 @@ export function AppShell() {
   return (
     <div className="sh">
       <nav className="sh-rail" aria-label="Sezioni">
-        <span className="sh-logo"><b>STATISFY</b>{campagna && <small className="sh-mondo" title="La campagna">{campagna}</small>}</span>
+        <span className="sh-logo"><b>STATISFY</b>{(mondo || campagna) && <small className="sh-mondo" title={dove}>{mondo || campagna}</small>}</span>
         {list.map((s) => link(s, "sh-link"))}
         <span className="sh-grow" />
         {profile()}
@@ -194,7 +196,7 @@ export function AppShell() {
       <div className="sh-body">
         <header className="sh-head" ref={headRef}>
           <div className="sh-head-r">
-            <h2 className="sh-title" title={campagna ? `Campagna: ${campagna}` : undefined}>{title}</h2>
+            <h2 className="sh-title" title={dove || undefined}>{title}</h2>
             {sec?.charPicker && chars && chars.length > 0 && (
               <label className="sh-pick small">
                 <span className="sh-sr">Personaggio</span>

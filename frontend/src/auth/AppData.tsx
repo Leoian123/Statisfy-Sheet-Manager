@@ -18,6 +18,10 @@ interface AppData {
   versioneCalendari: number;
   /** D504: il nome della campagna, per l'intestazione (vuoto finché non arriva) */
   campagna: string;
+  /** D516: il nome del mondo (vuoto se il Master non l'ha definito) */
+  mondo: string;
+  /** D516: rilegge nome della campagna e del mondo (dopo che il Master li ha cambiati) */
+  ricaricaCampagna: () => Promise<void>;
 }
 
 const Ctx = createContext<AppData | null>(null);
@@ -29,13 +33,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [nonce, setNonce] = useState(0);
   const [versioneCalendari, setVersioneCalendari] = useState(0);
   const [campagna, setCampagna] = useState("");
+  const [mondo, setMondo] = useState("");
 
   useEffect(() => {
     let alive = true;
     setError(null);
     // i calendari non fermano l'app: senza, le date si leggono come prima («Giorno N»)
     // D504: il nome della campagna non ferma l'app
-    api.campagna().then((r) => { if (alive) setCampagna(r.nome); }).catch(() => { /* resta vuoto */ });
+    api.campagna().then((r) => { if (alive) { setCampagna(r.nome); setMondo(r.mondo ?? ""); } }).catch(() => { /* resta vuoto */ });
     Promise.all([api.rules(), api.characters(), calendariApi.elenco().catch(() => [])])
       .then(([r, c, cal]) => {
         if (alive) { impostaCalendari(cal); setVersioneCalendari((v) => v + 1); setRules(r); setChars(c); }
@@ -52,8 +57,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     try { impostaCalendari(await calendariApi.elenco()); setVersioneCalendari((v) => v + 1); } catch { /* restano */ }
   }, []);
 
-  const value = useMemo(() => ({ rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari, campagna }),
-    [rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari, campagna]);
+  const ricaricaCampagna = useCallback(async () => {
+    try { const r = await api.campagna(); setCampagna(r.nome); setMondo(r.mondo ?? ""); } catch { /* restano */ }
+  }, []);
+
+  const value = useMemo(() => ({ rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari, campagna, mondo, ricaricaCampagna }),
+    [rules, chars, error, refreshChars, reload, ricaricaCalendari, versioneCalendari, campagna, mondo, ricaricaCampagna]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

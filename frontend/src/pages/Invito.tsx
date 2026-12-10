@@ -67,7 +67,7 @@ export function Invito() {
             <form className="stack" style={{ gap: 14 }} onSubmit={submit} noValidate>
               <div className="sysmsg">
                 <span className="tag">[SISTEMA]</span>
-                <span>Sei stato invitato nei registri di Aethermoor. Scegli come ti riconoscerà il System.</span>
+                <span>Sei stato invitato nei registri del System. Scegli come ti riconoscerà il System.</span>
               </div>
               <div className="field">
                 <label className="label" htmlFor="inv-user">Nome utente (per accedere)</label>
