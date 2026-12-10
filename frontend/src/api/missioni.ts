@@ -110,6 +110,8 @@ export interface Missione {
   conoscenza?: RigaConoscenza[]; concessioni?: Concessione[];
   /** D509, solo il Master: le offerte da un PNG di questa missione, anche rifiutate e ritirate (dalla più nuova) */
   offerte_png?: OffertaPng[];
+  /** D525, solo per il giocatore: conosciuta solo per un rifiuto, ferma a com'era a quest'ora vera; null = adesso */
+  ferma_al?: string | null;
 }
 /** D509: la missione offerta a un PG da parte di un PNG («offerta a»), da accettare o rifiutare. */
 export interface OffertaPng {

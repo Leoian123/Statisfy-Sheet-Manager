@@ -121,7 +121,10 @@ def _livello_rarita(db: Session, cb: dict) -> tuple[int, str]:
         from .creature import rarita_della_specie  # D466: senza rarità, la tipica del livello
         della_specie = rarita_della_specie(p.creatura, p.livello) if p.creatura else None
         return p.livello, cb.get("rarita") or della_specie or rules.rarita_chiavi()[0]
-    if isinstance(p, (Npc, Character)):
+    if isinstance(p, Npc):  # D525: un PNG nemico vale una creatura del suo livello, di rarità quella del livello
+        lv = int(p.level or 1)
+        return lv, cb.get("rarita") or rules.rarita_chiave(rules.rarity_for_level(lv)) or rules.rarita_chiavi()[0]
+    if isinstance(p, Character):
         return int(p.level or 1), cb.get("rarita") or rules.rarita_chiavi()[0]
     return 1, cb.get("rarita") or rules.rarita_chiavi()[0]
 

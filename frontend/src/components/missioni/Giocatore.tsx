@@ -490,7 +490,8 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
         <Sezione titolo="Conosciute" n={v.conosciute.length} vuota=""
           aiuto="Missioni che conosce senza farle (una taglia affissa, un incarico di cui ha sentito parlare): se vuole, se la prende">
           <Righe righe={v.conosciute} chiave={(m) => `m${m.id}`} aperta={aperta} setAperta={setAperta}
-            testa={(m) => <><span className="mi-riga-t">{m.titolo}</span><RarityChip rarity={m.rarita_nome} /><span className="xs muted">{nomeEntita(m.origine)}</span></>}
+            testa={(m) => <><span className="mi-riga-t">{m.titolo}</span><RarityChip rarity={m.rarita_nome} /><span className="xs muted">{nomeEntita(m.origine)}</span>
+              {m.ferma_al && <span className="chip muted" title="L'hai rifiutata: la conosci com'era allora, senza ciò che è successo dopo">rifiutata</span>}</>}
             dentro={(m) => (
               <div className="mi-dentro">
                 {m.descrizione && <p className="small mi-desc">{m.descrizione}</p>}
@@ -498,9 +499,9 @@ export function MissioniPg({ pgId, nome, dati, err, carica, master }: {
                 {m.obiettivi.length > 0 && <div className="mi-blocco"><span className="label">Obiettivi</span>{m.obiettivi.map((o) => <ObiettivoPg key={o.id} o={o} />)}</div>}
                 {m.finali.length > 0 && <div className="mi-blocco"><span className="label">Finali</span>{m.finali.map((f) => <FinalePg key={f.id} f={{ ...f, stato: "aperto", pronto: false }} obiettivi={m.obiettivi} />)}</div>}
                 {!master && <div className="row mi-azioni">
-                  <button type="button" className="btn primary tv-mini" aria-expanded={aperta?.k === `m${m.id}` && !!aperta.prendi}
+                  {!m.ferma_al && <button type="button" className="btn primary tv-mini" aria-expanded={aperta?.k === `m${m.id}` && !!aperta.prendi}
                     title="La prendi tu: si apre la tua partecipazione, entro i limiti della missione"
-                    onClick={() => setAperta({ k: `m${m.id}`, prendi: !aperta?.prendi })}>Me la prendo</button>
+                    onClick={() => setAperta({ k: `m${m.id}`, prendi: !aperta?.prendi })}>Me la prendo</button>}
                   <Link className="btn ghost tv-mini" to={diario(m)}>Annota nel diario</Link></div>}
                 {aperta?.k === `m${m.id}` && aperta.prendi && <Prendi titolo={m.titolo} nome={nome}
                   fai={(g) => missioniApi.prendi(m.id, { pg_id: pgId, per_gruppo: g })} onAnnulla={() => chiudi(`m${m.id}`)}

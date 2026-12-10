@@ -128,7 +128,9 @@ def test_l_offerta_rifiutata_la_vede_il_master_e_la_rioffre(client, master, p1):
                           headers=master), 201)["offerta_png_id"]
     assert _ok(client.post(f"{M}/offerte-png/{oid}", json={"esito": "rifiuta"}, headers=p1))["stato"] == "rifiutata"
     vista = _ok(client.get(M, params={"pg_id": KELVIN}, headers=p1))
-    assert vista["offerte_png"] == [] and m["id"] not in [x["id"] for x in vista["missioni"]]  # non è più fra le note
+    assert vista["offerte_png"] == []
+    # D525: resta conosciuta, ferma a com'era al rifiuto
+    assert next(x for x in vista["missioni"] if x["id"] == m["id"])["ferma_al"] is not None
     mm = dettaglio(client, master, m["id"])
     assert [(o["id"], o["stato"]) for o in mm["offerte_png"]] == [(oid, "rifiutata")]
     # il Master la offre di nuovo: una riga nuova, la vecchia resta come storia

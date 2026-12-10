@@ -1988,6 +1988,43 @@ miracoli analoghi, dati della specie) restano fuori. Le sue scelte di modello:
 
 ---
 
+## D525-T — Le conferme del 10 dicembre nel programma
+
+Realizza tre punti di [D525](DECISIONI_GAME_DESIGN.md) (gli altri sono conferme di ciò che il programma già fa). Nessuna
+revisione: bastano le colonne che ci sono.
+
+- **L'EXP dei PNG nemici.** `forge.righe_exp_png` fa di ogni PNG nemico una riga di `rules.exp_for` con il suo livello,
+  `count` 1 e la rarità del livello (`rules.rarity_for_level`, la scala di D413): la contano la stima dell'incontro
+  (`encounter_compute`, `encounter_build`) e la chiusura dell'incontro della Forgia (`routers/forge._exp_rows`, che legge
+  i PNG dell'incontro con `_png_potenza`). Alla chiusura dello scontro `ricompense._livello_rarita` dà a un PNG la
+  rarità del suo livello invece della prima della scala. Un PNG alleato non dà EXP. Test: `test_d525.py`.
+- **La catena dei luoghi.** `fonti_mondo.catena` (il luogo e i suoi contenitori) e `fonti_mondo.contenuti` (il luogo e
+  ciò che vi sta dentro) seguono `possedimento.contenitore_id` senza ripetere un luogo, così un ciclo nei dati non le
+  blocca (il programma non ne scrive: `regni._contenitore`). `_luoghi` dà a «vive» tutta la catena; i detentori di un
+  possedimento o di un tipo, per «vive», sono anche chi vive in un luogo che vi sta dentro (e così `abitanti`). Cambiare
+  il contenitore di un possedimento riallinea chi ci vive (`regni.modifica_possedimento`, `fonti_mondo.cambio`).
+- **La missione rifiutata.** Il pezzo che c'era è la riga dell'offerta del PNG (`missione_offerta_png`, stato
+  «rifiutata», `decisa_at`): `_Lettore` la legge come una via per conoscere la missione, l'ultima. `_Lettore.fermo`
+  dice l'ora del rifiuto quando nessun PG che guarda conosce la missione per un'altra via; allora `per_giocatore`
+  mostra la missione com'era a quell'ora con i tempi che le tabelle già scrivono, come la storia di D263: niente
+  obiettivi nati dopo (`creato_at`), niente segreti rivelati dopo (`rivelato_at`), le `chiusure` entro quell'ora
+  (`chiusa_at`), e `ferma_al`. Le partecipazioni degli altri non le vedeva già (D274). Una riga del Master per chi
+  guarda vince. Lo schermo segna la missione «rifiutata» fra le Conosciute.
+
+**Da confermare** (nessuna tocca i numeri delle regole):
+- *Si trova solo dove si trova*: la catena vale per chi ci vive, come dice D525; chi si trova nel quartiere non si trova
+  anche nella città. Alternativa: la catena anche per «si trova». Costo: una riga in `fonti_mondo._luoghi` e i due
+  `_detentori_in`.
+- *Ciò che non ha un'ora non si ferma*: titolo, descrizione, rarità e finali del modello si leggono come sono adesso,
+  perché né la missione né `missione_finale` ne tengono la storia (un finale aggiunto al modello dopo il rifiuto si
+  vede). Alternativa: un'istantanea della missione scritta al rifiuto. Costo: una colonna JSON su
+  `missione_offerta_png` (una revisione) e la lettura in `per_giocatore`.
+- *Chi l'ha rifiutata non se la prende da sé* («Me la prendo» risponde 409 finché il Master non la offre di nuovo),
+  come prima di D525, quando non la conosceva più. Alternativa: se la prende come una missione conosciuta. Costo: due
+  righe in `prendi` e il bottone in `components/missioni/Giocatore.tsx`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

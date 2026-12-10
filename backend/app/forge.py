@@ -739,6 +739,13 @@ def _png_in_stima(pngs: list[dict]) -> tuple[list[dict], list[dict]]:
     return [p for p in conta if p["lato"] == "alleati"], [p for p in conta if p["lato"] == "nemici"]
 
 
+def righe_exp_png(nemici: list[dict]) -> list[dict]:
+    """D525: un PNG nemico sconfitto dà EXP come una creatura del suo livello, di rarità quella del livello
+    (`rules.rarity_for_level`): la riga di `rules.exp_for` di ogni PNG nemico ({name, level})."""
+    return [{"name": p.get("name") or "PNG", "level": p["level"], "count": 1,
+             "rarity": R.rarity_for_level(p["level"])} for p in nemici]
+
+
 def _party(d: dict, ctx: dict) -> list[dict]:
     ids = {as_int(x, 1, 10 ** 9) for x in lst(d.get("party"))}
     return [c for c in ctx.get("chars") or [] if c["id"] in ids]
@@ -785,12 +792,13 @@ def encounter_compute(d: dict, ctx: dict) -> dict:
     alleati, nemici = _png_in_stima(pngs)
     diff = R.difficulty(cs, powers + alleati, nemici) if (cs or nemici) and pcs else None
     top = R.top_rarity(cs)
+    da_exp = cs + righe_exp_png(nemici)  # D525: anche i PNG nemici
     return {
         "creatures": rows, "valid": len(cs), "avg_level": avg_level(pcs), "party": [char_brief(p) for p in pcs],
         "difficulty": diff, "powers": [{**p, "dmg": R.clean(round(p["dmg"], 2))} for p in powers],
         # D512: i PNG dell'archivio, con ciò che la stima ne conta (alleati col gruppo, nemici con le creature)
         "png": [{**p, "dmg": R.clean(round(p["dmg"], 2))} if "dmg" in p else p for p in pngs],
-        "exp": R.exp_for(lv, cs, ctx.get("regole_exp")), "exp_by_pc": [{"id": p["id"], "name": p["name"], "level": p["level"], "pct": R.exp_for(p["level"], cs, ctx.get("regole_exp"))["pct"]} for p in pcs],
+        "exp": R.exp_for(lv, da_exp, ctx.get("regole_exp")), "exp_by_pc": [{"id": p["id"], "name": p["name"], "level": p["level"], "pct": R.exp_for(p["level"], da_exp, ctx.get("regole_exp"))["pct"]} for p in pcs],
         "top_rarity": top, "weapon_base_range": R.weapon_base_range(top),
         "master_tone": R.difficulty_tone(d.get("masterDiff")) if d.get("masterDiff") else None,
     }
@@ -804,7 +812,8 @@ def encounter_build(d: dict, ctx: dict) -> dict:
     alleati, nemici = _png_in_stima(_png_scelti(d, ctx))
     diff = R.difficulty(cs, powers + alleati, nemici)
     lv = as_int(d.get("level"), 1, 999) or 1
-    exp = R.exp_for(lv, cs, ctx.get("regole_exp"))
+    da_exp = cs + righe_exp_png(nemici)  # D525: anche i PNG nemici
+    exp = R.exp_for(lv, da_exp, ctx.get("regole_exp"))
     top = R.top_rarity(cs)
     label = d.get("masterDiff") or diff["label"]
     profile = d.get("drop") if isinstance(d.get("drop"), dict) else None
@@ -813,7 +822,7 @@ def encounter_build(d: dict, ctx: dict) -> dict:
         "name": txt(d.get("name")), "place": txt(d.get("place")), "env": d.get("env") or "", "conditions": txt(d.get("conditions")),
         "party": [p["id"] for p in pcs], "level": lv, "creatures": cs, "png": png_incontro(d),
         "difficulty": {"label": label, "estimate": diff["label"], "ratio": diff["ratio"], "byMaster": bool(d.get("masterDiff"))},
-        "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], cs, ctx.get("regole_exp"))["pct"] for p in pcs},
+        "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], da_exp, ctx.get("regole_exp"))["pct"] for p in pcs},
         "loot": {"rarity": top, "weaponBase": list(R.rarity_info(top)["weapon_base"]), "profile": profile, "note": txt(d.get("lootNote"))},
         "hooks": txt(d.get("hooks")),
         "summary": f"{txt(d.get('place'))} · {n_cr} {'creatura' if n_cr == 1 else 'creature'}"

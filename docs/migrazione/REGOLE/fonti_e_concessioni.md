@@ -153,6 +153,10 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Una missione concede solo finché una sua partecipazione è aperta, a chi la detiene (il PG titolare, i membri del gruppo titolare): sono concessioni vincolate, con la durata «finché l'origine lo mantiene»; una concessione che si consegna (non vincolata) è rifiutata. Vedi [missioni](missioni.md) (D253, D124). — test: `test_missioni_1b.py::test_d264_d253_la_missione_concede_finche_e_aperta`
 - Una concessione può stare anche su una sola partecipazione di una missione (una fonte per riga): vale solo per i titolari di quella partecipazione finché è aperta, e se ne va con lei (D273). Le missioni concedono solo agli immortali: un PNG del gruppo titolare non riceve (D271). — test: `test_missioni_1c.py::test_d273_una_concessione_per_una_sola_partecipazione`, `test_missioni_1c.py::test_d271_le_missioni_sono_degli_immortali`
 
+### Fonti del mondo: il luogo
+
+- Un possedimento e il suo tipo concedono a chi ci vive o a chi ci si trova, come lo dice ogni concessione (D515). **Chi vive in un luogo vive anche in ogni luogo che lo contiene** (il quartiere e la città) e ne riceve le concessioni; chi si trova in un luogo si trova solo lì. Quando un luogo cambia contenitore, chi ci vive si riallinea (D525). — test: `test_d515_fonti.py::test_il_luogo_concede_a_chi_ci_vive_o_a_chi_ci_si_trova`, `test_d525.py::test_chi_vive_nel_quartiere_vive_anche_nella_citta`
+
 ## Non deciso
 
 - **Una fonte che concede un'altra fonte** (un titolo, una classe, una razza): D18 lo prevede per i talenti, come contratto. Gli oggetti invece una fonte li concede (D170): vedi [oggetti](oggetti.md).

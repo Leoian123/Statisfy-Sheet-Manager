@@ -1132,7 +1132,12 @@ def modifica_possedimento(db: Session, pid, **campi) -> Possedimento:
                 p.tipo_id = nuovo
                 db.flush()
     if "contenitore_id" in campi:
-        p.contenitore_id = _contenitore(db, p, campi["contenitore_id"])
+        nuovo_c = _contenitore(db, p, campi["contenitore_id"])
+        if nuovo_c != p.contenitore_id:
+            from . import fonti_mondo  # D525: chi ci vive vive anche nei luoghi che lo contengono, e quelli cambiano
+            with fonti_mondo.cambio(db, *fonti_mondo.abitanti(db, p.id)):
+                p.contenitore_id = nuovo_c
+                db.flush()
     if "amministratore" in campi:
         _imposta(p, "amm_", AMMINISTRATORI, risolvi(db, campi["amministratore"], AMMINISTRATORI, "Amministratore"))
     if "capitale" in campi:
