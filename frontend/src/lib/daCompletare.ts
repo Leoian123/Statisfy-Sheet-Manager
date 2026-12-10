@@ -19,7 +19,7 @@ const SEZIONE: Record<string, string> = {
 const PAGINA: Record<string, string> = {
   categoria_skill: "/master/abilita", regno: "/master/regni", forma_governo: "/master/regni", tipo_possedimento: "/master/regni",
   tipo_relazione: "/master/regni", legge_successione: "/master/regni", misura: "/master/regni", piano: "/master/regni",
-  tipo_organizzazione: "/master/organizzazioni",
+  tipo_organizzazione: "/master/organizzazioni", tipo_legame: "/legami",
 };
 
 /** Dove si apre la riga; null se il tipo non ha un editor (la riga resta da leggere). */

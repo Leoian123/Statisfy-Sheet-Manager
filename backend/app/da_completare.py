@@ -33,7 +33,7 @@ NOMI_TIPO = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": "Cont
              "forma_governo": "Forma di governo", "tipo_possedimento": "Tipo di possedimento",
              "tipo_relazione": "Tipo di relazione", "legge_successione": "Legge di successione", "misura": "Misura",
              "piano": "Piano", "tipo_organizzazione": "Tipo di organizzazione", "scala_reputazione": "Scala di reputazione",
-             "etichetta": "Etichetta",
+             "etichetta": "Etichetta", "tipo_legame": "Tipo di legame",
              "esemplare": "Esemplare"}
 
 

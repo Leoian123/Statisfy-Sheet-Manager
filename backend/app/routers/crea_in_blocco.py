@@ -171,12 +171,14 @@ def crea(db: Session, data: dict[str, Any], *, cat, usati: set[str], partita: st
         for n_riga, r in enumerate(leg_in, 1):
             da, a = chiave(r.get("da"), "da"), chiave(r.get("a"), "a")
             da, a = L.controlla_capi(ctx, None, da, a)
-            tipo = str(r.get("tipo") or "")
+            tipo = r.get("tipo_id")  # D519: un tipo del catalogo, per id
+            if isinstance(tipo, bool) or not isinstance(tipo, int):
+                raise CreaNonValido("scrivi il tipo del legame (`tipo_id`).")
             L.tipo_ok(ctx.tipi, tipo)
             if L._uguale(ctx, None, da, a, tipo):
                 raise CreaNonValido("questo legame c'è già.")
             nota = " ".join(str(r.get("nota") or "").split())[:L.NOTA_MAX]
-            l = Legame(char_id=None, autore_id=data["autore_id"], da=da, a=a, tipo=tipo, nota=nota,
+            l = Legame(char_id=None, autore_id=data["autore_id"], da=da, a=a, tipo_id=tipo, nota=nota,
                        reciproco=bool(r.get("reciproco", False)), created_at=L.now(), updated_at=L.now())
             db.add(l)
             db.flush()

@@ -12,7 +12,7 @@ from app import config
 from app import visione as V
 from app.db import SessionLocal, engine
 from app.models import Character, Legame, Missione, RegnoRelazione, SegretoLegame, User, Visione
-from conftest import id_gruppo, id_regno, login
+from conftest import id_gruppo, id_regno, login, tipo_legame
 from migrations.runner import _config, prepara, verifica
 
 KELVIN, ERIC = 1, 2
@@ -36,7 +36,7 @@ def _missione(client, master, **kw) -> dict:
 
 def test_legame_e_segreto_sono_visioni(client, master, p1, p2):
     n = _npc(client, master)
-    lid = _ok(client.post(L, json={"tipo": "amicizia", "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
+    lid = _ok(client.post(L, json={"tipo_id": tipo_legame("amicizia"), "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
                                    "visibile_a": [ERIC]}, headers=master), 201)["id"]
     sid = _ok(client.post(f"{L}/segreti", json={"legame_id": lid, "nota": "vero", "rivelato_a": [ERIC]},
                           headers=master), 201)["id"]
@@ -63,7 +63,7 @@ def test_legame_e_segreto_sono_visioni(client, master, p1, p2):
 
 
 def test_l_autore_ne_e_parte(client, p1):
-    altro = _ok(client.post(L, json={"tipo": "amicizia", "char_id": KELVIN, "da": f"pg:{KELVIN}", "a": f"pg:{ERIC}"},
+    altro = _ok(client.post(L, json={"tipo_id": tipo_legame("amicizia"), "char_id": KELVIN, "da": f"pg:{KELVIN}", "a": f"pg:{ERIC}"},
                             headers=p1), 201)["id"]
     with SessionLocal() as db:
         k, e, l = db.get(Character, KELVIN), db.get(Character, ERIC), db.get(Legame, altro)
@@ -126,7 +126,7 @@ def test_relazioni_fra_regni_per_pg(client, master, p1):
 
 def test_revisione_0083_avanti_e_indietro(client, master, caplog):
     n = _npc(client, master)
-    lid = _ok(client.post(L, json={"tipo": "amicizia", "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
+    lid = _ok(client.post(L, json={"tipo_id": tipo_legame("amicizia"), "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
                                    "visibile_a": [ERIC]}, headers=master), 201)["id"]
     sid = _ok(client.post(f"{L}/segreti", json={"legame_id": lid, "nota": "vero", "rivelato_a": [KELVIN]},
                           headers=master), 201)["id"]

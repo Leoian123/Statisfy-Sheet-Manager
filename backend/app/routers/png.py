@@ -345,7 +345,7 @@ class LegameDaCreare(BaseModel):
     model_config = ConfigDict(extra="forbid")
     da: Chiave
     a: Chiave
-    tipo: str = Field(max_length=40)
+    tipo_id: int = Field(gt=0, lt=2 ** 62)  # D519: un tipo di legame del catalogo
     nota: str = Field("", max_length=300)
     reciproco: bool = False
     visibile_a: list[int] = Field(default_factory=list, max_length=50)
@@ -373,7 +373,7 @@ def vocabolario(db: Session = Depends(get_db)):
     """D496: in una chiamata i valori che `POST /api/png/in-blocco` accetta, per chi scrive la richiesta (un assistente):
     gli strati del generatore (anche per id, D515), i tipi di legame, le organizzazioni con i ranghi, i possedimenti, i PG e i nodi già
     nella mappa del Master (PNG e persone), ognuno con la sua chiave."""
-    from .legami import Ctx, tipi_out
+    from .legami import Ctx
     from .. import organizzazioni as OR
     cat = _cat(db)
     ctx = Ctx(db)
@@ -387,7 +387,7 @@ def vocabolario(db: Session = Depends(get_db)):
                       "razze": [{"chiave": k, "razza_id": cat.razze_id.get(k)} for k in sorted(cat.razze)],
                       "regni": [{"chiave": k, "regno_id": (v or {}).get("id")}
                                 for k, v in sorted((cat.regni.dati or {}).items())]},
-        "tipi_legame": [{"tipo": t["key"], "nome": t["label"]} for t in tipi_out(ctx.tipi) if not t["nascosto"]],
+        "tipi_legame": [{"tipo_id": t["id"], "nome": t["nome"]} for t in ctx.tipi.values() if not t["archiviata"]],
         "organizzazioni": [{"organizzazione_id": r.voce_id, "key": f"org:{r.voce_id}", "nome": r.voce.nome,
                             "ranghi": [{"rango_id": g["id"], "nome": g["nome"]} for g in OR.per_api(db, r).get("ranghi", [])]}
                            for r in OR.tutte(db, archiviate=False)],

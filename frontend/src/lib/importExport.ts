@@ -9,6 +9,7 @@ const TIPI: Record<string, string> = {
   regno: "Organizzazione", forma_governo: "Forma di governo", tipo_possedimento: "Tipo di possedimento",
   tipo_relazione: "Tipo di relazione", legge_successione: "Legge di successione", misura: "Misura", piano: "Piano",
   tipo_organizzazione: "Tipo di organizzazione", scala_reputazione: "Scala di reputazione",
+  tipo_legame: "Tipo di legame",
 };
 
 /** Il nome mostrato di un tipo di voce, con il sottotipo delle abilità: «Abilità (attiva)». */

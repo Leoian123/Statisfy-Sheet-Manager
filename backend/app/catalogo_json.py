@@ -72,7 +72,7 @@ TIPI_FUORI = ("regno",)
 # tipo di organizzazione.
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
-          "scala_reputazione", "calendario", "preset")
+          "scala_reputazione", "calendario", "preset", "tipo_legame")
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -118,7 +118,7 @@ CATALOGO = frozenset((*TIPATE, *SATELLITI, *ALTRE))
 FUORI = frozenset((
     "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "characters", "npcs", "issues", "forge_entries", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
-    "mappa_persone", "legami_impostazioni", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
+    "mappa_persone", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
     "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "consegna", "insight", "pg_titolo", "roll_titolo", "roll_oggetto", "roll_rettifica", "offerta", "offerta_voce",
     "pg_talento", "devozione", "roll_talento", "pg_classe", "dono_statistica",

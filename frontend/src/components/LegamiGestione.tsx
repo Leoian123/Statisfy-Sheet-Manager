@@ -1,6 +1,6 @@
 // Finestra del Master «Mappa dei legami» (area Master → Sessioni e regole): le piccole regole della mappa senza
-// toccare il codice. Tipi di legame (nome, colore, ordine, nascosti, propri), chi vede i legami nuovi e cosa aspetta
-// il Master nella mappa. Ogni risposta del server è lo stato intero: si sostituisce e basta.
+// toccare il codice. Tipi di legame (voci del catalogo, D519: nome, colore, ordine, nascosti), chi vede i legami nuovi e
+// cosa aspetta il Master nella mappa. Ogni risposta del server è lo stato intero: si sostituisce e basta.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../api/client";
@@ -11,8 +11,6 @@ import { InlineError, Loading } from "./Status";
 import { Win } from "./Win";
 import { useToast } from "./Toast";
 import "../styles/gestione-legami.css";
-
-const TONI: [Tono, string][] = [["positivo", "Positivo"], ["neutro", "Neutro"], ["teso", "Teso"], ["negativo", "Ostile"]];
 
 const legami = (n: number) => `${n} ${n === 1 ? "legame" : "legami"}`;
 
@@ -38,7 +36,7 @@ export function LegamiWin() {
   async function aggiungi(e: React.FormEvent) {
     e.preventDefault();
     if (!nome.trim()) return;
-    if (await fai(() => gestioneApi.nuovoTipo({ label: nome.trim(), tono }))) setNome("");
+    if (await fai(() => gestioneApi.nuovoTipo({ nome: nome.trim(), tono }))) setNome("");
   }
 
   const testa = <Link className="btn ghost" to="/legami">Apri la mappa</Link>;
@@ -66,11 +64,11 @@ export function LegamiWin() {
 
       <div className="gl-tipi-h">
         <span className="label">Tipi di legame</span>
-        <span className="small muted">{st.tipi.filter((t) => !t.nascosto).length} disponibili</span>
+        <span className="small muted">{st.tipi.filter((t) => !t.archiviata).length} disponibili</span>
       </div>
       <ul className="gl-tipi scroll-y" style={{ "--scroll-max": "min(50vh, 420px)" } as React.CSSProperties}>
         {st.tipi.map((t, i) => (
-          <TipoRiga key={t.key} t={t} tutti={st.tipi} primo={i === 0} ultimo={i === st.tipi.length - 1} busy={busy} fai={fai} />
+          <TipoRiga key={t.id} t={t} tutti={st.tipi} toni={st.toni} primo={i === 0} ultimo={i === st.tipi.length - 1} busy={busy} fai={fai} />
         ))}
       </ul>
 
@@ -79,7 +77,7 @@ export function LegamiWin() {
                placeholder="Tipo nuovo, es. «Patto di sangue»" aria-label="Nome del tipo nuovo" />
         <select className="input gl-tono" value={tono} onChange={(e) => setTono(e.target.value as Tono)}
                 style={{ color: TONO_VAR[tono] }} aria-label="Colore della freccia">
-          {TONI.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          {st.toni.map((x) => <option key={x.tono} value={x.tono}>{x.nome}</option>)}
         </select>
         <button className="btn primary" type="submit" disabled={busy || !nome.trim()}>Aggiungi</button>
       </form>
@@ -88,62 +86,66 @@ export function LegamiWin() {
   );
 }
 
-function TipoRiga({ t, tutti, primo, ultimo, busy, fai }: {
-  t: TipoGestito; tutti: TipoGestito[]; primo: boolean; ultimo: boolean; busy: boolean;
+function TipoRiga({ t, tutti, toni, primo, ultimo, busy, fai }: {
+  t: TipoGestito; tutti: TipoGestito[]; toni: Impostazioni["toni"]; primo: boolean; ultimo: boolean; busy: boolean;
   fai: (fn: () => Promise<Impostazioni>) => Promise<Impostazioni | undefined>;
 }) {
-  const [label, setLabel] = useState(t.label);
+  const [label, setLabel] = useState(t.nome);
   const toast = useToast();
   const [elimina, setElimina] = useState(false);
-  const altri = tutti.filter((x) => x.key !== t.key);
-  const [dove, setDove] = useState(altri.find((x) => !x.nascosto && x.tono === t.tono)?.key ?? altri[0]?.key ?? "");
-  useEffect(() => setLabel(t.label), [t.label]);
+  // D519: i legami si spostano solo in un tipo sceglibile (non archiviato)
+  const altri = tutti.filter((x) => x.id !== t.id && !x.archiviata);
+  const [dove, setDove] = useState<number | null>(altri.find((x) => x.tono === t.tono)?.id ?? altri[0]?.id ?? null);
+  useEffect(() => setLabel(t.nome), [t.nome]);
   const usato = t.usati + t.segreti;
+  const iTono = toni.findIndex((x) => x.tono === t.tono);
+  const nomeTono = toni[iTono]?.nome ?? t.tono;
 
   function rinomina() {
     const v = label.trim();
-    if (!v || v === t.label) { setLabel(t.label); return; }
-    fai(() => gestioneApi.modificaTipo(t.key, { label: v })).then((r) => { if (!r) setLabel(t.label); else toast("LEGAMI", [`Tipo «${t.label}» → «${v}».`]); });
+    if (!v || v === t.nome) { setLabel(t.nome); return; }
+    fai(() => gestioneApi.modificaTipo(t.id, { nome: v })).then((r) => { if (!r) setLabel(t.nome); else toast("LEGAMI", [`Tipo «${t.nome}» → «${v}».`]); });
   }
 
   const uso = `${legami(t.usati)}${t.segreti ? ` · ${t.segreti} segreti` : ""}`;
   return (
-    <li className={`gl-tipo${t.nascosto ? " nascosto" : ""}`}>
+    <li className={`gl-tipo${t.archiviata ? " nascosto" : ""}`}>
       <div className="gl-tipo-r">
         <button className="gl-pallino" type="button" disabled={busy} style={{ background: TONO_VAR[t.tono] }}
-                title={`Colore: ${TONI.find(([k]) => k === t.tono)?.[1]} — clicca per cambiarlo`}
-                aria-label={`Colore di ${t.label}: ${TONI.find(([k]) => k === t.tono)?.[1]}. Cambia`}
-                onClick={() => fai(() => gestioneApi.modificaTipo(t.key, { tono: TONI[(TONI.findIndex(([k]) => k === t.tono) + 1) % TONI.length][0] }))} />
-        <input className="input gl-nome" value={label} maxLength={30} aria-label={`Nome del tipo ${t.label}`}
-               title={t.key === "mentore" ? "Si legge come una frase: «Kelvin → Mentore di → Eric»" : "Clicca per rinominare: cambia il nome in tutte le mappe"}
+                title={`Colore: ${nomeTono} — clicca per cambiarlo`}
+                aria-label={`Colore di ${t.nome}: ${nomeTono}. Cambia`}
+                onClick={() => fai(() => gestioneApi.modificaTipo(t.id, { tono: toni[(iTono + 1) % toni.length].tono }))} />
+        <input className="input gl-nome" value={label} maxLength={30} aria-label={`Nome del tipo ${t.nome}`}
+               title="Clicca per rinominare: cambia il nome in tutte le mappe. Si legge come una frase: «Kelvin → nome → Eric»"
                onChange={(e) => setLabel(e.target.value)} onBlur={rinomina}
-               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setLabel(t.label); }} />
+               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setLabel(t.nome); }} />
         <span className={`chip ${usato ? "muted" : ""} gl-uso`} title={usato ? `Usato da ${uso}` : "Ancora nessun legame di questo tipo"}>{t.usati}</span>
         <span className="gl-azioni">
           <button className="btn ghost icon" type="button" disabled={busy || primo} title="Sposta su"
-                  aria-label={`Sposta su ${t.label}`} onClick={() => fai(() => gestioneApi.modificaTipo(t.key, { sposta: -1 }))}>↑</button>
+                  aria-label={`Sposta su ${t.nome}`} onClick={() => fai(() => gestioneApi.modificaTipo(t.id, { sposta: -1 }))}>↑</button>
           <button className="btn ghost icon" type="button" disabled={busy || ultimo} title="Sposta giù"
-                  aria-label={`Sposta giù ${t.label}`} onClick={() => fai(() => gestioneApi.modificaTipo(t.key, { sposta: 1 }))}>↓</button>
-          <button className="btn ghost icon" type="button" disabled={busy} aria-pressed={t.nascosto}
-                  aria-label={t.nascosto ? `Rendi di nuovo sceglibile ${t.label}` : `Nascondi ${t.label}`}
-                  title={t.nascosto ? "Nascosto: clicca per rimetterlo fra le scelte" : "Nascondi: non si sceglie più per i legami nuovi, quelli che ci sono restano"}
-                  onClick={() => fai(() => gestioneApi.modificaTipo(t.key, { nascosto: !t.nascosto }))}>
-            {t.nascosto ? "◌" : "◉"}
+                  aria-label={`Sposta giù ${t.nome}`} onClick={() => fai(() => gestioneApi.modificaTipo(t.id, { sposta: 1 }))}>↓</button>
+          <button className="btn ghost icon" type="button" disabled={busy} aria-pressed={t.archiviata}
+                  aria-label={t.archiviata ? `Rendi di nuovo sceglibile ${t.nome}` : `Nascondi ${t.nome}`}
+                  title={t.archiviata ? "Nascosto: clicca per rimetterlo fra le scelte" : "Nascondi: non si sceglie più per i legami nuovi, quelli che ci sono restano"}
+                  onClick={() => fai(() => gestioneApi.modificaTipo(t.id, { archiviata: !t.archiviata }))}>
+            {t.archiviata ? "◌" : "◉"}
           </button>
-          {!t.base && (
-            <button className="btn ghost icon danger" type="button" disabled={busy} title="Elimina questo tipo" aria-label={`Elimina ${t.label}`}
-                    onClick={() => (usato ? setElimina((x) => !x) : fai(() => gestioneApi.eliminaTipo(t.key)))}>✕</button>
+          {usato > 0 && (
+            <button className="btn ghost icon danger" type="button" disabled={busy || !altri.length}
+                    title="Unisci a un altro tipo: i suoi legami passano all'altro, questo si nasconde" aria-label={`Unisci ${t.nome} a un altro tipo`}
+                    onClick={() => setElimina((x) => !x)}>⇄</button>
           )}
         </span>
       </div>
       {elimina && (
         <div className="gl-elimina">
           <span className="small">È usato da {uso}: spostali in</span>
-          <select className="input" value={dove} onChange={(e) => setDove(e.target.value)} aria-label="Tipo in cui spostarli">
-            {altri.map((x) => <option key={x.key} value={x.key}>{x.label}{x.nascosto ? " (nascosto)" : ""}</option>)}
+          <select className="input" value={dove ?? ""} onChange={(e) => setDove(Number(e.target.value))} aria-label="Tipo in cui spostarli">
+            {altri.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
           </select>
-          <button className="btn danger" type="button" disabled={busy || !dove}
-                  onClick={() => fai(() => gestioneApi.eliminaTipo(t.key, dove))}>Sposta ed elimina</button>
+          <button className="btn danger" type="button" disabled={busy || dove == null}
+                  onClick={() => dove != null && fai(() => gestioneApi.eliminaTipo(t.id, dove)).then((r) => { if (r) setElimina(false); })}>Sposta e unisci</button>
           <button className="btn ghost" type="button" onClick={() => setElimina(false)}>Annulla</button>
           <p className="hint">Se un legame diventa il doppione di un altro, si uniscono: la nota e il segreto passano a quello rimasto.</p>
         </div>

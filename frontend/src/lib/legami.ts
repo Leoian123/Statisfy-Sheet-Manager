@@ -1,5 +1,5 @@
 /* Mappa dei legami: funzioni pure (disposizione dei nodi, archi multipli, frasi, filtri). Nessuna chiamata al server. */
-import type { Legame, Mappa, Nodo, Tono, Visibilita } from "../api/legami";
+import type { Legame, Mappa, Nodo, TipoLegame, Tono, Visibilita } from "../api/legami";
 
 export interface Punto { x: number; y: number }
 
@@ -152,12 +152,14 @@ export function percorso(p: Punto, q: Punto, c: number, r = 26): { d: string; me
   return { d: `M${f(a.x)},${f(a.y)} Q${f(cx)},${f(cy)} ${f(b.x)},${f(b.y)}`, mezzo };
 }
 
+/** Il colore della freccia per ogni tono del motore (presentazione: il vocabolario lo manda il server). */
 export const TONO_VAR: Record<Tono, string> = {
   positivo: "var(--good)", neutro: "var(--mp)", teso: "var(--warn)", negativo: "var(--bad)",
 };
 
-export function tipoDi(m: Pick<Mappa, "tipi">, key: string | null | undefined) {
-  return m.tipi.find((t) => t.key === key) ?? { key: key ?? "", label: key ?? "", tono: "neutro" as Tono };
+/** D519: il tipo di legame per id; uno che la mappa non conosce si mostra come «?», neutro. */
+export function tipoDi(m: Pick<Mappa, "tipi">, id: number | null | undefined): TipoLegame {
+  return m.tipi.find((t) => t.id === id) ?? { id: id ?? 0, nome: "?", tono: "neutro", archiviata: false };
 }
 
 /** «Kelvin → Bram» oppure «Kelvin ↔ Bram». */

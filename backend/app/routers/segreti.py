@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ..auth import require_master
 from ..db import get_db
 from ..models import Legame, SegretoLegame, User
-from .legami import NOTA_MAX, Ctx, Tipo, ids, in_fila, nodo, now, pg_validi, testo, tipo_ok
+from .legami import NOTA_MAX, Ctx, TipoId, ids, in_fila, nodo, now, pg_validi, testo, tipo_ok
 
 router = APIRouter(prefix="/api/legami/segreti", tags=["segreti"], dependencies=[Depends(require_master)])
 
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/legami/segreti", tags=["segreti"], dependencies=
 class SegretoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     legame_id: int
-    tipo: Tipo | None = None   # None = stesso tipo della faccia visibile
+    tipo_id: TipoId | None = None   # None = stesso tipo della faccia visibile (D519: un tipo del catalogo)
     nota: str = Field("", max_length=NOTA_MAX)
     rivelato_a: list[int] = Field(default_factory=list, max_length=50)
     _n = field_validator("nota")(testo)
@@ -33,8 +33,8 @@ class SegretoIn(BaseModel):
 class SegretoPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int | None = None
-    tipo: Tipo | None = None
-    stesso_tipo: bool = False  # true = torna al tipo del legame (tipo None)
+    tipo_id: TipoId | None = None
+    stesso_tipo: bool = False  # true = torna al tipo del legame (tipo_id None)
     nota: str | None = Field(None, max_length=NOTA_MAX)
     rivelato_a: list[int] | None = Field(None, max_length=50)
 
@@ -61,10 +61,10 @@ def _out(ctx: Ctx, s: SegretoLegame) -> dict:
     if l is not None and ctx.esiste(l.da) and ctx.esiste(l.a):
         nome = lambda k: nodo(ctx, ctx.canon(k, None), None)["nome"]
         legame = {"id": l.id, "da": ctx.canon(l.da, None), "a": ctx.canon(l.a, None), "da_nome": nome(l.da),
-                  "a_nome": nome(l.a), "tipo": l.tipo, "nota": l.nota, "autore": ctx.pg[l.char_id].name if l.char_id in ctx.pg else "Master"}
+                  "a_nome": nome(l.a), "tipo_id": l.tipo_id, "nota": l.nota, "autore": ctx.pg[l.char_id].name if l.char_id in ctx.pg else "Master"}
     return {
         "id": s.id, "legame_id": s.legame_id, "legame": legame,
-        "tipo": s.tipo, "tipo_label": ctx.tipi[s.tipo]["label"] if s.tipo in ctx.tipi else None, "nota": s.nota,
+        "tipo_id": s.tipo_id, "tipo_nome": ctx.tipi[s.tipo_id]["nome"] if s.tipo_id in ctx.tipi else None, "nota": s.nota,
         "rivelato_a": [{"id": i, "nome": ctx.pg[i].name} for i in ctx.rivelati(s) if i in ctx.pg],
         "version": s.version, "created_at": s.created_at, "updated_at": s.updated_at,
     }
@@ -77,8 +77,8 @@ def _segreto(db: Session, sid: int) -> SegretoLegame:
     return s
 
 
-def _vuoto(tipo: str | None, nota: str, legame: Legame) -> bool:
-    return not nota and (tipo is None or tipo == legame.tipo)
+def _vuoto(tipo_id: int | None, nota: str, legame: Legame) -> bool:
+    return not nota and (tipo_id is None or tipo_id == legame.tipo_id)
 
 
 @router.get("")
@@ -109,12 +109,12 @@ def crea(data: SegretoIn, user: User = Depends(require_master), db: Session = De
         raise HTTPException(404, "Legame non trovato.")
     if db.scalar(select(SegretoLegame).where(SegretoLegame.legame_id == l.id)) is not None:
         raise HTTPException(409, "Questo legame ha già un segreto: modificalo.")
-    if _vuoto(data.tipo, data.nota, l):
+    if _vuoto(data.tipo_id, data.nota, l):
         raise HTTPException(422, "Un segreto dice qualcosa di diverso: scegli un altro tipo o scrivi una nota.")
     ctx = Ctx(db)
-    if data.tipo is not None:
-        tipo_ok(ctx.tipi, data.tipo)
-    s = SegretoLegame(legame_id=l.id, tipo=data.tipo, nota=data.nota, created_at=now(), updated_at=now())
+    if data.tipo_id is not None:
+        tipo_ok(ctx.tipi, data.tipo_id)
+    s = SegretoLegame(legame_id=l.id, tipo_id=data.tipo_id, nota=data.nota, created_at=now(), updated_at=now())
     db.add(s)
     db.flush()
     ctx.rivela_a(s, pg_validi(ctx, data.rivelato_a))
@@ -130,12 +130,12 @@ def modifica(sid: int, data: SegretoPatch, user: User = Depends(require_master),
         raise HTTPException(409, "Questo segreto è stato cambiato altrove: ricarica.")
     l = db.get(Legame, s.legame_id)
     if data.stesso_tipo:
-        s.tipo = None
-    elif data.tipo is not None:
-        s.tipo = tipo_ok(Ctx(db).tipi, data.tipo, gia=s.tipo)
+        s.tipo_id = None
+    elif data.tipo_id is not None:
+        s.tipo_id = tipo_ok(Ctx(db).tipi, data.tipo_id, gia=s.tipo_id)
     if data.nota is not None:
         s.nota = data.nota
-    if l is not None and _vuoto(s.tipo, s.nota, l):
+    if l is not None and _vuoto(s.tipo_id, s.nota, l):
         raise HTTPException(422, "Un segreto dice qualcosa di diverso: per toglierlo usa DELETE.")
     if data.rivelato_a is not None:
         ctx = Ctx(db)

@@ -2,14 +2,16 @@
 // Chi vede cosa lo decide il server: qui solo tipi e chiamate.
 import { request } from "./client";
 
-export type Tono = "positivo" | "neutro" | "teso" | "negativo";
+/** D519: il tono di un tipo di legame (il colore della freccia). L'elenco chiuso lo manda il server (`Impostazioni.toni`). */
+export type Tono = string;
 /** D370: un legame lo vedono l'autore e il Master («nessuno») o, in più, i PG a cui il Master l'ha rivelato («alcuni»). */
 export type Visibilita = "nessuno" | "alcuni";
 /** D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame. */
 export type TipoNodo = "pg" | "png" | "persona" | "org" | "pos";
 
-/** `nascosto`: il Master l'ha tolto dalla scelta per i legami nuovi (quelli esistenti lo tengono). */
-export interface TipoLegame { key: string; label: string; tono: Tono; nascosto?: boolean }
+/** D519: un tipo di legame è una voce del catalogo. `archiviata`: il Master l'ha nascosto, non si sceglie per i legami
+ *  nuovi (quelli esistenti lo tengono). */
+export interface TipoLegame { id: number; nome: string; tono: Tono; archiviata: boolean }
 
 export interface Nodo {
   key: string;            // "pg:3", "png:12", "per:5"
@@ -29,13 +31,13 @@ export interface Nodo {
 }
 
 /** Verità dietro un legame. `rivelato_a` c'è solo per il Master. */
-export interface Segreto { id: number; legame_id: number; tipo: string | null; nota: string; rivelato_a?: number[]; version: number }
+export interface Segreto { id: number; legame_id: number; tipo_id: number | null; nota: string; rivelato_a?: number[]; version: number }
 
 export interface Legame {
   id: number;
   da: string;
   a: string;
-  tipo: string;
+  tipo_id: number;
   nota: string;
   reciproco: boolean;
   char_id: number | null;   // null = del Master
@@ -57,6 +59,8 @@ export interface Mappa {
   pg: number | null;
   anteprima: boolean;
   tipi: TipoLegame[];
+  /** D519: i toni dei tipi di legame con il loro nome (vocabolario chiuso del motore). */
+  toni: { tono: Tono; nome: string }[];
   nodi: Nodo[];
   legami: Legame[];
   scelte: Scelta[];
@@ -72,7 +76,7 @@ export interface LegameIn {
   char_id?: number | null;
   da: string;
   a: string;
-  tipo: string;
+  tipo_id: number;
   nota: string;
   reciproco: boolean;
   /** Solo Master: i giocatori non scelgono chi vede i loro legami. */
@@ -80,7 +84,7 @@ export interface LegameIn {
   visibile_a?: number[];
 }
 
-export interface SegretoIn { legame_id: number; tipo: string | null; nota: string; rivelato_a: number[] }
+export interface SegretoIn { legame_id: number; tipo_id: number | null; nota: string; rivelato_a: number[] }
 
 const q = (o: Record<string, number | null | undefined>) => {
   const s = Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
@@ -106,15 +110,17 @@ export const legamiApi = {
 
 export const segretiApi = {
   crea: (d: SegretoIn) => request<Segreto>("POST", "/legami/segreti", d),
-  modifica: (id: number, d: { tipo?: string | null; stesso_tipo?: boolean; nota?: string; rivelato_a?: number[]; version?: number }) =>
+  modifica: (id: number, d: { tipo_id?: number | null; stesso_tipo?: boolean; nota?: string; rivelato_a?: number[]; version?: number }) =>
     request<Segreto>("PATCH", `/legami/segreti/${id}`, d),
   elimina: (id: number) => request<void>("DELETE", `/legami/segreti/${id}`),
 };
 
 /** Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): i tipi di legame e un riepilogo. */
-export interface TipoGestito extends TipoLegame { base: boolean; usati: number; segreti: number }
+export interface TipoGestito extends TipoLegame { usati: number; segreti: number }
 export interface Impostazioni {
   tipi: TipoGestito[];
+  /** D519: i toni fra cui scegliere (vocabolario chiuso del motore), con il nome da mostrare. */
+  toni: Mappa["toni"];
   riepilogo: {
     legami: number; legami_giocatori: number; legami_giocatori_privati: number;
     persone_da_collegare: number; segreti: number; segreti_rivelati: number;
@@ -124,9 +130,10 @@ export interface Impostazioni {
 const IMP = "/legami/impostazioni";
 export const gestioneApi = {
   leggi: () => request<Impostazioni>("GET", IMP),
-  nuovoTipo: (d: { label: string; tono: Tono }) => request<Impostazioni>("POST", `${IMP}/tipi`, d),
-  modificaTipo: (key: string, d: { label?: string; tono?: Tono; nascosto?: boolean; sposta?: -1 | 1 }) =>
-    request<Impostazioni>("PATCH", `${IMP}/tipi/${encodeURIComponent(key)}`, d),
-  eliminaTipo: (key: string, spostaIn?: string) =>
-    request<Impostazioni>("DELETE", `${IMP}/tipi/${encodeURIComponent(key)}${spostaIn ? `?sposta_in=${encodeURIComponent(spostaIn)}` : ""}`),
+  nuovoTipo: (d: { nome: string; tono: Tono }) => request<Impostazioni>("POST", `${IMP}/tipi`, d),
+  modificaTipo: (id: number, d: { nome?: string; tono?: Tono; archiviata?: boolean; sposta?: -1 | 1 }) =>
+    request<Impostazioni>("PATCH", `${IMP}/tipi/${id}`, d),
+  /** Toglie un tipo: la voce si archivia; se è in uso, i suoi legami passano a `spostaIn`. */
+  eliminaTipo: (id: number, spostaIn?: number) =>
+    request<Impostazioni>("DELETE", `${IMP}/tipi/${id}${spostaIn != null ? `?sposta_in=${spostaIn}` : ""}`),
 };

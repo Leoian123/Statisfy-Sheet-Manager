@@ -1898,6 +1898,42 @@ e tabelle) e D515 (le parole chiuse del generatore dei PNG).
 
 ---
 
+## D519 — I tipi di legame della mappa sono voci del catalogo
+
+L'utente (10/12) ha chiesto di cominciare il tema T3 della mappa A001
+([A001_mappa_strutture_dati.md](../artefatti/A001_mappa_strutture_dati.md), «Riferimenti per stringa o senza FK») dai
+tipi di legame della mappa. Viene da D1 (riferimenti solo per id), D6 (catalogo aperto), D112 (nessun comportamento
+per nome) e dal precedente del tipo di relazione fra regni (D296), che è già una voce del catalogo.
+
+**Prima.** Gli 11 tipi di partenza stavano nel codice (`TIPI_BASE`, `routers/legami.py`); le modifiche del Master
+(nome, tono, nascosto, ordine, tipi propri) in un JSON (`legami_impostazioni.tipi`); legami e segreti indicavano il
+tipo con una chiave di testo («amicizia»). I tipi di partenza non si potevano eliminare, gli altri sì.
+
+**Ora** (revisione 0129):
+- `voce.tipo` ammette `tipo_legame`. La tabella `tipo_legame` porta `tono` e `ordine`; il nome della voce è
+  l'etichetta della freccia. `legame.tipo_id` e `segreto_legame.tipo_id` indicano il tipo per id, con la chiave
+  esterna. `legami_impostazioni` si toglie.
+- Scelte dell'utente (10/12):
+  - **un tipo nascosto è una voce archiviata**, non un campo a parte;
+  - **il tono resta un vocabolario chiuso del motore**: `models._TONI_LEGAME`, con il CHECK. Il server manda i toni
+    con il loro nome (`toni` nelle risposte della mappa e della gestione); il frontend tiene solo il colore di ogni
+    tono;
+  - **i legami salvati si convertono**: ogni tipo che c'era diventa una voce, e legami e segreti prendono il suo id.
+    È lo stesso tipo, non una fusione di nomi simili (D59). Una chiave che nessun elenco conosceva diventa una voce
+    con quel nome e tono neutro.
+- Nessun tipo è speciale (D112): i tipi di partenza si rinominano, si nascondono e si uniscono come gli altri. Le voci
+  non si cancellano (app/catalogo.py), quindi «elimina» diventa **unisci**: i legami e i segreti passano a un altro
+  tipo (`sposta_in`, con le regole dei doppioni di prima) e il tipo si archivia. Un tipo che nessuno usa si archivia
+  e basta. Almeno un tipo resta disponibile.
+- Il seme: i tipi di partenza li semina la revisione su un DB con utenti, e il seed dell'app su un DB nuovo
+  (`tipi_legame.assicura_seed`, per ultimo, così gli id delle altre voci del seme non cambiano). Sono nel file del
+  seme del catalogo e viaggiano nell'import/export come le altre voci.
+- La creazione in blocco (`POST /api/png/in-blocco`) e il suo vocabolario usano `tipo_id`.
+- Modulo: `app/tipi_legame.py`. Test: `test_d519_tipi_legame.py` (anche la conversione avanti e indietro),
+  `test_legami_gestione.py`, `test_legami.py`, `test_crea_in_blocco.py`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

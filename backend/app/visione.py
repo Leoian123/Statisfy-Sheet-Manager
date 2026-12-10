@@ -152,7 +152,8 @@ def _nome(db: Session, x) -> str:
         voce = db.get(Voce, x.status_id)
         return x.etichetta or (voce.nome if voce else f"status {x.id}")
     if isinstance(x, Legame):
-        return f"{_nodo(db, x.da)} → {_nodo(db, x.a)} ({x.tipo})"
+        tipo = db.get(Voce, x.tipo_id)  # D519: il tipo del catalogo, per id
+        return f"{_nodo(db, x.da)} → {_nodo(db, x.a)} ({tipo.nome if tipo else x.tipo_id})"
     if isinstance(x, SegretoLegame):
         l = db.get(Legame, x.legame_id)
         return f"segreto di {_nome(db, l)}" if l is not None else f"segreto del legame {x.legame_id}"

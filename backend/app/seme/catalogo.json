@@ -25310,6 +25310,149 @@
    "stato": "definita",
    "x_ciclo": null,
    "alias": []
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Alleanza",
+   "id": 805,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "positivo",
+    "ordine": 3
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Amicizia",
+   "id": 804,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "positivo",
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Amore",
+   "id": 803,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "positivo",
+    "ordine": 1
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Conoscenza",
+   "id": 807,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "neutro",
+    "ordine": 5
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Debito / favore",
+   "id": 809,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "teso",
+    "ordine": 7
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Famiglia",
+   "id": 802,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "positivo",
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Lavoro",
+   "id": 808,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "neutro",
+    "ordine": 6
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Mentore di",
+   "id": 806,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "positivo",
+    "ordine": 4
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Ostilità",
+   "id": 811,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "negativo",
+    "ordine": 9
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Paura",
+   "id": 812,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "negativo",
+    "ordine": 10
+   }
+  },
+  {
+   "tipo": "tipo_legame",
+   "nome": "Rivalità",
+   "id": 810,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "tono": "teso",
+    "ordine": 8
+   }
   }
  ],
  "combinazioni_status": []

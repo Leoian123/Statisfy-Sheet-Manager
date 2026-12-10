@@ -20,10 +20,14 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D380 (revisione 0086): un calendario, una lettura dell'orologio della campagna
               "calendario",
               # D515 (revisione 0126): un preset dei PNG e uno spunto narrativo che i preset pescano per id
-              "preset", "spunto")
+              "preset", "spunto",
+              # D519 (revisione 0129): il tipo di un legame della mappa (famiglia, rivalità…), per id
+              "tipo_legame")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
+# D519 (revisione 0129): il tono di un tipo di legame, cioè il colore della sua freccia nella mappa
+_TONI_LEGAME = ("positivo", "neutro", "teso", "negativo")
 _TIPI_DECISIONE = ("combinazione_status", "evoluzione", "variante", "specializzazione", "voce_catalogo", "miracolo",
                    "class_up", "incantesimo", "missione", "evento", "routine", "ramo")  # D6, D13 (revisione 0053): anche
 # la proposta di un incantesimo; D254 (revisione 0060): la missione che un giocatore propone; D383 (revisione 0088):
@@ -442,7 +446,7 @@ class Legame(Base):
     autore_id: Mapped[int] = mapped_column(Integer)
     da: Mapped[str] = mapped_column(String(30))
     a: Mapped[str] = mapped_column(String(30))
-    tipo: Mapped[str] = mapped_column(String(20))
+    tipo_id: Mapped[int] = mapped_column(ForeignKey("tipo_legame.voce_id"), index=True)  # D519: un tipo del catalogo
     nota: Mapped[str] = mapped_column(Text, default="")
     reciproco: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[str] = mapped_column(String(40), default="")
@@ -457,7 +461,9 @@ class SegretoLegame(Base):
     __tablename__ = "segreti_legami"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     legame_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)   # Legame.id, senza FK
-    tipo: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)  # None = stesso tipo del legame
+    # D519: il tipo vero, un tipo del catalogo; None = lo stesso tipo del legame
+    tipo_id: Mapped[int | None] = mapped_column(ForeignKey("tipo_legame.voce_id"), nullable=True, index=True,
+                                                default=None)
     nota: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[str] = mapped_column(String(40), default="")
     updated_at: Mapped[str] = mapped_column(String(40), default="")
@@ -491,15 +497,17 @@ class MappaPersona(Base):
     __mapper_args__ = {"version_id_col": version}
 
 
-class LegamiImpostazioni(Base):
-    """Le piccole regole della mappa dei legami decise dal Master (una riga sola, id 1): i tipi di legame
-    ([{key, label, tono, nascosto}], in ordine; i tipi di base mancanti si aggiungono in coda). Chi vede i legami nuovi
-    non è più un'impostazione (D370, revisione 0080): nascono visibili solo all'autore e al Master."""
-    __tablename__ = "legami_impostazioni"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    tipi: Mapped[list] = mapped_column(JSON, default=list)
-    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    __mapper_args__ = {"version_id_col": version}
+class TipoLegame(Base):
+    """**Un tipo di legame della mappa** (D519, revisione 0129): una voce del catalogo (famiglia, rivalità, «Mentore
+    di»…), come il tipo di relazione fra regni. Il nome è l'etichetta della freccia; `tono` ne dà il colore (vocabolario
+    chiuso del motore, `_TONI_LEGAME`); `ordine` è il posto nell'elenco. Un tipo nascosto dal Master è una voce
+    archiviata: non si sceglie per i legami nuovi, quelli che ci sono lo tengono."""
+    __tablename__ = "tipo_legame"
+    __table_args__ = (CheckConstraint(_in("tono", _TONI_LEGAME), name="tono"),)
+    voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
+    tono: Mapped[str] = mapped_column(String(10), nullable=False, default="neutro", server_default="neutro")
+    ordine: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    voce: Mapped["Voce"] = relationship(lazy="joined")
 
 
 

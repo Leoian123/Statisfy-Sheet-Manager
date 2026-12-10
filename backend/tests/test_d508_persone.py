@@ -12,7 +12,7 @@ from app import risorse
 from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import CreaturaIstanza, Npc, PgAbilita, StatusIstanza, Visione
-from conftest import dai_abilita
+from conftest import dai_abilita, tipo_legame
 from test_forge import save
 from test_regni import citta
 
@@ -82,7 +82,7 @@ def _nome_nella_mappa(client, h, nid, **q) -> str:
 
 def test_alias_visibili_per_visione_e_in_ordine(client, master, p1):
     nid = _png("Merren")
-    _ok(client.post("/api/legami", json={"da": f"png:{nid}", "a": f"pg:{KELVIN}", "tipo": "amicizia",
+    _ok(client.post("/api/legami", json={"da": f"png:{nid}", "a": f"pg:{KELVIN}", "tipo_id": tipo_legame("amicizia"),
                                          "visibilita": "alcuni", "visibile_a": [KELVIN]}, headers=master), 201)
     merrow = _ok(client.post(f"/api/png/schede/{nid}/alias", json={"nome": "Merrow"}, headers=master), 201)["alias"]
     assert client.post(f"/api/png/schede/{nid}/alias", json={"nome": "merrow"}, headers=master).status_code == 422

@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D519**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D520**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -532,3 +532,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D516 | Il nome del mondo è un dato della campagna | [game design](DECISIONI_GAME_DESIGN.md) + D516-T ([tecniche](DECISIONI_TECNICHE.md)) |
 | D517 | I dati che si perdevano: B3 e B6 della mappa delle strutture dati | [tecniche](DECISIONI_TECNICHE.md) |
 | D518 | I dati che si perdevano: B4 e B5 della mappa delle strutture dati | [tecniche](DECISIONI_TECNICHE.md) |
+| D519 | I tipi di legame della mappa sono voci del catalogo | [tecniche](DECISIONI_TECNICHE.md) |

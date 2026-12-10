@@ -29,33 +29,19 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from .. import accesso, classi
+from .. import tipi_legame as TL
 from .. import regni as RG
 from .. import visione as V
 from ..auth import current_user
 from ..db import get_db
-from ..models import (Character, Legame, Possedimento, Regno, Voce, LegamiImpostazioni, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
+from ..models import (Character, Legame, Possedimento, Regno, Voce, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
                       Visione)
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/legami", tags=["legami"])
 
-# Tipi di base: tipo → (etichetta, tono). Il tono dà il colore della freccia. Il Master li rinomina, li nasconde e ne
-# aggiunge altri dalla finestra «Mappa dei legami» (LegamiImpostazioni, routers/legami_gestione.py).
-TIPI_BASE: dict[str, tuple[str, str]] = {
-    "famiglia": ("Famiglia", "positivo"),
-    "amore": ("Amore", "positivo"),
-    "amicizia": ("Amicizia", "positivo"),
-    "alleanza": ("Alleanza", "positivo"),
-    "mentore": ("Mentore di", "positivo"),  # da → a: «da» fa da mentore ad «a» (si legge «Kelvin → Mentore di → Eric»)
-    "conoscenza": ("Conoscenza", "neutro"),
-    "lavoro": ("Lavoro", "neutro"),
-    "debito": ("Debito / favore", "teso"),
-    "rivalita": ("Rivalità", "teso"),
-    "ostilita": ("Ostilità", "negativo"),
-    "paura": ("Paura", "negativo"),
-}
-TONI = ("positivo", "neutro", "teso", "negativo")
-Tipo = Annotated[str, Field(pattern=r"^[a-z0-9_]{1,20}$")]   # chiave di un tipo: esistenza e «nascosto» li controlla tipo_ok
+# D519: i tipi di legame sono voci del catalogo (`tipo_legame`, app/tipi_legame.py), indicate per id.
+TipoId = Annotated[int, Field(gt=0, lt=2 ** 62)]
 Visibilita = Literal["nessuno", "alcuni"]  # D370: niente «tutti»
 
 MAX_LEGAMI_PG = 200      # per mappa di un PG
@@ -98,39 +84,12 @@ def ids(v: list[int]) -> list[int]:
     return sorted({i for i in v if isinstance(i, int) and 0 < i < 2 ** 62})
 
 
-def impostazioni(db: Session) -> LegamiImpostazioni:
-    """La riga delle impostazioni; se non c'è ancora, quella predefinita (non salvata)."""
-    return db.get(LegamiImpostazioni, 1) or LegamiImpostazioni(id=1, tipi=[])
-
-
-def tipi(db: Session, imp: LegamiImpostazioni | None = None) -> dict[str, dict]:
-    """Tipi di legame in ordine: {key: {label, tono, nascosto, base}}. Le voci salvate dal Master prima, poi i tipi di
-    base che non ha ancora toccato. Voci rovinate si saltano."""
-    imp = imp or impostazioni(db)
-    out: dict[str, dict] = {}
-    for t in imp.tipi or []:
-        if not isinstance(t, dict):
-            continue
-        k, label, tono = t.get("key"), t.get("label"), t.get("tono")
-        if not isinstance(k, str) or not re.fullmatch(r"[a-z0-9_]{1,20}", k, re.ASCII) or k in out:
-            continue
-        if not isinstance(label, str) or not label.strip() or tono not in TONI:
-            continue
-        out[k] = {"label": label[:30], "tono": tono, "nascosto": bool(t.get("nascosto")), "base": k in TIPI_BASE}
-    for k, (label, tono) in TIPI_BASE.items():
-        out.setdefault(k, {"label": label, "tono": tono, "nascosto": False, "base": True})
-    return out
-
-
-def tipi_out(t: dict[str, dict]) -> list[dict]:
-    return [{"key": k, "label": v["label"], "tono": v["tono"], "nascosto": v["nascosto"]} for k, v in t.items()]
-
-
-def tipo_ok(t: dict[str, dict], key: str, gia: str | None = None) -> str:
-    """Un tipo nuovo per un legame o un segreto: deve esistere e non essere nascosto (salvo che fosse già quello)."""
-    if key not in t or (t[key]["nascosto"] and key != gia):
-        raise HTTPException(422, "Tipo di legame sconosciuto o nascosto dal Master.")
-    return key
+def tipo_ok(t: dict[int, dict], tid: int, gia: int | None = None) -> int:
+    """Un tipo per un legame o un segreto (D519): esiste e non è nascosto, salvo che fosse già quello."""
+    try:
+        return TL.ok(t, tid, gia)
+    except TL.TipoNonValido as ex:
+        raise HTTPException(422, str(ex)) from None
 
 
 _SOLO_MASTER_VIS = "Chi vede un legame lo decide il Master."
@@ -142,7 +101,7 @@ class LegameIn(BaseModel):
     char_id: int | None = None      # giocatore: il PG nella cui mappa scrive (obbligatorio); Master: facoltativo
     da: str = Field(max_length=30)
     a: str = Field(max_length=30)
-    tipo: Tipo
+    tipo_id: TipoId
     nota: str = Field("", max_length=NOTA_MAX)
     reciproco: bool = False
     visibilita: Visibilita | None = None          # solo Master; un legame nasce "nessuno" (D370)
@@ -160,7 +119,7 @@ class LegamePatch(BaseModel):
     version: int | None = None
     da: str | None = Field(None, max_length=30)
     a: str | None = Field(None, max_length=30)
-    tipo: Tipo | None = None
+    tipo_id: TipoId | None = None
     nota: str | None = Field(None, max_length=NOTA_MAX)
     reciproco: bool | None = None
     visibilita: Visibilita | None = None          # solo Master
@@ -240,8 +199,7 @@ class Ctx:
         self._nomi: dict = {}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
         self.segreti = {s.legame_id: s for s in db.scalars(select(SegretoLegame))}
-        self.imp = impostazioni(db)
-        self.tipi = tipi(db, self.imp)
+        self.tipi = TL.tipi(db)
 
     def lettore(self, viewer: int) -> V.Lettore:
         """La visione del PG che guarda (D373), letta una volta."""
@@ -383,7 +341,7 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
 
 
 def segreto_out(ctx: Ctx, s: SegretoLegame, master: bool) -> dict:
-    out = {"id": s.id, "legame_id": s.legame_id, "tipo": s.tipo, "nota": s.nota, "version": s.version}
+    out = {"id": s.id, "legame_id": s.legame_id, "tipo_id": s.tipo_id, "nota": s.nota, "version": s.version}
     if master:
         out["rivelato_a"] = ctx.rivelati(s)
     return out
@@ -393,7 +351,7 @@ def legame_out(ctx: Ctx, l: Legame, viewer: int | None, user: User) -> dict:
     autore = ctx.pg[l.char_id].name if l.char_id in ctx.pg else "Master"
     master = user.role == "master" and viewer is None
     out = {
-        "id": l.id, "da": ctx.canon(l.da, viewer), "a": ctx.canon(l.a, viewer), "tipo": l.tipo, "nota": l.nota,
+        "id": l.id, "da": ctx.canon(l.da, viewer), "a": ctx.canon(l.a, viewer), "tipo_id": l.tipo_id, "nota": l.nota,
         "reciproco": l.reciproco, "char_id": l.char_id, "autore": autore,
         "mio": master or (l.char_id is not None and l.char_id == viewer),
         "visibilita": "nessuno", "visibile_a": [],
@@ -457,7 +415,7 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
         "vista": "master" if viewer is None else "giocatore",
         "pg": viewer,
         "anteprima": anteprima,
-        "tipi": tipi_out(ctx.tipi),
+        "tipi": TL.per_api(ctx.tipi), "toni": TL.toni_api(),
         "nodi": nodi,
         "legami": out_l,
         "scelte": scelte_out,
@@ -510,9 +468,9 @@ def pg_validi(ctx: Ctx, lista: list[int]) -> list[int]:
     return [i for i in lista if i in ctx.pg]
 
 
-def _uguale(ctx: Ctx, autore: int | None, da: str, a: str, tipo: str, escludi: int | None = None) -> bool:
+def _uguale(ctx: Ctx, autore: int | None, da: str, a: str, tipo_id: int, escludi: int | None = None) -> bool:
     for l in ctx.legami:
-        if l.id != escludi and l.char_id == autore and l.tipo == tipo and {l.da, l.a} == {da, a}:
+        if l.id != escludi and l.char_id == autore and l.tipo_id == tipo_id and {l.da, l.a} == {da, a}:
             return True
     return False
 
@@ -586,7 +544,7 @@ def mappa(char_id: int | None = Query(None), come: int | None = Query(None),
     if char_id is None:
         mine = [c.id for c in ctx.pg.values() if accesso.e_suo(user, c)]
         if not mine:
-            return {"vista": "giocatore", "pg": None, "anteprima": False, "tipi": tipi_out(ctx.tipi), "nodi": [], "legami": [],
+            return {"vista": "giocatore", "pg": None, "anteprima": False, "tipi": TL.per_api(ctx.tipi), "toni": TL.toni_api(), "nodi": [], "legami": [],
                     "scelte": [], "pg_tutti": [], "png_tutti": [], "da_collegare": [], "chiave_disposizione": "",
                     "disposizione": {}}
         char_id = mine[0]
@@ -624,13 +582,13 @@ def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depen
     autore = scrittore(db, user, data.char_id)
     ctx = Ctx(db)
     da, a = controlla_capi(ctx, autore, data.da, data.a)
-    tipo_ok(ctx.tipi, data.tipo)
+    tipo_ok(ctx.tipi, data.tipo_id)
     quanti = sum(1 for l in ctx.legami if l.char_id == autore)
     if quanti >= (MAX_LEGAMI_MASTER if autore is None else MAX_LEGAMI_PG):
         raise HTTPException(422, "La mappa è piena: togli qualche legame vecchio prima di aggiungerne.")
-    if _uguale(ctx, autore, da, a, data.tipo):
+    if _uguale(ctx, autore, da, a, data.tipo_id):
         raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
-    l = Legame(char_id=autore, autore_id=user.id, da=da, a=a, tipo=data.tipo, nota=data.nota, reciproco=data.reciproco,
+    l = Legame(char_id=autore, autore_id=user.id, da=da, a=a, tipo_id=data.tipo_id, nota=data.nota, reciproco=data.reciproco,
                created_at=now(), updated_at=now())
     db.add(l)
     db.flush()
@@ -663,9 +621,9 @@ def modifica(legame_id: int, data: LegamePatch, user: User = Depends(current_use
     autore = l.char_id
     if data.da is not None or data.a is not None:
         l.da, l.a = controlla_capi(ctx, autore, data.da if data.da is not None else l.da, data.a if data.a is not None else l.a)
-    if data.tipo is not None:
-        l.tipo = tipo_ok(ctx.tipi, data.tipo, gia=l.tipo)
-    if _uguale(ctx, autore, l.da, l.a, l.tipo, escludi=l.id):
+    if data.tipo_id is not None:
+        l.tipo_id = tipo_ok(ctx.tipi, data.tipo_id, gia=l.tipo_id)
+    if _uguale(ctx, autore, l.da, l.a, l.tipo_id, escludi=l.id):
         raise HTTPException(409, "Questo legame c'è già: modificalo invece di aggiungerne un altro.")
     if data.nota is not None:
         l.nota = data.nota

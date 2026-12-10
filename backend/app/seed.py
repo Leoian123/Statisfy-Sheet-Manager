@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, tipi_legame, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -326,6 +326,8 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # D515 (revisione 0126): i preset dei PNG, gli spunti, «Metropoli», «Forgia». Per ultimo, come nei DB migrati
     from . import preset
     preset.assicura_seed(db)
+    # D519 (revisione 0129): i tipi di legame della mappa. Per ultimo, come nei DB migrati
+    tipi_legame.assicura_seed(db)
     db.commit()
 
 

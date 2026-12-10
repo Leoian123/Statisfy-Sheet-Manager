@@ -711,3 +711,16 @@ def status_per_nome(voc: dict) -> dict:
     rinati hanno id nuovi."""
     return {**voc, "status": {v["nome"]: {k: x for k, x in v.items() if k not in ("id", "nome", "alias", "abbozzo")}
                               for v in voc["status"].values()}}
+
+
+def tipo_legame(chiave: str) -> int:
+    """D519: l'id di un tipo di legame di partenza dalla chiave che aveva prima della revisione 0129 («amicizia»): il
+    nome viene dal seme della revisione, il solo elenco dei tipi di partenza."""
+    from sqlalchemy import select
+    from app import tipi_legame as TL
+    from app.catalogo import norm
+    from app.db import SessionLocal
+    from app.models import Voce
+    nome = TL._revisione_0129().BASE[chiave][0]
+    with SessionLocal() as db:
+        return db.scalar(select(Voce.id).where(Voce.tipo == TL.TIPO, Voce.nome_norm == norm(nome)))

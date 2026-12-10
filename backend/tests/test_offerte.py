@@ -3,6 +3,7 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import OggettoIstanza, Voce
+from conftest import tipo_legame
 
 KELVIN, ERIC = 1, 2
 O = "/api/offerte"
@@ -99,7 +100,7 @@ def test_tutto_o_niente_e_permessi(client, master, p1, p2):
 
 def test_offrire_a_un_png_lo_decide_il_master(client, master, p1):
     npc = _npc(client, master)
-    _ok(client.post("/api/legami", json={"tipo": "amicizia", "da": f"png:{npc}", "a": f"pg:{KELVIN}",
+    _ok(client.post("/api/legami", json={"tipo_id": tipo_legame("amicizia"), "da": f"png:{npc}", "a": f"pg:{KELVIN}",
                                          "visibilita": "alcuni", "visibile_a": [KELVIN]}, headers=master), 201)
     assert npc in [n["id"] for n in _ok(client.get(f"{O}/destinatari?pg_id={KELVIN}", headers=p1))["npc"]]
     _dai(client, master, "Corona", 1, pg=KELVIN)

@@ -2,7 +2,7 @@
 (`/api/visione/scelte`, `?dato_tipo=&dato_id=`); «guarda come»: lo scontro e il gesto come li vede un PG scelto
 (`guarda_pg`, `come`), con i comandi che restano del Master."""
 import pytest
-from conftest import login
+from conftest import login, tipo_legame
 
 from app import visione as V
 
@@ -32,7 +32,7 @@ def test_le_scelte_hanno_i_nomi(client, master):
 
 def test_l_elenco_su_un_dato(client, master):
     n = client.get("/api/npcs", headers=master).json()[0]["id"]
-    lid = _ok(client.post(L, json={"tipo": "amicizia", "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
+    lid = _ok(client.post(L, json={"tipo_id": tipo_legame("amicizia"), "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
                                    "visibile_a": [ERIC]}, headers=master), 201)["id"]
     _ok(client.put("/api/visione", json={"osservatore": {"tipo": "pg", "id": KELVIN}, "dato": {"tipo": "npc", "id": n},
                                          "campo": "vita", "grado": V.ESATTO}, headers=master))

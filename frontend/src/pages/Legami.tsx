@@ -110,11 +110,11 @@ export function Legami() {
     if (!l) return;
     setTolto(null);
     try {
-      const corpo: LegameIn = { char_id: l.char_id, da: l.da, a: l.a, tipo: l.tipo, nota: l.nota, reciproco: l.reciproco };
+      const corpo: LegameIn = { char_id: l.char_id, da: l.da, a: l.a, tipo_id: l.tipo_id, nota: l.nota, reciproco: l.reciproco };
       if (isMaster) { corpo.visibilita = l.visibilita; corpo.visibile_a = l.visibile_a; }
       const nuovo = await legamiApi.crea(corpo);
       if (isMaster && l.segreto) {
-        await segretiApi.crea({ legame_id: nuovo.id, tipo: l.segreto.tipo, nota: l.segreto.nota, rivelato_a: l.segreto.rivelato_a ?? [] });
+        await segretiApi.crea({ legame_id: nuovo.id, tipo_id: l.segreto.tipo_id, nota: l.segreto.nota, rivelato_a: l.segreto.rivelato_a ?? [] });
       }
       reload();
     } catch (e) { toast("Legami", [`Non sono riuscito a rimetterlo: ${errorText(e)}`], { bad: true }); reload(); }
@@ -446,20 +446,20 @@ function MappaViva({ m, legami, sel, onSel, onArco }: {
               const p = pos[l.da], q = pos[l.a];
               if (!p || !q) return null;
               // chi conosce la verità (giocatore che l'ha scoperta) vede la freccia per quello che è
-              const t = tipoDi(m, m.vista === "giocatore" && l.segreto ? (l.segreto.tipo ?? l.tipo) : l.tipo);
+              const t = tipoDi(m, m.vista === "giocatore" && l.segreto ? (l.segreto.tipo_id ?? l.tipo_id) : l.tipo_id);
               const { d, mezzo } = percorso(p, q, curv[l.id] ?? 0);
               const spento = evid && !(evid.has(l.da) && evid.has(l.a) && (l.da === sel || l.a === sel));
               const nascosto = m.vista === "master" && l.visibilita === "nessuno";
               const mostra = etichette || (sel && (l.da === sel || l.a === sel));
               return (
                 <g key={l.id} className={`lg-arco${spento ? " spento" : ""}`} onClick={() => onArco(l)}>
-                  <title>{`${frase(l, nomi)} · ${t.label}${l.nota ? ` — ${l.nota}` : ""}`}</title>
+                  <title>{`${frase(l, nomi)} · ${t.nome}${l.nota ? ` — ${l.nota}` : ""}`}</title>
                   <path d={d} className="lg-hit" />
                   <path d={d} stroke={TONO_VAR[t.tono]} className={`lg-linea${nascosto ? " nascosto" : ""}${l.char_id != null && m.vista === "master" ? " del-pg" : ""}`}
                         markerEnd={`url(#lg-f-${t.tono})`} markerStart={l.reciproco ? `url(#lg-f-${t.tono})` : undefined} />
                   {mostra && (
                     <text x={mezzo.x} y={mezzo.y} className="lg-etichetta" style={{ fill: TONO_VAR[t.tono] }}>
-                      {(l.segreto ? "🔒 " : "") + t.label}
+                      {(l.segreto ? "🔒 " : "") + t.nome}
                     </text>
                   )}
                 </g>
@@ -533,10 +533,9 @@ function Trova({ m, onVai }: { m: Mappa; onVai: (k: string) => void }) {
 }
 
 function Legenda({ m }: { m: Mappa }) {
-  const toni: [string, string][] = [["positivo", "Positivo"], ["neutro", "Neutro"], ["teso", "Teso"], ["negativo", "Ostile"]];
   return (
     <div className="lg-legenda" aria-label="Legenda">
-      {toni.map(([t, l]) => <span key={t}><i style={{ background: TONO_VAR[t as keyof typeof TONO_VAR] }} />{l}</span>)}
+      {m.toni.map((x) => <span key={x.tono}><i style={{ background: TONO_VAR[x.tono] }} />{x.nome}</span>)}
       <span><i className="lg-l-pg" />PG</span>
       <span><i className="lg-l-png" />PNG</span>
       <span><i className="lg-l-per" />Persona scritta a mano</span>
@@ -554,21 +553,21 @@ function ElencoLegami({ m, legami, nomi, onApri }: { m: Mappa; legami: Legame[];
   return (
     <div className="lg-elenco scroll-y">
       {legami.map((l) => {
-        const t = tipoDi(m, l.tipo);
-        const st = l.segreto ? tipoDi(m, l.segreto.tipo ?? l.tipo) : null;
+        const t = tipoDi(m, l.tipo_id);
+        const st = l.segreto ? tipoDi(m, l.segreto.tipo_id ?? l.tipo_id) : null;
         return (
           <TipRow key={l.id} className="lg-riga" tip={
             <>
-              <div><b>{frase(l, nomi)}</b> · {t.label}</div>
+              <div><b>{frase(l, nomi)}</b> · {t.nome}</div>
               {l.nota && <div className="lg-pre">{l.nota}</div>}
-              {l.segreto && <div className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.label}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</div>}
+              {l.segreto && <div className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.nome}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</div>}
               <div className="muted">Scritto da {l.autore}{master ? ` · ${visLabel(l.visibilita, true, l.visibile_a.length)}` : ""}</div>
             </>
           }>
             <button type="button" className="lg-riga-b" onClick={() => onApri(l)}>
               <i className="lg-tono" style={{ background: TONO_VAR[t.tono] }} />
               <span className="lg-chi">{frase(l, nomi)}</span>
-              <span className="lg-tipo" style={{ color: TONO_VAR[t.tono] }}>{t.label}</span>
+              <span className="lg-tipo" style={{ color: TONO_VAR[t.tono] }}>{t.nome}</span>
               {l.segreto && <span title="Ha un segreto">🔒</span>}
               {master && l.visibilita === "nessuno" && <span className="chip muted" title="Nessun altro giocatore lo vede">nascosto</span>}
               {master && l.visibilita === "alcuni" && (
@@ -753,13 +752,13 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
   const [a, setA] = useState(l?.a ?? modulo.a ?? "");
   const [nuovoDa, setNuovoDa] = useState("");
   const [nuovoA, setNuovoA] = useState("");
-  const [tipo, setTipo] = useState(l?.tipo ?? "");
+  const [tipo, setTipo] = useState<number | null>(l?.tipo_id ?? null);
   const [nota, setNota] = useState(l?.nota ?? "");
   const [reciproco, setReciproco] = useState(l?.reciproco ?? false);
   const [vis, setVis] = useState<Visibilita>(l?.visibilita ?? "nessuno");
   const [visA, setVisA] = useState<number[]>(l?.visibile_a ?? []);
   const [conSegreto, setConSegreto] = useState(!!l?.segreto);
-  const [sTipo, setSTipo] = useState(l?.segreto?.tipo ?? "");
+  const [sTipo, setSTipo] = useState<number | null>(l?.segreto?.tipo_id ?? null);
   const [sNota, setSNota] = useState(l?.segreto?.nota ?? "");
   const [rivA, setRivA] = useState<number[]>(l?.segreto?.rivelato_a ?? []);
   const [errore, setErrore] = useState<string | null>(null);
@@ -781,13 +780,13 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
   const t = tipoDi(m, tipo);
 
   if (sola && l) {
-    const st = l.segreto ? tipoDi(m, l.segreto.tipo ?? l.tipo) : null;
+    const st = l.segreto ? tipoDi(m, l.segreto.tipo_id ?? l.tipo_id) : null;
     return (
       <Win title="Legame" right={<button type="button" className="btn ghost lg-small" onClick={onChiudi} aria-label="Chiudi">✕</button>}>
         <div className="lg-scheda">
-          <p className="lg-frase"><b>{nomi[l.da]}</b> <span style={{ color: TONO_VAR[t.tono] }}>{t.label}</span> <b>{nomi[l.a]}</b>{l.reciproco ? " (reciproco)" : ""}</p>
+          <p className="lg-frase"><b>{nomi[l.da]}</b> <span style={{ color: TONO_VAR[t.tono] }}>{t.nome}</span> <b>{nomi[l.a]}</b>{l.reciproco ? " (reciproco)" : ""}</p>
           {l.nota && <p className="lg-pre">{l.nota}</p>}
-          {l.segreto && <p className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.label}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</p>}
+          {l.segreto && <p className="lg-pre lg-segreto">🔒 {l.scoperto ? "Hai scoperto" : "In realtà"}: {st?.nome}{l.segreto.nota ? ` — ${l.segreto.nota}` : ""}</p>}
           <p className="hint">Scritto da {l.autore}. {m.anteprima ? "Anteprima: si guarda soltanto." : "Solo chi l'ha scritto può cambiarlo."}</p>
         </div>
       </Win>
@@ -815,7 +814,8 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
       if (da === NUOVA) creato = true;
       const aKey = a === NUOVA ? await nuovoNodo(nuovoA) : a;
       if (a === NUOVA) creato = true;
-      const corpo: LegameIn = { da: daKey, a: aKey, tipo, nota, reciproco };
+      if (tipo == null) throw new Error("Scegli che legame è.");
+      const corpo: LegameIn = { da: daKey, a: aKey, tipo_id: tipo, nota, reciproco };
       if (master) { corpo.visibilita = vis; corpo.visibile_a = vis === "alcuni" ? visA : []; }
       else corpo.char_id = m.pg;
       let salvato: Legame;
@@ -829,7 +829,7 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
       if (master) {
         const s = l?.segreto;
         if (segretoVoluto) {
-          const dati = { tipo: sTipo || null, nota: sNota, rivelato_a: rivA };
+          const dati = { tipo_id: sTipo, nota: sNota, rivelato_a: rivA };
           if (s) await segretiApi.modifica(s.id, { ...dati, stesso_tipo: !sTipo, version: s.version });
           else await segretiApi.crea({ legame_id: salvato.id, ...dati });
         } else if (s) {
@@ -878,9 +878,9 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
           <label className="lg-fr"><span className="label">Chi</span>{sel(da, setDa, "Chi")}</label>
           {da === NUOVA && campoNuovo(nuovoDa, setNuovoDa, "chi")}
           <label className="lg-fr"><span className="label">Che legame ha</span>
-            <select className="input lg-tipo-sel" value={tipo} onChange={(e) => setTipo(e.target.value)} style={tipo ? { color: TONO_VAR[t.tono] } : undefined}>
+            <select className="input lg-tipo-sel" value={tipo ?? ""} onChange={(e) => setTipo(e.target.value ? Number(e.target.value) : null)} style={tipo != null ? { color: TONO_VAR[t.tono] } : undefined}>
               <option value="">— scegli —</option>
-              {m.tipi.filter((x) => !x.nascosto || x.key === tipo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+              {m.tipi.filter((x) => !x.archiviata || x.id === tipo).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
             </select>
           </label>
           <label className="lg-fr"><span className="label">Con chi</span>{sel(a, setA, "Con chi")}</label>
@@ -927,9 +927,9 @@ function ModuloLegame({ m, modulo, isMaster, sola, onChiudi, onFatto, onTolto }:
             <p className="hint">I giocatori vedono la faccia sopra; la verità la vedi tu e chi la scopre.</p>
             <div className="lg-frase-2">
               <span className="small muted">In realtà è</span>
-              <select className="input" value={sTipo} onChange={(e) => setSTipo(e.target.value)} aria-label="Tipo vero del legame">
+              <select className="input" value={sTipo ?? ""} onChange={(e) => setSTipo(e.target.value ? Number(e.target.value) : null)} aria-label="Tipo vero del legame">
                 <option value="">lo stesso legame</option>
-                {m.tipi.filter((x) => !x.nascosto || x.key === sTipo).map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                {m.tipi.filter((x) => !x.archiviata || x.id === sTipo).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
               </select>
             </div>
             <textarea className="input" rows={2} value={sNota} maxLength={300} onChange={(e) => setSNota(e.target.value)} placeholder="es. «lo vende alla Gilda dei Ladri»" aria-label="Nota segreta" />

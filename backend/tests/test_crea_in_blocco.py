@@ -1,4 +1,6 @@
 """D496: PNG, segnaposto, legami e membri in una richiesta sola; tutto o niente; la prova non lascia niente."""
+from conftest import tipo_legame
+
 O = "/api/organizzazioni"
 
 
@@ -22,10 +24,10 @@ def _famiglia(pos_id, oid, pg):
         ],
         "persone": [{"rif": "madre", "nome": "la madre di Bram", "nota": "morta da anni; idea di parentela"}],
         "legami": [
-            {"da": "@figlia", "a": "@fabbro", "tipo": "amicizia", "nota": "padre e figlia", "reciproco": True},
-            {"da": "@fabbro", "a": "@madre", "tipo": "debito"},
-            {"da": "@fabbro", "a": f"pg:{pg}", "tipo": "amicizia", "visibile_a": [pg]},
-            {"da": "@fabbro", "a": f"org:{oid}", "tipo": "amicizia"},
+            {"da": "@figlia", "a": "@fabbro", "tipo_id": tipo_legame("amicizia"), "nota": "padre e figlia", "reciproco": True},
+            {"da": "@fabbro", "a": "@madre", "tipo_id": tipo_legame("debito")},
+            {"da": "@fabbro", "a": f"pg:{pg}", "tipo_id": tipo_legame("amicizia"), "visibile_a": [pg]},
+            {"da": "@fabbro", "a": f"org:{oid}", "tipo_id": tipo_legame("amicizia")},
         ],
         "membri": [{"chi": "@fabbro", "organizzazione_id": oid}, {"chi": "@figlia", "organizzazione_id": oid}],
     }
@@ -64,7 +66,7 @@ def test_tutto_o_niente(client, master, p1):
     oid = _org(client, master, "Gilda dei vetrai")
     prima = len(_ok(client.get("/api/png/schede", headers=master)))
     corpo = _famiglia(pos["id"], oid, pg)
-    corpo["legami"][2]["tipo"] = "non-esiste"
+    corpo["legami"][2]["tipo_id"] = 999999
     r = client.post("/api/png/in-blocco", json=corpo, headers=master)
     assert r.status_code == 422 and "Niente è stato creato. Legame 3 di 4" in r.text
     assert len(_ok(client.get("/api/png/schede", headers=master))) == prima
@@ -89,7 +91,7 @@ def test_il_vocabolario_per_chi_scrive_la_richiesta(client, master, p1):
     oid = _org(client, master)
     v = _ok(client.get("/api/png/in-blocco/vocabolario", headers=master))
     assert "fabbro" in v["ruoli"] and "ragazzo" in v["eta"] and "valeria" in v["regni"] and v["insediamenti"]
-    assert any(t["tipo"] == "amicizia" for t in v["tipi_legame"])
+    assert {"tipo_id": tipo_legame("amicizia"), "nome": "Amicizia"} in v["tipi_legame"]
     assert any(o["organizzazione_id"] == oid and o["key"] == f"org:{oid}" for o in v["organizzazioni"])
     assert v["possedimenti"] and v["pg"] and all(x["key"].startswith("png:") for x in v["png"])
     assert client.get("/api/png/in-blocco/vocabolario", headers=p1).status_code == 403

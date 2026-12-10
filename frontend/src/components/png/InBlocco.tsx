@@ -84,7 +84,7 @@ export function InBlocco({ onCreati }: { onCreati: () => void }) {
               <dt>razza</dt><dd>{voc.razze.join(", ")}</dd>
               <dt>regno + insediamento</dt><dd>{voc.regni.join(", ")} · {voc.insediamenti.join(", ")}</dd>
               <dt>zona (al posto di regno e insediamento)</dt><dd>{voc.zone.map((z) => `${z.zona}${z.nome ? ` (${z.nome})` : ""}`).join(", ")}</dd>
-              <dt>tipo di legame</dt><dd>{voc.tipi_legame.map((t) => `${t.tipo} (${t.nome})`).join(", ")}</dd>
+              <dt>tipo di legame</dt><dd>{voc.tipi_legame.map((t) => `${t.tipo_id} (${t.nome})`).join(", ")}</dd>
               <dt>organizzazione_id · rango_id</dt><dd>{voc.organizzazioni.map((o) => `${o.organizzazione_id} ${o.nome}${o.ranghi.length ? ` [${o.ranghi.map((r) => `${r.rango_id} ${r.nome}`).join(", ")}]` : ""}`).join("; ")}</dd>
               <dt>possedimento_id</dt><dd>{voc.possedimenti.map((p) => `${p.possedimento_id} ${p.nome}`).join(", ")}</dd>
               <dt>chi c'è già (chiavi)</dt><dd>{[...voc.pg, ...voc.png, ...voc.persone].map((x) => `${x.key} ${x.nome}`).join(", ")}</dd>
