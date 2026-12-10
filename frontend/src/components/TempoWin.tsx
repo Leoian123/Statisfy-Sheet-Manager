@@ -3,6 +3,7 @@
    (i numeri sono suoi); qui si scelgono solo i tre dati.
    Il dettaglio delle regole di ogni contesto sta nel tooltip, per tenere il pannello su poche righe. */
 import { useEffect, useMemo, useState } from "react";
+import { secondiUnita, turnoSecondi } from "../lib/vocabolari";
 import { errorText } from "../api/client";
 import { tempoApi, type Contesto, type PortatoreTempo, type TempoEsito } from "../api/tempo";
 import { orologioApi } from "../api/missioni";
@@ -14,18 +15,19 @@ import { useToast } from "./Toast";
 import { ViaggioProposta } from "./ViaggioProposta";
 import { Win } from "./Win";
 
-const UNITA: { key: string; label: string; secondi: number }[] = [
-  { key: "min", label: "minuti", secondi: 60 },
-  { key: "h", label: "ore", secondi: 3600 },
-  { key: "g", label: "giorni", secondi: 86400 },
+/** Le unità del modulo: il secondo, e le altre dal server (D524). */
+const UNITA = (): { key: string; label: string; secondi: number }[] => [
+  { key: "min", label: "minuti", secondi: secondiUnita("minuti") },
+  { key: "h", label: "ore", secondi: secondiUnita("ore") },
+  { key: "g", label: "giorni", secondi: secondiUnita("giorni") },
   { key: "s", label: "secondi", secondi: 1 },
 ];
 
 /** «ogni 60 s» → «al minuto»: come lo dice la scheda. */
 function ogni(secondi: number, turno: number): string {
   if (secondi === turno) return "a turno";
-  if (secondi === 60) return "al minuto";
-  if (secondi === 3600) return "all'ora";
+  if (secondi === secondiUnita("minuti")) return "al minuto";
+  if (secondi === secondiUnita("ore")) return "all'ora";
   return `ogni ${n(secondi)} s`;
 }
 
@@ -38,7 +40,7 @@ export function TempoWin() {
   const { chars, refreshChars } = useAppData();
   const toast = useToast();
   const [contesti, setContesti] = useState<Contesto[] | null>(null);
-  const [turno, setTurno] = useState(6);
+  const [turno, setTurno] = useState(turnoSecondi);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [ctx, setCtx] = useState<number | null>(null);
   const [chi, setChi] = useState<Set<number>>(new Set());
@@ -79,7 +81,7 @@ export function TempoWin() {
 
   const list = useMemo(() => (chars ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, "it")), [chars]);
   const scelto = contesti?.find((c) => c.id === ctx) ?? null;
-  const secondi = Math.round(Number(quanto) * (UNITA.find((u) => u.key === unita)?.secondi ?? 1));
+  const secondi = Math.round(Number(quanto) * (UNITA().find((u) => u.key === unita)?.secondi ?? 1));
   const valido = Number.isFinite(secondi) && secondi > 0 && chi.size + altriScelti.size > 0 && ctx != null;
   const tutti = list.length > 0 && chi.size === list.length;
   const alTavolo = proposti.length === chi.size && proposti.every((id) => chi.has(id));
@@ -151,7 +153,7 @@ export function TempoWin() {
             <div className="field">
               <label className="label" htmlFor="ms-tempo-u">Unità</label>
               <select className="input" id="ms-tempo-u" value={unita} onChange={(e) => setUnita(e.target.value)}>
-                {UNITA.map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
+                {UNITA().map((u) => <option key={u.key} value={u.key}>{u.label}</option>)}
               </select>
             </div>
             <div className="field ms-tempo-ctx">

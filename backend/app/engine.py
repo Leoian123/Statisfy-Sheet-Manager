@@ -98,16 +98,17 @@ from . import catalogo as catalogo_voci
 from . import status as ST
 from . import tipi_danno as TD
 from . import applicazione as AP
+from .models import _CAMPI_VISIONE, _GRADI_VISIONE
+from .mech import STAT_COMBATTIMENTO, STAT_DIFESE
 from .mech import BASE_POTENZA, GRADO_SFERA, STATISTICA, Mech, cd_lunga, cd_secondi, pct_potenza, probabilita_di
 from .rules import FLAG_FASCIA, backlash_esito, backlash_registro, costo_sul_grado, testo_effetto_fascia
 from .rules import durata_circa, fattore_grado, fmt_dec, potenza_esito, regen_gain, regen_step, turno_secondi
-from .rules import regola, soglia_colpire, tetti as rules_tetti
+from .rules import DISTANZE, regola, soglia_colpire, tetti as rules_tetti
 
 def con_tetto() -> frozenset[str]:
     """Le derivate che hanno un tetto (D69; critico e blocco nel seme): dal catalogo delle derivate (D412)."""
     return frozenset(rules_tetti())
 
-POSITIONS = ["Mischia", "Media distanza", "Lunga distanza"]
 HOSTILE_OPS = {"danno", "danno_e_cura", "status_applica", "stat_mod", "sposta", "interrompi", "dispel", "risorsa",
                "ruba_buff", "cd_mod", "esegui_sotto", "doma", "rivela", "status_consuma"}
 MAX_CHAIN = 5
@@ -2379,9 +2380,12 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         if m == "scambia":
             src["posizione"], tgt["posizione"] = tgt.get("posizione"), src.get("posizione")
         else:
-            cur = tgt.get("posizione") if tgt.get("posizione") in POSITIONS else "Mischia"
-            i = POSITIONS.index(cur) + (1 if m == "spingi" else -1)
-            tgt["posizione"] = POSITIONS[max(0, min(len(POSITIONS) - 1, i))]
+            # Solo una posizione sull'asse della distanza si sposta; «Elevato» e «Coperto» restano (D524, B1: prima
+            # diventavano «Media distanza»). Una posizione mancante vale «Mischia», come prima.
+            cur = tgt.get("posizione") or DISTANZE[0]
+            if cur in DISTANZE:
+                i = DISTANZE.index(cur) + (1 if m == "spingi" else -1)
+                tgt["posizione"] = DISTANZE[max(0, min(len(DISTANZE) - 1, i))]
         ctx.log(f"{tgt['nome']} → {tgt['posizione']}.", "azione")
     elif op == "interrompi":
         done = False
@@ -3435,9 +3439,8 @@ def start(state: dict, rng: random.Random | None = None, tiri: dict | None = Non
 
 # D461 (revisione 0106): i valori di un combattente che non li scrive sono regole (`motore_<statistica>`): le chiavi
 # sono il vocabolario del motore (mech.STAT_COMBATTIMENTO), i numeri sono dati
-_REGOLA_STAT = {"precisione": "motore_precisione", "evasione": "motore_evasione", "critico": "motore_critico",
-                "blocco": "motore_blocco", "difesa": "motore_difesa", "difesaMag": "motore_difesa_magica",
-                "moltFis": "motore_molt_fisico", "moltMag": "motore_molt_magico", "iniziativa": "motore_iniziativa"}
+_NOME_REGOLA = {"difesaMag": "motore_difesa_magica", "moltFis": "motore_molt_fisico", "moltMag": "motore_molt_magico"}
+_REGOLA_STAT = {k: _NOME_REGOLA.get(k, f"motore_{k}") for k in STAT_COMBATTIMENTO}
 
 
 def default_stats() -> dict:
@@ -3488,9 +3491,8 @@ def new_state(combattenti: list[dict], codici_risorse: dict | None = None, statu
 
 # ---------- La vista: ciò che vede chi legge (D354, D371) ----------
 
-NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(5)  # la scala di app/visione.py
-CAMPI_VISTA = ("vita", "risorse", "statistiche", "livello", "difese", "status", "abilita", "legame")
-STAT_DIFESE = ("evasione", "blocco", "difesa", "difesaMag")  # le statistiche di combattimento che sono difese
+NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(_GRADI_VISIONE))  # la scala della visione (models)
+CAMPI_VISTA = tuple(c for c in _CAMPI_VISIONE if c)  # i campi della visione, senza il portatore in sé
 STATI_VITA = ("Illeso", "Ferito", "Gravemente ferito", "A terra")
 
 

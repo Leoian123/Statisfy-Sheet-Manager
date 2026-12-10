@@ -16,7 +16,7 @@ import { Win } from "../../components/Win";
 import { Loading } from "../../components/Status";
 import { AttBar } from "../../components/png/PngParts";
 import {
-  FASCE, GRADI, MODI, NOMI_FASCE, corpoDa, erroreModulo, fonteDi, moduloDa, tipoFonte,
+  FASCE, gradi, MODI, NOMI_FASCE, corpoDa, erroreModulo, fonteDi, moduloDa, tipoFonte,
   type ModuloPreset, type RigaAltroPezzo,
 } from "../../lib/preset";
 
@@ -259,7 +259,7 @@ function Strato({ m, set, dati }: Parte & { dati: SezPreset }) {
               <select key={k} className="input" aria-label={`Mestiere: grado ${k === "da" ? "minimo" : "massimo"}`} value={m.mestiere![k]}
                       onChange={(e) => set({ mestiere: { ...m.mestiere!, [k]: e.target.value } })}>
                 <option value="">—</option>
-                {GRADI.map((g) => <option key={g} value={g}>{g}</option>)}
+                {gradi().map((g) => <option key={g} value={g}>{g}</option>)}
               </select>
             ))}
             <button type="button" className="btn ghost icon" aria-label="Togli il mestiere scritto" title="Togli" onClick={() => set({ mestiere: null })}>✕</button>
@@ -399,7 +399,7 @@ function Pezzi({ m, set, dati }: Parte & { dati: SezPreset }) {
                 <select key={k} className="input md-val" aria-label={`Pezzo ${i + 1}: grado ${k === "grado_min" ? "minimo" : "massimo"}`} value={x[k]}
                         title="La fascia di grado da cui si pesca" onChange={(e) => cambia(i, { [k]: e.target.value })}>
                   <option value="">{k === "grado_min" ? "da —" : "a —"}</option>
-                  {GRADI.map((g, n) => <option key={g} value={n + 1}>{g}</option>)}
+                  {gradi().map((g, n) => <option key={g} value={n + 1}>{g}</option>)}
                 </select>
               ))}
               {x.tipo === "oggetto" && <>{num(i, "quantita_min", "× min", "Quante copie, al minimo", x)}{num(i, "quantita_max", "× max", "Quante copie, al massimo", x)}</>}

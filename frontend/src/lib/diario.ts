@@ -1,9 +1,10 @@
 /* Diario dell'avventuriero: funzioni pure della pagina (raggruppamento per sessione, tag, allegati scelti, filtri
    dei candidati, prefill da URL). Testate in tests/diario.test.ts. Nessuna regola qui: le valida il server. */
 import type { AttachableItem, AttachKind, JournalAttachment, JournalEntry } from "../api/journal.ts";
+import { voc } from "./vocabolari.ts";
 
-/** Limiti del server (stessi di JOURNAL_LIMITS in api/journal.ts, ripetuti per non importare il client HTTP nei test). */
-export const LIMITS = { title: 120, body: 20000, tags: 8, tag: 24, attachments: 12 };
+/** I limiti del server (`routers/journal.py` `LIMITI`, D524), letti quando servono. */
+export const limiti = () => voc().diario;
 export const KINDS: AttachKind[] = ["roll", "item", "title", "skill", "talent", "quest", "png"];
 /** Tipi che richiedono il personaggio della pagina (sul server si cercano nella sua scheda). Titoli, abilità
     (`skill`) e talenti sono quelli del catalogo che il PG possiede: `ref` è il loro id (D107). Un oggetto (`item`) è
@@ -22,7 +23,7 @@ export const pickKey = (a: { kind: AttachKind; ref: string }) => `${a.kind}:${a.
 export function normTag(t: string): string {
   // eslint-disable-next-line no-control-regex
   const clean = String(t).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
-  return clean.split(/\s+/).filter(Boolean).join(" ").toLowerCase().slice(0, LIMITS.tag).trim();
+  return clean.split(/\s+/).filter(Boolean).join(" ").toLowerCase().slice(0, limiti().tag).trim();
 }
 
 /** Aggiunge i tag scritti (separati da virgola) a quelli presenti: niente doppioni, al massimo 8. */
@@ -30,7 +31,7 @@ export function addTags(current: string[], raw: string): string[] {
   const out = [...current];
   for (const part of raw.split(",")) {
     const t = normTag(part);
-    if (t && !out.includes(t) && out.length < LIMITS.tags) out.push(t);
+    if (t && !out.includes(t) && out.length < limiti().tags) out.push(t);
   }
   return out;
 }
@@ -96,7 +97,7 @@ export function samePicks(a: Picked[], b: Picked[]): boolean {
 export function togglePick(p: Picked[], c: Picked): Picked[] | null {
   const k = pickKey(c);
   if (p.some((x) => pickKey(x) === k)) return p.filter((x) => pickKey(x) !== k);
-  if (p.length >= LIMITS.attachments) return null;
+  if (p.length >= limiti().attachments) return null;
   return [...p, c];
 }
 

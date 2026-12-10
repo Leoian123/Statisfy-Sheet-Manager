@@ -3,7 +3,7 @@
    nasce nel catalogo e la specializzazione la concede, in un solo gesto). Nessuna regola qui: decide il server. */
 import { useState } from "react";
 import type { AbilitaDef, Catalogo, TipoAbilita } from "../api/abilita";
-import { TIPO_BREVE, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicarica, dettaglio, norm, possibiliCondizioni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
+import { tipoBreve, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicarica, dettaglio, norm, possibiliCondizioni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
 import type { Bozza } from "../lib/modificatori";
 import { concedibiliDaSpecializzazione } from "../lib/pgAbilita";
 import { Scelte } from "./catalogo/Comuni";
@@ -75,7 +75,7 @@ export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m
                         title={dettaglio(a, cat.x_predefinito)} onClick={() => onAbilita(a.id)}>
                   <span className="ab-nome">{a.nome}</span>
                   <span className="ab-sotto small muted">{sotto(a)}</span>
-                  <span className={`chip ${TIPO_CHIP[a.tipo]} ab-chip`}>{TIPO_BREVE[a.tipo]}</span>
+                  <span className={`chip ${TIPO_CHIP[a.tipo]} ab-chip`}>{tipoBreve(a.tipo)}</span>
                 </button>
               </li>
             ))}

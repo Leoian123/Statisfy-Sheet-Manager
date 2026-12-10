@@ -47,14 +47,14 @@ from sqlalchemy.orm import Session
 
 from . import catalogo, rules
 from . import tipi_danno as TD
-from .models import _CAMPI_VISIONE, Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
+from .models import _CAMPI_VISIONE, _GRADI_VISIONE, Abilita, AbilitaDato, Statistica, Status, Voce, VoceFlag
 
 TIPO_DANNO = "tipo_danno"
 STATISTICA = "statistica"
 STATUS = "status"
 ABILITA = "abilita"  # D192: la portata indica le abilità del catalogo che raggiungono chi la possiede
 VISIONE = "visione"  # D372: percepire e celare indicano un campo della visione con il suo grado
-GRADI_VISIONE = ("nulla", "esiste", "minimo", "esatto", "intero")  # app/visione.py, GRADI
+GRADI_VISIONE = _GRADI_VISIONE
 NOMI_CAMPI_VISIONE = {"": "tutto", "vita": "vita", "risorse": "risorse", "statistiche": "statistiche",
                       "livello": "livello", "difese": "difese", "status": "status", "abilita": "abilità",
                       "legame": "legame del pet"}

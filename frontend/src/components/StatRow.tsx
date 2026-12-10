@@ -1,21 +1,19 @@
-import type { RulesConfig, StatRow as Row } from "../api/types";
-import { SOURCE_KEYS } from "../api/types";
+import type { RulesConfig, SourceKey, StatRow as Row } from "../api/types";
 import { n } from "../lib/format";
 import { eModificato, righeSpiegazione } from "../lib/modificatori";
 import { TipRow } from "./TipRow";
 
-const FALLBACK_LABELS: Record<string, string> = {
-  iniziale: "Iniziale", creazione: "Creazione", investiti: "Investiti", levelup: "Level up", altro: "Altro", titoli: "Titoli", oggetti: "Oggetti",
-};
+/** Le origini dei punti in ordine, con il nome, dal server (`RulesConfig.sources`, D524). */
+const origini = (rules: RulesConfig | null): SourceKey[] => (rules?.sources ?? []).map((s) => s.key);
 
 export function sourceLabel(rules: RulesConfig | null, key: string): string {
-  return rules?.sources.find((s) => s.key === key)?.label ?? FALLBACK_LABELS[key] ?? key;
+  return rules?.sources.find((s) => s.key === key)?.label ?? key;
 }
 
 /** Statistica compatta: codice, nome, barra segmentata per origine dei punti, totale. Dettagli nel tooltip. */
 export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null }) {
   const tot = row.total;
-  const sum = SOURCE_KEYS.reduce((s, k) => s + Math.max(0, Number(row[k]) || 0), 0);
+  const sum = origini(rules).reduce((s, k) => s + Math.max(0, Number(row[k]) || 0), 0);
   const mod = eModificato(row.modificatori);
   return (
     <TipRow
@@ -23,7 +21,7 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
       tip={
         <>
           <span className="label">{row.code} · {row.name}</span>
-          {SOURCE_KEYS.map((k) => (
+          {origini(rules).map((k) => (
             <span className="tline" key={k}>
               <span><span className={`sw src-${k}`} />{sourceLabel(rules, k)}</span>
               <b className="num">{n(row[k])}</b>
@@ -41,7 +39,7 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
       <span className="sname">{row.name}{row.note && <span className="dot violet" aria-hidden="true" />}
         {mod && <span className="dot mod" aria-label="modificata da un effetto in corso (uno status) o da un effetto permanente (un'abilità passiva, di qualunque fonte)" />}</span>
       <span className="sbar" aria-hidden="true">
-        {SOURCE_KEYS.map((k) => {
+        {origini(rules).map((k) => {
           const v = Number(row[k]) || 0;
           return v > 0 && sum > 0 ? <span key={k} className={`seg src-${k}`} style={{ width: `${(v / sum) * 100}%` }} /> : null;
         })}
@@ -54,7 +52,7 @@ export function StatRow({ row, rules }: { row: Row; rules: RulesConfig | null })
 export function SourceLegend({ rules }: { rules: RulesConfig | null }) {
   return (
     <div className="row xs muted legend">
-      {SOURCE_KEYS.map((k) => {
+      {origini(rules).map((k) => {
         const help = rules?.sources.find((s) => s.key === k)?.help;
         return <span key={k} title={help || undefined}><span className={`sw src-${k}`} />{sourceLabel(rules, k)}</span>;
       })}

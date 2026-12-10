@@ -19,6 +19,18 @@ from .models import _STATI_VOCE, _TIPI_ABILITA, _TIPI_VOCE, Voce, VoceAlias, Voc
 # Vocabolari chiusi del motore (SCHEMA.md §11): definiti accanto ai vincoli del DB, in models.py.
 # Aggiungerne un valore è un cambio di schema (nuova revisione).
 TIPI = _TIPI_VOCE
+# D524: i nomi dei tipi di voce come li legge il Master, una fonte sola per il server e il client (prima due copie:
+# `da_completare.NOMI_TIPO` e `lib/importExport.ts`, con «Regno» contro «Organizzazione» e senza calendario, preset e
+# spunto). Il tipo `regno` è ogni organizzazione (D329): «Organizzazione». Un test controlla che ci siano tutti i tipi.
+NOMI_TIPI_VOCE = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": "Contesto", "sfera": "Sfera", "dio": "Dio",
+                  "abilita": "Abilità", "status": "Status", "talento": "Talento", "classe": "Classe", "razza": "Razza",
+                  "titolo": "Titolo", "creatura": "Specie", "dominio": "Dominio", "categoria_skill": "Categoria di skill",
+                  "categoria_oggetto": "Categoria di oggetti", "oggetto": "Oggetto", "regno": "Organizzazione",
+                  "forma_governo": "Forma di governo", "tipo_possedimento": "Tipo di possedimento",
+                  "tipo_relazione": "Tipo di relazione", "legge_successione": "Legge di successione",
+                  "misura": "Misura", "piano": "Piano", "tipo_organizzazione": "Tipo di organizzazione",
+                  "scala_reputazione": "Scala di reputazione", "etichetta": "Etichetta", "calendario": "Calendario",
+                  "preset": "Preset dei PNG", "spunto": "Spunto", "tipo_legame": "Tipo di legame"}
 SOTTOTIPI = {"abilita": _TIPI_ABILITA}
 STATI = _STATI_VOCE
 

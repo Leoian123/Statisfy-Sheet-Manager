@@ -27,7 +27,7 @@ import { Win } from "../components/Win";
 import { rarityKey } from "../lib/format";
 import { usePolling } from "../lib/usePolling";
 import {
-  KIND_ICON, KIND_ONE, KINDS, LIMITS, NEEDS_CHAR, addTags, filterCandidates, fmtWhen, fromSnapshots, groupBySession, isLong,
+  KIND_ICON, KIND_ONE, KINDS, limiti, NEEDS_CHAR, addTags, filterCandidates, fmtWhen, fromSnapshots, groupBySession, isLong,
   mergePage, missioneDaQuery, pickKey, prefillFromQuery, pruneForChar, samePicks, toRefs, togglePick, type Picked,
 } from "../lib/diario";
 import "../styles/diario.css";
@@ -478,7 +478,7 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
     if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); if (!busy) void save(); }
   }
 
-  const tagsLeft = LIMITS.tags - tags.length;
+  const tagsLeft = limiti().tags - tags.length;
   return (
     <form className="dj-comp" onSubmit={(ev) => { ev.preventDefault(); void save(); }} onKeyDown={onKey} aria-labelledby={`dj-h-${uid}`}>
       <p className="label" id={`dj-h-${uid}`}>{heading}</p>
@@ -488,11 +488,11 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
           <textarea className="input" readOnly value={stash} rows={4} aria-label="La tua versione non salvata" />
         </details>
       )}
-      <input ref={titleRef} className="input dj-in-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={LIMITS.title}
+      <input ref={titleRef} className="input dj-in-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={limiti().title}
         placeholder="Titolo della pagina" aria-label="Titolo" required />
-      <textarea className="input dj-in-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={LIMITS.body} rows={6}
+      <textarea className="input dj-in-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={limiti().body} rows={6}
         placeholder="Cosa è successo? Indizi, nomi, promesse, debiti…" aria-label="Testo" />
-      {body.length > LIMITS.body * 0.9 && <p className="hint">{body.length.toLocaleString("it-IT")} / {LIMITS.body.toLocaleString("it-IT")} caratteri</p>}
+      {body.length > limiti().body * 0.9 && <p className="hint">{body.length.toLocaleString("it-IT")} / {limiti().body.toLocaleString("it-IT")} caratteri</p>}
 
       <div className="dj-comp-row">
         <label className="field dj-f-char">
@@ -536,7 +536,7 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
       </div>
 
       <div className="field">
-        <label className="label" htmlFor={`dj-tagin-${uid}`}>Tag {tagsLeft < LIMITS.tags && <span className="muted">({tagsLeft} liberi)</span>}</label>
+        <label className="label" htmlFor={`dj-tagin-${uid}`}>Tag {tagsLeft < limiti().tags && <span className="muted">({tagsLeft} liberi)</span>}</label>
         <div className="dj-tagbox">
           {tags.map((t) => (
             <span key={t} className="dj-tag is-on">#{t}
@@ -544,7 +544,7 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
             </span>
           ))}
           {tagsLeft > 0 && (
-            <input id={`dj-tagin-${uid}`} className="input dj-tagin" value={tagIn} list={`dj-tags-${uid}`} maxLength={LIMITS.tag * 2}
+            <input id={`dj-tagin-${uid}`} className="input dj-tagin" value={tagIn} list={`dj-tags-${uid}`} maxLength={limiti().tag * 2}
               placeholder="indizi, png…" onChange={(e) => { const v = e.target.value; if (v.includes(",")) commitTags(v); else setTagIn(v); }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); commitTags(); }
@@ -558,7 +558,7 @@ function Composer({ seed, entry, chars, tagsSuggest, heading, stash, onSaved, on
 
       <div className="field" role="group" aria-labelledby={`dj-att-${uid}`}>
         <div className="dj-att-head">
-          <span className="label" id={`dj-att-${uid}`}>Allegati <span className="muted num">{picked.length}/{LIMITS.attachments}</span></span>
+          <span className="label" id={`dj-att-${uid}`}>Allegati <span className="muted num">{picked.length}/{limiti().attachments}</span></span>
           <button type="button" className="btn ghost dj-mini" aria-expanded={pickerOpen} aria-controls={pickerOpen ? `dj-picker-${uid}` : undefined} onClick={() => setPickerOpen((x) => !x)}>
             {pickerOpen ? "Chiudi" : "＋ Allega"}
           </button>
@@ -646,7 +646,7 @@ function AttachPicker({ id, charId, picked, setPicked }: {
       <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Cerca tra ${ATTACH_LABELS[kind].toLowerCase()}…`}
         aria-label={`Cerca tra ${ATTACH_LABELS[kind].toLowerCase()}`} />
       <InlineError message={err} />
-      {limitMsg && <p className="hint bad" role="alert">Al massimo {LIMITS.attachments} allegati per pagina.</p>}
+      {limitMsg && <p className="hint bad" role="alert">Al massimo {limiti().attachments} allegati per pagina.</p>}
       {!data && !err ? <Loading text="Si cercano gli allegati…" /> : needChar ? (
         <p className="small muted">{NEEDS_CHAR.has(kind) ? `Per allegare ${ATTACH_LABELS[kind].toLowerCase()} scegli il personaggio della pagina.` : "Scegli il personaggio della pagina per vedere i suoi tiri recenti."}</p>
       ) : list.length === 0 ? (

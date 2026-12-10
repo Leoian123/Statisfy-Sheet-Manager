@@ -10,7 +10,7 @@ import { organizzazioniApi, type Membro, type Organizzazione, type Rango, type T
 import { regniApi, type Seggio } from "../../api/regni";
 import { chiConTipo } from "../../lib/regniMaster";
 import {
-  NOMI_FLAG, erroreMassimo, intero, membroConTipo, ordinaMembri, testoFlag, testoPosti,
+  erroreMassimo, intero, membroConTipo, nomeFlag, ordinaMembri, testoFlag, testoPosti,
 } from "../../lib/organizzazioniMaster";
 import { Riga, SceltaId, type Opz } from "../regni/Comuni";
 import BarraSalva, { diverso } from "../BarraSalva";
@@ -143,7 +143,7 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
     <form className="mi-form" onSubmit={salva}>
       <label className="field mi-largo"><span className="label">Nome</span>
         <input className="input" maxLength={120} value={nome} disabled={busy} onChange={(e) => setNome(e.target.value)} /></label>
-      <label className="field"><span className="label" title={tipoOrg ? tipoOrg.flag.map((f) => NOMI_FLAG[f].spiega).join("\n") : undefined}>Tipo</span>
+      <label className="field"><span className="label" title={tipoOrg ? tipoOrg.flag.map((f) => nomeFlag(f).spiega).join("\n") : undefined}>Tipo</span>
         <SceltaId opzioni={dati.tipi.filter((t) => !t.archiviato || t.id === org.tipo.id).map((t) => ({ id: t.id, nome: t.nome }))} value={tipo} onChange={setTipo} label="Tipo" disabled={busy} /></label>
       <label className="field"><span className="label" title="Vuoto = nessun limite. Forzare l'ingresso non lo supera">Massimo dei membri</span>
         <input className="input num" inputMode="numeric" value={max} placeholder="—" disabled={busy} onChange={(e) => setMax(e.target.value)} /></label>
@@ -156,7 +156,7 @@ function Dati({ org, dati, onFatto }: { org: Organizzazione; dati: DatiOrg; onFa
       <div className="row mi-largo mi-checks">
         <label className="small mi-check" title="Esclusiva da sola, anche se il suo tipo non lo è">
           <input type="checkbox" checked={esclusiva} disabled={busy} onChange={(e) => setEsclusiva(e.target.checked)} /> esclusiva</label>
-        <span className="xs muted rg-taglia" title={tipoOrg?.flag.map((f) => NOMI_FLAG[f].spiega).join("\n")}>Tipo: {testoFlag(tipoOrg?.flag ?? org.tipo.flag)}</span>
+        <span className="xs muted rg-taglia" title={tipoOrg?.flag.map((f) => nomeFlag(f).spiega).join("\n")}>Tipo: {testoFlag(tipoOrg?.flag ?? org.tipo.flag)}</span>
       </div>
       <BarraSalva sporco={sporco} className="mi-largo">
         <button type="button" className="btn ghost" disabled={busy} onClick={archivia}>{org.archiviata ? "Riattiva" : "Archivia"}</button>

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from . import calcolo, derivate as DV, quadro
+from .mech import CD_SECONDI, CD_UNITS, CD_UNO, STAT_COMBATTIMENTO
 
 BASE_STATS = ["STR", "DEX", "VIT", "INT"]
 STAT_NAMES = {"STR": "Forza", "DEX": "Destrezza", "VIT": "Vitalità", "INT": "Intelligenza"}
@@ -181,7 +182,10 @@ def favor_scale() -> list[dict]:
     return quadro.tabella("scala_del_favore")
 
 
+# Le posizioni in combattimento: un vocabolario del motore, una fonte sola (D524). Le prime tre sono l'asse della
+# distanza, in ordine: «sposta» (spingi, attira) muove il bersaglio lungo `DISTANZE`; le altre non sono distanze.
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"]
+DISTANZE = POSITIONS[:3]
 
 # Le quattro classi di partenza. Dal passo 11 sono i **dati iniziali** del catalogo delle classi (D6), non più
 # l'autorità su cosa esiste: da qui li prende il seed (app/classi.py `SEED`: nome, equipaggiamento iniziale e, nella
@@ -1030,8 +1034,7 @@ def derived_combat(c: dict, chiavi: tuple[str, ...]) -> dict[str, dict]:
 
 # D117: anche il Bonus Fortuna, che il motore somma al tiro per colpire e al tiro del critico di chi agisce (0 per chi
 # non ha la Fortuna: la derivata non c'è)
-STAT_SCONTRO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa",
-                "bonusFortuna")
+STAT_SCONTRO = (*STAT_COMBATTIMENTO, "bonusFortuna")
 
 
 def valori_scheda(ri: dict) -> tuple[dict, dict, dict]:
@@ -1254,7 +1257,6 @@ def expand_title_bonus(rows: list[dict]) -> dict:
 
 # PNG (Sistema PNG)
 TRUST_LEVELS = ["Scarso", "Neutrale", "Buono", "Eccellente"]
-RACES_KNOWN = ["Umano", "Umana", "Elfo", "Nano", "Dragonborn", "Drow", "Svirfneblin", "Duergar", "Halfling", "Elementale minore"]
 
 # Creature (Combat, "Creature" e "Taglia"): Danno = (base + L×passo) × rarità; Vita = (base + L×passo) × rarità ×
 # taglia. I numeri sono regole (D410: `creatura_*`, `taglia_*`); le taglie sono il vocabolario chiuso del database
@@ -2100,7 +2102,7 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "weapon_grade_rows": copy.deepcopy(WEAPON_GRADE_ROWS),
         "class_types": copy.deepcopy(CLASS_TYPES), "talent_levels": talent_levels(),
         "race_templates": copy.deepcopy(RACE_TEMPLATES), "race_origins_extra": list(RACE_ORIGINS_EXTRA),
-        "relations": list(RELATIONS), "races_known": list(RACES_KNOWN),
+        "relations": list(RELATIONS),
         "title_acq": dict(TITLE_ACQ), "title_examples": dict(TITLE_EX), "title_effects": list(TITLE_EFFECTS),
         "trust": list(TRUST_LEVELS), "sizes": sizes(), "environments": list(ENVIRONMENTS),
         "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in difficulty_bands()],
@@ -2207,8 +2209,8 @@ def durata_circa(secondi: float) -> str:
     """Quanto manca, detto con l'unità più grande che ci sta e arrotondato per eccesso: «1 giorno», «3 mesi»,
     «2 turni». Per le ricariche (D73): sotto il minuto si contano i turni di scontro."""
     s = max(0.0, num(secondi))
-    for quanto, uno, tanti in ((360 * 86400, "anno", "anni"), (30 * 86400, "mese", "mesi"), (86400, "giorno", "giorni"),
-                               (3600, "ora", "ore"), (60, "minuto", "minuti")):
+    for u in ("anni", "mesi", "giorni", "ore", "minuti"):
+        quanto, uno, tanti = CD_SECONDI[u], CD_UNO[u], CD_UNITS[u]
         if s >= quanto:
             n = int(math.ceil(s / quanto))
             return f"{fmt_n(n)} {uno if n == 1 else tanti}"
@@ -2219,7 +2221,8 @@ def durata_circa(secondi: float) -> str:
 def durata_testo(secondi: float) -> str:
     """Una durata come la dice il tavolo: «1 ora», «30 minuti», «18 secondi», «2 giorni». Solo per i testi."""
     s = int(num(secondi))
-    for quanto, uno, tanti in ((86400, "giorno", "giorni"), (3600, "ora", "ore"), (60, "minuto", "minuti")):
+    for u in ("giorni", "ore", "minuti"):
+        quanto, uno, tanti = CD_SECONDI[u], CD_UNO[u], CD_UNITS[u]
         if s >= quanto and s % quanto == 0:
             return f"{fmt_n(s // quanto)} {uno if s == quanto else tanti}"
     return f"{fmt_n(s)} {'secondo' if s == 1 else 'secondi'}"

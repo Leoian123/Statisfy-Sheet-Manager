@@ -36,13 +36,14 @@ from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
 from . import memo, regole, rules
-from .models import (Character, ContattoTempo, CreaturaIstanza, EventoPartecipante, Innesco, Npc, OggettoIstanza,
+from .mech import CD_SECONDI
+from .models import (_SCELTE_CONTATTO, Character, ContattoTempo, CreaturaIstanza, EventoPartecipante, Innesco, Npc, OggettoIstanza,
                      Possedimento, Regno, TempoVissuto, ToccoTempo)
 
 FLAG_FERMO = "fermo_nel_tempo"
-GIORNO = 86400
+GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
 NOTA_MAX = 500
-SCELTE = ("canone", "paradosso", "backlash")
+SCELTE = _SCELTE_CONTATTO
 # l'entità condivisa che un PG tocca, per tipo: la colonna di `tocco_tempo` e di `contatto_tempo`, e il nome nell'API
 COLONNA = {Character: "su_pg_id", Npc: "su_npc_id", CreaturaIstanza: "su_creatura_id",
            OggettoIstanza: "su_oggetto_id", Regno: "su_regno_id", Possedimento: "su_possedimento_id"}

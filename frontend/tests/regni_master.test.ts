@@ -1,19 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { secondiAnno } from "../src/lib/vocabolari.ts";
 import {
-  ANNO, erroreQuote, ordinaAvvisiRegni, secondiLunghi, testoDurata, testoEvento, testoModificatore, unitaLunga,
+  erroreQuote, ordinaAvvisiRegni, secondiLunghi, testoDurata, testoEvento, testoModificatore, unitaLunga,
 } from "../src/lib/regniMaster.ts";
 import type { AvvisoRegno } from "../src/api/regni.ts";
 
 const G = 86400;
 
 test("D300, D315: un mandato di 7 anni sono 7 anni da 360 giorni, e si rilegge come 7 anni", () => {
-  assert.equal(ANNO, 360 * G);
+  assert.equal(secondiAnno(), 360 * G);
   assert.equal(secondiLunghi("7", "a"), 7 * 360 * G);
   assert.deepEqual(unitaLunga(7 * 360 * G), { quanto: "7", unita: "a" });
   assert.deepEqual(unitaLunga(30 * G), { quanto: "30", unita: "g" });
-  assert.equal(testoDurata(7 * ANNO), "7 anni");
-  assert.equal(testoDurata(ANNO), "1 anno");
+  assert.equal(testoDurata(7 * secondiAnno()), "7 anni");
+  assert.equal(testoDurata(secondiAnno()), "1 anno");
   assert.equal(testoDurata(null), "a vita");
   assert.equal(secondiLunghi("", "a"), null);
   assert.equal(secondiLunghi("0", "g"), undefined);

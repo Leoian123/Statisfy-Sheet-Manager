@@ -272,7 +272,7 @@ concessioni.registra_fonte("razza", _possedute, _chi_possiede)
 
 # ---------------------------------------------------------------- valori di partenza
 
-# Le razze che il programma già nominava sono i dati iniziali del catalogo (D6): `rules.RACES_KNOWN` e i preset dei
+# Le razze che il programma già nominava sono i dati iniziali del catalogo (D6): l'elenco di prima delle regole (tolto con D524) e i preset dei
 # PNG di allora (i file YAML, tolti con D515). Gli altri nomi sono quelli che D6 indica come la stessa razza. Nessun tratto:
 # i modificatori e ciò che una razza concede li decide il Master. Gli stessi valori li scrive la revisione 0020 nei
 # DB esistenti (contratto provato da un test).

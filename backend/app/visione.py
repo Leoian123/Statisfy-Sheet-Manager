@@ -61,12 +61,12 @@ from . import famigli, fasce_vita, gruppi, regole
 from . import catalogo as CV
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
+from .models import (_CAMPI_VISIONE, _FONTI_VISIONE, _GRADI_VISIONE, Character, CreaturaIstanza, Innesco, Legame, Missione,
                      MissioneFinale, MissioneObiettivo, Npc, OggettoParte, PngAlias, PossedimentoPosizione, Regno, RegnoEvento,
                      RegnoRelazione, ReputazioneEvento, Seggio, SegretoLegame, StatusIstanza, Vassallaggio, Visione,
                      Voce)
 
-GRADI = ("nulla", "esiste", "minimo", "esatto", "intero")
+GRADI = _GRADI_VISIONE
 NULLA, ESISTE, MINIMO, ESATTO, INTERO = range(len(GRADI))
 CAMPI = _CAMPI_VISIONE
 FONTI = _FONTI_VISIONE
@@ -98,6 +98,15 @@ DATI = {"pg": (Character, "di_pg_id"), "npc": (Npc, "di_npc_id"), "creatura": (C
         "parte": (OggettoParte, "di_parte_id"),
         # D508 (revisione 0125): un altro nome di un PNG, sì/no
         "alias": (PngAlias, "di_alias_id")}
+# D524: come il Master legge i tipi di chi guarda e dei dati (prima nel frontend, api/visione.ts)
+NOMI_OSSERVATORI = {"pg": "PG", "npc": "PNG", "creatura": "Esemplare", "organizzazione": "Organizzazione"}
+NOMI_DATI = {"pg": "PG", "npc": "PNG", "creatura": "Esemplare", "status": "Status", "legame": "Legame",
+             "segreto": "Segreto di un legame", "missione": "Missione", "obiettivo": "Obiettivo", "finale": "Finale",
+             "relazione": "Relazione fra regni", "innesco": "Innesco", "seggio": "Mandato di un seggio",
+             "vassallaggio": "Vassallaggio", "evento_regno": "Storia dei regni",
+             "evento_reputazione": "Cambio di reputazione", "posizione": "Posizione di un possedimento",
+             "regno": "Regno nascosto", "parte": "Parte del testo di un oggetto", "alias": "Altro nome di un PNG"}
+PORTATORI = ("pg", "npc", "creatura")  # i dati che hanno campi (D354); gli altri tipi di dato senza campo
 TEMPO = (Innesco, Seggio, Vassallaggio, RegnoEvento, ReputazioneEvento, PossedimentoPosizione)
 NARRATIVO = (Legame, SegretoLegame, Missione, MissioneObiettivo, MissioneFinale, RegnoRelazione, *TEMPO, Regno,
              OggettoParte, PngAlias)

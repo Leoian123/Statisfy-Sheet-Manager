@@ -3,30 +3,26 @@
 // D120, D122: ciò che un'abilità passiva dà agli status che applica chi la possiede (effetti aggiunti, eccezioni).
 // Solo funzioni pure: le regole vere le controlla il server.
 import type { AggiuntaRiga, Catalogo, Dati, ElementoDato, EccezioneRiga, TipoDato } from "../api/abilita.ts";
+import { voc } from "./vocabolari.ts";
 
-/** Il dato che ogni comportamento chiede (come `app/dati_comportamento.py::RICHIESTI`). null = solo l'istanza di uno
- *  status lo sa (chi l'ha applicato): un'abilità passiva non lo porta. Il server manda lo stesso elenco nel catalogo
- *  (`dati_richiesti`), che vince se c'è. */
-export const DATI_RICHIESTI: Record<string, TipoDato | null> = {
-  resistenza: "tipo_danno", vulnerabilita: "tipo_danno", stat_mod: "statistica", tick_danno: "tipo_danno",
-  riflesso: "tipo_danno", immunita: "status", portata: "abilita", percepire: "visione", celare: "visione",
-  provocazione: null, legame: null,
-};
-/** D127, D128: i comportamenti che infliggono danno chiedono **un tipo di danno solo** (un danno ha sempre un tipo
- *  solo; come `app/dati_comportamento.py::UN_SOLO`, che il server manda come `un_solo`). */
-export const UN_SOLO = ["tick_danno", "riflesso"];
-/** «Ogni tipo di danno»: il valore esplicito di una resistenza a tutto. Si sceglie apposta, mai predefinito. */
-export const OGNI_TIPO = "*";
-export const CON_OGNI_TIPO = ["resistenza"];
+/** Il dato che ogni comportamento chiede (`app/dati_comportamento.py::RICHIESTI`, dal server, D524). null = solo
+ *  l'istanza di uno status lo sa (chi l'ha applicato): un'abilità passiva non lo porta. */
+export const datiRichiesti = (): Record<string, TipoDato | null> => voc().comportamenti.dati_richiesti as Record<string, TipoDato | null>;
+/** D127, D128: i comportamenti che infliggono danno chiedono **un tipo di danno solo** (`UN_SOLO` del server). */
+export const unSolo = (): string[] => voc().comportamenti.un_solo;
+/** «Ogni tipo di danno»: il valore esplicito di una resistenza a tutto, e i comportamenti che lo ammettono. Si sceglie
+ *  apposta, mai predefinito. */
+export const ogniTipo = (): string => voc().comportamenti.ogni_tipo.rif;
+export const conOgniTipo = (): string[] => voc().comportamenti.ogni_tipo.per;
 
 type Richiesti = Record<string, TipoDato | null>;
 
 /** I comportamenti scelti che chiedono un dato. */
-export const conDato = (flags: readonly string[], richiesti: Richiesti = DATI_RICHIESTI): string[] =>
+export const conDato = (flags: readonly string[], richiesti: Richiesti = datiRichiesti()): string[] =>
   flags.filter((f) => f in richiesti);
 
 /** Il dato da mandare: solo quello dei comportamenti scelti (un comportamento tolto perde il suo dato). */
-export function datiDi(flags: readonly string[], dati: Dati, richiesti: Richiesti = DATI_RICHIESTI): Dati {
+export function datiDi(flags: readonly string[], dati: Dati, richiesti: Richiesti = datiRichiesti()): Dati {
   const out: Dati = {};
   for (const f of conDato(flags, richiesti)) if (richiesti[f] && (dati[f] ?? []).length) out[f] = (dati[f] ?? []).map(senzaNome);
   return out;
@@ -39,20 +35,20 @@ const senzaNome = (e: ElementoDato): ElementoDato => {
 };
 
 /** Il primo problema del dato; "" se si può salvare. Un comportamento che chiede un dato non si salva senza (D121). */
-export function erroreDati(flags: readonly string[], dati: Dati, richiesti: Richiesti = DATI_RICHIESTI,
-                           nomi: Record<string, string> = {}, unSolo: readonly string[] = UN_SOLO): string {
+export function erroreDati(flags: readonly string[], dati: Dati, richiesti: Richiesti = datiRichiesti(),
+                           nomi: Record<string, string> = {}, unSolo_: readonly string[] = unSolo()): string {
   for (const f of conDato(flags, richiesti)) {
     const nome = nomi[f] ?? f;
     if (richiesti[f] == null) return `«${nome}» chiede chi ha applicato l'effetto: lo sa solo uno status applicato da un'azione. Toglilo da qui e descrivilo con uno status.`;
     const lista = dati[f] ?? [];
-    if (unSolo.includes(f) && !lista.length) return `«${nome}»: scegli il tipo del danno che infligge.`;
-    if (unSolo.includes(f) && lista.length > 1) return `«${nome}»: un danno ha un tipo solo, tienine uno.`;
+    if (unSolo_.includes(f) && !lista.length) return `«${nome}»: scegli il tipo del danno che infligge.`;
+    if (unSolo_.includes(f) && lista.length > 1) return `«${nome}»: un danno ha un tipo solo, tienine uno.`;
     if (!lista.length) return richiesti[f] === "tipo_danno" ? `«${nome}»: scegli uno o più tipi di danno.`
       : richiesti[f] === "status" ? `«${nome}»: scegli uno o più status.`
       : richiesti[f] === "abilita" ? `«${nome}»: scegli una o più abilità.`
       : richiesti[f] === "visione" ? `«${nome}»: scegli uno o più campi, ognuno con il suo grado.`
       : `«${nome}»: scegli una o più statistiche.`;
-    if (lista.length > 1 && lista.some((e) => e.tipo_danno === OGNI_TIPO)) return "«Ogni tipo di danno» comprende già tutti i tipi: toglie gli altri.";
+    if (lista.length > 1 && lista.some((e) => e.tipo_danno === ogniTipo())) return "«Ogni tipo di danno» comprende già tutti i tipi: toglie gli altri.";
   }
   return "";
 }
@@ -65,13 +61,13 @@ export const chiaveDato = (e: ElementoDato): string =>
 
 /** Aggiunge un elemento alla lista di un comportamento (senza doppioni). «Ogni tipo» sostituisce gli altri, e un tipo
  *  scelto dopo sostituisce «ogni tipo». */
-export function aggiungiDato(dati: Dati, f: string, e: ElementoDato, unSolo: readonly string[] = UN_SOLO): Dati {
+export function aggiungiDato(dati: Dati, f: string, e: ElementoDato, unSolo_: readonly string[] = unSolo()): Dati {
   const prima = dati[f] ?? [];
   // D372: un campo della visione una volta sola; il grado scelto dopo sostituisce il precedente
   if (e.campo != null) return { ...dati, [f]: [...prima.filter((x) => x.campo !== e.campo), e] };
   if (prima.some((x) => chiaveDato(x) === chiaveDato(e))) return dati;
-  if (unSolo.includes(f)) return { ...dati, [f]: [e] };  // D127: un tipo solo, quello scelto per ultimo
-  const lista = e.tipo_danno === OGNI_TIPO ? [e] : [...prima.filter((x) => x.tipo_danno !== OGNI_TIPO), e];
+  if (unSolo_.includes(f)) return { ...dati, [f]: [e] };  // D127: un tipo solo, quello scelto per ultimo
+  const lista = e.tipo_danno === ogniTipo() ? [e] : [...prima.filter((x) => x.tipo_danno !== ogniTipo()), e];
   return { ...dati, [f]: lista };
 }
 

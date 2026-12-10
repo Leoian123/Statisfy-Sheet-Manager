@@ -8,7 +8,7 @@ import { catalogoApi } from "../../api/catalogo";
 import { Attesa, altezza, useSezione } from "../../components/catalogo/Comuni";
 import { Win } from "../../components/Win";
 import { filtraRighe, indirizzoRiga, tipiPresenti } from "../../lib/daCompletare";
-import { TIPO_BREVE } from "../../lib/abilita";
+import { tipoBreve } from "../../lib/abilita";
 
 const TITOLO = "Da completare";
 
@@ -39,7 +39,7 @@ export function DaCompletare() {
                 const dove = indirizzoRiga(r);
                 const corpo = <>
                   <span className="ab-nome">{r.nome}</span>
-                  <span className="ab-sotto small muted">{r.tipo_nome}{r.sottotipo ? ` · ${(TIPO_BREVE as Record<string, string>)[r.sottotipo] ?? r.sottotipo}` : ""}</span>
+                  <span className="ab-sotto small muted">{r.tipo_nome}{r.sottotipo ? ` · ${tipoBreve(r.sottotipo)}` : ""}</span>
                   <span className="chip gold ab-chip">{r.tipo === "esemplare" || r.tipo_nome === "Maledizione" ? "pezzi" : "abbozzo"}</span>
                 </>;
                 return (

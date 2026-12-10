@@ -1,7 +1,7 @@
 // Campi dei moduli di modifica del Master. Compatti, a griglia fluida: niente scroll orizzontale a 375px.
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useAppData } from "../../auth/AppData";
-import { ROMAN } from "../../lib/format";
+import { romano } from "../../lib/vocabolari";
 
 function Field({ label, wide, hint, children }: { label: string; wide?: boolean; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -78,7 +78,7 @@ export function RarityField({ value, onChange, optional }: { value: string; onCh
 export function GradeField({ value, onChange, label = "Grado" }: { value: number; onChange: (v: number) => void; label?: string }) {
   const { rules } = useAppData();
   const grades = rules?.grades ?? [];
-  const opts = grades.map((g, i) => ({ value: String(i + 1), label: `${ROMAN[i + 1] ?? i + 1} · ${g}` }));
+  const opts = grades.map((g, i) => ({ value: String(i + 1), label: `${romano(i + 1)} · ${g}` }));
   return <SelectField label={label} value={String(value)} onChange={(v) => onChange(Number(v))} options={opts} hint="Grado di maestria I–X" />;
 }
 

@@ -21,25 +21,29 @@ nomi dei flag). Cambia solo con il codice e ha **una fonte sola**.
 **I contenuti** sono tutto ciò che il mondo contiene e tutti i numeri delle regole: voci del catalogo, valori in
 `regola`, formule, seme. Li scrive il Master come dati, e il motore li applica senza saperne il nome.
 
-- Giusto (grammatica): `mech.EVENTS` è definito una volta (`backend/app/mech.py:31`) e validato lì; chi ne ha bisogno lo
-  importa.
-- Sbagliato (grammatica): le posizioni stanno in due elenchi diversi, `rules.POSITIONS` (5) e `engine.POSITIONS` (3),
-  e il motore tratta come «Mischia» una posizione che non conosce (`backend/app/engine.py:2382`).
-- Giusto (contenuto): le statistiche derivate sono voci del catalogo con la formula come dato (D412).
-- Sbagliato (contenuto): il turno vale 6 secondi fissi nel frontend (`frontend/src/components/StatusAddosso.tsx:23`),
-  mentre `turno_secondi` è una regola che il Master può cambiare (`backend/app/regole.py:279`).
+- Giusto (grammatica): `mech.EVENTS` è definito una volta (`backend/app/mech.py:34`) e validato lì; chi ne ha bisogno lo
+  importa. Le posizioni sono `rules.POSITIONS`, e l'asse della distanza che «sposta» percorre ne è una parte
+  (`rules.DISTANZE`), non un secondo elenco (D524).
+- Sbagliato (grammatica): gli atteggiamenti dei PNG sono `png/dati.ATTEGGIAMENTI` (`backend/app/png/dati.py:47`) e di
+  nuovo, scritti a mano, nelle regole di partenza di `backend/app/regole.py:145`: se ne cambia uno, l'altro no.
+- Giusto (contenuto): le statistiche derivate sono voci del catalogo con la formula come dato (D412); la durata del
+  turno è la regola `turno_secondi`, e il frontend la riceve dal server (D524).
+- Sbagliato (contenuto): le razze dell'ambientazione che il wizard propone sono testi nel codice, `rules.RACE_TEMPLATES`
+  (`backend/app/rules.py:1208`), invece che voci del catalogo delle razze.
 
 **Vocabolari del motore e vocabolari del mondo.** Un vocabolario del motore è chiuso: il motore ha un ramo di codice
 per ogni valore, quindi sta in Python, in un punto solo, e il frontend lo riceve dal server invece di ricopiarlo. Un
 vocabolario del mondo è aperto: ogni valore è una voce del catalogo con il suo id, e il Master ne aggiunge senza
 toccare il codice.
 
-- Giusto (motore): i nomi dei flag sono `catalogo.FLAGS` (`backend/app/catalogo.py:26`), validati in un solo punto.
-- Sbagliato (motore): `insight.py:52-53` ricopia a mano gli stati e i versi che il CHECK di `models.py` già definisce;
-  se uno cambia, l'altro no.
-- Giusto (mondo): il tipo di relazione fra regni è una voce del catalogo (`tipo_relazione`), indicata per id.
-- Sbagliato (mondo): i tipi di legame della mappa sono chiavi di testo in un JSON più `TIPI_BASE` nel codice
-  (`backend/app/routers/legami.py:44`), e i legami li indicano per stringa.
+- Giusto (motore): i nomi dei flag sono `catalogo.FLAGS` (`backend/app/catalogo.py:38`), validati in un solo punto; i
+  vocabolari che il client mostra gli arrivano con i nomi da `app/vocabolari.py` (`GET /api/rules`, D524).
+- Sbagliato (motore): `frontend/src/lib/png.ts:4` ricopia gli atteggiamenti dei PNG, che il server già manda con il
+  catalogo dei preset (`backend/app/preset.py:475`).
+- Giusto (mondo): il tipo di relazione fra regni e il tipo di legame della mappa sono voci del catalogo
+  (`tipo_relazione`, `tipo_legame`), indicate per id.
+- Sbagliato (mondo): i tipi di skill del wizard della Forgia sono un elenco nel codice, `rules.SKILL_TYPES`
+  (`backend/app/rules.py:1157`), mentre le categorie di skill sono già voci del catalogo (`categoria_skill`).
 
 ## 3. Prima di aggiungere una colonna, una costante, un enum o un tipo
 

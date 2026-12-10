@@ -1,3 +1,4 @@
+import type { Vocabolari } from "../lib/vocabolari";
 // Tipi del contratto API v1 (docs/API.md). Il frontend non calcola regole: mostra ciò che riceve.
 import type { AbilitaConosciuta, Insight } from "./pgAbilita";
 import type { Contributo, Spiegazione } from "./modificatori";
@@ -23,7 +24,6 @@ export interface LoginResponse {
 }
 
 export type SourceKey = "iniziale" | "creazione" | "investiti" | "levelup" | "altro" | "titoli" | "oggetti";
-export const SOURCE_KEYS: SourceKey[] = ["iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "oggetti"];
 
 export interface StatRow {
   code: string;
@@ -70,9 +70,8 @@ export interface Derived {
 
 export type Pvp = "Bianco" | "Grigio" | "Rosso";
 
-export type SlotKey =
-  | "testa" | "collo" | "spalle" | "mantello" | "torso" | "polsi" | "mani" | "cintura" | "gambe" | "piedi"
-  | "anello1" | "anello2" | "ninnolo1" | "ninnolo2" | "manoPrincipale" | "manoSecondaria";
+/** La chiave di uno slot: le chiavi e i nomi li manda il server (`RulesConfig.slots`, D524). */
+export type SlotKey = string;
 /** La copia di un oggetto che un portatore ha (D163, revisione 0049): nome e dati letti adesso dalla definizione. */
 export interface IstanzaOggetto {
   id: number;
@@ -303,6 +302,8 @@ export interface RulesConfig {
   /** la scala chiusa delle rarità, con chiave stabile e nome mostrato (passo 9, D18) */
   rarita?: { chiave: string; nome: string; grado: number }[];
   positions: string[];
+  /** D524: i vocabolari chiusi del motore con i loro nomi (app/vocabolari.py) */
+  vocabolari: Vocabolari;
   power_ranks: { min: number; name: string }[];
   slots: SlotDef[];
 }
@@ -339,7 +340,8 @@ export interface Campaign {
   master_name: string;
 }
 
-export type Trust = "Scarso" | "Neutrale" | "Buono" | "Eccellente";
+/** La fiducia di un PNG: i valori li manda il server (`vocabolari.fiducia`, D524). */
+export type Trust = string;
 
 export interface Npc {
   id: number;

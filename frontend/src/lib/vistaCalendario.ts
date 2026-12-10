@@ -8,7 +8,8 @@
 // La settimana (scelta del passo 4): quella del calendario, se ne ha una; senza, 7 giorni contati dal primo del mese
 // (1–7, 8–14…, l'ultima più corta).
 import type { GenereVoce, VoceCalendario } from "../api/calendario";
-import { GIORNO_S, secondi, data, type Calendario } from "./calendario.ts";
+import { secondi, data, type Calendario } from "./calendario.ts";
+import { voc } from "./vocabolari.ts";
 
 export interface Giorno { anno: number; mese: number; giorno: number }
 export type Modo = "mese" | "settimana" | "agenda";
@@ -170,9 +171,10 @@ function limitiStessoGiorno(ls: { l: { da: number; a: number } }[], ora: number,
 /** Il giorno dell'adesso è dentro i giorni mostrati? */
 export const contiene = (giorni: Giorno[], g: Giorno): boolean => giorni.some((x) => stessoGiorno(x, g));
 
-const ANNO_S = 360 * GIORNO_S;
-const UNITA: [number, string, string][] = [[ANNO_S, "anno", "anni"], [GIORNO_S, "giorno", "giorni"], [3600, "ora", "ore"],
-  [60, "minuto", "minuti"]];
+/** Le unità del conto alla rovescia, dalla più grande, dal server (D524). */
+const UNITA = (): [number, string, string][] => voc().unita_tempo
+  .filter((u) => ["anni", "giorni", "ore", "minuti"].includes(u.chiave))
+  .sort((a, b) => b.secondi - a.secondi).map((u) => [u.secondi, u.uno, u.tanti]);
 
 /** **Il conto alla rovescia in tempo di gioco** (C5): «fra 3 giorni e 4 ore», «2 anni fa», «adesso». Le due unità più
  *  grandi che ci stanno (un anno = 360 giorni, D315). */
@@ -181,7 +183,7 @@ export function fraQuanto(ora: number, adesso: number): string {
   let s = Math.abs(d);
   if (s < 60) return "adesso";
   const parti: string[] = [];
-  for (const [q, uno, tanti] of UNITA) {
+  for (const [q, uno, tanti] of UNITA()) {
     if (parti.length === 2) break;
     const n = Math.floor(s / q);
     if (n > 0) { parti.push(`${n} ${n === 1 ? uno : tanti}`); s -= n * q; }

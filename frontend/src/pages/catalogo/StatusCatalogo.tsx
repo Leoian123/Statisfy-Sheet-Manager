@@ -10,6 +10,7 @@
    combinazione può non dare nulla: i due status si annullano.
    D131: «Alla scadenza applica» è un'applicazione di status completa, la forma di ogni veicolo (ApplicazioneEditor). */
 import { useState } from "react";
+import { voc } from "../../lib/vocabolari";
 import { catalogoApi, type Polarita, type SezStatus, type StatusCat } from "../../api/catalogo";
 import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scelte, Scheda, altezza, lasciare, nomeCopia, useBozza, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ApplicazioneEditor } from "../../components/ApplicazioneEditor";
@@ -29,8 +30,7 @@ import {
 const TITOLO = "Status";
 const PROPRIO = "__proprio";
 const NULLA = "__nulla";
-// D127, D128: i comportamenti che infliggono danno (come `app/tipi_danno.py::FLAG_DANNO`): chiedono il tipo
-const FLAG_DANNO = ["tick_danno", "riflesso"];
+// D127, D128: i comportamenti che infliggono danno (`app/tipi_danno.py::FLAG_DANNO`, dal server, D524): chiedono il tipo
 
 export function StatusCatalogo() {
   const { dati, errore, busy, error, setError, fai } = useSezione(catalogoApi.status);
@@ -143,7 +143,7 @@ function Modulo({ dati, status, derivaDa, modello, busy, errore, fai, chiudi, cr
   };
   const intero = (n: number | null) => n == null || (Number.isInteger(n) && n >= 1 && n <= 99);
   // D127, D128: uno status che infligge danno (propri o ereditati) dichiara il tipo, suo o ereditato
-  const infligge = FLAG_DANNO.some((f) => m.flags.includes(f) || ereditati.includes(f));
+  const infligge = voc().comportamenti.flag_danno.some((f) => m.flags.includes(f) || ereditati.includes(f));
   const guasto =!m.nome.trim() ? "Dai un nome allo status."
     : !intero(stack) ? "Gli stack massimi sono un intero da 1 a 99, oppure vuoto."
     : !intero(soglia) ? "La soglia è un intero da 1 a 99, oppure vuota."

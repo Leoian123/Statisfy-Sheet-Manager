@@ -4,6 +4,7 @@
 // gioco: che cosa diventa una concessione lo decide il server (app/classi, razze, titoli `da_forgia`).
 // Testate in tests/forgia_d357.test.ts.
 import type { Opzione } from "./scelta.ts";
+import { nomeTipoAbilita } from "./vocabolari.ts";
 
 /** Che cosa sceglie un campo: un'abilità (creata al volo come passiva o attiva), una lingua (una skill della
  *  categoria «Lingua»), un oggetto. */
@@ -18,7 +19,6 @@ export interface ConcedibiliForgia {
 /** Una voce creata al volo in questa bozza: il nome serve finché la Forgia non rilegge il catalogo. */
 export interface VoceNuova { id: number; nome: string; cosa: CosaConcessa }
 
-const GRUPPO_TIPO: Record<string, string> = { passiva: "Passive", attiva: "Attive", skill: "Skill", incantesimo: "Incantesimi", miracolo: "Miracoli" };
 const eOggetto = (c: CosaConcessa) => c === "oggetto";
 
 /** Le opzioni di un campo, per id (`value` = l'id come testo). Le archiviate no, salvo `scelte` (gli id già nella
@@ -30,7 +30,7 @@ export function opzioniConcesse(cat: ConcedibiliForgia | undefined, cosa: CosaCo
     : eOggetto(cosa)
       ? cat.oggetti.filter(tiene).map((o) => ({ value: String(o.id), nome: o.nome }))
       : cat.abilita.filter((a) => tiene(a) && (cosa !== "lingua" || a.lingua))
-        .map((a) => ({ value: String(a.id), nome: a.nome, gruppo: cosa === "lingua" ? undefined : GRUPPO_TIPO[a.tipo] ?? a.tipo }));
+        .map((a) => ({ value: String(a.id), nome: a.nome, gruppo: cosa === "lingua" ? undefined : nomeTipoAbilita(a.tipo, true) }));
   const viste = new Set(base.map((o) => o.value));
   const extra = nuove.filter((n) => eOggetto(n.cosa) === eOggetto(cosa) && (cosa !== "lingua" || n.cosa === "lingua") && !viste.has(String(n.id)))
     .map((n) => ({ value: String(n.id), nome: n.nome, gruppo: eOggetto(cosa) || cosa === "lingua" ? undefined : "Nuove" }));

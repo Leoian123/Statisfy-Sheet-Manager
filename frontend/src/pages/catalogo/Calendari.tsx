@@ -10,7 +10,8 @@ import { useAppData } from "../../auth/AppData";
 import { Attesa, Azioni, Campo, Elenco, Scheda, useBozza, useScelta, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
-import { GIORNO_S, annoS, data, type Calendario } from "../../lib/calendario";
+import { annoS, data, type Calendario } from "../../lib/calendario";
+import { secondiGiorno } from "../../lib/vocabolari";
 import "../../styles/datagioco.css";
 
 const TITOLO = "Calendari";
@@ -143,7 +144,7 @@ function bozzaCalendario(id: number, b: CalendarioIn): Calendario {
   };
   const n = d.settimana.length;
   if (n) {
-    const giorni = Math.floor((d.inizio.anno * annoS(d) + d.inizio.giorno * GIORNO_S + d.inizio.secondi) / GIORNO_S);
+    const giorni = Math.floor((d.inizio.anno * annoS(d) + d.inizio.giorno * secondiGiorno() + d.inizio.secondi) / secondiGiorno());
     d.settimana_scarto = (((b.settimana_apertura ?? 0) - giorni) % n + n) % n;
   }
   return d;

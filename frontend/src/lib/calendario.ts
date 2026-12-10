@@ -1,8 +1,8 @@
+import { secondiGiorno } from "./vocabolari.ts";
 // I calendari sullo schermo (D380): la lettura dell'orologio della campagna, **gemella** di app/calendari.py
 // (`data`, `secondi`, `testo`). I casi di prova comuni (tests/calendario.casi.json) tengono identiche le due copie:
 // cambiarne una vuol dire cambiare l'altra. Nessun altro punto dello schermo calcola una data.
 
-export const GIORNO_S = 86400;
 
 export interface Calendario {
   id: number; nome: string;
@@ -26,9 +26,9 @@ export interface DataCalendario {
 
 const div = (a: number, b: number): number => Math.floor(a / b);
 
-export const annoS = (d: Calendario): number => d.mesi.reduce((s, m) => s + m.giorni, 0) * GIORNO_S;
+export const annoS = (d: Calendario): number => d.mesi.reduce((s, m) => s + m.giorni, 0) * secondiGiorno();
 
-const inizioS = (d: Calendario): number => d.inizio.anno * annoS(d) + d.inizio.giorno * GIORNO_S + d.inizio.secondi;
+const inizioS = (d: Calendario): number => d.inizio.anno * annoS(d) + d.inizio.giorno * secondiGiorno() + d.inizio.secondi;
 
 const delCalendario = (d: Calendario, ora: number): number =>
   inizioS(d) + div(Math.trunc(ora) * d.rapporto.num, d.rapporto.den);
@@ -45,14 +45,14 @@ export function data(d: Calendario, ora: number): DataCalendario {
   const cs = delCalendario(d, Math.max(0, Math.trunc(ora)));
   const aS = annoS(d);
   const anno = div(cs, aS), resto = cs - anno * aS;
-  const giornoAnno = div(resto, GIORNO_S), nelGiorno = resto - giornoAnno * GIORNO_S;
+  const giornoAnno = div(resto, secondiGiorno()), nelGiorno = resto - giornoAnno * secondiGiorno();
   let r = giornoAnno, ordine = 0;
   for (; ordine < d.mesi.length - 1; ordine++) {
     if (r < d.mesi[ordine].giorni) break;
     r -= d.mesi[ordine].giorni;
   }
   const mese = d.mesi[ordine];
-  const g = d.settimana.length ? d.settimana[(div(cs, GIORNO_S) + d.settimana_scarto) % d.settimana.length] : null;
+  const g = d.settimana.length ? d.settimana[(div(cs, secondiGiorno()) + d.settimana_scarto) % d.settimana.length] : null;
   const e = d.ere.find((x) => x.dall_anno <= anno && (x.all_anno == null || anno < x.all_anno));
   const h = div(nelGiorno, 3600), s = nelGiorno - h * 3600, mi = div(s, 60);
   const out: Omit<DataCalendario, "testo"> = {
@@ -70,7 +70,7 @@ export function secondi(d: Calendario, anno: number, mese: number, giorno: numbe
   if (anno < 0 || mese < 0 || mese >= d.mesi.length || giorno < 1 || giorno > d.mesi[mese].giorni
     || ora < 0 || ora > 23 || minuto < 0 || minuto > 59) return null;
   const prima = d.mesi.slice(0, mese).reduce((s, m) => s + m.giorni, 0);
-  const cs = anno * annoS(d) + (prima + giorno - 1) * GIORNO_S + ora * 3600 + minuto * 60;
+  const cs = anno * annoS(d) + (prima + giorno - 1) * secondiGiorno() + ora * 3600 + minuto * 60;
   const delta = cs - inizioS(d);
   if (delta < 0) return null;
   return -div(-(delta * d.rapporto.den), d.rapporto.num);
@@ -88,7 +88,7 @@ export const principale = (): Calendario | null => caricati[0] ?? null;
 /** Il giorno dell'orologio dall'apertura, come si leggeva prima dei calendari («Giorno 100 · 08:05»). */
 function senzaCalendari(ora: number): string {
   const s = Math.max(0, Math.trunc(ora));
-  const g = div(s, GIORNO_S), r = s - g * GIORNO_S;
+  const g = div(s, secondiGiorno()), r = s - g * secondiGiorno();
   return `Giorno ${g} · ${due(div(r, 3600))}:${due(div(r % 3600, 60))}`;
 }
 
@@ -134,7 +134,7 @@ export function oraMostrata(oraGioco: number | null | undefined, iso: string,
 /** «12:02»: l'ora del giorno nel calendario principale (senza calendari, del giorno dall'apertura). */
 export const oraDelMondo = (ora: number): string => {
   const p = principale();
-  if (!p) { const r = Math.max(0, Math.trunc(ora)) % GIORNO_S; return `${due(div(r, 3600))}:${due(div(r % 3600, 60))}`; }
+  if (!p) { const r = Math.max(0, Math.trunc(ora)) % secondiGiorno(); return `${due(div(r, 3600))}:${due(div(r % 3600, 60))}`; }
   const x = data(p, ora);
   return `${due(x.ora)}:${due(x.minuto)}`;
 };

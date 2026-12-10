@@ -33,11 +33,12 @@ from sqlalchemy import select
 from . import accesso, decisioni
 from . import concessioni as CN
 from . import inneschi as IN
+from .mech import CD_SECONDI
 from .models import Character, CreaturaIstanza, Innesco, Npc, Regno, Ticket, User
 
 AZIONE = "evento"
 TIPO_DECISIONE = "evento"
-DURATA_MAX = 100 * 360 * 86400  # cento anni di gioco
+DURATA_MAX = 100 * CD_SECONDI["anni"]  # cento anni di gioco
 
 
 # ---------------------------------------------------------------- l'azione «evento»

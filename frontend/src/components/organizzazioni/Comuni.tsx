@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../../api/client";
 import { gruppiApi } from "../../api/gruppi";
 import { missioniApi, type VoceEditor } from "../../api/missioni";
-import { GENERI_REQUISITO, organizzazioniApi, type OrgBreve, type Requisito, type RequisitoIn, type TipoOrg } from "../../api/organizzazioni";
+import { organizzazioniApi, type OrgBreve, type Requisito, type RequisitoIn, type TipoOrg } from "../../api/organizzazioni";
 import {
-  NOMI_GENERE, VOCE_DEL_GENERE, chiaveBersaglio, erroreRequisiti, requisitiDa, type BozzaRequisito,
+  chiaveBersaglio, generiRequisito, nomeGenere, voceDelGenere, erroreRequisiti, requisitiDa, type BozzaRequisito,
 } from "../../lib/organizzazioniMaster";
 import { SceltaId, type Opz } from "../regni/Comuni";
 import { useToast } from "../Toast";
@@ -110,7 +110,7 @@ export function RequisitiEditor({ iniziali, voci, regni, busy, onSalva }: {
   useEffect(() => setRighe(bozzeRequisiti(iniziali)), [iniziali]);
   const errore = erroreRequisiti(righe);
   const cambia = (i: number, r: Partial<BozzaRequisito>) => setRighe((xs) => xs.map((x, j) => (j === i ? { ...x, ...r } : x)));
-  const opzioni = (g: BozzaRequisito["genere"]): Opz[] => (g === "cittadinanza" ? regni : g === "livello" ? [] : vociDi(voci, VOCE_DEL_GENERE[g]));
+  const opzioni = (g: BozzaRequisito["genere"]): Opz[] => (g === "cittadinanza" ? regni : g === "livello" ? [] : vociDi(voci, voceDelGenere(g)));
   return (
     <div className="mi-blocco">
       {righe.length === 0 && <p className="small muted">Nessun requisito: entra chiunque (salvo esclusiva e numeri).</p>}
@@ -118,12 +118,12 @@ export function RequisitiEditor({ iniziali, voci, regni, busy, onSalva }: {
         <div key={i} className="rg-riga-mod">
           <select className="input og-genere" aria-label={`Requisito ${i + 1}: genere`} value={r.genere} disabled={busy}
             onChange={(e) => cambia(i, { genere: e.target.value as BozzaRequisito["genere"], voce_id: null })}>
-            {GENERI_REQUISITO.map((g) => <option key={g} value={g}>{NOMI_GENERE[g]}</option>)}
+            {generiRequisito().map((g) => <option key={g} value={g}>{nomeGenere(g)}</option>)}
           </select>
           {r.genere === "livello"
             ? <input className="input num" inputMode="numeric" aria-label={`Requisito ${i + 1}: livello minimo`} value={r.livello} disabled={busy}
                 onChange={(e) => cambia(i, { livello: e.target.value })} />
-            : <SceltaId opzioni={opzioni(r.genere)} value={r.voce_id} onChange={(id) => cambia(i, { voce_id: id })} label={NOMI_GENERE[r.genere]} disabled={busy} />}
+            : <SceltaId opzioni={opzioni(r.genere)} value={r.voce_id} onChange={(id) => cambia(i, { voce_id: id })} label={nomeGenere(r.genere)} disabled={busy} />}
           <button type="button" className="btn ghost icon" aria-label="Togli il requisito" title="Togli" disabled={busy}
             onClick={() => setRighe((xs) => xs.filter((_, j) => j !== i))}>✕</button>
         </div>

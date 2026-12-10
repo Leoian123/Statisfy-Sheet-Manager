@@ -1,7 +1,7 @@
 /* Allegati al tiro d100 della Plancia di gioco: cosa si può allegare (con i valori suggeriti) e come rifare
    gli allegati di un tiro già fatto ("Ripeti ultimo"). Solo funzioni pure: testate in tests/attach.test.ts. */
 import type { Character, Roll, RollCall, RollModKind } from "../api/types";
-import { ROMAN } from "./format.ts";
+import { nomeTipoAbilita, romano } from "./vocabolari.ts";
 import { bonusDi } from "./titoli.ts";
 
 export interface AttachItem {
@@ -19,12 +19,11 @@ export interface AttachGroup { label: string; items: AttachItem[] }
 export type Attached = Record<string, AttachItem>;
 
 const nf = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
-const roman = (n: unknown) => ROMAN[Math.max(1, Math.min(10, Number(n) || 1))];
+const roman = (n: unknown) => romano(Math.max(1, Math.min(10, Number(n) || 1)));
 
 /** Modificatore valido per il server: intero tra −999 e 999 (testo o NaN → 0). */
 export const clampMod = (v: number) => Math.max(-999, Math.min(999, Math.trunc(Number(v) || 0)));
 
-const TIPO: Record<string, string> = { incantesimo: "Incantesimo", miracolo: "Miracolo", skill: "Skill", passiva: "Passiva", attiva: "Attiva" };
 
 /** Cosa si può allegare, con i valori suggeriti: le abilità del catalogo che il PG conosce +2 per Grado (ognuna è
  *  un nodo: un ramo sta sotto la sua skill); i titoli e i talenti del catalogo che possiede (per id) 0; il Bonus
@@ -40,8 +39,8 @@ export function attachables(c: Pick<Character, "derived" | "abilita" | "titoli" 
   const scritto = (a: Character["abilita"][number]) => (grado(a) > 10 ? String(grado(a)) : roman(grado(a)));
   const ab: AttachItem[] = (c.abilita || []).map((a) => ({ key: "ab:" + a.id, kind: "Abilità", istanza_id: a.id,
     name: (a.istanze ?? 1) > 1 ? `${a.nome} (${a.istanza_n}ª)` : a.nome,
-    sub: `${a.profondita ? "↳ " : ""}Grado ${scritto(a)} · ${a.categoria || TIPO[a.tipo] || a.tipo}`,
-    mod: 2 * grado(a), text: a.mech_testo || a.descrizione || `${TIPO[a.tipo] || "Abilità"} di Grado ${scritto(a)}` }));
+    sub: `${a.profondita ? "↳ " : ""}Grado ${scritto(a)} · ${a.categoria || nomeTipoAbilita(a.tipo)}`,
+    mod: 2 * grado(a), text: a.mech_testo || a.descrizione || `${a.tipo ? nomeTipoAbilita(a.tipo) : "Abilità"} di Grado ${scritto(a)}` }));
   if (ab.length) groups.push({ label: "Abilità", items: ab });
   const ti: AttachItem[] = (c.titoli || []).map((t) => ({ key: "ti:" + t.titolo_id, kind: "Titolo", titolo_id: t.titolo_id, name: t.nome,
     sub: t.rarita_nome || "rarità da definire", ...(t.rarita_nome ? { rarity: t.rarita_nome } : {}),

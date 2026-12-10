@@ -6,25 +6,23 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../../api/client";
 import {
-  NARRATIVO, NOMI_CAMPI, NOMI_TIPO_DATO, NOMI_TIPO_OSS, PORTATORI, visioneApi,
+  campiVisione, eNarrativo, ePortatore, gradiVisione, nomeCampo, nomeTipoDato, nomeTipoOss, visioneApi,
   type Rif, type Scelte, type Spiegazione, type TipoDato, type TipoOss, type Visione,
 } from "../../api/visione";
 import { InlineError } from "../Status";
 import "../../styles/mech.css";
 import "../../styles/visione.css";
 
-export const GRADI = ["nulla", "esiste", "minimo", "esatto", "intero"];
-
 /** Il grado come lo legge il Master: per il narrativo «lo sa» / «non lo sa» (D373). */
 export function testoGrado(dato: TipoDato, g: number): string {
-  if (NARRATIVO.includes(dato)) return g >= 3 ? "lo sa" : "non lo sa";
-  return GRADI[g] ?? String(g);
+  if (eNarrativo(dato)) return g >= 3 ? "lo sa" : "non lo sa";
+  return gradiVisione()[g] ?? String(g);
 }
 
 export function rigaVisione(v: Visione): string {
-  const campo = v.campo ? ` · ${NOMI_CAMPI[v.campo] ?? v.campo}` : "";
+  const campo = v.campo ? ` · ${nomeCampo(v.campo)}` : "";
   const da = v.fonte === "altri" ? ` · gliel'ha detto ${v.da?.nome ?? "qualcuno"}` : "";
-  return `${v.osservatore.nome} (${NOMI_TIPO_OSS[v.osservatore.tipo]}) → ${v.dato.nome}${campo}: ${testoGrado(v.dato.tipo, v.grado)}${da}`;
+  return `${v.osservatore.nome} (${nomeTipoOss(v.osservatore.tipo)}) → ${v.dato.nome}${campo}: ${testoGrado(v.dato.tipo, v.grado)}${da}`;
 }
 
 let scelteInCache: Promise<Scelte> | null = null;
@@ -61,8 +59,8 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
   const [perche, setPerche] = useState<Spiegazione | null>(null);
   const datoRif = fisso ?? daChiave<TipoDato>(dat);
   const ossRif = daChiave<TipoOss>(oss);
-  const narrativo = !!datoRif && NARRATIVO.includes(datoRif.tipo);
-  const conCampo = !!datoRif && PORTATORI.includes(datoRif.tipo);
+  const narrativo = !!datoRif && eNarrativo(datoRif.tipo);
+  const conCampo = !!datoRif && ePortatore(datoRif.tipo);
   useEffect(() => { setPerche(null); }, [oss, dat, campo]);
   useEffect(() => { if (narrativo && grado !== 0 && grado !== 3) setGrado(3); if (!conCampo) setCampo(""); }, [narrativo, conCampo]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -96,7 +94,7 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
         <select className="input" value={oss} onChange={(e) => setOss(e.target.value)}>
           <option value="">Scegli…</option>
           {perTipo(scelte.osservatori).map(([t, xs]) => (
-            <optgroup key={t} label={NOMI_TIPO_OSS[t as TipoOss]}>
+            <optgroup key={t} label={nomeTipoOss(t as TipoOss)}>
               {xs.map((x) => <option key={chiave(x)} value={chiave(x)}>{x.nome}</option>)}
             </optgroup>
           ))}
@@ -108,7 +106,7 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
           <select className="input" value={dat} onChange={(e) => setDat(e.target.value)}>
             <option value="">Scegli…</option>
             {perTipo(scelte.dati).map(([t, xs]) => (
-              <optgroup key={t} label={NOMI_TIPO_DATO[t as TipoDato]}>
+              <optgroup key={t} label={nomeTipoDato(t as TipoDato)}>
                 {xs.map((x) => <option key={chiave(x)} value={chiave(x)}>{x.nome}</option>)}
               </optgroup>
             ))}
@@ -120,7 +118,7 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
           <label className="vi-campo">
             <span className="label">Campo</span>
             <select className="input" value={campo} onChange={(e) => setCampo(e.target.value)}>
-              {Object.entries(NOMI_CAMPI).map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+              {campiVisione().map((c) => <option key={c.v} value={c.v}>{c.nome}</option>)}
             </select>
           </label>
         )}
@@ -129,7 +127,7 @@ export function ModuloVisione({ dato: fisso, scelte, onScritta }: {
           <select className="input" value={grado} onChange={(e) => setGrado(Number(e.target.value))}>
             {narrativo
               ? <><option value={3}>Lo sa</option><option value={0}>Non lo sa (anche se dovrebbe)</option></>
-              : GRADI.map((g, i) => <option key={g} value={i}>{g}</option>)}
+              : gradiVisione().map((g, i) => <option key={g} value={i}>{g}</option>)}
           </select>
         </label>
       </div>
@@ -196,7 +194,7 @@ export function RivelaAFinestra({ dato, chiudi }: { dato: Rif<TipoDato> & { nome
   useEffect(() => {
     visioneApi.elenco(dato).then((r) => { setRighe(r.visioni); setErr(null); }, (e) => setErr(errorText(e)));
   }, [dato.tipo, dato.id, nonce]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nome = useMemo(() => dato.nome ?? scelte?.dati.find((x) => x.tipo === dato.tipo && x.id === dato.id)?.nome ?? `${NOMI_TIPO_DATO[dato.tipo]} #${dato.id}`,
+  const nome = useMemo(() => dato.nome ?? scelte?.dati.find((x) => x.tipo === dato.tipo && x.id === dato.id)?.nome ?? `${nomeTipoDato(dato.tipo)} #${dato.id}`,
     [dato, scelte]);
   const titolo = `Rivela a… · ${nome}`;
   return createPortal(

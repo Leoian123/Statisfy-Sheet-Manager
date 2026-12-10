@@ -44,13 +44,13 @@ from sqlalchemy.orm import Session
 from . import avvisi
 from . import pg_abilita as PA
 from . import progresso as PR
-from .models import Character, Insight, CreaturaIstanza, Npc
+from .models import _STATI_INSIGHT, _VERSI_INSIGHT, Character, Insight, CreaturaIstanza, Npc
 
 Portatore = Character | Npc | CreaturaIstanza
 COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}  # D386: anche un esemplare
 PUNTI_MAX = 1000.0
-STATI = ("applicato", "annullato", "riappreso")
-VERSI = ("ricevuto", "percorso")  # D88: il grado ricevuto diventa avanzamento; D91: sale, e il suo percorso diventa avanzamento
+STATI = _STATI_INSIGHT
+VERSI = _VERSI_INSIGHT  # D88: il grado ricevuto diventa avanzamento; D91: sale, e il suo percorso diventa avanzamento
 _TOLLERANZA = 1e-6
 
 

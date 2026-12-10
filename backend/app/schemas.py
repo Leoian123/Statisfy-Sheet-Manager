@@ -1,9 +1,9 @@
 """Schemi Pydantic per i corpi delle richieste (le risposte sono dict costruiti in serialize.py)."""
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import mech as MECH
+from .rules import TRUST_LEVELS
 
 
 # Tetti generici: oltre questi valori i numeri non hanno senso di gioco e gli interi non stanno in SQLite (int64)
@@ -137,7 +137,6 @@ CAMPI_TOLTI = {"titles": "i titoli si danno e si tolgono dal catalogo (Titoli, s
 # Le regole di gioco (rarità, Gradi, tetti, codici) si controllano in rules.sheet_errors.
 
 Pct = float | Literal["MAX"]
-Name = Annotated[str, Field(min_length=1, max_length=120)]
 
 
 class StatRowEdit(BaseModel):
@@ -158,25 +157,6 @@ class StatRowEdit(BaseModel):
     oggetti: float | None = None
     total: float | None = None
     modificatori: dict[str, Any] | None = None
-
-
-class _Item(BaseModel):
-    model_config = ConfigDict(extra="allow")
-    name: Name
-
-    @model_validator(mode="after")
-    def _mech(self):
-        """`mech` (meccanica strutturata, facoltativa) deve essere valida: si salva normalizzata."""
-        extra = self.model_extra or {}
-        raw = extra.get("mech")
-        if raw is None:
-            return self
-        m, errs = MECH.parse(raw)
-        if errs:
-            raise ValueError(f"Meccanica di «{self.name}»: " + "; ".join(errs[:3]))
-        extra["mech"] = MECH.dump(m)
-        return self
-
 
 
 class CharacterPatch(BaseModel):
@@ -202,7 +182,7 @@ class DeathIn(BaseModel):
     respawn: Literal["checkpoint", "here"] = "checkpoint"
 
 
-Trust = Literal["Scarso", "Neutrale", "Buono", "Eccellente"]
+Trust = Literal[tuple(TRUST_LEVELS)]  # D524: una fonte, rules.TRUST_LEVELS
 
 
 def _nome_pieno(v: str | None) -> str | None:

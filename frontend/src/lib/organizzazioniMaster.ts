@@ -2,24 +2,20 @@
 // controllano i moduli prima di mandarli. Le regole (esclusiva, numeri, requisiti, scala, fascia) le applica il
 // server: qui si leggono i suoi campi e si fermano solo gli errori di battitura.
 import type { FlagTipo, GenereRequisito, Membro, OrgBreve, Rango, TipoOrg } from "../api/organizzazioni";
+import { voc } from "./vocabolari.ts";
 import type { EventoReputazione, Fascia, TipoBersaglio } from "../api/reputazione";
 
 /** I flag di un tipo come si leggono (D329). */
-export const NOMI_FLAG: Record<FlagTipo, { nome: string; spiega: string }> = {
-  esclusiva: { nome: "esclusiva", spiega: "Si sta in una sola organizzazione di questo tipo" },
-  viaggiano_insieme: { nome: "viaggiano insieme", spiega: "Fuori dagli scontri i membri sono «alleati» e «insieme», come un party" },
-  cittadinanza: { nome: "cittadinanza", spiega: "Dà la cittadinanza: è un regno, si gestisce anche in Campagna → Regni" },
-  incassa_chi_chiude: { nome: "incassa chi chiude", spiega: "La missione di cui è titolare la incassa chi la chiude" },
-};
-export const testoFlag = (flag: FlagTipo[]): string => (flag.length ? flag.map((f) => NOMI_FLAG[f]?.nome ?? f).join(" · ") : "nessun flag");
+// D524: i flag del tipo e i generi dei requisiti, con i nomi, arrivano dal server (`vocabolari.organizzazioni`)
+export const flagTipo = (): FlagTipo[] => voc().organizzazioni.flag.map((f) => f.v as FlagTipo);
+export const nomeFlag = (f: FlagTipo): { nome: string; spiega: string } =>
+  voc().organizzazioni.flag.find((x) => x.v === f) ?? { nome: f, spiega: "" };
+export const testoFlag = (flag: FlagTipo[]): string => (flag.length ? flag.map((f) => nomeFlag(f).nome).join(" · ") : "nessun flag");
 
-export const NOMI_GENERE: Record<GenereRequisito, string> = {
-  cittadinanza: "Cittadinanza", razza: "Razza", livello: "Livello minimo", titolo: "Titolo", classe: "Classe",
-};
+export const generiRequisito = (): GenereRequisito[] => voc().organizzazioni.generi_requisito.map((g) => g.v as GenereRequisito);
+export const nomeGenere = (g: GenereRequisito): string => voc().organizzazioni.generi_requisito.find((x) => x.v === g)?.nome ?? g;
 /** Il tipo di voce del catalogo che ogni genere di requisito sceglie (la cittadinanza: un regno). */
-export const VOCE_DEL_GENERE: Record<Exclude<GenereRequisito, "livello">, string> = {
-  cittadinanza: "regno", razza: "razza", titolo: "titolo", classe: "classe",
-};
+export const voceDelGenere = (g: GenereRequisito): string => voc().organizzazioni.generi_requisito.find((x) => x.v === g)?.tipo_voce ?? g;
 
 /** Le organizzazioni divise per tipo, nell'ordine dei tipi; i tipi senza organizzazioni non compaiono. */
 export function perTipo<O extends Pick<OrgBreve, "tipo">>(orgs: O[], tipi: Pick<TipoOrg, "id" | "nome">[]): { tipo: { id: number; nome: string }; org: O[] }[] {
@@ -55,7 +51,7 @@ export function erroreRequisiti(righe: BozzaRequisito[]): string {
     if (r.genere === "livello") {
       const n = intero(r.livello);
       if (n == null || n < 1 || n > 1000) return `Requisito ${i + 1}: il livello minimo è un intero da 1 a 1000.`;
-    } else if (r.voce_id == null) return `Requisito ${i + 1}: scegli ${NOMI_GENERE[r.genere].toLowerCase()}.`;
+    } else if (r.voce_id == null) return `Requisito ${i + 1}: scegli ${nomeGenere(r.genere).toLowerCase()}.`;
   }
   return "";
 }

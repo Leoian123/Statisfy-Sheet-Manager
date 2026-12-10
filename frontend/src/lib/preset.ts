@@ -3,8 +3,10 @@
 // stile dei nomi, gruppi); ogni altro valore di `dati` resta com'è in «Altro» (JSON), così niente si perde. Le regole le
 // controlla il server con il motore dei PNG. Testate in tests/preset.test.ts.
 import type { Modo, PresetCorpo, PresetDef, RigaPezzo, Telaio } from "../api/preset";
+import { voc } from "./vocabolari.ts";
 
-export const GRADI = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+/** I gradi da I a X, dal server (D524). */
+export const gradi = (): string[] => voc().romani.slice(1);
 export const MODI: { valore: Modo; segno: string; titolo: string }[] = [
   { valore: "aggiungi", segno: "+", titolo: "aggiunge la voce all'elenco che arriva dagli altri preset" },
   { valore: "solo", segno: "=", titolo: "l'elenco è solo questo: sostituisce ciò che arriva dagli altri preset" },
@@ -85,7 +87,7 @@ export function moduloDa(p: PresetDef | null, telaio: Telaio): ModuloPreset {
   const me = prendi("mestiere", (v) => !!v && typeof v === "object" && !Array.isArray(v) && typeof (v as { nome?: unknown }).nome === "string"
     && Object.keys(v as object).every((k) => k === "nome" || k === "grado")
     && ((v as { grado?: unknown }).grado === undefined || (Array.isArray((v as { grado: unknown[] }).grado) && (v as { grado: unknown[] }).grado.length === 2
-      && (v as { grado: unknown[] }).grado.every((g) => GRADI.includes(String(g)))))) as { nome: string; grado?: string[] } | undefined;
+      && (v as { grado: unknown[] }).grado.every((g) => gradi().includes(String(g)))))) as { nome: string; grado?: string[] } | undefined;
   const nv = prendi("nomi", (v) => v === null || typeof v === "string" || (!!v && typeof v === "object" && !Array.isArray(v)
     && Object.entries(v as object).every(([k, x]) => (k === "stile" ? typeof x === "string" : ["m", "f", "cognomi", "usati"].includes(k) && Array.isArray(x)))));
   const nomi: Nomi = { modo: "nessuno", testo: "", stile: "", m: "", f: "", cognomi: "", usati: "" };
@@ -196,7 +198,7 @@ export function erroreModulo(m: ModuloPreset): string {
   }
   for (const [a, v] of Object.entries(m.atteggiamento)) if (v.trim() && num(v) == null) return `Atteggiamento «${a}»: un numero.`;
   if (m.mestiere && !!m.mestiere.da !== !!m.mestiere.a) return "Mestiere: scegli il grado minimo e il massimo, o nessuno dei due.";
-  if (m.mestiere && m.mestiere.da && GRADI.indexOf(m.mestiere.da) > GRADI.indexOf(m.mestiere.a)) return "Mestiere: il grado minimo supera il massimo.";
+  if (m.mestiere && m.mestiere.da && gradi().indexOf(m.mestiere.da) > gradi().indexOf(m.mestiere.a)) return "Mestiere: il grado minimo supera il massimo.";
   for (const g of m.gruppi) if (g.righe.trim() && (!Number.isInteger(Number(g.righe)) || Number(g.righe) < 0)) return `Gruppo «${g.nome}»: le righe da pescare sono un intero.`;
   for (const [i, x] of m.pezzi.entries()) {
     if (x.voce_id == null && !x.nome.trim()) return `Pezzo ${i + 1}: scegli la voce.`;

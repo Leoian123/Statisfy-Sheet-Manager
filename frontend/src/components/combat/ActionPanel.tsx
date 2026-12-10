@@ -1,6 +1,7 @@
 /* Pannello azione: abilità di chi agisce (per tipo), bersagli, anteprima del calcolo dal server e tiri
    (del server oppure inseriti dal tavolo). I numeri li calcola solo il backend (POST /scontri/{id}/anteprima). */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { romano } from "../../lib/vocabolari";
 import { errorText } from "../../api/client";
 import { isResourceCost } from "../../api/mech";
 import { battleApi, resourceValue, type Battle, type BattlePreview, type CombatAbility, type Combatant } from "../../api/scontri";
@@ -11,7 +12,6 @@ import { fermaPerRicarica } from "../../lib/ricariche";
 import { ni } from "./CombatantCard";
 import { ParadigmPicker } from "./ParadigmPicker";
 
-const ROMAN = ["—", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 const KIND_TABS: { key: string; label: string }[] = [
   { key: "incantesimo", label: "Incantesimi" }, { key: "miracolo", label: "Miracoli" },
   { key: "skill", label: "Skill" }, { key: "attacco", label: "Attacco" },
@@ -178,7 +178,7 @@ export function ActionPanel({ battle, actor, picker, myTurn, sel, setSel, busy, 
           return (
             <button key={a.id} type="button" role="listitem" className={`cb-ab${abName === a.id ? " on" : ""}${no ? " off" : ""}`}
               onClick={() => pick(a)} title={[a.descrizione, no ? `Ora non disponibile: ${no}` : ""].filter(Boolean).join("\n")}>
-              <span className="cb-ab-t"><b>{a.nome}</b>{a.grado && !a.base ? <span className="muted"> {ROMAN[Math.min(10, a.grado)] ?? a.grado}</span> : null}</span>
+              <span className="cb-ab-t"><b>{a.nome}</b>{a.grado && !a.base ? <span className="muted"> {romano(Math.min(10, a.grado))}</span> : null}</span>
               <span className="xs muted">{[a.etichette.slice(0, 2).join(" · "), a.durata !== "istantaneo" ? a.durata : "", costText(a)].filter(Boolean).join(" · ")}</span>
               {no && <span className="xs cb-ab-no">{no}</span>}
             </button>

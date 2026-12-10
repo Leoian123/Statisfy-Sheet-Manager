@@ -143,7 +143,11 @@ def _vincolate(db: Session, fonti: tuple[int, ...]) -> list[FonteStatistica]:
         .order_by(FonteStatistica.id))), copia=False)
 
 
-NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto"}  # D164
+# D164: come si legge lo stato in cui una concessione vale (models._VALE_SE_CONCESSIONE). D524: una fonte sola, che
+# app/concessioni.py importa; una riga di statistica ne usa solo i primi due (models._VALE_SE)
+NOMI_STATO = {"indossato": "mentre è indossato", "posseduto": "mentre è posseduto",
+              # D515 (P-5): un luogo si detiene vivendoci o trovandocisi (app/fonti_mondo.py)
+              "vive": "a chi ci vive", "si_trova": "a chi ci si trova"}
 
 
 def testo(r: Mapping) -> str:

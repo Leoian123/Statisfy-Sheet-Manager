@@ -1,20 +1,12 @@
 // D355: testi dell'anteprima dell'import (prova a secco) e nome del file dell'export. Il rapporto lo calcola il server;
 // qui solo l'ordine delle righe, i contatori e i tooltip.
 import type { Esito, Mancante, Rapporto, RigaVoce } from "../api/catalogoJson";
+import { nomeTipoVoce } from "./vocabolari.ts";
 
-const TIPI: Record<string, string> = {
-  statistica: "Statistica", risorsa: "Risorsa", contesto: "Contesto", sfera: "Sfera", dio: "Dio", dominio: "Dominio",
-  abilita: "Abilità", status: "Status", talento: "Talento", classe: "Classe", razza: "Razza", titolo: "Titolo",
-  creatura: "Specie", categoria_skill: "Categoria skill", categoria_oggetto: "Categoria oggetti", oggetto: "Oggetto",
-  regno: "Organizzazione", forma_governo: "Forma di governo", tipo_possedimento: "Tipo di possedimento",
-  tipo_relazione: "Tipo di relazione", legge_successione: "Legge di successione", misura: "Misura", piano: "Piano",
-  tipo_organizzazione: "Tipo di organizzazione", scala_reputazione: "Scala di reputazione",
-  tipo_legame: "Tipo di legame",
-};
 
 /** Il nome mostrato di un tipo di voce, con il sottotipo delle abilità: «Abilità (attiva)». */
 export function nomeTipo(tipo: string | null | undefined, sottotipo?: string): string {
-  const t = tipo ? TIPI[tipo] ?? tipo : "?";
+  const t = tipo ? nomeTipoVoce(tipo) : "?";
   return sottotipo ? `${t} (${sottotipo})` : t;
 }
 

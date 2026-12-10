@@ -3,6 +3,7 @@
    che si aggiorna da sola → «Applica» (tira il server, oppure inserisci i tuoi dadi). Stessa operazione per la
    plancia del giocatore, la plancia del Master e gli oggetti (le loro abilità «ogg:» sono nella lista). */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { nomeTipoAbilita } from "../../lib/vocabolari";
 import { errorText } from "../../api/client";
 import { gestoApi, type AbilitaGesto, type Applicato, type ListaEntita, type Stima } from "../../api/gesto";
 import type { Character } from "../../api/types";
@@ -19,7 +20,8 @@ const ricaricaResta = (a: AbilitaGesto) => (a.ricarica_secondi ? durataCirca(a.r
 const inRicarica = (a: AbilitaGesto) => (fermaPerRicarica(a, !!ricaricaResta(a)) ? ricaricaResta(a) : "");
 const usiRimasti = (a: AbilitaGesto) => [ricaricaResta(a) && !inRicarica(a) ? `Ricarica: ancora ${ricaricaResta(a)}.` : "", testoUsi(a, !!ricaricaResta(a))].filter(Boolean).join(" ");
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
-const KIND_LABEL: Record<string, string> = { incantesimo: "Incantesimi", miracolo: "Miracoli", skill: "Skill", attacco: "Attacchi", oggetto: "Oggetti" };
+// i tipi di abilità con il nome del server (D524); attacchi e oggetti sono gruppi del gesto
+const KIND_LABEL: Record<string, string> = { attacco: "Attacchi", oggetto: "Oggetti" };
 const ORDER = ["incantesimo", "miracolo", "skill", "attacco", "oggetto"];
 const gruppo = (a: AbilitaGesto) => (a.id.startsWith("ogg:") ? "oggetto" : a.base ? "attacco" : a.tipo);
 const costText = (a: AbilitaGesto) => a.costi.map((k) => `${ni(k.valore)} ${k.risorsa === "stack" ? k.status : k.risorsa}${k.per === "turno" ? "/t" : ""}`).join(" + ");
@@ -175,7 +177,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
           )}
           {groups.map((g) => (
             <div key={g.k} className="ua-g">
-              <span className="label">{KIND_LABEL[g.k] ?? g.k}</span>
+              <span className="label">{KIND_LABEL[g.k] ?? nomeTipoAbilita(g.k, true)}</span>
               {g.list.map((a) => (
                 <button key={a.id} type="button" className={`ua-it${inRicarica(a) ? " off" : ""}`} onClick={() => pick(a)}
                   title={[a.descrizione, inRicarica(a) ? `In ricarica: ${inRicarica(a)}` : usiRimasti(a)].filter(Boolean).join("\n")}>

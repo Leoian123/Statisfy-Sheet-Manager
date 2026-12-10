@@ -51,7 +51,9 @@ import math
 from typing import Any, Iterable, Mapping
 
 # Vocabolari chiusi (SCHEMA §11): il calcolo fa una cosa diversa per ciascun valore. Gli stessi dei vincoli del DB.
-TIPI = ("imposta", "somma", "aumenta", "tetto")  # D395: `tetto`, per ultimo
+from .models import _BERSAGLI_MODIFICATORE, _TIPI_MODIFICATORE  # noqa: E402  (i vincoli del DB, D524)
+
+TIPI = _TIPI_MODIFICATORE  # D395: `tetto`, per ultimo
 # D113 §2: un modificatore è un **effetto permanente** (un'abilità passiva, la lista di una fonte, gli oggetti) o un
 # **effetto in corso** (uno status). Non è scritto sulla riga: lo decide chi la porta.
 PERMANENTE, IN_CORSO = "permanente", "in_corso"
@@ -70,8 +72,7 @@ TEMPO_LANCIO = "tempo_lancio"
 # D476: la rigenerazione di una risorsa (`risorsa_id`), a ogni scatto della sua regola: quanto rende per turno o per
 # minuto, come la regola di quel contesto (`rules.regen_per_tick`). «+3 Regen Mana» = `somma 3`
 RIGENERAZIONE = "rigenerazione"
-BERSAGLI = ("statistica", "derivata", "risorsa_max", "potenza", USI_RICARICA, COSTO, INTENSITA_STATUS, CONTRIBUTO,
-            RISCHIO_BACKLASH, TEMPO_LANCIO, RIGENERAZIONE)
+BERSAGLI = _BERSAGLI_MODIFICATORE  # gli stessi nomi delle costanti qui sopra (D524: una fonte, il vincolo del DB)
 NOMI_TIPI = {"imposta": "imposta", "somma": "somma", "aumenta": "aumenta di una percentuale",
              "tetto": "al massimo (tetto)"}
 NOMI_BERSAGLI = {"statistica": "Statistica", "derivata": "Valore derivato", "risorsa_max": "Massimo di una risorsa",

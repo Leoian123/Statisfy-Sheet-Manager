@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { StatusCat } from "../src/api/catalogo.ts";
 import { corpoNuova, moduloDi, moduloVuoto } from "../src/lib/abilita.ts";
 import { possibiliAltriGenitori, possibiliGenitori, testoRamo } from "../src/lib/catalogo.ts";
-import { OGNI_TIPO, aggiungiDato, datiDi, erroreDati, erroreSuStatus, simile, togliDato } from "../src/lib/datiComportamento.ts";
+import { ogniTipo, aggiungiDato, datiDi, erroreDati, erroreSuStatus, simile, togliDato } from "../src/lib/datiComportamento.ts";
 
 test("D121: un comportamento che chiede un dato non si salva senza; la voce abbozzata sì", () => {
   assert.equal(erroreDati([], {}), "");  // solo il nome, nessun comportamento
@@ -14,15 +14,15 @@ test("D121: un comportamento che chiede un dato non si salva senza; la voce abbo
   assert.match(erroreDati(["stat_mod"], { stat_mod: [] }), /statistiche/);
   assert.equal(erroreDati(["resistenza"], { resistenza: [{ tipo_danno: "voce:3" }] }), "");
   assert.match(erroreDati(["provocazione"], {}), /status/);
-  assert.match(erroreDati(["resistenza"], { resistenza: [{ tipo_danno: OGNI_TIPO }, { tipo_danno: "fisico" }] }), /Ogni tipo/);
+  assert.match(erroreDati(["resistenza"], { resistenza: [{ tipo_danno: ogniTipo() }, { tipo_danno: "fisico" }] }), /Ogni tipo/);
 });
 
 test("D121: «ogni tipo» sostituisce gli altri e un tipo scelto dopo lo sostituisce; niente doppioni", () => {
   let d = aggiungiDato({}, "resistenza", { tipo_danno: "fisico" });
   d = aggiungiDato(d, "resistenza", { tipo_danno: "fisico" });
   assert.deepEqual(d.resistenza, [{ tipo_danno: "fisico" }]);
-  d = aggiungiDato(d, "resistenza", { tipo_danno: OGNI_TIPO });
-  assert.deepEqual(d.resistenza, [{ tipo_danno: OGNI_TIPO }]);
+  d = aggiungiDato(d, "resistenza", { tipo_danno: ogniTipo() });
+  assert.deepEqual(d.resistenza, [{ tipo_danno: ogniTipo() }]);
   d = aggiungiDato(d, "resistenza", { tipo_danno: "voce:3" });
   assert.deepEqual(d.resistenza, [{ tipo_danno: "voce:3" }]);
   assert.deepEqual(togliDato(d, "resistenza", { tipo_danno: "voce:3" }).resistenza, []);

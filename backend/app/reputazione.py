@@ -26,11 +26,11 @@ from sqlalchemy.orm import Session
 from . import catalogo, inneschi, memo
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import (Character, Dio, FasciaReputazione, Innesco, Npc, Rango, Regno, Reputazione,
+from .models import (_BERSAGLI_REPUTAZIONE, Character, Dio, FasciaReputazione, Innesco, Npc, Rango, Regno, Reputazione,
                      ReputazioneEvento, ScalaReputazione, Voce)
 
 TIPO_SCALA = "scala_reputazione"
-BERSAGLI = ("png", "dio", "organizzazione")
+BERSAGLI = _BERSAGLI_REPUTAZIONE
 # come le rotte indicano il bersaglio: {tipo: (bersaglio della scala, colonna di `reputazione`, modello)}
 TIPI = {"npc": ("png", "npc_id", Npc), "dio": ("dio", "dio_id", Dio), "organizzazione": ("organizzazione", "regno_id",
                                                                                          Regno)}

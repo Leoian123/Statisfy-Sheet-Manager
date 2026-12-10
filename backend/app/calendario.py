@@ -21,8 +21,10 @@ from typing import Any, Callable
 
 from sqlalchemy.orm import Session
 
-GIORNO = 86400
-ANNO = 360 * GIORNO
+from .mech import CD_SECONDI
+
+GIORNO = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
+ANNO = CD_SECONDI["anni"]
 SPAN_MAX = 50 * ANNO          # la finestra più lunga che si legge in una volta
 RICORRENZE_MAX = 1000         # le volte di un innesco ricorrente dentro una finestra
 VOCI_MAX = 3000               # oltre, la lettura si tronca (`troncato`)

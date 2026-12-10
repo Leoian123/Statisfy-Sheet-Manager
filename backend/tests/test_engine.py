@@ -523,8 +523,13 @@ def test_counterspell_does_not_answer_weapon_attacks():
 
 
 def test_stealth_attack_crits_while_invisible_then_reveals():
-    from app.mech_templates import CLASS_MECH
-    s = base_state([ab("Colpo Furtivo", CLASS_MECH["colpo furtivo"], 1), ab("Invisibilità", TPL[29])])
+    from app.mech_templates import E as EFF, F, M
+    vis = {"soggetto": "se", "test": "non_ha_status", "status": "Invisibile"}
+    invis = {"soggetto": "se", "test": "ha_status", "status": "Invisibile"}
+    furtivo = M(EFF("danno", F("arma", tipo="fisico"), condizioni=[vis]),
+                EFF("danno", F("arma", tipo="fisico"), critico=100, condizioni=[invis]),
+                tipo="skill", mp=10, cooldown={"valore": 2, "unita": "turni"})
+    s = base_state([ab("Colpo Furtivo", furtivo, 1), ab("Invisibilità", TPL[29])])
     p1 = s["combattenti"]["p1"]
     E.add_status(ctx(s), p1, p1, "Invisibile", turni=3)
     # D69: anche il critico +100% di chi non ha una scheda si ferma al tetto del 75%: il tiro deve riuscire

@@ -4,7 +4,7 @@
    relazioni. Le regole (fonti, gradi, chi è parte) le decide il server (app/visione.py). */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
-import { NOMI_TIPO_DATO, NOMI_TIPO_OSS, visioneApi, type TipoDato, type Visione as RigaV } from "../api/visione";
+import { nomeTipoDato, nomeTipoOss, visioneApi, type TipoDato, type Visione as RigaV } from "../api/visione";
 import { InlineError, Loading } from "../components/Status";
 import { ModuloVisione, RigheVisione, rigaVisione, useScelte } from "../components/visione/RivelaA";
 import { Win } from "../components/Win";
@@ -30,7 +30,7 @@ export function Visione() {
   }, [righe, chi, tipo, q]);
   const osservatori = useMemo(() => {
     const m = new Map<string, string>();
-    (righe ?? []).forEach((v) => m.set(`${v.osservatore.tipo}:${v.osservatore.id}`, `${v.osservatore.nome} (${NOMI_TIPO_OSS[v.osservatore.tipo]})`));
+    (righe ?? []).forEach((v) => m.set(`${v.osservatore.tipo}:${v.osservatore.id}`, `${v.osservatore.nome} (${nomeTipoOss(v.osservatore.tipo)})`));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [righe]);
   const tipi = useMemo(() => [...new Set((righe ?? []).map((v) => v.dato.tipo))], [righe]);
@@ -46,7 +46,7 @@ export function Visione() {
           </select>
           <select className="input" value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Che cosa">
             <option value="">Ogni dato</option>
-            {tipi.map((t) => <option key={t} value={t}>{NOMI_TIPO_DATO[t as TipoDato]}</option>)}
+            {tipi.map((t) => <option key={t} value={t}>{nomeTipoDato(t as TipoDato)}</option>)}
           </select>
           <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca…" aria-label="Cerca" />
         </div>

@@ -2,11 +2,11 @@
 // status per id. Le funzioni pure dell'editor; le regole vere le controlla il server (backend/tests/test_d4_d41_d131.py).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DATI_RICHIESTI, aggiungiDato, chiaveDato, datiDi, erroreDati, togliDato } from "../src/lib/datiComportamento.ts";
+import { datiRichiesti, aggiungiDato, chiaveDato, datiDi, erroreDati, togliDato } from "../src/lib/datiComportamento.ts";
 
 test("D4, D41: l'immunità chiede uno o più status, e senza non si salva", () => {
-  assert.equal(DATI_RICHIESTI.immunita, "status");
-  assert.match(erroreDati(["immunita"], {}, DATI_RICHIESTI, { immunita: "Immune agli status indicati" }), /uno o più status/);
+  assert.equal(datiRichiesti().immunita, "status");
+  assert.match(erroreDati(["immunita"], {}, datiRichiesti(), { immunita: "Immune agli status indicati" }), /uno o più status/);
   const dati = aggiungiDato(aggiungiDato({}, "immunita", { status_id: 4 }), "immunita", { status_id: 9 });
   assert.equal(erroreDati(["immunita"], dati), "");
   assert.deepEqual(dati.immunita, [{ status_id: 4 }, { status_id: 9 }]);

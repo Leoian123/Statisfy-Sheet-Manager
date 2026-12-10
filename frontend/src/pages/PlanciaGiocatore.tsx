@@ -39,7 +39,6 @@ import "../styles/gioco.css";
 
 type Tab = "tiro" | "combattimento" | "allegati";
 
-const FALLBACK_POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"];
 const CALL_KEY = "statisfy-roll-call";
 const COMBAT_OPEN_KEY = "statisfy-combat-open";
 const PHONE = "(max-width: 760px)";
@@ -250,7 +249,7 @@ function Board({ c, setChar, reload }: { c: Character; setChar: (c: Character) =
   }
 
   const shown = filterGroups(groups, q);
-  const positions = rules?.positions ?? FALLBACK_POSITIONS;
+  const positions = rules?.positions ?? [];
 
   return (
     <div className="pg-root" data-tab={tab}>

@@ -1,19 +1,18 @@
 // Le missioni sullo schermo (D244–D275): solo come si dicono le cose al tavolo. Le regole (pronto, scaduto, chi
 // incassa, cosa si consegna, chi conosce che cosa) le decide il server; qui si leggono i suoi campi.
+import { secondiGiorno, secondiUnita } from "./vocabolari.ts";
 import type {
   Avviso, CambioReputazione, Elenco, EntitaM, Finale, Membro, Missione, Obiettivo, Offerta, Partecipazione, Ricompensa,
   RicompensaIn,
 } from "../api/missioni";
 import { testoData } from "./calendario.ts";
 
-export const GIORNO = 86400;
-
 /** Il giorno dell'orologio della campagna, contato dall'apertura dell'MMO (D269: oggi si è al giorno 100 circa). */
-export const giornoDi = (secondi: number): number => Math.floor(Math.max(0, secondi) / GIORNO);
+export const giornoDi = (secondi: number): number => Math.floor(Math.max(0, secondi) / secondiGiorno());
 
 /** L'ora del giorno, «08:05». */
 export function oraDi(secondi: number): string {
-  const s = ((Math.floor(secondi) % GIORNO) + GIORNO) % GIORNO;
+  const s = ((Math.floor(secondi) % secondiGiorno()) + secondiGiorno()) % secondiGiorno();
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
@@ -29,7 +28,7 @@ export function secondiOrologio(giorno: string, ora: string): number | null {
   if (!giorno.trim() || !Number.isInteger(g) || g < 0 || !m) return null;
   const h = Number(m[1]), min = Number(m[2] ?? 0);
   if (h > 23 || min > 59) return null;
-  return g * GIORNO + h * 3600 + min * 60;
+  return g * secondiGiorno() + h * 3600 + min * 60;
 }
 
 /** Una durata in breve, le due unità più grandi: «2 g 3 h», «45 min», «30 s», «1 g». */
@@ -37,7 +36,7 @@ export function durataBreve(secondi: number): string {
   let s = Math.max(0, Math.round(secondi));
   if (s === 0) return "0 s";
   const parti: string[] = [];
-  for (const [u, nome] of [[GIORNO, "g"], [3600, "h"], [60, "min"], [1, "s"]] as const) {
+  for (const [u, nome] of [[secondiGiorno(), "g"], [3600, "h"], [60, "min"], [1, "s"]] as const) {
     const q = Math.floor(s / u);
     if (q > 0) { parti.push(`${q} ${nome}`); s -= q * u; }
     if (parti.length === 2) break;
@@ -144,17 +143,19 @@ export interface BozzaRicompensa {
   /** D342: la voce si toglie invece di darla */
   toglie?: boolean;
 }
-const UNITA: Record<string, number> = { min: 60, h: 3600, g: GIORNO };
+const unitaTempo = (): Record<string, number> => ({ min: secondiUnita("minuti"), h: secondiUnita("ore"), g: secondiGiorno() });
 
 /** In quale unità dire una durata: la più grande che la dice intera. */
 export function unitaDi(secondi: number): { quanto: string; unita: string } {
-  for (const u of ["g", "h"]) if (secondi >= UNITA[u] && secondi % UNITA[u] === 0) return { quanto: String(secondi / UNITA[u]), unita: u };
+  const U = unitaTempo();
+  for (const u of ["g", "h"]) if (secondi >= U[u] && secondi % U[u] === 0) return { quanto: String(secondi / U[u]), unita: u };
   return { quanto: String(Math.max(1, Math.round(secondi / 60))), unita: "min" };
 }
 /** I secondi di quanto e unità; null se vuoto, undefined se non valido. */
 export function secondiDi(quanto: string, unita: string): number | null | undefined {
   if (!quanto.trim()) return null;
-  const s = Math.round(Number(quanto.replace(",", ".")) * (UNITA[unita] ?? NaN));
+  const unita_ = unitaTempo();
+  const s = Math.round(Number(quanto.replace(",", ".")) * (unita_[unita] ?? NaN));
   return Number.isFinite(s) && s > 0 ? s : undefined;
 }
 

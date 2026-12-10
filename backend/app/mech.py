@@ -117,6 +117,7 @@ COSTI_SPECIALI = {"stack": "Stack di status", "cariche": "Cariche"}
 # Le statistiche di combattimento che il motore tiene su ogni combattente (engine.default_stats, D461): vocabolario chiuso.
 # Ogni altra statistica indicata da una meccanica è una voce del catalogo, per id.
 STAT_COMBATTIMENTO = ("precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag", "iniziativa")
+STAT_DIFESE = ("evasione", "blocco", "difesa", "difesaMag")  # le statistiche di combattimento che sono difese
 # Nelle meccaniche salvate nel catalogo (passo 7c) la risorsa è un riferimento, `voce:<id>`; il codice («MP») è ciò
 # che scrivono l'editor e i modelli della Forgia, e diventa un riferimento in `abilita.mech_da_nomi`.
 CodiceCosto = Annotated[str, Field(pattern=r"^(stack|cariche|[A-Z][A-Z0-9]{0,9}|voce:[0-9]{1,12})$")]
@@ -555,6 +556,11 @@ def _durata(secondi: int) -> str:
     return f"{secondi} secondi"
 
 
+# Come `describe_effect` apre la frase di un evento, dove non è il nome di `EVENTS`
+_EVENTO_IN_FRASE = {"inizio_turno": "A inizio turno", "fine_turno": "A fine turno",
+                    "azione_nemica": "Quando un nemico agisce", "passivo": "Sempre"}
+
+
 def describe_effect(e: Effetto) -> str:
     a = e.azione
     op = a.op
@@ -613,12 +619,10 @@ def describe_effect(e: Effetto) -> str:
         "narrativo": a.testo or "effetto descrittivo",
     }[op]
     ev = e.trigger.evento
-    pre = "" if ev == "al_lancio" else {
-        "inizio_turno": "A inizio turno", "fine_turno": "A fine turno", "quando_colpito": "Quando viene colpito",
-        "quando_colpisce": "Quando colpisce", "uccide": "Quando uccide", "muore": "Quando muore",
-        "morte_alleato": "Quando muore un alleato", "azione_nemica": "Quando un nemico agisce",
-        "dopo_abilita": f"Dopo {e.trigger.abilita}", "soglia_hp": f"Sotto il {_n(e.trigger.soglia)}% di vita",
-        "passivo": "Sempre"}[ev] + ", "
+    # D524: il nome dell'evento è quello di `EVENTS`; qui solo dove la frase lo dice diversamente o con un dato
+    pre = "" if ev == "al_lancio" else ({"dopo_abilita": f"Dopo {e.trigger.abilita}",
+                                         "soglia_hp": f"Sotto il {_n(e.trigger.soglia)}% di vita"}.get(ev)
+                                        or _EVENTO_IN_FRASE.get(ev) or EVENTS[ev]) + ", "
     s = pre + body
     if probabilita_di(e) < 100:
         s += f" ({_n(probabilita_di(e))}% di probabilità)"

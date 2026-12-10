@@ -1979,6 +1979,78 @@ miracoli analoghi, dati della specie) restano fuori. Le sue scelte di modello:
 
 ---
 
+## D524 — Un vocabolario, una fonte: il tema T2 della mappa A001
+
+Chiude il tema T2 della mappa A001 ([A001](../artefatti/A001_mappa_strutture_dati.md), «Vocabolari in N copie»), come
+D523 chiede per i temi della mappa. Viene da D1 (riferimenti per id, il nome serve a mostrare) e dalla regola del
+`CLAUDE.md` (§2, «Vocabolari del motore e vocabolari del mondo»): un vocabolario del motore sta in Python in un punto
+solo, chi ne ha bisogno lo importa, e il frontend lo riceve dal server invece di ricopiarlo. Nessun cambio di schema:
+dove c'è un CHECK, il CHECK e la costante Python leggono la stessa tupla di `models.py`, con lo stesso testo di prima.
+
+**Il server manda i vocabolari.** `app/vocabolari.py` li raccoglie con i nomi, in `GET /api/rules` (`vocabolari`):
+numeri romani, posizioni e distanze, unità del tempo (da `mech.CD_SECONDI`) e la regola `turno_secondi`, scala, campi
+e tipi della visione, nomi dei tipi di voce e dei tipi di abilità (anche al plurale), tipi delle richieste di abilità,
+fiducia, flag e generi di requisito delle organizzazioni, comportamenti (dati richiesti, un tipo solo, «ogni tipo»,
+danno, si consumano), origini dei punti, slot, limiti del diario, la rarità del colore di ogni grado di maestria.
+Il frontend li legge da `lib/vocabolari.ts`, che AppData imposta all'avvio come i calendari (D380); i test del
+frontend ne usano la copia `frontend/tests/vocabolari.json`, che `test_d524_vocabolari.py` tiene uguale al server.
+
+**Una fonte nel server.**
+- Posizioni: `rules.POSITIONS`; l'asse della distanza è `rules.DISTANZE`, una parte dello stesso elenco. Tolti
+  `engine.POSITIONS` e la copia del frontend.
+- Visione: la scala è `models._GRADI_VISIONE` (i due CHECK ne prendono il massimo); `visione`, `engine`,
+  `dati_comportamento` e `regole` (in maiuscolo) la importano; `engine.CAMPI_VISTA` si ricava da `_CAMPI_VISIONE`. I
+  nomi dei tipi di chi guarda e dei dati stanno in `visione.py`.
+- Statistiche di combattimento: `mech.STAT_COMBATTIMENTO`, con `mech.STAT_DIFESE`; `rules.STAT_SCONTRO` le aggiunge il
+  Bonus Fortuna; le regole dei valori di partenza (`engine._REGOLA_STAT`) si ricavano dalle chiavi.
+- Vocabolari del DB copiati a mano: `insight`, `presenti`, `reputazione` e `calcolo` importano da `models`.
+- Fiducia del PNG: `rules.TRUST_LEVELS` (`schemas.Trust` e `in_blocco.FIDUCIA` la importano). Resta com'è finché
+  diventa la reputazione del PNG (D523).
+- Tempo: le unità sono `mech.CD_SECONDI`; `calendario`, `calendari`, `presenti`, `eventi`, `rules.durata_circa` e
+  `rules.durata_testo` le leggono di lì.
+- Doppioni letterali: `abilita.TIPO_FORGIA` è `forge.CATALOGO_TIPO`, `abilita._OP_DANNO` è `mech.OP_DANNO`,
+  `concessioni.NOMI_STATO` è `statistiche_fonte.NOMI_STATO`; le fonti senza modificatori sono
+  `statistiche_fonte.TIPI_FONTE` (anche nel messaggio di `concessioni`); `mech.describe_effect` prende il nome
+  dell'evento da `EVENTS` e tiene solo le frasi che lo dicono diversamente.
+- Nomi dei tipi di voce: `catalogo.NOMI_TIPI_VOCE`, con tutti i tipi (un test lo controlla).
+- Romani: `rules.ROMAN` (anche `png/dati.GRADI`).
+
+**Dove le copie non erano d'accordo.**
+- **B1, le posizioni.** Il motore conosceva 3 posizioni, la scheda 5: una spinta su un PG «Elevato» o «Coperto» lo
+  portava a «Media distanza». Ora «sposta» muove solo lungo l'asse della distanza, e una posizione fuori dall'asse
+  resta. *Da confermare*: l'alternativa è che spingere tolga dalla copertura o dall'altura (una posizione sull'asse,
+  per esempio «Media distanza»); il cambio è una riga in `engine.py`. Test: `test_d524_vocabolari.py`.
+- **Il tipo di voce `regno`** si chiamava «Regno» nell'elenco «Da completare» e «Organizzazione» nell'import: vale
+  «Organizzazione», perché dal D329 la voce `regno` è ogni organizzazione. Nell'import mancavano calendario, preset e
+  spunto, ora ci sono.
+- **Passiva e attiva** si chiamavano «(di un titolo)» nel server: una passiva o un'attiva la concede qualunque fonte
+  (D113, D121), quindi «Passiva» e «Attiva» come nel frontend.
+- **Numeri romani oltre il X**: due copie del frontend scrivevano «11», una «XI»; vale «XI».
+- **Il turno di 6 secondi** era fisso in quattro punti del frontend (status addosso, tempo, durate del catalogo, conto
+  delle ricariche): ora è la regola `turno_secondi`.
+
+**Tolti perché il catalogo li copre o nessuno li usava.** `rules.RACES_KNOWN` (le razze sono il catalogo, D6),
+`mech_templates.CLASS_MECH` (solo due test: il modello che serviva è ora nel test), `schemas._Item` (non usato),
+`JOURNAL_LIMITS` del frontend (i limiti del diario arrivano dal server).
+
+**Restano, con il motivo.**
+- `rules.SKILL_TYPES` valida ancora il wizard delle skill della Forgia: sostituirlo con le categorie di skill del
+  catalogo cambia il wizard (il tipo diventa una categoria per id, e `GRADE1_RULE` è un testo per tipo). È un
+  vocabolario del mondo che va portato nel catalogo.
+- `rules.RACE_TEMPLATES`: testi dell'ambientazione per il wizard delle razze, contenuto da portare nel catalogo delle
+  razze.
+- `calcolo.DERIVATE_DI_AZIONE`: è una classificazione (quali derivate legge un'azione), non una copia; un test
+  controlla che stia dentro le statistiche dello scontro.
+- Slot e rarità: il frontend li riceve dal server; diventano voci del catalogo con D523, in un altro lavoro.
+- I colori del frontend per valore (fiducia, tipo di abilità) restano: sono presentazione, non vocabolario.
+- Gli atteggiamenti dei PNG (`png/dati.ATTEGGIAMENTI`, le chiavi delle regole di partenza in `regole.py`,
+  `lib/png.ts`) non erano nella tabella del T2: restano da unire.
+
+Modulo: `app/vocabolari.py`, `frontend/src/lib/vocabolari.ts`. Test: `test_d524_vocabolari.py`,
+`frontend/tests/d524.test.ts`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

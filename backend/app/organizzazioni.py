@@ -39,6 +39,13 @@ TIPO = "tipo_organizzazione"
 FLAG_TIPO = catalogo.FLAG_PER_TIPO[TIPO]
 ESCLUSIVA, INSIEME, CITTADINANZA, INCASSA_CHI_CHIUDE = FLAG_TIPO
 GENERI = _GENERI_REQUISITO
+# D524: come il Master legge i flag del tipo e i generi dei requisiti (prima nel frontend, lib/organizzazioniMaster.ts)
+NOMI_FLAG = {ESCLUSIVA: ("esclusiva", "Si sta in una sola organizzazione di questo tipo"),
+             INSIEME: ("viaggiano insieme", "Fuori dagli scontri i membri sono «alleati» e «insieme», come un party"),
+             CITTADINANZA: ("cittadinanza", "Dà la cittadinanza: è un regno, si gestisce anche in Campagna → Regni"),
+             INCASSA_CHI_CHIUDE: ("incassa chi chiude", "La missione di cui è titolare la incassa chi la chiude")}
+NOMI_GENERE = {"cittadinanza": "Cittadinanza", "razza": "Razza", "livello": "Livello minimo", "titolo": "Titolo",
+               "classe": "Classe"}
 NOME_MAX = 120
 RANGO_MAX = 80
 MEMBRI_MAX = 500
@@ -605,7 +612,7 @@ def _requisiti(db: Session, *, regno_id: int | None = None, tipo_id: int | None 
                            .order_by(RequisitoIngresso.id)))
 
 
-_TIPO_VOCE_REQUISITO = {"cittadinanza": "regno", "razza": "razza", "titolo": "titolo", "classe": "classe"}
+TIPO_VOCE_REQUISITO = {"cittadinanza": "regno", "razza": "razza", "titolo": "titolo", "classe": "classe"}
 
 
 def imposta_requisiti(db: Session, righe_in: list[dict], *, regno_id: int | None = None,
@@ -629,7 +636,7 @@ def imposta_requisiti(db: Session, righe_in: list[dict], *, regno_id: int | None
             nuove.append(RequisitoIngresso(regno_id=regno_id, tipo_id=tipo_id, genere=g, livello=liv))
             continue
         v = per_id(db, Voce, x.get("voce_id"))
-        if v is None or v.tipo != _TIPO_VOCE_REQUISITO[g]:
+        if v is None or v.tipo != TIPO_VOCE_REQUISITO[g]:
             raise OrganizzazioneNonValida(f"Requisito «{g}»: la voce non è un{'a' if g in ('razza', 'classe') else 'o'}"
                                           f" {g if g != 'cittadinanza' else 'regno'} del catalogo.")
         if g == "cittadinanza" and not ha(db, db.get(Regno, v.id), CITTADINANZA):

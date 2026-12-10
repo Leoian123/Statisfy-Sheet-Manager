@@ -27,10 +27,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo, memo
+from .mech import CD_SECONDI
 from .models import Calendario, CalendarioEra, CalendarioGiorno, CalendarioLuna, CalendarioMese, Voce
 
 TIPO = "calendario"
-GIORNO_S = 86400
+GIORNO_S = CD_SECONDI["giorni"]  # D524: le unità di tempo stanno in app/mech.py
 MAX_MESI, MAX_GIORNI_MESE, MAX_SETTIMANA, MAX_RAPPORTO, MAX_ANNO = 100, 1000, 30, 1000, 100_000
 # D510: le lune di un calendario. I nomi delle fasi di partenza, in ordine dalla luna nuova; il Master ne scrive altri
 FASI_LUNA = ("Luna nuova", "Luna crescente", "Primo quarto", "Gibbosa crescente", "Luna piena", "Gibbosa calante",

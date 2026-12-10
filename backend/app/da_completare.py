@@ -18,7 +18,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import concessioni, famigli, maledizioni
+from . import catalogo, concessioni, famigli, maledizioni
 from . import modificatori as MOD
 from .models import CreaturaIstanza, PgAbilita, Voce
 
@@ -26,15 +26,7 @@ from .models import CreaturaIstanza, PgAbilita, Voce
 SEGNI_MALEDIZIONE = ("Bonus:", "Malus:")
 SEGNO_PASSIVA = "Passiva:"
 # I nomi dei tipi come li legge il Master (voce.tipo → parola); un tipo che non c'è si mostra com'è
-NOMI_TIPO = {"statistica": "Statistica", "risorsa": "Risorsa", "contesto": "Contesto", "sfera": "Sfera", "dio": "Dio",
-             "abilita": "Abilità", "status": "Status", "talento": "Talento", "classe": "Classe", "razza": "Razza",
-             "titolo": "Titolo", "creatura": "Specie", "dominio": "Dominio", "categoria_skill": "Categoria di skill",
-             "categoria_oggetto": "Categoria di oggetti", "oggetto": "Oggetto", "regno": "Regno",
-             "forma_governo": "Forma di governo", "tipo_possedimento": "Tipo di possedimento",
-             "tipo_relazione": "Tipo di relazione", "legge_successione": "Legge di successione", "misura": "Misura",
-             "piano": "Piano", "tipo_organizzazione": "Tipo di organizzazione", "scala_reputazione": "Scala di reputazione",
-             "etichetta": "Etichetta", "tipo_legame": "Tipo di legame",
-             "esemplare": "Esemplare"}
+NOMI_TIPO = {**catalogo.NOMI_TIPI_VOCE, "esemplare": "Esemplare"}  # D524: i nomi dei tipi stanno in app/catalogo.py
 
 
 def _righe_col_segno(testo: str | None, segni: tuple[str, ...]) -> list[str]:

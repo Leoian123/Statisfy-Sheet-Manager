@@ -26,7 +26,7 @@ import { errorText } from "../api/client";
 import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type BacklashUso, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
-import { FILTRO_VUOTO, TIPO_BREVE, TIPO_CHIP, corpoNuova, dettaglio, filtra, moduloDaChiusura, problema, sotto, type Filtro, type Modulo } from "../lib/abilita";
+import { FILTRO_VUOTO, tipoBreve, TIPO_CHIP, corpoNuova, dettaglio, filtra, moduloDaChiusura, problema, sotto, type Filtro, type Modulo } from "../lib/abilita";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, eDaSpecializzazione, gradoNodo, haSpecializzazioni, haVarianti,
   idPerChiudere, lettureGrado, quantiPercorsi,
@@ -228,7 +228,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                     title={a.concessa_da.vincolata ? `Concessa da «${a.concessa_da.fonte}», vincolata: la ha solo finché ha «${a.concessa_da.fonte}»`
                       : `Ricevuta da «${a.concessa_da.fonte}»: è sua, e resta anche se perde «${a.concessa_da.fonte}»`}>da {a.concessa_da.fonte}</span>}
                   {a.puo_evolvere && <span className="chip good pa-chip" title="Ha chiuso un ciclo senza ancora il suo ramo: si può proporre l'evoluzione">evolve</span>}
-                  <span className={`chip ${TIPO_CHIP[a.tipo]} pa-chip pa-tipo`}>{TIPO_BREVE[a.tipo]}</span>
+                  <span className={`chip ${TIPO_CHIP[a.tipo]} pa-chip pa-tipo`}>{tipoBreve(a.tipo)}</span>
                   <span className="pa-grado num xs" title={a.barra_nascosta ? testoAgito(a) : undefined}>{rigaGrado(a)}</span>
                 </button>
                 {on && (
@@ -485,7 +485,7 @@ function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
             onChange={(e) => set({ testo: e.target.value })} />
           <select className="input" value={filtro.tipo} aria-label="Tipo di abilità" onChange={(e) => set({ tipo: e.target.value as TipoAbilita | "" })}>
             <option value="">Tutti i tipi</option>
-            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{TIPO_BREVE[t.key]}</option>)}
+            {cat.tipi.map((t) => <option key={t.key} value={t.key}>{tipoBreve(t.key)}</option>)}
           </select>
           <select className="input" value={String(filtro.categoria)} aria-label="Categoria delle skill"
             onChange={(e) => set({ categoria: e.target.value === "" || e.target.value === "senza" ? e.target.value : Number(e.target.value) })}>
@@ -503,7 +503,7 @@ function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
                 title={`${dettaglio(d, cat.x_predefinito)}${motivo ? `\n\nNon si può dare: ${motivo}` : ""}`} onClick={() => setScelta(d.id)}>
                 <span className="ab-nome">{d.nome}</span>
                 <span className="ab-sotto small muted">{motivo || sotto(d)}</span>
-                <span className={`chip ${TIPO_CHIP[d.tipo]} ab-chip`}>{TIPO_BREVE[d.tipo]}</span>
+                <span className={`chip ${TIPO_CHIP[d.tipo]} ab-chip`}>{tipoBreve(d.tipo)}</span>
               </button>
             </li>
           ))}
