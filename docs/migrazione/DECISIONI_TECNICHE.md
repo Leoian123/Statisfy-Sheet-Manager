@@ -1953,6 +1953,32 @@ revisioni vecchie.
 
 ---
 
+## D523 — Come si chiudono i temi della mappa A001 e il backlog
+
+L'utente (10/12) ha chiesto di chiudere i punti aperti del progetto: il backlog prima dell'hosting, i temi T1–T8 della
+mappa A001 ([A001](../artefatti/A001_mappa_strutture_dati.md)), le regole senza test e l'ottimizzazione dei test
+(dove c'è un dubbio, TRIZ). Le funzioni decise solo come contratto (class up, mercato dei talenti, sintesi dei rami,
+miracoli analoghi, dati della specie) restano fuori. Le sue scelte di modello:
+
+- **T1, il portatore unico** (con D522): una tabella `portatore` (id, tipo) come `voce` per il catalogo; PG, PNG ed
+  esemplari ne hanno una riga e le tabelle di stato puntano a `portatore_id`. Ogni tabella ammette ogni portatore.
+- **T3, i legami della mappa**: ogni estremità è tipata, una colonna per genere con la sua chiave esterna (portatore,
+  voce per regni e organizzazioni, possedimento, persona scritta a mano) e un CHECK che ne vuole una sola.
+- **I dati del DB vero si convertono** nelle revisioni, non si ricreano.
+- **T5, i doppioni**: una copia sola, quella con colonne e chiavi esterne; una copia che serve per velocità si ricava.
+- **I campi di testo vecchi del PNG**: la fiducia diventa la reputazione del PNG verso il PG; debiti e «cosa sa»
+  diventano legami della mappa (Debito / favore, Conoscenza); segreto e storia restano testo, come note del Master.
+- **T6, due modelli per un concetto**: uno solo per concetto, con conversione; dove i due non sono lo stesso concetto
+  si dice all'utente invece di unirli.
+- **Le rarità e gli slot dell'equipaggiamento diventano voci del catalogo** (D6), con il seme di oggi.
+- **Eccezioni allo schema contro D112**: forme generali (flag, fonti qualsiasi, una fonte_id sola, dati per
+  comportamento); ciò che è grammatica del motore resta, annotato.
+- **T7, il tempo**: date come date, la sessione come chiave esterna, ogni registro con la stessa forma del «quando»
+  (sessione, ora di gioco, ora reale). Lo studio del tempo asincrono resta aperto.
+- **Squash delle migrazioni**: per ultimo, dopo i cambi di schema, con il DB vero portato prima all'ultima revisione.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
