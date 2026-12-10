@@ -7,7 +7,7 @@ Dal 10/12/2026 le decisioni stanno in due file, con una numerazione sola:
 - [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md): **come il programma lo realizza**, con il «Processo» e le «Scelte
   tecniche» numerate. Ogni decisione tecnica cita quelle di game design da cui viene.
 
-Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D526**); i
+Regole: i numeri non cambiano; una decisione nuova prende il numero successivo comune ai due file (oggi **D527**); i
 rimandi «superata da» valgono fra i due file; una decisione mista resta nel game design con il suo numero e la parte
 tecnica diventa **Dn-T** (di processo **Dn-P**). «Quali pezzi esistono e che cosa fanno» è game design, «come sono
 salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
@@ -538,3 +538,4 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D522 | Ogni portatore può avere tutto | [game design](DECISIONI_GAME_DESIGN.md) + D522-T, da scrivere con il portatore unico |
 | D523 | Come si chiudono i temi della mappa A001 e il backlog | [tecniche](DECISIONI_TECNICHE.md) |
 | D525 | Le conferme del 10 dicembre | [game design](DECISIONI_GAME_DESIGN.md) |
+| D526 | Le precisazioni di D523 | [tecniche](DECISIONI_TECNICHE.md) |

@@ -1988,6 +1988,20 @@ miracoli analoghi, dati della specie) restano fuori. Le sue scelte di modello:
 
 ---
 
+## D526 — Le precisazioni di D523
+
+L'utente (10/12), sulle forme generali di D523:
+
+- **I campi dell'abilità valgono per ogni sottotipo** (D112): potenza, sfera, categoria, livello di lancio, «vale
+  usando»; vuoto significa «non definito» (D6) e il motore li usa dove ci sono. Spariscono i CHECK per sottotipo.
+- **«Di sistema» di statistiche e risorse diventa un flag del catalogo** («usata dal motore»), con la stessa
+  protezione dall'archiviazione; la colonna se ne va.
+- **Un avviso di combinazione lega due voci qualsiasi**, non solo classe e regno; resta un avviso (D10).
+- **I tipi TypeScript del frontend si generano dai modelli di risposta** con il pacchetto di sviluppo
+  `openapi-typescript` (l'utente ha dato il permesso di aggiungerlo).
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
