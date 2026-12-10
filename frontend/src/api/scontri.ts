@@ -103,14 +103,12 @@ export function combatantResources(c: Combatant): ResourceGauge[] {
   }));
 }
 
-/** D371: quanto è piena, a occhio, la barra della vita di chi si vede solo a parole (se il server non dà `vita_pct`). */
-const PCT_A_PAROLE: Record<string, number> = { Illeso: 100, Ferito: 70, "Gravemente ferito": 25, "A terra": 0 };
-
-/** La vita in percentuale per la barra: esatta se chi guarda la vede, altrimenti a occhio dalla fascia (D354, D506). */
+/** La vita in percentuale per la barra: esatta se chi guarda la vede, altrimenti a occhio dalla fascia (D354, D506).
+ *  La barra a occhio la calcola solo il server (`vita_pct`, dalle fasce del Master): qui nessuna copia delle fasce
+ *  (B6 della mappa A001). Chi non vede nulla della vita ha la barra vuota. */
 export function vitaPct(c: Combatant): number {
   if (c.hp != null && c.hp_max != null) return c.hp_max > 0 ? Math.max(0, Math.min(100, (c.hp / c.hp_max) * 100)) : 0;
-  if (c.vita_pct != null) return c.vita_pct;
-  return PCT_A_PAROLE[c.stato_vita ?? ""] ?? 0;
+  return c.vita_pct ?? 0;
 }
 
 /** La vita come la legge chi guarda: «HP 30/120», oppure a parole, oppure «?» (D354, D371). */
@@ -130,7 +128,7 @@ export interface Combatant {
   creatura_id?: number | null;
   /** D354: null = chi guarda non ne vede il valore (della vita, al minimo, vede `stato_vita`). */
   hp: number | null; hp_max: number | null; mp: number | null; mp_max: number | null; sp: number | null; sp_max: number | null;
-  /** D371: la vita a parole (Illeso, Ferito, Gravemente ferito, A terra), per chi non la vede esatta. */
+  /** D371, D506: la vita a parole (il nome della fascia del Master, o «A terra»), per chi non la vede esatta. */
   stato_vita?: string;
   /** D506: la barra a occhio (il mezzo della fascia della vita, dati del Master) per chi non vede i numeri. */
   vita_pct?: number;

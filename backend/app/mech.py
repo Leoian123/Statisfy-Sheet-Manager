@@ -18,13 +18,16 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_serializer, model_validator
 
 from .applicazione import Applicazione
+from .catalogo import NOME_MAX
 
 MAX_EFFECTS = 8
 MAX_DEPTH = 3
 Num = Annotated[float, Field(ge=-1e9, le=1e9, allow_inf_nan=False)]
 Pos = Annotated[float, Field(ge=0, le=1e9, allow_inf_nan=False)]
 Pct = Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)]
-Short = Annotated[str, Field(max_length=80)]
+# B3 (mappa A001): un riferimento (`voce:<id>`) diventa il nome della voce per descrivere la meccanica (abilita.descrivi),
+# che poi si rilegge: un campo che porta una voce accetta il nome più lungo del catalogo, più il «#» di un'etichetta
+Short = Annotated[str, Field(max_length=NOME_MAX + 1)]
 Text = Annotated[str, Field(max_length=600)]
 
 # ---------- Vocabolario (inviato anche al client in /forge/meta → mech) ----------
@@ -178,11 +181,11 @@ class Formula(_M):
     molt: Literal[tuple(MULTS)] = "nessuno"  # type: ignore[valid-type]
     # D127: il tipo del danno, obbligatorio per un effetto che infligge danno (`mech_errors`); vuoto = non indicato.
     # Nessun valore predefinito: «magico» non è più il tipo di chi non ne sceglie uno
-    tipo: Annotated[str, Field(max_length=20)] = ""
+    tipo: Short = ""
     penetrazione: Pct = 0  # % di resistenza ignorata
     sfera: Short = ""  # molt «grado_sfera» (D63): quale sfera, per riferimento (`voce:<id>`); vuota = l'unica che ha
     # molt «statistica» (D193): quale statistica di chi usa, per riferimento (`voce:<id>`), e con che coefficiente
-    stat: Annotated[str, Field(max_length=40)] = ""
+    stat: Short = ""
     coeff: Num = 1
 
     @model_serializer(mode="wrap")
@@ -270,7 +273,7 @@ class Azione(_M):
     # stat_mod, status_applica: a cosa si riferisce. Una statistica di combattimento (`STAT_COMBATTIMENTO`, vocabolario
     # chiuso del motore), oppure una statistica del catalogo o un tipo di danno: nel catalogo per riferimento
     # (`voce:<id>`), in ingresso anche con il codice («STR») o il nome («Ignis»)
-    stat: Annotated[str, Field(max_length=20)] = ""
+    stat: Short = ""
     valore: Num = 0  # % (stat_mod, marchio…), turni (cd_mod), quantità generica
     pct: Pct = 0  # danno_e_cura: % del danno che diventa cura; esegui_sotto: soglia; resuscita: % vita; riflesso
     risorsa: CodiceRisorsa = ""  # op «risorsa»: codice minuscolo di una risorsa del catalogo ("" = mp)

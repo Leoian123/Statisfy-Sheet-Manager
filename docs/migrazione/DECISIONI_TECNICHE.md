@@ -1848,6 +1848,27 @@ Parte tecnica di **D516** ([DECISIONI_GAME_DESIGN.md](DECISIONI_GAME_DESIGN.md))
 
 ---
 
+## D517 — I dati che si perdevano: B3 e B6 della mappa delle strutture dati
+
+L'utente (10/12) ha chiesto di correggere B3 e B6 della mappa A001
+([A001_mappa_strutture_dati.md](../artefatti/A001_mappa_strutture_dati.md), «Che cosa perde dati oggi»). Sono
+difetti: nessuna regola cambia. Viene da D371 e D506 (la vita a parole e le fasce del Master) e da D1 e D368 (le
+meccaniche per id, i nomi solo per mostrare).
+
+- **B3 — il riepilogo di una meccanica che usciva vuoto.** `abilita.descrivi` mette i nomi del catalogo al posto dei
+  riferimenti e rilegge la meccanica. Il tipo di danno (`Formula.tipo`) e la statistica (`Azione.stat`) accettavano 20
+  caratteri, gli altri campi che portano una voce 80, `Formula.stat` 40: un dominio divino o uno status dal nome più
+  lungo facevano fallire la rilettura, e `mech_testo` usciva vuoto senza avviso. Ora tutti usano `mech.Short`, lungo
+  quanto il nome più lungo del catalogo (`catalogo.NOME_MAX`) più il «#» di un'etichetta. `modo` resta a 20: è un
+  vocabolario del motore. Test: `test_b3_nomi_lunghi.py`.
+- **B6 — la barra della vita a occhio.** Il frontend teneva una copia delle fasce della vita con i loro nomi
+  (`PCT_A_PAROLE`: «Gravemente ferito» = 25), come ripiego quando mancava `vita_pct`. Da D506 il server manda
+  `vita_pct` insieme a `stato_vita`, dalle fasce del Master, quindi la copia era inutile, e mentiva se il Master
+  rinominava le fasce. Tolta: la barra a occhio viene solo dal server; chi non vede nulla della vita ha la barra vuota.
+  Test: `frontend/tests/b6_vita.test.ts`.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
