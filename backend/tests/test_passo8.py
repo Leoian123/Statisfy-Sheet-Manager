@@ -12,22 +12,19 @@
 - gli editor (status e specializzazione), la richiesta di specializzazione;
 - la revisione 0017, avanti e indietro."""
 import pytest
-from alembic import command
 from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import calcolo, catalogo, config, modificatori as MOD, rules
+from app import calcolo, catalogo, modificatori as MOD, rules
 from app import engine as E
 from app import status as ST
 from app.db import SessionLocal, engine
-from app.models import Character, Modificatore, Particolarita, Statistica, Status, StatusIstanza, Voce, VoceFlag
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from app.models import Character, Modificatore, Particolarita, Statistica, Status, Voce, VoceFlag
 from conftest import senza_titoli_di_esempio
-from test_engine import ab, base_state, use
+from test_engine import base_state, use
 from test_passo7a import cat, crea, dio
-from test_passo7b import concessa_nuova, conosciute, dai, nodo, nuova, scheda
-from test_passo7d import CURA, chiedi, decidi, contesto, fede, miracolo
+from test_passo7b import concessa_nuova, dai, nodo, nuova, scheda
+from test_passo7d import CURA, decidi, contesto, fede, miracolo
 
 S = "/api/status"
 A = "/api/abilita"
@@ -689,55 +686,6 @@ def test_a_known_passive_carries_modifiers_and_a_source_never_does(client, maste
 
 # ---------------------------------------------------------------- la revisione 0017
 
-def test_revision_0017_back_and_forth(client, master):
-    kid = pg_id(client, master, "Kelvin")
-    favore = nuovo_status(client, master, "Favore", [{"bersaglio_tipo": "potenza", "tipo": "aumenta", "valore": None}])["id"]
-    with SessionLocal() as db:
-        malus = db.scalar(select(VoceFlag.voce_id).where(VoceFlag.flag == "malus_morte"))
-        statistiche = db.scalar(select(func.count()).select_from(Statistica))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0015")
-    engine.dispose()
-    with engine.connect() as conn:
-        assert "modificatore" not in inspect(conn).get_table_names()
-        from sqlalchemy import MetaData, Table
-        vf = Table("voce_flag", MetaData(), autoload_with=conn)
-        # per il programma di prima: lo status che agiva sulla potenza riprende il flag del passo 7d
-        assert conn.execute(select(vf.c.flag).where(vf.c.voce_id == favore)).scalars().all() == ["potenza_miracoli"]
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0015", ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        # il flag è tornato una riga, e non c'è più; i due status della morte hanno i loro modificatori
-        assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "potenza_miracoli")) == 0
-        [r] = db.scalars(select(Modificatore).where(Modificatore.voce_id == favore)).all()
-        assert (r.bersaglio_tipo, r.tipo, r.valore, r.abilita_id) == ("potenza", "aumenta", None, None)
-        assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == malus)) == statistiche
-        prima = db.scalar(select(func.count()).select_from(Modificatore))
-    engine.dispose()
-    # la trasformazione dei dati eseguita di nuovo non aggiunge nulla
-    with SessionLocal() as db:
-        MOD.assicura_seed(db)
-        db.commit()
-        assert db.scalar(select(func.count()).select_from(Modificatore)) == prima
-    assert scheda(client, master, kid)["totals"]["STR"] > 0
-
-
-def test_revision_0017_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert "modificatore" in inspect(c).get_table_names()
-        assert {x["name"] for x in inspect(c).get_check_constraints("modificatore")} == {
-            "ck_modificatore_bersaglio_tipo", "ck_modificatore_bersaglio", "ck_modificatore_tipo",
-            # `una_fonte` e `valore`: tolti dalla revisione 0034 (D112); `fonte`: dalla 0037 (D113 §2)
-            "ck_modificatore_status_id"}  # D112, revisione 0032
-    assert verifica(eng) == []
-    eng.dispose()
-
 
 # ---------------------------------------------------------------- lo status «Modifica» e i massimi che scendono
 
@@ -812,4 +760,3 @@ def test_public_fight_state_does_not_carry_the_calculation(client, master):
         from app.models import Scontro
         salvato = db.get(Scontro, r.json()["id"]).state["combattenti"][f"p{kid}"]
         assert salvato["calcolo"]["precisione"]["base"] == pytest.approx(prec["base"])   # il motore riparte da qui
-

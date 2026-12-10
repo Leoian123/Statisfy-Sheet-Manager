@@ -15,6 +15,7 @@ paths:
 - Dopo una revisione che cambia lo schema: `python -m scripts.schema_md` (rigenera
   `docs/migrazione/SCHEMA_TABELLE.md`, che `tests/test_schema_generato.py` controlla) e, se cambia il seme,
   `python -m scripts.seme_json`.
-- Toccando una migrazione si lanciano anche i test storici: `pytest -q -n auto -m storico`.
+- Una revisione ha le sue prove nella serie normale; le prove su DB vecchi di revisioni che il DB vero ha già passato
+  non si tengono a parte (D520).
 - I dati scritti prima del catalogo non si convertono (D59): si costruiscono catalogo ed editor.
 - Ogni elenco chiuso in un CHECK è grammatica del motore: deve avere una sola fonte in Python, importata da chi la usa.

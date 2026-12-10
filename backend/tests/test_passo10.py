@@ -12,17 +12,15 @@
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, concessioni, config, models, rules, talenti
+from app import catalogo, concessioni, models, rules, talenti
 from app import modificatori as MOD
 from app.db import SessionLocal, engine
-from app.models import (Character, Concessione, Modificatore, Npc, PgAbilita, PgTalento, RollTalento, Talento, Voce)
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from app.models import Character, Concessione, Npc, PgTalento, RollTalento, Talento, Voce
+from migrations.runner import _config
 from test_journal import new as pagina
 from test_passo7b import nuova, scheda
 from test_passo8 import derivata, div, pg_id, riga, stat_id
@@ -469,119 +467,3 @@ def test_one_module_writes_each_table():
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0019").module
-
-
-def test_revision_constants_equal_the_app():
-    rev = revisione()
-    assert rev.RARITA == rules.rarita_chiavi() and rev.TIPO in models._TIPI_VOCE
-    assert (rev.revision, rev.down_revision) == ("0019", "0018")
-
-
-def _fotografia(db, tid: int) -> dict:
-    t = db.get(Talento, tid)
-    return {"voce": (t.voce.nome, t.voce.descrizione, t.voce.stato, t.voce.tipo),
-            "alias": catalogo.alias_di(db, [tid]).get(tid, []),
-            "mods": [(m.bersaglio_tipo, m.statistica_id, m.tipo, m.valore)
-                     for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == tid).order_by(Modificatore.id))],
-            "conc": [(c.id, c.oggetto_id, c.parametri)
-                     for c in db.scalars(select(Concessione).where(Concessione.fonte_id == tid).order_by(Concessione.id))]}
-
-
-def test_revision_0019_back_and_forth(client, master, p1):
-    kid = pg_id(client, master, "Kelvin")
-    s_str = stat_id(client, master, "STR")
-    colpo = nuova(client, master, "attiva", "Colpo basso")
-    tid = talento(client, master, "Scorretto", rarita="raro", descrizione="Colpisce sotto la cintura.", alias=["Sleale"],
-                  bonus=[{"vincolata": True, "modificatori": [somma_stat(s_str, 2)]}],
-                  concessioni=[{"oggetto_id": colpo, "vincolata": True}])["id"]
-    prima_di_averlo = scheda(client, master, kid)["totals"]
-    dai(client, master, kid, tid)
-    b = tira(client, p1, kid, [{"kind": "Talento", "talento_id": tid, "mod": 1}])
-    with SessionLocal() as db:
-        foto = _fotografia(db, tid)
-        istanza = db.scalar(select(PgAbilita.id).where(PgAbilita.pg_id == kid, PgAbilita.abilita_id == colpo))
-        assert db.get(PgAbilita, istanza).concessione_id is not None
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0018")
-    engine.dispose()
-    assert not {"talento", "pg_talento", "roll_talento"} & set(inspect(engine).get_table_names())
-    with engine.begin() as conn:
-        v, pa = Table("voce", MetaData(), autoload_with=conn), Table("pg_abilita", MetaData(), autoload_with=conn)
-        # la definizione resta come voce; l'abilità che il talento concedeva resta al personaggio come sua
-        assert conn.scalar(select(v.c.nome).where(v.c.id == tid)) == "Scorretto"
-        assert conn.execute(select(pa.c.pg_id, pa.c.concessione_id).where(pa.c.id == istanza)).one() == (kid, None)
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0018", ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        # la definizione ritrova la sua riga, senza la rarità; altri nomi e concessioni sono quelli di prima. Risalendo
-        # dalla 0018 la revisione 0021 le rende tutte non vincolate (D80: vincolate nascono solo quelle di «Re dei Giochi»)
-        assert db.get(Talento, tid).rarita is None and _fotografia(db, tid) == foto
-        assert db.scalars(select(Concessione.vincolata).where(Concessione.fonte_id == tid)).all() == [False, False]
-        # i talenti dati e quelli allegati ai tiri si perdono (D59: nessuna conversione)
-        assert db.scalar(select(func.count()).select_from(PgTalento)) == 0
-        assert db.scalar(select(func.count()).select_from(RollTalento)) == 0
-        assert db.get(models.Roll, b["id"]) is not None
-        prima = [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Talento, Concessione, Modificatore)]
-    engine.dispose()
-    with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge nulla
-        assert revisione().righe_mancanti(conn) == 0
-    with SessionLocal() as db:
-        assert [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Talento, Concessione, Modificatore)] == prima
-    c = scheda(client, master, kid)
-    # ciò che il talento concedeva (l'attiva e la passiva del bonus) è rimasto al personaggio come suo
-    assert c["talenti"] == [] and c["totals"]["STR"] == prima_di_averlo["STR"] + 2
-    assert [a["concessa_da"] for a in c["abilita"] if a["abilita_id"] == colpo] == [None]
-    # il programma funziona: il talento ritrovato si dà di nuovo (la definizione ha perso la rarità: va indicata, D76),
-    # e le sue abilità restano quelle che il PG ha già
-    c = dai(client, master, kid, tid, rarita="raro")["character"]
-    assert c["talenti"][0]["nome"] == "Scorretto" and c["totals"]["STR"] == prima_di_averlo["STR"] + 2
-    assert [a["id"] for a in c["abilita"] if a["abilita_id"] == colpo] == [istanza]
-
-
-def test_revision_0019_creates_the_missing_rows_once(client, master):
-    """Il percorso di creazione: una voce di tipo talento senza la sua riga la riceve, una volta sola."""
-    with SessionLocal() as db:
-        v = catalogo.crea(db, "talento", "Rimasto senza riga", stato="definita")
-        db.commit()
-        vid = v.id
-        assert db.get(Talento, vid) is None
-    engine.dispose()
-    with engine.begin() as conn:
-        assert revisione().righe_mancanti(conn) == 1
-        assert revisione().righe_mancanti(conn) == 0
-    with SessionLocal() as db:
-        assert db.get(Talento, vid).rarita is None
-    assert [t["nome"] for t in cat(client, master)["talenti"]] == ["Rimasto senza riga"]
-
-
-def test_revision_0019_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        isp = inspect(c)
-        assert {"talento", "pg_talento", "roll_talento"} <= set(isp.get_table_names())
-        # D413 (0101): la rarità è una foreign key verso `rarita`, non più un CHECK
-        assert {x["name"] for x in isp.get_check_constraints("pg_talento")} == {"ck_pg_talento_portatore"}
-        assert {x["name"] for x in isp.get_check_constraints("talento")} == set()
-        assert "rarita" in {fk["referred_table"] for fk in isp.get_foreign_keys("pg_talento")} and "rarita" in {fk["referred_table"] for fk in isp.get_foreign_keys("talento")}
-        assert {x["name"] for x in isp.get_unique_constraints("pg_talento")} == \
-            {"uq_pg_talento_pg_id_talento_id", "uq_pg_talento_npc_id_talento_id"}
-        assert {(tuple(f["constrained_columns"]), f["referred_table"], f["options"].get("ondelete")) for f in isp.get_foreign_keys("pg_talento")} == \
-            {(("pg_id",), "characters", "CASCADE"), (("npc_id",), "npcs", "CASCADE"), (("talento_id",), "talento", None),
-             (("rarita",), "rarita", None)}  # D413 (0101)
-        assert {(tuple(f["constrained_columns"]), f["referred_table"], f["options"].get("ondelete")) for f in isp.get_foreign_keys("roll_talento")} == \
-            {(("roll_id",), "rolls", "CASCADE"), (("talento_id",), "talento", None)}
-        t = Table("talento", MetaData(), autoload_with=c)
-        assert c.scalar(select(func.count()).select_from(t)) == 0  # il catalogo nasce vuoto (D18)
-    assert verifica(eng) == []
-    # e torna indietro anche da vuoto
-    with eng.connect() as c:
-        command.downgrade(_config(c), "0018")
-    assert not {"talento", "pg_talento", "roll_talento"} & set(inspect(eng).get_table_names())
-    eng.dispose()
-
-

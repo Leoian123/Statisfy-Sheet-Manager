@@ -10,17 +10,12 @@
 - Tecnica (a): un id fuori dagli interi di SQLite è un 404 su ogni rotta di un PG o di un PNG (app/accesso.py).
 - La revisione 0065: avanti e indietro, con il registro.
 D282 (titoli e classi dei PNG, revisione 0066) è in test_d282.py."""
-import logging
 
-from alembic import command
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config
 from app import status as ST
-from app.db import SessionLocal, engine
-from app.models import Voce
+from app.db import SessionLocal
 from conftest import id_gruppo, login
-from migrations.runner import _config, prepara, verifica
 from test_missioni import ERIC, KELVIN, M, _ok, apri, chiudi, crea, dettaglio, finale, obiettivo, part, per_titolo, \
     spunta
 from test_missioni_1c import CORAX, _annulla, _ora, _scontro, _stato_finale, _un_round, passa
@@ -289,25 +284,6 @@ def test_un_id_fuori_dagli_interi_di_sqlite_e_un_404(client, master, p1):
 
 
 # ---------------------------------------------------------------- la revisione 0065
-
-def test_revisione_0065_avanti_e_indietro(client, master, p1, caplog):
-    m, pk, _ = _giudicata(client, master)
-    _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN, "nota": "Uno"}, headers=p1), 201)
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0064")
-    assert "1 report ai committenti si perdono" in caplog.text
-    with engine.connect() as conn:
-        assert "missione_report" not in inspect(conn).get_table_names()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0064"
-    assert verifica(engine) == []
-    pv = part(dettaglio(client, master, m["id"]), pk)
-    assert pv["report"] == []
-    _ok(client.post(f"{M}/partecipazioni/{pk}/report", json={"da_pg_id": KELVIN}, headers=p1), 201)
-    with SessionLocal() as db:
-        assert db.scalar(select(Voce.id).limit(1)) is not None
 
 
 def test_d285_il_titolare_sceglie_che_cosa_riferire(client, master, p1, p2):

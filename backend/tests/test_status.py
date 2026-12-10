@@ -5,21 +5,19 @@ La revisione 0008 su un DB di prima di Alembic, su uno alla 0007 e su uno vuoto;
 all'elenco che stava in status_catalog.py; il servizio app/status.py (derivazione con una sola funzione che risale
 i genitori, nomi → id in un punto solo, regole di combinazione); il motore che legge flag e categoria e mai i nomi;
 la richiesta di decisione `combinazione_status`; niente status liberi (D4)."""
-import logging
 import random
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, delete, func, inspect, select, update
+from sqlalchemy import MetaData, Table, delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, config, decisioni, engine as E, mech as MECH, status, tipi_danno as TD
+from app import catalogo, decisioni, engine as E, mech as MECH, status, tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Modificatore, Sfera, Status, StatusCombinazione, Ticket, Voce, VoceFlag
-from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, pre_alembic, senza_passo9_status, status_per_nome, status_seed
-from migrations.runner import _config, prepara, verifica
+from app.models import Status, StatusCombinazione, Ticket, Voce
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, status_per_nome
+from migrations.runner import _config
 from test_scontri import give, start
 
 TABELLE = ("status", "status_combinazione")
@@ -84,34 +82,6 @@ def sid(nome: str) -> int:
     return i
 
 
-def senza_id(tab: dict) -> dict:
-    """La tabella del motore confrontabile fra due cataloghi: gli id diventano nomi."""
-    nome = {d["id"]: d["nome"] for d in tab["def"].values()}
-    n = lambda i: nome.get(i)  # noqa: E731
-    tipi = tab["tipi_danno"]  # i tipi di danno sono riferimenti per id (D41): qui diventano i loro nomi
-    # le righe di `modificatore` (passo 8) portano id del database: si provano a parte, in tests/test_passo8.py
-    return {"def": {d["nome"]: {**{k: v for k, v in d.items() if k not in ("id", "modificatori")}, "diventa_id": n(d["diventa_id"]),
-                                "catena": [n(i) for i in d["catena"]], "genitori": [n(i) for i in d["genitori"]],
-                                "tipo": TD.nome(tipi, d["tipo"])}
-                    for d in tab["def"].values()},
-            "nomi": {k: n(v) for k, v in tab["nomi"].items()}, "base": {k: n(v) for k, v in tab["base"].items()},
-            "regole": tab["regole"],
-            "tipi_danno": [(t["nome"], t["origine"], [TD.nome(tipi, r) for r in t["catena"]]) for t in tipi["tipi"].values()]}
-
-
-def senza_ramo_maledizione(t: dict) -> dict:
-    """Una tabella di `senza_id` senza ciò che semina la revisione 0073 (D340, D341): il ramo delle maledizioni e il
-    Maleficium fra i tipi di danno. Non sono fra gli status di partenza del motore (`conftest.status_seed`)."""
-    return {**t, "def": {k: d for k, d in t["def"].items() if k not in STATUS_AGGIUNTI},
-            "nomi": {k: v for k, v in t["nomi"].items() if v not in STATUS_AGGIUNTI},
-            "tipi_danno": [x for x in t["tipi_danno"] if x[0] != "Maleficium"]}
-
-
-def come_prima(elenco: dict) -> dict:
-    """L'elenco di prima nella forma che l'editor riceve ora: l'unica differenza è che `mod` c'è sempre (anche vuoto)."""
-    return {k: {**d, "mod": d.get("mod", {})} for k, d in elenco.items()}
-
-
 def applica(nome_status, **kw):
     """Meccanica di un'abilità che applica uno status a un nemico, senza tiro per colpire."""
     return M(EFF("status_applica", status=nome_status, **kw), mp=0, tiro_colpire=False)
@@ -143,158 +113,6 @@ def nomi(c):
 
 
 # ---------------------------------------------------------------- revisione 0008
-
-def controlla_catalogo(db):
-    # lo status «All In» del passo 9 (revisione 0018) si prova in tests/test_passo9.py
-    tutti = [s for s in db.scalars(select(Status).order_by(Status.voce_id)) if s.voce.nome not in STATUS_PASSO9 + STATUS_AGGIUNTI]
-    rev = revisione()
-    r11 = revisione("0011")  # passo 6c-2: tre status in più, durate suggerite, quattro flag
-    assert [s.voce.nome for s in tutti] == list(rev.STATUS) + list(r11.NUOVI) and len(tutti) == 38
-    assert all(s.voce.tipo == "status" and s.voce.stato == "definita" and s.parent_id is None for s in tutti)
-    assert not hasattr(Status, "mech")  # revisione 0033: la colonna `status.mech` non c'è più
-    assert [s.voce.nome for s in tutti if not s.dispellabile] == ["Debolezza post-mortem", "Slancio di rinascita"]
-    assert {s.voce.nome: s.durata_suggerita_s for s in tutti if s.durata_suggerita_s is not None} == r11.DURATE
-    assert [s.voce.nome for s in tutti if s.durata_suggerita_s is None] == ["Neutrale", "Salvavita", "Forma"]
-    per = {s.voce.nome: s for s in tutti}
-    # il tipo di danno è un riferimento (D41): Veleno a se stesso, Bruciatura alla sfera Ignis, Sanguinamento e Spine
-    # sono fisici
-    assert (per["Veleno"].polarita, per["Veleno"].stack_max) == ("cattivo", 10)
-    ignis = db.scalar(select(Sfera.voce_id).where(Sfera.codice == "Ignis"))
-    assert [(s.voce.nome, s.tipo_danno_sistema, s.tipo_danno_voce_id) for s in tutti
-            if s.tipo_danno_sistema is not None or s.tipo_danno_voce_id is not None] == [
-        ("Veleno", None, per["Veleno"].voce_id), ("Bruciatura", None, ignis), ("Sanguinamento", "fisico", None),
-        ("Spine", "fisico", None)]  # D128: il tipo di partenza del danno riflesso (revisione 0044)
-    assert per["Veleno"].voce.descrizione == "Danno a inizio turno per ogni stack."
-    assert (per["Gelo"].soglia, per["Gelo"].diventa_id) == (3, per["Congelato"].voce_id)
-    assert [s.voce.nome for s in tutti if s.soglia is not None] == ["Gelo"]
-    assert [s.voce.nome for s in tutti if s.unibile is not None] == ["Forma"] and per["Forma"].unibile is False
-    flags = catalogo.flag_di(db, [s.voce_id for s in tutti])
-    assert flags[per["Invisibile"].voce_id] == ["invisibilita", "non_bersagliabile", "si_rompe_agisce"]
-    assert flags[per["Indebolito"].voce_id] == ["danno_bonus", "valore_negativo"]
-    assert flags[per["Sonno"].voce_id] == ["salta_turno", "si_rompe_colpito"]
-    assert per["Gelo"].voce_id not in flags and per["Forma"].voce_id not in flags and per["Bagnato"].voce_id not in flags
-    assert flags[per["Legame"].voce_id] == ["legame", "termina_con_scontro"]
-    assert flags[per["Provocato"].voce_id] == ["provocazione", "termina_con_scontro"]
-    assert flags[per["Debolezza post-mortem"].voce_id] == ["malus_morte", "persiste_alla_morte"]
-    assert flags[per["Slancio di rinascita"].voce_id] == ["bonus_morte", "persiste_alla_morte"]
-    assert (per["Bagnato"].polarita, per["Bagnato"].voce.descrizione[:8]) == ("cattivo", "Fradicio")
-    # ogni modificatore di prima è un flag del catalogo chiuso, con lo stesso testo
-    assert {f: catalogo.FLAGS[f] for f in status.MODIFICATORI} == MODIFICATORI_DI_OGGI
-    assert db.scalar(select(func.count()).select_from(StatusCombinazione)) == 0  # le regole le crea il Master (D12)
-
-
-def test_revision_seeds_statuses_on_a_pre_alembic_db(client, master):
-    prima = meta_status(client, master)
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    assert not set(TABELLE + ("voce",)) & set(inspect(engine).get_table_names())
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_catalogo(db)
-    assert meta_status(client, master) == prima
-
-
-def test_revision_on_a_0007_db_reuses_entries_and_is_idempotent(client, master):
-    prima = meta_status(client, master)
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0007")
-    assert not set(TABELLE) & set(inspect(engine).get_table_names())
-    voce = Table("voce", MetaData(), autoload_with=engine)
-    with engine.connect() as c:  # tornando indietro le voci restano: non si cancellano mai
-        voci = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all()
-    assert len([v for v in voci if v.nome not in STATUS_PASSO9]) == 38  # più «All In» del passo 9
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0007" and verifica(engine) == []
-    with engine.connect() as c:  # le stesse voci, riusate (più la «Sfortuna», che la 0039 toglie scendendo e ricrea)
-        dopo = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo == "status").order_by(voce.c.id)).all()
-        # (D341: e il ramo delle maledizioni, che la 0073 toglie scendendo e rifà salendo dalla scheda di Kelvin)
-        assert [v for v in dopo if v.nome not in ("Sfortuna", *STATUS_AGGIUNTI)] == voci
-        assert len(dopo) == len(voci) + 1 + len(STATUS_AGGIUNTI)
-    with SessionLocal() as db:
-        controlla_catalogo(db)
-    assert meta_status(client, master) == prima
-    # ciò che il Master ha cambiato non viene riscritto, e rieseguire la trasformazione non aggiunge nulla
-    with SessionLocal() as db:
-        veleno = db.get(Status, status.id_di(db, "Veleno"))
-        veleno.stack_max = 7
-        catalogo.togli_flag(db, veleno.voce, "tick_danno")
-        db.commit()
-    with engine.begin() as c:
-        conti = conta(c)
-        assert revisione().trasforma(c) == {"status": 0, "flag": 0}
-        assert conta(c) == conti
-    m = meta_status(client, master)["status"]["Veleno"]
-    assert m["stack_max"] == 7 and m["mod"] == {}
-
-
-def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    prepara(url)
-    eng = create_engine(url)
-    with eng.connect() as c:
-        # più «All In», che la 0018 scrive (passo 9), e «Maledizione», che la 0073 semina (D341), e «Legame permanente», che la 0074 semina (D344)
-        assert conta(c, TABELLE) == [38 + len(STATUS_PASSO9) + 2, 0]
-        st, v = Table("status", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
-        assert c.execute(select(v.c.nome, st.c.polarita).join(st, st.c.voce_id == v.c.id).order_by(v.c.id)).first() \
-            == ("Veleno", "cattivo")
-    assert verifica(eng) == []
-    eng.dispose()
-
-
-@pytest.mark.usefixtures("senza_maledizioni")  # svuota il catalogo degli status: nessuna istanza addosso
-def test_seed_of_dev_db_equals_the_revision_and_the_old_constants(client, master):
-    """Il seed dell'app (DB di sviluppo e di test) e la revisione scrivono lo stesso catalogo, ed è l'elenco di prima."""
-    rev, r11 = revisione(), revisione("0011")
-    # i 35 di sempre, nello stesso ordine, poi i tre del passo 6c-2 (0011)
-    assert list(status.SEED_STATUS) == list(rev.STATUS) + list(r11.NUOVI)
-    assert {k: status.SEED_STATUS[k] for k in rev.STATUS} == rev.STATUS
-    # D122: la categoria di «Forma» è diventata «unibile» = no (revisione 0042)
-    assert {k: status.SEED_AGGIUNTE[k] for k in rev.AGGIUNTE if k != "Forma"} == \
-        {k: v for k, v in rev.AGGIUNTE.items() if k != "Forma"}
-    assert rev.AGGIUNTE["Forma"] == {"categoria": "forma"} and status.SEED_AGGIUNTE["Forma"] == {"unibile": False}
-    assert status.SEED_DURATE == r11.DURATE
-    for nome, (polarita, descrizione, stack_max, dispellabile, flags) in r11.NUOVI.items():
-        d = status.SEED_STATUS[nome]
-        if "malus_morte" in flags:  # D57 (revisione 0012): il malus della morte non ha più il limite di uno stack
-            stack_max = None
-        assert (d["polarita"], d["desc"], d.get("stack_max"), d.get("dispellabile", True)) == (polarita, descrizione, stack_max, dispellabile)
-        assert tuple(status.SEED_AGGIUNTE.get(nome, {}).get("flags", ())) == flags
-    assert {k: tuple(status.SEED_AGGIUNTE[k]["flags"]) for k in r11.FLAG} == r11.FLAG
-    with SessionLocal() as db:
-        dalla_revisione = status.per_scontro(db)
-        # «All In» (passo 9) non è fra gli status di partenza del motore: lo scrive la 0018 o il seed dei titoli
-        assert senza_ramo_maledizione(senza_passo9_status(senza_id(dalla_revisione))) == senza_id(status_seed())  # ciò che i test del motore usano senza database
-        # svuotato il catalogo, il seed dell'app ricrea le stesse definizioni
-        ids = list(db.scalars(select(Status.voce_id)))
-        db.execute(delete(Modificatore).where(Modificatore.voce_id.in_(ids)))  # passo 8: le righe dei due status della morte
-        db.execute(update(Status).values(diventa_id=None))
-        db.execute(delete(Status))
-        db.execute(delete(VoceFlag).where(VoceFlag.voce_id.in_(ids)))
-        db.execute(delete(Voce).where(Voce.id.in_(ids)))
-        db.expire_all()
-        status.assicura_seed(db)
-        # (il ramo delle maledizioni non è fra gli status di partenza: lo semina app/maledizioni.py)
-        assert senza_ramo_maledizione(senza_id(status.per_scontro(db))) == senza_ramo_maledizione(
-            senza_passo9_status(senza_id(dalla_revisione)))
-        db.rollback()
-    # l'editor delle meccaniche riceve ciò che riceveva: stessi status, stessi campi, stesso ordine
-    m = meta_status(client, master)
-    for k in STATUS_PASSO9 + STATUS_AGGIUNTI:  # passo 9: si prova in tests/test_passo9.py; D341: test_d340_d343.py
-        m["status"].pop(k)
-    nuovi = {k: m["status"].pop(k) for k in r11.NUOVI}  # i tre del passo 6c-2, in coda: senza modificatori
-    assert nuovi == {"Bagnato": {"polarita": "cattivo", "mod": {}, "desc": r11.NUOVI["Bagnato"][1]},
-                     "Debolezza post-mortem": {"polarita": "cattivo", "mod": {}, "desc": "−10% a tutte le statistiche."},
-                     "Slancio di rinascita": {"polarita": "buono", "stack_max": 1, "mod": {}, "desc": "+50% EXP."}}
-    # D128 (revisione 0044): «Spine» ha ora il tipo di partenza del danno riflesso
-    assert m["status"]["Spine"].pop("tipo") == status.SEED_AGGIUNTE["Spine"]["tipo"]
-    assert m == {"status": come_prima(rev.STATUS), "modifiers": MODIFICATORI_DI_OGGI}
-    assert list(m["status"]) == list(rev.STATUS) and list(m["modifiers"]) == list(MODIFICATORI_DI_OGGI)
-    assert list(m["status"]["Veleno"]) == ["polarita", "stack_max", "mod", "tipo", "desc"]
-    assert list(m["status"]["Gelo"]) == ["polarita", "stack_max", "soglia", "diventa", "mod", "desc"]
-    assert list(m["status"]["Indebolito"]) == ["polarita", "mod", "negativo", "desc"]
-    assert list(m["status"]["Invisibile"]["mod"]) == ["non_bersagliabile", "si_rompe_agisce"]  # niente flag interni
 
 
 # ---------------------------------------------------------------- servizio: derivazione, nomi, regole

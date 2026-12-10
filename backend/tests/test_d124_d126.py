@@ -6,22 +6,18 @@ status (D123)."""
 import copy
 import random
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 
-from app import config
 from app import engine as E
 from app import gruppi
 from app import status_istanze as SI
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, M
-from app.models import Appartenenza, Character, Scontro, StatusIstanza
+from app.models import Appartenenza, Character, Scontro
 from conftest import dai_abilita
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_scontri import start
 from test_status_istanze import chiudi, fine_turno
 
@@ -364,45 +360,3 @@ def test_an_evocation_maintains_only_inside_the_fight(client, master):
 
 
 # ================================================================ revisione 0043
-
-def test_revision_0043_goes_back_and_forth_and_builds_the_initial_group(client, master):
-    """Avanti e indietro: tabelle e colonne nuove; un'istanza mantenuta diventa perenne tornando indietro; risalendo
-    il gruppo iniziale nasce con tutti i PG (per id), nessun PNG."""
-    aura(client, master)
-    chiudi(client, master, start(client, master, pg_ids=(1, 2)))
-    with SessionLocal() as db:
-        mantenute = db.scalar(select(func.count()).select_from(StatusIstanza).where(StatusIstanza.finche_origine.is_(True)))
-        pg = list(db.scalars(select(Character.id).order_by(Character.id)))
-        ultimo = db.scalar(select(func.max(StatusIstanza.id)))
-    assert mantenute == 2
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0042")
-    with engine.connect() as conn:
-        tabelle = set(inspect(conn).get_table_names())
-        assert not {"gruppo", "gruppo_membro"} & tabelle
-        ist = Table("status_istanza", MetaData(), autoload_with=conn)
-        assert not {"finche_origine", "usata_da_npc_id", "usata_da_creatura_id"} & set(ist.c.keys())
-        assert conn.scalar(select(func.count()).select_from(ist).where(ist.c.durata_s.is_(None))) >= 2
-        assert "durata_suggerita_origine" not in Table("status", MetaData(), autoload_with=conn).c
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0042" and verifica(engine) == []
-    with SessionLocal() as db:
-        [g] = gruppi.tutti(db)  # D332 (revisione 0070): il gruppo è un'organizzazione di tipo Party
-        gid = g.voce_id
-        membri = list(db.scalars(select(Appartenenza).where(Appartenenza.regno_id == g.voce_id).order_by(Appartenenza.id)))
-        assert g.voce.nome == "Gruppo di Alba Chiara" and [m.pg_id for m in membri] == pg
-        assert all(m.npc_id is None and m.creatura_id is None for m in membri)
-        nuovo = SI.applica(db, db.get(Character, 1), db.scalar(select(StatusIstanza.status_id)))
-        assert nuovo.id > ultimo  # la ricostruzione della tabella tiene il contatore degli id
-        db.rollback()
-    # rieseguita non fa nulla: il gruppo è già un'organizzazione (la 0043 non rifà le sue tabelle)
-    with engine.connect() as conn:
-        with Operations.context(MigrationContext.configure(conn)):
-            revisione("0043").upgrade()
-        conn.commit()
-        assert not {"gruppo", "gruppo_membro"} & set(inspect(conn).get_table_names())
-    engine.dispose()
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert [x.voce_id for x in gruppi.tutti(db)] == [gid]

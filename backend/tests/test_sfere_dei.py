@@ -5,16 +5,13 @@ La revisione 0007 su un DB di prima di Alembic, su uno alla 0006 e su uno vuoto;
 elenchi che stavano in rules.py; i servizi app/sfere.py e app/dei.py; nessun elenco fisso: una sfera o un dio nuovi
 del catalogo funzionano nei wizard senza toccare il programma, e la sfera pura si riconosce dal flag."""
 import pytest
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, select
+from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, config, dei, forge, mech as MECH, regole, rules, sfere, status, tipi_danno as TD
-from app.db import SessionLocal, engine
-from app.models import Dio, Sfera, SferaCompatibilita, Voce, VoceAlias, VoceFlag
-from conftest import dei_seed, pre_alembic, senza_id_risorse, sfere_seed, senza_titoli_di_esempio
-from migrations.runner import _config, prepara, verifica
+from app import catalogo, dei, forge, regole, rules, sfere, status, tipi_danno as TD
+from app.db import SessionLocal
+from app.models import Sfera, SferaCompatibilita, Voce
+from conftest import dei_seed, sfere_seed
 from test_api import kelvin_id
 from test_forge import preview, save
 
@@ -56,20 +53,8 @@ def magia(client, master):
     return {k: m[k] for k in CHIAVI_MAGIA}
 
 
-def schede(client, master):
-    return {c["id"]: senza_id_risorse(client.get(f"/api/characters/{c['id']}", headers=master).json())
-            for c in client.get("/api/characters", headers=master).json()}
-
-
 def conta(c, tabelle=TABELLE + ("voce", "voce_alias", "voce_flag")):
     return [c.scalar(select(func.count()).select_from(Table(t, MetaData(), autoload_with=c))) for t in tabelle]
-
-
-def senza_id(defs: list[dict]) -> list[dict]:
-    """Definizioni di sfere confrontabili fra due cataloghi: gli id diventano codici."""
-    codice = {d["id"]: d["key"] for d in defs}
-    return [{**{k: v for k, v in d.items() if k != "id"}, "giudizi": {codice[i]: g for i, g in d["giudizi"].items()}}
-            for d in defs]
 
 
 SPELL = {"name": "Prova", "effect": "Un effetto di prova", "origin": "grimorio", "combo": False, "level": 2, "meta": [],
@@ -86,124 +71,6 @@ def sfere_di(*codici, **extra):
 
 
 # ---------------------------------------------------------------- revisione 0007
-
-def test_revision_seeds_spheres_and_gods_on_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima, prima_pg = magia(client, master), schede(client, master)
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    assert not set(TABELLE + ("voce",)) & set(inspect(engine).get_table_names())
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and verifica(engine) == []
-    with SessionLocal() as db:
-        sf = list(db.scalars(select(Sfera).order_by(Sfera.voce_id)))
-        assert [s.codice for s in sf] == ["Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita", "Spatium", "Tempus"]
-        assert all(s.voce.tipo == "sfera" and s.voce.stato == "definita" and s.voce.nome == s.codice for s in sf)
-        assert [s.elemento for s in sf[:4]] == ["Fuoco", "Acqua", "Terra", "Aria"]
-        assert sf[0].voce.descrizione == "Combustione, calore, passione, trasformazione rapida"
-        # le note sui gradi oggi non esistono; analoga, opposta e tipo di danno non sono più colonne (D40, D41)
-        assert all(s.note_gradi is None for s in sf)
-        assert not {"analoga_id", "opposta_id", "tipo_danno"} & {c["name"] for c in inspect(engine).get_columns("sfera")}
-        # sfera pura: un flag sulla voce, solo Spatium e Tempus
-        pure = db.scalars(select(VoceFlag.voce_id).where(VoceFlag.flag == "sfera_pura").order_by(VoceFlag.voce_id)).all()
-        assert pure == [s.voce_id for s in sf if s.codice in ("Spatium", "Tempus")]
-        # l'elemento è anche un alias per la ricerca («Fuoco» trova Ignis); «Terra» e «Vita» sono già il nome
-        assert catalogo.trova(db, "sfera", "fuoco").id == sf[0].voce_id
-        assert db.scalar(select(func.count()).select_from(VoceAlias).join(Voce, Voce.id == VoceAlias.voce_id)
-                         .where(Voce.tipo == "sfera")) == 8
-        # «forte con tutte» e «pericolosa con tutte le altre» sono il giudizio predefinito, il resto righe
-        assert {s.codice: s.compat_predefinita for s in sf if s.compat_predefinita != "N"} == {"Mens": "S", "Tempus": "D"}
-        assert db.scalar(select(func.count()).select_from(SferaCompatibilita)) == 21
-        cod = {s.voce_id: s.codice for s in sf}
-        assert {(cod[g.sfera_id], cod[g.altra_id]): g.giudizio for s in sf for g in s.giudizi if s.codice in ("Anima", "Tempus")} \
-            == {("Anima", "Vita"): "S", ("Anima", "Tempus"): "S", ("Anima", "Vis"): "D", ("Tempus", "Spatium"): "S"}
-        dd = list(db.scalars(select(Dio).order_by(Dio.voce_id)))
-        assert [g.chiave for g in dd] == ["luxor", "solaria", "verdania", "ferrum", "umbranis", "morteus", "tempestus", "venenum"]
-        assert all(g.voce.tipo == "dio" and g.voce.stato == "definita" for g in dd)
-        assert (dd[0].voce.nome, dd[0].dominio, dd[0].epiteto) == ("Luxor", "Luce", "Il Padre Luminoso")
-        assert not hasattr(dd[0], "originario")  # D155: lo dice l'albero dei domini
-        # D41: il dominio è una voce del catalogo e ogni dio vi è collegato per id
-        domini = {d["id"]: d["nome"] for d in dei.domini(db)}
-        assert list(domini.values()) == [*DOMINI, "Maleficium"] and all(  # D340: più il dominio senza dio
-            db.get(Voce, i).tipo == "dominio" for i in domini)
-        assert [domini[g.dominio_id] for g in dd] == [g["domain"] for g in dei.SEED_DEI]  # D152: uno per dio
-        assert dd[0].voce.descrizione == "Ordine e giustizia; i suoi templi sono di cristallo puro"
-        assert dd[1].affini == ["protezione", "guarigione", "benedizione"]
-        assert dd[7].voti == ["Non rivelare i segreti del culto", "Ripagare ogni debito, anche con l'inganno"]
-        assert catalogo.trova(db, "dio", "umbris").id == dd[4].voce_id and dd[4].chiave == "umbranis"  # l'alias dell'epiteto
-    # la Forgia riceve esattamente ciò che riceveva, e le schede non cambiano
-    assert magia(client, master) == prima
-    assert schede(client, master) == prima_pg
-
-
-def test_revision_on_a_0006_db_reuses_entries_and_is_idempotent(client, master):
-    prima = magia(client, master)
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0006")
-    assert not set(TABELLE) & set(inspect(engine).get_table_names())
-    voce = Table("voce", MetaData(), autoload_with=engine)
-    with engine.connect() as c:  # tornando indietro le voci restano: non si cancellano mai
-        voci = c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo.in_(("sfera", "dio"))).order_by(voce.c.id)).all()
-    assert len(voci) == 18
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0006" and verifica(engine) == []
-    with engine.connect() as c:  # le stesse voci, riusate
-        assert c.execute(select(voce.c.id, voce.c.nome).where(voce.c.tipo.in_(("sfera", "dio"))).order_by(voce.c.id)).all() == voci
-    assert magia(client, master) == prima
-    # ciò che il Master ha cambiato non viene riscritto, e rieseguire la trasformazione non aggiunge nulla
-    with SessionLocal() as db:
-        vis, anima = sfere.per_codice(db, "Vis"), sfere.per_codice(db, "Anima")
-        vis.nota_compat = "cambiata dal Master"
-        sfere.imposta_giudizio(db, anima, vis.voce_id, None)
-        dei.per_chiave(db, "luxor").epiteto = "Il Giudice"
-        db.commit()
-    rev = ScriptDirectory.from_config(_config()).get_revision("0007").module
-    with engine.begin() as c:
-        conti = conta(c)
-        assert rev.trasforma(c) == {"sfere": 0, "giudizi": 0, "dei": 0}
-        assert conta(c) == conti
-    m = magia(client, master)
-    assert m["compat_notes"]["Vis"] == "cambiata dal Master" and m["gods"][0]["epithet"] == "Il Giudice"
-    with SessionLocal() as db:
-        assert rules.pair_compat("Anima", "Vis", sfere.definizioni(db))["level"] == "N"
-
-
-def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    prepara(url)
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert conta(c, TABELLE) == [10, 21, 8]
-        d = Table("dio", MetaData(), autoload_with=c)
-        assert c.execute(select(d.c.chiave, d.c.dominio).order_by(d.c.voce_id)).first() == ("luxor", "Luce")
-    assert verifica(eng) == []
-    eng.dispose()
-
-
-def test_seed_of_dev_db_equals_the_revision(client, master):
-    """Il DB dei test è ricreato da `sfere.assicura_seed` e `dei.assicura_seed`: devono dare le stesse definizioni
-    della revisione."""
-    # gli altri nomi si confrontano più sotto, tutti insieme
-    senza = lambda defs: [{k: v for k, v in d.items() if k not in ("id", "domain_id", "alias")} for d in defs]
-    with SessionLocal() as db:
-        app_sfere, app_dei = sfere.definizioni(db), dei.definizioni(db)
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    prepara(config.DATABASE_URL, copia=False)
-    with SessionLocal() as db:
-        assert senza_id(sfere.definizioni(db)) == senza_id(app_sfere) == senza_id(sfere_seed())
-        assert senza(dei.definizioni(db)) == senza(app_dei) == senza(dei_seed())
-        assert catalogo.trova(db, "dio", "Umbris").nome == "Umbranis"
-    with SessionLocal() as db:  # e gli stessi alias: gli elementi delle sfere e «Umbris»
-        alias = lambda: sorted(db.execute(select(Voce.nome, VoceAlias.testo).join(VoceAlias, VoceAlias.voce_id == Voce.id)
-                                          .where(Voce.tipo.in_(("sfera", "dio")))).all())
-        dopo = alias()
-    from app.seed import reset
-    engine.dispose()
-    reset()
-    with SessionLocal() as db:
-        assert alias() == dopo and len(dopo) == 9
 
 
 # ---------------------------------------------------------------- i valori di partenza sono quelli di prima

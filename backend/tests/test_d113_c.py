@@ -17,18 +17,15 @@ no come ogni concessione (D80). Ciò che ha una condizione o cambia altro resta 
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 
-from app import concessioni as CONC
-from app import config, razze
+from app import razze
 from app import modificatori as MOD
 from app import statistiche_fonte as SF
-from app.db import SessionLocal, engine
-from app.models import (Abilita, Concessione, DonoStatistica, FonteStatistica, Modificatore, Npc, PgAbilita, Status,
-                        Voce)
-from migrations.runner import _config, prepara, verifica
+from app.db import SessionLocal
+from app.models import DonoStatistica, FonteStatistica, Npc, Status, Voce
+from migrations.runner import _config
 from test_passo7b import scheda
 from test_passo8 import pg_id, riga, stat_id
 
@@ -75,11 +72,6 @@ def totale(client, h, pid, codice) -> float:
 
 def bonus(sid, valore, tipo="somma") -> dict:
     return {"modificatori": [{"bersaglio_tipo": "statistica", "statistica_id": sid, "tipo": tipo, "valore": valore}]}
-
-
-def passiva_concessa(fonte_id: int) -> int:
-    with SessionLocal() as db:
-        return db.scalar(select(Concessione.oggetto_id).where(Concessione.fonte_id == fonte_id))
 
 
 # ================================================================ le API delle quattro fonti
@@ -267,127 +259,6 @@ def test_an_npc_with_a_race_that_gives_stats(client, master):
 
 
 # ================================================================ la revisione 0038
-
-def test_revision_0038_constants_and_rules():
-    rev = revisione()
-    assert rev.revision == "0038" and rev.down_revision == "0037"
-    # D137 (0046): anche il dio ha le statistiche che dà; D164 (0050): anche l'oggetto
-    assert rev.TIPI_FONTE + ("dio", "oggetto") == SF.TIPI_FONTE
-    testo = (Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0038_d113_statistiche_fonte.py").read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    assert rev.norm("  Dàrdo   Arcano ") == "dardo arcano"
-
-
-def _prepara_casi(client, master) -> dict:
-    """Le passive che un database di prima avrebbe: create con il gesto «bonus» (D82), che le fa nascere e concedere."""
-    did = pg_id(client, master, "Dante")
-    s_str = stat_id(client, master, "STR")
-    casi = {}
-    casi["fisso"] = definizione(crea(client, master, T, "Forte", bonus=[{**bonus(s_str, 5), "vincolata": True}]), T)["id"]
-    casi["pct"] = definizione(crea(client, master, T, "Percentuale", bonus=[{**bonus(s_str, 10, "aumenta"), "vincolata": True}]), T)["id"]
-    casi["condizione"] = definizione(crea(client, master, T, "Condizionato", bonus=[{**bonus(s_str, 5), "vincolata": True}]), T)["id"]
-    casi["status"] = definizione(crea(client, master, T, "Condiviso", bonus=[{**bonus(s_str, 5), "vincolata": True}]), T)["id"]
-    casi["consegnata"] = definizione(crea(client, master, T, "Consegnato", bonus=[{**bonus(s_str, 5), "vincolata": False}]), T)["id"]
-    casi["talento"] = definizione(crea(client, master, TL, "Talento forte", bonus=[{**bonus(s_str, 2), "vincolata": False}]), TL)["id"]
-    with SessionLocal() as db:
-        cond = db.get(Abilita, passiva_concessa(casi["condizione"]))
-        cond.vale_usando_id = db.scalar(select(Abilita.voce_id).where(Abilita.sottotipo == "skill").limit(1))
-        db.add(Concessione(fonte_id=db.scalar(select(Status.voce_id).limit(1)), oggetto_id=passiva_concessa(casi["status"]),
-                           vincolata=True))
-        db.commit()
-    dai(client, master, did, casi["fisso"])        # un'istanza vincolata, che si ricalcola: sparisce con la concessione
-    dai(client, master, did, casi["consegnata"])   # consegnata: un'istanza del personaggio
-    return {**casi, "dante": did, "str": s_str, "passive": {k: passiva_concessa(v) for k, v in casi.items()}}
-
-
-def test_revision_0038_converts_only_a_passive_that_is_a_fixed_stat_bonus(client, master):
-    c = _prepara_casi(client, master)
-    prima = totale(client, master, c["dante"], "STR")
-    engine.dispose()
-    with engine.begin() as conn:
-        esito = revisione().converti(conn)
-    # i titoli di esempio del seed danno già le loro statistiche come lista: si convertono solo le nostre
-    assert sorted(n for n, _, _ in esito["convertite"]) == ["Forte", "Talento forte"]
-    assert esito["tenute"] == []
-    restano = dict(esito["restano"])
-    assert "condizione" in restano["Condizionato"] and "status" in restano["Condiviso"]
-    assert "istanza sua" in restano["Consegnato"] and "Percentuale" in restano
-    with SessionLocal() as db:
-        # la passiva del titolo «Forte» e la sua concessione non ci sono più; c'è la riga del titolo
-        assert db.get(Voce, c["passive"]["fisso"]) is None and db.get(Abilita, c["passive"]["fisso"]) is None
-        assert db.scalar(select(func.count()).select_from(Concessione).where(Concessione.fonte_id == c["fisso"])) == 0
-        assert db.scalar(select(func.count()).select_from(Modificatore).where(Modificatore.voce_id == c["passive"]["fisso"])) == 0
-        assert db.scalar(select(func.count()).select_from(PgAbilita).where(PgAbilita.abilita_id == c["passive"]["fisso"])) == 0
-        assert [(r.statistica_id, r.valore, r.vincolata) for r in db.scalars(
-            select(FonteStatistica).where(FonteStatistica.fonte_id == c["fisso"]))] == [(c["str"], 5, True)]
-        assert [(r.valore, r.vincolata) for r in db.scalars(
-            select(FonteStatistica).where(FonteStatistica.fonte_id == c["talento"]))] == [(2, False)]
-        for k in ("pct", "condizione", "status", "consegnata"):  # le altre restano abilità concesse
-            assert db.get(Voce, c["passive"][k]) is not None
-            assert db.scalar(select(func.count()).select_from(FonteStatistica).where(FonteStatistica.fonte_id == c[k])) == 0
-    assert verifica(engine) == []
-    # i numeri di Dante non cambiano: +5 dalla riga vincolata del titolo invece che dalla passiva
-    assert totale(client, master, c["dante"], "STR") == prima
-    # rieseguita, non trova nulla
-    engine.dispose()
-    with engine.begin() as conn:
-        assert revisione().converti(conn)["convertite"] == []
-
-
-def test_revision_0038_keeps_in_the_catalog_a_passive_that_something_points_to(client, master):
-    c = _prepara_casi(client, master)
-    with SessionLocal() as db:  # un'altra abilità vale usando «Forte»: la passiva resta nel catalogo, non più concessa
-        altra = db.scalars(select(Abilita).where(Abilita.sottotipo == "passiva", Abilita.voce_id != c["passive"]["fisso"])).first()
-        altra.vale_usando_id = c["passive"]["fisso"]
-        db.commit()
-    engine.dispose()
-    with engine.begin() as conn:
-        esito = revisione().converti(conn)
-    assert ("Forte", ["abilita"]) in esito["tenute"]
-    with SessionLocal() as db:
-        assert db.get(Voce, c["passive"]["fisso"]) is not None
-        assert db.scalar(select(func.count()).select_from(Concessione).where(Concessione.oggetto_id == c["passive"]["fisso"])) == 0
-        assert db.scalar(select(func.count()).select_from(FonteStatistica).where(FonteStatistica.fonte_id == c["fisso"])) == 1
-
-
-def test_revision_0038_goes_back_and_forth(client, master):
-    c = _prepara_casi(client, master)
-    giu = revisione().down_revision
-    s_lck = stat_id(client, master, "LCK")
-    client.patch(f"{T}/{c['consegnata']}", json={"statistiche": [{"statistica_id": s_lck, "valore": 7}]}, headers=master)
-    engine.dispose()
-    with engine.begin() as conn:
-        revisione().converti(conn)
-    with SessionLocal() as db:
-        prima = sorted((r.fonte_id, r.statistica_id, r.valore, r.vincolata) for r in db.scalars(select(FonteStatistica)))
-    assert (c["fisso"], c["str"], 5, True) in prima and (c["consegnata"], s_lck, 7, False) in prima
-    numeri = {k: totale(client, master, c["dante"], k) for k in ("STR", "LCK")}  # Dante ha «Forte» e un dono LCK +7
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), giu)
-    with engine.connect() as conn:
-        tabelle = set(inspect(conn).get_table_names())
-        assert "fonte_statistica" not in tabelle and "dono_statistica" not in tabelle
-        voce, conc, pa = (Table(n, MetaData(), autoload_with=conn) for n in ("voce", "concessione", "pg_abilita"))
-        # la riga del titolo «Forte» è tornata una passiva concessa, vincolata, con il nome del titolo; chi ha il titolo
-        # ne ha l'istanza vincolata, come il programma di prima se l'aspetta
-        [(pid, nome, kid, vinc)] = conn.execute(select(voce.c.id, voce.c.nome, conc.c.id, conc.c.vincolata)
-                                                .join(conc, conc.c.oggetto_id == voce.c.id)
-                                                .where(conc.c.fonte_id == c["fisso"])).all()
-        assert (nome, bool(vinc)) == ("Forte", True)
-        assert conn.execute(select(pa.c.pg_id, pa.c.concessione_id).where(pa.c.abilita_id == pid)).all() == [(c["dante"], kid)]
-        # «Consegnato» concede ora anche la passiva della sua riga LCK (nome già preso: «Consegnato: LCK +7»), e Dante,
-        # che ne aveva ricevuto il dono, ne ha un'istanza sua
-        [lck] = conn.scalars(select(voce.c.id).join(conc, conc.c.oggetto_id == voce.c.id)
-                             .where(conc.c.fonte_id == c["consegnata"], voce.c.nome == "Consegnato: LCK +7")).all()
-        assert conn.execute(select(pa.c.pg_id, pa.c.concessione_id).where(pa.c.abilita_id == lck)).all() == [(c["dante"], None)]
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == giu and verifica(engine) == []
-    with SessionLocal() as db:  # risalendo: le vincolate tornano righe; la consegnata resta una passiva di Dante
-        dopo = sorted((r.fonte_id, r.statistica_id, r.valore, r.vincolata) for r in db.scalars(select(FonteStatistica)))
-    assert dopo == [r for r in prima if r != (c["consegnata"], s_lck, 7, False)]
-    assert {k: totale(client, master, c["dante"], k) for k in ("STR", "LCK")} == numeri
 
 
 def test_modifiers_module_only_collects_and_the_source_module_owns_the_tables():

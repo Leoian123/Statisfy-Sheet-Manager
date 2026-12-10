@@ -5,12 +5,10 @@ import random
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 
-from app import abilita as AB
-from app import config, status
+from app import status
 from app import dati_comportamento as DC
 from app import engine as E
 from app import modificatori as MOD
@@ -20,7 +18,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import AbilitaDato, Character, Scontro, Status, StatusIstanzaAggiunta, VoceFlag
 from conftest import dai_abilita
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_scontri import start
 from test_status import sid
 from test_status_istanze import T, addosso, azione, dai, decisioni_aperte, scheda
@@ -459,41 +457,6 @@ def test_multiple_parents_inherit_flags_and_rows_and_never_loop(client, albero):
             status.imposta_genitori(db, albero["Scottato"], [albero["Assiderato"]])
         with pytest.raises(status.StatusNonValido):  # mai il primo genitore due volte
             status.imposta_genitori(db, albero["Ustione da freddo"], [albero["Assiderato"]])
-
-
-def test_revision_0042_converts_categories_and_goes_back_and_forth(client, master):
-    """Ogni categoria diventa un albero: il capostipite dichiara «unibile» = no, gli altri della categoria senza genitore
-    ne derivano. Riconosciuti dalla colonna, mai dal nome."""
-    giu = revisione("0042").down_revision
-    forma_id = sid("Forma")
-    with SessionLocal() as db:
-        altra = status.crea(db, "Postura del gatto", polarita="buono").voce_id
-        db.commit()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), giu)
-    with engine.begin() as conn:
-        st = Table("status", MetaData(), autoload_with=conn)
-        assert "unibile" not in st.c and conn.scalar(select(st.c.categoria).where(st.c.voce_id == forma_id)) == "forma"
-        conn.execute(st.update().where(st.c.voce_id == altra).values(categoria="forma"))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == giu and verifica(engine) == []
-    with SessionLocal() as db:
-        forma, postura = db.get(Status, forma_id), db.get(Status, altra)
-        assert (forma.unibile, forma.parent_id, postura.parent_id) == (False, None, forma_id)
-    with engine.connect() as conn:
-        assert revisione("0042").converti(conn) == []  # rieseguita non trova nulla
-    # indietro fino a prima delle tre revisioni, e di nuovo su
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), revisione("0040").down_revision)
-    with engine.connect() as conn:
-        tabelle = set(inspect(conn).get_table_names())
-        assert not {"aggiunta_status", "status_istanza_aggiunta", "abilita_dato", "eccezione_status",
-                    "status_genitore"} & tabelle
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []
 
 
 def test_the_branch_rule_also_where_a_status_is_applied_without_the_engine(client, master, albero):

@@ -10,17 +10,16 @@
 - la revisione 0012 su un DB di prima di Alembic, su uno alla 0011 e su uno vuoto."""
 from conftest import id_classe, id_regno
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, delete, func, inspect, select, update
+from sqlalchemy import delete, select
 
-from app import catalogo, config, models, risorse, status
+from app import catalogo, models, risorse, status
 from app import status_istanze as SI
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Contesto, Npc, PgAbilita, Status, StatusIstanza, User, Voce, VoceFlag
-from conftest import chiave, istanza, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, STATUS_AGGIUNTI, STATUS_PASSO9
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from conftest import chiave, istanza
+from migrations.runner import _config, verifica
 from test_scontri import current, give, start
 from test_status import applica, regola, sid
 from test_status_istanze import addosso, chiudi, dai, fine_turno, passa, scheda
@@ -402,144 +401,5 @@ def test_dying_again_stacks_the_malus_and_only_renews_the_bonus(client, master, 
 
 # ================================================================ revisione 0012
 
-def colonne(tabella):
-    return {c["name"] for c in inspect(engine).get_columns(tabella)}
-
 
 ORIGINE = {"veicolo", "origine_pg_abilita_id", "usata_da_pg_id"}  # passo 7c: l'abilità è una foreign key, non un nome
-
-
-def controlla_0012(db):
-    assert ORIGINE <= colonne("status_istanza")
-    rip = risorse.contesto_riposo(db)
-    rev = revisione()
-    assert (rip["nome"], rip["secondi"]) == (rev.RIPOSO, rev.RIPOSO_SECONDI) == ("Riposo", 28800)
-    nomi = [c["nome"] for c in risorse.contesti(db)]
-    # D510 (revisione 0124): dopo, «Veglia» e «Viaggio»
-    assert nomi[:4] == ["Combattimento", "Fuori combattimento", "Meditazione", "Riposo"] and set(nomi[4:]) <= {"Veglia", "Viaggio"}
-    assert risorse.contesto_turno(db) != rip["id"]
-    for d in risorse.definizioni(db):
-        g = [g for g in d["regen"] if g["contesto_id"] == rip["id"]]
-        assert len(g) == 1 and (g[0]["ogni"], g[0]["chiave"], g[0]["formula"]["fonte"]) == (3600, None, rev.FONTE)
-        assert g[0]["formula"]["termini"] == [{"stat_id": None, "risorsa_id": d["id"], "ref": d["codice"], "molt": 1, "div": 8}]
-    # «All In»: passo 9; il ramo delle maledizioni: revisione 0073 (D341)
-    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI}
-    assert len(defs) == 38
-    assert (defs["Debolezza post-mortem"]["stack_max"], defs["Slancio di rinascita"]["stack_max"]) == (None, 1)
-    assert defs["Debolezza post-mortem"]["descrizione"] == "−10% a tutte le statistiche."
-    assert not any("rimosso_dal_riposo" in d["flags"] for d in defs.values())
-
-
-def test_seed_of_dev_db_equals_the_revision(client, master):
-    rev, s = revisione(), risorse.SEED_RIPOSO
-    assert (s["nome"], s["secondi"], (s["molt"], s["div"], s["ogni"]), s["fonte"]) == (rev.RIPOSO, rev.RIPOSO_SECONDI, rev.RIGENERA, rev.FONTE)
-    with SessionLocal() as db:
-        controlla_0012(db)
-        # tolto il contesto del riposo, il seed dell'app lo ricrea uguale
-        rip = risorse.contesto_riposo(db)
-        for r in db.scalars(select(models.Risorsa)):
-            risorse.togli_rigenerazione(db, r, rip["id"])
-        db.execute(delete(VoceFlag).where(VoceFlag.voce_id == rip["id"]))
-        db.execute(delete(Contesto).where(Contesto.voce_id == rip["id"]))
-        db.execute(delete(models.Voce).where(models.Voce.id == rip["id"]))
-        db.flush()
-        db.expire_all()
-        assert risorse.contesto_riposo(db) is None
-        risorse.assicura_riposo(db)
-        controlla_0012(db)
-        risorse.assicura_riposo(db)  # una seconda volta non aggiunge nulla
-        controlla_0012(db)
-        db.rollback()
-
-
-def test_revision_on_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [scheda(client, master, i) for i in (1, 2, 3)]
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_0012(db)
-    engine.dispose()
-    dopo = [scheda(client, master, i) for i in (1, 2, 3)]
-    senza = senza_id_risorse  # id del catalogo: risorse e statistiche dei contributi
-    assert [senza(c) for c in dopo] == [senza(c) for c in prima]  # nessun valore dei personaggi cambia
-
-
-def test_revision_on_a_0011_db_and_back(client, master, p1):
-    give(client, master, 1, "Tossina", M(EFF("status_applica", F("fissa", min=5), lato="se", status="Veleno", turni=3), mp=0))
-    usa(client, p1, 1, "Tossina")                      # un'istanza con la sua origine
-    dai(client, master, "Scudo", valore=10, durata_s=600)
-    muori(client, master, 2)
-    muori(client, master, 2)                           # il malus due volte su Eric
-    with SessionLocal() as db:
-        f = status.crea(db, "Fatica", polarita="cattivo", flags=["rimosso_dal_riposo"], unibile=True)  # D122: convivono
-        db.commit()
-        fatica = f.voce_id
-        ultimo = SI.applica(db, db.get(Character, 3), sid("Veleno"))  # un id usato e poi cancellato non si riusa mai
-        ultimo_id = ultimo.id
-        SI.rimuovi(db, ultimo)
-        db.commit()
-        rip = risorse.contesto_riposo(db)["id"]
-    assert [x[1] for x in righe()] == ["abilita", "mano", "sistema", "sistema"]
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0011")
-    engine.dispose()
-    assert not ORIGINE & colonne("status_istanza")
-    with engine.connect() as c:
-        st, vf, si, ctx, rr, v = (Table(n, MetaData(), autoload_with=c) for n in (
-            "status", "voce_flag", "status_istanza", "contesto", "risorsa_rigenerazione", "voce"))
-        assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag.in_(("riposo", "rimosso_dal_riposo")))) == 0
-        assert c.scalar(select(func.count()).select_from(si)) == 4                # gli status addosso restano
-        malus = c.scalar(select(vf.c.voce_id).where(vf.c.flag == "malus_morte"))
-        assert c.scalar(select(st.c.stack_max).where(st.c.voce_id == malus)) == 1  # com'era alla 0011
-        assert c.scalars(select(si.c.stack).where(si.c.status_id == malus)).all() == [1]  # e chi lo aveva due volte, una
-        # il contesto «Riposo» resta nel catalogo con le sue regole: per il programma di prima è un contesto qualsiasi
-        assert c.scalar(select(func.count()).select_from(ctx).where(ctx.c.voce_id == rip)) == 1
-        assert c.scalar(select(func.count()).select_from(rr).where(rr.c.contesto_id == rip)) == 4
-        assert c.scalar(select(v.c.stato).where(v.c.id == fatica)) == "definita"   # le voci non si cancellano mai
-        # il Master di allora cambia una regola del «suo» contesto Riposo e ne toglie un'altra
-        ris = Table("risorsa", MetaData(), autoload_with=c)
-        hp, mp = (c.scalar(select(ris.c.voce_id).where(ris.c.codice == k)) for k in ("HP", "MP"))
-        c.execute(update(rr).where(rr.c.contesto_id == rip, rr.c.risorsa_id == hp).values(ogni_secondi=1800))
-        c.execute(delete(rr).where(rr.c.contesto_id == rip, rr.c.risorsa_id == mp))
-        c.commit()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0011" and verifica(engine) == []
-    with SessionLocal() as db:
-        # il contesto è stato riusato (stesso id): la regola cambiata resta com'era, quella che mancava è tornata
-        assert risorse.contesto_riposo(db) == {"id": rip, "nome": "Riposo", "secondi": 28800}
-        regole = {d["codice"]: next(g["ogni"] for g in d["regen"] if g["contesto_id"] == rip) for d in risorse.definizioni(db)}
-        assert regole == {"HP": 1800, "MP": 3600, "SP": 3600, "KI": 3600}
-        assert db.get(Status, sid("Debolezza post-mortem")).stack_max is None
-        # le righe di prima non hanno un'origine registrata: vuoto, non «il Master»
-        assert [(r.veicolo, r.origine_pg_abilita_id, r.usata_da_pg_id) for r in db.scalars(select(StatusIstanza).order_by(StatusIstanza.id))] \
-            == [(None, None, None)] * 4
-        nuovo = SI.applica(db, db.get(Character, 3), sid("Veleno"), veicolo="mano")
-        assert nuovo.id > ultimo_id
-        db.rollback()
-    engine.dispose()
-    assert [x["veicolo"] for x in scheda(client, master, 1)["status"]] == [None, None]
-    rev = revisione()
-    with engine.begin() as c:  # rieseguire la semina non cambia nulla
-        assert rev.semina(c) == {"contesti": 0, "regole": 0, "status": 0}
-    engine.dispose()
-
-
-def test_revision_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        v, vf, rr, st = (Table(n, MetaData(), autoload_with=c) for n in ("voce", "voce_flag", "risorsa_rigenerazione", "status"))
-        rip = c.execute(select(vf.c.voce_id, vf.c.valore).where(vf.c.flag == "riposo")).one()
-        assert c.scalar(select(v.c.nome).where(v.c.id == rip.voce_id)) == "Riposo" and rip.valore == {"secondi": 28800}
-        assert c.scalars(select(rr.c.ogni_secondi).where(rr.c.contesto_id == rip.voce_id)).all() == [3600] * 4
-        malus = c.scalar(select(vf.c.voce_id).where(vf.c.flag == "malus_morte"))
-        assert c.scalar(select(st.c.stack_max).where(st.c.voce_id == malus)) is None
-        assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "rimosso_dal_riposo")) == 0
-        assert revisione().semina(c) == {"contesti": 0, "regole": 0, "status": 0}
-    assert verifica(eng) == []
-    eng.dispose()

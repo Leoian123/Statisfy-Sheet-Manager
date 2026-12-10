@@ -6,30 +6,24 @@
 - D4, D131: l'effetto «applica status» di una meccanica ha l'applicazione nella forma comune (status, durata, stack,
   intensità, probabilità); la forma di prima si legge ancora e diventa quella comune; la revisione 0052 converte le
   meccaniche salvate e aggiunge il dato «status» di un comportamento."""
-import logging
 import random
 
 import pytest
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config
 from app import engine as E
 from app import mech as MECH
 from app import status
 from app import status_istanze as SI
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
-from app.models import Abilita, AbilitaDato, Character
+from app.models import AbilitaDato, Character
 from conftest import status_seed
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_d112_b import c, scontro
 from test_d112_e import nuovo_status, vincolata
 from test_passo7a import crea
-from test_passo7b import nuova
 from test_passo9 import dai as dai_titolo
 from test_passo9 import titolo
 from test_status import sid
@@ -257,38 +251,3 @@ def test_revision_0052_converts_there_and_back_and_keeps_the_behaviour():
     assert (n, vuote) == (3, 0) and indietro["effetti"][0]["azione"]["status"] == "voce:7"
     assert (indietro["effetti"][0]["azione"]["turni"], indietro["effetti"][0]["probabilita"]) == (3, 40.0)
     assert rev.avanti(indietro)[0]["effetti"] == nuova_["effetti"]  # andata e ritorno: la stessa meccanica
-
-
-def test_revision_0052_goes_back_and_forth(client, master, caplog):
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0052", "0051")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    veleno = sid("Veleno")
-    imm = immunita(client, master, "Sangue puro", veleno)["id"]
-    tossina = crea(client, master, tipo="attiva", nome="Tossina 0052", mech={
-        "v": 1, "tipo": "skill", "tiro_colpire": False,
-        "effetti": [{"azione": {"op": "status_applica", "status": "Veleno", "turni": 3}}]})["id"]
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0051")
-    assert "immunità" in caplog.text
-    with engine.connect() as conn:
-        assert "status_id" not in {c["name"] for c in inspect(conn).get_columns("abilita_dato")}
-    engine.dispose()
-    with SessionLocal() as db:
-        az = db.get(Abilita, tossina).mech["effetti"][0]["azione"]
-        assert (az["status"], az["turni"], "applicazione" in az) == (TD.rif_voce(veleno), 3, False)
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0051"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        ap = db.get(Abilita, tossina).mech["effetti"][0]["azione"]["applicazione"]
-        assert (ap["status_id"], ap["durata_s"]) == (veleno, 18)
-        assert db.get(Abilita, imm) is not None
-    with engine.connect() as conn:  # rieseguita: nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

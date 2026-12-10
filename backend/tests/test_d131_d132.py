@@ -3,17 +3,13 @@ concessioni). docs/migrazione/archivio/D131_D132.md.
 
 Il caso di D131: «Veleno» che alla scadenza applica «Debolezza», intensità 20%, durata un'ora. Alla fine del veleno
 il portatore ha Debolezza al 20% per un'ora, in uno scontro e fuori (il tempo che passa)."""
-import logging
 import random
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, inspect, select
 
 from app import applicazione as AP
 from app import concessioni as CONC
-from app import config
 from app import engine as E
 from app import passive_status as PS
 from app import status as ST
@@ -21,10 +17,10 @@ from app import status_istanze as SI
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, Status, StatusAllaScadenza
+from app.models import Character, StatusAllaScadenza
 from conftest import dai_abilita
-from migrations.runner import _config, prepara, verifica
-from test_d113_d import arriva, passa, status_di, tab_a_mano, ALL_IN, SFORTUNA
+from migrations.runner import _config
+from test_d113_d import arriva, passa, tab_a_mano, ALL_IN, SFORTUNA
 from test_status import sid
 from test_status_istanze import azione
 from test_scontri import start
@@ -241,49 +237,6 @@ def test_the_status_editor_still_takes_itself(client, master):
 
 
 # ================================================================ D131 — la revisione 0045
-
-def test_revision_0045_converts_the_columns_and_goes_back_and_forth(client, master, caplog):
-    """Avanti: le due colonne della 0039 diventano righe con i campi vuoti («All In» → «Sfortuna», 86400). Indietro:
-    le colonne tornano con le righe in secondi; quelle perenni, mantenute o senza durata si perdono, e il registro lo
-    dice. Rieseguita non fa nulla."""
-    all_in, sfortuna = sid("All In"), sid("Sfortuna")
-    with SessionLocal() as db:
-        assert {(r.status_id, r.applica_status_id, r.durata_s, r.stack, r.valore, r.probabilita)
-                for r in db.scalars(select(StatusAllaScadenza))} == {(all_in, sfortuna, 86400, 1, 0, 100)}
-    perenne = nuovo(client, master, "Presagio")
-    alla_scadenza(client, master, perenne, {"status_id": sfortuna, "perenne": True})
-    forte = nuovo(client, master, "Presagio forte")
-    alla_scadenza(client, master, forte, {"status_id": sfortuna, "durata_s": 10, "stack": 2})
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0044")
-    assert "senza una durata in secondi si perdono" in caplog.text and "perdono stack" in caplog.text
-    with engine.connect() as conn:
-        assert "status_alla_scadenza" not in inspect(conn).get_table_names()
-        st = Table("status", MetaData(), autoload_with=conn)
-        righe = {r.voce_id: (r.alla_scadenza_status_id, r.alla_scadenza_secondi)
-                 for r in conn.execute(select(st).where(st.c.alla_scadenza_status_id.is_not(None)))}
-    assert righe == {all_in: (sfortuna, 86400), forte: (sfortuna, 10)}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0044" and verifica(engine) == []
-    with SessionLocal() as db:
-        assert {(r.status_id, r.applica_status_id, r.durata_s, r.perenne, r.stack, r.valore, r.probabilita)
-                for r in db.scalars(select(StatusAllaScadenza))} == {
-            (all_in, sfortuna, 86400, False, 1, 0, 100), (forte, sfortuna, 10, False, 1, 0, 100)}
-        assert "alla_scadenza_status_id" not in {c["name"] for c in inspect(engine).get_columns("status")}
-    with engine.begin() as conn:
-        assert revisione("0045").converti(conn) == []                            # rieseguita: nulla da convertire
-
-
-def test_revision_0045_follows_the_rules_and_the_empty_fields_are_the_application_ones():
-    rev = revisione("0045")
-    assert (rev.revision, rev.down_revision) == ("0045", "0044")
-    a = AP.Applicazione(status_id=1)
-    assert (rev.STACK_VUOTO, rev.VALORE_VUOTO, rev.PROBABILITA_VUOTA) == (a.stack, a.valore, a.probabilita)
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
 
 
 def test_only_the_status_module_reads_and_writes_the_new_table():

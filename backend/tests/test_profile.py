@@ -1,6 +1,5 @@
 """Profilo descrittivo del PG (età, aspetto, alleanze): solo testo, modificabile dal Master. La razza non sta qui:
 è una voce del catalogo (D107)."""
-from conftest import pre_alembic
 from test_api import kelvin_id
 
 KEYS = {"eta", "sesso", "patria", "alleanze", "capelli", "occhi", "abbigliamento", "segni", "statura"}
@@ -29,18 +28,3 @@ def test_master_edits_profile(client, master, p1):
     assert client.patch(f"/api/characters/{kid}", headers=master, json={"profile": {"colore": "blu"}}).status_code == 422
     assert client.patch(f"/api/characters/{kid}", headers=master, json={"profile": {"segni": "x" * 2001}}).status_code == 422
     assert client.get(f"/api/characters/{kid}", headers=master).json()["profile"]["sesso"] == "F"
-
-
-def test_old_database_gets_profile_column(tmp_path):
-    from sqlalchemy import create_engine, inspect, text
-
-    from migrations.runner import prepara
-    url = f"sqlite:///{(tmp_path / 'old.db').as_posix()}"
-    eng = create_engine(url)
-    prepara(url)
-    pre_alembic(url)
-    with eng.begin() as conn:
-        conn.execute(text("ALTER TABLE characters DROP COLUMN profile"))
-    prepara(url)
-    assert "profile" in {c["name"] for c in inspect(eng).get_columns("characters")}
-    eng.dispose()

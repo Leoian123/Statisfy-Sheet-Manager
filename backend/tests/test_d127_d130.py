@@ -2,26 +2,15 @@
 colpo), D130 (l'esecuzione non è un danno). docs/migrazione/archivio/D127_D130.md."""
 import random
 
-import pytest
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import select
 
 from app import engine as E
 from app import mech as MECH
-from app import config, status, tipi_danno as TD
-from app import dati_comportamento as DC
-from app.db import SessionLocal, engine
+from app import status, tipi_danno as TD
+from app.db import engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
-from app.models import Status
 from conftest import status_seed
-from migrations.runner import _config, prepara, verifica
 
 PASSIVA_VUOTA = {"v": 1, "tipo": "passiva"}
-
-
-def revisione(quale: str):
-    return ScriptDirectory.from_config(_config()).get_revision(quale).module
 
 
 def _passiva(flags, valore, dati=None, nome="P"):
@@ -50,11 +39,6 @@ def crea_status(client, master, atteso=201, **corpo) -> dict:
     r = client.post("/api/status", json={"polarita": "cattivo", **corpo}, headers=master)
     assert r.status_code == atteso, r.text
     return r.json()
-
-
-def _sid(nome):
-    with SessionLocal() as db:
-        return status.id_di(db, nome)
 
 
 # ================================================================ D127 — nessun danno senza tipo
@@ -211,35 +195,6 @@ def test_a_passive_reflection_uses_its_datum_and_without_it_does_nothing():
     E.deal(_ctx(s), a, b, 100, TD.PURO, can_crit=False)
     assert a["hp"] == 980
     assert any("danno riflesso non ha un tipo" in r["t"] for r in s["registro"])
-
-
-def test_revision_0044_gives_the_base_reflection_status_its_seed_type_and_lists_the_rest(client):
-    rev = revisione("0044")
-    assert rev.FLAG_DANNO == TD.FLAG_DANNO == DC.UN_SOLO
-    assert status.SEED_AGGIUNTE["Spine"] == {"tipo": rev.TIPO_DI_PARTENZA}
-    spine = _sid("Spine")
-    with SessionLocal() as db:
-        assert db.get(Status, spine).tipo_danno_sistema == "fisico"  # il DB dei test nasce dalle revisioni
-    with engine.connect() as conn:
-        assert rev.di_base(conn) == spine and rev.elenca(conn) == []
-    with SessionLocal() as db:  # uno status senza tipo e una passiva senza il dato: si elencano, non si completano
-        from app.models import Voce, VoceFlag
-        s = status.crea(db, "Pungiglione", polarita="cattivo")
-        db.add(VoceFlag(voce_id=s.voce_id, flag="tick_danno", valore=None))
-        db.commit()
-        sid_ = s.voce_id
-    with engine.connect() as conn:
-        assert rev.elenca(conn) == [("status", sid_, "Pungiglione", "tick_danno")]
-    engine.dispose()  # andata e ritorno
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    with SessionLocal() as db:
-        assert db.get(Status, spine).tipo_danno_sistema is None
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.get(Status, spine).tipo_danno_sistema == "fisico"
 
 
 # ================================================================ D129 — la quota del legame conserva il tipo

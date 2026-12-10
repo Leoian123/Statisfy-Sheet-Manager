@@ -10,23 +10,17 @@
   attacca con il suo uso, due armi due attacchi, senza armi l'attacco base (D165);
 - una fonte concede oggetti, una volta, con la quantità; l'equipaggiamento iniziale è una concessione (D170);
 - la revisione 0050 avanti e indietro."""
-import logging
 
 import pytest
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config
 from app import oggetti as OG
-from app.db import SessionLocal, engine
-from app.models import Character, Classe, OggettoIstanza, PgAbilita
+from app.db import SessionLocal
+from app.models import Character, Classe, PgAbilita
 from app.routers.scontri import pg_combatant
-from migrations.runner import _config, prepara, verifica
-from test_d113_b import contributo
-from test_oggetti_a import CAT, O, dai, istanze, nuovo, sezione
+from migrations.runner import _config
+from test_oggetti_a import CAT, O, dai, istanze, nuovo
 from test_passo7a import cat as cat_abilita, crea, dio
 from test_passo7b import dai as dai_abilita
 from test_passo7b import nodo, nuova, scheda
@@ -334,45 +328,3 @@ def test_creation_delivers_the_class_starting_equipment(client, p2):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0050").module
-
-
-def test_revision_0050_goes_back_and_forth(client, master, caplog):
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0050", "0049")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    assert rev.SLOT_DI_PRIMA == OG.SLOT_DI_PRIMA and rev.CATEGORIA_DI_PRIMA == OG.CATEGORIA_DI_PRIMA
-    from app import classi
-    assert {n: x for s in classi.SEED for x in s["equip_iniziale"] for n in [x["name"]]} == rev.EQUIP_SEED
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0049")
-    assert "concessioni di oggetti o da oggetti si tolgono" in caplog.text
-    with engine.connect() as conn:
-        assert "equip_iniziale" in {c["name"] for c in inspect(conn).get_columns("classe")}
-        assert "vale_se" not in {c["name"] for c in inspect(conn).get_columns("concessione")}
-        import sqlalchemy as sa
-        k = sa.Table("classe", sa.MetaData(), autoload_with=conn)
-        v = sa.Table("voce", sa.MetaData(), autoload_with=conn)
-        equip = dict(conn.execute(sa.select(v.c.nome, k.c.equip_iniziale).join(k, k.c.voce_id == v.c.id)).all())
-    assert {s["nome"]: s["equip_iniziale"] for s in classi.SEED}.items() <= equip.items()  # i dati di prima
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0049"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        nomi = [o["nome"] for o in OG.definizioni(db)]
-        assert len(nomi) == len(set(nomi)) and "Spada di Ferro" in nomi
-        spada = OG.per_nome(db, "Spada di Ferro")
-        assert OG.alternative_di(db, [spada.voce_id])[spada.voce_id] == [["manoPrincipale"], ["manoSecondaria"]]
-    with engine.connect() as conn:  # rieseguita: tutto c'è già, nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []
-    k = client.get("/api/classi", headers=master).json()["classi"]
-    guerriero = next(x for x in k if x["nome"] == "Guerriero")
-    assert sorted(x["oggetto"] for x in guerriero["concessioni"] if x["oggetto_tipo"] == "oggetto") == \
-        ["Armatura di Cuoio Rinforzato", "Scudo di Legno", "Spada di Ferro"]  # una volta sola

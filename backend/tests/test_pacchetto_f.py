@@ -2,22 +2,18 @@
 scattare solo «quando vieni colpito» (D220); «inizio turno» e «fine turno» solo in scontro (D221); fuori dagli
 scontri un innesco cambia ogni risorsa e legge le statistiche di combattimento, uno status che è un tratto scatta e
 agisce, e le righe degli inneschi tornano con «Il tempo passa» (D198, D202, D214); la revisione 0057."""
-import logging
 
 import pytest
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, rules
+from app import rules
 from app import engine as E
 from app.db import SessionLocal, engine
 from app.models import Character, TrattoScatto
 from app.serialize import maxes_of, rules_input
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_d112_b import scontro
 from test_d112_e import vincolata
 from test_d113_d import passiva_con
@@ -302,33 +298,3 @@ def test_the_trigger_lines_come_back_with_time_passing(client, master):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0057").module
-
-
-def test_revision_0057_goes_back_and_forth(client, master, caplog):
-    """La 0057 crea la tabella dei secondi dall'ultimo scatto dei tratti; tornando indietro la toglie, con il registro;
-    rieseguita non fa nulla."""
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0057", "0056")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    veleno = sid("Veleno")
-    with SessionLocal() as db:
-        db.add(TrattoScatto(pg_id=1, status_id=veleno, scatto_s=4))
-        db.commit()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0056")
-    assert "1 tratti" in caplog.text
-    with engine.connect() as conn:
-        assert "tratto_scatto" not in inspect(conn).get_table_names()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0056"
-    assert verifica(engine) == []
-    with engine.connect() as conn:
-        assert "tratto_scatto" in inspect(conn).get_table_names()
-        with Operations.context(MigrationContext.configure(conn)):  # rieseguita: c'è già, nulla da fare
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

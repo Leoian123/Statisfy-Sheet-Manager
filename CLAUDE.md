@@ -120,7 +120,6 @@ sicurezza): una revisione scritta arriva sul DB vero al primo riavvio, bozze com
 | Cosa | Comando |
 |---|---|
 | Test backend | `.venv\Scripts\python -m pytest -q -n auto`; con poca CPU `-n 2`; un solo test senza `-n` |
-| Test di migrazione storici | `.venv\Scripts\python -m pytest -q -n auto -m storico`, prima di un rilascio o toccando le migrazioni |
 | Controllo dei tipi del frontend | da `frontend/`: `npx tsc -b` (non `tsc --noEmit -p .`, che non controlla nulla) |
 | Test del frontend | da `frontend/`: `npm test` |
 | Applicare le migrazioni | `STATISFY_DB_URL=… .venv\Scripts\python -m migrations` |

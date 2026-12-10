@@ -9,23 +9,16 @@
 - si impilano solo copie con la stessa durabilità (D179);
 - il giocatore passa ad altri PG e butta gli oggetti del suo personaggio (D180);
 - la revisione 0051 avanti e indietro."""
-import logging
 
 import pytest
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
-from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config
 from app import consegne as CG
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, Concessione, Oggetto, OggettoIstanza
+from app.models import Character, Concessione, OggettoIstanza
 from app.routers.scontri import pg_combatant
-from migrations.runner import _config, prepara, verifica
-from test_oggetti_a import CAT, O, dai, istanze, nuovo, sezione, sposta
+from test_oggetti_a import O, dai, istanze, nuovo, sezione, sposta
 from test_oggetti_b import PG, comportamenti, copia, indossa, passiva, possiede, togli, una
 from test_passo7a import cat as cat_abilita, crea, dio, sfera
 from test_passo7b import nuova, scheda
@@ -305,32 +298,3 @@ def test_the_player_passes_and_throws_away_the_items_of_their_own_pg(client, mas
 
 
 # ---------------------------------------------------------------- revisione 0051
-
-def test_revision_0051_goes_back_and_forth(client, master, caplog):
-    rev = ScriptDirectory.from_config(_config()).get_revision("0051").module
-    assert (rev.revision, rev.down_revision) == ("0051", "0050")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    fiamma = nuova(client, master, "incantesimo", "Fiamma 0051", sfere=[sfera(cat_abilita(client, master), "Vis")],
-                   mech=M(EFF("danno", F("fissa", tipo="Vis", min=10)), mp=0, tiro_colpire=False))
-    oid = nuovo(client, master, nome="Pergamena 0051")["id"]
-    comportamenti(client, master, oid, uso={"abilita_id": fiamma, "grado": 3})
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0050")
-    assert "tornano al grado 1" in caplog.text and "non è un'attiva" in caplog.text
-    with engine.connect() as conn:
-        assert "uso_grado" not in {c["name"] for c in inspect(conn).get_columns("oggetto")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0050"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        o = db.get(Oggetto, oid)
-        assert (o.uso_id, o.uso_grado) == (fiamma, None)  # l'uso resta, al grado 1
-    with engine.connect() as conn:  # rieseguita: la colonna c'è già, nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

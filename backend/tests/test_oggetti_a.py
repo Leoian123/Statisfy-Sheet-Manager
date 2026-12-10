@@ -6,21 +6,17 @@
 - l'istanza ha un portatore (PG, PNG o esemplare di creatura), una quantità, la durabilità attuale (D163);
 - il Master dà e sposta, il giocatore no (D168); le copie impilabili si uniscono;
 - la revisione 0049 toglie inventario, bonus a mano e monete dalla scheda, avanti e indietro (D161, D59)."""
-import logging
 
 import pytest
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app import config, rules
+from app import rules
 from app import oggetti as OG
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import _SLOT, Character, CreaturaIstanza, OggettoIstanza
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_passo7b import npc_id
 from test_passo8 import pg_id
 
@@ -358,64 +354,3 @@ def test_preview_refuses_item_fields(client, master):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0049").module
-
-
-def test_revision_0049_goes_back_and_forth(client, master, caplog):
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0049", "0048")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    pid = pg_id(client, master, "Kelvin")
-    dai(client, master, moneta(client, master)["id"], "pg", pid, 7)
-    with SessionLocal() as db:  # dal pacchetto B anche l'equipaggiamento iniziale che le classi hanno consegnato (D170)
-        n = db.scalar(select(func.count()).select_from(OggettoIstanza))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0048")
-    assert f"{n} istanze di oggetti si perdono" in caplog.text
-    with engine.connect() as conn:
-        nomi = inspect(conn).get_table_names()
-        assert not {"oggetto", "oggetto_istanza", "categoria_oggetto"} & set(nomi)
-        colonne = {c["name"]: c for c in inspect(conn).get_columns("characters")}
-        assert {"inventory", "item_bonus", "equip", "corone", "scellini"} <= set(colonne)
-        assert not colonne["corone"]["nullable"] and colonne["corone"]["default"] is None
-    engine.dispose()
-    caplog.clear()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0048"
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        nomi = [c["nome"] for c in OG.categorie(db)]
-        assert "Monete" in nomi and len(nomi) == len(set(nomi))
-        # più le definizioni dell'equipaggiamento iniziale delle classi, che la revisione 0050 riscrive (D170)
-        nomi = sorted(o["nome"] for o in OG.definizioni(db))
-        assert {"Corona", "Scellino"} <= set(nomi) and len(nomi) == len(set(nomi))
-    with engine.connect() as conn:  # rieseguita: tutto c'è già, nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []
-
-
-def test_revision_0049_logs_what_the_sheets_lose(client, master, caplog):
-    """D161, D59: inventari e monete scritti sulla scheda non si convertono; il registro dice quante schede ne
-    avevano."""
-    kelvin = pg_id(client, master, "Kelvin")  # prima di tornare indietro: la scheda di oggi legge le tabelle di oggi
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0048")
-    import sqlalchemy as sa
-    t = sa.Table("characters", sa.MetaData(), sa.Column("id", sa.Integer, primary_key=True),
-                 sa.Column("inventory", sa.JSON), sa.Column("corone", sa.Integer))
-    with engine.begin() as conn:
-        conn.execute(t.update().values(corone=0, inventory=[]))
-        conn.execute(t.update().where(t.c.id == kelvin).values(corone=25,
-                                                                                       inventory=[{"name": "Spada"}]))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        prepara(config.DATABASE_URL, copia=False)
-    assert "characters.inventory aveva un valore su 1 schede" in caplog.text
-    assert "characters.corone aveva un valore su 1 schede" in caplog.text
-    assert verifica(engine) == []

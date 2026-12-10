@@ -11,22 +11,19 @@
 - la Forgia dei titoli, i titoli scritti sulle schede (D59), la revisione 0018 avanti e indietro."""
 import pytest
 from conftest import ABILITA_PARTENZA
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select, update
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, config, models, rules, titoli
+from app import catalogo, models, rules, titoli
 from app import modificatori as MOD
 from app import status_istanze as SI
-from app.db import SessionLocal, engine
-from app.models import (Abilita, Character, Concessione, Creatura, Modificatore, PgAbilita, PgStatistica, PgTitolo,
-                        Status, Ticket, Titolo, Voce, VoceFlag)
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from app.db import SessionLocal
+from app.models import Character, Concessione, Creatura, PgStatistica, PgTitolo, Status, Ticket, Titolo, Voce, VoceFlag
+from migrations.runner import _config
 from test_passo7b import dai as dai_abilita
 from test_passo7b import nuova, scheda
-from test_passo8 import applica, derivata, div, imposta_stat, pg_id, riga, stat_id, togli
+from test_passo8 import applica, derivata, imposta_stat, pg_id, riga, stat_id, togli
 from test_scontri import start
 
 T = "/api/titoli"
@@ -502,127 +499,3 @@ def test_old_sheet_titles_are_gone(client, master):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0018").module
-
-
-def test_revision_constants_equal_the_app_seed():
-    """Le costanti della 0018 sono il seed di prima della 0039 (D113 §4): la 0039 le riconosce (`PRIMA`) e le porta a
-    quelle di `titoli.SEED`. Turni e ricarica non cambiano."""
-    rev, s = revisione(), titoli.SEED
-    r39 = ScriptDirectory.from_config(_config()).get_revision("0039").module
-    assert rev.TURNO_SECONDI == rules.TURNO_SECONDI_SEME and rev.TURNI_ALL_IN == titoli.SEED_TURNI_ALL_IN == r39.TURNI_ALL_IN
-    st = rev.SEED_STATUS
-    assert {k: st[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s")} == \
-        {k: s["status"][k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s")}
-    assert (st["flags"], st["descrizione"], st["divisore"]) == ([r39.FLAG_AVVISO], r39.PRIMA["status"], r39.DIVISORE_A)
-    assert (rev.DERIVATA, rev.PARAMETRO) == (r39.DERIVATA, r39.PARAMETRO)
-    assert rev.SEED_PASSIVA["divisore"] == r39.DIVISORE_R
-    assert (rev.SEED_PASSIVA["nome"], rev.SEED_PASSIVA["descrizione"]) == (s["passiva"]["nome"], r39.PRIMA["passiva"])
-    assert (rev.SEED_ATTIVA["nome"], rev.SEED_ATTIVA["descrizione"]) == (s["attiva"]["nome"], r39.PRIMA["attiva"])
-    assert {k: rev.SEED_TITOLO[k] for k in ("nome", "unico", "descrizione")} == {k: s["titolo"][k] for k in ("nome", "unico", "descrizione")}
-    assert rev.RARITA == rules.rarita_chiavi() and set(rev.NOMI_DI_PRIMA) == set(rules.rarita_chiavi())
-def test_revision_mech_equals_what_the_ability_catalog_saves(client, master):
-    """La meccanica che la 0018 scrive per l'attiva «All In» è quella che il catalogo delle abilità salva."""
-    from app import abilita as AB
-    with SessionLocal() as db:
-        sid = status_id("All In")
-        salvata = AB.mech_da_nomi(db, titoli.seed_mech_attiva("All In"), "attiva")
-        # la ricarica di un giorno (D73) è della revisione 0022: la 0018 scrive il resto
-        assert salvata["cooldown"] == titoli.SEED_RICARICA_ALL_IN
-        # D131: la 0052 porta l'applicazione nella forma comune
-        r52 = ScriptDirectory.from_config(_config()).get_revision("0052").module
-        assert {**salvata, "cooldown": {"valore": 0, "unita": "turni"}} == r52.avanti(revisione().mech_attiva(sid))[0]
-
-
-def _seme(db) -> dict:
-    """Ciò che è «Re dei Giochi» nel DB, confrontabile fra due copie (gli id diventano nomi)."""
-    t = db.scalar(select(Titolo).join(Voce, Voce.id == Titolo.voce_id).where(Voce.nome == "Re dei Giochi"))
-    conc = list(db.scalars(select(Concessione).where(Concessione.fonte_id == t.voce_id).order_by(Concessione.id)))
-    out = {"titolo": (t.voce.nome, t.voce.descrizione, t.voce.stato, t.unico, t.rarita), "concessioni": []}
-    for c in conc:
-        a = db.get(Abilita, c.oggetto_id)
-        mods = [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.valore)
-                for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == a.voce_id))]
-        mech = a.mech
-        if mech:
-            az = mech["effetti"][0]["azione"]
-            sid = az["applicazione"]["status_id"]  # D131: l'applicazione nella forma comune, con l'id
-            s = db.get(Status, sid)
-            mech = {**mech, "effetti": [{**mech["effetti"][0], "azione": {
-                **az, "applicazione": {**az["applicazione"], "status_id": s.voce.nome}}}]}
-            out["status"] = (s.voce.nome, s.voce.descrizione, s.polarita, s.durata_suggerita_s, s.stack_max, s.dispellabile,
-                             [f.flag for f in db.scalars(select(VoceFlag).where(VoceFlag.voce_id == sid))],
-                             [(m.bersaglio_tipo, m.derivata, m.parametro, m.tipo, m.valore)
-                              for m in db.scalars(select(Modificatore).where(Modificatore.voce_id == sid))])
-        out["concessioni"].append((c.vincolata, c.parametri or None, a.voce.nome, a.sottotipo, a.voce.descrizione, a.voce.stato,
-                                   a.mech_versione, mech, mods))
-    return out
-
-
-def test_revision_0018_back_and_forth_and_the_creation_path(client, master):
-    with SessionLocal() as db:
-        dal_seed = _seme(db)
-    tid = re_dei_giochi(client, master)["id"]
-    dai(client, master, 1, tid)
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0017")
-    engine.dispose()
-    nomi = set(inspect(engine).get_table_names())
-    assert not {"titolo", "concessione", "pg_titolo", "roll_titolo"} & nomi
-    assert "concessione_id" not in {c["name"] for c in inspect(engine).get_columns("pg_abilita")}
-    with engine.begin() as conn:
-        vf, v = Table("voce_flag", MetaData(), autoload_with=conn), Table("voce", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "avvisa_scadenza")) == 0
-        # le voci restano: rinominate, la revisione deve crearne di nuove uguali al seed (il percorso di creazione)
-        for nome in ("All In", "Re dei Giochi"):
-            conn.execute(update(v).where(v.c.nome == nome).values(nome=f"{nome} (vecchio)", nome_norm=f"{catalogo.norm(nome)} (vecchio)"))
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0017", ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        assert _seme(db) == dal_seed
-        assert db.scalar(select(func.count()).select_from(PgTitolo)) == 0  # i titoli dati si perdono (D59)
-        prima = [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Concessione, Modificatore, Titolo)]
-    engine.dispose()
-    with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge nulla
-        nuovo = revisione().re_dei_giochi(conn)
-    with SessionLocal() as db:
-        assert [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Concessione, Modificatore, Titolo)] == prima
-        assert db.get(Titolo, nuovo).voce.nome == "Re dei Giochi"
-    # il programma funziona: il titolo nuovo si dà
-    assert dai(client, master, 1, nuovo)["character"]["titoli"][-1]["nome"] == "Re dei Giochi"
-
-
-def test_revision_0018_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert {"titolo", "concessione", "pg_titolo", "roll_titolo"} <= set(inspect(c).get_table_names())
-        assert {x["name"] for x in inspect(c).get_check_constraints("pg_titolo")} == {"ck_pg_titolo_unico_blocco", "ck_pg_titolo_portatore"}  # D282 (0066): PG o PNG
-        assert "rarita" in {fk["referred_table"] for fk in inspect(c).get_foreign_keys("creatura")}  # D413 (0101): FK, non CHECK
-        t, v = Table("titolo", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
-        # il catalogo degli status nasce già con le revisioni (0008): «Re dei Giochi» c'è anche qui
-        assert c.execute(select(v.c.nome, t.c.unico).join(t, t.c.voce_id == v.c.id)).all() == [("Re dei Giochi", True)]
-    assert verifica(eng) == []
-    eng.dispose()
-
-
-@pytest.mark.storico  # la conversione della revisione 0018, congelata (tests/conftest.py)
-def test_creature_rarity_names_become_keys_and_back(client, master):
-    with SessionLocal() as db:
-        v = catalogo.crea(db, "creatura", "Grifone", stato="definita")
-        db.add(Creatura(voce_id=v.id, rarita="non_comune"))
-        db.commit()
-        gid = v.id
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0017")
-    with engine.begin() as conn:
-        cr = Table("creatura", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(cr.c.rarita).where(cr.c.voce_id == gid)) == "Non Comune"  # il nome di prima
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    with SessionLocal() as db:
-        assert db.get(Creatura, gid).rarita == "non_comune"

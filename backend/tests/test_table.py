@@ -1,6 +1,6 @@
 """Tavolo: tiri d100 generati dal server e richieste di tiro del Master (/api/table)."""
 from app.routers import table
-from conftest import dai_abilita, login, pre_alembic
+from conftest import dai_abilita, login
 from test_api import kelvin_id
 
 
@@ -180,25 +180,6 @@ def test_secret_rolls_hidden_from_players(client, master, p1, monkeypatch):
     assert [r["char_id"] for r in client.get(f"/api/table/rolls?char_id={kid}", headers=master).json()] == [kid]
 
 
-def test_existing_db_gets_new_tables(client, master):
-    """Un DB creato prima del tavolo (senza le tabelle dei tiri) le riceve all'avvio senza perdere i dati."""
-    from sqlalchemy import text
-
-    from app import config
-    from app.db import SessionLocal, engine
-    from app.models import Roll, RollRequest
-    from app.seed import seed_if_empty
-    from migrations.runner import prepara
-    pre_alembic(config.DATABASE_URL)  # un DB di prima di Alembic e del tavolo
-    RollRequest.__table__.drop(engine)
-    Roll.__table__.drop(engine)
-    assert prepara(config.DATABASE_URL)["copia"]  # copia datata prima della migrazione
-    with SessionLocal() as db:
-        assert seed_if_empty(db) is False
-    assert len(client.get("/api/characters", headers=master).json()) == 6
-    assert client.post("/api/table/rolls", headers=master, json={}).status_code == 201
-
-
 # ---- Critici del d100: dichiarazione sopra/sotto, conta il naturale ----
 
 def _dice_for(natural):
@@ -270,35 +251,6 @@ def test_request_shows_roll_crit(client, master, p1, monkeypatch):
     client.post(f"/api/table/characters/{kid}/rolls", headers=p1, json={"call": "sopra", "request_id": q["id"]})
     r = client.get("/api/table/requests", headers=master).json()[0]
     assert (r["roll_natural"], r["roll_crit"]) == (97, "critico")
-
-
-def test_existing_rolls_table_gets_new_columns(client, master):
-    """Un DB con la tabella `rolls` di prima dei critici (senza call/crit) riceve le colonne all'avvio: i tiri vecchi
-    restano con call/crit null e i nuovi le salvano."""
-    from sqlalchemy import inspect, text
-    from app import config
-    from app.db import SessionLocal, engine
-    from app.seed import seed_if_empty
-    from migrations.runner import prepara
-    pre_alembic(config.DATABASE_URL)
-    with engine.begin() as conn:  # la tabella com'era prima dei critici, in un DB di prima di Alembic
-        conn.execute(text("DROP TABLE rolls"))
-        conn.execute(text(
-            "CREATE TABLE rolls (id INTEGER NOT NULL PRIMARY KEY, char_id INTEGER, author_id INTEGER NOT NULL,"
-            " reason VARCHAR(120) NOT NULL, tens INTEGER NOT NULL, units INTEGER NOT NULL, natural INTEGER NOT NULL,"
-            " mods JSON NOT NULL, total INTEGER NOT NULL, secret BOOLEAN NOT NULL, request_id INTEGER,"
-            " created_at VARCHAR(40) NOT NULL)"))
-        conn.execute(text("INSERT INTO rolls (char_id, author_id, reason, tens, units, natural, mods, total, secret, created_at)"
-                          " VALUES (NULL, 1, 'vecchio', 4, 2, 42, '[]', 42, 0, '')"))
-    assert "call" not in {c["name"] for c in inspect(engine).get_columns("rolls")}
-    prepara(config.DATABASE_URL)
-    with SessionLocal() as db:
-        assert seed_if_empty(db) is False
-    assert {"call", "crit"} <= {c["name"] for c in inspect(engine).get_columns("rolls")}
-    assert prepara(config.DATABASE_URL)["copia"] is None  # idempotente
-    old = client.get("/api/table/rolls", headers=master).json()
-    assert len(old) == 1 and old[0]["reason"] == "vecchio" and old[0]["call"] is None and old[0]["crit"] is None
-    assert client.post("/api/table/rolls", headers=master, json={"call": "sopra"}).status_code == 201
 
 
 def test_combat_log_times_parallel(client, master, p1):

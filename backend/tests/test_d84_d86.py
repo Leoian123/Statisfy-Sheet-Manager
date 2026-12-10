@@ -6,29 +6,25 @@
   all'uso; gli usi disponibili per ricarica sono un parametro dell'abilità, 1 finché una passiva (anche concessa da
   un talento) o uno status non lo dichiara, con le regole di D17 (i due test di D86);
 - la revisione 0025 avanti e indietro, su un database vuoto, rieseguita."""
-import copy
 import re
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import calcolo, config, rules
+from app import calcolo, rules
 from app import engine as E
 from app import mech as MECH
-from app import modificatori as MOD
 from app import ricariche as RIC
 from app import tipi_danno as TD
 from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Character, Modificatore, Npc, Particolarita, PgAbilita, Ricarica, Status
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
-from test_d61_d73 import MANICHINO, riapprendi, stima, storico, usa
+from app.models import Character, Modificatore, Npc, PgAbilita, Ricarica, Status
+from migrations.runner import _config
+from test_d61_d73 import riapprendi, stima, storico, usa
 from test_d80_d82 import dai_talento, talento
 from test_engine import base_state, use
 from test_passo7a import cat, sfera
@@ -488,118 +484,3 @@ def test_only_the_cooldown_module_touches_its_table():
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0025").module
-
-
-def test_revision_0025_constants_equal_the_app(client):
-    rev = revisione()
-    from app import models
-    assert rev.revision == "0025"
-    # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
-    assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status", "contributo")  # D113: + `contributo` (0037)
-    # da D98 (revisione 0029) anche una specializzazione porta gli usi per ricarica: il vincolo non chiede più la voce
-    assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE.replace("AND voce_id IS NOT NULL ", "") + " OR ")  # + i due casi di D112
-    assert rev.BERSAGLIO_COERENTE != models._BERSAGLIO_COERENTE
-    assert rev.PREFISSO_ISTANZA == USO.PREFISSO and f"{rev.PREFISSO_VOCE}7" == TD.rif_voce(7)
-
-
-def test_revision_0025_moves_fight_counters_from_the_instance_to_the_ability_and_back():
-    rev = revisione()
-    c = {"abilita": [{"id": "ist:1", "istanza_id": 1, "abilita_id": 40}, {"id": "ist:2", "istanza_id": 2, "abilita_id": 40},
-                     {"id": "ist:3", "istanza_id": 3, "abilita_id": 41},
-                     {"id": "spec:9", "istanza_id": 1, "abilita_id": 40, "particolarita_id": 9}, {"nome": "Attacco"}],
-         "cooldown": {"ist:1": 2, "ist:2": 3, "Attacco": 1}, "ricarica_lunga": {"ist:3": 500.0},
-         "usi": {"ist:1": 1, "ist:2": 2}, "contatori": {"ist:1": 1, "ist:2": 2, "spec:9": 4}, "cariche": {"ist:1": 4, "ist:2": 1}}
-    prima = copy.deepcopy(c)
-    assert rev.combattente_avanti(c) is True
-    assert c["cooldown"] == {"voce:40": 3, "Attacco": 1} and c["ricarica_lunga"] == {"voce:41": 500.0}
-    assert c["usi"] == {"voce:40": 3} and c["contatori"] == {"voce:40": 3, "spec:9": 4} and c["cariche"] == {"voce:40": 1}
-    dopo = copy.deepcopy(c)
-    assert rev.combattente_avanti(c) is False and c == dopo               # rieseguita non cambia nulla
-    c["usi_ricarica"] = {"voce:40": 1}
-    c["cooldown"]["voce:99"] = 5                                          # un'abilità che il combattente non ha più
-    assert rev.combattente_indietro(c) is True
-    assert c["cooldown"] == {"ist:1": 3, "Attacco": 1} and c["ricarica_lunga"] == prima["ricarica_lunga"]
-    assert c["usi"] == {"ist:1": 3} and c["contatori"] == {"ist:1": 3, "spec:9": 4} and "usi_ricarica" not in c
-    assert rev.combattente_indietro(c) is False
-    # fra più istanze della stessa abilità resta la ricarica più lunga; indietro va sulla più vecchia
-    assert rev.per_abilita([(1, None, 40, 12.0, False), (1, None, 40, 86400.0, True), (None, 2, 40, 6.0, False),
-                            (1, None, 41, 0, False), (None, None, 40, 5.0, False)]) == [
-        {"pg_id": None, "npc_id": 2, "abilita_id": 40, "secondi": 6.0, "lunga": False, "usi": 0},
-        {"pg_id": 1, "npc_id": None, "abilita_id": 40, "secondi": 86400.0, "lunga": True, "usi": 0}]
-    assert rev.per_istanza([(1, None, 40, 86400.0, True), (1, None, 41, 0.0, True), (1, None, 42, 9.0, False)],
-                           [(7, 1, None, 40), (5, 1, None, 40), (8, 1, None, 41)]) == \
-        ([{"istanza_id": 5, "secondi": 86400.0, "lunga": True}], 2)
-
-
-def test_revision_0025_back_and_forth(client, master):
-    rev = revisione()
-    dardo = dardo_arcano(client, master, {"valore": 1, "unita": "giorni"})
-    d1 = dai(client, master, dardo)["id"]
-    d2 = riapprendi(client, master, d1)["id"]
-    doppio = passiva(client, master, "Doppio dardo", [usi_mod(dardo)])["id"]
-    lampo = dai(client, master, dardo_arcano(client, master, DUE_TURNI, "Lampo"))["id"]
-    sc = start(client, master)
-    sc = azione(client, master, sc, f"ist:{lampo}")
-    usa(client, master, d2)                                               # la ricarica di un giorno, dell'abilità
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    insp = inspect(engine)
-    assert {c["name"] for c in insp.get_columns("ricarica")} == {"istanza_id", "secondi", "lunga"}
-    assert {f["name"] for f in insp.get_foreign_keys("ricarica")} == {"fk_ricarica_istanza_id_pg_abilita"}
-    assert not any("usi_ricarica" in str(c["sqltext"]) for c in insp.get_check_constraints("modificatore"))
-    with engine.begin() as conn:
-        # la ricarica torna sull'istanza più vecchia; il modificatore sugli usi si perde; lo scontro torna per istanza
-        # D226: anche la ricarica a turni dello scontro è sulla scheda
-        assert conn.execute(select(rev.ricarica_prima)).all() == [(d1, 86400.0, True), (lampo, 12.0, False)]
-        assert conn.scalar(select(func.count()).select_from(rev.modificatore).where(rev.modificatore.c.bersaglio_tipo == "usi_ricarica")) == 0
-        stato = conn.scalar(select(rev.scontri.c.state).where(rev.scontri.c.id == sc["id"]))
-        assert stato["combattenti"]["p1"]["cooldown"] == {f"ist:{lampo}": 2}
-        assert rev.scontri_salvati(conn, rev.combattente_indietro) == 0   # rieseguita non fa nulla
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    # D226: accanto, la ricarica a turni di Lampo partita nello scontro
-    assert ricariche_di()[0] == (dardo, 86400.0, True, 0) and [r[1:] for r in ricariche_di()[1:]] == [(12.0, False, 0)]
-    with SessionLocal() as db:
-        assert MOD.righe_della_voce(db, doppio) == []
-        quante = db.scalar(select(func.count()).select_from(Ricarica))
-    engine.dispose()
-    with engine.begin() as conn:
-        stato = conn.scalar(select(rev.scontri.c.state).where(rev.scontri.c.id == sc["id"]))
-        assert stato["combattenti"]["p1"]["cooldown"] == {f"voce:{lampo_def(stato, lampo)}": 2}
-        assert rev.scontri_salvati(conn, rev.combattente_avanti) == 0     # rieseguita non fa nulla
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Ricarica)) == quante
-    # il programma funziona: le due istanze condividono ancora la ricarica
-    for iid in (d1, d2):
-        assert "manca ancora" in usa(client, master, iid, atteso=422)["detail"]
-
-
-def lampo_def(stato: dict, istanza_id: int) -> int:
-    return next(a["abilita_id"] for a in stato["combattenti"]["p1"]["abilita"] if a.get("istanza_id") == istanza_id
-                and a.get("particolarita_id") is None)
-
-
-def test_revision_0025_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert {x["name"] for x in inspect(c).get_columns("ricarica")} == {"id", "pg_id", "npc_id", "abilita_id", "secondi", "lunga", "usi"}
-        assert {x["name"] for x in inspect(c).get_check_constraints("ricarica")} == \
-            {"ck_ricarica_portatore", "ck_ricarica_secondi", "ck_ricarica_usi", "ck_ricarica_in_corso"}
-        assert any("usi_ricarica" in str(x["sqltext"]) for x in inspect(c).get_check_constraints("modificatore"))
-    assert verifica(eng) == []
-    assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
-    with eng.connect() as c:
-        command.downgrade(_config(c), revisione().down_revision)
-    with eng.connect() as c:
-        assert {x["name"] for x in inspect(c).get_columns("ricarica")} == {"istanza_id", "secondi", "lunga"}
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    eng.dispose()

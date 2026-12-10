@@ -2,21 +2,14 @@
 propone con la stessa richiesta (D6), la variante come fonte (D113), la carica sull'istanza che si ricarica (D166,
 D73), e la revisione 0053 avanti e indietro. Le richieste di incantesimo nel canale unico (D6, D13) sono in
 test_incanti.py."""
-import logging
 
 import pytest
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
-from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, creature, gruppi, risorse
+from app import creature, gruppi, risorse
 from app import status_istanze as SI
-from app.db import SessionLocal, engine
-from app.mech_templates import E as EFF, F, M
-from app.models import Character, CreaturaIstanza, Npc, Oggetto, OggettoIstanza, Particolarita, PgAbilita, PgRisorsa, Titolo
-from migrations.runner import _config, prepara, verifica
+from app.db import SessionLocal
+from app.models import CreaturaIstanza, Npc, Particolarita, PgAbilita, PgRisorsa, Titolo
 from test_oggetti_a import dai as dai_oggetto, nuovo
 from test_oggetti_b import BERE, PG, comportamenti, copia
 from test_passo7a import cat, sfera
@@ -253,43 +246,3 @@ def test_in_a_fight_the_charge_recharges_six_seconds_at_each_turn_end_of_its_bea
 
 
 # ================================================================ la revisione
-
-def test_revision_0053_goes_back_and_forth(client, master, caplog):
-    rev = ScriptDirectory.from_config(_config()).get_revision("0053").module
-    assert (rev.revision, rev.down_revision) == ("0053", "0052")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    c = cat(client, master)
-    dardo = nuova(client, master, "incantesimo", "Dardo 0053", sfere=[sfera(c, "Vis")], mech=DARDO)
-    iid = dai(client, master, dardo)["id"]
-    concessa = particolare(client, master, iid, "varianti", INSEGUE)["abilita_id"]
-    oid = nuovo(client, master, nome="Bacchetta 0053")["id"]
-    comportamenti(client, master, oid, uso={"abilita_id": nuova(client, master, "attiva", "Uso 0053", mech=BERE),
-                                            "cariche": 3})
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0052")
-    assert "tornano una meccanica sull'istanza" in caplog.text
-    with engine.connect() as conn:
-        assert "uso_cariche" not in {x["name"] for x in inspect(conn).get_columns("oggetto")}
-        assert "massimo" not in {x["name"] for x in inspect(conn).get_columns("pg_risorsa")}
-    engine.dispose()
-    with SessionLocal() as db:
-        part = db.scalar(select(Particolarita).where(Particolarita.istanza_id == iid))
-        assert part.abilita_id is None and part.mech["effetti"]  # di nuovo la meccanica sull'istanza
-    caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0052"
-    assert "convertite in abilità concesse" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        part = db.scalar(select(Particolarita).where(Particolarita.istanza_id == iid))
-        assert part.abilita_id is not None and part.mech["effetti"] == [] and part.abilita_id != concessa
-        assert db.get(Oggetto, oid).uso_cariche is None
-    with engine.connect() as conn:  # rieseguita: tutto c'è già, nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

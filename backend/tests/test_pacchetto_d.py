@@ -2,23 +2,19 @@
 che si ha già (D203); le cariche si contano copia per copia (D204); la statistica moltiplica anche le basi «arma» e
 «incantesimo» (D208); la revisione 0055."""
 import pytest
-import logging
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, status
+from app import status
 from app import engine as E
 from app import mech as MECH
 from app import tipi_danno as TD
 from app import uso as USO
 from app.db import SessionLocal, engine
-from app.models import Character, Oggetto, OggettoIstanza, Ricarica
+from app.models import Character, Oggetto, Ricarica
 from conftest import dai_abilita
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_d112_e import nuovo_status, vincolata
 from test_d113_d import passiva_con
 from test_d4_d41_d131 import ST_PG, addosso, immune_kelvin, immunita, veleno_forte
@@ -313,45 +309,3 @@ def test_a_reach_with_a_usage_condition_gives_no_reach(client, master):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0055").module
-
-
-def test_revision_0055_goes_back_and_forth(client, master, caplog):
-    """La 0055 divide le pile di un oggetto impilabile con cariche in copie da 1, ognuna con le cariche della pila, lo
-    rende non impilabile e aggiunge il vincolo; tornando indietro il vincolo si toglie e le copie restano."""
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0055", "0054")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    bere = nuova(client, master, "attiva", "Sorso 0055", mech=BERE)
-    oid = _bacchetta(client, master, "Fiala 0055")
-    comportamenti(client, master, oid, uso={"abilita_id": bere, "cariche": 3})
-    [iid] = dai_oggetto(client, master, oid, "pg", 1)["ids"]
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0054")
-    assert "restano non impilabili" in caplog.text
-    with engine.connect() as conn:
-        assert "ck_oggetto_impilabile_cariche" not in {c["name"] for c in inspect(conn).get_check_constraints("oggetto")}
-    engine.dispose()
-    with SessionLocal() as db:  # i dati di prima: una pila con cariche, come la permetteva la 0054
-        db.get(Oggetto, oid).impilabile = True
-        ist = db.get(OggettoIstanza, iid)
-        ist.quantita, ist.cariche_spese, ist.ricarica_s = 3, 1, 30.0
-        db.commit()
-    caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0054"
-    assert "1 definizioni non si impilano più" in caplog.text and "2 copie in più" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        assert not db.get(Oggetto, oid).impilabile
-        copie = db.scalars(select(OggettoIstanza).where(OggettoIstanza.oggetto_id == oid)).all()
-        assert [(c.quantita, c.cariche_spese, c.ricarica_s, c.pg_id) for c in copie] == [(1, 1, 30.0, 1)] * 3
-    with engine.connect() as conn:
-        assert "ck_oggetto_impilabile_cariche" in {c["name"] for c in inspect(conn).get_check_constraints("oggetto")}
-        with Operations.context(MigrationContext.configure(conn)):  # rieseguita: tutto c'è già, nulla da fare
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

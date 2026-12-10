@@ -7,24 +7,20 @@
 - un dio nuovo nasce con il suo dominio, derivato da Luce; il Master cambia il nome e da chi deriva; il dominio di un
   dio non si toglie;
 - seed e revisioni danno lo stesso albero; la revisione 0047 avanti e indietro."""
-import logging
 import random
 
 import pytest
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, insert, inspect, pool, select
+from sqlalchemy import create_engine, pool, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import config, dei, seed, status, tipi_danno as TD
+from app import dei, seed, status, tipi_danno as TD
 from app import engine as E
 from app.db import Base, SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Dio, Dominio
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 
 pytestmark = pytest.mark.usefixtures("client")  # il DB di prova, in testa alle revisioni
 C = "/api/catalogo"
@@ -194,47 +190,3 @@ def test_the_seed_and_the_revisions_give_the_same_tree(tmp_path):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0047").module
-
-
-def test_revision_0047_constants_are_the_seed():
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0047", "0046")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    assert rev.GENITORI == dei.SEED_GENITORI and rev.DIO_DI_PARTENZA == dei.DIO_DI_PARTENZA
-    assert rev.NOMI == {g["key"]: g["domain"] for g in dei.SEED_DEI if g["key"] in dei.SEED_GENITORI}
-    assert {k: (n, p) for k, n in rev.NOMI.items() for p in [rev.GENITORI[k]]} == FIGLI
-
-
-def test_revision_0047_goes_back_and_forth(client, master, caplog):
-    rev = revisione()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0046")
-    assert "6 domini perdono il genitore" in caplog.text
-    assert "genitore_id" not in {c["name"] for c in inspect(engine).get_columns("dominio")}
-    # a 0046: un dio nuovo nel dominio «Luce» (D141) e uno senza dominio, come li lasciava il programma di prima
-    md = MetaData()
-    voce, dio, dominio = (Table(n, md, autoload_with=engine) for n in ("voce", "dio", "dominio"))
-    with engine.begin() as c:
-        luce = c.scalar(select(dio.c.dominio_id).where(dio.c.chiave == "luxor"))
-        assert c.scalar(select(dominio.c.voce_id).where(dominio.c.voce_id == luce)) == luce
-        for chiave, nome, dom in (("aurora", "Aurora", luce), ("nox", "Nox", None)):
-            vid = c.execute(insert(voce).values(tipo="dio", sottotipo="", nome=nome, nome_norm=nome.lower(),
-                                                stato="definita", created_at="", updated_at="", version=1)).inserted_primary_key[0]
-            c.execute(insert(dio).values(voce_id=vid, chiave=chiave, dominio="", epiteto="", tono="", voti=[],
-                                         originario=False, affini=[], dominio_id=dom))
-    engine.dispose()
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0046" and verifica(engine) == []
-    with SessionLocal() as db:
-        # l'albero dei dei di partenza torna com'era; Luxor tiene Luce; i due nuovi hanno un dominio loro, da Luce
-        assert albero(db) == ALBERO + [("aurora", "Dominio di Aurora", "luxor"), ("nox", "Dominio di Nox", "luxor")]
-    with engine.connect() as conn:  # rieseguita (anche dopo la 0048, senza `originario`): nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-        conn.commit()
-    with SessionLocal() as db:
-        assert len(albero(db)) == 10 and len(dei.domini(db)) == 10 + 1  # D340: più il Maleficium, che nessun dio ha

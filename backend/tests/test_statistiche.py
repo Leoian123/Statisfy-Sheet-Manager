@@ -4,16 +4,13 @@ La revisione 0005 su un DB di prima di Alembic, il servizio app/statistiche.py, 
 una statistica, Fortuna e Fede riconosciute dal flag, le spiegazioni delle formule rimaste uguali."""
 from conftest import id_classe, id_regno
 import pytest
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm.exc import StaleDataError
 
-from app import catalogo, config, rules, statistiche
-from app.db import SessionLocal, engine
-from app.models import Character, PgStatistica, Statistica, Voce, VoceAlias, VoceFlag
-from conftest import con_risorse, pre_alembic, senza_id_risorse, senza_titoli_di_esempio
-from migrations.runner import _config, prepara, verifica
+from app import catalogo, rules, statistiche
+from app.db import SessionLocal
+from app.models import Character, PgStatistica, Statistica, Voce
+from conftest import con_risorse
 
 # passo 9 (D21): `titoli` si calcola in lettura. Il numero scritto a mano prima non c'è più (revisione 0035, D107)
 FORMA = {"code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "note",
@@ -39,112 +36,6 @@ def codici(db):
 
 
 # ---------------------------------------------------------------- revisione 0005
-
-def _vecchio_db(client, master):
-    """Il DB di test riportato a prima di Alembic, con le statistiche di nuovo nel JSON `characters.stats`.
-    Ritorna (uscite API di prima, tabella characters)."""
-    prima = {c["id"]: get(client, master, c["id"]) for c in client.get("/api/characters", headers=master).json()}
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    return prima, Table("characters", MetaData(), autoload_with=engine)
-
-
-def test_revision_moves_json_stats_of_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima, chars = _vecchio_db(client, master)
-    with engine.connect() as c:
-        vecchie = dict(c.execute(select(chars.c.name, chars.c.stats)).all())
-    assert not {"statistica", "pg_statistica", "voce", "alembic_version"} & set(inspect(engine).get_table_names())
-    assert [r["code"] for r in vecchie["Dante"]] == ["STR", "DEX", "VIT", "INT", "LCK"]  # il JSON di prima del passo 3
-    assert vecchie["Kelvin"][0] == {"code": "STR", "name": "Forza", "kind": "base", "iniziale": 10, "creazione": 0,
-                                    "investiti": 84, "levelup": 76, "altro": 0, "titoli": 0, "note": None}
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and verifica(engine) == []
-    with SessionLocal() as db:
-        cat = codici(db)
-        # una voce per codice trovato sulle schede; di sistema solo le quattro
-        assert set(cat) == {"STR", "DEX", "VIT", "INT", "FIN", "AUT", "CHA", "WIS", "SHA", "KI", "LCK"}
-        assert {k for k, s in cat.items() if s.di_sistema} == set(rules.BASE_STATS)
-        assert all(s.voce.tipo == "statistica" and s.voce.stato == "definita" for s in cat.values())
-        assert cat["LCK"].voce.nome == "Fortuna" and cat["VIT"].voce.nome_norm == catalogo.norm("Vitalità") == "vitalita"
-        # flag: Fortuna su LCK; la Fede non ce l'ha nessuno
-        assert db.execute(select(VoceFlag.voce_id, VoceFlag.flag).where(VoceFlag.flag.in_(("fortuna", "fede")))).all() \
-            == [(cat["LCK"].voce_id, "fortuna")]
-        assert db.scalar(select(func.count()).select_from(PgStatistica)) == sum(len(v) for v in vecchie.values())
-        assert db.scalar(select(func.count()).select_from(VoceAlias).join(Voce, Voce.id == VoceAlias.voce_id)
-                         .where(Voce.tipo == "statistica")) == 0
-    # per ogni PG l'uscita delle API è quella di prima. Il JSON vecchio non c'è più: lo toglie la revisione 0031 (D107)
-    for i, c in prima.items():
-        assert senza_id_risorse(get(client, master, i)) == senza_id_risorse(c)
-    assert "stats" not in {x["name"] for x in inspect(engine).get_columns("characters")}
-
-
-def test_revision_handles_names_flags_and_is_idempotent(client, master):
-    _, chars = _vecchio_db(client, master)
-    riga = lambda code, name, **kw: {"code": code, "name": name, "kind": "avanzata", "iniziale": 5, **kw}
-    with engine.begin() as c:
-        ids = dict(c.execute(select(chars.c.name, chars.c.id)).all())
-        stats = dict(c.execute(select(chars.c.id, chars.c.stats)).all())
-        # Eric: stesso codice di Kelvin con un altro nome, e una Fede riconosciuta dal codice
-        c.execute(update(chars).where(chars.c.id == ids["Eric"]).values(
-            stats=[*stats[ids["Eric"]], riga("FIN", "Finezza"), riga("FEDE", "Devozione", investiti="12", altro=None)]))
-        # Deniel: una Fede riconosciuta dal nome, numeri scritti male
-        c.execute(update(chars).where(chars.c.id == ids["Deniel"]).values(
-            stats=[*stats[ids["Deniel"]], {"code": "FTH", "name": "Fede", "levelup": float("nan")}]))
-    engine.dispose()
-    # la trasformazione si riesegue alla sua revisione, dove il JSON c'è ancora (la 0031 poi lo toglie, D107): non
-    # aggiunge e non cambia nulla
-    rev = ScriptDirectory.from_config(_config()).get_revision("0005").module
-    conta = lambda c: [c.scalar(select(func.count()).select_from(Table(t, MetaData(), autoload_with=c)))
-                       for t in ("voce", "voce_alias", "voce_flag", "statistica", "pg_statistica")]
-    with engine.connect() as c:
-        command.upgrade(_config(c), "0005")
-    engine.dispose()
-    with engine.begin() as c:
-        prima = conta(c)
-        assert rev.trasforma(c) == {"voci": 0, "righe": 0}
-        assert conta(c) == prima
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        cat = codici(db)
-        assert cat["FIN"].voce.nome == "Finesse"  # vale il primo nome; l'altro resta come alias per la ricerca
-        assert db.scalars(select(VoceAlias.testo).where(VoceAlias.voce_id == cat["FIN"].voce_id)).all() == ["Finezza"]
-        assert catalogo.trova(db, "statistica", "finezza").id == cat["FIN"].voce_id
-        flags = catalogo.flag_di(db, [s.voce_id for s in cat.values()])
-        # risalendo fino in testa la 0076 dà il flag «autorita» all'AUT (D364)
-        assert flags == {cat["LCK"].voce_id: ["fortuna"], cat["FEDE"].voce_id: ["fede"], cat["FTH"].voce_id: ["fede"],
-                         cat["AUT"].voce_id: ["autorita"]}
-        eric = {r["code"]: r for r in statistiche.righe(db.get(Character, ids["Eric"]))}
-        assert eric["FEDE"]["investiti"] == 12 and eric["FEDE"]["altro"] == 0 and eric["FIN"]["name"] == "Finesse"
-        lock = statistiche.righe(db.get(Character, ids["Deniel"]))
-        assert [r["code"] for r in lock] == ["STR", "DEX", "VIT", "INT", "FTH"]  # l'ordine della scheda
-        assert lock[-1]["levelup"] == 0 and lock[-1]["kind"] == "avanzata" and rules.char_fede(lock) == 0
-        assert rules.char_fede(list(eric.values())) == 17
-
-
-def test_revision_on_an_empty_db_creates_the_four_system_stats(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    prepara(url)
-    eng = create_engine(url)
-    with eng.connect() as c:
-        st = Table("statistica", MetaData(), autoload_with=c)
-        assert sorted(c.execute(select(st.c.codice, st.c.di_sistema).where(st.c.di_sistema)).all()) \
-            == sorted((k, True) for k in rules.BASE_STATS)
-    eng.dispose()
-
-
-def test_revision_stops_on_a_sheet_with_a_duplicated_code(client, master):
-    _, chars = _vecchio_db(client, master)
-    with engine.begin() as c:
-        i, stats = c.execute(select(chars.c.id, chars.c.stats).where(chars.c.name == "Connor")).one()
-        c.execute(update(chars).where(chars.c.id == i).values(stats=[*stats, stats[0]]))
-    engine.dispose()
-    with pytest.raises(RuntimeError, match="STR compare due volte"):
-        prepara(config.DATABASE_URL, copia=False)
-    assert "statistica" not in inspect(engine).get_table_names() and verifica(engine, schema=False) == []  # niente a metà
 
 
 # ---------------------------------------------------------------- servizio

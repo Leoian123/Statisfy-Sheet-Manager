@@ -10,20 +10,15 @@
 - D274: condivide anche il committente; con il progresso o da capo; il segreto resta un segreto; anche a un gruppo.
 - Scelta 3906: il giocatore rilegge le sue partecipazioni chiuse di una missione eliminata, con ciò che conosceva.
 - Le revisioni 0062 e 0063: avanti e indietro, con il registro."""
-import logging
 
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config
 from app import missioni as MS
 from app import status_istanze as SI
-from app.db import SessionLocal, engine
-from app.models import Campaign, Character, MissionePartecipazione, Npc, Statistica, Voce
+from app.db import SessionLocal
+from app.models import Character, MissionePartecipazione, Npc, Statistica, Voce
 from app.tempo import ORA_DI_PARTENZA as T0
 from conftest import id_gruppo, login
-from migrations.runner import _config, prepara, verifica
 from test_missioni import ERIC, KELVIN, M, _ok, apri, chiudi, crea, dettaglio, finale, obiettivo, part, passa, spunta
 
 CORAX = 3  # il PG di giocatore3
@@ -373,56 +368,3 @@ def test_3906_il_giocatore_rilegge_la_sua_storia(client, master, p1, p2):
 
 
 # ---------------------------------------------------------------- le revisioni 0062 e 0063
-
-def test_revisioni_0062_e_0063_avanti_e_indietro(client, master, p1, caplog):
-    for num, prima in (("0062", "0061"), ("0063", "0062")):
-        rev = ScriptDirectory.from_config(_config()).get_revision(num).module
-        assert (rev.revision, rev.down_revision) == (num, prima)
-        testo = open(rev.__file__, encoding="utf-8").read()
-        assert "from app" not in testo and "import app" not in testo
-        assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    # dati che la 0062 non sa tenere: una concessione di una partecipazione, un'offerta a un gruppo, una durata
-    m = crea(client, master, titolo="Da perdere")
-    finale(client, master, missione_id=m["id"], titolo="Fine", scadenza_s=100)
-    d = apri(client, master, m["id"])
-    pk = d["partecipazione_id"]
-    _ok(client.put(f"{M}/partecipazioni/{pk}/concessioni", json=_bonus_vit(1), headers=master))
-    _ok(client.post(f"{M}/partecipazioni/{pk}/condividi", json={"da_pg_id": KELVIN, "a_gruppo_id": id_gruppo(),
-                                                                "con_progresso": True}, headers=p1), 201)
-    m2 = crea(client, master, titolo="Con durata")
-    finale(client, master, missione_id=m2["id"], titolo="Fine",
-           ricompense=[{"voce_id": _status("Marchio"), "durata_s": 60}])
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0061")
-    for frase in ("concessioni delle partecipazioni si perdono", "offerte a un gruppo si perdono",
-                  "ricompense perdono la loro durata"):
-        assert frase in caplog.text, frase
-    with engine.begin() as conn:
-        assert "partecipazione_id" not in {c["name"] for c in inspect(conn).get_columns("concessione")}
-        # l'orologio non è stato toccato dal giorno 100: torna a 0, con le ore delle missioni
-        from sqlalchemy import MetaData, Table
-        camp = Table("campaigns", MetaData(), autoload_with=conn)
-        fin = Table("missione_finale", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(camp.c.ora_gioco)) == 0
-        assert conn.scalar(select(fin.c.scade_a).where(fin.c.scade_a.is_not(None))) == 100
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0061"
-    assert verifica(engine) == []
-    assert _ora(client, master) == T0  # di nuovo al giorno 100, e la scadenza con lui
-    p = part(dettaglio(client, master, m["id"]), pk)
-    assert p["finali"][0]["scade_a"] == T0 + 100 and p["finali"][0]["secondi_rimasti"] == 100
-    # mosso l'orologio, la 0062 tornando indietro lo lascia dov'è (e lo dice); avanti, non lo sposta più
-    passa(client, master, 10)
-    caplog.clear()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0061")
-    assert "resta dov'è" in caplog.text
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    assert verifica(engine) == [] and _ora(client, master) == T0 + 10
-    with SessionLocal() as db:
-        assert db.scalar(select(Campaign.ora_gioco)) == T0 + 10

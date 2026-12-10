@@ -11,25 +11,22 @@ docs/migrazione/archivio/D112_B.md).
 - la revisione 0034: converte una specializzazione di prima e il comportamento in scontro è lo stesso.
 Il motore da solo (`engine.vale`, uno scontro salvato prima di D112) è in tests/test_d105_d106.py."""
 import json
-import logging
 import random
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, pool, select
+from sqlalchemy import func, select
 
-from app import config, risorse
+from app import risorse
 from app import engine as E
 from app import status as ST
 from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, Modificatore, Particolarita, PgAbilita, Ticket, User
+from app.models import Abilita, Character, Particolarita, PgAbilita, Ticket
 from app.routers.scontri import pg_combatant, uso_azione
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config, prepara
 from test_api import kelvin_id
 from test_d61_d73 import riapprendi, usa
 from test_engine import ab
@@ -603,119 +600,6 @@ TABELLA_LEGAMI = "status_istanza_specializzazione"
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0034").module
-
-
-def torna_indietro(eng=engine) -> None:
-    eng.dispose()
-    with eng.connect() as conn:
-        command.downgrade(_config(conn), revisione().down_revision)
-    eng.dispose()
-
-
-def test_revision_0034_converts_an_old_specialization_and_the_fight_is_the_same(client, master, caplog):
-    """Una specializzazione di prima (meccanica e modificatori propri) diventa un'abilità passiva concessa, con la
-    condizione «usando l'abilità di cui era la specializzazione»: in scontro si comporta come prima."""
-    rev = revisione()
-    kid = 2
-    with SessionLocal() as db:
-        altro_nome = db.get(Character, kid).name
-    spada, iid = skill(client, master, "Spada", SCHERMA)
-    iid_k = dai(client, master, spada, pid=kid, grado=10)["id"]
-    base = derivata(scheda(client, master), "critico")["value"]
-    forza = stat_id(client, master, "STR")
-    with SessionLocal() as db:
-        il_master = db.scalar(select(User.id).where(User.role == "master"))
-        ultimo_mod = db.scalar(select(func.max(Modificatore.id))) or 0
-    torna_indietro()
-    assert TABELLA_LEGAMI in inspect(engine).get_table_names()
-    assert "particolarita_id" in {x["name"] for x in inspect(engine).get_columns("modificatore")}
-    # com'era prima di D112: la specializzazione porta effetti e modificatori suoi
-    with engine.begin() as conn:
-        md = MetaData()
-        part, mod, pa = (Table(n, md, autoload_with=conn) for n in ("particolarita", "modificatore", "pg_abilita"))
-        vecchia = {"v": 1, "effetti": [], "interazioni": [], "etichette": [], **lama(7)}
-        pid = conn.execute(part.insert().values(istanza_id=iid, tipo="specializzazione", mech=vecchia, mech_versione=1,
-                                                concessa_da=il_master, grado_nascita=10, ciclo=1)).inserted_primary_key[0]
-        pid_k = conn.execute(part.insert().values(istanza_id=iid_k, tipo="specializzazione", mech=vecchia, mech_versione=1,
-                                                  concessa_da=il_master, grado_nascita=10, ciclo=1)).inserted_primary_key[0]
-        riga = {"particolarita_id": pid, "tipo": "somma", "fonte": "passiva"}
-        mid = conn.execute(mod.insert().values(**riga, bersaglio_tipo="derivata", derivata="critico", valore=5)).inserted_primary_key[0]
-        conn.execute(mod.insert().values(**riga, bersaglio_tipo="statistica", statistica_id=forza, valore=2))
-        conn.execute(pa.update().where(pa.c.id.in_([iid, iid_k])).values(cicli_chiusi=1))
-    assert mid == ultimo_mod + 1
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    registro = " ".join(r.getMessage() for r in caplog.records)
-    assert "Spada: maestria del ciclo 1" in registro and "DA RIVEDERE" in registro and "2 convertite" in registro
-    # 1-4) l'abilità passiva nata dalla specializzazione, con la sua meccanica, le sue righe e la condizione d'uso
-    [mia] = [a for a in conosciute(client, master) if a["particolarita_id"] == pid]
-    assert mia["nome"] == "Spada: maestria del ciclo 1" and mia["tipo"] == "passiva"
-    assert mia["vale_usando"] == {"id": spada, "nome": "Spada"} and mia["mech"]["rider"]
-    [sua] = [a for a in conosciute(client, master, pid=kid) if a["particolarita_id"] == pid_k]
-    assert sua["nome"] == f"Spada: maestria del ciclo 1 ({altro_nome})"                 # il nome c'era già
-    nodo = next(a for a in conosciute(client, master) if a["id"] == iid)
-    [sp] = nodo["specializzazioni"]
-    assert sp["abilita_id"] == mia["abilita_id"] and sp["tiene_istanza"] and not any(sp["mech"][k] for k in ("effetti", "rider"))
-    with SessionLocal() as db:   # le righe sono le stesse, con il loro id: ora sono dell'abilità
-        righe = db.scalars(select(Modificatore).where(Modificatore.voce_id == mia["abilita_id"]).order_by(Modificatore.id)).all()
-        assert [m.id for m in righe] == [mid, mid + 1] and [m.bersaglio_tipo for m in righe] == ["derivata", "statistica"]
-        assert db.scalars(select(Modificatore).where(Modificatore.voce_id == sua["abilita_id"])).all() == []
-    assert "particolarita_id" not in {x["name"] for x in inspect(engine).get_columns("modificatore")}
-    assert TABELLA_LEGAMI not in inspect(engine).get_table_names()
-    # si comporta come prima: sulla scheda il bonus tace, usando Spada vale; il rider scatta con Spada e non con
-    # l'attacco base
-    assert derivata(scheda(client, master), "critico")["value"] == base and in_azione(iid, "critico") == base + 5
-    s = scontro()
-    lancia(s, iid, ["n1"], mode="max")
-    assert 1000 - c(s, "n1")["hp"] == 10 + 7
-    E.act(s, {"attore": "p1", "abilita": "Attacco", "bersagli": ["n2"], "forza": True}, mode="max", reactions=False)
-    senza = 1000 - c(s, "n2")["hp"]
-    c(s)["abilita"] = [x for x in c(s)["abilita"] if x.get("base")]
-    c(s, "n2")["hp"] = 1000
-    E.act(s, {"attore": "p1", "abilita": "Attacco", "bersagli": ["n2"], "forza": True}, mode="max", reactions=False)
-    assert 1000 - c(s, "n2")["hp"] == senza
-    # tornando indietro: colonna, vincoli e tabella tornano, vuoti; le specializzazioni restano convertite
-    torna_indietro()
-    assert TABELLA_LEGAMI in inspect(engine).get_table_names()
-    with engine.begin() as conn:
-        md = MetaData()
-        part, mod, pa = (Table(n, md, autoload_with=conn) for n in ("particolarita", "modificatore", "pg_abilita"))
-        assert conn.scalar(select(func.count()).select_from(mod).where(mod.c.particolarita_id.is_not(None))) == 0
-        assert conn.scalar(select(mod.c.voce_id).where(mod.c.id == mid)) == mia["abilita_id"]
-        assert conn.scalar(select(part.c.abilita_id).where(part.c.id == pid)) == mia["abilita_id"]
-        assert conn.scalar(select(func.count()).select_from(pa).where(pa.c.particolarita_id == pid)) == 1
-    engine.dispose()
-    # e di nuovo avanti: nulla da convertire, nessun doppione
-    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione() and verifica(engine) == []
-    assert len([a for a in cat(client, master)["abilita"] if a["nome"].startswith("Spada: maestria")]) == 2
-    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
-
-
-def test_revision_0034_on_an_empty_db_and_run_twice(tmp_path):
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url, poolclass=pool.NullPool)
-    rev = revisione()
-    assert verifica(eng) == []
-    with eng.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    with eng.begin() as conn:                                                    # il downgrade, rieseguito a mano
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.downgrade()
-    assert TABELLA_LEGAMI in inspect(eng).get_table_names()
-    assert "ck_particolarita_abilita" not in {x["name"] for x in inspect(eng).get_check_constraints("particolarita")}
-    with eng.connect() as conn:
-        command.upgrade(_config(conn), "head")
-    assert verifica(eng) == []
-    with eng.begin() as conn:                                                    # le sue istruzioni, rieseguite
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    assert verifica(eng) == [] and TABELLA_LEGAMI not in inspect(eng).get_table_names()
-    eng.dispose()
 
 
 def test_the_words_of_d112_only(client):

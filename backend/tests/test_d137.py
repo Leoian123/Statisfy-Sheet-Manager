@@ -5,18 +5,14 @@
 - con le regole di ogni concessione: una vincolata va e viene con la devozione e non si toglie a mano (D136); una non
   vincolata si consegna una volta e resta; una concessione aggiunta dopo al dio vale per tutti i devoti (D135);
 - la revisione 0046 avanti e indietro."""
-import logging
 from pathlib import Path
 
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 
-from app import config
-from app import devozione as DV
-from app.db import SessionLocal, engine
-from app.models import Devozione, DonoStatistica, Npc
-from migrations.runner import _config, prepara, verifica
+from app.db import SessionLocal
+from app.models import Devozione, DonoStatistica
+from migrations.runner import _config
 from test_passo7a import cat as cat_abilita
 from test_passo7b import conosciute, npc_id, nuova, scheda
 from test_passo8 import pg_id, stat_id
@@ -261,33 +257,3 @@ def test_only_the_devotion_module_writes_the_table():
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0046").module
-
-
-def test_revision_0046_goes_back_and_forth(client, master, caplog):
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0046", "0045")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    did = pg_id(client, master, "Dante")
-    devoto(client, master, did, dio_id(client, master, "Luxor"))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0045")
-    assert "1 devozioni si perdono" in caplog.text
-    with engine.connect() as conn:
-        assert "devozione" not in inspect(conn).get_table_names()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0045" and verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Devozione)) == 0
-        n = db.scalars(select(Npc).order_by(Npc.id)).first()
-        DV.dai(db, n, dio_id(client, master, "Luxor"))
-        db.commit()
-        assert [d["nome"] for d in DV.di(db, n)] == ["Luxor"]
-    with engine.connect() as conn:  # rieseguita: la tabella c'è già, nulla da fare
-        from alembic.migration import MigrationContext
-        from alembic.operations import Operations
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()

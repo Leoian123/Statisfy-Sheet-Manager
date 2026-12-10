@@ -13,19 +13,17 @@
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, func, inspect, pool, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app import calcolo, config
+from app import calcolo
 from app import modificatori as MOD
 from app import uso as USO
-from app.db import Base, SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Abilita, Character, Concessione, Modificatore, Particolarita, PgAbilita
 from app.routers.scontri import uso_azione
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config
 from test_passo7a import cat, crea, modifica, sid, una
 from test_passo7b import conosciute, dai, nuova, scheda
 from test_passo8 import derivata, ris_id, voc
@@ -328,127 +326,6 @@ NUOVE = {"abilita": "vale_usando_id", "particolarita": "abilita_id", "pg_abilita
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0032").module
-
-
-def forma(eng, tabella: str) -> dict:
-    """Una tabella com'è nel database: colonne, foreign key, indici, vincoli (il testo senza differenze di spazi)."""
-    i = inspect(eng)
-    piano = lambda s: " ".join(str(s).replace("(", " ( ").replace(")", " ) ").split())  # noqa: E731
-    return {"colonne": sorted((c["name"], str(c["type"]), c["nullable"]) for c in i.get_columns(tabella)),
-            "fk": sorted((f["name"], tuple(f["constrained_columns"]), f["referred_table"], tuple(f["referred_columns"]),
-                          (f.get("options") or {}).get("ondelete")) for f in i.get_foreign_keys(tabella)),
-            "indici": sorted((x["name"], tuple(x["column_names"]), bool(x["unique"])) for x in i.get_indexes(tabella)),
-            "vincoli": sorted((c["name"], piano(c["sqltext"])) for c in i.get_check_constraints(tabella)),
-            "unici": sorted((u["name"], tuple(u["column_names"])) for u in i.get_unique_constraints(tabella))}
-
-
-def test_revision_0032_only_adds(client):
-    rev = revisione()
-    assert rev.revision == "0032"
-    for tabella, colonna in NUOVE.items():
-        assert colonna in {c["name"] for c in inspect(engine).get_columns(tabella)}
-    fk = {t: {(f["name"], f["referred_table"], (f.get("options") or {}).get("ondelete"))
-              for f in inspect(engine).get_foreign_keys(t)} for t in NUOVE}
-    assert (rev.FK_VALE_USANDO, "abilita", None) in fk["abilita"]
-    assert (rev.FK_PART_ABILITA, "abilita", None) in fk["particolarita"]
-    assert (rev.FK_PG_PART, "particolarita", "CASCADE") in fk["pg_abilita"]       # si cancella con la specializzazione
-    assert (rev.FK_MOD_STATUS, "status", None) in fk["modificatore"]
-    assert verifica(engine) == []
-
-
-def test_a_db_born_from_the_revisions_has_the_same_schema_as_one_born_from_the_models(tmp_path):
-    """`verifica` non confronta i vincoli CHECK: qui si confronta tutto, tabella per tabella."""
-    url_rev = f"sqlite:///{(tmp_path / 'revisioni.db').as_posix()}"
-    assert prepara(url_rev)["a"] == ultima_revisione()
-    dalle_revisioni = create_engine(url_rev, poolclass=pool.NullPool)
-    dai_modelli = create_engine(f"sqlite:///{(tmp_path / 'modelli.db').as_posix()}", poolclass=pool.NullPool)
-    Base.metadata.create_all(dai_modelli)
-    try:
-        assert set(inspect(dalle_revisioni).get_table_names()) - {"alembic_version"} == set(inspect(dai_modelli).get_table_names())
-        for tabella in sorted(Base.metadata.tables):
-            assert forma(dalle_revisioni, tabella) == forma(dai_modelli, tabella), tabella
-    finally:
-        dalle_revisioni.dispose()
-        dai_modelli.dispose()
-
-
-def test_revision_0032_back_and_forth_with_data(client, master):
-    rev = revisione()
-    d = albero(client, master)
-    mp, veleno = ris_id(client, master, "MP"), sid("veleno")
-    filo = nuova(client, master, "passiva", "Filo perfetto", vale_usando_id=d["spada"], modificatori=[
-        CRITICO, {"bersaglio_tipo": "costo", "risorsa_id": mp, "tipo": "somma", "valore": -10},
-        {"bersaglio_tipo": "intensita_status", "status_id": veleno, "tipo": "aumenta", "valore": 20}])
-    dai(client, master, filo)
-    prima = derivata(scheda(client, master), "critico")["value"]
-    with SessionLocal() as db:
-        ultimo = db.scalar(select(func.max(PgAbilita.id)))
-        righe_prima = db.scalar(select(func.count()).select_from(Modificatore))
-        istanze = db.scalar(select(func.count()).select_from(PgAbilita))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    for tabella, colonna in NUOVE.items():
-        assert colonna not in {c["name"] for c in inspect(engine).get_columns(tabella)}
-    testo = " ".join(c["sqltext"] for c in inspect(engine).get_check_constraints("modificatore"))
-    assert "costo" not in testo and "intensita_status" not in testo
-    with engine.begin() as conn:
-        from sqlalchemy import column, table
-        m = table("modificatore", column("bersaglio_tipo"), column("voce_id"))
-        # i due bersagli nuovi si perdono (lo dice la revisione); il resto resta
-        assert [r[0] for r in conn.execute(select(m.c.bersaglio_tipo).where(m.c.voce_id == filo))] == ["derivata"]
-        # (e la 0039, tornando indietro, toglie la riga «fattore» di «All In» e le due della «Sfortuna», cancellata)
-        assert conn.scalar(select(func.count()).select_from(m)) == righe_prima - 2 - 3
-        assert conn.scalar(select(func.count()).select_from(table("pg_abilita"))) == istanze
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    # la condizione d'uso si è persa: la passiva ora vale sempre
-    assert una(cat(client, master), filo)["vale_usando_id"] is None
-    assert derivata(scheda(client, master), "critico")["value"] == prima + 5
-    # l'id di un'istanza non si riusa: il contatore è quello di prima
-    assert dai(client, master, nuova(client, master, "skill", "Ascia"))["id"] == ultimo + 1
-    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
-
-
-def test_revision_0032_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url, poolclass=pool.NullPool)
-    rev = revisione()
-    assert verifica(eng) == []
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)
-    for tabella, colonna in NUOVE.items():
-        assert colonna not in {c["name"] for c in inspect(eng).get_columns(tabella)}
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-    with eng.begin() as c:                                                       # rieseguita a mano non fa nulla
-        with Operations.context(MigrationContext.configure(c)):
-            rev.downgrade()
-    for tabella, colonna in NUOVE.items():
-        assert colonna not in {c["name"] for c in inspect(eng).get_columns(tabella)}
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []  # l'upgrade rieseguito: test_revision_0032_run_twice_on_a_db_that_already_has_the_columns
-    eng.dispose()
-
-
-def test_revision_0032_run_twice_on_a_db_that_already_has_the_columns(tmp_path):
-    """Idempotente davvero: le sue istruzioni, rieseguite su un database che ha già le colonne, non fanno nulla."""
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-    url = f"sqlite:///{(tmp_path / 'due.db').as_posix()}"
-    prepara(url)
-    eng = create_engine(url, poolclass=pool.NullPool)
-    rev = revisione()
-    prima = {t: forma(eng, t) for t in NUOVE}
-    with eng.begin() as c:
-        with Operations.context(MigrationContext.configure(c)):
-            rev.upgrade()
-    assert {t: forma(eng, t) for t in NUOVE} == prima and verifica(eng) == []
-    eng.dispose()
 
 
 def test_removing_a_specialization_removes_the_instance_it_grants(client, master):

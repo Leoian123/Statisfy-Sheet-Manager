@@ -13,20 +13,13 @@
 - D266: una missione si fa conoscere ai membri di un gruppo.
 - D267: un giocatore condivide una missione con un altro, solo ciò che conosce.
 - La revisione 0061: avanti e indietro, con il registro."""
-import logging
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
-from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Character, Statistica, Voce
 from app.tempo import ORA_DI_PARTENZA as T0
 from conftest import id_gruppo, login
-from migrations.runner import _config, prepara, verifica
 from test_missioni import (ERIC, KELVIN, M, _ok, apri, avvisi, chiudi, crea, dettaglio, finale, obiettivo, part,
                            passa, spunta)
 
@@ -427,44 +420,3 @@ def test_d267_condividere_solo_cio_che_si_conosce(client, master, p1, p2):
 
 
 # ---------------------------------------------------------------- la revisione 0061
-
-def test_revisione_0061_avanti_e_indietro(client, master, caplog):
-    rev = ScriptDirectory.from_config(_config()).get_revision("0061").module
-    assert (rev.revision, rev.down_revision) == ("0061", "0060")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    # dati che la 0060 non sa tenere: una missione che concede, chi conosce di un gruppo, una chiusa senza titolare
-    with SessionLocal() as db:
-        vit = db.scalar(select(Statistica.voce_id).where(Statistica.codice == "VIT"))
-    m = crea(client, master, titolo="Da perdere")
-    finale(client, master, missione_id=m["id"], titolo="Fine", scadenza_s=100)
-    _ok(client.put(f"{M}/{m['id']}/concessioni", json={"bonus": [{"modificatori": [
-        {"bersaglio_tipo": "statistica", "statistica_id": vit, "tipo": "somma", "valore": 1}]}]}, headers=master))
-    _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": id_gruppo(), "missione_id": m["id"], "conosce": True}, headers=master))
-    d = apri(client, master, m["id"], tid=ERIC)
-    chiudi(client, master, d["partecipazione_id"], part(d, d["partecipazione_id"])["finali"][0]["id"])
-    apri(client, master, m["id"])
-    passa(client, master, 30)
-    assert client.delete(f"/api/characters/{ERIC}", headers=master).status_code == 204
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0060")
-    for frase in ("concessioni delle missioni si perdono", "chi conosce di un gruppo si perdono",
-                  "senza missione o senza titolare si perdono"):
-        assert frase in caplog.text, frase
-    with engine.begin() as conn:
-        assert "missione_offerta" not in inspect(conn).get_table_names()
-        assert "secondi_rimasti" in {c["name"] for c in inspect(conn).get_columns("missione_finale")}
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0060"
-    assert verifica(engine) == []
-    with engine.connect() as conn:
-        with Operations.context(MigrationContext.configure(conn)):  # rieseguita: nulla da fare
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []
-    # la scadenza è tornata sull'orologio (fermo a 0 dopo la migrazione): restano 70 secondi
-    p = next(x for x in dettaglio(client, master, m["id"])["partecipazioni"] if x["stato"] == "aperta")
-    assert p["finali"][0]["secondi_rimasti"] == 70 and p["secondi_trascorsi"] == 30

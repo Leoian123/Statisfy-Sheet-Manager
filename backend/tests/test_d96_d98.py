@@ -5,15 +5,13 @@
 - D97: la ricarica (e gli usi spesi) resta al personaggio anche se perde l'abilità, e continua a scorrere.
 - D98: una specializzazione può portare il modificatore sugli usi per ricarica, se il Master la definisce così.
 """
-from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import calcolo, config, rules
+from app import calcolo, rules
 from app import engine as E
 from app import mech as MECH
 from app import modificatori as MOD
@@ -21,8 +19,7 @@ from app import ricariche as RIC
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F
 from app.models import Character, Modificatore, Particolarita, PgAbilita, Ricarica
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config
 from test_d61_d73 import riapprendi, usa
 from test_d81 import applica as applica_status
 from test_d81 import di as istanze_di
@@ -464,100 +461,3 @@ FILE_REVISIONE = "0029_ricariche_d96_d98.py"
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0029").module
-
-
-def _vincolo(conn) -> str:
-    return " ".join(str(next(c["sqltext"] for c in inspect(conn).get_check_constraints("modificatore")
-                             if c["name"] == "ck_modificatore_bersaglio")).split())
-
-
-def test_revision_0029_constants_equal_the_app(client):
-    rev = revisione()
-    from app import models
-    assert rev.revision == "0029"
-    # D112 (revisione 0032) aggiunge in coda due bersagli, `costo` e `intensita_status`: questa revisione conosce gli altri
-    assert rev.BERSAGLI == models._BERSAGLI_MODIFICATORE[:5] == calcolo.BERSAGLI[:5] and rev.USI_RICARICA == calcolo.USI_RICARICA
-    assert models._BERSAGLI_MODIFICATORE[5:] == calcolo.BERSAGLI[5:] == ("costo", "intensita_status", "contributo")  # D113: + `contributo` (0037)
-    assert models._BERSAGLIO_COERENTE.startswith(rev.BERSAGLIO_COERENTE + " OR ")   # la 0032 aggiunge due casi in coda
-    prima = ScriptDirectory.from_config(_config()).get_revision("0025").module
-    assert rev.BERSAGLIO_COERENTE_PRIMA == prima.BERSAGLIO_COERENTE
-    assert rev.SOLO_VOCE in rev.BERSAGLIO_COERENTE_PRIMA and rev.SOLO_VOCE not in rev.BERSAGLIO_COERENTE
-
-
-def test_revision_0029_back_and_forth(client, master):
-    rev = revisione()
-    dardo = dardo_arcano(client, master, UN_GIORNO)
-    d1 = dai(client, master, dardo, grado=10)["id"]
-    doppio = passiva(client, master, "Doppio dardo", [usi_mod(dardo)])["id"]
-    concessa = specializza(client, master, d1, [usi_mod(dardo, 2, "imposta")])["abilita_id"]
-    usa(client, master, d1)                                               # la ricarica scorre, con un uso di due
-    assert ricariche_di() == [(dardo, float(GIORNO), True, 1)]
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    tabella = rev._riflessa(engine.connect(), "ricarica")
-    with engine.begin() as conn:
-        # il vincolo torna quello di prima. D112: il modificatore non è più della specializzazione ma della passiva
-        # che lei concede, quindi resta, come quello di ogni passiva
-        assert rev.solo_voce(conn) and rev.SOLO_VOCE in _vincolo(conn)
-        assert sorted(conn.execute(select(rev.modificatore.c.voce_id, rev.modificatore.c.particolarita_id)
-                                   .where(rev.modificatore.c.bersaglio_tipo == "usi_ricarica")).all()) == \
-            sorted([(doppio, None), (concessa, None)])
-        # la ricarica in corso resta, e per il programma di prima blocca: il conto torna a zero
-        assert conn.execute(select(rev.ricarica.c.secondi, rev.ricarica.c.usi)).all() == [(float(GIORNO), 0)]
-        # un conto di prima di D96: usi contati di una ricarica mai partita
-        conn.execute(tabella.insert().values(pg_id=2, abilita_id=dardo, secondi=0, lunga=True, usi=1))
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    # in avanti: il conto senza ricarica si toglie; la ricarica in corso senza conto vale come usi finiti
-    assert ricariche_di() == [(dardo, float(GIORNO), True, 0)] and ricariche_di(2) == []
-    # D112: gli usi per ricarica restano 2, perché la riga è dell'abilità passiva concessa e non si è persa
-    assert stato(client, master, d1) == (0, GIORNO, 2, 2, 0)
-    assert "manca ancora" in usa(client, master, d1, atteso=422)["detail"]
-    with engine.connect() as conn:
-        assert not rev.solo_voce(conn) and "voce_id" not in _vincolo(conn).split("usi_ricarica")[1]
-    # rieseguita non cambia nulla
-    with engine.begin() as conn:
-        righe = conn.execute(select(rev.modificatore.c.id, rev.modificatore.c.bersaglio_tipo)).all()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.stamp(_config(conn), rev.down_revision)
-    with engine.connect() as conn:
-        command.upgrade(_config(conn), "head")
-    engine.dispose()
-    assert verifica(engine) == [] and ricariche_di() == [(dardo, float(GIORNO), True, 0)]
-    with engine.begin() as conn:
-        assert conn.execute(select(rev.modificatore.c.id, rev.modificatore.c.bersaglio_tipo)).all() == righe
-    # il programma funziona: la specializzazione può di nuovo dichiarare gli usi
-    correggi(client, master, [usi_mod(dardo, 2, "imposta")])
-    dai(client, master, doppio)
-    assert stato(client, master, d1)[2] == 3
-
-
-def test_revision_0029_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    rev = revisione()
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        # all'ultima revisione il vincolo è quello della 0029 più i due casi che la 0032 aggiunge in coda (D112)
-        assert not rev.solo_voce(c) and _vincolo(c).startswith(" ".join(rev.BERSAGLIO_COERENTE.split()) + " OR ")
-    assert verifica(eng) == []
-    assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)
-    with eng.connect() as c:
-        assert rev.solo_voce(c) and _vincolo(c) == " ".join(rev.BERSAGLIO_COERENTE_PRIMA.split())
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)                  # indietro due volte: nulla da fare
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    with eng.connect() as c:
-        assert not rev.solo_voce(c)
-    assert verifica(eng) == []
-    eng.dispose()
-
-

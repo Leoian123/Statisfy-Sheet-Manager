@@ -10,23 +10,20 @@
 - la revisione 0022 avanti e indietro, su un database vuoto, rieseguita."""
 import pytest
 from conftest import ABILITA_PARTENZA
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 
 from app import abilita as AB
-from app import config, rules, titoli
+from app import rules, titoli
 from app import engine as E
 from app import mech as MECH
 from app import pg_abilita as PA
-from app import ricariche as RIC
 from app import tipi_danno as TD
 from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, PgAbilita, Ricarica, UsoAbilita
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from app.models import Abilita, Character, PgAbilita, Ricarica
+from migrations.runner import _config
 from test_engine import base_state, use
 from test_forge import preview
 from test_passo7a import cat, crea, dio, sfera
@@ -569,115 +566,3 @@ def test_a_long_cooldown_goes_through_a_fight_and_stays_on_the_character(client,
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0022").module
-
-
-def test_revision_constants_equal_the_app_seed(client, master):
-    rev = revisione()
-    seme = next(s for s in AB.SEED_MIRACOLI if s["nome"] == rev.SEED_CURA["nome"])
-    assert {k: seme[k] for k in rev.SEED_CURA} == rev.SEED_CURA and seme["dio"] == rev.CHIAVE_DIO_CURA
-    assert (rev.TURNO_SECONDI, rev.POTENZA_C) == (rules.TURNO_SECONDI_SEME, rules.potenza_c())
-    assert rev.RICARICA_ALL_IN == titoli.SEED_RICARICA_ALL_IN and rev.NOME_ALL_IN == titoli.SEED["attiva"]["nome"]
-    with SessionLocal() as db:  # la meccanica che la revisione scrive è quella che il catalogo salva
-        assert AB.mech_da_nomi(db, seme["mech"], "miracolo") == rev.mech_cura() == AB.per_nome(db, "miracolo", "Cura").mech
-
-
-def test_revision_0022_back_and_forth(client, master):
-    rev = revisione()
-    spada = nuova(client, master, "skill", "Spada", mech={**FENDENTE, "cooldown": {"valore": 2, "unita": "turni"}})
-    iaido = nuova(client, master, "skill", "Spada: Iaido", deriva_da_id=spada)
-    s1 = dai(client, master, spada, grado=10)["id"]
-    i1 = dai(client, master, iaido, grado=2)["id"]
-    particolare(client, master, s1, "specializzazioni", BONUS)
-    s2 = riapprendi(client, master, s1)["id"]
-    imposta(client, master, s2, grado=3, pct=20)
-    usa(client, master, s2)                                              # un uso, e la ricarica a turni dell'abilità
-    with SessionLocal() as db:
-        RIC.imposta(db, db.get(Character, 1), iaido, 86400, lunga=True)  # una ricarica lunga
-        uso_id = db.scalar(select(UsoAbilita.id))
-        cura_id = AB.per_nome(db, "miracolo", "Cura").voce_id
-        all_in_id = AB.per_nome(db, "attiva", "All In").voce_id
-        db.commit()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    assert "ricarica" not in set(inspect(engine).get_table_names())
-    assert "potenza_c" not in {c["name"] for c in inspect(engine).get_columns("abilita")}
-    assert {rev.UQ_PG, rev.UQ_NPC} <= {u["name"] for u in inspect(engine).get_unique_constraints("pg_abilita")}
-    with engine.begin() as conn:
-        t = {n: Table(n, MetaData(), autoload_with=conn) for n in ("pg_abilita", "particolarita", "uso_abilita", "uso_nodo",
-                                                                   "abilita", "characters")}
-        pa = t["pg_abilita"]
-        # resta l'istanza più vecchia, con i cicli e gli usi di tutte e il grado di quella che si stava riapprendendo
-        assert conn.execute(select(pa.c.id, pa.c.grado, pa.c.pct, pa.c.cicli_chiusi, pa.c.usi)
-                            .where(pa.c.pg_id == 1, pa.c.abilita_id == spada)).all() == [(s1, 3, 20.0, 1, 1)]
-        assert conn.scalar(select(pa.c.parent_id).where(pa.c.id == i1)) == s1
-        assert conn.scalars(select(t["particolarita"].c.istanza_id)).all() == [s1]
-        assert conn.scalar(select(t["uso_abilita"].c.istanza_id).where(t["uso_abilita"].c.id == uso_id)) == s1
-        assert conn.execute(select(t["uso_nodo"].c.uso_id, t["uso_nodo"].c.istanza_id)).all() == [(uso_id, s1)]
-        # le ricariche tornano sulla plancia, in turni, sull'istanza più vecchia di ogni abilità (revisione 0025)
-        cds = [x for x in conn.scalar(select(t["characters"].c.combat).where(t["characters"].c.id == 1))["cooldowns"]
-               if "istanza_id" in x]
-        assert cds == [{"name": "Spada", "turns": 2, "istanza_id": s1}, {"name": "Spada: Iaido", "turns": 14400, "istanza_id": i1}]
-        ab = t["abilita"]
-        assert conn.scalar(select(ab.c.mech).where(ab.c.voce_id == all_in_id))["cooldown"] == {"valore": 0, "unita": "turni"}
-        assert conn.scalar(select(ab.c.potenza_a).where(ab.c.voce_id == cura_id)) == 50  # «Cura» resta nel catalogo
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        assert (AB.per_id(db, cura_id).potenza_c, AB.per_id(db, cura_id).mech) == (1.0, rev.mech_cura())
-        assert AB.per_id(db, all_in_id).mech["cooldown"] == rev.RICARICA_ALL_IN
-        # le ricariche della plancia sono di nuovo righe, per abilità (D86); quella lunga è tornata come turni (si è perso «lunga»)
-        assert [(r.pg_id, r.abilita_id, r.secondi, r.lunga) for r in db.scalars(select(Ricarica).order_by(Ricarica.abilita_id))] == \
-            [(1, spada, 12.0, False), (1, iaido, 86400.0, False)]
-        # la 0058 toglie dalla plancia i promemoria scritti a mano (D59): nessuno rimane, nemmeno per istanza
-        assert not any("istanza_id" in x for x in db.get(Character, 1).combat.get("cooldowns") or [])
-        quante = [db.scalar(select(func.count()).select_from(x)) for x in (Abilita, PgAbilita, Ricarica)]
-    engine.dispose()
-    with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge e non cambia nulla
-        assert rev.potenza_per_grado(conn) == 0 and rev.cura(conn) is None
-        assert rev.all_in(conn, rev.RICARICA_ALL_IN, {"valore": 0, "unita": "turni"}) is False
-        # (le ricariche dalla plancia non si rieseguono qui: dalla revisione 0025 `ricarica` ha un'altra chiave, D86)
-    with SessionLocal() as db:
-        assert [db.scalar(select(func.count()).select_from(x)) for x in (Abilita, PgAbilita, Ricarica)] == quante
-    # il programma funziona: si torna ai fondamentali di nuovo
-    assert nodo(riapprendi(client, master, s1))["grado"] == 1
-
-
-def test_revision_0022_does_not_touch_a_cooldown_the_master_changed(client, master):
-    rev = revisione()
-    with SessionLocal() as db:
-        all_in = AB.per_nome(db, "attiva", "All In")
-        AB.modifica(db, all_in.voce_id, mech={**all_in.mech, "cooldown": {"valore": 3, "unita": "ore"}})
-        db.commit()
-    engine.dispose()
-    with engine.begin() as conn:
-        assert rev.all_in(conn, rev.RICARICA_ALL_IN, {"valore": 0, "unita": "turni"}) is False   # in avanti
-        assert rev.all_in(conn, {"valore": 0, "unita": "turni"}, rev.RICARICA_ALL_IN) is False   # e indietro
-    with SessionLocal() as db:
-        assert AB.per_nome(db, "attiva", "All In").mech["cooldown"] == {"valore": 3, "unita": "ore"}
-
-
-def test_revision_0022_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert "ricarica" in set(inspect(c).get_table_names())
-        assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
-        assert {"ck_abilita_potenza", "ck_abilita_potenza_c"} <= {x["name"] for x in inspect(c).get_check_constraints("abilita")}
-        # la chiave di `ricarica` è quella di D86 (revisione 0025): portatore e abilità
-        assert {f["name"] for f in inspect(c).get_foreign_keys("ricarica")} == \
-            {"fk_ricarica_pg_id_characters", "fk_ricarica_npc_id_npcs", "fk_ricarica_abilita_id_abilita"}
-        ab, v, d = (Table(n, MetaData(), autoload_with=c) for n in ("abilita", "voce", "dio"))
-        # gli dei nascono con le revisioni: «Cura» c'è già, di Luxor
-        assert c.execute(select(v.c.nome, d.c.chiave, ab.c.potenza_c).join(ab, ab.c.voce_id == v.c.id)
-                         .join(d, d.c.voce_id == ab.c.dio_id).where(ab.c.sottotipo == "miracolo")).all() == [("Cura", "luxor", 1.0)]
-    assert verifica(eng) == []
-    with eng.connect() as c:
-        command.downgrade(_config(c), revisione().down_revision)
-    with eng.connect() as c:
-        assert "ricarica" not in set(inspect(c).get_table_names())
-    eng.dispose()

@@ -7,27 +7,20 @@
 - §8: «alla scadenza applica», scritto sul contratto `def["alla_scadenza"] = {status_id, secondi}`: nel motore la
   definizione si scrive a mano, fuori dagli scontri viene dalle colonne di `status` (fase 2);
 - D114: uno status potenziato resta com'è nato."""
-import logging
 import random
-from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, pool, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from app import abilita as AB_
 from app import catalogo, config, seed, titoli
 from app import engine as E
 from app import modificatori as MOD
 from app import status as ST
 from app import status_istanze as SI
-from app.db import Base, SessionLocal, engine
+from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, Statistica, Status, StatusAllaScadenza
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from app.models import Abilita, Character, StatusAllaScadenza
+from migrations.runner import prepara, verifica
 from app.routers.scontri import pg_combatant, push
 from conftest import status_seed
 from test_d112_b import c, incantesimo, lancia, morde, per_motore, scontro
@@ -636,16 +629,6 @@ def test_the_status_editor_writes_reads_and_checks_alla_scadenza(client, master)
 
 # ---------------------------------------------------------------- la revisione 0039 e il seed
 
-def rev39():
-    return ScriptDirectory.from_config(_config()).get_revision("0039").module
-
-
-def giu(a: str = "0038") -> None:
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), a)
-    engine.dispose()
-
 
 def su() -> None:
     engine.dispose()
@@ -702,106 +685,3 @@ def test_the_seed_catalog_of_re_dei_giochi(client):
     assert (sfortuna["polarita"], sfortuna["stack_max"], sfortuna["durata_suggerita_s"], sfortuna["dispellabile"]) == (
         "cattivo", 1, 86400, False)
     assert sfortuna["alla_scadenza"] is None
-
-
-def test_revision_0039_constants_are_the_seed_before_and_after():
-    rev, r18 = rev39(), ScriptDirectory.from_config(_config()).get_revision("0018").module
-    assert (rev.revision, rev.down_revision) == ("0039", "0038")
-    assert (rev.PRIMA["passiva"], rev.PRIMA["attiva"], rev.PRIMA["status"]) == (
-        r18.SEED_PASSIVA["descrizione"], r18.SEED_ATTIVA["descrizione"], r18.SEED_STATUS["descrizione"])
-    assert (rev.DIVISORE_R, rev.DIVISORE_A, rev.FLAG_AVVISO) == (r18.SEED_PASSIVA["divisore"], r18.SEED_STATUS["divisore"],
-                                                                 r18.FLAG_AVVISO)
-    s = titoli.SEED
-    assert (rev.DOPO["passiva"], rev.DOPO["attiva"], rev.DOPO["status"]) == (
-        s["passiva"]["descrizione"], s["attiva"]["descrizione"], s["status"]["descrizione"])
-    sf = s["sfortuna"]
-    assert {k: rev.SFORTUNA[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "dispellabile", "descrizione")} == \
-        {k: sf[k] for k in ("nome", "polarita", "stack_max", "durata_suggerita_s", "dispellabile", "descrizione")}
-    assert tuple((r["parametro"], r["valore"]) for r in sf["modificatori"]) == rev.SFORTUNA["righe"]
-    assert tuple((r["parametro"], r["valore"]) for r in s["status"]["modificatori"]) == rev.RIGHE_A
-    assert [(r["parametro"], r["valore"]) for r in s["passiva"]["modificatori"]] == [("fattore", rev.FATTORE_R)]
-    assert s["titolo"]["statistiche"] == [{"valore": rev.FORTUNA_TITOLO, "vincolata": True}]
-    assert (rev.SECONDI_SFORTUNA, rev.RICARICA_ALL_IN, rev.TURNI_ALL_IN) == (
-        titoli.SEED_SECONDI_SFORTUNA, titoli.SEED_RICARICA_ALL_IN, titoli.SEED_TURNI_ALL_IN)
-    assert rev.norm("  Sfòrtuna  ") == catalogo.norm("  Sfòrtuna  ")
-    testo = Path(rev.__file__).read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-
-
-def test_revision_0039_back_and_forth_and_idempotent(client, master):
-    """Indietro: com'era il seed di prima (righe sul Bonus Fortuna, il flag, nessuna Sfortuna, nessuna Fortuna +10, le
-    colonne via). Avanti: lo stesso catalogo del seed. Rieseguita: nulla da fare."""
-    with SessionLocal() as db:
-        dal_seed = catalogo_rdg(db)
-    giu()
-    md = MetaData()
-    voce, mod_ = Table("voce", md, autoload_with=engine), Table("modificatore", md, autoload_with=engine)
-    flag, fs = Table("voce_flag", md, autoload_with=engine), Table("fonte_statistica", md, autoload_with=engine)
-    assert "alla_scadenza_status_id" not in {c["name"] for c in inspect(engine).get_columns("status")}
-    with engine.connect() as c:
-        def vid(tipo, nome, sottotipo=""):
-            return c.scalar(select(voce.c.id).where(voce.c.tipo == tipo, voce.c.sottotipo == sottotipo, voce.c.nome == nome))
-        R, A, T = vid("abilita", "Re dei Giochi", "passiva"), vid("status", "All In"), vid("titolo", "Re dei Giochi")
-        righe = lambda v: c.execute(select(mod_.c.bersaglio_tipo, mod_.c.derivata, mod_.c.parametro, mod_.c.tipo,  # noqa: E731
-                                           mod_.c.valore).where(mod_.c.voce_id == v)).all()
-        assert righe(R) == [("derivata", "bonusFortuna", "divisore", "imposta", 50.0)]
-        assert righe(A) == [("derivata", "bonusFortuna", "divisore", "imposta", 1.0)]
-        assert c.scalar(select(flag.c.flag).where(flag.c.voce_id == A)) == "avvisa_scadenza"
-        assert vid("status", "Sfortuna") is None
-        assert c.scalar(select(func.count()).select_from(fs).where(fs.c.fonte_id == T)) == 0
-        assert c.scalar(select(voce.c.descrizione).where(voce.c.id == R)) == rev39().PRIMA["passiva"]
-    su()
-    with SessionLocal() as db:
-        assert catalogo_rdg(db) == dal_seed
-    engine.dispose()
-    with engine.begin() as c:
-        esito = rev39().trasforma(c)
-    assert [esito[k] for k in ("passiva", "titolo", "attiva", "status", "sfortuna")] == [None] * 5
-    with SessionLocal() as db:
-        assert catalogo_rdg(db) == dal_seed
-
-
-def test_revision_0039_with_a_missing_piece_leaves_it_and_says_so(client, master, caplog):
-    """La passiva non la concede più nessuno: la passiva, il titolo e l'attiva restano come sono (il registro lo dice);
-    lo status «All In» si trova da solo e si converte, con la sua «Sfortuna»."""
-    giu()
-    md = MetaData()
-    voce, conc = Table("voce", md, autoload_with=engine), Table("concessione", md, autoload_with=engine)
-    with engine.begin() as c:
-        R = c.scalar(select(voce.c.id).where(voce.c.tipo == "abilita", voce.c.sottotipo == "passiva",
-                                             voce.c.nome == "Re dei Giochi"))
-        c.execute(conc.delete().where(conc.c.oggetto_id == R))
-    with caplog.at_level(logging.INFO, logger="alembic.runtime.migration"):
-        su()
-    assert "nessuno la concede" in caplog.text and "non c'è: quel pezzo non si tocca" in caplog.text
-    with SessionLocal() as db:
-        [r] = MOD.di_voci(db, [R])[R]
-        assert (r["bersaglio_tipo"], r["derivata"], r["valore"]) == ("derivata", "bonusFortuna", 50)
-        assert db.get(Abilita, R).voce.descrizione == rev39().PRIMA["passiva"]
-        t = next(t for t in titoli.definizioni(db) if t["nome"] == "Re dei Giochi")
-        assert t["statistiche"] == []
-        attiva = AB_.per_nome(db, "attiva", "All In")
-        assert attiva.voce.descrizione == rev39().PRIMA["attiva"]
-        d = next(d for d in ST.definizioni(db) if d["nome"] == "All In")
-        assert d["alla_scadenza"]["nome"] == "Sfortuna" and "avvisa_scadenza" not in d["flags"]
-
-
-def test_an_empty_db_from_the_revisions_and_one_from_the_seed_have_the_same_re_dei_giochi(tmp_path):
-    """Un DB nuovo dalle revisioni (la 0018 scrive «Re dei Giochi» com'era, la 0039 lo porta a §7.5, facendo nascere la
-    Fortuna che ancora non c'è) e uno dai modelli con il seed: lo stesso catalogo."""
-    url = f"sqlite:///{(tmp_path / 'dalle_revisioni.db').as_posix()}"
-    assert prepara(url, copia=False)["a"] == ultima_revisione()
-    dalle_revisioni = create_engine(url, poolclass=pool.NullPool)
-    dal_seed = create_engine(f"sqlite:///{(tmp_path / 'dal_seed.db').as_posix()}", poolclass=pool.NullPool)
-    try:
-        assert verifica(dalle_revisioni) == []
-        Base.metadata.create_all(dal_seed)
-        with Session(dalle_revisioni) as a, Session(dal_seed) as b:
-            seed.seed(b)
-            assert catalogo_rdg(a) == catalogo_rdg(b)
-            [f] = catalogo.con_flag(a, "statistica", "fortuna")
-            assert a.get(Statistica, f).codice == "LCK" and a.get(Statistica, f).voce.nome == "Fortuna"
-    finally:
-        dalle_revisioni.dispose()
-        dal_seed.dispose()

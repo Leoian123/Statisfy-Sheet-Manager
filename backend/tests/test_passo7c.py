@@ -12,10 +12,9 @@
 - la revisione 0015, avanti e indietro."""
 import pytest
 
-from alembic import command
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 
-from app import abilita, config, rules
+from app import abilita, rules
 from app import engine as E
 from app import pg_abilita as PA
 from app import tipi_danno as TD
@@ -23,8 +22,8 @@ from app import uso as USO
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Abilita, Character, Npc, PgAbilita, RollNodo, StatusIstanza, UsoAbilita, UsoNodo
-from conftest import dai_abilita, login
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from conftest import dai_abilita
+from migrations.runner import prepara
 from test_passo7a import cat, crea, modifica, sfera, una
 from test_passo7b import conosciute, dai, imposta, nodo, nuova, particolare
 from test_scontri import start as _start
@@ -642,70 +641,6 @@ def test_forge_no_longer_blocks_or_forces_on_missing_spheres(client, master):
 
 
 # ---------------------------------------------------------------- la revisione 0015
-
-def tabelle() -> set[str]:
-    with engine.connect() as conn:
-        return set(inspect(conn).get_table_names())
-
-
-def colonne(tabella: str) -> set[str]:
-    with engine.connect() as conn:
-        return {c["name"] for c in inspect(conn).get_columns(tabella)}
-
-
-def test_revision_0015_back_and_forth_keeps_origins_and_mechanics(client, master):
-    c = cat(client, master)
-    dardo = crea(client, master, tipo="incantesimo", nome="Saetta Arcana", mech=DARDO, sfere=[sfera(c, "Vis")], livello_lancio=4)["id"]
-    eco = crea(client, master, tipo="incantesimo", nome="Eco", mech=M(
-        EFF("danno", F("fissa", min=3), evento="dopo_abilita", trig={"abilita": "Saetta Arcana"}),
-        EFF("stat_mod", lato="se", stat="STR", valore=10, turni=2),
-        EFF("evoca", F("intervallo", min=5, max=9), lato="se", nome="Famiglio", hp=50, turni=3), etichette=["Vis"],
-        fusione=["Saetta Arcana", "Attacco"], durata={"tipo": "mantenuto"}))["id"]
-    veleno = dai_abilita(client, master, 1, "Morso Velenoso", AVVELENA_ALLEATO)["istanza_id"]
-    sc = start(client, master, pg_ids=(1, 2))
-    azione(client, master, sc, f"ist:{veleno}", bersagli=["p2"])
-    with SessionLocal() as db:
-        salvata = db.get(Abilita, eco).mech
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0014")
-    engine.dispose()
-    assert not TABELLE & tabelle()
-    assert "origine_abilita" in colonne("status_istanza") and "origine_pg_abilita_id" not in colonne("status_istanza")
-    assert not {"livello_lancio", "efficacia"} & colonne("abilita")
-    from sqlalchemy import MetaData, Table
-    with engine.connect() as conn:
-        md = MetaData()
-        si = Table("status_istanza", md, autoload_with=conn)
-        ab = Table("abilita", md, autoload_with=conn)
-        # per il programma di prima: il nome dell'abilità torna un testo, e le meccaniche tornano con nomi e codici
-        assert conn.execute(select(si.c.origine_abilita).where(si.c.pg_id == 2)).scalar() == "Morso Velenoso"
-        prima = conn.execute(select(ab.c.mech).where(ab.c.voce_id == eco)).scalar()
-        assert prima["costi"][0]["risorsa"] == "MP" and prima["etichette"] == ["Vis"]
-        assert prima["effetti"][0]["trigger"]["abilita"] == "Saetta Arcana" and prima["fusione"] == ["Saetta Arcana", "Attacco"]
-        assert (prima["effetti"][1]["azione"]["stat"], prima["effetti"][2]["azione"]["nome"]) == ("STR", "Famiglio")
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0014", ultima_revisione()) and verifica(engine) == []
-    assert TABELLE <= tabelle()
-    with SessionLocal() as db:
-        assert db.get(Abilita, eco).mech == salvata                 # la revisione le riporta ai riferimenti, identiche
-        assert abilita.solo_riferimenti(db.get(Abilita, eco).mech) == []
-        assert db.get(Abilita, dardo).livello_lancio is None        # colonna nuova: il valore di prima si è perso tornando indietro
-        [r] = db.scalars(select(StatusIstanza).where(StatusIstanza.pg_id == 2)).all()
-        # il nome scritto dal programma di prima non è un'istanza: non c'è nulla a cui collegarlo
-        assert (r.veicolo, r.origine_pg_abilita_id) == ("abilita", None)
-        assert db.scalar(select(func.count()).select_from(UsoAbilita)) == 0
-    with engine.connect() as conn:
-        fk = {f["name"]: f for f in inspect(conn).get_foreign_keys("status_istanza")}
-        assert fk["fk_status_istanza_origine_pg_abilita_id_pg_abilita"]["options"].get("ondelete") == "SET NULL"
-    engine.dispose()
-    # eseguita due volte non cambia nulla
-    from alembic.script import ScriptDirectory
-    rev = ScriptDirectory.from_config(_config()).get_revision("0015").module
-    with engine.begin() as conn:
-        assert rev.traduci_meccaniche(conn)["cambiate"] == 0
-    engine.dispose()
 
 
 def test_engine_keys_abilities_by_id_not_by_name():

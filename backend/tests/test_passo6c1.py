@@ -9,17 +9,14 @@ dei passi 4–6 (docs/migrazione/DECISIONI.md, docs/migrazione/archivio/PASSO6C1
 import random
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, func, insert, inspect, select, update
+from sqlalchemy import func, select
 
-from app import catalogo, config, dei, engine as E, mech as MECH, risorse, rules, sfere, statistiche, status, tempo
-from app import status_istanze as SI
+from app import catalogo, dei, engine as E, mech as MECH, risorse, rules, sfere, statistiche, status, tempo
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
-from app.models import Character, Dio, Dominio, Npc, PgRisorsa, PgStatistica, Risorsa, Sfera, Status, StatusIstanza, Voce
-from conftest import CONTESTI_FINTI, con_risorse, dai_abilita, pre_alembic, senza_id_risorse, status_per_nome, status_seed, senza_titoli_di_esempio
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from app.models import Character, Dio, Dominio, Npc, PgRisorsa, Risorsa, Status, StatusIstanza, Voce
+from conftest import CONTESTI_FINTI, con_risorse, dai_abilita, status_seed
 
 TIPI_DI_SEMPRE = ["fisico", "magico", "puro", "Ignis", "Aqua", "Terra", "Ventus", "Mens", "Anima", "Vis", "Vita",
                   "Spatium", "Tempus", "Luce", "Ombra", "Sole", "Natura", "Forgia", "Morte", "Tempesta", "Sussurro",
@@ -312,146 +309,6 @@ def test_end_turn_on_the_sheet_still_wears_cooldowns_by_one(client, master, p1):
 
 
 # ================================================================ D40 e D41: la revisione 0010
-
-def colonne(nome):
-    return {c["name"] for c in inspect(engine).get_columns(nome)}
-
-
-def controlla_0010(db):
-    assert not {"analoga_id", "opposta_id", "tipo_danno"} & colonne("sfera")
-    assert {"tipo_danno_sistema", "tipo_danno_voce_id"} <= colonne("status") and "tipo_danno" not in colonne("status")
-    assert "tipo_danno_voce_id" in colonne("status_istanza") and "aspetto" in colonne("risorsa")
-    domini = list(db.scalars(select(Dominio).order_by(Dominio.voce_id)))
-    # D340 (revisione 0073): più il Maleficium, il dominio senza dio
-    assert [(d.voce.nome, d.voce.tipo, d.voce.stato) for d in domini] == [(n, "dominio", "definita") for n in [*DOMINI_D152, "Maleficium"]]
-    per_nome = {d.voce.nome: d.voce_id for d in domini}
-    # D152 (0047): ogni dio ha il suo dominio; quelli dei figli derivano da Luce e da Ombra
-    assert [(g.chiave, g.dominio_rif.voce.nome, g.dominio_rif.genitore_id) for g in db.scalars(select(Dio).order_by(Dio.voce_id))] == [
-        ("luxor", "Luce", None), ("solaria", "Sole", per_nome["Luce"]), ("verdania", "Natura", per_nome["Luce"]),
-        ("ferrum", "Forgia", per_nome["Luce"]), ("umbranis", "Ombra", None), ("morteus", "Morte", per_nome["Ombra"]),
-        ("tempestus", "Tempesta", per_nome["Ombra"]), ("venenum", "Sussurro", per_nome["Ombra"])]
-    ignis = db.scalar(select(Sfera.voce_id).where(Sfera.codice == "Ignis"))
-    st = {s.voce.nome: s for s in db.scalars(select(Status))}
-    assert (st["Veleno"].tipo_danno_sistema, st["Veleno"].tipo_danno_voce_id) == (None, st["Veleno"].voce_id)
-    assert (st["Bruciatura"].tipo_danno_sistema, st["Bruciatura"].tipo_danno_voce_id) == (None, ignis)
-    assert (st["Sanguinamento"].tipo_danno_sistema, st["Sanguinamento"].tipo_danno_voce_id) == ("fisico", None)
-    # più «Spine», a cui la revisione 0044 dà il tipo di partenza del danno riflesso (D128)
-    assert (st["Spine"].tipo_danno_sistema, st["Spine"].tipo_danno_voce_id) == ("fisico", None)
-    # più «Maledizione», il cui danno è del Maleficium (D341, revisione 0073)
-    assert sum(1 for s in st.values() if s.tipo_danno_sistema or s.tipo_danno_voce_id) == 4 + 1
-    assert [r.aspetto for r in db.scalars(select(Risorsa).order_by(Risorsa.voce_id))] == ["barra"] * 4
-    assert TD.scelte(status.tipi_danno(db)) == TIPI_DI_OGGI
-
-
-def test_revision_on_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [senza_id_risorse(get(client, master, i)) for i in (1, 2, 3)]
-    meta = client.get("/api/forge/meta", headers=master).json()
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_0010(db)
-    engine.dispose()
-    # nessun valore dei personaggi cambia, e la Forgia riceve gli stessi elenchi (dei con il loro dominio, tipi di danno)
-    assert [senza_id_risorse(get(client, master, i)) for i in (1, 2, 3)] == prima
-    dopo = client.get("/api/forge/meta", headers=master).json()
-    assert dopo["gods"] == meta["gods"] and dopo["spheres"] == meta["spheres"]
-    assert dopo["mech"]["damage_types"] == meta["mech"]["damage_types"] == TIPI_DI_OGGI
-    assert status_per_nome(dopo["mech"]["status"]) == status_per_nome(meta["mech"]["status"])  # D356: gli id rinascono
-
-
-def a_0009():
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0009")
-    engine.dispose()
-
-
-@pytest.mark.usefixtures("senza_maledizioni")  # D341: conta gli status addosso a Kelvin
-def test_revision_on_a_0009_db_turns_names_into_references_and_back(client, master):
-    """Su un DB alla 0009 con status addosso: il nome di un tipo di danno scritto in `chiave` diventa l'id della sua
-    voce; una statistica di combattimento e un tipo di sistema restano dove sono. Tornando indietro tornano i nomi."""
-    with SessionLocal() as db:
-        k = db.get(Character, 1)
-        ids = {n: status.id_di(db, n) for n in ("Resistente", "Vulnerabile", "Modifica", "Veleno", "Sanguinamento")}
-        ignis, luce = sfere.per_codice(db, "Ignis").voce_id, next(d["id"] for d in dei.domini(db) if d["nome"] == "Luce")
-        SI.applica(db, k, ids["Resistente"], valore=40, tipo_danno_voce_id=ignis)
-        SI.applica(db, k, ids["Vulnerabile"], valore=20, tipo_danno_voce_id=luce)
-        SI.applica(db, k, ids["Veleno"], valore=5, tipo_danno_voce_id=ids["Veleno"])
-        SI.applica(db, k, ids["Sanguinamento"], valore=3, chiave="fisico")
-        SI.applica(db, k, ids["Modifica"], valore=10, chiave="precisione", etichetta="Modifica: precisione")
-        SI.applica(db, k, ids["Resistente"], valore=10)  # a tutti i tipi: nessun riferimento
-        db.commit()
-        vis = sfere.per_codice(db, "Vis").voce_id
-    prima = [(x["nome"], x["chiave"], x["tipo_danno"]) for x in get(client, master, 1)["status"]]
-    assert prima == [("Resistente", "Ignis", f"voce:{ignis}"), ("Vulnerabile", "Luce", f"voce:{luce}"),
-                     ("Veleno", "Veleno", f"voce:{ids['Veleno']}"), ("Sanguinamento", "fisico", "fisico"),
-                     ("Modifica: precisione", "precisione", None), ("Resistente", "", None)]
-    a_0009()
-    assert {"analoga_id", "opposta_id", "tipo_danno"} <= colonne("sfera") and "tipo_danno" in colonne("status")
-    assert "tipo_danno_voce_id" not in colonne("status_istanza") and "aspetto" not in colonne("risorsa")
-    assert "dominio" not in inspect(engine).get_table_names() and "dominio_id" not in colonne("dio")
-    with engine.connect() as c:
-        si, sf, stt = (Table(n, MetaData(), autoload_with=c) for n in ("status_istanza", "sfera", "status"))
-        assert [r.chiave for r in c.execute(select(si.c.chiave).order_by(si.c.id))] == ["Ignis", "Luce", "Veleno", "fisico", "precisione", None]
-        assert all(r.tipo_danno == r.codice and r.analoga_id is None for r in c.execute(select(sf)))
-        assert sorted(t for t, in c.execute(select(stt.c.tipo_danno).where(stt.c.tipo_danno.is_not(None)))) == ["Ignis", "Veleno", "fisico"]
-        # una «Modifica» su una statistica che si chiama come una sfera non è un tipo di danno: resta com'è
-        c.execute(insert(si).values(status_id=ids["Modifica"], pg_id=2, stack=1, valore=5, chiave="Vis", applicata_at=""))
-        c.commit()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0009" and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_0010(db)
-        righe = [(r.chiave, r.tipo_danno_voce_id) for r in db.scalars(select(StatusIstanza).order_by(StatusIstanza.id))]
-        assert righe == [(None, ignis), (None, luce), (None, ids["Veleno"]), ("fisico", None), ("precisione", None),
-                         (None, None), ("Vis", None)] and vis != ignis
-    engine.dispose()
-    assert [(x["nome"], x["chiave"], x["tipo_danno"]) for x in get(client, master, 1)["status"]] == prima
-    # rieseguire la trasformazione non cambia nulla
-    rev = __import__("alembic.script", fromlist=["ScriptDirectory"]).ScriptDirectory.from_config(_config()).get_revision("0010").module
-    with engine.begin() as c:
-        assert rev.semina_domini(c) == {"domini": 0, "dei": 0} and rev.trasforma_istanze(c) == 0
-    engine.dispose()
-
-
-def test_revision_stops_if_a_sphere_has_an_analogue_or_a_damage_type_of_its_own(client, master):
-    """D40: le colonne si tolgono solo se vuote. Se non lo sono la migrazione si ferma e nulla cambia."""
-    for cambia, messaggio in (({"analoga_id": 0}, "analoga o opposta"), ({"opposta_id": 0}, "analoga o opposta"),
-                              ({"tipo_danno": "Lava"}, "tipo di danno suo")):
-        a_0009()
-        with engine.connect() as c:
-            sf = Table("sfera", MetaData(), autoload_with=c)
-            ignis, aqua = (c.scalar(select(sf.c.voce_id).where(sf.c.codice == k)) for k in ("Ignis", "Aqua"))
-            c.execute(update(sf).where(sf.c.voce_id == ignis).values({k: (aqua if v == 0 else v) for k, v in cambia.items()}))
-            c.commit()
-        engine.dispose()
-        with pytest.raises(Exception, match=messaggio):
-            prepara(config.DATABASE_URL, copia=False)
-        engine.dispose()
-        with engine.connect() as c:  # nulla è cambiato: ancora alla 0009, con le colonne e senza la tabella dei domini
-            sf = Table("sfera", MetaData(), autoload_with=c)
-            assert {"analoga_id", "opposta_id", "tipo_danno"} <= set(sf.c.keys()) and "dominio" not in inspect(c).get_table_names()
-            c.execute(update(sf).where(sf.c.voce_id == ignis).values(analoga_id=None, opposta_id=None, tipo_danno="Ignis"))
-            c.commit()
-        engine.dispose()
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0009" and verifica(engine) == []
-
-
-def test_revision_stops_on_a_status_damage_type_that_does_not_exist(client, master):
-    a_0009()
-    with engine.connect() as c:
-        st = Table("status", MetaData(), autoload_with=c)
-        c.execute(update(st).where(st.c.tipo_danno == "fisico").values(tipo_danno="Acido"))
-        c.commit()
-    engine.dispose()
-    with pytest.raises(Exception, match="Acido"):
-        prepara(config.DATABASE_URL, copia=False)
-    engine.dispose()
-    assert "tipo_danno" in colonne("status") and "dominio" not in inspect(engine).get_table_names()
-    engine.dispose()
 
 
 def test_database_enforces_the_new_shapes(client):

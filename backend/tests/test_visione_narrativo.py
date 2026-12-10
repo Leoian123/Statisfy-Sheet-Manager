@@ -2,18 +2,14 @@
 relazioni fra regni sono dati della visione, sì/no. Il Master li rivela o li nega con una riga (anche a
 un'organizzazione); chi ne è parte e il grado di partenza li dice il modulo del dato; si guarda con un PG, niente
 unione (D371)."""
-import logging
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, insert, inspect, select, update
+from sqlalchemy import select, update
 
-from app import config
 from app import visione as V
-from app.db import SessionLocal, engine
-from app.models import Character, Legame, Missione, RegnoRelazione, SegretoLegame, User, Visione
+from app.db import SessionLocal
+from app.models import Character, Legame, Missione, RegnoRelazione, User, Visione
 from conftest import id_gruppo, id_regno, login, tipo_legame
-from migrations.runner import _config, prepara, verifica
 
 KELVIN, ERIC = 1, 2
 M, R, L = "/api/missioni", "/api/regni", "/api/legami"
@@ -122,45 +118,3 @@ def test_relazioni_fra_regni_per_pg(client, master, p1):
         V.rivela(db, e, x, "", V.NULLA)  # una pubblica, negata a lui
         assert V.grado(db, e, x) == V.NULLA
         db.rollback()
-
-
-def test_revisione_0083_avanti_e_indietro(client, master, caplog):
-    n = _npc(client, master)
-    lid = _ok(client.post(L, json={"tipo_id": tipo_legame("amicizia"), "da": f"png:{n}", "a": f"pg:{KELVIN}", "visibilita": "alcuni",
-                                   "visibile_a": [ERIC]}, headers=master), 201)["id"]
-    sid = _ok(client.post(f"{L}/segreti", json={"legame_id": lid, "nota": "vero", "rivelato_a": [KELVIN]},
-                          headers=master), 201)["id"]
-    m = _missione(client, master)
-    _ok(client.put(f"{M}/conoscenza", json={"pg_id": KELVIN, "missione_id": m["id"], "conosce": False}, headers=master))
-    _ok(client.put(f"{M}/conoscenza", json={"gruppo_id": id_gruppo(), "missione_id": m["id"], "conosce": True},
-                   headers=master))
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0082")
-    with engine.begin() as conn:
-        assert "missione_conoscenza" in inspect(conn).get_table_names()
-        leg = Table("legami", MetaData(), autoload_with=conn)
-        seg = Table("segreti_legami", MetaData(), autoload_with=conn)
-        mc = Table("missione_conoscenza", MetaData(), autoload_with=conn)
-        assert conn.execute(select(leg.c.visibilita, leg.c.visibile_a).where(leg.c.id == lid)).one() == ("alcuni", [ERIC])
-        assert conn.scalar(select(seg.c.rivelato_a).where(seg.c.id == sid)) == [KELVIN]
-        assert {(r.pg_id, r.regno_id, r.conosce) for r in conn.execute(select(mc).where(mc.c.missione_id == m["id"]))} == {(KELVIN, None, False),
-                                                                                       (None, id_gruppo(), True)}
-        # il programma di prima scrive un'altra rivelazione, anche con un id che non c'è più
-        conn.execute(update(leg).where(leg.c.id == lid).values(visibile_a=[ERIC, KELVIN, 999]))
-        conn.execute(insert(mc).values(pg_id=ERIC, missione_id=m["id"], conosce=True))
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0082"
-    assert verifica(engine) == []
-    with engine.connect() as conn:
-        t = set(inspect(conn).get_table_names())
-        assert "missione_conoscenza" not in t
-        assert not {"visibilita", "visibile_a"} & {c["name"] for c in inspect(conn).get_columns("legami")}
-    with SessionLocal() as db:
-        righe = {(r.pg_id, r.regno_id, r.di_legame_id, r.di_segreto_id, r.di_missione_id, r.grado)
-                 for r in db.scalars(select(Visione))}
-        assert righe >= {(ERIC, None, lid, None, None, V.ESATTO), (KELVIN, None, lid, None, None, V.ESATTO),
-                         (KELVIN, None, None, sid, None, V.ESATTO), (KELVIN, None, None, None, m["id"], V.NULLA),
-                         (None, id_gruppo(), None, None, m["id"], V.ESATTO), (ERIC, None, None, None, m["id"], V.ESATTO)}
-        assert db.get(SegretoLegame, sid) is not None

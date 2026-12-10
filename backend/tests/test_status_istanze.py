@@ -7,17 +7,15 @@ le regole di uno scontro; gli status che restano addosso dopo la chiusura; le du
 dentro e fuori dal combattimento (6 secondi = 1 turno) e i perenni che non scadono; le creature di un incontro come
 esemplari con PV e status; la richiesta di combinazione fuori da uno scontro."""
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import config, creature, engine as E, risorse, status, tempo
+from app import creature, engine as E, risorse, status, tempo
 from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import Character, Creatura, CreaturaIstanza, Npc, PgRisorsa, Scontro, StatusIstanza, Ticket, User, Voce
-from conftest import BESTIARIO_SEED, chiave, pre_alembic, senza_gilda_e_reputazione as SGR, senza_id_regni, senza_titoli_di_esempio
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from conftest import BESTIARIO_SEED, chiave
 from test_scontri import give, start
 from test_status import applica, regola, sid
 
@@ -80,81 +78,7 @@ def passa(client, master, secondi, ids=(1,), contesto="fuori"):
     return r.json()["personaggi"]
 
 
-def righe_risorsa(c):
-    t = Table("pg_risorsa", MetaData(), autoload_with=c)
-    return c.execute(select(t.c.id, t.c.pg_id, t.c.npc_id, t.c.risorsa_id, t.c.attuale).order_by(t.c.id)).all()
-
-
-def sql_di(c, tabella: str) -> str:
-    master = Table("sqlite_master", MetaData(), autoload_with=c)
-    return c.scalar(select(master.c.sql).where(master.c.name == tabella))
-
-
 # ---------------------------------------------------------------- revisione 0009
-
-def test_revision_on_a_pre_alembic_db_adds_empty_tables(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [scheda(client, master, i) for i in (1, 2)]
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    assert not set(TABELLE + ("pg_risorsa",)) & set(inspect(engine).get_table_names())
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
-    with engine.connect() as c:
-        for t in TABELLE:  # nessun dato da trasformare: nascono vuote
-            assert c.scalar(select(func.count()).select_from(Table(t, MetaData(), autoload_with=c))) == 0
-        assert len(righe_risorsa(c)) > 0
-    dopo = [scheda(client, master, i) for i in (1, 2)]
-    def senza_id(c: dict) -> dict:  # gli id del catalogo rinascono: anche quelli delle statistiche nei contributi (D113)
-        c = SGR(senza_id_regni(c))  # D291, D298: i regni rinascono con id nuovi (0067); D330, D333: le gilde no (0071)
-        return {**c, "risorse": None, "derived": [{**d, "contributi": [{k: v for k, v in t.items() if k != "statistica_id"}
-                                                                       for t in d.get("contributi") or []]}
-                                                  for d in c["derived"]]}
-    assert [senza_id(d) for d in dopo] == [senza_id(p) for p in prima]
-    assert all(d["status"] == [] for d in dopo)
-
-
-def test_revision_on_a_0008_db_keeps_every_resource_row(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [scheda(client, master, i) for i in (1, 2)]
-    sc = start(client, master)  # un esemplare di creatura con i suoi PV: tornando indietro non ha più un posto
-    chiudi(client, master, sc)
-    engine.dispose()
-    with engine.connect() as c:
-        con_creature = righe_risorsa(c)
-        t = Table("pg_risorsa", MetaData(), autoload_with=c)
-        assert c.scalar(select(func.count()).select_from(t).where(t.c.creatura_id.is_not(None))) == 2
-        command.downgrade(_config(c), "0008")
-    engine.dispose()
-    assert not set(TABELLE) & set(inspect(engine).get_table_names())
-    with engine.connect() as c:
-        alla_0008 = righe_risorsa(c)
-        assert "creatura_id" not in sql_di(c, "pg_risorsa") and "(pg_id IS NULL) <> (npc_id IS NULL)" in sql_di(c, "pg_risorsa")
-    assert alla_0008 == [r for r in con_creature if r.pg_id is not None or r.npc_id is not None] and len(alla_0008) > 0
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0008" and verifica(engine) == []
-    with engine.connect() as c:
-        assert righe_risorsa(c) == alla_0008  # la tabella è stata ricostruita: le righe sono le stesse
-        assert "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1" in sql_di(c, "pg_risorsa")
-        assert "(pg_id IS NOT NULL) + (npc_id IS NOT NULL) + (creatura_id IS NOT NULL) = 1" in sql_di(c, "status_istanza")
-    engine.dispose()
-    assert [SGR(senza_id_regni(scheda(client, master, i))) for i in (1, 2)] == [SGR(senza_id_regni(p)) for p in prima]
-
-
-@pytest.mark.storico  # scende fino alla 0008 e risale: una prova delle revisioni congelate (tests/conftest.py)
-def test_closed_fights_are_frozen_snapshots(client, master):
-    """Uno scontro chiuso è un'istantanea (D4): riaprire il programma o farlo ripartire non lo tocca."""
-    give(client, master, 1, "Tossina", applica("Veleno", valore=5, turni=3))
-    sc = chiudi(client, master, azione(client, master, start(client, master), "Tossina"))
-    with SessionLocal() as db:
-        prima = db.get(Scontro, sc["id"]).state
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0008")
-    engine.dispose()
-    prepara(config.DATABASE_URL, copia=False)
-    with SessionLocal() as db:
-        assert db.get(Scontro, sc["id"]).state == prima
-        assert [x["nome"] for x in prima["combattenti"]["n1"]["status"]] == ["Veleno"]
 
 
 # ---------------------------------------------------------------- portatori e vincoli
@@ -436,40 +360,6 @@ def test_a_stale_fight_version_writes_nothing_on_the_bearers(client, master):
     assert r.status_code == 409
     with SessionLocal() as db:
         assert db.scalar(select(func.count()).select_from(StatusIstanza)) == 1
-
-
-def test_a_fight_left_open_before_the_revision_still_works(client, master):
-    """D4 chiede di chiudere gli scontri prima della revisione. Se uno resta aperto, il suo stato è quello di prima:
-    status in turni e senza riga salvata, creature senza esemplare. Deve continuare a funzionare."""
-    from sqlalchemy import delete
-    from sqlalchemy.orm.attributes import flag_modified
-    give(client, master, 1, "Autoveleno", M(EFF("status_applica", lato="se", status="Veleno", turni=2), mp=0))
-    give(client, master, 1, "Tossina", applica("Veleno", valore=5, turni=2))
-    sc = azione(client, master, azione(client, master, start(client, master), "Autoveleno", "p1"), "Tossina", "n1")
-    with SessionLocal() as db:  # riporta lo stato e le tabelle a com'erano con il programma di prima
-        s = db.get(Scontro, sc["id"])
-        stato = s.state
-        for cb in stato["combattenti"].values():
-            cb.pop("creatura_id", None)
-            for st in cb["status"]:
-                st.pop("durata_s"), st.pop("istanza")
-        flag_modified(s, "state")
-        s.history = []
-        db.execute(delete(StatusIstanza))
-        db.execute(delete(PgRisorsa).where(PgRisorsa.creatura_id.is_not(None)))
-        db.execute(delete(CreaturaIstanza))
-        db.commit()
-        versione = s.version
-    sc = {**sc, "version": versione}
-    for _ in range(4):  # un giro: ognuno chiude il suo turno una volta
-        sc = fine_turno(client, master, sc)
-    assert addosso(client, master) == [("Veleno", 1, 6, 1, 0)]  # il PG ha una scheda: lo status diventa una riga salvata
-    lupo = sc["state"]["combattenti"]["n1"]
-    assert nomi(lupo) == [("Veleno", 1)] and "istanza" not in lupo["status"][0] and "creatura_id" not in lupo
-    for _ in range(4):
-        sc = fine_turno(client, master, sc)
-    assert sc["state"]["combattenti"]["n1"]["status"] == [] and addosso(client, master) == []
-    chiudi(client, master, sc)
 
 
 # ---------------------------------------------------------------- creature come esemplari (D19, scelta tecnica 14)

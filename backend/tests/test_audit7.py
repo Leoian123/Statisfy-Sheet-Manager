@@ -12,15 +12,13 @@ import re
 from pathlib import Path
 
 import pytest
-from alembic import command
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import abilita, catalogo, config, decisioni, dei, libreria_forgia, rules, sfere, uso
+from app import abilita, catalogo, decisioni, dei, libreria_forgia, rules, sfere, uso
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.models import Abilita, Character, ForgeEntry, Npc, Ticket, User
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
 from test_forge import save
 from test_passo7a import MIRACLE, SKILL, SPELL, cat, dio, una
 
@@ -222,101 +220,6 @@ def test_forge_entries_foreign_keys(client, master):
         db.commit()
         db.expire_all()
         assert db.get(ForgeEntry, eid).npc_id is None
-
-
-def _tabella(conn, nome: str) -> Table:
-    return Table(nome, MetaData(), autoload_with=conn)
-
-
-def test_revision_0016_back_and_forth(client, master):
-    sk = save(client, master, "skills", {**SKILL, "charId": 1}).json()["entry"]
-    sp = save(client, master, "spells", SPELL).json()["entry"]
-    mi = save(client, master, "miracles", {**MIRACLE, "potenzaA": 50, "potenzaB": 0.1}).json()["entry"]
-    c = cat(client, master)
-    luxor = dio(c, "Luxor")
-    with SessionLocal() as db:
-        vis = sfere.per_codice(db, "Vis").voce_id
-        # un rider con l'etichetta di un dio: riferimento adesso, nome per il programma di prima
-        con_rider = abilita.crea(db, "skill", "Zelo", mech={"v": 1, "tipo": "passiva", "etichette": ["Luxor"],
-                                                           "rider": [{"etichetta": "Luxor", "grado": 1}]}).voce_id
-        db.commit()
-        salvate = {e.id: (e.abilita_id, dict(e.data), e.summary) for e in db.scalars(select(ForgeEntry))}
-        mech_rider = db.get(Abilita, con_rider).mech
-        assert mech_rider["etichette"] == [TD.rif_voce(luxor)]
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0015")
-    engine.dispose()
-    with engine.connect() as conn:
-        assert "abilita_id" not in {x["name"] for x in inspect(conn).get_columns("forge_entries")}
-        assert inspect(conn).get_foreign_keys("forge_entries") == []
-        assert {i["name"] for i in inspect(conn).get_indexes("forge_entries")} == {"ix_forge_entries_kind"}
-        fe = _tabella(conn, "forge_entries")
-        ab = _tabella(conn, "abilita")
-        prima = {r.id: r for r in conn.execute(select(fe))}
-        # per il programma di prima: l'id della definizione dentro `data`, i nomi, i codici, un riepilogo
-        m = prima[mi["id"]]
-        assert (m.data["abilita_id"], m.data["god"], m.data["domain"]) == (mi["abilita_id"], "Luxor", "Luce")
-        assert (m.data["potenza_a"], m.data["potenza_b"], m.data["effect"]) == (50.0, 0.1, MIRACLE["effect"])
-        assert "dio_id" not in m.data and m.summary.startswith("Luxor · Lv 1")
-        s = prima[sp["id"]]
-        assert s.data["spheres"] == [{"sphere": "Vis", "role": "forma", "traverso": False}] and s.summary.startswith("Lv 1 · Vis")
-        k = prima[sk["id"]]
-        assert k.data["abilita_id"] == sk["abilita_id"] and "categoria_id" not in k.data
-        assert k.data["assignments"][0]["name"] == "Kelvin" and k.summary
-        vecchia = conn.execute(select(ab.c.mech).where(ab.c.voce_id == con_rider)).scalar()
-        assert vecchia["etichette"] == ["Luxor"] and vecchia["rider"][0]["etichetta"] == "Luxor"
-        # una voce scritta dal programma di prima, senza definizione, e una con collegamenti che non esistono più
-        conn.execute(fe.insert().values(kind="miracles", name="Antica", summary="Umbranis · Lv 2", session=1, created_at="", version=1,
-                                        data={"name": "Antica", "god": "Umbris", "domain": "Ombra", "level": 2,
-                                              "mech": {"v": 1, "tipo": "miracolo"}}))
-        conn.execute(fe.insert().values(kind="titles", name="Orfana", summary="", session=1, created_at="", version=1,
-                                        assigned_to=987654, npc_id=987655,
-                                        data={"name": "Orfana", "abilita_id": 5, "assignments": [{"char_id": 987654, "name": "Chi era"}]}))
-        conn.execute(fe.insert().values(kind="skills", name="Persa", summary="x", session=1, created_at="", version=1,
-                                        data={"name": "Persa", "type": "Combat", "abilita_id": 987656}))
-        conn.commit()
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0015", ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        for eid, (aid, dati, riepilogo) in salvate.items():  # identiche a prima del giro
-            e = db.get(ForgeEntry, eid)
-            assert (e.abilita_id, e.data, e.summary) == (aid, dati, riepilogo), e.kind
-        assert db.get(Abilita, con_rider).mech == mech_rider
-        antica = db.scalar(select(ForgeEntry).where(ForgeEntry.name == "Antica"))
-        assert antica.abilita_id is None and antica.data["dio_id"] == dio(c, "Umbranis") and "god" not in antica.data
-        assert antica.summary == "Umbranis · Lv 2" and antica.data["mech"] == {"v": 1, "tipo": "miracolo"}  # senza definizione: resta sua
-        orfana = db.scalar(select(ForgeEntry).where(ForgeEntry.name == "Orfana"))
-        assert (orfana.assigned_to, orfana.npc_id, orfana.abilita_id) == (None, None, None)
-        assert "abilita_id" not in orfana.data and orfana.data["assignments"] == [{"char_id": 987654, "name": "Chi era"}]
-        persa = db.scalar(select(ForgeEntry).where(ForgeEntry.name == "Persa"))
-        assert persa.abilita_id is None and "abilita_id" not in persa.data and persa.data["categoria_id"] is not None
-    engine.dispose()
-    from alembic.script import ScriptDirectory
-    rev = ScriptDirectory.from_config(_config()).get_revision("0016").module
-    with engine.begin() as conn:  # eseguita due volte non cambia nulla
-        assert rev.traduci_etichette(conn) == 0
-        prima = [tuple(r) for r in conn.execute(select(_tabella(conn, "forge_entries")).order_by("id"))]
-        cat_ = rev._catalogo(conn)  # la trasformazione dei dati, riprovata su ciò che è già stato trasformato
-        for r in conn.execute(select(rev.forge_entries)).all():
-            assert rev._avanti(r.kind, r.data, r.abilita_id, cat_, [], "") == r.data
-        assert [tuple(r) for r in conn.execute(select(_tabella(conn, "forge_entries")).order_by("id"))] == prima
-    engine.dispose()
-    assert vis  # la sfera resta la stessa per tutto il giro
-
-
-def test_revision_0016_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as conn:
-        assert "abilita_id" in {x["name"] for x in inspect(conn).get_columns("forge_entries")}
-        # più `titolo_id` (passo 9, revisione 0018), `classe_id` e `razza_id` (passo 11, revisione 0020)
-        assert len(inspect(conn).get_foreign_keys("forge_entries")) == 6
-    assert verifica(eng) == []
-    eng.dispose()
 
 
 # ---------------------------------------------------------------- A6: il destinatario di una richiesta

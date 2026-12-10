@@ -18,14 +18,11 @@ Dalla cartella `backend/`, con il venv del progetto:
 - Tempi misurati su questa macchina Windows (8 core, 1328 test): prima 51–55 min in un processo; ora ~14,5 min in
   un processo e ~3,5 min con `-n auto` o `-n 8` (16 worker non fanno meglio di 8).
 - `--durations=30` elenca i test più lenti (con `setup` e `call` separati).
-- **Prove storiche delle migrazioni** (`storico`, da `pytest.ini` e `tests/conftest.py`): le prove su DB vecchi delle
-  revisioni che il DB vero ha già passato (fino a `ULTIMA_REVISIONE_STORICA`, oggi 0094) non girano di solito: erano
-  la metà del tempo della serie e non proteggono niente di nuovo (D59). Restano sempre nella serie normale le prove
-  di `test_migrazioni.py`, quelle delle revisioni più recenti e quelle che una regola in `REGOLE/` cita come sua
-  prova. Si lanciano a parte con `-m storico` (o tutto con `-m ""`), prima di un rilascio o toccando una migrazione;
-  quando il DB vero avanza si alza `ULTIMA_REVISIONE_STORICA`. Una prova di migrazione che il nome non fa
-  riconoscere si segna a mano con `@pytest.mark.storico` (oggi `test_closed_fights_are_frozen_snapshots` e
-  `test_creature_rarity_names_become_keys_and_back`).
+- **Prove delle migrazioni** (D520): `test_migrazioni.py` prova il meccanismo e la catena intera delle revisioni, e
+  ogni revisione recente ha le sue prove nella serie normale. Le prove su DB vecchi delle revisioni fino alla 0094,
+  che il DB vero ha già passato, sono state ritirate il 10/12: facevano girare codice di revisioni vecchie sullo schema
+  e sul seme di oggi, e si rompevano a ogni cambio (47 su 142 non passavano più). Non c'è più una serie `storico` a
+  parte.
 - Con poca CPU: `-n 2`. Misure del 02/12 (dopo la revisione 0071): serie normale 1514 test, da ~6,5–7,8 min a
   ~5,6 min; storiche 140 test, da ~9 min a ~7,5 min. Cosa resta: nella serie normale ~85% del tempo sono le
   richieste all'app (in media ~45 ms l'una, ~12 000 richieste: `GET /api/characters/{id}`, `POST /api/abilita`,

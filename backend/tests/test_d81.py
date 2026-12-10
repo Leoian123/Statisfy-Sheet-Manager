@@ -8,20 +8,17 @@
 - uno status è una fonte di concessioni: concede per la sua durata, e alla scadenza valgono le stesse regole;
 - le concessioni non vincolate non cambiano; un'attiva o una passiva non si sdoppia;
 - la revisione 0023 avanti e indietro, su un database vuoto, rieseguita."""
-from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 
 from app import concessioni
 from app import pg_abilita as PA
 from app import status_istanze as SI
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.models import Character, Concessione, Npc, PgAbilita, UsoAbilita, UsoNodo
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config
 from test_d61_d73 import riapprendi, storico, usa
 from test_passo7b import dai as dai_abilita
 from test_passo7b import imposta, nuova, scheda
@@ -415,63 +412,3 @@ def test_giving_a_granted_skill_makes_it_personal_beside_the_grant(client, maste
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0023").module
-
-
-def test_revision_0023_back_and_forth(client, master, p1):
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0023", "0022") and rev.FONTE_NUOVA in concessioni._fonti_registrate()
-    spada, tid = spada_concessa(client, master, grado=4)
-    canto = nuova(client, master, "skill", "Canto")
-    sid = nuovo_status(client, master, "Possessione", concessioni=[{"oggetto_id": canto, "vincolata": True}])["id"]
-    applica(client, master, sid, perenne=True)
-    concessa = di(client, master, spada)["concessa"]["id"]
-    usa(client, p1, concessa)
-    sua = di(client, master, spada)["sue"][0]["id"]
-    dallo_status = di(client, master, canto)["concessa"]["id"]
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    assert "provvisoria" not in {c["name"] for c in inspect(engine).get_columns("pg_abilita")}
-    with engine.begin() as conn:
-        # nulla si cancella: l'istanza nata al primo uso resta, e ciò che lo status concedeva resta a chi lo aveva
-        assert conn.execute(select(rev.pg_abilita.c.id, rev.pg_abilita.c.concessione_id).where(
-            rev.pg_abilita.c.id.in_([sua, dallo_status])).order_by(rev.pg_abilita.c.id)).all() == sorted([(sua, None), (dallo_status, None)])
-        assert conn.scalar(select(rev.pg_abilita.c.concessione_id).where(rev.pg_abilita.c.id == concessa)) is not None
-        assert conn.scalar(select(func.count()).select_from(rev.concessione).where(rev.concessione.c.fonte_id == sid)) == 0
-        assert rev.concessioni_degli_status(conn) == (0, 0)             # rieseguita non fa nulla
-    engine.dispose()
-    esito = prepara(__import__("app.config", fromlist=["x"]).DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.get(PgAbilita, sua).provvisoria is False and db.get(PgAbilita, concessa).concessione_id is not None
-    engine.dispose()
-    with engine.begin() as conn:
-        assert rev.vincolate_con_usi(conn) == 0
-    # il programma funziona: l'uso va ancora sull'istanza personale, che ora è del personaggio e resta
-    usa(client, p1, concessa)
-    togli_titolo(client, master, 1, tid)
-    assert [(a["id"], a["usi"]) for a in di(client, master, spada)["sue"]] == [(sua, 2)]
-
-
-def test_revision_0023_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        col = next(x for x in inspect(c).get_columns("pg_abilita") if x["name"] == "provvisoria")
-        assert col["nullable"] is False
-        assert {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")} == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
-    assert verifica(eng) == []
-    assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
-    with eng.connect() as c:
-        command.downgrade(_config(c), revisione().down_revision)
-    with eng.connect() as c:
-        assert "provvisoria" not in {x["name"] for x in inspect(c).get_columns("pg_abilita")}
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    eng.dispose()
-
-

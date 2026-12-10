@@ -7,20 +7,17 @@ personaggi e PNG, la richiesta `voce_catalogo`.
 - il Master sceglie dal catalogo o crea al volo scrivendo un nome; il giocatore propone, e solo l'esito applica;
 - classe e razza scritte prima sulle schede si buttano (D107): si assegnano solo dal catalogo.
 """
-from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import classi, config, razze, rules
-from app.db import SessionLocal, engine
-from app.models import Character, Classe, Concessione, Npc, PgClasse, Razza, Voce, VoceAlias, VoceFlag
-from conftest import id_classe, id_regno, id_razza, login, KIT_COMUNE
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from app import classi, razze, rules
+from app.db import SessionLocal
+from app.models import Character, Classe, Concessione, Npc, PgClasse, Voce
+from conftest import id_classe, id_regno, id_razza, KIT_COMUNE
+from migrations.runner import _config
 from test_passo7b import nuova, scheda
 from test_passo8 import pg_id, stat_id
 from test_passo9 import nuovo_status, somma_stat
@@ -479,96 +476,3 @@ def test_the_master_links_a_proposal_to_an_existing_entry_or_refuses(client, mas
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0020").module
-
-
-def test_revision_constants_equal_the_app_seed():
-    rev = revisione()
-    # la 0020 scriveva i due flag sulle classi; la 0026 li porta dove stanno oggi (D83): `scelta_creazione` è una
-    # colonna, `incantatore` è la concessione della passiva. D397: la 0098 rinomina «Dardo Magico» in «Dardo arcano»
-    # nei testi. Tradotti così, i valori sono quelli dell'app
-    import json
-    come_oggi = json.loads(json.dumps(
-        [{"nome": s["nome"], "descrizione": s["descrizione"], "scelta_creazione": rev.FLAG_CREAZIONE in s["flags"],
-          "concede_incantatore": rev.FLAG_INCANTATORE in s["flags"], "equip_iniziale": s["equip_iniziale"]}
-         for s in rev.SEED_CLASSI]).replace("Dardo Magico", "Dardo arcano"))
-    assert come_oggi == classi.SEED and rev.SEED_RAZZE == razze.SEED
-    assert rev.RARITA == rules.rarita_chiavi()
-
-
-def _seme(db) -> dict:
-    """Le classi e le razze di partenza com'è nel DB, confrontabili fra due copie (senza gli id)."""
-    out = {"classi": {}, "razze": {}}
-    for s in classi.SEED:
-        k = classi.per_nome(db, s["nome"])
-        concede = sorted(db.scalars(select(Voce.nome).join(Concessione, Concessione.oggetto_id == Voce.id)
-                                    .where(Concessione.fonte_id == k.voce_id)))
-        out["classi"][s["nome"]] = (k.voce.descrizione, k.voce.stato, k.parent_id, k.rarita,
-                                    k.scelta_creazione, concede,
-                                    sorted(db.scalars(select(VoceFlag.flag).where(VoceFlag.voce_id == k.voce_id))))
-    for s in razze.SEED:
-        r = razze.per_nome(db, s["nome"])
-        out["razze"][s["nome"]] = (r.voce.descrizione, r.voce.stato,
-                                   sorted(db.scalars(select(VoceAlias.testo).where(VoceAlias.voce_id == r.voce_id))))
-    return out
-
-
-def test_revision_0020_back_and_forth(client, master):
-    with SessionLocal() as db:
-        dal_seed = _seme(db)
-    did = pg_id(client, master, "Dante")
-    spada = nuova(client, master, "skill", "Spada")
-    kid = classe(client, master, "Spadaccino", concessioni=[{"oggetto_id": spada, "vincolata": True}])["id"]
-    dai(client, master, did, classe_id=kid)
-    assegna(client, master, did, razza_id=id_razza("Elfo"))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), revisione().down_revision)
-    engine.dispose()
-    nomi = set(inspect(engine).get_table_names())
-    assert not {"classe", "razza", "pg_classe"} & nomi
-    for tabella, colonne in revisione().TABELLE_CON_COLONNE:
-        assert not set(colonne) & {c["name"] for c in inspect(engine).get_columns(tabella)}
-    with engine.begin() as conn:
-        vf, pa = Table("voce_flag", MetaData(), autoload_with=conn), Table("pg_abilita", MetaData(), autoload_with=conn)
-        v, co = Table("voce", MetaData(), autoload_with=conn), Table("concessione", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(func.count()).select_from(vf).where(vf.c.flag.in_(revisione().FLAG_CLASSE))) == 0
-        # l'abilità che la classe concedeva resta al personaggio, come sua; la concessione non c'è più
-        assert conn.execute(select(pa.c.concessione_id).where(pa.c.pg_id == did, pa.c.abilita_id == spada)).all() == [(None,)]
-        assert conn.scalar(select(func.count()).select_from(co).where(co.c.fonte_id == kid)) == 0
-        assert conn.scalar(select(v.c.nome).where(v.c.id == kid)) == "Spadaccino"  # le voci restano nel catalogo
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (revisione().down_revision, ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        assert _seme(db) == dal_seed
-        assert db.scalar(select(func.count()).select_from(PgClasse)) == 0 and db.get(Character, did).razza_id is None  # D59
-        prima = [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Classe, Razza, VoceAlias, VoceFlag)]
-    engine.dispose()
-    with engine.begin() as conn:  # rieseguita, la trasformazione non aggiunge nulla
-        assert revisione().dati_iniziali(conn) == (0, 0)
-    with SessionLocal() as db:
-        assert [db.scalar(select(func.count()).select_from(x)) for x in (Voce, Classe, Razza, VoceAlias, VoceFlag)] == prima
-    # il programma funziona: una classe di partenza si dà
-    assert dai(client, master, did, classe_id=id_classe("Guerriero"))["character"]["classe"] == "Guerriero"
-
-
-def test_revision_0020_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert {"classe", "razza", "pg_classe"} <= set(inspect(c).get_table_names())
-        assert {x["name"] for x in inspect(c).get_check_constraints("classe")} == {"ck_classe_non_se_stessa"}  # D413 (0101): FK
-        assert "rarita" in {fk["referred_table"] for fk in inspect(c).get_foreign_keys("classe")}
-        assert {x["name"] for x in inspect(c).get_unique_constraints("pg_classe")} == {"uq_pg_classe_pg_id_classe_id", "uq_pg_classe_npc_id_classe_id"}  # D282 (0066): anche i PNG
-        assert {f["name"] for f in inspect(c).get_foreign_keys("characters")} >= {"fk_characters_razza_id_razza"}
-        assert {f["name"] for f in inspect(c).get_foreign_keys("npcs")} == {"fk_npcs_razza_id_razza"}
-        k, v = Table("classe", MetaData(), autoload_with=c), Table("voce", MetaData(), autoload_with=c)
-        # il catalogo degli status nasce già con le revisioni: le classi e le razze di partenza ci sono anche qui
-        assert sorted(c.scalars(select(v.c.nome).join(k, k.c.voce_id == v.c.id))) == sorted(s["nome"] for s in classi.SEED)
-        assert c.scalar(select(func.count()).select_from(v).where(v.c.tipo == "razza")) == len(razze.SEED)
-    assert verifica(eng) == []
-    eng.dispose()
-
-

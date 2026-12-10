@@ -9,13 +9,12 @@
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from app import abilita as AB
-from app import calcolo, config
+from app import calcolo
 from app import engine as E
 from app import modificatori as MOD
 from app import pg_abilita as PA
@@ -25,13 +24,12 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
 from app.models import AbilitaGenitore, Character, PgAbilita, UsoAbilita
 from app.routers.scontri import uso_azione
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config
 from test_d61_d73 import MANICHINO, riapprendi, stima, storico, usa
 from test_d84_d86 import rider
 from test_passo7a import cat, sfera
 from test_passo7b import conosciute, dai, imposta, nuova, particolare, scheda
-from test_passo8 import specializza, stat_id
+from test_passo8 import specializza
 
 API = "/api/abilita"
 pytestmark = pytest.mark.usefixtures("senza_esempi")
@@ -470,90 +468,6 @@ def test_d99_a_two_parent_definition_is_valid_where_either_parent_is_required_an
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0027").module
-
-
-def test_revision_0027_constants_equal_the_app(client):
-    rev = revisione()
-    from app import models
-    assert (rev.revision, rev.down_revision) == ("0027", "0026")
-    assert rev.X_PREDEFINITO == AB.x_predefinito() and rev.CON_CICLI == PA.CON_SPECIALIZZAZIONI
-    assert rev.CK_FUSO_IN in {str(c.sqltext) for c in models.PgAbilita.__table__.constraints if hasattr(c, "sqltext")}
-    assert {rev.FK_PG, rev.FK_NPC} <= {c.name for c in models.PgAbilita.__table__.constraints}
-
-
-def test_revision_0027_picks_one_node_per_ability_and_is_idempotent():
-    rev = revisione()
-    # (id, è a X, concessione, fuso in)
-    assert rev.nodi([(1, True, None, None), (2, True, None, None), (3, False, None, None)]) == {1: None, 2: 1, 3: None}
-    assert rev.nodi([(1, True, None, 2), (2, True, None, None), (3, True, None, 2)]) == {1: 2, 2: None, 3: 2}   # il nodo che c'è resta
-    assert rev.nodi([(1, False, None, None), (2, True, None, 1), (3, True, None, 1)]) == {1: None, 2: None, 3: 2}  # il nodo è sceso
-    assert rev.nodi([(1, True, 9, None), (2, True, None, None)]) == {1: None, 2: None}                          # il livello concesso non entra
-    assert rev.nodi([(5, False, None, None)]) == {5: None} and rev.nodi([]) == {}
-
-
-def test_revision_0027_back_and_forth(client, master):
-    rev = revisione()
-    d = spade(client, master)
-    i = due_percorsi(client, master, d)
-    sint = sintesi(client, master, d)
-    s3 = riapprendi(client, master, i["s1"])["id"]
-    # D112: tornando indietro oltre la 0032 le specializzazioni perdono l'abilità che concedono (lo dice la 0032), e
-    # la 0034 in avanti ne dà loro una nuova: qui si confronta l'albero, non le abilità passive concesse
-    # D368: le etichette rinascono alla 0078 con id nuovi; la meccanica si confronta per nome (`mech_testo`)
-    def albero() -> list[dict]:
-        return [{k: v for k, v in a.items() if k not in ("specializzazioni", "mech", "mech_nomi")}
-                for a in conosciute(client, master) if a["tipo"] != "passiva"]
-    prima = albero()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    insp = inspect(engine)
-    assert "fuso_in_id" not in {c["name"] for c in insp.get_columns("pg_abilita")}
-    assert "abilita_genitore" not in insp.get_table_names()
-    assert not {rev.FK_PG, rev.FK_NPC} & {f["name"] for f in insp.get_foreign_keys("pg_abilita")}
-    with engine.begin() as conn:                                                 # le istanze sono tutte lì, con il loro grado
-        assert conn.execute(select(rev.pg_abilita.c.id, rev.pg_abilita.c.grado).where(rev.pg_abilita.c.abilita_id == d["spada"])
-                            .order_by(rev.pg_abilita.c.id)).all() == [(i["s1"], 10), (i["s2"], 10), (s3, 1)]
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    dopo = albero()
-    assert dopo == prima                                                         # la fusione rinasce uguale, dai dati
-    with SessionLocal() as db:
-        assert [db.get(PgAbilita, x).fuso_in_id for x in (i["s1"], i["s2"], s3)] == [None, i["s1"], None]
-        assert AB.altri_genitori(db, sint) == []                                 # i genitori in più si perdono tornando indietro
-    engine.dispose()
-    with engine.begin() as conn:
-        assert rev.fondi(conn) == 0                                              # rieseguita non fa nulla
-    # il programma funziona: una nuova istanza arriva a X e si fonde, senza riusare un id
-    imposta(client, master, s3, grado=10)
-    assert next(a for a in conosciute(client, master) if a["id"] == i["s1"])["grado_nodo"] == 30
-    assert riapprendi(client, master, i["s1"])["id"] > s3
-
-
-def test_revision_0027_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert "fuso_in_id" in {x["name"] for x in inspect(c).get_columns("pg_abilita")}
-        assert "ck_pg_abilita_fuso_in" in {x["name"] for x in inspect(c).get_check_constraints("pg_abilita")}
-        assert {x["name"] for x in inspect(c).get_columns("abilita_genitore")} == {"abilita_id", "genitore_id"}
-        assert {x["name"] for x in inspect(c).get_foreign_keys("abilita_genitore")} == \
-            {"fk_abilita_genitore_abilita_id_abilita", "fk_abilita_genitore_genitore_id_abilita"}
-    assert verifica(eng) == []
-    assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
-    with eng.connect() as c:
-        command.downgrade(_config(c), revisione().down_revision)
-    with eng.connect() as c:
-        assert "fuso_in_id" not in {x["name"] for x in inspect(c).get_columns("pg_abilita")}
-        assert "abilita_genitore" not in inspect(c).get_table_names()
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    eng.dispose()
 
 
 def test_only_the_ability_modules_touch_the_new_structures():

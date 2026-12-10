@@ -9,18 +9,14 @@
 - la revisione 0031 avanti e indietro, su un database vuoto, rieseguita."""
 from pathlib import Path
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, inspect, select, update
+from sqlalchemy import inspect
 
-from app import config, rules, statistiche
+from app import rules, statistiche
 from app.db import SessionLocal, engine
 from app.models import Character, JournalEntry, Npc, PgStatistica
 from conftest import dai_abilita, id_classe, id_regno
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config
 from test_journal import J
 from test_journal import new as pagina
 from test_passo8 import pg_id
@@ -177,96 +173,9 @@ def _colonne(conn, tabella: str) -> dict[str, dict]:
     return {c["name"]: c for c in inspect(conn).get_columns(tabella)}
 
 
-def _confronto(c: dict, k: str):
-    """Una parte della scheda da confrontare prima e dopo un'andata e ritorno. D113 §3: le righe delle statistiche che
-    un titolo dà, scendendo sotto la 0038 e risalendo, rinascono uguali ma con id nuovi."""
-    if k != "titoli":
-        return c[k]
-    return [{**t, "statistiche": [{x: y for x, y in r.items() if x != "id"} for r in t.get("statistiche") or []]}
-            for t in c[k]]
-
-
-def test_revision_0031_back_and_forth(client, master):
-    rev = revisione()
-    assert rev.revision == "0031" and rev.down_revision == "0030"
-    assert {c for c, _, _ in rev.COLONNE["characters"]} == TOLTE_PG and {c for c, _, _ in rev.COLONNE["npcs"]} == TOLTE_PNG
-    kid = pg_id(client, master, "Kelvin")
-    prima = client.get(f"/api/characters/{kid}", headers=master).json()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    with engine.begin() as conn:
-        # le colonne tornano con i vincoli di prima (NOT NULL, nessun predefinito nel database) e vuote
-        col = _colonne(conn, "characters")
-        assert TOLTE_PG <= set(col) and TOLTE_PNG <= set(_colonne(conn, "npcs"))
-        assert all(not col[c]["nullable"] and col[c]["default"] is None for c in TOLTE_PG)
-        pg = Table("characters", MetaData(), autoload_with=conn)
-        png = Table("npcs", MetaData(), autoload_with=conn)
-        r = conn.execute(select(pg).where(pg.c.id == kid)).mappings().one()
-        assert [r[c] for c in ("classe", "stats", "resources", "titles", "skills", "active_skills", "talents")] == ["", [], {}, [], [], [], []]
-        # il resto della riga è intatto (l'inventario torna vuoto dalla 0049, D161)
-        # le quest tornano vuote dalla 0060 (D244, D59: le missioni sono entità e non si convertono)
-        assert r["name"] == "Kelvin" and r["inventory"] == [] and r["quests"] == []
-        assert set(conn.scalars(select(png.c.race))) == {""}
-        # il programma di prima ci scrive dentro: tornando avanti si perde tutto, anche la razza del profilo
-        conn.execute(update(pg).where(pg.c.id == kid).values(
-            classe="Domatore", skills=[{"name": "Cooking", "lvl": 10}], titles=[{"name": "Vecchio"}], stats=[{"code": "STR"}],
-            resources={"hp": 1}, profile={**(r["profile"] or {}), "razza": "Umano", "eta": "27"}))
-        conn.execute(update(png).values(race="Umana"))
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with engine.connect() as conn:
-        assert not TOLTE_PG & set(_colonne(conn, "characters")) and not TOLTE_PNG & set(_colonne(conn, "npcs"))
-    with SessionLocal() as db:
-        assert {k: v for k, v in db.get(Character, kid).profile.items() if k != "alleanze"} == {"eta": "27"}
-    dopo = client.get(f"/api/characters/{kid}", headers=master).json()
-    assert dopo["profile"]["eta"] == "27" and "razza" not in dopo["profile"]
-    # ciò che sta nel catalogo e nelle tabelle del personaggio non si è mosso
-    for k in ("stats", "resources", "titoli", "classi", "classe", "oggetti", "famigli", "derived"):
-        assert _confronto(dopo, k) == _confronto(prima, k), k
-    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
-    assert verifica(engine) == []
-
-
-def test_revision_0031_is_idempotent_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    rev = revisione()
-    assert verifica(eng) == []
-    with eng.connect() as c:
-        rev_ctx = _config(c)
-        command.downgrade(rev_ctx, rev.down_revision)
-    with eng.begin() as c:                                                       # le due funzioni, rieseguite a mano
-        assert TOLTE_PG <= set(_colonne(c, "characters")) and TOLTE_PNG <= set(_colonne(c, "npcs"))
-        with Operations.context(MigrationContext.configure(c)):
-            rev.downgrade()                                                      # le colonne ci sono già: non fa nulla
-            assert TOLTE_PG <= set(_colonne(c, "characters")) and TOLTE_PNG <= set(_colonne(c, "npcs"))
-            rev.upgrade()
-            rev.upgrade()                                                        # le colonne non ci sono più: non fa nulla
-            assert not TOLTE_PG & set(_colonne(c, "characters")) and not TOLTE_PNG & set(_colonne(c, "npcs"))
-            rev.downgrade()
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    with eng.connect() as c:
-        assert not TOLTE_PG & set(_colonne(c, "characters")) and not TOLTE_PNG & set(_colonne(c, "npcs"))
-        # gli indici e le foreign key di `characters` e `npcs` sono sopravvissuti alla ricostruzione
-        assert {i["name"] for i in inspect(c).get_indexes("characters")} >= {"ix_characters_name_key", "ix_characters_razza_id"}
-        assert {f["referred_table"] for f in inspect(c).get_foreign_keys("characters")} == {"users", "razza", "regno"}  # 0067
-        assert {f["referred_table"] for f in inspect(c).get_foreign_keys("npcs")} == {"razza"}
-    assert verifica(eng) == []
-    eng.dispose()
-
-
 # ================================================================ la revisione 0035: `pg_statistica.titoli`
 
 FILE_0035 = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0035_contrazione_titoli_scritti.py"
-
-
-def revisione_0035():
-    return ScriptDirectory.from_config(_config()).get_revision("0035").module
 
 
 def test_the_hand_written_titles_number_is_gone(client, master, p1):
@@ -287,72 +196,6 @@ def test_the_hand_written_titles_number_is_gone(client, master, p1):
     assert r.status_code == 422
     for nome in ("models.py", "statistiche.py", "schemas.py", "rules.py", "serialize.py", "routers/characters.py"):
         assert "titoli_vecchi" not in (Path(__file__).resolve().parent.parent / "app" / nome).read_text(encoding="utf-8"), nome
-
-
-def test_revision_0035_back_and_forth(client, master):
-    rev = revisione_0035()
-    assert rev.revision == "0035" and rev.down_revision == "0034"
-    kid = pg_id(client, master, "Kelvin")
-    prima = client.get(f"/api/characters/{kid}", headers=master).json()
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    with engine.begin() as conn:
-        # la colonna torna con i vincoli di prima (NOT NULL, predefinito 0) e a zero su ogni riga
-        col = _colonne(conn, "pg_statistica")["titoli"]
-        assert not col["nullable"] and str(col["default"]).strip("'\"") == "0"
-        t = Table("pg_statistica", MetaData(), autoload_with=conn)
-        valori = list(conn.scalars(select(t.c.titoli)))
-        assert valori and set(valori) == {0}
-        indici = {i["name"] for i in inspect(conn).get_indexes("pg_statistica")}
-        esterne = {f["referred_table"] for f in inspect(conn).get_foreign_keys("pg_statistica")}
-        # il programma di prima ci scrive dentro: tornando avanti il numero si perde
-        conn.execute(update(t).where(t.c.pg_id == kid).values(titoli=500))
-        assert rev.quante_scritte(conn) > 0
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with engine.connect() as conn:
-        assert "titoli" not in _colonne(conn, "pg_statistica")
-        # indici, foreign key e vincoli di `pg_statistica` sono sopravvissuti alla ricostruzione
-        assert {i["name"] for i in inspect(conn).get_indexes("pg_statistica")} == indici
-        assert {f["referred_table"] for f in inspect(conn).get_foreign_keys("pg_statistica")} == esterne == {"characters", "npcs", "statistica"}
-        assert {k["name"] for k in inspect(conn).get_check_constraints("pg_statistica")} == {"ck_pg_statistica_portatore"}
-        assert len(inspect(conn).get_unique_constraints("pg_statistica")) == 2
-    dopo = client.get(f"/api/characters/{kid}", headers=master).json()
-    for k in ("stats", "totals", "resources", "titoli", "derived"):
-        assert _confronto(dopo, k) == _confronto(prima, k), k                     # il 500 scritto non contava e non c'è più
-    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()   # rieseguita
-    assert verifica(engine) == []
-
-
-def test_revision_0035_is_idempotent_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    rev = revisione_0035()
-    assert verifica(eng) == []
-    with eng.connect() as c:
-        assert "titoli" not in _colonne(c, "pg_statistica")
-        command.downgrade(_config(c), rev.down_revision)
-    with eng.begin() as c:                                                       # le due funzioni, rieseguite a mano
-        assert "titoli" in _colonne(c, "pg_statistica")
-        with Operations.context(MigrationContext.configure(c)):
-            rev.downgrade()                                                      # la colonna c'è già: non fa nulla
-            assert "titoli" in _colonne(c, "pg_statistica")
-            rev.upgrade()
-            assert "titoli" not in _colonne(c, "pg_statistica")
-            rev.upgrade()                                                        # la colonna non c'è più: non fa nulla
-            assert "titoli" not in _colonne(c, "pg_statistica")
-            rev.downgrade()
-            assert "titoli" in _colonne(c, "pg_statistica")
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    with eng.connect() as c:
-        assert "titoli" not in _colonne(c, "pg_statistica")
-    assert verifica(eng) == []
-    eng.dispose()
 
 
 def test_no_code_reads_the_removed_columns():

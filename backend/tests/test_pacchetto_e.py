@@ -2,25 +2,21 @@
 fuori dagli scontri resta speso finché non torna con la sua ricarica (D215); un'immunità con condizione d'uso toglie lo
 status mentre vale (D216); uno status che è un tratto resta anche diventando immuni (D217); le copie di una pila
 divisa partono con tutte le cariche (D218); la revisione 0056."""
-import logging
 
 import pytest
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, ricariche
+from app import ricariche
 from app import engine as E
 from app.db import SessionLocal, engine
 from app.models import Character, OggettoIstanza, PassivaSpesa, Ricarica
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_d112_b import SCHERMA, lancia, scontro, skill
 from test_d112_e import con_status, vincolata
 from test_d113_d import passiva_con
-from test_d4_d41_d131 import ST_PG, addosso, immune_kelvin, veleno_forte
+from test_d4_d41_d131 import addosso, immune_kelvin, veleno_forte
 from test_oggetti_a import dai as dai_oggetto, istanze, nuovo
 from test_oggetti_b import BERE, PG, comportamenti
 from test_pacchetto_c import _hp, _imposta_hp, _passa
@@ -210,34 +206,3 @@ def test_the_copies_of_a_split_stack_start_with_all_their_charges(client, master
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0056").module
-
-
-def test_revision_0056_goes_back_and_forth(client, master, caplog):
-    """La 0056 crea la tabella dello scudo speso; tornando indietro la toglie e gli scudi spesi tornano interi, con il
-    registro; rieseguita non fa nulla."""
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0056", "0055")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    barriera = passiva_con(client, master, "Barriera 0056", "scudo")
-    with SessionLocal() as db:
-        ricariche.scrivi_spese(db, db.get(Character, 1), {barriera: 40})
-        db.commit()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0055")
-    assert "1 scudi di passive" in caplog.text
-    with engine.connect() as conn:
-        assert "passiva_spesa" not in inspect(conn).get_table_names()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0055"
-    assert verifica(engine) == []
-    with engine.connect() as conn:
-        assert "passiva_spesa" in inspect(conn).get_table_names()
-        with Operations.context(MigrationContext.configure(conn)):  # rieseguita: c'è già, nulla da fare
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []
-    assert _spesa(barriera) is None

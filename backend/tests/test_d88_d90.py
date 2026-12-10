@@ -13,17 +13,15 @@
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 
 from app import progresso as PR
 from app import regole
-from app.db import SessionLocal, engine
-from app.models import Consegna, Insight, PgAbilita, Regola, StatusIstanza, Ticket, UsoAbilita
+from app.db import SessionLocal
+from app.models import Consegna, Insight, Regola, StatusIstanza, Ticket, UsoAbilita
 from conftest import consegne_senza_oggetti
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config
 from test_d61_d73 import riapprendi, usa
 from test_d81 import applica, di, nuovo_status, spada_concessa, togli_status
 from test_passo7a import cat, sfera
@@ -556,104 +554,6 @@ def test_the_limit_is_a_field_of_every_grant_and_the_warning_is_only_for_statuse
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0024").module
-
-
-def test_revision_0024_back_and_forth(client, master, p1):
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0024", "0023")
-    assert rev.RAPPORTO_GRADI == regole.REGOLE[rev.REGOLA_RAPPORTO]["seed"] and rev.REGOLA_RAPPORTO == regole.RAPPORTO_GRADI
-    spada = nuova(client, master, "skill", "Spada")
-    mia = dai_abilita(client, master, spada, grado=5)["id"]
-    consegna(client, master, spada, 1, "Scuola di scherma", limite_consegne=3)
-    malus = nuovo_status(client, master, "Braccio spezzato", polarita="cattivo")["id"]
-    blocca(client, master, malus, spada, 2, rami=0.5, perenne=True)
-    client.put("/api/regole/rapporto_gradi", json={"valore": 2}, headers=master)
-    engine.dispose()
-    with engine.begin() as conn:
-        assert rev.particolarita_su_concesse(conn) == [] and rev.regola_di_partenza(conn) is False
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    insp = inspect(engine)
-    assert not {"regola", "consegna", "insight"} & set(insp.get_table_names())
-    assert not set(rev.COLONNE_BLOCCO) & {c["name"] for c in insp.get_columns("status_istanza")}
-    assert "limite_consegne" not in {c["name"] for c in insp.get_columns("concessione")}
-    with engine.begin() as conn:
-        # l'avanzamento dell'insight resta al personaggio; lo status che bloccava resta addosso come status qualsiasi
-        from sqlalchemy import Column, Float, Integer, MetaData, Table
-        md = MetaData()
-        pa = Table("pg_abilita", md, Column("id", Integer, primary_key=True), Column("grado", Integer), Column("pct", Float))
-        si = Table("status_istanza", md, Column("id", Integer, primary_key=True), Column("status_id", Integer))
-        assert conn.execute(select(pa.c.grado, pa.c.pct).where(pa.c.id == mia)).one() == (5, pytest.approx(15.2588, abs=1e-3))
-        assert conn.scalars(select(si.c.status_id)).all() == [malus]
-    engine.dispose()
-    esito = prepara(__import__("app.config", fromlist=["x"]).DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        assert db.get(Regola, regole.RAPPORTO_GRADI).valore == 1.6              # il valore scelto si è perso: torna il seed
-        assert db.scalar(select(func.count()).select_from(Insight)) == 0
-        assert db.scalar(select(func.count()).select_from(Consegna)) == 0
-        assert db.get(PgAbilita, mia).pct == pytest.approx(15.2588, abs=1e-3)
-        assert db.scalars(select(StatusIstanza.blocco_abilita_id)).all() == [None]
-    # il programma funziona: un blocco nuovo, un avanzamento
-    engine.dispose()
-    blocca(client, master, malus, spada, 2, perenne=True)
-    assert sua(client, master, spada)["grado_abilita"] == 2
-    assert avanza(client, master, mia, 10)["avanzamento"]["agito"] == 2
-
-
-def test_revision_0024_lists_particularities_on_granted_levels_without_moving_them(client, master):
-    """D89: ciò che oggi è agganciato a un livello concesso va elencato, non spostato."""
-    rev = revisione()
-    spada, _ = spada_concessa(client, master, grado=10)
-    concessa = di(client, master, spada)["concessa"]["id"]
-    vecchia = nuova(client, master, "passiva", "Vecchia")   # D112: una specializzazione concede sempre un'abilità
-    with SessionLocal() as db:  # una particolarità nata prima di D89, quando sul livello concesso si poteva
-        from app.models import Particolarita, User
-        db.add(Particolarita(istanza_id=concessa, tipo="specializzazione", mech={"v": 1, "effetti": [], "interazioni": [],
-                                                                                "rider": [], "etichette": ["Vecchia"]},
-                             mech_versione=1, concessa_da=db.scalar(select(User.id).where(User.role == "master")),
-                             grado_nascita=10, ciclo=1, abilita_id=vecchia))
-        db.commit()
-    engine.dispose()
-    with engine.begin() as conn:
-        [x] = rev.particolarita_su_concesse(conn)
-        assert (x["tipo"], x["istanza_id"], x["abilita"], x["pg_id"]) == ("specializzazione", concessa, "Spada", 1)
-    engine.dispose()
-    assert len(di(client, master, spada)["concessa"]["specializzazioni"]) == 1     # resta dov'è
-
-
-def test_revision_0024_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    rev = revisione()
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        insp = inspect(c)
-        assert {"regola", "consegna", "insight"} <= set(insp.get_table_names())
-        assert set(rev.COLONNE_BLOCCO) <= {x["name"] for x in insp.get_columns("status_istanza")}
-        assert {f["referred_table"] for f in insp.get_foreign_keys("consegna")} == {"concessione", "characters", "npcs"}
-        assert {f["referred_table"] for f in insp.get_foreign_keys("insight")} == {"concessione", "characters", "npcs", "pg_abilita",
-                                                                                 "abilita", "tickets"}
-        assert "abilita" in {f["referred_table"] for f in insp.get_foreign_keys("status_istanza")}
-        # D345 (revisione 0074): più la crescita delle specie per rarità
-        assert set(c.execute(select(rev.regola.c.chiave, rev.regola.c.valore)).all()) == {
-            ("rapporto_gradi", 1.6), *((regole.PREFISSO_CRESCITA + k, v) for k, v in regole.CRESCITA_SEED.items())}
-    assert verifica(eng) == []
-    assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
-    with eng.begin() as c:
-        assert rev.regola_di_partenza(c) is False                                         # idempotente
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)
-    with eng.connect() as c:
-        assert not {"regola", "consegna", "insight"} & set(inspect(c).get_table_names())
-        command.downgrade(_config(c), rev.down_revision)                                  # rieseguita: non fa nulla
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    eng.dispose()
 
 
 def test_each_new_table_has_one_module():

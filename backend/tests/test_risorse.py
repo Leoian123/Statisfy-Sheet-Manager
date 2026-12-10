@@ -5,20 +5,17 @@ La revisione 0006 su un DB di prima di Alembic e su uno alla 0005, il servizio a
 possesso), il tempo (app/tempo.py, rotta del Master), la rigenerazione uguale per ogni portatore e nel motore,
 e nessun elenco fisso di risorse: una risorsa nuova del catalogo funziona come il KI."""
 import pytest
-from alembic import command
-from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, func, inspect, select, update
+from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
-from app import catalogo, config, engine as E, mech as MECH, risorse, rules, statistiche, tempo
+from app import catalogo, engine as E, mech as MECH, risorse, rules, statistiche, tempo
 from app.db import SessionLocal, engine
 from app.mech_templates import TEMPLATES
 from app.models import (Character, Contesto, Formula, FormulaTermine, Npc, PgRisorsa, PgStatistica, Risorsa,
                         RisorsaRigenerazione, VoceFlag)
 from app.serialize import npc_input, rules_input
-from conftest import CONTESTI_FINTI, con_risorse, definizioni_seed, login, pre_alembic, senza_id_risorse, status_seed, senza_titoli_di_esempio
-from migrations.runner import _config, prepara, verifica
+from conftest import CONTESTI_FINTI, con_risorse, definizioni_seed, login, senza_id_risorse, status_seed
 
 TABELLE = ("contesto", "formula", "formula_termine", "risorsa", "risorsa_rigenerazione", "pg_risorsa")
 
@@ -55,124 +52,6 @@ def conta(c, tabelle=TABELLE + ("voce", "voce_alias", "voce_flag")):
 
 
 # ---------------------------------------------------------------- revisione 0006
-
-def test_revision_moves_json_resources_of_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = tutti(client, master)
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    chars = Table("characters", MetaData(), autoload_with=engine)
-    with engine.connect() as c:
-        vecchie = dict(c.execute(select(chars.c.name, chars.c.resources)).all())
-    assert not set(TABELLE) & set(inspect(engine).get_table_names())
-    assert vecchie["Corax"] == {"hp": 7675, "mp": 7330, "sp": 6365, "ki": 5932}  # il JSON di prima del passo 4
-    assert vecchie["Kelvin"] == {"hp": 2410, "mp": 640, "sp": 2900}
-    assert all(vecchie[c["name"]] == c["resources"] for c in prima.values())
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and verifica(engine) == []
-    with SessionLocal() as db:
-        ris = {r.codice: r for r in db.scalars(select(Risorsa))}
-        assert list(ris) == ["HP", "MP", "SP", "KI"] and [r.di_sistema for r in ris.values()] == [True, True, True, False]
-        assert [r.voce.nome for r in ris.values()] == ["Vita", "Mana", "Stamina", "KI"]
-        assert all(r.voce.tipo == "risorsa" and r.voce.stato == "definita" for r in ris.values())
-        # contesti: tre voci aperte più quello del riposo (0012); quello del turno e quello del riposo si
-        # riconoscono dal flag, mai dal nome
-        ctx = risorse.contesti(db)
-        assert [(c["nome"], c["turno_scontro"], c["riposo"]) for c in ctx] == [
-            ("Combattimento", True, False), ("Fuori combattimento", False, False), ("Meditazione", False, False),
-            ("Riposo", False, True)]
-        assert catalogo.trova(db, "contesto", "fuori").id == ctx[1]["id"]  # l'alias dello schema
-        assert risorse.contesto_turno(db) == ctx[0]["id"]
-        assert catalogo.flag_di(db, [ris["KI"].voce_id]) == {ris["KI"].voce_id: ["segue_statistica"]}
-        # formule di partenza: i numeri che il programma applicava finora
-        d = {x["codice"]: x for x in risorse.definizioni(db)}
-        testo = lambda f: rules.formula_text_of(f)
-        assert [testo(d[k]["max"]) for k in d] == ["100 + VIT×15", "50 + INT×10", "50 + (STR+DEX)×5", "100 + KI×8"]
-        regen = {(k, next(c["nome"] for c in ctx if c["id"] == g["contesto_id"])): (testo(g["formula"]), g["ogni"], g["chiave"])
-                 for k in d for g in d[k]["regen"]}
-        assert regen == {
-            ("HP", "Fuori combattimento"): ("VIT / 10", 60, "regen"),
-            ("MP", "Combattimento"): ("MP max×15 / 100", 6, None), ("SP", "Combattimento"): ("SP max×25 / 100", 6, None),
-            ("KI", "Combattimento"): ("VIT / 30", 6, "kiCombat"), ("KI", "Fuori combattimento"): ("VIT / 15", 60, "kiFuori"),
-            ("KI", "Meditazione"): ("VIT / 5", 60, "kiMeditazione"),
-            # passo 6c-3 (D56): nel riposo ogni risorsa recupera un ottavo del massimo ogni ora
-            **{(k, "Riposo"): (f"{k} max / 8", 3600, None) for k in ("HP", "MP", "SP", "KI")}}
-        # righe: HP, MP, SP per ogni PG; il KI solo a chi ha la statistica KI
-        n_pg = db.scalar(select(func.count()).select_from(Character))
-        assert db.scalar(select(func.count()).select_from(PgRisorsa)) == 3 * n_pg + 1
-        corax = db.scalar(select(Character).where(Character.name == "Corax"))
-        assert {r.risorsa_id: r.attuale for r in corax.righe_risorsa} == {
-            ris["HP"].voce_id: 7675, ris["MP"].voce_id: 7330, ris["SP"].voce_id: 6365, ris["KI"].voce_id: 5932}
-        assert db.scalars(select(PgRisorsa.pg_id).where(PgRisorsa.risorsa_id == ris["KI"].voce_id)).all() == [corax.id]
-    # per ogni PG l'uscita delle API è quella di prima. Il JSON vecchio non c'è più: lo toglie la revisione 0031 (D107)
-    assert tutti(client, master) == prima
-    assert "resources" not in {x["name"] for x in inspect(engine).get_columns("characters")}
-
-
-def test_revision_on_a_0005_db_missing_values_and_idempotent(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    kelvin, corax = cid(client, master, "Kelvin"), cid(client, master, "Corax")
-    client.patch(f"/api/characters/{kelvin}", json={"resources": {"hp": 7, "mp": 8.5, "sp": 9}}, headers=master)
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0005")
-    assert not set(TABELLE) & set(inspect(engine).get_table_names())
-    chars = Table("characters", MetaData(), autoload_with=engine)
-    with engine.begin() as c:
-        # tornando indietro il JSON è riscritto dalle righe
-        assert c.scalar(select(chars.c.resources).where(chars.c.id == kelvin)) == {"hp": 7, "mp": 8.5, "sp": 9}
-        # Corax senza il KI salvato e con un numero scritto male; Kelvin con un KI che non possiede
-        c.execute(update(chars).where(chars.c.id == corax).values(resources={"hp": 10, "mp": "boh", "sp": 30}))
-        c.execute(update(chars).where(chars.c.id == kelvin).values(resources={"hp": 7, "mp": 8.5, "sp": 9, "ki": 5}))
-    engine.dispose()
-    # la trasformazione si riesegue alla sua revisione, dove il JSON c'è ancora (la 0031 poi lo toglie, D107): non
-    # aggiunge e non cambia nulla
-    rev = ScriptDirectory.from_config(_config()).get_revision("0006").module
-    with engine.connect() as c:
-        command.upgrade(_config(c), "0006")
-    engine.dispose()
-    with engine.begin() as c:
-        prima = conta(c)
-        assert rev.trasforma(c) == {"contesti": 0, "risorse": 0, "righe": 0}
-        assert conta(c) == prima
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0006" and verifica(engine) == []
-    # ciò che mancava o non era un numero vale il massimo; il KI di chi non ha la statistica non entra
-    assert get(client, master, corax)["resources"] == {"hp": 10, "mp": 7330, "sp": 30, "ki": 5932}
-    assert get(client, master, kelvin)["resources"] == {"hp": 7, "mp": 8.5, "sp": 9}
-
-
-def test_revision_on_an_empty_db_seeds_the_catalog(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    prepara(url)
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert conta(c, TABELLE) == [4, 14, 15, 4, 10, 0]  # con il contesto del riposo e le sue quattro regole (0012)
-        ris = Table("risorsa", MetaData(), autoload_with=c)
-        assert c.execute(select(ris.c.codice, ris.c.di_sistema).order_by(ris.c.voce_id)).all() == [
-            ("HP", True), ("MP", True), ("SP", True), ("KI", False)]
-    assert verifica(eng) == []
-    eng.dispose()
-
-
-def test_seed_of_dev_db_equals_the_revision(client, master):
-    """Il DB dei test è ricreato da `risorse.assicura_seed`: deve dare le stesse definizioni della revisione."""
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    with SessionLocal() as db:
-        app_defs = risorse.definizioni(db)
-    senza_id = lambda defs: [{**{k: v for k, v in d.items() if k not in ("id", "segue", "max", "regen")},
-                              "max": rules.formula_text_of(d["max"]), "fonte": d["max"]["fonte"], "segue": bool(d["segue"]),
-                              "regen": [(g["ogni"], g["chiave"], g["etichetta"], g["unita"], rules.formula_text_of(g["formula"]))
-                                        for g in d["regen"]]} for d in defs]
-    prima = tutti(client, master)
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    prepara(config.DATABASE_URL, copia=False)
-    with SessionLocal() as db:
-        assert senza_id(risorse.definizioni(db)) == senza_id(app_defs) == senza_id(definizioni_seed())
-    assert tutti(client, master) == prima
 
 
 # ---------------------------------------------------------------- formule

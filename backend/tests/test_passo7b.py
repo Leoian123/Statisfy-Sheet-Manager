@@ -12,21 +12,20 @@
 - la revisione 0014 su un DB di prima di Alembic, su uno alla 0013 e ritorno, su uno vuoto."""
 import itertools
 import pytest
-from alembic import command
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.attributes import flag_modified
 
-from app import abilita, config
+from app import abilita
 from app import pg_abilita as PA
 from app import tipi_danno as TD
-from app.db import SessionLocal, engine
+from app.db import SessionLocal
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, ForgeEntry, Npc, Particolarita, PgAbilita, User
-from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from app.models import Abilita, ForgeEntry, Npc, Particolarita, PgAbilita, User
+from conftest import senza_id_risorse
+from migrations.runner import verifica
 from test_forge import save
-from test_passo7a import SPELL, cat, crea, dio, modifica, sfera, sid, tabelle, una
+from test_passo7a import SPELL, cat, crea, dio, modifica, sfera, sid, una
 
 API = "/api/abilita"
 TABELLE = {"pg_abilita", "particolarita"}
@@ -531,61 +530,6 @@ def test_a_new_ability_changes_only_the_abilities_of_the_sheet(client, master, p
 
 
 # ---------------------------------------------------------------- la revisione 0014
-
-def test_revision_on_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [scheda(client, master, i) for i in (1, 2, 3)]
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    assert not TABELLE & tabelle()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() and esito["a"] >= "0014" and verifica(engine) == []
-    assert TABELLE <= tabelle()
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(PgAbilita)) == 0
-    engine.dispose()
-    dopo = [scheda(client, master, i) for i in (1, 2, 3)]
-    assert [senza_id_risorse(c) for c in dopo] == [senza_id_risorse(c) for c in prima]  # nessun valore dei personaggi cambia
-
-
-def test_revision_on_a_0013_db_and_back(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    spada = nuova(client, master, "skill", "Spada")
-    iid = dai(client, master, spada, grado=10)["id"]
-    particolare(client, master, iid, "specializzazioni", BONUS)
-    prima = [scheda(client, master, i) for i in (2, 3)]
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0013")
-    engine.dispose()
-    assert not TABELLE & tabelle() and "abilita" in tabelle()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0013", ultima_revisione()) and verifica(engine) == []
-    with engine.connect() as conn:
-        fk = {f["name"] for f in inspect(conn).get_foreign_keys("pg_abilita")}
-        assert {"fk_pg_abilita_parent_id_pg_id_pg_abilita", "fk_pg_abilita_parent_id_npc_id_pg_abilita"} <= fk
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(PgAbilita)) == 0   # le istanze si sono perse tornando indietro
-        assert db.get(Abilita, spada).voce.nome == "Spada"                    # il catalogo no
-    engine.dispose()
-    assert scheda(client, master)["abilita"] == []
-    assert [senza_id_risorse(x) for x in (scheda(client, master, i) for i in (2, 3))] == [senza_id_risorse(x) for x in prima]
-
-
-def test_revision_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        nomi = set(inspect(c).get_table_names())
-        assert TABELLE <= nomi
-        unici = {u["name"] for u in inspect(c).get_unique_constraints("pg_abilita")}
-        # D62 (revisione 0022): non c'è più l'unicità su portatore e abilità; D346 (0074): il terzo portatore
-        assert unici == {"uq_pg_abilita_id_pg_id", "uq_pg_abilita_id_npc_id", "uq_pg_abilita_id_creatura_id"}
-    assert verifica(eng) == []
-    eng.dispose()
-    assert abilita.x_predefinito() == 10
 
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.

@@ -1934,6 +1934,25 @@ tipo con una chiave di testo («amicizia»). I tipi di partenza non si potevano 
 
 ---
 
+## D520 — Le prove storiche delle migrazioni si ritirano
+
+L'utente (10/12) ha scelto di ritirare le prove storiche invece di ripararle.
+
+**Prima.** Le prove su DB vecchi delle revisioni fino alla 0094, che il DB vero aveva già passato, erano segnate
+`storico` da `tests/conftest.py` (`ULTIMA_REVISIONE_STORICA`) e giravano a parte con `-m storico`. Facevano girare il
+codice di revisioni vecchie sullo schema e sul seme di oggi, o confrontavano il risultato con le costanti di oggi: ogni
+cambio di schema o di seme ne rompeva qualcuna. Il 3/12 ne falliva 1 su 140; il 10/12, 47 su 142, nessuna per un
+difetto delle migrazioni (colonne che una revisione successiva ha cambiato, come `concessione.rarita` nella 0101; voci
+in più nel seme; costanti cambiate).
+
+**Ora.** Le 142 prove sono tolte da 57 file, con le funzioni e gli import che servivano solo a loro; il segno
+`storico` e il meccanismo che lo assegnava non ci sono più. Restano nella serie normale `test_migrazioni.py`, che
+prova la catena intera delle revisioni, e le prove delle revisioni dalla 0095 in poi. Le prove tolte restano nella
+storia di git. Si allinea al riordino delle migrazioni ancora da fare, che renderebbe comunque inutili le prove delle
+revisioni vecchie.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

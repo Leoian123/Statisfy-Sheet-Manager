@@ -11,17 +11,15 @@
 from pathlib import Path
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, inspect, select
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import calcolo, config, rules
+from app import calcolo, rules
 from app import modificatori as MOD
 from app.db import SessionLocal, engine
 from app.models import Modificatore, Statistica, Status, Voce
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from migrations.runner import _config, prepara
 from test_passo7b import dai, nuova, scheda
 from test_passo8 import (applica, derivata, imposta_stat, nuovo_status, pg_id, skill_al_grado_x, specializza, stat_id,
                          togli)
@@ -201,99 +199,6 @@ def test_the_column_is_gone_and_the_check_accepts_the_contribution(client):
         assert rifiutata(statistica_id=stat, parametro="fattore", risorsa_id=1)
 
 
-def test_revision_0037_back_and_forth(client, master):
-    rev = revisione()
-    assert rev.revision == "0037" and rev.down_revision in ("0035", "0036")
-    kid = pg_id(client, master, "Kelvin")
-    prima = client.get(f"/api/characters/{kid}", headers=master).json()
-    with SessionLocal() as db:
-        st = db.scalar(select(Status.voce_id).order_by(Status.voce_id))
-        passiva = db.scalar(select(Voce.id).where(Voce.tipo == "abilita").order_by(Voce.id))
-        stat = db.scalar(select(Statistica.voce_id).order_by(Statistica.voce_id))
-        # una riga su uno status, una su un'abilità, una sul contributo (che tornando indietro si perde)
-        sulla_voce = Modificatore(voce_id=st, bersaglio_tipo="statistica", statistica_id=stat, tipo="aumenta", valore=-1)
-        sull_abilita = Modificatore(voce_id=passiva, bersaglio_tipo="statistica", statistica_id=stat, tipo="somma", valore=1)
-        contr = Modificatore(voce_id=passiva, bersaglio_tipo="contributo", statistica_id=stat, parametro="fattore",
-                             tipo="imposta", valore=2)
-        db.add_all([sulla_voce, sull_abilita, contr])
-        db.commit()
-        ids = {"status": sulla_voce.id, "abilita": sull_abilita.id, "contributo": contr.id}
-        n_righe = db.scalar(select(Modificatore.id).order_by(Modificatore.id.desc()).limit(1))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    with engine.begin() as conn:
-        # la colonna torna, NOT NULL e con il suo vincolo, calcolata da chi porta la riga; il contributo è perso
-        col = {c["name"]: c for c in inspect(conn).get_columns("modificatore")}
-        assert not col["fonte"]["nullable"]
-        ck = _check(conn)
-        assert "ck_modificatore_fonte" in ck and "contributo" not in ck["ck_modificatore_bersaglio_tipo"]
-        t = Table("modificatore", MetaData(), autoload_with=conn)
-        fonti = dict(conn.execute(select(t.c.id, t.c.fonte)).all())
-        assert fonti[ids["status"]] == "attiva" and fonti[ids["abilita"]] == "passiva" and ids["contributo"] not in fonti
-        assert set(fonti.values()) <= {"attiva", "passiva"}
-        assert rev.quanti_contributi(conn) == 0
-        assert {f["referred_table"] for f in inspect(conn).get_foreign_keys("modificatore")} == {
-            "voce", "abilita", "statistica", "risorsa", "status"}
-    engine.dispose()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with engine.connect() as conn:
-        assert "fonte" not in _colonne(conn, "modificatore")
-        # il contatore degli id non è tornato indietro: l'id della riga persa non si riusa
-        seq = Table("sqlite_sequence", MetaData(), autoload_with=conn)
-        assert conn.scalar(select(seq.c.seq).where(seq.c.name == "modificatore")) >= n_righe
-        assert {i["name"] for i in inspect(conn).get_indexes("modificatore")} == {"ix_modificatore_voce_id"}
-    with SessionLocal() as db:
-        assert db.get(Modificatore, ids["contributo"]) is None and db.get(Modificatore, ids["abilita"]) is not None
-        db.delete(db.get(Modificatore, ids["status"]))
-        db.delete(db.get(Modificatore, ids["abilita"]))
-        db.commit()
-        nuova_ = Modificatore(voce_id=passiva, bersaglio_tipo="statistica", statistica_id=stat, tipo="somma", valore=1)
-        db.add(nuova_)
-        db.commit()
-        assert nuova_.id > n_righe
-        db.delete(nuova_)
-        db.commit()
-    dopo = client.get(f"/api/characters/{kid}", headers=master).json()
-    for k in ("stats", "totals", "resources", "derived"):
-        assert dopo[k] == prima[k], k
-    assert prepara(config.DATABASE_URL, copia=False)["a"] == ultima_revisione()     # rieseguita
-    assert verifica(engine) == []
-
-
-def test_revision_0037_is_idempotent_on_an_empty_db(tmp_path):
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    rev = revisione()
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)
-    with eng.begin() as c:
-        assert "fonte" in _colonne(c, "modificatore")
-        with Operations.context(MigrationContext.configure(c)):
-            rev.downgrade()                                                          # c'è già: non fa nulla
-            assert "fonte" in _colonne(c, "modificatore")
-            rev.upgrade()
-            assert "fonte" not in _colonne(c, "modificatore")
-            rev.upgrade()                                                            # già fatta: non fa nulla
-            assert "fonte" not in _colonne(c, "modificatore") and "contributo" in _check(c)["ck_modificatore_bersaglio"]
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    eng.dispose()
-
-
-def test_revision_0037_has_no_app_imports_and_no_textual_sql():
-    testo = FILE_0037.read_text(encoding="utf-8")
-    assert "from app" not in testo and "import app" not in testo
-    assert "text(" not in testo and "exec_driver_sql" not in testo
-    assert "down_revision = '0036'" in testo  # la catena ricucita all'unione: 0035 → 0036 → 0037
-
-
 # ---------------------------------------------------------------- §7.1–§7.3: il contributo di una statistica
 
 def test_a_factor_on_vit_doubles_its_contribution_in_every_formula(client, master):
@@ -406,4 +311,3 @@ def test_a_cap_raised_by_a_title_a_status_or_a_specialization_counts(client, mas
     iid = skill_al_grado_x(client, master, did, "Tiro mirato")
     specializza(client, master, iid, [tetto(100)], usando=None)
     assert (crit()["value"], crit()["cap"]) == (90, 100)
-

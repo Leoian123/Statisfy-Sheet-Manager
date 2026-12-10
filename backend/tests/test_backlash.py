@@ -1,9 +1,7 @@
 """D391 (revisione 0095): il backlash dai dati. Il livello di lancio è il livello richiesto; lo scarto della sfera
 peggiore, la sfera pura e la coppia peggiore sono fattori con un peso che è una regola; i fattori situazionali sono
 modificatori (`rischio_backlash`) su status e passive; un solo d100 al lancio; le fasce sono regole e status."""
-import importlib.util
 import logging
-from pathlib import Path
 
 from alembic import command
 from sqlalchemy import MetaData, Table, inspect, select
@@ -11,7 +9,7 @@ from sqlalchemy import MetaData, Table, inspect, select
 from app import backlash as BL
 from app import calcolo, config, regole, rules, status_istanze as SI
 from app.db import SessionLocal, engine
-from app.models import Character, Modificatore, StatusIstanza, UsoAbilita, Voce, VoceFlag
+from app.models import Character, Modificatore, StatusIstanza, UsoAbilita, Voce
 from app.richieste_abilita import ContenutoIncantesimo
 from migrations.runner import _config, prepara, verifica
 from test_passo7a import cat, crea, sfera, una
@@ -24,14 +22,6 @@ from test_passo9 import titolo
 from conftest import sfere_seed
 
 SENZA_RICARICA = {"valore": 0, "unita": "turni"}  # D465: «nessuna ricarica» è uno 0 scritto
-
-
-def _revisione():
-    percorso = Path(__file__).resolve().parent.parent / "migrations" / "versions" / "0095_backlash.py"
-    spec = importlib.util.spec_from_file_location("prova_revisione_0095", percorso)
-    modulo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(modulo)
-    return modulo
 
 
 def _seme() -> dict:
@@ -130,39 +120,6 @@ def test_modificatori_probabilita_e_rischio_della_meccanica():
 
 
 # ---------------------------------------------------------------- il seme e le regole
-
-def test_seme_del_catalogo_e_regole_della_revisione(client):
-    R95 = _revisione()
-    assert R95.REGOLE == {k: d["seed"] for k, d in regole.REGOLE.items() if k.startswith(regole.PREFISSO_BACKLASH)}
-    ids = _seme()
-    assert set(ids["fasce"]) == set(rules.BACKLASH_FASCE) and len(set(ids["fasce"].values())) == 5
-    with SessionLocal() as db:
-        R = BL.regole_di(db)
-        # ogni fascia ha il suo status, trovato dal flag (lo status di base), mai dal nome
-        assert {f["chiave"]: f["status_id"] for f in R["fasce"]} == ids["fasce"]
-        assert [f["max"] for f in R["fasce"]] == [8, 15, 20, 25, None]
-        for k, sid in ids["fasce"].items():
-            assert db.get(VoceFlag, (sid, rules.FLAG_FASCIA + k)) is not None
-            # D395 (revisione 0097): ciò che fa la fascia è il valore del flag; i malus sono righe della fascia
-            assert db.get(VoceFlag, (sid, rules.FLAG_FASCIA + k)).valore is not None
-        righe = {vid: [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
-            select(Modificatore).where(Modificatore.voce_id == vid))] for vid in ids["situazionali"].values()}
-        assert sorted(v for r in righe.values() for (_, _, v) in r) == [1, 1, 2, 3]
-        assert all(b == calcolo.RISCHIO_BACKLASH and t == "somma" for r in righe.values() for (b, t, _) in r)
-        # la protezione (D395): una riga senza valore che toglie l'intensità
-        assert [(m.bersaglio_tipo, m.tipo, m.valore, m.fattore_intensita) for m in db.scalars(select(Modificatore).where(
-            Modificatore.voce_id == ids["protezione"]))] == [(calcolo.RISCHIO_BACKLASH, "somma", None, -1)]
-        # «Apoteosi» (revisione 0096, D395): una riga sola, il tetto 0
-        assert [(m.bersaglio_tipo, m.tipo, m.valore) for m in db.scalars(
-            select(Modificatore).where(Modificatore.voce_id == ids["apoteosi"]))] == [(calcolo.RISCHIO_BACKLASH, "tetto", 0)]
-        # la Forgia li trova dai dati: ogni voce con una riga sul rischio
-        assert {f["id"] for f in BL.fonti(db)} == {*ids["situazionali"].values(), ids["protezione"], ids["apoteosi"]}
-    assert _seme() == ids  # una seconda volta non cambia nulla
-    with SessionLocal() as db:
-        assert db.scalar(select(Modificatore.id).where(Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)
-                         .order_by(Modificatore.id.desc())) is not None
-        assert len(db.scalars(select(Modificatore).where(
-            Modificatore.bersaglio_tipo == calcolo.RISCHIO_BACKLASH)).all()) == 6
 
 
 # ---------------------------------------------------------------- al lancio

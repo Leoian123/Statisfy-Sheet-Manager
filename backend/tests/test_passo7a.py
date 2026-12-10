@@ -9,18 +9,17 @@
 - la Forgia scrive le definizioni nel catalogo; le abilità di oggi sulle schede non si convertono (D59);
 - la revisione 0013 su un DB di prima di Alembic, su uno alla 0012 e ritorno, su uno vuoto."""
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app import abilita, catalogo, config, status
+from app import abilita, catalogo, status
 from app import tipi_danno as TD
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M
-from app.models import Abilita, Character, Dio, IncantesimoSfera, Sfera, Voce
-from conftest import pre_alembic, senza_id_risorse, senza_titoli_di_esempio, ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO, ABILITA_PARTENZA, ABILITA_OGGETTI, ABILITA_PRESET
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from app.models import Abilita, Dio, IncantesimoSfera, Sfera
+from conftest import ABILITA_PASSO9, MIRACOLI_SEED, PASSIVE_D83, PASSIVE_D112, PASSIVE_BACKLASH, ABILITA_MAGO, ABILITA_PARTENZA, ABILITA_OGGETTI, ABILITA_PRESET
+from migrations.runner import _config
 from test_forge import SKILL, save
 from test_passo6c3 import usa
 from test_scontri import give
@@ -109,13 +108,6 @@ def test_seed_categories_and_one_knowledge_per_sphere(client, master):
         spatium = db.scalar(select(Sfera).where(Sfera.codice == "Spatium"))
         assert catalogo.trova(db, "abilita", "gravita", "skill").id == abilita.conoscenza_della_sfera(db, spatium.voce_id).voce_id
         db.rollback()
-
-
-def test_seed_of_dev_db_equals_the_revision(client, master):
-    rev = revisione()
-    assert [(c["nome"], tuple(c["alias"]), c["descrizione"]) for c in abilita.SEED_CATEGORIE] == list(rev.CATEGORIE)
-    assert (abilita.CATEGORIA_SFERE, {k: tuple(v) for k, v in abilita.ALIAS_CONOSCENZE.items()}, tuple(abilita.TIPI)) == \
-        (rev.CATEGORIA_SFERE, rev.ALIAS_CONOSCENZE, rev.TIPI_ABILITA)
 
 
 def test_today_sheet_abilities_are_not_converted(client, master):
@@ -464,89 +456,6 @@ def test_forge_skill_with_unknown_category_stays_uncategorised(client, master):
 def tabelle() -> set[str]:
     with engine.connect() as c:
         return set(inspect(c).get_table_names())
-
-
-def test_revision_on_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    assert not {"abilita", "incantesimo_sfera", "categoria_skill"} & tabelle()
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() and esito["a"] >= "0013" and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_seed(db)
-    engine.dispose()
-    dopo = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
-    assert [senza_id_risorse(c) for c in dopo] == [senza_id_risorse(c) for c in prima]  # nessun valore dei personaggi cambia
-
-
-def test_revision_on_a_0012_db_and_back(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    c = cat(client, master)
-    spell = una(crea(client, master, tipo="incantesimo", nome="Saetta Arcana", sfere=[sfera(c, "Vis")]))
-    prima = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
-    with SessionLocal() as db:
-        voci_prima = db.scalar(select(func.count()).select_from(Voce).where(Voce.tipo.not_in(
-            ("abilita", "categoria_skill", "categoria_oggetto", "oggetto", "regno", "forma_governo", "tipo_possedimento",
-             "tipo_relazione", "legge_successione", "misura", "piano", "tipo_organizzazione", "scala_reputazione"))))
-        # gli oggetti nascono con la 0049, i regni con la 0067, i tipi di organizzazione con la 0070, le scale della reputazione con la 0071
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), "0012")
-    engine.dispose()
-    assert not {"abilita", "incantesimo_sfera", "categoria_skill"} & tabelle()
-    with engine.connect() as conn:
-        v, va = (Table(n, MetaData(), autoload_with=conn) for n in ("voce", "voce_alias"))
-        # le voci delle abilità e delle categorie se ne vanno con le loro tabelle; tutte le altre restano
-        assert conn.scalar(select(func.count()).select_from(v).where(v.c.tipo.in_(("abilita", "categoria_skill")))) == 0
-        # (tranne la «Sfortuna», che la 0039 cancella scendendo e ricrea salendo, e il ramo delle maledizioni con il
-        # Maleficium, che la 0073 toglie scendendo: senza esempi nessuno ha addosso «Braccio degli antichi», D343)
-        # (D344: e «Legame permanente», che la 0074 toglie scendendo)
-        assert conn.scalar(select(func.count()).select_from(v)) == voci_prima - 1 - 3 - 1
-        assert conn.scalar(select(func.count()).select_from(va).where(va.c.testo == "Gravità")) == 0
-        assert "uq_voce_id_sottotipo" not in {u["name"] for u in inspect(conn).get_unique_constraints("voce")}
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == ("0012", ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_seed(db)                                  # le voci di partenza rinascono, l'incantesimo creato no
-        assert db.get(Abilita, spell["id"]) is None or db.get(Abilita, spell["id"]).sottotipo == "skill"
-    engine.dispose()
-    dopo = [client.get(f"/api/characters/{i}", headers=master).json() for i in (1, 2, 3)]
-    assert [senza_id_risorse(x) for x in dopo] == [senza_id_risorse(x) for x in prima]
-    with engine.begin() as conn:
-        assert revisione().semina(conn) == {"categorie": 0, "conoscenze": 0}
-
-
-def test_revision_seed_respects_what_the_master_changed(client, master):
-    """Rieseguita, la semina non rimette le categorie tolte dall'elenco né tocca una conoscenza rinominata."""
-    c = cat(client, master)
-    client.post(f"{API}/categorie/{categoria(c, 'Raccolta')['id']}/archivia", headers=master)
-    vis = next(a for a in c["abilita"] if a["sfera"] == "Vis")
-    modifica(client, master, vis["id"], nome="Teoria della Forza")
-    engine.dispose()
-    with engine.begin() as conn:
-        assert revisione().semina(conn) == {"categorie": 0, "conoscenze": 0}
-    c = cat(client, master)
-    assert categoria(c, "Raccolta")["archiviata"] and una(c, vis["id"])["nome"] == "Teoria della Forza"
-    with SessionLocal() as db:
-        assert abilita.assicura_conoscenze(db) == []
-
-
-def test_revision_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        v, ab, cs = (Table(n, MetaData(), autoload_with=c) for n in ("voce", "abilita", "categoria_skill"))
-        assert c.scalar(select(func.count()).select_from(cs)) == 10
-        righe = c.execute(select(v.c.nome, ab.c.sottotipo, ab.c.sfera_id).join(ab, ab.c.voce_id == v.c.id)
-                          .where(ab.c.sottotipo == "skill")).all()  # passiva e attiva di «Re dei Giochi»: passo 9
-        assert len(righe) == 10 and all(r.sottotipo == "skill" and r.sfera_id is not None for r in righe)
-    with eng.begin() as c:
-        assert revisione().semina(c) == {"categorie": 0, "conoscenze": 0}
-    assert verifica(eng) == []
-    eng.dispose()
 
 
 # I PG di esempio senza i titoli del seed: i loro bonus sono passive concesse (D82), e qui si contano le abilità.

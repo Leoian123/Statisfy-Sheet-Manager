@@ -13,26 +13,23 @@
 - la revisione 0011 su un DB di prima di Alembic, su uno alla 0010 e su uno vuoto."""
 from conftest import id_classe, id_regno
 import json
-import logging
 import random
 
 import pytest
-from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import MetaData, Table, create_engine, func, inspect, select, update
-from sqlalchemy.orm.attributes import flag_modified
+from sqlalchemy import select
 
-from app import catalogo, config, engine as E, risorse, rules, status, tempo
+from app import catalogo, engine as E, risorse, rules, status, tempo
 from app import status_istanze as SI
 from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, F, M, TEMPLATES
-from app.models import Character, Npc, Status, StatusIstanza, Ticket, VoceFlag
+from app.models import Character, Npc, Status, StatusIstanza, Ticket
 from app.serialize import rules_input
-from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, istanza, login, pre_alembic, senza_id_risorse, senza_titoli_di_esempio, status_seed
-from migrations.runner import _config, prepara, testa as ultima_revisione, verifica
+from conftest import STATUS_AGGIUNTI, STATUS_PASSO9, chiave, istanza, status_seed
+from migrations.runner import _config
 from test_scontri import give, start
 from test_status import regola, sid
-from test_status_istanze import addosso, azione, chiudi, dai, fine_turno, nomi, passa, scheda
+from test_status_istanze import addosso, azione, chiudi, dai, nomi, passa, scheda
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 HP_KELVIN, HP_MAX = 2410, 2890  # i punti vita di Kelvin nel seed di prova e il suo massimo
@@ -682,137 +679,3 @@ def test_resource_values_are_written_rounded_down_and_kept_exact(client, master,
 
 
 # ================================================================ revisione 0011
-
-def colonne(tabella):
-    return {c["name"] for c in inspect(engine).get_columns(tabella)}
-
-
-def controlla_0011(db):
-    # «All In»: passo 9; il ramo delle maledizioni: revisione 0073 (D341)
-    defs = {d["nome"]: d for d in status.definizioni(db) if d["nome"] not in STATUS_PASSO9 + STATUS_AGGIUNTI}
-    assert len(defs) == 38 and list(defs)[-3:] == ["Bagnato", "Debolezza post-mortem", "Slancio di rinascita"]
-    assert {k: d["durata_suggerita_s"] for k, d in defs.items() if d["durata_suggerita_s"] is not None} == revisione().DURATE
-    assert sorted(k for k, d in defs.items() if "termina_con_scontro" in d["flags"]) == ["Legame", "Provocato"]
-    assert sorted(k for k, d in defs.items() if "persiste_alla_morte" in d["flags"]) == ["Debolezza post-mortem", "Slancio di rinascita"]
-    assert (SI.di_base(db, "malus_morte")["nome"], SI.di_base(db, "bonus_morte")["nome"]) == ("Debolezza post-mortem", "Slancio di rinascita")
-    assert {"visibile_al_giocatore", "scatto_s"} <= colonne("status_istanza")
-
-
-def test_revision_on_a_pre_alembic_db(client, master):
-    senza_titoli_di_esempio()  # i titoli del catalogo dati dal seed non esistono prima del passo 9 (D59)
-    prima = [scheda(client, master, i) for i in (1, 2, 3)]
-    engine.dispose()
-    pre_alembic(config.DATABASE_URL)
-    esito = prepara(config.DATABASE_URL, copia=False)
-    assert esito["da"] is None and esito["a"] == ultima_revisione() and verifica(engine) == []
-    with SessionLocal() as db:
-        controlla_0011(db)
-    engine.dispose()
-    dopo = [scheda(client, master, i) for i in (1, 2, 3)]
-    senza = senza_id_risorse  # id del catalogo: risorse e statistiche dei contributi
-    assert [senza(c) for c in dopo] == [senza(c) for c in prima]  # nessun valore dei personaggi cambia
-
-
-def test_revision_on_a_0010_db_and_back(client, master, caplog):
-    dai(client, master, "Veleno", valore=2, perenne=True, visibile=False)
-    dai(client, master, "Scudo", valore=10, durata_s=60)
-    dai(client, master, "Bagnato", i=2)
-    passa(client, master, 4, contesto="turno")                 # il veleno perenne conta 4 secondi verso il suo scatto
-    with SessionLocal() as db:
-        assert [(r.visibile_al_giocatore, r.scatto_s) for r in db.scalars(select(StatusIstanza).order_by(StatusIstanza.id))] \
-            == [(False, 4), (True, 0), (True, 0)]
-        ultimo = SI.applica(db, db.get(Character, 3), sid("Veleno"))  # un id usato e poi cancellato non si riusa mai
-        ultimo_id = ultimo.id
-        SI.rimuovi(db, ultimo)
-        c = db.get(Character, 3)  # un «effetto» scritto a mano, com'era prima: non si converte, si elenca
-        c.combat = {**(c.combat or {}), "effects": [{"name": "Emorragia", "kind": "bad", "text": "−3 HP/turno", "turns": 2, "hpPerTurn": -3},
-                                                    {"name": "Scudo Magico", "kind": "good", "turns": 3, "absorb": 50}]}
-        flag_modified(c, "combat")
-        db.commit()
-        nome3 = c.name
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0010")
-    engine.dispose()
-    assert not {"visibile_al_giocatore", "scatto_s"} & colonne("status_istanza")
-    with engine.connect() as c:
-        st, vf, si = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce_flag", "status_istanza"))
-        # le voci non si cancellano mai, tranne la «Sfortuna», che nasce con la 0039 e se ne va con lei (scelta 2578)
-        assert c.scalar(select(func.count()).select_from(st)) == 38 + len(STATUS_PASSO9) - 1
-        # «All In» (passo 9) tiene la sua durata: non è fra quelle della 0011
-        assert c.scalar(select(func.count()).select_from(st).where(st.c.durata_suggerita_s.is_not(None))) == len(STATUS_PASSO9) - 1
-        assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag.in_(
-            ("termina_con_scontro", "persiste_alla_morte", "malus_morte", "bonus_morte")))) == 0
-        assert c.scalar(select(func.count()).select_from(si)) == 3                 # gli status addosso restano
-        # il Master di allora aveva già scritto una durata sua: la revisione non la tocca
-        c.execute(update(st).where(st.c.voce_id == sid_grezzo(c, "Veleno")).values(durata_suggerita_s=60))
-        c.commit()
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0010" and verifica(engine) == []
-    assert "Emorragia" in caplog.text and "Scudo Magico" in caplog.text and nome3 in caplog.text
-    with SessionLocal() as db:
-        defs = {d["nome"]: d for d in status.definizioni(db)}
-        assert defs["Veleno"]["durata_suggerita_s"] == 60 and defs["Bruciatura"]["durata_suggerita_s"] == 18
-        db.get(Status, defs["Veleno"]["id"]).durata_suggerita_s = 18
-        db.commit()
-        controlla_0011(db)
-        # tutto ciò che c'era è visibile (tornando indietro il «nascosto» si perde: il programma di prima non lo conosceva)
-        assert [(r.visibile_al_giocatore, r.scatto_s) for r in db.scalars(select(StatusIstanza).order_by(StatusIstanza.id))] \
-            == [(True, 0), (True, 0), (True, 0)]
-        nuovo = SI.applica(db, db.get(Character, 3), sid("Veleno"))
-        assert nuovo.id > ultimo_id
-        db.rollback()
-        # gli effetti scritti a mano: la 0010 li lasciava dov'erano, la 0058 li toglie (inerti, D59)
-        assert "effects" not in db.get(Character, 3).combat
-    engine.dispose()
-    rev = revisione()
-    with engine.begin() as c:  # rieseguire la semina non cambia nulla; gli effetti non ci sono più
-        assert rev.semina(c) == {"status": 0, "flag": 0, "durate": 0}
-        assert rev.effetti_rimasti(c) == []
-    engine.dispose()
-
-
-def sid_grezzo(conn, nome):
-    voce = Table("voce", MetaData(), autoload_with=conn)
-    return conn.scalar(select(voce.c.id).where(voce.c.tipo == "status", voce.c.nome == nome))
-
-
-def test_revision_keeps_a_status_the_master_already_made_by_hand(client, master):
-    """Se a mano esiste già un «Bagnato» (o uno status per il malus della morte), la revisione lo riusa e non lo
-    riscrive: riceve solo ciò che gli manca per fare il suo lavoro."""
-    engine.dispose()
-    with engine.connect() as c:
-        command.downgrade(_config(c), "0010")
-        st, vf = Table("status", MetaData(), autoload_with=c), Table("voce_flag", MetaData(), autoload_with=c)
-        bagnato = sid_grezzo(c, "Bagnato")
-        c.execute(update(st).where(st.c.voce_id == bagnato).values(polarita="buono", stack_max=4))
-        c.commit()
-    engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0010" and verifica(engine) == []
-    with SessionLocal() as db:
-        b = db.get(Status, bagnato)
-        assert (b.polarita, b.stack_max, b.durata_suggerita_s) == ("buono", 4, 30)  # suo com'era; la durata era vuota
-        # più «All In» (passo 9). Non la «Sfortuna»: scendendo sotto la 0017 «All In» perde la sua riga (la 0018, risalendo,
-        # lo riusa com'è), e senza la riga la 0039 non lo riconosce (scelta 2576)
-        # D341: più «Maledizione», che la 0073 rifà salendo (nessuno ha addosso «Braccio degli antichi»)
-        assert db.scalar(select(func.count()).select_from(Status)) == 38 + len(STATUS_PASSO9) - 1 + 1 + 1  # D344: e «Legame permanente» (0074)
-        assert status.flag_di(db, status.id_di(db, "Debolezza post-mortem")) == ["malus_morte", "persiste_alla_morte"]
-        assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.flag == "malus_morte")) == 1
-    engine.dispose()
-
-
-def test_revision_on_an_empty_db(tmp_path):
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        st, v, vf = (Table(n, MetaData(), autoload_with=c) for n in ("status", "voce", "voce_flag"))
-        righe = [r for r in c.execute(select(v.c.nome, st.c.polarita, st.c.durata_suggerita_s).join(st, st.c.voce_id == v.c.id)
-                                      .order_by(v.c.id)).all() if r.nome not in STATUS_PASSO9 + STATUS_AGGIUNTI]  # «All In»: passo 9; D341
-        assert len(righe) == 38 and righe[-3:] == [("Bagnato", "cattivo", 30), ("Debolezza post-mortem", "cattivo", 3600),
-                                                    ("Slancio di rinascita", "buono", 1800)]
-        assert c.scalar(select(func.count()).select_from(vf).where(vf.c.flag == "termina_con_scontro")) == 2
-        assert revisione().effetti_rimasti(c) == []
-    assert verifica(eng) == []
-    eng.dispose()

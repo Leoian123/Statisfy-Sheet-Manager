@@ -2,15 +2,11 @@
 portata (D192); la formula legge una statistica di chi usa (D193); l'effetto a turno di una passiva fuori dagli
 scontri (D198); l'effetto aggiunto a un miracolo usa la sua potenza (D199); i tipi di danno ammessi in un miracolo
 (D200); la variante di un miracolo è una fonte come le altre (fine della scelta 3391); la revisione 0054."""
-import logging
 
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from app import config, gruppi, risorse
+from app import gruppi, risorse
 from app import abilita as AB
 from app import engine as E
 from app import status_istanze as SI
@@ -20,7 +16,7 @@ from app.db import SessionLocal, engine
 from app.mech_templates import E as EFF, M
 from app.models import Abilita, Character, Particolarita, PgAbilita
 from conftest import dai_abilita
-from migrations.runner import _config, prepara, verifica
+from migrations.runner import _config
 from test_d112_e import vincolata
 from test_d124_d126 import NOME, aura, con_aura, gruppo, nello_stato
 from test_passo7a import cat, crea, dio
@@ -337,48 +333,3 @@ def test_an_effect_added_to_a_miracle_in_use_uses_the_power_of_that_miracle(clie
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0054").module
-
-
-def test_revision_0054_goes_back_and_forth(client, master, caplog):
-    """La 0054 aggiunge il dato «portata» e i secondi dell'ultimo scatto di una passiva; converte la variante di un
-    miracolo rimasta sull'istanza in una fonte, con il tipo di danno che l'istanza le dava; e torna indietro."""
-    rev = revisione()
-    assert (rev.revision, rev.down_revision) == ("0054", "0053")
-    testo = open(rev.__file__, encoding="utf-8").read()
-    assert "from app" not in testo and "import app" not in testo
-    assert "sa.text(" not in testo and "exec_driver_sql" not in testo and "op.execute" not in testo
-    x = _convocazione(client, master)
-    mid = _raggio(client, master, "Raggio 0054")["id"]
-    iid = dai(client, master, mid)["id"]
-    concessa = particolare(client, master, iid, "varianti",
-                           {"effetti": [{"azione": {"op": "danno"}, "formula": {"base": "potenza", "pct": 20}}]})["abilita_id"]
-    engine.dispose()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        with engine.connect() as conn:
-            command.downgrade(_config(conn), "0053")
-    assert "portata" in caplog.text and "tornano una meccanica sull'istanza" in caplog.text
-    with engine.connect() as conn:
-        assert "abilita_indicata_id" not in {c["name"] for c in inspect(conn).get_columns("abilita_dato")}
-        assert "scatto_s" not in {c["name"] for c in inspect(conn).get_columns("pg_abilita")}
-    engine.dispose()
-    with SessionLocal() as db:
-        part = db.scalar(select(Particolarita).where(Particolarita.istanza_id == iid))
-        assert part.abilita_id is None and part.mech["effetti"]  # di nuovo sull'istanza, come voleva la 0053
-    caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="alembic.runtime.migration"):
-        assert prepara(config.DATABASE_URL, copia=False)["da"] == "0053"
-    assert "Varianti di miracoli (D199, D200): 1 convertite" in caplog.text
-    assert verifica(engine) == []
-    with SessionLocal() as db:
-        part = db.scalar(select(Particolarita).where(Particolarita.istanza_id == iid))
-        assert part.abilita_id is not None and part.abilita_id != concessa and part.mech["effetti"] == []
-        nuova_ = db.get(Abilita, part.abilita_id)
-        luce = AB.definizione(db, mid)["dominio_id"]
-        assert nuova_.vale_usando_id == mid and nuova_.mech["effetti"][0]["formula"]["tipo"] == TD.rif_voce(luce)
-        assert db.scalar(select(PgAbilita.particolarita_id).where(PgAbilita.abilita_id == part.abilita_id)) == part.id
-        assert db.get(Abilita, x["convocabile"]) is not None
-    with engine.connect() as conn:  # rieseguita: tutto c'è già, nulla da fare
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.upgrade()
-    engine.dispose()
-    assert verifica(engine) == []

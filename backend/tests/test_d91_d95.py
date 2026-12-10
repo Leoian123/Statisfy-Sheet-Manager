@@ -8,22 +8,17 @@
 - D95: una concessione vincolata dà l'insight una volta sola, la prima volta che vale. Guerriero con Spada VI, il
   Master aggiunge «Spada III» vincolata alla classe → insight una volta; lascia e riprende la classe → nessuno;
 - la revisione 0028 avanti e indietro, su un database vuoto, rieseguita."""
-from pathlib import Path
 
 import pytest
 from conftest import ABILITA_PARTENZA
-from alembic import command
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from alembic.script import ScriptDirectory
-from sqlalchemy import func, inspect, select
+from sqlalchemy import func, select
 
 from app import pg_abilita as PA
 from app import progresso as PR
-from app.db import SessionLocal, engine
-from app.models import Character, Consegna, Insight, PgAbilita
-from migrations.runner import _config, prepara, verifica
-from migrations.runner import testa as ultima_revisione
+from app.db import SessionLocal
+from app.models import Character, Insight, PgAbilita
+from migrations.runner import _config
 from test_d61_d73 import riapprendi
 from test_d81 import applica, di, nuovo_status, togli_status
 from test_d88_d90 import avanza, avvisi_master, blocca, consegna, sua, vicino
@@ -458,70 +453,3 @@ def test_a_grant_row_that_changes_object_is_a_new_grant(client, master):
 
 def revisione():
     return ScriptDirectory.from_config(_config()).get_revision("0028").module
-
-
-def test_revision_0028_back_and_forth(client, master):
-    rev = revisione()
-    assert rev.revision == "0028" and rev.VERSI == ("ricevuto", "percorso")
-    spada = nuova(client, master, "skill", "Spada")
-    mia = dai_abilita(client, master, spada, grado=2)["id"]
-    consegna(client, master, spada, 5, "Scuola di scherma")             # un insight `percorso`
-    lancia = nuova(client, master, "skill", "Lancia")
-    dai_abilita(client, master, lancia, grado=10)
-    consegna(client, master, lancia, 1, "Caserma")                      # un insight su un'istanza nata
-    with SessionLocal() as db:
-        ultimo = db.scalar(select(func.max(Insight.id)))
-    engine.dispose()
-    with engine.connect() as conn:
-        command.downgrade(_config(conn), rev.down_revision)
-    engine.dispose()
-    assert not set(rev.COLONNE) & {c["name"] for c in inspect(engine).get_columns("insight")}
-    with engine.begin() as conn:                                        # rieseguita a mano: non fa nulla
-        with Operations.context(MigrationContext.configure(conn)):
-            rev.downgrade()
-        assert not set(rev.COLONNE) & {c["name"] for c in inspect(conn).get_columns("insight")}
-        assert conn.scalar(select(func.count(rev.insight.c.id))) == 2      # il registro resta
-    engine.dispose()
-    esito = prepara(__import__("app.config", fromlist=["x"]).DATABASE_URL, copia=False)
-    assert (esito["da"], esito["a"]) == (rev.down_revision, ultima_revisione()) and verifica(engine) == []
-    with SessionLocal() as db:
-        # il registro resta; la distinzione si è persa: tornano tutti `ricevuto`, su un'istanza che c'era già
-        assert db.execute(select(Insight.verso, Insight.istanza_nata).order_by(Insight.id)).all() == [("ricevuto", False)] * 2
-        assert (db.get(PgAbilita, mia).grado, round(db.get(PgAbilita, mia).pct, 2)) == (5, 24.41)   # l'avanzamento resta
-    engine.dispose()
-    # il programma funziona, e gli id non si riusano
-    arco = nuova(client, master, "skill", "Arco")
-    dai_abilita(client, master, arco, grado=2)
-    consegna(client, master, arco, 5, "Poligono")
-    nuovo = insight_del_master(client, master)[0]
-    assert nuovo["verso"] == "percorso" and nuovo["id"] > ultimo
-
-
-def test_revision_0028_on_an_empty_db(tmp_path):
-    from sqlalchemy import create_engine
-    rev = revisione()
-    url = f"sqlite:///{(tmp_path / 'vuoto.db').as_posix()}"
-    assert prepara(url)["a"] == ultima_revisione()
-    eng = create_engine(url)
-    with eng.connect() as c:
-        assert set(rev.COLONNE) <= {x["name"] for x in inspect(c).get_columns("insight")}
-        assert any("verso" in (k["sqltext"] or "") for k in inspect(c).get_check_constraints("insight"))
-    assert verifica(eng) == []
-    assert prepara(url, copia=False)["a"] == ultima_revisione() and verifica(eng) == []   # rieseguita
-    with eng.connect() as c:
-        command.downgrade(_config(c), rev.down_revision)
-    with eng.begin() as c:                                                                # le due funzioni, rieseguite a mano
-        assert not set(rev.COLONNE) & {x["name"] for x in inspect(c).get_columns("insight")}
-        with Operations.context(MigrationContext.configure(c)):
-            rev.downgrade()                                                               # le colonne non ci sono: non fa nulla
-            assert not set(rev.COLONNE) & {x["name"] for x in inspect(c).get_columns("insight")}
-            rev.upgrade()
-            rev.upgrade()                                                                 # le colonne ci sono già: non fa nulla
-            assert set(rev.COLONNE) <= {x["name"] for x in inspect(c).get_columns("insight")}
-            rev.downgrade()
-    with eng.connect() as c:
-        command.upgrade(_config(c), "head")
-    assert verifica(eng) == []
-    eng.dispose()
-
-
