@@ -7,7 +7,7 @@
 
 Domande sulle **regole del gioco** emerse mentre la migrazione procedeva senza l'autore (D31). Per ognuna è scritto
 cosa fa il programma adesso: finché non rispondi resta così. Le scelte di sola costruzione non stanno qui ma in
-[DECISIONI.md](DECISIONI.md) («Scelte tecniche») e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
+[DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e in [DA_RIVEDERE.md](DA_RIVEDERE.md).
 
 ## Passo 4 — Risorse e tempo
 
@@ -979,3 +979,37 @@ Sono tutte domande del secondo tipo di D119: **manca un pezzo?** Per ognuna è s
 - **Intanto:** nulla delle sue concessioni (scelta 2603).
 - **Il pezzo che propongo:** nessuno per ora. Se serve, un'opzione sull'aggiunta, «porta anche le sue concessioni», vincolate all'istanza: si perdono quando l'istanza finisce.
 - **Cosa cambia al tavolo:** se una passiva aggiunge a «Veleno» lo status «Morso del ragno», che concede l'attiva «Ragnatela», chi è avvelenato riceverebbe anche «Ragnatela» finché dura il Veleno. Oggi no.
+
+## Dal riordino del 10/12/2026: domande rimaste solo fra le scelte tecniche
+
+Copiate senza cambiarle da [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md) («Scelte tecniche») e da D460, dove restano. Fino al riordino esistevano solo lì: qui stanno perché si vedano.
+
+5422. **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
+
+5430. **Interrompere**: `POST /api/scontri/{sid}/combattenti/{cid}` con `interrompi: true` chiama `interrompi_lancio`; 409 se non c'è un lancio in corso. L'interruzione non applica «Concentrazione spezzata» (domanda all'autore). *Rivista da D454: nessuno status, il Mana speso è perso (5505).*
+
+5431. Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
+
+5462. **Il più favorevole** è un ordine scritto nel codice (domanda all'autore): l'azione che costa meno (libera, bonus,
+  principale, reazione), colpire «colpisce sempre», la durata più lunga (istantaneo < turni o canalizzato < mantenuto,
+  poi i turni), il bersaglio più ampio (forma singolo < catena < casuale < area < tutti, poi quanti, il raggio, la
+  portata). Livello e rischio: il più alto.
+
+5540. **Domande all'autore** (D460): dove nasce la dotazione (punto 9, invariato); il valore di un oggetto per rarità;
+  quante frecce nel kit e nei drop del goblin, quanto è raro il dente; le «3 notti alla locanda»; chi concede il kit
+  (ora le quattro classi: o una fonte comune?); «+3 Regen Mana» (e Vesti di Stoffa contro «Difesa magica 2» delle
+  regole di partenza), «+10% vs non-morti», «Focus divino».
+
+5772. **Punti aperti** (da chiedere all'autore, non inventati): (a) il PG il cui **regno di partenza** è nascosto (il
+  Master l'ha cambiato dopo, 5745) e che non ne è parte non lo conosce: la sua scheda dice «Partito da ????»; (b) una
+  **reputazione** verso un regno nascosto non dà la conoscenza: il bersaglio è «????»; (c) un **titolo** o un testo
+  che contengono il nome lo perdono («Re di ????») per chi non lo conosce; (d) una riga del Master che nega un regno
+  **non nascosto** non ha effetto (5761); (e) `/partenza` non mostra a chi ha già un PG che lo conosce il nome di un
+  regno nascosto (non si sceglie comunque).
+
+**D460 — Ciò che resta all'autore**
+- Dove nasce la dotazione (indossata o nella borsa): invariato, domanda aperta (D455).
+- Il valore degli oggetti per rarità (D457), le frecce del kit e dei goblin, la probabilità del dente (D458, D459).
+- «+3 Regen Mana», «+10% vs non-morti», «Focus divino»: manca un pezzo, o restano testo (D455). Le Vesti di Stoffa
+  dicono «+3 Regen Mana», le regole di partenza (`rules.CLASSES`) «Difesa magica 2»: quale vale?
+- *Elenco completo.* Scelte tecniche 5540–5549.

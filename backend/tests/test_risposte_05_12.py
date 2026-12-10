@@ -482,7 +482,7 @@ def test_revisione_0103_avanti_e_indietro(client, master, caplog):
 
 
 def test_le_decisioni_sono_scritte(client):
-    testo = (config.BACKEND_DIR.parent / "docs" / "migrazione" / "DECISIONI.md").read_text(encoding="utf-8")
+    testo = "".join((config.BACKEND_DIR.parent / "docs" / "migrazione" / f).read_text(encoding="utf-8") for f in ("DECISIONI_GAME_DESIGN.md", "DECISIONI_TECNICHE.md"))
     for n in range(428, 446):
         i = testo.index(f"## D{n} ")
         assert ANNOTAZIONE in testo[i:i + 4000], n

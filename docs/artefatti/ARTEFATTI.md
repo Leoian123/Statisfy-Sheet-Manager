@@ -1,0 +1,18 @@
+# Registro degli artefatti
+
+Un artefatto **mostra, non decide**: una mappa, uno schema, un prototipo, una pagina che fotografa lo stato del
+progetto o propone una soluzione. Ciò che vale lo dicono [DECISIONI_GAME_DESIGN.md](../migrazione/DECISIONI_GAME_DESIGN.md)
+e [DECISIONI_TECNICHE.md](../migrazione/DECISIONI_TECNICHE.md); le regole per scriverne uno sono nel `CLAUDE.md`
+(«Artefatti»).
+
+- **Tipo**: `stato` (com'è adesso), `soluzione` (come potrebbe essere, in coppia con uno `stato`), `confronto`.
+- **Stato**: `attuale`, `proposta`, `accettato → Dxxx`, `realizzato`, `superato da Axxx`.
+- Gli artefatti esterni (pagine pubblicate) stanno qui come link; quelli nel repository portano l'intestazione
+  `<!-- ARTEFATTO … -->` in testa al file.
+
+| ID | Data | Tema | Tipo | Revisione | Decisioni | Stato | File |
+|---|---|---|---|---|---|---|---|
+| A001 | 2026-12-09 | Mappa delle strutture dati: ridondanze e conversioni con perdita | stato | 0116 | D1, D6, D26, D59, D112, D119, D224, D263, D354, D412, D414, D467 | attuale | [A001_mappa_strutture_dati.md](A001_mappa_strutture_dati.md) |
+| A002 | 2026-11-20 | Prototipo dell'interfaccia (mockup HTML/JS, riferimento del porting) | soluzione | sconosciuta | sconosciute | realizzato | [mockup/](../../mockup/index.html) (resta dov'è: lo avviano `.claude/launch.json` e lo citano il codice e `docs/API.md`) |
+| A003 | 2026-11-20 | Pubblicazione del mockup («STATISFY Sheet Manager») | soluzione | sconosciuta | sconosciute | realizzato | [claude.ai](https://claude.ai/artifact/UZkfh38e37E37ytCxfiRFc) (esterno) |
+| A004 | 2026-12-08 | «Mappa di STATISFY»: schema del funzionamento e stato dei sistemi | stato | sconosciuta | sconosciute | superato da A001 | [claude.ai](https://claude.ai/artifact/VQad7m6TxhRMQM5RUKg34i) (esterno, pubblico) |

@@ -267,7 +267,7 @@ rispetto a prima, salvo dove è scritto. Le domande sulle regole del gioco, se c
 
 ## Passo 6c-2 — D42, D47–D54: un solo elenco di status
 
-Riassunto in [PASSO6C2.md](archivio/PASSO6C2.md); scelte di costruzione 146–173 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO6C2.md](archivio/PASSO6C2.md); scelte di costruzione 146–173 in DECISIONI_TECNICHE; ciò che cambia al tavolo in
 SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 6c-2».
 
 1. **Revisione `0011`.** Aggiunge due colonne a `status_istanza` e scrive nel catalogo tre status, quattro etichette
@@ -333,7 +333,7 @@ SCHEMA §12, punti 37–50. Tre domande sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 6c-3 — D55, D56, D57: chi tocca gli status, riposo, morire di nuovo
 
-Riassunto in [PASSO6C3.md](archivio/PASSO6C3.md); scelte di costruzione 174–193 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO6C3.md](archivio/PASSO6C3.md); scelte di costruzione 174–193 in DECISIONI_TECNICHE; ciò che cambia al tavolo in
 SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 6c-3».
 
 1. **Il database reale è stato migrato mentre questo passo era in corso, e non dai comandi di questo passo.** Un
@@ -400,7 +400,7 @@ SCHEMA §12, punti 51–57. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 7a — Il catalogo delle abilità
 
-Riassunto in [PASSO7A.md](archivio/PASSO7A.md); scelte di costruzione 194–212 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO7A.md](archivio/PASSO7A.md); scelte di costruzione 194–212 in DECISIONI_TECNICHE; ciò che cambia al tavolo in
 SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7a».
 
 1. **Questo passo è stato scritto in una copia di lavoro separata**, non nella cartella da cui avvii il programma: la
@@ -450,7 +450,7 @@ SCHEMA §12, punti 58–62. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 7b — Le abilità dei personaggi
 
-Riassunto in [PASSO7B.md](archivio/PASSO7B.md); scelte di costruzione 213–233 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO7B.md](archivio/PASSO7B.md); scelte di costruzione 213–233 in DECISIONI_TECNICHE; ciò che cambia al tavolo in
 SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7b».
 
 1. **Questo passo è stato scritto in una copia di lavoro separata**, non nella cartella da cui avvii il programma: la
@@ -503,7 +503,7 @@ SCHEMA §12, punti 63–73. Due domande sulle regole in DOMANDE_IN_SOSPESO, sezi
 
 ## Passo 7c — L'uso delle abilità
 
-Riassunto in [PASSO7C.md](archivio/PASSO7C.md); scelte di costruzione 234–272 in DECISIONI; ciò che cambia al tavolo in
+Riassunto in [PASSO7C.md](archivio/PASSO7C.md); scelte di costruzione 234–272 in DECISIONI_TECNICHE; ciò che cambia al tavolo in
 SCHEMA §12, punti 74–89. Quattro domande sulle regole in DOMANDE_IN_SOSPESO, sezione «Passo 7c».
 
 1. **Questo passo è stato scritto in una copia di lavoro separata**: la revisione `0015` non è sul disco del programma
@@ -556,7 +556,7 @@ SCHEMA §12, punti 74–89. Quattro domande sulle regole in DOMANDE_IN_SOSPESO, 
 
 ## Editor del catalogo
 
-Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md); scelte di costruzione 300–320 in DECISIONI; ciò che cambia al tavolo in SCHEMA §12, punti
+Riassunto in [EDITOR_CATALOGO.md](EDITOR_CATALOGO.md); scelte di costruzione 300–320 in DECISIONI_TECNICHE; ciò che cambia al tavolo in SCHEMA §12, punti
 300–308. Una domanda sulle regole in DOMANDE_IN_SOSPESO, sezione «Editor del catalogo».
 
 1. **È stato scritto in una copia di lavoro separata**, sul ramo `migrazione/entita` com'era al passo 7a, mentre il
@@ -755,7 +755,7 @@ Riassunto in [PASSO11.md](archivio/PASSO11.md).
 
 ## D68 — Il Bestiario propone livello e rarità all'incontro
 
-Scelte 1200–1207 in [DECISIONI.md](DECISIONI.md).
+Scelte 1200–1207 in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md).
 
 1. **Le schermate non sono state aperte in un browser.** Passano il controllo dei tipi e i test; il campo del nome con l'elenco delle specie va guardato (avvio dello scontro, «Aggiungi nemici», passo «Creature» dell'incontro).
 2. **Un nome già nel Bestiario propone anche senza scegliere la specie** (scelta 1202). Chi chiama l'API con il solo nome «Lupo» e senza livello riceve il livello della specie «Lupo», non più 1. Le schermate mandano sempre livello e rarità, quindi lì conta ciò che vedi scritto.
@@ -1124,7 +1124,7 @@ Piano in [PIANO_D112.md](archivio/PIANO_D112.md); pacchetti in [D112_A.md](archi
 
 ## D113–D122
 
-Dettagli in [PIANO_D113.md](archivio/PIANO_D113.md) e nei file dei pacchetti: [D113_A.md](archivio/D113_A.md), [D113_B.md](archivio/D113_B.md), [D113_C.md](archivio/D113_C.md), [D113_D.md](archivio/D113_D.md), [D120_D122.md](archivio/D120_D122.md). Le scelte sono in [DECISIONI.md](DECISIONI.md), blocco «D113–D122 (2500–2649)». Le domande «manca un pezzo?» sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D113–D122».
+Dettagli in [PIANO_D113.md](archivio/PIANO_D113.md) e nei file dei pacchetti: [D113_A.md](archivio/D113_A.md), [D113_B.md](archivio/D113_B.md), [D113_C.md](archivio/D113_C.md), [D113_D.md](archivio/D113_D.md), [D120_D122.md](archivio/D120_D122.md). Le scelte sono in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md), blocco «D113–D122 (2500–2649)». Le domande «manca un pezzo?» sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md), «Dopo D113–D122».
 
 **Da guardare prima di tutto**
 
@@ -1229,7 +1229,7 @@ Dettagli in [archivio/D145_D151.md](archivio/D145_D151.md) e [archivio/D152.md](
 
 Costruiti in tre pacchetti, revisioni `0049` e `0050`. Dettagli e scelte tecniche in [archivio/OGGETTI_A.md](archivio/OGGETTI_A.md), [archivio/OGGETTI_B.md](archivio/OGGETTI_B.md), [archivio/OGGETTI_C.md](archivio/OGGETTI_C.md). Al riavvio del server gli inventari e le colonne corone e scellini si azzerano (D161, D59).
 
-**Domande per l'autore** — con risposta il 28/11: D171–D181 (lo Scellino a 1/20 resta il seed; gli oggetti di partenza senza difesa né attacco seguono D78). D171–D174, D177, D180 implementate con la revisione `0051` (scelte tecniche 3200–3205 in DECISIONI); i test di D176 e D179 scritti.
+**Domande per l'autore** — con risposta il 28/11: D171–D181 (lo Scellino a 1/20 resta il seed; gli oggetti di partenza senza difesa né attacco seguono D78). D171–D174, D177, D180 implementate con la revisione `0051` (scelte tecniche 3200–3205 in DECISIONI_TECNICHE); i test di D176 e D179 scritti.
 
 **Domande nate implementando D171–D180** — con risposta il 28/11: D182–D188 (il miracolo come uso, con la Fede di chi lo usa, è implementato; le altre sei confermano il programma):
 
@@ -1274,7 +1274,7 @@ Domande per l'autore nate implementando D69, D86, D4, D41 e D131. Il programma a
 
 **Con risposta il 29/11: D204–D206. D204 fatta nel pacchetto D (revisione 0055, scelte 3520, 3521); D205 (massimi e rigenerazione dalla specie) è da progettare.**
 
-Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacchetto_b.py` e `test_incanti.py`. Domande per l'autore: **risposte il 01/12** (D229–D232).
+Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI_TECNICHE; test in `test_pacchetto_b.py` e `test_incanti.py`. Domande per l'autore: **risposte il 01/12** (D229–D232).
 
 1. **Le cariche di un oggetto impilabile** (D166). La carica sta sull'istanza, e copie dello stesso oggetto impilabile stanno in un'istanza sola: una pila di tre bacchette avrebbe un conto solo. Oggi una copia con cariche spese resta in un'istanza a sé, e una parte della pila che passa ad altri porta con sé le cariche spese della pila. Al tavolo: tre bacchette impilate si scaricano insieme. È così, o le cariche vanno contate copia per copia (ogni copia un'istanza)?
 2. **Il massimo di una creatura fuori dagli scontri** (D15, D29). Un esemplare non ha statistiche: il programma usa il massimo che lo scontro gli ha scritto (la riga dell'incontro) e, per un esemplare nato prima, il valore attuale. Al tavolo: un lupo ferito che segue il gruppo recupera fino ai PV che aveva nell'incontro. Va bene, o la specie del bestiario dovrebbe avere i suoi massimi?
@@ -1294,7 +1294,7 @@ Revisione `0053`. Scelte tecniche 3350–3392 in DECISIONI; test in `test_pacche
 
 **Con risposta il 29/11: D207–D213. D208 fatta nel pacchetto D (scelta 3530); D209 è un contratto.**
 
-Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI; test in `test_pacchetto_c.py`. Domande per l'autore: **risposte il 01/12** (D229–D232).
+Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI_TECNICHE; test in `test_pacchetto_c.py`. Domande per l'autore: **risposte il 01/12** (D229–D232).
 
 1. **Come la formula legge una statistica di chi usa** (D193). Il programma la legge come un moltiplicatore: il valore dell'effetto × coefficiente × statistica («Smite»: 10 × 1 × Fede). Al tavolo: con Fede 0 Smite non fa danno. Non è la scala in percentuale («+N% per punto»), che resta per stack, grado e gli altri. Ipotesi adottata: il moltiplicatore, come dice D113 («moltiplica il danno fisico per il valore di Fede»). Domanda: va bene, o serve anche (o invece) la scala «+N% per punto della statistica»?
 2. **Il moltiplicatore della statistica e le basi «arma» e «incantesimo»** (D193). Queste due basi hanno già il loro moltiplicatore (fisico, magico): il programma non permette di aggiungere anche la statistica. Al tavolo: «Smite» si scrive con un valore fisso, un intervallo o dei dadi × Fede, non con «arma × Fede». Domanda: deve poter moltiplicare anche il danno dell'arma?
@@ -1308,7 +1308,7 @@ Revisione `0054`. Scelte tecniche 3450–3481 in DECISIONI; test in `test_pacche
 
 **Con risposta il 30/11: D214–D218. Fatte nel pacchetto E (revisione 0056, scelte 3550–3580).**
 
-Revisione `0055`. Scelte tecniche 3500–3540 in DECISIONI; test in `test_pacchetto_d.py`. Fatte D202, D203, D204, D208; D205 è da progettare, D209 è un contratto. Domande per l'autore: **risposte il 01/12** (D229–D232).
+Revisione `0055`. Scelte tecniche 3500–3540 in DECISIONI_TECNICHE; test in `test_pacchetto_d.py`. Fatte D202, D203, D204, D208; D205 è da progettare, D209 è un contratto. Domande per l'autore: **risposte il 01/12** (D229–D232).
 
 1. **Gli inneschi delle passive fuori dagli scontri** (D202, scelta 3502). Fuori da uno scontro agiscono i comportamenti di tutte le passive (resistenze, riduzioni, immunità, invulnerabilità, scudi, anti-cura, salvavita, «rivelato»), ma non gli effetti a innesco: una passiva «sotto il 30% di vita, cura» o «quando vieni colpito» non scatta per un veleno che morde mentre il tempo passa. Al tavolo: il veleno può portare un PG sotto soglia senza che la sua passiva risponda finché non c'è uno scontro. Ipotesi adottata: gli inneschi solo in scontro. Domanda: anche gli inneschi devono scattare fuori dagli scontri?
 2. **Lo scudo di una passiva speso in parte fuori da uno scontro** (scelta 3501). Dentro un passaggio di tempo lo scudo cala scatto dopo scatto; al passaggio dopo è di nuovo intero, come all'inizio di ogni scontro. Il salvavita invece è un uso: salva e fa partire la sua ricarica, che resta. Al tavolo: uno scudo innato da 100 assorbe di nuovo 100 di veleno ogni volta che il Master fa passare il tempo. Ipotesi adottata: così. Domanda: lo scudo speso in parte deve restare speso fra un passaggio di tempo e l'altro?
@@ -1321,7 +1321,7 @@ Revisione `0055`. Scelte tecniche 3500–3540 in DECISIONI; test in `test_pacche
 
 **Con risposta il 30/11: D219–D221. Fatte nel pacchetto F (revisione 0057, scelte 3600–3642), con il punto 4.**
 
-Revisione `0056`. Scelte tecniche 3550–3580 in DECISIONI; test in `test_pacchetto_e.py`. Fatte D214, D215, D216, D218; D217 è una conferma, provata da un test. Domande per l'autore: **risposte il 01/12** (D229–D232).
+Revisione `0056`. Scelte tecniche 3550–3580 in DECISIONI_TECNICHE; test in `test_pacchetto_e.py`. Fatte D214, D215, D216, D218; D217 è una conferma, provata da un test. Domande per l'autore: **risposte il 01/12** (D229–D232).
 
 1. **Lo scudo speso fuori e gli scontri** (D215, scelta 3556). D215 parla di ciò che si consuma fuori dagli scontri. Uno scontro comincia ancora con lo scudo della passiva intero, e ciò che spende in parte non resta dopo; lo scudo speso fuori resta scritto e vale di nuovo appena lo scontro finisce. Al tavolo: un PG con lo scudo innato mezzo consumato dal veleno entra in uno scontro con lo scudo intero. Ipotesi adottata: gli scontri come prima. Domanda: uno scontro deve cominciare con lo scudo speso fuori, e ciò che spende in parte deve restare dopo?
 2. **«Quando colpisci» e il proprio veleno fuori dagli scontri** (D214, scelta 3552). Chi ha causato uno status che scatta è «chi colpisce»; fuori dagli scontri non è lì (e in scontro può non esserci), e il motore conta il portatore stesso. Al tavolo: il «quando colpisci» di un PG scatta quando il veleno che ha addosso lo morde, e gli effetti di un innesco rivolti a «chi ti ha colpito» non hanno un nemico e non agiscono. Ipotesi adottata: come il motore in scontro. Domanda: senza chi lo ha causato, lo scatto di uno status deve far scattare solo «quando vieni colpito»?
@@ -1332,7 +1332,7 @@ Revisione `0056`. Scelte tecniche 3550–3580 in DECISIONI; test in `test_pacche
 
 **Con risposta il 30/11: D222 e D223, entrambe confermano il programma.**
 
-Revisione `0057`. Scelte tecniche 3600–3642 in DECISIONI; test in `test_pacchetto_f.py` e in `frontend/tests/riposo.test.ts`. Fatte D219, D220; D221 è una conferma, provata da un test; fatti i punti di REGOLE «tempo e durate», «Da fare nel programma» (un innesco fuori dagli scontri cambia ogni risorsa e legge le statistiche di combattimento; un tratto scatta e agisce fuori dagli scontri; le righe degli inneschi tornano con «Il tempo passa»). Domande per l'autore: **risposte il 01/12** (D229–D232).
+Revisione `0057`. Scelte tecniche 3600–3642 in DECISIONI_TECNICHE; test in `test_pacchetto_f.py` e in `frontend/tests/riposo.test.ts`. Fatte D219, D220; D221 è una conferma, provata da un test; fatti i punti di REGOLE «tempo e durate», «Da fare nel programma» (un innesco fuori dagli scontri cambia ogni risorsa e legge le statistiche di combattimento; un tratto scatta e agisce fuori dagli scontri; le righe degli inneschi tornano con «Il tempo passa»). Domande per l'autore: **risposte il 01/12** (D229–D232).
 
 1. **«Quando uccidi» e lo status senza autore** (D220, scelta 3611). D220 dice che senza un autore il portatore non conta come chi colpisce, e nomina «quando colpisci». Il programma tratta allo stesso modo «quando uccidi»: se il Veleno dato dal Master porta il PG a zero, il suo «quando uccidi» non scatta (scattano «quando muore» e gli inneschi degli alleati). Al tavolo: un PG con «quando uccidi: cura 20» non si cura morendo del proprio veleno. Ipotesi adottata: così. Domanda: va bene?
 2. **Lo stesso status applicato a chi lo ha come tratto** (scelta 3631). Ora che i tratti valgono fuori dagli scontri, il Veleno che il Master dà a un PG che ha già il Veleno come tratto (da un titolo) nasce come istanza a parte, accanto al tratto: il PG ha due Veleni, e mordono tutti e due. Era già così fuori dagli scontri; in scontro invece lo status applicato si sommava al tratto e si perdeva (il tratto non ha una riga). Al tavolo: «Maledetto» (Veleno 10 come tratto) più un Veleno 5 a mano = 15 a turno, con la durata del secondo. Ipotesi adottata: due istanze. Domanda: va bene, o lo status applicato deve sommarsi al tratto (e allora con quale durata, visto che il tratto non ne ha)?
@@ -1345,7 +1345,7 @@ Da sapere, senza domanda:
 
 ## Nucleo del motore (D224–D232)
 
-Il piano in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md). Revisione `0058`. Scelte tecniche 3650–3669 in DECISIONI; test in `test_portatore_motore.py`, `test_gesto.py`, `test_d224_d228.py`, `test_rettifiche.py`, `test_simulatore.py` e `frontend/tests/gesto.test.ts`. Fatte D224 (il gesto unico, stima e applica, la lista delle entità; il Simulatore è la stima), D225 (la rettifica del Master; via «Danno», «Cura», «Spendi»), D226, D227, D228. Chiusa la scelta 3601 (lo scudo dalla plancia). Domande per l'autore: **risposte il 01/12** (D229–D232).
+Il piano in [NUCLEO_MOTORE.md](NUCLEO_MOTORE.md). Revisione `0058`. Scelte tecniche 3650–3669 in DECISIONI_TECNICHE; test in `test_portatore_motore.py`, `test_gesto.py`, `test_d224_d228.py`, `test_rettifiche.py`, `test_simulatore.py` e `frontend/tests/gesto.test.ts`. Fatte D224 (il gesto unico, stima e applica, la lista delle entità; il Simulatore è la stima), D225 (la rettifica del Master; via «Danno», «Cura», «Spendi»), D226, D227, D228. Chiusa la scelta 3601 (lo scudo dalla plancia). Domande per l'autore: **risposte il 01/12** (D229–D232).
 
 1. **Una ricarica a turni dura N turni anche in scontro, contando quello in cui si usa** (risposta tecnica 7, scelta 3652). Scritta dagli usi contati, una ricarica di 2 turni è 12 secondi e scala alla fine di ogni turno di chi l'ha usata: usata al turno 1, al turno 2 dello stesso PG è ancora in ricarica, al turno 3 è pronta. Prima, nello scontro, lo stato contava un turno in più (pronta al turno 4). Fuori dagli scontri era già così. Ipotesi adottata: così, la stessa regola dentro e fuori. Domanda: va bene, o «2 turni di ricarica» vuol dire «salta 2 turni»? **Risposta: così (D229).**
 2. **Uno scontro strutturato nuovo comincia senza ricariche a turni** (scelta 3660). Con D226 lo scontro rilegge le ricariche della scheda; prima non entravano nello scontro. Al «Avvia scontro» il programma svuota le ricariche a turni di chi entra, come «Nuovo scontro» sulla plancia (le lunghe restano). Chi entra a scontro aperto le tiene. Al tavolo: una skill usata dalla plancia prima che il Master avvii lo scontro è pronta all'inizio dello scontro. Ipotesi adottata: così. Domanda: va bene, o lo scontro deve cominciare con le ricariche a turni che ci sono? **Risposta: le tiene (D230); fatto.**
@@ -1362,7 +1362,7 @@ Da sapere, senza domanda:
 
 ## Missioni (D244–D255), passo 1
 
-Revisione `0060`. Scelte tecniche 3850–3881 in DECISIONI; codice in `app/missioni.py` e `routers/missioni.py`; regole in [REGOLE/missioni.md](REGOLE/missioni.md); test in `test_missioni.py`. Solo il programma: le schermate sono i passi 2 e 3.
+Revisione `0060`. Scelte tecniche 3850–3881 in DECISIONI_TECNICHE; codice in `app/missioni.py` e `routers/missioni.py`; regole in [REGOLE/missioni.md](REGOLE/missioni.md); test in `test_missioni.py`. Solo il programma: le schermate sono i passi 2 e 3.
 
 Che cosa cambia al tavolo:
 
@@ -1394,7 +1394,7 @@ Da sapere, senza domanda:
 
 ## Missioni, passo 1b (D256–D267)
 
-Revisione `0061`. Scelte tecniche 3882–3897 in DECISIONI; codice in `app/missioni.py`, `app/concessioni.py` (le fonti fuori dal catalogo), `app/tempo.py` (l'orologio), `app/richieste_catalogo.py` (`dai_voce`); regole in [REGOLE/missioni.md](REGOLE/missioni.md), [REGOLE/fonti_e_concessioni.md](REGOLE/fonti_e_concessioni.md) e [REGOLE/tempo_e_durate.md](REGOLE/tempo_e_durate.md); test in `test_missioni_1b.py` (e `test_missioni.py`, con i test riscritti). Solo il programma: le schermate sono i passi 2 e 3.
+Revisione `0061`. Scelte tecniche 3882–3897 in DECISIONI_TECNICHE; codice in `app/missioni.py`, `app/concessioni.py` (le fonti fuori dal catalogo), `app/tempo.py` (l'orologio), `app/richieste_catalogo.py` (`dai_voce`); regole in [REGOLE/missioni.md](REGOLE/missioni.md), [REGOLE/fonti_e_concessioni.md](REGOLE/fonti_e_concessioni.md) e [REGOLE/tempo_e_durate.md](REGOLE/tempo_e_durate.md); test in `test_missioni_1b.py` (e `test_missioni.py`, con i test riscritti). Solo il programma: le schermate sono i passi 2 e 3.
 
 Che cosa cambia al tavolo:
 
@@ -1428,7 +1428,7 @@ Da sapere, senza domanda:
 
 ## Missioni, passo 1c (D268–D274)
 
-Revisioni `0062` (solo dati: l'orologio al giorno 100) e `0063`. Scelte tecniche 3898–3909 in DECISIONI; codice in `app/missioni.py`, `app/tempo.py`, `routers/tempo.py` (regolare l'orologio), `routers/scontri.py` («Annulla»), `routers/forge.py` (il riposo), `app/richieste_catalogo.py` (la durata di uno status dato); regole in [REGOLE/missioni.md](REGOLE/missioni.md), [REGOLE/tempo_e_durate.md](REGOLE/tempo_e_durate.md), [REGOLE/fonti_e_concessioni.md](REGOLE/fonti_e_concessioni.md) e [REGOLE/richieste.md](REGOLE/richieste.md); test in `test_missioni_1c.py` (e i test riscritti di `test_missioni.py`, `test_missioni_1b.py`, `test_d80_d82.py`). Solo il programma: le schermate sono i passi 2 e 3.
+Revisioni `0062` (solo dati: l'orologio al giorno 100) e `0063`. Scelte tecniche 3898–3909 in DECISIONI_TECNICHE; codice in `app/missioni.py`, `app/tempo.py`, `routers/tempo.py` (regolare l'orologio), `routers/scontri.py` («Annulla»), `routers/forge.py` (il riposo), `app/richieste_catalogo.py` (la durata di uno status dato); regole in [REGOLE/missioni.md](REGOLE/missioni.md), [REGOLE/tempo_e_durate.md](REGOLE/tempo_e_durate.md), [REGOLE/fonti_e_concessioni.md](REGOLE/fonti_e_concessioni.md) e [REGOLE/richieste.md](REGOLE/richieste.md); test in `test_missioni_1c.py` (e i test riscritti di `test_missioni.py`, `test_missioni_1b.py`, `test_d80_d82.py`). Solo il programma: le schermate sono i passi 2 e 3.
 
 Che cosa cambia al tavolo:
 
@@ -1463,7 +1463,7 @@ Da sapere, senza domanda:
 
 ## Missioni, passo 2 (schermate del Master)
 
-Nessuna revisione; una rotta nuova, `GET /api/missioni/voci` (scelta 3910). Scelte tecniche 3910–3925 in DECISIONI; codice in `frontend/src/api/missioni.ts`, `frontend/src/lib/missioni.ts`, `frontend/src/components/missioni/` (`Pezzi.tsx`, `Promemoria.tsx`), `frontend/src/pages/Missioni.tsx`, e ritocchi a `Plancia.tsx`, `TempoWin.tsx`, `catalogo/Gruppi.tsx`, `DecisioneBox.tsx`; test in `frontend/tests/missioni.test.ts` e `backend/tests/test_missioni_2.py`. Nessuna regola cambia.
+Nessuna revisione; una rotta nuova, `GET /api/missioni/voci` (scelta 3910). Scelte tecniche 3910–3925 in DECISIONI_TECNICHE; codice in `frontend/src/api/missioni.ts`, `frontend/src/lib/missioni.ts`, `frontend/src/components/missioni/` (`Pezzi.tsx`, `Promemoria.tsx`), `frontend/src/pages/Missioni.tsx`, e ritocchi a `Plancia.tsx`, `TempoWin.tsx`, `catalogo/Gruppi.tsx`, `DecisioneBox.tsx`; test in `frontend/tests/missioni.test.ts` e `backend/tests/test_missioni_2.py`. Nessuna regola cambia.
 
 Che cosa cambia al tavolo:
 
@@ -1493,7 +1493,7 @@ Da sapere, senza domanda:
 
 ## Missioni, passo 3 (giocatore e diario)
 
-D275 (la rarità è necessaria) e le schermate del giocatore. Revisione `0064` (solo dati e un vincolo); due rotte nuove, `GET /api/missioni?pg_id=` e `GET /api/missioni/destinatari`; `ora_gioco` anche al giocatore. Scelte tecniche 3926–3936 in DECISIONI; codice in `backend/app/missioni.py`, `backend/app/routers/missioni.py`, `backend/migrations/versions/0064_rarita_della_missione.py`, `frontend/src/components/missioni/Giocatore.tsx` (nuovo), `frontend/src/lib/missioni.ts`, e ritocchi a `Scheda.tsx`, `PlanciaGiocatore.tsx`, `Richieste.tsx`, `Diario.tsx`, `lib/diario.ts`, `Tabs.tsx`, `DecisioneBox.tsx`, `Promemoria.tsx`, `Missioni.tsx`, `Pezzi.tsx`; test in `backend/tests/test_missioni_3.py` e `frontend/tests/missioni_giocatore.test.ts`.
+D275 (la rarità è necessaria) e le schermate del giocatore. Revisione `0064` (solo dati e un vincolo); due rotte nuove, `GET /api/missioni?pg_id=` e `GET /api/missioni/destinatari`; `ora_gioco` anche al giocatore. Scelte tecniche 3926–3936 in DECISIONI_TECNICHE; codice in `backend/app/missioni.py`, `backend/app/routers/missioni.py`, `backend/migrations/versions/0064_rarita_della_missione.py`, `frontend/src/components/missioni/Giocatore.tsx` (nuovo), `frontend/src/lib/missioni.ts`, e ritocchi a `Scheda.tsx`, `PlanciaGiocatore.tsx`, `Richieste.tsx`, `Diario.tsx`, `lib/diario.ts`, `Tabs.tsx`, `DecisioneBox.tsx`, `Promemoria.tsx`, `Missioni.tsx`, `Pezzi.tsx`; test in `backend/tests/test_missioni_3.py` e `frontend/tests/missioni_giocatore.test.ts`.
 
 Che cosa cambia al tavolo:
 
@@ -1523,7 +1523,7 @@ Da sapere, senza domanda:
 
 ## Risposte del 02/12 (D276–D284)
 
-Revisioni `0065` (il report al committente) e `0066` (titoli e classi dei PNG). Scelte tecniche 3937–3949 in DECISIONI; codice in `backend/app/missioni.py`, `routers/missioni.py`, `accesso.py` (l'id assurdo), `richieste_catalogo.py` (D284), `titoli.py`, `classi.py`, `routers/titoli.py`, `routers/classi.py`, `rotte.py`, `serialize.py`; frontend `components/missioni/Giocatore.tsx`, `Pezzi.tsx`, `Promemoria.tsx`, `pages/Missioni.tsx`, `components/TitoliClassiPng.tsx` (nuovo), `pages/Master.tsx`; regole in [REGOLE/missioni.md](REGOLE/missioni.md) e [REGOLE/fonti_e_concessioni.md](REGOLE/fonti_e_concessioni.md); test in `test_missioni_4.py`, `test_d282.py`, `frontend/tests/missioni_d276_d284.test.ts`.
+Revisioni `0065` (il report al committente) e `0066` (titoli e classi dei PNG). Scelte tecniche 3937–3949 in DECISIONI_TECNICHE; codice in `backend/app/missioni.py`, `routers/missioni.py`, `accesso.py` (l'id assurdo), `richieste_catalogo.py` (D284), `titoli.py`, `classi.py`, `routers/titoli.py`, `routers/classi.py`, `rotte.py`, `serialize.py`; frontend `components/missioni/Giocatore.tsx`, `Pezzi.tsx`, `Promemoria.tsx`, `pages/Missioni.tsx`, `components/TitoliClassiPng.tsx` (nuovo), `pages/Master.tsx`; regole in [REGOLE/missioni.md](REGOLE/missioni.md) e [REGOLE/fonti_e_concessioni.md](REGOLE/fonti_e_concessioni.md); test in `test_missioni_4.py`, `test_d282.py`, `frontend/tests/missioni_d276_d284.test.ts`.
 
 Che cosa cambia al tavolo:
 
@@ -1556,7 +1556,7 @@ Domande nuove (con l'ipotesi adottata):
 
 ## Regni, passo 1 (D289–D308)
 
-Revisione `0067`. Scelte tecniche 4000–4081 in DECISIONI; codice in `backend/app/regni.py` (nuovo), `app/inneschi.py` (nuovo, il nucleo comune), `routers/regni.py` (nuovo), `migrations/versions/0067_regni.py` (con il mondo di partenza), `models.py`, `routers/characters.py`, `schemas.py`, `serialize.py`, `seed.py`, `rules.py`, `routers/forge.py`, `catalogo.py` (i flag della legge di successione), `missioni.py` (usa il nucleo), il generatore dei PNG (`app/png/dati.py`, `controlla.py`, `routers/png.py`, `png/preset/luoghi/regni.yaml`); frontend `pages/Crea.tsx`, `pages/Scheda.tsx`, `components/edit/sections.tsx`, `api/types.ts`, `api/client.ts`, `api/mock.ts`; regole in [REGOLE/regni.md](REGOLE/regni.md); test in `test_regni.py`.
+Revisione `0067`. Scelte tecniche 4000–4081 in DECISIONI_TECNICHE; codice in `backend/app/regni.py` (nuovo), `app/inneschi.py` (nuovo, il nucleo comune), `routers/regni.py` (nuovo), `migrations/versions/0067_regni.py` (con il mondo di partenza), `models.py`, `routers/characters.py`, `schemas.py`, `serialize.py`, `seed.py`, `rules.py`, `routers/forge.py`, `catalogo.py` (i flag della legge di successione), `missioni.py` (usa il nucleo), il generatore dei PNG (`app/png/dati.py`, `controlla.py`, `routers/png.py`, `png/preset/luoghi/regni.yaml`); frontend `pages/Crea.tsx`, `pages/Scheda.tsx`, `components/edit/sections.tsx`, `api/types.ts`, `api/client.ts`, `api/mock.ts`; regole in [REGOLE/regni.md](REGOLE/regni.md); test in `test_regni.py`.
 
 Che cosa cambia al tavolo:
 
@@ -1609,7 +1609,7 @@ Non fatto in questo passo (passo 2 e contratti): le schermate del Master per reg
 
 ## Risposte del 02/12 sui regni (D309–D318)
 
-Revisione `0068`. Scelte tecniche 4082–4093 in DECISIONI; codice in `backend/app/regni.py`, `routers/regni.py`,
+Revisione `0068`. Scelte tecniche 4082–4093 in DECISIONI_TECNICHE; codice in `backend/app/regni.py`, `routers/regni.py`,
 `missioni.py`, `routers/missioni.py` (solo il testo), `models.py`, `mech.py` e `rules.py` (l'anno), le revisioni
 `0067_regni.py` (il seme nuovo) e `0068_regni_risposte.py` (nuova), il file del generatore `png/regole.yaml`; frontend
 `lib/format.ts` (l'anno); regole in [REGOLE/regni.md](REGOLE/regni.md) e [REGOLE/missioni.md](REGOLE/missioni.md);
@@ -1666,7 +1666,7 @@ Domande nuove (con l'ipotesi adottata):
 
 ## D319–D323: culti alla pari, missioni di regno, facoltà del seggio, moneta di conto
 
-Revisione `0069`. Scelte tecniche 4094–4099 in DECISIONI; codice in `backend/app/regni.py`, `missioni.py`,
+Revisione `0069`. Scelte tecniche 4094–4099 in DECISIONI_TECNICHE; codice in `backend/app/regni.py`, `missioni.py`,
 `oggetti.py`, `seed.py`, `models.py`, `routers/regni.py`, `routers/oggetti.py`, la revisione
 `0069_facolta_e_moneta_di_conto.py` (nuova); regole in [REGOLE/regni.md](REGOLE/regni.md),
 [REGOLE/missioni.md](REGOLE/missioni.md) e [REGOLE/oggetti.md](REGOLE/oggetti.md); test in `test_regni.py`. Frontend
@@ -1816,7 +1816,7 @@ Visto, non toccato:
 
 ## Esemplari dell'incontro (D234–D242)
 
-Revisione `0059`. Scelte tecniche 3750–3762 in DECISIONI; codice in `app/incontri.py`; test in `test_d234_d237.py`, `test_forge.py::test_live_encounter_and_board` e `frontend/tests/d234_d237.test.ts`.
+Revisione `0059`. Scelte tecniche 3750–3762 in DECISIONI_TECNICHE; codice in `app/incontri.py`; test in `test_d234_d237.py`, `test_forge.py::test_live_encounter_and_board` e `frontend/tests/d234_d237.test.ts`.
 
 Che cosa cambia al tavolo:
 
@@ -1884,7 +1884,7 @@ Provato nel browser, con un Master e un giocatore di prova creati solo sulla cop
 
 ## Ottimizzazione TRIZ, giro 2
 
-Solo rifattorizzazioni e prestazioni, nessun cambiamento al tavolo (scelte tecniche 3950–3980 in DECISIONI). La serie dei test è la stessa: 1447 prima, 1450 dopo (i 3 in più sono di `test_memo.py`), in ~10 min con `-n 2` sia prima sia dopo.
+Solo rifattorizzazioni e prestazioni, nessun cambiamento al tavolo (scelte tecniche 3950–3980 in DECISIONI_TECNICHE). La serie dei test è la stessa: 1447 prima, 1450 dopo (i 3 in più sono di `test_memo.py`), in ~10 min con `-n 2` sia prima sia dopo.
 
 **Misure** (`GET /api/forge/board`, la plancia del Master che il frontend chiede ogni 5 s; DB del seed, 6 PG, client di test, media di 50 chiamate; la risposta è identica prima e dopo):
 
@@ -1905,7 +1905,7 @@ Da dove veniva il costo: le fonti vincolanti di un portatore (`concessioni.vinco
 
 ## Ottimizzazione, giro 3
 
-Solo rifattorizzazioni, prestazioni e igiene dei test, nessun cambiamento al tavolo (scelte tecniche 4100–4111 in DECISIONI). Serie normale: 1486 prima, 1485 dopo (+1 in `test_memo.py`, −2 passati fra le storiche); storiche 135 → 137; tutta la serie (`-m ""`) 1621 → 1622, tutti verdi (11 min con `-n 2`).
+Solo rifattorizzazioni, prestazioni e igiene dei test, nessun cambiamento al tavolo (scelte tecniche 4100–4111 in DECISIONI_TECNICHE). Serie normale: 1486 prima, 1485 dopo (+1 in `test_memo.py`, −2 passati fra le storiche); storiche 135 → 137; tutta la serie (`-m ""`) 1621 → 1622, tutti verdi (11 min con `-n 2`).
 
 **Misure** (letture dei regni del Master; DB del seed più una catena di quattro vassallaggi con tre città ciascuno, un contratto per vassallaggio, una ricorrenza, una relazione, tre seggi occupati, l'orologio avanti di 8 anni; client di test, mediana di 7 chiamate; **le risposte sono identiche prima e dopo**, confrontate in JSON — la storia a meno di `creato_at`, che è l'ora vera della scrittura):
 
@@ -1987,7 +1987,7 @@ Revisione 0075; scelte 4550–4566; prove in `backend/tests/test_d358_d359.py`. 
 
 ## Ottimizzazione, giro 5
 
-Tensione 10 del giro 4. Solo prestazioni, nessun cambiamento al tavolo (scelte 4450–4456 in DECISIONI). Codice in `backend/app/memo.py` (`di_catalogo`, `STATO`), e chi lo usa: `catalogo`, `classi`, `concessioni`, `modificatori`, `organizzazioni`, `pg_abilita`, `regni`, `reputazione`, `risorse`, `statistiche_fonte`, `status`, `status_istanze`; prove in `test_memo.py` (6 nuove).
+Tensione 10 del giro 4. Solo prestazioni, nessun cambiamento al tavolo (scelte 4450–4456 in DECISIONI_TECNICHE). Codice in `backend/app/memo.py` (`di_catalogo`, `STATO`), e chi lo usa: `catalogo`, `classi`, `concessioni`, `modificatori`, `organizzazioni`, `pg_abilita`, `regni`, `reputazione`, `risorse`, `statistiche_fonte`, `status`, `status_istanze`; prove in `test_memo.py` (6 nuove).
 
 **Misura** (uno script fuori dal repo, sul DB del seed con il client dei test: 310 richieste, cioè ogni `GET /api/…` senza parametri, la scheda, le abilità e gli oggetti di ogni PG, missioni, regni e status addosso, come Master e come i due giocatori, poi status dati, level up, tempo che passa, abilità date e create, ognuno seguito dalla rilettura della scheda; istruzioni contate con `before_cursor_execute`). **Le 310 risposte sono identiche** prima e dopo (codice e JSON con `sort_keys`, a meno degli orari veri). Istruzioni in tutto: 8975 → 7925 (−12%). Per richiesta (media):
 
@@ -2018,7 +2018,7 @@ Non fatto, da decidere:
 
 ## Ottimizzazione, giro 6: D367
 
-La memoria del catalogo vale anche fra una richiesta e l'altra. Solo prestazioni, nessun cambiamento al tavolo (scelte 4750–4758 in DECISIONI). Codice in `backend/app/memo.py` (in fondo, «fra le richieste») e `backend/app/db.py` (`data_version`); prove in `test_memo.py` (7 nuove).
+La memoria del catalogo vale anche fra una richiesta e l'altra. Solo prestazioni, nessun cambiamento al tavolo (scelte 4750–4758 in DECISIONI_TECNICHE). Codice in `backend/app/memo.py` (in fondo, «fra le richieste») e `backend/app/db.py` (`data_version`); prove in `test_memo.py` (7 nuove).
 
 **Misura** (lo script del giro 5, sul DB del seed con il client dei test: 313 richieste, ogni `GET /api/…` senza parametri, la scheda, le abilità e gli oggetti di ogni PG, missioni, regni, status addosso, come Master e come i due giocatori, poi status dati, level up, tempo che passa, abilità date e create). **Le 313 risposte sono identiche** prima e dopo (codice e JSON con `sort_keys`, a meno degli orari veri), in due giri di misura su tre. Nel terzo cambiava l'ordine dei modificatori dei titoli nella scheda di un PG: il seed scrive `acquisito_at` al secondo, e quando una sua esecuzione scavalca un secondo l'ordine «dal più vecchio» cambia; succede anche senza D367, non dipende dalla memoria. Istruzioni in tutto: 7985 → 6489 (−19%); lo script nel suo insieme da ~24 s a ~22,5 s. Per richiesta (media):
 

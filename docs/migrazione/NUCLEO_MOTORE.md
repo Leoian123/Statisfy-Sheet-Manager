@@ -252,7 +252,7 @@ colonna, alla domanda 3.
 
 ## Che cosa è stato fatto (30/11)
 
-Scelte tecniche 3650–3669 in DECISIONI; domande e cose non fatte in DA_RIVEDERE «Nucleo del motore».
+Scelte tecniche 3650–3669 in DECISIONI_TECNICHE; domande e cose non fatte in DA_RIVEDERE «Nucleo del motore».
 
 1. **Il nucleo**: `app/portatore_motore.py` (`carica`, `stato`, `rileggi`, `salva`, `foto_tabelle`, `fotografa_tabelle` e
    `ripristina_tabelle` per «Annulla»), con `Pezzi` per il contesto (`FUORI`: solo le passive, vivo a zero). La

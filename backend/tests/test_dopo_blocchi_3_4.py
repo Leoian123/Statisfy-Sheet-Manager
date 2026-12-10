@@ -392,7 +392,7 @@ def test_revisione_0109_avanti_e_indietro(client, master):
 
 def test_le_decisioni_sono_scritte(client):
     from app import config
-    testo = (config.BACKEND_DIR.parent / "docs" / "migrazione" / "DECISIONI.md").read_text(encoding="utf-8")
+    testo = "".join((config.BACKEND_DIR.parent / "docs" / "migrazione" / f).read_text(encoding="utf-8") for f in ("DECISIONI_GAME_DESIGN.md", "DECISIONI_TECNICHE.md"))
     for d in ("D475", "D476", "D477", "D478", "D479", "D480", "D481", "D482", "D483", "D484", "D485"):
         i = testo.index(f"## {d}")
         assert "L'autore (05/12)" in testo[i:i + 3000], d

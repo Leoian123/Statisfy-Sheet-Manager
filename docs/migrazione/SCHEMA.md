@@ -842,7 +842,7 @@ Sono entità anche queste, ma propongo di farle dopo, ciascuna con il suo schema
 
 ### Chiuse
 
-A1–A22 hanno avuto risposta o sono diventate scelte tecniche: D10–D31 e "Scelte tecniche" in [DECISIONI.md](DECISIONI.md). Per D31 qui restano solo regole del gioco. L'ordine di rilascio per dipendenze è nella §8.
+A1–A22 hanno avuto risposta o sono diventate scelte tecniche: D10–D31 e "Scelte tecniche" in [DECISIONI_TECNICHE.md](DECISIONI_TECNICHE.md). Per D31 qui restano solo regole del gioco. L'ordine di rilascio per dipendenze è nella §8.
 
 Nessuna domanda aperta: A23 (Grado VII per gli incantesimi combinati) è chiusa in D30. Lo schema attende l'approvazione dell'autore.
 

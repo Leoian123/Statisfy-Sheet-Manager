@@ -186,7 +186,7 @@ def test_revisione_0106_avanti_e_indietro(client, master, caplog):
 # ================================================================ le decisioni
 
 def test_le_decisioni_sono_scritte(client):
-    testo = (config.BACKEND_DIR.parent / "docs" / "migrazione" / "DECISIONI.md").read_text(encoding="utf-8")
+    testo = "".join((config.BACKEND_DIR.parent / "docs" / "migrazione" / f).read_text(encoding="utf-8") for f in ("DECISIONI_GAME_DESIGN.md", "DECISIONI_TECNICHE.md"))
     for d in ("D461", "D462", "D463"):
         i = testo.index(f"## {d}")
         assert ANNOTAZIONE in testo[i:i + 3000], d

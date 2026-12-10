@@ -11,7 +11,7 @@ che cosa, calendario. Che cosa c'è oggi e che cosa è aperto: [docs/STATO_PRODO
 | `backend/png/` | Preset dei PNG (YAML da ritoccare a mano): vedi `backend/png/LEGGIMI.md` |
 | `docs/STATO_PRODOTTO.md` | Stato del prodotto: che cosa c'è, qualità, dati veri, che cosa è aperto |
 | `docs/API.md` | Contratto API fra frontend e backend |
-| `docs/migrazione/DECISIONI.md` | Le decisioni dell'autore (D1–…) e le scelte tecniche |
+| `docs/migrazione/DECISIONI.md` | Indice delle decisioni (D1–…): `DECISIONI_GAME_DESIGN.md` (il gioco, le decide l'autore) e `DECISIONI_TECNICHE.md` (come il programma lo realizza, con le scelte tecniche) |
 | `docs/migrazione/REGOLE/` | Le regole come valgono oggi, ognuna con il test che la verifica |
 | `docs/migrazione/STUDIO_*.md` | Gli studi di progettazione (visione, calendario, routine, denaro, mappa, inserimento) |
 | `docs/migrazione/SCHEMA_TABELLE.md` | Lo schema delle tabelle, generato dai modelli |
