@@ -5023,3 +5023,25 @@ solo dentro il nome del calendario principale):
   (D6), e allora i testi non nominano un mondo.
 - Ogni utente lo legge con il nome della campagna. Il benvenuto di un PG nuovo e la creazione guidata lo usano.
 - Il valore di partenza della campagna di esempio è «Aethermoor», seme provvisorio (D26).
+
+---
+
+## D521 — Le risposte del 10 dicembre
+
+L'autore (10/12) risponde alle domande rimaste aperte (DOMANDE_IN_SOSPESO, «Dal riordino del 10/12/2026»; D460).
+
+- **Un PG conosce i regni a cui è legato**: il regno da cui è partito, quello di cui è cittadino e quelli verso cui ha
+  una reputazione. Il nome si vede anche se il Master ha nascosto il regno (precisa D354 per questi casi).
+- **Le reazioni sono istantanee**: il tempo di lancio vale solo per le azioni del proprio turno.
+- **Un ramo matura al suo grado** (precisa D89): agisce al grado ereditato dalla skill madre, ma il progresso si
+  calcola sul grado del ramo.
+- **La dotazione di partenza nasce indossata** (chiude la domanda di D455): il PG parte con arma e armatura addosso, e
+  i loro bonus valgono da subito.
+- **Le Vesti di Stoffa danno +3 alla rigenerazione del Mana e +2 alla Difesa magica**, mentre sono indossate.
+- **Il kit comune è una fonte sola** (precisa D459): una «Dotazione comune» che ogni PG riceve alla nascita, qualunque
+  sia la sua classe.
+- **Le «3 notti alla locanda» sono 3 buoni**: un oggetto «Buono per una notte alla locanda» che si consuma usandolo.
+- **«Focus divino» dà potenza ai miracoli** di chi tiene il Simbolo Sacro; quanto è un seme provvisorio (D26).
+- **Il valore degli oggetti per rarità, le frecce del kit e dei goblin, la probabilità del dente** li scrive chi
+  costruisce come semi provvisori (D26), e il Master li cambia dal catalogo (chiude D457–D459 per i numeri).
+- **L'incantesimo improvvisato parte dal più favorevole** per ogni parte, come oggi: conferma l'ordine di partenza.

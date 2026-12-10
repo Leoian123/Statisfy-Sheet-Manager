@@ -56,7 +56,8 @@ from .png import archivio
 from .models import ACCESSI_REGNO as ACCESSI
 from .models import (CategoriaOggetto, Character, Dio, Innesco, Missione, MisuraModificatore, Npc,
                      Oggetto, Possedimento, PossedimentoMisura, PossedimentoPosizione, Razza, Regno, RegnoCambio,
-                     RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Seggio, SeggioElettore,
+                     RegnoCulto, RegnoEvento, RegnoMercato, RegnoPopolo, RegnoRelazione, Reputazione, Seggio,
+                     SeggioElettore,
                      Titolo, TipoPossedimento, Vassallaggio, Voce)
 
 
@@ -871,14 +872,19 @@ def maschera(x: Any, ignoti: dict[int, str]) -> Any:
 
 def parte_del_regno(db: Session, pg: Character, r: Regno) -> str:
     """**D489: il PG è parte del regno?** Il perché (per `visione.spiega`), "" se no: ne è cittadino, ne è partito
-    (il suo regno di partenza), ne è membro, ha un
+    (il suo regno di partenza), ha una reputazione verso il regno (D521), ne è membro, ha un
     possedimento nelle sue terre (un suo possedimento sta dentro uno del regno) o ne è vassallo (anche lungo la
-    catena: i suoi possedimenti sono nel dominio del regno, D292), siede in un suo seggio."""
+    catena: i suoi possedimenti sono nel dominio del regno, D292), siede in un suo seggio.
+    **D521: un PG conosce i regni a cui è legato** (quello da cui è partito, quello di cui è cittadino, quelli verso
+    cui ha una reputazione), anche se il Master li ha nascosti."""
     rid = r.voce_id
     if pg.cittadinanza_id == rid:
         return "Ne è cittadino"
-    if pg.regno_di_partenza_id == rid:  # risposta dell'autore del 07/12: partirne basta a conoscerlo
+    if pg.regno_di_partenza_id == rid:  # risposta dell'autore del 07/12 (D521): partirne basta a conoscerlo
         return "Ne è partito"
+    if db.scalar(select(Reputazione.id).where(Reputazione.pg_id == pg.id, Reputazione.regno_id == rid)
+                 .limit(1)) is not None:
+        return "Ha una reputazione verso il regno"
     if OR.riga_di(db, r, pg) is not None:
         return "Ne è membro"
     if db.scalar(select(Seggio.id).where(Seggio.regno_id == rid, Seggio.pg_id == pg.id).limit(1)) is not None:

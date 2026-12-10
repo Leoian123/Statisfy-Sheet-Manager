@@ -1953,6 +1953,41 @@ revisioni vecchie.
 
 ---
 
+## D521-T — Le risposte del 10 dicembre (parte tecnica)
+
+Realizza [D521](DECISIONI_GAME_DESIGN.md) (precisa D89, D354, D455, D459; chiude D457–D460 per i numeri, con D26).
+Revisione 0130, solo seme. Scelte tecniche 5780–5799.
+
+- **I regni a cui un PG è legato** (precisa D354, D489): `regni.parte_del_regno` dà anche «Ha una reputazione verso il
+  regno» (una riga di `reputazione` del PG verso quel regno, qualunque valore), oltre a cittadinanza e partenza che
+  c'erano già (5762, 5773). La maschera dei nomi (5765) non conta più quel regno fra gli ignoti del PG: il bersaglio
+  della reputazione e ogni testo con il nome (un titolo «Re di Frostland») si leggono. Una riga del Master a nulla
+  vince ancora (5763), e una su un regno non nascosto resta senza effetto (5761: (d) di 5772 invariato).
+- **Le reazioni sono istantanee**: già così (`engine._cast`, 5431): una reazione non canalizza nemmeno con un tempo di
+  lancio. Nessun codice; un test.
+- **Un ramo matura al suo grado** (precisa D89, D428): `pg_abilita.stato_progresso` non alza più il grado agito del
+  cambio al grado ereditato. Il ramo agisce come prima al grado ereditato (`grado_agito_nodo`, il paradigma); il
+  progresso usa il grado del ramo, salvo un prestito vero (un livello concesso) o un blocco.
+- **La dotazione nasce indossata**: già così da D485 (5682–5684). Un test.
+- **Vesti di Stoffa**: la passiva «Vesti di Stoffa» (revisione 0109) prende una riga in più, `derivata difesaMag`,
+  parametro `armatura`, `somma 2`, come le Vesti Sacre (D455). La «Difesa magica 2» di `rules.CLASSES` era già il
+  testo della creazione: ora è anche il numero che vale.
+- **«Focus divino»**: la passiva «Simbolo Sacro» con una riga `potenza` senza miracolo indicato (vale per ogni miracolo
+  di chi la porta, `calcolo.per_potenza`), `aumenta 10`, concessa vincolata dal Simbolo Sacro mentre è indossato. Il
+  pezzo c'era: la potenza è già solo dei miracoli.
+- **Il buono della locanda**: l'oggetto «Buono per una notte alla locanda» (categoria «Voucher», impilabile) con l'uso
+  «Notte alla locanda», un'attiva di solo testo (`narrativo`, su di sé, azione libera) che consuma una copia
+  (`uso_consuma`) e si usa da posseduto. Il kit comune ne dà 3.
+- **Il kit comune come fonte sola: non fatto, manca un pezzo.** Nessun tipo di fonte registrato
+  (`concessioni.registra_fonte`) è detenuto da ogni PG: classe, razza, titolo, talento, dio, organizzazione, rango,
+  luogo, contesto, missione, status hanno tutti un detentore che non è «ogni PG alla nascita». Una regola non può
+  indicare una voce (`regola.valore` è un numero, e CLAUDE.md §3.1 vuole un id con la sua FK). Il kit resta nelle
+  quattro classi (D459), e lì si aggiunge il buono. Il pezzo è una scelta del modello: chiesta all'autore
+  (DOMANDE_IN_SOSPESO, 5540).
+- **I semi provvisori** (D26), scritti da chi costruisce e corretti dal Master nel catalogo: vedi 5786–5790.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.
@@ -4492,7 +4527,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 
 5420. **Il grado ereditato** (`app/pg_abilita.py`): `antenati_padroneggiati` risale la catena dei parent; `grado_ereditato` è il grado più alto fra gli antenati padroneggiati (i gradi fusi contano come la loro somma); `grado_agito_nodo` = il proprio grado se il nodo è padroneggiato e un antenato lo è (somma), altrimenti il massimo fra il proprio e l'ereditato. I fratelli non entrano.
 5421. **Il paradigma** (`app/uso.py`, `_nodo`) porta `grado_agito`; il grado di un albero è il massimo dei `grado_agito`. Il frontend (`ParadigmNode.grado_agito`) lo legge allo stesso modo.
-5422. *(→ game design, da rivedere)* **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
+5422. *(→ game design, risposta: D521)* **D89 con il grado ereditato**: `stato_progresso` usa il grado agito nello scambio fra ramo e antenato. Domanda all'autore: se l'ereditarietà debba amplificare il progresso dei rami (oggi sì, come al grado che usa).
 5423. **`nodo_della_specializzazione(db, part)`**: le istanze personali dell'abilità della particolarità il cui parent è l'istanza che si chiudeva o un suo percorso, solo se l'abilità matura progresso e nessuna concessione o particolarità le tiene. `rimuovi_particolarita` le raccoglie prima, toglie la particolarità, poi `rimuovi(con_rami=True)` e `_fonte_finita`.
 5424. **La regola `exp_fuggiti_fattore`** (`app/regole.py`, sezione EXP): `rules.exp_gain(..., fuggito=True)` moltiplica per il fattore; `exp_for` scrive «(fuggito)».
 5425. **Chi è fuggito** (`app/ricompense.py`, `_fuggito`): un combattente con `fuggito` nello stato dello scontro; il Master può passare `fuggito` nella richiesta. `_contati` conta i fuggiti con il fattore.
@@ -4501,7 +4536,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5428. **Il bersaglio `tempo_lancio`** del modificatore (`calcolo.TEMPO_LANCIO`, `modificatori.py`, `models.py`): nessuna colonna di bersaglio; i vincoli della tabella si riscrivono (revisione 0103).
 5429. **La canalizzazione del lancio** (`app/engine.py`, `_cast`): se lo scontro è `strutturato` (lo mettono `start` e `pull`), il gesto non è una reazione e `tempo_di_lancio` > 1, il motore mette in attesa {tipo: canalizzazione, lancio: True, turni: tl−1, tempo_lancio} e scrive «comincia a lanciare». A ogni `start_turn` i turni scendono e l'azione principale è spesa; `end_turn_of` risolve a 0 (`completa_lancio`). `lanci_in_corso` li elenca.
 5430. *(→ game design, da rivedere)* **Interrompere**: `POST /api/scontri/{sid}/combattenti/{cid}` con `interrompi: true` chiama `interrompi_lancio`; 409 se non c'è un lancio in corso. L'interruzione non applica «Concentrazione spezzata» (domanda all'autore). *Rivista da D454: nessuno status, il Mana speso è perso (5505).*
-5431. *(→ game design, da rivedere)* Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
+5431. *(→ game design, risposta: D521)* Le reazioni non canalizzano (domanda all'autore: tempo di lancio anche sulle reazioni).
 5432. **I destinatari** (`ricompense.destinatari`) = presenti ∪ partecipanti allo scontro; `_bottino` accetta i partecipanti e rifiuta gli altri con «non è al tavolo in questa sessione né ha combattuto».
 5433. **Il Mana della scala** (`risorse.massimo_della_scala`): le statistiche implicite (valore di creazione + (L−1) × aumento automatico), la formula della derivata, × il moltiplicatore della rarità. `della_scala` lo dà a PNG ed esemplari; `dell_esemplare` lo aggiunge quando la riga manca o non ha né massimo né attuale.
 5434. *(→ game design, da rivedere)* **Il tetto sul danno fisso** (`engine.amount`, «fissa»): con un fattore di scarto < 1 il danno è `max(1, min × sf)`. `uso_di` tiene `scarto_fattore`.
@@ -4530,7 +4565,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5461. **«Tutte»** (l'unione di D402) è il valore di partenza delle sfere, degli effetti dello stesso tipo, delle
   etichette, delle interazioni e delle aggiunte: è il più favorevole. Il bersaglio scelto per un gruppo vale per tutti
   gli effetti del gruppo. Al più `MECH.MAX_EFFECTS` gruppi; interazioni e aggiunte al più 6, etichette 12.
-5462. *(→ game design, da rivedere)* **Il più favorevole** è un ordine scritto nel codice (domanda all'autore): l'azione che costa meno (libera, bonus,
+5462. *(→ game design, risposta: D521)* **Il più favorevole** è un ordine scritto nel codice (domanda all'autore): l'azione che costa meno (libera, bonus,
   principale, reazione), colpire «colpisce sempre», la durata più lunga (istantaneo < turni o canalizzato < mantenuto,
   poi i turni), il bersaglio più ampio (forma singolo < catena < casuale < area < tutti, poi quanti, il raggio, la
   portata). Livello e rischio: il più alto.
@@ -4689,7 +4724,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
 5536. Il seme dei DB nuovi è lo stesso della migrazione: sui DB vuoti la revisione semina prima di `seed`, quindi gli id
   delle voci nate dopo slittano; i test che contano le voci (abilità, concessioni, oggetti della nascita) lo dicono
   (`conftest.ABILITA_OGGETTI`, `conftest.KIT_COMUNE`).
-5540. *(→ game design, da rivedere)* **Domande all'autore** (D460): dove nasce la dotazione (punto 9, invariato); il valore di un oggetto per rarità;
+5540. *(→ game design, risposta: D521)* **Domande all'autore** (D460): dove nasce la dotazione (punto 9, invariato); il valore di un oggetto per rarità;
   quante frecce nel kit e nei drop del goblin, quanto è raro il dente; le «3 notti alla locanda»; chi concede il kit
   (ora le quattro classi: o una fonte comune?); «+3 Regen Mana» (e Vesti di Stoffa contro «Difesa magica 2» delle
   regole di partenza), «+10% vs non-morti», «Focus divino».
@@ -5223,7 +5258,7 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
   `chiaveRegno`; test in `frontend/tests/regno_nascosto.test.ts`). I test del backend sono in
   `backend/tests/test_d489_regno_nascosto.py` (con la revisione 0114 avanti e indietro); `SCHEMA_TABELLE.md` è
   rigenerato.
-5772. *(→ game design, da rivedere)* **Punti aperti** (da chiedere all'autore, non inventati): (a) il PG il cui **regno di partenza** è nascosto (il
+5772. *(→ game design, risposta: D521)* **Punti aperti** (da chiedere all'autore, non inventati): (a) il PG il cui **regno di partenza** è nascosto (il
   Master l'ha cambiato dopo, 5745) e che non ne è parte non lo conosce: la sua scheda dice «Partito da ????»; (b) una
   **reputazione** verso un regno nascosto non dà la conoscenza: il bersaglio è «????»; (c) un **titolo** o un testo
   che contengono il nome lo perdono («Re di ????») per chi non lo conosce; (d) una riga del Master che nega un regno
@@ -5234,10 +5269,43 @@ Solo prestazioni, **nessun cambiamento al tavolo**: le risposte delle stesse 313
   cittadinanza; supera la frase di 5762 sul regno di partenza. Senza revisione. Test:
   `test_d489_regno_nascosto.py::test_chi_ne_e_partito_lo_conosce`. Restano aperti (b)–(e).
 
+### Le risposte del 10 dicembre: D521 (5780–5799)
+
+5780. **La reputazione fa conoscere il regno** (`regni.parte_del_regno`): dopo cittadinanza e partenza, una riga di
+  `reputazione` con `pg_id` del PG e `regno_id` del regno, qualunque valore (anche 0: la riga c'è perché il PG ha un
+  rapporto con il regno). Risponde a (b) e (c) di 5772; (d) resta com'è; (e) non è un legame di un PG e non cambia.
+5781. **Il cambio dei pesi di un ramo** (`pg_abilita.stato_progresso`): `agito(g)` = il livello concesso se è sopra
+  ciò che il PG ha da sé, altrimenti `g`, poi il blocco. Il grado ereditato non entra (supera la seconda metà di 5422).
+5782. **La riga delle Vesti di Stoffa** (revisione 0130, `BONUS`): si aggiunge alla passiva che c'è se non ha già una
+  riga `derivata difesaMag`; se la passiva manca nasce (con la concessione vincolata da indossato).
+5783. **La passiva «Simbolo Sacro»**: `potenza`, `aumenta 10`, senza `abilita_id`; concessione vincolata con
+  `vale_se = indossato`. Il Simbolo Sacro nasce in mano secondaria (D485).
+5784. **«Notte alla locanda»**: attiva, mech v1 `tipo skill` (il tipo di meccanica di un'attiva), un effetto
+  `narrativo` su di sé con il testo della notte, azione libera, senza costi, senza tiro per colpire. Il buono:
+  `uso_consuma = true`, `uso_vale_se = posseduto`, `valore` vuoto.
+5785. **Il buono nel kit**: una concessione di oggetto delle quattro classi di partenza con `quantita 3`, come le altre
+  del kit (5531). Una concessione dello stesso oggetto che la classe ha già non si tocca.
+5786. **Seme provvisorio: il valore di un oggetto per rarità** (`rarita.valore_oggetto`, D457): 10 corone una Comune,
+  × 5 a ogni gradino (50, 250, 1.250, 6.250, 31.250, 156.250, 781.250). La Comune sta sopra i drop comuni del seme
+  (Pelle di topo 1, Zanna di cinghiale 5, Pelle di lupo 8); il × 5 sta fra il × 2 delle armi e il × 8 medio delle
+  creature. La fonte è la sezione `rarita` di `app/seme/catalogo.json`; la revisione 0130 la scrive dove è vuota.
+5787. **Seme provvisorio: le frecce del kit**: 20 (invariato da 5531).
+5788. **Seme provvisorio: le frecce del Goblin esploratore**: 1–5 (invariato da 5532).
+5789. **Seme provvisorio: il dente del Topo gigante**: 10% (invariato da 5532).
+5790. **Seme provvisorio: «Focus divino»**: +10% alla potenza dei miracoli (5783).
+5791. **La revisione 0130**: nessuna colonna; il seme (`semina`) è anche quello dei DB nuovi
+  (`classi.assicura_risposte_10_12`, l'ultimo passo del seed) e su un DB nuovo senza gli oggetti non scrive voci
+  (D467). Indietro: i valori delle rarità uguali a quelli del seme tornano vuoti; voci, righe e concessioni restano.
+  `app/seme/catalogo.json` rigenerato (le voci nuove prendono gli id 299–301, le seguenti slittano).
+5792. I test sono in `backend/tests/test_risposte_10_12.py` (anche la revisione avanti, indietro e avanti);
+  `test_blocco3_oggetti.py` legge ora il valore della rarità dal seme; `test_d88_d90.py` (la foglia sotto un ramo
+  matura al suo grado: 10 × 0,5), `test_d489_regno_nascosto.py` (la maschera della reputazione si prova con la riga
+  del Master che nega), `test_d80_d82.py` e `conftest.py` (`ABILITA_OGGETTI`, `KIT_COMUNE`) seguono il seme nuovo.
+
 ---
 
 ## Domande aperte
 
 > Riga di stato corretta nel riordino del 10/12/2026: diceva «Nessuna», ma fra le scelte tecniche ne erano rimaste.
 
-Le domande sulle regole del gioco sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md). Quelle rimaste solo fra le scelte tecniche (5422, 5430, 5431, 5462, 5540, 5772) e in D460 sono copiate nella sua ultima sezione, «Dal riordino del 10/12/2026».
+Le domande sulle regole del gioco sono in [DOMANDE_IN_SOSPESO.md](DOMANDE_IN_SOSPESO.md). Quelle rimaste solo fra le scelte tecniche (5422, 5430, 5431, 5462, 5540, 5772) e in D460 sono copiate nella sua ultima sezione, «Dal riordino del 10/12/2026». D521 risponde a 5422, 5431, 5462, 5540 (D460) e 5772 (5780–5792); resta aperta 5430 e, da D521, la fonte comune del kit (D521-T).

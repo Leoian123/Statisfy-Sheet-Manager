@@ -276,9 +276,9 @@ def test_branches_of_a_blocked_mastered_skill_are_slowed_or_stopped(client, mast
     r = avanza(client, master, ramo, 10)
     assert (r["avanzamento"]["grado"], r["avanzamento"]["pct"], r["avanzamento"]["moltiplicatore"]) == (4, 5, 0.5)
     assert "vale 50%" in r["avvisi"][0] and "Polso rotto" in r["avvisi"][0]
-    # a qualsiasi profondità. D428: «Lampo» al II sotto Iaido IV (non padroneggiato) prende in prestito il III della
-    # Spada bloccata, e agisce come al III (il cambio di D89: 10 × 1,6 = 16), poi rallentato a 0,5 → 8%
-    assert avanza(client, master, foglia, 10)["avanzamento"]["pct"] == 8
+    # a qualsiasi profondità. D521 (precisa D428): «Lampo» al II agisce al grado ereditato, ma il progresso si
+    # calcola sul suo grado (nessun cambio): 10, rallentato a 0,5 → 5%
+    assert avanza(client, master, foglia, 10)["avanzamento"]["pct"] == pytest.approx(10 * 0.5)
     # sull'abilità stessa, a X, non c'è progresso da ridurre: resta a X con i suoi cicli
     assert (sua(client, master, spada)["grado"], sua(client, master, spada)["grado_abilita"]) == (10, 3)
     # con i rami bloccati (0): nessun avanzamento, e il Master viene avvisato

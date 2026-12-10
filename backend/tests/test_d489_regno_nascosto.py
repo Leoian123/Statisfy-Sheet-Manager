@@ -211,7 +211,10 @@ def test_calendario_reputazione_e_missioni(client, master, p1):
     cal_prima = _ok(client.get("/api/calendario", headers=p1))
     assert "Frostland" in str(cal_prima)  # le relazioni pubbliche con Frostland
     _nascondi(client, master)
-    cal = _ok(client.get("/api/calendario", headers=p1))
+    # D521: la reputazione basta a conoscere il regno; qui il Master lo nega con una sua riga, che vince ancora
+    assert "Frostland" in str(_ok(client.get(f"/api/reputazione/pg/{KELVIN}", headers=p1)))
+    _visione(client, master, KELVIN, V.NULLA)
+    cal =_ok(client.get("/api/calendario", headers=p1))
     assert "Frostland" not in str(cal) and len(cal["voci"]) == len(cal_prima["voci"])
     ents = [e for v in cal["voci"] for e in v["entita"] if e["tipo"] == "regno"]
     assert {"tipo": "regno", "id": None, "nome": "????", "nascosto": True} in ents

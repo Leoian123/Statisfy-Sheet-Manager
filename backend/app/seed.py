@@ -328,6 +328,9 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     preset.assicura_seed(db)
     # D519 (revisione 0129): i tipi di legame della mappa. Per ultimo, come nei DB migrati
     tipi_legame.assicura_seed(db)
+    # D521 (revisione 0130): Vesti di Stoffa e Simbolo Sacro, il buono della locanda, il valore per rarità. Per
+    # ultimo, come nei DB migrati
+    classi.assicura_risposte_10_12(db)
     db.commit()
 
 

@@ -1520,14 +1520,12 @@ def stato_progresso(db: Session, r: PgAbilita) -> dict:
     blocchi = _blocchi(db, portatore_di(db, r))
     blocco = blocchi.get(r.abilita_id)
     rami, da, su = _rami_bloccati(db, a, blocchi)
-    # D428: un ramo sotto X agisce con il grado che eredita dagli antenati padroneggiati (un prestito): il progresso
-    # si matura a quel grado, come in ogni prestito
-    ereditato = grado_ereditato(db, r)
+    # D521 (precisa D89 e D428): un ramo agisce al grado che eredita dagli antenati padroneggiati
+    # (`grado_agito_nodo`), ma il suo progresso si calcola sul grado del ramo: l'ereditarietà non è un prestito
+    # per il cambio dei pesi
 
     def agito(g: int) -> int:
         base = concesso if concesso > max(g, altri) else g
-        if g < x:
-            base = max(base, ereditato)
         return _agito(base, blocco)
     return {"x": x, "altri": altri, "concesso": concesso, "blocco": blocco, "rami": rami, "rami_da": da, "rami_su": su,
             "agito": agito}
