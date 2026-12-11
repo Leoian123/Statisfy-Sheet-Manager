@@ -119,6 +119,7 @@ def _regni_di(c: Character) -> dict:
     null). Nessun nome di regno scritto sulla scheda."""
     db = object_session(c)
     return {"regno_di_partenza": regni.regno_breve(db, c.regno_di_partenza_id),
+            "luogo_di_partenza": regni.luogo_breve(db, c.luogo_di_partenza_id),  # D527: in alternativa al regno
             "cittadinanza": regni.regno_breve(db, c.cittadinanza_id)}
 
 

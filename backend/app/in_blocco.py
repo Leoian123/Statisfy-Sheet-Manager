@@ -72,6 +72,9 @@ def _archivia_voce(db: Session, archiviata: bool) -> Callable[[int], str]:
             if archiviata and c is not None and c.principale:
                 raise calendari.CalendarioNonValido("Il calendario principale non si archivia: fai principale un altro.")
             catalogo.imposta_stato(db, v, archiviata)
+        elif v.tipo == "dotazione":  # D527: ogni PG la perde o la riprende
+            from . import dotazioni
+            dotazioni.archivia(db, v.id, archiviata)
         else:
             catalogo.imposta_stato(db, v, archiviata)
         return v.nome

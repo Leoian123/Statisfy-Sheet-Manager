@@ -631,14 +631,18 @@ class _Lettore:
                     MissioneOffertaPng.a_pg_id.in_(ids), MissioneOffertaPng.stato == "aperta")).all():
                 self.offerte_png.setdefault(pid, set()).add(mid)
         # D525: le missioni offerte da un PNG e rifiutate: chi l'ha rifiutata la conosce, ferma a com'era all'ultimo
-        # rifiuto (`fermo`). {pg_id: {missione: decisa_at}}
+        # rifiuto (`fermo`). {pg_id: {missione: decisa_at}}; D527: e l'istantanea salvata allora
         self.rifiutate: dict[int, dict[int, str]] = {}
+        self.istantanee: dict[tuple[int, int], dict | None] = {}
         if ids:
-            for mid, pid, at in db.execute(select(
-                    MissioneOffertaPng.missione_id, MissioneOffertaPng.a_pg_id, MissioneOffertaPng.decisa_at).where(
-                    MissioneOffertaPng.a_pg_id.in_(ids), MissioneOffertaPng.stato == "rifiutata")).all():
+            for mid, pid, at, ist in db.execute(select(
+                    MissioneOffertaPng.missione_id, MissioneOffertaPng.a_pg_id, MissioneOffertaPng.decisa_at,
+                    MissioneOffertaPng.istantanea).where(
+                    MissioneOffertaPng.a_pg_id.in_(ids), MissioneOffertaPng.stato == "rifiutata")
+                    .order_by(MissioneOffertaPng.id)).all():
                 vista = self.rifiutate.setdefault(pid, {})
-                vista[mid] = max(vista.get(mid) or "", at or "")
+                if (at or "") >= (vista.get(mid) or ""):  # l'ultimo rifiuto
+                    vista[mid], self.istantanee[pid, mid] = at or "", ist
         # D274: il PG committente di un finale ha accesso a ciò che giudica: la missione (un finale del modello o di
         # una partecipazione) e la partecipazione di cui è committente. {pg_id: {missioni}}, {pg_id: {partecipazioni}}
         self.committente_m: dict[int, set[int]] = {}
@@ -705,6 +709,23 @@ class _Lettore:
             if v is None and m.id in self.rifiutate.get(pg.id, {}):
                 quando.append(self.rifiutate[pg.id][m.id])
         return max(quando) if quando else None
+
+    def istantanea(self, m: Missione) -> dict | None:
+        """D527: la missione com'era all'ultimo rifiuto, per chi la vede ferma (`fermo`); None = il rifiuto è di prima
+        che si salvasse."""
+        ultimo = max(((self.rifiutate[pg.id][m.id], pg.id) for pg in self.pgs
+                      if m.id in self.rifiutate.get(pg.id, {}) and self._dal_vivo(pg, m) is None), default=None)
+        return self.istantanee.get((ultimo[1], m.id)) if ultimo is not None else None
+
+    def fermi(self, chiave: str, salvati: list[dict], vivi: list, api) -> list[dict]:
+        """D527: gli obiettivi o i finali di un'istantanea (`salvati`), tranne dove il Master ha scritto una riga per
+        chi guarda: «conosce» mostra l'elemento com'è adesso (`api`), «non conosce» lo toglie."""
+        righe = {el.id: [self.riga(chiave, el.id, pg) for pg in self.pgs] for el in vivi}
+        mostrati = {el.id: api(el) for el in vivi if True in righe[el.id]}
+        tolti = {i for i, rr in righe.items() if rr and all(r is False for r in rr)}
+        noti = {x["id"] for x in salvati}
+        return ([mostrati.get(x["id"], x) for x in salvati if x["id"] not in tolti]
+                + [x for i, x in mostrati.items() if i not in noti])
 
     def noto_al(self, chiave: str, el, fermo: str | None) -> bool:
         """D525: un obiettivo o un finale com'era al rifiuto (`fermo`): non c'è se è nato dopo (`creato_at`, dove la
@@ -1051,6 +1072,13 @@ def per_giocatore(db: Session, m: Missione, pgs: list[Character], note_ids: set[
     base = _base_api(db, m)
     if fermo is not None:
         base["chiusure"] = _chiusure_riuscite(db, m, fino_a=fermo)
+        ist = let.istantanea(m)
+        if ist is not None:  # D527: tutto com'era, titolo e descrizione compresi
+            return {**base, **ist, "ferma_al": fermo, "partecipazioni": [],
+                    "obiettivi": let.fermi("obiettivo_id", ist["obiettivi"], obiettivi_di(db, missione_id=m.id),
+                                           _obiettivo_api),
+                    "finali": let.fermi("finale_id", ist["finali"], finali_di(db, missione_id=m.id),
+                                        lambda f: _finale_api(db, f, note_ids))}
     return {**base, "ferma_al": fermo,
             "obiettivi": [_obiettivo_api(o) for o in obiettivi_di(db, missione_id=m.id)
                           if let.qualcuno(let.conosce_obiettivo, o, m) and let.noto_al("obiettivo_id", o, fermo)],
@@ -2716,6 +2744,10 @@ def prendi(db: Session, user: User, m: Missione, dati: PresaIn) -> MissioneParte
 
 # ---------------------------------------------------------------- la missione offerta da un PNG (D509)
 
+# D527: ciò che il rifiuto non ferma: l'identità, le partecipazioni (chi rifiuta non ne ha) e l'ora stessa
+FUORI_ISTANTANEA = ("id", "partecipazioni", "ferma_al")
+
+
 def _offerta_png(db: Session, oid: int) -> MissioneOffertaPng:
     o = accesso.per_id(db, MissioneOffertaPng, oid)
     if o is None:
@@ -2791,8 +2823,12 @@ def accetta_offerta_png(db: Session, user: User, o: MissioneOffertaPng, per_grup
 
 
 def rifiuta_offerta_png(db: Session, user: User, o: MissioneOffertaPng) -> None:
-    """D509: il giocatore rifiuta: l'offerta esce dalle sue Offerte e il Master vede il rifiuto."""
-    _decide_offerta_png(db, user, o)
+    """D509: il giocatore rifiuta: l'offerta esce dalle sue Offerte e il Master vede il rifiuto. La missione resta
+    conosciuta com'è adesso per lui (D525, D527: l'`istantanea`)."""
+    pg = _decide_offerta_png(db, user, o)
+    vista = per_giocatore(db, missione(db, o.missione_id), [pg])
+    if vista is not None:
+        o.istantanea = {k: v for k, v in vista.items() if k not in FUORI_ISTANTANEA}
     o.stato, o.decisa_at = "rifiutata", _ora()
     db.flush()
 

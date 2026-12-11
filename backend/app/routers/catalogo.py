@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import abilita, catalogo as voci, creature, dei, devozione, etichette, famigli, modificatori, regole, risorse, rules, sfere, statistiche, status
+from .. import abilita, catalogo as voci, creature, dei, devozione, dotazioni, etichette, famigli, modificatori, regole, risorse, rules, sfere, statistiche, status
 from .. import concessioni as CONC
 from .. import da_completare as DC
 from .. import statistiche_fonte as SF
@@ -183,6 +183,59 @@ def modifica_etichetta(etichetta_id: int, data: EtichettaModifica, db: Session =
     db.commit()
     return _etichette(db, id=etichetta_id)
 
+
+# ---------------------------------------------------------------- dotazioni (D527)
+
+class DotazioneIn(Corpo):
+    nome: str = Nome
+    descrizione: str | None = Testo
+
+
+class DotazioneModifica(Corpo):
+    nome: str | None = Field(None, min_length=1, max_length=120)
+    descrizione: str | None = Testo
+
+
+def _dotazioni(db: Session, **extra) -> dict:
+    return {**extra, "dotazioni": dotazioni.definizioni(db)}
+
+
+@router.get("/dotazioni")
+def elenco_dotazioni(db: Session = Depends(get_db)):
+    """D527: ciò che ogni PG ha dalla nascita, archiviate comprese: {dotazioni: [{id, nome, descrizione, stato, abbozzo,
+    archiviata}]}. Le concessioni: `/api/fonti/dotazione/{id}/concessioni`."""
+    return _dotazioni(db)
+
+
+@router.post("/dotazioni", status_code=201)
+def crea_dotazione(data: DotazioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    d = fai(ERRORI, dotazioni.crea, db, data.nome, descrizione=data.descrizione, creata_da=user.id)
+    db.commit()
+    return _dotazioni(db, id=d.id)
+
+
+@router.patch("/dotazioni/{dotazione_id}")
+def modifica_dotazione(dotazione_id: int, data: DotazioneModifica, db: Session = Depends(get_db)):
+    fai(ERRORI, dotazioni.modifica, db, dotazione_id, **_campi(data))
+    db.commit()
+    return _dotazioni(db, id=dotazione_id)
+
+
+@router.post("/dotazioni/{dotazione_id}/archivia")
+def archivia_dotazione(dotazione_id: int, db: Session = Depends(get_db)):
+    note = fai(ERRORI, dotazioni.archivia, db, dotazione_id, True)
+    db.commit()
+    return _dotazioni(db, id=dotazione_id, note=note)
+
+
+@router.post("/dotazioni/{dotazione_id}/ripristina")
+def riattiva_dotazione(dotazione_id: int, db: Session = Depends(get_db)):
+    note = fai(ERRORI, dotazioni.archivia, db, dotazione_id, False)
+    db.commit()
+    return _dotazioni(db, id=dotazione_id, note=note)
+
+
+# ---------------------------------------------------------------- le etichette che una voce porta (D477)
 
 class PortateIn(Corpo):
     etichette_ids: list[int] = Field(default_factory=list)

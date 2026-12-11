@@ -3,6 +3,7 @@
 Per tutti (D291, D308):
 - `GET /api/regni/partenza`: i regni fra cui si sceglie alla creazione, con le loro opportunità, l'accesso e la carta
   (D489: al giocatore un regno nascosto arriva come un posto «????» senza id, nome né carta; il Master vede tutto);
+- `GET /api/regni/partenza/luoghi`: i luoghi da cui il Master dice che un PG può partire (D527);
 - `GET /api/regni/pubblici`, `GET /api/regni/pubblici/{id}`: ciò che un giocatore sa di un regno (identità, governo,
   chi siede, relazioni in corso che conosce). `?pg_id=` = il PG con cui guarda (D371, D373: le relazioni pubbliche e
   quelle che il Master gli ha rivelato; il giocatore senza PG indicato guarda con il suo primo PG). Il resto è del
@@ -78,6 +79,11 @@ def _campi(body: dict, modello: type[BaseModel]) -> dict:
 @pubblico.get("/partenza")
 def partenza(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return RG.di_partenza(db, master=user.role == "master")
+
+
+@pubblico.get("/partenza/luoghi")
+def partenza_luoghi(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return RG.luoghi_di_partenza(db)
 
 
 def _chi_guarda(db: Session, user: User, pg_id: int | None):
@@ -204,6 +210,7 @@ class PossedimentoIn(BaseModel):
     titolare: Chi | None = None
     amministratore: Chi | None = None
     capitale: bool = False
+    partenza: bool = False
     portata: float | None = None
     misure: dict[int, float | None] = Field(default_factory=dict, max_length=50)
     posizione: PosizioneIn | None = None
@@ -217,6 +224,7 @@ class PossedimentoModifica(BaseModel):
     contenitore_id: int | None = None
     amministratore: Chi | None = None
     capitale: bool | None = None
+    partenza: bool | None = None
     portata: float | None = None
     misure: dict[int, float | None] | None = Field(None, max_length=50)
 
@@ -240,6 +248,7 @@ def crea_possedimento(data: PossedimentoIn, db: Session = Depends(get_db)):
     p = _fai(RG.crea_possedimento, db, data.nome, data.tipo_id, descrizione=data.descrizione,
              contenitore_id=data.contenitore_id, titolare=_chi(data.titolare),
              amministratore=_chi(data.amministratore), capitale=data.capitale, portata=data.portata,
+             partenza=data.partenza,
              misure=data.misure, posizione=data.posizione.model_dump() if data.posizione else None)
     db.commit()
     return RG.possedimento_api(db, p, storia_=True)

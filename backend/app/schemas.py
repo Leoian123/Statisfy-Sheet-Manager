@@ -56,7 +56,8 @@ class CharacterCreate(BaseModel):
     name: str
     classe_id: int
     stats: CreationStats
-    regno_id: int  # D291: il regno di partenza, per id, fra quelli di `GET /api/regni/partenza`
+    luogo_id: int | None = None  # D527: in alternativa, un luogo di `GET /api/regni/partenza/luoghi`
+    regno_id: int | None = None  # D291: il regno di partenza, per id, fra quelli di `GET /api/regni/partenza`
     owner_id: int | None = None
 
 

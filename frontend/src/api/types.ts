@@ -222,6 +222,8 @@ export interface Character {
   exp_pct: number;
   /** D291, D298 (revisione 0067): il regno di partenza (un'indicazione) e la cittadinanza, regni per id */
   regno_di_partenza: RegnoBreve | null;
+  /** D527: il luogo da cui è partito chi non è partito da un regno */
+  luogo_di_partenza: { id: number; nome: string } | null;
   cittadinanza: RegnoBreve | null;
   pvp: Pvp;
   gilda: { nome: string; ruolo: string };
@@ -270,6 +272,8 @@ export interface CharacterSummary {
   exp_pct: number;
   /** D291, D298 (revisione 0067): il regno di partenza (un'indicazione) e la cittadinanza, regni per id */
   regno_di_partenza: RegnoBreve | null;
+  /** D527: il luogo da cui è partito chi non è partito da un regno */
+  luogo_di_partenza: { id: number; nome: string } | null;
   cittadinanza: RegnoBreve | null;
   pvp: Pvp;
   gilda: { nome: string; ruolo: string };
@@ -292,6 +296,9 @@ export interface RegnoPartenza extends CartaRegno {
   id: number | null; nome: string | null; descrizione: string; opportunita: string;
   accesso: "aperto" | "consigliato" | "chiuso" | "nascosto"; motivo: string;
 }
+
+/** Un luogo da cui si può partire (`GET /api/regni/partenza/luoghi`, D527). */
+export interface LuogoPartenza { id: number; nome: string; descrizione: string; tipo: string }
 
 export interface RulesConfig {
   creation: { base: number; bonus_points: number; min: number; name_min: number; name_max: number };
@@ -326,8 +333,9 @@ export interface CreateCharacterRequest {
   /** l'id di una classe del catalogo che si sceglie alla creazione (`classiApi.perCreazione`) */
   classe_id: number;
   stats: { STR: number; DEX: number; VIT: number; INT: number };
-  /** l'id del regno di partenza (`GET /api/regni/partenza`, D291) */
-  regno_id: number;
+  /** da dove parte: l'id del regno (`GET /api/regni/partenza`, D291) oppure del luogo (`…/luoghi`, D527), uno solo */
+  regno_id?: number;
+  luogo_id?: number;
   owner_id?: number;
 }
 

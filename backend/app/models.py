@@ -22,7 +22,9 @@ _TIPI_VOCE = ("statistica", "risorsa", "contesto", "sfera", "dio", "abilita", "s
               # D515 (revisione 0126): un preset dei PNG e uno spunto narrativo che i preset pescano per id
               "preset", "spunto",
               # D519 (revisione 0129): il tipo di un legame della mappa (famiglia, rivalità…), per id
-              "tipo_legame")
+              "tipo_legame",
+              # D527 (revisione 0131): una dotazione, la fonte che ogni PG ha dalla nascita
+              "dotazione")
 # I tipi di abilità (voce.sottotipo delle abilità, SCHEMA.md §3.4): regole diverse per tipo (D1, D16).
 _TIPI_ABILITA = ("incantesimo", "miracolo", "skill", "passiva", "attiva")
 _STATI_VOCE = ("abbozzo", "definita", "archiviata")
@@ -195,6 +197,9 @@ class Character(Base):
                                                              nullable=True, default=None, index=True)
     cittadinanza_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"),
                                                         nullable=True, default=None, index=True)
+    # D527 (revisione 0131): il luogo da cui è partito chi non è partito da un regno; tolto il luogo, resta vuoto
+    luogo_di_partenza_id: Mapped[int | None] = mapped_column(
+        ForeignKey("possedimento.id", ondelete="SET NULL", use_alter=True), nullable=True, default=None, index=True)
     pvp: Mapped[str] = mapped_column(String(10), default="Bianco")
     # D161 (revisione 0049): niente colonne `corone` e `scellini`. Il denaro è un oggetto del catalogo con una quantità
     # D330, D333 (revisione 0071): niente `gilda` né `reputation`. La gilda è un'appartenenza a un'organizzazione
@@ -2758,6 +2763,9 @@ class MissioneOffertaPng(Base):
     decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     partecipazione_id: Mapped[int | None] = mapped_column(
         ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None)
+    # D527 (revisione 0131): la missione com'era per il giocatore quando l'ha rifiutata (la forma di
+    # `missioni.per_giocatore`); vuota se non è rifiutata o lo è da prima
+    istantanea: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
 
 
 class MissioneReport(Base):
@@ -3000,6 +3008,8 @@ class Possedimento(Base):
     amm_seggio_id: Mapped[int | None] = mapped_column(ForeignKey("seggio.id", ondelete="SET NULL"), nullable=True,
                                                       default=None)
     capitale: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # D527 (revisione 0131): un PG che nasce può partire da qui (lo dice il Master)
+    partenza: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     portata: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 

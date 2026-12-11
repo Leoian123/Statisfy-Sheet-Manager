@@ -1,5 +1,5 @@
 /* Ciò che una fonte del mondo concede (D515, blocco 2): un'organizzazione, un rango, un possedimento, un tipo di
-   possedimento, un contesto. Si legge e si scrive per tipo e id (`/api/fonti/{tipo}/{id}/concessioni`) con lo stesso
+   possedimento, un contesto, una dotazione. Si legge e si scrive per tipo e id (`/api/fonti/{tipo}/{id}/concessioni`) con lo stesso
    editor di ogni fonte (ConcessioniEditor). Chiuso finché non lo si apre: il server si legge solo allora.
    «Proponi un ramo» (P-7, solo su richiesta): dalla skill scelta il server scrive l'abbozzo del ramo (D20) con la
    concessione come la propone la fonte; il Master lo ritocca e lo propone: nasce una richiesta di decisione (D13), e il

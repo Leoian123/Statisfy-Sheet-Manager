@@ -180,10 +180,9 @@ def test_d521_tre_buoni_della_locanda_che_si_consumano_usandoli(client, master, 
         buono = db.scalar(select(Voce.id).where(Voce.tipo == "oggetto", Voce.nome == "Buono per una notte alla locanda"))
         o = db.get(Oggetto, buono)
         assert o.uso_consuma and o.uso_id is not None and o.impilabile
-        quanti = {db.get(Voce, c.fonte_id).nome: c.parametri["quantita"]
-                  for c in db.scalars(select(Concessione).where(Concessione.oggetto_id == buono))}
-    assert set(quanti) == {"Guerriero", "Mago", "Ladro", "Chierico"} and len(set(quanti.values())) == 1
-    n = next(iter(quanti.values()))
+        [c] = db.scalars(select(Concessione).where(Concessione.oggetto_id == buono))  # D527: la dotazione comune
+        assert db.get(Voce, c.fonte_id).tipo == "dotazione"
+        n = c.parametri["quantita"]
     pid = _nuovo_pg(client, p2, "Orsa", "Guerriero")["id"]
     copia_ = _copia(client, master, pid, "Buono per una notte alla locanda")
     assert copia_["quantita"] == n

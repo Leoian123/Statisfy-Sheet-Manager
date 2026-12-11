@@ -167,14 +167,15 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
   const [contenitore, setContenitore] = useState<number | null>(p.contenitore?.id ?? null);
   const [amm, setAmm] = useState(chiaveChi(p.amministratore));
   const [capitale, setCapitale] = useState(p.capitale);
+  const [partenza, setPartenza] = useState(p.partenza);
   const [portata, setPortata] = useState(p.portata_propria != null ? String(p.portata_propria) : "");
   const [misure, setMisure] = useState<RigaMisura[]>(p.misure.map((m) => ({ id: m.misura_id, valore: String(m.valore) })));
   const pt = numero(portata);
   const errM = misure.findIndex((m) => m.id == null || numero(m.valore) == null || numero(m.valore) === undefined);
   const errore = !nome.trim() ? "Dai un nome." : tipo == null ? "Scegli il tipo." : pt === undefined || (pt != null && pt < 0) ? "La portata è un numero non negativo, o vuota."
     : errM >= 0 ? `Misura ${errM + 1}: scegli la misura e scrivi un numero.` : new Set(misure.map((m) => m.id)).size < misure.length ? "Una misura compare due volte." : "";
-  const sporco = diverso([nome, tipo, descrizione, contenitore, amm, capitale, portata, misure],
-    [p.nome, p.tipo.id, p.descrizione, p.contenitore?.id ?? null, chiaveChi(p.amministratore), p.capitale,
+  const sporco = diverso([nome, tipo, descrizione, contenitore, amm, capitale, partenza, portata, misure],
+    [p.nome, p.tipo.id, p.descrizione, p.contenitore?.id ?? null, chiaveChi(p.amministratore), p.capitale, p.partenza,
       p.portata_propria != null ? String(p.portata_propria) : "", p.misure.map((m) => ({ id: m.misura_id, valore: String(m.valore) }))]);
   const cm = (i: number, x: Partial<RigaMisura>) => setMisure((xs) => xs.map((m, j) => (j === i ? { ...m, ...x } : m)));
   function salva() {
@@ -182,7 +183,7 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
     for (const m of p.misure) mis[m.misura_id] = null;
     for (const m of misure) mis[m.id as number] = numero(m.valore) as number;
     onSalva({ nome: nome.trim(), tipo_id: tipo as number, descrizione: descrizione.trim(), contenitore_id: contenitore, amministratore: chiDa(amm),
-      capitale, portata: pt ?? null, misure: mis });
+      capitale, partenza, portata: pt ?? null, misure: mis });
   }
   return (
     <form className="mi-def" onSubmit={(e) => { e.preventDefault(); if (!errore) salva(); }}>
@@ -200,6 +201,9 @@ function PossedimentoForm({ p, dati, tutti, busy, onSalva }: { p: Possedimento; 
       </Campo>
       <label className="mi-check small" title="La capitale del titolare; passando di mano resta a chi la teneva">
         <input type="checkbox" checked={capitale} onChange={(e) => setCapitale(e.target.checked)} /> capitale
+      </label>
+      <label className="mi-check small" title="Chi crea un personaggio può scegliere questo luogo invece di un regno: nasce senza cittadinanza">
+        <input type="checkbox" checked={partenza} onChange={(e) => setPartenza(e.target.checked)} /> si può partire da qui
       </label>
       <div className="mi-blocco ab-largo">
         <span className="label" title="I numeri del possedimento (misure del catalogo): da qui emergono le statistiche del dominio">Numeri</span>

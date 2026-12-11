@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import catalogo_json, quadro
-from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, etichette, famigli, fasce_vita, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, tipi_legame, titoli
+from . import abilita, backlash, derivate, rarita, tabelle_nomi, calendari, catalogo, classi, concessioni, config, dei, dotazioni, etichette, famigli, fasce_vita, fonti_mondo, gruppi, maledizioni, missioni, modificatori, oggetti, oggetto_parti, presenti, razze, regni, regole, reputazione, risorse, rules, sessioni, sfere, statistiche, status, tempo, tipi_legame, titoli
 from .auth import hash_password
 from .db import SessionLocal
 from .models import Campaign, Character, Issue, Npc, User
@@ -194,7 +194,11 @@ def _character(db: Session, data: dict, owner: User) -> Character:
     _titoli_di_esempio(db, c, data.get("titles") or [])  # prima delle risorse: i loro massimi ne tengono conto
     # Solo per i dati di esempio (sviluppo e test), mai per un DB reale (D59): la classe scritta nell'esempio è una
     # classe del catalogo (nasce se non c'è) e il PG la possiede.
-    classi.dai(db, c, classi.trova_o_crea(db, data["classe"])[0].voce_id, livello=1)
+    classe = classi.trova_o_crea(db, data["classe"])[0]
+    classi.dai(db, c, classe.voce_id, livello=1)
+    if classe.scelta_creazione:  # D527: nato con una classe di partenza, ha la dotazione (gli altri sono di prima)
+        for d in fonti_mondo.dotazioni_attive(db):
+            concessioni.acquisita(db, c, d)
     # Risorse (passo 4): quelle che la scheda possiede, ai valori del seed oppure al massimo
     ri = rules_input(c)
     risorse.scrivi(c, data.get("resources") or rules.resource_maxes(ri), ri)
@@ -331,6 +335,8 @@ def seed(db: Session, *, dal_codice: bool = False) -> None:
     # D521 (revisione 0130): Vesti di Stoffa e Simbolo Sacro, il buono della locanda, il valore per rarità. Per
     # ultimo, come nei DB migrati
     classi.assicura_risposte_10_12(db)
+    # D527 (revisione 0131): «Dotazione comune» prende il kit dalle classi, «Incantatore» del Mago è vincolata
+    dotazioni.assicura_seed(db)
     db.commit()
 
 

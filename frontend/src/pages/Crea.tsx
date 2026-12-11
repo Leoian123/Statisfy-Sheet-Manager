@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { classiApi, type ClasseCreazione } from "../api/classi";
 import { api, errorText } from "../api/client";
-import type { Derived, RegnoPartenza, RulesConfig, StatRow } from "../api/types";
+import type { Derived, LuogoPartenza, RegnoPartenza, RulesConfig, StatRow } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Loading, SysMsg } from "../components/Status";
 import { useToast } from "../components/Toast";
@@ -32,6 +32,8 @@ interface Wizard {
   stats: Record<Code, number>;
   /** D291: l'id del regno di partenza (null = non ancora scelto: nessun regno è preselezionato) */
   regno: number | null;
+  /** D527: o l'id del luogo di partenza; con un luogo scelto il regno è vuoto */
+  luogo: number | null;
 }
 
 // Lo stato del wizard sopravvive ai cambi di schermata (come nel mockup)
@@ -39,7 +41,7 @@ let saved: Wizard | null = null;
 
 function fresh(rules: RulesConfig): Wizard {
   const b = rules.creation.base;
-  return { step: 1, name: "", classId: null, stats: { STR: b, DEX: b, VIT: b, INT: b }, regno: null };
+  return { step: 1, name: "", classId: null, stats: { STR: b, DEX: b, VIT: b, INT: b }, regno: null, luogo: null };
 }
 
 export function Crea() {
@@ -67,8 +69,10 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   }, []);
   // D291: i regni di partenza sono entità del catalogo, con le loro opportunità (non più un elenco delle regole)
   const [regni, setRegni] = useState<RegnoPartenza[] | null>(null);
+  const [luoghi, setLuoghi] = useState<LuogoPartenza[]>([]);  // D527
   useEffect(() => {
     api.regniPartenza().then(setRegni).catch((e) => setClassiErr(errorText(e)));
+    api.luoghiPartenza().then(setLuoghi).catch((e) => setClassiErr(errorText(e)));
   }, []);
   // D489: un regno scelto prima che il Master lo chiudesse o lo nascondesse non vale più
   useEffect(() => {
@@ -82,6 +86,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   const remaining = C.bonus_points - CODES.reduce((s, k) => s + (w.stats[k] - C.base), 0);
   const cls = classi?.find((x) => x.id === w.classId) ?? null;
   const kingdom = regni?.find((k) => k.id != null && k.id === w.regno && sceglibile(k)) ?? null;
+  const luogo = kingdom ? null : luoghi.find((l) => l.id === w.luogo) ?? null;
   // D490: gli avvisi del Master per la classe e il regno scelti, letti prima della conferma (non vietano)
   const [avvisi, setAvvisi] = useState<AvvisoCombinazione[]>([]);
   useEffect(() => {
@@ -104,7 +109,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
     if (k === 1) return nameCheck.ok;
     if (k === 2) return !!cls;
     if (k === 3) return remaining === 0;
-    return valid(1) && valid(2) && valid(3) && !!kingdom;
+    return valid(1) && valid(2) && valid(3) && !!(kingdom ?? luogo);
   };
   const canReach = (k: number) => { for (let j = 1; j < k; j++) if (!valid(j)) return false; return true; };
   const goStep = (k: number) => { if (k >= 1 && k <= 4 && (k === w.step || canReach(k))) { upd({ step: k }); setSubmitErr(null); } };
@@ -144,11 +149,13 @@ function Wizard({ rules }: { rules: RulesConfig }) {
   }
 
   async function confirm() {
-    if (!valid(4) || !cls || !kingdom || kingdom.id == null) return;
+    if (!valid(4) || !cls) return;
+    const partenza = kingdom?.id != null ? { regno_id: kingdom.id } : luogo ? { luogo_id: luogo.id } : null;
+    if (!partenza) return;
     setSubmitting(true);
     setSubmitErr(null);
     try {
-      const c = await api.createCharacter({ name: w.name.trim(), classe_id: cls.id, stats: { ...w.stats }, regno_id: kingdom.id });
+      const c = await api.createCharacter({ name: w.name.trim(), classe_id: cls.id, stats: { ...w.stats }, ...partenza });
       saved = null;
       await refreshChars();
       toast("SISTEMA", [mondo ? `Benvenuto in ${mondo}, ${c.name}.` : `Benvenuto, ${c.name}.`], { gold: true });  // D516
@@ -296,7 +303,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
     if (!valid(1)) issues.push({ step: 1, text: "Nome non valido" });
     if (!valid(2)) issues.push({ step: 2, text: "Classe non scelta" });
     if (!valid(3)) issues.push({ step: 3, text: "Punti bonus non distribuiti" });
-    if (!kingdom) issues.push({ step: 4, text: "Regno di partenza non scelto" });
+    if (!kingdom && !luogo) issues.push({ step: 4, text: "Partenza non scelta" });
     const line = (k: string, v: string) => <span><span className="cr-k">{k}:</span> {v}</span>;
     const res = pd.hp && pd.mp && pd.sp ? `HP ${fmt(pd.hp.value, pd.hp.fmt)} · MP ${fmt(pd.mp.value, pd.mp.fmt)} · SP ${fmt(pd.sp.value, pd.sp.fmt)}` : "…";
     body = (
@@ -309,10 +316,10 @@ function Wizard({ rules }: { rules: RulesConfig }) {
           {line("Risorse", res)}
           {line("Dalla classe", cls ? (cls.concede.map((x) => ricevi(x, cls.nome)).join(" · ") || cls.descrizione || "—") : "—")}
           {line("Dotazione", cls && cls.equip.length ? cls.equip.join(" · ") : "—")}
-          {line("Regno di partenza", kingdom?.nome ?? "da scegliere")}
+          {line(luogo ? "Luogo di partenza" : "Regno di partenza", kingdom?.nome ?? luogo?.nome ?? "da scegliere")}
         </div>
         <div className="field" role="group" aria-labelledby="cr-regno-l">
-          <span className="label" id="cr-regno-l">Regno di partenza</span>
+          <span className="label" id="cr-regno-l">{luoghi.length ? "Da dove parti" : "Regno di partenza"}</span>
           {!regni && !classiErr && <Loading text="Caricamento dei regni…" />}
           <div className="cr-carte cr-regni scroll-y">
             {ordinaPartenza(regni ?? []).map((k, i) => {
@@ -322,7 +329,7 @@ function Wizard({ rules }: { rules: RulesConfig }) {
                         aria-pressed={k.id != null && k.id === kingdom?.id} disabled={no != null}
                         style={k.colore ? { ["--cl" as string]: k.colore } : undefined}
                         title={no ?? ([k.atmosfera || k.descrizione, k.opportunita].filter(Boolean).join("\n") || undefined)}
-                        onClick={() => upd({ regno: k.id })}>
+                        onClick={() => upd({ regno: k.id, luogo: null })}>
                   <span className="cr-regno-t">
                     <IconaClasse icona={k.id == null ? "" : k.icona} nome={k.nome ?? "?"} colore={k.colore} size={22} />
                     <h3>{nomeCarta(k)}</h3>
@@ -333,8 +340,20 @@ function Wizard({ rules }: { rules: RulesConfig }) {
                 </button>
               );
             })}
+            {luoghi.map((l) => (
+              <button key={`l${l.id}`} type="button" className="pick cr-carta cr-regno" aria-pressed={l.id === luogo?.id}
+                      title={l.descrizione || undefined} onClick={() => upd({ regno: null, luogo: l.id })}>
+                <span className="cr-regno-t"><h3>{l.nome}</h3></span>
+                <span className="cr-ruolo">{l.tipo}</span>
+              </button>
+            ))}
           </div>
-          {kingdom ? (
+          {luogo ? (
+            <div className="cr-scelta cr-regno-scelto">
+              {luogo.descrizione && <p className="cr-atm">{luogo.descrizione}</p>}
+              <span className="hint">Parti da un luogo: non hai ancora una cittadinanza. Nessun bonus né malus.</span>
+            </div>
+          ) : kingdom ? (
             <div className="cr-scelta cr-regno-scelto" style={kingdom.colore ? { ["--cl" as string]: kingdom.colore } : undefined}>
               {(kingdom.atmosfera || kingdom.descrizione) && <p className="cr-atm">{kingdom.atmosfera || kingdom.descrizione}</p>}
               {kingdom.adatto_a && <p className="small"><span className="muted">Adatto a:</span> {kingdom.adatto_a}.</p>}

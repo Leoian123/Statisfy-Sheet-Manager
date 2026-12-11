@@ -109,7 +109,7 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 - Gli oggetti consegnati restano al personaggio anche se perde la fonte (D80, D170). — test: `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`
 - L'equipaggiamento iniziale di una classe è una concessione di oggetti, scritta nello stesso editor delle altre concessioni; alla creazione il personaggio lo riceve con la classe, **già indossato** negli slot giusti: i suoi bonus valgono da subito. Ciò che non si indossa (il kit comune, le monete) resta in borsa (D80, D170, D485, D521). — test: `test_risposte_10_12.py::test_d521_la_dotazione_di_partenza_nasce_indossata`, `test_oggetti_b.py::test_creation_delivers_the_class_starting_equipment`, `test_passo11.py::test_starting_catalog_is_the_seed_and_nothing_else`, `test_api.py::test_create_character`
 - Il denaro è un oggetto che il Master dà o che una fonte concede (D161, D170). — test: `test_api.py::test_create_character`
-- **Il kit comune**: alla nascita ogni PG riceve, oltre alla dotazione della classe, 20 corone, una borsa da cintura, una borraccia, 2 razioni, i vestiti di Valeria, 20 frecce e 3 «Buono per una notte alla locanda». Oggi sono concessioni di ognuna delle quattro classi di partenza; una fonte sola «Dotazione comune» chiede un pezzo ancora da decidere (D459, D521). Le 20 frecce sono un seme provvisorio (D26). — test: `test_blocco3_oggetti.py::test_d459_il_kit_comune_arriva_alla_creazione`, `test_risposte_10_12.py::test_d521_tre_buoni_della_locanda_che_si_consumano_usandoli`
+- **Il kit comune**: alla nascita ogni PG riceve, oltre alla dotazione della classe, 20 corone, una borsa da cintura, una borraccia, 2 razioni, i vestiti di Valeria, 20 frecce e 3 «Buono per una notte alla locanda». Sono concessioni della «Dotazione comune», la dotazione che ogni PG ha dalla nascita qualunque sia la sua classe (D459, D521, D527; vedi [fonti e concessioni](fonti_e_concessioni.md)). Le 20 frecce sono un seme provvisorio (D26). — test: `test_blocco3_oggetti.py::test_d459_il_kit_comune_arriva_alla_creazione`, `test_d527_b.py::test_ogni_pg_nasce_con_le_dotazioni_anche_con_una_classe_nuova`, `test_risposte_10_12.py::test_d521_tre_buoni_della_locanda_che_si_consumano_usandoli`
 - **Ciò che la dotazione promette vale mentre è indossata**, come una passiva con il nome dell'oggetto concessa finché lo si indossa (il «bonus» di D82): le Vesti di Stoffa danno +3 alla rigenerazione del Mana e +2 alla Difesa magica dell'armatura; il Simbolo Sacro («Focus divino», in mano secondaria) dà +10% alla potenza dei miracoli di chi lo tiene, seme provvisorio (D455, D476, D521). — test: `test_risposte_10_12.py::test_d521_le_vesti_di_stoffa_danno_difesa_magica_mentre_indossate`, `test_risposte_10_12.py::test_d521_il_simbolo_sacro_da_potenza_ai_miracoli_di_chi_lo_tiene`, `test_dopo_blocchi_3_4.py::test_d476_le_vesti_di_stoffa_danno_piu_3_regen_mana`
 - I drop della Valle: il Goblin esploratore lascia 2–6 corone e 1–5 frecce, il Topo gigante un dente al 10%; frecce e probabilità sono semi provvisori (D26, D458, D521). — test: `test_blocco3_oggetti.py::test_d458_monete_a_caso_e_drop_raro`
 
@@ -126,11 +126,11 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Non deciso
 
-- Quale pezzo fa del kit comune una fonte sola, «Dotazione comune», che ogni PG riceve alla nascita (D521): nessuna fonte di oggi è di ogni PG. Intanto il kit sta nelle quattro classi di partenza (DOMANDE_IN_SOSPESO).
+- Niente, per ora.
 
 ## Da fare nel programma
 
-- La «Dotazione comune» come fonte sola, quando l'autore avrà scelto il pezzo (D521).
+- Niente, per ora.
 
 ## Regole senza test
 

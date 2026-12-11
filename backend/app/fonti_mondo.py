@@ -12,6 +12,7 @@ titoli, classi e razze. La concessione indica la sua fonte in modo generico (tip
 | `possedimento` | `possedimento_id` | viverci (`npcs.possedimento_id`, o in un luogo che vi sta dentro: D525, `catena`) o trovarcisi (`npcs.si_trova_id`, D508): lo dice la concessione (`vale_se`: `vive` o `si_trova`) | resta |
 | `tipo_possedimento` | `fonte_id` (la voce) | vivere o trovarsi in un possedimento di quel tipo (come sopra) | resta |
 | `contesto` (un'attività, D510) | `fonte_id` (la voce) | essere in quell'attività **adesso**: mentre il tempo passa in quel contesto (`tempo.avanza_tempo`, `in_attivita`), calcolato in lettura | vale mentre lo fa (vincolata) |
+| `dotazione` (D527) | `fonte_id` (la voce) | essere un PG: ogni dotazione non archiviata, dalla nascita (`alla_nascita`) | resta |
 
 «Di partenza» è solo la proposta dell'editor (`vincolata_proposta`, risposta 1): **lo dice ogni concessione** (D80).
 Ogni non vincolata di queste fonti si consegna una volta per personaggio (`una_consegna`, D173), salvo un limite
@@ -43,9 +44,10 @@ RANGO = "rango"
 POSSEDIMENTO = "possedimento"
 TIPO_POSSEDIMENTO = "tipo_possedimento"
 CONTESTO = "contesto"
-TIPI = (ORGANIZZAZIONE, RANGO, POSSEDIMENTO, TIPO_POSSEDIMENTO, CONTESTO)
+DOTAZIONE = "dotazione"
+TIPI = (ORGANIZZAZIONE, RANGO, POSSEDIMENTO, TIPO_POSSEDIMENTO, CONTESTO, DOTAZIONE)
 NOMI = {ORGANIZZAZIONE: "Organizzazione", RANGO: "Rango", POSSEDIMENTO: "Possedimento",
-        TIPO_POSSEDIMENTO: "Tipo di possedimento", CONTESTO: "Attività"}
+        TIPO_POSSEDIMENTO: "Tipo di possedimento", CONTESTO: "Attività", DOTAZIONE: "Dotazione"}
 VIVE, SI_TROVA = "vive", "si_trova"
 STATI_LUOGO = (VIVE, SI_TROVA)
 _COLONNA_LUOGO = {VIVE: "possedimento_id", SI_TROVA: "si_trova_id"}
@@ -325,11 +327,55 @@ def del_portatore(db: Session, p: Any) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- la dotazione: ciò che ogni PG ha dalla nascita (D527)
+
+def _dotazioni_attive(db: Session) -> list[tuple[int, str]]:
+    """[(id, nome)] delle dotazioni non archiviate, dalla più vecchia."""
+    return memo.di_catalogo(db, "fonti_mondo.dotazioni", lambda: [tuple(r) for r in db.execute(
+        select(Voce.id, Voce.nome).where(Voce.tipo == DOTAZIONE, Voce.stato != "archiviata").order_by(Voce.id))])
+
+
+def _dot_detenute(db: Session, p: Any) -> list[dict]:
+    if not isinstance(p, Character) or p.id is None:
+        return []
+    return [{"voce_id": vid, "tipo": DOTAZIONE, "nome": nome, "acquisito_at": ""}
+            for vid, nome in _dotazioni_attive(db)]
+
+
+def _dot_detentori(db: Session, voce_id: int) -> list:
+    if voce_id not in dotazioni_attive(db):
+        return []
+    return list(db.scalars(select(Character).order_by(Character.id)))
+
+
+def dotazioni_attive(db: Session) -> list[int]:
+    return [vid for vid, _ in _dotazioni_attive(db)]
+
+
+def concesse_alla_nascita(db: Session) -> list[dict]:
+    """Ciò che le dotazioni danno a un PG che nasce (le righe di `concessioni.di_fonti`), per chi lo mostra prima."""
+    ids = dotazioni_attive(db)
+    per = CN.di_fonti(db, ids) if ids else {}
+    return [r for vid in ids for r in per.get(vid, [])]
+
+
+def alla_nascita(db: Session, c: Character, *, applicata_da: int | None = None) -> list[str]:
+    """**Il PG nasce con ogni dotazione** (D527): riceve ciò che concedono, e indossa ciò che trova uno slot libero,
+    come la dotazione della classe (D485). Si chiama dopo la classe: i suoi oggetti si indossano per primi."""
+    from . import classi  # import locale: le classi sono una fonte come queste
+    note: list[str] = []
+    for vid in dotazioni_attive(db):
+        note += CN.acquisita(db, c, vid, applicata_da=applicata_da)
+        note += classi.indossa_la_dotazione(db, c, vid)
+    return note
+
+
 # ---------------------------------------------------------------- la registrazione
 
 CN.registra_fonte(ORGANIZZAZIONE, _org_detenute, _org_detentori, una_consegna=True, editor=True)
 CN.registra_fonte(RANGO, _rango_detenute, _rango_detentori, colonna="rango_id", nome=_nome_rango,
                   vincolata_proposta=True, una_consegna=True, editor=True)
+CN.registra_fonte(DOTAZIONE, _dot_detenute, _dot_detentori, una_consegna=True, editor=True)
 CN.registra_fonte(POSSEDIMENTO, _pos_detenute, _pos_detentori, stati=STATI_LUOGO, detentori_in=_pos_detentori_in,
                   colonna="possedimento_id", nome=_nome_possedimento, una_consegna=True, editor=True)
 CN.registra_fonte(TIPO_POSSEDIMENTO, _tipo_detenute, _tipo_detentori, stati=STATI_LUOGO,

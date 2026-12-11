@@ -454,7 +454,7 @@ ABILITA_OGGETTI = ("Colpo d'arma", "Armatura di Cuoio Rinforzato", "Vesti Sacre"
                    "Simbolo Sacro", "Notte alla locanda")  # D521 (revisione 0130): Focus divino, l'uso del buono
 # D515 (revisione 0126): la skill del mestiere del «Fabbro»
 ABILITA_PRESET = ("Forgia",)
-# D459 (revisione 0105): il kit comune che le quattro classi di partenza consegnano alla nascita, oltre alla dotazione
+# D459: il kit comune che ogni PG riceve alla nascita, oltre alla dotazione della classe (D527: «Dotazione comune»)
 KIT_COMUNE = ("Borsa da cintura", "Borraccia", "Corona", "Frecce", "Razione", "Vestiti di Valeria",
               "Buono per una notte alla locanda")  # D521 (revisione 0130)
 BESTIARIO_SEED = ("Topo gigante", "Lupo di prateria", "Lupo capobranco", "Cinghiale", "Goblin esploratore",

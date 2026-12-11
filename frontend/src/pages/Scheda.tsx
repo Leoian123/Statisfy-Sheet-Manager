@@ -110,6 +110,9 @@ function Header({ c, onChange }: { c: Character; onChange: (c: Character) => voi
         <div className="sc-meta">
           <div className="kv" title={c.regno_di_partenza ? `Regno di partenza: ${c.regno_di_partenza.nome}` : undefined}><span className="label">Cittadinanza</span>
             <Link className="v sc-regno" to={`/regni?pg=${c.id}`} title="Regni: cittadinanza, possedimenti e dominio">{c.cittadinanza?.nome || "—"}</Link></div>
+          {c.luogo_di_partenza && (
+            <div className="kv"><span className="label">Partito da</span><span className="v">{c.luogo_di_partenza.nome}</span></div>
+          )}
           {/* D330: la gilda è un'organizzazione; qui le organizzazioni del PG con il rango (passo 2) */}
           <OrganizzazioniCompatte key={c.id} pgId={c.id} />
         </div>

@@ -2159,8 +2159,21 @@ Realizza D527 (game design). Prima parte, senza revisioni dello schema:
 - **«Usando» una sfera**: gli usi per ricarica si leggono con i nodi scelti al lancio (`engine.attivi_di`); ciò che
   lo schermo mostra prima di scegliere i nodi non li conta ancora.
 
-**Da fare**: le aure che si riapplicano, «Incantatore» vincolata, la partenza da un luogo, l'insight della seconda
-chiusura, la dotazione, l'istantanea della missione rifiutata.
+Terza parte, con la revisione 0131:
+- **La dotazione** è un tipo di voce (`dotazione`) e una fonte come le altre (`fonti_mondo`, `app/dotazioni.py`): la
+  detiene ogni PG per ogni dotazione non archiviata. La nascita di un PG (e la sua anteprima) la consegna dopo la
+  classe. La revisione sposta su «Dotazione comune» le sette concessioni identiche delle quattro classi di partenza.
+  Nel catalogo, Dotazioni.
+- **«Incantatore»**: la concessione del Mago è vincolata; l'istanza consegnata a chi è ancora Mago, o di una sua
+  specializzazione, diventa quella vincolata. A chi ha cambiato classe resta la sua: la revisione lo scrive nel registro.
+- **La partenza da un luogo**: `characters.luogo_di_partenza_id` e `possedimento.partenza` (il segno del Master).
+  La creazione vuole un regno oppure un luogo; con un luogo, regno di partenza e cittadinanza restano vuoti.
+- **La missione rifiutata**: `missione_offerta_png.istantanea` tiene la missione come la vedeva quel giocatore. Su un
+  obiettivo o un finale vale ancora la riga del Master; un rifiuto di prima, senza istantanea, si legge come prima.
+
+**Da confermare**: per i PG che esistono già la dotazione comune conta come già ricevuta, anche per chi è nato prima
+del kit o con un'altra classe: nessuno riceve nulla adesso. L'alternativa è consegnarla a chi non l'ha avuta; costa
+togliere quelle righe di `consegna`, e da un DB già migrato non si sa più quali sono.
 
 ---
 

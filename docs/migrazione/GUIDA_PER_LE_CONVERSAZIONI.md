@@ -66,6 +66,7 @@ Decidono quasi ogni risposta. Il dettaglio sta nella decisione indicata.
 | Abilità attiva | Capacità del catalogo che va attivata; ha costo e ricarica propri |
 | Status | Effetto in corso, con una durata |
 | Fonte | Ciò che concede |
+| Dotazione | Fonte che ogni PG ha dalla nascita (D527) |
 | Concessione | Il legame fra una fonte e ciò che dà |
 | Specializzazione | Nasce alla chiusura di un ciclo e concede un'abilità del catalogo |
 | Variante | Fonte nata sulla versione di un incantesimo o miracolo di un personaggio; concede un'abilità del catalogo (D113) |
@@ -73,7 +74,7 @@ Decidono quasi ogni risposta. Il dettaglio sta nella decisione indicata.
 | Prestito, blocco | Agire a un grado più alto o più basso del proprio |
 | Effetto in corso / permanente | Di uno status / di un'abilità passiva |
 
-Non usare: «passiva di nodo», «passiva generale», «passiva di fine ciclo», «tratto», «dotazione», «categoria» di uno status, «attivo» e «passivo» riferiti a un effetto.
+Non usare: «passiva di nodo», «passiva generale», «passiva di fine ciclo», «tratto», «categoria» di uno status, «attivo» e «passivo» riferiti a un effetto.
 
 ## 5. Le domande all'autore
 

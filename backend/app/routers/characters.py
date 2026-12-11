@@ -9,7 +9,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import classi, modificatori, regni, regole, risorse, rules, serialize, sessioni, statistiche
+from .. import classi, fonti_mondo, modificatori, regni, regole, risorse, rules, serialize, sessioni, statistiche
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
@@ -81,9 +81,13 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
         raise HTTPException(422, "Classe inesistente.")
     # D291: il regno di partenza è un regno del catalogo, per id (un'indicazione: nessun bonus); è anche la prima
     # cittadinanza (D298), che poi può cambiare. D489: un regno chiuso o nascosto dal Master non si sceglie (un regno
-    # nascosto risponde come uno che non c'è)
+    # nascosto risponde come uno che non c'è). D527: oppure un luogo da cui il Master dice che si parte; allora regno
+    # di partenza e cittadinanza restano vuoti
+    if (data.regno_id is None) == (data.luogo_id is None):
+        raise HTTPException(422, "Scegli da dove parti: un regno oppure un luogo.")
     try:
-        regno_id = regni.sceglibile_alla_creazione(db, data.regno_id)
+        regno_id = regni.sceglibile_alla_creazione(db, data.regno_id) if data.regno_id is not None else None
+        luogo_id = regni.luogo_di_partenza(db, data.luogo_id) if data.luogo_id is not None else None
     except regni.RegnoNonValido as e:
         raise HTTPException(422, str(e)) from None
     owner_id = user.id
@@ -99,7 +103,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
               "note": None} for code in rules.BASE_STATS]
     c = Character(
         owner_id=owner_id, name=name, name_key=name.lower(), level=1, exp_pct=0,
-        regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, pvp="Bianco",
+        regno_di_partenza_id=regno_id, cittadinanza_id=regno_id, luogo_di_partenza_id=luogo_id, pvp="Bianco",
         combat={"position": "Mischia", "turn": 1, "log": []},
         death=None,
     )
@@ -112,6 +116,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     # che la classe concede «una volta») arrivano adesso, i suoi tratti valgono da subito
     classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)
     classi.indossa_la_dotazione(db, c, classe.voce_id)  # D485: la dotazione di partenza nasce indossata
+    fonti_mondo.alla_nascita(db, c, applicata_da=user.id)  # D527: ciò che ogni PG ha dalla nascita
     ri = rules_input(c)
     risorse.scrivi(c, maxes_of(ri), ri)  # un personaggio nuovo parte con le risorse al massimo
     sessioni.entra(db, c.id)  # D444: un PG creato a sessione aperta è al tavolo

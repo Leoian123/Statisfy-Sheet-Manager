@@ -58,6 +58,7 @@ export interface PgRegni {
   pg: Breve;
   cittadinanza: RegnoBreve | null;
   regno_di_partenza: RegnoBreve | null;
+  luogo_di_partenza: { id: number; nome: string } | null;
   possedimenti: PossedimentoPg[];
   dominio: DominioPg;
   /** il signore, se il PG è vassallo di qualcuno */

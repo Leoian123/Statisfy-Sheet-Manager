@@ -327,15 +327,19 @@ def per_editor(db: Session) -> dict:
 def per_creazione(db: Session) -> list[dict]:
     """Le classi che si possono scegliere creando un personaggio (`scelta_creazione`, non archiviate), in ordine
     alfabetico: [{id, nome, descrizione, ruolo, atmosfera, adatto_a, colore, icona (D486: come si presenta),
-    equip [nomi degli oggetti che concede: l'equipaggiamento iniziale, D170], concede [testi]}]. Le legge chiunque
-    abbia un account."""
+    equip [nomi degli oggetti che concede: l'equipaggiamento iniziale, D170], concede [testi]}]. `equip` e `concede`
+    dicono anche ciò che ogni PG riceve nascendo, con qualunque classe (le dotazioni, D527). Le legge chiunque abbia
+    un account."""
+    from . import fonti_mondo  # import locale: è una fonte come le classi
+    comune = fonti_mondo.concesse_alla_nascita(db)
     out = []
     for d in definizioni(db):
         if d["scelta_creazione"] and not d["archiviata"]:
             out.append({"id": d["id"], "nome": d["nome"], "descrizione": d["descrizione"],
                         **{c: d[c] for c in ASPETTO},
-                        "equip": [x["oggetto"] for x in d["concessioni"] if x["oggetto_tipo"] == "oggetto"],
-                        "concede": [*(s["testo"] for s in d["statistiche"]), *(x["testo"] for x in d["concessioni"])]})
+                        "equip": [x["oggetto"] for x in [*d["concessioni"], *comune] if x["oggetto_tipo"] == "oggetto"],
+                        "concede": [*(s["testo"] for s in d["statistiche"]),
+                                    *(x["testo"] for x in [*d["concessioni"], *comune])]})
     return out
 
 
@@ -613,7 +617,7 @@ def _descrizione_seed(k: Mapping) -> str:
 # «Dardo arcano» e la conoscenza di Vis, concessi al grado I (`assicura_mago`, revisione 0098); per Guerriero, Ladro e
 # Chierico (D407) «Attacco Possente», «Colpo Furtivo» e «Cura Minore» (`assicura_partenza`, revisione 0100). «Mago» è la sola che il programma di prima riconosceva come classe di
 # incantatori: **concede la passiva «Incantatore»** (`concede_incantatore`; D83), non vincolata come ogni concessione
-# che non dichiara altro (D80). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
+# che non dichiara altro (D80); la vincola l'ultimo passo del seed (D527, revisione 0131). Gli stessi valori li scrivono le revisioni 0020 (le classi, allora con i flag) e
 # 0026 (la passiva, la concessione e `scelta_creazione`) nei DB esistenti: contratto provato da un test.
 # D486: come le quattro classi di partenza si presentano a chi crea un personaggio (le scrive anche la revisione 0110
 # nei DB esistenti, se vuote)

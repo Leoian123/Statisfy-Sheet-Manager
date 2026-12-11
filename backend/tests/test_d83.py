@@ -59,22 +59,22 @@ def test_mage_grants_the_caster_passive_and_it_is_a_catalog_ability(client, mast
     assert cat["flag"] == [{"v": f, "nome": catalogo.FLAGS[f]}  # D437, D439: due capacità concesse; D446: la fusione ampia
                            for f in (FLAG, "frazionamento", "reazione_improvvisata", "fusione_ampia", *catalogo.COMPORTAMENTI_ABILITA)]
     assert [a["nome"] for a in cat["abilita"] if FLAG in a["flags"]] == ["Incantatore"]
-    # «Mago» la concede, non vincolata (D80: predefinito); nessuna classe ha flag
+    # «Mago» la concede, vincolata (D527); nessuna classe ha flag
     m = next(k for k in client.get(K, headers=master).json()["classi"] if k["nome"] == "Mago")
     # D170 (revisione 0050): concede anche il suo equipaggiamento iniziale, come oggetti
     # D397: e la conoscenza di Vis e «Dardo arcano», al grado I
-    assert [(x["oggetto"], x["vincolata"]) for x in m["concessioni"] if x["oggetto_tipo"] != "oggetto"] ==         [("Incantatore", False), ("Vis", False), ("Dardo arcano", False)]
+    assert [(x["oggetto"], x["vincolata"]) for x in m["concessioni"] if x["oggetto_tipo"] != "oggetto"] ==         [("Incantatore", True), ("Dardo arcano", False), ("Vis", False)]
     assert m["concessioni"][0]["oggetto_id"] == inc or any(x["oggetto_id"] == inc for x in m["concessioni"])
     assert "flags" not in m
     with SessionLocal() as db:
         fonti = select(Voce.id).where(Voce.tipo.in_(catalogo.TIPI_SENZA_FLAG))
         assert db.scalar(select(func.count()).select_from(VoceFlag).where(VoceFlag.voce_id.in_(fonti))) == 0
-    # chi la riceve diventa incantatore; la passiva è sua (consegnata), e la scheda dice da dove viene
+    # chi la riceve diventa incantatore, e la scheda dice da dove viene
     did = pg_id(client, master, "Dante")
     assert mago(client, master, did) is False
     c = dai_classe(client, master, did, classe_id=id_classe("Mago"))["character"]
     [p] = ha(c, inc)
-    assert p["concessione_id"] is None and (p["concessa_da"]["fonte"], p["concessa_da"]["vincolata"]) == ("Mago", False)
+    assert p["concessione_id"] is not None and (p["concessa_da"]["fonte"], p["concessa_da"]["vincolata"]) == ("Mago", True)
     assert mago(client, master, did) is True
 
 
@@ -123,12 +123,13 @@ def test_after_a_class_change_the_grant_decides(client, master):
     inc = passiva_incantatore()
     did, kid = pg_id(client, master, "Dante"), pg_id(client, master, "Kelvin")
     guerriero = id_classe("Guerriero")
-    # «Mago» la concede non vincolata: cambiata classe, Dante resta incantatore
-    dai_classe(client, master, did, classe_id=id_classe("Mago"))
+    # «Veggente» la concede non vincolata: cambiata classe, Dante resta incantatore
+    veggente = classe(client, master, "Veggente", concessioni=[{"oggetto_id": inc, "vincolata": False}])["id"]
+    dai_classe(client, master, did, classe_id=veggente)
     c = dai_classe(client, master, did, classe_id=guerriero)["character"]
     assert c["classe"] == "Guerriero" and len(ha(c, inc)) == 1 and mago(client, master, did) is True
-    # non vincolata: chi prende solo una specializzazione di «Mago» non la riceve (D80: non eredita le dotazioni)
-    evocatore = classe(client, master, "Evocatore", parent_id=id_classe("Mago"))["id"]
+    # non vincolata: chi prende solo una sua specializzazione non la riceve (D80: non eredita le dotazioni)
+    evocatore = classe(client, master, "Evocatore", parent_id=veggente)["id"]
     dai_classe(client, master, kid, classe_id=evocatore)
     assert mago(client, master, kid) is False
     client.delete(f"{K}/pg/{kid}/{evocatore}", headers=master)
