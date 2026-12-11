@@ -155,8 +155,6 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
-
-
 @router.patch("/{char_id}")
 def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(current_user),
                     db: Session = Depends(get_db)):

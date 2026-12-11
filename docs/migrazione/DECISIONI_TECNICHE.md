@@ -2205,6 +2205,45 @@ codice, come seme provvisorio (D26).
 
 ---
 
+## D522-T — Il portatore unico
+
+Realizza D522 e il tema T1 di D523. Revisione `0132`.
+
+- **La tabella `portatore`** (id, tipo fra `pg`, `npc`, `creatura`): una riga per ogni PG, PNG ed esemplare, che la
+  indica con `portatore_id` (obbligatorio, unico). I loro id non cambiano: stanno nei JSON, nei registri e negli
+  indirizzi. La riga nasce e se ne va con l'entità in un punto solo, `app/attori.py`.
+- **Trentuno tabelle** hanno `portatore_id` (o `<prefisso>_portatore_id`) al posto di `pg_id`, `npc_id` e `creatura_id`, con
+  lo stesso ON DELETE, i vincoli di unicità e gli indici tradotti: statistiche, risorse, classi, titoli, talenti,
+  devozione, doni, tratti, abilità, status (anche chi lo ha causato), oggetti, ricariche, scudi spesi, consegne,
+  insight, appartenenze, usi, tempo vissuto, reputazione e la sua storia, visione (chi vede, che cosa, da chi), tocchi
+  e contatti, vassallaggi, seggi, possedimenti, missioni (origine, allegati, membri, committenti), offerte.
+  Una famiglia che ammette anche altro (regno, seggio, voce) tiene quelle colonne e il suo vincolo.
+- **Ogni portatore è ammesso**: il Master dà classi, titoli, talenti, devozioni e abilità anche a un esemplare
+  (`/api/classi/creatura/…` e le rotte gemelle), che può anche tenere un seggio, un titolo su una terra, un
+  vassallaggio, offrire e commissionare.
+- **I modelli tengono `pg_id`, `npc_id`, `creatura_id`** come proprietà ricavate (`attori.attore`): si leggono, si
+  scrivono e si confrontano, ma nel DB non esistono. I JSON di richieste e risposte restano quelli di prima. Un id
+  senza il suo portatore è un errore quando si salva.
+- **Una fonte sola** per tipi, classi e nomi: `app/portatore.py` nel server e `frontend/src/lib/portatori.ts`, che
+  prende i nomi da `vocabolari.portatori`.
+- **Tornando indietro** le righe che lo schema di prima non sa scrivere (la classe di un esemplare…) si tolgono, con
+  un avviso nel registro.
+
+**Da confermare**:
+- le colonne che per regola indicano un solo tipo restano com'erano: il PG di un innesco, di una partecipazione, di
+  un'offerta di missione, di una presenza e di una ricompensa, il PNG verso cui si ha reputazione. L'alternativa è
+  convertirle quando la regola cambia: una revisione per tabella;
+- un esemplare in combattimento usa ancora i numeri della scala del suo livello e le statistiche della specie (D205,
+  D233), a cui si sommano le sue e ciò che gli danno le fonti; la specie resta ciò che è, non una razza. L'alternativa
+  è farlo calcolare come un PG: cambia il bilanciamento;
+- un giocatore non può scegliere un esemplare come parte di un'offerta: lo fa il Master. L'alternativa è una riga
+  nell'elenco di chi può ricevere;
+- l'interfaccia del Master per dare classi, titoli, talenti e devozioni a un esemplare non c'è ancora: ci sono le
+  rotte. L'alternativa è un riquadro nel pannello della tab «Pet»;
+- la reputazione di un PNG o di un esemplare ha posto nel DB, ma le rotte la scrivono ancora solo per un PG.
+
+---
+
 ## D529 — Il catalogo di un DB nuovo ha una fonte sola
 
 Completa D414 e D467: il file del seme non è più lo specchio del codice, è la fonte. Il contenuto di un DB nuovo non

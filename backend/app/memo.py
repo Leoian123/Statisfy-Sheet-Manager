@@ -114,7 +114,7 @@ STATO: frozenset[str] = frozenset({
     # chi gioca, chi entra, l'orologio della campagna
     "users", "admin_log", "revoked_tokens", "campaigns", "rientro",
     # i portatori e ciò che hanno addosso, conoscono, usano, ricevono
-    "characters", "npcs", "creatura_istanza", "pg_statistica", "pg_risorsa", "status_istanza",
+    "portatore", "characters", "npcs", "creatura_istanza", "pg_statistica", "pg_risorsa", "status_istanza",
     "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
     "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "insight", "pg_titolo", "roll_titolo", "roll_oggetto", "roll_rettifica", "offerta", "offerta_voce", "pg_talento",
     "devozione", "roll_talento", "pg_classe", "dono_statistica", "consegna", "appartenenza", "reputazione",

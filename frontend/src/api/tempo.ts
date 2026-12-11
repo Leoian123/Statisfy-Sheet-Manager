@@ -1,5 +1,6 @@
 // Il tempo fuori dagli scontri (/api/tempo, solo Master): chi, per quanto e facendo cosa. Le regole di rigenerazione
 // stanno nei dati delle risorse e le applica solo il server.
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import type { Resources } from "./types";
 
@@ -32,7 +33,6 @@ export interface TempoEsito {
 }
 
 /** D15, D29, D125: il tempo passa per ogni portatore, come lo indicano le rotte dei gruppi. */
-export type TipoPortatore = "pg" | "npc" | "creatura";
 export interface PortatoreTempo { tipo: TipoPortatore; id: number; nome: string }
 
 export const tempoApi = {

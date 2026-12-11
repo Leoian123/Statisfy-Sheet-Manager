@@ -144,7 +144,7 @@ def test_d331_esclusiva_requisiti_e_numeri(client, master):
     assert "Pugno di Ferro" in entra(client, master, b["id"], "pg", KELVIN, 409)["detail"]  # una gilda sola
     with SessionLocal() as db:  # lo tiene anche il database
         with pytest.raises(IntegrityError):
-            db.execute(insert(Appartenenza).values(regno_id=b["id"], pg_id=KELVIN,
+            db.execute(insert(Appartenenza).values(regno_id=b["id"], portatore_id=db.get(Character, KELVIN).portatore_id,
                                                    esclusiva_tipo_id=a["tipo"]["id"], entrato_at=""))
         db.rollback()
     # il party è esclusivo: comporre un gruppo sposta chi era in un altro party (come prima)

@@ -5,10 +5,11 @@
    ramo, visibile o nascosta, e la toglie (✕ con conferma): sono le stesse rotte degli status addosso (/api/status),
    nessun editor in più; le maledizioni nuove si scrivono nel catalogo degli status (derivate da «Maledizione»).
    La lista arriva da chi la mostra (`lista`, come la scheda del PG) oppure la vista la chiede da sé al server. */
+import type { TipoPortatore } from "../lib/portatori";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../api/client";
-import { statusApi, type StatusDef, type TipoPortatore } from "../api/status";
+import { statusApi, type StatusDef } from "../api/status";
 import type { Character, Maledizione } from "../api/types";
 import { maledizioniDelCatalogo, primaRiga, tipMaledizione } from "../lib/maledizioni";
 import { InlineError } from "./Status";

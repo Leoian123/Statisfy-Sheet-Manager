@@ -1,5 +1,6 @@
 // Titoli (passo 9): funzioni pure dell'editor delle concessioni (usato anche dai talenti, passo 10) e dei testi da leggere. Nessuna regola di gioco:
 // che cosa un titolo fa ai numeri lo calcola il server. Testate in tests/titoli.test.ts.
+import type { TipoPossessore } from "./portatori.ts";
 import type { Modificatore, RigaMod } from "../api/modificatori.ts";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, TitoloPosseduto, ValeSe } from "../api/titoli.ts";
 import { regola } from "./vocabolari.ts";
@@ -153,7 +154,7 @@ export function dettaglioTitolo(t: TitoloDef | TitoloPosseduto): string {
 
 /** Perché un titolo non si può dare a quel personaggio (`tipo`: un PG o, D282, un PNG); "" = si può. Un titolo unico
  *  resta unico fra PG e PNG insieme. */
-export function motivoNonDare(t: TitoloDef, charId: number, tipo: "pg" | "png" = "pg"): string {
+export function motivoNonDare(t: TitoloDef, charId: number, tipo: TipoPossessore = "pg"): string {
   if (t.archiviata) return "Archiviato: riportalo nel catalogo prima di darlo.";
   if (t.possessori.some((p) => p.id === charId && (p.tipo ?? "pg") === tipo)) return "Lo possiede già.";
   if (t.unico && t.possessori.length) return `Titolo unico: lo possiede già ${t.possessori[0].nome}.`;

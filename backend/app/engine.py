@@ -3473,7 +3473,6 @@ def arma_predefinita() -> list:
     return [clean(regola("motore_arma_min")), clean(regola("motore_arma_max"))]
 
 
-
 def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: float = 0,
               risorse: dict | None = None, stat_vals: dict | None = None, arma: list | None = None,
               abilita: list[dict] | None = None, rif: str = "", tipo: str = "", taglia: str = "Normale",

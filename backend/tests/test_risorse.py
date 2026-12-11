@@ -185,7 +185,7 @@ def test_database_enforces_the_shape(client):
         vit = statistiche.per_codice(db, "VIT").voce_id
         for riga in (FormulaTermine(formula_id=f.id), FormulaTermine(formula_id=f.id, statistica_id=vit, risorsa_max_id=hp),
                      FormulaTermine(formula_id=f.id, statistica_id=vit, divisore=0),
-                     PgRisorsa(risorsa_id=hp), PgRisorsa(risorsa_id=hp, pg_id=1, npc_id=1), PgRisorsa(risorsa_id=hp, pg_id=1),
+                     PgRisorsa(risorsa_id=hp), PgRisorsa(risorsa_id=hp, pg_id=1),
                      RisorsaRigenerazione(risorsa_id=hp, contesto_id=ctx_id(db, "fuori"), formula_id=f.id, ogni_secondi=60),
                      RisorsaRigenerazione(risorsa_id=hp, contesto_id=ctx_id(db, "Meditazione"), formula_id=f.id, ogni_secondi=0)):
             sp = db.begin_nested()

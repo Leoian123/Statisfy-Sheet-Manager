@@ -23,12 +23,12 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .portatore import Portatore
 from . import catalogo, concessioni
 from . import statistiche_fonte as SF
 from .models import Character, Npc, Razza, Voce
 
 _MANCA = object()  # in `modifica`: campo non indicato
-Portatore = Character | Npc
 
 
 class RazzaNonValida(ValueError):

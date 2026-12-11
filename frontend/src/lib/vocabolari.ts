@@ -18,6 +18,8 @@ export interface Vocabolari {
   regole: Record<string, number>;
   /** D528: gli atteggiamenti di un PNG, in ordine, con il nome mostrato */
   atteggiamenti: Opzione[];
+  /** D522: i tipi di portatore (PG, PNG, esemplare) con il nome mostrato */
+  portatori: { v: string; nome: string; plurale: string }[];
   /** i gradi e i valori di Fede dell'anteprima della potenza di un miracolo (D16, D67) */
   anteprima_potenza: { gradi: number[]; fedi: number[] };
   visione: {
@@ -52,7 +54,7 @@ export interface Vocabolari {
 }
 
 const VUOTI: Vocabolari = {
-  romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], anteprima_potenza: { gradi: [], fedi: [] },
+  romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], portatori: [], anteprima_potenza: { gradi: [], fedi: [] },
   visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [] },
   tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [], fiducia: [],
   organizzazioni: { flag: [], generi_requisito: [] },

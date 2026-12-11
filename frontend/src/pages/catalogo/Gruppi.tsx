@@ -5,7 +5,7 @@
    di mantenere gli status che vi aveva portato e perde quelli mantenuti dagli altri: lo fa il server. */
 import { useState } from "react";
 import { gruppiApi, type Gruppi as Dati, type Gruppo } from "../../api/gruppi";
-import type { TipoPortatore } from "../../api/status";
+import type { TipoPortatore } from "../../lib/portatori";
 import { Attesa, Campo, Elenco, Scelte, Scheda, useSezione, type Fai } from "../../components/catalogo/Comuni";
 import { InlineError } from "../../components/Status";
 import { useToast } from "../../components/Toast";

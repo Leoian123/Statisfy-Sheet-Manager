@@ -299,15 +299,10 @@ def test_archived_items_are_not_given_but_copies_stay(client, master):
     assert next(x for x in istanze(client, master, "pg", pid) if x["id"] == iid)["archiviato"] is True
 
 
-def test_database_allows_exactly_one_holder(client, master):
+def test_database_wants_a_holder(client, master):
     oid = nuovo(client, master, nome="Sasso")["id"]
     with SessionLocal() as db:
         db.add(OggettoIstanza(oggetto_id=oid, quantita=1))
-        with pytest.raises(IntegrityError):
-            db.flush()
-        db.rollback()
-        kel = db.scalar(select(Character.id).where(Character.name == "Kelvin"))
-        db.add(OggettoIstanza(oggetto_id=oid, quantita=1, pg_id=kel, npc_id=npc_id()))
         with pytest.raises(IntegrityError):
             db.flush()
 

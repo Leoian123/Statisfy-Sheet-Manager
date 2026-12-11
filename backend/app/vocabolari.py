@@ -10,6 +10,7 @@ durata del turno, la scala delle rarità, i numeri delle regole che il client ci
 """
 from __future__ import annotations
 
+from . import portatore as PT
 from . import abilita, catalogo, dati_comportamento as DC, forge, mech, organizzazioni as OR, quadro, regole
 from . import richieste_abilita as RA, rules
 from . import tipi_danno as TD
@@ -61,6 +62,7 @@ def statici() -> dict:
         "tipi_abilita": [{"v": t, "nome": abilita.NOMI_TIPI[t], "plurale": abilita.NOMI_TIPI_PLURALE[t]}
                          for t in abilita.TIPI],
         "tipi_richiesta_abilita": list(RA.TIPI),
+        "portatori": [{"v": t, "nome": PT.NOMI[t], "plurale": PT.NOMI_PLURALE[t]} for t in PT.TIPI],  # D522
         "atteggiamenti": [{"v": a, "nome": n} for a, n in PNG.NOMI_ATTEGGIAMENTI.items()],
         "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},
         "fiducia": list(rules.TRUST_LEVELS),

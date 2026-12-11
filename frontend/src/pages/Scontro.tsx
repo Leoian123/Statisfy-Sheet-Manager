@@ -1,6 +1,7 @@
 /* Plancia di scontro (Master e giocatori) in stile JRPG a turni, vista laterale (BattleB1): ordine dei turni in alto,
    campo con nemici e gruppo, finestre di stato, comandi e sottomenu, conferma con anteprima del server.
    Registro e comandi del Master a scomparsa. Lo stato arriva dal server ogni 3 s (GET /api/scontri/attivo). */
+import type { RifPortatore } from "../lib/portatori";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorText } from "../api/client";
 import { battleApi, type ActiveStatus, type Battle, type Combatant } from "../api/scontri";
@@ -32,7 +33,7 @@ function mantenuteDa(b: Battle, cid: string): { chiave: string; nome: string }[]
 
 
 /** Il portatore salvato dietro un combattente («pg:1», «npc:3», «creatura:7»), per «Rivela a…» (D354 passo 5). */
-function datoDi(c: Combatant): { tipo: "pg" | "npc" | "creatura"; id: number } | null {
+function datoDi(c: Combatant): RifPortatore | null {
   if (c.creatura_id != null) return { tipo: "creatura", id: c.creatura_id };  // il rif è "creatura:‹origine›:‹n›"
   const m = /^(pg|npc):(\d+)$/.exec(c.rif);
   return m ? { tipo: m[1] as "pg" | "npc", id: Number(m[2]) } : null;

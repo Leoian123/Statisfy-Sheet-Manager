@@ -1,6 +1,7 @@
 // Le missioni (D244–D275, `/api/missioni`): scrive solo il Master (D246), il giocatore legge ciò che i suoi PG conoscono
 // (D250) e propone o condivide. Tutto per id; le regole le applica solo il server. Qui anche l'orologio della campagna
 // (D261, D269: `/api/tempo/orologio`), che le scadenze dei finali leggono.
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 import type { Concedibili, Concessione, RigaConcessione, BonusCorpo } from "./titoli";
 import type { Ticket } from "./tickets";
@@ -14,7 +15,7 @@ const M = "/missioni";
 
 /** Un'entità come la rende il server: "assente" = c'era e non c'è più (resta il nome di allora, D263). */
 export interface EntitaM {
-  tipo: "pg" | "npc" | "creatura" | "gruppo" | "voce" | "mondo" | "nessuno" | "assente";
+  tipo: TipoPortatore | "gruppo" | "voce" | "mondo" | "nessuno" | "assente";
   id: number | null; nome: string; presente: boolean; voce_tipo?: string;
 }
 export interface Ricompensa {
@@ -49,7 +50,7 @@ export interface Finale {
   /** D509: l'EXP che dà, intera a ogni PG che incassa, in % di un livello; null = nessuna */
   exp_pct?: number | null;
 }
-export interface Membro { tipo: "pg" | "npc" | "creatura" | "assente"; id: number | null; nome: string }
+export interface Membro { tipo: TipoPortatore | "assente"; id: number | null; nome: string }
 export interface Consegna {
   ricompensa_id: number; voce_id: number | null; voce: string | null; a: { tipo: string; id: number | null; nome: string };
   consegnata: boolean; note: string[];
@@ -155,12 +156,12 @@ export interface VoceEditor {
 
 export interface MissioneCorpo {
   titolo?: string; rarita?: string; livello_consigliato?: number | null; descrizione?: string | null;
-  origine?: { tipo: "pg" | "npc" | "mondo"; id?: number | null } | null;
+  origine?: { tipo: TipoPortatore | "mondo"; id?: number | null } | null;
   max_chiusure?: number | null; max_per_titolare?: number | null; pubblica?: boolean;
-  allegati?: { tipo: "pg" | "npc" | "creatura" | "voce"; id: number; nota?: string }[];
+  allegati?: { tipo: TipoPortatore | "voce"; id: number; nota?: string }[];
 }
 export type Titolare = { tipo: "pg" | "gruppo"; id: number };
-export type Committente = { tipo: "pg" | "npc" | "mondo" | "nessuno"; id?: number | null };
+export type Committente = { tipo: TipoPortatore | "mondo" | "nessuno"; id?: number | null };
 export interface ObiettivoCorpo {
   missione_id?: number; partecipazione_id?: number; testo: string; conteggio_totale?: number | null; conteggio?: number; segreto?: boolean;
 }

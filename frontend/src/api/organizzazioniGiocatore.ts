@@ -2,6 +2,7 @@
 // (party, associazioni, casati, regni di cui è membro, con il rango) e `/api/reputazione/pg/{id}` (verso chi, la
 // fascia e il numero). Il Master vede ogni PG, il giocatore i propri (404 altrimenti). Storia e inneschi restano del
 // Master (ipotesi 7): le sue rotte sono in api/organizzazioni.ts e api/reputazione.ts.
+import type { TipoPortatore } from "../lib/portatori";
 import { request } from "./client";
 
 export interface Breve { id: number; nome: string }
@@ -9,7 +10,7 @@ export interface Breve { id: number; nome: string }
 export interface TipoOrganizzazione extends Breve { flag: string[] }
 
 /** Un membro come lo vede il giocatore (scelta 4280): PG, PNG o esemplare, con il suo rango (`null` se non ne ha). */
-export interface MembroOrganizzazione { tipo: "pg" | "npc" | "creatura"; id: number; nome: string; rango: Breve | null }
+export interface MembroOrganizzazione { tipo: TipoPortatore; id: number; nome: string; rango: Breve | null }
 
 /** Un'organizzazione di cui il PG è membro (D330): il rango è suo, `null` se non ne ha. Scelta 4280: la descrizione,
  * il capo (chi tiene il rango di capo, `null` se nessuno) e gli altri membri dal rango più alto; `membri` è `null`
@@ -19,7 +20,7 @@ export interface OrganizzazionePg {
   descrizione?: string; capo?: MembroOrganizzazione | null; membri?: MembroOrganizzazione[] | null;
   /** D508: la sede, il regno a cui appartiene, i ranghi che la guidano con chi li tiene */
   sede?: Breve | null; regno?: (Breve & { nascosto?: boolean }) | null;
-  guida?: { id: number; nome: string; membri: { tipo: "pg" | "npc" | "creatura"; id: number; nome: string }[] }[];
+  guida?: { id: number; nome: string; membri: { tipo: TipoPortatore; id: number; nome: string }[] }[];
 }
 
 export type TipoBersaglio = "npc" | "dio" | "organizzazione";

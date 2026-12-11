@@ -45,9 +45,11 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore, Portatore
+from . import portatore as PT
 from . import catalogo, concessioni, memo, rules
 from .models import (_SLOT, _VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
-                     CreaturaIstanza, Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot,
+                     Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot,
                      Statistica, Voce)
 
 TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
@@ -57,9 +59,6 @@ COPIE_MAX = 100  # quante istanze separate nascono al più in un gesto, per un o
 NUMERO_MAX = 10 ** 12
 ALTERNATIVE_MAX = len(SLOT)
 
-Portatore = Character | Npc | CreaturaIstanza
-COLONNA = {Character: "pg_id", Npc: "npc_id", CreaturaIstanza: "creatura_id"}
-TIPI_PORTATORE = {"pg": Character, "npc": Npc, "creatura": CreaturaIstanza}  # come le rotte indicano il portatore
 _MANCA = object()  # in `modifica`: campo non indicato
 # D164: gli stati in cui un oggetto si detiene, come fonte. Il primo è quello che l'editor propone
 POSSEDUTO, INDOSSATO = "posseduto", "indossato"
@@ -588,7 +587,8 @@ def passa_cariche(db: Session, p: Portatore, secondi: float) -> list[str]:
     if p is None or p.id is None:
         return []
     tornate = []
-    for ist in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.ricarica_s.is_not(None))
+    for ist in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id,
+                                                       OggettoIstanza.ricarica_s.is_not(None))
                           .order_by(OggettoIstanza.id)):
         resta = float(ist.ricarica_s) - float(secondi)
         if resta <= 0:
@@ -604,22 +604,15 @@ def passa_cariche(db: Session, p: Portatore, secondi: float) -> list[str]:
 
 def portatore(db: Session, tipo: str, pid) -> Portatore | None:
     """Il portatore indicato da tipo («pg», «npc», «creatura») e id; None se non esiste."""
-    modello = TIPI_PORTATORE.get(tipo)
-    i = _id(pid)
-    return db.get(modello, i) if modello is not None and i is not None else None
-
-
-def _colonna(p: Portatore):
-    return getattr(OggettoIstanza, COLONNA[type(p)])
+    return PT.prendi(db, tipo, _id(pid))
 
 
 def _di_chi(ist: OggettoIstanza) -> dict:
-    return {COLONNA[m]: getattr(ist, COLONNA[m]) for m in COLONNA}
+    return {c: getattr(ist, c) for c in PT.CAMPO.values()}
 
 
 def _metti(ist: OggettoIstanza, p: Portatore) -> None:
-    for m, col in COLONNA.items():
-        setattr(ist, col, p.id if isinstance(p, m) else None)
+    ist.portatore_id = p.portatore_id
 
 
 def istanza(db: Session, istanza_id) -> OggettoIstanza | None:
@@ -635,10 +628,7 @@ def istanza_esistente(db: Session, istanza_id) -> OggettoIstanza:
 
 
 def portatore_di(db: Session, ist: OggettoIstanza) -> Portatore:
-    for m, col in COLONNA.items():
-        if getattr(ist, col) is not None:
-            return db.get(m, getattr(ist, col))
-    raise OggettoNonValido("Istanza senza portatore.")  # pragma: no cover: lo vieta il vincolo del database
+    return PT.entita(db, ist.portatore_id)
 
 
 def _quantita(v) -> int:
@@ -652,7 +642,8 @@ def _pila(db: Session, p: Portatore, oggetto_id: int, durabilita: int | None,
     """La pila dello stesso oggetto impilabile che il portatore ha già nella borsa, con la stessa durabilità (scelta
     3022): le copie arrivate si uniscono a lei. Un oggetto con le cariche sull'istanza non si impila (D204): non ha
     pile, e le sue copie non arrivano qui."""
-    q = select(OggettoIstanza).where(_colonna(p) == p.id, OggettoIstanza.oggetto_id == oggetto_id,
+    q = select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id,
+                                     OggettoIstanza.oggetto_id == oggetto_id,
                                      OggettoIstanza.alternativa.is_(None))
     q = q.where(OggettoIstanza.durabilita.is_(None) if durabilita is None else OggettoIstanza.durabilita == durabilita)
     if tranne is not None:
@@ -762,7 +753,8 @@ def di(db: Session, p: Portatore) -> list[dict]:
     richiesto, attuale}], più il livello con `statistica_id` vuoto e codice «Livello»; non vietano nulla), concede
     (i testi di ciò che dà, D113), uso ({abilita_id, nome, consuma, vale_se, usabile: lo stato lo permette adesso}
     oppure vuoto)}]. Nome e dati si leggono adesso dalla definizione (D1): l'istanza non ne copia nulla."""
-    righe = list(db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id)))
+    righe = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
+                            .order_by(OggettoIstanza.id)))
     ids = {r.oggetto_id for r in righe}
     alt = alternative_di(db, ids)
     cat = _per_definizione(db, OggettoCategoria, "categoria_id", sorted(ids))
@@ -806,7 +798,8 @@ def fotografa(db: Session, p: Portatore) -> list[dict]:
     """Le copie degli oggetti del portatore come sono adesso (quantità, cariche, dove sono indossate), per «Annulla»
     di uno scontro (D228)."""
     return [{"id": r.id, **{k: getattr(r, k) for k in _CAMPI_COPIA}}
-            for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id))]
+            for r in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
+                                .order_by(OggettoIstanza.id))]
 
 
 def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
@@ -814,7 +807,7 @@ def ripristina(db: Session, p: Portatore, foto: list[dict]) -> list[str]:
     cariche spese con l'azione annullata (D228). Una copia sparita torna con il suo id. Una copia che la foto non
     conosce resta: un'azione non crea oggetti, quindi è arrivata da fuori (il Master l'ha data dopo). Le concessioni
     seguono il cambio di stato (D164), come quando un oggetto si riceve o si perde. Ritorna le note."""
-    adesso = {r.id: r for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id))}
+    adesso = {r.id: r for r in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id))}
     voluti = {x["id"]: x for x in foto or []}
     toccati = {x["oggetto_id"] for x in voluti.values()}
     prima = {oid: _stati(db, p, oid) for oid in toccati}
@@ -845,7 +838,7 @@ def _annota(note: list[str] | None, altre: list[str]) -> None:
 def _stati(db: Session, p: Portatore, oggetto_id: int) -> set[str]:
     """Gli stati in cui il portatore detiene l'oggetto come fonte (D164): `posseduto` se ne ha una copia, e in più
     `indossato` se una copia è indossata. Vuoto se non ne ha."""
-    righe = list(db.execute(select(OggettoIstanza.alternativa).where(_colonna(p) == p.id,
+    righe = list(db.execute(select(OggettoIstanza.alternativa).where(OggettoIstanza.portatore_id == p.portatore_id,
                                                                      OggettoIstanza.oggetto_id == oggetto_id)).scalars())
     if not righe:
         return set()
@@ -856,8 +849,8 @@ def _cambio(db: Session, p: Portatore, oggetto_id: int, prima: set[str]) -> list
     """**Lo stato del portatore rispetto all'oggetto è cambiato** (`prima` → adesso): lo si dice alle concessioni, come
     quando si riceve o si perde un titolo (D80, D164). Uno stato che comincia consegna le righe non vincolate che
     valgono in quello stato (`concessioni.acquisita`); uno che finisce fa smettere le vincolate (`concessioni.persa`).
-    Solo PG e PNG hanno fonti: l'esemplare di una creatura porta oggetti, ma non riceve nulla da loro."""
-    if not isinstance(p, (Character, Npc)):
+    Vale per ogni portatore (D522)."""
+    if not e_portatore(p):
         return []
     dopo = _stati(db, p, oggetto_id)
     note: list[str] = []
@@ -870,15 +863,15 @@ def _cambio(db: Session, p: Portatore, oggetto_id: int, prima: set[str]) -> list
 
 
 def _fonti(db: Session, p: Portatore) -> list[dict]:
-    """Gli oggetti che un PG o un PNG detiene, come fonti (app/concessioni.py): uno per definizione, anche con più
+    """Gli oggetti che il portatore detiene, come fonti (app/concessioni.py): uno per definizione, anche con più
     copie (la stessa abilità da più copie è una sola istanza), con gli stati in cui lo detiene adesso (D164) e, come
     data, l'arrivo della copia più vecchia."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return []
     per: dict[int, dict] = {}
     for oid, alt, quando, nome in db.execute(
             select(OggettoIstanza.oggetto_id, OggettoIstanza.alternativa, OggettoIstanza.created_at, Voce.nome)
-            .join(Voce, Voce.id == OggettoIstanza.oggetto_id).where(_colonna(p) == p.id).order_by(OggettoIstanza.id)):
+            .join(Voce, Voce.id == OggettoIstanza.oggetto_id).where(OggettoIstanza.portatore_id == p.portatore_id).order_by(OggettoIstanza.id)):
         f = per.setdefault(oid, {"voce_id": oid, "tipo": TIPO_FONTE, "nome": nome, "acquisito_at": quando or "",
                                  "stati": {POSSEDUTO}})
         if alt is not None:
@@ -1023,7 +1016,7 @@ def indossa_se_libero(db: Session, ist: OggettoIstanza, *, note: list[str] | Non
     if ist.alternativa is not None:
         return False
     p = portatore_di(db, ist)
-    tutte = list(db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id)))
+    tutte = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)))
     alts = alternative_di(db, {i.oggetto_id for i in tutte})
     proprie = alts.get(ist.oggetto_id, [])
     occupati = set().union(*(_slot_di(alts, i) for i in tutte if i.id != ist.id and i.alternativa is not None))
@@ -1044,7 +1037,7 @@ def indossa(db: Session, istanza_id: int, alternativa: int | None = None, *,
     ist = istanza_esistente(db, istanza_id)
     p = portatore_di(db, ist)
     nome = ist.oggetto.voce.nome
-    tutte = list(db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id)))
+    tutte = list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)))
     alts = alternative_di(db, {i.oggetto_id for i in tutte})
     proprie = alts.get(ist.oggetto_id, [])
     if not proprie:
@@ -1099,7 +1092,7 @@ def requisiti_mancanti(db: Session, p: Portatore, oggetto_ids) -> dict[int, list
     if not req and not livelli:
         return {}
     totali: dict[int, dict[int, float]] = {}  # {oggetto: {statistica: totale senza ciò che quell'oggetto dà}}
-    if req and isinstance(p, (Character, Npc)):
+    if req and e_portatore(p):
         from . import modificatori as MOD, rules, statistiche  # import locale: il calcolo della scheda
         righe_stat, mods = statistiche.del_portatore(db, p), MOD.del_portatore(db, p)
 
@@ -1151,9 +1144,10 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
     dell'istanza>»: due spade sono due attacchi. Ricarica e usi sono dell'abilità (D86, D176: `abilita_id`), come per
     ogni sua istanza: due oggetti con lo stesso uso vanno in ricarica insieme. Il nome è quello dell'oggetto (con
     l'abilità, se si chiama diversamente)."""
-    if not isinstance(p, (Character, Npc)) or p.id is None:
+    if not e_portatore(p):
         return []
-    righe = [r for r in db.scalars(select(OggettoIstanza).where(_colonna(p) == p.id).order_by(OggettoIstanza.id))
+    righe = [r for r in db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == p.portatore_id)
+                                   .order_by(OggettoIstanza.id))
              if r.oggetto.uso_id is not None and (r.oggetto.uso_vale_se != INDOSSATO or r.alternativa is not None)]
     if not righe:
         return []

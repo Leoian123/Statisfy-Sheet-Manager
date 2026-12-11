@@ -85,9 +85,9 @@ function NuovoVassallaggio({ dati, busy, onCrea }: {
       if (a && b && await onCrea(a, b, nota.trim())) { setVassallo(""); setSignore(""); setNota(""); }
     }}>
       <label className="field"><span className="label">Vassallo</span>
-        <SceltaChi dati={dati} tipi={["npc", "pg", "regno"]} value={vassallo} onChange={setVassallo} label="Vassallo" disabled={busy} /></label>
+        <SceltaChi dati={dati} tipi={["npc", "pg", "creatura", "regno"]} value={vassallo} onChange={setVassallo} label="Vassallo" disabled={busy} /></label>
       <label className="field"><span className="label">Signore</span>
-        <SceltaChi dati={dati} tipi={["regno", "npc", "pg"]} value={signore} onChange={setSignore} label="Signore" disabled={busy} escludi={vassallo} /></label>
+        <SceltaChi dati={dati} tipi={["regno", "npc", "pg", "creatura"]} value={signore} onChange={setSignore} label="Signore" disabled={busy} escludi={vassallo} /></label>
       <label className="field ab-largo"><span className="label">Nota</span>
         <input className="input" value={nota} maxLength={500} disabled={busy} onChange={(e) => setNota(e.target.value)} /></label>
       <p className="hint ab-largo">Un signore alla volta e niente cicli. Il contratto (che cosa, quanto, ogni quanto) si aggiunge dopo, aprendo il vassallaggio.</p>

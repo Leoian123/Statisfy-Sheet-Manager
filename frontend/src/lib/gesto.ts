@@ -1,8 +1,9 @@
+import type { TipoPortatore } from "./portatori.ts";
 /* Il gesto unico (D224): chi usa quale abilità su quali bersagli, stimato o applicato. Qui solo ciò che non dipende
    dalla pagina: la forma delle entità, il lato proposto per un bersaglio, il testo di una stima. Il conto lo fa il
    server con il motore; il client non rifà nulla. */
 
-export type TipoEntita = "pg" | "npc" | "creatura" | "voce";
+export type TipoEntita = TipoPortatore | "voce";
 
 /** Una voce della lista unica delle entità (PG, PNG, esemplari di creature). */
 export interface Entita {

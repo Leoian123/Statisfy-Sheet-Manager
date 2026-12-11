@@ -29,10 +29,12 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .portatore import e_portatore
+from . import portatore as PT
 from . import catalogo, memo
 from .accesso import per_id
 from . import status_istanze as SI
-from .models import (Appartenenza, Character, CreaturaIstanza, Npc, PgClasse, PgTitolo, Possedimento, Rango, Regno,
+from .models import (Appartenenza, Character, PgClasse, PgTitolo, Possedimento, Rango, Regno,
                      RequisitoIngresso, Seggio, Voce, _GENERI_REQUISITO)
 
 TIPO = "tipo_organizzazione"
@@ -163,11 +165,11 @@ def riallinea_esclusive(db: Session, tipo_id: int) -> None:
     archiviate = set(db.scalars(select(Regno.voce_id).join(Voce, Voce.id == Regno.voce_id)
                                 .where(Regno.tipo_id == tipo_id, Voce.stato == "archiviata")))
     if esclusivo:
-        visti: dict[tuple, Appartenenza] = {}
+        visti: dict[int, Appartenenza] = {}
         for r in righe:
             if r.regno_id in archiviate:
                 continue
-            k = _chiave_riga(r)
+            k = r.portatore_id
             if k in visti:
                 raise Conflitto(f"{SI.nome_di(portatore_di(db, r))} sta in «{nome_org(db, visti[k].regno_id)}» e in "
                                 f"«{nome_org(db, r.regno_id)}»: il tipo non può diventare esclusivo finché non ne esce.")
@@ -303,11 +305,7 @@ def righe(db: Session, r: Regno) -> list[Appartenenza]:
 
 
 def portatore_di(db: Session, a: Appartenenza):
-    return SI.portatore(db, {c: getattr(a, c) for c in SI.MODELLO if getattr(a, c) is not None})
-
-
-def _chiave_riga(a: Appartenenza) -> tuple:
-    return next((c, getattr(a, c)) for c in SI.MODELLO if getattr(a, c) is not None)
+    return PT.entita(db, a.portatore_id)
 
 
 def membri(db: Session, r: Regno) -> list:
@@ -318,17 +316,16 @@ def membri(db: Session, r: Regno) -> list:
 def riga_di(db: Session, r: Regno, p) -> Appartenenza | None:
     if p is None or p.id is None:
         return None
-    col = getattr(Appartenenza, SI.COLONNA[type(p)])
-    return db.scalar(select(Appartenenza).where(Appartenenza.regno_id == r.voce_id, col == p.id))
+    return db.scalar(select(Appartenenza).where(Appartenenza.regno_id == r.voce_id,
+                                                Appartenenza.portatore_id == p.portatore_id))
 
 
 def di(db: Session, p, *, flag: str | None = None, archiviate: bool = True) -> list[Regno]:
     """Le organizzazioni di un portatore (in ordine d'ingresso), solo quelle di un tipo con `flag` se si indica; senza
     le archiviate se `archiviate` è falso (D359: di un party sciolto il portatore è un membro di allora)."""
-    if p is None or p.id is None or type(p) not in SI.COLONNA:
+    if not e_portatore(p):
         return []
-    col = getattr(Appartenenza, SI.COLONNA[type(p)])
-    q = select(Regno).join(Appartenenza, Appartenenza.regno_id == Regno.voce_id).where(col == p.id)
+    q = select(Regno).join(Appartenenza, Appartenenza.regno_id == Regno.voce_id).where(Appartenenza.portatore_id == p.portatore_id)
     if flag is not None:
         q = q.where(Regno.tipo_id.in_(tipi_con(db, flag) or [-1]))
     if not archiviate:
@@ -400,17 +397,15 @@ def requisiti_mancanti(db: Session, r: Regno, p) -> list[str]:
 
 
 def _soddisfa(db: Session, q: RequisitoIngresso, p) -> bool:
-    if isinstance(p, CreaturaIstanza):  # un esemplare non ha cittadinanza, livello del PG, titoli né classi
-        return False
     if q.genere == "livello":
-        return (p.level or 0) >= q.livello
-    if q.genere == "razza":
-        return p.razza_id == q.voce_id
+        return PT.livello_di(p) >= q.livello
+    if q.genere == "razza":  # un esemplare ha la sua specie, non una razza
+        return getattr(p, "razza_id", None) == q.voce_id
     if q.genere == "cittadinanza":
         return isinstance(p, Character) and p.cittadinanza_id == q.voce_id
     modello, col = (PgTitolo, PgTitolo.titolo_id) if q.genere == "titolo" else (PgClasse, PgClasse.classe_id)
-    chi = modello.pg_id if isinstance(p, Character) else modello.npc_id
-    return db.scalar(select(modello.id).where(chi == p.id, col == q.voce_id).limit(1)) is not None
+    return db.scalar(select(modello.id).where(modello.portatore_id == p.portatore_id,
+                                              col == q.voce_id).limit(1)) is not None
 
 
 def _testo_requisito(db: Session, q: RequisitoIngresso) -> str:
@@ -469,7 +464,7 @@ def _entra(db: Session, r: Regno, p, *, rango_id: int | None, forza: bool) -> Ap
     _posto_nel_rango(db, x, None)
     a = Appartenenza(regno_id=r.voce_id, entrato_at=_ora(), rango_id=x.id if x else None,
                      esclusiva_tipo_id=r.tipo_id if ha(db, r, ESCLUSIVA) else None,
-                     **{SI.COLONNA[type(p)]: p.id})
+                     portatore_id=p.portatore_id)
     db.add(a)
     db.flush()
     _al_seggio(db, x, p)
@@ -501,12 +496,12 @@ def _imposta_rango(db: Session, r: Regno, p, rango_id: int | None) -> Appartenen
 def _al_seggio(db: Session, x: Rango | None, p) -> None:
     """D330: un rango che è un seggio insedia chi lo riceve (`regni.insedia`, con il titolo del seggio). Lasciare il
     rango non toglie dal seggio: la successione la decide il Master (D301)."""
-    if x is None or x.seggio_id is None or not isinstance(p, (Character, Npc)):
+    if x is None or x.seggio_id is None or not e_portatore(p):
         return
     from . import regni  # import locale: i regni usano le organizzazioni
     s = db.get(Seggio, x.seggio_id)
-    if s is not None and (s.pg_id, s.npc_id) != ((p.id, None) if isinstance(p, Character) else (None, p.id)):
-        regni.insedia(db, s.id, {"tipo": "pg" if isinstance(p, Character) else "npc", "id": p.id},
+    if s is not None and s.portatore_id != p.portatore_id:
+        regni.insedia(db, s.id, {"tipo": PT.tipo_di(p), "id": p.id},
                       motivo=f"Rango «{x.nome}» in «{nome_org(db, x.regno_id)}»")
 
 
@@ -665,7 +660,7 @@ def tipo_breve(db: Session, tipo_id: int) -> dict:
 
 def chiave_api(p) -> dict:
     """{tipo (pg, npc, creatura), id, nome}: come le rotte indicano un portatore."""
-    return {"tipo": next(t for t, m in SI.TIPI.items() if isinstance(p, m)), "id": p.id, "nome": SI.nome_di(p)}
+    return {"tipo": PT.tipo_di(p), "id": p.id, "nome": SI.nome_di(p)}
 
 
 def membro_api(db: Session, a: Appartenenza) -> dict | None:
@@ -735,8 +730,7 @@ def del_pg(db: Session, c: Character) -> list[dict]:
 def risolvi_portatore(db: Session, chiave: dict | Any):
     tipo, pid = (chiave.get("tipo"), chiave.get("id")) if isinstance(chiave, dict) else (
         getattr(chiave, "tipo", None), getattr(chiave, "id", None))
-    modello = SI.TIPI.get(tipo)
-    p = per_id(db, modello, pid) if modello is not None else None
+    p = per_id(db, PT.MODELLI[tipo], pid) if tipo in PT.MODELLI else None
     if p is None:
         raise OrganizzazioneNonValida(f"Portatore non trovato: {tipo} {pid}.")
     return p

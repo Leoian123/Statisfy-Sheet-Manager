@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import portatore as PT
 from .. import creature, gruppi
 from .. import status_istanze as SI
 from ..accesso import vede
@@ -151,7 +152,7 @@ def allinea(gid: int, db: Session = Depends(get_db)):
 def smetti(data: SmettiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Chi mantiene degli status smette di mantenerli (D124): si tolgono da tutti, con `rimuovi`. Il giocatore lo fa
     solo per il proprio PG. Ritorna {tolti: [{id, nome, portatore}]}."""
-    p = db.get(SI.TIPI[data.tipo], data.id)
+    p = PT.prendi(db, data.tipo, data.id)
     if p is None or not vede(user, p):
         raise HTTPException(404, "Portatore non trovato.")
     try:

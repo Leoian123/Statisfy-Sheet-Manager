@@ -128,7 +128,7 @@ FUORI = frozenset((
     "users", "admin_log", "revoked_tokens", "invito", "rientro", "campaigns", "fascia_vita", "characters", "npcs", "issues", "forge_entries", "scontri",
     "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami", "mappa_disposizioni",
     "mappa_persone", "pg_statistica", "pg_risorsa", "creatura_istanza", "status_istanza",
-    "status_istanza_aggiunta", "oggetto_istanza", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
+    "status_istanza_aggiunta", "oggetto_istanza", "portatore", "pg_abilita", "particolarita", "uso_abilita", "ricarica",
     "passiva_spesa", "tratto_scatto", "uso_nodo", "roll_nodo", "consegna", "insight", "pg_titolo", "roll_titolo", "roll_oggetto", "roll_rettifica", "offerta", "offerta_voce",
     "pg_talento", "devozione", "roll_talento", "pg_classe", "dono_statistica",
     "missione", "missione_allegato", "missione_partecipazione", "missione_membro", "missione_obiettivo",

@@ -3,13 +3,14 @@
 // compila, le concessioni: le stesse dei titoli (un bonus è una passiva concessa, D82). Chi lo possiede lo possiede a
 // una rarità, mai sotto quella della definizione (D76).
 // I numeri li calcola solo il server.
+import type { TipoPossessore } from "../lib/portatori";
 import { request } from "./client";
 import type { RaritaDef } from "./catalogo";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, RigaStatistica, StatisticaFonte, StatisticaScelta } from "./titoli";
 import type { Character } from "./types";
 
 /** Chi possiede un talento: un PG o un PNG, con la rarità a cui lo possiede. */
-export interface PossessoreTalento { tipo: "pg" | "png"; id: number; nome: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string }
+export interface PossessoreTalento { tipo: TipoPossessore; id: number; nome: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string }
 export interface TalentoDef {
   id: number; nome: string; descrizione: string; rarita: string | null; rarita_id?: number | null; rarita_nome: string;
   alias: string[]; stato: string; archiviata: boolean;
@@ -34,7 +35,6 @@ export interface TalentoPosseduto {
 /** Che cosa risponde una rotta dei talenti di un personaggio: ciò che possiede adesso, le note e, per un PG, la sua
  *  scheda (D143: un PNG ha talenti come un PG). */
 export interface EsitoTalento { character?: Character; talenti: TalentoPosseduto[]; note: string[] }
-export type TipoPortatore = PossessoreTalento["tipo"];
 
 const stato = (archiviata: boolean) => (archiviata ? "archivia" : "ripristina");
 export const talentiApi = {
@@ -45,10 +45,10 @@ export const talentiApi = {
   archivia: (id: number, a: boolean) => request<SezTalenti>("POST", `/talenti/${id}/${stato(a)}`),
   /** `rarita` non indicata = quella della definizione, che è la minima (D76); va indicata se la definizione non ne ha. */
   /** I talenti che possiede un personaggio, PG o PNG. */
-  di: (tipo: TipoPortatore, id: number) => request<EsitoTalento>("GET", `/talenti/${tipo}/${id}`),
-  dai: (tipo: TipoPortatore, id: number, talentoId: number, rarita?: string | null) =>
+  di: (tipo: TipoPossessore, id: number) => request<EsitoTalento>("GET", `/talenti/${tipo}/${id}`),
+  dai: (tipo: TipoPossessore, id: number, talentoId: number, rarita?: string | null) =>
     request<EsitoTalento>("POST", `/talenti/${tipo}/${id}`, { talento_id: talentoId, ...(rarita !== undefined ? { rarita } : {}) }),
-  rarita: (tipo: TipoPortatore, id: number, talentoId: number, rarita: string) =>
+  rarita: (tipo: TipoPossessore, id: number, talentoId: number, rarita: string) =>
     request<EsitoTalento>("PATCH", `/talenti/${tipo}/${id}/${talentoId}`, { rarita }),
-  togli: (tipo: TipoPortatore, id: number, talentoId: number) => request<EsitoTalento>("DELETE", `/talenti/${tipo}/${id}/${talentoId}`),
+  togli: (tipo: TipoPossessore, id: number, talentoId: number) => request<EsitoTalento>("DELETE", `/talenti/${tipo}/${id}/${talentoId}`),
 };

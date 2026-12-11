@@ -17,10 +17,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from . import portatore as PT
 from . import missioni as MS
 from . import oggetti
 from .accesso import e_suo, ids_suoi
-from .models import Character, Missione, Npc, Offerta, OffertaVoce, Oggetto, OggettoIstanza, User, Voce
+from .models import Character, Missione, Offerta, OffertaVoce, Oggetto, OggettoIstanza, User, Voce
 
 NOTA_MAX = 300
 VOCI_MAX = 20
@@ -41,7 +42,7 @@ class OffertaNonPermessa(PermissionError):
 
 class ParteIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    tipo: Literal["pg", "npc"]
+    tipo: Literal["pg", "npc", "creatura"]
     id: int
 
 
@@ -66,25 +67,25 @@ def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _parte(db: Session, p: ParteIn) -> Character | Npc:
-    x = db.get(Character if p.tipo == "pg" else Npc, p.id)
+def _parte(db: Session, p: ParteIn) -> PT.Portatore:
+    x = PT.prendi(db, p.tipo, p.id)
     if x is None:
-        raise OffertaNonTrovata("Personaggio non trovato." if p.tipo == "pg" else "PNG non trovato.")
+        raise OffertaNonTrovata("Personaggio non trovato." if p.tipo == "pg" else f"{PT.NOMI[p.tipo]} non trovato.")
     return x
 
 
-def _decide(user: User, x: Character | Npc) -> bool:
+def _decide(user: User, x: PT.Portatore) -> bool:
     """Chi decide per una parte: il giocatore del PG; per un PNG il Master. Il Master decide per tutti."""
     return user.role == "master" or (isinstance(x, Character) and e_suo(user, x))
 
 
-def _copie(db: Session, x: Character | Npc, oggetto_id: int) -> list[OggettoIstanza]:
-    col = OggettoIstanza.pg_id if isinstance(x, Character) else OggettoIstanza.npc_id
-    return list(db.scalars(select(OggettoIstanza).where(col == x.id, OggettoIstanza.oggetto_id == oggetto_id)
+def _copie(db: Session, x: PT.Portatore, oggetto_id: int) -> list[OggettoIstanza]:
+    return list(db.scalars(select(OggettoIstanza).where(OggettoIstanza.portatore_id == x.portatore_id,
+                                                        OggettoIstanza.oggetto_id == oggetto_id)
                            .order_by(OggettoIstanza.alternativa.is_not(None), OggettoIstanza.id)))
 
 
-def _ha(db: Session, x: Character | Npc, oggetto_id: int) -> int:
+def _ha(db: Session, x: PT.Portatore, oggetto_id: int) -> int:
     return sum(i.quantita for i in _copie(db, x, oggetto_id))
 
 
@@ -92,7 +93,7 @@ def _nome_oggetto(db: Session, oggetto_id: int) -> str:
     return db.scalar(select(Voce.nome).where(Voce.id == oggetto_id)) or "?"
 
 
-def _nome(x: Character | Npc) -> str:
+def _nome(x: PT.Portatore) -> str:
     return x.name
 
 
@@ -126,8 +127,7 @@ def crea(db: Session, user: User, dati: OffertaIn) -> Offerta:
                 raise OffertaNonValida("Dal catalogo dà solo un PNG, a nome del Master.")
         elif v.lato == "dai" and _ha(db, da, v.oggetto_id) < v.quantita:
             raise OffertaNonValida(f"{_nome(da)} non ha {v.quantita} × «{_nome_oggetto(db, v.oggetto_id)}».")
-    o = Offerta(**{f"da_{'pg' if dati.da.tipo == 'pg' else 'npc'}_id": da.id,
-                   f"a_{'pg' if dati.a.tipo == 'pg' else 'npc'}_id": a.id},
+    o = Offerta(da_portatore_id=da.portatore_id, a_portatore_id=a.portatore_id,
                 missione_id=m.id if m else None, nota=dati.nota.strip(), stato=APERTA, autore_id=user.id,
                 creata_at=_ora())
     db.add(o)
@@ -146,19 +146,19 @@ def offerta(db: Session, oid: int) -> Offerta:
     return o
 
 
-def da_di(db: Session, o: Offerta) -> Character | Npc:
-    return db.get(Character, o.da_pg_id) if o.da_pg_id is not None else db.get(Npc, o.da_npc_id)
+def da_di(db: Session, o: Offerta) -> PT.Portatore:
+    return PT.entita(db, o.da_portatore_id)
 
 
-def a_di(db: Session, o: Offerta) -> Character | Npc:
-    return db.get(Character, o.a_pg_id) if o.a_pg_id is not None else db.get(Npc, o.a_npc_id)
+def a_di(db: Session, o: Offerta) -> PT.Portatore:
+    return PT.entita(db, o.a_portatore_id)
 
 
 def voci(db: Session, o: Offerta) -> list[OffertaVoce]:
     return list(db.scalars(select(OffertaVoce).where(OffertaVoce.offerta_id == o.id).order_by(OffertaVoce.id)))
 
 
-def _passa(db: Session, chi: Character | Npc, verso: Character | Npc, v: OffertaVoce, note: list[str]) -> None:
+def _passa(db: Session, chi: PT.Portatore, verso: PT.Portatore, v: OffertaVoce, note: list[str]) -> None:
     if v.dal_catalogo:
         oggetti.dai(db, verso, v.oggetto_id, v.quantita, note=note)
         return
@@ -184,7 +184,7 @@ def decidi(db: Session, user: User, o: Offerta, esito: Literal["accetta", "rifiu
     chi = a if esito in ("accetta", "rifiuta") else da
     if not _decide(user, chi):
         raise OffertaNonPermessa("Non decidi tu per questa offerta." if isinstance(chi, Character)
-                                 else "Per un PNG decide il Master.")
+                                 else "Per un PNG o un esemplare decide il Master.")
     note: list[str] = []
     if esito == "accetta":
         for v in voci(db, o):
@@ -202,8 +202,8 @@ def decidi(db: Session, user: User, o: Offerta, esito: Literal["accetta", "rifiu
     return note
 
 
-def _parte_out(x: Character | Npc) -> dict:
-    return {"tipo": "pg" if isinstance(x, Character) else "npc", "id": x.id, "nome": x.name}
+def _parte_out(x: PT.Portatore) -> dict:
+    return {"tipo": PT.tipo_di(x), "id": x.id, "nome": x.name}
 
 
 def out(db: Session, user: User, o: Offerta) -> dict:

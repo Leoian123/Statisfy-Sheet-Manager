@@ -38,6 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy.orm import Session
 
+from .. import portatore as PT
 from .. import modificatori as MOD
 from .. import pg_abilita as PA
 from .. import uso as USO
@@ -49,7 +50,7 @@ from .abilita import AbilitaIn
 
 router = APIRouter(prefix="/api/abilita", tags=["abilita dei personaggi"], dependencies=[Depends(require_master)])
 
-Tipo = Literal["pg", "npc"]
+Tipo = Literal["pg", "npc", "creatura"]
 
 
 class DaiIn(BaseModel):
@@ -137,7 +138,7 @@ class OvercastIn(BaseModel):
 
 
 def _portatore(db: Session, tipo: str, pid: int):
-    p = db.get(PA.TIPI[tipo], pid)
+    p = PT.prendi(db, tipo, pid)
     if p is None:
         raise HTTPException(404, "Personaggio non trovato.")
     return p

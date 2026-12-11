@@ -24,11 +24,11 @@ from sqlalchemy.orm import Session
 from .. import classi
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
-from ..accesso import pg_esistente, png_esistente
+from ..accesso import esemplare_esistente, pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from ..rotte import errore, png, scheda
+from ..rotte import errore, esemplare, png, scheda
 
 router = APIRouter(prefix="/api/classi", tags=["classi"], dependencies=[Depends(require_master)])
 pubblico = APIRouter(prefix="/api/classi", tags=["classi"], dependencies=[Depends(current_user)])
@@ -254,3 +254,41 @@ def togli_png(npc_id: int, classe_id: int, db: Session = Depends(get_db)):
     except classi.ClasseNonValida as ex:
         raise errore(ex) from None
     return png(db, n, note)
+
+
+@router.post("/creatura/{esemplare_id}", status_code=201)
+def dai_creatura(esemplare_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """D522: lo stesso per un esemplare di creatura."""
+    e = esemplare_esistente(db, esemplare_id)
+    try:
+        creata = False
+        if data.nome is not None:
+            k, creata = classi.trova_o_crea(db, data.nome, creata_da=user.id)
+            classe_id = k.voce_id
+        else:
+            classe_id = data.classe_id
+        _, note = classi.dai(db, e, classe_id, livello=data.livello, applicata_da=user.id)
+    except classi.ClasseNonValida as ex:
+        db.rollback()
+        raise errore(ex) from None
+    return esemplare(db, e, note, classe_id=classe_id, creata=creata)
+
+
+@router.patch("/creatura/{esemplare_id}/{classe_id}")
+def correggi_creatura(esemplare_id: int, classe_id: int, data: LivelloIn, db: Session = Depends(get_db)):
+    e = esemplare_esistente(db, esemplare_id)
+    try:
+        classi.imposta_livello(db, e, classe_id, data.livello)
+    except classi.ClasseNonValida as ex:
+        raise errore(ex) from None
+    return esemplare(db, e, [])
+
+
+@router.delete("/creatura/{esemplare_id}/{classe_id}")
+def togli_creatura(esemplare_id: int, classe_id: int, db: Session = Depends(get_db)):
+    e = esemplare_esistente(db, esemplare_id)
+    try:
+        note = classi.togli(db, e, classe_id)
+    except classi.ClasseNonValida as ex:
+        raise errore(ex) from None
+    return esemplare(db, e, note)
