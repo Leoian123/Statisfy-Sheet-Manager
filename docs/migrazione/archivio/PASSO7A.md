@@ -94,4 +94,4 @@ Non provati nel browser: la finestra della meccanica dentro la scheda, archiviar
 - **Usare le abilità del catalogo** in scontro e da «Usa abilità» (passo 7c). Lì si decide anche come scrivere le abilità citate dentro una meccanica.
 - **La potenza dei miracoli** si salva e si mostra, ma non entra ancora nei calcoli (passo 7d).
 - **Il nome dell'abilità nell'origine di uno status** diventa un riferimento quando l'uso passa dal catalogo (passo 7c).
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 7a».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 7a».

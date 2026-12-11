@@ -73,7 +73,7 @@ Fatta su copie di `backend/statisfy.db`, aperto in sola lettura alle 00:32, quan
   | Usa «T-Tossina» di Kelvin su Eric | Eric ha Veleno, 3 turni: da un'abilità, «T-Tossina», usata da Kelvin |
   | Tre morti di Kelvin, la seconda venti minuti dopo la prima | malus ×1, ×2, ×3, ogni volta 1 ora; bonus sempre uno, 30 minuti; origine «dal programma» |
 
-- **Il database reale non è più alla 0010.** Mentre il passo era in corso, un server del programma avviato sul database reale lo ha portato alla 0011 (00:30) e poi alla 0012 (00:42) con una bozza di questa revisione. Non sono stati i comandi di questo passo, che hanno lavorato solo su copie. I dettagli e le due copie datate sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 6c-3», punto 1. Poi ripristinato alla 0011 dalla copia di prima della bozza, con l'ok dell'autore.
+- **Il database reale non è più alla 0010.** Mentre il passo era in corso, un server del programma avviato sul database reale lo ha portato alla 0011 (00:30) e poi alla 0012 (00:42) con una bozza di questa revisione. Non sono stati i comandi di questo passo, che hanno lavorato solo su copie. I dettagli e le due copie datate sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 6c-3», punto 1. Poi ripristinato alla 0011 dalla copia di prima della bozza, con l'ok dell'autore.
 
 ## Prova nel browser
 
@@ -97,4 +97,4 @@ Non provati nel browser: il testo dell'origine passando sopra a uno status e il 
 - **Il nome dell'abilità nell'origine diventa un riferimento** quando le abilità sono voci (passo 7).
 - **Nessuno status ha ancora l'etichetta «tolto dal riposo»**: la riceverà il primo che ne ha bisogno, dall'editor del catalogo quando ci sarà.
 - **Schermata per le regole di rigenerazione** (anche quelle del riposo) e per la durata proposta.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 6c-3».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 6c-3».

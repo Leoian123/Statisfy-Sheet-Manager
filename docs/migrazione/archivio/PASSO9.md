@@ -87,4 +87,4 @@ Applicare lo status e far passare il tempo li ho fatti con le chiamate che usano
 - **Talenti, classi, razze** (passi 10–11) useranno le stesse concessioni (`concessioni.registra_fonte`) e lo stesso aggancio ai modificatori.
 - **Un titolo che concede un titolo** e la rarità di una concessione sono nel contratto, non fatti.
 - **Contrazione** (D5): `characters.titles` e la colonna `pg_statistica.titoli` si possono togliere alla fine.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 9».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 9».

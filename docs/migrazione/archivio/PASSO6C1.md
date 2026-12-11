@@ -60,4 +60,4 @@ Fatta su copie di `backend/statisfy.db`, aperto in sola lettura. Il DB reale non
 
 - **Passo 6c-2**: D42, D47–D53 e gli effetti della plancia. *Fatto: [PASSO6C2.md](PASSO6C2.md).*
 - **Una domanda sulle regole** in [DOMANDE_IN_SOSPESO.md](../DOMANDE_IN_SOSPESO.md), sezione «Passo 6c-1».
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 6c-1».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 6c-1».

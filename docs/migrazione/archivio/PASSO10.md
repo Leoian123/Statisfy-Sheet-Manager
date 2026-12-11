@@ -64,4 +64,4 @@ Quindi non ho visto con i miei occhi né l'editor dei talenti né la sezione Tal
 - **Nel contratto, non fatti** (D18): punti talento, mercato, evoluzione, cosa concede un talento a ogni rarità (`concessione.rarita` resta vuota), libri abilità.
 - **I PNG**: possono possedere talenti nello schema e nel servizio; manca la schermata.
 - **Contrazione** (D5): `characters.talents` si può togliere alla fine.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 10».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 10».

@@ -71,4 +71,4 @@ Fatta su copie di `backend/statisfy.db` (revisione 0011) e del database com'era 
 - **Il class up** (richiesta `class_up`, D18) resta nel contratto, non fatto.
 - **Unire il passo 10**: `down_revision` della `0020` diventa `0019`; `_da_tratti`, `_fonti_registrate`, `models.py`, `main.py`, `serialize.py`, `Catalogo.tsx`, `Scheda.tsx` e i documenti condivisi sono toccati da tutti e due i passi. L'editor delle concessioni condiviso (`components/ConcessioniEditor.tsx`) è già quello del passo 10.
 - **Contrazione** (D5): `characters.classe`, `profile.razza` e `npcs.race` si possono togliere alla fine.
-- I punti da rivedere sono in [DA_RIVEDERE.md](../DA_RIVEDERE.md), sezione «Passo 11».
+- I punti da rivedere sono in [DA_RIVEDERE.md](DA_RIVEDERE_2026-12-11.md), sezione «Passo 11».
