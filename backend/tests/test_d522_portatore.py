@@ -277,3 +277,22 @@ def test_revisione_0132_avanti_indietro_avanti(client, master):
         assert db.scalar(select(func.count()).select_from(Portatore)) == sum(
             db.scalar(select(func.count()).select_from(m)) for m in PT.CLASSI)
         assert db.scalar(select(PgClasse.id).where(PgClasse.pg_id == KELVIN)) is not None
+
+
+def test_i_comprimari_senza_nome_di_uno_scontro_finito_non_si_propongono(client, master):
+    """Nei menu dei portatori restano chi ha un nome suo, i pet e chi è in uno scontro ancora aperto."""
+    from app.models import CreaturaIstanza, Creatura, Scontro
+    with SessionLocal() as db:
+        sp = db.scalar(select(Creatura.voce_id).limit(1))
+        fin, ape = Scontro(name="finito", active=False), Scontro(name="aperto", active=False)
+        db.add_all([fin, ape])
+        db.flush()
+        ape.active = True
+        righe = {k: CreaturaIstanza(creatura_id=sp, livello=1, nome=n, scontro_id=s) for k, n, s in (
+            ("anonimo", None, fin.id), ("con nome", "Smaug", fin.id), ("in campo", None, ape.id), ("libero", None, None))}
+        db.add_all(righe.values())
+        db.commit()
+        ids = {k: r.id for k, r in righe.items()}
+    visti = {x["id"] for x in _ok(client.get("/api/gruppi", headers=master))["portatori"]["creatura"]}
+    assert ids["anonimo"] not in visti
+    assert {ids["con nome"], ids["in campo"], ids["libero"]} <= visti

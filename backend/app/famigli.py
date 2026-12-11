@@ -193,6 +193,11 @@ def _legami(db: Session, *, pg_id: int | None = None, esemplare_id: int | None =
     return list(db.scalars(q.order_by(StatusIstanza.id)))
 
 
+def tutti_i_legati(db: Session) -> set[int]:
+    """Gli id degli esemplari legati a qualcuno."""
+    return {r.creatura_id for r in _legami(db)}
+
+
 def padrone_id(db: Session, e: CreaturaIstanza) -> int | None:
     """Il PG a cui l'esemplare è legato; None se non è legato (o il padrone non c'è più)."""
     return next((r.usata_da_pg_id for r in _legami(db, esemplare_id=e.id) if r.usata_da_pg_id is not None), None)

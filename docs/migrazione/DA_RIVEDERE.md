@@ -7,14 +7,7 @@ della voce di prima. Chiusa una voce, si toglie da qui.
 
 ## Da correggere nel programma
 
-Scomodità viste a schermo, nessuna urgente:
-
-- Meccanica di un'abilità: «Applica» accetta un innesco che poi «Salva» rifiuta, con l'errore in fondo alla scheda.
-- Gli esemplari degli scontri al volo finiti riempiono i menu «Di chi», «Chi siede», «Chi entra».
-- Bestiario, «Duplica» con modifiche non salvate: copia la versione salvata senza avvisare (visto una volta).
-- A 375 px, nelle Missioni la ✕ di obiettivi e finali va a capo; nell'inventario «Usa» finisce sotto «Indossa…».
-- «Usa abilità» con una lista lunga: scelta l'abilità, il passo dopo finisce sopra lo schermo.
-- Forgia: una classe con solo il nome nasce «definita» e chiede quattro passi.
+Niente, per ora.
 
 ## Da guardare a schermo
 

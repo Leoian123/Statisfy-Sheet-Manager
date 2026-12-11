@@ -5,7 +5,7 @@
    dà ai suoi esemplari (le concessioni, come per ogni fonte). Le risorse vengono dalle formule di tutti. */
 import { useState } from "react";
 import { catalogoApi, type CreaturaDef, type SezBestiario } from "../../api/catalogo";
-import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scheda, nomeCopia, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
+import { Attesa, Azioni, Campo, CampoAlias, Elenco, NotaCopia, Scheda, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../../components/ConcessioniEditor";
 import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
@@ -67,6 +67,7 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
     conc: (src?.concessioni ?? []).map(bozzaConcDa).map((b) => (creatura ? b : senzaId(b))),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
+  const bozza = useBozza("bestiario", creatura?.id ?? "nuova", m, setM);
   const livello = numero(m.livello);
   const guasto = !m.nome.trim() ? "Dai un nome alla specie."
     : livello != null && (!Number.isInteger(livello) || livello < 0 || livello > 9999) ? "Il livello di base è un intero da 0 in su, oppure vuoto."
@@ -82,6 +83,7 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
       statistiche: righeStatSpecie(m.stat), cavalcabile: m.cavalcabile, concessioni: righeConcDa(m.conc) };
     const r = await fai(() => (creatura ? catalogoApi.modificaCreatura(creatura.id, corpo) : catalogoApi.creaCreatura(corpo)));
     if (!r) return;
+    bozza.salvato();
     toast("CATALOGO", [creatura ? `«${corpo.nome}» aggiornata.` : `«${corpo.nome}» è nel bestiario.`, ...(r.note ?? [])], { gold: !creatura });
     if (poi) nuova();
     else if (!creatura && r.id != null) creata(r.id);
@@ -90,6 +92,7 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
   return (
     <Scheda titolo={creatura ? `Scheda · ${creatura.nome}` : "Nuova creatura"} chiudi={chiudi}>
       <form className="ab-form" onSubmit={salva}>
+        {bozza.avviso}
         <NotaCopia da={modello?.nome} />
         <Campo label="Nome" largo>
           <input className="input" value={m.nome} maxLength={120} required onChange={(e) => set({ nome: e.target.value })} />
@@ -147,7 +150,7 @@ function Modulo({ dati, creatura, modello, busy, errore, fai, chiudi, creata, nu
         </div>
         {creatura?.abbozzo && <p className="hint ab-largo">È un abbozzo: salvando diventa una voce definita.</p>}
         {creatura && creatura.esemplari > 0 && <p className="hint ab-largo">{creatura.esemplari} {creatura.esemplari === 1 ? "esemplare la indica" : "esemplari la indicano"}: archiviarla non li tocca.</p>}
-        <Azioni esiste={!!creatura} archiviata={!!creatura?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova
+        <Azioni esiste={!!creatura} archiviata={!!creatura?.archiviata} busy={busy} guasto={guasto} errore={errore} conNuova sporco={bozza.sporco}
                 onDuplica={creatura ? () => duplica(creatura.id) : undefined}
                 onArchivia={() => creatura && fai(() => catalogoApi.archiviaCreatura(creatura.id, !creatura.archiviata))} />
       </form>

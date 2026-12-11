@@ -20,17 +20,17 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .. import portatore as PT
-from .. import creature, gruppi
+from .. import creature, famigli, gruppi
 from .. import status_istanze as SI
 from .. import risposte as RISP
 from ..accesso import vede
 from ..auth import current_user, require_master
 from ..db import get_db
-from ..models import Character, CreaturaIstanza, Npc, User
+from ..models import Character, CreaturaIstanza, Npc, Scontro, User
 
 router = APIRouter(prefix="/api/gruppi", tags=["gruppi"])
 Tipo = Literal["pg", "npc", "creatura"]
@@ -82,8 +82,13 @@ def _membri(db: Session, righe: list[MembroIn]) -> list:
 def _elenco(db: Session, **extra) -> dict:
     pg = db.scalars(select(Character).order_by(Character.id))
     png = db.scalars(select(Npc).order_by(Npc.id))
-    es = db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True)).order_by(CreaturaIstanza.id.desc())
-                    .limit(100))
+    # i comprimari senza nome di uno scontro finito non si propongono: resta chi ha un nome suo, un padrone, o non è di uno scontro
+    finito = select(Scontro.id).where(Scontro.active.is_(False))
+    es = db.scalars(select(CreaturaIstanza).where(CreaturaIstanza.viva.is_(True),
+                                                  or_(CreaturaIstanza.nome.is_not(None), CreaturaIstanza.id.in_(famigli.tutti_i_legati(db)),
+                                                      CreaturaIstanza.scontro_id.is_(None),
+                                                      CreaturaIstanza.scontro_id.not_in(finito)))
+                    .order_by(CreaturaIstanza.id.desc()).limit(100))
     return {**extra, "gruppi": [gruppi.per_api(db, g) for g in gruppi.tutti(db)],
             "portatori": {"pg": [{"id": c.id, "nome": c.name} for c in pg],
                           "npc": [{"id": n.id, "nome": n.name} for n in png],

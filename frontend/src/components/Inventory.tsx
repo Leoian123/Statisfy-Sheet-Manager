@@ -83,7 +83,7 @@ export function Inventory({ c, onChange, master, onReload }: {
             ? <button type="button" className="btn ghost tv-mini" disabled={!pronto} onClick={() => indossa(x, 1)}
                       aria-label={`Indossa ${x.nome}`} title={avvisoTolte(x, 1, oggetti, slotDefs)}>Indossa</button>
             : alt.length > 1 && (
-              <select className="input tv-mini" value="" disabled={!pronto} aria-label={`Indossa ${x.nome}: dove`}
+              <select className="input tv-mini" style={{ width: "auto", maxWidth: 104 }} value="" disabled={!pronto} aria-label={`Indossa ${x.nome}: dove`}
                       title="Scegli dove indossarlo: occupa tutti gli slot dell'alternativa"
                       onChange={(e) => e.target.value && indossa(x, Number(e.target.value))}>
                 <option value="">Indossa…</option>

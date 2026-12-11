@@ -42,6 +42,8 @@ interface Props {
 
 export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "" }: Props) {
   const toast = useToast();
+  // scelta un'abilità da una lista lunga, il passo dopo può restare sopra lo schermo: ci si va
+  const passo = useCallback((n: HTMLDivElement | null) => { if (n && n.getBoundingClientRect().top < 0) n.scrollIntoView({ block: "start" }); }, []);
   const [open, setOpen] = useState(false);
   const [lista, setLista] = useState<ListaEntita | null>(null);
   const [chiScelto, setChiScelto] = useState<string>("");
@@ -197,7 +199,7 @@ export function Gesto({ chi: fisso, master, busy = false, apply, onDone, ver = "
       )}
 
       {abs && (ab || impMode) && (
-        <div className="ua-step">
+        <div className="ua-step" ref={passo}>
           {ab ? (
             <div className="ua-row"><span className="label">Abilità</span>
               <span><b>{ab.nome}</b> <small className="muted">{costText(ab)}</small></span>

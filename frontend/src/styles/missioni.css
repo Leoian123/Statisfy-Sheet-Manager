@@ -43,6 +43,9 @@
 .mi-ob, .mi-fi { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; padding: 2px 0; }
 .mi-ob input[type="checkbox"] { accent-color: var(--gold); margin: 0; }
 .mi-ob-t { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.mi-ob > .btn.icon, .mi-fi > .btn.icon { margin-left: auto; }
+/* telefono: casella e testo sulla prima riga, i comandi insieme sulla seconda */
+@media (max-width: 480px) { .mi-ob-t { flex-basis: calc(100% - 40px); } }
 .mi-ob-t.input { padding: 2px 6px; }
 .mi-ob.fatto .mi-ob-t:not(.input) { color: var(--muted); text-decoration: line-through; }
 .mi-ob.segreto .mi-ob-t { font-style: italic; }
