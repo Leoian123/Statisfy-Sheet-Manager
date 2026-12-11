@@ -110,7 +110,7 @@ export function ImportExport() {
               ))}
             </ul>
             {rapporto.errori.length > 0 && (
-              <p className="small ie-grave" title={rapporto.errori.join("\n")}>Correggi il file e ricaricalo: con un errore non si scrive nulla (passa sulle righe per il dettaglio).</p>
+              <p className="small ie-grave" title={rapporto.errori.join("\n")}>Correggi il file e ricaricalo: con un errore non si scrive nulla.</p>
             )}
             <label className="small ie-tutte">
               <input type="checkbox" checked={tutte} onChange={(e) => setTutte(e.target.checked)} /> Mostra anche le voci uguali
@@ -118,9 +118,9 @@ export function ImportExport() {
             {lista.length > 0 ? (
               <ul className="ie-righe scroll-y" aria-label="Voci del file">
                 {lista.map((r) => (
-                  <li key={r.chiave} className={`ie-riga ie-${r.esito}`} title={r.tip}>
+                  <li key={r.chiave} className={`ie-riga ie-${r.esito}`}>
                     <span className="ie-esito">{r.etichetta}</span>
-                    <span className="ie-testo">{r.testo}</span>
+                    <span className="ie-testo">{r.testo}{r.tip && <span className="xs muted" style={{ display: "block", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{r.tip}</span>}</span>
                   </li>
                 ))}
               </ul>

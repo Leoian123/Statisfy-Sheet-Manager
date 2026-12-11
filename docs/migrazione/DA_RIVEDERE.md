@@ -17,15 +17,8 @@ Scomodità viste a schermo, nessuna urgente:
 - «Usa abilità» con una lista lunga: scelta l'abilità, il passo dopo finisce sopra lo schermo.
 - «Altri numeri»: un valore non valido torna indietro in silenzio.
 - Forgia: una classe con solo il nome nasce «definita» e chiede quattro passi.
-- Import del catalogo: i dettagli di ciò che cambia si leggono solo passandoci sopra.
 - Il quarto bersaglio scelto con un clic fa uscire il primo senza dirlo.
 
 ## Da guardare a schermo
 
-Le voci V1–V20 del giro dell'11/12 sono state guardate, tranne:
-
-| | Pagina | Passi | Atteso |
-|---|---|---|---|
-| V12 | Personaggi → Crea | I passi dopo il primo, con «Origine o regno» | Il PG nasce con le scelte fatte |
-| V13 | Campagna → Missioni | Chiudere una missione con una reputazione nel finale | La reputazione arriva a chi partecipava |
-| V16 | Mondo → Catalogo | Scaricare il catalogo, cambiarlo a mano, ricaricarlo | Il confronto dice che cosa cambia prima di applicare |
+Niente: le voci V1–V20 del giro dell'11/12 sono state guardate.
