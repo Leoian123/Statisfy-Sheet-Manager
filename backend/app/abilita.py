@@ -802,8 +802,7 @@ def imposta_genitori(db: Session, abilita_id: int, genitori_ids: Iterable[int]) 
     - solo una skill che ha già il suo primo genitore ne ha altri, e ogni genitore è una skill del catalogo;
     - mai sé stessa, mai il primo genitore due volte, mai un suo discendente (nessun ciclo, per nessuna linea).
     Aggiungere un genitore non sposta nessuna istanza: l'albero di chi la conosce resta appeso al primo genitore.
-    Ritorna gli id salvati. Oggi lo chiamano solo i test e chi preparerà la richiesta di sintesi (D99: per ora c'è
-    solo lo schema)."""
+    Ritorna gli id salvati. Lo chiama l'editor delle abilità (P8: «Deriva anche da»)."""
     a = _esiste(db, abilita_id)
     if isinstance(genitori_ids, (str, bytes)) or not isinstance(genitori_ids, Iterable):
         raise AbilitaNonValida("Genitori: un elenco di id di skill.")

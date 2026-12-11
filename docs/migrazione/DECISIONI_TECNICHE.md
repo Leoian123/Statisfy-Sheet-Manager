@@ -545,7 +545,7 @@ L'autore (02/12, al ritorno, sulle domande dello studio dell'inserimento): sì, 
 
 ## D356 — Uno status si crea al volo dall'editor delle meccaniche
 
-- Come classi, razze e specie: scrivendo un nome che non esiste nell'editor delle meccaniche nasce uno status **abbozzo** con nome e polarità, che si completa poi nel catalogo. Sostituisce l'obbligo di D4 di crearlo prima nel catalogo.
+- Come classi, razze e specie: scrivendo un nome che non esiste nell'editor delle meccaniche nasce uno status **abbozzo** con nome e polarità, che si completa poi nel catalogo. Sostituisce l'obbligo di D4 di crearlo prima nel catalogo. *Estesa l'11/12 (P10 di DA_RIVEDERE), da confermare: lo status nasce allo stesso modo, neutro, anche dall'editor delle concessioni. Per tornare indietro si toglie «status» da `creaTipi` in `components/ConcessioniEditor.tsx`.*
 
 ---
 
@@ -3023,7 +3023,7 @@ Riassunto in [D99_D100.md](archivio/D99_D100.md). Revisione `0027_fusione_nodi.p
 1728. **L'ultimo elemento di `abilita.catena` non è più «la radice»**: una sintesi può averne due. Chi la cercava usa `abilita.radici`.
 1729. **I nodi validi (D64) comprendono le voci la cui definizione discende per un genitore in più.** Una sintesi sta sotto il primo genitore e compare anche dove è richiesto l'altro, una volta sola. Estende la scelta 1117.
 1730. **Il grado complessivo si calcola per definizione**: la radice e ogni abilità che ne discende, ognuna una volta. Precisa la scelta 1112.
-1731. **Nessuna rotta e nessuna schermata scrivono i genitori in più.** D99 chiede solo lo schema: `imposta_genitori` la usano i test e la userà la richiesta di sintesi. `rami` di una definizione conta i figli per ogni genitore; `genitori_ids` li elenca.
+1731. **Nessuna rotta e nessuna schermata scrivono i genitori in più.** D99 chiede solo lo schema: `imposta_genitori` la usano i test e la userà la richiesta di sintesi. `rami` di una definizione conta i figli per ogni genitore; `genitori_ids` li elenca. *Superata l'11/12 (P8 di DA_RIVEDERE): li scrive l'editor delle abilità, «Deriva anche da», con `genitori_ids` in `POST` e `PATCH /api/abilita`; senza il campo restano come sono.*
 
 ### D91–D95: insight in tutti i versi, progresso oltre X, riapprendere, insight una volta (1800–1819)
 

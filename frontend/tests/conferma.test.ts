@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ascolta, conferma, domandaAperta, rispondi, tasto } from "../src/lib/conferma.ts";
+import { ascolta, chiediTesto, conferma, domandaAperta, rispondi, tasto } from "../src/lib/conferma.ts";
 
 test("D513: «Sì» risolve vero, «No» falso, e la domanda si chiude", async () => {
   const visti: (string | null)[] = [];
@@ -41,12 +41,35 @@ test("D513: una domanda nuova chiude quella aperta con «No»", async () => {
   rispondi(true);  // nessuna domanda: niente
 });
 
-test("D513: nel frontend non restano conferme del browser", () => {
+test("D513: una domanda di testo risolve ciò che si scrive, anche vuoto; «Annulla», Esc e una domanda nuova danno null", async () => {
+  const a = chiediTesto("Una nota (facoltativa):", "Elezioni");
+  assert.deepEqual([domandaAperta()?.testo, domandaAperta()?.iniziale], ["Una nota (facoltativa):", "Elezioni"]);
+  rispondi("Elezioni del consiglio");
+  assert.equal(await a, "Elezioni del consiglio");
+  const vuoto = chiediTesto("Nota:");
+  assert.equal(domandaAperta()?.iniziale, "", "senza testo di partenza il campo è vuoto, ma è una domanda di testo");
+  rispondi("");
+  assert.equal(await vuoto, "", "vuoto non è annullato");
+  const annullata = chiediTesto("Nota:");
+  rispondi(false);
+  assert.equal(await annullata, null);
+  const esc = chiediTesto("Nota:");
+  assert.equal(tasto("Escape"), true);
+  assert.equal(await esc, null);
+  const chiusa = chiediTesto("Nota:");
+  const dopo = conferma("Sicuro?");
+  assert.equal(await chiusa, null);
+  assert.equal(domandaAperta()?.iniziale, undefined, "una conferma non ha un campo");
+  rispondi(true);
+  assert.equal(await dopo, true);
+});
+
+test("D513: nel frontend non restano conferme né domande del browser", () => {
   const src = fileURLToPath(new URL("../src", import.meta.url));
   const file = (d: string): string[] => readdirSync(d).flatMap((n) => {
     const p = join(d, n);
     return statSync(p).isDirectory() ? file(p) : /\.tsx?$/.test(n) ? [p] : [];
   });
-  const native = file(src).filter((p) => /(window\.|[^\w.])confirm\(/.test(readFileSync(p, "utf-8").replace(/function confirm\(/g, "")));
+  const native = file(src).filter((p) => /(window\.|[^\w.])(?:confirm|prompt)\(/.test(readFileSync(p, "utf-8").replace(/function confirm\(/g, "")));
   assert.deepEqual(native, []);
 });

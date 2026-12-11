@@ -7,7 +7,7 @@ import { Avvisi, ComposizioneView, StratiForm, useCatalogo } from "../components
 import { SceltaRicerca } from "../components/SceltaRicerca";
 import type { PngScontro } from "../api/scontri";
 import { PNG_MAX, aggiungiPng, latoPng, nomePng, opzioniPng, pngDaVoce, togliPng } from "../lib/pngIncontro";
-import { chiaveRarita, conNome, propostaTesto, type RigaCreatura } from "../lib/bestiario";
+import { chiaveRarita, conNome, propostaTesto, specieDiProprio, type RigaCreatura } from "../lib/bestiario";
 import { SETTE, SETTE_HELP, SETTE_LABEL, bozzaNuova, maiuscola, nuovoSeme, parola } from "../lib/png";
 import {
   DASH, Decided, filled, Lines, NameOr, NumF, Picks, Proposal, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
@@ -166,7 +166,8 @@ function DropBox() {
 
 /** Il nome di una creatura dell'incontro (D68): si scrive o si sceglie fra le specie del Bestiario. Scelta una specie,
     il suo livello di base e la sua rarità arrivano già scritti nella riga; il Master li cambia e valgono per
-    quell'esemplare. Un nome che non è nel Bestiario resta un nome: la specie nasce quando la creatura entra in uno scontro. */
+    quell'esemplare. Scelta la specie, un altro nome è il nome proprio di quella creatura, che resta della sua specie
+    («Stacca» la toglie). Un nome che non è nel Bestiario resta un nome: la specie nasce quando la creatura entra in uno scontro. */
 function CreaturaF({ i }: { i: number }) {
   const x = useW();
   const riga = x.d.creatures[i] as RigaCreatura;
@@ -178,7 +179,9 @@ function CreaturaF({ i }: { i: number }) {
       <input className="input" id={id} type="text" autoComplete="off" placeholder="es. Lupo grigio" list={`wz-${x.id}-specie`} value={String(riga.name ?? "")}
         onChange={(e) => x.upd((d) => { d.creatures[i] = conNome(d.creatures[i] as RigaCreatura, e.target.value, x.meta.bestiario); })} />
       {specie && <span className="hint" title="Livello e rarità che cambi qui valgono per queste creature: la specie nel Bestiario resta com'è.">
-        Dal Bestiario{propostaTesto(specie) ? `: ${propostaTesto(specie)}` : " (senza livello né rarità)"}</span>}
+        {specieDiProprio(riga, x.meta.bestiario) ? `Specie del Bestiario: ${specie.nome}` : "Dal Bestiario"}{propostaTesto(specie) ? ` · ${propostaTesto(specie)}` : " (senza livello né rarità)"}
+        {specieDiProprio(riga, x.meta.bestiario) && <> · <button type="button" className="btn ghost tv-mini" title="Il nome che hai scritto è di un'altra creatura, non di questa specie"
+          onClick={() => x.upd((d) => { d.creatures[i].creatura_id = null; })}>Stacca</button></>}</span>}
     </div>
   );
 }
@@ -279,7 +282,7 @@ const incontro: WizardDef = {
         const k = (x.c.creatures ?? [])[i];
         return <>
           <CreaturaF i={i} />
-          <NumF path={`creatures.${i}.level`} label="Livello" cls="wz-narrow" min={1} max={999} />
+          <NumF path={`creatures.${i}.level`} label="Livello" cls="wz-narrow" min={0} max={9999} />
           <NumF path={`creatures.${i}.count`} label="Numero" cls="wz-narrow" min={1} max={99} />
           <SelF path={`creatures.${i}.rarity`} label="Rarità" opts={[
             ...(x.meta.rarities.some((r) => r.chiave === x.d.creatures[i].rarity) ? [] : [{ v: String(x.d.creatures[i].rarity ?? ""), l: String(x.d.creatures[i].rarity ?? "") }]),

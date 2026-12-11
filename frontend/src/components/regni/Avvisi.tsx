@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
 import { inneschiApi } from "../../api/inneschi";
 import { regniApi, type AvvisoRegno } from "../../api/regni";
+import { chiediTesto } from "../../lib/conferma";
 import { ordinaAvvisiRegni } from "../../lib/regniMaster";
 import { usePolling } from "../../lib/usePolling";
 import { InlineError, Loading } from "../Status";
@@ -32,7 +33,7 @@ export function AvvisiRegni({ plancia, onFatto }: { plancia?: boolean; onFatto?:
 
   async function registra(a: AvvisoRegno) {
     if (a.innesco_id == null) return;
-    const nota = window.prompt("Registrare l'innesco nella storia? Una nota (facoltativa):", "");
+    const nota = await chiediTesto("Registrare l'innesco nella storia? Una nota (facoltativa):", "");
     if (nota == null) return;
     const x = await run(() => inneschiApi.registra(a.innesco_id as number, nota.trim()));
     if (x) {

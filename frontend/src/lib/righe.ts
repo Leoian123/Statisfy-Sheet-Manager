@@ -8,8 +8,9 @@ export interface RigaLetta { testo: string; quanti: number | null }
 
 /** Le righe non vuote, senza puntini o numeri di elenco in testa («- », «• », «1. », «2) »). Un «×N» o «xN» in fondo,
  *  staccato dal testo, è il numero della riga (il conteggio di un obiettivo, i posti di un rango). Le righe ripetute
- *  (maiuscole e accenti a parte) si tengono una volta. `errori` dice quali righe non vanno, con il loro numero. */
-export function leggiRighe(testo: string, maxLen = 300): { righe: RigaLetta[]; errori: string[] } {
+ *  (maiuscole e accenti a parte) si tengono una volta. `errori` dice quali righe non vanno, con il loro numero.
+ *  `numeri` falso = le righe non portano un numero: «×3» resta nel testo. */
+export function leggiRighe(testo: string, maxLen = 300, numeri = true): { righe: RigaLetta[]; errori: string[] } {
   const righe: RigaLetta[] = [];
   const errori: string[] = [];
   const viste = new Set<string>();
@@ -17,7 +18,7 @@ export function leggiRighe(testo: string, maxLen = 300): { righe: RigaLetta[]; e
     let t = grezza.replace(/\s+/g, " ").trim().replace(/^(?:[-*•·]|\d{1,3}[.)])\s+/, "").trim();
     if (!t) return;
     let quanti: number | null = null;
-    const m = /^(.*\S)\s+[×xX]\s?(\d+)$/.exec(t);
+    const m = numeri && /^(.*\S)\s+[×xX]\s?(\d+)$/.exec(t);
     if (m) {
       quanti = Number(m[2]);
       t = m[1].trim();

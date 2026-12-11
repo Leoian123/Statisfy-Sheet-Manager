@@ -431,6 +431,33 @@ def test_d99_a_definition_can_have_more_than_one_parent(client, master):
         db.rollback()
 
 
+def test_d99_the_editor_writes_the_extra_parents(client, master):
+    """I genitori in più si scrivono dal catalogo delle abilità, alla creazione e dopo; senza il campo restano."""
+    d = spade(client, master)
+
+    def genitori(aid):
+        return next(a for a in client.get(API, headers=master).json()["abilita"] if a["id"] == aid)["genitori_ids"]
+
+    r = client.post(API, headers=master, json={"tipo": "skill", "nome": "Iai-Scherma", "deriva_da_id": d["iaido"], "genitori_ids": [d["scherma"]]})
+    assert r.status_code == 201, r.text
+    sint = r.json()["id"]
+    assert genitori(sint) == [d["iaido"], d["scherma"]]
+
+    def cambia(atteso=200, **corpo):
+        r = client.patch(f"{API}/{sint}", headers=master, json=corpo)
+        assert r.status_code == atteso, r.text
+        return r.json()
+
+    cambia(descrizione="La sintesi dei due rami.")
+    assert genitori(sint) == [d["iaido"], d["scherma"]]
+    cambia(deriva_da_id=d["scherma"], genitori_ids=[d["iaido"]])  # si scambiano: quello in più diventa il primo
+    assert genitori(sint) == [d["scherma"], d["iaido"]]
+    assert "se stessa" in cambia(422, genitori_ids=[sint])["detail"]
+    assert genitori(sint) == [d["scherma"], d["iaido"]]           # rifiutato: non cambia nulla
+    cambia(deriva_da_id=None, genitori_ids=[])
+    assert genitori(sint) == []
+
+
 def test_d99_a_two_parent_definition_is_valid_where_either_parent_is_required_and_inherits_both_lines_once(client, master):
     d = spade(client, master)
     sint = sintesi(client, master, d)

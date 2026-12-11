@@ -15,6 +15,7 @@ import { AbilitaPng } from "../components/AbilitaPersonaggio";
 import { TalentiPng } from "../components/TalentiPersonaggio";
 import { MaledizioniPortatore } from "../components/Maledizioni";
 import { OggettiPortatore } from "../components/oggetti/GestioneOggetti";
+import { StatusPortatore } from "../components/StatusAddosso";
 import { Avatar, Avvisi, ComposizioneView, RitrattoPanel, SchedaView, StratiForm, useCatalogo } from "../components/png/PngParts";
 import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
@@ -25,7 +26,7 @@ import { RivelaA } from "../components/visione/RivelaA";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
 import { regniApi } from "../api/regni";
 import { InBlocco } from "../components/png/InBlocco";
-import { AliasPng, StatusPng } from "../components/png/PersonePng";
+import { AliasPng } from "../components/png/PersonePng";
 import { conferma } from "../lib/conferma";
 
 type Tab = "nuovo" | "comparse" | "in-blocco" | "archivio" | "preset" | "controlla";
@@ -441,7 +442,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
             </Win>
           )}
           <Win title="Status">
-            <StatusPng key={n.id} id={n.id} />
+            <StatusPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />
           </Win>
           <Win title="Oggetti">
             <OggettiPortatore key={n.id} chi={{ tipo: "npc", id: n.id, nome: n.name }} />

@@ -104,6 +104,13 @@ class AbilitaModifica(BaseModel):
     dati: dict[str, list[dict[str, Any]]] | None = None
     aggiunte: list[dict[str, Any]] | None = Field(None, max_length=20)
     eccezioni: list[dict[str, Any]] | None = Field(None, max_length=20)
+    # solo una skill che è un ramo (D99): i genitori in più, oltre a `deriva_da_id`; diventano quelli indicati
+    genitori_ids: list[int] | None = Field(None, max_length=20)
+
+
+class NuovaIn(AbilitaIn):
+    """La creazione dal catalogo: in più, i genitori di una skill oltre al primo (D99)."""
+    genitori_ids: list[int] | None = Field(None, max_length=20)
 
 
 class CategoriaIn(BaseModel):
@@ -161,8 +168,9 @@ def _catalogo(db: Session, **extra) -> dict:
 
 
 def _campi(data: BaseModel) -> dict:
-    """Solo i campi presenti nella richiesta (i modificatori a parte: li scrive app/modificatori.py)."""
-    campi = {k: getattr(data, k) for k in data.model_fields_set if k != "modificatori"}
+    """Solo i campi presenti nella richiesta (a parte i modificatori, che scrive app/modificatori.py, e i genitori in
+    più, `abilita.imposta_genitori`)."""
+    campi = {k: getattr(data, k) for k in data.model_fields_set if k not in ("modificatori", "genitori_ids")}
     if "nome" in campi and campi["nome"] is None:
         raise HTTPException(422, "Il nome non può essere vuoto.")
     return campi
@@ -186,11 +194,13 @@ def catalogo(db: Session = Depends(get_db)):
 
 
 @router.post("", status_code=201)
-def crea(data: AbilitaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def crea(data: NuovaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     try:
         a = abilita.crea(db, data.tipo, data.nome, creata_da=user.id,
                          **{k: v for k, v in _campi(data).items() if k not in ("tipo", "nome") and v is not None})
         _modificatori(db, a.voce_id, data)
+        if data.genitori_ids:
+            abilita.imposta_genitori(db, a.voce_id, data.genitori_ids)
     except (abilita.AbilitaNonValida, MOD.ModificatoreNonValido) as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
@@ -243,7 +253,12 @@ def _stato_categoria(db: Session, categoria_id: int, archiviata: bool) -> dict:
 def modifica(abilita_id: int, data: AbilitaModifica, db: Session = Depends(get_db)):
     """Cambia la definizione: vale subito per tutti quelli che la conoscono (D1)."""
     try:
+        genitori = data.genitori_ids if "genitori_ids" in data.model_fields_set else None
+        if genitori is not None:  # si tolgono prima: il primo genitore nuovo può essere uno di quelli in più di adesso
+            abilita.imposta_genitori(db, abilita_id, [])
         abilita.modifica(db, abilita_id, **_campi(data))
+        if genitori:
+            abilita.imposta_genitori(db, abilita_id, genitori)
         _modificatori(db, abilita_id, data)
     except abilita.AbilitaNonValida as ex:
         raise _errore(ex) from None

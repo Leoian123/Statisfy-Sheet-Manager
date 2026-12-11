@@ -14,7 +14,7 @@ import { Kv, OgOpts, OgRow, OgTipHead, TipLayer, initials, useOgTip } from "./og
 import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import { Win } from "./Win";
-import { conferma as chiediConferma } from "../lib/conferma";
+import { chiediTesto, conferma as chiediConferma } from "../lib/conferma";
 
 type Aperto = { cosa: "classe" | "razza" | "proponi"; scelte: Scelta[]; tipo: TipoVoce } | null;
 
@@ -70,7 +70,7 @@ export function ClassiRazzaPersonaggio({ c, master, onChange }: { c: Character; 
     toast("CLASSE", [`«${k.nome}» tolta a ${c.name}.`, ...r.note]);
   }
   async function correggi(k: ClassePosseduta) {
-    const v = window.prompt(`A che livello ${c.name} ha ottenuto «${k.nome}»?`, String(k.livello_ottenuta));
+    const v = await chiediTesto(`A che livello ${c.name} ha ottenuto «${k.nome}»?`, String(k.livello_ottenuta));
     if (v == null) return;
     const n = Number(v);
     if (!Number.isInteger(n) || n < 1) { setError("Il livello è un numero intero, da 1 in su."); return; }

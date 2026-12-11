@@ -44,7 +44,8 @@ import { InlineError } from "./Status";
 import { useToast } from "./Toast";
 import "../styles/abilita.css";
 import "../styles/pg-abilita.css";
-import { conferma } from "../lib/conferma";
+import { chiediTesto, conferma } from "../lib/conferma";
+import { n as num } from "../lib/format";
 
 interface Props {
   tipo: TipoPortatore;
@@ -143,6 +144,14 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
     if (!await conferma(testoSepara(i))) return;
     if (await run(() => insightApi.separa(id, i.id))) onNumeri?.();
   }
+  /** D88: quanto vale l'insight, in punti maturati al grado ricevuto: lo cambia il Master. */
+  async function cambiaPunti(i: Insight) {
+    const v = await chiediTesto(`Quanti punti vale l'insight su «${i.abilita}»? Sono maturati al grado ${romano(i.grado_concesso)}; l'abilità torna com'era prima e avanza di nuovo.`, String(i.punti).replace(".", ","));
+    if (v == null) return;
+    const punti = Number(v.trim().replace(",", "."));
+    if (!v.trim() || !(punti > 0)) { setError("I punti dell'insight sono un numero sopra 0; per toglierlo, annullalo."); return; }
+    if (await run(() => insightApi.modifica(i.id, punti))) onNumeri?.();
+  }
   async function annullaInsight(i: Insight) {
     if (!await conferma(`Annullare l'insight su «${i.abilita}»? L'abilità torna al grado ${romano(i.grado_prima)}, com'era.`)) return;
     if (await run(() => insightApi.annulla(i.id))) onNumeri?.();
@@ -194,6 +203,9 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
               {(master || proprietario) && tipo === "pg" && sceltaInsight(i) === "riapprendi" && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
                 title={i.modificabile ? "Al posto dell'insight: riapprendi l'abilità da zero, come nuova istanza al grado I" : "L'abilità è cambiata dopo l'insight: non si può più convertire"}
                 onClick={() => riapprendiInvece(i)}>Riapprendi invece</button>}
+              {master && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
+                title={i.modificabile ? `Vale ${num(i.punti)} punti al grado ${romano(i.grado_concesso)}: cambia quanto vale` : "L'abilità è cambiata dopo l'insight: correggi a mano grado e percentuale"}
+                onClick={() => cambiaPunti(i)}>Punti</button>}
               {master && <button type="button" className="btn ghost tv-mini" disabled={busy || !i.modificabile}
                 title={i.modificabile ? (i.istanza_nata ? "Toglie l'insight: il nuovo percorso resta aperto, dal grado I" : i.verso === "percorso"
                   ? "Annulla la salita: l'abilità torna al grado che aveva prima di riceverla" : "Toglie l'insight: l'abilità torna com'era") : "L'abilità è cambiata dopo l'insight: correggi a mano grado e percentuale"}
@@ -272,7 +284,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
                         ))}
                       </ul>
                     )}
-                    {master && <UsiIstanza a={a} />}
+                    {master ? <UsiIstanza a={a} /> : proprietario && tipo === "pg" && <UsiIstanza a={a} pg={id} />}
                     {master && (
                       <div className="row pa-azioni">
                         {!eConcessa(a)
@@ -384,15 +396,16 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
 }
 
 /* ---------- Un PNG: le sue abilità non arrivano con la scheda, si leggono quando si apre ---------- */
-/** Lo storico d'uso di un'istanza (solo Master): gli ultimi usi, con il paradigma scelto. Un uso overcast si può
-    correggere: l'overcast si calcola al lancio e il Master lo toglie o lo rimette dopo (D30). Si carica a richiesta. */
-function UsiIstanza({ a }: { a: AbilitaConosciuta }) {
+/** Lo storico d'uso di un'istanza: gli ultimi usi, con il paradigma scelto. Un uso overcast si può correggere:
+    l'overcast si calcola al lancio e il Master lo toglie o lo rimette dopo (D30). Si carica a richiesta.
+    `pg` = lo legge il giocatore, per il suo PG: ciò che il server gli manda, senza correggere nulla. */
+function UsiIstanza({ a, pg }: { a: AbilitaConosciuta; pg?: number }) {
   const [usi, setUsi] = useState<UsoAbilita[] | null>(null);
   const [aperto, setAperto] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!a.usi) return null;
-  const carica = () => pgAbilitaApi.usi(a.id).then((r) => { setUsi(r.usi); setErrore(null); }).catch((e) => setErrore(errorText(e)));
+  const carica = () => (pg != null ? pgAbilitaApi.usiPg(pg, a.id) : pgAbilitaApi.usi(a.id)).then((r) => { setUsi(r.usi); setErrore(null); }).catch((e) => setErrore(errorText(e)));
   async function correggi(u: UsoAbilita, backlash = false) {
     setBusy(true);
     try {
@@ -409,15 +422,16 @@ function UsiIstanza({ a }: { a: AbilitaConosciuta }) {
         <ul className="pa-usi-l scroll-y">
           {usi.map((u) => (
             <li key={u.id} title={[u.esito, `Grado usato ${u.grado}${u.livello_lancio != null ? ` · livello di lancio ${u.livello_lancio}` : ""}`,
-              u.overcast_calcolato !== u.overcast ? `Il programma aveva calcolato: ${u.overcast_calcolato ? "overcast" : "nessun overcast"}` : ""].filter(Boolean).join("\n")}>
+              pg == null && u.overcast_calcolato !== u.overcast ? `Il programma aveva calcolato: ${u.overcast_calcolato ? "overcast" : "nessun overcast"}` : ""].filter(Boolean).join("\n")}>
               <span className="xs muted">{u.at.slice(0, 16).replace("T", " ")}{u.scontro_id != null ? ` · round ${u.turno ?? "?"}` : ""}</span>
               <span className="small pa-usi-n"><span className="muted">con</span> {u.nodi.map((n) => n.nome).join(" + ") || "nessun nodo"} <span className="muted">· usata al grado {u.grado}</span></span>
-              {(u.overcast || u.overcast_calcolato) && (
+              {pg != null ? u.overcast && <span className="chip warn pa-chip" title="Lanciato oltre il tuo grado">overcast</span> : (u.overcast || u.overcast_calcolato) && (
                 <button type="button" className={`chip ${u.overcast ? "warn" : "muted"} pa-chip`} disabled={busy} onClick={() => correggi(u)}
                   title={u.overcast ? "Overcast calcolato al lancio. Tocca per toglierlo." : "Overcast tolto dal Master. Tocca per rimetterlo."}>
                   {u.overcast ? "overcast" : "overcast tolto"}</button>
               )}
-              {u.backlash && <BacklashChip b={u.backlash} busy={busy} onToggle={() => correggi(u, true)} />}
+              {u.esito && pg != null && <span className="small pa-usi-n pa-usi-esito">{u.esito}</span>}
+              {u.backlash && pg == null && <BacklashChip b={u.backlash} busy={busy} onToggle={() => correggi(u, true)} />}
             </li>
           ))}
         </ul>

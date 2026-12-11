@@ -73,18 +73,20 @@ export function useAzione() {
 }
 
 /* ---------------- scelte per id ---------------- */
-export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, className = "input", crea }: {
+export function SceltaId({ opzioni, value, onChange, vuota, label, disabled, className = "input", crea, ricerca }: {
   opzioni: Opz[]; value: number | null; onChange: (id: number | null) => void; vuota?: string; label: string; disabled?: boolean; className?: string;
   /** studio sull'inserimento (A): si cerca scrivendo e un nome nuovo crea la voce sul server (`fai` risponde con il suo
    *  id); `cosa` dice che cosa nasce: «il tipo». Solo dove il server crea la voce con il solo nome. */
   crea?: { cosa: string; fai: (nome: string) => Promise<number | undefined> };
+  /** si cerca scrivendo, senza creare (con `crea` si cerca sempre) */
+  ricerca?: boolean;
 }) {
-  if (crea) {
+  if (crea || ricerca) {
     return (
       <SceltaRicerca className={className === "input" ? "" : className.replace(/\binput\b/, "").trim()} label={label} disabled={disabled}
         value={value == null ? "" : String(value)} onChange={(v) => onChange(v ? Number(v) : null)} vuota={vuota} placeholder={`${label}…`}
         opzioni={opzioni.map((o) => ({ value: String(o.id), nome: o.nome }))}
-        crea={{ etichetta: (t) => `+ Crea ${crea.cosa} «${t}»`, fai: async (nome) => { const id = await crea.fai(nome); return id == null ? undefined : String(id); } }} />
+        crea={crea && { etichetta: (t) => `+ Crea ${crea.cosa} «${t}»`, fai: async (nome) => { const id = await crea.fai(nome); return id == null ? undefined : String(id); } }} />
     );
   }
   return (

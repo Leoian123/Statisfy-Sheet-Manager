@@ -8,7 +8,7 @@ import { orologioApi } from "../../api/missioni";
 import { DataGioco, erroreData } from "../DataGioco";
 import { numero, quando, testoDurata } from "../../lib/regniMaster";
 import { DurataLunga, Riga, SceltaId, pezziDi, useAzione, type Dati } from "./Comuni";
-import { conferma } from "../../lib/conferma";
+import { chiediTesto, conferma } from "../../lib/conferma";
 
 /** Di chi sono (D358: gli inneschi unici, filtrati per chi li possiede): un'organizzazione o un vassallaggio. */
 type Di = Proprietario & { tipo: "organizzazione" | "vassallaggio" };
@@ -24,7 +24,7 @@ export function Inneschi({ inneschi, dati, di, onCambiato }: { inneschi: Innesco
     return x !== undefined;
   };
   async function registra(i: Innesco) {
-    const nota = window.prompt(`Registrare «${i.testo || "l'innesco"}» (${i.scattato} ${i.scattato === 1 ? "volta" : "volte"})? Una nota per la storia (facoltativa):`, "");
+    const nota = await chiediTesto(`Registrare «${i.testo || "l'innesco"}» (${i.scattato} ${i.scattato === 1 ? "volta" : "volte"})? Una nota per la storia (facoltativa):`, "");
     if (nota == null) return;
     const x = await run(() => inneschiApi.registra(i.id, nota.trim()));
     if (x) {

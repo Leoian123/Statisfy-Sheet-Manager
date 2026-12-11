@@ -3,7 +3,10 @@ Dal passo 7c si usano solo le abilità del catalogo che il PG conosce (D59), ind
 import pytest
 from conftest import dai_abilita, login
 
+from app.db import SessionLocal
 from app.mech_templates import TEMPLATES
+from app.models import UsoAbilita
+from test_d511_nomi_e_novita import NOTO, _merren_noto_come_merrow
 
 TPL = {t["cat"]: t["mech"] for t in TEMPLATES}
 
@@ -116,3 +119,30 @@ def test_hostile_without_target_is_explained(client, master):
     iid = give(client, master, 1, "Dardo", TPL[1])
     r = client.post("/api/characters/1/abilita", json={"istanza_id": iid}, headers=master)
     assert r.status_code == 422 and "bersaglio" in r.json()["detail"].lower()
+
+
+def test_the_player_reads_the_uses_of_his_own_abilities_only(client, master):
+    """Il giocatore legge lo storico d'uso delle abilità del suo PG: ciò che lui sa, mai i bersagli con il nome vero,
+    i fattori del backlash o ciò che il programma aveva calcolato; i PNG con il nome che il suo PG conosce (D511)."""
+    iid = give(client, master, 1, "Dardo", TPL[1])
+    body = {"istanza_id": iid, "bersaglio": {"tipo": "voce", "nome": "Golem"}, "tiri": {"colpo:bersaglio": 1}}
+    assert client.post("/api/characters/1/abilita", json=body, headers=master).status_code == 200
+    p1, p2 = login(client, "giocatore1"), login(client, "giocatore2")
+    r = client.get(f"/api/characters/1/abilita/{iid}/usi", headers=p1)
+    assert r.status_code == 200, r.text
+    [uso] = r.json()["usi"]
+    assert set(uso) == {"id", "istanza_id", "scontro_id", "turno", "at", "grado", "livello_lancio", "overcast", "esito", "nodi"}
+    assert uso["istanza_id"] == iid and uso["grado"] == 3 and "Golem" in uso["esito"]
+    # non l'abilità di un altro PG, e un id che il PG non conosce non c'è
+    assert client.get(f"/api/characters/1/abilita/{iid}/usi", headers=p2).status_code == 404
+    assert client.get(f"/api/characters/2/abilita/{iid}/usi", headers=p2).status_code == 404
+    # un PNG si legge con il nome che il PG conosce
+    nid = _merren_noto_come_merrow(client, master)
+    with SessionLocal() as db:
+        u = db.get(UsoAbilita, uso["id"])
+        u.bersagli, u.esito = [{"npc_id": nid}], "Merren subisce 10 danni."
+        db.commit()
+    [uso] = client.get(f"/api/characters/1/abilita/{iid}/usi", headers=p1).json()["usi"]
+    assert uso["esito"] == f"{NOTO} subisce 10 danni."
+    [uso] = client.get(f"/api/characters/1/abilita/{iid}/usi", headers=master).json()["usi"]
+    assert uso["esito"] == "Merren subisce 10 danni."

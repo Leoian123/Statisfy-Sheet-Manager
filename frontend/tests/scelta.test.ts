@@ -59,6 +59,8 @@ test("uno per riga: numeri sbagliati e righe troppo lunghe sono errori con il nu
   assert.match(errori[0], /^Riga 2:/);
   assert.match(errori[1], /^Riga 3:/);
   assert.deepEqual(leggiRighe("Raccogli 3 indizi").righe, [{ testo: "Raccogli 3 indizi", quanti: null }]);
+  // finali e seggi: nessun numero in fondo alla riga
+  assert.deepEqual(leggiRighe("La torre x 3", 300, false).righe, [{ testo: "La torre x 3", quanti: null }]);
 });
 
 function memoria(): Deposito & { m: Map<string, string> } {

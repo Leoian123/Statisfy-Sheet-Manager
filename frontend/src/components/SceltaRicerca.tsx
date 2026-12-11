@@ -17,7 +17,9 @@ export interface Crea { etichetta?: (testo: string) => string; fai: (testo: stri
 export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "Scegli…", vuota, disabled, crea, className = "", title, id }: {
   opzioni: Opzione[]; value: string; onChange: (v: string) => void; label: string; placeholder?: string;
   /** la scelta vuota («Nessuno», «senza rango»…): value "" */
-  vuota?: string; disabled?: boolean; crea?: Crea; className?: string; title?: string; id?: string;
+  vuota?: string; disabled?: boolean;
+  /** ciò che un nome nuovo può creare: un tipo di voce, oppure più d'uno (una riga «+ Crea» per tipo) */
+  crea?: Crea | Crea[]; className?: string; title?: string; id?: string;
 }) {
   const [aperto, setAperto] = useState(false);
   const [testo, setTesto] = useState("");
@@ -31,20 +33,22 @@ export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "
 
   const scelta = opzioni.find((o) => o.value === value) ?? (nata && nata.value === value ? { value, nome: nata.nome } : undefined);
   const visibili = useMemo(() => filtraOpzioni(opzioni, testo), [opzioni, testo]);
-  const nuovo = crea && !creando ? nomeDaCreare(opzioni, testo, crea.gruppo) : null;
-  const righe: ({ k: "vuota" } | { k: "o"; o: Opzione } | { k: "crea"; nome: string })[] = [
+  const nuovi = creando || !crea ? [] : [crea].flat().flatMap((c) => {
+    const nome = nomeDaCreare(opzioni, testo, c.gruppo);
+    return nome ? [{ k: "crea" as const, nome, c }] : [];
+  });
+  const righe: ({ k: "vuota" } | { k: "o"; o: Opzione } | { k: "crea"; nome: string; c: Crea })[] = [
     ...(vuota != null && !testo.trim() ? [{ k: "vuota" as const }] : []),
     ...visibili.map((o) => ({ k: "o" as const, o })),
-    ...(nuovo ? [{ k: "crea" as const, nome: nuovo }] : []),
+    ...nuovi,
   ];
 
   function chiudi() { setAperto(false); setTesto(""); setLuce(-1); }
   function scegli(v: string) { onChange(v); chiudi(); input.current?.blur(); }
-  async function creaOra(nome: string) {
-    if (!crea) return;
+  async function creaOra(nome: string, c: Crea) {
     setCreando(true); setErrore(null);
     try {
-      const v = await crea.fai(nome);
+      const v = await c.fai(nome);
       if (v != null) { setNata({ value: v, nome }); scegli(v); }
     } catch (e) {
       setErrore(errorText(e));
@@ -57,7 +61,7 @@ export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "
     if (!r) return;
     if (r.k === "vuota") scegli("");
     else if (r.k === "o") scegli(r.o.value);
-    else void creaOra(r.nome);
+    else void creaOra(r.nome, r.c);
   }
   function tasti(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -90,7 +94,7 @@ export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "
             const testa = r.k === "o" && r.o.gruppo && (!prima || prima.gruppo !== r.o.gruppo) ? r.o.gruppo : null;
             const sel = r.k === "o" ? r.o.value === value : r.k === "vuota" ? !value : false;
             return (
-              <li key={r.k === "o" ? `o${r.o.value}` : r.k} role="presentation">
+              <li key={r.k === "o" ? `o${r.o.value}` : r.k === "crea" ? `crea${i}` : r.k} role="presentation">
                 {testa && <div className="sr-gruppo xs muted" role="presentation">{testa}</div>}
                 <div role="option" aria-selected={sel} className={`sr-riga${i === luce ? " luce" : ""}${sel ? " scelta" : ""}${r.k === "crea" ? " sr-crea" : ""}`}
                      title={r.k === "o" ? r.o.dettaglio ?? (r.o.alias?.length ? `Altri nomi: ${r.o.alias.join(", ")}` : undefined) : undefined}
@@ -98,7 +102,7 @@ export function SceltaRicerca({ opzioni, value, onChange, label, placeholder = "
                      onMouseEnter={() => setLuce(i)} onClick={() => attiva(i)}>
                   {r.k === "vuota" ? <span className="muted">{vuota}</span>
                     : r.k === "o" ? r.o.nome
-                    : (crea?.etichetta ? crea.etichetta(r.nome) : `+ Crea «${r.nome}»`)}
+                    : (r.c.etichetta ? r.c.etichetta(r.nome) : `+ Crea «${r.nome}»`)}
                 </div>
               </li>
             );

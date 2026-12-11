@@ -164,6 +164,12 @@ def test_forge_encounter_rows(client, master):
                                                atteso=422)["detail"]
     assert "rarità della creatura 1" in salva(client, master, {"name": "Orso", "level": 4, "rarity": "Boh", "count": 1},
                                               atteso=422)["detail"]
+    # gli estremi del livello sono quelli di uno scontro: una specie di livello 0 o sopra 999 entra anche da qui
+    estremi = salva(client, master, {"creatura_id": orso, "name": "Cucciolo", "level": 0, "rarity": "comune", "count": 1},
+                    {"creatura_id": orso, "name": "Antico", "level": 1500, "rarity": "comune", "count": 1})["entry"]
+    assert [(r["creatura_id"], r["name"], r["level"], r["hp"]) for r in estremi["data"]["creatures"]] == [
+        (orso, "Cucciolo", 0, vita(0, "comune")), (orso, "Antico", 1500, vita(1500, "comune"))]
+    assert "da 0 a 9999" in salva(client, master, {"name": "Orso", "level": -1, "rarity": "comune", "count": 1}, atteso=422)["detail"]
     # lo scontro che parte dall'incontro usa la specie per id, anche con un nome proprio
     sc = chiedi(client, master, "POST", "/api/scontri", 200, encounter_id=voce["id"])
     per_nome = {c["nome"]: c for c in nemici(sc)}

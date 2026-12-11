@@ -18,7 +18,7 @@ import { DurataLunga, Riga, SceltaId } from "../regni/Comuni";
 import { InlineError, Loading } from "../Status";
 import { Win } from "../Win";
 import { SceltaBersaglio, bersagliDa, useAzioneOrg, type Bersagli, type DatiOrg } from "./Comuni";
-import { conferma } from "../../lib/conferma";
+import { chiediTesto, conferma } from "../../lib/conferma";
 
 export function ReputazioneVista({ dati, pg, onPg }: { dati: DatiOrg; pg: number | null; onPg: (id: number | null) => void }) {
   const bersagli = bersagliDa(dati);
@@ -64,7 +64,7 @@ function ReputazionePg({ dati, bersagli, pg, onPg }: { dati: DatiOrg; bersagli: 
   }
   async function togli(r: RigaReputazione) {
     if (pg == null) return;
-    const m = window.prompt(`Togliere la reputazione verso ${r.bersaglio.nome}? Torna a «nessuna» (vale zero); la storia lo ricorda. Il motivo:`, "");
+    const m = await chiediTesto(`Togliere la reputazione verso ${r.bersaglio.nome}? Torna a «nessuna» (vale zero); la storia lo ricorda. Il motivo:`, "");
     if (m == null) return;
     const x = await run(() => reputazioneApi.togli(pg, r.id, m.trim()));
     if (x) carica();
@@ -144,7 +144,8 @@ function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: B
   const { busy, run, toast, errore } = useAzioneOrg();
   const [x, setX] = useState<{ ora_gioco: number; inneschi: Innesco[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [nuovo, setNuovo] = useState(false);
+  const [aperto, setAperto] = useState<number | "nuovo" | null>(null);
+  const nuovo = aperto === "nuovo";
   const carica = useCallback(() => {
     inneschiApi.elenco({ azione: "reputazione" }).then((r) => { setX(r); setErr(null); }).catch((e) => setErr(errorText(e)));
   }, []);
@@ -162,24 +163,36 @@ function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: B
     const r = await run(() => inneschiApi.modifica(i.id, { attivo: !i.attivo }));
     if (r) carica();
   }
+  async function elimina(i: Innesco) {
+    if (!await conferma("Eliminare l'innesco?")) return;
+    const r = await run(async () => { await inneschiApi.elimina(i.id); return true; });
+    if (r) { if (aperto === i.id) setAperto(null); carica(); }
+  }
   return (
     <Win title="Inneschi di reputazione" right={<span className="row">
       {scattati > 0 && <span className="chip warn" title="Scattati e non ancora registrati">{scattati} da registrare</span>}
-      <button type="button" className="btn ghost rg-mini" onClick={() => setNuovo(!nuovo)} aria-expanded={nuovo}>+ Innesco</button></span>}>
+      <button type="button" className="btn ghost rg-mini" onClick={() => setAperto(nuovo ? null : "nuovo")} aria-expanded={nuovo}>+ Innesco</button></span>}>
       {err ? <InlineError message={err} /> : !x ? <Loading /> : (
         <>
-          {nuovo && <InnescoForm dati={dati} bersagli={bersagli} ora={x.ora_gioco} onFatto={() => { setNuovo(false); carica(); }} onAnnulla={() => setNuovo(false)} />}
+          {nuovo && <InnescoForm dati={dati} bersagli={bersagli} ora={x.ora_gioco} onFatto={() => { setAperto(null); carica(); }} onAnnulla={() => setAperto(null)} />}
           {x.inneschi.length === 0 ? <p className="small muted">Nessun innesco: un cambio che torna a un'ora del gioco, una volta o ogni tanto.</p> : (
             <ul className="rg-righe scroll-y">
               {x.inneschi.map((i) => (
-                <Riga key={i.id} titolo={`${PG_DI(i)} → ${i.bersaglio?.nome || "?"}`} className={i.attivo ? undefined : "rg-finita"}
+                <li key={i.id} className={`rg-blocco${aperto === i.id ? " aperta" : ""}`}>
+                <ul className="rg-righe">
+                <Riga titolo={`${PG_DI(i)} → ${i.bersaglio?.nome || "?"}`} className={i.attivo ? undefined : "rg-finita"}
                   sotto={`${conSegno(DELTA_DI(i))} · ${i.attivo ? quando(i.prossima_ora) : "fermo"}${i.ogni_s ? ` · ogni ${testoDurata(i.ogni_s)}` : ""}`}
                   dettaglio={[i.testo, `${PG_DI(i)} ${conSegno(DELTA_DI(i))} verso ${i.bersaglio?.nome ?? "?"}`, `Prossimo: ${quando(i.prossima_ora)}`,
                     i.ogni_s ? `Ricorre ogni ${testoDurata(i.ogni_s)}` : "Una volta sola", i.attivo ? "" : "Fermo"].filter(Boolean).join("\n")}
                   chips={i.scattato > 0 ? <span className="chip warn">scattato{i.scattato > 1 ? ` ×${i.scattato}` : ""}</span> : undefined}>
                   {i.scattato > 0 && <button type="button" className="btn primary rg-mini" disabled={busy} onClick={() => registra(i)}>Registra</button>}
+                  <button type="button" className="btn ghost rg-mini" disabled={busy} aria-expanded={aperto === i.id} onClick={() => setAperto(aperto === i.id ? null : i.id)}>Modifica</button>
                   <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => attiva(i)}>{i.attivo ? "Ferma" : "Riattiva"}</button>
+                  <button type="button" className="btn ghost icon" aria-label="Elimina l'innesco" title="Elimina" disabled={busy} onClick={() => elimina(i)}>✕</button>
                 </Riga>
+                </ul>
+                {aperto === i.id && <InnescoForm i={i} dati={dati} bersagli={bersagli} ora={i.prossima_ora} onFatto={() => { setAperto(null); carica(); }} onAnnulla={() => setAperto(null)} />}
+                </li>
               ))}
             </ul>
           )}
@@ -191,33 +204,36 @@ function Inneschi({ dati, bersagli, onRegistrato }: { dati: DatiOrg; bersagli: B
   );
 }
 
-function InnescoForm({ dati, bersagli, ora, onFatto, onAnnulla }: { dati: DatiOrg; bersagli: Bersagli; ora: number; onFatto: () => void; onAnnulla: () => void }) {
+/** Senza `i` è un innesco nuovo. Modificarne uno lascia di chi è: il PG non cambia (lo dice il server). */
+function InnescoForm({ i, dati, bersagli, ora, onFatto, onAnnulla }: { i?: Innesco; dati: DatiOrg; bersagli: Bersagli; ora: number; onFatto: () => void; onAnnulla: () => void }) {
   const { busy, run, errore } = useAzioneOrg();
-  const [pg, setPg] = useState<number | null>(null);
-  const [bers, setBers] = useState("");
-  const [delta, setDelta] = useState("");
+  const [pg, setPg] = useState<number | null>(i ? i.pg?.id ?? i.proprietario.id : null);
+  const [bers, setBers] = useState(i?.bersaglio ? chiaveBersaglio(i.bersaglio.tipo, i.bersaglio.id) : "");
+  const [delta, setDelta] = useState(i?.delta != null ? String(i.delta) : "");
   const [assoluta, setAssoluta] = useState<number | null>(ora);
-  const [ogni, setOgni] = useState<number | null | undefined>(null);
-  const [testo, setTesto] = useState("");
+  const [ogni, setOgni] = useState<number | null | undefined>(i?.ogni_s ?? null);
+  const [testo, setTesto] = useState(i?.testo ?? "");
   const d = intero(delta);
   const err = pg == null ? "Per quale PG?" : !bersaglioDa(bers) ? "Verso chi?" : d == null || d === undefined || d === 0 ? "Di quanto cambia (un intero diverso da zero)?"
     : assoluta == null ? erroreData() : ogni === undefined ? "La ricorrenza non è valida." : "";
-  async function crea(e: React.FormEvent) {
+  async function salva(e: React.FormEvent) {
     e.preventDefault();
     if (err) return;
-    const r = await run(() => inneschiApi.crea({ azione: "reputazione", proprietario: { tipo: "pg", id: pg as number }, bersaglio: bersaglioDa(bers)!, delta: d as number, prossima_ora: assoluta as number, ogni_s: ogni ?? null, testo: testo.trim() }));
+    const corpo = { bersaglio: bersaglioDa(bers)!, delta: d as number, ogni_s: ogni ?? null, testo: testo.trim() };
+    const r = await run(() => (i ? inneschiApi.modifica(i.id, { ...corpo, ...(assoluta !== i.prossima_ora ? { prossima_ora: assoluta as number } : {}) })
+      : inneschiApi.crea({ ...corpo, azione: "reputazione", proprietario: { tipo: "pg", id: pg as number }, prossima_ora: assoluta as number })));
     if (r) onFatto();
   }
   return (
-    <form className="mi-form" onSubmit={crea}>
-      <label className="field"><span className="label">PG</span><SceltaId opzioni={dati.pg} value={pg} onChange={setPg} label="PG" disabled={busy} /></label>
+    <form className="mi-form" onSubmit={salva}>
+      <label className="field" title={i ? "Di chi è non cambia: per un altro PG se ne fa uno nuovo" : undefined}><span className="label">PG</span><SceltaId opzioni={dati.pg} value={pg} onChange={setPg} label="PG" disabled={busy || !!i} /></label>
       <label className="field"><span className="label">Verso</span><SceltaBersaglio bersagli={bersagli} value={bers} onChange={setBers} label="Bersaglio" disabled={busy} /></label>
       <label className="field"><span className="label">Di quanto</span>
         <input className="input num" inputMode="numeric" value={delta} placeholder="−2" disabled={busy} onChange={(e) => setDelta(e.target.value)} /></label>
-      <span className="field"><span className="label" title={`Adesso: ${quando(ora)}`}>Quando</span>
+      <span className="field"><span className="label" title={i ? undefined : `Adesso: ${quando(ora)}`}>Quando</span>
         <span className="mi-durata"><DataGioco ora={ora} disabled={busy} onChange={setAssoluta} etichetta="Quando scatta" /></span>
       </span>
-      <label className="field"><span className="label" title="Vuota = una volta sola">Ogni</span><DurataLunga valore={null} onChange={setOgni} placeholder="una volta" label="Ricorrenza" /></label>
+      <label className="field"><span className="label" title="Vuota = una volta sola">Ogni</span><DurataLunga valore={i?.ogni_s ?? null} onChange={setOgni} placeholder="una volta" label="Ricorrenza" /></label>
       <label className="field mi-largo"><span className="label">Testo (va nella storia come motivo)</span>
         <input className="input" maxLength={500} value={testo} disabled={busy} placeholder="la gilda nota la sua assenza…" onChange={(e) => setTesto(e.target.value)} /></label>
       <div className="row mi-largo">
@@ -225,7 +241,7 @@ function InnescoForm({ dati, bersagli, ora, onFatto, onAnnulla }: { dati: DatiOr
         <button type="button" className="btn ghost" onClick={onAnnulla}>Annulla</button>
         <span className="spacer" />
         {err && <span className="hint bad" role="alert">{err}</span>}
-        <button type="submit" className="btn primary" disabled={busy || !!err}>Crea</button>
+        <button type="submit" className="btn primary" disabled={busy || !!err}>{i ? "Salva" : "Crea"}</button>
       </div>
     </form>
   );

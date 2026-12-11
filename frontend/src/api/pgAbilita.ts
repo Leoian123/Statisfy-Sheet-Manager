@@ -177,6 +177,8 @@ export interface Specializza { abilita_id?: number | null; nuova?: AbilitaNuova 
 export const pgAbilitaApi = {
   /** Lo storico d'uso di un'istanza, dal più recente (solo Master). */
   usi: (istanza: number) => request<StoricoUsi>("GET", `/abilita/istanze/${istanza}/usi`),
+  /** Lo stesso per il giocatore, del suo PG: gli usi come li può leggere lui (nessun fattore del backlash, nessun bersaglio). */
+  usiPg: (pg: number, istanza: number) => request<{ istanza_id: number; usi: UsoAbilita[] }>("GET", `/characters/${pg}/abilita/${istanza}/usi`),
   /** Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30). */
   overcast: (uso: number, overcast: boolean) => request<{ uso: UsoAbilita }>("PATCH", `/abilita/usi/${uso}`, { overcast }),
   /** Il Master dice se il backlash di un uso è avvenuto (D391): il registro, non applica né toglie lo status. */
