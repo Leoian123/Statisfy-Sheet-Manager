@@ -13,5 +13,8 @@ export const devozioneApi = {
   daiPg: (charId: number, dioId: number) => request<EsitoDevozionePg>("POST", `/devozione/pg/${charId}`, { dio_id: dioId }),
   togliPg: (charId: number, dioId: number) => request<EsitoDevozionePg>("DELETE", `/devozione/pg/${charId}/${dioId}`),
   daiPng: (npcId: number, dioId: number) => request<EsitoDevozionePng>("POST", `/devozione/png/${npcId}`, { dio_id: dioId }),
+  /** D522: anche un esemplare di creatura */
+  daiEsemplare: (e: number, dioId: number) => request<Risposte["EsitoEsemplare"]>("POST", `/devozione/creatura/${e}`, { dio_id: dioId }),
+  togliEsemplare: (e: number, dioId: number) => request<Risposte["EsitoEsemplare"]>("DELETE", `/devozione/creatura/${e}/${dioId}`),
   togliPng: (npcId: number, dioId: number) => request<EsitoDevozionePng>("DELETE", `/devozione/png/${npcId}/${dioId}`),
 };

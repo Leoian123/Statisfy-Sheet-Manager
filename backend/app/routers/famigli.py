@@ -10,6 +10,7 @@ Il Master:
   Anche il giocatore, ma **solo `nome`** e solo per i pet del suo PG (D366): un altro campo o un esemplare che non è
   legato al suo PG → 403; un PG non suo → 404 (come ogni rotta);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/exp` {pct}: l'esperienza, che fa salire di livello da sé (D347);
+- `GET /api/famigli/fonti/{esemplare_id}`: le classi, i titoli, i talenti e le devozioni di un esemplare (D522);
 - `DELETE /api/famigli/pg/{char_id}/{esemplare_id}`: scioglie il legame (l'esemplare resta nel mondo);
 - `POST /api/famigli/pg/{char_id}/{esemplare_id}/abilita` {abilita_id, grado?, pct?}: un'abilità sua (D346);
   `PATCH …/abilita/{istanza_id}` {grado?, pct?}; `DELETE …/abilita/{istanza_id}`.
@@ -29,15 +30,21 @@ from sqlalchemy.orm import Session
 
 from .. import famigli as FM
 from .. import risposte as RISP
-from ..accesso import pg_esistente, pg_visibile
+from ..accesso import esemplare_esistente, pg_esistente, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
-from ..rotte import fai
+from ..rotte import esemplare, fai
 
 router = APIRouter(prefix="/api/famigli", tags=["famigli"])
 master = [Depends(require_master)]
 ERRORI = (FM.FamiglioNonValido,)
+
+
+@router.get("/fonti/{esemplare_id}", dependencies=master, responses=RISP.forma(RISP.EsitoEsemplare))
+def fonti(esemplare_id: int, db: Session = Depends(get_db)):
+    """Le classi, i titoli, i talenti e le devozioni di un esemplare (D522): li danno e li tolgono le rotte di ognuno."""
+    return esemplare(db, esemplare_esistente(db, esemplare_id), [])
 
 
 class Corpo(BaseModel):

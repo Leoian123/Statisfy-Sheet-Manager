@@ -2842,6 +2842,22 @@
     }
    }
   },
+  "/api/famigli/fonti/{esemplare_id}": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EsitoEsemplare"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/famigli/pg/{char_id}": {
    "get": {
     "responses": {

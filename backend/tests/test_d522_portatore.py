@@ -105,6 +105,9 @@ def test_un_esemplare_ha_classe_titolo_talento_devozione_e_statistiche(client, m
     assert client.post("/api/titoli/creatura/999999", json={"titolo_id": tid}, headers=master).status_code == 404
     out = _ok(client.post(f"/api/titoli/{chi}", json={"titolo_id": tid}, headers=master), 201)
     assert [t["nome"] for t in out["creatura"]["titoli"]] == ["Capobranco"]
+    letto = _ok(client.get(f"/api/famigli/fonti/{eid}", headers=master))["creatura"]
+    assert [t["nome"] for t in letto["titoli"]] == ["Capobranco"]
+    assert client.get(f"/api/famigli/fonti/{eid}", headers=p1).status_code == 403
     out = _ok(client.post(f"/api/classi/{chi}", json={"classe_id": id_classe("Guerriero")}, headers=master), 201)
     # il livello della classe è quello a cui l'ha ottenuta (D18): il suo
     assert [(k["nome"], k["livello_ottenuta"]) for k in out["creatura"]["classi"]] == [("Guerriero", 4)]

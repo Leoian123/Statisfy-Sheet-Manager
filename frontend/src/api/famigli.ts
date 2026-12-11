@@ -13,7 +13,12 @@ export interface RettificaCorpo { nome?: string | null; descrizione?: string | n
 export type Stalla = Risposte["Stalla"];
 export type RispostaFamigli = Risposte["RispostaFamigli"];
 
+export type EsitoEsemplare = Risposte["EsitoEsemplare"];
+export type EsemplareFonti = Risposte["EsemplareFonti"];
+
 export const famigliApi = {
+  /** D522, solo Master: classi, titoli, talenti e devozioni di un esemplare. */
+  fonti: (e: number) => request<EsitoEsemplare>("GET", `/famigli/fonti/${e}`),
   di: (pg: number) => request<Famigli>("GET", `${F}/${pg}`),
   lega: (pg: number, b: LegaCorpo) => request<RispostaFamigli>("POST", `${F}/${pg}`, b),
   rettifica: (pg: number, e: number, b: RettificaCorpo) => request<RispostaFamigli>("PATCH", `${F}/${pg}/${e}`, b),

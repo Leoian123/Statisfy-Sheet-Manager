@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { catalogoApi, type DioDef } from "../api/catalogo";
 import { devozioneApi, type Devozione } from "../api/devozione";
+import type { EsemplareFonti } from "../api/famigli";
 import type { Character, Npc } from "../api/types";
 import { cosaDa, motivoNonDevoto } from "../lib/devozione";
 import { useBusy } from "../lib/useCharacter";
@@ -122,6 +123,18 @@ export function DevozioniPersonaggio({ c, master, onChange }: { c: Character; ma
           togli={async (id) => { const r = await devozioneApi.togliPg(c.id, id); onChange(r.character); return r.note; }} />
         <p className="footnote">Passa sopra un dio per ciò che dà. {AIUTO}{master ? " Ciò che un dio dà si scrive in Mondo → Magia → Dei e domini." : ""}</p>
       </Win>
+    </div>
+  );
+}
+
+/** D522: la devozione di un esemplare di creatura, nel pannello del pet. */
+export function DevozioniEsemplare({ e, onChange }: { e: EsemplareFonti; onChange: (e: EsemplareFonti) => void }) {
+  return (
+    <div className="ms-block" title={AIUTO}>
+      <span className="label">Devozione</span>
+      <Devozioni nome={e.nome} devozioni={e.devozioni} master
+        dai={async (id) => { const r = await devozioneApi.daiEsemplare(e.id, id); onChange(r.creatura); return r.note; }}
+        togli={async (id) => { const r = await devozioneApi.togliEsemplare(e.id, id); onChange(r.creatura); return r.note; }} />
     </div>
   );
 }
