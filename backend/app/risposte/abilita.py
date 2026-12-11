@@ -74,8 +74,6 @@ class AbilitaDef(Forma):
     potenza_c: float | None = campo("D67: quanto il grado moltiplica la potenza, `(1 + c × (grado − 1)) × (a + b × "
                                     "Fede)`. null = 1; 0 = il grado non conta.")
     mech: Mech | None = campo("Com'è salvata: tipi di danno e status sono riferimenti (`fisico`, `voce:12`).")
-    mech_nomi: Mech | None = campo("La stessa con i nomi: è quella che si mostra e che l'editor delle meccaniche "
-                                   "modifica.")
     mech_testo: str
     mech_versione: int
     sfere: list[AbilitaDefSfere]

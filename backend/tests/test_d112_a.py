@@ -82,14 +82,11 @@ def test_vale_usando_is_read_and_written_on_a_passive(client, master):
     assert una(crea(client, master, tipo="passiva", nome="Guardia alta"))["vale_usando_id"] is None
 
 
-def test_vale_usando_on_an_ability_that_is_used_or_towards_itself_is_rejected(client, master):
+def test_vale_usando_towards_itself_or_a_passive_is_rejected(client, master):
     spada = nuova(client, master, "skill", "Spada")
-    # su un'attiva, una skill, un incantesimo: 422
-    for tipo, nome in (("attiva", "Colpo netto"), ("skill", "Ascia")):
-        r = crea(client, master, 422, tipo=tipo, nome=nome, vale_usando_id=spada)
-        assert "abilità passiva" in r["detail"]
-    attiva = nuova(client, master, "attiva", "Colpo netto")
-    assert "abilità passiva" in modifica(client, master, attiva, 422, vale_usando_id=spada)["detail"]
+    # D526: vale anche su un'attiva o una skill
+    attiva = nuova(client, master, "attiva", "Colpo netto", vale_usando_id=spada)
+    assert una(cat(client, master), attiva)["vale_usando_id"] == spada
     # verso sé stessa
     passiva = nuova(client, master, "passiva", "Filo perfetto")
     assert "sé stessa" in modifica(client, master, passiva, 422, vale_usando_id=passiva)["detail"]
@@ -105,11 +102,9 @@ def test_vale_usando_on_an_ability_that_is_used_or_towards_itself_is_rejected(cl
     assert una(modifica(client, master, passiva, vale_usando_id=attiva))["vale_usando"] == {"id": attiva, "nome": "Colpo netto"}
 
 
-def test_the_database_itself_refuses_a_condition_on_a_non_passive_or_towards_itself(client, master):
-    spada = nuova(client, master, "skill", "Spada")
-    scudo = nuova(client, master, "skill", "Scudo")
+def test_the_database_itself_refuses_a_condition_towards_itself(client, master):
     passiva = nuova(client, master, "passiva", "Filo perfetto")
-    for aid, usando in ((scudo, spada), (passiva, passiva)):
+    for aid, usando in ((passiva, passiva),):
         with SessionLocal() as db:
             db.get(Abilita, aid).vale_usando_id = usando
             with pytest.raises(IntegrityError):

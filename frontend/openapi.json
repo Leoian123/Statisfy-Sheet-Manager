@@ -8545,16 +8545,6 @@
       ],
       "description": "base più varianti"
      },
-     "mech_nomi": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Mech"
-       },
-       {
-        "type": "null"
-       }
-      ]
-     },
      "mech_testo": {
       "type": "string"
      },
@@ -8625,7 +8615,6 @@
      "livello_lancio",
      "efficacia",
      "mech",
-     "mech_nomi",
      "mech_testo",
      "mech_base",
      "varianti",
@@ -8851,17 +8840,6 @@
        }
       ],
       "description": "Com'è salvata: tipi di danno e status sono riferimenti (`fisico`, `voce:12`)."
-     },
-     "mech_nomi": {
-      "anyOf": [
-       {
-        "$ref": "#/components/schemas/Mech"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "description": "La stessa con i nomi: è quella che si mostra e che l'editor delle meccaniche modifica."
      },
      "mech_testo": {
       "type": "string"
@@ -9108,7 +9086,6 @@
      "potenza_b",
      "potenza_c",
      "mech",
-     "mech_nomi",
      "mech_testo",
      "mech_versione",
      "sfere",
@@ -10643,6 +10620,12 @@
       },
       "type": "array"
      },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/AvvisiMasterVoci"
+      },
+      "type": "array"
+     },
      "classi": {
       "items": {
        "$ref": "#/components/schemas/AvvisiMasterClassi"
@@ -10659,6 +10642,7 @@
     "type": "object",
     "required": [
      "avvisi",
+     "voci",
      "classi",
      "regni"
     ]
@@ -10699,6 +10683,29 @@
      "id",
      "nome",
      "accesso"
+    ]
+   },
+   "AvvisiMasterVoci": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "tipo": {
+      "type": "string"
+     },
+     "tipo_nome": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "tipo",
+     "tipo_nome"
     ]
    },
    "Avviso": {
@@ -10754,10 +10761,17 @@
      "id": {
       "type": "integer"
      },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceDiAvviso"
+      },
+      "type": "array",
+      "description": "D526: le voci che l'avviso lega, una o due."
+     },
      "classe": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/VoceBreve"
+        "$ref": "#/components/schemas/VoceDiAvviso"
        },
        {
         "type": "null"
@@ -10767,7 +10781,7 @@
      "regno": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/VoceBreve"
+        "$ref": "#/components/schemas/VoceDiAvviso"
        },
        {
         "type": "null"
@@ -10781,6 +10795,7 @@
     "type": "object",
     "required": [
      "id",
+     "voci",
      "classe",
      "regno",
      "testo"
@@ -11077,10 +11092,17 @@
      "id": {
       "type": "integer"
      },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/VoceDiAvviso"
+      },
+      "type": "array",
+      "description": "D526: le voci che l'avviso lega, una o due."
+     },
      "classe": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/AvvisoMasterClasse"
+        "$ref": "#/components/schemas/VoceDiAvviso"
        },
        {
         "type": "null"
@@ -11090,7 +11112,7 @@
      "regno": {
       "anyOf": [
        {
-        "$ref": "#/components/schemas/AvvisoMasterClasse"
+        "$ref": "#/components/schemas/VoceDiAvviso"
        },
        {
         "type": "null"
@@ -11104,28 +11126,10 @@
     "type": "object",
     "required": [
      "id",
+     "voci",
      "classe",
      "regno",
      "testo"
-    ]
-   },
-   "AvvisoMasterClasse": {
-    "properties": {
-     "id": {
-      "type": "integer"
-     },
-     "nome": {
-      "type": "string"
-     },
-     "archiviato": {
-      "type": "boolean"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "nome",
-     "archiviato"
     ]
    },
    "AvvisoRegno": {
@@ -12540,10 +12544,6 @@
      },
      "mech_testo": {
       "type": "string"
-     },
-     "mech_nomi": {
-      "$ref": "#/components/schemas/Mech",
-      "description": "La meccanica nella forma dell'editor (ogni voce per riferimento, D368)."
      },
      "sorgenti": {
       "items": {
@@ -17024,7 +17024,7 @@
       "type": "string",
       "description": "\"\" oppure perché oggi la richiesta non si potrebbe eseguire"
      },
-     "mech_nomi": {
+     "mech": {
       "anyOf": [
        {
         "$ref": "#/components/schemas/Mech"
@@ -22468,12 +22468,6 @@
       },
       "type": "array"
      },
-     "trust": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
      "sizes": {
       "items": {
        "$ref": "#/components/schemas/ForgeMetaSizes"
@@ -22564,12 +22558,6 @@
      "natures": {
       "items": {
        "$ref": "#/components/schemas/ForgeMetaNatures"
-      },
-      "type": "array"
-     },
-     "favor": {
-      "items": {
-       "$ref": "#/components/schemas/ForgeMetaFavor"
       },
       "type": "array"
      },
@@ -22713,7 +22701,6 @@
      "title_acq",
      "title_examples",
      "title_effects",
-     "trust",
      "sizes",
      "environments",
      "difficulty",
@@ -22730,7 +22717,6 @@
      "ley_lines",
      "gods",
      "natures",
-     "favor",
      "against",
      "spell_max_level",
      "kinds",
@@ -22822,21 +22808,6 @@
      "up",
      "same",
      "down"
-    ]
-   },
-   "ForgeMetaFavor": {
-    "properties": {
-     "v": {
-      "type": "integer"
-     },
-     "name": {
-      "type": "string"
-     }
-    },
-    "type": "object",
-    "required": [
-     "v",
-     "name"
     ]
    },
    "ForgeMetaKinds": {
@@ -29109,14 +29080,9 @@
      "role": {
       "type": "string"
      },
-     "trust": {
-      "$ref": "#/components/schemas/Trust"
-     },
-     "knows": {
-      "type": "string"
-     },
-     "debts": {
-      "type": "string"
+     "note": {
+      "type": "string",
+      "description": "D536: le note del Master."
      },
      "last": {
       "type": "string"
@@ -29181,9 +29147,7 @@
      "race",
      "place",
      "role",
-     "trust",
-     "knows",
-     "debts",
+     "note",
      "last",
      "secret",
      "history"
@@ -31724,9 +31688,6 @@
       "$ref": "#/components/schemas/Aggiunta",
       "description": "Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare modificata. Vuota per una specializzazione."
      },
-     "mech_nomi": {
-      "$ref": "#/components/schemas/Aggiunta"
-     },
      "mech_testo": {
       "type": "string"
      },
@@ -31824,7 +31785,6 @@
      "id",
      "tipo",
      "mech",
-     "mech_nomi",
      "mech_testo",
      "mech_versione",
      "grado_nascita",
@@ -40323,6 +40283,10 @@
    },
    "SlotDef": {
     "properties": {
+     "id": {
+      "type": "integer",
+      "description": "La voce del catalogo (D534)."
+     },
      "key": {
       "$ref": "#/components/schemas/SlotKey"
      },
@@ -40340,6 +40304,7 @@
     },
     "type": "object",
     "required": [
+     "id",
      "key",
      "label",
      "side"
@@ -44057,9 +44022,6 @@
    "Tono": {
     "type": "string"
    },
-   "Trust": {
-    "type": "string"
-   },
    "UnitaTempo": {
     "properties": {
      "chiave": {
@@ -45139,12 +45101,6 @@
       },
       "type": "array"
      },
-     "fiducia": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
      "organizzazioni": {
       "$ref": "#/components/schemas/VocabolariOrganizzazioni"
      },
@@ -45157,12 +45113,6 @@
       },
       "type": "array",
       "description": "le origini dei punti di una statistica, in ordine (i nomi in `RulesConfig.sources`)"
-     },
-     "slot": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
      },
      "diario": {
       "$ref": "#/components/schemas/VocabolariDiario"
@@ -45190,11 +45140,9 @@
      "tipi_voce",
      "tipi_abilita",
      "tipi_richiesta_abilita",
-     "fiducia",
      "organizzazioni",
      "comportamenti",
      "fonti_punti",
-     "slot",
      "diario",
      "rarita_del_grado"
     ]
@@ -46161,25 +46109,6 @@
      "zona"
     ]
    },
-   "VoceBreve": {
-    "properties": {
-     "id": {
-      "type": "integer"
-     },
-     "nome": {
-      "type": "string"
-     },
-     "archiviato": {
-      "type": "boolean"
-     }
-    },
-    "type": "object",
-    "required": [
-     "id",
-     "nome",
-     "archiviato"
-    ]
-   },
    "VoceCalendario": {
     "properties": {
      "chiave": {
@@ -46275,6 +46204,29 @@
     "required": [
      "tipo",
      "id"
+    ]
+   },
+   "VoceDiAvviso": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "archiviato": {
+      "type": "boolean"
+     },
+     "tipo": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "archiviato",
+     "tipo"
     ]
    },
    "VoceEditor": {
@@ -46713,6 +46665,10 @@
        "type": "integer"
       },
       "type": "array"
+     },
+     "lancio": {
+      "type": "number",
+      "description": "D395: quanto dell'incantesimo va dopo il backlash (fra 0 e 1)."
      },
      "scarto_fattore": {
       "type": "number"

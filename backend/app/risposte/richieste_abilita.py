@@ -99,7 +99,7 @@ class ContestoRichiesta(Forma):
     tipo: TipoRichiestaAbilita
     righe: list[tuple[str, str]]
     avviso: str = campo("\"\" oppure perché oggi la richiesta non si potrebbe eseguire")
-    mech_nomi: Mech | Aggiunta | None = forse("la meccanica del contenuto con i nomi, da mostrare e da rimandare "
+    mech: Mech | Aggiunta | None = forse("la meccanica del contenuto con i nomi, da mostrare e da rimandare "
                                               "modificata")
     mech_testo: str = forse()
     mech_nelle_righe: bool = forse("il testo della meccanica è già fra le righe: non va ripetuto (lo dice il "

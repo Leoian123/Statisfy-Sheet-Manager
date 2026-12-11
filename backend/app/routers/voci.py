@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from .. import derivate as DV
-from .. import errors, rarita, regole, riferimenti
+from .. import errors, rarita, regole, riferimenti, slot
 from ..auth import require_master
 from ..db import get_db
 from ..models import User
@@ -70,7 +70,7 @@ TIPI: dict[str, _Tipo] = {
     "etichetta": _Tipo(R_catalogo.EtichettaIn, R_catalogo.crea_etichetta, "etichette", "etichetta"),
 }
 # Le voci con una chiave al posto dell'id (D412, D413): le scrive il loro servizio, come l'import JSON
-CON_CHIAVE = ("rarita", "derivata")
+CON_CHIAVE = ("rarita", "slot", "derivata")
 # Ciò che un oggetto fa (routers/oggetti.py, `ComportamentiIn`): nella stessa richiesta della definizione
 _COMPORTAMENTI = ("statistiche", "concessioni", "bonus", "uso")
 
@@ -100,7 +100,7 @@ def _crea_oggetto(corpo: dict, user: User, db: Session) -> dict:
 
 
 def _crea_con_chiave(tipo: str, corpo: dict, db: Session) -> dict:
-    """Una rarità o una derivata: la chiave, se non scritta, dal nome (D427)."""
+    """Una rarità, uno slot o una derivata: la chiave, se non scritta, dal nome (D427)."""
     nome = corpo.pop("nome", None)
     chiave = corpo.pop("chiave", None)
     if not isinstance(nome, str) or not nome.strip():
@@ -109,9 +109,11 @@ def _crea_con_chiave(tipo: str, corpo: dict, db: Session) -> dict:
         if tipo == "rarita":
             voce = rarita.crea(db, nome.strip(), corpo, chiave)
             voce["crescita"] = regole.crescita(db, voce["chiave"])  # D420: la regola della crescita delle sue specie
+        elif tipo == "slot":
+            voce = slot.crea(db, nome.strip(), corpo, chiave)
         else:
             voce = DV.crea(db, nome.strip(), corpo, chiave)
-    except (rarita.RaritaNonValida, DV.FormulaNonValida, regole.RegolaNonValida) as ex:
+    except (rarita.RaritaNonValida, slot.SlotNonValido, DV.FormulaNonValida, regole.RegolaNonValida) as ex:
         raise HTTPException(422, str(ex)) from None
     db.commit()
     return {"tipo": tipo, "id": voce["chiave"], "voce": voce, "note": []}
@@ -175,6 +177,7 @@ def tipi():
     out.append({"tipo": "rarita", "obbligatori": ["nome"],  # D466: i numeri non scritti sono quelli della precedente
                 "facoltativi": ["chiave", "ordine", "arma_base_min", "arma_base_max", "molt_creatura", "fino_al_livello",
                                 "valore_oggetto"], "per_nome": []})
+    out.append({"tipo": "slot", "obbligatori": ["nome"], "facoltativi": ["chiave", "lato", "ordine"], "per_nome": []})
     out.append({"tipo": "derivata", "obbligatori": ["nome", "formato", "formula"],
                 "facoltativi": ["chiave", *[c for c in DV.COLONNE if c not in ("nome", "formato", "formula")]],
                 "per_nome": []})

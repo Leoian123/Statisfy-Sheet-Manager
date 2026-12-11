@@ -181,7 +181,7 @@ def test_race_npc_class_entries(client, master):
     npc = {"ruolo": "cittadino", "eta": "anziano", "razza": "umano", "zona": "alba-chiara", "seme": 4,
            "ritocchi": ["livello 45", "ex cortigiana"], "nome": "Elena la Saggia",
            "campi": {"contraddizione": "aiuta i forestieri, ma non si fida di nessuno"},
-           "storia": {"origine": "Nata ad Alba Chiara"}, "knows": "Niente"}
+           "storia": {"origine": "Nata ad Alba Chiara"}, "note": "Niente"}
     r = save(client, master, "npcs", npc)
     assert r.status_code == 201, r.text
     assert r.json()["entry"]["npc_id"] and r.json()["entry"]["data"]["npc"]["livello"] == 45
@@ -277,8 +277,8 @@ def test_spell_and_miracle_assignment(client, master):
     scheda = char(client, master, kid)
     sk = next(a for a in scheda["abilita"] if a["nome"] == "Dardo di Forza")
     assert (sk["tipo"], sk["grado"], sk["pct"], sk["sfere"]) == ("incantesimo", 1, 1, ["Vis"])
-    # D368: `mech_nomi` è per id, come la sceglie l'editor
-    assert {k: sk["mech_nomi"]["costi"][0][k] for k in ("risorsa", "valore", "per")} == {"risorsa": sk["mech"]["costi"][0]["risorsa"], "valore": 20, "per": "lancio"}
+    # D368: `mech` è per id, come la sceglie l'editor
+    assert {k: sk["mech"]["costi"][0][k] for k in ("risorsa", "valore", "per")} == {"risorsa": sk["mech"]["costi"][0]["risorsa"], "valore": 20, "per": "lancio"}
     assert sk["mech"]["costi"][0]["risorsa"].startswith("voce:")  # salvata per riferimento (passo 7c)
     assert (sk["livello_lancio"], sk["efficacia"]) == (1, 1)  # dal wizard: servono al lancio
     lib = next(e for e in client.get("/api/forge/library", headers=master).json() if e["name"] == "Dardo di Forza")

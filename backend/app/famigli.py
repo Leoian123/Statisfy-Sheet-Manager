@@ -134,8 +134,9 @@ def imposta_statistiche(db: Session, creatura_id: int, righe) -> None:
 
 
 def imposta_cavalcabile(db: Session, creatura_id: int, cavalcabile: bool) -> None:
-    creature._esiste(db, creatura_id).cavalcabile = bool(cavalcabile)
-    db.flush()
+    c = creature._esiste(db, creatura_id)
+    catalogo.imposta_flags(db, c.voce, ["cavalcabile"] if cavalcabile else [], ("cavalcabile",))
+    db.expire(c, ["cavalcabile"])
 
 
 def valore_al_livello(base: float, crescita: float, moltiplicatore: float, livello: int, rif: int) -> float:

@@ -322,7 +322,7 @@ def test_sphere_grade_is_a_quantity_formulas_may_cite_and_nothing_implicit(clien
         assert [e["formula"]["sfera"] for e in salvata["effetti"]] == [TD.rif_voce(vis), TD.rif_voce(aqua)]
         assert AB.solo_riferimenti(salvata) == [] and MECH.sfere_citate(salvata) == [TD.rif_voce(vis), TD.rif_voce(aqua)]
     mostrata = next(a for a in cat(client, master)["abilita"] if a["id"] == vapore_def)
-    assert mostrata["mech_nomi"] == salvata                                # D368: all'editor arriva per id
+    assert mostrata["mech"] == salvata                                # D368: all'editor arriva per id
     with SessionLocal() as db:
         nomi = AB.mech_con_nomi(AB.tabella(db), salvata)
     assert [e["formula"]["sfera"] for e in nomi["effetti"]] == ["Vis", "Aqua"]
@@ -339,7 +339,7 @@ def test_sphere_grade_in_a_formula_is_validated_on_the_catalog(client, master):
     r = crea(client, master, 422, tipo="incantesimo", nome="Due sfere", sfere=[vis, aqua], mech=con())
     assert "indica in ogni formula a quale sfera" in r["detail"]
     r = crea(client, master, 422, tipo="incantesimo", nome="Sfera altrui", sfere=[vis, aqua], mech=con("Ignis"))
-    assert "una sfera che l'incantesimo non ha" in r["detail"]
+    assert "una sfera che l'abilità non ha" in r["detail"]
     r = crea(client, master, 422, tipo="incantesimo", nome="Sfera inventata", sfere=[vis], mech=con("Plasma"))
     assert "non è una sfera del catalogo" in r["detail"]
     r = crea(client, master, 422, tipo="incantesimo", nome="Senza sfere", mech=con())
@@ -348,7 +348,7 @@ def test_sphere_grade_in_a_formula_is_validated_on_the_catalog(client, master):
     ok = crea(client, master, tipo="incantesimo", nome="Per id", sfere=[vis, ignis], mech=con(TD.rif_voce(ignis)))
     # togliere all'incantesimo la sfera che la formula cita è rifiutato
     r = client.patch(f"{API}/{ok['id']}", json={"sfere": [vis]}, headers=master)
-    assert r.status_code == 422 and "una sfera che l'incantesimo non ha" in r.json()["detail"]
+    assert r.status_code == 422 and "una sfera che l'abilità non ha" in r.json()["detail"]
     # il vocabolario dell'editor lo offre
     m, errori = MECH.parse(con())
     assert errori == [] and MECH.vocabulary()["mults"]["grado_sfera"] == "Grado nella sfera" and "grado_sfera" in MECH.vocabulary()["scales"]
@@ -413,8 +413,7 @@ def test_the_third_coefficient_lives_on_the_miracle_and_the_editor_previews_by_g
     assert c["potenza_c_predefinita"] == 1 and c["anteprima_potenza"] == {"gradi": [1, 5, 10], "fedi": [0, 100, 500, 1000]}
     solaria = dio(c, "Solaria")
     assert crea(client, master, 422, tipo="miracolo", nome="Sotto zero", dio_id=solaria, potenza_a=1, potenza_b=1, potenza_c=-1)
-    r = crea(client, master, 422, tipo="incantesimo", nome="Non è un miracolo", potenza_c=1)
-    assert "Solo un miracolo" in r["detail"]
+    crea(client, master, tipo="incantesimo", nome="Non è un miracolo", potenza_c=1)  # D526: vale per ogni sottotipo
     m = crea(client, master, tipo="miracolo", nome="Alba", dio_id=solaria, potenza_a=50, potenza_b=0.1, potenza_c=0.5)
     d = next(a for a in m["abilita"] if a["id"] == m["id"])
     assert d["potenza_c"] == 0.5

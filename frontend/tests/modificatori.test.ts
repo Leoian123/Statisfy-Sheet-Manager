@@ -114,7 +114,7 @@ test("D113 §2: la spiegazione di un calcolo: ciò che ha agito e, a parte, ciò
 
 test("D112: una specializzazione si legge con l'abilità che concede, e la potenza con ciò che l'ha cambiata", () => {
   const p: Particolarita = {
-    id: 1, tipo: "specializzazione", mech: {}, mech_nomi: {}, mech_testo: "", mech_versione: 1, grado_nascita: 10, ciclo: 1, concessa_da: 1,
+    id: 1, tipo: "specializzazione", mech: {}, mech_testo: "", mech_versione: 1, grado_nascita: 10, ciclo: 1, concessa_da: 1,
     concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, abilita_id: 70, abilita: "Mano ferma",
   };
   assert.equal(testoModificatori([riga({ testo: "STR +5" }), riga({ id: 2, testo: "SP max +10%" })]), "STR +5 · SP max +10%");

@@ -1,6 +1,6 @@
 /* Campagna → Regni → «Alla creazione» (solo Master, D489, D490): da quali regni si parte (l'accesso di ognuno, che si
-   cambia nella riga e si salva subito, D495; il motivo e la carta nella scheda del regno) e gli avvisi per le combinazioni poco adatte (una classe, un regno o entrambi, e il
-   testo che chi crea un PG legge prima di confermare; un avviso non vieta). Solo client di `/api/avvisi-combinazione`:
+   cambia nella riga e si salva subito, D495; il motivo e la carta nella scheda del regno) e gli avvisi per le combinazioni poco adatte (una o due voci del catalogo, per
+   esempio una classe e un regno, D526, e il testo che chi crea un PG legge prima di confermare; un avviso non vieta). Solo client di `/api/avvisi-combinazione`:
    le stesse rotte sono il contratto per il modello linguistico che verrà (D490). */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
@@ -12,9 +12,10 @@ import { Win } from "../Win";
 import { Riga, useAzione, type Dati } from "./Comuni";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../SceltaMultipla";
 import { conferma } from "../../lib/conferma";
+import { SceltaRicerca } from "../SceltaRicerca";
 
-type Modulo = { classe: string; regno: string; testo: string };
-const VUOTO: Modulo = { classe: "", regno: "", testo: "" };
+type Modulo = { voce: string; altra: string; testo: string };
+const VUOTO: Modulo = { voce: "", altra: "", testo: "" };
 
 export function AllaCreazioneVista({ dati, onApri, onCambiato }: { dati: Dati; onApri: (regnoId: number) => void; onCambiato: () => void }) {
   const [x, setX] = useState<AvvisiMaster | null>(null);
@@ -27,7 +28,7 @@ export function AllaCreazioneVista({ dati, onApri, onCambiato }: { dati: Dati; o
 
   const regni = ordinaPartenza(dati.regni.filter((r) => !r.archiviato));
   const salva = async (m: Modulo, a: AvvisoMaster | null) => {
-    const corpo = { classe_id: m.classe ? Number(m.classe) : null, regno_id: m.regno ? Number(m.regno) : null, testo: m.testo.trim() };
+    const corpo = { voci: [m.voce, m.altra].filter(Boolean).map(Number), testo: m.testo.trim() };
     const fatto = await run(() => (a ? avvisiApi.modifica(a.id, corpo) : avvisiApi.crea(corpo)));
     if (fatto) { toast("REGNI", [a ? "Avviso salvato." : "Avviso scritto."]); setAperto(null); ricarica(); }
   };
@@ -86,17 +87,17 @@ export function AllaCreazioneVista({ dati, onApri, onCambiato }: { dati: Dati; o
                 <ul className="rg-righe scroll-y">
                   {x.avvisi.map((a) => aperto === a.id
                     ? <li key={a.id}><ModuloAvviso x={x} busy={busy} onSalva={(m) => salva(m, a)} onAnnulla={() => setAperto(null)}
-                        iniziale={{ classe: a.classe ? String(a.classe.id) : "", regno: a.regno ? String(a.regno.id) : "", testo: a.testo }} /></li>
+                        iniziale={{ voce: String(a.voci[0]?.id ?? ""), altra: String(a.voci[1]?.id ?? ""), testo: a.testo }} /></li>
                     : (
                       <Riga key={a.id} titolo={combinazione(a)} sotto={a.testo} dettaglio={`${combinazione(a)}\n${a.testo}`}
-                        chips={a.classe?.archiviato || a.regno?.archiviato ? <span className="chip muted" title="Una voce dell'avviso è archiviata: non compare più alla creazione">archiviato</span> : undefined}>
+                        chips={a.voci.some((v) => v.archiviato) ? <span className="chip muted" title="Una voce dell'avviso è archiviata: non compare più alla creazione">archiviato</span> : undefined}>
                         <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => setAperto(a.id)}>Modifica</button>
                         <button type="button" className="btn ghost rg-mini" disabled={busy} onClick={() => togli(a)}>Togli</button>
                       </Riga>
                     ))}
                 </ul>
               )}
-            <p className="hint">Vale per chi sceglie tutte le voci indicate; una voce vuota vale per qualunque scelta. Si legge prima della conferma.</p>
+            <p className="hint">Vale per chi sceglie tutte le voci indicate; la seconda è facoltativa. Si legge prima della conferma.</p>
           </>
         )}
       </Win>
@@ -109,17 +110,12 @@ function ModuloAvviso({ x, iniziale, busy, onSalva, onAnnulla }: {
 }) {
   const [m, setM] = useState(iniziale);
   const errore = erroreAvviso(m);
+  const opzioni = x.voci.map((v) => ({ value: String(v.id), nome: v.nome, gruppo: v.tipo_nome }));
   return (
     <form className="rg-avviso-mod" onSubmit={(e) => { e.preventDefault(); if (!errore) onSalva(m); }}>
       <div className="rg-riga-mod">
-        <select className="input" aria-label="Classe" title="La classe dell'avviso; vuota = qualunque classe" value={m.classe} onChange={(e) => setM({ ...m, classe: e.target.value })}>
-          <option value="">Qualunque classe</option>
-          {x.classi.map((k) => <option key={k.id} value={k.id}>{k.nome}{k.scelta_creazione ? "" : " (non alla creazione)"}</option>)}
-        </select>
-        <select className="input" aria-label="Regno" title="Il regno dell'avviso; vuoto = qualunque regno" value={m.regno} onChange={(e) => setM({ ...m, regno: e.target.value })}>
-          <option value="">Qualunque regno</option>
-          {x.regni.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
-        </select>
+        <SceltaRicerca label="Prima voce" opzioni={opzioni} value={m.voce} onChange={(voce) => setM({ ...m, voce })} placeholder="Una classe, un regno…" />
+        <SceltaRicerca label="Seconda voce" opzioni={opzioni} value={m.altra} onChange={(altra) => setM({ ...m, altra })} vuota="Nessun'altra" placeholder="Nessun'altra" />
       </div>
       <textarea className="input" rows={2} maxLength={1000} aria-label="Testo dell'avviso" placeholder="Es. A Valheim un Chierico ha poco da spartire: le chiese sono altrove."
         value={m.testo} onChange={(e) => setM({ ...m, testo: e.target.value })} />

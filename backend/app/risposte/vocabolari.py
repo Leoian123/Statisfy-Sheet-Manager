@@ -93,11 +93,9 @@ class Vocabolari(Forma):
     tipi_voce: dict[str, str] = campo("tipo di voce → nome mostrato")
     tipi_abilita: list[VocabolariTipiAbilita]
     tipi_richiesta_abilita: list[str]
-    fiducia: list[str]
     organizzazioni: VocabolariOrganizzazioni
     comportamenti: VocabolariComportamenti
     fonti_punti: list[str] = campo("le origini dei punti di una statistica, in ordine (i nomi in "
                                    "`RulesConfig.sources`)")
-    slot: list[str]
     diario: VocabolariDiario
     rarita_del_grado: list[str] = campo("per ogni grado di maestria da 0 a 10, la chiave della rarità del suo colore")

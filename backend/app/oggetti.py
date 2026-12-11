@@ -48,16 +48,15 @@ from sqlalchemy.orm import Session
 from .portatore import e_portatore, Portatore
 from . import portatore as PT
 from . import catalogo, concessioni, memo, rules
-from .models import (_SLOT, _VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
-                     Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot,
+from .models import (_VALE_SE, Abilita, Campaign, CategoriaOggetto, CategoriaOggettoGenitore, Character,
+                     Npc, Oggetto, OggettoCategoria, OggettoIstanza, OggettoRequisito, OggettoSlot, Slot,
                      Statistica, Voce)
 
 TIPO_CATEGORIA, TIPO_OGGETTO = "categoria_oggetto", "oggetto"
-SLOT = _SLOT
 QUANTITA_MAX = 10 ** 9
 COPIE_MAX = 100  # quante istanze separate nascono al più in un gesto, per un oggetto che non si impila
 NUMERO_MAX = 10 ** 12
-ALTERNATIVE_MAX = len(SLOT)
+ALTERNATIVE_MAX = 16  # un tetto tecnico
 
 _MANCA = object()  # in `modifica`: campo non indicato
 # D164: gli stati in cui un oggetto si detiene, come fonte. Il primo è quello che l'editor propone
@@ -255,23 +254,25 @@ def _numero(v, cosa: str, *, intero: bool = False, minimo: float = 0) -> float |
     return int(v) if intero else float(v)
 
 
-def _slot(alternative) -> list[list[str]]:
-    """Le alternative di slot (scelta 3010): un elenco di insiemi di slot del vocabolario chiuso. Ogni alternativa ha
-    almeno uno slot, senza doppioni; due alternative uguali sono una sola. L'ordine dato resta (1, 2, …)."""
+def _slot(db: Session, alternative) -> list[list[int]]:
+    """Le alternative di slot (scelta 3010): un elenco di insiemi di slot del catalogo, per id
+    (alla soglia anche la chiave o il nome: `riferimenti.slot`). Ogni alternativa ha almeno uno slot, senza doppioni; due alternative uguali sono una sola. L'ordine dato resta (1, 2, …)."""
     if alternative is None:
         return []
     if isinstance(alternative, (str, bytes)) or not all(isinstance(a, (list, tuple)) for a in alternative):
         raise OggettoNonValido("Slot: un elenco di alternative, ciascuna un elenco di slot.")
     if len(alternative) > ALTERNATIVE_MAX:
         raise OggettoNonValido(f"Slot: al massimo {ALTERNATIVE_MAX} alternative.")
-    out: list[list[str]] = []
+    from . import riferimenti  # import locale: serve solo alla soglia
+    out: list[list[int]] = []
     viste: set[frozenset] = set()
     for i, a in enumerate(alternative, 1):
         if not a:
             raise OggettoNonValido(f"Slot: l'alternativa {i} è vuota.")
-        ignoti = [s for s in a if s not in SLOT]
-        if ignoti:
-            raise OggettoNonValido(f"Slot sconosciuto: {ignoti[0]}. Valgono: {', '.join(SLOT)}.")
+        try:
+            a = [riferimenti.slot(db, s) for s in a]
+        except riferimenti.RiferimentoNonValido as ex:
+            raise OggettoNonValido(str(ex)) from None
         if len(set(a)) != len(a):
             raise OggettoNonValido(f"Slot: l'alternativa {i} ripete uno slot.")
         if frozenset(a) not in viste:
@@ -315,13 +316,13 @@ def _imposta_categorie(db: Session, o: Oggetto, ids) -> None:
     db.flush()
 
 
-def _imposta_slot(db: Session, o: Oggetto, alternative: list[list[str]]) -> None:
+def _imposta_slot(db: Session, o: Oggetto, alternative: list[list[int]]) -> None:
     for riga in list(db.scalars(select(OggettoSlot).where(OggettoSlot.oggetto_id == o.voce_id))):
         db.delete(riga)
     db.flush()
     for i, a in enumerate(alternative, 1):
         for s in a:
-            db.add(OggettoSlot(oggetto_id=o.voce_id, alternativa=i, slot=s))
+            db.add(OggettoSlot(oggetto_id=o.voce_id, alternativa=i, slot_id=s))
     db.flush()
 
 
@@ -351,7 +352,7 @@ def crea(db: Session, nome: str, *, descrizione: str | None = None, categorie=()
          danno_base: float | None = None) -> Oggetto:
     """Nuova definizione di oggetto nel catalogo (D163). Bastano id e nome (D6): ogni altro campo vuoto = non definito.
     `abbozzo`: nata al volo da un nome scritto altrove, resta da completare finché non la si modifica."""
-    alternative, req = _slot(slot), _requisiti(db, requisiti)
+    alternative, req = _slot(db, slot), _requisiti(db, requisiti)
     campi = {"livello_richiesto": _numero(livello_richiesto, "Livello richiesto", intero=True, minimo=1),
              "valore": _numero(valore, "Valore"), "peso": _numero(peso, "Peso"),
              "durabilita_max": _numero(durabilita_max, "Durabilità massima", intero=True, minimo=1),
@@ -382,7 +383,7 @@ def modifica(db: Session, oggetto_id: int, *, nome=_MANCA, descrizione=_MANCA, c
     if categorie is not _MANCA:
         _imposta_categorie(db, o, categorie or ())
     if slot is not _MANCA:
-        alternative = _slot(slot or ())
+        alternative = _slot(db, slot or ())
         prima = alternative_di(db, [o.voce_id]).get(o.voce_id, [])
         _imposta_slot(db, o, alternative)
         tolte = []
@@ -435,15 +436,15 @@ def archivia(db: Session, oggetto_id: int, archiviata: bool = True) -> Oggetto:
 
 
 def alternative_di(db: Session, oggetto_ids) -> dict[int, list[list[str]]]:
-    """Le alternative di slot di più definizioni: {id: [[slot, …], …]} nell'ordine delle alternative."""
+    """Le alternative di slot di più definizioni, con la chiave degli slot: {id: [[slot, …], …]} nell'ordine delle alternative."""
     ids = sorted({i for i in oggetto_ids if i is not None})
     out: dict[int, dict[int, list[str]]] = {}
     if ids:
-        for oid, alt, s in db.execute(select(OggettoSlot.oggetto_id, OggettoSlot.alternativa, OggettoSlot.slot)
-                                      .where(OggettoSlot.oggetto_id.in_(ids))):
+        for oid, alt, s in db.execute(select(OggettoSlot.oggetto_id, OggettoSlot.alternativa, Slot.chiave)
+                                      .join(Slot, Slot.voce_id == OggettoSlot.slot_id)
+                                      .where(OggettoSlot.oggetto_id.in_(ids)).order_by(Slot.ordine, Slot.voce_id)):
             out.setdefault(oid, {}).setdefault(alt, []).append(s)
-    ordine = {s: i for i, s in enumerate(SLOT)}
-    return {oid: [sorted(alts[k], key=ordine.__getitem__) for k in sorted(alts)] for oid, alts in out.items()}
+    return {oid: [alts[k] for k in sorted(alts)] for oid, alts in out.items()}
 
 
 def _per_definizione(db: Session, tabella, colonna, ids) -> dict[int, list]:
@@ -1174,12 +1175,12 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
         # sue sfere, qualunque sia quello di chi lo usa (anche senza la sfera). Le etichette comprendono le sfere,
         # per riferimento, come per l'incantesimo conosciuto (app/uso.py `per_motore`, D3)
         grado = int(o.uso_grado or 1)
-        sfere = [s.sfera_id for s in a.sfere] if a.sottotipo == "incantesimo" else []
+        sfere = [s.sfera_id for s in a.sfere]
         if sfere:
             grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
                                                       *(TD.rif_voce(s) for s in sfere)]))[:12]
         potenza = None
-        if a.sottotipo == "miracolo":
+        if a.sottotipo == "miracolo" or a.potenza_a is not None or a.potenza_b is not None:
             # D182: la potenza viene dalla Fede di chi usa l'oggetto, con i suoi modificatori sulla potenza, per la
             # stessa via del miracolo conosciuto (pg_abilita.potenza_per_motore); il grado è quello dell'oggetto (D174)
             if a.dio_id is not None:
@@ -1218,7 +1219,7 @@ def usi_per_motore(db: Session, p: Portatore) -> list[dict]:
                     # ogni abilità (`uso.usi_ricarica_per_motore`), con le righe delle passive di chi usa l'oggetto
                     "antenati": list(catena[1:]), **USO.usi_ricarica_per_motore(fissi, a.voce_id, catena),
                     "efficacia": a.efficacia or grado, "nome": nome, "mech": salvata,
-                    **({"livello_lancio": a.livello_lancio} if a.sottotipo == "incantesimo" else {}),
+                    **({"livello_lancio": a.livello_lancio} if a.livello_lancio is not None else {}),
                     **({"gradi_sfere": {str(s): grado for s in sfere}} if sfere else {}),
                     **({"potenza": potenza} if potenza is not None else {}),
                     # D456: l'attacco di un'arma colpisce con il suo danno base (scritto, o dalla sua rarità); senza,

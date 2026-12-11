@@ -48,7 +48,7 @@ export function moduloDa(tipo: TipoRichiestaAbilita, contenuto: Record<string, u
   // dell'abilità che concede
   const proprio = tipo === "miracolo" || tipo === "incantesimo";
   const nuova = c.nuova ?? null;
-  const mech = (ctx?.mech_nomi as Mech | null | undefined) ?? null;
+  const mech = (ctx?.mech as Mech | null | undefined) ?? null;
   // D112: l'abilità che la specializzazione crea e concede. Se la richiesta non ne porta una, il modulo è pronto per
   // crearla: passiva, con «Vale usando» già sull'abilità del ciclo che si chiude (si cambia e si toglie)
   const sua = tipo === "specializzazione" ? (contenuto as Partial<ContenutoSpecializzazione>).nuova ?? null : null;

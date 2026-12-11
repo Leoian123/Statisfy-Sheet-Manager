@@ -144,17 +144,16 @@ OTHERS = [
 
 NPCS = [
     {"name": "Marta la Locandiera", "level": 12, "race": "Umana", "place": "Alba Chiara — Il Gallo Storto",
-     "role": "Locandiera, informatrice", "trust": "Buono",
-     "knows": "Sa che Kelvin è un Immortale e che cerca uova di Wyrm.",
-     "debts": "Kelvin le deve un favore (2 notti non pagate).",
+     "role": "Locandiera, informatrice",
+     "note": "Fiducia: Buono\nSa: che Kelvin è un Immortale e che cerca uova di Wyrm.\nDebiti: Kelvin le deve un favore (2 notti non pagate).",
      "last": "Sessione 14 — gli ha venduto una mappa delle grotte.",
      "secret": "Paga una tassa ai contrabbandieri del porto."},
     {"name": "Capitano Orsino", "level": 95, "race": "Umano", "place": "Alba Chiara — Caserma",
-     "role": "Capitano della guardia", "trust": "Neutrale", "knows": "Conosce Kelvin solo di nome.", "debts": "—",
+     "role": "Capitano della guardia", "note": "Sa: conosce Kelvin solo di nome.",
      "last": "Sessione 11 — ha multato Dante per rissa.", "secret": "Ha perso il fratello contro un Wyrm del Fuoco."},
     {"name": "Fra' Teodoro", "level": 40, "race": "Umano", "place": "Tempio di Luxor", "role": "Chierico, guaritore",
-     "trust": "Eccellente", "knows": "Ha curato la maledizione di Kelvin per due volte.",
-     "debts": "Kelvin ha promesso una donazione di 50 Corone.",
+     "note": "Fiducia: Eccellente\nSa: ha curato la maledizione di Kelvin per due volte.\n"
+             "Debiti: Kelvin ha promesso una donazione di 50 Corone.",
      "last": "Sessione 13 — ha studiato il Braccio degli antichi.",
      "secret": "Sospetta che lo spirito nel braccio sia un antico re."},
 ]

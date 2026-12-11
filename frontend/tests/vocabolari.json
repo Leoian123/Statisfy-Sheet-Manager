@@ -258,7 +258,9 @@
   "preset": "Preset dei PNG",
   "spunto": "Spunto",
   "tipo_legame": "Tipo di legame",
-  "dotazione": "Dotazione"
+  "dotazione": "Dotazione",
+  "rarita": "Rarità",
+  "slot": "Slot"
  },
  "tipi_abilita": [
   {
@@ -346,12 +348,6 @@
    1000
   ]
  },
- "fiducia": [
-  "Scarso",
-  "Neutrale",
-  "Buono",
-  "Eccellente"
- ],
  "organizzazioni": {
   "flag": [
    {
@@ -444,24 +440,6 @@
   "altro",
   "titoli",
   "oggetti"
- ],
- "slot": [
-  "testa",
-  "collo",
-  "spalle",
-  "mantello",
-  "torso",
-  "polsi",
-  "mani",
-  "cintura",
-  "gambe",
-  "piedi",
-  "anello1",
-  "anello2",
-  "ninnolo1",
-  "ninnolo2",
-  "manoPrincipale",
-  "manoSecondaria"
  ],
  "diario": {
   "title": 120,

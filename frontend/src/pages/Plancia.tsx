@@ -44,7 +44,6 @@ type Tab = "gruppo" | "tiri" | "incontro" | "forgia" | "assegna" | "altro";
 const nf = (n: unknown) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("it-IT");
 const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
-const TRUST: Record<string, string> = { Scarso: "bad", Neutrale: "muted", Buono: "good", Eccellente: "gold" };
 const KIND_ORDER: ForgeKind[] = ["titles", "skills", "spells", "miracles"];
 
 export function Plancia() {
@@ -557,7 +556,6 @@ function NpcPanel({ board, onChanged }: { board: Board; onChanged: () => void })
           <div key={n.id} className="pl-npc">
             <div className="pl-li">
               <div className="pl-li-t"><b>{n.name}</b><span className="xs muted">{[n.role, `Lv ${n.level}`].filter(Boolean).join(" · ")}</span></div>
-              <span className={`chip ${TRUST[n.trust] ?? "muted"}`}>{n.trust}</span>
               <button type="button" className="btn ghost" aria-expanded={open === n.id} onClick={() => { setOpen(open === n.id ? null : n.id); setText(""); }}>Nota</button>
             </div>
             {open === n.id && (

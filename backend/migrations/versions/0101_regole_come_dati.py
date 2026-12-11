@@ -81,8 +81,11 @@ sqlite_sequence = sa.Table("sqlite_sequence", md, sa.Column("name", sa.String), 
 
 
 def seme() -> dict:
-    """Il file del seme dell'app (D414)."""
-    return json.loads(SEME.read_text(encoding="utf-8"))
+    """Il file del seme dell'app (D414). Dalla revisione 0134 le rarità vi stanno fra le voci."""
+    dati = json.loads(SEME.read_text(encoding="utf-8"))
+    dati.setdefault("rarita", sorted(({"nome": v["nome"], **v["dati"]} for v in dati["voci"] if v["tipo"] == "rarita"),
+                                     key=lambda r: r["ordine"]))
+    return dati
 
 
 def _tabelle(conn) -> set[str]:

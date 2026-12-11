@@ -50,21 +50,23 @@ export function sceltaValida(regni: RegnoCarta[] | null, id: number | null): num
   return r && sceglibile(r) ? id : null;
 }
 
-export type VoceBreve = Risposte["VoceBreve"];
+export type VoceBreve = Risposte["VoceDiAvviso"];
 export type AvvisoCombinazione = Risposte["AvvisoCombinazione"];
 
 /** A che cosa si riferisce un avviso, in parole: «Chierico a Valheim», «Chierico, in ogni regno», «Ogni classe a
- *  Valheim». */
-export function combinazione(a: Pick<AvvisoCombinazione, "classe" | "regno">): string {
-  if (a.classe && a.regno) return `${a.classe.nome} a ${a.regno.nome}`;
-  if (a.classe) return `${a.classe.nome}, in ogni regno`;
-  if (a.regno) return `Ogni classe a ${a.regno.nome}`;
-  return "—";
+ *  Valheim»; due altre voci (D526): «Elfo e Mago». */
+export function combinazione(a: Pick<AvvisoCombinazione, "voci">): string {
+  const classe = a.voci.find((v) => v.tipo === "classe"), regno = a.voci.find((v) => v.tipo === "regno");
+  if (classe && regno) return `${classe.nome} a ${regno.nome}`;
+  if (classe && a.voci.length === 1) return `${classe.nome}, in ogni regno`;
+  if (regno && a.voci.length === 1) return `Ogni classe a ${regno.nome}`;
+  return a.voci.map((v) => v.nome).join(" e ") || "—";
 }
 
 /** Il modulo dell'avviso del Master: che cosa manca prima di salvare (null = si salva). */
-export function erroreAvviso(m: { classe: string; regno: string; testo: string }, max = 1000): string | null {
-  if (!m.classe && !m.regno) return "Indica almeno una classe o un regno.";
+export function erroreAvviso(m: { voce: string; altra: string; testo: string }, max = 1000): string | null {
+  if (!m.voce && !m.altra) return "Indica almeno una voce.";
+  if (m.voce === m.altra) return "Le due voci sono la stessa.";
   if (!m.testo.trim()) return "Scrivi il testo dell'avviso.";
   if (m.testo.trim().length > max) return `Il testo è lungo al massimo ${max} caratteri.`;
   return null;

@@ -71,7 +71,7 @@ const png: WizardDef = {
   desc: "Persona completa dai preset (ruolo, età, razza, luogo): entra nell'archivio di Mondo → PNG.",
   heading: "Nuovo PNG",
   intro: "I PNG non sanno che gli Immortali sono giocatori: li vedono come forestieri. La morte di un PNG è definitiva (Sistema PNG, Regola aurea). Il ritratto si aggiunge dall'archivio in Mondo → PNG.",
-  fresh: () => ({ ...bozzaNuova(), storia: {}, knows: "", debts: "" }),
+  fresh: () => ({ ...bozzaNuova(), storia: {}, note: "" }),
   saveLabel: () => "Salva nell'archivio PNG",
   steps: [
     { render: () => <PngStrati /> },
@@ -86,8 +86,7 @@ const png: WizardDef = {
       <Ref>Facoltativo: la scheda completa di Sistema_PNG §4. Personalità, paure e obiettivo a breve vengono dai sette campi.</Ref>
     </> },
     { render: () => <>
-      <TextF path="knows" label="Che cosa sa dei forestieri del gruppo" area rows={2} hint="Per i PNG gli Immortali sono forestieri, non giocatori." />
-      <TextF path="debts" label="Debiti e favori" ph="es. Kelvin le deve due notti non pagate" />
+      <TextF path="note" label="Note del Master" area rows={3} ph="es. Si fida di Kelvin, che le deve due notti non pagate" hint="Fiducia, debiti, che cosa sa dei forestieri: le leggi solo tu." />
       <Ref>L'affinità parte dal valore del luogo (−1 in un villaggio, Taratura §4) e si aggiorna dopo ogni sessione dall'archivio.</Ref>
     </> },
   ],

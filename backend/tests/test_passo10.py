@@ -16,7 +16,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app import catalogo, concessioni, models, rules, talenti
+from app import catalogo, concessioni, models, riferimenti, rules, talenti
 from app import modificatori as MOD
 from app.db import SessionLocal, engine
 from app.models import Character, Concessione, Npc, PgTalento, RollTalento, Talento, Voce
@@ -31,6 +31,11 @@ T = "/api/talenti"
 
 
 # ---------------------------------------------------------------- aiuti
+
+def id_rarita(chiave: str) -> int:
+    with SessionLocal() as db:
+        return riferimenti.rarita(db, chiave)
+
 
 def cat(client, h) -> dict:
     r = client.get(T, headers=h)
@@ -124,8 +129,8 @@ def test_the_database_keeps_only_keys_as_talent_rarity(client):
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
-    # D413, D464: gli id sono quelli del catalogo delle rarità (foreign key verso `rarita.id`)
-    assert [(fk.column.table.name, fk.column.name) for fk in Talento.__table__.c.rarita_id.foreign_keys] == [("rarita", "id")]
+    # D413, D464: gli id sono quelli del catalogo delle rarità (foreign key verso `rarita.voce_id`)
+    assert [(fk.column.table.name, fk.column.name) for fk in Talento.__table__.c.rarita_id.foreign_keys] == [("rarita", "voce_id")]
 
 
 # ---------------------------------------------------------------- il talento posseduto
@@ -152,7 +157,7 @@ def test_give_change_rarity_and_remove(client, master, p1):
     assert r.status_code == 200 and r.json()["character"]["talenti"][0]["rarita"] == "epico"
     assert definizione(cat(client, master), tid)["rarita"] == "comune"
     assert definizione(cat(client, master), tid)["possessori"] == \
-        [{"tipo": "pg", "id": kid, "nome": "Kelvin", "rarita": "epico", "rarita_id": 4, "rarita_nome": "Epico"}]
+        [{"tipo": "pg", "id": kid, "nome": "Kelvin", "rarita": "epico", "rarita_id": id_rarita("epico"), "rarita_nome": "Epico"}]
     assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "Rarissimo"}, headers=master).status_code == 422
     assert client.patch(f"{T}/pg/{kid}/{tid}", json={"rarita": "raro"}, headers=p1).status_code == 403
     # D76: la rarità della definizione è la minima. Il Master la cambia dopo, mai sotto e mai vuota
@@ -234,7 +239,7 @@ def test_an_npc_holds_talents_too_and_rows_go_with_the_holder(client, master):
         assert [f["voce_id"] for f in concessioni.detenute(db, png) if f["tipo"] == "talento"] == [tid]  # il PNG di esempio ha anche una razza (passo 11)
         nome = png.name
     assert definizione(cat(client, master), tid)["possessori"] == \
-        [{"tipo": "png", "id": png.id, "nome": nome, "rarita": "raro", "rarita_id": 3, "rarita_nome": "Raro"}]
+        [{"tipo": "png", "id": png.id, "nome": nome, "rarita": "raro", "rarita_id": id_rarita("raro"), "rarita_nome": "Raro"}]
     # eliminato il portatore, le sue righe spariscono con lui (ON DELETE CASCADE)
     dai(client, master, 2, tid)
     with SessionLocal() as db:

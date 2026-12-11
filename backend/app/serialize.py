@@ -219,8 +219,7 @@ def npc_out(n: Npc) -> dict:
     """`razza` = la razza del catalogo ({id, nome}, o null); `race` = il suo nome, per mostrarlo (D107: il testo
     scritto prima del catalogo non c'è più)."""
     nome = razze.nome_di(object_session(n), n) if n.razza_id is not None else ""
-    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "trust",
-                                        "knows", "debts", "last", "secret")} | {
+    return {k: getattr(n, k) for k in ("id", "name", "level", "place", "role", "note", "last", "secret")} | {
         "race": nome, "razza": {"id": n.razza_id, "nome": nome} if n.razza_id is not None else None,
         # D496: dove sta, per id (facoltativo)
         "possedimento": _possedimento_breve(n),
@@ -233,10 +232,11 @@ def npc_out(n: Npc) -> dict:
 
 
 def scheda_di(n: Npc) -> dict | None:
-    """La scheda della sezione PNG con nome e livello presi dalle colonne (stanno in un posto solo)."""
+    """La scheda della sezione PNG con nome, livello, ruolo e luogo presi dalle colonne (stanno in un posto solo)."""
     if not n.scheda:
         return None
-    return {**n.scheda, "nome": n.name, "livello": n.level, "dettaglio": n.dettaglio, "db_id": n.id}
+    return {**n.scheda, "nome": n.name, "livello": n.level, "ruolo": n.role, "luogo": n.place,
+            "dettaglio": n.dettaglio, "db_id": n.id}
 
 
 def issue_out(i: Issue) -> dict:

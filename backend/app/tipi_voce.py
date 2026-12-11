@@ -27,6 +27,8 @@ TIPI: dict[str, str] = {  # «tabella.colonna» → il tipo della voce
 }
 OGNI_TIPO: dict[str, str] = {  # → perché
     "voce_alias.voce_id": "ogni voce ha alias",
+    "avviso_combinazione.voce_id": "ogni voce (D526)",
+    "avviso_combinazione.altra_id": "ogni voce (D526)",
     "voce_flag.voce_id": "ogni voce ha flag",
     "voce_etichetta.voce_id": "ogni voce ha etichette",
     "modificatore.voce_id": "un'abilità passiva o uno status (app/modificatori.py)",

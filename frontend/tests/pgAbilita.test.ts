@@ -12,7 +12,7 @@ import {
 function def(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
   return {
     tipo: "skill", descrizione: "", stato: "definita", archiviata: false, x_ciclo: null, alias: [], dio_id: null, dio: null,
-    potenza_a: null, potenza_b: null, mech: null, mech_nomi: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [], flags: [],
+    potenza_a: null, potenza_b: null, mech: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [], flags: [],
     sfera_id: null, sfera: null, sfera_radice_id: null, deriva_da_id: null, deriva_da: null, rami: 0, categoria_id: null,
     categoria: null, ...p,
   };
@@ -23,11 +23,11 @@ function sua(p: Partial<AbilitaConosciuta> & { id: number; abilita_id: number; n
     sfere: [], dio: null, sfera: null, deriva_da_id: null, x: 10, grado: 1, pct: 0, cicli_chiusi: 0, usi: 0, acquisita_at: "",
     istanze: 1, istanza_n: 1, grado_abilita: p.grado ?? 1, a_x: false, ciclo_chiuso: false, padroneggiata: false, radice_id: p.id,
     complessivo: null, sfere_ids: [], dio_id: null, livello_lancio: null, efficacia: null,
-    mech: null, mech_nomi: null, mech_testo: "", mech_base: false, varianti: [], specializzazioni: [], ...p,
+    mech: null, mech_testo: "", mech_base: false, varianti: [], specializzazioni: [], ...p,
   };
 }
 const part = (p: Partial<Particolarita>): Particolarita => ({
-  id: 1, tipo: "variante", mech: {}, mech_nomi: {}, mech_testo: "Applica Veleno.", mech_versione: 1, grado_nascita: 3, ciclo: 1,
+  id: 1, tipo: "variante", mech: {}, mech_testo: "Applica Veleno.", mech_versione: 1, grado_nascita: 3, ciclo: 1,
   concessa_da: 1, concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, ...p,
 });
 

@@ -275,9 +275,9 @@ def test_master_routes(client, master):
     nid = npcs[0]["id"]
     r = client.post(f"/api/npcs/{nid}/interactions", json={"text": "Ha offerto da bere"}, headers=master).json()
     assert r["last"] == "Sessione 16 — Ha offerto da bere" and r["history"][0]["session"] == 16
-    r = client.patch(f"/api/npcs/{nid}", json={"trust": "Eccellente"}, headers=master).json()
-    assert r["trust"] == "Eccellente"
-    assert client.patch(f"/api/npcs/{nid}", json={"trust": "Pessimo"}, headers=master).status_code == 422
+    r = client.patch(f"/api/npcs/{nid}", json={"note": "Si fida."}, headers=master).json()
+    assert r["note"] == "Si fida."
+    assert client.patch(f"/api/npcs/{nid}", json={"trust": "Buono"}, headers=master).status_code == 422
     r = client.post("/api/npcs", json={"name": "Gino"}, headers=master)
     assert r.status_code == 201 and r.json()["history"] == []
     issues = client.get("/api/issues", headers=master).json()

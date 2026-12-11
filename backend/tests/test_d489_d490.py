@@ -104,7 +104,7 @@ def test_gli_avvisi_dal_crea_al_togli(client, master):
                     headers=master)
     assert r.status_code == 201, r.text
     a = r.json()
-    assert a["classe"] == {"id": chierico, "nome": "Chierico", "archiviato": False}
+    assert a["classe"] == {"id": chierico, "nome": "Chierico", "tipo": "classe", "archiviato": False}
     assert a["regno"]["nome"] == "Valheim"
     tutti = client.get(A, headers=master).json()
     assert [x["id"] for x in tutti["avvisi"]] == [a["id"]]
@@ -176,13 +176,30 @@ def test_eliminato_il_regno_spariscono_i_suoi_avvisi(client, master):
     from sqlalchemy import delete, func, select
 
     from app.db import SessionLocal
-    from app.models import AvvisoCombinazione, Regno
+    from app.models import AvvisoCombinazione, Regno, Voce
     nuovo = client.post(R, json={"nome": "Terra Effimera"}, headers=master).json()["id"]
     client.post(A, json={"regno_id": nuovo, "testo": "x"}, headers=master)
     with SessionLocal() as db:
         db.execute(delete(Regno).where(Regno.voce_id == nuovo))
+        db.execute(delete(Voce).where(Voce.id == nuovo))
         db.commit()
         assert db.scalar(select(func.count()).select_from(AvvisoCombinazione)) == 0
+
+
+def test_un_avviso_lega_due_voci_qualsiasi(client, master, p1):
+    """D526: non solo una classe e un regno. Una razza e una classe, per esempio."""
+    voci = client.get(A, headers=master).json()["voci"]
+    razza = next(v for v in voci if v["tipo"] == "razza")
+    mago = id_classe("Mago")
+    r = client.post(A, json={"voci": [razza["id"], mago], "testo": "Poco adatta."}, headers=master)
+    assert r.status_code == 201, r.text
+    assert [(v["id"], v["tipo"]) for v in r.json()["voci"]] == [(razza["id"], "razza"), (mago, "classe")]
+    assert r.json()["classe"]["id"] == mago and r.json()["regno"] is None
+    def leggi(*voci):
+        return len(client.get(f"{A}/creazione", params={"voci": list(voci)}, headers=p1).json())
+    assert (leggi(razza["id"]), leggi(mago), leggi(razza["id"], mago)) == (0, 0, 1)
+    for voci in ([], [mago, 999999], [1, 2, 3]):
+        assert client.post(A, json={"voci": voci, "testo": "x"}, headers=master).status_code in (404, 422)
 
 
 def test_gli_avvisi_non_sono_catalogo():

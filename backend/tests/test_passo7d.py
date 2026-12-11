@@ -201,7 +201,7 @@ def test_variant_spell_by_player_miracle_only_master_skill_none(client, master, 
     assert t["autore_tipo"] == "giocatore" and "Applica Veleno" in t["body"]
     ctx = contesto(client, p1, t["id"])  # chi l'ha scritta la rilegge con i nomi
     # D356: lo status resta per id anche per l'editor; il nome è nel riepilogo
-    assert ctx["mech_nomi"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and "Saetta Arcana" in ctx["righe"][1][1]
+    assert ctx["mech"]["effetti"][0]["azione"]["applicazione"]["status_id"] == sid("Veleno") and "Saetta Arcana" in ctx["righe"][1][1]
     assert nodo({"abilita": conosciute(client, master, pid=kid)}, did)["varianti"] == []
     fatta = decidi(client, master, t["id"], "accettata")
     with SessionLocal() as db:
@@ -474,7 +474,7 @@ def test_miracle_damage_without_a_type_takes_the_god_domain(client, master):
         luce = AB.definizione(db, aid)["dominio_id"]
         assert [e["formula"]["tipo"] for e in a.mech["effetti"]] == [TD.rif_voce(luce), "voce:" + str(sfera_id(c, "Ignis")), "magico"]
     d = next(x for x in cat(client, master)["abilita"] if x["id"] == aid)
-    assert d["mech_nomi"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(luce) and d["tipi_danno"] == ["Luce"]  # D368: per id
+    assert d["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(luce) and d["tipi_danno"] == ["Luce"]  # D368: per id
 
 
 def test_sheet_shows_the_power_with_the_bearer_faith(client, master, p1):

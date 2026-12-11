@@ -422,7 +422,7 @@ def bozza(db: Session, p, fonti: Iterable[int] = (), visti: Iterable[int] = (), 
     nome = " + ".join(x["nome"] for x in src)[:120] if len(src) > 1 else src[0]["nome"]
     return {"nome": nome, "descrizione": "\n".join(x["descrizione"] for x in src if x["descrizione"])[:4000],
             "sfere": sfere, "livello_lancio": livello,
-            "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech, per_id=True), "mech_testo": AB.descrivi(tab, mech),
+            "mech": mech, "mech_testo": AB.descrivi(tab, mech),
             "fonti": fonti, "visti": visti, "livello_da_confermare": True,
             "sorgenti": [{k: x[k] for k in ("indice", "tipo", "id", "nome", "livello")} for x in src],
             "parti": parti, "scelte": sc, "fonti_massime": massimo,

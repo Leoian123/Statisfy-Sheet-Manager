@@ -4,7 +4,6 @@
    Pensata per una partita in corso: la bozza sopravvive al cambio di pagina, i campi dell'archivio si salvano da soli
    quando si esce dal campo, niente finestre del browser. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { voc } from "../lib/vocabolari";
 import { Link, useSearchParams } from "react-router-dom";
 import { errorText } from "../api/client";
 import {
@@ -301,7 +300,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
   useEffect(() => { pngApi.schede().then(setNpcs).catch((e) => setErr(errorText(e))); }, []);
   // D496: il luogo per id è un possedimento; senza possedimenti (o senza diritto) il menu resta vuoto
   useEffect(() => { regniApi.possedimenti().then((l) => setPosti(l.map((x) => ({ id: x.id, nome: x.nome })).sort((a, b) => a.nome.localeCompare(b.nome)))).catch(() => setPosti([])); }, []);
-  /** D495: luogo e fiducia a più PNG insieme; tutto o niente. */
+  /** D495: lo stesso luogo a più PNG insieme; tutto o niente. */
   const inBlocco = async (ids: number[], campi: Record<string, unknown>) => {
     let ok = false;
     await fai(() => pngApi.inBlocco(ids, campi), async (r) => {
@@ -372,7 +371,6 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
           { chiave: "luogo", etichetta: "luogo", testo: { segnaposto: "Alba Chiara, Il Gallo Storto" },
             valori: [...new Set((npcs ?? []).map((x) => x.place).filter(Boolean))].sort().map((p) => ({ valore: p, etichetta: p, corpo: p })) },
           ...(posti.length ? [{ chiave: "possedimento_id", etichetta: "vive a", valori: [{ valore: "nessuno", etichetta: "— nessun possedimento", corpo: null }, ...posti.map((x) => ({ valore: String(x.id), etichetta: x.nome, corpo: x.id }))] }] : []),
-          { chiave: "fiducia", etichetta: "fiducia", valori: voc().fiducia.map((f) => ({ valore: f, etichetta: f, corpo: f })) },
         ]} />
       </Win>
       {n && s ? (

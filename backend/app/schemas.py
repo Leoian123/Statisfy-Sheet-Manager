@@ -3,7 +3,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .rules import TRUST_LEVELS
 
 
 # Tetti generici: oltre questi valori i numeri non hanno senso di gioco e gli interi non stanno in SQLite (int64)
@@ -185,7 +184,6 @@ class DeathIn(BaseModel):
     respawn: Literal["checkpoint", "here"] = "checkpoint"
 
 
-Trust = Literal[tuple(TRUST_LEVELS)]  # D524: una fonte, rules.TRUST_LEVELS
 
 
 def _nome_pieno(v: str | None) -> str | None:
@@ -209,9 +207,7 @@ class NpcCreate(BaseModel):
     razza_nome: str | None = Field(None, min_length=1, max_length=120)
     place: str = ""
     role: str = ""
-    trust: Trust = "Neutrale"
-    knows: str = ""
-    debts: str = ""
+    note: str = ""
     last: str = ""
     secret: str = ""
 
@@ -223,9 +219,7 @@ class NpcPatch(BaseModel):
     level: int | None = Field(None, ge=1)
     place: str | None = None
     role: str | None = None
-    trust: Trust | None = None
-    knows: str | None = None
-    debts: str | None = None
+    note: str | None = None
     last: str | None = None
     secret: str | None = None
     possedimento_id: int | None = None  # D496: dove sta; null esplicito = in nessun possedimento

@@ -676,7 +676,7 @@ def npc_compute(d: dict, ctx: dict) -> dict:
 
 def npc_build(d: dict, ctx: dict) -> dict:
     s = _npc(d, ctx)["scheda"]
-    return {"name": s["nome"], "npc": {**s, "knows": txt(d.get("knows")), "debts": txt(d.get("debts")) or "—",
+    return {"name": s["nome"], "npc": {**s, "note": txt(d.get("note")),
                                        "secret": txt((d.get("storia") or {}).get("segreto")) or "—"},
             "summary": f"Lv {s['livello']} · {s['ruolo'].replace('_', ' ')} · {s['razza'].replace('_', ' ')} · {s['luogo']}"}
 

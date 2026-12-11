@@ -26,7 +26,7 @@ import { bozzaConcVuota, erroreConcessioni, righeConcDa } from "../src/lib/titol
 function ab(p: Partial<AbilitaDef> & { id: number; nome: string }): AbilitaDef {
   return {
     tipo: "skill", descrizione: "", stato: "definita", archiviata: false, x_ciclo: null, alias: [], dio_id: null, dio: null,
-    potenza_a: null, potenza_b: null, potenza_c: null, mech: null, mech_nomi: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [],
+    potenza_a: null, potenza_b: null, potenza_c: null, mech: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [],
     flags: [], sfera_id: null, sfera: null, sfera_radice_id: null, deriva_da_id: null, deriva_da: null, rami: 0, categoria_id: null,
     categoria: null, livello_lancio: null, efficacia: null, ...p,
   };
@@ -37,7 +37,7 @@ function sua(p: Partial<AbilitaConosciuta> & { id: number; abilita_id: number; n
     sfere: [], dio: null, sfera: null, deriva_da_id: null, x: 10, grado: 1, pct: 0, cicli_chiusi: 0, usi: 0, acquisita_at: "",
     istanze: 1, istanza_n: 1, grado_abilita: p.grado ?? 1, a_x: false, ciclo_chiuso: false, padroneggiata: false, radice_id: p.id,
     complessivo: null, sfere_ids: [], dio_id: null, livello_lancio: null, efficacia: null,
-    mech: null, mech_nomi: null, mech_testo: "", mech_base: false, varianti: [], specializzazioni: [], ...p,
+    mech: null, mech_testo: "", mech_base: false, varianti: [], specializzazioni: [], ...p,
   };
 }
 
@@ -86,7 +86,7 @@ test("creando un'abilità dalla chiusura del ciclo di «Dardo Arcano» la bozza 
   const senza = corpoNuova({ ...m, vale_usando_id: null });
   assert.equal("vale_usando_id" in senza, true);
   assert.equal(senza.vale_usando_id, null);
-  // un'abilità attiva si usa: non ha una condizione d'uso, e il campo non si manda
+  // un'abilità attiva si usa: il modulo compatto non mostra la condizione d'uso, e il campo non si manda
   assert.equal("vale_usando_id" in corpoNuova({ ...m, tipo: "attiva" }), false);
   // modificatori e comportamenti sono di una passiva
   const riga = righeDa([bozza({ bersaglio_tipo: "costo", statistica_id: null, risorsa_id: 22, tipo: "somma", valore: "-10" })]);
@@ -212,7 +212,7 @@ test("la spiegazione di un numero: una riga che tace per la condizione d'uso dic
 // ---------------------------------------------------------------- la specializzazione concede un'abilità
 
 test("la scheda mostra l'abilità concessa da una specializzazione con la sua provenienza", () => {
-  const spec: Particolarita = { id: 31, tipo: "specializzazione", mech: {}, mech_nomi: {}, mech_testo: "", mech_versione: 1, grado_nascita: 10, ciclo: 1,
+  const spec: Particolarita = { id: 31, tipo: "specializzazione", mech: {}, mech_testo: "", mech_versione: 1, grado_nascita: 10, ciclo: 1,
                                 concessa_da: 1, concessa_da_nome: "Il Narratore", contesto_dio: null, ticket_id: null, abilita_id: 70 };
   const dardo = sua({ id: 4, abilita_id: 50, nome: "Dardo Arcano", tipo: "incantesimo", grado: 10, ciclo_chiuso: true, specializzazioni: [spec] });
   const mano = sua({ id: 9, abilita_id: 70, nome: "Mano ferma", tipo: "passiva", particolarita_id: 31, mech_testo: "Quando colpisci, +5 danni da fuoco.",

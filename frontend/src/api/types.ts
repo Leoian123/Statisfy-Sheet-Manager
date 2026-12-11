@@ -61,7 +61,6 @@ export interface CreateCharacterRequest {
 
 
 export type Campaign = Risposte["Campaign"];
-export type Trust = Risposte["Trust"];
 export type Npc = Risposte["Npc"];
 export type Issue = Risposte["Issue"];
 

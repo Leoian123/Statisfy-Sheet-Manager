@@ -91,7 +91,6 @@ export interface components {
             blocco?: components["schemas"]["AbilitaConosciutaBlocco"] | null;
             /** @description base più varianti */
             mech: components["schemas"]["Mech"] | null;
-            mech_nomi: components["schemas"]["Mech"] | null;
             mech_testo: string;
             mech_base: boolean;
             varianti: components["schemas"]["Particolarita"][];
@@ -145,8 +144,6 @@ export interface components {
             potenza_c: number | null;
             /** @description Com'è salvata: tipi di danno e status sono riferimenti (`fisico`, `voce:12`). */
             mech: components["schemas"]["Mech"] | null;
-            /** @description La stessa con i nomi: è quella che si mostra e che l'editor delle meccaniche modifica. */
-            mech_nomi: components["schemas"]["Mech"] | null;
             mech_testo: string;
             mech_versione: number;
             sfere: components["schemas"]["AbilitaDefSfere"][];
@@ -559,6 +556,7 @@ export interface components {
         };
         AvvisiMaster: {
             avvisi: components["schemas"]["AvvisoMaster"][];
+            voci: components["schemas"]["AvvisiMasterVoci"][];
             classi: components["schemas"]["AvvisiMasterClassi"][];
             regni: components["schemas"]["AvvisiMasterRegni"][];
         };
@@ -572,6 +570,12 @@ export interface components {
             nome: string;
             accesso: components["schemas"]["AccessoRegno"];
         };
+        AvvisiMasterVoci: {
+            id: number;
+            nome: string;
+            tipo: string;
+            tipo_nome: string;
+        };
         Avviso: {
             tipo: components["schemas"]["TipoAvviso"];
             evidente: boolean;
@@ -583,8 +587,10 @@ export interface components {
         };
         AvvisoCombinazione: {
             id: number;
-            classe: components["schemas"]["VoceBreve"] | null;
-            regno: components["schemas"]["VoceBreve"] | null;
+            /** @description D526: le voci che l'avviso lega, una o due. */
+            voci: components["schemas"]["VoceDiAvviso"][];
+            classe: components["schemas"]["VoceDiAvviso"] | null;
+            regno: components["schemas"]["VoceDiAvviso"] | null;
             testo: string;
         };
         AvvisoEvento: {
@@ -640,14 +646,11 @@ export interface components {
         };
         AvvisoMaster: {
             id: number;
-            classe: components["schemas"]["AvvisoMasterClasse"] | null;
-            regno: components["schemas"]["AvvisoMasterClasse"] | null;
+            /** @description D526: le voci che l'avviso lega, una o due. */
+            voci: components["schemas"]["VoceDiAvviso"][];
+            classe: components["schemas"]["VoceDiAvviso"] | null;
+            regno: components["schemas"]["VoceDiAvviso"] | null;
             testo: string;
-        };
-        AvvisoMasterClasse: {
-            id: number;
-            nome: string;
-            archiviato: boolean;
         };
         AvvisoRegno: {
             /** @enum {string} */
@@ -964,8 +967,6 @@ export interface components {
             livello_lancio: number | null;
             livello_da_confermare: boolean;
             mech_testo?: string;
-            /** @description La meccanica nella forma dell'editor (ogni voce per riferimento, D368). */
-            mech_nomi?: components["schemas"]["Mech"];
             /** @description D446: le fonti (in ordine), le parti con le opzioni, le scelte che valgono, quante fonti si fondono al massimo. */
             sorgenti?: components["schemas"]["BozzaImprovvisataSorgenti"][];
             parti?: components["schemas"]["ParteFusione"][];
@@ -2005,7 +2006,7 @@ export interface components {
             /** @description "" oppure perché oggi la richiesta non si potrebbe eseguire */
             avviso: string;
             /** @description la meccanica del contenuto con i nomi, da mostrare e da rimandare modificata */
-            mech_nomi?: components["schemas"]["Mech"] | components["schemas"]["Aggiunta"] | null;
+            mech?: components["schemas"]["Mech"] | components["schemas"]["Aggiunta"] | null;
             mech_testo?: string;
             /** @description il testo della meccanica è già fra le righe: non va ripetuto (lo dice il server, non l'etichetta di una riga) */
             mech_nelle_righe?: boolean;
@@ -3230,7 +3231,6 @@ export interface components {
                 [key: string]: string;
             };
             title_effects: string[];
-            trust: string[];
             sizes: components["schemas"]["ForgeMetaSizes"][];
             environments: string[];
             difficulty: components["schemas"]["ForgeMetaDifficulty"][];
@@ -3251,7 +3251,6 @@ export interface components {
             ley_lines: components["schemas"]["ForgeMetaLeyLines"][];
             gods: components["schemas"]["God"][];
             natures: components["schemas"]["ForgeMetaNatures"][];
-            favor: components["schemas"]["ForgeMetaFavor"][];
             against: components["schemas"]["ForgeMetaAgainst"][];
             spell_max_level: number;
             /** @description D461: i numeri delle regole della magia che i testi d'aiuto della Forgia citano */
@@ -3301,10 +3300,6 @@ export interface components {
             up: number;
             same: number;
             down: number;
-        };
-        ForgeMetaFavor: {
-            v: number;
-            name: string;
         };
         ForgeMetaKinds: {
             key: components["schemas"]["ForgeKind"];
@@ -4694,9 +4689,8 @@ export interface components {
             /** @description D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»). */
             alias?: components["schemas"]["Breve"][];
             role: string;
-            trust: components["schemas"]["Trust"];
-            knows: string;
-            debts: string;
+            /** @description D536: le note del Master. */
+            note: string;
             last: string;
             secret: string;
             history: components["schemas"]["NpcHistory"][];
@@ -5228,7 +5222,6 @@ export interface components {
             tipo: "variante" | "specializzazione";
             /** @description Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare modificata. Vuota per una specializzazione. */
             mech: components["schemas"]["Aggiunta"];
-            mech_nomi: components["schemas"]["Aggiunta"];
             mech_testo: string;
             mech_versione: number;
             grado_nascita: number;
@@ -7001,6 +6994,8 @@ export interface components {
         /** @enum {string} */
         Side: "alleati" | "nemici";
         SlotDef: {
+            /** @description La voce del catalogo (D534). */
+            id: number;
             key: components["schemas"]["SlotKey"];
             label: string;
             /** @enum {string} */
@@ -7786,7 +7781,6 @@ export interface components {
             concessioni: components["schemas"]["Concessione"][];
         };
         Tono: string;
-        Trust: string;
         UnitaTempo: {
             chiave: string;
             uno: string;
@@ -8019,12 +8013,10 @@ export interface components {
             };
             tipi_abilita: components["schemas"]["VocabolariTipiAbilita"][];
             tipi_richiesta_abilita: string[];
-            fiducia: string[];
             organizzazioni: components["schemas"]["VocabolariOrganizzazioni"];
             comportamenti: components["schemas"]["VocabolariComportamenti"];
             /** @description le origini dei punti di una statistica, in ordine (i nomi in `RulesConfig.sources`) */
             fonti_punti: string[];
-            slot: string[];
             diario: components["schemas"]["VocabolariDiario"];
             /** @description per ogni grado di maestria da 0 a 10, la chiave della rarità del suo colore */
             rarita_del_grado: string[];
@@ -8241,11 +8233,6 @@ export interface components {
             zona: string;
             nome?: string | null;
         };
-        VoceBreve: {
-            id: number;
-            nome: string;
-            archiviato: boolean;
-        };
         VoceCalendario: {
             chiave: string;
             ora: number;
@@ -8267,6 +8254,12 @@ export interface components {
         VoceCalendarioDato: {
             tipo: string;
             id: number;
+        };
+        VoceDiAvviso: {
+            id: number;
+            nome: string;
+            archiviato: boolean;
+            tipo: string;
         };
         /** @description Scelta 3910: le voci del catalogo per allegati e ricompense, con ciò che il loro tipo dichiara. */
         VoceEditor: {
@@ -8392,6 +8385,8 @@ export interface components {
                 [key: string]: number;
             };
             attivi: number[];
+            /** @description D395: quanto dell'incantesimo va dopo il backlash (fra 0 e 1). */
+            lancio?: number;
             scarto_fattore?: number;
         };
         /** @description La password provvisoria arriva una sola volta: il server conserva solo l'hash. */

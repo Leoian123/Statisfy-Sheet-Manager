@@ -9,7 +9,7 @@ const P = "/avvisi-combinazione";
 
 export type AvvisoMaster = Risposte["AvvisoMaster"];
 export type AvvisiMaster = Risposte["AvvisiMaster"];
-export interface AvvisoCorpo { classe_id?: number | null; regno_id?: number | null; testo?: string }
+export interface AvvisoCorpo { voci?: number[]; testo?: string }
 
 export const avvisiApi = {
   /** Gli avvisi che valgono per le scelte fatte creando un PG (una voce non scelta: non indicarla). */

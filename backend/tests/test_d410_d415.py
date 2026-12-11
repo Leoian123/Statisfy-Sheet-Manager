@@ -109,7 +109,7 @@ def test_le_rarita_sono_un_catalogo_e_le_colonne_lo_indicano(client, master):
     with SessionLocal() as db:
         assert [r.chiave for r in db.scalars(select(Rarita).order_by(Rarita.ordine))] == list(rules.rarita_chiavi())
         v = catalogo.crea(db, "talento", "Talento arcano", stato="definita")
-        db.add(Talento(voce_id=v.id, rarita_id=9))  # non c'è ancora (D464: per id)
+        db.add(Talento(voce_id=v.id, rarita_id=v.id))  # non è una rarità (D464: per id)
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()
@@ -132,7 +132,7 @@ def test_le_rarita_sono_un_catalogo_e_le_colonne_lo_indicano(client, master):
 
 def test_il_seed_di_un_db_nuovo_coincide_con_il_file_del_seme(client):
     file = quadro.file_del_seme()
-    assert set(file) >= {"formato", "versione", "voci", "combinazioni_status", "regole", "rarita", "derivate"}
+    assert set(file) >= {"formato", "versione", "voci", "combinazioni_status", "regole", "derivate"}
     with SessionLocal() as db:
         esportato = catalogo_json.esporta(db)
     assert catalogo_json.uguali(esportato, file), "app/seme/catalogo.json non è aggiornato: python -m scripts.seme_json"
@@ -153,8 +153,7 @@ def test_revisione_0101_avanti_e_indietro(client, master, caplog):
     """Indietro: tornano i CHECK delle otto rarità (una rarità nuova diventa vuota, con un avviso), si tolgono
     `rarita`, `derivata` e le regole nuove. Avanti di nuovo: il seme non nasce due volte."""
     with SessionLocal() as db:
-        db.add(Rarita(chiave="arcano", nome="Arcano", ordine=9, arma_base_min=1, arma_base_max=2, molt_creatura=1))
-        db.flush()
+        rarita.imposta(db, "arcano", {"nome": "Arcano", "ordine": 9, "arma_base_min": 1, "arma_base_max": 2, "molt_creatura": 1})
         v = catalogo.crea(db, "talento", "Talento arcano", stato="definita")
         db.add(Talento(voce_id=v.id, rarita_id=db.scalar(select(Rarita.id).where(Rarita.chiave == "arcano"))))
         db.commit()

@@ -117,7 +117,7 @@ def ricevuta(db: Session, p: Portatore, *, concessione_id: int | None, abilita_i
         punti = regole.valore(db, "insight_punti")
         es = PA.insight_su(db, r, g, punti)
         verso, maturati_a = "ricevuto", g
-    ins = Insight(portatore_id=p.portatore_id, istanza_id=r.id, abilita_id=abilita_id, concessione_id=concessione_id,
+    ins = Insight(istanza_id=r.id, concessione_id=concessione_id,
                   grado_concesso=g, punti=punti, grado_prima=prima[0], pct_prima=prima[1],
                   grado_dopo=es.grado, pct_dopo=es.pct, stato="applicato", verso=verso, istanza_nata=nata,
                   creato_at=_ora())

@@ -117,7 +117,6 @@ class BozzaImprovvisata(Forma):
     livello_lancio: int | None
     livello_da_confermare: bool
     mech_testo: str = forse()
-    mech_nomi: Mech = forse("La meccanica nella forma dell'editor (ogni voce per riferimento, D368).")
     sorgenti: list[BozzaImprovvisataSorgenti] = forse("D446: le fonti (in ordine), le parti con le opzioni, le "
                                                       "scelte che valgono, quante fonti si fondono al massimo.")
     parti: list[ParteFusione] = forse()

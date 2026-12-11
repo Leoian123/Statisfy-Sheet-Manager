@@ -547,3 +547,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D531 | Il turno, la morte e le organizzazioni del giocatore | [game design](DECISIONI_GAME_DESIGN.md) |
 | D532 | Gli usi al giorno e «Nuovo scontro» | [game design](DECISIONI_GAME_DESIGN.md) |
 | D533 | I riferimenti tipati e il tempo: i temi T3 e T7 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
+| D534 | Un concetto, un posto: i temi T5 e T6 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
+| D536 | La fiducia dei PNG è una nota del Master | [game design](DECISIONI_GAME_DESIGN.md) |

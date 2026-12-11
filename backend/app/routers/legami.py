@@ -691,7 +691,7 @@ def nuovo_png(data: PngIn, user: User = Depends(current_user), db: Session = Dep
         raise HTTPException(403, "Solo il Master crea PNG.")
     if not data.nome:
         raise HTTPException(422, "Dai un nome al PNG.")
-    n = Npc(name=data.nome, role=data.ruolo, place=data.luogo, knows=data.nota, history=[])
+    n = Npc(name=data.nome, role=data.ruolo, place=data.luogo, note=data.nota, history=[])
     db.add(n)
     db.commit()
     return nodo(Ctx(db), f"png:{n.id}", None)
@@ -764,7 +764,7 @@ def persona_in_png(pid: int, user: User = Depends(current_user), db: Session = D
     p = persona_mia(db, user, pid)
     if p.npc_id is not None and db.get(Npc, p.npc_id) is not None:
         raise HTTPException(409, "Questa persona è già collegata a un PNG.")
-    n = Npc(name=p.nome[:100], knows=p.nota, history=[])
+    n = Npc(name=p.nome[:100], note=p.nota, history=[])
     db.add(n)
     db.flush()
     p.npc_id = n.id

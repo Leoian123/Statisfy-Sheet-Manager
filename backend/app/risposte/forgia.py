@@ -123,11 +123,6 @@ class ForgeMetaNatures(Forma):
     base: tuple[float, float] = forse()
 
 
-class ForgeMetaFavor(Forma):
-    v: int
-    name: str
-
-
 class ForgeMetaAgainst(Forma):
     key: str
     name: str
@@ -241,7 +236,6 @@ class ForgeMeta(Forma):
     title_acq: dict[str, str]
     title_examples: dict[str, str]
     title_effects: list[str]
-    trust: list[str]
     sizes: list[ForgeMetaSizes]
     environments: list[str]
     difficulty: list[ForgeMetaDifficulty]
@@ -258,7 +252,6 @@ class ForgeMeta(Forma):
     ley_lines: list[ForgeMetaLeyLines]
     gods: list[God]
     natures: list[ForgeMetaNatures]
-    favor: list[ForgeMetaFavor]
     against: list[ForgeMetaAgainst]
     spell_max_level: int
     magia_regole: ForgeMetaMagiaRegole = forse("D461: i numeri delle regole della magia che i testi d'aiuto della "

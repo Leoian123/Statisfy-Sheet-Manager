@@ -80,8 +80,8 @@ export const pngApi = {
   /** D496: PNG, persone segnaposto, legami e membri in una richiesta; tutto o niente; `prova` non salva. */
   creaInBlocco: (corpo: Record<string, unknown>) => request<CreaInBloccoEsito>("POST", "/png/in-blocco", corpo),
   vocabolario: () => request<Vocabolario>("GET", "/png/in-blocco/vocabolario"),
-  /** D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. */
-  inBlocco: (ids: number[], campi: { luogo?: string; fiducia?: string; possedimento_id?: number | null }) => request<Risposte["PngSchedeInBloccoModificaEsito"]>("PATCH", "/png/schede/in-blocco", { ids, campi }),
+  /** D495: lo stesso luogo a più PNG; tutto o niente. */
+  inBlocco: (ids: number[], campi: { luogo?: string; possedimento_id?: number | null }) => request<Risposte["PngSchedeInBloccoModificaEsito"]>("PATCH", "/png/schede/in-blocco", { ids, campi }),
   ritocca: (id: number, campi: Record<string, unknown>, extra: { nome?: string; livello?: number; possedimento_id?: number | null } = {}) =>
     request<Risposte["PngSchedeModificaEsito"]>("PATCH", `/png/schede/${id}`, { campi, ...extra }),
   /** D508: dove si trova adesso (un possedimento, o null), separato da «Vive a». */

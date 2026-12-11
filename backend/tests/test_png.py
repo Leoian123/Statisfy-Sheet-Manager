@@ -189,7 +189,7 @@ def test_da_bozza_scritto_a_mano_vince(mondo):
 
 def test_wizard_forgia_usa_il_motore_dei_preset(client, master):
     bozza = {"ruolo": "fabbro", "eta": "adulto", "razza": "umano", "zona": "alba-chiara", "ritocchi": ["ex soldato"],
-             "seme": 8, "nome": "", "livello": "", "campi": {}, "storia": {}, "knows": "Niente", "debts": ""}
+             "seme": 8, "nome": "", "livello": "", "campi": {}, "storia": {}, "note": "Niente"}
     pv = client.post("/api/forge/preview", headers=master, json={"kind": "npcs", "draft": bozza}).json()
     assert pv["first_bad"] == 2 and "contraddizione" in pv["steps"][2]
     assert pv["computed"]["scheda"]["ruolo"] == "fabbro" and pv["computed"]["combattimento"]["combatte"]
@@ -198,7 +198,7 @@ def test_wizard_forgia_usa_il_motore_dei_preset(client, master):
     assert r.status_code == 201, r.text
     nid = r.json()["entry"]["npc_id"]
     n = next(x for x in client.get("/api/npcs", headers=master).json() if x["id"] == nid)
-    assert n["dettaglio"] == "completa" and n["scheda"]["provenienza"]["seme"] == 8 and n["knows"] == "Niente"
+    assert n["dettaglio"] == "completa" and n["scheda"]["provenienza"]["seme"] == 8 and n["note"] == "Niente"
     assert client.get(f"/api/png/schede/{nid}/combattimento", headers=master).json()["combatte"]
     goblin = {**bozza, "razza": "goblin", "ritocchi": []}   # senza motivo la variante dice di no
     pv = client.post("/api/forge/preview", headers=master, json={"kind": "npcs", "draft": goblin}).json()

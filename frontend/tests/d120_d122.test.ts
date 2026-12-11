@@ -42,7 +42,7 @@ test("D121: «Crea una simile» parte da un'abilità esistente, con comportament
   const base = moduloDi({
     id: 1, nome: "Resistenza al Fuoco", tipo: "passiva", descrizione: "", stato: "definita", archiviata: false, x_ciclo: null,
     alias: [], flags: ["resistenza"], dio_id: null, dio: null, potenza_a: null, potenza_b: null, potenza_c: null, mech: null,
-    mech_nomi: null, mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [], sfera_id: null, sfera: null, sfera_radice_id: null,
+    mech_testo: "", mech_versione: 1, sfere: [], tipi_danno: [], sfera_id: null, sfera: null, sfera_radice_id: null,
     deriva_da_id: null, deriva_da: null, rami: 0, categoria_id: null, categoria: null, livello_lancio: null, efficacia: null,
     dati: { resistenza: [{ tipo_danno: "voce:7", nome: "Ignis" }] }, aggiunte: [{ status_id: 1, aggiunge_status_id: 2, valore: 30 }],
   });

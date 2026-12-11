@@ -1,14 +1,13 @@
 """**Gli avvisi per le combinazioni poco adatte** (D490, revisione 0113; scelte tecniche 5740–5759). Il solo modulo che
 legge e scrive la tabella `avviso_combinazione`; le rotte stanno in `routers/avvisi_combinazione.py`.
 
-Un avviso lega una combinazione di voci per id (per ora una classe e un regno; ciascuna delle due può mancare,
-«qualunque», ma non entrambe) a un testo scritto dal Master. Nella creazione guidata gli avvisi che valgono per le
+Un avviso lega una o due voci qualsiasi del catalogo, per id (D526: per esempio una classe e un regno), a un testo
+scritto dal Master. Nella creazione guidata gli avvisi che valgono per le
 scelte fatte compaiono prima della conferma: **un avviso non vieta**. Il Master li crea, li modifica e li toglie con le
 loro rotte, che sono anche il contratto per il modello linguistico che verrà (D14, D490).
 
-**Quando vale** (`per_creazione`): ogni voce che l'avviso indica coincide con quella scelta; una voce che l'avviso non
-indica vale per qualunque scelta. Una voce non ancora scelta non coincide con nessuna: finché il regno non è scelto,
-gli avvisi che indicano un regno non compaiono.
+**Quando vale** (`per_creazione`): ogni voce che l'avviso indica è fra quelle scelte. Una voce non ancora scelta non
+c'è: finché il regno non è scelto, gli avvisi che indicano un regno non compaiono.
 
 Non è il modulo `app/avvisi.py`, che apre gli avvisi di sistema per il Master (richieste di tipo `avviso`).
 """
@@ -17,9 +16,10 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from . import catalogo
 from . import organizzazioni as OR
 from .accesso import per_id
-from .models import AvvisoCombinazione, Classe, Regno
+from .models import AvvisoCombinazione, Classe, Regno, Voce
 
 TESTO_MAX = 1000
 
@@ -57,9 +57,22 @@ def _regno(db: Session, rid) -> int | None:
     return r.voce_id
 
 
-def _combinazione(classe_id, regno_id) -> None:
-    if classe_id is None and regno_id is None:
-        raise AvvisoNonValido("Un avviso indica almeno una classe o un regno.")
+def _combinazione(db: Session, voci) -> list[int]:
+    """Una o due voci del catalogo, diverse (D526)."""
+    ids = list(dict.fromkeys(i for i in voci if i is not None))
+    if not 1 <= len(ids) <= 2:
+        raise AvvisoNonValido("Un avviso indica una o due voci del catalogo.")
+    if any(per_id(db, Voce, i) is None for i in ids):
+        raise AvvisoNonValido("Voce non trovata.")
+    return ids
+
+
+def _di_tipo(db: Session, a: AvvisoCombinazione, tipo: str) -> Voce | None:
+    return next((v for v in _voci(db, a) if v.tipo == tipo), None)
+
+
+def _voci(db: Session, a: AvvisoCombinazione) -> list[Voce]:
+    return [db.get(Voce, i) for i in (a.voce_id, a.altra_id) if i is not None]
 
 
 def avviso(db: Session, aid) -> AvvisoCombinazione:
@@ -69,22 +82,28 @@ def avviso(db: Session, aid) -> AvvisoCombinazione:
     return a
 
 
-def crea(db: Session, *, testo, classe_id=None, regno_id=None) -> AvvisoCombinazione:
-    k, r = _classe(db, classe_id), _regno(db, regno_id)
-    _combinazione(k, r)
-    a = AvvisoCombinazione(classe_id=k, regno_id=r, testo=_testo(testo))
+def crea(db: Session, *, testo, voci=None, classe_id=None, regno_id=None) -> AvvisoCombinazione:
+    """`voci` = gli id delle voci, oppure una classe e un regno nei loro campi."""
+    ids = _combinazione(db, voci if voci is not None else [_classe(db, classe_id), _regno(db, regno_id)])
+    a = AvvisoCombinazione(voce_id=ids[0], altra_id=ids[1] if len(ids) > 1 else None, testo=_testo(testo))
     db.add(a)
     db.flush()
     return a
 
 
 def modifica(db: Session, aid, **campi) -> AvvisoCombinazione:
-    """Solo i campi indicati; `classe_id` o `regno_id` null = qualunque (non entrambi)."""
+    """Solo i campi indicati: `voci` riscrive la combinazione; `classe_id` o `regno_id` cambia (null: toglie) la
+    classe o il regno dell'avviso."""
     a = avviso(db, aid)
-    k = _classe(db, campi["classe_id"]) if "classe_id" in campi else a.classe_id
-    r = _regno(db, campi["regno_id"]) if "regno_id" in campi else a.regno_id
-    _combinazione(k, r)
-    a.classe_id, a.regno_id = k, r
+    ids = [a.voce_id, a.altra_id]
+    if campi.get("voci") is not None:
+        ids = campi["voci"]
+    for campo, tipo, leggi in (("classe_id", "classe", _classe), ("regno_id", "regno", _regno)):
+        if campo in campi:
+            di_prima = _di_tipo(db, a, tipo)
+            ids = [i for i in ids if di_prima is None or i != di_prima.id] + [leggi(db, campi[campo])]
+    ids = _combinazione(db, ids)
+    a.voce_id, a.altra_id = ids[0], ids[1] if len(ids) > 1 else None
     if "testo" in campi:
         a.testo = _testo(campi["testo"])
     db.flush()
@@ -96,47 +115,44 @@ def togli(db: Session, aid) -> None:
     db.flush()
 
 
-def _breve(db: Session, modello, vid) -> dict | None:
-    if vid is None:
-        return None
-    x = db.get(modello, vid)
-    return {"id": vid, "nome": x.voce.nome, "archiviato": x.voce.stato == "archiviata"} if x is not None else None
+def _breve(v: Voce | None) -> dict | None:
+    return {"id": v.id, "nome": v.nome, "tipo": v.tipo, "archiviato": v.stato == "archiviata"} if v is not None else None
 
 
 def api(db: Session, a: AvvisoCombinazione) -> dict:
-    """{id, classe: {id, nome, archiviato} | null (qualunque), regno: idem, testo}."""
-    return {"id": a.id, "classe": _breve(db, Classe, a.classe_id), "regno": _breve(db, Regno, a.regno_id),
-            "testo": a.testo}
+    """{id, voci: [{id, nome, tipo, archiviato}], classe e regno (la voce di quel tipo, o null), testo}."""
+    return {"id": a.id, "voci": [_breve(v) for v in _voci(db, a)], "classe": _breve(_di_tipo(db, a, "classe")),
+            "regno": _breve(_di_tipo(db, a, "regno")), "testo": a.testo}
 
 
 def elenco(db: Session, *, classe_id: int | None = None, regno_id: int | None = None) -> list[dict]:
-    """Tutti gli avvisi (per il Master), filtrabili: con `classe_id` quelli che indicano quella classe, con
-    `regno_id` quelli che indicano quel regno. Per id (l'ordine in cui sono stati scritti)."""
+    """Tutti gli avvisi (per il Master), filtrabili per la voce che indicano. Per id (l'ordine in cui sono nati)."""
     q = select(AvvisoCombinazione)
-    if classe_id is not None:
-        q = q.where(AvvisoCombinazione.classe_id == classe_id)
-    if regno_id is not None:
-        q = q.where(AvvisoCombinazione.regno_id == regno_id)
+    for i in (classe_id, regno_id):
+        if i is not None:
+            q = q.where(or_(AvvisoCombinazione.voce_id == i, AvvisoCombinazione.altra_id == i))
     return [api(db, a) for a in db.scalars(q.order_by(AvvisoCombinazione.id))]
 
 
 def opzioni(db: Session) -> dict:
-    """Le classi e i regni fra cui il Master sceglie scrivendo un avviso (non archiviati), per nome."""
+    """Le voci fra cui il Master sceglie scrivendo un avviso (non archiviate), per nome; a parte le classi e i regni."""
     from . import regni  # import locale: gli elenchi dei regni stanno là
     classi = sorted((k for k in db.scalars(select(Classe)) if k.voce.stato != "archiviata"),
                     key=lambda k: k.voce.nome_norm)
-    return {"classi": [{"id": k.voce_id, "nome": k.voce.nome, "scelta_creazione": bool(k.scelta_creazione)}
+    voci = db.scalars(select(Voce).where(Voce.stato != "archiviata", Voce.tipo != "regno").order_by(Voce.nome_norm, Voce.id))
+    elenco_regni = [r.voce for r in regni.tutti(db, archiviati=False)]
+    return {"voci": [{"id": v.id, "nome": v.nome, "tipo": v.tipo, "tipo_nome": catalogo.NOMI_TIPI_VOCE.get(v.tipo, v.tipo)}
+                     for v in sorted([*voci, *elenco_regni], key=lambda v: (v.nome_norm, v.id))],
+            "classi": [{"id": k.voce_id, "nome": k.voce.nome, "scelta_creazione": bool(k.scelta_creazione)}
                        for k in classi],
             "regni": [{"id": r.voce_id, "nome": r.voce.nome, "accesso": r.accesso}
                       for r in regni.tutti(db, archiviati=False)]}
 
 
-def per_creazione(db: Session, *, classe_id: int | None, regno_id: int | None) -> list[dict]:
-    """D490: gli avvisi che valgono per le scelte fatte creando un PG ({id, testo, classe, regno}). Vale un avviso
-    le cui voci indicate coincidono tutte con quelle scelte; una voce non scelta non coincide con nessuna."""
+def per_creazione(db: Session, scelte) -> list[dict]:
+    """D490: gli avvisi che valgono per le voci `scelte` creando un PG: quelli che non indicano altro."""
+    ids = {i for i in scelte if i is not None}
     q = select(AvvisoCombinazione).where(
-        or_(AvvisoCombinazione.classe_id.is_(None), AvvisoCombinazione.classe_id == classe_id)
-        if classe_id is not None else AvvisoCombinazione.classe_id.is_(None),
-        or_(AvvisoCombinazione.regno_id.is_(None), AvvisoCombinazione.regno_id == regno_id)
-        if regno_id is not None else AvvisoCombinazione.regno_id.is_(None))
+        AvvisoCombinazione.voce_id.in_(ids),
+        or_(AvvisoCombinazione.altra_id.is_(None), AvvisoCombinazione.altra_id.in_(ids)))
     return [api(db, a) for a in db.scalars(q.order_by(AvvisoCombinazione.id))]

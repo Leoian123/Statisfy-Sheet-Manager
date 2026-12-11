@@ -554,11 +554,11 @@ Un PG non suo è 404 per il giocatore; una definizione non valida è 422.
   `PATCH /api/campaign/quests/{id}` non ci sono più (D244, revisione 0060): vedi «Missioni».
 - `POST /api/campaign/session` `{presenti?: [pg_id]}` → campagna con `session`+1; la sessione nuova comincia all'ora di
   gioco di adesso (D389). D406: senza `presenti` restano al tavolo i PG della sessione di prima.
-- `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (trust, campi testuali)
+- `GET /api/npcs` → `Npc[]`; `POST /api/npcs`; `PATCH /api/npcs/{id}` (campi testuali, fra cui `note`: le note del Master, D536)
   Passo 11: `POST` accetta `razza_id` oppure `razza_nome` (creazione al volo); `race` non si scrive più (422 in `POST` e
   `PATCH`). In `Npc`: `race` = il nome della razza del catalogo ("" se non ne ha), `razza: {id, nome} | null`. D107: `race_vecchia` non c'è più.
 - `POST /api/npcs/{id}/interactions` `{text}` → `Npc` (aggiunge a `history` `{session, text, at}` e aggiorna `last` = "Sessione N — text")
-  `Npc = {id, name, level, race, place, role, trust: "Scarso"|"Neutrale"|"Buono"|"Eccellente", knows, debts, last, secret, history: {session, text, at}[], dettaglio: "comparsa"|"scheda"|"completa", scheda: Scheda|null}`
+  `Npc = {id, name, level, race, place, role, note, last, secret, history: {session, text, at}[], dettaglio: "comparsa"|"scheda"|"completa", scheda: Scheda|null}`
   `scheda` è `null` per i PNG scritti a mano prima della sezione PNG; vedi sotto.
 - `GET /api/issues` → `{id, title, text, sev: "bad"|"warn", resolved: bool, decision: str|null}[]`; `PATCH /api/issues/{id}` `{resolved?, decision?}`
 
@@ -2873,7 +2873,7 @@ Solo il Master:
 - Lo stesso per gli altri elenchi del Master (D495, `app/in_blocco.py`; tutto o niente, «Nessuna riga è cambiata.
   Riga n di N: …»): `PATCH /api/catalogo/in-blocco` `{ids (id delle voci, di qualunque tipo), campi: {archiviata:
   bool}}` → `{cambiati, nomi, testo}`, con le regole di ogni tipo (le statistiche e le risorse di sistema e il calendario
-  principale non si archiviano); `PATCH /api/png/schede/in-blocco` `{ids, campi: {luogo?, fiducia?, possedimento_id?}}` (il luogo si
+  principale non si archiviano); `PATCH /api/png/schede/in-blocco` `{ids, campi: {luogo?, possedimento_id?}}` (il luogo si
   scrive nella scheda, come salvandola) → `{cambiati, nomi, testo}`; `PATCH /api/organizzazioni/{oid}/membri/in-blocco`
   `{membri: [{tipo, id}], rango_id}` → l'organizzazione con `in_blocco = {cambiati, nomi, testo, evento_id}` e un
   evento nella sua storia. Il catalogo e l'archivio dei PNG non hanno una storia: nessun evento.

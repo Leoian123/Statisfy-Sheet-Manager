@@ -4,7 +4,7 @@ import { api, errorText } from "../api/client";
 import { calendarioApi } from "../api/calendario";
 import { razzeApi, type Quale, type RazzaScelta } from "../api/classi";
 import { insightApi, type Regola } from "../api/pgAbilita";
-import type { Campaign, Issue, Npc, Trust } from "../api/types";
+import type { Campaign, Issue, Npc } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { Bar } from "../components/Bar";
 import { Bilanciamento, NumeriRegole } from "../components/Bilanciamento";
@@ -24,8 +24,6 @@ import { powerRankFor } from "../lib/format";
 import { useBusy } from "../lib/useCharacter";
 import { PvpChip } from "./Scheda";
 
-const TRUST: Record<Trust, string> = { Scarso: "bad", Neutrale: "muted", Buono: "good", Eccellente: "gold" };
-const TRUST_LEVELS = Object.keys(TRUST) as Trust[];
 
 export function Master() {
   const { chars, refreshChars } = useAppData();
@@ -314,14 +312,14 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
   const statoPng = (x: Npc) => (x.scheda ? Object.values(x.scheda.stato ?? {})[0] : undefined);
   const chipPng = (x: Npc) => {
     const st = statoPng(x);
-    if (!x.scheda) return <span className={`chip ${TRUST[x.trust] || "muted"}`}>{x.trust}</span>;
+    if (!x.scheda) return null;
     if (st && !st.vivo) return <span className="chip bad">morto</span>;
     return <span className="chip violet" title="Affinità (Status Sociale §3)">affinità {st ? (st.affinita > 0 ? `+${st.affinita}` : st.affinita) : "—"}</span>;
   };
-  async function setTrust(t: Trust) {
-    if (!sel) return;
-    const res = await run(() => api.patchNpc(sel.id, { trust: t }));
-    if (res) { replace(res); toast("PNG", [`Fiducia di ${res.name}: ${res.trust}.`]); }
+  async function salvaNota(note: string) {
+    if (!sel || note === sel.note) return;
+    const res = await run(() => api.patchNpc(sel.id, { note }));
+    if (res) { replace(res); toast("PNG", [`Note di ${res.name} salvate.`]); }
   }
   async function saveLog() {
     if (!sel) return;
@@ -349,7 +347,7 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
             <div className="ms-detail" aria-live="polite" ref={detail}>
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <span className="ms-pc-name">{sel.name}</span>
-                {sel.scheda ? chipPng(sel) : <span className={`chip ${TRUST[sel.trust] || "muted"}`}>Fiducia: {sel.trust}</span>}
+                {chipPng(sel)}
               </div>
               {sel.scheda && <p className="small">Nato dai preset ({sel.dettaglio}): sette campi, affinità, morte, combattimento e ritratto si gestiscono in{" "}
                 <Link to={`/master/png?tab=archivio&id=${sel.id}`}>Mondo → PNG → Archivio</Link>.</p>}
@@ -364,14 +362,11 @@ function NpcsWin({ npcs, setNpcs, session }: { npcs: Npc[]; setNpcs: (n: Npc[]) 
               <RazzaPng key={sel.id} npc={sel} onChange={replace} />
               <DevozioniPng key={`d${sel.id}`} npc={sel} onChange={replace} />
               <TitoliClassiPng key={`tk${sel.id}`} npc={sel} onChange={replace} />
-              {!sel.scheda && <div className="field">
-                <label className="label" htmlFor="ms-npc-trust">Fiducia verso il gruppo</label>
-                <select className="input" id="ms-npc-trust" value={sel.trust} disabled={busy} onChange={(e) => setTrust(e.target.value as Trust)}>
-                  {TRUST_LEVELS.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>}
-              <div className="ms-block"><span className="label">Cosa sa dei PG</span><p>{sel.knows || "—"}</p></div>
-              <div className="ms-block"><span className="label">Debiti e favori</span><p>{sel.debts || "—"}</p></div>
+              <div className="field">
+                <label className="label" htmlFor="ms-npc-note">Note (solo Master)</label>
+                <textarea className="input" id="ms-npc-note" key={`n${sel.id}`} rows={4} disabled={busy} defaultValue={sel.note}
+                  placeholder="Fiducia, debiti, che cosa sa dei PG…" onBlur={(e) => salvaNota(e.target.value)} />
+              </div>
               <div className="ms-block"><span className="label">Ultima interazione</span><p>{sel.last || "—"}</p></div>
               <div className="ms-secret"><span className="label">Segreto (solo Master)</span><p>{sel.secret || "—"}</p></div>
               {logOpen ? (

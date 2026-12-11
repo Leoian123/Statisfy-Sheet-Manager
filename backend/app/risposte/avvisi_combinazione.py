@@ -5,15 +5,8 @@ from .base import Forma
 from .partenza import AccessoRegno, AvvisoCombinazione
 
 
-class AvvisoMasterClasse(Forma):
-    id: int
-    nome: str
-    archiviato: bool
-
-
 class AvvisoMaster(AvvisoCombinazione):
-    classe: AvvisoMasterClasse | None
-    regno: AvvisoMasterClasse | None
+    pass
 
 
 class AvvisiMasterClassi(Forma):
@@ -28,7 +21,15 @@ class AvvisiMasterRegni(Forma):
     accesso: AccessoRegno
 
 
+class AvvisiMasterVoci(Forma):
+    id: int
+    nome: str
+    tipo: str
+    tipo_nome: str
+
+
 class AvvisiMaster(Forma):
     avvisi: list[AvvisoMaster]
+    voci: list[AvvisiMasterVoci]
     classi: list[AvvisiMasterClassi]
     regni: list[AvvisiMasterRegni]

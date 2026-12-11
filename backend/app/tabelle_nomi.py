@@ -7,8 +7,7 @@ Gli elenchi con nome che D410 aveva lasciato nel codice (scelta 5304) sono righe
 - `profili_bottino` — [{name, text, up, same, down}]: i profili di drop della Forgia (`rules.make_drop_profile`);
 - `zone_magiche` — [{key, name, plus?, minus?}]: la sintonia del luogo (`rules.zone_mod`);
 - `linee_di_potere` — [{v, name, surge}]: le linee di potere (`rules.spell_levels`, la Forgia);
-- `metamagie` — [{key, name, en, lv, text}]: le metamagie e i livelli che aggiungono (`rules.spell_levels`);
-- `scala_del_favore` — [{v, name}]: i gradi del favore divino (la Forgia dei miracoli).
+- `metamagie` — [{key, name, en, lv, text}]: le metamagie e i livelli che aggiungono (`rules.spell_levels`).
 
 I campi di ogni elenco sono quelli che il programma legge (`SCHEMI`): il vocabolario chiuso è il **telaio**, i valori
 sono dati. Il Master cambia un elenco con l'import JSON (D355, sezione `tabelle`): vale subito. L'import non toglie mai
@@ -41,11 +40,13 @@ SCHEMI: dict[str, tuple[str, dict[str, tuple[str, bool]]]] = {
                                             "surge": ("numero", True)}),
     "metamagie": ("Metamagie", {"key": ("testo", True), "name": ("testo", True), "en": ("testo", True),
                                 "lv": ("intero", True), "text": ("testo", True)}),
-    "scala_del_favore": ("Scala del favore", {"v": ("intero", True), "name": ("testo", True)}),
 }
 # Il campo che identifica una riga dentro l'elenco (unico): le bozze della Forgia lo salvano
 _IDENTITA = {"gradi_di_potere": "min", "profili_bottino": "name", "zone_magiche": "key", "linee_di_potere": "v",
-             "metamagie": "key", "scala_del_favore": "v"}
+             "metamagie": "key"}
+# Gli elenchi di prima: un file che li porta ancora si importa, e quella riga si salta. La scala del favore divino è la
+# reputazione verso gli dei (D334, D534).
+TOLTI = ("scala_del_favore",)
 
 
 class TabellaNonValida(ValueError):

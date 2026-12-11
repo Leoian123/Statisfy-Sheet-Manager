@@ -38,15 +38,15 @@ def test_b5_la_statistica_di_una_derivata_viaggia_per_nome(client):
 def test_b5_il_rapporto_dice_cio_che_c_e_solo_nel_db(client):
     with SessionLocal() as db:
         exp = CJ.esporta(db)
-        tolta = exp["rarita"][-1]["chiave"]
-        file = copy.deepcopy({k: exp[k] for k in ("formato", "versione", "rarita")})
-        file["rarita"] = file["rarita"][:-1]
+        tolta = exp["tabelle"][-1]["chiave"]
+        file = copy.deepcopy({k: exp[k] for k in ("formato", "versione", "tabelle")})
+        file["tabelle"] = file["tabelle"][:-1]
         r = CJ.importa(db, file, applica=False)
-        assert [x["chiave"] for x in r["solo_nel_db"]["rarita"]] == [tolta]
+        assert [x["chiave"] for x in r["solo_nel_db"]["tabelle"]] == [tolta]
         assert r["contatori"]["solo_nel_db"] == 1
-        assert "derivate" not in r["solo_nel_db"] and "tabelle" not in r["solo_nel_db"]  # il file non le porta
+        assert "derivate" not in r["solo_nel_db"]  # il file non le porta
         # e non la toglie
         r = CJ.importa(db, file, applica=True)
-        assert tolta in [x["chiave"] for x in CJ.esporta(db)["rarita"]]
+        assert tolta in [x["chiave"] for x in CJ.esporta(db)["tabelle"]]
         # un file completo non segnala nulla
         assert CJ.importa(db, copy.deepcopy(CJ.esporta(db)), applica=False)["solo_nel_db"] == {}

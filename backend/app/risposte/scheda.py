@@ -464,10 +464,6 @@ class Character(Forma):
     next_talent_level: int
 
 
-# La fiducia di un PNG: i valori li manda il server (`vocabolari.fiducia`, D524).
-type Trust = str
-
-
 class NpcHistory(Forma):
     session: int
     text: str
@@ -490,9 +486,7 @@ class Npc(Forma):
                                  "una razza con quel nome).")
     alias: list[Breve] = forse("D508: gli altri nomi; ognuno si rivela come un dato («Rivela a…»).")
     role: str
-    trust: Trust
-    knows: str
-    debts: str
+    note: str = campo("D536: le note del Master.")
     last: str
     secret: str
     history: list[NpcHistory]
@@ -507,6 +501,7 @@ class Npc(Forma):
 
 
 class SlotDef(Forma):
+    id: int = campo("La voce del catalogo (D534).")
     key: SlotKey
     label: str
     side: Literal["left", "right", "bottom"]

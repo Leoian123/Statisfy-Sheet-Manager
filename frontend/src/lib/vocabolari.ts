@@ -10,10 +10,10 @@ export type Vocabolari = Risposte["Vocabolari"];
 const VUOTI: Vocabolari = {
   romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], portatori: [], anteprima_potenza: { gradi: [], fedi: [] },
   visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [] },
-  tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [], fiducia: [],
+  tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [],
   organizzazioni: { flag: [], generi_requisito: [] },
   comportamenti: { dati_richiesti: {}, un_solo: [], ogni_tipo: { rif: "*", per: [] }, flag_danno: [], si_consumano: [] },
-  fonti_punti: [], slot: [], diario: { title: 0, body: 0, tags: 0, tag: 0, attachments: 0 }, rarita_del_grado: [],
+  fonti_punti: [], diario: { title: 0, body: 0, tags: 0, tag: 0, attachments: 0 }, rarita_del_grado: [],
 };
 
 let attuali: Vocabolari = VUOTI;

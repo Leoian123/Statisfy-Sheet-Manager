@@ -13,12 +13,10 @@ from typing import Any, Callable
 from sqlalchemy.orm import Session
 
 from . import calendari, catalogo, risorse, statistiche
-from .rules import TRUST_LEVELS
 from .accesso import per_id
 from .models import Calendario, Npc, Possedimento, RegnoEvento, Voce
 
 MAX = 200
-FIDUCIA = tuple(TRUST_LEVELS)
 
 
 class InBloccoNonValido(ValueError):
@@ -96,14 +94,12 @@ def voci(db: Session, ids: list[int], campi: dict) -> dict:
 # ---------------------------------------------------------------- i PNG dell'archivio
 
 def png(db: Session, ids: list[int], campi: dict) -> dict:
-    """I PNG dell'archivio: `luogo` (testo; scritto nella scheda, da cui viene la colonna, come salvandola) e
-    `fiducia` (Scarso, Neutrale, Buono, Eccellente)."""
+    """I PNG dell'archivio: `luogo` (testo) e il possedimento dove vivono."""
     from .png import archivio  # import locale: l'archivio dei PNG tira dentro il generatore
-    from .serialize import scheda_di
     ids = _righe(ids)
-    fuori = sorted(set(campi) - {"luogo", "fiducia", "possedimento_id"})
+    fuori = sorted(set(campi) - {"luogo", "possedimento_id"})
     if fuori or not campi:
-        raise InBloccoNonValido(f"I PNG in blocco cambiano solo luogo, possedimento e fiducia{f' (non {', '.join(fuori)})' if fuori else ''}.")
+        raise InBloccoNonValido(f"I PNG in blocco cambiano solo luogo e possedimento{f' (non {', '.join(fuori)})' if fuori else ''}.")
     if "possedimento_id" in campi and campi["possedimento_id"] is not None and not isinstance(campi["possedimento_id"], int):
         raise InBloccoNonValido("Il possedimento si indica per id.")
     luogo = None
@@ -111,19 +107,13 @@ def png(db: Session, ids: list[int], campi: dict) -> dict:
         luogo = " ".join(str(campi["luogo"] or "").split())
         if len(luogo) > 200:
             raise InBloccoNonValido("Il luogo: al più 200 caratteri.")
-    if "fiducia" in campi and campi["fiducia"] not in FIDUCIA:
-        raise InBloccoNonValido(f"La fiducia è una fra: {', '.join(FIDUCIA)}.")
 
     def applica(nid: int) -> str:
         n = per_id(db, Npc, nid)
         if n is None:
             raise InBloccoNonValido("PNG non trovato.")
         if luogo is not None:
-            if n.scheda:
-                archivio.salva(db, {**scheda_di(n), "luogo": luogo}, n)
             n.place = luogo
-        if "fiducia" in campi:
-            n.trust = campi["fiducia"]
         if "possedimento_id" in campi:
             archivio.colloca(db, n, campi["possedimento_id"])
         db.flush()
@@ -132,7 +122,7 @@ def png(db: Session, ids: list[int], campi: dict) -> dict:
     pid = campi.get("possedimento_id")
     posto = (db.get(Possedimento, pid).nome if pid is not None else "nessuno") if "possedimento_id" in campi else None
     parti = ([f"luogo {luogo or 'nessuno'}"] if luogo is not None else []) + (
-        [f"vive a {posto}"] if posto is not None else []) + ([f"fiducia {campi['fiducia']}"] if "fiducia" in campi else [])
+        [f"vive a {posto}"] if posto is not None else [])
     return {"cambiati": len(ids), "nomi": nomi, "testo": f"{_quante(len(ids), 'PNG', 'PNG')}: {', '.join(parti)}"}
 
 

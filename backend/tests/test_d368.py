@@ -4,7 +4,7 @@ docs/migrazione/REGOLE/etichette.md).
 - un'etichetta è una voce di tipo `etichetta` (nome, altri nomi, descrizione, stato), con il suo editor nel catalogo;
 - in una meccanica salvata è `voce:<id>` (fra le etichette, nel rider, citata `#voce:<id>`); un nome che il catalogo
   non ha nasce abbozzo, ed entra in «Da completare»; una sfera o un dio restano la loro voce;
-- l'editor riceve tutto per id (`mech_nomi`) e un vocabolario per id (`GET /api/forge/meta` → `mech.voci`);
+- l'editor riceve tutto per id (`mech`) e un vocabolario per id (`GET /api/forge/meta` → `mech.voci`);
 - rinominare un'etichetta non rompe nulla;
 - il motore confronta le etichette per id, e riconosce per nome quelle che scrive da sé (l'«Arma» dell'attacco base);
 - la revisione 0078 converte le etichette scritte come testo, è idempotente e torna indietro."""
@@ -86,7 +86,7 @@ def test_la_meccanica_indica_le_etichette_per_id_e_le_crea_abbozzo(client, maste
     assert salvata["interazioni"][0]["dopo"] == "#" + s                           # una sfera resta la sfera
     # l'editor riceve tutto per id, e il vocabolario ne dice il nome
     c = next(x for x in _ok(client.get("/api/abilita", headers=master))["abilita"] if x["id"] == a["id"])
-    assert c["mech_nomi"] == salvata
+    assert c["mech"] == salvata
     assert "Tuono" in c["mech_testo"] and "voce:" not in c["mech_testo"]
     voci = _ok(client.get("/api/forge/meta", headers=master))["mech"]["voci"]
     assert voci["etichette"][t] == {"nome": "Tuono", "abbozzo": True, "gruppo": "Etichette"}
@@ -96,7 +96,7 @@ def test_la_meccanica_indica_le_etichette_per_id_e_le_crea_abbozzo(client, maste
     assert "precisione" in voci["stat_combattimento"] and all(k.startswith("voce:") for k in voci["statistiche"])
     assert any(v["nome"] == "MP" for v in voci["risorse"].values())
     # rimandata com'è (per id, come la manda l'editor) si salva uguale
-    _ok(client.patch(f"/api/abilita/{a['id']}", json={"mech": c["mech_nomi"]}, headers=master))
+    _ok(client.patch(f"/api/abilita/{a['id']}", json={"mech": c["mech"]}, headers=master))
     with SessionLocal() as db:
         assert db.get(Abilita, a["id"]).mech == salvata
     # un id che non è un'etichetta, una sfera o un dio è rifiutato

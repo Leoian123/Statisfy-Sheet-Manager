@@ -177,11 +177,6 @@ def ley_lines() -> list[dict]:
     return quadro.tabella("linee_di_potere")
 
 
-def favor_scale() -> list[dict]:
-    """La scala del favore divino: [{v, name}] (tabella `scala_del_favore`)."""
-    return quadro.tabella("scala_del_favore")
-
-
 # Le posizioni in combattimento: un vocabolario del motore, una fonte sola (D524). Le prime tre sono l'asse della
 # distanza, in ordine: «sposta» (spingi, attira) muove il bersaglio lungo `DISTANZE`; le altre non sono distanze.
 POSITIONS = ["Mischia", "Media distanza", "Lunga distanza", "Elevato", "Coperto"]
@@ -1060,30 +1055,14 @@ def rarity_key(r: str | None) -> str:
     return re.sub(r"\s+", "", str(r or "").lower()).strip()
 
 
-# ---------- Slot (D6, D9: vocabolario chiuso del motore; D163) ----------
-# Dove si indossa un oggetto. Le chiavi sono quelle del vincolo del database (`models._SLOT`, un test le confronta);
-# qui stanno il nome mostrato e il lato del manichino. Quali slot occupa un oggetto lo dice la sua definizione
-# (`oggetto_slot`, app/oggetti.py): un elenco di alternative, ciascuna un insieme di slot (scelta 3010).
-SLOTS = [
-    {"key": "testa", "label": "Testa", "side": "left"},
-    {"key": "collo", "label": "Collo", "side": "left"},
-    {"key": "spalle", "label": "Spalle", "side": "left"},
-    {"key": "mantello", "label": "Mantello", "side": "left"},
-    {"key": "torso", "label": "Torso", "side": "left"},
-    {"key": "polsi", "label": "Polsi", "side": "left"},
-    {"key": "mani", "label": "Mani", "side": "right"},
-    {"key": "cintura", "label": "Cintura", "side": "right"},
-    {"key": "gambe", "label": "Gambe", "side": "right"},
-    {"key": "piedi", "label": "Piedi", "side": "right"},
-    {"key": "anello1", "label": "Anello", "side": "right"},
-    {"key": "anello2", "label": "Anello", "side": "right"},
-    {"key": "ninnolo1", "label": "Ninnolo", "side": "bottom"},
-    {"key": "ninnolo2", "label": "Ninnolo", "side": "bottom"},
-    {"key": "manoPrincipale", "label": "Mano principale", "side": "bottom"},
-    {"key": "manoSecondaria", "label": "Mano secondaria", "side": "bottom"},
-]
-SLOT_KEYS = [s["key"] for s in SLOTS]
-SLOT_LABELS = {s["key"]: s["label"] for s in SLOTS}
+# ---------- Slot (D163; voci del catalogo, D534) ----------
+def slots() -> list[dict]:
+    """Dove si indossa un oggetto: [{id, key, label, side}] in ordine, le voci `slot` del catalogo lette dal quadro
+    della richiesta. Quali slot occupa un oggetto lo dice la sua definizione (`oggetto_slot`, app/oggetti.py): un elenco
+    di alternative, ciascuna un insieme di slot (scelta 3010)."""
+    return [dict(s) for s in quadro.attuale()["slot"]]
+
+
 # Le tre chiavi dei valori «equip» delle formule di prima (Difesa, Difesa magica, Blocco), che il pacchetto B degli
 # oggetti ha tolto dalle formule (scelta 3140; D171 le ha sostituite con i parametri `armatura` e `scudo`): restano
 # chiavi riservate per i codici delle risorse (app/risorse.py).
@@ -1106,7 +1085,7 @@ def rules_config() -> dict:
         "rarita": rarita_vocabolario(),
         "positions": list(POSITIONS),
         "power_ranks": power_ranks(),
-        "slots": [dict(s) for s in SLOTS],
+        "slots": slots(),
     }
 
 
@@ -1221,7 +1200,6 @@ def expand_title_bonus(rows: list[dict]) -> dict:
 
 
 # PNG (Sistema PNG)
-TRUST_LEVELS = ["Scarso", "Neutrale", "Buono", "Eccellente"]
 
 # Creature (Combat, "Creature" e "Taglia"): Danno = (base + L×passo) × rarità; Vita = (base + L×passo) × rarità ×
 # taglia. I numeri sono regole (D410: `creatura_*`, `taglia_*`); le taglie sono il vocabolario chiuso del database
@@ -2072,14 +2050,14 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
         "race_templates": copy.deepcopy(RACE_TEMPLATES), "race_origins_extra": list(RACE_ORIGINS_EXTRA),
         "relations": list(RELATIONS),
         "title_acq": dict(TITLE_ACQ), "title_examples": dict(TITLE_EX), "title_effects": list(TITLE_EFFECTS),
-        "trust": list(TRUST_LEVELS), "sizes": sizes(), "environments": list(ENVIRONMENTS),
+        "sizes": sizes(), "environments": list(ENVIRONMENTS),
         "difficulty": [{"max": None if b[0] == math.inf else b[0], "label": b[1], "tone": b[2]} for b in difficulty_bands()],
         "drop_kinds": drop_kinds(), "exp_modes": list(EXP_MODES),
         "spheres": copy.deepcopy(magia["spheres"]), "spell_roles": list(SPELL_ROLES),
         "spell_origins": copy.deepcopy(SPELL_ORIGINS), "compat_notes": dict(magia["compat_notes"]),
         "metamagic": metamagic(), "sphere_meta": copy.deepcopy(magia["sphere_meta"]), "sphere_meta_lv": sphere_meta_lv(),
         "zones": magic_zones(), "ley_lines": ley_lines(),
-        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES), "favor": favor_scale(),
+        "gods": copy.deepcopy(gods), "natures": copy.deepcopy(MIRACLE_NATURES),
         "against": copy.deepcopy(MIRACLE_AGAINST), "spell_max_level": spell_max_level(),
         # D461: i numeri che i testi d'aiuto della Forgia della magia citano (scelta 5304 rivista)
         "magia_regole": {"lancio_divisore": clean(regola("magia_lancio_divisore")),

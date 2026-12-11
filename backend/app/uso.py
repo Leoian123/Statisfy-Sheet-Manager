@@ -152,7 +152,7 @@ def alberi(db: Session, p: Portatore, r: PgAbilita) -> list[dict]:
     il personaggio la sta riapprendendo, l'istanza più recente: è quella che raccoglie lo storico, D62).
     Miracolo e abilità dei titoli: l'istanza da sola."""
     a = AB.per_id(db, r.abilita_id)
-    if a.sottotipo == "incantesimo" and a.sfere:
+    if a.sfere:  # D526: un incantesimo, o un'altra abilità a cui il Master ha dato una sfera
         return alberi_sfere(db, p, [riga.sfera_id for riga in a.sfere])
     if a.sottotipo == "skill":
         radice = PA.radice_di(db, r)
@@ -227,7 +227,7 @@ def paradigma(db: Session, p: Portatore, r: PgAbilita, nodi: Iterable[int] | Non
     r = PA.nodo_di(db, r)
     a = AB.per_id(db, r.abilita_id)
     return _paradigma(db, alberi(db, p, r), nodi, nome=a.voce.nome, sottotipo=a.sottotipo,
-                      livello=a.livello_lancio if a.sottotipo == "incantesimo" else None, efficacia=a.efficacia,
+                      livello=a.livello_lancio, efficacia=a.efficacia,
                       grado=lambda: PA.grado_abilita(db, r), rischio=(a.mech or {}).get("rischio"),
                       proprio=r.abilita_id, istanza_id=r.id,
                       grado_lancio=frazionamento(db, p, grado_lancio, a.sottotipo == "incantesimo"))
@@ -331,7 +331,8 @@ def _paradigma(db: Session, trees: list[dict], nodi, *, nome: str, sottotipo: st
                            "grado": g})
         tutti += miei
         usate += list(abilita)
-    if sottotipo == "skill":
+    suo = sottotipo == "skill" and out_alberi[0]["sfera_id"] is None  # il suo albero, non quelli delle sue sfere
+    if suo:
         grado_usato = out_alberi[0]["grado"]
         if out_alberi[0]["nodi"] != [istanza_id]:
             note.append(f"Paradigma: {' + '.join(out_alberi[0]['nomi'])} (grado {grado_usato}).")
@@ -340,7 +341,7 @@ def _paradigma(db: Session, trees: list[dict], nodi, *, nome: str, sottotipo: st
     # D112: ciò che è in uso. I nodi scelti; un incantesimo, un miracolo o un'attiva sono anche il proprio nodo
     # (un incantesimo improvvisato non ha una definizione: solo i nodi delle sue sfere, D401)
     propri = [proprio] if proprio is not None else []
-    attivi = _attivi(db, usate if sottotipo == "skill" and usate else [*usate, *propri])
+    attivi = _attivi(db, usate if suo and usate else [*usate, *propri])
     overcast = False
     for t in out_alberi:
         if t["sfera_id"] is None:
@@ -610,10 +611,10 @@ def _per_motore(db: Session, p: Portatore) -> list[dict]:
             or base.get("eccezioni") or base.get("contro") else None)
         if grezza is None or doppia:
             continue
-        if x["tipo"] == "incantesimo":
+        if x["sfere_ids"]:
             grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
                                                       *(TD.rif_voce(s) for s in x["sfere_ids"])]))[:12]
-        elif x["tipo"] == "miracolo" and x.get("dio_id") is not None:
+        if x["tipo"] == "miracolo" and x.get("dio_id") is not None:
             grezza["etichette"] = list(dict.fromkeys([*(grezza.get("etichette") or []),
                                                       TD.rif_voce(x["dio_id"])]))[:12]
         m, errori = MECH.parse(grezza)
@@ -883,7 +884,7 @@ def _contate(db: Session, r: PgAbilita, nodi: Iterable[int]) -> list[PgAbilita]:
     (o se il paradigma è vuoto: una riga di prima, un'abilità senza albero)."""
     nodi = list(dict.fromkeys(nodi))
     a = AB.per_id(db, r.abilita_id)
-    ids = list(nodi) if a is not None and a.sottotipo == "skill" and nodi else [r.id, *nodi]
+    ids = list(nodi) if a is not None and a.sottotipo == "skill" and not a.sfere and nodi else [r.id, *nodi]
     return [x for x in (db.get(PgAbilita, i) for i in dict.fromkeys(ids)) if x is not None]
 
 

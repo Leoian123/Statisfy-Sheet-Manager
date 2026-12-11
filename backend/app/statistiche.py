@@ -74,9 +74,11 @@ def trova_o_crea(db: Session, codice: str, nome: str | None = None, *, creata_da
             voce = catalogo.crea(db, "statistica", nome, creata_da=creata_da, stato="definita")
         except catalogo.VoceNonValida as e:
             raise StatisticaNonValida(f"{codice}: {e}") from None
-    st = Statistica(voce_id=voce.id, codice=codice, di_sistema=codice in rules.BASE_STATS, voce=voce)
+    st = Statistica(voce_id=voce.id, codice=codice, voce=voce)
     db.add(st)
     db.flush()
+    if codice in rules.BASE_STATS:
+        catalogo.imposta_flag(db, voce, "di_sistema")
     modificatori.copri_statistica(db, st.voce_id)  # chi modifica «tutte le statistiche» ora modifica anche questa
     for flag in _flag_di_nascita(codice, nome):
         catalogo.imposta_flag(db, voce, flag)
@@ -355,7 +357,7 @@ def crea(db: Session, codice: str, nome: str, *, descrizione: str | None = None,
     _flag_liberi(db, None, flags)
     voce = _voce(catalogo.crea, db, "statistica", nome, descrizione=str(descrizione or "").strip() or None,
                  creata_da=creata_da, stato="definita")
-    s = Statistica(voce_id=voce.id, codice=codice, di_sistema=False, voce=voce)
+    s = Statistica(voce_id=voce.id, codice=codice, voce=voce)
     db.add(s)
     db.flush()
     modificatori.copri_statistica(db, s.voce_id)  # chi modifica «tutte le statistiche» ora modifica anche questa

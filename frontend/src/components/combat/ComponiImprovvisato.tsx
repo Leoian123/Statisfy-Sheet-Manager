@@ -56,7 +56,7 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
     try {
       const b = await improvvisatiApi.bozza(pgId, fonti, daVisti, scelte);
       setFusa(b);
-      setNome(b.nome); setDescr(b.descrizione ?? ""); setSfere(b.sfere); setMech(b.mech_nomi ?? b.mech);
+      setNome(b.nome); setDescr(b.descrizione ?? ""); setSfere(b.sfere); setMech(b.mech);
       if (b.livello_lancio != null) setLivello(b.livello_lancio);
       setCitati({ fonti: b.fonti ?? [], visti: b.visti ?? [] });
       setNota(b.livello_lancio != null ? `Livello proposto ${b.livello_lancio}: lo conferma o lo fissa il Master.` : "Il livello lo fissa il Master.");

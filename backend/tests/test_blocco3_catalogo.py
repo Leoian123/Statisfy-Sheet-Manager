@@ -67,11 +67,12 @@ def test_la_rarita_si_indica_per_id_chiave_o_nome(client, master):
         assert "rarita_id" in cols and "rarita" not in cols
 
 
-def test_il_file_del_catalogo_scrive_la_chiave_e_la_legge(client, master):
+def test_il_file_del_catalogo_indica_la_rarita_e_legge_i_file_di_prima(client, master):
     with SessionLocal() as db:
         esportato = catalogo_json.esporta(db)
     cinghiale = next(v for v in esportato["voci"] if v["nome"] == "Cinghiale")
-    assert cinghiale["dati"]["rarita_id"] == "comune"
+    rif = cinghiale["dati"]["rarita_id"]  # D534: la rarità è una voce, indicata come ogni altra
+    assert (rif["tipo"], rif["nome"]) == ("rarita", "Comune")
     # un file scritto prima della 0107 (la colonna «rarita») o con il nome della rarità si legge uguale
     nuova = copy.deepcopy(cinghiale)
     nuova.pop("id")
@@ -234,13 +235,12 @@ def test_un_db_nuovo_ha_il_catalogo_del_file_e_anche_svuotato_e_riseminato(clien
 @pytest.mark.revisione
 def test_revisione_0107_avanti_e_indietro(client, master):
     """Indietro: ogni id ridiventa la chiave nella colonna `rarita`, gli status neutri tornano «cattivo». Avanti di nuovo:
-    gli stessi id. (Il dio senza dominio di D466 non c'è più: D475 ridà a ogni dio il suo, test_dopo_blocchi_3_4.py.)"""
+    le stesse rarità. (Il dio senza dominio di D466 non c'è più: D475 ridà a ogni dio il suo, test_dopo_blocchi_3_4.py.)"""
     with SessionLocal() as db:
         quiete = status.crea(db, "Quiete")
         db.commit()
         qid = quiete.voce_id
-        prima = {c.voce_id: c.rarita_id for c in db.scalars(select(Creatura))}
-        chiavi = {r.id: r.chiave for r in db.scalars(select(Rarita))}
+        prima = {c.voce_id: c.rarita for c in db.scalars(select(Creatura))}
     assert any(prima.values())
     engine.dispose()
     with engine.connect() as conn:
@@ -249,14 +249,14 @@ def test_revisione_0107_avanti_e_indietro(client, master):
         assert "rarita_id" not in {c["name"] for c in inspect(conn).get_columns("creatura")}
         cr = Table("creatura", MetaData(), autoload_with=conn)
         assert {r.voce_id: r.rarita for r in conn.execute(select(cr.c.voce_id, cr.c.rarita))} == \
-            {k: chiavi.get(v) for k, v in prima.items()}
+            prima
         st = Table("status", MetaData(), autoload_with=conn)
         assert conn.scalar(select(st.c.polarita).where(st.c.voce_id == qid)) == "cattivo"
     engine.dispose()
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0106"
     assert verifica(engine) == []
     with SessionLocal() as db:
-        assert {c.voce_id: c.rarita_id for c in db.scalars(select(Creatura))} == prima
+        assert {c.voce_id: c.rarita for c in db.scalars(select(Creatura))} == prima
         assert db.get(Status, qid).polarita == "cattivo"  # il dato tornato indietro resta quello
         assert status.crea(db, "Quiete nuova").polarita == "neutro"
         db.rollback()

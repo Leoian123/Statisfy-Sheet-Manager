@@ -80,15 +80,15 @@ def test_voci_del_catalogo_archiviate_insieme_con_le_regole_di_ogni_tipo(client,
 def test_png_nello_stesso_luogo(client, master):
     c = _ok(client.post("/api/png/comparse", headers=master, json={"zona": "alba-chiara", "quante": 3, "salva": True}))
     ids = [n["id"] for n in c["npc"]]
-    out = _ok(client.patch("/api/png/schede/in-blocco", json={"ids": ids, "campi": {"luogo": "Alba Chiara, la piazza", "fiducia": "Buono"}},
+    out = _ok(client.patch("/api/png/schede/in-blocco", json={"ids": ids, "campi": {"luogo": "Alba Chiara, la piazza"}},
                            headers=master))
-    assert out["testo"] == "3 PNG: luogo Alba Chiara, la piazza, fiducia Buono"
+    assert out["testo"] == "3 PNG: luogo Alba Chiara, la piazza"
     schede = {n["id"]: n for n in _ok(client.get("/api/png/schede", headers=master))}
     for i in ids:
-        assert schede[i]["place"] == "Alba Chiara, la piazza" and schede[i]["trust"] == "Buono"
-    r = client.patch("/api/png/schede/in-blocco", json={"ids": [ids[0], 999999], "campi": {"fiducia": "Scarso"}}, headers=master)
+        assert schede[i]["place"] == "Alba Chiara, la piazza"
+    r = client.patch("/api/png/schede/in-blocco", json={"ids": [ids[0], 999999], "campi": {"luogo": "Altrove"}}, headers=master)
     assert r.status_code == 404 and "Nessuna riga è cambiata" in r.text
-    assert {n["id"]: n for n in _ok(client.get("/api/png/schede", headers=master))}[ids[0]]["trust"] == "Buono"
+    assert {n["id"]: n for n in _ok(client.get("/api/png/schede", headers=master))}[ids[0]]["place"] == "Alba Chiara, la piazza"
 
 
 def test_membri_con_lo_stesso_rango_e_un_evento(client, master):

@@ -107,7 +107,6 @@ def test_le_tabelle_di_nomi_sono_seminate_uguali_a_prima(client):
     assert rules.spell_levels([{"s": "Ignis"}], 3, ["empower"], zone="vulcano", ley=2)["eff"] == 3 + 2 + 2
     assert rules.spell_levels([{"s": "Ignis"}], 3, ["empower"])["cast"] == 5
     assert [x["surge"] for x in rules.ley_lines()] == [0, 0, 10, 25]
-    assert [x["v"] for x in rules.favor_scale()] == [-3, -2, -1, 0, 1, 2, 3, 4]
     assert [x["name"] for x in rules.drop_kinds()] == ["Avaro", "Normale", "Generoso", "Tesoro"]
     cfg = rules.rules_config()
     assert cfg["power_ranks"] == PRIMA_GRADI
@@ -140,6 +139,13 @@ def test_il_profilo_del_bottino_viene_dalla_tabella(client, master):
     assert p["kind"] == "Unico" and p["rows"][1]["to"] == 100
 
 
+def test_la_scala_del_favore_di_un_file_di_prima_si_salta(client, master):
+    """D534: la scala del favore divino è la reputazione verso gli dei; un file che la porta ancora si importa."""
+    rap = _importa(client, master, _file(tabelle=[{"chiave": "scala_del_favore", "righe": [{"v": 0, "name": "N"}]}]))
+    assert rap["contatori"]["tabelle"] == 0 and rap["contatori"]["errori"] == 0
+    assert "scala_del_favore" not in tabelle_nomi.SCHEMI
+
+
 def test_una_tabella_sbagliata_non_si_scrive(client, master):
     casi = [
         ({"chiave": "inventata", "righe": [{"name": "x"}]}, "sconosciuta"),
@@ -147,7 +153,7 @@ def test_una_tabella_sbagliata_non_si_scrive(client, master):
         ({"chiave": "linee_di_potere", "righe": [{"v": 0, "name": "Nessuna"}]}, "manca «surge»"),
         ({"chiave": "metamagie", "righe": [{"key": "x", "name": "X", "en": "X", "lv": 1.5, "text": ""}]}, "intero"),
         ({"chiave": "profili_bottino", "righe": [{"name": "A", "text": "", "up": 60, "same": 30, "down": 20}]}, "d100"),
-        ({"chiave": "scala_del_favore", "righe": [{"v": 0, "name": "N", "colore": "blu"}]}, "sconosciuti"),
+        ({"chiave": "linee_di_potere", "righe": [{"v": 0, "name": "N", "surge": 0, "colore": "blu"}]}, "sconosciuti"),
         ({"chiave": "zone_magiche", "righe": []}, "elenco"),
     ]
     for t, msg in casi:

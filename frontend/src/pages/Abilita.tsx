@@ -21,7 +21,7 @@ import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
 import {
   FILTRO_VUOTO, potenzaC, tipoBreve, TIPO_CHIP, anteprimaPotenzaGradi, conteggi, corpo, corpoGenitori, corpoPassiva, dettaglio, elencoAlias, filtra, moduloDi,
-  moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, type Modulo,
+  moduloVuoto, numero, possibiliMadri, problema, sotto, type Filtro, GRUPPI_CAMPI, mostra, type GruppoCampi, type Modulo,
 } from "../lib/abilita";
 import { voceDaRicerca } from "../lib/daCompletare";
 import { useBusy } from "../lib/useCharacter";
@@ -138,6 +138,9 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
   const guasto = problema(m) || (m.tipo === "passiva"
     ? erroreBozze(mods) || erroreDati(flags, m.dati, cat.dati_richiesti ?? datiRichiesti(), nomiFlag, cat.un_solo ?? unSolo()) || erroreSuStatus(m.aggiunte, m.eccezioni)
     : "");
+  // D526: i campi valgono per ogni tipo; la scheda parte da quelli del suo
+  const [tutti, setTutti] = useState(() => GRUPPI_CAMPI.some((g) => mostra({ ...m, tipo: "attiva" }, g) && !mostra(moduloVuoto(m.tipo), g)));
+  const vede = (g: GruppoCampi) => tutti || mostra(m, g);
   const usando = m.tipo === "passiva" ? nomeCondizione(cat.abilita, m.vale_usando_id) : null;
   const madri = possibiliMadri(cat, abilita?.id ?? null);
   const sfereLibere = cat.sfere.filter((s) => !s.archiviata || m.sfere.includes(s.id) || m.sfera_id === s.id);
@@ -150,8 +153,8 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
     // la possiede con i suoi flag (D83: «Incantatore») e quando agisce con la sua condizione d'uso (D112: è in `corpo`)
     // D121: con i comportamenti il loro dato; D120, D122: ciò che dà agli status che applica chi la possiede
     const extra = m.tipo === "passiva" ? { modificatori: righeDa(mods), flags, ...corpoPassiva(m, flags) } : {};
-    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m), ...corpoGenitori(m), ...extra })
-      : abilitaApi.crea({ ...corpo(m), ...corpoGenitori(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
+    const r = await fai(() => (abilita ? abilitaApi.modifica(abilita.id, { ...corpo(m, tutti), ...corpoGenitori(m), ...extra })
+      : abilitaApi.crea({ ...corpo(m, tutti), ...corpoGenitori(m), ...extra, tipo: m.tipo, nome: m.nome.trim() })));
     if (!r) return;
     toast("ABILITÀ", [abilita ? `«${m.nome.trim()}» aggiornata: vale subito per chi la conosce.` : `«${m.nome.trim()}» è nel catalogo.`], { gold: !abilita });
     if (!abilita && r.id != null) creata(r.id);
@@ -176,7 +179,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
           <input className="input num" inputMode="numeric" value={m.x_ciclo} placeholder={String(cat.x_predefinito)}
                  onChange={(e) => set({ x_ciclo: e.target.value })} />
         </label>
-        {m.tipo === "incantesimo" && (
+        {vede("livello") && (
           <label className="field" title="Il livello di lancio dell'incantesimo. Al lancio, se il grado nella sfera del nodo scelto è più basso, conta come overcast: non blocca nulla e il Master può toglierlo dopo. Vuoto = non stimato, nessun overcast.">
             <span className="label">Livello di lancio</span>
             <input className="input num" inputMode="numeric" value={m.livello_lancio} placeholder="non stimato"
@@ -201,7 +204,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
           <textarea className="input" rows={3} maxLength={4000} value={m.descrizione} onChange={(e) => set({ descrizione: e.target.value })} />
         </label>
 
-        {m.tipo === "incantesimo" && (
+        {vede("sfere") && (
           <fieldset className="ab-largo ab-gruppo">
             <legend className="label" title="Da qui vengono le etichette e i tipi di danno dell'incantesimo">Sfere</legend>
             <div className="ab-chips">
@@ -217,7 +220,6 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
         )}
 
         {m.tipo === "miracolo" && (
-          <>
             <label className="field ab-largo">
               <span className="label">Dio che lo concede</span>
               <select className="input" value={m.dio_id ?? ""} onChange={(e) => set({ dio_id: e.target.value ? Number(e.target.value) : null })}>
@@ -227,7 +229,10 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
                 ))}
               </select>
             </label>
-            <label className="field" title="Ciò che il miracolo fa senza Fede">
+        )}
+        {vede("potenza") && (
+          <>
+            <label className="field" title="Ciò che l'abilità fa senza Fede">
               <span className="label">Potenza senza Fede (a)</span>
               <input className="input num" inputMode="decimal" value={m.potenza_a} onChange={(e) => set({ potenza_a: e.target.value })} />
             </label>
@@ -246,7 +251,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
           </>
         )}
 
-        {m.tipo === "skill" && (
+        {vede("categoria") && (
           <>
             <label className="field">
               <span className="label">Categoria</span>
@@ -255,22 +260,22 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
                 {cat.categorie.filter((c) => !c.archiviata || c.id === m.categoria_id).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </label>
-            <label className="field" title="Solo per la skill che è la conoscenza di una sfera: ce n'è una per sfera">
+            <label className="field" title="Solo per l'abilità che è la conoscenza di una sfera: ce n'è una per sfera">
               <span className="label">È la conoscenza della sfera</span>
               <select className="input" value={m.sfera_id ?? ""} onChange={(e) => set({ sfera_id: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">— no —</option>
                 {sfereLibere.map((s) => <option key={s.id} value={s.id}>{s.codice} · {s.nome}</option>)}
               </select>
             </label>
-            <label className="field ab-largo" title="«Spada: Iaido» è un ramo di «Spada». Un ramo eredita la sfera della skill da cui deriva">
+            {m.tipo === "skill" && <label className="field ab-largo" title="«Spada: Iaido» è un ramo di «Spada». Un ramo eredita la sfera della skill da cui deriva">
               <span className="label">È un ramo di</span>
               <select className="input" value={m.deriva_da_id ?? ""} disabled={m.sfera_id != null}
                       onChange={(e) => set({ deriva_da_id: e.target.value ? Number(e.target.value) : null })}>
                 <option value="">— nessuna: è una skill di base —</option>
                 {madri.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
               </select>
-            </label>
-            {m.deriva_da_id != null && m.sfera_id == null && (
+            </label>}
+            {m.tipo === "skill" && m.deriva_da_id != null && m.sfera_id == null && (
               <label className="field ab-largo" title="Le altre skill da cui deriva (la sintesi di due rami). Vale dove è richiesta una qualunque di loro; nell'albero di chi la conosce resta sotto la prima">
                 <span className="label">Deriva anche da</span>
                 <select className="input" value="" onChange={(e) => e.target.value && set({ altri_genitori: [...m.altri_genitori, Number(e.target.value)] })}>
@@ -298,9 +303,9 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
                      onPotenza={(a, b) => set({ potenza_a: String(a).replace(".", ","), potenza_b: String(b).replace(".", ",") })} />
         </div>
 
+        {vede("condizione") && <CampoValeUsando value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita}
+                           propria={abilita?.id ?? null} disabled={busy} />}
         {m.tipo === "passiva" && <>
-          <CampoValeUsando value={m.vale_usando_id} onChange={(vale_usando_id) => set({ vale_usando_id })} abilita={cat.abilita}
-                           propria={abilita?.id ?? null} disabled={busy} />
           <AvvisiCondizione mech={m.mech} valeUsando={usando} flags={flags} />
           <fieldset className="ab-largo ab-gruppo" title="Ciò che l'abilità cambia ai numeri di chi la possiede: statistiche, valori derivati (anche un parametro della formula, come il divisore del Bonus Fortuna), massimi, potenza dei miracoli, usi per ricarica, costo dell'azione, intensità di uno status applicato. Quando vale lo dice «Vale usando»">
             <legend className="label">Cosa cambia ai numeri</legend>
@@ -324,6 +329,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
         {abilita && abilita.tipi_danno.length > 0 && (
           <p className="hint ab-largo">Tipi di danno che le vengono {abilita.tipo === "miracolo" ? "dal dominio del dio" : "dalle sfere"}: {abilita.tipi_danno.join(", ")}.</p>
         )}
+        {!tutti && <button type="button" className="btn ghost ab-largo" title="Potenza, sfere, livello di lancio, categoria e «vale usando» valgono per ogni tipo di abilità (D526)" onClick={() => setTutti(true)}>Tutti i campi</button>}
         <div className="row ab-largo ab-azioni">
           {abilita && (
             <button className={`btn ${abilita.archiviata ? "" : "danger"}`} type="button" disabled={busy}

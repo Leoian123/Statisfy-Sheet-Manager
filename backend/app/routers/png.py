@@ -288,7 +288,7 @@ def comparse(data: ComparseIn, db: Session = Depends(get_db)):
         for r in out["comparse"]:
             n = Npc(name=r["nome"][:100], level=r["livello"], role=r["ruolo"],
                     place=r["provenienza"]["luogo"], history=[], dettaglio="comparsa",
-                    scheda={k: v for k, v in r.items() if k not in ("nome", "livello", "dettaglio", "per_id")})
+                    scheda={k: v for k, v in r.items() if k not in archivio.IN_COLONNA})
             db.add(n)
             db.flush()
             archivio.razza_e_pezzi(db, n, r.get("razza"), r.get("per_id"))  # per id (D515, P-4)
@@ -306,7 +306,7 @@ def schede(luogo: str | None = None, db: Session = Depends(get_db)):
 
 
 class PngInBlocco(BaseModel):
-    """D495: i PNG scelti e i campi da dare a tutti (`luogo`, `fiducia`)."""
+    """D495: i PNG scelti e i campi da dare a tutti (`luogo`, `possedimento_id`)."""
     model_config = ConfigDict(extra="forbid")
     ids: list[int] = Field(..., min_length=1, max_length=IB.MAX)
     campi: dict
@@ -416,7 +416,7 @@ def crea_in_blocco(data: CreaInBloccoIn, user: User = Depends(current_user), db:
 
 @router.patch("/schede/in-blocco", responses=RISP.forma(RISP.PngSchedeInBloccoModificaEsito))
 def png_in_blocco(data: PngInBlocco, db: Session = Depends(get_db)):
-    """D495: lo stesso luogo o la stessa fiducia a più PNG; tutto o niente. → {cambiati, nomi, testo}."""
+    """D495: lo stesso luogo a più PNG; tutto o niente. → {cambiati, nomi, testo}."""
     out = fai(IB.InBloccoNonValido, IB.png, db, data.ids, data.campi)
     db.commit()
     return out
@@ -530,7 +530,10 @@ def combattimento(npc_id: int, db: Session = Depends(get_db)):
 
     def massimi(stats: list[dict]) -> dict:
         righe = statistiche.annota(db, stats)
-        return rules.resource_maxes(rules.con_modificatori({"stats": righe, "risorse": risorse.per_scheda(db, righe)}, mods))
+        sue = risorse.per_scheda(db, righe)
+        vita = next((r for r in sue if r["code"] == "hp"), None)
+        return {**rules.resource_maxes(rules.con_modificatori({"stats": righe, "risorse": sue}, mods)),
+                "formula_vita": rules.formula_text_of(vita["max"]) if vita else ""}  # la formula è del catalogo
     return G.combattimento(scheda_di(npc), _cat(db), massimi=massimi)
 
 

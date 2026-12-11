@@ -5141,3 +5141,10 @@ L'autore (11/12):
 - **Sono limiti di base, e una concessione li toglie** (D112): un personaggio che può clonarsi o essere in più luoghi
   (l'ubiquità) può stare in più scontri insieme, o avviare routine mentre il corpo principale o un clone fanno scene con
   il Master. Vale anche per «Fine turno».
+
+---
+
+## D536 — La fiducia dei PNG è una nota del Master
+
+L'autore (11/12): la fiducia di un PNG verso il gruppo, che cosa sa dei personaggi e i debiti fra loro sono **note del
+Master** su quel PNG. Non sono reputazione né legami, e i giocatori non le vedono. Precisa D523 su questo punto.

@@ -255,7 +255,6 @@ class Particolarita(Forma):
     tipo: Literal[*pg_abilita.TIPI_PARTICOLARITA]
     mech: Aggiunta = campo("Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare "
                            "modificata. Vuota per una specializzazione.")
-    mech_nomi: Aggiunta
     mech_testo: str
     mech_versione: int
     grado_nascita: int
@@ -372,7 +371,6 @@ class AbilitaConosciuta(Forma):
     barra_nascosta: bool = forse()
     blocco: AbilitaConosciutaBlocco | None = forse()
     mech: Mech | None = campo("base più varianti")
-    mech_nomi: Mech | None
     mech_testo: str
     mech_base: bool
     varianti: list[Particolarita]
