@@ -28,9 +28,6 @@ def test_only_skills_spells_and_miracles_grow_passive_and_active_do_not(client, 
     assert r.status_code == 200 and r.json()["avanzamento"]["pct"] > 0
 
 
-@pytest.mark.xfail(strict=True, reason="D2, D87: abilità passive e attive non hanno grado né percentuale, ma il "
-                                       "programma accetta di darle a un grado e di correggerne grado e percentuale "
-                                       "(app/pg_abilita.py `dai` e `imposta` non guardano il tipo)")
 def test_a_passive_or_active_ability_has_no_grade_nor_percentage(client, master):
     for tipo in ("passiva", "attiva"):
         aid = nuova(client, master, tipo, f"Senza grado {tipo}", **({"mech": SEMPRE} if tipo == "passiva" else {}))

@@ -32,7 +32,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 - Un incantesimo appartiene a una o più sfere, per id; etichette e tipi di danno si derivano dalle sfere. Il grado richiesto in una sfera resta vuoto («non stimato») e «può comprendere questo incantesimo?» risponde sempre sì (D3, D10). — test: `test_passo7a.py::test_spell_mechanics_are_saved_by_reference`, `test_passo7c.py::test_forge_no_longer_blocks_or_forces_on_missing_spheres`
 - Un miracolo è strutturalmente un incantesimo: punta al suo dio per id, e lo concede il dio. Solo il miracolo ha la potenza, che dipende da Fede e grado (D16, D67). Vedi miracoli. — test: `test_passo7a.py::test_a_miracle_always_has_its_god_and_only_it_has_power`
 - La Fede non è un costo né un requisito; il costo di un miracolo si imposta alla creazione (una risorsa qualsiasi o nessuna) (D16). — test: `test_passo7d.py::test_forge_miracle_has_no_requirements_and_saves_a_and_b`
-- Crescono per gradi e cicli solo skill (comprese le conoscenze di sfera), incantesimi e miracoli; abilità passive e attive non hanno grado né percentuale (D2, D87). — test: `test_regole_abilita.py::test_only_skills_spells_and_miracles_grow_passive_and_active_do_not`; per «né grado né percentuale» `test_regole_abilita.py::test_a_passive_or_active_ability_has_no_grade_nor_percentage` (fallimento atteso: vedi «Da fare nel programma»)
+- Crescono per gradi e cicli solo skill (comprese le conoscenze di sfera), incantesimi e miracoli; abilità passive e attive non hanno grado né percentuale (D2, D87). — test: `test_regole_abilita.py::test_only_skills_spells_and_miracles_grow_passive_and_active_do_not`; per «né grado né percentuale» `test_regole_abilita.py::test_a_passive_or_active_ability_has_no_grade_nor_percentage`
 
 ### Albero e genitori
 
@@ -170,7 +170,7 @@ I test sono in `backend/tests/` salvo dove è scritto `frontend/tests/`.
 
 ## Da fare nel programma
 
-- Abilità passive e attive accettano ancora un grado e una percentuale: il Master le dà a un grado e ne corregge grado e percentuale (D2, D87 dicono che non ne hanno). Il test è segnato come fallimento atteso: `test_regole_abilita.py::test_a_passive_or_active_ability_has_no_grade_nor_percentage`.
+Niente.
 
 ## Regole senza test
 

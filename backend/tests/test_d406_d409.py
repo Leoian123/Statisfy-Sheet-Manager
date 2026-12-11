@@ -4,11 +4,12 @@
 - D408: lo scontro chiuso dà l'EXP (la regola del canone, numeri nella tabella `regola`) e il bottino ai presenti.
 - D409: il racconto della sessione, filtrato dalla visione per il giocatore."""
 import logging
+import random
 
 from alembic import command
 from sqlalchemy import inspect, select
 
-from app import classi, config, oggetti, regole, rules
+from app import classi, concessioni, config, oggetti, regole, rules
 from app.db import SessionLocal, engine
 from app.models import Character, CreaturaIstanza, Ricompensa, Scontro, SessionePresenza
 from conftest import ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
@@ -145,7 +146,10 @@ def test_la_regola_dell_exp_e_nei_dati(client):
         assert regole.exp(db) == reg
 
 
-def test_lo_scontro_chiuso_da_exp_e_bottino_una_volta(client, master, p2):
+def test_lo_scontro_chiuso_da_exp_e_bottino_una_volta(client, master, p2, monkeypatch):
+    caso = random.Random(1)
+    caso.random = lambda: 0.99  # il «Dente di topo» è un drop raro (D458): qui non cade mai
+    monkeypatch.setattr(concessioni, "CASO", caso)
     aria = _aria(client, p2)
     _ok(client.put("/api/regole/exp_pari_livello", json={"valore": 3}, headers=master))  # un dato del Master
     topo, lupo = _specie(client, master, "Topo gigante"), _specie(client, master, "Lupo di prateria")

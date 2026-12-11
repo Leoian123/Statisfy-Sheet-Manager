@@ -1224,6 +1224,12 @@ def chiudi_provvisorie(db: Session, p: Portatore) -> list[int]:
             return tolte
 
 
+def _senza_crescita(a, *, grado=1, pct=0, cicli_chiusi=0) -> None:
+    """Abilità passive e attive non hanno grado, percentuale né cicli (D2, D87): chi prova a darglieli riceve un errore."""
+    if a.sottotipo not in CON_SPECIALIZZAZIONI and (grado not in (None, 1) or pct or cicli_chiusi):
+        raise IstanzaNonValida(f"«{a.voce.nome}» non ha gradi: crescono solo incantesimi, miracoli e skill.")
+
+
 def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: float = 0,
         concessione_id: int | None = None, madre_id: int | None = None) -> PgAbilita:
     """**Dà** al portatore un'abilità del catalogo che non conosce: nasce la sua istanza, al grado I se non indicato.
@@ -1242,6 +1248,7 @@ def dai(db: Session, p: Portatore, abilita_id: int, *, grado: int = 1, pct: floa
     `concessione_id` (solo app/concessioni.py): l'istanza nasce come **tratto** di una fonte che il portatore possiede
     e vive finché la possiede."""
     a = _definizione(db, abilita_id)
+    _senza_crescita(a, grado=grado, pct=pct)
     nome = a.voce.nome
     if a.voce.stato == "archiviata":
         raise IstanzaNonValida(f"«{nome}» è archiviata: riportala nel catalogo prima di darla a qualcuno.")
@@ -1471,6 +1478,8 @@ def imposta(db: Session, r: PgAbilita, *, grado=_STESSO, pct=_STESSO, cicli_chiu
     if r.concessione_id is not None:
         raise IstanzaNonValida(f"«{a.voce.nome}» qui è il livello concesso da una fonte: si cambia nella concessione. Il "
                                "progresso del personaggio si alza sulla sua istanza personale.")
+    _senza_crescita(a, **{k: v for k, v in (("grado", grado), ("pct", pct), ("cicli_chiusi", cicli_chiusi))
+                          if v is not _STESSO})
     if grado is not _STESSO:
         r.grado = _grado(grado, x_di(a))
     if pct is not _STESSO:
