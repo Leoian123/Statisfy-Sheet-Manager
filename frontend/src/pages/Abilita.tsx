@@ -356,7 +356,7 @@ function Categorie({ cat, busy, fai, errore }: { cat: CatalogoAbilita; busy: boo
   }
   return (
     <Win title="Categorie delle skill" right={<span className="small muted">{cat.categorie.filter((c) => !c.archiviata).length} in uso</span>}>
-      <p className="hint">Servono a raggruppare e a filtrare: non cambiano le regole. Gli altri nomi fanno trovare la categoria anche scritta in un altro modo.</p>
+      <p className="hint">Servono a raggruppare e a filtrare: non cambiano le regole. Il testo del Grado I è ciò che la Forgia propone per una skill nuova. Gli altri nomi fanno trovare la categoria anche scritta in un altro modo.</p>
       <ul className="ab-cat scroll-y" style={{ "--scroll-max": "min(40vh, 320px)" } as React.CSSProperties}>
         {cat.categorie.map((c) => <CategoriaRiga key={c.id} c={c} busy={busy} fai={fai} />)}
       </ul>
@@ -374,7 +374,8 @@ function CategoriaRiga({ c, busy, fai }: { c: CategoriaSkill; busy: boolean; fai
   const toast = useToast();
   const [nome, setNome] = useState(c.nome);
   const [alias, setAlias] = useState(c.alias.join(", "));
-  useEffect(() => { setNome(c.nome); setAlias(c.alias.join(", ")); }, [c.nome, c.alias.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [primo, setPrimo] = useState(c.primo_grado);
+  useEffect(() => { setNome(c.nome); setAlias(c.alias.join(", ")); setPrimo(c.primo_grado); }, [c.nome, c.alias.join("|"), c.primo_grado]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function rinomina() {
     const v = nome.trim();
@@ -386,6 +387,11 @@ function CategoriaRiga({ c, busy, fai }: { c: CategoriaSkill; busy: boolean; fai
     if (nuovi.join("|") === c.alias.join("|")) { setAlias(c.alias.join(", ")); return; }
     fai(() => abilitaApi.modificaCategoria(c.id, { alias: nuovi })).then((r) => { if (!r) setAlias(c.alias.join(", ")); else toast("ABILITÀ", [`«${c.nome}»: altri nomi salvati.`]); });
   }
+  function salvaPrimo() {
+    const v = primo.trim();
+    if (v === c.primo_grado) { setPrimo(v); return; }
+    fai(() => abilitaApi.modificaCategoria(c.id, { primo_grado: v || null })).then((r) => { if (!r) setPrimo(c.primo_grado); else toast("ABILITÀ", [`«${c.nome}»: come si ottiene il Grado I salvato.`]); });
+  }
   const invio = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } };
 
   return (
@@ -394,6 +400,8 @@ function CategoriaRiga({ c, busy, fai }: { c: CategoriaSkill; busy: boolean; fai
              title="Clicca per rinominare: il nome cambia per tutte le skill" onChange={(e) => setNome(e.target.value)} onBlur={rinomina} onKeyDown={invio} />
       <input className="input ab-cat-alias small" value={alias} placeholder="altri nomi" aria-label={`Altri nomi di ${c.nome}`} disabled={busy}
              title="Altri nomi, separati da una virgola" onChange={(e) => setAlias(e.target.value)} onBlur={salvaAlias} onKeyDown={invio} />
+      <input className="input ab-cat-alias small" value={primo} maxLength={4000} placeholder="Grado I: come si ottiene" aria-label={`Come si ottiene il Grado I di una skill di ${c.nome}`} disabled={busy}
+             title={`Come si ottiene il Grado I: la Forgia lo propone per una skill nuova di questa categoria${primo ? `\n${primo}` : ""}`} onChange={(e) => setPrimo(e.target.value)} onBlur={salvaPrimo} onKeyDown={invio} />
       <span className="chip muted ab-chip" title={`${c.skill} skill del catalogo in questa categoria`}>{c.skill}</span>
       <button className="btn ghost icon" type="button" disabled={busy} aria-pressed={c.archiviata}
               aria-label={c.archiviata ? `Riporta ${c.nome} fra le categorie` : `Archivia ${c.nome}`}

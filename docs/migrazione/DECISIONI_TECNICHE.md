@@ -2304,6 +2304,33 @@ due difetti in fondo.
 - **Difetti trovati e corretti**: la chiusura di una missione mandava come `nuova` la riga del database della missione
   successiva; il dettaglio di un regno mandava un campo interno (`_possedimenti`).
 
+## D535 — Gli elenchi del mondo escono dal codice
+
+Le scelte sono dell'autore (11/12/2026). Realizza il principio del [CLAUDE.md](../../CLAUDE.md) (§2): un vocabolario del
+mondo sta nel catalogo. Revisione 0135.
+
+- **Quattro tipi di voce nuovi**: `ambiente` (dove si svolge un incontro), `categoria_bottino` (ciò che il profilo di
+  drop pesca), `modo_acquisizione` (come si acquisisce una skill), `rapporto_razze`. Ognuno ha una tabella con il solo
+  `ordine`, un modulo unico (`app/elenchi.py`) e una schermata, Mondo → Catalogo → Elenchi. Viaggiano nell'import JSON e
+  i valori di partenza, quelli di prima, sono nel file del seme. Chi li usa indica l'id, dentro `forge_entries.data` come
+  già `oggetto_id`.
+- **Le categorie delle skill** prendono il posto dei tipi di skill del wizard, per id. La proposta per il Grado I è
+  `categoria_skill.primo_grado`, un testo del Master (Mondo → Abilità).
+- **Nessuna categoria è speciale** (D112): il wizard non parte più da «Combat» con le righe delle armi già scritte; la
+  regola delle armi è un pulsante, per ogni skill. La meccanica di una skill nuova porta come etichetta la sua
+  categoria: quella del catalogo che ha il nome, o un altro nome, della categoria, se c'è.
+- **Le razze dell'ambientazione** sono voci del catalogo. In un DB nuovo le quattro che c'erano già con quel nome (Drow,
+  Svirfneblin, Duergar, Halfling) prendono la descrizione che mancava; le altre nascono abbozzi. Origine e rapporti
+  stanno nella descrizione. In un DB che c'era già la revisione aggiunge, come abbozzi, solo quelle che nessuna voce ha
+  come nome o altro nome (D59: niente fusioni di nomi simili).
+- **Le parole dell'affinità** di un PNG sono le fasce di una scala della reputazione, con il bersaglio nuovo `affinita`:
+  si cambiano dove si cambiano le altre scale. Il PG non ne ha righe di reputazione.
+- **Il profilo di drop** pesca come prima, nell'ordine dell'elenco. Con meno di tre categorie si ripetono; senza, la
+  riga dice solo la rarità.
+- **Ciò che è scritto prima** si apre ancora: una bozza con il testo prende l'id della voce con quel nome o altro nome,
+  e la revisione converte la libreria. Un testo che non è nessuna voce resta com'è.
+- Test: `test_0135_elenchi.py`, `frontend/tests/forgiaElenchi.test.ts`.
+
 ---
 
 ## Processo

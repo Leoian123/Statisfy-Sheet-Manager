@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from .. import forge, ricompense
 from .base import Forma, campo, forse
-from .catalogo import SpecieProposta
+from .catalogo import ElencoVoce, SpecieProposta
 from .comuni import Breve, Polarita
 from .mech import MechVocabulary
 from .scheda import Npc, Resources, SlotDef
@@ -29,16 +29,20 @@ class ForgeMetaWeaponGradeRows(Forma):
     vals: list[int]
 
 
-class ForgeMetaRaceTemplatesRel(Forma):
-    race: str
-    rel: str
+class ForgeCategoriaSkill(Forma):
+    """D535: una categoria delle skill fra cui il wizard sceglie. `nomi` = nome e altri nomi, in forma di confronto."""
+    id: int
+    nome: str
+    primo_grado: str
+    nomi: list[str]
 
 
-class ForgeMetaRaceTemplates(Forma):
-    name: str
-    origin: str
-    desc: str
-    rel: list[ForgeMetaRaceTemplatesRel] = forse()
+class ForgeElenchi(Forma):
+    """D535: gli elenchi del mondo, ognuno nel suo ordine, archiviate comprese."""
+    ambiente: list[ElencoVoce]
+    categoria_bottino: list[ElencoVoce]
+    modo_acquisizione: list[ElencoVoce]
+    rapporto_razze: list[ElencoVoce]
 
 
 class ForgeMetaSizes(Forma):
@@ -229,21 +233,17 @@ class ForgeConcedibili(Forma):
 
 class ForgeMeta(Forma):
     stats: list[ForgeMetaStats]
-    skill_types: list[str]
-    acquire: list[Opt]
-    grade1_rule: dict[str, str]
+    categorie_skill: list[ForgeCategoriaSkill]
+    elenchi: ForgeElenchi
     weapon_grade_rows: list[ForgeMetaWeaponGradeRows]
     class_types: list[Opt]
     talent_levels: list[int]
-    race_templates: list[ForgeMetaRaceTemplates]
     race_origins_extra: list[str]
-    relations: list[str]
     title_acq: dict[str, str]
     title_examples: dict[str, str]
     title_effects: list[str]
     trust: list[str]
     sizes: list[ForgeMetaSizes]
-    environments: list[str]
     difficulty: list[ForgeMetaDifficulty]
     drop_kinds: list[ForgeMetaDropKinds]
     exp_modes: list[ExpMode]
@@ -349,6 +349,7 @@ class DropRow(Forma):
     to: int
     what: str
     rarity: str
+    categoria_id: int | None = forse("D535: la categoria di bottino (un profilo di prima non la ha)")
 
 
 class DropProfileMats(Forma):

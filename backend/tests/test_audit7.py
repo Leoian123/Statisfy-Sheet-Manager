@@ -53,7 +53,7 @@ def test_library_entries_store_ids_and_no_copies(client, master):
     assert sp["data"]["spheres"] == [{"sfera_id": vis, "sphere": "Vis", "role": "forma", "traverso": False}]
     assert sp["summary"].startswith("Lv 1 · Vis · ")
     assert (sk["data"]["categoria"], sk["assigned_name"], sk["data"]["assignments"][0]["name"]) == ("Combattimento", "Kelvin", "Kelvin")
-    assert "assegnata a" not in sk["summary"] and sk["summary"].startswith("Combat · ")
+    assert "assegnata a" not in sk["summary"] and sk["summary"].startswith("Combattimento · ")
 
 
 def test_library_shows_the_catalog_as_it_is_now(client, master):
@@ -104,7 +104,7 @@ def test_forge_builders_emit_ids(client, master):
     assert s["spheres"] == [{"sfera_id": vis, "role": "forma", "traverso": False}]
     k, _ = forge.build("skills", SKILL, ctx)
     assert k["categoria_id"] == combattimento
-    assert ctx["categorie_skill"]["Combat"] == combattimento
+    assert next(c["id"] for c in ctx["categorie_skill"] if "combat" in c["nomi"]) == combattimento  # D535
 
 
 # ---------------------------------------------------------------- A2: un solo risolutore del nome di un dio

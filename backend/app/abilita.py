@@ -826,14 +826,14 @@ def e_un(db: Session, abilita_id: int, richiesta_id: int) -> bool:
 
 def categorie(db: Session) -> list[dict]:
     """Le categorie delle skill, in ordine alfabetico, archiviate comprese: [{id, nome, descrizione, alias,
-    archiviata, skill: quante skill del catalogo la usano}]."""
+    archiviata, skill: quante skill del catalogo la usano, primo_grado: come si ottiene il Grado I (D535)}]."""
     righe = list(db.scalars(select(CategoriaSkill).join(Voce, Voce.id == CategoriaSkill.voce_id).order_by(Voce.nome_norm)))
     alias = catalogo.alias_di(db, [c.voce_id for c in righe])
     usi = dict(db.execute(select(Abilita.categoria_id, func.count()).where(Abilita.categoria_id.is_not(None))
                           .group_by(Abilita.categoria_id)).all())
     return [{"id": c.voce_id, "nome": c.voce.nome, "descrizione": c.voce.descrizione or "",
              "alias": alias.get(c.voce_id, []), "archiviata": c.voce.stato == "archiviata",
-             "skill": usi.get(c.voce_id, 0)} for c in righe]
+             "skill": usi.get(c.voce_id, 0), "primo_grado": c.primo_grado or ""} for c in righe]
 
 
 def _categoria(db: Session, categoria_id) -> CategoriaSkill:
@@ -870,8 +870,11 @@ def crea_categoria(db: Session, nome: str, *, descrizione: str | None = None, al
     return c
 
 
-def modifica_categoria(db: Session, categoria_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA) -> CategoriaSkill:
+def modifica_categoria(db: Session, categoria_id: int, *, nome=_MANCA, descrizione=_MANCA, alias=_MANCA,
+                       primo_grado=_MANCA) -> CategoriaSkill:
     c = _categoria(db, categoria_id)
+    if primo_grado is not _MANCA:
+        c.primo_grado = str(primo_grado or "").strip() or None
     try:
         if nome is not _MANCA:
             catalogo.rinomina(db, c.voce, nome)

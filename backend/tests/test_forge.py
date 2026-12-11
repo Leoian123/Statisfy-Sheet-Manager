@@ -160,7 +160,7 @@ def test_title_evolution_on_character(client, master):
 
 
 def test_race_npc_class_entries(client, master):
-    race = {"name": "Nani delle Montagne", "origin": "Montagne", "desc": "Artigiani della forgia, resistenza leggendaria.",
+    race = {"name": "Nani di Ferro", "origin": "Montagne", "desc": "Artigiani della forgia, resistenza leggendaria.",
             "traits": [{"name": "Pelle di pietra", "effect": "Difesa +5 contro i colpi contundenti"}],
             "mods": [{"code": "VIT", "val": 30}, {"code": "DEX", "val": -5}, {"code": "LCK", "val": 3}],
             "langs": "Comune, Nanico", "life": 300, "rel": [{"race": "Umani", "rel": "Alleati"}]}
@@ -173,7 +173,7 @@ def test_race_npc_class_entries(client, master):
     # passo 11: la razza nasce nel catalogo delle razze, con i modificatori come righe `somma` per id (D25)
     rid = r.json()["entry"]["razza_id"]
     nana = next(x for x in client.get("/api/razze", headers=master).json()["razze"] if x["id"] == rid)
-    assert nana["nome"] == "Nani delle Montagne" and "Pelle di pietra" in nana["descrizione"]
+    assert nana["nome"] == "Nani di Ferro" and "Pelle di pietra" in nana["descrizione"]
     # D113 §3: i modificatori sono righe della lista di statistiche della razza; vincolate (natura del corpo, D81)
     assert nana["concessioni"] == [] and "modificatori" not in nana
     assert sorted((x["codice"], x["valore"], x["vincolata"]) for x in nana["statistiche"]) == [("DEX", -5, True), ("LCK", 3, True), ("VIT", 30, True)]
@@ -198,7 +198,7 @@ def test_race_npc_class_entries(client, master):
     assert save(client, master, "classes", {**cls, "name": "Guerriero"}).status_code == 422  # è già nel catalogo
     meta = client.get("/api/forge/meta", headers=master).json()
     assert "Paladino" in meta["classes"] and "Guerriero" in meta["classes"]
-    assert "Nani delle Montagne" in meta["races"] and "Umano" in meta["races"]  # dal catalogo, non dalla libreria
+    assert "Nani di Ferro" in meta["races"] and "Umano" in meta["races"]  # dal catalogo, non dalla libreria
 
 
 def encounter_draft(party):

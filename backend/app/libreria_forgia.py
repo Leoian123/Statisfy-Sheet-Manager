@@ -38,7 +38,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from . import abilita as AB
-from . import concessioni, dei, forge, sfere
+from . import concessioni, dei, elenchi, etichette, forge, sfere
+from .catalogo import norm
 from .models import Campaign, Character, ForgeEntry
 
 TITOLI = "titles"  # un titolo della Forgia ha il suo titolo nel catalogo (passo 9)
@@ -94,7 +95,7 @@ def catalogo_per(db: Session, righe: Iterable[ForgeEntry]) -> dict:
     raz = {e.razza_id for e in righe if e.razza_id is not None}
     ogg = {(e.data or {}).get("oggetto_id") for e in righe if e.kind == OGGETTI} - {None}
     from . import oggetti as OGG
-    return {"oggetti": {o["id"]: o for o in OGG.definizioni(db, ogg)} if ogg else {},
+    return {"elenchi": elenchi.nomi(db), "oggetti": {o["id"]: o for o in OGG.definizioni(db, ogg)} if ogg else {},
 "abilita": {d["id"]: d for d in AB.definizioni(db, solo=ids)} if ids else {},
             "titoli": {t["id"]: t for t in TIT.definizioni(db) if t["id"] in tit} if tit else {},
             "classi": {k["id"]: k for k in CLA.definizioni(db) if k["id"] in cla} if cla else {},
@@ -114,6 +115,7 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     if d.get("assignments"):
         d["assignments"] = [{**a, "name": cat["pg"].get(a.get("char_id")) or a.get("name") or PG_ELIMINATO}
                             for a in d["assignments"] if isinstance(a, Mapping)]
+    _con_i_nomi(e.kind, d, cat.get("elenchi") or {})
     if e.kind == TITOLI:
         t = cat.get("titoli", {}).get(e.titolo_id) if e.titolo_id is not None else None
         if t is not None:  # nome, rarità e bonus fissi sulle statistiche sono quelli del catalogo, adesso
@@ -159,6 +161,18 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
         d.update(god=g.get("name", ""), domain=g.get("domain", ""))
     d["summary"] = forge.riepilogo(e.kind, d) if a is not None else e.summary
     return d
+
+
+def _con_i_nomi(kind: str, d: dict, nomi: Mapping[int, str]) -> None:
+    """D535: accanto agli id degli elenchi del mondo, il nome di adesso (l'ambiente di un incontro, come si acquisisce
+    una skill, i rapporti di una razza). Non si salva."""
+    if kind == "encounters" and d.get("ambiente_id") in nomi:
+        d["env"] = nomi[d["ambiente_id"]]
+    elif kind == "skills" and d.get("metodo_id") in nomi:
+        d["method"] = nomi[d["metodo_id"]]
+    elif kind == RAZZE and d.get("relations"):
+        d["relations"] = [{**r, **({"rel": nomi[r["rapporto_id"]]} if r.get("rapporto_id") in nomi else {})}
+                          for r in d["relations"] if isinstance(r, Mapping)]
 
 
 def _riepilogo_oggetto(o: Mapping) -> str:
@@ -232,14 +246,19 @@ def riferimenti(db: Session, kind: str, dati_voce: Mapping) -> dict:
     return d
 
 
-def categorie_del_wizard(db: Session, tipi: Iterable[str]) -> dict[str, int]:
-    """La categoria del catalogo (D60) che corrisponde a ogni tipo di skill del wizard, per id: {tipo: categoria_id}.
-    I tipi sono un elenco chiuso delle regole; chi non ha una categoria non archiviata non compare."""
-    out = {}
-    for t in tipi:
-        c = AB.categoria_per_nome(db, t)
-        if c is not None and c.voce.stato != "archiviata":
-            out[t] = c.voce_id
+def categorie_del_wizard(db: Session) -> list[dict]:
+    """Le categorie delle skill (D60) fra cui il wizard Skill sceglie, per id (D535): [{id, nome, primo_grado, nomi,
+    etichetta}], le non archiviate. `nomi` = il nome e gli altri nomi in forma di confronto (una bozza di prima scrive
+    «Combat»); `etichetta` = l'etichetta che la meccanica della skill porta: quella del catalogo che ha uno di quei
+    nomi, se c'è, altrimenti il nome della categoria."""
+    per_nome = {norm(n): e["nome"] for e in etichette.definizioni(db) for n in (e["nome"], *e["alias"])}
+    out = []
+    for c in AB.categorie(db):
+        if c["archiviata"]:
+            continue
+        nomi = [norm(n) for n in (c["nome"], *c["alias"])]
+        out.append({"id": c["id"], "nome": c["nome"], "primo_grado": c["primo_grado"],
+                    "nomi": nomi, "etichetta": next((per_nome[n] for n in nomi if n in per_nome), c["nome"])})
     return out
 
 

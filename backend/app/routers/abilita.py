@@ -126,6 +126,7 @@ class CategoriaModifica(BaseModel):
     nome: str | None = Field(None, min_length=1, max_length=120)
     descrizione: str | None = Field(None, max_length=4000)
     alias: list[str] | None = Field(None, max_length=20)
+    primo_grado: str | None = Field(None, max_length=4000)  # D535: come si ottiene il Grado I
 
 
 def _catalogo(db: Session, **extra) -> dict:

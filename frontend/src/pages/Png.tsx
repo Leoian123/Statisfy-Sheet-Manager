@@ -67,7 +67,7 @@ export function Png() {
           vai("nuovo");
         }} />}
         {tab === "in-blocco" && <InBlocco onCreati={() => undefined} />}
-        {tab === "archivio" && <Archivio apri={apri} onApri={(id) => vai("archivio", id)} />}
+        {tab === "archivio" && <Archivio cat={cat} apri={apri} onApri={(id) => vai("archivio", id)} />}
         {tab === "preset" && <Preset cat={cat} />}
         {tab === "controlla" && <Controlla />}
       </Tabs>
@@ -282,7 +282,7 @@ function Comparse({ cat, stato, setStato, onApri }: { cat: CatalogoPng; stato: C
 type Filtro = "tutti" | "comparsa" | "scheda" | "completa" | "vivi" | "morti";
 const statoDi = (n: Npc) => Object.values(n.scheda?.stato ?? {})[0];
 
-function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) => void }) {
+function Archivio({ cat, apri, onApri }: { cat: CatalogoPng; apri: number | null; onApri: (id: number) => void }) {
   const toast = useToast();
   const [npcs, setNpcs] = useState<Npc[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -456,7 +456,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                 </div>
               ) : (
                 <div className="stack">
-                  <p className="small muted">Affinità <b className="num">{stato.affinita > 0 ? "+" : ""}{stato.affinita}</b> ({affinitaLabel(stato.affinita)}). Al massimo +1 per giorno; le perdite valgono doppio (Taratura §4).</p>
+                  <p className="small muted">Affinità <b className="num">{stato.affinita > 0 ? "+" : ""}{stato.affinita}</b>{cat.fasce_affinita.length > 0 && ` (${affinitaLabel(stato.affinita, cat.fasce_affinita)})`}. Al massimo +1 per giorno; le perdite valgono doppio (Taratura §4).</p>
                   <div className="row">
                     <label className="png-f png-giorno"><span className="label">Giorno di gioco</span>
                       <input className="input num" type="number" min={0} max={100000} value={giorno} onChange={(e) => setGiorno(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))} /></label>

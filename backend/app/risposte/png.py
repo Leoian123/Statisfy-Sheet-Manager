@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from .base import Forma, forse
+from .base import Forma, campo, forse
 from .comuni import Breve
+from .reputazione import Fascia
 
 type Dettaglio = Literal["comparsa", "scheda", "completa"]
 
@@ -179,6 +180,7 @@ class CatalogoPng(Forma):
     insediamenti: list[StratoScelta]
     zone: list[CatalogoPngZone]
     modello_numeri: str
+    fasce_affinita: list[Fascia] = campo("D535: le parole dell'affinità, dalla scala «affinita» del catalogo")
 
 
 class Campo(Forma):

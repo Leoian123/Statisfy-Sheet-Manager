@@ -7219,6 +7219,15 @@
   },
   {
    "tipo": "razza",
+   "nome": "Dragonborn dei Vulcani",
+   "id": 843,
+   "descrizione": "Discendenti dei draghi, in tribù dove il potere magico fa la gerarchia; respirano l'elemento del loro lignaggio.\nOrigine: Regioni vulcaniche",
+   "stato": "abbozzo",
+   "x_ciclo": null,
+   "alias": []
+  },
+  {
+   "tipo": "razza",
    "nome": "Dragonide",
    "id": 103,
    "descrizione": null,
@@ -7232,7 +7241,7 @@
    "tipo": "razza",
    "nome": "Drow",
    "id": 104,
-   "descrizione": null,
+   "descrizione": "Elfi corrotti dall'oscurità, esiliati nelle caverne: una società crudele e raffinata.\nOrigine: Profondità",
    "stato": "definita",
    "x_ciclo": null,
    "alias": []
@@ -7241,7 +7250,7 @@
    "tipo": "razza",
    "nome": "Duergar",
    "id": 106,
-   "descrizione": null,
+   "descrizione": "Nani grigi con poteri psionici, forgiano metalli impossibili alla luce dei funghi.\nOrigine: Profondità",
    "stato": "definita",
    "x_ciclo": null,
    "alias": []
@@ -7252,6 +7261,24 @@
    "id": 108,
    "descrizione": null,
    "stato": "definita",
+   "x_ciclo": null,
+   "alias": []
+  },
+  {
+   "tipo": "razza",
+   "nome": "Elementali minori",
+   "id": 844,
+   "descrizione": "Origine: Qadesh",
+   "stato": "abbozzo",
+   "x_ciclo": null,
+   "alias": []
+  },
+  {
+   "tipo": "razza",
+   "nome": "Elfi di Eldermoor",
+   "id": 841,
+   "descrizione": "Longevi, custodi della magia naturale, legati all'Albero Mondo; saggi ma distaccati dalle faccende dei mortali.\nOrigine: Eldermoor",
+   "stato": "abbozzo",
    "x_ciclo": null,
    "alias": []
   },
@@ -7277,8 +7304,17 @@
    "tipo": "razza",
    "nome": "Halfling",
    "id": 107,
-   "descrizione": null,
+   "descrizione": "Origine: Eldermoor",
    "stato": "definita",
+   "x_ciclo": null,
+   "alias": []
+  },
+  {
+   "tipo": "razza",
+   "nome": "Nani delle Montagne",
+   "id": 842,
+   "descrizione": "Artigiani della forgia dalla resistenza leggendaria, in clan patriarcali fondati sull'onore.\nOrigine: Montagne\nRapporti: Umani (Alleati)",
+   "stato": "abbozzo",
    "x_ciclo": null,
    "alias": []
   },
@@ -7295,7 +7331,7 @@
    "tipo": "razza",
    "nome": "Svirfneblin",
    "id": 105,
-   "descrizione": null,
+   "descrizione": "Gnomi delle profondità, minatori che comunicano con vibrazioni nella roccia.\nOrigine: Profondità",
    "stato": "definita",
    "x_ciclo": null,
    "alias": []
@@ -9429,7 +9465,10 @@
    "x_ciclo": null,
    "alias": [
     "Craft"
-   ]
+   ],
+   "dati": {
+    "primo_grado": "Dopo un lavoro completo fatto sotto la guida di un PNG che pratica il mestiere."
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9440,7 +9479,10 @@
    "x_ciclo": null,
    "alias": [
     "Passiva di classe"
-   ]
+   ],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9452,7 +9494,10 @@
    "alias": [
     "Combat",
     "Marziale"
-   ]
+   ],
+   "dati": {
+    "primo_grado": "Al primo uso vero in combattimento."
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9464,7 +9509,10 @@
    "alias": [
     "Knowledge",
     "Percezione e conoscenza"
-   ]
+   ],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9476,7 +9524,10 @@
    "alias": [
     "Defense",
     "Resistenza e sopravvivenza"
-   ]
+   ],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9488,7 +9539,10 @@
    "alias": [
     "Utility",
     "Tecniche e utilità"
-   ]
+   ],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9499,7 +9553,10 @@
    "x_ciclo": null,
    "alias": [
     "Language"
-   ]
+   ],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9510,7 +9567,10 @@
    "x_ciclo": null,
    "alias": [
     "Gathering"
-   ]
+   ],
+   "dati": {
+    "primo_grado": "Dopo un lavoro completo fatto sotto la guida di un PNG che pratica il mestiere."
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9519,7 +9579,10 @@
    "descrizione": "La conoscenza di una sfera della magia (D3).",
    "stato": "definita",
    "x_ciclo": null,
-   "alias": []
+   "alias": [],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_skill",
@@ -9530,7 +9593,10 @@
    "x_ciclo": null,
    "alias": [
     "Social"
-   ]
+   ],
+   "dati": {
+    "primo_grado": null
+   }
   },
   {
    "tipo": "categoria_oggetto",
@@ -12989,6 +13055,68 @@
      {
       "flag": "incassa_chi_chiude",
       "valore": null
+     }
+    ]
+   }
+  },
+  {
+   "tipo": "scala_reputazione",
+   "nome": "Affinità dei PNG",
+   "id": 872,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "bersaglio": "affinita",
+    "tipo_organizzazione_id": null,
+    "portata": 10
+   },
+   "righe": {
+    "fascia_reputazione": [
+     {
+      "nome": "indifferenza",
+      "da": -1
+     },
+     {
+      "nome": "odio mortale",
+      "da": -10
+     },
+     {
+      "nome": "sospetto",
+      "da": -4
+     },
+     {
+      "nome": "diffidenza",
+      "da": -7
+     },
+     {
+      "nome": "ostilità",
+      "da": -9
+     },
+     {
+      "nome": "neutralità",
+      "da": 0
+     },
+     {
+      "nome": "simpatia",
+      "da": 1
+     },
+     {
+      "nome": "adorazione",
+      "da": 10
+     },
+     {
+      "nome": "apprezzamento",
+      "da": 2
+     },
+     {
+      "nome": "rispetto",
+      "da": 5
+     },
+     {
+      "nome": "devozione",
+      "da": 8
      }
     ]
    }
@@ -25502,6 +25630,330 @@
       "vale_se": null
      }
     ]
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Città",
+   "id": 848,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 3
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Deserto",
+   "id": 849,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 4
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Foresta",
+   "id": 845,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Ghiacci",
+   "id": 850,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 5
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Grotta o dungeon",
+   "id": 847,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Mare o costa",
+   "id": 851,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 6
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Montagna",
+   "id": 846,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 1
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Palude",
+   "id": 852,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 7
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Piano oscuro",
+   "id": 855,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 10
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Rovine",
+   "id": 854,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 9
+   }
+  },
+  {
+   "tipo": "ambiente",
+   "nome": "Sottosuolo",
+   "id": 853,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 8
+   }
+  },
+  {
+   "tipo": "categoria_bottino",
+   "nome": "Accessorio",
+   "id": 858,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "categoria_bottino",
+   "nome": "Arma",
+   "id": 856,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "categoria_bottino",
+   "nome": "Armatura",
+   "id": 857,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 1
+   }
+  },
+  {
+   "tipo": "categoria_bottino",
+   "nome": "Consumabile",
+   "id": 859,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 3
+   }
+  },
+  {
+   "tipo": "categoria_bottino",
+   "nome": "Materiale raro",
+   "id": 860,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 4
+   }
+  },
+  {
+   "tipo": "categoria_bottino",
+   "nome": "Pergamena o libro",
+   "id": 861,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 5
+   }
+  },
+  {
+   "tipo": "modo_acquisizione",
+   "nome": "Level up",
+   "id": 862,
+   "descrizione": "Level up (abilità di classe ogni 5 livelli)",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "modo_acquisizione",
+   "nome": "Libro",
+   "id": 863,
+   "descrizione": "Libro (tomi rari)",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 1
+   }
+  },
+  {
+   "tipo": "modo_acquisizione",
+   "nome": "Quest training",
+   "id": 864,
+   "descrizione": "Quest training con un PNG Maestro",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "modo_acquisizione",
+   "nome": "Sviluppo organico",
+   "id": 866,
+   "descrizione": "Sviluppo organico (rarissimo)",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 4
+   }
+  },
+  {
+   "tipo": "modo_acquisizione",
+   "nome": "Titolo",
+   "id": 865,
+   "descrizione": "Inclusa in un titolo",
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 3
+   }
+  },
+  {
+   "tipo": "rapporto_razze",
+   "nome": "Alleati",
+   "id": 867,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 0
+   }
+  },
+  {
+   "tipo": "rapporto_razze",
+   "nome": "Cordiali",
+   "id": 868,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 1
+   }
+  },
+  {
+   "tipo": "rapporto_razze",
+   "nome": "Diffidenti",
+   "id": 870,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 3
+   }
+  },
+  {
+   "tipo": "rapporto_razze",
+   "nome": "Neutrali",
+   "id": 869,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 2
+   }
+  },
+  {
+   "tipo": "rapporto_razze",
+   "nome": "Ostili",
+   "id": 871,
+   "descrizione": null,
+   "stato": "definita",
+   "x_ciclo": null,
+   "alias": [],
+   "dati": {
+    "ordine": 4
    }
   }
  ],

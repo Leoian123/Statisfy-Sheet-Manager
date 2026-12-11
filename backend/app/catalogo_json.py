@@ -72,7 +72,8 @@ TIPI_FUORI = ("regno",)
 # tipo di organizzazione.
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
-          "scala_reputazione", "calendario", "preset", "tipo_legame")
+          "scala_reputazione", "calendario", "preset", "tipo_legame",
+          "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze")
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.

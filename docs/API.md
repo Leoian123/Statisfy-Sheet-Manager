@@ -609,13 +609,17 @@ logica dei wizard (validazione per passo, anteprima, voce, assegnazione) in `bac
 
 `ForgeKind = "skills"|"classes"|"races"|"titles"|"npcs"|"encounters"|"spells"|"miracles"|"items"` (wizard Skill, Classe, Razza, Titolo, PNG, Incontro, Incantesimo, Miracolo, Oggetto).
 
-- `GET /api/forge/meta` → opzioni dei wizard: costanti (`skill_types`, `weapon_grade_rows`, `class_types`, `race_templates`, `relations`,
-  `sizes`, `environments`, `difficulty`, `drop_kinds`, `spheres`, `metamagic`, `sphere_meta`, `zones`, `ley_lines`, `backlash_bands`,
+- `GET /api/forge/meta` → opzioni dei wizard: costanti (`weapon_grade_rows`, `class_types`,
+  `sizes`, `difficulty`, `drop_kinds`, `spheres`, `metamagic`, `sphere_meta`, `zones`, `ley_lines`, `backlash_bands`,
   `gods`, `natures`, `favor`, `against`, …), `steps: {ForgeKind: [etichette dei passi]}`, `rarities`, `roman`, `grades`,
   `stats: [{code, name}]` e `stat_codes` (le quattro statistiche di sistema più tutte le emergenti del catalogo), `assignable`, `characters: [{id, name, level, classe, exp_pct}]`,
   `library_skills`, `known_titles` (libreria + titoli dei PG), `classes` e `races` (i nomi dei due cataloghi, passo 11), `kingdoms`, `session`.
   `spheres`, `compat_notes`, `sphere_meta` e `gods` non sono più costanti: vengono dal catalogo (sfere e dei non archiviati,
   nell'ordine del catalogo), con la stessa forma di prima.
+  D535 (revisione 0135): `categorie_skill` = [{id, nome, primo_grado, nomi}], le categorie delle skill non archiviate;
+  `elenchi` = {ambiente, categoria_bottino, modo_acquisizione, rapporto_razze}, ognuno [{id, tipo, nome, descrizione,
+  abbozzo, archiviata}]. Una bozza li indica per id: `categoria_id` e `metodo_id` (skill), `ambiente_id` (incontro),
+  `rel[].rapporto_id` (razza); una bozza di prima (`type`, `method`, `env`, `rel[].rel`) vale per nome o altro nome.
   D461–D463 (revisione 0106): `drop_kinds`, `metamagic`, `zones`, `ley_lines`, `favor` vengono dalle
   tabelle di nomi del catalogo (stessa forma); `magia_regole` = {lancio_divisore, combinazione_tempo, ricarica_divisore,
   ricarica_minima, zona_sintonia}, i numeri delle regole che i testi d'aiuto della Forgia della magia citano;
@@ -1361,7 +1365,7 @@ senza_dato, aggiunte, eccezioni}`.
 - `PATCH /api/abilita/{id}` con gli stessi campi tranne `tipo` e `abbozzo` → `Catalogo`. Cambiano solo i campi presenti; un campo
   presente con `null` svuota il valore. Vale subito per chiunque conosca l'abilità. Un abbozzo modificato diventa definito.
 - `POST /api/abilita/{id}/archivia`, `POST /api/abilita/{id}/ripristina` → `Catalogo`.
-- `POST /api/abilita/categorie` `{nome, descrizione?, alias?}` → 201; `PATCH /api/abilita/categorie/{id}`;
+- `POST /api/abilita/categorie` `{nome, descrizione?, alias?}` → 201; `PATCH /api/abilita/categorie/{id}` (anche `primo_grado`, D535);
   `POST /api/abilita/categorie/{id}/archivia` e `/ripristina` → `Catalogo`. Una categoria archiviata non si propone
   più; le skill che la usano la conservano.
 - Tutto si indica per id. Solo dentro `mech` si accettano i nomi dei tipi di danno e degli status, come li scrive
@@ -3122,6 +3126,9 @@ RigaDaCompletare = {tipo: string;        // voce.tipo («classe», «creatura»,
 ## Le etichette sono voci del catalogo, l'editor delle meccaniche per id (D368, revisione 0078)
 
 - Un'**etichetta** è una voce del catalogo (`voce.tipo = "etichetta"`): nome, altri nomi, descrizione, stato.
+  - D535: `GET /api/catalogo/elenchi` → `{tipi, voci: [{id, tipo, nome, descrizione, abbozzo, archiviata}]}`, gli
+    elenchi del mondo nel loro ordine; `POST` `{tipo, nome, descrizione?}` → 201, `PATCH /api/catalogo/elenchi/{id}`
+    `{nome?, descrizione?, archiviata?, sposta?: -1 | 1}`. Solo Master.
   - `GET /api/catalogo/etichette` → `{etichette: [{id, nome, alias, descrizione, stato, abbozzo, archiviata}]}`
     (archiviate comprese).
   - `POST /api/catalogo/etichette` `{nome, descrizione?, alias?, abbozzo?}` → 201 `{id, etichette}`. `abbozzo: true`

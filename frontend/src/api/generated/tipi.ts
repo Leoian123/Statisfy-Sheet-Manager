@@ -853,7 +853,7 @@ export interface components {
             nascosto?: boolean;
         };
         /** @enum {string} */
-        BersaglioScala: "png" | "dio" | "organizzazione";
+        BersaglioScala: "png" | "dio" | "organizzazione" | "affinita";
         Board: {
             campaign: components["schemas"]["BoardCampaign"] | null;
             party: components["schemas"]["BoardPc"][];
@@ -1205,6 +1205,8 @@ export interface components {
             insediamenti: components["schemas"]["StratoScelta"][];
             zone: components["schemas"]["CatalogoPngZone"][];
             modello_numeri: string;
+            /** @description D535: le parole dell'affinità, dalla scala «affinita» del catalogo */
+            fasce_affinita: components["schemas"]["Fascia"][];
         };
         CatalogoPngZone: {
             id: number | null;
@@ -1235,6 +1237,8 @@ export interface components {
             id: number;
             nome: string;
             descrizione: string;
+            /** @description D535: come si ottiene il Grado I di una skill di questa categoria (vuoto = nessuna proposta) */
+            primo_grado: string;
             alias: string[];
             archiviata: boolean;
             skill: number;
@@ -2559,6 +2563,8 @@ export interface components {
             to: number;
             what: string;
             rarity: string;
+            /** @description D535: la categoria di bottino (un profilo di prima non la ha) */
+            categoria_id?: number | null;
         };
         /** @description D122: «gli status `status_id` (e derivati) che applico si uniscono comunque, con questa priorità». */
         EccezioneRiga: {
@@ -2592,6 +2598,12 @@ export interface components {
             grado?: number;
             nome?: string;
         };
+        /** @description Gli elenchi del mondo, ognuno nel suo ordine; `tipi` = quali sono. */
+        Elenchi: {
+            id?: number;
+            tipi: components["schemas"]["TipoElenco"][];
+            voci: components["schemas"]["ElencoVoce"][];
+        };
         ElencoMissioni: {
             missioni: components["schemas"]["Missione"][];
             offerte: components["schemas"]["OffertaMissione"][];
@@ -2605,6 +2617,15 @@ export interface components {
             visioni: components["schemas"]["Visione"][];
             gradi: string[];
             campi: string[];
+        };
+        /** @description D535: una voce di un elenco del mondo (ambiente, categoria di bottino, modo di acquisizione, rapporto fra razze). */
+        ElencoVoce: {
+            id: number;
+            tipo: components["schemas"]["TipoElenco"];
+            nome: string;
+            descrizione: string;
+            abbozzo: boolean;
+            archiviata: boolean;
         };
         Elettore: {
             /** @enum {string} */
@@ -3113,6 +3134,13 @@ export interface components {
             tipo: string;
             nome: string;
         };
+        /** @description D535: una categoria delle skill fra cui il wizard sceglie. `nomi` = nome e altri nomi, in forma di confronto. */
+        ForgeCategoriaSkill: {
+            id: number;
+            nome: string;
+            primo_grado: string;
+            nomi: string[];
+        };
         ForgeChar: {
             id: number;
             name: string;
@@ -3150,6 +3178,13 @@ export interface components {
             d100: number;
             what: string;
             rarity: string;
+        };
+        /** @description D535: gli elenchi del mondo, ognuno nel suo ordine, archiviate comprese. */
+        ForgeElenchi: {
+            ambiente: components["schemas"]["ElencoVoce"][];
+            categoria_bottino: components["schemas"]["ElencoVoce"][];
+            modo_acquisizione: components["schemas"]["ElencoVoce"][];
+            rapporto_razze: components["schemas"]["ElencoVoce"][];
         };
         ForgeEncountersCloseNuovoEsito: {
             entry: components["schemas"]["ForgeEntry"];
@@ -3212,17 +3247,12 @@ export interface components {
         ForgeKind: "skills" | "classes" | "races" | "titles" | "npcs" | "encounters" | "spells" | "miracles" | "items";
         ForgeMeta: {
             stats: components["schemas"]["ForgeMetaStats"][];
-            skill_types: string[];
-            acquire: components["schemas"]["Opt"][];
-            grade1_rule: {
-                [key: string]: string;
-            };
+            categorie_skill: components["schemas"]["ForgeCategoriaSkill"][];
+            elenchi: components["schemas"]["ForgeElenchi"];
             weapon_grade_rows: components["schemas"]["ForgeMetaWeaponGradeRows"][];
             class_types: components["schemas"]["Opt"][];
             talent_levels: number[];
-            race_templates: components["schemas"]["ForgeMetaRaceTemplates"][];
             race_origins_extra: string[];
-            relations: string[];
             title_acq: {
                 [key: string]: string;
             };
@@ -3232,7 +3262,6 @@ export interface components {
             title_effects: string[];
             trust: string[];
             sizes: components["schemas"]["ForgeMetaSizes"][];
-            environments: string[];
             difficulty: components["schemas"]["ForgeMetaDifficulty"][];
             drop_kinds: components["schemas"]["ForgeMetaDropKinds"][];
             exp_modes: components["schemas"]["ExpMode"][];
@@ -3341,16 +3370,6 @@ export interface components {
                 number,
                 number
             ];
-        };
-        ForgeMetaRaceTemplates: {
-            name: string;
-            origin: string;
-            desc: string;
-            rel?: components["schemas"]["ForgeMetaRaceTemplatesRel"][];
-        };
-        ForgeMetaRaceTemplatesRel: {
-            race: string;
-            rel: string;
         };
         ForgeMetaSizes: {
             v: string;
@@ -7685,6 +7704,8 @@ export interface components {
         TipoDatoAbilita: "tipo_danno" | "statistica" | "status" | "abilita" | "visione";
         /** @enum {string} */
         TipoDatoVisione: "pg" | "npc" | "creatura" | "status" | "legame" | "segreto" | "missione" | "obiettivo" | "finale" | "relazione" | "innesco" | "seggio" | "vassallaggio" | "evento_regno" | "evento_reputazione" | "posizione" | "regno" | "parte" | "alias";
+        /** @enum {string} */
+        TipoElenco: "ambiente" | "categoria_bottino" | "modo_acquisizione" | "rapporto_razze";
         /** @enum {string} */
         TipoFonte: "regno" | "rango" | "possedimento" | "tipo_possedimento" | "contesto" | "dotazione";
         /** @description Finestra del Master «Mappa dei legami» (/api/legami/impostazioni): i tipi di legame e un riepilogo. */

@@ -1,5 +1,7 @@
 // Sezione PNG: funzioni pure per l'interfaccia (etichette, strati, immagini). Le regole stanno nel backend (app/png).
 import type { BozzaPng, CatalogoPng, Immagine, Scheda, Strati, StratoScelta } from "../api/png";
+import type { Fascia } from "../api/reputazione";
+import { fasciaDi } from "./organizzazioniMaster.ts";
 import { regola, voc } from "./vocabolari.ts";
 
 /** D528: gli atteggiamenti e i loro nomi li manda il server (`vocabolari.atteggiamenti`); qui solo il colore. */
@@ -121,17 +123,6 @@ export function iniziali(nome: string): string {
   return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "?";
 }
 
-/** Affinità in parole (Status Sociale §3): il numero resta quello che conta. */
-export function affinitaLabel(v: number): string {
-  if (v <= -10) return "odio mortale";
-  if (v <= -8) return "ostilità";
-  if (v <= -5) return "diffidenza";
-  if (v <= -2) return "sospetto";
-  if (v === -1) return "indifferenza";
-  if (v === 0) return "neutralità";
-  if (v === 1) return "simpatia";
-  if (v <= 4) return "apprezzamento";
-  if (v <= 7) return "rispetto";
-  if (v <= 9) return "devozione";
-  return "adorazione";
-}
+/** Affinità in parole: le fasce vengono dal server (D535, la scala «affinita» del catalogo); il numero resta quello
+ *  che conta. */
+export const affinitaLabel = (v: number, fasce: Fascia[]): string => fasciaDi(fasce, v);

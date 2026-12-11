@@ -21,6 +21,12 @@ export type EtichettaDef = Risposte["EtichettaDef"];
 export type SezEtichette = Risposte["SezEtichette"];
 export interface EtichettaCorpo { nome?: string; descrizione?: string | null; alias?: string[] }
 
+// ---------------------------------------------------------------- elenchi del mondo (D535)
+export type TipoElenco = Risposte["TipoElenco"];
+export type ElencoVoce = Risposte["ElencoVoce"];
+export type SezElenchi = Risposte["Elenchi"];
+export interface ElencoVoceCorpo { nome?: string; descrizione?: string | null; archiviata?: boolean; sposta?: -1 | 1 }
+
 // ---------------------------------------------------------------- dotazioni (D527)
 export type DotazioneDef = Risposte["DotazioneDef"];
 export type SezDotazioni = Risposte["SezDotazioni"];
@@ -118,6 +124,10 @@ export const catalogoApi = {
   creaStatistica: (b: StatisticaCorpo & { codice: string; nome: string }) => request<SezStatistiche>("POST", `${C}/statistiche`, b),
   modificaStatistica: (id: number, b: StatisticaCorpo) => request<SezStatistiche>("PATCH", `${C}/statistiche/${id}`, b),
   archiviaStatistica: (id: number, a: boolean) => request<SezStatistiche>("POST", `${C}/statistiche/${id}/${stato(a)}`),
+  /** D535: ambienti, categorie di bottino, modi di acquisizione, rapporti fra razze */
+  elenchi: () => request<SezElenchi>("GET", `${C}/elenchi`),
+  creaInElenco: (tipo: TipoElenco, b: { nome: string; descrizione?: string | null }) => request<SezElenchi>("POST", `${C}/elenchi`, { tipo, ...b }),
+  modificaInElenco: (id: number, b: ElencoVoceCorpo) => request<SezElenchi>("PATCH", `${C}/elenchi/${id}`, b),
   /** D368: le etichette delle meccaniche. `abbozzo` (solo alla creazione) = nata al volo dall'editor delle meccaniche */
   etichette: () => request<SezEtichette>("GET", `${C}/etichette`),
   creaEtichetta: (b: EtichettaCorpo & { nome: string; abbozzo?: boolean }) => request<SezEtichette>("POST", `${C}/etichette`, b),

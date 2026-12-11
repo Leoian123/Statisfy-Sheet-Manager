@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .portatore import Portatore
-from . import catalogo, concessioni
+from . import catalogo, concessioni, elenchi
 from . import statistiche_fonte as SF
 from .models import Character, Npc, Razza, Voce
 
@@ -195,7 +195,10 @@ def da_forgia(db: Session, voce_libreria: Mapping, *, creata_da: int | None = No
         parti.append(f"Durata della vita: {d['lifespan']} anni")
     rapporti = [r for r in d.get("relations") or [] if isinstance(r, Mapping) and str(r.get("race") or "").strip()]
     if rapporti:
-        parti.append("Rapporti: " + ", ".join(f"{str(r['race']).strip()} ({r.get('rel') or 'Neutrali'})" for r in rapporti))
+        nomi = elenchi.nomi(db)  # D535: il rapporto è una voce del catalogo; nella descrizione va il suo nome
+        parti.append("Rapporti: " + ", ".join(
+            str(r["race"]).strip() + (f" ({rel})" if (rel := nomi.get(r.get("rapporto_id")) or r.get("rel")) else "")
+            for r in rapporti))
     righe, note = SF.da_codici(db, d.get("mods"), vincolata=True, cosa="Modificatore")
     conc = [{"oggetto_id": i}
             for i in dict.fromkeys([*(d.get("traitIds") or []), *(d.get("langIds") or [])]) if isinstance(i, int)]

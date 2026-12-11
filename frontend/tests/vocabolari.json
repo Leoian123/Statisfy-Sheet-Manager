@@ -258,7 +258,11 @@
   "preset": "Preset dei PNG",
   "spunto": "Spunto",
   "tipo_legame": "Tipo di legame",
-  "dotazione": "Dotazione"
+  "dotazione": "Dotazione",
+  "ambiente": "Ambiente",
+  "categoria_bottino": "Categoria di bottino",
+  "modo_acquisizione": "Modo di acquisizione",
+  "rapporto_razze": "Rapporto fra razze"
  },
  "tipi_abilita": [
   {
