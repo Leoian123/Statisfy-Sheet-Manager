@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } fr
 import { errorText } from "../../api/client";
 import { pngApi, type Campo, type Catalogo, type Combattimento, type Composizione, type Immagine, type Ritratto, type Scheda, type Strati, type StratoScelta } from "../../api/png";
 import {
-  ATT_LABEL, ATT_TONE, ATTEGGIAMENTI, RITRATTO_LATO, RITRATTO_MAX, RITRATTO_QUALITA, SETTE, SETTE_HELP, SETTE_LABEL, aggiungiImmagine,
+  ATT_TONE, RITRATTO_LATO, RITRATTO_MAX, RITRATTO_QUALITA, SETTE, SETTE_HELP, SETTE_LABEL, aggiungiImmagine, atteggiamenti, attLabel, scalaAffinita,
   conStrato, idStrato, iniziali, maiuscola, misureRidotte, nomeStrato, parola, principale, ritrattoPrincipale, togliImmagine, tipoNota, tonoStrato,
 } from "../../lib/png";
 import { TipRow } from "../TipRow";
@@ -134,9 +134,9 @@ const ELENCHI_VISTI: [string, string][] = [
 
 export function AttBar({ f }: { f: Record<string, number> }) {
   return (
-    <div className="png-att" role="img" aria-label={ATTEGGIAMENTI.map((a) => `${ATT_LABEL[a]} ${f[a] ?? 0}%`).join(", ")}>
-      {ATTEGGIAMENTI.map((a) => (f[a] ?? 0) > 0 && (
-        <span key={a} className={`png-att-${ATT_TONE[a]}`} style={{ flexGrow: f[a] }} title={`${ATT_LABEL[a]}: ${f[a]}%`}><b>{f[a]}</b></span>
+    <div className="png-att" role="img" aria-label={atteggiamenti().map((a) => `${attLabel(a)} ${f[a] ?? 0}%`).join(", ")}>
+      {atteggiamenti().map((a) => (f[a] ?? 0) > 0 && (
+        <span key={a} className={`png-att-${ATT_TONE[a]}`} style={{ flexGrow: f[a] }} title={`${attLabel(a)}: ${f[a]}%`}><b>{f[a]}</b></span>
       ))}
     </div>
   );
@@ -148,7 +148,7 @@ export function ComposizioneView({ c }: { c: Composizione }) {
       <div className="png-f">
         <span className="label">Primo contatto (Taratura §3)</span>
         <AttBar f={c.atteggiamento.frequenze} />
-        <span className="hint">{ATTEGGIAMENTI.map((a) => `${ATT_LABEL[a]} ${c.atteggiamento.frequenze[a]}%`).join(" · ")}</span>
+        <span className="hint">{atteggiamenti().map((a) => `${attLabel(a)} ${c.atteggiamento.frequenze[a]}%`).join(" · ")}</span>
       </div>
       <div className="png-rows scroll-y" style={{ ["--scroll-max" as string]: "300px" }}>
         {CAMPI_VISTI.map(([k, l]) => c.campi[k] && c.campi[k].valore != null && (
@@ -285,8 +285,8 @@ export function SchedaView({ s: grezza, campi, onCampo, onBlurCampo, onStoria, c
       {stato && (
         <section className="png-sec">
           <span className="label">Stato per partita</span>
-          {riga("Affinità", <span className="num">{stato.affinita > 0 ? `+${stato.affinita}` : stato.affinita}</span>, "Scala −10/+10 di Status Sociale §3")}
-          {riga("Primo contatto", stato.atteggiamento_iniziale ? ATT_LABEL[stato.atteggiamento_iniziale] : "—")}
+          {riga("Affinità", <span className="num">{stato.affinita > 0 ? `+${stato.affinita}` : stato.affinita}</span>, `Scala ${scalaAffinita()} di Status Sociale §3`)}
+          {riga("Primo contatto", stato.atteggiamento_iniziale ? attLabel(stato.atteggiamento_iniziale) : "—")}
           {riga("Vivo", stato.vivo ? "sì" : `no${stato.morte ? ` · ${stato.morte.causa}` : ""}`)}
           {stato.memoria.length > 0 && riga("Memoria", stato.memoria.map((m) => m.testo).join("; "))}
           {stato.legami.length > 0 && riga("Legami", stato.legami.map((m) => m.testo).join("; "))}

@@ -42,6 +42,8 @@ Le regole:
   scrive (`motore_precisione` 75, `motore_evasione` 10, `motore_critico` 5, `motore_blocco`, `motore_difesa`,
   `motore_difesa_magica` 0, `motore_molt_fisico`, `motore_molt_magico` 1, `motore_iniziativa` 10, `motore_arma_min` e
   `motore_arma_max` 10), `abilita_x_predefinito` (10, D11) e `abilita_usi_per_ricarica` (1, D86).
+- **Le ultime costanti (D528)**: `NUMERI_RIMASTI` e le voci nuove di `NUMERI_PNG`. Nessuna revisione le scrive: finché
+  la riga manca vale il seme.
 
 Nessuna funzione qui fa `commit`.
 """
@@ -54,6 +56,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import _GRADI_VISIONE, Rarita, Regola, RegolaCambio
+from .png.dati import ATTEGGIAMENTI, COMPARSE_ETA, CONTA  # D528: i vocabolari dei PNG hanno una fonte sola
 
 RAPPORTO_GRADI = "rapporto_gradi"
 DADI_DEL_TAVOLO = "dadi_del_tavolo"
@@ -141,8 +144,7 @@ NUMERI_PNG: dict[str, tuple] = {
     **{f"png_primo_contatto_{k}": (v, 0.0, 100.0, f"PNG: primo contatto {k.replace('_', ' ')}",
                                    f"Su cento PNG al primo contatto, quanti sono {k.replace('_', ' ')} (Taratura §3)",
                                    False)
-       for k, v in (("ostile", 10.0), ("diffidente", 30.0), ("indifferente", 35.0), ("interessato", 20.0),
-                    ("ben_disposto", 5.0))},
+       for k, v in zip(ATTEGGIAMENTI, (10.0, 30.0, 35.0, 20.0, 5.0), strict=True)},
     "png_tetto_atteggiamento": (50.0, 0.0, 100.0, "PNG: tetto di un atteggiamento",
                                 "Nessun ruolo porta la frequenza di un atteggiamento oltre questa percentuale", False),
     "png_scena_ben_disposti_max": (1.0, 0.0, 100.0, "PNG: ben disposti in una scena affollata",
@@ -176,8 +178,24 @@ NUMERI_PNG: dict[str, tuple] = {
     **{f"png_conta_{k.replace(' ', '_')}": (v, 0.0, 1000.0, f"PNG: quanto conta {k}",
                                             f"Il peso di un PNG «{k}» nel suo gruppo (Status Sociale §3, "
                                             "«Propagazione»)", False)
-       for k, v in (("capo", 3.0), ("rispettato", 2.0), ("qualunque", 1.0), ("nuovo arrivato", 0.5),
-                    ("caduto in disgrazia", 0.25))},
+       for k, v in zip(CONTA, (3.0, 2.0, 1.0, 0.5, 0.25), strict=True)},
+    # D528: i numeri che il generatore aveva ancora nel codice
+    "png_cognome": (75.0, 0.0, 100.0, "PNG: con un cognome",
+                    "Su cento nomi pescati da uno stile che ha dei cognomi, quanti lo portano (D528)", False),
+    "png_adulto_anni_min": (18.0, 0.0, 10000.0, "PNG: anni di chi non li dice, da",
+                            "Gli anni apparenti più bassi di un PNG la cui età non scrive una fascia (D528)", False),
+    "png_adulto_anni_max": (59.0, 0.0, 10000.0, "PNG: anni di chi non li dice, a",
+                            "Gli anni apparenti più alti di un PNG la cui età non scrive una fascia (D528)", False),
+    "png_razza_rara": (10.0, 0.0, 100.0, "PNG: razza rara sotto",
+                       "Una razza che in un regno è meno di questa percentuale è rara: la scheda chiede perché è lì "
+                       "(D528)", False),
+    **{f"png_comparsa_{k}": (v, 0.0, 100.0, f"PNG: comparse, {n}",
+                             f"Su cento comparse di una scena, quanti sono {n} (D528)", False)
+       for k, n, v in zip(COMPARSE_ETA, ("adulti", "anziani", "ragazzi", "bambini"), (70.0, 15.0, 10.0, 5.0),
+                          strict=True)},
+    "png_affinita_costo_oltre": (4.0, 0.0, 1000.0, "PNG: affinità che costa, oltre",
+                                 "Salire oltre questa affinità vuole settimane di gioco e un costo reale per il "
+                                 "forestiero: il programma avvisa (Taratura §4, D528)", False),
 }
 # D410 (TRIZ C2, revisione 0101): i numeri del gioco che erano ancora scritti nel codice. {chiave: (seed, min, max,
 # nome, descrizione)}; il seed è il valore di prima, così niente cambia finché il Master non li tocca.
@@ -307,6 +325,87 @@ COSTANTI_COME_DATI: dict[str, tuple] = {
                                  "Quante volte si usa un'abilità prima che vada in ricarica, finché un modificatore "
                                  "non lo cambia (D86)"),
 }
+# D528: gli ultimi numeri di regola che stavano nel codice. {chiave: (seed, min, max, nome, descrizione)}; il seed è il
+# valore di prima (D26). Nessuna revisione li scrive: finché la riga manca vale il seme.
+NUMERI_RIMASTI: dict[str, tuple] = {
+    # come nasce un'abilità data dalla Forgia o da una richiesta accettata
+    "skill_progresso_iniziale": (0.0, 0.0, 100.0, "Abilità: progresso iniziale di una skill",
+                                 "Con che percentuale del Grado I nasce una skill assegnata dalla Forgia"),
+    "incantesimo_progresso_iniziale": (1.0, 0.0, 100.0, "Abilità: progresso iniziale di un incantesimo",
+                                       "Con che percentuale del Grado I nasce un incantesimo assegnato dalla Forgia o "
+                                       "da una richiesta accettata"),
+    "miracolo_progresso_iniziale": (1.0, 0.0, 100.0, "Abilità: progresso iniziale di un miracolo",
+                                    "Con che percentuale del Grado I nasce un miracolo assegnato dalla Forgia o da una "
+                                    "richiesta accettata"),
+    "insight_punti": (100.0, 1.0, 1000.0, "Insight: quanto vale",
+                      "Quanti punti percentuali, maturati al grado ricevuto, vale un insight (D88: 100 = un grado "
+                      "intero)"),
+    "skill_arma_precisione": (2.0, 0.0, 1000.0, "Skill d'arma: precisione per grado",
+                              "Quanti punti percentuali di precisione la Forgia propone per ogni grado di una skill "
+                              "d'arma"),
+    "skill_arma_danno": (1.0, 0.0, 1000.0, "Skill d'arma: danno per grado",
+                         "Quanti punti percentuali di danno la Forgia propone per ogni grado di una skill d'arma"),
+    # lo scontro (app/engine.py)
+    "scontro_azioni_principali": (1.0, 0.0, 100.0, "Scontro: azioni principali per turno",
+                                  "Quante azioni principali ha un combattente a ogni suo turno, prima degli effetti "
+                                  "che ne danno di più"),
+    "scontro_azioni_bonus": (1.0, 0.0, 100.0, "Scontro: azioni bonus per turno",
+                             "Quante azioni bonus ha un combattente a ogni suo turno"),
+    "scontro_reazioni": (1.0, 0.0, 100.0, "Scontro: reazioni per turno",
+                         "Quante reazioni ha un combattente fra un suo turno e il successivo, prima degli effetti che "
+                         "ne danno di più"),
+    "iniziativa_dado": (20.0, 1.0, 1000.0, "Scontro: dado dell'iniziativa",
+                        "Le facce del dado che si somma all'Iniziativa per l'ordine dei turni"),
+    "cura_eccesso_turni": (3.0, 1.0, 1000.0, "Scontro: durata dello scudo di una cura in eccesso",
+                           "Per quanti turni resta lo scudo nato da una cura oltre la vita massima"),
+    "danno_cura_quota": (100.0, 0.0, 10000.0, "Scontro: cura di «danno e cura»",
+                         "Quanta parte del danno inflitto (in %) cura chi agisce, se l'abilità non lo dice"),
+    "resurrezione_vita": (10.0, 0.0, 100.0, "Scontro: vita di chi risorge",
+                          "Con quanta vita (in % della massima, almeno 1) torna chi è resuscitato, se l'abilità non "
+                          "lo dice"),
+    "legame_danno_diviso": (50.0, 0.0, 100.0, "Scontro: danno diviso da un legame",
+                            "Quanta parte del danno (in %) passa a chi ha creato il legame, se l'abilità non lo dice"),
+    "doma_vita_massima": (25.0, 0.0, 100.0, "Scontro: domare sotto la vita",
+                          "Sotto quale vita (in %) una creatura si può domare, se l'abilità non lo dice"),
+    "doma_probabilita": (50.0, 0.0, 100.0, "Scontro: probabilità di domare",
+                         "La probabilità di domare, se l'abilità non la dice"),
+    "rivela_turni": (1.0, 1.0, 1000.0, "Scontro: durata di «rivelato»",
+                     "Per quanti turni resta rivelato un bersaglio, se l'abilità non lo dice"),
+    "soglia_stack_turni": (1.0, 1.0, 1000.0, "Scontro: durata dello status della soglia",
+                           "Per quanti turni resta lo status in cui un altro si trasforma alla sua soglia di stack"),
+    # la magia e la morte
+    "magia_via_traversa": (1.0, 0.0, 100.0, "Magia: livelli di un uso traverso",
+                           "Quanti livelli di lancio aggiunge ogni sfera usata fuori dal suo campo naturale"),
+    "morte_rinascita_checkpoint": (50.0, 1.0, 100.0, "Morte: risorse al checkpoint",
+                                   "Con quanta parte di ogni risorsa (in % del massimo) si rinasce al checkpoint"),
+    "morte_rinascita_sul_posto": (1.0, 1.0, 1e6, "Morte: vita sul posto",
+                                  "Con quanta vita si rinasce sul posto (al più il massimo)"),
+    # i critici del d100 al tavolo: si dichiara «sopra» o «sotto», conta il naturale
+    "tiro_sopra_critico": (91.0, 1.0, 101.0, "Tiri: critico «sopra», da",
+                           "Chi ha dichiarato «sopra» fa critico con un naturale da questo numero in su (101: mai)"),
+    "tiro_sopra_supercritico": (100.0, 1.0, 101.0, "Tiri: supercritico «sopra», da",
+                                "Chi ha dichiarato «sopra» fa supercritico con un naturale da questo numero in su "
+                                "(101: mai)"),
+    "tiro_sotto_critico": (9.0, 0.0, 100.0, "Tiri: critico «sotto», fino a",
+                           "Chi ha dichiarato «sotto» fa critico con un naturale fino a questo numero (0: mai)"),
+    "tiro_sotto_supercritico": (1.0, 0.0, 100.0, "Tiri: supercritico «sotto», fino a",
+                                "Chi ha dichiarato «sotto» fa supercritico con un naturale fino a questo numero "
+                                "(0: mai)"),
+    # il bottino proposto dalla Forgia
+    "bottino_corone_divisore": (4.0, 0.01, 10000.0, "Bottino: divisore delle Corone",
+                                "Le Corone di una creatura sono il quadrato del grado della sua rarità diviso questo "
+                                "numero"),
+    "bottino_corone_min": (0.5, 0.0, 100.0, "Bottino: Corone, fattore minimo",
+                           "Il più piccolo fattore a caso che moltiplica le Corone"),
+    "bottino_corone_max": (1.5, 0.0, 100.0, "Bottino: Corone, fattore massimo",
+                           "Il più grande fattore a caso che moltiplica le Corone"),
+    "bottino_scellini_max": (19.0, 0.0, 10000.0, "Bottino: Scellini al massimo",
+                             "Gli Scellini sono a caso, da 0 a questo numero"),
+    "bottino_materiali_min": (0.5, 0.0, 100.0, "Bottino: materiali, minimo",
+                              "Quanti materiali al meno dà ogni creatura, a caso (almeno 1 per riga)"),
+    "bottino_materiali_max": (2.0, 0.0, 100.0, "Bottino: materiali, massimo",
+                              "Quanti materiali al più dà ogni creatura, a caso"),
+}
 _NOMI_PESI = {"scarto": "lo scarto (per grado della sfera peggiore)", "sfera_pura": "una sfera pura",
               "coppia_pericolosa": "una coppia pericolosa", "coppia_debole": "una coppia debole"}
 # D371: i gradi di partenza per campo (indici di GRADI_VISIONE); `entita` è il campo vuoto (il portatore in sé)
@@ -416,9 +515,11 @@ REGOLE: dict[str, dict] = {
         "descrizione": "Un PG che vive più di questi giorni di gioco davanti alla frontiera (il presente più indietro "
                        "fra chi conta) riceve da sé lo status «Fermo nel tempo» (D471). Con 0 lo ferma solo il "
                        "Master."},
-    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D515).",
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + ("." if "D528" in descr else " (D515)."),
            **({"si_no": True} if si_no else {})}
        for k, (v, mn, mx, nome, descr, si_no) in NUMERI_PNG.items()},
+    **{k: {"seed": v, "min": mn, "max": mx, "nome": nome, "descrizione": descr + " (D528)."}
+       for k, (v, mn, mx, nome, descr) in NUMERI_RIMASTI.items()},
 }
 
 

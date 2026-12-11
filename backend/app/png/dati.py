@@ -44,7 +44,12 @@ SCALE = {
     "ricchezza": ["povero", "modesto", "agiato", "ricco"],
 }
 STATISTICHE = ["STR", "DEX", "VIT", "INT"]
-ATTEGGIAMENTI = ["ostile", "diffidente", "indifferente", "interessato", "ben_disposto"]
+# D528: gli atteggiamenti dei PNG con il nome mostrato, una fonte sola (le regole `png_primo_contatto_…` e il client,
+# app/vocabolari.py, li prendono da qui)
+NOMI_ATTEGGIAMENTI = {"ostile": "ostile", "diffidente": "diffidente", "indifferente": "indifferente o occupato",
+                      "interessato": "interessato", "ben_disposto": "ben disposto"}
+ATTEGGIAMENTI = list(NOMI_ATTEGGIAMENTI)
+COMPARSE_ETA = ("adulto", "anziano", "ragazzo", "bambino")  # le età fra cui si pesca una comparsa (D528)
 INSEDIAMENTI = ["villaggio", "citta", "metropoli"]
 GRADI = ROMAN[1:]  # D524: i numeri romani stanno in app/rules.py
 
@@ -279,6 +284,9 @@ def regole_dal_catalogo(v: Mapping[str, float], elenchi: Mapping[str, list[str]]
         "longevita": {k: g(f"longevita_{k}") for k in ("umana", "lunga", "lunghissima")},
         "anni_massimi": g("anni_massimi"),
         "gente_comune_max": g("gente_comune_max"),
+        # D528
+        "cognome": g("cognome"), "anni_adulto": sorted((g("adulto_anni_min"), g("adulto_anni_max"))), "razza_rara": g("razza_rara"),
+        "comparse_eta": {k: g(f"comparsa_{k}") for k in COMPARSE_ETA},
         "livello": {"terzo_alto_vuole_motivo": bool(g("terzo_alto_vuole_motivo"))},
         "primo_contatto": {k: g(f"primo_contatto_{k}") for k in ATTEGGIAMENTI},
         "tetto_atteggiamento": g("tetto_atteggiamento"),
@@ -289,7 +297,8 @@ def regole_dal_catalogo(v: Mapping[str, float], elenchi: Mapping[str, list[str]]
                      "max_per_interazione": g("affinita_max_interazione"),
                      "max_per_giorno": g("affinita_max_giorno"),
                      "eccezione": [g("affinita_eccezione_min"), g("affinita_eccezione_max")],
-                     "perdita": g("affinita_perdita"), "prima_impressione": g("affinita_prima_impressione")},
+                     "perdita": g("affinita_perdita"), "prima_impressione": g("affinita_prima_impressione"),
+                     "costo_oltre": g("affinita_costo_oltre")},
         "conta": {k: g(f"conta_{k.replace(' ', '_')}") for k in CONTA},
         **{k: list((elenchi or {}).get(k) or []) for k in TARATURA},
     }

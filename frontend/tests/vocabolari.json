@@ -293,6 +293,41 @@
   "miracolo",
   "incantesimo"
  ],
+ "atteggiamenti": [
+  {
+   "v": "ostile",
+   "nome": "ostile"
+  },
+  {
+   "v": "diffidente",
+   "nome": "diffidente"
+  },
+  {
+   "v": "indifferente",
+   "nome": "indifferente o occupato"
+  },
+  {
+   "v": "interessato",
+   "nome": "interessato"
+  },
+  {
+   "v": "ben_disposto",
+   "nome": "ben disposto"
+  }
+ ],
+ "anteprima_potenza": {
+  "gradi": [
+   1,
+   5,
+   10
+  ],
+  "fedi": [
+   0,
+   100,
+   500,
+   1000
+  ]
+ },
  "fiducia": [
   "Scarso",
   "Neutrale",
@@ -430,5 +465,69 @@
   "epico",
   "leggendario",
   "mitico"
- ]
+ ],
+ "regole": {
+  "abilita_x_predefinito": 10.0,
+  "magia_costo_coefficiente": 10.0,
+  "magia_combinazione_costo": 1.5,
+  "magia_combinazione_tempo": 1.5,
+  "magia_livello_massimo": 10.0,
+  "magia_via_traversa": 1.0,
+  "magia_zona_sintonia": 2.0,
+  "incantesimo_danno_min": 15.0,
+  "incantesimo_danno_max": 30.0,
+  "miracolo_costo_coefficiente": 12.5,
+  "miracolo_potenza_grado": 1.0,
+  "miracolo_progresso_iniziale": 1.0,
+  "morte_livello_protetto": 2.0,
+  "morte_livelli_persi": 1.5,
+  "morte_livelli_persi_tracotanza": 3.0,
+  "morte_rinascita_checkpoint": 50.0,
+  "morte_rinascita_sul_posto": 1.0,
+  "livello_aumento_automatico": 1.0,
+  "livello_punti_liberi": 10.0,
+  "livello_talento_ogni": 5.0,
+  "tiro_sopra_critico": 91.0,
+  "tiro_sopra_supercritico": 100.0,
+  "tiro_sotto_critico": 9.0,
+  "tiro_sotto_supercritico": 1.0,
+  "iniziativa_dado": 20.0,
+  "resurrezione_vita": 10.0,
+  "legame_danno_diviso": 50.0,
+  "doma_vita_massima": 25.0,
+  "danno_cura_quota": 100.0,
+  "skill_arma_precisione": 2.0,
+  "skill_arma_danno": 1.0,
+  "png_affinita_scala": 10.0,
+  "esponente_rarita": 3.0,
+  "exp_pari_livello": 2.0,
+  "exp_per_livello": 1.0,
+  "exp_minimo": 0.0,
+  "exp_massimo": 10.0,
+  "exp_inermi_fattore": 0.5,
+  "exp_scalino1_livello": 10.0,
+  "exp_scalino1_fattore": 0.5,
+  "exp_scalino2_livello": 50.0,
+  "exp_scalino2_fattore": 0.25,
+  "exp_fuggiti_fattore": 0.0,
+  "creatura_danno_base": 10.0,
+  "creatura_danno_per_livello": 6.0,
+  "creatura_vita_base": 40.0,
+  "creatura_vita_per_livello": 20.0,
+  "taglia_fragile": 0.5,
+  "taglia_normale": 1.0,
+  "taglia_robusta": 1.5,
+  "difficolta_banale_max": 0.1,
+  "difficolta_facile_max": 0.3,
+  "difficolta_equilibrato_max": 0.7,
+  "difficolta_difficile_max": 1.5,
+  "difficolta_mortale_max": 4.0,
+  "bottino_tiri_max": 6.0,
+  "bottino_corone_divisore": 4.0,
+  "bottino_corone_min": 0.5,
+  "bottino_corone_max": 1.5,
+  "bottino_scellini_max": 19.0,
+  "bottino_materiali_min": 0.5,
+  "bottino_materiali_max": 2.0
+ }
 }

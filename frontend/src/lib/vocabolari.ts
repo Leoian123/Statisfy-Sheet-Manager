@@ -14,6 +14,12 @@ export interface Vocabolari {
   unita_tempo: UnitaTempo[];
   /** la regola `turno_secondi` (D461) */
   turno_secondi: number;
+  /** D528: i numeri delle regole che i testi del client citano, per chiave (`regola`) */
+  regole: Record<string, number>;
+  /** D528: gli atteggiamenti di un PNG, in ordine, con il nome mostrato */
+  atteggiamenti: Opzione[];
+  /** i gradi e i valori di Fede dell'anteprima della potenza di un miracolo (D16, D67) */
+  anteprima_potenza: { gradi: number[]; fedi: number[] };
   visione: {
     gradi: string[]; campi: Opzione[]; osservatori: Opzione[]; dati: Opzione[];
     /** i dati che si sanno o no (D373): grado 0 o 3, senza campo */
@@ -46,7 +52,7 @@ export interface Vocabolari {
 }
 
 const VUOTI: Vocabolari = {
-  romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0,
+  romani: [], posizioni: [], distanze: [], unita_tempo: [], turno_secondi: 0, regole: {}, atteggiamenti: [], anteprima_potenza: { gradi: [], fedi: [] },
   visione: { gradi: [], campi: [], osservatori: [], dati: [], narrativo: [], portatori: [] },
   tipi_voce: {}, tipi_abilita: [], tipi_richiesta_abilita: [], fiducia: [],
   organizzazioni: { flag: [], generi_requisito: [] },
@@ -80,6 +86,11 @@ export function secondiUnita(chiave: string): number {
   if (chiave === "turni") return attuali.turno_secondi;
   return attuali.unita_tempo.find((u) => u.chiave === chiave)?.secondi ?? 0;
 }
+/** D528: il valore di una regola del Master che il server manda (`REGOLE_PER_IL_CLIENT` di app/vocabolari.py); 0 prima
+ *  che arrivi. I testi che citano un numero di regola lo leggono da qui, mai da una copia. */
+export const regola = (chiave: string): number => attuali.regole[chiave] ?? 0;
+/** Lo stesso, scritto all'italiana («1,5»). */
+export const regolaTesto = (chiave: string): string => regola(chiave).toLocaleString("it-IT");
 export const turnoSecondi = (): number => attuali.turno_secondi;
 /** I secondi di un giorno e di un anno di gioco (un anno = 360 giorni, D315), dal server. */
 export const secondiGiorno = (): number => secondiUnita("giorni");

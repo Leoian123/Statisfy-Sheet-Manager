@@ -106,7 +106,7 @@ def test_d101_an_insight_at_x_is_still_converted_with_the_weights(client, master
     spada = nuova(client, master, "skill", "Spada")
     dai_abilita(client, master, spada, grado=10)
     consegna(client, master, spada, 5, "Scuola di scherma")             # Spada X, ricevuta al V
-    atteso = PR.avanza(1, 0, PR.INSIGHT_PUNTI, x=10, rapporto=R, agito=lambda g: 5)
+    atteso = PR.avanza(1, 0, PR.GRADO_INTERO, x=10, rapporto=R, agito=lambda g: 5)
     assert (atteso.grado, round(atteso.pct)) == (4, 34)
     assert stato(client, master, spada) == [(10, 0), (4, round(atteso.pct, 2))]
     [ins] = scheda(client, p1)["insight"]

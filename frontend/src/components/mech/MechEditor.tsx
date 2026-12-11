@@ -16,6 +16,7 @@ import { aggiungiVoce, chiaveDi, citabili, fuoriCatalogo, nomeVoce, opzioniVoci,
 import { SceltaRicerca, type Crea } from "../SceltaRicerca";
 import { effectLine } from "./summary";
 import { conferma } from "../../lib/conferma";
+import { regolaTesto, turnoSecondi } from "../../lib/vocabolari";
 
 /** Che abilità si sta descrivendo: decide il `tipo` dei modelli e la formula di partenza. */
 export type MechKindHint = "incantesimo" | "miracolo" | "skill" | "passiva";
@@ -48,8 +49,8 @@ const MAX_COND = 6;
 const MAX_SCAL = 4;
 const MAX_TAGS = 12;
 /** Un turno di scontro, in secondi (D15): la durata di un'applicazione si salva in secondi (D131). La durata è la regola
- *  `turno_secondi` (D461), che il vocabolario porta; 6 è il valore di partenza, per un vocabolario di prima. */
-const turnoS = (v: MechVocabulary) => v.turno_secondi ?? 6;
+ *  `turno_secondi` (D461), che il vocabolario porta. */
+const turnoS = (v: MechVocabulary) => v.turno_secondi ?? turnoSecondi();
 
 const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 const entries = (r: Record<string, string>) => Object.entries(r) as [string, string][];
@@ -458,9 +459,9 @@ function EffectCard({ eff, i, n, depth, k, noun, initOpen, onChange, onMove, onR
           {op === "cd_mod" && <Num label="Turni di cooldown" value={a.valore} ph="−1" title="Negativo riduce, positivo allunga" onChange={(v) => setA("valore", v)} />}
           {op === "turno_mod" && <Chips label="Modo" value={a.modo ?? ""} opts={[["extra", "Turno extra"], ["anticipa", "Anticipa"], ["ritarda", "Ritarda"]]} onPick={(v) => setA("modo", v)} />}
           {op === "esegui_sotto" && pct("Soglia", "Uccide se la vita è sotto questa percentuale")}
-          {op === "resuscita" && pct("Vita", "% di vita al ritorno (vuoto = 10%)")}
-          {(op === "legame" || op === "riflesso") && <>{pct(op === "legame" ? "Diviso" : "Riflesso", op === "legame" ? "% del danno diviso (vuoto = 50%)" : "% del danno subito")}{turni}</>}
-          {op === "doma" && pct("Sotto vita", "Soglia di vita per domare (vuoto = 25%)")}
+          {op === "resuscita" && pct("Vita", `% di vita al ritorno (vuoto = ${regolaTesto("resurrezione_vita")}%)`)}
+          {(op === "legame" || op === "riflesso") && <>{pct(op === "legame" ? "Diviso" : "Riflesso", op === "legame" ? `% del danno diviso (vuoto = ${regolaTesto("legame_danno_diviso")}%)` : "% del danno subito")}{turni}</>}
+          {op === "doma" && pct("Sotto vita", `Soglia di vita per domare (vuoto = ${regolaTesto("doma_vita_massima")}%)`)}
           {op === "narrativo" && <Txt label="Testo" wide max={600} value={a.testo} ph="Cosa succede" onChange={(v) => setA("testo", v)} />}
         </Axis>
 

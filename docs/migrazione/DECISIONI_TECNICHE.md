@@ -2164,6 +2164,34 @@ chiusura, la dotazione, l'istantanea della missione rifiutata.
 
 ---
 
+## D528 — Gli ultimi numeri di regola escono dal codice
+
+Completa D461 e D524 (CLAUDE.md, §2 e §3). Il comportamento non cambia: ogni regola nasce col valore che aveva nel
+codice, come seme provvisorio (D26).
+
+- **I numeri** sono in `regole.NUMERI_RIMASTI` e, per i PNG, in `regole.NUMERI_PNG`: il progresso con cui nasce
+  un'abilità data dalla Forgia o da una richiesta, quanto vale un insight, gli aumenti per grado di una skill d'arma,
+  le azioni di un turno e il dado dell'iniziativa, i valori che il motore usa per un'abilità che non li scrive
+  (resurrezione, legame, doma, rivela, «danno e cura», cura in eccesso, soglia di stack), l'uso traverso di una
+  sfera, la rinascita dopo la morte, i critici del d100, il bottino proposto, e cinque gruppi di numeri del generatore dei PNG.
+- **Nessuna revisione**: una regola senza riga vale il suo seme (`regole.valore`, `quadro.regola`), e la riga nasce
+  quando il Master la cambia. Alternativa: seminarle con una revisione. Costo: una revisione di soli dati.
+- **Dove una regola c'era già e il codice la scavalcava**, adesso la legge: il moltiplicatore del critico nella stima
+  del gesto, il danno di un incantesimo nelle descrizioni, il livello massimo di magia, la X predefinita, e i numeri
+  dell'affinità e della scena dei PNG (una regola messa a 0 tornava al valore di partenza).
+- **Gli atteggiamenti dei PNG** hanno una fonte sola, `png/dati.NOMI_ATTEGGIAMENTI`: le regole del primo contatto e il
+  client li prendono da lì.
+- **Il client riceve i numeri che cita**: `GET /api/rules` manda `vocabolari.regole`, i valori di adesso delle regole
+  elencate in `vocabolari.REGOLE_PER_IL_CLIENT` (già mostrati a tutti nei testi), e il client li legge con `regola`
+  di `frontend/src/lib/vocabolari.ts`.
+- **Restano nel codice** perché non sono regole: i tetti tecnici (lunghezze, catene, quanti elementi in una volta),
+  le unità di misura (il giorno, il mese, il 100% di un grado), i minimi che tengono vivo il calcolo (almeno 1 HP) e
+  le scelte di interfaccia (colori, gradi dell'anteprima di un miracolo).
+- Le voci che il codice elenca ancora come contenuti (categorie del bottino, ambienti, relazioni, modi di acquisire
+  una skill) non sono numeri: diventano catalogo con l'entità che le riguarda, non qui.
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

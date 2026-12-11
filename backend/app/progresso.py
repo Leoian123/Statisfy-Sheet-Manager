@@ -12,7 +12,8 @@ il Master cambia, non una costante).
 I tre casi sono la stessa chiamata, e cambia solo il grado a cui si agisce:
 - **prestito** (D89): il livello concesso, finché è sopra il grado personale;
 - **blocco** (D89): il grado usabile imposto dallo status, sotto il grado personale;
-- **insight** (D88): 100 punti maturati al grado ricevuto (`INSIGHT_PUNTI`). Stesso grado → un grado intero.
+- **insight** (D88): i punti della regola `insight_punti` (D528; 100 nel seme) maturati al grado ricevuto. Con 100,
+  stesso grado → un grado intero.
 
 Due casi in più usano la stessa funzione, senza formule nuove (D91, D92, D93):
 - **il proprio percorso che diventa insight** (D91): chi riceve più in alto un'abilità che ha già sale al grado
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 from typing import Callable, NamedTuple
 
-INSIGHT_PUNTI = 100.0  # D88: un insight vale un grado intero al grado ricevuto
+GRADO_INTERO = 100.0  # la scala: un grado intero sono cento punti percentuali
 _EPS = 1e-9
 
 
@@ -50,7 +51,7 @@ def punti_del_percorso(pct: float) -> float:
     percentuale già maturata, cioè `peso(g) × (1 + pct)` una volta convertito. Spada II 50% → 150 punti di grado II.
     È un'**ipotesi di chi implementa**, isolata qui: se la percentuale va contata in un altro modo si corregge solo
     questa funzione."""
-    return INSIGHT_PUNTI + min(100.0, max(0.0, float(pct)))
+    return GRADO_INTERO + min(100.0, max(0.0, float(pct)))
 
 
 def avanza(grado: int, pct: float, punti: float, *, x: int, rapporto: float,

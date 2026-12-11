@@ -8,6 +8,7 @@ import { chiaveUso, nomeDiUso } from "../../lib/paradigma";
 import { quantiUsi, usiInRicarica } from "../../lib/ricariche";
 import { barColor } from "../../lib/resources";
 import { BarTrack } from "../Bar";
+import { regola, turnoSecondi } from "../../lib/vocabolari";
 
 export const ni = (n: unknown) => Math.round(Number(n) || 0).toLocaleString("it-IT");
 const pct = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, (a / b) * 100)) : 0);
@@ -21,7 +22,7 @@ export function tiroIniziativa(c: Combatant): string {
   if (c.iniziativa == null) return "Tiro d'iniziativa";
   const d = c.iniziativa_dado;
   return d != null
-    ? `Tiro d'iniziativa ${c.iniziativa} = Iniziativa della scheda (circa ${ni(c.iniziativa - d)}) + d20 ${d}: decide l'ordine dei turni`
+    ? `Tiro d'iniziativa ${c.iniziativa} = Iniziativa della scheda (circa ${ni(c.iniziativa - d)}) + d${regola("iniziativa_dado")} ${d}: decide l'ordine dei turni`
     : `Tiro d'iniziativa ${c.iniziativa}: decide l'ordine dei turni`;
 }
 
@@ -170,8 +171,6 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
   );
 }
 
-const TURNO_S = 6;  // i secondi di un turno nel seme (D461), come in StatusAddosso
-
 /** D502: «Metti uno status» nel pannello «Correggi». Lo status si sceglie dal catalogo; turni vuoti = la durata
     suggerita dallo status. Le regole (stack, soglie, combinazioni) le applica il server, come da /status. */
 function MettiStatus({ c, onStatus }: { c: Combatant; onStatus: (body: StatusScontro) => unknown }) {
@@ -201,7 +200,7 @@ function MettiStatus({ c, onStatus }: { c: Combatant; onStatus: (body: StatusSco
     if (!def || !valido) return;
     onStatus({
       status: def.id,
-      ...(perenne ? { perenne: true } : turni !== "" ? { durata_s: Math.round(t * TURNO_S) } : {}),
+      ...(perenne ? { perenne: true } : turni !== "" ? { durata_s: Math.round(t * turnoSecondi()) } : {}),
       ...(st > 1 ? { stack: st } : {}),
       ...(valore !== "" && Number.isFinite(v) ? { valore: v } : {}),
       ...(nascosto ? { visibile: false } : {}),
@@ -220,7 +219,7 @@ function MettiStatus({ c, onStatus }: { c: Combatant; onStatus: (body: StatusSco
       {def && <>
         <label className="cb-sr" htmlFor={`${id}-t`}>Durata in turni</label>
         <input id={`${id}-t`} className="input num" type="number" min={1} inputMode="numeric" disabled={perenne}
-          placeholder={def.durata_suggerita_s ? `${Math.ceil(def.durata_suggerita_s / TURNO_S)} t` : "turni"}
+          placeholder={def.durata_suggerita_s ? `${Math.ceil(def.durata_suggerita_s / turnoSecondi())} t` : "turni"}
           title="Durata in turni: vuota = quella suggerita dallo status" value={turni} onChange={(e) => setTurni(e.target.value)} />
         <label className="xs" title="Resta finché non viene rimosso"><input type="checkbox" checked={perenne} onChange={(e) => setPerenne(e.target.checked)} /> perenne</label>
         <label className="cb-sr" htmlFor={`${id}-k`}>Stack</label>

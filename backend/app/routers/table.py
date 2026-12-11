@@ -112,11 +112,15 @@ def d100() -> tuple[int, int, int]:
 
 def crit_of(natural: int, call: str | None) -> str | None:
     """Critici del d100 (regola del Master): prima di tirare si dichiara «sopra» o «sotto» e conta il **naturale**.
-    Sopra: 100 supercritico, 91–99 critico. Sotto: 1 supercritico, 2–9 critico. Senza dichiarazione nessun critico."""
+    Le soglie sono le regole `tiro_…` (D528; nel seme «sopra»: 100 supercritico, 91–99 critico; «sotto»: 1
+    supercritico, 2–9 critico). Senza dichiarazione nessun critico."""
+    r = rules.regola
     if call == "sopra":
-        return "supercritico" if natural == 100 else "critico" if natural > 90 else None
+        return ("supercritico" if natural >= r("tiro_sopra_supercritico")
+                else "critico" if natural >= r("tiro_sopra_critico") else None)
     if call == "sotto":
-        return "supercritico" if natural == 1 else "critico" if natural < 10 else None
+        return ("supercritico" if natural <= r("tiro_sotto_supercritico")
+                else "critico" if natural <= r("tiro_sotto_critico") else None)
     return None
 
 

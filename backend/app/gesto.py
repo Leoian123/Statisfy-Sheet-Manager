@@ -450,7 +450,7 @@ def stima(db: Session, g: Gesto, master: bool = False) -> dict:
             lo, hi = s[kind]
             hitp = (hit if hit is not None else 100) / 100
             critp = (crit or 0) / 100 if kind == "danno" else 0
-            avg = (lo + hi) / 2 * (1 + critp) * (hitp if kind == "danno" else 1)
+            avg = (lo + hi) / 2 * (1 + critp * (rules.regola("critico_moltiplicatore") - 1)) * (hitp if kind == "danno" else 1)
             hp = rules.num(cb.get("hp_max"))
             # D243, D354: quanti lanci servono dice la vita; solo per chi la vede esatta
             vita_nota = vista is None or vista.grado(cid, "vita") >= E.ESATTO

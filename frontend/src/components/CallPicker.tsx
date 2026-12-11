@@ -1,7 +1,7 @@
 /* Selettore segmentato Sopra / Sotto: la dichiarazione che il giocatore fa a voce prima di tirare il d100.
    Per i PG è obbligatoria (il Lancia resta bloccato finché non si sceglie); il Master può anche non dichiarare. */
 import type { RollCall } from "../api/types";
-import { CALL_HINT } from "./RollViews";
+import { callHint } from "./RollViews";
 
 interface Props {
   value: RollCall | null;
@@ -16,7 +16,7 @@ interface Props {
 
 export function CallPicker({ value, onChange, allowNone, missing, disabled, id }: Props) {
   const opt = (v: RollCall, label: string, sub: string) => (
-    <button type="button" aria-pressed={value === v} disabled={disabled} title={CALL_HINT[v]} onClick={() => onChange(v)}>
+    <button type="button" aria-pressed={value === v} disabled={disabled} title={callHint(v)} onClick={() => onChange(v)}>
       <b>{label}</b><span>{sub}</span>
     </button>
   );
@@ -34,7 +34,7 @@ export function CallPicker({ value, onChange, allowNone, missing, disabled, id }
       </div>
       <span className={`hint${missing && !value ? " warn" : ""}`} id={`${id}-h`} aria-live="polite">
         {missing && !value ? "Scegli Sopra o Sotto per lanciare."
-          : value ? `${CALL_HINT[value]}.` : allowNone ? "Senza dichiarazione il tiro non ha critici." : "Conta il naturale, non il totale."}
+          : value ? `${callHint(value)}.` : allowNone ? "Senza dichiarazione il tiro non ha critici." : "Conta il naturale, non il totale."}
       </span>
     </div>
   );

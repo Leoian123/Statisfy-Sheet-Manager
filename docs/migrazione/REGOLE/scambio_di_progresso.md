@@ -56,7 +56,7 @@ Fuori da questo file: struttura di un'abilità, gradi, cicli, padronanza, fusion
 ### Più in basso del proprio grado
 
 - Ricevere un'abilità che si ha già a un grado superiore è un insight: non aggiunge un grado, fa avanzare l'istanza personale (D88). — test: `test_d88_d90.py::test_insight_values`
-- L'insight vale 100 punti maturati al grado ricevuto, scritti con la funzione di cambio: `peso(grado ricevuto) / peso(grado personale)` (D88, D89). — test: `test_d88_d90.py::test_insight_values`, `test_d88_d90.py::test_the_weight_of_a_grade_and_the_exchange_are_one_function`
+- L'insight vale 100 punti (la regola `insight_punti`, D528) maturati al grado ricevuto, scritti con la funzione di cambio: `peso(grado ricevuto) / peso(grado personale)` (D88, D89). — test: `test_d88_d90.py::test_insight_values`, `test_d88_d90.py::test_the_weight_of_a_grade_and_the_exchange_are_one_function`
 - Valori: grado I ricevuto al grado V → +15%; al grado IX → +2%; IV ricevuto al VI → +39%; stesso grado → +100%, cioè un grado. Un grado più basso dà sempre meno di un grado (D88). — test: `test_d88_d90.py::test_insight_values`
 - Una concessione non abbassa mai: chi ha l'abilità più alta usa il proprio grado e riceve l'insight (D88). — test: `test_d88_d90.py::test_a_grant_never_lowers_and_a_bound_grant_gives_insight_when_the_source_arrives`
 - L'insight è avanzamento del personaggio: resta anche se la fonte della concessione si perde (D88). — test: `test_d88_d90.py::test_insight_is_applied_alone_notified_and_survives_the_source`

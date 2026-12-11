@@ -6,6 +6,7 @@ import {
 import { MechStep } from "./MechStep";
 import { nomeDi, ScegliConcessa, ScegliConcesse } from "./Concesse";
 import { idsDi } from "../lib/forgiaConcessioni";
+import { regolaTesto } from "../lib/vocabolari";
 
 // Le statistiche proposte vengono dalle API (meta.stats): le quattro di sistema più tutte le emergenti del catalogo
 const statName = (meta: ForgeMeta, k: string) => meta.stats.find((s) => s.code === k)?.name;
@@ -16,6 +17,8 @@ const charName = (meta: ForgeMeta, id: unknown) => meta.characters.find((c) => S
    1. SKILL
    ===================================================================== */
 const DEC_GRADE = "ogni skill ha i suoi valori per Grado, scelti qui: non c'è una formula unica.";
+/** «+2% precisione e +1% danno per Grado»: le regole `skill_arma_…` (D528). */
+const armaPerGrado = () => `+${regolaTesto("skill_arma_precisione")}% precisione e +${regolaTesto("skill_arma_danno")}% danno per Grado`;
 const emptyRow = () => ({ what: "", unit: "%", vals: Array(10).fill("") });
 const rowsKey = (rows: Draft[]) => JSON.stringify(rows.map((r) => [r.what, r.unit, (r.vals || []).map(Number)]));
 
@@ -55,7 +58,7 @@ const skill: WizardDef = {
       <Ref>Una skill passiva non ha costo né cooldown: lavora sempre, e migliora salendo di Grado.</Ref>
     </> },
     { render: (x) => <>
-      <GroupF label={<>Cosa migliora, Grado per Grado {x.c.weapon_rule && <RuleChip src="Progressione, Sezione 4: +2% precisione e +1% danno per Grado" />} <Decided why={DEC_GRADE} /></>}>
+      <GroupF label={<>Cosa migliora, Grado per Grado {x.c.weapon_rule && <RuleChip src={`Progressione, Sezione 4: ${armaPerGrado()}`} />} <Decided why={DEC_GRADE} /></>}>
         <Lines what="la riga" items={x.d.rows as Draft[]} onRemove={(i) => x.upd((d) => { d.rows.splice(i, 1); })} render={(r, i) => <>
           <TextF path={`rows.${i}.what`} label="Cosa" cls="wz-grow" ph="Precisione" />
           <SelF path={`rows.${i}.unit`} label="Unità" opts={["%", "punti"]} cls="wz-narrow" />
@@ -69,7 +72,7 @@ const skill: WizardDef = {
           <button type="button" className="btn" onClick={() => x.upd((d) => { d.rows.push(emptyRow()); })}>＋ Aggiungi riga</button>
           {x.d.type === "Combat" && !x.c.weapon_rule && <button type="button" className="btn ghost" onClick={() => x.set("rows", clone(x.meta.weapon_grade_rows))}>Usa la regola delle armi</button>}
         </div>
-        <span className="hint">Un valore per Grado, cumulativo (quanto vale la skill a quel Grado). «Lineare dal I» moltiplica il valore del Grado I. Regola per le skill d'arma: +2% precisione e +1% danno per Grado.</span>
+        <span className="hint">Un valore per Grado, cumulativo (quanto vale la skill a quel Grado). «Lineare dal I» moltiplica il valore del Grado I. Regola per le skill d'arma: {armaPerGrado()}.</span>
       </GroupF>
       {x.d.mode === "attiva" && <NumF path="costRed" label="Riduzione del costo per Grado (%)" min={0} max={10} step={0.5} hint="Il regolamento dice «costi ridotti» senza un numero: 0 lascia il costo fisso." />}
       <TextF path="passiveX" label="Passiva sbloccata al Grado X" req area rows={2} ph="es. Gli effetti dei consumabili ingeriti raddoppiano" />
@@ -127,8 +130,8 @@ const classe: WizardDef = {
   desc: "Classe base, avanzata o di produzione: come si sblocca, abilità iniziale, equipaggiamento e talenti.",
   heading: "Nuova classe",
   intro: "Alla creazione esistono solo le quattro classi base; le altre si sbloccano giocando, e la via la decide il narratore caso per caso (Progressione, Sezione 2).",
-  fresh: () => ({ name: "", ctype: "", focus: "", from: "", unlock: "", teacher: "", minLevel: "", keyStats: [],
-    abId: "", equip: [], tal: { 5: "", 10: "", 15: "", 20: "" }, _nuove: [] }),
+  fresh: (meta) => ({ name: "", ctype: "", focus: "", from: "", unlock: "", teacher: "", minLevel: "", keyStats: [],
+    abId: "", equip: [], tal: Object.fromEntries(meta.talent_levels.map((l) => [l, ""])), _nuove: [] }),
   steps: [
     { render: (x) => <>
       <TextF path="name" label="Nome della classe" req max={120} ph="es. Paladino, Domatore, Conciatore" hint="Basta il nome: il resto è facoltativo e si completa anche dopo, da Mondo → Catalogo → Classi." />
@@ -169,7 +172,7 @@ const classe: WizardDef = {
       </GroupF>
       <GroupF label="Percorso talenti suggerito">
         <div className="wz-grid2">{x.meta.talent_levels.map((l) => <TextF key={l} path={`tal.${l}`} label={`Livello ${l}`} ph={l === 5 ? "es. Ispeziona" : ""} />)}</div>
-        <span className="hint">Talenti e abilità di classe arrivano ogni 5 livelli. Il regolamento non fissa un elenco: il sistema offre ciò che è coerente con come il PG ha giocato, quindi questo è solo un suggerimento al Master.</span>
+        <span className="hint">Talenti e abilità di classe arrivano ogni {regolaTesto("livello_talento_ogni")} livelli. Il regolamento non fissa un elenco: il sistema offre ciò che è coerente con come il PG ha giocato, quindi questo è solo un suggerimento al Master.</span>
       </GroupF>
     </> },
   ],

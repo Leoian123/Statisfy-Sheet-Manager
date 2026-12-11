@@ -1175,8 +1175,11 @@ def linear_grades(v1: float) -> list[float]:
     return [clean(num(v1) * (i + 1)) for i in range(SKILL_GRADES)]
 
 
-WEAPON_GRADE_ROWS = [{"what": "Precisione", "unit": "%", "vals": linear_grades(2)},
-                     {"what": "Danno", "unit": "%", "vals": linear_grades(1)}]
+def weapon_grade_rows() -> list[dict]:
+    """Le righe per grado che la Forgia propone a una skill d'arma (Progressione, Sezione 4): regole
+    `skill_arma_precisione` e `skill_arma_danno` (D528)."""
+    return [{"what": "Precisione", "unit": "%", "vals": linear_grades(regola("skill_arma_precisione"))},
+            {"what": "Danno", "unit": "%", "vals": linear_grades(regola("skill_arma_danno"))}]
 
 
 def grade_text(rows: list[dict], g: int) -> str:
@@ -1601,7 +1604,8 @@ def rarity_step(name: str, d: int) -> str:
 
 def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> dict:
     """Profilo di drop generato al momento: tabella d100 con soglie del tipo di profilo, rarità a partire dalla
-    creatura più rara; monete = Corone numero × grado²/4 (±50%) più 0–19 Scellini; materiali per creatura."""
+    creatura più rara; monete = Corone numero × grado² / divisore, per un fattore a caso, più gli Scellini; materiali
+    per creatura. I numeri sono le regole `bottino_…` (D528; nel seme grado²/4, ±50%, 0–19 Scellini)."""
     top = top_rarity(creatures)
     profili = drop_kinds()
     k = next((x for x in profili if x["name"] == kind), None) or rng.choice(profili)
@@ -1615,14 +1619,16 @@ def make_drop_profile(creatures: list[dict], rng, kind: str | None = None) -> di
         {"from": b + 1, "to": c, "what": f"Oggetto {rarity_step(top, -1)} ({cats[2]})", "rarity": rarity_step(top, -1)},
         {"from": c + 1, "to": 100, "what": "Solo monete e materiali", "rarity": ""},
     ]
-    coins = sum(int(num(x.get("count"))) * rarity_info(x.get("rarity"))["grade"] ** 2 / 4 * rng.uniform(0.5, 1.5)
-                for x in creatures)
+    coins = sum(int(num(x.get("count"))) * rarity_info(x.get("rarity"))["grade"] ** 2 / regola("bottino_corone_divisore")
+                * rng.uniform(regola("bottino_corone_min"), regola("bottino_corone_max")) for x in creatures)
     mats = [{"name": f"Materiali di {str(x.get('name') or 'creatura').strip().lower()}",
-             "qty": max(1, js_round(int(num(x.get("count"))) * rng.uniform(0.5, 2))), "rarity": rarity_info(x.get("rarity"))["name"]}
+             "qty": max(1, js_round(int(num(x.get("count")))
+                                    * rng.uniform(regola("bottino_materiali_min"), regola("bottino_materiali_max")))),
+             "rarity": rarity_info(x.get("rarity"))["name"]}
             for x in creatures]
     rolls = min(int(regola("bottino_tiri_max")), sum(int(num(x.get("count"))) for x in creatures))
     return {"kind": k["name"], "text": k["text"], "top": top, "rows": rows, "rolls": rolls,
-            "corone": js_round(coins), "scellini": rng.randrange(20), "mats": mats}
+            "corone": js_round(coins), "scellini": rng.randrange(int(regola("bottino_scellini_max")) + 1), "mats": mats}
 
 
 def roll_drop(profile: dict, rng) -> dict:
@@ -1743,13 +1749,13 @@ def zone_mod(keys: list[str], zone: str) -> dict:
 
 
 def spell_levels(spheres: list[dict], level: Any, meta: list[str], zone: str = "", ley: Any = 0) -> dict:
-    """Livello di lancio = base + metamagia (+2 per quelle di sfera) + 1 per ogni sfera in uso traverso;
-    efficacia = base + linea di potere + sintonia (minimo 1)."""
+    """Livello di lancio = base + metamagia (+2 per quelle di sfera) + `magia_via_traversa` (1 nel seme,
+    D528) per ogni sfera in uso traverso; efficacia = base + linea di potere + sintonia (minimo 1)."""
     keys = [x.get("s") for x in spheres]
     base = int(level) if isinstance(level, (int, float)) and float(level).is_integer() else 0
     meta_std = sum(m["lv"] for m in metamagic() if m["key"] in meta)
     meta_sph = sum(1 for k in keys if f"sph:{k}" in meta) * sphere_meta_lv()
-    trav = sum(1 for x in spheres if x.get("trav"))
+    trav = sum(1 for x in spheres if x.get("trav")) * int(regola("magia_via_traversa"))
     z = zone_mod(keys, zone)
     ley_v = int(num(ley))
     return {"base": base, "meta_std": meta_std, "meta_sph": meta_sph, "meta": meta_std + meta_sph, "trav": trav,
@@ -2099,7 +2105,7 @@ def forge_config(stats: list[dict], magia: dict, gods: list[dict]) -> dict:
     return {
         "stats": [{"code": s["code"], "name": s["name"]} for s in stats],
         "skill_types": list(SKILL_TYPES), "acquire": copy.deepcopy(ACQUIRE), "grade1_rule": dict(GRADE1_RULE),
-        "weapon_grade_rows": copy.deepcopy(WEAPON_GRADE_ROWS),
+        "weapon_grade_rows": weapon_grade_rows(),
         "class_types": copy.deepcopy(CLASS_TYPES), "talent_levels": talent_levels(),
         "race_templates": copy.deepcopy(RACE_TEMPLATES), "race_origins_extra": list(RACE_ORIGINS_EXTRA),
         "relations": list(RELATIONS),

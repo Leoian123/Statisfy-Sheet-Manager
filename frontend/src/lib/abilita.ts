@@ -4,7 +4,7 @@ import type { AbilitaCorpo, AbilitaDef, AbilitaNuova, AggiuntaRiga, Catalogo, Da
 import type { Mech, MechEffect } from "../api/mech.ts";
 import type { RigaMod } from "../api/modificatori.ts";
 import { datiDi } from "./datiComportamento.ts";
-import { nomeTipoAbilita, voc } from "./vocabolari.ts";
+import { nomeTipoAbilita, regola, voc } from "./vocabolari.ts";
 
 /** Il nome di un tipo di abilità, dal server (D524). */
 export const tipoBreve = (t: string): string => nomeTipoAbilita(t);
@@ -58,23 +58,22 @@ export function testoAbilita(a: AbilitaDef): string {
 
 const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2, useGrouping: false });
 
-/** Ciò che l'editor propone per `c` (D67): grado I → ×1, grado X → ×10. */
-export const POTENZA_C = 1;
+/** Ciò che l'editor propone per `c` (D67): la regola `miracolo_potenza_grado` (D528; con 1, grado I → ×1, grado X → ×10). */
+export const potenzaC = (): number => regola("miracolo_potenza_grado");
 /** Potenza di un miracolo: `(1 + c × (grado − 1)) × (a + b × Fede)` (D16, D67). Senza Fede e al grado I vale `a`;
- *  con `c = 0` il grado non conta; `c` vuoto vale 1. Nessun tetto. Solo per l'anteprima: i numeri veri li calcola il server. */
+ *  con `c = 0` il grado non conta; `c` vuoto vale la regola (`potenzaC`). Nessun tetto. Solo per l'anteprima: i numeri veri li calcola il server. */
 export function potenza(a: number | null, b: number | null, fede: number, c: number | null = null, grado = 1): number {
-  return (1 + Math.max(0, c ?? POTENZA_C) * Math.max(0, (grado || 1) - 1)) * ((a ?? 0) + (b ?? 0) * Math.max(0, fede || 0));
+  return (1 + Math.max(0, c ?? potenzaC()) * Math.max(0, (grado || 1) - 1)) * ((a ?? 0) + (b ?? 0) * Math.max(0, fede || 0));
 }
-export const FEDI_ANTEPRIMA = [0, 100, 500, 1000];
-export const GRADI_ANTEPRIMA = [1, 5, 10];
 /** L'anteprima anche per grado (D67): una riga per grado, «Grado X: Fede 0 → 500 · Fede 100 → 600 …». */
 export function anteprimaPotenzaGradi(a: number | null, b: number | null, c: number | null): string[] {
   if (a == null && b == null) return [];
-  return GRADI_ANTEPRIMA.map((g) => `Grado ${g}: ${FEDI_ANTEPRIMA.map((f) => `Fede ${num(f)} → ${num(potenza(a, b, f, c, g))}`).join(" · ")}`);
+  const { gradi, fedi } = voc().anteprima_potenza;
+  return gradi.map((g) => `Grado ${g}: ${fedi.map((f) => `Fede ${num(f)} → ${num(potenza(a, b, f, c, g))}`).join(" · ")}`);
 }
 
 /** Il dettaglio che compare passando sopra a una riga dell'elenco. */
-export function dettaglio(a: AbilitaDef, xPredefinito = 10, nomiFlag: Record<string, string> = {}): string {
+export function dettaglio(a: AbilitaDef, xPredefinito = regola("abilita_x_predefinito"), nomiFlag: Record<string, string> = {}): string {
   const righe = [`${a.nome} — ${tipoBreve(a.tipo)}${a.archiviata ? " (archiviata)" : ""}`];
   if (a.descrizione) righe.push(a.descrizione);
   if (a.flags.length) righe.push(a.flags.map((f) => nomiFlag[f] ?? f).join(" · "));
@@ -88,7 +87,7 @@ export function dettaglio(a: AbilitaDef, xPredefinito = 10, nomiFlag: Record<str
   if (a.tipo === "miracolo") {
     righe.push(`Dio: ${a.dio ?? "—"}`);
     const p = anteprimaPotenzaGradi(a.potenza_a, a.potenza_b, a.potenza_c);
-    righe.push(p.length ? `Potenza (c = ${num(a.potenza_c ?? POTENZA_C)}):\n  ${p.join("\n  ")}` : "Potenza non ancora definita");
+    righe.push(p.length ? `Potenza (c = ${num(a.potenza_c ?? potenzaC())}):\n  ${p.join("\n  ")}` : "Potenza non ancora definita");
   }
   if (a.sfera) righe.push(`È la conoscenza della sfera ${a.sfera}`);
   if (a.deriva_da) righe.push(`Ramo di ${a.deriva_da}`);
@@ -192,7 +191,7 @@ export function problema(m: Modulo): string {
   const x = numero(m.x_ciclo);
   if (x != null && (!Number.isInteger(x) || x < 1 || x > 99)) return "Il grado X va da 1 a 99, oppure vuoto.";
   const l = numero(m.livello_lancio);
-  if (m.tipo === "incantesimo" && l != null && (!Number.isInteger(l) || l < 1 || l > 10)) return "Il livello di lancio va da 1 a 10, oppure vuoto.";
+  if (m.tipo === "incantesimo" && l != null && (!Number.isInteger(l) || l < 1 || l > regola("magia_livello_massimo"))) return `Il livello di lancio va da 1 a ${regola("magia_livello_massimo")}, oppure vuoto.`;
   const e = numero(m.efficacia);
   if (e != null && (!Number.isInteger(e) || e < 1 || e > 999)) return "L'efficacia è un numero intero da 1 in su, oppure vuota.";
   return "";
@@ -205,7 +204,7 @@ export function corpo(m: Modulo): AbilitaCorpo {
   if (m.tipo === "miracolo") {
     // `c` vuoto con la potenza definita = ciò che l'editor propone (D67); senza potenza resta vuoto
     const a = numero(m.potenza_a), b = numero(m.potenza_b);
-    Object.assign(c, { dio_id: m.dio_id, potenza_a: a, potenza_b: b, potenza_c: numero(m.potenza_c) ?? (a != null || b != null ? POTENZA_C : null) });
+    Object.assign(c, { dio_id: m.dio_id, potenza_a: a, potenza_b: b, potenza_c: numero(m.potenza_c) ?? (a != null || b != null ? potenzaC() : null) });
   }
   if (m.tipo === "incantesimo") Object.assign(c, { sfere: m.sfere, livello_lancio: numero(m.livello_lancio) });
   if (m.tipo === "skill") Object.assign(c, { sfera_id: m.sfera_id, deriva_da_id: m.sfera_id != null ? null : m.deriva_da_id, categoria_id: m.categoria_id });

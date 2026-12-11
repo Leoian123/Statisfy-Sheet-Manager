@@ -521,7 +521,7 @@ def abilita_di(db: Session, e: CreaturaIstanza, conc: list[dict] | None = None) 
             mostrate.add(r.id)
         out.append({"id": r.id if r is not None else None, "abilita_id": c["oggetto_id"], "nome": c["oggetto"],
                     "tipo": c["oggetto_sottotipo"], "descrizione": a.voce.descrizione or "" if a else "",
-                    "grado": grado, "pct": 0, "x": PA.x_di(a) if a else 10, "da": "specie"})
+                    "grado": grado, "pct": 0, "x": PA.x_di(a) if a else AB.x_predefinito(), "da": "specie"})
     fonti = concessioni.fonti_di(db, {r.concessione_id for r in righe if r.concessione_id is not None})
     ordine = {"specie": 0, "concessa": 1, "sua": 2}
     for r in righe:

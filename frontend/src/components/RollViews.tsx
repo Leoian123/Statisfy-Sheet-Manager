@@ -5,6 +5,7 @@ import type { Roll, RollCall, RollCrit, RollEsito, RollMod } from "../api/types"
 import { esitoTesto, rigaCalcolo } from "../lib/calcoloTiro";
 import { faceLabel } from "./DiceTray";
 import { TipRow } from "./TipRow";
+import { regola } from "../lib/vocabolari";
 
 const nf = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
 export const signed = (x: number) => (x >= 0 ? "+" : "−") + nf(Math.abs(x));
@@ -12,10 +13,16 @@ export const modsSum = (mods: { mod: number }[]) => mods.reduce((s, m) => s + (N
 const crit = (r: Roll) => (r.crit === "supercritico" ? " is-supercrit" : r.crit === "critico" ? " is-crit" : "");
 export const CALL_LABEL: Record<RollCall, string> = { sopra: "Sopra", sotto: "Sotto" };
 const CALL_ARROW: Record<RollCall, string> = { sopra: "↑", sotto: "↓" };
-export const CALL_HINT: Record<RollCall, string> = {
-  sopra: "Sopra: 91–99 critico, 100 supercritico (conta il naturale)",
-  sotto: "Sotto: 2–9 critico, 1 supercritico (conta il naturale)",
-};
+const fascia = (da: number, a: number, cosa: string): string | null =>
+  da > a || da > 100 || a < 1 ? null : `${da === a ? da : `${da}–${a}`} ${cosa}`;
+/** D528: le soglie sono le regole `tiro_…` del Master, dal server. */
+export function callHint(c: RollCall): string {
+  const [cr, su] = [regola(`tiro_${c}_critico`), regola(`tiro_${c}_supercritico`)];
+  const fasce = c === "sopra"
+    ? [fascia(cr, Math.min(100, su - 1), "critico"), fascia(su, 100, "supercritico")]
+    : [fascia(su + 1, cr, "critico"), fascia(1, su, "supercritico")];
+  return `${c === "sopra" ? "Sopra" : "Sotto"}: ${fasce.filter(Boolean).join(", ") || "nessun critico"} (conta il naturale)`;
+}
 
 /** Chip del critico: "Critico" o "Supercritico" (più marcato). Niente se il tiro non è critico. */
 export function CritChip({ crit: c }: { crit: RollCrit }) {

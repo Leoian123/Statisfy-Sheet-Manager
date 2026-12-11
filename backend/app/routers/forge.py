@@ -459,22 +459,24 @@ def drop_roll(data: DropRollIn):
     return rules.roll_drop(data.profile, _rng(data.seed))
 
 
-_PCT_INIZIALE = {"skills": 0, "spells": 1, "miracles": 1}  # come prima: un incantesimo o un miracolo nasce all'1%
+# D528: con che percentuale del Grado I nasce ciò che la Forgia assegna (nel seme 0 una skill, 1 il resto)
+_PCT_INIZIALE = {"skills": "skill_progresso_iniziale", "spells": "incantesimo_progresso_iniziale",
+                 "miracles": "miracolo_progresso_iniziale"}
 
 
 def _dai(db: Session, c: Character, kind: str, definizione, entry: dict) -> list[str]:
     """Dà al PG la definizione del catalogo di una skill, di un incantesimo o di un miracolo: nasce la sua istanza al
     Grado I (passo 7b) e sulla scheda non si scrive nessuna copia."""
-    pct = _PCT_INIZIALE[kind]
+    pct = regole.valore(db, _PCT_INIZIALE[kind])
     try:
         pg_abilita.dai(db, c, definizione.voce_id, pct=pct)
     except pg_abilita.IstanzaNonValida as ex:
         raise HTTPException(422, str(ex)) from None
     if kind == "spells":
-        return [f"Aggiunto al grimorio di {c.name}: Grado I · {pct}%."]
+        return [f"Aggiunto al grimorio di {c.name}: Grado I · {rules.fmt_n(pct)}%."]
     if kind == "miracles":
-        return [f"Assegnato a {c.name}: Grado I · {pct}%."]
-    return [f"{c.name}: nuova skill{' attiva' if entry.get('mode') == 'attiva' else ''} «{definizione.voce.nome}», Grado I · {pct}%."]
+        return [f"Assegnato a {c.name}: Grado I · {rules.fmt_n(pct)}%."]
+    return [f"{c.name}: nuova skill{' attiva' if entry.get('mode') == 'attiva' else ''} «{definizione.voce.nome}», Grado I · {rules.fmt_n(pct)}%."]
 
 
 def _dai_titolo(db: Session, c: Character, titolo, entry: dict, user: User) -> list[str]:

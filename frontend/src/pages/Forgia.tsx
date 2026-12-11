@@ -16,6 +16,8 @@ import { WORLD_WIZARDS } from "../forge/wizardsWorld";
 import { oggetto } from "../forge/wizardOggetto";
 import "../styles/forge.css";
 import { conferma } from "../lib/conferma";
+import { testoExp } from "../lib/format";
+import { regolaTesto } from "../lib/vocabolari";
 
 // Il wizard Oggetto (oggetti, pacchetto C) crea una definizione del catalogo degli oggetti (Mondo → Catalogo → Oggetti).
 export const WIZARDS: WizardDef[] = [...PG_WIZARDS, ...WORLD_WIZARDS, oggetto, ...MAGIC_WIZARDS];
@@ -280,7 +282,7 @@ export function CloseEncounter({ entry, onDone }: { entry: ForgeEntry; onDone: (
             ))}</tbody>
           </table>
         ) : <p className="small muted">Nessun PG dell'incontro esiste ancora.</p>}
-        <p className="xs muted">EXP = 2% a pari livello, ±1 punto per livello di differenza (0–10%), dal lv 10 metà e dal 50 un quarto, × grado³ della rarità. Il level up dà +1 a ogni statistica e 10 punti liberi.</p>
+        <p className="xs muted">EXP = {testoExp()}. Il level up dà +{regolaTesto("livello_aumento_automatico")} a ogni statistica e {regolaTesto("livello_punti_liberi")} punti liberi.</p>
         <InlineError message={err} />
         <div className="row fg-dlg-foot">
           <button type="button" className="btn ghost" onClick={cancel}>Annulla</button>

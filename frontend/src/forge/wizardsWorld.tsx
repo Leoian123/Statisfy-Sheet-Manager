@@ -12,6 +12,8 @@ import { SETTE, SETTE_HELP, SETTE_LABEL, bozzaNuova, maiuscola, nuovoSeme, parol
 import {
   DASH, Decided, filled, Lines, NameOr, NumF, Picks, Proposal, PvRow, PvSec, PvText, PvWin, RarityChip, Ref,
   SelF, TextF, nf, ni, useW, type WizardDef, GroupF } from "./engine";
+import { regolaTesto } from "../lib/vocabolari";
+import { gradoRarita, testoExp } from "../lib/format";
 
 /* =====================================================================
    5. PNG — stesso motore e stessi pezzi della pagina Mondo → PNG (app/png, components/png).
@@ -122,11 +124,12 @@ const png: WizardDef = {
 /* =====================================================================
    6. INCONTRO
    ===================================================================== */
-const PROP_DIFF = "difficoltà = (Vita totale creature × Danno atteso creature) / (Vita totale gruppo × Danno atteso gruppo). I PNG dell'archivio contano con la loro scheda: con il gruppo se alleati, con le creature se nemici (D512). Danno atteso = danno × probabilità media di colpire l'altra parte: precisione − evasione, entro i limiti minimo e massimo per colpire; dei PG la precisione e l'evasione della scheda, delle creature quelle della scala del loro livello (D502). Danno di un PG = Base arma equipaggiata (o media della rarità tipica per il suo livello) × max(molt. fisico, molt. magico) × attacchi per turno. Soglie: <0,1 Banale, <0,3 Facile, <0,7 Equilibrato, <1,5 Difficile, <4 Mortale, oltre Impossibile.";
+const propDiff = () => "difficoltà = (Vita totale creature × Danno atteso creature) / (Vita totale gruppo × Danno atteso gruppo). I PNG dell'archivio contano con la loro scheda: con il gruppo se alleati, con le creature se nemici (D512). Danno atteso = danno × probabilità media di colpire l'altra parte: precisione − evasione, entro i limiti minimo e massimo per colpire; dei PG la precisione e l'evasione della scheda, delle creature quelle della scala del loro livello (D502). Danno di un PG = Base arma equipaggiata (o media della rarità tipica per il suo livello) × max(molt. fisico, molt. magico) × attacchi per turno. Soglie: "
+  + ["banale", "facile", "equilibrato", "difficile", "mortale"].map((f) => `<${regolaTesto(`difficolta_${f}_max`)} ${f[0].toUpperCase()}${f.slice(1)}`).join(", ") + ", oltre Impossibile.";
 const DEC_DIFF = "la difficoltà la decide il Master al momento; la stima calcolata è solo un riferimento.";
-const DEC_EXP = "la rarità moltiplica l'EXP per grado³, come la forza della creatura (Non Comune ×8, Raro ×27 … Divino ×512). Quando chiudi l'incontro scegli se ogni PG prende l'EXP intera o se va divisa nel gruppo.";
+const decExp = () => `la rarità moltiplica l'EXP per ${gradoRarita()}, come la forza della creatura. Quando chiudi l'incontro scegli se ogni PG prende l'EXP intera o se va divisa nel gruppo.`;
 const DEC_LOOT = "il bottino lo decide il Master; il profilo di drop è un suggerimento generato al momento.";
-const PROP_DROP = "profilo: un tiro d100 per creatura (max 6). Le soglie dipendono dal tipo di profilo (Avaro, Normale, Generoso, Tesoro), la rarità parte da quella della creatura più rara; monete: Corone = numero di creature × grado di rarità² / 4 (±50%) più 0–19 Scellini.";
+const propDrop = () => `profilo: un tiro d100 per creatura (max ${regolaTesto("bottino_tiri_max")}). Le soglie dipendono dal tipo di profilo (Avaro, Normale, Generoso, Tesoro), la rarità parte da quella della creatura più rara; monete: Corone = numero di creature × grado di rarità² / ${regolaTesto("bottino_corone_divisore")}, per un fattore da ${regolaTesto("bottino_corone_min")} a ${regolaTesto("bottino_corone_max")}, più 0–${regolaTesto("bottino_scellini_max")} Scellini.`;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 function DropBox() {
@@ -140,7 +143,7 @@ function DropBox() {
     try { await fn(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
   return (
-    <GroupF label={<>Profilo di drop <Decided why={DEC_LOOT} /> <Proposal why={PROP_DROP} /></>}>
+    <GroupF label={<>Profilo di drop <Decided why={DEC_LOOT} /> <Proposal why={propDrop()} /></>}>
       {pf ? <div className="wz-drop">
         <div className="small"><b>Profilo {pf.kind}</b> · <span className="muted">{pf.text}</span></div>
         <div className="table-wrap"><table className="t wz-drop-t"><thead><tr><th>d100</th><th>Risultato</th></tr></thead><tbody>
@@ -228,9 +231,9 @@ function PngIncontroF() {
 
 const incontro: WizardDef = {
   id: "incontro", kind: "encounters", group: "Mondo", title: "Incontro",
-  desc: "Scontro con creature dalle formule del Combat: difficoltà stimata, EXP × grado³ della rarità, profilo di drop.",
+  desc: "Scontro con creature dalle formule del Combat: difficoltà stimata, EXP per rarità, profilo di drop.",
   heading: "Nuovo incontro",
-  intro: "Le creature seguono il Combat: Danno base = (10 + livello×6) × rarità; Vita = (40 + livello×20) × rarità × taglia. La rarità vale grado³ (Raro ×27), anche per l'EXP.",
+  intro: () => `Le creature seguono il Combat: Danno base = (${regolaTesto("creatura_danno_base")} + livello×${regolaTesto("creatura_danno_per_livello")}) × rarità; Vita = (${regolaTesto("creatura_vita_base")} + livello×${regolaTesto("creatura_vita_per_livello")}) × rarità × taglia. La rarità vale ${gradoRarita()}, anche per l'EXP.`,
   // D502: un incontro nuovo parte senza PG scelti (mai tutti i PG del DB): «Tutto il gruppo» li sceglie in un clic.
   // Il livello di partenza è la media del gruppo, se c'è, altrimenti 1.
   fresh: (meta) => {
@@ -292,7 +295,7 @@ const incontro: WizardDef = {
         onClick={() => x.upd((d) => { d.creatures.push({ name: "", level: Number(d.level) || 1, rarity: "comune", size: "Normale", count: 1 }); })}>＋ Aggiungi creatura</button></div>
       <PngIncontroF />
       {x.meta.bestiario.length > 0 && <Ref>Scrivendo il nome puoi scegliere una specie del Bestiario: livello di base e rarità arrivano già scritti, li puoi cambiare e valgono per queste creature.</Ref>}
-      <Ref>Goblin, lupi e bestie ordinarie sono Comuni; i draghi Leggendari. La taglia cambia solo la Vita: Fragile ×0,5, Normale ×1, Robusta ×1,5.</Ref>
+      <Ref>Goblin, lupi e bestie ordinarie sono Comuni; i draghi Leggendari. La taglia cambia solo la Vita: {x.meta.sizes.map((t) => `${t.v} ×${String(t.m).replace(".", ",")}`).join(", ")}.</Ref>
     </> },
     { render: (x) => <>
       <DropBox />
@@ -337,13 +340,13 @@ const incontro: WizardDef = {
           `Creature: Vita ${ni(diff.c_hp)} × Danno ${ni(diff.c_dmg)}`, `Gruppo: Vita ${ni(diff.p_hp)} × Danno ${ni(diff.p_dmg)}`, `Rapporto: ${diff.ratio == null ? "∞" : nf(diff.ratio)}`,
           ...powers.map((p) => `${p.name}: Vita ${ni(p.hp)}, danno ${ni(p.dmg)} (${p.weapon}: ${ni(p.base)} × ${nf(p.molt)} × ${nf(p.att)})`),
           ...pngs.filter((p) => !p.manca).map((p) => `${p.name} (PNG, ${p.lato}): Vita ${ni(p.hp)}, danno ${ni(p.dmg)}`)] : undefined}>
-          {diff ? <><span className={`chip ${diff.tone}`}>{diff.label}</span> <Proposal why={PROP_DIFF} /></> : DASH}
+          {diff ? <><span className={`chip ${diff.tone}`}>{diff.label}</span> <Proposal why={propDiff()} /></> : DASH}
         </PvRow>
         <PvRow label="EXP intera per PG" tip={exp && cs.length ? [`PG di livello ${d.level}: ${nf(exp.pct)}%`, ...exp.parts, "",
           ...byPc.map((p) => `${p.name} (Lv ${p.level}): ${nf(p.pct)}%`), "",
-          "Pari livello 2%, ±1 punto per livello di differenza (0–10%); dal lv 10 metà, dal 50 un quarto; poi × grado³ della rarità.",
+          testoExp(),
           "Intera o divisa: si sceglie alla chiusura dell'incontro, nella Libreria della Forgia."] : undefined}>
-          {exp && cs.length ? <><span className="num">{nf(exp.pct)}%</span> <Decided why={DEC_EXP} /></> : DASH}
+          {exp && cs.length ? <><span className="num">{nf(exp.pct)}%</span> <Decided why={decExp()} /></> : DASH}
         </PvRow>
         <PvRow label="Profilo di drop" tip={pf ? pf.rows.map((r) => `${pad(r.from)}–${r.to === 100 ? "100" : pad(r.to)}: ${r.what}`) : "Il bottino lo decide il Master; il profilo è facoltativo."}>
           {pf ? <>{pf.kind} · <RarityChip rarity={pf.top} /></> : DASH}</PvRow>
