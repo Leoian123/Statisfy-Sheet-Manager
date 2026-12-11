@@ -1,31 +1,17 @@
 // Status addosso ai portatori (/api/status, solo Master): il Master dà, toglie e modifica uno status su un PG, un PNG
 // o l'esemplare di una creatura, in qualunque momento. Lo status si sceglie dal catalogo; le regole (stack, soglia,
 // combinazioni) le applica solo il server. Gli status di un PG arrivano anche con la sua scheda (`Character.status`).
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
-import type { Maledizione, StatusAddosso } from "./types";
+import type { StatusAddosso } from "./types";
 import { turnoSecondi } from "../lib/vocabolari.ts";
 
 export type { StatusAddosso };
 /** Definizione di uno status nel catalogo (ciò che serve per sceglierlo). */
-export interface StatusDef {
-  id: number; nome: string; descrizione: string | null; polarita: "buono" | "cattivo" | "neutro";
-  durata_suggerita_s: number | null; stack_max: number | null; archiviata: boolean;
-  /** D124: chi lo applica si vede proporre «finché l'origine lo mantiene» */
-  durata_suggerita_origine?: boolean;
-  /** i flag, propri ed ereditati: `maledizione` = è una maledizione (D341) */
-  flags?: string[];
-}
-export type TipoPortatore = "pg" | "npc" | "creatura";
-export interface Addosso {
-  portatore: { nome: string; pg_id?: number; npc_id?: number; creatura_id?: number };
-  status: StatusAddosso[];
-  /** secondi di un turno di scontro */
-  turno_secondi: number;
-  /** cosa è successo applicando (anche «è rivelato: niente invisibilità») */
-  registro?: string[];
-  /** richieste di combinazione aperte da questa applicazione */
-  richieste?: number[];
-}
+export type StatusDef = Risposte["SezStatus"]["status"][number];
+import type { TipoPortatore } from "./tempo";
+export type { TipoPortatore };
+export type Addosso = Risposte["Addosso"];
 /** `visibile: false` = il giocatore non lo vede; lo status agisce comunque. */
 export interface ApplicaStatus {
   status: number; durata_s?: number; perenne?: boolean; stack?: number; valore?: number; visibile?: boolean;
@@ -47,14 +33,14 @@ export function durataDi(s: Pick<StatusAddosso, "durata_s" | "finche_origine" | 
 }
 
 export const statusApi = {
-  catalogo: () => request<{ status: StatusDef[] }>("GET", "/status"),
+  catalogo: () => request<Risposte["SezStatus"]>("GET", "/status"),
   /** D356: lo status nasce al volo dall'editor delle meccaniche, abbozzo, dal solo nome (solo Master). D479: neutro
    *  se la polarità non si scrive; il Master la corregge nel catalogo. La risposta è il catalogo, con `id` = lo status nato. */
   creaAbbozzo: (nome: string, polarita: StatusDef["polarita"] = "neutro") =>
-    request<{ id: number; status: StatusDef[] }>("POST", "/status", { nome, polarita, abbozzo: true }),
+    request<Risposte["SezStatusConNuovo"]>("POST", "/status", { nome, polarita, abbozzo: true }),
   addosso: (tipo: TipoPortatore, id: number) => request<Addosso>("GET", `/status/portatori/${tipo}/${id}`),
   /** D362: le sole maledizioni addosso a un PG, un PNG o un esemplare, come la tab «Maledizioni» */
-  maledizioni: (tipo: TipoPortatore, id: number) => request<{ maledizioni: Maledizione[] }>("GET", `/status/portatori/${tipo}/${id}/maledizioni`),
+  maledizioni: (tipo: TipoPortatore, id: number) => request<Risposte["StatusPortatoriMaledizioniEsito"]>("GET", `/status/portatori/${tipo}/${id}/maledizioni`),
   applica: (tipo: TipoPortatore, id: number, body: ApplicaStatus) => request<Addosso>("POST", `/status/portatori/${tipo}/${id}`, body),
   modifica: (istanza: number, body: ModificaStatus) => request<Addosso>("PATCH", `/status/istanze/${istanza}`, body),
   rimuovi: (istanza: number) => request<Addosso>("DELETE", `/status/istanze/${istanza}`),

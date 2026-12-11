@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import famigli as FM
+from .. import risposte as RISP
 from ..accesso import pg_esistente, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -89,13 +90,13 @@ def _risposta(db: Session, pg, master: bool = True, **extra) -> dict:
     return {**FM.per_scheda(db, pg, master=master), **extra}
 
 
-@router.get("/pg/{char_id}")
+@router.get("/pg/{char_id}", responses=RISP.forma(RISP.Famigli))
 def famigli_del_pg(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """I pet del PG: il controllo (D350), quanti ne ha legati, gli esemplari con statistiche, risorse e abilità."""
     return FM.per_scheda(db, pg_visibile(db, user, char_id), master=user.role == "master")
 
 
-@router.get("/stalle")
+@router.get("/stalle", responses=RISP.forma(RISP.FamigliStalleEsito))
 def stalle(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Le stalle del mondo, con i posti liberi (D376: qualunque stalla con posto accetta)."""
     return {"stalle": FM.stalle(db)}
@@ -110,7 +111,7 @@ def _pet_di(db: Session, user: User, char_id: int, esemplare_id: int):
     return pg, e
 
 
-@router.post("/pg/{char_id}/{esemplare_id}/affida")
+@router.post("/pg/{char_id}/{esemplare_id}/affida", responses=RISP.forma(RISP.RispostaFamigli))
 def affida(char_id: int, esemplare_id: int, data: AffidaIn, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
     from .scontri import pet_in_campo_ora  # import locale: il router degli scontri usa app/famigli.py
@@ -121,7 +122,7 @@ def affida(char_id: int, esemplare_id: int, data: AffidaIn, user: User = Depends
     return _risposta(db, pg, master=user.role == "master", id=e.id)
 
 
-@router.post("/pg/{char_id}/{esemplare_id}/reclama")
+@router.post("/pg/{char_id}/{esemplare_id}/reclama", responses=RISP.forma(RISP.RispostaFamigli))
 def reclama(char_id: int, esemplare_id: int, data: ReclamaIn, user: User = Depends(current_user),
             db: Session = Depends(get_db)):
     pg, e = _pet_di(db, user, char_id, esemplare_id)
@@ -131,7 +132,7 @@ def reclama(char_id: int, esemplare_id: int, data: ReclamaIn, user: User = Depen
     return _risposta(db, pg, master=user.role == "master", id=e.id)
 
 
-@router.post("/pg/{char_id}", status_code=201, dependencies=master)
+@router.post("/pg/{char_id}", status_code=201, dependencies=master, responses=RISP.forma(RISP.RispostaFamigli, 201))
 def lega(char_id: int, data: LegaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.lega, db, pg, data.specie_id, nome=data.nome, livello=data.livello,
@@ -139,7 +140,7 @@ def lega(char_id: int, data: LegaIn, user: User = Depends(current_user), db: Ses
     return _risposta(db, pg, id=e.id)
 
 
-@router.patch("/pg/{char_id}/{esemplare_id}")
+@router.patch("/pg/{char_id}/{esemplare_id}", responses=RISP.forma(RISP.RispostaFamigli))
 def rettifica(char_id: int, esemplare_id: int, data: RettificaIn, user: User = Depends(current_user),
               db: Session = Depends(get_db)):
     """La rettifica del Master (D347); il giocatore cambia solo il nome dei pet del suo PG (D366)."""
@@ -166,7 +167,7 @@ def _rifiuta(testo: str) -> None:
     raise FM.FamiglioNonValido(testo)
 
 
-@router.post("/pg/{char_id}/{esemplare_id}/exp", dependencies=master)
+@router.post("/pg/{char_id}/{esemplare_id}/exp", dependencies=master, responses=RISP.forma(RISP.RispostaFamigli))
 def dai_exp(char_id: int, esemplare_id: int, data: ExpIn, db: Session = Depends(get_db)):
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
@@ -174,7 +175,7 @@ def dai_exp(char_id: int, esemplare_id: int, data: ExpIn, db: Session = Depends(
     return _risposta(db, pg, id=e.id, esito=esito)
 
 
-@router.delete("/pg/{char_id}/{esemplare_id}", dependencies=master)
+@router.delete("/pg/{char_id}/{esemplare_id}", dependencies=master, responses=RISP.forma(RISP.RispostaFamigli))
 def sciogli(char_id: int, esemplare_id: int, db: Session = Depends(get_db)):
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
@@ -182,7 +183,8 @@ def sciogli(char_id: int, esemplare_id: int, db: Session = Depends(get_db)):
     return _risposta(db, pg)
 
 
-@router.post("/pg/{char_id}/{esemplare_id}/abilita", status_code=201, dependencies=master)
+@router.post("/pg/{char_id}/{esemplare_id}/abilita", status_code=201, dependencies=master,
+             responses=RISP.forma(RISP.RispostaFamigli, 201))
 def dai_abilita(char_id: int, esemplare_id: int, data: AbilitaIn, db: Session = Depends(get_db)):
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)
@@ -190,7 +192,8 @@ def dai_abilita(char_id: int, esemplare_id: int, data: AbilitaIn, db: Session = 
     return _risposta(db, pg, id=r.id)
 
 
-@router.patch("/pg/{char_id}/{esemplare_id}/abilita/{istanza_id}", dependencies=master)
+@router.patch("/pg/{char_id}/{esemplare_id}/abilita/{istanza_id}", dependencies=master,
+              responses=RISP.forma(RISP.RispostaFamigli))
 def imposta_abilita(char_id: int, esemplare_id: int, istanza_id: int, data: AbilitaModifica,
                     db: Session = Depends(get_db)):
     pg = pg_esistente(db, char_id)
@@ -200,7 +203,8 @@ def imposta_abilita(char_id: int, esemplare_id: int, istanza_id: int, data: Abil
     return _risposta(db, pg, id=istanza_id)
 
 
-@router.delete("/pg/{char_id}/{esemplare_id}/abilita/{istanza_id}", dependencies=master)
+@router.delete("/pg/{char_id}/{esemplare_id}/abilita/{istanza_id}", dependencies=master,
+               responses=RISP.forma(RISP.RispostaFamigli))
 def togli_abilita(char_id: int, esemplare_id: int, istanza_id: int, db: Session = Depends(get_db)):
     pg = pg_esistente(db, char_id)
     e = fai(ERRORI, FM.legato, db, pg, esemplare_id)

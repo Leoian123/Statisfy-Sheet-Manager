@@ -11,7 +11,7 @@ import { errorText } from "../api/client";
 import { useAppData } from "../auth/AppData";
 import { moduloMissioneDa, type ModuloMissione } from "../lib/missioni";
 import { SceltaRarita } from "./missioni/Pezzi";
-import { abilitaApi, type Catalogo } from "../api/abilita";
+import { abilitaApi, type CatalogoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
 import { richiesteCatalogoApi, type ContenutoVoce, type ContestoVoce } from "../api/classi";
 import { pgAbilitaApi } from "../api/pgAbilita";
@@ -60,7 +60,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
   const [invio, setInvio] = useState(false);
   /** D112, solo il Master su una specializzazione: il catalogo (per leggere e scegliere l'abilità concessa) e
    *  l'abilità del ciclo che si chiude (da lei parte «Vale usando» di un'abilità creata qui) */
-  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [cat, setCat] = useState<CatalogoAbilita | null>(null);
   const [nodoId, setNodoId] = useState<number | null>(null);
   const spec = abilita && tipo === "specializzazione";
   const proposta = (t.contenuto ?? null) as Partial<ContenutoSpecializzazione> | null;
@@ -304,7 +304,7 @@ function RisultatoMissione({ risultato, master }: { risultato: unknown; master: 
 function ModuloAbilita({ tipo, m, set, ctx, cat }: {
   tipo: TipoRichiestaAbilita; m: Modulo; set: (p: Partial<Modulo>) => void; ctx: ContestoRichiesta;
   /** solo per una specializzazione (D112): il catalogo fra cui scegliere l'abilità concessa */
-  cat?: Catalogo | null;
+  cat?: CatalogoAbilita | null;
 }) {
   const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
   const [vocErr, setVocErr] = useState<string | null>(null);

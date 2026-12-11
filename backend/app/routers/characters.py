@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from .. import classi, fonti_mondo, modificatori, regni, regole, risorse, rules, serialize, sessioni, statistiche
+from .. import risposte as RISP
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
@@ -48,17 +49,17 @@ def save(db: Session, c: Character, user: User | None = None) -> dict:
     return character_out(c, master=user is not None and user.role == "master")
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(list[RISP.CharacterSummary]))
 def list_characters(user: User = Depends(current_user), db: Session = Depends(get_db)):
     return [summary_out(c, master=user.role == "master") for c in pg_visibili(db, user)]
 
 
-@router.get("/{char_id}")
+@router.get("/{char_id}", responses=RISP.forma(RISP.Character))
 def get_character(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return character_out(pg_visibile(db, user, char_id), master=user.role == "master")
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Character, 201))
 def create_character(data: CharacterCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     name = data.name.strip()
     cr = rules.creation()
@@ -157,7 +158,7 @@ def merge_stats(old: list[dict], rows: list[dict]) -> list[dict]:
 
 
 
-@router.patch("/{char_id}")
+@router.patch("/{char_id}", responses=RISP.forma(RISP.Character))
 def patch_character(char_id: int, body: dict = Body(...), user: User = Depends(current_user),
                     db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
@@ -266,7 +267,7 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
     return Response(status_code=204)
 
 
-@router.post("/{char_id}/level-up")
+@router.post("/{char_id}/level-up", responses=RISP.forma(RISP.Character))
 def level_up(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il level up. **Il Master sempre; il giocatore solo quando l'EXP lo permette** (prova «Serata» del 05/12, B1):
     ogni livello vale 100% (Progressione §2, `rules.EXP_PER_LIVELLO`), e l'EXP che arriva a 100% fa già salire da sé
@@ -298,7 +299,7 @@ def level_up(char_id: int, user: User = Depends(current_user), db: Session = Dep
     return save(db, c, user)
 
 
-@router.post("/{char_id}/distribute")
+@router.post("/{char_id}/distribute", responses=RISP.forma(RISP.Character))
 def distribute(char_id: int, data: DistributeIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     stats = statistiche.righe(c)

@@ -1,54 +1,21 @@
 // API dell'amministrazione (/api/admin, solo Master): account, ruoli, password provvisorie, assegnazione dei PG.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { Role } from "./types";
 
-export interface AdminChar { id: number; name: string; classe: string; level: number }
-export interface AdminUser {
-  id: number;
-  username: string;
-  display_name: string;
-  role: Role;
-  active: boolean;
-  must_change_password: boolean;
-  /** ISO, "" se l'account è precedente all'amministrazione */
-  created_at: string;
-  /** ISO, "" se non è mai entrato */
-  last_login_at: string;
-  is_self: boolean;
-  characters: AdminChar[];
-  /** D487: l'invito da cui l'account è nato (null se l'ha creato il Master) */
-  invito: { id: number; creato_at: string } | null;
-  /** D505: il link di rientro ancora aperto (null se non c'è); mai il segreto */
-  rientro: { id: number; creato_at: string; scade_at: string } | null;
-}
+export type AdminChar = Risposte["AdminChar"];
+export type AdminUser = Risposte["AdminUser"];
 export interface NewUser { username: string; display_name?: string; role: Role; password?: string }
 export interface UserPatch { username?: string; display_name?: string; role?: Role; active?: boolean }
-/** La password provvisoria arriva una sola volta: il server conserva solo l'hash. */
-export interface WithTemp { user: AdminUser; temporary_password?: string }
-export interface AdminLogEntry { id: number; at: string; actor: string; action: string; target: string; detail: string }
-export type StatoInvito = "aperto" | "usato" | "ritirato" | "scaduto";
-export interface InvitoAccount { id: number; username: string; display_name: string }
-/** Un invito come lo vede il Master: mai il segreto. Date ISO; "" = non ancora. */
-export interface Invito {
-  id: number;
-  stato: StatoInvito;
-  nome_suggerito: string;
-  creato_da: InvitoAccount | null;
-  creato_at: string;
-  scade_at: string;
-  usato_at: string;
-  ritirato_at: string;
-  /** l'account nato dall'invito */
-  account: InvitoAccount | null;
-}
+export type WithTemp = Risposte["WithTemp"];
+export type AdminLogEntry = Risposte["AdminLogEntry"];
+export type StatoInvito = Risposte["StatoInvito"];
+export type InvitoAccount = Risposte["InvitoAccount"];
+export type Invito = Risposte["Invito"];
 export interface NuovoInvito { giorni?: number; nome_suggerito?: string }
-/** Il segreto e il percorso del link arrivano una sola volta: il server conserva solo l'impronta. */
-export interface InvitoCreato { invito: Invito; segreto: string; percorso: string }
-/** D505: il link di rientro appena creato. Il segreto e il percorso arrivano una sola volta. */
-export interface RientroCreato {
-  user: AdminUser; rientro: { id: number; creato_at: string; scade_at: string }; segreto: string; percorso: string;
-}
-export interface Assigned { id: number; name: string; owner_id: number; owner_name: string }
+export type InvitoCreato = Risposte["InvitoCreato"];
+export type RientroCreato = Risposte["RientroCreato"];
+export type Assigned = Risposte["Assigned"];
 
 const enc = encodeURIComponent;
 

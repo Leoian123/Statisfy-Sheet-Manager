@@ -28,6 +28,7 @@ from .. import backlash as BL
 from .. import fasce_vita as FV
 from .. import insight as INS
 from .. import regole
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -48,20 +49,21 @@ class InsightIn(BaseModel):
     punti: float = Field(gt=0, le=INS.PUNTI_MAX, allow_inf_nan=False)
 
 
-@router.get("/api/regole", dependencies=[Depends(require_master)])
+@router.get("/api/regole", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.RegoleEsito))
 def leggi_regole(db: Session = Depends(get_db)):
     """I numeri delle regole: {regole: [{chiave, nome, descrizione, valore, seed, min, max}]}."""
     return {"regole": regole.tutte(db)}
 
 
-@router.get("/api/regole/storia", dependencies=[Depends(require_master)])
+@router.get("/api/regole/storia", dependencies=[Depends(require_master)],
+            responses=RISP.forma(RISP.RegoleStoriaEsito))
 def storia_regole(sessione: int | None = None, db: Session = Depends(get_db)):
     """D419: i cambi di regola, dal più recente (con `sessione`: solo quelli di quella sessione):
     {cambi: [{id, chiave, nome, prima, dopo, utente_id, utente, at, sessione, ora_gioco}]}."""
     return {"cambi": regole.storia(db, sessione)}
 
 
-@router.put("/api/regole/{chiave}")
+@router.put("/api/regole/{chiave}", responses=RISP.forma(RISP.RegoleScrittoEsito))
 def imposta_regola(chiave: str, data: RegolaIn, db: Session = Depends(get_db), user: User = Depends(require_master)):
     """Cambia il valore di una regola. Vale da subito; ciò che è già stato dato non si ricalcola. Il cambio lascia la
     sua traccia (D419). Ritorna solo la regola cambiata: {regola: {chiave, nome, …}} (D419: prima tutte)."""
@@ -89,13 +91,14 @@ class FasceIn(BaseModel):
     fasce: list[FasciaIn] = Field(min_length=1, max_length=20)
 
 
-@router.get("/api/backlash/fasce", dependencies=[Depends(require_master)])
+@router.get("/api/backlash/fasce", dependencies=[Depends(require_master)],
+            responses=RISP.forma(RISP.BacklashFasceEsito))
 def leggi_fasce(db: Session = Depends(get_db)):
     """D449: {fasce: [{chiave, status_id, status, soglia, soglia_regola, effetto {lancio, danno, a_terra}, scritto}]}."""
     return {"fasce": BL.fasce(db)}
 
 
-@router.put("/api/backlash/fasce")
+@router.put("/api/backlash/fasce", responses=RISP.forma(RISP.BacklashFasceEsito))
 def imposta_fasce(data: FasceIn, db: Session = Depends(get_db), user: User = Depends(require_master)):
     """D449: cambia le fasce indicate, tutte o nessuna (422 con il motivo). Le soglie passano da `regole.imposta` e
     lasciano la traccia del cambio (D419). Ritorna {fasce} come la lettura."""
@@ -119,14 +122,14 @@ class FasceVitaIn(BaseModel):
     fasce: list[FasciaVitaIn] = Field(min_length=2, max_length=FV.FASCE_MAX)
 
 
-@router.get("/api/fasce-vita", dependencies=[Depends(require_master)])
+@router.get("/api/fasce-vita", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.FasceVitaEsito))
 def leggi_fasce_vita(db: Session = Depends(get_db)):
     """D506: {fasce: [{id, nome, soglia}]} dalla più alta. Una fascia vale sopra la sua soglia (in % della vita
     massima); quella a 100 a vita piena; a 0 HP si è a terra."""
     return {"fasce": FV.tutte(db)}
 
 
-@router.put("/api/fasce-vita", dependencies=[Depends(require_master)])
+@router.put("/api/fasce-vita", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.FasceVitaEsito))
 def imposta_fasce_vita(data: FasceVitaIn, db: Session = Depends(get_db)):
     """D506: il Master riscrive le fasce, tutte insieme. Le soglie non si ripetono e ci sono 0 e 100 (422 con il
     motivo). Ritorna {fasce} come la lettura."""
@@ -139,7 +142,7 @@ def imposta_fasce_vita(data: FasceVitaIn, db: Session = Depends(get_db)):
     return {"fasce": out}
 
 
-@router.get("/api/insight", dependencies=[Depends(require_master)])
+@router.get("/api/insight", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.InsightEsito))
 def elenco(stato: Literal["applicato", "annullato", "riappreso", "tutti"] = "applicato", db: Session = Depends(get_db)):
     """Gli insight, dal più recente. Senza indicare lo stato: quelli applicati."""
     return {"insight": INS.tutti(db, stato=None if stato == "tutti" else stato)}
@@ -152,7 +155,8 @@ def _insight(db: Session, insight_id: int):
     return ins
 
 
-@router.patch("/api/insight/{insight_id}", dependencies=[Depends(require_master)])
+@router.patch("/api/insight/{insight_id}", dependencies=[Depends(require_master)],
+              responses=RISP.forma(RISP.InsightModificaEsito))
 def modifica(insight_id: int, data: InsightIn, db: Session = Depends(get_db)):
     """Il Master cambia quanto vale un insight: l'istanza torna a com'era e avanza con i punti indicati."""
     ins = _insight(db, insight_id)
@@ -164,7 +168,8 @@ def modifica(insight_id: int, data: InsightIn, db: Session = Depends(get_db)):
     return {"insight": INS.uno(db, ins)}
 
 
-@router.post("/api/insight/{insight_id}/annulla", dependencies=[Depends(require_master)])
+@router.post("/api/insight/{insight_id}/annulla", dependencies=[Depends(require_master)],
+             responses=RISP.forma(RISP.InsightModificaEsito))
 def annulla(insight_id: int, db: Session = Depends(get_db)):
     """Il Master toglie un insight: l'istanza torna al grado e alla percentuale di prima."""
     ins = _insight(db, insight_id)
@@ -176,7 +181,8 @@ def annulla(insight_id: int, db: Session = Depends(get_db)):
     return {"insight": INS.uno(db, ins)}
 
 
-@router.post("/api/characters/{char_id}/insight/{insight_id}/riapprendi", status_code=201)
+@router.post("/api/characters/{char_id}/insight/{insight_id}/riapprendi", status_code=201,
+             responses=RISP.forma(RISP.CharactersInsightRiapprendiNuovoEsito, 201))
 def riapprendi(char_id: int, insight_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Al posto dell'insight, riapprendere** (D88, D62): l'insight si toglie e nasce una nuova istanza della stessa
     abilità, al grado I. Lo sceglie il giocatore per il suo PG, o il Master. Ritorna la scheda e l'istanza nata."""
@@ -192,7 +198,8 @@ def riapprendi(char_id: int, insight_id: int, user: User = Depends(current_user)
     return {"character": save(db, c, user), "istanza_id": nuova}
 
 
-@router.post("/api/characters/{char_id}/insight/{insight_id}/separa", status_code=201)
+@router.post("/api/characters/{char_id}/insight/{insight_id}/separa", status_code=201,
+             responses=RISP.forma(RISP.CharactersInsightRiapprendiNuovoEsito, 201))
 def separa(char_id: int, insight_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Al posto della salita, tenere separate le istanze** (D103): l'istanza che aveva torna com'era prima della
     consegna, e quella consegnata nasce come istanza distinta, al grado consegnato e allo 0%. Nessun insight. Lo

@@ -11,7 +11,7 @@ import { useToast } from "../../components/Toast";
 import { Win } from "../../components/Win";
 import { elencoAlias } from "../../lib/catalogo";
 import { dettaglioRazza } from "../../lib/classi";
-import { erroreBozze, righeDa, type Bozza } from "../../lib/modificatori";
+import { erroreBozze, righeDa, type BozzaModificatore } from "../../lib/modificatori";
 import { AIUTO_BONUS, bozzaStatDa, erroreStatistiche, perGruppo, righeStatDa, testiStatistiche } from "../../lib/statisticheFonte";
 import { bonusDa, bonusDi, bonusTesti, bozzaConcDa, senzaId, erroreConcessioni, righeConcDa } from "../../lib/titoli";
 
@@ -70,7 +70,7 @@ function Modulo({ dati, razza, modello, busy, errore, fai, chiudi, creata, nuova
   const src = razza ?? modello;
   const [m, setM] = useState(() => ({
     nome: razza?.nome ?? (modello ? nomeCopia(modello.nome, dati.razze.map((x) => x.nome)) : ""), descrizione: src?.descrizione ?? "", alias: (razza?.alias ?? []).join(", "),
-    mods: [] as Bozza[], bonusNome: "", bonusVinc: false, stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (razza ? b : senzaId(b))), dati.concedibili),
+    mods: [] as BozzaModificatore[], bonusNome: "", bonusVinc: false, stat: (src?.statistiche ?? []).map(bozzaStatDa), gruppi: perGruppo((src?.concessioni ?? []).map(bozzaConcDa).map((b) => (razza ? b : senzaId(b))), dati.concedibili),
   }));
   const set = (p: Partial<typeof m>) => setM((x) => ({ ...x, ...p }));
   const bozza = useBozza("razze", razza?.id ?? "nuova", m, setM);

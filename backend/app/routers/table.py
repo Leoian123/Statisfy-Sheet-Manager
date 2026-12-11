@@ -32,6 +32,7 @@ from .. import presenti, rules, tempo
 from .. import talenti as TAL
 from .. import titoli as TIT
 from .. import uso as USO
+from .. import risposte as RISP
 from ..accesso import ids_suoi, pg_visibile
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -219,7 +220,7 @@ def _check_mods(c: Character, mods: list[ModIn]) -> tuple[list[dict], list[dict]
     return out, nodi, tit, tal, ogg
 
 
-@router.post("/characters/{char_id}/rolls", status_code=201)
+@router.post("/characters/{char_id}/rolls", status_code=201, responses=RISP.forma(RISP.Roll, 201))
 def roll_for_character(char_id: int, data: CharRollIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Tiro d100 di un PG con gli allegati e la dichiarazione `call` (sopra/sotto, obbligatoria) da cui il server
     calcola `crit`. Il giocatore tira solo per i propri PG, il Master per tutti.
@@ -266,7 +267,7 @@ def _uno(db: Session, r: Roll, names: dict[int, str], users: dict[int, str]) -> 
                     ESI.oggetti_allegati(db, ids), ESI.rettifiche(db, ids))
 
 
-@router.post("/rolls", status_code=201)
+@router.post("/rolls", status_code=201, responses=RISP.forma(RISP.Roll, 201))
 def master_roll(data: MasterRollIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Tiro del Master (nessun PG). `secret` = visibile solo al Master."""
     tens, units, natural = d100()
@@ -279,7 +280,7 @@ def master_roll(data: MasterRollIn, user: User = Depends(require_master), db: Se
     return roll_out(r, {}, {user.id: user.display_name})
 
 
-@router.get("/campagna")
+@router.get("/campagna", responses=RISP.forma(RISP.Campagna))
 def campagna(user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D504: il nome della campagna per l'intestazione dell'app, a ogni utente (al tavolo del 7 dicembre il nome del
     mondo non compariva da nessuna parte). `nome` vuoto senza campagna."""
@@ -297,7 +298,7 @@ class CampagnaIn(BaseModel):
     mondo: str | None = Field(default=None, max_length=120)
 
 
-@router.patch("/campagna")
+@router.patch("/campagna", responses=RISP.forma(RISP.Campagna))
 def modifica_campagna(data: CampagnaIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """D516: il Master scrive il nome del mondo; vuoto lo toglie (non definito). Resta un segno nel registro
     dell'amministrazione."""
@@ -314,7 +315,7 @@ def modifica_campagna(data: CampagnaIn, user: User = Depends(require_master), db
     return _campagna_out(db)
 
 
-@router.get("/rolls")
+@router.get("/rolls", responses=RISP.forma(list[RISP.Roll]))
 def list_rolls(char_id: int | None = None, limit: int = Query(50, ge=1, le=200),
                user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Tiri dal più recente. Il giocatore vede quelli dei suoi PG; il Master tutti, segreti compresi."""
@@ -333,7 +334,7 @@ def list_rolls(char_id: int | None = None, limit: int = Query(50, ge=1, le=200),
     return [roll_out(r, names, users, nodi, tit, tal, ogg, rett) for r in tiri]
 
 
-@router.post("/rolls/{roll_id}/rettifiche", status_code=201)
+@router.post("/rolls/{roll_id}/rettifiche", status_code=201, responses=RISP.forma(RISP.Roll, 201))
 def rettifica_roll(roll_id: int, data: RettificaIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """La rettifica del Master su un tiro (D499): un bonus o un malus e/o una soglia nuova, con il motivo. Il calcolo
     di allora resta; il tiro mostra le rettifiche e l'esito che ne viene."""
@@ -348,7 +349,7 @@ def rettifica_roll(roll_id: int, data: RettificaIn, user: User = Depends(require
     return _uno(db, r, _names(db), _users(db))
 
 
-@router.post("/requests", status_code=201)
+@router.post("/requests", status_code=201, responses=RISP.forma(RISP.RollRequest, 201))
 def create_request(data: RequestIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     """Il Master chiede un tiro d100 a un PG: il giocatore la vede sulla sua plancia."""
     c = db.get(Character, data.char_id)
@@ -362,7 +363,7 @@ def create_request(data: RequestIn, user: User = Depends(require_master), db: Se
     return request_out(q, {c.id: c.name}, {})
 
 
-@router.get("/requests")
+@router.get("/requests", responses=RISP.forma(list[RISP.RollRequest]))
 def list_requests(status: Literal["aperta", "risolta"] | None = None, limit: int = Query(50, ge=1, le=200),
                   user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Richieste di tiro dalla più recente. Il giocatore vede quelle dei suoi PG, il Master tutte."""

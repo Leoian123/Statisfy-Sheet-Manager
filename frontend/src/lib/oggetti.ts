@@ -199,7 +199,8 @@ export function quantita(testo: string, max: number): number | null {
   return n >= 1 && n <= max ? n : null;
 }
 
-export type TipoPortatore = "pg" | "npc" | "creatura";
+import type { TipoPortatore } from "../api/tempo";
+export type { TipoPortatore };
 export interface Portatore { tipo: TipoPortatore; id: number; nome: string }
 export const TIPO_PORTATORE: Record<TipoPortatore, string> = { pg: "PG", npc: "PNG", creatura: "Creature" };
 

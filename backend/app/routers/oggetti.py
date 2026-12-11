@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CONC
 from .. import oggetti, oggetto_parti, rules, statistiche
 from .. import statistiche_fonte as SF
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -84,7 +85,7 @@ def _sezione(db: Session, **extra) -> dict:
 
 # ---------------------------------------------------------------- catalogo
 
-@router.get("/api/catalogo/oggetti")
+@router.get("/api/catalogo/oggetti", responses=RISP.forma(RISP.SezOggetti))
 def sezione(db: Session = Depends(get_db)):
     return _sezione(db)
 
@@ -104,7 +105,7 @@ class CategoriaModifica(Corpo):
     alias: list[str] | None = Alias
 
 
-@router.post("/api/catalogo/categorie-oggetti", status_code=201)
+@router.post("/api/catalogo/categorie-oggetti", status_code=201, responses=RISP.forma(RISP.SezOggetti, 201))
 def crea_categoria(data: CategoriaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = _fai(oggetti.crea_categoria, db, data.nome, descrizione=data.descrizione, genitori=data.genitori or (),
              alias=data.alias or (), creata_da=user.id)
@@ -112,21 +113,21 @@ def crea_categoria(data: CategoriaIn, user: User = Depends(current_user), db: Se
     return _sezione(db, id=c.voce_id)
 
 
-@router.patch("/api/catalogo/categorie-oggetti/{categoria_id}")
+@router.patch("/api/catalogo/categorie-oggetti/{categoria_id}", responses=RISP.forma(RISP.SezOggetti))
 def modifica_categoria(categoria_id: int, data: CategoriaModifica, db: Session = Depends(get_db)):
     _fai(oggetti.modifica_categoria, db, categoria_id, **_campi(data))
     db.commit()
     return _sezione(db, id=categoria_id)
 
 
-@router.post("/api/catalogo/categorie-oggetti/{categoria_id}/archivia")
+@router.post("/api/catalogo/categorie-oggetti/{categoria_id}/archivia", responses=RISP.forma(RISP.SezOggetti))
 def archivia_categoria(categoria_id: int, db: Session = Depends(get_db)):
     _fai(oggetti.archivia_categoria, db, categoria_id, True)
     db.commit()
     return _sezione(db, id=categoria_id)
 
 
-@router.post("/api/catalogo/categorie-oggetti/{categoria_id}/ripristina")
+@router.post("/api/catalogo/categorie-oggetti/{categoria_id}/ripristina", responses=RISP.forma(RISP.SezOggetti))
 def ripristina_categoria(categoria_id: int, db: Session = Depends(get_db)):
     _fai(oggetti.archivia_categoria, db, categoria_id, False)
     db.commit()
@@ -139,12 +140,12 @@ class MonetaDiContoIn(Corpo):
     categoria_id: int | None = None
 
 
-@router.get("/api/catalogo/moneta-di-conto")
+@router.get("/api/catalogo/moneta-di-conto", responses=RISP.forma(RISP.MonetaDiConto))
 def moneta_di_conto(db: Session = Depends(get_db)):
     return oggetti.moneta_di_conto_api(db)
 
 
-@router.put("/api/catalogo/moneta-di-conto")
+@router.put("/api/catalogo/moneta-di-conto", responses=RISP.forma(RISP.CatalogoMonetaDiContoScrittoEsito))
 def imposta_moneta_di_conto(data: MonetaDiContoIn, db: Session = Depends(get_db)):
     """D323: cambiarla riscala i valori degli oggetti e i cambi dei regni (lo stesso valore relativo)."""
     kw = {"categoria_id": data.categoria_id} if data.categoria_id is not None else {}
@@ -209,7 +210,7 @@ def _definizione(campi: dict) -> dict:
     return campi
 
 
-@router.post("/api/catalogo/oggetti", status_code=201)
+@router.post("/api/catalogo/oggetti", status_code=201, responses=RISP.forma(RISP.SezOggetti, 201))
 def crea_oggetto(data: OggettoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _definizione({k: getattr(data, k) for k in OggettoIn.model_fields if k not in ("nome", "abbozzo")})
     for k in ("categorie", "slot", "requisiti", "alias"):
@@ -219,7 +220,7 @@ def crea_oggetto(data: OggettoIn, user: User = Depends(current_user), db: Sessio
     return _sezione(db, id=o.voce_id)
 
 
-@router.patch("/api/catalogo/oggetti/{oggetto_id}")
+@router.patch("/api/catalogo/oggetti/{oggetto_id}", responses=RISP.forma(RISP.SezOggetti))
 def modifica_oggetto(oggetto_id: int, data: OggettoModifica, db: Session = Depends(get_db)):
     _fai(oggetti.modifica, db, oggetto_id, **_definizione(_campi(data)))
     db.commit()
@@ -252,7 +253,7 @@ class ComportamentiIn(Corpo):
     uso: UsoIn | None = None
 
 
-@router.patch("/api/catalogo/oggetti/{oggetto_id}/comportamenti")
+@router.patch("/api/catalogo/oggetti/{oggetto_id}/comportamenti", responses=RISP.forma(RISP.SezOggetti))
 def comportamenti(oggetto_id: int, data: ComportamentiIn, user: User = Depends(current_user),
                   db: Session = Depends(get_db)):
     campi = {}
@@ -269,14 +270,14 @@ def comportamenti(oggetto_id: int, data: ComportamentiIn, user: User = Depends(c
     return _sezione(db, id=oggetto_id, note=note)
 
 
-@router.post("/api/catalogo/oggetti/{oggetto_id}/archivia")
+@router.post("/api/catalogo/oggetti/{oggetto_id}/archivia", responses=RISP.forma(RISP.SezOggetti))
 def archivia_oggetto(oggetto_id: int, db: Session = Depends(get_db)):
     _fai(oggetti.archivia, db, oggetto_id, True)
     db.commit()
     return _sezione(db, id=oggetto_id)
 
 
-@router.post("/api/catalogo/oggetti/{oggetto_id}/ripristina")
+@router.post("/api/catalogo/oggetti/{oggetto_id}/ripristina", responses=RISP.forma(RISP.SezOggetti))
 def ripristina_oggetto(oggetto_id: int, db: Session = Depends(get_db)):
     _fai(oggetti.archivia, db, oggetto_id, False)
     db.commit()
@@ -317,12 +318,12 @@ def _istanze(db: Session, chi) -> dict:
             "istanze": oggetto_parti.leggi(db, chi, oggetti.di(db, chi), master=True)}  # D507
 
 
-@router.get("/api/oggetti/{tipo}/{portatore_id}")
+@router.get("/api/oggetti/{tipo}/{portatore_id}", responses=RISP.forma(RISP.IstanzeDi))
 def istanze_di(tipo: Tipo, portatore_id: int, db: Session = Depends(get_db)):
     return _istanze(db, _portatore(db, PortatoreIn(tipo=tipo, id=portatore_id)))
 
 
-@router.post("/api/oggetti/dai")
+@router.post("/api/oggetti/dai", responses=RISP.forma(RISP.OggettiDaiNuovoEsito))
 def dai(data: DaiIn, db: Session = Depends(get_db)):
     chi = _portatore(db, data.portatore)
     note: list[str] = []
@@ -331,7 +332,7 @@ def dai(data: DaiIn, db: Session = Depends(get_db)):
     return {"ids": [i.id for i in toccate], "a": _istanze(db, chi), "note": note}
 
 
-@router.post("/api/oggetti/istanze/{istanza_id}/sposta")
+@router.post("/api/oggetti/istanze/{istanza_id}/sposta", responses=RISP.forma(RISP.OggettiIstanzeSpostaNuovoEsito))
 def sposta(istanza_id: int, data: SpostaIn, db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     da = oggetti.portatore_di(db, ist)
@@ -342,7 +343,7 @@ def sposta(istanza_id: int, data: SpostaIn, db: Session = Depends(get_db)):
     return {"id": arrivata.id, "da": _istanze(db, da), "a": _istanze(db, verso), "note": note}
 
 
-@router.delete("/api/oggetti/istanze/{istanza_id}")
+@router.delete("/api/oggetti/istanze/{istanza_id}", responses=RISP.forma(RISP.OggettiIstanzeToltoEsito))
 def togli(istanza_id: int, quantita: int | None = None, db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     da = oggetti.portatore_di(db, ist)
@@ -356,7 +357,7 @@ class IndossaIn(Corpo):
     alternativa: int | None = Field(None, ge=1, le=oggetti.ALTERNATIVE_MAX)  # vuota = la prima con gli slot liberi
 
 
-@router.post("/api/oggetti/istanze/{istanza_id}/indossa")
+@router.post("/api/oggetti/istanze/{istanza_id}/indossa", responses=RISP.forma(RISP.OggettiIstanzeIndossaNuovoEsito))
 def indossa(istanza_id: int, data: IndossaIn | None = None, db: Session = Depends(get_db)):
     """D163, D6: indossa in un'alternativa di slot della definizione, per qualunque portatore."""
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
@@ -367,7 +368,8 @@ def indossa(istanza_id: int, data: IndossaIn | None = None, db: Session = Depend
     return {"tolte": [i.id for i in tolte], "a": _istanze(db, chi), "note": note}
 
 
-@router.post("/api/oggetti/istanze/{istanza_id}/togli-di-dosso")
+@router.post("/api/oggetti/istanze/{istanza_id}/togli-di-dosso",
+             responses=RISP.forma(RISP.OggettiIstanzeTogliDiDossoNuovoEsito))
 def togli_di_dosso(istanza_id: int, db: Session = Depends(get_db)):
     ist = _fai(oggetti.istanza_esistente, db, istanza_id)
     chi = oggetti.portatore_di(db, ist)

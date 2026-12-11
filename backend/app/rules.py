@@ -1140,7 +1140,7 @@ def rules_config() -> dict:
         "sources": [dict(s) for s in SOURCES],
         "grades": list(GRADES),
         "rarities": [{"name": r["name"], "key": rarity_key(r["name"]), "chiave": r["key"], "grade": r["grade"],
-                      "weapon_base": list(r["weapon_base"]), "creature_mult": r["creature_mult"]} for r in rarity_scale()],
+                      "weapon_base": list(r["weapon_base"])} for r in rarity_scale()],
         "rarita": rarita_vocabolario(),
         "positions": list(POSITIONS),
         "power_ranks": power_ranks(),

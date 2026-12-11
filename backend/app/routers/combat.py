@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import ricariche, risorse, rules, tempo
 from .. import status_istanze as SI
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -65,7 +66,7 @@ def _righe_status(esito: dict) -> list[str]:
     return righe
 
 
-@router.post("/combat/end-turn")
+@router.post("/combat/end-turn", responses=RISP.forma(RISP.Character))
 def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     # Il turno sulla scheda è tempo che passa (D15): i secondi di un turno, nel contesto del turno di scontro.
@@ -90,7 +91,7 @@ def combat_end_turn(char_id: int, user: User = Depends(current_user), db: Sessio
     return save(db, c, user)
 
 
-@router.post("/combat/reset")
+@router.post("/combat/reset", responses=RISP.forma(RISP.Character))
 def combat_reset(char_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """«Nuovo scontro»: turno 1, ricariche a turni e registro svuotati. Gli status non si toccano (D50): vivono sul
     personaggio e scadono con il tempo. Nemmeno le ricariche lunghe (D73): le consuma solo il tempo di gioco."""
@@ -143,7 +144,7 @@ def _testo(st: dict | None) -> str:
     return testo + (f" per {rules.durata_testo(st['durata_s'])}" if st["durata_s"] else "")
 
 
-@router.post("/death")
+@router.post("/death", responses=RISP.forma(RISP.Character))
 def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = pg_visibile(db, user, char_id)
     combat, r = _state(c)

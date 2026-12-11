@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { errorText } from "../api/client";
-import { missioniApi, type ConNota, type Elenco, type Missione, type Partecipazione } from "../api/missioni";
+import { missioniApi, type ConNota, type ElencoMissioni, type Missione, type Partecipazione } from "../api/missioni";
 import type { Concedibili, Concessione, RigaConcessione } from "../api/titoli";
 import { Elenco as ElencoVoci, Scheda } from "../components/catalogo/Comuni";
 import { ConcessioniEditor } from "../components/ConcessioniEditor";
@@ -44,7 +44,7 @@ export function Missioni() {
 
 function MissioniEditor() {
   const [cerca, setCerca] = useSearchParams();
-  const [dati, setDati] = useState<Elenco | null>(null);
+  const [dati, setDati] = useState<ElencoMissioni | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const { mondo, errore: errMondo } = useMondo();
   const m0 = Number(cerca.get("m")) || null;

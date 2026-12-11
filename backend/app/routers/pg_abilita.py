@@ -42,6 +42,7 @@ from .. import modificatori as MOD
 from .. import pg_abilita as PA
 from .. import uso as USO
 from .. import richieste_abilita as RA
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -176,13 +177,13 @@ def _nata(db: Session, r, prima: int | None):
     return t if t is not None and t.id != prima else None
 
 
-@router.get("/portatori/{tipo}/{pid}")
+@router.get("/portatori/{tipo}/{pid}", responses=RISP.forma(RISP.Conosciute))
 def conosciute(tipo: Tipo, pid: int, db: Session = Depends(get_db)):
     """Le abilità che il personaggio conosce: l'albero, con l'abilità effettiva di ogni nodo (base più particolarità)."""
     return _conosciute(db, _portatore(db, tipo, pid))
 
 
-@router.post("/portatori/{tipo}/{pid}", status_code=201)
+@router.post("/portatori/{tipo}/{pid}", status_code=201, responses=RISP.forma(RISP.Conosciute, 201))
 def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Dà al personaggio un'abilità del catalogo. Se è un ramo, lo apre sotto la skill madre: `avvisi` dice se di
     norma non sarebbe ancora il momento (un'informazione: il ramo si apre lo stesso)."""
@@ -197,7 +198,7 @@ def dai(tipo: Tipo, pid: int, data: DaiIn, user: User = Depends(current_user), d
     return _conosciute(db, p, id=r.id, avvisi=avvisi, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
-@router.patch("/istanze/{iid}")
+@router.patch("/istanze/{iid}", responses=RISP.forma(RISP.Conosciute))
 def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Corregge a mano grado, percentuale e cicli chiusi."""
     r, p = _istanza(db, iid)
@@ -214,7 +215,7 @@ def imposta(iid: int, data: ImpostaIn, user: User = Depends(current_user), db: S
     return _conosciute(db, p, id=r.id, **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
-@router.post("/istanze/{iid}/avanza")
+@router.post("/istanze/{iid}/avanza", responses=RISP.forma(RISP.Conosciute))
 def avanza(iid: int, data: AvanzaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """**Dà un avanzamento** all'abilità (D89): i punti si scrivono sull'istanza personale moltiplicati per il cambio
     fra il grado a cui il personaggio agisce e il suo grado reale, ricalcolato a ogni grado raggiunto. Indicando il
@@ -235,7 +236,7 @@ def avanza(iid: int, data: AvanzaIn, user: User = Depends(current_user), db: Ses
                        **({"richiesta_id": richiesta.id} if richiesta else {}))
 
 
-@router.post("/istanze/{iid}/personale")
+@router.post("/istanze/{iid}/personale", responses=RISP.forma(RISP.Conosciute))
 def personale(iid: int, db: Session = Depends(get_db)):
     """**L'istanza personale di un'abilità concessa** (D81): quella su cui il Master alza il progresso del
     personaggio. Se non c'è ancora (l'abilità non è mai stata usata) nasce adesso, allo 0%, come al primo uso.
@@ -246,7 +247,7 @@ def personale(iid: int, db: Session = Depends(get_db)):
     return _conosciute(db, p, id=sua.id)
 
 
-@router.post("/istanze/{iid}/riapprendi", status_code=201)
+@router.post("/istanze/{iid}/riapprendi", status_code=201, responses=RISP.forma(RISP.Conosciute, 201))
 def riapprendi(iid: int, db: Session = Depends(get_db)):
     """**Torna ai fondamentali** (D62): nasce una nuova istanza della stessa abilità, al grado I, accanto a quella
     indicata, che resta com'è. Senza limiti. Per un PG lo fa anche il suo giocatore, dalla scheda."""
@@ -259,7 +260,7 @@ def riapprendi(iid: int, db: Session = Depends(get_db)):
     return _conosciute(db, p, id=nuova.id)
 
 
-@router.delete("/istanze/{iid}")
+@router.delete("/istanze/{iid}", responses=RISP.forma(RISP.Conosciute))
 def rimuovi(iid: int, rami: bool = False, db: Session = Depends(get_db)):
     """Toglie l'abilità al personaggio, con le sue particolarità. Se ha dei rami serve `?rami=true`, che toglie
     anche quelli. La definizione del catalogo resta."""
@@ -272,7 +273,7 @@ def rimuovi(iid: int, rami: bool = False, db: Session = Depends(get_db)):
     return _conosciute(db, p, tolte=tolte)
 
 
-@router.get("/istanze/{iid}/usi")
+@router.get("/istanze/{iid}/usi", responses=RISP.forma(RISP.StoricoUsi))
 def usi(iid: int, limite: int = 50, db: Session = Depends(get_db)):
     """Lo storico d'uso dell'istanza (D2), dal più recente, e gli alberi fra cui si sceglie il paradigma: è il
     materiale su cui il Master costruisce la specializzazione."""
@@ -281,7 +282,7 @@ def usi(iid: int, limite: int = 50, db: Session = Depends(get_db)):
             "complessivo": PA.grado_complessivo(db, PA.radice_di(db, r)), "padroneggiata": PA.padroneggiato(db, r)}
 
 
-@router.post("/istanze/{iid}/usi", status_code=201)
+@router.post("/istanze/{iid}/usi", status_code=201, responses=RISP.forma(RISP.EsitoUsoRegistrato, 201))
 def registra_uso(iid: int, data: UsoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master registra a mano un uso dell'istanza (un PNG, o un'abilità giocata a voce): vale il paradigma scelto,
     l'overcast si calcola come a ogni lancio, l'istanza conta un uso in più. Non passa dal motore di combattimento."""
@@ -295,7 +296,7 @@ def registra_uso(iid: int, data: UsoIn, user: User = Depends(current_user), db: 
     return {"uso": USO.uso_out(db, u), "note": par["note"]}
 
 
-@router.patch("/usi/{uid}")
+@router.patch("/usi/{uid}", responses=RISP.forma(RISP.AbilitaUsiModificaEsito))
 def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db)):
     """Il Master toglie o rimette l'overcast di un uso dopo il lancio (D30; D391: lo scarto di quell'uso vale 0 e il
     backlash si ricalcola) e dice se il backlash è avvenuto (D391). Ciò che il programma aveva calcolato resta."""
@@ -318,7 +319,7 @@ def correggi_overcast(uid: int, data: OvercastIn, db: Session = Depends(get_db))
     return {"uso": USO.uso_out(db, u)}
 
 
-@router.post("/istanze/{iid}/varianti", status_code=201)
+@router.post("/istanze/{iid}/varianti", status_code=201, responses=RISP.forma(RISP.Conosciute, 201))
 def aggiungi_variante(iid: int, data: VarianteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master concede direttamente una variante (incantesimi e miracoli; una skill non ne ha). La variante concede
     un'abilità del catalogo (D113): la risposta porta `id` (la variante) e `abilita_id` (l'abilità concessa; vuota
@@ -335,7 +336,7 @@ def aggiungi_variante(iid: int, data: VarianteIn, user: User = Depends(current_u
     return {**_conosciute(db, p, id=part.id), "abilita_id": part.abilita_id}
 
 
-@router.post("/istanze/{iid}/specializzazioni", status_code=201)
+@router.post("/istanze/{iid}/specializzazioni", status_code=201, responses=RISP.forma(RISP.Conosciute, 201))
 def specializza(iid: int, data: SpecializzazioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master assegna la specializzazione di fine ciclo (D112): **l'abilità che il personaggio riceve**, scelta
     dal catalogo (`abilita_id`) oppure creata adesso e concessa nello stesso gesto (`nuova`). Serve il grado X, e il
@@ -355,7 +356,7 @@ def specializza(iid: int, data: SpecializzazioneIn, user: User = Depends(current
     return {**_conosciute(db, p, id=part.id), "abilita_id": part.abilita_id}
 
 
-@router.patch("/particolarita/{pid}")
+@router.patch("/particolarita/{pid}", responses=RISP.forma(RISP.Conosciute))
 def modifica_particolarita(pid: int, data: ParticolaritaModifica, db: Session = Depends(get_db)):
     """Corregge una **variante**: ciò che aggiunge (`mech`) o la nota sul dio (`contesto_dio: null` la svuota). Una
     specializzazione non si corregge: si toglie (ciò che fa è l'abilità che concede, che si corregge nel catalogo)."""
@@ -374,7 +375,7 @@ def modifica_particolarita(pid: int, data: ParticolaritaModifica, db: Session = 
     return _conosciute(db, p, id=part.id)
 
 
-@router.delete("/particolarita/{pid}")
+@router.delete("/particolarita/{pid}", responses=RISP.forma(RISP.Conosciute))
 def rimuovi_particolarita(pid: int, db: Session = Depends(get_db)):
     """Toglie una variante o una specializzazione. Grado e cicli chiusi restano come sono. Con una specializzazione
     se ne va l'abilità che concedeva, se il personaggio la aveva solo per lei (D112)."""

@@ -2,17 +2,12 @@
 // vincolate o no) si scrive nell'editor degli dei (Mondo → Magia → Dei e domini). Il Master rende un PG o un PNG
 // devoto di un dio, anche di più dei, e gli toglie la devozione, come gli dà e gli toglie un titolo. Finché è devoto
 // riceve ciò che il dio concede, con le regole di ogni concessione. I numeri li calcola solo il server.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
-import type { Concessione, StatisticaFonte } from "./titoli";
-import type { Character, Npc } from "./types";
 
-/** Un dio di cui il portatore è devoto, come lo mostrano la scheda e la schermata del PNG (letto adesso dal catalogo). */
-export interface Devozione {
-  id: number; dio_id: number; nome: string; epiteto: string; dominio: string; archiviato: boolean; acquisito_at: string;
-  statistiche: StatisticaFonte[]; concessioni: Concessione[];
-}
-export interface EsitoDevozionePg { character: Character; note: string[] }
-export interface EsitoDevozionePng { npc: Npc; note: string[] }
+export type Devozione = Risposte["Devozione"];
+export type EsitoDevozionePg = Risposte["EsitoDevozionePg"];
+export type EsitoDevozionePng = Risposte["EsitoDevozionePng"];
 
 export const devozioneApi = {
   daiPg: (charId: number, dioId: number) => request<EsitoDevozionePg>("POST", `/devozione/pg/${charId}`, { dio_id: dioId }),

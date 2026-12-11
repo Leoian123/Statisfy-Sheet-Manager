@@ -32,6 +32,7 @@ from .. import accesso, classi
 from .. import tipi_legame as TL
 from .. import regni as RG
 from .. import visione as V
+from .. import risposte as RISP
 from ..auth import current_user
 from ..db import get_db
 from ..models import (Character, Legame, Possedimento, Regno, Voce, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
@@ -527,7 +528,7 @@ def nodi_noti(db: Session, user: User, char_id: int | None) -> list[dict]:
 
 
 # ---------------- rotte ----------------
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.Mappa))
 def mappa(char_id: int | None = Query(None), come: int | None = Query(None),
           user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Giocatore: la mappa del suo PG `char_id`. Master: tutto, oppure `come` = come la vede quel PG."""
@@ -551,7 +552,7 @@ def mappa(char_id: int | None = Query(None), come: int | None = Query(None),
     return vista(ctx, mio_pg(db, user, char_id), user, db)
 
 
-@router.get("/gettoni")
+@router.get("/gettoni", responses=RISP.forma(dict[str, str]))
 def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query(None), come: int | None = Query(None),
             user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Immagini dei gettoni dei PNG chiesti (`keys` = "png:1,png:4", al più 60) → {key: data URL}.
@@ -574,7 +575,7 @@ def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query
     return out
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.Legame, 201))
 @in_fila
 def crea(data: LegameIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if user.role != "master" and (data.visibilita is not None or data.visibile_a is not None):
@@ -609,7 +610,7 @@ def legame_mio(db: Session, user: User, legame_id: int) -> Legame:
     return l
 
 
-@router.patch("/{legame_id}")
+@router.patch("/{legame_id}", responses=RISP.forma(RISP.Legame))
 @in_fila
 def modifica(legame_id: int, data: LegamePatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
     l = legame_mio(db, user, legame_id)
@@ -670,7 +671,7 @@ def salva_disposizione(data: DisposizioneIn, user: User = Depends(current_user),
     return Response(status_code=204)
 
 
-@router.post("/png", status_code=201)
+@router.post("/png", status_code=201, responses=RISP.forma(RISP.Nodo, 201))
 def nuovo_png(data: PngIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """PNG nuovo creato sul momento dalla mappa (solo Master). Va nell'archivio come PNG scritto a mano."""
     if user.role != "master":
@@ -683,7 +684,7 @@ def nuovo_png(data: PngIn, user: User = Depends(current_user), db: Session = Dep
     return nodo(Ctx(db), f"png:{n.id}", None)
 
 
-@router.post("/persone", status_code=201)
+@router.post("/persone", status_code=201, responses=RISP.forma(RISP.Nodo, 201))
 @in_fila
 def nuova_persona(data: PersonaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     autore = scrittore(db, user, data.char_id)
@@ -711,7 +712,7 @@ def persona_mia(db: Session, user: User, pid: int) -> MappaPersona:
     return p
 
 
-@router.patch("/persone/{pid}")
+@router.patch("/persone/{pid}", responses=RISP.forma(RISP.Nodo))
 @in_fila
 def modifica_persona(pid: int, data: PersonaPatch, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = persona_mia(db, user, pid)
@@ -740,7 +741,7 @@ def modifica_persona(pid: int, data: PersonaPatch, user: User = Depends(current_
     return nodo(Ctx(db), f"per:{p.id}", None if user.role == "master" else p.char_id)
 
 
-@router.post("/persone/{pid}/png", status_code=201)
+@router.post("/persone/{pid}/png", status_code=201, responses=RISP.forma(RISP.Nodo, 201))
 @in_fila
 def persona_in_png(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master trasforma la persona scritta da un giocatore in un PNG dell'archivio (stesso nome e nota) e ce la

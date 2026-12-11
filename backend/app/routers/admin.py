@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, object_session
 
 from ..accesso import per_id
 from .. import accounts, classi, inviti, rientri
+from .. import risposte as RISP
 from ..accounts import AccountError
 from ..auth import require_master
 from ..db import get_db
@@ -99,7 +100,7 @@ def _guard_last_master(db: Session, u: User, becomes_master: bool, stays_active:
         raise HTTPException(409, "Serve almeno un Master attivo: prima promuovi o riattiva un altro Master.")
 
 
-@router.get("/users")
+@router.get("/users", responses=RISP.forma(list[RISP.AdminUser]))
 def list_users(me: User = Depends(require_master), db: Session = Depends(get_db)):
     users = list(db.scalars(select(User).order_by(User.role, func.lower(User.display_name))))
     by_owner: dict[int, list[Character]] = {}
@@ -109,7 +110,7 @@ def list_users(me: User = Depends(require_master), db: Session = Depends(get_db)
     return [_out(u, me, by_owner.get(u.id, []), da_invito.get(u.id)) for u in users]
 
 
-@router.post("/users", status_code=201)
+@router.post("/users", status_code=201, responses=RISP.forma(RISP.WithTemp, 201))
 def create_user(data: UserIn, me: User = Depends(require_master), db: Session = Depends(get_db)):
     temp = data.password is None
     password = accounts.temporary_password() if temp else data.password
@@ -127,7 +128,7 @@ def create_user(data: UserIn, me: User = Depends(require_master), db: Session = 
     return out
 
 
-@router.patch("/users/{user_id}")
+@router.patch("/users/{user_id}", responses=RISP.forma(RISP.AdminUser))
 def patch_user(user_id: int, data: UserPatch, me: User = Depends(require_master), db: Session = Depends(get_db)):
     with accounts.LOCK:
         u = _user(db, user_id)
@@ -169,7 +170,7 @@ def patch_user(user_id: int, data: UserPatch, me: User = Depends(require_master)
     return _out(u, me, _chars_of(db, u.id))
 
 
-@router.post("/users/{user_id}/reset-password")
+@router.post("/users/{user_id}/reset-password", responses=RISP.forma(RISP.WithTemp))
 def reset_password(user_id: int, me: User = Depends(require_master), db: Session = Depends(get_db)):
     u = _user(db, user_id)
     if u.id == me.id:
@@ -181,7 +182,7 @@ def reset_password(user_id: int, me: User = Depends(require_master), db: Session
     return {"user": _out(u, me, _chars_of(db, u.id)), "temporary_password": temp}
 
 
-@router.post("/users/{user_id}/rientro", status_code=201)
+@router.post("/users/{user_id}/rientro", status_code=201, responses=RISP.forma(RISP.RientroCreato, 201))
 def create_rientro(user_id: int, me: User = Depends(require_master), db: Session = Depends(get_db)):
     """Un link di rientro per l'account (D505): vale 24 ore, una volta sola; chi lo apre sceglie una password nuova
     ed entra. Il segreto (e il percorso del link) si danno solo qui, una volta. Un link nuovo ritira quello aperto."""
@@ -230,7 +231,7 @@ def delete_user(user_id: int, me: User = Depends(require_master), db: Session = 
         db.commit()
 
 
-@router.get("/inviti")
+@router.get("/inviti", responses=RISP.forma(list[RISP.Invito]))
 def list_inviti(tutti: bool = False, _: User = Depends(require_master), db: Session = Depends(get_db)):
     """Gli inviti ancora aperti (con `tutti`, anche usati, ritirati e scaduti), i più recenti prima. Mai il segreto."""
     utenti = {u.id: u for u in db.scalars(select(User))}
@@ -238,7 +239,7 @@ def list_inviti(tutti: bool = False, _: User = Depends(require_master), db: Sess
     return righe if tutti else [r for r in righe if r["stato"] == "aperto"]
 
 
-@router.post("/inviti", status_code=201)
+@router.post("/inviti", status_code=201, responses=RISP.forma(RISP.InvitoCreato, 201))
 def create_invito(data: InvitoIn, me: User = Depends(require_master), db: Session = Depends(get_db)):
     """Un link d'invito per un giocatore nuovo. Il segreto (e il percorso del link) si danno solo qui, una volta."""
     try:
@@ -250,7 +251,7 @@ def create_invito(data: InvitoIn, me: User = Depends(require_master), db: Sessio
     return {"invito": inviti.per_master(db, i), "segreto": segreto, "percorso": inviti.PERCORSO + segreto}
 
 
-@router.post("/inviti/{invito_id}/ritira")
+@router.post("/inviti/{invito_id}/ritira", responses=RISP.forma(RISP.Invito))
 def withdraw_invito(invito_id: int, me: User = Depends(require_master), db: Session = Depends(get_db)):
     with accounts.LOCK:  # come l'uso: un invito non si ritira mentre qualcuno lo sta usando
         try:
@@ -264,7 +265,7 @@ def withdraw_invito(invito_id: int, me: User = Depends(require_master), db: Sess
     return inviti.per_master(db, i)
 
 
-@router.patch("/characters/{char_id}/owner")
+@router.patch("/characters/{char_id}/owner", responses=RISP.forma(RISP.Assigned))
 def assign_character(char_id: int, data: OwnerIn, me: User = Depends(require_master), db: Session = Depends(get_db)):
     c = per_id(db, Character, char_id)
     if c is None:
@@ -283,7 +284,7 @@ def assign_character(char_id: int, data: OwnerIn, me: User = Depends(require_mas
     return {"id": c.id, "name": c.name, "owner_id": c.owner_id, "owner_name": new.display_name}
 
 
-@router.get("/log")
+@router.get("/log", responses=RISP.forma(list[RISP.AdminLogEntry]))
 def admin_log(limit: int = Query(50, ge=1, le=200), _: User = Depends(require_master), db: Session = Depends(get_db)):
     rows = db.scalars(select(AdminLog).order_by(AdminLog.id.desc()).limit(limit))
     return [{"id": r.id, "at": r.at, "actor": r.actor, "action": r.action, "target": r.target, "detail": r.detail}

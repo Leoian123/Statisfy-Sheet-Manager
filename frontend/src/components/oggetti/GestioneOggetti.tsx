@@ -51,7 +51,7 @@ function Finestra({ titolo, chiudi, children, piede }: { titolo: string; chiudi:
 
 /** I portatori fra cui scegliere (PG, PNG, esemplari vivi): quelli di /api/gruppi, già per id. */
 function usePortatori() {
-  const [tutti, setTutti] = useState<Record<TipoPortatore, { id: number; nome: string }[]> | null>(null);
+  const [tutti, setTutti] = useState<Record<string, { id: number; nome: string }[]> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;

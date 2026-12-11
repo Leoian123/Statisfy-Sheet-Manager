@@ -1,12 +1,12 @@
 // Gli status nelle meccaniche, per id (D1, D4, D356): funzioni pure dell'editor delle meccaniche. Nella meccanica uno
 // status è `voce:<id>` (azione, condizione, scaling, costo in stack, combo) oppure l'id (l'applicazione); il nome
 // serve solo a mostrarlo e a cercarlo. Testate in tests/d356.test.ts.
-import type { StatusDef } from "../api/mech.ts";
+import type { StatusMech } from "../api/mech.ts";
 import type { Opzione } from "./scelta.ts";
 
 export const PREFISSO = "voce:";
 /** Gli status che l'editor conosce: `vocab.status.status` (chiave = l'id scritto come testo). */
-export type CatalogoStatus = Record<string, StatusDef>;
+export type CatalogoStatus = Record<string, StatusMech>;
 
 /** Il riferimento di uno status nei campi `status` della meccanica: `voce:<id>`. */
 export const rifStatus = (id: number | string): string => `${PREFISSO}${id}`;
@@ -34,7 +34,7 @@ export function nomeStatus(cat: CatalogoStatus | null | undefined, v: string | n
 }
 
 /** Il gruppo di uno status nei menu, per polarità (D466, D479: anche i neutri). */
-export function gruppoStatus(s: Pick<StatusDef, "polarita">): string {
+export function gruppoStatus(s: Pick<StatusMech, "polarita">): string {
   return s.polarita === "buono" ? "Positivi" : s.polarita === "cattivo" ? "Negativi" : "Neutri";
 }
 
@@ -52,7 +52,7 @@ export function opzioniStatus(cat: CatalogoStatus): Opzione[] {
 }
 
 /** Lo status appena creato al volo (D356) entra fra quelli che l'editor conosce: abbozzo, con nome e polarità. */
-export function aggiungiAbbozzo(cat: CatalogoStatus, id: number, nome: string, polarita: StatusDef["polarita"]): CatalogoStatus {
+export function aggiungiAbbozzo(cat: CatalogoStatus, id: number, nome: string, polarita: StatusMech["polarita"]): CatalogoStatus {
   cat[String(id)] = { id, nome, polarita, desc: "", abbozzo: true };
   return cat;
 }

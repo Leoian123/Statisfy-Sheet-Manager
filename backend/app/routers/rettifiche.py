@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from .. import gesto as G
 from .. import portatore_motore as PM
 from .. import risorse, rules, serialize
+from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
 from ..models import Character, User
@@ -40,7 +41,7 @@ class RettificaIn(BaseModel):
     valore: float = Field(ge=0, le=1e12, allow_inf_nan=False)
 
 
-@router.post("")
+@router.post("", responses=RISP.forma(RISP.Rettificato))
 def rettifica(data: RettificaIn, user: User = Depends(require_master), db: Session = Depends(get_db)):
     p = fai(G.portatore, db, data.portatore.tipo, data.portatore.id)
     ri = serialize.bearer_input(p)

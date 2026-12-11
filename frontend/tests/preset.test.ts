@@ -1,7 +1,7 @@
 // D515, blocco 3 (P-6): l'editor dei preset (lib/preset.ts) e gli strati per id (lib/png.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Catalogo, Strati } from "../src/api/png.ts";
+import type { CatalogoPng, Strati } from "../src/api/png.ts";
 import type { PresetDef, Telaio } from "../src/api/preset.ts";
 import { conStrato, idStrato } from "../src/lib/png.ts";
 import { corpoDa, erroreModulo, fonteDi, moduloDa, tipoFonte } from "../src/lib/preset.ts";
@@ -77,7 +77,7 @@ test("FONTE e PROPOSTA si leggono per percorso, anche da quello che lo contiene"
   assert.equal(fonteDi(f, "corporatura"), "");
 });
 
-const cat: Catalogo = {
+const cat: CatalogoPng = {
   ruoli: [{ id: 7, chiave: "fabbro", nome: "Fabbro" }, { id: 2, chiave: "cittadino", nome: "Cittadino" }],
   eta: [{ id: 30, chiave: "adulto", nome: "Adulto" }], razze: [{ id: 20, chiave: "nano", nome: "Nano" }],
   regni: [{ id: 4, chiave: "valeria", nome: "Valeria" }, { id: 5, chiave: "mysteria", nome: "Mysteria" }],

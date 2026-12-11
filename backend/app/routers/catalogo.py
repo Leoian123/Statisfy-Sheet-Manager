@@ -31,6 +31,7 @@ from ..db import get_db
 from ..models import Character, User
 from ..rotte import fai
 from .. import in_blocco as IB
+from .. import risposte as RISP
 
 router = APIRouter(prefix="/api/catalogo", tags=["catalogo"], dependencies=[Depends(require_master)])
 
@@ -56,7 +57,7 @@ def _campi(data: BaseModel, *, senza: tuple[str, ...] = ()) -> dict:
 
 # ---------------------------------------------------------------- da completare (D360)
 
-@router.get("/da-completare")
+@router.get("/da-completare", responses=RISP.forma(RISP.CatalogoDaCompletareEsito))
 def da_completare(db: Session = Depends(get_db)):
     """D360: l'elenco unico di ciò che aspetta il Master (app/da_completare.py): gli abbozzi di ogni tipo e le
     descrizioni che aspettano i loro pezzi (maledizioni D343, esemplari D349). {righe: [{tipo, tipo_nome, sottotipo,
@@ -66,7 +67,7 @@ def da_completare(db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- modificatori (passo 8)
 
-@router.get("/modificatori")
+@router.get("/modificatori", responses=RISP.forma(RISP.VocabolarioMod))
 def vocabolario_modificatori(db: Session = Depends(get_db)):
     """Ciò che serve all'editor dei modificatori di uno status o di una specializzazione: i tipi (`imposta`, `somma`,
     `aumenta`), i tipi di bersaglio, le derivate con i parametri della loro formula (vocabolario chiuso del
@@ -98,13 +99,13 @@ def _statistiche(db: Session, **extra) -> dict:
             "flags": [{"key": f, "testo": voci.FLAGS[f]} for f in statistiche.FLAG]}
 
 
-@router.get("/statistiche")
+@router.get("/statistiche", responses=RISP.forma(RISP.SezStatistiche))
 def elenco_statistiche(db: Session = Depends(get_db)):
     """Le statistiche del catalogo (prima le quattro di sistema, archiviate comprese) e i flag che possono avere."""
     return _statistiche(db)
 
 
-@router.post("/statistiche", status_code=201)
+@router.post("/statistiche", status_code=201, responses=RISP.forma(RISP.SezStatistiche, 201))
 def crea_statistica(data: StatisticaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Nuova statistica emergente. Chi la riceve sulla scheda la riceve dalla scheda, come sempre."""
     s = fai(ERRORI, statistiche.crea, db, data.codice, data.nome, descrizione=data.descrizione, flags=data.flags or (),
@@ -113,7 +114,7 @@ def crea_statistica(data: StatisticaIn, user: User = Depends(current_user), db: 
     return _statistiche(db, id=s.voce_id)
 
 
-@router.patch("/statistiche/{stat_id}")
+@router.patch("/statistiche/{stat_id}", responses=RISP.forma(RISP.SezStatistiche))
 def modifica_statistica(stat_id: int, data: StatisticaModifica, db: Session = Depends(get_db)):
     """Cambia nome, descrizione, flag e altri nomi: vale subito per tutte le schede. **Il codice non cambia** (422 se
     è diverso da quello che ha): è ciò che oggetti, titoli e razze scrivono ancora per indicare la statistica."""
@@ -125,14 +126,14 @@ def modifica_statistica(stat_id: int, data: StatisticaModifica, db: Session = De
     return _statistiche(db, id=stat_id)
 
 
-@router.post("/statistiche/{stat_id}/archivia")
+@router.post("/statistiche/{stat_id}/archivia", responses=RISP.forma(RISP.SezStatistiche))
 def archivia_statistica(stat_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, statistiche.archivia, db, stat_id, True)
     db.commit()
     return _statistiche(db, id=stat_id)
 
 
-@router.post("/statistiche/{stat_id}/ripristina")
+@router.post("/statistiche/{stat_id}/ripristina", responses=RISP.forma(RISP.SezStatistiche))
 def ripristina_statistica(stat_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, statistiche.archivia, db, stat_id, False)
     db.commit()
@@ -160,14 +161,14 @@ def _etichette(db: Session, **extra) -> dict:
     return {**extra, "etichette": etichette.definizioni(db)}
 
 
-@router.get("/etichette")
+@router.get("/etichette", responses=RISP.forma(RISP.SezEtichette))
 def elenco_etichette(db: Session = Depends(get_db)):
     """Le etichette del catalogo (D368), archiviate comprese: {etichette: [{id, nome, alias, descrizione, stato,
     abbozzo, archiviata}]}."""
     return _etichette(db)
 
 
-@router.post("/etichette", status_code=201)
+@router.post("/etichette", status_code=201, responses=RISP.forma(RISP.SezEtichette, 201))
 def crea_etichetta(data: EtichettaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     e = fai(ERRORI, etichette.crea, db, data.nome, descrizione=data.descrizione, alias=data.alias or (),
             creata_da=user.id, abbozzo=data.abbozzo)
@@ -175,7 +176,7 @@ def crea_etichetta(data: EtichettaIn, user: User = Depends(current_user), db: Se
     return _etichette(db, id=e.id)
 
 
-@router.patch("/etichette/{etichetta_id}")
+@router.patch("/etichette/{etichetta_id}", responses=RISP.forma(RISP.SezEtichette))
 def modifica_etichetta(etichetta_id: int, data: EtichettaModifica, db: Session = Depends(get_db)):
     """Nome, descrizione, altri nomi. Le meccaniche la indicano per id: la seguono. Un abbozzo diventa definito; il
     nome di prima resta un altro nome."""
@@ -200,35 +201,35 @@ def _dotazioni(db: Session, **extra) -> dict:
     return {**extra, "dotazioni": dotazioni.definizioni(db)}
 
 
-@router.get("/dotazioni")
+@router.get("/dotazioni", responses=RISP.forma(RISP.SezDotazioni))
 def elenco_dotazioni(db: Session = Depends(get_db)):
     """D527: ciò che ogni PG ha dalla nascita, archiviate comprese: {dotazioni: [{id, nome, descrizione, stato, abbozzo,
     archiviata}]}. Le concessioni: `/api/fonti/dotazione/{id}/concessioni`."""
     return _dotazioni(db)
 
 
-@router.post("/dotazioni", status_code=201)
+@router.post("/dotazioni", status_code=201, responses=RISP.forma(RISP.SezDotazioni, 201))
 def crea_dotazione(data: DotazioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     d = fai(ERRORI, dotazioni.crea, db, data.nome, descrizione=data.descrizione, creata_da=user.id)
     db.commit()
     return _dotazioni(db, id=d.id)
 
 
-@router.patch("/dotazioni/{dotazione_id}")
+@router.patch("/dotazioni/{dotazione_id}", responses=RISP.forma(RISP.SezDotazioni))
 def modifica_dotazione(dotazione_id: int, data: DotazioneModifica, db: Session = Depends(get_db)):
     fai(ERRORI, dotazioni.modifica, db, dotazione_id, **_campi(data))
     db.commit()
     return _dotazioni(db, id=dotazione_id)
 
 
-@router.post("/dotazioni/{dotazione_id}/archivia")
+@router.post("/dotazioni/{dotazione_id}/archivia", responses=RISP.forma(RISP.SezDotazioni))
 def archivia_dotazione(dotazione_id: int, db: Session = Depends(get_db)):
     note = fai(ERRORI, dotazioni.archivia, db, dotazione_id, True)
     db.commit()
     return _dotazioni(db, id=dotazione_id, note=note)
 
 
-@router.post("/dotazioni/{dotazione_id}/ripristina")
+@router.post("/dotazioni/{dotazione_id}/ripristina", responses=RISP.forma(RISP.SezDotazioni))
 def riattiva_dotazione(dotazione_id: int, db: Session = Depends(get_db)):
     note = fai(ERRORI, dotazioni.archivia, db, dotazione_id, False)
     db.commit()
@@ -256,14 +257,14 @@ def imposta_etichette_portate(voce_id: int, data: PortateIn, db: Session = Depen
     return {"voce_id": voce_id, "etichette": ids}
 
 
-@router.post("/etichette/{etichetta_id}/archivia")
+@router.post("/etichette/{etichetta_id}/archivia", responses=RISP.forma(RISP.SezEtichette))
 def archivia_etichetta(etichetta_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, etichette.archivia, db, etichetta_id, True)
     db.commit()
     return _etichette(db, id=etichetta_id)
 
 
-@router.post("/etichette/{etichetta_id}/ripristina")
+@router.post("/etichette/{etichetta_id}/ripristina", responses=RISP.forma(RISP.SezEtichette))
 def ripristina_etichetta(etichetta_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, etichette.archivia, db, etichetta_id, False)
     db.commit()
@@ -364,13 +365,13 @@ def _risorsa(db: Session, risorsa_id: int):
     return fai(ERRORI, risorse.trova, db, risorsa_id)
 
 
-@router.get("/risorse")
+@router.get("/risorse", responses=RISP.forma(RISP.SezRisorse))
 def elenco_risorse(db: Session = Depends(get_db)):
     """Risorse, contesti, statistiche per i termini delle formule e chi possiede le risorse del catalogo."""
     return _risorse(db)
 
 
-@router.post("/risorse", status_code=201)
+@router.post("/risorse", status_code=201, responses=RISP.forma(RISP.SezRisorse, 201))
 def crea_risorsa(data: RisorsaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     r = fai(ERRORI, risorse.crea, db, data.codice, data.nome, base=data.max.base, termini=data.max.righe(),
              colore=data.colore or "", descrizione=(data.descrizione or "").strip() or None, fonte=data.max.fonte,
@@ -380,7 +381,7 @@ def crea_risorsa(data: RisorsaIn, user: User = Depends(current_user), db: Sessio
     return _risorse(db, id=r.voce_id)
 
 
-@router.patch("/risorse/{risorsa_id}")
+@router.patch("/risorse/{risorsa_id}", responses=RISP.forma(RISP.SezRisorse))
 def modifica_risorsa(risorsa_id: int, data: RisorsaModifica, db: Session = Depends(get_db)):
     """Cambia nome, descrizione, colore, aspetto, «segue la statistica», altri nomi e la formula del massimo. Il
     codice non cambia: è la chiave con cui le meccaniche salvate indicano la risorsa."""
@@ -395,21 +396,21 @@ def modifica_risorsa(risorsa_id: int, data: RisorsaModifica, db: Session = Depen
     return _risorse(db, id=risorsa_id)
 
 
-@router.post("/risorse/{risorsa_id}/archivia")
+@router.post("/risorse/{risorsa_id}/archivia", responses=RISP.forma(RISP.SezRisorse))
 def archivia_risorsa(risorsa_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, risorse.archivia, db, risorsa_id, True)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
 
-@router.post("/risorse/{risorsa_id}/ripristina")
+@router.post("/risorse/{risorsa_id}/ripristina", responses=RISP.forma(RISP.SezRisorse))
 def ripristina_risorsa(risorsa_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, risorse.archivia, db, risorsa_id, False)
     db.commit()
     return _risorse(db, id=risorsa_id)
 
 
-@router.put("/risorse/{risorsa_id}/rigenerazioni/{contesto_id}")
+@router.put("/risorse/{risorsa_id}/rigenerazioni/{contesto_id}", responses=RISP.forma(RISP.SezRisorse))
 def imposta_rigenerazione(risorsa_id: int, contesto_id: int, data: RigenerazioneIn, db: Session = Depends(get_db)):
     """Crea o sostituisce la regola di rigenerazione della risorsa in quel contesto (una sola per contesto)."""
     r = _risorsa(db, risorsa_id)
@@ -425,7 +426,7 @@ def imposta_rigenerazione(risorsa_id: int, contesto_id: int, data: Rigenerazione
     return _risorse(db, id=risorsa_id)
 
 
-@router.delete("/risorse/{risorsa_id}/rigenerazioni/{contesto_id}")
+@router.delete("/risorse/{risorsa_id}/rigenerazioni/{contesto_id}", responses=RISP.forma(RISP.SezRisorse))
 def togli_rigenerazione(risorsa_id: int, contesto_id: int, db: Session = Depends(get_db)):
     """Senza una regola per un contesto, in quel contesto la risorsa non si rigenera (D26)."""
     r = _risorsa(db, risorsa_id)
@@ -436,7 +437,7 @@ def togli_rigenerazione(risorsa_id: int, contesto_id: int, db: Session = Depends
     return _risorse(db, id=risorsa_id)
 
 
-@router.put("/risorse/{risorsa_id}/personaggi/{pg_id}")
+@router.put("/risorse/{risorsa_id}/personaggi/{pg_id}", responses=RISP.forma(RISP.SezRisorse))
 def assegna_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
     """Dà la risorsa a un PG (D9: una risorsa del catalogo si possiede se è stata assegnata). Parte dal massimo. Se la
     risorsa segue una statistica, il PG riceve anche quella, a zero (D37)."""
@@ -451,7 +452,7 @@ def assegna_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
     return _risorse(db, id=risorsa_id)
 
 
-@router.delete("/risorse/{risorsa_id}/personaggi/{pg_id}")
+@router.delete("/risorse/{risorsa_id}/personaggi/{pg_id}", responses=RISP.forma(RISP.SezRisorse))
 def togli_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
     """Toglie la risorsa a un PG. Se la risorsa segue una statistica, si toglie anche quella (D37)."""
     r, c = _risorsa(db, risorsa_id), pg_esistente(db, pg_id)
@@ -460,7 +461,7 @@ def togli_risorsa(risorsa_id: int, pg_id: int, db: Session = Depends(get_db)):
     return _risorse(db, id=risorsa_id)
 
 
-@router.post("/contesti", status_code=201)
+@router.post("/contesti", status_code=201, responses=RISP.forma(RISP.SezRisorse, 201))
 def crea_contesto(data: ContestoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = fai(ERRORI, risorse.crea_contesto, db, data.nome, turno_scontro=data.turno_scontro, riposo_secondi=data.riposo_secondi,
              descrizione=(data.descrizione or "").strip() or None, creata_da=user.id)
@@ -469,7 +470,7 @@ def crea_contesto(data: ContestoIn, user: User = Depends(current_user), db: Sess
     return _risorse(db, id=c.voce_id)
 
 
-@router.patch("/contesti/{contesto_id}")
+@router.patch("/contesti/{contesto_id}", responses=RISP.forma(RISP.SezRisorse))
 def modifica_contesto(contesto_id: int, data: ContestoModifica, db: Session = Depends(get_db)):
     """`turno_scontro` vero sposta qui il ruolo di contesto del turno; `riposo_secondi` con un numero sposta qui
     quello del riposo, vuoto (`null`) lo toglie."""
@@ -481,14 +482,14 @@ def modifica_contesto(contesto_id: int, data: ContestoModifica, db: Session = De
     return _risorse(db, id=contesto_id)
 
 
-@router.post("/contesti/{contesto_id}/archivia")
+@router.post("/contesti/{contesto_id}/archivia", responses=RISP.forma(RISP.SezRisorse))
 def archivia_contesto(contesto_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, risorse.archivia_contesto, db, contesto_id, True)
     db.commit()
     return _risorse(db, id=contesto_id)
 
 
-@router.post("/contesti/{contesto_id}/ripristina")
+@router.post("/contesti/{contesto_id}/ripristina", responses=RISP.forma(RISP.SezRisorse))
 def ripristina_contesto(contesto_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, risorse.archivia_contesto, db, contesto_id, False)
     db.commit()
@@ -603,14 +604,14 @@ def _non_vuoti(campi: dict, *chiavi: str) -> dict:
     return campi
 
 
-@router.get("/magia")
+@router.get("/magia", responses=RISP.forma(RISP.SezMagia))
 def elenco_magia(db: Session = Depends(get_db)):
     """Sfere (con i giudizi di compatibilità), domini divini e dei, archiviati compresi; più i nomi dei giudizi e le
     nature di miracolo fra cui scegliere."""
     return _magia(db)
 
 
-@router.post("/sfere", status_code=201)
+@router.post("/sfere", status_code=201, responses=RISP.forma(RISP.SezMagia, 201))
 def crea_sfera(data: SferaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Nuova sfera. È subito un tipo di danno (D41) e riceve la sua skill di conoscenza (D3: una per sfera)."""
     fai(ERRORI, status.nome_tipo_danno_libero, db, [data.codice, data.nome or ""])
@@ -629,7 +630,7 @@ def crea_sfera(data: SferaIn, user: User = Depends(current_user), db: Session = 
     return _magia(db, id=s.voce_id)
 
 
-@router.patch("/sfere/{sfera_id}")
+@router.patch("/sfere/{sfera_id}", responses=RISP.forma(RISP.SezMagia))
 def modifica_sfera(sfera_id: int, data: SferaModifica, db: Session = Depends(get_db)):
     """Il codice non cambia. Un giudizio vuoto (`null`) torna al giudizio predefinito della sfera."""
     campi = _non_vuoti(_campi(data), "compat_predefinita", "pura")
@@ -642,14 +643,14 @@ def modifica_sfera(sfera_id: int, data: SferaModifica, db: Session = Depends(get
     return _magia(db, id=sfera_id)
 
 
-@router.post("/sfere/{sfera_id}/archivia")
+@router.post("/sfere/{sfera_id}/archivia", responses=RISP.forma(RISP.SezMagia))
 def archivia_sfera(sfera_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, sfere.archivia, db, sfera_id, True)
     db.commit()
     return _magia(db, id=sfera_id)
 
 
-@router.post("/sfere/{sfera_id}/ripristina")
+@router.post("/sfere/{sfera_id}/ripristina", responses=RISP.forma(RISP.SezMagia))
 def ripristina_sfera(sfera_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, sfere.archivia, db, sfera_id, False)
     db.commit()
@@ -664,7 +665,7 @@ class DominioIn(Corpo):
     genitore_id: int | None = None
 
 
-@router.post("/domini", status_code=201)
+@router.post("/domini", status_code=201, responses=RISP.forma(RISP.CatalogoDominiNuovoEsito, 201))
 def crea_dominio(data: DominioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Un dominio senza dio (D340): avere un dio è un pezzo che a un dominio può mancare. È subito un tipo di danno
     (D41). I domini dei nuovi dei nascono con il loro dio (`POST /dei`)."""
@@ -675,7 +676,7 @@ def crea_dominio(data: DominioIn, user: User = Depends(current_user), db: Sessio
     return _magia(db, id=d.voce_id)
 
 
-@router.patch("/domini/{dominio_id}")
+@router.patch("/domini/{dominio_id}", responses=RISP.forma(RISP.SezMagia))
 def modifica_dominio(dominio_id: int, data: DominioModifica, db: Session = Depends(get_db)):
     """Un dominio nasce con il suo dio (`POST /dei`, D152) o senza (`POST /domini`, D340): qui si rinomina, si descrive e si sceglie da quale dominio
     deriva (`genitore_id`). Il danno di un dominio derivato è anche danno del genitore (D41)."""
@@ -688,21 +689,21 @@ def modifica_dominio(dominio_id: int, data: DominioModifica, db: Session = Depen
     return _magia(db, id=dominio_id)
 
 
-@router.post("/domini/{dominio_id}/archivia")
+@router.post("/domini/{dominio_id}/archivia", responses=RISP.forma(RISP.SezMagia))
 def archivia_dominio(dominio_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, dei.archivia_dominio, db, dominio_id, True)
     db.commit()
     return _magia(db, id=dominio_id)
 
 
-@router.post("/domini/{dominio_id}/ripristina")
+@router.post("/domini/{dominio_id}/ripristina", responses=RISP.forma(RISP.SezMagia))
 def ripristina_dominio(dominio_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, dei.archivia_dominio, db, dominio_id, False)
     db.commit()
     return _magia(db, id=dominio_id)
 
 
-@router.post("/dei", status_code=201)
+@router.post("/dei", status_code=201, responses=RISP.forma(RISP.SezMagia, 201))
 def crea_dio(data: DioIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     affini = fai(ERRORI, dei.nature, data.affini or [])
     if (data.dominio or "").strip():
@@ -732,7 +733,7 @@ def _tratti_dio(data: BaseModel) -> dict:
     return out
 
 
-@router.patch("/dei/{dio_id}")
+@router.patch("/dei/{dio_id}", responses=RISP.forma(RISP.SezMagia))
 def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il dominio è del dio e non si toglie né si scambia (D152, D141): `dominio_id` diverso dal suo è rifiutato; si
     rinomina e si sposta nell'albero con `PATCH /domini/{id}`. Cambiando il
@@ -747,14 +748,14 @@ def modifica_dio(dio_id: int, data: DioModifica, user: User = Depends(current_us
     return _magia(db, id=dio_id, note=note)
 
 
-@router.post("/dei/{dio_id}/archivia")
+@router.post("/dei/{dio_id}/archivia", responses=RISP.forma(RISP.SezMagia))
 def archivia_dio(dio_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, dei.archivia, db, dio_id, True)
     db.commit()
     return _magia(db, id=dio_id)
 
 
-@router.post("/dei/{dio_id}/ripristina")
+@router.post("/dei/{dio_id}/ripristina", responses=RISP.forma(RISP.SezMagia))
 def ripristina_dio(dio_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, dei.archivia, db, dio_id, False)
     db.commit()
@@ -834,13 +835,13 @@ def _pezzi_della_specie(db: Session, creatura_id: int, campi: dict, user_id: int
     return note
 
 
-@router.get("/creature")
+@router.get("/creature", responses=RISP.forma(RISP.SezBestiario))
 def elenco_creature(db: Session = Depends(get_db)):
     """Le specie del bestiario, archiviate comprese. Un `abbozzo` è nato da un nome scritto in un incontro."""
     return _bestiario(db)
 
 
-@router.post("/creature", status_code=201)
+@router.post("/creature", status_code=201, responses=RISP.forma(RISP.SezBestiario, 201))
 def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = fai(ERRORI, creature.crea, db, data.nome, descrizione=data.descrizione, livello_base=data.livello_base,
              rarita=data.rarita, taglia=data.taglia, alias=data.alias or (), creata_da=user.id, abbozzo=data.abbozzo)
@@ -850,7 +851,7 @@ def crea_creatura(data: CreaturaIn, user: User = Depends(current_user), db: Sess
     return _bestiario(db, id=c.voce_id, note=note)
 
 
-@router.patch("/creature/{creatura_id}")
+@router.patch("/creature/{creatura_id}", responses=RISP.forma(RISP.SezBestiario))
 def modifica_creatura(creatura_id: int, data: CreaturaModifica, user: User = Depends(current_user),
                       db: Session = Depends(get_db)):
     """Gli esemplari seguono la specie: la indicano per id. Un abbozzo modificato diventa una voce definita. Le
@@ -863,7 +864,7 @@ def modifica_creatura(creatura_id: int, data: CreaturaModifica, user: User = Dep
     return _bestiario(db, id=creatura_id, note=note)
 
 
-@router.put("/creature/crescita/{rarita}")
+@router.put("/creature/crescita/{rarita}", responses=RISP.forma(RISP.SezBestiario))
 def imposta_crescita(rarita: str, data: CrescitaIn, db: Session = Depends(get_db), user: User = Depends(require_master)):
     """D345: il moltiplicatore della crescita per livello delle specie di quella rarità (una regola del Master). D420:
     vale per ogni rarità del catalogo, anche una aggiunta dal Master; il cambio lascia la sua traccia (D419)."""
@@ -874,14 +875,14 @@ def imposta_crescita(rarita: str, data: CrescitaIn, db: Session = Depends(get_db
     return _bestiario(db)
 
 
-@router.post("/creature/{creatura_id}/archivia")
+@router.post("/creature/{creatura_id}/archivia", responses=RISP.forma(RISP.SezBestiario))
 def archivia_creatura(creatura_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, creature.archivia, db, creatura_id, True)
     db.commit()
     return _bestiario(db, id=creatura_id)
 
 
-@router.post("/creature/{creatura_id}/ripristina")
+@router.post("/creature/{creatura_id}/ripristina", responses=RISP.forma(RISP.SezBestiario))
 def ripristina_creatura(creatura_id: int, db: Session = Depends(get_db)):
     fai(ERRORI, creature.archivia, db, creatura_id, False)
     db.commit()
@@ -897,7 +898,7 @@ class VociInBlocco(BaseModel):
     campi: dict
 
 
-@router.patch("/in-blocco")
+@router.patch("/in-blocco", responses=RISP.forma(RISP.CatalogoInBloccoModificaEsito))
 def voci_in_blocco(data: VociInBlocco, db: Session = Depends(get_db)):
     """D495: archivia (o riporta nel catalogo) più voci insieme, con le regole di ogni tipo; tutto o niente.
     → {cambiati, nomi, testo}."""

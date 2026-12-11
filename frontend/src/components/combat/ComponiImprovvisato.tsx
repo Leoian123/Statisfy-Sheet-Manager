@@ -7,7 +7,7 @@
    restituisce la definizione (o null se incompleta). */
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
-import { improvvisatiApi, type Bozza, type Definizione, type ImprovvisatiPg, type ValoreParte, type Visto } from "../../api/improvvisati";
+import { improvvisatiApi, type BozzaImprovvisata, type Definizione, type ImprovvisatiPg, type ValoreParte, type Visto } from "../../api/improvvisati";
 import type { Mech, MechVocabulary } from "../../api/mech";
 import { ticketsApi } from "../../api/tickets";
 import { blankMech, MechEditor } from "../mech/MechEditor";
@@ -34,7 +34,7 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
   const [nota, setNota] = useState<string | null>(null);
   const [ver, setVer] = useState(0);
   /** D446: la bozza della fusione con le sue parti, e le scelte del giocatore */
-  const [fusa, setFusa] = useState<Bozza | null>(null);
+  const [fusa, setFusa] = useState<BozzaImprovvisata | null>(null);
 
   useEffect(() => {
     let vivo = true;

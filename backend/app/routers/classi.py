@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from .. import classi
 from .. import concessioni as CONC
 from .. import statistiche_fonte as SF
+from .. import risposte as RISP
 from ..accesso import pg_esistente, png_esistente
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -107,27 +108,27 @@ def _campi(data: BaseModel) -> dict:
     return campi
 
 
-@pubblico.get("/creazione")
+@pubblico.get("/creazione", responses=RISP.forma(list[RISP.ClasseCreazione]))
 def per_creazione(db: Session = Depends(get_db)):
     """Le classi che si possono scegliere creando un personaggio, con l'equipaggiamento iniziale e ciò che concedono."""
     return classi.per_creazione(db)
 
 
-@pubblico.get("/scelte")
+@pubblico.get("/scelte", responses=RISP.forma(list[RISP.ClasseScelta]))
 def scelte(db: Session = Depends(get_db)):
     """Le classi del catalogo fra cui si sceglie (non archiviate): [{id, nome, madre, alias}]. Senza i tratti."""
     return [{"id": d["id"], "nome": d["nome"], "madre": d["madre"], "alias": d["alias"]}
             for d in classi.definizioni(db) if not d["archiviata"]]
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.SezClassi))
 def catalogo(db: Session = Depends(get_db)):
     """Le classi del catalogo (archiviate comprese) con le concessioni, ciò che ereditano e chi le ha; la scala
     delle rarità; le abilità e gli status che si possono concedere."""
     return _catalogo(db)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, responses=RISP.forma(RISP.SezClassi, 201))
 def crea(data: ClasseIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     campi = _campi(data)
     try:
@@ -138,7 +139,7 @@ def crea(data: ClasseIn, user: User = Depends(current_user), db: Session = Depen
     return _catalogo(db, id=k.voce_id)
 
 
-@router.patch("/{classe_id}")
+@router.patch("/{classe_id}", responses=RISP.forma(RISP.SezClassi))
 def modifica(classe_id: int, data: ClasseModifica, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     """Vale subito per chi la possiede (e per chi possiede una sua specializzazione): i bonus nei numeri, le abilità
@@ -151,13 +152,13 @@ def modifica(classe_id: int, data: ClasseModifica, user: User = Depends(current_
     return _catalogo(db, id=classe_id, note=note)
 
 
-@router.post("/{classe_id}/archivia")
+@router.post("/{classe_id}/archivia", responses=RISP.forma(RISP.SezClassi))
 def archivia(classe_id: int, db: Session = Depends(get_db)):
     """Una classe archiviata non si dà più; chi la possiede la conserva. Nulla si cancella."""
     return _stato(db, classe_id, True)
 
 
-@router.post("/{classe_id}/ripristina")
+@router.post("/{classe_id}/ripristina", responses=RISP.forma(RISP.SezClassi))
 def ripristina(classe_id: int, db: Session = Depends(get_db)):
     return _stato(db, classe_id, False)
 
@@ -174,7 +175,7 @@ def _stato(db: Session, classe_id: int, archiviata: bool) -> dict:
 # ---------------------------------------------------------------- le classi di un personaggio
 
 
-@router.post("/pg/{char_id}", status_code=201)
+@router.post("/pg/{char_id}", status_code=201, responses=RISP.forma(RISP.ClassiPgNuovoEsito, 201))
 def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master dà una classe al personaggio: diventa la sua classe attuale. Con `nome` la classe si crea al volo se
     non c'è (`creata` lo dice). Le concessioni non vincolate arrivano adesso; le vincolate valgono finché è la classe attuale (D80)."""
@@ -193,7 +194,7 @@ def dai(char_id: int, data: DaiIn, user: User = Depends(current_user), db: Sessi
     return scheda(db, c, note, classe_id=classe_id, creata=creata)
 
 
-@router.patch("/pg/{char_id}/{classe_id}")
+@router.patch("/pg/{char_id}/{classe_id}", responses=RISP.forma(RISP.EsitoScheda))
 def correggi(char_id: int, classe_id: int, data: LivelloIn, db: Session = Depends(get_db)):
     """Corregge il livello a cui il personaggio ha ottenuto la classe."""
     c = pg_esistente(db, char_id)
@@ -204,7 +205,7 @@ def correggi(char_id: int, classe_id: int, data: LivelloIn, db: Session = Depend
     return scheda(db, c, [])
 
 
-@router.delete("/pg/{char_id}/{classe_id}")
+@router.delete("/pg/{char_id}/{classe_id}", responses=RISP.forma(RISP.EsitoScheda))
 def togli(char_id: int, classe_id: int, db: Session = Depends(get_db)):
     """Toglie la classe dall'elenco: le concessioni vincolate si ricalcolano. Ciò che aveva consegnato resta (D80)."""
     c = pg_esistente(db, char_id)
@@ -218,7 +219,7 @@ def togli(char_id: int, classe_id: int, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------- le classi di un PNG (D282)
 
 
-@router.post("/png/{npc_id}", status_code=201)
+@router.post("/png/{npc_id}", status_code=201, responses=RISP.forma(RISP.ClassiPngNuovoEsito, 201))
 def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """D282: lo stesso per un PNG (senza `livello`: quello del PNG). La risposta è il PNG (`npc`) con le note."""
     n = png_esistente(db, npc_id)
@@ -236,7 +237,7 @@ def dai_png(npc_id: int, data: DaiIn, user: User = Depends(current_user), db: Se
     return png(db, n, note, classe_id=classe_id, creata=creata)
 
 
-@router.patch("/png/{npc_id}/{classe_id}")
+@router.patch("/png/{npc_id}/{classe_id}", responses=RISP.forma(RISP.EsitoPng))
 def correggi_png(npc_id: int, classe_id: int, data: LivelloIn, db: Session = Depends(get_db)):
     n = png_esistente(db, npc_id)
     try:
@@ -246,7 +247,7 @@ def correggi_png(npc_id: int, classe_id: int, data: LivelloIn, db: Session = Dep
     return png(db, n, [])
 
 
-@router.delete("/png/{npc_id}/{classe_id}")
+@router.delete("/png/{npc_id}/{classe_id}", responses=RISP.forma(RISP.EsitoPng))
 def togli_png(npc_id: int, classe_id: int, db: Session = Depends(get_db)):
     n = png_esistente(db, npc_id)
     try:

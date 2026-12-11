@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from .. import rotte
 from .. import viaggi as V
+from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
 
@@ -40,19 +41,19 @@ class DistanzaIn(BaseModel):
     nota: str = Field("", max_length=V.NOTA_MAX)
 
 
-@router.get("/mezzi")
+@router.get("/mezzi", responses=RISP.forma(list[RISP.Mezzo]))
 def mezzi(db: Session = Depends(get_db)):
     return V.mezzi(db)
 
 
-@router.post("/mezzi", status_code=201)
+@router.post("/mezzi", status_code=201, responses=RISP.forma(RISP.Mezzo, 201))
 def crea_mezzo(data: MezzoIn, db: Session = Depends(get_db)):
     m = _fai(V.crea_mezzo, db, data.nome)
     db.commit()
     return {"id": m.id, "nome": m.nome}
 
 
-@router.patch("/mezzi/{mid}")
+@router.patch("/mezzi/{mid}", responses=RISP.forma(RISP.Mezzo))
 def rinomina_mezzo(mid: int, data: MezzoIn, db: Session = Depends(get_db)):
     m = _fai(V.rinomina_mezzo, db, mid, data.nome)
     db.commit()
@@ -65,12 +66,12 @@ def elimina_mezzo(mid: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.get("/distanze")
+@router.get("/distanze", responses=RISP.forma(list[RISP.Distanza]))
 def distanze(possedimento_id: int | None = None, db: Session = Depends(get_db)):
     return _fai(V.distanze, db, possedimento_id)
 
 
-@router.put("/distanze")
+@router.put("/distanze", responses=RISP.forma(RISP.Distanza))
 def scrivi(data: DistanzaIn, db: Session = Depends(get_db)):
     d = _fai(V.scrivi, db, data.da_id, data.a_id, data.mezzo_id, data.ore, data.nota)
     db.commit()
@@ -83,6 +84,6 @@ def elimina(did: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.get("/proposta")
+@router.get("/proposta", responses=RISP.forma(RISP.PropostaViaggio))
 def proposta(da_id: int, a_id: int, mezzo_id: int, db: Session = Depends(get_db)):
     return _fai(V.proposta, db, da_id, a_id, mezzo_id)

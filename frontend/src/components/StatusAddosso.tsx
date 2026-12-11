@@ -129,7 +129,7 @@ export function StatusAddosso({ c, busy, master, apply }: Props) {
   function scegli(id: number | null, elenco: StatusDef[] | null = catalogo) {
     setScelto(id);
     const d = elenco?.find((s) => s.id === id);
-    if (d) setDurata(suggerita(d.durata_suggerita_s, d.durata_suggerita_origine));
+    if (d) setDurata(suggerita(d.durata_suggerita_s, d.durata_suggerita_origine ?? undefined));
   }
 
   // ogni modifica passa dal server e poi rilegge la scheda: gli status mostrati sono sempre quelli salvati

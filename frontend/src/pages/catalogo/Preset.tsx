@@ -6,7 +6,7 @@
    funzioni pure sono in lib/preset.ts. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
-import { pngApi, type Confronto } from "../../api/png";
+import { pngApi, type ConfrontoPng } from "../../api/png";
 import { presetApi, type PresetDef, type SezPreset } from "../../api/preset";
 import { Attesa, Azioni, Campo, Elenco, NotaCopia, Scheda, altezza, nomeCopia, useBozza, useScelta, useSezione, vuoleNuova, type Fai } from "../../components/catalogo/Comuni";
 import { SceltaRicerca, type Opzione } from "../../components/SceltaRicerca";
@@ -495,7 +495,7 @@ function Fonti({ m, set }: Parte) {
 
 /* ---------------- varianti di razza di un ruolo (prima in Mondo › PNG › Preset) ---------------- */
 function Varianti({ presetId }: { presetId: number }) {
-  const [conf, setConf] = useState<Confronto | null>(null);
+  const [conf, setConf] = useState<ConfrontoPng | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { setConf(null); setErr(null); pngApi.confronta(presetId).then(setConf).catch((e) => setErr(errorText(e))); }, [presetId]);
   if (err) return <p className="hint bad">{err}</p>;

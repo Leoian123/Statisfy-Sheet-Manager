@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import oggetto_parti as OP
+from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
 
@@ -45,12 +46,12 @@ def _fai(fn, *args, **kw):
         raise HTTPException(404 if testo.startswith("Oggetto non trovato") else 422, testo) from None
 
 
-@router.get("/api/catalogo/oggetti/{oggetto_id}/parti")
+@router.get("/api/catalogo/oggetti/{oggetto_id}/parti", responses=RISP.forma(RISP.PartiDi))
 def parti(oggetto_id: int, db: Session = Depends(get_db)):
     return _fai(OP.per_editor, db, oggetto_id)
 
 
-@router.put("/api/catalogo/oggetti/{oggetto_id}/parti")
+@router.put("/api/catalogo/oggetti/{oggetto_id}/parti", responses=RISP.forma(RISP.PartiDi))
 def imposta(oggetto_id: int, data: PartiIn, db: Session = Depends(get_db)):
     _fai(OP.imposta, db, oggetto_id, [p.model_dump() for p in data.parti])
     db.commit()

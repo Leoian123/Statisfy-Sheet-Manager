@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .. import concessioni as CN
 from .. import fonti_mondo as FM
 from .. import rami as RA
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import User
@@ -59,18 +60,18 @@ def _out(db: Session, tipo: str, f, note: list[str] | None = None) -> dict:
             "concedibili": CN.per_editor(db), "note": note or []}
 
 
-@router.get("/tipi")
+@router.get("/tipi", responses=RISP.forma(RISP.FontiTipiEsito))
 def tipi():
     """I tipi di fonte che si scrivono da qui, con il nome."""
     return {"tipi": [{"tipo": t, "nome": FM.NOMI.get(t, t)} for t in CN.tipi_con_editor()]}
 
 
-@router.get("/rami/vocabolario")
+@router.get("/rami/vocabolario", responses=RISP.forma(RISP.VocabolarioRami))
 def vocabolario(db: Session = Depends(get_db)):
     return RA.vocabolario(db)
 
 
-@router.post("/rami/bozza")
+@router.post("/rami/bozza", responses=RISP.forma(RISP.BozzaRamo))
 def bozza(data: BozzaIn, db: Session = Depends(get_db)):
     try:
         return RA.bozza(db, data.fonte.model_dump(), data.deriva_da_id)
@@ -78,7 +79,7 @@ def bozza(data: BozzaIn, db: Session = Depends(get_db)):
         raise HTTPException(422, str(e)) from None
 
 
-@router.post("/rami")
+@router.post("/rami", responses=RISP.forma(RISP.FontiRamiNuovoEsito))
 def proponi_rami(data: RamiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Tutto o niente: un ramo rifiutato non apre nessuna richiesta. Con `prova` si controlla e si mostra, poi si
     annulla. → {prova, richieste: [{ticket_id, titolo, testo, contenuto}]}"""
@@ -96,12 +97,12 @@ def proponi_rami(data: RamiIn, user: User = Depends(current_user), db: Session =
     return out
 
 
-@router.get("/{tipo}/{fid}/concessioni")
+@router.get("/{tipo}/{fid}/concessioni", responses=RISP.forma(RISP.ConcessioniFonte))
 def leggi(tipo: str, fid: int, db: Session = Depends(get_db)):
     return _out(db, tipo, _fonte(db, tipo, fid))
 
 
-@router.put("/{tipo}/{fid}/concessioni")
+@router.put("/{tipo}/{fid}/concessioni", responses=RISP.forma(RISP.ConcessioniFonte))
 def scrivi(tipo: str, fid: int, data: ConcessioniIn, user: User = Depends(current_user),
            db: Session = Depends(get_db)):
     """Le concessioni della fonte diventano quelle indicate (l'elenco intero, se c'è) e i bonus nascono come passive

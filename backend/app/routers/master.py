@@ -8,6 +8,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from ..accesso import per_id
 from .. import razze
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Campaign, Issue, Npc, User
@@ -31,7 +32,7 @@ def _npc(db: Session, npc_id: int) -> Npc:
     return n
 
 
-@router.get("/campaign")
+@router.get("/campaign", responses=RISP.forma(RISP.Campaign))
 def get_campaign(db: Session = Depends(get_db)):
     return campaign_out(_campaign(db))
 
@@ -41,7 +42,7 @@ class NuovaSessioneIn(BaseModel):
     presenti: list[int] | None = Field(default=None, max_length=200)
 
 
-@router.post("/campaign/session")
+@router.post("/campaign/session", responses=RISP.forma(RISP.Campaign))
 def next_session(data: NuovaSessioneIn | None = None, db: Session = Depends(get_db)):
     """«Nuova sessione»: comincia all'ora di gioco di adesso (D389, app/sessioni.py). `presenti` = i PG al tavolo
     (D406); senza, restano quelli della sessione di prima."""
@@ -56,12 +57,12 @@ def next_session(data: NuovaSessioneIn | None = None, db: Session = Depends(get_
     return campaign_out(c)
 
 
-@router.get("/npcs")
+@router.get("/npcs", responses=RISP.forma(list[RISP.Npc]))
 def list_npcs(db: Session = Depends(get_db)):
     return [npc_out(n) for n in db.scalars(select(Npc).order_by(Npc.id))]
 
 
-@router.post("/npcs", status_code=201)
+@router.post("/npcs", status_code=201, responses=RISP.forma(RISP.Npc, 201))
 def create_npc(data: NpcCreate, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """La razza è una voce del catalogo: `razza_id`, oppure `razza_nome` per crearla al volo (passo 11, D6)."""
     if data.razza_id is not None and data.razza_nome is not None:
@@ -82,7 +83,7 @@ def create_npc(data: NpcCreate, user: User = Depends(current_user), db: Session 
     return npc_out(n)
 
 
-@router.patch("/npcs/{npc_id}")
+@router.patch("/npcs/{npc_id}", responses=RISP.forma(RISP.Npc))
 def patch_npc(npc_id: int, data: NpcPatch, db: Session = Depends(get_db)):
     n = _npc(db, npc_id)
     for k, v in data.model_dump(exclude_unset=True, exclude={"possedimento_id"}).items():
@@ -98,7 +99,7 @@ def patch_npc(npc_id: int, data: NpcPatch, db: Session = Depends(get_db)):
     return npc_out(n)
 
 
-@router.post("/npcs/{npc_id}/interactions")
+@router.post("/npcs/{npc_id}/interactions", responses=RISP.forma(RISP.Npc))
 def add_interaction(npc_id: int, data: InteractionIn, db: Session = Depends(get_db)):
     n = _npc(db, npc_id)
     session = _campaign(db).session
@@ -113,12 +114,12 @@ def add_interaction(npc_id: int, data: InteractionIn, db: Session = Depends(get_
     return npc_out(n)
 
 
-@router.get("/issues")
+@router.get("/issues", responses=RISP.forma(list[RISP.Issue]))
 def list_issues(db: Session = Depends(get_db)):
     return [issue_out(i) for i in db.scalars(select(Issue).order_by(Issue.id))]
 
 
-@router.patch("/issues/{issue_id}")
+@router.patch("/issues/{issue_id}", responses=RISP.forma(RISP.Issue))
 def patch_issue(issue_id: int, data: IssuePatch, db: Session = Depends(get_db)):
     i = db.get(Issue, issue_id)
     if i is None:

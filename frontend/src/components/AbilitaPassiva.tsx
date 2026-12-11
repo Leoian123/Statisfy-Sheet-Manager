@@ -2,9 +2,9 @@
    modulo compatto con cui si crea un'abilità passiva o attiva senza passare da Mondo → Abilità (chiudendo un ciclo:
    nasce nel catalogo e la specializzazione la concede, in un solo gesto). Nessuna regola qui: decide il server. */
 import { useState } from "react";
-import type { AbilitaDef, Catalogo, TipoAbilita } from "../api/abilita";
+import type { AbilitaDef, CatalogoAbilita, TipoAbilita } from "../api/abilita";
 import { tipoBreve, TIPO_CHIP, avvisoAlLancio, avvisoColpito, avvisoSenzaRicarica, dettaglio, norm, possibiliCondizioni, sotto, testoAbilita, type Modulo } from "../lib/abilita";
-import type { Bozza } from "../lib/modificatori";
+import type { BozzaModificatore } from "../lib/modificatori";
 import { concedibiliDaSpecializzazione } from "../lib/pgAbilita";
 import { Scelte } from "./catalogo/Comuni";
 import { DatiComportamento, EffettiSuStatus } from "./DatiComportamento";
@@ -49,8 +49,8 @@ export function AvvisiCondizione({ mech, valeUsando, flags }: { mech: Modulo["me
  *  teoria magica di una sfera al Grado X, D392), con i suoi gradi.
  *  Lo stato lo tiene chi chiama (la chiusura del ciclo sulla scheda, la richiesta di specializzazione). */
 export function ScegliAbilitaConcessa({ cat, via, onVia, abilitaId, onAbilita, m, set, mods, setMods, flags, setFlags, disabled, id = "sc", ramoDi = null }: {
-  cat: Catalogo; via: "ramo" | "nuova"; onVia: (v: "ramo" | "nuova") => void; abilitaId: number | null; onAbilita: (id: number | null) => void;
-  m: Modulo; set: (p: Partial<Modulo>) => void; mods: Bozza[]; setMods: (r: Bozza[]) => void;
+  cat: CatalogoAbilita; via: "ramo" | "nuova"; onVia: (v: "ramo" | "nuova") => void; abilitaId: number | null; onAbilita: (id: number | null) => void;
+  m: Modulo; set: (p: Partial<Modulo>) => void; mods: BozzaModificatore[]; setMods: (r: BozzaModificatore[]) => void;
   flags: string[]; setFlags: (f: string[]) => void; disabled?: boolean; id?: string; ramoDi?: number | null;
 }) {
   const [cerca, setCerca] = useState("");
@@ -95,7 +95,7 @@ const TIPI_CONCESSI: TipoAbilita[] = ["passiva", "attiva"];
  *  condizione d'uso, modificatori e comportamenti. È la stessa abilità che si scriverebbe in Mondo → Abilità.
  *  `nodo` (D396): si può creare anche una skill, un nodo dell'albero dell'abilità del ciclo (deriva da lei). */
 export function NuovaAbilita({ cat, m, set, mods, setMods, flags, setFlags, disabled, id = "na", nodo = false }: {
-  cat: Catalogo; m: Modulo; set: (p: Partial<Modulo>) => void; mods: Bozza[]; setMods: (r: Bozza[]) => void;
+  cat: CatalogoAbilita; m: Modulo; set: (p: Partial<Modulo>) => void; mods: BozzaModificatore[]; setMods: (r: BozzaModificatore[]) => void;
   flags: string[]; setFlags: (f: string[]) => void; disabled?: boolean; id?: string; nodo?: boolean;
 }) {
   const tipi: TipoAbilita[] = nodo ? [...TIPI_CONCESSI, "skill"] : TIPI_CONCESSI;

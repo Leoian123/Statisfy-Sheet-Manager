@@ -9,11 +9,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { secondiGiorno } from "../../lib/vocabolari";
 import { errorText } from "../../api/client";
 import {
-  calendarioApi, type Confronto, type EntitaVoce, type GenereVoce, type LetturaPorzione, type Porzione, type PorzioneCorpo,
+  calendarioApi, type ConfrontoPorzioni, type GenereVoce, type LetturaPorzione, type Porzione, type PorzioneCorpo,
   type RigaRiepilogo, type SessioneTavolo, type VoceCalendario,
 } from "../../api/calendario";
 import { useAppData } from "../../auth/AppData";
-import { entitaDelleVoci, generiDi, nomeEntita, segno, testoFinestra, testoGenere, testoMisura } from "../../lib/porzioni";
+import { entitaDelleVoci, generiDi, nomeEntita, sceglibili, segno, testoFinestra, testoGenere, testoMisura, type EntitaScelta } from "../../lib/porzioni";
 import { NOMI_GENERE } from "../../lib/vistaCalendario";
 import { DataGioco } from "../DataGioco";
 import { SceltaRicerca } from "../SceltaRicerca";
@@ -23,7 +23,7 @@ import "../../styles/calendario.css";
 import { conferma } from "../../lib/conferma";
 
 const GENERI = Object.keys(NOMI_GENERE) as GenereVoce[];
-const chiave = (e: { tipo: string; id: number }) => `${e.tipo}:${e.id}`;
+const chiave = (e: { tipo: string; id: number | null }) => `${e.tipo}:${e.id}`;
 
 export function Porzioni() {
   const [elenco, setElenco] = useState<Porzione[] | null>(null);
@@ -152,9 +152,9 @@ function ModuloPorzione({ porzione, onFatto, onAnnulla }: { porzione: Porzione |
   const [prima, setPrima] = useState(String(porzione?.prima_s != null ? porzione.prima_s / secondiGiorno() : 30));
   const [dopo, setDopo] = useState(String(porzione?.dopo_s != null ? porzione.dopo_s / secondiGiorno() : 0));
   const [generi, setGeneri] = useState<GenereVoce[]>(porzione?.generi ?? []);
-  const [entita, setEntita] = useState<EntitaVoce[]>(porzione?.entita ?? []);
+  const [entita, setEntita] = useState<EntitaScelta[]>(() => sceglibili(porzione?.entita ?? []));
   const [pgId, setPgId] = useState<number | null>(porzione?.pg?.id ?? null);
-  const [candidate, setCandidate] = useState<EntitaVoce[]>([]);
+  const [candidate, setCandidate] = useState<EntitaScelta[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -294,7 +294,7 @@ function Voci({ voci }: { voci: VoceCalendario[] }) {
 function DettaglioPorzione({ p, altre, onCambia, onElimina }: { p: Porzione; altre: Porzione[]; onCambia: () => void; onElimina: () => void }) {
   const [lettura, setLettura] = useState<LetturaPorzione | null>(null);
   const [conId, setConId] = useState<number | null>(null);
-  const [confronto, setConfronto] = useState<Confronto | null>(null);
+  const [confronto, setConfronto] = useState<ConfrontoPorzioni | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const carica = useCallback(async () => {
@@ -346,7 +346,7 @@ function DettaglioPorzione({ p, altre, onCambia, onElimina }: { p: Porzione; alt
   );
 }
 
-function TabellaConfronto({ c }: { c: Confronto }) {
+function TabellaConfronto({ c }: { c: ConfrontoPorzioni }) {
   return (
     <>
       {(c.a.troncato || c.b.troncato) && <p className="xs muted">Troppe voci: una lettura è tagliata.</p>}

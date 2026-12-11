@@ -454,6 +454,8 @@ def test_one_module_writes_each_table():
     """«Una funzione per tabella»: nessun altro modulo dell'app nomina i modelli dei talenti."""
     app = Path(__file__).resolve().parent.parent / "app"
     for f in app.rglob("*.py"):
+        if f.parent.name == "risposte":  # i modelli delle risposte (D530): nessuna riga del DB
+            continue
         if f.name in ("talenti.py", "models.py") and f.parent == app:
             continue
         testo = f.read_text(encoding="utf-8")

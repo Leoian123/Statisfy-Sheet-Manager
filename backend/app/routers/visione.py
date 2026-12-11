@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import visione as V
+from .. import risposte as RISP
 from ..auth import require_master
 from ..db import get_db
 
@@ -79,7 +80,7 @@ def _fai(fn, *args, **kw):
         raise HTTPException(422, str(e)) from None
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.ElencoVisioni))
 def elenco(tipo: TipoOss | None = None, id: int | None = None, dato_tipo: TipoDato | None = None,
            dato_id: int | None = None, db: Session = Depends(get_db)):
     """{visioni: [...], gradi: [...], campi: [...]}. `tipo`+`id`: di un osservatore; `dato_tipo`+`dato_id`: su un
@@ -90,13 +91,13 @@ def elenco(tipo: TipoOss | None = None, id: int | None = None, dato_tipo: TipoDa
             "campi": [c for c in V.CAMPI if c]}
 
 
-@router.get("/scelte")
+@router.get("/scelte", responses=RISP.forma(RISP.Scelte))
 def scelte(db: Session = Depends(get_db)):
     """Chi può guardare e che cosa si può rivelare, con i nomi (per la pagina «Visione» del Master)."""
     return V.scelte(db)
 
 
-@router.put("")
+@router.put("", responses=RISP.forma(RISP.Visione))
 def scrivi(data: VisioneIn, db: Session = Depends(get_db)):
     oss = _fai(V.osservatore, db, data.osservatore.tipo, data.osservatore.id)
     dat = _fai(V.dato, db, data.dato.tipo, data.dato.id)
@@ -112,7 +113,7 @@ def togli(vid: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.post("/spiega")
+@router.post("/spiega", responses=RISP.forma(RISP.VisioneSpiegaNuovoEsito))
 def spiega(data: SpiegaIn, db: Session = Depends(get_db)):
     oss = _fai(V.osservatore, db, data.osservatore.tipo, data.osservatore.id)
     dat = _fai(V.dato, db, data.dato.tipo, data.dato.id)

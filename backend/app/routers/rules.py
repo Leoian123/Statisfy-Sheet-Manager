@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .. import classi, fonti_mondo, regole, risorse, rules, statistiche, vocabolari
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..models import Character, User
@@ -12,13 +13,13 @@ from ..schemas import PreviewIn
 router = APIRouter(prefix="/api/rules", tags=["rules"])
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.RulesConfig))
 def get_rules():
     # D524: i vocabolari chiusi del motore con i loro nomi, una fonte sola (app/vocabolari.py)
     return {**rules.rules_config(), "vocabolari": vocabolari.per_client()}
 
 
-@router.post("/preview")  # calcolo non banale: solo utenti autenticati
+@router.post("/preview", responses=RISP.forma(RISP.PreviewResponse))  # calcolo non banale: solo utenti autenticati
 def preview(data: PreviewIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     if data.classe_id is not None:
         return _alla_nascita(db, data, user)

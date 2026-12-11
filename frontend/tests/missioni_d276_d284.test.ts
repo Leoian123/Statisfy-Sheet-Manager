@@ -2,7 +2,7 @@
 // la durata da scrivere per una ricompensa «finché l'origine lo mantiene» (D284), il titolo unico fra PG e PNG (D282).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { EntitaM, Finale, Offerta } from "../src/api/missioni.ts";
+import type { EntitaM, Finale, OffertaMissione } from "../src/api/missioni.ts";
 import type { TitoloDef } from "../src/api/titoli.ts";
 import { bozzaRicompensa, committentiPg, decideIo, erroreDurata } from "../src/lib/missioni.ts";
 import { motivoNonDare } from "../src/lib/titoli.ts";
@@ -18,7 +18,7 @@ test("D279: a chi il PG può mandare un report: i PG committenti dei finali che 
 });
 
 test("D278: l'offerta a un gruppo con il capogruppo la decide solo lui; senza capogruppo chi la riceve", () => {
-  const o = (decide: EntitaM | null): Pick<Offerta, "decide"> => ({ decide });
+  const o = (decide: EntitaM | null): Pick<OffertaMissione, "decide"> => ({ decide });
   assert.equal(decideIo(o(null), 3), true);
   assert.equal(decideIo(o(pg(2)), 2), true);
   assert.equal(decideIo(o(pg(2)), 3), false);

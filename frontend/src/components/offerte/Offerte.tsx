@@ -9,7 +9,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { errorText } from "../../api/client";
 import { missioniApi } from "../../api/missioni";
-import { offerteApi, type Destinatari, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
+import { offerteApi, type DestinatariOfferta, type Lato, type Offerta, type Parte, type VoceOfferta } from "../../api/offerte";
 import { oggettiApi } from "../../api/oggetti";
 import type { Character } from "../../api/types";
 import { usePolling } from "../../lib/usePolling";
@@ -89,7 +89,7 @@ function Righe({ titolo, lato, righe, scelte, setRighe, catalogo }: {
 export function Offerte({ pg, master, onCambio }: { pg?: Character; master?: boolean; onCambio?: () => void }) {
   const toast = useToast();
   const [elenco, setElenco] = useState<Offerta[] | null>(null);
-  const [dest, setDest] = useState<Destinatari | null>(null);
+  const [dest, setDest] = useState<DestinatariOfferta | null>(null);
   const [catalogo, setCatalogo] = useState<Scelta[]>([]);
   const [missioni, setMissioni] = useState<Scelta[]>([]);
   const [aperta, setAperta] = useState(false);

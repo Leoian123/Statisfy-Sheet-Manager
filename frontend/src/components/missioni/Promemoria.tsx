@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { errorText } from "../../api/client";
-import { missioniApi, orologioApi, type Avviso, type Elenco, type Missione, type ScadenzaAttraversata } from "../../api/missioni";
+import { missioniApi, orologioApi, type Avviso, type ElencoMissioni, type Missione, type ScadenzaAttraversata } from "../../api/missioni";
 import { usePolling } from "../../lib/usePolling";
 import { daChiave, ordinaAvvisi, testoOrologio } from "../../lib/missioni";
 import { DataGioco, erroreData } from "../DataGioco";
@@ -18,7 +18,7 @@ import {
 import "../../styles/missioni.css";
 
 export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void }) {
-  const [dati, setDati] = useState<Elenco | null>(null);
+  const [dati, setDati] = useState<ElencoMissioni | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const { mondo, errore: errMondo } = useMondo();
   const [aperta, setAperta] = useState<number | null>(null);

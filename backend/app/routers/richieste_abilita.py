@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from .. import decisioni
 from .. import richieste_abilita as RA
+from .. import risposte as RISP
 from ..auth import current_user
 from ..db import get_db
 from ..models import User
@@ -79,32 +80,32 @@ def _proponi(db: Session, user: User, fn, data: _In):
         return _out(tk, _names(db), _chars(db), user)
 
 
-@router.post("/evoluzione", status_code=201)
+@router.post("/evoluzione", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def evoluzione(data: EvoluzioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Propone la skill successiva di una skill che chiude un ciclo (un ramo per ciclo, D2)."""
     return _proponi(db, user, RA.proponi_evoluzione, data)
 
 
-@router.post("/variante", status_code=201)
+@router.post("/variante", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def variante(data: VarianteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Propone una variante: ciò che il personaggio aggiunge a come usa un incantesimo (o, il Master, un miracolo)."""
     return _proponi(db, user, RA.proponi_variante, data)
 
 
-@router.post("/specializzazione", status_code=201)
+@router.post("/specializzazione", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def specializzazione(data: SpecializzazioneIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Il Master apre a mano la richiesta di specializzazione di un'abilità al grado X; D448: il giocatore propone a
     parole la sua (`proposta`), anche dentro la richiesta nata da sola al X (allora risponde con quella)."""
     return _proponi(db, user, RA.proponi_specializzazione, data)
 
 
-@router.post("/miracolo", status_code=201)
+@router.post("/miracolo", status_code=201, responses=RISP.forma(RISP.Ticket, 201))
 def miracolo(data: MiracoloIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Manda la bozza di un miracolo: esiste solo quando il Master la accetta, anche modificata (D16)."""
     return _proponi(db, user, RA.proponi_miracolo, data)
 
 
-@router.get("/opzioni/{istanza_id}")
+@router.get("/opzioni/{istanza_id}", responses=RISP.forma(RISP.OpzioniRichieste))
 def opzioni(istanza_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Che cosa chi chiede può proporre per quell'abilità, e perché no; per l'evoluzione, i rami che il catalogo ha
     già. Il giocatore lo chiede solo per le abilità dei suoi PG."""
@@ -116,7 +117,7 @@ def opzioni(istanza_id: int, user: User = Depends(current_user), db: Session = D
         raise HTTPException(404, "Il personaggio non conosce questa abilità.") from None
 
 
-@router.get("/{ticket_id}/contesto")
+@router.get("/{ticket_id}/contesto", responses=RISP.forma(RISP.ContestoRichiesta))
 def contesto(ticket_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Tutto ciò che serve per decidere una richiesta sulle abilità, con i nomi accanto agli id (D13). Lo legge chi
     può leggere la richiesta: il Master, chi l'ha scritta e il proprietario del PG a cui è indirizzata."""

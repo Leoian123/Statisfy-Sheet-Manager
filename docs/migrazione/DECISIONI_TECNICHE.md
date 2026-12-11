@@ -2205,6 +2205,39 @@ codice, come seme provvisorio (D26).
 
 ---
 
+## D530 — Il contratto fra server e frontend: modelli di risposta e tipi generati
+
+Realizza il tema T4 (D523, D526; [A001](../artefatti/A001_mappa_strutture_dati.md)). Le risposte non cambiano, salvo i
+due difetti in fondo.
+
+- **Che cosa manda una rotta** lo dice un modello in `backend/app/risposte`, un modulo per dominio. La rotta lo
+  dichiara con `responses=RISP.forma(Modello)`. I vocabolari chiusi sono quelli del motore, importati.
+- **A run time i modelli non fanno nulla.** `response_model` è escluso: toglierebbe i campi non dichiarati, cambierebbe
+  i numeri, rallenterebbe le rotte più usate, e un modello sbagliato diventerebbe un errore al tavolo. Il costo è solo
+  circa mezzo secondo all'avvio. I modelli sono severi, e il confronto si fa
+  **nei test**: `tests/contratto.py` legge ogni risposta JSON di tutta la suite e fallisce per un campo in più, uno in
+  meno o un tipo diverso. Una risposta che nessun test chiede non è verificata.
+- **I tipi del frontend nascono da lì**: `scripts/openapi_json.py` scrive `frontend/openapi.json`, `npm run tipi` (con
+  `openapi-typescript`) scrive `frontend/src/api/generated/tipi.ts`, e i tipi di `frontend/src/api` sono nomi per
+  `Risposte["…"]`. Due test falliscono se uno dei due file resta indietro. Una chiave che può mancare è `forse()` nel
+  modello e `campo?:` nel tipo; `null` è un valore.
+- **Una rotta nuova dichiara la sua risposta**: un test elenca le sole che non lo fanno, con il motivo (le routine, che
+  non hanno una pagina; l'editor generico delle voci; import ed export del catalogo).
+- **Restano a mano nel frontend**: i corpi delle richieste, la bozza della Forgia e i suoi calcoli (`Draft`,
+  `Computed`: la forma dipende dal tipo di voce) e qualche tipo composto dal client.
+- **Un nome, una forma**: i tipi del frontend che si chiamavano allo stesso modo per cose diverse (StatusDef,
+  CategoriaCorpo, Misura, Membro, TipoDato, Bozza…) hanno nomi diversi, e quelli identici sono uno solo.
+- **I corpi delle modifiche** presi come `dict` sono modelli Pydantic dove il comportamento resta identico
+  (`errors.inviati`: valgono i soli campi scritti, anche quelli scritti null). Restano `dict` la modifica di un PG (i
+  messaggi sui campi vietati o tolti vengono prima della validazione) e la creazione generica di una voce (i campi
+  dipendono dal tipo).
+- **Campi tolti** perché nessuno li leggeva: `library_skills` e `creature_mult` dalle risposte della Forgia e delle
+  regole.
+- **Difetti trovati e corretti**: la chiusura di una missione mandava come `nuova` la riga del database della missione
+  successiva; il dettaglio di un regno mandava un campo interno (`_possedimenti`).
+
+---
+
 ## Processo
 
 Decisioni su come si lavora. Il `CLAUDE.md` le riassume in una riga ciascuna con l'ID.

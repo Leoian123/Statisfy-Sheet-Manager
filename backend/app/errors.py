@@ -2,7 +2,7 @@
 import re
 
 from fastapi import HTTPException
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 _MSG = {
     "missing": "campo obbligatorio mancante",
@@ -73,3 +73,8 @@ def validate(model, data):
         return model.model_validate(data)
     except ValidationError as exc:
         raise HTTPException(422, message(exc.errors()))
+
+
+def inviati(data: BaseModel) -> dict:
+    """I soli campi scritti nel corpo di una modifica, anche quelli scritti null: un campo assente resta com'è."""
+    return {k: v for k, v in data.model_dump().items() if k in data.model_fields_set}

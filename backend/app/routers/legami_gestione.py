@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from .. import tipi_legame as TL
+from .. import risposte as RISP
 from ..auth import current_user, require_master
 from ..db import get_db
 from ..models import Legame, User
@@ -70,12 +71,12 @@ def stato(ctx: Ctx) -> dict:
     }
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.Impostazioni))
 def leggi(db: Session = Depends(get_db)):
     return stato(Ctx(db))
 
 
-@router.post("/tipi", status_code=201)
+@router.post("/tipi", status_code=201, responses=RISP.forma(RISP.Impostazioni, 201))
 @in_fila
 def nuovo_tipo(data: TipoIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     _fai(TL.crea, db, data.nome, data.tono, creata_da=user.id)
@@ -83,7 +84,7 @@ def nuovo_tipo(data: TipoIn, user: User = Depends(current_user), db: Session = D
     return stato(Ctx(db))
 
 
-@router.patch("/tipi/{tipo_id}")
+@router.patch("/tipi/{tipo_id}", responses=RISP.forma(RISP.Impostazioni))
 @in_fila
 def modifica_tipo(tipo_id: TipoId, data: TipoPatch, db: Session = Depends(get_db)):
     _fai(TL.modifica, db, tipo_id, nome=data.nome, tono=data.tono, archiviata=data.archiviata, sposta=data.sposta)
@@ -91,7 +92,7 @@ def modifica_tipo(tipo_id: TipoId, data: TipoPatch, db: Session = Depends(get_db
     return stato(Ctx(db))
 
 
-@router.delete("/tipi/{tipo_id}")
+@router.delete("/tipi/{tipo_id}", responses=RISP.forma(RISP.Impostazioni))
 @in_fila
 def elimina_tipo(tipo_id: TipoId, sposta_in: TipoId | None = Query(None), db: Session = Depends(get_db)):
     """Toglie un tipo dalla mappa: la voce si archivia (le voci del catalogo non si cancellano). Se è in uso serve

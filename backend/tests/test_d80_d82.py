@@ -192,6 +192,8 @@ def test_one_module_writes_the_grants_and_no_source_carries_modifiers():
     `modificatore`."""
     app = Path(__file__).resolve().parent.parent / "app"
     for f in app.rglob("*.py"):
+        if f.parent.name == "risposte":  # i modelli delle risposte (D530): nessuna riga del DB
+            continue
         testo = f.read_text(encoding="utf-8")
         if f.name not in ("concessioni.py", "models.py"):
             assert "Concessione(" not in testo and "select(Concessione" not in testo, f.name

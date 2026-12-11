@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from .. import creature, gruppi
 from .. import status_istanze as SI
+from .. import risposte as RISP
 from ..accesso import vede
 from ..auth import current_user, require_master
 from ..db import get_db
@@ -88,13 +89,13 @@ def _elenco(db: Session, **extra) -> dict:
                           "creatura": [{"id": e.id, "nome": creature.nome_di(e)} for e in es]}}
 
 
-@router.get("", dependencies=[Depends(require_master)])
+@router.get("", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Gruppi))
 def elenco(db: Session = Depends(get_db)):
     """I gruppi e i portatori fra cui sceglierne i membri."""
     return _elenco(db)
 
 
-@router.post("", status_code=201, dependencies=[Depends(require_master)])
+@router.post("", status_code=201, dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Gruppi, 201))
 def crea(data: GruppoIn, db: Session = Depends(get_db)):
     """Un gruppo nuovo. `spostati` = chi era in un altro gruppo e vi è passato."""
     try:
@@ -105,7 +106,7 @@ def crea(data: GruppoIn, db: Session = Depends(get_db)):
     return _elenco(db, id=g.voce_id, spostati=spostati, tempo=[])
 
 
-@router.patch("/{gid}", dependencies=[Depends(require_master)])
+@router.patch("/{gid}", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Gruppi))
 def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
     """Nome, membri, capogruppo. `spostati` = chi è passato da un altro gruppo; `tempo` = gli avvisi di D480 (chi
     entra avanti rispetto al presente del gruppo resta dov'è e decide il Master; chi è indietro lo ha raggiunto):
@@ -127,7 +128,7 @@ def modifica(gid: int, data: GruppoModifica, db: Session = Depends(get_db)):
     return _elenco(db, id=g.voce_id, spostati=spostati, tempo=avvisi)
 
 
-@router.post("/{gid}/sciogli", dependencies=[Depends(require_master)])
+@router.post("/{gid}/sciogli", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Gruppi))
 def sciogli(gid: int, db: Session = Depends(get_db)):
     """D359: sciogliere un gruppo lo archivia (la storia e i membri di allora restano)."""
     try:
@@ -138,7 +139,7 @@ def sciogli(gid: int, db: Session = Depends(get_db)):
     return _elenco(db)
 
 
-@router.post("/{gid}/allinea", dependencies=[Depends(require_master)])
+@router.post("/{gid}/allinea", dependencies=[Depends(require_master)], responses=RISP.forma(RISP.Gruppi))
 def allinea(gid: int, db: Session = Depends(get_db)):
     """Le passive «sempre» dei membri tengono di nuovo sui compagni i loro status mantenuti. `arrivati` =
     [{portatore, nome}] di ciò che è arrivato."""
@@ -147,7 +148,7 @@ def allinea(gid: int, db: Session = Depends(get_db)):
     return _elenco(db, arrivati=arrivati)
 
 
-@router.post("/mantenuti/smetti")
+@router.post("/mantenuti/smetti", responses=RISP.forma(RISP.GruppiMantenutiSmettiNuovoEsito))
 def smetti(data: SmettiIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Chi mantiene degli status smette di mantenerli (D124): si tolgono da tutti, con `rimuovi`. Il giocatore lo fa
     solo per il proprio PG. Ritorna {tolti: [{id, nome, portatore}]}."""

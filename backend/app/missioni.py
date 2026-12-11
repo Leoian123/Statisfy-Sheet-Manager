@@ -1720,9 +1720,9 @@ def chiudi(db: Session, p: MissionePartecipazione, dati: ChiusuraIn) -> dict:
                        ": aprila tu."))
     successiva = None
     if f.apre_missione_id is not None:
-        nuova = db.get(Missione, f.apre_missione_id)
-        successiva = {"id": nuova.id, "titolo": nuova.titolo}
-        note.append(f"È pronta la missione successiva «{nuova.titolo}»: aprila tu (D259), anche dopo averla "
+        seguente = db.get(Missione, f.apre_missione_id)
+        successiva = {"id": seguente.id, "titolo": seguente.titolo}
+        note.append(f"È pronta la missione successiva «{seguente.titolo}»: aprila tu (D259), anche dopo averla "
                     "ritoccata.")
     return {"note": note, "consegne": consegne, "reputazione": reputazione, "successiva": successiva, "exp": exp,
             "nuova": nuova}

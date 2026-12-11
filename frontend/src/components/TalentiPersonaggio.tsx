@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import type { RaritaDef } from "../api/catalogo";
 import { errorText } from "../api/client";
-import { talentiApi, type EsitoTalento, type TalentoDef, type TalentoPosseduto, type TipoPortatore } from "../api/talenti";
+import { talentiApi, type EsitoTalento, type TalentoDef, type TalentoPosseduto, type TipoPossessoreTalento } from "../api/talenti";
 import type { Character } from "../api/types";
 import { useAppData } from "../auth/AppData";
 import { rarityKey } from "../lib/format";
@@ -51,7 +51,7 @@ export function TalentiPng({ id, nome }: { id: number; nome: string }) {
 }
 
 export function TalentiPortatore({ tipo, id, nome, talenti, master, onEsito }: {
-  tipo: TipoPortatore; id: number; nome: string; talenti: TalentoPosseduto[]; master: boolean; onEsito: (r: EsitoTalento) => void;
+  tipo: TipoPossessoreTalento; id: number; nome: string; talenti: TalentoPosseduto[]; master: boolean; onEsito: (r: EsitoTalento) => void;
 }) {
   const toast = useToast();
   const { busy, error, run } = useBusy();

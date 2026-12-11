@@ -8,7 +8,7 @@
    Righe compatte, dettaglio passando sopra; gli elenchi scorrono dentro il loro pannello. */
 import { useEffect, useMemo, useState } from "react";
 import { errorText } from "../api/client";
-import { abilitaApi, type AbilitaDef, type Catalogo, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
+import { abilitaApi, type AbilitaDef, type CatalogoAbilita, type CategoriaSkill, type TipoAbilita } from "../api/abilita";
 import { AvvisiCondizione, CampoValeUsando, nomeCondizione } from "../components/AbilitaPassiva";
 import { DatiComportamento, EffettiSuStatus } from "../components/DatiComportamento";
 import { datiRichiesti, unSolo, erroreDati, erroreSuStatus, simile } from "../lib/datiComportamento";
@@ -27,10 +27,10 @@ import { voceDaRicerca } from "../lib/daCompletare";
 import { useBusy } from "../lib/useCharacter";
 import "../styles/abilita.css";
 
-type Fai = (fn: () => Promise<Catalogo>) => Promise<Catalogo | undefined>;
+type Fai = (fn: () => Promise<CatalogoAbilita>) => Promise<CatalogoAbilita | undefined>;
 
 export function Abilita() {
-  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [cat, setCat] = useState<CatalogoAbilita | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
   const [scelta, setScelta] = useState<number | "nuova" | null>(() => voceDaRicerca(window.location.search));  // D360: da «Da completare»
@@ -124,7 +124,7 @@ export function Abilita() {
 }
 
 function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile: creaSimile }: {
-  cat: Catalogo; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
+  cat: CatalogoAbilita; abilita: AbilitaDef | null; busy: boolean; errore: string | null; fai: Fai; chiudi: () => void; creata: (id: number) => void;
   /** D121: l'abilità da cui parte una nuova («Crea una simile»): stessi comportamenti, dato, righe ed effetti */
   base?: AbilitaDef | null; simile?: (id: number) => void;
 }) {
@@ -333,7 +333,7 @@ function Scheda({ cat, abilita, base, busy, errore, fai, chiudi, creata, simile:
   );
 }
 
-function Categorie({ cat, busy, fai, errore }: { cat: Catalogo; busy: boolean; fai: Fai; errore: string | null }) {
+function Categorie({ cat, busy, fai, errore }: { cat: CatalogoAbilita; busy: boolean; fai: Fai; errore: string | null }) {
   const [nome, setNome] = useState("");
   async function aggiungi(e: React.FormEvent) {
     e.preventDefault();

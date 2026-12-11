@@ -1,11 +1,9 @@
 /* D68: il Bestiario propone livello e rarità a una riga di creature di un incontro (scontro al volo, scontro in
    corso, incontro della Forgia). Qui c'è solo ciò che serve a riempire i campi mentre il Master scrive: il server
    rifà lo stesso lavoro quando i campi mancano (app/creature.py, `riga_incontro`) ed è lui che decide. */
+import type { Risposte } from "../api/generated/tipi";
 
-/** Ciò che una specie propone: `rarita` è la chiave della scala. Vuoto = la specie non propone nulla per quel campo. */
-export interface SpecieProposta {
-  id: number; nome: string; alias: string[]; livello_base: number | null; rarita: string | null; rarita_nome: string;
-}
+export type SpecieProposta = Risposte["SpecieProposta"];
 
 /** I campi di una riga che il Bestiario tocca. `creatura_id` = la specie; `rarity` = la chiave della rarità. */
 export interface RigaCreatura { name: string; level: number; rarity: string; creatura_id?: number | null }

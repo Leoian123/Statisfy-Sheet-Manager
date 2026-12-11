@@ -1,18 +1,16 @@
 // API delle Richieste al Master (/api/tickets): proposte di funzioni e contenuti, domande sul regolamento.
+import type { Risposte } from "./generated/tipi";
 import { request } from "./client";
 import type { Draft, ForgeMeta, ForgePreview } from "./forge";
 
-/** Tipi che un giocatore apre. "evoluzione" e "comunicazione" sono le richieste del vecchio flusso delle skill
- *  (prima del passo 7d): non ne nascono più, quelle rimaste si leggono e si chiudono come le altre. */
-export type PlayerTicketKind = "funzione" | "contenuto" | "regola";
-/** "decisione": richiesta di decisione (passo 2, D13): si chiude solo con l'esito, accettata, modificata o rifiutata. */
-export type TicketKind = PlayerTicketKind | "incanto" | "evoluzione" | "comunicazione" | "decisione";
-export type DecisioneTipo = "combinazione_status" | "evoluzione" | "variante" | "specializzazione" | "voce_catalogo" | "miracolo" | "class_up" | "incantesimo" | "missione" | "evento" | "routine" | "ramo";
-export type EsitoDecisione = "accettata" | "accettata_modificata" | "rifiutata";
-export type TicketStatus = "aperta" | "in_esame" | "risolta" | "respinta" | "ritirata";
+export type PlayerTicketKind = Risposte["PlayerTicketKind"];
+export type TicketKind = Risposte["TicketKind"];
+export type DecisioneTipo = Risposte["DecisioneTipo"];
+export type EsitoDecisione = Risposte["EsitoDecisione"];
+export type TicketStatus = Risposte["TicketStatus"];
 export const KIND_LABELS: Record<TicketKind, string> = {
   funzione: "Nuova funzione", contenuto: "Nuovo contenuto", regola: "Domanda sul regolamento", incanto: "Incantesimo da approvare",
-  evoluzione: "Evoluzione di una skill", comunicazione: "Dal Master", decisione: "Decisione da prendere",
+  evoluzione: "Evoluzione di una skill", comunicazione: "Dal Master", decisione: "Decisione da prendere", avviso: "Avviso",
 };
 export const DECISIONE_LABELS: Record<DecisioneTipo, string> = {
   combinazione_status: "Combinazione di status", evoluzione: "Evoluzione di una skill", variante: "Variante",
@@ -29,49 +27,8 @@ export const STATUS_LABELS: Record<TicketStatus, string> = {
 export const ACTIVE_STATUSES: TicketStatus[] = ["aperta", "in_esame"];
 export const CLOSED_STATUSES: TicketStatus[] = ["risolta", "respinta", "ritirata"];
 
-export interface TicketMessage { by: number; by_name: string; role: "master" | "player"; text: string; at: string }
-export interface Ticket {
-  id: number;
-  author_id: number;
-  author_name: string;
-  mine: boolean;
-  char_id: number | null;
-  char_name: string | null;
-  kind: TicketKind;
-  title: string;
-  /** Testo semplice: va mostrato come testo (mai come HTML). */
-  body: string;
-  status: TicketStatus;
-  /** Risposta o decisione del Master. */
-  answer: string;
-  messages: TicketMessage[];
-  /** Questione delle regole creata da questa domanda (Area Master), se promossa. */
-  issue_id: number | null;
-  /** Vero per l'autore quando il Master ha risposto/cambiato stato e lui non l'ha ancora aperta. */
-  unread: boolean;
-  /** Comunicazione del Master: a chi è indirizzata (to_me = a chi la sta leggendo). */
-  recipient_id?: number | null;
-  recipient_name?: string | null;
-  to_me?: boolean;
-  /** Dati di sistema. Per gli incantesimi leggerli con incantoMeta(t). */
-  meta?: Record<string, unknown> | null;
-  created_at: string;
-  updated_at: string;
-  closed_at: string | null;
-  archived_at: string | null;
-  /** Quando andrà in archivio (solo per le chiuse non ancora archiviate). */
-  archive_at: string | null;
-  version: number;
-  /** Richieste di decisione: tipo, chi propone, contenuto (con soli id), esito e chi ha deciso. */
-  decisione_tipo?: DecisioneTipo | null;
-  autore_tipo?: "giocatore" | "master" | "sistema" | "modello" | null;
-  contenuto?: Record<string, unknown> | null;
-  contenuto_versione?: number | null;
-  esito?: { esito: EsitoDecisione; contenuto: Record<string, unknown> | null; risultato: unknown; motivazione: string } | null;
-  deciso_da?: number | null;
-  deciso_da_name?: string | null;
-  deciso_at?: string | null;
-}
+export type TicketMessage = Risposte["TicketMessage"];
+export type Ticket = Risposte["Ticket"];
 /** Richiesta di incantesimo: bozza del wizard della Forgia e riepilogo calcolato dal server all'invio. */
 export type MagicKind = "spells" | "miracles";
 /** `info` = il grado del PG nelle sfere a confronto con il livello di lancio: solo informazione (D30). */
@@ -81,12 +38,7 @@ export function incantoMeta(t: Ticket): IncantoMeta | null {
   const m = t.meta as unknown as IncantoMeta | null | undefined;
   return t.kind === "incanto" && m && typeof m === "object" && "draft" in m ? m : null;
 }
-export interface TicketList {
-  total: number;
-  counts: Record<TicketStatus | "archivio", number>;
-  archive_days: number;
-  items: Ticket[];
-}
+export type TicketList = Risposte["TicketList"];
 export interface TicketQuery { scope?: "attive" | "archivio"; status?: TicketStatus; kind?: TicketKind; q?: string; limit?: number; offset?: number }
 export interface TicketPatch { version?: number; status?: TicketStatus; answer?: string; title?: string; body?: string; promote_issue?: boolean }
 
@@ -110,7 +62,7 @@ async function changed<T>(p: Promise<T>): Promise<T> {
 }
 
 export const ticketsApi = {
-  summary: () => request<{ count: number }>("GET", "/tickets/summary"),
+  summary: () => request<Risposte["TicketsSummaryEsito"]>("GET", "/tickets/summary"),
   list: (q: TicketQuery = {}) => request<TicketList>("GET", `/tickets${qs({ ...q })}`),
   /** Aprirla come autore la segna come letta. */
   get: (n: number) => changed(request<Ticket>("GET", `/tickets/${id(n)}`)),
@@ -127,5 +79,5 @@ export const ticketsApi = {
   incantoMeta: () => request<ForgeMeta>("GET", "/tickets/incanti/meta"),
   incantoPreview: (kind: MagicKind, draft: Draft) => request<ForgePreview>("POST", "/tickets/incanti/preview", { kind, draft }),
   incantoCreate: (kind: MagicKind, draft: Draft, note: string) => changed(request<Ticket>("POST", "/tickets/incanti", { kind, draft, note })),
-  rotate: () => changed(request<{ archived: number; archive_days: number }>("POST", "/tickets/rotate")),
+  rotate: () => changed(request<Risposte["TicketsRotateNuovoEsito"]>("POST", "/tickets/rotate")),
 };

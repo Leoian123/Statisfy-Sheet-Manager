@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from .. import novita as NV
+from .. import risposte as RISP
 from ..accesso import pg_visibile
 from ..auth import current_user
 from ..db import get_db
@@ -39,7 +40,7 @@ def _adesso(db: Session, user: User, pg_id: int) -> dict:
     return NV.istantanea(scheda, missioni_del_pg(pg_id=c.id, user=user, db=db))
 
 
-@router.get("")
+@router.get("", responses=RISP.forma(RISP.NovitaRisposta))
 def leggi(pg_id: int, assorbi: bool = False, user: User = Depends(current_user), db: Session = Depends(get_db)):
     from .. import presenti  # D504: l'ora del mondo della novità è il presente del PG (D468)
     adesso = _adesso(db, user, pg_id)
@@ -55,7 +56,7 @@ class LetteIn(BaseModel):
     fino_a: int | None = None
 
 
-@router.post("/lette")
+@router.post("/lette", responses=RISP.forma(RISP.NovitaLetteNuovoEsito))
 def lette(data: LetteIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     pg_visibile(db, user, data.pg_id)
     NV.segna_lette(db, user.id, data.pg_id, data.fino_a)

@@ -46,6 +46,9 @@ from app.auth import login_limiter  # noqa: E402
 from app.db import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.seed import reset  # noqa: E402
+from contratto import Contratto  # noqa: E402
+
+app.add_middleware(Contratto)  # D530: ogni risposta si confronta con il modello della sua rotta
 
 assert config.DATABASE_URL == os.environ["STATISFY_DB_URL"] and str(engine.url.database) == _DB.as_posix(), \
     "i test devono usare solo il DB temporaneo"

@@ -23,9 +23,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorText } from "../api/client";
-import { abilitaApi, type AbilitaDef, type Catalogo, type TipoAbilita } from "../api/abilita";
+import { abilitaApi, type AbilitaDef, type CatalogoAbilita, type TipoAbilita } from "../api/abilita";
 import type { Mech, MechVocabulary } from "../api/mech";
-import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type BacklashUso, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPortatore, type UsoAbilita } from "../api/pgAbilita";
+import { insightApi, pgAbilitaApi, type AbilitaConosciuta, type BacklashUso, type Conosciute, type Insight, type Particolarita, type Specializza, type TipoPossessore, type UsoAbilita } from "../api/pgAbilita";
 import { FILTRO_VUOTO, tipoBreve, TIPO_CHIP, corpoNuova, dettaglio, filtra, moduloDaChiusura, problema, sotto, type Filtro, type Modulo } from "../lib/abilita";
 import {
   aggiungeQualcosa, aggiuntaComeMech, alGradoX, dettaglioConosciuta, discendenti, eConcessa, eDaSpecializzazione, gradoNodo, haSpecializzazioni, haVarianti,
@@ -33,7 +33,7 @@ import {
   maturaProgresso, nomeIstanza, progresso, proposte, provenienza, ramiApribili, rigaGrado, rigaParticolarita, romano, soloAggiunta, sottoRiga, testoAgito,
   sceltaInsight, testoAvanzamento, testoConcesso, testoInsight, testoParticolarita, testoPotenza, testoQuandoVale, testoSepara,
 } from "../lib/pgAbilita";
-import { erroreBozze, righeDa, testoModificatori, type Bozza } from "../lib/modificatori";
+import { erroreBozze, righeDa, testoModificatori, type BozzaModificatore } from "../lib/modificatori";
 import { erroreDati, erroreSuStatus } from "../lib/datiComportamento";
 import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
@@ -47,7 +47,7 @@ import "../styles/pg-abilita.css";
 import { conferma } from "../lib/conferma";
 
 interface Props {
-  tipo: TipoPortatore;
+  tipo: TipoPossessore;
   id: number;
   nome: string;
   lista: AbilitaConosciuta[];
@@ -72,7 +72,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
   const [edit, setEdit] = useState<number | null>(null);
   const [gr, setGr] = useState({ grado: "1", pct: "0", cicli: "0" });
   const [punti, setPunti] = useState("");
-  const [cat, setCat] = useState<Catalogo | null>(null);
+  const [cat, setCat] = useState<CatalogoAbilita | null>(null);
   /** il pannello «dai un'abilità»: aperto dal catalogo intero, oppure sui rami di un nodo */
   const [dai, setDai] = useState<{ ramoDi: AbilitaConosciuta | null } | null>(null);
   const [scrivi, setScrivi] = useState<Scrivi | null>(null);
@@ -85,7 +85,7 @@ export function AbilitaPersonaggio({ tipo, id, nome, lista, master, onChange, ma
     if (r) onChange(r.abilita);
     return r;
   };
-  async function catalogo(): Promise<Catalogo | null> {
+  async function catalogo(): Promise<CatalogoAbilita | null> {
     if (cat) return cat;
     const r = await run(() => abilitaApi.catalogo());
     if (r) setCat(r);
@@ -458,7 +458,7 @@ export function AbilitaPng({ id, nome }: { id: number; nome: string }) {
 
 /* ---------- Dare un'abilità del catalogo (o aprire un ramo) ---------- */
 function Dai({ cat, lista, ramoDi, nome, busy, chiudi, onDai }: {
-  cat: Catalogo; lista: AbilitaConosciuta[]; ramoDi: AbilitaConosciuta | null; nome: string; busy: boolean; chiudi: () => void;
+  cat: CatalogoAbilita; lista: AbilitaConosciuta[]; ramoDi: AbilitaConosciuta | null; nome: string; busy: boolean; chiudi: () => void;
   onDai: (def: AbilitaDef, grado: number, pct: number) => void;
 }) {
   const [filtro, setFiltro] = useState<Filtro>(FILTRO_VUOTO);
@@ -577,7 +577,7 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
 
 /* ---------- Chiudere un ciclo (D112): la specializzazione concede un'abilità, scelta dal catalogo o creata qui ---------- */
 function ChiudiCiclo({ a, cat, nome, busy, errore, chiudi, onSalva }: {
-  a: AbilitaConosciuta; cat: Catalogo; nome: string; busy: boolean; errore: string | null; chiudi: () => void;
+  a: AbilitaConosciuta; cat: CatalogoAbilita; nome: string; busy: boolean; errore: string | null; chiudi: () => void;
   /** `concessa` = il nome dell'abilità, per dirlo a chi ha salvato */
   onSalva: (corpo: Specializza, concessa: string) => void;
 }) {
@@ -586,7 +586,7 @@ function ChiudiCiclo({ a, cat, nome, busy, errore, chiudi, onSalva }: {
   const [abilitaId, setAbilitaId] = useState<number | null>(null);
   // creandola qui «Vale usando» è già sull'abilità del ciclo che si chiude: un aiuto, che si cambia e si toglie
   const [m, setM] = useState<Modulo>(() => moduloDaChiusura(a.abilita_id));
-  const [mods, setMods] = useState<Bozza[]>([]);
+  const [mods, setMods] = useState<BozzaModificatore[]>([]);
   const [flags, setFlags] = useState<string[]>([]);
   const [dio, setDio] = useState("");
   useEffect(() => {

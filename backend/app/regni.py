@@ -711,7 +711,7 @@ def dettaglio(db: Session, rid) -> dict:
     return {**regno_api(db, r),
             "possedimenti": _possedimenti_api(db, list(db.scalars(
                 select(Possedimento).where(Possedimento.regno_id == r.voce_id).order_by(Possedimento.nome)))),
-            "dominio": dominio(db, "regno", r.voce_id),
+            "dominio": dominio_api(db, "regno", r.voce_id),
             "vassallaggi": vassallaggi_di(db, "regno", r.voce_id),
             "inneschi": [inneschi.api(db, i) for i in inneschi.elenco(db, regno_id=r.voce_id)],
             "storia": storia(db, regno_id=r.voce_id)}
