@@ -105,6 +105,9 @@ def test_un_esemplare_ha_classe_titolo_talento_devozione_e_statistiche(client, m
     assert client.post("/api/titoli/creatura/999999", json={"titolo_id": tid}, headers=master).status_code == 404
     out = _ok(client.post(f"/api/titoli/{chi}", json={"titolo_id": tid}, headers=master), 201)
     assert [t["nome"] for t in out["creatura"]["titoli"]] == ["Capobranco"]
+    letto = _ok(client.get(f"/api/famigli/fonti/{eid}", headers=master))["creatura"]
+    assert [t["nome"] for t in letto["titoli"]] == ["Capobranco"]
+    assert client.get(f"/api/famigli/fonti/{eid}", headers=p1).status_code == 403
     out = _ok(client.post(f"/api/classi/{chi}", json={"classe_id": id_classe("Guerriero")}, headers=master), 201)
     # il livello della classe è quello a cui l'ha ottenuta (D18): il suo
     assert [(k["nome"], k["livello_ottenuta"]) for k in out["creatura"]["classi"]] == [("Guerriero", 4)]
@@ -232,6 +235,9 @@ def test_revisione_0132_avanti_indietro_avanti(client, master):
         db.commit()
     talento(client, master, "Fiuto")
     assert _prepara_righe() > 60
+    engine.dispose()
+    with engine.connect() as conn:  # le righe com'erano alla 0132
+        command.downgrade(_config(conn), "0132")
     prima = _righe()
     # ciò che lo schema di prima non sa scrivere: ogni colonna che l'esemplare (o il PNG) non aveva
     def resta(nome, riga):
@@ -257,8 +263,12 @@ def test_revisione_0132_avanti_indietro_avanti(client, master):
             assert len(indietro[nome]) == len(attese), nome
     persi = {n for n in R.TABELLE if len(indietro[n]) < len(prima[n])}
     assert persi >= {"pg_classe", "pg_titolo", "pg_talento", "devozione", "pg_statistica", "offerta"}
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0131"
+    engine.dispose()
+    with engine.connect() as conn:
+        command.upgrade(_config(conn), "0132")
     assert _righe() == indietro
+    engine.dispose()
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0132"
     assert verifica(engine) == []
     with SessionLocal() as db:  # gli id restano quelli, ognuno ha il suo portatore
         assert db.get(CreaturaIstanza, eid).portatore_id and db.get(Character, KELVIN).portatore_id

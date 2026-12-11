@@ -12,9 +12,10 @@ PNG e persone scritte a mano.
   (routers/segreti.py), solo Master. Qui la mappa li mostra a chi li conosce.
 - Il Master collega una persona scritta da un giocatore a un PNG dell'archivio (o ne crea uno al volo): per il Master
   diventa quel PNG, il giocatore continua a vederla come nodo a sé con il nome che le ha dato (nulla trapela).
-- Ogni utente può ridisporre i nodi: la disposizione è salvata per lui e per quella vista (MappaDisposizione).
+- Ogni utente può ridisporre i nodi: la disposizione è salvata per lui e per quella mappa (MappaDisposizione).
 
-Un nodo sparito (PG eliminato, persona cancellata) toglie dalla vista i legami che lo toccano."""
+Un nodo sparito (PG eliminato, persona cancellata) si porta via i legami che lo toccano: ogni capo è una chiave esterna
+(app/estremi.py)."""
 import functools
 import hashlib
 import math
@@ -25,18 +26,18 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from .. import accesso, classi
+from .. import accesso, classi, estremi
 from .. import tipi_legame as TL
 from .. import regni as RG
 from .. import visione as V
 from .. import risposte as RISP
 from ..auth import current_user
 from ..db import get_db
-from ..models import (Character, Legame, Possedimento, Regno, Voce, MappaDisposizione, MappaPersona, Npc, SegretoLegame, User,
-                      Visione)
+from ..models import (Character, CreaturaIstanza, Legame, Possedimento, Regno, Voce, MappaDisposizione, MappaPersona,
+                      MappaPosizione, Npc, SegretoLegame, User, Visione)
 from .journal import _clean_text
 
 router = APIRouter(prefix="/api/legami", tags=["legami"])
@@ -65,7 +66,6 @@ def in_fila(f):
     return g
 
 
-_KEY = re.compile(r"^(pg|png|per|org|pos):([1-9][0-9]{0,9})$", re.ASCII)   # solo cifre ASCII: «per:1٠» non è «per:10»
 _VISTA = re.compile(r"^(master|come:[1-9][0-9]{0,9}|pg:[1-9][0-9]{0,9})$", re.ASCII)
 
 
@@ -196,6 +196,7 @@ class Ctx:
         # D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame
         self.org = {r.voce_id: r for r in db.scalars(select(Regno)).unique()}
         self.pos = {p.id: p for p in db.scalars(select(Possedimento))}
+        self.ese = {e.id: e for e in db.scalars(select(CreaturaIstanza))}  # D522: anche un esemplare
         self._ignoti: dict[int, dict[int, str]] = {}
         self._nomi: dict = {}
         self.legami = list(db.scalars(select(Legame).order_by(Legame.id)))
@@ -252,11 +253,11 @@ class Ctx:
         self._lettori.clear()
 
     def esiste(self, key: str) -> bool:
-        m = _KEY.match(key or "")
-        if not m:
+        letto = estremi.leggi(key)
+        if letto is None:
             return False
-        t, i = m.group(1), int(m.group(2))
-        return i in {"pg": self.pg, "png": self.png, "per": self.per, "org": self.org, "pos": self.pos}[t]
+        t, i = letto
+        return i in {"pg": self.pg, "png": self.png, "ese": self.ese, "per": self.per, "org": self.org, "pos": self.pos}[t]
 
     def canon(self, key: str, viewer: int | None) -> str:
         """Persona collegata a un PNG → quel PNG, ma solo per il Master. Il giocatore continua a vedere la sua
@@ -277,14 +278,8 @@ def sa_segreto(ctx: Ctx, s: SegretoLegame, viewer: int | None) -> bool:
     return viewer is None or ctx.lettore(viewer).conosce(s)
 
 
-def attivi(ctx: Ctx) -> list[Legame]:
-    return [l for l in ctx.legami if ctx.esiste(l.da) and ctx.esiste(l.a)
-            and (l.char_id is None or l.char_id in ctx.pg)]
-
-
 def visibili(ctx: Ctx, viewer: int | None) -> list[Legame]:
-    tutti = attivi(ctx)
-    return tutti if viewer is None else [l for l in tutti if _vede(ctx, l, viewer)]
+    return list(ctx.legami) if viewer is None else [l for l in ctx.legami if _vede(ctx, l, viewer)]
 
 
 def png_noti(ctx: Ctx, viewer: int, tipo: str = "png") -> set[int]:
@@ -328,6 +323,11 @@ def nodo(ctx: Ctx, key: str, viewer: int | None) -> dict:
             x for x in (ctx.tipo_nome(r.tipo_id), "archiviata" if archiviata and viewer is None else "") if x)
         return {"key": key, "tipo": "org", "id": i, "nome": RG.SEGNAPOSTO if ignoto else r.voce.nome, "sotto": sotto,
                 "mio": False, "morto": archiviata and viewer is None}
+    if t == "ese":
+        e = ctx.ese[i]
+        specie = e.creatura.voce.nome
+        return {"key": key, "tipo": "ese", "id": i, "nome": e.name, "sotto": specie if e.name != specie else "",
+                "mio": False, "morto": viewer is None and not e.viva}
     if t == "pos":
         p = ctx.pos[i]
         return {"key": key, "tipo": "pos", "id": i, "nome": p.nome, "sotto": ctx.tipo_nome(p.tipo_id), "mio": False,
@@ -368,6 +368,12 @@ def legame_out(ctx: Ctx, l: Legame, viewer: int | None, user: User) -> dict:
     return out
 
 
+def disposizione(db: Session, user: User, pg_id: int | None) -> MappaDisposizione | None:
+    """Come l'utente ha ridisposto la mappa di quel PG (None: quella intera del Master)."""
+    return db.scalar(select(MappaDisposizione).where(MappaDisposizione.user_id == user.id,
+                                                     MappaDisposizione.char_id == pg_id))
+
+
 def chiave_vista(viewer: int | None, anteprima: bool) -> str:
     return "master" if viewer is None else (f"come:{viewer}" if anteprima else f"pg:{viewer}")
 
@@ -399,19 +405,22 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
     nodi = [nodo(ctx, k, viewer) for k in keys]
     if viewer is None:
         scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in ctx.png] + \
+                 [f"ese:{i}" for i, e in ctx.ese.items() if e.viva] + \
                  [f"per:{p.id}" for p in ctx.per.values() if p.npc_id not in ctx.png] + \
                  [f"org:{i}" for i, r in ctx.org.items() if r.voce.stato != "archiviata"] + [f"pos:{i}" for i in ctx.pos]
     else:
         noti = png_noti(ctx, viewer)
         scelte = [f"pg:{i}" for i in ctx.pg] + [f"png:{i}" for i in sorted(noti)] + \
                  [f"per:{p.id}" for p in ctx.per.values() if p.char_id == viewer] + \
-                 [f"org:{i}" for i in sorted(png_noti(ctx, viewer, "org"))] + [f"pos:{i}" for i in sorted(png_noti(ctx, viewer, "pos"))]
+                 [f"org:{i}" for i in sorted(png_noti(ctx, viewer, "org"))] + [f"pos:{i}" for i in sorted(png_noti(ctx, viewer, "pos"))] + \
+                 [f"ese:{i}" for i in sorted(png_noti(ctx, viewer, "ese"))]
     scelte_out = []
     for k in scelte:
         n = nodo(ctx, k, viewer)
         scelte_out.append({"key": n["key"], "tipo": n["tipo"], "nome": n["nome"], "sotto": n["sotto"] if n["tipo"] != "persona" else ""})
     chiave = chiave_vista(viewer, anteprima)
-    disp = db.scalar(select(MappaDisposizione).where(MappaDisposizione.user_id == user.id, MappaDisposizione.chiave == chiave))
+    disp = disposizione(db, user, viewer)
+    posizioni = db.scalars(select(MappaPosizione).where(MappaPosizione.disposizione_id == disp.id)) if disp else ()
     return {
         "vista": "master" if viewer is None else "giocatore",
         "pg": viewer,
@@ -425,7 +434,7 @@ def vista(ctx: Ctx, viewer: int | None, user: User, db: Session, anteprima: bool
         "da_collegare": [nodo(ctx, f"per:{p.id}", None) for p in ctx.per.values()
                          if p.char_id is not None and p.npc_id not in ctx.png] if viewer is None else [],
         "chiave_disposizione": chiave,
-        "disposizione": (disp.pos if disp else {}) or {},
+        "disposizione": {p.nodo: {"x": p.x, "y": p.y} for p in posizioni},
     }
 
 
@@ -456,7 +465,7 @@ def controlla_capi(ctx: Ctx, autore: int | None, da: str, a: str) -> tuple[str, 
             # al giocatore lo stesso messaggio per «non c'è» e «non lo conosci»: niente indovinelli sugli id
             t, i = k.split(":")
             ok = t == "pg" or (t == "png" and int(i) in noti) or (t == "per" and ctx.per[int(i)].char_id == autore) or \
-                (t in ("org", "pos") and int(i) in png_noti(ctx, autore, t))
+                (t in ("org", "pos", "ese") and int(i) in png_noti(ctx, autore, t))
         if not ok:
             raise HTTPException(422, "Non trovo una delle due persone nella tua mappa: ricarica la pagina. "
                                      "Chi non conosci ancora lo aggiungi come «persona nuova».")
@@ -491,11 +500,8 @@ def _applica_visibilita(ctx: Ctx, l: Legame, vis: str | None, quali: list[int] |
 
 
 def togli_legami(db: Session, cond) -> None:
-    """Toglie legami e i loro segreti."""
-    lid = list(db.scalars(select(Legame.id).where(cond)))
-    if lid:
-        db.execute(delete(SegretoLegame).where(SegretoLegame.legame_id.in_(lid)))
-        db.execute(delete(Legame).where(Legame.id.in_(lid)))
+    """Toglie legami; i loro segreti li seguono."""
+    db.execute(delete(Legame).where(cond))
 
 
 # ---------------- per il diario ----------------
@@ -557,7 +563,7 @@ def gettoni(keys: str = Query(..., max_length=2000), char_id: int | None = Query
             user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Immagini dei gettoni dei PNG chiesti (`keys` = "png:1,png:4", al più 60) → {key: data URL}.
     Il giocatore riceve solo quelli dei PNG nella mappa del suo PG; quelli senza ritratto non compaiono."""
-    chieste = [k for k in dict.fromkeys(x.strip() for x in keys.split(",")) if _KEY.match(k) and k.startswith("png:")][:60]
+    chieste = [k for k in dict.fromkeys(x.strip() for x in keys.split(",")) if estremi.leggi(k) and k.startswith("png:")][:60]
     ctx = Ctx(db)
     if user.role == "master" and come is None:
         visibili_k = set(chieste)
@@ -652,21 +658,28 @@ def salva_disposizione(data: DisposizioneIn, user: User = Depends(current_user),
         raise HTTPException(422, "Vista non valida.")
     if user.role != "master" and not data.vista.startswith("pg:"):
         raise HTTPException(403, "Vista non valida.")
-    if data.vista.startswith("pg:") and user.role != "master":
-        mio_pg(db, user, int(data.vista[3:]))
+    pg_id = int(data.vista.split(":")[1]) if data.vista != "master" else None
+    if pg_id is not None and user.role != "master":
+        mio_pg(db, user, pg_id)
     if len(data.pos) > MAX_POSIZIONI:
         raise HTTPException(422, "Troppi nodi.")
     pos = {}
     for k, p in data.pos.items():
         x, y = p.get("x"), p.get("y")
-        if not _KEY.match(k) or x is None or y is None or not all(math.isfinite(v) and abs(v) < 1e6 for v in (x, y)):
+        if estremi.leggi(k) is None or x is None or y is None or not all(math.isfinite(v) and abs(v) < 1e6 for v in (x, y)):
             raise HTTPException(422, "Posizione non valida.")
         pos[k] = {"x": round(x, 1), "y": round(y, 1)}
-    d = db.scalar(select(MappaDisposizione).where(MappaDisposizione.user_id == user.id, MappaDisposizione.chiave == data.vista))
+    ctx = Ctx(db)
+    if pg_id is not None and pg_id not in ctx.pg:
+        return Response(status_code=204)  # la mappa di un PG che non c'è più: niente da ricordare
+    d = disposizione(db, user, pg_id)
     if d is None:
-        d = MappaDisposizione(user_id=user.id, chiave=data.vista)
+        d = MappaDisposizione(user_id=user.id, char_id=pg_id)
         db.add(d)
-    d.pos, d.updated_at = pos, now()
+    d.updated_at = now()
+    db.flush()
+    db.execute(delete(MappaPosizione).where(MappaPosizione.disposizione_id == d.id))
+    db.add_all(MappaPosizione(disposizione_id=d.id, nodo=k, **p) for k, p in pos.items() if ctx.esiste(k))
     db.commit()
     return Response(status_code=204)
 
@@ -763,8 +776,6 @@ def persona_in_png(pid: int, user: User = Depends(current_user), db: Session = D
 @in_fila
 def elimina_persona(pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     p = persona_mia(db, user, pid)
-    key = f"per:{p.id}"
-    togli_legami(db, or_(Legame.da == key, Legame.a == key))
-    db.delete(p)
+    db.delete(p)  # i legami che la toccano la seguono
     db.commit()
     return Response(status_code=204)

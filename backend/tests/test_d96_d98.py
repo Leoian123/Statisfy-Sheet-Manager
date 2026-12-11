@@ -467,7 +467,7 @@ def test_d98_the_same_rules_hold_for_a_specialization_as_for_any_passive(client,
             db.rollback()
             return False
         assert not rifiutata(voce_id=pid, abilita_id=dardo)
-        assert rifiutata(voce_id=pid) and rifiutata(voce_id=pid, abilita_id=dardo, derivata="evasione")
+        assert rifiutata(voce_id=pid) and rifiutata(voce_id=pid, abilita_id=dardo, derivata_id=1)
 
 
 # ================================================================ la revisione 0029

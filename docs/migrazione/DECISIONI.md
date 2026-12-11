@@ -546,4 +546,5 @@ salvati e validati» è tecnica. Le regole del processo sono nel `CLAUDE.md`.
 | D530 | Il contratto fra server e frontend: modelli di risposta e tipi generati | [tecniche](DECISIONI_TECNICHE.md) |
 | D531 | Il turno, la morte e le organizzazioni del giocatore | [game design](DECISIONI_GAME_DESIGN.md) |
 | D532 | Gli usi al giorno e «Nuovo scontro» | [game design](DECISIONI_GAME_DESIGN.md) |
+| D533 | I riferimenti tipati e il tempo: i temi T3 e T7 della mappa A001 | [tecniche](DECISIONI_TECNICHE.md) |
 | D535 | Gli elenchi del mondo escono dal codice | [tecniche](DECISIONI_TECNICHE.md) |

@@ -10,12 +10,12 @@
    posto (il Master anche oltre); l'affidato resta legato ma non conta nel controllo e non entra in campo.
    Il legame (D377): una risorsa 0–100 che nemmeno il padrone vede; il Master la legge e la corregge, il giocatore la
    vede solo se la visione glielo dà. Sopra la soglia il pet non conta nel controllo. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { abilitaApi, type AbilitaDef } from "../api/abilita";
 import { catalogoApi, type CreaturaDef } from "../api/catalogo";
 import { errorText } from "../api/client";
-import { famigliApi, type Stalla } from "../api/famigli";
+import { famigliApi, type EsemplareFonti, type Stalla } from "../api/famigli";
 import type { Character, Esemplare } from "../api/types";
 import { abilitaDa, nomePet, posti, rigaStatistiche, testoControllo, tipEsemplare } from "../lib/famigli";
 import { MaledizioniPortatore } from "./Maledizioni";
@@ -23,6 +23,9 @@ import { OggettiPortatore } from "./oggetti/GestioneOggetti";
 import { SceltaRicerca } from "./SceltaRicerca";
 import { StatusPortatore } from "./StatusAddosso";
 import { InlineError } from "./Status";
+import { DevozioniEsemplare } from "./Devozioni";
+import { TalentiPortatore } from "./TalentiPersonaggio";
+import { TitoliClassiEsemplare } from "./TitoliClassiPng";
 import { useToast } from "./Toast";
 import { conferma } from "../lib/conferma";
 
@@ -259,6 +262,9 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
         </div>
       </div>
       <div className="pg-st-chi stack" style={{ gap: 4 }}>
+        <FontiEsemplare id={e.id} onCambio={onReload} />
+      </div>
+      <div className="pg-st-chi stack" style={{ gap: 4 }}>
         <span className="label">Maledizioni</span>
         <MaledizioniPortatore chi={{ tipo: "creatura", id: e.id }} lista={e.maledizioni} master onReload={onReload} />
       </div>
@@ -270,5 +276,26 @@ function PannelloEsemplare({ pg, e, busy, fai, chiudi, onReload }: {
         <OggettiPortatore chi={{ tipo: "creatura", id: e.id, nome: e.nome }} onCambio={onReload} max="220px" />
       </div>
     </div>
+  );
+}
+
+/** D522: le classi, i titoli, i talenti e le devozioni di un esemplare, con le stesse viste dei PNG. Solo Master. */
+function FontiEsemplare({ id, onCambio }: { id: number; onCambio: () => void }) {
+  const [f, setF] = useState<EsemplareFonti | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    famigliApi.fonti(id).then((r) => { if (vivo) setF(r.creatura); }).catch((x) => { if (vivo) setErrore(errorText(x)); });
+    return () => { vivo = false; };
+  }, [id]);
+  const cambia = (n: EsemplareFonti) => { setF(n); onCambio(); };
+  if (errore) return <InlineError message={errore} />;
+  if (!f) return <p className="small muted">Caricamento…</p>;
+  return (
+    <>
+      <TitoliClassiEsemplare e={f} onChange={cambia} />
+      <TalentiPortatore tipo="creatura" id={id} nome={f.nome} talenti={f.talenti} master onEsito={(r) => cambia({ ...f, talenti: r.talenti })} />
+      <DevozioniEsemplare e={f} onChange={cambia} />
+    </>
   );
 }

@@ -49,6 +49,7 @@ class Profile(Forma):
 
 
 class StatRow(Forma):
+    stat_id: int | None = forse("La statistica del catalogo (assente in una riga che il client sta ancora componendo).")
     code: str
     name: str
     kind: Literal["base", "avanzata"]

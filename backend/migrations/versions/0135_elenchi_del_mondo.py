@@ -1,6 +1,6 @@
 """Gli elenchi del mondo escono dal codice (D535; 2026-12-11).
 
-Revisione 0135 (precedente: 0132).
+Revisione 0135 (precedente: 0133).
 - **`voce.tipo` ammette `ambiente`, `categoria_bottino`, `modo_acquisizione`, `rapporto_razze`** (la tabella `voce` si
   ricostruisce con il vincolo nuovo, come nella 0129), ognuno con la sua tabella `{voce_id, ordine}`.
 - **`categoria_skill.primo_grado`** (testo, vuoto): la proposta della Forgia per il Grado I di una skill nuova.
@@ -26,7 +26,7 @@ import sqlalchemy as sa
 
 
 revision = '0135'
-down_revision = '0132'
+down_revision = '0133'
 branch_labels = None
 depends_on = None
 
@@ -82,8 +82,8 @@ norm = R67.norm
 md = sa.MetaData()
 voce = sa.Table("voce", md, sa.Column("id", sa.Integer, primary_key=True), sa.Column("tipo", sa.String),
                 sa.Column("sottotipo", sa.String), sa.Column("nome", sa.String), sa.Column("nome_norm", sa.String),
-                sa.Column("descrizione", sa.Text), sa.Column("stato", sa.String), sa.Column("created_at", sa.String),
-                sa.Column("updated_at", sa.String), sa.Column("version", sa.Integer))
+                sa.Column("descrizione", sa.Text), sa.Column("stato", sa.String), sa.Column("created_at", sa.DateTime),
+                sa.Column("updated_at", sa.DateTime), sa.Column("version", sa.Integer))
 voce_alias = sa.Table("voce_alias", md, sa.Column("id", sa.Integer, primary_key=True), sa.Column("voce_id", sa.Integer),
                       sa.Column("testo_norm", sa.String))
 voce_flag = sa.Table("voce_flag", md, sa.Column("voce_id", sa.Integer, primary_key=True),
@@ -108,8 +108,15 @@ elenco = {t: sa.Table(t, md, sa.Column("voce_id", sa.Integer, primary_key=True),
           for t in ELENCHI}
 
 
-def _ora() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+def _ora() -> datetime:
+    """Adesso, in UTC senza fuso: dalla 0133 gli istanti sono date."""
+    return datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None)
+
+
+def _voce(conn, tipo: str, nome: str, descrizione: str | None, ora: datetime, stato: str = "definita") -> int:
+    return conn.execute(voce.insert().values(tipo=tipo, sottotipo="", nome=nome, nome_norm=norm(nome),
+                                             descrizione=descrizione, stato=stato, created_at=ora, updated_at=ora,
+                                             version=1)).inserted_primary_key[0]
 
 
 def _tabelle(conn) -> set[str]:
@@ -144,7 +151,7 @@ def semina(conn) -> dict[str, int]:
             nome, descr = x if isinstance(x, tuple) else (x, None)
             if _trova(conn, tipo, nome) is not None:
                 continue
-            conn.execute(t.insert().values(voce_id=R67._voce(conn, tipo, nome, descr, ora), ordine=posto))
+            conn.execute(t.insert().values(voce_id=_voce(conn, tipo, nome, descr, ora), ordine=posto))
             posto += 1
             nate["voci"] += 1
     for nome, testo in PRIMO_GRADO.items():
@@ -155,13 +162,12 @@ def semina(conn) -> dict[str, int]:
                 .values(primo_grado=testo)).rowcount
     for nome, descr in RAZZE:
         if _trova(conn, "razza", nome) is None:
-            vid = R67._voce(conn, "razza", nome, descr, ora)
-            conn.execute(voce.update().where(voce.c.id == vid).values(stato="abbozzo"))
+            vid = _voce(conn, "razza", nome, descr, ora, "abbozzo")
             conn.execute(razza.insert().values(voce_id=vid))
             nate["razze"] += 1
     if (conn.scalar(sa.select(scala.c.voce_id).where(scala.c.bersaglio == AFFINITA)) is None
             and _trova(conn, "scala_reputazione", SCALA) is None):
-        vid = R67._voce(conn, "scala_reputazione", SCALA, None, ora)
+        vid = _voce(conn, "scala_reputazione", SCALA, None, ora)
         conn.execute(scala.insert().values(voce_id=vid, bersaglio=AFFINITA, portata=PORTATA))
         for nome, da in FASCE:
             conn.execute(fascia.insert().values(scala_id=vid, nome=nome, da=da))

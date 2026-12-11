@@ -334,6 +334,7 @@ class WaitingUso(Forma):
     efficacia: int
     sfere: dict[str, int]
     attivi: list[int]
+    lancio: float = forse("D395: quanto dell'incantesimo va dopo il backlash; manca se va tutto.")
     scarto_fattore: float = forse()
 
 

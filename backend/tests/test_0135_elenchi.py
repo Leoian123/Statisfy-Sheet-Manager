@@ -170,7 +170,7 @@ def test_revisione_0135_avanti_indietro_avanti(client, master):
     _ok(client.patch(f"{E}/{_id('ambiente', 'Foresta')}", json={"nome": "Bosco"}, headers=master))
     engine.dispose()
     with engine.connect() as conn:
-        command.downgrade(_config(conn), "0132")
+        command.downgrade(_config(conn), "0133")
     with engine.begin() as conn:
         fe = Table("forge_entries", MetaData(), autoload_with=conn)
         voce = Table("voce", MetaData(), autoload_with=conn)
@@ -182,11 +182,11 @@ def test_revisione_0135_avanti_indietro_avanti(client, master):
         # il programma di prima: un incontro in una foresta, uno in un luogo che nessun elenco conosce; una razza in meno
         conn.execute(update(fe).where(fe.c.id == inc).values(data={**dati[inc], "env": "Foresta"}))
         altro = conn.execute(insert(fe).values(kind="encounters", name="B", summary="", data={**dati[inc], "env": "Luna"},
-                                               session=1, created_at="", version=1)).inserted_primary_key[0]
+                                               version=1)).inserted_primary_key[0]
         conn.execute(update(voce).where(voce.c.tipo == "razza", voce.c.nome == "Halfling")
                      .values(nome="Mezzuomo", nome_norm="mezzuomo"))
     engine.dispose()
-    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0132"
+    assert prepara(config.DATABASE_URL, copia=False)["da"] == "0133"
     assert verifica(engine) == []
     with SessionLocal() as db:
         assert db.get(ForgeEntry, inc).data["ambiente_id"] == _id("ambiente", "Foresta")
@@ -195,6 +195,7 @@ def test_revisione_0135_avanti_indietro_avanti(client, master):
         assert db.get(Voce, db.get(ForgeEntry, ra).data["relations"][0]["rapporto_id"]).nome == "Ostili"
         assert db.scalar(select(ScalaReputazione).where(ScalaReputazione.bersaglio == "affinita")).portata == 10
         h = db.scalar(select(Voce).where(Voce.tipo == "razza", Voce.nome == "Halfling"))
+        assert h.created_at.endswith("+00:00")
         assert h.stato == "abbozzo" and h.descrizione == "Origine: Eldermoor"
         # idempotente
         assert not any(revisione("0135").semina(db.connection()).values())

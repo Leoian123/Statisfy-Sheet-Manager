@@ -641,7 +641,12 @@ def tipi_danno(db: Session) -> dict:
 
 
 def per_scontro(db: Session) -> dict:
-    """La tabella degli status per il motore, letta una volta e messa nello stato dello scontro, con i tipi di danno."""
+    """La tabella degli status per il motore, letta una volta e messa nello stato dello scontro, con i tipi di danno.
+    Calcolata una volta finché nessuno scrive il catalogo (app/memo.py): chi chiama riceve una copia."""
+    return memo.di_catalogo(db, "status.per_scontro", lambda: _per_scontro(db))
+
+
+def _per_scontro(db: Session) -> dict:
     defs = definizioni(db)
     out = tabella(defs, regole(db), TD.tabella(sfere.definizioni(db), dei.domini(db), defs))
     # D368: le etichette del catalogo per nome, perché il motore riconosca quelle che scrive da sé con il nome

@@ -18,7 +18,6 @@ range, label}, con in più id e bersaglio) e `gilda_di` la gilda nella forma {no
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,10 +39,6 @@ VALORE_MAX = 1_000_000
 
 class ReputazioneNonValida(ValueError):
     pass
-
-
-def _ora() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 # ---------------------------------------------------------------- bersagli
@@ -261,11 +256,11 @@ def cambia(db: Session, pg: Character, tipo: str, bid, *, delta: int | None = No
         r = Reputazione(pg_id=pg.id, valore=0, **{col: bid})
         db.add(r)
     r.valore = nuovo
-    from . import tempo  # import locale: il tempo conosce molti moduli
+    from . import sessioni  # import locale: legge il tempo, che conosce molti moduli
     db.add(ReputazioneEvento(pg_id=pg.id, **{col: bid}, bersaglio_nome=nome_bersaglio(db, x)[:120],
                              delta=nuovo - prima, valore_dopo=nuovo, motivo=" ".join(str(motivo or "").split())[:MOTIVO_MAX],
-                             origine=origine, partecipazione_id=partecipazione_id, creato_at=_ora(),
-                             ora=tempo.ora_di_gioco(db)))
+                             origine=origine, partecipazione_id=partecipazione_id,
+                             **sessioni.quando(db)))
     db.flush()
     memo.dimentica(db)
     return riga_api(db, r)
@@ -278,10 +273,10 @@ def togli(db: Session, pg: Character, rid: int, motivo: str = "") -> None:
         raise ReputazioneNonValida("Reputazione non trovata.")
     tipo, bid, x = _di_riga(db, r)
     col = TIPI[tipo][1]
-    from . import tempo
+    from . import sessioni
     db.add(ReputazioneEvento(pg_id=pg.id, **{col: bid}, bersaglio_nome=nome_bersaglio(db, x)[:120], delta=-r.valore,
                              valore_dopo=0, motivo=(" ".join(str(motivo or "").split()) or "Tolta")[:MOTIVO_MAX],
-                             origine="master", creato_at=_ora(), ora=tempo.ora_di_gioco(db)))
+                             origine="master", **sessioni.quando(db)))
     db.delete(r)
     db.flush()
 
@@ -293,7 +288,7 @@ def storia(db: Session, pg: Character) -> list[dict]:
         tipo, bid, _x = _di_riga(db, e)
         out.append({"id": e.id, "bersaglio": {"tipo": tipo, "id": bid, "nome": e.bersaglio_nome}, "delta": e.delta,
                     "valore": e.valore_dopo, "motivo": e.motivo, "origine": e.origine,
-                    "partecipazione_id": e.partecipazione_id, "creato_at": e.creato_at, "ora": e.ora})
+                    "partecipazione_id": e.partecipazione_id, "creato_at": e.at, "ora": e.ora_gioco})
     return out
 
 
@@ -313,14 +308,14 @@ def parte_di(db: Session, pg: Character, e: ReputazioneEvento) -> str:
 def voci_calendario(db: Session, finestra, lettore) -> list[dict]:
     """La fonte del calendario (D382): i cambi di reputazione nella finestra, che chi guarda conosce."""
     from . import calendario as CAL
-    q = select(ReputazioneEvento).where(ReputazioneEvento.ora >= finestra.da, ReputazioneEvento.ora <= finestra.a)
+    q = select(ReputazioneEvento).where(ReputazioneEvento.ora_gioco >= finestra.da, ReputazioneEvento.ora_gioco <= finestra.a)
     out = []
-    for e in db.scalars(q.order_by(ReputazioneEvento.ora, ReputazioneEvento.id)):
+    for e in db.scalars(q.order_by(ReputazioneEvento.ora_gioco, ReputazioneEvento.id)):
         if not lettore.conosce(e):
             continue
         verso = (("npc", e.npc_id) if e.npc_id is not None else ("dio", e.dio_id) if e.dio_id is not None
                  else ("regno", e.regno_id) if e.regno_id is not None else (None, None))
-        out.append(CAL.voce(db, e.ora, "reputazione", dato=("evento_reputazione", e.id),
+        out.append(CAL.voce(db, e.ora_gioco, "reputazione", dato=("evento_reputazione", e.id),
                             testo=nome_evento(db, e) + (f": {e.motivo}" if e.motivo else ""),
                             entita=[{"tipo": "pg", "id": e.pg_id}],
                             delta=[{"entita": {"tipo": "pg", "id": e.pg_id}, "misura": "reputazione",

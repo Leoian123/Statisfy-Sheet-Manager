@@ -329,7 +329,7 @@ def prepara(db: Session, user: User, chi: dict, abilita: str | None, bersagli: l
         cb["padrone"] = ATTORE
         combattenti.append(cb)
         caricati.append(c)
-    state = PM.stato(db, combattenti)
+    state = PM.stato(db, combattenti, tab)
     state["catalogo_status"] = tab
     _ipotesi(me, ab, ipotesi)
     uso = dict(par["_uso"]) if par else None

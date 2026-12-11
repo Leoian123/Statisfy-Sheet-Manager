@@ -52,6 +52,9 @@ export const classiApi = {
   /** D282: anche a un PNG; la risposta è il PNG */
   daiPng: (npcId: number, q: Quale) => request<Risposte["ClassiPngNuovoEsito"]>("POST", `/classi/png/${npcId}`, "id" in q ? { classe_id: q.id } : { nome: q.nome }),
   correggiPng: (npcId: number, classeId: number, livello: number) => request<EsitoPng>("PATCH", `/classi/png/${npcId}/${classeId}`, { livello }),
+  /** D522: anche a un esemplare di creatura */
+  daiEsemplare: (e: number, q: Quale) => request<Risposte["EsitoEsemplare"]>("POST", `/classi/creatura/${e}`, "id" in q ? { classe_id: q.id } : { nome: q.nome }),
+  togliEsemplare: (e: number, classeId: number) => request<Risposte["EsitoEsemplare"]>("DELETE", `/classi/creatura/${e}/${classeId}`),
   togliPng: (npcId: number, classeId: number) => request<EsitoPng>("DELETE", `/classi/png/${npcId}/${classeId}`),
 };
 

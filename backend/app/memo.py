@@ -121,7 +121,7 @@ STATO: frozenset[str] = frozenset({
     "reputazione_evento", "visione",
     # il tavolo: scontri, tiri, diario, richieste, legami
     "issues", "scontri", "rolls", "roll_requests", "journal_entries", "tickets", "legami", "segreti_legami",
-    "mappa_disposizioni", "mappa_persone",
+    "mappa_disposizioni", "mappa_posizione", "mappa_persone",
     # D468–D474 (revisione 0108): i tocchi, i contatti e i partecipanti degli eventi del tempo asincrono
     "tocco_tempo", "contatto_tempo", "evento_partecipante",
     # D497 (revisione 0116): ciò che il giocatore ha già visto dei suoi PG e le novità

@@ -21,12 +21,12 @@ Nessuna funzione qui fa `commit`.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Any, Callable
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
+from . import quando, sessioni
 from .models import Novita, NovitaVista
 
 TENUTE = 200  # le novità che restano per giocatore e PG (le più vecchie, lette o no, se ne vanno)
@@ -198,18 +198,16 @@ def differenza(prima: dict, dopo: dict) -> list[dict]:
     return out
 
 
-def _ora() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
 def origini_exp(db: Session, pg_id: int, dopo_at: str) -> list[str]:
     """D504: da dove viene l'EXP arrivata dopo `dopo_at` (ora vera), come la dicono le righe di ricompensa
     (app/ricompense.py): «+11% dallo scontro «Il ponte»», «+20% dal Master». Ciò che nessuna riga racconta (un numero
     corretto a mano) non si inventa: resta solo il cambio."""
     from . import libreria_forgia  # l'unico modulo che legge le voci della Forgia (gli incontri)
     from .models import MissionePartecipazione, Ricompensa, Scontro
-    righe = db.scalars(select(Ricompensa).where(Ricompensa.pg_id == pg_id, Ricompensa.exp_pct.is_not(None),
-                                                Ricompensa.at >= dopo_at).order_by(Ricompensa.id))
+    q = select(Ricompensa).where(Ricompensa.pg_id == pg_id, Ricompensa.exp_pct.is_not(None))
+    if dopo_at:  # al secondo: il resto è solo il segno di `quando.diverso_da`
+        q = q.where(Ricompensa.at >= quando.data(dopo_at).replace(microsecond=0))
+    righe = db.scalars(q.order_by(Ricompensa.id))
     somme: dict[str, float] = {}
     for r in righe:
         if r.scontro_id is not None:
@@ -234,7 +232,7 @@ def confronta(db: Session, user_id: int, pg_id: int, adesso: dict, *, assorbi: b
     l'istantanea nel frattempo (`at` cambiato), questo non scrive niente: le stesse novità non si scrivono due volte.
     D504: `ora_gioco` = l'ora del mondo (il presente del PG) a cui il giocatore le vede arrivare; il cambio
     dell'EXP dice da dove viene (`origini_exp`)."""
-    ora = _ora()
+    ora = quando.adesso()
     vista = db.scalar(select(NovitaVista).where(NovitaVista.user_id == user_id, NovitaVista.pg_id == pg_id))
     if vista is None:
         db.add(NovitaVista(user_id=user_id, pg_id=pg_id, istantanea=adesso, at=ora))
@@ -243,19 +241,20 @@ def confronta(db: Session, user_id: int, pg_id: int, adesso: dict, *, assorbi: b
     prima, prima_at = vista.istantanea or {}, vista.at
     if prima == adesso:
         return []
-    rinnovata = db.execute(update(NovitaVista).where(NovitaVista.id == vista.id, NovitaVista.at == prima_at)
-                           .values(istantanea=adesso, at=ora if ora != prima_at else ora + "~"))
+    rinnovata = db.execute(update(NovitaVista).where(NovitaVista.id == vista.id, 
+                                                  NovitaVista.at == prima_at if prima_at else NovitaVista.at.is_(None))
+                           .values(istantanea=adesso, at=quando.diverso_da(prima_at)))
     db.expire(vista)
     if rinnovata.rowcount != 1 or assorbi:
         return []
     diff = differenza(prima, adesso)
     if any(d["sezione"] == "exp" for d in diff):
-        origini = origini_exp(db, pg_id, (prima_at or "").rstrip("~"))
+        origini = origini_exp(db, pg_id, prima_at)
         for d in diff:
             if d["sezione"] == "exp" and origini:
                 d["testo"] += f" ({', '.join(origini)})"
-    nuove = [Novita(user_id=user_id, pg_id=pg_id, sezione=d["sezione"], ref=d["ref"][:40], testo=d["testo"][:300], at=ora,
-                    ora_gioco=ora_gioco)
+    nuove = [Novita(user_id=user_id, pg_id=pg_id, sezione=d["sezione"], ref=d["ref"][:40], testo=d["testo"][:300],
+                    **sessioni.quando(db, ora_gioco))
              for d in diff]
     db.add_all(nuove)
     db.flush()

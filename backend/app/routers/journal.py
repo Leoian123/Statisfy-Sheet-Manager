@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import String, and_, case, cast, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from .. import calendari, config, presenti, tempo
+from .. import calendari, config, presenti, sessioni
 from ..vocabolari import LIMITI_DIARIO
 from ..accesso import pg_visibile
 from ..auth import current_user
@@ -30,7 +30,7 @@ from .. import oggetti as OGG
 from .. import pg_abilita as PGA
 from .. import talenti as TAL
 from .. import titoli as TIT
-from ..models import Campaign, Character, JournalEntry, Roll, User
+from ..models import Character, JournalEntry, Roll, User
 from .. import missioni as MS
 from .. import rules
 from .. import risposte as RISP
@@ -113,11 +113,6 @@ class EntryPatch(BaseModel):
         return None if v is None else EntryIn._tags(v)
 
 
-def _session(db: Session) -> int:
-    c = db.scalar(select(Campaign).order_by(Campaign.id))
-    return c.session if c else 1
-
-
 def _char_for(db: Session, user: User, char_id: int | None) -> Character | None:
     """PG a cui legare la pagina: deve essere dell'utente (il Master può usarne uno qualsiasi)."""
     return pg_visibile(db, user, char_id) if char_id is not None else None
@@ -176,7 +171,7 @@ def _resolve(db: Session, user: User, char: Character | None, a: AttachIn, visib
         if r.crit:
             detail += f" · {r.crit}"
         return {"kind": "roll", "ref": str(r.id), "label": _short(r.reason or "Tiro libero", 120), "detail": _short(detail),
-                "rarity": None, "at": r.created_at}
+                "rarity": None, "at": r.at}
     if a.kind == "png":
         # PNG o persona della mappa dei legami, come la conosce il PG della pagina (il Master: tutti)
         from .legami import nodi_noti
@@ -275,9 +270,9 @@ def _entry_out(db: Session, e: JournalEntry, names: dict[int, str], chars: dict[
     return {"id": e.id, "author_id": e.author_id, "author_name": names.get(e.author_id, "—"), "mine": e.author_id == user.id,
             "char_id": e.char_id, "char_name": chars.get(e.char_id) if e.char_id else None,
             "title": e.title, "body": e.body, "tags": e.tags or [], "attachments": e.attachments or [],
-            "visibility": e.visibility, "pinned": bool(e.pinned), "session": e.session,
+            "visibility": e.visibility, "pinned": bool(e.pinned), "session": e.sessione,
             "ora_gioco": e.ora_gioco, "data_gioco": calendari.leggi(db, e.ora_gioco) if e.ora_gioco is not None else None,
-            "created_at": e.created_at, "updated_at": e.updated_at, "version": e.version}
+            "created_at": e.at, "updated_at": e.updated_at, "version": e.version}
 
 
 def _maps(db: Session) -> tuple[dict[int, str], dict[int, str]]:
@@ -319,7 +314,7 @@ def list_entries(scope: Literal["tutto", "miei", "gruppo"] = "tutto", char_id: i
     # Solo le proprie pagine fissate salgono in cima: quelle degli altri non scavalcano le tue
     own_pin = case((and_(JournalEntry.pinned.is_(True), JournalEntry.author_id == user.id), 1), else_=0)
     rows = db.scalars(select(JournalEntry).where(*cond)
-                      .order_by(own_pin.desc(), JournalEntry.created_at.desc(), JournalEntry.id.desc())
+                      .order_by(own_pin.desc(), JournalEntry.at.desc(), JournalEntry.id.desc())
                       .limit(limit).offset(offset))
     je = func.json_each(JournalEntry.tags).table_valued("value")
     all_tags = sorted({str(t) for t in db.scalars(select(je.c.value).select_from(JournalEntry).join(je, true())
@@ -342,7 +337,7 @@ def attachables(char_id: int | None = None, user: User = Depends(current_user), 
         for r in db.scalars(select(Roll).where(Roll.char_id == char.id, Roll.secret.is_(False))
                             .order_by(Roll.id.desc()).limit(30)):
             out["roll"].append({"ref": str(r.id), "label": r.reason or "Tiro libero",
-                                "detail": f"d100 {r.natural} → {r.total}" + (f" · {r.crit}" if r.crit else ""), "at": r.created_at})
+                                "detail": f"d100 {r.natural} → {r.total}" + (f" · {r.crit}" if r.crit else ""), "at": r.at})
         # gli oggetti: le istanze che il PG porta, per id (D163)
         out["item"] = [{"ref": str(x["id"]), "label": x["nome"], "rarity": None, "detail": _short(_oggetto_detail(x), 80)}
                        for x in OGG.di(db, char)]
@@ -373,14 +368,13 @@ def _create_entry(data: EntryIn, user: User, db: Session):
     if not title:
         raise HTTPException(422, "Il titolo è obbligatorio.")
     char = _char_for(db, user, data.char_id)
-    now = _now()
     e = JournalEntry(author_id=user.id, char_id=char.id if char else None, title=title, body=_clean_text(data.body).strip(),
-                     tags=data.tags, visibility=data.visibility, pinned=data.pinned, session=_session(db),
-                     # D472: la pagina di un PG prende il suo presente
-                     ora_gioco=data.ora_gioco if data.ora_gioco is not None
-                     else (presenti.presente(db, char) if char else tempo.ora_di_gioco(db)),
+                     tags=data.tags, visibility=data.visibility, pinned=data.pinned,
                      attachments=_attachments(db, user, char, data.attachments, data.visibility),
-                     created_at=now, updated_at=now)
+                     # D472: la pagina di un PG prende il suo presente
+                     **sessioni.quando(db, data.ora_gioco if data.ora_gioco is not None
+                                       else presenti.presente(db, char) if char else None))
+    e.updated_at = e.at
     db.add(e)
     db.commit()
     names, chars = _maps(db)

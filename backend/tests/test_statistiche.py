@@ -13,7 +13,7 @@ from app.models import Character, PgStatistica, Statistica, Voce
 from conftest import con_risorse
 
 # passo 9 (D21): `titoli` si calcola in lettura. Il numero scritto a mano prima non c'è più (revisione 0035, D107)
-FORMA = {"code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "note",
+FORMA = {"stat_id", "code", "name", "kind", "iniziale", "creazione", "investiti", "levelup", "altro", "titoli", "note",
          "oggetti", "total"}
 
 
@@ -121,8 +121,8 @@ def test_master_adds_a_new_stat_with_one_gesture_and_removes_it(client, master):
     r = client.patch(f"/api/characters/{kid}", json={"stats": stats + [nuova]}, headers=master)
     assert r.status_code == 200, r.text
     c = r.json()
-    assert c["stats"][-1] == {"code": "WIL", "name": "Volontà", "kind": "avanzata", "iniziale": 5, "creazione": 0,
-                              "investiti": 0, "levelup": 0, "altro": 2, "titoli": 0, "note": "sbloccata ora",
+    assert c["stats"][-1] == {"stat_id": c["stats"][-1]["stat_id"], "code": "WIL", "name": "Volontà", "kind": "avanzata",
+                              "iniziale": 5, "creazione": 0, "investiti": 0, "levelup": 0, "altro": 2, "titoli": 0, "note": "sbloccata ora",
                               "oggetti": 0, "total": 7}
     assert c["totals"]["WIL"] == 7
     with SessionLocal() as db:  # la voce del catalogo è nata con lo stesso gesto

@@ -269,6 +269,14 @@ def riga_valida(chiave: Any, dati: Any) -> dict:
     return out
 
 
+def id_di(db, chiave: str | None) -> int | None:
+    """L'id della derivata con quella chiave: chi la indica nel database la indica per id (D533)."""
+    from sqlalchemy import select
+
+    from .models import Derivata
+    return db.scalar(select(Derivata.id).where(Derivata.chiave == chiave)) if chiave is not None else None
+
+
 def imposta(db, chiave: str, dati: dict) -> str:
     """Crea o aggiorna la derivata `chiave` con i dati (solo le colonne date). Ritorna «crea», «aggiorna» o «uguale».
     Solleva FormulaNonValida."""

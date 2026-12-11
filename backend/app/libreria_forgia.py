@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from . import abilita as AB
-from . import concessioni, dei, elenchi, etichette, forge, sfere
+from . import concessioni, dei, elenchi, etichette, forge, sessioni, sfere
 from .catalogo import norm
 from .models import Campaign, Character, ForgeEntry
 
@@ -198,7 +198,7 @@ def esposta(e: ForgeEntry, cat: Mapping) -> dict:
             "summary": d["summary"] if con_definizione or con_oggetto else e.summary, "data": d,
             "oggetto_id": d.get("oggetto_id") if e.kind == OGGETTI else None, "assigned_to": e.assigned_to,
             "assigned_name": cat["pg"].get(e.assigned_to) if e.assigned_to else None, "npc_id": e.npc_id,
-            "abilita_id": e.abilita_id, "titolo_id": e.titolo_id, "classe_id": e.classe_id, "razza_id": e.razza_id, "closed": e.closed, "session": e.session, "created_at": e.created_at}
+            "abilita_id": e.abilita_id, "titolo_id": e.titolo_id, "classe_id": e.classe_id, "razza_id": e.razza_id, "closed": e.closed, "session": e.sessione, "created_at": e.created_at}
 
 
 def esposte(db: Session, righe: Iterable[ForgeEntry]) -> list[dict]:
@@ -340,7 +340,7 @@ def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None =
                    summary="" if abilita_id is not None else str(dati_voce.get("summary") or ""),
                    abilita_id=abilita_id, titolo_id=titolo_id if kind == TITOLI else None,
                    classe_id=classe_id if kind == CLASSI else None, razza_id=razza_id if kind == RAZZE else None,
-                   npc_id=npc_id, session=n,
+                   npc_id=npc_id, sessione_id=sessioni.id_di(db, n),
                    created_at=_ora())
     if assegnata_a is not None:
         e.assigned_to = assegnata_a.id

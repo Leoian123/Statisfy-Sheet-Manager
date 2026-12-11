@@ -327,7 +327,7 @@ class ForgeEntry(Forma):
     oggetto_id: int | None = forse("Oggetti (pacchetto C): la definizione nel catalogo degli oggetti (Mondo → "
                                    "Catalogo → Oggetti).")
     closed: EncounterClosed | None
-    session: int
+    session: int | None
     created_at: str
     titolo_id: int | None
     classe_id: int | None
