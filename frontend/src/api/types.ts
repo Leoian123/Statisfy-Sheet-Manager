@@ -27,6 +27,8 @@ export interface LoginResponse {
 export type SourceKey = "iniziale" | "creazione" | "investiti" | "levelup" | "altro" | "titoli" | "oggetti";
 
 export interface StatRow {
+  /** La statistica del catalogo (assente in una riga che il client sta ancora componendo). */
+  stat_id?: number | null;
   code: string;
   name: string;
   kind: "base" | "avanzata";

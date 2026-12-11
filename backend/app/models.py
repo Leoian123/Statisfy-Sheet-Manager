@@ -1,10 +1,12 @@
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, object_session, relationship
 
+from . import estremi
 from .attori import attore, registra
 from .db import Base
+from .quando import ConSessione, Istante, Quando, istante, istante_o_nulla
 
 # Vocabolari chiusi del motore, accanto ai vincoli del DB che li impongono (SCHEMA.md §11). Aggiungere un valore
 # è un cambio di schema: nuova revisione. Usati da app/catalogo.py e app/decisioni.py.
@@ -96,6 +98,23 @@ class Portatore(Base):
     tipo: Mapped[str] = mapped_column(String(10))
 
 
+class _Derivata:
+    """Una riga che può indicare una **statistica derivata** del catalogo, per id (D412, revisione 0133). Il motore e le
+    risposte la chiamano con la sua chiave: `derivata`."""
+    derivata_id: Mapped[int | None] = mapped_column(ForeignKey("derivata.id"), nullable=True, default=None)
+
+    @declared_attr
+    def riga_derivata(cls):
+        return relationship("Derivata", lazy="joined", viewonly=True)
+
+    @property
+    def derivata(self) -> str | None:
+        r, s = self.riga_derivata, object_session(self)
+        if s is not None and (r.id if r is not None else None) != self.derivata_id:  # appena scritta
+            r = s.get(Derivata, self.derivata_id) if self.derivata_id is not None else None
+        return r.chiave if r is not None else None
+
+
 class User(Base):
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -108,15 +127,15 @@ class User(Base):
     # Amministrazione: account disattivati (niente login), password provvisoria da cambiare, date (ISO, "" se ignote)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
     must_change_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    last_login_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    created_at: Mapped[str] = istante()
+    last_login_at: Mapped[str] = istante()
 
 
 class AdminLog(Base):
     """Registro delle operazioni di amministrazione (chi ha fatto cosa a quale account). Tenute le ultime 1.000."""
     __tablename__ = "admin_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    at: Mapped[str] = mapped_column(String(40))
+    at: Mapped[str] = istante()
     actor: Mapped[str] = mapped_column(String(100))
     action: Mapped[str] = mapped_column(String(40))
     target: Mapped[str] = mapped_column(String(100))
@@ -143,13 +162,13 @@ class Invito(Base):
     nome_suggerito: Mapped[str] = mapped_column(String(100), nullable=False, default="", server_default="")
     creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    scade_at: Mapped[str] = mapped_column(String(40), nullable=False)
-    usato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    creato_at: Mapped[str] = istante()
+    scade_at: Mapped[str] = mapped_column(Istante(""), nullable=False)
+    usato_at: Mapped[str | None] = istante_o_nulla()
     # L'account nato dall'invito (resta NULL se poi viene eliminato: l'invito resta usato)
     account_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                    default=None, index=True)
-    ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    ritirato_at: Mapped[str | None] = istante_o_nulla()
 
 
 class Rientro(Base):
@@ -166,10 +185,10 @@ class Rientro(Base):
     account_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     creato_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    scade_at: Mapped[str] = mapped_column(String(40), nullable=False)
-    usato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
-    ritirato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    creato_at: Mapped[str] = istante()
+    scade_at: Mapped[str] = mapped_column(Istante(""), nullable=False)
+    usato_at: Mapped[str | None] = istante_o_nulla()
+    ritirato_at: Mapped[str | None] = istante_o_nulla()
 
 
 class Campaign(Base):
@@ -295,7 +314,7 @@ class Issue(Base):
     decision: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
-class ForgeEntry(Base):
+class ForgeEntry(ConSessione, Base):
     """Voce della libreria della campagna creata con la Forgia del Master (skill, classe, razza, titolo, PNG,
     incontro, incantesimo, miracolo). `data` = ciò che il wizard ha raccolto e che non è di nessun'altra tabella;
     `closed` = chiusura di un incontro. La scrive solo app/libreria_forgia.py.
@@ -320,42 +339,43 @@ class ForgeEntry(Base):
     classe_id: Mapped[int | None] = mapped_column(ForeignKey("classe.voce_id"), nullable=True, default=None, index=True)
     razza_id: Mapped[int | None] = mapped_column(ForeignKey("razza.voce_id"), nullable=True, default=None, index=True)
     closed: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
-    session: Mapped[int] = mapped_column(Integer, default=1)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[str] = istante()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
 
-class Scontro(Base):
+class Scontro(ConSessione, Base):
     """Scontro in corso sulla plancia: stato completo del motore (`engine.py`) — ordine dei turni, combattenti,
     status, effetti in attesa, registro. Uno solo attivo alla volta. `history` = ultimi stati per «Annulla»
     (non inviati al client). Le risorse dei PG restano sincronizzate con le loro righe (`pg_risorsa`)."""
     __tablename__ = "scontri"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(120), default="")
-    encounter_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # ForgeEntry, senza FK
+    encounter_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"), nullable=True,
+                                                     default=None, index=True)  # l'incontro della Forgia
     state: Mapped[dict] = mapped_column(JSON, default=dict)
     history: Mapped[list] = mapped_column(JSON, default=list)
     active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
-    closed_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    created_at: Mapped[str] = istante()
+    closed_at: Mapped[str | None] = istante_o_nulla()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    # D409 (revisione 0100): la sessione del tavolo (il numero) e le ore di gioco in cui lo scontro è cominciato e
-    # finito; vuote per gli scontri di prima. La lettura della sessione le racconta (app/racconto.py)
-    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D409 (revisione 0100): le ore di gioco in cui lo scontro è cominciato e finito (la sessione: `ConSessione`);
+    # vuote per gli scontri di prima. La lettura della sessione le racconta (app/racconto.py)
     ora_inizio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     ora_fine: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     __mapper_args__ = {"version_id_col": version}
 
 
-class Roll(Base):
+class Roll(Quando, Base):
     """Tiro d100 al tavolo (plancia). Il risultato lo genera il server: tens/units dai d10, natural 1–100
     (00 + 0 = 100), total = natural + somma dei `mods` allegati.
     `call` = dichiarazione prima del tiro, `crit` = critico calcolato dal server sul naturale (vedi `table.crit_of`). `char_id` None = tiro del Master (anche segreto)."""
     __tablename__ = "rolls"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, default=None)  # id del PG, senza FK
-    author_id: Mapped[int] = mapped_column(Integer)  # utente che ha tirato
+    char_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True, index=True,
+                                                default=None)
+    # l'utente che ha tirato; vuoto solo in un tiro di prima della 0133 il cui utente non c'è più
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     reason: Mapped[str] = mapped_column(String(120), default="")
     tens: Mapped[int] = mapped_column(Integer)
     units: Mapped[int] = mapped_column(Integer)
@@ -365,51 +385,51 @@ class Roll(Base):
     call: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)  # "sopra" | "sotto" dichiarato prima
     crit: Mapped[str | None] = mapped_column(String(15), nullable=True, default=None)  # None | "critico" | "supercritico"
     secret: Mapped[bool] = mapped_column(Boolean, default=False)
-    request_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("roll_requests.id", ondelete="SET NULL"), nullable=True,
+                                                   default=None)
     # D499 (revisione 0117): la soglia del tiro, copiata dalla richiesta a cui risponde; vuota = tiro libero (decide il
     # Master). L'esito si calcola (app/esito_tiro.py), con le rettifiche del Master (`roll_rettifica`)
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    # D504 (revisione 0120): l'ora del mondo del tiro (il presente del PG, l'orologio per il Master); vuota per quelli
-    # di prima: il registro mostra allora l'ora vera
-    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D504 (revisione 0120): `ora_gioco` è il presente del PG, o l'orologio per il Master; vuota per i tiri di prima: il
+    # registro mostra allora l'ora vera
 
 
 class RollRequest(Base):
     """Richiesta di tiro del Master a un PG: `aperta` finché il giocatore non risponde con un tiro (`risolta`, `roll_id`)."""
     __tablename__ = "roll_requests"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    char_id: Mapped[int] = mapped_column(Integer, index=True)
+    char_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
     what: Mapped[str] = mapped_column(String(80))
     note: Mapped[str] = mapped_column(String(200), default="")
     status: Mapped[str] = mapped_column(String(10), default="aperta")
-    roll_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
+    # `use_alter`: il tiro indica già la richiesta (`rolls.request_id`); così l'ordine delle tabelle resta definito
+    roll_id: Mapped[int | None] = mapped_column(ForeignKey("rolls.id", ondelete="SET NULL", use_alter=True),
+                                                nullable=True, default=None)
+    created_at: Mapped[str] = istante()
     # D499 (revisione 0117): la soglia che il Master chiede e la dichiarazione attesa (sopra/sotto); vuote = non dette
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     call: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
 
 
-class JournalEntry(Base):
+class JournalEntry(Quando, Base):
     """Pagina del diario dell'avventuriero: appunti di un utente, legati facoltativamente a un suo PG.
     `visibility` = "privato" (solo l'autore) o "gruppo" (tutti i giocatori e il Master).
     `attachments` = istantanee di tiri, oggetti, titoli, skill, talenti e missioni (per id, D255) al momento dell'allegato:
     [{kind, ref, label, detail, rarity}] (restano leggibili anche se l'elemento poi cambia o sparisce)."""
     __tablename__ = "journal_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    author_id: Mapped[int] = mapped_column(Integer, index=True)
-    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, default=None)  # id del PG, senza FK
+    # vuoto solo in una pagina di prima della 0133 il cui autore non c'è più
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    char_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
+                                                index=True, default=None)
     title: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(Text, default="")
     tags: Mapped[list] = mapped_column(JSON, default=list)
     attachments: Mapped[list] = mapped_column(JSON, default=list)
     visibility: Mapped[str] = mapped_column(String(10), default="privato")
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)
-    session: Mapped[int] = mapped_column(Integer, default=1)
-    # D389 (revisione 0093): l'ora di gioco della pagina (quella a cui è scritta, l'autore la corregge); None = prima
-    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
-    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    # D389 (revisione 0093): `ora_gioco` è quella a cui la pagina è scritta; l'autore la corregge
+    updated_at: Mapped[str] = istante()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
@@ -441,10 +461,10 @@ class Ticket(Base):
     seen_by_recipient: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
     meta: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     seen_by_author: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
-    updated_at: Mapped[str] = mapped_column(String(40), default="")
-    closed_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
-    archived_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None, index=True)
+    created_at: Mapped[str] = istante()
+    updated_at: Mapped[str] = istante()
+    closed_at: Mapped[str | None] = istante_o_nulla()
+    archived_at: Mapped[str | None] = istante_o_nulla(index=True)
     # Richieste di decisione (passo 2, D13): tipo, chi propone, contenuto validato per tipo con soli id, esito
     decisione_tipo: Mapped[str | None] = mapped_column(String(30), nullable=True, default=None, index=True)
     autore_tipo: Mapped[str | None] = mapped_column(String(12), nullable=True, default=None)
@@ -453,29 +473,38 @@ class Ticket(Base):
     esito: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
     deciso_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
     deciso_da_tipo: Mapped[str | None] = mapped_column(String(12), nullable=True, default=None)
-    deciso_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    deciso_at: Mapped[str | None] = istante_o_nulla()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
 
 class Legame(Base):
     """Freccia della mappa dei legami (alla «relationship map» di Vampire): da un nodo a un altro, con un tipo e una
-    nota. Nodi: "pg:<id>", "png:<id>", "per:<id>" (persona scritta a mano, vedi MappaPersona).
+    nota. Ogni **estremo** è tipato (D523, revisione 0133): una colonna per genere, con la sua chiave esterna
+    (portatore, voce di un regno o di un'organizzazione, possedimento, persona scritta a mano), e ne ha una sola. Nei
+    JSON è la chiave di un nodo, `da` e `a` ("pg:3": app/estremi.py). Tolto un nodo, i suoi legami se ne vanno.
     `char_id` = PG nella cui mappa sta il legame (scritto dal giocatore); NULL = legame del Master.
     Chi lo vede (D370, D373): l'autore e il Master; gli altri PG solo con una visione che il Master scrive (tabella
     `visione`, app/visione.py, revisione 0083). «Tutti» non c'è più (revisione 0080): un legame è di chi lo prova.
     I segreti stanno a parte (SegretoLegame, rotte /api/legami/segreti)."""
     __tablename__ = "legami"
+    __table_args__ = (CheckConstraint(estremi.uno_solo("da_"), name="da"), CheckConstraint(estremi.uno_solo("a_"), name="a"))
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, default=None)  # id del PG, senza FK
-    autore_id: Mapped[int] = mapped_column(Integer)
-    da: Mapped[str] = mapped_column(String(30))
-    a: Mapped[str] = mapped_column(String(30))
+    char_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                index=True, default=None)
+    autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+                                                  default=None)
+    da_portatore_id, da_regno_id, da_possedimento_id, da_persona_id = estremi.colonne()
+    a_portatore_id, a_regno_id, a_possedimento_id, a_persona_id = estremi.colonne()
+    da_pg_id, da_npc_id, da_creatura_id = estremi.attori_di("da_")
+    a_pg_id, a_npc_id, a_creatura_id = estremi.attori_di("a_")
+    da = estremi.chiave("da_")
+    a = estremi.chiave("a_")
     tipo_id: Mapped[int] = mapped_column(ForeignKey("tipo_legame.voce_id"), index=True)  # D519: un tipo del catalogo
     nota: Mapped[str] = mapped_column(Text, default="")
     reciproco: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
-    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[str] = istante()
+    updated_at: Mapped[str] = istante()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
@@ -485,26 +514,40 @@ class SegretoLegame(Base):
     il Master l'ha rivelata (una visione, D373). Ha rotte sue (/api/legami/segreti), pensate anche per strumenti e agenti del Master."""
     __tablename__ = "segreti_legami"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    legame_id: Mapped[int] = mapped_column(Integer, unique=True, index=True)   # Legame.id, senza FK
+    legame_id: Mapped[int] = mapped_column(ForeignKey("legami.id", ondelete="CASCADE"), unique=True, index=True)
     # D519: il tipo vero, un tipo del catalogo; None = lo stesso tipo del legame
     tipo_id: Mapped[int | None] = mapped_column(ForeignKey("tipo_legame.voce_id"), nullable=True, index=True,
                                                 default=None)
     nota: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[str] = mapped_column(String(40), default="")
-    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[str] = istante()
+    updated_at: Mapped[str] = istante()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
 
 class MappaDisposizione(Base):
-    """Dove ogni utente ha messo i nodi di una mappa trascinandoli: {chiave nodo: {x, y}} per vista
-    ("master", "come:3", "pg:3"). Solo per chi guarda: non cambia la mappa degli altri."""
+    """La mappa dei legami come un utente l'ha ridisposta trascinando i nodi (`MappaPosizione`): quella di un PG
+    (`char_id`), o quella intera del Master (vuoto). Solo per chi guarda: non cambia la mappa degli altri."""
     __tablename__ = "mappa_disposizioni"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(Integer, index=True)
-    chiave: Mapped[str] = mapped_column(String(40))
-    pos: Mapped[dict] = mapped_column(JSON, default=dict)
-    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    char_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                default=None, index=True)
+    updated_at: Mapped[str] = istante()
+
+
+class MappaPosizione(Base):
+    """Dove sta un nodo in una mappa ridisposta (`MappaDisposizione`): il nodo è tipato come l'estremo di un legame
+    (revisione 0133). Tolto il nodo, la posizione se ne va."""
+    __tablename__ = "mappa_posizione"
+    __table_args__ = (CheckConstraint(estremi.uno_solo(""), name="nodo"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    disposizione_id: Mapped[int] = mapped_column(ForeignKey("mappa_disposizioni.id", ondelete="CASCADE"), index=True)
+    portatore_id, regno_id, possedimento_id, persona_id = estremi.colonne()
+    pg_id, npc_id, creatura_id = estremi.attori_di("")
+    nodo = estremi.chiave("")
+    x: Mapped[float] = mapped_column(Float)
+    y: Mapped[float] = mapped_column(Float)
 
 
 class MappaPersona(Base):
@@ -513,11 +556,13 @@ class MappaPersona(Base):
     un PNG dell'archivio (`npc_id`): per lui diventa quel PNG, il giocatore continua a vederla con il suo nome."""
     __tablename__ = "mappa_persone"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    char_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True, default=None)
+    char_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), nullable=True,
+                                                index=True, default=None)
     nome: Mapped[str] = mapped_column(String(80))
     nota: Mapped[str] = mapped_column(Text, default="")
-    npc_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
+    npc_id: Mapped[int | None] = mapped_column(ForeignKey("npcs.id", ondelete="SET NULL"), nullable=True, default=None,
+                                               index=True)
+    created_at: Mapped[str] = istante()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
@@ -560,8 +605,8 @@ class Voce(Base):
     stato: Mapped[str] = mapped_column(String(12), default="abbozzo", server_default="abbozzo")
     creata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, default=None)
     x_ciclo: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)  # NULL = 10 (D8, D11)
-    created_at: Mapped[str] = mapped_column(String(40), default="")
-    updated_at: Mapped[str] = mapped_column(String(40), default="")
+    created_at: Mapped[str] = istante()
+    updated_at: Mapped[str] = istante()
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     __mapper_args__ = {"version_id_col": version}
 
@@ -1062,7 +1107,7 @@ class CreaturaIstanza(Base):
     incontro_id: Mapped[int | None] = mapped_column(ForeignKey("forge_entries.id", ondelete="SET NULL"), nullable=True,
                                                     default=None, index=True)
     viva: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    created_at: Mapped[str] = istante()
     # D347 (revisione 0074): l'esperienza verso il livello dopo, in %, come per un PG: a 100 sale di livello da sé
     exp_pct: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     # D349: ciò che di questo esemplare è scritto a mano (le passive dei famigli di prima); vuoto = niente
@@ -1125,7 +1170,7 @@ class StatusIstanza(Base):
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
     origine_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     applicata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
-    applicata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    applicata_at: Mapped[str] = istante()
     etichetta: Mapped[str | None] = mapped_column(String(120), nullable=True, default=None)
     chiave: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     polarita: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
@@ -1350,7 +1395,7 @@ class PngAlias(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     npc_id: Mapped[int] = mapped_column(ForeignKey("npcs.id", ondelete="CASCADE"), index=True)
     nome: Mapped[str] = mapped_column(String(100), nullable=False)
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    created_at: Mapped[str] = istante()
 
 
 class OggettoIstanza(Base):
@@ -1385,7 +1430,7 @@ class OggettoIstanza(Base):
     # app/oggetti.py (`consuma`, `passa_cariche`)
     cariche_spese: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     ricarica_s: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    created_at: Mapped[str] = istante()
     oggetto: Mapped[Oggetto] = relationship(lazy="joined")
 
 
@@ -1490,12 +1535,12 @@ class AbilitaGenitore(Base):
     genitore_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id", ondelete="CASCADE"), primary_key=True, index=True)
 
 
-class AbilitaDato(Base):
+class AbilitaDato(_Derivata, Base):
     """**Il dato di un comportamento** di un'abilità passiva (D121): ciò su cui il comportamento agisce fa parte
     dell'abilità, per id. Una riga per elemento della lista: «Resistenza» o «Vulnerabilità» a un tipo di danno
     (`tipo_danno_sistema` oppure `tipo_danno_voce_id`), la resistenza anche a **ogni tipo di danno** (`ogni_tipo`,
     scelto apposta: mai il valore predefinito); «Statistica modificata» su una statistica del catalogo
-    (`statistica_id`) o su una derivata (`derivata`, chiave del vocabolario chiuso di app/rules.py); «Immunità» a uno
+    (`statistica_id`) o su una derivata (`derivata_id`); «Immunità» a uno
     status del catalogo (`status_id`: vale anche per i suoi derivati e per il suo danno, D4, D41); «Portata» a
     un'abilità del catalogo (`abilita_indicata_id`, D192: l'abilità raggiunge chi possiede la passiva ovunque si
     trovi); «Percepire» e «Celare» (D354, D372) su un campo della visione (`campo_visione`, "" = il portatore in sé)
@@ -1505,7 +1550,7 @@ class AbilitaDato(Base):
     __tablename__ = "abilita_dato"
     __table_args__ = (
         CheckConstraint("(ogni_tipo = 1) + (tipo_danno_sistema IS NOT NULL) + (tipo_danno_voce_id IS NOT NULL) "
-                        "+ (statistica_id IS NOT NULL) + (derivata IS NOT NULL) + (status_id IS NOT NULL) "
+                        "+ (statistica_id IS NOT NULL) + (derivata_id IS NOT NULL) + (status_id IS NOT NULL) "
                         "+ (abilita_indicata_id IS NOT NULL) + (campo_visione IS NOT NULL) = 1", name="un_dato"),
         CheckConstraint("campo_visione IS NULL OR " + _in("campo_visione", _CAMPI_VISIONE), name="campo_visione"),
         CheckConstraint("(campo_visione IS NULL) = (grado_visione IS NULL)", name="visione_con_grado"),
@@ -1522,7 +1567,6 @@ class AbilitaDato(Base):
     tipo_danno_sistema: Mapped[str | None] = mapped_column(String(8), nullable=True, default=None)
     tipo_danno_voce_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
-    derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
     abilita_indicata_id: Mapped[int | None] = mapped_column(ForeignKey("abilita.voce_id"), nullable=True, default=None)
     campo_visione: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
@@ -1634,7 +1678,7 @@ class PgAbilita(Base):
     pct: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
     cicli_chiusi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     usi: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    acquisita_at: Mapped[str] = istante()
     concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="CASCADE"),
                                                        nullable=True, default=None, index=True)
     provvisoria: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
@@ -1692,7 +1736,7 @@ class Particolarita(Base):
 
 # ---------- Abilità: l'uso (passo 7c, SCHEMA.md §4.7; D2, D10, D30) ----------
 
-class UsoAbilita(Base):
+class UsoAbilita(Quando, Base):
     """Lo storico d'uso di un'istanza (D2): quando, in quale scontro e round (`turno`), su chi (`bersagli`), insieme a
     cosa (`insieme_a`), con che esito. `grado` è il grado usato: quello del nodo scelto come paradigma, o la somma dei
     nodi combinati (D10); i nodi stanno in `uso_nodo`. `livello_lancio` e `overcast` (D30): l'overcast si calcola al
@@ -1730,16 +1774,12 @@ class UsoAbilita(Base):
     bersagli: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     insieme_a: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     esito: Mapped[str | None] = mapped_column(Text, nullable=True, default=None)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     grado: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     livello_lancio: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     overcast: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     overcast_calcolato: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     usata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, default=None)
     backlash: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)  # D391
-    # D409 (revisione 0100): la sessione del tavolo (il numero) e l'ora di gioco dell'uso; vuote per gli usi di prima
-    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
 class SlotGrimorio(Base):
@@ -1754,7 +1794,7 @@ class SlotGrimorio(Base):
     abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
     uso_id: Mapped[int | None] = mapped_column(ForeignKey("uso_abilita.id", ondelete="SET NULL"), nullable=True,
                                                default=None)
-    scritto_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    scritto_at: Mapped[str] = istante()
 
 
 class IncantesimoVisto(Base):
@@ -1767,7 +1807,7 @@ class IncantesimoVisto(Base):
     __table_args__ = ({"sqlite_autoincrement": True},)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    at: Mapped[str] = istante()
     scontro_id: Mapped[int | None] = mapped_column(ForeignKey("scontri.id", ondelete="SET NULL"), nullable=True,
                                                    default=None)
     uso_id: Mapped[int | None] = mapped_column(ForeignKey("uso_abilita.id", ondelete="SET NULL"), nullable=True,
@@ -1887,38 +1927,38 @@ _BERSAGLI_MODIFICATORE = ("statistica", "derivata", "risorsa_max", "potenza", "u
 # `abilita_id` vale per tutti i miracoli del portatore. Gli usi per ricarica (D86) sono un parametro di un'abilità:
 # `abilita_id` è obbligatorio. Li porta ciò che porta modificatori: un'abilità passiva, uno status.
 _BERSAGLIO_COERENTE = (
-    "(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "(bersaglio_tipo = 'statistica' AND statistica_id IS NOT NULL AND risorsa_id IS NULL AND derivata_id IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
-    "(bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL "
+    "(bersaglio_tipo = 'risorsa_max' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata_id IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
-    "(bersaglio_tipo = 'derivata' AND derivata IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
+    "(bersaglio_tipo = 'derivata' AND derivata_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
     "AND abilita_id IS NULL) OR "
-    "(bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "(bersaglio_tipo = 'potenza' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL "
     "AND parametro IS NULL) OR "
     "(bersaglio_tipo = 'usi_ricarica' AND abilita_id IS NOT NULL AND statistica_id IS NULL "
-    "AND risorsa_id IS NULL AND derivata IS NULL AND parametro IS NULL) OR "
+    "AND risorsa_id IS NULL AND derivata_id IS NULL AND parametro IS NULL) OR "
     # D112: il costo dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo dell'azione)
-    "(bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata IS NULL AND parametro IS NULL "
+    "(bersaglio_tipo = 'costo' AND statistica_id IS NULL AND derivata_id IS NULL AND parametro IS NULL "
     "AND abilita_id IS NULL) OR "
     # D112: l'intensità di uno status nel momento in cui un'azione lo applica (`status_id` obbligatorio)
     "(bersaglio_tipo = 'intensita_status' AND status_id IS NOT NULL AND statistica_id IS NULL AND risorsa_id IS NULL "
-    "AND derivata IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR "
+    "AND derivata_id IS NULL AND parametro IS NULL AND abilita_id IS NULL) OR "
     # D113 §5: il contributo di una statistica in ogni formula che la legge (`parametro`: `fattore` o `divisore`)
     "(bersaglio_tipo = 'contributo' AND statistica_id IS NOT NULL AND parametro IS NOT NULL "
     "AND parametro IN ('fattore', 'divisore') "
-    "AND risorsa_id IS NULL AND derivata IS NULL AND abilita_id IS NULL) OR "
+    "AND risorsa_id IS NULL AND derivata_id IS NULL AND abilita_id IS NULL) OR "
     # D391: i punti di rischio di backlash di chi lancia (nessuna colonna di bersaglio)
-    "(bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "(bersaglio_tipo = 'rischio_backlash' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
     # D433: il tempo di lancio degli incantesimi di chi lancia, in turni (nessuna colonna di bersaglio)
-    "(bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata IS NULL "
+    "(bersaglio_tipo = 'tempo_lancio' AND statistica_id IS NULL AND risorsa_id IS NULL AND derivata_id IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL) OR "
     # D476: la rigenerazione di una risorsa, a ogni scatto della sua regola (`risorsa_id` obbligatorio)
-    "(bersaglio_tipo = 'rigenerazione' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata IS NULL "
+    "(bersaglio_tipo = 'rigenerazione' AND risorsa_id IS NOT NULL AND statistica_id IS NULL AND derivata_id IS NULL "
     "AND parametro IS NULL AND abilita_id IS NULL)")
 
 
-class Modificatore(Base):
+class Modificatore(_Derivata, Base):
     """Un modificatore (D9, D17, D25): chi lo concede cambia una statistica, una derivata (o un parametro della sua
     formula), il massimo di una risorsa, la potenza di un miracolo o gli usi disponibili per ricarica di un'abilità
     (D86); e, da D112, il **costo** dell'azione in corso (`risorsa_id` facoltativo: vuoto = ogni costo) e
@@ -1928,8 +1968,8 @@ class Modificatore(Base):
     colonna di bersaglio).
     - **Chi lo concede**: sempre una voce del catalogo (`voce_id`: uno status, un'abilità passiva). Una
       specializzazione non porta righe (D112): concede un'abilità del catalogo, e le righe sono di quella.
-    - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `derivata` e `parametro`
-      sono chiavi dei vocabolari chiusi dichiarati in app/rules.py (le derivate Python e i parametri delle formule).
+    - **Che cosa cambia**: `bersaglio_tipo` e la colonna che gli corrisponde, tutte per id. `parametro` è il
+      nome di un parametro della formula.
     - **Come**: `tipo` (`imposta`, `somma`, `aumenta`), il dato di D17. Se la riga è un **effetto in corso** o un
       **effetto permanente** (D113 §2) non si scrive: lo decide chi la porta (uno status è in corso, un'abilità
       passiva è permanente).
@@ -1955,7 +1995,6 @@ class Modificatore(Base):
     statistica_id: Mapped[int | None] = mapped_column(ForeignKey("statistica.voce_id"), nullable=True, default=None)
     risorsa_id: Mapped[int | None] = mapped_column(ForeignKey("risorsa.voce_id"), nullable=True, default=None)
     status_id: Mapped[int | None] = mapped_column(ForeignKey("status.voce_id"), nullable=True, default=None)
-    derivata: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     parametro: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
     tipo: Mapped[str] = mapped_column(String(10))
     valore: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
@@ -2067,7 +2106,7 @@ class Consegna(Base):
     npc_id = attore("npc_id", "npc")
     creatura_id = attore("creatura_id", "creatura")
     quante: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    ultima_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    ultima_at: Mapped[str] = istante()
 
 
 _STATI_INSIGHT = ("applicato", "annullato", "riappreso")
@@ -2114,7 +2153,7 @@ class Insight(Base):
     verso: Mapped[str] = mapped_column(String(10), nullable=False, default="ricevuto", server_default="ricevuto")
     istanza_nata: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True, default=None)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creato_at: Mapped[str] = istante()
 
 
 class Rarita(Base):
@@ -2225,11 +2264,12 @@ class FasciaVita(Base):
     soglia: Mapped[float] = mapped_column(Float, nullable=False, unique=True)
 
 
-class RegolaCambio(Base):
+class RegolaCambio(Quando, Base):
     """La traccia di un cambio di regola (D419, revisione 0102): quale regola, il valore di prima (vuoto = non c'era)
     e quello dopo, chi l'ha cambiata (vuoto = il sistema, o un utente cancellato), quando (ora vera), in quale
     sessione e a quale ora di gioco. Si scrive solo cambiando una regola (app/regole.py `imposta`); la legge il Master
-    (GET /api/regole/storia) e il racconto della sessione per il Master."""
+    (GET /api/regole/storia) e il racconto della sessione per il Master. `chiave` non ha una chiave esterna verso
+    `regola`: è storia, e una regola senza riga vale il suo valore di partenza (D528)."""
     __tablename__ = "regola_cambio"
     __table_args__ = ({"sqlite_autoincrement": True},)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -2238,9 +2278,6 @@ class RegolaCambio(Base):
     dopo: Mapped[float] = mapped_column(Float, nullable=False)
     utente_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="")  # ISO, come admin_log
-    sessione: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    ora_gioco: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
 class PgTitolo(Base):
@@ -2262,7 +2299,7 @@ class PgTitolo(Base):
     npc_id = attore("npc_id", "npc")
     creatura_id = attore("creatura_id", "creatura")
     titolo_id: Mapped[int] = mapped_column(ForeignKey("titolo.voce_id"), index=True)
-    acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    acquisito_at: Mapped[str] = istante()
     unico_blocco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
 
 
@@ -2304,7 +2341,7 @@ class PgTalento(ConRarita, Base):
     creatura_id = attore("creatura_id", "creatura")
     talento_id: Mapped[int] = mapped_column(ForeignKey("talento.voce_id"), index=True)
     rarita_id: Mapped[int | None] = mapped_column(ForeignKey("rarita.id"), nullable=True, default=None)  # D464
-    acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    acquisito_at: Mapped[str] = istante()
 
 
 class Devozione(Base):
@@ -2324,7 +2361,7 @@ class Devozione(Base):
     npc_id = attore("npc_id", "npc")
     creatura_id = attore("creatura_id", "creatura")
     dio_id: Mapped[int] = mapped_column(ForeignKey("dio.voce_id"), index=True)
-    acquisito_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    acquisito_at: Mapped[str] = istante()
 
 
 class RollTalento(Base):
@@ -2388,7 +2425,7 @@ class PgClasse(Base):
     creatura_id = attore("creatura_id", "creatura")
     classe_id: Mapped[int] = mapped_column(ForeignKey("classe.voce_id"), index=True)
     livello_ottenuta: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
-    acquisita_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    acquisita_at: Mapped[str] = istante()
 
 
 # ---------- Le statistiche che una fonte dà (D113 §3, PIANO_D113 §6) ----------
@@ -2436,7 +2473,7 @@ class DonoStatistica(Base):
     fonte_statistica_id: Mapped[int | None] = mapped_column(ForeignKey("fonte_statistica.id", ondelete="SET NULL"),
                                                            nullable=True, default=None, index=True)
     fonte_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), index=True)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    at: Mapped[str] = istante()
 
 
 # ---------- Le missioni (D244–D255, revisione 0060). Solo app/missioni.py le legge e le scrive ----------
@@ -2482,7 +2519,7 @@ class Missione(ConRarita, Base):
     max_chiusure: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     max_per_titolare: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     pubblica: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creata_at: Mapped[str] = istante()
 
 
 class MissioneAllegato(Base):
@@ -2542,8 +2579,8 @@ class MissionePartecipazione(Base):
                                                  default=None, index=True)
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta", index=True)
     incassano: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
-    aperta_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    chiusa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    aperta_at: Mapped[str] = istante()
+    chiusa_at: Mapped[str | None] = istante_o_nulla()
     aperta_ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     chiusa_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     missione_titolo: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
@@ -2595,11 +2632,11 @@ class MissioneObiettivo(Base):
     conteggio_totale: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     conteggio: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     segreto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    rivelato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
-    spuntato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    rivelato_at: Mapped[str | None] = istante_o_nulla()
+    spuntato_at: Mapped[str | None] = istante_o_nulla()
     # D387 (revisione 0091): l'ora di gioco della spunta; None = non spuntato, o spuntato prima della 0091
     spuntato_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creato_at: Mapped[str] = istante()
 
 
 class MissioneFinale(Base):
@@ -2638,12 +2675,12 @@ class MissioneFinale(Base):
     committente_mondo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     committente_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     segreto: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    rivelato_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    rivelato_at: Mapped[str | None] = istante_o_nulla()
     scadenza_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     scade_a: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    scaduto_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    scaduto_at: Mapped[str | None] = istante_o_nulla()
     scadenza_vista: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    raggiunto_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    raggiunto_at: Mapped[str | None] = istante_o_nulla()
     apre_missione_id: Mapped[int | None] = mapped_column(ForeignKey("missione.id", ondelete="SET NULL"), nullable=True,
                                                          default=None, index=True)
     # D509 (revisione 0123): l'EXP che il finale dà, intera, a ogni PG che incassa, in % di un livello (15 = 15 punti
@@ -2718,8 +2755,8 @@ class MissioneOfferta(Base):
                                                    default=None, index=True)
     con_progresso: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
-    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    creata_at: Mapped[str] = istante()
+    decisa_at: Mapped[str | None] = istante_o_nulla()
     nata_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
                                                 nullable=True, default=None, index=True)
 
@@ -2745,9 +2782,9 @@ class MissioneOffertaPng(Base):
     da_nome: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     nota: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
-    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creata_at: Mapped[str] = istante()
     ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    decisa_at: Mapped[str | None] = istante_o_nulla()
     partecipazione_id: Mapped[int | None] = mapped_column(
         ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None)
     # D527 (revisione 0131): la missione com'era per il giocatore quando l'ha rifiutata (la forma di
@@ -2755,12 +2792,11 @@ class MissioneOffertaPng(Base):
     istantanea: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
 
 
-class MissioneReport(Base):
+class MissioneReport(Quando, Base):
     """**Un report al committente** (D279, revisione 0065): il giocatore di `da_pg_id`, che tiene la partecipazione,
     riferisce al PG committente `a_pg_id` di un suo finale come sta andando. Il committente non vede le spunte dal
     vivo: vede ciò che gli è stato riferito. `obiettivi` = la fotografia, a quel momento, degli obiettivi che chi
-    manda conosce: [{id, testo, spuntato, conteggio, conteggio_totale, segreto}]; `nota` = ciò che scrive. `creato_at`
-    è l'ora vera, `ora` quella dell'orologio della campagna (D261). Tolta la partecipazione o il committente, il
+    manda conosce: [{id, testo, spuntato, conteggio, conteggio_totale, segreto}]; `nota` = ciò che scrive. Tolta la partecipazione o il committente, il
     report se ne va; tolto chi l'ha mandato resta con il suo nome (`da_nome`). Solo app/missioni.py la scrive."""
     __tablename__ = "missione_report"
     __table_args__ = ({"sqlite_autoincrement": True},)
@@ -2773,8 +2809,6 @@ class MissioneReport(Base):
     a_pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
     obiettivi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     nota: Mapped[str] = mapped_column(String(2000), nullable=False, default="", server_default="")
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 # ---------- I regni (D289–D308, revisione 0067; scelte tecniche 4000–4099) ----------
@@ -2999,7 +3033,7 @@ class Possedimento(Base):
     # D527 (revisione 0131): un PG che nasce può partire da qui (lo dice il Master)
     partenza: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     portata: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creato_at: Mapped[str] = istante()
 
 
 class PossedimentoMisura(Base):
@@ -3180,7 +3214,7 @@ class Appartenenza(Base):
     rango_id: Mapped[int | None] = mapped_column(ForeignKey("rango.id", ondelete="SET NULL"), nullable=True,
                                                  default=None, index=True)
     esclusiva_tipo_id: Mapped[int | None] = mapped_column(ForeignKey("voce.id"), nullable=True, default=None)
-    entrato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    entrato_at: Mapped[str] = istante()
 
 
 class RequisitoIngresso(Base):
@@ -3260,7 +3294,7 @@ class Reputazione(Base):
     valore: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
-class ReputazioneEvento(Base):
+class ReputazioneEvento(Quando, Base):
     """**La storia della reputazione** (D335): un cambio, di quanto (`delta`), il valore dopo, il motivo e da dove
     (il Master, una missione, un innesco, la conversione della revisione 0071). Tolto il bersaglio resta con il nome di
     allora (`bersaglio_nome`)."""
@@ -3283,8 +3317,6 @@ class ReputazioneEvento(Base):
     origine: Mapped[str] = mapped_column(String(20), nullable=False)
     partecipazione_id: Mapped[int | None] = mapped_column(
         ForeignKey("missione_partecipazione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    ora: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
 class MissioneReputazione(Base):
@@ -3365,16 +3397,14 @@ class Innesco(Base):
     avvisa: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
 
 
-class RegnoEvento(Base):
+class RegnoEvento(Quando, Base):
     """**La storia dei regni** (D296, D301): un possedimento passa di mano, qualcuno siede in un seggio (successione o
     usurpazione), il Master registra un innesco scattato. Con i nomi di allora (`da_nome`, `a_nome`): tolte le entità,
-    la storia resta. `ora` = l'orologio della campagna."""
+    la storia resta."""
     __tablename__ = "regno_evento"
     __table_args__ = (CheckConstraint(_in("genere", _GENERI_EVENTO_REGNO), name="genere"),
                       {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    ora: Mapped[int] = mapped_column(Integer, nullable=False)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     genere: Mapped[str] = mapped_column(String(20), nullable=False)
     regno_id: Mapped[int | None] = mapped_column(ForeignKey("regno.voce_id", ondelete="SET NULL"), nullable=True,
                                                  default=None, index=True)
@@ -3482,7 +3512,7 @@ class Visione(Base):
     da_npc_id = attore("da_npc_id", "npc", "da_portatore_id")
     da_creatura_id = attore("da_creatura_id", "creatura", "da_portatore_id")
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    at: Mapped[str] = istante()
 
 
 class Porzione(Base):
@@ -3491,17 +3521,17 @@ class Porzione(Base):
     e `dopo_s` dopo: «gli ultimi 30 giorni» si sposta con l'orologio). `generi` = i generi delle voci (vuoto: tutti);
     `entita` = [{tipo, id}] (vuoto: tutte; una voce passa se ne tocca una). `pg_id` = guardare come quel PG (ciò che
     sa, la visione); None = tutto. La lettura e il confronto sono in app/porzioni.py.
-    D389 (revisione 0093): il terzo modo è **una sessione del tavolo** (`sessione_numero`) o **l'ultima**
+    D389 (revisione 0093): il terzo modo è **una sessione del tavolo** (`sessione_id`) o **l'ultima**
     (`sessione_ultima`, segue la sessione in corso): dall'ora a cui è cominciata all'inizio della successiva."""
     __tablename__ = "porzione"
     __table_args__ = (
         CheckConstraint("(da_ora IS NOT NULL AND a_ora IS NOT NULL AND prima_s IS NULL AND dopo_s IS NULL "
-                        "AND a_ora >= da_ora AND sessione_numero IS NULL AND sessione_ultima = 0) "
+                        "AND a_ora >= da_ora AND sessione_id IS NULL AND sessione_ultima = 0) "
                         "OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NOT NULL AND dopo_s IS NOT NULL "
-                        "AND prima_s >= 0 AND dopo_s >= 0 AND sessione_numero IS NULL AND sessione_ultima = 0) "
+                        "AND prima_s >= 0 AND dopo_s >= 0 AND sessione_id IS NULL AND sessione_ultima = 0) "
                         "OR (da_ora IS NULL AND a_ora IS NULL AND prima_s IS NULL AND dopo_s IS NULL "
-                        "AND ((sessione_numero IS NOT NULL AND sessione_numero >= 1 AND sessione_ultima = 0) "
-                        "OR (sessione_numero IS NULL AND sessione_ultima = 1)))", name="finestra"),
+                        "AND ((sessione_id IS NOT NULL AND sessione_ultima = 0) "
+                        "OR (sessione_id IS NULL AND sessione_ultima = 1)))", name="finestra"),
         {"sqlite_autoincrement": True})
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     nome: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
@@ -3509,13 +3539,13 @@ class Porzione(Base):
     a_ora: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     prima_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     dopo_s: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    sessione_numero: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    sessione_id: Mapped[int | None] = mapped_column(ForeignKey("sessione_tavolo.id"), nullable=True, default=None)
     sessione_ultima: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     generi: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     entita: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     pg_id: Mapped[int | None] = mapped_column(ForeignKey("characters.id", ondelete="SET NULL"), nullable=True,
                                               index=True)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creato_at: Mapped[str] = istante()
 
 
 class TempoVissuto(Base):
@@ -3577,13 +3607,14 @@ class ToccoTempo(Base):
     modo: Mapped[str] = mapped_column(String(10), nullable=False, default="tocco", server_default="tocco")
 
 
-class ContattoTempo(Base):
+class ContattoTempo(Quando, Base):
     """**Un contatto** (D473, revisione 0108): il PG `pg_id`, al suo presente `presente`, ha agito su un'entità
     condivisa che un altro PG (`altro_pg_id`) aveva già vissuto più avanti (`presente_altro`). È solo un avviso per il
     Master: l'azione del giocatore è già avvenuta e non si vieta mai. La decisione del Master (`scelta`): `canone`
     (la contraddizione si accetta), `paradosso` (resta come paradosso), `backlash` (un backlash di Tempus della
     fascia `fascia`, una chiave delle fasce del backlash, D391: lo status della fascia addosso a chi ha agito,
-    `status_istanza_id`). Vuota = da decidere. Solo app/presenti.py la scrive."""
+    `status_istanza_id`). Vuota = da decidere. `ora_gioco` = l'orologio della campagna
+    quando il contatto è stato visto (`presente` è quello di chi ha agito). Solo app/presenti.py la scrive."""
     __tablename__ = "contatto_tempo"
     __table_args__ = (
         CheckConstraint(_UNA_ENTITA, name="entita"),
@@ -3610,14 +3641,12 @@ class ContattoTempo(Base):
                                                            nullable=True, default=None)  # D481
     # D481: come chi ha agito ha incontrato l'entità: agendoci (`tocco`) o leggendola (`lettura`)
     modo: Mapped[str] = mapped_column(String(10), nullable=False, default="tocco", server_default="tocco")
-    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     scelta: Mapped[str | None] = mapped_column(String(10), nullable=True, default=None)
     fascia: Mapped[str | None] = mapped_column(String(20), nullable=True, default=None)
     status_istanza_id: Mapped[int | None] = mapped_column(ForeignKey("status_istanza.id", ondelete="SET NULL"),
                                                           nullable=True, default=None)
     nota: Mapped[str] = mapped_column(String(500), nullable=False, default="", server_default="")
-    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    decisa_at: Mapped[str | None] = istante_o_nulla()
     decisa_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
 
@@ -3665,11 +3694,11 @@ class SessionePresenza(Base):
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
 
 
-class Ricompensa(Base):
+class Ricompensa(Quando, Base):
     """**Ciò che un PG ha ricevuto alla chiusura di uno scontro o di un incontro** (D408, revisione 0100): l'EXP (in %
     del livello, `exp_pct`) oppure un oggetto del catalogo con la sua quantità (`oggetto_id`, `quantita`: il bottino,
     monete comprese, D161). `da_creatura_id` = l'esemplare dalla cui borsa viene l'oggetto (vuoto = dato dal
-    catalogo). `sessione` e `ora_gioco` dicono quando: la lettura della sessione la racconta. Solo app/ricompense.py
+    catalogo). La lettura della sessione la racconta. Solo app/ricompense.py
     la scrive."""
     __tablename__ = "ricompensa"
     __table_args__ = (
@@ -3693,11 +3722,9 @@ class Ricompensa(Base):
     quantita: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     da_creatura_id: Mapped[int | None] = mapped_column(ForeignKey("creatura_istanza.id", ondelete="SET NULL"),
                                                        nullable=True, default=None)
-    sessione: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None, index=True)
-    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     assegnata_da: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                      default=None)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+
 
 
 _STATI_ROUTINE = ("proposta", "approvata", "rifiutata")
@@ -3726,7 +3753,7 @@ class Routine(Base):
                                                    default=None, unique=True)
     ticket_id: Mapped[int | None] = mapped_column(ForeignKey("tickets.id", ondelete="SET NULL"), nullable=True,
                                                   default=None, index=True)
-    creato_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    creato_at: Mapped[str] = istante()
     passi: Mapped[list["RoutinePasso"]] = relationship(order_by="RoutinePasso.ordine", cascade="all, delete-orphan",
                                                       passive_deletes=True)
 
@@ -3771,10 +3798,10 @@ class NovitaVista(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     pg_id: Mapped[int] = mapped_column(ForeignKey("characters.id", ondelete="CASCADE"), index=True)
     istantanea: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    at: Mapped[str] = istante()
 
 
-class Novita(Base):
+class Novita(Quando, Base):
     """**Una novità per il giocatore** (D497, revisione 0116): una voce di una sezione della scheda (per id, `ref`) che
     è comparsa, sparita o cambiata dall'ultima volta che il giocatore ha guardato; `testo` la dice con i nomi di
     allora. Resta finché non è letta (`letta`); se ne tengono le ultime 200 per giocatore e PG."""
@@ -3787,9 +3814,7 @@ class Novita(Base):
     ref: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     testo: Mapped[str] = mapped_column(String(300), nullable=False)
     letta: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    # D504 (revisione 0120): l'ora del mondo (il presente del PG) a cui è arrivata; vuota per quelle di prima
-    ora_gioco: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    # D504 (revisione 0120): `ora_gioco` è il presente del PG a cui è arrivata; vuota per quelle di prima
 
 
 class RollOggetto(Base):
@@ -3804,7 +3829,7 @@ class RollOggetto(Base):
     testo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
-class RollRettifica(Base):
+class RollRettifica(Quando, Base):
     """**La rettifica del Master su un tiro** (D499, revisione 0117): un bonus o un malus (`mod`) e/o una soglia nuova
     (`soglia`), con il motivo. Il tiro non si riscrive: il giocatore vede il calcolo di allora, le rettifiche e l'esito
     che ne viene. Solo app/esito_tiro.py la scrive."""
@@ -3816,7 +3841,6 @@ class RollRettifica(Base):
     mod: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     soglia: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
     motivo: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
-    at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
 
 
 # D500: un'offerta fra due parti (revisione 0118)
@@ -3850,8 +3874,8 @@ class Offerta(Base):
     stato: Mapped[str] = mapped_column(String(10), nullable=False, default="aperta", server_default="aperta")
     autore_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
                                                   default=None)
-    creata_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
-    decisa_at: Mapped[str | None] = mapped_column(String(40), nullable=True, default=None)
+    creata_at: Mapped[str] = istante()
+    decisa_at: Mapped[str | None] = istante_o_nulla()
     partecipazione_id: Mapped[int | None] = mapped_column(ForeignKey("missione_partecipazione.id", ondelete="SET NULL"),
                                                           nullable=True, default=None)
 

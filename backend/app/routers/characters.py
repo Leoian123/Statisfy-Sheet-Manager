@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 from fastapi import APIRouter, Body, Depends, HTTPException, Response
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
@@ -14,7 +14,7 @@ from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
 from ..db import get_db
 from ..errors import validate
-from ..models import Character, JournalEntry, Legame, MappaDisposizione, MappaPersona, Roll, RollRequest, Ticket, User
+from ..models import Character, JournalEntry, Ticket, User
 from ..schemas import (CAMPI_TOLTI, LOCKED_FIELDS, MASTER_FIELDS, MAX_LEVEL, PLAYER_FIELDS, CharacterCreate, CharacterPatch,
                        DistributeIn)
 from ..serialize import character_out, maxes_of, rules_input, summary_out
@@ -243,20 +243,12 @@ def delete_character(char_id: int, user: User = Depends(current_user), db: Sessi
     if user.role != "master":
         raise HTTPException(403, "Solo il Master può eliminare un personaggio.")
     c = pg_visibile(db, user, char_id)
-    # Le tabelle collegate usano l'id del PG senza chiave esterna e SQLite può riusare l'id dell'ultimo PG eliminato:
-    # tiri e richieste di tiro spariscono con lui; diario e richieste al Master perdono solo il collegamento. Le
-    # voci della libreria della Forgia lo perdono da sole: `forge_entries.assigned_to` ha la foreign key (SET NULL).
-    db.execute(delete(Roll).where(Roll.char_id == c.id))
-    db.execute(delete(RollRequest).where(RollRequest.char_id == c.id))
+    # Con lui spariscono i tiri, le richieste di tiro e la sua mappa dei legami (le frecce che lo toccano, le sue
+    # persone); le voci della Forgia perdono solo il collegamento: lo dicono le chiavi esterne. Diario e richieste al
+    # Master lo perdono qui, perché cambia anche la loro versione.
     db.execute(update(JournalEntry).where(JournalEntry.char_id == c.id).values(char_id=None, version=JournalEntry.version + 1))
     db.execute(update(Ticket).where(Ticket.char_id == c.id).values(char_id=None, version=Ticket.version + 1))
-    # Mappa dei legami: via la mappa del PG, le sue persone e le frecce che lo toccano (l'id potrebbe tornare)…
-    from .legami import togli_legami
-    keys = [f"pg:{c.id}"] + [f"per:{i}" for i in db.scalars(select(MappaPersona.id).where(MappaPersona.char_id == c.id))]
-    togli_legami(db, or_(Legame.char_id == c.id, Legame.da.in_(keys), Legame.a.in_(keys)))
-    db.execute(delete(MappaPersona).where(MappaPersona.char_id == c.id))
-    db.execute(delete(MappaDisposizione).where(MappaDisposizione.chiave.in_([f"pg:{c.id}", f"come:{c.id}"])))
-    # …chi poteva vedere un legame o conosceva un segreto sono righe di visione (D373): se ne vanno con il PG (FK)
+    # Chi poteva vedere un legame o conosceva un segreto sono righe di visione (D373): se ne vanno con il PG (FK)
     # D263: le sue missioni aperte se ne vanno, le chiuse restano come storia con il suo nome (app/missioni.py, al
     # salvataggio)
     db.delete(c)

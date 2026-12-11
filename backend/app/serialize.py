@@ -77,14 +77,14 @@ def resources_of(ri: dict) -> dict:
 
 
 def stats_out(stats: list[dict], master: bool = True) -> list[dict]:
-    """Righe di statistica per le risposte: senza i campi interni (`stat_id`, `flags`, `mods`), con il totale.
+    """Righe di statistica per le risposte: senza i campi interni (`flags`, `mods`), con il totale.
     Una statistica toccata da un modificatore porta in `modificatori` la spiegazione del calcolo (D17): base, valore,
     applicati e scartati con il motivo."""
     out = []
     for r in stats:
         # la colonna «Oggetti» si calcola in lettura dai modificatori che vengono dagli oggetti del portatore, come la
         # colonna «Titoli» (pacchetto B, D164): non si salva
-        riga = {**statistiche.pubblica(r), "oggetti": rules.oggetti_di(r.get("mods")), "note": r.get("note"),
+        riga = {"stat_id": r.get("stat_id"), **statistiche.pubblica(r), "oggetti": rules.oggetti_di(r.get("mods")), "note": r.get("note"),
                 "total": rules.stat_total(r)}
         sp = rules.stat_spiegazione(r)
         if sp:

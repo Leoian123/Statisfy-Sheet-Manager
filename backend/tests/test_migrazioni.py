@@ -70,8 +70,10 @@ def _vecchi_legami(url, segreto="NULL", rivelato="'[]'"):
         c.execute(text("ALTER TABLE legami ADD COLUMN segreto JSON"))
         c.execute(text("ALTER TABLE legami ADD COLUMN rivelato_a JSON NOT NULL DEFAULT '[]'"))
         c.execute(text("INSERT INTO users (username, password_hash, display_name, role) VALUES ('m', 'h', 'M', 'master')"))
+        for nome in ("Ada", "Ugo"):  # i due capi del legame: senza, la 0133 lo toglie
+            c.execute(text("INSERT INTO mappa_persone (nome, nota, created_at) VALUES (:n, '', '')"), {"n": nome})
         c.execute(text("INSERT INTO legami (autore_id, da, a, tipo, nota, reciproco, visibilita, visibile_a, segreto, "
-                       f"rivelato_a, created_at, updated_at) VALUES (1, 'pg:1', 'pg:2', 'alleato', 'n', 0, 'tutti', '[]', "
+                       f"rivelato_a, created_at, updated_at) VALUES (1, 'per:1', 'per:2', 'alleato', 'n', 0, 'tutti', '[]', "
                        f"{segreto}, {rivelato}, '', '')"))
     return eng
 

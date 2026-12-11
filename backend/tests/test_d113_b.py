@@ -195,7 +195,7 @@ def test_the_column_is_gone_and_the_check_accepts_the_contribution(client):
         assert rifiutata(statistica_id=None, parametro="fattore")                      # senza statistica
         assert rifiutata(statistica_id=stat, parametro=None)                           # senza parametro
         assert rifiutata(statistica_id=stat, parametro="tetto")                        # un altro parametro
-        assert rifiutata(statistica_id=stat, parametro="fattore", derivata="evasione")  # due bersagli
+        assert rifiutata(statistica_id=stat, parametro="fattore", derivata_id=1)  # due bersagli
         assert rifiutata(statistica_id=stat, parametro="fattore", risorsa_id=1)
 
 

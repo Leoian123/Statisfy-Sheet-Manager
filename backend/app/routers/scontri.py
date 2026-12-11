@@ -765,7 +765,8 @@ def start(data: StartIn, user: User = Depends(require_master), db: Session = Dep
     pendenti = state.pop("combinazioni", None)  # le passive di inizio scontro possono già proporre una combinazione
     push(db, state, user.id)  # prima di salvare lo stato: vi scrive gli id delle istanze nuove
     s = Scontro(name=name or "Scontro", encounter_id=data.encounter_id, state=tidy(state), history=[], active=True,
-                created_at=now(), sessione=sessioni.corrente(db), ora_inizio=tempo.ora_di_gioco(db))  # D409
+                created_at=now(), sessione_id=sessioni.id_di(db, sessioni.corrente(db)),
+                ora_inizio=tempo.ora_di_gioco(db))  # D409
     db.add(s)
     db.flush()  # serve l'id dello scontro
     creature.entra_in_scontro(db, nati + [c["creatura_id"] for c in dall_enc], s.id)

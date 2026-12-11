@@ -265,7 +265,7 @@ def test_the_database_checks_the_new_targets(client, master):
                  {"bersaglio_tipo": "intensita_status", "status_id": veleno, "risorsa_id": mp},
                  {"bersaglio_tipo": "costo", "status_id": veleno},                         # lo status solo per l'intensità
                  {"bersaglio_tipo": "costo", "abilita_id": passiva},
-                 {"bersaglio_tipo": "derivata", "derivata": "critico", "status_id": veleno},
+                 {"bersaglio_tipo": "derivata", "derivata_id": 1, "status_id": veleno},
                  {"bersaglio_tipo": "intensita_status", "status_id": 999999},              # foreign key vera
                  {"bersaglio_tipo": "altro"}]
     for r in rifiutate:

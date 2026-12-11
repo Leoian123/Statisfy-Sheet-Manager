@@ -7,7 +7,7 @@ export type Tono = string;
 /** D370: un legame lo vedono l'autore e il Master («nessuno») o, in più, i PG a cui il Master l'ha rivelato («alcuni»). */
 export type Visibilita = "nessuno" | "alcuni";
 /** D496: anche organizzazioni (regni compresi) e possedimenti sono capi di un legame. */
-export type TipoNodo = "pg" | "png" | "persona" | "org" | "pos";
+export type TipoNodo = "pg" | "png" | "ese" | "persona" | "org" | "pos";
 
 /** D519: un tipo di legame è una voce del catalogo. `archiviata`: il Master l'ha nascosto, non si sceglie per i legami
  *  nuovi (quelli esistenti lo tengono). */

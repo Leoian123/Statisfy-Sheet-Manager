@@ -91,7 +91,7 @@ CAMPI = ("nome", "da_ora", "a_ora", "prima_s", "dopo_s", "sessione", "sessione_u
 def modo(p: Porzione) -> str:
     if p.da_ora is not None:
         return "fissa"
-    return "sessione" if p.sessione_numero is not None or p.sessione_ultima else "relativa"
+    return "sessione" if p.sessione_id is not None or p.sessione_ultima else "relativa"
 
 
 def imposta(db: Session, p: Porzione, campi: dict) -> Porzione:
@@ -115,11 +115,11 @@ def imposta(db: Session, p: Porzione, campi: dict) -> Porzione:
                                 "una sola.")
     if fissa:
         p.da_ora, p.a_ora = campi.get("da_ora", p.da_ora), campi.get("a_ora", p.a_ora)
-        p.prima_s = p.dopo_s = p.sessione_numero = None
+        p.prima_s = p.dopo_s = p.sessione_id = None
         p.sessione_ultima = False
     if relativa:
         p.prima_s, p.dopo_s = campi.get("prima_s", p.prima_s), campi.get("dopo_s", p.dopo_s)
-        p.da_ora = p.a_ora = p.sessione_numero = None
+        p.da_ora = p.a_ora = p.sessione_id = None
         p.sessione_ultima = False
     if sessione:
         numero, ultima = campi.get("sessione"), bool(campi.get("sessione_ultima"))
@@ -127,9 +127,10 @@ def imposta(db: Session, p: Porzione, campi: dict) -> Porzione:
             raise PorzioneNonValida("Una porzione di sessione indica una sessione (il numero) oppure l'ultima.")
         if numero is not None and not 1 <= numero <= sessioni.corrente(db):
             raise PorzioneNonValida(f"La sessione {numero} non c'è ancora (siamo alla {sessioni.corrente(db)}).")
-        p.sessione_numero, p.sessione_ultima = numero, ultima
+        p.sessione_id = sessioni.id_di(db, numero) if numero is not None else None
+        p.sessione_ultima = ultima
         p.da_ora = p.a_ora = p.prima_s = p.dopo_s = None
-    if p.sessione_numero is not None or p.sessione_ultima:
+    if p.sessione_id is not None or p.sessione_ultima:
         lunga = 0  # la finestra la dice la sessione; la lettura la controlla
     elif p.da_ora is not None or p.a_ora is not None:
         if p.da_ora is None or p.a_ora is None or p.da_ora < 0 or p.a_ora < p.da_ora:
@@ -165,7 +166,7 @@ def crea(db: Session, campi: dict) -> Porzione:
 def numero_sessione(db: Session, p: Porzione) -> int | None:
     """La sessione della porzione (l'ultima: quella in corso); None se la porzione non è di sessione."""
     from . import sessioni
-    return sessioni.corrente(db) if p.sessione_ultima else p.sessione_numero
+    return sessioni.corrente(db) if p.sessione_ultima else sessioni.numero_di(db, p.sessione_id)
 
 
 def finestra(db: Session, p: Porzione) -> tuple[int, int] | None:
@@ -173,7 +174,7 @@ def finestra(db: Session, p: Porzione) -> tuple[int, int] | None:
     un'ora d'inizio)."""
     if p.da_ora is not None:
         return p.da_ora, p.a_ora
-    if p.sessione_numero is not None or p.sessione_ultima:
+    if p.sessione_id is not None or p.sessione_ultima:
         from . import sessioni
         return sessioni.finestra(db, numero_sessione(db, p))
     from . import tempo

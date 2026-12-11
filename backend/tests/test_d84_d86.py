@@ -342,7 +342,7 @@ def test_d86_what_declares_the_uses_names_an_ability_and_gives_at_least_one(clie
             db.rollback()
             return False
         assert not rifiutata(voce_id=st, abilita_id=dardo)
-        assert rifiutata(voce_id=st) and rifiutata(voce_id=st, abilita_id=dardo, derivata="evasione")
+        assert rifiutata(voce_id=st) and rifiutata(voce_id=st, abilita_id=dardo, derivata_id=1)
         assert not rifiutata(voce_id=buona, abilita_id=dardo, tipo="aumenta") and rifiutata(voce_id=buona)
 
 

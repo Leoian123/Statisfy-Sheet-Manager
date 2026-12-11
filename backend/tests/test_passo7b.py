@@ -487,7 +487,7 @@ def test_forge_assigns_old_library_entries_through_the_catalog(client, master):
         e.abilita_id = None
         e.data = {**e.data, "effect": mostrata["effect"], "mech": mostrata["mech"],
                   "spheres": [{"sphere": x["sphere"], "role": x["role"], "traverso": x["traverso"]} for x in mostrata["spheres"]]}
-        vecchia = ForgeEntry(kind="spells", name="Vecchio Dardo", summary="", session=1, created_at="",
+        vecchia = ForgeEntry(kind="spells", name="Vecchio Dardo", summary="", created_at="",
                              data={**e.data, "name": "Vecchio Dardo"})
         db.add(vecchia)
         flag_modified(e, "data")

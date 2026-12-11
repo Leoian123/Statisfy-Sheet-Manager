@@ -10,7 +10,7 @@ from alembic import command
 import pytest
 from sqlalchemy import inspect, select
 
-from app import concessioni, config, oggetti, regole, rules
+from app import concessioni, config, oggetti, regole, rules, sessioni
 from app.db import SessionLocal, engine
 from app.models import Character, CreaturaIstanza, Ricompensa, Scontro, SessionePresenza
 from conftest import con_bonus_exp, semina_revisioni, ABILITA_PARTENZA, BESTIARIO_SEED, id_classe, id_regno, istanza
@@ -256,7 +256,7 @@ def test_revisione_0100_avanti_e_indietro(client, master, p2, caplog):
     aria = _aria(client, p2)
     _ok(client.put(f"{C}/sessioni/15/presenti", json={"pg_ids": [aria]}, headers=master))
     with SessionLocal() as db:
-        db.add(Ricompensa(pg_id=aria, exp_pct=1.0, sessione=15))
+        db.add(Ricompensa(pg_id=aria, exp_pct=1.0, sessione_id=sessioni.id_di(db, 15)))
         db.commit()
         prima = semina_revisioni(db, "0100")
         db.commit()

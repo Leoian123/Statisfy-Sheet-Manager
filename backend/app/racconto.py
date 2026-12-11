@@ -126,7 +126,7 @@ def _nome_abilita(db: Session, u: UsoAbilita) -> str:
 
 def _gesti(db: Session, numero: int, vista: _Vista) -> list[dict]:
     out = []
-    q = (select(UsoAbilita).where(UsoAbilita.sessione == numero, UsoAbilita.scontro_id.is_(None))
+    q = (select(UsoAbilita).where(sessioni.nella(UsoAbilita, numero), UsoAbilita.scontro_id.is_(None))
          .order_by(UsoAbilita.id).limit(MAX_GESTI))
     for u in db.scalars(q):
         chi = _portatore_uso(db, u)
@@ -162,7 +162,7 @@ def _esito_scontro(s: Scontro) -> str:
 
 def _scontri(db: Session, numero: int, vista: _Vista) -> list[dict]:
     out = []
-    for s in db.scalars(select(Scontro).where(Scontro.sessione == numero).order_by(Scontro.id)):
+    for s in db.scalars(select(Scontro).where(sessioni.nella(Scontro, numero)).order_by(Scontro.id)):
         cbs = list(((s.state or {}).get("combattenti") or {}).values())
         portatori = {c["id"]: SI.portatore(db, ST.portatore_di(c)) for c in cbs}
         pg = {p.id for p in portatori.values() if isinstance(p, Character)}
@@ -208,17 +208,17 @@ def _diario(db: Session, numero: int, vista: _Vista) -> list[dict]:
     out = []
     for e in db.scalars(q):
         di = _sessione_della_data(db, e.ora_gioco) if e.ora_gioco is not None else None
-        if (di if di is not None else e.session) != numero:
+        if (di if di is not None else e.sessione) != numero:
             continue
         out.append({"id": e.id, "titolo": e.title, "pg": nomi.get(e.char_id) if e.char_id else None,
                     "ora_gioco": e.ora_gioco, "data": _data(db, e.ora_gioco), "visibilita": e.visibility,
-                    **({"scritta_nella_sessione": e.session} if e.session != numero else {})})
+                    **({"scritta_nella_sessione": e.sessione} if e.sessione != numero else {})})
     return sorted(out, key=lambda x: (x["ora_gioco"] is None, x["ora_gioco"] or 0, x["id"]))
 
 
 def _ricompense(db: Session, numero: int, vista: _Vista) -> list[dict]:
     out = []
-    for r in db.scalars(select(Ricompensa).where(Ricompensa.sessione == numero).order_by(Ricompensa.id)):
+    for r in db.scalars(select(Ricompensa).where(sessioni.nella(Ricompensa, numero)).order_by(Ricompensa.id)):
         if not vista.master and r.pg_id not in vista.miei:
             continue
         c = db.get(Character, r.pg_id)
@@ -238,7 +238,7 @@ def _cadute(db: Session, numero: int, vista: _Vista) -> list[dict]:
     visione."""
     visibili = {x["id"] for x in _scontri(db, numero, vista)}
     out = []
-    for s in db.scalars(select(Scontro).where(Scontro.sessione == numero).order_by(Scontro.id)):
+    for s in db.scalars(select(Scontro).where(sessioni.nella(Scontro, numero)).order_by(Scontro.id)):
         if s.id not in visibili:
             continue
         cbs = (s.state or {}).get("combattenti") or {}
@@ -264,7 +264,7 @@ def _usi_magici(db: Session, numero: int, vista: _Vista) -> tuple[list[dict], li
     visibili = None if vista.master else {x["id"] for x in _scontri(db, numero, vista)}
     nomi_fasce = _nomi_fasce(db)
     improvvisati, backlash = [], []
-    q = select(UsoAbilita).where(UsoAbilita.sessione == numero).order_by(UsoAbilita.id).limit(MAX_GESTI)
+    q = select(UsoAbilita).where(sessioni.nella(UsoAbilita, numero)).order_by(UsoAbilita.id).limit(MAX_GESTI)
     for u in db.scalars(q):
         imp = USO.e_improvvisato(u)
         bl = u.backlash if isinstance(u.backlash, dict) else None

@@ -51,7 +51,7 @@ from sqlalchemy import JSON, Boolean, Float, Integer, String, Table, and_, delet
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import catalogo, mech, modificatori, regole
+from . import catalogo, mech, modificatori, regole, tipi_voce
 from . import derivate as DV
 from . import rarita as RA
 from . import tabelle_nomi as TN
@@ -146,11 +146,13 @@ FUORI = frozenset((
     "missione_offerta_png",  # D509 (revisione 0123): la missione offerta da un PNG, stato come le altre missione_*
     "mezzo_viaggio", "distanza",  # D510 (revisione 0124): le strade fra i possedimenti, dati del mondo come loro
     "png_alias",  # D508 (revisione 0125): gli altri nomi di un PNG, stato del portatore come il suo nome
+    "mappa_posizione",  # D533 (revisione 0133): dove un utente ha messo i nodi della mappa dei legami
     "npc_preset", "npc_spunto",  # D515 (revisione 0126): da quali preset è nato un PNG e i suoi spunti, stato
 ))
 
 _VOCE_RE = re.compile(r"^(#?voce:)(\d+)$")
 _SENZA = ("created_at", "updated_at", "version")  # colonne di servizio: non viaggiano
+_NEL_FILE = {"derivata_id": "derivata"}  # D533: nel DB per id, nel file per chiave, con il nome di sempre
 _CAMPI_VOCE = ("descrizione", "stato", "x_ciclo", "alias", "dati", "righe")
 _CHIAVI_VOCE = frozenset(("tipo", "sottotipo", "nome", "id", *_CAMPI_VOCE))
 
@@ -299,6 +301,8 @@ class _Esporta:
             if getattr(self, "_rarita", None) is None:
                 self._rarita = _chiavi_rarita(self.db)
             return self._rarita.get(v, v)
+        if dest == "derivata":
+            return self.db.scalar(select(_t("derivata").c.chiave).where(_t("derivata").c.id == v))
         if isinstance(col.type, JSON):
             return self.json(v)
         return v
@@ -338,7 +342,7 @@ class _Esporta:
         cols = _colonne(t, salta=(owner,))
         out: dict[int, list[dict]] = {}
         for r in self.db.execute(q.order_by(*t.primary_key.columns)).mappings():
-            out.setdefault(r[owner], []).append({c.name: self.valore(c, r[c.name]) for c in cols})
+            out.setdefault(r[owner], []).append({_NEL_FILE.get(c.name, c.name): self.valore(c, r[c.name]) for c in cols})
         for lista in out.values():
             lista.sort(key=_canonico)
         return out
@@ -514,13 +518,23 @@ class _Importa:
         if dest == "formula":
             return self.formula(x, formula_di)
         if _e_voce(dest):
-            return self.risolvi(x, dest)
+            vid = self.risolvi(x, dest)
+            try:
+                tipi_voce.controlla(self.db, f"{col.table.name}.{col.name}", vid)
+            except tipi_voce.TipoSbagliato as ex:
+                raise _Errore(str(ex)) from None
+            return vid
         if dest == "rarita":  # D464: la chiave del file diventa l'id della rarità di questo DB
             from . import riferimenti
             try:
                 return riferimenti.rarita(self.db, x, col.name)
             except riferimenti.RiferimentoNonValido as ex:
                 raise _Errore(str(ex)) from None
+        if dest == "derivata":
+            ident = DV.id_di(self.db, x)
+            if ident is None:
+                raise _Errore(f"La derivata «{x}» non c'è.")
+            return ident
         if isinstance(col.type, JSON):
             return self.json(x)
         return _scalare(col, x)
@@ -565,6 +579,7 @@ class _Importa:
         cols = {c.name: c for c in _colonne(t, salta=salta)}
         if "rarita" in r and "rarita" not in cols and "rarita_id" in cols:  # D464: il nome di prima della 0107
             r = {("rarita_id" if k == "rarita" else k): v for k, v in r.items()}
+        r = {next((c for c, f in _NEL_FILE.items() if f == k and c in cols), k): v for k, v in r.items()}
         fuori = sorted(k for k in r if k not in cols)
         if fuori:
             raise _Errore(f"{t.name}: colonna sconosciuta ({', '.join(fuori)}).")
@@ -864,6 +879,9 @@ class _Importa:
             if vid is not None:
                 ids[id(d)] = vid
                 riga["esito"] = "crea"
+        # le derivate prima delle righe che le indicano (D533), dopo le statistiche che le loro formule leggono
+        self.voce_in_corso = "derivate"
+        self._per_chiave("derivate", DV.imposta, (DV.FormulaNonValida,), self.derivate_out, "Derivata")
         # 2. ogni voce scrive i suoi campi e le sue righe (ora tutte le voci del file esistono)
         for d, riga, vid in piano:
             if riga["errori"]:
@@ -885,8 +903,6 @@ class _Importa:
         self.voce_in_corso = "combinazioni fra status"
         self._combinazioni()
         self._regole()
-        self.voce_in_corso = "derivate"
-        self._per_chiave("derivate", DV.imposta, (DV.FormulaNonValida,), self.derivate_out, "Derivata")
         self.voce_in_corso = "tabelle di nomi"
         self._per_chiave("tabelle", TN.imposta, (TN.TabellaNonValida,), self.tabelle_out, "Tabella di nomi")
         for sid in self.statistiche_nuove:

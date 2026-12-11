@@ -32,7 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import libreria_forgia as LF
-from . import modificatori, oggetti, regole, risorse, rules, serialize, sessioni, statistiche, tempo
+from . import modificatori, oggetti, regole, risorse, rules, serialize, sessioni, statistiche
 from . import status as ST
 from . import status_istanze as SI
 from .models import Character, CreaturaIstanza, Npc, Oggetto, Ricompensa, Scontro, User
@@ -53,10 +53,6 @@ class GiaAssegnata(RuntimeError):
 
 def _ora() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _quando(db: Session) -> dict:
-    return {"sessione": sessioni.corrente(db), "ora_gioco": tempo.ora_di_gioco(db), "at": _ora()}
 
 
 # ---------------------------------------------------------------- l'EXP data a un PG (anche dalla Forgia)
@@ -93,7 +89,7 @@ def registra_exp(db: Session, c: Character, pct: float, *, scontro_id: int | Non
                  utente: int | None = None) -> Ricompensa:
     """La riga di ricompensa dell'EXP; `partecipazione_id` (D509) = viene dalla chiusura di una missione."""
     r = Ricompensa(pg_id=c.id, scontro_id=scontro_id, incontro_id=incontro_id, partecipazione_id=partecipazione_id,
-                   exp_pct=float(pct), assegnata_da=utente, **_quando(db))
+                   exp_pct=float(pct), assegnata_da=utente, **sessioni.quando(db))
     db.add(r)
     return r
 
@@ -362,7 +358,7 @@ def _bottino(db: Session, s: Scontro, user: User, righe: list[dict]) -> list[dic
             raise RicompensaNonValida(str(e)) from None
         nome = db.get(Oggetto, oid).voce.nome
         db.add(Ricompensa(pg_id=c.id, scontro_id=s.id, oggetto_id=oid, quantita=int(q),
-                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id, **_quando(db)))
+                          da_creatura_id=da["creatura_id"] if da else None, assegnata_da=user.id, **sessioni.quando(db)))
         combat = copy.deepcopy(c.combat or {})
         rules.add_log(combat, f"Bottino di «{s.name}»: «{nome}»" + (f" × {q}" if q > 1 else "") + ".")
         c.combat = combat

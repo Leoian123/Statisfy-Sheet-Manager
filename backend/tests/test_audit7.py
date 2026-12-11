@@ -130,7 +130,7 @@ def test_god_names_are_resolved_in_one_place_only(client, master):
 
 def test_old_miracle_entry_is_assigned_through_the_legacy_resolver(client, master):
     with SessionLocal() as db:
-        e = ForgeEntry(kind="miracles", name="Vecchia Grazia", summary="Umbranis · Lv 1", session=1, created_at="",
+        e = ForgeEntry(kind="miracles", name="Vecchia Grazia", summary="Umbranis · Lv 1", created_at="",
                        data={"name": "Vecchia Grazia", "type": "Miracolo", "god": "Umbris", "domain": "Ombra", "nature": "protezione",
                              "effect": "Un velo d'ombra", "level": 1, "cost": 0, "cd": 0, "vows": ["Taci"],
                              "mech": {"v": 1, "tipo": "miracolo", "tiro_colpire": False,
@@ -150,7 +150,7 @@ def test_old_miracle_entry_is_assigned_through_the_legacy_resolver(client, maste
         e = db.get(ForgeEntry, eid)
         assert e.abilita_id == voce["abilita_id"] and not {"god", "domain", "mech", "dio_id"} & set(e.data)
         # un dio che non c'è: la definizione non nasce, e il messaggio dice che cosa manca
-        orfana = ForgeEntry(kind="miracles", name="Senza Dio", summary="", session=1, created_at="",
+        orfana = ForgeEntry(kind="miracles", name="Senza Dio", summary="", created_at="",
                             data={"name": "Senza Dio", "god": "Nessuno", "effect": "Nulla", "level": 1})
         db.add(orfana)
         db.commit()
@@ -194,7 +194,7 @@ def test_forge_entries_foreign_keys(client, master):
     assert indici >= {"ix_forge_entries_assigned_to", "ix_forge_entries_npc_id", "ix_forge_entries_abilita_id", "ix_forge_entries_kind"}
     for campi in ({"abilita_id": 999999}, {"assigned_to": 999999}, {"npc_id": 999999}):
         with SessionLocal() as db:
-            db.add(ForgeEntry(kind="skills", name="X", summary="", session=1, created_at="", data={}, **campi))
+            db.add(ForgeEntry(kind="skills", name="X", summary="", created_at="", data={}, **campi))
             with pytest.raises(IntegrityError):
                 db.commit()
     # il PG eliminato: la voce resta e perde il collegamento, da sola
@@ -212,7 +212,7 @@ def test_forge_entries_foreign_keys(client, master):
         n = Npc(name="Comparsa")
         db.add(n)
         db.flush()
-        e = ForgeEntry(kind="npcs", name="Comparsa", summary="", session=1, created_at="", data={}, npc_id=n.id)
+        e = ForgeEntry(kind="npcs", name="Comparsa", summary="", created_at="", data={}, npc_id=n.id)
         db.add(e)
         db.commit()
         eid = e.id
