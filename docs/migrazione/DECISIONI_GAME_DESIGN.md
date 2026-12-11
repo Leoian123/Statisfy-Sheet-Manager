@@ -5082,3 +5082,38 @@ L'autore (10/12) chiude i blocchi «Da confermare» rimasti nelle decisioni.
   progressi successivi.
 - **Stordire non vale su sé stessi** (conferma).
 - **In viaggio e in veglia la rigenerazione di partenza è quella fuori combattimento**; il Master la cambia (conferma).
+
+---
+
+## D527 — Le risposte alle ipotesi di DA_RIVEDERE
+
+L'autore (10/12) risponde alle ipotesi ancora aperte che cambiano il tavolo.
+
+**Cambia qualcosa:**
+- **Il Bonus EXP moltiplica l'EXP** data a fine scontro: EXP × (1 + Bonus EXP %).
+- **Un'aura fuori dagli scontri si riapplica da sola** a ogni cambio del portatore: la impara, la perde, si rialza,
+  entra nel gruppo o ne esce.
+- **«Incantatore» è vincolata alla classe ed ereditata dalle sue specializzazioni**: cambiando classe si perde; ciò che
+  si è imparato resta.
+- **Un PG può partire da un luogo qualsiasi**, non solo da un regno (i Liberi Confini).
+- **Un tipo di possedimento può modificare il dominio** del regno che lo tiene.
+- **Una condizione «usando» una sfera vale anche per un incantesimo lanciato con un nodo di quella sfera.**
+- **Due chiusure di ciclo che concedono la stessa abilità**: la seconda dà un insight (D88).
+- **Un morto non rigenera** finché non rinasce. Arrivare a 0 HP fuori da uno scontro si segnala al Master, che decide.
+- **Uno status «finché l'origine lo mantiene» arrivato senza un'origine** prende la durata suggerita; senza, è perenne.
+- **Il kit comune è una «dotazione»**: un tipo di fonte nuovo, che ogni PG ha dalla nascita (completa D521).
+- **Una missione rifiutata si ferma per intero**: anche titolo, descrizione e finali restano com'erano (precisa D525).
+
+**Resta com'è:**
+- Le morti si sommano senza tetto e l'ora riparte dall'ultima; il riposo è solo tempo che passa.
+- Una passiva «sempre» raggiunge chi entra tardi in uno scontro secondo il bersaglio scritto, nemici compresi.
+- Chi è rianimato non riprende ciò che manteneva.
+- Sciogliere un gruppo lascia aperte le sue missioni; senza capo le offerte le accetta chi ne ha la facoltà, o un
+  giocatore membro.
+- La reputazione verso il committente cambia solo se il committente è un PNG.
+- Il dominio prende i modificatori del solo titolare, non dei vassalli; la capitale la sceglie il Master; archiviare
+  un'organizzazione libera i suoi membri.
+- Spinta e trazione cambiano solo la distanza: chi è elevato o coperto lo resta.
+- Il gruppo può avere un capo: vale D332, e D125 è superata su questo punto.
+
+**Rimandato:** voti, tabù e volontà del dio sono un contratto; si decide dopo.
