@@ -24,7 +24,7 @@ export function alternativaLibera(x: IstanzaOggetto, oggetti: IstanzaOggetto[]):
   if (!alt.length) return null;
   const occ = slotOccupati(oggetti.filter((o) => o.id !== x.id));
   const i = alt.findIndex((a) => a.every((s) => !occ.has(s)));
-  return i >= 0 ? i + 1 : 1;
+  return i >= 0 ? i + 1 : null;
 }
 
 /** Le copie che indossarla in quell'alternativa toglierebbe di dosso (per dirlo prima del gesto). */

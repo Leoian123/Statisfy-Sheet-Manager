@@ -52,7 +52,6 @@ const skill: WizardDef = {
         <div className="wz-grid2"><NumF path="cost" label="Costo" req min={1} ph="15" /><NumF path="cd" label="Cooldown (turni)" req min={0} max={99} ph="3" /></div>
       </div>
       <TextF path="effect" label="Effetto" req area ph="es. +50% danno fisico al prossimo colpo" />
-      <Ref>Esempi dal regolamento: Attacco Possente 15 SP, +50% danno fisico, cooldown 3; Dardo arcano 20 MP, colpisce sempre, cooldown 1 (Creazione personaggio).</Ref>
     </> : <>
       <TextF path="effect" label="Effetto della passiva" req area ph="es. Riconosce le pelli migliori e ne ricava materiale di qualità superiore" />
       <Ref>Una skill passiva non ha costo né cooldown: lavora sempre, e migliora salendo di Grado.</Ref>
@@ -157,7 +156,6 @@ const classe: WizardDef = {
       {filled((x.d.ab as Draft | undefined)?.name) && !x.d.abId && (
         <p className="hint">Bozza di prima: «{String((x.d.ab as Draft).name).trim()}» è scritta come testo e finirà nella descrizione. Sceglila dal catalogo per farne una concessione.</p>
       )}
-      <Ref>Riferimento, classi base: Attacco Possente (15 SP, +50% danno fisico, cd 3) · Dardo arcano (20 MP, colpisce sempre, cd 1) · Colpo Furtivo (10 SP, +100% critico se non visto, cd 2) · Cura Minore (25 MP, 40–60 HP, cd 1).</Ref>
     </> },
     { render: (x) => <>
       <GroupF label="Equipaggiamento iniziale">

@@ -170,7 +170,7 @@ export function DecisioneBox({ t, master, busy, onDecisa, onErrore }: {
     <div className="stack rq-dec" role="group" aria-label="Decisione">
       <div className="sysmsg gold">
         <span className="tag">[{(tipo ? DECISIONE_LABELS[tipo] ?? tipo : "Decisione").toUpperCase()}]</span>
-        <span className="small muted">Proposta da {AUTORE[t.autore_tipo ?? ""] ?? "—"}{t.autore_tipo === "giocatore" ? ` (${t.author_name})` : ""}</span>
+        <span className="small muted">Proposta di: {AUTORE[t.autore_tipo ?? ""] ?? "—"}{t.autore_tipo === "giocatore" ? ` (${t.author_name})` : ""}</span>
         {ctx?.righe.map(([k, v]) => <span key={k} className="small rq-pre"><span className="muted">{k}</span> {v}</span>)}
         {ctx?.base_testo && <span className="small"><span className="muted">La base</span> {ctx.base_testo}</span>}
         {testoProposta && <span className="small rq-pre"><span className="muted">Abilità che la specializzazione concede</span> {testoProposta}</span>}

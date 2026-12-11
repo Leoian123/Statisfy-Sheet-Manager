@@ -138,7 +138,7 @@ export function CombatantCard({ c, current, selected, selectable, onToggle, show
           const a = c.abilita.find((x) => chiaveUso(x) === k && x.tipo !== "passiva");
           if (!a) return null;
           const restano = usiInRicarica(a, true);  // D96: mentre scorre possono restare usi
-          return <span key={k} title={`${nomeDiUso(c.abilita, k)}: ricarica, ${v} ${v === 1 ? "turno" : "turni"}${restano ? `. Restano ${quantiUsi(restano)}.` : ""}`}>⏳ {nomeDiUso(c.abilita, k)} {v}{restano ? ` · ${quantiUsi(restano)}` : ""}</span>;
+          return <span key={k} title={`${nomeDiUso(c.abilita, k)}: ricarica, ${v} ${v === 1 ? "turno" : "turni"}${restano ? `. ${restano === 1 ? "Resta" : "Restano"} ${quantiUsi(restano)}.` : ""}`}>⏳ {nomeDiUso(c.abilita, k)} {v}{restano ? ` · ${quantiUsi(restano)}` : ""}</span>;
         })}
         {master && onAdjust && (
           <button type="button" className="btn ghost cb-mini" onClick={() => setEdit((e) => !e)} aria-expanded={edit}>Correggi</button>

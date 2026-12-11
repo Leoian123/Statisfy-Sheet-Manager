@@ -365,7 +365,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
               </button></li>
             );
           })}
-          {!lista.length && <li className="small muted">Nessun PNG.</li>}
+          {!lista.length && <li className="small muted">Nessun PNG con una scheda.</li>}
         </ul>
         <BarraBlocco s={sc} busy={busy} onApplica={inBlocco} campi={[
           { chiave: "luogo", etichetta: "luogo", testo: { segnaposto: "Alba Chiara, Il Gallo Storto" },
@@ -454,7 +454,7 @@ function Archivio({ apri, onApri }: { apri: number | null; onApri: (id: number) 
                 </div>
               ) : (
                 <div className="stack">
-                  <p className="small muted">Affinità <b className="num">{stato.affinita > 0 ? "+" : ""}{stato.affinita}</b> ({affinitaLabel(stato.affinita)}). Al massimo +1 per giorno; le perdite valgono doppio (Taratura §4).</p>
+                  <p className="small muted">Affinità <b className="num">{stato.affinita > 0 ? "+" : ""}{stato.affinita}</b> ({affinitaLabel(stato.affinita)}). Al massimo +1 per giorno; le perdite valgono doppio.</p>
                   <div className="row">
                     <label className="png-f png-giorno"><span className="label">Giorno di gioco</span>
                       <input className="input num" type="number" min={0} max={100000} value={giorno} onChange={(e) => setGiorno(Math.max(0, Math.min(100000, Number(e.target.value) || 0)))} /></label>

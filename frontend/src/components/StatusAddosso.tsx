@@ -282,7 +282,7 @@ function ElencoStatus({ chi, list, abilita, busy, master, smette, fai }: {
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAperto((x) => (x === (s.id ?? s.status_id) ? null : s.id ?? s.status_id)); } }}>{effetti(s).length ? <b>{effetti(s).join(", ")} · </b> : null}{s.valore ? `${n(s.valore)} · ` : ""}{s.descrizione}</span>
             <span className="lu-turns">{durataDi(s)}</span>
             {master && s.id != null && (() => { const id = s.id; return (
-              <>
+              <span className="pg-st-azioni">
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Modifica ${s.nome}`} aria-expanded={edit === s.id}
                   title="Cambia durata e stack" onClick={() => modifica(s)}>✎</button>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-pressed={s.visibile === false}
@@ -291,7 +291,7 @@ function ElencoStatus({ chi, list, abilita, busy, master, smette, fai }: {
                   onClick={() => fai(() => statusApi.modifica(id, { visibile: s.visibile === false }))}>{s.visibile === false ? "◌" : "◉"}</button>
                 <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Togli ${s.nome}`}
                   onClick={() => fai(() => statusApi.rimuovi(id))}>✕</button>
-              </>
+              </span>
             ); })()}
             {master && s.id != null && edit === s.id && (
               <div className="lu-form pg-st-form anim-in">

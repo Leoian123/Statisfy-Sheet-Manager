@@ -87,7 +87,7 @@ const png: WizardDef = {
     </> },
     { render: () => <>
       <TextF path="note" label="Note del Master" area rows={3} ph="es. Si fida di Kelvin, che le deve due notti non pagate" hint="Fiducia, debiti, che cosa sa dei forestieri: le leggi solo tu." />
-      <Ref>L'affinità parte dal valore del luogo (−1 in un villaggio, Taratura §4) e si aggiorna dopo ogni sessione dall'archivio.</Ref>
+      <Ref>L'affinità parte dal valore del luogo (−1 in un villaggio) e si aggiorna dopo ogni sessione dall'archivio.</Ref>
     </> },
   ],
   preview: ({ c }) => {
@@ -288,8 +288,8 @@ const incontro: WizardDef = {
             ...x.meta.rarities.map((r) => ({ v: r.chiave, l: r.name }))]} />
           <SelF path={`creatures.${i}.size`} label="Taglia" opts={x.meta.sizes.map((s) => ({ v: s.v, l: `${s.v} ×${nf(s.m)}` }))} />
           {k && <div className="wz-calc">
-            <span className="chip muted" title={`(40 + livello×20) × rarità × taglia = ${k.hp_formula}`}>Vita {ni(k.hp)}</span>
-            <span className="chip muted" title={`(10 + livello×6) × rarità = ${k.dmg_formula}`}>Danno {ni(k.dmg)}</span>
+            <span className="chip muted" title={`(${regolaTesto("creatura_vita_base")} + livello×${regolaTesto("creatura_vita_per_livello")}) × rarità × taglia = ${k.hp_formula}`}>Vita {ni(k.hp)}</span>
+            <span className="chip muted" title={`(${regolaTesto("creatura_danno_base")} + livello×${regolaTesto("creatura_danno_per_livello")}) × rarità = ${k.dmg_formula}`}>Danno {ni(k.dmg)}</span>
           </div>}
         </>;
       }} />

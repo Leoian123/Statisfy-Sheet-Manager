@@ -7,31 +7,25 @@ della voce di prima. Chiusa una voce, si toglie da qui.
 
 ## Da correggere nel programma
 
-Niente, per ora.
+Scomodità viste a schermo, nessuna urgente:
+
+- Innesco di un regno già scattato «una volta»: se gli si aggiunge una ricorrenza resta «fermo» senza dirlo.
+- Meccanica di un'abilità: «Applica» accetta un innesco che poi «Salva» rifiuta, con l'errore in fondo alla scheda.
+- Gli esemplari degli scontri al volo finiti riempiono i menu «Di chi», «Chi siede», «Chi entra».
+- Bestiario, «Duplica» con modifiche non salvate: copia la versione salvata senza avvisare (visto una volta).
+- A 375 px, nelle Missioni la ✕ di obiettivi e finali va a capo; nell'inventario «Usa» finisce sotto «Indossa…».
+- «Usa abilità» con una lista lunga: scelta l'abilità, il passo dopo finisce sopra lo schermo.
+- «Altri numeri»: un valore non valido torna indietro in silenzio.
+- Forgia: una classe con solo il nome nasce «definita» e chiede quattro passi.
+- Import del catalogo: i dettagli di ciò che cambia si leggono solo passandoci sopra.
+- Il quarto bersaglio scelto con un clic fa uscire il primo senza dirlo.
 
 ## Da guardare a schermo
 
-Su una copia del database. Ogni voce: pagina, passi, che cosa ci si aspetta.
+Le voci V1–V20 del giro dell'11/12 sono state guardate, tranne:
 
 | | Pagina | Passi | Atteso |
 |---|---|---|---|
-| V1 | Mondo → Catalogo e Mondo → Abilità | Aprire Statistiche, Risorse e Status; in uno status scrivere «Alla scadenza applica» e un secondo genitore; in una passiva scrivere «Vale usando» e un comportamento senza il suo dato; cambiare a mano il colore di una risorsa; in Mondo → PNG aprire un PNG con abilità | Si salva e, riaperto, è come scritto; il dato che manca viene chiesto, l'avviso non blocca; il colore si vede sulla plancia |
-| V2 | Catalogo → Titoli, Talenti, Classi, Razze; scheda di un PG | Aggiungere una concessione vincolata e una no; dare e togliere il titolo, il talento e la classe sulla scheda | Con la fonte arrivano entrambe; togliendola sparisce solo la vincolata, e il testo dice da dove viene |
-| V3 | Scheda → Abilità | Cambiare grado e %; portare due abilità con lo stesso nodo a X; aprire un insight («Tieni separate», «Riapprendi»); «Torna ai fondamentali»; una abilità in prestito e una bloccata da uno status nascosto, come giocatore | Il nodo fuso è una riga; l'insight dice i punti; il blocco nascosto non mostra né barra né nome dello status |
-| V4 | Scheda di un PG maledetto, come giocatore e come Master | Dare uno status nascosto e una maledizione; aprire il riepilogo della meccanica di un'abilità con etichette | Il giocatore non vede ciò che è nascosto; non compare mai `voce:<id>` |
-| V5 | Plancia e Simulatore | «Usa abilità» con: un nodo scelto, overcast, usi che restano, più bersagli, attacco base, un oggetto con uso | Anteprima e risultato combaciano; gli usi calano; il giocatore non ha i pulsanti ± delle risorse, il Master ha la rettifica |
-| V6 | Richieste | Decidere una specializzazione («scegli o crea l'abilità»), una variante e una combinazione | Si accetta, si modifica, si rifiuta; la finestra si chiude con «Chiudi» |
-| V7 | Scontro | Avviare con una specie del Bestiario (scritta nel campo del nome) e un PNG; «Aggiungi nemici»; far uscire un combattente che mantiene uno status; chiudere | L'elenco delle specie si apre e si sceglie; lo status mantenuto finisce; i valori tornano sulla scheda |
-| V8 | Plancia del Master e Forgia | «Il tempo passa» e «Riposo del gruppo» con e senza «muove anche l'orologio»; creare una specie in un'altra scheda e tornare al Bestiario della Forgia | L'orologio si muove solo con la casella; compaiono le righe degli inneschi; la specie c'è dopo aver ricaricato |
-| V9 | Plancia del Master e Campagna → Missioni | «+ Nuova»; spuntare, contare, rivelare obiettivi; cliccare l'orologio e «Anteprima»; chiudere da un finale cambiando le ricompense; una proposta del giocatore nelle Richieste | Il promemoria segue; l'anteprima dice le scadenze; la chiusura dice che cosa è arrivato a chi; la proposta si legge senza JSON |
-| V10 | Scheda → Missioni, come giocatore | Guardare Offerte, Aperte, Chiuse; condividere, accettare, ritirare; proporre; «Annota nel diario» | Ogni gruppo con il suo numero anche a zero; la pagina del diario ha la missione allegata |
-| V11 | Campagna → Regni | Le cinque viste; proporre una successione e insediare; registrare un innesco; la finestra «Regni» della plancia | Ogni scelta è da un menu; gli errori arrivano come messaggio |
-| V12 | Mondo → Forgia | Classe (solo nome; poi con abilità iniziale ed equipaggiamento creati al volo), Razza (talenti e lingue), Titolo, PG con «Origine o regno» | Nel Catalogo le voci hanno le loro concessioni; i regni proposti sono quelli del catalogo |
-| V13 | Diario → Regni; scheda (Reputazione, finestra di stato); Campagna → Organizzazioni; Catalogo → Gruppi | Come giocatore guardare cittadinanza, organizzazioni, reputazione; come Master aggiungere un membro, la reputazione di un finale, il capogruppo | Il giocatore legge soltanto; la barra della reputazione ha fascia e numero; il capogruppo compare nell'elenco |
-| V14 | Scheda → Pet e Inventario; Catalogo → Bestiario | Legare un pet oltre il controllo, dargli EXP, scioglierlo; «Duplica» una specie con statistiche; indossare e usare un oggetto | «Lega» è spento finché non si sceglie la specie; la copia ha statistiche e concessioni, non gli altri nomi; l'uso consuma |
-| V15 | Diario | Allegare un tiro e un talento a una pagina | Il dettaglio del tiro somma abilità, titoli e talenti |
-| V16 | Mondo → Catalogo | Scaricare il catalogo, cambiarlo a mano, ricaricarlo; «Da completare» (filtro, clic); «Salva e nuova», «Duplica», bozza dopo un ricaricamento; «+ Crea» nei menu; «Più righe» per ranghi e obiettivi; tutto anche a 375 px | Il confronto dice che cosa cambia prima di applicare; salvato un abbozzo, sparisce dall'elenco; nessuno scorrimento orizzontale |
-| V17 | Mondo → PNG, Plancia del Master («Status», «Oggetti»), scheda → Pet (aperto dal Master) | Dare uno status, anche nascosto; «Smetti di mantenere»; indossare e rimettere nella borsa un oggetto, anche con più slot | L'elenco si aggiorna; il messaggio dice che cosa è finito o arrivato; a 375 px i pulsanti stanno nella riga |
-| V18 | Scheda → Abilità, come giocatore | «Usata N volte» su un'abilità usata | Gli usi con l'esito, i nodi e il grado; niente da correggere, nessun backlash |
-| V19 | Forgia → Incontro; Scontro → «Scontro al volo» | Scegliere una specie e poi scrivere un nome proprio; «Stacca»; una specie di livello 0 | Accanto al nome si legge la specie; l'esemplare che nasce è di quella specie |
-| V20 | Mondo → Abilità; Organizzazioni → Reputazione; Regni → Seggi; Missioni | «Deriva anche da» su un ramo; modificare un innesco; le domande di testo al posto della finestra del browser; «Più righe» per seggi e finali; «+ Crea» di uno status in una concessione | Si salva e, riaperto, è come scritto; Esc annulla la domanda |
+| V12 | Personaggi → Crea | I passi dopo il primo, con «Origine o regno» | Il PG nasce con le scelte fatte |
+| V13 | Campagna → Missioni | Chiudere una missione con una reputazione nel finale | La reputazione arriva a chi partecipava |
+| V16 | Mondo → Catalogo | Scaricare il catalogo, cambiarlo a mano, ricaricarlo | Il confronto dice che cosa cambia prima di applicare |

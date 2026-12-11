@@ -38,6 +38,7 @@ import { erroreBozze, righeDa, testoModificatori, type BozzaModificatore } from 
 import { erroreDati, erroreSuStatus } from "../lib/datiComportamento";
 import { ScegliAbilitaConcessa } from "./AbilitaPassiva";
 import { ProponiAbilita, type Proposta } from "./ProponiAbilita";
+import { testoOraVera } from "../lib/calendario";
 import { useBusy } from "../lib/useCharacter";
 import { MechEditor } from "./mech/MechEditor";
 import { loadVocab } from "./mech/MechField";
@@ -424,7 +425,7 @@ function UsiIstanza({ a, pg }: { a: AbilitaConosciuta; pg?: number }) {
           {usi.map((u) => (
             <li key={u.id} title={[u.esito, `Grado usato ${u.grado}${u.livello_lancio != null ? ` · livello di lancio ${u.livello_lancio}` : ""}`,
               pg == null && u.overcast_calcolato !== u.overcast ? `Il programma aveva calcolato: ${u.overcast_calcolato ? "overcast" : "nessun overcast"}` : ""].filter(Boolean).join("\n")}>
-              <span className="xs muted">{u.at.slice(0, 16).replace("T", " ")}{u.scontro_id != null ? ` · round ${u.turno ?? "?"}` : ""}</span>
+              <span className="xs muted">{testoOraVera(u.at)}{u.scontro_id != null ? ` · round ${u.turno ?? "?"}` : ""}</span>
               <span className="small pa-usi-n"><span className="muted">con</span> {u.nodi.map((n) => n.nome).join(" + ") || "nessun nodo"} <span className="muted">· usata al grado {u.grado}</span></span>
               {pg != null ? u.overcast && <span className="chip warn pa-chip" title="Lanciato oltre il tuo grado">overcast</span> : (u.overcast || u.overcast_calcolato) && (
                 <button type="button" className={`chip ${u.overcast ? "warn" : "muted"} pa-chip`} disabled={busy} onClick={() => correggi(u)}

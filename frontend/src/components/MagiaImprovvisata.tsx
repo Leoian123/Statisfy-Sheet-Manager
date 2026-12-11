@@ -4,9 +4,8 @@
    Master lo contestualizza. Righe compatte, il dettaglio passando sopra; le liste scorrono nel loro pannello. */
 import { useCallback, useEffect, useState } from "react";
 import { errorText } from "../api/client";
+import { testoOraVera as quando } from "../lib/calendario";
 import { improvvisatiApi, type ImprovvisatiPg, type Visto } from "../api/improvvisati";
-
-const quando = (at: string) => at.slice(0, 16).replace("T", " ");
 
 export function MagiaImprovvisata({ pgId }: { pgId: number }) {
   const [dati, setDati] = useState<ImprovvisatiPg | null>(null);

@@ -54,8 +54,10 @@ export function Inventory({ c, onChange, master, onReload }: {
       setBusy(false);
     }
   }
-  const indossa = (x: IstanzaOggetto, alt?: number) =>
-    fai(() => oggettiApi.indossa(c.id, x.id, alt), `${x.nome}: indossato.`);
+  const indossa = (x: IstanzaOggetto, alt?: number) => {
+    const via = tolteIndossando(x, alt ?? 1, oggetti);
+    return fai(() => oggettiApi.indossa(c.id, x.id, alt), `${x.nome}: indossato.${via.length ? ` Nella borsa: ${via.map((o) => o.nome).join(", ")}.` : ""}`);
+  };
   const togli = (x: IstanzaOggetto) => fai(() => oggettiApi.toglidiDosso(c.id, x.id), `${x.nome}: nella borsa.`);
   const pronto = !!onChange && !busy;
   // D180: dopo «Passa» o «Butta» del giocatore, la scheda di adesso e ciò che è successo

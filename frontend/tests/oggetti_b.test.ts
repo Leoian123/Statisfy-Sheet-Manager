@@ -21,7 +21,7 @@ test("D163: dove indossare: la prima alternativa con gli slot liberi, e ciò che
   const tutti = [spada, daga, lancia];
   assert.equal(slotOccupati(tutti).get("manoPrincipale")?.nome, "Spada");
   assert.equal(alternativaLibera(daga, tutti), 2);  // la mano secondaria è libera
-  assert.equal(alternativaLibera(lancia, tutti), 1);  // nessuna libera: la prima, e il server toglie la spada
+  assert.equal(alternativaLibera(lancia, tutti), null);  // nessuna libera
   assert.deepEqual(tolteIndossando(lancia, 1, tutti).map((x) => x.nome), ["Spada"]);  // «due mani» è un'alternativa di due slot
   assert.equal(alternativaLibera(ist(4, "Pozione", []), tutti), null);  // non si indossa
 });

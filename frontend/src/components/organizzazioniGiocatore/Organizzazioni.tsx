@@ -40,7 +40,7 @@ export function OrganizzazioniCompatte({ pgId }: { pgId: number }) {
     <div className="kv og-kv" title={tip}>
       <span className="label">Organizzazioni</span>
       {/* D504: il nome va a capo, non si tronca («La Guardia del Gig…» al tavolo del 7 dicembre) */}
-      <Link className="v og-a-capo" to={`/regni?pg=${pgId}`}>
+      <Link className="v og-a-capo" to={`/organizzazioni?pg=${pgId}`}>
         {errore ? "—" : !dati ? "…" : lista.length ? testo : "—"}
       </Link>
       {altre > 0 && <span className="xs muted">+{altre} altre</span>}

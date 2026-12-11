@@ -2,7 +2,7 @@
    indietro fra chi conta), ogni PG come un cursore sullo stesso asse, il fermo nel tempo, la conta della frontiera,
    gli avvisi degli eventi con partecipanti e i contatti da decidere. Righe compatte, il dettaglio al passaggio. */
 import { useCallback, useEffect, useState } from "react";
-import { SCRITTURA, errorText } from "../../api/client";
+import { errorText } from "../../api/client";
 import { backlashApi, type FasciaBacklash } from "../../api/backlash";
 import { presentiApi, type Contatto, type QuadroPresenti, type SceltaContatto } from "../../api/presenti";
 import { posizioni, scartoBreve, testoContatto } from "../../lib/presenti";
@@ -21,13 +21,7 @@ export function Presenti() {
   const carica = useCallback(async () => {
     try { setQ(await presentiApi.quadro()); setErr(null); } catch (e) { setErr(errorText(e)); }
   }, []);
-  usePolling(carica, 30000, [carica]);
-  // un gesto da questa pagina può aver mosso l'orologio o il presente di qualcuno
-  useEffect(() => {
-    const on = () => { void carica(); };
-    window.addEventListener(SCRITTURA, on);
-    return () => window.removeEventListener(SCRITTURA, on);
-  }, [carica]);
+  usePolling(carica, 30000, [carica], true);  // un gesto può aver mosso l'orologio
   useEffect(() => { backlashApi.fasce().then((x) => setFasce(x.fasce)).catch(() => setFasce([])); }, []);
 
   async function run(fn: () => Promise<QuadroPresenti | unknown>) {

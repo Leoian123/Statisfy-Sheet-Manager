@@ -32,5 +32,5 @@ export function testoUsi(a: UsiRicarica, scorre: boolean): string {
   if (per <= 1) return "";
   if (!scorre) return `Usi per ricarica: ${per}. La ricarica parte dal primo uso; gli altri restano disponibili mentre scorre.`;
   const restano = usiInRicarica(a, scorre);
-  return restano > 0 ? `Restano ${quantiUsi(restano)} di ${per} mentre la ricarica scorre.` : `Usi finiti (${per} di ${per}): tornano tutti a fine ricarica.`;
+  return restano > 0 ? `${restano === 1 ? "Resta" : "Restano"} ${quantiUsi(restano)} di ${per} mentre la ricarica scorre.` : `Usi finiti (${per} di ${per}): tornano tutti a fine ricarica.`;
 }

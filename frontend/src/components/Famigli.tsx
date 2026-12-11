@@ -112,6 +112,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
                 ? `Legame con il padrone (solo il Master lo vede, salvo visione). Sopra ${e.legame.soglia} non conta nel controllo${e.legame.conta === false ? ": ora non conta." : "."}`
                 : "Legame con il padrone: lo vedi grazie alla visione"}>Legame {e.legame.valore}</span>}
             {e.stalla && <span className="chip muted" title="Affidato a una stalla: non conta nel controllo e non entra in campo">stalla: {e.stalla.nome}</span>}
+            <span className="pg-st-azioni">
             {e.stalla && <button type="button" className="btn ghost tv-mini" disabled={busy || (!master && pieno)}
               title={!master && pieno ? "Il controllo è pieno: affida un altro pet prima di reclamare questo" : "Torna con il personaggio"}
               onClick={() => reclama(e)}>Reclama</button>}
@@ -125,6 +126,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
             {master && <button type="button" className="btn icon ghost" disabled={busy} aria-label={`Sciogli ${e.nome}`}
               title="Scioglie il legame: l'esemplare resta nel mondo, ma non è più del personaggio"
               onClick={async () => await conferma(`Sciogliere il legame con ${e.nome}?`) && fai(() => famigliApi.sciogli(c.id, e.id))}>✕</button>}
+            </span>
           </li>
         ))}</ul>
       ) : <div className="sc-empty muted small">Nessun pet.</div>}

@@ -28,7 +28,7 @@ export function AvvisiRegni({ plancia, onFatto }: { plancia?: boolean; onFatto?:
   const carica = useCallback(async () => {
     try { setAvvisi(await regniApi.avvisi()); setErr(null); } catch (e) { setErr(errorText(e)); }
   }, []);
-  usePolling(carica, 30000, [carica]);
+  usePolling(carica, 30000, [carica], true);
   const fatto = async () => { await carica(); onFatto?.(); };
 
   async function registra(a: AvvisoRegno) {

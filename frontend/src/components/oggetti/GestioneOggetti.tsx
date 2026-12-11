@@ -430,7 +430,10 @@ function Indossa({ x, lista, slot, chi, onFatto, onErrore }: {
     const via = tolteIndossando(x, n, lista), dove = slotTesto([alt[n - 1] ?? []], slot);
     return via.length ? `Occupa ${dove}: torna nella borsa ${via.map((o) => o.nome).join(", ")}` : `Occupa ${dove}`;
   };
-  const indossa = (n: number) => fai(() => oggettiApi.indossaIstanza(x.id, n), `indossa «${x.nome}»`);
+  const indossa = (n: number) => {
+    const via = tolteIndossando(x, n, lista);
+    return fai(() => oggettiApi.indossaIstanza(x.id, n), `indossa «${x.nome}»${via.length ? `; nella borsa ${via.map((o) => `«${o.nome}»`).join(", ")}` : ""}`);
+  };
   if (x.indossata.length > 0) {
     return <button type="button" className="btn ghost tv-mini" disabled={busy} aria-label={`Metti ${x.nome} nella borsa`} title="Torna nella borsa"
       onClick={() => fai(() => oggettiApi.toglidiDossoIstanza(x.id), `«${x.nome}» nella borsa`)}>Nella borsa</button>;

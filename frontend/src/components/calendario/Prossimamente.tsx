@@ -19,7 +19,7 @@ export function Prossimamente({ master, pgId }: { master: boolean; pgId?: number
   const carica = useCallback(async () => {
     try { setL(await calendarioApi.leggi({ pg_id: pgId ?? undefined })); setErr(null); } catch (e) { setErr(errorText(e)); }
   }, [pgId]);
-  usePolling(carica, 30000, [carica]);
+  usePolling(carica, 30000, [carica], true);
 
   const adesso = l?.adesso.secondi ?? 0;
   const prossime = inVista(l?.voci ?? [], QUANTE);  // D504: senza le scadenze già raggiunte o scadute

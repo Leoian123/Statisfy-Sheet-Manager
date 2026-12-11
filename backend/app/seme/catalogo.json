@@ -5839,7 +5839,7 @@
    "tipo": "status",
    "nome": "Legame permanente",
    "id": 248,
-   "descrizione": "Il legame fra un padrone e il suo famiglio, la sua cavalcatura o la sua evocazione (D344, D123): chi lo porta è dell'esemplare legato, il padrone è chi lo ha applicato. Non scade, non lo toglie la morte né un «dissolvi»: lo scioglie il Master.",
+   "descrizione": "Il legame fra un padrone e il suo famiglio, la sua cavalcatura o la sua evocazione: chi lo porta è dell'esemplare legato, il padrone è chi lo ha applicato. Non scade, non lo toglie la morte né un «dissolvi»: lo scioglie il Master.",
    "stato": "definita",
    "x_ciclo": null,
    "alias": [],

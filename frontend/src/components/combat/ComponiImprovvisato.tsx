@@ -11,6 +11,7 @@ import { improvvisatiApi, type BozzaImprovvisata, type Definizione, type Improvv
 import type { Mech, MechVocabulary } from "../../api/mech";
 import { ticketsApi } from "../../api/tickets";
 import { blankMech, MechEditor } from "../mech/MechEditor";
+import { testoOraVera } from "../../lib/calendario";
 import { regola } from "../../lib/vocabolari";
 
 interface Props {
@@ -84,7 +85,7 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
             <div className="row wrap scroll-y" style={{ maxHeight: 120 }}>
               {visti.map((v) => (
                 <button key={v.id} type="button" className="chip" aria-pressed={daVisti.includes(v.id)}
-                  title={`${v.descrizione}\nDa ${v.chi.nome || "?"}, ${v.at.slice(0, 16).replace("T", " ")}\nSfere riconosciute: ${v.sfere.map((s) => s.nome).join(", ") || "nessuna"}`}
+                  title={`${v.descrizione}\nDa ${v.chi.nome || "?"}, ${testoOraVera(v.at)}\nSfere riconosciute: ${v.sfere.map((s) => s.nome).join(", ") || "nessuna"}`}
                   onClick={() => setDaVisti((x) => alterna(x, v.id))}>{v.nome}</button>
               ))}
             </div>

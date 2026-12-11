@@ -30,7 +30,7 @@ export function Promemoria({ onEvidenti }: { onEvidenti?: (n: number) => void })
   const carica = useCallback(async () => {
     try { setDati(await missioniApi.elenco()); setErr(null); } catch (e) { setErr(errorText(e)); }
   }, []);
-  usePolling(carica, 15000, [carica]);
+  usePolling(carica, 15000, [carica], true);
   const evidenti = (dati?.avvisi ?? []).filter((a) => a.evidente).length;
   useEffect(() => { onEvidenti?.(evidenti); }, [evidenti, onEvidenti]);
 

@@ -22,6 +22,6 @@ test("D96: mentre la ricarica scorre si dice quanti usi restano", () => {
   assert.equal(testoUsi({ usi_per_ricarica: 1, usi_disponibili: 0 }, true), "");
   assert.equal(testoUsi({}, false), "");
   assert.match(testoUsi({ usi_per_ricarica: 2, usi_disponibili: 2 }, false), /^Usi per ricarica: 2\. La ricarica parte dal primo uso/);
-  assert.equal(testoUsi({ usi_per_ricarica: 2, usi_disponibili: 1 }, true), "Restano 1 uso di 2 mentre la ricarica scorre.");
+  assert.equal(testoUsi({ usi_per_ricarica: 2, usi_disponibili: 1 }, true), "Resta 1 uso di 2 mentre la ricarica scorre.");
   assert.match(testoUsi({ usi_per_ricarica: 2, usi_disponibili: 0 }, true), /^Usi finiti \(2 di 2\)/);
 });
