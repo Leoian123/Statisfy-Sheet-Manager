@@ -14,6 +14,7 @@ import {
   SelF, TextF, nf, ni, useW, type WizardDef, GroupF } from "./engine";
 import { regolaTesto } from "../lib/vocabolari";
 import { gradoRarita, testoExp } from "../lib/format";
+import { nomeVoce, opzioniElenco, primaVoce } from "../lib/forgiaElenchi";
 
 /* =====================================================================
    5. PNG — stesso motore e stessi pezzi della pagina Mondo → PNG (app/png, components/png).
@@ -241,7 +242,7 @@ const incontro: WizardDef = {
   fresh: (meta) => {
     const gruppo = meta.characters.filter((c) => (meta.gruppo ?? []).includes(c.id));
     const level = gruppo.length ? Math.round(gruppo.reduce((s, c) => s + c.level, 0) / gruppo.length) : 1;
-    return { name: "", place: "", env: "Foresta", conditions: "", party: [], level,
+    return { name: "", place: "", ambiente_id: primaVoce(meta.elenchi.ambiente), conditions: "", party: [], level,
       creatures: [{ name: "", level, rarity: "comune", size: "Normale", count: 1 }], png: [], hooks: "", lootNote: "", masterDiff: "", drop: null };
   },
   // D502: «Apri / Modifica» della libreria: la voce salvata torna bozza (ciò che il server ha calcolato si ricalcola)
@@ -249,7 +250,7 @@ const incontro: WizardDef = {
     const v = e.data as Draft;
     const diff = (v.difficulty ?? {}) as { label?: string; byMaster?: boolean };
     const loot = (v.loot ?? {}) as { profile?: DropProfile | null; note?: string };
-    return { name: v.name ?? e.name, place: v.place ?? "", env: v.env || "Foresta", conditions: v.conditions ?? "",
+    return { name: v.name ?? e.name, place: v.place ?? "", ambiente_id: v.ambiente_id ?? "", env: v.env ?? "", conditions: v.conditions ?? "",
       party: Array.isArray(v.party) ? v.party : [], level: v.level ?? 1,
       creatures: ((v.creatures ?? []) as Draft[]).map((c) => ({ name: c.name, level: c.level, count: c.count, rarity: c.rarity, size: c.size,
         ...(c.creatura_id != null ? { creatura_id: c.creatura_id } : {}) })), png: pngDaVoce(v.png),
@@ -260,7 +261,7 @@ const incontro: WizardDef = {
       <TextF path="name" label="Nome dell'incontro" req max={60} ph="es. Imboscata al guado" />
       <div className="wz-grid2">
         <TextF path="place" label="Luogo" req ph="es. Guado del Salice, a nord di Alba Chiara" />
-        <SelF path="env" label="Ambiente" opts={x.meta.environments} />
+        <SelF path="ambiente_id" label="Ambiente" opts={opzioniElenco(x.meta.elenchi.ambiente, x.d.ambiente_id)} />
       </div>
       <TextF path="conditions" label="Condizioni ambientali" area rows={2} ph="es. Nebbia fitta: −20% precisione a distanza; acqua alle ginocchia" />
     </> },
@@ -319,7 +320,7 @@ const incontro: WizardDef = {
     const rarNome = (v: string) => meta.rarities.find((r) => r.chiave === chiaveRarita(v, meta.rarities.map((r2) => ({ chiave: r2.chiave, nome: r2.name }))))?.name ?? v;
     return (
       <PvWin tag="INCONTRO" head={<NameOr s={d.name} ph="Incontro senza nome" />}>
-        <PvRow label="Luogo">{filled(d.place) ? <>{d.place.trim()} <span className="muted">· {d.env}</span></> : DASH}</PvRow>
+        <PvRow label="Luogo">{filled(d.place) ? <>{d.place.trim()} <span className="muted">· {nomeVoce(meta.elenchi.ambiente, d.ambiente_id) || d.env}</span></> : DASH}</PvRow>
         <PvRow label="Gruppo" tip={((c.party ?? []) as Draft[]).map((p) => `${p.name} · Lv ${p.level}`)}>{(c.party ?? []).length} PG · lv <span className="num">{d.level}</span>
           {pngs.some((p) => p.lato === "alleati" && !p.manca) && <span className="xs muted"> + {pngs.filter((p) => p.lato === "alleati" && !p.manca).length} PNG</span>}</PvRow>
         <PvSec label="Creature" />

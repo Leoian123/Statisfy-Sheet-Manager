@@ -10,7 +10,8 @@ del catalogo degli oggetti (app/oggetti.py, l'unico che la scrive) e, se il Mast
 Le formule e le costanti sono in rules.py. `ctx` lo costruisce il router dal DB (vedi routers/forge.py):
   {"chars": [{id, name, level, classe, exp_pct, stats, titles (del catalogo), reputation, ri, derived}],
    "library": {kind: [voce, ...]}, "nomi_catalogo": {tipo di abilità: [nomi già nel catalogo, in forma di confronto]},
-   "sfere", "dei": le definizioni di app/sfere.py e app/dei.py, "categorie_skill": {tipo della skill: id della categoria}}
+   "sfere", "dei": le definizioni di app/sfere.py e app/dei.py, "categorie_skill": le categorie delle skill del catalogo
+   (libreria_forgia.categorie_del_wizard), "elenchi": {tipo: voci} degli elenchi del mondo (D535, app/elenchi.py)}
 
 **Le voci indicano le entità per id.** La bozza di un wizard arriva con la chiave del dio («luxor») e il codice delle
 sfere («Vis»), che non cambiano mai: qui diventano id (`dio_id`, `sfera_id`, `categoria_id`) e la voce costruita non
@@ -23,6 +24,7 @@ import re
 import unicodedata
 from typing import Any, Callable
 
+from . import elenchi as EL
 from . import mech as MECH
 from . import rules as R
 from .catalogo import norm
@@ -237,14 +239,35 @@ def _skill_rows(d: dict) -> list[dict]:
     return [r for r in lst(d.get("rows")) if isinstance(r, dict)]
 
 
+def _categoria_skill(d: dict, ctx: dict) -> dict | None:
+    """La categoria che la bozza indica per id (D535); una bozza di prima la indica con il tipo («Combat»), che è un
+    nome o un altro nome della categoria."""
+    cat = ctx.get("categorie_skill") or []
+    if d.get("categoria_id") not in (None, ""):
+        return next((c for c in cat if str(c["id"]) == str(d["categoria_id"])), None)
+    n = norm(txt(d.get("type")))
+    return next((c for c in cat if n in c["nomi"]), None) if n else None
+
+
+def _dell_elenco(ctx: dict, tipo: str, vid: Any, nome: Any) -> dict | None:
+    """La voce di un elenco del mondo (D535) che la bozza indica per id, o per nome se è di prima."""
+    return EL.trova((ctx.get("elenchi") or {}).get(tipo) or [], vid, nome)
+
+
+def _per_id(campo: str, v: dict | None, di_prima: str, testo: Any) -> dict:
+    """Ciò che una voce della libreria salva di un elenco del mondo: l'id; il testo di una bozza di prima che non è
+    nessuna voce resta com'è."""
+    return {campo: v["id"] if v else None, **({di_prima: txt(testo)} if v is None and filled(testo) else {})}
+
+
 def skill_check(d: dict, ctx: dict) -> list[str]:
     name = txt(d.get("name"))
     att = d.get("mode") == "attiva"
     s0 = ("dai un nome alla skill (almeno 2 caratteri)." if len(name) < 2
           else f"«{name}» esiste già nella libreria." if name_taken(ctx, "skills", name)
           else in_catalogo(ctx, "skills", name))
-    if d.get("type") not in R.SKILL_TYPES:
-        s0 = s0 or "scegli il tipo della skill."
+    if _categoria_skill(d, ctx) is None and ctx.get("categorie_skill"):
+        s0 = s0 or "scegli la categoria della skill."
     s1 = ""
     if att and as_int(d.get("cost"), 1, 99999) is None:
         s1 = f"indica il costo in {d.get('res') or 'SP'} (intero ≥ 1)."
@@ -287,41 +310,43 @@ def skill_check(d: dict, ctx: dict) -> list[str]:
 
 def _is_weapon_rule(d: dict) -> bool:
     key = lambda rows: [(txt(r.get("what")), r.get("unit"), [as_num(v) for v in lst(r.get("vals"))]) for r in rows]
-    return d.get("type") == "Combat" and key(_skill_rows(d)) == key(R.weapon_grade_rows())
+    return key(_skill_rows(d)) == key(R.weapon_grade_rows())
 
 
 def skill_compute(d: dict, ctx: dict) -> dict:
     rows = _skill_rows(d)
     cost = as_num(d.get("cost")) or 0
     red = as_num(d.get("costRed")) or 0
+    cat, metodo = _categoria_skill(d, ctx), _dell_elenco(ctx, "modo_acquisizione", d.get("metodo_id"), d.get("method"))
     return {
         "grades": [R.grade_text(rows, g) for g in range(1, R.SKILL_GRADES + 1)],
         "grade_names": list(R.GRADES),
         "weapon_rule": _is_weapon_rule(d),
         "cost_x": R.clean(round(cost * (1 - red * 9 / 100), 2)) if d.get("mode") == "attiva" and cost and red else None,
         "char": char_brief(char_by_id(ctx, d.get("charId"))),
-        "grade1_rule": R.GRADE1_RULE.get(d.get("type") or ""),
+        "grade1_rule": (cat or {}).get("primo_grado") or None,
+        "categoria": (cat or {}).get("nome"), "metodo": (metodo or {}).get("nome"),
     }
 
 
 def skill_build(d: dict, ctx: dict) -> dict:
     c = char_by_id(ctx, d.get("charId"))
     att = d.get("mode") == "attiva"
+    cat, metodo = _categoria_skill(d, ctx), _dell_elenco(ctx, "modo_acquisizione", d.get("metodo_id"), d.get("method"))
     rows = [{"what": txt(r.get("what")), "unit": r.get("unit") or "%", "vals": [R.clean(as_num(v) or 0) for v in lst(r.get("vals"))[:R.SKILL_GRADES]]}
             for r in _skill_rows(d)]
     e = {
-        "name": txt(d.get("name")), "type": d.get("type"), "mode": "attiva" if att else "passiva",
-        # la categoria del catalogo che corrisponde al tipo scelto nel wizard (D60), per id
-        "categoria_id": (ctx.get("categorie_skill") or {}).get(d.get("type")),
+        "name": txt(d.get("name")), "mode": "attiva" if att else "passiva",
+        "categoria_id": cat["id"] if cat else None,  # D60, D535: per id
         "res": d.get("res") if att else None, "cost": as_int(d.get("cost"), 1, 99999) if att else None,
         "cd": as_int(d.get("cd"), 0, 99) if att else None, "effect": txt(d.get("effect")), "perGrade": rows,
         "costRedPerGrade": R.clean(as_num(d.get("costRed")) or 0) if att else 0, "passiveX": txt(d.get("passiveX")),
         "school": txt(d.get("schoolName")) if d.get("school") else None, "grade1": txt(d.get("grade1")),
-        "method": txt(d.get("method")) or "Level up", "assignedTo": c["id"] if c else None,
+        **_per_id("metodo_id", metodo, "method", d.get("method")), "assignedTo": c["id"] if c else None,
         "mech": mech_final(d, "skill" if att else "passiva", as_int(d.get("cost"), 1, 99999) if att else None,
-                           str(d.get("res") or "SP"), as_int(d.get("cd"), 0, 99) if att else None, [d.get("type")]),
+                           str(d.get("res") or "SP"), as_int(d.get("cd"), 0, 99) if att else None, [cat["etichetta"]] if cat else []),
     }
-    return {**e, "summary": riepilogo("skills", e)}
+    return {**e, "summary": riepilogo("skills", {**e, "categoria": (cat or {}).get("nome")})}
 
 
 # ======================================================================
@@ -495,6 +520,12 @@ def race_compute(d: dict, ctx: dict) -> dict:
                                      for k in R.RACE_PREVIEW_KEYS]}
 
 
+def _rapporto(ctx: dict, r: dict) -> dict:
+    """Il rapporto con un'altra razza: la razza è un testo, il rapporto una voce del catalogo, per id (D535)."""
+    v = _dell_elenco(ctx, "rapporto_razze", r.get("rapporto_id"), r.get("rel"))
+    return {"race": txt(r.get("race")), **_per_id("rapporto_id", v, "rel", r.get("rel"))}
+
+
 def race_build(d: dict, ctx: dict) -> dict:
     traits = [{"name": txt(t.get("name")), "effect": txt(t.get("effect"))} for t in lst(d.get("traits")) if isinstance(t, dict) and filled(t.get("name"))]
     mods = {k: v for k, v in _race_mods(d).items() if v}
@@ -509,7 +540,7 @@ def race_build(d: dict, ctx: dict) -> dict:
         # D357: talenti razziali e lingue sono abilità del catalogo che la razza concede, per id
         "traitIds": tratti, "langIds": lingue,
         "langs": _langs_testo(d), "lifespan": life,
-        "relations": [{"race": txt(dct(r).get("race")), "rel": dct(r).get("rel") or "Neutrali"} for r in lst(d.get("rel")) if filled(dct(r).get("race"))],
+        "relations": [_rapporto(ctx, dct(r)) for r in lst(d.get("rel")) if filled(dct(r).get("race"))],
         "summary": " · ".join(p for p in parti if p) or "solo il nome",
     }
 
@@ -824,8 +855,9 @@ def encounter_build(d: dict, ctx: dict) -> dict:
     label = d.get("masterDiff") or diff["label"]
     profile = d.get("drop") if isinstance(d.get("drop"), dict) else None
     n_cr = sum(c['count'] for c in cs)
+    amb = _dell_elenco(ctx, "ambiente", d.get("ambiente_id"), d.get("env"))  # D535: per id
     return {
-        "name": txt(d.get("name")), "place": txt(d.get("place")), "env": d.get("env") or "", "conditions": txt(d.get("conditions")),
+        "name": txt(d.get("name")), "place": txt(d.get("place")), **_per_id("ambiente_id", amb, "env", d.get("env")), "conditions": txt(d.get("conditions")),
         "party": [p["id"] for p in pcs], "level": lv, "creatures": cs, "png": png_incontro(d),
         "difficulty": {"label": label, "estimate": diff["label"], "ratio": diff["ratio"], "byMaster": bool(d.get("masterDiff"))},
         "expPct": exp["pct"], "expByPc": {str(p["id"]): R.exp_for(p["level"], da_exp, ctx.get("regole_exp"))["pct"] for p in pcs},
@@ -1280,7 +1312,7 @@ def riepilogo(kind: str, e: dict) -> str:
         g1 = R.grade_text(lst(e.get("perGrade")), 1) or "—"
         uso = (f"attiva, {R.fmt_n(R.num(e.get('cost')))} {e.get('res')}, cd {R.fmt_n(R.num(e.get('cd')))}" if att
                else "passiva")
-        return f"{e.get('type')} · {uso} · Grado I: {g1}"
+        return " · ".join(x for x in (txt(e.get("categoria") or e.get("type")), uso, f"Grado I: {g1}") if x)
     if kind == "spells":
         sfere = "+".join(str(x.get("sphere")) for x in lst(e.get("spheres")) if dct(x).get("sphere"))
         return (f"Lv {e.get('castLevel')} · {sfere} · {R.fmt_n(R.num(e.get('cost')))} MP" + (f" · {ops}" if ops else "")

@@ -1537,6 +1537,52 @@
     }
    }
   },
+  "/api/catalogo/elenchi": {
+   "get": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Elenchi"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "responses": {
+     "201": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Elenchi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/catalogo/elenchi/{voce_id}": {
+   "patch": {
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Elenchi"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/catalogo/etichette": {
    "get": {
     "responses": {
@@ -12021,7 +12067,8 @@
     "enum": [
      "png",
      "dio",
-     "organizzazione"
+     "organizzazione",
+     "affinita"
     ]
    },
    "Board": {
@@ -13544,6 +13591,13 @@
      },
      "modello_numeri": {
       "type": "string"
+     },
+     "fasce_affinita": {
+      "items": {
+       "$ref": "#/components/schemas/Fascia"
+      },
+      "type": "array",
+      "description": "D535: le parole dell'affinità, dalla scala «affinita» del catalogo"
      }
     },
     "type": "object",
@@ -13554,7 +13608,8 @@
      "regni",
      "insediamenti",
      "zone",
-     "modello_numeri"
+     "modello_numeri",
+     "fasce_affinita"
     ]
    },
    "CatalogoPngZone": {
@@ -13685,6 +13740,10 @@
      "descrizione": {
       "type": "string"
      },
+     "primo_grado": {
+      "type": "string",
+      "description": "D535: come si ottiene il Grado I di una skill di questa categoria (vuoto = nessuna proposta)"
+     },
      "alias": {
       "items": {
        "type": "string"
@@ -13703,6 +13762,7 @@
      "id",
      "nome",
      "descrizione",
+     "primo_grado",
      "alias",
      "archiviata",
      "skill"
@@ -19545,6 +19605,17 @@
      },
      "rarity": {
       "type": "string"
+     },
+     "categoria_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "D535: la categoria di bottino (un profilo di prima non la ha)"
      }
     },
     "type": "object",
@@ -19636,6 +19707,31 @@
     "type": "object",
     "description": "D121: un elemento del dato di un comportamento. Un tipo di danno per riferimento (`\"*\"` = ogni tipo di danno,\nsolo per la resistenza), oppure una statistica del catalogo per id, oppure un valore derivato per chiave. `nome`\narriva dal server, per mostrarlo."
    },
+   "Elenchi": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "tipi": {
+      "items": {
+       "$ref": "#/components/schemas/TipoElenco"
+      },
+      "type": "array"
+     },
+     "voci": {
+      "items": {
+       "$ref": "#/components/schemas/ElencoVoce"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "tipi",
+     "voci"
+    ],
+    "description": "Gli elenchi del mondo, ognuno nel suo ordine; `tipi` = quali sono."
+   },
    "ElencoMissioni": {
     "properties": {
      "missioni": {
@@ -19706,6 +19802,38 @@
      "gradi",
      "campi"
     ]
+   },
+   "ElencoVoce": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "tipo": {
+      "$ref": "#/components/schemas/TipoElenco"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "descrizione": {
+      "type": "string"
+     },
+     "abbozzo": {
+      "type": "boolean"
+     },
+     "archiviata": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "tipo",
+     "nome",
+     "descrizione",
+     "abbozzo",
+     "archiviata"
+    ],
+    "description": "D535: una voce di un elenco del mondo (ambiente, categoria di bottino, modo di acquisizione, rapporto fra razze)."
    },
    "Elettore": {
     "properties": {
@@ -21934,6 +22062,33 @@
      "nome"
     ]
    },
+   "ForgeCategoriaSkill": {
+    "properties": {
+     "id": {
+      "type": "integer"
+     },
+     "nome": {
+      "type": "string"
+     },
+     "primo_grado": {
+      "type": "string"
+     },
+     "nomi": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "nome",
+     "primo_grado",
+     "nomi"
+    ],
+    "description": "D535: una categoria delle skill fra cui il wizard sceglie. `nomi` = nome e altri nomi, in forma di confronto."
+   },
    "ForgeChar": {
     "properties": {
      "id": {
@@ -22080,6 +22235,42 @@
      "what",
      "rarity"
     ]
+   },
+   "ForgeElenchi": {
+    "properties": {
+     "ambiente": {
+      "items": {
+       "$ref": "#/components/schemas/ElencoVoce"
+      },
+      "type": "array"
+     },
+     "categoria_bottino": {
+      "items": {
+       "$ref": "#/components/schemas/ElencoVoce"
+      },
+      "type": "array"
+     },
+     "modo_acquisizione": {
+      "items": {
+       "$ref": "#/components/schemas/ElencoVoce"
+      },
+      "type": "array"
+     },
+     "rapporto_razze": {
+      "items": {
+       "$ref": "#/components/schemas/ElencoVoce"
+      },
+      "type": "array"
+     }
+    },
+    "type": "object",
+    "required": [
+     "ambiente",
+     "categoria_bottino",
+     "modo_acquisizione",
+     "rapporto_razze"
+    ],
+    "description": "D535: gli elenchi del mondo, ognuno nel suo ordine, archiviate comprese."
    },
    "ForgeEncountersCloseNuovoEsito": {
     "properties": {
@@ -22396,23 +22587,14 @@
       },
       "type": "array"
      },
-     "skill_types": {
+     "categorie_skill": {
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/ForgeCategoriaSkill"
       },
       "type": "array"
      },
-     "acquire": {
-      "items": {
-       "$ref": "#/components/schemas/Opt"
-      },
-      "type": "array"
-     },
-     "grade1_rule": {
-      "additionalProperties": {
-       "type": "string"
-      },
-      "type": "object"
+     "elenchi": {
+      "$ref": "#/components/schemas/ForgeElenchi"
      },
      "weapon_grade_rows": {
       "items": {
@@ -22432,19 +22614,7 @@
       },
       "type": "array"
      },
-     "race_templates": {
-      "items": {
-       "$ref": "#/components/schemas/ForgeMetaRaceTemplates"
-      },
-      "type": "array"
-     },
      "race_origins_extra": {
-      "items": {
-       "type": "string"
-      },
-      "type": "array"
-     },
-     "relations": {
       "items": {
        "type": "string"
       },
@@ -22471,12 +22641,6 @@
      "sizes": {
       "items": {
        "$ref": "#/components/schemas/ForgeMetaSizes"
-      },
-      "type": "array"
-     },
-     "environments": {
-      "items": {
-       "type": "string"
       },
       "type": "array"
      },
@@ -22689,20 +22853,16 @@
     "type": "object",
     "required": [
      "stats",
-     "skill_types",
-     "acquire",
-     "grade1_rule",
+     "categorie_skill",
+     "elenchi",
      "weapon_grade_rows",
      "class_types",
      "talent_levels",
-     "race_templates",
      "race_origins_extra",
-     "relations",
      "title_acq",
      "title_examples",
      "title_effects",
      "sizes",
-     "environments",
      "difficulty",
      "drop_kinds",
      "exp_modes",
@@ -22943,46 +23103,6 @@
      "key",
      "name",
      "text"
-    ]
-   },
-   "ForgeMetaRaceTemplates": {
-    "properties": {
-     "name": {
-      "type": "string"
-     },
-     "origin": {
-      "type": "string"
-     },
-     "desc": {
-      "type": "string"
-     },
-     "rel": {
-      "items": {
-       "$ref": "#/components/schemas/ForgeMetaRaceTemplatesRel"
-      },
-      "type": "array"
-     }
-    },
-    "type": "object",
-    "required": [
-     "name",
-     "origin",
-     "desc"
-    ]
-   },
-   "ForgeMetaRaceTemplatesRel": {
-    "properties": {
-     "race": {
-      "type": "string"
-     },
-     "rel": {
-      "type": "string"
-     }
-    },
-    "type": "object",
-    "required": [
-     "race",
-     "rel"
     ]
    },
    "ForgeMetaSizes": {
@@ -34486,6 +34606,10 @@
      "archiviata": {
       "type": "boolean"
      },
+     "di_partenza": {
+      "type": "boolean",
+      "description": "D538: la razza con cui nasce ogni personaggio (al più una)"
+     },
      "statistiche": {
       "items": {
        "$ref": "#/components/schemas/StatisticaFonte"
@@ -34514,6 +34638,7 @@
      "stato",
      "abbozzo",
      "archiviata",
+     "di_partenza",
      "statistiche",
      "concessioni",
      "possessori"
@@ -43594,6 +43719,15 @@
      "regno",
      "parte",
      "alias"
+    ]
+   },
+   "TipoElenco": {
+    "type": "string",
+    "enum": [
+     "ambiente",
+     "categoria_bottino",
+     "modo_acquisizione",
+     "rapporto_razze"
     ]
    },
    "TipoFonte": {

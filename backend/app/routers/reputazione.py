@@ -47,7 +47,7 @@ class FasciaIn(BaseModel):
 class ScalaIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     nome: str = Field(min_length=1, max_length=120)
-    bersaglio: Literal["png", "dio", "organizzazione"]
+    bersaglio: Literal[RP.BERSAGLI]
     tipo_organizzazione_id: int | None = None
     portata: int = Field(ge=1, le=RP.VALORE_MAX)
     fasce: list[FasciaIn] = Field(min_length=1, max_length=30)

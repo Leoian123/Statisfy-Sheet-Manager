@@ -248,7 +248,7 @@ function InnescoForm({ i, dati, bersagli, ora, onFatto, onAnnulla }: { i?: Innes
 }
 
 /* ---------------- scale e fasce ---------------- */
-const NOMI_SCALA: Record<BersaglioScala, string> = { png: "PNG", dio: "Dei", organizzazione: "Organizzazioni" };
+const NOMI_SCALA: Record<BersaglioScala, string> = { png: "PNG", dio: "Dei", organizzazione: "Organizzazioni", affinita: "Affinità dei PNG (le parole)" };
 
 function Scale({ dati }: { dati: DatiOrg }) {
   const [scale, setScale] = useState<Scala[] | null>(null);

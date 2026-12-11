@@ -9,7 +9,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
-from .. import classi, fonti_mondo, modificatori, regni, regole, risorse, rules, serialize, sessioni, statistiche
+from .. import (classi, fonti_mondo, modificatori, razze, regni, regole, risorse, rules, serialize, sessioni,
+                statistiche)
 from .. import risposte as RISP
 from ..accesso import pg_visibile, pg_visibili
 from ..auth import current_user
@@ -113,6 +114,7 @@ def create_character(data: CharacterCreate, user: User = Depends(current_user), 
     db.flush()
     # Nessun oggetto alla nascita (revisione 0049): l'equipaggiamento iniziale della classe diventa una concessione di
     # oggetti con il pacchetto B (D170), e il denaro un oggetto del catalogo (D161) che il Master dà.
+    razze.alla_nascita(db, c, applicata_da=user.id)  # D538: ogni PG nasce con la razza di partenza
     # la classe scelta è la prima del suo elenco (`pg_classe`), ottenuta al livello 1: le sue dotazioni (le abilità
     # che la classe concede «una volta») arrivano adesso, i suoi tratti valgono da subito
     classi.dai(db, c, classe.voce_id, livello=1, applicata_da=user.id)

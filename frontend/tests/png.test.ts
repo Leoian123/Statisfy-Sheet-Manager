@@ -50,7 +50,9 @@ test("bozza, seme, iniziali, affinità", () => {
   assert.equal(iniziali("Mira Vacchetti"), "MV");
   assert.equal(iniziali("[nome da scegliere]"), "?");
   assert.equal(iniziali("Tek"), "T");
-  assert.equal(affinitaLabel(-1), "indifferenza");
-  assert.equal(affinitaLabel(3), "apprezzamento");
-  assert.equal(affinitaLabel(-10), "odio mortale");
+  const fasce = [{ nome: "odio mortale", da: -10 }, { nome: "indifferenza", da: -1 }, { nome: "apprezzamento", da: 2 }];
+  assert.equal(affinitaLabel(-1, fasce), "indifferenza");
+  assert.equal(affinitaLabel(3, fasce), "apprezzamento");
+  assert.equal(affinitaLabel(-12, fasce), "odio mortale");
+  assert.equal(affinitaLabel(3, []), "");
 });

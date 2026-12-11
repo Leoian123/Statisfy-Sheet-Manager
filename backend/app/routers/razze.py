@@ -8,7 +8,7 @@ modifica vale subito per chi è di quella razza (D6).
 **creandola al volo**, il nome: se una razza con quel nome (o altro nome) c'è già si usa quella, altrimenti nasce
 come abbozzo (D6). Senza nulla, la razza si toglie.
 
-**Per chi propone** (ogni account): l'elenco dei nomi fra cui scegliere.
+**Per ogni account**: l'elenco dei nomi fra cui scegliere.
 
 Le rotte traducono soltanto: tutto passa da app/razze.py.
 """
@@ -41,6 +41,7 @@ class RazzaIn(BaseModel):
     modificatori: list | None = None  # rifiutato se non è vuoto: una fonte non porta modificatori diretti (D82)
     concessioni: list[CONC.RigaIn] | None = Field(None, max_length=CONC.MAX_RIGHE)
     statistiche: list[SF.RigaIn] | None = Field(None, max_length=SF.MAX_RIGHE)  # D113 §3: le statistiche che dà (l'elenco intero)
+    di_partenza: bool | None = None  # D538: la razza con cui nasce ogni PG; vero la toglie alle altre
 
 
 class RazzaModifica(RazzaIn):
@@ -72,6 +73,8 @@ def _campi(data: BaseModel) -> dict:
         raise HTTPException(422, "«nome» non può essere vuoto.")
     if campi.pop("modificatori", None):
         raise HTTPException(422, f"{CONC.SENZA_MODIFICATORI} {SF.AIUTO_BONUS}")
+    if campi.get("di_partenza", False) is None:
+        del campi["di_partenza"]
     if "bonus" in campi:
         campi["bonus"] = CONC.bonus_di(campi["bonus"]) or []
     if "concessioni" in campi:

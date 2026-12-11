@@ -12,6 +12,7 @@ import { Win } from "../components/Win";
 import { Wizard, nf, type DraftState, type WizardDef } from "../forge/engine";
 import { MAGIC_WIZARDS } from "../forge/wizardsMagic";
 import { PG_WIZARDS } from "../forge/wizardsPg";
+import { aggiornaBozza } from "../lib/forgiaElenchi";
 import { WORLD_WIZARDS } from "../forge/wizardsWorld";
 import { oggetto } from "../forge/wizardOggetto";
 import "../styles/forge.css";
@@ -96,7 +97,8 @@ export function Forgia() {
   if (w && active) {
     const key = active;
     const editing = editId != null ? lib.find((e) => e.id === editId) : undefined;
-    const state = drafts[key] ?? { d: w.fresh(meta), step: 0 };
+    const salvata = drafts[key] ?? { d: w.fresh(meta), step: 0 };
+    const state = { ...salvata, d: aggiornaBozza(w.kind, salvata.d, meta) };  // D535: una bozza di prima prende gli id
     return (
       <div className="stack fg-root">
         <button type="button" className="btn ghost fg-back" onClick={back}>← Torna alla Forgia</button>

@@ -71,7 +71,8 @@ TIPI_FUORI = ("regno",)
 # tipo di organizzazione.
 TIPATE = ("statistica", "contesto", "risorsa", "sfera", "dominio", "dio", "status", "creatura", "categoria_oggetto",
           "oggetto", "categoria_skill", "abilita", "titolo", "talento", "classe", "razza", "tipo_possedimento",
-          "scala_reputazione", "calendario", "preset", "tipo_legame", "rarita", "slot")
+          "scala_reputazione", "calendario", "preset", "tipo_legame", "rarita", "slot",
+          "ambiente", "categoria_bottino", "modo_acquisizione", "rapporto_razze")
 
 # Le righe che appartengono a una voce: {tabella: colonna della voce a cui appartengono}. Aggiornare la voce
 # riscrive le sue righe di ogni tabella presente nel file.
@@ -713,6 +714,8 @@ class _Importa:
                 if tipo in ("rarita", "slot") and "chiave" in valori and not RA.CHIAVE_RE.match(valori["chiave"].lower()):
                     raise _Errore(f"Chiave non valida: «{valori['chiave']}».")
                 diversi = {k: x for k, x in valori.items() if attuale.get(k) != x}
+                if tipo == "razza" and diversi.get("di_partenza"):  # D538: una sola; quella del file prende il posto
+                    self.db.execute(update(t).where(t.c.di_partenza).values(di_partenza=False))
                 if diversi:
                     self.db.execute(update(t).where(t.c.voce_id == vid).values(**diversi))
         righe = d.get("righe")

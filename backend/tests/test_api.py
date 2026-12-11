@@ -74,7 +74,7 @@ def test_create_character(client, p2):
     assert c["cittadinanza"]["id"] == c["regno_di_partenza"]["id"] == id_regno("valeria")
     # passo 11: la classe è la prima del suo elenco, per id, ottenuta al livello 1; nessun testo scritto
     assert [(k["classe_id"], k["livello_ottenuta"], k["attuale"]) for k in c["classi"]] == [(id_classe("Guerriero"), 1, True)]
-    assert "classe_vecchia" not in c and c["razza"] is None
+    assert "classe_vecchia" not in c and c["razza"]["nome"] == "Umano"  # D538
     assert c["resources"] == {"hp": 325, "mp": 150, "sp": 225}
     assert "active_skills" not in c  # l'abilità iniziale non si scrive sulla scheda: la dà la classe, se la concede
     # D170 (revisione 0050): l'equipaggiamento iniziale è una concessione di oggetti della classe, consegnato alla

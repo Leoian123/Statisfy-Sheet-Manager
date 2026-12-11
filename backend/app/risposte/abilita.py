@@ -120,6 +120,7 @@ class CategoriaSkill(Forma):
     id: int
     nome: str
     descrizione: str
+    primo_grado: str = campo("D535: come si ottiene il Grado I di una skill di questa categoria (vuoto = nessuna proposta)")
     alias: list[str]
     archiviata: bool
     skill: int
