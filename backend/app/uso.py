@@ -59,7 +59,7 @@ from sqlalchemy.orm import Session
 from .portatore import Portatore
 from . import abilita as AB
 from . import backlash as BL
-from . import calcolo, catalogo, concessioni, rules
+from . import calcolo, catalogo, concessioni, memo, rules
 from . import dati_comportamento as DC
 from . import mech as MECH
 from . import passive_status as PS
@@ -532,12 +532,20 @@ def per_motore(db: Session, p: Portatore) -> list[dict]:
     Le etichette di un incantesimo comprendono sempre le sue sfere, per riferimento (D3: si derivano, non si scrivono
     a mano); quelle di un miracolo il suo dio, allo stesso modo (il dio è della definizione: non si scrive il suo nome
     fra le etichette). `mostra` e `citate` portano i nomi letti adesso dal catalogo, per la plancia e per il registro: il
-    motore ragiona solo con gli id. `paradigma` = gli alberi fra cui scegliere il nodo (`alberi`)."""
+    motore ragiona solo con gli id. `paradigma` = gli alberi fra cui scegliere il nodo (`alberi`).
+    Calcolate una volta per sessione e portatore finché nessuno scrive (app/memo.py): chi chiama riceve una copia."""
+    if p.id is None:
+        return _per_motore(db, p)
+    return memo.di_sessione(db, ("uso.per_motore", type(p).__name__, p.id), lambda: _per_motore(db, p))
+
+
+def _per_motore(db: Session, p: Portatore) -> list[dict]:
     conosciute = PA.di(db, p)
     if not conosciute:
         return []
     tab = AB.tabella(db)
     righe = {r.id: r for r in PA._righe(db, p)}
+    _vive = AB.per_ids(db, {r.abilita_id for r in righe.values()})  # tenute vive: `per_id` non le rilegge una a una
     potenze = PA.potenza_per_motore(db, p, conosciute)
     # i modificatori che lo scontro non ricalcola da solo (quelli delle abilità passive); quelli degli status li
     # legge il motore dallo stato, dal vivo

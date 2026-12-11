@@ -24,7 +24,7 @@ from typing import Any, Iterable, Mapping
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import calcolo, regole, rules, sfere
+from . import calcolo, memo, regole, rules, sfere
 from . import modificatori as MOD
 from . import status as ST
 from .models import Abilita, Modificatore, Voce, VoceFlag
@@ -32,8 +32,15 @@ from .models import Abilita, Modificatore, Voce, VoceFlag
 
 def regole_di(db: Session, tab: Mapping | None = None) -> dict:
     """I numeri del backlash (`regole.backlash`) con lo status di ogni fascia (`fasce[].status_id`), trovato dal flag
-    della fascia (lo status di base). `tab` = la tabella degli status del motore, se chi chiama ce l'ha già."""
-    base = ((tab if tab is not None else ST.per_scontro(db)).get("base") or {})
+    della fascia (lo status di base). `tab` = la tabella degli status del motore, se chi chiama ce l'ha già;
+    senza, si calcola una volta finché nessuno scrive il catalogo (app/memo.py) e chi chiama riceve una copia."""
+    if tab is None:
+        return memo.di_catalogo(db, "backlash.regole_di", lambda: _regole_di(db, ST.per_scontro(db)))
+    return _regole_di(db, tab)
+
+
+def _regole_di(db: Session, tab: Mapping) -> dict:
+    base = tab.get("base") or {}
     r = regole.backlash(db)
     fasce = []
     for f in r["fasce"]:

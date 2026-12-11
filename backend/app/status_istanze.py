@@ -321,9 +321,13 @@ def blocca(db: Session, p: Portatore, rif, abilita_id: int, grado: int, *, rami:
 def blocchi_di(db: Session, p) -> list[dict]:
     """I blocchi che il portatore ha addosso adesso (D89), nell'ordine in cui sono arrivati:
     [{istanza_id, status_id, nome (dello status), abilita_id, grado, rami, visibile, durata_s}]. Nessuna riga, nessun
-    blocco: costa una lettura."""
+    blocco. Letti una volta per sessione finché nessuno scrive (app/memo.py): chi chiama riceve una copia."""
     if not e_portatore(p):
         return []
+    return memo.di_sessione(db, ("status_istanze.blocchi", p.portatore_id), lambda: _blocchi_di(db, p))
+
+
+def _blocchi_di(db: Session, p) -> list[dict]:
     righe = list(db.scalars(select(StatusIstanza).where(StatusIstanza.portatore_id == p.portatore_id,
                                                         StatusIstanza.blocco_abilita_id.is_not(None))
                             .order_by(StatusIstanza.id)))
