@@ -166,7 +166,7 @@ export function avvisoSenzaRicarica(mech: Mech | null, flags: readonly string[] 
 const testo = (n: number | null) => (n == null ? "" : String(n).replace(".", ","));
 
 export function moduloDi(a: AbilitaDef): Modulo {
-  return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech_nomi, dio_id: a.dio_id,
+  return { tipo: a.tipo, nome: a.nome, descrizione: a.descrizione, mech: a.mech, dio_id: a.dio_id,
            potenza_a: testo(a.potenza_a), potenza_b: testo(a.potenza_b), potenza_c: testo(a.potenza_c), sfere: a.sfere.map((s) => s.id), sfera_id: a.sfera_id,
            deriva_da_id: a.deriva_da_id, categoria_id: a.categoria_id, x_ciclo: testo(a.x_ciclo), alias: a.alias.join(", "),
            livello_lancio: testo(a.livello_lancio), efficacia: testo(a.efficacia), vale_usando_id: a.vale_usando_id ?? null,

@@ -61,10 +61,10 @@ def test_d356_la_meccanica_indica_lo_status_per_id_e_lo_ritrova_rinominato(clien
              EFF("status_rimuovi", lato="se", status=rif), tipo="skill")
     ab = _ok(client.post("/api/abilita", json={"tipo": "skill", "nome": "Rogo", "mech": mech}, headers=master), 201)
     a = next(x for x in ab["abilita"] if x["id"] == ab["id"])
-    # salvata per id; l'editor la riceve per id (`mech_nomi`), il riepilogo dice il nome
+    # salvata per id; l'editor la riceve per id (`mech`), il riepilogo dice il nome
     effs = a["mech"]["effetti"]
     assert (effs[0]["condizioni"][0]["status"], effs[1]["azione"]["applicazione"]["status_id"], effs[2]["azione"]["status"]) == (rif, sid, rif)
-    nomi = a["mech_nomi"]["effetti"]
+    nomi = a["mech"]["effetti"]
     assert (nomi[0]["condizioni"][0]["status"], nomi[1]["azione"]["applicazione"]["status_id"], nomi[2]["azione"]["status"]) == (rif, sid, rif)
     assert "Fuoco sacro" in a["mech_testo"]
     # il Master rinomina lo status: l'abilità lo trova ancora (per id) e lo mostra con il nome nuovo
@@ -73,7 +73,7 @@ def test_d356_la_meccanica_indica_lo_status_per_id_e_lo_ritrova_rinominato(clien
     assert a["mech"]["effetti"][1]["azione"]["applicazione"]["status_id"] == sid
     assert "Fiamma divina" in a["mech_testo"] and "Fuoco sacro" not in a["mech_testo"]
     # e salvarla di nuovo così come l'editor la riceve la lascia identica (andata e ritorno)
-    r = _ok(client.patch(f"/api/abilita/{ab['id']}", json={"mech": a["mech_nomi"]}, headers=master))
+    r = _ok(client.patch(f"/api/abilita/{ab['id']}", json={"mech": a["mech"]}, headers=master))
     assert next(x for x in r["abilita"] if x["id"] == ab["id"])["mech"] == a["mech"]
 
 

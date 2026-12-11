@@ -8,6 +8,9 @@ Revisione 0134 (precedente: 0132; la 0133 si scrive in parallelo e il rimando si
 - **D526**: potenza, sfera, categoria, livello di lancio e «vale usando» valgono per ogni sottotipo di abilità (via i
   CHECK per sottotipo); `statistica.di_sistema`, `risorsa.di_sistema` e `creatura.cavalcabile` diventano flag della
   voce; un avviso di combinazione lega una o due voci qualsiasi.
+- **T5, un fatto in un posto solo**: via `dio.dominio` (il nome è della voce del dominio) e, dall'insight, il portatore
+  e l'abilità (sono dell'istanza); il ruolo e il luogo di un PNG restano nelle colonne e non nella scheda; il
+  riepilogo di una voce della Forgia che sta nel catalogo non si salva.
 
 Idempotente: ogni passo solo se serve. I dati si convertono; tornando indietro ciò che lo schema di prima non sa
 scrivere si toglie, con un avviso nel registro.
@@ -424,10 +427,109 @@ def _contatore(conn, tab: str, ultimo: int | None) -> None:
         conn.execute(sa.update(s).where(s.c.name == tab).values(seq=ultimo))
 
 
+# ================================================================ T5: un fatto scritto in un posto solo
+
+def _dio_avanti(conn) -> None:
+    """Il nome del dominio di un dio è quello della voce del dominio: la vecchia colonna di testo non serve più."""
+    if "dio" in _tabelle(conn) and "dominio" in _colonne(conn, "dio"):
+        op.drop_column("dio", "dominio")
+
+
+def _dio_indietro(conn) -> None:
+    if "dio" not in _tabelle(conn) or "dominio" in _colonne(conn, "dio"):
+        return
+    op.add_column("dio", sa.Column("dominio", sa.String(length=40), server_default="", nullable=False))
+    t = _leggera("dio", "voce_id", "dominio", "dominio_id")
+    nomi = dict(conn.execute(sa.select(t.c.voce_id, voce.c.nome).join(voce, voce.c.id == t.c.dominio_id)).all())
+    for i, nome in nomi.items():
+        conn.execute(sa.update(t).where(t.c.voce_id == i).values(dominio=nome[:40]))
+
+
+# ciò che un insight ripeteva della sua istanza: {colonna: (tabella, colonna indicata, ON DELETE)}
+DI_ISTANZA = {"portatore_id": ("portatore", "id", "CASCADE"), "abilita_id": ("abilita", "voce_id", None)}
+
+
+def _insight_avanti(conn) -> None:
+    if "insight" not in _tabelle(conn) or "portatore_id" not in _colonne(conn, "insight"):
+        return
+    for col in DI_ISTANZA:
+        op.drop_index(op.f(f"ix_insight_{col}"), table_name="insight")
+    with _Ricostruita(conn, "insight") as b:
+        for col, (tab, _, _via) in DI_ISTANZA.items():
+            b.drop_constraint(b.f(f"fk_insight_{col}_{tab}"), type_="foreignkey")
+            b.drop_column(col)
+
+
+def _insight_indietro(conn) -> None:
+    if "insight" not in _tabelle(conn) or "portatore_id" in _colonne(conn, "insight"):
+        return
+    for col in DI_ISTANZA:
+        op.add_column("insight", sa.Column(col, sa.Integer(), nullable=True))
+    i, p = _leggera("insight", "istanza_id", *DI_ISTANZA), _leggera("pg_abilita", "id", *DI_ISTANZA)
+    conn.execute(sa.update(i).values({c: sa.select(p.c[c]).where(p.c.id == i.c.istanza_id).scalar_subquery()
+                                      for c in DI_ISTANZA}))
+    with _Ricostruita(conn, "insight") as b:
+        for col, (tab, sua, via) in DI_ISTANZA.items():
+            b.alter_column(col, existing_type=sa.Integer(), nullable=False)
+            b.create_foreign_key(b.f(f"fk_insight_{col}_{tab}"), tab, [col], [sua], ondelete=via)
+    for col in DI_ISTANZA:
+        op.create_index(op.f(f"ix_insight_{col}"), "insight", [col])
+
+
+npcs = sa.table("npcs", sa.column("id"), sa.column("role"), sa.column("place"), sa.column("scheda", sa.JSON))
+DI_SCHEDA = {"ruolo": ("role", 200), "luogo": ("place", 200)}  # {chiave della scheda: (colonna, quanto tiene)}
+
+
+def _schede(conn) -> list:
+    if "npcs" not in _tabelle(conn) or "scheda" not in _colonne(conn, "npcs"):
+        return []
+    righe = conn.execute(sa.select(npcs).where(npcs.c.scheda.is_not(None))).mappings()
+    return [dict(r) for r in righe if isinstance(r["scheda"], dict) and r["scheda"]]
+
+
+def _png_avanti(conn) -> None:
+    """Il ruolo e il luogo di un PNG stanno nelle sue colonne, non anche nella scheda. Una colonna vuota prende ciò
+    che la scheda diceva; se i due dicono cose diverse vale la colonna, che è ciò che gli elenchi mostrano."""
+    for r in _schede(conn):
+        s = r["scheda"]
+        if not any(k in s for k in DI_SCHEDA):
+            continue
+        valori = {}
+        for k, (col, lungo) in DI_SCHEDA.items():
+            detto = str(s.get(k) or "")
+            if detto and not r[col]:
+                valori[col] = detto[:lungo]
+            elif detto and detto != r[col]:
+                log.info("Revisione 0134: il PNG %d teneva nella scheda il %s «%s»; resta «%s».", r["id"], k, detto, r[col])
+        conn.execute(sa.update(npcs).where(npcs.c.id == r["id"])
+                     .values(scheda={k: x for k, x in s.items() if k not in DI_SCHEDA}, **valori))
+
+
+def _png_indietro(conn) -> None:
+    for r in _schede(conn):
+        if not any(k in r["scheda"] for k in DI_SCHEDA):
+            conn.execute(sa.update(npcs).where(npcs.c.id == r["id"])
+                         .values(scheda={**r["scheda"], **{k: r[col] for k, (col, _) in DI_SCHEDA.items()}}))
+
+
+def _forgia_avanti(conn) -> None:
+    """Il riepilogo di una voce della Forgia che indica un'abilità o un oggetto del catalogo si compone leggendolo.
+    Tornando indietro resta vuoto: lo era già per le voci nate dopo il passo 7b."""
+    t = sa.table("forge_entries", sa.column("id"), sa.column("kind"), sa.column("summary"), sa.column("abilita_id"),
+                 sa.column("data", sa.JSON))
+    if "forge_entries" not in _tabelle(conn) or "abilita_id" not in _colonne(conn, "forge_entries"):
+        return
+    for r in conn.execute(sa.select(t).where(t.c.summary != "")).mappings().all():
+        d = r["data"] if isinstance(r["data"], dict) else {}
+        if r["abilita_id"] is not None or (r["kind"] == "items" and d.get("oggetto_id") is not None):
+            conn.execute(sa.update(t).where(t.c.id == r["id"]).values(summary=""))
+
+
 # ================================================================ avanti e indietro
 
 PASSI = [(_rarita_avanti, _rarita_indietro), (_slot_avanti, _slot_indietro), (_abilita_avanti, _abilita_indietro),
-         (_flag_avanti, _flag_indietro), (_avvisi_avanti, _avvisi_indietro)]
+         (_flag_avanti, _flag_indietro), (_avvisi_avanti, _avvisi_indietro), (_dio_avanti, _dio_indietro),
+         (_insight_avanti, _insight_indietro), (_png_avanti, _png_indietro), (_forgia_avanti, lambda conn: None)]
 
 
 def upgrade() -> None:

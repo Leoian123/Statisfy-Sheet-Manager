@@ -154,14 +154,13 @@ def test_spell_mechanics_are_saved_by_reference(client, master):
     with SessionLocal() as db:
         assert db.get(Abilita, a["id"]).mech == a["mech"]
     # D368: all'editor tutto resta per id (D356 per gli status); per mostrarla tornano i nomi
-    assert a["mech_nomi"] == a["mech"]
     with SessionLocal() as db:
         nomi = abilita.mech_con_nomi(abilita.tabella(db), a["mech"])["effetti"]
-    assert nomi[0]["formula"]["tipo"] == "Ignis" and a["mech_nomi"]["effetti"][1]["azione"]["applicazione"]["status_id"] == veleno
+    assert nomi[0]["formula"]["tipo"] == "Ignis" and a["mech"]["effetti"][1]["azione"]["applicazione"]["status_id"] == veleno
     assert "2d6 Ignis" in a["mech_testo"] and "Applica Veleno" in a["mech_testo"] and "voce:" not in a["mech_testo"]
     # chi rimanda i riferimenti li ritrova uguali; un tipo di danno o una risorsa che non esistono sono rifiutati
     assert una(modifica(client, master, a["id"], mech=a["mech"]))["mech"] == a["mech"]
-    assert una(modifica(client, master, a["id"], mech=a["mech_nomi"]))["mech"] == a["mech"]
+    assert una(modifica(client, master, a["id"], mech=a["mech"]))["mech"] == a["mech"]
     r = modifica(client, master, a["id"], 422, mech=M(EFF("danno", F("fissa", tipo="Plasma", min=3))))
     assert "Tipo di danno sconosciuto «Plasma»" in r["detail"]
     r = modifica(client, master, a["id"], 422, mech=M(EFF("danno", F("fissa", min=3)), costi=[{"risorsa": "ZZ", "valore": 1}]))
@@ -390,7 +389,7 @@ def test_forge_writes_definitions_into_the_catalog(client, master):
     assert spell["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(spell["sfere"][0]["id"])   # riferimento
     # D368: la libreria la riapre nell'editor, che sceglie per id; i nomi li dice il riepilogo
     assert r.json()["entry"]["data"]["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(spell["sfere"][0]["id"])
-    assert spell["mech_nomi"] == spell["mech"] and "Vis" in spell["mech_testo"]
+    assert "Vis" in spell["mech_testo"]
     assert spell["mech"]["etichette"] == [TD.rif_voce(spell["sfere"][0]["id"])]  # passo 7c: anche l'etichetta-sfera
 
     r = save(client, master, "miracles", MIRACLE)

@@ -551,7 +551,7 @@ def _particolarita_out(tab: Mapping, part: Particolarita, nomi_utenti: Mapping[i
     ab = concessa.get("abilita")
     # D113: una variante che concede un'abilità si legge con il testo di quell'abilità, come la specializzazione
     testo = testo_aggiunta(tab, part.mech) if part.abilita_id is None else (ab or {}).get("mech_testo") or ""
-    return {"id": part.id, "tipo": part.tipo, "mech": part.mech, "mech_nomi": AB.mech_con_nomi(tab, part.mech, per_id=True),
+    return {"id": part.id, "tipo": part.tipo, "mech": part.mech,
             # D100: il percorso (la riga dell'istanza) da cui la particolarità è nata, e quale ciclo del nodo è
             "percorso_id": part.istanza_id, "percorso_n": percorso_n,
             "ciclo_nodo": part.ciclo if ciclo_nodo is None else ciclo_nodo,
@@ -613,9 +613,9 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
       grado dell'abilità (D62) e i modificatori che ha sulla potenza di quel miracolo (abilità passive, status…: la
       funzione unica, D27; una riga con una condizione d'uso vale se è vera usando quel miracolo, D112); `modificatori` li spiega, e senza `nascosti` non dice il nome di uno status nascosto);
       puo_evolvere (solo le skill: questa istanza ha chiuso il ciclo, o lo sta chiudendo, senza ancora il suo ramo);
-      mech (base più varianti, com'è salvata: riferimenti), mech_nomi (con i nomi, da mostrare), mech_testo,
+      mech (base più varianti, com'è salvata: riferimenti), mech_testo,
       mech_base (c'è una meccanica nella definizione?),
-      varianti [{id, tipo, mech, mech_nomi, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
+      varianti [{id, tipo, mech, mech_testo, mech_versione, grado_nascita, ciclo, concessa_da,
                  concessa_da_nome, contesto_dio, ticket_id, percorso_id, percorso_n (da quale percorso del
                  nodo nasce, D100), ciclo_nodo (quale ciclo del nodo ha chiuso: i cicli dei percorsi in fila)}],
       specializzazioni [stessa forma, quelle di tutti i percorsi del nodo; `mech` è vuota e in più c'è l'abilità
@@ -803,7 +803,7 @@ def di(db: Session, p: Portatore, *, nascosti: bool = False) -> list[dict]:
                 **({"potenza": pot} if pot else {}),
                 # D89: un livello concesso non chiude cicli, quindi non apre rami
                 **({"puo_evolvere": bool(con_rami)} if d["tipo"] == "skill" else {}),
-                "mech": mech, "mech_nomi": AB.mech_con_nomi(tab, mech, per_id=True), "mech_testo": AB.descrivi(tab, mech),
+                "mech": mech, "mech_testo": AB.descrivi(tab, mech),
                 "mech_base": d["mech"] is not None,
                 "varianti": [_particolarita_out(tab, part, nomi_utenti, concessa_out(part), percorso_n=n,
                                                 ciclo_nodo=c)

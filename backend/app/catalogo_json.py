@@ -682,6 +682,8 @@ class _Importa:
                     righe = d.get("righe") or {}
                     d = {**d, "righe": {**righe, "voce_flag": [*(righe.get("voce_flag") or []),
                                                                {"flag": flag, "valore": None}]}}
+            if tipo == "dio":  # i file di prima di D534: il nome del dominio è quello della sua voce
+                dati = {k: x for k, x in dati.items() if k != "dominio"}
             if tipo not in TIPATE:
                 if dati:
                     raise _Errore(f"Una voce di tipo {tipo} non ha «dati».")

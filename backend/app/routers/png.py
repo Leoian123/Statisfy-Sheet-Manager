@@ -287,7 +287,7 @@ def comparse(data: ComparseIn, db: Session = Depends(get_db)):
         for r in out["comparse"]:
             n = Npc(name=r["nome"][:100], level=r["livello"], role=r["ruolo"],
                     place=r["provenienza"]["luogo"], history=[], dettaglio="comparsa",
-                    scheda={k: v for k, v in r.items() if k not in ("nome", "livello", "dettaglio", "per_id")})
+                    scheda={k: v for k, v in r.items() if k not in archivio.IN_COLONNA})
             db.add(n)
             db.flush()
             archivio.razza_e_pezzi(db, n, r.get("razza"), r.get("per_id"))  # per id (D515, P-4)

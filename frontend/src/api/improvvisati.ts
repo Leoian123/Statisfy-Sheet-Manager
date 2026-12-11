@@ -19,7 +19,6 @@ export interface ParteFusione {
 export interface Bozza extends Omit<Definizione, "livello_lancio"> {
   livello_lancio: number | null; livello_da_confermare: boolean; mech_testo?: string;
   /** La meccanica nella forma dell'editor (ogni voce per riferimento, D368). */
-  mech_nomi?: Mech;
   /** D446: le fonti (in ordine), le parti con le opzioni, le scelte che valgono, quante fonti si fondono al massimo. */
   sorgenti?: { indice: number; tipo: "fonte" | "visto"; id: number; nome: string; livello: number | null }[];
   parti?: ParteFusione[]; scelte?: Record<string, ValoreParte>; fonti_massime?: number; avviso?: string;

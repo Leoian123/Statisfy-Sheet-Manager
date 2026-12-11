@@ -497,7 +497,7 @@ def mech_con_nomi(tab: Mapping, m: dict | None, *, per_id: bool = False) -> dict
     `tab` = `tabella(db)` (con il solo `status.per_scontro` risorse e abilità citate restano riferimenti). Un
     riferimento che non si trova resta com'è. `per_id` (D356 per gli status, D368 per tutto il resto): **ogni** voce
     resta il suo riferimento (`voce:<id>`, l'id nell'applicazione, i codici del motore), come le sceglie l'editor
-    delle meccaniche; è la forma di `mech_nomi` nelle risposte. I nomi li porta il vocabolario dell'editor
+    delle meccaniche. I nomi li porta il vocabolario dell'editor
     (`GET /api/forge/meta` → `mech.voci`). Senza, tutto diventa nomi: per descrivere (`descrivi`) e per mostrare (le
     etichette e i costi in stack)."""
     if m is None:
@@ -920,7 +920,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
      meccanica ha un effetto con base `potenza`), deriva_catena (lei e **tutte** le skill da cui deriva, per id,
      ognuna una volta sola: D64, D99), genitori_ids (i suoi genitori diretti: `deriva_da_id` per primo, poi gli altri,
      D99),
-     mech (riferimenti; per un miracolo con il tipo di danno del dominio), mech_nomi (con i nomi, per mostrarla e modificarla), mech_testo, mech_versione,
+     mech (riferimenti; per un miracolo con il tipo di danno del dominio), mech_testo, mech_versione,
      sfere [{id, codice, grado_richiesto}] (incantesimi), tipi_danno [nomi derivati: dalle sfere di un incantesimo,
      dal dominio del dio di un miracolo; D3, D41],
      sfera_id, sfera (codice) per la conoscenza di una sfera; sfera_radice_id = la sfera ereditata dalla radice (D3),
@@ -976,7 +976,7 @@ def definizioni(db: Session, *, tab: Mapping | None = None, solo: Iterable[int] 
             "usa_potenza": MECH.usa_potenza(mech),
             "deriva_catena": status.catena_di(madri, a.voce_id),
             "genitori_ids": list(madri.get(a.voce_id, ())),
-            "mech": mech, "mech_nomi": mech_con_nomi(tab, mech, per_id=True), "mech_testo": descrivi(tab, mech),
+            "mech": mech, "mech_testo": descrivi(tab, mech),
             "mech_versione": a.mech_versione,
             "sfere": [{"id": r.sfera_id, "codice": codici.get(r.sfera_id), "grado_richiesto": r.grado_richiesto}
                       for r in a.sfere],

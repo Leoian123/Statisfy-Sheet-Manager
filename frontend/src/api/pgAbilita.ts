@@ -23,7 +23,7 @@ export interface Particolarita {
   id: number; tipo: "variante" | "specializzazione";
   /** Com'è salvata (riferimenti) e la stessa con i nomi, da mostrare e da rimandare modificata. Vuota per una
    *  specializzazione. */
-  mech: Aggiunta; mech_nomi: Aggiunta; mech_testo: string; mech_versione: number;
+  mech: Aggiunta; mech_testo: string; mech_versione: number;
   grado_nascita: number; ciclo: number; concessa_da: number; concessa_da_nome: string | null;
   contesto_dio: string | null; ticket_id: number | null;
   /** D100: il percorso del nodo (la riga dell'istanza) da cui è nata, quale percorso è (da 1) e quale ciclo del nodo
@@ -99,7 +99,7 @@ export interface AbilitaConosciuta {
   grado_proprio?: number; prestito?: boolean; progresso_rami?: number | null; barra_nascosta?: boolean;
   blocco?: { grado: number; rami: number; status_id: number | null; status: string; istanza_id: number | null; attivo: boolean } | null;
   /** base più varianti */
-  mech: Mech | null; mech_nomi: Mech | null; mech_testo: string; mech_base: boolean;
+  mech: Mech | null; mech_testo: string; mech_base: boolean;
   varianti: Particolarita[]; specializzazioni: Particolarita[];
 }
 export interface Conosciute {

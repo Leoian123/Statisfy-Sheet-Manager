@@ -358,11 +358,11 @@ def test_archiving_a_sphere_keeps_spells_and_damage_type(client, master):
     assert una(m["sfere"], id=vis)["archiviata"]
     a = una(client.get("/api/abilita", headers=master).json()["abilita"], id=dardo)
     assert [s["codice"] for s in a["sfere"]] == ["Vis"] and a["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(vis)
-    assert a["mech_nomi"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(vis) and "Vis" in a["mech_testo"]  # D368: per id
+    assert a["mech"]["effetti"][0]["formula"]["tipo"] == TD.rif_voce(vis) and "Vis" in a["mech_testo"]  # D368: per id
     meta = client.get("/api/forge/meta", headers=master).json()
     assert "Vis" not in [s["key"] for s in meta["spheres"]] and "Vis" not in meta["mech"]["damage_types"]
     # chi la usa già continua a salvarsi; riportata nel catalogo torna fra le scelte
-    chiedi(client, master, "PATCH", f"/api/abilita/{dardo}", 200, mech=a["mech_nomi"])
+    chiedi(client, master, "PATCH", f"/api/abilita/{dardo}", 200, mech=a["mech"])
     chiedi(client, master, "POST", f"{C}/sfere/{vis}/ripristina", 200)
     assert "Vis" in [s["key"] for s in client.get("/api/forge/meta", headers=master).json()["spheres"]]
 
@@ -431,8 +431,8 @@ def test_renaming_a_god_or_a_domain_keeps_what_was_saved(client, master):
     m = chiedi(client, master, "PATCH", f"{C}/domini/{luce}", 200, nome="Splendore")
     assert una(m["dei"], id=luxor)["dominio"] == "Splendore" and una(m["domini"], id=luce)["alias"] == ["Luce"]
     a = una(client.get("/api/abilita", headers=master).json()["abilita"], id=giudizio)
-    # D368: all'editor il tipo arriva per id (`mech_nomi`); il riepilogo dice il nome
-    assert (a["dio"], a["tipi_danno"], a["mech_nomi"]["effetti"][0]["formula"]["tipo"]) == ("Luxor il Giusto", ["Splendore"], TD.rif_voce(luce))
+    # D368: all'editor il tipo arriva per id (`mech`); il riepilogo dice il nome
+    assert (a["dio"], a["tipi_danno"], a["mech"]["effetti"][0]["formula"]["tipo"]) == ("Luxor il Giusto", ["Splendore"], TD.rif_voce(luce))
     assert "Splendore" in a["mech_testo"]
     with SessionLocal() as db:  # una meccanica che scrive ancora «Luce» indica lo stesso dominio
         assert TD.risolvi(status.tipi_danno(db), "Luce") == TD.risolvi(status.tipi_danno(db), "splendore") == TD.rif_voce(luce)
@@ -625,7 +625,7 @@ def test_editors_refuse_a_status_that_is_not_in_the_catalog(client, master):
     with SessionLocal() as db:
         # D356: l'editor riceve lo status per id (il nome si legge dal vocabolario); il riepilogo dice il nome
         d = abilita.definizione(db, ab["id"])
-        assert d["mech_nomi"]["effetti"][0]["condizioni"][0]["status"] == TD.rif_voce(unto) and "Unto" in d["mech_testo"]
+        assert d["mech"]["effetti"][0]["condizioni"][0]["status"] == TD.rif_voce(unto) and "Unto" in d["mech_testo"]
 
 
 # ---------------------------------------------------------------- bestiario

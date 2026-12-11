@@ -1066,7 +1066,7 @@ def opzioni(db: Session, user: User, istanza_id: int) -> dict:
 def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
     """**Tutto ciò che serve per decidere senza guardare lo schermo** (D13), con i nomi accanto agli id:
     {tipo, righe [[etichetta, valore]…] da leggere, avviso ("" oppure perché oggi non si potrebbe eseguire),
-     mech_nomi (la meccanica del contenuto con i nomi, per l'editor), mech_testo,
+     mech (la meccanica del contenuto, per l'editor), mech_testo,
      mech_nelle_righe (il testo della meccanica è già una delle righe: chi mostra non lo ripete; lo dice il server,
      non l'etichetta della riga),
      rami / categorie (evoluzione), dei / personaggi (miracolo), miracolo (l'abilità è un miracolo: c'è la nota sul dio),
@@ -1080,7 +1080,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         c = SCHEMI[tipo].model_validate((tk.esito or {}).get("contenuto") or tk.contenuto or {})
     except ValueError:
         return {"tipo": tipo, "righe": [], "avviso": "Il contenuto non rispetta più lo schema: rifiuta la richiesta."}
-    out: dict = {"tipo": tipo, "righe": [], "avviso": "", "mech_nomi": None, "mech_testo": "", "mech_nelle_righe": False}
+    out: dict = {"tipo": tipo, "righe": [], "avviso": "", "mech": None, "mech_testo": "", "mech_nelle_righe": False}
     righe: list[list[str]] = out["righe"]
     chiusa = tk.status not in decisioni.APERTE  # a decisione presa non si chiede più se oggi si potrebbe eseguire
     prova = (lambda fn: "") if chiusa else _prova
@@ -1104,7 +1104,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             if c.forgia.voti:
                 righe.append(["Voti e tabù", " · ".join(c.forgia.voti)])
             righe.append(["Livello", str(c.forgia.livello)])
-        out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech), miracolo=True,
+        out.update(mech=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech), miracolo=True,
                    dei=[{"id": d["id"], "nome": d["name"], "dominio": d["domain"]} for d in dei.definizioni(db)
                         if not d["archiviata"] or d["id"] == c.dio_id],
                    personaggi=[{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.name))]
@@ -1155,7 +1155,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             out["grimorio"] = True
             out["sfere"] = [{"id": d["id"], "nome": d["name"]} for d in SF.definizioni(db)
                             if not d["archiviata"] or any(s.sfera_id == d["id"] for s in c.sfere)]
-        out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech),
+        out.update(mech=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=AB.descrivi(tab, c.mech),
                    personaggi=[{"id": x.id, "nome": x.name} for x in db.scalars(select(Character).order_by(Character.name))]
                    if master else ([{"id": pg.id, "nome": pg.name}] if pg else []))
         out["avviso"] = prova(lambda: _controlla_incantesimo(db, c.model_copy(deep=True), ticket_id=tk.id))
@@ -1185,13 +1185,13 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
             righe.append(["Ramo", f"{ramo.voce.nome} (già nel catalogo)" if ramo else "un ramo che non c'è più"])
         else:
             righe.append(["Ramo", f"{c.nuova.nome} (skill nuova, ramo di {a.voce.nome})"])
-            out.update(mech_nomi=AB.mech_con_nomi(tab, c.nuova.mech, per_id=True), mech_testo=AB.descrivi(tab, c.nuova.mech))
+            out.update(mech=AB.mech_con_nomi(tab, c.nuova.mech, per_id=True), mech_testo=AB.descrivi(tab, c.nuova.mech))
         out["avviso"] = prova(lambda: _controlla_evoluzione(db, c.model_copy(deep=True)))
         return out
     if tipo == VARIANTE:
         concessa = ((tk.esito or {}).get("risultato") or {}).get("abilita_id") if isinstance(tk.esito, dict) else None
         if c.mech is not None and concessa is None:
-            out.update(mech_nomi=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=PA.testo_aggiunta(tab, c.mech))
+            out.update(mech=AB.mech_con_nomi(tab, c.mech, per_id=True), mech_testo=PA.testo_aggiunta(tab, c.mech))
             righe.append(["Aggiunge", out["mech_testo"] or "—"])
             righe.append(["Concede", f"«{c.nome.strip()}» (abilità passiva nuova, vale usando {a.voce.nome})"
                           if c.nome and c.nome.strip() else f"un'abilità passiva nuova, che vale usando {a.voce.nome}"])
@@ -1206,7 +1206,7 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         return out
     # D112: la specializzazione concede un'abilità. `abilita` = quella del catalogo, letta adesso ({id, nome, tipo,
     # testo, descrizione, archiviata, mech_testo, vale_usando_id, vale_usando, modificatori}); `nuova` = quella da
-    # creare, com'è nella richiesta, con `mech_nomi`, `mech_testo` e i testi delle sue righe (`modificatori_testi`).
+    # creare, com'è nella richiesta, con `mech`, `mech_testo` e i testi delle sue righe (`modificatori_testi`).
     # `abilita_proposta` = {id (vuoto se è da creare), nome, tipo, testo}: l'una o l'altra, in una forma sola;
     # `nodo_abilita_id` = l'abilità del ciclo che si chiude (ciò che l'interfaccia propone come «Vale usando»)
     out["abilita"], out["nuova"], out["abilita_proposta"], out["nodo_abilita_id"] = None, None, None, a.voce_id
@@ -1229,14 +1229,14 @@ def contesto(db: Session, tk: Ticket, *, master: bool = False) -> dict:
         n = c.nuova
         mods = [m.model_dump() for m in n.modificatori or []]
         usando = AB.per_id(db, n.vale_usando_id) if n.vale_usando_id is not None else None
-        out["nuova"] = {**n.model_dump(mode="json"), "mech_nomi": AB.mech_con_nomi(tab, n.mech, per_id=True),
+        out["nuova"] = {**n.model_dump(mode="json"), "mech": AB.mech_con_nomi(tab, n.mech, per_id=True),
                         "mech_testo": AB.descrivi(tab, n.mech), "modificatori_testi": MOD.testi(db, mods),
                         "vale_usando": ({"id": usando.voce_id, "nome": usando.voce.nome} if usando is not None else None)}
         out["abilita_proposta"] = {"id": None, "nome": n.nome, "tipo": n.tipo, "testo": out["nuova"]["mech_testo"]}
         _righe_concessa(righe, f"{n.nome} ({AB.NOMI_TIPI.get(n.tipo, n.tipo)}, da creare nel catalogo)",
                         out["nuova"]["mech_testo"], out["nuova"]["modificatori_testi"],
                         usando.voce.nome if usando is not None else None)
-        out.update(mech_nomi=out["nuova"]["mech_nomi"], mech_testo=out["nuova"]["mech_testo"])
+        out.update(mech=out["nuova"]["mech"], mech_testo=out["nuova"]["mech_testo"])
     else:
         righe.append(["Concede", "da definire: scegli l'abilità, o creala, e accetta «con modifiche»"])
     if c.contesto_dio:

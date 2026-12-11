@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, exists
+from sqlalchemy import JSON, Boolean, CheckConstraint, Float, ForeignKey, ForeignKeyConstraint, Integer, String, Text, UniqueConstraint, exists, select
 from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship, synonym
 
 from .attori import attore, registra
@@ -278,7 +278,7 @@ class Npc(Base):
     secret: Mapped[str] = mapped_column(Text, default="")
     history: Mapped[list] = mapped_column(JSON, default=list)
     # Sezione PNG (app/png): comparsa → scheda semplificata → scheda completa. Nome e livello stanno solo nelle
-    # colonne qui sopra; `scheda` tiene il resto (provenienza con seme, sette campi, ingressi dei numeri, stato per
+    # colonne qui sopra, come ruolo e luogo (D534); `scheda` tiene il resto (provenienza con seme, sette campi, ingressi dei numeri, stato per
     # partita, immagini). NULL = PNG scritto a mano prima della sezione PNG.
     dettaglio: Mapped[str] = mapped_column(String(20), default="completa", server_default="completa")
     scheda: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=None)
@@ -873,13 +873,11 @@ class Dio(Base):
     per id (D16). `chiave` è solo ciò che le bozze della Forgia salvano per indicarla («luxor»). `affini` = le nature
     di miracolo del suo dominio (chiavi di rules.MIRACLE_NATURES); `voti` = elenco di testi.
     `dominio_id` è il suo dominio divino (D41), obbligatorio e solo suo (D152: indice unico; D475 riporta D158: ogni
-    dio ha il suo dominio, revisione 0109). La vecchia colonna di testo `dominio` resta com'era
-    al momento della revisione 0010, non più letta né aggiornata: il nome del dominio è quello della sua voce.
+    dio ha il suo dominio, revisione 0109). Il nome del dominio è quello della sua voce.
     Nessun flag «originario» (D155, revisione 0048): è originario il dio il cui dominio non ha genitore."""
     __tablename__ = "dio"
     voce_id: Mapped[int] = mapped_column(ForeignKey("voce.id"), primary_key=True)
     chiave: Mapped[str] = mapped_column(String(40), unique=True)
-    dominio: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     dominio_id: Mapped[int] = mapped_column(ForeignKey("dominio.voce_id"), nullable=False, index=True, unique=True)
     epiteto: Mapped[str] = mapped_column(String(120), nullable=False, default="", server_default="")
     tono: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
@@ -2093,8 +2091,8 @@ _VERSI_INSIGHT = ("ricevuto", "percorso")
 
 class Insight(Base):
     """Un **insight** (D88): l'avanzamento che il programma ha dato da solo all'istanza personale di un'abilità quando
-    il personaggio l'ha ricevuta di nuovo a un grado non superiore al suo. `istanza_id` = l'istanza che è avanzata;
-    `abilita_id` = l'abilità, per id; `concessione_id` = la concessione da cui viene (vuota se è stata tolta);
+    il personaggio l'ha ricevuta di nuovo a un grado non superiore al suo. `istanza_id` = l'istanza che è avanzata:
+    il portatore e l'abilità sono i suoi (D534: si leggono da lì, non si ripetono); `concessione_id` = la concessione da cui viene (vuota se è stata tolta);
     `grado_concesso` = il grado ricevuto; `punti` = l'avanzamento dato, in punti percentuali al grado concesso;
     `grado_prima`/`pct_prima` e `grado_dopo`/`pct_dopo` = l'istanza prima e dopo, per poterlo annullare.
     `stato`: `applicato`; `annullato` (il Master lo ha tolto); `riappreso` (il giocatore ha preferito riapprendere
@@ -2113,12 +2111,16 @@ class Insight(Base):
         {"sqlite_autoincrement": True},
     )
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    portatore_id: Mapped[int] = mapped_column(ForeignKey("portatore.id", ondelete="CASCADE"), index=True)
+    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
+    portatore_id: Mapped[int] = column_property(
+        select(PgAbilita.portatore_id).where(PgAbilita.id == istanza_id)
+        .correlate_except(PgAbilita).scalar_subquery())
     pg_id = attore("pg_id", "pg")
     npc_id = attore("npc_id", "npc")
     creatura_id = attore("creatura_id", "creatura")
-    istanza_id: Mapped[int] = mapped_column(ForeignKey("pg_abilita.id", ondelete="CASCADE"), index=True)
-    abilita_id: Mapped[int] = mapped_column(ForeignKey("abilita.voce_id"), index=True)
+    abilita_id: Mapped[int] = column_property(
+        select(PgAbilita.abilita_id).where(PgAbilita.id == istanza_id)
+        .correlate_except(PgAbilita).scalar_subquery())
     concessione_id: Mapped[int | None] = mapped_column(ForeignKey("concessione.id", ondelete="SET NULL"), nullable=True, default=None, index=True)
     grado_concesso: Mapped[int] = mapped_column(Integer, nullable=False)
     punti: Mapped[float] = mapped_column(Float, nullable=False, default=100, server_default="100")

@@ -534,7 +534,7 @@ function ScriviParticolarita({ s, nome, busy, errore, chiudi, onSalva }: {
   s: Scrivi; nome: string; busy: boolean; errore: string | null; chiudi: () => void; onSalva: (m: Mech, dio: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [draft, setDraft] = useState<Mech>(() => aggiuntaComeMech(s.part ? JSON.parse(JSON.stringify(s.part.mech_nomi)) : null));
+  const [draft, setDraft] = useState<Mech>(() => aggiuntaComeMech(s.part ? JSON.parse(JSON.stringify(s.part.mech)) : null));
   const [dio, setDio] = useState(s.part?.contesto_dio ?? "");
   const [voc, setVoc] = useState<{ vocab: MechVocabulary | null; stats: string[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);

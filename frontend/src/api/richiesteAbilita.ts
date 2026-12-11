@@ -61,7 +61,7 @@ export interface ContestoRichiesta {
   /** "" oppure perché oggi la richiesta non si potrebbe eseguire */
   avviso: string;
   /** la meccanica del contenuto con i nomi, da mostrare e da rimandare modificata */
-  mech_nomi?: Mech | Aggiunta | null;
+  mech?: Mech | Aggiunta | null;
   mech_testo?: string;
   /** il testo della meccanica è già fra le righe: non va ripetuto (lo dice il server, non l'etichetta di una riga) */
   mech_nelle_righe?: boolean;

@@ -2293,7 +2293,6 @@
    "alias": [],
    "dati": {
     "chiave": "ferrum",
-    "dominio": "Luce",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Forgia",
@@ -2321,7 +2320,6 @@
    "alias": [],
    "dati": {
     "chiave": "luxor",
-    "dominio": "Luce",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Luce",
@@ -2352,7 +2350,6 @@
    "alias": [],
    "dati": {
     "chiave": "morteus",
-    "dominio": "Ombra",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Morte",
@@ -2382,7 +2379,6 @@
    "alias": [],
    "dati": {
     "chiave": "solaria",
-    "dominio": "Luce",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Sole",
@@ -2412,7 +2408,6 @@
    "alias": [],
    "dati": {
     "chiave": "tempestus",
-    "dominio": "Ombra",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Tempesta",
@@ -2442,7 +2437,6 @@
    ],
    "dati": {
     "chiave": "umbranis",
-    "dominio": "Ombra",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Ombra",
@@ -2471,7 +2465,6 @@
    "alias": [],
    "dati": {
     "chiave": "venenum",
-    "dominio": "Ombra",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Sussurro",
@@ -2500,7 +2493,6 @@
    "alias": [],
    "dati": {
     "chiave": "verdania",
-    "dominio": "Luce",
     "dominio_id": {
      "tipo": "dominio",
      "nome": "Natura",

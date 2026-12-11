@@ -232,10 +232,11 @@ def npc_out(n: Npc) -> dict:
 
 
 def scheda_di(n: Npc) -> dict | None:
-    """La scheda della sezione PNG con nome e livello presi dalle colonne (stanno in un posto solo)."""
+    """La scheda della sezione PNG con nome, livello, ruolo e luogo presi dalle colonne (stanno in un posto solo)."""
     if not n.scheda:
         return None
-    return {**n.scheda, "nome": n.name, "livello": n.level, "dettaglio": n.dettaglio, "db_id": n.id}
+    return {**n.scheda, "nome": n.name, "livello": n.level, "ruolo": n.role, "luogo": n.place,
+            "dettaglio": n.dettaglio, "db_id": n.id}
 
 
 def issue_out(i: Issue) -> dict:

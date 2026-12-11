@@ -1,4 +1,5 @@
-"""Le schede dei PNG nel database (tabella `npcs`): nome e livello nelle colonne, il resto in `scheda`.
+"""Le schede dei PNG nel database (tabella `npcs`): nome, livello, ruolo e luogo nelle colonne, il resto in `scheda`
+(D534: chi la legge passa da `serialize.scheda_di`, che li rimette).
 Un solo posto per salvarle, usato dalla pagina Mondo → PNG e dal wizard PNG della Forgia."""
 from __future__ import annotations
 
@@ -40,8 +41,12 @@ def _testo(s: dict, chiave: str, colonna: str, etichetta: str, valore=None) -> s
     return t
 
 
+# ciò che di una scheda sta in una colonna: nella scheda salvata non si ripete (D534)
+IN_COLONNA = ("nome", "livello", "ruolo", "luogo", "dettaglio", "db_id", "per_id")
+
+
 def salva(db: Session, s: dict, n: Npc | None = None) -> Npc:
-    resto = {k: v for k, v in s.items() if k not in ("nome", "livello", "dettaglio", "db_id", "per_id")}
+    resto = {k: v for k, v in s.items() if k not in IN_COLONNA}
     if n is None and resto.get("id"):
         # l'id stabile («alba-chiara/bram-ferraguto») non si ripete: due omonimi diventano …-2, …-3
         usati = {(x or {}).get("id") for x in db.scalars(select(Npc.scheda).where(Npc.scheda.is_not(None)))}

@@ -141,7 +141,7 @@ def dati(e: ForgeEntry, cat: Mapping) -> dict:
     a = cat["abilita"].get(e.abilita_id) if e.abilita_id is not None else None
     annotate = {x.get("sfera_id"): x for x in d.get("spheres") or [] if isinstance(x, Mapping)}
     if a is not None:
-        d.update(name=a["nome"], effect=a["descrizione"], mech=a["mech_nomi"])
+        d.update(name=a["nome"], effect=a["descrizione"], mech=a["mech"])
         if e.kind == "miracles":
             d.update(dio_id=a["dio_id"], potenza_a=a["potenza_a"], potenza_b=a["potenza_b"], potenza_c=a["potenza_c"])
         elif e.kind == "skills":
@@ -179,7 +179,7 @@ def esposta(e: ForgeEntry, cat: Mapping) -> dict:
     con_definizione = e.kind in CON_DEFINIZIONE and e.abilita_id in cat["abilita"]
     con_oggetto = e.kind == OGGETTI and d.get("oggetto_id") in cat.get("oggetti", {})
     del_catalogo = con_definizione or con_oggetto or (e.kind == CLASSI and e.classe_id in cat.get("classi", {})) \
-        or (e.kind == RAZZE and e.razza_id in cat.get("razze", {}))
+        or (e.kind == RAZZE and e.razza_id in cat.get("razze", {})) or (e.kind == TITOLI and e.titolo_id in cat.get("titoli", {}))
     return {"id": e.id, "kind": e.kind, "name": d.get("name") or e.name if del_catalogo else e.name,
             "summary": d["summary"] if con_definizione or con_oggetto else e.summary, "data": d,
             "oggetto_id": d.get("oggetto_id") if e.kind == OGGETTI else None, "assigned_to": e.assigned_to,
@@ -317,8 +317,9 @@ def crea(db: Session, kind: str, dati_voce: Mapping, *, abilita_id: int | None =
         raise VoceNonValida("La definizione indicata non è nel catalogo delle abilità.")
     n = sessione(db)
     d = _senza_copie(dati_voce) if abilita_id is not None else dict(dati_voce)
+    del_catalogo = abilita_id is not None or (kind == OGGETTI and d.get("oggetto_id") is not None)  # si compone leggendo
     e = ForgeEntry(kind=kind, name=str(dati_voce.get("name") or "")[:100],
-                   summary="" if abilita_id is not None else str(dati_voce.get("summary") or ""),
+                   summary="" if del_catalogo else str(dati_voce.get("summary") or ""),
                    abilita_id=abilita_id, titolo_id=titolo_id if kind == TITOLI else None,
                    classe_id=classe_id if kind == CLASSI else None, razza_id=razza_id if kind == RAZZE else None,
                    npc_id=npc_id, session=n,

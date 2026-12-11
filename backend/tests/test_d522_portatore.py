@@ -143,11 +143,12 @@ def _rev():
 
 
 R = _rev()
+# dalla 0134 un insight non indica più il suo portatore (è quello della sua istanza): lo prova il test della 0134
+TABELLE = {n: x for n, x in R.TABELLE.items() if n != "insight"}
 # Ciò che una riga di prova dichiara oltre alle foreign key obbligatorie (prese dalla prima riga che c'è)
 CAMPI = {
     "dono_statistica": {"valore": 1.0, "fonte_id": ("voce", "titolo")},
     "tratto_scatto": {"scatto_s": 1.0}, "passiva_spesa": {"scudo": True},
-    "insight": {"grado_concesso": 2, "grado_prima": 1, "pct_prima": 0.0, "grado_dopo": 2, "pct_dopo": 0.0},
     "tempo_vissuto": {"ora": 1}, "reputazione_evento": {"delta": 1, "valore_dopo": 1, "origine": "manuale"},
     "visione": {"grado": 1, "fonte": "indagine"}, "tocco_tempo": {"ora": 1},
     "contatto_tempo": {"presente": 1, "presente_altro": 1}, "vassallaggio": {"dall_ora": 0},
@@ -184,7 +185,7 @@ def _prepara_righe() -> int:
         porta = {}
         for tipo, nome in R.ENTITA.items():
             porta[tipo] = list(db.scalars(select(md.tables[nome].c.portatore_id).order_by(md.tables[nome].c.id)))
-        for nome, spec in R.TABELLE.items():
+        for nome, spec in TABELLE.items():
             for g in spec.gruppi:
                 for tipo, pids in porta.items():
                     for pid in reversed(pids):
@@ -208,10 +209,11 @@ def _righe(colonne: dict[str, tuple[str, ...]] | None = None) -> dict[str, list]
         md.reflect(conn)
         di = {r.portatore_id: (t, r.id) for t, nome in R.ENTITA.items() if "portatore_id" in md.tables[nome].c
               for r in conn.execute(select(md.tables[nome].c.id, md.tables[nome].c.portatore_id))}
-        for nome, spec in R.TABELLE.items():
+        for nome, spec in TABELLE.items():
             righe = []
             for r in conn.execute(select(md.tables[nome])).mappings():
                 r = dict(r)
+                r.pop("rarita_id", None)  # dalla 0134 è l'id di una voce: rifatta, ne prende uno nuovo
                 for g in spec.gruppi:
                     if g.colonna in r:
                         chi = di.get(r.pop(g.colonna))
@@ -249,13 +251,13 @@ def test_revisione_0132_avanti_indietro_avanti(client, master):
         assert "portatore" not in sa.inspect(conn).get_table_names()
         assert not conn.exec_driver_sql("PRAGMA foreign_key_check").all()
     indietro = _righe()
-    for nome, spec in R.TABELLE.items():
+    for nome, spec in TABELLE.items():
         attese = [r for r in prima[nome] if resta(nome, r)]
         if all(g.tipi == R.TRE or g.ondelete == "CASCADE" for g in spec.gruppi) and nome != "pg_risorsa":
             assert indietro[nome] == attese, nome
         else:  # una colonna svuotata, o il massimo scritto di un PG
             assert len(indietro[nome]) == len(attese), nome
-    persi = {n for n in R.TABELLE if len(indietro[n]) < len(prima[n])}
+    persi = {n for n in TABELLE if len(indietro[n]) < len(prima[n])}
     assert persi >= {"pg_classe", "pg_titolo", "pg_talento", "devozione", "pg_statistica", "offerta"}
     assert prepara(config.DATABASE_URL, copia=False)["da"] == "0131"
     assert _righe() == indietro

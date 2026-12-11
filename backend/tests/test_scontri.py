@@ -157,7 +157,7 @@ def test_forge_spell_with_mech_reaches_sheet(client, master):
     assert r.status_code == 201, r.text
     sk = next(x for x in client.get("/api/characters/1", headers=master).json()["abilita"]  # passo 7b: dal catalogo
               if x["nome"] == "Dardo di prova")
-    assert sk["mech_nomi"] == sk["mech"] and "Vis" in sk["mech_testo"]  # D368: all'editor per id, il nome nel riepilogo
+    assert "Vis" in sk["mech_testo"]  # D368: all'editor per id, il nome nel riepilogo
     assert sk["mech"]["costi"][0]["risorsa"].startswith("voce:")  # salvata per riferimento, mostrata con il codice
     meta = client.get("/api/forge/meta", headers=master).json()
     assert len(meta["mech"]["templates"]) == 74 and "Gelo" in {v["nome"] for v in meta["mech"]["status"]["status"].values()}

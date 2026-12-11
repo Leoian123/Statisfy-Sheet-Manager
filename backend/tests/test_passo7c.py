@@ -391,8 +391,8 @@ def test_stored_mechanics_hold_only_references(client, master):
         assert creature.specie(db, spirito.id) is not None and spirito.stato == "abbozzo"  # nata nel bestiario (D6)
     assert [e["azione"]["stat"] for e in m["effetti"][3:6]] == [TD.rif_voce(forza), "difesa", TD.rif_voce(sfera(c, "Ignis"))]
     assert m["effetti"][6]["azione"]["nome"] == TD.rif_voce(spirito.id)  # la specie evocata, per id
-    # D368: all'editor tutto arriva per id (`mech_nomi`); a schermo tornano i nomi (`mech_con_nomi` con la tabella)
-    assert a["mech_nomi"] == m
+    # D368: all'editor tutto arriva per id (`mech`); a schermo tornano i nomi (`mech_con_nomi` con la tabella)
+    assert a["mech"] == m
     with SessionLocal() as db:
         n = abilita.mech_con_nomi(abilita.tabella(db), m)
     assert n["costi"][0]["risorsa"] == "MP" and n["effetti"][1]["azione"]["risorsa"] == "mp"

@@ -39,7 +39,6 @@ export interface AbilitaDef {
   /** Com'è salvata: tipi di danno e status sono riferimenti (`fisico`, `voce:12`). */
   mech: Mech | null;
   /** La stessa con i nomi: è quella che si mostra e che l'editor delle meccaniche modifica. */
-  mech_nomi: Mech | null;
   mech_testo: string; mech_versione: number;
   sfere: { id: number; codice: string | null; grado_richiesto: number | null }[];
   /** Tipi di danno derivati: dalle sfere di un incantesimo, dal dominio del dio di un miracolo. */

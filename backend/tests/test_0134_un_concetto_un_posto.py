@@ -135,3 +135,54 @@ def test_i_campi_di_un_abilita_valgono_per_ogni_sottotipo(client, master):
     with SessionLocal() as db:
         a = AB.per_id(db, d["id"])
         assert AB.potenza(a, 5)["valore"] == 15
+
+
+# ================================================================ T5: un fatto in un posto solo
+
+@pytest.mark.revisione
+def test_doppioni_avanti_indietro_avanti(client, master):
+    from sqlalchemy import update
+    from app.models import Dio, ForgeEntry, Insight, Npc, PgAbilita
+    r = client.post("/api/png/comparse", headers=master, json={"quante": 1, "salva": True, "regno": "valeria", "insediamento": "villaggio"})
+    assert r.status_code == 200, r.text
+    nid = r.json()["npc"][0]["id"]
+    with SessionLocal() as db:
+        a = db.scalar(select(PgAbilita).order_by(PgAbilita.id))
+        ins = Insight(istanza_id=a.id, grado_concesso=1, grado_prima=1, pct_prima=0, grado_dopo=1, pct_dopo=5)
+        voce = ForgeEntry(kind="skills", name="Colpo", summary="", abilita_id=a.abilita_id, data={}, created_at="")
+        libera = ForgeEntry(kind="skills", name="Da fare", summary="scritto a mano", data={}, created_at="")
+        db.add_all([ins, voce, libera])
+        db.flush()
+        assert (ins.portatore_id, ins.abilita_id, ins.pg_id) == (a.portatore_id, a.abilita_id, a.pg_id)
+        assert db.scalars(select(Insight.id).where(Insight.pg_id == a.pg_id, Insight.abilita_id == a.abilita_id)).all() == [ins.id]
+        n = db.get(Npc, nid)
+        assert not {"ruolo", "luogo"} & set(n.scheda)
+        ids, chi = (ins.id, voce.id, libera.id), (a.portatore_id, a.abilita_id)
+        ruolo, luogo = n.role, n.place
+        db.commit()
+        dio = db.scalar(select(Dio).order_by(Dio.voce_id)).voce_id
+        dominio = db.get(Voce, db.get(Dio, dio).dominio_id).nome
+    indietro()
+    assert [(x["portatore_id"], x["abilita_id"]) for x in righe("insight") if x["id"] == ids[0]] == [chi]
+    assert next(x for x in righe("dio") if x["voce_id"] == dio)["dominio"] == dominio
+    scheda = next(x for x in righe("npcs") if x["id"] == nid)["scheda"]
+    assert (scheda["ruolo"], scheda["luogo"]) == (ruolo, luogo)
+    with engine.begin() as conn:  # com'era un DB di prima: la copia diversa dalla colonna, il riepilogo salvato
+        t = Table("npcs", MetaData(), autoload_with=conn, resolve_fks=False)
+        conn.execute(update(t).where(t.c.id == nid).values(role="Nuovo ruolo", place=""))
+        f = Table("forge_entries", MetaData(), autoload_with=conn, resolve_fks=False)
+        conn.execute(update(f).where(f.c.id == ids[1]).values(summary="vecchio riepilogo"))
+    avanti()
+    n = next(x for x in righe("npcs") if x["id"] == nid)
+    assert (n["role"], n["place"]) == ("Nuovo ruolo", luogo) and not {"ruolo", "luogo"} & set(n["scheda"])
+    visto = client.get("/api/png/schede", headers=master).json()
+    s = next(x for x in visto if x["id"] == nid)["scheda"]
+    assert (s["ruolo"], s["luogo"]) == ("Nuovo ruolo", luogo)
+    assert {x["id"]: x["summary"] for x in righe("forge_entries") if x["id"] in ids[1:]} == \
+        {ids[1]: "", ids[2]: "scritto a mano"}
+    assert {"portatore_id", "abilita_id"} & set(righe("insight")[0]) == set() and "dominio" not in righe("dio")[0]
+    with SessionLocal() as db:
+        i = db.get(Insight, ids[0])
+        assert (i.portatore_id, i.abilita_id) == chi
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("PRAGMA foreign_key_check").fetchall() == []

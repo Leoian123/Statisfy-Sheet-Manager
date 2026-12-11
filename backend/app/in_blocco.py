@@ -96,10 +96,9 @@ def voci(db: Session, ids: list[int], campi: dict) -> dict:
 # ---------------------------------------------------------------- i PNG dell'archivio
 
 def png(db: Session, ids: list[int], campi: dict) -> dict:
-    """I PNG dell'archivio: `luogo` (testo; scritto nella scheda, da cui viene la colonna, come salvandola) e
+    """I PNG dell'archivio: `luogo` (testo) e
     `fiducia` (Scarso, Neutrale, Buono, Eccellente)."""
     from .png import archivio  # import locale: l'archivio dei PNG tira dentro il generatore
-    from .serialize import scheda_di
     ids = _righe(ids)
     fuori = sorted(set(campi) - {"luogo", "fiducia", "possedimento_id"})
     if fuori or not campi:
@@ -119,8 +118,6 @@ def png(db: Session, ids: list[int], campi: dict) -> dict:
         if n is None:
             raise InBloccoNonValido("PNG non trovato.")
         if luogo is not None:
-            if n.scheda:
-                archivio.salva(db, {**scheda_di(n), "luogo": luogo}, n)
             n.place = luogo
         if "fiducia" in campi:
             n.trust = campi["fiducia"]
