@@ -134,9 +134,16 @@ Fuori da questo file: vincolata o no, consegne, limite di consegne, perdere e ri
 
 ## Regole senza test
 
-- I libri abilità restano il contratto dei talenti (D18, D169) — solo contratto.
-- L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163) — solo contratto.
-- Il valore non si legge: niente totali, resto o pagamenti (D161) — solo contratto.
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Solo contratto, nessun test possibile
+
+- I libri abilità restano il contratto dei talenti (D18, D169).
+- L'incantamento dell'istanza: nome, rarità e potenziamenti propri (D163).
+- Il valore non si legge: niente totali, resto o pagamenti (D161).
+- Durabilità che scende e regola del carico (D167).
+- Bottino tirato e negozi (D168).
+
+### Criterio, nessun test diretto
+
 - La seconda mano la dice un'abilità (D165): non c'è nessuna regola da provare.
-- Durabilità che scende e regola del carico (D167) — solo contratto.
-- Bottino tirato e negozi (D168) — solo contratto.

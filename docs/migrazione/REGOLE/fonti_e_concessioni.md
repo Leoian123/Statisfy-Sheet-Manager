@@ -19,7 +19,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - **Da completare**: il Master ha un elenco solo di ciò che aspetta, di ogni tipo: gli abbozzi, le maledizioni con bonus e malus ancora scritti nella descrizione e senza i loro pezzi (D343), gli esemplari con le passive ancora scritte e senza una passiva loro (D349). Ogni riga apre la voce nel suo editor; è un promemoria, non un blocco (D6, D360). — test: `test_d357_d360.py::test_d360_da_completare_raccoglie_gli_abbozzi_di_ogni_tipo`, `test_d357_d360.py::test_d360_maledizioni_ed_esemplari_che_aspettano_i_pezzi`, `test_d357_d360.py::test_d360_solo_il_master`, `forgia_d357.test.ts`
 - Completare una definizione vale subito per chi la possiede: tutto punta per id (D6). — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo7c.py::test_ability_changes_in_the_catalog_reach_an_open_battle`
 - Cambiare una fonte vale per tutti: una concessione aggiunta a una fonte vale per chiunque abbia quella fonte, anche per chi la aveva già. Una vincolata vale subito; una non vincolata si consegna subito a chi ha già la fonte (D6, D80, D135). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d137.py::test_a_grant_added_later_to_a_god_reaches_existing_devotees`, `test_d113_c.py::test_an_unbound_row_added_to_a_held_source_is_delivered_at_once_and_a_bound_one_follows_the_source`, `test_passo9.py::test_changing_trait_grants_realigns_every_holder`
-- Un premio per un solo personaggio non si scrive sulla fonte: il Master lo dà a quel personaggio direttamente (D135). — test: nessuno
+- Un premio per un solo personaggio non si scrive sulla fonte: il Master lo dà a quel personaggio direttamente (D135). — test: nessuno (regola di lavoro)
 - Un oggetto concede come ogni fonte, e ogni sua concessione dichiara se vale mentre è indossato o mentre è posseduto (D164). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_a_bound_grant_while_worn_comes_and_goes_with_wearing`, `test_oggetti_b.py::test_a_grant_while_possessed_holds_from_the_bag_with_a_warning`
 - Una fonte può concedere oggetti: una concessione non vincolata, consegnata una volta quando si riceve la fonte, con la quantità. L'equipaggiamento iniziale di una classe è una concessione di oggetti (D80, D170). Vedi [oggetti](oggetti.md). — test: `test_oggetti_b.py::test_a_source_grants_items_once_with_quantity_never_bound`, `test_oggetti_b.py::test_creation_delivers_the_class_starting_equipment`
 
@@ -53,7 +53,7 @@ Fuori da questo file: che cosa fa un'abilità, specializzazioni e varianti come 
 - **Vincolata**: vale solo finché il personaggio ha la fonte. Si calcola in lettura e segue la definizione della fonte: ciò che si aggiunge arriva, ciò che si toglie sparisce (D6, D80). Esempio: i doni di un demone al suo vicario. — test: `test_passo9.py::test_changing_trait_grants_realigns_every_holder`, `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
 - **Non vincolata**: si consegna una volta, quando il personaggio riceve la fonte, e da lì è sua; resta anche se la fonte se ne va. Esempio: ciò che un guerriero ha imparato (D6, D80). — test: `test_passo9.py::test_an_endowment_comes_once_and_stays`, `test_d113_c.py::test_a_bound_row_lasts_while_the_title_is_held_and_an_unbound_one_stays`
 - Non ci sono categorie di concessioni con regole diverse: «tratto» e «dotazione» dicono solo se la cosa è legata alla fonte o consegnata una volta (D80, D82). — test: `test_passo11.py::test_what_a_class_gives_bound_and_unbound`
-- Il Master può dare o togliere a mano qualsiasi cosa che non sia vincolata (D80, D136). — test: `test_d81.py::test_giving_a_granted_skill_makes_it_personal_beside_the_grant` (solo il dare)
+- Il Master può dare o togliere a mano qualsiasi cosa che non sia vincolata (D80, D136). — test: `test_d81.py::test_giving_a_granted_skill_makes_it_personal_beside_the_grant`, `test_regole_fonti.py::test_the_master_removes_by_hand_whatever_is_not_bound`
 - Un'abilità vincolata va e viene con la sua fonte: il Master non la toglie a mano lasciando la fonte. Per toglierla toglie la fonte o cambia la concessione sulla fonte (D135, D136). — test: `test_passo9.py::test_trait_grants_exist_while_the_title_is_held`, `test_d137.py::test_a_bound_ability_from_a_god_cannot_be_removed_by_hand_while_devoted`
 
 ### Quando la fonte si perde o si riprende
@@ -119,7 +119,7 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 - Un titolo segnato «unico» ha un solo possessore. Il vincolo vale solo per i titoli (D9, D77). — test: `test_passo9.py::test_a_unique_title_has_one_holder_and_the_database_says_so`
 - Anche un PNG ha titoli, con le stesse regole di un PG: il Master li dà e li toglie dall'archivio dei PNG, e il motore ne legge le statistiche e le concessioni come per un PG. Un titolo unico resta unico fra PG e PNG insieme (D282). — test: `test_d282.py::test_d282_un_png_riceve_un_titolo_e_ne_ha_le_statistiche`, `test_d282.py::test_d282_un_titolo_unico_resta_unico_fra_pg_e_png`
 - Il contributo dei titoli a una statistica si calcola dai titoli posseduti: non si copia mai nelle statistiche (D21). — test: `test_passo9.py::test_the_titles_column_is_computed_from_held_titles`
-- Esempio, «Re dei Giochi»: titolo unico, +10 Fortuna, la passiva «Re dei Giochi» e l'attiva «All In», vincolate al titolo: chi perde il titolo le perde (D87, D113). — test: `test_d113_d.py::test_the_seed_catalog_of_re_dei_giochi` (lista delle statistiche, vincolata)
+- Esempio, «Re dei Giochi»: titolo unico, +10 Fortuna, la passiva «Re dei Giochi» e l'attiva «All In», vincolate al titolo: chi perde il titolo le perde (D87, D113). — test: `test_d113_d.py::test_the_seed_catalog_of_re_dei_giochi`, `test_regole_fonti.py::test_the_abilities_of_re_dei_giochi_are_bound_to_the_title`
 
 ### Talenti
 
@@ -168,7 +168,12 @@ Qui solo il lato della concessione; come matura il progresso: vedi scambio di pr
 
 ## Regole senza test
 
-- Il Master può togliere a mano qualsiasi cosa che non sia vincolata (D80, D136): provato solo il dare.
-- Un premio per un solo personaggio si dà a lui, non si scrive sulla fonte (D135): è una regola di lavoro del Master.
-- Le abilità di «Re dei Giochi» sono vincolate al titolo (D87, D113): provata solo la riga di Fortuna vincolata.
-- Class up: specializzazione della classe ogni 100 livelli, con una richiesta `class_up` (D18) — solo contratto.
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Solo contratto, nessun test possibile
+
+- Class up: specializzazione della classe ogni 100 livelli, con una richiesta `class_up` (D18).
+
+### Regola di lavoro
+
+- Un premio per un solo personaggio si dà a lui, non si scrive sulla fonte (D135).

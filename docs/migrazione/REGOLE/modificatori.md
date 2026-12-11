@@ -81,7 +81,7 @@ Fuori da questo file: che cosa fa uno status, stack, intensità e durata dell'is
 - In ogni formula il contributo è il valore della statistica diviso per il divisore di quella formula: 100 nel Bonus Fortuna, 20 nell'Evasione (D113). — test: `test_d113_b.py::test_evasion_has_two_terms_and_a_contribution_on_luck_changes_only_its_own`
 - Il contributo ha due parametri: **fattore** (di base 1) e **divisore** (di base quello della formula). Contributo = valore × fattore / divisore (D113, D134). — test: `test_d113_b.py::test_evasion_has_two_terms_and_a_contribution_on_luck_changes_only_its_own`, `frontend/tests/modificatori.test.ts` («D113 §5: il contributo di una statistica è un bersaglio…»)
 - Nell'Evasione Destrezza e Fortuna sono due termini separati, e uno si modifica senza toccare l'altro; senza la Fortuna l'Evasione legge solo la Destrezza (D9, D113). — test: `test_d113_b.py::test_evasion_has_two_terms_and_a_contribution_on_luck_changes_only_its_own`, `test_d113_b.py::test_without_luck_the_evasion_reads_only_dex`
-- Nessun tetto e nessun minimo: i risultati negativi fuori scala sono voluti. Il sistema applica i numeri, non uccide il personaggio e non genera eventi; le conseguenze narrative restano al Master (D113). — test: `test_d113_b.py::test_evasion_has_two_terms_and_a_contribution_on_luck_changes_only_its_own` (solo il valore negativo)
+- Nessun tetto e nessun minimo: i risultati negativi fuori scala sono voluti. Il sistema applica i numeri, non uccide il personaggio e non genera eventi; le conseguenze narrative restano al Master (D113). — test: `test_d113_b.py::test_evasion_has_two_terms_and_a_contribution_on_luck_changes_only_its_own`, `test_regole_modificatori.py::test_a_negative_contribution_goes_below_zero_and_kills_nobody`
 
 ### Re dei Giochi, All In, Sfortuna
 
@@ -146,4 +146,4 @@ Nessuna voce.
 
 ## Regole senza test
 
-- Il sistema applica i numeri del contributo e non uccide il personaggio né genera eventi (D113): provato solo il valore negativo.
+- Nessuna: ogni regola che il programma realizza ha il suo test.

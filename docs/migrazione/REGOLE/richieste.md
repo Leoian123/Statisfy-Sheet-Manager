@@ -38,7 +38,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 
 ## Chi apre e chi decide
 
-- Oggi decide il Master. In futuro il decisore potrebbe essere un modello, un programma separato con le sue rotte; il cambio non deve richiedere di riscrivere nulla. Ora non c'è nessuna rotta né autenticazione per un modello: basta il contratto (D13). — test: nessuno
+- Oggi decide il Master. In futuro il decisore potrebbe essere un modello, un programma separato con le sue rotte; il cambio non deve richiedere di riscrivere nulla. Ora non c'è nessuna rotta né autenticazione per un modello: basta il contratto (D13). — test: nessuno (solo contratto)
 - Il giocatore non decide nessuna richiesta, nemmeno le proprie (D13). — test: `test_decisioni.py::test_only_the_decision_route_closes_it`, `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
 - Nessuna logica di conferma nei componenti dell'interfaccia: la finestra del Master è un client delle rotte delle richieste, e una richiesta di decisione non si chiude con il «Risolvi» generico (D13). — test: `test_decisioni.py::test_only_the_decision_route_closes_it`, `test_decisioni.py::test_ordinary_requests_cannot_be_decided`
 - Solo il Master crea; un giocatore sceglie o propone, e la proposta aspetta la decisione (D6). — test: `test_passo11.py::test_a_player_proposes_and_only_the_outcome_applies`
@@ -95,7 +95,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 - Dopo un rifiuto l'istanza, ancora a X, ne ha di nuovo diritto: alla scrittura successiva del suo grado la richiesta si riapre (D149). — test: `test_d145_d151.py::test_after_a_rejection_the_next_grade_write_reopens_the_request`
 - Quando l'istanza torna sotto X, per qualunque via (un insight annullato o cambiato, il Master che abbassa il grado a mano), la richiesta in attesa per lei si chiude da sola (`ritirata`, D153). Se l'istanza tornerà a X se ne aprirà una nuova. Finché resta a X la richiesta resta (D150, D154). Vedi scambio di progresso. — test: `test_d145_d151.py::test_an_undone_insight_closes_its_request_and_reaching_x_again_opens_a_new_one`, `test_d145_d151.py::test_changing_an_insight_keeps_the_request_at_x_and_closes_it_below`, `test_d153_d158.py::test_the_master_lowering_the_grade_below_x_withdraws_the_request`, `test_d153_d158.py::test_an_undone_insight_still_withdraws_the_request`, `test_d153_d158.py::test_staying_at_x_keeps_the_request_open`
 - La definisce il Master in base a come il giocatore ha usato l'abilità durante il ciclo; non la sceglie il giocatore e non è calcolata. Il giocatore non la propone (D2). — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`, `test_d112_b.py::test_the_specialization_request_carries_the_ability`
-- Il materiale su cui il Master la costruisce è lo storico d'uso di quell'istanza (D2, D22, D62). — test: nessuno
+- Il materiale su cui il Master la costruisce è lo storico d'uso di quell'istanza (D2, D22, D62). — test: `test_regole_richieste.py::test_the_specialization_request_points_to_the_instance_whose_use_history_is_its_material`
 - Nasce senza contenuto: ciò che concede lo scrive il Master, accettandola con modifiche (D2). — test: `test_d112_b.py::test_the_specialization_request_carries_the_ability`, `test_passo8.py::test_specialization_request_carries_the_ability_with_its_modifiers`
 - Il contenuto è l'abilità passiva o attiva che concede: una del catalogo, per id, o una da creare. Altro non si accetta (D112). Vedi fonti e concessioni. — test: `test_d112_b.py::test_the_specialization_request_carries_the_ability`
 - Accettata: la specializzazione nasce sull'istanza, il ciclo si chiude e l'abilità resta al grado X (D2, D62). — test: `test_passo7d.py::test_specialization_opens_itself_at_grade_x_and_the_master_defines_it`
@@ -105,7 +105,7 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 ### Variante
 
 - Incantesimo: la propone il giocatore; miracolo: solo il Master, perché la dona il dio; skill: nessuna variante (D1, D16, D32). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_miracle_variant_is_granted_only_by_a_master`
-- Nasce prima della chiusura del ciclo e cambia come il personaggio usa la sua versione dell'abilità (D32). — test: nessuno
+- Nasce prima della chiusura del ciclo e cambia come il personaggio usa la sua versione dell'abilità (D32). — test: `test_regole_richieste.py::test_a_variant_is_born_before_the_cycle_closes`
 - Aggiunge alla base, non la toglie né la riscrive: una proposta che riscrive la base è rifiutata (D1). — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_passo7b.py::test_a_particolarita_only_adds_to_the_base`
 - È una fonte (D113): accettata, concede un'abilità del catalogo, quella indicata, una da creare, oppure l'abilità passiva con un nome suo che ha ciò che la variante aggiunge e vale usando l'abilità della variante. Vedi abilità. — test: `test_passo7d.py::test_variant_spell_by_player_miracle_only_master_skill_none`, `test_pacchetto_b.py::test_a_variant_grants_a_catalog_ability_that_another_character_can_receive`
 - Sul livello concesso non nasce (D89). — test: `test_d88_d90.py::test_specialisations_and_variants_only_on_the_personal_instance`
@@ -164,8 +164,10 @@ Fuori da questo file: combinazioni fra status, regola di ramo, durata del risult
 
 ## Regole senza test
 
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Solo contratto, nessun test possibile
+
 - Il decisore futuro (un modello) e il contratto che non deve cambiare (D13).
-- Lo storico d'uso dell'istanza come materiale della specializzazione (D2, D22, D62).
-- La variante nasce prima della chiusura del ciclo (D32).
-- Class up con la richiesta `class_up` (D18) — solo contratto.
-- Sintesi di due rami come richiesta di evoluzione (D99) — solo contratto.
+- Class up con la richiesta `class_up` (D18).
+- Sintesi di due rami come richiesta di evoluzione (D99).

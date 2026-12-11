@@ -23,7 +23,7 @@ Fuori da questo file: che cos'è una fonte, concessioni, «Statistiche che dà»
 - Se la definizione non ha rarità (voce abbozzata), il Master la indica quando lo dà (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - Nessun possessore sta sotto la rarità della definizione: se la definizione sale, chi era sotto sale con lei; se scende, nessuno cambia (D76). — test: `test_passo10.py::test_give_change_rarity_and_remove`
 - La rarità a cui lo si possiede è del personaggio: cambiarla non tocca la definizione (D18). — test: `test_passo10.py::test_give_change_rarity_and_remove`
-- «Unico» per un talento è solo una rarità: lo possono avere quanti personaggi si vuole. Il vincolo di un solo possessore vale solo per i titoli (D77). Vedi fonti e concessioni. — test: `test_passo10.py::test_talent_catalog_crud_by_id` (solo il rifiuto del campo «unico»)
+- «Unico» per un talento è solo una rarità: lo possono avere quanti personaggi si vuole. Il vincolo di un solo possessore vale solo per i titoli (D77). Vedi fonti e concessioni. — test: `test_passo10.py::test_talent_catalog_crud_by_id`, `test_regole_talenti.py::test_a_unique_rarity_talent_can_be_held_by_several_characters`
 - La rarità a cui lo si possiede non cambia ciò che il talento concede: le concessioni per rarità sono dell'evoluzione, solo contratto (D18). — test: `test_passo10.py::test_trait_grants_follow_the_talent_and_an_endowment_stays`
 
 ## Come un personaggio riceve e perde un talento
@@ -71,5 +71,8 @@ Nessuna voce: ciò che manca dei talenti è solo contratto (vedi «Non deciso»)
 
 ## Regole senza test
 
-- Un talento di rarità Unico lo possono avere più personaggi (D77): provato solo che un talento non ha il campo «unico».
-- Tutto «Il modello a cui tendere»: punti talento, rarità come condizione, evoluzione, mercato, livelli e punti, punti eccezionali del class up, libri abilità (D18) — solo contratto.
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Solo contratto, nessun test possibile
+
+- Tutto «Il modello a cui tendere»: punti talento, rarità come condizione, evoluzione, mercato, livelli e punti, punti eccezionali del class up, libri abilità (D18).

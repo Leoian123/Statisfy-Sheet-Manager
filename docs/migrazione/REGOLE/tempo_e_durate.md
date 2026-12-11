@@ -9,7 +9,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 
 - Il tempo è una grandezza del gioco, misurata in secondi di tempo di gioco (D15). — test: `test_status_istanze.py::test_time_out_of_combat_wears_statuses_and_never_the_perennial_ones`
 - Un turno di scontro dura 6 secondi (D15). — test: `test_risorse.py::test_regen_is_computed_on_elapsed_time_exact_and_capped`, `test_d61_d73.py::test_a_cooldown_can_last_days_months_or_years_of_game_time`
-- Il tempo non passa da solo: niente timer, niente processi in background, nessun uso dell'ora reale (D15). — test: nessuno
+- Il tempo non passa da solo: niente timer, niente processi in background, nessun uso dell'ora reale (D15). — test: `test_regole_tempo.py::test_time_does_not_pass_by_itself`
 - Una sola operazione fa passare il tempo, `avanza_tempo`: un insieme di portatori, una durata in secondi, un contesto. Vale per i portatori scelti, non per il mondo: due personaggi possono passare lo stesso tempo in contesti diversi (D15). — test: `test_risorse.py::test_master_advances_time_out_of_combat`, `test_risorse.py::test_time_endpoint_permissions_and_validation`
 - Tutto ciò che dipende dal tempo reagisce a quell'operazione. Ogni reazione è una funzione a sé, e se ne aggiungono altre senza toccare l'operazione (D15). — test: `test_risorse.py::test_reaction_registry_accepts_new_reactions`
 - Accanto al tempo dei portatori la campagna ha **un orologio unico**, l'«adesso» del mondo, uguale per tutti (D261). Avanza con il tempo del tavolo: «Il tempo passa» e il «Riposo del gruppo» del Master, il «Turno successivo» di un incontro, ogni round dello scontro strutturato; la fine turno sulla plancia di un PG no. Ci leggono le scadenze delle missioni. Vedi [missioni](missioni.md). — test: `test_missioni_1b.py::test_d261_l_orologio_della_campagna_e_chi_lo_muove`
@@ -72,7 +72,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Uno status del catalogo può avere una durata suggerita; il Master che applica senza indicare la durata riceve quella (D4, D47). — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
 - Gli status di partenza hanno durate suggerite proposte da chi implementa: sono un seed provvisorio, che il Master cambia dall'editor (D26, D47). — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
 - Cambiare la durata suggerita non tocca le istanze già addosso (D4). — test: `test_passo6c2.py::test_seed_statuses_have_a_suggested_duration_and_the_master_gets_it_by_default`
-- La definizione può suggerire anche la durata «finché l'origine lo mantiene» (D124). — test: nessuno
+- La definizione può suggerire anche la durata «finché l'origine lo mantiene» (D124). — test: `test_regole_tempo.py::test_a_definition_can_suggest_while_the_origin_maintains_it`
 - Durata del risultato di una combinazione e della morte: vedi status (D45, D50).
 
 ### «Finché l'origine lo mantiene»
@@ -95,7 +95,7 @@ Fuori da questo file: che cosa fa uno status, alla scadenza applica, morte e reg
 - Il gruppo è l'elenco di chi viaggia insieme. Lo compone e lo modifica il Master (D125). — test: `test_d124_d126.py::test_only_the_master_composes_groups_and_a_missing_member_is_refused`
 - Ne fanno parte PG, PNG e creature (un famiglio, un alleato di passaggio) (D125). — test: `test_pacchetto_b.py::test_time_passes_out_of_fights_for_the_npcs_and_creatures_of_the_group`
 - Un portatore sta in un solo gruppo alla volta, oppure in nessuno (D125). — test: `test_d124_d126.py::test_aura_with_two_companions_in_the_same_group_out_of_a_fight`
-- Il gruppo non ha altre proprietà: niente inventario comune, gerarchie o regole proprie (D125). — test: nessuno
+- Il gruppo non ha altre proprietà: niente inventario comune, gerarchie o regole proprie (D125). — test: nessuno (criterio; vedi «Regole senza test»)
 - Fuori dagli scontri «alleati» sono i membri del proprio gruppo; in scontro resta il lato alleato (D125). — test: `test_d124_d126.py::test_aura_with_two_companions_in_the_same_group_out_of_a_fight`
 - Il gruppo iniziale è «Gruppo di Alba Chiara», con gli 8 PG e nessun PNG, modificabile (D125). — test: `test_d124_d126.py::test_the_initial_group_has_all_the_characters`
 - Chi esce dal gruppo smette di mantenere gli status che vi aveva portato e perde quelli mantenuti dagli altri (D125). — test: `test_d124_d126.py::test_a_companion_removed_from_the_group_loses_the_status`
@@ -165,6 +165,8 @@ Usi, ricarica dell'abilità e non dell'istanza, partenza dal primo uso, ricarica
 
 ## Regole senza test
 
-- Il tempo non passa da solo: niente timer, processi in background o ora reale (D15).
-- La definizione può suggerire la durata «finché l'origine lo mantiene» (D124): il programma lo fa, nessun test lo prova.
-- Il gruppo non ha altre proprietà (D125).
+- Nessuna: ogni regola che il programma realizza ha il suo test.
+
+### Criterio, nessun test diretto
+
+- Il gruppo non ha altre proprietà (D125). Da rivedere con l'autore: dal D332 il gruppo è un'organizzazione di tipo party, e il capogruppo è un rango (D251, D332, vedi associazioni).
