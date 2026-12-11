@@ -6,6 +6,7 @@
 import type { Draft } from "../api/forge";
 import { MechStep, PvMech } from "./MechStep";
 import { CheckF, DASH, Decided, NameOr, NumF, Picks, PvRow, PvWin, Ref, SelF, TextF, ni, nf, readNum, useW, type WCtx, type WizardDef } from "./engine";
+import { regola, regolaTesto } from "../lib/vocabolari";
 
 // Come si presentano i due alberi di domini di oggi; gli dei e i loro domini vengono dal catalogo (meta.gods). Gli dei
 // si raggruppano per il dominio da cui il loro deriva per primo (D152: Solaria, con «Sole», sta fra i Signori della
@@ -15,20 +16,21 @@ const DOMINI: Record<string, { signori: string; opposto: string }> = {
   Ombra: { signori: "Signori dell'Ombra", opposto: "Luce" },
 };
 
-const D = {
-  costo: "Costo Mana = 10 × L × (L+1), con L = livello di lancio (livello 1 = 20, come il Dardo arcano; livello 10 = 1.100). Il Mana si paga sul grado (D395): al livello più basso fra il richiesto e il grado minore del paradigma nelle sfere dell'incantesimo, minimo 1; il costo scritto vale al livello richiesto e scala in proporzione.",
+/** D528: i numeri citati sono le regole della campagna, dal server. */
+const testi = () => ({
+  costo: `Costo Mana = ${regolaTesto("magia_costo_coefficiente")} × L × (L+1), con L = livello di lancio (livello 1 = ${ni(2 * regola("magia_costo_coefficiente"))}; livello 10 = ${ni(110 * regola("magia_costo_coefficiente"))}). Il Mana si paga sul grado (D395): al livello più basso fra il richiesto e il grado minore del paradigma nelle sfere dell'incantesimo, minimo 1; il costo scritto vale al livello richiesto e scala in proporzione.`,
   // le sfere pure vengono dal catalogo (meta.spheres), non da un elenco scritto qui
   gravita: "Backlash (D391): i punti sono la somma dei fattori (lo scarto peggiore fra livello richiesto e grado, la sfera pura, la coppia peggiore, il rischio della meccanica diviso la percentuale per punto, gli status e le passive con una riga sul rischio: un modificatore vale su tutto, «tetto 0» lo azzera, la protezione toglie un punto per intensità). Probabilità = punti × la percentuale per punto; gravità = la base × il moltiplicatore + i punti. Pesi, percentuale, moltiplicatore, base e fasce sono regole della campagna. Al lancio si tira un d100 prima degli effetti: se avviene, chi lancia prende lo status della fascia e la fascia decide l'esito (D395, dati dello status): minore va a segno, moderato va ridotto, maggiore e oltre fallisce; danno a chi lancia = gravità × il moltiplicatore della fascia, il catastrofico manda a terra.",
   severa: "Se due sfere si giudicano diversamente nella matrice vale il giudizio più severo.",
-  traverso: "Uso traverso: +1 livello di lancio per ogni sfera usata fuori dal suo campo naturale.",
+  traverso: `Uso traverso: +${regolaTesto("magia_via_traversa")} al livello di lancio per ogni sfera usata fuori dal suo campo naturale.`,
   gradoConsigliato: "Il livello di lancio è il livello richiesto: si lancia sempre con il grado pieno del paradigma. Se il grado in una sfera è sotto, lo scarto entra nel backlash (overcast); qui si stima con il grado che il PG ha oggi, al lancio vale quello del nodo scelto, e il Master può toglierlo dopo.",
-  efficacia: "Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: 15–30 × efficacia × molt. magico.",
-  miracoli: "I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · 1%) e salgono di Grado. Livelli 1–10.",
-  costoMiracolo: "Costo suggerito = 12,5 × L × (L+1) Mana (livello 1 = 25). Un miracolo può anche non avere costo: metti 0.",
+  efficacia: `Efficacia = livello base + linea di potere + sintonia. La metamagia aumenta costo e rischio, non la potenza. Le formule «Incantesimo» della meccanica la usano: ${regolaTesto("incantesimo_danno_min")}–${regolaTesto("incantesimo_danno_max")} × efficacia × molt. magico.`,
+  miracoli: `I miracoli sono skill come gli incantesimi: entrano tra le skill attive del PG (Grado I · ${regolaTesto("miracolo_progresso_iniziale")}%) e salgono di Grado. Livelli 1–${regola("magia_livello_massimo")}.`,
+  costoMiracolo: `Costo suggerito = ${regolaTesto("miracolo_costo_coefficiente")} × L × (L+1) Mana (livello 1 = ${ni(2 * regola("miracolo_costo_coefficiente"))}). Un miracolo può anche non avere costo: metti 0.`,
   potenza: "Potenza = (1 + c × (grado − 1)) × (a + b × Fede). c è quanto il grado del miracolo la moltiplica: con 1 il grado X vale ×10, con 0 il grado non conta. a è ciò che il miracolo fa senza Fede, b quanto aggiunge ogni punto di Fede: si decidono qui, senza valori predefiniti. Ogni effetto della meccanica ne usa una percentuale. Nessun requisito di Fede, di classe o di favore; il favore del dio non entra nel calcolo.",
   profilo: "Profilo di ogni dio: nature affini, tono, voti e tabù.",
   abuso: "Conseguenze dell'abuso: −1 o −2 favore, oppure Maledizione divina.",
-};
+});
 /** D461 (scelta 5304 rivista): i testi che citano un numero di regola lo leggono dalle regole della campagna
  *  (`magia_regole` della Forgia), così cambiano quando il Master le cambia. Senza (un backend di prima): i semi. */
 const fmtR = (n: number) => String(n).replace(".", ",");
@@ -75,8 +77,8 @@ function LevelStepper({ label, why }: { label: string; why?: string }) {
       <label className="label" htmlFor={id}>{label} {why && <Decided why={why} />}</label>
       <div className="wz-num">
         <button type="button" className="btn icon" aria-label="Livello −1" disabled={lv <= 1} onClick={() => x.set("level", Math.max(1, lv - 1))}>−</button>
-        <input className="input" id={id} type="number" inputMode="numeric" min={1} max={10} step={1} value={String(x.d.level ?? "")} onChange={(e) => x.set("level", readNum(e.target.value))} />
-        <button type="button" className="btn icon" aria-label="Livello +1" disabled={lv >= 10} onClick={() => x.set("level", Math.min(10, lv + 1))}>+</button>
+        <input className="input" id={id} type="number" inputMode="numeric" min={1} max={x.meta.spell_max_level} step={1} value={String(x.d.level ?? "")} onChange={(e) => x.set("level", readNum(e.target.value))} />
+        <button type="button" className="btn icon" aria-label="Livello +1" disabled={lv >= x.meta.spell_max_level} onClick={() => x.set("level", Math.min(x.meta.spell_max_level, lv + 1))}>+</button>
       </div>
     </div>
   );
@@ -155,7 +157,7 @@ const incantesimo: WizardDef = {
               </span></div>
             <div className="wz-grid2">
               <TextF path={`spheres.${i}.role`} label={`Ruolo di ${y.s}`} list="wz-roles" max={40} ph="forma, innesco…" />
-              <CheckF path={`spheres.${i}.trav`} label="Uso traverso (+1 lv)" after={<Decided why={D.traverso} />} hint={`Effetto fuori dal campo naturale: ${sp?.field.toLowerCase()}.`} />
+              <CheckF path={`spheres.${i}.trav`} label={`Uso traverso (+${regolaTesto("magia_via_traversa")} lv)`} after={<Decided why={testi().traverso} />} hint={`Effetto fuori dal campo naturale: ${sp?.field.toLowerCase()}.`} />
             </div>
           </li>;
         })}</ol>}
@@ -165,13 +167,13 @@ const incantesimo: WizardDef = {
             ? <span className="small muted">{sel.length ? "Una sola sfera: nessuna coppia da valutare." : "Nessuna sfera scelta."} {sel.length && x.meta.compat_notes[sel[0].s] ? `${sel[0].s}: ${x.meta.compat_notes[sel[0].s]}.` : ""}</span>
             : <>
               <div className="wz-pairs">{pairs.map((p) => <span key={p.a + p.b} className={`chip ${p.tone}`} tabIndex={0} title={p.views.join(" · ") + (p.disagree ? " → vale la più severa" : "")}>{p.a} + {p.b}: {p.name}</span>)}
-                {pairs.some((p) => p.disagree) && <Decided why={D.severa} />}</div>
+                {pairs.some((p) => p.disagree) && <Decided why={testi().severa} />}</div>
               {pairs.some((p) => p.level === "D") && <div className="sysmsg bad" role="alert"><span className="tag">[AVVISO]</span>
                 <span>Coppia pericolosa: {pairs.filter((p) => p.level === "D").map((p) => `${p.a} + ${p.b}`).join(", ")}. Il narratore può chiedere una prova di controllo; il backlash sale.</span></div>}
             </>}
         </div>
         <CheckF path="combo" label="Combinazione di incantesimi già consolidati (fusione, layering…)"
-          hint="Mana ×1,5, tempo di lancio +50% (Magic.txt). Nessun grado minimo: sotto il livello di lancio conta come overcast, come ogni incantesimo." />
+          hint={`Mana ×${regolaTesto("magia_combinazione_costo")}, tempo di lancio ×${regolaTesto("magia_combinazione_tempo")} (Magic.txt). Nessun grado minimo: sotto il livello di lancio conta come overcast, come ogni incantesimo.`} />
         <p className="xs muted">I gradi mostrati sono di {x.c.char?.name ?? "—"} (si cambia all'ultimo passo) e sono solo un'informazione: un incantesimo si può avere anche senza conoscerne la sfera.</p>
       </>;
     } },
@@ -179,18 +181,18 @@ const incantesimo: WizardDef = {
       const L = x.c.levels as Draft | undefined;
       const keys = (x.d.spheres as Draft[]).map((s) => s.s as string);
       return <>
-        <LevelStepper label="Livello base (1–10)" />
+        <LevelStepper label={`Livello base (1–${x.meta.spell_max_level})`} />
         <Picks path="meta" label="Metamagia (Magic.txt, Metamagic enhancement)" multi opts={x.meta.metamagic.map((m) => ({ v: m.key, l: <>{m.name} <span className="wz-lv">+{m.lv}</span></>, title: `${m.en}: ${m.text}` }))} />
         {keys.length > 0 && <Picks path="meta" label="Metamagia di sfera" multi after={<Decided why={R(x.meta).metaSfera} />}
           opts={keys.map((k) => ({ v: `sph:${k}`, l: <>{x.meta.sphere_meta[k]?.name} <span className="xs muted">{k}</span> <span className="wz-lv">+{x.meta.sphere_meta_lv}</span></>, title: `${k}: ${x.meta.sphere_meta[k]?.text}` }))} />}
         <div className="wz-grid2">
-          <SelF path="env.zone" label="Sintonia della zona" opts={x.meta.zones.map((z) => ({ v: z.key, l: `${z.name}${z.plus ? ` · ${z.plus} +2${z.minus ? `, ${z.minus} −2` : ""}` : ""}` }))} />
+          <SelF path="env.zone" label="Sintonia della zona" opts={x.meta.zones.map((z) => ({ v: z.key, l: `${z.name}${z.plus ? ` · ${z.plus} +${regolaTesto("magia_zona_sintonia")}${z.minus ? `, ${z.minus} −${regolaTesto("magia_zona_sintonia")}` : ""}` : ""}` }))} />
           <SelF path="env.ley" label="Linea di potere" num opts={x.meta.ley_lines.map((l) => ({ v: l.v, l: `${l.name}${l.surge ? ` · ${l.surge}% sbalzo selvaggio` : ""}` }))} />
         </div>
         {L && <div className="wz-box">
-          <div className="row wz-between"><span className="label">Livello di lancio</span><span className={`wz-big ${L.cast > 10 ? "wz-bad" : ""}`}>{L.cast || "—"}</span></div>
-          <span className="wz-calc">= base <b>{L.base}</b> + metamagia <b>{L.meta}</b>{L.trav ? <> + traverso <b>{L.trav}</b></> : null}{L.cast > 10 ? " · massimo 10" : ""}</span>
-          <div className="row wz-between"><span className="label">Livello di efficacia <Decided why={D.efficacia} /></span><span className="wz-big">{L.eff}</span></div>
+          <div className="row wz-between"><span className="label">Livello di lancio</span><span className={`wz-big ${L.cast > x.meta.spell_max_level ? "wz-bad" : ""}`}>{L.cast || "—"}</span></div>
+          <span className="wz-calc">= base <b>{L.base}</b> + metamagia <b>{L.meta}</b>{L.trav ? <> + traverso <b>{L.trav}</b></> : null}{L.cast > x.meta.spell_max_level ? ` · massimo ${x.meta.spell_max_level}` : ""}</span>
+          <div className="row wz-between"><span className="label">Livello di efficacia <Decided why={testi().efficacia} /></span><span className="wz-big">{L.eff}</span></div>
           <span className="wz-calc">= base <b>{L.base}</b> + linea <b>{L.ley}</b> + sintonia <b>{L.zone >= 0 ? "+" : "−"}{Math.abs(L.zone)}</b>{L.zone_parts.length ? ` (${L.zone_parts.join(", ")})` : ""}</span>
           {L.zone_parts.length > 1 && <Decided why={R(x.meta).sintonia} />}
           {x.c.ley_surge > 0 && <span className="small wz-warn">Sbalzo selvaggio: +{x.c.ley_surge}% di probabilità (Magic.txt, Ley line proximity)</span>}
@@ -205,8 +207,8 @@ const incantesimo: WizardDef = {
       const G = x.c.costo_grado as Draft | undefined;
       return <>
         <div className="wz-grid2">
-          <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={1} why={D.costo}
-            hint={L ? `Suggerito: ${ni(x.c.sugg?.cost)} MP (10 × ${L.cast} × ${L.cast + 1}${x.d.combo ? " × 1,5 combinazione" : ""}).${G ? ` ${x.c.char?.name ?? "Il PG"} paga ${ni(G.valore)} MP (sul grado: livello ${G.livello}).` : ""}${mp && cost ? ` ${Math.round(((G ? G.valore : cost) / mp) * 100)}% del Mana massimo di ${x.c.char.name} (${ni(mp)}).` : ""}` : undefined} />
+          <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={1} why={testi().costo}
+            hint={L ? `Suggerito: ${ni(x.c.sugg?.cost)} MP (${regolaTesto("magia_costo_coefficiente")} × ${L.cast} × ${L.cast + 1}${x.d.combo ? ` × ${regolaTesto("magia_combinazione_costo")} combinazione` : ""}).${G ? ` ${x.c.char?.name ?? "Il PG"} paga ${ni(G.valore)} MP (sul grado: livello ${G.livello}).` : ""}${mp && cost ? ` ${Math.round(((G ? G.valore : cost) / mp) * 100)}% del Mana massimo di ${x.c.char.name} (${ni(mp)}).` : ""}` : undefined} />
           <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={R(x.meta).ricarica} hint={L ? `Suggerito: ${x.c.sugg?.cd} turni (⌈${L.cast} / ${R(x.meta).ricaricaDiv}⌉).` : undefined} />
         </div>
         <p className="xs muted">Il costo lo decide il narratore e si può contrattare: il valore suggerito è un punto di partenza.</p>
@@ -214,7 +216,7 @@ const incantesimo: WizardDef = {
           <span className="wz-big">{x.c.turns ?? "—"} {x.c.turns === 1 ? "turno" : "turni"}</span></div>
         <BacklashFonti />
         {B && <div className="wz-box">
-          <div className="row wz-between"><span className="label">Backlash stimato <Decided why={D.gravita} /></span>
+          <div className="row wz-between"><span className="label">Backlash stimato <Decided why={testi().gravita} /></span>
             <span className={`chip ${backlashTone(B)}`}>{nf(B.probabilita)}% · gravità {nf(B.gravita)}{B.fascia_nome ? ` · ${B.fascia_nome}` : ""}</span></div>
           {(B.fattori as Draft[]).length > 0
             ? <ul className="wz-list">{(B.fattori as Draft[]).map((f, i) => <li key={i}><span className="num">{f.v >= 0 ? "+" : "−"}{nf(Math.abs(f.v))}</span> {f.label}</li>)}</ul>
@@ -269,8 +271,8 @@ const incantesimo: WizardDef = {
           {w ? <span className={toneCls(w.tone)}>{w.name}</span> : DASH}</PvRow>
         <PvRow label="Livello di lancio" tip={L ? [`Base ${L.base} + metamagia ${L.meta}${L.trav ? ` + traverso ${L.trav}` : ""}`, (c.meta_names ?? []).length ? `Metamagia: ${c.meta_names.join(", ")}` : ""] : undefined}>
           <span className={L && L.cast > x.meta.spell_max_level ? "wz-bad" : ""}>{L?.cast || "—"}</span></PvRow>
-        <PvRow label="Efficacia" tip={L ? [`Base ${L.base} + linea di potere ${L.ley} + sintonia ${L.zone}`, D.efficacia] : undefined}>{L?.eff ?? "—"}</PvRow>
-        <PvRow label="Costo Mana" tip={L ? [`Suggerito: 10 × ${L.cast} × ${L.cast + 1}${d.combo ? " × 1,5" : ""} = ${ni(c.sugg?.cost)} MP`, d.cost != null ? "Valore modificato a mano (contrattato)" : "", c.costo_grado ? `Si paga sul grado (livello ${c.costo_grado.livello}): ${ni(c.costo_grado.valore)} MP` : ""] : undefined}>
+        <PvRow label="Efficacia" tip={L ? [`Base ${L.base} + linea di potere ${L.ley} + sintonia ${L.zone}`, testi().efficacia] : undefined}>{L?.eff ?? "—"}</PvRow>
+        <PvRow label="Costo Mana" tip={L ? [`Suggerito: ${regolaTesto("magia_costo_coefficiente")} × ${L.cast} × ${L.cast + 1}${d.combo ? ` × ${regolaTesto("magia_combinazione_costo")}` : ""} = ${ni(c.sugg?.cost)} MP`, d.cost != null ? "Valore modificato a mano (contrattato)" : "", c.costo_grado ? `Si paga sul grado (livello ${c.costo_grado.livello}): ${ni(c.costo_grado.valore)} MP` : ""] : undefined}>
           {c.cost != null ? `${ni(c.costo_grado ? c.costo_grado.valore : c.cost)} MP` : "—"}</PvRow>
         <PvRow label="Tempo di lancio" tip={R(x.meta).tempo}>{c.turns ?? "—"} t</PvRow>
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>
@@ -353,7 +355,7 @@ const miracolo: WizardDef = {
           opts={x.meta.gods.filter((g) => (g.domain_root || g.domain) === dom).map((g) => ({ v: g.key, l: <span className="row" style={{ gap: 6 }}><b>{g.name}</b>{g.domain_root === g.domain && <span className="chip gold" title="Il suo dominio non deriva da nessuno">originario</span>}</span>,
             sub: <>{g.epithet} · {g.sphere}<br /><span className="muted">Tono:</span> {g.tone}</> }))} />
       ))}
-      <span className="xs muted">Profilo di ogni dio <Decided why={D.profilo} /></span>
+      <span className="xs muted">Profilo di ogni dio <Decided why={testi().profilo} /></span>
     </> },
     { render: (x) => <>
       <TextF path="name" label="Nome del miracolo" req max={40} ph="Es. Luce che Risana"
@@ -368,13 +370,13 @@ const miracolo: WizardDef = {
       const P = x.c.power as { definita: boolean; anteprima: { fede: number; valore: number }[]; valore: number | null;
                                per_grado?: { grado: number; valori: { fede: number; valore: number }[] }[] } | undefined;
       return <>
-        <LevelStepper label="Livello del miracolo (1–10)" why={D.miracoli} />
+        <LevelStepper label={`Livello del miracolo (1–${x.meta.spell_max_level})`} why={testi().miracoli} />
         <div className="wz-grid2">
-          <NumF path="potenzaA" label="Potenza senza Fede (a)" step={0.01} ph="es. 50" after={<Decided why={D.potenza} />}
+          <NumF path="potenzaA" label="Potenza senza Fede (a)" step={0.01} ph="es. 50" after={<Decided why={testi().potenza} />}
             hint="Ciò che il miracolo fa con Fede 0." />
           <NumF path="potenzaB" label="Per ogni punto di Fede (b)" step={0.01} ph="es. 0,1" hint="Quanto aggiunge ogni punto di Fede." />
-          <NumF path="potenzaC" label="Per grado (c)" step={0.01} min={0} ph="1" hint="Quanto il grado moltiplica la potenza: vuoto = 1 (grado X → ×10), 0 = il grado non conta." />
-          <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={0} why={D.costoMiracolo} hint={`Suggerito: ${ni(x.c.sugg?.cost)} MP. 0 = nessun costo.`} />
+          <NumF path="potenzaC" label="Per grado (c)" step={0.01} min={0} ph={regolaTesto("miracolo_potenza_grado")} hint={`Quanto il grado moltiplica la potenza: vuoto = ${regolaTesto("miracolo_potenza_grado")}, 0 = il grado non conta.`} />
+          <SuggNum path="cost" label="Costo Mana" sugg={x.c.sugg?.cost} unit="MP" min={0} why={testi().costoMiracolo} hint={`Suggerito: ${ni(x.c.sugg?.cost)} MP. 0 = nessun costo.`} />
           <SuggNum path="cd" label="Ricarica" sugg={x.c.sugg?.cd} unit="turni" why={R(x.meta).ricarica} />
         </div>
         <div className="wz-box">
@@ -392,9 +394,9 @@ const miracolo: WizardDef = {
     { render: (x) => {
       const god = x.meta.gods.find((g) => g.key === x.d.god);
       return <>
-        <Picks path="vows" label={`Condizioni, voti e tabù di ${god?.name ?? "—"}`} multi cls="wz-vows" after={<Decided why={D.profilo} />} opts={(god?.vows ?? []).map((v) => ({ v, l: v }))} />
+        <Picks path="vows" label={`Condizioni, voti e tabù di ${god?.name ?? "—"}`} multi cls="wz-vows" after={<Decided why={testi().profilo} />} opts={(god?.vows ?? []).map((v) => ({ v, l: v }))} />
         <TextF path="customVows" label="Altri voti o condizioni (uno per riga)" area rows={3} max={400} ph="Es. Solo alla luce del giorno" />
-        <Picks path="against" label="Se usato contro la volontà del dio" cls="wz-cards" after={<Decided why={D.abuso} />}
+        <Picks path="against" label="Se usato contro la volontà del dio" cls="wz-cards" after={<Decided why={testi().abuso} />}
           opts={x.meta.against.map((a) => ({ v: a.key, l: <b>{a.name}</b>, sub: a.text }))} />
         <TextF path="againstNote" label="Nota del Master (facoltativa)" max={200} ph="Es. Morteus manda un corvo a reclamare il debito" />
       </>;
@@ -437,8 +439,8 @@ const miracolo: WizardDef = {
         <PvRow label="Dominio" tip={god && DOMINI[god.domain_root] ? `Opposto: ${DOMINI[god.domain_root].opposto}` : undefined}>
           {god ? `${god.domain}${god.domain_root && god.domain_root !== god.domain ? ` (da ${god.domain_root})` : ""}` : DASH}</PvRow>
         <PvRow label="Natura" tip={nat?.text}><span className={god && !c.affine ? "wz-warn" : ""}>{nat ? `${nat.name}${god && !c.affine ? " · fuori dominio" : ""}` : "—"}</span></PvRow>
-        <PvRow label="Livello" tip={D.miracoli}>{c.level || "—"}</PvRow>
-        <PvRow label="Potenza" tip={P?.definita ? [D.potenza, ...P.anteprima.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`)] : D.potenza}>
+        <PvRow label="Livello" tip={testi().miracoli}>{c.level || "—"}</PvRow>
+        <PvRow label="Potenza" tip={P?.definita ? [testi().potenza, ...P.anteprima.map((r) => `Fede ${ni(r.fede)} → ${nf(r.valore)}`)] : testi().potenza}>
           {P?.definita ? `${nf(d.potenzaA)} + ${nf(d.potenzaB)} × Fede` : DASH}</PvRow>
         <PvRow label="Costo Mana" tip={c.sugg ? [`Suggerito: 12,5 × ${c.level} × ${c.level + 1} = ${ni(c.sugg.cost)} MP`, "0 = nessun costo"] : undefined}>{c.cost != null ? (Number(c.cost) ? `${ni(c.cost)} MP` : "nessuno") : "—"}</PvRow>
         <PvRow label="Ricarica" tip={c.sugg ? `Suggerito: ${c.sugg.cd}` : undefined}>{c.cd ?? "—"} t</PvRow>

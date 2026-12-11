@@ -17,7 +17,8 @@ def test_d524_the_frontend_test_copy_is_the_server_vocabulary():
     copia = json.loads(FIXTURE.read_text(encoding="utf-8"))
     statici = json.loads(json.dumps(vocabolari.statici()))
     assert {k: copia[k] for k in statici} == statici
-    assert set(copia) == set(statici) | {"turno_secondi", "rarita_del_grado"}
+    assert set(copia) == set(statici) | {"turno_secondi", "rarita_del_grado", "regole"}
+    assert copia["regole"] == vocabolari.per_client()["regole"]  # D528: i valori del seme
 
 
 def test_d524_rules_send_the_vocabularies_with_the_master_rules(client, master):

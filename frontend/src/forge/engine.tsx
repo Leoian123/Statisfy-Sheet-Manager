@@ -42,7 +42,7 @@ export interface WizardDef {
   title: string;
   desc: string;
   heading: string;
-  intro: ReactNode;
+  intro: ReactNode | (() => ReactNode);
   fresh: (meta: ForgeMeta) => Draft;
   steps: StepDef[];
   preview: (x: WCtx) => ReactNode;
@@ -375,7 +375,7 @@ export function Wizard({ def, meta, state, setState, onCancel, onSaved, mode = "
       <div className="stack wz">
         <div className="stack wz-head">
           <h2>{mode === "player" && def.playerHeading ? def.playerHeading : def.heading}</h2>
-          <p className="muted small">{mode === "player" && def.playerIntro ? def.playerIntro : def.intro}</p>
+          <p className="muted small">{mode === "player" && def.playerIntro ? def.playerIntro : typeof def.intro === "function" ? def.intro() : def.intro}</p>
         </div>
         {extra}
         <Steps labels={labels} current={step} reachable={reachable} onGo={go} />

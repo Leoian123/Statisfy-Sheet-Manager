@@ -2,6 +2,7 @@
 // che cosa un titolo fa ai numeri lo calcola il server. Testate in tests/titoli.test.ts.
 import type { Modificatore, RigaMod } from "../api/modificatori.ts";
 import type { BonusCorpo, Concedibili, Concessione, RigaConcessione, TitoloDef, TitoloPosseduto, ValeSe } from "../api/titoli.ts";
+import { regola } from "./vocabolari.ts";
 
 /** Una concessione mentre la si scrive. `oggetto` = "a:<id>" (un'abilità), "s:<id>" (uno status) o "o:<id>" (un
  *  oggetto del catalogo, D170); i numeri sono testo. */
@@ -73,7 +74,7 @@ export function erroreConcessioni(righe: BozzaConc[], cat: Concedibili): string 
     visti.add(b.oggetto);
     if (o.tipo === "abilita") {
       const g = num(b.grado);
-      const x = cat.abilita.find((a) => a.id === o.id)?.x ?? 10;
+      const x = cat.abilita.find((a) => a.id === o.id)?.x ?? regola("abilita_x_predefinito");
       if (g != null && (!Number.isInteger(g) || g < 1 || g > x)) return `${n}: il grado di partenza è un intero da 1 a ${x}, oppure vuoto (I).`;
       if (Number.isNaN(num(b.valore))) return `${n}: l'intensità è un numero, oppure vuota.`;
     } else if (o.tipo === "oggetto") {

@@ -11,6 +11,7 @@ import { improvvisatiApi, type Bozza, type Definizione, type ImprovvisatiPg, typ
 import type { Mech, MechVocabulary } from "../../api/mech";
 import { ticketsApi } from "../../api/tickets";
 import { blankMech, MechEditor } from "../mech/MechEditor";
+import { regola } from "../../lib/vocabolari";
 
 interface Props {
   pgId: number;
@@ -121,8 +122,8 @@ export function ComponiImprovvisato({ pgId, onChange }: Props) {
         </div>
       </div>
       <label className="field" title="Il livello richiesto: lo conferma o lo fissa il Master"><span className="label">Livello richiesto</span>
-        <input className="input num" type="number" min={1} max={10} value={livello}
-          onChange={(e) => setLivello(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} /></label>
+        <input className="input num" type="number" min={1} max={regola("magia_livello_massimo")} value={livello}
+          onChange={(e) => setLivello(Math.max(1, Math.min(regola("magia_livello_massimo"), Number(e.target.value) || 1)))} /></label>
       {nota && <p className="xs muted">{nota}</p>}
       <MechEditor key={ver} value={mech} onChange={(m) => m && setMech(m)} vocab={vocab} kindHint="incantesimo" lockKind stripTemplateCosts required />
       {err && <p className="hint bad" role="alert">{err}</p>}

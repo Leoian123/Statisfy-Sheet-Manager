@@ -53,8 +53,10 @@ def stile_dei_nomi(c: Composizione) -> dict | None:
     return None
 
 
-def nome_per(stile: dict | None, genere: str, rng: random.Random, usati: set[str]) -> str | None:
-    """Nome nello stile dato. None se i documenti non danno uno stile."""
+def nome_per(stile: dict | None, genere: str, rng: random.Random, usati: set[str],
+             cognome: float) -> str | None:
+    """Nome nello stile dato. None se i documenti non danno uno stile. `cognome` = su cento, quanti portano un cognome
+    (regola `png_cognome`)."""
     if not isinstance(stile, dict):
         return None
     usati_l = {u.lower().strip() for u in usati if u and u.strip()} | {u.split()[0].lower() for u in usati if u and u.split()}
@@ -65,7 +67,7 @@ def nome_per(stile: dict | None, genere: str, rng: random.Random, usati: set[str
     cognomi = stile.get("cognomi") or []
     for _ in range(20):
         n = rng.choice(nomi)
-        if cognomi and rng.random() < 0.75:
+        if cognomi and rng.random() < cognome / 100:
             n = f"{n} {rng.choice(cognomi)}"
         if n.lower() not in usati_l:
             return n
@@ -144,7 +146,7 @@ def nuovo(ruolo: str, eta: str, razza: str, luogo: dict, ritocchi=None, seme: in
         origine["livello"] = "ritocco"
 
     usati = set(usati or set()) | usati_della_zona(cat, c.strati.get("zona"))
-    nome = r.get("nome") or nome_per(stile_dei_nomi(c), genere, rng, usati)
+    nome = r.get("nome") or nome_per(stile_dei_nomi(c), genere, rng, usati, c.cat.regole.dati["cognome"])
     origine["nome"] = "ritocco" if r.get("nome") else f"stile dei nomi ({'razza ' + razza if razza != 'umano' else 'regno ' + c.strati['regno']})"
     avvisi = list(c.avvisi)
     if not nome:
@@ -301,8 +303,8 @@ def comparse(luogo: dict, quante: int, ruoli: list[str] | None = None, seme: int
     cat = D.serve(cat)
     seme = seme if seme is not None else random.SystemRandom().randrange(1, 2**31)
     rng = random.Random(seme)
-    scena = cat.regole.dati.get("scena") or {}
-    da_quanti, max_bd = int(scena.get("da_quanti_png") or 3), int(scena.get("ben_disposti_max") or 1)
+    scena = cat.regole.dati["scena"]
+    da_quanti, max_bd = int(scena["da_quanti_png"]), int(scena["ben_disposti_max"])
     quante = max(1, min(int(quante), 30))
     ruoli = ruoli or ["cittadino", "contadino", "cittadino", "mercante_ambulante", "guardia", "viaggiatore"]
     ruoli = [r for r in ruoli if r in cat.ruoli] or ["cittadino"]
@@ -316,7 +318,7 @@ def comparse(luogo: dict, quante: int, ruoli: list[str] | None = None, seme: int
     for i in range(quante):
         ruolo = rng.choice(ruoli)
         razza = _pesa(rng, dict(razze))
-        eta = _pesa(rng, {"adulto": 70, "anziano": 15, "ragazzo": 10, "bambino": 5})   # PROPOSTA
+        eta = _pesa(rng, cat.regole.dati["comparse_eta"])
         if eta in ("bambino", "ragazzo") and ruolo not in ("cittadino", "contadino"):
             eta = "adulto"
         if quante >= da_quanti and ben >= max_bd:
@@ -459,8 +461,8 @@ def aggiorna(s: dict, partita: str, evento: dict, cat: D.Catalogo | None = None)
     """Dopo una sessione: affinità, memoria, legami, vivo o morto. Rispetta Taratura §4 (al massimo +1 per
     interazione e per giorno, perdite doppie, prima impressione tripla) e avvisa se un'eccezione li supera."""
     cat = D.serve(cat)
-    a = cat.regole.dati.get("affinita") or {}
-    lo, hi = (a.get("scala") or [-10, 10])
+    a = cat.regole.dati["affinita"]
+    lo, hi = a["scala"]
     n = deepcopy(s)
     st = n.setdefault("stato", {}).setdefault(str(partita), deepcopy(n.get("stato_iniziale") or {
         "vivo": True, "atteggiamento_iniziale": None, "affinita": -1, "memoria": [], "legami": []}))
@@ -481,27 +483,28 @@ def aggiorna(s: dict, partita: str, evento: dict, cat: D.Catalogo | None = None)
         applicato = x
         perche = []
         if evento.get("prima_impressione"):
-            applicato *= int(a.get("prima_impressione") or 3)
-            perche.append("prima impressione ×3")
+            applicato *= int(a["prima_impressione"])
+            perche.append(f"prima impressione ×{int(a['prima_impressione'])}")
         elif x < 0:
-            applicato *= int(a.get("perdita") or 2)
-            perche.append("perdita ×2")
+            applicato *= int(a["perdita"])
+            perche.append(f"perdita ×{int(a['perdita'])}")
         if x > 0:
-            eccezione = a.get("eccezione") or [2, 3]
+            eccezione = a["eccezione"]
             oggi = sum(r["applicato"] for r in st["registro"] if r.get("giorno") == giorno and r["applicato"] > 0)
             if evento.get("eccezione"):
                 if any(r.get("eccezione") for r in st["registro"]):
-                    avvisi.append("l'eccezione (+2 o +3) vale una volta sola: è già stata usata")
+                    avvisi.append(f"l'eccezione (da +{eccezione[0]} a +{eccezione[1]}) vale una volta sola: è già stata usata")
                 if x > eccezione[1]:
                     avvisi.append(f"eccezione oltre +{eccezione[1]}")
             else:
-                if x > int(a.get("max_per_interazione") or 1):
-                    avvisi.append(f"+{x} in una interazione: il massimo è +{a.get('max_per_interazione') or 1}")
-                if giorno is not None and oggi + applicato > int(a.get("max_per_giorno") or 1):
-                    avvisi.append(f"oltre +{a.get('max_per_giorno') or 1} nello stesso giorno di gioco per questo PNG")
+                if x > int(a["max_per_interazione"]):
+                    avvisi.append(f"+{x} in una interazione: il massimo è +{a['max_per_interazione']}")
+                if giorno is not None and oggi + applicato > int(a["max_per_giorno"]):
+                    avvisi.append(f"oltre +{a['max_per_giorno']} nello stesso giorno di gioco per questo PNG")
             prima = st.get("affinita", -1)
-            if prima + applicato > 4 and prima <= 4:
-                avvisi.append("oltre +4 servono settimane di gioco e un costo reale per il forestiero (Taratura §4)")
+            oltre = a["costo_oltre"]
+            if prima + applicato > oltre and prima <= oltre:
+                avvisi.append(f"oltre +{oltre} servono settimane di gioco e un costo reale per il forestiero (Taratura §4)")
         nuovo_v = max(lo, min(hi, int(st.get("affinita", -1)) + applicato))
         st["registro"].append({"giorno": giorno, "chiesto": x, "applicato": applicato, "motivo": evento.get("motivo") or "",
                                "eccezione": bool(evento.get("eccezione")), "regola": ", ".join(perche)})

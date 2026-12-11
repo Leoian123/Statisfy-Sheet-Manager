@@ -3,7 +3,8 @@
 import { request } from "./client";
 import type { Npc } from "./types";
 
-export type Atteggiamento = "ostile" | "diffidente" | "indifferente" | "interessato" | "ben_disposto";
+/** D528: uno degli atteggiamenti che il server manda (`vocabolari.atteggiamenti`). */
+export type Atteggiamento = string;
 export type Dettaglio = "comparsa" | "scheda" | "completa";
 
 /** Strati di un PNG: ruolo → età → razza → luogo → ritocchi. D515 (P-6): ogni strato si indica **per id**

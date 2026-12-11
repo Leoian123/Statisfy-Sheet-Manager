@@ -1,6 +1,6 @@
 // Solo formattazione di valori ricevuti dal server: nessuna regola di gioco qui.
 import type { DerivedFmt, RulesConfig } from "../api/types";
-import { turnoSecondi, voc } from "./vocabolari.ts";
+import { regola, regolaTesto, turnoSecondi, voc } from "./vocabolari.ts";
 
 export function n(v: number | null | undefined): string {
   return Math.round(Number(v) || 0).toLocaleString("it-IT");
@@ -73,4 +73,19 @@ export function powerRankFor(rules: RulesConfig | null, level: number): string {
 
 export function plural(k: number, one: string, many: string): string {
   return k === 1 ? one : many;
+}
+
+/** D528: come si calcola l'EXP di un nemico, con i numeri delle regole `exp_…` del Master. */
+export function testoExp(): string {
+  const r = (k: string) => regolaTesto(`exp_${k}`);
+  return `${r("pari_livello")}% a pari livello, ±${r("per_livello")} per livello di differenza (${r("minimo")}–${r("massimo")}%); `
+    + `dal lv ${r("scalino1_livello")} ×${r("scalino1_fattore")}, dal ${r("scalino2_livello")} ×${r("scalino2_fattore")}; ${perRarita()}`;
+}
+/** «× grado³ della rarità»: l'esponente è la regola `esponente_rarita` (D506). */
+export function perRarita(): string {
+  return `× ${gradoRarita()} della rarità`;
+}
+export function gradoRarita(): string {
+  const e = regola("esponente_rarita");
+  return `grado${e === 2 ? "²" : e === 3 ? "³" : `^${regolaTesto("esponente_rarita")}`}`;
 }

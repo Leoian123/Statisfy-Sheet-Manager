@@ -161,12 +161,14 @@ def death(char_id: int, data: DeathIn, user: User = Depends(current_user), db: S
     db.flush()
     mx = maxes_of(rules_input(c))
     if data.respawn == "checkpoint":
-        r = {k: rules.js_round(mx[k] / 2) for k in mx}
+        quota = rules.regola("morte_rinascita_checkpoint")  # D528: in % del massimo
+        r = {k: rules.js_round(mx[k] * quota / 100) for k in mx}
         parts = " · ".join(f"{rules.resource_label(k)} {n(r[k])}" for k in r)
-        res_line = f"Rinascita al checkpoint: {parts} (50%)."
+        res_line = f"Rinascita al checkpoint: {parts} ({n(quota)}%)."
     else:
-        r = {**rules.clamp_resources(r, mx), "hp": 1}  # le altre risorse restano come sono (entro il massimo)
-        res_line = "Rinascita sul posto: 1 HP."
+        hp = max(1, rules.clean(min(rules.regola("morte_rinascita_sul_posto"), mx.get("hp", 1))))  # D528
+        r = {**rules.clamp_resources(r, mx), "hp": hp}  # le altre risorse restano come sono (entro il massimo)
+        res_line = f"Rinascita sul posto: {n(hp)} HP."
     combat.update({"turn": 1, "log": []})
     ricariche.azzera_turni(db, c)  # le ricariche lunghe restano (D73)
     visti = [x["nome"] for x in persi if not x["nascosto"]]  # il registro lo legge anche il giocatore (D53)

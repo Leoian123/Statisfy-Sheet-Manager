@@ -1631,14 +1631,16 @@ def grado_proprio(db: Session, p: Portatore, abilita_id: int) -> int:
     return _grado_proprio(tenute(db, p, abilita_id), x_di(a)) if a is not None else 0
 
 
-def insight_su(db: Session, r: PgAbilita, grado_concesso: int, punti: float = PR.INSIGHT_PUNTI) -> PR.Avanzamento:
-    """**Scrive un insight** (D88) sull'istanza personale `r`: `punti` (100 = un grado intero) maturati al grado
-    ricevuto, con la funzione unica del cambio. Stesso grado → un grado; grado più basso → sempre meno. È l'unica
-    eccezione alla regola per cui la percentuale la alza solo il Master (D66). Solo app/insight.py, che decide
-    quando e lo registra."""
+def insight_su(db: Session, r: PgAbilita, grado_concesso: int, punti: float | None = None) -> PR.Avanzamento:
+    """**Scrive un insight** (D88) sull'istanza personale `r`: `punti` (100 = un grado intero; vuoto = la
+    regola `insight_punti`) maturati al grado ricevuto, con la funzione unica del cambio. Stesso grado → un grado;
+    grado più basso → sempre meno. È l'unica eccezione alla regola per cui la percentuale la alza solo il Master
+    (D66). Solo app/insight.py, che decide quando e lo registra."""
     a = AB.per_id(db, r.abilita_id)
     if r.concessione_id is not None or not matura_progresso(a):
         raise IstanzaNonValida("Un insight avanza solo l'istanza personale di un incantesimo, un miracolo o una skill.")
+    if punti is None:
+        punti = regole.valore(db, "insight_punti")
     g = max(1, int(grado_concesso))
     es = PR.avanza(r.grado, r.pct, punti, x=x_di(a), rapporto=regole.rapporto_gradi(db), agito=lambda _g: g)
     r.grado, r.pct = es.grado, es.pct

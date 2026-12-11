@@ -19,6 +19,7 @@ import {
   FASCE, gradi, MODI, NOMI_FASCE, corpoDa, erroreModulo, fonteDi, moduloDa, tipoFonte,
   type ModuloPreset, type RigaAltroPezzo,
 } from "../../lib/preset";
+import { attLabel } from "../../lib/png";
 
 const TITOLO = "Preset dei PNG";
 const parola = (k: string) => k.replace(/_/g, " ");
@@ -242,7 +243,7 @@ function Strato({ m, set, dati }: Parte & { dati: SezPreset }) {
         <div className="ps-att">
           {t.atteggiamenti.map((a) => (
             <label key={a} className="ps-riga small">
-              <span>{parola(a)}</span>
+              <span>{attLabel(a)}</span>
               <input className="input num" inputMode="numeric" value={m.atteggiamento[a] ?? ""} aria-label={`Atteggiamento ${parola(a)}`}
                      onChange={(e) => set({ atteggiamento: { ...m.atteggiamento, [a]: e.target.value } })} />
               <Fonte m={m} percorso={`atteggiamento.${a}`} />

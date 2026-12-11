@@ -396,7 +396,7 @@ def _livello_e_anni(c: Composizione, cat: D.Catalogo, lu: dict) -> None:
 
     # anni dell'età; longevità della razza
     pa = _ultimo(c, "anni")
-    anni = list((pa.dati.get("anni") if pa else None) or [18, 59])
+    anni = list((pa.dati.get("anni") if pa else None) or cat.regole.dati["anni_adulto"])
     if anni[1] is None:
         anni[1] = int(cat.regole.dati.get("anni_massimi") or 90)
     c.metti("anni", anni, _o(pa.etichetta, pa, "anni") if pa else {"da": "regole", "dove": "", "nota": ""})
@@ -435,7 +435,7 @@ def _luogo(c: Composizione, cat: D.Catalogo, lu: dict, razza: str) -> None:
         c.avvisi.append(f"regno {lu['regno']}: le proporzioni dei popoli non sono scritte; non so se «{razza}» è rara")
     else:
         quota = popoli.get(razza)
-        if quota is None or quota < 10:
+        if quota is None or quota < cat.regole.dati["razza_rara"]:
             c.metti("rara_nel_luogo", True, o_regno("popoli"))
             if not c.ritocchi["motivi"]:
                 c.avvisi.append(f"razza rara nel luogo: {razza} a {reg.get('nome') or lu['regno']} "

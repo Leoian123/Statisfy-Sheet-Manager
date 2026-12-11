@@ -20,7 +20,7 @@ import { Loading } from "../components/Status";
 import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toast";
 import { Win } from "../components/Win";
-import { ATT_LABEL, ATT_TONE, affinitaLabel, bozzaNuova, conStrato, idStrato, nuovoSeme, parola } from "../lib/png";
+import { attLabel, ATT_TONE, affinitaLabel, bozzaNuova, conStrato, idStrato, nuovoSeme, parola } from "../lib/png";
 import { RivelaA } from "../components/visione/RivelaA";
 import { BarraBlocco, Casella, CasellaTutti, useScelta } from "../components/SceltaMultipla";
 import { regniApi } from "../api/regni";
@@ -260,7 +260,7 @@ function Comparse({ cat, stato, setStato, onApri }: { cat: Catalogo; stato: Comp
                 <summary><b>{c.nome}</b> <span className="xs muted">{parola(c.ruolo)} · Lv {c.livello} · {c.tratto}</span></summary>
                 <span className="xs muted">{parola(c.razza)}, {c.eta}. Difetto: {c.difetto}. Voce: {c.voce}</span>
               </details>
-              <span className={`chip ${ATT_TONE[c.atteggiamento]}`}>{ATT_LABEL[c.atteggiamento]}</span>
+              <span className={`chip ${ATT_TONE[c.atteggiamento]}`}>{attLabel(c.atteggiamento)}</span>
               <button type="button" className="btn xs" title="Apre la comparsa nella scheda Nuovo: stessi strati, seme, nome e livello"
                 onClick={() => {
                   const [regno, resto] = c.provenienza.luogo.split("/");

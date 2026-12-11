@@ -69,7 +69,8 @@ OPS = {
 OP_DANNO = ("danno", "danno_e_cura")
 FORMULA_BASES = {
     "fissa": "Valore fisso", "intervallo": "Intervallo min–max", "dadi": "Dadi (es. 2d6+3)",
-    "incantesimo": "Incantesimo (15–30 × efficacia × molt. magico)", "arma": "Arma (base × molt. fisico)",
+    "incantesimo": "Incantesimo (min–max × efficacia × molt. magico)",  # i numeri: `basi_formula` (D528)
+    "arma": "Arma (base × molt. fisico)",
     "pct_hp": "% della vita", "pct_danno": "% del danno inflitto", "pct_eccesso": "% del danno in eccesso",
     "potenza": "Potenza del miracolo ((1 + c × (grado − 1)) × (a + b × Fede))",
 }
@@ -139,6 +140,21 @@ def turno_secondi() -> int:
     """La durata di un turno di scontro (la regola `turno_secondi`, D461): la stessa di `rules.turno_secondi`."""
     from .quadro import regola  # import locale: il quadro legge le regole solo quando serve
     return max(1, int(regola("turno_secondi")))
+
+
+def _regola(chiave: str) -> float:
+    from .quadro import regola  # import locale: il quadro legge le regole solo quando serve
+    return regola(chiave)
+
+
+def _dal_livello() -> str:
+    """«15–30»: il danno di un incantesimo per livello (regole `incantesimo_danno_min` e `_max`, D410)."""
+    return f"{_n(_regola('incantesimo_danno_min'))}–{_n(_regola('incantesimo_danno_max'))}"
+
+
+def basi_formula() -> dict[str, str]:
+    """Le basi di una formula con il nome mostrato; quella dell'incantesimo dice i numeri della regola (D528)."""
+    return {**FORMULA_BASES, "incantesimo": f"Incantesimo ({_dal_livello()} × efficacia × molt. magico)"}
 
 
 def secondi_di(unita: str) -> int:
@@ -522,7 +538,7 @@ def describe_formula(f: Formula | None) -> str:
     elif b == "dadi":
         s = f.dadi.replace(" ", "")
     elif b == "incantesimo":
-        s = "15–30 × efficacia"
+        s = f"{_dal_livello()} × efficacia"
     elif b == "arma":
         s = "base arma"
     elif b == "pct_hp":
@@ -589,7 +605,7 @@ def describe_effect(e: Effetto) -> str:
     body = {
         "danno": f"infligge {f} {who}",
         "cura": f"cura {f} {who}" + (" (l'eccesso diventa scudo)" if a.eccesso_scudo else ""),
-        "danno_e_cura": f"infligge {f} {who} e cura chi lancia del {_n(a.pct or 100)}% del danno",
+        "danno_e_cura": f"infligge {f} {who} e cura chi lancia del {_n(a.pct or _regola('danno_cura_quota'))}% del danno",
         "scudo": f"dà uno scudo di {f} {who}{dur}",
         "status_applica": f"applica {st}" + (f" ×{ap.stack}" if ap is not None and ap.stack > 1 else "")
                           + (f" (intensità {_n(ap.valore)})" if ap is not None and ap.valore and not e.formula else "")
@@ -610,11 +626,11 @@ def describe_effect(e: Effetto) -> str:
         "copia": "ripete l'ultima abilità usata dal bersaglio",
         "campo": f"crea il campo {a.nome}{dur}",
         "esegui_sotto": f"uccide {who} se ha meno del {_n(a.pct)}% di vita",
-        "resuscita": f"riporta in vita un alleato al {_n(a.pct or 10)}% di vita",
+        "resuscita": f"riporta in vita un alleato al {_n(a.pct or _regola('resurrezione_vita'))}% di vita",
         "salvavita": f"protegge {who} dalla morte una volta (resta a 1 HP)",
-        "legame": f"lega chi lancia {who}: il {_n(a.pct or 50)}% del danno è diviso{dur}",
+        "legame": f"lega chi lancia {who}: il {_n(a.pct or _regola('legame_danno_diviso'))}% del danno è diviso{dur}",
         "riflesso": f"riflette il {_n(a.pct)}% del danno subito{dur}",
-        "doma": f"tenta di domare {who} (sotto il {_n(a.pct or 25)}% di vita)",
+        "doma": f"tenta di domare {who} (sotto il {_n(a.pct or _regola('doma_vita_massima'))}% di vita)",
         "rivela": f"rivela {who} (annulla invisibilità)",
         "narrativo": a.testo or "effetto descrittivo",
     }[op]
@@ -833,7 +849,7 @@ def vocabulary(risorse: dict[str, str] | None = None, tipi_danno: list[str] | No
     catalogo fra cui scegliere (app/tipi_danno.scelte); senza catalogo, i soli tre di sistema."""
     from . import tipi_danno as TD
     return {"events": EVENTS, "reactive": sorted(REACTIVE_EVENTS), "sides": SIDES, "shapes": SHAPES, "reach": REACH,
-            "ops": OPS, "bases": FORMULA_BASES, "mults": MULTS, "damage_types": list(tipi_danno) if tipi_danno is not None else TD.scelte(None), "tests": TESTS,
+            "ops": OPS, "bases": basi_formula(), "mults": MULTS, "damage_types": list(tipi_danno) if tipi_danno is not None else TD.scelte(None), "tests": TESTS,
             "scales": SCALES, "timings": TIMINGS, "actions": ACTIONS, "durations": DURATIONS,
             "resources": {**(risorse or {}), **COSTI_SPECIALI}, "cd_units": CD_UNITS, "cd_max": CD_MAX, "kinds": KINDS,
             "max_effects": MAX_EFFECTS, "turno_secondi": turno_secondi()}

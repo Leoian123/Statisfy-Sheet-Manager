@@ -148,10 +148,10 @@ def contenuto_incantesimo(db: Session, c: Character, d: dict) -> dict:
     return {"nome": entry["name"], "descrizione": entry.get("effect") or "",
             "sfere": [{"sfera_id": s["sfera_id"], "ruolo": str(s.get("role") or "")[:120], "traverso": bool(s.get("traverso"))}
                       for s in entry.get("spheres") or []],
-            "livello_lancio": intero(entry.get("castLevel"), 1, 10), "efficacia": intero(entry.get("efficacy"), 1, 999),
+            "livello_lancio": intero(entry.get("castLevel"), 1, rules.spell_max_level()), "efficacia": intero(entry.get("efficacy"), 1, 999),
             "mech": entry.get("mech"), "pg_id": c.id,
             "forgia": {"origine": str(entry.get("origin") or "")[:40], "combo": bool(entry.get("combo")),
-                       "livello": intero(entry.get("level"), 1, 10) or 1,
+                       "livello": intero(entry.get("level"), 1, rules.spell_max_level()) or 1,
                        "metamagia": [str(m)[:200] for m in entry.get("metamagic") or []][:20],
                        "ambiente": dict(entry.get("env") or {}), "costo": int(entry.get("cost") or 0),
                        "turni": int(entry.get("castTurns") or 0), "ricarica": int(entry.get("cd") or 0),

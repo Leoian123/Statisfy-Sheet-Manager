@@ -287,7 +287,7 @@ def skill_check(d: dict, ctx: dict) -> list[str]:
 
 def _is_weapon_rule(d: dict) -> bool:
     key = lambda rows: [(txt(r.get("what")), r.get("unit"), [as_num(v) for v in lst(r.get("vals"))]) for r in rows]
-    return d.get("type") == "Combat" and key(_skill_rows(d)) == key(R.WEAPON_GRADE_ROWS)
+    return d.get("type") == "Combat" and key(_skill_rows(d)) == key(R.weapon_grade_rows())
 
 
 def skill_compute(d: dict, ctx: dict) -> dict:
@@ -926,8 +926,8 @@ def spell_check(d: dict, ctx: dict) -> list[str]:
         s1 = f"Indica il ruolo di {empty['s']} (es. forma, innesco)." if empty else ""
     lvl = as_int(d.get("level"), 1, R.spell_max_level())
     L = _levels(d)
-    s2 = ("Il livello base va da 1 a 10." if lvl is None
-          else f"Livello richiesto (livello di lancio) {L['cast']}: oltre 10. Togli metamagia o abbassa il livello."
+    s2 = (f"Il livello base va da 1 a {R.spell_max_level()}." if lvl is None
+          else f"Livello richiesto (livello di lancio) {L['cast']}: oltre {R.spell_max_level()}. Togli metamagia o abbassa il livello."
           if L["cast"] > R.spell_max_level() else "")
     V = _spell_vals(d)
     risk = dct(d.get("risk"))
@@ -1076,12 +1076,13 @@ def miracle_check(d: dict, ctx: dict) -> list[str]:
     V = _miracle_vals(d, ctx)
     usa = MECH.usa_potenza(d.get("mech") if isinstance(d.get("mech"), dict) else None)
     indicati = [k for k in ("potenzaA", "potenzaB") if d.get(k) not in (None, "")]
-    s2 = ("Il livello va da 1 a 10." if not V["L"]
+    s2 = (f"Il livello va da 1 a {R.spell_max_level()}." if not V["L"]
           else "La potenza: indica due numeri, quanto fa senza Fede (a) e quanto aggiunge ogni punto di Fede (b)."
           if any(_potenza_num(d.get(k)) is None for k in indicati) or len(indicati) == 1
           else "La meccanica usa la potenza del miracolo: indica a e b. Non hanno un valore predefinito."
           if usa and not indicati
-          else "Quanto il grado moltiplica la potenza (c): un numero da 0 in su (0 = il grado non conta), oppure vuoto (vale 1)."
+          else "Quanto il grado moltiplica la potenza (c): un numero da 0 in su (0 = il grado non conta), oppure vuoto "
+          f"(vale {R.fmt_it(R.potenza_c())})."
           if d.get("potenzaC") not in (None, "") and (_potenza_num(d.get("potenzaC")) is None or _potenza_num(d.get("potenzaC")) < 0)
           else "Il costo Mana deve essere un intero ≥ 0 (0 = nessun costo)." if as_int(V["cost"], 0, 10 ** 7) is None
           else "La ricarica deve essere un intero ≥ 0." if as_int(V["cd"], 0, 999) is None else "")

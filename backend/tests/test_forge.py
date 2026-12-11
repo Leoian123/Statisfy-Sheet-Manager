@@ -106,7 +106,7 @@ def char(client, h, cid):
 
 
 SKILL = {"name": "Lancia del Gelo", "type": "Combat", "mode": "attiva", "res": "SP", "cost": 15, "cd": 3,
-         "effect": "Affondo che rallenta il bersaglio", "rows": rules.WEAPON_GRADE_ROWS, "costRed": 1,
+         "effect": "Affondo che rallenta il bersaglio", "rows": rules.weapon_grade_rows(), "costRed": 1,
          "passiveX": "Ogni colpo congela per un turno", "school": False, "schoolName": "", "grade1": "Al primo uso vero.",
          "method": "Level up"}
 

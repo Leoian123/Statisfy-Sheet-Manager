@@ -5,16 +5,18 @@ riceve in `GET /api/rules` (`vocabolari`) e li legge da `frontend/src/lib/vocabo
 Niente regole qui: solo la forma in cui il client li riceve.
 
 `statici()` non dipende dal DB né dalle regole del Master; `per_client()` aggiunge ciò che il Master può cambiare (la
-durata del turno, la scala delle rarità), letto dal quadro della richiesta. Il frontend tiene una copia di
+durata del turno, la scala delle rarità, i numeri delle regole che il client cita), letto dal quadro della richiesta. Il frontend tiene una copia di
 `statici()` per i suoi test (`frontend/tests/vocabolari.json`), e un test del server controlla che sia uguale.
 """
 from __future__ import annotations
 
-from . import abilita, catalogo, dati_comportamento as DC, mech, organizzazioni as OR, richieste_abilita as RA, rules
+from . import abilita, catalogo, dati_comportamento as DC, forge, mech, organizzazioni as OR, quadro, regole
+from . import richieste_abilita as RA, rules
 from . import tipi_danno as TD
 from . import visione as V
 from .engine import SI_CONSUMANO
 from .models import _GRADI_VISIONE
+from .png import dati as PNG
 
 # I limiti di una pagina del diario: titolo, testo, tag (quanti e quanto lunghi), allegati (`routers/journal.py`)
 LIMITI_DIARIO = {"title": 120, "body": 20000, "tags": 8, "tag": 24, "attachments": 12}
@@ -22,6 +24,21 @@ LIMITI_DIARIO = {"title": 120, "body": 20000, "tags": 8, "tag": 24, "attachments
 # Il colore del grado di maestria (I–X) sulla scala delle rarità: per ogni grado da 0 a 10, la posizione della rarità
 # nella scala (I–II Comune … IX Leggendario, X Mitico). Prima nel frontend (`components/og.tsx`, GRADE_RARITY).
 _RARITA_DEL_GRADO = (0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5)
+
+# D528: le regole che il client cita nei suoi testi o usa in un'anteprima: il loro valore lo riceve da qui
+# (`regole`, la funzione `regola` di `frontend/src/lib/vocabolari.ts`), invece di ricopiarlo. Solo numeri che i testi
+# mostrano già a tutti.
+REGOLE_PER_IL_CLIENT = (
+    "abilita_x_predefinito", "magia_costo_coefficiente", "magia_combinazione_costo", "magia_combinazione_tempo",
+    "magia_livello_massimo", "magia_via_traversa", "magia_zona_sintonia", "incantesimo_danno_min",
+    "incantesimo_danno_max", "miracolo_costo_coefficiente", "miracolo_potenza_grado", "miracolo_progresso_iniziale",
+    "morte_livello_protetto", "morte_livelli_persi", "morte_livelli_persi_tracotanza", "morte_rinascita_checkpoint",
+    "morte_rinascita_sul_posto", "livello_aumento_automatico", "livello_punti_liberi", "livello_talento_ogni",
+    "tiro_sopra_critico", "tiro_sopra_supercritico", "tiro_sotto_critico", "tiro_sotto_supercritico",
+    "iniziativa_dado", "resurrezione_vita", "legame_danno_diviso", "doma_vita_massima", "danno_cura_quota",
+    "skill_arma_precisione", "skill_arma_danno", "png_affinita_scala", regole.ESPONENTE_RARITA,
+    *(k for k in regole.REGOLE if k.startswith(("exp_", "difficolta_", "creatura_", "taglia_", "bottino_"))),
+)
 
 
 def statici() -> dict:
@@ -44,6 +61,8 @@ def statici() -> dict:
         "tipi_abilita": [{"v": t, "nome": abilita.NOMI_TIPI[t], "plurale": abilita.NOMI_TIPI_PLURALE[t]}
                          for t in abilita.TIPI],
         "tipi_richiesta_abilita": list(RA.TIPI),
+        "atteggiamenti": [{"v": a, "nome": n} for a, n in PNG.NOMI_ATTEGGIAMENTI.items()],
+        "anteprima_potenza": {"gradi": list(forge.GRADI_ANTEPRIMA), "fedi": list(forge.FEDE_ANTEPRIMA)},
         "fiducia": list(rules.TRUST_LEVELS),
         "organizzazioni": {
             "flag": [{"v": f, "nome": OR.NOMI_FLAG[f][0], "spiega": OR.NOMI_FLAG[f][1]} for f in OR.FLAG_TIPO],
@@ -64,9 +83,10 @@ def statici() -> dict:
 
 
 def per_client() -> dict:
-    """`statici()` più ciò che il Master può cambiare: la durata di un turno (la regola `turno_secondi`, D461) e la
-    rarità di ogni grado di maestria (dalla scala delle rarità, D413)."""
+    """`statici()` più ciò che il Master può cambiare: la durata di un turno (la regola `turno_secondi`, D461), i
+    numeri delle regole che il client cita (D528) e la rarità di ogni grado di maestria (dalla scala delle rarità, D413)."""
     scala = rules.rarity_scale()
     return {**statici(), "turno_secondi": mech.turno_secondi(),
+            "regole": {k: quadro.regola(k) for k in REGOLE_PER_IL_CLIENT},
             "rarita_del_grado": [rules.rarity_key(scala[min(i, len(scala) - 1)]["name"]) if scala else ""
                                  for i in _RARITA_DEL_GRADO]}

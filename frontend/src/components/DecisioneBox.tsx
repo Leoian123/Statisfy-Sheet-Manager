@@ -26,6 +26,7 @@ import { MechField, loadVocab } from "./mech/MechField";
 import { InlineError } from "./Status";
 import { fontiApi, type ContenutoRamo, type VocabolarioRami } from "../api/fonti";
 import { erroreRamo, righeRamo } from "../lib/fonti";
+import { regolaTesto } from "../lib/vocabolari";
 
 const AUTORE: Record<string, string> = { giocatore: "un giocatore", master: "il Master", sistema: "il programma", modello: "un modello" };
 
@@ -439,7 +440,7 @@ function ModuloAbilita({ tipo, m, set, ctx, cat }: {
           </div>
           <div className="field">
             <label className="label" htmlFor="rq-dec-c" title="Quanto il grado moltiplica la potenza: (1 + c × (grado − 1)). 0 = il grado non conta. Vuoto = 1.">Per grado (c)</label>
-            <input className="input num" id="rq-dec-c" inputMode="decimal" placeholder="1" value={m.potenza_c} onChange={(e) => set({ potenza_c: e.target.value })} />
+            <input className="input num" id="rq-dec-c" inputMode="decimal" placeholder={regolaTesto("miracolo_potenza_grado")} value={m.potenza_c} onChange={(e) => set({ potenza_c: e.target.value })} />
           </div>
           <div className="field">
             <label className="label" htmlFor="rq-dec-pg">Lo riceve</label>

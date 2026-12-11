@@ -81,7 +81,7 @@ export function FamigliPersonaggio({ c, master, onReload }: Props) {
     <div className="stack" style={{ gap: 6 }}>
       <div className="row">
         <span className={`chip ${f.legati > f.controllo ? "warn" : "gold"} num`}
-          title="Controllo: quanti pet il personaggio può avere legati. È una derivata della scheda: 1 + 1 ogni 50 di Autorità, poi i modificatori (abilità, titoli, status…).">
+          title="Controllo: quanti pet il personaggio può avere legati. È una derivata della scheda (dall'Autorità), poi i modificatori (abilità, titoli, status…).">
           Controllo {testoControllo(f)}
         </span>
         {f.in_campo != null && <span className="chip num" title="Quanti pet può avere in campo insieme in uno scontro: 1, poi le abilità che lo alzano. Li chiama il giocatore, nel turno del personaggio, con l'azione bonus.">

@@ -24,8 +24,9 @@ nomi dei flag). Cambia solo con il codice e ha **una fonte sola**.
 - Giusto (grammatica): `mech.EVENTS` è definito una volta (`backend/app/mech.py:34`) e validato lì; chi ne ha bisogno lo
   importa. Le posizioni sono `rules.POSITIONS`, e l'asse della distanza che «sposta» percorre ne è una parte
   (`rules.DISTANZE`), non un secondo elenco (D524).
-- Sbagliato (grammatica): gli atteggiamenti dei PNG sono `png/dati.ATTEGGIAMENTI` (`backend/app/png/dati.py:47`) e di
-  nuovo, scritti a mano, nelle regole di partenza di `backend/app/regole.py:145`: se ne cambia uno, l'altro no.
+- Sbagliato (grammatica), com'era prima di D528: gli atteggiamenti dei PNG erano `png/dati.ATTEGGIAMENTI` (`backend/app/png/dati.py:47`) e di
+  nuovo, scritti a mano, nelle regole di partenza di `backend/app/regole.py` e in `frontend/src/lib/png.ts`: se ne
+  cambiava uno, gli altri no. Ora `regole.py` li importa e il frontend li riceve.
 - Giusto (contenuto): le statistiche derivate sono voci del catalogo con la formula come dato (D412); la durata del
   turno è la regola `turno_secondi`, e il frontend la riceve dal server (D524).
 - Sbagliato (contenuto): le razze dell'ambientazione che il wizard propone sono testi nel codice, `rules.RACE_TEMPLATES`
@@ -38,8 +39,8 @@ toccare il codice.
 
 - Giusto (motore): i nomi dei flag sono `catalogo.FLAGS` (`backend/app/catalogo.py:38`), validati in un solo punto; i
   vocabolari che il client mostra gli arrivano con i nomi da `app/vocabolari.py` (`GET /api/rules`, D524).
-- Sbagliato (motore): `frontend/src/lib/png.ts:4` ricopia gli atteggiamenti dei PNG, che il server già manda con il
-  catalogo dei preset (`backend/app/preset.py:475`).
+- Sbagliato (motore), com'era prima di D528: i testi della Forgia ricopiavano i numeri delle regole («Mana = 10 × L ×
+  (L+1)»), che il Master può cambiare. Ora li leggono con `regola(…)` di `frontend/src/lib/vocabolari.ts`.
 - Giusto (mondo): il tipo di relazione fra regni e il tipo di legame della mappa sono voci del catalogo
   (`tipo_relazione`, `tipo_legame`), indicate per id.
 - Sbagliato (mondo): i tipi di skill del wizard della Forgia sono un elenco nel codice, `rules.SKILL_TYPES`

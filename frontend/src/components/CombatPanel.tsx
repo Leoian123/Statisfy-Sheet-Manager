@@ -14,6 +14,7 @@ import { resourcesFor } from "../lib/resources";
 import { DerivedRow } from "./DerivedRow";
 import { StatusAddosso } from "./StatusAddosso";
 import { Gesto } from "./combat/Gesto";
+import { regolaTesto } from "../lib/vocabolari";
 
 const COMBAT_KEYS = ["iniziativa", "attacchi", "precisione", "evasione", "critico", "blocco", "difesa", "difesaMag", "moltFis", "moltMag"];
 
@@ -141,15 +142,15 @@ export function CombatPanel({ c, busy, apply, onDied, open, onToggle, roundScont
           <div className="lu-death anim-in" role="group" aria-labelledby="pg-death-t">
             <span className="lu-title" id="pg-death-t">Confermi la morte di {c.name}?</span>
             <span className="small mono">
-              Livello {n(c.level)} · {n(c.exp_pct)}%. Penalità: −1,5 livelli (−3 per Hubris); i livelli 1–2 sono protetti. Si perdono gli status addosso, tranne quelli che resistono alla morte. L'esito lo calcola il server.
+              Livello {n(c.level)} · {n(c.exp_pct)}%. Penalità: −{regolaTesto("morte_livelli_persi")} livelli (−{regolaTesto("morte_livelli_persi_tracotanza")} per Hubris); fino al livello {regolaTesto("morte_livello_protetto")} non si perde nulla. Si perdono gli status addosso, tranne quelli che resistono alla morte. L'esito lo calcola il server.
             </span>
             <label className="lu-check small" htmlFor="pg-hubris">
-              <input type="checkbox" id="pg-hubris" checked={hubris} onChange={(e) => setHubris(e.target.checked)} /> Morte per Hubris (−3 livelli invece di −1,5)
+              <input type="checkbox" id="pg-hubris" checked={hubris} onChange={(e) => setHubris(e.target.checked)} /> Morte per Hubris (−{regolaTesto("morte_livelli_persi_tracotanza")} livelli invece di −{regolaTesto("morte_livelli_persi")})
             </label>
             <div className="field"><label className="label" htmlFor="pg-respawn">Rinascita</label>
               <select className="input" id="pg-respawn" value={respawn} onChange={(e) => setRespawn(e.target.value as "checkpoint" | "here")}>
-                <option value="checkpoint">Al checkpoint — risorse al 50%</option>
-                <option value="here">Sul posto — 1 HP</option>
+                <option value="checkpoint">Al checkpoint — risorse al {regolaTesto("morte_rinascita_checkpoint")}%</option>
+                <option value="here">Sul posto — {regolaTesto("morte_rinascita_sul_posto")} HP</option>
               </select></div>
             <div className="row">
               <button type="button" className="btn danger" disabled={busy} onClick={die}>Conferma morte</button>

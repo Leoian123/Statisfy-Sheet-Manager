@@ -1,11 +1,13 @@
 // Sezione PNG: funzioni pure per l'interfaccia (etichette, strati, immagini). Le regole stanno nel backend (app/png).
-import type { Atteggiamento, Bozza, Catalogo, Immagine, Scheda, Strati, StratoScelta } from "../api/png";
+import type { Bozza, Catalogo, Immagine, Scheda, Strati, StratoScelta } from "../api/png";
+import { regola, voc } from "./vocabolari.ts";
 
-export const ATTEGGIAMENTI: Atteggiamento[] = ["ostile", "diffidente", "indifferente", "interessato", "ben_disposto"];
-export const ATT_LABEL: Record<Atteggiamento, string> = {
-  ostile: "ostile", diffidente: "diffidente", indifferente: "indifferente o occupato", interessato: "interessato", ben_disposto: "ben disposto",
-};
-export const ATT_TONE: Record<Atteggiamento, string> = {
+/** D528: gli atteggiamenti e i loro nomi li manda il server (`vocabolari.atteggiamenti`); qui solo il colore. */
+export const atteggiamenti = (): string[] => voc().atteggiamenti.map((a) => a.v);
+export const attLabel = (a: string): string => voc().atteggiamenti.find((x) => x.v === a)?.nome ?? a;
+/** «−10/+10»: la scala dell'affinità (la regola `png_affinita_scala`). */
+export const scalaAffinita = (): string => `−${regola("png_affinita_scala")}/+${regola("png_affinita_scala")}`;
+export const ATT_TONE: Record<string, string> = {
   ostile: "bad", diffidente: "warn", indifferente: "muted", interessato: "violet", ben_disposto: "good",
 };
 export const SETTE = ["vuole", "teme", "difetto", "forestieri", "prezzo", "vita", "contraddizione"] as const;

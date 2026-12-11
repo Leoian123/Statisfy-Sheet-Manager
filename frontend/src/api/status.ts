@@ -3,6 +3,7 @@
 // combinazioni) le applica solo il server. Gli status di un PG arrivano anche con la sua scheda (`Character.status`).
 import { request } from "./client";
 import type { Maledizione, StatusAddosso } from "./types";
+import { turnoSecondi } from "../lib/vocabolari.ts";
 
 export type { StatusAddosso };
 /** Definizione di uno status nel catalogo (ciò che serve per sceglierlo). */
@@ -60,9 +61,9 @@ export const statusApi = {
 };
 
 /** «18 secondi» come li dice il tavolo: in turni finché sono pochi, poi in minuti, ore, giorni. */
-export function durataStatus(durataS: number | null, turnoSecondi = 6): string {
+export function durataStatus(durataS: number | null, turno = turnoSecondi()): string {
   if (durataS == null) return "finché non viene rimosso";
-  const turni = Math.ceil(durataS / turnoSecondi);
+  const turni = Math.ceil(durataS / Math.max(1, turno));
   if (durataS < 120) return `${turni} ${turni === 1 ? "turno" : "turni"}`;
   if (durataS < 7200) return `${Math.round(durataS / 60)} min`;
   if (durataS < 172800) return `${Math.round(durataS / 360) / 10} ore`.replace(".", ",");

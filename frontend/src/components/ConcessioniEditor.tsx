@@ -17,6 +17,7 @@ import { norm } from "../lib/catalogo";
 import { AVVISO_POSSEDUTO, avvisoSenzaLimite, bozzaConcVuota, NOMI_STATO, oggettoDi, vincolataDopoScelta, type BozzaConc } from "../lib/titoli";
 import { altezza } from "./catalogo/Comuni";
 import { SceltaRicerca, type Crea, type Opzione } from "./SceltaRicerca";
+import { regola } from "../lib/vocabolari";
 
 /** Che cosa dice il campo «intensità» di una passiva concessa, uguale per ogni fonte (D113). */
 const AIUTO_INTENSITA = "L'intensità con cui la fonte concede l'abilità: è il valore delle sue righe di modificatore scritte «dalla fonte» e dei suoi comportamenti con un numero. Vuota: una riga senza valore prende l'intensità della fonte, se ne ha una (l'istanza di uno status), altrimenti non dà nulla";
@@ -58,7 +59,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
         const r = await abilitaApi.crea({ tipo: creaAbilita, nome, abbozzo: true });  // D6: abbozzo, da completare
         if (r.id == null) return undefined;
         const id = r.id;
-        setCreati((c) => ({ ...c, abilita: [...c.abilita, { id, nome, tipo: creaAbilita, x: 10, archiviata: false }] }));
+        setCreati((c) => ({ ...c, abilita: [...c.abilita, { id, nome, tipo: creaAbilita, x: regola("abilita_x_predefinito"), archiviata: false }] }));
         return `a:${id}`;
       } }
     : cat.oggetti
@@ -77,7 +78,7 @@ export function ConcessioniEditor({ righe, onChange, cat, fonte, disabled, riapp
           {righe.map((b, i) => {
             const o = oggettoDi(b);
             const scelta = o?.tipo === "abilita" ? tutto.abilita.find((a) => a.id === o.id) : undefined;
-            const x = scelta?.x ?? 10;
+            const x = scelta?.x ?? regola("abilita_x_predefinito");
             // D112, D113: un'abilità passiva concessa prende l'intensità dalla concessione, da qualunque fonte
             const passiva = scelta?.tipo === "passiva";
             return (

@@ -54,6 +54,7 @@ from . import decisioni, dei, libreria_forgia, rules
 from . import mech as MECH
 from . import modificatori as MOD
 from . import pg_abilita as PA
+from . import regole
 from .models import Abilita, Character, Dio, Npc, PgAbilita, Ticket, User  # Abilita, Dio, PgAbilita, Npc: solo come tipi
 
 EVOLUZIONE, VARIANTE, SPECIALIZZAZIONE, MIRACOLO = "evoluzione", "variante", "specializzazione", "miracolo"
@@ -61,8 +62,6 @@ INCANTESIMO = "incantesimo"  # D6, D13 (scelta 3370): la proposta di un incantes
 TIPI = (EVOLUZIONE, VARIANTE, SPECIALIZZAZIONE, MIRACOLO, INCANTESIMO)
 NOMI = {EVOLUZIONE: "Evoluzione", VARIANTE: "Variante", SPECIALIZZAZIONE: "Specializzazione", MIRACOLO: "Miracolo",
         INCANTESIMO: "Incantesimo"}
-PCT_MIRACOLO = 1.0  # come dalla Forgia: un miracolo assegnato nasce al grado I, 1% (scelta tecnica 225)
-PCT_INCANTESIMO = 1.0  # come dalla Forgia: un incantesimo assegnato nasce al grado I, 1%
 
 
 class RichiestaNonValida(decisioni.DecisioneNonValida):
@@ -710,7 +709,7 @@ def _esegui_miracolo(db: Session, tk: Ticket, c: ContenutoMiracolo) -> dict:
         a = AB.crea(db, "miracolo", c.nome, descrizione=c.descrizione, mech=c.mech, dio_id=g.voce_id,
                     potenza_a=c.potenza_a, potenza_b=c.potenza_b, potenza_c=c.potenza_c, x_ciclo=c.x_ciclo,
                     creata_da=tk.author_id)
-        r = PA.dai(db, pg, a.voce_id, pct=PCT_MIRACOLO) if pg is not None else None
+        r = PA.dai(db, pg, a.voce_id, pct=regole.valore(db, "miracolo_progresso_iniziale")) if pg is not None else None
     except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
         raise _errore(ex) from None
     voce = None
@@ -962,7 +961,8 @@ def _esegui_incantesimo(db: Session, tk: Ticket, c: ContenutoIncantesimo) -> dic
             mech=c.mech, sfere=[s.sfera_id for s in c.sfere], livello_lancio=c.livello_lancio, efficacia=c.efficacia,
             x_ciclo=c.x_ciclo, creata_da=tk.author_id, variante_di_id=gia.voce_id if variante else None)
         # canone, D401: un incantesimo improvvisato non diventa una skill (una richiesta scritta prima di D401)
-        r = PA.dai(db, pg, a.voce_id, pct=PCT_INCANTESIMO) if pg is not None and not _improvvisato(c) else None
+        pct = regole.valore(db, "incantesimo_progresso_iniziale")  # D528
+        r = PA.dai(db, pg, a.voce_id, pct=pct) if pg is not None and not _improvvisato(c) else None
     except (AB.AbilitaNonValida, PA.IstanzaNonValida) as ex:
         raise _errore(ex) from None
     if _grimorio(c) and r is not None:  # D447: l'incantesimo occupa uno slot della copia, per id

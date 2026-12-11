@@ -1536,7 +1536,7 @@ def deal(ctx: Ctx, src: dict, tgt: dict, raw: float, tipo: str, pen: float = 0, 
     for lk in statuses(tgt, "legame") if legame else ():
         f = ctx.s["combattenti"].get(lk.get("fonte") or "")
         if f and f.get("vivo", True) and f is not tgt and rest > 0:
-            share = rest * num(lk.get("valore") or 50) / 100
+            share = rest * num(lk.get("valore") or regola("legame_danno_diviso")) / 100
             rest -= share
             ctx.log_status([lk], f"Legame: {fmt(share)} del danno di {tgt['nome']} passa a {f['nome']}.", None, "colpo")
             deal(ctx, src, f, share, tipo, key=f"{key}.legame.{f['id']}", label=f"Legame → {f['nome']}", colpo=False,
@@ -1631,7 +1631,7 @@ def heal(ctx: Ctx, src: dict, tgt: dict, val: float, overshield: bool = False, q
         ctx.log(f"{tgt['nome']} recupera {fmt(gain)} HP.", "cura", vita=tgt)
     extra = val - gain
     if overshield and extra > 0:
-        add_status(ctx, src, tgt, di_base(ctx.s, "scudo"), valore=extra, turni=3)
+        add_status(ctx, src, tgt, di_base(ctx.s, "scudo"), valore=extra, turni=int(regola("cura_eccesso_turni")))
         ctx.log(f"La cura in eccesso diventa uno scudo di {fmt(extra)}.", "cura")
     return gain
 
@@ -1837,7 +1837,8 @@ def add_status(ctx: Ctx, src: dict, tgt: dict, rif, stack: int = 1, turni: int =
         nxt = d.get("diventa_id")
         if nxt is not None:
             ctx.log_status([st], f"{tgt['nome']}: {soglia} stack di {nome} → {ST.definizione(tab, nxt).get('nome') or nxt}.", None)
-            add_status(ctx, src, tgt, nxt, turni=1, origine=sid, nascosto=bool(st.get("nascosto")))
+            add_status(ctx, src, tgt, nxt, turni=int(regola("soglia_stack_turni")), origine=sid,
+                       nascosto=bool(st.get("nascosto")))
     elif sid is not None:
         proponi_combinazione(ctx, tgt, st)
     if has(tgt, "salta_turno"):
@@ -2317,7 +2318,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
         raw = amount(ctx, f"danno:{key}", eff, src, tgt, ab, label) * calo
         got = deal(ctx, src, tgt, raw, f.tipo, f.penetrazione, eff.critico, key, label)
         if op == "danno_e_cura" and got > 0:
-            heal(ctx, src, src, got * (a.pct or 100) / 100)
+            heal(ctx, src, src, got * (a.pct or regola("danno_cura_quota")) / 100)
     elif op == "cura":
         v = amount(ctx, f"cura:{key}", eff, src, tgt, ab, label) * calo
         heal(ctx, src, tgt, v, a.eccesso_scudo, rialza=True)  # D399: rialza un alleato a terra
@@ -2500,20 +2501,21 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
     elif op == "resuscita":
         if not tgt.get("vivo", True):
             tgt["vivo"] = True
-            tgt["hp"] = max(1.0, num(tgt["hp_max"]) * (a.pct or 10) / 100)
+            tgt["hp"] = max(1.0, num(tgt["hp_max"]) * (a.pct or regola("resurrezione_vita")) / 100)
             ctx.log(f"{tgt['nome']} torna in vita.", "cura", vita=tgt)
             segna_caduta(s, tgt, "rialzato", src.get("id"))
     elif op == "salvavita":
         add_status(ctx, src, tgt, di_base(s, "salvavita"), turni=a.turni)
     elif op == "legame":
-        add_status(ctx, src, tgt, di_base(s, "legame"), turni=a.turni, valore=a.pct or 50)
+        add_status(ctx, src, tgt, di_base(s, "legame"), turni=a.turni, valore=a.pct or regola("legame_danno_diviso"))
     elif op == "riflesso":
         add_status(ctx, src, tgt, di_base(s, "riflesso"), turni=a.turni, valore=a.pct)
     elif op == "doma":
-        soglia = a.pct or 25
+        soglia = a.pct or regola("doma_vita_massima")
         if hp_pct(tgt) > soglia:
             ctx.log(f"{tgt['nome']} è troppo in forze per essere domato.", "azione")
-        elif ctx.check(f"doma:{key}", f"Domare {tgt['nome']}", eff.probabilita if eff.probabilita < 100 else 50):
+        elif ctx.check(f"doma:{key}", f"Domare {tgt['nome']}",
+                       eff.probabilita if eff.probabilita < 100 else regola("doma_probabilita")):
             tgt["lato"] = src["lato"]
             tgt["status"] = [x for x in tgt.get("status") or [] if x.get("polarita") != "cattivo"]
             ctx.log(f"{tgt['nome']} è domato e passa con {src['nome']}.", "azione")
@@ -2521,7 +2523,7 @@ def apply_op(ctx: Ctx, src: dict, tgt: dict, eff, ab: dict | None, key: str, cal
             ctx.log(f"{tgt['nome']} resiste.", "azione")
     elif op == "rivela":
         remove_status(tgt, lambda x: (x.get("mod") or {}).get("non_bersagliabile"))
-        add_status(ctx, src, tgt, di_base(s, "rivelato"), turni=a.turni or 1)
+        add_status(ctx, src, tgt, di_base(s, "rivelato"), turni=a.turni or int(regola("rivela_turni")))
         # D372: chi analizza vede intero il bersaglio (la visione, «rivelato»); il registro dice solo che è analizzato
         st = tgt.get("stat") or {}
         ctx.log(f"{tgt['nome']}: HP {fmt_res(tgt['hp'])}/{fmt(tgt['hp_max'])}, precisione {fmt(st.get('precisione', 0))}, "
@@ -3172,11 +3174,17 @@ def scatto_status(ctx: Ctx, c: dict, st: dict) -> None:
             ctx.log(f"{c['nome']} è a terra.", "morte", "giocatori")
 
 
+def azioni_del_turno(principali: int = 0, reazioni: int = 0) -> dict:
+    """Le azioni di un combattente al suo turno (regole `scontro_…`, D528; una per tipo nel seme), con quelle in più."""
+    return {"principale": int(regola("scontro_azioni_principali")) + principali,
+            "bonus": int(regola("scontro_azioni_bonus")), "reazione": int(regola("scontro_reazioni")) + reazioni}
+
+
 def start_turn(ctx: Ctx, c: dict):
     s = ctx.s
     extra = sum(int(num(x.get("valore") or 1)) for x in statuses(c, "azioni_extra"))
     rex = sum(int(num(x.get("valore") or 1)) for x in statuses(c, "reazioni_extra"))
-    c["azioni"] = {"principale": 1 + extra, "bonus": 1, "reazione": 1 + rex}
+    c["azioni"] = azioni_del_turno(extra, rex)
     c["lancio_doppio"] = False
     # D112: scattano gli status addosso e i danni o le cure a turno di una passiva avuta da un'altra fonte
     # D120: e quelli che le istanze portano in più (un effetto aggiunto con un danno o una cura a turno)
@@ -3414,11 +3422,12 @@ def round_start(ctx: Ctx):
 
 
 def start(state: dict, rng: random.Random | None = None, tiri: dict | None = None) -> dict:
-    """Ordine di iniziativa: iniziativa + d20 (o valore inserito, chiave "ini:<id>"). Applica le passive."""
+    """Ordine di iniziativa: iniziativa + il dado (regola `iniziativa_dado`, d20 nel seme; o valore
+    inserito, chiave "ini:<id>"). Applica le passive."""
     ctx = Ctx(state, tiri, rng)
     rolls = {}
     for c in state["combattenti"].values():
-        d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
+        d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, int(regola("iniziativa_dado")))
         c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
         c["iniziativa_dado"] = d  # D503: il d20 del tiro, perché l'ordine non si legga come l'Iniziativa della scheda
         rolls[c["id"]] = d
@@ -3482,7 +3491,7 @@ def combatant(cid: str, nome: str, lato: str, hp: float, *, mp: float = 0, sp: f
          "sp": sp if sp_cur is None else min(sp, sp_cur), "sp_max": sp,
          "stat": {**default_stats(), **(stat_vals or {})}, "arma": list(arma or arma_predefinita()), "posizione": posizione,
          "resistenze": dict(resistenze or {}), "status": [], "cooldown": {}, "usi": {}, "contatori": {},
-         "storico": [], "mantenuti": [], "azioni": {"principale": 1, "bonus": 1, "reazione": 1}, "abilita": a}
+         "storico": [], "mantenuti": [], "azioni": azioni_del_turno(), "abilita": a}
     if risorse:
         c["risorse"] = copy.deepcopy(risorse)
     if c["hp"] <= 0:
@@ -3794,7 +3803,7 @@ def add_combatants(state: dict, new: list[dict], rng: random.Random | None = Non
     for c in new:
         if c["id"] in state["combattenti"]:
             raise EngineError(f"Combattente già presente: {c['nome']}.")
-        d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, 20)
+        d = ctx.value(f"ini:{c['id']}", f"Iniziativa di {c['nome']}", 1, int(regola("iniziativa_dado")))
         c["iniziativa"] = rnd(stat(c, "iniziativa", state) + d)
         c["iniziativa_dado"] = d  # D503: il d20 del tiro, perché l'ordine non si legga come l'Iniziativa della scheda
         state["combattenti"][c["id"]] = c

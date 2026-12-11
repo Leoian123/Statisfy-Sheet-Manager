@@ -95,6 +95,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import false, or_, select
 from sqlalchemy.orm import Session
 
+from . import abilita as AB
 from . import consegne as CG
 from . import insight as INS
 from . import memo
@@ -772,7 +773,7 @@ def _intensita_delle_fonti(db: Session, p: Any, fonte_ids: set[int]) -> dict[int
 def per_editor(db: Session) -> dict:
     """Da dove un editor sceglie che cosa concedere: dal catalogo, le abilità e gli status, per id.
     {abilita: [{id, nome, tipo, x, archiviata}], status: [{id, nome, archiviata}]}"""
-    ab = [{"id": v.id, "nome": v.nome, "tipo": v.sottotipo, "x": v.x_ciclo or 10, "archiviata": v.stato == "archiviata"}
+    ab = [{"id": v.id, "nome": v.nome, "tipo": v.sottotipo, "x": v.x_ciclo or AB.x_predefinito(), "archiviata": v.stato == "archiviata"}
           for v in db.scalars(select(Voce).join(Abilita, Abilita.voce_id == Voce.id).order_by(Voce.nome_norm))]
     st = [{"id": v.id, "nome": v.nome, "archiviata": v.stato == "archiviata"}
           for v in db.scalars(select(Voce).join(Status, Status.voce_id == Voce.id).order_by(Voce.nome_norm))]

@@ -44,6 +44,7 @@ from sqlalchemy.orm import Session
 from . import avvisi
 from . import pg_abilita as PA
 from . import progresso as PR
+from . import regole
 from .models import _STATI_INSIGHT, _VERSI_INSIGHT, Character, Insight, CreaturaIstanza, Npc
 
 Portatore = Character | Npc | CreaturaIstanza
@@ -114,7 +115,7 @@ def ricevuta(db: Session, p: Portatore, *, concessione_id: int | None, abilita_i
         es = PA.sale_a(db, r, g, punti)
         verso, maturati_a = "percorso", prima[0]
     else:
-        punti = PR.INSIGHT_PUNTI
+        punti = regole.valore(db, "insight_punti")
         es = PA.insight_su(db, r, g, punti)
         verso, maturati_a = "ricevuto", g
     ins = Insight(**{COLONNA[type(p)]: p.id}, istanza_id=r.id, abilita_id=abilita_id, concessione_id=concessione_id,
@@ -197,7 +198,7 @@ def annulla(db: Session, ins: Insight) -> Insight:
 
 
 def modifica(db: Session, ins: Insight, punti) -> Insight:
-    """Il Master cambia quanto vale l'insight: `punti` maturati al grado ricevuto (100 = quello che il programma dà).
+    """Il Master cambia quanto vale l'insight: `punti` maturati al grado ricevuto (il programma dà la regola `insight_punti`).
     L'istanza torna a com'era prima e avanza di nuovo con i punti indicati."""
     if isinstance(punti, bool) or not isinstance(punti, (int, float)) or not math.isfinite(punti) or not 0 < punti <= PUNTI_MAX:
         raise InsightNonValido(f"I punti dell'insight sono un numero sopra 0 (al massimo {int(PUNTI_MAX)}); per "
